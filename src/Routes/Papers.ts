@@ -23,7 +23,7 @@ import { libraryTargetSchema, removePaperBodySchema } from "@/Types/Library";
 import { getLibrary } from "@/Services/Library/Management";
 import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
-import { fromStoredLocation } from "@/Services/Ingestion/ContentStore";
+import { fromStoredLocation, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
 import { mkdirSync, existsSync } from "node:fs";
@@ -51,7 +51,6 @@ import type {
   UploadResultEvent,
 } from "@/Types/Api";
 
-const UPLOAD_DIR = join(DATA_DIR, "papers", "local");
 const DATA_ROOT = resolve(DATA_DIR);
 
 export const papersRoute = new Hono();
@@ -462,13 +461,13 @@ papersRoute.post(
       }
     }
 
-    if (!existsSync(UPLOAD_DIR)) mkdirSync(UPLOAD_DIR, { recursive: true });
+    if (!existsSync(STAGING_DIRS.upload)) mkdirSync(STAGING_DIRS.upload, { recursive: true });
 
     // Save files to disk BEFORE entering background task (formData is request-scoped)
     const items = await Promise.all(
       files.map(async (file) => {
         const workId = crypto.randomUUID();
-        const savePath = `${UPLOAD_DIR}/${workId}-${basename(file.name)}`;
+        const savePath = join(STAGING_DIRS.upload, `${workId}-${basename(file.name)}`);
         await writeFile(savePath, Buffer.from(await file.arrayBuffer()));
         return {
           input: { workId, pdfPath: savePath, sourceMode: "local" as const },

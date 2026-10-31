@@ -11,7 +11,7 @@ import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } from "@/Types/Query";
 import type { OnlineSearchConfig } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
-import { ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/Pipeline/PipelineConstants";
+import { ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
@@ -77,7 +77,6 @@ export async function onlineSearch(
     fulltextConcurrency: config.initialConcurrency,
     downloadConcurrency: config.initialConcurrency,
     pMapConcurrency: ACQUISITION_CONCURRENCY,
-    onlineDir: ONLINE_DIR,
     tracer,
     funnel,
     paperTidMap,

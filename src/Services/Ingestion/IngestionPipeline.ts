@@ -7,6 +7,7 @@ import {
 } from "@/Services/Ingestion/Ingestion";
 import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
 import { updateAcquisitionMetadata } from "@/Services/Ingestion/IngestionRepository";
+import { discardStagedPdf } from "@/Services/Ingestion/ContentStore";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
@@ -250,6 +251,9 @@ export async function runIngestionPipeline(
   for (const r of results) {
     if (r.status === "ingested" && failedSet.has(r.workId)) r.status = "failed";
   }
+  // Ingestion moves a PDF into the store first thing: one still staged was never ingested
+  // (stopped or skipped before it started, or failed before hashing)
+  for (const item of items) discardStagedPdf(item.input.pdfPath);
 
   return results;
 }

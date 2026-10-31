@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { db, DATA_DIR } from "@/DB/Client";
+import { db } from "@/DB/Client";
 import { libraryWorks, works } from "@/DB/Schema";
 import { NotFoundError } from "@/Lib/ApiError";
 import { generateId } from "@/Lib/IdGenerator";
@@ -16,6 +16,7 @@ import {
   selectPrimaryPdf,
 } from "@/Lib/ZoteroItems";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
+import { discardStagedPdf, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { runIngestionPipeline, type PipelineItem, type PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
 import { getLibrary } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
@@ -101,9 +102,6 @@ export function getExistingZoteroKeys(candidateKeys: string[], libraryId: string
   return existing;
 }
 
-/** Where the PDFs of Zotero items are copied before ingestion moves them into the content store. */
-const ZOTERO_PDF_DIR = join(DATA_DIR, "papers", "zotero");
-
 // Per-item progress lines (the client words them from `code`)
 const NO_PDF_TEXT: ProgressText = { code: "zotero_no_pdf", message: "No PDF attachment, skipped" };
 const unreadablePdfText = (err: unknown): ProgressText => ({
@@ -133,7 +131,7 @@ export async function importNewItems(
   signal?: AbortSignal,
   progress?: ProgressReporter,
 ): Promise<ZoteroImportCounts> {
-  if (!existsSync(ZOTERO_PDF_DIR)) mkdirSync(ZOTERO_PDF_DIR, { recursive: true });
+  if (!existsSync(STAGING_DIRS.zotero)) mkdirSync(STAGING_DIRS.zotero, { recursive: true });
 
   const pipelineItems: PipelineItem[] = [];
   const zoteroKeyMap = new Map<string, string>();
@@ -162,7 +160,7 @@ export async function importNewItems(
 
     const workId = generateId();
     const safeFilename = sanitizeFilename(pdf.filename ?? `${env.key}.pdf`);
-    const destPath = `${ZOTERO_PDF_DIR}/${workId}-${safeFilename}`;
+    const destPath = join(STAGING_DIRS.zotero, `${workId}-${safeFilename}`);
 
     try {
       await acquirePdf(client, pdf, destPath, signal);
@@ -199,7 +197,7 @@ export async function importNewItems(
   );
 
   if (stopped()) {
-    for (const item of pipelineItems) dropCopy(item.input.pdfPath);
+    for (const item of pipelineItems) discardStagedPdf(item.input.pdfPath);
     return { imported: 0, noPdf, duplicates: 0, failed: acquireFailed };
   }
   if (pipelineItems.length === 0) {
@@ -215,8 +213,6 @@ export async function importNewItems(
   for (const [i, r] of results.entries()) {
     const item = pipelineItems[i];
     if (item == null) continue;
-    // A paper the stop reached before ingestion started keeps its copy; the pipeline removed the rest
-    if (r.status === "cancelled") dropCopy(item.input.pdfPath);
     if (!inCitemine(r) && r.status !== "duplicate") continue;
     const zKey = zoteroKeyMap.get(item.input.workId);
     if (zKey == null) continue;
@@ -232,15 +228,6 @@ export async function importNewItems(
 
   log.info({ module: "Zotero" }, `Import batch: ${imported} ingested, ${duplicates} dup, ${failed} failed`);
   return { imported, noPdf, duplicates, failed };
-}
-
-/** Remove a copy that was never ingested; failing to only leaves a stray file in ZOTERO_PDF_DIR. */
-function dropCopy(path: string): void {
-  try {
-    rmSync(path, { force: true });
-  } catch (err) {
-    log.warn({ module: "Zotero" }, `Could not remove the unused copy ${path}: ${(err as Error).message}`);
-  }
 }
 
 /** Pick the PDF to ingest among an item's children (original over derived copies) */

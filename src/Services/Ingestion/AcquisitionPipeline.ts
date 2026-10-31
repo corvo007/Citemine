@@ -10,7 +10,13 @@ import {
 } from "@/Services/Ingestion/IngestionRepository";
 import { db } from "@/DB/Client";
 import { libraryWorks } from "@/DB/Schema";
-import { hasContentFile, contentPath, fromStoredLocation } from "@/Services/Ingestion/ContentStore";
+import {
+  hasContentFile,
+  contentPath,
+  fromStoredLocation,
+  STAGING_DIRS,
+  discardStagedPdf,
+} from "@/Services/Ingestion/ContentStore";
 import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { Semaphore } from "@/Lib/Semaphore";
@@ -28,6 +34,7 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { log, runWithLogContext } from "@/Lib/Logger";
 
 export interface AcquisitionConfig {
@@ -41,7 +48,6 @@ export interface AcquisitionConfig {
   fulltextConcurrency: number;
   downloadConcurrency: number;
   pMapConcurrency: number;
-  onlineDir: string;
   tracer?: Tracer;
   funnel?: PaperFunnel;
   paperTidMap?: Map<string, number>;
@@ -59,6 +65,8 @@ export interface AcquisitionStats {
  * Key design: streaming — onAcquired fires as soon as each paper is obtained,
  * so downstream ingestion (OCR/embed) can start while other papers are still
  * being acquired. No batch boundary between acquisition and ingestion.
+ * onAcquired settles once it has ingested the item or given up on it: a downloaded PDF still
+ * staged then is removed.
  */
 export async function acquirePapers(
   papers: NormalizedPaper[],
@@ -69,7 +77,7 @@ export async function acquirePapers(
   signal?: AbortSignal,
   onSkipped?: (workId: string) => void,
 ): Promise<AcquisitionStats> {
-  if (!existsSync(config.onlineDir)) mkdirSync(config.onlineDir, { recursive: true });
+  if (!existsSync(STAGING_DIRS.online)) mkdirSync(STAGING_DIRS.online, { recursive: true });
 
   const stats: AcquisitionStats = { acquired: 0, skipped: 0, fallback: 0 };
   const fulltextSem = new Semaphore(config.fulltextConcurrency);
@@ -270,19 +278,25 @@ async function processPaper(
       }
     }
 
-    // 4. PDF download (via BaseStep — has semaphore + abort + timing)
-    const savePath = `${config.onlineDir}/${workId}.pdf`;
+    // 4. PDF download (via BaseStep — has semaphore + abort + timing). The PDF is staged until
+    // ingestion moves it into the store; one a stop or a failure leaves staged is removed.
+    const savePath = join(STAGING_DIRS.online, `${workId}.pdf`);
     const dlStart = Date.now();
-    const dlResult = await downloadStep.run(
-      {
-        paper,
-        savePath,
-        pdfSourceProviders: config.pdfSourceProviders,
-        downloadProviders: config.downloadProviders,
-        acquisitionMode: config.acquisitionMode,
-      },
-      ctx,
-    );
+    const dlResult = await downloadStep
+      .run(
+        {
+          paper,
+          savePath,
+          pdfSourceProviders: config.pdfSourceProviders,
+          downloadProviders: config.downloadProviders,
+          acquisitionMode: config.acquisitionMode,
+        },
+        ctx,
+      )
+      .catch((err: unknown) => {
+        discardStagedPdf(savePath); // a stop can land after the file is written
+        throw err;
+      });
     const dlMs = Date.now() - dlStart;
 
     if (dlResult.output != null) {
@@ -329,17 +343,23 @@ async function processPaper(
           provider_succeeded: dlProvider,
         },
       });
-      await onAcquired({
-        input: {
-          workId,
-          pdfPath: dlResult.output.pdfPath,
-          sourceMode: "online",
-          metadata: browserHtml ? metadata : { ...metadata, pdfUrl: savePath },
-        },
-        fullText: browserHtml,
-        fulltextSource: browserHtml ? "html_api" : "pdf_ocr",
-        acquisitionTrace: trace,
-      });
+      try {
+        await onAcquired({
+          input: {
+            workId,
+            pdfPath: dlResult.output.pdfPath,
+            sourceMode: "online",
+            metadata: browserHtml ? metadata : { ...metadata, pdfUrl: savePath },
+          },
+          fullText: browserHtml,
+          fulltextSource: browserHtml ? "html_api" : "pdf_ocr",
+          acquisitionTrace: trace,
+        });
+      } finally {
+        // Ingestion moves the PDF into the store first thing: one still staged was never ingested
+        // (the caller's quota was met, a stop, or a failure before hashing)
+        discardStagedPdf(savePath);
+      }
       stats.acquired++;
       return;
     }

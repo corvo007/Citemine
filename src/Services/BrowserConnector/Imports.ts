@@ -2,12 +2,11 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { DATA_DIR } from "@/DB/Client";
 import { downloadUsingBrowser, targetSchema } from "./Bridge";
 import { runIngestionPipeline, type PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
 import { addPaperToLibrary, getLibrary } from "@/Services/Library";
 import { libraryTargetSchema } from "@/Types/Library";
-import { computeFileHash, ensureContentAddressed } from "@/Services/Ingestion/ContentStore";
+import { discardStagedPdf, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { findReusableFullTextByDoi } from "@/Services/Ingestion/IngestionRepository";
 import { resolveMetadataByDoi } from "@/Services/Ingestion/LocalMetadata";
 import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
@@ -63,6 +62,7 @@ export function startBrowserImport(request: BrowserRequest) {
     createdAt: started,
   } as NonNullable<ReturnType<typeof jobs.get>>;
   jobs.set(id, job);
+  const staged = join(STAGING_DIRS.browser, id + ".pdf");
   void (async () => {
     try {
       const doi = normalizeDoiIdentity(request.doi ?? request.articleUrl);
@@ -77,11 +77,9 @@ export function startBrowserImport(request: BrowserRequest) {
         job.state = "done";
         return;
       }
-      const dir = join(DATA_DIR, "browser-downloads");
-      mkdirSync(dir, { recursive: true });
-      const file = join(dir, id + ".pdf");
-      const receipt = await downloadUsingBrowser(request, file, request.timeoutMs, controller.signal, true);
-      if (!receipt.fullText) job.file = ensureContentAddressed(file, await computeFileHash(file));
+      mkdirSync(STAGING_DIRS.browser, { recursive: true });
+      const receipt = await downloadUsingBrowser(request, staged, request.timeoutMs, controller.signal, true);
+      if (!receipt.fullText) job.file = staged;
       job.acquisitionFormat = receipt.fullText ? "html" : "pdf";
       job.doi = receipt.doi ?? request.doi;
       job.title = receipt.title ?? request.title;
@@ -124,6 +122,8 @@ export function startBrowserImport(request: BrowserRequest) {
     } catch (error) {
       job.state = controller.signal.aborted ? "cancelled" : "failed";
       job.error = error instanceof Error ? error.message : String(error);
+    } finally {
+      discardStagedPdf(staged); // stopped or failed before ingestion took the PDF
     }
   })();
   return { id };

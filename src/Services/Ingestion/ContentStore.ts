@@ -10,6 +10,7 @@ import {
   unlinkSync,
   statSync,
   rmSync,
+  readdirSync,
 } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { join, basename, resolve, isAbsolute, relative, sep } from "node:path";
@@ -21,6 +22,50 @@ import { OCR_CACHE_VERSION } from "@/Lib/Pipeline/PipelineConstants";
 
 const PAPERS_DIR = join(DATA_DIR, "papers");
 const OCR_CACHE_DIR = join(DATA_DIR, "ocr-cache");
+
+/**
+ * Where a PDF waits until ingestion moves it into the store, its first step: online downloads,
+ * uploads, Zotero copies, browser-connector imports. One still here when its run is over was never
+ * ingested.
+ */
+export const STAGING_DIRS = {
+  online: join(PAPERS_DIR, "online"),
+  upload: join(PAPERS_DIR, "local"),
+  zotero: join(PAPERS_DIR, "zotero"),
+  browser: join(DATA_DIR, "browser-downloads"),
+} as const;
+
+/** Remove a staged PDF its run did not ingest. Anything outside the staging dirs (the store) is left alone. */
+export function discardStagedPdf(path: string): void {
+  if (path === "" || !isStaged(path) || !existsSync(path)) return;
+  try {
+    rmSync(path, { force: true });
+  } catch (err) {
+    log.warn({ module: "ContentStore" }, `Could not remove the staged ${path}: ${(err as Error).message}`);
+  }
+}
+
+/** Empty the staging dirs at startup, when no run is under way to ingest them. Returns how many entries went. */
+export function clearStagingDirs(): number {
+  let removed = 0;
+  for (const dir of Object.values(STAGING_DIRS)) {
+    if (!existsSync(dir)) continue;
+    for (const name of readdirSync(dir)) {
+      try {
+        rmSync(join(dir, name), { recursive: true, force: true });
+        removed++;
+      } catch (err) {
+        log.warn({ module: "ContentStore" }, `Could not remove the staged ${name}: ${(err as Error).message}`);
+      }
+    }
+  }
+  return removed;
+}
+
+function isStaged(path: string): boolean {
+  const abs = resolve(path);
+  return Object.values(STAGING_DIRS).some((dir) => abs.startsWith(dir + sep));
+}
 
 /** SHA-256 hash of file contents, hex-encoded */
 export async function computeFileHash(filePath: string): Promise<string> {

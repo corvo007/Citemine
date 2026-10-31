@@ -75,7 +75,15 @@ export async function ingestPaperCore(
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;
   if (existing !== undefined) {
-    return reuseIndexedWork(existing, { workId, libId, metadata, contentHash, timings, traceOpts }, canonicalPath);
+    const reused = reuseIndexedWork(
+      existing,
+      { workId, libId, metadata, contentHash, timings, traceOpts },
+      canonicalPath,
+    );
+    // Found by DOI under another hash: no work keeps the PDF just stored (unless an ingestion of it
+    // is under way)
+    if (!activeHashes.has(contentHash)) discardUnkeptContent(contentHash);
+    return reused;
   }
   const hashKey = contentHash;
   const active = activeHashes.get(hashKey);
@@ -242,6 +250,7 @@ export async function ingestPaperCore(
       title: metadata?.title,
     };
   } finally {
+    discardUnkeptContent(contentHash); // it failed, was stopped, or reused another work
     activeHashes.delete(contentHash);
     completion.resolve();
   }
@@ -462,7 +471,7 @@ export function cleanupFailedWork(workId: string, filePath?: string, contentHash
 
   if (resolvedHash != null) {
     // Content-addressed: its PDF and media go only when no other work references the same content
-    if (!isContentShared(resolvedHash, workId)) removeContentFiles(resolvedHash);
+    if (!isContentHeld(resolvedHash, workId)) removeContentFiles(resolvedHash);
     return;
   }
   if (filePath == null) return;
@@ -479,14 +488,19 @@ export function cleanupFailedWork(workId: string, filePath?: string, contentHash
   }
 }
 
-/** Check if any OTHER work references the same contentHash (cross-library shared file) */
-function isContentShared(contentHash: string, excludeWorkId: string): boolean {
-  const other = db
+/** Whether a work (other than `excludeWorkId`) holds this content hash */
+function isContentHeld(contentHash: string, excludeWorkId?: string): boolean {
+  const holder = db
     .select({ id: works.id })
     .from(works)
-    .where(and(eq(works.contentHash, contentHash), ne(works.id, excludeWorkId)))
+    .where(and(eq(works.contentHash, contentHash), excludeWorkId != null ? ne(works.id, excludeWorkId) : undefined))
     .get();
-  return other != null;
+  return holder != null;
+}
+
+/** Remove the PDF and media an ingestion moved into the store when no work kept them. */
+function discardUnkeptContent(contentHash: string): void {
+  if (!isContentHeld(contentHash)) removeContentFiles(contentHash);
 }
 
 /**

@@ -29,7 +29,7 @@ import { funnelKey, type PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { NotFoundError, InternalError } from "@/Lib/ApiError";
 import { getLibrary } from "@/Services/Library/Management";
 import { log } from "@/Lib/Logger";
-import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY, ONLINE_DIR } from "@/Lib/Pipeline/PipelineConstants";
+import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
 
 // ── Global Candidate Cache ─────────────────────────────────
@@ -563,7 +563,6 @@ export async function ingestPapers(
     fulltextConcurrency: config.initialConcurrency,
     downloadConcurrency: config.initialConcurrency,
     pMapConcurrency: ACQUISITION_CONCURRENCY,
-    onlineDir: ONLINE_DIR,
     tracer,
     paperTidMap,
   };
