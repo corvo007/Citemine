@@ -172,11 +172,11 @@ Orchestrator.deepResearchExecute
 | 目录 | 文件 | 行数 | 内容 |
 | --- | ---: | ---: | --- |
 | `pages/`（顶层页） | 5 | 2,489 | `SearchPage`、`DrPage`、`PapersPage`、`SettingsPage`、`OnboardingPage` |
-| `pages/dr/` | 14 | 2,255 | DR 时间线（按阶段与 agent 分组）、报告视图、研究笔记标签与逐节写作笔记 |
-| `pages/settings/` | 6 | 1,910 | 设置各分区（模型、来源、其他）与表单字段 |
-| `pages/papers/` · `search/` · `followup/` | 15 | 2,048 | 论文库列表与详情、快搜结果、追问线程 |
+| `Pages/Dr/` | 14 | 2,255 | DR 时间线（按阶段与 agent 分组）、报告视图、研究笔记标签与逐节写作笔记 |
+| `Pages/Settings/` | 6 | 1,910 | 设置各分区（模型、来源、其他）与表单字段 |
+| `Pages/Papers/` · `search/` · `followup/` | 15 | 2,048 | 论文库列表与详情、快搜结果、追问线程 |
 | `components/` | 17 | 2,917 | `Markdown`、`SourceInspector`（出处抽屉）、试验 / 说明书 / FAERS / 数据库记录卡与 `ReferenceInspector`（DR 报告与追问共用）、`DatabaseRecordView`、`MermaidFigure`、基础 UI |
-| `lib/` | 20 | 2,014 | `api/` 客户端、`sse/` 事件流与事件注册表（运行页的流所有权 `useRunStream`、断线恢复 `useRunRecovery`）、`i18n/`（总表 `resources.ts`，DR、设置、时间线、研究笔记各一张分表）、主题 |
+| `lib/` | 20 | 2,014 | `api/` 客户端、`sse/` 事件流与事件注册表（运行页的流所有权 `useRunStream`、断线恢复 `useRunRecovery`）、`i18n/`（总表 `Resources.ts`，DR、设置、时间线、研究笔记各一张分表）、主题 |
 | `features/` | 13 | 954 | 复制与 Word / 参考文献导出、上传、引用、设置 payload |
 | `stores/` | 4 | 575 | zustand：`queryStore`、`drStore`、`libraryStore`、`settingsStore` |
 | 根文件、`mock/`、`types/` | 6 | 1,036 | `App.tsx` 路由、`Layout.tsx`、`index.css`（设计令牌） |
@@ -218,18 +218,18 @@ Orchestrator.deepResearchExecute
 | --- | --- |
 | 加一个文献搜索源 | `src/Providers/Search/` + `Lib/ProviderRegistry.ts` 的 `registerAllProviders` |
 | 加一个领域数据库 | `src/Providers/Domain/` + `Types/Domain.ts`；DR 与 MCP 的工具在 `DeepResearch/Tools.ts`、`MCP.ts` |
-| 改某个出版商的正文抽取 | `src/Providers/FullText/selectors/`、`PublisherStrategies.ts`、`ApiExtractor.ts` |
+| 改某个出版商的正文抽取 | `src/Providers/FullText/Selectors/`、`PublisherStrategies.ts`、`ApiExtractor.ts` |
 | 改快搜 prompt | `Services/Query/PlannerPrompt.ts`、`AnswerPrompt.ts`；追问 `FollowUp/FollowUpPrompt.ts` |
 | 改 DR prompt | `DeepResearch/Prompts.ts`、`WriterPrompts.ts`、`ReviewPrompts.ts`、`PromptRules.ts` |
-| 加设置项 | `Types/Settings.ts`（schema）→ `Lib/DefaultSettings.ts`（空模板）→ `Routes/Settings.ts` → `frontend/src/pages/settings/` |
+| 加设置项 | `Types/Settings.ts`（schema）→ `Lib/DefaultSettings.ts`（空模板）→ `Routes/Settings.ts` → `frontend/src/Pages/Settings/` |
 | 加表 / 改表 | `DB/Schema.ts` 与 `DB/Seed.ts` 同步改 |
 | 加 HTTP 端点 | `Routes/*.ts`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md` |
-| 前端新 SSE 事件 | `frontend/src/lib/sse/eventRegistry.ts` + 对应 store |
-| 前端文案 / 颜色 | `frontend/src/lib/i18n/`（`resources.ts` 总表，`dr.ts` / `settings.ts` / `drTimeline.ts` / `drNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
+| 前端新 SSE 事件 | `frontend/src/Lib/Sse/EventRegistry.ts` + 对应 store |
+| 前端文案 / 颜色 | `frontend/src/Lib/I18n/`（`Resources.ts` 总表，`Dr.ts` / `Settings.ts` / `DrTimeline.ts` / `DrNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
 | 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
 | 数据目录 / 版本 / 空闲退出 | `Lib/Paths.ts`、`Lib/Version.ts`、`Lib/IdleClock.ts`；构建标记在 `src/Build.d.ts` |
-| 页内查找（⌘F，含虚拟列表与折叠内容） | `frontend/src/features/find/`；页面用 `useFindSurface` 登记区域、`useFindReveal` 响应跳转，见 `docs/plans/2026-10-31-in-page-find.md` |
-| 运行页的 SSE 跟随、重连、取消 | `frontend/src/lib/sse/useRunStream.ts`、`useRunRecovery.ts`；快照回放在 `stores/*Store.ts` 的 `applyReplay` |
+| 页内查找（⌘F，含虚拟列表与折叠内容） | `frontend/src/Features/Find/`；页面用 `useFindSurface` 登记区域、`useFindReveal` 响应跳转，见 `docs/plans/2026-10-31-in-page-find.md` |
+| 运行页的 SSE 跟随、重连、取消 | `frontend/src/Lib/Sse/useRunStream.ts`、`useRunRecovery.ts`；快照回放在 `stores/*Store.ts` 的 `applyReplay` |
 | 桌面壳 / Docker | `desktop/src/`（`main.ts`、`backend.ts`、`navigation.ts`）/ `Dockerfile`、`compose.yaml`、`scripts/smoke-docker.mjs` |
 
 ## 10. 统计方法

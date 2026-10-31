@@ -38,7 +38,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 
 **观察到的事实（仓库）**
 
-- 前端 `frontend/src/lib/api/base.ts` 同源时 API base 为 `""`，由守护进程托管时前端零改动
+- 前端 `frontend/src/Lib/Api/Base.ts` 同源时 API base 为 `""`，由守护进程托管时前端零改动
 - `@hono/node-server` 1.19.11 自带 `serveStatic`；其实现用 `path.join(root, …)`，绝对路径可用（类型注释说不支持，以实现为准）
 - `frontend/dist` 824 KB；本机 SEA 发布目录 515 MB（含模型）
 - 守护进程空闲 10 分钟退出（`src/Server.ts:262`），`lastActivity` 只在请求进来时更新：开着的页面不发请求，守护进程照样退出
@@ -275,7 +275,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 
 **本地安全**：[Vite DNS rebinding 公告](https://github.com/vitejs/vite/security/advisories/GHSA-vg6x-rcgg-rjx6)、[GitHub：DNS rebinding](https://github.blog/security/application-security/dns-rebinding-attacks-explained-the-lookup-is-coming-from-inside-the-house/)、[Chrome 本地网络访问](https://developer.chrome.com/blog/local-network-access)、[MCP transports 规范](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports)、[jupyter-mcp-server 漏洞复盘](https://pluto.security/blog/notebook-backdoor-jupyter-mcp-server/)、[Glances CVE-2026-32632](https://www.miggo.io/vulnerability-database/cve/CVE-2026-32632)
 
-**代码库**：`src/Server.ts`、`src/App.ts`、`src/CLI.ts`、`src/Lib/DaemonClient.ts`、`src/Lib/Paths.ts`、`src/Lib/Validator.ts`、`src/Routes/Settings.ts`、`src/Routes/BrowserConnector.ts`、`src/Routes/Papers.ts`、`frontend/src/lib/api/base.ts`、`frontend/src/pages/OnboardingPage.tsx`、`scripts/build-sea.mjs`、`node_modules/hono/dist/validator/validator.js`、`node_modules/@hono/node-server/dist/serve-static.mjs`、`electron-updater@6.6.2/out/NsisUpdater.js`
+**代码库**：`src/Server.ts`、`src/App.ts`、`src/CLI.ts`、`src/Lib/DaemonClient.ts`、`src/Lib/Paths.ts`、`src/Lib/Validator.ts`、`src/Routes/Settings.ts`、`src/Routes/BrowserConnector.ts`、`src/Routes/Papers.ts`、`frontend/src/Lib/Api/Base.ts`、`frontend/src/Pages/OnboardingPage.tsx`、`scripts/build-sea.mjs`、`node_modules/hono/dist/validator/validator.js`、`node_modules/@hono/node-server/dist/serve-static.mjs`、`electron-updater@6.6.2/out/NsisUpdater.js`
 
 **历史讨论**：03-14 Electron 方案；04-09 分发设计；05-07 构建链复杂度会话；06-18 SEA Session 3–5 与 Docker 兜底决定
 

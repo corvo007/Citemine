@@ -1,6 +1,6 @@
 # 页内查找（接管 Cmd / Ctrl+F）
 
-> 日期：2026-10-31。用户决定（10-31）：接管系统查找，自己实现；范围只搜当前标签页，先做 DR 页与快搜页，论文库列表暂不做。状态：已实现（`frontend/src/features/find/`），Chromium 实机核对通过；Safari 与桌面版未实测。
+> 日期：2026-10-31。用户决定（10-31）：接管系统查找，自己实现；范围只搜当前标签页，先做 DR 页与快搜页，论文库列表暂不做。状态：已实现（`frontend/src/Features/Find/`），Chromium 实机核对通过；Safari 与桌面版未实测。
 
 ## 为什么
 
@@ -36,14 +36,14 @@
 
 ## 实现位置
 
-- `features/find/match.ts`：折叠与匹配、Markdown 转纯文本、渲染文字到 DOM Range
-- `features/find/context.ts`：`useFindSurface`（登记区域，片段按 deps 缓存）、`useFindReveal`（每次跳转揭示一次）
-- `features/find/FindProvider.tsx` / `FindBar.tsx`：快捷键、匹配与保持当前项、揭示与等待元素渲染、高亮；挂在 `Layout.tsx` 的主内容区
-- 接入：`SearchPage`（回答）、`search/evidence-panel` + `search/components`（证据卡片段）、`dr/timeline` + `dr/agent-card`（时间线片段、卡片与步骤揭示）、`dr/research-notes`、`dr/report-view`；`LazyDetails` 被揭示时展开，`ClampedText` 与步骤各部分带 `data-find-key`（与 `lib/expansion-state.ts` 的展开键同形）
+- `Features/Find/Match.ts`：折叠与匹配、Markdown 转纯文本、渲染文字到 DOM Range
+- `Features/Find/Context.ts`：`useFindSurface`（登记区域，片段按 deps 缓存）、`useFindReveal`（每次跳转揭示一次）
+- `Features/Find/FindProvider.tsx` / `FindBar.tsx`：快捷键、匹配与保持当前项、揭示与等待元素渲染、高亮；挂在 `Layout.tsx` 的主内容区
+- 接入：`SearchPage`（回答）、`search/evidence-panel` + `search/components`（证据卡片段）、`dr/timeline` + `dr/agent-card`（时间线片段、卡片与步骤揭示）、`dr/research-notes`、`dr/report-view`；`LazyDetails` 被揭示时展开，`ClampedText` 与步骤各部分带 `data-find-key`（与 `Lib/ExpansionState.ts` 的展开键同形）
 
 ## 验证（10-31）
 
-- 单元与交互测试：`features/find/match.test.ts`、`FindProvider.test.tsx`（计数包含未渲染内容、跳转时揭示、Shift+Enter、无结果、Esc、查找框内再按 ⌘F 交还浏览器、无区域页面不接管）。前端 45 个测试文件、144 项通过。
+- 单元与交互测试：`Features/Find/Match.test.ts`、`FindProvider.test.tsx`（计数包含未渲染内容、跳转时揭示、Shift+Enter、无结果、Esc、查找框内再按 ⌘F 交还浏览器、无区域页面不接管）。前端 45 个测试文件、144 项通过。
 - Chromium（playwright，本机守护进程与真实运行）：
   - DR 报告「BPA」：10 处，跳转后当前项在视野内。
   - DR 时间线「PubMed」：5 处；核对的两处都在折叠卡片里的工具参数中，跳转时自动展开卡片、滚到步骤、打开「参数」并高亮，冷启动首个匹配约 0.5–1 s 定位。

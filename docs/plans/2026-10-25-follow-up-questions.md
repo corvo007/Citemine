@@ -17,10 +17,10 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
 - **存储**：答案像快搜答案一样存规范 id（段落 `[ctx-…]`，记录 `[nct-…]` / `[fda-…]` / `[db-…]`；DR 的 [n] 保持原样），编造的标签由 `dropUnmappedCitations` 去掉；每轮只存它引用的新段落和记录：`followups.evidence` 为 `kind: "passage"`（与证据卡同形状）| `kind: "record"`（冻结快照，与 DR 报告参考文献同形状），`rank` 即编号；10-31 前的行没有 kind，按段落读。
 - 流事件：`status`（`init` / `tool` + 检索词或查询对象、`source` / `answering`）、`evidence`（段落或记录）、`answer_delta`、最终 `answer`。
 
-**前端**（`frontend/src/pages/followup/`）
+**前端**（`frontend/src/Pages/FollowUp/`）
 
 - `useFollowUps(queryId)` 读取、重连、发起、取消；`reduceFollowUpTurn` 纯 reducer，进 SSE 覆盖测试。工具步骤开始时清空已流出的文字（那是调工具前的自言自语）；最终答案到达时只留被引用的段落，与刷新后一致。
-- 快搜：答案下方三个小按钮；追问轮接在答案后；追问框固定在回答列底部；追问段落和记录接在证据面板末尾、单独小标题，chip 点击滚动到卡片。DR：追问轮接在报告后（`ReportView` 移到 `pages/dr/report-view.tsx`），追问框在报告标签底部，追问 chip 在侧边抽屉打开段落或记录；`Markdown` 同时渲染 [n] 与段落 / 记录 chip。
+- 快搜：答案下方三个小按钮；追问轮接在答案后；追问框固定在回答列底部；追问段落和记录接在证据面板末尾、单独小标题，chip 点击滚动到卡片。DR：追问轮接在报告后（`ReportView` 移到 `Pages/Dr/ReportView.tsx`），追问框在报告标签底部，追问 chip 在侧边抽屉打开段落或记录；`Markdown` 同时渲染 [n] 与段落 / 记录 chip。
 - 选中引用：在答案 / 报告 / 之前的追问里选中文字，浮出"引用追问"按钮（只在该区域内、≤ 8000 字）；引用显示在追问框上方，可去掉。chip 数字两侧加视觉隐藏的方括号，选中和复制得到 `[41][61]` 而不是 `4161`。
 
 ## 答案操作（10-25 晚续，用户决定）
@@ -59,7 +59,7 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
   - DR 追问：从 `queries.references` 解析报告的领域参考文献，`restoreReportReferences` 灌回冻结快照，并按报告号预留；模型在工具结果里看到 `[E<n>]`（不发实时请求），存储时转成报告的 `[n]`，不另生成追问证据。之前轮次找到的记录同样恢复、沿用原号，并在上下文里各列一行。恢复失败的报告记录 warn 后按实时查询处理。
   - Prompt：何时查数据库、说明书先看候选再按 setId 取、FAERS 计数是报告信号不是发生率 / 风险 / 因果、记录读过才可引用并用结果里的标签；正面表述，未加格式样本（教训 #55 #69）。
   - 步数：`MAX_STEPS` 8 → 12。库查一次一到两步；领域查一次是两三步的链（试验搜索 → 详情、说明书候选 → setId、数据库说明 → 搜索 → 记录），一轮里查库 + 一个试验 + 一份说明书在作答前约需 8 步，8 已无余量。循环在模型作答时即结束，上限只防失控。
-  - 前端：试验 / 说明书 / FAERS 卡与试验详情、抽屉的参考文献视图移到 `components/`（`DomainReferenceCards.tsx`、`TrialFacts.tsx`、`ReferenceInspector.tsx`），冻结参考文献的读取移到 `lib/references.ts`。快搜证据面板「追问找到的证据」一节用同一套卡片显示记录（只在「全部」筛选下），「查看原文」与 chip 点击打开同一抽屉；`[nct-…]` / `[fda-…]` / `[db-…]` 与流式 `[E#]` 都能解析成记录 chip；页内查找能找到记录卡标题。DR 追问的新记录 chip 在抽屉里打开同一视图。活动行显示正在查的试验 / 药名 / 数据库。
+  - 前端：试验 / 说明书 / FAERS 卡与试验详情、抽屉的参考文献视图移到 `components/`（`DomainReferenceCards.tsx`、`TrialFacts.tsx`、`ReferenceInspector.tsx`），冻结参考文献的读取移到 `Lib/References.ts`。快搜证据面板「追问找到的证据」一节用同一套卡片显示记录（只在「全部」筛选下），「查看原文」与 chip 点击打开同一抽屉；`[nct-…]` / `[fda-…]` / `[db-…]` 与流式 `[E#]` 都能解析成记录 chip；页内查找能找到记录卡标题。DR 追问的新记录 chip 在抽屉里打开同一视图。活动行显示正在查的试验 / 药名 / 数据库。
   - 导出：Word / 复制的参考文献表包含追问引用的记录，条目为「名称. 标题. Accessed 日期. 链接」（报告自己的记录在单独复制追问时同样如此，不再是「Unknown.」）；RIS / BibTeX 照 DR 的处理把记录计为跳过，报告条目被追问再次引用时只计一次。
   - 验证：`yarn typecheck`、`yarn lint` 通过；前端测试 47 个文件 153 项全过（新增：`reduceFollowUpTurn` 的记录流式与回放、证据面板记录卡、记录 chip、记录引用解析、快搜 / DR 导出含追问记录）。另用临时脚本在隔离数据目录、假 OpenAI 兼容接口上把 `executeFollowUp` 跑通 13/13（未提交，无付费调用，只发一次 ClinicalTrials.gov 公开请求）：旧行按段落读；快搜追问新试验得下一个号、存 `[nct-…]`、编造标签被删；下一轮复用冻结快照、不重发证据；DR 追问对报告已引用的试验沿用 [2] 和冻结快照。
   - 剩余：真实运行验收（快搜与 DR 各追问一次涉及试验 / 说明书的问题：出卡、chip 跳转、刷新后回放一致、DR 沿用报告编号与冻结快照），需重新构建并重启后端。未改：DR 追问检索到报告已引用的论文段落时仍另得新号（与 10-25 相同；导出时按 paperId 并入报告条目）；DR 追问流式时报告记录的 `[E<n>]` chip 显示「?」，答案完成后变成 [n]。

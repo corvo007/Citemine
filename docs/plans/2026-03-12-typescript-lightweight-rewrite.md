@@ -232,13 +232,13 @@ paper-qa-ui/
 │   │
 │   ├── db/
 │   │   ├── schema.ts                # Drizzle schema 定义
-│   │   ├── client.ts                # SQLite 连接（bun:sqlite / better-sqlite3）+ LanceDB
+│   │   ├── Client.ts                # SQLite 连接（bun:sqlite / better-sqlite3）+ LanceDB
 │   │   └── seed.ts                  # 默认 settings + migration
 │   │
 │   ├── routes/
 │   │   ├── queries.ts               # POST/GET /api/queries, SSE
 │   │   ├── papers.ts                # GET /api/papers, POST reindex
-│   │   ├── settings.ts              # GET/PATCH /api/settings, presets
+│   │   ├── Settings.ts              # GET/PATCH /api/settings, presets
 │   │   └── media.ts                 # GET /api/media/:id
 │   │
 │   ├── services/
@@ -251,7 +251,7 @@ paper-qa-ui/
 │   │   ├── ingestion.ts             # PDF → OCR → 对象 → 索引
 │   │   ├── object-projection.ts     # 提取表格/图表/图片
 │   │   ├── paper-library.ts         # 语料管理 + reindex
-│   │   └── settings.ts              # 运行时配置 + presets
+│   │   └── Settings.ts              # 运行时配置 + presets
 │   │
 │   ├── providers/                   # 外部 API 隔离层
 │   │   ├── llm.ts                   # OpenAI SDK (chat + embed + rerank)
@@ -264,7 +264,7 @@ paper-qa-ui/
 │   ├── types/                       # 共享类型定义
 │   │   ├── retrieval.ts             # CandidateEvidence, EvidenceObject 等
 │   │   ├── query.ts                 # QueryResult, Context, SSE events
-│   │   └── settings.ts              # RuntimeSettings, presets
+│   │   └── Settings.ts              # RuntimeSettings, presets
 │   │
 │   └── lib/                         # 纯工具函数
 │       ├── sse.ts                   # SSE streaming helper

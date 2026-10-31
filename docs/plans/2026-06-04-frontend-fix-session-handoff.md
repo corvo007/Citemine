@@ -23,7 +23,7 @@
 - **papers-pdf-button-404**：PDF 按钮按 `fulltextSource === "pdf_ocr"` 显示（原按 `fullTextAvailable`，html_api 论文点击 404）
 - EmptyPapers 闪烁：`loading` 初值改 true
 
-### Deep Research（`drStore.ts` 重写 + `DrPage.tsx`）
+### Deep Research（`DrStore.ts` 重写 + `DrPage.tsx`）
 - **DR-1（P0）live timeline 自毁**：buffered chunk（dr_agent_text/thinking/answer_delta）live 广播无 seq，原 reducer 用 lastSeq 兜底导致每个 chunk 覆盖最近的持久化事件。改为仅 `hasSeq` 事件进 timeline。
 - **DR-2 报告重复**：`answer` 事件改为权威 REPLACE，`answer_delta` append/replay
 - **DR-3 错误/取消显示绿色"完成"**：加 `dr_critical_error` handler（error+done）+ `status{step:cancelled}` handler（cancelled+done）+ `markCancelled`；DrPage 仅 `done && !error && !cancelled` 显示绿色。**含验证 agent 抓到的 P1 回归**：reconnect 到已取消 DR 的 `status{step:cancelled}` 事件原 drStore 无 status case → 显示绿色，已修 + 加回归测试。
@@ -32,14 +32,14 @@
 - **DR-9 stats 兜底**：从 `dr_agent_done` 累加 `aggregateStats`，DrPage 在无 `dr_progress phase:stats` 时回退
 - **DR-12 options 结构化**：`{label, description}` 对象，按 index 做 key（原扁平为字符串，丢 description + 重复 label key 冲突）
 
-### 快搜 + 重连（`SearchPage.tsx` / `queryStore.ts` / backend）
+### 快搜 + 重连（`SearchPage.tsx` / `QueryStore.ts` / backend）
 - **qs-1（P0）reconnect 答案坍缩**：`TaskRegistry.attachObserver` 加 `replayBuffer` 参数；reconnect 路由（`Queries.ts`）传 `false`，避免 ring buffer 把每个 live answer_delta 当 replay:true REPLACE 重放导致答案只剩最后一个碎片。DB replay 已覆盖持久化状态。
 - **SHR-01 reconnect 丢 searchMode**：reconnect effect 用 `api.getQuery` 取真实 searchMode 还原 Stepper（原默认 hybrid）。**已浏览器实测**：local 查询正确显示 5 步 stepper。
 - **qs-5 cancel 抢跑**：queryId 未知时点 Cancel，用 `pendingCancelRef` 延迟到首个 status 事件带来 queryId 再取消后台任务
 - **openWhenHidden**：4 个 fetchEventSource 全加，避免切 tab 时 abort + 重发请求（重复上传/查询）
 - **DR-3 backend reconnect 终态**：`getQueryStatus` 增 errorMessage；reconnect 对 error/cancelled 查询 emit error / status:cancelled 而非裸 done
 
-### 设置（`SettingsPage.tsx` / `settingsStore.ts`）
+### 设置（`SettingsPage.tsx` / `SettingsStore.ts`）
 - **SET-01（P1）"发现"孤立角色绑定**：discover 改为按 model 字符串只追加新模型，保留已有 id（原整体替换 models[] 全 id:'' → 保存后 mint 新 id → 所有 LLM 角色 "Unknown model"）
 - **SET-02 discover 错误处理**：走 runAction + apiHost 空时禁用
 - **SET-03 空行 422**：saveProviders 前端校验空 model/apiHost（原一个空行 422 整批，丢全部编辑）。验证 agent 指出 apiHost 校验对所有 provider 生效（已去掉 enabled 例外）
@@ -50,10 +50,10 @@
 - `SettingsPage.tsx` 1581 → **395** + `settings/`（fields 308 / factories 105 / sections-models 305 / sections-sources 324 / sections-misc 196）
 - `PapersPage.tsx` 991 → **394** + `papers/`（detail 185 / list 158 / shared 62 / demo 214）
 - `SearchPage.tsx` 649 → **338** + `search/`（components 179 / render 45 / demo 94）
-全部 frontend 源文件现 <600 行；无 `any`/`as any`/`@ts-ignore`；仅 `types/api.ts` 单向 re-export 后端类型。
+全部 frontend 源文件现 <600 行；无 `any`/`as any`/`@ts-ignore`；仅 `types/api.ts`（现 `Lib/Api/Types.ts`）单向 re-export 后端类型。
 
 ### Markdown 渲染（用户反馈"答案没渲染"）
-答案/DR 报告原用 crude `renderAnswer`（只处理 `## ` + 段落，`#`/`###`/`**`/列表/表格全显示原始 markdown）。引入 **react-markdown + remark-gfm + @tailwindcss/typography**（`@plugin` in index.css），新建 `components/Markdown.tsx`：react-markdown 渲染结构（标题/粗体/列表/GFM 表格），自定义 `injectCitations` 递归把文本里的 `[ctx-…]/[meta-…]` 标记替换成可点击证据 chip（hover 高亮 + 点击开抽屉），保留原引用交互。SearchPage 答案 + DrPage 报告都改用 `<Markdown>`。删除死代码 `search/render.tsx`。实测：1 h1 / 3 h2 / 12 h3 / 41 bold / 12 lists / 1 table / **72 引用 chip**，零原始 `##`/`**`。
+答案/DR 报告原用 crude `renderAnswer`（只处理 `## ` + 段落，`#`/`###`/`**`/列表/表格全显示原始 markdown）。引入 **react-markdown + remark-gfm + @tailwindcss/typography**（`@plugin` in index.css），新建 `Components/Markdown.tsx`：react-markdown 渲染结构（标题/粗体/列表/GFM 表格），自定义 `injectCitations` 递归把文本里的 `[ctx-…]/[meta-…]` 标记替换成可点击证据 chip（hover 高亮 + 点击开抽屉），保留原引用交互。SearchPage 答案 + DrPage 报告都改用 `<Markdown>`。删除死代码 `search/render.tsx`。实测：1 h1 / 3 h2 / 12 h3 / 41 bold / 12 lists / 1 table / **72 引用 chip**，零原始 `##`/`**`。
 
 ## 3. 测试 / 验证状态
 
@@ -66,7 +66,7 @@
 `readPaperChunks`（`PaperRepository.ts`）原按 `evidenceObjects.pageNum` 过滤 + topK 上限，但两个调用者（`/api/papers/read` 路由 + DR `read_paper` 工具）都把结果当 0-based ordinal 用 → pageNum>endChunk 起始的论文首屏空白。**后端根因修复**（用户授权"大胆改后端"）：改为取该论文全部 chunk 按 `(workId, pageNum, id)` 稳定排序，赋 **dense per-paper ordinal**，按 ordinal 切片 [startChunk, endChunk]，封顶 topK。`FullTextReadRow` 加 `chunkIndex` 字段；路由 + DR 工具改用 `r.chunkIndex`。FE 无需改（本就按 0-based 翻页，现匹配）。MCP `read_paper` 同样受益（agent "读 chunk 0-5" 现返回前 6 个阅读序，不再因 pageNum 错位返回空）。实测：`[0,4]`→ordinal 0-4 有内容，`[5,9]`→5-9 连续；FE 点击论文 Chunks tab 正常加载。
 
 ### Markdown 答案渲染（用户反馈，已完成）
-react-markdown + remark-gfm + @tailwindcss/typography；`components/Markdown.tsx` 渲染标题/列表/GFM 表格 + `injectCitations` 保留可点击引用 chip。SearchPage 答案 + DrPage 报告改用。实测：标题/粗体/列表/表格全渲染，72 引用 chip，零原始 markdown。
+react-markdown + remark-gfm + @tailwindcss/typography；`Components/Markdown.tsx` 渲染标题/列表/GFM 表格 + `injectCitations` 保留可点击引用 chip。SearchPage 答案 + DrPage 报告改用。实测：标题/粗体/列表/表格全渲染，72 引用 chip，零原始 markdown。
 
 ### qs-4 evidence media（已完成，commit 082eecc）
 `EvidenceInspector` 替代 `<pre>` 文本：metadata chips + sourceText 走 Markdown（表格 chunk 渲染成真表格）+ image media（`<img>`）+ table media。EvidenceCard 加 Table/Figure 类型徽章。`normalizeInlineTable` 把单行内联 markdown 表格拆成多行供 remark-gfm 解析。DrawerState.content 改 ReactNode。实测：表格 chunk 在 inspector 渲染成 4 行真表格。
@@ -94,4 +94,4 @@ react-markdown + remark-gfm + @tailwindcss/typography；`components/Markdown.tsx
 - 后端 `tsx --watch src/DevServer.ts` 自动 reload，改动即时生效
 - 前端已冷重启：`vite --host 127.0.0.1`（bind IPv4 匹配用户 URL）
 - **后台有 `test-dr-e2e.ts` 在跑**：不断创建/切换 library，导致 active library 频繁变化（sidebar "暂无查询" 是因为切到了空的新 DR library）。非 bug。
-- 共享 types：`frontend/src/types/api.ts` 单向 re-export 后端 `src/Types/Api`（符合 2026-03-18 讨论决定，未提取 shared/）
+- 共享 types：`frontend/src/Lib/Api/Types.ts` 单向 re-export 后端 `src/Types/Api`（符合 2026-03-18 讨论决定，未提取 shared/）

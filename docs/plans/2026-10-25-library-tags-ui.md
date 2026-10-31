@@ -26,7 +26,7 @@
 
 后端配套：`libraries.origin`（`user` / `deep_research`，按 `DR: ` 前缀回填）；`GET /api/papers`、`/stats`、`/:id`、`/:id/pdf` 不带 `libraryId` 即为全库，列表每篇带 `libraryIds`；`POST /api/queries` 接受 `libraryId: null`（全库）与 `ingestLibraryId`，查询行记 `library_scope`；执行器的 FTS / 实体 FTS / ANN / 语言分布 / 计数按库列表取。CLI 与 MCP 仍走守护进程的「当前库」，`switch_library` 语义不变。
 
-实现：`frontend/src/lib/libraries.ts`（分组、短名、记忆的目标库）、`frontend/src/components/LibraryPicker.tsx`、`Layout.tsx`、`PapersPage.tsx`、`SearchPage.tsx`、`papers/list.tsx`、`papers/detail.tsx`；后端 `Services/Library/PaperRepository.ts`、`Routes/Papers.ts`、`Routes/Queries.ts`、`Services/Query/QueryExecutor.ts`、`Services/Query/LocalRetrieval.ts`、`DB/Schema.ts`、`DB/Seed.ts`。
+实现：`frontend/src/Lib/Libraries.ts`（分组、短名、记忆的目标库）、`frontend/src/Components/LibraryPicker.tsx`、`Layout.tsx`、`PapersPage.tsx`、`SearchPage.tsx`、`Papers/List.tsx`、`Papers/Detail.tsx`；后端 `Services/Library/PaperRepository.ts`、`Routes/Papers.ts`、`Routes/Queries.ts`、`Services/Query/QueryExecutor.ts`、`Services/Query/LocalRetrieval.ts`、`DB/Schema.ts`、`DB/Seed.ts`。
 
 ## 第二步（待拍板）：改数据模型
 

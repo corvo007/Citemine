@@ -30,5 +30,5 @@
 
 - 快照回放改为原子替换状态（`drStore` / `queryStore` 的 `applyReplay`），恢复路径只替换数据、不动视图；检查点组件因 `pendingInteraction` 不经过空值而保持挂载，输入保留。
 - 只有确实失联才恢复：后端无响应的失败（`ApiError.unreachable`，存为 `connectionRetryable`）按退避重试并在返回前台 / 网络恢复时重连；其余失败只留手动「重新连接」。连接正常时，仅在隐藏 ≥ 30 s（`SUSPEND_SUSPECT_MS`，可能被挂起）、期间离线、或从往返缓存恢复时才替换连接。恢复成功后退避次数归零。
-- DR 与快搜共用 `lib/sse/useRunStream.ts`（原先两页共 6 份流所有权代码）。拿到运行 id 之前点取消、随后切到别的运行时，创建请求保留到 id 到达再取消；此前快搜会丢掉这次取消，DR 页则从不补发。
+- DR 与快搜共用 `Lib/Sse/useRunStream.ts`（原先两页共 6 份流所有权代码）。拿到运行 id 之前点取消、随后切到别的运行时，创建请求保留到 id 到达再取消；此前快搜会丢掉这次取消，DR 页则从不补发。
 - 验证：`useRunRecovery`、DR 恢复与流导航测试按新语义重写 / 新增，前端 43 个测试文件、139 项通过；类型检查与 ESLint 通过。真实浏览器挂起仍未在 iPhone Safari 实测。

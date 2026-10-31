@@ -17,7 +17,7 @@
 | `src/Lib/ObjectProjection.ts` | Modify | Add `splitOversizedRegions()` + short noise filter + caption-aware non-evidence check |
 | `src/Lib/ChunkFilter.ts` | Modify | Add Harvard-style reference pattern to `REF_ENTRY_PATTERNS` |
 | `src/Providers/OCR/MarkdownToRegions.ts` | Modify | Remove split logic (L177-197) + short noise filter (L200-208); keep OCR-specific boilerplate regex |
-| `src/Providers/FullText/types.ts` | Modify | Simplify `convertToContentRegions`: 1:1 section→region mapping, 0-indexed pageNum |
+| `src/Providers/FullText/Types.ts` | Modify | Simplify `convertToContentRegions`: 1:1 section→region mapping, 0-indexed pageNum |
 | `src/Providers/FullText/HtmlContentExtractor.ts` | Modify | Fix heading regex: `^#{1,3}` instead of `^#{2,3}` |
 | `src/Services/Query/LocalRetrieval.ts` | Modify | Add `fulltextSource` to retrieval result SQL |
 | `src/Services/Query/DeepResearch/LlmHelpers.ts` | Modify | Suppress `p.X` for HTML-sourced papers |
@@ -30,7 +30,7 @@
 **Files:**
 - Modify: `src/Lib/ObjectProjection.ts:1-8,25-45`
 - Modify: `src/Providers/OCR/MarkdownToRegions.ts:14,177-208`
-- Modify: `src/Providers/FullText/types.ts:95-155`
+- Modify: `src/Providers/FullText/Types.ts:95-155`
 
 The core change: move size-capping logic to the convergence point so ALL regions go through it regardless of source.
 
@@ -136,7 +136,7 @@ The result section (lines 177 onwards) becomes:
 
 - [ ] **Step 3: Simplify convertToContentRegions in types.ts**
 
-In `src/Providers/FullText/types.ts`, replace the split logic (lines 112-138) with 1:1 section→region mapping. Also switch to 0-indexed pageNum:
+In `src/Providers/FullText/Types.ts`, replace the split logic (lines 112-138) with 1:1 section→region mapping. Also switch to 0-indexed pageNum:
 
 ```ts
 export function convertToContentRegions(extracted: ExtractedFullText): ContentRegion[] {
@@ -196,7 +196,7 @@ Expected: no errors
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/Lib/ObjectProjection.ts src/Providers/OCR/MarkdownToRegions.ts src/Providers/FullText/types.ts
+git add src/Lib/ObjectProjection.ts src/Providers/OCR/MarkdownToRegions.ts src/Providers/FullText/Types.ts
 git commit -m "refactor: unify chunk splitting at ObjectProjection convergence point"
 ```
 

@@ -11,7 +11,7 @@
 
 ## 实现
 
-- `lib/i18n/message.ts`：`UiMessage` 保存源文本或翻译 key / values，`messageText` 在显示时翻译，支持包含本地化原因的提示。
+- `Lib/I18n/Message.ts`：`UiMessage` 保存源文本或翻译 key / values，`messageText` 在显示时翻译，支持包含本地化原因的提示。
 - `LocalizedError` 保留可读的 Error.message，供日志使用；`readError` 提取用于界面状态的翻译信息，ApiError 与剪贴板拒绝错误采用该路径。
 - DR、快搜、论文、设置、首次配置、追问和导出的本地提示保存 UiMessage，已有提示随界面切换。后端诊断、论文标题、模型输出与未知进度保留原始内容。
 - 已知进度 code 转为 UiMessage；快搜日志和上传详情保存翻译信息，上传列表渲染时使用同一格式化函数。

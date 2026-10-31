@@ -255,6 +255,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 无状态逻辑用纯函数；只有管理状态 / 生命周期才用 class
 - 纯函数（无 I/O、无状态）属于 `Lib/`，不住在编排层 Service 文件中
 - 用 path alias（`@/`），禁止跨目录 `../../`
+- 文件与目录名一律 PascalCase（10-31 用户决定，`src/` 与 `frontend/src/`）：组件、模块、目录都是每个词首字母大写（`Pages/Search/EvidencePanel.tsx`、`Lib/Api/Types.ts`）。按惯例保留：`index.*`、`main.*`、`use` 开头的 hook、`*.d.ts`；`scripts/`、`desktop/` 保持现名。前端自己的类型在 `Lib/Api/Types.ts`，`@/Types` 留给后端 `src/Types`。macOS 大小写不敏感：只改大小写的重命名用两步 `git mv`（先改成临时名）
 
 ### 不过度工程
 

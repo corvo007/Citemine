@@ -276,7 +276,7 @@ import { Hono } from "hono";
 import { db } from "@/db/client";
 import { queries, contexts } from "@/db/schema";
 import { executeQuery, getProgress } from "@/services/query-executor";
-import { createSseResponse } from "@/lib/sse";
+import { createSseResponse } from "@/Lib/Sse";
 import { eq } from "drizzle-orm";
 
 export const queriesRoute = new Hono();

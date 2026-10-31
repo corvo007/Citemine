@@ -44,7 +44,7 @@ Defuddle 的 `contentSelector` 是**定位机制 + 自动清理**：传入 CSS s
 
 ### 2.2 学术出版商 HTML 结构
 
-项目已有 13 套 per-publisher CSS selectors（`src/Providers/FullText/selectors/`），覆盖 MDPI/PLOS/arXiv/PMC/Frontiers/BMC/Nature/Springer/ScienceDirect/Cell/Wiley/T&F/OUP/IEEE。
+项目已有 13 套 per-publisher CSS selectors（`src/Providers/FullText/Selectors/`），覆盖 MDPI/PLOS/arXiv/PMC/Frontiers/BMC/Nature/Springer/ScienceDirect/Cell/Wiley/T&F/OUP/IEEE。
 
 **通用模式**：大部分学术出版商使用语义 HTML5（`<article>`, `<section>`, `<h2>`/`<h3>` 层级）。正文容器常见 class：
 - Nature: `div.c-article-body`
@@ -280,17 +280,17 @@ if (bodyEl) {
 
 两个 publisher 的 body selector 已失效，需更新：
 
-**`selectors/wiley.ts`**：`div.article-body-section` → 添加 `.article__body` 为首选
+**`Selectors/Wiley.ts`**：`div.article-body-section` → 添加 `.article__body` 为首选
 ```typescript
 body: [".article__body", "div.article-body-section", "section.article-section__content", "main", "article"],
 ```
 
-**`selectors/frontiers.ts`**：`div.JournalFullText` → 添加 `.ArticleContent` 为首选（Frontiers V4 前端重构，`.ArticleDetailsV4__main` 是外层包含 aside）
+**`Selectors/Frontiers.ts`**：`div.JournalFullText` → 添加 `.ArticleContent` 为首选（Frontiers V4 前端重构，`.ArticleDetailsV4__main` 是外层包含 aside）
 ```typescript
 body: [".ArticleContent", ".ArticleDetailsV4__main", "div.JournalFullText", "div.article-section", "div#article-content", "main"],
 ```
 
-**`selectors/ieee.ts`**：`div.article-text` / `section.article-body` → 添加 `.document-main-left-trail-content` 为首选（IEEE SPA/Angular 重构）
+**`Selectors/Ieee.ts`**：`div.article-text` / `section.article-body` → 添加 `.document-main-left-trail-content` 为首选（IEEE SPA/Angular 重构）
 ```typescript
 body: [".document-main-left-trail-content", "section.tab-pane", "div.article-text", "section.article-body", "main", "article"],
 ```

@@ -103,13 +103,13 @@
 
 ### 做了什么
 
-- **论文库侧栏「Zotero」一节**（`frontend/src/pages/papers/zotero-panel.tsx`）：
+- **论文库侧栏「Zotero」一节**（`frontend/src/Pages/Papers/ZoteroPanel.tsx`）：
   - 连接状态：本地 API 与 Debug Bridge 各一行（`status` action），不可用时给出处理办法（开启「允许此计算机上的其他应用程序与 Zotero 通信」、安装 Debug Bridge 并设 token），并链接到「设置 → Zotero」（`/settings?section=zotero`，设置页现按该参数打开分区）。侧栏较窄，办法折叠在「怎么解决」里，对话框中完整显示。
   - 「从 Zotero 导入」：选集合（含子集合树；「整个 Zotero 文库」是显式选项，不作默认，避免误把整个文库导进一个库）→ 选目标库（沿用 `defaultTargetLibrary` 与上传的记忆）→ 后台任务。
   - 「同步」：选库后显示其游标（上次同步时间与集合，或「尚未同步」），集合默认取该库上次同步的集合；换集合时提示会从头比对。
   - 任务进度：阶段行与逐篇行、停止按钮；结束后列出导入 / 已存在 / 无 PDF 跳过 / 失败（同步另有更新元数据），另注非论文条目数，可展开逐篇记录。任务 ID 存 localStorage，切页或刷新后按 ID 重连（与上传同法）；后端已忘掉的任务（404）静默丢弃。完成后刷新论文列表、统计与库列表（游标）。
-- **写入 Zotero**（`frontend/src/features/zotero/ExportDialog.tsx`）：论文库「选择论文」后勾选（行变为复选框，「全选已加载」只选已加载的行），或快搜答案 / DR 报告的「导出参考文献 ▾ → 写入 Zotero…」（与 RIS / BibTeX 同一批被引论文）。对话框先查 Bridge，缺 token 或不可达时禁用开始并说明原因、给设置链接；选集合（可不放入集合）后写入，结果列新建 / 关联已有 / 仅元数据 / 已写入过 / 失败。关闭对话框不停止写入，重新打开可看到结果；看过一次后再开即为新表单。
-- 共用部件：`features/zotero/`（任务 reducer，结果按 `Types/Zotero.ts` 的 schema 解析；状态 / 集合 / 任务 hooks；状态、集合下拉、任务报告组件）、基于 Radix 的 `components/Dialog.tsx`、SSE 消费方 `zotero`（`zotero_result` 不再是无人消费的事件）、文案表 `lib/i18n/zotero.ts`（中英）。
+- **写入 Zotero**（`frontend/src/Features/Zotero/ExportDialog.tsx`）：论文库「选择论文」后勾选（行变为复选框，「全选已加载」只选已加载的行），或快搜答案 / DR 报告的「导出参考文献 ▾ → 写入 Zotero…」（与 RIS / BibTeX 同一批被引论文）。对话框先查 Bridge，缺 token 或不可达时禁用开始并说明原因、给设置链接；选集合（可不放入集合）后写入，结果列新建 / 关联已有 / 仅元数据 / 已写入过 / 失败。关闭对话框不停止写入，重新打开可看到结果；看过一次后再开即为新表单。
+- 共用部件：`Features/Zotero/`（任务 reducer，结果按 `Types/Zotero.ts` 的 schema 解析；状态 / 集合 / 任务 hooks；状态、集合下拉、任务报告组件）、基于 Radix 的 `Components/Dialog.tsx`、SSE 消费方 `zotero`（`zotero_result` 不再是无人消费的事件）、文案表 `Lib/I18n/Zotero.ts`（中英）。
 
 ### 为前端补的后端改动（`778fcb8`）
 
@@ -161,7 +161,7 @@
 7. PDF 无正文、只保留摘要的论文不写回 Zotero key、不计入任何一项（汇总对不上，每次导入都重做）：写回并计入导入。`e1b6cae`
 8. 还在读取 Zotero 条目（入库之前）时停止的导入没有计数，已复制的 PDF 留在 `data/papers/zotero/`。导入步骤移到 `Services/Zotero/Import.ts`（`Zotero.ts` 已到 600 行），停止时跳出读取、删掉已复制的 PDF、报告已计的数；入库开始后才停止的，未轮到入库的复制件也删掉。同步的元数据更新循环停止时同样报告已完成的部分。实测：82 条集合开始 0.4 s 后停止，0.5 s 结束，报告已存在 26、无 PDF 2，已复制的 28 份 PDF 全部删除。
 
-整理（10-31，用户要求命名一致、分类合理）：后端 `Services/Zotero.ts` 与 `Services/Zotero/Import.ts` 并为 `Services/Zotero/` 目录，按用户动作分 `Connection` / `Import` / `Sync` / `Export`，`index.ts` 只导出入口（同 `Services/Library/`）；`Types/Zotero.ts` 里的纯函数移到 `Lib/ZoteroItems.ts`、`Lib/ZoteroItemScript.ts`，`Types` 只留 schema。前端 `features/zotero/` 的 `parts.tsx` / `hooks.ts` 拆为一个组件或 hook 一个文件、文件名即导出名（同 `features/` 其他目录与 `lib/sse/useRunStream.ts`）。均不改行为。
+整理（10-31，用户要求命名一致、分类合理）：后端 `Services/Zotero.ts` 与 `Services/Zotero/Import.ts` 并为 `Services/Zotero/` 目录，按用户动作分 `Connection` / `Import` / `Sync` / `Export`，`index.ts` 只导出入口（同 `Services/Library/`）；`Types/Zotero.ts` 里的纯函数移到 `Lib/ZoteroItems.ts`、`Lib/ZoteroItemScript.ts`，`Types` 只留 schema。前端 `Features/Zotero/` 的 `parts.tsx` / `hooks.ts` 拆为一个组件或 hook 一个文件、文件名即导出名（同 `features/` 其他目录与 `Lib/Sse/useRunStream.ts`）。均不改行为。
 
 仍未处理：
 

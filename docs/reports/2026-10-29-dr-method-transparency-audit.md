@@ -28,7 +28,7 @@
 - `src/Types/DeepResearch.ts`：`sourceActivityEntrySchema`、`paperSearchEntrySchema`、`drCheckpointSchema`。
 - `src/Services/Query/DeepResearch/Orchestrator.ts`：台账恢复与 `saveCheckpoint`；`DrEventRepository.ts`：事件持久化、排除内部检查点。
 - `src/Services/Query/DeepResearch/Writer.ts`：`generateAvailabilitySection`、`assembleReport`、`auditEvidenceCoverage`。
-- `frontend/src/pages/dr/export.ts`：`buildReportExport`；`research-notes.tsx`、`section-notes.tsx`：过程笔记展示。
+- `frontend/src/Pages/Dr/Export.ts`：`buildReportExport`；`ResearchNotes.tsx`、`SectionNotes.tsx`：过程笔记展示。
 - `docs/plans/2026-10-24-dr-fix-tracker.md` P1-2：BNCT 运行已看到各来源检索次数与空结果披露。
 - `docs/reports/2026-10-27-dr-finalization-checkpoints.md`：故障注入覆盖写作后半程状态恢复，未代表新的真实服务失败验收。
 

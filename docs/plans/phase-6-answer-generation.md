@@ -20,7 +20,7 @@ bun add @anthropic-ai/sdk @google/genai
 
 **Steps:**
 
-- [ ] **Step 1: 确认 settings.ts 中 llm 配置**
+- [ ] **Step 1: 确认 Settings.ts 中 llm 配置**
 
 确保 `RuntimeSettings.llm` 包含：
 

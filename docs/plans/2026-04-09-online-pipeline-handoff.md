@@ -37,9 +37,9 @@
 | `src/Services/Library/Operations.ts` | +`filterProvidersByDomain` 集成 |
 | `src/Providers/FullText/FullTextExtractor.ts` | 三层 fallback：HTTP Defuddle → Patchright 浏览器 |
 | `src/Providers/FullText/HtmlExtractor.ts` | EXTRACT_FN 垃圾清理（Nature/BMC recommendations 等） |
-| `src/Providers/FullText/selectors/wiley.ts` | +`.article__body`（原 selector 失效） |
-| `src/Providers/FullText/selectors/frontiers.ts` | +`.ArticleContent`（V4 重构） |
-| `src/Providers/FullText/selectors/ieee.ts` | +`.document-main-left-trail-content`（Angular SPA） |
+| `src/Providers/FullText/Selectors/Wiley.ts` | +`.article__body`（原 selector 失效） |
+| `src/Providers/FullText/Selectors/Frontiers.ts` | +`.ArticleContent`（V4 重构） |
+| `src/Providers/FullText/Selectors/Ieee.ts` | +`.document-main-left-trail-content`（Angular SPA） |
 | `src/Lib/Logger.ts` | 删除 MIN_LOG_LEVEL/shouldLog 遗留 + initLogger 读 env |
 | `src/Lib/ProgressReporter.ts` | 删除 shouldLog 依赖，pino 直接路由 |
 | `src/Services/Ingestion/AcquisitionPipeline.ts` | +`runWithLogContext({ paperId })` 包裹 |

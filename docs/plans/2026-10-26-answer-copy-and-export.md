@@ -232,7 +232,7 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
 后端：POST /api/papers/citations { paperIds, format: "ris" | "bibtex" } → 文本文件
 ```
 
-- **代码位置**：`frontend/src/features/export/`。原 `features/search/export.ts` 已删除，`buildAnswerExport` 由 `buildCitedDocument` / `toMarkdown` 取代，不留两套实现。
+- **代码位置**：`frontend/src/Features/Export/`。原 `features/search/export.ts` 已删除，`buildAnswerExport` 由 `buildCitedDocument` / `toMarkdown` 取代，不留两套实现。
 - **编号规则**：
   - 快搜：所有 section（答案和各轮追问）共用一套编号，按首次出现排序；`[ctx-…]` 和 `[E#]` 都映射成 `[n]`。
   - DR：报告的 `[n]` 保持不变；追问里的段落引用沿用页面上的线程编号（接在参考文献最大号之后），并追加到参考文献表末尾。
@@ -283,7 +283,7 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
 
 | 阶段 | 范围 | 规模估计 | 验证 |
 |---|---|---|---|
-| 1 复制双写 | `features/export` 的模型和 Markdown/HTML 渲染；所有复制按钮改用双写；`## 参考文献` 标题与 DOI 链接；迁移 `buildAnswerExport` | 约 200 行，新增 `rehype-stringify`，显式声明 unified 三件套 | 手动粘贴到 Word（Mac）、WPS、飞书、Notion、Obsidian、微信，各一次 |
+| 1 复制双写 | `Features/Export` 的模型和 Markdown/HTML 渲染；所有复制按钮改用双写；`## 参考文献` 标题与 DOI 链接；迁移 `buildAnswerExport` | 约 200 行，新增 `rehype-stringify`，显式声明 unified 三件套 | 手动粘贴到 Word（Mac）、WPS、飞书、Notion、Obsidian、微信，各一次 |
 | 2 导出 Word | 顶部「导出 Word」；`toDocx`；Mermaid 转 PNG；快搜和 DR 的导出内容（含追问） | 约 300–400 行，新增 `docx`（懒加载） | 在 Word（Mac）和 WPS 打开：一条快搜加 2 轮追问；BNCT DR 报告（3.7 万字、2 张图、91 篇文献） |
 | 3 参考文献导出 | `Lib/CitationFormats.ts`、`/api/papers/citations`、两处下拉按钮 | 约 250 行 | 导入 Mac 上的 Zotero 10：条数一致，作者、期刊、卷期页、DOI 正确；BibTeX 用 Zotero / BBT 解析 |
 
@@ -321,8 +321,8 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
 
 **代码库**
 
-- `frontend/src/features/search/export.ts`
-- `frontend/src/components/MermaidFigure.tsx`（`htmlLabels: true`）
+- `frontend/src/Pages/Search/Export.ts`
+- `frontend/src/Components/MermaidFigure.tsx`（`htmlLabels: true`）
 - `src/DB/Schema.ts`（works：volume / issue / pages / pmid）
 - 实测：BNCT DR 报告 3.7 万字、2 张 Mermaid 图、91 条参考文献
 
@@ -335,14 +335,14 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
 
 ### 阶段 1 复制双写（2026-10-26 完成）
 
-- `frontend/src/features/export/`：`document.ts`（内容模型与两种编号）、`render.ts`（Markdown 与 HTML）、`clipboard.ts`（双写与非安全上下文回退）；单元测试 `document.test.ts`。
+- `frontend/src/Features/Export/`：`Document.ts`（内容模型与两种编号）、`Render.ts`（Markdown 与 HTML）、`Clipboard.ts`（双写与非安全上下文回退）；单元测试 `Document.test.ts`。
 - 快搜答案、快搜追问、DR 报告、DR 追问四处「复制」都改为双写。DR 追问单独复制时沿用页面编号（报告 `[n]` 加段落号），并列出它引用的报告条目和段落；以前它从 [1] 重新编号，会和报告的号撞车。
 - 浏览器实测（拦截 `navigator.clipboard.write`，不动真实剪贴板）：快搜答案写入 text/plain 与 text/html，`## 参考文献` 加 `[n]` 段落，HTML 表格带边框、DOI 是链接；BNCT DR 报告 91 条参考文献在 HTML 中是 91 个段落（修复前全挤在一段）。顺带修了条目里的双句号（`et al..`）。
 - 未做：真实粘贴矩阵（Word / WPS / 飞书 / Notion / Obsidian / 微信）需要用户各粘一次确认。
 
 ### 阶段 2 导出 Word（2026-10-26 完成）
 
-- `features/export/word.ts`（`docx` + `docx/html`，`docx` 懒加载）、`figures.ts`（每张 Mermaid 图以 neutral 主题、SVG 文本标签重画，2 倍 PNG）、`download.ts`（文件名与下载）、`WordExportButton.tsx`；快搜按钮在 `pages/search/run-header.tsx`，DR 在 `DrPage` 问题栏，内容由 `pages/dr/export.ts` 组装。
+- `Features/Export/Word.ts`（`docx` + `docx/html`，`docx` 懒加载）、`Figures.ts`（每张 Mermaid 图以 neutral 主题、SVG 文本标签重画，2 倍 PNG）、`Download.ts`（文件名与下载）、`WordExportButton.tsx`；快搜按钮在 `Pages/Search/RunHeader.tsx`，DR 在 `DrPage` 问题栏，内容由 `Pages/Dr/Export.ts` 组装。
 - 在 Mac 上的 Word 中打开实看（computer use，用户 10-26 要求），按看到的问题改：
   - **标题**：DR 的问题是一整段写作要求，整段当 H1 占了六行。现在问题不超过 80 字且单行时作标题；更长时取第一句作标题，完整问题以引用块放在元信息下。
   - **字体**：先用微软雅黑，标题行距过松、和正文不一致；不指定字体时 docx 的主题没有东亚字体，Word 回落到 Times New Roman 和宋体。最终按用户要求「不要等线 就要宋体」「英文也要 tnr」：中文宋体（SimSun），西文 Times New Roman，标题继承并加粗。
@@ -359,7 +359,7 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
 - **用户要求**（10-26）：生成标题；DR 主报告把导出和复制放在标题旁边；快搜和 DR 追问保持不变。此前（阶段 2）标题取问题，DR 长需求取第一句，Word 导出与侧栏历史都难看、难找。
 - **生成**：`POST /api/queries` 新建的快搜与 DR，在后台任务里与主流程并行调用 planner 角色模型（快搜角色默认关思考）由问题写标题（`src/Services/Query/QueryTitle.ts`，提示词要求：像综述 / 报告那样命名主题，去掉「请撰写综述」「用中文」「包含比较表」这类交付要求；用回答的语言；中文约 20 字、英文不超过 12 词、句首大写；不回答问题）。`src/Lib/RunTitle.ts` 去掉 Markdown、「标题：」标签、包裹的引号与句末标点，超过 100 字符视为不是标题。存入 `queries.title`，发 `title` 事件 `{ queryId, title }`，重连时从库回放；`GET /api/queries` 与 `GET /api/queries/:id` 带 `title`。
 - **不拖住运行**：标题限时 30 s；运行先失败时立即结束（标题来了照样存库），运行先完成时等标题。生成失败只记 warn，界面回落到问题（`titleFromQuestion`，即阶段 2 的取第一句规则）。快搜「重新生成」保留已有标题，没有标题的旧运行这时补上。
-- **前端**：侧栏历史显示标题、悬停显示完整标题，标题到达时刷新列表；快搜与 DR 顶栏折叠时也显示标题、悬停显示完整标题，展开后显示原问题（10-27 用户修正，见下文）。快搜与 DR 的 Word 导出以标题作 H1、元信息下引用完整问题、文件名用标题；参考文献导出的文件名同样用标题。DR 报告页顶部加标题（`pages/dr/report-view.tsx`，28 px，高于报告自己的 `## Abstract` 等 24 px 二级标题），「复制报告」「导出 Word」从报告底部与顶部问题栏移到标题右侧；复制的内容以 `# 标题` 开头，与页面一致。快搜与 DR 追问的按钮不变。
+- **前端**：侧栏历史显示标题、悬停显示完整标题，标题到达时刷新列表；快搜与 DR 顶栏折叠时也显示标题、悬停显示完整标题，展开后显示原问题（10-27 用户修正，见下文）。快搜与 DR 的 Word 导出以标题作 H1、元信息下引用完整问题、文件名用标题；参考文献导出的文件名同样用标题。DR 报告页顶部加标题（`Pages/Dr/ReportView.tsx`，28 px，高于报告自己的 `## Abstract` 等 24 px 二级标题），「复制报告」「导出 Word」从报告底部与顶部问题栏移到标题右侧；复制的内容以 `# 标题` 开头，与页面一致。快搜与 DR 追问的按钮不变。
 - **验证**：库里 40 个不同问题（中英文、快搜与 DR）试跑，40 个都给出标题，每个 0.6–1.1 s。工作区后端连 APFS 克隆出的数据副本（不碰 `data/`）：新建快搜的 `title` 事件在第一批证据之前到达，列表、详情、重连回放都带标题；界面上新开一次快搜 1.5 s 后侧栏换成标题；BNCT DR 报告标题栏的复制以 `# 硼中子俘获治疗硼递送体系的发展路径与展望` 开头，Word 里依次是标题、元信息、完整问题、报告，文件名为标题；快搜 Word 同样以标题开头。前端 73 个测试、两端 typecheck、lint 通过。
 - **存量**：已有运行没有标题，界面按问题显示。`npx tsx scripts/name-queries.ts [--dry-run] [--limit N]` 按新运行的同一方法补；需守护进程用新版本启动过一次（启动时加 `title` 列）。在数据副本上补了 8 条核对过。
 - 顺带修的（与标题无关，测试时发现）：OpenAlex 现在把 `search` 参数里的 `?` `*` 当通配符并对默认检索返回 400，规划器的问句改写都以问号结尾，这一路每次重试后失败。`src/Providers/Search/OpenAlex.ts` 去掉这两个字符；同一问句修复后返回结果。
@@ -375,7 +375,7 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
 
 ### 阶段 3 导出 RIS / BibTeX（2026-10-26 完成）
 
-- 后端：`src/Lib/CitationFormats.ts`（纯函数）、`POST /api/papers/citations`（`src/Routes/Citations.ts`，复用 `batchGetPaperMetadata`，返回 `{content, count, missing}`）。前端：`features/export/CitationExportMenu.tsx`，快搜在证据面板标题栏，DR 在报告参考文献标题旁（`Markdown` 新增 `headingAction`）；导出的论文 = 引用过的论文按 paperId 去重，试验 / 标签 / 数据库记录跳过并提示条数。
+- 后端：`src/Lib/CitationFormats.ts`（纯函数）、`POST /api/papers/citations`（`src/Routes/Citations.ts`，复用 `batchGetPaperMetadata`，返回 `{content, count, missing}`）。前端：`Features/Export/CitationExportMenu.tsx`，快搜在证据面板标题栏，DR 在报告参考文献标题旁（`Markdown` 新增 `headingAction`）；导出的论文 = 引用过的论文按 paperId 去重，试验 / 标签 / 数据库记录跳过并提示条数。
 - **验证方式**：不往用户的 Zotero 库里写条目，而是经 Debug Bridge 让 Zotero 10.0.6 自己的导入器解析我们的文件（`translate({ libraryID: false })`，只解析不保存），逐字段与 works 表对照。库内分层抽 40 篇（PubMed 式作者、团体作者、姓氏前缀、会议论文、预印本、无 DOI、页码区间、带转义 HTML 的标题），再加两次真实导出（快搜 39 篇 RIS、BNCT DR 102 篇 BibTeX，跳过 2 条试验）。
 - 实测后修的问题：
   - 作者统一写成「姓, 名」：没有逗号时参考文献管理器把最后一个词当姓，PubMed 式「Barth RF」会被拆反；团体作者（「SURMOUNT-OSA Investigators」）整体当姓，姓氏前缀（van、de）归入姓。

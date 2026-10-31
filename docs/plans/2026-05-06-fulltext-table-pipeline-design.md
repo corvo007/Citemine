@@ -330,7 +330,7 @@ export interface ExtractedFullText {
 - `src/Providers/FullText/HtmlExtractor.ts` — EXTRACT_FN browser-side JS
 - `src/Providers/FullText/ApiExtractor.ts` — Elsevier/Springer XML parsing
 - `src/Providers/FullText/HtmlContentExtractor.ts` — Defuddle integration
-- `src/Providers/FullText/types.ts` — ExtractedFullText type + convertToContentRegions
+- `src/Providers/FullText/Types.ts` — ExtractedFullText type + convertToContentRegions
 - `src/Providers/OCR/MarkdownToRegions.ts` — table detection (OCR path)
 - `src/Lib/ObjectProjection.ts` — generateTableViews (table_row + structure_summary)
 - `src/Services/Ingestion/Ingestion.ts` — ingestFromFullText
@@ -340,7 +340,7 @@ export interface ExtractedFullText {
 - [GitHub - kepano/defuddle](https://github.com/kepano/defuddle)
 
 **出版商表格 DOM 结构：**
-- 13 个 selector 文件（`src/Providers/FullText/selectors/`）中的 publisher-specific 表格 wrapper class
+- 13 个 selector 文件（`src/Providers/FullText/Selectors/`）中的 publisher-specific 表格 wrapper class
 
 **项目历史：**
 - `docs/plans/2026-04-18-chunk-quality-redesign.md` — Fix 3 首次发现 gap

@@ -24,19 +24,19 @@ src/
 │       ├── PublisherStrategies.ts # 出版商映射表
 │       ├── types.ts              # 类型定义
 │       └── selectors/            # 各出版商 DOM 选择器
-│           ├── mdpi.ts
-│           ├── plos.ts
-│           ├── arxiv.ts
-│           ├── pmc.ts
-│           ├── frontiers.ts
-│           ├── bmc.ts
-│           ├── nature.ts
-│           ├── springer.ts
-│           ├── sciencedirect.ts
-│           ├── wiley.ts
-│           ├── taylor.ts
-│           ├── oup.ts
-│           └── ieee.ts
+│           ├── Mdpi.ts
+│           ├── Plos.ts
+│           ├── Arxiv.ts
+│           ├── Pmc.ts
+│           ├── Frontiers.ts
+│           ├── Bmc.ts
+│           ├── Nature.ts
+│           ├── Springer.ts
+│           ├── ScienceDirect.ts
+│           ├── Wiley.ts
+│           ├── Taylor.ts
+│           ├── Oup.ts
+│           └── Ieee.ts
 ├── Types/
 │   ├── Retrieval.ts              # 修改：扩展 NormalizedPaper
 │   └── Settings.ts               # 修改：新增 FullTextStrategy 配置
@@ -51,7 +51,7 @@ src/
 
 ## Phase 1: 基础设施（~1 小时）
 
-### 1.1 类型定义 `Providers/FullText/types.ts`
+### 1.1 类型定义 `Providers/FullText/Types.ts`
 ```typescript
 export interface FullTextStrategy {
   type: "html" | "api" | "pdf";
@@ -154,7 +154,7 @@ export const onlineSearchConfigSchema = z.object({
 每个出版商一个文件，导出 `PublisherSelectors`：
 
 ```typescript
-// Providers/FullText/selectors/mdpi.ts
+// Providers/FullText/Selectors/Mdpi.ts
 export const mdpiSelectors: PublisherSelectors = {
   title: ["h1.title", "h1.article-title"],
   abstract: ["section#html-abstract div.html-p", "div.art-abstract"],

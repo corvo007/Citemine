@@ -75,9 +75,9 @@
 
 ## 6. 代码与复现材料
 
-- `frontend/src/pages/dr/research-notes.tsx`：稳定依赖、卡片复用、虚拟列表和展开状态。
-- `frontend/src/pages/DrPage.tsx`：笔记滚动容器。
-- `frontend/src/pages/dr/research-notes.test.tsx`：三项性能及内容保留回归。
+- `frontend/src/Pages/Dr/ResearchNotes.tsx`：稳定依赖、卡片复用、虚拟列表和展开状态。
+- `frontend/src/Pages/DrPage.tsx`：笔记滚动容器。
+- `frontend/src/Pages/Dr/ResearchNotes.test.tsx`：三项性能及内容保留回归。
 - 原始事件快照和一致性检查脚本位于本次聊天的 `work/memory-audit/`，不提交研究内容到仓库。
 
 ## 7. 其他页面的虚拟滚动审查
@@ -88,11 +88,11 @@
 
 | 优先级 | 区域 | 现状与数据 | 推荐处理 |
 | --- | --- | --- | --- |
-| 高 | DR 展开的 agent 步骤 | `agent-card.tsx:73` 全量 map；本次库内快照为 2,536 个可见事件、66 个外层块、28 张 agent 卡、1,181 个卡内步骤，单卡最多 94 步。关闭卡片时步骤确实不挂载 | 先按需挂载步骤内部 details，再为展开的长步骤列表做窗口化；复用时间线主滚动容器，避免每张卡都产生独立滚动条 |
-| 高 | 快搜证据栏 | `search/evidence-panel.tsx:63` 全量 map，`SearchPage.tsx:86` 合并主轮与所有追问证据。本地已存在单次查询 100 条证据，当前 reranker.topN 为 100；schema 缺省值 10 不能代表实际设置 | 复用已有 Virtuoso，保留筛选、证据排名和追问分隔标题；证据卡使用稳定属性，减少回答流式更新引发的重复渲染 |
+| 高 | DR 展开的 agent 步骤 | `AgentCard.tsx:73` 全量 map；本次库内快照为 2,536 个可见事件、66 个外层块、28 张 agent 卡、1,181 个卡内步骤，单卡最多 94 步。关闭卡片时步骤确实不挂载 | 先按需挂载步骤内部 details，再为展开的长步骤列表做窗口化；复用时间线主滚动容器，避免每张卡都产生独立滚动条 |
+| 高 | 快搜证据栏 | `Search/EvidencePanel.tsx:63` 全量 map，`SearchPage.tsx:86` 合并主轮与所有追问证据。本地已存在单次查询 100 条证据，当前 reranker.topN 为 100；schema 缺省值 10 不能代表实际设置 | 复用已有 Virtuoso，保留筛选、证据排名和追问分隔标题；证据卡使用稳定属性，减少回答流式更新引发的重复渲染 |
 | 高（懒挂载） | 数据库记录与工具输出详情 | `DatabaseRecordView.tsx:280` 先解析 JSON；字段折叠和“更多字段”仍挂载 Value / Section。40 次数据库引用快照中，最大快照 1,221,049 字符、最多 39 字段、单字段最大 635,224 字符 | 先让关闭的详情不解析重内容、不挂载子树；展开后测量，再决定大字段内部是否需要窗口化。现有小表仅显示 5 / 25 行，给小表套虚拟列表收益有限 |
 
-步骤里的 thinking、工具参数、todo output 和 draft 分别见 `agent-card.tsx:124/170/262/284`：原生 details 会隐藏内容，但 React 子树仍创建。todo output 还会在渲染时序列化完整对象。这些应一起处理。
+步骤里的 thinking、工具参数、todo output 和 draft 分别见 `AgentCard.tsx:124/170/262/284`：原生 details 会隐藏内容，但 React 子树仍创建。todo output 还会在渲染时序列化完整对象。这些应一起处理。
 
 证据栏改造必须同步替换 `SearchPage.tsx:366` 的 DOM `getElementById(...).scrollIntoView()`：屏外卡片未挂载时，按 contextId 找索引、调用列表滚动，再高亮。筛选隐藏目标时应明确切换到能显示目标的筛选，不能让引用点击静默失效。
 
@@ -100,8 +100,8 @@
 
 | 区域 | 判断 |
 | --- | --- |
-| 快搜 / DR 追问历史 | 共用 `followup/FollowUpThread.tsx:40`，所有轮次及 Markdown 全量挂载，TurnView 未 memo。当前库里有追问的查询仅 2 个，最多 3 轮，尚无大规模现场样本。先稳定 renderAnswer / 引用对象、隔离已完成轮次的重绘；长会话再按轮次窗口化，保留新轮自动定位、重生成和复制 |
-| DR 报告正文 | `dr/report-view.tsx:202` 整篇 Markdown；长报告有优化空间，先隔离无关事件更新并测量解析成本。需要分段时按章节边界处理，验证目录、引用、浏览器查找、文字选择与导出；暂不直接把每个段落换成虚拟列表 |
+| 快搜 / DR 追问历史 | 共用 `FollowUp/FollowUpThread.tsx:40`，所有轮次及 Markdown 全量挂载，TurnView 未 memo。当前库里有追问的查询仅 2 个，最多 3 轮，尚无大规模现场样本。先稳定 renderAnswer / 引用对象、隔离已完成轮次的重绘；长会话再按轮次窗口化，保留新轮自动定位、重生成和复制 |
+| DR 报告正文 | `Dr/ReportView.tsx:202` 整篇 Markdown；长报告有优化空间，先隔离无关事件更新并测量解析成本。需要分段时按章节边界处理，验证目录、引用、浏览器查找、文字选择与导出；暂不直接把每个段落换成虚拟列表 |
 | 临床试验完整结果 | `dr/trial-details.tsx:243–313` 全量结果、分组和结果行；完整模式规模由记录决定。先按结果区块懒挂载，大型已展开表再评估行窗口化；未取得大表现场帧耗时，暂列候选 |
 | 来源抽屉的图表 | `SourceInspector.tsx:183/194` 全量表格 Markdown 与图片，图片没有 lazy 属性；当前持久化 media 每个 query/context 最多 1 个，不能外推所有 DR 来源。先按需加载媒体，确认真实多图样本后再评估列表窗口化 |
 

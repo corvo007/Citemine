@@ -447,7 +447,7 @@ DR 的 LLM 部分直接按 OTel GenAI 标准采集。
 
 | 文件 | 改动 |
 |------|------|
-| `Providers/LLM/types.ts` → `LlmAdapter` | `stream()` / `streamHistory()` 签名加 `onUsage?: (u: LlmUsage) => void` 可选参数 |
+| `Providers/LLM/Types.ts` → `LlmAdapter` | `stream()` / `streamHistory()` 签名加 `onUsage?: (u: LlmUsage) => void` 可选参数 |
 | `Providers/LLM/OpenAI.ts` → `stream()` | 设置 `stream_options: { include_usage: true }`，读最后一个 chunk 的 usage，调用 `onUsage` |
 | `Providers/LLM/Anthropic.ts` → `stream()` | 读 `message_delta` event 的 usage 字段，调用 `onUsage` |
 | `Providers/LLM/Gemini.ts` → `stream()` | 读 `usageMetadata`，调用 `onUsage` |

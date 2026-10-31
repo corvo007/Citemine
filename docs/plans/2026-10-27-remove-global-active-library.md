@@ -119,7 +119,7 @@
 | CLI / MCP | `src/CLI.ts`、`src/MCP.ts`、`src/Lib/DaemonClient.ts`、工具 schema 与说明；参数解析只解析和校验，不创建或切换库 |
 | Zotero | `src/Routes/Zotero.ts`、`src/Services/Zotero.ts`；导入、同步、导出使用明确的库，保留各库同步游标 |
 | 浏览器连接器 | `src/Routes/BrowserConnector.ts`、`src/Services/BrowserConnector/Imports.ts`、`extensions/citemine-connector/`；库列表和导入不依赖 currentLibrary，选择保存在客户端并随请求发送 |
-| 前端残留 | `frontend/src/lib/api/client.ts`、`stores/libraryStore.ts`、`types/api.ts`、i18n 和测试 fixture；保留每次操作的 LibraryPicker 和已有浏览器本地目标偏好 |
+| 前端残留 | `frontend/src/Lib/Api/Client.ts`、`Stores/LibraryStore.ts`、`Lib/Api/Types.ts`、i18n 和测试 fixture；保留每次操作的 LibraryPicker 和已有浏览器本地目标偏好 |
 | DR | `Services/Query/DeepResearch/ResearchLibrary.ts`、`Orchestrator.ts`、checkpoint、后续报告操作；保持真实论文集 ID、标题同步和已有续跑能力 |
 | 脚本及文档 | `scripts/test-e2e.ts`、`test-fulltext-e2e.ts`、`test-browser-connector.ts` 等调用方、示例、端点文档及本文件；实施前重新全局搜索确认完整清单 |
 
