@@ -213,14 +213,38 @@ it("shows where a library's sync stands and warns when it would follow another c
   fireEvent.change(collection, { target: { value: "COLB" } });
   expect(state).toHaveTextContent("与上次同步的集合不同：这次会从头比对所选集合。");
 
-  // A library that never synced keeps the collection chosen so far.
-  fireEvent.change(within(dialog).getByLabelText("同步的库"), { target: { value: "lib-b" } });
+  // A collection the user picked stays when the library changes, to a never-synced one or back to one
+  // whose cursor follows another collection (which the sync state then points out).
+  const libraryPicker = within(dialog).getByLabelText("同步的库");
+  fireEvent.change(libraryPicker, { target: { value: "lib-b" } });
   expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("这个库还没有与 Zotero 同步过。");
+  expect(collection).toHaveValue("COLB");
+  fireEvent.change(libraryPicker, { target: { value: "lib-a" } });
+  expect(collection).toHaveValue("COLB");
+  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("与上次同步的集合不同");
+  fireEvent.change(libraryPicker, { target: { value: "lib-b" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "开始同步" }));
   expect(streamZoteroTask).toHaveBeenCalledWith(
     { action: "sync", libraryId: "lib-b", collectionKey: "COLB" },
     expect.anything(),
   );
+});
+
+it("offers each library's own collection until the user picks one", async () => {
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  renderPanel(vi.fn(), "lib-a");
+
+  fireEvent.click(await screen.findByRole("button", { name: "同步" }));
+  const dialog = await screen.findByRole("dialog");
+  const collection = within(dialog).getByLabelText("Zotero 集合");
+  await waitFor(() => expect(collection).toHaveValue("COLA"));
+
+  // lib-a's collection is only its default: a never-synced library has none, so the user chooses
+  fireEvent.change(within(dialog).getByLabelText("同步的库"), { target: { value: "lib-b" } });
+  expect(collection).toHaveValue("__unchosen__");
+  expect(within(dialog).getByRole("button", { name: "开始同步" })).toBeDisabled();
+  fireEvent.change(within(dialog).getByLabelText("同步的库"), { target: { value: "lib-a" } });
+  expect(collection).toHaveValue("COLA");
 });
 
 it("says when Zotero or the Debug Bridge is not available, with what to do and a link to Settings → Zotero", async () => {

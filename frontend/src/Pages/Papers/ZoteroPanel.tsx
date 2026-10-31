@@ -25,6 +25,8 @@ interface PullForm {
   libraryId: string | null;
   /** WHOLE_LIBRARY, a collection key, or null while not chosen. */
   collection: string | null;
+  /** The user picked the collection: switching libraries keeps it, rather than the next library's default. */
+  collectionChosen: boolean;
 }
 
 /** What a library's sync follows: its cursor's collection (or the whole library), null when never synced. */
@@ -57,7 +59,12 @@ export function ZoteroPanel({
     status.refresh();
     const libraryId = mode === "sync" && libraryFilter != null ? libraryFilter : defaultTargetLibrary(libraries);
     const library = libraries.find((item) => item.id === libraryId);
-    setForm({ mode, libraryId, collection: mode === "sync" ? followedCollection(library) : null });
+    setForm({
+      mode,
+      libraryId,
+      collection: mode === "sync" ? followedCollection(library) : null,
+      collectionChosen: false,
+    });
   };
   const start = (request: ZoteroTaskRequest) => {
     setForm(null);
@@ -133,9 +140,10 @@ function ZoteroPullDialog({
       if (libraryId != null) writePreferredLibraryId(libraryId);
       onChange({ ...form, libraryId });
     } else {
-      // Each library follows its own collection; switching libraries switches to it.
+      // Until the user picks a collection, the dialog offers the chosen library's own (none when it never
+      // synced); a collection the user picked stays, and the sync state says when it is not the library's.
       const next = libraries.find((item) => item.id === libraryId);
-      onChange({ ...form, libraryId, collection: followedCollection(next) ?? form.collection });
+      onChange({ ...form, libraryId, collection: form.collectionChosen ? form.collection : followedCollection(next) });
     }
   };
 
@@ -167,7 +175,7 @@ function ZoteroPullDialog({
           <CollectionSelect
             view={collections}
             value={form.collection}
-            onChange={(collection) => onChange({ ...form, collection })}
+            onChange={(collection) => onChange({ ...form, collection, collectionChosen: true })}
             rootLabel={t("zotero.wholeLibrary")}
             disabled={!available}
           />
