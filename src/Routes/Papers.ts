@@ -495,6 +495,7 @@ papersRoute.post(
           duplicates: results.filter((r) => r.status === "duplicate").length,
           failed: results.filter((r) => r.status === "failed").length,
           abstractOnly: results.filter((r) => r.status === "abstract-only").length,
+          cancelled: results.filter((r) => r.status === "cancelled").length,
         };
 
         if (summary.failed > 0) {

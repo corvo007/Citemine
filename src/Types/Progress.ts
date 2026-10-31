@@ -31,6 +31,7 @@ export const progressCodeSchema = z.enum([
   "duplicate",
   "ingested",
   "ingest_failed",
+  "ingest_cancelled",
   "papers_ingested",
   "embedding_done",
   "embedding_failed",

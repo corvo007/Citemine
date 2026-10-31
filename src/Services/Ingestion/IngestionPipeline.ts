@@ -48,7 +48,8 @@ export interface PipelineItem {
 /** Result for a single paper */
 export interface PipelineResult {
   workId: string;
-  status: "ingested" | "duplicate" | "failed" | "skipped" | "abstract-only";
+  /** cancelled: stopped before it was complete; whatever it had written is rolled back. */
+  status: "ingested" | "duplicate" | "failed" | "skipped" | "abstract-only" | "cancelled";
   contentHash?: string;
   error?: string;
   timings?: { ingestMs: number };
@@ -105,6 +106,7 @@ export async function runIngestionPipeline(
 
   let lastProgressTime = Date.now();
   let ingestedCount = 0;
+  const stopped = () => config.signal?.aborted === true; // read afresh: a stop lands while items await
   const downloadedFiles: { workId: string; path: string; contentHash?: string }[] = [];
 
   // Stall detector — expands OCR concurrency when all workers are blocked
@@ -129,9 +131,7 @@ export async function runIngestionPipeline(
         });
         return { workId: item.input.workId, status: "skipped", error: "quota_reached" };
       }
-      if (config?.signal?.aborted === true) {
-        return { workId: item.input.workId, status: "failed", error: "aborted" };
-      }
+      if (stopped()) return { workId: item.input.workId, status: "cancelled" };
 
       // Reserve slot BEFORE await to prevent TOCTOU race under concurrent pMap workers.
       // In Node.js single-threaded event loop, check+increment is atomic as long as
@@ -181,18 +181,16 @@ export async function runIngestionPipeline(
         if (item.fullText == null) {
           downloadedFiles.push({ workId: item.input.workId, path: item.input.pdfPath });
         }
-        return { workId: item.input.workId, status: "failed", error: (err as Error).message };
+        const status = stopped() ? "cancelled" : "failed";
+        return { workId: item.input.workId, status, error: (err as Error).message };
       }
     },
     { concurrency: Math.min(items.length, 50), stopOnError: false },
   );
 
   clearInterval(stallDetector);
-  if (config?.signal?.aborted === true) {
-    const err = new Error("Ingestion aborted");
-    err.name = "AbortError";
-    throw err;
-  }
+  // A stop ends the run here too: steps in flight were cancelled, and the vectors already queued are
+  // still written, so each paper is either complete or rolled back below with the cancelled ones.
   embedQueue.close();
 
   let embedFailed = false;
@@ -416,7 +414,7 @@ async function runFullTextPath(
       attrs: { pendingCount: result.output.pendingEmbeddings.length },
     });
     try {
-      await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings, ctx.signal);
+      await pushAllEmbeddings(ctx, result.output.pendingEmbeddings);
     } catch (err) {
       eqSpan?.setStatus("error");
       throw err;
@@ -434,7 +432,8 @@ async function runFullTextPath(
     };
   } catch (err) {
     ctx.funnel?.recordIngestFailure(input.workId);
-    ctx.progress?.paper(input.workId, "fulltext", "failed", ingestFailedText(err), title);
+    if (ctx.signal?.aborted === true) ctx.progress?.paper(input.workId, "fulltext", "done", CANCELLED_TEXT, title);
+    else ctx.progress?.paper(input.workId, "fulltext", "failed", ingestFailedText(err), title);
     throw err;
   }
 }
@@ -503,7 +502,7 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
       attrs: { pendingCount: result.output.pendingEmbeddings.length },
     });
     try {
-      await ctx.embedQueue.pushBatch(result.output.pendingEmbeddings, ctx.signal);
+      await pushAllEmbeddings(ctx, result.output.pendingEmbeddings);
     } catch (err) {
       eqSpan?.setStatus("error");
       throw err;
@@ -523,9 +522,16 @@ async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<Pipe
     };
   } catch (err) {
     ctx.funnel?.recordIngestFailure(item.input.workId);
-    ctx.progress?.paper(item.input.workId, "pdf_ocr", "failed", ingestFailedText(err), title);
+    if (ctx.signal?.aborted === true) ctx.progress?.paper(item.input.workId, "pdf_ocr", "done", CANCELLED_TEXT, title);
+    else ctx.progress?.paper(item.input.workId, "pdf_ocr", "failed", ingestFailedText(err), title);
     throw err;
   }
+}
+
+/** Queue a paper's vectors; a stop that cuts the push short leaves the paper incomplete, so it fails. */
+async function pushAllEmbeddings(ctx: ItemContext, pending: PendingEmbedding[]): Promise<void> {
+  const pushed = await ctx.embedQueue.pushBatch(pending, ctx.signal);
+  if (pushed < pending.length) throw new Error(`Stopped after queueing ${pushed} of ${pending.length} vectors`);
 }
 
 /** Reconstruct per-phase ingestion spans from post-hoc timing data. */
@@ -573,6 +579,7 @@ function stepText(stepName: string, status: keyof typeof STEP_CODES): ProgressTe
 const ABSTRACT_ONLY_TEXT: ProgressText = { code: "abstract_only", message: "abstract-only: no body; indexing skipped" };
 const DUPLICATE_TEXT: ProgressText = { code: "duplicate", message: "Duplicate detected, skipped" };
 const INGESTED_TEXT: ProgressText = { code: "ingested", message: "Ingestion complete" };
+const CANCELLED_TEXT: ProgressText = { code: "ingest_cancelled", message: "Stopped before ingestion completed" };
 
 function ingestFailedText(err: unknown): ProgressText {
   return {

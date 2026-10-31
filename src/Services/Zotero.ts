@@ -198,8 +198,9 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
   let skipped = 0;
   let failed = 0;
 
+  const stopped = () => signal?.aborted === true; // a stop reports what was written before it
   for (const row of rows) {
-    signal?.throwIfAborted();
+    if (stopped()) break;
 
     // Already linked to a Zotero item (only reachable when workIds names it explicitly)
     if (row.zoteroItemKey != null) {
@@ -233,7 +234,7 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
         `Export: "${row.title}" → ${result.key}${result.existed ? " (existing)" : ""}${result.attached ? " +pdf" : ""}`,
       );
     } catch (err) {
-      if (signal?.aborted === true) throw err;
+      if (stopped()) break;
       // Intentional batch-continuation: log + count, don't re-throw (other items should still export)
       failed++;
       log.error({ module: "Zotero" }, `Export failed "${row.title}": ${(err as Error).message}`);
@@ -340,13 +341,13 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
     failed = result.failed;
   }
 
-  // Only advance sync cursor if no failures (retry failed items next sync)
-  if (failed === 0 && updateFailed === 0) {
+  // Only advance sync cursor if no failures and no stop (retry failed and cancelled items next sync)
+  if (failed === 0 && updateFailed === 0 && signal?.aborted !== true) {
     setSyncCursor(libId, { version: newVersion, serverId, collectionKey: followed });
   } else {
     log.warn(
       { module: "Zotero" },
-      `Sync: ${failed + updateFailed} failures (${failed} import, ${updateFailed} update) — cursor NOT advanced`,
+      `Sync: ${failed + updateFailed} failures (${failed} import, ${updateFailed} update), stopped: ${signal?.aborted === true} — cursor NOT advanced`,
     );
   }
 

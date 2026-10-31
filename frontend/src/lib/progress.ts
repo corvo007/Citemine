@@ -33,6 +33,7 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   duplicate: "progress.duplicate",
   ingested: "progress.ingested",
   ingest_failed: "progress.ingestFailed",
+  ingest_cancelled: "progress.ingestCancelled",
   papers_ingested: "progress.papersIngested",
   embedding_done: "progress.embeddingDone",
   embedding_failed: "progress.embeddingFailed",
