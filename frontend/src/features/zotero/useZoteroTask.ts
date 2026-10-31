@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api/client";
 import { isAbortLike, readError } from "@/lib/errors";
-import type { UiMessage } from "@/lib/i18n/message";
 import { reconnectZoteroTask, streamZoteroTask, type SseHandlers, type ZoteroTaskRequest } from "@/lib/sse/stream";
-import type { ZoteroStatus } from "@/types/api";
-import { orderCollections, type OrderedCollection } from "./collections";
 import { initialZoteroTaskState, lostZoteroTask, reduceZoteroTaskEvent, type ZoteroTaskState } from "./task";
 
 export interface ZoteroTaskControls {
@@ -109,69 +106,4 @@ export function useZoteroTask(storageKey?: string, onSettled?: (state: ZoteroTas
   const dismiss = useCallback(() => setState(initialZoteroTaskState), []);
 
   return { state, start, cancel, dismiss };
-}
-
-export interface ZoteroStatusView {
-  status: ZoteroStatus | null;
-  checking: boolean;
-  error: UiMessage | null;
-  refresh: () => void;
-}
-
-/** Whether Zotero (its local API) and the Debug Bridge answer, as saved in Settings → Zotero. */
-export function useZoteroStatus(enabled = true): ZoteroStatusView {
-  const [status, setStatus] = useState<ZoteroStatus | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<UiMessage | null>(null);
-  const refresh = useCallback(() => {
-    setChecking(true);
-    setError(null);
-    api
-      .zoteroStatus()
-      .then(setStatus, (err: unknown) => {
-        setStatus(null);
-        setError(readError(err));
-      })
-      .finally(() => setChecking(false));
-  }, []);
-  useEffect(() => {
-    if (enabled) refresh();
-  }, [enabled, refresh]);
-  return { status, checking, error, refresh };
-}
-
-export interface ZoteroCollectionsView {
-  collections: OrderedCollection[];
-  loading: boolean;
-  error: UiMessage | null;
-}
-
-/** The Zotero collection tree, read when `enabled` turns on (Zotero answering). */
-export function useZoteroCollections(enabled: boolean): ZoteroCollectionsView {
-  const [collections, setCollections] = useState<OrderedCollection[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<UiMessage | null>(null);
-  useEffect(() => {
-    if (!enabled) return;
-    let current = true;
-    setLoading(true);
-    setError(null);
-    api
-      .zoteroCollections()
-      .then(
-        (list) => {
-          if (current) setCollections(orderCollections(list));
-        },
-        (err: unknown) => {
-          if (current) setError(readError(err));
-        },
-      )
-      .finally(() => {
-        if (current) setLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [enabled]);
-  return { collections, loading, error };
 }

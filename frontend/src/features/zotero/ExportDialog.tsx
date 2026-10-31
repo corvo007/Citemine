@@ -3,8 +3,12 @@ import { useTranslation } from "react-i18next";
 import { Send } from "lucide-react";
 import { Dialog } from "@/components/Dialog";
 import { Button } from "@/components/ui";
-import { useZoteroCollections, useZoteroStatus, useZoteroTask } from "./hooks";
-import { CollectionSelect, WHOLE_LIBRARY, ZoteroStatusLines, ZoteroTaskReport } from "./parts";
+import { CollectionSelect, WHOLE_LIBRARY } from "./CollectionSelect";
+import { useZoteroCollections } from "./useZoteroCollections";
+import { useZoteroStatus } from "./useZoteroStatus";
+import { useZoteroTask } from "./useZoteroTask";
+import { ZoteroStatusLines } from "./ZoteroStatusLines";
+import { ZoteroTaskReport } from "./ZoteroTaskReport";
 
 /** The papers to write: those an answer cites, or those picked in the paper list. */
 export interface ZoteroExportRequest {
