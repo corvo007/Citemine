@@ -1,6 +1,7 @@
 import { apiUrl } from "@/Lib/Api/Base";
 import { isAbortLike } from "@/Lib/Errors";
 import { LocalizedError } from "@/Lib/I18n/Message";
+import { unconfiguredRolesMessage } from "@/Lib/ModelRoles";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
 import type {
   ApiErrorPayload,
@@ -48,8 +49,11 @@ export class ApiError extends LocalizedError {
   constructor(status: number, payload: unknown) {
     const message = readServerMessage(payload);
     const unreachable = status === 0 || (status >= 500 && message == null);
+    // A run refused for roles without a model is worded here, so every page that starts one says so.
     super(
-      unreachable ? { key: "errors.unreachable" } : (message ?? { key: "errors.requestFailed", values: { status } }),
+      unreachable
+        ? { key: "errors.unreachable" }
+        : (unconfiguredRolesMessage(payload) ?? message ?? { key: "errors.requestFailed", values: { status } }),
     );
     this.name = "ApiError";
     this.status = status;

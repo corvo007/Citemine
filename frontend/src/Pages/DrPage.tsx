@@ -3,10 +3,12 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FlaskConical, Play, Plus, RefreshCw, RotateCcw, Square } from "lucide-react";
 import { ErrorNotice } from "@/Components/ErrorNotice";
+import { ModelRolesLink } from "@/Components/ModelRolesLink";
 import { RunHeader } from "@/Components/RunHeader";
 import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/Components/Ui";
 import { ApiError, api } from "@/Lib/Api/Client";
 import { isDemoMode } from "@/Lib/Demo";
+import { isUnconfiguredRolesMessage } from "@/Lib/ModelRoles";
 import { reconnectQuery, streamQuery } from "@/Lib/Sse/Stream";
 import { useRunRecovery } from "@/Lib/Sse/useRunRecovery";
 import { useRunStream } from "@/Lib/Sse/useRunStream";
@@ -446,7 +448,12 @@ export function DrPage() {
                     )}
                   </ErrorNotice>
                 )}
-                {connectionError != null && (
+                {connectionError != null && isUnconfiguredRolesMessage(connectionError) ? (
+                  // Refused before it started: a role it needs has no model, which only Settings can fix.
+                  <ErrorNotice title={t("settings.rolesMissingTitle")} message={connectionError}>
+                    <ModelRolesLink />
+                  </ErrorNotice>
+                ) : connectionError != null && (
                   <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
                     {/* A run that never started has nothing to load again; it is started again instead. */}
                     {routeQueryId != null ? (
@@ -460,7 +467,11 @@ export function DrPage() {
                     )}
                   </ErrorNotice>
                 )}
-                {actionError != null && <ErrorNotice title={t("errors.actionFailed")} message={actionError} />}
+                {actionError != null && (
+                  <ErrorNotice title={t("errors.actionFailed")} message={actionError}>
+                    {isUnconfiguredRolesMessage(actionError) && <ModelRolesLink />}
+                  </ErrorNotice>
+                )}
               </div>
             </div>
           )}

@@ -215,7 +215,10 @@ settingsRoute.get(
     const roles: Record<string, { provider: string; model: string }> = {
       planner: { provider: s.llm.planner.baseUrl, model: s.llm.planner.model },
       answer: { provider: s.llm.answer.baseUrl, model: s.llm.answer.model },
-      summarizer: { provider: s.llm.summarizer.baseUrl, model: s.llm.summarizer.model },
+      // The optional summarizer is listed only when it has a model.
+      ...(s.llm.summarizer != null
+        ? { summarizer: { provider: s.llm.summarizer.baseUrl, model: s.llm.summarizer.model } }
+        : {}),
       "dr:coordinator": {
         provider: s.llm.deepResearch.coordinator.baseUrl,
         model: s.llm.deepResearch.coordinator.model,

@@ -59,9 +59,9 @@ const explainReplySchema = z
   })
   .passthrough();
 
-/** Whether a role can be called; an unconfigured one makes the run skip its explanations. */
-export function canExplain(config: LlmProvider): boolean {
-  return config.apiKey.length > 0 && config.baseUrl.length > 0;
+/** Whether the summarizer can be called; without a model (or its provider's address and key) the run skips its explanations. */
+export function canExplain(config: LlmProvider | undefined): config is LlmProvider {
+  return config != null && config.apiKey.length > 0 && config.baseUrl.length > 0;
 }
 
 /** One JSON reply from the model, retried once unless the run was cancelled or the provider is rate limiting. */
@@ -253,7 +253,8 @@ export interface RunRationale {
 export function startRunRationale(input: {
   queryId: string;
   question: string;
-  config: LlmProvider;
+  /** The summarizer role; absent when no model is chosen for it. */
+  config: LlmProvider | undefined;
   write: SseWriter;
   signal: AbortSignal | undefined;
 }): RunRationale {
@@ -262,16 +263,18 @@ export function startRunRationale(input: {
     tokens.input += usage.inputTokens;
     tokens.output += usage.outputTokens;
   };
-  const aspects = canExplain(input.config)
-    ? startQuestionAspects(input.queryId, input.question, input.config, input.write, input.signal, countTokens)
-    : null;
+  const config = canExplain(input.config) ? input.config : null;
+  const aspects =
+    config != null
+      ? startQuestionAspects(input.queryId, input.question, config, input.write, input.signal, countTokens)
+      : null;
   return {
     useConcepts(concepts) {
       setQueryConcepts(input.queryId, concepts);
       void input.write("evidence_concepts", { concepts });
     },
     async explain(pipeline, passageCount) {
-      if (aspects == null) {
+      if (config == null || aspects == null) {
         log.warn(
           { module: "EvidenceRationale" },
           "No summarizer model configured; passages are listed without explanations",
@@ -291,9 +294,9 @@ export function startRunRationale(input: {
       });
       const span = pipeline.tracer.startSpan("explaining", { kind: "llm", pid: PID.PIPELINE, tid: 1 });
       pipeline.startTimer("explaining");
-      span.setAttr("model", input.config.model);
+      span.setAttr("model", config.model);
       try {
-        const outcome = await explainEvidence({ ...input, aspects: await aspects, onUsage: countTokens });
+        const outcome = await explainEvidence({ ...input, config, aspects: await aspects, onUsage: countTokens });
         span.setAttr("passages", outcome.passages);
         span.setAttr("explained", outcome.explained);
         span.setAttr("quoted", outcome.quoted);

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, apiFetch } from "@/Lib/Api/Client";
+import { ApiError, api, apiFetch } from "@/Lib/Api/Client";
+import { isUnconfiguredRolesMessage } from "@/Lib/ModelRoles";
 import type { SearchBody, StoredSettings } from "@/Lib/Api/Types";
 
 describe("apiFetch", () => {
@@ -28,6 +29,40 @@ describe("apiFetch", () => {
       status: 400,
       message: "Missing API key",
     });
+  });
+
+  it("words a run refused for roles without a model with the roles' names", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: "Cannot start query:\n  - Model roles: no model for planner, writer",
+          code: "BAD_REQUEST",
+          details: { unconfiguredRoles: ["planner", "writer"] },
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const error: unknown = await apiFetch("/api/queries").catch((err: unknown) => err);
+    if (!(error instanceof ApiError)) throw new Error("expected an ApiError");
+    expect(error.status).toBe(400);
+    expect(isUnconfiguredRolesMessage(error.displayMessage)).toBe(true);
+    expect(error.message).toContain("查询规划、DR 写作");
+    expect(error.message).toContain("设置 → 模型角色");
+  });
+
+  it("keeps the backend's text for any other refusal", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ error: "Cannot start query:\n  - Reranker: baseUrl not configured" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const error: unknown = await apiFetch("/api/queries").catch((err: unknown) => err);
+    if (!(error instanceof ApiError)) throw new Error("expected an ApiError");
+    expect(isUnconfiguredRolesMessage(error.displayMessage)).toBe(false);
+    expect(error.message).toContain("Reranker");
   });
 
   it("tells a backend it cannot reach from a backend that answered with an error", async () => {

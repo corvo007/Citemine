@@ -2,7 +2,8 @@ import { create } from "zustand";
 import { api } from "@/Lib/Api/Client";
 import { readError } from "@/Lib/Errors";
 import type { UiMessage } from "@/Lib/I18n/Message";
-import type { LlmRoleAssignments, SettingsResponse } from "@/Lib/Api/Types";
+import type { SettingsResponse } from "@/Lib/Api/Types";
+import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
 
 export interface SettingsState {
   settings: SettingsResponse | null;
@@ -34,19 +35,15 @@ export const useSettingsStore = create<SettingsState>((set) => {
   };
 });
 
-export function resolveRoleModelId(assignments: LlmRoleAssignments, rolePath: string): string {
-  const direct = readRole(assignments, rolePath);
-  return direct.length > 0 ? direct : assignments.defaultModelId;
-}
-
+/** Whether the app is set up for a quick search: planner and answer each have a model with a key, plus embedding and reranker. */
 export function isSettingsConfigured(settings: SettingsResponse | null): boolean {
   if (settings == null) return false;
   const enabledProviders = settings.llmProviders.filter((provider) => provider.enabled !== false);
   const providerByModelId = new Map(
     enabledProviders.flatMap((provider) => provider.models.map((model) => [model.id, provider] as const)),
   );
-  const roleHasUsableModel = (rolePath: string): boolean => {
-    const modelId = resolveRoleModelId(settings.llmRoleAssignments, rolePath);
+  const roleHasUsableModel = (role: LlmRoleName): boolean => {
+    const modelId = roleModelId(settings.llmRoleAssignments, role);
     if (modelId.length === 0) return false;
     const provider = providerByModelId.get(modelId);
     return provider != null && provider.apiKey.trim().length > 0;
@@ -60,15 +57,4 @@ export function isSettingsConfigured(settings: SettingsResponse | null): boolean
   const hasEmbedding = endpointReady(settings.embedding);
   const hasReranker = endpointReady(settings.reranker);
   return hasUsableLlm && hasEmbedding && hasReranker;
-}
-
-function readRole(assignments: LlmRoleAssignments, rolePath: string): string {
-  if (rolePath === "planner" || rolePath === "answer" || rolePath === "summarizer") return assignments[rolePath];
-  if (rolePath.startsWith("deepResearch.")) {
-    const role = rolePath.slice("deepResearch.".length);
-    if (role === "coordinator" || role === "researcher" || role === "evaluator" || role === "writer") {
-      return assignments.deepResearch[role];
-    }
-  }
-  return "";
 }

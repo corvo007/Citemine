@@ -58,18 +58,6 @@ function pruneStaleRoleAssignments(stored: StoredSettings): void {
   const roleNames = ["planner", "answer", "summarizer"] as const;
   const drRoleNames = ["coordinator", "researcher", "evaluator", "writer"] as const;
   let pruned = false;
-  if (stored.llmRoleAssignments.defaultModelId.length > 0) {
-    try {
-      findModelEntry(stored.llmProviders, stored.llmRoleAssignments.defaultModelId);
-    } catch {
-      log.warn(
-        { module: "Config" },
-        `Default LLM role model references unknown model ID "${stored.llmRoleAssignments.defaultModelId}" — cleared`,
-      );
-      stored.llmRoleAssignments.defaultModelId = "";
-      pruned = true;
-    }
-  }
   for (const role of roleNames) {
     const id = stored.llmRoleAssignments[role];
     if (id.length === 0) continue;

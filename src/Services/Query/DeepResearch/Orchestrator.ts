@@ -845,7 +845,8 @@ async function runCoordinator(
   allLibraryIds: string[],
   candidateCache: CandidateCache,
   userInteraction: UserInteractionRegistry,
-  summarizer: LlmProvider,
+  /** Optional role: without it the coordinator's context is not compacted. */
+  summarizer: LlmProvider | undefined,
   emitDrEvent: DrEventEmitter,
   userFilters: QueryFilters | undefined,
   queryId: string,

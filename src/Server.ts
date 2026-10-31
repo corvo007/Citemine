@@ -145,7 +145,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   if (apiKey != null && apiKey.length > 0) {
     const SILICONFLOW_PROVIDER_NAME = "SiliconFlow";
     const SILICONFLOW_HOST = "https://api.siliconflow.cn/v1";
-    const SF_DEFAULT_MODEL_ID = "sf_deepseek_v41_flash";
+    const SF_MODEL_ID = "sf_deepseek_v41_flash";
     const SF_PLANNER_MODEL_ID = "sf_deepseek_v41_flash_planner";
     const s = getSettings();
 
@@ -162,7 +162,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
       // Planner sits on the quick-search critical path: thinking off (≈5 s vs 25–64 s on SiliconFlow).
       models: existing?.models ?? [
         {
-          id: SF_DEFAULT_MODEL_ID,
+          id: SF_MODEL_ID,
           name: "DeepSeek V4.1 Flash",
           model: "deepseek-ai/DeepSeek-V4.1-Flash",
           maxTokens: 8192,
@@ -184,15 +184,24 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
         : [...s.llmProviders, sfProvider];
     saveLlmProviders(providers);
 
-    // Roles: fill only unassigned ones, so the one key runs every LLM role without overriding user choices
-    const roles = getSettings().llmRoleAssignments;
-    const modelIds = new Set(sfProvider.models.map((m) => m.id));
-    const fallbackDefault = modelIds.has(SF_DEFAULT_MODEL_ID) ? SF_DEFAULT_MODEL_ID : (sfProvider.models[0]?.id ?? "");
-    saveLlm({
-      ...roles,
-      defaultModelId: roles.defaultModelId.length > 0 ? roles.defaultModelId : fallbackDefault,
-      planner: roles.planner.length > 0 || !modelIds.has(SF_PLANNER_MODEL_ID) ? roles.planner : SF_PLANNER_MODEL_ID,
-    });
+    // Roles: the start that creates the provider gives each of the 7 roles still without a model its own
+    // (the planner the no-thinking entry). Later starts only refresh the key, so a role the user changed
+    // or left unconfigured on purpose (the optional summarizer) stays as they set it.
+    if (existing == null) {
+      const roles = getSettings().llmRoleAssignments;
+      const fill = (modelId: string, sfModelId: string) => (modelId.length > 0 ? modelId : sfModelId);
+      saveLlm({
+        planner: fill(roles.planner, SF_PLANNER_MODEL_ID),
+        answer: fill(roles.answer, SF_MODEL_ID),
+        summarizer: fill(roles.summarizer, SF_MODEL_ID),
+        deepResearch: {
+          coordinator: fill(roles.deepResearch.coordinator, SF_MODEL_ID),
+          researcher: fill(roles.deepResearch.researcher, SF_MODEL_ID),
+          evaluator: fill(roles.deepResearch.evaluator, SF_MODEL_ID),
+          writer: fill(roles.deepResearch.writer, SF_MODEL_ID),
+        },
+      });
+    }
 
     // Embedding: point to SiliconFlow (must set provider type to avoid vLLM messages format)
     saveEmbedding({

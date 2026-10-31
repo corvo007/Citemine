@@ -16,6 +16,8 @@ import type { QueryRequest } from "@/Lib/Api/Types";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Button } from "@/Components/Ui";
 import { ErrorNotice } from "@/Components/ErrorNotice";
+import { ModelRolesLink } from "@/Components/ModelRolesLink";
+import { isUnconfiguredRolesMessage } from "@/Lib/ModelRoles";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/Features/Export/Document";
 import { stripLeadingTitle } from "@/Lib/Outline";
 import { useCitedDrawer } from "@/Components/ReferenceInspector";
@@ -527,6 +529,11 @@ export function SearchPage() {
               />
             ) : !hasRun ? (
               <IdleState setQuestion={setQuestion} />
+            ) : connectionError != null && isUnconfiguredRolesMessage(connectionError) ? (
+              // Refused before it started: a role it needs has no model, which only Settings can fix.
+              <ErrorNotice className="max-w-[72ch]" title={t("settings.rolesMissingTitle")} message={connectionError}>
+                <ModelRolesLink />
+              </ErrorNotice>
             ) : connectionError != null ? (
               <ErrorNotice className="max-w-[72ch]" title={t("errors.runStateTitle")} message={connectionError}>
                 <Button icon={RefreshCw} onClick={routeQueryId != null ? recoverRun : runSearch}>

@@ -182,7 +182,6 @@ export function SettingsPage() {
           ? current
           : {
               ...current,
-              defaultModelId: keep(current.defaultModelId),
               planner: keep(current.planner),
               answer: keep(current.answer),
               summarizer: keep(current.summarizer),

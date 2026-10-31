@@ -3,7 +3,7 @@ import { buildSiliconFlowConfig } from "@/Features/Onboarding/SiliconFlow";
 import type { SettingsResponse } from "@/Lib/Api/Types";
 
 describe("SiliconFlow onboarding config", () => {
-  it("builds one-key LLM, embedding, reranker, and default role assignments", () => {
+  it("builds one-key LLM, embedding, reranker, and an explicit model for every role", () => {
     const config = buildSiliconFlowConfig("sk-test", {
       embedding: { model: "Qwen/Qwen3-VL-Embedding-8B" },
       reranker: { model: "Qwen/Qwen3-Reranker-8B" },
@@ -28,7 +28,17 @@ describe("SiliconFlow onboarding config", () => {
       baseUrl: "https://api.siliconflow.cn/v1",
       apiKey: "sk-test",
     });
-    expect(config.roleAssignments.defaultModelId).toBe("sf_deepseek_v41_flash");
-    expect(config.roleAssignments.planner).toBe("sf_deepseek_v41_flash_planner");
+    // All 7 roles get a model of their own; none is left to fall back on a default.
+    expect(config.roleAssignments).toEqual({
+      planner: "sf_deepseek_v41_flash_planner",
+      answer: "sf_deepseek_v41_flash",
+      summarizer: "sf_deepseek_v41_flash",
+      deepResearch: {
+        coordinator: "sf_deepseek_v41_flash",
+        researcher: "sf_deepseek_v41_flash",
+        evaluator: "sf_deepseek_v41_flash",
+        writer: "sf_deepseek_v41_flash",
+      },
+    });
   });
 });

@@ -134,36 +134,47 @@ export function ProviderRow({
   );
 }
 
+/**
+ * One role's model. Every role is chosen on its own: an empty choice is "no model", never another
+ * role's. A required role without one is flagged; the optional one offers "not configured" instead.
+ */
 export function RoleSelect({
   label,
   value,
   options,
-  inheritValue,
+  optional = false,
   onChange,
 }: {
   label: string;
   value: string;
   options: Array<{ id: string; label: string }>;
-  inheritValue?: boolean;
+  optional?: boolean;
   onChange: (value: string) => void;
 }) {
   const { t } = useTranslation();
+  const missing = !optional && value.length === 0;
   return (
     <label className="flex items-center gap-3 border-b border-line px-3 py-2.5 text-sm last:border-0">
       <span className="w-36 shrink-0 text-ink-2">{label}</span>
       <select
         value={value}
+        aria-invalid={missing}
         onChange={(event) => onChange(event.target.value)}
-        className={cn(INPUT_CLASS, "mt-0 h-8 flex-1")}
+        className={cn(INPUT_CLASS, "mt-0 h-8 flex-1", missing && "border-warn")}
       >
-        <option value="">{t("settings.unassigned")}</option>
+        <option value="">{t(optional ? "settings.roleNotConfigured" : "settings.roleNoModel")}</option>
         {options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.label}
           </option>
         ))}
       </select>
-      {inheritValue === true && <span className="text-xs text-faint">{t("settings.inherit")}</span>}
+      <span
+        data-testid="role-requirement"
+        className={cn("w-16 shrink-0 text-right text-xs", missing ? "font-medium text-warn" : "text-faint")}
+      >
+        {t(optional ? "settings.roleOptional" : "settings.roleRequired")}
+      </span>
     </label>
   );
 }

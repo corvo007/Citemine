@@ -88,7 +88,6 @@ function configuredSettings(): SettingsResponse {
       },
     ],
     llmRoleAssignments: {
-      defaultModelId: "",
       planner: "planner-model",
       answer: "answer-model",
       summarizer: "answer-model",

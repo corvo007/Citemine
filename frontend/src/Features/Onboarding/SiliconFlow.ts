@@ -8,7 +8,7 @@ import type {
 
 export const SILICONFLOW_HOST = "https://api.siliconflow.cn/v1";
 export const SILICONFLOW_PROVIDER_ID = "prov_siliconflow";
-export const SILICONFLOW_DEFAULT_MODEL_ID = "sf_deepseek_v41_flash";
+export const SILICONFLOW_MODEL_ID = "sf_deepseek_v41_flash";
 /** Planner sits on the quick-search critical path, so its entry turns thinking off. */
 export const SILICONFLOW_PLANNER_MODEL_ID = "sf_deepseek_v41_flash_planner";
 
@@ -29,7 +29,7 @@ export function buildSiliconFlowConfig(apiKey: string, current: SettingsResponse
     enabled: true,
     models: [
       {
-        id: SILICONFLOW_DEFAULT_MODEL_ID,
+        id: SILICONFLOW_MODEL_ID,
         name: "DeepSeek V4.1 Flash",
         model: "deepseek-ai/DeepSeek-V4.1-Flash",
         maxTokens: 8192,
@@ -60,12 +60,17 @@ export function buildSiliconFlowConfig(apiKey: string, current: SettingsResponse
       baseUrl: SILICONFLOW_HOST,
       apiKey,
     },
+    // Every role is chosen explicitly (nothing falls back to a default model); the planner takes the no-thinking entry.
     roleAssignments: {
-      defaultModelId: SILICONFLOW_DEFAULT_MODEL_ID,
       planner: SILICONFLOW_PLANNER_MODEL_ID,
-      answer: "",
-      summarizer: "",
-      deepResearch: { coordinator: "", researcher: "", evaluator: "", writer: "" },
+      answer: SILICONFLOW_MODEL_ID,
+      summarizer: SILICONFLOW_MODEL_ID,
+      deepResearch: {
+        coordinator: SILICONFLOW_MODEL_ID,
+        researcher: SILICONFLOW_MODEL_ID,
+        evaluator: SILICONFLOW_MODEL_ID,
+        writer: SILICONFLOW_MODEL_ID,
+      },
     },
   };
 }

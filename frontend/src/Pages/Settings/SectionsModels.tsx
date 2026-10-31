@@ -2,7 +2,8 @@ import { Activity, Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { resolveRoleModelId } from "@/Stores/SettingsStore";
+import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
+import { ROLE_LABEL_KEYS } from "@/Lib/ModelRoles";
 import { newModelId } from "./Factories";
 import type {
   EmbeddingConfig,
@@ -12,16 +13,6 @@ import type {
   RerankerConfig,
 } from "@/Lib/Api/Types";
 import { CheckboxField, Field, Header, NumberField, RoleSelect, SelectField, TextAreaField } from "./Fields";
-
-const ROLE_LABEL_KEYS = {
-  planner: "settings.rolePlanner",
-  answer: "settings.roleAnswer",
-  summarizer: "settings.roleSummarizer",
-  coordinator: "settings.roleDrCoordinator",
-  researcher: "settings.roleDrResearcher",
-  evaluator: "settings.roleDrEvaluator",
-  writer: "settings.roleDrWriter",
-} as const;
 
 /** Outcome of probing a provider's API host with the values currently in the form (saved or not). */
 export type ProviderTestResult =
@@ -334,9 +325,8 @@ export function ProvidersSection({
  */
 function thinkingDefaultFor(modelId: string, roles: LlmRoleAssignments | null): "enabled" | "disabled" {
   if (roles == null || modelId.length === 0) return "disabled";
-  const resolve = (roleModelId: string) => (roleModelId.length > 0 ? roleModelId : roles.defaultModelId);
-  const quickSearch = [roles.planner, roles.answer, roles.summarizer].map(resolve);
-  const deepResearch = Object.values(roles.deepResearch).map(resolve);
+  const quickSearch = [roles.planner, roles.answer, roles.summarizer];
+  const deepResearch = Object.values(roles.deepResearch);
   return deepResearch.includes(modelId) && !quickSearch.includes(modelId) ? "enabled" : "disabled";
 }
 
@@ -368,48 +358,34 @@ export function RolesSection({
   onSave: () => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const setRole = (path: string, value: string) => {
-    if (path === "defaultModelId" || path === "planner" || path === "answer" || path === "summarizer") {
-      setRoles({ ...roles, [path]: value });
+  // What is chosen is what is saved: an empty choice stays empty, it does not follow another role.
+  const setRole = (role: LlmRoleName, value: string) => {
+    if (role === "planner" || role === "answer" || role === "summarizer") {
+      setRoles({ ...roles, [role]: value });
       return;
     }
-    const key = path.replace("deepResearch.", "") as keyof LlmRoleAssignments["deepResearch"];
-    setRoles({ ...roles, deepResearch: { ...roles.deepResearch, [key]: value } });
+    setRoles({ ...roles, deepResearch: { ...roles.deepResearch, [role]: value } });
   };
+  const roleSelect = (role: LlmRoleName) => (
+    <RoleSelect
+      key={role}
+      label={t(ROLE_LABEL_KEYS[role])}
+      value={roleModelId(roles, role)}
+      options={modelOptions}
+      optional={role === "summarizer"}
+      onChange={(value) => setRole(role, value)}
+    />
+  );
 
   return (
     <section>
-      <Header title={t("settings.navRoles")} onSave={onSave} busy={busy} />
+      <Header title={t("settings.navRoles")} description={t("settings.rolesDesc")} onSave={onSave} busy={busy} />
       <div className="max-w-2xl space-y-3">
-        <RoleSelect
-          label={t("settings.defaultModel")}
-          value={roles.defaultModelId}
-          options={modelOptions}
-          onChange={(value) => setRole("defaultModelId", value)}
-        />
         <div className="rounded-md border border-line">
-          {(["planner", "answer", "summarizer"] as const).map((role) => (
-            <RoleSelect
-              key={role}
-              label={t(ROLE_LABEL_KEYS[role])}
-              value={resolveRoleModelId(roles, role)}
-              options={modelOptions}
-              inheritValue={roles[role] === ""}
-              onChange={(value) => setRole(role, value === roles.defaultModelId ? "" : value)}
-            />
-          ))}
+          {(["planner", "answer", "summarizer"] as const).map(roleSelect)}
         </div>
         <div className="rounded-md border border-line">
-          {(["coordinator", "researcher", "evaluator", "writer"] as const).map((role) => (
-            <RoleSelect
-              key={role}
-              label={t(ROLE_LABEL_KEYS[role])}
-              value={resolveRoleModelId(roles, `deepResearch.${role}`)}
-              options={modelOptions}
-              inheritValue={roles.deepResearch[role] === ""}
-              onChange={(value) => setRole(`deepResearch.${role}`, value === roles.defaultModelId ? "" : value)}
-            />
-          ))}
+          {(["coordinator", "researcher", "evaluator", "writer"] as const).map(roleSelect)}
         </div>
       </div>
     </section>

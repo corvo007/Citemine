@@ -20,6 +20,7 @@ import {
   type FollowUpRow,
 } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { executeFollowUp } from "@/Services/Query/FollowUp/FollowUpExecutor";
+import { preflightFollowUp } from "@/Services/Preflight";
 import { followUpBodySchema, type FollowUp } from "@/Types/FollowUp";
 
 /** Follow-up questions on a finished run. Mounted under /api/queries beside the query routes. */
@@ -33,7 +34,10 @@ function requireFollowUp(queryId: string, followUpId: string): FollowUpRow {
   return turn;
 }
 
-/** A turn can start once the run is over and has an answer, and while no other turn on it is running. */
+/**
+ * A turn can start once the run is over and has an answer, while no other turn on it is running, and
+ * while the answer role has a model.
+ */
 function assertCanAnswer(queryId: string): void {
   const query = getQueryWithContexts(queryId);
   if (query == null) throw new NotFoundError(`Query not found: ${queryId}`);
@@ -42,6 +46,7 @@ function assertCanAnswer(queryId: string): void {
   if (listFollowUps(queryId).some((turn) => isTaskRunning(turn.id))) {
     throw new ConflictError("A follow-up on this run is still running");
   }
+  preflightFollowUp();
 }
 
 /** Answer a turn in the background; the response is its first SSE observer. */

@@ -153,7 +153,6 @@ function configuredSettings(): SettingsResponse {
       },
     ],
     llmRoleAssignments: {
-      defaultModelId: "model",
       planner: "model",
       answer: "model",
       summarizer: "model",

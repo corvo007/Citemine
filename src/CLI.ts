@@ -1355,8 +1355,10 @@ settings
       ["dr:evaluator", dr.evaluator],
       ["dr:writer", dr.writer],
     ] as Array<[string, Record<string, unknown> | undefined]>;
+    // A role with no model shows as such: nothing falls back to another role's model.
     for (const [role, cfg] of roles) {
-      if (cfg) out(`  ${role.padEnd(18)} → ${cfg.model}  ${D}@ ${cfg.baseUrl}${X}`);
+      if (cfg == null || cfg.baseUrl === "") out(`  ${role.padEnd(18)} → ${Y}not configured${X}`);
+      else out(`  ${role.padEnd(18)} → ${cfg.model}  ${D}@ ${cfg.baseUrl}${X}`);
     }
 
     // Embedding

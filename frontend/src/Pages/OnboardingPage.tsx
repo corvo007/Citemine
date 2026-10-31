@@ -14,7 +14,7 @@ import type { LlmProviderConfig, LlmRoleAssignments, SettingsResponse } from "@/
 
 type Mode = "choice" | "siliconflow" | "custom" | "done";
 
-const CUSTOM_MODEL_ID = "custom_default_model";
+const CUSTOM_MODEL_ID = "custom_model";
 
 export function OnboardingPage() {
   const navigate = useNavigate();
@@ -66,12 +66,17 @@ export function OnboardingPage() {
         },
       ],
     };
+    // The one model takes every role: each role is chosen explicitly, nothing falls back to a default.
     const roleAssignments: LlmRoleAssignments = {
-      defaultModelId: CUSTOM_MODEL_ID,
-      planner: "",
-      answer: "",
-      summarizer: "",
-      deepResearch: { coordinator: "", researcher: "", evaluator: "", writer: "" },
+      planner: CUSTOM_MODEL_ID,
+      answer: CUSTOM_MODEL_ID,
+      summarizer: CUSTOM_MODEL_ID,
+      deepResearch: {
+        coordinator: CUSTOM_MODEL_ID,
+        researcher: CUSTOM_MODEL_ID,
+        evaluator: CUSTOM_MODEL_ID,
+        writer: CUSTOM_MODEL_ID,
+      },
     };
     await persistConfig(
       current,

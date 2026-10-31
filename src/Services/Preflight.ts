@@ -1,10 +1,57 @@
-import type { RuntimeSettings } from "@/Types/Settings";
+import type { LlmProvider, RuntimeSettings } from "@/Types/Settings";
+import { roleModelId, unconfiguredRolesDetailsSchema, type LlmRoleName } from "@/Types/ModelRoles";
 import { BadRequestError } from "@/Lib/ApiError";
 import { getHealthStatus } from "@/Lib/ServiceHealth";
+import { getSettings, isReindexRequired } from "@/Services/Settings";
 
 interface PreflightError {
   category: string;
   message: string;
+}
+
+type RunMode = "local" | "online" | "hybrid" | "deep_research";
+
+const ROLES_HINT =
+  "choose a model for each in Settings → Model roles, or `citemine settings set llm <role> <model id>`";
+
+/** The model roles a run calls. The planner names every run; the summarizer is optional everywhere. */
+function rolesCalled(searchMode: RunMode, listOnly: boolean): LlmRoleName[] {
+  if (searchMode === "deep_research") return ["planner", "coordinator", "researcher", "evaluator", "writer"];
+  return listOnly ? ["planner"] : ["planner", "answer"];
+}
+
+function roleConfig(settings: RuntimeSettings, role: LlmRoleName): LlmProvider | undefined {
+  if (role === "planner" || role === "answer" || role === "summarizer") return settings.llm[role];
+  return settings.llm.deepResearch[role];
+}
+
+/**
+ * Checks the roles a run calls: each needs a model of its own (nothing falls back to another role's),
+ * and that model's provider needs an address and a key. Returns the roles that have no model.
+ */
+function checkRoles(settings: RuntimeSettings, roles: readonly LlmRoleName[], errors: PreflightError[]): LlmRoleName[] {
+  const unconfigured = roles.filter((role) => roleModelId(settings.llmRoleAssignments, role).length === 0);
+  if (unconfigured.length > 0) {
+    errors.push({ category: "Model roles", message: `no model for ${unconfigured.join(", ")} — ${ROLES_HINT}` });
+  }
+  for (const role of roles) {
+    const config = roleConfig(settings, role);
+    if (unconfigured.includes(role) || config == null) continue;
+    if (config.apiKey.length === 0 || config.baseUrl.length === 0) {
+      errors.push({ category: `LLM (${role})`, message: "API key or baseUrl not configured" });
+    }
+  }
+  return unconfigured;
+}
+
+/** One error for everything a run is missing; `details.unconfiguredRoles` lets the client link to the roles. */
+function refuse(errors: PreflightError[], unconfigured: LlmRoleName[], what: string): void {
+  if (errors.length === 0) return;
+  const detail = errors.map((e) => `  - ${e.category}: ${e.message}`).join("\n");
+  throw new BadRequestError(
+    `Cannot start ${what}:\n${detail}\n\nRun 'citemine settings set <section>' or 'citemine settings preset apply <name>' to configure.`,
+    unconfigured.length > 0 ? unconfiguredRolesDetailsSchema.parse({ unconfiguredRoles: unconfigured }) : undefined,
+  );
 }
 
 /**
@@ -13,7 +60,7 @@ interface PreflightError {
  */
 export function preflightCheck(
   settings: RuntimeSettings,
-  searchMode: "local" | "online" | "hybrid" | "deep_research",
+  searchMode: RunMode,
   options?: { listOnly?: boolean; ftsOnly?: boolean },
 ): void {
   const errors: PreflightError[] = [];
@@ -24,24 +71,7 @@ export function preflightCheck(
     errors.push({ category: "LLM Providers", message: "No LLM providers configured or enabled" });
   }
 
-  const checkLlm = (role: string, cfg: { apiKey: string; baseUrl: string }): void => {
-    if (cfg.apiKey.length === 0 || cfg.baseUrl.length === 0) {
-      errors.push({ category: `LLM (${role})`, message: "API key or baseUrl not configured" });
-    }
-  };
-
-  checkLlm("planner", settings.llm.planner);
-  if (options?.listOnly !== true) {
-    checkLlm("answer", settings.llm.answer);
-  }
-
-  if (isDR) {
-    checkLlm("summarizer", settings.llm.summarizer);
-    checkLlm("dr:coordinator", settings.llm.deepResearch.coordinator);
-    checkLlm("dr:researcher", settings.llm.deepResearch.researcher);
-    checkLlm("dr:evaluator", settings.llm.deepResearch.evaluator);
-    checkLlm("dr:writer", settings.llm.deepResearch.writer);
-  }
+  const unconfigured = checkRoles(settings, rolesCalled(searchMode, options?.listOnly === true), errors);
 
   // Embedding not needed in FTS-only mode (reindex in progress)
   if (options?.ftsOnly !== true) {
@@ -85,10 +115,16 @@ export function preflightCheck(
     }
   }
 
-  if (errors.length > 0) {
-    const detail = errors.map((e) => `  - ${e.category}: ${e.message}`).join("\n");
-    throw new BadRequestError(
-      `Cannot start query:\n${detail}\n\nRun 'citemine settings set <section>' or 'citemine settings preset apply <name>' to configure.`,
-    );
-  }
+  refuse(errors, unconfigured, "query");
+}
+
+/** The preflight on the current settings, for a route to refuse a run before it creates or clears anything. */
+export function preflightRun(searchMode: RunMode, options: { listOnly: boolean }): void {
+  preflightCheck(getSettings(), searchMode, { listOnly: options.listOnly, ftsOnly: isReindexRequired() });
+}
+
+/** A follow-up answers with the answer role; it is refused before the turn is created when that has no model. */
+export function preflightFollowUp(): void {
+  const errors: PreflightError[] = [];
+  refuse(errors, checkRoles(getSettings(), ["answer"], errors), "follow-up");
 }

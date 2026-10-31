@@ -396,12 +396,13 @@ export type DeepResearchLlm = z.infer<typeof deepResearchLlmSchema>;
 const llmRolesSchema = z.object({
   planner: llmProviderSchema,
   answer: llmProviderSchema,
-  summarizer: llmProviderSchema,
+  /** Absent when no model is chosen: list-only searches skip explanations, agent loops skip compaction. */
+  summarizer: llmProviderSchema.optional(),
   deepResearch: deepResearchLlmSchema,
 });
 export type LlmRoles = z.infer<typeof llmRolesSchema>;
 
-// --- Role assignments (persisted — model entry IDs only) ---
+// --- Role assignments (persisted — model entry IDs only; "" = no model chosen) ---
 const drRoleAssignmentsSchema = z.object({
   coordinator: z.string().default(""),
   researcher: z.string().default(""),
@@ -410,8 +411,6 @@ const drRoleAssignmentsSchema = z.object({
 });
 
 export const llmRoleAssignmentsSchema = z.object({
-  /** Default model entry ID applied to roles whose assignment is empty. */
-  defaultModelId: z.string().default(""),
   planner: z.string().default(""),
   answer: z.string().default(""),
   summarizer: z.string().default(""),
@@ -476,17 +475,22 @@ const PLACEHOLDER_LLM: LlmProvider = {
 const QUICK_SEARCH_THINKING = "disabled" as const;
 const DEEP_RESEARCH_THINKING = "enabled" as const;
 
+/**
+ * Each role's model, chosen per role: nothing falls back to another role's model. A required role with
+ * no model resolves to a placeholder that the preflight refuses; the optional summarizer is left out.
+ */
 export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmProviderConfig[]): LlmRoles {
   const tryResolve = (modelId: string, thinkingDefault: "enabled" | "disabled"): LlmProvider => {
-    const effectiveModelId = modelId.length > 0 ? modelId : assignments.defaultModelId;
-    if (effectiveModelId.length === 0) return { ...PLACEHOLDER_LLM, thinkingDefault };
-    return { ...resolveModel(providers, effectiveModelId), thinkingDefault };
+    if (modelId.length === 0) return { ...PLACEHOLDER_LLM, thinkingDefault };
+    return { ...resolveModel(providers, modelId), thinkingDefault };
   };
   const dr = assignments.deepResearch;
   const result: LlmRoles = {
     planner: tryResolve(assignments.planner, QUICK_SEARCH_THINKING),
     answer: tryResolve(assignments.answer, QUICK_SEARCH_THINKING),
-    summarizer: tryResolve(assignments.summarizer, QUICK_SEARCH_THINKING),
+    ...(assignments.summarizer.length > 0
+      ? { summarizer: tryResolve(assignments.summarizer, QUICK_SEARCH_THINKING) }
+      : {}),
     deepResearch: {
       coordinator: tryResolve(dr.coordinator, DEEP_RESEARCH_THINKING),
       researcher: tryResolve(dr.researcher, DEEP_RESEARCH_THINKING),
@@ -508,7 +512,6 @@ export function pruneRoleAssignments(
 ): LlmRoleAssignments {
   const keep = (modelId: string) => (modelId.length > 0 && !knownModelIds.has(modelId) ? "" : modelId);
   return llmRoleAssignmentsSchema.parse({
-    defaultModelId: keep(assignments.defaultModelId),
     planner: keep(assignments.planner),
     answer: keep(assignments.answer),
     summarizer: keep(assignments.summarizer),
@@ -634,7 +637,6 @@ export const storedSettingsSchema = z.object({
   }),
   llmProviders: z.array(llmProviderConfigSchema).default([]),
   llmRoleAssignments: llmRoleAssignmentsSchema.default({
-    defaultModelId: "",
     planner: "",
     answer: "",
     summarizer: "",

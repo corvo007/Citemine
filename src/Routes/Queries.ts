@@ -3,6 +3,7 @@ import { getLibrary, listLibraries } from "@/Services/Library/Management";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
+import { preflightRun } from "@/Services/Preflight";
 import { runNamed } from "@/Services/Query/QueryTitle";
 import {
   clearQueryResults,
@@ -71,6 +72,9 @@ queriesRoute.post(
         description: "SSE event stream",
         content: { "text/event-stream": {} },
       },
+      400: {
+        description: "运行用到的模型角色没有模型（details.unconfiguredRoles）或其他设置不全；运行不会创建",
+      },
     },
   }),
   zValidator("json", queryBodySchema),
@@ -99,6 +103,8 @@ queriesRoute.post(
     const libraryId = body.libraryId ?? (ingests ? (body.ingestLibraryId ?? null) : null);
     const scopeLibraryIds = scopeAll ? listLibraries().map((library) => library.id) : undefined;
     const listOnly = body.searchMode !== "deep_research" && body.listOnly;
+    // A run missing a model or a provider is refused here, before it exists in the history.
+    preflightRun(body.searchMode, { listOnly });
     insertQuery(queryId, body.question, body.searchMode, libraryId, scopeAll ? "all" : "library", listOnly);
 
     // Start the task in the background — it runs independently of this SSE connection
@@ -313,6 +319,7 @@ queriesRoute.post(
     if (status == null) throw new NotFoundError(`Query not found: ${queryId}`);
     if (status.searchMode !== "deep_research") throw new BadRequestError("Only Deep Research runs can be resumed");
     if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
+    preflightRun("deep_research", { listOnly: false });
     startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal));
     return c.json({ queryId }, 202);
   },
@@ -349,6 +356,8 @@ queriesRoute.post(
     if (searchMode !== "local" && query.libraryId == null) {
       throw new BadRequestError("The library this search added papers to was deleted; start a new search instead");
     }
+    // Refused before the old results are cleared.
+    preflightRun(searchMode, { listOnly: query.listOnly });
 
     deleteFollowUpsAfter(queryId, 0);
     clearQueryResults(queryId);
