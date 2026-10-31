@@ -44,7 +44,9 @@ async function status() {
     }
     if (!librariesLoaded) {
       const libs = await send({ type: "libraries" });
-      const selected = $("library").value || libs.currentLibrary;
+      // CiteMine has no current library: the popup remembers the one the user last picked.
+      const { library: remembered } = await chrome.storage.local.get("library");
+      const selected = $("library").value || remembered;
       $("library").replaceChildren(...libs.libraries.map((l) => {
         const o = new Option(l.displayName, l.id, false, l.id === selected);
         return o;
@@ -62,7 +64,10 @@ async function status() {
   } finally { checking = false; }
 }
 $("refresh").onclick = () => Promise.all([status(), page()]);
-$("library").onchange = controls;
+$("library").onchange = () => {
+  void chrome.storage.local.set({ library: $("library").value });
+  controls();
+};
 function proxyStatus(text, tone = "muted") {
   $("proxy-status").className = tone;
   $("proxy-status").textContent = text;

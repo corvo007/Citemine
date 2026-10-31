@@ -1,8 +1,7 @@
 import { Hono } from "hono";
-import { listLibraries } from "@/Services/Library/Management";
+import { getLibrary, listLibraries } from "@/Services/Library/Management";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
-import { getCurrentLibraryId } from "@/Services/Library";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { runNamed } from "@/Services/Query/QueryTitle";
 import {
@@ -80,12 +79,24 @@ queriesRoute.post(
 
     const queryId = `q-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    // Snapshot the scope and persist the query row BEFORE starting the task.
-    // libraryId null = every library (the row then stores where online papers are ingested);
-    // omitted = the daemon's current library, for CLI and MCP callers.
-    const scopeAll = body.libraryId === null;
-    const libraryId =
-      body.libraryId ?? (scopeAll ? (body.ingestLibraryId ?? getCurrentLibraryId()) : getCurrentLibraryId());
+    // Snapshot the scope and persist the query row BEFORE starting the task. The request names
+    // everything it uses: the library it searches (none = every library) and, for an online search
+    // over every library, where fetched papers go. Nothing falls back to a shared current library.
+    const scopeAll = body.libraryId == null;
+    const ingests = body.searchMode === "online" || body.searchMode === "hybrid";
+    if (body.searchMode === "deep_research" && (body.libraryId != null || body.ingestLibraryId != null)) {
+      throw new BadRequestError("Deep Research searches every library and collects its papers in its own collection");
+    }
+    if (!scopeAll && body.ingestLibraryId != null && body.ingestLibraryId !== body.libraryId) {
+      throw new BadRequestError("A search of one library puts the papers it fetches in that library");
+    }
+    if (scopeAll && ingests && body.ingestLibraryId == null) {
+      throw new BadRequestError(
+        "ingestLibraryId is required: the library an online search over every library adds papers to",
+      );
+    }
+    for (const id of [body.libraryId, body.ingestLibraryId]) if (id != null) getLibrary(id);
+    const libraryId = body.libraryId ?? (ingests ? (body.ingestLibraryId ?? null) : null);
     const scopeLibraryIds = scopeAll ? listLibraries().map((library) => library.id) : undefined;
     insertQuery(queryId, body.question, body.searchMode, libraryId, scopeAll ? "all" : "library");
 
@@ -334,6 +345,10 @@ queriesRoute.post(
       throw new ConflictError("A follow-up on this run is still running");
     }
 
+    if (searchMode !== "local" && query.libraryId == null) {
+      throw new BadRequestError("The library this search added papers to was deleted; start a new search instead");
+    }
+
     deleteFollowUpsAfter(queryId, 0);
     clearQueryResults(queryId);
     const scopeLibraryIds = query.libraryScope === "all" ? listLibraries().map((library) => library.id) : undefined;
@@ -480,7 +495,6 @@ queriesRoute.post(
   async (c) => {
     checkHealth("embedding");
     const body = c.req.valid("json");
-    const libraryId = body.libraryId ?? getCurrentLibraryId();
     const plan: QueryPlan = {
       originalQuestion: body.query,
       cleanedQuestion: body.query,
@@ -489,8 +503,9 @@ queriesRoute.post(
       keywords: [],
       queryIntent: "factual",
     };
+    // A named library limits the search; otherwise it reads every library.
     const candidates = await localRetrieval(plan, {
-      libraryIds: [libraryId],
+      libraryIds: body.libraryId != null ? [getLibrary(body.libraryId).id] : undefined,
       paperIds: body.paperIds,
       topK: body.topK,
       filters: body.filters,

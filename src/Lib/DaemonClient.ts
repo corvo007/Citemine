@@ -216,13 +216,13 @@ export async function daemonFetch<T = unknown>(
   return (await res.json()) as T;
 }
 
-/** Read every page for CLI/MCP consumers that promise a complete library list. */
+/** Read every page for CLI/MCP consumers that promise a complete list: one library's, or every paper's. */
 export async function daemonListPapers(libraryId?: string, signal?: AbortSignal): Promise<PaperMetadata[]> {
-  const id = libraryId ?? (await daemonFetch<{ id: string }>("/api/libraries/current", { signal })).id;
   const papers: PaperMetadata[] = [];
   let offset = 0;
   while (true) {
-    const params = new URLSearchParams({ libraryId: id, limit: "50", offset: String(offset) });
+    const params = new URLSearchParams({ limit: "50", offset: String(offset) });
+    if (libraryId != null) params.set("libraryId", libraryId);
     const page = paperListResponseSchema.parse(await daemonFetch<unknown>(`/api/papers?${params}`, { signal }));
     if (page.offset !== offset) throw new Error("Paper list returned an unexpected offset");
     papers.push(...page.papers);

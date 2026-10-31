@@ -143,8 +143,8 @@ export const api = {
       searchMode: SearchMode;
       status: string;
       duration?: number | null;
-      /** The searched library, or the ingest target when the scope is every library. */
-      libraryId: string;
+      /** The searched library, or the ingest target when the scope is every library (null: none). */
+      libraryId: string | null;
       libraryScope: "library" | "all";
     }>(`/api/queries/${encodeURIComponent(queryId)}`),
   startQuery: (body: QueryRequest, signal?: AbortSignal) =>
@@ -192,7 +192,7 @@ export const api = {
     apiFetch<PaperRelationResponse>(
       `/api/papers/${encodeURIComponent(paperId)}/similar?limit=${encodeURIComponent(String(limit))}`,
     ),
-  removePaper: (paperId: string, libraryId?: string) =>
+  removePaper: (paperId: string, libraryId: string) =>
     apiFetch<RemovePaperResponse>("/api/papers/remove", {
       method: "POST",
       body: JSON.stringify({ paperId, libraryId }),
@@ -201,8 +201,6 @@ export const api = {
     apiFetch<void>(`/api/papers/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST" }),
   listLibraries: () =>
     apiFetch<LibraryListResponse>("/api/libraries", { method: "POST", body: JSON.stringify({ action: "list" }) }),
-  switchLibrary: (id: string) =>
-    apiFetch<LibrarySummary>("/api/libraries", { method: "POST", body: JSON.stringify({ action: "switch", id }) }),
   createLibrary: (displayName: string, description?: string) =>
     apiFetch<LibrarySummary>("/api/libraries", {
       method: "POST",

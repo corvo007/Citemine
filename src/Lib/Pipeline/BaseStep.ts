@@ -5,7 +5,8 @@ import { log } from "@/Lib/Logger";
 /** Context passed to every step execution */
 export interface StepContext {
   paperId: string;
-  libraryId?: string;
+  /** The library ingested papers are tagged with. */
+  libraryId: string;
   signal?: AbortSignal;
   onProgress?: (stepName: string, status: "waiting" | "processing" | "done" | "failed") => void;
   semaphores?: Record<string, Semaphore>;

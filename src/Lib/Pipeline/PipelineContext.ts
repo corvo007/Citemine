@@ -18,7 +18,8 @@ export class AbortError extends Error {
 /** Behavior contract for orchestration cross-cutting concerns (SSE, timing, abort, progress). */
 export interface PipelineContext {
   readonly queryId: string;
-  readonly libraryId: string;
+  /** The library a run searched or ingests into; null for a local search over every library. */
+  readonly libraryId: string | null;
   readonly settings: Readonly<RuntimeSettings>;
   readonly signal?: AbortSignal;
   readonly startedAt: number;
@@ -43,7 +44,7 @@ export interface PipelineContext {
 /** Create a PipelineContext from minimal options. */
 export function createPipelineContext(opts: {
   queryId: string;
-  libraryId: string;
+  libraryId: string | null;
   settings: Readonly<RuntimeSettings>;
   write: SseWriter;
   signal?: AbortSignal;

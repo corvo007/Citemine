@@ -31,7 +31,8 @@ import { DEFAULT_SUMMARY_PROMPT } from "./Prompts";
 import { runToolCallGroup, scheduleToolCalls } from "./ToolCallSchedule";
 
 export interface ToolContext {
-  libraryId: string;
+  /** The run's own library: a DR collection, a follow-up's searched library; null for a follow-up over every library. */
+  libraryId: string | null;
   queryId: string;
   agentId: string;
   write: SseWriter;

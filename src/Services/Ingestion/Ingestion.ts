@@ -1,6 +1,5 @@
 import { db } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, libraryWorks } from "@/DB/Schema";
-import { getCurrentLibraryId } from "@/Services/Library";
 import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
 import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
@@ -32,7 +31,6 @@ import { resolveDataDir } from "@/Lib/Paths";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
-import { batchEmbedChunk } from "@/Services/Ingestion/EmbeddingWriter";
 import { eq, and, ne } from "drizzle-orm";
 import { createHash } from "node:crypto";
 import { unlinkSync, rmSync, existsSync } from "node:fs";
@@ -44,38 +42,14 @@ import { basename, join } from "node:path";
 const activeHashes = new Map<string, { workId: string; pendingLibraries: Set<string>; done: Promise<void> }>();
 
 /**
- * Full ingestion pipeline: OCR → project → SQLite → embed → LanceDB.
- * Used for local paper upload where the all-in-one flow is fine.
- */
-export async function ingestPaper(input: IngestionInput): Promise<string> {
-  const result = await ingestPaperCore(input);
-  if (result.isDuplicate) return result.workId;
-
-  if (result.pendingEmbeddings.length > 0) {
-    const t = Date.now();
-    await batchEmbedChunk(result.pendingEmbeddings);
-    result.timings["embed"] = Date.now() - t;
-  }
-
-  log.info(
-    { module: "Ingestion" },
-    `Done: ${input.pdfPath} → ${result.objectCount} objects, ` +
-      `${result.pendingEmbeddings.length} embeddings | ` +
-      Object.entries(result.timings)
-        .map(([k, v]) => `${k}=${v}ms`)
-        .join(" "),
-  );
-  return result.workId;
-}
-
-/**
  * Core ingestion: hash → OCR → project → SQLite. No embedding.
  * Returns pending embedding candidates for external batching.
  */
 export async function ingestPaperCore(
   input: IngestionInput,
-  onDegradation?: (notice: ProgressLine) => void,
-  libraryId?: string,
+  onDegradation: ((notice: ProgressLine) => void) | undefined,
+  /** The library the paper is tagged with; there is no current library to fall back on. */
+  libraryId: string,
   signal?: AbortSignal,
   traceOpts?: { tracer?: Tracer; tid?: number },
 ): Promise<IngestCoreResult> {
@@ -83,7 +57,7 @@ export async function ingestPaperCore(
   let metadata = input.metadata;
   let workId = ingestionWorkId(input);
   const timings: Record<string, number> = {};
-  const libId = libraryId ?? getCurrentLibraryId();
+  const libId = libraryId;
 
   // 1. Content hash + content-addressed storage
   let t = Date.now();
@@ -307,13 +281,13 @@ export async function ingestFromFullText(
     sourceMode: SourceMode;
     metadata?: IngestionMetadata & { sourceUrl?: string };
   },
-  libraryId?: string,
+  libraryId: string,
   traceOpts?: { tracer?: Tracer; tid?: number },
 ): Promise<IngestCoreResult> {
   const { content, sourceMode, metadata } = input;
   const workId = ingestionWorkId({ ...input, pdfPath: content.sourceUrl });
   const timings: Record<string, number> = {};
-  const libId = libraryId ?? getCurrentLibraryId();
+  const libId = libraryId;
   const fingerprint = computeTitleFingerprint(metadata?.title, metadata?.authors);
   const _t = traceOpts?.tracer;
   const _tid = traceOpts?.tid ?? 0;

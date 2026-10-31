@@ -198,6 +198,10 @@ export function Layout() {
                 // A run goes by its title; hovering shows the whole of it, and only the run's own
                 // question bar opens onto the question.
                 const name = query.title ?? query.question;
+                const scope =
+                  query.libraryScope === "all" || query.libraryId == null
+                    ? t("shell.scopeAll")
+                    : (libraryNames.get(query.libraryId) ?? query.libraryId);
                 return (
                   <NavLink
                     key={query.id}
@@ -219,15 +223,9 @@ export function Layout() {
                     <span className="min-w-0 flex-1 truncate">{name}</span>
                     <span
                       className="hidden max-w-[4.5rem] shrink-0 truncate rounded bg-surface-2 px-1 text-[10px] leading-4 text-faint group-hover:text-muted sm:inline"
-                      title={
-                        query.libraryScope === "all"
-                          ? t("shell.scopeAll")
-                          : (libraryNames.get(query.libraryId) ?? query.libraryId)
-                      }
+                      title={scope}
                     >
-                      {query.libraryScope === "all"
-                        ? t("shell.scopeAll")
-                        : (libraryNames.get(query.libraryId) ?? query.libraryId)}
+                      {scope}
                     </span>
                     <span
                       className={cn(

@@ -4,7 +4,6 @@ import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
 import { zValidator } from "@/Lib/Validator";
-import { getCurrentLibraryId } from "@/Services/Library";
 import {
   listLibraryPapersPage,
   getPaperMetadata,
@@ -20,7 +19,8 @@ import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } 
 import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
-import { removePaperBodySchema } from "@/Types/Library";
+import { libraryTargetSchema, removePaperBodySchema } from "@/Types/Library";
+import { getLibrary } from "@/Services/Library/Management";
 import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
@@ -64,7 +64,7 @@ papersRoute.get(
     responses: { 200: { description: "works 表全量记录" } },
   }),
   (c) => {
-    // No libraryId lists every library; the daemon's current library is a CLI/MCP notion, not a view.
+    // No libraryId lists every library.
     const libraryId = c.req.query("libraryId") ?? null;
     const rawLimit = c.req.query("limit");
     const rawOffset = c.req.query("offset");
@@ -263,7 +263,7 @@ papersRoute.post(
   zValidator("json", removePaperBodySchema),
   (c) => {
     const body = c.req.valid("json");
-    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    const libraryId = body.libraryId;
     const paper = getPaperMetadata(body.paperId, libraryId);
     if (paper == null) throw new NotFoundError(`Paper not found: ${body.paperId}`);
     removePaperFromLibrary(body.paperId, libraryId);
@@ -287,7 +287,7 @@ papersRoute.post(
   async (c) => {
     checkHealth("embedding");
     const body = c.req.valid("json");
-    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    const libraryId = getLibrary(body.libraryId).id;
 
     const papers: NormalizedPaper[] = [];
     const notFound: string[] = [];
@@ -400,12 +400,12 @@ papersRoute.post(
     "json",
     z.object({
       paperId: z.string().min(1),
-      libraryId: z.string().optional(),
+      libraryId: libraryTargetSchema,
     }),
   ),
   (c) => {
     const body = c.req.valid("json");
-    const libraryId = body.libraryId ?? getCurrentLibraryId();
+    const libraryId = getLibrary(body.libraryId).id;
     addPaperToLibrary(body.paperId, libraryId);
     return c.json({ tagged: body.paperId, libraryId });
   },
@@ -423,7 +423,7 @@ papersRoute.post(
   describeRoute({
     tags: ["Papers"],
     summary: "上传 PDF 并触发后台 ingestion（返回 SSE 进度流）",
-    description: "multipart/form-data，字段名 file，支持多文件。断开不取消。",
+    description: "multipart/form-data：字段 file（可多个）与必填的 libraryId（论文加入的库）。断开不取消。",
     responses: {
       200: {
         description: "SSE event stream (progress → upload_result → done)",
@@ -435,8 +435,10 @@ papersRoute.post(
   async (c) => {
     const formData = await c.req.formData();
     const libraryEntry = formData.get("libraryId");
-    const libraryId =
-      typeof libraryEntry === "string" && libraryEntry.trim().length > 0 ? libraryEntry.trim() : getCurrentLibraryId();
+    if (typeof libraryEntry !== "string" || libraryEntry.trim().length === 0) {
+      throw new BadRequestError("libraryId is required: the library the uploaded papers go to");
+    }
+    const libraryId = getLibrary(libraryEntry.trim()).id;
     const allEntries = formData.getAll("file");
     const files: File[] = [];
     for (const entry of allEntries) {

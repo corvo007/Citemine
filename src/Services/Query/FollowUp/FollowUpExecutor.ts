@@ -165,7 +165,7 @@ async function answerFollowUp(
     signal,
     // A quick search's follow-up searches what the search did; a report's, every library, as Deep Research does.
     allLibraryIds:
-      kind === "deep_research" || query.libraryScope === "all"
+      kind === "deep_research" || query.libraryScope === "all" || query.libraryId == null
         ? listLibraries().map((library) => library.id)
         : [query.libraryId],
     summarizer: settings.llm.summarizer,

@@ -9,9 +9,9 @@ import {
   exportToZotero,
   syncFromZotero,
 } from "@/Services/Zotero";
-import { getCurrentLibraryId, getLibrary } from "@/Services/Library";
+import { getLibrary } from "@/Services/Library";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
-import { NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import {
   startBackgroundTask,
   attachObserver,
@@ -56,9 +56,12 @@ zoteroRoute.post(
         return c.json(await listZoteroCollections());
     }
 
-    // Library is resolved up front so an unknown ID is a 404 on the request, not a task failure
-    const libraryId = body.libraryId ?? getCurrentLibraryId();
-    getLibrary(libraryId);
+    // A named library is checked up front so an unknown ID is a 404 on the request, not a task failure
+    const libraryId = body.libraryId;
+    if (libraryId != null) getLibrary(libraryId);
+    if (body.action === "export" && body.workIds == null && libraryId == null) {
+      throw new BadRequestError("Export needs workIds, or the libraryId whose papers not yet in Zotero to export");
+    }
 
     // Long actions — run as background task with SSE progress
     const taskId = `zotero-${body.action}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -68,7 +71,7 @@ zoteroRoute.post(
 
       switch (body.action) {
         case "import": {
-          const r = await importFromZotero({ collectionKey: body.collectionKey, libraryId, signal });
+          const r = await importFromZotero({ collectionKey: body.collectionKey, libraryId: body.libraryId, signal });
           write("zotero_result", r);
           break;
         }
@@ -84,7 +87,7 @@ zoteroRoute.post(
           break;
         }
         case "sync": {
-          const r = await syncFromZotero({ collectionKey: body.collectionKey, libraryId, signal });
+          const r = await syncFromZotero({ collectionKey: body.collectionKey, libraryId: body.libraryId, signal });
           write("zotero_result", r);
           break;
         }

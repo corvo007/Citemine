@@ -84,7 +84,7 @@
 ### 待你决定
 
 - 是否开源，三选一：完全开源（初衷：除 `docs/` 外代码全部公开，含获取层，卖托管与维护的便利）、部分开源（客户端 AGPL 公开，获取层只在服务端）、闭源（不公开；连接器源自 Zotero，分发时仍要按 AGPL 给出源码或重写）。公开的两条路线都要用不含 `docs/` 的新历史，`package.json` 去 `private` / 改名 / 加 `bin`。**要在获取层迁移开始前定**：完全开源路线不需要迁移。异同见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8
-- 库作为标签第二步：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）；纯全库查询的空库归属迁移已拆入下一步「取消全局当前库」（`docs/plans/2026-10-25-library-tags-ui.md`、`docs/plans/2026-10-27-remove-global-active-library.md`）
+- 库作为标签第二步：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）；纯全库查询的空库归属已随「取消全局当前库」于 10-31 完成（`docs/plans/2026-10-25-library-tags-ui.md`、`docs/plans/2026-10-27-remove-global-active-library.md`）
 - DR 放在服务端还是本地（服务端：付费点明确，但订阅段落经过运营方、可能要备案；本地：自带 key 或托管模型 API）。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §6
 - 入库门槛方案 C + 摘要入库方案 B（Zotero 无 PDF 条目仅元数据入库一起定）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
 
@@ -92,9 +92,8 @@
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
-- **连接器浏览器验收**（实现完成，待本机重载）— `docs/plans/2026-10-29-connector-proxy-cleanup.md`。0.4.2 已完成扩展「机构访问」配置、通用机构识别、core 打包与 tab 注入修复，保留通用出版社 / PDF 规则；0.4.3（10-31）补 0.4.1 保存值读取、`--` 连字符还原与自建 EZproxy 域名 / 端口，离线验证通过。待重新加载已安装扩展（0.4.3）、核对配置并真实获取全文；旧 HTTP 集成脚本的基线失败见文档。
+- **连接器浏览器验收**（实现完成，待本机重载）— `docs/plans/2026-10-29-connector-proxy-cleanup.md`。0.4.2 已完成扩展「机构访问」配置、通用机构识别、core 打包与 tab 注入修复，保留通用出版社 / PDF 规则；0.4.3（10-31）补 0.4.1 保存值读取、`--` 连字符还原与自建 EZproxy 域名 / 端口，离线验证通过。0.4.4（10-31）弹窗记住自己选的库（已无当前库）。待重新加载已安装扩展（0.4.4）、核对配置并真实获取全文；旧 HTTP 集成脚本的基线失败见文档。
 - **Zotero 前端入口**（下一步，用户 10-25）— `docs/plans/2026-10-23-zotero-integration-followup.md`。后端 import / export / sync / status / collections 已就绪，10-27 已补「设置 → Zotero」（地址 / token / 超时 / 路径映射与连接测试，见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`）；待做操作入口：论文库「从 Zotero 导入」、导出到 Zotero（论文库 / 快搜证据 / DR 参考文献）、同步、连接状态（范围见文档「下一步」第 4 条）。写入暂只用 Debug Bridge 3.0.1。其余：无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
-- **取消全局「当前库」**（下一步，用户 10-27）— `docs/plans/2026-10-27-remove-global-active-library.md`。方案已整理，代码待实施：CLI / MCP 与后端统一为读取默认全库、写入显式目标；迁移纯全库查询的空归属、Zotero / 连接器 / 上传及前端残留，移除共享切换状态；DR 保留独立论文集，运行标签与无库论文另行推进。
 - **调研借鉴点落地追踪**（待做，用户 10-29）— `docs/research/2026-10-29-research-implementation-audit.md`。领域数据库、竞品与开源方案的首轮实现核对已归档；待逐项关联「来源 / 借鉴点 → 用户决定 → 实现 → 验收 → 剩余缺口」，更新过期状态，并按当前定位整理后续优先级；保留已有暂缓与放弃决定，具体功能沿用各自计划追踪。
 - **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。研究笔记挂载优化与历史快照恢复已实现；页内查找（10-31，接管 ⌘F，可搜虚拟列表与折叠内容，`docs/plans/2026-10-31-in-page-find.md`）待 Safari / 桌面版实测；Safari 本机分页往返后内容正常、展开状态保留，测试范围见 `docs/reports/2026-10-28-dr-history-and-notes-scroll.md`；连续惯性滑动的瞬间白帧、长时堆保留与内存回落待复查（`docs/reports/2026-10-27-research-notes-memory-audit.md`）。待做：DR 时间线分组的两处后端修复待真实 DR 运行核对（复查文档 §5.4）/ chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落前缀标题与论文当前标题不一致时（如 STEP 4）拆不掉「标题:」前缀，原因未查 / 设置各分区只做过文本级检查
 - **快搜 list-only 前端入口**（调研完成，首版范围待讨论；用户 10-30）— `docs/research/2026-10-30-list-only-quick-search.md`。后端跳过回答 / CLI `--list` 已有；前端与模式持久化、历史回放、同模式重跑、进度 / 空状态及结果导出待接入（在线仅摘要的提前退出已于 10-31 修复）。建议先完成仅证据视图；证据追问与冻结证据补生成单独定范围，不能用现有 regenerate 充当补生成。尚未改功能代码或跑真实查询。
@@ -167,7 +166,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 
 - 加入库 = 插 junction 行；移出 = 删 junction 行；删库 = 删 junction 行 + 启动时清孤儿 works；限定该库的运行随库删除，全库运行（含所有 DR）改挂默认库保留（10-31）
 - 快搜按用户选的范围过滤（全部或某库），DR 搜全库；`queries.library_scope` 记录是否全库，全库时 `library_id` 是在线论文的入库目标
-- `libraries.origin`：`user` / `deep_research`。界面没有全局「当前库」（10-25）；CLI / MCP、Zotero、连接器及部分后端入口仍依赖守护进程当前库，取消方案已列下一步（`docs/plans/2026-10-27-remove-global-active-library.md`）；运行标签与无库论文见 `docs/plans/2026-10-25-library-tags-ui.md`
+- `libraries.origin`：`user` / `deep_research`。没有全局「当前库」（界面 10-25，CLI / MCP / 后端 10-31）：读取默认全库，写入显式给出目标库；全库且不入库的查询 `library_id` 为 null（`docs/plans/2026-10-27-remove-global-active-library.md`）；运行标签与无库论文见 `docs/plans/2026-10-25-library-tags-ui.md`
 - LanceDB ANN 用 workId BTree 标量索引预过滤；启动时 `table.optimize()` 回收版本碎片
 
 ### 检索管线

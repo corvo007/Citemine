@@ -19,7 +19,6 @@ mock.module("../src/Services/Ingestion/IngestionPipeline.ts", {
 mock.module("../src/Services/Library/index.ts", {
   namedExports: {
     addPaperToLibrary: () => {},
-    getCurrentLibraryId: () => "default",
     getLibrary: (id: string) => {
       if (!["default", "selected"].includes(id)) throw new Error("Library not found");
       return { id };
@@ -173,7 +172,7 @@ test("HTTP route rejects hostile origins and unauthenticated extension uploads",
   assert.equal((await request("/status", { headers: { host: "attacker.example" } })).status, 403);
 });
 
-async function startAndUpload(libraryId?: string) {
+async function startAndUpload(libraryId = "default") {
   const { browserConnectorRoute } = await import("../src/Routes/BrowserConnector");
   const call = (path: string, init: RequestInit = {}) =>
     browserConnectorRoute.request("http://127.0.0.1:3000" + path, {
@@ -238,7 +237,7 @@ async function startAndUpload(libraryId?: string) {
   };
 }
 
-test("HTTP default save waits for ingestion and uses the active library", async () => {
+test("HTTP save waits for ingestion and uses the library it names", async () => {
   const pending = Promise.withResolvers<PipelineResult[]>();
   pipeline.mock.mockImplementation(() => pending.promise);
   const job = await startAndUpload();

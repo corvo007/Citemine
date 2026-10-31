@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { works, libraryWorks, libraries } from "@/DB/Schema";
-import { getCurrentLibraryId, getLibrary } from "@/Services/Library";
+import { getLibrary } from "@/Services/Library";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { generateId } from "@/Lib/IdGenerator";
 import type { PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
@@ -29,7 +29,7 @@ import {
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import { mkdirSync, existsSync, copyFileSync, writeFileSync } from "node:fs";
 import { basename, resolve, join } from "node:path";
-import { ServiceUnavailableError, NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, ServiceUnavailableError, NotFoundError } from "@/Lib/ApiError";
 import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
 
@@ -38,18 +38,19 @@ const ZOTERO_PDF_DIR = join(DATA_DIR, "papers", "zotero");
 export interface ZoteroImportOptions {
   /** Zotero collection to read; omitted = whole user library */
   collectionKey?: string;
-  /** Target CiteMine library; omitted = active library */
-  libraryId?: string;
+  /** The CiteMine library imported papers go to */
+  libraryId: string;
   signal?: AbortSignal;
 }
 
 export interface ZoteroExportOptions {
   /** Debug Bridge token (Zotero hidden pref `extensions.zotero.debug-bridge.token`) */
   bbtToken?: string;
-  /** Works to export; omitted = every work in the library without a Zotero key */
+  /** Works to export; omitted = every work in libraryId without a Zotero key */
   workIds?: string[];
   /** Zotero collection to file the items under */
   collectionKey?: string;
+  /** Limits the export to this library; required when workIds is omitted */
   libraryId?: string;
   signal?: AbortSignal;
 }
@@ -78,7 +79,7 @@ export async function listZoteroCollections(signal?: AbortSignal): Promise<Zoter
 }
 
 /** Import papers from Zotero into a CiteMine library */
-export async function importFromZotero(options: ZoteroImportOptions = {}): Promise<ZoteroImportResult> {
+export async function importFromZotero(options: ZoteroImportOptions): Promise<ZoteroImportResult> {
   const { collectionKey, signal } = options;
   const client = createZoteroClient(getSettings().zotero);
   await requireZotero(client);
@@ -130,7 +131,10 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
       "zotero-bbt",
     );
   const client = createZoteroClient(config);
-  const libId = resolveLibraryId(options.libraryId);
+  const libId = options.libraryId != null ? resolveLibraryId(options.libraryId) : null;
+  if (workIds == null && libId == null) {
+    throw new BadRequestError("Export needs workIds, or the libraryId whose papers not yet in Zotero to export");
+  }
 
   const reachable = await client.pingBBT(bbtToken, signal);
   if (!reachable) {
@@ -159,12 +163,18 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
     landingPageUrl: works.landingPageUrl,
     zoteroItemKey: works.zoteroItemKey,
   };
-  const inLibrary = eq(libraryWorks.libraryId, libId);
+  // Papers are global: named works export wherever they are tagged, unless a library narrows them.
+  const inLibrary =
+    libId == null
+      ? undefined
+      : inArray(
+          works.id,
+          db.select({ id: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.libraryId, libId)),
+        );
   const rows = db
     .select(exportColumns)
     .from(works)
-    .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
-    .where(workIds != null ? and(inLibrary, inArray(works.id, workIds)) : and(inLibrary, isNull(works.zoteroItemKey)))
+    .where(workIds != null ? and(inArray(works.id, workIds), inLibrary) : and(inLibrary, isNull(works.zoteroItemKey)))
     .all();
 
   const total = rows.length;
@@ -236,7 +246,7 @@ function localPdfPath(fileLocation: string): string | null {
  * reused when the stored `Zotero-Server-ID` still matches the running instance
  * (a different data directory or reinstall restarts from zero).
  */
-export async function syncFromZotero(options: ZoteroImportOptions = {}): Promise<ZoteroSyncResult> {
+export async function syncFromZotero(options: ZoteroImportOptions): Promise<ZoteroSyncResult> {
   const { collectionKey, signal } = options;
   const client = createZoteroClient(getSettings().zotero);
   await requireZotero(client);
@@ -426,11 +436,9 @@ async function requireZotero(client: ZoteroClient): Promise<void> {
   if (!(await client.pingZotero())) throw new ServiceUnavailableError("Zotero is not running", "zotero");
 }
 
-/** Default to the active library; reject unknown IDs up front (404) */
-function resolveLibraryId(libraryId?: string): string {
-  const id = libraryId ?? getCurrentLibraryId();
-  getLibrary(id);
-  return id;
+/** Reject unknown library IDs up front (404) */
+function resolveLibraryId(libraryId: string): string {
+  return getLibrary(libraryId).id;
 }
 
 /** Filter envelopes to academic item types */

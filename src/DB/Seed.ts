@@ -3,7 +3,7 @@ import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { settings, works, retrievalViews, libraries } from "@/DB/Schema";
 import { storedSettingsSchema } from "@/Types/Settings";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
-import { initActiveLibrary } from "@/Services/Library";
+import { QUERIES_DDL, QUERIES_INDEXES, dropLibraryActiveFlag, migrateNullableQueryLibrary } from "@/DB/Migrations";
 import { existsSync, unlinkSync } from "node:fs";
 import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
@@ -43,9 +43,6 @@ export async function initializeDatabase(): Promise<void> {
 
   // 7. Initialize embedding table router from DB (must run after settings exist)
   initFromDb();
-
-  // 8. Set active library (must run after tables exist)
-  initActiveLibrary();
 }
 
 // ─── Table creation ───
@@ -56,16 +53,12 @@ function createTables(): void {
       id TEXT PRIMARY KEY,
       display_name TEXT NOT NULL,
       description TEXT,
-      is_active INTEGER NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT (datetime('now')),
       last_accessed_at TEXT DEFAULT (datetime('now')),
       zotero_sync_version INTEGER,
       zotero_server_id TEXT
     )
   `);
-  sqlite.exec(
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_libraries_single_active ON libraries(is_active) WHERE is_active = 1",
-  );
   const libraryColumns = new Set(
     z
       .array(z.object({ name: z.string() }))
@@ -84,6 +77,7 @@ function createTables(): void {
   if (!libraryColumns.has("origin")) {
     sqlite.exec("UPDATE libraries SET origin = 'deep_research' WHERE display_name LIKE 'DR: %'");
   }
+  dropLibraryActiveFlag();
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS works (
@@ -182,31 +176,10 @@ function createTables(): void {
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_type ON retrieval_views(view_type)");
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_work_page ON retrieval_views(work_id, page_num)");
 
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS queries (
-      id TEXT PRIMARY KEY,
-      question TEXT NOT NULL,
-      title TEXT,
-      search_mode TEXT NOT NULL,
-      library_id TEXT NOT NULL DEFAULT 'default' REFERENCES libraries(id) ON DELETE CASCADE,
-      status TEXT NOT NULL DEFAULT 'queued',
-      answer TEXT,
-      raw_answer TEXT,
-      "references" TEXT,
-      cost REAL,
-      duration REAL,
-      timings TEXT,
-      candidate_trace TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
-      completed_at TEXT,
-      error_message TEXT
-    )
-  `);
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_status ON queries(status)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_created ON queries(created_at)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_library ON queries(library_id)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_library_created ON queries(library_id, created_at DESC)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_queries_status_library ON queries(status, library_id)");
+  sqlite.exec(QUERIES_DDL);
+  for (const statement of QUERIES_INDEXES) sqlite.exec(statement);
+  // Older databases: library_id NOT NULL, library_scope and title added later; the rebuild settles both.
+  migrateNullableQueryLibrary();
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS query_filters (
@@ -267,16 +240,6 @@ function createTables(): void {
     } catch {
       /* already exists */
     }
-  }
-  try {
-    sqlite.exec("ALTER TABLE queries ADD COLUMN library_scope TEXT NOT NULL DEFAULT 'library'");
-  } catch {
-    /* already exists */
-  }
-  try {
-    sqlite.exec("ALTER TABLE queries ADD COLUMN title TEXT");
-  } catch {
-    /* already exists */
   }
 
   sqlite.exec(`
@@ -423,7 +386,7 @@ function createFts5(): void {
 function seedDefaultLibrary(): void {
   const existing = db.select().from(libraries).where(eq(libraries.id, "default")).get();
   if (existing == null) {
-    db.insert(libraries).values({ id: "default", displayName: "Default", isActive: 1 }).run();
+    db.insert(libraries).values({ id: "default", displayName: "Default" }).run();
     log.info({ module: "DB" }, "Created default library");
   }
 }

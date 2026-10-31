@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { libraryTargetSchema } from "@/Types/Library";
 
 export const zoteroConfigSchema = z.object({
   pathMappings: z
@@ -106,21 +107,23 @@ export const zoteroActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("import"),
     collectionKey: z.string().optional(),
-    /** Target CiteMine library; defaults to the active library */
-    libraryId: z.string().optional(),
+    /** The CiteMine library imported papers go to */
+    libraryId: libraryTargetSchema,
   }),
   z.object({
     action: z.literal("export"),
-    /** Works to export; omitted = every work in the library without a Zotero key */
+    /** Works to export; omitted = every work in libraryId without a Zotero key */
     workIds: z.array(z.string()).optional(),
     collectionKey: z.string().optional(),
     bbtToken: z.string().trim().min(1).optional(),
-    libraryId: z.string().optional(),
+    /** Limits the export to this library; required when workIds is omitted */
+    libraryId: z.string().min(1).optional(),
   }),
   z.object({
     action: z.literal("sync"),
     collectionKey: z.string().optional(),
-    libraryId: z.string().optional(),
+    /** The CiteMine library synced from Zotero (each library keeps its own sync cursor) */
+    libraryId: libraryTargetSchema,
   }),
 ]);
 export type ZoteroAction = z.infer<typeof zoteroActionSchema>;

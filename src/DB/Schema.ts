@@ -7,7 +7,6 @@ export const libraries = sqliteTable("libraries", {
   id: text("id").primaryKey(), // slug: 'default', 'quantum-computing'
   displayName: text("display_name").notNull(),
   description: text("description"),
-  isActive: integer("is_active").notNull().default(0),
   /** 'user' for libraries the user made; 'deep_research' for the paper set a DR run collected. */
   origin: text("origin", { enum: ["user", "deep_research"] })
     .notNull()
@@ -146,12 +145,10 @@ export const queries = sqliteTable(
     /** A short name for the run, generated from the question; null until it is generated (or if that failed). */
     title: text("title"),
     searchMode: text("search_mode").notNull(), // local|online|hybrid|deep_research
-    libraryId: text("library_id")
-      .notNull()
-      .default("default")
-      .references(() => libraries.id, { onDelete: "cascade" }),
+    /** See libraryScope; null for a search over every library that ingests nothing (and a DR run before its collection). */
+    libraryId: text("library_id").references(() => libraries.id, { onDelete: "set null" }),
     status: text("status").notNull().default("queued"),
-    /** 'library' searched library_id; 'all' searched every library (library_id is then the ingest target). */
+    /** 'library' searched library_id; 'all' searched every library (library_id is then the ingest target, if any). */
     libraryScope: text("library_scope", { enum: ["library", "all"] })
       .notNull()
       .default("library"),

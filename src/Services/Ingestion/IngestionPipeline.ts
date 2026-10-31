@@ -61,7 +61,8 @@ export interface PipelineConfig {
   concurrency: number;
   maxConcurrency: number;
   stallThresholdMs: number;
-  libraryId?: string;
+  /** The library ingested papers are tagged with; there is no current library to fall back on. */
+  libraryId: string;
   signal?: AbortSignal;
   /** Separate download concurrency (default: same as OCR concurrency) */
   downloadConcurrency?: number;
@@ -86,7 +87,7 @@ export interface PipelineConfig {
  */
 export async function runIngestionPipeline(
   items: PipelineItem[],
-  config?: Partial<PipelineConfig>,
+  config: Partial<PipelineConfig> & Pick<PipelineConfig, "libraryId">,
 ): Promise<PipelineResult[]> {
   if (items.length === 0) return [];
 
@@ -146,7 +147,7 @@ export async function runIngestionPipeline(
           ocrSem,
           downloadSem,
           embedQueue,
-          libraryId: config?.libraryId,
+          libraryId: config.libraryId,
           signal: config?.signal,
           progress: config?.progress,
         });
@@ -300,7 +301,7 @@ interface ItemContext {
   ocrSem: Semaphore;
   downloadSem: Semaphore | null;
   embedQueue: BoundedQueue<PendingEmbedding>;
-  libraryId?: string;
+  libraryId: string;
   signal?: AbortSignal;
   progress?: ProgressReporter;
   tracer?: Tracer;
@@ -326,7 +327,7 @@ export async function ingestSingleItem(
   ctx: {
     ocrSem: Semaphore;
     embedQueue: BoundedQueue<PendingEmbedding>;
-    libraryId?: string;
+    libraryId: string;
     signal?: AbortSignal;
     progress?: ProgressReporter;
     tracer?: Tracer;

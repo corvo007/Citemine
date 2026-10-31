@@ -1,7 +1,7 @@
 # 取消全局当前库：CLI、MCP 与后端接口统一
 
 > 日期：2026-10-27
-> 状态：方向已列为下一步待办；文档已整理，代码待实施。
+> 状态：2026-10-31 已实施（见 §8）；数据副本迁移验证通过，真实守护进程加载与跨客户端实测见 §8 验证。
 > 类型：定向设计，承接已有 Library Tag 模型。
 > 关联：[库作为标签：界面与数据模型两步走](2026-10-25-library-tags-ui.md)。
 
@@ -175,3 +175,28 @@
 - [Docker contexts 官方文档](https://docs.docker.com/engine/manage-resources/contexts/)：命令参数与环境变量选择上下文；仅作为客户端便利性的参考。
 - [MCP tools 规范](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)：工具输入 schema 和调用参数；全局库默认值属于本产品的设计。
 - 当前代码基线：`c8680ff`；实施前重新检查最新分支和运行状态。
+
+## 8. 实施记录（2026-10-31）
+
+用户 10-31 将本项与 Zotero 前端入口、快搜仅列证据等一起排为当前要做。§6 两处细节的取舍：CLI 只保留每条命令自带的 `--library`，不加 shell 环境变量；`libraries.is_active` 及其唯一索引物理删除（运行时不再有任何读者）。
+
+| 层 | 改动 |
+| --- | --- |
+| 数据库 | `src/DB/Migrations.ts`：`queries` 按 SQLite 重建流程改为 `library_id` 可空、`ON DELETE SET NULL`（同表补齐 `library_scope` / `title`，旧库原来靠空 `catch` 的 ALTER 补列，一并删除）；外键关闭期间重建，前后对指向 `queries` 的表做 `foreign_key_check`，新增违例即中止。`libraries.is_active` 与索引删除。DDL 与索引由 Migrations 统一提供，Seed 引用 |
+| 共享状态 | `Management.ts` 删除 activeLibraryId / initActiveLibrary / getCurrentLibraryId / switchLibrary；删库只删限定该库的非 DR 运行，全库运行（含旧的 library 范围 DR）由外键置空保留 |
+| 查询 | 省略或 null 的 `libraryId` 都是全库；全库在线 / 混合必须给 `ingestLibraryId`，单库模式给出不同的入库目标被拒绝；DR 不接受库参数；以上都在建行与启动任务前检查。本地全库查询行 `library_id` 为 null。执行器、PipelineContext、ToolContext 改为可空，DR 写入类工具（入库、增删标签、库概览）缺库即报错；重新生成在入库库已删除时拒绝 |
+| 读取 | `localRetrieval` 默认全库；`/api/queries/search/library` 不传库即全库 |
+| 写入 | 入库管线、`ingestPaperCore`、`ingestFromFullText` 的库参数改为必填（删除无调用方的 `ingestPaper`）；论文 ingest / remove / add-to-library / upload、连接器导入、Zotero import / sync 缺库返回 400，并说明没有当前库；Zotero export 给出 workIds 时跨库导出，按库导出才需要库 |
+| 端点 | 删除 `switch` 动作与 `GET /api/libraries/current`；库列表不再返回 `currentLibrary` / `isActive` |
+| CLI / MCP | CLI 删除 `resolveLibrary`（它会建库并切换全局库，且建库时服务端生成的 ID 与切换用的 slug 不一致）；读取类 `--library` 可选，写入类必填，快搜新增 `--ingest-library`，DR 去掉 `--library`，`library switch` 只保留隐藏命令输出迁移说明。MCP 删除 `switch_library`，写入工具的 `libraryId` 必填，各工具说明改为「默认全库」 |
+| 连接器 | 库列表不再给当前库；弹窗记住用户上次选的库（`chrome.storage.local`），版本 0.4.4 |
+| 前端 | 删除 `switchLibrary`、store 的 `currentLibraryId` / `switchTo`、`isActive` 与未用文案；上传与移除必须带库，库列表未加载时上传给出提示；最近运行在库归属为空时显示「全部」 |
+
+### 验证
+
+- 真实数据库副本（783 MB）：初始化迁移 0.6 s；queries 175、contexts 3129、dr_events 69118、query_filters 2、followups 6、libraries 56 行迁移前后一致；`library_id` 可空、`is_active` 已删、5 个索引重建、外键检查无违例；再次启动不重复迁移（8 ms）；删除查询仍级联删除其事件；删除一个库后其 20 条全库运行置空保留。
+- 类型检查（后端 / 前端 / 桌面）、lint、前端测试通过。真实守护进程加载与 CLI / MCP 实测记在提交说明与 CLAUDE.md。
+
+### 剩余
+
+- 运行标签与无库论文仍属 `2026-10-25-library-tags-ui.md` 第二步（待用户决定）。

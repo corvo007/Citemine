@@ -9,7 +9,6 @@ import type { LibraryListResponse, RecentQuery, SettingsResponse } from "@/types
 const apiMock = vi.hoisted(() => ({
   getSettings: vi.fn(),
   listLibraries: vi.fn(),
-  switchLibrary: vi.fn(),
   listQueries: vi.fn(),
 }));
 
@@ -31,7 +30,6 @@ vi.mock("react-i18next", () => ({
         "nav.papers": "论文库",
         "nav.settings": "设置",
         "nav.recent": "最近",
-        "shell.currentLibrary": "当前库",
         "shell.noQueries": "暂无查询",
         "shell.offline": "离线",
         "shell.reindex": "需要重建索引",
@@ -48,12 +46,11 @@ describe("Layout recent queries", () => {
   beforeEach(() => {
     apiMock.getSettings.mockReset();
     apiMock.listLibraries.mockReset();
-    apiMock.switchLibrary.mockReset();
     apiMock.listQueries.mockReset();
     apiMock.getSettings.mockResolvedValue(configuredSettings());
     apiMock.listLibraries.mockResolvedValue(librariesResponse());
     apiMock.listQueries.mockResolvedValue([]);
-    useLibraryStore.setState({ libraries: [], currentLibraryId: null, loading: false, error: null });
+    useLibraryStore.setState({ libraries: [], loading: false, error: null });
     useSettingsStore.setState({ settings: null, loading: false, error: null });
   });
 
@@ -111,13 +108,11 @@ describe("Layout recent queries", () => {
 
 function librariesResponse(): LibraryListResponse {
   return {
-    currentLibrary: "lib-a",
     libraries: [
       {
         id: "default",
         displayName: "Default",
         description: null,
-        isActive: 0,
         origin: "user",
         createdAt: null,
         lastAccessedAt: null,
@@ -129,7 +124,6 @@ function librariesResponse(): LibraryListResponse {
         id: "lib-a",
         displayName: "Cancer",
         description: null,
-        isActive: 1,
         origin: "user",
         createdAt: null,
         lastAccessedAt: null,

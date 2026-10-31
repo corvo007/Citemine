@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { retrievalViews, works, journalQualityCache, libraryWorks } from "@/DB/Schema";
-import { getCurrentLibraryId } from "@/Services/Library";
+import { listLibraries } from "@/Services/Library";
 import { inArray } from "drizzle-orm";
 import { TIER_LABELS } from "@/Services/Query/Evidence";
 import { rrfFuse } from "@/Services/Query/RRF";
@@ -64,7 +64,8 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const retrieval = opts.retrievalConfig ?? currentSettings.retrieval;
   const outputK = topK ?? retrieval.maxCandidates;
   const recallLimit = Math.max(outputK, retrieval.maxCandidates);
-  const libraryIds = opts.libraryIds ?? [getCurrentLibraryId()];
+  // Reads span every library unless the caller names some.
+  const libraryIds = opts.libraryIds ?? listLibraries().map((library) => library.id);
   signal?.throwIfAborted();
   if (libraryIds.length === 0 || paperIds?.length === 0) return [];
   const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);

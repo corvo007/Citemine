@@ -54,7 +54,7 @@ export function updateQueryAnswer(queryId: string, answer: string, references?: 
 export function getDrReportSource(queryId: string): {
   id: string;
   question: string;
-  libraryId: string;
+  libraryId: string | null;
   references: unknown[];
 } | null {
   const row = db
@@ -167,7 +167,7 @@ export function insertQuery(
   queryId: string,
   question: string,
   searchMode: string,
-  libraryId: string,
+  libraryId: string | null,
   libraryScope: "library" | "all" = "library",
 ): void {
   db.insert(queries).values({ id: queryId, question, searchMode, libraryId, libraryScope, status: "queued" }).run();

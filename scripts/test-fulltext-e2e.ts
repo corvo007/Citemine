@@ -22,7 +22,6 @@ import { ingestFromFullText, batchEmbedChunk } from "@/Services/Ingestion/Ingest
 import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
-import { getCurrentLibraryId } from "@/Services/Library";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
 import { mkdirSync, existsSync, readFileSync } from "node:fs";
@@ -354,7 +353,8 @@ async function main() {
   // Init DB
   await initializeDatabase();
   const settings = getSettings();
-  const libraryId = getCurrentLibraryId();
+  // The library this run writes to; there is no current library (CITEMINE_E2E_LIBRARY overrides).
+  const libraryId = process.env["CITEMINE_E2E_LIBRARY"] ?? "default";
   const globalConfig = settings.onlineSearch.fullText;
   const providers = settings.onlineSearch.fullTextProviders;
 

@@ -10,7 +10,8 @@ import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
 export async function runResearchAgent(
   task: ResearchTask,
   config: LlmProvider,
-  ctx: ToolContext,
+  /** A researcher always works for a DR run, which has its own collection. */
+  ctx: ToolContext & { libraryId: string },
   drConfig: DeepResearchConfig,
   domainSources: boolean,
   coordinatorContext?: string,

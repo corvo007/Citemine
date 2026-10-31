@@ -67,35 +67,14 @@ process.on("SIGINT", () => {
 
 // ─── Utility ───
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 64);
-}
-
-/** Resolve --library flag: create + switch if name provided, return libraryId. */
-async function resolveLibrary(libraryId?: string): Promise<string> {
-  if (libraryId == null) {
-    const cur = await daemonFetch<{ id: string }>("/api/libraries/current");
-    return cur.id;
-  }
-  const id = slugify(libraryId);
-  const { libraries } = await daemonFetch<{ libraries: Array<{ id: string }> }>("/api/libraries", {
-    body: { action: "list" },
-  });
-  const existing = libraries.find((l) => l.id === id);
-  if (existing == null) {
-    try {
-      await daemonFetch("/api/libraries", { body: { action: "create", id, displayName: libraryId } });
-      out(`${G}Created library:${X} "${libraryId}" (${id})`);
-    } catch (err) {
-      if (!(err instanceof DaemonError && err.status === 409)) throw err;
-    }
-  }
-  await daemonFetch("/api/libraries", { body: { action: "switch", id } });
-  return id;
+/**
+ * A write names its library: there is no current library to fall back on (2026-10-31). Reads that
+ * take --library limit themselves to it and otherwise span every library.
+ */
+function requireLibrary(library: string | undefined, what: string): string {
+  if (library == null || library.trim().length === 0)
+    die(`--library <id> is required: the library ${what} (citemine library list)`);
+  return library.trim();
 }
 
 /** Parse a string value into appropriate JS type. */
@@ -218,17 +197,15 @@ const lib = program.command("library").description("Library management");
 
 lib.command("list").action(async () => {
   await ensureDaemon();
-  const { libraries, currentLibrary } = await daemonFetch<{
+  const { libraries } = await daemonFetch<{
     libraries: Array<{ id: string; displayName?: string; paperCount: number }>;
-    currentLibrary: string;
   }>("/api/libraries", { body: { action: "list" } });
 
   out(`\n  ${B}Libraries${X} (${libraries.length})\n`);
-  out(`  ${"ID".padEnd(24)} ${"Name".padEnd(30)} Papers  Active`);
-  out("  " + "─".repeat(75));
+  out(`  ${"ID".padEnd(24)} ${"Name".padEnd(30)} Papers`);
+  out("  " + "─".repeat(68));
   for (const l of libraries) {
-    const isActive = l.id === currentLibrary ? `${G}  ★${X}` : "";
-    out(`  ${l.id.padEnd(24)} ${(l.displayName ?? "").padEnd(30)} ${String(l.paperCount).padStart(6)}${isActive}`);
+    out(`  ${l.id.padEnd(24)} ${(l.displayName ?? "").padEnd(30)} ${String(l.paperCount).padStart(6)}`);
   }
   out("");
 });
@@ -239,19 +216,19 @@ lib
   .argument("[description]")
   .action(async (name: string, desc?: string) => {
     await ensureDaemon();
-    const id = slugify(name);
-    await daemonFetch("/api/libraries", { body: { action: "create", id, displayName: name, description: desc } });
-    out(`${G}Created:${X} "${name}" (${id})`);
+    const created = await daemonFetch<{ id: string }>("/api/libraries", {
+      body: { action: "create", displayName: name, description: desc },
+    });
+    out(`${G}Created:${X} "${name}" (${created.id})`);
   });
 
+// Kept only to explain its removal to scripts that still call it.
 lib
-  .command("switch")
+  .command("switch", { hidden: true })
   .argument("<id>")
-  .action(async (id: string) => {
-    await ensureDaemon();
-    await daemonFetch("/api/libraries", { body: { action: "switch", id } });
-    out(`${G}Switched to:${X} ${id}`);
-  });
+  .action(() =>
+    die("There is no current library any more: reads span every library, and each write takes --library <id>"),
+  );
 
 lib
   .command("delete")
@@ -277,14 +254,14 @@ lib
   .option("-l, --library <id>", "Library ID")
   .action(async (opts: { library?: string }) => {
     await ensureDaemon();
-    const libraryId = opts.library != null ? await resolveLibrary(opts.library) : undefined;
+    const libraryId = opts.library;
     const libraryParam = libraryId != null ? `?libraryId=${libraryId}` : "";
     const { overview, sources } = await daemonFetch<{
       overview: { totalPapers: number; fullText: number; byYear?: Record<string, number> };
       sources: Array<{ mode: string | null; count: number }>;
     }>(`/api/papers/stats${libraryParam}`);
 
-    out(`\n  ${B}Library: ${libraryId ?? "current"}${X}`);
+    out(`\n  ${B}Library: ${libraryId ?? "all libraries"}${X}`);
     out(`  Papers: ${overview.totalPapers} (${overview.fullText} with article body)`);
     if (overview.byYear != null && Object.keys(overview.byYear).length > 0) {
       const years = Object.entries(overview.byYear).sort((a, b) => a[0].localeCompare(b[0]));
@@ -305,10 +282,10 @@ papers
   .option("-l, --library <id>", "Library ID")
   .action(async (opts: { library?: string }) => {
     await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
+    const libraryId = opts.library;
     const paperList = await daemonListPapers(libraryId, globalAbort.signal);
 
-    out(`\n  ${B}Papers in ${libraryId}${X} (${paperList.length})\n`);
+    out(`\n  ${B}Papers in ${libraryId ?? "all libraries"}${X} (${paperList.length})\n`);
     if (paperList.length === 0) {
       out("  (empty)\n");
       return;
@@ -329,7 +306,7 @@ papers
   .option("-l, --library <id>", "Library ID")
   .action(async (paperId: string, opts: { library?: string }) => {
     await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
+    const libraryParam = opts.library != null ? `?libraryId=${opts.library}` : "";
     const p = await daemonFetch<{
       title?: string;
       paperId: string;
@@ -342,7 +319,7 @@ papers
       citationCount?: number;
       fullTextAvailable: boolean;
       abstract?: string;
-    }>(`/api/papers/${paperId}?libraryId=${libraryId}`);
+    }>(`/api/papers/${paperId}${libraryParam}`);
 
     out(`\n  ${B}${p.title}${X}`);
     out(`  ${D}ID: ${p.paperId}${X}`);
@@ -365,10 +342,11 @@ papers
   .argument("<files...>")
   .option("-l, --library <id>", "Library ID")
   .action(async (files: string[], opts: { library?: string }) => {
+    const libraryId = requireLibrary(opts.library, "the papers go to");
     await ensureDaemon();
-    await resolveLibrary(opts.library);
 
     const formData = new FormData();
+    formData.append("libraryId", libraryId);
     for (const f of files) {
       const absPath = resolve(f);
       if (!existsSync(absPath)) die(`File not found: ${absPath}`);
@@ -419,8 +397,8 @@ papers
   .argument("<paperId>")
   .option("-l, --library <id>", "Library ID")
   .action(async (paperId: string, opts: { library?: string }) => {
+    const libraryId = requireLibrary(opts.library, "to remove the paper from");
     await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
     await daemonFetch("/api/papers/remove", { body: { paperId, libraryId } });
     out(`${G}Removed:${X} ${paperId}`);
   });
@@ -430,13 +408,13 @@ papers
   .option("-l, --library <id>", "Library ID")
   .action(async (opts: { library?: string }) => {
     await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
+    const libraryId = opts.library;
     const { overview, sources } = await daemonFetch<{
       overview: { totalPapers: number; fullText: number; byYear?: Record<string, number> };
       sources: Array<{ mode: string | null; count: number }>;
-    }>(`/api/papers/stats?libraryId=${libraryId}`);
+    }>(`/api/papers/stats${libraryId != null ? `?libraryId=${libraryId}` : ""}`);
 
-    out(`\n  ${B}Papers in ${libraryId}${X}`);
+    out(`\n  ${B}Papers in ${libraryId ?? "all libraries"}${X}`);
     out(`  Total: ${overview.totalPapers} (${overview.fullText} with article body)`);
     if (sources.length > 0) {
       out(`  Sources: ${sources.map((s) => `${s.mode ?? "unknown"}(${s.count})`).join(", ")}`);
@@ -451,21 +429,31 @@ program
   .description("Quick search")
   .argument("<question>")
   .option("-m, --mode <mode>", "Search mode: local|online|hybrid", "hybrid")
-  .option("-l, --library <id>", "Library ID")
+  .option("-l, --library <id>", "Search only this library (online papers go there too); default: every library")
+  .option("--ingest-library <id>", "Where an online/hybrid search over every library adds the papers it fetches")
   .option("--list", "List-only mode (no answer generation)")
   .option("--fresh", "Skip dedup — re-acquire even if papers already exist (benchmarking)")
   .option("--trace", "Enable pipeline tracing (writes to data/traces/)")
   .action(
     async (
       question: string,
-      opts: { mode: string; library?: string; list?: boolean; fresh?: boolean; trace?: boolean },
+      opts: {
+        mode: string;
+        library?: string;
+        ingestLibrary?: string;
+        list?: boolean;
+        fresh?: boolean;
+        trace?: boolean;
+      },
     ) => {
       if (!["local", "online", "hybrid"].includes(opts.mode)) die(`Invalid mode: "${opts.mode}"`);
       if (opts.fresh === true && opts.mode === "local") {
         process.stderr.write("Warning: --fresh has no effect in local mode (no acquisition pipeline)\n");
       }
+      if (opts.mode !== "local" && opts.library == null && opts.ingestLibrary == null) {
+        die("An online/hybrid search over every library needs --ingest-library <id> (or --library <id> to search one)");
+      }
       await ensureDaemon(undefined, opts.trace);
-      const libraryId = await resolveLibrary(opts.library);
 
       out(`${C}Q:${X} ${question}\n`);
       const t0 = Date.now();
@@ -474,7 +462,14 @@ program
 
       await daemonSSE(
         "/api/queries",
-        { question, searchMode: opts.mode, libraryId, listOnly: opts.list, fresh: opts.fresh },
+        {
+          question,
+          searchMode: opts.mode,
+          libraryId: opts.library,
+          ingestLibraryId: opts.library == null ? opts.ingestLibrary : undefined,
+          listOnly: opts.list,
+          fresh: opts.fresh,
+        },
         {
           status: (data) => {
             const d = data as { queryId?: string };
@@ -538,12 +533,10 @@ const drCmd = program.command("dr").description("Deep Research");
 // dr start <question> — launch in background, return taskId immediately
 drCmd
   .command("start")
-  .description("Start DR in background (returns taskId)")
+  .description("Start DR in background (returns taskId); it searches every library and collects its own")
   .argument("<question>")
-  .option("-l, --library <id>", "Library ID")
-  .action(async (question: string, opts: { library?: string }) => {
+  .action(async (question: string) => {
     await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
 
     // POST to create query, capture taskId from first SSE event, then disconnect
     let taskId: string | undefined;
@@ -551,7 +544,7 @@ drCmd
 
     await daemonSSE(
       "/api/queries",
-      { question, searchMode: "deep_research", libraryId },
+      { question, searchMode: "deep_research" },
       {
         status: (data) => {
           const d = data as { queryId?: string };
@@ -651,11 +644,9 @@ drCmd
   .command("run", { isDefault: true })
   .description("Run DR in foreground with streaming output")
   .argument("<question>")
-  .option("-l, --library <id>", "Library ID")
   .option("-v, --verbose", "Show thinking/reasoning output")
-  .action(async (question: string, opts: { library?: string; verbose?: boolean }) => {
+  .action(async (question: string, opts: { verbose?: boolean }) => {
     await ensureDaemon();
-    const libraryId = opts.library != null ? await resolveLibrary(opts.library) : await resolveLibrary();
 
     out(`${C}Q:${X} ${question}\n`);
     const t0 = Date.now();
@@ -665,7 +656,7 @@ drCmd
 
     await daemonSSE(
       "/api/queries",
-      { question, searchMode: "deep_research", libraryId },
+      { question, searchMode: "deep_research" },
       {
         status: (data) => {
           const d = data as { step: string; queryId?: string };
@@ -809,8 +800,7 @@ query
   .option("-l, --library <id>", "Library ID")
   .action(async (opts: { library?: string }) => {
     await ensureDaemon();
-    const libraryId = opts.library != null ? await resolveLibrary(opts.library) : undefined;
-    const libraryParam = libraryId != null ? `?libraryId=${libraryId}` : "";
+    const libraryParam = opts.library != null ? `?libraryId=${opts.library}` : "";
     const list = await daemonFetch<
       Array<{
         id: string;
@@ -968,8 +958,8 @@ zotero
   .option("--collection <key>", "Collection key")
   .option("-l, --library <id>", "Library ID")
   .action(async (opts: { collection?: string; library?: string }) => {
+    const libraryId = requireLibrary(opts.library, "the Zotero items go to");
     await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
     const t0 = Date.now();
 
     await daemonSSE(
@@ -1006,8 +996,8 @@ zotero
   .option("--collection <key>", "Collection key")
   .option("-l, --library <id>", "Library ID")
   .action(async (opts: { collection?: string; library?: string }) => {
+    const libraryId = requireLibrary(opts.library, "kept in sync with Zotero");
     await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
 
     await daemonSSE(
       "/api/zotero",
@@ -1042,9 +1032,9 @@ zotero
   .description("Create Zotero items (PDF linked) for CiteMine works via the Debug Bridge plugin")
   .option("--token <token>", "Override the saved Debug Bridge token (or CITEMINE_BBT_TOKEN)")
   .option("--ids <ids>", "Comma-separated work IDs to export")
-  .option("--all", "Export every work in the library that has no Zotero item yet")
+  .option("--all", "Export every work in --library that has no Zotero item yet")
   .option("--collection <key>", "Zotero collection to file the items under")
-  .option("-l, --library <id>", "Library ID")
+  .option("-l, --library <id>", "Library to export from (required with --all; narrows --ids)")
   .action(async (opts: { token?: string; ids?: string; all?: boolean; collection?: string; library?: string }) => {
     const envToken = process.env["CITEMINE_BBT_TOKEN"]?.trim();
     const bbtToken = opts.token ?? (envToken != null && envToken.length > 0 ? envToken : undefined);
@@ -1057,8 +1047,8 @@ zotero
       process.exitCode = 1;
       return;
     }
+    const libraryId = opts.all === true ? requireLibrary(opts.library, "to export") : opts.library;
     await ensureDaemon();
-    const libraryId = await resolveLibrary(opts.library);
 
     await daemonSSE(
       "/api/zotero",
@@ -1634,8 +1624,9 @@ browserConnector
   .description("Retrieve a paper through the browser and save it to the library")
   .option("--doi <doi>")
   .option("--title <title>")
-  .option("--library <id>", "Target library (default: current library)")
+  .option("--library <id>", "The library the paper goes to (required)")
   .action(async (url: string, opts: { doi?: string; title?: string; library?: string }) => {
+    const libraryId = requireLibrary(opts.library, "the paper goes to");
     await ensureDaemon();
     const job = await daemonFetch<{ id: string }>("/api/browser-connector/request", {
       method: "POST",
@@ -1643,7 +1634,7 @@ browserConnector
         articleUrl: url,
         doi: opts.doi,
         title: opts.title,
-        libraryId: opts.library,
+        libraryId,
       },
     });
     activeCancel = { path: "/api/browser-connector/jobs", taskId: job.id };

@@ -20,7 +20,7 @@ beforeEach(async () => {
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
   await i18n.changeLanguage("zh");
   useDrStore.setState(initialDrRunState);
-  useLibraryStore.setState({ libraries: [], currentLibraryId: null, loading: false, error: null });
+  useLibraryStore.setState({ libraries: [], loading: false, error: null });
   useSettingsStore.setState({ settings: null, loading: false, error: null });
   vi.spyOn(api, "listLibraries").mockRejectedValue(new ApiError(0, null));
   vi.spyOn(api, "getSettings").mockRejectedValue(new ApiError(0, null));

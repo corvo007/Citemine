@@ -2,7 +2,7 @@
 import type { z } from "zod";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type SearchLibraryPolicy, type ToolContext } from "./AgentLoop";
-import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool } from "./Tools";
+import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool, searchedLibraries } from "./Tools";
 import type {
   CanonicalMandatoryDisclosureSection,
   DeepResearchConfig,
@@ -1213,7 +1213,7 @@ async function writeSectionWithAgentLoop(
   const sectionLengthBudget = /[\u3400-\u9fff]/u.test(question)
     ? `${Math.round(minWords * 1.6)}-${Math.round(maxWords * 1.6)} Chinese characters`
     : `${minWords}-${maxWords} words`;
-  const paperInventory = await buildSectionPaperInventory(currentSection, ctx.allLibraryIds ?? [ctx.libraryId], signal);
+  const paperInventory = await buildSectionPaperInventory(currentSection, searchedLibraries(ctx), signal);
   const figuresUsed = countFigures(previousSections.map((s) => s.text));
   const figureBudgetLeft = Math.max(0, MAX_FIGURES_PER_REPORT - figuresUsed);
   const plannedFigure = currentSection.figure;

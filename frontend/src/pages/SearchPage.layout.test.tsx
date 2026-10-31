@@ -18,8 +18,7 @@ vi.mock("@/lib/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
   api: {
     cancelQuery: vi.fn(),
-    listLibraries: vi.fn().mockResolvedValue({ libraries: [], currentLibrary: "default" }),
-    switchLibrary: vi.fn(),
+    listLibraries: vi.fn().mockResolvedValue({ libraries: [] }),
   },
 }));
 

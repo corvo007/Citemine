@@ -5,7 +5,8 @@ import { z } from "zod";
 import { DATA_DIR } from "@/DB/Client";
 import { downloadUsingBrowser, targetSchema } from "./Bridge";
 import { runIngestionPipeline, type PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
-import { addPaperToLibrary, getCurrentLibraryId, getLibrary } from "@/Services/Library";
+import { addPaperToLibrary, getLibrary } from "@/Services/Library";
+import { libraryTargetSchema } from "@/Types/Library";
 import { computeFileHash, ensureContentAddressed } from "@/Services/Ingestion/ContentStore";
 import { findReusableFullTextByDoi } from "@/Services/Ingestion/IngestionRepository";
 import { resolveMetadataByDoi } from "@/Services/Ingestion/LocalMetadata";
@@ -14,7 +15,8 @@ import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
 export const browserRequestSchema = targetSchema.extend({
   // Accept legacy explicit imports, but reject old download-only requests.
   ingest: z.literal(true).optional(),
-  libraryId: z.string().optional(),
+  /** The library the imported paper goes to; the popup sends the one the user picked. */
+  libraryId: libraryTargetSchema,
   timeoutMs: z.number().int().min(5000).max(300000).default(240000),
 });
 export type BrowserRequest = z.infer<typeof browserRequestSchema>;
@@ -45,8 +47,7 @@ export function cancelBrowserJob(id: string) {
   jobs.get(id)?.controller.abort();
 }
 export function startBrowserImport(request: BrowserRequest) {
-  const libraryId = request.libraryId ?? getCurrentLibraryId();
-  getLibrary(libraryId);
+  const libraryId = getLibrary(request.libraryId).id;
   for (const [id, job] of jobs)
     if (Date.now() - job.createdAt > 86400000 && !["downloading", "ingesting"].includes(job.state)) jobs.delete(id);
   if (jobs.size >= 500) throw new Error("Import history is full; restart CiteMine after pending tasks finish");

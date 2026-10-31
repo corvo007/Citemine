@@ -9,7 +9,6 @@ import "dotenv/config";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { initializeDatabase } from "@/DB/Seed";
 import { registerAllProviders } from "@/Lib/ProviderRegistry";
-import { getCurrentLibraryId } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { sqlite, db } from "@/DB/Client";
 import { queries } from "@/DB/Schema";
@@ -189,7 +188,8 @@ async function main(): Promise<void> {
 
   await initializeDatabase();
   registerAllProviders();
-  const libraryId = getCurrentLibraryId();
+  // The library this run writes to; there is no current library (CITEMINE_E2E_LIBRARY overrides).
+  const libraryId = process.env["CITEMINE_E2E_LIBRARY"] ?? "default";
   const settings = getSettings();
 
   const workCount = (

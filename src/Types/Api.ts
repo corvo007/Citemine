@@ -96,7 +96,8 @@ export interface RecentQuery {
   /** Generated from the question; null until generated, or when generating failed. */
   title: string | null;
   searchMode: SearchMode;
-  libraryId: string;
+  /** null for a search over every library that ingested nothing (see libraryScope). */
+  libraryId: string | null;
   /** "all" when the query searched every library; libraryId is then where online papers were ingested. */
   libraryScope: "library" | "all";
   status: QueryStatus;
@@ -190,7 +191,6 @@ export interface LibrarySummary {
   id: string;
   displayName: string;
   description: string | null;
-  isActive: number;
   origin: "user" | "deep_research";
   createdAt: string | null;
   lastAccessedAt: string | null;
@@ -201,7 +201,6 @@ export interface LibrarySummary {
 
 export interface LibraryListResponse {
   libraries: LibrarySummary[];
-  currentLibrary: string;
 }
 
 export type SettingsResponse = RuntimeSettings & {

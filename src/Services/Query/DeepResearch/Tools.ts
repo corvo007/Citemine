@@ -762,9 +762,10 @@ async function executeIngestPapers(
       `They expire after the search that produced them — re-run search_online if needed.`
     );
   }
+  const home = homeLibrary(ctx);
   const result = await ingestPapers(
     papers,
-    ctx.libraryId,
+    home,
     // Progress goes in `progress`, never `detail`: `detail` is a tool call's JSON arguments.
     (line) =>
       (ctx.emitDrEvent ?? ctx.write)("dr_agent_tool", { agentId: ctx.agentId, tool: "ingest_papers", progress: line }),
@@ -777,7 +778,7 @@ async function executeIngestPapers(
   // in the 10-24 BNCT E2E and took the whole round with them.
   const embeddingDown = result.embedFailed === true ? getHealthStatus("embedding") : null;
   if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
-  const libraryPapers = listLibraryPapers(ctx.libraryId);
+  const libraryPapers = listLibraryPapers(home);
   const ingestedPapers = libraryPapers.filter((p) => result.ingested.includes(p.paperId));
   const summary = ingestedPapers
     .map((p) => {
@@ -893,7 +894,7 @@ async function executeSearchLibrary(
     params.paperIds === undefined ? null : [...params.paperIds].sort(),
     params.topK ?? null,
     params.paperIds == null ? (ctx.searchLibraryPolicy ?? null) : null,
-    [...(ctx.allLibraryIds ?? [ctx.libraryId])].sort(),
+    [...searchedLibraries(ctx)].sort(),
     hasFilters ? mergedFilters : null,
   ]);
   const cached = ctx.searchLibraryCache.get(cacheKey);
@@ -918,7 +919,7 @@ async function executeSearchLibrary(
   // Fused order, no rerank: replaying DR queries, the reranker pushed primary sources below
   // review paraphrases (docs/research/2026-10-21-post-july-commit-review.md §1.4).
   const candidates = await localRetrieval(plan, {
-    libraryIds: ctx.allLibraryIds ?? [ctx.libraryId],
+    libraryIds: searchedLibraries(ctx),
     signal: ctx.signal,
     paperIds: params.paperIds,
     topK: policy == null ? topK : topK * POLICY_RECALL_MULTIPLIER,
@@ -965,7 +966,7 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
 
 function executeGetPaperDetails(params: z.infer<typeof getPaperDetailsParamsSchema>, ctx: ToolContext): PaperMetadata {
   // Search DR library first, then all available libraries (search_library returns cross-library results)
-  const libraryIds = [ctx.libraryId, ...(ctx.allLibraryIds ?? []).filter((id) => id !== ctx.libraryId)];
+  const libraryIds = [...new Set([ctx.libraryId, ...searchedLibraries(ctx)])].filter((id) => id != null);
   for (const libId of libraryIds) {
     const meta = getPaperMetadata(params.paperId, libId);
     if (meta != null) return meta;
@@ -975,16 +976,27 @@ function executeGetPaperDetails(params: z.infer<typeof getPaperDetailsParamsSche
   );
 }
 
+/** Where a run writes papers (ingest, tags): a DR run's collection. A follow-up over every library has none. */
+function homeLibrary(ctx: ToolContext): string {
+  if (ctx.libraryId == null) throw new Error("This run has no library of its own to add papers to");
+  return ctx.libraryId;
+}
+
+/** The libraries a search reads: the run's scope, else its own library. */
+export function searchedLibraries(ctx: ToolContext): string[] {
+  return ctx.allLibraryIds ?? (ctx.libraryId != null ? [ctx.libraryId] : []);
+}
+
 function executeGetCorpusOverview(ctx: ToolContext): CorpusOverview {
-  return repoGetCorpusOverview(ctx.libraryId);
+  return repoGetCorpusOverview(homeLibrary(ctx));
 }
 
 function executeAddToLibrary(params: z.infer<typeof addToLibraryParamsSchema>, ctx: ToolContext): void {
-  addPaperToLibrary(params.sourceWorkId, ctx.libraryId);
+  addPaperToLibrary(params.sourceWorkId, homeLibrary(ctx));
 }
 
 function executeRemovePaper(params: z.infer<typeof removePaperParamsSchema>, ctx: ToolContext): void {
-  removePaperFromLibrary(params.paperId, ctx.libraryId);
+  removePaperFromLibrary(params.paperId, homeLibrary(ctx));
   log.info({ module: "DR" }, `Removed paper ${params.paperId}: ${params.reason}`);
 }
 

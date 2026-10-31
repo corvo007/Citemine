@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
+import { libraryTargetSchema } from "@/Types/Library";
 
 // ── MCP Tool Input Schemas ─────────────────────────────────
 // Used by both MCP.ts (server.tool) and Routes (zValidator).
@@ -39,7 +40,7 @@ export const mcpFindSimilarSchema = z.object({
 
 export const mcpIngestPapersSchema = z.object({
   candidateIds: z.array(z.string().min(1)).min(1).max(3),
-  libraryId: z.string().optional(),
+  libraryId: libraryTargetSchema,
 });
 export type McpIngestPapersInput = z.infer<typeof mcpIngestPapersSchema>;
 
@@ -71,16 +72,12 @@ export const mcpCreateLibrarySchema = z.object({
   description: z.string().optional(),
 });
 
-export const mcpSwitchLibrarySchema = z.object({
-  id: z.string().min(1),
-});
-
 export const mcpAddToLibrarySchema = z.object({
   paperId: z.string().min(1),
-  libraryId: z.string().optional(),
+  libraryId: libraryTargetSchema,
 });
 
 export const mcpRemovePaperSchema = z.object({
   paperId: z.string().min(1),
-  libraryId: z.string().optional(),
+  libraryId: libraryTargetSchema,
 });

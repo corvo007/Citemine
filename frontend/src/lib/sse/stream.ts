@@ -68,12 +68,13 @@ export function reconnectFollowUp(queryId: string, followUpId: string, handlers:
 
 export function streamPaperUpload(
   files: File[],
-  libraryId: string | null | undefined,
+  /** The library the papers go to: there is no current library to fall back on. */
+  libraryId: string,
   handlers: SseHandlers,
 ): Promise<void> {
   const body = new FormData();
   for (const file of files) body.append("file", file);
-  if (libraryId != null && libraryId.length > 0) body.append("libraryId", libraryId);
+  body.append("libraryId", libraryId);
 
   return fetchEventSource(apiUrl("/api/papers/upload"), { method: "POST", body, ...observe(handlers) });
 }

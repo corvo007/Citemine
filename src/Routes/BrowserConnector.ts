@@ -22,7 +22,7 @@ import {
   getBrowserJob,
   startBrowserImport,
 } from "@/Services/BrowserConnector/Imports";
-import { listLibraries, getCurrentLibraryId } from "@/Services/Library";
+import { listLibraries } from "@/Services/Library";
 import { isAllowedOrigin } from "@/Lib/LocalServerSecurity";
 
 export const browserConnectorRoute = new Hono();
@@ -126,7 +126,6 @@ browserConnectorRoute.on("POST", ["/upload", "/html"], async (c) => {
 browserConnectorRoute.get("/libraries", (c) =>
   c.json({
     libraries: listLibraries().map((l) => ({ id: l.id, displayName: l.displayName })),
-    currentLibrary: getCurrentLibraryId(),
   }),
 );
 browserConnectorRoute.post("/request", async (c) => {

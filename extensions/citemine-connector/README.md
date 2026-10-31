@@ -1,6 +1,6 @@
 # CiteMine Connector (development build)
 
-Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. Version 0.4.3 keeps institutional proxy configuration in the extension popup and shares publisher rules across institutions, including self-hosted EZproxy hosts. Available article HTML is sent to the existing backend extractor before trying PDF. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
+Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. Version 0.4.4 keeps institutional proxy configuration in the extension popup and shares publisher rules across institutions, including self-hosted EZproxy hosts. Available article HTML is sent to the existing backend extractor before trying PDF. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
 
 ## Install once
 
@@ -90,7 +90,7 @@ Inside the connector, original publisher access precedes configured institutiona
 
 Configured platforms: Nature, Wiley, ScienceDirect, Springer, ACS, RSC, Taylor & Francis, Science, PNAS, Cell, Oxford, Cambridge, BMJ, JAMA, NEJM, LWW, SAGE, Karger, Thieme, Frontiers, MDPI, PLOS, eLife, IEEE, IOP, AIP and APS.
 
-For original publisher URLs, the existing direct/session route runs first; failure invokes the configured institution's login URL with the original publisher URL encoded as `qurl`. An empty setting skips automatic proxy fallback. A successful direct acquisition stops before proxy routing. Explicit proxy URLs are honored without another proxy wrapper. Cancellation and identity mismatches still stop the task. The original 0.3.6 release used a fixed Kyoto host; 0.4.1 introduced configuration and 0.4.2 completes the parser/bundle migration. 0.4.3 decodes self-hosted proxy hosts and doubled hyphens, accepts a proxy port, and reads 0.4.1 saved values without replacing acquisition errors.
+For original publisher URLs, the existing direct/session route runs first; failure invokes the configured institution's login URL with the original publisher URL encoded as `qurl`. An empty setting skips automatic proxy fallback. A successful direct acquisition stops before proxy routing. Explicit proxy URLs are honored without another proxy wrapper. Cancellation and identity mismatches still stop the task. The original 0.3.6 release used a fixed Kyoto host; 0.4.1 introduced configuration and 0.4.2 completes the parser/bundle migration. 0.4.3 decodes self-hosted proxy hosts and doubled hyphens, accepts a proxy port, and reads 0.4.1 saved values without replacing acquisition errors. 0.4.4 (2026-10-31): CiteMine has no current library any more, so the popup remembers the library last picked in it.
 
 This update changes only the fallback publisher list and version/docs. No automated tests or live acquisition reruns were performed, as requested. Previous acquisition evidence includes both original-site and explicit-proxy samples; it does not establish proxy entitlement for every listed platform/article (IOP's selected subscription sample remained inaccessible).
 

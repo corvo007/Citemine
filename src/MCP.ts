@@ -117,7 +117,7 @@ server.tool(
     articleUrl: z.string().url(),
     doi: z.string().optional(),
     title: z.string().optional(),
-    libraryId: z.string().optional().describe("Target library; defaults to the current library"),
+    libraryId: z.string().min(1).describe("The library the article goes to (see list_libraries)"),
   },
   async (request, extra) => {
     try {
@@ -286,7 +286,10 @@ server.tool(
       .min(1)
       .max(3)
       .describe("Candidate IDs from search_online / get_references / find_similar (e.g. 'cand-a1b2c3d4')"),
-    libraryId: z.string().optional().describe("Target library (default: current active library)"),
+    libraryId: z
+      .string()
+      .min(1)
+      .describe("The library the papers go to (see list_libraries; create_library for a new one)"),
   },
   async ({ candidateIds, libraryId }, extra) => {
     await ensureDaemon();
@@ -306,7 +309,7 @@ server.tool(
 
 server.tool(
   "search_library",
-  "Semantic search within the paper library. Returns evidence passages ranked by relevance. Each result includes paperId (for get_paper_details, read_paper) and objectId (unique chunk identifier).",
+  "Semantic search across every library (or one, with libraryId). Returns evidence passages ranked by relevance. Each result includes paperId (for get_paper_details, read_paper) and objectId (unique chunk identifier).",
   {
     query: z.string().min(1).describe("Search query"),
     paperIds: z
@@ -333,7 +336,7 @@ server.tool(
       })
       .optional()
       .describe("Optional filters to narrow results"),
-    libraryId: z.string().optional().describe("Library to search (default: current active)"),
+    libraryId: z.string().optional().describe("Search only this library (default: every library)"),
   },
   async ({ query, paperIds, topK, filters, libraryId }, extra) => {
     await ensureDaemon();
@@ -369,7 +372,7 @@ server.tool(
     paperId: z.string().min(1).describe("Paper ID"),
     startChunk: z.number().int().min(0).describe("Start chunk index"),
     endChunk: z.number().int().min(0).describe("Inclusive end chunk index (endChunk - startChunk + 1 ≤ 5)"),
-    libraryId: z.string().optional().describe("Same libraryId as search_library (default: current active)"),
+    libraryId: z.string().optional().describe("Optional: read the paper only if it is in this library"),
   },
   async ({ paperId, startChunk, endChunk, libraryId }, extra) => {
     await ensureDaemon();
@@ -391,7 +394,7 @@ server.tool(
   "Get complete metadata for a paper: title, authors, journal, IF, quartile, citation count, abstract. Zero cost (local DB query).",
   {
     paperId: z.string().min(1).describe("Paper ID (from search_library or list_papers)"),
-    libraryId: z.string().optional().describe("Library context (default: current active)"),
+    libraryId: z.string().optional().describe("Optional: find the paper only if it is in this library"),
   },
   async ({ paperId, libraryId }, extra) => {
     await ensureDaemon();
@@ -411,7 +414,7 @@ server.tool(
   "get_corpus_overview",
   "Get library statistics: total papers, full-text rate, year distribution, journal tier distribution, top journals.",
   {
-    libraryId: z.string().optional().describe("Library ID (default: current active)"),
+    libraryId: z.string().optional().describe("Library ID (default: every library)"),
   },
   async ({ libraryId }, extra) => {
     await ensureDaemon();
@@ -429,9 +432,9 @@ server.tool(
 
 server.tool(
   "list_papers",
-  "List all papers in a library with basic metadata (ID, title, year, journal, full-text status).",
+  "List papers with basic metadata (ID, title, year, journal, full-text status): one library's, or every paper.",
   {
-    libraryId: z.string().optional().describe("Library ID (default: current active)"),
+    libraryId: z.string().optional().describe("Library ID (default: every library)"),
   },
   async ({ libraryId }, extra) => {
     await ensureDaemon();
@@ -453,19 +456,16 @@ server.tool(
 
 server.tool(
   "list_libraries",
-  "List all libraries with paper counts. Shows which library is currently active.",
+  "List all libraries with paper counts. Reads span every library unless they name one; writes (ingest, add, remove, browser_download) name their library.",
   {},
   async (_params, extra) => {
     await ensureDaemon();
     try {
-      const result = await daemonFetch<{ libraries: LibEntry[]; currentLibrary: string }>("/api/libraries", {
+      const result = await daemonFetch<{ libraries: LibEntry[] }>("/api/libraries", {
         body: { action: "list" },
         signal: extra.signal,
       });
-      const lines = result.libraries.map((lib) => {
-        const active = lib.id === result.currentLibrary ? " ← active" : "";
-        return `${lib.id} | ${lib.displayName} | ${lib.paperCount} papers${active}`;
-      });
+      const lines = result.libraries.map((lib) => `${lib.id} | ${lib.displayName} | ${lib.paperCount} papers`);
       return ok(`${result.libraries.length} libraries:\n\n${lines.join("\n")}`);
     } catch (err) {
       return fail(err);
@@ -495,31 +495,11 @@ server.tool(
 );
 
 server.tool(
-  "switch_library",
-  "Switch the active library. Subsequent operations default to this library.",
-  {
-    id: z.string().min(1).describe("Library ID to switch to"),
-  },
-  async ({ id }, extra) => {
-    await ensureDaemon();
-    try {
-      await daemonFetch("/api/libraries", {
-        body: { action: "switch", id },
-        signal: extra.signal,
-      });
-      return ok(`Switched to library "${id}".`);
-    } catch (err) {
-      return fail(err);
-    }
-  },
-);
-
-server.tool(
   "add_to_library",
   "Tag an existing paper into a library. No data copy — papers are globally unique, libraries are tags.",
   {
     paperId: z.string().min(1).describe("Paper ID to add"),
-    libraryId: z.string().optional().describe("Target library (default: current active)"),
+    libraryId: z.string().min(1).describe("The library to tag the paper into"),
   },
   async ({ paperId, libraryId }, extra) => {
     await ensureDaemon();
@@ -540,7 +520,7 @@ server.tool(
   "Remove a paper from a library. The paper data is preserved globally — only the library tag is removed.",
   {
     paperId: z.string().min(1).describe("Paper ID to remove"),
-    libraryId: z.string().optional().describe("Library to remove from (default: current active)"),
+    libraryId: z.string().min(1).describe("The library to remove the paper from"),
   },
   async ({ paperId, libraryId }, extra) => {
     await ensureDaemon();

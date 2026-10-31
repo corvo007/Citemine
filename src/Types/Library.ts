@@ -23,6 +23,11 @@ export const researchLibraryEventSchema = z.object({
   displayName: librarySchema.shape.displayName,
 });
 
+/** The library a write goes to. There is no shared current library to fall back on (2026-10-31). */
+export const libraryTargetSchema = z
+  .string({ error: "libraryId is required: name the library to write to (there is no current library)" })
+  .min(1);
+
 // --- Library API action (POST /api/libraries body) ---
 
 export const libraryActionSchema = z.discriminatedUnion("action", [
@@ -32,7 +37,6 @@ export const libraryActionSchema = z.discriminatedUnion("action", [
     displayName: z.string().min(1),
     description: z.string().optional(),
   }),
-  z.object({ action: z.literal("switch"), id: z.string() }),
   z.object({ action: z.literal("delete"), id: z.string() }),
   z.object({ action: z.literal("rename"), id: z.string(), displayName: z.string().min(1) }),
 ]);
@@ -54,7 +58,7 @@ export function assertSafeLibraryId(id: string): string {
 
 export const removePaperBodySchema = z.object({
   paperId: z.string().min(1),
-  libraryId: z.string().optional(),
+  libraryId: libraryTargetSchema,
 });
 
 /** Papers cited by an answer or report, written as a reference manager's import file. */

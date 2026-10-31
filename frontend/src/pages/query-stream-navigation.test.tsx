@@ -53,7 +53,7 @@ beforeEach(() => {
   useQueryStore.setState(initialQueryRunState);
   useDrStore.setState(initialDrRunState);
   useLibraryStore.setState({ libraries: [{
-    id: "default", displayName: "Default", description: null, isActive: 1, origin: "user",
+    id: "default", displayName: "Default", description: null, origin: "user",
     createdAt: null, lastAccessedAt: null, zoteroSyncVersion: null, zoteroServerId: null, paperCount: 1,
   }] });
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });

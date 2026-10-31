@@ -1,5 +1,5 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
-import { ConflictError, ProviderError } from "@/Lib/ApiError";
+import { BadRequestError, ConflictError, ProviderError } from "@/Lib/ApiError";
 import { withErrorContext } from "@/Lib/ErrorContext";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
@@ -47,6 +47,12 @@ import { queryFiltersSchema } from "@/Types/Query";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PipelineContext } from "@/Lib/Pipeline/PipelineContext";
 
+/** An online search puts the papers it fetches in this library. */
+function requireIngestTarget(libraryId: string | null): string {
+  if (libraryId == null) throw new BadRequestError("An online search needs the library its papers go to");
+  return libraryId;
+}
+
 /** Execute a local-mode query (Phase 5 extends to online/hybrid) */
 export async function executeQuery(
   queryId: string,
@@ -55,14 +61,18 @@ export async function executeQuery(
   filters: QueryFilters | undefined,
   customPrompt: string | undefined,
   write: SseWriter,
-  libraryId: string,
+  /** The library searched, or for a search over every library where online papers go (null: a local one). */
+  libraryId: string | null,
   signal?: AbortSignal,
   listOnly?: boolean,
   fresh?: boolean,
   /** Libraries searched locally; defaults to [libraryId]. Online papers are always ingested into libraryId. */
   scopeLibraryIds?: string[],
 ): Promise<void> {
-  const scopeIds = scopeLibraryIds ?? [libraryId];
+  const scopeIds = scopeLibraryIds ?? (libraryId != null ? [libraryId] : null);
+  if (scopeIds == null) throw new BadRequestError("A search names the libraries it reads");
+  // Checked before any model call: the route requires it, older callers may not.
+  const ingestTarget = searchMode === "local" ? null : requireIngestTarget(libraryId);
   return runWithLogContext({ queryId, libraryId }, async () => {
     const startedAt = Date.now();
     const timings: Record<string, number> = {};
@@ -323,11 +333,12 @@ export async function executeQuery(
         ctx.progress.stage("online_search", "start", { code: "online_search", message: "Searching online databases" });
         progress.step = "online_search";
         ctx.startTimer("online_search");
+        const target = requireIngestTarget(ingestTarget);
         const onlineResult = await onlineSearch(
           plan,
           mergedFilters,
           write,
-          libraryId,
+          target,
           signal,
           settings.onlineSearch,
           ctx.tracer,
@@ -348,7 +359,7 @@ export async function executeQuery(
         const expandedCandidates = await localRetrieval(plan, {
           filters: mergedFilters,
           onDegradation: notifyDegradation,
-          libraryIds: [libraryId],
+          libraryIds: [target],
           retrievalConfig: settings.retrieval,
           signal,
           ftsOnly,

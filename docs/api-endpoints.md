@@ -43,7 +43,7 @@ POST /api/queries/:id/followups                       → 追问 { question, quo
 GET  /api/queries/:id/followups/:followUpId/stream    → 重连运行中的追问，或回放已结束的追问
 POST /api/queries/:id/followups/:followUpId/cancel    → 取消追问
 POST /api/queries/:id/followups/:followUpId/regenerate → 同一问题与引用重跑这一轮，原地替换回答与证据（SSE）
-POST /api/papers/upload        → 上传 PDF + 返回 SSE 进度流
+POST /api/papers/upload        → 上传 PDF（multipart：file + 必填 libraryId）+ 返回 SSE 进度流
 GET  /api/papers/tasks/:id/stream → 重连
 POST /api/papers/tasks/:id/cancel → 取消
 POST /api/zotero (import/export/sync) → 返回 SSE 进度流
@@ -55,7 +55,7 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 
 `POST /api/papers/citations` `{ paperIds, format: "ris" | "bibtex" }` 即时返回 `{ content, count, missing }`：按给定顺序写出论文题录（`src/Lib/CitationFormats.ts`，作者写成「姓, 名」），前端存成 .ris / .bib；`missing` 是 works 表里没有的 id。
 
-`POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status` / `collections` 即时返回 JSON；`status` 含 `available`（本地 API）与 `bridgeAvailable`（未填 token 时为 null）。`import` / `sync` / `export` 为后台任务，三者都接受可选 `libraryId`（缺省为活动库，未知 ID 直接 404）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），`bbtToken` 可省略以复用已保存的设置，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, skipped, failed, total}`，sync 另有 `updated`，export `{exported, matched, metadataOnly, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。
+`POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status` / `collections` 即时返回 JSON；`status` 含 `available`（本地 API）与 `bridgeAvailable`（未填 token 时为 null）。`import` / `sync` / `export` 为后台任务，`import` / `sync` 必须给出 `libraryId`（导入目标；各库有自己的同步游标），`export` 给出 `workIds` 时跨库导出、按库导出全部新论文时才需要 `libraryId`；未知 ID 直接 404。没有当前库（10-31）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），`bbtToken` 可省略以复用已保存的设置，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, skipped, failed, total}`，sync 另有 `updated`，export `{exported, matched, metadataOnly, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。
 
 ## 守护进程
 
@@ -64,3 +64,13 @@ GET  /health          → { status, service: "citemine", version, build, dataDir
 POST /shutdown        → 优雅关闭（CLI `citemine stop`）
 POST /shutdown/idle   → 仅在没有运行中任务时关闭，否则 409；发行版客户端替换旧发行版守护进程时使用（`Lib/DaemonClient.ts`）
 ```
+
+## 库与范围（2026-10-31 起没有当前库）
+
+```
+POST /api/libraries {action: list|create|delete|rename}   列表不再含 currentLibrary；switch 与 GET /api/libraries/current 已删除
+```
+
+- 读取（论文列表、统计、详情、`/api/queries/search/library`、本地快搜）不传 `libraryId` 即全库。
+- 写入（`/api/papers/ingest`、`/remove`、`/add-to-library`、`/upload`、连接器导入、Zotero import / sync）必须给出 `libraryId`，缺省返回 400。
+- `POST /api/queries`：`libraryId` 省略或 null 为全库；全库的 online / hybrid 必须给 `ingestLibraryId`；单库模式下不同的入库目标被拒绝；`deep_research` 不接受库参数（自建论文集）。全库本地查询的 `libraryId` 存为 null。

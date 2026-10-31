@@ -264,6 +264,12 @@ export function PapersPage() {
         setUploadState({ ...initialPaperUploadState, done: true, failed: true, error: { key: "papers.noPdfSelected" } });
         return;
       }
+      // Uploads go to the library picked beside the button; the libraries may still be loading.
+      const target = demo ? "demo" : targetLibraryId;
+      if (target == null) {
+        setUploadState({ ...initialPaperUploadState, done: true, failed: true, error: { key: "papers.noTargetLibrary" } });
+        return;
+      }
       uploadControllerRef.current?.abort();
       for (const timer of uploadTimersRef.current) clearTimeout(timer);
       uploadTimersRef.current = [];
@@ -280,7 +286,7 @@ export function PapersPage() {
 
       const controller = new AbortController();
       uploadControllerRef.current = controller;
-      void streamPaperUpload(pdfFiles, targetLibraryId, {
+      void streamPaperUpload(pdfFiles, target, {
         signal: controller.signal,
         onEvent: applyUploadEvent,
       })
