@@ -67,6 +67,7 @@
     "defuddle": "^0.15.0",
     "dotenv": "^17.3.1",
     "drizzle-orm": "^0.45.1",
+    "entities": "^7.0.1",
     "env-paths": "^3.0.0",
     "fast-xml-parser": "^4.5.5",
     "fflate": "^0.8.2",
