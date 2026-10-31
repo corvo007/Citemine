@@ -4,7 +4,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { existsSync } from "node:fs";
 import { z } from "zod";
 import { parsePdf } from "@/Services/Ingestion/OCR";
-import { contentPath, getOcrCache, setOcrCache } from "@/Services/Ingestion/ContentStore";
+import { contentPath, fromStoredLocation, getOcrCache, setOcrCache } from "@/Services/Ingestion/ContentStore";
 import { insertProjectedObjects } from "@/Services/Ingestion/IngestionWriter";
 import { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { fullTextContentHash, fullTextRegions } from "@/Services/Ingestion/Ingestion";
@@ -120,7 +120,9 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
   let t = Date.now();
   if (row.fulltextSource === "pdf_ocr") {
     if (row.contentHash == null) return { ...base, status: "skipped", reason: "no content hash" };
-    const pdfPath = existsSync(contentPath(row.contentHash)) ? contentPath(row.contentHash) : row.fileLocation;
+    const pdfPath = existsSync(contentPath(row.contentHash))
+      ? contentPath(row.contentHash)
+      : (fromStoredLocation(row.fileLocation) ?? row.fileLocation);
     if (!existsSync(pdfPath)) return { ...base, status: "skipped", reason: `PDF missing: ${pdfPath}` };
     // Cache-first: a version bump already invalidates stale caches
     const cached = getOcrCache(row.contentHash);

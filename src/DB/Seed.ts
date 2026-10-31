@@ -15,7 +15,7 @@ import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
 import { Index } from "@lancedb/lancedb";
 import { ensureEmbeddingProvenanceSchema } from "@/Services/Ingestion/EmbeddingProvenance";
-import { cleanupOrphanWorks, recoverStalePendingWorks } from "@/Services/Ingestion/WorkCleanup";
+import { maintainWorksAtStartup } from "@/Services/Ingestion/WorkMaintenance";
 
 /**
  * Initialize database: create tables, seed settings, ensure cross-store consistency.
@@ -42,8 +42,7 @@ export async function initializeDatabase(): Promise<void> {
     );
   }, 5_000);
   consistencyTimer.unref();
-  cleanupOrphanWorks();
-  recoverStalePendingWorks();
+  maintainWorksAtStartup();
 
   log.info({ module: "DB" }, "SQLite + LanceDB initialized");
 

@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { generateId } from "@/Lib/IdGenerator";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 import { plainMetadataText } from "@/Lib/MetadataText";
+import { toStoredLocation } from "@/Services/Ingestion/ContentStore";
 import type { PendingEmbedding, ProjectedObject } from "@/Types/Retrieval";
 
 type SqliteTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -28,7 +29,7 @@ export function writeProjectedToSqlite(
     const previous = tx.select().from(works).where(eq(works.id, workRow.id)).get();
     const workValues = {
       id: workRow.id,
-      fileLocation: workRow.fileLocation,
+      fileLocation: toStoredLocation(workRow.fileLocation),
       sourceMode: workRow.sourceMode,
       contentHash: workRow.contentHash,
       embeddingStatus: "pending",

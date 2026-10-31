@@ -1,6 +1,5 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
 import { db } from "@/DB/Client";
 import { libraryWorks, works } from "@/DB/Schema";
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from "@/Lib/ApiError";
@@ -10,6 +9,7 @@ import { buildItemScript } from "@/Lib/ZoteroItemScript";
 import { createZoteroClient } from "@/Providers/Zotero/Client";
 import { getLibrary } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
+import { fromStoredLocation } from "@/Services/Ingestion/ContentStore";
 import { bbtExportResultSchema, type ExportableWork, type ZoteroExportResult } from "@/Types/Zotero";
 
 // Per-item export progress lines (the client words them from `code`)
@@ -158,7 +158,6 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
 
 /** Absolute path of a work's PDF when fileLocation is a local file that exists, else null */
 function localPdfPath(fileLocation: string): string | null {
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(fileLocation)) return null;
-  const abs = resolve(fileLocation);
-  return existsSync(abs) ? abs : null;
+  const abs = fromStoredLocation(fileLocation);
+  return abs != null && existsSync(abs) ? abs : null;
 }

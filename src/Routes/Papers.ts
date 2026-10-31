@@ -23,6 +23,7 @@ import { libraryTargetSchema, removePaperBodySchema } from "@/Types/Library";
 import { getLibrary } from "@/Services/Library/Management";
 import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
+import { fromStoredLocation } from "@/Services/Ingestion/ContentStore";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
 import { mkdirSync, existsSync } from "node:fs";
@@ -212,7 +213,8 @@ papersRoute.get(
       throw new NotFoundError(`No local PDF available for paper: ${paperId}`);
     }
 
-    const absPath = resolve(location);
+    const absPath = fromStoredLocation(location);
+    if (absPath == null) throw new NotFoundError(`No local PDF available for paper: ${paperId}`);
     const rel = relative(DATA_ROOT, absPath);
     if (rel.startsWith("..") || rel.includes("..")) {
       throw new NotFoundError(`No local PDF available for paper: ${paperId}`);

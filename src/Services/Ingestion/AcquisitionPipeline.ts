@@ -10,7 +10,7 @@ import {
 } from "@/Services/Ingestion/IngestionRepository";
 import { db } from "@/DB/Client";
 import { libraryWorks } from "@/DB/Schema";
-import { hasContentFile, contentPath } from "@/Services/Ingestion/ContentStore";
+import { hasContentFile, contentPath, fromStoredLocation } from "@/Services/Ingestion/ContentStore";
 import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { Semaphore } from "@/Lib/Semaphore";
@@ -172,7 +172,12 @@ async function processPaper(
         return;
       }
       await onAcquired({
-        input: { workId: existingWorkId, pdfPath: existingFileLoc, sourceMode: "online", metadata },
+        input: {
+          workId: existingWorkId,
+          pdfPath: fromStoredLocation(existingFileLoc) ?? existingFileLoc,
+          sourceMode: "online",
+          metadata,
+        },
         fulltextSource: "cross_library",
         acquisitionTrace: [{ provider: "dedup_tag", success: true }],
       });

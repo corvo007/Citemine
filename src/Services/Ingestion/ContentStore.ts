@@ -12,7 +12,7 @@ import {
   rmSync,
 } from "node:fs";
 import { pipeline } from "node:stream/promises";
-import { join, basename, resolve } from "node:path";
+import { join, basename, resolve, isAbsolute, relative, sep } from "node:path";
 import { z } from "zod";
 import { contentRegionSchema, type ContentRegion } from "@/Types/Retrieval";
 import { DATA_DIR } from "@/DB/Client";
@@ -86,6 +86,25 @@ export function hasContentFile(contentHash: string): boolean {
 /** Canonical path for a content-addressed PDF */
 export function contentPath(contentHash: string): string {
   return join(PAPERS_DIR, `${contentHash}.pdf`);
+}
+
+const URL_LOCATION = /^[a-z][a-z0-9+.-]*:\/\//i;
+
+/**
+ * A path as works.file_location stores it: inside the data directory, relative to it with "/"
+ * separators (papers/<hash>.pdf), so the data directory can move between machines and systems.
+ * URLs, empty values and paths outside the data directory are kept as they are.
+ */
+export function toStoredLocation(path: string): string {
+  if (path === "" || URL_LOCATION.test(path) || !isAbsolute(path)) return path;
+  const rel = relative(DATA_DIR, path);
+  return rel.startsWith("..") || isAbsolute(rel) ? path : rel.split(sep).join("/");
+}
+
+/** The file a stored location names, or null when it names none (a URL, or nothing). */
+export function fromStoredLocation(location: string): string | null {
+  if (location === "" || URL_LOCATION.test(location)) return null;
+  return isAbsolute(location) ? location : join(DATA_DIR, ...location.split("/"));
 }
 
 /**

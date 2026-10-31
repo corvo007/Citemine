@@ -5,6 +5,7 @@ import type { IngestionInput, IngestCoreResult } from "@/Types/Retrieval";
 import type { BodyAssessment } from "@/Lib/BodyPresence";
 import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
+import { toStoredLocation } from "@/Services/Ingestion/ContentStore";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import { NotFoundError } from "@/Lib/ApiError";
@@ -55,7 +56,7 @@ export function retainAbstractOnly(
     ...stored,
     ...metadata,
     id: workId,
-    fileLocation: contentHash != null ? input.pdfPath : (stored?.fileLocation ?? input.pdfPath),
+    fileLocation: toStoredLocation(contentHash != null ? input.pdfPath : (stored?.fileLocation ?? input.pdfPath)),
     sourceMode: input.sourceMode,
     contentHash: contentHash ?? stored?.contentHash ?? null,
     title: plainMetadataText(

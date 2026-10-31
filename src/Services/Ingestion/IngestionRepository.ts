@@ -246,3 +246,22 @@ export function deleteStalePendingWorks(): RemovedWork[] {
     return removed;
   });
 }
+
+/**
+ * Store every content-addressed PDF as papers/<hash>.pdf, relative to the data directory. Earlier
+ * rows hold an absolute path (since 10-27, or under CITEMINE_DATA_DIR) or one relative to the
+ * repository (data/papers/<hash>.pdf). Rows already in that form are left alone.
+ */
+export function relocateStoredPdfs(): number {
+  return db
+    .update(works)
+    .set({ fileLocation: sql`'papers/' || ${works.contentHash} || '.pdf'` })
+    .where(
+      and(
+        sql`${works.contentHash} IS NOT NULL`,
+        sql`${works.fileLocation} <> 'papers/' || ${works.contentHash} || '.pdf'`,
+        sql`substr(${works.fileLocation}, -length(${works.contentHash}) - 4) = ${works.contentHash} || '.pdf'`,
+      ),
+    )
+    .run().changes;
+}
