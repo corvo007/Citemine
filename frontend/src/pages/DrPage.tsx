@@ -416,7 +416,7 @@ export function DrPage() {
 
       {hasRun ? (
         <>
-          <div className="flex border-b border-line px-4 sm:px-6">
+          <div data-find-anchor className="flex border-b border-line px-4 sm:px-6">
             <div className="mx-auto flex w-full max-w-4xl">
               <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")}>
                 {t("dr.timeline")}

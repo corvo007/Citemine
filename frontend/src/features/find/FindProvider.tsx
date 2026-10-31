@@ -294,6 +294,7 @@ function FindController({
       searching={folded.length > 0}
       onStep={step}
       onClose={close}
+      layoutKey={version}
     />
   );
 }

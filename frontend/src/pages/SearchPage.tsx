@@ -409,7 +409,7 @@ export function SearchPage() {
     >
       <section className="flex min-h-0 min-w-0 flex-col">
         {hasRun && (
-          <div className="border-b border-line px-4 py-2 sm:px-6 2xl:px-10">
+          <div data-find-anchor className="border-b border-line px-4 py-2 sm:px-6 2xl:px-10">
             <SearchRunHeader
               question={question}
               title={title}

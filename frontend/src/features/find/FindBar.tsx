@@ -1,7 +1,38 @@
-import type { RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { IconButton } from "@/components/ui";
+
+const GAP = 8;
+const EDGE = 12;
+
+/**
+ * Where the box sits in the content area: just under the page's header (`data-find-anchor`), at
+ * its right edge, so the header's own buttons stay usable; the top right corner on a page without one.
+ */
+function useBelowHeader(bar: RefObject<HTMLDivElement | null>, layoutKey: unknown) {
+  const [place, setPlace] = useState({ top: EDGE, right: EDGE });
+  useLayoutEffect(() => {
+    const container = bar.current?.offsetParent;
+    if (!(container instanceof HTMLElement)) return;
+    const anchor = container.querySelector("[data-find-anchor]");
+    const update = () => {
+      if (anchor == null) {
+        setPlace({ top: EDGE, right: EDGE });
+        return;
+      }
+      const box = container.getBoundingClientRect();
+      const header = anchor.getBoundingClientRect();
+      setPlace({ top: header.bottom - box.top + GAP, right: box.right - header.right + EDGE });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(container);
+    if (anchor != null) observer.observe(anchor);
+    return () => observer.disconnect();
+  }, [bar, layoutKey]);
+  return place;
+}
 
 /** The page-find box: the query, where the current match is among all of them, and its controls. */
 export function FindBar({
@@ -13,6 +44,7 @@ export function FindBar({
   searching,
   onStep,
   onClose,
+  layoutKey,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   query: string;
@@ -22,13 +54,19 @@ export function FindBar({
   searching: boolean;
   onStep: (delta: number) => void;
   onClose: () => void;
+  /** Changes when the page may have swapped its header (another route, another tab). */
+  layoutKey: unknown;
 }) {
   const { t } = useTranslation();
+  const bar = useRef<HTMLDivElement>(null);
+  const place = useBelowHeader(bar, layoutKey);
   return (
     <div
+      ref={bar}
       role="search"
       data-find-skip
-      className="absolute right-3 top-3 z-30 flex items-center gap-1 rounded-lg border border-line bg-surface py-1 pl-2.5 pr-1 shadow-float animate-rise"
+      style={place}
+      className="absolute z-30 flex items-center gap-1 rounded-lg border border-line bg-surface py-1 pl-2.5 pr-1 shadow-float animate-rise"
     >
       <Search size={14} className="shrink-0 text-faint" aria-hidden="true" />
       <input
