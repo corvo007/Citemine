@@ -650,8 +650,8 @@ try {
       if (d.status === "failed") {
         console.log(`  ${BOLD}Embedding:${RESET}  ${RED}Failed: ${d.error ?? "unknown"}${RESET}`);
       } else {
-        const m = d.metrics as { totalEmbeddings: number; batches: number } | undefined;
-        if (m != null) console.log(`  ${BOLD}Embedding:${RESET}  ${m.totalEmbeddings} vectors in ${m.batches} batches`);
+        const m = d.metrics as { vectors: number; batches: number } | undefined;
+        if (m != null) console.log(`  ${BOLD}Embedding:${RESET}  ${m.vectors} vectors in ${m.batches} batches`);
       }
     }
   }

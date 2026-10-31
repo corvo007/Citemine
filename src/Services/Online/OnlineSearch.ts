@@ -152,8 +152,9 @@ export async function onlineSearch(
       level: "stage",
       stage: "embedding",
       status: "done",
+      code: "embedding_done",
       message: `Embedding: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`,
-      metrics: { totalEmbeddings: embedStats.totalEmbeddings, batches: embedStats.batches },
+      metrics: { vectors: embedStats.totalEmbeddings, batches: embedStats.batches },
     });
   } catch (err) {
     embedFailed = true;
@@ -161,6 +162,7 @@ export async function onlineSearch(
       level: "stage",
       stage: "embedding",
       status: "failed",
+      code: "embedding_failed",
       message: `Embedding failed`,
       error: (err as Error).message,
     });
