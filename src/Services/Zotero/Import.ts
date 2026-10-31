@@ -1,25 +1,105 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { db, DATA_DIR } from "@/DB/Client";
-import { works } from "@/DB/Schema";
+import { libraryWorks, works } from "@/DB/Schema";
 import { NotFoundError } from "@/Lib/ApiError";
 import { generateId } from "@/Lib/IdGenerator";
 import { log } from "@/Lib/Logger";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
-import type { ZoteroClient } from "@/Providers/Zotero/Client";
-import { runIngestionPipeline, type PipelineItem, type PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
 import {
+  ACADEMIC_ITEM_TYPES,
   extractJournal,
   mapZoteroCreators,
   mapZoteroYear,
   selectPrimaryPdf,
+} from "@/Lib/ZoteroItems";
+import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
+import { runIngestionPipeline, type PipelineItem, type PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
+import { getLibrary } from "@/Services/Library";
+import { getSettings } from "@/Services/Settings";
+import {
   zoteroAttachmentDataSchema,
   zoteroItemDataSchema,
   type ZoteroAttachmentData,
   type ZoteroEnvelope,
+  type ZoteroImportResult,
 } from "@/Types/Zotero";
+import { requireZotero } from "./Connection";
+
+export interface ZoteroImportOptions {
+  /** Zotero collection to read; omitted = whole user library */
+  collectionKey?: string;
+  /** The CiteMine library imported papers go to */
+  libraryId: string;
+  signal?: AbortSignal;
+  progress?: ProgressReporter;
+}
+
+/** Import papers from Zotero into a CiteMine library */
+export async function importFromZotero(options: ZoteroImportOptions): Promise<ZoteroImportResult> {
+  const { collectionKey, signal, progress } = options;
+  const client = createZoteroClient(getSettings().zotero);
+  await requireZotero(client);
+  const libId = getLibrary(options.libraryId).id; // an unknown library is a 404 up front
+
+  const envelopes = await client.fetchZoteroItems(collectionKey, signal);
+  log.info({ module: "Zotero" }, `Fetched ${envelopes.length} items`);
+
+  const academic = filterAcademic(envelopes);
+  const otherTypes = envelopes.length - academic.length;
+  log.info({ module: "Zotero" }, `${academic.length} academic items (of ${envelopes.length} total)`);
+
+  const existingKeys = getExistingZoteroKeys(
+    academic.map((e) => e.key),
+    libId,
+  );
+  const newItems = academic.filter((e) => !existingKeys.has(e.key));
+  const alreadyImported = academic.length - newItems.length;
+  log.info({ module: "Zotero" }, `${newItems.length} new, ${alreadyImported} already imported`);
+  progress?.stage("zotero", "progress", {
+    code: "zotero_items",
+    message: `${academic.length} papers in Zotero, ${newItems.length} to import`,
+    metrics: { total: academic.length, pending: newItems.length },
+  });
+
+  if (newItems.length === 0) {
+    return { imported: 0, alreadyPresent: alreadyImported, noPdf: 0, failed: 0, total: academic.length, otherTypes };
+  }
+
+  const { imported, noPdf, duplicates, failed } = await importNewItems(client, newItems, libId, signal, progress);
+  return { imported, alreadyPresent: alreadyImported + duplicates, noPdf, failed, total: academic.length, otherTypes };
+}
+
+/** Filter envelopes to academic item types */
+export function filterAcademic(envelopes: ZoteroEnvelope[]): ZoteroEnvelope[] {
+  return envelopes.filter((env) => {
+    const parsed = zoteroItemDataSchema.safeParse(env.data);
+    return parsed.success && ACADEMIC_ITEM_TYPES.has(parsed.data.itemType);
+  });
+}
+
+/** Query existing zotero_item_key values tagged to a specific library */
+export function getExistingZoteroKeys(candidateKeys: string[], libraryId: string): Set<string> {
+  if (candidateKeys.length === 0) return new Set();
+
+  const BATCH = 500;
+  const existing = new Set<string>();
+  for (let i = 0; i < candidateKeys.length; i += BATCH) {
+    const batch = candidateKeys.slice(i, i + BATCH);
+    const rows = db
+      .select({ zoteroItemKey: works.zoteroItemKey })
+      .from(works)
+      .innerJoin(libraryWorks, eq(libraryWorks.workId, works.id))
+      .where(and(eq(libraryWorks.libraryId, libraryId), inArray(works.zoteroItemKey, batch)))
+      .all();
+    for (const r of rows) {
+      if (r.zoteroItemKey != null) existing.add(r.zoteroItemKey);
+    }
+  }
+  return existing;
+}
 
 /** Where the PDFs of Zotero items are copied before ingestion moves them into the content store. */
 const ZOTERO_PDF_DIR = join(DATA_DIR, "papers", "zotero");

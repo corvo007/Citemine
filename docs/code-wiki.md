@@ -78,8 +78,8 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | `Library/` | 5 | 1,703 | `Operations`（搜索候选、排序、入库、加入库）、`PaperRepository`、`References`、`Management` |
 | `Online/` | 5 | 1,346 | `OnlineSearch` 在线快搜编排、`SearchDispatch` 多源搜索、`PdfSourceDispatch`、`JournalQuality`（JCR / 分区） |
 | `BrowserConnector/` | 3 | 409 | 与浏览器扩展的配对、任务队列、HTML 导入 |
-| `Zotero/` | 1 | 207 | `Import`：Zotero 条目选原版 PDF、复制、入库、写回 key（导入与同步共用，停止时保留计数、删掉未入库的复制件） |
-| 顶层文件 | 4 | 1,065 | `Zotero`（状态、导入 / 同步编排与游标、导出）、`Settings`、`Preflight`、`ProviderInstances` |
+| `Zotero/` | 5 | 659 | 按用户动作分：`Connection`（连接状态、集合）、`Import`（选原版 PDF、复制、入库、写回 key，同步复用；停止时保留计数、删掉未入库的复制件）、`Sync`（游标按实例 + 集合）、`Export`（Debug Bridge 写入）；`index` 只导出这些入口。纯函数在 `Lib/ZoteroItems`（条目类型、元数据映射、选 PDF）、`Lib/ZoteroItemScript`（写入脚本）、`Lib/ZoteroPaths` |
+| 顶层文件 | 3 | 616 | `Settings`、`Preflight`、`ProviderInstances` |
 
 ### 4.2 Providers（15,880 行）
 

@@ -161,6 +161,8 @@
 7. PDF 无正文、只保留摘要的论文不写回 Zotero key、不计入任何一项（汇总对不上，每次导入都重做）：写回并计入导入。`e1b6cae`
 8. 还在读取 Zotero 条目（入库之前）时停止的导入没有计数，已复制的 PDF 留在 `data/papers/zotero/`。导入步骤移到 `Services/Zotero/Import.ts`（`Zotero.ts` 已到 600 行），停止时跳出读取、删掉已复制的 PDF、报告已计的数；入库开始后才停止的，未轮到入库的复制件也删掉。同步的元数据更新循环停止时同样报告已完成的部分。实测：82 条集合开始 0.4 s 后停止，0.5 s 结束，报告已存在 26、无 PDF 2，已复制的 28 份 PDF 全部删除。
 
+整理（10-31，用户要求命名一致、分类合理）：后端 `Services/Zotero.ts` 与 `Services/Zotero/Import.ts` 并为 `Services/Zotero/` 目录，按用户动作分 `Connection` / `Import` / `Sync` / `Export`，`index.ts` 只导出入口（同 `Services/Library/`）；`Types/Zotero.ts` 里的纯函数移到 `Lib/ZoteroItems.ts`、`Lib/ZoteroItemScript.ts`，`Types` 只留 schema。前端 `features/zotero/` 的 `parts.tsx` / `hooks.ts` 拆为一个组件或 hook 一个文件、文件名即导出名（同 `features/` 其他目录与 `lib/sse/useRunStream.ts`）。均不改行为。
+
 仍未处理：
 
 - 上传的两篇中文 PDF 入库后标题为空（上传路径的元数据提取，与 Zotero 无关）。
