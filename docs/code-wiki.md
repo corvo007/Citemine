@@ -139,7 +139,7 @@ POST /api/queries
 AcquisitionPipeline.acquirePapers   库内去重 → 全文 API / HTML → 跨库复用 → PDF 下载 → 元数据兜底；记录 acquisitionTrace
 → IngestionPipeline                 runFullTextPath（html_api）或 runPdfOcrPath（pdf_ocr，走 Providers/OCR）
 → IngestionWriter                   单个 SQLite 事务写 work + objects + views + 库标签
-→ EmbeddingWriter / runEmbedFlusher 批量 embedding 写 LanceDB
+→ EmbeddingWriter / EmbedFlusher   批量 embedding 写 LanceDB
 ```
 
 按论文流式推进，不设批处理边界。在线快搜、`ingest_papers`、上传都复用这一条管线。
@@ -147,6 +147,8 @@ AcquisitionPipeline.acquirePapers   库内去重 → 全文 API / HTML → 跨�
 存储：PDF 按内容哈希存在 `data/papers/<hash>.pdf`，图片在 `data/media/<hash>/`；`works.file_location` 存相对数据目录、`/` 分隔的 `papers/<hash>.pdf`（全文来源存 URL），读取经 `ContentStore.fromStoredLocation`。删库或移出最后一个库后，论文连同 PDF 与图片在下次启动时由 `WorkMaintenance` 清掉（10-31）。入库前的 PDF 放在中转目录（`ContentStore.STAGING_DIRS`：`papers/online`、`papers/local`、`papers/zotero`、`browser-downloads`），入库第一步移进存储；没入库的由各自的管线删掉，启动时清空中转目录；移进存储后没有论文保留的 PDF 由 `ingestPaperCore` 删掉（10-31）。
 
 停止（`runIngestionPipeline` 收到 abort，10-31）：进行中的步骤被取消，已排队的向量照常写完，每篇论文要么完整入库、要么像失败一样回滚（行、向量、复制的文件），结果状态为 `cancelled`、进度行 `ingest_cancelled`；函数照常返回结果而不抛 `AbortError`，调用方（上传、Zotero 导入 / 同步、浏览器连接器）据此报告停止前完成的部分。向量只推入一部分就被停止的论文按失败回滚，因为一篇论文只要有一批分块写完就被标为 `ready`。
+
+向量写入失败（如 embedding 402，11-01）：`runEmbedFlusher` 与入库并行、到最后才被等待，所以把失败作为 `Result` 返回而不是 reject（中途 reject 时还没有处理器，会成为未处理的拒绝）。没写完向量的论文回滚，结果改为 `failed` 并带上 `error`（`Embedding failed: …`），同时补发一条该论文的 `ingest_failed` 进度行，取代先前的「入库完成」，上传、Zotero 导入 / 同步、浏览器连接器都显示真实原因。
 
 ### 5.3 Deep Research（`Services/Query/DeepResearch/`，10,298 行）
 

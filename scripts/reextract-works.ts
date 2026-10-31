@@ -33,7 +33,7 @@ import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
 import { getSettings } from "@/Services/Settings";
-import { runEmbedFlusher } from "@/Services/Ingestion/IngestionPipeline";
+import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { reextractWork, type ReextractResult } from "@/Services/Ingestion/Reextraction";
 import type { FetchCacheOptions } from "@/Services/Ingestion/ReextractionCache";
 import type { ExtractionDiff } from "@/Lib/ExtractionDiff";
@@ -186,8 +186,9 @@ function startEmbedFlusher(controller: AbortController) {
   const flushSize = (embedding.batchSize ?? 64) * (embedding.concurrency ?? 1); // 64: the pipeline's default
   const queue = new BoundedQueue<PendingEmbedding>(flushSize * 2);
   let error: Error | null = null;
-  const done = runEmbedFlusher(queue, flushSize).catch((err: unknown) => {
-    error = err instanceof Error ? err : new Error(String(err));
+  const done = runEmbedFlusher(queue, flushSize).then((flushed) => {
+    if (flushed.ok) return;
+    error = flushed.error;
     controller.abort();
   });
   const finish = async (): Promise<Error | null> => {

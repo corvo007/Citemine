@@ -2,7 +2,8 @@ import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
 import { scoreByKeywords } from "@/Services/Online/OnlineFilter";
 import { searchOnly } from "@/Services/Library/Operations";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
-import { ingestSingleItem, runEmbedFlusher } from "@/Services/Ingestion/IngestionPipeline";
+import { ingestSingleItem } from "@/Services/Ingestion/IngestionPipeline";
+import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
@@ -144,26 +145,25 @@ export async function onlineSearch(
   );
 
   embedQueue.close();
-  let embedFailed = false;
-  try {
-    const embedStats = await embedDone;
+  const embed = await embedDone;
+  const embedFailed = !embed.ok;
+  if (embed.ok) {
     progress.report({
       level: "stage",
       stage: "embedding",
       status: "done",
       code: "embedding_done",
-      message: `Embedding: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`,
-      metrics: { vectors: embedStats.totalEmbeddings, batches: embedStats.batches },
+      message: `Embedding: ${embed.data.totalEmbeddings} vectors in ${embed.data.batches} batches`,
+      metrics: { vectors: embed.data.totalEmbeddings, batches: embed.data.batches },
     });
-  } catch (err) {
-    embedFailed = true;
+  } else {
     progress.report({
       level: "stage",
       stage: "embedding",
       status: "failed",
       code: "embedding_failed",
       message: `Embedding failed`,
-      error: (err as Error).message,
+      error: embed.error.message,
     });
   }
 

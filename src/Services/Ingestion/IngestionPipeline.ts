@@ -1,10 +1,6 @@
 import pMap from "p-map";
-import {
-  batchEmbedChunk,
-  cleanupFailedWork,
-  cleanupLanceDbForWorks,
-  type PendingEmbedding,
-} from "@/Services/Ingestion/Ingestion";
+import { cleanupFailedWork, cleanupLanceDbForWorks, type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
+import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
 import { updateAcquisitionMetadata } from "@/Services/Ingestion/IngestionRepository";
 import { discardStagedPdf } from "@/Services/Ingestion/ContentStore";
@@ -18,7 +14,7 @@ import type { IngestionInput } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/Types";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
-import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
+import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { log } from "@/Lib/Logger";
 
@@ -194,26 +190,25 @@ export async function runIngestionPipeline(
   // still written, so each paper is either complete or rolled back below with the cancelled ones.
   embedQueue.close();
 
-  let embedFailed = false;
-  try {
-    const embedStats = await embedDone;
+  const embed = await embedDone;
+  const embedFailed = !embed.ok;
+  if (embed.ok) {
     config?.progress?.report({
       level: "stage",
       stage: "embedding",
       status: "done",
       code: "embedding_done",
-      message: `Embedding: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`,
-      metrics: { vectors: embedStats.totalEmbeddings, batches: embedStats.batches },
+      message: `Embedding: ${embed.data.totalEmbeddings} vectors in ${embed.data.batches} batches`,
+      metrics: { vectors: embed.data.totalEmbeddings, batches: embed.data.batches },
     });
-  } catch (err) {
-    embedFailed = true;
+  } else {
     config?.progress?.report({
       level: "stage",
       stage: "embedding",
       status: "failed",
       code: "embedding_failed",
       message: `Embedding failed`,
-      error: (err as Error).message,
+      error: embed.error.message,
     });
   }
 
@@ -248,55 +243,24 @@ export async function runIngestionPipeline(
     if (!downloadedWorkIds.has(id)) cleanupFailedWork(id);
   }
 
-  for (const r of results) {
-    if (r.status === "ingested" && failedSet.has(r.workId)) r.status = "failed";
+  if (!embed.ok) {
+    // Papers whose vectors were never written were rolled back above. Their result and their line in the
+    // task's log (which said "ingested") carry why, so uploads, imports and the connector can show it.
+    const reason = `Embedding failed: ${embed.error.message}`;
+    for (const [i, r] of results.entries()) {
+      if (r.status !== "ingested" || !failedSet.has(r.workId)) continue;
+      r.status = "failed";
+      r.error = reason;
+      const input = items[i]?.input;
+      const title = r.title ?? input?.metadata?.title;
+      config.progress?.paper(input?.workId ?? r.workId, "embedding", "failed", ingestFailedText(reason), title);
+    }
   }
   // Ingestion moves a PDF into the store first thing: one still staged was never ingested
   // (stopped or skipped before it started, or failed before hashing)
   for (const item of items) discardStagedPdf(item.input.pdfPath);
 
   return results;
-}
-
-// ─── Embed flusher ───
-
-export interface EmbedFlusherStats {
-  totalEmbeddings: number;
-  batches: number;
-}
-
-/** Background embed flusher — drains queue in batches, writes to LanceDB */
-export async function runEmbedFlusher(
-  queue: BoundedQueue<PendingEmbedding>,
-  flushSize: number,
-  tracer?: Tracer,
-): Promise<EmbedFlusherStats> {
-  let total = 0;
-  let batches = 0;
-  while (!queue.isClosed || queue.length > 0) {
-    const batch = await queue.waitForDrain(flushSize);
-    if (batch.length === 0) continue;
-    const flushSpan = tracer?.startSpan("embed_flush", {
-      kind: "embedding",
-      pid: PID.INGESTION,
-      tid: TID_BACKGROUND,
-      attrs: { batchSize: batch.length, batchIndex: batches },
-    });
-    try {
-      await batchEmbedChunk(batch, tracer);
-      flushSpan?.end();
-    } catch (err) {
-      flushSpan?.setStatus("error");
-      flushSpan?.end();
-      tracer?.event("embed_flusher_error", { pid: PID.INGESTION, attrs: { error: (err as Error).message } });
-      log.error({ module: "Pipeline" }, `Embed flusher error, closing queue: ${(err as Error).message}`);
-      queue.close();
-      throw err;
-    }
-    total += batch.length;
-    batches++;
-  }
-  return { totalEmbeddings: total, batches };
 }
 
 // ─── Single item processor (fulltext vs PDF+OCR branching) ───

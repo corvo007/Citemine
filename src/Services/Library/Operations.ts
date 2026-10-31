@@ -10,7 +10,8 @@ import {
 } from "@/Services/Online/SearchDispatch";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
-import { ingestSingleItem, runEmbedFlusher } from "@/Services/Ingestion/IngestionPipeline";
+import { ingestSingleItem } from "@/Services/Ingestion/IngestionPipeline";
+import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { cleanupLanceDbForWorks, cleanupFailedWork } from "@/Services/Ingestion/Ingestion";
 import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
 import { db } from "@/DB/Client";
@@ -603,18 +604,16 @@ export async function ingestPapers(
   );
 
   embedQueue.close();
-  let embedFailed = false;
-  let embedError: string | undefined;
-  try {
-    const embedStats = await embedDone;
+  const embed = await embedDone;
+  const embedFailed = !embed.ok;
+  const embedError = embed.ok ? undefined : embed.error.message;
+  if (embed.ok) {
     onProgress?.({
       code: "embedding_done",
-      message: `Embedding done: ${embedStats.totalEmbeddings} vectors in ${embedStats.batches} batches`,
-      metrics: { vectors: embedStats.totalEmbeddings, batches: embedStats.batches },
+      message: `Embedding done: ${embed.data.totalEmbeddings} vectors in ${embed.data.batches} batches`,
+      metrics: { vectors: embed.data.totalEmbeddings, batches: embed.data.batches },
     });
-  } catch (err) {
-    embedFailed = true;
-    embedError = (err as Error).message;
+  } else {
     onProgress?.({ code: "embedding_failed", message: `Embedding failed: ${embedError}`, error: embedError });
     const failedIds = ingested.filter((id) => getWorkEmbeddingStatus(id) !== "ready");
     if (failedIds.length > 0) {
