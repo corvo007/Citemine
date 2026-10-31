@@ -386,5 +386,5 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
   - 一篇的页码字段带换行，会打断 RIS 的单行字段；所有 RIS 字段收成一行。
   - PubMed 标题末尾的句号去掉（参考文献管理器自己导入时也会去）。
 - 结果：40 篇抽样 RIS 全部字段一致；BibTeX 剩余差异都是 Better BibTeX 的导入行为：标题与会议名转句首大写（Zotero 推荐的存法，`{{…}}` 也挡不住）、期刊缩写展开、`\textsubscript` 还原成下标字符。菜单里 RIS 标给 Zotero / EndNote / Mendeley，BibTeX 标给 LaTeX。
-- 发现（未改，已记入 CLAUDE.md）：标题里的转义 HTML 是入库端的问题，应用内和 Word 导出里也原样显示，应在入库时解码并回填存量。
+- 发现（未改，已记入 CLAUDE.md）：标题里的转义 HTML 是入库端的问题，应用内和 Word 导出里也原样显示，应在入库时解码并回填存量。10-31 已在入库端修复并备好回填脚本，见 `2026-10-25-follow-up-questions.md`「标题转义 HTML 入库修复」；此后库内标题不再带标签，上面 BibTeX 的 `\textit` 转换只对冻结快照起作用。
 

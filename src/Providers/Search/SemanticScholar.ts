@@ -7,6 +7,7 @@ import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { plainMetadataText } from "@/Lib/MetadataText";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./types";
 
@@ -393,7 +394,7 @@ export async function getS2Recommendations(
 export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
   const arxivId = p.externalIds?.ArXiv ?? null;
   const doi = p.externalIds?.DOI ?? (arxivId != null ? `10.48550/arXiv.${arxivId}` : null);
-  const journal = p.journal?.name ?? null;
+  const journal = p.journal?.name == null ? null : plainMetadataText(p.journal.name);
   const landingPageUrl =
     arxivId != null ? `https://ar5iv.labs.arxiv.org/html/${arxivId}` : doi != null ? `https://doi.org/${doi}` : null;
   const pdfUrl =
@@ -403,7 +404,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
   const primaryField = p.s2FieldsOfStudy?.find((f) => f.source === "s2-fos-model")?.category ?? null;
   return {
     doi,
-    title: p.title,
+    title: plainMetadataText(p.title),
     authors: p.authors.map((a) => a.name),
     year: p.year,
     citationCount: p.citationCount,

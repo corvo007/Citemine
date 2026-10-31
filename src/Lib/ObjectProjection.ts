@@ -2,7 +2,8 @@ import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 import { isExtractionPlaceholder, isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
 import { htmlTableToMarkdown } from "@/Lib/HtmlTable";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
-import { cleanAbstractText, cleanEvidenceRegion } from "@/Lib/TextCleaning";
+import { plainMetadataText } from "@/Lib/MetadataText";
+import { cleanEvidenceRegion } from "@/Lib/TextCleaning";
 
 const MAX_REGION_CHARS = 3000;
 
@@ -150,7 +151,8 @@ function filterNoise(regions: ContentRegion[]): ContentRegion[] {
 export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
   // Every ingestion source passes here. Clean before splitting so signed URLs cannot consume chunk budgets.
   const processed = filterNoise(splitOversizedRegions(regions.map(cleanEvidenceRegion)));
-  title = cleanAbstractText(title) ?? undefined;
+  // The header title is cleaned like the stored work title, so readers can strip it by that title.
+  title = title == null ? undefined : plainMetadataText(title);
   return processed.map((r, i) =>
     projectSingleRegion({ ...r, pageNum: i + 1 }, title, r.sourcePage === undefined ? r.pageNum : r.sourcePage),
   );

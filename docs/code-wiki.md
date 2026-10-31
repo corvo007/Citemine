@@ -100,7 +100,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 - `Lib/Pipeline/`（1,553 行）：`PipelineContext`（SSE / 计时 / abort）、`TaskRegistry`（后台任务，SSE 只是观察者）、`Tracer`（`--trace` 时间线）、`PaperFunnel`（单篇论文溯源漏斗）、`ProgressReporter`、`SSE`
 - 72 个顶层文件（6,412 行），按主题：
   - HTTP 与重试：`HttpClient`（impit 单例）、`Retry`、`Semaphore`、`BoundedQueue`、`RaceFirstSuccess`、`UrlValidation`
-  - 文本与 HTML：`TextCleaning`、`ArticleHtmlCleaning`、`HtmlParser`、`HtmlTable`、`LinkedTables`、`EmbeddedTables`、`ChunkFilter`、`BodyPresence`、`CjkTypography`
+  - 文本与 HTML：`TextCleaning`、`MetadataText`（标题 / 期刊 / 作者名去转义与行内标记，入库各路径与指纹共用）、`HtmlEntities`、`ArticleHtmlCleaning`、`HtmlParser`、`HtmlTable`、`LinkedTables`、`EmbeddedTables`、`ChunkFilter`、`BodyPresence`、`CjkTypography`
   - 标识：`DoiIdentity` / `DoiQuality` / `DoiPrefix` / `DoiResolver`、`WorkIdentity`、`LocalPdfIdentity`
   - 检索辅助：`ObjectProjection`（大段落 / 表格切分）、`EvidenceViewPolicy`、`EvidenceDedup`、`LexicalConcepts`、`RerankerScores`、`EmbeddingIdentity`
   - 基础设施：`Logger`、`ApiError`、`Result`、`Validator`、`DefaultSettings`、`ModelCapabilities`、`ProviderRegistry`、`Paths`

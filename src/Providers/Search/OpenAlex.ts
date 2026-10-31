@@ -4,6 +4,7 @@ import { withRetry } from "@/Lib/Retry";
 import { ProviderError } from "@/Lib/ApiError";
 import { openAlexFetch } from "./OpenAlexClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { plainMetadataText } from "@/Lib/MetadataText";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
@@ -177,7 +178,7 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (p.open_access.oa_url ?? null);
   return {
     doi,
-    title: p.title,
+    title: plainMetadataText(p.title),
     authors: p.authorships.map((a) => a.author.display_name),
     year: p.publication_year,
     citationCount: p.cited_by_count,

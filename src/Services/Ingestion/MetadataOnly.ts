@@ -6,6 +6,7 @@ import type { BodyAssessment } from "@/Lib/BodyPresence";
 import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { plainMetadataText } from "@/Lib/MetadataText";
 import { NotFoundError } from "@/Lib/ApiError";
 
 function findStoredWork(input: IngestionInput) {
@@ -57,7 +58,9 @@ export function retainAbstractOnly(
     fileLocation: contentHash != null ? input.pdfPath : (stored?.fileLocation ?? input.pdfPath),
     sourceMode: input.sourceMode,
     contentHash: contentHash ?? stored?.contentHash ?? null,
-    title: metadata?.title ?? (assessment.title.length > 0 ? assessment.title : (stored?.title ?? "Untitled")),
+    title: plainMetadataText(
+      metadata?.title ?? (assessment.title.length > 0 ? assessment.title : (stored?.title ?? "Untitled")),
+    ),
     abstract: cleanAbstractText(
       metadata?.abstract ?? (assessment.abstract.length > 0 ? assessment.abstract : stored?.abstract),
     ),

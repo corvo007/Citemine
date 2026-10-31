@@ -3,6 +3,7 @@ import { works, evidenceObjects, retrievalViews, libraryWorks, journalQualityCac
 import { eq } from "drizzle-orm";
 import { generateId } from "@/Lib/IdGenerator";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { plainMetadataText } from "@/Lib/MetadataText";
 import type { PendingEmbedding, ProjectedObject } from "@/Types/Retrieval";
 
 type SqliteTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -32,7 +33,7 @@ export function writeProjectedToSqlite(
       contentHash: workRow.contentHash,
       embeddingStatus: "pending",
       fulltextSource: /^https?:/.test(workRow.fileLocation) ? "html_api" : "pdf_ocr",
-      title: workRow.title,
+      title: workRow.title == null ? null : plainMetadataText(workRow.title),
       doi: workRow.doi,
       authors: workRow.authors !== undefined ? JSON.stringify(workRow.authors) : null,
       year: workRow.year,
