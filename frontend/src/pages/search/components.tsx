@@ -10,6 +10,8 @@ import type { EvidenceEvent } from "@/stores/queryStore";
 import type { FindSegment } from "@/features/find/context";
 import type { TFunction } from "i18next";
 import type { SearchMode } from "@/types/api";
+import { missingConcepts, type ConceptGroups } from "./concepts";
+import { ConceptText, RationaleBlock } from "./evidence-rationale";
 
 export type QuickSearchMode = Exclude<SearchMode, "deep_research">;
 
@@ -57,11 +59,15 @@ export function Stepper({
   done: boolean;
   /** Cancelled or errored: the run stopped early, so don't paint every step as completed. */
   interrupted?: boolean;
-  /** A list-only search has no answer step. */
+  /** A list-only search explains its passages instead of answering. */
   listOnly?: boolean;
 }) {
   const { t } = useTranslation();
-  const steps = listOnly ? STEPS[mode].filter((step) => step.key !== "answering") : STEPS[mode];
+  const steps = listOnly
+    ? STEPS[mode].map((step) =>
+        step.key === "answering" ? { key: "explaining", labelKey: "searchStep.explaining" } : step,
+      )
+    : STEPS[mode];
   const currentIndex = steps.findIndex((step) => step.key === statusStep);
   return (
     <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1.5">
@@ -120,14 +126,19 @@ export function EvidenceCard({
   item,
   highlighted,
   onOpen,
+  concepts = [],
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
   onOpen: () => void;
+  /** A list-only run's retrieval concepts, marked in the preview; empty for other runs. */
+  concepts?: ConceptGroups;
 }) {
   const { t } = useTranslation();
   const chip = paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`);
   const { copied, error: copyError, copy } = useCopy();
+  const missing = missingConcepts(`${item.docTitle ?? ""}\n${item.sourceText ?? item.summary}`, concepts);
+  const unrelated = item.rationale?.relevance === "none";
   return (
     <article
       id={`evidence-${item.contextId}`}
@@ -142,6 +153,7 @@ export function EvidenceCard({
         highlighted
           ? "border-accent shadow-card ring-2 ring-accent-soft"
           : "border-line hover:border-line-strong hover:shadow-card",
+        unrelated && !highlighted && "opacity-60 hover:opacity-100",
       )}
     >
       <div className="flex min-w-0 items-center gap-1.5">
@@ -154,6 +166,7 @@ export function EvidenceCard({
           <ObjectTypeBadge objectType={item.objectType} />
           <ExtractionBadge issue={item.extractionIssue} />
           {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
+          {unrelated && <Badge tone="neutral">{t("search.likelyUnrelated")}</Badge>}
         </span>
         {item.preliminary === true ? (
           <Badge tone="warn" className="ml-auto">
@@ -180,8 +193,12 @@ export function EvidenceCard({
         {item.docJournal ?? t("search.journalUnknown")}
       </div>
       <p data-find-key={`${item.contextId}/preview`} className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-2">
-        {previewText(item.summary, item.objectType)}
+        <ConceptText text={previewText(item.summary, item.objectType)} concepts={concepts} />
       </p>
+      {missing.length > 0 && (
+        <p className="mt-1 text-[11px] text-faint">{t("search.conceptsMissing", { concepts: missing.join(" · ") })}</p>
+      )}
+      {item.rationale != null && <RationaleBlock rationale={item.rationale} />}
       <div className="mt-2 flex items-center gap-3 text-[11px] text-faint">
         <button
           type="button"

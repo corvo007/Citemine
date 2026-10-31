@@ -20,6 +20,8 @@ export function buildQueryReplay(
   const result = getQueryWithContexts(queryId);
   if (result != null) {
     if (result.title != null) write("title", { queryId, title: result.title, replay: true });
+    if (result.concepts != null) write("evidence_concepts", { concepts: result.concepts, replay: true });
+    if (result.aspects != null) write("evidence_aspects", { aspects: result.aspects, replay: true });
     for (const ctx of result.contexts) {
       write("evidence", {
         contextId: ctx.id,
@@ -47,6 +49,7 @@ export function buildQueryReplay(
         fulltextSource: ctx.fulltextSource,
         externalUrl: ctx.externalUrl,
         media: ctx.media,
+        rationale: ctx.rationale,
         replay: true,
       });
     }

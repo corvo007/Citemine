@@ -12,6 +12,7 @@ import {
 } from "@/Services/Query/QueryRepository";
 import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
+import { startRunRationale } from "@/Services/Query/EvidenceRationale";
 import {
   localRetrieval,
   ftsSearch,
@@ -117,6 +118,12 @@ export async function executeQuery(
         insertQueryFilters(queryId, filters);
       }
 
+      // List-only: why each passage bears on the question; the question's aspects arrive beside retrieval.
+      const rationale =
+        listOnly === true
+          ? startRunRationale({ queryId, question, config: settings.llm.summarizer, write, signal })
+          : null;
+
       // ① Planning + Early Retrieval (overlapped)
       // Start FTS+ANN with original question immediately while LLM generates rewrites
       ctx.checkAbort();
@@ -181,6 +188,7 @@ export async function executeQuery(
       });
       planSpan.end();
       progress.timings = ctx.getTimings();
+      rationale?.useConcepts(localConceptGroups(plan));
 
       // Merge user-specified filters with planner-suggested filters (stricter wins)
       const mergedFilters = mergeFilters(filters, plan.suggestedFilters);
@@ -557,6 +565,11 @@ export async function executeQuery(
             entries: ctx.funnel.list(),
           },
         });
+      }
+
+      if (rationale != null) {
+        progress.step = "explaining";
+        await rationale.explain(ctx, topK.length + worthyFallbacks.length);
       }
 
       // ⑥ Answer generation (streaming) — skip in list-only mode

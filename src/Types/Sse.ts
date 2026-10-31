@@ -5,6 +5,10 @@ export const sseEventTypeSchema = z.enum([
   "query_snapshot", // Atomic persisted state on opt-in reconnects; live events follow normally.
   "title", // The run's generated name
   "evidence",
+  // List-only quick search: what its passages are checked against, and why each bears on the question
+  "evidence_concepts",
+  "evidence_aspects",
+  "evidence_rationale",
   "answer_delta",
   "answer",
   "error",

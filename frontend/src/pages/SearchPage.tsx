@@ -44,8 +44,9 @@ export function SearchPage() {
   const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: DrawerSetter }>();
   const demo = isDemoMode();
-  const { queryId, title, statusStep, statusDetail: statusMessage, evidence, answer, done, cancelled, error, reset, applyEvent } =
+  const { queryId, title, statusStep, statusDetail: statusMessage, evidence, answer, done, cancelled, error } =
     useQueryStore();
+  const { concepts, aspects, reset, applyEvent } = useQueryStore();
   const statusDetail = messageText(statusMessage);
   const { applyReplay, connectionError, connectionRetryable, failConnection } = useQueryStore();
   const libraries = useLibraryStore((state) => state.libraries);
@@ -409,6 +410,8 @@ export function SearchPage() {
   const evidencePanel = (
     <EvidencePanel
       main={evidenceMain}
+      concepts={concepts}
+      aspects={aspects}
       focusRequest={focusRequest}
       evidence={sortedEvidence}
       followUpFromRank={lastRunRank}

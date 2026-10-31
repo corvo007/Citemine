@@ -94,6 +94,7 @@ describe("SearchPage list-only search", () => {
     expect(within(panel).getByRole("button", { name: /重新搜索|Search again/ })).toBeInTheDocument();
     expect(screen.queryByText(/没有生成回答|No answer was generated/)).not.toBeInTheDocument();
     expect(screen.queryByText(/^(回答|Answer)$/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^(相关性|Relevance)$/)).toBeInTheDocument();
   });
 });
 

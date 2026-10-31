@@ -230,11 +230,18 @@ function createTables(): void {
       strategy TEXT,
       extraction_issue TEXT,
       section TEXT,
+      rationale TEXT,
       PRIMARY KEY (query_id, id)
     )
   `);
   sqlite.exec("CREATE INDEX IF NOT EXISTS idx_contexts_query_rank ON contexts(query_id, rank)");
   // Additive columns for existing DBs
+  const contextColumns = new Set(
+    z
+      .array(z.object({ name: z.string() }))
+      .parse(sqlite.prepare("PRAGMA table_info(contexts)").all())
+      .map((c) => c.name),
+  );
   for (const col of [
     "work_id TEXT",
     "page_num INTEGER",
@@ -243,12 +250,9 @@ function createTables(): void {
     "strategy TEXT",
     "extraction_issue TEXT",
     "section TEXT",
+    "rationale TEXT",
   ]) {
-    try {
-      sqlite.exec(`ALTER TABLE contexts ADD COLUMN ${col}`);
-    } catch {
-      /* already exists */
-    }
+    if (!contextColumns.has(col.split(" ")[0] ?? "")) sqlite.exec(`ALTER TABLE contexts ADD COLUMN ${col}`);
   }
 
   sqlite.exec(`

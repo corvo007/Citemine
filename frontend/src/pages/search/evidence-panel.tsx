@@ -1,11 +1,12 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
-import { Segmented, cn } from "@/components/ui";
+import { Badge, Segmented, cn } from "@/components/ui";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { useFindReveal, useFindSurface } from "@/features/find/context";
 import { scrollRowIntoView } from "@/features/find/virtual";
 import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./components";
+import type { ConceptGroups } from "./concepts";
 
 export type EvidenceFilter = "all" | "fulltext" | "structured";
 
@@ -24,6 +25,8 @@ export function EvidencePanel({
   actions,
   focusRequest,
   main = false,
+  concepts = [],
+  aspects = [],
 }: {
   /** Every passage on the page, sorted by rank. */
   evidence: EvidenceEvent[];
@@ -39,6 +42,10 @@ export function EvidencePanel({
   focusRequest?: { contextId: string } | null;
   /** A list-only search: the evidence is the page's main content, not a column beside an answer. */
   main?: boolean;
+  /** A list-only run's retrieval concepts, marked in each card. */
+  concepts?: ConceptGroups;
+  /** A list-only run's question aspects, which the cards' explanations name. */
+  aspects?: string[];
 }) {
   const { t } = useTranslation();
   const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
@@ -99,6 +106,16 @@ export function EvidencePanel({
         )}
         {actions}
       </div>
+      {aspects.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-1.5 text-[11px] text-muted">
+          <span className="mr-0.5">{t("search.questionAspects")}</span>
+          {aspects.map((aspect) => (
+            <Badge key={aspect} tone="outline">
+              {aspect}
+            </Badge>
+          ))}
+        </div>
+      )}
       <div className="min-h-0 flex-1 p-3">
         {running && evidence.length === 0 && <EvidenceSkeleton />}
         {visible.length > 0 && (
@@ -114,7 +131,12 @@ export function EvidencePanel({
                     {t("followUp.foundEvidence")}
                   </div>
                 )}
-                <EvidenceRow item={item} highlighted={highlighted(item.contextId)} onOpen={onOpen} />
+                <EvidenceRow
+                  item={item}
+                  highlighted={highlighted(item.contextId)}
+                  onOpen={onOpen}
+                  concepts={concepts}
+                />
               </div>
             )}
           />
@@ -132,12 +154,14 @@ const EvidenceRow = memo(function EvidenceRow({
   item,
   highlighted,
   onOpen,
+  concepts,
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
   onOpen: (item: EvidenceEvent) => void;
+  concepts: ConceptGroups;
 }) {
-  return <EvidenceCard item={item} highlighted={highlighted} onOpen={() => onOpen(item)} />;
+  return <EvidenceCard item={item} highlighted={highlighted} onOpen={() => onOpen(item)} concepts={concepts} />;
 });
 
 function matchesFilter(item: EvidenceEvent, filter: EvidenceFilter): boolean {

@@ -18,6 +18,7 @@ export const progressCodeSchema = z.enum([
   "reranking",
   "evidence",
   "answering",
+  "explaining",
   "provider_results",
   "provider_failed",
   "fulltext_extracting",
@@ -52,6 +53,8 @@ export const progressCodeSchema = z.enum([
   "ocr_all_failed",
   "ocr_fallback",
   "ocr_provider_failed",
+  "evidence_rationale_unavailable",
+  "evidence_rationale_failed",
   // Zotero import / sync / export
   "zotero_items",
   "zotero_changes",

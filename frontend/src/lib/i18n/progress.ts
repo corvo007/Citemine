@@ -9,6 +9,9 @@ export const progressStrings = {
     reranking: "重排 {{count}} 条候选",
     evidence: "整理证据",
     answering: "生成回答",
+    explaining: "说明 {{count}} 条证据为什么相关",
+    evidenceRationaleUnavailable: "未设置总结模型，证据不附相关性说明（设置 → 模型角色）",
+    evidenceRationaleFailed: "{{count}} 条证据未能说明相关性：{{error}}",
     providerResults: "新增 {{count}} 篇",
     providerFailed: "检索失败：{{error}}",
     fulltextExtracting: "从全文提取内容",
@@ -101,5 +104,8 @@ export const progressStrings = {
     zoteroExported: "Created a Zotero item",
     zoteroMatched: "Already in Zotero; linked to that item",
     zoteroExportFailed: "Could not write to Zotero: {{error}}",
+    explaining: "Explaining why {{count}} passages are relevant",
+    evidenceRationaleUnavailable: "No summarizer model is set, so passages come without explanations (Settings → Model roles)",
+    evidenceRationaleFailed: "Could not explain {{count}} passages: {{error}}",
   },
 } as const;

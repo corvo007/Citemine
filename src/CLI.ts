@@ -27,6 +27,7 @@ import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
 import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
 import { zoteroConfigSchema, zoteroImportResultSchema, zoteroSyncResultSchema } from "@/Types/Zotero";
+import { evidenceRationaleEventSchema } from "@/Types/EvidenceRationale";
 
 // ─── ANSI colors ───
 
@@ -501,6 +502,15 @@ program
             if (d.summary != null) {
               const body = d.summary.includes("> ") ? d.summary.slice(d.summary.lastIndexOf("> ") + 2) : d.summary;
               out(`    ${D}${body.replaceAll("\n", "\n    ")}${X}`);
+            }
+          },
+          // --list: the span each explained passage was kept for, under its context id.
+          evidence_rationale: (data) => {
+            for (const { contextId, rationale } of evidenceRationaleEventSchema.parse(data).items) {
+              if (rationale.quote == null) continue;
+              const aspects = rationale.aspects.length > 0 ? `${rationale.aspects.join(" · ")}: ` : "";
+              const header = rationale.quoteHeader != null ? `${rationale.quoteHeader} ` : "";
+              out(`  ${D}[${contextId}]${X} ${aspects}${header}${rationale.quote.replaceAll("\n", " ")}`);
             }
           },
           answer_delta: (data) => {

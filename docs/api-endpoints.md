@@ -34,7 +34,7 @@ POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快�
 API 端点模式：
 
 ```
-POST /api/queries              → 创建查询 + 返回 SSE 观察流
+POST /api/queries              → 创建查询 + 返回 SSE 观察流（listOnly 时不生成回答，改发 evidence_concepts / evidence_aspects / evidence_rationale）
 GET  /api/queries/:id/stream   → 重连到运行中的查询
 POST /api/queries/:id/cancel   → 显式取消
 POST /api/queries/:id/regenerate → 快搜原地重跑（同一问题、模式与范围），清除原证据、回答与追问（SSE）

@@ -158,6 +158,10 @@ export const queries = sqliteTable(
       .default("library"),
     /** A quick search that returned its evidence without generating an answer. */
     listOnly: integer("list_only", { mode: "boolean" }).notNull().default(false),
+    /** List-only: JSON EvidenceConcepts, the planner's retrieval concepts the passages are checked against. */
+    concepts: text("concepts"),
+    /** List-only: JSON question aspects the passages' rationales name. */
+    aspects: text("aspects"),
     answer: text("answer"),
     rawAnswer: text("raw_answer"),
     references: text("references"), // JSON
@@ -222,6 +226,8 @@ export const contexts = sqliteTable(
     /** JSON ExtractionIssue when the source region was kept despite an extraction problem */
     extractionIssue: text("extraction_issue"),
     section: text("section"),
+    /** List-only: JSON EvidenceRationale, why the passage bears on the question. */
+    rationale: text("rationale"),
   },
   (table) => [
     primaryKey({ columns: [table.queryId, table.id] }),

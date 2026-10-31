@@ -4,6 +4,11 @@ import type { UiMessage } from "@/lib/i18n/message";
 import { progressDetailMessage, statusDetailMessage } from "@/lib/progress";
 import { asRecord } from "@/lib/records";
 import type { SseEvidenceEvent } from "@/types/api";
+import {
+  evidenceConceptsSchema,
+  evidenceRationaleEventSchema,
+  questionAspectsSchema,
+} from "../../../src/Types/EvidenceRationale";
 
 export type EvidenceEvent = SseEvidenceEvent & { replay?: boolean; [key: string]: unknown };
 
@@ -14,6 +19,10 @@ export interface QueryRunState {
   statusStep: string;
   statusDetail: UiMessage;
   evidence: EvidenceEvent[];
+  /** List-only: the retrieval concepts marked in each passage. */
+  concepts: string[][];
+  /** List-only: the question's aspects, which passages' rationales name. */
+  aspects: string[];
   answer: string;
   done: boolean;
   cancelled: boolean;
@@ -31,6 +40,8 @@ export const initialQueryRunState: QueryRunState = {
   statusStep: "idle",
   statusDetail: "",
   evidence: [],
+  concepts: [],
+  aspects: [],
   answer: "",
   done: false,
   cancelled: false,
@@ -74,6 +85,25 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
       return { ...state, title: readTitle(data) ?? state.title };
     case "evidence":
       return { ...state, evidence: upsertEvidence(state.evidence, data as unknown as EvidenceEvent) };
+    case "evidence_concepts": {
+      const concepts = evidenceConceptsSchema.safeParse(data.concepts);
+      return { ...state, concepts: concepts.success ? concepts.data : state.concepts };
+    }
+    case "evidence_aspects": {
+      const aspects = questionAspectsSchema.safeParse(data.aspects);
+      return { ...state, aspects: aspects.success ? aspects.data : state.aspects };
+    }
+    case "evidence_rationale": {
+      const batch = evidenceRationaleEventSchema.safeParse(data);
+      const byContext = new Map(batch.success ? batch.data.items.map((entry) => [entry.contextId, entry.rationale]) : []);
+      return {
+        ...state,
+        evidence: state.evidence.map((item) => {
+          const rationale = byContext.get(item.contextId);
+          return rationale != null ? { ...item, rationale } : item;
+        }),
+      };
+    }
     case "answer_delta":
       return {
         ...state,

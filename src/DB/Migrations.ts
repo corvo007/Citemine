@@ -20,6 +20,8 @@ export const QUERIES_DDL = `
     library_id TEXT REFERENCES libraries(id) ON DELETE SET NULL,
     library_scope TEXT NOT NULL DEFAULT 'library',
     list_only INTEGER NOT NULL DEFAULT 0,
+    concepts TEXT,
+    aspects TEXT,
     status TEXT NOT NULL DEFAULT 'queued',
     answer TEXT,
     raw_answer TEXT,
@@ -50,6 +52,8 @@ const QUERY_COLUMNS = [
   "library_id",
   "library_scope",
   "list_only",
+  "concepts",
+  "aspects",
   "status",
   "answer",
   "raw_answer",
@@ -124,6 +128,10 @@ export function addQueryColumns(): void {
   const present = new Set(tableInfo("queries").map((column) => column.name));
   // A list-only search (evidence without a generated answer) keeps that mode for replays and reruns.
   if (!present.has("list_only")) sqlite.exec("ALTER TABLE queries ADD COLUMN list_only INTEGER NOT NULL DEFAULT 0");
+  // What a list-only search's passages are checked against: retrieval concepts and question aspects (JSON).
+  for (const name of ["concepts", "aspects"]) {
+    if (!present.has(name)) sqlite.exec(`ALTER TABLE queries ADD COLUMN ${name} TEXT`);
+  }
 }
 
 /** The shared "current library" is gone (2026-10-31); nothing reads libraries.is_active any more. */

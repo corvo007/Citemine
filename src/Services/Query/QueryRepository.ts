@@ -4,7 +4,14 @@ import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
 import { extractionIssueSchema } from "@/Types/Retrieval";
-import { eq, desc, asc, inArray, sql } from "drizzle-orm";
+import {
+  evidenceConceptsSchema,
+  evidenceRationaleSchema,
+  questionAspectsSchema,
+  type EvidenceConcepts,
+  type EvidenceRationale,
+} from "@/Types/EvidenceRationale";
+import { and, eq, desc, asc, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
@@ -34,6 +41,54 @@ export function insertQueryFilters(queryId: string, filters: QueryFilters): void
 /** Name a run (the title generated from its question). */
 export function setQueryTitle(queryId: string, title: string): void {
   db.update(queries).set({ title }).where(eq(queries.id, queryId)).run();
+}
+
+/** A list-only search's retrieval concepts, what each passage is checked against without a model. */
+export function setQueryConcepts(queryId: string, concepts: EvidenceConcepts): void {
+  db.update(queries)
+    .set({ concepts: JSON.stringify(concepts) })
+    .where(eq(queries.id, queryId))
+    .run();
+}
+
+/** A list-only search's question aspects, the labels its passages' rationales name. */
+export function setQueryAspects(queryId: string, aspects: string[]): void {
+  db.update(queries)
+    .set({ aspects: JSON.stringify(aspects) })
+    .where(eq(queries.id, queryId))
+    .run();
+}
+
+/** The first `limit` passages of a run, in rank order, with what explaining them needs. */
+export function listPassagesToExplain(queryId: string, limit: number) {
+  return db
+    .select({
+      contextId: contexts.id,
+      title: contexts.docTitle,
+      sourceText: contexts.sourceText,
+      summary: contexts.summary,
+    })
+    .from(contexts)
+    .where(eq(contexts.queryId, queryId))
+    .orderBy(asc(contexts.rank))
+    .limit(limit)
+    .all()
+    .map((row) => ({ contextId: row.contextId, title: row.title, text: row.sourceText ?? row.summary }));
+}
+
+/** Save the rationales of one batch of a run's passages. */
+export function saveEvidenceRationales(
+  queryId: string,
+  items: ReadonlyArray<{ contextId: string; rationale: EvidenceRationale }>,
+): void {
+  db.transaction((tx) => {
+    for (const item of items) {
+      tx.update(contexts)
+        .set({ rationale: JSON.stringify(item.rationale) })
+        .where(and(eq(contexts.queryId, queryId), eq(contexts.id, item.contextId)))
+        .run();
+    }
+  });
 }
 
 /** Link a DR run to its own collection; its retrieval scope still spans every library. */
@@ -150,6 +205,8 @@ export function clearQueryResults(queryId: string): void {
         status: "queued",
         answer: null,
         rawAnswer: null,
+        concepts: null,
+        aspects: null,
         cost: null,
         duration: null,
         timings: null,
@@ -339,6 +396,8 @@ export function getQueryWithContexts(queryId: string) {
     timings: row.timings !== null ? timingsSchema.parse(JSON.parse(row.timings)) : null,
     references: row.references !== null ? jsonArraySchema.parse(JSON.parse(row.references)) : null,
     candidateTrace: row.candidateTrace !== null ? jsonArraySchema.parse(JSON.parse(row.candidateTrace)) : null,
+    concepts: row.concepts !== null ? evidenceConceptsSchema.parse(JSON.parse(row.concepts)) : null,
+    aspects: row.aspects !== null ? questionAspectsSchema.parse(JSON.parse(row.aspects)) : null,
     contexts: ctxRows.map((ctx) => {
       const work = ctx.workId != null ? workById.get(ctx.workId) : undefined;
       const paper = ctx.workId != null ? papers.get(ctx.workId) : undefined;
@@ -349,6 +408,7 @@ export function getQueryWithContexts(queryId: string) {
         docQuartile: paper?.quartile ?? null,
         extractionIssue:
           ctx.extractionIssue != null ? extractionIssueSchema.parse(JSON.parse(ctx.extractionIssue)) : null,
+        rationale: ctx.rationale != null ? evidenceRationaleSchema.parse(JSON.parse(ctx.rationale)) : null,
         pdfUrl: paper != null ? storedPdfUrl(paper.paperId, paper.hasLocalPdf) : null,
         fulltextSource: work?.fulltextSource ?? null,
         externalUrl:

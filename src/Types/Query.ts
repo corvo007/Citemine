@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { evidenceRationaleSchema } from "@/Types/EvidenceRationale";
 import {
   objectTypeSchema,
   viewTypeSchema,
@@ -189,6 +190,7 @@ export const queryStepSchema = z.enum([
   "reranking",
   "evidence",
   "answering",
+  "explaining",
   "reconnected",
 ]);
 export const reindexStepSchema = z.enum([
@@ -214,6 +216,7 @@ export const statusStepSchema = z.enum([
   "reranking",
   "evidence",
   "answering",
+  "explaining",
   "reconnected",
   // Reindex pipeline
   "prepare",
@@ -294,6 +297,8 @@ export const sseEvidenceEventSchema = z.object({
   media: z.array(sseMediaEntrySchema),
   /** Present when the source region was kept despite an extraction problem */
   extractionIssue: extractionIssueSchema.nullable().optional(),
+  /** List-only: why the passage bears on the question, once it has been explained */
+  rationale: evidenceRationaleSchema.nullable().optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 
