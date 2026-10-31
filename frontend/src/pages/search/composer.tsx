@@ -1,11 +1,30 @@
 import { useLayoutEffect, useMemo, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Database, FolderInput, Globe2, Layers3, Library, Search } from "lucide-react";
+import { Database, FolderInput, Globe2, Layers3, Library, ListChecks, MessageSquareText, Search } from "lucide-react";
 import { LibraryPicker } from "@/components/LibraryPicker";
 import { Button, Kbd, Segmented } from "@/components/ui";
 import { writePreferredLibraryId } from "@/lib/libraries";
 import type { LibrarySummary } from "@/types/api";
 import type { QuickSearchMode } from "./components";
+
+const LIST_ONLY_KEY = "citemine.quickSearch.listOnly";
+
+/** Whether new searches list evidence without generating an answer: the last choice made here. */
+export function readListOnlyPreference(): boolean {
+  try {
+    return localStorage.getItem(LIST_ONLY_KEY) === "1";
+  } catch {
+    return false; // private window or blocked storage: the default, generating an answer
+  }
+}
+
+function writeListOnlyPreference(listOnly: boolean): void {
+  try {
+    localStorage.setItem(LIST_ONLY_KEY, listOnly ? "1" : "0");
+  } catch {
+    /* private window or blocked storage: the choice just is not remembered */
+  }
+}
 
 /** The blank quick-search page's question box. Once a run starts, the page shows the run's header instead. */
 export function SearchComposer({
@@ -22,6 +41,8 @@ export function SearchComposer({
   ingestLibraryId,
   onIngestChange,
   needsIngestTarget,
+  listOnly,
+  onListOnlyChange,
   demo,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -37,6 +58,9 @@ export function SearchComposer({
   ingestLibraryId: string | null;
   onIngestChange: (id: string) => void;
   needsIngestTarget: boolean;
+  /** List the evidence without generating an answer. */
+  listOnly: boolean;
+  onListOnlyChange: (listOnly: boolean) => void;
   demo: boolean;
 }) {
   const { t } = useTranslation();
@@ -54,6 +78,13 @@ export function SearchComposer({
       { value: "local" as const, label: t("search.modeLocal"), icon: Database, title: t("search.modeLocalDesc") },
       { value: "hybrid" as const, label: t("search.modeHybrid"), icon: Layers3, title: t("search.modeHybridDesc") },
       { value: "online" as const, label: t("search.modeOnline"), icon: Globe2, title: t("search.modeOnlineDesc") },
+    ],
+    [t],
+  );
+  const outputOptions = useMemo(
+    () => [
+      { value: "answer" as const, label: t("search.withAnswer"), icon: MessageSquareText, title: t("search.withAnswerDesc") },
+      { value: "list" as const, label: t("search.listOnly"), icon: ListChecks, title: t("search.listOnlyDesc") },
     ],
     [t],
   );
@@ -87,6 +118,14 @@ export function SearchComposer({
       </div>
       <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-2">
         <Segmented value={searchMode} options={modeOptions} onChange={onSearchModeChange} />
+        <Segmented
+          value={listOnly ? "list" : "answer"}
+          options={outputOptions}
+          onChange={(value) => {
+            onListOnlyChange(value === "list");
+            writeListOnlyPreference(value === "list");
+          }}
+        />
         {!demo && (
           <LibraryPicker
             libraries={libraries}

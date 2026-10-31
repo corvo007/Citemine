@@ -622,7 +622,7 @@ check(
 
 console.log("\n=== 6. Query/event persistence and restore reuse all frozen domain snapshots ===");
 const persistenceQueryId = `phase2-fda-smoke-${Date.now()}`;
-insertQuery(persistenceQueryId, "Phase 2 FDA persistence smoke", "deep_research", "default");
+insertQuery(persistenceQueryId, "Phase 2 FDA persistence smoke", "deep_research", "default", "all", false);
 try {
   updateQueryAnswer(persistenceQueryId, assembly.text, assembly.references);
   insertDrEvent(persistenceQueryId, "dr_writing_facts", {

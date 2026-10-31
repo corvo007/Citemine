@@ -3,7 +3,13 @@ import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { settings, works, retrievalViews, libraries } from "@/DB/Schema";
 import { storedSettingsSchema } from "@/Types/Settings";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
-import { QUERIES_DDL, QUERIES_INDEXES, dropLibraryActiveFlag, migrateNullableQueryLibrary } from "@/DB/Migrations";
+import {
+  QUERIES_DDL,
+  QUERIES_INDEXES,
+  addQueryColumns,
+  dropLibraryActiveFlag,
+  migrateNullableQueryLibrary,
+} from "@/DB/Migrations";
 import { existsSync, unlinkSync } from "node:fs";
 import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
@@ -180,6 +186,7 @@ function createTables(): void {
   for (const statement of QUERIES_INDEXES) sqlite.exec(statement);
   // Older databases: library_id NOT NULL, library_scope and title added later; the rebuild settles both.
   migrateNullableQueryLibrary();
+  addQueryColumns();
 
   sqlite.exec(`
     CREATE TABLE IF NOT EXISTS query_filters (

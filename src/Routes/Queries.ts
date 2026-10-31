@@ -98,7 +98,8 @@ queriesRoute.post(
     for (const id of [body.libraryId, body.ingestLibraryId]) if (id != null) getLibrary(id);
     const libraryId = body.libraryId ?? (ingests ? (body.ingestLibraryId ?? null) : null);
     const scopeLibraryIds = scopeAll ? listLibraries().map((library) => library.id) : undefined;
-    insertQuery(queryId, body.question, body.searchMode, libraryId, scopeAll ? "all" : "library");
+    const listOnly = body.searchMode !== "deep_research" && body.listOnly;
+    insertQuery(queryId, body.question, body.searchMode, libraryId, scopeAll ? "all" : "library", listOnly);
 
     // Start the task in the background — it runs independently of this SSE connection
     startBackgroundTask(queryId, (write, signal) =>
@@ -115,7 +116,7 @@ queriesRoute.post(
             write,
             libraryId,
             signal,
-            body.listOnly,
+            listOnly,
             body.fresh,
             scopeLibraryIds,
           );
@@ -364,7 +365,7 @@ queriesRoute.post(
           write,
           query.libraryId,
           signal,
-          false,
+          query.listOnly,
           false,
           scopeLibraryIds,
         );

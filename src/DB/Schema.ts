@@ -152,6 +152,8 @@ export const queries = sqliteTable(
     libraryScope: text("library_scope", { enum: ["library", "all"] })
       .notNull()
       .default("library"),
+    /** A quick search that returned its evidence without generating an answer. */
+    listOnly: integer("list_only", { mode: "boolean" }).notNull().default(false),
     answer: text("answer"),
     rawAnswer: text("raw_answer"),
     references: text("references"), // JSON

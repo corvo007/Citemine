@@ -50,18 +50,22 @@ export function Stepper({
   statusStep,
   done,
   interrupted = false,
+  listOnly = false,
 }: {
   mode: QuickSearchMode;
   statusStep: string;
   done: boolean;
   /** Cancelled or errored: the run stopped early, so don't paint every step as completed. */
   interrupted?: boolean;
+  /** A list-only search has no answer step. */
+  listOnly?: boolean;
 }) {
   const { t } = useTranslation();
-  const currentIndex = STEPS[mode].findIndex((step) => step.key === statusStep);
+  const steps = listOnly ? STEPS[mode].filter((step) => step.key !== "answering") : STEPS[mode];
+  const currentIndex = steps.findIndex((step) => step.key === statusStep);
   return (
     <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1.5">
-      {STEPS[mode].map((step, index) => {
+      {steps.map((step, index) => {
         const active = !done && index === currentIndex;
         // On a clean finish `done` marks every step complete. On an interrupted run we only know the
         // steps strictly before where it stopped actually finished — never claim the whole pipeline.

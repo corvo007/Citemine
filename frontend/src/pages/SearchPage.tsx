@@ -14,12 +14,9 @@ import { useLibraryStore } from "@/stores/libraryStore";
 import { defaultTargetLibrary, libraryLabel } from "@/lib/libraries";
 import type { QueryRequest } from "@/types/api";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
-import { Markdown } from "@/components/Markdown";
-import { Badge, Button } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/features/export/document";
-import { copyExportDocument } from "@/features/export/clipboard";
-import { CopyButton } from "@/features/export/CopyButton";
 import { stripLeadingTitle } from "@/lib/outline";
 import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
 import { IdleState, modeLabelKey, type QuickSearchMode } from "./search/components";
@@ -27,9 +24,9 @@ import { RunEndNotice, RunStatusPanel, formatElapsed } from "./search/run-status
 import { SearchRunHeader } from "./search/run-header";
 import { buildSearchExport } from "./search/export";
 import { CitationExportMenu } from "@/features/export/CitationExportMenu";
-import { SearchComposer } from "./search/composer";
+import { SearchComposer, readListOnlyPreference } from "./search/composer";
+import { AnswerView } from "./search/answer-view";
 import { EvidencePanel, type EvidenceFilter } from "./search/evidence-panel";
-import { FollowUpThread, RegenerateButton } from "./followup/FollowUpThread";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./followup/composer";
 import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
@@ -64,6 +61,8 @@ export function SearchPage() {
   }, [ingestLibraryId, libraries]);
   const [question, setQuestion] = useState(demo ? DEFAULT_QUESTION : "");
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
+  // A run's own mode once it exists (restored with it); a new search's from the composer.
+  const [listOnly, setListOnly] = useState(readListOnlyPreference);
   const needsIngestTarget = searchMode !== "local" && scopeLibraryId == null;
   const ingestTarget = scopeLibraryId ?? ingestLibraryId;
   const [statusLines, setStatusLines] = useState<UiMessage[]>([]);
@@ -193,8 +192,9 @@ export function SearchPage() {
     reset();
     resetView();
     setQuestion(demo ? DEFAULT_QUESTION : "");
-    // A replay restored its own scope; a new draft searches every library again.
+    // A replay restored its own scope and mode; a new draft searches every library again.
     setScopeLibraryId(null);
+    setListOnly(readListOnlyPreference());
     startedAtRef.current = null;
     setElapsedMs(null);
   }, [demo, reset, resetView, routeQueryId, stopStream]);
@@ -225,6 +225,7 @@ export function SearchPage() {
           setScopeLibraryId(null);
           if (query.searchMode !== "local") setIngestLibraryId(query.libraryId);
         }
+        setListOnly(query.listOnly);
         if (typeof query.duration === "number" && Number.isFinite(query.duration)) setElapsedMs(query.duration * 1000);
       })
       .catch(() => undefined);
@@ -286,14 +287,14 @@ export function SearchPage() {
     setElapsedMs(0);
 
     if (demo) {
-      runDemoSearch(trimmed, searchMode, handleStreamEvent, demoTimers.current);
+      runDemoSearch(trimmed, searchMode, handleStreamEvent, demoTimers.current, listOnly);
       return;
     }
 
     const body: QueryRequest = {
       question: trimmed,
       searchMode,
-      listOnly: false,
+      listOnly,
       fresh: false,
       libraryId: scopeLibraryId,
       ingestLibraryId: needsIngestTarget && ingestLibraryId != null ? ingestLibraryId : undefined,
@@ -307,6 +308,7 @@ export function SearchPage() {
     handleStreamEvent,
     ingestLibraryId,
     isRunning,
+    listOnly,
     needsIngestTarget,
     question,
     reset,
@@ -402,10 +404,45 @@ export function SearchPage() {
       followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
     });
 
+  // A list-only run's evidence is its main content, so it moves out of the column beside the answer.
+  const evidenceMain = hasRun && listOnly && evidence.length > 0;
+  const evidencePanel = (
+    <EvidencePanel
+      main={evidenceMain}
+      focusRequest={focusRequest}
+      evidence={sortedEvidence}
+      followUpFromRank={lastRunRank}
+      filter={filter}
+      onFilterChange={setFilter}
+      running={isRunning}
+      highlighted={(contextId) => highlightCtx === contextId || focusCtx === contextId}
+      onOpen={openEvidence}
+      actions={
+        done && evidenceMain ? (
+          <>
+            <Button size="xs" variant="ghost" icon={RefreshCw} onClick={regenerateAnswer}>
+              {t("search.rerun")}
+            </Button>
+            <Button size="xs" variant="ghost" icon={FlaskConical} onClick={() => navigate("/dr", { state: { question } })}>
+              {t("search.toDeepResearch")}
+            </Button>
+            <CitationExportMenu name={runName} collect={() => citedPapers(sortedEvidence)} />
+          </>
+        ) : done && !noEvidence && answerBody.length > 0 ? (
+          <CitationExportMenu name={runName} collect={() => citedPapers(buildExport().doc.references)} />
+        ) : null
+      }
+    />
+  );
+
   return (
     <div
       data-testid="search-workspace"
-      className="grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-surface md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
+      className={
+        hasRun && listOnly
+          ? "flex h-full min-w-0 flex-col bg-surface"
+          : "grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-surface md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
+      }
     >
       <section className="flex min-h-0 min-w-0 flex-col">
         {hasRun && (
@@ -448,6 +485,8 @@ export function SearchPage() {
               ingestLibraryId={ingestLibraryId}
               onIngestChange={setIngestLibraryId}
               needsIngestTarget={needsIngestTarget}
+              listOnly={listOnly}
+              onListOnlyChange={setListOnly}
               demo={demo}
             />
           )}
@@ -461,74 +500,33 @@ export function SearchPage() {
               elapsed={elapsedMs != null && startedAtRef.current != null ? formatElapsed(elapsedMs) : null}
               statusDetail={statusDetail}
               statusLines={statusLines}
-              error={error ?? (answer.length > 0 ? connectionError : null)}
+              error={error ?? (answer.length > 0 || evidenceMain ? connectionError : null)}
+              listOnly={listOnly}
             />
           )}
 
-          {/* The answer scrolls on its own so the evidence panel beside it stays put. */}
-          <article ref={articleRef} className="min-h-0 flex-1 overflow-y-auto py-6">
-            {answer.length > 0 && !noEvidence ? (
-              <div className="max-w-[72ch]">
-                <header className="mb-5 border-b border-line pb-4">
-                  <h1 className="whitespace-pre-line font-serif text-xl font-semibold leading-snug tracking-tight text-ink">
-                    {runName}
-                  </h1>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                    <Badge tone="neutral">{modeLabel}</Badge>
-                    <span>{t("search.evidenceSummary", { chunks: evidence.length, papers: paperCount })}</span>
-                    {done && !isRunning && elapsedMs != null && <span>· {formatElapsed(elapsedMs)}</span>}
-                  </div>
-                </header>
-                {cancelled && (
-                  <div className="mb-4 rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
-                    {t("search.cancelledPartial")}
-                  </div>
-                )}
-                <Markdown content={answerBody} citations={citationContext} />
-                {isRunning && statusStep === "answering" && <span className="cursor-blink" />}
-                {done && !isRunning && (
-                  <div className="mt-3 flex flex-wrap items-center gap-1">
-                    {/* Keyed by run, so another run's answer does not show this one's copy result. */}
-                    <CopyButton
-                      key={queryId ?? ""}
-                      label={t("search.copyAnswer")}
-                      write={() =>
-                        copyExportDocument(answerDocument(answerBody), { references: t("search.references") })
-                      }
-                    />
-                    <RegenerateButton
-                      dropsTurns={followUps.turns.length}
-                      onRegenerate={regenerateAnswer}
-                      disabled={followUps.running}
-                    />
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      icon={FlaskConical}
-                      onClick={() => navigate("/dr", { state: { question } })}
-                    >
-                      {t("search.toDeepResearch")}
-                    </Button>
-                  </div>
-                )}
-                <FollowUpThread
-                  turns={followUps.turns}
-                  renderAnswer={(turn) => <Markdown content={turn.answer} citations={citationContext} />}
-                  copyDocument={(turn) => answerDocument(turn.answer)}
-                  onRegenerate={followUps.regenerate}
-                  busy={followUps.running}
-                  onDeepResearch={(turn) =>
-                    navigate("/dr", {
-                      state: { question: `${turn.question}\n\n${t("followUp.drContext", { question })}` },
-                    })
-                  }
-                />
-                {followUps.loadError != null && (
-                  <p className="mt-4 text-xs text-danger">
-                    {t("followUp.loadFailed", { message: messageText(followUps.loadError) })}
-                  </p>
-                )}
-              </div>
+          {evidenceMain && <div className="flex min-h-0 flex-1 flex-col pt-5">{evidencePanel}</div>}
+          {/* The answer scrolls on its own so the evidence panel beside it stays put; a list-only run has none. */}
+          <article ref={articleRef} className={evidenceMain ? "hidden" : "min-h-0 flex-1 overflow-y-auto py-6"}>
+            {evidenceMain ? null : answer.length > 0 && !noEvidence ? (
+              <AnswerView
+                question={question}
+                runName={runName}
+                modeLabel={modeLabel}
+                evidenceCount={evidence.length}
+                paperCount={paperCount}
+                elapsed={elapsedMs != null ? formatElapsed(elapsedMs) : null}
+                cancelled={cancelled}
+                answer={answerBody}
+                citations={citationContext}
+                streaming={isRunning && statusStep === "answering"}
+                finished={done && !isRunning}
+                runKey={queryId ?? ""}
+                answerDocument={answerDocument}
+                followUps={followUps}
+                onRegenerate={regenerateAnswer}
+                onDeepResearch={(asked) => navigate("/dr", { state: { question: asked } })}
+              />
             ) : !hasRun ? (
               <IdleState setQuestion={setQuestion} />
             ) : connectionError != null ? (
@@ -578,21 +576,7 @@ export function SearchPage() {
         }}
       />
 
-      <EvidencePanel
-        focusRequest={focusRequest}
-        evidence={sortedEvidence}
-        followUpFromRank={lastRunRank}
-        filter={filter}
-        onFilterChange={setFilter}
-        running={isRunning}
-        highlighted={(contextId) => highlightCtx === contextId || focusCtx === contextId}
-        onOpen={openEvidence}
-        actions={
-          done && !noEvidence && answerBody.length > 0 ? (
-            <CitationExportMenu name={runName} collect={() => citedPapers(buildExport().doc.references)} />
-          ) : null
-        }
-      />
+      {!(hasRun && listOnly) && evidencePanel}
     </div>
   );
 }

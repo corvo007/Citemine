@@ -146,6 +146,8 @@ export const api = {
       /** The searched library, or the ingest target when the scope is every library (null: none). */
       libraryId: string | null;
       libraryScope: "library" | "all";
+      /** Evidence listed without a generated answer. */
+      listOnly: boolean;
     }>(`/api/queries/${encodeURIComponent(queryId)}`),
   startQuery: (body: QueryRequest, signal?: AbortSignal) =>
     fetch(apiUrl("/api/queries"), {

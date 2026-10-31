@@ -21,11 +21,13 @@ export function RunStatusPanel({
   statusDetail,
   statusLines,
   error,
+  listOnly,
 }: {
   mode: QuickSearchMode;
   statusStep: string;
   done: boolean;
   interrupted: boolean;
+  listOnly: boolean;
   /** Shown only for a run timed in this tab. */
   elapsed: string | null;
   statusDetail: string;
@@ -37,7 +39,7 @@ export function RunStatusPanel({
   return (
     <div className="rounded-lg border border-line bg-paper px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Stepper mode={mode} statusStep={statusStep} done={done} interrupted={interrupted} />
+        <Stepper mode={mode} statusStep={statusStep} done={done} interrupted={interrupted} listOnly={listOnly} />
         {elapsed != null && <span className="ml-auto font-mono text-[11px] tabular-nums text-muted">{elapsed}</span>}
       </div>
       {(statusDetail.length > 0 || statusLines.length > 0) && (

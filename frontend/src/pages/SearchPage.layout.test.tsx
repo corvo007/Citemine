@@ -1,9 +1,11 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SearchPage } from "@/pages/SearchPage";
 import { initialQueryRunState, useQueryStore } from "@/stores/queryStore";
 import type * as ApiClient from "@/lib/api/client";
+import { api } from "@/lib/api/client";
+import { reconnectQuery, streamQuery } from "@/lib/sse/stream";
 
 vi.mock("@/lib/demo", () => ({
   isDemoMode: () => false,
@@ -19,11 +21,80 @@ vi.mock("@/lib/api/client", async (importOriginal) => ({
   api: {
     cancelQuery: vi.fn(),
     listLibraries: vi.fn().mockResolvedValue({ libraries: [] }),
+    getQuery: vi.fn(),
+    listFollowUps: vi.fn().mockResolvedValue([]),
   },
 }));
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
+});
+
+const evidenceItem = {
+  contextId: "ctx-1",
+  rank: 1,
+  paperId: "w-1",
+  summary: "BPA reached a tumour to blood ratio of 3.5.",
+  score: 1,
+  rrfScore: 1,
+  rerankScore: 0.8,
+  strategy: "fts",
+  sourceText: "BPA reached a tumour to blood ratio of 3.5.",
+  objectType: "chunk",
+  pageNum: null,
+  docTitle: "Boron uptake in glioma",
+  docAuthors: [],
+  docYear: 2020,
+  docJournal: null,
+  docDoi: null,
+  sourceQuality: null,
+  citationCount: null,
+  fullTextAvailable: true,
+  pdfUrl: null,
+  fulltextSource: null,
+  externalUrl: null,
+  media: [],
+};
+
+describe("SearchPage list-only search", () => {
+  beforeEach(() => {
+    useQueryStore.setState(initialQueryRunState);
+  });
+
+  it("asks for evidence only when chosen, and remembers the choice", () => {
+    vi.mocked(streamQuery).mockReturnValue(new Promise(() => undefined));
+    renderSearchPage("/search");
+    fireEvent.click(screen.getByRole("radio", { name: /本库|Local/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /只列证据|Evidence only/ }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "BPA dose" } });
+    fireEvent.click(screen.getByRole("button", { name: /^(搜索|Search)$/ }));
+    expect(vi.mocked(streamQuery).mock.calls[0]?.[0]).toMatchObject({ question: "BPA dose", listOnly: true });
+    expect(localStorage.getItem("citemine.quickSearch.listOnly")).toBe("1");
+  });
+
+  it("shows a finished list-only run's evidence as the page, without an answer step or a missing-answer notice", async () => {
+    vi.mocked(api.getQuery).mockResolvedValue({
+      question: "BPA uptake",
+      searchMode: "local",
+      status: "done",
+      libraryId: null,
+      libraryScope: "all",
+      listOnly: true,
+    });
+    vi.mocked(reconnectQuery).mockImplementation(async (_id, _after, handlers) => {
+      handlers.onEvent({ type: "status", data: { queryId: "q-list", step: "evidence" } });
+      handlers.onEvent({ type: "evidence", data: evidenceItem });
+      handlers.onEvent({ type: "done", data: {} });
+    });
+    renderSearchPage("/search/q-list");
+
+    const column = await screen.findByTestId("search-answer-column");
+    const panel = await waitFor(() => within(column).getByTestId("search-evidence-panel"));
+    expect(within(panel).getByRole("button", { name: /重新搜索|Search again/ })).toBeInTheDocument();
+    expect(screen.queryByText(/没有生成回答|No answer was generated/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^(回答|Answer)$/)).not.toBeInTheDocument();
+  });
 });
 
 describe("SearchPage responsive layout", () => {
@@ -102,7 +173,7 @@ function renderSearchPage(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<Outlet context={{ setDrawer: vi.fn() }} />}>
-          <Route path="/search" element={<SearchPage />} />
+          <Route path="/search/:id?" element={<SearchPage />} />
         </Route>
       </Routes>
     </MemoryRouter>,

@@ -168,9 +168,12 @@ export function insertQuery(
   question: string,
   searchMode: string,
   libraryId: string | null,
-  libraryScope: "library" | "all" = "library",
+  libraryScope: "library" | "all",
+  listOnly: boolean,
 ): void {
-  db.insert(queries).values({ id: queryId, question, searchMode, libraryId, libraryScope, status: "queued" }).run();
+  db.insert(queries)
+    .values({ id: queryId, question, searchMode, libraryId, libraryScope, listOnly, status: "queued" })
+    .run();
 }
 
 /** Get minimal query info for reconnection decisions. Returns null if not found. */

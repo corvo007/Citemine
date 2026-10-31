@@ -19,6 +19,7 @@ export const QUERIES_DDL = `
     search_mode TEXT NOT NULL,
     library_id TEXT REFERENCES libraries(id) ON DELETE SET NULL,
     library_scope TEXT NOT NULL DEFAULT 'library',
+    list_only INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'queued',
     answer TEXT,
     raw_answer TEXT,
@@ -48,6 +49,7 @@ const QUERY_COLUMNS = [
   "search_mode",
   "library_id",
   "library_scope",
+  "list_only",
   "status",
   "answer",
   "raw_answer",
@@ -115,6 +117,13 @@ export function migrateNullableQueryLibrary(): void {
     sqlite.pragma("foreign_keys = ON");
   }
   log.info({ module: "DB" }, "queries.library_id may now be null (a search over every library has no library)");
+}
+
+/** Columns queries gained after the rebuild above; a database rebuilt before them adds them here. */
+export function addQueryColumns(): void {
+  const present = new Set(tableInfo("queries").map((column) => column.name));
+  // A list-only search (evidence without a generated answer) keeps that mode for replays and reruns.
+  if (!present.has("list_only")) sqlite.exec("ALTER TABLE queries ADD COLUMN list_only INTEGER NOT NULL DEFAULT 0");
 }
 
 /** The shared "current library" is gone (2026-10-31); nothing reads libraries.is_active any more. */

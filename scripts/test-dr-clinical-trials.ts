@@ -263,8 +263,8 @@ check(
 console.log("\n=== 6. Query + DR-event persistence round-trip preserves the frozen snapshot ===");
 const persistenceQueryId = `phase1b-smoke-${Date.now()}`;
 const decoyQueryId = `${persistenceQueryId}-decoy`;
-insertQuery(persistenceQueryId, "Phase 1b persistence smoke", "deep_research", "default");
-insertQuery(decoyQueryId, "Different research question", "deep_research", "default");
+insertQuery(persistenceQueryId, "Phase 1b persistence smoke", "deep_research", "default", "all", false);
+insertQuery(decoyQueryId, "Different research question", "deep_research", "default", "all", false);
 try {
   updateQueryAnswer(persistenceQueryId, assembly.text, assembly.references);
   updateQueryAnswer(decoyQueryId, "Decoy report", []);

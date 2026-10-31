@@ -9,6 +9,7 @@ export function runDemoSearch(
   mode: QuickSearchMode,
   handleEvent: (event: { type: string; data: unknown }) => void,
   timers: Array<ReturnType<typeof setTimeout>>,
+  listOnly: boolean,
 ) {
   const schedule = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms));
   const queryId = `demo-${Date.now()}`;
@@ -22,8 +23,10 @@ export function runDemoSearch(
     for (const item of MOCK_EVIDENCE) {
       handleEvent({ type: "evidence", data: toDemoEvidence(item) });
     }
-    handleEvent({ type: "status", data: { queryId, step: "answering", detail: "Generating answer" } });
+    if (listOnly) handleEvent({ type: "done", data: {} });
+    else handleEvent({ type: "status", data: { queryId, step: "answering", detail: "Generating answer" } });
   });
+  if (listOnly) return;
   let offset = 1800;
   for (const part of MOCK_ANSWER_PARTS) {
     schedule(offset, () => handleEvent({ type: "answer_delta", data: { text: part } }));

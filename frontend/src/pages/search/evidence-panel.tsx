@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
-import { Segmented } from "@/components/ui";
+import { Segmented, cn } from "@/components/ui";
 import type { EvidenceEvent } from "@/stores/queryStore";
 import { useFindReveal, useFindSurface } from "@/features/find/context";
 import { scrollRowIntoView } from "@/features/find/virtual";
@@ -23,6 +23,7 @@ export function EvidencePanel({
   onOpen,
   actions,
   focusRequest,
+  main = false,
 }: {
   /** Every passage on the page, sorted by rank. */
   evidence: EvidenceEvent[];
@@ -36,6 +37,8 @@ export function EvidencePanel({
   /** The export of the references the answer cites, beside the filter. */
   actions?: ReactNode;
   focusRequest?: { contextId: string } | null;
+  /** A list-only search: the evidence is the page's main content, not a column beside an answer. */
+  main?: boolean;
 }) {
   const { t } = useTranslation();
   const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
@@ -71,7 +74,12 @@ export function EvidencePanel({
     <aside
       ref={root}
       data-testid="search-evidence-panel"
-      className="flex min-h-0 min-w-0 flex-col border-t border-line bg-paper md:border-l md:border-t-0"
+      className={cn(
+        "flex min-h-0 min-w-0 flex-col bg-paper",
+        main
+          ? "w-full max-w-[72ch] flex-1 overflow-hidden rounded-lg border border-line"
+          : "border-t border-line md:border-l md:border-t-0",
+      )}
     >
       <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-2">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("search.evidence")}</span>
