@@ -242,12 +242,3 @@ async function cleanupOrphanEmbeddings(
 
   log.info({ module: "DB" }, `Cleaned ${orphanIds.length} orphan embeddings from LanceDB`);
 }
-
-// Allow direct execution (tsx src/DB/Seed.ts) — dev/admin DB seeding.
-// No top-level await: SEA's CJS bundle forbids it.
-if (import.meta.main) {
-  void initializeDatabase().catch((err: unknown) => {
-    console.error(err);
-    process.exit(1);
-  });
-}
