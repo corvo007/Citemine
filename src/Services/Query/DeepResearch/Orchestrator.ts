@@ -341,7 +341,9 @@ function buildRoundContext(
   const parts: string[] = [];
   parts.push("## Previous Research Findings");
   for (const s of allStatuses) {
-    parts.push(`- **${s.subQuestion}** (${s.confidence} confidence, ${s.papersIngested} papers): ${s.summary}`);
+    parts.push(
+      `- **${s.subQuestion}** (${s.confidence} confidence, ${s.papersIngested} papers ingested): ${s.summary}`,
+    );
   }
   if (evaluation.overallAssessment.length > 0) {
     parts.push(`\n## Evaluator Assessment\n${evaluation.overallAssessment}`);
@@ -985,7 +987,7 @@ async function redecompose(
     `# Original Question\n${question}\n`,
     `# Completed Research\n`,
     ...existingStatuses.map(
-      (s) => `- ${s.subQuestion}: ${s.confidence} confidence, ${s.papersIngested} papers. ${s.summary}`,
+      (s) => `- ${s.subQuestion}: ${s.confidence} confidence, ${s.papersIngested} papers ingested. ${s.summary}`,
     ),
   ];
   if (evaluation.overallAssessment.length > 0) {

@@ -778,6 +778,7 @@ async function executeIngestPapers(
   // in the 10-24 BNCT E2E and took the whole round with them.
   const embeddingDown = result.embedFailed === true ? getHealthStatus("embedding") : null;
   if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
+  for (const paperId of result.ingested) ctx.ingestedPaperIds?.add(paperId);
   const libraryPapers = listLibraryPapers(home);
   const ingestedPapers = libraryPapers.filter((p) => result.ingested.includes(p.paperId));
   const summary = ingestedPapers

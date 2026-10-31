@@ -5,7 +5,6 @@ import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildResearchAgentPrompt } from "./Prompts";
 import { TodoState } from "./TodoState";
-import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
 
 export async function runResearchAgent(
   task: ResearchTask,
@@ -21,6 +20,9 @@ export async function runResearchAgent(
 
   const todoState = new TodoState();
   ctx.todoState = todoState;
+  // This agent's own papers: the run's library also holds its siblings' and earlier rounds' papers.
+  const ingested = new Set<string>();
+  ctx.ingestedPaperIds = ingested;
 
   // Shared context first, the agent's own task last: every researcher in a round sends the same
   // landscape analysis (45K tokens in round 2), and the prefix cache only matches a common prefix.
@@ -43,7 +45,7 @@ export async function runResearchAgent(
   });
 
   const summary = result.lastResponse?.text ?? "";
-  const papersIngested = getLibraryWorkCount(ctx.libraryId);
+  const papersIngested = ingested.size;
 
   emit("dr_agent_done", { agentId: ctx.agentId, papersIngested, stats: result.stats });
 

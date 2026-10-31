@@ -51,6 +51,8 @@ export interface ToolContext {
   userFilters?: QueryFilters;
   /** Todo state for structured task tracking + auto-termination */
   todoState?: TodoState;
+  /** Papers this agent's ingest_papers calls ingested (new to the store), for its own count. */
+  ingestedPaperIds?: Set<string>;
   /** Optional role-specific validator for manage_todo(check) output. Validation runs before the
    *  item can transition to done, so malformed structured handoffs cannot fail only at phase end. */
   todoOutputValidator?: (itemId: string, output: Record<string, unknown>) => Record<string, unknown>;
