@@ -387,11 +387,12 @@ async function importNewItems(
   for (const env of envelopes) {
     signal?.throwIfAborted();
     const itemData = zoteroItemDataSchema.parse(env.data);
+    const title = plainMetadataText(itemData.title); // Zotero titles keep <i>/<sub> markup
     const pdf = await findPdfAttachment(client, env.key, signal);
 
     if (pdf == null) {
-      log.warn({ module: "Zotero" }, `No PDF for "${itemData.title}" (${env.key}), skipping`);
-      progress?.paper(env.key, "zotero", "done", NO_PDF_TEXT, itemData.title);
+      log.warn({ module: "Zotero" }, `No PDF for "${title}" (${env.key}), skipping`);
+      progress?.paper(env.key, "zotero", "done", NO_PDF_TEXT, title);
       noPdf++;
       continue;
     }
@@ -406,11 +407,8 @@ async function importNewItems(
       if (signal?.aborted === true) throw err;
       // Intentional batch-continuation: one unreadable/moved file must not sink the batch
       acquireFailed++;
-      log.error(
-        { module: "Zotero" },
-        `Cannot read PDF for "${itemData.title}" (${env.key}): ${(err as Error).message}`,
-      );
-      progress?.paper(env.key, "zotero", "failed", failureText("ingest_failed", err), itemData.title);
+      log.error({ module: "Zotero" }, `Cannot read PDF for "${title}" (${env.key}): ${(err as Error).message}`);
+      progress?.paper(env.key, "zotero", "failed", failureText("ingest_failed", err), title);
       continue;
     }
 
@@ -421,7 +419,7 @@ async function importNewItems(
         pdfPath: destPath,
         sourceMode: "zotero",
         metadata: {
-          title: itemData.title !== "" ? itemData.title : undefined,
+          title: title !== "" ? title : undefined,
           doi: itemData.DOI !== "" ? itemData.DOI : undefined,
           authors: mapZoteroCreators(itemData.creators),
           year: mapZoteroYear(itemData.date) ?? undefined,
