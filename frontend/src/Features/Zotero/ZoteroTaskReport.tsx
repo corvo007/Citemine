@@ -52,7 +52,10 @@ export function ZoteroTaskReport({
   onDismiss?: () => void;
 }) {
   const { t } = useTranslation();
-  const summary = useMemo(() => (state.result == null ? null : summarizeZoteroResult(state.result)), [state.result]);
+  const summary = useMemo(
+    () => (state.result == null ? null : summarizeZoteroResult(state.result, state.cancelRequested)),
+    [state.result, state.cancelRequested],
+  );
 
   if (state.running) {
     const label = state.resumed || state.action == null ? "zotero.resuming" : RUNNING_KEYS[state.action];

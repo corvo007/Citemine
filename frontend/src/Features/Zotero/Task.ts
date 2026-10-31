@@ -153,8 +153,11 @@ const count = (key: string, value: number, tone: SummaryTone) => ({
   tone: value > 0 ? tone : "neutral",
 });
 
-/** What a finished task reports, in the order the user reads it. */
-export function summarizeZoteroResult(result: ZoteroTaskResult): ZoteroSummary {
+/**
+ * What a finished task reports, in the order the user reads it. A stopped sync that read no changes
+ * stopped before reading them, so it does not say nothing changed.
+ */
+export function summarizeZoteroResult(result: ZoteroTaskResult, stopped = false): ZoteroSummary {
   switch (result.action) {
     case "import":
     case "sync": {
@@ -167,7 +170,8 @@ export function summarizeZoteroResult(result: ZoteroTaskResult): ZoteroSummary {
         count("zotero.failedCount", c.failed, "danger"),
       ];
       const notes: UiMessage[] = [];
-      if (result.action === "sync" && c.total === 0 && c.otherTypes === 0) notes.push({ key: "zotero.nothingChanged" });
+      if (result.action === "sync" && !stopped && c.total === 0 && c.otherTypes === 0)
+        notes.push({ key: "zotero.nothingChanged" });
       if (c.otherTypes > 0) notes.push({ key: "zotero.otherTypes", values: { count: c.otherTypes } });
       return { counts, notes };
     }

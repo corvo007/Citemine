@@ -117,6 +117,15 @@ describe("Zotero result summary", () => {
       counts: { imported: 0, updated: 0, alreadyPresent: 0, noPdf: 0, failed: 0, total: 0, otherTypes: 0 },
     });
     expect(sync.notes.map(messageText)).toEqual(["Nothing changed since the last sync."]);
+    // Stopped before it read the changes: the same zero counts say nothing about Zotero
+    const stopped = summarizeZoteroResult(
+      {
+        action: "sync",
+        counts: { imported: 0, updated: 0, alreadyPresent: 0, noPdf: 0, failed: 0, total: 0, otherTypes: 0 },
+      },
+      true,
+    );
+    expect(stopped.notes).toEqual([]);
     const exported = summarizeZoteroResult({
       action: "export",
       counts: { exported: 1, matched: 2, metadataOnly: 1, skipped: 1, failed: 1, total: 5 },
