@@ -35,6 +35,22 @@ function publicEndpoint(baseUrl: string): string {
   return `${endpoint.toString()}${queryHash.length === 0 ? "" : `?query-sha256=${queryHash}`}`;
 }
 
+/**
+ * Whether vectors built under two identities can be compared: the same model at the same dimensions.
+ * The model name is compared without its organisation prefix or case, as SiliconFlow serves
+ * "Qwen/Qwen3-Embedding-8B" that a local vLLM may call "qwen3-embedding-8b". The rest of an identity
+ * (endpoint, request format and batching, input truncation, query instruction, image coverage) is
+ * recorded but changes no stored vector's space; a document-side field that becomes configurable
+ * (documentInstruction is fixed today) belongs here.
+ */
+export function sameVectorSpace(a: EmbeddingIdentity, b: EmbeddingIdentity): boolean {
+  return modelKey(a.model) === modelKey(b.model) && a.dimensions === b.dimensions;
+}
+
+function modelKey(model: string): string {
+  return (model.split("/").at(-1) ?? model).trim().toLowerCase();
+}
+
 export function embeddingIdentityFingerprint(identity: EmbeddingIdentity): string {
   return createHash("sha256")
     .update(JSON.stringify(embeddingIdentitySchema.parse(identity)))

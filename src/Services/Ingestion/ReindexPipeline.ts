@@ -20,11 +20,7 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PendingEmbedding } from "@/Types/Retrieval";
 import * as arrow from "apache-arrow";
 import { z } from "zod";
-import {
-  createEmbeddingIdentity,
-  embeddingIdentitySchema,
-  embeddingIdentityFingerprint,
-} from "@/Lib/EmbeddingIdentity";
+import { createEmbeddingIdentity, embeddingIdentitySchema, sameVectorSpace } from "@/Lib/EmbeddingIdentity";
 import {
   ensureEmbeddingProvenanceSchema,
   recordCompletedEmbeddingIdentity,
@@ -191,10 +187,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
       identity,
     };
     saveCheckpoint(checkpoint);
-  } else if (
-    checkpoint.identity == null ||
-    embeddingIdentityFingerprint(checkpoint.identity) !== embeddingIdentityFingerprint(identity)
-  ) {
+  } else if (checkpoint.identity == null || !sameVectorSpace(checkpoint.identity, identity)) {
     log.warn(
       { module: "Reindex" },
       "Checkpoint embedding provenance is missing or incompatible — discard before restarting",

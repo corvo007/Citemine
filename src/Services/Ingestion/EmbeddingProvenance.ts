@@ -6,6 +6,7 @@ import {
   createEmbeddingIdentity,
   embeddingIdentitySchema,
   embeddingIdentityFingerprint,
+  sameVectorSpace,
   type EmbeddingIdentity,
 } from "@/Lib/EmbeddingIdentity";
 import type { EmbeddingConfig } from "@/Types/Settings";
@@ -51,7 +52,7 @@ export function getEmbeddingCompatibility(
   const fingerprint = embeddingIdentityFingerprint(current);
   const completedFingerprint = completed == null ? null : embeddingIdentityFingerprint(completed);
   return {
-    compatible: completedFingerprint === fingerprint,
+    compatible: completed != null && sameVectorSpace(completed, current),
     fingerprint,
     completedFingerprint,
     reason:
@@ -108,9 +109,7 @@ export function assertEmbeddingConfigUnchanged(
   skipImages: boolean,
   identity: EmbeddingIdentity,
 ): void {
-  if (
-    embeddingIdentityFingerprint(createEmbeddingIdentity(config, skipImages)) !== embeddingIdentityFingerprint(identity)
-  ) {
+  if (!sameVectorSpace(createEmbeddingIdentity(config, skipImages), identity)) {
     throw new ConflictError(
       "Embedding configuration changed during indexing; retry with one consistent configuration.",
     );
@@ -135,7 +134,7 @@ export function assertEmbeddingReadUnchanged(
   if (
     getReadTableName() !== snapshot.tableName ||
     completed == null ||
-    embeddingIdentityFingerprint(completed) !== embeddingIdentityFingerprint(snapshot.identity)
+    !sameVectorSpace(completed, snapshot.identity)
   ) {
     throw new ConflictError("Completed embedding index changed during retrieval; retry the query.");
   }
