@@ -20,7 +20,8 @@ export type ZoteroTaskResult =
 /** A paper's line in a task's log: its latest progress event. */
 export interface ZoteroPaperLine {
   key: string;
-  title: string;
+  /** Null for a paper without a title: it still has its line. */
+  title: string | null;
   event: Record<string, unknown>;
 }
 
@@ -84,11 +85,12 @@ export function reduceZoteroTaskEvent(state: ZoteroTaskState, envelope: SseEnvel
         resumed: false,
       };
     case "progress": {
+      // A paper's events are paper-level and name its work (or Zotero item); an untitled paper is still one
+      const key = data.level === "paper" && typeof data.workId === "string" ? data.workId : null;
+      if (key == null) return { ...state, resumed: false, stage: data };
       const title = typeof data.paperTitle === "string" && data.paperTitle.length > 0 ? data.paperTitle : null;
-      if (title == null) return { ...state, resumed: false, stage: data };
       // A paper's events (queued, OCR, ingested…) replace its one line, so the log names every paper
       // once however many there are; ingestion keys them by the work id it started with.
-      const key = typeof data.workId === "string" ? data.workId : title;
       const papers = state.papers.filter((line) => line.key !== key);
       return { ...state, resumed: false, papers: [...papers, { key, title, event: data }] };
     }

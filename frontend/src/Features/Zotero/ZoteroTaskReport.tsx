@@ -14,6 +14,7 @@ const DONE_KEYS = { import: "zotero.doneImport", sync: "zotero.doneSync", export
  * happened to it first, so a narrow column cuts the title rather than the outcome.
  */
 function ProgressLog({ state, limit }: { state: ZoteroTaskState; limit?: number }) {
+  const { t } = useTranslation();
   const papers = limit == null ? state.papers : state.papers.slice(-limit);
   const stage = state.stage == null ? "" : formatProgressDetail(state.stage);
   if (stage.length === 0 && papers.length === 0) return null;
@@ -26,12 +27,13 @@ function ProgressLog({ state, limit }: { state: ZoteroTaskState; limit?: number 
       )}
       {papers.map((line) => {
         const outcome = messageText(progressMessage(line.event));
+        const title = line.title ?? t("zotero.untitledPaper");
         return (
-          <div key={line.key} className="flex gap-1.5" title={`${line.title}: ${outcome}`}>
+          <div key={line.key} className="flex gap-1.5" title={`${title}: ${outcome}`}>
             <span className={cn("shrink-0", line.event.status === "failed" ? "text-danger" : "text-ink-2")}>
               {outcome}
             </span>
-            <span className="min-w-0 truncate">{line.title}</span>
+            <span className={cn("min-w-0 truncate", line.title == null && "italic")}>{title}</span>
           </div>
         );
       })}

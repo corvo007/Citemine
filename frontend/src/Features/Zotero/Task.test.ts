@@ -77,6 +77,20 @@ describe("Zotero task reducer", () => {
     expect(state.papers[0]).toMatchObject({ key: "w1", event: { code: "step_waiting" } });
     expect(state.stage).toMatchObject({ code: "zotero_items" });
   });
+
+  it("gives an untitled paper its own line instead of taking it for the task's stage line", () => {
+    const state = apply(
+      { ...initialZoteroTaskState, action: "export", running: true },
+      { type: "progress", data: { level: "stage", code: "zotero_items", metrics: { total: 2, pending: 2 } } },
+      { type: "progress", data: { level: "paper", workId: "w1", code: "zotero_exported" } },
+      { type: "progress", data: { level: "paper", workId: "w2", code: "zotero_exported", paperTitle: "Named" } },
+    );
+    expect(state.papers).toEqual([
+      { key: "w1", title: null, event: expect.objectContaining({ code: "zotero_exported" }) },
+      { key: "w2", title: "Named", event: expect.objectContaining({ code: "zotero_exported" }) },
+    ]);
+    expect(state.stage).toMatchObject({ code: "zotero_items" });
+  });
 });
 
 describe("Zotero result summary", () => {

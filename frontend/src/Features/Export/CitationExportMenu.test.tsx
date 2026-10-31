@@ -61,7 +61,10 @@ it("writes the papers the menu would export into a chosen Zotero collection and 
   );
   stream.emit(
     { type: "status", data: { step: "init", taskId: "zotero-export-1" } },
-    { type: "progress", data: { level: "paper", code: "zotero_exported", message: "Created", paperTitle: "Paper 1" } },
+    {
+      type: "progress",
+      data: { level: "paper", workId: "w1", code: "zotero_exported", message: "Created", paperTitle: "Paper 1" },
+    },
   );
   expect(within(dialog).getByText("正在写入 Zotero…")).toBeInTheDocument();
   expect(within(dialog).getByTitle("Paper 1: 已在 Zotero 新建条目")).toHaveTextContent("已在 Zotero 新建条目Paper 1");

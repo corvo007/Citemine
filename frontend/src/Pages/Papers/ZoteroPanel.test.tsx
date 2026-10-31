@@ -103,7 +103,13 @@ it("imports a chosen collection into a chosen library, shows its progress, stops
     },
     {
       type: "progress",
-      data: { level: "paper", code: "zotero_no_pdf", message: "No PDF", paperTitle: "Paper without PDF" },
+      data: {
+        level: "paper",
+        workId: "ZKEY0001",
+        code: "zotero_no_pdf",
+        message: "No PDF",
+        paperTitle: "Paper without PDF",
+      },
     },
   );
   expect(screen.getByText("正在从 Zotero 导入…")).toBeInTheDocument();
