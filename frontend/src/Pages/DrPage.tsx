@@ -23,6 +23,7 @@ import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
 import { formatCost, formatMs, readNumber } from "./Dr/Shared";
 import { Checkpoint, RunTimeline } from "./Dr/Timeline";
+import { buildTimeline } from "./Dr/TimelineModel";
 
 const DEFAULT_DR_QUESTION = "What are the recent advances in CRISPR-Cas9 delivery methods for in vivo gene therapy?";
 
@@ -37,7 +38,6 @@ export function DrPage() {
     timeline,
     notes,
     unattributedNotes,
-    agents,
     report,
     stats,
     aggregateStats,
@@ -87,7 +87,9 @@ export function DrPage() {
   // A run's page shows the run's read-only header; only the blank page has a composer. The route id
   // covers a replay whose events have not arrived yet.
   const hasRun = routeQueryId != null || timeline.length > 0 || done;
-  const agentList = useMemo(() => Object.values(agents), [agents]);
+  const blocks = useMemo(() => buildTimeline(timeline, notes), [timeline, notes]);
+  // Agent runs, as the timeline shows them: an agent that runs twice (a second revision) is two cards.
+  const agentRuns = useMemo(() => blocks.filter((block) => block.kind === "agent").length, [blocks]);
   const followUps = useFollowUps(demo ? null : (routeQueryId ?? null));
   const [quote, setQuote] = useState<string | null>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
@@ -370,7 +372,7 @@ export function DrPage() {
               placeholder={t("dr.question")}
               summary={
                 <span className="font-mono">
-                  {formatMs(durationMs)} · {formatCost(cost)} · {agentList.length} {t("dr.agents")} ·{" "}
+                  {formatMs(durationMs)} · {formatCost(cost)} · {agentRuns} {t("dr.agents")} ·{" "}
                   {tokensIn.toLocaleString()} {t("dr.tokensIn")}
                 </span>
               }
@@ -378,7 +380,7 @@ export function DrPage() {
                 <>
                   <StatTile label={t("dr.statDuration")} value={formatMs(durationMs)} className="min-w-24 py-1.5" />
                   <StatTile label={t("dr.statCost")} value={formatCost(cost)} className="min-w-24 py-1.5" />
-                  <StatTile label={t("dr.statAgents")} value={agentList.length} className="min-w-20 py-1.5" />
+                  <StatTile label={t("dr.statAgents")} value={agentRuns} className="min-w-20 py-1.5" />
                   <StatTile
                     label={t("dr.statTokensIn")}
                     value={tokensIn.toLocaleString()}
@@ -472,7 +474,7 @@ export function DrPage() {
                   </p>
                 )}
                 {pendingInteraction != null && <Checkpoint interaction={pendingInteraction} onRespond={respond} />}
-                <RunTimeline timeline={timeline} notes={notes} unattributedNotes={unattributedNotes} finished={done} />
+                <RunTimeline blocks={blocks} unattributedNotes={unattributedNotes} finished={done} />
               </div>
             </div>
           ) : tab === "notes" ? (

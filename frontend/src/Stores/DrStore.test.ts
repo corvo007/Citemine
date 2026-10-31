@@ -51,12 +51,8 @@ describe("DR reducer", () => {
     expect(replaced.lastSeq).toBe(2);
   });
 
-  it("tracks agent status, cumulative stats, and checkpoint interaction", () => {
-    const withAgent = reduceDrEvent(initialDrRunState, {
-      type: "dr_agent_status",
-      data: { seq: 1, agentId: "agent-1", status: "tool", tool: "search_online" },
-    });
-    const withStats = reduceDrEvent(withAgent, {
+  it("tracks cumulative stats and checkpoint interaction", () => {
+    const withStats = reduceDrEvent(initialDrRunState, {
       type: "dr_progress",
       data: { seq: 2, phase: "stats", stats: { totalInputTokens: 100 } },
     });
@@ -70,7 +66,6 @@ describe("DR reducer", () => {
       },
     });
 
-    expect(withAsk.agents["agent-1"]?.tool).toBe("search_online");
     expect(withAsk.stats?.totalInputTokens).toBe(100);
     expect(withAsk.pendingInteractionId).toBe("ask-1");
     expect(withAsk.pendingInteraction?.question).toBe("Choose scope");

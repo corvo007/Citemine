@@ -153,7 +153,6 @@ describe("DR route replay", () => {
   it("opens the base DR route as a fresh draft instead of showing a previous timeline", async () => {
     useDrStore.setState({
       timeline: [{ seq: 1, type: "dr_agent_text", data: { seq: 1, text: "stale DR event should disappear" } }],
-      agents: {},
       report: "stale report",
       stats: null,
       pendingInteractionId: null,

@@ -25,14 +25,6 @@ export interface DrAgentNote {
   summary: boolean;
 }
 
-export interface AgentStatus {
-  agentId: string;
-  status: string;
-  tool?: string;
-  subQuestion?: string;
-  stats?: unknown;
-}
-
 export interface DrInteractionOption {
   label: string;
   description?: string;
@@ -90,7 +82,6 @@ export interface DrRunState {
    * event when that note arrives, as its persisted row will; the note's anchor is then kept here.
    */
   liveNoteAnchor: Record<string, number | null>;
-  agents: Record<string, AgentStatus>;
   report: string;
   lastSeq: number;
   /** Cumulative stats from dr_progress phase:stats (backend-aggregated, authoritative). */
@@ -118,7 +109,6 @@ export const initialDrRunState: DrRunState = {
   notes: [],
   unattributedNotes: 0,
   liveNoteAnchor: {},
-  agents: {},
   report: "",
   lastSeq: 0,
   stats: null,
@@ -178,21 +168,6 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
     return {
       ...base,
       ...reduceNote(base, envelope.type === "dr_agent_text" ? "text" : "thinking", data, hasSeq ? seq : null),
-    };
-  }
-  if (envelope.type === "dr_agent_status" && typeof data.agentId === "string" && typeof data.status === "string") {
-    return {
-      ...base,
-      agents: {
-        ...base.agents,
-        [data.agentId]: {
-          agentId: data.agentId,
-          status: data.status,
-          tool: typeof data.tool === "string" ? data.tool : undefined,
-          subQuestion: typeof data.subQuestion === "string" ? data.subQuestion : undefined,
-          stats: data.stats,
-        },
-      },
     };
   }
   if (envelope.type === "dr_agent_done") {

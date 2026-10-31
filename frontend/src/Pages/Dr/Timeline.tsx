@@ -1,8 +1,8 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AlertCircle } from "lucide-react";
-import type { DrAgentNote, DrTimelineEvent, useDrStore } from "@/Stores/DrStore";
+import type { DrTimelineEvent, useDrStore } from "@/Stores/DrStore";
 import { cn } from "@/Components/Ui";
 import { DatabaseRecordView } from "@/Components/DatabaseRecordView";
 import { asRecord } from "@/Lib/Records";
@@ -11,7 +11,7 @@ import { useFindReveal, useFindSurface, type FindSegment } from "@/Features/Find
 import { blocks as textBlocks } from "@/Features/Find/Match";
 import { AgentCard, ClampedText, agentFindSegments } from "./AgentCard";
 import { EvaluationDetails } from "./EvaluationDetails";
-import { buildTimeline, readConflicts, type TimelineBlock } from "./TimelineModel";
+import { readConflicts, type TimelineBlock } from "./TimelineModel";
 
 export function Checkpoint({
   interaction,
@@ -65,18 +65,16 @@ export function Checkpoint({
 
 /** The run grouped for reading: stages, run-level milestones, and one card per agent run. */
 export function RunTimeline({
-  timeline,
-  notes,
+  blocks,
   unattributedNotes,
   finished,
 }: {
-  timeline: readonly DrTimelineEvent[];
-  notes: readonly DrAgentNote[];
+  /** `buildTimeline` of the run: the page counts its agent cards too. */
+  blocks: TimelineBlock[];
   unattributedNotes: number;
   finished: boolean;
 }) {
   const { t } = useTranslation();
-  const blocks = useMemo(() => buildTimeline(timeline, notes), [timeline, notes]);
   const root = useRef<HTMLDivElement>(null);
   useFindSurface(
     { id: "dr-timeline", order: 0, root, segments: () => blocks.flatMap((block) => timelineFindSegments(block, t)) },
