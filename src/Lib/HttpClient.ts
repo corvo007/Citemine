@@ -77,14 +77,40 @@ function toHeaderRecord(raw: FetchOpts["headers"]): Record<string, string> {
   return raw as Record<string, string>;
 }
 
+type ImpitResponse = Awaited<ReturnType<Impit["fetch"]>>;
+
+/**
+ * impit rejects a stop that lands before the response with the signal's AbortError, but one that lands
+ * while the body is read with a plain `Error("impit: Request was aborted through AbortSignal")`, which
+ * every `name === "AbortError"` check takes for a failure. Body reads rethrow the same AbortError.
+ * (`text()` reads through `bytes()`.)
+ */
+function abortAwareBody(res: ImpitResponse, signal: AbortSignal): ImpitResponse {
+  const guard =
+    <T>(read: () => Promise<T>) =>
+    async (): Promise<T> => {
+      try {
+        return await read();
+      } catch (err) {
+        signal.throwIfAborted();
+        throw err;
+      }
+    };
+  Object.defineProperty(res, "bytes", { value: guard(res.bytes.bind(res)), configurable: true });
+  Object.defineProperty(res, "arrayBuffer", { value: guard(res.arrayBuffer.bind(res)), configurable: true });
+  Object.defineProperty(res, "json", { value: guard(res.json.bind(res)), configurable: true });
+  return res;
+}
+
 /** Shared HTTP client with connection pooling + cookie persistence + auto UA. */
 export const http = {
-  fetch(url: string, opts: FetchOpts = {}): ReturnType<Impit["fetch"]> {
+  async fetch(url: string, opts: FetchOpts = {}): ReturnType<Impit["fetch"]> {
     const userHeaders = toHeaderRecord(opts.headers);
     const headers: Record<string, string> = {
       "User-Agent": selectUserAgent(url),
       ...userHeaders,
     };
-    return _impit.fetch(url, { ...opts, headers });
+    const res = await _impit.fetch(url, { ...opts, headers });
+    return opts.signal != null ? abortAwareBody(res, opts.signal) : res;
   },
 };
