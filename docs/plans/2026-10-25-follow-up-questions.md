@@ -38,6 +38,16 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
 - DR"BNCT 硼递送"报告，追问 BPA-果糖 vs 山梨醇：6 次 `search_library`，新段落从 92 号起，存 19 条被引段落；答案明确"库里没有头对头研究"并列出可得数据。
 - 修掉的问题：同一步并发工具调用导致证据事件重复（以已发送集合判重）；追问段落带存储层"标题 > 章节:"前缀（`splitContextPrefix`）；`server.close()` 等待 SSE 长连接导致 SIGTERM 后进程不退（关机时 `closeAllConnections`）。
 
+## 标题转义 HTML 入库修复（2026-10-31）
+
+- 起因：证据卡片、追问与 Word 导出里有论文标题显示成 `&lt;i&gt;in vivo&lt;/i&gt;`、`<sup>18</sup>F`（10-26 导出实测时记下）。
+- 根因：10-23 的入库清洗（`6a01860`、`c87a4f3`）只写在 `CrossRef.ts` 里。PubMed 检索走 Europe PMC，其 JSON 标题带转义或字面的行内标签；CORE 有 `ex&nbsp;vivo`；OpenAlex 镜像 Crossref 的 `<i>`；S2 期刊名带 `&amp;`。这些源的标题原样入库。段落头部「标题 > 章节:」又用 `cleanAbstractText` 清洗（上下标写成 `^(18)`），与论文标题不是同一函数；10-23 的 SQL 清洗只改了 `works.title`，指纹与快搜证据快照没跟上。
+- 修法：`src/Lib/MetadataText.ts` 的 `plainMetadataText`：解码改用 `entities` 包的完整实体表（`Lib/HtmlEntities.ts` 去掉手写表）；上下标并入正文（CO2、18F，沿用 Crossref 约定）；其余标签去掉、保留文字，夹在两个字母之间时补空格；只合并换行与 ASCII 空白，NBSP 等排版空格保留。调用点：Europe PMC / CORE / OpenAlex / S2（标题与期刊名）/ Crossref 归一化，写库（`IngestionWriter`、`MetadataOnly`、Zotero 同步），`computeTitleFingerprint`，`projectRegions` 的段落头部。
+- 存量：`scripts/backfill-title-markup.ts`，默认只打印，`--apply` 单事务写入。正式库副本上：13 篇标题（12 篇来自 Europe PMC，其中 1 篇 bnct3 批量导入没有来源记录；1 篇 CORE），另有 30 个指纹过期（大多是 10-23 SQL 改了标题没重算，1 篇是作者后补），81 条证据快照（`contexts.doc_title` / `doc_journal`），3 条参考文献。`--apply` 后再跑一遍为 0；`integrity_check` 与 FTS `integrity-check` 通过。
+- 不改的：标题已变的论文有 336 段 retrieval view，头部仍是入库时的写法；存量 chunk 清洗已放弃，FTS 与向量也保持原样（向量行不存标题）。读端改为：头部与标题只差标记时按字母数字匹配（`splitContextPrefix`、`displayBody`）。副本上首段能拆掉头部的论文从 1935 篇增至 1959 篇（共 2161 篇），没有一篇因此失效；只做精确匹配的话，回填后会降到 1929 篇。`queries.references`（6 条）与 `dr_events`（59 条）里冻结的 DR 参考文献 JSON 不改。
+- 待定：BibTeX 导出原本把标题里的 `<i>` / `<sub>` / `<sup>` 转成 `\textit` 等，标题入库时去掉标签后，这条分支只有冻结的快照会用到。若要保留斜体和上下标，入库时须保留规范化后的标记、各展示面分别渲染，这次没做。
+- 下一步：用户在正式库上先跑 `npx tsx scripts/backfill-title-markup.ts` 看打印结果，再加 `--apply`；后端重新构建并重启后，新入库才走新逻辑。
+
 ## 未做 / 下一步
 
 - **复制与导出（10-26 讨论定稿，待实施）**：`2026-10-26-answer-copy-and-export.md`。复制双写 Markdown + HTML；一键导出 Word（含追问，不含被引原文与检索过程），不做 PDF（用户：想要 PDF 的在 Word 里自己导出）；参考文献单独导出 RIS / BibTeX。
