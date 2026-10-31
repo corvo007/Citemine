@@ -1,4 +1,4 @@
-import { sqlite, db, getLanceDb } from "@/DB/Client";
+import { sqlite, db, getLanceDb, DATA_DIR } from "@/DB/Client";
 import { settings, works, retrievalViews, libraries } from "@/DB/Schema";
 import { storedSettingsSchema } from "@/Types/Settings";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
@@ -97,22 +97,40 @@ function seedSettings(): void {
       .run();
     log.info({ module: "DB" }, "Seeded settings from DEFAULT_STORED_SETTINGS");
   } else {
-    // Validate existing payload — re-seed if corrupted
-    try {
-      storedSettingsSchema.parse(JSON.parse(existing.payload));
-    } catch (err) {
-      log.warn({ module: "DB" }, `Settings payload invalid, re-seeding: ${(err as Error).message}`);
-      const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);
-      db.update(settings)
-        .set({
-          payload: JSON.stringify(fresh),
-          reindexRequired: 1,
-          updatedAt: new Date().toISOString(),
-        })
-        .where(eq(settings.id, 1))
-        .run();
+    // Settings that no longer parse are never replaced silently: they hold the API keys.
+    const problem = settingsProblem(existing.payload);
+    if (problem == null) return;
+    if (process.env["CITEMINE_RESET_SETTINGS"] !== "1") {
+      throw new Error(
+        `Stored settings do not fit the current settings schema: ${problem}. Fix settings.payload in ${DATA_DIR}/app.db, ` +
+          `or reset settings to defaults by starting once with CITEMINE_RESET_SETTINGS=1 ` +
+          `(API keys are cleared; presets in ${DATA_DIR}/presets are kept and can be applied again).`,
+      );
     }
+    log.warn({ module: "DB" }, `CITEMINE_RESET_SETTINGS=1: settings did not parse (${problem}); reset to defaults`);
+    const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);
+    db.update(settings)
+      .set({
+        payload: JSON.stringify(fresh),
+        reindexRequired: 1,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(settings.id, 1))
+      .run();
   }
+}
+
+/** Why a stored settings payload does not parse, or null when it does. */
+function settingsProblem(payload: string): string | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(payload);
+  } catch (err) {
+    return `not JSON (${(err as Error).message})`;
+  }
+  const parsed = storedSettingsSchema.safeParse(raw);
+  if (parsed.success) return null;
+  return parsed.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`).join("; ");
 }
 
 // ─── Cross-store consistency ───
