@@ -1,5 +1,5 @@
 import { db } from "@/DB/Client";
-import { queries, queryFilters, contexts, media, works } from "@/DB/Schema";
+import { queries, queryFilters, contexts, evidenceObjects, media, works } from "@/DB/Schema";
 import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { QueryFilters } from "@/Types/Query";
@@ -69,7 +69,12 @@ export function setQueryRationaleNotice(queryId: string, notice: EvidenceRationa
     .run();
 }
 
-/** The first `limit` passages of a run, in rank order, with what explaining them needs. */
+/**
+ * The first `limit` passages of a run, in rank order, with what explaining them needs. A table is read
+ * from its evidence object, one row per line: views projected before 10-20 hold the whole table on one
+ * line, and a quote in a table is widened to its row and header line by line. The model reads, and the
+ * quote is checked and widened in, this same text.
+ */
 export function listPassagesToExplain(queryId: string, limit: number) {
   return db
     .select({
@@ -77,13 +82,17 @@ export function listPassagesToExplain(queryId: string, limit: number) {
       title: contexts.docTitle,
       sourceText: contexts.sourceText,
       summary: contexts.summary,
+      table: sql<string | null>`CASE WHEN ${contexts.objectType} = 'table' AND json_valid(${evidenceObjects.rawPayload})
+        AND json_type(${evidenceObjects.rawPayload}, '$.content') = 'text'
+        THEN NULLIF(json_extract(${evidenceObjects.rawPayload}, '$.content'), '') END`,
     })
     .from(contexts)
+    .leftJoin(evidenceObjects, and(eq(evidenceObjects.id, contexts.id), eq(evidenceObjects.workId, contexts.workId)))
     .where(eq(contexts.queryId, queryId))
     .orderBy(asc(contexts.rank))
     .limit(limit)
     .all()
-    .map((row) => ({ contextId: row.contextId, title: row.title, text: row.sourceText ?? row.summary }));
+    .map((row) => ({ contextId: row.contextId, title: row.title, text: row.table ?? row.sourceText ?? row.summary }));
 }
 
 /** Save the rationales of one batch of a run's passages. */

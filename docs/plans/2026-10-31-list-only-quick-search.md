@@ -35,7 +35,7 @@
 | 第 1 层概念 | `QueryExecutor` → `startRunRationale().useConcepts` | 规划后取 `localConceptGroups(plan)`（与本地 FTS 同一组概念，含跨语言词），存 `queries.concepts`，发 `evidence_concepts`；页面在卡片预览里标出命中词，未命中的概念写「未提及：X」 |
 | 方面 | `Services/Query/EvidenceRationale.ts` `startQuestionAspects` | 运行开始时用问题单独调一次总结角色，与规划、检索并行；存 `queries.aspects`，发 `evidence_aspects`。失败只 warn，说明照常进行、不带方面标签。没有改规划器 prompt（它的概念服务检索） |
 | 标注 | `explainEvidence` | 证据入库后读 contexts 前 100 条（含仅摘要证据），每 5 条一批全部并行；每批重试一次（取消与限流不重试），单次 60 s 超时；`finish_reason=length` 时 warn |
-| 校验 | `Lib/QuoteLocator.ts` | 双方去掉空白、统一大小写、`^(…)` / `_(…)` / `<sup>` / Unicode 上下标还原后比对，并映射回原文位置，存的是原文那一段而不是模型的抄写；只在论文标题里的摘句作废；落在表格数据行里的扩成整行并附表头行；方面标签只保留与本次方面列表一致的 |
+| 校验 | `Lib/QuoteLocator.ts` | 双方去掉空白、统一大小写、`^(…)` / `_(…)` / `<sup>` / Unicode 上下标还原后比对，并映射回原文位置，存的是原文那一段而不是模型的抄写；只在论文标题里的摘句作废；落在表格数据行里的扩成整行并附表头行；方面标签只保留与本次方面列表一致的。表格段落（11-01）读证据对象里逐行存放的表格原文，模型看到、摘句核对和扩行用的都是这一份：10-19 前入库的表格检索视图整表压成一行（80%），按换行找不到行与表头 |
 | 存储与推送 | `contexts.rationale`（JSON）、`evidence_rationale` | 每批落库后立即推送；回放时证据事件带上 `rationale`，并重放 concepts / aspects；重跑清空 |
 | 进度与降级 | 步骤 `explaining`（进度条「相关性」）、`timings.explaining` | 总结角色未配置：跳过并提示 `evidence_rationale_unavailable`；有批次失败：提示 `evidence_rationale_failed`（条数 + 首个错误），运行不失败；取消照常中止。11-01 起提示存进 `queries.rationale_notice`、发 `evidence_rationale_notice`（回放同样重放），显示在证据面板顶部（未配置时附「去设置模型角色」），运行日志里的降级行保留。总结角色是可选角色：没有默认模型可回退，空着就是不配置 |
 | 界面 | `Pages/Search/EvidenceRationale.tsx`、`Concepts.ts` | 方面标签 + 原文摘句（表格行渲染为带表头的小表）；模型判无关的条目半透明并标「可能无关」，悬停恢复；摘句不在原文的只显示第 1 层；列表上方一行列出本题的方面 |
