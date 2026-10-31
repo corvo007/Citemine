@@ -118,7 +118,7 @@
 
 ### 搁置
 
-暂时不做、条件满足再重启的 12 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
+暂时不做、条件满足再重启的 11 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
 
 ### 放弃
 
@@ -138,6 +138,7 @@
 | 跨查询污染的专项隔离 / 自动清理 / 阈值方案 | `docs/plans/2026-04-26-provenance-tracking-handoff.md` | 10-29 用户决定放弃该专项；当前 DR 检索全库，旧查询论文仍可被召回，未标记为已解决 |
 | Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 10-29 用户决定放弃该评测计划；未实施的 baseline 不再作为重启条件 |
 | 检索 / 文本处理 native 迁移 | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 10-29 用户决定放弃：现有 TypeScript 实现成熟，迁移到 Rust 没有明确收益；继续使用现有 TS 实现与 C++ docext，退出待评估清单 |
+| 引用段落的章节编号与完整标题路径 | `docs/research/2026-10-30-source-section-hierarchy-design.md` | 11-01 用户决定放弃（10-30 先搁置）：要改全部全文解析器与整条数据链，本地 PDF（约 3 成）拿不到可靠层级，存量不回填又使现有论文永远是扁平标题；回原文定位已有小节标题、PDF 页码跳转与原文摘句。若 DR 复查发现因分不清「结果 / 讨论」而误判证据分量，再单独评估「所在章节类型」标签 |
 
 ## 架构约束
 
