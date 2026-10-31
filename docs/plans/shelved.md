@@ -14,4 +14,5 @@
 | 商业模式 | `docs/plans/2026-05-12-cost-model-and-monetization-strategy.md` | 开源 + BYOK + 学术服务订阅；条件（前端完成 + 前 10 用户反馈）未满足 |
 | 遥测与日志埋点 | `docs/plans/2026-06-30-backlog-design-notes.md` | 先收集、后加 opt-out；log / trace 取舍与 attrs taxonomy 待统一，暂无紧迫需求 |
 | 课题反馈学习 | `docs/plans/2026-10-20-feedback-learning-roadmap.md` | 10-26 用户：目前主要通过 agent（MCP）使用，要等真正上手用界面后才知道反馈怎么给。重启条件：开始直接用界面读文献。已定：embedding 为主、TF-IDF 对照；不微调重排模型 |
+| 向量库压缩与 LanceDB 升级（float16、索引分段重建、0.26.2 → 新版） | `docs/research/2026-04-30-lancedb-storage-compression.md` Session 2 | 11-01 用户决定后面再做。向量库 2.5 GB，大头是 4096 维原始向量。float16 实测无损、可减半；升级到 0.40 不用改代码，但收益用户感知不到（向量检索 14.5 → 8.5 ms），代价在打包（可选依赖排除名单、原生库 +73～190 MB、首次启动自动重建索引）。想要的修复（跨索引段的碎片合并、句柄泄漏、旧格式扫描变慢）都在 Lance 15，尚无 LanceDB 版本。重启条件：首个基于 Lance ≥ 15 的 LanceDB 发布满两周，或向量库空间成为问题；届时 float16 与分段重建随升级一起做，按该节检查单执行。降维不做（1024 维前 50 名平均变 16%，质量未知） |
 | 带版本号的数据库迁移 | `docs/plans/2026-10-31-schema-single-source.md` | 10-31 用户决定：没有用户之前不写迁移，启动只按 `Schema.ts` 建表，改表结构时同步本机库（`yarn db:push` 或一次性脚本）。重启条件：正式发布、开始有别人的数据，届时引入带版本号的迁移（如 drizzle-kit migrations） |

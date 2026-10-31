@@ -118,7 +118,7 @@
 
 ### 搁置
 
-暂时不做、条件满足再重启的 10 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
+暂时不做、条件满足再重启的 12 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
 
 ### 放弃
 
@@ -167,7 +167,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 - 加入库 = 插 junction 行；移出 = 删 junction 行；删库 = 删 junction 行 + 启动时清孤儿 works；限定该库的运行随库删除，全库运行（含所有 DR）改挂默认库保留（10-31）
 - 快搜按用户选的范围过滤（全部或某库），DR 搜全库；`queries.library_scope` 记录是否全库，全库时 `library_id` 是在线论文的入库目标
 - `libraries.origin`：`user` / `deep_research`。没有全局「当前库」（界面 10-25，CLI / MCP / 后端 10-31）：读取默认全库，写入显式给出目标库；全库且不入库的查询 `library_id` 为 null（`docs/plans/2026-10-27-remove-global-active-library.md`）；运行标签与无库论文见 `docs/plans/2026-10-25-library-tags-ui.md`
-- LanceDB ANN 用 workId BTree 标量索引预过滤；启动时 `table.optimize()` 回收版本碎片
+- LanceDB ANN 用 workId BTree 标量索引预过滤；启动时 `table.optimize()` 回收版本碎片，但有新行时会追加一段永不合并的增量索引并挡住碎片合并（JS 只能 `createIndex(replace: true)` 重建合并；LanceDB 停在 0.26.2，升级与 float16 暂缓，见 `docs/plans/shelved.md`）
 
 ### 检索管线
 

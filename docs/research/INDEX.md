@@ -166,7 +166,7 @@
 | [**Writer Prefix Cache 排列优化**](./2026-05-30-writer-prefix-cache-reorder.md) | 性能审计 P1-1 修复。Writer 跨 section O(n²) prose 重发 + `[done]` 标记每节翻转截断缓存 + previousSectionText 排序错误。去 `[done]` + 重排字段顺序 → cache-cold 从 ~25K 降到 ~600 token/section。同时 topK 10→5。Cache 优化链第 7 轮（03-25→05-30） | 2026-05-30 |
 | [**injectTodoReminder Mutation 修复**](./2026-04-28-inject-todo-reminder-cache-fix.md) | 一行修复，成本 -83%。`injectTodoReminder` 在 messages 中间原地修改破坏 DeepSeek prefix cache（注释写 "for prefix cache stability"，效果完全相反）。cache hit 40%→81.5%，¥7→¥1.2。产出教训 #50-54。含修复前后代码对比 + 同 session handoff 泄露修复 | 2026-04-28 |
 | [**DR Cache Hit Rate 排查**](./2026-04-30-cache-hit-rate-investigation.md) | 从 80% 到发现 Chunk 切分 Bug（前置：injectTodoReminder 修复）。Anthropic vs DeepSeek prefix cache 机制对比。~80% 中 5-8% 是架构性上限（tool result 体积），7-10% 来自 HTML 管线巨型 chunk（最大 148K tokens）。修复计划写入 pipeline-post-processing-unification | 2026-04-30 |
-| [**LanceDB 存储压缩调研**](./2026-04-30-lancedb-storage-compression.md) | data/lancedb/ ~1.7GB（~1800 篇）。核心发现：**量化只压缩索引不压缩存储**（Lance 格式始终保留 float32 原始向量）。IVF_HNSW_SQ 当前方案已是合理选择。1.5GB 来自 Lance 版本碎片（append-only），`table.optimize()` compaction 可回收 | 2026-04-30 |
+| [**LanceDB 存储压缩调研**](./2026-04-30-lancedb-storage-compression.md) | data/lancedb/ ~1.7GB（~1800 篇）。核心发现：**量化只压缩索引不压缩存储**（Lance 格式始终保留 float32 原始向量）。IVF_HNSW_SQ 当前方案已是合理选择。1.5GB 来自 Lance 版本碎片（append-only），`table.optimize()` compaction 可回收。**10-31 复核（Session 2）**：4096 维下大头是原始向量（1.94 / 2.5 GB），碎片已不是问题；float16 实测无损、可减半；截断降维等价于 API 低维输出，但 1024 维前 50 名变 16%；`optimize()` 每次追加永不合并的增量索引段并挡住碎片合并；升级 0.40 实测会丢弃旧向量索引（启动时自动重建可自愈），打包要排除新增的可选依赖；全部暂缓到 Lance 15 | 2026-04-30 / 10-31 |
 
 ## PDF 提取 / OCR
 
