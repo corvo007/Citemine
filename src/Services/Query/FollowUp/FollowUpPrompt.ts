@@ -53,7 +53,7 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
 - FDA labels: get_drug_label with a drug name lists the matching labels. Choose one by brand, application, product type and route, then call get_drug_label with its setId to read that label.
 - FAERS (get_drug_safety) counts spontaneous reports. With no exposure denominator, the counts show a reporting signal, not incidence, risk or causality.
 - Other databases: database_guide gives each source's coverage and query syntax; search_database finds records and get_database_record reads one.
-- A record becomes citable once read; cite it with the tag its result shows.
+- Search results and candidate lists only point to records and carry no tag. A record becomes citable once read: before you state what it says (a trial's status, enrolment, dates, design or results; a label's text; a database entry's values), read it with get_trial_details, get_drug_label with its setId, or get_database_record, and cite the tag its result shows.
 
 ## Citations
 
