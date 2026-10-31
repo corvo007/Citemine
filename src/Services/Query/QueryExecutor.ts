@@ -13,6 +13,7 @@ import {
 import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import { startRunRationale } from "@/Services/Query/EvidenceRationale";
+import { trackQueryProgress } from "@/Services/Query/RunningProgress";
 import {
   localRetrieval,
   ftsSearch,
@@ -86,6 +87,8 @@ export async function executeQuery(
       startedAt,
       timings,
     };
+    // A page that joins the run mid-way reads its current step from here (Replay).
+    const untrackProgress = trackQueryProgress(progress);
     let ctx: PipelineContext | null = null;
     let earlyAnnSpan: SpanHandle | null = null;
     try {
@@ -716,6 +719,8 @@ export async function executeQuery(
       setQueryError(queryId, failure.message);
       progress.status = "error";
       throw failure; // Persist and broadcast the same contextual message.
+    } finally {
+      untrackProgress();
     }
   }); // runWithLogContext
 }

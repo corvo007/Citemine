@@ -1,6 +1,7 @@
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import type { getQueryStatus } from "@/Services/Query/QueryRepository";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { runningQueryStep } from "@/Services/Query/RunningProgress";
 import { sseEventTypeSchema } from "@/Types/Query";
 import type { QuerySnapshot } from "@/Types/QueryReplay";
 import { sqliteUtcMs } from "@/Lib/SqliteTime";
@@ -17,6 +18,9 @@ export function buildQueryReplay(
     events.push({ type, data });
   };
   write("status", { step: "reconnected", detail: `Rejoined: ${queryStatus.status}`, queryId });
+  // Where a running search is now, as the stage event that began it said (stage events are not stored).
+  const step = runningQueryStep(queryId);
+  if (step != null) write("progress", { level: "stage", stage: step, status: "progress", message: "", replay: true });
   const result = getQueryWithContexts(queryId);
   if (result != null) {
     if (result.title != null) write("title", { queryId, title: result.title, replay: true });
