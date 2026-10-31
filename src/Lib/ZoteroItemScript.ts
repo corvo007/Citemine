@@ -31,8 +31,11 @@ function reverseMapCreator(author: string): { firstName: string; lastName: strin
  * `Zotero.Utilities.cleanDOI`, so `https://doi.org/…` forms match) is reused; without a
  * DOI, an exact title match additionally needs the same year, and a work with neither
  * DOI nor year is never auto-linked. A reused item is added to the collection, and
- * gets the PDF linked if it has no PDF attachment yet (covers a run whose
- * `linkFromFile` failed after the item was saved).
+ * gets the PDF linked if it has no PDF attachment yet.
+ *
+ * The script is the unit of write: it either returns the new item's key or leaves no new
+ * item behind (one whose PDF link failed goes to the Zotero trash), because an item whose key
+ * CiteMine never records is created again on the next run when nothing else matches it.
  *
  * `pdfAbsPath` null = metadata-only item (HTML / abstract-only works): no attachment.
  */
@@ -97,8 +100,12 @@ export function buildItemScript(work: ExportableWork, pdfAbsPath: string | null,
   lines.push(`item.setCreators(${creatorsJson});`);
   lines.push(`if (col) item.setCollections([col.id]);`);
   lines.push(`await item.saveTx();`);
-  // Link PDF (not copy) — the file stays in CiteMine's data dir
-  lines.push(`return { key: item.key, existed: false, attached: await linkPdfIfMissing(item) };`);
+  // Link PDF (not copy) — the file stays in CiteMine's data dir. A failed link throws, so CiteMine
+  // never learns this item's key: trash it rather than leave an item the next run creates again.
+  lines.push(`var attached;`);
+  lines.push(`try { attached = await linkPdfIfMissing(item); }`);
+  lines.push(`catch (e) { await Zotero.Items.trashTx([item.id]); throw e; }`);
+  lines.push(`return { key: item.key, existed: false, attached: attached };`);
 
   return lines.join("\n");
 }
