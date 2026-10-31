@@ -57,6 +57,11 @@ export function restartTurn(turn: FollowUpTurn): FollowUpTurn {
   return { ...turn, answer: "", evidence: [], status: "running", error: null, activity: null };
 }
 
+/** A turn's answer as stored, keeping only the passages and records it cites, as the stored turn does. */
+function settle(turn: FollowUpTurn, answer: string): FollowUpTurn {
+  return { ...turn, answer, evidence: turn.evidence.filter((item) => answer.includes(`[${item.contextId}]`)) };
+}
+
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 const numberOrNull = (value: unknown): number | null => (typeof value === "number" ? value : null);
 
@@ -78,7 +83,11 @@ export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): Foll
           },
         };
       }
-      if (data.step === "cancelled") return { ...turn, status: "cancelled", error: text(data.detail) || null, activity: null };
+      // The backend's cancel carries the partial answer as stored; the page's own (on the click) does not.
+      if (data.step === "cancelled") {
+        const cancelled = { ...turn, status: "cancelled" as const, error: text(data.detail) || null, activity: null };
+        return typeof data.answer === "string" ? settle(cancelled, data.answer) : cancelled;
+      }
       return { ...turn };
     case "evidence": {
       const item = citedEvidence(data as unknown as FollowUpEvidence);
@@ -88,12 +97,8 @@ export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): Foll
     }
     case "answer_delta":
       return { ...turn, answer: turn.answer + text(data.text), activity: null };
-    // The final answer keeps only the passages and records it cites, as the stored turn does.
-    case "answer": {
-      const answer = text(data.text) || turn.answer;
-      const evidence = turn.evidence.filter((item) => answer.includes(`[${item.contextId}]`));
-      return { ...turn, answer, evidence, status: "done", activity: null };
-    }
+    case "answer":
+      return settle({ ...turn, status: "done", activity: null }, text(data.text) || turn.answer);
     case "error":
       return { ...turn, status: "error", error: text(data.message) || { key: "errors.unknown" }, activity: null };
     // A turn that finished sent its answer first; one still running here was stopped.

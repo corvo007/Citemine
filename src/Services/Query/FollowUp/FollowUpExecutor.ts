@@ -70,15 +70,17 @@ const toolArgsSchema = z
  * Answer one follow-up turn with the Deep Research agent loop, the library tools and the database
  * tools, then persist it. Streams `status` (tool steps), `evidence` (passages and records new to the
  * page), `answer_delta` and a final `answer` whose citations are canonical ids, as a quick-search
- * answer's are.
+ * answer's are. A turn cancelled while its answer streams ends with `status: cancelled` carrying the
+ * partial answer as stored, and is stored cancelled with it, never as done.
  */
 export async function executeFollowUp(followUpId: string, write: SseWriter, signal: AbortSignal): Promise<void> {
   const turn = getFollowUp(followUpId);
   if (turn == null) throw new Error(`Follow-up ${followUpId} not found`);
   try {
-    const { answer, evidence } = await answerFollowUp(turn, write, signal);
-    finishFollowUp(turn.id, { status: "done", answer, evidence });
-    write("answer", { text: answer });
+    const outcome = await answerFollowUp(turn, write, signal);
+    finishFollowUp(turn.id, outcome);
+    if (outcome.status === "done") write("answer", { text: outcome.answer });
+    else write("status", { step: "cancelled", answer: outcome.answer });
   } catch (err) {
     if (signal.aborted) finishFollowUp(turn.id, { status: "cancelled" });
     else finishFollowUp(turn.id, { status: "error", error: err instanceof Error ? err.message : String(err) });
@@ -88,11 +90,14 @@ export async function executeFollowUp(followUpId: string, write: SseWriter, sign
 
 type FollowUpQuery = NonNullable<ReturnType<typeof getQueryWithContexts>>;
 
-async function answerFollowUp(
-  turn: FollowUpRow,
-  write: SseWriter,
-  signal: AbortSignal,
-): Promise<{ answer: string; evidence: FollowUpEvidence[] }> {
+/** How a turn's answering ended: answered, or cancelled with whatever answer it had streamed by then. */
+interface TurnOutcome {
+  status: "done" | "cancelled";
+  answer: string;
+  evidence: FollowUpEvidence[];
+}
+
+async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: AbortSignal): Promise<TurnOutcome> {
   const query = getQueryWithContexts(turn.queryId);
   if (query == null) throw new Error(`Query ${turn.queryId} not found`);
   const kind = query.searchMode === "deep_research" ? "deep_research" : "quick";
@@ -157,13 +162,26 @@ async function answerFollowUp(
     question: turn.question,
   });
 
-  // The loop streams every step's text; the page shows it as the answer and clears it when a tool runs.
+  // The loop streams every step's text; the page shows it as the answer and clears it when a tool runs,
+  // so `draft` (what a cancel keeps) is the text since the last tool step.
+  let draft = "";
   const relay: SseWriter = (event, data) => {
-    if (event === "dr_agent_text") return write("answer_delta", { text: agentTextSchema.parse(data).text });
+    if (event !== "dr_agent_text") return;
+    const { text } = agentTextSchema.parse(data);
+    draft += text;
+    return write("answer_delta", { text });
   };
   const evidenceRegistry = new Map<string, DrEvidenceItem>();
   const found = new Map<string, FollowUpEvidence>();
+  /** An answer as stored, with the sources it cites among those this turn found. */
+  const cite = (raw: string): Omit<TurnOutcome, "status"> => {
+    const answer = numbering.toStored(raw, found.keys());
+    const cited = new Set(extractCanonicalCitationIds(answer));
+    const evidence = [...found.values()].filter((item) => cited.has(item.contextId)).sort((a, b) => a.rank - b.rank);
+    return { answer, evidence };
+  };
   const runTool: ToolExecutor = async (call, toolCtx) => {
+    draft = "";
     const args = toolArgsSchema.parse(JSON.parse(jsonrepair(call.arguments)));
     const lookup = [args.condition, args.intervention, args.term].filter((part) => part != null).join(" · ");
     const subject = args.query ?? args.nctId ?? args.drugName ?? args.setId ?? args.id ?? (lookup || undefined);
@@ -213,24 +231,27 @@ async function answerFollowUp(
     domainEvidenceStore: store,
   };
   write("status", { step: "answering" });
-  const result = await runAgentLoop({
-    systemPrompt: buildFollowUpSystemPrompt(kind),
-    userMessage,
-    tools: FOLLOW_UP_TOOLS,
-    config: settings.llm.answer,
-    ctx,
-    maxSteps: MAX_STEPS,
-    terminalTools: [],
-    executeTool: runTool,
-    summaryPrompt: FOLLOW_UP_FINAL_PROMPT,
-  });
+  let result: Awaited<ReturnType<typeof runAgentLoop>>;
+  try {
+    result = await runAgentLoop({
+      systemPrompt: buildFollowUpSystemPrompt(kind),
+      userMessage,
+      tools: FOLLOW_UP_TOOLS,
+      config: settings.llm.answer,
+      ctx,
+      maxSteps: MAX_STEPS,
+      terminalTools: [],
+      executeTool: runTool,
+      summaryPrompt: FOLLOW_UP_FINAL_PROMPT,
+    });
+  } catch (err) {
+    if (signal.aborted) return { status: "cancelled", ...cite(draft) };
+    throw err;
+  }
 
   const raw = result.lastResponse?.text ?? "";
   if (raw.trim().length === 0) throw new Error(`The answer model returned no text (loop ended: ${result.reason})`);
-  const answer = numbering.toStored(raw, found.keys());
-  const cited = new Set(extractCanonicalCitationIds(answer));
-  const evidence = [...found.values()].filter((item) => cited.has(item.contextId)).sort((a, b) => a.rank - b.rank);
-  return { answer, evidence };
+  return { status: "done", ...cite(raw) };
 }
 
 /**

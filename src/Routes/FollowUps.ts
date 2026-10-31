@@ -154,7 +154,8 @@ followUpsRoute.get(
         }
         for (const item of turn.evidence) await write("evidence", item);
         if (turn.status === "error") await write("error", turn.error != null ? { message: turn.error } : {});
-        else if (turn.status === "cancelled") await write("status", { step: "cancelled", detail: turn.error });
+        else if (turn.status === "cancelled")
+          await write("status", { step: "cancelled", detail: turn.error, answer: turn.answer });
         else await write("answer", { text: turn.answer });
         await write("done", {});
       },
