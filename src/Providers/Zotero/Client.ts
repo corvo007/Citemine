@@ -83,7 +83,10 @@ export function createZoteroClient(config: ZoteroConfig) {
     const items: ZoteroEnvelope[] = [];
     let start = 0;
     while (true) {
-      const res = await zoteroFetch(`${base}?${query}&start=${start}&limit=${PAGE_SIZE}`, signal);
+      const res = await zoteroFetch(
+        `${base}?${query}${query === "" ? "" : "&"}start=${start}&limit=${PAGE_SIZE}`,
+        signal,
+      );
       onPage?.(res);
       const batch = await parseEnvelopes(res);
       items.push(...batch);
@@ -97,13 +100,17 @@ export function createZoteroClient(config: ZoteroConfig) {
     return items;
   }
 
+  /**
+   * Top-level items only, as the collection lists them in Zotero: `/items` also returns child notes
+   * and attachments, which belong to their parent and would count as items of other types.
+   */
   function itemsBase(collectionKey?: string): string {
-    return collectionKey != null ? `${ZOTERO_API}/collections/${collectionKey}/items` : `${ZOTERO_API}/items`;
+    return collectionKey != null ? `${ZOTERO_API}/collections/${collectionKey}/items/top` : `${ZOTERO_API}/items/top`;
   }
 
-  /** Fetch items (optionally filtered by collection). Excludes attachments. */
+  /** Fetch the top-level items (optionally of one collection), standalone notes and attachments included. */
   async function fetchZoteroItems(collectionKey?: string, signal?: AbortSignal): Promise<ZoteroEnvelope[]> {
-    return fetchAllPages(itemsBase(collectionKey), "itemType=-attachment", signal);
+    return fetchAllPages(itemsBase(collectionKey), "", signal);
   }
 
   /** Fetch children (attachments) for an item */
@@ -202,18 +209,13 @@ export function createZoteroClient(config: ZoteroConfig) {
   ): Promise<ZoteroItemsSince> {
     let libraryVersion = version;
 
-    const items = await fetchAllPages(
-      itemsBase(collectionKey),
-      `itemType=-attachment&since=${version}`,
-      signal,
-      (res) => {
-        const versionHeader = res.headers.get("Last-Modified-Version");
-        if (versionHeader != null) {
-          const parsed = parseInt(versionHeader, 10);
-          if (!Number.isNaN(parsed)) libraryVersion = parsed;
-        }
-      },
-    );
+    const items = await fetchAllPages(itemsBase(collectionKey), `since=${version}`, signal, (res) => {
+      const versionHeader = res.headers.get("Last-Modified-Version");
+      if (versionHeader != null) {
+        const parsed = parseInt(versionHeader, 10);
+        if (!Number.isNaN(parsed)) libraryVersion = parsed;
+      }
+    });
 
     return { items, libraryVersion };
   }
