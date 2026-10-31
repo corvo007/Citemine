@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { db, DATA_DIR } from "@/DB/Client";
 import { works } from "@/DB/Schema";
@@ -43,7 +43,8 @@ export interface ZoteroImportCounts {
 
 /**
  * Import Zotero items not yet in the library: pick each item's original PDF, copy it, ingest the
- * copies, and link the works to their Zotero keys.
+ * copies, and link the works to their Zotero keys. A stop keeps the counts so far: copies that were
+ * never ingested are removed, and the pipeline rolls back the papers it had not finished.
  */
 export async function importNewItems(
   client: ZoteroClient,
@@ -58,12 +59,19 @@ export async function importNewItems(
   const zoteroKeyMap = new Map<string, string>();
   let noPdf = 0;
   let acquireFailed = 0;
+  const stopped = () => signal?.aborted === true; // read afresh: a stop lands while items await
 
   for (const env of envelopes) {
-    signal?.throwIfAborted();
+    if (stopped()) break;
     const itemData = zoteroItemDataSchema.parse(env.data);
     const title = plainMetadataText(itemData.title); // Zotero titles keep <i>/<sub> markup
-    const pdf = await findPdfAttachment(client, env.key, signal);
+    let pdf: ZoteroAttachmentData | null;
+    try {
+      pdf = await findPdfAttachment(client, env.key, signal);
+    } catch (err) {
+      if (stopped()) break;
+      throw err;
+    }
 
     if (pdf == null) {
       log.warn({ module: "Zotero" }, `No PDF for "${title}" (${env.key}), skipping`);
@@ -79,7 +87,7 @@ export async function importNewItems(
     try {
       await acquirePdf(client, pdf, destPath, signal);
     } catch (err) {
-      if (signal?.aborted === true) throw err;
+      if (stopped()) break;
       // Intentional batch-continuation: one unreadable/moved file must not sink the batch
       acquireFailed++;
       log.error({ module: "Zotero" }, `Cannot read PDF for "${title}" (${env.key}): ${(err as Error).message}`);
@@ -107,9 +115,13 @@ export async function importNewItems(
 
   log.info(
     { module: "Zotero" },
-    `${pipelineItems.length} items with PDF, ${noPdf} without, ${acquireFailed} unreadable`,
+    `${pipelineItems.length} items with PDF, ${noPdf} without, ${acquireFailed} unreadable${stopped() ? ", stopped" : ""}`,
   );
 
+  if (stopped()) {
+    for (const item of pipelineItems) dropCopy(item.input.pdfPath);
+    return { imported: 0, noPdf, duplicates: 0, failed: acquireFailed };
+  }
   if (pipelineItems.length === 0) {
     return { imported: 0, noPdf, duplicates: 0, failed: acquireFailed };
   }
@@ -121,10 +133,12 @@ export async function importNewItems(
   // zoteroKeyMap, while r.workId is the canonical ID (same for ingested, different for duplicates)
   const inCitemine = (r: PipelineResult) => r.status === "ingested" || r.status === "abstract-only";
   for (const [i, r] of results.entries()) {
+    const item = pipelineItems[i];
+    if (item == null) continue;
+    // A paper the stop reached before ingestion started keeps its copy; the pipeline removed the rest
+    if (r.status === "cancelled") dropCopy(item.input.pdfPath);
     if (!inCitemine(r) && r.status !== "duplicate") continue;
-    const inputWorkId = pipelineItems[i]?.input.workId;
-    if (inputWorkId == null) continue;
-    const zKey = zoteroKeyMap.get(inputWorkId);
+    const zKey = zoteroKeyMap.get(item.input.workId);
     if (zKey == null) continue;
     db.update(works)
       .set({ zoteroItemKey: zKey })
@@ -138,6 +152,15 @@ export async function importNewItems(
 
   log.info({ module: "Zotero" }, `Import batch: ${imported} ingested, ${duplicates} dup, ${failed} failed`);
   return { imported, noPdf, duplicates, failed };
+}
+
+/** Remove a copy that was never ingested; failing to only leaves a stray file in ZOTERO_PDF_DIR. */
+function dropCopy(path: string): void {
+  try {
+    rmSync(path, { force: true });
+  } catch (err) {
+    log.warn({ module: "Zotero" }, `Could not remove the unused copy ${path}: ${(err as Error).message}`);
+  }
 }
 
 /** Pick the PDF to ingest among an item's children (original over derived copies) */

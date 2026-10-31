@@ -303,11 +303,11 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
     metrics: { total: academic.length, pending: toImport.length, updating: toUpdate.length },
   });
 
-  // Update metadata for existing works
+  // Update metadata for existing works; a stop reports what was done before it
   let updated = 0;
   let updateFailed = 0;
   for (const env of toUpdate) {
-    signal?.throwIfAborted();
+    if (signal?.aborted === true) break;
     try {
       updateWorkMetadata(env);
       updated++;

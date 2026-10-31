@@ -78,7 +78,8 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | `Library/` | 5 | 1,703 | `Operations`（搜索候选、排序、入库、加入库）、`PaperRepository`、`References`、`Management` |
 | `Online/` | 5 | 1,346 | `OnlineSearch` 在线快搜编排、`SearchDispatch` 多源搜索、`PdfSourceDispatch`、`JournalQuality`（JCR / 分区） |
 | `BrowserConnector/` | 3 | 409 | 与浏览器扩展的配对、任务队列、HTML 导入 |
-| 顶层文件 | 4 | 1,072 | `Zotero`（导入 / 导出 / 同步）、`Settings`、`Preflight`、`ProviderInstances` |
+| `Zotero/` | 1 | 207 | `Import`：Zotero 条目选原版 PDF、复制、入库、写回 key（导入与同步共用，停止时保留计数、删掉未入库的复制件） |
+| 顶层文件 | 4 | 1,065 | `Zotero`（状态、导入 / 同步编排与游标、导出）、`Settings`、`Preflight`、`ProviderInstances` |
 
 ### 4.2 Providers（15,880 行）
 
