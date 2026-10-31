@@ -110,25 +110,26 @@ export function PapersPage() {
     }
   }, [demo, libraryFilter]);
 
+  // A first page starts a new list; a page of an earlier list (another library or filter) that
+  // answers late is dropped rather than appended to this one.
+  const listRequest = useRef(0);
   const fetchPapers = useCallback(
     async (offset: number) => {
+      const request = offset === 0 ? ++listRequest.current : listRequest.current;
       setLoading(true);
       setListError(null);
       const filters = { libraryId: libraryFilter, q, fullText, sortBy, sortDir, limit: PAGE_SIZE, offset };
       try {
-        if (demo) {
-          const result = filterDemoPapers(DEMO_PAPERS, filters);
-          setPapers((current) => (offset === 0 ? result.papers : [...current, ...result.papers]));
-          setTotal(result.total);
-          return;
-        }
-        const result = await api.listPapers(buildPaperListParams(filters));
+        const result = demo
+          ? filterDemoPapers(DEMO_PAPERS, filters)
+          : await api.listPapers(buildPaperListParams(filters));
+        if (request !== listRequest.current) return;
         setPapers((current) => (offset === 0 ? result.papers : [...current, ...result.papers]));
         setTotal(result.total);
       } catch (error) {
-        setListError(readError(error));
+        if (request === listRequest.current) setListError(readError(error));
       } finally {
-        setLoading(false);
+        if (request === listRequest.current) setLoading(false);
       }
     },
     [demo, fullText, libraryFilter, q, sortBy, sortDir],
@@ -496,7 +497,6 @@ export function PapersPage() {
             <Virtuoso
               className="h-full"
               data={papers}
-              initialItemCount={Math.min(papers.length, 20)}
               endReached={() => {
                 if (!loading && hasMore) void fetchPapers(papers.length);
               }}
