@@ -4,7 +4,7 @@
  * API keys come from Settings DB (fullTextProviders), not environment variables.
  */
 
-import type { FullTextResult, ExtractedFullText, ApiStrategy } from "./types";
+import type { FullTextResult, ExtractedFullText, ApiStrategy } from "./Types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
 import { getStrategiesForUrl, getStrategiesForDomain, getStrategiesByDoiPrefix } from "./PublisherStrategies";
@@ -12,12 +12,12 @@ import { getApiExtractor } from "@/Lib/ProviderRegistry";
 import { http } from "@/Lib/HttpClient";
 import { resolveDoiUrl } from "@/Lib/DoiResolver";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
-import { pmcSelectors } from "./selectors/pmc";
+import { pmcSelectors } from "./Selectors/Pmc";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
 import { parsePmcXml } from "./ApiExtractor";
-import { convertToContentRegions } from "./types";
+import { convertToContentRegions } from "./Types";
 import { assessBodyPresence, isPaywallPreview } from "@/Lib/BodyPresence";
 import { lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
 

@@ -4,22 +4,22 @@
  * API credentials come from Settings DB (fullTextProviders), not from here.
  */
 
-import type { HtmlStrategy, ApiStrategy } from "./types";
-import { mdpiSelectors } from "./selectors/mdpi";
-import { plosSelectors } from "./selectors/plos";
-import { arxivSelectors } from "./selectors/arxiv";
-import { pmcSelectors } from "./selectors/pmc";
-import { frontiersSelectors } from "./selectors/frontiers";
-import { bmcSelectors } from "./selectors/bmc";
-import { natureSelectors } from "./selectors/nature";
-import { springerSelectors } from "./selectors/springer";
-import { sciencedirectSelectors } from "./selectors/sciencedirect";
-import { wileySelectors } from "./selectors/wiley";
-import { taylorSelectors } from "./selectors/taylor";
-import { oupSelectors } from "./selectors/oup";
-import { ieeeSelectors } from "./selectors/ieee";
-import { silverchairSelectors } from "./selectors/silverchair";
-import { cellLancetSelectors } from "./selectors/cellLancet";
+import type { HtmlStrategy, ApiStrategy } from "./Types";
+import { mdpiSelectors } from "./Selectors/Mdpi";
+import { plosSelectors } from "./Selectors/Plos";
+import { arxivSelectors } from "./Selectors/Arxiv";
+import { pmcSelectors } from "./Selectors/Pmc";
+import { frontiersSelectors } from "./Selectors/Frontiers";
+import { bmcSelectors } from "./Selectors/Bmc";
+import { natureSelectors } from "./Selectors/Nature";
+import { springerSelectors } from "./Selectors/Springer";
+import { sciencedirectSelectors } from "./Selectors/ScienceDirect";
+import { wileySelectors } from "./Selectors/Wiley";
+import { taylorSelectors } from "./Selectors/Taylor";
+import { oupSelectors } from "./Selectors/Oup";
+import { ieeeSelectors } from "./Selectors/Ieee";
+import { silverchairSelectors } from "./Selectors/Silverchair";
+import { cellLancetSelectors } from "./Selectors/CellLancet";
 
 type PublisherStrategy = HtmlStrategy | ApiStrategy;
 

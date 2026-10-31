@@ -6,7 +6,7 @@ import { embeddingRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError, BadRequestError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
-import type { EmbeddingProvider } from "./types";
+import type { EmbeddingProvider } from "./Types";
 import { log } from "@/Lib/Logger";
 
 const DEFAULT_CONCURRENCY = 16;

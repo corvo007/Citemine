@@ -15,21 +15,21 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { api } from "@/lib/api/client";
-import { readError } from "@/lib/errors";
-import { messageText, type UiMessage } from "@/lib/i18n/message";
-import { useDemoMode } from "@/lib/demo";
-import { setLanguage } from "@/lib/i18n";
-import { useTheme, type ThemePreference } from "@/lib/theme";
-import { useDrStore } from "@/stores/drStore";
-import { libraryNameMap } from "@/lib/libraries";
-import { useLibraryStore } from "@/stores/libraryStore";
-import { useQueryStore } from "@/stores/queryStore";
-import { useSettingsStore } from "@/stores/settingsStore";
-import type { RecentQuery } from "@/types/api";
-import { LogoMark, Wordmark } from "@/components/Brand";
-import { IconButton, cn } from "@/components/ui";
-import { FindProvider } from "@/features/find/FindProvider";
+import { api } from "@/Lib/Api/Client";
+import { readError } from "@/Lib/Errors";
+import { messageText, type UiMessage } from "@/Lib/I18n/Message";
+import { useDemoMode } from "@/Lib/Demo";
+import { setLanguage } from "@/Lib/I18n";
+import { useTheme, type ThemePreference } from "@/Lib/Theme";
+import { useDrStore } from "@/Stores/DrStore";
+import { libraryNameMap } from "@/Lib/Libraries";
+import { useLibraryStore } from "@/Stores/LibraryStore";
+import { useQueryStore } from "@/Stores/QueryStore";
+import { useSettingsStore } from "@/Stores/SettingsStore";
+import type { RecentQuery } from "@/Lib/Api/Types";
+import { LogoMark, Wordmark } from "@/Components/Brand";
+import { IconButton, cn } from "@/Components/Ui";
+import { FindProvider } from "@/Features/Find/FindProvider";
 
 export interface DrawerState {
   open: boolean;

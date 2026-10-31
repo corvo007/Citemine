@@ -6,7 +6,7 @@ import { sniffContent } from "@/Lib/ContentSniff";
 import { classifyHtmlBytes } from "@/Lib/HtmlChallengeDetector";
 import { isFastFailHost } from "@/Lib/PaywallHosts";
 import { log } from "@/Lib/Logger";
-import type { DownloadAdapter, DownloadMeta } from "./types";
+import type { DownloadAdapter, DownloadMeta } from "./Types";
 
 export const adapter: DownloadAdapter = { download: downloadWithFetch };
 

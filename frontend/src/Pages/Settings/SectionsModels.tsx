@@ -1,0 +1,549 @@
+import { Activity, Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { messageText, type UiMessage } from "@/Lib/I18n/Message";
+import { resolveRoleModelId } from "@/Stores/SettingsStore";
+import { newModelId } from "./Factories";
+import type {
+  EmbeddingConfig,
+  LlmModelEntry,
+  LlmProviderConfig,
+  LlmRoleAssignments,
+  RerankerConfig,
+} from "@/Lib/Api/Types";
+import { CheckboxField, Field, Header, NumberField, RoleSelect, SelectField, TextAreaField } from "./Fields";
+
+const ROLE_LABEL_KEYS = {
+  planner: "settings.rolePlanner",
+  answer: "settings.roleAnswer",
+  summarizer: "settings.roleSummarizer",
+  coordinator: "settings.roleDrCoordinator",
+  researcher: "settings.roleDrResearcher",
+  evaluator: "settings.roleDrEvaluator",
+  writer: "settings.roleDrWriter",
+} as const;
+
+/** Outcome of probing a provider's API host with the values currently in the form (saved or not). */
+export type ProviderTestResult =
+  | { status: "ok"; latencyMs: number; modelCount: number }
+  | { status: "error"; message: UiMessage };
+
+export function ProvidersSection({
+  busy,
+  providers,
+  selectedIndex,
+  selectedProvider,
+  setProviders,
+  setSelectedIndex,
+  onDiscover,
+  onTest,
+  testResult,
+  onSave,
+  onDelete,
+  roles,
+}: {
+  busy: boolean;
+  providers: LlmProviderConfig[];
+  selectedIndex: number;
+  selectedProvider: LlmProviderConfig | null;
+  /** Role assignments decide which thinking default an unchosen model entry shows. */
+  roles: LlmRoleAssignments | null;
+  setProviders: (updater: (current: LlmProviderConfig[]) => LlmProviderConfig[]) => void;
+  setSelectedIndex: (index: number) => void;
+  onDiscover: (provider: LlmProviderConfig, index: number) => Promise<void>;
+  onTest: (provider: LlmProviderConfig, index: number) => Promise<void>;
+  testResult: { index: number; result: ProviderTestResult } | null;
+  onSave: () => Promise<void>;
+  /** Removes the provider from the draft; the change is written by the section's Save. */
+  onDelete: (index: number) => void;
+}) {
+  const { t } = useTranslation();
+  // Deleting asks once, inline in the list row, instead of a browser confirm dialog.
+  const [confirmIndex, setConfirmIndex] = useState<number | null>(null);
+  const updateProvider = (patch: Partial<LlmProviderConfig>) => {
+    setProviders((current) =>
+      current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)),
+    );
+  };
+  const updateModel = (modelIndex: number, patch: Partial<LlmModelEntry>) => {
+    setProviders((current) =>
+      current.map((provider, providerIndex) =>
+        providerIndex === selectedIndex
+          ? {
+              ...provider,
+              models: provider.models.map((model, index) => (index === modelIndex ? { ...model, ...patch } : model)),
+            }
+          : provider,
+      ),
+    );
+  };
+
+  return (
+    <section>
+      <Header title={t("settings.navProviders")} onSave={onSave} busy={busy} />
+      <div className="flex flex-col gap-4 xl:flex-row">
+        <div className="w-full shrink-0 xl:w-60">
+          <div className="overflow-hidden rounded-md border border-line">
+            {providers.map((provider, index) => (
+              <div
+                key={`${provider.id}-${index}`}
+                className={`group flex w-full items-center gap-1 border-b border-line pl-3 pr-1.5 text-sm last:border-0 ${
+                  selectedIndex === index ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-surface-2"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedIndex(index)}
+                  className="flex min-w-0 flex-1 items-center gap-2 py-2 text-left"
+                >
+                  <span
+                    className={`h-2 w-2 shrink-0 rounded-full ${provider.enabled !== false ? "bg-ok" : "bg-line-strong"}`}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{provider.name || t("settings.unnamed")}</span>
+                  <span className="text-xs text-faint">{provider.models.length}</span>
+                </button>
+                {confirmIndex === index ? (
+                  <span className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      title={t("settings.deleteProvider")}
+                      aria-label={t("settings.deleteProvider")}
+                      onClick={() => {
+                        setConfirmIndex(null);
+                        onDelete(index);
+                      }}
+                      className="rounded p-1 text-danger hover:bg-danger-soft"
+                    >
+                      <Check size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      title={t("common.cancel")}
+                      aria-label={t("common.cancel")}
+                      onClick={() => setConfirmIndex(null)}
+                      className="rounded p-1 text-muted hover:bg-surface-2"
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    title={t("settings.deleteProvider")}
+                    aria-label={t("settings.deleteProvider")}
+                    onClick={() => setConfirmIndex(index)}
+                    className="shrink-0 rounded p-1 text-faint opacity-0 transition-opacity hover:bg-danger-soft hover:text-danger focus-visible:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                )}
+              </div>
+            ))}
+            {providers.length === 0 && <div className="px-3 py-2 text-sm text-faint">{t("settings.noProviders")}</div>}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setProviders((current) => [
+                ...current,
+                { id: "", name: t("settings.newProvider"), type: "openai", apiHost: "", apiKey: "", enabled: true, models: [] },
+              ]);
+              setSelectedIndex(providers.length);
+            }}
+            className="mt-2 flex w-full items-center justify-center gap-1 rounded-md border border-dashed border-line-strong py-1.5 text-xs text-muted hover:border-line-strong hover:text-ink"
+          >
+            <Plus size={13} />
+            {t("settings.addProvider")}
+          </button>
+        </div>
+
+        {selectedProvider != null && (
+          <div className="min-w-0 flex-1 space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field
+                label={t("settings.name")}
+                value={selectedProvider.name}
+                onChange={(value) => updateProvider({ name: value })}
+              />
+              <SelectField
+                label={t("settings.type")}
+                value={selectedProvider.type}
+                options={[
+                  { value: "openai", label: t("settings.typeOpenai") },
+                  { value: "anthropic", label: "Anthropic" },
+                  { value: "gemini", label: "Gemini" },
+                ]}
+                onChange={(value) => updateProvider({ type: value as LlmProviderConfig["type"] })}
+              />
+              <Field
+                label="API Host"
+                value={selectedProvider.apiHost}
+                onChange={(value) => updateProvider({ apiHost: value })}
+                className="sm:col-span-2"
+              />
+              <Field
+                label="API Key"
+                type="password"
+                value={selectedProvider.apiKey}
+                onChange={(value) => updateProvider({ apiKey: value })}
+                className="sm:col-span-2"
+              />
+            </div>
+            <CheckboxField
+              label={t("settings.enable")}
+              checked={selectedProvider.enabled !== false}
+              onChange={(enabled) => updateProvider({ enabled })}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={busy || selectedProvider.apiHost.trim().length === 0}
+                onClick={() => void onTest(selectedProvider, selectedIndex)}
+                className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Activity size={12} className="mr-1 inline" />
+                {t("settings.test")}
+              </button>
+              {testResult != null && testResult.index === selectedIndex && (
+                <span
+                  className={`min-w-0 truncate text-xs ${testResult.result.status === "ok" ? "text-ok" : "text-danger"}`}
+                >
+                  {testResult.result.status === "ok"
+                    ? t("settings.testOk", { count: testResult.result.modelCount, ms: testResult.result.latencyMs })
+                    : t("settings.testFailed", { message: messageText(testResult.result.message) })}
+                </span>
+              )}
+            </div>
+            <div>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-medium text-ink">{t("settings.models")}</h3>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy || selectedProvider.apiHost.trim().length === 0}
+                    onClick={() => void onDiscover(selectedProvider, selectedIndex)}
+                    className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <RefreshCw size={12} className="mr-1 inline" />
+                    {t("settings.discover")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setProviders((current) =>
+                        current.map((provider, index) =>
+                          index === selectedIndex
+                            ? {
+                                ...provider,
+                                models: [
+                                  ...provider.models,
+                                  { id: newModelId(), name: t("settings.newModel"), model: "", maxTokens: 4096, temperature: 0.3 },
+                                ],
+                              }
+                            : provider,
+                        ),
+                      )
+                    }
+                    className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2"
+                  >
+                    <Plus size={12} className="mr-1 inline" />
+                    {t("settings.add")}
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {selectedProvider.models.map((model, index) => (
+                  // Two rows of three aligned columns: names on top, generation settings below. One row of
+                  // seven left each name a few characters wide in the provider pane.
+                  <div
+                    key={`${model.id}-${index}`}
+                    className="grid grid-cols-2 gap-x-2 gap-y-3 rounded-md border border-line p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)_28px]"
+                  >
+                    <Field
+                      label={t("settings.name")}
+                      value={model.name}
+                      onChange={(value) => updateModel(index, { name: value })}
+                    />
+                    <Field
+                      label={t("settings.modelId")}
+                      value={model.model}
+                      onChange={(value) => updateModel(index, { model: value })}
+                    />
+                    {/* Context window and pricing are looked up by this name; a relay's alias needs the real one. */}
+                    <Field
+                      label={t("settings.baseModel")}
+                      value={model.baseModel ?? ""}
+                      placeholder={model.model}
+                      title={t("settings.baseModelHint")}
+                      onChange={(value) => updateModel(index, { baseModel: value.trim().length > 0 ? value : undefined })}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProviders((current) =>
+                          current.map((provider, providerIndex) =>
+                            providerIndex === selectedIndex
+                              ? { ...provider, models: provider.models.filter((_, modelIndex) => modelIndex !== index) }
+                              : provider,
+                          ),
+                        )
+                      }
+                      aria-label={t("settings.removeModel")}
+                      title={t("settings.removeModel")}
+                      className="self-end justify-self-start rounded p-1.5 text-faint hover:bg-danger-soft hover:text-danger"
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                    <NumberField
+                      label={t("settings.maxTokens")}
+                      value={model.maxTokens}
+                      onChange={(value) => updateModel(index, { maxTokens: value })}
+                    />
+                    <NumberField
+                      label={t("settings.temperature")}
+                      value={model.temperature}
+                      step="0.1"
+                      onChange={(value) => updateModel(index, { temperature: value })}
+                    />
+                    <SelectField
+                      label={t("settings.thinking")}
+                      value={model.thinking ?? thinkingDefaultFor(model.id, roles)}
+                      options={thinkingOptions(model, roles, t)}
+                      onChange={(value) =>
+                        updateModel(index, {
+                          thinking:
+                            value === "enabled" || value === "disabled" || value === "provider" ? value : undefined,
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Thinking default for an entry that has no choice yet, mirroring `resolveAllRoles` on the backend:
+ * entries used only by Deep Research roles run with thinking on, everything else off.
+ */
+function thinkingDefaultFor(modelId: string, roles: LlmRoleAssignments | null): "enabled" | "disabled" {
+  if (roles == null || modelId.length === 0) return "disabled";
+  const resolve = (roleModelId: string) => (roleModelId.length > 0 ? roleModelId : roles.defaultModelId);
+  const quickSearch = [roles.planner, roles.answer, roles.summarizer].map(resolve);
+  const deepResearch = Object.values(roles.deepResearch).map(resolve);
+  return deepResearch.includes(modelId) && !quickSearch.includes(modelId) ? "enabled" : "disabled";
+}
+
+function thinkingOptions(
+  model: LlmModelEntry,
+  roles: LlmRoleAssignments | null,
+  t: (key: string) => string,
+): Array<{ value: string; label: string }> {
+  const fallback = model.thinking == null ? thinkingDefaultFor(model.id, roles) : null;
+  const suffix = (value: "enabled" | "disabled") => (fallback === value ? t("settings.thinkingDefaultSuffix") : "");
+  return [
+    { value: "enabled", label: `${t("settings.thinkingOn")}${suffix("enabled")}` },
+    { value: "disabled", label: `${t("settings.thinkingOff")}${suffix("disabled")}` },
+    { value: "provider", label: t("settings.thinkingProvider") },
+  ];
+}
+
+export function RolesSection({
+  busy,
+  modelOptions,
+  roles,
+  setRoles,
+  onSave,
+}: {
+  busy: boolean;
+  modelOptions: Array<{ id: string; label: string }>;
+  roles: LlmRoleAssignments;
+  setRoles: (roles: LlmRoleAssignments) => void;
+  onSave: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const setRole = (path: string, value: string) => {
+    if (path === "defaultModelId" || path === "planner" || path === "answer" || path === "summarizer") {
+      setRoles({ ...roles, [path]: value });
+      return;
+    }
+    const key = path.replace("deepResearch.", "") as keyof LlmRoleAssignments["deepResearch"];
+    setRoles({ ...roles, deepResearch: { ...roles.deepResearch, [key]: value } });
+  };
+
+  return (
+    <section>
+      <Header title={t("settings.navRoles")} onSave={onSave} busy={busy} />
+      <div className="max-w-2xl space-y-3">
+        <RoleSelect
+          label={t("settings.defaultModel")}
+          value={roles.defaultModelId}
+          options={modelOptions}
+          onChange={(value) => setRole("defaultModelId", value)}
+        />
+        <div className="rounded-md border border-line">
+          {(["planner", "answer", "summarizer"] as const).map((role) => (
+            <RoleSelect
+              key={role}
+              label={t(ROLE_LABEL_KEYS[role])}
+              value={resolveRoleModelId(roles, role)}
+              options={modelOptions}
+              inheritValue={roles[role] === ""}
+              onChange={(value) => setRole(role, value === roles.defaultModelId ? "" : value)}
+            />
+          ))}
+        </div>
+        <div className="rounded-md border border-line">
+          {(["coordinator", "researcher", "evaluator", "writer"] as const).map((role) => (
+            <RoleSelect
+              key={role}
+              label={t(ROLE_LABEL_KEYS[role])}
+              value={resolveRoleModelId(roles, `deepResearch.${role}`)}
+              options={modelOptions}
+              inheritValue={roles.deepResearch[role] === ""}
+              onChange={(value) => setRole(`deepResearch.${role}`, value === roles.defaultModelId ? "" : value)}
+            />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function EmbeddingSection({
+  busy,
+  embedding,
+  setEmbedding,
+  onSave,
+}: {
+  busy: boolean;
+  embedding: EmbeddingConfig;
+  setEmbedding: (config: EmbeddingConfig) => void;
+  onSave: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <Header title={t("settings.navEmbedding")} onSave={onSave} busy={busy} />
+      <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+        <SelectField
+          label={t("settings.provider")}
+          value={embedding.provider}
+          options={["siliconflow", "openai", "vllm"].map((value) => ({ value, label: value }))}
+          onChange={(value) => setEmbedding({ ...embedding, provider: value as EmbeddingConfig["provider"] })}
+        />
+        <Field
+          label={t("settings.model")}
+          value={embedding.model}
+          onChange={(value) => setEmbedding({ ...embedding, model: value })}
+        />
+        <Field
+          label="Base URL"
+          value={embedding.baseUrl}
+          onChange={(value) => setEmbedding({ ...embedding, baseUrl: value })}
+          className="sm:col-span-2"
+        />
+        <Field
+          label="API Key"
+          type="password"
+          value={embedding.apiKey}
+          onChange={(value) => setEmbedding({ ...embedding, apiKey: value })}
+          className="sm:col-span-2"
+        />
+        <NumberField
+          label={t("settings.dimensions")}
+          value={embedding.dimensions}
+          onChange={(value) => setEmbedding({ ...embedding, dimensions: value })}
+        />
+        <NumberField
+          label={t("settings.maxInputChars")}
+          value={embedding.maxInputChars}
+          onChange={(value) => setEmbedding({ ...embedding, maxInputChars: value })}
+        />
+        <NumberField
+          label={t("settings.timeoutMs")}
+          value={embedding.timeoutMs}
+          onChange={(value) => setEmbedding({ ...embedding, timeoutMs: value })}
+        />
+        <NumberField
+          label={t("settings.batchSize")}
+          value={embedding.batchSize ?? 64}
+          onChange={(value) => setEmbedding({ ...embedding, batchSize: value })}
+        />
+        <NumberField
+          label={t("settings.concurrency")}
+          value={embedding.concurrency ?? 1}
+          onChange={(value) => setEmbedding({ ...embedding, concurrency: value })}
+        />
+      </div>
+    </section>
+  );
+}
+
+export function RerankerSection({
+  busy,
+  reranker,
+  setReranker,
+  onSave,
+}: {
+  busy: boolean;
+  reranker: RerankerConfig;
+  setReranker: (config: RerankerConfig) => void;
+  onSave: () => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <section>
+      <Header title={t("settings.navReranker")} onSave={onSave} busy={busy} />
+      <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+        <SelectField
+          label={t("settings.provider")}
+          value={reranker.provider}
+          options={["siliconflow", "openai", "vllm"].map((value) => ({ value, label: value }))}
+          onChange={(value) => setReranker({ ...reranker, provider: value as RerankerConfig["provider"] })}
+        />
+        <Field label={t("settings.model")} value={reranker.model} onChange={(value) => setReranker({ ...reranker, model: value })} />
+        <Field
+          label="Base URL"
+          value={reranker.baseUrl}
+          onChange={(value) => setReranker({ ...reranker, baseUrl: value })}
+          className="sm:col-span-2"
+        />
+        <Field
+          label="API Key"
+          type="password"
+          value={reranker.apiKey}
+          onChange={(value) => setReranker({ ...reranker, apiKey: value })}
+          className="sm:col-span-2"
+        />
+        <NumberField
+          label={t("settings.topN")}
+          value={reranker.topN}
+          onChange={(value) => setReranker({ ...reranker, topN: value })}
+        />
+        <NumberField
+          label={t("settings.maxInputChars")}
+          value={reranker.maxInputChars}
+          onChange={(value) => setReranker({ ...reranker, maxInputChars: value })}
+        />
+        <NumberField
+          label={t("settings.timeoutMs")}
+          value={reranker.timeoutMs}
+          onChange={(value) => setReranker({ ...reranker, timeoutMs: value })}
+        />
+        <TextAreaField
+          label={t("settings.instruction")}
+          value={reranker.instruction ?? ""}
+          onChange={(value) => setReranker({ ...reranker, instruction: value })}
+          className="sm:col-span-2"
+        />
+      </div>
+    </section>
+  );
+}

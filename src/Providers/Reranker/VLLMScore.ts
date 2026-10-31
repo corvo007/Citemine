@@ -3,7 +3,7 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { RerankerConfig } from "@/Types/Settings";
-import type { RerankerProvider } from "./types";
+import type { RerankerProvider } from "./Types";
 import { log } from "@/Lib/Logger";
 import {
   getRerankerInputTokens,

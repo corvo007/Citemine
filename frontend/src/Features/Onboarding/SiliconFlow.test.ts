@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { buildSiliconFlowConfig } from "@/Features/Onboarding/SiliconFlow";
+import type { SettingsResponse } from "@/Lib/Api/Types";
+
+describe("SiliconFlow onboarding config", () => {
+  it("builds one-key LLM, embedding, reranker, and default role assignments", () => {
+    const config = buildSiliconFlowConfig("sk-test", {
+      embedding: { model: "Qwen/Qwen3-VL-Embedding-8B" },
+      reranker: { model: "Qwen/Qwen3-Reranker-8B" },
+    } as SettingsResponse);
+
+    expect(config.provider).toMatchObject({
+      id: "prov_siliconflow",
+      name: "SiliconFlow",
+      type: "openai",
+      apiHost: "https://api.siliconflow.cn/v1",
+      apiKey: "sk-test",
+    });
+    expect(config.provider.models.map((m) => m.id)).toEqual(["sf_deepseek_v41_flash", "sf_deepseek_v41_flash_planner"]);
+    expect(config.provider.models[1]?.thinking).toBe("disabled");
+    expect(config.embedding).toMatchObject({
+      provider: "siliconflow",
+      baseUrl: "https://api.siliconflow.cn/v1",
+      apiKey: "sk-test",
+    });
+    expect(config.reranker).toMatchObject({
+      provider: "siliconflow",
+      baseUrl: "https://api.siliconflow.cn/v1",
+      apiKey: "sk-test",
+    });
+    expect(config.roleAssignments.defaultModelId).toBe("sf_deepseek_v41_flash");
+    expect(config.roleAssignments.planner).toBe("sf_deepseek_v41_flash_planner");
+  });
+});

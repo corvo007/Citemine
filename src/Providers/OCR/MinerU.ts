@@ -4,7 +4,7 @@ import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
 import { postProcessOnlineRegions } from "./PostProcessor";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
-import type { OcrAdapter } from "./types";
+import type { OcrAdapter } from "./Types";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { DATA_DIR } from "@/DB/Client";

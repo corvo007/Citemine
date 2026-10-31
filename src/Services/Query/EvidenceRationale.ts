@@ -15,7 +15,7 @@ import { AbortError, type PipelineContext } from "@/Lib/Pipeline/PipelineContext
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { streamChat } from "@/Providers/LLM";
-import type { TokenUsage } from "@/Providers/LLM/types";
+import type { TokenUsage } from "@/Providers/LLM/Types";
 import {
   listPassagesToExplain,
   saveEvidenceRationales,

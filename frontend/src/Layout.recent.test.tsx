@@ -2,9 +2,9 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "@/Layout";
-import { useLibraryStore } from "@/stores/libraryStore";
-import { useSettingsStore } from "@/stores/settingsStore";
-import type { LibraryListResponse, RecentQuery, SettingsResponse } from "@/types/api";
+import { useLibraryStore } from "@/Stores/LibraryStore";
+import { useSettingsStore } from "@/Stores/SettingsStore";
+import type { LibraryListResponse, RecentQuery, SettingsResponse } from "@/Lib/Api/Types";
 
 const apiMock = vi.hoisted(() => ({
   getSettings: vi.fn(),
@@ -12,11 +12,11 @@ const apiMock = vi.hoisted(() => ({
   listQueries: vi.fn(),
 }));
 
-vi.mock("@/lib/api/client", () => ({
+vi.mock("@/Lib/Api/Client", () => ({
   api: apiMock,
 }));
 
-vi.mock("@/lib/demo", () => ({
+vi.mock("@/Lib/Demo", () => ({
   useDemoMode: () => false,
 }));
 

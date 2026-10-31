@@ -18,7 +18,7 @@
  */
 
 import type { BBox, ContentRegion, ExtractionIssue, TextLine } from "@/Types/Retrieval";
-import type { OcrAdapter } from "./types";
+import type { OcrAdapter } from "./Types";
 import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, NativeBlock } from "@citemine/docext";
 import { loadDocext, docext } from "@/Lib/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";

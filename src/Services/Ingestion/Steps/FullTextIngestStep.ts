@@ -1,7 +1,7 @@
 import { BaseStep } from "@/Lib/Pipeline/BaseStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { ingestFromFullText, type IngestCoreResult } from "@/Services/Ingestion/Ingestion";
-import type { ExtractedFullText } from "@/Providers/FullText/types";
+import type { ExtractedFullText } from "@/Providers/FullText/Types";
 import type { SourceMode, IngestionMetadata } from "@/Types/Retrieval";
 
 export interface FullTextIngestInput {

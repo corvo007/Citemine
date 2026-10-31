@@ -2,30 +2,30 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Outlet } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { useSettingsStore } from "@/stores/settingsStore";
-import type { SettingsResponse } from "@/types/api";
+import { useSettingsStore } from "@/Stores/SettingsStore";
+import type { SettingsResponse } from "@/Lib/Api/Types";
 
 vi.mock("./Layout", () => ({
   Layout: () => <Outlet />,
 }));
 
-vi.mock("./pages/SearchPage", () => ({
+vi.mock("./Pages/SearchPage", () => ({
   SearchPage: () => <div>search page</div>,
 }));
 
-vi.mock("./pages/DrPage", () => ({
+vi.mock("./Pages/DrPage", () => ({
   DrPage: () => <div>dr page</div>,
 }));
 
-vi.mock("./pages/PapersPage", () => ({
+vi.mock("./Pages/PapersPage", () => ({
   PapersPage: () => <div>papers page</div>,
 }));
 
-vi.mock("./pages/SettingsPage", () => ({
+vi.mock("./Pages/SettingsPage", () => ({
   SettingsPage: () => <div>settings page</div>,
 }));
 
-vi.mock("./pages/OnboardingPage", () => ({
+vi.mock("./Pages/OnboardingPage", () => ({
   OnboardingPage: () => <div>onboarding page</div>,
 }));
 

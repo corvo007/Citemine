@@ -1,8 +1,8 @@
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { createRerankerProvider } from "@/Providers/Reranker/Factory";
 import { getSettings } from "@/Services/Settings";
-import type { EmbeddingProvider } from "@/Providers/Embedding/types";
-import type { RerankerProvider } from "@/Providers/Reranker/types";
+import type { EmbeddingProvider } from "@/Providers/Embedding/Types";
+import type { RerankerProvider } from "@/Providers/Reranker/Types";
 
 let embeddingProvider: EmbeddingProvider | null = null;
 let rerankerProvider: RerankerProvider | null = null;

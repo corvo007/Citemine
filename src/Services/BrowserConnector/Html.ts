@@ -4,7 +4,7 @@ import { unproxyHostname } from "@/Lib/EzProxy";
 import { extractHtmlContent } from "@/Providers/FullText/HtmlContentExtractor";
 import { isValidContent } from "@/Providers/FullText/FullTextExtractor";
 import { getStrategiesForUrl } from "@/Providers/FullText/PublisherStrategies";
-import type { ExtractedFullText } from "@/Providers/FullText/types";
+import type { ExtractedFullText } from "@/Providers/FullText/Types";
 import { getSettings } from "@/Services/Settings";
 
 export const MAX_HTML_BYTES = 8 * 1024 * 1024;

@@ -11,7 +11,7 @@ import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
 import { plainMetadataText } from "@/Lib/MetadataText";
-import type { SearchAdapter } from "./types";
+import type { SearchAdapter } from "./Types";
 
 const optionalStringSchema = z
   .string()

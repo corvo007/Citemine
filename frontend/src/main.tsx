@@ -2,8 +2,8 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
-import "@/lib/i18n";
-import { applyTheme } from "@/lib/theme";
+import "@/Lib/I18n";
+import { applyTheme } from "@/Lib/Theme";
 import "./index.css";
 
 // Resolve light/dark before the first paint so the shell never flashes the wrong theme.

@@ -1,4 +1,4 @@
-import type { ExtractedFullText } from "./types";
+import type { ExtractedFullText } from "./Types";
 
 /** Preserve the publisher-supplied PDF text, including degraded symbols, without guessing repairs. */
 export function splitJatsPdfText(

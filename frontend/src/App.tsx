@@ -3,16 +3,16 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Layout } from "./Layout";
-import { DrPage } from "./pages/DrPage";
-import { OnboardingPage } from "./pages/OnboardingPage";
-import { PapersPage } from "./pages/PapersPage";
-import { SearchPage } from "./pages/SearchPage";
-import { SettingsPage } from "./pages/SettingsPage";
-import { ErrorNotice } from "@/components/ErrorNotice";
-import { Button } from "@/components/ui";
-import { clearDemoMode, useDemoMode } from "@/lib/demo";
-import { isSettingsConfigured, useSettingsStore } from "@/stores/settingsStore";
-import { apiUrl } from "@/lib/api/base";
+import { DrPage } from "./Pages/DrPage";
+import { OnboardingPage } from "./Pages/OnboardingPage";
+import { PapersPage } from "./Pages/PapersPage";
+import { SearchPage } from "./Pages/SearchPage";
+import { SettingsPage } from "./Pages/SettingsPage";
+import { ErrorNotice } from "@/Components/ErrorNotice";
+import { Button } from "@/Components/Ui";
+import { clearDemoMode, useDemoMode } from "@/Lib/Demo";
+import { isSettingsConfigured, useSettingsStore } from "@/Stores/SettingsStore";
+import { apiUrl } from "@/Lib/Api/Base";
 
 export default function App() {
   useEffect(() => {

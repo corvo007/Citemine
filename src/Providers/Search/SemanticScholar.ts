@@ -9,7 +9,7 @@ import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
-import type { SearchAdapter } from "./types";
+import type { SearchAdapter } from "./Types";
 
 export const s2PaperSchema = z
   .object({

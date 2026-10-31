@@ -1,5 +1,5 @@
 import { http } from "@/Lib/HttpClient";
-import type { PdfSourceAdapter } from "./types";
+import type { PdfSourceAdapter } from "./Types";
 
 export const adapter: PdfSourceAdapter<"wiley_tdm"> = {
   resolve(config, doi, signal) {

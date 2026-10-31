@@ -5,7 +5,7 @@ import { extractDomain, parseYear } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
 import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
-import type { SearchAdapter } from "./types";
+import type { SearchAdapter } from "./Types";
 
 /** arXiv Atom entry (parsed from XML response) */
 export interface ArxivEntry {

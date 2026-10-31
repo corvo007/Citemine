@@ -2,7 +2,7 @@ import { http } from "@/Lib/HttpClient";
 import { querySelectorAttr } from "@/Lib/HtmlParser";
 import { BoundedMap } from "@/Lib/BoundedMap";
 import { raceFirstSuccess } from "@/Lib/RaceFirstSuccess";
-import type { PdfSourceAdapter } from "./types";
+import type { PdfSourceAdapter } from "./Types";
 import { log } from "@/Lib/Logger";
 import { getSourceScore, recordSourceResult } from "@/Lib/SourceScoring";
 

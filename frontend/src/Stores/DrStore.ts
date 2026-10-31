@@ -1,0 +1,366 @@
+import { create } from "zustand";
+import { readTitle, type SseEnvelope } from "@/Lib/Sse/Events";
+import type { UiMessage } from "@/Lib/I18n/Message";
+import { asRecord } from "@/Lib/Records";
+
+/** Event types consumed into report/agent state, never shown as timeline rows. */
+const TIMELINE_EXCLUDED = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta", "answer", "title"]);
+
+export interface DrTimelineEvent {
+  seq: number;
+  type: string;
+  data: Record<string, unknown>;
+}
+
+/** What one agent wrote or reasoned during one LLM call. */
+export interface DrAgentNote {
+  /** seq of the persisted row; null while it is being streamed live. */
+  seq: number | null;
+  /** Where it sits among the run's events: its own seq, or for a live note the seq it follows. */
+  anchor: number;
+  agentId: string;
+  kind: "text" | "thinking";
+  text: string;
+  /** Written in the agent's summary step: its handoff to the next agent, shown in the research notes. */
+  summary: boolean;
+}
+
+export interface AgentStatus {
+  agentId: string;
+  status: string;
+  tool?: string;
+  subQuestion?: string;
+  stats?: unknown;
+}
+
+export interface DrInteractionOption {
+  label: string;
+  description?: string;
+}
+
+export interface DrPendingInteraction {
+  interactionId: string;
+  header?: string;
+  question: UiMessage;
+  options: DrInteractionOption[];
+  multiSelect: boolean;
+  isCheckpoint: boolean;
+}
+
+export interface DrAggregateStats {
+  agentsCompleted: number;
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  estimatedCost: number;
+}
+
+const EMPTY_AGGREGATE: DrAggregateStats = {
+  agentsCompleted: 0,
+  totalInputTokens: 0,
+  totalOutputTokens: 0,
+  estimatedCost: 0,
+};
+
+/**
+ * When the run was active, from the times (`at`) of its persisted events. Agents run in parallel, so
+ * their loop times overlap and do not add up to the run's. A resume starts a new stretch: the wait
+ * between a failure and its resume is not run time.
+ */
+export interface DrRunClock {
+  /** Active time of the stretches before the current one. */
+  priorMs: number;
+  /** First and latest event of the current stretch (epoch ms); null before any. */
+  startAt: number | null;
+  lastAt: number | null;
+}
+
+const EMPTY_CLOCK: DrRunClock = { priorMs: 0, startAt: null, lastAt: null };
+
+export interface DrRunState {
+  /** The run's generated name; null until it arrives (or when generating it failed). */
+  title: string | null;
+  timeline: DrTimelineEvent[];
+  /** Each agent's own text and reasoning, kept apart from the structured timeline. */
+  notes: DrAgentNote[];
+  /** Persisted text/reasoning rows that name no agent: runs recorded before rows carried one. */
+  unattributedNotes: number;
+  /** seq of each agent's latest structured event, where its next live note is placed. */
+  agentLastSeq: Record<string, number>;
+  agents: Record<string, AgentStatus>;
+  report: string;
+  lastSeq: number;
+  /** Cumulative stats from dr_progress phase:stats (backend-aggregated, authoritative). */
+  stats: Record<string, unknown> | null;
+  /** Fallback aggregate summed from dr_agent_done when no phase:stats arrives. */
+  aggregateStats: DrAggregateStats;
+  clock: DrRunClock;
+  pendingInteractionId: string | null;
+  pendingInteraction: DrPendingInteraction | null;
+  /** seq of the dr_ask_user that posed the pending interaction; later events clear a stale one. */
+  pendingInteractionSeq: number;
+  done: boolean;
+  cancelled: boolean;
+  /** The run failed on the backend. */
+  error: UiMessage | null;
+  /** This page lost the run's stream, or never got it; the run itself may be fine. */
+  connectionError: UiMessage | null;
+  /** The backend never answered, so following the run can be tried again on its own. */
+  connectionRetryable: boolean;
+}
+
+export const initialDrRunState: DrRunState = {
+  title: null,
+  timeline: [],
+  notes: [],
+  unattributedNotes: 0,
+  agentLastSeq: {},
+  agents: {},
+  report: "",
+  lastSeq: 0,
+  stats: null,
+  aggregateStats: EMPTY_AGGREGATE,
+  clock: EMPTY_CLOCK,
+  pendingInteractionId: null,
+  pendingInteraction: null,
+  pendingInteractionSeq: 0,
+  done: false,
+  cancelled: false,
+  error: null,
+  connectionError: null,
+  connectionRetryable: false,
+};
+
+export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunState {
+  if (envelope.type === "done" && state.done) return state;
+  const data = asRecord(envelope.data);
+  const hasSeq = typeof data.seq === "number";
+  const seq = hasSeq ? (data.seq as number) : state.lastSeq;
+  // Buffered chunks (text/thinking) and report deltas are excluded from the timeline by type so
+  // that live and reconnect look identical: live they arrive WITHOUT a seq (and the lastSeq
+  // fallback would otherwise clobber the last persisted event); on reconnect they replay as
+  // aggregate rows WITH a seq. The timeline shows only structured, seq-bearing events; report
+  // text is consumed below into `report`.
+  const structured = hasSeq && seq > 0 && !TIMELINE_EXCLUDED.has(envelope.type);
+  const nextTimeline = structured ? upsertTimeline(state.timeline, { seq, type: envelope.type, data }) : state.timeline;
+  const base: DrRunState = {
+    ...state,
+    timeline: nextTimeline,
+    agentLastSeq:
+      structured && typeof data.agentId === "string"
+        ? { ...state.agentLastSeq, [data.agentId]: seq }
+        : state.agentLastSeq,
+    lastSeq: hasSeq ? Math.max(state.lastSeq, seq) : state.lastSeq,
+    clock:
+      typeof data.at === "number"
+        ? advanceClock(state.clock, data.at, envelope.type === "dr_progress" && data.phase === "resumed")
+        : state.clock,
+  };
+
+  // A persisted event newer than the pending checkpoint means it was already resolved
+  // (e.g. on reconnect after the user answered) — clear the stale amber card.
+  if (hasSeq && state.pendingInteraction != null && seq > state.pendingInteractionSeq) {
+    base.pendingInteraction = null;
+    base.pendingInteractionId = null;
+  }
+
+  if (envelope.type === "title") {
+    return { ...base, title: readTitle(data) ?? base.title };
+  }
+  if (envelope.type === "dr_progress" && data.phase === "resumed") {
+    return { ...base, done: false, cancelled: false, error: null };
+  }
+  if (envelope.type === "dr_agent_text" || envelope.type === "dr_agent_thinking") {
+    return {
+      ...base,
+      ...reduceNote(base, envelope.type === "dr_agent_text" ? "text" : "thinking", data, hasSeq ? seq : null),
+    };
+  }
+  if (envelope.type === "dr_agent_status" && typeof data.agentId === "string" && typeof data.status === "string") {
+    return {
+      ...base,
+      agents: {
+        ...base.agents,
+        [data.agentId]: {
+          agentId: data.agentId,
+          status: data.status,
+          tool: typeof data.tool === "string" ? data.tool : undefined,
+          subQuestion: typeof data.subQuestion === "string" ? data.subQuestion : undefined,
+          stats: data.stats,
+        },
+      },
+    };
+  }
+  if (envelope.type === "dr_agent_done") {
+    return { ...base, aggregateStats: addAgentStats(base.aggregateStats, getRecord(data.stats)) };
+  }
+  if (
+    envelope.type === "dr_progress" &&
+    data.phase === "stats" &&
+    data.stats != null &&
+    typeof data.stats === "object"
+  ) {
+    return { ...base, stats: data.stats as Record<string, unknown> };
+  }
+  if (envelope.type === "dr_ask_user" && typeof data.interactionId === "string") {
+    return {
+      ...base,
+      pendingInteractionId: data.interactionId,
+      pendingInteractionSeq: hasSeq ? seq : state.lastSeq,
+      pendingInteraction: {
+        interactionId: data.interactionId,
+        header: typeof data.header === "string" ? data.header : undefined,
+        question: typeof data.question === "string" ? data.question : { key: "dr.decisionRequired" },
+        options: readOptions(data.options),
+        multiSelect: data.multiSelect === true,
+        isCheckpoint: data.isCheckpoint === true,
+      },
+    };
+  }
+  // Final report is authoritative: REPLACE (the Writer emits one full delta then one full answer).
+  if (envelope.type === "answer") {
+    return { ...base, report: typeof data.text === "string" ? data.text : base.report };
+  }
+  if (envelope.type === "answer_delta") {
+    const text = typeof data.text === "string" ? data.text : "";
+    return { ...base, report: data.replay === true ? text : base.report + text };
+  }
+  if (envelope.type === "dr_critical_error") {
+    const message = typeof data.message === "string" ? data.message : readError(data);
+    return { ...base, done: true, error: message };
+  }
+  // Reconnect to a cancelled DR emits status{step:"cancelled"} then done{}. Mark it cancelled
+  // so DrPage shows "已取消" instead of a green "完成". (status{step:"reconnected"} is ignored.)
+  if (envelope.type === "status" && data.step === "cancelled") {
+    return { ...base, done: true, cancelled: true };
+  }
+  if (envelope.type === "done") {
+    return { ...base, done: true };
+  }
+  if (envelope.type === "error") {
+    return { ...base, done: true, error: readError(data) };
+  }
+  return base;
+}
+
+interface DrStore extends DrRunState {
+  reset: () => void;
+  applyEvent: (event: SseEnvelope) => void;
+  /**
+   * A snapshot is the run's whole state, so it replaces the current one in one update: a page loading
+   * the run again keeps showing it until then and never passes through an empty run.
+   */
+  applyReplay: (events: readonly SseEnvelope[]) => void;
+  clearPendingInteraction: () => void;
+  markCancelled: () => void;
+  /** The stream failed: this page stops following the run, which is not marked failed. */
+  failConnection: (message: UiMessage, retryable: boolean) => void;
+}
+
+export const useDrStore = create<DrStore>((set) => ({
+  ...initialDrRunState,
+  reset: () => set(initialDrRunState),
+  applyEvent: (event) => set((state) => reduceDrEvent(state, event)),
+  applyReplay: (events) => set(events.reduce<DrRunState>(reduceDrEvent, initialDrRunState)),
+  clearPendingInteraction: () => set({ pendingInteraction: null, pendingInteractionId: null }),
+  markCancelled: () => set({ cancelled: true, done: true }),
+  failConnection: (message, retryable) => set({ connectionError: message, connectionRetryable: retryable, done: true }),
+}));
+
+function getRecord(value: unknown): Record<string, unknown> | null {
+  return value != null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function num(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function addAgentStats(current: DrAggregateStats, stats: Record<string, unknown> | null): DrAggregateStats {
+  if (stats == null) return current;
+  return {
+    agentsCompleted: current.agentsCompleted + 1,
+    totalInputTokens: current.totalInputTokens + num(stats.totalInputTokens),
+    totalOutputTokens: current.totalOutputTokens + num(stats.totalOutputTokens),
+    estimatedCost: current.estimatedCost + num(stats.estimatedCost),
+  };
+}
+
+function advanceClock(clock: DrRunClock, at: number, resumed: boolean): DrRunClock {
+  if (clock.startAt == null || clock.lastAt == null) return { ...clock, startAt: at, lastAt: at };
+  if (resumed) return { priorMs: clock.priorMs + clock.lastAt - clock.startAt, startAt: at, lastAt: at };
+  return { ...clock, lastAt: Math.max(clock.lastAt, at) };
+}
+
+/** The run's active time: up to its latest event, or up to `now` while it is still running. */
+export function runElapsedMs(clock: DrRunClock, now?: number): number {
+  if (clock.startAt == null || clock.lastAt == null) return 0;
+  return clock.priorMs + Math.max(now ?? clock.lastAt, clock.lastAt) - clock.startAt;
+}
+
+function readOptions(value: unknown): DrInteractionOption[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item): DrInteractionOption | null => {
+      if (typeof item === "string") return item.length > 0 ? { label: item } : null;
+      const record = getRecord(item);
+      if (record != null && typeof record.label === "string" && record.label.length > 0) {
+        return {
+          label: record.label,
+          description: typeof record.description === "string" ? record.description : undefined,
+        };
+      }
+      return null;
+    })
+    .filter((item): item is DrInteractionOption => item != null);
+}
+
+function readError(data: Record<string, unknown>): UiMessage {
+  for (const key of ["detail", "message", "error"]) {
+    if (typeof data[key] === "string") return data[key];
+  }
+  return { key: "errors.unknown" };
+}
+
+/**
+ * A live chunk extends the agent's open note (same kind, nothing of the agent's in between); a
+ * persisted row is its own note, placed by its seq. A persisted row that names no agent comes from
+ * a run recorded when parallel agents' chunks shared one buffer: it belongs to no single agent.
+ */
+function reduceNote(
+  state: DrRunState,
+  kind: DrAgentNote["kind"],
+  data: Record<string, unknown>,
+  seq: number | null,
+): Pick<DrRunState, "notes" | "unattributedNotes"> {
+  const text = typeof data.text === "string" ? data.text : "";
+  if (typeof data.agentId !== "string") {
+    return { notes: state.notes, unattributedNotes: state.unattributedNotes + (seq != null ? 1 : 0) };
+  }
+  const agentId = data.agentId;
+  const summary = data.summary === true;
+  const unattributedNotes = state.unattributedNotes;
+  if (seq != null) {
+    if (state.notes.some((note) => note.seq === seq)) return { notes: state.notes, unattributedNotes };
+    return { notes: [...state.notes, { seq, anchor: seq, agentId, kind, text, summary }], unattributedNotes };
+  }
+  const anchor = state.agentLastSeq[agentId] ?? state.lastSeq;
+  const index = state.notes.findLastIndex((note) => note.agentId === agentId);
+  const open = index >= 0 ? state.notes[index] : undefined;
+  // A summary streams right after the agent's prose with no event between them: the flag splits the two.
+  if (open != null && open.seq == null && open.kind === kind && open.anchor === anchor && open.summary === summary) {
+    const notes = state.notes.slice();
+    notes[index] = { ...open, text: open.text + text };
+    return { notes, unattributedNotes };
+  }
+  return { notes: [...state.notes, { seq: null, anchor, agentId, kind, text, summary }], unattributedNotes };
+}
+
+function upsertTimeline(current: DrTimelineEvent[], next: DrTimelineEvent): DrTimelineEvent[] {
+  if (current.length === 0 || (current.at(-1)?.seq ?? 0) < next.seq) return [...current, next];
+  const index = current.findIndex((event) => event.seq === next.seq);
+  if (index < 0) return [...current, next].sort((a, b) => a.seq - b.seq);
+  const copy = current.slice();
+  copy[index] = next;
+  return copy;
+}

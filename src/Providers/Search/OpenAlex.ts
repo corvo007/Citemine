@@ -9,7 +9,7 @@ import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
-import type { SearchAdapter } from "./types";
+import type { SearchAdapter } from "./Types";
 
 const OpenAlexWorkSchema = z
   .object({

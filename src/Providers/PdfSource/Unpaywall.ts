@@ -2,7 +2,7 @@ import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import { z } from "zod";
 import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
-import type { PdfSourceAdapter } from "./types";
+import type { PdfSourceAdapter } from "./Types";
 
 export const adapter: PdfSourceAdapter<"unpaywall"> = {
   resolve(config, doi, signal) {

@@ -10,7 +10,7 @@ import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import { parseEach } from "@/Lib/ParseEach";
-import type { SearchAdapter } from "./types";
+import type { SearchAdapter } from "./Types";
 
 const CrossRefWorkSchema = z
   .object({

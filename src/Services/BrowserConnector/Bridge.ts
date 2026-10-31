@@ -7,7 +7,7 @@ import { DATA_DIR } from "@/DB/Client";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { resolveDoiUrl } from "@/Lib/DoiResolver";
 import { extractBrowserHtml, MAX_HTML_BYTES } from "./Html";
-import type { ExtractedFullText } from "@/Providers/FullText/types";
+import type { ExtractedFullText } from "@/Providers/FullText/Types";
 
 export const MAX_PDF_BYTES = 100 * 1024 * 1024;
 export const targetSchema = z.object({

@@ -12,7 +12,7 @@ import {
   takeMultipartPayload,
   type WafInputs,
 } from "@/Providers/Search/SemanticScholarWaf";
-import type { SearchAdapter } from "@/Providers/Search/types";
+import type { SearchAdapter } from "@/Providers/Search/Types";
 
 const S2_ORIGIN = "https://www.semanticscholar.org";
 const S2_INTERNAL_SEARCH = `${S2_ORIGIN}/api/1/search`;

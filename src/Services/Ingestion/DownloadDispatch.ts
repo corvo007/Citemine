@@ -1,5 +1,5 @@
 import type { DownloadProviderConfig } from "@/Types/Settings";
-import type { DownloadMeta } from "@/Providers/Download/types";
+import type { DownloadMeta } from "@/Providers/Download/Types";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRegistry";
 import { safeAwait, type Result } from "@/Lib/Result";

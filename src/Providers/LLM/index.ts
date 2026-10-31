@@ -29,7 +29,7 @@ import type {
   OnUsage,
   LlmAdapter,
   OnFinish,
-} from "./types";
+} from "./Types";
 
 // Re-export everything consumers need
 export { wrapLlmError } from "./Errors";
@@ -48,7 +48,7 @@ export {
   tokenUsageSchema,
   llmToolResponseSchema,
   chatMessageSchema,
-} from "./types";
+} from "./Types";
 
 // ── Provider dispatch ─────────────────────────────────────────
 

@@ -1,0 +1,310 @@
+import { Check, Copy, ExternalLink, FileText, Loader2, Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { messageText } from "@/Lib/I18n/Message";
+import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
+import { writePlainText } from "@/Features/Export/Clipboard";
+import { useCopy } from "@/Features/Export/CopyButton";
+import { Badge, EmptyState, Kbd, cn } from "@/Components/Ui";
+import { authorYearLine, paperChipLabel, previewText } from "@/Lib/PaperLabel";
+import type { EvidenceEvent } from "@/Stores/QueryStore";
+import type { FindSegment } from "@/Features/Find/Context";
+import type { TFunction } from "i18next";
+import type { SearchMode } from "@/Lib/Api/Types";
+import { missingConcepts, type ConceptGroups } from "./Concepts";
+import { ConceptText, RationaleBlock } from "./EvidenceRationale";
+
+export type QuickSearchMode = Exclude<SearchMode, "deep_research">;
+
+/** The i18n key of a mode's name: "search.modeLocal", "search.modeHybrid", "search.modeOnline". */
+export function modeLabelKey(mode: QuickSearchMode): string {
+  return `search.mode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`;
+}
+
+/** `key` matches the backend status step; `labelKey` resolves a short mode-specific label. */
+export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: string }>> = {
+  local: [
+    { key: "planning", labelKey: "searchStep.planning" },
+    { key: "retrieval", labelKey: "searchStep.retrievalLocal" },
+    { key: "reranking", labelKey: "searchStep.reranking" },
+    { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "answering", labelKey: "searchStep.answering" },
+  ],
+  hybrid: [
+    { key: "planning", labelKey: "searchStep.planning" },
+    { key: "online_search", labelKey: "searchStep.online" },
+    { key: "retrieval", labelKey: "searchStep.local" },
+    { key: "reranking", labelKey: "searchStep.reranking" },
+    { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "answering", labelKey: "searchStep.answering" },
+  ],
+  online: [
+    { key: "planning", labelKey: "searchStep.planning" },
+    { key: "online_search", labelKey: "searchStep.online" },
+    { key: "retrieval", labelKey: "searchStep.ingestRetrieve" },
+    { key: "reranking", labelKey: "searchStep.reranking" },
+    { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "answering", labelKey: "searchStep.answering" },
+  ],
+};
+
+export function Stepper({
+  mode,
+  statusStep,
+  done,
+  interrupted = false,
+  listOnly = false,
+}: {
+  mode: QuickSearchMode;
+  statusStep: string;
+  done: boolean;
+  /** Cancelled or errored: the run stopped early, so don't paint every step as completed. */
+  interrupted?: boolean;
+  /** A list-only search explains its passages instead of answering. */
+  listOnly?: boolean;
+}) {
+  const { t } = useTranslation();
+  const steps = listOnly
+    ? STEPS[mode].map((step) =>
+        step.key === "answering" ? { key: "explaining", labelKey: "searchStep.explaining" } : step,
+      )
+    : STEPS[mode];
+  const currentIndex = steps.findIndex((step) => step.key === statusStep);
+  return (
+    <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1.5">
+      {steps.map((step, index) => {
+        const active = !done && index === currentIndex;
+        // On a clean finish `done` marks every step complete. On an interrupted run we only know the
+        // steps strictly before where it stopped actually finished — never claim the whole pipeline.
+        const complete = interrupted
+          ? currentIndex >= 0 && index < currentIndex
+          : done || (currentIndex >= 0 && index < currentIndex);
+        return (
+          <li key={step.key} className="flex items-center gap-1">
+            {index > 0 && <span className={cn("h-px w-3", complete || active ? "bg-line-strong" : "bg-line")} />}
+            <span
+              aria-current={active ? "step" : undefined}
+              className={cn(
+                "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium",
+                complete
+                  ? "bg-ok-soft text-ok"
+                  : active
+                    ? "bg-accent text-paper"
+                    : "border border-line bg-surface text-faint",
+              )}
+            >
+              {complete ? <Check size={11} /> : active ? <Loader2 size={11} className="animate-spin" /> : null}
+              {t(step.labelKey)}
+            </span>
+          </li>
+        );
+      })}
+      {statusStep === "degradation" && <Badge tone="warn">{t("step.degradation")}</Badge>}
+      {statusStep === "cancelled" && <Badge tone="neutral">{t("step.cancelled")}</Badge>}
+    </ol>
+  );
+}
+
+/** What page find searches in an evidence card, under the keys the card renders them with. */
+export function evidenceFindSegments(item: EvidenceEvent, t: TFunction): FindSegment[] {
+  const at = (part: string, text: string): FindSegment => ({
+    key: `${item.contextId}/${part}`,
+    text,
+    path: [item.contextId],
+  });
+  return [
+    ...(item.preliminary !== true && item.section != null ? [at("section", item.section)] : []),
+    at("title", item.docTitle ?? t("search.untitled")),
+    at(
+      "meta",
+      `${authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} · ${item.docJournal ?? t("search.journalUnknown")}`,
+    ),
+    at("preview", previewText(item.summary, item.objectType)),
+  ];
+}
+
+export function EvidenceCard({
+  item,
+  highlighted,
+  onOpen,
+  concepts = [],
+}: {
+  item: EvidenceEvent;
+  highlighted: boolean;
+  onOpen: () => void;
+  /** A list-only run's retrieval concepts, marked in the preview; empty for other runs. */
+  concepts?: ConceptGroups;
+}) {
+  const { t } = useTranslation();
+  const chip = paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`);
+  const { copied, error: copyError, copy } = useCopy();
+  const missing = missingConcepts(`${item.docTitle ?? ""}\n${item.sourceText ?? item.summary}`, concepts);
+  const unrelated = item.rationale?.relevance === "none";
+  return (
+    <article
+      id={`evidence-${item.contextId}`}
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") onOpen();
+      }}
+      className={cn(
+        "group mb-2 rounded-lg border bg-surface p-3 text-left transition-[border-color,box-shadow] animate-rise",
+        highlighted
+          ? "border-accent shadow-card ring-2 ring-accent-soft"
+          : "border-line hover:border-line-strong hover:shadow-card",
+        unrelated && !highlighted && "opacity-60 hover:opacity-100",
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-ink px-1 font-mono text-[10px] font-semibold text-paper">
+          {item.rank}
+        </span>
+        <span className="min-w-0 truncate text-xs font-semibold text-ink">{chip}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <QuartileBadge quartile={item.docQuartile} />
+          <ObjectTypeBadge objectType={item.objectType} />
+          <ExtractionBadge issue={item.extractionIssue} />
+          {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
+          {unrelated && <Badge tone="neutral">{t("search.likelyUnrelated")}</Badge>}
+        </span>
+        {item.preliminary === true ? (
+          <Badge tone="warn" className="ml-auto">
+            {t("search.preliminary")}
+          </Badge>
+        ) : item.section != null ? (
+          <span
+            data-find-key={`${item.contextId}/section`}
+            className="ml-auto min-w-0 max-w-[30%] truncate text-[10px] text-faint"
+            title={item.section}
+          >
+            {item.section}
+          </span>
+        ) : null}
+      </div>
+      <div
+        data-find-key={`${item.contextId}/title`}
+        className="mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-snug text-ink"
+      >
+        {item.docTitle ?? t("search.untitled")}
+      </div>
+      <div data-find-key={`${item.contextId}/meta`} className="mt-0.5 truncate text-[11px] text-muted">
+        {authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} ·{" "}
+        {item.docJournal ?? t("search.journalUnknown")}
+      </div>
+      <p data-find-key={`${item.contextId}/preview`} className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-2">
+        <ConceptText text={previewText(item.summary, item.objectType)} concepts={concepts} />
+      </p>
+      {missing.length > 0 && (
+        <p className="mt-1 text-[11px] text-faint">{t("search.conceptsMissing", { concepts: missing.join(" · ") })}</p>
+      )}
+      {item.rationale != null && <RationaleBlock rationale={item.rationale} />}
+      <div className="mt-2 flex items-center gap-3 text-[11px] text-faint">
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen();
+          }}
+          className="flex items-center gap-1 font-medium text-accent-ink hover:underline"
+        >
+          <FileText size={11} /> {t("search.inspect")}
+        </button>
+        {item.externalUrl != null && (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              window.open(item.externalUrl ?? undefined, "_blank", "noopener,noreferrer");
+            }}
+            className="flex items-center gap-1 hover:text-ink"
+          >
+            <ExternalLink size={11} /> {t("common.open")}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            copy(() => writePlainText(`[${chip}] ${item.docTitle ?? ""}`));
+          }}
+          title={copyError != null ? messageText(copyError) : undefined}
+          className={cn("flex min-w-0 items-center gap-1 hover:text-ink", copyError != null && "text-danger")}
+        >
+          {copied ? <Check size={11} /> : <Copy size={11} />}
+          <span className="max-w-48 truncate">
+            {copyError != null
+              ? t("export.copyFailed", { message: messageText(copyError) })
+              : copied
+                ? t("search.copied")
+                : t("common.copy")}
+          </span>
+        </button>
+      </div>
+    </article>
+  );
+}
+
+export function EvidenceSkeleton() {
+  return (
+    <div className="space-y-2" aria-hidden="true">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div key={index} className="rounded-lg border border-line bg-surface p-3">
+          <div className="mb-3 flex items-center gap-2">
+            <div className="h-5 w-5 animate-pulse rounded bg-surface-3" />
+            <div className="h-3 w-24 animate-pulse rounded bg-surface-3" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-2.5 animate-pulse rounded bg-surface-2" />
+            <div className="h-2.5 w-4/5 animate-pulse rounded bg-surface-2" />
+            <div className="h-2.5 w-3/5 animate-pulse rounded bg-surface-2" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const SAMPLE_QUESTION_KEYS = ["search.sampleBtk", "search.sampleProtac", "search.sampleMrna", "search.sampleGlp1"];
+
+export function IdleState({ setQuestion }: { setQuestion: (question: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="mt-12 flex flex-col items-center text-center sm:mt-20">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
+        <Search size={22} strokeWidth={1.8} />
+      </div>
+      <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">{t("search.idleTitle")}</h1>
+      <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{t("search.idleSubtitle")}</p>
+      <div className="mt-6 flex max-w-2xl flex-wrap justify-center gap-2">
+        {SAMPLE_QUESTION_KEYS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setQuestion(t(key))}
+            className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink-2 transition-colors hover:border-line-strong hover:bg-surface-2 hover:text-ink"
+          >
+            {t(key)}
+          </button>
+        ))}
+      </div>
+      <p className="mt-8 flex items-center gap-1.5 text-[11px] text-faint">
+        <Kbd>⌘</Kbd>
+        <Kbd>K</Kbd>
+        {t("search.shortcutHint")}
+      </p>
+    </div>
+  );
+}
+
+export function EvidenceEmpty() {
+  const { t } = useTranslation();
+  return (
+    <EmptyState
+      icon={FileText}
+      title={t("search.evidencePlaceholder")}
+      description={t("search.evidencePlaceholderDesc")}
+      className="mt-16"
+    />
+  );
+}

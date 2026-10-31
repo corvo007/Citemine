@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { BookMarked, ChevronDown, Loader2 } from "lucide-react";
+import { cn } from "@/Components/Ui";
+import { ZoteroExportDialog, type ZoteroExportRequest } from "@/Features/Zotero/ExportDialog";
+import { api } from "@/Lib/Api/Client";
+import { isDemoMode } from "@/Lib/Demo";
+import { readError } from "@/Lib/Errors";
+import { messageText, type UiMessage } from "@/Lib/I18n/Message";
+import { exportFileName, saveFile } from "./Download";
+
+const FORMATS = [
+  { format: "ris", extension: "ris", type: "application/x-research-info-systems" },
+  { format: "bibtex", extension: "bib", type: "application/x-bibtex" },
+] as const;
+
+/**
+ * "导出参考文献 ▾": the papers an answer or report cites, as RIS (reference managers) or BibTeX
+ * (LaTeX), built by the backend from the works table, or written into a Zotero collection. Trials,
+ * labels and database records have no bibliographic record; the menu says how many it skipped.
+ */
+export function CitationExportMenu({
+  collect,
+  name,
+  className,
+}: {
+  /** Read on click, from the page as it is then. */
+  collect: () => { paperIds: string[]; skipped: number };
+  /** What the run is called; names the file. */
+  name: string;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const menuRef = useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ danger: boolean; text: UiMessage } | null>(null);
+  const [zoteroRequest, setZoteroRequest] = useState<ZoteroExportRequest | null>(null);
+
+  // A <details> menu stays open on an outside click unless told otherwise.
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (event.target instanceof Node && menuRef.current?.contains(event.target) !== true) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  useEffect(() => {
+    if (notice == null || notice.danger) return;
+    const timer = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const exportAs = (choice: (typeof FORMATS)[number]) => {
+    setOpen(false);
+    const { paperIds, skipped } = collect();
+    if (paperIds.length === 0) {
+      setNotice({ danger: false, text: { key: "export.noPapers" } });
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    api
+      .exportCitations({ paperIds, format: choice.format })
+      .then((result) => {
+        const fileName = exportFileName(name, choice.extension, new Date());
+        saveFile(new Blob([result.content], { type: choice.type }), fileName);
+        const left = skipped + result.missing.length;
+        if (left > 0) setNotice({ danger: false, text: { key: "export.skipped", values: { count: left } } });
+      })
+      .catch((err: unknown) => setNotice({ danger: true, text: { key: "export.failed", values: { message: readError(err) } } }))
+      .finally(() => setBusy(false));
+  };
+
+  // The same cited papers, written into Zotero instead of a file.
+  const writeToZotero = () => {
+    setOpen(false);
+    const papers = collect();
+    if (papers.paperIds.length === 0) setNotice({ danger: false, text: { key: "export.noPapers" } });
+    else setZoteroRequest(papers);
+  };
+
+  return (
+    <span className={cn("not-prose relative inline-flex items-center gap-2 align-middle", className)}>
+      <details ref={menuRef} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="relative">
+        <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1 font-sans text-xs font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+          {busy ? <Loader2 size={12} className="animate-spin" /> : <BookMarked size={12} />}
+          {t("export.references")}
+          <ChevronDown size={12} />
+        </summary>
+        <div className="absolute right-0 z-30 mt-1 w-60 rounded-md border border-line bg-surface p-1 font-sans shadow-float">
+          {FORMATS.map((choice) => (
+            <button
+              key={choice.format}
+              type="button"
+              onClick={() => exportAs(choice)}
+              className="flex w-full items-baseline justify-between gap-3 rounded px-2 py-1.5 text-left text-xs text-ink hover:bg-surface-2"
+            >
+              <span className="font-medium">{t(`export.${choice.format}`)}</span>
+              <span className="text-[11px] text-faint">{t(`export.${choice.format}Hint`)}</span>
+            </button>
+          ))}
+          {!isDemoMode() && (
+            <button
+              type="button"
+              onClick={writeToZotero}
+              className="flex w-full items-baseline justify-between gap-3 rounded border-t border-line px-2 py-1.5 text-left text-xs text-ink hover:bg-surface-2"
+            >
+              <span className="font-medium">{t("zotero.menuItem")}</span>
+              <span className="text-[11px] text-faint">{t("zotero.menuHint")}</span>
+            </button>
+          )}
+        </div>
+      </details>
+      <ZoteroExportDialog request={zoteroRequest} onClose={() => setZoteroRequest(null)} />
+      {notice != null && (
+        <span
+          className={cn(
+            "max-w-64 truncate font-sans text-[11px] font-normal",
+            notice.danger ? "text-danger" : "text-muted",
+          )}
+          title={messageText(notice.text)}
+        >
+          {messageText(notice.text)}
+        </span>
+      )}
+    </span>
+  );
+}

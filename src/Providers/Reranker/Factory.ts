@@ -1,5 +1,5 @@
 import type { RerankerConfig } from "@/Types/Settings";
-import type { RerankerProvider } from "./types";
+import type { RerankerProvider } from "./Types";
 import { VLLMScoreReranker } from "./VLLMScore";
 import { OpenAICompatibleReranker } from "./OpenAICompatible";
 

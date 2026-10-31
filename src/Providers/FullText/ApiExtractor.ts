@@ -13,7 +13,7 @@ import { XMLParser } from "fast-xml-parser";
 import { decodeHtmlEntities } from "@/Lib/HtmlEntities";
 import { htmlTableToMarkdown, tableRowsToMarkdown, type TableCell } from "@/Lib/HtmlTable";
 import { http } from "@/Lib/HttpClient";
-import type { FullTextResult, ApiExtractionInput, ExtractedFullText } from "./types";
+import type { FullTextResult, ApiExtractionInput, ExtractedFullText } from "./Types";
 import { splitJatsPdfText } from "./JatsPdfText";
 import { readablePrivateCharacter, readableTex } from "@/Lib/HtmlParser";
 

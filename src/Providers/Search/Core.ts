@@ -7,7 +7,7 @@ import { plainMetadataText } from "@/Lib/MetadataText";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
-import type { SearchAdapter } from "./types";
+import type { SearchAdapter } from "./Types";
 
 const CoreWorkSchema = z
   .object({

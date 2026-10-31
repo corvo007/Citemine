@@ -1,4 +1,4 @@
-import type { PdfSourceAdapter } from "./types";
+import type { PdfSourceAdapter } from "./Types";
 import { getPublisherByDoi } from "@/Lib/DoiPrefix";
 import { http } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";

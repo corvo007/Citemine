@@ -30,7 +30,7 @@ import { searchEuTrials, readEuTrial } from "@/Providers/Domain/EuClinicalTrials
 import { searchDrugsFda, readDrugsFda } from "@/Providers/Domain/DrugsFda";
 import { searchEmaMedicines, readEmaMedicines } from "@/Providers/Domain/EmaMedicines";
 import { searchUnionRegister, readUnionRegister } from "@/Providers/Domain/UnionRegister";
-import type { FullTextResult, ApiExtractionInput } from "@/Providers/FullText/types";
+import type { FullTextResult, ApiExtractionInput } from "@/Providers/FullText/Types";
 
 // Provider imports — each exports an `adapter` implementing SearchAdapter / OcrAdapter
 import { adapter as s2 } from "@/Providers/Search/SemanticScholar";
@@ -69,7 +69,7 @@ export type DownloadProviderFactory = (
   signal?: AbortSignal,
 ) => Promise<{ httpStatus?: number; bodySize?: number } | void>;
 
-import type { OcrParseOptions } from "@/Providers/OCR/types";
+import type { OcrParseOptions } from "@/Providers/OCR/Types";
 export type OcrProviderFactory = (
   config: OcrProviderConfig,
   pdfPath: string,
@@ -122,9 +122,9 @@ let apiExtractor: ApiExtractorFactory | null = null;
 // Type-safe registration: generic param ensures adapter's config type matches the provider name.
 // The `as` cast at the boundary is safe — registry only calls with matching config.provider.
 
-import type { SearchAdapter } from "@/Providers/Search/types";
-import type { OcrAdapter } from "@/Providers/OCR/types";
-import type { PdfSourceAdapter } from "@/Providers/PdfSource/types";
+import type { SearchAdapter } from "@/Providers/Search/Types";
+import type { OcrAdapter } from "@/Providers/OCR/Types";
+import type { PdfSourceAdapter } from "@/Providers/PdfSource/Types";
 import { listKnownPublishers } from "@/Lib/DoiPrefix";
 import { validateProviderScope } from "@/Lib/ProviderScope";
 

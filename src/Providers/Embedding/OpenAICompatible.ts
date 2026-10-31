@@ -5,7 +5,7 @@ import { embeddingRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
-import type { EmbeddingProvider, EmbeddingUsage } from "./types";
+import type { EmbeddingProvider, EmbeddingUsage } from "./Types";
 import { embeddingRequestBatchLimit } from "@/Lib/EmbeddingIdentity";
 import { formatEmbeddingInput } from "@/Lib/EmbeddingInput";
 

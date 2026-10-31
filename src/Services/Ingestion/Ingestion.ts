@@ -6,8 +6,8 @@ import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
 import type { ProgressLine } from "@/Types/Progress";
 import type { ContentRegion, IngestionInput, IngestionMetadata, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
-import type { ExtractedFullText } from "@/Providers/FullText/types";
-import { convertToContentRegions } from "@/Providers/FullText/types";
+import type { ExtractedFullText } from "@/Providers/FullText/Types";
+import { convertToContentRegions } from "@/Providers/FullText/Types";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 
 import {

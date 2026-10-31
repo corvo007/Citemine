@@ -17,7 +17,7 @@ import "dotenv/config";
 import { initializeDatabase } from "@/DB/Seed";
 import { getSettings } from "@/Services/Settings";
 import { tryExtractFullText } from "@/Providers/FullText";
-import { convertToContentRegions } from "@/Providers/FullText/types";
+import { convertToContentRegions } from "@/Providers/FullText/Types";
 import { ingestFromFullText, batchEmbedChunk } from "@/Services/Ingestion/Ingestion";
 import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";

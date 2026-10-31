@@ -12,9 +12,9 @@ export type {
   FullTextResult,
   ApiExtractionInput,
   FullTextProviderConfig,
-} from "./types";
+} from "./Types";
 
-export { convertToContentRegions } from "./types";
+export { convertToContentRegions } from "./Types";
 
 export { getStrategiesForDomain, getStrategiesForUrl, getStrategiesByDoiPrefix } from "./PublisherStrategies";
 
