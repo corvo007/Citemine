@@ -84,8 +84,12 @@ export interface DrRunState {
   notes: DrAgentNote[];
   /** Persisted text/reasoning rows that name no agent: runs recorded before rows carried one. */
   unattributedNotes: number;
-  /** seq of each agent's latest structured event, where its next live note is placed. */
-  agentLastSeq: Record<string, number>;
+  /**
+   * The seq each agent's next live note follows: its latest event while it runs. A finished agent's
+   * (null, or an agent not seen yet) next note opens its next run, which follows the run's latest
+   * event when that note arrives, as its persisted row will; the note's anchor is then kept here.
+   */
+  liveNoteAnchor: Record<string, number | null>;
   agents: Record<string, AgentStatus>;
   report: string;
   lastSeq: number;
@@ -113,7 +117,7 @@ export const initialDrRunState: DrRunState = {
   timeline: [],
   notes: [],
   unattributedNotes: 0,
-  agentLastSeq: {},
+  liveNoteAnchor: {},
   agents: {},
   report: "",
   lastSeq: 0,
@@ -145,10 +149,11 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   const base: DrRunState = {
     ...state,
     timeline: nextTimeline,
-    agentLastSeq:
-      structured && typeof data.agentId === "string"
-        ? { ...state.agentLastSeq, [data.agentId]: seq }
-        : state.agentLastSeq,
+    // dr_agent_status only echoes the agent event just before it (after a dr_agent_done, too).
+    liveNoteAnchor:
+      structured && typeof data.agentId === "string" && envelope.type !== "dr_agent_status"
+        ? { ...state.liveNoteAnchor, [data.agentId]: envelope.type === "dr_agent_done" ? null : seq }
+        : state.liveNoteAnchor,
     lastSeq: hasSeq ? Math.max(state.lastSeq, seq) : state.lastSeq,
     clock:
       typeof data.at === "number"
@@ -332,28 +337,38 @@ function reduceNote(
   kind: DrAgentNote["kind"],
   data: Record<string, unknown>,
   seq: number | null,
-): Pick<DrRunState, "notes" | "unattributedNotes"> {
+): Pick<DrRunState, "notes" | "unattributedNotes" | "liveNoteAnchor"> {
   const text = typeof data.text === "string" ? data.text : "";
+  const { liveNoteAnchor, unattributedNotes } = state;
   if (typeof data.agentId !== "string") {
-    return { notes: state.notes, unattributedNotes: state.unattributedNotes + (seq != null ? 1 : 0) };
+    return { notes: state.notes, unattributedNotes: unattributedNotes + (seq != null ? 1 : 0), liveNoteAnchor };
   }
   const agentId = data.agentId;
   const summary = data.summary === true;
-  const unattributedNotes = state.unattributedNotes;
   if (seq != null) {
-    if (state.notes.some((note) => note.seq === seq)) return { notes: state.notes, unattributedNotes };
-    return { notes: [...state.notes, { seq, anchor: seq, agentId, kind, text, summary }], unattributedNotes };
+    if (state.notes.some((note) => note.seq === seq)) return { notes: state.notes, unattributedNotes, liveNoteAnchor };
+    return {
+      notes: [...state.notes, { seq, anchor: seq, agentId, kind, text, summary }],
+      unattributedNotes,
+      liveNoteAnchor,
+    };
   }
-  const anchor = state.agentLastSeq[agentId] ?? state.lastSeq;
+  const anchor = liveNoteAnchor[agentId] ?? state.lastSeq;
+  // Kept, so the rest of this note (and the run's next notes) stay put while other agents' events arrive.
+  const anchors = liveNoteAnchor[agentId] === anchor ? liveNoteAnchor : { ...liveNoteAnchor, [agentId]: anchor };
   const index = state.notes.findLastIndex((note) => note.agentId === agentId);
   const open = index >= 0 ? state.notes[index] : undefined;
   // A summary streams right after the agent's prose with no event between them: the flag splits the two.
   if (open != null && open.seq == null && open.kind === kind && open.anchor === anchor && open.summary === summary) {
     const notes = state.notes.slice();
     notes[index] = { ...open, text: open.text + text };
-    return { notes, unattributedNotes };
+    return { notes, unattributedNotes, liveNoteAnchor: anchors };
   }
-  return { notes: [...state.notes, { seq: null, anchor, agentId, kind, text, summary }], unattributedNotes };
+  return {
+    notes: [...state.notes, { seq: null, anchor, agentId, kind, text, summary }],
+    unattributedNotes,
+    liveNoteAnchor: anchors,
+  };
 }
 
 function upsertTimeline(current: DrTimelineEvent[], next: DrTimelineEvent): DrTimelineEvent[] {

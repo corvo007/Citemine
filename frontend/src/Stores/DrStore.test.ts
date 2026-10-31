@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initialDrRunState, reduceDrEvent, runElapsedMs, useDrStore } from "@/Stores/DrStore";
+import { buildTimeline } from "@/Pages/Dr/TimelineModel";
 
 describe("DR reducer", () => {
   it("publishes a restored history once with its final status and then accepts live events", () => {
@@ -111,6 +112,61 @@ describe("DR reducer", () => {
       ["agent-r1-1", "thinking", "again", 2],
     ]);
     expect(state.timeline).toHaveLength(2);
+  });
+
+  it("places an agent's second run live where its persisted rows put it on reload", () => {
+    // The run as persisted. Text rows are written when their LLM call ends; live they arrive earlier,
+    // as chunks without a seq, and the persisted row never reaches the live page.
+    const persisted: Array<[number, string, Record<string, unknown>]> = [
+      [1, "dr_progress", { phase: "revising" }],
+      [2, "dr_agent_text", { agentId: "revision", text: "Fix A" }],
+      [3, "dr_agent_tool", { agentId: "revision", tool: "search_library", detail: '{"query":"a"}' }],
+      [4, "dr_agent_done", { agentId: "revision", stats: {} }],
+      [5, "dr_agent_status", { agentId: "revision", status: "done" }],
+      [6, "dr_progress", { phase: "reviewing" }],
+      [7, "dr_agent_tool", { agentId: "reviewer", tool: "search_library", detail: '{"query":"b"}' }],
+      [8, "dr_agent_done", { agentId: "reviewer", stats: {} }],
+      [9, "dr_agent_status", { agentId: "reviewer", status: "done" }],
+      [10, "dr_progress", { phase: "revising" }],
+      [11, "dr_progress", { phase: "stats", stats: {} }],
+      [12, "dr_agent_text", { agentId: "revision", text: "Fix B more" }],
+      [13, "dr_agent_done", { agentId: "revision", stats: {} }],
+    ];
+    const replayed = persisted
+      .map(([seq, type, data]) => ({ type, data: { ...data, seq, replay: true } }))
+      .reduce(reduceDrEvent, initialDrRunState);
+    const chunk = (text: string) => ({ type: "dr_agent_text", data: { agentId: "revision", text } });
+    const structured = (from: number, to: number) =>
+      persisted
+        .filter(([seq, type]) => seq >= from && seq <= to && type !== "dr_agent_text")
+        .map(([seq, type, data]) => ({ type, data: { ...data, seq } }));
+    const live = [
+      ...structured(1, 1),
+      chunk("Fix A"),
+      ...structured(3, 10),
+      chunk("Fix B"),
+      ...structured(11, 11),
+      chunk(" more"),
+      ...structured(13, 13),
+    ].reduce(reduceDrEvent, initialDrRunState);
+
+    const outline = (state: typeof initialDrRunState) =>
+      buildTimeline(state.timeline, state.notes).map((block) =>
+        block.kind === "agent"
+          ? `${block.run.key}:${block.run.steps.map((step) => (step.kind === "note" ? step.note.text : step.kind)).join(",")}`
+          : block.kind === "stage"
+            ? block.phase
+            : block.event.type,
+      );
+    expect(outline(live)).toEqual(outline(replayed));
+    expect(outline(live)).toEqual([
+      "revising",
+      "revision#0:Fix A,tool",
+      "reviewing",
+      "reviewer#0:tool",
+      "revising",
+      "revision#1:Fix B more",
+    ]);
   });
 
   it("places persisted notes by seq and counts rows that name no agent", () => {
