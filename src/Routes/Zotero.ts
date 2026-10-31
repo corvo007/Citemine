@@ -11,6 +11,7 @@ import {
 } from "@/Services/Zotero";
 import { getLibrary } from "@/Services/Library";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
+import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import {
   startBackgroundTask,
@@ -68,10 +69,17 @@ zoteroRoute.post(
 
     startBackgroundTask(taskId, async (write, signal) => {
       write("status", { step: body.action, detail: `Starting Zotero ${body.action}`, taskId });
+      // Stage lines (items found) and per-paper lines (ingested, no PDF, exported), as uploads report them
+      const progress = createProgressReporter({ sseWriter: write, sseLevel: "stage" });
 
       switch (body.action) {
         case "import": {
-          const r = await importFromZotero({ collectionKey: body.collectionKey, libraryId: body.libraryId, signal });
+          const r = await importFromZotero({
+            collectionKey: body.collectionKey,
+            libraryId: body.libraryId,
+            signal,
+            progress,
+          });
           write("zotero_result", r);
           break;
         }
@@ -82,12 +90,18 @@ zoteroRoute.post(
             collectionKey: body.collectionKey,
             libraryId,
             signal,
+            progress,
           });
           write("zotero_result", r);
           break;
         }
         case "sync": {
-          const r = await syncFromZotero({ collectionKey: body.collectionKey, libraryId: body.libraryId, signal });
+          const r = await syncFromZotero({
+            collectionKey: body.collectionKey,
+            libraryId: body.libraryId,
+            signal,
+            progress,
+          });
           write("zotero_result", r);
           break;
         }

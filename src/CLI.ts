@@ -26,7 +26,7 @@ import { registerDomainCommands } from "@/CLI/Domain";
 import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
 import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
-import { zoteroConfigSchema } from "@/Types/Zotero";
+import { zoteroConfigSchema, zoteroImportResultSchema, zoteroSyncResultSchema } from "@/Types/Zotero";
 
 // ─── ANSI colors ───
 
@@ -972,12 +972,14 @@ zotero
         },
         progress: () => {},
         zotero_result: (data) => {
-          const d = data as { imported: number; skipped: number; failed: number; total: number };
+          const d = zoteroImportResultSchema.parse(data);
           const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
           out(`\n  ${B}Import Complete${X} (${elapsed}s)`);
           out(
-            `  Imported: ${G}${d.imported}${X}  Skipped: ${Y}${d.skipped}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}  Total: ${d.total}`,
+            `  Imported: ${G}${d.imported}${X}  Already present: ${d.alreadyPresent}  No PDF: ${Y}${d.noPdf}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}  Total: ${d.total}`,
           );
+          if (d.otherTypes > 0)
+            out(`  ${D}${d.otherTypes} item(s) of other types (patents, web pages, notes) not imported${X}`);
         },
         done: () => {},
         error: (data) => {
@@ -1009,10 +1011,10 @@ zotero
         },
         progress: () => {},
         zotero_result: (data) => {
-          const d = data as { imported: number; updated: number; skipped: number; failed: number };
+          const d = zoteroSyncResultSchema.parse(data);
           out(`\n  ${B}Sync Complete${X}`);
           out(
-            `  Imported: ${G}${d.imported}${X}  Updated: ${C}${d.updated}${X}  Skipped: ${Y}${d.skipped}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}`,
+            `  Imported: ${G}${d.imported}${X}  Updated: ${C}${d.updated}${X}  Already present: ${d.alreadyPresent}  No PDF: ${Y}${d.noPdf}${X}  Failed: ${d.failed > 0 ? R : ""}${d.failed}${X}`,
           );
         },
         done: () => {},

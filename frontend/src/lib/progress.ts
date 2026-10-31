@@ -53,6 +53,12 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   ocr_all_failed: "progress.ocrAllFailed",
   ocr_fallback: "progress.ocrFallback",
   ocr_provider_failed: "progress.ocrProviderFailed",
+  zotero_items: "progress.zoteroItems",
+  zotero_changes: "progress.zoteroChanges",
+  zotero_no_pdf: "progress.zoteroNoPdf",
+  zotero_exported: "progress.zoteroExported",
+  zotero_matched: "progress.zoteroMatched",
+  zotero_export_failed: "progress.zoteroExportFailed",
 };
 
 /** The event's own words: from its code when the client knows it, else the server's message. */

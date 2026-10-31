@@ -15,6 +15,8 @@ describe("library store state", () => {
           lastAccessedAt: null,
           zoteroSyncVersion: null,
           zoteroServerId: null,
+          zoteroCollectionKey: null,
+          zoteroSyncedAt: null,
           paperCount: 2,
         },
       ],

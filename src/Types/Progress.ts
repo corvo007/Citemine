@@ -52,6 +52,13 @@ export const progressCodeSchema = z.enum([
   "ocr_all_failed",
   "ocr_fallback",
   "ocr_provider_failed",
+  // Zotero import / sync / export
+  "zotero_items",
+  "zotero_changes",
+  "zotero_no_pdf",
+  "zotero_exported",
+  "zotero_matched",
+  "zotero_export_failed",
 ]);
 export type ProgressCode = z.infer<typeof progressCodeSchema>;
 
