@@ -63,6 +63,7 @@ import {
 } from "./DrEventRepository";
 import type { LlmProvider } from "@/Types/Settings";
 import type { AskUserResponse } from "@/Types/DeepResearch";
+import { RESEARCH_PLAN_CHECKPOINT, RESEARCH_PLAN_OPTIONS } from "@/Types/ResearchPlan";
 import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
@@ -511,9 +512,10 @@ export async function deepResearchExecute(
         const decompositionReview = await askUserCheckpoint(userInteraction, emitDrEvent, signal, {
           header: "Research Plan",
           question: `I'll investigate these ${tasks.length} sub-questions:\n${tasks.map((t, i) => `${i + 1}. ${t.subQuestion}`).join("\n")}\n\nWould you like to adjust?`,
-          options: ["Proceed as planned", "I'll modify the plan"],
+          options: [RESEARCH_PLAN_OPTIONS.proceed, RESEARCH_PLAN_OPTIONS.modify],
           timeoutMs: 60_000,
-          defaultResponse: { selectedOptions: ["Proceed as planned"], freeText: "" },
+          defaultResponse: { selectedOptions: [RESEARCH_PLAN_OPTIONS.proceed], freeText: "" },
+          plan: tasks.map((t) => t.subQuestion),
         });
         // If user provided modifications, try to incorporate them
         if (decompositionReview.freeText != null && decompositionReview.freeText.length > 10) {
@@ -1088,6 +1090,8 @@ interface CheckpointOptions {
   options: string[];
   timeoutMs: number;
   defaultResponse: AskUserResponse;
+  /** The plan checkpoint's sub-questions, for the page to word the checkpoint in its language. */
+  plan: string[];
 }
 
 /**
@@ -1111,6 +1115,8 @@ async function askUserCheckpoint(
     question: opts.question,
     options: opts.options.map((label) => ({ label })),
     isCheckpoint: true,
+    checkpoint: RESEARCH_PLAN_CHECKPOINT,
+    subQuestions: opts.plan,
   });
   try {
     return await registry.waitForResponse(interactionId, signal, opts.timeoutMs);

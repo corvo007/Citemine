@@ -5,6 +5,7 @@ import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
 import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrugLabel } from "@/Types/Domain";
 import { databaseSourceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
 import type { DomainReference } from "@/Types/DomainReference";
+import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
@@ -931,4 +932,6 @@ export const drAskUserSchema = z.object({
   options: z.array(z.object({ label: z.string(), description: z.string().optional() })),
   isCheckpoint: z.boolean().optional(),
   multiSelect: z.boolean().optional(),
+  checkpoint: z.literal(RESEARCH_PLAN_CHECKPOINT).optional(),
+  subQuestions: z.array(z.string()).optional(),
 });

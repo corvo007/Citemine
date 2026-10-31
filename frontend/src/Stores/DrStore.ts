@@ -37,6 +37,10 @@ export interface DrPendingInteraction {
   options: DrInteractionOption[];
   multiSelect: boolean;
   isCheckpoint: boolean;
+  /** Which orchestrator checkpoint this is ("research_plan"), for the page to word it; null for others. */
+  checkpoint: string | null;
+  /** The plan checkpoint's sub-questions. */
+  subQuestions: string[];
 }
 
 export interface DrAggregateStats {
@@ -193,6 +197,8 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
         options: readOptions(data.options),
         multiSelect: data.multiSelect === true,
         isCheckpoint: data.isCheckpoint === true,
+        checkpoint: typeof data.checkpoint === "string" ? data.checkpoint : null,
+        subQuestions: readStrings(data.subQuestions),
       },
     };
   }
@@ -293,6 +299,10 @@ function readOptions(value: unknown): DrInteractionOption[] {
       return null;
     })
     .filter((item): item is DrInteractionOption => item != null);
+}
+
+function readStrings(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 }
 
 function readError(data: Record<string, unknown>): UiMessage {

@@ -12,6 +12,7 @@ import { blocks as textBlocks } from "@/Features/Find/Match";
 import { AgentCard, ClampedText, agentFindSegments } from "./AgentCard";
 import { EvaluationDetails } from "./EvaluationDetails";
 import { readConflicts, type TimelineBlock } from "./TimelineModel";
+import { RESEARCH_PLAN_CHECKPOINT, RESEARCH_PLAN_OPTIONS } from "@/Types/ResearchPlan";
 
 export function Checkpoint({
   interaction,
@@ -22,13 +23,23 @@ export function Checkpoint({
 }) {
   const { t } = useTranslation();
   const [freeText, setFreeText] = useState("");
+  const wording = askUserWording(
+    {
+      header: interaction.header ?? null,
+      question: messageText(interaction.question),
+      checkpoint: interaction.checkpoint,
+      subQuestions: interaction.subQuestions,
+    },
+    t,
+  );
+  const plan = interaction.checkpoint === RESEARCH_PLAN_CHECKPOINT;
   return (
     <div className="sticky top-0 z-10 mb-4 rounded-lg border border-warn/40 bg-warn-soft p-4 shadow-card animate-rise">
       <div className="mb-2 flex items-center gap-2">
         <AlertCircle size={16} className="text-warn" />
-        <span className="text-sm font-semibold text-ink">{interaction.header ?? t("dr.decisionPoint")}</span>
+        <span className="text-sm font-semibold text-ink">{wording.header}</span>
       </div>
-      <p className="text-sm leading-relaxed text-ink-2">{messageText(interaction.question)}</p>
+      <p className="whitespace-pre-line text-sm leading-relaxed text-ink-2">{wording.question}</p>
       <textarea
         value={freeText}
         onChange={(event) => setFreeText(event.target.value)}
@@ -50,7 +61,8 @@ export function Checkpoint({
                 : "border border-warn/40 bg-surface text-warn hover:bg-warn-soft",
             )}
           >
-            <span>{option.label}</span>
+            {/* The answer names the label the run sent; only the plan's own options are reworded. */}
+            <span>{plan ? planOptionLabel(option.label, t) : option.label}</span>
             {option.description != null && (
               <span className={cn("mt-0.5 text-[10px] font-normal", index === 0 ? "text-paper/80" : "text-muted")}>
                 {option.description}
@@ -60,6 +72,41 @@ export function Checkpoint({
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * A question the run asks, worded for the page: the plan checkpoint in the page's language (the run
+ * sends it in English, for the CLI), any other question as the run sent it.
+ */
+function askUserWording(
+  ask: { header: string | null; question: string; checkpoint: string | null; subQuestions: readonly string[] },
+  t: TFunction,
+): { header: string; question: string } {
+  if (ask.checkpoint !== RESEARCH_PLAN_CHECKPOINT) return { header: ask.header ?? t("dr.decisionPoint"), question: ask.question };
+  const list = ask.subQuestions.map((item, index) => `${index + 1}. ${item}`);
+  return {
+    header: t("dr.planCheckpointTitle"),
+    question: [t("dr.planCheckpointQuestion", { count: ask.subQuestions.length }), ...list].join("\n"),
+  };
+}
+
+function planOptionLabel(label: string, t: TFunction): string {
+  if (label === RESEARCH_PLAN_OPTIONS.proceed) return t("dr.planProceed");
+  if (label === RESEARCH_PLAN_OPTIONS.modify) return t("dr.planModify");
+  return label;
+}
+
+/** A dr_ask_user event's wording, as its milestone shows it. */
+function askUserEventWording(data: Record<string, unknown>, t: TFunction): { header: string; question: string } {
+  return askUserWording(
+    {
+      header: typeof data.header === "string" ? data.header : null,
+      question: String(data.question ?? ""),
+      checkpoint: typeof data.checkpoint === "string" ? data.checkpoint : null,
+      subQuestions: listOf(data.subQuestions).filter((item): item is string => typeof item === "string"),
+    },
+    t,
   );
 }
 
@@ -103,17 +150,17 @@ function timelineFindSegments(block: TimelineBlock, t: TFunction): FindSegment[]
   if (block.kind === "agent") return agentFindSegments(block.run, t);
   if (block.kind === "stage") return [];
   const title: FindSegment = { key: `${block.key}/title`, text: describeMilestone(block.event, t).title, path: [] };
-  const body = milestoneBodyText(block.event);
+  const body = milestoneBodyText(block.event, t);
   return body == null ? [title] : [title, { key: `${block.key}/body`, text: body, path: [block.key] }];
 }
 
 /** The text a milestone's body shows, for the bodies that are prose; records (JSON) are not searched. */
-function milestoneBodyText(event: DrTimelineEvent): string | null {
+function milestoneBodyText(event: DrTimelineEvent, t: TFunction): string | null {
   const data = event.data;
   if (event.type === "dr_decomposed") {
     return textBlocks(...listOf(data.subQuestions).filter((item): item is string => typeof item === "string"));
   }
-  if (event.type === "dr_ask_user") return String(data.question ?? "");
+  if (event.type === "dr_ask_user") return askUserEventWording(data, t).question;
   if (event.type === "dr_writing_outline") {
     return textBlocks(
       ...listOf(data.sections).flatMap((item) => {
@@ -236,14 +283,14 @@ function describeMilestone(event: DrTimelineEvent, t: TFunction): { title: strin
         ),
       };
     }
-    case "dr_ask_user":
+    case "dr_ask_user": {
+      const wording = askUserEventWording(data, t);
       return {
-        title: typeof data.header === "string" ? data.header : t("dr.decisionPoint"),
+        title: wording.header,
         tone: "warn",
-        body: (
-          <p className="whitespace-pre-wrap break-words leading-relaxed text-ink-2">{String(data.question ?? "")}</p>
-        ),
+        body: <p className="whitespace-pre-wrap break-words leading-relaxed text-ink-2">{wording.question}</p>,
       };
+    }
     case "dr_evaluation": {
       const gaps = listOf(data.gaps).filter((item): item is string => typeof item === "string");
       const conflicts = readConflicts(data.conflicts);
