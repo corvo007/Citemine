@@ -166,6 +166,6 @@
 仍未处理：
 
 - 上传的两篇中文 PDF 入库后标题为空（上传路径的元数据提取，与 Zotero 无关）。
-- 清理时发现：启动时的孤儿论文清理只删行、不删 PDF 与图片。逻辑已修（10-31，`7d62551`，`Services/Ingestion/WorkCleanup.ts`：删论文时按内容哈希一并删 PDF 与 `media/<hash>`；卡住的 pending 论文同样处理）。修之前留下的按内容哈希统计有 976 个无引用 PDF，共 2.9 GB（先前按存储路径比对得到的 1091 个 / 3.2 GB 偏大：118 篇论文存的是绝对路径），是否一次性删除待用户决定；`data/papers/{local,online,zotero}/` 的临时复制件与无主 `media/` 目录未统计。
-- 路径存储：`file_location` 有两种历史写法。10-27（`281d78e`）起数据目录解析为绝对路径，新入库论文存绝对路径；此前存相对路径 `data/papers/<hash>.pdf`（560 篇），另有 118 篇是更早用 `CITEMINE_DATA_DIR` 开发模式写入的绝对路径。相对路径依赖进程当前目录，绝对路径在数据目录搬家（如 Windows → Mac）后失效；PDF 本按内容哈希存放，可由 `contentPath(hash)` 随时算出，是否改为不存路径未定。
+- 清理时发现：启动时的孤儿论文清理只删行、不删 PDF 与图片。逻辑已修（10-31，`7d62551`，现 `Services/Ingestion/WorkMaintenance.ts`：删论文时按内容哈希一并删 PDF 与 `media/<hash>`；卡住的 pending 论文同样处理）。修之前留下的按内容哈希统计有 976 个无引用 PDF，共 2.9 GB（先前按存储路径比对得到的 1091 个 / 3.2 GB 偏大：118 篇论文存的是绝对路径），是否一次性删除待用户决定；`data/papers/{local,online,zotero}/` 的临时复制件与无主 `media/` 目录未统计。
+- 路径存储（10-31 用户决定，已改，`952884d`）：`file_location` 原有两种写法：10-27（`281d78e`）前存相对仓库的 `data/papers/<hash>.pdf`（560 篇），之后存绝对路径（118 篇，部分来自更早的 `CITEMINE_DATA_DIR` 开发模式）；前者依赖进程当前目录，后者在数据目录搬家后失效。现统一存相对数据目录、`/` 分隔的 `papers/<hash>.pdf`（`ContentStore.toStoredLocation` / `fromStoredLocation`），存量 678 条在启动时改写（正式库已改，PDF 可正常打开）。
 - 入库进行时重连事件流约 2–4 s 才收到响应，未查原因。
