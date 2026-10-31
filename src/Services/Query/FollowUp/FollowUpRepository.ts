@@ -4,28 +4,29 @@ import { db } from "@/DB/Client";
 import { followUps } from "@/DB/Schema";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
-import { sseEvidenceEventSchema, type SseEvidenceEvent } from "@/Types/Query";
-import { followUpStatusSchema, type FollowUpStatus } from "@/Types/FollowUp";
+import { sseEvidenceEventSchema } from "@/Types/Query";
+import {
+  followUpEvidenceSchema,
+  followUpStatusSchema,
+  type FollowUp,
+  type FollowUpEvidence,
+  type FollowUpStatus,
+} from "@/Types/FollowUp";
 
-const evidenceListSchema = z.array(sseEvidenceEventSchema);
+/** Turns stored before 2026-10-31 cited only passages, stored without a kind. */
+const storedEvidenceSchema = z.array(
+  z.union([
+    followUpEvidenceSchema,
+    sseEvidenceEventSchema.transform((passage) => ({ ...passage, kind: "passage" as const })),
+  ]),
+);
 
-export interface FollowUpRow {
-  id: string;
-  queryId: string;
-  seq: number;
-  question: string;
-  quote: string | null;
-  answer: string;
-  evidence: SseEvidenceEvent[];
-  status: FollowUpStatus;
-  error: string | null;
-  createdAt: string | null;
-}
+export type FollowUpRow = Omit<FollowUp, "isRunning">;
 
 function parseRow(row: typeof followUps.$inferSelect): FollowUpRow {
   return {
     ...row,
-    evidence: evidenceListSchema.parse(JSON.parse(row.evidence)),
+    evidence: storedEvidenceSchema.parse(JSON.parse(row.evidence)),
     status: followUpStatusSchema.parse(row.status),
   };
 }
@@ -50,6 +51,7 @@ export function insertFollowUp(queryId: string, question: string, quote: string 
 /**
  * A run's turns. Each passage's paper facts — JCR quartile, stored PDF — are read as they are now, the
  * way a quick search's replay reads them, since the paper's record can change after the turn ran.
+ * A database record stays as it was frozen.
  */
 export function listFollowUps(queryId: string): FollowUpRow[] {
   const rows = db
@@ -59,13 +61,15 @@ export function listFollowUps(queryId: string): FollowUpRow[] {
     .orderBy(asc(followUps.seq))
     .all()
     .map(parseRow);
-  const paperIds = rows.flatMap((row) => row.evidence.flatMap((item) => (item.paperId != null ? [item.paperId] : [])));
+  const paperIds = rows.flatMap((row) =>
+    row.evidence.flatMap((item) => (item.kind === "passage" && item.paperId != null ? [item.paperId] : [])),
+  );
   const papers = batchGetPaperMetadata([...new Set(paperIds)]);
   return rows.map((row) => ({
     ...row,
     evidence: row.evidence.map((item) => {
-      const paper = item.paperId != null ? papers.get(item.paperId) : undefined;
-      if (paper == null) return item;
+      const paper = item.kind === "passage" && item.paperId != null ? papers.get(item.paperId) : undefined;
+      if (item.kind !== "passage" || paper == null) return item;
       return { ...item, docQuartile: paper.quartile, pdfUrl: storedPdfUrl(paper.paperId, paper.hasLocalPdf) };
     }),
   }));
@@ -97,7 +101,7 @@ export function finishFollowUp(
   outcome: {
     status: Exclude<FollowUpStatus, "running">;
     answer?: string;
-    evidence?: SseEvidenceEvent[];
+    evidence?: FollowUpEvidence[];
     error?: string;
   },
 ): void {

@@ -13,7 +13,8 @@ import type { DrawerState } from "@/Layout";
 import type { DrAgentNote, DrTimelineEvent } from "@/stores/drStore";
 import { NoteSourcePanel } from "./note-source-panel";
 import { bracketKnownIds, noteChips, readNoteSources, type NoteSource } from "./note-sources";
-import { readReportReferences, readWritingFacts } from "./report-references";
+import { readReportReferences } from "@/lib/references";
+import { readWritingFacts } from "./shared";
 import { buildResearchNotes, type ResearchNote } from "./research-notes-model";
 import { agentRole, buildTimeline } from "./timeline-model";
 

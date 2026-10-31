@@ -6,7 +6,7 @@ import type { Root } from "hast";
 import { splitAnswerCitations } from "@/features/search/citations";
 import { captionParagraphs } from "@/lib/captions";
 import { paperChipLabel } from "@/lib/paperLabel";
-import type { EvidenceEvent } from "@/stores/queryStore";
+import { isCitedRecord, type CitedEvidence } from "@/lib/references";
 import { headingSlug } from "@/lib/outline";
 import { CANONICAL_CITATION_ID_SOURCE } from "../../../src/Lib/CitationRepair";
 import { cn } from "./ui";
@@ -25,12 +25,19 @@ function mermaidSource(children: ReactNode): string | null {
   return text.length > 0 ? text : null;
 }
 
+/** Passages ([ctx-…]) and the records follow-ups cite ([nct-…], [fda-…], [db-…]), by id and by number. */
 export interface CitationContext {
-  evidenceById?: Map<string, EvidenceEvent>;
+  evidenceById?: Map<string, CitedEvidence>;
   /** Resolves the model's short [E<n>] tags (n = evidence rank) before the backend remaps them. */
-  evidenceByRank?: Map<number, EvidenceEvent>;
+  evidenceByRank?: Map<number, CitedEvidence>;
   onHighlight?: (contextId: string | null) => void;
-  onOpen?: (item: EvidenceEvent) => void;
+  onOpen?: (item: CitedEvidence) => void;
+}
+
+/** A chip's tooltip and accessible name: a paper's "Molica 2025" and title, a record's id and title. */
+function citedNames(item: CitedEvidence): { name: string; title: string } {
+  if (isCitedRecord(item)) return { name: item.reference.label, title: item.reference.title };
+  return { name: paperChipLabel(item.docAuthors, item.docYear, ""), title: item.docTitle ?? "" };
 }
 
 /** A numbered reference of a DR report, as the chip for `[n]` names it in its tooltip. */
@@ -164,7 +171,7 @@ function referenceEntries(children: ReactNode): Array<{ refNum: number; nodes: R
   return entries;
 }
 
-/** Split a text run on [ctx-…]/[meta-…] markers and render each marker as a citation chip. */
+/** Split a text run on [ctx-…]/[meta-…]/record markers and render each marker as a citation chip. */
 function renderCitations(text: string, ctx: CitationContext): ReactNode {
   const parts = splitAnswerCitations(text);
   if (parts.length === 1 && parts[0]?.type === "text") return text;
@@ -173,7 +180,7 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
     const item = part.rank != null ? ctx.evidenceByRank?.get(part.rank) : ctx.evidenceById?.get(part.contextId);
     // The chip shows the evidence number, as the DR report cites by number; the source's name is
     // in the tooltip and the accessible name.
-    const name = item != null ? paperChipLabel(item.docAuthors, item.docYear, "") : "";
+    const { name, title } = item != null ? citedNames(item) : { name: "", title: "" };
     const label = item != null ? String(item.rank) : "?";
     return (
       <button
@@ -185,7 +192,7 @@ function renderCitations(text: string, ctx: CitationContext): ReactNode {
           if (item != null) ctx.onOpen?.(item);
         }}
         className={chipClass(item != null)}
-        title={item != null ? [name, item.docTitle ?? ""].filter((part) => part.length > 0).join(" · ") : part.label}
+        title={item != null ? [name, title].filter((part) => part.length > 0).join(" · ") : part.label}
         aria-label={item != null ? `${label} ${name}`.trim() : part.label}
       >
         <CitationNumber value={label} />

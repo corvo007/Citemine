@@ -39,7 +39,7 @@ GET  /api/queries/:id/stream   → 重连到运行中的查询
 POST /api/queries/:id/cancel   → 显式取消
 POST /api/queries/:id/regenerate → 快搜原地重跑（同一问题、模式与范围），清除原证据、回答与追问（SSE）
 GET  /api/queries/:id/followups                       → 这次运行的追问列表（按顺序）
-POST /api/queries/:id/followups                       → 追问 { question, quote? }：后台任务 + SSE 观察流（status / evidence / answer_delta / answer）
+POST /api/queries/:id/followups                       → 追问 { question, quote? }：后台任务 + SSE 观察流（status / evidence / answer_delta / answer；evidence 为论文段落或领域记录快照）
 GET  /api/queries/:id/followups/:followUpId/stream    → 重连运行中的追问，或回放已结束的追问
 POST /api/queries/:id/followups/:followUpId/cancel    → 取消追问
 POST /api/queries/:id/followups/:followUpId/regenerate → 同一问题与引用重跑这一轮，原地替换回答与证据（SSE）

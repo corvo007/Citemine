@@ -2,43 +2,75 @@ import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
-import { ShortTagRegistry } from "@/Lib/ShortTags";
+import { log } from "@/Lib/Logger";
+import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import { getSettings } from "@/Services/Settings";
 import { listLibraries } from "@/Services/Library/Management";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
-import { dropUnmappedCitations, extractCanonicalCitationIds, remapShortCitations } from "@/Lib/CitationRepair";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
 import { WRITER_TOOLS, executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
-import type { SseEvidenceEvent } from "@/Types/Query";
+import { domainReferenceSchema, type DomainReference } from "@/Types/DomainReference";
+import type { FollowUpEvidence, FollowUpRecord } from "@/Types/FollowUp";
 import { finishFollowUp, getFollowUp, listFollowUps, type FollowUpRow } from "./FollowUpRepository";
+import { ThreadNumbering } from "./FollowUpNumbering";
 import {
   FOLLOW_UP_FINAL_PROMPT,
   buildFollowUpSystemPrompt,
   buildFollowUpUserMessage,
-  canonicalToShortTags,
   evidenceFromRetrieved,
+  recordFromEvidence,
   type ThreadPassage,
 } from "./FollowUpPrompt";
 
-/** Library tools only: a follow-up cites passages, and the page can show passages, not database records. */
-const FOLLOW_UP_TOOL_NAMES = new Set(["search_library", "read_paper", "get_paper_details"]);
+/** The library tools, and the registry, regulator and database tools Deep Research uses. */
+const FOLLOW_UP_TOOL_NAMES = new Set([
+  "search_library",
+  "read_paper",
+  "get_paper_details",
+  "search_clinical_trials",
+  "get_trial_details",
+  "get_drug_label",
+  "get_drug_safety",
+  "database_guide",
+  "search_database",
+  "get_database_record",
+]);
 const FOLLOW_UP_TOOLS = WRITER_TOOLS.filter((tool) => FOLLOW_UP_TOOL_NAMES.has(tool.name));
-const MAX_STEPS = 8;
+/**
+ * Model calls a turn may take; the loop ends sooner, when the model answers, and at the cap it answers
+ * from what it has. A library lookup takes one or two (search, then read). A database lookup is a chain
+ * of two or three (trial search → details, label candidates → setId, guide → search → record), so a
+ * turn that checks the library, a trial and a label needs about eight before it answers.
+ */
+const MAX_STEPS = 12;
 
-const referenceNumbersSchema = z.array(z.object({ refNum: z.number().int() }).passthrough());
+const referenceKindsSchema = z.array(z.object({ refNum: z.number().int(), kind: z.string() }).passthrough());
 const agentTextSchema = z.object({ text: z.string() });
+/** What a tool step looks up, for the page's activity line. */
 const toolArgsSchema = z
-  .object({ query: z.string().optional(), paperIds: z.array(z.string()).optional() })
+  .object({
+    query: z.string().optional(),
+    paperIds: z.array(z.string()).optional(),
+    condition: z.string().optional(),
+    intervention: z.string().optional(),
+    term: z.string().optional(),
+    nctId: z.string().optional(),
+    drugName: z.string().optional(),
+    setId: z.string().optional(),
+    source: z.string().optional(),
+    id: z.string().optional(),
+  })
   .passthrough();
 
 /**
- * Answer one follow-up turn with the Deep Research agent loop and library tools, then persist it.
- * Streams `status` (tool steps), `evidence` (passages new to the page), `answer_delta` and a final
- * `answer` whose citations are canonical [ctx-…] ids, as a quick-search answer's are.
+ * Answer one follow-up turn with the Deep Research agent loop, the library tools and the database
+ * tools, then persist it. Streams `status` (tool steps), `evidence` (passages and records new to the
+ * page), `answer_delta` and a final `answer` whose citations are canonical ids, as a quick-search
+ * answer's are.
  */
 export async function executeFollowUp(followUpId: string, write: SseWriter, signal: AbortSignal): Promise<void> {
   const turn = getFollowUp(followUpId);
@@ -54,36 +86,28 @@ export async function executeFollowUp(followUpId: string, write: SseWriter, sign
   }
 }
 
+type FollowUpQuery = NonNullable<ReturnType<typeof getQueryWithContexts>>;
+
 async function answerFollowUp(
   turn: FollowUpRow,
   write: SseWriter,
   signal: AbortSignal,
-): Promise<{ answer: string; evidence: SseEvidenceEvent[] }> {
+): Promise<{ answer: string; evidence: FollowUpEvidence[] }> {
   const query = getQueryWithContexts(turn.queryId);
   if (query == null) throw new Error(`Query ${turn.queryId} not found`);
   const kind = query.searchMode === "deep_research" ? "deep_research" : "quick";
   // Turns after this one are dropped before it is regenerated, so the thread here is the turns before it.
   const earlier = listFollowUps(turn.queryId).filter((other) => other.seq < turn.seq && other.status === "done");
 
-  // The thread's numbering: quick-search evidence keeps its rank, earlier follow-up passages keep their
-  // number, a report's [n] references are skipped, and passages this turn finds continue after them all.
-  const tags = new ShortTagRegistry();
-  const tagByContextId = new Map<string, string>();
-  const contextIdByKey = new Map<string, string>();
-  let lastNumber = 0;
+  const numbering = new ThreadNumbering();
+  // Records come back frozen: a record already on the page keeps its snapshot and its number.
+  const store = new DomainEvidenceStore();
   const passages: ThreadPassage[] = [];
-  const reserve = (contextId: string, rank: number) => {
-    // Tools tag a passage by its objectId; a context id is ctx-<objectId>.
-    const key = contextId.replace(/^ctx-/u, "");
-    tags.reserve(key, rank);
-    tagByContextId.set(contextId, `E${rank}`);
-    contextIdByKey.set(key, contextId);
-    lastNumber = Math.max(lastNumber, rank);
-  };
+  const records: FollowUpRecord[] = [];
   if (kind === "quick") {
     for (const context of query.contexts) {
       if (context.rank == null) continue;
-      reserve(context.id, context.rank);
+      numbering.reservePassage(context.id, context.rank);
       passages.push({
         tag: `E${context.rank}`,
         title: context.docTitle,
@@ -95,13 +119,16 @@ async function answerFollowUp(
       });
     }
   } else {
-    const references = referenceNumbersSchema.parse(query.references ?? []);
-    lastNumber = Math.max(0, ...references.map((reference) => reference.refNum));
-    tags.skipPast(lastNumber);
+    restoreReportRecords(query.references ?? [], numbering, store);
   }
   for (const other of earlier) {
     for (const item of other.evidence) {
-      reserve(item.contextId, item.rank);
+      if (item.kind === "record") {
+        numbering.reserveRecord(item.contextId, item.rank);
+        records.push(item);
+        continue;
+      }
+      numbering.reservePassage(item.contextId, item.rank);
       passages.push({
         tag: `E${item.rank}`,
         title: item.docTitle,
@@ -113,16 +140,18 @@ async function answerFollowUp(
       });
     }
   }
+  store.restoreReportReferences(records.map((record) => record.reference));
 
   const userMessage = buildFollowUpUserMessage({
     kind,
     originalQuestion: query.question,
-    result: canonicalToShortTags(query.answer ?? "", tagByContextId),
+    result: numbering.toShortTags(query.answer ?? ""),
     passages,
+    records,
     earlierTurns: earlier.map((other) => ({
       question: other.question,
       quote: other.quote,
-      answer: canonicalToShortTags(other.answer, tagByContextId),
+      answer: numbering.toShortTags(other.answer),
     })),
     quote: turn.quote,
     question: turn.question,
@@ -133,23 +162,36 @@ async function answerFollowUp(
     if (event === "dr_agent_text") return write("answer_delta", { text: agentTextSchema.parse(data).text });
   };
   const evidenceRegistry = new Map<string, DrEvidenceItem>();
-  const found = new Map<string, SseEvidenceEvent>();
+  const found = new Map<string, FollowUpEvidence>();
   const runTool: ToolExecutor = async (call, toolCtx) => {
     const args = toolArgsSchema.parse(JSON.parse(jsonrepair(call.arguments)));
-    write("status", { step: "tool", tool: call.name, query: args.query, papers: args.paperIds?.length });
+    const lookup = [args.condition, args.intervention, args.term].filter((part) => part != null).join(" · ");
+    const subject = args.query ?? args.nctId ?? args.drugName ?? args.setId ?? args.id ?? (lookup || undefined);
+    write("status", {
+      step: "tool",
+      tool: call.name,
+      query: subject,
+      source: args.source,
+      papers: args.paperIds?.length,
+    });
     const result = await executeTool(call, toolCtx);
     // The loop runs one step's read-only calls concurrently, so any of them may add to the registry;
     // `found` alone decides what the page has already been sent.
-    const fresh = [...evidenceRegistry].flatMap(([key, item]) =>
-      item.kind === "paper_chunk" && !found.has(ctxId(key)) ? [{ key, result: item.result }] : [],
-    );
-    const papers = batchGetPaperMetadata([...new Set(fresh.map(({ result }) => result.paperId))]);
-    for (const { key, result } of fresh) {
-      const rank = Number(tags.tagFor(key).slice(1));
-      if (rank <= lastNumber) continue; // already on the reader's page
-      const evidence = evidenceFromRetrieved(result, rank, papers.get(result.paperId)?.hasLocalPdf ?? false);
+    const fresh = [...evidenceRegistry].flatMap(([key, item]) => {
+      const contextId = item.kind === "paper_chunk" ? ctxId(key) : item.canonicalId;
+      return found.has(contextId) ? [] : [{ key, item, contextId }];
+    });
+    const papers = batchGetPaperMetadata([
+      ...new Set(fresh.flatMap(({ item }) => (item.kind === "paper_chunk" ? [item.result.paperId] : []))),
+    ]);
+    for (const { key, item, contextId } of fresh) {
+      const rank = numbering.place(key, contextId);
+      if (rank == null) continue; // already on the reader's page
+      const evidence =
+        item.kind === "paper_chunk"
+          ? evidenceFromRetrieved(item.result, rank, papers.get(item.result.paperId)?.hasLocalPdf ?? false)
+          : recordFromEvidence(item, rank);
       found.set(evidence.contextId, evidence);
-      contextIdByKey.set(key, evidence.contextId);
       write("evidence", evidence);
     }
     return result;
@@ -157,22 +199,18 @@ async function answerFollowUp(
 
   const settings = getSettings();
   const ctx: ToolContext = {
-    libraryId: query.libraryId,
+    ...searchScope(query, kind),
     queryId: query.id,
     agentId: "followup",
     write: relay,
     progress: createProgressReporter({ sseWriter: relay, sseLevel: "paper" }),
     signal,
-    // A quick search's follow-up searches what the search did; a report's, every library, as Deep Research does.
-    allLibraryIds:
-      kind === "deep_research" || query.libraryScope === "all" || query.libraryId == null
-        ? listLibraries().map((library) => library.id)
-        : [query.libraryId],
+    allowedTools: FOLLOW_UP_TOOL_NAMES,
     summarizer: settings.llm.summarizer,
     evidenceRegistry,
-    shortTagRegistry: tags,
+    shortTagRegistry: numbering.tags,
     searchLibraryCache: new Map(),
-    domainEvidenceStore: new DomainEvidenceStore(),
+    domainEvidenceStore: store,
   };
   write("status", { step: "answering" });
   const result = await runAgentLoop({
@@ -189,12 +227,52 @@ async function answerFollowUp(
 
   const raw = result.lastResponse?.text ?? "";
   if (raw.trim().length === 0) throw new Error(`The answer model returned no text (loop ended: ${result.reason})`);
-  const tagToContextId = new Map(
-    [...tags.toCanonicalMap()].map(([tag, key]) => [tag, contextIdByKey.get(key) ?? ctxId(key)]),
-  );
-  const known = new Set([...tagByContextId.keys(), ...found.keys()]);
-  const answer = dropUnmappedCitations(remapShortCitations(raw, tagToContextId), known);
+  const answer = numbering.toStored(raw, found.keys());
   const cited = new Set(extractCanonicalCitationIds(answer));
   const evidence = [...found.values()].filter((item) => cited.has(item.contextId)).sort((a, b) => a.rank - b.rank);
   return { answer, evidence };
+}
+
+/**
+ * The libraries a turn searches: a quick search's follow-up searches what the search did; a report's,
+ * every library, as Deep Research does. The one place a follow-up reads the run's library.
+ */
+function searchScope(
+  query: FollowUpQuery,
+  kind: "quick" | "deep_research",
+): Pick<ToolContext, "libraryId" | "allLibraryIds"> {
+  // A run over every library may have no library of its own (a local search ingests nothing).
+  if (kind === "deep_research" || query.libraryScope === "all" || query.libraryId == null) {
+    return { libraryId: query.libraryId, allLibraryIds: listLibraries().map((library) => library.id) };
+  }
+  return { libraryId: query.libraryId, allLibraryIds: [query.libraryId] };
+}
+
+/**
+ * A report keeps its numbers: new sources continue after its last reference, and the records it cites
+ * come back as the report froze them, under the report's number, instead of being looked up again.
+ */
+function restoreReportRecords(references: unknown[], numbering: ThreadNumbering, store: DomainEvidenceStore): void {
+  const numbered = referenceKindsSchema.parse(references);
+  numbering.skipPast(Math.max(0, ...numbered.map((reference) => reference.refNum)));
+  const records: DomainReference[] = [];
+  for (const reference of numbered) {
+    if (reference.kind === "paper") continue;
+    const parsed = domainReferenceSchema.safeParse(reference);
+    if (parsed.success) records.push(parsed.data);
+    else
+      log.warn(
+        { module: "FollowUp" },
+        `Report reference [${reference.refNum}] is not a readable record; it is looked up live if asked`,
+      );
+  }
+  store.restoreReportReferences(records);
+  for (const record of records) {
+    if (store.get(record.canonicalId) != null) numbering.reserveReportRecord(record.canonicalId, record.refNum);
+    else
+      log.warn(
+        { module: "FollowUp" },
+        `Report record ${record.canonicalId} was not restored; it is looked up live if asked`,
+      );
+  }
 }

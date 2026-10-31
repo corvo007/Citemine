@@ -19,6 +19,16 @@ describe("search citation parsing", () => {
     ]);
   });
 
+  it("splits the record ids a follow-up cites: trials, FDA labels and FAERS summaries, database records", () => {
+    const text = "[nct-NCT01234567][fda-label-ab12-cd][fda-faers-0123abcd][db-uniprot-0a1b]";
+    expect(splitAnswerCitations(text).map((part) => (part.type === "citation" ? part.contextId : part.text))).toEqual([
+      "nct-NCT01234567",
+      "fda-label-ab12-cd",
+      "fda-faers-0123abcd",
+      "db-uniprot-0a1b",
+    ]);
+  });
+
   it("keeps the model's short [E<n>] tags as rank-addressed citations for streaming and cancelled answers", () => {
     expect(splitAnswerCitations("Early [E7] text")).toEqual([
       { type: "text", text: "Early " },

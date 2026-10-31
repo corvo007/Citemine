@@ -237,7 +237,7 @@ export class DomainEvidenceStore {
     return this.list().filter((item): item is DrClinicalTrialEvidence => item.kind === "clinical_trial");
   }
 
-  /** Hydrate frozen domain references from a completed DR query (used by resume/debug paths). */
+  /** Hydrate frozen domain references from a completed DR query or earlier follow-ups (resume, debug and follow-up paths). */
   restoreReportReferences(references: unknown): DomainRestoreCounts {
     const counts: DomainRestoreCounts = {
       clinicalTrials: 0,

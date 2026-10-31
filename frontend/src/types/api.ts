@@ -10,6 +10,7 @@ export type {
   EmbeddingConfig,
   FollowUp,
   FollowUpBody,
+  FollowUpEvidence,
   FollowUpStatus,
   FullTextGlobalConfig,
   FullTextProviderConfig,

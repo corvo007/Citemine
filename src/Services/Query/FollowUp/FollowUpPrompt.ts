@@ -1,9 +1,12 @@
 import type { RetrieveResult } from "@/Types/Library";
-import type { SseEvidenceEvent } from "@/Types/Query";
+import type { DrDomainEvidence } from "@/Types/DeepResearch";
+import type { DomainReference } from "@/Types/DomainReference";
+import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
+import type { FollowUpPassage, FollowUpRecord } from "@/Types/FollowUp";
 import { splitContextPrefix } from "@/Lib/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { ctxId } from "@/Services/Query/Evidence";
-import { canonicalCitationRegex } from "@/Lib/CitationRepair";
+import { domainReference } from "@/Services/Query/DeepResearch/DomainReference";
 
 /** A passage already on the reader's page, shown to the model under its thread number. */
 export interface ThreadPassage {
@@ -22,6 +25,8 @@ export interface FollowUpPromptInput {
   /** The answer or report, citations already shown as [E#] (and the report's own [n]). */
   result: string;
   passages: ThreadPassage[];
+  /** Records earlier follow-ups found, under their thread numbers. */
+  records: FollowUpRecord[];
   earlierTurns: Array<{ question: string; quote: string | null; answer: string }>;
   quote: string | null;
   question: string;
@@ -30,7 +35,7 @@ export interface FollowUpPromptInput {
 export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): string {
   const reportRule =
     kind === "deep_research"
-      ? `\n- The report cites its references as [n]; the reference list is at its end. Cite [n] for what the report already supports. Anything new needs passages from your tools, cited [E#].`
+      ? `\n- The report cites its references as [n]; the reference list is at its end. Cite [n] for what the report already supports. Anything new needs evidence from your tools, cited [E#].`
       : "";
   return `You answer a follow-up question about a research result the user is reading: a quick-search answer or a Deep Research report, with the evidence behind it.
 
@@ -38,12 +43,21 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
 
 - Answer the follow-up itself, in the same language as the follow-up question. Be direct; add what the question asks rather than restating the result. Use a table or headings only when the question calls for them.
 - When the user quoted part of the result, the question is about that passage first.
-- Use the evidence already shown when it is enough. When it is not (a new aspect, a detail or a number the passages do not give), call search_library to find passages in the user's library, or read_paper to read more of a paper. Do not search for what the evidence already answers.
-- If the library has no evidence for something, say so instead of guessing.
+- Use the evidence already shown when it is enough. Look further only for what it leaves open (a new aspect, a detail or a number the passages do not give): search_library finds passages in the user's library, and read_paper reads more of a paper.
+- If neither the library nor the databases have evidence for something, say so instead of guessing.
+
+## Databases
+
+- Query a database when the answer rests on what a registry, a regulator or a scientific database records: a trial's status, design, endpoints or posted results; a marketed drug's current U.S. label; postmarketing adverse-event reports; a gene, protein, compound, pathway or approval record. Papers remain the source for what studies found and how to read it.
+- ClinicalTrials.gov: search_clinical_trials finds trials; get_trial_details reads one trial's record.
+- FDA labels: get_drug_label with a drug name lists the matching labels. Choose one by brand, application, product type and route, then call get_drug_label with its setId to read that label.
+- FAERS (get_drug_safety) counts spontaneous reports. With no exposure denominator, the counts show a reporting signal, not incidence, risk or causality.
+- Other databases: database_guide gives each source's coverage and query syntax; search_database finds records and get_database_record reads one.
+- A record becomes citable once read; cite it with the tag its result shows.
 
 ## Citations
 
-- Factual claims cite the passage they rest on with the tag shown on it, e.g. [E3]; several sources: [E3][E7]. Copy tags verbatim; never invent one or merge them as [E3, E7].
+- Factual claims cite the source they rest on with the tag shown on it, e.g. [E3]; several sources: [E3][E7]. Copy tags verbatim; never invent one or merge them as [E3, E7].
 - Domain knowledge and your own reasoning need no citation.${reportRule}`;
 }
 
@@ -55,6 +69,10 @@ export function buildFollowUpUserMessage(input: FollowUpPromptInput): string {
   parts.push(`# ${input.kind === "deep_research" ? "Report" : "Answer"}\n\n${input.result}`);
   if (input.passages.length > 0) {
     parts.push(`# Evidence passages\n\n${input.passages.map(formatPassage).join("\n\n")}`);
+  }
+  if (input.records.length > 0) {
+    const lines = input.records.map((record) => `[E${record.rank}] ${recordHeadline(record.reference)}`);
+    parts.push(`# Database records earlier follow-ups read\n\n${lines.join("\n")}`);
   }
   if (input.earlierTurns.length > 0) {
     const turns = input.earlierTurns.map((turn, index) => {
@@ -82,6 +100,24 @@ function formatPassage(passage: ThreadPassage): string {
   return `[${passage.tag}] ${passage.title ?? "Untitled"}${byline.length > 0 ? ` (${byline})` : ""}${section}\n${passage.text}`;
 }
 
+/** One line naming a record; its tool returns the frozen record again. */
+function recordHeadline(reference: DomainReference): string {
+  switch (reference.kind) {
+    case "clinical_trial":
+      return `ClinicalTrials.gov ${reference.nctId}: ${reference.title}`;
+    case "fda_label": {
+      const name = reference.brandNames[0] ?? reference.genericNames[0] ?? "Drug";
+      return `FDA label for ${name} (SPL set ${reference.setId})`;
+    }
+    case "fda_safety": {
+      const { startDate, endDate } = reference.snapshot.query;
+      return `FAERS report counts for ${reference.drugName}, reports ${startDate ?? "from the earliest"} to ${endDate ?? "the latest"}`;
+    }
+    case "database_record":
+      return `${DATABASE_SOURCE_NAMES[reference.snapshot.source]} ${reference.snapshot.id}: ${reference.snapshot.title}`;
+  }
+}
+
 function blockquote(text: string): string {
   return text
     .split("\n")
@@ -89,19 +125,12 @@ function blockquote(text: string): string {
     .join("\n");
 }
 
-/** Show stored canonical citations as the thread's [E#] tags; an id the thread does not know is dropped. */
-export function canonicalToShortTags(text: string, tagByContextId: ReadonlyMap<string, string>): string {
-  return text.replace(canonicalCitationRegex(), (_whole, id: string) => {
-    const tag = tagByContextId.get(id);
-    return tag != null ? `[${tag}]` : "";
-  });
-}
-
 /** A passage a follow-up retrieved, in the shape of a quick-search evidence item numbered `rank` in the thread. */
-export function evidenceFromRetrieved(result: RetrieveResult, rank: number, hasLocalPdf: boolean): SseEvidenceEvent {
+export function evidenceFromRetrieved(result: RetrieveResult, rank: number, hasLocalPdf: boolean): FollowUpPassage {
   // Readers see the passage itself, as quick-search evidence shows it; the section is its own field.
   const { section, body } = splitContextPrefix(result.content, result.paperTitle);
   return {
+    kind: "passage",
     contextId: ctxId(result.objectId),
     rank,
     paperId: result.paperId,
@@ -124,4 +153,9 @@ export function evidenceFromRetrieved(result: RetrieveResult, rank: number, hasL
     externalUrl: result.doi != null ? `https://doi.org/${result.doi}` : null,
     media: [],
   };
+}
+
+/** A record a follow-up read, frozen as a report reference numbered `rank` in the thread. */
+export function recordFromEvidence(evidence: DrDomainEvidence, rank: number): FollowUpRecord {
+  return { kind: "record", contextId: evidence.canonicalId, rank, reference: domainReference(evidence, rank) };
 }

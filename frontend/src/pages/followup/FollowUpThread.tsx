@@ -7,6 +7,7 @@ import { Button } from "@/components/ui";
 import type { ExportDocument } from "@/features/export/document";
 import { copyExportDocument } from "@/features/export/clipboard";
 import { CopyButton } from "@/features/export/CopyButton";
+import { DATABASE_SOURCE_NAMES, databaseSourceSchema } from "../../../../src/Types/Database";
 import type { FollowUpActivity, FollowUpTurn } from "./turn";
 
 interface TurnActions {
@@ -156,11 +157,26 @@ export function RegenerateButton({
   );
 }
 
+/** The database tools' activity lines, each naming what it looks up. */
+const DATABASE_ACTIVITY: Record<string, string> = {
+  search_clinical_trials: "followUp.trialSearch",
+  get_trial_details: "followUp.trialDetails",
+  get_drug_label: "followUp.drugLabel",
+  get_drug_safety: "followUp.drugSafety",
+  search_database: "followUp.databaseSearch",
+  get_database_record: "followUp.databaseRecord",
+};
+
 function activityLabel(activity: FollowUpActivity | null, t: TFunction): string {
   if (activity == null) return t("followUp.thinking");
   if (activity.tool === "search_library")
     return activity.query != null ? t("followUp.searching", { query: activity.query }) : t("followUp.searchingAny");
   if (activity.tool === "read_paper") return t("followUp.reading", { count: activity.papers ?? 1 });
   if (activity.tool === "get_paper_details") return t("followUp.details");
-  return t("followUp.thinking");
+  if (activity.tool === "database_guide") return t("followUp.databaseGuide");
+  const key = DATABASE_ACTIVITY[activity.tool];
+  if (key == null) return t("followUp.thinking");
+  if (activity.query == null) return t("followUp.database");
+  const source = databaseSourceSchema.safeParse(activity.source);
+  return t(key, { query: activity.query, source: source.success ? DATABASE_SOURCE_NAMES[source.data] : activity.source });
 }

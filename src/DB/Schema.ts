@@ -347,7 +347,7 @@ export const followUps = sqliteTable(
     question: text("question").notNull(),
     quote: text("quote"),
     answer: text("answer").notNull().default(""),
-    evidence: text("evidence").notNull().default("[]"), // JSON SseEvidenceEvent[] — cited passages this turn found
+    evidence: text("evidence").notNull().default("[]"), // JSON FollowUpEvidence[] — cited passages and records this turn found
     status: text("status").notNull().default("running"), // running | done | error | cancelled
     error: text("error"),
     createdAt: text("created_at").default(sql`(datetime('now'))`),

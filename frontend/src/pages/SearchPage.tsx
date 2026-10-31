@@ -18,7 +18,7 @@ import { Button } from "@/components/ui";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/features/export/document";
 import { stripLeadingTitle } from "@/lib/outline";
-import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
+import { useCitedDrawer } from "@/components/ReferenceInspector";
 import { IdleState, modeLabelKey, type QuickSearchMode } from "./search/components";
 import { RunEndNotice, RunStatusPanel, formatElapsed } from "./search/run-status";
 import { SearchRunHeader } from "./search/run-header";
@@ -32,6 +32,7 @@ import { useFollowUps } from "./followup/useFollowUps";
 import { isAbortLike, readError } from "@/lib/errors";
 import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { asRecord } from "@/lib/records";
+import { isCitedRecord } from "@/lib/references";
 import { runDemoSearch } from "./search/demo";
 
 type DrawerSetter = (drawer: { open: boolean; title: string; content: ReactNode }) => void;
@@ -363,22 +364,13 @@ export function SearchPage() {
   }, [applyEvent, cancel, clearDemoTimers, demo, failConnection, openStream, pushStatus, queryId]);
 
   // A citation chip points at the card in the evidence panel; Inspect on the card opens the drawer.
-  const focusEvidence = useCallback((item: EvidenceEvent) => {
+  const focusEvidence = useCallback((item: { contextId: string }) => {
     setFilter("all");
     setFocusCtx(item.contextId);
     setFocusRequest({ contextId: item.contextId });
   }, []);
 
-  const openEvidence = useCallback(
-    (item: EvidenceEvent) => {
-      setDrawer({
-        open: true,
-        title: item.docTitle ?? t("search.untitled"),
-        content: <SourceInspector source={sourceFromEvidence(item)} />,
-      });
-    },
-    [setDrawer, t],
-  );
+  const openEvidence = useCitedDrawer(setDrawer);
 
   const citationContext = useMemo(
     () => ({ evidenceById, evidenceByRank, onHighlight: setHighlightCtx, onOpen: focusEvidence }),
@@ -429,7 +421,10 @@ export function SearchPage() {
             <Button size="xs" variant="ghost" icon={FlaskConical} onClick={() => navigate("/dr", { state: { question } })}>
               {t("search.toDeepResearch")}
             </Button>
-            <CitationExportMenu name={runName} collect={() => citedPapers(sortedEvidence)} />
+            <CitationExportMenu
+              name={runName}
+              collect={() => citedPapers(sortedEvidence.filter((item): item is EvidenceEvent => !isCitedRecord(item)))}
+            />
           </>
         ) : done && !noEvidence && answerBody.length > 0 ? (
           <CitationExportMenu name={runName} collect={() => citedPapers(buildExport().doc.references)} />

@@ -1,9 +1,12 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
+import { FileText } from "lucide-react";
 import { Badge, Segmented, cn } from "@/components/ui";
+import { RecordCard, recordCardTitle } from "@/components/DomainReferenceCards";
+import { isCitedRecord, type CitedEvidence, type CitedRecord } from "@/lib/references";
 import type { EvidenceEvent } from "@/stores/queryStore";
-import { useFindReveal, useFindSurface } from "@/features/find/context";
+import { useFindReveal, useFindSurface, type FindSegment } from "@/features/find/context";
 import { scrollRowIntoView } from "@/features/find/virtual";
 import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./components";
 import type { ConceptGroups } from "./concepts";
@@ -11,8 +14,9 @@ import type { ConceptGroups } from "./concepts";
 export type EvidenceFilter = "all" | "fulltext" | "structured";
 
 /**
- * The quick-search evidence column: the run's passages in rank order, then the ones its follow-ups
- * found (numbered after them) under their own heading.
+ * The quick-search evidence column: the run's passages in rank order, then what its follow-ups
+ * found (numbered after them) under their own heading: passages, and the trials, labels, FAERS
+ * summaries and database records they read, on the cards Deep Research shows them with.
  */
 export function EvidencePanel({
   evidence,
@@ -28,15 +32,15 @@ export function EvidencePanel({
   concepts = [],
   aspects = [],
 }: {
-  /** Every passage on the page, sorted by rank. */
-  evidence: EvidenceEvent[];
+  /** Every passage and record on the page, sorted by rank. */
+  evidence: CitedEvidence[];
   /** Ranks above this came from follow-ups. */
   followUpFromRank: number;
   filter: EvidenceFilter;
   onFilterChange: (filter: EvidenceFilter) => void;
   running: boolean;
   highlighted: (contextId: string) => boolean;
-  onOpen: (item: EvidenceEvent) => void;
+  onOpen: (item: CitedEvidence) => void;
   /** The export of the references the answer cites, beside the filter. */
   actions?: ReactNode;
   focusRequest?: { contextId: string } | null;
@@ -66,7 +70,13 @@ export function EvidencePanel({
   // Page find searches every card under the current filter, rendered or not.
   const root = useRef<HTMLElement>(null);
   useFindSurface(
-    { id: "search-evidence", order: 1, root, segments: () => visible.flatMap((item) => evidenceFindSegments(item, t)) },
+    {
+      id: "search-evidence",
+      order: 1,
+      root,
+      segments: () =>
+        visible.flatMap((item) => (isCitedRecord(item) ? recordFindSegments(item) : evidenceFindSegments(item, t))),
+    },
     [visible, t],
   );
   useFindReveal(
@@ -131,12 +141,16 @@ export function EvidencePanel({
                     {t("followUp.foundEvidence")}
                   </div>
                 )}
-                <EvidenceRow
-                  item={item}
-                  highlighted={highlighted(item.contextId)}
-                  onOpen={onOpen}
-                  concepts={concepts}
-                />
+                {isCitedRecord(item) ? (
+                  <RecordRow record={item} highlighted={highlighted(item.contextId)} onOpen={onOpen} />
+                ) : (
+                  <EvidenceRow
+                    item={item}
+                    highlighted={highlighted(item.contextId)}
+                    onOpen={onOpen}
+                    concepts={concepts}
+                  />
+                )}
               </div>
             )}
           />
@@ -158,13 +172,50 @@ const EvidenceRow = memo(function EvidenceRow({
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
-  onOpen: (item: EvidenceEvent) => void;
+  onOpen: (item: CitedEvidence) => void;
   concepts: ConceptGroups;
 }) {
   return <EvidenceCard item={item} highlighted={highlighted} onOpen={() => onOpen(item)} concepts={concepts} />;
 });
 
-function matchesFilter(item: EvidenceEvent, filter: EvidenceFilter): boolean {
+/** A record a follow-up cited, on its report card; Inspect opens it in full beside the page. */
+const RecordRow = memo(function RecordRow({
+  record,
+  highlighted,
+  onOpen,
+}: {
+  record: CitedRecord;
+  highlighted: boolean;
+  onOpen: (item: CitedEvidence) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      id={`evidence-${record.contextId}`}
+      className={cn("mb-2 rounded-lg transition-shadow animate-rise", highlighted && "shadow-card ring-2 ring-accent")}
+    >
+      <RecordCard reference={record.reference} onOpen={() => onOpen(record)} findKey={recordFindKey(record)} />
+      <button
+        type="button"
+        onClick={() => onOpen(record)}
+        className="mt-1 flex items-center gap-1 px-1 text-[11px] font-medium text-accent-ink hover:underline"
+      >
+        <FileText size={11} /> {t("search.inspect")}
+      </button>
+    </div>
+  );
+});
+
+const recordFindKey = (record: CitedRecord): string => `${record.contextId}/title`;
+
+/** What page find searches in a record's card: its title. */
+function recordFindSegments(record: CitedRecord): FindSegment[] {
+  return [{ key: recordFindKey(record), text: recordCardTitle(record.reference), path: [record.contextId] }];
+}
+
+/** The filters sort paper passages; a record shows under "all". */
+function matchesFilter(item: CitedEvidence, filter: EvidenceFilter): boolean {
+  if (isCitedRecord(item)) return filter === "all";
   if (filter === "fulltext") return item.fullTextAvailable;
   if (filter === "structured")
     return item.objectType != null && item.objectType !== "chunk" && item.objectType !== "text";

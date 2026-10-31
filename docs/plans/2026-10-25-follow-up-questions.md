@@ -11,16 +11,16 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
 **后端**（`src/Services/Query/FollowUp/`、`src/Routes/FollowUps.ts`、`followups` 表）
 
 - `POST /api/queries/:id/followups { question, quote? }`：只接受已结束且有答案的运行，同一运行同时只允许一个追问在跑（409）。后台任务 + SSE 观察者，与查询同一套 TaskRegistry；`GET …/followups` 列出、`GET …/:followUpId/stream` 重连或回放、`POST …/:followUpId/cancel` 取消；启动时把残留的 running 标为 cancelled。
-- 循环：`runAgentLoop` + 三个库工具（`search_library` / `read_paper` / `get_paper_details`），模型用 answer 角色（快搜默认关思考，交互延迟低），最多 8 步，跑满时用收尾提示逼它就已有证据作答。快搜追问的检索范围沿用原查询（单库或全部），DR 追问搜全部库，与 DR 一致。
-- 上下文：原问题、答案或报告、证据段落、之前的追问、用户引用的选段。
-- **编号**：快搜证据按原 rank 固定为 E1…En，之前追问找到的段落保留原号，DR 报告的 [n] 参考文献号跳过，新段落接在最大号之后（`ShortTagRegistry.reserve` / `skipPast`）。所以一页上的编号唯一：快搜的 89 号就是证据面板的第 89 张卡，DR 的追问证据从参考文献最大号 + 1 开始。
-- **存储**：答案像快搜答案一样存规范 `[ctx-…]` id（DR 的 [n] 保持原样），编造的标签由 `dropUnmappedCitations` 去掉；每轮只存它引用的新段落（与证据卡同形状，`rank` 即编号）。
-- 流事件：`status`（`init` / `tool` + 检索词 / `answering`）、`evidence`、`answer_delta`、最终 `answer`。
+- 循环：`runAgentLoop` + 三个库工具（`search_library` / `read_paper` / `get_paper_details`）+ DR 的领域工具（10-31 起，见下文「追问接领域工具」），模型用 answer 角色（快搜默认关思考，交互延迟低），最多 12 步（10-31 前为 8），跑满时用收尾提示逼它就已有证据作答。快搜追问的检索范围沿用原查询（单库或全部），DR 追问搜全部库，与 DR 一致。
+- 上下文：原问题、答案或报告、证据段落、之前追问读过的数据库记录（每条一行）、之前的追问、用户引用的选段。
+- **编号**：快搜证据按原 rank 固定为 E1…En，之前追问找到的段落和记录保留原号，DR 报告的 [n] 参考文献号跳过（报告自己的记录以原号恢复，见下文），新段落和记录接在最大号之后（`FollowUpNumbering.ts`，基于 `ShortTagRegistry.reserve` / `skipPast`）。所以一页上的编号唯一：快搜的 89 号就是证据面板的第 89 张卡，DR 的追问证据从参考文献最大号 + 1 开始。
+- **存储**：答案像快搜答案一样存规范 id（段落 `[ctx-…]`，记录 `[nct-…]` / `[fda-…]` / `[db-…]`；DR 的 [n] 保持原样），编造的标签由 `dropUnmappedCitations` 去掉；每轮只存它引用的新段落和记录：`followups.evidence` 为 `kind: "passage"`（与证据卡同形状）| `kind: "record"`（冻结快照，与 DR 报告参考文献同形状），`rank` 即编号；10-31 前的行没有 kind，按段落读。
+- 流事件：`status`（`init` / `tool` + 检索词或查询对象、`source` / `answering`）、`evidence`（段落或记录）、`answer_delta`、最终 `answer`。
 
 **前端**（`frontend/src/pages/followup/`）
 
 - `useFollowUps(queryId)` 读取、重连、发起、取消；`reduceFollowUpTurn` 纯 reducer，进 SSE 覆盖测试。工具步骤开始时清空已流出的文字（那是调工具前的自言自语）；最终答案到达时只留被引用的段落，与刷新后一致。
-- 快搜：答案下方三个小按钮；追问轮接在答案后；追问框固定在回答列底部；追问段落接在证据面板末尾、单独小标题，chip 点击滚动到卡片。DR：追问轮接在报告后（`ReportView` 移到 `pages/dr/report-view.tsx`），追问框在报告标签底部，追问 chip 在侧边抽屉打开段落；`Markdown` 同时渲染 [n] 与段落 chip。
+- 快搜：答案下方三个小按钮；追问轮接在答案后；追问框固定在回答列底部；追问段落和记录接在证据面板末尾、单独小标题，chip 点击滚动到卡片。DR：追问轮接在报告后（`ReportView` 移到 `pages/dr/report-view.tsx`），追问框在报告标签底部，追问 chip 在侧边抽屉打开段落或记录；`Markdown` 同时渲染 [n] 与段落 / 记录 chip。
 - 选中引用：在答案 / 报告 / 之前的追问里选中文字，浮出"引用追问"按钮（只在该区域内、≤ 8000 字）；引用显示在追问框上方，可去掉。chip 数字两侧加视觉隐藏的方括号，选中和复制得到 `[41][61]` 而不是 `4161`。
 
 ## 答案操作（10-25 晚续，用户决定）
@@ -52,12 +52,17 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
 
 - **复制与导出（10-26 讨论定稿，待实施）**：`2026-10-26-answer-copy-and-export.md`。复制双写 Markdown + HTML；一键导出 Word（含追问，不含被引原文与检索过程），不做 PDF（用户：想要 PDF 的在 Word 里自己导出）；参考文献单独导出 RIS / BibTeX。
 - 独立聊天页（无初始上下文的同一套循环）未做。
-- **追问接领域工具**（10-27 用户定：先于快搜管线接领域，见 `2026-07-20-domain-database-integration-design.md` Phase 3a）。快搜与 DR 的追问都接；现在只给库工具（`FOLLOW_UP_TOOL_NAMES`）。改动点：
-  - 证据类型：`followups.evidence` 与 `evidence` 流事件都按论文段落 schema（`sseEvidenceEventSchema`）存取，改为论文段落 | 领域快照。`runTool` 只把 `paper_chunk` 推给页面；`tagToContextId` 一律补 `ctx-`，领域 tag 会变成 `ctx-nct-…`，再被 `dropUnmappedCitations` 删掉。
-  - DR 追问：每轮新建空的 `DomainEvidenceStore`，报告已引用的试验会被实时重查（快照可能已变）并另得新号。用 `restoreReportReferences` 灌回报告的冻结快照，报告已有的领域引用沿用其 [n]；之前轮次找到的领域记录同样恢复。
-  - 前端：试验 / 说明书 / FAERS 卡从 `pages/dr/` 移到 `components/`，快搜证据面板与 DR 抽屉共用；`reduceFollowUpTurn` 认新类型。
-  - Prompt 与步数：写明何时查数据库、说明书先看候选再按 setId 取、FAERS 计数不是发生率；查一次库至少两步，`MAX_STEPS` 8 可能要放宽。
-  - 导出：Word / RIS / BibTeX 要含追问里的领域引用，复用 DR `export.ts` 的处理。
+- **追问接领域工具**（10-27 用户定：先于快搜管线接领域，见 `2026-07-20-domain-database-integration-design.md` Phase 3a）。**2026-10-31 代码已实现，待真实运行验收。** 做了什么：
+  - 工具：快搜与 DR 追问都在库工具之外拿到 `search_clinical_trials` / `get_trial_details` / `get_drug_label` / `get_drug_safety` / `database_guide` / `search_database` / `get_database_record`（取自 `WRITER_TOOLS`），并设 `allowedTools`。
+  - 证据类型：`followUpEvidenceSchema`（`Types/FollowUp.ts`）是 Zod discriminated union：`passage`（`sseEvidenceEventSchema` + kind）| `record`（`contextId` 为规范 id、`rank` 为编号、`reference` 为与 DR 报告同形状的冻结参考文献，新增 `Types/DomainReference.ts`；refine 保证 `reference.refNum = rank`、`canonicalId = contextId`）。旧行由仓储层按段落读。DR 报告参考文献的三个 interface 改为这些 schema 的 `z.infer`，Writer 里的快照→参考文献映射移到 `DeepResearch/DomainReference.ts` 共用。
+  - 引用映射：`tagToContextId` 不再一律补 `ctx-`：工具键（段落 objectId、记录规范 id）在 `FollowUpNumbering.ts` 里登记到答案引用的 id，未登记的 `[E#]` 照旧被删。
+  - DR 追问：从 `queries.references` 解析报告的领域参考文献，`restoreReportReferences` 灌回冻结快照，并按报告号预留；模型在工具结果里看到 `[E<n>]`（不发实时请求），存储时转成报告的 `[n]`，不另生成追问证据。之前轮次找到的记录同样恢复、沿用原号，并在上下文里各列一行。恢复失败的报告记录 warn 后按实时查询处理。
+  - Prompt：何时查数据库、说明书先看候选再按 setId 取、FAERS 计数是报告信号不是发生率 / 风险 / 因果、记录读过才可引用并用结果里的标签；正面表述，未加格式样本（教训 #55 #69）。
+  - 步数：`MAX_STEPS` 8 → 12。库查一次一到两步；领域查一次是两三步的链（试验搜索 → 详情、说明书候选 → setId、数据库说明 → 搜索 → 记录），一轮里查库 + 一个试验 + 一份说明书在作答前约需 8 步，8 已无余量。循环在模型作答时即结束，上限只防失控。
+  - 前端：试验 / 说明书 / FAERS 卡与试验详情、抽屉的参考文献视图移到 `components/`（`DomainReferenceCards.tsx`、`TrialFacts.tsx`、`ReferenceInspector.tsx`），冻结参考文献的读取移到 `lib/references.ts`。快搜证据面板「追问找到的证据」一节用同一套卡片显示记录（只在「全部」筛选下），「查看原文」与 chip 点击打开同一抽屉；`[nct-…]` / `[fda-…]` / `[db-…]` 与流式 `[E#]` 都能解析成记录 chip；页内查找能找到记录卡标题。DR 追问的新记录 chip 在抽屉里打开同一视图。活动行显示正在查的试验 / 药名 / 数据库。
+  - 导出：Word / 复制的参考文献表包含追问引用的记录，条目为「名称. 标题. Accessed 日期. 链接」（报告自己的记录在单独复制追问时同样如此，不再是「Unknown.」）；RIS / BibTeX 照 DR 的处理把记录计为跳过，报告条目被追问再次引用时只计一次。
+  - 验证：`yarn typecheck`、`yarn lint` 通过；前端测试 47 个文件 153 项全过（新增：`reduceFollowUpTurn` 的记录流式与回放、证据面板记录卡、记录 chip、记录引用解析、快搜 / DR 导出含追问记录）。另用临时脚本在隔离数据目录、假 OpenAI 兼容接口上把 `executeFollowUp` 跑通 13/13（未提交，无付费调用，只发一次 ClinicalTrials.gov 公开请求）：旧行按段落读；快搜追问新试验得下一个号、存 `[nct-…]`、编造标签被删；下一轮复用冻结快照、不重发证据；DR 追问对报告已引用的试验沿用 [2] 和冻结快照。
+  - 剩余：真实运行验收（快搜与 DR 各追问一次涉及试验 / 说明书的问题：出卡、chip 跳转、刷新后回放一致、DR 沿用报告编号与冻结快照），需重新构建并重启后端。未改：DR 追问检索到报告已引用的论文段落时仍另得新号（与 10-25 相同；导出时按 paperId 并入报告条目）；DR 追问流式时报告记录的 `[E<n>]` chip 显示「?」，答案完成后变成 [n]。
 - 追问不能编辑或删除单轮（重新生成会删除其后的轮次）；重新生成不保留旧版本；不支持在追问里换模型（用 answer 角色）。
 - 原地重新生成快搜时，CLI / MCP 发起查询时传入的用户 filters 与 customPrompt 不保留（行里只存了合并后的 filters，分不出来源）；从前端发起的查询本来就没有这两项。
 - 实测时在 `q-1792917218662-p7kawa`（3 轮）和 `dr-figures-replay-20261025b`（3 轮）上留下了测试追问。

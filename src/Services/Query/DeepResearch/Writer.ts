@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type SearchLibraryPolicy, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool, searchedLibraries } from "./Tools";
+import { domainReference } from "./DomainReference";
 import type {
   CanonicalMandatoryDisclosureSection,
   DeepResearchConfig,
@@ -2729,56 +2730,7 @@ export function assembleReport(
         pdfUrl: storedPdfUrl(paper.paperId, localPdfPaperIds.has(paper.paperId)),
       };
     }
-    switch (evidence.kind) {
-      case "database_record":
-        return { ...evidence, refNum: ref.num };
-      case "clinical_trial":
-        return {
-          kind: "clinical_trial",
-          refNum: ref.num,
-          canonicalId: ref.canonicalId,
-          nctId: evidence.nctId,
-          title: evidence.snapshot.title,
-          phase: evidence.snapshot.phase,
-          status: evidence.snapshot.status,
-          hasResults: evidence.snapshot.hasResults,
-          accessDate: evidence.accessDate,
-          url: evidence.url,
-          snapshot: evidence.snapshot,
-        };
-      case "fda_label":
-        return {
-          kind: "fda_label",
-          refNum: ref.num,
-          canonicalId: ref.canonicalId,
-          setId: evidence.setId,
-          brandNames: [...evidence.snapshot.brandNames],
-          genericNames: [...evidence.snapshot.genericNames],
-          applicationNumbers: [...evidence.snapshot.applicationNumbers],
-          productTypes: [...evidence.snapshot.productTypes],
-          effectiveTime: evidence.snapshot.effectiveTime,
-          version: evidence.snapshot.version,
-          accessDate: evidence.accessDate,
-          url: evidence.url,
-          sourceUrl: evidence.sourceUrl,
-          identity: evidence.identity,
-          snapshot: evidence.snapshot,
-        };
-      case "fda_safety":
-        return {
-          kind: "fda_safety",
-          refNum: ref.num,
-          canonicalId: ref.canonicalId,
-          drugName: evidence.snapshot.identity.matchedConcept.name,
-          totalReportCount: evidence.snapshot.totalReportCount,
-          seriousReportCount: evidence.snapshot.seriousReportCount,
-          deathReportCount: evidence.snapshot.deathReportCount,
-          datasetLastUpdated: evidence.snapshot.datasetLastUpdated,
-          accessDate: evidence.accessDate,
-          url: evidence.url,
-          snapshot: evidence.snapshot,
-        };
-    }
+    return domainReference(evidence, ref.num);
   });
 
   return { text: renumberFigureCaptions(parts.join("\n\n")), references: assembledRefs };

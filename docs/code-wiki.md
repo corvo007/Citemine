@@ -73,7 +73,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | --- | ---: | ---: | --- |
 | `Query/DeepResearch/` | 25 | 10,298 | DR 全流程，见 §5.3 |
 | `Query/`（快搜） | 17 | 3,332 | `QueryExecutor` 编排；`QueryPlanner` + `PlannerPrompt`；`LocalRetrieval`（FTS + ANN）；`RRF` / `CandidateFusion` 融合；`Reranker`；`EvidenceBuilder` / `EvidenceQuality`；`AnswerPrompt`；`QueryRepository`；`QueryTitle` |
-| `Query/FollowUp/` | 3 | 453 | 结果页追问 |
+| `Query/FollowUp/` | 4 | 649 | 结果页追问：库工具 + 试验 / FDA / 数据库工具，线程编号（`FollowUpNumbering`），报告记录按原号恢复 |
 | `Ingestion/` | 19 | 4,431 | 获取 → 提取 → 入库 → 向量，见 §5.2；另有 `Reextraction` / `ReindexPipeline` 存量重处理 |
 | `Library/` | 5 | 1,703 | `Operations`（搜索候选、排序、入库、加入库）、`PaperRepository`、`References`、`Management` |
 | `Online/` | 5 | 1,346 | `OnlineSearch` 在线快搜编排、`SearchDispatch` 多源搜索、`PdfSourceDispatch`、`JournalQuality`（JCR / 分区） |
@@ -169,10 +169,10 @@ Orchestrator.deepResearchExecute
 | 目录 | 文件 | 行数 | 内容 |
 | --- | ---: | ---: | --- |
 | `pages/`（顶层页） | 5 | 2,489 | `SearchPage`、`DrPage`、`PapersPage`、`SettingsPage`、`OnboardingPage` |
-| `pages/dr/` | 12 | 2,345 | DR 时间线（按阶段与 agent 分组）、报告视图、参考文献卡、试验详情、研究笔记标签与逐节写作笔记 |
+| `pages/dr/` | 14 | 2,255 | DR 时间线（按阶段与 agent 分组）、报告视图、研究笔记标签与逐节写作笔记 |
 | `pages/settings/` | 6 | 1,910 | 设置各分区（模型、来源、其他）与表单字段 |
 | `pages/papers/` · `search/` · `followup/` | 15 | 2,048 | 论文库列表与详情、快搜结果、追问线程 |
-| `components/` | 12 | 1,566 | `Markdown`、`SourceInspector`（出处抽屉）、`DatabaseRecordView`、`MermaidFigure`、基础 UI |
+| `components/` | 17 | 2,917 | `Markdown`、`SourceInspector`（出处抽屉）、试验 / 说明书 / FAERS / 数据库记录卡与 `ReferenceInspector`（DR 报告与追问共用）、`DatabaseRecordView`、`MermaidFigure`、基础 UI |
 | `lib/` | 20 | 2,014 | `api/` 客户端、`sse/` 事件流与事件注册表（运行页的流所有权 `useRunStream`、断线恢复 `useRunRecovery`）、`i18n/`（总表 `resources.ts`，DR、设置、时间线、研究笔记各一张分表）、主题 |
 | `features/` | 13 | 954 | 复制与 Word / 参考文献导出、上传、引用、设置 payload |
 | `stores/` | 4 | 575 | zustand：`queryStore`、`drStore`、`libraryStore`、`settingsStore` |

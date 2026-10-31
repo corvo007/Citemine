@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Markdown } from "@/components/Markdown";
 import { bracketKnownIds, noteChips, readNoteSources } from "./note-sources";
-import { readReportReferences } from "./report-references";
+import { readReportReferences } from "@/lib/references";
 
 afterEach(cleanup);
 

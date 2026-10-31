@@ -12,6 +12,12 @@ export interface ExportSource {
   url?: string | null;
   /** The library paper behind it, for reference-manager export. */
   paperId?: string | null;
+  /** A frozen reference's kind ("paper", "clinical_trial", "fda_label", …), as a report stores it. */
+  kind?: string;
+  /** A record's name (an NCT id, a drug, a database), which leads its entry in place of authors. */
+  label?: string;
+  /** When a record was read; a record can change after it. */
+  accessDate?: string | null;
 }
 
 export interface ExportReference extends ExportSource {
@@ -19,7 +25,9 @@ export interface ExportReference extends ExportSource {
 }
 
 /** A passage a quick-search answer or a follow-up cites, as the page holds it. */
-export interface ExportableEvidence {
+export interface ExportablePassage {
+  /** Follow-up passages say so; the run's own evidence has no kind. */
+  kind?: "passage";
   contextId: string;
   rank: number;
   paperId?: string | null;
@@ -30,6 +38,16 @@ export interface ExportableEvidence {
   docDoi?: string | null;
   externalUrl?: string | null;
 }
+
+/** A trial, label, FAERS summary or database record a follow-up cites, as a frozen reference. */
+export interface ExportableRecord {
+  kind: "record";
+  contextId: string;
+  rank: number;
+  reference: ExportSource;
+}
+
+export type ExportableEvidence = ExportablePassage | ExportableRecord;
 
 export interface ExportSection {
   /** A follow-up's question; null for the answer or the report itself. */
@@ -71,6 +89,7 @@ export function followUpParts(
 }
 
 function sourceFromEvidence(item: ExportableEvidence): ExportSource {
+  if (item.kind === "record") return item.reference;
   return {
     title: item.docTitle ?? null,
     authors: item.docAuthors ?? null,
@@ -80,6 +99,12 @@ function sourceFromEvidence(item: ExportableEvidence): ExportSource {
     url: item.externalUrl ?? null,
     paperId: item.paperId ?? null,
   };
+}
+
+/** What makes two cited items one reference: a paper however many of its passages, a record by its id. */
+function sourceKey(item: ExportableEvidence): string {
+  if (item.kind === "record") return item.contextId;
+  return item.paperId ?? item.docDoi ?? item.contextId;
 }
 
 const MAX_TITLE = 80;
@@ -130,7 +155,7 @@ export function buildCitedDocument(input: { parts: ExportPart[]; evidence: reado
         }
         const item = piece.rank != null ? byRank.get(piece.rank) : byId.get(piece.contextId);
         if (item == null) return "";
-        const key = item.paperId ?? item.docDoi ?? item.contextId;
+        const key = sourceKey(item);
         let number = numberOf.get(key);
         if (number == null) {
           number = references.length + 1;
@@ -209,7 +234,7 @@ export function buildReportDocument(input: {
         }
         const item = piece.rank != null ? byRank.get(piece.rank) : byId.get(piece.contextId);
         if (item == null) return "";
-        const key = item.paperId ?? item.docDoi ?? item.contextId;
+        const key = sourceKey(item);
         let number = numberOfPaper.get(key);
         if (number == null) {
           number = item.rank;
@@ -243,17 +268,31 @@ export function buildReportDocument(input: {
   };
 }
 
-/** "Molica, S, Rossi, A. (2025). Title. Journal. https://doi.org/…" — authors capped at three. */
+/**
+ * "Molica, S, Rossi, A. (2025). Title. Journal. https://doi.org/…" — authors capped at three. A record
+ * has no authors: "NCT05822830. Title. Accessed 2026-10-31. https://…", its name leading unless the
+ * title already starts with it.
+ */
 export function formatReference(source: ExportSource, escape: (text: string) => string = (text) => text): string {
   const names = source.authors ?? [];
   const authors = names.slice(0, 3).join(", ");
   const etAl = names.length > 3 ? " et al." : "";
   const link = source.doi != null ? `https://doi.org/${source.doi}` : (source.url ?? null);
+  const recordName = source.kind != null && source.kind !== "paper" ? source.label : undefined;
+  const lead =
+    authors.length > 0
+      ? `${authors}${etAl}`
+      : recordName == null
+        ? paperChipLabel(names, source.year, "Unknown")
+        : source.title?.startsWith(recordName) === true
+          ? null
+          : recordName;
   const parts = [
-    escape(authors.length > 0 ? `${authors}${etAl}` : paperChipLabel(names, source.year, "Unknown")),
+    lead != null ? escape(lead) : null,
     source.year != null ? `(${source.year})` : null,
     source.title != null ? escape(source.title) : null,
     source.journal != null ? escape(source.journal) : null,
+    source.accessDate != null ? `Accessed ${source.accessDate}` : null,
     link,
   ];
   // A part that already ends a sentence ("et al.", a title ending in ".") takes no second period.

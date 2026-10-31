@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildCitedDocument, buildReportDocument, formatReference, headedBy } from "./document";
+import { citedRecord, readReportReferences } from "@/lib/references";
+import { buildSearchExport } from "@/pages/search/export";
+import { buildReportExport } from "@/pages/dr/export";
+import { followUpPassage, trialRecord } from "@/test/records";
+import { buildCitedDocument, buildReportDocument, citedPapers, formatReference, headedBy } from "./document";
 import { markdownToHtml, toMarkdown } from "./render";
 
 const labels = { references: "References" };
@@ -120,6 +124,69 @@ describe("Deep Research copies and exports", () => {
     const markdown = toMarkdown(doc, labels);
     expect(markdown).toContain('[1] A. "T1." *J*, 2010. https://doi.org/10.1/x\n\n[2] B.');
     expect(paragraphCount(markdownToHtml(markdown))).toBe(3);
+  });
+});
+
+describe("records a follow-up cites", () => {
+  const record = citedRecord(trialRecord(5));
+  if (record == null) throw new Error("unreadable record");
+  const trialEntry =
+    "NCT01234567. Randomized trial of ExampleDrug. Accessed 2026-10-31. https://clinicaltrials.gov/study/NCT01234567";
+  const turn = (answer: string) => ({
+    key: "fu-1",
+    id: "fu-1",
+    question: "What did the trial enroll?",
+    quote: null,
+    answer,
+    evidence: [record],
+    status: "done" as const,
+    error: null,
+    activity: null,
+  });
+
+  it("lists a quick search's follow-up trial in the Word export and skips it in RIS/BibTeX", () => {
+    const passage = { ...followUpPassage(2), contextId: "ctx-a" };
+    const { doc } = buildSearchExport({
+      question: "Q",
+      title: "Q",
+      modeLabel: "Mode",
+      scopeLabel: "All",
+      answer: "Claim [ctx-a].",
+      followUps: [turn("Enrolled 240 [nct-NCT01234567], again [nct-NCT01234567].")],
+      evidence: [passage, record],
+      followUpHeading: (asked) => asked,
+    });
+    expect(doc.sections[1]?.markdown).toBe("Enrolled 240 [2], again [2].");
+    expect(toMarkdown(doc, labels)).toContain(`[2] ${trialEntry}`);
+    expect(citedPapers(doc.references)).toEqual({ paperIds: ["paper-2"], skipped: 1 });
+  });
+
+  it("adds a Deep Research follow-up's trial to the report's list after its own entries", () => {
+    const report = "Body [3].\n\n## 参考文献\n\n[3] Barth, R. Report ref.";
+    const timeline = [
+      {
+        seq: 1,
+        type: "dr_writing_facts",
+        data: { references: [{ kind: "paper", refNum: 3, paperTitle: "Report ref", authors: ["Barth, R"], year: 2018 }] },
+      },
+    ];
+    const { doc } = buildReportExport({
+      question: "Q",
+      title: "Q",
+      report,
+      timeline,
+      followUps: [turn("As the report says [3]; the registry adds [nct-NCT01234567].")],
+      followUpEvidence: [record],
+      followUpHeading: (asked) => asked,
+    });
+    expect(doc.sections[1]?.markdown).toBe("As the report says [3]; the registry adds [5].");
+    expect(toMarkdown(doc, labels).endsWith(`[3] Barth, R. Report ref.\n\n[5] ${trialEntry}`)).toBe(true);
+  });
+
+  it("names a record the report itself cites by its id when a follow-up is copied alone", () => {
+    const references = readReportReferences({ references: [trialRecord(4).reference] });
+    const doc = buildReportDocument({ report: null, parts: [part("Per the registry [4].")], reportReferences: references, evidence: [] });
+    expect(toMarkdown(doc, labels)).toBe(`Per the registry [4].\n\n## References\n\n[4] ${trialEntry}`);
   });
 });
 

@@ -1,8 +1,29 @@
+import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { DatabaseRecordView, readRecordSections } from "@/components/DatabaseRecordView";
-import { SourceInspector, type SourceView } from "@/components/SourceInspector";
-import type { ReportReferenceDetail } from "./report-references";
-import { FdaLabelCards, FdaSafetyCards, readFdaLabelReferences, readFdaSafetyReferences } from "./reference-cards";
-import { TrialFacts, readTrialFacts } from "./trial-details";
+import { SourceInspector, sourceFromEvidence, type SourceView } from "@/components/SourceInspector";
+import type { DrawerState } from "@/Layout";
+import { isCitedRecord, type CitedEvidence, type ReportReferenceDetail } from "@/lib/references";
+import { FdaLabelCards, FdaSafetyCards, readFdaLabelReferences, readFdaSafetyReferences } from "./DomainReferenceCards";
+import { TrialFacts, readTrialFacts } from "./TrialFacts";
+
+/** Open what a citation chip or an evidence card points at beside the page: a passage, or a record a follow-up cited. */
+export function useCitedDrawer(setDrawer: (drawer: DrawerState) => void): (item: CitedEvidence) => void {
+  const { t } = useTranslation();
+  return useCallback(
+    (item: CitedEvidence) => {
+      if (isCitedRecord(item)) {
+        const { reference } = item;
+        const title = reference.title.length > 0 ? reference.title : reference.label;
+        setDrawer({ open: true, title, content: <ReferenceInspector reference={reference} /> });
+        return;
+      }
+      const title = item.docTitle ?? t("search.untitled");
+      setDrawer({ open: true, title, content: <SourceInspector source={sourceFromEvidence(item)} /> });
+    },
+    [setDrawer, t],
+  );
+}
 
 /** A report reference, as the source panel shows it. */
 function sourceFromReference(reference: ReportReferenceDetail): SourceView {
