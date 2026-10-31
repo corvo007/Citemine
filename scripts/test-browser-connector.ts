@@ -3,12 +3,14 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
+import { Hono } from "hono";
 import type { PipelineItem, PipelineConfig, PipelineResult } from "../src/Services/Ingestion/IngestionPipeline";
+import type { IngestionMetadata } from "../src/Types/Retrieval";
 import vm from "node:vm";
 const dir = mkdtempSync(join(tmpdir(), "citemine-connector-test-"));
 process.env.CITEMINE_DATA_DIR = dir;
-// Exercise the real HTTP bridge and import orchestration without paid OCR/embedding
-// calls or writes to the user's library. Full browser-to-library acceptance is separate.
+// Exercise the real HTTP bridge and import orchestration offline: no paid OCR/embedding calls,
+// no registrar lookups, no writes to the user's library. Full browser-to-library acceptance is separate.
 const pipeline = mock.fn(
   async (items: PipelineItem[], _config?: Partial<PipelineConfig>): Promise<PipelineResult[]> =>
     items.map(({ input }) => ({ workId: input.workId, status: "ingested" })),
@@ -33,7 +35,26 @@ const doiResolver = mock.fn(
   async (_url: string, _signal?: AbortSignal): Promise<string | null> => "https://www.nature.com/articles/test",
 );
 mock.module("../src/Lib/DoiResolver.ts", { namedExports: { resolveDoiUrl: doiResolver } });
+// The registrars (Crossref / OpenAlex) are network calls; the import only merges what they return.
+const registrarRecord: IngestionMetadata = { title: "Registrar title", journal: "Registrar Journal", year: 2024 };
+const metadataResolver = mock.fn(
+  async (_doi: string, _signal?: AbortSignal): Promise<IngestionMetadata | null> => registrarRecord,
+);
+mock.module("../src/Services/Ingestion/LocalMetadata.ts", {
+  namedExports: { resolveMetadataByDoi: metadataResolver },
+});
 const bridge = await import("../src/Services/BrowserConnector/Bridge");
+/** The connector route behind the app-wide Host / Origin check, mounted where the daemon mounts it */
+async function connectorApp() {
+  const { browserConnectorRoute } = await import("../src/Routes/BrowserConnector");
+  const { localServerSecurity } = await import("../src/Lib/LocalServerSecurity");
+  const app = new Hono().use("*", localServerSecurity).route("/api/browser-connector", browserConnectorRoute);
+  return (path: string, init: RequestInit = {}) =>
+    app.request("http://127.0.0.1:3000/api/browser-connector" + path, {
+      ...init,
+      headers: { host: "127.0.0.1:3000", ...init.headers },
+    });
+}
 const origin = "chrome-extension://" + "a".repeat(32);
 const receipt = {
   articleUrl: "https://www.nature.com/articles/test",
@@ -156,12 +177,7 @@ test("extension and backend decode EZproxy hostnames identically", async () => {
   assert.throws(() => bridge.receiptSchema.parse({ ...receipt, proxyHost: "ezproxy.example.edu/login" }));
 });
 test("HTTP route rejects hostile origins and unauthenticated extension uploads", async () => {
-  const { browserConnectorRoute } = await import("../src/Routes/BrowserConnector");
-  const request = (path: string, init: RequestInit = {}) =>
-    browserConnectorRoute.request("http://127.0.0.1:3000" + path, {
-      ...init,
-      headers: { host: "127.0.0.1:3000", ...init.headers },
-    });
+  const request = await connectorApp();
   assert.equal((await request("/status")).status, 200);
   assert.equal(
     (await request("/pairing", { method: "POST", headers: { origin: "https://evil.example" } })).status,
@@ -170,15 +186,11 @@ test("HTTP route rejects hostile origins and unauthenticated extension uploads",
   assert.equal((await request("/next", { headers: { origin } })).status, 403);
   assert.equal((await request("/next", { method: "POST", headers: { origin } })).status, 403);
   assert.equal((await request("/status", { headers: { host: "attacker.example" } })).status, 403);
+  assert.equal((await request("/status", { headers: { origin: "https://evil.example" } })).status, 403);
 });
 
 async function startAndUpload(libraryId = "default") {
-  const { browserConnectorRoute } = await import("../src/Routes/BrowserConnector");
-  const call = (path: string, init: RequestInit = {}) =>
-    browserConnectorRoute.request("http://127.0.0.1:3000" + path, {
-      ...init,
-      headers: { host: "127.0.0.1:3000", ...init.headers },
-    });
+  const call = await connectorApp();
   const code = bridge.newPairingCode().code;
   const paired = await call("/pair", {
     method: "POST",
@@ -249,22 +261,30 @@ test("HTTP save waits for ingestion and uses the library it names", async () => 
   assert.ok(args[1]?.signal instanceof AbortSignal);
   assert.equal(args[0][0]?.input.pdfPath, waiting.file);
   assert.equal(args[0][0]?.input.metadata?.doi, receipt.doi);
+  // Registrar fields fill in what the page does not name; the page's title wins
+  const lookup = metadataResolver.mock.calls.at(-1)!.arguments;
+  assert.equal(lookup[0], receipt.doi);
+  assert.equal(lookup[1], args[1]?.signal);
+  assert.equal(args[0][0]?.input.metadata?.journal, registrarRecord.journal);
+  assert.equal(args[0][0]?.input.metadata?.title, "Connector integration fixture");
   pending.resolve([{ workId: `browser-${job.id}`, status: "ingested" }]);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal((await job.read()).state, "done");
 });
 
 test("legacy download-only requests are rejected before acquiring a PDF", async () => {
-  const { browserConnectorRoute } = await import("../src/Routes/BrowserConnector");
+  const call = await connectorApp();
   const { browserRequestSchema, startBrowserImport } = await import("../src/Services/BrowserConnector/Imports");
-  const response = await browserConnectorRoute.request("http://127.0.0.1:3000/request", {
+  const response = await call("/request", {
     method: "POST",
-    headers: { host: "127.0.0.1:3000", "content-type": "application/json" },
-    body: JSON.stringify({ ...target, ingest: false }),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...target, ingest: false, libraryId: "default" }),
   });
   assert.equal(response.status, 400);
   assert.equal(bridge.connectorStatus().pending, 0);
-  assert.equal(browserRequestSchema.safeParse({ ...target, ingest: true }).success, true);
+  assert.equal(browserRequestSchema.safeParse({ ...target, ingest: true, libraryId: "default" }).success, true);
+  // Every import names its library (there is no current library to fall back on)
+  assert.equal(browserRequestSchema.safeParse({ ...target, ingest: true }).success, false);
   assert.throws(
     () => startBrowserImport(browserRequestSchema.parse({ ...target, libraryId: "missing" })),
     /Library not found/,

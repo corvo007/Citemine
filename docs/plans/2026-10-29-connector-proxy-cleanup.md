@@ -18,7 +18,17 @@
 - 临时脚本（未提交）用独立数据目录调用 `extractBrowserHtml`：自建代理带 / 不带端口时，回执带 `proxyHost` 即通过身份比对，不带则拒绝；OCLC 照常通过；路径不同仍拒绝。
 - `yarn -s typecheck:backend`、`yarn -s lint`、JavaScript 语法检查、`git diff --check` 通过；`node scripts/build-connector.mjs` 重建 `htmlParser.js`（修改前重建无差异，构建可复现）。
 
-剩余：后端改动需重新构建并重启 `dist/citemine.js` 才生效；本机扩展重新加载到 0.4.3、核对已保存的代理值（尤其 0.4.1 遗留值的显示）并做一次真实获取（含自建代理机构，如有）仍待验收；旧 HTTP 集成脚本的 8 项基线失败未处理。
+剩余：后端改动需重新构建并重启 `dist/citemine.js` 才生效；本机扩展重新加载到 0.4.3、核对已保存的代理值（尤其 0.4.1 遗留值的显示）并做一次真实获取（含自建代理机构，如有）仍待验收；旧 HTTP 集成脚本的 8 项基线失败未处理（11-01 已修，见下节）。
+
+## 2026-11-01 旧 HTTP 集成脚本修复（验收缺陷 #35）
+
+`scripts/test-browser-connector.ts` 失败 9 项（`docs/reports/2026-11-01-feature-acceptance.md` #35），都是脚本过期，运行时检查未改：
+
+- Host / Origin 拒绝：脚本单独挂载连接器路由，而真实守护进程的 Host / Origin 检查在 `App.ts` 应用层（`Lib/LocalServerSecurity.ts`）。现在所有请求经同一中间件、挂在 `/api/browser-connector` 下发出（扩展 Origin 的放行也依赖这个前缀），另补一条恶意 Origin 用例。
+- 入库各项：临时数据目录没有建表，`resolveMetadataByDoi` 读设置失败（`no such table: settings`），且会联网查 Crossref / OpenAlex。现在把这个登记机构查询换成桩（与入库管线一样），并断言它拿到 DOI 与任务的取消信号、查到的字段并入入库输入而页面标题优先。
+- `libraryId`：5dda62d 起导入必须给出目标库，测试请求补上，并断言缺库的请求被拒。
+
+README 的七脚本命令 81 / 81 通过（原基线本脚本 22 / 31）。
 
 ## 本轮决定与实现
 
