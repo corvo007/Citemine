@@ -30,6 +30,7 @@ import type { RecentQuery } from "@/Lib/Api/Types";
 import { LogoMark, Wordmark } from "@/Components/Brand";
 import { IconButton, cn } from "@/Components/Ui";
 import { FindProvider } from "@/Features/Find/FindProvider";
+import { ErrorBoundary } from "@/Components/ErrorBoundary";
 
 export interface DrawerState {
   open: boolean;
@@ -287,7 +288,9 @@ export function Layout() {
         )}
         <FindProvider>
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <Outlet context={{ setDrawer }} />
+            <ErrorBoundary resetKey={location.pathname} className="m-6 max-w-2xl">
+              <Outlet context={{ setDrawer }} />
+            </ErrorBoundary>
           </div>
         </FindProvider>
         {drawer.open && (
@@ -303,7 +306,9 @@ export function Layout() {
                 <h3 className="min-w-0 flex-1 break-words text-sm font-semibold leading-relaxed text-ink">{drawer.title}</h3>
                 <IconButton label={t("common.close")} icon={X} onClick={closeDrawer} className="shrink-0" />
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-5 text-sm text-ink-2">{drawer.content}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto p-5 text-sm text-ink-2">
+                <ErrorBoundary resetKey={drawer.content}>{drawer.content}</ErrorBoundary>
+              </div>
             </section>
           </>
         )}
