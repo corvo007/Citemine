@@ -444,7 +444,7 @@ export function SearchPage() {
           : "grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-surface md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
       }
     >
-      <section className="flex min-h-0 min-w-0 flex-col">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         {hasRun && (
           <div data-find-anchor className="border-b border-line px-4 py-2 sm:px-6 2xl:px-10">
             <SearchRunHeader
