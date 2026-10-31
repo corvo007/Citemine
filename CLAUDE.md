@@ -273,7 +273,8 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ### DB 规范（#10–#14）
 
-- 子表外键必须 `ON DELETE CASCADE`，Schema.ts 与 Seed.ts 同步
+- 子表外键必须 `ON DELETE CASCADE`
+- 表只在 `DB/Schema.ts` 定义（10-31 用户决定）：改后 `yarn db:sql` 重新生成 `DB/SchemaSql.ts`（启动时执行，`yarn typecheck` 检查是否过期）。正式发布前不写迁移、启动不兼容老库，已有的本机库自己同步；带版本号的迁移在发布时再引入（`docs/plans/2026-10-31-schema-single-source.md`）
 - Drizzle 查询用 `.select({ col })` 列投影（例外：单行 `.get()` 或 ≤8 列小表）
 - WHERE + ORDER BY + JOIN 的列组合必须有复合索引
 - 批量 INSERT/UPDATE：`BATCH = Math.floor(900 / 列数)`，尊重 SQLite 999 参数上限

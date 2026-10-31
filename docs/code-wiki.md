@@ -63,7 +63,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | `Types/` | 15 | 3,751 | Zod schema（唯一类型来源） |
 | `Routes/` | 11 | 2,458 | Hono 路由，`/api/*` |
 | `CLI.ts` + `CLI/` | 3 | 1,834 | 命令行（`CLI/Domain.ts` 领域数据库命令，`CLI/DrEvents.ts` DR 事件的一行摘要） |
-| `DB/` | 3 | 1,066 | Drizzle schema、建表与迁移、连接 |
+| `DB/` | 4 | 706 | Drizzle schema（唯一的表定义）、由它生成的建表 SQL（`SchemaSql.ts`）、启动初始化、连接 |
 | `MCP.ts` | 1 | 921 | MCP 工具 |
 | 入口（Server / App / Entry 等） | 6 | 593 | 进程生命周期、中间件、错误映射 |
 
@@ -109,7 +109,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 
 ### 4.4 数据层
 
-- **SQLite**（`DB/Schema.ts`，14 张表）：`libraries`、`works`、`library_works`（论文与库多对多）、`evidence_objects`、`retrieval_views`、`queries`、`query_filters`、`contexts`、`media`、`journal_quality_cache`、`settings`、`paper_references`、`dr_events`、`follow_ups`。建表与迁移在 `DB/Seed.ts`
+- **SQLite**（`DB/Schema.ts`，15 张表）：`libraries`、`works`、`library_works`（论文与库多对多）、`evidence_objects`、`retrieval_views`、`queries`、`query_filters`、`contexts`、`media`、`journal_quality_cache`、`settings`、`paper_references`、`dr_events`、`follow_ups`、`embedding_provenance`（各向量表由哪套 embedding 配置建成）。建表 SQL 由 `yarn db:sql` 从 `Schema.ts` 生成为 `DB/SchemaSql.ts`，`DB/Seed.ts` 启动时执行，另建 FTS5 表与触发器；不写迁移
 - **LanceDB**：向量表（一篇论文一份向量，无 libraryId），写入在 `Services/Ingestion/EmbeddingWriter.ts`
 - 编排层不直接 `db.*`，经各 `*Repository.ts`
 
@@ -210,9 +210,8 @@ Orchestrator.deepResearchExecute
 | 721 | `src/Services/Query/QueryExecutor.ts` |
 | 675 | `src/Types/Settings.ts` |
 | 671 | `src/Services/Query/LocalRetrieval.ts` |
-| 666 | `src/DB/Seed.ts` |
 
-后端 14 个，前端没有；`scripts/` 另有 4 个（DR 的 E2E 与续跑脚本）。拆分是结构性审计项，见 `docs/research/2026-05-29-comprehensive-code-audit.md`。
+后端 13 个，前端没有；`scripts/` 另有 4 个（DR 的 E2E 与续跑脚本）。拆分是结构性审计项，见 `docs/research/2026-05-29-comprehensive-code-audit.md`。
 
 ## 9. 去哪找
 
