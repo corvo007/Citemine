@@ -10,6 +10,7 @@ import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
+import { plainMetadataText } from "@/Lib/MetadataText";
 import type { SearchAdapter } from "./types";
 
 const optionalStringSchema = z
@@ -312,7 +313,7 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : (htmlEntry?.url ?? null);
   return {
     doi,
-    title: p.title ?? "Untitled",
+    title: plainMetadataText(p.title),
     authors: normalizeEuropePmcAuthors(p),
     year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
     citationCount: p.citedByCount ?? null,

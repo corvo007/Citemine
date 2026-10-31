@@ -3,6 +3,7 @@ import { parseEach } from "@/Lib/ParseEach";
 import { withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
+import { plainMetadataText } from "@/Lib/MetadataText";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
@@ -121,7 +122,7 @@ export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
   const landingPageUrl = doi != null ? `https://doi.org/${doi}` : null;
   return {
     doi,
-    title: p.title,
+    title: plainMetadataText(p.title),
     authors: p.authors.map((a) => a.name),
     year: p.yearPublished,
     citationCount: p.citationCount,

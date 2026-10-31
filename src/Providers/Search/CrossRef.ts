@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { decodeHtmlEntities } from "@/Lib/HtmlEntities";
+import { plainMetadataText } from "@/Lib/MetadataText";
 import pMap from "p-map";
 import { withRetry } from "@/Lib/Retry";
 import { ProviderError } from "@/Lib/ApiError";
@@ -143,41 +143,28 @@ export async function searchCrossRef(query: string, limit: number = 20, signal?:
   );
 }
 
-/**
- * Crossref deposits keep XML escaping ("Protein &amp; Cell"), inline markup ("<i>Pten</i>", "<sub>2</sub>")
- * and line breaks in titles, container titles and names.
- */
-function cleanDeposit(text: string): string {
-  return decodeHtmlEntities(text)
-    .replace(/<\/?(?:sub|sup)>/gi, "") // CO<sub>2</sub> → CO2
-    .replace(/(\w)<\/?[a-z][^<>]*>(?=\w)/gi, "$1 ") // DNA<i>versus</i>RNA → DNA versus RNA
-    .replace(/<\/?[a-z][^<>]*>/gi, "") // Cyclo-<i>para</i>-azulenes → Cyclo-para-azulenes
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Normalize CrossRef result to NormalizedPaper. */
+/** Normalize CrossRef result to NormalizedPaper; deposits keep XML escaping, inline markup and line breaks. */
 export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
   const landingPageUrl = `https://doi.org/${p.DOI}`;
   const journal = p["container-title"]?.[0] ?? null;
   return {
     doi: p.DOI,
-    title: cleanDeposit(p.title?.[0] ?? "Untitled"),
-    authors: (p.author ?? []).map((a) => cleanDeposit(`${a.given ?? ""} ${a.family ?? ""}`)),
+    title: plainMetadataText(p.title?.[0] ?? "Untitled"),
+    authors: (p.author ?? []).map((a) => plainMetadataText(`${a.given ?? ""} ${a.family ?? ""}`)),
     year: p.published?.["date-parts"]?.[0]?.[0] ?? null,
     citationCount: p["is-referenced-by-count"],
     isRetracted: false,
     pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? getPreprintPdfUrl(p.DOI, journal),
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
-    journal: journal == null ? null : cleanDeposit(journal),
+    journal: journal == null ? null : plainMetadataText(journal),
     abstract: p.abstract ?? null,
     volume: p.volume ?? null,
     issue: p.issue ?? null,
     pages: p.page ?? null,
     paperType: normalizePaperType(p.type ?? null),
     language: null,
-    publisher: p.publisher == null ? null : cleanDeposit(p.publisher),
+    publisher: p.publisher == null ? null : plainMetadataText(p.publisher),
   };
 }
 

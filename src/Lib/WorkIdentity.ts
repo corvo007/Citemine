@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { plainMetadataText } from "@/Lib/MetadataText";
 
 const PLACEHOLDER_METADATA =
   /^(?:unknown(?:\s+(?:author|journal))?|(?:author|journal)\s+unknown|n\/?a|not\s+available|null|undefined|-+)$/iu;
@@ -27,7 +28,10 @@ export function computeTitleFingerprint(
   authors: string[] | undefined,
 ): string | null {
   if (title == null || title.length === 0) return null;
-  const norm = title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  // Markup and character references are not part of the title: "&lt;i&gt;in vivo&lt;/i&gt;" matches "in vivo".
+  const norm = plainMetadataText(title)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
   if (norm.length < 10) return null;
   const firstAuthor = normalizeMetadataAuthors(authors)[0]?.split(/\s+/).pop()?.toLowerCase() ?? "";
   return createHash("sha256").update(`${norm}:${firstAuthor}`).digest("hex").slice(0, 24);

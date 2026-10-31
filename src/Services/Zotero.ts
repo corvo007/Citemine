@@ -32,6 +32,7 @@ import { basename, resolve, join } from "node:path";
 import { ServiceUnavailableError, NotFoundError } from "@/Lib/ApiError";
 import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
+import { plainMetadataText } from "@/Lib/MetadataText";
 
 const ZOTERO_PDF_DIR = join(DATA_DIR, "papers", "zotero");
 
@@ -468,7 +469,7 @@ function updateWorkMetadata(env: ZoteroEnvelope): void {
 
   db.update(works)
     .set({
-      title: itemData.title,
+      title: plainMetadataText(itemData.title),
       doi: itemData.DOI !== "" ? itemData.DOI : null,
       authors: JSON.stringify(mapZoteroCreators(itemData.creators)),
       year: mapZoteroYear(itemData.date),
