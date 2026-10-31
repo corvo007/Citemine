@@ -39,7 +39,10 @@ const reindexCheckpointSchema = z.object({
   lastProcessedRowId: z.number(),
   totalViews: z.number(),
   processedCount: z.number(),
-  failedIds: z.array(z.string()).default([]).transform((ids) => [...new Set(ids)]),
+  failedIds: z
+    .array(z.string())
+    .default([])
+    .transform((ids) => [...new Set(ids)]),
   startedAt: z.string(),
   model: z.string().optional(),
   dimensions: z.number().optional(),
