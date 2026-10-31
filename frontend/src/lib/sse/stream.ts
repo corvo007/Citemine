@@ -5,6 +5,10 @@ import { normalizeSseMessage, type SseEnvelope } from "@/lib/sse/events";
 import { SSE_EVENT_CONSUMERS } from "@/lib/sse/eventRegistry";
 import type { FollowUpBody, QueryRequest } from "@/types/api";
 import { querySnapshotSchema } from "@/Types/QueryReplay";
+import type { ZoteroAction } from "@/Types/Zotero";
+
+/** The Zotero actions that run as background tasks (status / collections answer at once). */
+export type ZoteroTaskRequest = Extract<ZoteroAction, { action: "import" | "sync" | "export" }>;
 
 export interface SseHandlers {
   onEvent: (event: SseEnvelope) => void;
@@ -81,6 +85,23 @@ export function streamPaperUpload(
 
 export function reconnectPaperUpload(taskId: string, handlers: SseHandlers): Promise<void> {
   return fetchEventSource(apiUrl(`/api/papers/tasks/${encodeURIComponent(taskId)}/stream`), {
+    method: "GET",
+    ...observe(handlers),
+  });
+}
+
+/** Start a Zotero import, sync or export; the response is the background task's first observer. */
+export function streamZoteroTask(body: ZoteroTaskRequest, handlers: SseHandlers): Promise<void> {
+  return fetchEventSource(apiUrl("/api/zotero"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    ...observe(handlers),
+  });
+}
+
+export function reconnectZoteroTask(taskId: string, handlers: SseHandlers): Promise<void> {
+  return fetchEventSource(apiUrl(`/api/zotero/tasks/${encodeURIComponent(taskId)}/stream`), {
     method: "GET",
     ...observe(handlers),
   });

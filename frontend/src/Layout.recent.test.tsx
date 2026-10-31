@@ -118,6 +118,8 @@ function librariesResponse(): LibraryListResponse {
         lastAccessedAt: null,
         zoteroSyncVersion: null,
         zoteroServerId: null,
+        zoteroCollectionKey: null,
+        zoteroSyncedAt: null,
         paperCount: 2,
       },
       {
@@ -129,6 +131,8 @@ function librariesResponse(): LibraryListResponse {
         lastAccessedAt: null,
         zoteroSyncVersion: null,
         zoteroServerId: null,
+        zoteroCollectionKey: null,
+        zoteroSyncedAt: null,
         paperCount: 4,
       },
     ],

@@ -20,6 +20,9 @@ import type {
 } from "@/types/api";
 import { PaperDetail } from "./papers/detail";
 import { EmptyPapers, ListFooter, ListLoading, PaperRow, StatsStrip, UploadPanel } from "./papers/list";
+import { SelectionBar, SelectionToggle, usePaperSelection } from "./papers/selection";
+import { ZoteroPanel } from "./papers/zotero-panel";
+import { ZoteroExportDialog, type ZoteroExportRequest } from "@/features/zotero/ExportDialog";
 import { LibraryPicker } from "@/components/LibraryPicker";
 import { defaultTargetLibrary, libraryNameMap, writePreferredLibraryId } from "@/lib/libraries";
 import { Segmented, CHUNK_WINDOW } from "./papers/shared";
@@ -83,6 +86,8 @@ export function PapersPage() {
   const uploadControllerRef = useRef<AbortController | null>(null);
   const uploadTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const selection = usePaperSelection();
+  const [zoteroExport, setZoteroExport] = useState<ZoteroExportRequest | null>(null);
 
   useEffect(() => {
     if (libraries.length === 0 && !demo) void loadLibraries();
@@ -203,6 +208,13 @@ export function PapersPage() {
       .catch((error) => setRelationError(readError(error)))
       .finally(() => setRelationsLoading(false));
   }, [demo, relationAttempt, relationTab, relations, selected]);
+
+  // A Zotero import or sync ended: new papers, counts and the libraries' sync cursors.
+  const onZoteroSettled = useCallback(() => {
+    void fetchPapers(0);
+    void loadStats();
+    void loadLibraries();
+  }, [fetchPapers, loadLibraries, loadStats]);
 
   const applyUploadEvent = useCallback((event: { type: string; data: unknown }) => {
     setUploadState((current) => reducePaperUploadEvent(current, event));
@@ -339,7 +351,7 @@ export function PapersPage() {
 
   return (
     <div className="relative flex h-full min-w-0 overflow-hidden bg-surface text-ink">
-      <aside className="hidden w-72 shrink-0 flex-col border-r border-line bg-paper md:flex">
+      <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-line bg-paper md:flex">
         <div className="border-b border-line p-4">
           <div className="flex items-center gap-2">
             <Database size={16} className="shrink-0 text-muted" />
@@ -363,6 +375,8 @@ export function PapersPage() {
             if (id != null) writePreferredLibraryId(id);
           }}
         />
+
+        {!demo && <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={onZoteroSettled} />}
 
         <div className="space-y-3 border-t border-line p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
@@ -449,7 +463,13 @@ export function PapersPage() {
           <div className="ml-auto hidden truncate text-xs text-faint md:block" title={libraryFilter ?? undefined}>
             {libraryName}
           </div>
+          {!demo && <SelectionToggle selection={selection} />}
         </div>
+        <SelectionBar
+          selection={selection}
+          loaded={papers}
+          onExport={(paperIds) => setZoteroExport({ paperIds, skipped: 0 })}
+        />
 
         <div className="min-h-0 flex-1">
           {papers.length === 0 ? (
@@ -477,7 +497,8 @@ export function PapersPage() {
                 <PaperRow
                   paper={paper}
                   selected={selected?.paperId === paper.paperId}
-                  onOpen={() => void openPaper(paper)}
+                  onOpen={selection.active ? () => selection.toggle(paper.paperId) : () => void openPaper(paper)}
+                  checked={selection.active ? selection.ids.has(paper.paperId) : undefined}
                   libraryNames={libraryNames}
                 />
               )}
@@ -512,6 +533,7 @@ export function PapersPage() {
           onRemoveFromLibrary={(libraryId) => void removeFromLibrary(libraryId)}
         />
       )}
+      <ZoteroExportDialog request={zoteroExport} onClose={() => setZoteroExport(null)} />
     </div>
   );
 }

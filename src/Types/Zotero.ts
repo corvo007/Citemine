@@ -156,11 +156,17 @@ export const zoteroCollectionInfoSchema = z.object({
 });
 export type ZoteroCollectionInfo = z.infer<typeof zoteroCollectionInfoSchema>;
 
+/** Counts of an import; `total` = the paper-type items read (patents, web pages and notes are `otherTypes`). */
 export const zoteroImportResultSchema = z.object({
   imported: z.number(),
-  skipped: z.number(),
+  /** Already imported into this library, or the same PDF is already in CiteMine (now tagged here too) */
+  alreadyPresent: z.number(),
+  /** No usable PDF attachment: skipped, not ingested (metadata-only import awaits a decision, #6) */
+  noPdf: z.number(),
   failed: z.number(),
   total: z.number(),
+  /** Items whose type is not a paper, never imported */
+  otherTypes: z.number(),
 });
 export type ZoteroImportResult = z.infer<typeof zoteroImportResultSchema>;
 
@@ -185,12 +191,9 @@ export const bbtExportResultSchema = z.object({
   attached: z.boolean(),
 });
 
-export const zoteroSyncResultSchema = z.object({
-  imported: z.number(),
+/** An import's counts over the items changed since the cursor, plus works whose metadata was refreshed */
+export const zoteroSyncResultSchema = zoteroImportResultSchema.extend({
   updated: z.number(),
-  skipped: z.number(),
-  failed: z.number(),
-  total: z.number(),
 });
 export type ZoteroSyncResult = z.infer<typeof zoteroSyncResultSchema>;
 

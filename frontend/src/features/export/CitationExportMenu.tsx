@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BookMarked, ChevronDown, Loader2 } from "lucide-react";
 import { cn } from "@/components/ui";
+import { ZoteroExportDialog, type ZoteroExportRequest } from "@/features/zotero/ExportDialog";
 import { api } from "@/lib/api/client";
+import { isDemoMode } from "@/lib/demo";
 import { readError } from "@/lib/errors";
 import { messageText, type UiMessage } from "@/lib/i18n/message";
 import { exportFileName, saveFile } from "./download";
@@ -14,8 +16,8 @@ const FORMATS = [
 
 /**
  * "导出参考文献 ▾": the papers an answer or report cites, as RIS (reference managers) or BibTeX
- * (LaTeX), built by the backend from the works table. Trials, labels and database records have no
- * bibliographic record; the menu says how many it skipped.
+ * (LaTeX), built by the backend from the works table, or written into a Zotero collection. Trials,
+ * labels and database records have no bibliographic record; the menu says how many it skipped.
  */
 export function CitationExportMenu({
   collect,
@@ -33,6 +35,7 @@ export function CitationExportMenu({
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ danger: boolean; text: UiMessage } | null>(null);
+  const [zoteroRequest, setZoteroRequest] = useState<ZoteroExportRequest | null>(null);
 
   // A <details> menu stays open on an outside click unless told otherwise.
   useEffect(() => {
@@ -71,6 +74,14 @@ export function CitationExportMenu({
       .finally(() => setBusy(false));
   };
 
+  // The same cited papers, written into Zotero instead of a file.
+  const writeToZotero = () => {
+    setOpen(false);
+    const papers = collect();
+    if (papers.paperIds.length === 0) setNotice({ danger: false, text: { key: "export.noPapers" } });
+    else setZoteroRequest(papers);
+  };
+
   return (
     <span className={cn("not-prose relative inline-flex items-center gap-2 align-middle", className)}>
       <details ref={menuRef} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="relative">
@@ -91,8 +102,19 @@ export function CitationExportMenu({
               <span className="text-[11px] text-faint">{t(`export.${choice.format}Hint`)}</span>
             </button>
           ))}
+          {!isDemoMode() && (
+            <button
+              type="button"
+              onClick={writeToZotero}
+              className="flex w-full items-baseline justify-between gap-3 rounded border-t border-line px-2 py-1.5 text-left text-xs text-ink hover:bg-surface-2"
+            >
+              <span className="font-medium">{t("zotero.menuItem")}</span>
+              <span className="text-[11px] text-faint">{t("zotero.menuHint")}</span>
+            </button>
+          )}
         </div>
       </details>
+      <ZoteroExportDialog request={zoteroRequest} onClose={() => setZoteroRequest(null)} />
       {notice != null && (
         <span
           className={cn(

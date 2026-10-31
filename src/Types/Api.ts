@@ -196,6 +196,10 @@ export interface LibrarySummary {
   lastAccessedAt: string | null;
   zoteroSyncVersion: number | null;
   zoteroServerId: string | null;
+  /** The Zotero collection the sync version follows; null with a version = the whole Zotero library. */
+  zoteroCollectionKey: string | null;
+  /** When the sync version was last recorded (ISO 8601); null = never synced. */
+  zoteroSyncedAt: string | null;
   paperCount: number;
 }
 

@@ -75,6 +75,8 @@ function createTables(): void {
     ["zotero_sync_version", "INTEGER"],
     ["zotero_server_id", "TEXT"],
     ["origin", "TEXT NOT NULL DEFAULT 'user'"],
+    ["zotero_collection_key", "TEXT"],
+    ["zotero_synced_at", "TEXT"],
   ];
   for (const [name, type] of addedLibraryColumns) {
     if (!libraryColumns.has(name)) sqlite.exec(`ALTER TABLE libraries ADD COLUMN ${name} ${type}`);

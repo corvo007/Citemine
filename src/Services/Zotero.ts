@@ -6,6 +6,7 @@ import { generateId } from "@/Lib/IdGenerator";
 import type { PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getSettings } from "@/Services/Settings";
+import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
 import type { ZoteroConfig } from "@/Types/Settings";
 import {
   zoteroItemDataSchema,
@@ -35,12 +36,23 @@ import { log } from "@/Lib/Logger";
 
 const ZOTERO_PDF_DIR = join(DATA_DIR, "papers", "zotero");
 
+// Per-item progress lines (the client words them from `code`)
+const NO_PDF_TEXT: ProgressText = { code: "zotero_no_pdf", message: "No PDF attachment, skipped" };
+const EXPORTED_TEXT: ProgressText = { code: "zotero_exported", message: "Created a Zotero item" };
+const MATCHED_TEXT: ProgressText = { code: "zotero_matched", message: "Matched an existing Zotero item" };
+const failureText = (code: "ingest_failed" | "zotero_export_failed", err: unknown): ProgressText => ({
+  code,
+  message: code === "ingest_failed" ? "Cannot read the PDF" : "Export failed",
+  error: err instanceof Error ? err.message : String(err),
+});
+
 export interface ZoteroImportOptions {
   /** Zotero collection to read; omitted = whole user library */
   collectionKey?: string;
   /** The CiteMine library imported papers go to */
   libraryId: string;
   signal?: AbortSignal;
+  progress?: ProgressReporter;
 }
 
 export interface ZoteroExportOptions {
@@ -53,6 +65,7 @@ export interface ZoteroExportOptions {
   /** Limits the export to this library; required when workIds is omitted */
   libraryId?: string;
   signal?: AbortSignal;
+  progress?: ProgressReporter;
 }
 
 // ─── Public API ───
@@ -80,7 +93,7 @@ export async function listZoteroCollections(signal?: AbortSignal): Promise<Zoter
 
 /** Import papers from Zotero into a CiteMine library */
 export async function importFromZotero(options: ZoteroImportOptions): Promise<ZoteroImportResult> {
-  const { collectionKey, signal } = options;
+  const { collectionKey, signal, progress } = options;
   const client = createZoteroClient(getSettings().zotero);
   await requireZotero(client);
   const libId = resolveLibraryId(options.libraryId);
@@ -89,6 +102,7 @@ export async function importFromZotero(options: ZoteroImportOptions): Promise<Zo
   log.info({ module: "Zotero" }, `Fetched ${envelopes.length} items`);
 
   const academic = filterAcademic(envelopes);
+  const otherTypes = envelopes.length - academic.length;
   log.info({ module: "Zotero" }, `${academic.length} academic items (of ${envelopes.length} total)`);
 
   const existingKeys = getExistingZoteroKeys(
@@ -96,21 +110,20 @@ export async function importFromZotero(options: ZoteroImportOptions): Promise<Zo
     libId,
   );
   const newItems = academic.filter((e) => !existingKeys.has(e.key));
-  const skipped = academic.length - newItems.length;
-  log.info({ module: "Zotero" }, `${newItems.length} new, ${skipped} already imported`);
+  const alreadyImported = academic.length - newItems.length;
+  log.info({ module: "Zotero" }, `${newItems.length} new, ${alreadyImported} already imported`);
+  progress?.stage("zotero", "progress", {
+    code: "zotero_items",
+    message: `${academic.length} papers in Zotero, ${newItems.length} to import`,
+    metrics: { total: academic.length, pending: newItems.length },
+  });
 
   if (newItems.length === 0) {
-    return { imported: 0, skipped, failed: 0, total: academic.length };
+    return { imported: 0, alreadyPresent: alreadyImported, noPdf: 0, failed: 0, total: academic.length, otherTypes };
   }
 
-  const { imported, noPdf, duplicates, failed } = await importNewItems(client, newItems, libId, signal);
-
-  return {
-    imported,
-    skipped: skipped + noPdf + duplicates,
-    failed,
-    total: academic.length,
-  };
+  const { imported, noPdf, duplicates, failed } = await importNewItems(client, newItems, libId, signal, progress);
+  return { imported, alreadyPresent: alreadyImported + duplicates, noPdf, failed, total: academic.length, otherTypes };
 }
 
 /**
@@ -122,7 +135,7 @@ export async function importFromZotero(options: ZoteroImportOptions): Promise<Zo
  * abort or crash mid-batch never leaves created items untracked.
  */
 export async function exportToZotero(options: ZoteroExportOptions): Promise<ZoteroExportResult> {
-  const { workIds, collectionKey, signal } = options;
+  const { workIds, collectionKey, signal, progress } = options;
   const config = getSettings().zotero;
   const bbtToken = options.bbtToken ?? config.bbtToken;
   if (bbtToken.length === 0)
@@ -213,6 +226,7 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
       if (result.existed) matched++;
       else exported++;
       if (pdfAbsPath == null) metadataOnly++;
+      progress?.paper(row.id, "zotero", "done", result.existed ? MATCHED_TEXT : EXPORTED_TEXT, row.title ?? undefined);
       log.debug(
         { module: "Zotero" },
         `Export: "${row.title}" → ${result.key}${result.existed ? " (existing)" : ""}${result.attached ? " +pdf" : ""}`,
@@ -222,6 +236,7 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
       // Intentional batch-continuation: log + count, don't re-throw (other items should still export)
       failed++;
       log.error({ module: "Zotero" }, `Export failed "${row.title}": ${(err as Error).message}`);
+      progress?.paper(row.id, "zotero", "failed", failureText("zotero_export_failed", err), row.title ?? undefined);
     }
   }
 
@@ -247,18 +262,22 @@ function localPdfPath(fileLocation: string): string | null {
  * (a different data directory or reinstall restarts from zero).
  */
 export async function syncFromZotero(options: ZoteroImportOptions): Promise<ZoteroSyncResult> {
-  const { collectionKey, signal } = options;
+  const { collectionKey, signal, progress } = options;
   const client = createZoteroClient(getSettings().zotero);
   await requireZotero(client);
   const libId = resolveLibraryId(options.libraryId);
 
+  // A cursor only holds for the Zotero instance and the collection it was recorded against:
+  // another collection's items older than the cursor would never be seen.
   const serverId = await client.fetchZoteroServerId(signal);
+  const followed = collectionKey ?? null;
   const cursor = getSyncCursor(libId);
   let sinceVersion = cursor.version ?? 0;
-  if (cursor.version != null && cursor.serverId !== serverId) {
+  if (cursor.version != null && (cursor.serverId !== serverId || cursor.collectionKey !== followed)) {
     log.warn(
       { module: "Zotero" },
-      `Sync cursor belongs to Zotero instance ${cursor.serverId ?? "unknown"}, now ${serverId ?? "unknown"} — full resync`,
+      `Sync cursor belongs to Zotero instance ${cursor.serverId ?? "unknown"} / collection ${cursor.collectionKey ?? "(whole library)"}, ` +
+        `now ${serverId ?? "unknown"} / ${followed ?? "(whole library)"} — full resync`,
     );
     sinceVersion = 0;
   }
@@ -271,11 +290,12 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
   log.info({ module: "Zotero" }, `Sync since=v${sinceVersion}: ${envelopes.length} items, library v${newVersion}`);
 
   if (envelopes.length === 0) {
-    setSyncCursor(libId, newVersion, serverId);
-    return { imported: 0, updated: 0, skipped: 0, failed: 0, total: 0 };
+    setSyncCursor(libId, { version: newVersion, serverId, collectionKey: followed });
+    return { imported: 0, updated: 0, alreadyPresent: 0, noPdf: 0, failed: 0, total: 0, otherTypes: 0 };
   }
 
   const academic = filterAcademic(envelopes);
+  const otherTypes = envelopes.length - academic.length;
   const existingKeys = getExistingZoteroKeys(
     academic.map((e) => e.key),
     libId,
@@ -284,6 +304,11 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
   // Split into existing (update metadata) and new (import)
   const toUpdate = academic.filter((e) => existingKeys.has(e.key));
   const toImport = academic.filter((e) => !existingKeys.has(e.key));
+  progress?.stage("zotero", "progress", {
+    code: "zotero_changes",
+    message: `${academic.length} papers changed in Zotero: ${toImport.length} to import, ${toUpdate.length} to update`,
+    metrics: { total: academic.length, pending: toImport.length, updating: toUpdate.length },
+  });
 
   // Update metadata for existing works
   let updated = 0;
@@ -307,7 +332,7 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
   let failed = 0;
 
   if (toImport.length > 0) {
-    const result = await importNewItems(client, toImport, libId, signal);
+    const result = await importNewItems(client, toImport, libId, signal, progress);
     imported = result.imported;
     noPdf = result.noPdf;
     duplicates = result.duplicates;
@@ -316,7 +341,7 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
 
   // Only advance sync cursor if no failures (retry failed items next sync)
   if (failed === 0 && updateFailed === 0) {
-    setSyncCursor(libId, newVersion, serverId);
+    setSyncCursor(libId, { version: newVersion, serverId, collectionKey: followed });
   } else {
     log.warn(
       { module: "Zotero" },
@@ -324,14 +349,21 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
     );
   }
 
-  const total = academic.length;
-  const skipped = academic.length - toUpdate.length - toImport.length + noPdf + duplicates;
-
   log.info(
     { module: "Zotero" },
-    `Sync done: ${imported} imported, ${updated} updated, ${skipped} skipped, ${failed} failed`,
+    `Sync done: ${imported} imported, ${updated} updated, ${duplicates} already present, ${noPdf} without PDF, ${failed + updateFailed} failed`,
   );
-  return { imported, updated, skipped, failed, total };
+  // A failed metadata update holds the cursor back as much as a failed import does
+  const allFailed = failed + updateFailed;
+  return {
+    imported,
+    updated,
+    alreadyPresent: duplicates,
+    noPdf,
+    failed: allFailed,
+    total: academic.length,
+    otherTypes,
+  };
 }
 
 // ─── Shared import logic ───
@@ -342,6 +374,7 @@ async function importNewItems(
   envelopes: ZoteroEnvelope[],
   libraryId: string,
   signal?: AbortSignal,
+  progress?: ProgressReporter,
 ): Promise<{ imported: number; noPdf: number; duplicates: number; failed: number }> {
   if (!existsSync(ZOTERO_PDF_DIR)) mkdirSync(ZOTERO_PDF_DIR, { recursive: true });
 
@@ -357,6 +390,7 @@ async function importNewItems(
 
     if (pdf == null) {
       log.warn({ module: "Zotero" }, `No PDF for "${itemData.title}" (${env.key}), skipping`);
+      progress?.paper(env.key, "zotero", "done", NO_PDF_TEXT, itemData.title);
       noPdf++;
       continue;
     }
@@ -375,6 +409,7 @@ async function importNewItems(
         { module: "Zotero" },
         `Cannot read PDF for "${itemData.title}" (${env.key}): ${(err as Error).message}`,
       );
+      progress?.paper(env.key, "zotero", "failed", failureText("ingest_failed", err), itemData.title);
       continue;
     }
 
@@ -405,7 +440,7 @@ async function importNewItems(
     return { imported: 0, noPdf, duplicates: 0, failed: acquireFailed };
   }
 
-  const results = await runIngestionPipeline(pipelineItems, { libraryId, signal });
+  const results = await runIngestionPipeline(pipelineItems, { libraryId, signal, progress });
 
   // Write back zoteroItemKey for successfully ingested and duplicate works
   // Use index-based access: pipelineItems[i].input.workId is the temp ID in zoteroKeyMap,
@@ -486,19 +521,35 @@ function updateWorkMetadata(env: ZoteroEnvelope): void {
     .run();
 }
 
-/** Sync cursor: local API library version + the Zotero instance it belongs to */
-function getSyncCursor(libraryId: string): { version: number | null; serverId: string | null } {
+/** Sync cursor: local API library version + the Zotero instance and collection it belongs to */
+interface SyncCursor {
+  version: number | null;
+  serverId: string | null;
+  /** null = the whole Zotero library */
+  collectionKey: string | null;
+}
+
+function getSyncCursor(libraryId: string): SyncCursor {
   const row = db
-    .select({ version: libraries.zoteroSyncVersion, serverId: libraries.zoteroServerId })
+    .select({
+      version: libraries.zoteroSyncVersion,
+      serverId: libraries.zoteroServerId,
+      collectionKey: libraries.zoteroCollectionKey,
+    })
     .from(libraries)
     .where(eq(libraries.id, libraryId))
     .get();
-  return { version: row?.version ?? null, serverId: row?.serverId ?? null };
+  return { version: row?.version ?? null, serverId: row?.serverId ?? null, collectionKey: row?.collectionKey ?? null };
 }
 
-function setSyncCursor(libraryId: string, version: number, serverId: string | null): void {
+function setSyncCursor(libraryId: string, cursor: SyncCursor & { version: number }): void {
   db.update(libraries)
-    .set({ zoteroSyncVersion: version, zoteroServerId: serverId })
+    .set({
+      zoteroSyncVersion: cursor.version,
+      zoteroServerId: cursor.serverId,
+      zoteroCollectionKey: cursor.collectionKey,
+      zoteroSyncedAt: new Date().toISOString(),
+    })
     .where(eq(libraries.id, libraryId))
     .run();
 }

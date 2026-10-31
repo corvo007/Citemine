@@ -3,6 +3,7 @@ import { drNotesStrings } from "@/lib/i18n/drNotes";
 import { drTimelineStrings } from "@/lib/i18n/drTimeline";
 import { progressStrings } from "@/lib/i18n/progress";
 import { settingsStrings } from "@/lib/i18n/settings";
+import { zoteroStrings } from "@/lib/i18n/zotero";
 
 export const resources = {
   zh: {
@@ -263,6 +264,7 @@ export const resources = {
         sortBy: "排序",
       },
       settings: settingsStrings.zh,
+      zotero: zoteroStrings.zh,
       onboarding: {
         loadingConfig: "正在加载配置...",
         back: "返回",
@@ -548,6 +550,7 @@ export const resources = {
         sortBy: "Sort by",
       },
       settings: settingsStrings.en,
+      zotero: zoteroStrings.en,
       onboarding: {
         loadingConfig: "Loading configuration...",
         back: "Back",

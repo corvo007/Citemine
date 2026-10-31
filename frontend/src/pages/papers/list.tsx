@@ -2,7 +2,7 @@ import { useState, type ChangeEvent, type DragEvent, type RefObject } from "reac
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/lib/i18n/message";
 import { formatProgressDetail } from "@/lib/progress";
-import { FileText, FolderInput, Loader2, Upload, X } from "lucide-react";
+import { FileText, FolderInput, Loader2, Square, SquareCheck, Upload, X } from "lucide-react";
 import type { PaperUploadState } from "@/features/papers/upload";
 import type { LibrarySummary, PaperMetadata, PaperStatsResponse } from "@/types/api";
 import { Badge, Button, EmptyState, StatTile, cn } from "@/components/ui";
@@ -185,24 +185,36 @@ export function PaperRow({
   selected,
   onOpen,
   libraryNames,
+  checked,
 }: {
   paper: PaperMetadata;
   selected: boolean;
   onOpen: () => void;
   libraryNames: Map<string, string>;
+  /** Set while picking papers: the row is a checkbox and clicking it toggles (onOpen does the toggling). */
+  checked?: boolean;
 }) {
   const { t } = useTranslation();
+  const picking = checked != null;
   return (
     <button
       type="button"
       onClick={onOpen}
-      aria-current={selected ? "true" : undefined}
+      role={picking ? "checkbox" : undefined}
+      aria-checked={checked}
+      aria-current={selected && !picking ? "true" : undefined}
       className={cn(
         "relative flex w-full min-w-0 items-start gap-3 border-b border-line px-4 py-3 text-left transition-colors hover:bg-surface-2 sm:px-5",
-        selected ? "bg-accent-soft/50" : "bg-surface",
+        selected || checked === true ? "bg-accent-soft/50" : "bg-surface",
       )}
     >
-      {selected && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-accent" aria-hidden="true" />}
+      {selected && !picking && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-accent" aria-hidden="true" />}
+      {picking &&
+        (checked ? (
+          <SquareCheck size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+        ) : (
+          <Square size={15} className="mt-0.5 shrink-0 text-faint" aria-hidden="true" />
+        ))}
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium leading-snug text-ink">{paper.title}</div>
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">

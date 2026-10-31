@@ -3,6 +3,7 @@ import { eventsFor, SSE_EVENT_CONSUMERS } from "@/lib/sse/eventRegistry";
 import { initialQueryRunState, reduceQueryEvent } from "@/stores/queryStore";
 import { initialDrRunState, reduceDrEvent } from "@/stores/drStore";
 import { pendingTurn, reduceFollowUpTurn } from "@/pages/followup/turn";
+import { initialZoteroTaskState, reduceZoteroTaskEvent, type ZoteroTaskState } from "@/features/zotero/task";
 import type { SseEnvelope } from "@/lib/sse/events";
 
 /**
@@ -70,6 +71,13 @@ describe("SSE event coverage", () => {
     const dr = reduceDrEvent(initialDrRunState, event);
     expect(dr.title).toBe("司美格鲁肽与肾脏结局证据");
     expect(dr.timeline).toHaveLength(0);
+  });
+
+  it("every Zotero task event is reduced into the task", () => {
+    const state: ZoteroTaskState = { ...initialZoteroTaskState, action: "import", running: true };
+    for (const type of eventsFor("zotero")) {
+      expect(reduceZoteroTaskEvent(state, makeEvent(type)), `zotero task must handle "${type}"`).not.toBe(state);
+    }
   });
 
   it("every follow-up event is reduced into the turn", () => {
