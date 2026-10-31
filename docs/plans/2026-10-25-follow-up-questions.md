@@ -46,7 +46,7 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
 - 存量：`scripts/backfill-title-markup.ts`，默认只打印，`--apply` 单事务写入。正式库副本上：13 篇标题（12 篇来自 Europe PMC，其中 1 篇 bnct3 批量导入没有来源记录；1 篇 CORE），另有 30 个指纹过期（大多是 10-23 SQL 改了标题没重算，1 篇是作者后补），81 条证据快照（`contexts.doc_title` / `doc_journal`），3 条参考文献。`--apply` 后再跑一遍为 0；`integrity_check` 与 FTS `integrity-check` 通过。
 - 不改的：标题已变的论文有 336 段 retrieval view，头部仍是入库时的写法；存量 chunk 清洗已放弃，FTS 与向量也保持原样（向量行不存标题）。读端改为：头部与标题只差标记时按字母数字匹配（`splitContextPrefix`、`displayBody`）。副本上首段能拆掉头部的论文从 1935 篇增至 1959 篇（共 2161 篇），没有一篇因此失效；只做精确匹配的话，回填后会降到 1929 篇。`queries.references`（6 条）与 `dr_events`（59 条）里冻结的 DR 参考文献 JSON 不改。
 - 待定：BibTeX 导出原本把标题里的 `<i>` / `<sub>` / `<sup>` 转成 `\textit` 等，标题入库时去掉标签后，这条分支只有冻结的快照会用到。若要保留斜体和上下标，入库时须保留规范化后的标记、各展示面分别渲染，这次没做。
-- 下一步：用户在正式库上先跑 `npx tsx scripts/backfill-title-markup.ts` 看打印结果，再加 `--apply`；后端重新构建并重启后，新入库才走新逻辑。
+- 11-01 已在正式库执行（用户同意）：先只打印核对，再 `--apply`，写入 13 篇标题、另 30 个指纹、86 条证据快照（副本上是 81 条，其间又有快搜引用了这些论文）、3 条参考文献副本；再跑一次只打印，结果为 0。执行前用 `sqlite3 .backup` 备份了一份正式库。336 个检索视图的标题头仍是旧写法，按设计保留，读取时按字母匹配。
 
 ## 未做 / 下一步
 
