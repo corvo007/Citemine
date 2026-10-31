@@ -4,11 +4,12 @@ import type { TFunction } from "i18next";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { Check, ChevronDown, ChevronRight, ListTodo, Plus, SkipForward } from "lucide-react";
 import { Badge, cn } from "@/Components/Ui";
+import { CollapsedMarkdown } from "@/Components/CollapsedMarkdown";
 import { DatabaseRecordView } from "@/Components/DatabaseRecordView";
 import { ExpansionScope, LazyDetails } from "@/Components/LazyDetails";
 import { expansionPath, useExpansionPath, useExpansionState } from "@/Lib/ExpansionState";
 import { useFindReveal, type FindSegment } from "@/Features/Find/Context";
-import { blocks } from "@/Features/Find/Match";
+import { BLOCK_BREAK, blocks, markdownPlainText } from "@/Features/Find/Match";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
 import { formatProgressDetail } from "@/Lib/Progress";
 import { asRecord } from "@/Lib/Records";
@@ -174,15 +175,24 @@ function NoteView({ note, compact }: { note: DrAgentNote; compact: boolean }) {
       </LazyDetails>
     );
   }
-  if (compact) return <p className="line-clamp-1 text-xs text-ink-2">{text}</p>;
+  // An agent writes its prose and handoffs in Markdown: shown rendered, as the research notes show them.
+  if (compact) {
+    return <p className="line-clamp-1 text-xs text-ink-2">{markdownPlainText(text).replaceAll(BLOCK_BREAK, " ").trim()}</p>;
+  }
+  return <ProseNote text={text} summary={note.summary} />;
+}
+
+function ProseNote({ text, summary }: { text: string; summary: boolean }) {
+  const { t } = useTranslation();
+  const [full, setFull, key] = useExpansionState("text");
   return (
-    <div>
-      {note.summary && (
+    <div className="text-[13px] leading-relaxed text-ink-2">
+      {summary && (
         <Badge tone="outline" className="mb-1">
           {t("drTimeline.handoffNote")}
         </Badge>
       )}
-      <ClampedText text={text} className="text-[13px] leading-relaxed text-ink-2" />
+      <CollapsedMarkdown findKey={key} text={text} full={full} onToggle={() => setFull((value) => !value)} />
     </div>
   );
 }
@@ -433,7 +443,10 @@ export function agentFindSegments(run: AgentRun, t: TFunction): FindSegment[] {
         text,
         path: [run.key, step.key],
       });
-      if (step.kind === "note") return [at(step.note.kind === "thinking" ? "thinking" : "text", step.note.text.trim())];
+      if (step.kind === "note") {
+        const text = step.note.text.trim();
+        return [step.note.kind === "thinking" ? at("thinking", text) : at("text", markdownPlainText(text))];
+      }
       if (step.kind === "draft") return [at("draft", step.text)];
       if (step.kind === "tool") {
         const { args, text, progress } = describeToolCall(step, t);

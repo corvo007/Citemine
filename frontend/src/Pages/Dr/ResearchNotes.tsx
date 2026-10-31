@@ -1,11 +1,12 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { Virtuoso, type ScrollSeekPlaceholderProps, type VirtuosoHandle } from "react-virtuoso";
 import type { TFunction } from "i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Markdown, type NoteSources } from "@/Components/Markdown";
-import { Badge, cn } from "@/Components/Ui";
+import { CollapsedMarkdown } from "@/Components/CollapsedMarkdown";
+import type { NoteSources } from "@/Components/Markdown";
+import { Badge } from "@/Components/Ui";
 import { useFindReveal, useFindSurface } from "@/Features/Find/Context";
 import { markdownPlainText } from "@/Features/Find/Match";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
@@ -213,50 +214,3 @@ const NoteCard = memo(function NoteCard({
     </article>
   );
 });
-
-/** A long note shows its opening until opened; whether it overflows depends on its laid-out height. */
-function CollapsedMarkdown({
-  findKey,
-  text,
-  sources,
-  full,
-  onToggle,
-}: {
-  findKey: string;
-  text: string;
-  sources: NoteSources;
-  full: boolean;
-  onToggle: () => void;
-}) {
-  const { t } = useTranslation();
-  const [clipped, setClipped] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (el == null || full) return;
-    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [text, full]);
-  return (
-    <div>
-      <div
-        ref={ref}
-        data-find-key={findKey}
-        className={cn(
-          !full && "max-h-48 overflow-hidden",
-          !full && clipped && "[mask-image:linear-gradient(to_bottom,black_70%,transparent)]",
-        )}
-      >
-        <Markdown content={text} sources={sources} className="prose-note" />
-      </div>
-      {(clipped || full) && (
-        <button type="button" onClick={onToggle} className="mt-1 text-xs text-accent hover:underline">
-          {t(full ? "drTimeline.showLess" : "drTimeline.showMore")}
-        </button>
-      )}
-    </div>
-  );
-}
