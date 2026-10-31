@@ -15,7 +15,7 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
 - 上下文：原问题、答案或报告、证据段落、之前追问读过的数据库记录（每条一行）、之前的追问、用户引用的选段。
 - **编号**：快搜证据按原 rank 固定为 E1…En，之前追问找到的段落和记录保留原号，DR 报告的 [n] 参考文献号跳过（报告自己的记录以原号恢复，见下文），新段落和记录接在最大号之后（`FollowUpNumbering.ts`，基于 `ShortTagRegistry.reserve` / `skipPast`）。所以一页上的编号唯一：快搜的 89 号就是证据面板的第 89 张卡，DR 的追问证据从参考文献最大号 + 1 开始。
 - **存储**：答案像快搜答案一样存规范 id（段落 `[ctx-…]`，记录 `[nct-…]` / `[fda-…]` / `[db-…]`；DR 的 [n] 保持原样），编造的标签由 `dropUnmappedCitations` 去掉；每轮只存它引用的新段落和记录：`followups.evidence` 为 `kind: "passage"`（与证据卡同形状）| `kind: "record"`（冻结快照，与 DR 报告参考文献同形状），`rank` 即编号；10-31 前的行没有 kind，按段落读。
-- 流事件：`status`（`init` / `tool` + 检索词或查询对象、`source` / `answering`）、`evidence`（段落或记录）、`answer_delta`、最终 `answer`。
+- 流事件：`status`（`init` / `tool` + 检索词或查询对象、`source` / `answering`）、`evidence`（段落或记录）、`answer_delta`、最终 `answer`。回答流式输出中取消（11-01，验收 #5）：LLM 门面在信号触发后一律抛 `AbortError` / `TimeoutError`（SDK 中止时静默结束流，曾把截断的回答存成 done），这一轮存为 cancelled，保留最后一次工具步骤之后流出的文字及其引用的来源，`status: cancelled` 事件带上存储形式的 `answer`（实时与回放一致），页面显示"部分回答"提示，导出只收 done 的轮次。
 
 **前端**（`frontend/src/Pages/FollowUp/`）
 
@@ -57,7 +57,7 @@ backlog（`2026-06-30-backlog-design-notes.md`「前端聊天 + 追问」）早�
   - 证据类型：`followUpEvidenceSchema`（`Types/FollowUp.ts`）是 Zod discriminated union：`passage`（`sseEvidenceEventSchema` + kind）| `record`（`contextId` 为规范 id、`rank` 为编号、`reference` 为与 DR 报告同形状的冻结参考文献，新增 `Types/DomainReference.ts`；refine 保证 `reference.refNum = rank`、`canonicalId = contextId`）。旧行由仓储层按段落读。DR 报告参考文献的三个 interface 改为这些 schema 的 `z.infer`，Writer 里的快照→参考文献映射移到 `DeepResearch/DomainReference.ts` 共用。
   - 引用映射：`tagToContextId` 不再一律补 `ctx-`：工具键（段落 objectId、记录规范 id）在 `FollowUpNumbering.ts` 里登记到答案引用的 id，未登记的 `[E#]` 照旧被删。
   - DR 追问：从 `queries.references` 解析报告的领域参考文献，`restoreReportReferences` 灌回冻结快照，并按报告号预留；模型在工具结果里看到 `[E<n>]`（不发实时请求），存储时转成报告的 `[n]`，不另生成追问证据。之前轮次找到的记录同样恢复、沿用原号，并在上下文里各列一行。恢复失败的报告记录 warn 后按实时查询处理。
-  - Prompt：何时查数据库、说明书先看候选再按 setId 取、FAERS 计数是报告信号不是发生率 / 风险 / 因果、记录读过才可引用并用结果里的标签；正面表述，未加格式样本（教训 #55 #69）。
+  - Prompt：何时查数据库、说明书先看候选再按 setId 取、FAERS 计数是报告信号不是发生率 / 风险 / 因果、记录读过才可引用并用结果里的标签；正面表述，未加格式样本（教训 #55 #69）。11-01（验收 #24）：回答曾直接写出试验检索结果里的 NCT 号、状态、例数而不引用；prompt 补明检索结果和候选列表只指向记录、不带标签，陈述记录内容（试验状态、例数、日期、设计或结果，说明书原文，数据库条目的值）前先读取该记录再引用。只有读过的记录有标签由代码保证；某句话是否在陈述记录内容属语义判断，归 prompt（第一原则 #12）。待真实追问复查。
   - 步数：`MAX_STEPS` 8 → 12。库查一次一到两步；领域查一次是两三步的链（试验搜索 → 详情、说明书候选 → setId、数据库说明 → 搜索 → 记录），一轮里查库 + 一个试验 + 一份说明书在作答前约需 8 步，8 已无余量。循环在模型作答时即结束，上限只防失控。
   - 前端：试验 / 说明书 / FAERS 卡与试验详情、抽屉的参考文献视图移到 `components/`（`DomainReferenceCards.tsx`、`TrialFacts.tsx`、`ReferenceInspector.tsx`），冻结参考文献的读取移到 `Lib/References.ts`。快搜证据面板「追问找到的证据」一节用同一套卡片显示记录（只在「全部」筛选下），「查看原文」与 chip 点击打开同一抽屉；`[nct-…]` / `[fda-…]` / `[db-…]` 与流式 `[E#]` 都能解析成记录 chip；页内查找能找到记录卡标题。DR 追问的新记录 chip 在抽屉里打开同一视图。活动行显示正在查的试验 / 药名 / 数据库。
   - 导出：Word / 复制的参考文献表包含追问引用的记录，条目为「名称. 标题. Accessed 日期. 链接」（报告自己的记录在单独复制追问时同样如此，不再是「Unknown.」）；RIS / BibTeX 照 DR 的处理把记录计为跳过，报告条目被追问再次引用时只计一次。
