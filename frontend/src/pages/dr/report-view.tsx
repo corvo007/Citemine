@@ -133,7 +133,8 @@ export function ReportView({
         if (notes == null) return null;
         return <SectionNotesButton onOpen={() => openSectionNotes(notes)} />;
       }
-      // The report's papers and the follow-ups' ones; trials, labels and records have no bibliographic record.
+      // The report's papers and the follow-ups' ones; trials, labels and records have no bibliographic
+      // record and are counted as skipped, once each.
       const collect = () => {
         const sources = exportSources.current;
         const answers = buildReportDocument({
@@ -145,7 +146,8 @@ export function ReportView({
         const report = [...sources.referencesByNumber.values()].map((ref) => ({
           paperId: ref.kind === "paper" ? ref.paperId : null,
         }));
-        return citedPapers([...report, ...answers.references]);
+        const added = answers.references.filter((ref) => !sources.referencesByNumber.has(ref.number));
+        return citedPapers([...report, ...added]);
       };
       return <CitationExportMenu name={reportTitle} collect={collect} className="ml-3 align-middle" />;
     },

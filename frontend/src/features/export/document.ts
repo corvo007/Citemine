@@ -12,6 +12,12 @@ export interface ExportSource {
   url?: string | null;
   /** The library paper behind it, for reference-manager export. */
   paperId?: string | null;
+  /** A frozen reference's kind ("paper", "clinical_trial", "fda_label", …), as a report stores it. */
+  kind?: string;
+  /** A record's name (an NCT id, a drug, a database), which leads its entry in place of authors. */
+  label?: string;
+  /** When a record was read; a record can change after it. */
+  accessDate?: string | null;
 }
 
 export interface ExportReference extends ExportSource {
@@ -262,17 +268,31 @@ export function buildReportDocument(input: {
   };
 }
 
-/** "Molica, S, Rossi, A. (2025). Title. Journal. https://doi.org/…" — authors capped at three. */
+/**
+ * "Molica, S, Rossi, A. (2025). Title. Journal. https://doi.org/…" — authors capped at three. A record
+ * has no authors: "NCT05822830. Title. Accessed 2026-10-31. https://…", its name leading unless the
+ * title already starts with it.
+ */
 export function formatReference(source: ExportSource, escape: (text: string) => string = (text) => text): string {
   const names = source.authors ?? [];
   const authors = names.slice(0, 3).join(", ");
   const etAl = names.length > 3 ? " et al." : "";
   const link = source.doi != null ? `https://doi.org/${source.doi}` : (source.url ?? null);
+  const recordName = source.kind != null && source.kind !== "paper" ? source.label : undefined;
+  const lead =
+    authors.length > 0
+      ? `${authors}${etAl}`
+      : recordName == null
+        ? paperChipLabel(names, source.year, "Unknown")
+        : source.title?.startsWith(recordName) === true
+          ? null
+          : recordName;
   const parts = [
-    escape(authors.length > 0 ? `${authors}${etAl}` : paperChipLabel(names, source.year, "Unknown")),
+    lead != null ? escape(lead) : null,
     source.year != null ? `(${source.year})` : null,
     source.title != null ? escape(source.title) : null,
     source.journal != null ? escape(source.journal) : null,
+    source.accessDate != null ? `Accessed ${source.accessDate}` : null,
     link,
   ];
   // A part that already ends a sentence ("et al.", a title ending in ".") takes no second period.
