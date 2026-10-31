@@ -43,7 +43,7 @@ POST /api/queries/:id/followups                       → 追问 { question, quo
 GET  /api/queries/:id/followups/:followUpId/stream    → 重连运行中的追问，或回放已结束的追问
 POST /api/queries/:id/followups/:followUpId/cancel    → 取消追问
 POST /api/queries/:id/followups/:followUpId/regenerate → 同一问题与引用重跑这一轮，原地替换回答与证据（SSE）
-POST /api/papers/upload        → 上传 PDF（multipart：file + 必填 libraryId）+ 返回 SSE 进度流
+POST /api/papers/upload        → 上传 PDF（multipart：file + 必填 libraryId）+ 返回 SSE 进度流；`upload_result` 计数含 `cancelled`（停止时未完成、已回滚的）
 GET  /api/papers/tasks/:id/stream → 重连
 POST /api/papers/tasks/:id/cancel → 取消
 POST /api/zotero (import/export/sync) → 返回 SSE 进度流
@@ -55,7 +55,7 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 
 `POST /api/papers/citations` `{ paperIds, format: "ris" | "bibtex" }` 即时返回 `{ content, count, missing }`：按给定顺序写出论文题录（`src/Lib/CitationFormats.ts`，作者写成「姓, 名」），前端存成 .ris / .bib；`missing` 是 works 表里没有的 id。
 
-`POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status` / `collections` 即时返回 JSON；`status` 含 `available`（本地 API）与 `bridgeAvailable`（未填 token 时为 null）。`import` / `sync` / `export` 为后台任务，`import` / `sync` 必须给出 `libraryId`（导入目标；各库有自己的同步游标），`export` 给出 `workIds` 时跨库导出、按库导出全部新论文时才需要 `libraryId`；未知 ID 直接 404。没有当前库（10-31）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），`bbtToken` 可省略以复用已保存的设置，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, alreadyPresent, noPdf, failed, total, otherTypes}`（`alreadyPresent` = 已导入本库或同一 PDF 已在 CiteMine；`noPdf` 跳过不入库；`otherTypes` = 专利、网页、笔记等非论文条目，不计入 `total`），sync 另有 `updated`（元数据更新失败也计入 `failed`），export `{exported, matched, metadataOnly, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。三者都发 `progress`：阶段行（`zotero_items` / `zotero_changes`）与逐篇行（入库、`zotero_no_pdf`、`zotero_exported` / `zotero_matched` / `zotero_export_failed`）。同步游标按「Zotero 实例 + 集合」记录（`libraries.zotero_server_id` / `zotero_collection_key`，库列表带 `zoteroCollectionKey`、`zoteroSyncedAt`）：换实例或换集合即从 0 重来。
+`POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status` / `collections` 即时返回 JSON；`status` 含 `available`（本地 API）与 `bridgeAvailable`（未填 token 时为 null）。`import` / `sync` / `export` 为后台任务，`import` / `sync` 必须给出 `libraryId`（导入目标；各库有自己的同步游标），`export` 给出 `workIds` 时跨库导出、按库导出全部新论文时才需要 `libraryId`；未知 ID 直接 404。没有当前库（10-31）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），`bbtToken` 可省略以复用已保存的设置，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, alreadyPresent, noPdf, failed, total, otherTypes}`（`imported` 含 PDF 无正文、只保留摘要的论文；`alreadyPresent` = 已导入本库或同一 PDF 已在 CiteMine；`noPdf` 跳过不入库；`otherTypes` = 集合顶层的专利、网页、独立笔记 / 附件等非论文条目，不计入 `total`，论文的子笔记与子附件不算——读的是 `/items/top`），sync 另有 `updated`（元数据更新失败也计入 `failed`），export `{exported, matched, metadataOnly, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。停止（`/tasks/:id/cancel`）后任务仍发 `zotero_result`，是停止前完成的部分（读取 Zotero 条目阶段就停止的导入除外）；停止的同步不推进游标。三者都发 `progress`：阶段行（`zotero_items` / `zotero_changes`）与逐篇行（入库、`zotero_no_pdf`、`zotero_exported` / `zotero_matched` / `zotero_export_failed`）。同步游标按「Zotero 实例 + 集合」记录（`libraries.zotero_server_id` / `zotero_collection_key`，库列表带 `zoteroCollectionKey`、`zoteroSyncedAt`）：换实例或换集合即从 0 重来。
 
 ## 守护进程
 
