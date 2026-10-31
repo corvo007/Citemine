@@ -22,7 +22,6 @@ import * as arrow from "apache-arrow";
 import { z } from "zod";
 import { createEmbeddingIdentity, embeddingIdentitySchema, sameVectorSpace } from "@/Lib/EmbeddingIdentity";
 import {
-  ensureEmbeddingProvenanceSchema,
   recordCompletedEmbeddingIdentity,
   forgetEmbeddingIdentity,
   assertEmbeddingConfigUnchanged,
@@ -141,7 +140,6 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
   const embeddingConfig = initialSettings.embedding;
   const skipImages = initialSettings.retrieval.skipImages;
   const identity = createEmbeddingIdentity(embeddingConfig, skipImages);
-  ensureEmbeddingProvenanceSchema();
   const traceId = `reindex-${Date.now()}`;
   const tracer = isTracingEnabled() ? createTracer(traceId) : nullTracer;
   const rootSpan = tracer.startSpan("reindex", { kind: "chain", pid: PID.INGESTION, tid: 1 });

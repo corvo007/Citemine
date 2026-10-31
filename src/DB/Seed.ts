@@ -1,30 +1,22 @@
-import { z } from "zod";
 import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { settings, works, retrievalViews, libraries } from "@/DB/Schema";
 import { storedSettingsSchema } from "@/Types/Settings";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
-import {
-  QUERIES_DDL,
-  QUERIES_INDEXES,
-  addQueryColumns,
-  dropLibraryActiveFlag,
-  migrateNullableQueryLibrary,
-} from "@/DB/Migrations";
+import { SCHEMA_STATEMENTS } from "@/DB/SchemaSql";
 import { eq, count } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
 import { Index } from "@lancedb/lancedb";
-import { ensureEmbeddingProvenanceSchema } from "@/Services/Ingestion/EmbeddingProvenance";
 import { maintainWorksAtStartup } from "@/Services/Ingestion/WorkMaintenance";
 
 /**
  * Initialize database: create tables, seed settings, ensure cross-store consistency.
- * No migration logic — internal dev phase, delete DB to rebuild.
+ * No migrations until a release has other people's data (docs/plans/2026-10-31-schema-single-source.md):
+ * tables come from Schema.ts only, and a schema change reaches an existing database by `yarn db:push`.
  */
 export async function initializeDatabase(): Promise<void> {
   // 1. Create all tables from Drizzle schema (idempotent via IF NOT EXISTS)
   createTables();
-  ensureEmbeddingProvenanceSchema();
 
   // 2. FTS5 virtual table + sync triggers
   createFts5();
@@ -53,318 +45,7 @@ export async function initializeDatabase(): Promise<void> {
 // ─── Table creation ───
 
 function createTables(): void {
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS libraries (
-      id TEXT PRIMARY KEY,
-      display_name TEXT NOT NULL,
-      description TEXT,
-      created_at TEXT DEFAULT (datetime('now')),
-      last_accessed_at TEXT DEFAULT (datetime('now')),
-      zotero_sync_version INTEGER,
-      zotero_server_id TEXT
-    )
-  `);
-  const libraryColumns = new Set(
-    z
-      .array(z.object({ name: z.string() }))
-      .parse(sqlite.prepare("PRAGMA table_info(libraries)").all())
-      .map((c) => c.name),
-  );
-  const addedLibraryColumns: Array<[name: string, type: string]> = [
-    ["zotero_sync_version", "INTEGER"],
-    ["zotero_server_id", "TEXT"],
-    ["origin", "TEXT NOT NULL DEFAULT 'user'"],
-    ["zotero_collection_key", "TEXT"],
-    ["zotero_synced_at", "TEXT"],
-  ];
-  for (const [name, type] of addedLibraryColumns) {
-    if (!libraryColumns.has(name)) sqlite.exec(`ALTER TABLE libraries ADD COLUMN ${name} ${type}`);
-  }
-  // Libraries created before the origin column existed: Deep Research named every one "DR: <question>".
-  if (!libraryColumns.has("origin")) {
-    sqlite.exec("UPDATE libraries SET origin = 'deep_research' WHERE display_name LIKE 'DR: %'");
-  }
-  dropLibraryActiveFlag();
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS works (
-      id TEXT PRIMARY KEY,
-      file_location TEXT NOT NULL,
-      title TEXT,
-      doi TEXT,
-      authors TEXT,
-      year INTEGER,
-      journal TEXT,
-      citation_count INTEGER,
-      source_quality INTEGER,
-      is_retracted INTEGER DEFAULT 0,
-      pdf_url TEXT,
-      content_hash TEXT,
-      title_fingerprint TEXT,
-      source_mode TEXT NOT NULL,
-      embedding_status TEXT NOT NULL DEFAULT 'ready',
-      zotero_item_key TEXT,
-      abstract TEXT,
-      s2_id TEXT,
-      landing_page_url TEXT,
-      publisher_domain TEXT,
-      impact_factor REAL,
-      sci_quartile TEXT,
-      pmid TEXT,
-      pmcid TEXT,
-      arxiv_id TEXT,
-      volume TEXT,
-      issue TEXT,
-      pages TEXT,
-      paper_type TEXT,
-      is_open_access INTEGER DEFAULT 0,
-      language TEXT,
-      publisher TEXT,
-      primary_category TEXT,
-      fulltext_source TEXT,
-      acquisition_trace TEXT,
-      sources TEXT,
-      created_at TEXT DEFAULT (datetime('now'))
-    )
-  `);
-  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_doi ON works(doi)");
-  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_works_hash ON works(content_hash)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_year ON works(year)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_citations ON works(citation_count)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_zotero_key ON works(zotero_item_key)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_title_fp ON works(title_fingerprint)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_works_embed_status ON works(embedding_status)");
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS library_works (
-      library_id TEXT NOT NULL REFERENCES libraries(id) ON DELETE CASCADE,
-      work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
-      added_at TEXT DEFAULT (datetime('now')),
-      PRIMARY KEY (library_id, work_id)
-    )
-  `);
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_library_works_work ON library_works(work_id)");
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS evidence_objects (
-      id TEXT PRIMARY KEY,
-      work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
-      object_type TEXT NOT NULL,
-      page_num INTEGER,
-      source_page INTEGER,
-      caption TEXT,
-      semantic_summary TEXT,
-      raw_payload TEXT
-    )
-  `);
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_work ON evidence_objects(work_id)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_type ON evidence_objects(object_type)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_eo_work_page ON evidence_objects(work_id, page_num)");
-  try {
-    sqlite.exec("ALTER TABLE evidence_objects ADD COLUMN source_page INTEGER");
-  } catch {
-    /* already exists */
-  }
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS retrieval_views (
-      id TEXT PRIMARY KEY,
-      work_id TEXT NOT NULL,
-      object_id TEXT NOT NULL REFERENCES evidence_objects(id) ON DELETE CASCADE,
-      object_type TEXT,
-      view_type TEXT NOT NULL,
-      page_num INTEGER,
-      content TEXT NOT NULL,
-      metadata TEXT
-    )
-  `);
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_object ON retrieval_views(object_id)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_work ON retrieval_views(work_id)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_type ON retrieval_views(view_type)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_rv_work_page ON retrieval_views(work_id, page_num)");
-
-  sqlite.exec(QUERIES_DDL);
-  for (const statement of QUERIES_INDEXES) sqlite.exec(statement);
-  // Older databases: library_id NOT NULL, library_scope and title added later; the rebuild settles both.
-  migrateNullableQueryLibrary();
-  addQueryColumns();
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS query_filters (
-      query_id TEXT PRIMARY KEY REFERENCES queries(id) ON DELETE CASCADE,
-      min_year INTEGER,
-      max_year INTEGER,
-      min_citation_count INTEGER,
-      min_source_quality INTEGER,
-      min_impact_factor REAL,
-      max_sci_quartile TEXT,
-      exclude_warned INTEGER DEFAULT 0,
-      exclude_retracted INTEGER DEFAULT 0
-    )
-  `);
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS contexts (
-      query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
-      id TEXT NOT NULL,
-      work_id TEXT REFERENCES works(id) ON DELETE SET NULL,
-      summary TEXT NOT NULL,
-      score INTEGER NOT NULL,
-      source_text TEXT,
-      doc_title TEXT,
-      doc_authors TEXT,
-      doc_year INTEGER,
-      doc_journal TEXT,
-      doc_doi TEXT,
-      doc_citation TEXT,
-      doc_source_quality INTEGER,
-      doc_citation_count INTEGER,
-      doc_is_retracted INTEGER,
-      full_text_available INTEGER NOT NULL DEFAULT 1,
-      object_type TEXT,
-      page_num INTEGER,
-      rank INTEGER,
-      rrf_score REAL,
-      rerank_score REAL,
-      strategy TEXT,
-      extraction_issue TEXT,
-      section TEXT,
-      rationale TEXT,
-      PRIMARY KEY (query_id, id)
-    )
-  `);
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_contexts_query_rank ON contexts(query_id, rank)");
-  // Additive columns for existing DBs
-  const contextColumns = new Set(
-    z
-      .array(z.object({ name: z.string() }))
-      .parse(sqlite.prepare("PRAGMA table_info(contexts)").all())
-      .map((c) => c.name),
-  );
-  for (const col of [
-    "work_id TEXT",
-    "page_num INTEGER",
-    "rrf_score REAL",
-    "rerank_score REAL",
-    "strategy TEXT",
-    "extraction_issue TEXT",
-    "section TEXT",
-    "rationale TEXT",
-  ]) {
-    if (!contextColumns.has(col.split(" ")[0] ?? "")) sqlite.exec(`ALTER TABLE contexts ADD COLUMN ${col}`);
-  }
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS media (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
-      context_id TEXT NOT NULL,
-      media_index INTEGER NOT NULL,
-      media_type TEXT NOT NULL,
-      file_path TEXT,
-      table_markdown TEXT,
-      description TEXT,
-      page_num INTEGER
-    )
-  `);
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_media_query ON media(query_id, context_id)");
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS journal_quality_cache (
-      journal_name TEXT PRIMARY KEY,
-      quality_tier INTEGER NOT NULL,
-      impact_factor REAL,
-      sci_quartile TEXT,
-      sci_up_zone TEXT,
-      is_warned INTEGER DEFAULT 0,
-      source TEXT NOT NULL,
-      raw_data TEXT,
-      fetched_at TEXT DEFAULT (datetime('now'))
-    )
-  `);
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_jqc_tier ON journal_quality_cache(quality_tier)");
-  sqlite.exec(
-    "CREATE INDEX IF NOT EXISTS idx_jqc_journal_fetched ON journal_quality_cache(journal_name, fetched_at DESC)",
-  );
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS dr_events (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
-      seq INTEGER NOT NULL,
-      event_type TEXT NOT NULL,
-      data TEXT NOT NULL,
-      created_at TEXT DEFAULT (datetime('now'))
-    )
-  `);
-  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_dr_events_query_seq ON dr_events(query_id, seq)");
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS followups (
-      id TEXT PRIMARY KEY,
-      query_id TEXT NOT NULL REFERENCES queries(id) ON DELETE CASCADE,
-      seq INTEGER NOT NULL,
-      question TEXT NOT NULL,
-      quote TEXT,
-      answer TEXT NOT NULL DEFAULT '',
-      evidence TEXT NOT NULL DEFAULT '[]',
-      status TEXT NOT NULL DEFAULT 'running',
-      error TEXT,
-      created_at TEXT DEFAULT (datetime('now'))
-    )
-  `);
-  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_followups_query_seq ON followups(query_id, seq)");
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS paper_references (
-      id TEXT PRIMARY KEY,
-      work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,
-      ref_index INTEGER,
-      cited_doi TEXT,
-      cited_s2_id TEXT,
-      cited_title TEXT NOT NULL,
-      cited_authors TEXT,
-      cited_year INTEGER,
-      cited_journal TEXT,
-      source TEXT NOT NULL,
-      fetched_at TEXT DEFAULT (datetime('now'))
-    )
-  `);
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_refs_work ON paper_references(work_id)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_refs_cited_doi ON paper_references(cited_doi)");
-  sqlite.exec("CREATE INDEX IF NOT EXISTS idx_refs_cited_s2 ON paper_references(cited_s2_id)");
-
-  sqlite.exec(`
-    CREATE TABLE IF NOT EXISTS settings (
-      id INTEGER PRIMARY KEY DEFAULT 1,
-      payload TEXT NOT NULL DEFAULT '{}',
-      version INTEGER NOT NULL DEFAULT 0,
-      reindex_required INTEGER DEFAULT 0,
-      embedded_with_model TEXT,
-      embedded_with_dimensions INTEGER,
-      updated_at TEXT DEFAULT (datetime('now'))
-    )
-  `);
-
-  const settingsColumns = new Set(
-    z
-      .array(z.object({ name: z.string() }))
-      .parse(sqlite.prepare("PRAGMA table_info(settings)").all())
-      .map((c) => c.name),
-  );
-  const addedSettingsColumns: Array<[name: string, type: string]> = [
-    ["embedded_with_model", "TEXT"],
-    ["embedded_with_dimensions", "INTEGER"],
-    ["active_embedding_table", "TEXT DEFAULT 'embeddings'"],
-    ["reindex_checkpoint", "TEXT"],
-    ["applied_env", "TEXT"],
-  ];
-  for (const [name, type] of addedSettingsColumns) {
-    if (!settingsColumns.has(name)) sqlite.exec(`ALTER TABLE settings ADD COLUMN ${name} ${type}`);
-  }
-
-  // Drop legacy presets table if it exists (presets now live as files at ${DATA_DIR}/presets/)
-  sqlite.exec(`DROP TABLE IF EXISTS presets`);
+  for (const statement of SCHEMA_STATEMENTS) sqlite.exec(statement);
 }
 
 // ─── FTS5 ───
@@ -416,50 +97,9 @@ function seedSettings(): void {
       .run();
     log.info({ module: "DB" }, "Seeded settings from DEFAULT_STORED_SETTINGS");
   } else {
-    // Apply legacy migration (old llm.deepResearch.coordinator → llmRoleAssignments)
-    // Must run BEFORE schema parse — otherwise Zod strips the old `llm` key silently
-    const raw = JSON.parse(existing.payload) as Record<string, unknown>;
-    let migrated = false;
-    if (raw.llm != null && raw.llmRoleAssignments == null) {
-      const llm = raw.llm as Record<string, unknown>;
-      const providers = (raw.llmProviders ?? []) as Array<{ models: Array<{ id: string; model: string }> }>;
-      const findModelId = (role: unknown): string => {
-        const r = role as { model?: string } | undefined;
-        if (r?.model == null || r.model === "unconfigured") return "";
-        for (const p of providers) {
-          const m = p.models.find((m) => m.model === r.model);
-          if (m != null) return m.id;
-        }
-        return "";
-      };
-      const dr = (llm.deepResearch ?? {}) as Record<string, unknown>;
-      raw.llmRoleAssignments = {
-        defaultModelId: "",
-        planner: findModelId(llm.planner),
-        answer: findModelId(llm.answer),
-        summarizer: findModelId(llm.summarizer),
-        deepResearch: {
-          coordinator: findModelId(dr.coordinator),
-          researcher: findModelId(dr.researcher),
-          evaluator: findModelId(dr.evaluator),
-          writer: findModelId(dr.writer),
-        },
-      };
-      delete raw.llm;
-      migrated = true;
-      log.warn({ module: "DB" }, "Migrated legacy llm.deepResearch settings → llmRoleAssignments");
-    }
-
     // Validate existing payload — re-seed if corrupted
     try {
-      const parsed = storedSettingsSchema.parse(raw);
-      if (migrated) {
-        db.update(settings)
-          .set({ payload: JSON.stringify(parsed), updatedAt: new Date().toISOString() })
-          .where(eq(settings.id, 1))
-          .run();
-        log.info({ module: "DB" }, "Persisted legacy migration to DB");
-      }
+      storedSettingsSchema.parse(JSON.parse(existing.payload));
     } catch (err) {
       log.warn({ module: "DB" }, `Settings payload invalid, re-seeding: ${(err as Error).message}`);
       const fresh = storedSettingsSchema.parse(DEFAULT_STORED_SETTINGS);

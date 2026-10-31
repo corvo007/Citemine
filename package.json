@@ -37,12 +37,12 @@
     "lint:desktop": "eslint desktop/src/",
     "typecheck": "yarn typecheck:backend && yarn typecheck:frontend",
     "typecheck:frontend": "yarn --cwd frontend typecheck",
-    "typecheck:backend": "tsc --noEmit",
+    "typecheck:backend": "tsc --noEmit && node scripts/db-sql.mjs --check",
     "typecheck:desktop": "yarn --cwd desktop typecheck",
     "format": "prettier --write src/",
     "format:check": "prettier --check src/",
     "prepare": "git config core.hooksPath .githooks",
-    "db:generate": "drizzle-kit generate",
+    "db:sql": "node scripts/db-sql.mjs",
     "db:push": "drizzle-kit push"
   },
   "lint-staged": {

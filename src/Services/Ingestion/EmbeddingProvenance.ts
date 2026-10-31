@@ -11,23 +11,9 @@ import {
 } from "@/Lib/EmbeddingIdentity";
 import type { EmbeddingConfig } from "@/Types/Settings";
 
-/** Additive migration only; existing vectors deliberately receive no identity. */
-export function ensureEmbeddingProvenanceSchema(): void {
-  sqlite.exec(`CREATE TABLE IF NOT EXISTS embedding_provenance (
-    table_name TEXT PRIMARY KEY,
-    identity_json TEXT NOT NULL,
-    fingerprint TEXT NOT NULL,
-    completed_at TEXT NOT NULL
-  )`);
-}
-
 const provenanceRowSchema = z.object({ identity_json: z.string(), fingerprint: z.string() });
 
 export function readCompletedEmbeddingIdentity(tableName = getReadTableName()): EmbeddingIdentity | null {
-  const exists = sqlite
-    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'embedding_provenance'")
-    .get();
-  if (exists == null) return null; // Frozen legacy snapshots remain readable without migration.
   const raw = sqlite
     .prepare("SELECT identity_json, fingerprint FROM embedding_provenance WHERE table_name = ?")
     .get(tableName);
@@ -94,13 +80,6 @@ export async function assertEmbeddingWriteCompatible(
   const names = await lance.tableNames();
   const empty = !names.includes(tableName) || (await (await lance.openTable(tableName)).countRows()) === 0;
   if (!empty) throw new ConflictError(compatibility.reason);
-  const migrated = sqlite
-    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'embedding_provenance'")
-    .get();
-  if (migrated == null)
-    throw new ConflictError(
-      "Embedding provenance migration is required before writing vectors; initialize the database first.",
-    );
   return true;
 }
 

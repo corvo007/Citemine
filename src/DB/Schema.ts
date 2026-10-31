@@ -292,6 +292,16 @@ export const settings = sqliteTable("settings", {
 
 // Presets are stored as files at ${DATA_DIR}/presets/<name>.json — no DB table.
 
+// --- Embedding provenance: the embedding identity each completed vector table was built with ---
+
+export const embeddingProvenance = sqliteTable("embedding_provenance", {
+  /** The LanceDB table (embeddings / embeddings_shadow) */
+  tableName: text("table_name").primaryKey(),
+  identityJson: text("identity_json").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  completedAt: text("completed_at").notNull(),
+});
+
 // --- Paper References (lazy-loaded from S2 API or HTML scraping) ---
 
 export const paperReferences = sqliteTable(

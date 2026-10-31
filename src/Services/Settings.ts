@@ -36,9 +36,7 @@ const PRESET_DIR = join(DATA_DIR, "presets");
 // ─── Core CRUD ───
 
 export function getSettings(): RuntimeSettings {
-  const raw = readRawSettings();
-  applyLegacyMigration(raw);
-  const stored = storedSettingsSchema.parse(raw);
+  const stored = storedSettingsSchema.parse(readRawSettings());
   pruneStaleRoleAssignments(stored);
   const llm = resolveAllRoles(stored.llmRoleAssignments, stored.llmProviders);
   return { ...stored, llm };
@@ -50,38 +48,10 @@ export function openAlexApiKey(): string {
   return provider?.provider === "openalex" ? provider.apiKey : "";
 }
 
-function readRawSettings(): Record<string, unknown> {
+function readRawSettings(): unknown {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
-  return JSON.parse(row.payload) as Record<string, unknown>;
-}
-
-function applyLegacyMigration(raw: Record<string, unknown>): void {
-  if (raw.llmRoleAssignments != null || raw.llm == null) return;
-  const llm = raw.llm as Record<string, unknown>;
-  const providers = (raw.llmProviders ?? []) as Array<{ models: Array<{ id: string; model: string }> }>;
-  const findModelId = (role: unknown): string => {
-    const r = role as { model?: string } | undefined;
-    if (r?.model == null || r.model === "unconfigured") return "";
-    for (const p of providers) {
-      const m = p.models.find((m) => m.model === r.model);
-      if (m != null) return m.id;
-    }
-    return "";
-  };
-  const dr = (llm.deepResearch ?? {}) as Record<string, unknown>;
-  raw.llmRoleAssignments = {
-    planner: findModelId(llm.planner),
-    answer: findModelId(llm.answer),
-    summarizer: findModelId(llm.summarizer),
-    deepResearch: {
-      coordinator: findModelId(dr.coordinator),
-      researcher: findModelId(dr.researcher),
-      evaluator: findModelId(dr.evaluator),
-      writer: findModelId(dr.writer),
-    },
-  };
-  delete raw.llm;
+  return JSON.parse(row.payload);
 }
 
 function pruneStaleRoleAssignments(stored: StoredSettings): void {
@@ -130,7 +100,7 @@ function pruneStaleRoleAssignments(stored: StoredSettings): void {
   }
 }
 
-/** Unknown legacy provenance is incompatible even when the model name/dimensions match. */
+/** An index with no recorded embedding identity counts as needing a reindex. */
 export function isReindexRequired(): boolean {
   const row = db.select({ r: settings.reindexRequired }).from(settings).where(eq(settings.id, 1)).get();
   const current = getSettings();
@@ -140,10 +110,8 @@ export function isReindexRequired(): boolean {
 function getStoredWithVersion(): { stored: StoredSettings; version: number } {
   const row = db.select().from(settings).where(eq(settings.id, 1)).get();
   if (row == null) throw new InternalError("Settings not initialized — run seed first");
-  const raw = JSON.parse(row.payload) as Record<string, unknown>;
-  applyLegacyMigration(raw);
   return {
-    stored: storedSettingsSchema.parse(raw),
+    stored: storedSettingsSchema.parse(JSON.parse(row.payload)),
     version: row.version,
   };
 }
