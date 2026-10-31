@@ -298,6 +298,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 - **复用规则**（`Lib/Version.ts` `planDaemonReuse`，`DaemonClient.connectDaemon`）：双方都是发布版且身份不同 → `POST /shutdown/idle`，等健康检查失败且端口文件删除（数据库已关闭）后再拉起自带版本；有任务时 409，报错让用户先结束任务。任一方是开发版 → 只在版本相同时复用，从不停止开发版守护进程（原行为）。10-31 之前的守护进程没有 `build` 字段 → 发布版客户端既不复用也不停止，报错提示 `citemine stop`；这是从 10-28 版本升级时的一次性手动步骤。
 - **更旧的守护进程**：10-27 之前的 `/health` 只返回 `{status:"ok"}`，原先报"没有 CiteMine 身份"会误导用户；现在说明它很可能是旧版 CiteMine，并给出 `citemine stop`、`curl -X POST …/shutdown` 或结束进程三种停止方式。
 - `serve --daemon --json` 输出增加 `build` 与 `started`（本次调用是否拉起了守护进程）。
+- 11-01（验收 #31）：输出再加 `frontend`（取自 `/health`，守护进程是否托管界面）。同版本、同数据目录的 tsx 开发版守护进程会被复用，但它不托管界面，窗口只显示 `{"error":"Route not found"}`；现在壳在 `frontend: false` 时弹窗说明原因与停止方法后退出，不停止、不替换该守护进程（它可能有任务在跑）。
 - 未做：Windows 上运行中的 `citemine.exe` 被锁定，阶段 3 自动更新安装前需要先让旧守护进程退出，届时一起处理。
 
 ### 8.2 窗口在后端退出后自动恢复

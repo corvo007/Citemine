@@ -148,7 +148,7 @@ program
 
       if (opts.daemon === true) {
         const build = await citemineBuildId();
-        const { port, started } = await connectDaemon(
+        const { port, started, frontend } = await connectDaemon(
           {
             ...(opts.port != null ? { port: Number(opts.port) } : {}),
             ...(opts.json === true ? { expected: { version: CITEMINE_VERSION, build } } : {}),
@@ -163,7 +163,7 @@ program
         });
         out(
           opts.json === true
-            ? JSON.stringify({ port, version: CITEMINE_VERSION, build, started, dataDir: resolveDataDir() })
+            ? JSON.stringify({ port, version: CITEMINE_VERSION, build, started, frontend, dataDir: resolveDataDir() })
             : `Daemon running on port ${port}`,
         );
       } else {

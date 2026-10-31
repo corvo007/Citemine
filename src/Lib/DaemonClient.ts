@@ -92,15 +92,16 @@ export async function ensureDaemon(
 }
 
 /**
- * ensureDaemon, also reporting whether this call started the daemon. With `expected`, a release
- * daemon of another build is stopped once idle (`/shutdown/idle`) and replaced; development daemons
- * are only reused on an equal version (planDaemonReuse).
+ * ensureDaemon, also reporting whether this call started the daemon and whether the daemon serves
+ * the web pages (a reused development daemon does not). With `expected`, a release daemon of
+ * another build is stopped once idle (`/shutdown/idle`) and replaced; development daemons are only
+ * reused on an equal version (planDaemonReuse), never stopped.
  */
 export async function connectDaemon(
   opts?: { port?: number; expected?: DaemonIdentity },
   trace?: boolean,
   debug?: boolean,
-): Promise<{ port: number; started: boolean }> {
+): Promise<{ port: number; started: boolean; frontend: boolean }> {
   const port = opts?.port ?? resolvePort();
   const url = `http://127.0.0.1:${port}`;
   const expected = opts?.expected;
@@ -114,7 +115,7 @@ export async function connectDaemon(
       );
     }
     const plan = expected == null ? "reuse" : planDaemonReuse(health, expected);
-    if (expected == null || plan === "reuse") return { port, started: false };
+    if (expected == null || plan === "reuse") return { port, started: false, frontend: health.frontend === true };
     const mismatch = `CiteMine at ${url} runs ${formatIdentity(health)}; this client needs ${formatIdentity(expected)}.`;
     if (plan === "refuse") {
       throw new Error(
@@ -178,7 +179,7 @@ export async function connectDaemon(
         throw new Error(`Started daemon ${formatIdentity(ready)} does not match ${formatIdentity(expected)}`);
       }
       process.stderr.write("Daemon ready.\n");
-      return { port, started: true };
+      return { port, started: true, frontend: ready.frontend === true };
     }
   }
 

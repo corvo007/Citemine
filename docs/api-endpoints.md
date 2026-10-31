@@ -60,7 +60,7 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 ## 守护进程
 
 ```
-GET  /health          → { status, service: "citemine", version, build, dataDir }；build 为 SEA 可执行文件哈希，开发构建为 null
+GET  /health          → { status, service: "citemine", version, build, dataDir, frontend }；build 为 SEA 可执行文件哈希，开发构建为 null；frontend 为是否托管界面（tsx 开发版为 false，界面由 Vite 提供）
 POST /shutdown        → 优雅关闭（CLI `citemine stop`）
 POST /shutdown/idle   → 仅在没有运行中任务时关闭，否则 409；发行版客户端替换旧发行版守护进程时使用（`Lib/DaemonClient.ts`）
 ```

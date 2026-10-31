@@ -32,7 +32,7 @@ import { requestLoggerMiddleware } from "@/Lib/RequestLogger";
 import { formatZodError } from "@/Lib/Validator";
 import { log } from "@/Lib/Logger";
 import { localServerSecurity, isAllowedOrigin, isConnectorOrigin } from "@/Lib/LocalServerSecurity";
-import { frontendMiddleware } from "@/Lib/Frontend";
+import { frontendMiddleware, frontendRoot } from "@/Lib/Frontend";
 import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { resolveDataDir } from "@/Lib/Paths";
@@ -43,6 +43,8 @@ type Variables = {
 };
 
 const app = new Hono<{ Variables: Variables }>();
+/** The pages this daemon serves (null in development, where Vite serves them); /health reports it. */
+const frontend = frontendRoot();
 
 // Request logging middleware
 app.use("*", requestLoggerMiddleware);
@@ -159,7 +161,7 @@ app.get(
   describeRoute({
     tags: ["System"],
     summary: "健康检查",
-    responses: { 200: { description: '{ status: "ok", service: "citemine", version, build, dataDir }' } },
+    responses: { 200: { description: '{ status: "ok", service: "citemine", version, build, dataDir, frontend }' } },
   }),
   async (c) =>
     c.json({
@@ -168,6 +170,7 @@ app.get(
       version: CITEMINE_VERSION,
       build: await citemineBuildId(),
       dataDir: resolveDataDir(),
+      frontend: frontend != null,
     }),
 );
 
@@ -221,7 +224,7 @@ app.get("/api/ui", swaggerUI({ url: "/api/doc" }));
 
 // ─── 404 Handler (catch-all for unmatched routes) ───
 
-app.use("*", frontendMiddleware());
+app.use("*", frontendMiddleware(frontend));
 
 app.notFound((c) => {
   const requestId = c.get("requestId") as string | undefined;

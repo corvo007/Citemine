@@ -4,10 +4,18 @@ import type { MiddlewareHandler } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { resolveResource } from "@/Lib/Paths";
 
-/** One frontend build shared by the portable bundle, SEA and Docker. */
-export function frontendMiddleware(): MiddlewareHandler {
+/**
+ * The frontend build this process serves, or null: a development daemon (tsx) has none, Vite serves
+ * the pages. /health reports which, so the desktop shell does not open a window on a daemon without pages.
+ */
+export function frontendRoot(): string | null {
   const root = resolveResource("frontend");
-  if (!existsSync(join(root, "index.html"))) return async (_c, next) => next();
+  return existsSync(join(root, "index.html")) ? root : null;
+}
+
+/** One frontend build shared by the portable bundle, SEA and Docker. */
+export function frontendMiddleware(root: string | null): MiddlewareHandler {
+  if (root == null) return async (_c, next) => next();
   const files = serveStatic({ root });
   const index = serveStatic({ path: join(root, "index.html") });
   return async (c, next) => {
