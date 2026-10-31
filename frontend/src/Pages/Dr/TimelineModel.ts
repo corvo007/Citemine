@@ -14,8 +14,18 @@ export type TimelineBlock =
 
 export type AgentStep =
   | { kind: "note"; key: string; note: DrAgentNote }
-  /** `progress` holds coded lines, worded when shown; runs before 2026-10-27 recorded plain text. */
-  | { kind: "tool"; key: string; tool: string; detail: string | null; progress: Array<ProgressLine | string> }
+  /**
+   * `progress` holds coded lines, worded when shown; runs before 2026-10-27 recorded plain text.
+   * `callId` names the call its progress reports on; runs before 2026-11-01 name none.
+   */
+  | {
+      kind: "tool";
+      key: string;
+      tool: string;
+      callId: string | null;
+      detail: string | null;
+      progress: Array<ProgressLine | string>;
+    }
   | { kind: "todo"; key: string; data: Record<string, unknown> }
   | { kind: "draft"; key: string; title: string; text: string };
 
@@ -189,6 +199,7 @@ function applyAgentEvent(
   const tool = typeof data.tool === "string" ? data.tool : "tool";
   if (tool === "manage_todo") return;
   const detail = typeof data.detail === "string" ? data.detail : null;
+  const callId = typeof data.callId === "string" ? data.callId : null;
   // ingest_papers reports progress ("Ingested 3/10") as further events under the same tool name, as a
   // coded line in `progress`. Runs before 2026-10-27 put it in `detail` beside the calls' JSON
   // arguments, so there the only tell is that it is not JSON.
@@ -196,12 +207,17 @@ function applyAgentEvent(
   const progress =
     line.success ? line.data : tool === "ingest_papers" && detail != null && !detail.trimStart().startsWith("{") ? detail : null;
   if (progress != null) {
-    const last = run.steps.at(-1);
-    if (last?.kind === "tool" && last.tool === tool) last.progress.push(progress);
-    else run.steps.push({ kind: "tool", key, tool, detail: null, progress: [progress] });
+    // A step's calls, and a batch_execute's, run together, so the call reporting is not always the
+    // latest step: it is the one its callId names (the latest such, as providers may reuse ids from
+    // step to step), or in runs that name no call the latest call of that tool.
+    const owner = run.steps.findLast(
+      (step) => step.kind === "tool" && step.tool === tool && (callId == null || step.callId === callId),
+    );
+    if (owner?.kind === "tool") owner.progress.push(progress);
+    else run.steps.push({ kind: "tool", key, tool, callId, detail: null, progress: [progress] });
     return;
   }
-  run.steps.push({ kind: "tool", key, tool, detail, progress: [] });
+  run.steps.push({ kind: "tool", key, tool, callId, detail, progress: [] });
 }
 
 function runsOf(blocks: TimelineBlock[]): AgentRun[] {

@@ -376,7 +376,8 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
   }
 
   const emit = ctx.emitDrEvent ?? ctx.write;
-  emit("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, detail: call.arguments });
+  // `callId` ties a call's later progress to it: calls in one step or one batch_execute run together.
+  emit("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, callId: call.id, detail: call.arguments });
 
   const args: unknown = sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments)));
 
@@ -405,7 +406,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "ingest_papers": {
       const params = parseLlmArgs(ingestPapersParamsSchema, args);
-      const result = await executeIngestPapers(params, ctx);
+      const result = await executeIngestPapers(params, ctx, call.id);
       ctx.searchLibraryCache.clear();
       return { result, isTerminal: false };
     }
@@ -745,6 +746,8 @@ async function executeSearchOnline(
 async function executeIngestPapers(
   params: z.infer<typeof ingestPapersParamsSchema>,
   ctx: ToolContext,
+  /** The call this ingest runs for: its progress lines name it. */
+  callId: string,
 ): Promise<string> {
   checkHealth("embedding");
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
@@ -768,7 +771,12 @@ async function executeIngestPapers(
     home,
     // Progress goes in `progress`, never `detail`: `detail` is a tool call's JSON arguments.
     (line) =>
-      (ctx.emitDrEvent ?? ctx.write)("dr_agent_tool", { agentId: ctx.agentId, tool: "ingest_papers", progress: line }),
+      (ctx.emitDrEvent ?? ctx.write)("dr_agent_tool", {
+        agentId: ctx.agentId,
+        tool: "ingest_papers",
+        callId,
+        progress: line,
+      }),
     ctx.signal,
     ctx.tracer,
   );
