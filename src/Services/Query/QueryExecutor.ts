@@ -357,12 +357,15 @@ export async function executeQuery(
         ctx.stopTimer("online_search");
         progress.timings = ctx.getTimings();
 
-        // Re-retrieve only newly ingested papers (avoid re-searching entire library)
-        ctx.progress.stage("retrieval", "progress", {
+        // Re-retrieve only newly ingested papers (avoid re-searching entire library). Online mode
+        // shows it as its own step after the online one; hybrid ran its local step before going
+        // online, so there it ends the online step instead of sending the progress back a step.
+        const newPapersStage = searchMode === "hybrid" ? "online_search" : "retrieval";
+        ctx.progress.stage(newPapersStage, "progress", {
           code: "new_papers_search",
           message: "Searching newly ingested papers",
         });
-        progress.step = "retrieval";
+        progress.step = newPapersStage;
         ctx.startTimer("retrieval_expanded");
         const expandedCandidates = await localRetrieval(plan, {
           filters: mergedFilters,

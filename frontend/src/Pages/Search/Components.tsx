@@ -20,7 +20,10 @@ export function modeLabelKey(mode: QuickSearchMode): string {
   return `search.mode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`;
 }
 
-/** `key` matches the backend status step; `labelKey` resolves a short mode-specific label. */
+/**
+ * `key` matches the backend status step, in the order the backend runs them (QueryExecutor);
+ * `labelKey` resolves a short mode-specific label. Hybrid searches the library before going online.
+ */
 export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: string }>> = {
   local: [
     { key: "planning", labelKey: "searchStep.planning" },
@@ -31,8 +34,8 @@ export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: strin
   ],
   hybrid: [
     { key: "planning", labelKey: "searchStep.planning" },
-    { key: "online_search", labelKey: "searchStep.online" },
     { key: "retrieval", labelKey: "searchStep.local" },
+    { key: "online_search", labelKey: "searchStep.online" },
     { key: "reranking", labelKey: "searchStep.reranking" },
     { key: "evidence", labelKey: "searchStep.evidence" },
     { key: "answering", labelKey: "searchStep.answering" },
