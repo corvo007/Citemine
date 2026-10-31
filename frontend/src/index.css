@@ -125,6 +125,28 @@ body {
   background: var(--accent-soft);
 }
 
+/* Page find (features/find): every match, and the current one above it. */
+::highlight(find-match) {
+  background-color: var(--warn-soft);
+  color: inherit;
+}
+::highlight(find-current) {
+  background-color: var(--warn);
+  color: var(--paper);
+}
+/* The text holding the current match drops its line clamp and height cap while it is shown. */
+[data-find-open],
+[data-find-open] * {
+  -webkit-line-clamp: unset !important;
+  max-height: none !important;
+  mask-image: none !important;
+}
+[data-find-open].truncate,
+[data-find-open] .truncate {
+  overflow: visible !important;
+  white-space: normal !important;
+}
+
 /* Long-form prose (answers, reports): token-driven typography colors, serif headings. */
 .prose-doc {
   --tw-prose-body: var(--ink-2);

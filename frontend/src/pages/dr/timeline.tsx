@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { AlertCircle } from "lucide-react";
@@ -7,9 +7,11 @@ import { cn } from "@/components/ui";
 import { DatabaseRecordView } from "@/components/DatabaseRecordView";
 import { asRecord } from "@/lib/records";
 import { messageText } from "@/lib/i18n/message";
-import { AgentCard, ClampedText } from "./agent-card";
+import { useFindReveal, useFindSurface, type FindSegment } from "@/features/find/context";
+import { blocks as textBlocks } from "@/features/find/match";
+import { AgentCard, ClampedText, agentFindSegments } from "./agent-card";
 import { EvaluationDetails } from "./evaluation-details";
-import { buildTimeline, readConflicts } from "./timeline-model";
+import { buildTimeline, readConflicts, type TimelineBlock } from "./timeline-model";
 
 export function Checkpoint({
   interaction,
@@ -75,8 +77,13 @@ export function RunTimeline({
 }) {
   const { t } = useTranslation();
   const blocks = useMemo(() => buildTimeline(timeline, notes), [timeline, notes]);
+  const root = useRef<HTMLDivElement>(null);
+  useFindSurface(
+    { id: "dr-timeline", order: 0, root, segments: () => blocks.flatMap((block) => timelineFindSegments(block, t)) },
+    [blocks, t],
+  );
   return (
-    <>
+    <div ref={root}>
       {unattributedNotes > 0 && (
         <p className="mb-4 rounded-md border border-line bg-surface-2 px-3 py-2 text-xs leading-relaxed text-muted">
           {t("drTimeline.unattributed", { count: unattributedNotes })}
@@ -86,11 +93,42 @@ export function RunTimeline({
         if (block.kind === "stage") {
           return <StageDivider key={block.key} phase={block.phase} data={block.data} round={block.round} />;
         }
-        if (block.kind === "milestone") return <Milestone key={block.key} event={block.event} />;
+        if (block.kind === "milestone") return <Milestone key={block.key} blockKey={block.key} event={block.event} />;
         return <AgentCard key={block.key} run={block.run} finished={finished} />;
       })}
-    </>
+    </div>
   );
+}
+
+/** What page find searches in a timeline block: an agent run's steps, a milestone's title and readable body. */
+function timelineFindSegments(block: TimelineBlock, t: TFunction): FindSegment[] {
+  if (block.kind === "agent") return agentFindSegments(block.run, t);
+  if (block.kind === "stage") return [];
+  const title: FindSegment = { key: `${block.key}/title`, text: describeMilestone(block.event, t).title, path: [] };
+  const body = milestoneBodyText(block.event);
+  return body == null ? [title] : [title, { key: `${block.key}/body`, text: body, path: [block.key] }];
+}
+
+/** The text a milestone's body shows, for the bodies that are prose; records (JSON) are not searched. */
+function milestoneBodyText(event: DrTimelineEvent): string | null {
+  const data = event.data;
+  if (event.type === "dr_decomposed") {
+    return textBlocks(...listOf(data.subQuestions).filter((item): item is string => typeof item === "string"));
+  }
+  if (event.type === "dr_ask_user") return String(data.question ?? "");
+  if (event.type === "dr_writing_outline") {
+    return textBlocks(
+      ...listOf(data.sections).flatMap((item) => {
+        const section = asRecord(item);
+        return [String(section.title ?? ""), String(section.direction ?? "")];
+      }),
+    );
+  }
+  const phaseText =
+    event.type === "dr_progress" &&
+    (data.phase === "writing_abstract_done" || data.phase === "writing_availability_done") &&
+    typeof data.text === "string";
+  return phaseText ? String(data.text) : null;
 }
 
 function StageDivider({ phase, data, round }: { phase: string; data: Record<string, unknown>; round: number | null }) {
@@ -126,21 +164,33 @@ const DOT: Record<Tone, string> = {
   struct: "bg-struct",
 };
 
-function Milestone({ event }: { event: DrTimelineEvent }) {
+function Milestone({ blockKey, event }: { blockKey: string; event: DrTimelineEvent }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  useFindReveal(
+    (target) => target.path[0] === blockKey,
+    () => setOpen(true),
+  );
   const { title, tone, body } = describeMilestone(event, t);
   return (
     <div className="mb-2 flex gap-2.5 px-1 py-1">
       <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", DOT[tone])} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         {body == null ? (
-          <p className="break-words text-sm text-ink">{title}</p>
+          <p data-find-key={`${blockKey}/title`} className="break-words text-sm text-ink">
+            {title}
+          </p>
         ) : (
-          <details onToggle={(toggle) => setOpen(toggle.currentTarget.open)}>
-            <summary className="cursor-pointer break-words text-sm text-ink">{title}</summary>
+          <details open={open} onToggle={(toggle) => setOpen(toggle.currentTarget.open)}>
+            <summary data-find-key={`${blockKey}/title`} className="cursor-pointer break-words text-sm text-ink">
+              {title}
+            </summary>
             {/* Mounted only while open: a body may look papers up, and a closed one costs nothing. */}
-            {open && <div className="mt-1.5 text-xs">{body}</div>}
+            {open && (
+              <div data-find-key={`${blockKey}/body`} className="mt-1.5 text-xs">
+                {body}
+              </div>
+            )}
           </details>
         )}
       </div>
@@ -276,7 +326,8 @@ function describePhase(
       body: null,
     };
   }
-  if (data.phase === "writing_abstract_restored") return { title: t("drTimeline.abstractRestored"), tone: "neutral", body: null };
+  if (data.phase === "writing_abstract_restored")
+    return { title: t("drTimeline.abstractRestored"), tone: "neutral", body: null };
   if (data.phase === "writing_availability_done")
     return { title: t("drTimeline.availabilityDone"), tone: "ok", body: text };
   if (data.phase === "revision_dispositions") {

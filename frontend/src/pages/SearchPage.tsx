@@ -7,6 +7,7 @@ import { isDemoMode } from "@/lib/demo";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/lib/sse/stream";
 import { useRunRecovery } from "@/lib/sse/useRunRecovery";
 import { useRunStream } from "@/lib/sse/useRunStream";
+import { useFindSurface } from "@/features/find/context";
 import { progressDetailMessage, statusDetailMessage } from "@/lib/progress";
 import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
@@ -79,6 +80,7 @@ export function SearchPage() {
   const [quote, setQuote] = useState<string | null>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
   const articleRef = useRef<HTMLElement>(null);
+  useFindSurface({ id: "search-answer", order: 0, root: articleRef });
   // Follow-ups cite the run's evidence and the passages they found, numbered after it.
   const pageEvidence = useMemo(() => [...evidence, ...followUps.evidence], [evidence, followUps.evidence]);
   const evidenceById = useMemo(() => new Map(pageEvidence.map((item) => [item.contextId, item])), [pageEvidence]);

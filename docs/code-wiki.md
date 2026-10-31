@@ -223,6 +223,7 @@ Orchestrator.deepResearchExecute
 | 前端文案 / 颜色 | `frontend/src/lib/i18n/`（`resources.ts` 总表，`dr.ts` / `settings.ts` / `drTimeline.ts` / `drNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
 | 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
 | 数据目录 / 版本 / 空闲退出 | `Lib/Paths.ts`、`Lib/Version.ts`、`Lib/IdleClock.ts`；构建标记在 `src/Build.d.ts` |
+| 页内查找（⌘F，含虚拟列表与折叠内容） | `frontend/src/features/find/`；页面用 `useFindSurface` 登记区域、`useFindReveal` 响应跳转，见 `docs/plans/2026-10-31-in-page-find.md` |
 | 运行页的 SSE 跟随、重连、取消 | `frontend/src/lib/sse/useRunStream.ts`、`useRunRecovery.ts`；快照回放在 `stores/*Store.ts` 的 `applyReplay` |
 | 桌面壳 / Docker | `desktop/src/`（`main.ts`、`backend.ts`、`navigation.ts`）/ `Dockerfile`、`compose.yaml`、`scripts/smoke-docker.mjs` |
 

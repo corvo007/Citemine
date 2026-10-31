@@ -7,6 +7,8 @@ import { useCopy } from "@/features/export/CopyButton";
 import { Badge, EmptyState, Kbd, cn } from "@/components/ui";
 import { authorYearLine, paperChipLabel, previewText } from "@/lib/paperLabel";
 import type { EvidenceEvent } from "@/stores/queryStore";
+import type { FindSegment } from "@/features/find/context";
+import type { TFunction } from "i18next";
 import type { SearchMode } from "@/types/api";
 
 export type QuickSearchMode = Exclude<SearchMode, "deep_research">;
@@ -92,6 +94,24 @@ export function Stepper({
   );
 }
 
+/** What page find searches in an evidence card, under the keys the card renders them with. */
+export function evidenceFindSegments(item: EvidenceEvent, t: TFunction): FindSegment[] {
+  const at = (part: string, text: string): FindSegment => ({
+    key: `${item.contextId}/${part}`,
+    text,
+    path: [item.contextId],
+  });
+  return [
+    ...(item.preliminary !== true && item.section != null ? [at("section", item.section)] : []),
+    at("title", item.docTitle ?? t("search.untitled")),
+    at(
+      "meta",
+      `${authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} · ${item.docJournal ?? t("search.journalUnknown")}`,
+    ),
+    at("preview", previewText(item.summary, item.objectType)),
+  ];
+}
+
 export function EvidenceCard({
   item,
   highlighted,
@@ -136,19 +156,26 @@ export function EvidenceCard({
             {t("search.preliminary")}
           </Badge>
         ) : item.section != null ? (
-          <span className="ml-auto min-w-0 max-w-[30%] truncate text-[10px] text-faint" title={item.section}>
+          <span
+            data-find-key={`${item.contextId}/section`}
+            className="ml-auto min-w-0 max-w-[30%] truncate text-[10px] text-faint"
+            title={item.section}
+          >
             {item.section}
           </span>
         ) : null}
       </div>
-      <div className="mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-snug text-ink">
+      <div
+        data-find-key={`${item.contextId}/title`}
+        className="mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-snug text-ink"
+      >
         {item.docTitle ?? t("search.untitled")}
       </div>
-      <div className="mt-0.5 truncate text-[11px] text-muted">
+      <div data-find-key={`${item.contextId}/meta`} className="mt-0.5 truncate text-[11px] text-muted">
         {authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} ·{" "}
         {item.docJournal ?? t("search.journalUnknown")}
       </div>
-      <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-2">
+      <p data-find-key={`${item.contextId}/preview`} className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-2">
         {previewText(item.summary, item.objectType)}
       </p>
       <div className="mt-2 flex items-center gap-3 text-[11px] text-faint">
@@ -217,12 +244,7 @@ export function EvidenceSkeleton() {
   );
 }
 
-const SAMPLE_QUESTION_KEYS = [
-  "search.sampleBtk",
-  "search.sampleProtac",
-  "search.sampleMrna",
-  "search.sampleGlp1",
-];
+const SAMPLE_QUESTION_KEYS = ["search.sampleBtk", "search.sampleProtac", "search.sampleMrna", "search.sampleGlp1"];
 
 export function IdleState({ setQuestion }: { setQuestion: (question: string) => void }) {
   const { t } = useTranslation();

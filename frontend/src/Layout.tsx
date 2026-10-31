@@ -29,6 +29,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import type { RecentQuery } from "@/types/api";
 import { LogoMark, Wordmark } from "@/components/Brand";
 import { IconButton, cn } from "@/components/ui";
+import { FindProvider } from "@/features/find/FindProvider";
 
 export interface DrawerState {
   open: boolean;
@@ -286,9 +287,11 @@ export function Layout() {
             )}
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <Outlet context={{ setDrawer }} />
-        </div>
+        <FindProvider>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <Outlet context={{ setDrawer }} />
+          </div>
+        </FindProvider>
         {drawer.open && (
           <>
             <button

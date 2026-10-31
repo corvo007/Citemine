@@ -39,6 +39,7 @@ import {
   readFdaLabelReferences,
   readFdaSafetyReferences,
 } from "./reference-cards";
+import { useFindSurface } from "@/features/find/context";
 
 /**
  * The finished report under its title, with copy and Word export beside the title and the outline
@@ -70,6 +71,8 @@ export function ReportView({
   followUpBusy: boolean;
 }) {
   const { t } = useTranslation();
+  // Page find searches the report as rendered: nothing in it is virtualized or folded.
+  useFindSurface({ id: "dr-report", order: 0, root: scrollRef });
   const report = useMemo(() => withoutReferenceQuartiles(rawReport), [rawReport]);
   const reportTitle = title ?? titleFromQuestion(question);
   // The copy is what the page shows: the title, then the report with its references.

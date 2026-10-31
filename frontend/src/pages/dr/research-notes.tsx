@@ -1,11 +1,14 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Virtuoso, type ScrollSeekPlaceholderProps } from "react-virtuoso";
+import { Virtuoso, type ScrollSeekPlaceholderProps, type VirtuosoHandle } from "react-virtuoso";
 import type { TFunction } from "i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Markdown, type NoteSources } from "@/components/Markdown";
 import { Badge, cn } from "@/components/ui";
+import { useFindReveal, useFindSurface } from "@/features/find/context";
+import { markdownPlainText } from "@/features/find/match";
+import { scrollRowIntoView } from "@/features/find/virtual";
 import type { DrawerState } from "@/Layout";
 import type { DrAgentNote, DrTimelineEvent } from "@/stores/drStore";
 import { NoteSourcePanel } from "./note-source-panel";
@@ -61,6 +64,30 @@ export function ResearchNotesView({
     () => researchNotes.map((note) => ({ ...note, text: bracketKnownIds(note.text, sources.known) })),
     [researchNotes, sources.known],
   );
+  // Page find searches every note, rendered or not, and opens the one holding its current match.
+  const root = useRef<HTMLDivElement>(null);
+  const list = useRef<VirtuosoHandle>(null);
+  useFindSurface(
+    {
+      id: "dr-notes",
+      order: 0,
+      root,
+      segments: () =>
+        preparedNotes.flatMap((note) => [
+          { key: `${note.key}/title`, text: noteTitle(note, t), path: [note.key] },
+          { key: `${note.key}/text`, text: markdownPlainText(note.text), path: [note.key] },
+        ]),
+    },
+    [preparedNotes, t],
+  );
+  useFindReveal(
+    (target) => preparedNotes.some((note) => note.key === target.path[0]),
+    (target) => {
+      const index = preparedNotes.findIndex((note) => note.key === target.path[0]);
+      setExpanded((current) => new Set(current).add(target.path[0] ?? ""));
+      scrollRowIntoView(list, index);
+    },
+  );
   if (researchNotes.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
@@ -69,22 +96,25 @@ export function ResearchNotesView({
     );
   }
   return (
-    <Virtuoso
-      className="h-full"
-      data={preparedNotes}
-      context={preparedNotes}
-      increaseViewportBy={360}
-      minOverscanItemCount={1}
-      skipAnimationFrameInResizeObserver
-      scrollSeekConfiguration={NOTE_SCROLL_SEEK}
-      computeItemKey={(_, note) => note.key}
-      components={NOTE_COMPONENTS}
-      itemContent={(_, { key, ...note }) => (
-        <div className="mx-auto max-w-4xl px-4 pb-3 sm:px-6">
-          <NoteCard {...note} noteKey={key} sources={sources.chips} full={expanded.has(key)} onToggle={toggle} />
-        </div>
-      )}
-    />
+    <div ref={root} className="h-full">
+      <Virtuoso
+        ref={list}
+        className="h-full"
+        data={preparedNotes}
+        context={preparedNotes}
+        increaseViewportBy={360}
+        minOverscanItemCount={1}
+        skipAnimationFrameInResizeObserver
+        scrollSeekConfiguration={NOTE_SCROLL_SEEK}
+        computeItemKey={(_, note) => note.key}
+        components={NOTE_COMPONENTS}
+        itemContent={(_, { key, ...note }) => (
+          <div className="mx-auto max-w-4xl px-4 pb-3 sm:px-6">
+            <NoteCard {...note} noteKey={key} sources={sources.chips} full={expanded.has(key)} onToggle={toggle} />
+          </div>
+        )}
+      />
+    </div>
   );
 }
 
@@ -168,23 +198,30 @@ const NoteCard = memo(function NoteCard({
         <Badge tone="struct" className="mt-0.5 shrink-0">
           {t(ROLE_LABEL[role])}
         </Badge>
-        <h3 className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-ink">{title}</h3>
+        <h3
+          data-find-key={`${noteKey}/title`}
+          className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-ink"
+        >
+          {title}
+        </h3>
         <span className="shrink-0 pt-0.5 font-mono text-[10px] text-faint">
           {t("drNotes.length", { count: text.length })}
         </span>
       </header>
-      <CollapsedMarkdown text={text} sources={sources} full={full} onToggle={toggle} />
+      <CollapsedMarkdown findKey={`${noteKey}/text`} text={text} sources={sources} full={full} onToggle={toggle} />
     </article>
   );
 });
 
 /** A long note shows its opening until opened; whether it overflows depends on its laid-out height. */
 function CollapsedMarkdown({
+  findKey,
   text,
   sources,
   full,
   onToggle,
 }: {
+  findKey: string;
   text: string;
   sources: NoteSources;
   full: boolean;
@@ -206,6 +243,7 @@ function CollapsedMarkdown({
     <div>
       <div
         ref={ref}
+        data-find-key={findKey}
         className={cn(
           !full && "max-h-48 overflow-hidden",
           !full && clipped && "[mask-image:linear-gradient(to_bottom,black_70%,transparent)]",

@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Virtuoso } from "react-virtuoso";
+import type { TFunction } from "i18next";
+import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { Check, ChevronDown, ChevronRight, ListTodo, Plus, SkipForward } from "lucide-react";
 import { Badge, cn } from "@/components/ui";
 import { DatabaseRecordView } from "@/components/DatabaseRecordView";
 import { ExpansionScope, LazyDetails } from "@/components/LazyDetails";
-import { useExpansionState } from "@/lib/expansion-state";
+import { expansionPath, useExpansionPath, useExpansionState } from "@/lib/expansion-state";
+import { useFindReveal, type FindSegment } from "@/features/find/context";
+import { blocks } from "@/features/find/match";
+import { scrollRowIntoView } from "@/features/find/virtual";
 import { formatProgressDetail } from "@/lib/progress";
 import { asRecord } from "@/lib/records";
 import type { DrAgentNote } from "@/stores/drStore";
@@ -29,6 +33,16 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const [scrollParent, setScrollParent] = useState<HTMLElement>();
+  const stepsRef = useRef<VirtuosoHandle>(null);
+  // Page find: a match in one of this run's steps opens the card and scrolls the step in.
+  useFindReveal(
+    (target) => target.path[0] === run.key && target.path.length > 1,
+    (target) => {
+      setOpen(true);
+      const index = run.steps.findIndex((step) => step.key === target.path[1]);
+      if (index >= 0) scrollRowIntoView(stepsRef, index);
+    },
+  );
   useLayoutEffect(() => {
     let parent = ref.current?.parentElement;
     while (parent != null && !/auto|scroll/u.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
@@ -58,7 +72,12 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
               {run.done != null && <RunMeta done={run.done} />}
             </span>
             {subtitle != null && subtitle.length > 0 && (
-              <span className="mt-1 block break-words text-xs leading-relaxed text-ink-2">{subtitle}</span>
+              <span
+                data-find-key={expansionPath(run.key, "subtitle")}
+                className="mt-1 block break-words text-xs leading-relaxed text-ink-2"
+              >
+                {subtitle}
+              </span>
             )}
             {run.toolCounts.length > 0 && (
               <span className="mt-1.5 flex flex-wrap gap-1">
@@ -83,6 +102,7 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
             ) : (
               scrollParent != null && (
                 <Virtuoso
+                  ref={stepsRef}
                   data={run.steps}
                   customScrollParent={scrollParent}
                   defaultItemHeight={84}
@@ -167,11 +187,13 @@ function NoteView({ note, compact }: { note: DrAgentNote; compact: boolean }) {
   );
 }
 
-function ToolView({ step, compact }: { step: Extract<AgentStep, { kind: "tool" }>; compact: boolean }) {
-  const { t } = useTranslation();
+type ToolStep = Extract<AgentStep, { kind: "tool" }>;
+
+/** A tool call as its card line shows it: what was asked, and its latest progress. */
+function describeToolCall(step: ToolStep, t: TFunction) {
   const args = step.detail != null ? parseToolArgs(step.detail) : null;
   const summary = args != null ? summarizeToolCall(step.tool, args) : null;
-  const summaryText =
+  const text =
     summary == null
       ? // Unparsable arguments are an older run's cut-off text: show what there is.
         (step.detail ?? "")
@@ -180,13 +202,23 @@ function ToolView({ step, compact }: { step: Extract<AgentStep, { kind: "tool" }
         : t(summary.kind === "batch" ? "drTimeline.batch" : "drTimeline.candidates", { count: summary.count });
   const last = step.progress.at(-1);
   const progress = last == null || typeof last === "string" ? last : formatProgressDetail(last);
+  return { args, text, progress };
+}
+
+function ToolView({ step, compact }: { step: ToolStep; compact: boolean }) {
+  const { t } = useTranslation();
+  const path = useExpansionPath();
+  const { args, text: summaryText, progress } = describeToolCall(step, t);
   return (
     <div className="text-xs">
       <div className="flex min-w-0 items-start gap-2">
         <Badge tone="struct" mono className="shrink-0">
           {step.tool}
         </Badge>
-        <span className={cn("min-w-0 flex-1 break-words leading-5 text-ink-2", compact && "line-clamp-1")}>
+        <span
+          data-find-key={compact ? undefined : `${path}/summary`}
+          className={cn("min-w-0 flex-1 break-words leading-5 text-ink-2", compact && "line-clamp-1")}
+        >
           {summaryText}
           {progress != null && <span className="ml-1.5 text-faint">{progress}</span>}
         </span>
@@ -241,8 +273,16 @@ function readFindings(output: Record<string, unknown> | null): string[] {
 }
 
 /** A todo update: the plan as it was laid out, or the item just checked off with what it found. */
+/** How a todo update reads: what was done to which item. */
+function todoVerb(data: Record<string, unknown>, t: TFunction): string {
+  return t(
+    data.action === "skip" ? "drTimeline.skipped" : data.action === "check" ? "drTimeline.checked" : "drTimeline.added",
+  );
+}
+
 function TodoView({ data, compact }: { data: Record<string, unknown>; compact: boolean }) {
   const { t } = useTranslation();
+  const path = useExpansionPath();
   const items = readTodoItems(data.snapshot);
   if (data.action === "plan") {
     return (
@@ -252,7 +292,7 @@ function TodoView({ data, compact }: { data: Record<string, unknown>; compact: b
           {t("drTimeline.plan", { count: items.length })}
         </div>
         {!compact && (
-          <ol className="mt-1 list-decimal space-y-0.5 pl-8 text-ink-2">
+          <ol data-find-key={`${path}/plan`} className="mt-1 list-decimal space-y-0.5 pl-8 text-ink-2">
             {items.map((item) => (
               <li key={item.id} className="break-words">
                 {item.description}
@@ -266,13 +306,16 @@ function TodoView({ data, compact }: { data: Record<string, unknown>; compact: b
   const item = items.find((candidate) => candidate.id === data.itemId);
   const skipped = data.action === "skip";
   const Icon = skipped ? SkipForward : data.action === "check" ? Check : Plus;
-  const verb = t(skipped ? "drTimeline.skipped" : data.action === "check" ? "drTimeline.checked" : "drTimeline.added");
+  const verb = todoVerb(data, t);
   const findings = readFindings(item?.output ?? null);
   return (
     <div className="text-xs">
       <div className={cn("flex items-start gap-1.5", skipped ? "text-muted" : "text-ink")}>
         <Icon size={13} className={cn("mt-0.5 shrink-0", skipped ? "text-faint" : "text-ok")} />
-        <span className={cn("min-w-0 break-words", compact && "line-clamp-1")}>
+        <span
+          data-find-key={compact ? undefined : `${path}/item`}
+          className={cn("min-w-0 break-words", compact && "line-clamp-1")}
+        >
           <span className="font-medium">{verb}</span> {item?.description ?? String(data.itemId ?? "")}
         </span>
       </div>
@@ -297,7 +340,7 @@ function TodoView({ data, compact }: { data: Record<string, unknown>; compact: b
           {() => (
             <div className="mt-1.5">
               <DatabaseRecordView
-                    sections={Object.entries(item.output ?? {}).map(([key, value]) => ({
+                sections={Object.entries(item.output ?? {}).map(([key, value]) => ({
                   id: key,
                   title: key,
                   text: JSON.stringify(value),
@@ -341,7 +384,7 @@ export function ClampedText({
   expansionId?: string;
 }) {
   const { t } = useTranslation();
-  const [full, setFull] = useExpansionState(expansionId);
+  const [full, setFull, key] = useExpansionState(expansionId);
   const [clipped, setClipped] = useState(false);
   const ref = useRef<HTMLParagraphElement>(null);
   // Whether four lines hold the text depends on the width it is laid out at, not on its length.
@@ -356,7 +399,7 @@ export function ClampedText({
   }, [text, full]);
   return (
     <div className={className}>
-      <p ref={ref} className={cn("whitespace-pre-wrap break-words", !full && "line-clamp-4")}>
+      <p ref={ref} data-find-key={key} className={cn("whitespace-pre-wrap break-words", !full && "line-clamp-4")}>
         {text}
       </p>
       {(clipped || full) && (
@@ -370,4 +413,45 @@ export function ClampedText({
       )}
     </div>
   );
+}
+
+/**
+ * What page find searches in one agent run, rendered or not: its sub-question and each step's text,
+ * under the keys its views render them with (`/run/step/part`, the step's disclosure keys).
+ */
+export function agentFindSegments(run: AgentRun, t: TFunction): FindSegment[] {
+  const subtitle = run.subQuestion ?? run.sectionTitle;
+  const header: FindSegment[] =
+    subtitle != null && subtitle.length > 0
+      ? [{ key: expansionPath(run.key, "subtitle"), text: subtitle, path: [] }]
+      : [];
+  return [
+    ...header,
+    ...run.steps.flatMap((step) => {
+      const at = (part: string, text: string): FindSegment => ({
+        key: expansionPath(run.key, step.key, part),
+        text,
+        path: [run.key, step.key],
+      });
+      if (step.kind === "note") return [at(step.note.kind === "thinking" ? "thinking" : "text", step.note.text.trim())];
+      if (step.kind === "draft") return [at("draft", step.text)];
+      if (step.kind === "tool") {
+        const { args, text, progress } = describeToolCall(step, t);
+        return [
+          at("summary", `${text}${progress ?? ""}`),
+          ...(args != null ? [at("arguments", JSON.stringify(args, null, 2))] : []),
+        ];
+      }
+      const items = readTodoItems(step.data.snapshot);
+      if (step.data.action === "plan") return [at("plan", blocks(...items.map((item) => item.description)))];
+      const item = items.find((candidate) => candidate.id === step.data.itemId);
+      const findings = readFindings(item?.output ?? null);
+      return [
+        at("item", `${todoVerb(step.data, t)} ${item?.description ?? String(step.data.itemId ?? "")}`),
+        ...(findings.length === 1
+          ? [at("text", findings[0] ?? "")]
+          : findings.map((finding, index) => at(`finding-${index}`, finding))),
+      ];
+    }),
+  ];
 }

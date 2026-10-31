@@ -146,6 +146,15 @@ export const resources = {
         answering: "回答",
       },
       progress: progressStrings.zh,
+      find: {
+        label: "页内查找",
+        placeholder: "在本页查找",
+        count: "{{current}} / {{total}}",
+        none: "无结果",
+        previous: "上一处",
+        next: "下一处",
+        nativeHint: "Enter 下一处，Shift+Enter 上一处；再按一次 ⌘F / Ctrl+F 使用浏览器查找",
+      },
       export: {
         word: "导出 Word",
         failed: "导出失败：{{message}}",
@@ -416,6 +425,15 @@ export const resources = {
         answering: "Answer",
       },
       progress: progressStrings.en,
+      find: {
+        label: "Find in page",
+        placeholder: "Find in page",
+        count: "{{current}} / {{total}}",
+        none: "No results",
+        previous: "Previous match",
+        next: "Next match",
+        nativeHint: "Enter for the next match, Shift+Enter for the previous; press ⌘F / Ctrl+F again for the browser's find",
+      },
       export: {
         word: "Export Word",
         failed: "Export failed: {{message}}",

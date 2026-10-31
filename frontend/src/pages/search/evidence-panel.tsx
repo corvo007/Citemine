@@ -3,7 +3,9 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
 import { Segmented } from "@/components/ui";
 import type { EvidenceEvent } from "@/stores/queryStore";
-import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton } from "./components";
+import { useFindReveal, useFindSurface } from "@/features/find/context";
+import { scrollRowIntoView } from "@/features/find/virtual";
+import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./components";
 
 export type EvidenceFilter = "all" | "fulltext" | "structured";
 
@@ -51,8 +53,23 @@ export function EvidencePanel({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusRequest, visible]);
+  // Page find searches every card under the current filter, rendered or not.
+  const root = useRef<HTMLElement>(null);
+  useFindSurface(
+    { id: "search-evidence", order: 1, root, segments: () => visible.flatMap((item) => evidenceFindSegments(item, t)) },
+    [visible, t],
+  );
+  useFindReveal(
+    (target) => visible.some((item) => item.contextId === target.path[0]),
+    (target) =>
+      scrollRowIntoView(
+        listRef,
+        visible.findIndex((item) => item.contextId === target.path[0]),
+      ),
+  );
   return (
     <aside
+      ref={root}
       data-testid="search-evidence-panel"
       className="flex min-h-0 min-w-0 flex-col border-t border-line bg-paper md:border-l md:border-t-0"
     >
