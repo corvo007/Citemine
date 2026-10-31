@@ -59,12 +59,12 @@ export function useZoteroTask(storageKey?: string, onSettled?: (state: ZoteroTas
     [follow],
   );
 
-  // Remember the running task's id; forget it once it ends.
+  // Remember the running task's id; forget it once it has ended, not when this page only lost it.
   useEffect(() => {
     if (storageKey == null) return;
     if (state.taskId != null && !state.done) localStorage.setItem(storageKey, state.taskId);
-    else if (state.done) localStorage.removeItem(storageKey);
-  }, [state.done, state.taskId, storageKey]);
+    else if (state.done && !state.lost) localStorage.removeItem(storageKey);
+  }, [state.done, state.lost, state.taskId, storageKey]);
 
   // Follow a task this page started before it was left or reloaded.
   useEffect(() => {
@@ -75,10 +75,11 @@ export function useZoteroTask(storageKey?: string, onSettled?: (state: ZoteroTas
     follow(
       (handlers) => reconnectZoteroTask(taskId, handlers),
       (error) => {
-        localStorage.removeItem(storageKey);
         // The backend forgets a finished task after a while: then there is nothing left to show.
-        if (error instanceof ApiError && error.status === 404) setState(initialZoteroTaskState);
-        else setState((current) => lostZoteroTask(current, readError(error)));
+        if (error instanceof ApiError && error.status === 404) {
+          localStorage.removeItem(storageKey);
+          setState(initialZoteroTaskState);
+        } else setState((current) => lostZoteroTask(current, readError(error)));
       },
     );
   }, [follow, storageKey]);

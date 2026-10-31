@@ -166,6 +166,31 @@ it("follows a task again after the page was left, and forgets one the backend no
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
+it("keeps following a task whose stream dropped, as a reload drops it, instead of forgetting it", async () => {
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.mocked(streamZoteroTask).mockImplementation(async (_request, handlers) => {
+    handlers.onEvent({ type: "status", data: { step: "import", taskId: "zotero-import-7" } });
+    await Promise.resolve();
+    throw new ApiError(0, null);
+  });
+  const view = renderPanel();
+
+  fireEvent.click(await screen.findByRole("button", { name: "从 Zotero 导入" }));
+  const dialog = await screen.findByRole("dialog");
+  await waitFor(() => expect(within(dialog).getByLabelText("Zotero 集合")).not.toBeDisabled());
+  fireEvent.change(within(dialog).getByLabelText("Zotero 集合"), { target: { value: "COLA" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "开始导入" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Zotero 任务失败");
+  expect(localStorage.getItem(ZOTERO_TASK_KEY)).toBe("zotero-import-7");
+  view.unmount();
+
+  vi.mocked(reconnectZoteroTask).mockRejectedValueOnce(new ApiError(0, null));
+  renderPanel();
+  expect(reconnectZoteroTask).toHaveBeenCalledWith("zotero-import-7", expect.anything());
+  expect(await screen.findByRole("alert")).toHaveTextContent("Zotero 任务失败");
+  expect(localStorage.getItem(ZOTERO_TASK_KEY)).toBe("zotero-import-7");
+});
+
 it("shows where a library's sync stands and warns when it would follow another collection", async () => {
   vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
   controlStream(vi.mocked(streamZoteroTask));

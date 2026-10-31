@@ -38,6 +38,11 @@ export interface ZoteroTaskState {
   cancelError: UiMessage | null;
   /** Ended with an error, or this page lost the task. */
   failed: boolean;
+  /**
+   * This page stopped hearing from the task without seeing it end (a dropped connection, or the page
+   * unloading, which drops the stream too): the task may still run, so its id is kept to follow again.
+   */
+  lost: boolean;
   error: UiMessage | null;
   /** The latest task-wide progress event ("6 papers in Zotero, 5 to import"), worded by lib/progress. */
   stage: Record<string, unknown> | null;
@@ -55,6 +60,7 @@ export const initialZoteroTaskState: ZoteroTaskState = {
   cancelRequested: false,
   cancelError: null,
   failed: false,
+  lost: false,
   error: null,
   stage: null,
   papers: [],
@@ -99,7 +105,7 @@ export function reduceZoteroTaskEvent(state: ZoteroTaskState, envelope: SseEnvel
 
 /** The page lost the task (refused request, dropped connection); the task itself may still run. */
 export function lostZoteroTask(state: ZoteroTaskState, error: UiMessage): ZoteroTaskState {
-  return { ...state, running: false, done: true, resumed: false, failed: true, error };
+  return { ...state, running: false, done: true, resumed: false, failed: true, lost: true, error };
 }
 
 function readResult(action: ZoteroTaskAction | null, data: unknown): Partial<ZoteroTaskState> {
