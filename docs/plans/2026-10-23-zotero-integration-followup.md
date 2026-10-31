@@ -1,7 +1,7 @@
 # Zotero 集成复查与后续
 
 **日期**: 2026-10-23
-**状态**: 第一轮修复已完成（2026-10-23 晚，分支 `worktree-zotero-integration-notes`）；#6 待与摘要入库方案 B 一起决定
+**状态**: 第一轮修复已完成（2026-10-23 晚，分支 `worktree-zotero-integration-notes`）；前端入口 10-31 已实现，待真实 Zotero 验收（见末节）；#6 待与摘要入库方案 B 一起决定
 **前置**: `docs/plans/2026-03-14-zotero-integration.md`（2026-03-16 实现，之后只有重构）
 
 ## 为什么复查
@@ -84,15 +84,56 @@
 1. #6 与摘要入库方案 B 一起决定。
 2. 需要时再接本地写 API（Zotero ≥ 10）作为主路径，Debug Bridge 兜底。
 3. MCP 加 `import_from_zotero`。
-4. **前端入口（用户 2026-10-25 定为下一次做）**。后端已就绪：`POST /api/zotero` 的 `status | collections` 即时返回，`import | export | sync` 走后台任务 + SSE（`GET /api/zotero/tasks/:id/stream` 重连、`POST /api/zotero/tasks/:id/cancel` 取消）。前端要做：
+4. **前端入口（用户 2026-10-25 定为下一次做；10-31 已实现，待真实 Zotero 验收，见末节）**。后端已就绪：`POST /api/zotero` 的 `status | collections` 即时返回，`import | export | sync` 走后台任务 + SSE（`GET /api/zotero/tasks/:id/stream` 重连、`POST /api/zotero/tasks/:id/cancel` 取消）。前端要做：
    - 论文库页「从 Zotero 导入」：选 Zotero 库与集合 → 选入库目标库 → 后台进度（断开可重连、可取消）→ 结果汇总（新增 / 已存在 / 无 PDF 跳过）。
    - 导出到 Zotero：论文库选中的论文、快搜证据面板、DR 参考文献 → 选集合写入，已存在的按 DOI / 标题查重不重复建条目。
    - 同步：显示上次同步时间与游标，手动触发。
    - 设置页 Zotero 一节（或健康检查一项）：Zotero 是否在运行、Debug Bridge 插件是否可用，不可用时给安装说明。
    - 无 PDF 条目的处理随第 1 条（摘要入库方案 B）决定。
-5. **与「导出 RIS / BibTeX」联动（用户 2026-10-26，后面再做）**：快搜证据面板和 DR 参考文献处的「导出参考文献 ▾ RIS / BibTeX」（`2026-10-26-answer-copy-and-export.md` §4.4）先以下载文件实现。以后可在同一菜单加「写入 Zotero」，复用上面第 4 条的导出到 Zotero（同一批引用过的论文、DOI / 标题查重），省掉下载再导入一步。
+5. **与「导出 RIS / BibTeX」联动（用户 2026-10-26，后面再做；10-31 已随第 4 条实现）**：快搜证据面板和 DR 参考文献处的「导出参考文献 ▾ RIS / BibTeX」（`2026-10-26-answer-copy-and-export.md` §4.4）先以下载文件实现。以后可在同一菜单加「写入 Zotero」，复用上面第 4 条的导出到 Zotero（同一批引用过的论文、DOI / 标题查重），省掉下载再导入一步。
 
 
 ## 2026-10-27：连接设置已接入前端
 
 「设置 → Zotero」已支持地址、Debug Bridge token、超时、附件目录双向映射及分别测试 API / Bridge。所有配置进入预设，保留凭据包含 token；CLI / API 导出复用已保存 token。隔离 HTTP 测试验证实际导出、映射与持久化；未改 Zotero 真实条目。详情见 `2026-10-27-docker-distribution-and-runtime-settings.md`。上面的论文库导入 / 导出 / 同步操作入口仍待做。
+
+## 2026-10-31：前端入口（导入 / 同步 / 写入 / 连接状态）
+
+分支 `worktree-agent-a38ea7bbe944c3aa9`：后端 `778fcb8`、前端 `8c5d0eb`。依「下一步」第 4、5 条实现，并按 `2026-10-27-remove-global-active-library.md`（10-31 已落地）不再有当前库：导入 / 同步显式选目标库，写入按论文 ID。
+
+### 做了什么
+
+- **论文库侧栏「Zotero」一节**（`frontend/src/pages/papers/zotero-panel.tsx`）：
+  - 连接状态：本地 API 与 Debug Bridge 各一行（`status` action），不可用时给出处理办法（开启「允许此计算机上的其他应用程序与 Zotero 通信」、安装 Debug Bridge 并设 token），并链接到「设置 → Zotero」（`/settings?section=zotero`，设置页现按该参数打开分区）。侧栏较窄，办法折叠在「怎么解决」里，对话框中完整显示。
+  - 「从 Zotero 导入」：选集合（含子集合树；「整个 Zotero 文库」是显式选项，不作默认，避免误把整个文库导进一个库）→ 选目标库（沿用 `defaultTargetLibrary` 与上传的记忆）→ 后台任务。
+  - 「同步」：选库后显示其游标（上次同步时间与集合，或「尚未同步」），集合默认取该库上次同步的集合；换集合时提示会从头比对。
+  - 任务进度：阶段行与逐篇行、停止按钮；结束后列出导入 / 已存在 / 无 PDF 跳过 / 失败（同步另有更新元数据），另注非论文条目数，可展开逐篇记录。任务 ID 存 localStorage，切页或刷新后按 ID 重连（与上传同法）；后端已忘掉的任务（404）静默丢弃。完成后刷新论文列表、统计与库列表（游标）。
+- **写入 Zotero**（`frontend/src/features/zotero/ExportDialog.tsx`）：论文库「选择论文」后勾选（行变为复选框，「全选已加载」只选已加载的行），或快搜答案 / DR 报告的「导出参考文献 ▾ → 写入 Zotero…」（与 RIS / BibTeX 同一批被引论文）。对话框先查 Bridge，缺 token 或不可达时禁用开始并说明原因、给设置链接；选集合（可不放入集合）后写入，结果列新建 / 关联已有 / 仅元数据 / 已写入过 / 失败。关闭对话框不停止写入，重新打开可看到结果；看过一次后再开即为新表单。
+- 共用部件：`features/zotero/`（任务 reducer，结果按 `Types/Zotero.ts` 的 schema 解析；状态 / 集合 / 任务 hooks；状态、集合下拉、任务报告组件）、基于 Radix 的 `components/Dialog.tsx`、SSE 消费方 `zotero`（`zotero_result` 不再是无人消费的事件）、文案表 `lib/i18n/zotero.ts`（中英）。
+
+### 为前端补的后端改动（`778fcb8`）
+
+1. **结果分项计数**：import / sync 的 `skipped` 原把「已导入本库」「同一 PDF 已在 CiteMine」「无 PDF」混在一起，专利等非论文条目完全不计（10-23「吲哚掩味」导入 0 篇的原因用户看不到）。现为 `alreadyPresent` / `noPdf` / `otherTypes`；sync 的 `failed` 计入元数据更新失败（此前只在日志里，却同样会阻止游标前进）。无 PDF 条目仍跳过，行为不变（#6）。CLI 改读新字段并按 schema 解析。
+2. **进度**：三种任务都发 `progress`（复用上传的 ProgressReporter；新增 `zotero_items` / `zotero_changes` / `zotero_no_pdf` / `zotero_exported` / `zotero_matched` / `zotero_export_failed` 六个 code，前端按 code 出中英文）。
+3. **同步游标按集合记录**：游标原只按库存，而同步读的是某个集合，换集合同步时比游标旧的条目永远看不到（缓存 key 少一个维度，第一原则 #9）。用假本地 API 复现：同库先同步 COLA（游标 10）再同步 COLB，修前请求 `since=10`、漏掉版本 3 的条目。现 `libraries.zotero_collection_key` 与版本、server ID 一起记录，集合不同即从 0 重来；`libraries.zotero_synced_at` 记录游标写入时间（用户在第 4 条要求「显示上次同步时间」，版本号对用户没有意义）。两列在 `Seed.ts` 以 ADD COLUMN 迁移，`Schema.ts` 同步，库列表随之带出。此前记录的游标没有集合：之后第一次按集合同步会从 0 重来一次（正确但慢一次）。
+
+### 有意未做
+
+- 导入不写游标、不记录「关联集合」：导入与同步仍是两件事；某库第一次同步一个集合从 0 开始（等于一次导入加元数据更新）。
+- 按库写入全部未写入论文（API 的 `libraryId` 模式，CLI `--all`）没有前端入口；论文库写入只按勾选的论文。
+- 移动端（`md` 以下）侧栏隐藏，Zotero 操作与选择模式只在桌面宽度出现。
+
+### 验证
+
+- `yarn -s typecheck`、`yarn -s lint` 通过；`yarn -s test:frontend` 49 个文件 159 个测试通过（新增 15 个）：导入流程（集合 → 目标库 → 进度 → 停止 → 汇总）、重连与 404 丢弃、同步游标显示与换集合提示、状态与安装提示、导出菜单写入与缺 token、选择模式、reducer 与集合树、SSE 消费覆盖。
+- 后端：scratchpad 脚本起进程内假 Zotero 本地 API，对隔离数据目录跑 `importFromZotero` / `syncFromZotero`：计数（无 PDF 1、其他类型 1）、进度事件、游标写入集合与时间、同集合二次请求 `since=10`、换集合 `since=0`；旧表结构（无新列、带旧游标）迁移后行与游标保留。
+- 界面：静态构建 + Playwright，所有请求在浏览器内拦截应答（未起守护进程或 dev server），浅色 / 深色、中文 / 英文截图检查，无页面错误；据此把「选择」改为「选择论文」（与「选择 PDF」重名）、英文侧栏按钮改为「Import」（原文案换行）、侧栏提示折叠。
+- 未做：真实 Zotero 运行（需用户许可，见下）。
+
+### 真实 Zotero 验收要点（待做）
+
+1. 状态：Zotero 运行 / 退出、本地 API 关闭、token 为空 / 错误时，侧栏与写入对话框的文案和设置链接是否正确。
+2. 导入：选一个小集合（含无 PDF 条目、专利、pdf2zh 派生件）导入到测试库 → 进度行、各项计数、论文出现在目标库；中途停止 → 停止前的部分结果；运行中切到别的页面或刷新再回来 → 进度恢复。
+3. 同步：该库首次同步此集合 → 游标、时间、集合名显示；再同步 → 无变化；在 Zotero 改一条元数据 → 更新 1；换集合 → 提示并从 0 比对。`zotero-test`（10-23 测试库，旧游标无集合）首次按集合同步从 0 属预期。
+4. 写入：论文库勾选 2–3 篇（含无本地 PDF 的 html_api 论文）、快搜答案与 DR 报告的「导出参考文献 → 写入 Zotero…」→ 集合归属、新建 / 关联 / 仅元数据计数；重复写入 → 「已写入过」；关闭 Bridge 或清空 token → 开始按钮禁用并提示。
+5. 清理：测试集合与条目、测试库。
