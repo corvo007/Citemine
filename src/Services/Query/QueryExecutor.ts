@@ -703,6 +703,10 @@ export async function executeQuery(
       if (err instanceof AbortError || (signal != null && signal.aborted)) {
         finalizeQueryAbort(queryId);
         progress.status = "cancelled";
+        // Every page following the run learns it was cancelled, not only the one that asked: the
+        // closing `done` alone reads as a run that finished with nothing (a cancel from another
+        // tab, the CLI or MCP). Same event as the reconnect replay of a cancelled run.
+        write("status", { step: "cancelled", detail: "", reason: null });
         return; // don't re-throw — SSE handler will close cleanly
       }
       const failure = withErrorContext(err, `QuickSearch/${progress.step}`);

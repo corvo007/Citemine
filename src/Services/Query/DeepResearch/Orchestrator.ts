@@ -781,6 +781,8 @@ export async function deepResearchExecute(
     } catch (err) {
       if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
         finalizeQueryAbort(queryId);
+        // Pages that did not ask for the cancel learn it too (as the reconnect replay says it).
+        write("status", { step: "cancelled", detail: "", reason: null });
         return;
       }
       if (err instanceof ServiceDownError) {
