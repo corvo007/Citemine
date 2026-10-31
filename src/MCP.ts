@@ -21,6 +21,7 @@ import { formatTrialList, formatTrialDetail } from "@/Providers/Domain/ClinicalT
 import { formatDrugLabelLookup, formatDrugSafety } from "@/Providers/Domain/OpenFdaFormat";
 import { databaseSourceSchema, databaseSearchSchema, databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import { formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
+import { localDate } from "@/Lib/LocalDate";
 import {
   TRIAL_STATUSES,
   TRIAL_PHASES,
@@ -628,7 +629,7 @@ server.tool(
           `No matching FAERS report records were found for ${drugName}. Absence of reports is not evidence of absence of risk.`,
         );
       }
-      return ok(formatDrugSafety(response.summary, new Date().toISOString().slice(0, 10)));
+      return ok(formatDrugSafety(response.summary, localDate()));
     } catch (err) {
       return fail(err);
     }

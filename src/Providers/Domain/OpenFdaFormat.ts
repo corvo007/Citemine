@@ -8,6 +8,7 @@ import {
   FDA_LABEL_SECTIONS,
 } from "@/Types/Domain";
 import { readEvidencePage } from "@/Lib/EvidenceRead";
+import { localDate } from "@/Lib/LocalDate";
 
 /** Single display choke point: snapshots retain complete supported text; Agent/MCP output is bounded here. */
 
@@ -143,7 +144,7 @@ export function formatDrugLabelLookup(
 ): string {
   if (lookup.status === "candidates") return formatDrugLabelCandidates(lookup);
   if (lookup.status === "not_found") return "No matching current FDA Structured Product Label was found.";
-  return formatDrugLabel(lookup.label, sections, new Date().toISOString().slice(0, 10), options);
+  return formatDrugLabel(lookup.label, sections, localDate(), options);
 }
 
 export function formatDrugSafety(summary: FdaAdverseEventSummary, accessDate?: string): string {

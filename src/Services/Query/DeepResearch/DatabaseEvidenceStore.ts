@@ -10,6 +10,7 @@ import {
 } from "@/Types/Database";
 import { searchDatabase, readDatabase } from "@/Providers/Domain/Databases";
 import { canonicalDatabaseId, formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
+import { localDate } from "@/Lib/LocalDate";
 import type { ShortTagRegistry } from "@/Lib/ShortTags";
 import { SourceActivityLog } from "./SourceActivity";
 
@@ -69,7 +70,7 @@ export class DatabaseEvidenceStore {
         kind: "database_record",
         canonicalId: canonicalDatabaseId(snapshot),
         snapshot,
-        accessDate: snapshot.accessedAt.slice(0, 10),
+        accessDate: localDate(new Date(snapshot.accessedAt)),
         url: snapshot.url,
       };
       this.evidence.set(item.canonicalId, item);

@@ -6,6 +6,7 @@ import type {
   TrialSearchPage,
 } from "@/Types/Domain";
 import { readEvidencePage } from "@/Lib/EvidenceRead";
+import { localDate } from "@/Lib/LocalDate";
 
 /**
  * LLM-facing formatting for ClinicalTrials.gov data, with truncation to bound context.
@@ -148,7 +149,7 @@ function formatOutcomeResult(o: TrialOutcomeResult): string {
 /** Full detail block: protocol + eligibility + declared outcomes + posted results, all bounded. */
 export function formatTrialDetail(
   t: ClinicalTrialDetail,
-  accessDate: string = new Date().toISOString().slice(0, 10),
+  accessDate: string = localDate(),
   options: Partial<GetTrialBody> = {},
 ): string {
   if ((options.section != null && options.section !== "summary") || options.cursor != null) {

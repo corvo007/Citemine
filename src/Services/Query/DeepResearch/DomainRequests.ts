@@ -1,6 +1,7 @@
 import { searchTrialPage, getTrial } from "@/Providers/Domain/ClinicalTrials";
 import { findDrugLabels, getDrugLabelBySetId, getDrugSafetyForIdentity } from "@/Providers/Domain/OpenFda";
 import { resolveDrugIdentity } from "@/Providers/Domain/RxNorm";
+import { localDate } from "@/Lib/LocalDate";
 import type {
   ClinicalTrialDetail,
   ClinicalTrialSummary,
@@ -82,6 +83,6 @@ export function domainRequests(options: DomainEvidenceStoreOptions, log: SourceA
       options.getDrugSafety ?? getDrugSafetyForIdentity,
       (summary) => summary == null,
     ),
-    today: options.today ?? (() => new Date().toISOString().slice(0, 10)),
+    today: options.today ?? (() => localDate()),
   };
 }
