@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { AlertCircle, ExternalLink } from "lucide-react";
 import { asRecord } from "@/lib/records";
-import { TrialFacts, readTrialFacts, type TrialFacts as TrialFactsData } from "./trial-details";
+import { TrialFacts, readTrialFacts, type TrialFacts as TrialFactsData } from "./TrialFacts";
 
 export interface ClinicalTrialReferenceView {
   refNum: number;

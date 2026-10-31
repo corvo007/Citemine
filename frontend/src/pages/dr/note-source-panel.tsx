@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft } from "lucide-react";
 import { SourceInspector } from "@/components/SourceInspector";
 import type { NoteSource } from "./note-sources";
-import { ReferenceInspector } from "./reference-inspector";
+import { ReferenceInspector } from "@/components/ReferenceInspector";
 
 /**
  * Drawer body for a source a note names: the report's reference entry when the report cites it,

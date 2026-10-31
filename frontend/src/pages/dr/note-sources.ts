@@ -3,7 +3,7 @@ import type { SourceView } from "@/components/SourceInspector";
 import { paperChipLabel } from "@/lib/paperLabel";
 import { asRecord } from "@/lib/records";
 import { splitContextPrefix } from "../../../../src/Lib/ContextPrefix";
-import type { ReportReferenceDetail } from "./report-references";
+import type { ReportReferenceDetail } from "@/lib/references";
 
 /**
  * A source a DR run's notes name by id: a passage (`ctx-…`), a database record or trial, or a whole

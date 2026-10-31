@@ -1,3 +1,10 @@
+import type { DrTimelineEvent } from "@/stores/drStore";
+
+/** The frozen facts the writer worked from: the run's last `dr_writing_facts` event. */
+export function readWritingFacts(timeline: readonly DrTimelineEvent[]): Record<string, unknown> | undefined {
+  return timeline.findLast((event) => event.type === "dr_writing_facts")?.data;
+}
+
 export function readNumber(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }

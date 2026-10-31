@@ -24,8 +24,9 @@ import { FollowUpThread } from "@/pages/followup/FollowUpThread";
 import type { FollowUpTurn } from "@/pages/followup/turn";
 import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
 import { buildReportExport } from "./export";
-import { readReportReferences, readWritingFacts } from "./report-references";
-import { ReferenceInspector } from "./reference-inspector";
+import { readReportReferences } from "@/lib/references";
+import { readWritingFacts } from "./shared";
+import { ReferenceInspector } from "@/components/ReferenceInspector";
 import { NoteSourcePanel } from "./note-source-panel";
 import { noteChips, readNoteSources } from "./note-sources";
 import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
@@ -38,7 +39,7 @@ import {
   readClinicalTrialReferences,
   readFdaLabelReferences,
   readFdaSafetyReferences,
-} from "./reference-cards";
+} from "@/components/DomainReferenceCards";
 import { useFindSurface } from "@/features/find/context";
 
 /**

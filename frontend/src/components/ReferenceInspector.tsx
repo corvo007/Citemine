@@ -1,8 +1,8 @@
 import { DatabaseRecordView, readRecordSections } from "@/components/DatabaseRecordView";
 import { SourceInspector, type SourceView } from "@/components/SourceInspector";
-import type { ReportReferenceDetail } from "./report-references";
-import { FdaLabelCards, FdaSafetyCards, readFdaLabelReferences, readFdaSafetyReferences } from "./reference-cards";
-import { TrialFacts, readTrialFacts } from "./trial-details";
+import type { ReportReferenceDetail } from "@/lib/references";
+import { FdaLabelCards, FdaSafetyCards, readFdaLabelReferences, readFdaSafetyReferences } from "./DomainReferenceCards";
+import { TrialFacts, readTrialFacts } from "./TrialFacts";
 
 /** A report reference, as the source panel shows it. */
 function sourceFromReference(reference: ReportReferenceDetail): SourceView {
