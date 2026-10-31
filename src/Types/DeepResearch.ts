@@ -3,12 +3,8 @@ import { queryFiltersSchema } from "@/Types/Query";
 import { searchSourceSchema } from "@/Types/MCP";
 import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
 import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrugLabel } from "@/Types/Domain";
-import {
-  databaseSourceSchema,
-  type DatabaseEvidence,
-  type DatabaseHandoff,
-  type DatabaseReference,
-} from "@/Types/Database";
+import { databaseSourceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
+import type { DomainReference } from "@/Types/DomainReference";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
@@ -665,59 +661,8 @@ export interface DrPaperReportReference {
   pdfUrl: string | null;
 }
 
-export interface DrClinicalTrialReportReference {
-  kind: "clinical_trial";
-  refNum: number;
-  canonicalId: string;
-  nctId: string;
-  title: string;
-  phase: string | null;
-  status: string | null;
-  hasResults: boolean;
-  accessDate: string;
-  url: string;
-  /** Full typed response frozen with the report; formatter truncation never destroys source data. */
-  snapshot: ClinicalTrialDetail;
-}
-
-export interface DrFdaLabelReportReference {
-  kind: "fda_label";
-  refNum: number;
-  canonicalId: string;
-  setId: string;
-  brandNames: string[];
-  genericNames: string[];
-  applicationNumbers: string[];
-  productTypes: string[];
-  effectiveTime: string | null;
-  version: string | null;
-  accessDate: string;
-  url: string;
-  sourceUrl: string;
-  identity: DrugIdentity | null;
-  snapshot: FdaDrugLabel;
-}
-
-export interface DrFdaSafetyReportReference {
-  kind: "fda_safety";
-  refNum: number;
-  canonicalId: string;
-  drugName: string;
-  totalReportCount: number;
-  seriousReportCount: number;
-  deathReportCount: number;
-  datasetLastUpdated: string | null;
-  accessDate: string;
-  url: string;
-  snapshot: FdaAdverseEventSummary;
-}
-
-export type DrReportReference =
-  | DrPaperReportReference
-  | DrClinicalTrialReportReference
-  | DrFdaLabelReportReference
-  | DrFdaSafetyReportReference
-  | DatabaseReference;
+/** A paper passage, or a registry, regulator or database record (`DomainReference`). */
+export type DrReportReference = DrPaperReportReference | DomainReference;
 
 // ── Agent Communication Schemas ─────────────────────────────
 
