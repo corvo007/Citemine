@@ -208,8 +208,8 @@ export function persistAndStreamEvidence(
       });
     }
 
-    // Batch insert contexts (21 cols × 45 rows = 945 params < 999)
-    const CTX_BATCH = 45;
+    // Batch insert contexts: one parameter per column per row, under SQLite's 999.
+    const CTX_BATCH = Math.floor(900 / Math.max(1, Object.keys(contextValues[0] ?? {}).length));
     for (let i = 0; i < contextValues.length; i += CTX_BATCH) {
       db.insert(contexts)
         .values(contextValues.slice(i, i + CTX_BATCH))
