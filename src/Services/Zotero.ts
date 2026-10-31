@@ -3,7 +3,7 @@ import { works, libraryWorks, libraries } from "@/DB/Schema";
 import { getLibrary } from "@/Services/Library";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { generateId } from "@/Lib/IdGenerator";
-import type { PipelineItem } from "@/Services/Ingestion/IngestionPipeline";
+import type { PipelineItem, PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getSettings } from "@/Services/Settings";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
@@ -442,11 +442,12 @@ async function importNewItems(
 
   const results = await runIngestionPipeline(pipelineItems, { libraryId, signal, progress });
 
-  // Write back zoteroItemKey for successfully ingested and duplicate works
-  // Use index-based access: pipelineItems[i].input.workId is the temp ID in zoteroKeyMap,
-  // while r.workId is the canonical ID (same for ingested, different for duplicates)
+  // Write back zoteroItemKey for every work now in CiteMine (an abstract-only one too, or it is redone
+  // on each import). Use index-based access: pipelineItems[i].input.workId is the temp ID in
+  // zoteroKeyMap, while r.workId is the canonical ID (same for ingested, different for duplicates)
+  const inCitemine = (r: PipelineResult) => r.status === "ingested" || r.status === "abstract-only";
   for (const [i, r] of results.entries()) {
-    if (r.status !== "ingested" && r.status !== "duplicate") continue;
+    if (!inCitemine(r) && r.status !== "duplicate") continue;
     const inputWorkId = pipelineItems[i]?.input.workId;
     if (inputWorkId == null) continue;
     const zKey = zoteroKeyMap.get(inputWorkId);
@@ -457,7 +458,7 @@ async function importNewItems(
       .run();
   }
 
-  const imported = results.filter((r) => r.status === "ingested").length;
+  const imported = results.filter(inCitemine).length; // abstract-only: no PDF text, its log line says so
   const duplicates = results.filter((r) => r.status === "duplicate").length;
   const failed = results.filter((r) => r.status === "failed").length + acquireFailed;
 
