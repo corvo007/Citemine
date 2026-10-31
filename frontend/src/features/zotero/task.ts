@@ -17,6 +17,13 @@ export type ZoteroTaskResult =
   | { action: "sync"; counts: ZoteroSyncResult }
   | { action: "export"; counts: ZoteroExportResult };
 
+/** A paper's line in a task's log: its latest progress event. */
+export interface ZoteroPaperLine {
+  key: string;
+  title: string;
+  event: Record<string, unknown>;
+}
+
 /** A Zotero background task as a page follows it: progress lines while it runs, then its counts. */
 export interface ZoteroTaskState {
   /** Known from the start, or from the task's first status event when a page follows it again. */
@@ -32,8 +39,10 @@ export interface ZoteroTaskState {
   /** Ended with an error, or this page lost the task. */
   failed: boolean;
   error: UiMessage | null;
-  /** Recent progress events, as the server sent them (worded by lib/progress). */
-  progress: Record<string, unknown>[];
+  /** The latest task-wide progress event ("6 papers in Zotero, 5 to import"), worded by lib/progress. */
+  stage: Record<string, unknown> | null;
+  /** One line per paper with its latest event, the most recently updated last. */
+  papers: ZoteroPaperLine[];
   result: ZoteroTaskResult | null;
 }
 
@@ -47,11 +56,10 @@ export const initialZoteroTaskState: ZoteroTaskState = {
   cancelError: null,
   failed: false,
   error: null,
-  progress: [],
+  stage: null,
+  papers: [],
   result: null,
 };
-
-const PROGRESS_LINES = 30;
 
 function isTaskAction(value: unknown): value is ZoteroTaskAction {
   return value === "import" || value === "sync" || value === "export";
@@ -69,8 +77,15 @@ export function reduceZoteroTaskEvent(state: ZoteroTaskState, envelope: SseEnvel
         running: !state.done,
         resumed: false,
       };
-    case "progress":
-      return { ...state, resumed: false, progress: [...state.progress.slice(-(PROGRESS_LINES - 1)), data] };
+    case "progress": {
+      const title = typeof data.paperTitle === "string" && data.paperTitle.length > 0 ? data.paperTitle : null;
+      if (title == null) return { ...state, resumed: false, stage: data };
+      // A paper's events (queued, OCR, ingested…) replace its one line, so the log names every paper
+      // once however many there are; ingestion keys them by the work id it started with.
+      const key = typeof data.workId === "string" ? data.workId : title;
+      const papers = state.papers.filter((line) => line.key !== key);
+      return { ...state, resumed: false, papers: [...papers, { key, title, event: data }] };
+    }
     case "zotero_result":
       return { ...state, ...readResult(state.action, envelope.data) };
     case "error":

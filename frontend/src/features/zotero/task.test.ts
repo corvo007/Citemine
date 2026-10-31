@@ -35,7 +35,8 @@ describe("Zotero task reducer", () => {
       { type: "done", data: {} },
     );
     expect(state).toMatchObject({ action: "sync", running: false, done: true, resumed: false, failed: false });
-    expect(state.progress).toHaveLength(1);
+    expect(state.stage).toMatchObject({ code: "zotero_changes" });
+    expect(state.papers).toEqual([]);
     expect(state.result).toEqual({
       action: "sync",
       counts: { imported: 1, updated: 1, alreadyPresent: 0, noPdf: 0, failed: 0, total: 2, otherTypes: 0 },
@@ -56,11 +57,25 @@ describe("Zotero task reducer", () => {
     expect(lostZoteroTask(started, "gone")).toMatchObject({ running: false, done: true, failed: true, error: "gone" });
   });
 
-  it("keeps the latest progress lines only", () => {
-    const events = Array.from({ length: 45 }, (_, i) => ({ type: "progress", data: { message: `line ${i}` } }));
-    const state = apply({ ...initialZoteroTaskState, action: "import", running: true }, ...events);
-    expect(state.progress).toHaveLength(30);
-    expect(state.progress.at(-1)).toEqual({ message: "line 44" });
+  it("keeps one line per paper, its latest event, however many papers and events there are", () => {
+    const paper = (workId: string, code: string) => ({
+      type: "progress",
+      data: { level: "paper", workId, code, paperTitle: `Paper ${workId}` },
+    });
+    const events = Array.from({ length: 40 }, (_, i) => [
+      paper(`w${i}`, "pdf_ocr"),
+      paper(`w${i}`, "step_waiting"),
+    ]).flat();
+    const state = apply(
+      { ...initialZoteroTaskState, action: "import", running: true },
+      { type: "progress", data: { level: "stage", code: "zotero_items", metrics: { total: 40, pending: 40 } } },
+      ...events,
+      paper("w0", "ingested"),
+    );
+    expect(state.papers).toHaveLength(40);
+    expect(state.papers.at(-1)).toMatchObject({ key: "w0", title: "Paper w0", event: { code: "ingested" } });
+    expect(state.papers[0]).toMatchObject({ key: "w1", event: { code: "step_waiting" } });
+    expect(state.stage).toMatchObject({ code: "zotero_items" });
   });
 });
 

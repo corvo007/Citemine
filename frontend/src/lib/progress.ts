@@ -65,7 +65,7 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
 };
 
 /** The event's own words: from its code when the client knows it, else the server's message. */
-function progressMessage(data: Record<string, unknown>): UiMessage {
+export function progressMessage(data: Record<string, unknown>): UiMessage {
   const code = progressCodeSchema.safeParse(data.code);
   if (code.success) {
     const metrics = Object.fromEntries(Object.entries(asRecord(data.metrics)).filter(

@@ -108,7 +108,9 @@ it("imports a chosen collection into a chosen library, shows its progress, stops
   );
   expect(screen.getByText("正在从 Zotero 导入…")).toBeInTheDocument();
   expect(screen.getByText("Zotero 中有 6 条文献，5 条待导入")).toBeInTheDocument();
-  expect(screen.getByText("Paper without PDF: 没有 PDF 附件，已跳过")).toBeInTheDocument();
+  expect(screen.getByTitle("Paper without PDF: 没有 PDF 附件，已跳过")).toHaveTextContent(
+    "没有 PDF 附件，已跳过Paper without PDF",
+  );
   expect(localStorage.getItem(ZOTERO_TASK_KEY)).toBe("zotero-import-1");
 
   fireEvent.click(screen.getByRole("button", { name: "停止" }));

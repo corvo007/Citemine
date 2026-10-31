@@ -64,7 +64,7 @@ it("writes the papers the menu would export into a chosen Zotero collection and 
     { type: "progress", data: { level: "paper", code: "zotero_exported", message: "Created", paperTitle: "Paper 1" } },
   );
   expect(within(dialog).getByText("正在写入 Zotero…")).toBeInTheDocument();
-  expect(within(dialog).getByText("Paper 1: 已在 Zotero 新建条目")).toBeInTheDocument();
+  expect(within(dialog).getByTitle("Paper 1: 已在 Zotero 新建条目")).toHaveTextContent("已在 Zotero 新建条目Paper 1");
   stream.emit(
     {
       type: "zotero_result",

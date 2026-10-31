@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, ChevronDown, CircleSlash, Loader2, X } from "lucide-react";
 import { Badge, Button, IconButton, cn } from "@/components/ui";
 import { messageText } from "@/lib/i18n/message";
-import { formatProgressDetail } from "@/lib/progress";
+import { formatProgressDetail, progressMessage } from "@/lib/progress";
 import type { ZoteroCollectionsView, ZoteroStatusView } from "./hooks";
 import { summarizeZoteroResult, type ZoteroTaskState } from "./task";
 
@@ -153,15 +153,29 @@ export function CollectionSelect({
 const RUNNING_KEYS = { import: "zotero.runningImport", sync: "zotero.runningSync", export: "zotero.runningExport" };
 const DONE_KEYS = { import: "zotero.doneImport", sync: "zotero.doneSync", export: "zotero.doneExport" };
 
-function ProgressLog({ lines, limit }: { lines: Record<string, unknown>[]; limit: number }) {
-  if (lines.length === 0) return null;
+/**
+ * The task's latest stage line, then a line per paper (the last `limit` updated, or all): what
+ * happened to it first, so a narrow column cuts the title rather than the outcome.
+ */
+function ProgressLog({ state, limit }: { state: ZoteroTaskState; limit?: number }) {
+  const papers = limit == null ? state.papers : state.papers.slice(-limit);
+  const stage = state.stage == null ? "" : formatProgressDetail(state.stage);
+  if (stage.length === 0 && papers.length === 0) return null;
   return (
-    <div className="max-h-28 space-y-0.5 overflow-auto">
-      {lines.slice(-limit).map((line, index) => {
-        const text = formatProgressDetail(line);
+    <div className="max-h-28 space-y-0.5 overflow-auto text-[11px] text-muted">
+      {stage.length > 0 && (
+        <div className="truncate" title={stage}>
+          {stage}
+        </div>
+      )}
+      {papers.map((line) => {
+        const outcome = messageText(progressMessage(line.event));
         return (
-          <div key={index} className="truncate text-[11px] text-muted" title={text}>
-            {text}
+          <div key={line.key} className="flex gap-1.5" title={`${line.title}: ${outcome}`}>
+            <span className={cn("shrink-0", line.event.status === "failed" ? "text-danger" : "text-ink-2")}>
+              {outcome}
+            </span>
+            <span className="min-w-0 truncate">{line.title}</span>
           </div>
         );
       })}
@@ -205,7 +219,7 @@ export function ZoteroTaskReport({
             {t("zotero.cancelFailed", { message: messageText(state.cancelError) })}
           </p>
         )}
-        <ProgressLog lines={state.progress} limit={4} />
+        <ProgressLog state={state} limit={4} />
       </div>
     );
   }
@@ -253,11 +267,11 @@ export function ZoteroTaskReport({
           {messageText(note)}
         </p>
       ))}
-      {state.progress.length > 0 && (
+      {(state.stage != null || state.papers.length > 0) && (
         <details>
           <summary className="cursor-pointer text-[11px] text-faint hover:text-muted">{t("zotero.log")}</summary>
           <div className="mt-1">
-            <ProgressLog lines={state.progress} limit={state.progress.length} />
+            <ProgressLog state={state} />
           </div>
         </details>
       )}
