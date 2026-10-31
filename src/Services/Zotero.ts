@@ -1,24 +1,19 @@
 import { db } from "@/DB/Client";
 import { works, libraryWorks, libraries } from "@/DB/Schema";
 import { getLibrary } from "@/Services/Library";
-import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
-import { generateId } from "@/Lib/IdGenerator";
-import type { PipelineItem, PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
+import { importNewItems } from "@/Services/Zotero/Import";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getSettings } from "@/Services/Settings";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
 import type { ZoteroConfig } from "@/Types/Settings";
 import {
   zoteroItemDataSchema,
-  zoteroAttachmentDataSchema,
   bbtExportResultSchema,
   ACADEMIC_ITEM_TYPES,
   mapZoteroCreators,
   mapZoteroYear,
   extractJournal,
-  selectPrimaryPdf,
   buildItemScript,
-  type ZoteroAttachmentData,
   type ZoteroEnvelope,
   type ZoteroStatus,
   type ZoteroCollectionInfo,
@@ -28,22 +23,18 @@ import {
   type ExportableWork,
 } from "@/Types/Zotero";
 import { eq, and, inArray, isNull } from "drizzle-orm";
-import { mkdirSync, existsSync, copyFileSync, writeFileSync } from "node:fs";
-import { basename, resolve, join } from "node:path";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import { BadRequestError, ServiceUnavailableError, NotFoundError } from "@/Lib/ApiError";
-import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
 import { plainMetadataText } from "@/Lib/MetadataText";
 
-const ZOTERO_PDF_DIR = join(DATA_DIR, "papers", "zotero");
-
-// Per-item progress lines (the client words them from `code`)
-const NO_PDF_TEXT: ProgressText = { code: "zotero_no_pdf", message: "No PDF attachment, skipped" };
+// Per-item export progress lines (the client words them from `code`)
 const EXPORTED_TEXT: ProgressText = { code: "zotero_exported", message: "Created a Zotero item" };
 const MATCHED_TEXT: ProgressText = { code: "zotero_matched", message: "Matched an existing Zotero item" };
-const failureText = (code: "ingest_failed" | "zotero_export_failed", err: unknown): ProgressText => ({
-  code,
-  message: code === "ingest_failed" ? "Cannot read the PDF" : "Export failed",
+const exportFailedText = (err: unknown): ProgressText => ({
+  code: "zotero_export_failed",
+  message: "Export failed",
   error: err instanceof Error ? err.message : String(err),
 });
 
@@ -238,7 +229,7 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
       // Intentional batch-continuation: log + count, don't re-throw (other items should still export)
       failed++;
       log.error({ module: "Zotero" }, `Export failed "${row.title}": ${(err as Error).message}`);
-      progress?.paper(row.id, "zotero", "failed", failureText("zotero_export_failed", err), row.title ?? undefined);
+      progress?.paper(row.id, "zotero", "failed", exportFailedText(err), row.title ?? undefined);
     }
   }
 
@@ -368,104 +359,6 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
   };
 }
 
-// ─── Shared import logic ───
-
-/** Import new Zotero items: acquire PDFs + run ingestion + write back keys */
-async function importNewItems(
-  client: ZoteroClient,
-  envelopes: ZoteroEnvelope[],
-  libraryId: string,
-  signal?: AbortSignal,
-  progress?: ProgressReporter,
-): Promise<{ imported: number; noPdf: number; duplicates: number; failed: number }> {
-  if (!existsSync(ZOTERO_PDF_DIR)) mkdirSync(ZOTERO_PDF_DIR, { recursive: true });
-
-  const pipelineItems: PipelineItem[] = [];
-  const zoteroKeyMap = new Map<string, string>();
-  let noPdf = 0;
-  let acquireFailed = 0;
-
-  for (const env of envelopes) {
-    signal?.throwIfAborted();
-    const itemData = zoteroItemDataSchema.parse(env.data);
-    const title = plainMetadataText(itemData.title); // Zotero titles keep <i>/<sub> markup
-    const pdf = await findPdfAttachment(client, env.key, signal);
-
-    if (pdf == null) {
-      log.warn({ module: "Zotero" }, `No PDF for "${title}" (${env.key}), skipping`);
-      progress?.paper(env.key, "zotero", "done", NO_PDF_TEXT, title);
-      noPdf++;
-      continue;
-    }
-
-    const workId = generateId();
-    const safeFilename = sanitizeFilename(pdf.filename ?? `${env.key}.pdf`);
-    const destPath = `${ZOTERO_PDF_DIR}/${workId}-${safeFilename}`;
-
-    try {
-      await acquirePdf(client, pdf, destPath, signal);
-    } catch (err) {
-      if (signal?.aborted === true) throw err;
-      // Intentional batch-continuation: one unreadable/moved file must not sink the batch
-      acquireFailed++;
-      log.error({ module: "Zotero" }, `Cannot read PDF for "${title}" (${env.key}): ${(err as Error).message}`);
-      progress?.paper(env.key, "zotero", "failed", failureText("ingest_failed", err), title);
-      continue;
-    }
-
-    zoteroKeyMap.set(workId, env.key);
-    pipelineItems.push({
-      input: {
-        workId,
-        pdfPath: destPath,
-        sourceMode: "zotero",
-        metadata: {
-          title: title !== "" ? title : undefined,
-          doi: itemData.DOI !== "" ? itemData.DOI : undefined,
-          authors: mapZoteroCreators(itemData.creators),
-          year: mapZoteroYear(itemData.date) ?? undefined,
-          journal: extractJournal(itemData) ?? undefined,
-          abstract: itemData.abstractNote !== "" ? itemData.abstractNote : undefined,
-        },
-      },
-    });
-  }
-
-  log.info(
-    { module: "Zotero" },
-    `${pipelineItems.length} items with PDF, ${noPdf} without, ${acquireFailed} unreadable`,
-  );
-
-  if (pipelineItems.length === 0) {
-    return { imported: 0, noPdf, duplicates: 0, failed: acquireFailed };
-  }
-
-  const results = await runIngestionPipeline(pipelineItems, { libraryId, signal, progress });
-
-  // Write back zoteroItemKey for every work now in CiteMine (an abstract-only one too, or it is redone
-  // on each import). Use index-based access: pipelineItems[i].input.workId is the temp ID in
-  // zoteroKeyMap, while r.workId is the canonical ID (same for ingested, different for duplicates)
-  const inCitemine = (r: PipelineResult) => r.status === "ingested" || r.status === "abstract-only";
-  for (const [i, r] of results.entries()) {
-    if (!inCitemine(r) && r.status !== "duplicate") continue;
-    const inputWorkId = pipelineItems[i]?.input.workId;
-    if (inputWorkId == null) continue;
-    const zKey = zoteroKeyMap.get(inputWorkId);
-    if (zKey == null) continue;
-    db.update(works)
-      .set({ zoteroItemKey: zKey })
-      .where(and(eq(works.id, r.workId), isNull(works.zoteroItemKey)))
-      .run();
-  }
-
-  const imported = results.filter(inCitemine).length; // abstract-only: no PDF text, its log line says so
-  const duplicates = results.filter((r) => r.status === "duplicate").length;
-  const failed = results.filter((r) => r.status === "failed").length + acquireFailed;
-
-  log.info({ module: "Zotero" }, `Import batch: ${imported} ingested, ${duplicates} dup, ${failed} failed`);
-  return { imported, noPdf, duplicates, failed };
-}
-
 // ─── Internal helpers ───
 
 async function requireZotero(client: ZoteroClient): Promise<void> {
@@ -553,47 +446,4 @@ function setSyncCursor(libraryId: string, cursor: SyncCursor & { version: number
     })
     .where(eq(libraries.id, libraryId))
     .run();
-}
-
-/** Pick the PDF to ingest among an item's children (original over derived copies) */
-async function findPdfAttachment(
-  client: ZoteroClient,
-  itemKey: string,
-  signal?: AbortSignal,
-): Promise<ZoteroAttachmentData | null> {
-  const children = await client.fetchZoteroChildren(itemKey, signal);
-  const attachments: ZoteroAttachmentData[] = [];
-  for (const child of children) {
-    const parsed = zoteroAttachmentDataSchema.safeParse(child.data);
-    if (parsed.success) attachments.push(parsed.data);
-  }
-  return selectPrimaryPdf(attachments);
-}
-
-/** Copy linked_file or download imported_file to destPath */
-async function acquirePdf(
-  client: ZoteroClient,
-  att: ZoteroAttachmentData,
-  destPath: string,
-  signal?: AbortSignal,
-): Promise<void> {
-  if (att.linkMode === "linked_file" && att.path != null) {
-    const path = client.localFilePath(att.path);
-    if (!existsSync(path)) {
-      throw new NotFoundError(
-        `Linked PDF not found: ${path}. For Docker, mount the attachment directory and configure Zotero path mappings.`,
-      );
-    }
-    copyFileSync(path, destPath);
-  } else {
-    const buf = await client.downloadZoteroFile(att.key, signal);
-    writeFileSync(destPath, buf);
-  }
-}
-
-/** Remove characters unsafe for filenames */
-function sanitizeFilename(name: string): string {
-  return basename(name)
-    .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
-    .slice(0, 200);
 }
