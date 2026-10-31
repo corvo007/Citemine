@@ -6,7 +6,7 @@ import { BadRequestError, NotFoundError, ServiceUnavailableError } from "@/Lib/A
 import { log } from "@/Lib/Logger";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
 import { buildItemScript } from "@/Lib/ZoteroItemScript";
-import { createZoteroClient } from "@/Providers/Zotero/Client";
+import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getLibrary } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { fromStoredLocation } from "@/Services/Ingestion/ContentStore";
@@ -41,6 +41,9 @@ export interface ZoteroExportOptions {
  * data dir; a work whose DOI/title already exists in Zotero is matched instead of
  * duplicated. The Zotero key is written back per work as soon as it is known, so an
  * abort or crash mid-batch never leaves created items untracked.
+ *
+ * A stop takes effect between items and the task still reports what was written: before the
+ * first item that is nothing, not an error.
  */
 export async function exportToZotero(options: ZoteroExportOptions): Promise<ZoteroExportResult> {
   const { workIds, collectionKey, signal, progress } = options;
@@ -57,22 +60,99 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
     throw new BadRequestError("Export needs workIds, or the libraryId whose papers not yet in Zotero to export");
   }
 
-  const reachable = await client.pingBBT(bbtToken, signal);
-  if (!reachable) {
+  const rows = selectExportRows(workIds, libId);
+  const counts: ZoteroExportResult = {
+    exported: 0,
+    matched: 0,
+    metadataOnly: 0,
+    skipped: 0,
+    failed: 0,
+    total: rows.length,
+  };
+  const stopped = () => signal?.aborted === true; // read afresh: a stop lands while items await
+
+  try {
+    await checkBridge(client, bbtToken, collectionKey, signal);
+  } catch (err) {
+    if (stopped()) return counts;
+    throw err;
+  }
+
+  for (const row of rows) {
+    if (stopped()) break;
+
+    // Already linked to a Zotero item (only reachable when workIds names it explicitly)
+    if (row.zoteroItemKey != null) {
+      counts.skipped++;
+      continue;
+    }
+
+    // fileLocation is a local PDF for pdf_ocr works, a source URL for html_api works,
+    // and a never-written path for abstract-only works — only the first gets an attachment.
+    const pdfAbsPath = localPdfPath(row.fileLocation);
+    const work: ExportableWork = {
+      id: row.id,
+      title: row.title,
+      doi: row.doi,
+      authors: row.authors,
+      year: row.year,
+      journal: row.journal,
+      url: row.landingPageUrl ?? (/^https?:\/\//.test(row.fileLocation) ? row.fileLocation : null),
+    };
+    const script = buildItemScript(work, pdfAbsPath != null ? client.zoteroFilePath(pdfAbsPath) : null, collectionKey);
+
+    try {
+      // No signal: once sent, the script runs to its end inside Zotero whether or not the request is cut,
+      // and cutting it would only lose the key of the item it creates. A stop waits for this item.
+      const result = bbtExportResultSchema.parse(await client.executeBBT(script, bbtToken));
+      db.update(works).set({ zoteroItemKey: result.key }).where(eq(works.id, row.id)).run();
+      if (result.existed) counts.matched++;
+      else counts.exported++;
+      if (pdfAbsPath == null) counts.metadataOnly++;
+      progress?.paper(row.id, "zotero", "done", result.existed ? MATCHED_TEXT : EXPORTED_TEXT, row.title ?? undefined);
+      log.debug(
+        { module: "Zotero" },
+        `Export: "${row.title}" → ${result.key}${result.existed ? " (existing)" : ""}${result.attached ? " +pdf" : ""}`,
+      );
+    } catch (err) {
+      // Intentional batch-continuation: log + count, don't re-throw (other items should still export)
+      counts.failed++;
+      log.error({ module: "Zotero" }, `Export failed "${row.title}": ${(err as Error).message}`);
+      progress?.paper(row.id, "zotero", "failed", exportFailedText(err), row.title ?? undefined);
+    }
+  }
+
+  log.info(
+    { module: "Zotero" },
+    `Export ${stopped() ? "stopped" : "done"}: ${counts.exported} exported, ${counts.matched} matched (${counts.metadataOnly} without PDF), ${counts.skipped} skipped, ${counts.failed} failed`,
+  );
+  return counts;
+}
+
+/** The bridge answers this token, and the target collection exists: one check instead of N identical per-item failures */
+async function checkBridge(
+  client: ZoteroClient,
+  bbtToken: string,
+  collectionKey: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  const bridge = await client.pingBBT(bbtToken, signal);
+  if (!bridge.ok) {
     throw new ServiceUnavailableError(
-      "Zotero Debug Bridge is not reachable (Zotero running? plugin installed? token matches extensions.zotero.debug-bridge.token?)",
+      `Zotero Debug Bridge is not reachable (Zotero running? plugin installed? token matches extensions.zotero.debug-bridge.token?): ${bridge.error.message}`,
       "zotero-bbt",
     );
   }
-
-  // One preflight instead of N identical per-item failures inside the bridge
   if (collectionKey != null) {
     const collections = await client.fetchZoteroCollections(signal);
     if (!collections.some((c) => c.key === collectionKey)) {
       throw new NotFoundError(`Zotero collection not found: ${collectionKey}`);
     }
   }
+}
 
+/** Named works wherever they are tagged (narrowed to a library when one is given), or a library's works not yet in Zotero */
+function selectExportRows(workIds: string[] | undefined, libId: string | null) {
   const exportColumns = {
     id: works.id,
     title: works.title,
@@ -92,68 +172,11 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
           works.id,
           db.select({ id: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.libraryId, libId)),
         );
-  const rows = db
+  return db
     .select(exportColumns)
     .from(works)
     .where(workIds != null ? and(inArray(works.id, workIds), inLibrary) : and(inLibrary, isNull(works.zoteroItemKey)))
     .all();
-
-  const total = rows.length;
-  let exported = 0;
-  let matched = 0;
-  let metadataOnly = 0;
-  let skipped = 0;
-  let failed = 0;
-
-  const stopped = () => signal?.aborted === true; // a stop reports what was written before it
-  for (const row of rows) {
-    if (stopped()) break;
-
-    // Already linked to a Zotero item (only reachable when workIds names it explicitly)
-    if (row.zoteroItemKey != null) {
-      skipped++;
-      continue;
-    }
-
-    // fileLocation is a local PDF for pdf_ocr works, a source URL for html_api works,
-    // and a never-written path for abstract-only works — only the first gets an attachment.
-    const pdfAbsPath = localPdfPath(row.fileLocation);
-    const work: ExportableWork = {
-      id: row.id,
-      title: row.title,
-      doi: row.doi,
-      authors: row.authors,
-      year: row.year,
-      journal: row.journal,
-      url: row.landingPageUrl ?? (/^https?:\/\//.test(row.fileLocation) ? row.fileLocation : null),
-    };
-    const script = buildItemScript(work, pdfAbsPath != null ? client.zoteroFilePath(pdfAbsPath) : null, collectionKey);
-
-    try {
-      const result = bbtExportResultSchema.parse(await client.executeBBT(script, bbtToken, signal));
-      db.update(works).set({ zoteroItemKey: result.key }).where(eq(works.id, row.id)).run();
-      if (result.existed) matched++;
-      else exported++;
-      if (pdfAbsPath == null) metadataOnly++;
-      progress?.paper(row.id, "zotero", "done", result.existed ? MATCHED_TEXT : EXPORTED_TEXT, row.title ?? undefined);
-      log.debug(
-        { module: "Zotero" },
-        `Export: "${row.title}" → ${result.key}${result.existed ? " (existing)" : ""}${result.attached ? " +pdf" : ""}`,
-      );
-    } catch (err) {
-      if (stopped()) break;
-      // Intentional batch-continuation: log + count, don't re-throw (other items should still export)
-      failed++;
-      log.error({ module: "Zotero" }, `Export failed "${row.title}": ${(err as Error).message}`);
-      progress?.paper(row.id, "zotero", "failed", exportFailedText(err), row.title ?? undefined);
-    }
-  }
-
-  log.info(
-    { module: "Zotero" },
-    `Export done: ${exported} exported, ${matched} matched (${metadataOnly} without PDF), ${skipped} skipped, ${failed} failed`,
-  );
-  return { exported, matched, metadataOnly, skipped, failed, total };
 }
 
 /** Absolute path of a work's PDF when fileLocation is a local file that exists, else null */

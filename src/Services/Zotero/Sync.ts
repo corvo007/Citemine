@@ -4,7 +4,7 @@ import { libraries, works } from "@/DB/Schema";
 import { log } from "@/Lib/Logger";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import { extractJournal, mapZoteroCreators, mapZoteroYear } from "@/Lib/ZoteroItems";
-import { createZoteroClient } from "@/Providers/Zotero/Client";
+import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getLibrary } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { zoteroItemDataSchema, type ZoteroEnvelope, type ZoteroSyncResult } from "@/Types/Zotero";
@@ -24,31 +24,29 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
   await requireZotero(client);
   const libId = getLibrary(options.libraryId).id; // an unknown library is a 404 up front
 
-  // A cursor only holds for the Zotero instance and the collection it was recorded against:
-  // another collection's items older than the cursor would never be seen.
-  const serverId = await client.fetchZoteroServerId(signal);
+  const nothing: ZoteroSyncResult = {
+    imported: 0,
+    updated: 0,
+    alreadyPresent: 0,
+    noPdf: 0,
+    failed: 0,
+    total: 0,
+    otherTypes: 0,
+  };
   const followed = collectionKey ?? null;
-  const cursor = getSyncCursor(libId);
-  let sinceVersion = cursor.version ?? 0;
-  if (cursor.version != null && (cursor.serverId !== serverId || cursor.collectionKey !== followed)) {
-    log.warn(
-      { module: "Zotero" },
-      `Sync cursor belongs to Zotero instance ${cursor.serverId ?? "unknown"} / collection ${cursor.collectionKey ?? "(whole library)"}, ` +
-        `now ${serverId ?? "unknown"} / ${followed ?? "(whole library)"} — full resync`,
-    );
-    sinceVersion = 0;
+  let changes: { serverId: string | null; envelopes: ZoteroEnvelope[]; newVersion: number };
+  try {
+    changes = await fetchChanges(client, libId, collectionKey, signal);
+  } catch (err) {
+    // Stopped while reading the changes: nothing was synced (the cursor stays), and the task still reports that
+    if (signal?.aborted === true) return nothing;
+    throw err;
   }
-
-  const { items: envelopes, libraryVersion: newVersion } = await client.fetchZoteroItemsSince(
-    sinceVersion,
-    collectionKey,
-    signal,
-  );
-  log.info({ module: "Zotero" }, `Sync since=v${sinceVersion}: ${envelopes.length} items, library v${newVersion}`);
+  const { serverId, envelopes, newVersion } = changes;
 
   if (envelopes.length === 0) {
     setSyncCursor(libId, { version: newVersion, serverId, collectionKey: followed });
-    return { imported: 0, updated: 0, alreadyPresent: 0, noPdf: 0, failed: 0, total: 0, otherTypes: 0 };
+    return nothing;
   }
 
   const academic = filterAcademic(envelopes);
@@ -121,6 +119,33 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
     total: academic.length,
     otherTypes,
   };
+}
+
+/** Items changed in Zotero since the library's cursor, with the instance and library version to record next */
+async function fetchChanges(
+  client: ZoteroClient,
+  libId: string,
+  collectionKey: string | undefined,
+  signal: AbortSignal | undefined,
+): Promise<{ serverId: string | null; envelopes: ZoteroEnvelope[]; newVersion: number }> {
+  // A cursor only holds for the Zotero instance and the collection it was recorded against:
+  // another collection's items older than the cursor would never be seen.
+  const serverId = await client.fetchZoteroServerId(signal);
+  const followed = collectionKey ?? null;
+  const cursor = getSyncCursor(libId);
+  let sinceVersion = cursor.version ?? 0;
+  if (cursor.version != null && (cursor.serverId !== serverId || cursor.collectionKey !== followed)) {
+    log.warn(
+      { module: "Zotero" },
+      `Sync cursor belongs to Zotero instance ${cursor.serverId ?? "unknown"} / collection ${cursor.collectionKey ?? "(whole library)"}, ` +
+        `now ${serverId ?? "unknown"} / ${followed ?? "(whole library)"} — full resync`,
+    );
+    sinceVersion = 0;
+  }
+
+  const { items, libraryVersion } = await client.fetchZoteroItemsSince(sinceVersion, collectionKey, signal);
+  log.info({ module: "Zotero" }, `Sync since=v${sinceVersion}: ${items.length} items, library v${libraryVersion}`);
+  return { serverId, envelopes: items, newVersion: libraryVersion };
 }
 
 /** Update metadata fields on an existing work matched by zoteroItemKey */

@@ -8,7 +8,7 @@ import type { ZoteroCollectionInfo, ZoteroStatus } from "@/Types/Zotero";
 export async function getZoteroStatus(config: ZoteroConfig = getSettings().zotero): Promise<ZoteroStatus> {
   const client = createZoteroClient(config);
   const available = await client.pingZotero();
-  const bridgeAvailable = config.bbtToken.length > 0 ? await client.pingBBT(config.bbtToken) : null;
+  const bridgeAvailable = config.bbtToken.length > 0 ? (await client.pingBBT(config.bbtToken)).ok : null;
   return { available, bridgeAvailable };
 }
 

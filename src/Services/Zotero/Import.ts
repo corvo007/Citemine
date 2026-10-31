@@ -45,7 +45,15 @@ export async function importFromZotero(options: ZoteroImportOptions): Promise<Zo
   await requireZotero(client);
   const libId = getLibrary(options.libraryId).id; // an unknown library is a 404 up front
 
-  const envelopes = await client.fetchZoteroItems(collectionKey, signal);
+  let envelopes: ZoteroEnvelope[];
+  try {
+    envelopes = await client.fetchZoteroItems(collectionKey, signal);
+  } catch (err) {
+    // Stopped while reading the item list: nothing was imported, and the task still reports that
+    if (signal?.aborted === true)
+      return { imported: 0, alreadyPresent: 0, noPdf: 0, failed: 0, total: 0, otherTypes: 0 };
+    throw err;
+  }
   log.info({ module: "Zotero" }, `Fetched ${envelopes.length} items`);
 
   const academic = filterAcademic(envelopes);

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { http } from "@/Lib/HttpClient";
 import type { ImpitResponse } from "impit";
 import { ProviderError } from "@/Lib/ApiError";
+import { fail, ok, type Result } from "@/Lib/Result";
 import type { ZoteroConfig } from "@/Types/Settings";
 import { mapZoteroFilePath } from "@/Lib/ZoteroPaths";
 import {
@@ -183,14 +184,21 @@ export function createZoteroClient(config: ZoteroConfig) {
     return decoded;
   }
 
-  /** Check if the Debug Bridge is reachable with this token */
-  async function pingBBT(token: string, signal?: AbortSignal): Promise<boolean> {
+  /**
+   * Check the Debug Bridge runs scripts for this token; the failure says why (refused, wrong token…).
+   * A stop is not an unreachable bridge: it is rethrown.
+   */
+  async function pingBBT(token: string, signal?: AbortSignal): Promise<Result<void>> {
+    let answer: unknown;
     try {
-      const result = await executeBBT('return "pong"', token, signal);
-      return result === "pong";
-    } catch {
-      return false;
+      answer = await executeBBT('return "pong"', token, signal);
+    } catch (err) {
+      signal?.throwIfAborted();
+      return fail(err instanceof Error ? err : new Error(String(err)));
     }
+    return answer === "pong"
+      ? ok(undefined)
+      : fail(new ProviderError(`Debug Bridge answered ${JSON.stringify(answer)} instead of "pong"`, "zotero-bbt"));
   }
 
   // ─── Incremental fetch ───
