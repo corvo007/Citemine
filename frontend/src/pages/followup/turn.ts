@@ -1,13 +1,16 @@
 import type { SseEnvelope } from "@/lib/sse/events";
-import type { EvidenceEvent } from "@/stores/queryStore";
-import type { FollowUp, FollowUpStatus } from "@/types/api";
+import type { FollowUp, FollowUpEvidence, FollowUpStatus } from "@/types/api";
 import type { UiMessage } from "@/lib/i18n/message";
 import { asRecord } from "@/lib/records";
+import { citedRecord, type CitedEvidence } from "@/lib/references";
 
 /** The tool step a running turn is on, shown in place of the answer until text arrives. */
 export interface FollowUpActivity {
   tool: string;
+  /** What the step looks up: the search terms, a trial's NCT id, a drug, a record's id. */
   query: string | null;
+  /** The database a search_database or get_database_record step queries. */
+  source: string | null;
   papers: number | null;
 }
 
@@ -19,10 +22,16 @@ export interface FollowUpTurn {
   question: string;
   quote: string | null;
   answer: string;
-  evidence: EvidenceEvent[];
+  /** The passages and records this turn found, numbered after everything already on the page. */
+  evidence: CitedEvidence[];
   status: FollowUpStatus;
   error: UiMessage | null;
   activity: FollowUpActivity | null;
+}
+
+/** A follow-up source as the page shows it: a passage as is, a record read like a report reference. */
+function citedEvidence(item: FollowUpEvidence): CitedEvidence | null {
+  return item.kind === "record" ? citedRecord(item) : item;
 }
 
 export function turnFromFollowUp(followUp: FollowUp): FollowUpTurn {
@@ -32,7 +41,7 @@ export function turnFromFollowUp(followUp: FollowUp): FollowUpTurn {
     question: followUp.question,
     quote: followUp.quote,
     answer: followUp.answer,
-    evidence: followUp.evidence,
+    evidence: followUp.evidence.flatMap((item) => citedEvidence(item) ?? []),
     status: followUp.status,
     error: followUp.error,
     activity: null,
@@ -58,23 +67,28 @@ export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): Foll
       if (data.step === "init") return { ...turn, id: text(data.followUpId) || turn.id };
       // A tool step: whatever text streamed before it was the model thinking aloud, not the answer.
       if (data.step === "tool") {
-        const query = text(data.query);
         return {
           ...turn,
           answer: "",
-          activity: { tool: text(data.tool), query: query.length > 0 ? query : null, papers: numberOrNull(data.papers) },
+          activity: {
+            tool: text(data.tool),
+            query: text(data.query) || null,
+            source: text(data.source) || null,
+            papers: numberOrNull(data.papers),
+          },
         };
       }
       if (data.step === "cancelled") return { ...turn, status: "cancelled", error: text(data.detail) || null, activity: null };
       return { ...turn };
     case "evidence": {
-      const item = data as unknown as EvidenceEvent;
+      const item = citedEvidence(data as unknown as FollowUpEvidence);
+      if (item == null) return turn;
       const rest = turn.evidence.filter((existing) => existing.contextId !== item.contextId);
       return { ...turn, evidence: [...rest, item].sort((a, b) => a.rank - b.rank) };
     }
     case "answer_delta":
       return { ...turn, answer: turn.answer + text(data.text), activity: null };
-    // The final answer keeps only the passages it cites, as the stored turn does.
+    // The final answer keeps only the passages and records it cites, as the stored turn does.
     case "answer": {
       const answer = text(data.text) || turn.answer;
       const evidence = turn.evidence.filter((item) => answer.includes(`[${item.contextId}]`));

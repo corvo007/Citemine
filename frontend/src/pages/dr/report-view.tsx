@@ -19,14 +19,12 @@ import { CopyButton } from "@/features/export/CopyButton";
 import { WordExportButton } from "@/features/export/WordExportButton";
 import { readOutline } from "@/lib/outline";
 import type { DrTimelineEvent } from "@/stores/drStore";
-import type { EvidenceEvent } from "@/stores/queryStore";
 import { FollowUpThread } from "@/pages/followup/FollowUpThread";
 import type { FollowUpTurn } from "@/pages/followup/turn";
-import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
 import { buildReportExport } from "./export";
-import { readReportReferences } from "@/lib/references";
+import { readReportReferences, type CitedEvidence } from "@/lib/references";
 import { readWritingFacts } from "./shared";
-import { ReferenceInspector } from "@/components/ReferenceInspector";
+import { ReferenceInspector, useCitedDrawer } from "@/components/ReferenceInspector";
 import { NoteSourcePanel } from "./note-source-panel";
 import { noteChips, readNoteSources } from "./note-sources";
 import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
@@ -65,8 +63,8 @@ export function ReportView({
   /** The scroll container, where text can be selected and quoted in a follow-up. */
   scrollRef: RefObject<HTMLDivElement | null>;
   followUps: FollowUpTurn[];
-  /** Passages the follow-ups found, numbered after the report's references. */
-  followUpEvidence: EvidenceEvent[];
+  /** Passages and records the follow-ups found, numbered after the report's references. */
+  followUpEvidence: CitedEvidence[];
   onRegenerateFollowUp: (turn: FollowUpTurn) => void;
   /** A follow-up is running; only one runs at a time. */
   followUpBusy: boolean;
@@ -153,19 +151,15 @@ export function ReportView({
     },
     [reportTitle, sectionNotes, openSectionNotes],
   );
-  // A follow-up's own passages open beside the report the way quick-search evidence does.
+  // A follow-up's own passages and records open beside the report the way quick-search evidence does.
+  const openCited = useCitedDrawer(setDrawer);
   const followUpCitations = useMemo<CitationContext>(
     () => ({
       evidenceById: new Map(followUpEvidence.map((item) => [item.contextId, item])),
       evidenceByRank: new Map(followUpEvidence.map((item) => [item.rank, item])),
-      onOpen: (item) =>
-        setDrawer({
-          open: true,
-          title: item.docTitle ?? t("search.untitled"),
-          content: <SourceInspector source={sourceFromEvidence(item)} />,
-        }),
+      onOpen: openCited,
     }),
-    [followUpEvidence, setDrawer, t],
+    [followUpEvidence, openCited],
   );
   return (
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">

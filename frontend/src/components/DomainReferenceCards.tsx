@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { AlertCircle, ExternalLink } from "lucide-react";
 import { asRecord } from "@/lib/records";
+import type { ReportReferenceDetail } from "@/lib/references";
 import { TrialFacts, readTrialFacts, type TrialFacts as TrialFactsData } from "./TrialFacts";
+import { DatabaseEvidenceCards, databaseRecordTitle } from "./DatabaseEvidenceCards";
 
 export interface ClinicalTrialReferenceView {
   refNum: number;
@@ -15,17 +17,64 @@ export interface ClinicalTrialReferenceView {
   facts: TrialFactsData;
 }
 
+/** What each card list takes besides its records. */
+interface CardListOptions {
+  withHeading?: boolean;
+  /** Page find's key for the card's title, when the list holds one record (a quick-search evidence row). */
+  findKey?: string;
+}
+
+/**
+ * One record a follow-up cited, as the report shows it: a trial, an FDA label, a FAERS summary or a
+ * database record. `onOpen` opens it in full beside the page.
+ */
+export function RecordCard({
+  reference,
+  onOpen,
+  findKey,
+}: {
+  reference: ReportReferenceDetail;
+  onOpen: () => void;
+  findKey?: string;
+}) {
+  const options = { withHeading: false, findKey };
+  switch (reference.kind) {
+    case "clinical_trial":
+      return <ClinicalTrialCards trials={readClinicalTrialReferences([reference.raw])} onOpen={onOpen} {...options} />;
+    case "fda_label":
+      return <FdaLabelCards labels={readFdaLabelReferences([reference.raw])} {...options} />;
+    case "fda_safety":
+      return <FdaSafetyCards snapshots={readFdaSafetyReferences([reference.raw])} {...options} />;
+    default:
+      return <DatabaseEvidenceCards references={[reference.raw]} {...options} />;
+  }
+}
+
+/** The title `RecordCard` shows for a record, as page find searches it. */
+export function recordCardTitle(reference: ReportReferenceDetail): string {
+  const raw = [reference.raw];
+  return (
+    readClinicalTrialReferences(raw)[0]?.title ??
+    labelCardName(readFdaLabelReferences(raw)[0]) ??
+    readFdaSafetyReferences(raw)[0]?.drugName ??
+    databaseRecordTitle(reference.raw) ??
+    reference.title
+  );
+}
+
 export function ClinicalTrialCards({
   trials,
   onOpen,
+  withHeading = true,
+  findKey,
 }: {
   trials: ClinicalTrialReferenceView[];
   onOpen?: (refNum: number) => void;
-}) {
+} & CardListOptions) {
   const { t } = useTranslation();
   return (
-    <section className="mt-8 border-t border-line pt-5">
-      <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.clinicalEvidence")}</h2>
+    <section className={withHeading ? "mt-8 border-t border-line pt-5" : ""}>
+      {withHeading && <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.clinicalEvidence")}</h2>}
       <div className="space-y-3">
         {trials.map((trial) => (
           <article key={trial.nctId} className="rounded-lg border border-line bg-surface p-4">
@@ -35,7 +84,9 @@ export function ClinicalTrialCards({
                   <span>[{trial.refNum}]</span>
                   <span>{trial.nctId}</span>
                 </div>
-                <h3 className="mt-1 text-sm font-medium leading-snug text-ink">{trial.title}</h3>
+                <h3 data-find-key={findKey} className="mt-1 text-sm font-medium leading-snug text-ink">
+                  {trial.title}
+                </h3>
               </div>
               <a
                 href={trial.url}
@@ -105,20 +156,20 @@ export interface FdaLabelReferenceView {
   hasBoxedWarning: boolean;
 }
 
-export function FdaLabelCards({
-  labels,
-  withHeading = true,
-}: {
-  labels: FdaLabelReferenceView[];
-  withHeading?: boolean;
-}) {
+/** A label's brand names, else its generic names, else its SPL set. */
+function labelCardName(label: FdaLabelReferenceView | undefined): string | undefined {
+  if (label == null) return undefined;
+  return label.brandNames.join(" / ") || label.genericNames.join(" / ") || label.setId;
+}
+
+export function FdaLabelCards({ labels, withHeading = true, findKey }: { labels: FdaLabelReferenceView[] } & CardListOptions) {
   const { t } = useTranslation();
   return (
     <section className={withHeading ? "mt-8 border-t border-line pt-5" : ""}>
       {withHeading && <h2 className="mb-3 text-sm font-semibold text-ink">{t("dr.fdaLabelEvidence")}</h2>}
       <div className="space-y-3">
         {labels.map((label) => {
-          const displayName = label.brandNames.join(" / ") || label.genericNames.join(" / ") || label.setId;
+          const displayName = labelCardName(label);
           return (
             <article key={label.setId} className="rounded-lg border border-line bg-surface p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -127,7 +178,9 @@ export function FdaLabelCards({
                     <span>[{label.refNum}]</span>
                     <span>{t("dr.fdaStructuredLabel")}</span>
                   </div>
-                  <h3 className="mt-1 text-sm font-medium leading-snug text-ink">{displayName}</h3>
+                  <h3 data-find-key={findKey} className="mt-1 text-sm font-medium leading-snug text-ink">
+                    {displayName}
+                  </h3>
                   {label.genericNames.length > 0 && (
                     <p className="mt-1 text-xs text-ink-2">
                       <span className="font-medium">{t("dr.genericName")}:</span> {label.genericNames.join(" / ")}
@@ -231,10 +284,8 @@ export interface FdaSafetyReferenceView {
 export function FdaSafetyCards({
   snapshots,
   withHeading = true,
-}: {
-  snapshots: FdaSafetyReferenceView[];
-  withHeading?: boolean;
-}) {
+  findKey,
+}: { snapshots: FdaSafetyReferenceView[] } & CardListOptions) {
   const { t } = useTranslation();
   return (
     <section className={withHeading ? "mt-8 border-t border-line pt-5" : ""}>
@@ -251,7 +302,9 @@ export function FdaSafetyCards({
                   <span>[{snapshot.refNum}]</span>
                   <span>openFDA FAERS</span>
                 </div>
-                <h3 className="mt-1 text-sm font-medium leading-snug text-ink">{snapshot.drugName}</h3>
+                <h3 data-find-key={findKey} className="mt-1 text-sm font-medium leading-snug text-ink">
+                  {snapshot.drugName}
+                </h3>
                 <p className="mt-1 text-xs text-ink-2">
                   {t("dr.queryScope")}: {snapshot.queryScope} · {snapshot.searchField}=[
                   {snapshot.searchTerms.join(" OR ")}]

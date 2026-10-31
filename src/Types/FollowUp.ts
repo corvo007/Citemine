@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sseEvidenceEventSchema } from "@/Types/Query";
+import { domainReferenceSchema } from "@/Types/DomainReference";
 
 /** POST /api/queries/:id/followups — a follow-up question on a finished quick search or Deep Research run. */
 export const followUpBodySchema = z.object({
@@ -12,10 +13,36 @@ export type FollowUpBody = z.infer<typeof followUpBodySchema>;
 export const followUpStatusSchema = z.enum(["running", "done", "error", "cancelled"]);
 export type FollowUpStatus = z.infer<typeof followUpStatusSchema>;
 
+/** A paper passage a follow-up found, in the shape of a quick-search evidence item; `rank` is its number. */
+export const followUpPassageSchema = sseEvidenceEventSchema.extend({ kind: z.literal("passage") });
+
 /**
- * One turn of a run's follow-up thread. The answer cites passages with canonical [ctx-…] ids, like a
- * quick-search answer, and a Deep Research thread may also cite the report's numbered references [n].
- * `evidence` holds the passages this turn found and cited; each `rank` is its number in the thread.
+ * A registry, regulator or database record a follow-up found: its frozen snapshot as a report
+ * reference, numbered `rank` in the thread. `contextId` is the record's canonical id (nct-…, fda-…,
+ * db-…), the id the answer cites it by.
+ */
+export const followUpRecordSchema = z
+  .object({
+    kind: z.literal("record"),
+    contextId: z.string(),
+    rank: z.number().int().positive(),
+    reference: domainReferenceSchema,
+  })
+  .refine((record) => record.reference.refNum === record.rank && record.reference.canonicalId === record.contextId, {
+    message: "A follow-up record's reference must carry its thread number and canonical id",
+  });
+
+/** What a follow-up turn cites beyond the run's own evidence, as stored and as its `evidence` stream event. */
+export const followUpEvidenceSchema = z.discriminatedUnion("kind", [followUpPassageSchema, followUpRecordSchema]);
+export type FollowUpEvidence = z.infer<typeof followUpEvidenceSchema>;
+export type FollowUpPassage = z.infer<typeof followUpPassageSchema>;
+export type FollowUpRecord = z.infer<typeof followUpRecordSchema>;
+
+/**
+ * One turn of a run's follow-up thread. The answer cites passages and records with canonical ids
+ * ([ctx-…], [nct-…], [fda-…], [db-…]), like a quick-search answer; a Deep Research thread also cites
+ * the report's numbered references [n], including the records the report already cites.
+ * `evidence` holds what this turn found and cited; each `rank` is its number in the thread.
  */
 export const followUpSchema = z.object({
   id: z.string(),
@@ -24,7 +51,7 @@ export const followUpSchema = z.object({
   question: z.string(),
   quote: z.string().nullable(),
   answer: z.string(),
-  evidence: z.array(sseEvidenceEventSchema),
+  evidence: z.array(followUpEvidenceSchema),
   status: followUpStatusSchema,
   error: z.string().nullable(),
   createdAt: z.string().nullable(),

@@ -3,7 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { api } from "@/lib/api/client";
 import type { SseEnvelope } from "@/lib/sse/events";
 import { reconnectFollowUp, regenerateFollowUp, streamFollowUp } from "@/lib/sse/stream";
-import type { EvidenceEvent } from "@/stores/queryStore";
+import type { CitedEvidence } from "@/lib/references";
 import { isAbortLike, readError } from "@/lib/errors";
 import type { UiMessage } from "@/lib/i18n/message";
 import { pendingTurn, reduceFollowUpTurn, restartTurn, turnFromFollowUp, type FollowUpTurn } from "./turn";
@@ -114,8 +114,8 @@ export function useFollowUps(queryId: string | null) {
   );
 
   const running = turns.some((turn) => turn.status === "running");
-  // Passages the thread found, numbered after everything already on the page.
-  const selectEvidence = useShallow((list: FollowUpTurn[]): EvidenceEvent[] => list.flatMap((turn) => turn.evidence));
+  // Passages and records the thread found, numbered after everything already on the page.
+  const selectEvidence = useShallow((list: FollowUpTurn[]): CitedEvidence[] => list.flatMap((turn) => turn.evidence));
   const evidence = selectEvidence(turns);
 
   return { turns, evidence, running, loadError, ask, regenerate, clear, cancel };

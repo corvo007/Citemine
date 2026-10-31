@@ -1,7 +1,7 @@
 import { buildReportDocument, followUpParts, headedBy, type ExportDocument } from "@/features/export/document";
 import { exportFileName, formatDay } from "@/features/export/download";
 import type { DrTimelineEvent } from "@/stores/drStore";
-import type { EvidenceEvent } from "@/stores/queryStore";
+import type { CitedEvidence } from "@/lib/references";
 import type { FollowUpTurn } from "@/pages/followup/turn";
 import { readReportReferences } from "@/lib/references";
 import { readWritingFacts } from "./shared";
@@ -16,7 +16,7 @@ export function buildReportExport(input: {
   report: string;
   timeline: readonly DrTimelineEvent[];
   followUps: readonly FollowUpTurn[];
-  followUpEvidence: readonly EvidenceEvent[];
+  followUpEvidence: readonly CitedEvidence[];
   followUpHeading: (question: string) => string;
 }): { doc: ExportDocument; fileName: string } {
   const now = new Date();

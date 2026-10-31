@@ -1,13 +1,16 @@
+import { CANONICAL_CITATION_ID_SOURCE } from "../../../../src/Lib/CitationRepair";
+
 export type AnswerCitationPart =
   | { type: "text"; text: string }
   | { type: "citation"; contextId: string; label: string; rank?: number };
 
 /**
- * Canonical ids ([ctx-…]/[meta-…]) appear once the backend has remapped the answer. While the answer
- * streams (or after a cancel) the model's short per-answer tags ([E7]) are still in the text; their
- * number is the evidence rank, so they resolve through the rank instead.
+ * Canonical ids appear once the backend has remapped the answer: passages ([ctx-…]/[meta-…]) and
+ * the records a follow-up cites ([nct-…], [fda-…], [db-…]). While the answer streams (or after a
+ * cancel) the model's short per-answer tags ([E7]) are still in the text; their number is the
+ * evidence rank, so they resolve through the rank instead.
  */
-const CITATION_RE = /\[((?:ctx|meta)-[A-Za-z0-9_-]+|E\d+)\]/g;
+const CITATION_RE = new RegExp(`\\[((?:ctx|meta)-[A-Za-z0-9_-]+|${CANONICAL_CITATION_ID_SOURCE}|E\\d+)\\]`, "g");
 
 export function splitAnswerCitations(text: string): AnswerCitationPart[] {
   const parts: AnswerCitationPart[] = [];

@@ -9,7 +9,7 @@ import { useRunRecovery } from "@/lib/sse/useRunRecovery";
 import { useRunStream } from "@/lib/sse/useRunStream";
 import { useFindSurface } from "@/features/find/context";
 import { progressDetailMessage, statusDetailMessage } from "@/lib/progress";
-import { useQueryStore, type EvidenceEvent } from "@/stores/queryStore";
+import { useQueryStore } from "@/stores/queryStore";
 import { useLibraryStore } from "@/stores/libraryStore";
 import { defaultTargetLibrary, libraryLabel } from "@/lib/libraries";
 import type { QueryRequest } from "@/types/api";
@@ -21,7 +21,7 @@ import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/features/e
 import { copyExportDocument } from "@/features/export/clipboard";
 import { CopyButton } from "@/features/export/CopyButton";
 import { stripLeadingTitle } from "@/lib/outline";
-import { SourceInspector, sourceFromEvidence } from "@/components/SourceInspector";
+import { useCitedDrawer } from "@/components/ReferenceInspector";
 import { IdleState, modeLabelKey, type QuickSearchMode } from "./search/components";
 import { RunEndNotice, RunStatusPanel, formatElapsed } from "./search/run-status";
 import { SearchRunHeader } from "./search/run-header";
@@ -360,22 +360,13 @@ export function SearchPage() {
   }, [applyEvent, cancel, clearDemoTimers, demo, failConnection, openStream, pushStatus, queryId]);
 
   // A citation chip points at the card in the evidence panel; Inspect on the card opens the drawer.
-  const focusEvidence = useCallback((item: EvidenceEvent) => {
+  const focusEvidence = useCallback((item: { contextId: string }) => {
     setFilter("all");
     setFocusCtx(item.contextId);
     setFocusRequest({ contextId: item.contextId });
   }, []);
 
-  const openEvidence = useCallback(
-    (item: EvidenceEvent) => {
-      setDrawer({
-        open: true,
-        title: item.docTitle ?? t("search.untitled"),
-        content: <SourceInspector source={sourceFromEvidence(item)} />,
-      });
-    },
-    [setDrawer, t],
-  );
+  const openEvidence = useCitedDrawer(setDrawer);
 
   const citationContext = useMemo(
     () => ({ evidenceById, evidenceByRank, onHighlight: setHighlightCtx, onOpen: focusEvidence }),

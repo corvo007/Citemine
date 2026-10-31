@@ -19,7 +19,9 @@ export interface ExportReference extends ExportSource {
 }
 
 /** A passage a quick-search answer or a follow-up cites, as the page holds it. */
-export interface ExportableEvidence {
+export interface ExportablePassage {
+  /** Follow-up passages say so; the run's own evidence has no kind. */
+  kind?: "passage";
   contextId: string;
   rank: number;
   paperId?: string | null;
@@ -30,6 +32,16 @@ export interface ExportableEvidence {
   docDoi?: string | null;
   externalUrl?: string | null;
 }
+
+/** A trial, label, FAERS summary or database record a follow-up cites, as a frozen reference. */
+export interface ExportableRecord {
+  kind: "record";
+  contextId: string;
+  rank: number;
+  reference: ExportSource;
+}
+
+export type ExportableEvidence = ExportablePassage | ExportableRecord;
 
 export interface ExportSection {
   /** A follow-up's question; null for the answer or the report itself. */
@@ -71,6 +83,7 @@ export function followUpParts(
 }
 
 function sourceFromEvidence(item: ExportableEvidence): ExportSource {
+  if (item.kind === "record") return item.reference;
   return {
     title: item.docTitle ?? null,
     authors: item.docAuthors ?? null,
@@ -80,6 +93,12 @@ function sourceFromEvidence(item: ExportableEvidence): ExportSource {
     url: item.externalUrl ?? null,
     paperId: item.paperId ?? null,
   };
+}
+
+/** What makes two cited items one reference: a paper however many of its passages, a record by its id. */
+function sourceKey(item: ExportableEvidence): string {
+  if (item.kind === "record") return item.contextId;
+  return item.paperId ?? item.docDoi ?? item.contextId;
 }
 
 const MAX_TITLE = 80;
@@ -130,7 +149,7 @@ export function buildCitedDocument(input: { parts: ExportPart[]; evidence: reado
         }
         const item = piece.rank != null ? byRank.get(piece.rank) : byId.get(piece.contextId);
         if (item == null) return "";
-        const key = item.paperId ?? item.docDoi ?? item.contextId;
+        const key = sourceKey(item);
         let number = numberOf.get(key);
         if (number == null) {
           number = references.length + 1;
@@ -209,7 +228,7 @@ export function buildReportDocument(input: {
         }
         const item = piece.rank != null ? byRank.get(piece.rank) : byId.get(piece.contextId);
         if (item == null) return "";
-        const key = item.paperId ?? item.docDoi ?? item.contextId;
+        const key = sourceKey(item);
         let number = numberOfPaper.get(key);
         if (number == null) {
           number = item.rank;
