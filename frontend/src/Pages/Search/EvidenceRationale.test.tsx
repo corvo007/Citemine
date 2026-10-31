@@ -42,6 +42,22 @@ describe("retrieval concepts in a passage", () => {
   it("names the concepts none of whose terms occur, by their first term", () => {
     expect(missingConcepts("BPA in glioma", [["BPA", "硼苯丙氨酸"], ["BSH", "硼卡钠"], ["glioma"]])).toEqual(["BSH"]);
   });
+
+  it("marks and finds a term written with another dash, width, break hint or spacing, the same way", () => {
+    const text = "In SURMOUNT‐1, ｔｉｒｚｅｐａｔｉｄｅ 15 mg and semaglu­tide; ﬁnerenone.";
+    const groups = [["SURMOUNT-1"], ["tirzepatide"], ["15 mg"], ["semaglutide"], ["finerenone"], ["orforglipron"]];
+    const runs = conceptRuns(text, groups);
+    expect(runs.filter((run) => run.term).map((run) => run.text)).toEqual([
+      "SURMOUNT‐1",
+      "ｔｉｒｚｅｐａｔｉｄｅ",
+      "15 mg",
+      "semaglu­tide",
+      "ﬁnerenone",
+    ]);
+    expect(runs.map((run) => run.text).join("")).toBe(text);
+    // The card's two layers agree: what is marked is not reported missing.
+    expect(missingConcepts(text, groups)).toEqual(["orforglipron"]);
+  });
 });
 
 describe("a passage's explanation", () => {
