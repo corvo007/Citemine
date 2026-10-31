@@ -102,6 +102,7 @@
 - **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
 - **ChatGPT 订阅登录接入**（待评估，用户 10-27：可以考虑）— `docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`。在 API Key 之外评估 Sign in with ChatGPT 使用订阅额度；SDK 选型、验证范围与条款复核见文档。尚未实现或实测，未排为下一步。
 - **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。阶段 0–1 已完成；10-28 实现 Electron 薄壳与安装包，macOS arm64 只读 DMG / 进程 / 窗口验证见 `docs/reports/2026-10-28-electron-shell-validation.md`。剩余：Windows / Linux 与下载隔离标记的首次安装实测；阶段 3 自动更新。
+- **逐项功能验收**（用户 11-01）— `docs/plans/2026-11-01-feature-acceptance-rounds.md`。按文档列测试表、界面效果一律在浏览器实测并标验证方式、只测不修。第一轮（DR 时间线与追问、快搜只列证据与追问、Zotero 写入停止与连接器、页内查找 / 滚动 / 内存 / 桌面版）进行中，报告待写进 `docs/reports/2026-11-01-feature-acceptance.md`；已排队：设置页各分区 → 论文库页 → MCP 黑盒测试 → DR 其余功能（续跑、研究笔记、导出、历史分页）
 
 
 
