@@ -223,7 +223,7 @@ Orchestrator.deepResearchExecute
 | 改快搜 prompt | `Services/Query/PlannerPrompt.ts`、`AnswerPrompt.ts`；追问 `FollowUp/FollowUpPrompt.ts` |
 | 改 DR prompt | `DeepResearch/Prompts.ts`、`WriterPrompts.ts`、`ReviewPrompts.ts`、`PromptRules.ts` |
 | 加设置项 | `Types/Settings.ts`（schema）→ `Lib/DefaultSettings.ts`（空模板）→ `Routes/Settings.ts` → `frontend/src/Pages/Settings/` |
-| 加表 / 改表 | `DB/Schema.ts` 与 `DB/Seed.ts` 同步改 |
+| 加表 / 改表 | 只改 `DB/Schema.ts` → `yarn db:sql` 重新生成 `DB/SchemaSql.ts` → `yarn db:push` 同步本机库（先备份）；FTS5 表与触发器在 `DB/Seed.ts` |
 | 加 HTTP 端点 | `Routes/*.ts`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md` |
 | 前端新 SSE 事件 | `frontend/src/Lib/Sse/EventRegistry.ts` + 对应 store |
 | 前端文案 / 颜色 | `frontend/src/Lib/I18n/`（`Resources.ts` 总表，`Dr.ts` / `Settings.ts` / `DrTimeline.ts` / `DrNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
