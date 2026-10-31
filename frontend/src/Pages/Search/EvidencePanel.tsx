@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, FileText } from "lucide-react";
@@ -57,6 +57,7 @@ export function EvidencePanel({
   rationaleNotice?: EvidenceRationaleNotice | null;
 }) {
   const { t } = useTranslation();
+  const arriving = useArrivingIds(evidence);
   const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
   const firstFollowUp = visible.find((item) => item.rank > followUpFromRank)?.contextId;
   const listRef = useRef<VirtuosoHandle>(null);
@@ -148,13 +149,19 @@ export function EvidencePanel({
                   </div>
                 )}
                 {isCitedRecord(item) ? (
-                  <RecordRow record={item} highlighted={highlighted(item.contextId)} onOpen={onOpen} />
+                  <RecordRow
+                    record={item}
+                    highlighted={highlighted(item.contextId)}
+                    onOpen={onOpen}
+                    rise={arriving.has(item.contextId)}
+                  />
                 ) : (
                   <EvidenceRow
                     item={item}
                     highlighted={highlighted(item.contextId)}
                     onOpen={onOpen}
                     concepts={concepts}
+                    rise={arriving.has(item.contextId)}
                   />
                 )}
               </div>
@@ -193,18 +200,53 @@ function RationaleNotice({ notice }: { notice: EvidenceRationaleNotice }) {
   );
 }
 
+const ARRIVAL_MS = 1000;
+
+/**
+ * The cards that arrived in the last moment, which rise in. Virtuoso mounts a row each time it
+ * scrolls into view, so an entry animation on mount replayed from transparent on every scroll and
+ * left blank frames; cards already there when the panel opened, or that came a while ago, just show.
+ * Set before paint, so a new card never shows a frame before its animation starts.
+ */
+function useArrivingIds(evidence: readonly CitedEvidence[]): ReadonlySet<string> {
+  const seen = useRef<Set<string> | null>(null);
+  const [arriving, setArriving] = useState<ReadonlySet<string>>(() => new Set());
+  useLayoutEffect(() => {
+    const ids = evidence.map((item) => item.contextId);
+    if (seen.current == null) {
+      seen.current = new Set(ids);
+      return;
+    }
+    const known = seen.current;
+    const added = ids.filter((id) => !known.has(id));
+    if (added.length === 0) return;
+    for (const id of added) known.add(id);
+    setArriving((current) => new Set([...current, ...added]));
+  }, [evidence]);
+  useEffect(() => {
+    if (arriving.size === 0) return;
+    const timer = setTimeout(() => setArriving(new Set()), ARRIVAL_MS);
+    return () => clearTimeout(timer);
+  }, [arriving]);
+  return arriving;
+}
+
 const EvidenceRow = memo(function EvidenceRow({
   item,
   highlighted,
   onOpen,
   concepts,
+  rise,
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
   onOpen: (item: CitedEvidence) => void;
   concepts: ConceptGroups;
+  rise: boolean;
 }) {
-  return <EvidenceCard item={item} highlighted={highlighted} onOpen={() => onOpen(item)} concepts={concepts} />;
+  return (
+    <EvidenceCard item={item} highlighted={highlighted} onOpen={() => onOpen(item)} concepts={concepts} rise={rise} />
+  );
 });
 
 /** A record a follow-up cited, on its report card; Inspect opens it in full beside the page. */
@@ -212,16 +254,22 @@ const RecordRow = memo(function RecordRow({
   record,
   highlighted,
   onOpen,
+  rise,
 }: {
   record: CitedRecord;
   highlighted: boolean;
   onOpen: (item: CitedEvidence) => void;
+  rise: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <div
       id={`evidence-${record.contextId}`}
-      className={cn("mb-2 rounded-lg transition-shadow animate-rise", highlighted && "shadow-card ring-2 ring-accent")}
+      className={cn(
+        "mb-2 rounded-lg transition-shadow",
+        rise && "animate-rise",
+        highlighted && "shadow-card ring-2 ring-accent",
+      )}
     >
       <RecordCard reference={record.reference} onOpen={() => onOpen(record)} findKey={recordFindKey(record)} />
       <button

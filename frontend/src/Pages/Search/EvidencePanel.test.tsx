@@ -133,3 +133,36 @@ it("shows a record a follow-up found on its trial card, under the follow-up head
   page.rerender(view("fulltext"));
   await waitFor(() => expect(screen.queryByText("Randomized trial of ExampleDrug")).not.toBeInTheDocument());
 });
+
+it("lets only cards that just arrived rise in, so scrolling the virtual list never replays the entry", async () => {
+  const items = evidence(6);
+  const view = (shown: EvidenceEvent[], filter: "all" | "fulltext" = "all") => (
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 1600, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={shown}
+        followUpFromRank={99}
+        filter={filter}
+        onFilterChange={vi.fn()}
+        running
+        highlighted={() => false}
+        onOpen={vi.fn()}
+      />
+    </VirtuosoMockContext.Provider>
+  );
+  const card = (id: string) => document.getElementById(`evidence-${id}`);
+  const page = render(view(items.slice(0, 4)));
+  await screen.findByText("Paper 3");
+  // Already there when the panel opened: shown as they are.
+  expect(card("ctx-0")).not.toHaveClass("animate-rise");
+  page.rerender(view(items));
+  await screen.findByText("Paper 5");
+  expect(card("ctx-5")).toHaveClass("animate-rise");
+  expect(card("ctx-0")).not.toHaveClass("animate-rise");
+  // A while later the arrival is over: mounting the row again (scrolling, a filter) just shows it.
+  await waitFor(() => expect(card("ctx-5")).not.toHaveClass("animate-rise"), { timeout: 2000 });
+  page.rerender(view(items, "fulltext"));
+  await waitFor(() => expect(screen.queryByText("Paper 5")).not.toBeInTheDocument());
+  page.rerender(view(items, "all"));
+  await screen.findByText("Paper 5");
+  expect(card("ctx-5")).not.toHaveClass("animate-rise");
+});

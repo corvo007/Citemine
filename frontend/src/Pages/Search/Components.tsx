@@ -127,12 +127,15 @@ export function EvidenceCard({
   highlighted,
   onOpen,
   concepts = [],
+  rise = false,
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
   onOpen: () => void;
   /** A list-only run's retrieval concepts, marked in the preview; empty for other runs. */
   concepts?: ConceptGroups;
+  /** The card just arrived: it rises in (not each time a virtual list mounts it again). */
+  rise?: boolean;
 }) {
   const { t } = useTranslation();
   const chip = paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`);
@@ -149,7 +152,8 @@ export function EvidenceCard({
         if (event.key === "Enter") onOpen();
       }}
       className={cn(
-        "group mb-2 rounded-lg border bg-surface p-3 text-left transition-[border-color,box-shadow] animate-rise",
+        "group mb-2 rounded-lg border bg-surface p-3 text-left transition-[border-color,box-shadow]",
+        rise && "animate-rise",
         highlighted
           ? "border-accent shadow-card ring-2 ring-accent-soft"
           : "border-line hover:border-line-strong hover:shadow-card",
