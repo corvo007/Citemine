@@ -10,12 +10,12 @@ import {
   dropLibraryActiveFlag,
   migrateNullableQueryLibrary,
 } from "@/DB/Migrations";
-import { existsSync, unlinkSync } from "node:fs";
-import { eq, count, inArray } from "drizzle-orm";
+import { eq, count } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
 import { Index } from "@lancedb/lancedb";
 import { ensureEmbeddingProvenanceSchema } from "@/Services/Ingestion/EmbeddingProvenance";
+import { cleanupOrphanWorks, recoverStalePendingWorks } from "@/Services/Ingestion/WorkCleanup";
 
 /**
  * Initialize database: create tables, seed settings, ensure cross-store consistency.
@@ -499,47 +499,6 @@ async function ensureCrossStoreConsistency(): Promise<void> {
     await ensureScalarIndex(lanceDb, activeTable);
     await compactTable(lanceDb, activeTable);
   }
-}
-
-/** Delete works not tagged to any library (orphaned after deleteLibrary or removePaperFromLibrary) */
-function cleanupOrphanWorks(): void {
-  const result = sqlite
-    .prepare("DELETE FROM works WHERE NOT EXISTS (SELECT 1 FROM library_works WHERE library_works.work_id = works.id)")
-    .run();
-  if (result.changes > 0) {
-    log.info({ module: "DB" }, `Cleaned ${result.changes} orphan works (no library tags)`);
-  }
-}
-
-/** Clean up works stuck in "pending" embedding status from a crashed session */
-function recoverStalePendingWorks(): void {
-  const pendingWorks = db
-    .select({ id: works.id, fileLocation: works.fileLocation })
-    .from(works)
-    .where(eq(works.embeddingStatus, "pending"))
-    .all();
-
-  if (pendingWorks.length === 0) return;
-
-  // CASCADE on works handles evidenceObjects → retrievalViews
-  db.delete(works)
-    .where(
-      inArray(
-        works.id,
-        pendingWorks.map((w) => w.id),
-      ),
-    )
-    .run();
-
-  for (const work of pendingWorks) {
-    try {
-      if (existsSync(work.fileLocation)) unlinkSync(work.fileLocation);
-    } catch {
-      /* best-effort */
-    }
-  }
-
-  log.info({ module: "DB" }, `Cleaned ${pendingWorks.length} stale pending works`);
 }
 
 /** Build HNSW-SQ vector index if the table has none */

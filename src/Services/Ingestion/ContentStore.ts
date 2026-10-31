@@ -9,6 +9,7 @@ import {
   renameSync,
   unlinkSync,
   statSync,
+  rmSync,
 } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { join, basename, resolve } from "node:path";
@@ -85,6 +86,22 @@ export function hasContentFile(contentHash: string): boolean {
 /** Canonical path for a content-addressed PDF */
 export function contentPath(contentHash: string): string {
   return join(PAPERS_DIR, `${contentHash}.pdf`);
+}
+
+/**
+ * Delete a content hash's PDF and extracted media, once its work is gone. Returns whether there was
+ * a PDF (full-text works hash their text and store none).
+ */
+export function removeContentFiles(contentHash: string): boolean {
+  const hadPdf = existsSync(contentPath(contentHash));
+  for (const path of [contentPath(contentHash), join(DATA_DIR, "media", contentHash)]) {
+    try {
+      rmSync(path, { recursive: true, force: true });
+    } catch (err) {
+      log.warn({ module: "ContentStore" }, `Could not remove ${path}: ${(err as Error).message}`);
+    }
+  }
+  return hadPdf;
 }
 
 // ── OCR Cache (extracted regions + media, versioned) ─────

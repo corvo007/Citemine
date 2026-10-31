@@ -1,0 +1,28 @@
+import { log } from "@/Lib/Logger";
+import { removeContentFiles } from "@/Services/Ingestion/ContentStore";
+import { deleteOrphanWorks, deleteStalePendingWorks, type RemovedWork } from "@/Services/Ingestion/IngestionRepository";
+
+/**
+ * Startup removal of works and the files they stored. A work's PDF and media are named by its content
+ * hash, which no other work can hold (unique index), so they go with the work.
+ */
+
+/** Works no library tags any more: deleting a library or a paper's last tag leaves them for here. */
+export function cleanupOrphanWorks(): void {
+  const removed = deleteOrphanWorks();
+  if (removed.length === 0) return;
+  const pdfs = removeStoredContent(removed);
+  log.info({ module: "DB" }, `Cleaned ${removed.length} orphan works (no library tags) and ${pdfs} stored PDFs`);
+}
+
+/** Works a crashed session left "pending": rows written, vectors not. */
+export function recoverStalePendingWorks(): void {
+  const removed = deleteStalePendingWorks();
+  if (removed.length === 0) return;
+  const pdfs = removeStoredContent(removed);
+  log.info({ module: "DB" }, `Cleaned ${removed.length} stale pending works and ${pdfs} stored PDFs`);
+}
+
+function removeStoredContent(removed: readonly RemovedWork[]): number {
+  return removed.filter((work) => work.contentHash != null && removeContentFiles(work.contentHash)).length;
+}

@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { works, libraryWorks, retrievalViews } from "@/DB/Schema";
-import { eq, and, exists, or, isNull, ne, sql } from "drizzle-orm";
+import { eq, and, exists, notExists, or, isNull, ne, sql } from "drizzle-orm";
 import type { IngestionMetadata } from "@/Types/Retrieval";
 import {
   computeTitleFingerprint,
@@ -212,4 +212,37 @@ export function updateAcquisitionMetadata(
     })
     .where(eq(works.id, workId))
     .run();
+}
+
+/** What a deleted work had stored: its content hash names its PDF and media, if it had any. */
+export interface RemovedWork {
+  contentHash: string | null;
+}
+
+/** Delete the works no library tags any more (a library deleted, a paper removed from its last one). */
+export function deleteOrphanWorks(): RemovedWork[] {
+  const untagged = notExists(
+    db
+      .select({ one: sql`1` })
+      .from(libraryWorks)
+      .where(eq(libraryWorks.workId, works.id)),
+  );
+  return db.transaction((tx) => {
+    const removed = tx.select({ contentHash: works.contentHash }).from(works).where(untagged).all();
+    if (removed.length > 0) tx.delete(works).where(untagged).run();
+    return removed;
+  });
+}
+
+/** Delete the works a crashed session left "pending" (rows written, vectors not). */
+export function deleteStalePendingWorks(): RemovedWork[] {
+  return db.transaction((tx) => {
+    const removed = tx
+      .select({ contentHash: works.contentHash })
+      .from(works)
+      .where(eq(works.embeddingStatus, "pending"))
+      .all();
+    if (removed.length > 0) tx.delete(works).where(eq(works.embeddingStatus, "pending")).run();
+    return removed;
+  });
 }

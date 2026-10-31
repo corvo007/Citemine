@@ -15,7 +15,7 @@ import {
   ensureContentAddressed,
   getOcrCache,
   setOcrCache,
-  contentPath,
+  removeContentFiles,
 } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
 import { getSettings } from "@/Services/Settings";
@@ -460,34 +460,22 @@ export function cleanupFailedWork(workId: string, filePath?: string, contentHash
     tx.delete(works).where(eq(works.id, workId)).run();
   });
 
-  if (resolvedHash != null && !isContentShared(resolvedHash, workId)) {
-    // Content-addressed path — no other work references it, safe to delete
-    const canonical = contentPath(resolvedHash);
-    try {
-      if (existsSync(canonical)) unlinkSync(canonical);
-    } catch (err) {
-      log.warn({ module: "Ingestion" }, `Failed to delete content file ${canonical}: ${(err as Error).message}`);
-    }
-  } else if (resolvedHash == null && filePath != null) {
-    try {
-      if (existsSync(filePath)) unlinkSync(filePath);
-    } catch (err) {
-      log.warn({ module: "Ingestion" }, `Failed to delete source file ${filePath}: ${(err as Error).message}`);
-    }
+  if (resolvedHash != null) {
+    // Content-addressed: its PDF and media go only when no other work references the same content
+    if (!isContentShared(resolvedHash, workId)) removeContentFiles(resolvedHash);
+    return;
   }
-  // resolvedHash != null && isContentShared → shared file, don't delete
-
-  const mediaDirKey = resolvedHash ?? (filePath != null ? basename(filePath).replace(/\.pdf$/i, "") : null);
-  if (mediaDirKey != null) {
-    const dataDir = resolveDataDir();
-    const mediaDir = join(dataDir, "media", mediaDirKey);
-    try {
-      rmSync(mediaDir, { recursive: true, force: true });
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
-        log.warn({ module: "Ingestion" }, `Media dir cleanup failed: ${(err as Error).message}`);
-      }
-    }
+  if (filePath == null) return;
+  try {
+    if (existsSync(filePath)) unlinkSync(filePath);
+  } catch (err) {
+    log.warn({ module: "Ingestion" }, `Failed to delete source file ${filePath}: ${(err as Error).message}`);
+  }
+  const mediaDir = join(resolveDataDir(), "media", basename(filePath).replace(/\.pdf$/i, ""));
+  try {
+    rmSync(mediaDir, { recursive: true, force: true });
+  } catch (err) {
+    log.warn({ module: "Ingestion" }, `Media dir cleanup failed: ${(err as Error).message}`);
   }
 }
 
