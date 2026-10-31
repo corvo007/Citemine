@@ -25,9 +25,9 @@
 
 - 10-31 已完成：`embedding_provenance` 并入 `Schema.ts`；`scripts/db-sql.mjs`（`yarn db:sql`）用 `drizzle-kit export` 生成 `src/DB/SchemaSql.ts`（15 张表、44 条语句，全部 `IF NOT EXISTS`），`yarn typecheck` 带 `--check`；`Seed.ts` 从 595 行降到 235 行，删掉 `DB/Migrations.ts`、`createTables` 里的补列与老数据修补（含一个空 `catch`）、两处旧设置格式迁移（`seedSettings` 与 `Services/Settings.ts` 每次读取设置时）、`embedding_provenance` 的单独建表与「旧库没有这张表」判断、当天加的 `file_location` 改写；去掉 `db:generate`（生成带版本号的迁移文件）。`drizzle.config.ts` 跟随 `CITEMINE_DATA_DIR`、排除 FTS5 表。
 - 验证：新启动流程在空目录建出的库与 `Schema.ts` 导出逐表比对无差异，FTS5 表与触发器、默认库、默认设置齐全；本机正式库启动、论文库列表、库内检索、快搜 / 论文库 / 设置 / DR 页面正常；typecheck、lint、178 个前端测试通过。
-- 本机正式库与 `Schema.ts` 仍有两处差异，不影响运行：多数表的主键列没有显式 `NOT NULL`（老的手写建表）；`contexts.work_id` 缺 `ON DELETE SET NULL` 外键（SQLite 不能补外键）。
-- `drizzle-kit push` 目前在这个库上用不了：主键差异让它要重建全部表，而它在 SQLite 上重建表时先建已存在的索引（`index idx_eo_work already exists`）而中途失败，且不是事务性的（副本上试过，正式库未动）。
+- 设置解析失败（10-31 用户决定）：启动不再静默重置（会清空 API key），而是报错列出解析不过的字段，提示修正 `settings.payload`，或以 `CITEMINE_RESET_SETTINGS=1` 启动一次重置为默认（预设文件保留）。`citemine settings reset` 需要守护进程，这时起不来，所以重置走环境变量。
+- 本机正式库已对齐（10-31 用户同意）：原库两处与 `Schema.ts` 不同——多数表主键没有显式 `NOT NULL`（老的手写建表），`contexts.work_id` 缺 `ON DELETE SET NULL` 外键（SQLite 不能补外键）——使 `drizzle-kit push` 要重建全部表，而它在 SQLite 上重建表时先建已存在的索引（`index idx_eo_work already exists`）中途失败、不回滚。做法是一次性脚本（跑完即删，未入库）：停守护进程、合并 WAL，原库改名为 `data/app.db.bak-20261031-before-align`，用当前启动流程建空库，逐表拷入全部行并保留 rowid（全文检索与重建索引的断点按 rowid 关联），`contexts` 中指向已删论文的 8 行 `work_id` 置空（即新外键会做的事）。核对：15 张表行数一致，三个词的全文命中数一致，rowid 零差异，外键检查 0 违规，`integrity_check` 与全文索引检查通过，与 `Schema.ts` 逐表无差异，`drizzle-kit push` 显示 No changes；随后守护进程、论文库、库内检索（FTS+ANN）、PDF、四个页面正常。新库 784 MB（原 828 MB）。
 
-## 5. 下一步（待用户决定）
+## 5. 开发期改表结构
 
-- 把本机库一次性对齐到 `Schema.ts`：用当前启动流程新建一个库，再逐表把旧库的行拷过去（`retrieval_views` 写入时触发器会重建全文索引），核对行数、外键、全文检索命中数后替换旧库，旧库留作备份。之后改表结构：加列等简单变化可用 `yarn db:push`；改约束仍要重建，用同一个脚本。
+改 `Schema.ts` → `yarn db:sql` → `yarn db:push` 同步本机库。加列等 push 用 `ALTER` 完成；要重建表的改动（主键、外键、约束）push 可能再遇上述索引 bug 而中途失败，先备份，失败时按上节做法重建（新库 + 逐表拷入、保留 rowid）。正式发布时改为带版本号的迁移（`docs/plans/shelved.md`）。
