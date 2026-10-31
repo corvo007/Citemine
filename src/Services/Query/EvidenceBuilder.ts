@@ -7,7 +7,7 @@ import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
 import { extractionIssueSchema, type ExtractionIssue } from "@/Types/Retrieval";
 import { eq, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
-import { buildContextPrefix } from "@/Lib/ContextPrefix";
+import { buildContextPrefix, stripContextPrefix } from "@/Lib/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 
@@ -24,7 +24,8 @@ export function displayBody(candidate: CandidateEvidence, title: string | null |
   for (const header of headers) {
     if (header.length > 0 && candidate.content.startsWith(header)) return candidate.content.slice(header.length);
   }
-  return candidate.content;
+  // Headers projected before the paper's title was cleaned spell it with markup.
+  return stripContextPrefix(candidate.content, title);
 }
 
 /**
