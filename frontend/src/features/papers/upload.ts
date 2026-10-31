@@ -12,6 +12,11 @@ export interface PaperUploadState {
   cancelled: boolean;
   /** Ended with an error event; `error` carries the server's message when it sent one. */
   failed: boolean;
+  /**
+   * This page stopped hearing from the upload without seeing it end (a dropped connection, or the page
+   * unloading, which drops the stream too): it may still run, so its task id is kept to follow again.
+   */
+  lost: boolean;
   detail: UiMessage | null;
   progress: ProgressEvent[];
   result: UploadResultEvent | null;
@@ -24,6 +29,7 @@ export const initialPaperUploadState: PaperUploadState = {
   done: false,
   cancelled: false,
   failed: false,
+  lost: false,
   detail: null,
   progress: [],
   result: null,
@@ -67,6 +73,10 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
   return state;
 }
 
+/** The page lost the upload's stream; the upload itself may still run. */
+export function lostPaperUpload(state: PaperUploadState, error: UiMessage): PaperUploadState {
+  return { ...state, running: false, done: true, failed: true, lost: true, error };
+}
 
 function readError(data: Record<string, unknown>): string | null {
   for (const key of ["detail", "message", "error"]) {

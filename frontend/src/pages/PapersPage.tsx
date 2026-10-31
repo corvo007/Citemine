@@ -3,8 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
 import { Database, Filter, Library, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload } from "lucide-react";
 import { buildPaperListParams } from "@/features/papers/params";
-import { initialPaperUploadState, reducePaperUploadEvent, type PaperUploadState } from "@/features/papers/upload";
-import { api } from "@/lib/api/client";
+import {
+  initialPaperUploadState,
+  lostPaperUpload,
+  reducePaperUploadEvent,
+  type PaperUploadState,
+} from "@/features/papers/upload";
+import { api, ApiError } from "@/lib/api/client";
 import { isDemoMode } from "@/lib/demo";
 import { reconnectPaperUpload, streamPaperUpload } from "@/lib/sse/stream";
 import { useLibraryStore } from "@/stores/libraryStore";
@@ -226,15 +231,16 @@ export function PapersPage() {
     void loadStats();
   }, [fetchPapers, loadStats, uploadState.cancelled, uploadState.done, uploadState.failed]);
 
-  // Persist the in-flight upload taskId so progress can be resumed after navigation/refresh.
+  // Persist the in-flight upload taskId so progress can be resumed after navigation/refresh; forget
+  // it once the upload has ended, not when this page only lost its stream (as a reload does).
   useEffect(() => {
     if (demo) return;
     if (uploadState.taskId != null && !uploadState.done) {
       localStorage.setItem(UPLOAD_TASK_KEY, uploadState.taskId);
-    } else if (uploadState.done) {
+    } else if (uploadState.done && !uploadState.lost) {
       localStorage.removeItem(UPLOAD_TASK_KEY);
     }
-  }, [demo, uploadState.taskId, uploadState.done]);
+  }, [demo, uploadState.taskId, uploadState.done, uploadState.lost]);
 
   // On mount, reconnect to a still-running upload task (the backend task survives disconnects).
   useEffect(() => {
@@ -246,9 +252,12 @@ export function PapersPage() {
     setUploadState({ ...initialPaperUploadState, running: true, taskId, detail: { key: "papers.resumingUpload" } });
     void reconnectPaperUpload(taskId, { signal: controller.signal, onEvent: applyUploadEvent })
       .catch((error) => {
-        // Task already finished and was cleaned up, or a transient error — drop the stale id.
-        localStorage.removeItem(UPLOAD_TASK_KEY);
-        if (!isAbortLike(error)) setUploadState(initialPaperUploadState);
+        if (isAbortLike(error)) return;
+        // The backend forgets a finished task after a while: then there is nothing left to show.
+        if (error instanceof ApiError && error.status === 404) {
+          localStorage.removeItem(UPLOAD_TASK_KEY);
+          setUploadState(initialPaperUploadState);
+        } else setUploadState((current) => lostPaperUpload(current, readError(error)));
       })
       .finally(() => {
         if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
@@ -303,9 +312,7 @@ export function PapersPage() {
         onEvent: applyUploadEvent,
       })
         .catch((error) => {
-          if (!isAbortLike(error)) setUploadState((current) => ({
-            ...current, running: false, done: true, failed: true, error: readError(error),
-          }));
+          if (!isAbortLike(error)) setUploadState((current) => lostPaperUpload(current, readError(error)));
         })
         .finally(() => {
           if (uploadControllerRef.current === controller) uploadControllerRef.current = null;

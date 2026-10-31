@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialPaperUploadState, reducePaperUploadEvent } from "@/features/papers/upload";
+import { initialPaperUploadState, lostPaperUpload, reducePaperUploadEvent } from "@/features/papers/upload";
 
 describe("paper upload reducer", () => {
   it("tracks task id, progress, result, and terminal done", () => {
@@ -32,5 +32,20 @@ describe("paper upload reducer", () => {
 
     expect(errored.done).toBe(true);
     expect(errored.error).toBe("No PDF files uploaded");
+  });
+
+  it("tells an upload that ended from one whose stream this page lost", () => {
+    const running = reducePaperUploadEvent(initialPaperUploadState, {
+      type: "status",
+      data: { step: "init", taskId: "upload-2" },
+    });
+    expect(reducePaperUploadEvent(running, { type: "done", data: {} }).lost).toBe(false);
+    expect(lostPaperUpload(running, "network error")).toMatchObject({
+      taskId: "upload-2",
+      done: true,
+      failed: true,
+      lost: true,
+      error: "network error",
+    });
   });
 });
