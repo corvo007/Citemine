@@ -29,6 +29,35 @@ describe("DR reducer", () => {
     }
   });
 
+  it("continues the page's state from a snapshot of the events after its last one", () => {
+    useDrStore.getState().reset();
+    try {
+      // Live: the agent's text streams unnumbered; its row (seq 2) is persisted but never sent.
+      useDrStore.getState().applyEvent({ type: "dr_agent_start", data: { seq: 1, agentId: "agent-r1-1" } });
+      useDrStore.getState().applyEvent({ type: "dr_agent_text", data: { agentId: "agent-r1-1", text: "Reading." } });
+      useDrStore.getState().applyEvent({
+        type: "dr_agent_done",
+        data: { seq: 3, agentId: "agent-r1-1", stats: { totalInputTokens: 10 } },
+      });
+      useDrStore.getState().failConnection("lost", true);
+      useDrStore.getState().applyReplay(
+        [
+          { type: "dr_agent_text", data: { seq: 2, agentId: "agent-r1-1", text: "Reading.", replay: true } },
+          { type: "dr_progress", data: { seq: 4, phase: "writing", replay: true } },
+        ],
+        3,
+      );
+      const state = useDrStore.getState();
+      expect(state.timeline.map((event) => event.seq)).toEqual([1, 3, 4]);
+      expect(state.notes.map((note) => [note.seq, note.text])).toEqual([[2, "Reading."]]);
+      expect(state.aggregateStats.totalInputTokens).toBe(10);
+      expect(state.liveNoteAnchor["agent-r1-1"]).toBeNull();
+      expect([state.done, state.connectionError]).toEqual([false, null]);
+    } finally {
+      useDrStore.getState().reset();
+    }
+  });
+
   it("restores the current resumed state without retaining an earlier failure badge", () => {
     const state = [
       { type: "dr_critical_error", data: { seq: 1, message: "Past failure" } },

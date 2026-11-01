@@ -143,11 +143,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   const base: DrRunState = {
     ...state,
     timeline: nextTimeline,
-    // dr_agent_status only echoes the agent event just before it (after a dr_agent_done, too).
-    liveNoteAnchor:
-      structured && typeof data.agentId === "string" && envelope.type !== "dr_agent_status"
-        ? { ...state.liveNoteAnchor, [data.agentId]: envelope.type === "dr_agent_done" ? null : seq }
-        : state.liveNoteAnchor,
+    liveNoteAnchor: structured ? anchorAfter(state.liveNoteAnchor, envelope.type, data, seq) : state.liveNoteAnchor,
     lastSeq: hasSeq ? Math.max(state.lastSeq, seq) : state.lastSeq,
     clock:
       typeof data.at === "number"
@@ -233,9 +229,11 @@ interface DrStore extends DrRunState {
   applyEvent: (event: SseEnvelope) => void;
   /**
    * A snapshot is the run's whole state, so it replaces the current one in one update: a page loading
-   * the run again keeps showing it until then and never passes through an empty run.
+   * the run again keeps showing it until then and never passes through an empty run. A snapshot taken
+   * after `afterSeq` (the page's lastSeq when it asked) holds only what the page lacks and continues
+   * the current state instead.
    */
-  applyReplay: (events: readonly SseEnvelope[]) => void;
+  applyReplay: (events: readonly SseEnvelope[], afterSeq?: number) => void;
   clearPendingInteraction: () => void;
   markCancelled: () => void;
   /** The stream failed: this page stops following the run, which is not marked failed. */
@@ -246,11 +244,47 @@ export const useDrStore = create<DrStore>((set) => ({
   ...initialDrRunState,
   reset: () => set(initialDrRunState),
   applyEvent: (event) => set((state) => reduceDrEvent(state, event)),
-  applyReplay: (events) => set(events.reduce<DrRunState>(reduceDrEvent, initialDrRunState)),
+  applyReplay: (events, afterSeq = 0) =>
+    set((state) => events.reduce<DrRunState>(reduceDrEvent, afterSeq > 0 ? continuedState(state) : initialDrRunState)),
   clearPendingInteraction: () => set({ pendingInteraction: null, pendingInteractionId: null }),
   markCancelled: () => set({ cancelled: true, done: true }),
   failConnection: (message, retryable) => set({ connectionError: message, connectionRetryable: retryable, done: true }),
 }));
+
+/**
+ * What a snapshot of the events after the page's lastSeq continues: the structured events the page has,
+ * without its notes or the failure that ended its stream. The snapshot brings every note back from its
+ * persisted row (live, notes came as unnumbered chunks), so the notes and the anchors live notes moved
+ * are rebuilt as a whole snapshot builds them.
+ */
+function continuedState(state: DrRunState): DrRunState {
+  return {
+    ...state,
+    notes: [],
+    unattributedNotes: 0,
+    liveNoteAnchor: state.timeline.reduce<Record<string, number | null>>(
+      (anchors, event) => anchorAfter(anchors, event.type, event.data, event.seq),
+      {},
+    ),
+    done: false,
+    cancelled: false,
+    error: null,
+    connectionError: null,
+    connectionRetryable: false,
+  };
+}
+
+/** The seq an agent's next live note follows after one of its structured events: none once it is done. */
+function anchorAfter(
+  anchors: Record<string, number | null>,
+  type: string,
+  data: Record<string, unknown>,
+  seq: number,
+): Record<string, number | null> {
+  // dr_agent_status only echoes the agent event just before it (after a dr_agent_done, too).
+  if (typeof data.agentId !== "string" || type === "dr_agent_status") return anchors;
+  return { ...anchors, [data.agentId]: type === "dr_agent_done" ? null : seq };
+}
 
 function getRecord(value: unknown): Record<string, unknown> | null {
   return value != null && typeof value === "object" && !Array.isArray(value)

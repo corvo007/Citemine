@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
-import { eq, gt, and, desc, max, ne, sql } from "drizzle-orm";
+import { eq, gt, and, desc, inArray, max, ne, or, sql } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "./AgentLoop";
@@ -75,16 +75,27 @@ export function replaceDrCheckpoint(queryId: string, data: unknown): number {
   return seq;
 }
 
-/** Fetch events for a query, optionally after a given seq (for incremental polling). */
+/**
+ * Fetch events for a query, optionally after a given seq (for incremental polling). With `allBuffered`,
+ * the buffered rows (agents' text and reasoning, the report delta) come back whatever their seq: the
+ * live stream sent them as unnumbered chunks, so a page that has every event up to `afterSeq` cannot
+ * tell which of them it has.
+ */
 export function getDrEvents(
   queryId: string,
   afterSeq?: number,
+  options: { allBuffered?: boolean } = {},
 ): Array<{ seq: number; eventType: string; data: string; createdAt: string | null }> {
   // Stage checkpoints are internal resume state, large, and never shown to the client.
   const visible = ne(drEvents.eventType, "dr_checkpoint");
+  const later = gt(drEvents.seq, afterSeq ?? 0);
   const where =
     afterSeq != null
-      ? and(eq(drEvents.queryId, queryId), gt(drEvents.seq, afterSeq), visible)
+      ? and(
+          eq(drEvents.queryId, queryId),
+          options.allBuffered === true ? or(later, inArray(drEvents.eventType, [...BUFFERED_TYPES])) : later,
+          visible,
+        )
       : and(eq(drEvents.queryId, queryId), visible);
 
   return db

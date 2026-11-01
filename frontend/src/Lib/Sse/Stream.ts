@@ -32,6 +32,10 @@ export function streamQuery(body: QueryRequest, handlers: SseHandlers): Promise<
   });
 }
 
+/**
+ * Follow a run again. With `afterSeq` (the page's lastSeq) a Deep Research run's replay holds only the
+ * events after it, and every text and reasoning row, which the live stream sent unnumbered.
+ */
 export function reconnectQuery(queryId: string, afterSeq: number | undefined, handlers: SseHandlers): Promise<void> {
   const params = new URLSearchParams();
   if (afterSeq != null && afterSeq > 0) params.set("after", String(afterSeq));

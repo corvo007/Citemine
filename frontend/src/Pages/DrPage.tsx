@@ -45,6 +45,7 @@ export function DrPage() {
     stats,
     aggregateStats,
     clock,
+    lastSeq,
     pendingInteraction,
     done,
     cancelled,
@@ -168,23 +169,25 @@ export function DrPage() {
     [applyEvent, identify, navigate, openStream, ownsStream, routeQueryId],
   );
 
-  // Following the run again (its stream was lost) replaces its state in one update and keeps the
-  // view: the open tab, the scroll position and a checkpoint answer being typed.
+  // Following the run again (its stream was lost) asks only for the events after the page's last one,
+  // applies them in one update and keeps the view: the open tab, the scroll position and a checkpoint
+  // answer being typed.
   const recoverRun = useCallback(() => {
     if (routeQueryId == null) return;
     const id = routeQueryId;
+    const afterSeq = lastSeq;
     follow("reconnect", id, (controller) =>
-      reconnectQuery(id, undefined, {
+      reconnectQuery(id, afterSeq, {
         signal: controller.signal,
         onEvent: (event) => handleStreamEvent(event, controller),
         onReplay: (events) => {
           if (!ownsStream(controller)) return;
-          applyReplay(events);
+          applyReplay(events, afterSeq);
           setLoadingHistory(false);
         },
       }),
     );
-  }, [applyReplay, follow, handleStreamEvent, ownsStream, routeQueryId]);
+  }, [applyReplay, follow, handleStreamEvent, lastSeq, ownsStream, routeQueryId]);
   useRunRecovery(
     !demo && routeQueryId != null && (!done || connectionError != null),
     connectionError,

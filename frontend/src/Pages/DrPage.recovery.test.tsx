@@ -73,6 +73,8 @@ it("replaces an observer silenced by a suspension in place, keeping the open tab
   fireEvent(document, new Event("visibilitychange"));
   clock.mockRestore();
   await waitFor(() => expect(useDrStore.getState().timeline).toHaveLength(2));
+  // Only the events after the page's last one are asked for again.
+  expect(vi.mocked(reconnectQuery).mock.calls[1]?.[1]).toBe(1);
   expect(previousSignal?.aborted).toBe(true);
   expect(streamQuery).not.toHaveBeenCalled();
   expect(notesTab).toHaveAttribute("aria-pressed", "true");

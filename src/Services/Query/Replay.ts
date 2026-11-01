@@ -7,7 +7,10 @@ import type { QuerySnapshot } from "@/Types/QueryReplay";
 import { sqliteUtcMs } from "@/Lib/SqliteTime";
 import { log } from "@/Lib/Logger";
 
-/** Collect synchronously so the caller can enqueue the snapshot and attach live observation without an I/O gap. */
+/**
+ * Collect synchronously so the caller can enqueue the snapshot and attach live observation without an I/O gap.
+ * With `afterSeq`, a DR run's replay holds only what a page that has its events up to that seq lacks.
+ */
 export function buildQueryReplay(
   queryId: string,
   queryStatus: NonNullable<ReturnType<typeof getQueryStatus>>,
@@ -67,7 +70,7 @@ export function buildQueryReplay(
   }
 
   if (queryStatus.searchMode === "deep_research") {
-    for (const event of getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined)) {
+    for (const event of getDrEvents(queryId, afterSeq > 0 ? afterSeq : undefined, { allBuffered: true })) {
       const type = sseEventTypeSchema.safeParse(event.eventType);
       if (!type.success) {
         log.warn(
