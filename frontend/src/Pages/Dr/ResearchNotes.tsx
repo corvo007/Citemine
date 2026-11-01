@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { Virtuoso, type ScrollSeekPlaceholderProps, type VirtuosoHandle } from "react-virtuoso";
+import { Virtuoso, type ListRange, type ScrollSeekPlaceholderProps, type VirtuosoHandle } from "react-virtuoso";
 import type { TFunction } from "i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useOutletContext } from "react-router-dom";
@@ -90,6 +90,16 @@ export function ResearchNotesView({
       scrollRowIntoView(list, index, target);
     },
   );
+  // A fling shows previews, but not over an opened note: it is rendered already, and its preview (a
+  // few lines in the note's full height) would blank most of the screen, then cost its whole text again.
+  const scrollSeek = useMemo(() => {
+    const opened = (range: ListRange) =>
+      preparedNotes.slice(range.startIndex, range.endIndex + 1).some((note) => expanded.has(note.key));
+    return {
+      enter: (velocity: number, range: ListRange) => Math.abs(velocity) * 10 > PREVIEW_FROM_PX_S && !opened(range),
+      exit: (velocity: number, range: ListRange) => Math.abs(velocity) * 10 < PREVIEW_UNTIL_PX_S || opened(range),
+    };
+  }, [expanded, preparedNotes]);
   // Find's jumps would read as fast scrolling and swap the notes it is revealing for previews.
   const finding = useFindTarget() != null;
   if (researchNotes.length === 0) {
@@ -109,7 +119,7 @@ export function ResearchNotesView({
         increaseViewportBy={360}
         minOverscanItemCount={1}
         skipAnimationFrameInResizeObserver
-        scrollSeekConfiguration={finding ? false : NOTE_SCROLL_SEEK}
+        scrollSeekConfiguration={finding ? false : scrollSeek}
         computeItemKey={(_, note) => note.key}
         components={NOTE_COMPONENTS}
         itemContent={(_, { key, ...note }) => (
@@ -129,10 +139,6 @@ export function ResearchNotesView({
  */
 const PREVIEW_FROM_PX_S = 1500;
 const PREVIEW_UNTIL_PX_S = 300;
-const NOTE_SCROLL_SEEK = {
-  enter: (velocity: number) => Math.abs(velocity) * 10 > PREVIEW_FROM_PX_S,
-  exit: (velocity: number) => Math.abs(velocity) * 10 < PREVIEW_UNTIL_PX_S,
-};
 const NOTE_COMPONENTS = { Header: NotesIntro, ScrollSeekPlaceholder: NoteScrollPreview };
 
 function NotesIntro() {
