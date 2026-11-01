@@ -31,6 +31,8 @@ const REVEAL_MS = 4000;
 const DOM_SETTLE_MS = 150;
 /** On the text holding the current match, which index.css then shows unclamped. */
 const OPEN = "data-find-open";
+/** On the document while matches are highlighted: index.css holds decorative animations still. */
+const HIGHLIGHTING = "data-find-highlights";
 
 /** Segment texts are folded once per content, not on every keystroke. */
 const foldedSegments = new WeakMap<FindSegment, string>();
@@ -297,6 +299,15 @@ function FindController({
   useEffect(() => {
     paint();
   }, [domVersion, found, paint]);
+
+  // Highlights repaint on every style change in Chromium, so while they are shown the page's
+  // decorative animations hold still (index.css).
+  const highlighting = open && folded.length > 0;
+  useEffect(() => {
+    if (!highlighting) return;
+    document.documentElement.setAttribute(HIGHLIGHTING, "");
+    return () => document.documentElement.removeAttribute(HIGHLIGHTING);
+  }, [highlighting]);
 
   const close = useCallback(() => {
     setOpen(false);

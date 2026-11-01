@@ -146,6 +146,14 @@ body {
   overflow: visible !important;
   white-space: normal !important;
 }
+/* While matches are highlighted, Chromium rebuilds every highlight and repaints its text on each
+   style change, so an endless animation anywhere (the sidebar's running dot) costs that every frame:
+   decorative loops hold still, the indicators stay visible. */
+:root[data-find-highlights] .animate-pulse-dot,
+:root[data-find-highlights] .animate-pulse,
+:root[data-find-highlights] .cursor-blink::after {
+  animation: none;
+}
 
 /* Long-form prose (answers, reports): token-driven typography colors, serif headings. */
 .prose-doc {
