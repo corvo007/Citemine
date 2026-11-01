@@ -13,6 +13,7 @@ import {
   queryDomainSchema,
   questionAnalysisSchema,
   retrievalConceptsSchema,
+  MAX_CONCEPT_ALTERNATIVES,
 } from "@/Types/Query";
 import { log } from "@/Lib/Logger";
 
@@ -134,7 +135,7 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
     ? retrievalConceptsSchema.parse(
         concepts.data
           .map(dedupStrings)
-          .map((g) => g.slice(0, 4))
+          .map((g) => g.slice(0, MAX_CONCEPT_ALTERNATIVES))
           .filter((g) => g.length > 0)
           .slice(0, 3),
       )
@@ -171,7 +172,7 @@ function alignNativeConcepts(raw: unknown, groupCount: number): string[][] | und
     log.warn({ module: "Planner" }, "Native retrieval concepts not aligned with English groups; using English only");
     return undefined;
   }
-  const groups = parsed.data.map((g) => dedupStrings(g).slice(0, 4));
+  const groups = parsed.data.map((g) => dedupStrings(g).slice(0, MAX_CONCEPT_ALTERNATIVES));
   return groups.some((g) => g.length > 0) ? groups : undefined;
 }
 

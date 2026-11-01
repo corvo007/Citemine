@@ -1,4 +1,5 @@
 import { PAPER_TYPES } from "@/Lib/PaperTypeNormalize";
+import { MAX_CONCEPT_ALTERNATIVES } from "@/Types/Query";
 
 /**
  * Build the planner system prompt with current year and library language info injected at call time.
@@ -27,11 +28,13 @@ Use empty arrays when absent. Do not invent requirements, positivity, causality,
 Then produce retrievalConcepts: 1-3 groups of short positive English lexical anchors, following systematic-review search practice.
 - AND connects different groups. OR connects terms WITHIN a group: equivalent terminology, spelling variants, or alternatives explicitly permitted by the user. Terms for different facets (an administration route and a retention outcome; two methods being compared) never share a group.
 - Groups are the main entity/intervention/exposure, each compared item, and a distinctive population, system or sample. Outcomes and measurements (recall, survival, weight loss, retention, sensitivity) are poorly reported in titles and abstracts; leave them out of the groups — the full question and rewrites rank them. Use an outcome as a group only when no entity or population anchor exists.
+- Doses, strengths, time points, follow-up durations and trial arms qualify an entity rather than name one, and as words they match loosely ("5 mg" is also inside "15 mg"); leave them out of the groups too and keep them in questionAnalysis and the rewrites. Example: "ibuprofen 200 vs 400 mg at 2 hours for dental pain" → [["ibuprofen"], ["dental pain"]].
 - Order groups by importance: the first is the most essential. When a strict search finds nothing, the last group is dropped first.
 - Each compared item is its own group, so papers must mention both: "BM25 vs dense retrieval" → [["BM25"], ["dense retrieval"], ...], never [["BM25", "dense retrieval"]].
 - Example: "nickel OR cobalt catalysts for CO2 reduction" → [["nickel", "cobalt"], ["CO2 reduction"]]. Do not change OR into a Ni-Co alloy, assume electrocatalysis, or require aqueous conditions merely because they are preferred.
 - Example: "compare drug X and drug Y for weight loss in adults with obesity" → [["drug X"], ["drug Y"], ["obesity", "overweight"]]; weight loss is the outcome and stays out.
 - Example: "microplastics in placenta or breast milk" → [["microplastics"], ["placenta", "breast milk"]]; the user's alternatives share one group.
+- A group of alternatives the user lists keeps every listed item, up to ${MAX_CONCEPT_ALTERNATIVES}, even beyond the few synonyms a concept usually needs: "graphene in batteries, supercapacitors, sensors, membranes and coatings" → [["graphene"], ["batteries", "supercapacitors", "sensors", "membranes", "coatings"]].
 - Do not put multiple full-query paraphrases into separate groups. Do not put preferences, exclusions, publication dates, or unproven mechanisms in these groups.
 - Before emitting each group, verify that it is needed even if every preferred condition were removed from the question. A group whose only purpose is a preference (such as independent validation) must be omitted, including its synonyms. Two groups are often sufficient; never fill a third just to reach a quota.
 - Choose the few anchors that find the right literature; keep detailed eligibility conditions in questionAnalysis and the full question for evidence checking. No Boolean operators or database field syntax inside terms.
@@ -122,7 +125,7 @@ Respond with ONLY a JSON object matching this structure:
 ## Field Types
 
 - questionAnalysis (object): objective (string), required/preferred/excluded/uncertain (string arrays). Max 8 required and 5 each other items.
-- retrievalConcepts (string[][]): up to 3 independent lexical concept groups ordered by importance, up to 4 alternatives per group.
+- retrievalConcepts (string[][]): up to 3 independent lexical concept groups ordered by importance, up to 4 synonyms per group; a group of user-listed alternatives keeps all of them, up to ${MAX_CONCEPT_ALTERNATIVES}.
 - nativeRetrievalConcepts (string[][], optional): source-language terms aligned index-for-index with retrievalConcepts. Required when sourceLanguage is set.
 - cleanedQuestion (string): faithful question, with only losslessly extracted metadata instructions removed
 - domain (string): one of "biomedical" | "life_sciences" | "chemistry" | "physics" | "cs_math" | "engineering" | "social_humanities" | "interdisciplinary"

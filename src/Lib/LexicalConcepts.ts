@@ -1,10 +1,9 @@
-import type { QueryPlan } from "@/Types/Query";
+import { MAX_CONCEPT_ALTERNATIVES, type QueryPlan } from "@/Types/Query";
 
 /** Lexical concept groups: OR within a group (equivalent terms), AND between groups. */
 export type ConceptGroups = string[][];
 
 const MAX_GROUPS = 3;
-const MAX_ALTERNATIVES = 4;
 
 /** Strip quotes/backslashes so a term cannot inject syntax into a quoted phrase. */
 export function cleanConceptTerm(term: string): string {
@@ -20,7 +19,7 @@ function cleanGroups(groups: string[][], maxAlternatives: number): ConceptGroups
 
 /** English concept groups for external search APIs; empty when the plan has none. */
 export function englishConceptGroups(plan: QueryPlan): ConceptGroups {
-  return cleanGroups(plan.retrievalConcepts ?? [], MAX_ALTERNATIVES);
+  return cleanGroups(plan.retrievalConcepts ?? [], MAX_CONCEPT_ALTERNATIVES);
 }
 
 /**
@@ -38,7 +37,7 @@ export function localConceptGroups(plan: QueryPlan): ConceptGroups {
   const native = plan.nativeRetrievalConcepts ?? [];
   return cleanGroups(
     english.map((group, i) => [...group, ...(native[i] ?? [])]),
-    MAX_ALTERNATIVES * 2,
+    MAX_CONCEPT_ALTERNATIVES * 2,
   );
 }
 

@@ -155,6 +155,29 @@ const developmentCases = [
       nativeAligned,
     ],
   },
+  {
+    id: "dose-qualifiers",
+    question: "What mean percent body weight change did tirzepatide 5, 10 and 15 mg achieve at 72 weeks in SURMOUNT-1?",
+    checks: [
+      firstGroup("tirzepatide"),
+      noGroup(/\bmg\b/i, "dose"),
+      noGroup(/week/i, "time point"),
+      noGroup(/weight/i, "weight outcome"),
+    ],
+  },
+  {
+    id: "listed-indications",
+    question:
+      "请综述司美格鲁肽在肥胖、2 型糖尿病、心血管结局、慢性肾病、MASH、心衰与睡眠呼吸暂停中的证据，包括剂量、终点、效应量与不良事件。",
+    checks: [
+      firstGroup("semaglutide"),
+      sameGroup("obesity", "MASH"),
+      sameGroup("obesity", "heart failure"),
+      sameGroup("obesity", "sleep apn"),
+      noGroup(/dose|adverse/i, "requested information"),
+      nativeAligned,
+    ],
+  },
 ];
 /** Frozen before this round's results were seen; do not tune prompts against them. */
 const holdoutCases = [

@@ -105,8 +105,16 @@ export const questionAnalysisSchema = z.object({
   uncertain: z.array(z.string().trim().min(1)).max(5),
 });
 
+/**
+ * Terms one concept group holds: room for the alternatives a user lists (seven indications in one
+ * question), not only synonyms. Eight per group and their translations kept local FTS at ~8 ms (11-01).
+ */
+export const MAX_CONCEPT_ALTERNATIVES = 8;
+
 /** AND between concepts; OR within equivalent terms or explicitly allowed alternatives. */
-export const retrievalConceptsSchema = z.array(z.array(z.string().trim().min(1)).min(1).max(4)).max(3);
+export const retrievalConceptsSchema = z
+  .array(z.array(z.string().trim().min(1)).min(1).max(MAX_CONCEPT_ALTERNATIVES))
+  .max(3);
 
 export const queryPlanSchema = z.object({
   originalQuestion: z.string(),
