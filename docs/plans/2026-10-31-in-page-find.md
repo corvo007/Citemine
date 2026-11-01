@@ -12,14 +12,14 @@
 
 **按数据匹配，按 DOM 高亮。**
 
-1. **接管快捷键**：当前页面登记了可查找区域时，Cmd / Ctrl+F 打开页内查找框（`preventDefault`），否则交给浏览器。查找框已聚焦时再按一次，交还浏览器原生查找。Enter / Shift+Enter、Cmd+G / Shift+Cmd+G 切换上下一处，Esc 关闭。
+1. **接管快捷键**：当前页面登记了可查找区域时，Cmd / Ctrl+F 打开页内查找框（`preventDefault`），否则交给浏览器；空白的新快搜页不登记（11-01）。查找框已聚焦时再按一次，浏览器里交还原生查找；桌面版没有原生查找，查找框保持打开并全选输入（11-01 用户决定：不另做壳内查找）。Enter / Shift+Enter、Cmd+G / Shift+Cmd+G 切换上下一处，输入法确认候选的回车不算（Safari 在 compositionend 之后补发、keyCode 229）。焦点在查找框任何位置时 Esc 关闭，关闭后焦点回到打开前的位置；页面不再有可查找区域（换到论文库等）时查找框随之关闭。
 2. **查找区域（surface）**：页面或组件登记一个区域，给出根元素和一个版本值。
    - 数据区域另给出全部可搜索片段（`key`、纯文本、展开路径），未渲染的也在内，所以总数包含屏幕外与折叠内容。
    - DOM 区域（快搜回答、DR 报告）没有虚拟化，直接搜它渲染出的文字。
    - 片段只在查找框打开、有查询时才计算。
-3. **定位**：跳到某一处时发布「揭示目标」（片段 key + 路径）。虚拟列表滚到该行（`scrollToIndex`），agent 卡片、里程碑、`LazyDetails` 自动展开。随后在带 `data-find-key` 的元素里取第 k 处出现，滚到视野中央。当前片段加 `data-find-open`，CSS 临时取消行数截断与最大高度，关闭或换到别处时恢复。
-4. **高亮**：CSS Custom Highlight API（`::highlight(find-match)` / `::highlight(find-current)`），不改 DOM，不与 React 和 Markdown 渲染冲突。浏览器不支持时只滚动、不高亮。
-5. **匹配规则**：不区分大小写（转换会改变长度的字符串保持原样），空白统一为空格，不跨块级元素匹配。数据片段与 DOM 都在块之间插入换行，两边计数一致。
+3. **定位**：跳到某一处时发布「揭示目标」（片段 key + 路径）。agent 卡片、里程碑、`LazyDetails` 自动展开；虚拟列表只在该行不在屏上时把它滚进来（矮行居中、高行顶端对齐），并用 `target.hold()` 拖住查找，直到列表自己的滚动结束（Virtuoso 测量新行时会反复重滚到同一位置，最长 1.2 s，提前滚动会被它覆盖）。随后在带 `data-find-key` 的元素里取第 k 处出现，把**这一处本身**滚到各层滚动容器中央（已在视野内则不动）；不再居中整行或整段，展开的笔记、长思考文本有几千像素高。当前片段加 `data-find-open`，CSS 临时取消行数截断与最大高度，虚拟行重新挂载后重新加上，关闭或换到别处时恢复；当前项的 Range 因重新渲染塌缩时按元素重新定位。揭示最多等 4 s（按时间而不是帧数）。查找有当前项时研究笔记关闭快速滚动字卡，否则跳转会被当成快速滚动、把正在揭示的笔记换成字卡。切换证据筛选后，仍在列表中的当前项重新滚入视野。
+4. **高亮**：CSS Custom Highlight API（`::highlight(find-match)` / `::highlight(find-current)`），不改 DOM，不与 React 和 Markdown 渲染冲突。浏览器不支持时只滚动、不高亮。有高亮时 `<html>` 带 `data-find-highlights`，脉冲点、闪烁光标与骨架屏的无限动画暂停（指示仍在）：Chromium 每次样式变化都重建全部高亮并重绘高亮文字，无限动画会让这件事每帧发生（验收 #14，有界面时掉到 5 fps）。
+5. **匹配规则**：不区分大小写，兼容形式按 NFKC 归一（上下标、全角、连字：「10B」找到「¹⁰B」，「B4C」找到「B₄C」），空白统一为空格，不跨块级元素匹配。DOM 一侧逐字符记下折叠后到原文的位置，高亮落在页面上的原字符上。数据片段与 DOM 都在块之间插入换行，两边计数一致。
 
 **已知不精确之处**：引用在页面上显示为编号小标签，Markdown 片段（研究笔记）的纯文本与渲染文字可能有出入。此时以渲染出的那几处为准，第 k 处不存在就取最后一处。
 
@@ -39,6 +39,7 @@
 - `Features/Find/Match.ts`：折叠与匹配、Markdown 转纯文本、渲染文字到 DOM Range
 - `Features/Find/Context.ts`：`useFindSurface`（登记区域，片段按 deps 缓存）、`useFindReveal`（每次跳转揭示一次）
 - `Features/Find/FindProvider.tsx` / `FindBar.tsx`：快捷键、匹配与保持当前项、揭示与等待元素渲染、高亮；挂在 `Layout.tsx` 的主内容区
+- `Features/Find/Virtual.ts`（虚拟行滚入并拖住查找）、`Features/Find/Scroll.ts`（把匹配本身滚到中央）；`Lib/Platform.ts`（桌面版识别、输入法按键判断，各输入框共用）
 - 接入：`SearchPage`（回答）、`search/evidence-panel` + `search/components`（证据卡片段）、`dr/timeline` + `dr/agent-card`（时间线片段、卡片与步骤揭示）、`dr/research-notes`、`dr/report-view`；`LazyDetails` 被揭示时展开，`ClampedText` 与步骤各部分带 `data-find-key`（与 `Lib/ExpansionState.ts` 的展开键同形）
 
 ## 验证（10-31）
@@ -51,6 +52,10 @@
   - 快搜「glioma」：106 处，命中被截断的证据预览时临时取消截断。
 - 位置（用户 10-31：挪到标题栏下方）：查找框贴在页面标记为 `data-find-anchor` 的标题栏下方 8 px、右侧对齐（快搜为左侧回答栏的标题栏，DR 为标签栏）；没有标题栏的页面放右上角。Chromium 在 1440×900 与 390×844 下核对：快搜「新搜索」「导出 Word」、DR「新研究」与各标签都可点击，窄屏不溢出；快搜页会盖住运行进度条右端的两个步骤标签。
 
+## 11-01 验收后的修复
+
+第一轮验收（`docs/reports/2026-11-01-feature-acceptance.md` §3 #3、#12、#13、#14、#17、#28、#29、#30）的修法见上面 1、3、4、5 条。时间线另有一处根因在 `DrPage`：虚拟列表的程序滚动停在接近底部时被当成「用户回到底部」而重新跟随，已结束的运行随后被拉到最底；现在已结束的运行不跟随，只有用户自己的滚动（滚轮、触摸、按键、指针）回到底部才恢复跟随。只做了代码与单元测试，浏览器复测按报告 §4.4 进行。
+
 ## 下一步
 
-- Safari 与桌面版（Electron）实机核对：Cmd+F 是否到达页面、Highlight API 的显示。
+- 照验收报告 §4.4 在 Chromium、WebKit、桌面版复测查找定位、帧率与 Esc / 焦点；真 Safari 核对输入法回车。
