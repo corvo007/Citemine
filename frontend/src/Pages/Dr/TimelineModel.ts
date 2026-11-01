@@ -39,6 +39,8 @@ export interface AgentRun {
   toolCounts: Array<[string, number]>;
   /** dr_agent_done payload once the agent has finished. */
   done: Record<string, unknown> | null;
+  /** The run stopped before it finished, and a resume started the run again after it. */
+  interrupted: boolean;
 }
 
 export type AgentRole = "coordinator" | "researcher" | "evaluator" | "writer" | "reviewer" | "revision" | "other";
@@ -92,15 +94,17 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
       steps: [],
       toolCounts: [],
       done: null,
+      interrupted: false,
     };
     latestRun.set(agentId, run);
     blocks.push({ kind: "agent", key: run.key, run });
     return run;
   };
-  // A finished run takes no more work: the evaluator of round 2 is a new card, not round 1's.
+  // A finished or interrupted run takes no more work: the evaluator of round 2, or a writer's section
+  // written again after a resume, is a new card.
   const runForWork = (agentId: string): AgentRun => {
     const current = latestRun.get(agentId);
-    return current == null || current.done != null ? openRun(agentId) : current;
+    return current == null || current.done != null || current.interrupted ? openRun(agentId) : current;
   };
 
   for (const item of items) {
@@ -116,6 +120,10 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
       const phase = typeof data.phase === "string" ? data.phase : "";
       if (SILENT_PHASES.has(phase)) continue;
       if (phase === "researching" && typeof data.round === "number") round = data.round;
+      // Whatever had not finished when the run stopped was cut off there; the resume starts it anew.
+      if (phase === "resumed") {
+        for (const run of latestRun.values()) if (run.done == null) run.interrupted = true;
+      }
       if (STAGE_PHASES.has(phase)) blocks.push({ kind: "stage", key: `stage-${event.seq}`, phase, data, round });
       else blocks.push({ kind: "milestone", key: `event-${event.seq}`, event });
       continue;
@@ -183,7 +191,8 @@ function applyAgentEvent(
   if (event.type === "dr_agent_start") {
     // A start after earlier work (a resumed run restarts its agents) opens a fresh card.
     const current = runs.latestRun.get(agentId);
-    const run = current != null && current.done == null && current.steps.length === 0 ? current : runs.openRun(agentId);
+    const fresh = current != null && current.done == null && !current.interrupted && current.steps.length === 0;
+    const run = fresh ? current : runs.openRun(agentId);
     run.subQuestion = typeof data.subQuestion === "string" ? data.subQuestion : null;
     return;
   }

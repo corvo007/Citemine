@@ -49,7 +49,7 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
     while (parent != null && !/auto|scroll/u.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
     setScrollParent(parent ?? undefined);
   }, []);
-  const status: RunStatus = run.done != null ? "done" : finished ? "stopped" : "running";
+  const status: RunStatus = run.done != null ? "done" : finished || run.interrupted ? "stopped" : "running";
   const { role, ordinal } = agentRole(run.agentId);
   const label = role === "other" ? run.agentId : t(ROLE_KEYS[role], { n: ordinal });
   const subtitle = run.subQuestion ?? run.sectionTitle;

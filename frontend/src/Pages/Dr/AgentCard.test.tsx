@@ -14,6 +14,7 @@ it("windows expanded steps using the parent scroller and preserves disclosure st
     sectionTitle: null,
     toolCounts: [],
     done: {},
+    interrupted: false,
     steps: Array.from({ length: 100 }, (_, i) => ({
       key: `step-${i}`,
       kind: "note",

@@ -78,6 +78,27 @@ describe("DR timeline grouping", () => {
     expect(blocks[0]?.kind === "agent" && blocks[0].run.sectionTitle).toBe("Intro");
   });
 
+  it("ends the runs a stop cut off at the resume, and gives their resumed work new cards", () => {
+    const timeline = events([
+      ["dr_agent_start", { agentId: "agent-r1-6", subQuestion: "Q6" }],
+      ["dr_agent_tool", { agentId: "agent-r1-6", tool: "search_library", detail: '{"query":"a"}' }],
+      ["dr_writing_section", { sectionIndex: 2, title: "Safety", status: "writing" }],
+      ["dr_agent_tool", { agentId: "writer-section-3", tool: "search_library", detail: '{"query":"b"}' }],
+      ["dr_progress", { phase: "resumed", stage: "writing", round: 1 }],
+      ["dr_agent_start", { agentId: "agent-r1-6", subQuestion: "Q6" }],
+      ["dr_writing_section", { sectionIndex: 2, title: "Safety", status: "writing" }],
+      ["dr_agent_tool", { agentId: "writer-section-3", tool: "read_paper", detail: '{"paperId":"p"}' }],
+    ]);
+    const runs = buildTimeline(timeline, []).flatMap((block) => (block.kind === "agent" ? [block.run] : []));
+
+    expect(runs.map((run) => [run.key, run.interrupted, run.steps.length])).toEqual([
+      ["agent-r1-6#0", true, 1],
+      ["writer-section-3#0", true, 1],
+      ["agent-r1-6#1", false, 0],
+      ["writer-section-3#1", false, 1],
+    ]);
+  });
+
   it("marks the split redone from the user's plan changes, flagged or (older runs) by order", () => {
     const revised = (rows: Array<[string, Record<string, unknown>]>) =>
       buildTimeline(events(rows), []).flatMap((block) =>
