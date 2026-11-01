@@ -6,6 +6,7 @@
 **/.vite
 **/*.tsbuildinfo
 data
+tmp
 work
 outputs
 dist-sea
