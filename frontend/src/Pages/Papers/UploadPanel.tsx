@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type DragEvent, type RefObject } from "react";
+import { useState, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderInput, Loader2, Upload, X } from "lucide-react";
 import { messageText } from "@/Lib/I18n/Message";
@@ -15,7 +15,7 @@ import { PaperProgressLines } from "@/Components/PaperProgressLines";
  */
 export function UploadPanel({
   state,
-  fileInputRef,
+  onPick,
   onFiles,
   onCancel,
   libraries,
@@ -23,7 +23,8 @@ export function UploadPanel({
   onTargetChange,
 }: {
   state: PaperUploadState;
-  fileInputRef: RefObject<HTMLInputElement | null>;
+  /** Opens the page's file picker (one for the side panel and the narrow layout's). */
+  onPick: () => void;
   onFiles: (files: File[]) => void;
   onCancel: () => void;
   libraries: readonly LibrarySummary[];
@@ -39,22 +40,10 @@ export function UploadPanel({
     setDragging(false);
     onFiles(Array.from(event.dataTransfer.files));
   };
-  const onSelect = (event: ChangeEvent<HTMLInputElement>) => {
-    onFiles(Array.from(event.target.files ?? []));
-    event.target.value = "";
-  };
   const finished = state.result != null && state.done && !state.failed ? state.result : null;
 
   return (
     <div className="p-4">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="application/pdf,.pdf"
-        multiple
-        className="hidden"
-        onChange={onSelect}
-      />
       {libraries.length > 0 && (
         <div className="mb-2">
           <LibraryPicker
@@ -82,7 +71,7 @@ export function UploadPanel({
       >
         <button
           type="button"
-          onClick={() => fileInputRef.current?.click()}
+          onClick={onPick}
           disabled={state.running || !canUpload}
           className="flex w-full flex-col items-center gap-1 rounded-md py-2 text-center hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60"
         >

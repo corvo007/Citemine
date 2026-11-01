@@ -374,10 +374,42 @@ export function PapersPage() {
 
   const libraryName =
     libraryFilter == null ? t("shell.allLibraries") : (libraryNames.get(libraryFilter) ?? libraryFilter);
-  const openUploadDialog = () => fileInputRef.current?.click();
+  const pickFiles = () => fileInputRef.current?.click();
+  // Narrower than md the side panel is hidden: the upload panel (target library, progress, report) opens
+  // under the header instead, and picking files from the empty state opens it too.
+  const [narrowUpload, setNarrowUpload] = useState(false);
+  const openUploadDialog = () => {
+    setNarrowUpload(true);
+    pickFiles();
+  };
+  const uploadPanel = (
+    <UploadPanel
+      state={uploadState}
+      onPick={pickFiles}
+      onFiles={startUpload}
+      onCancel={cancelUpload}
+      libraries={demo ? [] : libraries}
+      targetLibraryId={targetLibraryId}
+      onTargetChange={(id) => {
+        setTargetLibraryId(id);
+        if (id != null) writePreferredLibraryId(id);
+      }}
+    />
+  );
 
   return (
     <div className="relative flex h-full min-w-0 overflow-hidden bg-surface text-ink">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          startUpload(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
+      />
       <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-line bg-paper md:flex">
         <div className="border-b border-line p-4">
           <div className="flex items-center gap-2">
@@ -390,18 +422,7 @@ export function PapersPage() {
           <StatsStrip stats={stats} />
         </div>
 
-        <UploadPanel
-          state={uploadState}
-          fileInputRef={fileInputRef}
-          onFiles={startUpload}
-          onCancel={cancelUpload}
-          libraries={demo ? [] : libraries}
-          targetLibraryId={targetLibraryId}
-          onTargetChange={(id) => {
-            setTargetLibraryId(id);
-            if (id != null) writePreferredLibraryId(id);
-          }}
-        />
+        {uploadPanel}
 
         {/* A Zotero import or sync ends with new papers, counts and the libraries' sync cursors. */}
         {!demo && <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={refresh} />}
@@ -489,8 +510,9 @@ export function PapersPage() {
             <IconButton
               label={t("papers.selectPdf")}
               icon={Upload}
-              onClick={openUploadDialog}
-              className="border border-line bg-surface"
+              aria-expanded={narrowUpload}
+              onClick={() => setNarrowUpload((open) => !open)}
+              className={narrowUpload ? "border border-accent bg-accent-soft" : "border border-line bg-surface"}
             />
           </div>
           <div className="ml-auto hidden truncate text-xs text-faint md:block" title={libraryFilter ?? undefined}>
@@ -498,6 +520,7 @@ export function PapersPage() {
           </div>
           {!demo && <SelectionToggle selection={selection} />}
         </div>
+        {narrowUpload && <div className="border-b border-line bg-paper md:hidden">{uploadPanel}</div>}
         <SelectionBar
           selection={selection}
           loaded={papers}

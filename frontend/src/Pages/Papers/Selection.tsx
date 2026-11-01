@@ -65,10 +65,14 @@ export function usePaperSelection(list: string): PaperSelection {
 export function SelectionToggle({ selection }: { selection: PaperSelection }) {
   const { t } = useTranslation();
   if (selection.active) return null;
+  // Desktop width only (the narrow layout has no room for the bar). The wrapper hides it: on the
+  // Button itself, "hidden" loses to the Button's own inline-flex.
   return (
-    <Button size="xs" variant="ghost" icon={ListChecks} onClick={selection.begin} className="hidden md:inline-flex">
-      {t("zotero.select")}
-    </Button>
+    <div className="hidden md:block">
+      <Button size="xs" variant="ghost" icon={ListChecks} onClick={selection.begin}>
+        {t("zotero.select")}
+      </Button>
+    </div>
   );
 }
 
