@@ -18,6 +18,7 @@ import { z } from "zod";
 import { contentRegionSchema, type ContentRegion } from "@/Types/Retrieval";
 import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
+import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
 import { OCR_CACHE_VERSION } from "@/Lib/Pipeline/PipelineConstants";
 
 const PAPERS_DIR = join(DATA_DIR, "papers");
@@ -150,6 +151,13 @@ export function toStoredLocation(path: string): string {
 export function fromStoredLocation(location: string): string | null {
   if (location === "" || URL_LOCATION.test(location)) return null;
   return isAbsolute(location) ? location : join(DATA_DIR, ...location.split("/"));
+}
+
+/** Whether a work's stored location is a PDF on disk now: a record can outlive its file (one lost in a move). */
+export function storedPdfExists(location: string | null): boolean {
+  if (location == null || !isLocalPdfLocation(location)) return false;
+  const path = fromStoredLocation(location);
+  return path != null && existsSync(path);
 }
 
 /**

@@ -12,7 +12,7 @@ import {
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
 import { searchFoldedText } from "@/Lib/MetadataText";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
+import { storedPdfExists } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
 
 /** Subquery: work IDs belonging to a library */
@@ -133,7 +133,7 @@ function mapRowToPaperSummary(w: SummaryRow, jq?: JournalQuality): PaperSummary 
     citationCount: w.citationCount ?? null,
     fullTextAvailable: hasFullText(w),
     fulltextSource: w.fulltextSource ?? null,
-    hasLocalPdf: isLocalPdfLocation(w.fileLocation),
+    hasLocalPdf: storedPdfExists(w.fileLocation),
     isRetracted: w.isRetracted === 1,
     paperType: w.paperType ?? null,
     volume: w.volume ?? null,
