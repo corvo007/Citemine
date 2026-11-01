@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "@/Layout";
@@ -40,6 +40,7 @@ vi.mock("react-i18next", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 describe("Layout recent queries", () => {
@@ -103,6 +104,36 @@ describe("Layout recent queries", () => {
     // Hovering shows the whole title; the question is only in the run's own question bar.
     expect(named).toHaveAttribute("title", "司美格鲁肽与肾脏结局证据");
     expect(screen.getByText("BTK inhibitors in CLL").closest("a")).toHaveAttribute("href", "/search/q-old");
+  });
+
+  it("reads the list again on its own until the backend answers and while a run shows as running", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const run = (isRunning: boolean): RecentQuery => ({
+      id: "q-dr", question: "DR question", title: null, searchMode: "deep_research", libraryId: "lib-a",
+      libraryScope: "all", status: isRunning ? "searching" : "cancelled", createdAt: null, completedAt: null,
+      duration: null, isRunning,
+    });
+    apiMock.listQueries
+      .mockRejectedValueOnce(new Error("backend down"))
+      .mockResolvedValueOnce([run(true)])
+      .mockResolvedValue([run(false)]);
+    render(
+      <MemoryRouter initialEntries={["/search"]}>
+        <Routes>
+          <Route path="/" element={<Layout />}>
+            <Route path="search" element={<div>search content</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("shell.apiTitle")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    // The backend is back: the banner goes, and the run it still reports running is read again.
+    await waitFor(() => expect(screen.queryByText("shell.apiTitle")).not.toBeInTheDocument());
+    expect(screen.getByText("shell.running")).toBeInTheDocument();
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    await waitFor(() => expect(screen.queryByText("shell.running")).not.toBeInTheDocument());
+    expect(apiMock.listQueries).toHaveBeenCalledTimes(3);
   });
 });
 

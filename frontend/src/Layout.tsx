@@ -51,7 +51,7 @@ export function Layout() {
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
   const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
   const [recentError, setRecentError] = useState<UiMessage | null>(null);
-  // Bumped by the error banner's "Retry".
+  // Bumped by the error banner's "Retry" and by the list's own re-reads.
   const [retries, setRetries] = useState(0);
   const [online, setOnline] = useState(() => navigator.onLine);
   const { i18n, t } = useTranslation();
@@ -114,6 +114,20 @@ export function Layout() {
       cancelled = true;
     };
   }, [location.pathname, quickSearchDone, deepResearchDone, quickSearchTitle, deepResearchTitle, retries, load]);
+
+  // The list is read again on its own while it may be stale: while the backend does not answer
+  // (backing off to 30 s), and while it shows a run as running, which can end, or lose its backend
+  // to a restart, with no page here to say so. The banner and the marks clear without a click.
+  const failing = recentError != null || libraryError != null;
+  const anyRunning = recentQueries.some((query) => query.isRunning);
+  const failedAttempts = useRef(0);
+  useEffect(() => {
+    if (!failing) failedAttempts.current = 0;
+    if (!failing && !anyRunning) return;
+    const delay = failing ? Math.min(2000 * 2 ** failedAttempts.current++, 30_000) : 15_000;
+    const timer = window.setTimeout(() => setRetries((count) => count + 1), delay);
+    return () => window.clearTimeout(timer);
+  }, [anyRunning, failing, retries]);
 
   const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
 
