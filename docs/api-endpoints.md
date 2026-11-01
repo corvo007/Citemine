@@ -74,3 +74,12 @@ POST /api/libraries {action: list|create|delete|rename}   列表不再含 curren
 - 读取（论文列表、统计、详情、`/api/queries/search/library`、本地快搜）不传 `libraryId` 即全库。
 - 写入（`/api/papers/ingest`、`/remove`、`/add-to-library`、`/upload`、连接器导入、Zotero import / sync）必须给出 `libraryId`，缺省返回 400。
 - `POST /api/queries`：`libraryId` 省略或 null 为全库；全库的 online / hybrid 必须给 `ingestLibraryId`；单库模式下不同的入库目标被拒绝；`deep_research` 不接受库参数（自建论文集）。全库本地查询的 `libraryId` 存为 null。
+
+## MCP 用的原子端点（11-01 黑盒测试后）
+
+- `POST /api/queries/search/online` `{ queries, maxResults = 15, sources?, filters? }`：候选带完整摘要（各检索源已去 JATS 等标记），`inCorpus: { paperId, fullText } | null` 标出已在 CiteMine 的论文（按入库去重的 DOI / 标题指纹规则）；`diagnostics` 是降级说明，截止时间内没返回的源各有一条。
+- `GET /api/papers/:id/references`、`GET /api/papers/:id/similar`：每条同样带 `inCorpus`。
+- `POST /api/papers/ingest` `{ candidateIds, libraryId }`：`ingested` 与 `alreadyExisted`（已在总库、已加入目标库、未重新下载）都是 `{ paperId, title, fullText }`；`abstractOnly` 是已加入但没有正文的 `{ paperId, title, doi, reason }`；`failed` 只含真正失败的。
+- `GET /api/papers?libraryId&limit&offset`：每页最多 200（`PAPER_LIST_MAX_LIMIT`），未知 `libraryId` 返回 404。MCP `list_papers` 必须给库、每页 50；CLI 取完整列表。
+- `POST /api/queries/search/library` 可选 `maxPerPaper`：给出时先在完整重排池里按篇限量，再取 `topK`。
+- `POST /api/papers/read`：每个 chunk 带 `section`（从段落前缀拆出的章节名，没有时为 null）。
