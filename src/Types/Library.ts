@@ -23,6 +23,13 @@ export const researchLibraryEventSchema = z.object({
   displayName: librarySchema.shape.displayName,
 });
 
+/**
+ * The libraries a read covers: every library, or the named ones. Either way a paper no library tags
+ * any more (removed, kept until the startup cleanup so it can be re-added intact) is not read.
+ */
+export const libraryScopeSchema = z.union([z.literal("all"), z.array(z.string())]);
+export type LibraryScope = z.infer<typeof libraryScopeSchema>;
+
 /** The library a write goes to. There is no shared current library to fall back on (2026-10-31). */
 export const libraryTargetSchema = z
   .string({ error: "libraryId is required: name the library to write to (there is no current library)" })

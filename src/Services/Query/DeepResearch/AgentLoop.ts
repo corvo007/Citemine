@@ -18,7 +18,7 @@ import type { UserInteractionRegistry } from "./UserInteraction";
 import type { TodoState, TodoItem } from "./TodoState";
 import type { DrEventEmitter } from "./DrEventRepository";
 import type { QueryFilters } from "@/Types/Query";
-import type { RetrieveResult } from "@/Types/Library";
+import type { RetrieveResult, LibraryScope } from "@/Types/Library";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import type { ShortTagRegistry } from "@/Lib/ShortTags";
 import type { DomainEvidenceStore } from "./DomainEvidenceStore";
@@ -38,7 +38,8 @@ export interface ToolContext {
   write: SseWriter;
   progress: ProgressReporter;
   signal?: AbortSignal;
-  allLibraryIds?: string[];
+  /** The libraries search_library reads; without it, the run's own library (see searchedLibraries). */
+  searchScope?: LibraryScope;
   candidateCache?: CandidateCache;
   userInteraction?: UserInteractionRegistry;
   /** LLM config for context summarization (cheap/fast model) */

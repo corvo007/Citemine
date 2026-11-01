@@ -45,6 +45,7 @@ import { preflightCheck } from "@/Services/Preflight";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
+import type { LibraryScope } from "@/Types/Library";
 import { queryFiltersSchema } from "@/Types/Query";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PipelineContext } from "@/Lib/Pipeline/PipelineContext";
@@ -69,9 +70,9 @@ export async function executeQuery(
   listOnly?: boolean,
   fresh?: boolean,
   /** Libraries searched locally; defaults to [libraryId]. Online papers are always ingested into libraryId. */
-  scopeLibraryIds?: string[],
+  scope?: LibraryScope,
 ): Promise<void> {
-  const scopeIds = scopeLibraryIds ?? (libraryId != null ? [libraryId] : null);
+  const scopeIds = scope ?? (libraryId != null ? [libraryId] : null);
   if (scopeIds == null) throw new BadRequestError("A search names the libraries it reads");
   // Checked before any model call: the route requires it, older callers may not.
   const ingestTarget = searchMode === "local" ? null : requireIngestTarget(libraryId);
@@ -373,7 +374,7 @@ export async function executeQuery(
         const expandedCandidates = await localRetrieval(plan, {
           filters: mergedFilters,
           onDegradation: notifyDegradation,
-          libraryIds: [target],
+          scope: [target],
           retrievalConfig: settings.retrieval,
           signal,
           ftsOnly,

@@ -238,6 +238,16 @@ export function listOrphanWorks(): RemovedWork[] {
   return db.select({ id: works.id, contentHash: works.contentHash }).from(works).where(untagged()).all();
 }
 
+/** Ids of the works no library tags, which a search over every library leaves out (usually none). */
+export function listOrphanWorkIds(): string[] {
+  return db
+    .select({ id: works.id })
+    .from(works)
+    .where(untagged())
+    .all()
+    .map((row) => row.id);
+}
+
 /** The works a crashed session left "pending" (rows written, vectors not all). */
 export function listStalePendingWorks(): RemovedWork[] {
   return db

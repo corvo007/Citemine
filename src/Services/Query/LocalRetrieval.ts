@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { retrievalViews, works, journalQualityCache, libraryWorks } from "@/DB/Schema";
-import { listLibraries } from "@/Services/Library";
-import { inArray } from "drizzle-orm";
+import { listOrphanWorkIds } from "@/Services/Ingestion/IngestionRepository";
+import { and, inArray } from "drizzle-orm";
 import { TIER_LABELS } from "@/Services/Query/Evidence";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
@@ -26,22 +26,55 @@ import type { ProgressLine } from "@/Types/Progress";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
+import type { LibraryScope } from "@/Types/Library";
+import { lanceInFilter } from "@/Lib/LanceFilter";
 
-function getWorkIdsForLibraries(libraryIds: string[]): Set<string> {
-  if (libraryIds.length === 0) return new Set();
-  const rows = db
-    .select({ workId: libraryWorks.workId })
+/** The works a scope reads, narrowed to paperIds; every library unnarrowed is never listed (annScopeFilter). */
+function scopedWorkIds(scope: LibraryScope, paperIds?: string[]): string[] {
+  if (scope !== "all" && scope.length === 0) return [];
+  return db
+    .selectDistinct({ workId: libraryWorks.workId })
     .from(libraryWorks)
-    .where(inArray(libraryWorks.libraryId, libraryIds))
-    .all();
-  return new Set(rows.map((r) => r.workId));
+    .where(
+      and(
+        scope === "all" ? undefined : inArray(libraryWorks.libraryId, scope),
+        paperIds != null ? inArray(libraryWorks.workId, paperIds) : undefined,
+      ),
+    )
+    .all()
+    .map((row) => row.workId);
+}
+
+/**
+ * The LanceDB filter for a scope, or null when no paper is in it. Every library reads the whole table
+ * (`where` undefined) but for papers removed from their last library this session, which keep their
+ * vectors until the startup cleanup; no other vector outlives its work (cleanupLanceDbForWorks).
+ * Listing all 2.3k work ids instead cost ~1 ms to build and ~12 ms more per search.
+ */
+function annScopeFilter(scope: LibraryScope, paperIds?: string[]): { where: string | undefined } | null {
+  if (scope === "all" && paperIds == null) {
+    const orphans = listOrphanWorkIds();
+    return { where: orphans.length === 0 ? undefined : `NOT (${lanceInFilter("workId", orphans)})` };
+  }
+  const workIds = scopedWorkIds(scope, paperIds);
+  return workIds.length === 0 ? null : { where: lanceInFilter("workId", workIds) };
+}
+
+/** The FTS clause keeping a view in scope: any library tags its paper, or one of the named ones does. */
+function ftsScopeFilter(scope: LibraryScope): { clause: string; params: string[] } {
+  if (scope === "all")
+    return { clause: "AND EXISTS (SELECT 1 FROM library_works lw WHERE lw.work_id = rv.work_id)", params: [] };
+  return {
+    clause: `AND rv.work_id IN (SELECT work_id FROM library_works WHERE library_id IN (${scope.map(() => "?").join(",")}))`,
+    params: scope,
+  };
 }
 
 export interface LocalRetrievalOptions {
   filters?: QueryFilters;
   onDegradation?: (notice: ProgressLine) => void;
-  /** Search across multiple libraries (default: current library) */
-  libraryIds?: string[];
+  /** The libraries searched: every library, or the named ones. */
+  scope: LibraryScope;
   retrievalConfig?: RetrievalConfig;
   signal?: AbortSignal;
   /** Filter results to specific paper IDs */
@@ -58,16 +91,14 @@ export interface LocalRetrievalOptions {
 }
 
 /** Dual-path recall → RRF → object dedup and evidence quality → metadata filters → optional rerank. */
-export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions = {}): Promise<CandidateEvidence[]> {
-  const { filters, onDegradation, signal, paperIds, topK } = opts;
+export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions): Promise<CandidateEvidence[]> {
+  const { filters, onDegradation, signal, paperIds, topK, scope } = opts;
   const currentSettings = getSettings();
   const retrieval = opts.retrievalConfig ?? currentSettings.retrieval;
   const outputK = topK ?? retrieval.maxCandidates;
   const recallLimit = Math.max(outputK, retrieval.maxCandidates);
-  // Reads span every library unless the caller names some.
-  const libraryIds = opts.libraryIds ?? listLibraries().map((library) => library.id);
   signal?.throwIfAborted();
-  if (libraryIds.length === 0 || paperIds?.length === 0) return [];
+  if ((scope !== "all" && scope.length === 0) || paperIds?.length === 0) return [];
   const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);
   const ftsOnly = opts.ftsOnly === true || !compatibility.compatible;
   const embeddingSnapshot = ftsOnly
@@ -107,12 +138,10 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   // When paperIds specified, narrow both ANN and FTS to those papers (pre-filter).
   // Without this, global limit=topK returns top-K across the entire library,
   // and post-hoc paperIds filtering yields 0 results for targeted searches.
-  // Intersect with library workIds as defense — paperIds must be in the library.
-  const libraryWorkIds = getWorkIdsForLibraries(libraryIds);
-  const hasPaperScope = paperIds != null && paperIds.length > 0;
-  const annWorkIdFilter = hasPaperScope ? new Set(paperIds.filter((id) => libraryWorkIds.has(id))) : libraryWorkIds;
-  const ftsWorkIds = hasPaperScope ? paperIds : undefined;
-  if (annWorkIdFilter.size === 0) return [];
+  // Intersect with the scope's works as defense — paperIds must be in the scope.
+  const ftsWorkIds = paperIds != null && paperIds.length > 0 ? paperIds : undefined;
+  const annFilter = annScopeFilter(scope, ftsWorkIds);
+  if (annFilter == null) return [];
 
   // Keep each independent query as its own route so only repeated views within it lose votes.
   const searchStart = Date.now();
@@ -120,13 +149,13 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     Promise.all(
       ftsQueries.map(async (query) => {
         signal?.throwIfAborted();
-        return ftsSearchMulti([query], recallLimit, libraryIds, concepts, ftsWorkIds);
+        return ftsSearchMulti([query], recallLimit, scope, concepts, ftsWorkIds);
       }),
     ),
     Promise.all(
       (sharedVectors ?? []).map(async (vector) => {
         signal?.throwIfAborted();
-        return annSearchWithVectors([vector], recallLimit, annWorkIdFilter);
+        return annSearchWithVectors([vector], recallLimit, annFilter.where);
       }),
     ),
   ]);
@@ -143,7 +172,8 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     log.warn({ module: "Retrieval" }, `ANN search failed, degrading to FTS-only: ${annResult.reason}`);
     onDegradation?.({ code: "vector_search_failed", message: "ANN search failed, using FTS-only results" });
   }
-  log.debug({ module: "Retrieval" }, `FTS+ANN across ${libraryIds.length} libs: ${Date.now() - searchStart}ms`);
+  const searched = scope === "all" ? "every library" : `${scope.length} libs`;
+  log.debug({ module: "Retrieval" }, `FTS+ANN across ${searched}: ${Date.now() - searchStart}ms`);
 
   const fuseStart = Date.now();
   const fused = rrfFuse([...allFts, ...allAnn], retrieval.rrfK, [
@@ -196,10 +226,10 @@ const ftsRowArraySchema = z.array(ftsRowSchema);
 function ftsSearch(
   phrases: string[],
   limit: number,
-  libraryIds: string[],
+  scope: LibraryScope,
   concepts?: ConceptGroups,
 ): CandidateEvidence[] {
-  return ftsSearchMulti(phrases, limit, libraryIds, concepts);
+  return ftsSearchMulti(phrases, limit, scope, concepts);
 }
 
 /**
@@ -269,18 +299,15 @@ function ftsPhraseLevels(words: string[], concepts?: ConceptGroups): string[] {
 function ftsSearchMulti(
   phrases: string[],
   limit: number,
-  libraryIds: string[],
+  scope: LibraryScope,
   concepts?: ConceptGroups,
   workIds?: string[],
 ): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
-  const libraryFilter =
-    libraryIds.length > 0
-      ? `AND rv.work_id IN (SELECT work_id FROM library_works WHERE library_id IN (${libraryIds.map(() => "?").join(",")}))`
-      : "";
+  const libraryFilter = ftsScopeFilter(scope);
   const workIdFilter =
     workIds != null && workIds.length > 0 ? `AND rv.work_id IN (${workIds.map(() => "?").join(",")})` : "";
-  const scopeParams = [...libraryIds, ...(workIds != null && workIds.length > 0 ? workIds : [])];
+  const scopeParams = [...libraryFilter.params, ...(workIds != null && workIds.length > 0 ? workIds : [])];
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
@@ -290,7 +317,7 @@ function ftsSearchMulti(
     JOIN evidence_objects eo ON eo.id = rv.object_id
     JOIN works w ON w.id = rv.work_id
     WHERE retrieval_views_fts MATCH ?
-      ${libraryFilter}
+      ${libraryFilter.clause}
       ${workIdFilter}
     ORDER BY rank
     LIMIT ?
@@ -317,9 +344,9 @@ function ftsSearchMulti(
  * occur in a paper's language (e.g. a Chinese body with English entity names), only the
  * concept terms — English or aligned source-language alternatives — can match.
  */
-function ftsEntitySearch(concepts: ConceptGroups, limit: number, libraryIds: string[]): CandidateEvidence[] {
-  if (concepts.length === 0 || libraryIds.length === 0) return [];
-  const placeholders = libraryIds.map(() => "?").join(", ");
+function ftsEntitySearch(concepts: ConceptGroups, limit: number, scope: LibraryScope): CandidateEvidence[] {
+  if (concepts.length === 0 || (scope !== "all" && scope.length === 0)) return [];
+  const libraryFilter = ftsScopeFilter(scope);
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
@@ -329,12 +356,12 @@ function ftsEntitySearch(concepts: ConceptGroups, limit: number, libraryIds: str
     JOIN evidence_objects eo ON eo.id = rv.object_id
     JOIN works w ON w.id = rv.work_id
     WHERE retrieval_views_fts MATCH ?
-      AND rv.work_id IN (SELECT work_id FROM library_works WHERE library_id IN (${placeholders}))
+      ${libraryFilter.clause}
     ORDER BY rank
     LIMIT ?
   `);
   const levels = relaxationLadder(concepts).map(ftsConceptClause);
-  return ftsRowsToCandidates(cascadeFts(stmt, levels, libraryIds, limit, "concepts"));
+  return ftsRowsToCandidates(cascadeFts(stmt, levels, libraryFilter.params, limit, "concepts"));
 }
 
 // --- ANN (LanceDB) ---
@@ -357,7 +384,7 @@ const ANN_RESULT_COLUMNS = annResultRowSchema.keyof().options;
 async function annSearch(
   queryTexts: string[],
   limit: number,
-  libraryIds: string[],
+  scope: LibraryScope,
   signal?: AbortSignal,
   tracer?: Tracer,
 ): Promise<CandidateEvidence[]> {
@@ -399,8 +426,8 @@ async function annSearch(
     attrs: { queryCount: trimmed.length },
   });
   try {
-    const workIds = getWorkIdsForLibraries(libraryIds);
-    const results = await annSearchWithVectors(vectors, limit, workIds);
+    const filter = annScopeFilter(scope);
+    const results = filter == null ? [] : await annSearchWithVectors(vectors, limit, filter.where);
     signal?.throwIfAborted();
     verifyEmbeddingRead(embeddingSnapshot);
     lanceSpan.setAttr("resultCount", results.length);
@@ -413,25 +440,23 @@ async function annSearch(
   }
 }
 
-/** ANN search with pre-computed vectors. Empty workIdFilter returns empty results (no matching papers). */
+/** ANN search with pre-computed vectors, pre-filtered by `where` (annScopeFilter); none reads every vector. */
 async function annSearchWithVectors(
   vectors: number[][],
   limit: number,
-  workIdFilter: Set<string>,
+  where: string | undefined,
 ): Promise<CandidateEvidence[]> {
-  // Empty filter means the library has no papers — return empty, not global search
-  if (workIdFilter.size === 0) return [];
-
   const lanceDb = await getLanceDb();
   const tableName = getReadTableName();
   const tableNames = await lanceDb.tableNames();
   if (!tableNames.includes(tableName)) return [];
 
   const table = await lanceDb.openTable(tableName);
-  const idList = [...workIdFilter].map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
-  const whereClause = `workId IN (${idList})`;
   const perVector = await Promise.all(
-    vectors.map((vector) => table.search(vector).limit(limit).where(whereClause).select(ANN_RESULT_COLUMNS).toArray()),
+    vectors.map((vector) => {
+      const query = table.search(vector).limit(limit).select(ANN_RESULT_COLUMNS);
+      return (where == null ? query : query.where(where)).toArray();
+    }),
   );
 
   const allResults: CandidateEvidence[] = [];

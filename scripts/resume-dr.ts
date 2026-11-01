@@ -29,7 +29,6 @@ import {
 } from "@/Types/DeepResearch";
 import type { RetrieveResult } from "@/Types/Library";
 import { getCorpusOverview } from "@/Services/Library/PaperRepository";
-import { listLibraries } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
@@ -1292,8 +1291,6 @@ try {
         `(trials=${restoredDomainEvidence.clinicalTrials}, FDA labels=${restoredDomainEvidence.fdaLabels}, FAERS=${restoredDomainEvidence.fdaSafety}).${RESET}`,
     );
   }
-  const allLibraryIds = listLibraries().map((l) => l.id);
-
   updateQueryStatus(queryId, "searching");
 
   const ctxBase = {
@@ -1309,7 +1306,7 @@ try {
     evidenceRegistry,
     searchLibraryCache,
     domainEvidenceStore,
-    allLibraryIds,
+    searchScope: "all" as const,
   };
 
   // Write mode continues from the checkpoint's evaluation when there is one.

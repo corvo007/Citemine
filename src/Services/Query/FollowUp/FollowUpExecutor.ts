@@ -5,7 +5,6 @@ import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { log } from "@/Lib/Logger";
 import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import { getSettings } from "@/Services/Settings";
-import { listLibraries } from "@/Services/Library/Management";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
@@ -263,12 +262,12 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
 function searchScope(
   query: FollowUpQuery,
   kind: "quick" | "deep_research",
-): Pick<ToolContext, "libraryId" | "allLibraryIds"> {
+): Pick<ToolContext, "libraryId" | "searchScope"> {
   // A run over every library may have no library of its own (a local search ingests nothing).
   if (kind === "deep_research" || query.libraryScope === "all" || query.libraryId == null) {
-    return { libraryId: query.libraryId, allLibraryIds: listLibraries().map((library) => library.id) };
+    return { libraryId: query.libraryId, searchScope: "all" };
   }
-  return { libraryId: query.libraryId, allLibraryIds: [query.libraryId] };
+  return { libraryId: query.libraryId, searchScope: [query.libraryId] };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { getLibrary, listLibraries } from "@/Services/Library/Management";
+import { getLibrary } from "@/Services/Library/Management";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
@@ -104,7 +104,7 @@ queriesRoute.post(
     }
     for (const id of [body.libraryId, body.ingestLibraryId]) if (id != null) getLibrary(id);
     const libraryId = body.libraryId ?? (ingests ? (body.ingestLibraryId ?? null) : null);
-    const scopeLibraryIds = scopeAll ? listLibraries().map((library) => library.id) : undefined;
+    const scope = scopeAll ? "all" : undefined;
     const listOnly = body.searchMode !== "deep_research" && body.listOnly;
     // A run missing a model or a provider is refused here, before it exists in the history.
     preflightRun(body.searchMode, { listOnly });
@@ -126,7 +126,7 @@ queriesRoute.post(
             signal,
             listOnly,
             body.fresh,
-            scopeLibraryIds,
+            scope,
           );
         }
       });
@@ -364,7 +364,7 @@ queriesRoute.post(
 
     deleteFollowUpsAfter(queryId, 0);
     clearQueryResults(queryId);
-    const scopeLibraryIds = query.libraryScope === "all" ? listLibraries().map((library) => library.id) : undefined;
+    const scope = query.libraryScope === "all" ? "all" : undefined;
     // The question is unchanged, so a named run keeps its title; one from before titles is named now.
     const regenerate = (write: SseWriter, signal: AbortSignal) => {
       const run = () =>
@@ -379,7 +379,7 @@ queriesRoute.post(
           signal,
           query.listOnly,
           false,
-          scopeLibraryIds,
+          scope,
         );
       return query.title == null ? runNamed(queryId, query.question, write, signal, run) : run();
     };
@@ -520,7 +520,7 @@ queriesRoute.post(
     };
     // A named library limits the search; otherwise it reads every library.
     const ranked = await localRetrieval(plan, {
-      libraryIds: body.libraryId != null ? [getLibrary(body.libraryId).id] : undefined,
+      scope: body.libraryId != null ? [getLibrary(body.libraryId).id] : "all",
       paperIds: body.paperIds,
       topK: body.topK,
       filters: body.filters,

@@ -2,6 +2,7 @@ import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { OutlineSection } from "@/Types/DeepResearch";
 import type { QueryPlan } from "@/Types/Query";
+import type { LibraryScope } from "@/Types/Library";
 
 /** Distinct papers listed for one section. Thirty is a page the writer can scan in one read. */
 const INVENTORY_PAPERS = 30;
@@ -17,7 +18,7 @@ const TITLE_CHARS = 140;
  */
 export async function buildSectionPaperInventory(
   section: OutlineSection,
-  libraryIds: string[],
+  scope: LibraryScope,
   signal?: AbortSignal,
 ): Promise<string> {
   const query = `${section.title}. ${section.direction}`;
@@ -29,7 +30,7 @@ export async function buildSectionPaperInventory(
     keywords: [],
     queryIntent: "factual",
   };
-  const candidates = await localRetrieval(plan, { libraryIds, signal, allCandidates: true });
+  const candidates = await localRetrieval(plan, { scope, signal, allCandidates: true });
   signal?.throwIfAborted();
 
   const paperIds: string[] = [];

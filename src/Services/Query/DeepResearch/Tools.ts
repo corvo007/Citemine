@@ -19,7 +19,7 @@ import {
   type SearchCandidate,
   type BatchResultItem,
 } from "@/Types/DeepResearch";
-import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
+import type { PaperMetadata, RetrieveResult, CorpusOverview, LibraryScope } from "@/Types/Library";
 import { jsonrepair } from "jsonrepair";
 import {
   getPaperMetadata,
@@ -32,6 +32,7 @@ import {
 } from "@/Services/Library/PaperRepository";
 import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
 import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
+import { listLibraries } from "@/Services/Library/Management";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
@@ -909,7 +910,7 @@ async function executeSearchLibrary(
     params.paperIds === undefined ? null : [...params.paperIds].sort(),
     params.topK ?? null,
     params.paperIds == null ? (ctx.searchLibraryPolicy ?? null) : null,
-    [...searchedLibraries(ctx)].sort(),
+    scopeKey(searchedLibraries(ctx)),
     hasFilters ? mergedFilters : null,
   ]);
   const cached = ctx.searchLibraryCache.get(cacheKey);
@@ -934,7 +935,7 @@ async function executeSearchLibrary(
   // Fused order, no rerank: replaying DR queries, the reranker pushed primary sources below
   // review paraphrases (docs/research/2026-10-21-post-july-commit-review.md §1.4).
   const candidates = await localRetrieval(plan, {
-    libraryIds: searchedLibraries(ctx),
+    scope: searchedLibraries(ctx),
     signal: ctx.signal,
     paperIds: params.paperIds,
     topK: policy == null ? topK : topK * POLICY_RECALL_MULTIPLIER,
@@ -981,7 +982,9 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
 
 function executeGetPaperDetails(params: z.infer<typeof getPaperDetailsParamsSchema>, ctx: ToolContext): PaperMetadata {
   // Search DR library first, then all available libraries (search_library returns cross-library results)
-  const libraryIds = [...new Set([ctx.libraryId, ...searchedLibraries(ctx)])].filter((id) => id != null);
+  const scope = searchedLibraries(ctx);
+  const searched = scope === "all" ? listLibraries().map((library) => library.id) : scope;
+  const libraryIds = [...new Set([ctx.libraryId, ...searched])].filter((id) => id != null);
   for (const libId of libraryIds) {
     const meta = getPaperMetadata(params.paperId, libId);
     if (meta != null) return meta;
@@ -998,8 +1001,13 @@ function homeLibrary(ctx: ToolContext): string {
 }
 
 /** The libraries a search reads: the run's scope, else its own library. */
-export function searchedLibraries(ctx: ToolContext): string[] {
-  return ctx.allLibraryIds ?? (ctx.libraryId != null ? [ctx.libraryId] : []);
+export function searchedLibraries(ctx: ToolContext): LibraryScope {
+  return ctx.searchScope ?? (ctx.libraryId != null ? [ctx.libraryId] : []);
+}
+
+/** A scope as a cache key: the named libraries in a stable order. */
+function scopeKey(scope: LibraryScope): string | string[] {
+  return scope === "all" ? scope : [...scope].sort();
 }
 
 function executeGetCorpusOverview(ctx: ToolContext): CorpusOverview {

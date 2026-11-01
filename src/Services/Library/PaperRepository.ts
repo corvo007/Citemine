@@ -17,6 +17,7 @@ import {
   type FullTextReadRow,
   type CachedReference,
   type CacheReferenceInput,
+  type LibraryScope,
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
@@ -282,19 +283,14 @@ export function getCorpusOverview(libraryId: string | null): CorpusOverview {
 
 // ── Language distribution ──────────────────────────────────
 
-/** Get the language distribution of papers in one or more libraries. Returns e.g. { en: 50, zh: 30 } */
-export function getLanguageDistribution(libraryIds: string | string[]): Record<string, number> {
-  const ids = Array.isArray(libraryIds) ? libraryIds : [libraryIds];
-  if (ids.length === 0) return {};
+/** The language distribution of the papers a scope reads. Returns e.g. { en: 50, zh: 30 } */
+export function getLanguageDistribution(scope: LibraryScope): Record<string, number> {
+  if (scope !== "all" && scope.length === 0) return {};
+  const tagged = db.select({ workId: libraryWorks.workId }).from(libraryWorks);
   const rows = db
     .select({ language: works.language, n: count() })
     .from(works)
-    .where(
-      inArray(
-        works.id,
-        db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(inArray(libraryWorks.libraryId, ids)),
-      ),
-    )
+    .where(inArray(works.id, scope === "all" ? tagged : tagged.where(inArray(libraryWorks.libraryId, scope))))
     .groupBy(works.language)
     .all();
 
@@ -509,14 +505,14 @@ export function getLibraryWorkCount(libraryId: string): number {
   return db.select({ n: count() }).from(libraryWorks).where(eq(libraryWorks.libraryId, libraryId)).get()?.n ?? 0;
 }
 
-/** Distinct works across several libraries (a paper tagged twice counts once). */
-export function getWorkCountForLibraries(libraryIds: string[]): number {
-  if (libraryIds.length === 0) return 0;
+/** Distinct works a scope reads (a paper tagged twice counts once). */
+export function getWorkCountForLibraries(scope: LibraryScope): number {
+  if (scope !== "all" && scope.length === 0) return 0;
   return (
     db
       .select({ n: countDistinct(libraryWorks.workId) })
       .from(libraryWorks)
-      .where(inArray(libraryWorks.libraryId, libraryIds))
+      .where(scope === "all" ? undefined : inArray(libraryWorks.libraryId, scope))
       .get()?.n ?? 0
   );
 }
