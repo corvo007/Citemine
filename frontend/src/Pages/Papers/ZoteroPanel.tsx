@@ -29,9 +29,12 @@ interface PullForm {
   collectionChosen: boolean;
 }
 
-/** What a library's sync follows: its cursor's collection (or the whole library), null when never synced. */
+/**
+ * What a library's sync follows: its cursor's collection (or the whole library). Null when it never synced, or
+ * when its cursor predates cursors naming their collection (it has no sync time either): the user chooses.
+ */
 function followedCollection(library: LibrarySummary | undefined): string | null {
-  if (library?.zoteroSyncVersion == null) return null;
+  if (library?.zoteroSyncVersion == null || library.zoteroSyncedAt == null) return null;
   return library.zoteroCollectionKey ?? WHOLE_LIBRARY;
 }
 
@@ -132,9 +135,12 @@ function ZoteroPullDialog({
   const collections = useZoteroCollections(form != null && available);
   const sync = form?.mode === "sync";
   const library = libraries.find((item) => item.id === form?.libraryId);
+  // Only what Zotero lists now can be read: not a collection deleted or trashed since the last sync
+  const listed =
+    form?.collection === WHOLE_LIBRARY || collections.collections.some((item) => item.key === form?.collection);
 
   const submit = () => {
-    if (form?.libraryId == null || form.collection == null) return;
+    if (form?.libraryId == null || form.collection == null || !listed) return;
     const collectionKey = form.collection === WHOLE_LIBRARY ? undefined : form.collection;
     onStart({ action: form.mode, libraryId: form.libraryId, collectionKey });
   };
@@ -165,7 +171,7 @@ function ZoteroPullDialog({
           <Button
             variant="primary"
             icon={sync ? RefreshCcw : Download}
-            disabled={!available || form?.libraryId == null || form.collection == null}
+            disabled={!available || form?.libraryId == null || !listed}
             onClick={submit}
           >
             {t(sync ? "zotero.startSync" : "zotero.startImport")}

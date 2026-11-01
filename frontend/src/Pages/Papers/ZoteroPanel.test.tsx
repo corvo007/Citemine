@@ -15,39 +15,38 @@ vi.mock("@/Lib/Sse/Stream", async (importOriginal) => ({
   reconnectZoteroTask: vi.fn(),
 }));
 
-const libraries: LibrarySummary[] = [
-  {
-    id: "lib-a",
-    displayName: "BNCT",
-    description: null,
-    origin: "user",
-    createdAt: null,
-    lastAccessedAt: "2026-10-31 01:00:00",
-    zoteroSyncVersion: 3607,
-    zoteroServerId: "srv-1",
-    zoteroCollectionKey: "COLA",
-    zoteroSyncedAt: "2026-10-30T08:00:00.000Z",
-    paperCount: 3,
-  },
-  {
-    id: "lib-b",
-    displayName: "掩味",
-    description: null,
-    origin: "user",
-    createdAt: null,
-    lastAccessedAt: "2026-10-30 01:00:00",
-    zoteroSyncVersion: null,
-    zoteroServerId: null,
-    zoteroCollectionKey: null,
-    zoteroSyncedAt: null,
-    paperCount: 0,
-  },
-];
+const bnct: LibrarySummary = {
+  id: "lib-a",
+  displayName: "BNCT",
+  description: null,
+  origin: "user",
+  createdAt: null,
+  lastAccessedAt: "2026-10-31 01:00:00",
+  zoteroSyncVersion: 3607,
+  zoteroServerId: "srv-1",
+  zoteroCollectionKey: "COLA",
+  zoteroSyncedAt: "2026-10-30T08:00:00.000Z",
+  paperCount: 3,
+};
+const neverSynced: LibrarySummary = {
+  id: "lib-b",
+  displayName: "掩味",
+  description: null,
+  origin: "user",
+  createdAt: null,
+  lastAccessedAt: "2026-10-30 01:00:00",
+  zoteroSyncVersion: null,
+  zoteroServerId: null,
+  zoteroCollectionKey: null,
+  zoteroSyncedAt: null,
+  paperCount: 0,
+};
+const libraries: LibrarySummary[] = [bnct, neverSynced];
 
-function renderPanel(onSettled = vi.fn(), libraryFilter: string | null = null) {
+function renderPanel(onSettled = vi.fn(), libraryFilter: string | null = null, list = libraries) {
   return render(
     <MemoryRouter>
-      <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={onSettled} />
+      <ZoteroPanel libraries={list} libraryFilter={libraryFilter} onSettled={onSettled} />
     </MemoryRouter>,
   );
 }
@@ -245,6 +244,49 @@ it("offers each library's own collection until the user picks one", async () => 
   expect(within(dialog).getByRole("button", { name: "开始同步" })).toBeDisabled();
   fireEvent.change(within(dialog).getByLabelText("同步的库"), { target: { value: "lib-a" } });
   expect(collection).toHaveValue("COLA");
+});
+
+it("makes the user choose when a library's cursor does not say which collection it followed", async () => {
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  // Recorded before cursors named their collection: a version, but no collection and no sync time
+  const legacy: LibrarySummary = { ...neverSynced, id: "lib-old", displayName: "zotero-test", zoteroSyncVersion: 3607 };
+  renderPanel(vi.fn(), "lib-old", [...libraries, legacy]);
+
+  fireEvent.click(await screen.findByRole("button", { name: "同步" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("没有记下同步时间和集合");
+  const collection = within(dialog).getByLabelText("Zotero 集合");
+  await within(dialog).findByRole("option", { name: /处方优化 · 2/ });
+  expect(collection).toHaveValue("__unchosen__");
+  const start = within(dialog).getByRole("button", { name: "开始同步" });
+  expect(start).toBeDisabled();
+  // The whole library stays a choice, made by the user
+  fireEvent.change(collection, { target: { value: "" } });
+  expect(start).toBeEnabled();
+});
+
+it("shows a followed collection that is gone from Zotero as gone, and syncs only one the user picks", async () => {
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  controlStream(vi.mocked(streamZoteroTask));
+  const trashed: LibrarySummary = { ...bnct, id: "lib-t", displayName: "回收站测试", zoteroCollectionKey: "TRASHED1" };
+  renderPanel(vi.fn(), "lib-t", [...libraries, trashed]);
+
+  fireEvent.click(await screen.findByRole("button", { name: "同步" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(await within(dialog).findByText("这个集合已不在 Zotero 中（已删除或移入回收站），请重新选择。")).toBeInTheDocument();
+  const collection = within(dialog).getByLabelText<HTMLSelectElement>("Zotero 集合");
+  expect(collection).toHaveValue("TRASHED1");
+  expect(collection.selectedOptions[0]).toHaveTextContent("已删除或看不到的集合 TRASHED1");
+  const start = within(dialog).getByRole("button", { name: "开始同步" });
+  expect(start).toBeDisabled();
+
+  fireEvent.change(collection, { target: { value: "COLA" } });
+  expect(within(dialog).queryByText(/这个集合已不在 Zotero 中/)).not.toBeInTheDocument();
+  fireEvent.click(start);
+  expect(streamZoteroTask).toHaveBeenCalledWith(
+    { action: "sync", libraryId: "lib-t", collectionKey: "COLA" },
+    expect.anything(),
+  );
 });
 
 it("says when Zotero or the Debug Bridge is not available, with what to do and a link to Settings → Zotero", async () => {

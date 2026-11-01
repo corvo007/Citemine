@@ -128,12 +128,14 @@ async function fetchChanges(
   signal: AbortSignal | undefined,
 ): Promise<{ serverId: string | null; envelopes: ZoteroEnvelope[]; newVersion: number }> {
   // A cursor only holds for the Zotero instance and the collection it was recorded against:
-  // another collection's items older than the cursor would never be seen.
+  // another collection's items older than the cursor would never be seen. One recorded before cursors
+  // named their collection (it has no sync time either) holds for none, the whole library included.
   const serverId = await client.fetchZoteroServerId(signal);
   const followed = collectionKey ?? null;
   const cursor = getSyncCursor(libId);
   let sinceVersion = cursor.version ?? 0;
-  if (cursor.version != null && (cursor.serverId !== serverId || cursor.collectionKey !== followed)) {
+  const sameTarget = cursor.syncedAt != null && cursor.serverId === serverId && cursor.collectionKey === followed;
+  if (cursor.version != null && !sameTarget) {
     log.warn(
       { module: "Zotero" },
       `Sync cursor belongs to Zotero instance ${cursor.serverId ?? "unknown"} / collection ${cursor.collectionKey ?? "(whole library)"}, ` +
@@ -171,17 +173,24 @@ interface SyncCursor {
   collectionKey: string | null;
 }
 
-function getSyncCursor(libraryId: string): SyncCursor {
+/** The stored cursor, with when it was written (null before cursors named their collection) */
+function getSyncCursor(libraryId: string): SyncCursor & { syncedAt: string | null } {
   const row = db
     .select({
       version: libraries.zoteroSyncVersion,
       serverId: libraries.zoteroServerId,
       collectionKey: libraries.zoteroCollectionKey,
+      syncedAt: libraries.zoteroSyncedAt,
     })
     .from(libraries)
     .where(eq(libraries.id, libraryId))
     .get();
-  return { version: row?.version ?? null, serverId: row?.serverId ?? null, collectionKey: row?.collectionKey ?? null };
+  return {
+    version: row?.version ?? null,
+    serverId: row?.serverId ?? null,
+    collectionKey: row?.collectionKey ?? null,
+    syncedAt: row?.syncedAt ?? null,
+  };
 }
 
 function setSyncCursor(libraryId: string, cursor: SyncCursor & { version: number }): void {

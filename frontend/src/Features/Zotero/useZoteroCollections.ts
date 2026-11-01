@@ -7,6 +7,8 @@ import { orderCollections, type OrderedCollection } from "./Collections";
 export interface ZoteroCollectionsView {
   collections: OrderedCollection[];
   loading: boolean;
+  /** The list has been read: a key it lacks is not in Zotero (deleted, in the trash). */
+  loaded: boolean;
   error: UiMessage | null;
 }
 
@@ -14,6 +16,7 @@ export interface ZoteroCollectionsView {
 export function useZoteroCollections(enabled: boolean): ZoteroCollectionsView {
   const [collections, setCollections] = useState<OrderedCollection[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<UiMessage | null>(null);
   useEffect(() => {
     if (!enabled) return;
@@ -24,7 +27,9 @@ export function useZoteroCollections(enabled: boolean): ZoteroCollectionsView {
       .zoteroCollections()
       .then(
         (list) => {
-          if (current) setCollections(orderCollections(list));
+          if (!current) return;
+          setCollections(orderCollections(list));
+          setLoaded(true);
         },
         (err: unknown) => {
           if (current) setError(readError(err));
@@ -37,5 +42,5 @@ export function useZoteroCollections(enabled: boolean): ZoteroCollectionsView {
       current = false;
     };
   }, [enabled]);
-  return { collections, loading, error };
+  return { collections, loading, loaded, error };
 }
