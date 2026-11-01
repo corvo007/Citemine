@@ -4,115 +4,45 @@
  * Launched via: citemine --mcp
  * Or configured in MCP client: { "command": "npx", "args": ["tsx", "src/MCP.ts"] }
  *
- * 18 tools + 3 prompts. All tools are synchronous (no polling).
- * MCP.ts is a pure adapter — zero business logic, all calls go through daemonFetch.
+ * 22 tools + 3 prompts. All tools are synchronous (no polling) except browser_download.
+ * A pure adapter — zero business logic, all calls go through daemonFetch. The paper and library tools
+ * are here; the database, trial and FDA tools in MCP/DomainTools, the prompts in MCP/Prompts, and the
+ * text the paper tools return in MCP/Format.
  */
 
 import "dotenv/config";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch, daemonListPapersPage, DaemonError } from "@/Lib/DaemonClient";
+import { ensureDaemon, daemonFetch, daemonListPapersPage } from "@/Lib/DaemonClient";
 import { CITEMINE_VERSION } from "@/Lib/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import { libraryNameSchema } from "@/Types/Library";
-
+import type { LibraryListResponse, PaperReadResponse } from "@/Types/Api";
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
-import { formatTrialList, formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
-import { formatDrugLabelLookup, formatDrugSafety } from "@/Providers/Domain/OpenFdaFormat";
-import { databaseSourceSchema, databaseSearchSchema, databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
-import { formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
-import { localDate } from "@/Lib/LocalDate";
-import { splitContextPrefix } from "@/Lib/ContextPrefix";
-import { TIER_LABELS } from "@/Services/Query/Evidence";
+import { ok, fail } from "@/MCP/Result";
+import { registerDatabaseTools, registerTrialAndDrugTools } from "@/MCP/DomainTools";
+import { registerPrompts } from "@/MCP/Prompts";
 import {
-  TRIAL_STATUSES,
-  TRIAL_PHASES,
-  fdaIsoDateSchema,
-  getTrialBodySchema,
-  getDrugLabelBodySchema,
-  type TrialSearchPage,
-  type ClinicalTrialDetail,
-  type FdaAdverseEventSummary,
-  type FdaDrugLabelLookup,
-} from "@/Types/Domain";
+  formatCandidates,
+  formatRefList,
+  formatEvidence,
+  formatChunks,
+  formatResolveAndIngestResult,
+  formatPaperDetails,
+  formatCorpusOverview,
+  type PaperEntry,
+  type IngestResult,
+} from "@/MCP/Format";
 
 const server = new McpServer({
   name: "citemine",
   version: CITEMINE_VERSION,
 });
 
-// ── Error helper ───────────────────────────────────────────────
-
-type McpResult = { content: [{ type: "text"; text: string }]; isError?: boolean };
-
-function ok(text: string): McpResult {
-  return { content: [{ type: "text" as const, text }] };
-}
-
-function fail(err: unknown): McpResult {
-  if (err instanceof DaemonError) {
-    let msg = err.body;
-    try {
-      msg = (JSON.parse(err.body) as { message?: string }).message ?? err.body;
-    } catch {
-      /* use raw body */
-    }
-    return { content: [{ type: "text" as const, text: `Error (${err.status}): ${msg}` }], isError: true };
-  }
-  return {
-    content: [{ type: "text" as const, text: `Error: ${err instanceof Error ? err.message : String(err)}` }],
-    isError: true,
-  };
-}
-
 // ── Discovery tools ────────────────────────────────────────────
 
-server.tool(
-  "database_guide",
-  "Read the scientific database selection guide: what each source can answer, supported query syntax/IDs, regional coverage, and suggested cross-source workflows. Choose sources yourself from the user's research question; do not require the user to name databases. Consult this guide before using unfamiliar sources or planning a cross-database investigation.",
-  {},
-  async (_params, extra) => {
-    try {
-      await ensureDaemon();
-      const result = await daemonFetch<{ guide: string }>("/api/domain/databases/guide", { signal: extra.signal });
-      return ok(result.guide);
-    } catch (error) {
-      return fail(error);
-    }
-  },
-);
-server.tool(
-  "search_database",
-  `Search ONE source per call: ${databaseSourceSchema.options.join(", ")}. Choose the source according to the user's question and evidence needed; the user need not specify it. For cross-database questions, consult database_guide, make separate calls to relevant sources, read selected records, then synthesize with source attribution. Resolve identifiers before dependent lookups; independent lookups may run in parallel. Use only sources relevant to the question. Returns discovery leads, total and nextCursor. Keep query, source, resource, taxonId and pageSize unchanged for continuation.`,
-  databaseSearchSchema.shape,
-  async (params, extra) => {
-    try {
-      await ensureDaemon();
-      return ok(
-        JSON.stringify(await daemonFetch("/api/domain/databases/search", { body: params, signal: extra.signal })),
-      );
-    } catch (error) {
-      return fail(error);
-    }
-  },
-);
-server.tool(
-  "get_database_record",
-  "Read a scientific database record using the same source and exact ID returned from search_database. Read records before citing or using their identifiers for cross-source lookups. Verify entity, organism and relevant experimental/regulatory context before combining evidence; preserve source attribution and disagreements. For large records, start with section=index to choose relevant sections. all/raw can span multiple text pages: pass returned nextCursor as cursor, keeping source/id/section unchanged, until the needed content is read. A single page is not the complete record; changed content rejects stale cursors.",
-  databaseReadSchema.shape,
-  async (params, extra) => {
-    try {
-      await ensureDaemon();
-      const record = databaseRecordSchema.parse(
-        await daemonFetch("/api/domain/databases/read", { body: params, signal: extra.signal }),
-      );
-      return ok(formatDatabaseRecord(record, params));
-    } catch (error) {
-      return fail(error);
-    }
-  },
-);
+registerDatabaseTools(server);
 
 server.tool(
   "browser_download",
@@ -398,7 +328,7 @@ server.tool(
   async ({ paperId, startChunk, endChunk, libraryId }, extra) => {
     await ensureDaemon();
     try {
-      const result = await daemonFetch<{ chunks: ChunkEntry[] }>("/api/papers/read", {
+      const result = await daemonFetch<PaperReadResponse>("/api/papers/read", {
         body: { paperId, startChunk, endChunk, libraryId },
         signal: extra.signal,
       });
@@ -491,7 +421,7 @@ server.tool(
   async (_params, extra) => {
     await ensureDaemon();
     try {
-      const result = await daemonFetch<{ libraries: LibEntry[] }>("/api/libraries", {
+      const result = await daemonFetch<LibraryListResponse>("/api/libraries", {
         body: { action: "list" },
         signal: extra.signal,
       });
@@ -569,394 +499,9 @@ server.tool(
   },
 );
 
-// ── Domain database tools (live query — not persisted, cite by canonical id + access date) ──
+registerTrialAndDrugTools(server);
 
-server.tool(
-  "search_clinical_trials",
-  "Search ClinicalTrials.gov for trials by condition, intervention (drug), and/or free-text, with optional phase/status filters. Returns trial summaries (NCT id, phase, status, enrollment, primary outcome, whether results are posted). Live data — cite by NCT id + access date. Use get_trial_details for full protocol + posted results (per-arm outcomes + statistics + adverse events).",
-  {
-    condition: z.string().optional().describe("Condition/disease, e.g. 'type 2 diabetes'"),
-    intervention: z.string().optional().describe("Intervention/drug, e.g. 'metformin'"),
-    term: z.string().optional().describe("Free-text term across all fields"),
-    status: z
-      .array(z.enum(TRIAL_STATUSES))
-      .optional()
-      .describe("Filter by overall status, e.g. ['COMPLETED', 'RECRUITING']"),
-    phase: z
-      .enum(TRIAL_PHASES)
-      .optional()
-      .describe("Filter by phase — inclusive of combined phases (PHASE3 also matches Phase 2/3)"),
-    pageSize: z.number().int().positive().max(50).optional().describe("Max results (default 20, max 50)"),
-    cursor: z.string().optional().describe("nextCursor from the previous page; keep the same filters"),
-  },
-  async ({ condition, intervention, term, status, phase, pageSize, cursor }, extra) => {
-    await ensureDaemon();
-    try {
-      const result = await daemonFetch<TrialSearchPage>("/api/domain/clinical-trials/search", {
-        body: { condition, intervention, term, status, phase, pageSize, cursor },
-        signal: extra.signal,
-      });
-      return ok(formatTrialList(result.trials, result));
-    } catch (err) {
-      return fail(err);
-    }
-  },
-);
-
-server.tool(
-  "get_trial_details",
-  "Fetch one clinical trial's full record from ClinicalTrials.gov by NCT id: protocol, eligibility, declared outcomes, and — when posted — outcome results (per-arm measured values + statistics) and serious adverse events. Live data — cite as the NCT id + access date.",
-  getTrialBodySchema.shape,
-  async (params, extra) => {
-    const { nctId } = params;
-    await ensureDaemon();
-    try {
-      const result = await daemonFetch<{ trial: ClinicalTrialDetail | null }>("/api/domain/clinical-trials/detail", {
-        body: params,
-        signal: extra.signal,
-      });
-      if (result.trial == null) return ok(`No trial found with id ${nctId}.`);
-      return ok(formatTrialDetail(result.trial, undefined, params));
-    } catch (err) {
-      return fail(err);
-    }
-  },
-);
-
-server.tool(
-  "get_drug_label",
-  "Resolve an ingredient/brand/product name to current FDA Structured Product Label (SPL) candidates, or fetch one exact SPL set by setId. Multiple label sets are never selected silently: choose the candidate whose brand/application/product type/route matches the claim, then call again with setId. The selected SPL supports current labeled uses, dosage, contraindications, warnings, and regulatory wording. Say individually FDA-approved only when its application context supports that wording; OTC monograph/unclassified SPL records are not product-specific approval evidence. A label is not an independent replication of the trials summarized in it.",
-  getDrugLabelBodySchema.shape,
-  async (params, extra) => {
-    await ensureDaemon();
-    try {
-      const response = await daemonFetch<{ result: FdaDrugLabelLookup }>("/api/domain/fda/drug-label", {
-        body: params,
-        signal: extra.signal,
-      });
-      return ok(formatDrugLabelLookup(response.result, params.sections, params));
-    } catch (err) {
-      return fail(err);
-    }
-  },
-);
-
-server.tool(
-  "get_drug_safety",
-  "Fetch a descriptive openFDA FAERS spontaneous-report signal summary for a drug: matching, serious, and death-outcome report-record counts plus top reported MedDRA reaction terms. These counts have no exposure denominator and cannot establish incidence, prevalence, causality, comparative safety, or absence of risk. No indication filter is exposed because openFDA cannot safely bind the indication and target drug to the same drug entry. Use trials for common treatment-emergent event rates, observational evidence for comparative/long-term risk, and FAERS only as a signal source.",
-  {
-    drugName: z.string().describe("Ingredient, brand, or product name, e.g. 'semaglutide' or 'Ozempic'"),
-    startDate: fdaIsoDateSchema.optional().describe("Optional start date, YYYY-MM-DD"),
-    endDate: fdaIsoDateSchema.optional().describe("Optional end date, YYYY-MM-DD"),
-  },
-  async ({ drugName, startDate, endDate }, extra) => {
-    await ensureDaemon();
-    try {
-      const response = await daemonFetch<{ summary: FdaAdverseEventSummary | null }>("/api/domain/fda/drug-safety", {
-        body: { drugName, startDate, endDate },
-        signal: extra.signal,
-      });
-      if (response.summary == null) {
-        return ok(
-          `No matching FAERS report records were found for ${drugName}. Absence of reports is not evidence of absence of risk.`,
-        );
-      }
-      return ok(formatDrugSafety(response.summary, localDate()));
-    } catch (err) {
-      return fail(err);
-    }
-  },
-);
-
-// ── MCP Prompts ────────────────────────────────────────────────
-
-server.prompt(
-  "literature_search",
-  "Search academic databases for papers on a topic, acquire full text, and retrieve evidence.",
-  async () => ({
-    messages: [
-      {
-        role: "user" as const,
-        content: {
-          type: "text" as const,
-          text: [
-            "Search academic databases for papers on a topic, acquire full text, and retrieve evidence.",
-            "",
-            "Workflow:",
-            "1. search_online — discover relevant papers (use multiple query variants: English + Chinese, synonyms, MeSH terms)",
-            "2. Review candidates — decide which to ingest based on relevance, journal quality, and citation count",
-            "3. ingest_papers — acquire full text for selected papers (max 3 per call)",
-            "4. search_library — retrieve specific evidence passages from ingested papers",
-            "5. read_paper — read surrounding context for key evidence chunks",
-            "",
-            "Tips:",
-            "- Use get_corpus_overview first to see what's already in the library",
-            "- Ingest high-quality papers first (Q1/Q2 journals, high citations)",
-            "- search_library returns ranked evidence — start from the top",
-            "- Use get_paper_details to verify source quality before citing",
-          ].join("\n"),
-        },
-      },
-    ],
-  }),
-);
-
-server.prompt("evidence_check", "Verify a specific claim against the paper library.", async () => ({
-  messages: [
-    {
-      role: "user" as const,
-      content: {
-        type: "text" as const,
-        text: [
-          "Verify a specific claim against the paper library.",
-          "",
-          "Workflow:",
-          "1. search_library — search for evidence related to the claim",
-          "2. read_paper — read the full context around matching evidence",
-          "3. get_paper_details — verify source metadata (journal quality, year, citations)",
-          "",
-          "Tips:",
-          "- Use precise, specific queries — not broad topic searches",
-          "- Check multiple evidence passages — a single match may be out of context",
-          "- Verify the source: high IF journal + recent year + many citations = stronger evidence",
-        ].join("\n"),
-      },
-    },
-  ],
-}));
-
-server.prompt(
-  "citation_exploration",
-  "Explore the citation network around a known paper to discover related work.",
-  async () => ({
-    messages: [
-      {
-        role: "user" as const,
-        content: {
-          type: "text" as const,
-          text: [
-            "Explore the citation network around a known paper to discover related work.",
-            "",
-            "Workflow:",
-            "1. get_paper_details — confirm the seed paper is in the library",
-            "2. get_references — find papers this paper cites (backward)",
-            "3. find_similar — find semantically similar papers (lateral)",
-            "4. Review candidates — identify the most relevant discoveries",
-            "5. ingest_papers — acquire full text for selected papers",
-            "6. search_library — retrieve specific evidence from newly ingested papers",
-            "",
-            "Tips:",
-            "- Backward references reveal foundational work",
-            "- Forward citations (direction: 'citations') reveal follow-up work",
-            "- find_similar captures papers that cite different sources but study the same topic",
-          ].join("\n"),
-        },
-      },
-    ],
-  }),
-);
-
-// ── Response formatting ────────────────────────────────────────
-
-interface PaperEntry {
-  candidateId?: string;
-  inCorpus?: { paperId: string; fullText: boolean } | null;
-  doi?: string | null;
-  s2Id?: string | null;
-  title: string;
-  authors: string[];
-  journal?: string | null;
-  year?: number | null;
-  citationCount?: number | null;
-  impactFactor?: number | null;
-  quartile?: string | null;
-  isOpenAccess?: boolean;
-  isRetracted?: boolean;
-  abstract?: string | null;
-}
-
-interface ChunkEntry {
-  objectId: string;
-  paperId: string;
-  chunkIndex: number;
-  section: string | null;
-  content: string;
-  objectType?: string | null;
-  paperTitle: string;
-  authors: string[];
-  journal: string;
-  year: number;
-  doi?: string | null;
-}
-
-interface LibEntry {
-  id: string;
-  displayName: string;
-  origin: "user" | "deep_research";
-  paperCount: number;
-}
-
-function formatCandidates(candidates: PaperEntry[]): string {
-  const lines = candidates.map((c, i) => {
-    const flags: string[] = [];
-    if (c.isRetracted === true) flags.push("RETRACTED");
-    if (c.isOpenAccess === true) flags.push("OA");
-    const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
-    const ids = [c.doi != null ? `DOI:${c.doi}` : null, c.s2Id != null ? `S2:${c.s2Id}` : null]
-      .filter(Boolean)
-      .join(" ");
-    const line = `[${c.candidateId ?? i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}${corpusNote(c)}`;
-    if (c.abstract != null && c.abstract.length > 0) return `${line}\n  ${c.abstract}`;
-    return line;
-  });
-  return `${candidates.length} candidates found. Use ingest_papers with candidateIds to add papers to library.${corpusLegend(candidates)}\n\n${lines.join("\n\n")}`;
-}
-
-/** Marks a candidate already in CiteMine with the paperId that read_paper, add_to_library and the rest take. */
-function corpusNote(p: PaperEntry): string {
-  if (p.inCorpus == null) return "";
-  return ` | in CiteMine: ${p.inCorpus.paperId} (${p.inCorpus.fullText ? "full text" : "abstract only"})`;
-}
-
-function corpusLegend(papers: PaperEntry[]): string {
-  return papers.some((p) => p.inCorpus != null)
-    ? ' Candidates marked "in CiteMine" are already in the corpus: ingest_papers adds them to a library without downloading again (abstract-only ones get another full-text attempt).'
-    : "";
-}
-
-function formatRefList(papers: PaperEntry[], direction: string): string {
-  const label = direction === "citations" ? "Citing papers" : direction === "similar" ? "Similar papers" : "References";
-  const lines = papers.map((p, i) => {
-    const ids = [p.doi != null ? `DOI:${p.doi}` : null, p.s2Id != null ? `S2:${p.s2Id}` : null]
-      .filter(Boolean)
-      .join(" ");
-    return `[${p.candidateId ?? i + 1}] ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.citationCount ?? 0} cit | ${ids}${corpusNote(p)}`;
-  });
-  return `${label} (${papers.length}):${corpusLegend(papers)}\n\n${lines.join("\n")}`;
-}
-
-function formatEvidence(results: RetrieveResult[]): string {
-  const lines = results.map((r, i) => {
-    const authors = r.authors.slice(0, 3).join(", ");
-    const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
-    const chunk = ` chunk ${r.chunkIndex}`;
-    // The stored "Title > Section: " header repeats the title shown above; the section gets its own line.
-    const { section, body } = splitContextPrefix(r.content, r.paperTitle);
-    const sectionLine = section != null ? `section: ${section}\n` : "";
-    return `[${i + 1}] ${r.paperTitle} — ${authors} (${r.year}), ${r.journal} DOI:${r.doi ?? "n/a"} [score: ${r.score.toFixed(3)}]${typeTag}${chunk}\npaperId: ${r.paperId} | objectId: ${r.objectId}\n${sectionLine}${body}`;
-  });
-  return `${results.length} evidence passages:\n\n${lines.join("\n\n")}`;
-}
-
-function formatChunks(chunks: ChunkEntry[]): string {
-  if (chunks.length === 0) return "No chunks found.";
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- length checked above
-  const first = chunks[0]!;
-  const header = `Paper: ${first.paperTitle} (${first.year}) | ${first.journal} | DOI:${first.doi ?? "n/a"}`;
-  const body = chunks
-    .map((c) => {
-      const typeTag = c.objectType != null && c.objectType !== "text" ? ` [${c.objectType}]` : "";
-      return `[${c.objectId}] chunk ${c.chunkIndex}${typeTag}${c.section != null ? ` — section: ${c.section}` : ""}\n${c.content}`;
-    })
-    .join("\n\n");
-  return `${header}\n---\n${body}`;
-}
-
-interface IngestedPaper {
-  paperId: string;
-  title: string;
-  fullText: boolean;
-}
-
-interface IngestResult {
-  ingested: IngestedPaper[];
-  alreadyExisted: IngestedPaper[];
-  abstractOnly: Array<{ paperId: string; title: string; doi: string | null; reason: string }>;
-  notFound: string[];
-  failed: string[];
-  embedFailed?: string;
-  message?: string;
-}
-
-function formatIngestedLines(papers: IngestedPaper[]): string {
-  return papers.map((p) => `  ${p.paperId}: "${p.title}" [${p.fullText ? "full-text" : "abstract-only"}]`).join("\n");
-}
-
-function formatResolveAndIngestResult(result: IngestResult): string {
-  const parts: string[] = [];
-  if (result.ingested.length > 0) {
-    parts.push(`Ingested ${result.ingested.length} paper(s):\n${formatIngestedLines(result.ingested)}`);
-  }
-  if (result.alreadyExisted.length > 0) {
-    parts.push(
-      `Already in the corpus, added to this library without downloading again — ${result.alreadyExisted.length} paper(s):\n${formatIngestedLines(result.alreadyExisted)}`,
-    );
-  }
-  if (result.abstractOnly.length > 0) {
-    const lines = result.abstractOnly.map(
-      (p) => `  ${p.paperId}: "${p.title}"${p.doi != null ? ` DOI:${p.doi}` : ""} — ${p.reason}`,
-    );
-    parts.push(
-      `Added to this library without full text — ${result.abstractOnly.length} paper(s). Their metadata and abstract are kept, but no body is indexed, so search_library and read_paper do not return them; get_paper_details shows the abstract. If the browser connector is paired, browser_download can fetch the full text through the user's signed-in browser:\n${lines.join("\n")}`,
-    );
-  }
-  if (result.notFound.length > 0) {
-    parts.push(
-      `Not found: ${result.notFound.join(", ")}. Use search_online, get_references, or find_similar first to get valid candidateIds.`,
-    );
-  }
-  if (result.failed.length > 0) {
-    parts.push(`Failed: ${result.failed.join(", ")}`);
-  }
-  if (result.embedFailed != null) {
-    parts.push(`⚠ Embedding failed: ${result.embedFailed}. Ingested papers may not be searchable via search_library.`);
-  }
-  if (parts.length === 0) return "No papers processed.";
-  const summary = parts.join("\n\n");
-  return result.ingested.length > 0 || result.alreadyExisted.length > 0
-    ? `${summary}\n\nUse search_library to find evidence within these papers.`
-    : summary;
-}
-
-function formatPaperDetails(p: PaperMetadata): string {
-  const authors = p.authors.join(", ");
-  const lines = [
-    `Title: ${p.title}`,
-    `Authors: ${authors}`,
-    `Journal: ${p.journal}${p.impactFactor != null ? ` (IF: ${p.impactFactor})` : ""}${p.quartile != null ? ` ${p.quartile}` : ""}`,
-    `Year: ${p.year}`,
-    p.doi != null ? `DOI: ${p.doi}` : null,
-    p.citationCount != null
-      ? `Citations: ${p.citationCount} (as recorded when the paper entered CiteMine, not refreshed; search_online shows each source's current count)`
-      : null,
-    `Full text: ${p.fullTextAvailable ? "yes" : "no"}${p.fulltextSource != null ? ` (${p.fulltextSource})` : ""}`,
-    p.isRetracted ? "⚠ RETRACTED" : null,
-    p.paperType != null ? `Type: ${p.paperType}` : null,
-    p.abstract != null ? `\nAbstract: ${p.abstract}` : null,
-  ];
-  return `paperId: ${p.paperId}\n${lines.filter(Boolean).join("\n")}`;
-}
-
-function formatCorpusOverview(o: CorpusOverview): string {
-  const lines = [
-    `Total papers: ${o.totalPapers} (${o.fullText} full-text, ${o.abstractOnly} abstract-only)`,
-    "",
-    "Year distribution:",
-    ...Object.entries(o.byYear)
-      .sort(([a], [b]) => b.localeCompare(a))
-      .slice(0, 10)
-      .map(([y, n]) => `  ${y}: ${n}`),
-    "",
-    `Journal tier distribution (${Object.entries(TIER_LABELS)
-      .map(([tier, label]) => `tier${tier} = ${label}`)
-      .join(", ")} journal quality):`,
-    ...Object.entries(o.byJournalTier).map(([t, n]) => `  ${t}: ${n}`),
-  ];
-  if (o.topJournals.length > 0) {
-    lines.push("", "Top journals:", ...o.topJournals.slice(0, 10).map((j) => `  ${j}`));
-  }
-  return lines.join("\n");
-}
+registerPrompts(server);
 
 // ── Start server ───────────────────────────────────────────────
 
