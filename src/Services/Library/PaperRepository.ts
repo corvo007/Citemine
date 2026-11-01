@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, journalQualityCache, libraryWorks } from "@/DB/Schema";
-import { eq, and, inArray, asc, count, sql, or, isNull, countDistinct, gte, lte } from "drizzle-orm";
+import { eq, and, inArray, asc, count, sql, or, isNull, countDistinct, gte, lte, exists } from "drizzle-orm";
 import {
   type PaperMetadata,
   type PaperSummary,
@@ -19,9 +19,13 @@ function worksInLibrary(libraryId: string) {
   return db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.libraryId, libraryId));
 }
 
-/** Membership filter for one library, or none at all when the caller spans every library. */
-function libraryFilter(libraryId: string | null) {
-  return libraryId == null ? undefined : inArray(works.id, worksInLibrary(libraryId));
+/** Membership filter for one library or several, or none at all when the caller spans every library. */
+function libraryFilter(libraryId: string | string[] | null) {
+  if (libraryId == null) return undefined;
+  if (!Array.isArray(libraryId)) return inArray(works.id, worksInLibrary(libraryId));
+  // Several libraries: probe the row's own tags instead of collecting every work they hold.
+  const tags = and(eq(libraryWorks.workId, works.id), inArray(libraryWorks.libraryId, libraryId));
+  return exists(db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(tags));
 }
 
 /** Library ids per work, for a page of papers shown across libraries. */
@@ -147,7 +151,7 @@ function mapRowToPaperMetadata(w: PaperRow, jq?: JournalQuality): PaperMetadata 
 
 // ── Single paper metadata ───────────────────────────────────
 
-export function getPaperMetadata(paperId: string, libraryId: string | null): PaperMetadata | null {
+export function getPaperMetadata(paperId: string, libraryId: string | string[] | null): PaperMetadata | null {
   const work = db
     .select(paperColumns)
     .from(works)

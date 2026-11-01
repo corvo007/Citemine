@@ -22,7 +22,12 @@ import {
 } from "@/Services/Query/QueryRepository";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { COORDINATOR_TOOLS, executeTool } from "./Tools";
-import { getLibraryWorkCount, getPaperExternalIds, getPaperMetadata } from "@/Services/Library/PaperRepository";
+import {
+  getLibraryWorkCount,
+  getPaperExternalIds,
+  getPaperMetadata,
+  getWorkCountForLibraries,
+} from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { runResearchAgent } from "./ResearchAgent";
@@ -883,13 +888,14 @@ async function runCoordinator(
   };
 
   // Check if existing libraries have papers to seed from
-  const totalPapersAcrossLibraries = allLibraryIds.reduce((sum, id) => sum + getLibraryWorkCount(id), 0);
-  const hasExistingPapers = totalPapersAcrossLibraries > 0;
+  // Distinct papers: summing per-library counts counted a paper once per library it is tagged into.
+  const existingPaperCount = getWorkCountForLibraries(allLibraryIds);
+  const hasExistingPapers = existingPaperCount > 0;
 
   const warmupInstructions = hasExistingPapers
     ? [
         `# Phase 1: Landscape Scouting + Seeding`,
-        `You have ${totalPapersAcrossLibraries} papers across existing libraries.`,
+        `Existing libraries hold ${existingPaperCount} distinct papers (a paper in several libraries counts once).`,
         `1. Use search_online ONCE with 2-3 broad queries to scout the literature landscape`,
         `2. Use search_library to find relevant papers in existing libraries`,
         `3. Use add_to_library to seed high-quality papers into the research library`,

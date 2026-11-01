@@ -31,7 +31,6 @@ import {
 } from "@/Services/Library/PaperRepository";
 import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
 import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
-import { listLibraries } from "@/Services/Library/Management";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
@@ -724,7 +723,7 @@ async function executeIngestPapers(
   if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
   for (const paperId of result.ingested) ctx.ingestedPaperIds?.add(paperId);
   // This call's papers only, not the whole run library (ingest tags both lists into it).
-  const metadata = batchGetPaperMetadata([...result.ingested, ...result.skipped]);
+  const metadata = batchGetPaperSummaries([...result.ingested, ...result.skipped]);
   const ingestedPapers = [...metadata.values()].filter((p) => result.ingested.includes(p.paperId));
   const summary = ingestedPapers
     .map((p) => {
@@ -919,14 +918,12 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
 }
 
 function executeGetPaperDetails(params: z.infer<typeof getPaperDetailsParamsSchema>, ctx: ToolContext): PaperMetadata {
-  // Search DR library first, then all available libraries (search_library returns cross-library results)
+  // A paper is one row whichever libraries tag it: one lookup across the run's library and every library
+  // it searches (search_library returns cross-library results), not one per library.
   const scope = searchedLibraries(ctx);
-  const searched = scope === "all" ? listLibraries().map((library) => library.id) : scope;
-  const libraryIds = [...new Set([ctx.libraryId, ...searched])].filter((id) => id != null);
-  for (const libId of libraryIds) {
-    const meta = getPaperMetadata(params.paperId, libId);
-    if (meta != null) return meta;
-  }
+  const libraryIds = scope === "all" ? null : [...new Set([ctx.libraryId, ...scope])].filter((id) => id != null);
+  const meta = getPaperMetadata(params.paperId, libraryIds);
+  if (meta != null) return meta;
   throw new NotFoundError(
     `Paper not found: ${params.paperId}. Hint: this tool requires a paperId (from search_library results or ingest_papers output), NOT an objectId (ctx-xxx). Check the "paperId:" field in search_library results.`,
   );
