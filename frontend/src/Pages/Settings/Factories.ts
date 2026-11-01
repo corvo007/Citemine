@@ -1,6 +1,8 @@
 import type {
   DownloadProviderConfig,
   FullTextProviderConfig,
+  LlmProviderConfig,
+  LlmRoleAssignments,
   OcrProviderConfig,
   PdfSourceProviderConfig,
   SearchProviderConfig,
@@ -13,6 +15,26 @@ import type {
  */
 export function newModelId(): string {
   return `model_${crypto.randomUUID().slice(0, 8)}`;
+}
+
+/**
+ * Role assignments with every model these providers no longer offer unset, as the backend's
+ * pruneRoleAssignments does when a provider save removes it — so no role points at nothing.
+ */
+export function keepOfferedModels(roles: LlmRoleAssignments, providers: LlmProviderConfig[]): LlmRoleAssignments {
+  const offered = new Set(providers.flatMap((provider) => provider.models.map((model) => model.id)));
+  const keep = (modelId: string) => (offered.has(modelId) ? modelId : "");
+  return {
+    planner: keep(roles.planner),
+    answer: keep(roles.answer),
+    summarizer: keep(roles.summarizer),
+    deepResearch: {
+      coordinator: keep(roles.deepResearch.coordinator),
+      researcher: keep(roles.deepResearch.researcher),
+      evaluator: keep(roles.deepResearch.evaluator),
+      writer: keep(roles.deepResearch.writer),
+    },
+  };
 }
 
 export const SEARCH_PROVIDER_OPTIONS: Array<{ value: SearchProviderConfig["provider"]; label: string }> = [

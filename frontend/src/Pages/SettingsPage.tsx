@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -31,6 +31,7 @@ import type {
   OnlineSearchConfig,
   RerankerConfig,
   RetrievalConfig,
+  SettingsResponse,
   StoredSettings,
   ZoteroConfig,
 } from "@/Lib/Api/Types";
@@ -42,7 +43,7 @@ import {
   RolesSection,
 } from "./Settings/SectionsModels";
 import { IngestionSection, SearchSection } from "./Settings/SectionsSources";
-import { newModelId } from "./Settings/Factories";
+import { keepOfferedModels, newModelId } from "./Settings/Factories";
 import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./Settings/SectionsMisc";
 import { ZoteroSection } from "./Settings/SectionsZotero";
 
@@ -127,21 +128,30 @@ export function SettingsPage() {
     if (settings == null && !loading) void load();
   }, [load, loading, settings]);
 
+  // Each section edits a draft of the saved settings. The drafts are taken once; after that a save
+  // refreshes only what it wrote, so unsaved edits in the other sections survive it. A preset
+  // replaces every setting, so applying one takes all drafts again.
+  const takeDrafts = useCallback((from: SettingsResponse) => {
+    setProviders(from.llmProviders);
+    setSelectedProviderIndex((index) => Math.min(index, Math.max(from.llmProviders.length - 1, 0)));
+    setRoles(from.llmRoleAssignments);
+    setEmbedding(from.embedding);
+    setReranker(from.reranker);
+    setOnlineSearch(from.onlineSearch);
+    setRetrieval(from.retrieval);
+    setJournalQuality(from.journalQuality);
+    setContactEmail(from.contactEmail);
+    setZotero(from.zotero);
+    setOcr(from.ocr);
+    setDeepResearch(from.deepResearch);
+  }, []);
+  const draftsTaken = useRef(false);
+
   useEffect(() => {
-    if (settings == null) return;
-    setProviders(settings.llmProviders);
-    setSelectedProviderIndex((index) => Math.min(index, Math.max(settings.llmProviders.length - 1, 0)));
-    setRoles(settings.llmRoleAssignments);
-    setEmbedding(settings.embedding);
-    setReranker(settings.reranker);
-    setOnlineSearch(settings.onlineSearch);
-    setRetrieval(settings.retrieval);
-    setJournalQuality(settings.journalQuality);
-    setContactEmail(settings.contactEmail);
-    setZotero(settings.zotero);
-    setOcr(settings.ocr);
-    setDeepResearch(settings.deepResearch);
-  }, [settings]);
+    if (settings == null || draftsTaken.current) return;
+    draftsTaken.current = true;
+    takeDrafts(settings);
+  }, [settings, takeDrafts]);
 
   useEffect(() => {
     if (settings == null) return;
@@ -171,28 +181,11 @@ export function SettingsPage() {
   // roles section does not keep offering entries that no longer exist.
   const deleteProvider = useCallback(
     (index: number) => {
-      const removed = providers[index];
-      if (removed == null) return;
-      const gone = new Set(removed.models.map((model) => model.id));
-      const keep = (modelId: string) => (gone.has(modelId) ? "" : modelId);
-      setProviders((current) => current.filter((_, i) => i !== index));
+      if (providers[index] == null) return;
+      const remaining = providers.filter((_, i) => i !== index);
+      setProviders(remaining);
       setSelectedProviderIndex((current) => Math.max(0, Math.min(current, providers.length - 2)));
-      setRoles((current) =>
-        current == null
-          ? current
-          : {
-              ...current,
-              planner: keep(current.planner),
-              answer: keep(current.answer),
-              summarizer: keep(current.summarizer),
-              deepResearch: {
-                coordinator: keep(current.deepResearch.coordinator),
-                researcher: keep(current.deepResearch.researcher),
-                evaluator: keep(current.deepResearch.evaluator),
-                writer: keep(current.deepResearch.writer),
-              },
-            },
-      );
+      setRoles((current) => (current == null ? current : keepOfferedModels(current, remaining)));
     },
     [providers],
   );
@@ -232,13 +225,15 @@ export function SettingsPage() {
     await runAction({ key: "settings.savedProviders" }, async () => {
       const saved = await api.saveLlmProviders(providers);
       setProviders(saved);
+      // The save unsets roles on removed models; the roles draft follows without losing its own edits.
+      setRoles(keepOfferedModels(roles, saved));
       await load();
     });
   };
 
   const saveZotero = async () => {
     await runAction({ key: "settings.savedZotero" }, async () => {
-      await api.saveZotero(zotero);
+      setZotero(await api.saveZotero(zotero));
       await load();
     });
   };
@@ -389,6 +384,8 @@ export function SettingsPage() {
       const preset = await api.getPreset(name);
       await api.applyPreset(name, preset, keepCredentials);
       await load();
+      const applied = useSettingsStore.getState().settings;
+      if (applied != null) takeDrafts(applied);
       await refreshPresets();
     });
   };
