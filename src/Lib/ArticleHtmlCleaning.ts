@@ -56,6 +56,7 @@ export function prepareArticleHtml(
     element.replaceWith(heading);
   }
   protectFigureCaptions(document, inline.protect);
+  protectScripts(document, inline.protect);
   const tables = new Map<string, string>();
   const prepared = preserveTables(document, tables);
   return {
@@ -287,6 +288,24 @@ function protectFigureCaptions(document: Document, protect: (node: Element, text
     const holder = document.createElement("span");
     caption.replaceChildren(holder);
     protect(holder, text);
+  }
+}
+
+/**
+ * Defuddle's Markdown puts a space on each side of a sub/superscript ("B <sub>4</sub> C" for B₄C), and
+ * one left as HTML in a paragraph made the later tag cleanup read a literal "<" as a tag and drop the
+ * text after it. Written as the JATS path writes them, they stay against their word ("B_(4)C"). Runs
+ * after the figure steps, which compare caption text with image alt text. Tables render their own
+ * cells; a superscript still holding a link is left to Defuddle's footnote handling.
+ */
+function protectScripts(document: Document, protect: (node: Element, text: string) => void): void {
+  for (const node of document.querySelectorAll("sub, sup")) {
+    if (node.parentElement?.closest("sub, sup, table, math, mjx-container, .MathJax, .katex, pre, code") != null)
+      continue;
+    if (node.querySelector("a") != null) continue;
+    // Spacing inside the script ("<sup>4&nbsp;</sup>") is not part of it.
+    const text = [...node.childNodes].map(readableInlineText).join("").trim();
+    protect(node, text.length > 0 ? `${node.localName === "sup" ? "^" : "_"}(${text})` : "");
   }
 }
 
