@@ -22,12 +22,7 @@ import type { ClinicalTrialDetail, SearchTrialsBody } from "@/Types/Domain";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import { initializeDatabase } from "@/DB/Seed";
 import { sqlite } from "@/DB/Client";
-import {
-  getDrReportSource,
-  getQueryWithContexts,
-  insertQuery,
-  updateQueryAnswer,
-} from "@/Services/Query/QueryRepository";
+import { getDrReportSource, insertQuery, updateQueryAnswer } from "@/Services/Query/QueryRepository";
 import { getDrEvents, insertDrEvent } from "@/Services/Query/DeepResearch/DrEventRepository";
 
 await initializeDatabase();
@@ -273,7 +268,7 @@ try {
     evidenceChunks: [],
   });
 
-  const persisted = getQueryWithContexts(persistenceQueryId);
+  const persisted = getDrReportSource(persistenceQueryId);
   const persistedTrial = persisted?.references?.find(
     (reference) =>
       reference != null && typeof reference === "object" && "kind" in reference && reference.kind === "clinical_trial",

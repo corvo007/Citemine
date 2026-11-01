@@ -156,7 +156,7 @@ queriesRoute.get(
     tags: ["Queries"],
     summary: "获取已完成的查询结果",
     responses: {
-      200: { description: "查询记录 + contexts + 运行状态" },
+      200: { description: "查询记录 + contexts + 运行状态（不含 DR 报告的参考文献快照，页面从运行事件读取）" },
       404: { description: "查询不存在" },
     },
   }),
@@ -347,7 +347,7 @@ queriesRoute.post(
   }),
   (c) => {
     const queryId = c.req.param("id");
-    const query = getQueryWithContexts(queryId);
+    const query = getQueryStatus(queryId);
     if (query == null) throw new NotFoundError(`Query not found: ${queryId}`);
     const searchMode = searchModeSchema.parse(query.searchMode);
     if (searchMode === "deep_research") throw new BadRequestError("A Deep Research run is not regenerated in place");

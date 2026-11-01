@@ -29,12 +29,7 @@ import {
   WRITER_TOOLS,
 } from "@/Services/Query/DeepResearch/Tools";
 import { assembleReport, formatEvidenceUnitMap } from "@/Services/Query/DeepResearch/Writer";
-import {
-  getDrReportSource,
-  getQueryWithContexts,
-  insertQuery,
-  updateQueryAnswer,
-} from "@/Services/Query/QueryRepository";
+import { getDrReportSource, insertQuery, updateQueryAnswer } from "@/Services/Query/QueryRepository";
 import { getDrugSafetyBodySchema } from "@/Types/Domain";
 import type {
   ClinicalTrialDetail,
@@ -630,7 +625,7 @@ try {
     evidenceChunks: [],
   });
 
-  const persisted = getQueryWithContexts(persistenceQueryId);
+  const persisted = getDrReportSource(persistenceQueryId);
   check(
     "queries.references preserves the complete four-kind frozen payload",
     persisted?.references

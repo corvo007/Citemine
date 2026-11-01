@@ -10,7 +10,7 @@ import {
   isTaskRunning,
   startBackgroundTask,
 } from "@/Lib/Pipeline/TaskRegistry";
-import { getQueryStatus, getQueryWithContexts } from "@/Services/Query/QueryRepository";
+import { getQueryStatus } from "@/Services/Query/QueryRepository";
 import {
   getFollowUp,
   insertFollowUp,
@@ -39,7 +39,7 @@ function requireFollowUp(queryId: string, followUpId: string): FollowUpRow {
  * while the answer role has a model.
  */
 function assertCanAnswer(queryId: string): void {
-  const query = getQueryWithContexts(queryId);
+  const query = getQueryStatus(queryId);
   if (query == null) throw new NotFoundError(`Query not found: ${queryId}`);
   if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
   if ((query.answer ?? "").trim().length === 0) throw new BadRequestError("This run has no answer to follow up");

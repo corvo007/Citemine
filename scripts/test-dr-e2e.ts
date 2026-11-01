@@ -14,7 +14,7 @@ import type { SseEventType } from "@/Types/Query";
 import { writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
-import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
+import { getDrReportSource } from "@/Services/Query/QueryRepository";
 import { getSettings } from "@/Services/Settings";
 import { resolveModel } from "@/Types/Settings";
 import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
@@ -402,7 +402,7 @@ try {
   const toolCalls = events.filter((e) => e.event === "dr_agent_tool");
   const answerEvent = events.find((e) => e.event === "answer");
   const answerText = answerEvent != null ? (answerEvent.data as { text: string }).text : "";
-  const persistedReferences = getQueryWithContexts(queryId)?.references ?? [];
+  const persistedReferences = getDrReportSource(queryId)?.references ?? [];
   const writingFactsEvents = events.filter((event) => event.event === "dr_writing_facts");
   const latestWritingFacts = writingFactsEvents.at(-1)?.data as { references?: unknown[] } | undefined;
   const writingFactsReferences = latestWritingFacts?.references;

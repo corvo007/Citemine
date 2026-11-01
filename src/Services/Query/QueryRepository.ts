@@ -13,7 +13,7 @@ import {
   type EvidenceRationale,
   type EvidenceRationaleNotice,
 } from "@/Types/EvidenceRationale";
-import { and, eq, desc, asc, inArray, sql } from "drizzle-orm";
+import { and, eq, desc, asc, getTableColumns, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
@@ -124,7 +124,10 @@ export function updateQueryAnswer(queryId: string, answer: string, references?: 
     .run();
 }
 
-/** Retrieve one explicitly selected DR report for debug/resume tooling. */
+/**
+ * One Deep Research run's stored report references, with the records' raw payloads: what follow-ups
+ * and resume tooling restore the report's records from.
+ */
 export function getDrReportSource(queryId: string): {
   id: string;
   question: string;
@@ -253,15 +256,18 @@ export function insertQuery(
     .run();
 }
 
-/** Get minimal query info for reconnection decisions. Returns null if not found. */
-export function getQueryStatus(
-  queryId: string,
-): { status: string | null; answer: string | null; searchMode: string | null; errorMessage: string | null } | null {
+/** A run's own fields, without its evidence or report references: for checking, replaying or restarting it. */
+export function getQueryStatus(queryId: string) {
   const row = db
     .select({
+      question: queries.question,
+      title: queries.title,
       status: queries.status,
       answer: queries.answer,
       searchMode: queries.searchMode,
+      libraryId: queries.libraryId,
+      libraryScope: queries.libraryScope,
+      listOnly: queries.listOnly,
       errorMessage: queries.errorMessage,
     })
     .from(queries)
@@ -368,9 +374,14 @@ export function listQueries(libraryId?: string) {
     .all();
 }
 
-/** Retrieve a single query with its contexts and media. Returns null if not found. */
+/**
+ * Retrieve a single query with its contexts and media. Returns null if not found. A Deep Research
+ * report's references (up to megabytes of frozen records) are left out: the page reads them from the
+ * run's events, follow-ups from getDrReportSource.
+ */
 export function getQueryWithContexts(queryId: string) {
-  const row = db.select().from(queries).where(eq(queries.id, queryId)).get();
+  const { references: _references, ...columns } = getTableColumns(queries);
+  const row = db.select(columns).from(queries).where(eq(queries.id, queryId)).get();
 
   if (row === undefined) return null;
 
@@ -414,7 +425,6 @@ export function getQueryWithContexts(queryId: string) {
   return {
     ...row,
     timings: row.timings !== null ? timingsSchema.parse(JSON.parse(row.timings)) : null,
-    references: row.references !== null ? jsonArraySchema.parse(JSON.parse(row.references)) : null,
     candidateTrace: row.candidateTrace !== null ? jsonArraySchema.parse(JSON.parse(row.candidateTrace)) : null,
     concepts: row.concepts !== null ? evidenceConceptsSchema.parse(JSON.parse(row.concepts)) : null,
     aspects: row.aspects !== null ? questionAspectsSchema.parse(JSON.parse(row.aspects)) : null,

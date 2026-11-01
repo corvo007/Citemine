@@ -7,7 +7,7 @@ import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import { getSettings } from "@/Services/Settings";
 import { listLibraries } from "@/Services/Library/Management";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
-import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
+import { getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
 import { WRITER_TOOLS, executeTool } from "@/Services/Query/DeepResearch/Tools";
@@ -124,7 +124,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
       });
     }
   } else {
-    restoreReportRecords(query.references ?? [], numbering, store);
+    restoreReportRecords(getDrReportSource(turn.queryId)?.references ?? [], numbering, store);
   }
   for (const other of earlier) {
     for (const item of other.evidence) {
