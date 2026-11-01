@@ -1,6 +1,6 @@
 import { db, sqlite } from "@/DB/Client";
 import { getLanceDb } from "@/DB/Client";
-import { works, retrievalViews } from "@/DB/Schema";
+import { works } from "@/DB/Schema";
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
@@ -9,6 +9,8 @@ import type { EmbeddingRecord, PendingEmbedding } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
 import { Semaphore } from "@/Lib/Semaphore";
 import { log } from "@/Lib/Logger";
+import { ok, fail, type Result } from "@/Lib/Result";
+import { lanceInFilter } from "@/Lib/LanceFilter";
 import { z } from "zod";
 
 const visualMetaSchema = z.object({ imagePath: z.string().optional() }).passthrough();
@@ -323,26 +325,13 @@ async function doRebuildIndex(): Promise<void> {
 }
 
 /**
- * Remove orphan LanceDB vectors for works whose embedding failed partway.
- * Collects viewIds from SQLite before deletion, then deletes from LanceDB.
+ * Delete every vector of these works (by workId, which has a BTree index) from the active table and,
+ * during a reindex, the shadow table. Callers delete vectors before rows, so a vector never outlives
+ * its work: a search over every library reads the table unfiltered. A failure is returned (and
+ * logged) for the caller to keep the rows, or go on: the startup sweep catches vectors left behind.
  */
-export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
-  if (workIds.length === 0) return;
-
-  // Collect viewIds BEFORE they're deleted from SQLite (batch to respect SQLite 999-param limit)
-  const BATCH = 500;
-  const viewIds: string[] = [];
-  for (let i = 0; i < workIds.length; i += BATCH) {
-    const batch = workIds.slice(i, i + BATCH);
-    const rows = db
-      .select({ id: retrievalViews.id })
-      .from(retrievalViews)
-      .where(inArray(retrievalViews.workId, batch))
-      .all();
-    for (const r of rows) viewIds.push(r.id);
-  }
-
-  if (viewIds.length === 0) return;
+export async function cleanupLanceDbForWorks(workIds: string[]): Promise<Result<void>> {
+  if (workIds.length === 0) return ok(undefined);
 
   // Acquire lanceWriteLock — concurrent delete + mergeInsert corrupts the native index.
   const lockSignal = AbortSignal.timeout(30_000);
@@ -350,29 +339,20 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<void> {
   try {
     const lanceDb = await getLanceDb();
     const tableNames = await lanceDb.tableNames();
-    // Clean both active and shadow tables during reindex
     const tablesToClean = [getReadTableName(), getWriteTableName()].filter(
       (t, i, arr) => tableNames.includes(t) && arr.indexOf(t) === i,
     );
-    if (tablesToClean.length === 0) return;
-
     for (const tblName of tablesToClean) {
       const table = await lanceDb.openTable(tblName);
-      const BATCH_SIZE = 500;
-      for (let i = 0; i < viewIds.length; i += BATCH_SIZE) {
-        const safe = viewIds.slice(i, i + BATCH_SIZE).filter((id) => /^[\w-]+$/.test(id));
-        if (safe.length === 0) continue;
-        const inClause = safe.map((id) => `'${id}'`).join(", ");
-        await table.delete(`id IN (${inClause})`);
+      for (let i = 0; i < workIds.length; i += 500) {
+        await table.delete(lanceInFilter("workId", workIds.slice(i, i + 500)));
       }
     }
-    log.info(
-      { module: "Embed" },
-      `Cleaned ${viewIds.length} orphan LanceDB vectors for ${workIds.length} failed works`,
-    );
+    log.info({ module: "Embed" }, `Deleted the LanceDB vectors of ${workIds.length} works`);
+    return ok(undefined);
   } catch (err) {
-    // Best-effort — startup orphan cleanup will catch anything we miss
-    log.warn({ module: "Embed" }, `LanceDB orphan cleanup failed: ${(err as Error).message}`);
+    log.warn({ module: "Embed" }, `LanceDB vector cleanup failed: ${(err as Error).message}`);
+    return fail(err instanceof Error ? err : new Error(String(err)));
   } finally {
     lanceWriteLock.release();
   }

@@ -179,9 +179,10 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
   const source = fetched?.host;
   if (opts.dryRun) return { ...base, status: "dry_run", source, diff };
 
-  // Vectors first: the cleanup reads view ids from SQLite before they are deleted.
+  // Vectors first: views replaced while their old vectors stay would be searched as stale hits.
   t = Date.now();
-  await cleanupLanceDbForWorks([workId]);
+  const vectors = await cleanupLanceDbForWorks([workId]);
+  if (!vectors.ok) throw vectors.error;
   const sourceUpdate = fetched == null ? {} : structuredSourceUpdate(workId, fetched);
   const pending = db.transaction((tx) => {
     tx.delete(retrievalViews).where(eq(retrievalViews.workId, workId)).run();
@@ -305,7 +306,8 @@ async function judgeStoredText(
     ? "re-fetch returned no full text; stored text is a paywall preview"
     : `re-fetch returned no full text; stored text fails the body gate (${judged.bodyWords} < ${minWords} words)`;
   if (opts.dryRun || opts.demote !== true) return { ...base, status: "would_demote", reason };
-  await cleanupLanceDbForWorks([row.id]);
+  const vectors = await cleanupLanceDbForWorks([row.id]);
+  if (!vectors.ok) throw vectors.error;
   demoteToAbstractOnly(row.id, judged);
   log.info({ module: "Reextraction" }, `${row.id}: demoted to abstract-only (${reason})`);
   return { ...base, status: "demoted", reason };

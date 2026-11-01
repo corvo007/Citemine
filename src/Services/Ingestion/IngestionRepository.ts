@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { works, libraryWorks, retrievalViews } from "@/DB/Schema";
-import { eq, and, exists, notExists, or, isNull, ne, sql } from "drizzle-orm";
+import { eq, and, exists, notExists, or, isNull, ne, sql, inArray } from "drizzle-orm";
 import type { IngestionMetadata } from "@/Types/Retrieval";
 import {
   computeTitleFingerprint,
@@ -214,35 +214,45 @@ export function updateAcquisitionMetadata(
     .run();
 }
 
-/** What a deleted work had stored: its content hash names its PDF and media, if it had any. */
+/** A work the startup upkeep removes: its id names its vectors, its content hash its PDF and media. */
 export interface RemovedWork {
+  id: string;
   contentHash: string | null;
 }
 
-/** Delete the works no library tags any more (a library deleted, a paper removed from its last one). */
-export function deleteOrphanWorks(): RemovedWork[] {
-  const untagged = notExists(
+/** No library tags the work any more: a library was deleted, or the paper removed from its last one. */
+function untagged() {
+  return notExists(
     db
       .select({ one: sql`1` })
       .from(libraryWorks)
       .where(eq(libraryWorks.workId, works.id)),
   );
-  return db.transaction((tx) => {
-    const removed = tx.select({ contentHash: works.contentHash }).from(works).where(untagged).all();
-    if (removed.length > 0) tx.delete(works).where(untagged).run();
-    return removed;
-  });
 }
 
-/** Delete the works a crashed session left "pending" (rows written, vectors not). */
-export function deleteStalePendingWorks(): RemovedWork[] {
-  return db.transaction((tx) => {
-    const removed = tx
-      .select({ contentHash: works.contentHash })
-      .from(works)
-      .where(eq(works.embeddingStatus, "pending"))
-      .all();
-    if (removed.length > 0) tx.delete(works).where(eq(works.embeddingStatus, "pending")).run();
-    return removed;
+/**
+ * The works no library tags: kept with their evidence and vectors until the next start, so a paper
+ * added again in the same session is reused intact, and read by no search meanwhile.
+ */
+export function listOrphanWorks(): RemovedWork[] {
+  return db.select({ id: works.id, contentHash: works.contentHash }).from(works).where(untagged()).all();
+}
+
+/** The works a crashed session left "pending" (rows written, vectors not all). */
+export function listStalePendingWorks(): RemovedWork[] {
+  return db
+    .select({ id: works.id, contentHash: works.contentHash })
+    .from(works)
+    .where(eq(works.embeddingStatus, "pending"))
+    .all();
+}
+
+/** Delete works with their evidence (cascade); their vectors and files are the caller's to remove first. */
+export function deleteWorks(ids: readonly string[]): void {
+  db.transaction((tx) => {
+    for (let i = 0; i < ids.length; i += 900)
+      tx.delete(works)
+        .where(inArray(works.id, ids.slice(i, i + 900)))
+        .run();
   });
 }

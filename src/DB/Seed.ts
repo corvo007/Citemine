@@ -1,12 +1,15 @@
 import { sqlite, db, getLanceDb, DATA_DIR } from "@/DB/Client";
-import { settings, works, retrievalViews, libraries } from "@/DB/Schema";
+import { settings, works, libraries } from "@/DB/Schema";
 import { storedSettingsSchema } from "@/Types/Settings";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
 import { SCHEMA_STATEMENTS } from "@/DB/SchemaSql";
-import { eq, count } from "drizzle-orm";
+import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
-import { Index } from "@lancedb/lancedb";
+import { Index, type Table } from "@lancedb/lancedb";
+import { z } from "zod";
+import { cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
+import { lanceInFilter } from "@/Lib/LanceFilter";
 import { maintainWorksAtStartup } from "@/Services/Ingestion/WorkMaintenance";
 
 /**
@@ -27,6 +30,9 @@ export async function initializeDatabase(): Promise<void> {
   // 4. Seed settings from DEFAULT_STORED_SETTINGS (if empty)
   seedSettings();
 
+  // 5. Initialize embedding table router from DB (must run after settings exist, before vectors are removed)
+  initFromDb();
+
   // Defer cross-store maintenance until after the server is ready.
   const consistencyTimer = setTimeout(() => {
     ensureCrossStoreConsistency().catch((err) =>
@@ -34,12 +40,9 @@ export async function initializeDatabase(): Promise<void> {
     );
   }, 5_000);
   consistencyTimer.unref();
-  maintainWorksAtStartup();
+  await maintainWorksAtStartup();
 
   log.info({ module: "DB" }, "SQLite + LanceDB initialized");
-
-  // 7. Initialize embedding table router from DB (must run after settings exist)
-  initFromDb();
 }
 
 // ─── Table creation ───
@@ -149,40 +152,55 @@ async function ensureCrossStoreConsistency(): Promise<void> {
     }
   }
 
-  // Incremental orphan cleanup on the active table only (shadow table is mid-backfill during reindex)
+  // Active table only (shadow table is mid-backfill during reindex)
   if (worksCount > 0 && tableNames.includes(activeTable)) {
-    await cleanupOrphanEmbeddings(lanceDb, activeTable);
-    await ensureVectorIndex(lanceDb, activeTable);
-    await ensureScalarIndex(lanceDb, activeTable);
-    await compactTable(lanceDb, activeTable);
+    await sweepVectorsOfDeletedWorks(await lanceDb.openTable(activeTable));
+    // A fresh handle: the sweep deletes through another one.
+    const table = await lanceDb.openTable(activeTable);
+    await ensureIndexes(table, activeTable);
+    await compactTable(table, activeTable);
   }
 }
 
-/** Build HNSW-SQ vector index if the table has none */
-async function ensureVectorIndex(lanceDb: Awaited<ReturnType<typeof getLanceDb>>, tableName: string): Promise<void> {
-  const table = await lanceDb.openTable(tableName);
+/**
+ * Build what the table lacks: the HNSW-SQ vector index and the BTree index on workId (ANN pre-filter
+ * and vector deletion by work). Listing indices costs ~250 ms on a table with many delta index
+ * segments, so it is listed once.
+ */
+async function ensureIndexes(table: Table, tableName: string): Promise<void> {
   const indices = await table.listIndices();
   const hasVectorIndex = indices.some((idx) => idx.columns.includes("vector"));
-  if (hasVectorIndex) return;
+  const hasWorkIdIndex = indices.some((idx) => idx.columns.includes("workId"));
+  if (hasVectorIndex && hasWorkIdIndex) return;
 
   const rowCount = await table.countRows();
   if (rowCount < 256) return;
 
-  log.info({ module: "DB" }, `Building HNSW-SQ vector index on '${tableName}' (${rowCount} rows)...`);
-  try {
-    await table.createIndex("vector", {
-      config: Index.hnswSq({ distanceType: "cosine" }),
-    });
-    log.info({ module: "DB" }, `Vector index built successfully on '${tableName}'`);
-  } catch (err) {
-    log.warn({ module: "DB" }, `Vector index build failed: ${(err as Error).message}`);
+  if (!hasVectorIndex) {
+    log.info({ module: "DB" }, `Building HNSW-SQ vector index on '${tableName}' (${rowCount} rows)...`);
+    try {
+      await table.createIndex("vector", {
+        config: Index.hnswSq({ distanceType: "cosine" }),
+      });
+      log.info({ module: "DB" }, `Vector index built successfully on '${tableName}'`);
+    } catch (err) {
+      log.warn({ module: "DB" }, `Vector index build failed: ${(err as Error).message}`);
+    }
+  }
+  if (!hasWorkIdIndex) {
+    log.info({ module: "DB" }, `Building BTree scalar index on workId for '${tableName}' (${rowCount} rows)...`);
+    try {
+      await table.createIndex("workId");
+      log.info({ module: "DB" }, `Scalar index on workId built successfully on '${tableName}'`);
+    } catch (err) {
+      log.warn({ module: "DB" }, `Scalar index build failed: ${(err as Error).message}`);
+    }
   }
 }
 
 /** Compact Lance fragments and clean old versions to reclaim disk space */
-async function compactTable(lanceDb: Awaited<ReturnType<typeof getLanceDb>>, tableName: string): Promise<void> {
+async function compactTable(table: Table, tableName: string): Promise<void> {
   try {
-    const table = await lanceDb.openTable(tableName);
     const stats = await table.optimize({ cleanupOlderThan: new Date() });
     if (stats.compaction.filesRemoved > 0 || stats.prune.oldVersionsRemoved > 0) {
       log.info(
@@ -195,50 +213,43 @@ async function compactTable(lanceDb: Awaited<ReturnType<typeof getLanceDb>>, tab
   }
 }
 
-/** Build BTree scalar index on workId for efficient pre-filter in ANN search */
-async function ensureScalarIndex(lanceDb: Awaited<ReturnType<typeof getLanceDb>>, tableName: string): Promise<void> {
-  const table = await lanceDb.openTable(tableName);
-  const indices = await table.listIndices();
-  if (indices.some((idx) => idx.columns.includes("workId"))) return;
-
-  const rowCount = await table.countRows();
-  if (rowCount < 256) return;
-
-  log.info({ module: "DB" }, `Building BTree scalar index on workId for '${tableName}' (${rowCount} rows)...`);
-  try {
-    await table.createIndex("workId");
-    log.info({ module: "DB" }, `Scalar index on workId built successfully on '${tableName}'`);
-  } catch (err) {
-    log.warn({ module: "DB" }, `Scalar index build failed: ${(err as Error).message}`);
+/**
+ * Delete vectors whose work no longer exists. Every path deletes a work's vectors before its rows, so
+ * this finds only what a failed deletion left (a rollback goes on when LanceDB refuses). LanceDB
+ * filters natively on the indexed workId and returns only those vectors, where comparing the 120k
+ * view ids in JS cost ~110-180 ms. The candidates are checked against SQLite again after the read: a
+ * work's rows are written before its vectors, so one ingested meanwhile is not taken for deleted.
+ */
+async function sweepVectorsOfDeletedWorks(table: Table): Promise<void> {
+  const stored = db
+    .select({ id: works.id })
+    .from(works)
+    .all()
+    .map((row) => row.id);
+  const rows = workIdRowsSchema.parse(
+    await table
+      .query()
+      .where(`NOT (${lanceInFilter("workId", stored)})`)
+      .select(["workId"])
+      .toArray(),
+  );
+  const candidates = [...new Set(rows.map((row) => row.workId))];
+  if (candidates.length === 0) return;
+  const gone: string[] = [];
+  for (let i = 0; i < candidates.length; i += 900) {
+    const batch = candidates.slice(i, i + 900);
+    const present = new Set(
+      db
+        .select({ id: works.id })
+        .from(works)
+        .where(inArray(works.id, batch))
+        .all()
+        .map((row) => row.id),
+    );
+    gone.push(...batch.filter((id) => !present.has(id)));
   }
+  const result = await cleanupLanceDbForWorks(gone);
+  if (result.ok) log.info({ module: "DB" }, `Deleted vectors left by ${gone.length} deleted works`);
 }
 
-/** Remove LanceDB embeddings whose viewId no longer exists in SQLite retrieval_views */
-async function cleanupOrphanEmbeddings(
-  lanceDb: Awaited<ReturnType<typeof getLanceDb>>,
-  tableName: string,
-): Promise<void> {
-  const table = await lanceDb.openTable(tableName);
-  const lanceRows = (await table.query().select(["id"]).toArray()) as Array<{ id: string }>;
-  if (lanceRows.length === 0) return;
-
-  const lanceIds = new Set(lanceRows.map((r) => r.id));
-  const sqliteRows = db.select({ id: retrievalViews.id }).from(retrievalViews).all();
-  const sqliteIds = new Set(sqliteRows.map((r) => r.id));
-
-  const orphanIds: string[] = [];
-  for (const id of lanceIds) {
-    if (!sqliteIds.has(id)) orphanIds.push(id);
-  }
-  if (orphanIds.length === 0) return;
-
-  const BATCH_SIZE = 500;
-  for (let i = 0; i < orphanIds.length; i += BATCH_SIZE) {
-    const safe = orphanIds.slice(i, i + BATCH_SIZE).filter((id) => /^[\w-]+$/.test(id));
-    if (safe.length === 0) continue;
-    const inClause = safe.map((id) => `'${id}'`).join(", ");
-    await table.delete(`id IN (${inClause})`);
-  }
-
-  log.info({ module: "DB" }, `Cleaned ${orphanIds.length} orphan embeddings from LanceDB`);
-}
+const workIdRowsSchema = z.array(z.object({ workId: z.string() }));
