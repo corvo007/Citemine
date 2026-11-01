@@ -142,7 +142,7 @@ AcquisitionPipeline.acquirePapers   库内去重 → 全文 API / HTML → 跨�
 → EmbeddingWriter / EmbedFlusher   批量 embedding 写 LanceDB
 ```
 
-按论文流式推进，不设批处理边界。在线快搜、`ingest_papers`、上传都复用这一条管线。
+按论文流式推进，不设批处理边界。在线快搜、`ingest_papers`、上传都复用这一条管线。`runIngestionPipeline` 收数组（一次全部进入）或异步可迭代（每产出一篇就进入，结果按到达顺序；产出方自己计失败、不抛错）：Zotero 导入每复制好一篇 PDF 就交给它，读 Zotero 与入库重叠（11-01）。
 
 存储：PDF 按内容哈希存在 `data/papers/<hash>.pdf`，图片在 `data/media/<hash>/`；`works.file_location` 存相对数据目录、`/` 分隔的 `papers/<hash>.pdf`（全文来源存 URL），读取经 `ContentStore.fromStoredLocation`。删库或移出最后一个库后，论文连同 PDF 与图片在下次启动时由 `WorkMaintenance` 清掉（10-31）。入库前的 PDF 放在中转目录（`ContentStore.STAGING_DIRS`：`papers/online`、`papers/local`、`papers/zotero`、`browser-downloads`），入库第一步移进存储；没入库的由各自的管线删掉，启动时清空中转目录；移进存储后没有论文保留的 PDF 由 `ingestPaperCore` 删掉（10-31）。
 

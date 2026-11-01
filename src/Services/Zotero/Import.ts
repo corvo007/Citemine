@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { pMapIterable, pMapSkip } from "p-map";
 import { db } from "@/DB/Client";
 import { libraryWorks, works } from "@/DB/Schema";
 import { NotFoundError } from "@/Lib/ApiError";
@@ -127,10 +128,16 @@ export interface ZoteroImportCounts {
   failed: number;
 }
 
+/** Items whose PDF is read from Zotero at a time: two local API requests each (children, then the file) */
+const PDF_READ_CONCURRENCY = 4;
+
 /**
- * Import Zotero items not yet in the library: pick each item's original PDF, copy it, ingest the
- * copies, and link the works to their Zotero keys. A stop keeps the counts so far: copies that were
- * never ingested are removed, and the pipeline rolls back the papers it had not finished.
+ * Import Zotero items not yet in the library: pick each item's original PDF, copy it and hand it to
+ * ingestion at once (a few items are read at a time, so the first paper is ingested while the rest are
+ * still being read), then link the works to their Zotero keys. A stop keeps the counts so far: no
+ * further PDF is read, the pipeline rolls back the papers it had not finished and removes the copies
+ * it did not ingest. A failed Zotero read (not a stop) ends the reading too, and is thrown once the
+ * copies read before it are ingested; one unreadable PDF only counts as failed.
  */
 export async function importNewItems(
   client: ZoteroClient,
@@ -141,29 +148,31 @@ export async function importNewItems(
 ): Promise<ZoteroImportCounts> {
   if (!existsSync(STAGING_DIRS.zotero)) mkdirSync(STAGING_DIRS.zotero, { recursive: true });
 
-  const pipelineItems: PipelineItem[] = [];
+  const handedOver: PipelineItem[] = []; // in the order ingestion received them, which its results follow
   const zoteroKeyMap = new Map<string, string>();
   let noPdf = 0;
   let acquireFailed = 0;
+  let readError: Error | null = null;
   const stopped = () => signal?.aborted === true; // read afresh: a stop lands while items await
 
-  for (const env of envelopes) {
-    if (stopped()) break;
+  // Never throws: the pipeline takes whatever this yields, and a failure is counted or kept in readError
+  const copyPdf = async (env: ZoteroEnvelope): Promise<PipelineItem | typeof pMapSkip> => {
+    if (stopped() || readError != null) return pMapSkip;
     const itemData = zoteroItemDataSchema.parse(env.data);
     const title = mapZoteroTitle(itemData) ?? undefined;
     let pdf: ZoteroAttachmentData | null;
     try {
       pdf = await findPdfAttachment(client, env.key, signal);
     } catch (err) {
-      if (stopped()) break;
-      throw err;
+      if (!stopped()) readError ??= err instanceof Error ? err : new Error(String(err));
+      return pMapSkip;
     }
 
     if (pdf == null) {
       log.warn({ module: "Zotero" }, `No PDF for "${title}" (${env.key}), skipping`);
       progress?.paper(env.key, "zotero", "done", NO_PDF_TEXT, title);
       noPdf++;
-      continue;
+      return pMapSkip;
     }
 
     const workId = generateId();
@@ -173,16 +182,17 @@ export async function importNewItems(
     try {
       await acquirePdf(client, pdf, destPath, signal);
     } catch (err) {
-      if (stopped()) break;
+      discardStagedPdf(destPath);
+      if (stopped()) return pMapSkip;
       // Intentional batch-continuation: one unreadable/moved file must not sink the batch
       acquireFailed++;
       log.error({ module: "Zotero" }, `Cannot read PDF for "${title}" (${env.key}): ${(err as Error).message}`);
       progress?.paper(env.key, "zotero", "failed", unreadablePdfText(err), title);
-      continue;
+      return pMapSkip;
     }
 
     zoteroKeyMap.set(workId, env.key);
-    pipelineItems.push({
+    return {
       input: {
         workId,
         pdfPath: destPath,
@@ -196,30 +206,23 @@ export async function importNewItems(
           abstract: itemData.abstractNote !== "" ? itemData.abstractNote : undefined,
         },
       },
-    });
+    };
+  };
+  async function* copiedPdfs(): AsyncGenerator<PipelineItem> {
+    for await (const item of pMapIterable(envelopes, copyPdf, { concurrency: PDF_READ_CONCURRENCY })) {
+      handedOver.push(item);
+      yield item;
+    }
   }
 
-  log.info(
-    { module: "Zotero" },
-    `${pipelineItems.length} items with PDF, ${noPdf} without, ${acquireFailed} unreadable${stopped() ? ", stopped" : ""}`,
-  );
-
-  if (stopped()) {
-    for (const item of pipelineItems) discardStagedPdf(item.input.pdfPath);
-    return { imported: 0, noPdf, duplicates: 0, failed: acquireFailed };
-  }
-  if (pipelineItems.length === 0) {
-    return { imported: 0, noPdf, duplicates: 0, failed: acquireFailed };
-  }
-
-  const results = await runIngestionPipeline(pipelineItems, { libraryId, signal, progress });
+  const results = await runIngestionPipeline(copiedPdfs(), { libraryId, signal, progress });
 
   // Write back zoteroItemKey for every work now in CiteMine (an abstract-only one too, or it is redone
-  // on each import). Use index-based access: pipelineItems[i].input.workId is the temp ID in
+  // on each import). Use index-based access: handedOver[i].input.workId is the temp ID in
   // zoteroKeyMap, while r.workId is the canonical ID (same for ingested, different for duplicates)
   const inCitemine = (r: PipelineResult) => r.status === "ingested" || r.status === "abstract-only";
   for (const [i, r] of results.entries()) {
-    const item = pipelineItems[i];
+    const item = handedOver[i];
     if (item == null) continue;
     if (!inCitemine(r) && r.status !== "duplicate") continue;
     const zKey = zoteroKeyMap.get(item.input.workId);
@@ -234,7 +237,11 @@ export async function importNewItems(
   const duplicates = results.filter((r) => r.status === "duplicate").length;
   const failed = results.filter((r) => r.status === "failed").length + acquireFailed;
 
-  log.info({ module: "Zotero" }, `Import batch: ${imported} ingested, ${duplicates} dup, ${failed} failed`);
+  log.info(
+    { module: "Zotero" },
+    `Import batch: ${imported} ingested, ${duplicates} dup, ${noPdf} without PDF, ${failed} failed (${acquireFailed} unreadable)${stopped() ? ", stopped" : ""}`,
+  );
+  if (readError != null) throw readError;
   return { imported, noPdf, duplicates, failed };
 }
 

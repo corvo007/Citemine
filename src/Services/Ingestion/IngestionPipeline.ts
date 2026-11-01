@@ -79,16 +79,16 @@ export interface PipelineConfig {
  * Unified ingestion pipeline. Accepts pre-downloaded PDFs with metadata.
  * Handles: hash dedup → OCR → projection → SQLite → batched embedding.
  *
- * Used by both local upload (Papers route) and online search (OnlineSearch).
- * All items enter simultaneously; ocrSem controls OCR concurrency;
- * BoundedQueue provides embed backpressure.
+ * Used by local upload (Papers route), the browser connector and Zotero import.
+ * Items enter as they arrive: an array all at once, an async iterable each as it is yielded (Zotero
+ * import hands over each PDF once copied); results follow the order they arrived in. An iterable must
+ * not throw (its producer counts its own failures): the run's cleanup comes after it ends. ocrSem
+ * controls OCR concurrency; BoundedQueue provides embed backpressure.
  */
 export async function runIngestionPipeline(
-  items: PipelineItem[],
+  items: readonly PipelineItem[] | AsyncIterable<PipelineItem>,
   config: Partial<PipelineConfig> & Pick<PipelineConfig, "libraryId">,
 ): Promise<PipelineResult[]> {
-  if (items.length === 0) return [];
-
   const settings = getSettings();
   const { onlineSearch } = settings;
   const concurrency = config?.concurrency ?? onlineSearch.initialConcurrency;
@@ -105,6 +105,7 @@ export async function runIngestionPipeline(
   let ingestedCount = 0;
   const stopped = () => config.signal?.aborted === true; // read afresh: a stop lands while items await
   const downloadedFiles: { workId: string; path: string; contentHash?: string }[] = [];
+  const arrived: PipelineItem[] = []; // results[i] is arrived[i]'s
 
   // Stall detector — expands OCR concurrency when all workers are blocked
   const stallDetector = setInterval(() => {
@@ -119,7 +120,8 @@ export async function runIngestionPipeline(
 
   const results = await pMap(
     items,
-    async (item): Promise<PipelineResult> => {
+    async (item, index): Promise<PipelineResult> => {
+      arrived[index] = item;
       // Quota check: skip remaining items once target reached
       if (config?.targetIngested != null && ingestedCount >= config.targetIngested) {
         config.tracer?.event("quota_reached", {
@@ -182,7 +184,7 @@ export async function runIngestionPipeline(
         return { workId: item.input.workId, status, error: (err as Error).message };
       }
     },
-    { concurrency: Math.min(items.length, 50), stopOnError: false },
+    { concurrency: 50, stopOnError: false },
   );
 
   clearInterval(stallDetector);
@@ -191,6 +193,7 @@ export async function runIngestionPipeline(
   embedQueue.close();
 
   const embed = await embedDone;
+  if (arrived.length === 0) return results;
   const embedFailed = !embed.ok;
   if (embed.ok) {
     config?.progress?.report({
@@ -251,14 +254,14 @@ export async function runIngestionPipeline(
       if (r.status !== "ingested" || !failedSet.has(r.workId)) continue;
       r.status = "failed";
       r.error = reason;
-      const input = items[i]?.input;
+      const input = arrived[i]?.input;
       const title = r.title ?? input?.metadata?.title;
       config.progress?.paper(input?.workId ?? r.workId, "embedding", "failed", ingestFailedText(reason), title);
     }
   }
   // Ingestion moves a PDF into the store first thing: one still staged was never ingested
   // (stopped or skipped before it started, or failed before hashing)
-  for (const item of items) discardStagedPdf(item.input.pdfPath);
+  for (const item of arrived) discardStagedPdf(item.input.pdfPath);
 
   return results;
 }
