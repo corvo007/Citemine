@@ -79,22 +79,54 @@ const paperColumns = {
 type WorkRow = typeof works.$inferSelect;
 type PaperRow = Pick<WorkRow, keyof typeof paperColumns>;
 
-function mapRowToPaperMetadata(
-  w: PaperRow,
-  jq?: { impactFactor: number | null; sciQuartile: string | null },
-): PaperMetadata {
-  let authors: string[] = [];
-  if (w.authors != null) {
-    try {
-      authors = normalizeMetadataAuthors(z.array(z.string()).catch([]).parse(JSON.parse(w.authors)));
-    } catch (err) {
-      log.warn({ module: "Library" }, `Malformed authors JSON on ${w.id}: ${(err as Error).message}`);
-    }
+type JournalQuality = { impactFactor: number | null; sciQuartile: string | null };
+
+/** Journal quality by lowercased, trimmed journal name. */
+function journalQualityByName(journals: Array<string | null>): Map<string, JournalQuality> {
+  const names = [
+    ...new Set(journals.map((j) => j?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0)),
+  ];
+  const result = new Map<string, JournalQuality>();
+  const BATCH = 900;
+  for (let i = 0; i < names.length; i += BATCH) {
+    const rows = db
+      .select({
+        journalName: journalQualityCache.journalName,
+        impactFactor: journalQualityCache.impactFactor,
+        sciQuartile: journalQualityCache.sciQuartile,
+      })
+      .from(journalQualityCache)
+      .where(inArray(journalQualityCache.journalName, names.slice(i, i + BATCH)))
+      .all();
+    for (const r of rows) result.set(r.journalName, r);
   }
+  return result;
+}
+
+// Built once: constructing it per row cost ~35 ms for 2.3k papers.
+const authorListSchema = z.array(z.string()).catch([]);
+
+function parseAuthors(w: Pick<PaperRow, "id" | "authors">): string[] {
+  if (w.authors == null) return [];
+  try {
+    return normalizeMetadataAuthors(authorListSchema.parse(JSON.parse(w.authors)));
+  } catch (err) {
+    log.warn({ module: "Library" }, `Malformed authors JSON on ${w.id}: ${(err as Error).message}`);
+    return [];
+  }
+}
+
+function hasFullText(w: Pick<PaperRow, "fulltextSource" | "embeddingStatus">): boolean {
+  return w.fulltextSource === "abstract_only"
+    ? false
+    : ["html_api", "pdf_ocr", "cross_library"].includes(w.fulltextSource ?? "") || w.embeddingStatus === "ready";
+}
+
+function mapRowToPaperMetadata(w: PaperRow, jq?: JournalQuality): PaperMetadata {
   return {
     paperId: w.id,
     title: w.title ?? "Untitled",
-    authors,
+    authors: parseAuthors(w),
     journal: normalizeMetadataString(w.journal) ?? "",
     year: w.year ?? 0,
     doi: w.doi ?? null,
@@ -103,10 +135,7 @@ function mapRowToPaperMetadata(
     quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
     citationCount: w.citationCount ?? null,
     abstract: cleanAbstractText(w.abstract),
-    fullTextAvailable:
-      w.fulltextSource === "abstract_only"
-        ? false
-        : ["html_api", "pdf_ocr", "cross_library"].includes(w.fulltextSource ?? "") || w.embeddingStatus === "ready",
+    fullTextAvailable: hasFullText(w),
     fulltextSource: w.fulltextSource ?? null,
     hasLocalPdf: isLocalPdfLocation(w.fileLocation),
     isRetracted: w.isRetracted === 1,
@@ -183,26 +212,7 @@ export function batchGetPaperMetadata(paperIds: string[]): Map<string, PaperMeta
   for (let i = 0; i < paperIds.length; i += BATCH) {
     const batch = paperIds.slice(i, i + BATCH);
     const rows = db.select(paperColumns).from(works).where(inArray(works.id, batch)).all();
-
-    const journalNames = [
-      ...new Set(
-        rows.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0),
-      ),
-    ];
-    const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null }>();
-    if (journalNames.length > 0) {
-      const jqRows = db
-        .select({
-          journalName: journalQualityCache.journalName,
-          impactFactor: journalQualityCache.impactFactor,
-          sciQuartile: journalQualityCache.sciQuartile,
-        })
-        .from(journalQualityCache)
-        .where(inArray(journalQualityCache.journalName, journalNames))
-        .all();
-      for (const r of jqRows) jqMap.set(r.journalName, r);
-    }
-
+    const jqMap = journalQualityByName(rows.map((w) => w.journal));
     for (const w of rows) {
       if (result.has(w.id)) continue;
       const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
@@ -424,28 +434,7 @@ export function getWorkS2Id(paperId: string): string | null {
 
 export function listLibraryPapers(libraryId: string | null): PaperMetadata[] {
   const rows = db.select(paperColumns).from(works).where(libraryFilter(libraryId)).all();
-
-  const journalNames = [
-    ...new Set(rows.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0)),
-  ];
-  const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null }>();
-  if (journalNames.length > 0) {
-    const BATCH = Math.floor(900 / 1);
-    for (let i = 0; i < journalNames.length; i += BATCH) {
-      const batch = journalNames.slice(i, i + BATCH);
-      const jqRows = db
-        .select({
-          journalName: journalQualityCache.journalName,
-          impactFactor: journalQualityCache.impactFactor,
-          sciQuartile: journalQualityCache.sciQuartile,
-        })
-        .from(journalQualityCache)
-        .where(inArray(journalQualityCache.journalName, batch))
-        .all();
-      for (const r of jqRows) jqMap.set(r.journalName, r);
-    }
-  }
-
+  const jqMap = journalQualityByName(rows.map((w) => w.journal));
   return rows.map((w) => {
     const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
     return mapRowToPaperMetadata(w, jq);
@@ -465,34 +454,50 @@ export function listLibraryPapersPage(
   libraryId: string | null,
   opts: ListLibraryPapersPageOptions,
 ): { papers: PaperMetadata[]; total: number; limit: number; offset: number } {
+  // Filter and sort on the row's own fields with the values the metadata would show, and build full
+  // metadata (abstract cleaning, author normalization: ~120 ms for 2.3k papers) for the page alone.
+  let rows = db.select(paperColumns).from(works).where(libraryFilter(libraryId)).all();
   const needle = opts.q?.trim().toLowerCase();
-  let papers = listLibraryPapers(libraryId);
   if (needle != null && needle.length > 0) {
-    papers = papers.filter((paper) => {
-      const haystack = [paper.title, paper.journal, paper.doi ?? "", ...paper.authors].join(" ").toLowerCase();
+    rows = rows.filter((w) => {
+      const journal = normalizeMetadataString(w.journal) ?? "";
+      const haystack = [w.title ?? "Untitled", journal, w.doi ?? "", ...parseAuthors(w)].join(" ").toLowerCase();
       return haystack.includes(needle);
     });
   }
   if (opts.fullText != null) {
-    papers = papers.filter((paper) => paper.fullTextAvailable === opts.fullText);
+    rows = rows.filter((w) => hasFullText(w) === opts.fullText);
   }
 
   const sortBy = opts.sortBy ?? "year";
-  const sortDir = opts.sortDir ?? "desc";
-  const direction = sortDir === "asc" ? 1 : -1;
-  papers.sort((a, b) => {
-    const av = a[sortBy];
-    const bv = b[sortBy];
+  const direction = (opts.sortDir ?? "desc") === "asc" ? 1 : -1;
+  const jqMap = sortBy === "impactFactor" ? journalQualityByName(rows.map((w) => w.journal)) : null;
+  const sortValue = (w: PaperRow): string | number | null => {
+    if (sortBy === "title") return w.title ?? "Untitled";
+    if (sortBy === "year") return w.year ?? 0;
+    if (sortBy === "citationCount") return w.citationCount ?? null;
+    return (
+      w.impactFactor ?? (w.journal != null ? jqMap?.get(w.journal.toLowerCase().trim())?.impactFactor : null) ?? null
+    );
+  };
+  const keyed = rows.map((w) => ({ w, key: sortValue(w) }));
+  keyed.sort((a, b) => {
+    const av = a.key;
+    const bv = b.key;
     if (typeof av === "string" || typeof bv === "string")
       return direction * String(av ?? "").localeCompare(String(bv ?? ""));
     return direction * ((av ?? -Infinity) - (bv ?? -Infinity));
   });
 
-  const page = papers.slice(opts.offset, opts.offset + opts.limit);
-  const tags = libraryIdsByWork(page.map((paper) => paper.paperId));
+  const page = keyed.slice(opts.offset, opts.offset + opts.limit).map(({ w }) => w);
+  const pageJq = journalQualityByName(page.map((w) => w.journal));
+  const tags = libraryIdsByWork(page.map((w) => w.id));
   return {
-    papers: page.map((paper) => ({ ...paper, libraryIds: tags.get(paper.paperId) ?? [] })),
-    total: papers.length,
+    papers: page.map((w) => ({
+      ...mapRowToPaperMetadata(w, w.journal != null ? pageJq.get(w.journal.toLowerCase().trim()) : undefined),
+      libraryIds: tags.get(w.id) ?? [],
+    })),
+    total: rows.length,
     limit: opts.limit,
     offset: opts.offset,
   };
