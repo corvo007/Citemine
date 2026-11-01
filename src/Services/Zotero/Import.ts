@@ -6,12 +6,12 @@ import { libraryWorks, works } from "@/DB/Schema";
 import { NotFoundError } from "@/Lib/ApiError";
 import { generateId } from "@/Lib/IdGenerator";
 import { log } from "@/Lib/Logger";
-import { plainMetadataText } from "@/Lib/MetadataText";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
 import {
   ACADEMIC_ITEM_TYPES,
   extractJournal,
   mapZoteroCreators,
+  mapZoteroTitle,
   mapZoteroYear,
   selectPrimaryPdf,
 } from "@/Lib/ZoteroItems";
@@ -150,7 +150,7 @@ export async function importNewItems(
   for (const env of envelopes) {
     if (stopped()) break;
     const itemData = zoteroItemDataSchema.parse(env.data);
-    const title = plainMetadataText(itemData.title); // Zotero titles keep <i>/<sub> markup
+    const title = mapZoteroTitle(itemData) ?? undefined;
     let pdf: ZoteroAttachmentData | null;
     try {
       pdf = await findPdfAttachment(client, env.key, signal);
@@ -188,7 +188,7 @@ export async function importNewItems(
         pdfPath: destPath,
         sourceMode: "zotero",
         metadata: {
-          title: title !== "" ? title : undefined,
+          title,
           doi: itemData.DOI !== "" ? itemData.DOI : undefined,
           authors: mapZoteroCreators(itemData.creators),
           year: mapZoteroYear(itemData.date) ?? undefined,

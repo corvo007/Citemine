@@ -1,6 +1,11 @@
+import { plainMetadataText } from "@/Lib/MetadataText";
+import { normalizeMetadataString } from "@/Lib/WorkIdentity";
 import type { ZoteroAttachmentData, ZoteroCreator, ZoteroItemData } from "@/Types/Zotero";
 
-/** Reading Zotero items: which are papers, their CiteMine metadata, and which attachment is the PDF. */
+/**
+ * Reading Zotero items: which are papers, their CiteMine metadata, and which attachment is the PDF.
+ * Zotero sends an empty field as "", which CiteMine stores as null (an untitled work has a null title).
+ */
 
 /** Zotero item types imported as papers; others (patents, web pages, notes…) are counted, not imported */
 export const ACADEMIC_ITEM_TYPES = new Set([
@@ -31,9 +36,14 @@ export function mapZoteroYear(dateStr: string): number | null {
   return parseInt(match[0], 10);
 }
 
+/** The title as plain text (Zotero titles keep <i>/<sub> markup), null when it has none */
+export function mapZoteroTitle(item: ZoteroItemData): string | null {
+  return normalizeMetadataString(plainMetadataText(item.title));
+}
+
 /** publicationTitle (journals) || proceedingsTitle (conferences) */
 export function extractJournal(item: ZoteroItemData): string | null {
-  return item.publicationTitle ?? item.proceedingsTitle ?? null;
+  return normalizeMetadataString(item.publicationTitle) ?? normalizeMetadataString(item.proceedingsTitle);
 }
 
 /**

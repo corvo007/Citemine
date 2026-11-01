@@ -2,8 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { libraries, works } from "@/DB/Schema";
 import { log } from "@/Lib/Logger";
-import { plainMetadataText } from "@/Lib/MetadataText";
-import { extractJournal, mapZoteroCreators, mapZoteroYear } from "@/Lib/ZoteroItems";
+import { extractJournal, mapZoteroCreators, mapZoteroTitle, mapZoteroYear } from "@/Lib/ZoteroItems";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getLibrary } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
@@ -154,7 +153,7 @@ function updateWorkMetadata(env: ZoteroEnvelope): void {
 
   db.update(works)
     .set({
-      title: plainMetadataText(itemData.title),
+      title: mapZoteroTitle(itemData),
       doi: itemData.DOI !== "" ? itemData.DOI : null,
       authors: JSON.stringify(mapZoteroCreators(itemData.creators)),
       year: mapZoteroYear(itemData.date),
