@@ -196,8 +196,23 @@ function stageLabel(phase: string, data: Record<string, unknown>, round: number 
   if (phase === "writing") return t("drTimeline.stageWriting");
   if (phase === "reviewing") return t("drTimeline.stageReviewing");
   if (phase === "revising") return t("drTimeline.stageRevising");
-  return t("drTimeline.stageResumed", { stage: String(data.stage ?? "") });
+  const stage = String(data.stage ?? "");
+  const key = RESUMED_STAGE_KEYS[stage];
+  return t("drTimeline.stageResumed", { stage: key != null ? t(key, { round: data.round }) : stage });
 }
+
+/** The saved stage a resumed run picked up from (the orchestrator's checkpoint stages). */
+const RESUMED_STAGE_KEYS: Partial<Record<string, string>> = {
+  research_in_progress: "drTimeline.resumedResearching",
+  research_done: "drTimeline.resumedResearchDone",
+  evaluation_done: "drTimeline.resumedEvaluationDone",
+  writing: "drTimeline.resumedWriting",
+  reviewing: "drTimeline.resumedDraftDone",
+  revising: "drTimeline.resumedReviewDone",
+  final_availability: "drTimeline.resumedRevisionDone",
+  final_abstract: "drTimeline.resumedAvailabilityDone",
+  assembly: "drTimeline.resumedAbstractDone",
+};
 
 type Tone = "neutral" | "ok" | "warn" | "danger" | "struct";
 
