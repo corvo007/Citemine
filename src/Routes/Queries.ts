@@ -462,7 +462,7 @@ queriesRoute.post(
     };
     const degradations: string[] = [];
     const papers = await searchOnly(plan, {
-      maxResults: body.maxResults ?? 40,
+      maxResults: body.maxResults,
       sources: body.sources,
       filters: body.filters,
       signal: c.req.raw.signal,

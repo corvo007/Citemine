@@ -162,7 +162,12 @@ server.tool(
       .describe(
         "Search queries for ONE topic — reformulations, synonyms, multilingual variants (max 3). For independent topics, make separate calls.",
       ),
-    maxResults: z.number().int().positive().optional().describe("Max total results (default 40)"),
+    maxResults: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("Max total results (default 15). Each result includes its full abstract; raise it for a broader sweep"),
     sources: z
       .array(
         z.enum([
@@ -771,10 +776,7 @@ function formatCandidates(candidates: PaperEntry[]): string {
       .filter(Boolean)
       .join(" ");
     const line = `[${c.candidateId ?? i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}`;
-    if (c.abstract != null && c.abstract.length > 0) {
-      const snippet = c.abstract.length > 2000 ? c.abstract.slice(0, 2000) + "…" : c.abstract;
-      return `${line}\n  ${snippet}`;
-    }
+    if (c.abstract != null && c.abstract.length > 0) return `${line}\n  ${c.abstract}`;
     return line;
   });
   return `${candidates.length} candidates found. Use ingest_papers with candidateIds to add papers to library.\n\n${lines.join("\n\n")}`;

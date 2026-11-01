@@ -21,7 +21,8 @@ export const searchSourceSchema = z.enum([
 
 export const mcpSearchOnlineSchema = z.object({
   queries: z.array(z.string()).min(1).max(3),
-  maxResults: z.number().int().positive().optional(),
+  // Each candidate carries its full abstract; 40 of them overflowed an MCP client's display limit (11-01 black-box test).
+  maxResults: z.number().int().positive().default(15),
   sources: z.array(searchSourceSchema).optional(),
   filters: queryFiltersSchema.optional(),
 });

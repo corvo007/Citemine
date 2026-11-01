@@ -667,10 +667,7 @@ function formatCandidateList(candidates: SearchCandidate[], notes?: Map<string, 
     flags.push(...(notes?.get(c.candidateId) ?? []));
     const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
     const line = `[${c.candidateId}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | DOI:${c.doi ?? "n/a"}${flagStr}`;
-    if (c.abstract != null && c.abstract.length > 0) {
-      const snippet = c.abstract.length > 2000 ? c.abstract.slice(0, 2000) + "…" : c.abstract;
-      return `${line}\n  ${snippet}`;
-    }
+    if (c.abstract != null && c.abstract.length > 0) return `${line}\n  ${c.abstract}`;
     return line;
   });
   return (
