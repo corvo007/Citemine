@@ -23,20 +23,63 @@ export interface PaperEntry {
   abstract?: string | null;
 }
 
-export function formatCandidates(candidates: PaperEntry[]): string {
-  const lines = candidates.map((c, i) => {
-    const flags: string[] = [];
-    if (c.isRetracted === true) flags.push("RETRACTED");
-    if (c.isOpenAccess === true) flags.push("OA");
-    const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
-    const ids = [c.doi != null ? `DOI:${c.doi}` : null, c.s2Id != null ? `S2:${c.s2Id}` : null]
-      .filter(Boolean)
-      .join(" ");
-    const line = `[${c.candidateId ?? i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}${corpusNote(c)}`;
-    if (c.abstract != null && c.abstract.length > 0) return `${line}\n  ${c.abstract}`;
-    return line;
-  });
-  return `${candidates.length} candidates found. Use ingest_papers with candidateIds to add papers to library.${corpusLegend(candidates)}\n\n${lines.join("\n\n")}`;
+/**
+ * The most characters a search_online result holds. Claude Code saves an MCP result whose text passes
+ * 50,000 characters to a file and shows the model a 2 KB preview (2.1.316: min(the tool's
+ * maxResultSizeChars, 50,000)); two 20-candidate searches of the 11-01 rerun were lost that way. A fifth
+ * below leaves room for clients with smaller limits.
+ */
+export const SEARCH_RESULT_BUDGET = 40_000;
+
+/** One candidate's line: id, title, journal, year, citations, identifiers and flags. */
+function candidateLine(c: PaperEntry, index: number): string {
+  const flags: string[] = [];
+  if (c.isRetracted === true) flags.push("RETRACTED");
+  if (c.isOpenAccess === true) flags.push("OA");
+  const flagStr = flags.length > 0 ? ` [${flags.join(", ")}]` : "";
+  const ids = [c.doi != null ? `DOI:${c.doi}` : null, c.s2Id != null ? `S2:${c.s2Id}` : null].filter(Boolean).join(" ");
+  return `[${c.candidateId ?? index + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}${corpusNote(c)}`;
+}
+
+/**
+ * Candidates in rank order, each with its whole abstract while the result stays within
+ * SEARCH_RESULT_BUDGET; the candidates after that are listed by their line alone, and the header says
+ * how many and how to read their abstracts. An abstract is never cut. `note` (the search's
+ * diagnostics) ends the result and counts toward the budget.
+ */
+export function formatCandidates(candidates: PaperEntry[], note: string): string {
+  const header = (omitted: number) =>
+    `${candidates.length} candidates found. Use ingest_papers with candidateIds to add papers to library.${corpusLegend(candidates)}` +
+    (omitted > 0
+      ? ` The last ${omitted} are listed without their abstracts, which would take this result past ${SEARCH_RESULT_BUDGET.toLocaleString("en-US")} characters (about what an MCP client shows at once); get_paper_details with a candidateId shows its abstract.`
+      : "");
+  const lines = candidates.map((c, i) => ({ line: candidateLine(c, i), abstract: c.abstract ?? "" }));
+  const divider = "Without abstracts:";
+  let size =
+    header(candidates.length).length + divider.length + note.length + lines.reduce((n, l) => n + l.line.length + 2, 0);
+  let withAbstract = 0;
+  for (const { abstract } of lines) {
+    const extra = abstract.length > 0 ? abstract.length + 3 : 0;
+    if (size + extra > SEARCH_RESULT_BUDGET) break;
+    size += extra;
+    withAbstract++;
+  }
+  const blocks = lines.map(({ line, abstract }, i) =>
+    i < withAbstract && abstract.length > 0 ? `${line}\n  ${abstract}` : line,
+  );
+  const omitted = candidates.length - withAbstract;
+  if (omitted > 0) blocks.splice(withAbstract, 0, divider);
+  return `${header(omitted)}\n\n${blocks.join("\n\n")}${note}`;
+}
+
+/** One candidate in full, for get_paper_details: its line, authors and whole abstract. */
+export function formatCandidateDetails(c: PaperEntry): string {
+  const authors = c.authors.length > 0 ? `\nAuthors: ${c.authors.join(", ")}` : "";
+  const abstract =
+    c.abstract != null && c.abstract.length > 0
+      ? `\n\nAbstract: ${c.abstract}`
+      : "\n\nThe search sources gave no abstract.";
+  return `${candidateLine(c, 0)}${authors}\nA search candidate: ingest_papers adds it to a library.${abstract}`;
 }
 
 /** Marks a candidate already in CiteMine with the paperId that read_paper, add_to_library and the rest take. */
@@ -59,7 +102,10 @@ export function formatRefList(papers: PaperEntry[], direction: string): string {
       .join(" ");
     return `[${p.candidateId ?? i + 1}] ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.citationCount ?? 0} cit | ${ids}${corpusNote(p)}`;
   });
-  return `${label} (${papers.length}):${corpusLegend(papers)}\n\n${lines.join("\n")}`;
+  const abstracts = papers.some((p) => p.abstract != null && p.abstract.length > 0)
+    ? " get_paper_details with a candidateId shows its abstract."
+    : "";
+  return `${label} (${papers.length}):${corpusLegend(papers)}${abstracts}\n\n${lines.join("\n")}`;
 }
 
 export function formatEvidence(results: RetrieveResult[]): string {

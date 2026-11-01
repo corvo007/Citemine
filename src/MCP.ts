@@ -20,17 +20,21 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Libr
 import { libraryNameSchema } from "@/Types/Library";
 import type { LibraryListResponse, PaperReadResponse } from "@/Types/Api";
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
+import { SEARCH_ONLINE_DEFAULT_RESULTS, SEARCH_ONLINE_MAX_RESULTS } from "@/Types/MCP";
+import { BoundedMap } from "@/Lib/BoundedMap";
 import { ok, fail } from "@/MCP/Result";
 import { registerDatabaseTools, registerTrialAndDrugTools } from "@/MCP/DomainTools";
 import { registerPrompts } from "@/MCP/Prompts";
 import {
   formatCandidates,
+  formatCandidateDetails,
   formatRefList,
   formatEvidence,
   formatChunks,
   formatResolveAndIngestResult,
   formatPaperDetails,
   formatCorpusOverview,
+  SEARCH_RESULT_BUDGET,
   type PaperEntry,
   type IngestResult,
 } from "@/MCP/Format";
@@ -39,6 +43,16 @@ const server = new McpServer({
   name: "citemine",
   version: CITEMINE_VERSION,
 });
+
+/**
+ * The candidates search_online, get_references and find_similar returned in this session, with their
+ * abstracts, so get_paper_details can show one the result listed without it.
+ */
+const candidates = new BoundedMap<string, PaperEntry>(2000);
+
+function rememberCandidates(papers: PaperEntry[]): void {
+  for (const paper of papers) if (paper.candidateId != null) candidates.set(paper.candidateId, paper);
+}
 
 // ── Discovery tools ────────────────────────────────────────────
 
@@ -105,8 +119,11 @@ server.tool(
       .number()
       .int()
       .positive()
+      .max(SEARCH_ONLINE_MAX_RESULTS)
       .optional()
-      .describe("Max total results (default 15). Each result includes its full abstract; raise it for a broader sweep"),
+      .describe(
+        `Candidates to return, best first (default ${SEARCH_ONLINE_DEFAULT_RESULTS}, at most ${SEARCH_ONLINE_MAX_RESULTS}). Each comes with its whole abstract, about 2,400 characters (most 1,500–3,000, a few up to 9,000). The result stays under ${SEARCH_RESULT_BUDGET.toLocaleString("en-US")} characters: candidates past that are listed without their abstracts, which get_paper_details shows by candidateId. ${SEARCH_ONLINE_DEFAULT_RESULTS} nearly always fit whole; raise it for a broader sweep`,
+      ),
     sources: z
       .array(
         z.enum([
@@ -168,7 +185,8 @@ server.tool(
         parts.push("Suggestions: try broader keywords, remove filters, or search different databases.");
         return ok(parts.join("\n"));
       }
-      return ok(formatCandidates(result.candidates) + diag);
+      rememberCandidates(result.candidates);
+      return ok(formatCandidates(result.candidates, diag));
     } catch (err) {
       return fail(err);
     }
@@ -194,6 +212,7 @@ server.tool(
         { signal: extra.signal },
       );
       if (result.papers.length === 0) return ok("No references/citations found for this paper.");
+      rememberCandidates(result.papers);
       return ok(formatRefList(result.papers, direction));
     } catch (err) {
       return fail(err);
@@ -215,6 +234,7 @@ server.tool(
         signal: extra.signal,
       });
       if (result.papers.length === 0) return ok("No similar papers found. Try get_references instead.");
+      rememberCandidates(result.papers);
       return ok(formatRefList(result.papers, "similar"));
     } catch (err) {
       return fail(err);
@@ -342,12 +362,24 @@ server.tool(
 
 server.tool(
   "get_paper_details",
-  "Get complete metadata for a paper: title, authors, journal, IF, quartile, citation count, abstract. Zero cost (local DB query).",
+  "Get complete metadata for a paper: title, authors, journal, IF, quartile, citation count, abstract. Zero cost (local DB query). Also takes a candidateId from search_online, get_references or find_similar, to read that candidate's abstract before deciding to ingest it.",
   {
-    paperId: z.string().min(1).describe("Paper ID (from search_library or list_papers)"),
+    paperId: z
+      .string()
+      .min(1)
+      .describe("Paper ID (from search_library or list_papers), or a candidateId (cand-…) from a search result"),
     libraryId: z.string().optional().describe("Optional: find the paper only if it is in this library"),
   },
   async ({ paperId, libraryId }, extra) => {
+    const candidate = candidates.get(paperId);
+    if (candidate != null) return ok(formatCandidateDetails(candidate));
+    if (paperId.startsWith("cand-")) {
+      return fail(
+        new Error(
+          `${paperId} is not a candidate of this session's searches (candidate IDs last until the MCP server restarts). Search again for a current candidateId.`,
+        ),
+      );
+    }
     await ensureDaemon();
     try {
       const libParam = libraryId != null ? `?libraryId=${libraryId}` : "";

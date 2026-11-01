@@ -19,10 +19,19 @@ export const searchSourceSchema = z.enum([
   "core",
 ]);
 
+/**
+ * search_online's candidates per call. Each carries its whole abstract: 153 candidates of the 11-01
+ * searches averaged 2,400 characters (median 2,200, p90 3,000, max 9,400). The MCP result keeps under
+ * 40,000 characters by listing the last ones without abstracts (MCP/Format SEARCH_RESULT_BUDGET);
+ * resampling those sizes, 12 fit whole in 96% of calls (15 in 75%, 20 in 5%). 50 lines alone stay
+ * near 15,000 characters.
+ */
+export const SEARCH_ONLINE_DEFAULT_RESULTS = 12;
+export const SEARCH_ONLINE_MAX_RESULTS = 50;
+
 export const mcpSearchOnlineSchema = z.object({
   queries: z.array(z.string()).min(1).max(3),
-  // Each candidate carries its full abstract; 40 of them overflowed an MCP client's display limit (11-01 black-box test).
-  maxResults: z.number().int().positive().default(15),
+  maxResults: z.number().int().positive().max(SEARCH_ONLINE_MAX_RESULTS).default(SEARCH_ONLINE_DEFAULT_RESULTS),
   sources: z.array(searchSourceSchema).optional(),
   filters: queryFiltersSchema.optional(),
 });
