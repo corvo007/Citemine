@@ -1,6 +1,7 @@
 import type { SseEnvelope } from "@/Lib/Sse/Events";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
+import { withPaperLine, type PaperProgressLine } from "@/Lib/Progress";
 import {
   zoteroExportResultSchema,
   zoteroImportResultSchema,
@@ -16,14 +17,6 @@ export type ZoteroTaskResult =
   | { action: "import"; counts: ZoteroImportResult }
   | { action: "sync"; counts: ZoteroSyncResult }
   | { action: "export"; counts: ZoteroExportResult };
-
-/** A paper's line in a task's log: its latest progress event. */
-export interface ZoteroPaperLine {
-  key: string;
-  /** Null for a paper without a title: it still has its line. */
-  title: string | null;
-  event: Record<string, unknown>;
-}
 
 /** A Zotero background task as a page follows it: progress lines while it runs, then its counts. */
 export interface ZoteroTaskState {
@@ -48,7 +41,7 @@ export interface ZoteroTaskState {
   /** The latest task-wide progress event ("6 papers in Zotero, 5 to import"), worded by lib/progress. */
   stage: Record<string, unknown> | null;
   /** One line per paper with its latest event, the most recently updated last. */
-  papers: ZoteroPaperLine[];
+  papers: PaperProgressLine[];
   result: ZoteroTaskResult | null;
 }
 
@@ -85,14 +78,9 @@ export function reduceZoteroTaskEvent(state: ZoteroTaskState, envelope: SseEnvel
         resumed: false,
       };
     case "progress": {
-      // A paper's events are paper-level and name its work (or Zotero item); an untitled paper is still one
-      const key = data.level === "paper" && typeof data.workId === "string" ? data.workId : null;
-      if (key == null) return { ...state, resumed: false, stage: data };
-      const title = typeof data.paperTitle === "string" && data.paperTitle.length > 0 ? data.paperTitle : null;
-      // A paper's events (queued, OCR, ingested…) replace its one line, so the log names every paper
-      // once however many there are; ingestion keys them by the work id it started with.
-      const papers = state.papers.filter((line) => line.key !== key);
-      return { ...state, resumed: false, papers: [...papers, { key, title, event: data }] };
+      // A paper's events are paper-level and name its work (or Zotero item); the others are the task's.
+      const papers = withPaperLine(state.papers, data);
+      return papers == null ? { ...state, resumed: false, stage: data } : { ...state, resumed: false, papers };
     }
     case "zotero_result":
       return { ...state, ...readResult(state.action, envelope.data) };

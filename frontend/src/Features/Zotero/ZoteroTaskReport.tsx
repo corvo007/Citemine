@@ -1,18 +1,16 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, CircleSlash, Loader2, X } from "lucide-react";
-import { Badge, Button, IconButton, cn } from "@/Components/Ui";
+import { Badge, Button, IconButton } from "@/Components/Ui";
+import { PaperProgressLines } from "@/Components/PaperProgressLines";
 import { messageText } from "@/Lib/I18n/Message";
-import { formatProgressDetail, progressMessage } from "@/Lib/Progress";
+import { formatProgressDetail } from "@/Lib/Progress";
 import { summarizeZoteroResult, type ZoteroTaskState } from "./Task";
 
 const RUNNING_KEYS = { import: "zotero.runningImport", sync: "zotero.runningSync", export: "zotero.runningExport" };
 const DONE_KEYS = { import: "zotero.doneImport", sync: "zotero.doneSync", export: "zotero.doneExport" };
 
-/**
- * The task's latest stage line, then a line per paper (the last `limit` updated, or all): what
- * happened to it first, so a narrow column cuts the title rather than the outcome.
- */
+/** The task's latest stage line, then a line per paper (the last `limit` updated, or all). */
 function ProgressLog({ state, limit }: { state: ZoteroTaskState; limit?: number }) {
   const { t } = useTranslation();
   const papers = limit == null ? state.papers : state.papers.slice(-limit);
@@ -25,18 +23,7 @@ function ProgressLog({ state, limit }: { state: ZoteroTaskState; limit?: number 
           {stage}
         </div>
       )}
-      {papers.map((line) => {
-        const outcome = messageText(progressMessage(line.event));
-        const title = line.title ?? t("zotero.untitledPaper");
-        return (
-          <div key={line.key} className="flex gap-1.5" title={`${title}: ${outcome}`}>
-            <span className={cn("shrink-0", line.event.status === "failed" ? "text-danger" : "text-ink-2")}>
-              {outcome}
-            </span>
-            <span className={cn("min-w-0 truncate", line.title == null && "italic")}>{title}</span>
-          </div>
-        );
-      })}
+      <PaperProgressLines lines={papers} untitled={t("zotero.untitledPaper")} />
     </div>
   );
 }

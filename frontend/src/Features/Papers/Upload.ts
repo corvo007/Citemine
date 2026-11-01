@@ -1,8 +1,9 @@
 import type { SseEnvelope } from "@/Lib/Sse/Events";
-import { progressDetailMessage } from "@/Lib/Progress";
+import { progressDetailMessage, withPaperLine, type PaperProgressLine } from "@/Lib/Progress";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
-import type { ProgressEvent, SseStatusEvent, UploadResultEvent } from "@/Lib/Api/Types";
+import type { BadgeTone } from "@/Components/Ui";
+import { uploadResultEventSchema, type UploadResultEvent } from "@/Types/Api";
 
 export interface PaperUploadState {
   taskId: string | null;
@@ -17,8 +18,10 @@ export interface PaperUploadState {
    * unloading, which drops the stream too): it may still run, so its task id is kept to follow again.
    */
   lost: boolean;
+  /** The upload's own latest line ("正在上传 3 个 PDF", the embedding stage), beside its papers' lines. */
   detail: UiMessage | null;
-  progress: ProgressEvent[];
+  /** One line per file, its latest event: named by the file until the paper has a title. */
+  papers: PaperProgressLine[];
   result: UploadResultEvent | null;
   error: UiMessage | null;
 }
@@ -31,7 +34,7 @@ export const initialPaperUploadState: PaperUploadState = {
   failed: false,
   lost: false,
   detail: null,
-  progress: [],
+  papers: [],
   result: null,
   error: null,
 };
@@ -41,28 +44,28 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
   // The server's status lines ("Upload started", "Processing 3 PDF(s)") repeat what the page already
   // says in its own language when an upload starts or resumes; only the taskId is news.
   if (envelope.type === "status") {
-    const status = data as SseStatusEvent;
     return {
       ...state,
-      taskId: typeof status.taskId === "string" ? status.taskId : state.taskId,
+      taskId: typeof data.taskId === "string" ? data.taskId : state.taskId,
       running: true,
       done: false,
       error: null,
     };
   }
   if (envelope.type === "progress") {
-    const progress = data as ProgressEvent;
+    const papers = withPaperLine(state.papers, data);
+    if (papers != null) return { ...state, running: true, done: false, papers };
     const detail = progressDetailMessage(data);
     return {
       ...state,
       running: true,
       done: false,
-      progress: [...state.progress.slice(-19), progress],
       detail: typeof detail !== "string" || detail.length > 0 ? detail : state.detail,
     };
   }
   if (envelope.type === "upload_result") {
-    return { ...state, result: data as unknown as UploadResultEvent };
+    const result = uploadResultEventSchema.safeParse(envelope.data);
+    return result.success ? { ...state, result: result.data } : { ...state, failed: true, error: result.error.message };
   }
   if (envelope.type === "done") {
     return { ...state, running: false, done: true };
@@ -76,6 +79,18 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
 /** The page lost the upload's stream; the upload itself may still run. */
 export function lostPaperUpload(state: PaperUploadState, error: UiMessage): PaperUploadState {
   return { ...state, running: false, done: true, failed: true, lost: true, error };
+}
+
+/** What an upload did besides ingesting, worded as badges; outcomes it had none of are left out. */
+export function summarizeUpload(result: UploadResultEvent): Array<{ text: UiMessage; tone: BadgeTone }> {
+  const counts: Array<[string, number, BadgeTone]> = [
+    ["papers.countDuplicates", result.duplicates, "neutral"],
+    ["papers.countAbstractOnly", result.abstractOnly, "warn"],
+    ["papers.countFailed", result.failed, "danger"],
+  ];
+  return counts
+    .filter(([, count]) => count > 0)
+    .map(([key, count, tone]) => ({ text: { key, values: { count } }, tone }));
 }
 
 function readError(data: Record<string, unknown>): string | null {

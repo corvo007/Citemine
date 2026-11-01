@@ -38,6 +38,7 @@ import { tableTextInReadingOrder } from "./TableTextFallback";
 import { completeFigureRegions } from "./PdfFigureRegions";
 import { orderByLayout } from "./ReadingOrder";
 import { mergeContinuedTables } from "./TableContinuation";
+import { UnreadablePdfError } from "./Types";
 import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
@@ -361,7 +362,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const contentHash = pdfBasename.length === 64 ? pdfBasename : createHash("md5").update(absPath).digest("hex");
 
   const realPageCount = docext().getPageCount(absPath);
-  if (realPageCount === 0) throw new Error("PDF has 0 pages");
+  if (realPageCount === 0) throw new UnreadablePdfError("PDF has 0 pages: the file is damaged or incomplete");
 
   const pageCache = new Map<number, NativePageData>();
   function getPage(p: number): NativePageData {

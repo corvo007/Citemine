@@ -16,6 +16,7 @@ import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressRepo
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
+import { isUnreadablePdf } from "@/Providers/OCR/Types";
 import { log } from "@/Lib/Logger";
 
 const STALL_CHECK_MS = 5_000;
@@ -40,6 +41,8 @@ export interface PipelineItem {
   fulltextSource?: "html_api" | "pdf_ocr" | "cross_library";
   /** Provider fallback trace (set by AcquisitionPipeline) */
   acquisitionTrace?: AcquisitionTraceEntry[];
+  /** What progress lines call the paper until it has a title: an upload's file name. */
+  label?: string;
 }
 
 /** Result for a single paper */
@@ -255,7 +258,7 @@ export async function runIngestionPipeline(
       r.status = "failed";
       r.error = reason;
       const input = arrived[i]?.input;
-      const title = r.title ?? input?.metadata?.title;
+      const title = r.title ?? input?.metadata?.title ?? arrived[i]?.label;
       config.progress?.paper(input?.workId ?? r.workId, "embedding", "failed", ingestFailedText(reason), title);
     }
   }
@@ -412,7 +415,7 @@ async function runFullTextPath(
 }
 
 async function runPdfOcrPath(item: PipelineItem, ctx: ItemContext): Promise<PipelineResult> {
-  const title = item.input.metadata?.title;
+  const title = item.input.metadata?.title ?? item.label;
   ctx.progress?.paper(
     item.input.workId,
     "pdf_ocr",
@@ -556,7 +559,7 @@ const CANCELLED_TEXT: ProgressText = { code: "ingest_cancelled", message: "Stopp
 
 function ingestFailedText(err: unknown): ProgressText {
   return {
-    code: "ingest_failed",
+    code: isUnreadablePdf(err) ? "pdf_unreadable" : "ingest_failed",
     message: "Ingestion failed",
     error: err instanceof Error ? err.message : String(err),
   };

@@ -24,7 +24,8 @@ import type {
   RelatedPaper,
 } from "@/Lib/Api/Types";
 import { PaperDetail, relationFailure, type RelationFailure } from "./Papers/Detail";
-import { EmptyPapers, ListFailed, ListFooter, ListLoading, PaperRow, StatsStrip, UploadPanel } from "./Papers/List";
+import { EmptyPapers, ListFailed, ListFooter, ListLoading, PaperRow, StatsStrip } from "./Papers/List";
+import { UploadPanel } from "./Papers/UploadPanel";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "./Papers/Selection";
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
 import { ZoteroExportDialog, type ZoteroExportRequest } from "@/Features/Zotero/ExportDialog";

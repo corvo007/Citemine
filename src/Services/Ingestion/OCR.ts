@@ -6,6 +6,9 @@ import { getOcrProvider } from "@/Lib/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
+import { sniffContent } from "@/Lib/ContentSniff";
+import { isUnreadablePdf, UnreadablePdfError } from "@/Providers/OCR/Types";
+import { open } from "node:fs/promises";
 
 /**
  * Parse a PDF using configured providers.
@@ -30,6 +33,12 @@ export async function parsePdf(
 
   if (active.length === 0) {
     throw new ServiceUnavailableError("No enabled OCR providers — enable at least one via settings API", "ocr");
+  }
+  // A file that is not a PDF (an HTML page saved as .pdf) goes to no provider: the local one would
+  // render it as a page with no text layer and pass it on to the paid OCR services.
+  const sniffed = sniffContent(await readHead(pdfPath));
+  if (sniffed !== "pdf") {
+    throw new UnreadablePdfError(`Not a PDF file${sniffed === "html" ? ": it is an HTML page" : ""}`);
   }
 
   if (ocr.ocrMode === "race" && active.length >= 2) {
@@ -166,7 +175,18 @@ async function callProvider(
   return getOcrProvider(config.provider)(config, pdfPath, options);
 }
 
-/** 400 = bad format — won't succeed on any provider */
+/** The first KB, where a PDF's header must be (PDF 1.7 §7.5.2). */
+async function readHead(path: string): Promise<Uint8Array> {
+  const file = await open(path, "r");
+  try {
+    const { buffer, bytesRead } = await file.read(new Uint8Array(1024), 0, 1024, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await file.close();
+  }
+}
+
+/** A file no provider can read, or 400 (bad format): the next provider would fail the same way. */
 function isPermanentFailure(err: Error): boolean {
-  return err.message.includes("failed: 400");
+  return isUnreadablePdf(err) || err.message.includes("failed: 400");
 }

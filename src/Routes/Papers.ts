@@ -486,6 +486,7 @@ papersRoute.post(
         await writeFile(savePath, Buffer.from(await file.arrayBuffer()));
         return {
           input: { workId, pdfPath: savePath, sourceMode: "local" as const },
+          label: basename(file.name),
         };
       }),
     );

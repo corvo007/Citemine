@@ -33,6 +33,7 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   duplicate: "progress.duplicate",
   ingested: "progress.ingested",
   ingest_failed: "progress.ingestFailed",
+  pdf_unreadable: "progress.pdfUnreadable",
   ingest_cancelled: "progress.ingestCancelled",
   papers_ingested: "progress.papersIngested",
   embedding_done: "progress.embeddingDone",
@@ -65,6 +66,29 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   zotero_matched: "progress.zoteroMatched",
   zotero_export_failed: "progress.zoteroExportFailed",
 };
+
+/** A paper's line in a task's log (an upload, a Zotero import): its latest progress event. */
+export interface PaperProgressLine {
+  key: string;
+  /** Null for a paper without a title: it still has its line. */
+  title: string | null;
+  event: Record<string, unknown>;
+}
+
+/**
+ * The log with a paper-level event in its paper's one line (queued, OCR, ingested… replace each other),
+ * so it names every paper once however many there are; ingestion keys them by the work id it started
+ * with. Null for an event that is not about one paper.
+ */
+export function withPaperLine(
+  lines: readonly PaperProgressLine[],
+  data: Record<string, unknown>,
+): PaperProgressLine[] | null {
+  const key = data.level === "paper" && typeof data.workId === "string" ? data.workId : null;
+  if (key == null) return null;
+  const title = typeof data.paperTitle === "string" && data.paperTitle.length > 0 ? data.paperTitle : null;
+  return [...lines.filter((line) => line.key !== key), { key, title, event: data }];
+}
 
 /** The event's own words: from its code when the client knows it, else the server's message. */
 export function progressMessage(data: Record<string, unknown>): UiMessage {

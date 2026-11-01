@@ -31,6 +31,8 @@ export const progressCodeSchema = z.enum([
   "duplicate",
   "ingested",
   "ingest_failed",
+  // Not ingested: the file is no readable PDF (an HTML page, a truncated file).
+  "pdf_unreadable",
   "ingest_cancelled",
   "papers_ingested",
   "embedding_done",

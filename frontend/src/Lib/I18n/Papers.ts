@@ -69,6 +69,10 @@ export const papersStrings = {
     removeLastBody:
       "这篇论文只在「{{name}}」里。移出后它不再属于任何库，CiteMine 下次启动时会把它连同 PDF 和已建立的正文索引一起删除，无法恢复。",
     removeLastConfirm: "移出，下次启动时删除",
+    countDuplicates: "已在库中 {{count}} 篇",
+    countAbstractOnly: "仅摘要 {{count}} 篇",
+    countFailed: "失败 {{count}} 篇",
+    untitledFile: "（无文件名）",
   },
   en: {
     refresh: "Refresh",
@@ -141,5 +145,9 @@ export const papersStrings = {
     removeLastBody:
       "This paper is only in {{name}}. Once removed it belongs to no library, and the next time CiteMine starts it is deleted together with its PDF and its indexed text. This cannot be undone.",
     removeLastConfirm: "Remove, delete at next start",
+    countDuplicates: "{{count}} already in the library",
+    countAbstractOnly: "{{count}} abstract only",
+    countFailed: "{{count}} failed",
+    untitledFile: "(no file name)",
   },
 } as const;

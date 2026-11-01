@@ -21,7 +21,7 @@ import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, Da
 import { connectDaemon, daemonListPapers } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve, join } from "node:path";
-import type { UploadResultEvent } from "@/Types/Api";
+import { uploadResultEventSchema } from "@/Types/Api";
 import { registerDomainCommands } from "@/CLI/Domain";
 import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
@@ -375,7 +375,7 @@ papers
         },
         progress: () => {},
         upload_result: (data) => {
-          const d = data as UploadResultEvent;
+          const d = uploadResultEventSchema.parse(data);
           ingested = d.ingested;
           failed = d.failed;
           const dup = d.duplicates;

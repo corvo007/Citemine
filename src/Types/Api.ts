@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { CorpusOverview, LibraryAction, PaperMetadata } from "@/Types/Library";
 export type { ZoteroConfig } from "@/Types/Settings";
 export type { ZoteroStatus } from "@/Types/Zotero";
@@ -179,24 +180,27 @@ export interface RemovePaperResponse {
   removed: string;
 }
 
-export interface UploadPipelineResult {
-  workId: string;
-  status: "ingested" | "duplicate" | "failed" | "skipped" | "abstract-only" | "cancelled";
-  contentHash?: string;
-  error?: string;
-  timings?: { ingestMs: number };
-  title?: string;
-}
+const uploadPipelineResultSchema = z.object({
+  workId: z.string(),
+  status: z.enum(["ingested", "duplicate", "failed", "skipped", "abstract-only", "cancelled"]),
+  contentHash: z.string().optional(),
+  error: z.string().optional(),
+  timings: z.object({ ingestMs: z.number() }).optional(),
+  title: z.string().optional(),
+});
 
-export interface UploadResultEvent {
-  total: number;
-  ingested: number;
-  duplicates: number;
-  failed: number;
-  abstractOnly: number;
-  cancelled: number;
-  results: UploadPipelineResult[];
-}
+/** The `upload_result` event: an upload's counts by outcome, and each paper's result. */
+export const uploadResultEventSchema = z.object({
+  total: z.number(),
+  ingested: z.number(),
+  duplicates: z.number(),
+  failed: z.number(),
+  abstractOnly: z.number(),
+  /** Stopped before they were complete (the upload was cancelled); what they had written is rolled back. */
+  cancelled: z.number(),
+  results: z.array(uploadPipelineResultSchema),
+});
+export type UploadResultEvent = z.infer<typeof uploadResultEventSchema>;
 
 export interface LibrarySummary {
   id: string;
