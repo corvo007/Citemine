@@ -22,9 +22,19 @@ export async function withRetry<T>(
     shouldRetry?: (err: Error) => boolean;
     signal?: AbortSignal;
     service?: string;
+    /** First wait after a RATE_LIMITED failure, doubling per attempt up to 60 s (default 30 s, a quota window) */
+    rateLimitFloorMs?: number;
   } = {},
 ): Promise<T> {
-  const { attempts = 3, baseDelayMs = 500, label = "operation", shouldRetry, signal, service } = options;
+  const {
+    attempts = 3,
+    baseDelayMs = 500,
+    label = "operation",
+    shouldRetry,
+    signal,
+    service,
+    rateLimitFloorMs = 30_000,
+  } = options;
   const shouldRetryFn = shouldRetry ?? defaultShouldRetry;
 
   if (service != null) checkHealth(service);
@@ -48,7 +58,8 @@ export async function withRetry<T>(
       const exponentialDelay = baseDelayMs * 2 ** i + Math.random() * baseDelayMs;
       // A 429 normally represents a quota window, not a transient packet failure. Retrying after
       // 3-8 seconds only burns the remaining attempts inside the same window. Without an explicit
-      // Retry-After value from the provider, give the first retry a 30s floor and the next 60s.
+      // Retry-After value from the provider, give the first retry a 30s floor and the next 60s
+      // (a provider whose limit is per second passes its own floor).
       const retryAfterMs =
         "details" in error &&
         typeof (error as { details?: { retryAfterMs?: unknown } }).details?.retryAfterMs === "number"
@@ -56,7 +67,7 @@ export async function withRetry<T>(
           : 0;
       const rateLimitFloor =
         "code" in error && (error as { code?: unknown }).code === "RATE_LIMITED"
-          ? Math.min(60_000, 30_000 * 2 ** i)
+          ? Math.min(60_000, rateLimitFloorMs * 2 ** i)
           : 0;
       const delay = Math.max(exponentialDelay, retryAfterMs, rateLimitFloor);
       log.warn(
@@ -68,6 +79,14 @@ export async function withRetry<T>(
   }
 
   throw new Error("unreachable");
+}
+
+/** A Retry-After header (seconds, or an HTTP date) as the milliseconds to wait from now; null when absent or unreadable. */
+export function parseRetryAfter(value: string | null): number | null {
+  if (value == null) return null;
+  const trimmed = value.trim();
+  const ms = /^\d+$/u.test(trimmed) ? Number(trimmed) * 1000 : Date.parse(trimmed) - Date.now();
+  return Number.isFinite(ms) ? Math.max(0, ms) : null;
 }
 
 function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {

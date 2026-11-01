@@ -8,6 +8,8 @@ import { journalQualitySourceSchema } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 import { openAlexApiKey } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
+import { RateLimitError } from "@/Lib/ApiError";
+import { withRetry } from "@/Lib/Retry";
 import { inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -15,16 +17,33 @@ import { setTimeout as sleep } from "node:timers/promises";
 /** A provider's request budget, shared by every lookup in the process (parallel searches, DR agents). */
 interface ProviderGate {
   permits: Semaphore;
-  /** Request starts stay this far apart: the provider's documented rate. */
+  /** Request starts stay at least this far apart: the provider's rate. */
+  minSpacingMs: number;
+  /** The spacing now: wider than minSpacingMs after the provider refused requests for rate (slowDown). */
   spacingMs: number;
   /** A permit returns this long after its response. */
   holdMs: number;
   nextStartAt: number;
+  /** No request starts before this: a refusal for rate pauses the gate. */
+  pausedUntil: number;
 }
 
-// easyScholar documents at most 2 requests a second (EasyScholar.ts); OpenAlex 10 in the polite pool.
-const easyScholarGate: ProviderGate = { permits: new Semaphore(3), spacingMs: 500, holdMs: 350, nextStartAt: 0 };
-const openAlexGate: ProviderGate = { permits: new Semaphore(5), spacingMs: 100, holdMs: 200, nextStartAt: 0 };
+const makeGate = (permits: number, spacingMs: number, holdMs: number): ProviderGate => ({
+  permits: new Semaphore(permits),
+  minSpacingMs: spacingMs,
+  spacingMs,
+  holdMs,
+  nextStartAt: 0,
+  pausedUntil: 0,
+});
+// easyScholar publishes no rate limit: 5 a second is a guess (the 2 before it came from a code
+// comment), corrected by its refusals (lookupEasyScholarPaced). OpenAlex: 10 in the polite pool.
+const easyScholarGate = makeGate(8, 200, 350);
+const openAlexGate = makeGate(5, 100, 200);
+/** How long a refusal for rate pauses the easyScholar gate when it names no wait (Retry-After) */
+const EASYSCHOLAR_PAUSE_MS = 1000;
+/** Refusals widen the spacing up to this (one request every 2 s) */
+const MAX_SPACING_MS = 2000;
 
 /**
  * Batch-resolve journal quality for a list of journal names.
@@ -68,16 +87,69 @@ async function lookupGated(name: string, config: JournalQualityConfig, signal?: 
   const gate = useEasyScholar ? easyScholarGate : openAlexGate;
   await gate.permits.acquire(signal);
   try {
-    // Reserve the start slot before waiting for it, so concurrent lookups line up one spacing apart.
-    const startAt = Math.max(Date.now(), gate.nextStartAt);
-    gate.nextStartAt = startAt + gate.spacingMs;
-    if (startAt > Date.now()) await sleep(startAt - Date.now(), undefined, { signal });
-    return useEasyScholar
-      ? await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds, signal)
-      : await resolveOpenAlexOnly(name, config.tierThresholds, signal);
+    // An easyScholar lookup takes a start slot per attempt (a retry waits its turn too)
+    if (useEasyScholar) return await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds, signal);
+    await nextStart(gate, signal);
+    return await resolveOpenAlexOnly(name, config.tierThresholds, signal);
   } finally {
     setTimeout(() => gate.permits.release(), gate.holdMs);
   }
+}
+
+/**
+ * Wait for the gate's next start slot, reserved before waiting so concurrent lookups line up one
+ * spacing apart. A pause that begins meanwhile holds the lookup too: it lines up again behind it.
+ */
+async function nextStart(gate: ProviderGate, signal?: AbortSignal): Promise<void> {
+  for (;;) {
+    const startAt = Math.max(Date.now(), gate.nextStartAt, gate.pausedUntil);
+    gate.nextStartAt = startAt + gate.spacingMs;
+    if (startAt > Date.now()) await sleep(startAt - Date.now(), undefined, { signal });
+    if (Date.now() >= gate.pausedUntil) return;
+  }
+}
+
+/** A refusal for rate: no start for pauseMs, and half the rate from then on (once for the refusals of one burst). */
+function slowDown(gate: ProviderGate, pauseMs: number): void {
+  const now = Date.now();
+  if (now >= gate.pausedUntil) gate.spacingMs = Math.min(MAX_SPACING_MS, gate.spacingMs * 2);
+  gate.pausedUntil = Math.max(gate.pausedUntil, now + pauseMs);
+}
+
+/** An accepted request wins back a tenth of the spacing, down to the gate's own rate. */
+function speedUp(gate: ProviderGate): void {
+  gate.spacingMs = Math.max(gate.minSpacingMs, gate.spacingMs * 0.9);
+}
+
+/**
+ * easyScholar's rank for one journal, each attempt at the gate's next start slot. Its limit is
+ * unpublished, so the gate's rate is a guess: a refusal (HTTP 429 or code 40006) pauses the gate for
+ * every lookup, by the Retry-After wait or a second, halves its rate (accepted requests win it back),
+ * and this lookup retries behind the pause. A guess too high slows the lookups down instead of sending
+ * them on to the OpenAlex fallback, whose coarser rank would be cached for the TTL.
+ */
+async function lookupEasyScholarPaced(
+  name: string,
+  secretKey: string,
+  signal?: AbortSignal,
+): Promise<EasyScholarRank | null> {
+  return withRetry(
+    async () => {
+      await nextStart(easyScholarGate, signal);
+      try {
+        const rank = await lookupEasyScholar(name, secretKey, signal);
+        speedUp(easyScholarGate);
+        return rank;
+      } catch (err) {
+        if (err instanceof RateLimitError) {
+          const wait = err.details?.["retryAfterMs"];
+          slowDown(easyScholarGate, typeof wait === "number" ? wait : EASYSCHOLAR_PAUSE_MS);
+        }
+        throw err;
+      }
+    },
+    { label: `easyScholar:${name}`, attempts: 3, baseDelayMs: 1000, rateLimitFloorMs: EASYSCHOLAR_PAUSE_MS, signal },
+  );
 }
 
 // --- Background refresh of stale entries ---
@@ -251,7 +323,7 @@ async function resolveJournalSerial(
   signal?: AbortSignal,
 ): Promise<JournalQuality> {
   try {
-    const rank = await lookupEasyScholar(name, secretKey, signal);
+    const rank = await lookupEasyScholarPaced(name, secretKey, signal);
     if (rank !== null) {
       const quality = fromEasyScholar(rank, tierThresholds);
       writeCache(name, quality, rank);

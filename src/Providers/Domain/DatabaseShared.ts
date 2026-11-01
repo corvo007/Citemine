@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
-import { withRetry } from "@/Lib/Retry";
+import { parseRetryAfter, withRetry } from "@/Lib/Retry";
 import { BadRequestError, NotFoundError, ProviderError, RateLimitError } from "@/Lib/ApiError";
 import { readEvidencePage } from "@/Lib/EvidenceRead";
 import {
@@ -44,10 +44,7 @@ export async function databaseFetch(
       });
       if (response.status === 404) throw new NotFoundError("Database record was not found: " + url);
       if (response.status === 429) {
-        const value = response.headers.get("retry-after");
-        const milliseconds =
-          value == null ? 0 : /^\d+$/u.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
-        const retryAfterMs = Number.isFinite(milliseconds) ? Math.max(0, milliseconds) : 0;
+        const retryAfterMs = parseRetryAfter(response.headers.get("retry-after")) ?? 0;
         nextRequestAt.set(new URL(url).hostname, Date.now() + Math.max(30000, retryAfterMs));
         throw new RateLimitError("Database rate limit", new URL(url).hostname, { retryAfterMs });
       }

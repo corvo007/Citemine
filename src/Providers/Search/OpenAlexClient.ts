@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
 import { RateLimitError } from "@/Lib/ApiError";
+import { parseRetryAfter } from "@/Lib/Retry";
 import { log } from "@/Lib/Logger";
 
 /** A wait longer than this pauses OpenAlex for the process instead of being retried. */
@@ -16,7 +17,7 @@ function retryAfterMs(body: string, header: string | null): number | null {
   } catch {
     // Not JSON; fall back to the Retry-After header.
   }
-  return header != null && /^\d+$/u.test(header) ? Number(header) * 1000 : null;
+  return parseRetryAfter(header);
 }
 
 /**
