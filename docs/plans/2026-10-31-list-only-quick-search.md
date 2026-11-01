@@ -37,9 +37,9 @@
 | 标注 | `explainEvidence` | 证据入库后读 contexts 前 100 条（含仅摘要证据），每 5 条一批全部并行；每批重试一次（取消与限流不重试），单次 60 s 超时；`finish_reason=length` 时 warn |
 | 校验 | `Lib/QuoteLocator.ts` | 双方去掉空白、统一大小写、`^(…)` / `_(…)` / `<sup>` / Unicode 上下标还原后比对，并映射回原文位置，存的是原文那一段而不是模型的抄写；只在论文标题里的摘句作废；落在表格数据行里的扩成整行并附表头行；方面标签只保留与本次方面列表一致的 |
 | 存储与推送 | `contexts.rationale`（JSON）、`evidence_rationale` | 每批落库后立即推送；回放时证据事件带上 `rationale`，并重放 concepts / aspects；重跑清空 |
-| 进度与降级 | 步骤 `explaining`（进度条「相关性」）、`timings.explaining` | 总结角色未配置：跳过并提示 `evidence_rationale_unavailable`；有批次失败：提示 `evidence_rationale_failed`（条数 + 首个错误），运行不失败；取消照常中止 |
+| 进度与降级 | 步骤 `explaining`（进度条「相关性」）、`timings.explaining` | 总结角色未配置：跳过并提示 `evidence_rationale_unavailable`；有批次失败：提示 `evidence_rationale_failed`（条数 + 首个错误），运行不失败；取消照常中止。11-01 起提示存进 `queries.rationale_notice`、发 `evidence_rationale_notice`（回放同样重放），显示在证据面板顶部（未配置时附「去设置模型角色」），运行日志里的降级行保留。总结角色是可选角色：没有默认模型可回退，空着就是不配置 |
 | 界面 | `Pages/Search/EvidenceRationale.tsx`、`Concepts.ts` | 方面标签 + 原文摘句（表格行渲染为带表头的小表）；模型判无关的条目半透明并标「可能无关」，悬停恢复；摘句不在原文的只显示第 1 层；列表上方一行列出本题的方面 |
-| CLI | `search --list` | 每条有摘句的证据打印一行 `[ctx-…] 方面: 摘句` |
+| CLI | `search --list` | 每条有摘句的证据打印一行 `[ctx-…] 方面: 摘句`；未配置 / 部分失败时打印一行 `Note:` |
 
 **真实运行（10-31，本地，deepseek_flash，前 100 条）：**
 

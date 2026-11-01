@@ -22,7 +22,7 @@
 4. 黑盒附带发现的元数据/提取问题另行复现：同 DOI 在线与库内引用数不同、RCT 标为 article、候选残留 XML、正文含页眉与拆字。现在 paper type 已直接交给答案模型，RCT 标成 article 会影响来源类型的判断，优先级上调。
 5. 答案仍偶尔把"另一篇文献转述同一试验"说成"独立复述、可信度较高"。用冻结证据回放验证"转述 ≠ 独立重复"，不在同一问题上反复调提示。
 6. 新用户的 SiliconFlow 默认预设（`DefaultSettings` / onboarding / `CITEMINE_API_KEY` 一键配置）应给 planner 关闭思考，否则开箱就是 25 秒以上的规划。
-7. `defaultModelId` 仍指向已被禁用的 yunwu Gemini；需要由用户决定新的默认模型。
+7. ~~默认模型仍指向已被禁用的 yunwu Gemini~~ 11-01 用户决定去掉默认模型：每个角色单独选模型，空着就是没有模型（`docs/plans/2026-11-01-feature-acceptance-rounds.md`「第一轮中的用户决定」）。
 8. 关思考的 planner 仍会把结局放进概念组（3/12 题）。目前靠末组放宽兜底；如果固定候选显示召回受损，再考虑代码层处理。
 
 这轮不增加逐篇通用 LLM 判分，不迁移或重建索引。
