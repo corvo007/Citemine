@@ -244,11 +244,11 @@ export function DrPage() {
 
   useEffect(() => stopStream, [stopStream]);
 
-  // Follow the live stream unless the user scrolled up to read.
+  // Follow the live stream unless the user scrolled up to read; a finished run is for reading and stays put.
   useEffect(() => {
-    if (tab !== "timeline" || userScrolled) return;
+    if (tab !== "timeline" || userScrolled || !isRunning) return;
     timelineRef.current?.scrollTo({ top: timelineRef.current.scrollHeight });
-  }, [tab, timeline.length, userScrolled]);
+  }, [isRunning, tab, timeline.length, userScrolled]);
 
   // Once the report exists and the run is over, the report is what the user came for.
   useEffect(() => {
@@ -319,10 +319,17 @@ export function DrPage() {
     [clearPendingInteraction, demo, openStream, pendingInteraction, routeQueryId],
   );
 
+  // Leaving the bottom stops following whoever scrolled; only the user's own scroll back resumes it,
+  // not a list or page find placing something near the bottom.
+  const userScrollAt = useRef(-Infinity);
+  const noteUserScroll = () => {
+    userScrollAt.current = performance.now();
+  };
   const onTimelineScroll = () => {
     const el = timelineRef.current;
     if (el == null) return;
-    setUserScrolled(el.scrollHeight - el.scrollTop - el.clientHeight >= 80);
+    if (el.scrollHeight - el.scrollTop - el.clientHeight >= 80) setUserScrolled(true);
+    else if (performance.now() - userScrollAt.current < 1000) setUserScrolled(false);
   };
 
   const canResume = error != null && !isRunning && !demo && (routeQueryId ?? openStream.current?.queryId) != null;
@@ -477,7 +484,15 @@ export function DrPage() {
           )}
 
           {tab === "timeline" ? (
-            <div ref={timelineRef} onScroll={onTimelineScroll} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+            <div
+              ref={timelineRef}
+              onScroll={onTimelineScroll}
+              onWheel={noteUserScroll}
+              onTouchMove={noteUserScroll}
+              onPointerDown={noteUserScroll}
+              onKeyDown={noteUserScroll}
+              className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6"
+            >
               <div className="mx-auto max-w-4xl py-5">
                 {loadingHistory && (
                   <p role="status" className="py-6 text-center text-sm text-muted">
