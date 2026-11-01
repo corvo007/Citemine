@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import { IconButton } from "@/Components/Ui";
+import { isDesktopApp, isImeKey } from "@/Lib/Platform";
 
 const GAP = 8;
 const EDGE = 12;
@@ -61,11 +62,18 @@ export function FindBar({
   const bar = useRef<HTMLDivElement>(null);
   const place = useBelowHeader(bar, layoutKey);
   return (
+    // Escape closes from anywhere in the bar: the field, or a button just clicked.
     <div
       ref={bar}
       role="search"
       data-find-skip
       style={place}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
       className="absolute z-30 flex items-center gap-1 rounded-lg border border-line bg-surface py-1 pl-2.5 pr-1 shadow-float animate-rise"
     >
       <Search size={14} className="shrink-0 text-faint" aria-hidden="true" />
@@ -75,18 +83,15 @@ export function FindBar({
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+          if (event.key === "Enter" && !isImeKey(event.nativeEvent)) {
             event.preventDefault();
             onStep(event.shiftKey ? -1 : 1);
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            onClose();
           }
         }}
         placeholder={t("find.placeholder")}
         aria-label={t("find.label")}
-        title={t("find.nativeHint")}
+        // The desktop app has no browser find to hand ⌘F over to.
+        title={t(isDesktopApp() ? "find.hint" : "find.nativeHint")}
         className="w-44 min-w-0 border-0 bg-transparent py-1 text-sm text-ink outline-none placeholder:text-faint sm:w-56"
       />
       <span className="min-w-12 shrink-0 text-right font-mono text-[11px] text-faint" aria-live="polite">

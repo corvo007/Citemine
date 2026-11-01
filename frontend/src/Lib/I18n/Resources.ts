@@ -164,6 +164,7 @@ export const resources = {
         none: "无结果",
         previous: "上一处",
         next: "下一处",
+        hint: "Enter 下一处，Shift+Enter 上一处",
         nativeHint: "Enter 下一处，Shift+Enter 上一处；再按一次 ⌘F / Ctrl+F 使用浏览器查找",
       },
       export: {
@@ -463,6 +464,7 @@ export const resources = {
         none: "No results",
         previous: "Previous match",
         next: "Next match",
+        hint: "Enter for the next match, Shift+Enter for the previous",
         nativeHint: "Enter for the next match, Shift+Enter for the previous; press ⌘F / Ctrl+F again for the browser's find",
       },
       export: {

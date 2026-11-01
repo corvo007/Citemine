@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, type RefObject } from "react";
 
 /** One searchable text. Its element carries `data-find-key={key}` whenever it is rendered. */
 export interface FindSegment {
@@ -27,12 +27,20 @@ export interface FindTarget {
   path: readonly string[];
   /** A new value per navigation, so the same target can be revealed again. */
   seq: number;
+  /**
+   * A reveal that moves things asynchronously (a virtual list scrolling its row in, which it repeats
+   * while it measures rows) holds the find until it calls the returned release; find then places
+   * the match itself, without the list undoing it.
+   */
+  hold: () => () => void;
 }
 
 export interface FindRegistry {
-  register: (surface: () => FindSurface) => () => void;
+  register: (surface: () => FindSurface | null) => () => void;
   /** A surface's searchable content changed. */
   changed: () => void;
+  /** Reveal the current match again: the region holding it laid itself out anew (a filter changed). */
+  showCurrent: () => void;
 }
 
 export const FindRegistryContext = createContext<FindRegistry | null>(null);
@@ -43,32 +51,45 @@ function sameDeps(a: readonly unknown[], b: readonly unknown[]): boolean {
 }
 
 /**
- * Make a region searchable while it is mounted. `deps` are everything `segments` reads (its data,
- * the translation function): its result is reused until one of them changes, and a change tells
- * the find bar to search again. A region searched as rendered is re-read on every page change anyway.
+ * Make a region searchable while it is mounted and `surface` is given; null while the page has
+ * nothing to search (a blank new-search page), which leaves ⌘F to the browser. `deps` are everything
+ * `segments` reads (its data, the translation function): its result is reused until one of them
+ * changes, and a change tells the find bar to search again. A region searched as rendered is re-read
+ * on every page change anyway.
  */
-export function useFindSurface(surface: FindSurface, deps: readonly unknown[] = []) {
+export function useFindSurface(surface: FindSurface | null, deps: readonly unknown[] = []) {
   const registry = useContext(FindRegistryContext);
   const cache = useRef<{ deps: readonly unknown[]; value: readonly FindSegment[] } | null>(null);
   const revision = useRef({ deps, count: 0 });
   if (!sameDeps(revision.current.deps, deps)) revision.current = { deps, count: revision.current.count + 1 };
   const latest = useRef(surface);
   useEffect(() => {
-    const read = surface.segments;
-    latest.current = {
-      ...surface,
-      segments:
-        read == null
-          ? undefined
-          : () => {
-              if (cache.current == null || !sameDeps(cache.current.deps, deps)) cache.current = { deps, value: read() };
-              return cache.current.value;
-            },
-    };
+    const read = surface?.segments;
+    latest.current =
+      surface == null
+        ? null
+        : {
+            ...surface,
+            segments:
+              read == null
+                ? undefined
+                : () => {
+                    if (cache.current == null || !sameDeps(cache.current.deps, deps))
+                      cache.current = { deps, value: read() };
+                    return cache.current.value;
+                  },
+          };
   });
-  useEffect(() => registry?.register(() => latest.current), [registry, surface.id]);
+  const id = surface?.id ?? null;
+  useEffect(() => (id == null ? undefined : registry?.register(() => latest.current)), [registry, id]);
   const count = revision.current.count;
   useEffect(() => registry?.changed(), [registry, count]);
+}
+
+/** Reveal page find's current match again, after the region holding it re-laid itself out. */
+export function useShowCurrentMatch(): () => void {
+  const registry = useContext(FindRegistryContext);
+  return useCallback(() => registry?.showCurrent(), [registry]);
 }
 
 export function useFindTarget(): FindTarget | null {

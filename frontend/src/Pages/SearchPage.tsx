@@ -83,7 +83,6 @@ export function SearchPage() {
   const [quote, setQuote] = useState<string | null>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
   const articleRef = useRef<HTMLElement>(null);
-  useFindSurface({ id: "search-answer", order: 0, root: articleRef });
   // Follow-ups cite the run's evidence and the passages they found, numbered after it.
   const pageEvidence = useMemo(() => [...evidence, ...followUps.evidence], [evidence, followUps.evidence]);
   const evidenceById = useMemo(() => new Map(pageEvidence.map((item) => [item.contextId, item])), [pageEvidence]);
@@ -99,6 +98,8 @@ export function SearchPage() {
   // A run's page shows the run's read-only header; only the blank page has a composer. `done` covers a
   // run that failed before its first status, and the route id a replay whose events have not arrived.
   const hasRun = routeQueryId != null || statusStep !== "idle" || done;
+  // Page find takes ⌘F over on a run's page; the blank new-search page leaves it to the browser.
+  useFindSurface(hasRun ? { id: "search-answer", order: 0, root: articleRef } : null);
   // A finished run with an answer takes follow-ups; text selected in it can be quoted in one.
   const canFollowUp = !demo && routeQueryId != null && done && !isRunning && answer.length > 0;
   // A finished run that found nothing; its stored answer is the API's English notice, worded here.

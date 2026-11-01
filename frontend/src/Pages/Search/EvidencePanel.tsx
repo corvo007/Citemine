@@ -8,7 +8,14 @@ import { ModelRolesLink } from "@/Components/ModelRolesLink";
 import type { EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
 import { isCitedRecord, type CitedEvidence, type CitedRecord } from "@/Lib/References";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
-import { useFindReveal, useFindSurface, type FindSegment } from "@/Features/Find/Context";
+import {
+  useFindReveal,
+  useFindSurface,
+  useFindTarget,
+  useShowCurrentMatch,
+  type FindSegment,
+  type FindTarget,
+} from "@/Features/Find/Context";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
 import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./Components";
 import type { ConceptGroups } from "./Concepts";
@@ -73,26 +80,36 @@ export function EvidencePanel({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusRequest, visible]);
-  // Page find searches every card under the current filter, rendered or not.
+  // Page find searches every card under the current filter, rendered or not; a blank page has none.
   const root = useRef<HTMLElement>(null);
   useFindSurface(
-    {
-      id: "search-evidence",
-      order: 1,
-      root,
-      segments: () =>
-        visible.flatMap((item) => (isCitedRecord(item) ? recordFindSegments(item) : evidenceFindSegments(item, t))),
-    },
+    evidence.length === 0
+      ? null
+      : {
+          id: "search-evidence",
+          order: 1,
+          root,
+          segments: () =>
+            visible.flatMap((item) =>
+              isCitedRecord(item) ? recordFindSegments(item) : evidenceFindSegments(item, t),
+            ),
+        },
     [visible, t],
   );
+  const findIndex = (target: FindTarget) => visible.findIndex((item) => item.contextId === target.path[0]);
   useFindReveal(
-    (target) => visible.some((item) => item.contextId === target.path[0]),
-    (target) =>
-      scrollRowIntoView(
-        listRef,
-        visible.findIndex((item) => item.contextId === target.path[0]),
-      ),
+    (target) => findIndex(target) >= 0,
+    (target) => scrollRowIntoView(listRef, findIndex(target), target),
   );
+  // Another filter lays the list out anew: a current match that is still listed comes back into view.
+  const findTarget = useFindTarget();
+  const showCurrentMatch = useShowCurrentMatch();
+  const shownFilter = useRef(filter);
+  useEffect(() => {
+    if (shownFilter.current === filter) return;
+    shownFilter.current = filter;
+    if (findTarget != null && visible.some((item) => item.contextId === findTarget.path[0])) showCurrentMatch();
+  }, [filter, findTarget, showCurrentMatch, visible]);
   return (
     <aside
       ref={root}

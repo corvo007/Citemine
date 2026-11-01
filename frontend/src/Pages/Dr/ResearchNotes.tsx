@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { CollapsedMarkdown } from "@/Components/CollapsedMarkdown";
 import type { NoteSources } from "@/Components/Markdown";
 import { Badge } from "@/Components/Ui";
-import { useFindReveal, useFindSurface } from "@/Features/Find/Context";
+import { useFindReveal, useFindSurface, useFindTarget } from "@/Features/Find/Context";
 import { markdownPlainText } from "@/Features/Find/Match";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
 import type { DrawerState } from "@/Layout";
@@ -87,9 +87,11 @@ export function ResearchNotesView({
     (target) => {
       const index = preparedNotes.findIndex((note) => note.key === target.path[0]);
       setExpanded((current) => new Set(current).add(target.path[0] ?? ""));
-      scrollRowIntoView(list, index);
+      scrollRowIntoView(list, index, target);
     },
   );
+  // Find's jumps would read as fast scrolling and swap the notes it is revealing for previews.
+  const finding = useFindTarget() != null;
   if (researchNotes.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
@@ -107,7 +109,7 @@ export function ResearchNotesView({
         increaseViewportBy={360}
         minOverscanItemCount={1}
         skipAnimationFrameInResizeObserver
-        scrollSeekConfiguration={NOTE_SCROLL_SEEK}
+        scrollSeekConfiguration={finding ? false : NOTE_SCROLL_SEEK}
         computeItemKey={(_, note) => note.key}
         components={NOTE_COMPONENTS}
         itemContent={(_, { key, ...note }) => (

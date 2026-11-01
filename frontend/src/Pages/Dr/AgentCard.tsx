@@ -41,7 +41,7 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
     (target) => {
       setOpen(true);
       const index = run.steps.findIndex((step) => step.key === target.path[1]);
-      if (index >= 0) scrollRowIntoView(stepsRef, index);
+      if (index >= 0) scrollRowIntoView(stepsRef, index, target);
     },
   );
   useLayoutEffect(() => {

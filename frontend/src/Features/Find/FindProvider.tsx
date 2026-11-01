@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { isDesktopApp } from "@/Lib/Platform";
 import {
   FindRegistryContext,
   FindTargetContext,
   type FindRegistry,
+  type FindSegment,
   type FindSurface,
   type FindTarget,
 } from "./Context";
 import { foldText, normalizeQuery, occurrences, renderedCount, renderedRanges } from "./Match";
+import { scrollRangeIntoView } from "./Scroll";
 import { FindBar } from "./FindBar";
 
 interface Match {
@@ -18,19 +21,38 @@ interface Match {
 }
 
 const RENDERED = "";
-/** How long a reveal may take to render its element: a virtual list scrolling, a card opening. */
-const REVEAL_FRAMES = 90;
+/**
+ * How long a reveal may take to put its element in place: a card opening, a virtual list scrolling
+ * its row in and measuring (Virtuoso keeps correcting for up to 1.2 s). Time, not frames: a loaded
+ * page draws few frames.
+ */
+const REVEAL_MS = 4000;
 /** The page may stream; matches and highlights follow its changes at most this often. */
 const DOM_SETTLE_MS = 150;
+/** On the text holding the current match, which index.css then shows unclamped. */
+const OPEN = "data-find-open";
+
+/** Segment texts are folded once per content, not on every keystroke. */
+const foldedSegments = new WeakMap<FindSegment, string>();
+function foldedText(segment: FindSegment): string {
+  let folded = foldedSegments.get(segment);
+  if (folded == null) {
+    folded = foldText(segment.text);
+    foldedSegments.set(segment, folded);
+  }
+  return folded;
+}
 
 /**
  * Page find: ⌘F / Ctrl+F opens a find bar over the regions the page registered (useFindSurface),
  * including the rows a virtual list has not rendered and the disclosures not yet open. Pressed again
- * in the bar, or on a page with nothing registered, it is the browser's own find.
+ * in the bar, or on a page with nothing registered, it is the browser's own find; the desktop app
+ * has none, so there the bar stays.
  */
 export function FindProvider({ children }: { children: ReactNode }) {
-  const surfaces = useRef(new Map<symbol, () => FindSurface>());
+  const surfaces = useRef(new Map<symbol, () => FindSurface | null>());
   const [version, setVersion] = useState(0);
+  const [showRequest, setShowRequest] = useState(0);
   const registry = useMemo<FindRegistry>(() => {
     const bump = () => setVersion((value) => value + 1);
     return {
@@ -44,6 +66,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
         };
       },
       changed: bump,
+      showCurrent: () => setShowRequest((value) => value + 1),
     };
   }, []);
   const [target, setTarget] = useState<FindTarget | null>(null);
@@ -51,7 +74,7 @@ export function FindProvider({ children }: { children: ReactNode }) {
     <FindRegistryContext.Provider value={registry}>
       <FindTargetContext.Provider value={target}>
         {children}
-        <FindController surfaces={surfaces} version={version} setTarget={setTarget} />
+        <FindController surfaces={surfaces} version={version} showRequest={showRequest} setTarget={setTarget} />
       </FindTargetContext.Provider>
     </FindRegistryContext.Provider>
   );
@@ -60,10 +83,12 @@ export function FindProvider({ children }: { children: ReactNode }) {
 function FindController({
   surfaces,
   version,
+  showRequest,
   setTarget,
 }: {
-  surfaces: RefObject<Map<symbol, () => FindSurface>>;
+  surfaces: RefObject<Map<symbol, () => FindSurface | null>>;
   version: number;
+  showRequest: number;
   setTarget: (target: FindTarget | null) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -76,11 +101,18 @@ function FindController({
   });
   const inputRef = useRef<HTMLInputElement>(null);
   const currentRange = useRef<Range | null>(null);
+  /** The match whose element carries OPEN, once its reveal reached it. */
+  const openMatch = useRef<Match | null>(null);
+  /** Where focus was before the bar took it; it goes back there when the bar closes. */
+  const returnFocus = useRef<HTMLElement | null>(null);
   const seq = useRef(0);
   const folded = normalizeQuery(query);
 
   const listSurfaces = useCallback(
-    () => [...surfaces.current.values()].map((get) => get()).sort((a, b) => a.order - b.order),
+    () =>
+      [...surfaces.current.values()]
+        .flatMap((get) => get() ?? [])
+        .sort((a, b) => a.order - b.order),
     [surfaces],
   );
 
@@ -106,7 +138,7 @@ function FindController({
         }));
       }
       return surface.segments().flatMap((segment) =>
-        occurrences(foldText(segment.text), folded).map((_, occurrence) => ({
+        occurrences(foldedText(segment), folded).map((_, occurrence) => ({
           surface: surface.id,
           key: segment.key,
           occurrence,
@@ -162,6 +194,9 @@ function FindController({
   const currentRef = useRef<Match | null>(null);
 
   const paint = useCallback(() => {
+    // A virtual row that remounted rendered its text clamped again.
+    const opened = openMatch.current;
+    if (opened != null) elementOf(opened)?.setAttribute(OPEN, "");
     const highlights = typeof CSS === "undefined" ? undefined : CSS.highlights;
     if (highlights == null) return;
     if (!open || folded.length === 0) {
@@ -179,9 +214,11 @@ function FindController({
         .flatMap((element) => renderedRanges(element, folded));
     });
     highlights.set("find-match", new Highlight(...ranges));
-    // A re-render may have replaced the current match's text nodes: find it again where it is.
+    // A re-render may have replaced the current match's text nodes, and a range over removed nodes
+    // collapses onto what is left: find it again where it is.
     const match = currentRef.current;
-    if (currentRange.current?.startContainer.isConnected !== true && match != null) {
+    const stale = currentRange.current;
+    if (match != null && (stale == null || stale.collapsed || !stale.startContainer.isConnected)) {
       const element = elementOf(match);
       const again = element == null ? [] : renderedRanges(element, folded);
       currentRange.current = again[Math.min(match.occurrence, again.length - 1)] ?? null;
@@ -197,46 +234,65 @@ function FindController({
     currentRef.current = current;
   });
 
-  // Reveal the current match: its row scrolls in and its disclosures open (useFindReveal), then its
-  // element shows the match unclamped and centred.
+  // Reveal the current match: its row scrolls in and its disclosures open (useFindReveal); once they
+  // are done, its element shows the match unclamped and the match itself is scrolled to the middle.
   useEffect(() => {
-    const match = currentRef.current;
+    // Closing clears the matches a render later: nothing is revealed after the bar is gone.
+    const match = open ? currentRef.current : null;
     currentRange.current = null;
     if (match == null) {
       setTarget(null);
       return;
     }
     seq.current += 1;
-    setTarget({ key: match.key, path: match.path, seq: seq.current });
+    const holds = new Set<symbol>();
+    setTarget({
+      key: match.key,
+      path: match.path,
+      seq: seq.current,
+      hold: () => {
+        const token = Symbol("find-hold");
+        holds.add(token);
+        return () => {
+          holds.delete(token);
+        };
+      },
+    });
+    const deadline = performance.now() + REVEAL_MS;
     let frame = 0;
-    let frames = 0;
-    let unclamped: Element | null = null;
+    let first = true;
     const settle = () => {
-      const element = elementOf(match);
+      const late = performance.now() > deadline;
+      // The first frame lets the reveals run and take their holds.
+      const element = !first && (holds.size === 0 || late) ? elementOf(match) : null;
+      first = false;
       if (element == null) {
-        if (++frames < REVEAL_FRAMES) frame = requestAnimationFrame(settle);
+        if (!late) frame = requestAnimationFrame(settle);
         return;
       }
       if (match.key !== RENDERED) {
-        element.setAttribute("data-find-open", "");
-        unclamped = element;
+        openMatch.current = match;
+        element.setAttribute(OPEN, "");
       }
       // One frame for the unclamped layout before measuring where the match is.
       frame = requestAnimationFrame(() => {
-        const ranges = renderedRanges(element, folded);
+        const shown = elementOf(match) ?? element;
+        const ranges = renderedRanges(shown, folded);
         const range = ranges[Math.min(match.occurrence, ranges.length - 1)] ?? null;
         currentRange.current = range;
-        range?.startContainer.parentElement?.scrollIntoView?.({ block: "center", inline: "nearest" });
+        if (range != null) scrollRangeIntoView(range);
         paint();
       });
     };
     frame = requestAnimationFrame(settle);
     return () => {
       cancelAnimationFrame(frame);
-      unclamped?.removeAttribute("data-find-open");
+      openMatch.current = null;
+      for (const element of document.querySelectorAll(`[${OPEN}]`)) element.removeAttribute(OPEN);
     };
-    // currentId names the match; `folded` is part of what it points at.
-  }, [currentId, elementOf, folded, paint, setTarget]);
+    // currentId names the match, and `folded` is part of what it points at; showRequest asks for the
+    // same match again.
+  }, [currentId, elementOf, folded, open, paint, setTarget, showRequest]);
 
   useEffect(() => {
     paint();
@@ -245,7 +301,15 @@ function FindController({
   const close = useCallback(() => {
     setOpen(false);
     setTarget(null);
+    const back = returnFocus.current;
+    returnFocus.current = null;
+    if (back?.isConnected === true) back.focus({ preventScroll: true });
   }, [setTarget]);
+
+  // A page with nothing to search (another route) leaves ⌘F to the browser, and the bar goes with it.
+  useEffect(() => {
+    if (open && surfaces.current.size === 0) close();
+  }, [close, open, surfaces, version]);
 
   const step = useCallback((delta: number) => {
     setFound((previous) => {
@@ -259,13 +323,23 @@ function FindController({
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
       if (mod && !event.altKey && !event.shiftKey && key === "f") {
-        // Nothing registered here, or pressed again in the bar: the browser's own find.
+        // Nothing registered here: the browser's own find.
         if (surfaces.current.size === 0) return;
-        if (open && document.activeElement === inputRef.current) {
-          close();
+        const input = inputRef.current;
+        if (open && input != null && document.activeElement === input) {
+          // Pressed again in the bar: the browser's own find. The desktop app has none; the bar stays.
+          if (!isDesktopApp()) {
+            close();
+            return;
+          }
+          event.preventDefault();
+          input.select();
           return;
         }
         event.preventDefault();
+        const active = document.activeElement;
+        const inBar = input?.closest('[role="search"]')?.contains(active) === true;
+        if (active instanceof HTMLElement && active !== document.body && !inBar) returnFocus.current = active;
         setOpen(true);
         requestAnimationFrame(() => inputRef.current?.select());
         return;
@@ -284,14 +358,16 @@ function FindController({
   }, [open, paint]);
 
   if (!open) return null;
+  // Until matching has caught up with what was typed, no count rather than a stale "no results".
+  const settled = found.query === folded;
   return (
     <FindBar
       inputRef={inputRef}
       query={query}
       onQueryChange={setQuery}
-      current={found.matches.length === 0 ? 0 : found.index + 1}
-      total={found.matches.length}
-      searching={folded.length > 0}
+      current={settled && found.matches.length > 0 ? found.index + 1 : 0}
+      total={settled ? found.matches.length : 0}
+      searching={settled && folded.length > 0}
       onStep={step}
       onClose={close}
       layoutKey={version}
