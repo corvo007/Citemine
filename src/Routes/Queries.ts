@@ -33,6 +33,7 @@ import {
 } from "@/Lib/Pipeline/TaskRegistry";
 import { mcpSearchOnlineSchema, mcpSearchLibrarySchema } from "@/Types/MCP";
 import { searchOnly, cacheCandidates } from "@/Services/Library/Operations";
+import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { capPerWork } from "@/Services/Query/CandidateFusion";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
@@ -470,8 +471,10 @@ queriesRoute.post(
       onDegradation: (notice) => degradations.push(notice.message),
     });
     const cached = cacheCandidates(papers);
+    const inCorpus = findCorpusMatches(papers);
     const candidates = [...cached.entries()].map(([candidateId, p]) => ({
       candidateId,
+      inCorpus: inCorpus.get(p) ?? null,
       doi: p.doi,
       s2Id: p.s2Id,
       pmid: p.pmid ?? null,

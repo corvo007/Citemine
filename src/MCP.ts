@@ -758,6 +758,7 @@ server.prompt(
 
 interface PaperEntry {
   candidateId?: string;
+  inCorpus?: { paperId: string; fullText: boolean } | null;
   doi?: string | null;
   s2Id?: string | null;
   title: string;
@@ -802,11 +803,23 @@ function formatCandidates(candidates: PaperEntry[]): string {
     const ids = [c.doi != null ? `DOI:${c.doi}` : null, c.s2Id != null ? `S2:${c.s2Id}` : null]
       .filter(Boolean)
       .join(" ");
-    const line = `[${c.candidateId ?? i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}`;
+    const line = `[${c.candidateId ?? i + 1}] ${c.title} | ${c.journal ?? "?"} ${c.quartile ?? ""} | ${c.year ?? "?"} | ${c.citationCount ?? 0} cit | ${ids}${flagStr}${corpusNote(c)}`;
     if (c.abstract != null && c.abstract.length > 0) return `${line}\n  ${c.abstract}`;
     return line;
   });
-  return `${candidates.length} candidates found. Use ingest_papers with candidateIds to add papers to library.\n\n${lines.join("\n\n")}`;
+  return `${candidates.length} candidates found. Use ingest_papers with candidateIds to add papers to library.${corpusLegend(candidates)}\n\n${lines.join("\n\n")}`;
+}
+
+/** Marks a candidate already in CiteMine with the paperId that read_paper, add_to_library and the rest take. */
+function corpusNote(p: PaperEntry): string {
+  if (p.inCorpus == null) return "";
+  return ` | in CiteMine: ${p.inCorpus.paperId} (${p.inCorpus.fullText ? "full text" : "abstract only"})`;
+}
+
+function corpusLegend(papers: PaperEntry[]): string {
+  return papers.some((p) => p.inCorpus != null)
+    ? ' Candidates marked "in CiteMine" are already in the corpus: ingest_papers adds them to a library without downloading again (abstract-only ones get another full-text attempt).'
+    : "";
 }
 
 function formatRefList(papers: PaperEntry[], direction: string): string {
@@ -815,9 +828,9 @@ function formatRefList(papers: PaperEntry[], direction: string): string {
     const ids = [p.doi != null ? `DOI:${p.doi}` : null, p.s2Id != null ? `S2:${p.s2Id}` : null]
       .filter(Boolean)
       .join(" ");
-    return `[${p.candidateId ?? i + 1}] ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.citationCount ?? 0} cit | ${ids}`;
+    return `[${p.candidateId ?? i + 1}] ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.citationCount ?? 0} cit | ${ids}${corpusNote(p)}`;
   });
-  return `${label} (${papers.length}):\n\n${lines.join("\n")}`;
+  return `${label} (${papers.length}):${corpusLegend(papers)}\n\n${lines.join("\n")}`;
 }
 
 function formatEvidence(results: RetrieveResult[]): string {

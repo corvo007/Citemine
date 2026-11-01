@@ -16,6 +16,7 @@ import {
   getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
 import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } from "@/Services/Library/Operations";
+import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
@@ -131,8 +132,10 @@ papersRoute.get(
         ? await getPaperReferences(paperId, limit, c.req.raw.signal)
         : await getPaperCitations(paperId, limit, c.req.raw.signal);
     const cached = cacheCandidates(norms);
+    const inCorpus = findCorpusMatches(norms);
     const papers = [...cached.entries()].map(([candidateId, norm]) => ({
       candidateId,
+      inCorpus: inCorpus.get(norm) ?? null,
       doi: norm.doi,
       s2Id: norm.s2Id,
       title: norm.title,
@@ -175,8 +178,10 @@ papersRoute.get(
     const recs = await getS2Recommendations([s2Id], [], limit, apiKey);
     const norms = recs.map((p) => normalizeS2Paper(p));
     const cached = cacheCandidates(norms);
+    const inCorpus = findCorpusMatches(norms);
     const papers = [...cached.entries()].map(([candidateId, norm]) => ({
       candidateId,
+      inCorpus: inCorpus.get(norm) ?? null,
       doi: norm.doi,
       s2Id: norm.s2Id,
       title: norm.title,

@@ -150,8 +150,16 @@ export interface PaperReadResponse {
   chunks: PaperChunk[];
 }
 
+/** A candidate already in CiteMine: the work ingest_papers would add to a library. */
+export interface CorpusMatch {
+  paperId: string;
+  fullText: boolean;
+}
+
 export interface RelatedPaper {
   candidateId: string;
+  /** Set when the paper is already in CiteMine. */
+  inCorpus: CorpusMatch | null;
   doi?: string | null;
   s2Id?: string | null;
   title: string;

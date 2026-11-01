@@ -197,6 +197,7 @@ export const DEMO_PAPERS: PaperMetadata[] = [
 export const DEMO_RELATED: RelatedPaper[] = [
   {
     candidateId: "cand-demo-1",
+    inCorpus: null,
     doi: "10.1000/related-1",
     s2Id: "S2-DEMO-1",
     title: "Resistance mechanisms after targeted kinase inhibition in B-cell malignancies",
