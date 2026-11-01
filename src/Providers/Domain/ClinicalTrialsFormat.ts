@@ -2,6 +2,7 @@ import type {
   ClinicalTrialSummary,
   ClinicalTrialDetail,
   TrialOutcomeResult,
+  TrialAdverseEvents,
   GetTrialBody,
   TrialSearchPage,
 } from "@/Types/Domain";
@@ -28,30 +29,21 @@ const MAX_LINKED_PUBLICATIONS = 12; // CT.gov-linked reports shown to the agent
 const MAX_PUBLICATION_CITATION = 320;
 const MAX_DETAIL_CHARS = 7900; // final guard against external records growing across several bounded fields
 
-/** Results modules a reader of section=results looks for, placed ahead of participant flow and baseline. */
-const LEADING_RESULTS_MODULES = ["outcomeMeasuresModule", "adverseEventsModule"];
-
-/** The registry's results modules with outcome measures and adverse events first; the rest keep their order. */
-function resultsModulesFirst(results: unknown): unknown {
-  if (results == null || typeof results !== "object" || Array.isArray(results)) return results;
-  const rank = (key: string) => {
-    const index = LEADING_RESULTS_MODULES.indexOf(key);
-    return index < 0 ? LEADING_RESULTS_MODULES.length : index;
-  };
-  return Object.fromEntries(Object.entries(results).sort(([a], [b]) => rank(a) - rank(b)));
-}
-
 function trialSectionContent(t: ClinicalTrialDetail, section: NonNullable<GetTrialBody["section"]>): string {
   if (section === "raw")
     return t.rawRecord == null
       ? "This historical snapshot has no raw payload. Use section=all for all preserved fields; raw data was not fetched during restore."
       : JSON.stringify(t.rawRecord, null, 2);
+  // Posted results read as the summary writes them, complete: every measure, slice and event.
+  if (section === "results") return formatPostedResults(t);
+  if (section === "adverse_events")
+    return t.adverseEvents != null
+      ? formatAdverseEvents(t.adverseEvents).join("\n")
+      : "No adverse events are posted for this trial.";
   const raw = t.rawRecord;
   if (raw != null && typeof raw === "object" && !Array.isArray(raw)) {
     const protocol = raw["protocolSection"];
-    const results = raw["resultsSection"];
     if (section === "protocol") return JSON.stringify(protocol ?? null, null, 2);
-    if (section === "results") return JSON.stringify(resultsModulesFirst(results ?? null), null, 2);
     if (section === "eligibility" || section === "publications") {
       if (protocol != null && typeof protocol === "object" && !Array.isArray(protocol))
         return JSON.stringify(
@@ -60,12 +52,8 @@ function trialSectionContent(t: ClinicalTrialDetail, section: NonNullable<GetTri
           2,
         );
     }
-    if (section === "adverse_events" && results != null && typeof results === "object" && !Array.isArray(results))
-      return JSON.stringify(results["adverseEventsModule"] ?? null, null, 2);
   }
   if (section === "eligibility") return t.eligibilityCriteria ?? "No eligibility criteria in snapshot.";
-  if (section === "results") return JSON.stringify(t.outcomeResults, null, 2);
-  if (section === "adverse_events") return JSON.stringify(t.adverseEvents, null, 2);
   if (section === "publications") return JSON.stringify(t.linkedPublications ?? [], null, 2);
   return JSON.stringify(t, null, 2);
 }
@@ -128,19 +116,48 @@ export function formatTrialList(trials: ClinicalTrialSummary[], page?: TrialSear
   );
 }
 
-function formatOutcomeResult(o: TrialOutcomeResult): string {
+/** A registry code as words: GEOMETRIC_MEAN → geometric mean; "Standard Deviation" → standard deviation. */
+function registryWords(value: string): string {
+  return value.replace(/_/gu, " ").toLowerCase();
+}
+
+/** A measured value with its dispersion: "78400 (24)", "12.1 (10.2 to 14.0)". */
+function measuredValue(v: TrialOutcomeResult["series"][number]["values"][number]): string {
+  const value = v.value ?? "n/a";
+  if (v.lowerLimit != null || v.upperLimit != null)
+    return `${value} (${v.lowerLimit ?? "?"} to ${v.upperLimit ?? "?"})`;
+  return v.spread != null ? `${value} (${v.spread})` : value;
+}
+
+/**
+ * One posted measure: what it reports, then each timepoint/subgroup's value per group with its
+ * dispersion, then the statistical analyses with the groups they compare. The summary caps the slices
+ * shown and leaves out the participants analysed; the results section gives everything.
+ */
+function formatOutcomeResult(o: TrialOutcomeResult, view: "summary" | "complete"): string {
   const groupTitle = new Map(o.groups.map((g) => [g.id, g.title]));
+  const group = (id: string) => groupTitle.get(id) ?? id;
   const head = `${o.type} — ${o.title}${o.unitOfMeasure != null ? ` (${o.unitOfMeasure})` : ""}${o.timeFrame != null ? ` [${o.timeFrame}]` : ""}`;
+  const reported = [o.paramType, o.dispersionType].map((x) => (x != null ? registryWords(x) : null));
+  const reportedLine =
+    reported[0] != null || reported[1] != null
+      ? `  ${reported[0] ?? "value"}${reported[1] != null && reported[1] !== "not applicable" ? ` (${reported[1]})` : ""}`
+      : null;
+  const participants = o.participants ?? [];
+  const participantsLine =
+    view === "complete" && participants.length > 0
+      ? `  participants analysed: ${participants.map((p) => `${group(p.groupId)} ${p.value}`).join(" | ")}`
+      : null;
   const withValues = o.series.filter((s) => s.values.length > 0);
-  const shownSeries = withValues.slice(0, MAX_OUTCOME_SERIES);
+  const shownSeries = view === "summary" ? withValues.slice(0, MAX_OUTCOME_SERIES) : withValues;
   const measured = shownSeries.map((s) => {
     const label = [s.classTitle, s.categoryTitle].filter((x): x is string => x != null).join(" / ");
-    const values = s.values.map((v) => `${groupTitle.get(v.groupId) ?? v.groupId}: ${v.value ?? "n/a"}`).join(" | ");
+    const values = s.values.map((v) => `${group(v.groupId)}: ${measuredValue(v)}`).join(" | ");
     return `  ${label.length > 0 ? `${label} → ` : ""}${values}`;
   });
   if (withValues.length > shownSeries.length) {
     measured.push(
-      `  …(+${withValues.length - shownSeries.length} more timepoints/subgroups — see URL for the full table)`,
+      `  …(+${withValues.length - shownSeries.length} more timepoints/subgroups — section=results has the full table)`,
     );
   }
   const stats = o.analyses
@@ -153,10 +170,70 @@ function formatOutcomeResult(o: TrialOutcomeResult): string {
           ? `${a.ciPercent != null ? a.ciPercent + "% " : ""}CI [${a.ciLower}, ${a.ciUpper}]`
           : null,
       ].filter((p): p is string => p != null);
-      return parts.length > 0 ? `  analysis: ${parts.join(", ")}` : null;
+      const compared = a.groupIds.length > 0 ? ` (${a.groupIds.map(group).join(" vs ")})` : "";
+      return parts.length > 0 ? `  analysis${compared}: ${parts.join(", ")}` : null;
     })
     .filter((s): s is string => s != null);
-  return [head, ...measured, ...stats].filter((l): l is string => l != null).join("\n");
+  return [head, reportedLine, participantsLine, ...measured, ...stats].filter((l): l is string => l != null).join("\n");
+}
+
+/**
+ * Adverse events: each group's serious and other totals, then events as affected/at risk per group in
+ * the groups' order. The summary lists the first serious events only; the complete view every serious
+ * and other event.
+ */
+function formatAdverseEvents(ae: TrialAdverseEvents, maxSerious?: number): string[] {
+  const order = ae.groups.map((g) => g.id);
+  const counts = (e: TrialAdverseEvents["seriousEvents"][number]) =>
+    order
+      .map((id) => e.byGroup.find((b) => b.groupId === id))
+      .map((b) => `${b?.numAffected ?? 0}/${b?.numAtRisk ?? "?"}`)
+      .join(", ");
+  const eventLine = (e: TrialAdverseEvents["seriousEvents"][number]) =>
+    `  · ${e.term}${e.organSystem != null ? ` (${e.organSystem})` : ""}: ${counts(e)}`;
+  const lines = [
+    maxSerious != null
+      ? `Adverse events (serious, reporting threshold ${ae.frequencyThreshold ?? "?"}%):`
+      : `Adverse events${ae.timeFrame != null ? ` [${ae.timeFrame}]` : ""} — affected/at risk per group, in this order:`,
+    ...ae.groups.map(
+      (g) =>
+        `  ${g.title}: serious ${g.seriousAffected ?? "?"}/${g.seriousAtRisk ?? "?"}, other ${g.otherAffected ?? "?"}/${g.otherAtRisk ?? "?"}`,
+    ),
+  ];
+  const shownSerious = maxSerious != null ? ae.seriousEvents.slice(0, maxSerious) : ae.seriousEvents;
+  if (maxSerious == null) lines.push(`Serious events (${ae.seriousEvents.length}):`);
+  lines.push(...shownSerious.map(eventLine));
+  if (ae.seriousEvents.length > shownSerious.length) {
+    lines.push(`  · …(+${ae.seriousEvents.length - shownSerious.length} more serious events)`);
+  }
+  if (maxSerious == null) {
+    const other = ae.otherEvents ?? [];
+    lines.push(`Other events posted at ${ae.frequencyThreshold ?? "?"}% or more in a group (${other.length}):`);
+    lines.push(...other.map(eventLine));
+  }
+  return lines;
+}
+
+/** Every posted outcome measure, baseline characteristic and adverse event, as text (section=results). */
+function formatPostedResults(t: ClinicalTrialDetail): string {
+  if (t.outcomeResults.length === 0 && t.adverseEvents == null)
+    return t.hasResults
+      ? "The registry marks results as posted, but this record holds no outcome measures or adverse events."
+      : "No results are posted for this trial.";
+  const baseline = t.baselineCharacteristics ?? [];
+  const lines = [
+    `Outcome measures (${t.outcomeResults.length}):`,
+    ...t.outcomeResults.map((o) => formatOutcomeResult(o, "complete")),
+  ];
+  if (baseline.length > 0)
+    lines.push(
+      "",
+      `Baseline characteristics (${baseline.length}):`,
+      ...baseline.map((o) => formatOutcomeResult(o, "complete")),
+    );
+  if (t.adverseEvents != null) lines.push("", ...formatAdverseEvents(t.adverseEvents));
+  lines.push("", "Participant flow and the registry's limitations note are in section=raw.");
+  return lines.join("\n");
 }
 
 /** Full detail block: protocol + eligibility + declared outcomes + posted results, all bounded. */
@@ -228,33 +305,15 @@ export function formatTrialDetail(
   if (t.outcomeResults.length > 0) {
     const shown = t.outcomeResults.slice(0, MAX_OUTCOME_RESULTS);
     lines.push(`\nPosted results (${t.outcomeResults.length} outcome measure(s)):`);
-    for (const o of shown) lines.push(formatOutcomeResult(o));
+    for (const o of shown) lines.push(formatOutcomeResult(o, "summary"));
     if (t.outcomeResults.length > shown.length) {
-      lines.push(
-        `…(+${t.outcomeResults.length - shown.length} more outcome measures — use the URL for the full results table)`,
-      );
+      lines.push(`…(+${t.outcomeResults.length - shown.length} more outcome measures — section=results has them all)`);
     }
   } else if (!t.hasResults) {
     lines.push("\nPosted results: none.");
   }
 
-  if (t.adverseEvents != null) {
-    const ae = t.adverseEvents;
-    lines.push(`\nAdverse events (serious, reporting threshold ${ae.frequencyThreshold ?? "?"}%):`);
-    for (const g of ae.groups) {
-      lines.push(
-        `  ${g.title}: serious ${g.seriousAffected ?? "?"}/${g.seriousAtRisk ?? "?"}, other ${g.otherAffected ?? "?"}/${g.otherAtRisk ?? "?"}`,
-      );
-    }
-    const shownAe = ae.seriousEvents.slice(0, MAX_SERIOUS_AES);
-    for (const e of shownAe) {
-      const byGroup = e.byGroup.map((b) => `${b.numAffected ?? 0}/${b.numAtRisk ?? "?"}`).join(", ");
-      lines.push(`  · ${e.term}${e.organSystem != null ? ` (${e.organSystem})` : ""}: ${byGroup}`);
-    }
-    if (ae.seriousEvents.length > shownAe.length) {
-      lines.push(`  · …(+${ae.seriousEvents.length - shownAe.length} more serious events)`);
-    }
-  }
+  if (t.adverseEvents != null) lines.push("", ...formatAdverseEvents(t.adverseEvents, MAX_SERIOUS_AES));
 
   const linkedPublications = t.linkedPublications ?? [];
   if (linkedPublications.length > 0) {

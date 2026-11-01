@@ -42,13 +42,26 @@ const rawOutcomeSpecSchema = z.object({
   timeFrame: z.string().optional(),
 });
 
-const rawOutcomeMeasureSchema = z.object({
+const rawGroupsSchema = z.array(z.object({ id: z.string().optional(), title: z.string().optional() })).optional();
+const rawDenomsSchema = z
+  .array(
+    z.object({
+      units: z.string().optional(),
+      counts: z.array(z.object({ groupId: z.string().optional(), value: z.string().optional() })).optional(),
+    }),
+  )
+  .optional();
+
+/** A posted measure: an outcome measure, or a baseline characteristic (whose groups are the module's). */
+const rawMeasureSchema = z.object({
   type: z.string().optional(),
   title: z.string().optional(),
   unitOfMeasure: z.string().optional(),
   paramType: z.string().optional(),
+  dispersionType: z.string().optional(),
   timeFrame: z.string().optional(),
-  groups: z.array(z.object({ id: z.string().optional(), title: z.string().optional() })).optional(),
+  groups: rawGroupsSchema,
+  denoms: rawDenomsSchema,
   classes: z
     .array(
       z.object({
@@ -58,7 +71,15 @@ const rawOutcomeMeasureSchema = z.object({
             z.object({
               title: z.string().optional(),
               measurements: z
-                .array(z.object({ groupId: z.string().optional(), value: z.string().optional() }))
+                .array(
+                  z.object({
+                    groupId: z.string().optional(),
+                    value: z.string().optional(),
+                    spread: z.string().optional(),
+                    lowerLimit: z.string().optional(),
+                    upperLimit: z.string().optional(),
+                  }),
+                )
                 .optional(),
             }),
           )
@@ -82,8 +103,23 @@ const rawOutcomeMeasureSchema = z.object({
     .optional(),
 });
 
+const rawAdverseEventSchema = z.object({
+  term: z.string().optional(),
+  organSystem: z.string().optional(),
+  stats: z
+    .array(
+      z.object({
+        groupId: z.string().optional(),
+        numAffected: z.number().optional(),
+        numAtRisk: z.number().optional(),
+      }),
+    )
+    .optional(),
+});
+
 const rawAdverseEventsSchema = z.object({
   frequencyThreshold: z.string().optional(),
+  timeFrame: z.string().optional(),
   eventGroups: z
     .array(
       z.object({
@@ -96,23 +132,8 @@ const rawAdverseEventsSchema = z.object({
       }),
     )
     .optional(),
-  seriousEvents: z
-    .array(
-      z.object({
-        term: z.string().optional(),
-        organSystem: z.string().optional(),
-        stats: z
-          .array(
-            z.object({
-              groupId: z.string().optional(),
-              numAffected: z.number().optional(),
-              numAtRisk: z.number().optional(),
-            }),
-          )
-          .optional(),
-      }),
-    )
-    .optional(),
+  seriousEvents: z.array(rawAdverseEventSchema).optional(),
+  otherEvents: z.array(rawAdverseEventSchema).optional(),
 });
 
 const rawReferenceSchema = z.object({
@@ -191,7 +212,10 @@ const rawStudySchema = z.object({
     .optional(),
   resultsSection: z
     .object({
-      outcomeMeasuresModule: z.object({ outcomeMeasures: z.array(rawOutcomeMeasureSchema).optional() }).optional(),
+      outcomeMeasuresModule: z.object({ outcomeMeasures: z.array(rawMeasureSchema).optional() }).optional(),
+      baselineCharacteristicsModule: z
+        .object({ groups: rawGroupsSchema, denoms: rawDenomsSchema, measures: z.array(rawMeasureSchema).optional() })
+        .optional(),
       adverseEventsModule: rawAdverseEventsSchema.optional(),
     })
     .optional(),
@@ -308,54 +332,73 @@ export function normalizeSummary(s: RawStudy): ClinicalTrialSummary {
   return clinicalTrialSummarySchema.parse(normalizeSummaryFields(s));
 }
 
-function normalizeOutcomeResult(m: NonNullable<RawStudy["resultsSection"]>): TrialOutcomeResult[] {
-  const measures = m.outcomeMeasuresModule?.outcomeMeasures ?? [];
-  return measures.map((om) => {
-    return {
-      type: om.type ?? "OTHER",
-      title: om.title ?? "",
-      unitOfMeasure: om.unitOfMeasure ?? null,
-      paramType: om.paramType ?? null,
-      timeFrame: om.timeFrame ?? null,
-      groups: (om.groups ?? []).map((g) => ({ id: g.id ?? "", title: g.title ?? "" })),
-      // Preserve every class/category slice (timepoint/subgroup) with its titles — never flatten to one,
-      // which would mislabel a partial value (e.g. baseline or one response category) as the whole outcome.
-      series: (om.classes ?? []).flatMap((cls) =>
-        (cls.categories ?? []).map((cat) => ({
-          classTitle: cls.title ?? null,
-          categoryTitle: cat.title ?? null,
-          values: (cat.measurements ?? []).map((x) => ({ groupId: x.groupId ?? "", value: x.value ?? null })),
+type RawMeasure = z.infer<typeof rawMeasureSchema>;
+type RawGroups = z.infer<typeof rawGroupsSchema>;
+
+/** One posted measure. A baseline characteristic takes its module's groups and participant counts. */
+function normalizeMeasure(
+  m: RawMeasure,
+  fallback: { type: string; groups?: RawGroups; denoms?: RawMeasure["denoms"] },
+): TrialOutcomeResult {
+  const participants = (m.denoms ?? fallback.denoms ?? []).find((d) => /participant/iu.test(d.units ?? ""));
+  return {
+    type: m.type ?? fallback.type,
+    title: m.title ?? "",
+    unitOfMeasure: m.unitOfMeasure ?? null,
+    paramType: m.paramType ?? null,
+    dispersionType: m.dispersionType ?? null,
+    timeFrame: m.timeFrame ?? null,
+    groups: (m.groups ?? fallback.groups ?? []).map((g) => ({ id: g.id ?? "", title: g.title ?? "" })),
+    participants: (participants?.counts ?? []).map((c) => ({ groupId: c.groupId ?? "", value: c.value ?? "?" })),
+    // Preserve every class/category slice (timepoint/subgroup) with its titles — never flatten to one,
+    // which would mislabel a partial value (e.g. baseline or one response category) as the whole outcome.
+    series: (m.classes ?? []).flatMap((cls) =>
+      (cls.categories ?? []).map((cat) => ({
+        classTitle: cls.title ?? null,
+        categoryTitle: cat.title ?? null,
+        values: (cat.measurements ?? []).map((x) => ({
+          groupId: x.groupId ?? "",
+          value: x.value ?? null,
+          spread: x.spread ?? null,
+          lowerLimit: x.lowerLimit ?? null,
+          upperLimit: x.upperLimit ?? null,
         })),
-      ),
-      analyses: (om.analyses ?? []).map((a) => ({
-        groupIds: a.groupIds ?? [],
-        pValue: a.pValue ?? null,
-        statisticalMethod: a.statisticalMethod ?? null,
-        paramType: a.paramType ?? null,
-        paramValue: a.paramValue ?? null,
-        ciLower: a.ciLowerLimit ?? null,
-        ciUpper: a.ciUpperLimit ?? null,
-        ciPercent: a.ciPctValue ?? null,
       })),
-    };
-  });
+    ),
+    analyses: (m.analyses ?? []).map((a) => ({
+      groupIds: a.groupIds ?? [],
+      pValue: a.pValue ?? null,
+      statisticalMethod: a.statisticalMethod ?? null,
+      paramType: a.paramType ?? null,
+      paramValue: a.paramValue ?? null,
+      ciLower: a.ciLowerLimit ?? null,
+      ciUpper: a.ciUpperLimit ?? null,
+      ciPercent: a.ciPctValue ?? null,
+    })),
+  };
 }
 
 function normalizeAdverseEvents(
   ae: NonNullable<NonNullable<RawStudy["resultsSection"]>["adverseEventsModule"]>,
 ): TrialAdverseEvents {
-  const serious = (ae.seriousEvents ?? []).map((e) => ({
-    term: e.term ?? "",
-    organSystem: e.organSystem ?? null,
-    byGroup: (e.stats ?? []).map((s) => ({
-      groupId: s.groupId ?? "",
-      numAffected: s.numAffected ?? null,
-      numAtRisk: s.numAtRisk ?? null,
-    })),
-  }));
-  const maxAffected = (e: (typeof serious)[number]): number => Math.max(0, ...e.byGroup.map((g) => g.numAffected ?? 0));
+  // Most-affected first, so a capped list keeps the frequent events.
+  const events = (raw: z.infer<typeof rawAdverseEventSchema>[] | undefined) =>
+    (raw ?? [])
+      .map((e) => ({
+        term: e.term ?? "",
+        organSystem: e.organSystem ?? null,
+        byGroup: (e.stats ?? []).map((s) => ({
+          groupId: s.groupId ?? "",
+          numAffected: s.numAffected ?? null,
+          numAtRisk: s.numAtRisk ?? null,
+        })),
+      }))
+      .map((e) => ({ e, most: Math.max(0, ...e.byGroup.map((g) => g.numAffected ?? 0)) }))
+      .sort((a, b) => b.most - a.most)
+      .map(({ e }) => e);
   return {
     frequencyThreshold: ae.frequencyThreshold ?? null,
+    timeFrame: ae.timeFrame ?? null,
     groups: (ae.eventGroups ?? []).map((g) => ({
       id: g.id ?? "",
       title: g.title ?? "",
@@ -364,7 +407,8 @@ function normalizeAdverseEvents(
       otherAffected: g.otherNumAffected ?? null,
       otherAtRisk: g.otherNumAtRisk ?? null,
     })),
-    seriousEvents: serious.sort((a, b) => maxAffected(b) - maxAffected(a)),
+    seriousEvents: events(ae.seriousEvents),
+    otherEvents: events(ae.otherEvents),
   };
 }
 
@@ -394,7 +438,16 @@ export function normalizeDetail(s: RawStudy): ClinicalTrialDetail {
       description: o.description ?? null,
       timeFrame: o.timeFrame ?? null,
     })),
-    outcomeResults: results != null ? normalizeOutcomeResult(results) : [],
+    outcomeResults: (results?.outcomeMeasuresModule?.outcomeMeasures ?? []).map((m) =>
+      normalizeMeasure(m, { type: "OTHER" }),
+    ),
+    baselineCharacteristics: (results?.baselineCharacteristicsModule?.measures ?? []).map((m) =>
+      normalizeMeasure(m, {
+        type: "BASELINE",
+        groups: results?.baselineCharacteristicsModule?.groups,
+        denoms: results?.baselineCharacteristicsModule?.denoms,
+      }),
+    ),
     adverseEvents: results?.adverseEventsModule != null ? normalizeAdverseEvents(results.adverseEventsModule) : null,
     linkedPublications: normalizeLinkedPublications(s),
   };

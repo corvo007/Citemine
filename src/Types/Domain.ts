@@ -72,7 +72,16 @@ export const trialMeasurementSeriesSchema = z.object({
   classTitle: z.string().nullable(),
   /** Category title (e.g. a subgroup or response level like "Complete Response"), null if none */
   categoryTitle: z.string().nullable(),
-  values: z.array(z.object({ groupId: z.string(), value: z.string().nullable() })),
+  values: z.array(
+    z.object({
+      groupId: z.string(),
+      value: z.string().nullable(),
+      /** The dispersion (outcome's dispersionType) as one number (SD, SE, CV) or as limits (CI, range) */
+      spread: z.string().nullable().optional(),
+      lowerLimit: z.string().nullable().optional(),
+      upperLimit: z.string().nullable().optional(),
+    }),
+  ),
 });
 export type TrialMeasurementSeries = z.infer<typeof trialMeasurementSeriesSchema>;
 
@@ -82,8 +91,12 @@ export const trialOutcomeResultSchema = z.object({
   title: z.string(),
   unitOfMeasure: z.string().nullable(),
   paramType: z.string().nullable(),
+  /** What each value's spread or limits are, e.g. "Standard Deviation", "95% Confidence Interval" */
+  dispersionType: z.string().nullable().optional(),
   timeFrame: z.string().nullable(),
   groups: z.array(trialGroupSchema),
+  /** Participants analysed per group (the measure's overall count) */
+  participants: z.array(z.object({ groupId: z.string(), value: z.string() })).optional(),
   /** All reported class/category slices (timepoints/subgroups). A simple outcome has one with null titles.
    *  Never flattened to a single slice — a partial slice mislabeled as the whole outcome is a citation defect. */
   series: z.array(trialMeasurementSeriesSchema),
@@ -102,20 +115,24 @@ export const trialAeGroupSchema = z.object({
 });
 export type TrialAeGroup = z.infer<typeof trialAeGroupSchema>;
 
-/** Adverse-event summary. Serious events are complete (sorted by frequency); the formatter is the
- *  single truncation point so the "+N more" count is honest. */
-export const trialAdverseEventsSchema = z.object({
-  frequencyThreshold: z.string().nullable(),
-  groups: z.array(trialAeGroupSchema),
-  seriousEvents: z.array(
-    z.object({
-      term: z.string(),
-      organSystem: z.string().nullable(),
-      byGroup: z.array(
-        z.object({ groupId: z.string(), numAffected: z.number().nullable(), numAtRisk: z.number().nullable() }),
-      ),
-    }),
+/** One adverse-event term with the participants it affected in each group */
+const trialAdverseEventSchema = z.object({
+  term: z.string(),
+  organSystem: z.string().nullable(),
+  byGroup: z.array(
+    z.object({ groupId: z.string(), numAffected: z.number().nullable(), numAtRisk: z.number().nullable() }),
   ),
+});
+
+/** Adverse-event summary. Serious and other events are complete (sorted by frequency); the formatter
+ *  is the single truncation point so the "+N more" count is honest. */
+export const trialAdverseEventsSchema = z.object({
+  /** Other (non-serious) events are posted from this frequency (%) up */
+  frequencyThreshold: z.string().nullable(),
+  timeFrame: z.string().nullable().optional(),
+  groups: z.array(trialAeGroupSchema),
+  seriousEvents: z.array(trialAdverseEventSchema),
+  otherEvents: z.array(trialAdverseEventSchema).optional(),
 });
 export type TrialAdverseEvents = z.infer<typeof trialAdverseEventsSchema>;
 
@@ -171,6 +188,8 @@ export const clinicalTrialDetailSchema = clinicalTrialSummarySchema.extend({
   primaryOutcomes: z.array(trialOutcomeSpecSchema),
   secondaryOutcomes: z.array(trialOutcomeSpecSchema),
   outcomeResults: z.array(trialOutcomeResultSchema),
+  /** Posted baseline characteristics, one measure each (type BASELINE, no analyses) */
+  baselineCharacteristics: z.array(trialOutcomeResultSchema).optional(),
   adverseEvents: trialAdverseEventsSchema.nullable(),
   linkedPublications: z.array(trialLinkedPublicationSchema).optional(),
 });
@@ -209,7 +228,7 @@ export const getTrialBodySchema = z.object({
     .enum(["summary", "all", "protocol", "eligibility", "results", "adverse_events", "publications", "raw"])
     .optional()
     .describe(
-      "summary (default): one bounded overview — design, eligibility, declared outcomes, posted outcome results and serious adverse events. The others are complete and paged: all (every parsed field), protocol, eligibility, results (the posted results modules, outcome measures first), adverse_events, publications (references linked from the record), raw (the whole registry record)",
+      "summary (default): one bounded overview — design, eligibility, declared outcomes, posted outcome results and serious adverse events. The others are complete and paged: all (every parsed field), protocol, eligibility, results (every posted outcome measure as text — per-group values with their dispersion, participants analysed and statistical analyses — then baseline characteristics and adverse events), adverse_events (every serious and other event per group), publications (references linked from the record), raw (the whole registry record)",
     ),
   ...evidenceReadShape,
 });
