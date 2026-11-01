@@ -14,7 +14,7 @@ import {
   addQueryDuration,
   clearQueryError,
   completeDrQuery,
-  getDrReportSource,
+  getQueryStatus,
   updateQueryStatus,
   updateQueryAnswer,
   setQueryError,
@@ -813,7 +813,7 @@ export async function deepResearchExecute(
  * finished, or go straight to the Writer when the evaluation had. The same query keeps its events.
  */
 export async function resumeDeepResearch(queryId: string, write: SseWriter, signal?: AbortSignal): Promise<void> {
-  const source = getDrReportSource(queryId);
+  const source = getQueryStatus(queryId);
   if (source == null) throw new NotFoundError(`Query ${queryId} not found`);
   const row = getLastDrEvent(queryId, "dr_checkpoint");
   if (row == null) throw new BadRequestError("This run has no completed stage to resume from");
