@@ -29,7 +29,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { eq, and, sql } from "drizzle-orm";
-import { getEmbeddingCompatibility } from "@/Services/Ingestion/EmbeddingProvenance";
+import { getEmbeddingCompatibility, hasIndexedText } from "@/Services/Ingestion/EmbeddingProvenance";
 
 const PRESET_DIR = join(DATA_DIR, "presets");
 
@@ -88,8 +88,9 @@ function pruneStaleRoleAssignments(stored: StoredSettings): void {
   }
 }
 
-/** An index with no recorded embedding identity counts as needing a reindex. */
+/** An index with no recorded embedding identity counts as needing a reindex; an empty corpus never does. */
 export function isReindexRequired(): boolean {
+  if (!hasIndexedText()) return false;
   const row = db.select({ r: settings.reindexRequired }).from(settings).where(eq(settings.id, 1)).get();
   const current = getSettings();
   return row?.r === 1 || !getEmbeddingCompatibility(current.embedding, current.retrieval.skipImages).compatible;
@@ -105,7 +106,8 @@ function getStoredWithVersion(): { stored: StoredSettings; version: number } {
 }
 
 function replaceSettings(validated: StoredSettings, expectedVersion?: number): StoredSettings {
-  const needsReindex = !getEmbeddingCompatibility(validated.embedding, validated.retrieval.skipImages).compatible;
+  const needsReindex =
+    hasIndexedText() && !getEmbeddingCompatibility(validated.embedding, validated.retrieval.skipImages).compatible;
 
   if (expectedVersion != null) {
     const result = db

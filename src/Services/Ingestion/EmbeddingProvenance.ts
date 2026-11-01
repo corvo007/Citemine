@@ -48,6 +48,11 @@ export function getEmbeddingCompatibility(
   };
 }
 
+/** Whether the corpus has any indexed text: with none (a fresh install) there is nothing to re-embed. */
+export function hasIndexedText(): boolean {
+  return sqlite.prepare("SELECT 1 FROM retrieval_views LIMIT 1").get() != null;
+}
+
 /** Only call after successful writes into an empty new table, or a completed shadow rebuild. */
 export function recordCompletedEmbeddingIdentity(tableName: string, identity: EmbeddingIdentity): void {
   sqlite

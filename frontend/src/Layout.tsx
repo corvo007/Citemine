@@ -405,18 +405,19 @@ function readBanner({
       className: "border-danger/20 bg-danger-soft text-danger",
     };
   }
-  if (reindex) {
-    return {
-      title: t("shell.reindexTitle"),
-      detail: t("shell.reindex"),
-      className: "border-warn/20 bg-warn-soft text-warn",
-    };
-  }
+  // Demo pages show demo data, so the notice that says so comes before one about the real index.
   if (demo) {
     return {
       title: t("shell.demoMode"),
       detail: t("shell.demoDetail"),
       className: "border-accent/20 bg-accent-soft text-accent-ink",
+    };
+  }
+  if (reindex) {
+    return {
+      title: t("shell.reindexTitle"),
+      detail: t("shell.reindex"),
+      className: "border-warn/20 bg-warn-soft text-warn",
     };
   }
   return null;
