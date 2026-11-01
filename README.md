@@ -83,8 +83,11 @@
   <img src="./docs/assets/quick-search.png" alt="CiteMine 快搜" width="800">
   <p><em>快搜：答案中的每个编号都对应右侧一段原文证据，点开就是原文段落；可以接着追问，或导出 Word</em></p>
   <br>
+  <img src="./docs/assets/list-only.png" alt="CiteMine 只列证据" width="800">
+  <p><em>只列证据：不生成回答，顶部列出问题的各个方面，每条证据标出它回答了哪一方面，并附上原文摘句</em></p>
+  <br>
   <img src="./docs/assets/deep-research.png" alt="CiteMine Deep Research 报告" width="800">
-  <p><em>Deep Research 报告：20 个 Agent 协作，审核 1066 条证据后成稿，带目录，可复制或导出 Word</em></p>
+  <p><em>Deep Research 报告：22 个 Agent 协作，审核 1066 条证据后成稿，带目录，可复制或导出 Word</em></p>
   <br>
   <img src="./docs/assets/deep-research-timeline.png" alt="CiteMine Deep Research 时间线" width="800">
   <p><em>Deep Research 时间线：按阶段和 Agent 分组，每个研究员的子问题、工具调用、入库篇数和花费一目了然</em></p>

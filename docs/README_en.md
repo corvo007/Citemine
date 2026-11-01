@@ -83,8 +83,11 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
   <img src="./assets/quick-search.png" alt="CiteMine Quick Search" width="800">
   <p><em>Quick Search — every citation number maps to an evidence passage on the right and opens the source paragraph; ask a follow-up or export to Word</em></p>
   <br>
+  <img src="./assets/list-only.png" alt="CiteMine evidence-only search" width="800">
+  <p><em>Evidence only — no answer: the parts of the question sit on top, and each passage is marked with the part it answers and the sentence that shows it</em></p>
+  <br>
   <img src="./assets/deep-research.png" alt="CiteMine Deep Research report" width="800">
-  <p><em>Deep Research report — 20 agents, 1,066 evidence items audited before the report was finalized; table of contents, copy and Word export</em></p>
+  <p><em>Deep Research report — 22 agents, 1,066 evidence items audited before the report was finalized; table of contents, copy and Word export</em></p>
   <br>
   <img src="./assets/deep-research-timeline.png" alt="CiteMine Deep Research timeline" width="800">
   <p><em>Deep Research timeline — grouped by stage and agent: each researcher's sub-question, tool calls, papers ingested and cost</em></p>
