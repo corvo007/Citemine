@@ -16,10 +16,17 @@ function annotate<T extends FdaDrugLabelCandidate>(label: T, sponsors: Map<strin
   return { ...label, applicant, labelerIsApplicant };
 }
 
+/** Holder labels first, then labels with an unknown labeler, then repackager copies; openFDA order within each. */
+function holderLabelsFirst(candidates: FdaDrugLabelCandidate[]): FdaDrugLabelCandidate[] {
+  const rank = (candidate: FdaDrugLabelCandidate) =>
+    candidate.labelerIsApplicant === true ? 0 : candidate.labelerIsApplicant === false ? 2 : 1;
+  return [...candidates].sort((a, b) => rank(a) - rank(b));
+}
+
 /**
  * Mark each label whose labeler is not the application holder. When openFDA holds only such copies
- * for an application, add the holder's current SPL from DailyMed as another candidate. Lookups that
- * fail leave the openFDA candidates as they were.
+ * for an application, add the holder's current SPL from DailyMed as another candidate. Holder labels
+ * are listed first. Lookups that fail leave the openFDA candidates as they were.
  */
 export async function withApplicantLabels(
   candidates: FdaDrugLabelCandidate[],
@@ -71,7 +78,7 @@ export async function withApplicantLabels(
         labelSource: "dailymed",
       });
     }
-    return [...annotated, ...added];
+    return holderLabelsFirst([...annotated, ...added]);
   } catch (error) {
     if (signal?.aborted === true) throw error;
     log.warn({ module: "OpenFda" }, `Applicant label lookup failed; keeping openFDA candidates: ${String(error)}`);
