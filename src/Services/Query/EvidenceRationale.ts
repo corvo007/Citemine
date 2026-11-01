@@ -9,6 +9,7 @@
 import { jsonrepair } from "jsonrepair";
 import { z } from "zod";
 import { ProviderError } from "@/Lib/ApiError";
+import { detectLanguage, type DetectedLanguage } from "@/Lib/LanguageDetect";
 import { onlyConceptTerms } from "@/Lib/LexicalConcepts";
 import { log } from "@/Lib/Logger";
 import { locateQuote, tableRowsAt, withinTitle } from "@/Lib/QuoteLocator";
@@ -33,22 +34,31 @@ export const EXPLAINED_PASSAGES = 100;
 const BATCH_SIZE = 5;
 const MAX_ASPECTS = 4;
 const CALL_TIMEOUT_MS = 60_000;
+const LABEL_LANGUAGES: Partial<Record<DetectedLanguage, string>> = {
+  zh: "Chinese",
+  ja: "Japanese",
+  ko: "Korean",
+  en: "English",
+};
 
 const ASPECTS_SYSTEM = `A researcher scans passages retrieved for a research question; each passage will be tagged with the parts of the question it answers.
-List what the question asks to find out. Each label names one piece of information a passage would have to state for part of the question to be answered: a quantity, outcome, property, effect, comparison or judgement, such as "elimination half-life", "AUC ratio of drug A", "which is safer in renal impairment".
-- The question's search terms are given with it, and every passage is already checked for them; a label says what the question asks about them.
-- When the question asks the same thing about several items separately, give one label per item and name the item in it; a requested comparison or choice between them is a label of its own.
+List what the question asks to find out. Each label names one piece of information a passage would have to state for part of the question to be answered: a quantity, outcome, property, effect, comparison or judgement, such as "elimination half-life", "drug A: AUC ratio", "which is safer in renal impairment".
+- First read what the question asks. Words or a string that ask nothing you can name get an empty list, whatever search terms came with them.
+- The question's search terms are given with it, one concept per line. Every passage is already checked for them and shows which terms it mentions, so a label says what the question asks about them. The terms on one line are synonyms, or alternatives the question lists (several diseases, several materials): label the information asked about them, not each alternative.
+- When the question asks the same thing about several items that are separate lines, or that are not among the search terms (doses, arms, time points), give one label per item, the item first ("drug A: AUC ratio", "drug B: AUC ratio"); a requested comparison or choice between them is a label of its own.
+- The question's topic or scope ("the evidence on X in Y") is what the search terms cover, not a label; the labels are what it asks to know within it.
 - When the question has independent parts, each part gets its own labels.
 - One label when the question asks for one thing, at most 4 in all, and an empty list when you cannot tell what it asks for.
-- Labels are short noun phrases in the question's language, a few words each. What every label would share, such as the trial, time point or setting, stays out of them: the question already says it.
+- Labels are short noun phrases, a few words each, in the language the question is written in (a Chinese question gets Chinese labels) whatever language the search terms are in. What every label would share, such as the trial, time point or setting, stays out of them: the question already says it.
 Reply with JSON only, in this shape: {"aspects":["label"]}`;
 
 const EXPLAIN_SYSTEM = `You annotate source passages for a researcher who scans a list of evidence.
 For each numbered passage, say how it bears on the research question:
 - aspects: the listed aspects it addresses (copy their labels; an empty list when it addresses none)
-- relevance: "direct" when it states something that answers an aspect, "partial" when it gives related context, "none" otherwise
-- quote: the shortest span that shows this, copied character for character from the passage (one sentence or clause; for a table, the data row that shows it); empty when relevance is none
-Reply with JSON only, in this shape: {"items":[{"n":1,"aspects":["label"],"relevance":"direct","quote":"span"}]}`;
+- relevance: "direct" when it states something that answers an aspect; "partial" when it answers none but gives related information on the question's subject, such as the same measure in another population, model or setting, or the conditions and reasons behind it; "none" when it is about something else or names the subject only in passing (a reference list, a table of unrelated values)
+- quote: the shortest span that shows this, copied character for character from the passage (one sentence or clause; for a table, the data row that shows it)
+A passage whose relevance is none gets only its n and relevance.
+Reply with JSON only, in this shape: {"items":[{"n":1,"aspects":["label"],"relevance":"direct","quote":"span"},{"n":2,"relevance":"none"}]}`;
 
 const aspectsReplySchema = z.object({ aspects: z.array(z.string()).catch([]) }).passthrough();
 const explainReplySchema = z
@@ -121,10 +131,41 @@ async function callForJson<T>(
 }
 
 /**
- * Starts splitting the question into aspects and saves them when they arrive. A label that only names
- * concepts is dropped: every passage is already checked for those. Never rejects: without aspects the
- * passages are still explained, only without aspect labels.
+ * The question's aspects: the information it asks for. A label that only names concepts is dropped,
+ * since every passage is already checked for those.
  */
+export async function questionAspects(
+  question: string,
+  concepts: EvidenceConcepts,
+  config: LlmProvider,
+  signal: AbortSignal | undefined,
+  onUsage: (usage: TokenUsage) => void,
+): Promise<string[]> {
+  const terms =
+    concepts.length > 0
+      ? `\nSearch terms, one concept per line:\n${concepts.map((group) => `- ${group.join(" / ")}`).join("\n")}`
+      : "";
+  // Mostly English search terms pull the labels into English; the question's own script settles the language.
+  const language = LABEL_LANGUAGES[detectLanguage(question)];
+  const user = `Question: ${question}${terms}${language != null ? `\nLabel language: ${language}` : ""}`;
+  const reply = await callForJson(
+    aspectsReplySchema,
+    ASPECTS_SYSTEM,
+    user,
+    config,
+    "question aspects",
+    signal,
+    onUsage,
+  );
+  const labels = reply.aspects.map((label) => label.trim()).filter((label) => label.length > 0);
+  const named = labels.filter((label) => !onlyConceptTerms(label, concepts));
+  if (named.length < labels.length) {
+    log.debug({ module: "EvidenceRationale" }, `Dropped aspects that only name concepts: ${labels.join(" | ")}`);
+  }
+  return [...new Set(named)].slice(0, MAX_ASPECTS);
+}
+
+/** Starts the aspects and saves them when they arrive. Never rejects: without aspects the passages are still explained, only without aspect labels. */
 function startQuestionAspects(
   queryId: string,
   question: string,
@@ -134,18 +175,8 @@ function startQuestionAspects(
   signal: AbortSignal | undefined,
   onUsage: (usage: TokenUsage) => void,
 ): Promise<string[]> {
-  const user =
-    concepts.length > 0
-      ? `Question: ${question}\nSearch terms: ${concepts.map((group) => group.join(" / ")).join("; ")}`
-      : `Question: ${question}`;
-  return callForJson(aspectsReplySchema, ASPECTS_SYSTEM, user, config, "question aspects", signal, onUsage)
-    .then((reply) => {
-      const labels = reply.aspects.map((label) => label.trim()).filter((label) => label.length > 0);
-      const named = labels.filter((label) => !onlyConceptTerms(label, concepts));
-      if (named.length < labels.length) {
-        log.debug({ module: "EvidenceRationale" }, `Dropped aspects that only name concepts: ${labels.join(" | ")}`);
-      }
-      const aspects = [...new Set(named)].slice(0, MAX_ASPECTS);
+  return questionAspects(question, concepts, config, signal, onUsage)
+    .then((aspects) => {
       setQueryAspects(queryId, aspects);
       void write("evidence_aspects", { aspects });
       return aspects;
