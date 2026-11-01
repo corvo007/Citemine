@@ -201,10 +201,16 @@ export const trialSearchPageSchema = z.object({
 export type TrialSearchPage = z.infer<typeof trialSearchPageSchema>;
 
 export const getTrialBodySchema = z.object({
-  nctId: z.string().regex(/^NCT\d{8}$/, "Must be an 8-digit NCT id, e.g. NCT01234567"),
+  nctId: z
+    .string()
+    .regex(/^NCT\d{8}$/, "Must be an 8-digit NCT id, e.g. NCT01234567")
+    .describe("ClinicalTrials.gov ID, e.g. NCT01234567"),
   section: z
     .enum(["summary", "all", "protocol", "eligibility", "results", "adverse_events", "publications", "raw"])
-    .optional(),
+    .optional()
+    .describe(
+      "summary (default): one bounded overview — design, eligibility, declared outcomes, posted outcome results and serious adverse events. The others are complete and paged: all (every parsed field), protocol, eligibility, results (the posted results modules, outcome measures first), adverse_events, publications (references linked from the record), raw (the whole registry record)",
+    ),
   ...evidenceReadShape,
 });
 export type GetTrialBody = z.infer<typeof getTrialBodySchema>;
@@ -334,15 +340,41 @@ export type FdaDrugLabelLookup = z.infer<typeof fdaDrugLabelLookupSchema>;
 
 export const getDrugLabelBodySchema = z
   .object({
-    /** Ingredient, brand, or product name. Returns candidates when more than one SPL set matches. */
-    drugName: z.string().trim().min(1).optional(),
-    /** Explicit SPL set id from a prior candidate result. This path returns one cite-ready label. */
-    setId: z.string().trim().min(1).optional(),
-    /** Sections to show to the Agent/MCP caller. The frozen typed snapshot retains every supported section. */
-    sections: z.array(fdaLabelSectionSchema).min(1).optional(),
-    raw: z.boolean().optional(),
-    offset: z.number().int().min(0).max(25000).optional(),
-    pageSize: z.number().int().min(1).max(100).optional(),
+    drugName: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        "Ingredient, brand or product name. Returns the matching SPL candidates, or the label itself when only one set matches. Give drugName or setId, not both",
+      ),
+    setId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe("SPL set ID from a candidate list; returns that one cite-ready label"),
+    // The frozen typed snapshot retains every supported section; this only selects what the caller sees.
+    sections: z
+      .array(fdaLabelSectionSchema)
+      .min(1)
+      .optional()
+      .describe("With setId: label sections to show, in this order (default: every supported section)"),
+    raw: z.boolean().optional().describe("With setId: show the label's openFDA record as JSON instead of sections"),
+    offset: z
+      .number()
+      .int()
+      .min(0)
+      .max(25000)
+      .optional()
+      .describe("With drugName: candidates to skip (nextOffset from the previous candidate list)"),
+    pageSize: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("With drugName: candidates per list, 1–100 (default 20)"),
     ...evidenceReadShape,
   })
   .refine((body) => Number(body.drugName != null) + Number(body.setId != null) === 1, {

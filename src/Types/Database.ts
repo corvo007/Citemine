@@ -61,8 +61,13 @@ export const databaseSearchSchema = z.object({
     .describe(
       "NCBI taxonomy ID; supported only by UniProt, ChEMBL and GEO. Confirm organism before combining records.",
     ),
-  pageSize: z.number().int().min(1).max(50).default(10),
-  cursor: z.string().min(1).max(5000).optional(),
+  pageSize: z.number().int().min(1).max(50).default(10).describe("Results per page, 1–50 (default 10)"),
+  cursor: z
+    .string()
+    .min(1)
+    .max(5000)
+    .optional()
+    .describe("nextCursor from the previous page; keep query, source, resource, taxonId and pageSize unchanged"),
 });
 export type DatabaseSearch = z.infer<typeof databaseSearchSchema>;
 export const databaseReadSchema = z.object({

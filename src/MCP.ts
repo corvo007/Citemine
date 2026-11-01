@@ -115,9 +115,9 @@ server.tool(
   "browser_download",
   "Save one article to a CiteMine library. First reuses existing indexed full text by DOI. Otherwise the paired, signed-in Edge/Chrome connector sends available article HTML for shared server-side extraction and body qualification before trying PDF/OCR. Both paths use the standard cleaning and indexing pipeline. Returns a job ID immediately; poll browser_download_status until finished. Login stays in the browser.",
   {
-    articleUrl: z.string().url(),
-    doi: z.string().optional(),
-    title: z.string().optional(),
+    articleUrl: z.string().url().describe("The article's landing page (publisher page or https://doi.org/… link)"),
+    doi: z.string().optional().describe("The article's DOI, if known; existing indexed full text is looked up by it"),
+    title: z.string().optional().describe("The article's title, if known"),
     libraryId: z.string().min(1).describe("The library the article goes to (see list_libraries)"),
   },
   async (request, extra) => {
@@ -134,7 +134,13 @@ server.tool(
 server.tool(
   "browser_download_status",
   "Read a browser library-import job, or connector connection status when jobId is omitted. done means saved or reused; acquisitionFormat identifies html or pdf for a new acquisition. downloadSkipped=true means existing indexed full text was reused without acquisition. abstract-only means no qualifying body text was indexed. Can cancel a pending job.",
-  { jobId: z.string().optional(), cancel: z.boolean().default(false) },
+  {
+    jobId: z
+      .string()
+      .optional()
+      .describe("Job ID from browser_download; omit to read the connector's connection status"),
+    cancel: z.boolean().default(false).describe("true cancels the pending job given by jobId"),
+  },
   async ({ jobId, cancel }, extra) => {
     try {
       await ensureDaemon();
