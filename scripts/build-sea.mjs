@@ -120,6 +120,28 @@ await build({
   logLevel: "info",
 });
 
+// The local PDF extraction thread (src/Providers/OCR/LocalExtractorThread.ts). A SEA has no file
+// for a worker to load, so its bundle rides in the blob as an asset and runs as eval code, where
+// __filename is "[worker eval]": its require is rebound to the exe instead (same node_modules).
+console.log("→ esbuild CJS bundle of the local extraction thread…");
+await build({
+  entryPoints: { "local-extractor-worker": join(root, "src/Providers/OCR/LocalExtractorWorker.ts") },
+  outdir: work,
+  outExtension: { ".js": ".cjs" },
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node22",
+  tsconfig: join(root, "tsconfig.json"),
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true" },
+  minifySyntax: true,
+  external,
+  banner: { js: "require=require('node:module').createRequire(process.execPath);" },
+  legalComments: "none",
+  logOverride: { "empty-import-meta": "silent" },
+  logLevel: "info",
+});
+
 // ── 2. blob ──────────────────────────────────────────────────────────────────
 const seaConfig = {
   main: join(work, "citemine.js"),
@@ -127,6 +149,8 @@ const seaConfig = {
   disableExperimentalSEAWarning: true,
   useCodeCache: false, // cross-platform safety (code cache is platform-specific)
   useSnapshot: false,
+  // Name read by LocalExtractorThread.ts (SEA_WORKER_ASSET).
+  assets: { "local-extractor-worker.cjs": join(work, "local-extractor-worker.cjs") },
 };
 writeFileSync(join(work, "sea-config.json"), JSON.stringify(seaConfig));
 console.log("→ generating SEA blob…");

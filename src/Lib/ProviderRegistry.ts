@@ -45,7 +45,7 @@ import { adapter as fetchDownload } from "@/Providers/Download/FetchDownload";
 import { adapter as paddleOcr } from "@/Providers/OCR/PaddleOCR";
 import { adapter as mineru } from "@/Providers/OCR/MinerU";
 import { adapter as glmOcr } from "@/Providers/OCR/GlmOcr";
-import { adapter as localDocling } from "@/Providers/OCR/LocalExtractor";
+import { adapter as localDocling } from "@/Providers/OCR/LocalExtractorThread";
 import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
 import { adapter as scihub } from "@/Providers/PdfSource/SciHub";
 import { adapter as unpaywall } from "@/Providers/PdfSource/Unpaywall";

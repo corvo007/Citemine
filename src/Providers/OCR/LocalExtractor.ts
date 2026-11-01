@@ -18,7 +18,7 @@
  */
 
 import type { BBox, ContentRegion, ExtractionIssue, TextLine } from "@/Types/Retrieval";
-import type { OcrAdapter } from "./Types";
+import type { LocalExtractionOptions } from "./LocalExtractorProtocol";
 import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, NativeBlock } from "@citemine/docext";
 import { loadDocext, docext } from "@/Lib/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
@@ -39,10 +39,9 @@ import { completeFigureRegions } from "./PdfFigureRegions";
 import { orderByLayout } from "./ReadingOrder";
 import { mergeContinuedTables } from "./TableContinuation";
 import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
-import { DATA_DIR } from "@/DB/Client";
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
-import { resolveResource } from "@/Lib/Paths";
+import { resolveDataDir, resolveResource } from "@/Lib/Paths";
 import { mkdirSync } from "node:fs";
 import { log } from "@/Lib/Logger";
 
@@ -88,23 +87,8 @@ function ppv3ToLayoutLabel(ppv3Label: string): string {
 
 // ── Main API ────────────────────────────────────────────────
 
-export interface LocalDoclingConfig {
-  confidenceThreshold?: number;
-  enableTableRecognition?: boolean;
-  skipImages?: boolean;
-  signal?: AbortSignal;
-}
-
-export const adapter: OcrAdapter<"local_docling"> = {
-  parse(config, pdfPath, options) {
-    return extractWithLocalDocling(pdfPath, {
-      confidenceThreshold: config.confidenceThreshold,
-      enableTableRecognition: config.enableTableRecognition,
-      skipImages: options?.skipImages,
-      signal: options?.signal,
-    });
-  },
-};
+/** Runs on the local extraction thread; the OCR adapter and other callers reach it through LocalExtractorThread. */
+export type LocalDoclingConfig = LocalExtractionOptions & { signal?: AbortSignal };
 
 // ── Y-sorted spatial index for text line matching ────────────
 
@@ -770,7 +754,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         let imagePath: string | null = null;
         // An unverified or image-only table needs its source image for checking and later OCR.
         if (!skipImages || extractionIssue != null) {
-          const mediaDir = join(DATA_DIR, "media", contentHash, `v${OCR_CACHE_VERSION}`);
+          const mediaDir = join(resolveDataDir(), "media", contentHash, `v${OCR_CACHE_VERSION}`);
           mkdirSync(mediaDir, { recursive: true });
           const key = createHash("sha256").update(JSON.stringify(detBbox)).digest("hex").slice(0, 16);
           const path = join(mediaDir, `${contentHash}_p${pageNum}_table_${key}.png`);
@@ -805,7 +789,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
     // ── Phase 7: Complete page-rendered figures, then unmatched embedded images ──
     if (!skipImages) {
-      const mediaDir = join(DATA_DIR, "media", contentHash, `v${OCR_CACHE_VERSION}`);
+      const mediaDir = join(resolveDataDir(), "media", contentHash, `v${OCR_CACHE_VERSION}`);
       mkdirSync(mediaDir, { recursive: true });
       const images = docext().extractImages(absPath, pageNum, mediaDir, contentHash, MIN_IMAGE_DIM, 85);
       const exportedFigureBoxes: BBox[] = [];

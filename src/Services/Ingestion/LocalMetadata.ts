@@ -10,7 +10,7 @@ import {
   titleContains,
   titleSimilarity,
 } from "@/Lib/LocalPdfIdentity";
-import { extractLeadingText } from "@/Providers/OCR/LeadingText";
+import { readLeadingText } from "@/Providers/OCR/LocalExtractorThread";
 import { log } from "@/Lib/Logger";
 import type { ContentRegion, IngestionMetadata, NormalizedPaper } from "@/Types/Retrieval";
 
@@ -67,7 +67,7 @@ export async function resolveMetadataByDoi(doi: string, signal?: AbortSignal): P
 /** Running heads and footers carry the DOI but never reach the layout regions; a missing text layer is not fatal. */
 async function leadingRawText(pdfPath: string): Promise<string> {
   try {
-    return await extractLeadingText(pdfPath);
+    return await readLeadingText(pdfPath);
   } catch (error) {
     log.warn({ module: MODULE, pdfPath, err: error }, "leading text unavailable, using layout regions only");
     return "";

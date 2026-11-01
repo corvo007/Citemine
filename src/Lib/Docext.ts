@@ -8,6 +8,8 @@
  *
  * loadDocext() must be awaited once (at the OCR entry point) before the
  * synchronous docext() accessor is used by downstream (possibly sync) helpers.
+ * docext is loaded only on the local extraction thread (Providers/OCR/LocalExtractorThread.ts):
+ * its calls are synchronous, and the addon's models and MuPDF context are one per process.
  */
 
 import type * as Docext from "@citemine/docext";
@@ -25,9 +27,4 @@ export async function loadDocext(): Promise<DocextModule> {
 export function docext(): DocextModule {
   if (mod == null) throw new Error("docext accessed before loadDocext()");
   return mod;
-}
-
-/** Dispose native resources only if docext was actually loaded (shutdown). */
-export async function disposeDocextIfLoaded(): Promise<void> {
-  if (mod != null) mod.dispose();
 }

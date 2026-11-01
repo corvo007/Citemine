@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseHTML } from "linkedom";
 import { BadRequestError, ProviderError } from "@/Lib/ApiError";
-import { extractWithLocalDocling } from "@/Providers/OCR/LocalExtractor";
+import { extractPdfLocally } from "@/Providers/OCR/LocalExtractorThread";
 import { databaseRecordSchema, type DatabaseSearch, type DatabasePage, type DatabaseRecord } from "@/Types/Database";
 import { databaseFetch, pageOffset, searchCursor } from "./DatabaseShared";
 const CONTEXT =
@@ -98,7 +98,7 @@ export async function readPmda(id: string, signal?: AbortSignal): Promise<Databa
     signal?.throwIfAborted();
     const path = join(dir, "document.pdf");
     await writeFile(path, bytes);
-    const regions = await extractWithLocalDocling(path, { skipImages: true, enableTableRecognition: false, signal });
+    const regions = await extractPdfLocally(path, { skipImages: true, enableTableRecognition: false, signal });
     const sections = regions.flatMap((r, index) =>
       r.content.trim() ? [{ id: "region-" + index, title: "Page " + (r.pageNum + 1), text: r.content }] : [],
     );

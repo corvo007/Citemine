@@ -82,6 +82,15 @@ export async function initLogger(opts: {
   initialized = true;
 }
 
+/**
+ * Logger for a worker thread: every record, at every level, goes to `destination` as one JSON
+ * line, which the thread hands to the main thread's logger.
+ */
+export function initWorkerLogger(destination: DestinationStream): void {
+  baseLogger = pino({ level: "debug" }, destination);
+  outputLogger = baseLogger;
+}
+
 // ─── ALS Proxy Logger ──────────────────────────────────────────────────────────
 
 /**

@@ -1,8 +1,9 @@
 /**
  * scripts/build.mjs — esbuild bundler for the CiteMine backend (L1/L2 packaging).
  *
- * Produces a single dist/citemine.js (ESM, Node 22) — one entry that dispatches
- * to CLI / daemon / MCP by role (see src/Entry.ts) — with the four native addons
+ * Produces dist/citemine.js (ESM, Node 22) — one entry that dispatches to CLI /
+ * daemon / MCP by role (see src/Entry.ts) — and dist/local-extractor-worker.js,
+ * the local PDF extraction thread it starts, with the four native addons
  * kept external (dlopen needs real files on disk — they cannot be bundled), as is
  * jsdom (it reads its own files beside its sources), plus a copy of resources/
  * beside it so resolveResource() finds them.
@@ -48,9 +49,13 @@ mkdirSync(outdir, { recursive: true });
 stageLocalDocext(join(outdir, "node_modules"));
 
 await build({
-  // Single entry — Entry.ts dispatches to CLI/daemon/MCP by role. With one entry
-  // and no splitting, esbuild inlines the dynamic imports into one citemine.js.
-  entryPoints: { citemine: join(root, "src/Entry.ts") },
+  // Entry.ts dispatches to CLI/daemon/MCP by role; without splitting, esbuild inlines its dynamic
+  // imports into one citemine.js. The second entry is the local PDF extraction thread, which
+  // Providers/OCR/LocalExtractorThread.ts starts from local-extractor-worker.js beside it.
+  entryPoints: {
+    citemine: join(root, "src/Entry.ts"),
+    "local-extractor-worker": join(root, "src/Providers/OCR/LocalExtractorWorker.ts"),
+  },
   outdir,
   bundle: true,
   platform: "node",

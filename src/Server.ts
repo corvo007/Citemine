@@ -34,7 +34,7 @@ import {
   applyStartupEnv,
 } from "@/Services/Settings";
 import { setContactEmail } from "@/Lib/HttpClient";
-import { disposeDocextIfLoaded } from "@/Lib/Docext";
+import { stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
 import app, { setShutdownCallback } from "@/App";
 
 // ─── Types ───
@@ -347,7 +347,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     await closed;
 
     // Cleanup singleton resources (browser, render workers, ONNX sessions)
-    await Promise.allSettled([disposeDocextIfLoaded()]);
+    await Promise.allSettled([stopLocalExtractor()]);
 
     // Flush logger
     flushLogger();
