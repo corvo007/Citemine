@@ -109,6 +109,9 @@ export const paperMetadataSchema = z.object({
 });
 export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
 
+/** Largest page GET /api/papers serves. */
+export const PAPER_LIST_MAX_LIMIT = 200;
+
 export const paperListResponseSchema = z.object({
   papers: z.array(paperMetadataSchema),
   total: z.number().int().nonnegative(),

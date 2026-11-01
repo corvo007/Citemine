@@ -19,7 +19,7 @@ import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } 
 import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
-import { libraryTargetSchema, removePaperBodySchema } from "@/Types/Library";
+import { libraryTargetSchema, removePaperBodySchema, PAPER_LIST_MAX_LIMIT } from "@/Types/Library";
 import { getLibrary } from "@/Services/Library/Management";
 import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
@@ -64,11 +64,12 @@ papersRoute.get(
     responses: { 200: { description: "works 表全量记录" } },
   }),
   (c) => {
-    // No libraryId lists every library.
+    // No libraryId lists every library; an unknown one is an error, not an empty list.
     const libraryId = c.req.query("libraryId") ?? null;
+    if (libraryId != null) getLibrary(libraryId);
     const rawLimit = c.req.query("limit");
     const rawOffset = c.req.query("offset");
-    const limit = Math.min(Math.max(Number(rawLimit ?? "50") || 50, 1), 200);
+    const limit = Math.min(Math.max(Number(rawLimit ?? "50") || 50, 1), PAPER_LIST_MAX_LIMIT);
     const offset = Math.max(Number(rawOffset ?? "0") || 0, 0);
     const sortByRaw = c.req.query("sortBy");
     const sortBy =

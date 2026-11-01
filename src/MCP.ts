@@ -12,7 +12,7 @@ import "dotenv/config";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch, daemonListPapersPage, DaemonError, PAPER_PAGE_SIZE } from "@/Lib/DaemonClient";
+import { ensureDaemon, daemonFetch, daemonListPapersPage, DaemonError } from "@/Lib/DaemonClient";
 import { CITEMINE_VERSION } from "@/Lib/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 
@@ -436,9 +436,11 @@ server.tool(
   },
 );
 
+const LIST_PAPERS_PAGE_SIZE = 50;
+
 server.tool(
   "list_papers",
-  `List one library's papers with basic metadata (ID, title, year, journal, full-text status), ${PAPER_PAGE_SIZE} per page, newest first. For the whole corpus use get_corpus_overview; to find papers on a topic use search_library.`,
+  `List one library's papers with basic metadata (ID, title, year, journal, full-text status), ${LIST_PAPERS_PAGE_SIZE} per page, newest first. For the whole corpus use get_corpus_overview; to find papers on a topic use search_library.`,
   {
     libraryId: z.string().min(1).describe("Library ID (see list_libraries)"),
     offset: z.number().int().nonnegative().default(0).describe("Papers to skip, for the next page (default 0)"),
@@ -446,11 +448,9 @@ server.tool(
   async ({ libraryId, offset }, extra) => {
     await ensureDaemon();
     try {
-      const page = await daemonListPapersPage(libraryId, offset, extra.signal);
+      const page = await daemonListPapersPage(libraryId, offset, LIST_PAPERS_PAGE_SIZE, extra.signal);
       if (page.total === 0)
-        return ok(
-          `No papers in library ${libraryId}. Check the ID with list_libraries, or add papers with search_online + ingest_papers.`,
-        );
+        return ok(`Library ${libraryId} is empty. Use search_online + ingest_papers to add papers.`);
       if (page.papers.length === 0) return ok(`No papers at offset ${offset}: the library has ${page.total}.`);
       const lines = page.papers.map(
         (p) =>

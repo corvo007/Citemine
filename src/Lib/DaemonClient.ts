@@ -11,7 +11,12 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { paperListResponseSchema, type PaperListResponse, type PaperMetadata } from "@/Types/Library";
+import {
+  paperListResponseSchema,
+  PAPER_LIST_MAX_LIMIT,
+  type PaperListResponse,
+  type PaperMetadata,
+} from "@/Types/Library";
 import { resolveDataDir } from "@/Lib/Paths";
 import { daemonHealthSchema, legacyHealthSchema, type DaemonHealth } from "@/Types/Daemon";
 import { formatIdentity, planDaemonReuse, type DaemonIdentity } from "@/Lib/Version";
@@ -217,15 +222,14 @@ export async function daemonFetch<T = unknown>(
   return (await res.json()) as T;
 }
 
-export const PAPER_PAGE_SIZE = 50;
-
 /** Read one page of papers: one library's, or every paper's. */
 export async function daemonListPapersPage(
   libraryId: string | undefined,
   offset: number,
+  limit: number,
   signal?: AbortSignal,
 ): Promise<PaperListResponse> {
-  const params = new URLSearchParams({ limit: String(PAPER_PAGE_SIZE), offset: String(offset) });
+  const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (libraryId != null) params.set("libraryId", libraryId);
   const page = paperListResponseSchema.parse(await daemonFetch<unknown>(`/api/papers?${params}`, { signal }));
   if (page.offset !== offset) throw new Error("Paper list returned an unexpected offset");
@@ -237,7 +241,8 @@ export async function daemonListPapers(libraryId?: string, signal?: AbortSignal)
   const papers: PaperMetadata[] = [];
   let offset = 0;
   while (true) {
-    const page = await daemonListPapersPage(libraryId, offset, signal);
+    // Each page request reads the whole list server-side, so take the largest page.
+    const page = await daemonListPapersPage(libraryId, offset, PAPER_LIST_MAX_LIMIT, signal);
     papers.push(...page.papers);
     offset += page.papers.length;
     if (offset >= page.total) return papers;
