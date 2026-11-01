@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, apiFetch } from "@/Lib/Api/Client";
-import { isUnconfiguredRolesMessage } from "@/Lib/ModelRoles";
+import { runRefusalSection } from "@/Lib/RunRefusal";
 import type { SearchBody, StoredSettings } from "@/Lib/Api/Types";
 
 describe("apiFetch", () => {
@@ -31,13 +31,18 @@ describe("apiFetch", () => {
     });
   });
 
-  it("words a run refused for roles without a model with the roles' names", async () => {
+  it("words a run refused before it started with every missing setting, pointing at the first one's section", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
-          error: "Cannot start query:\n  - Model roles: no model for planner, writer",
+          error: "Cannot start query:\n  - Model roles: no model for planner, writer\n  - Search: No search providers enabled",
           code: "BAD_REQUEST",
-          details: { unconfiguredRoles: ["planner", "writer"] },
+          details: {
+            problems: [
+              { kind: "rolesWithoutModel", roles: ["planner", "writer"] },
+              { kind: "noneEnabled", list: "search" },
+            ],
+          },
         }),
         { status: 400, headers: { "Content-Type": "application/json" } },
       ),
@@ -46,23 +51,33 @@ describe("apiFetch", () => {
     const error: unknown = await apiFetch("/api/queries").catch((err: unknown) => err);
     if (!(error instanceof ApiError)) throw new Error("expected an ApiError");
     expect(error.status).toBe(400);
-    expect(isUnconfiguredRolesMessage(error.displayMessage)).toBe(true);
+    expect(runRefusalSection(error.displayMessage)).toBe("roles");
     expect(error.message).toContain("查询规划、DR 写作");
-    expect(error.message).toContain("设置 → 模型角色");
+    expect(error.message).toContain("没有启用的搜索源");
   });
 
-  it("keeps the backend's text for any other refusal", async () => {
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ error: "Cannot start query:\n  - Reranker: baseUrl not configured" }), {
-        status: 400,
+  it("points a refusal without roles at the section that fixes it, and keeps other errors as the backend wrote them", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ error: "Cannot start query", details: { problems: [{ kind: "serviceUnconfigured", service: "reranker" }] } }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    const refusal: unknown = await apiFetch("/api/queries").catch((err: unknown) => err);
+    if (!(refusal instanceof ApiError)) throw new Error("expected an ApiError");
+    expect(runRefusalSection(refusal.displayMessage)).toBe("reranker");
+    expect(refusal.message).toContain("Reranker 没有填 Base URL");
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "Query not found" }), {
+        status: 404,
         headers: { "Content-Type": "application/json" },
       }),
     );
-
-    const error: unknown = await apiFetch("/api/queries").catch((err: unknown) => err);
-    if (!(error instanceof ApiError)) throw new Error("expected an ApiError");
-    expect(isUnconfiguredRolesMessage(error.displayMessage)).toBe(false);
-    expect(error.message).toContain("Reranker");
+    const other: unknown = await apiFetch("/api/queries/x").catch((err: unknown) => err);
+    if (!(other instanceof ApiError)) throw new Error("expected an ApiError");
+    expect(runRefusalSection(other.displayMessage)).toBeNull();
+    expect(other.message).toBe("Query not found");
   });
 
   it("tells a backend it cannot reach from a backend that answered with an error", async () => {

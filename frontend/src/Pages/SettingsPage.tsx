@@ -18,6 +18,7 @@ import { Button } from "@/Components/Ui";
 import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/Features/Settings/Payloads";
 import { api } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
+import { isSettingsSection, SECTION_LABEL_KEYS, type SettingsSection } from "@/Lib/SettingsSections";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { useSettingsStore } from "@/Stores/SettingsStore";
@@ -48,52 +49,35 @@ import { keepOfferedModels, newModelId } from "./Settings/Factories";
 import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./Settings/SectionsMisc";
 import { ZoteroSection } from "./Settings/SectionsZotero";
 
-type Section =
-  | "zotero"
-  | "providers"
-  | "roles"
-  | "embedding"
-  | "reranker"
-  | "search"
-  | "retrieval"
-  | "ingestion"
-  | "deepResearch"
-  | "presets"
-  | "health";
-
-const NAV_ITEMS: Record<Section, { labelKey: string; icon: typeof Database }> = {
-  zotero: { labelKey: "settings.navZotero", icon: LibraryBig },
-  providers: { labelKey: "settings.navProviders", icon: Database },
-  roles: { labelKey: "settings.navRoles", icon: Cpu },
-  embedding: { labelKey: "settings.navEmbedding", icon: BarChart3 },
-  reranker: { labelKey: "settings.navReranker", icon: SlidersHorizontal },
-  search: { labelKey: "settings.navSearch", icon: Search },
-  retrieval: { labelKey: "settings.navRetrieval", icon: FileSearch },
-  ingestion: { labelKey: "settings.navIngestion", icon: ScanText },
-  deepResearch: { labelKey: "settings.navDeepResearch", icon: FlaskConical },
-  presets: { labelKey: "settings.navPresets", icon: BrainCircuit },
-  health: { labelKey: "settings.navHealth", icon: Activity },
+const NAV_ICONS: Record<SettingsSection, typeof Database> = {
+  zotero: LibraryBig,
+  providers: Database,
+  roles: Cpu,
+  embedding: BarChart3,
+  reranker: SlidersHorizontal,
+  search: Search,
+  retrieval: FileSearch,
+  ingestion: ScanText,
+  deepResearch: FlaskConical,
+  presets: BrainCircuit,
+  health: Activity,
 };
 
-const NAV_GROUPS: Array<{ labelKey: string; items: Section[] }> = [
+const NAV_GROUPS: Array<{ labelKey: string; items: SettingsSection[] }> = [
   { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
   { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion", "zotero"] },
   { labelKey: "settings.groupResearch", items: ["deepResearch"] },
   { labelKey: "settings.groupSystem", items: ["presets", "health"] },
 ];
 
-/** `?section=zotero` opens that section (links from the places that need a setting). */
-function isSection(value: string | null): value is Section {
-  return value != null && Object.hasOwn(NAV_ITEMS, value);
-}
-
 export function SettingsPage() {
   const { t } = useTranslation();
   const { settings, loading, error, load } = useSettingsStore();
   const [searchParams] = useSearchParams();
-  const [active, setActive] = useState<Section>(() => {
+  // `?section=zotero` opens that section (links from the places that need a setting).
+  const [active, setActive] = useState<SettingsSection>(() => {
     const requested = searchParams.get("section");
-    return isSection(requested) ? requested : "providers";
+    return isSettingsSection(requested) ? requested : "providers";
   });
   const [providers, setProviders] = useState<LlmProviderConfig[]>([]);
   const [selectedProviderIndex, setSelectedProviderIndex] = useState(0);
@@ -417,7 +401,7 @@ export function SettingsPage() {
                 {t(group.labelKey)}
               </div>
               {group.items.map((key) => {
-                const item = NAV_ITEMS[key];
+                const Icon = NAV_ICONS[key];
                 const isActive = active === key;
                 return (
                   <button
@@ -431,8 +415,8 @@ export function SettingsPage() {
                         : "text-ink-2 hover:bg-surface-2 hover:text-ink"
                     }`}
                   >
-                    <item.icon size={15} />
-                    <span className="whitespace-nowrap">{t(item.labelKey)}</span>
+                    <Icon size={15} />
+                    <span className="whitespace-nowrap">{t(SECTION_LABEL_KEYS[key])}</span>
                   </button>
                 );
               })}

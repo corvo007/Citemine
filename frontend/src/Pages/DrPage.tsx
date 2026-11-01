@@ -3,12 +3,12 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FlaskConical, Play, Plus, RefreshCw, RotateCcw, Square } from "lucide-react";
 import { ErrorNotice } from "@/Components/ErrorNotice";
-import { ModelRolesLink } from "@/Components/ModelRolesLink";
+import { SettingsLink } from "@/Components/SettingsLink";
 import { RunHeader } from "@/Components/RunHeader";
 import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/Components/Ui";
 import { ApiError, api } from "@/Lib/Api/Client";
 import { isDemoMode } from "@/Lib/Demo";
-import { isUnconfiguredRolesMessage } from "@/Lib/ModelRoles";
+import { runRefusalSection } from "@/Lib/RunRefusal";
 import { isImeKey } from "@/Lib/Platform";
 import { reconnectQuery, streamQuery } from "@/Lib/Sse/Stream";
 import { useRunRecovery } from "@/Lib/Sse/useRunRecovery";
@@ -81,6 +81,8 @@ export function DrPage() {
 
   const isRunning = timeline.length > 0 && !done;
   const succeeded = done && error == null && connectionError == null && !cancelled;
+  const refusalSection = runRefusalSection(connectionError);
+  const actionRefusalSection = runRefusalSection(actionError);
   // A running run's time keeps counting between its events.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -459,10 +461,10 @@ export function DrPage() {
                     )}
                   </ErrorNotice>
                 )}
-                {connectionError != null && isUnconfiguredRolesMessage(connectionError) ? (
-                  // Refused before it started: a role it needs has no model, which only Settings can fix.
-                  <ErrorNotice title={t("settings.rolesMissingTitle")} message={connectionError}>
-                    <ModelRolesLink />
+                {connectionError != null && refusalSection != null ? (
+                  // Refused before it started: settings it needs are missing, which only Settings can fix.
+                  <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
+                    <SettingsLink section={refusalSection} />
                   </ErrorNotice>
                 ) : connectionError != null && (
                   <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
@@ -480,7 +482,7 @@ export function DrPage() {
                 )}
                 {actionError != null && (
                   <ErrorNotice title={t("errors.actionFailed")} message={actionError}>
-                    {isUnconfiguredRolesMessage(actionError) && <ModelRolesLink />}
+                    {actionRefusalSection != null && <SettingsLink section={actionRefusalSection} />}
                   </ErrorNotice>
                 )}
               </div>

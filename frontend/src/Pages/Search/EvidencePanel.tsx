@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, FileText } from "lucide-react";
 import { Badge, Segmented, cn } from "@/Components/Ui";
 import { RecordCard, recordCardTitle } from "@/Components/DomainReferenceCards";
-import { ModelRolesLink } from "@/Components/ModelRolesLink";
+import { SettingsLink } from "@/Components/SettingsLink";
 import type { EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
 import { isCitedRecord, type CitedEvidence, type CitedRecord } from "@/Lib/References";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
@@ -212,7 +212,7 @@ function RationaleNotice({ notice }: { notice: EvidenceRationaleNotice }) {
           ? t("progress.evidenceRationaleUnavailable")
           : t("progress.evidenceRationaleFailed", { count: notice.count, error: notice.error ?? "" })}
       </p>
-      {notice.code === "evidence_rationale_unavailable" && <ModelRolesLink variant="inline" />}
+      {notice.code === "evidence_rationale_unavailable" && <SettingsLink section="roles" variant="inline" />}
     </div>
   );
 }

@@ -76,7 +76,7 @@ queriesRoute.post(
         content: { "text/event-stream": {} },
       },
       400: {
-        description: "运行用到的模型角色没有模型（details.unconfiguredRoles）或其他设置不全；运行不会创建",
+        description: "运行缺设置（details.problems 逐项列出：角色没有模型、服务不全、来源全关等）；运行不会创建",
       },
     },
   }),

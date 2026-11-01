@@ -1,7 +1,7 @@
 import { apiUrl } from "@/Lib/Api/Base";
 import { isAbortLike } from "@/Lib/Errors";
 import { LocalizedError } from "@/Lib/I18n/Message";
-import { unconfiguredRolesMessage } from "@/Lib/ModelRoles";
+import { runRefusalMessage } from "@/Lib/RunRefusal";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
 import type {
   ApiErrorPayload,
@@ -49,11 +49,11 @@ export class ApiError extends LocalizedError {
   constructor(status: number, payload: unknown) {
     const message = readServerMessage(payload);
     const unreachable = status === 0 || (status >= 500 && message == null);
-    // A run refused for roles without a model is worded here, so every page that starts one says so.
+    // A run refused before it started is worded here, so every page that starts one names what is missing.
     super(
       unreachable
         ? { key: "errors.unreachable" }
-        : (unconfiguredRolesMessage(payload) ?? message ?? { key: "errors.requestFailed", values: { status } }),
+        : (runRefusalMessage(payload) ?? message ?? { key: "errors.requestFailed", values: { status } }),
     );
     this.name = "ApiError";
     this.status = status;

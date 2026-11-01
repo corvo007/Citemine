@@ -17,9 +17,6 @@ export const llmRoleNameSchema = z.enum([
 ]);
 export type LlmRoleName = z.infer<typeof llmRoleNameSchema>;
 
-/** The error details of a run refused because roles it calls have no model. */
-export const unconfiguredRolesDetailsSchema = z.object({ unconfiguredRoles: z.array(llmRoleNameSchema).min(1) });
-
 /** The model entry ID a role is assigned; "" when none is chosen. */
 export function roleModelId(assignments: LlmRoleAssignments, role: LlmRoleName): string {
   if (role === "planner" || role === "answer" || role === "summarizer") return assignments[role];

@@ -1,18 +1,41 @@
 import type { LlmProvider, RuntimeSettings } from "@/Types/Settings";
-import { roleModelId, unconfiguredRolesDetailsSchema, type LlmRoleName } from "@/Types/ModelRoles";
+import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
+import { preflightRefusalDetailsSchema, type PreflightProblem } from "@/Types/Preflight";
 import { BadRequestError } from "@/Lib/ApiError";
 import { getHealthStatus } from "@/Lib/ServiceHealth";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
-
-interface PreflightError {
-  category: string;
-  message: string;
-}
 
 type RunMode = "local" | "online" | "hybrid" | "deep_research";
 
 const ROLES_HINT =
   "choose a model for each in Settings → Model roles, or `citemine settings set llm <role> <model id>`";
+
+const NONE_ENABLED: Record<Extract<PreflightProblem, { kind: "noneEnabled" }>["list"], string> = {
+  search: "Search: No search providers enabled",
+  download: "Download: No download providers enabled",
+  pdfSource: "PDF Source: No PDF source providers enabled",
+  fullText: "FullText: No fulltext extraction providers enabled",
+  ocr: "OCR: No OCR providers enabled",
+};
+
+/** The English line of a problem, for the error text the CLI and MCP show. */
+function describe(problem: PreflightProblem): string {
+  const service = (name: "embedding" | "reranker") => (name === "embedding" ? "Embedding" : "Reranker");
+  switch (problem.kind) {
+    case "rolesWithoutModel":
+      return `Model roles: no model for ${problem.roles.join(", ")} — ${ROLES_HINT}`;
+    case "roleServiceIncomplete":
+      return `LLM (${problem.role}): API key or baseUrl not configured`;
+    case "noLlmService":
+      return "LLM Providers: No LLM providers configured or enabled";
+    case "serviceUnconfigured":
+      return `${service(problem.service)}: baseUrl not configured`;
+    case "serviceDown":
+      return `${service(problem.service)}: Service down: ${problem.reason}`;
+    case "noneEnabled":
+      return NONE_ENABLED[problem.list];
+  }
+}
 
 /** The model roles a run calls. The planner names every run; the summarizer is optional everywhere. */
 function rolesCalled(searchMode: RunMode, listOnly: boolean): LlmRoleName[] {
@@ -27,30 +50,26 @@ function roleConfig(settings: RuntimeSettings, role: LlmRoleName): LlmProvider |
 
 /**
  * Checks the roles a run calls: each needs a model of its own (nothing falls back to another role's),
- * and that model's provider needs an address and a key. Returns the roles that have no model.
+ * and that model's provider needs an address and a key.
  */
-function checkRoles(settings: RuntimeSettings, roles: readonly LlmRoleName[], errors: PreflightError[]): LlmRoleName[] {
+function checkRoles(settings: RuntimeSettings, roles: readonly LlmRoleName[], problems: PreflightProblem[]): void {
   const unconfigured = roles.filter((role) => roleModelId(settings.llmRoleAssignments, role).length === 0);
-  if (unconfigured.length > 0) {
-    errors.push({ category: "Model roles", message: `no model for ${unconfigured.join(", ")} — ${ROLES_HINT}` });
-  }
+  if (unconfigured.length > 0) problems.push({ kind: "rolesWithoutModel", roles: unconfigured });
   for (const role of roles) {
     const config = roleConfig(settings, role);
     if (unconfigured.includes(role) || config == null) continue;
-    if (config.apiKey.length === 0 || config.baseUrl.length === 0) {
-      errors.push({ category: `LLM (${role})`, message: "API key or baseUrl not configured" });
-    }
+    if (config.apiKey.length === 0 || config.baseUrl.length === 0)
+      problems.push({ kind: "roleServiceIncomplete", role });
   }
-  return unconfigured;
 }
 
-/** One error for everything a run is missing; `details.unconfiguredRoles` lets the client link to the roles. */
-function refuse(errors: PreflightError[], unconfigured: LlmRoleName[], what: string): void {
-  if (errors.length === 0) return;
-  const detail = errors.map((e) => `  - ${e.category}: ${e.message}`).join("\n");
+/** One error for everything a run is missing; `details.problems` lets the client word and link each. */
+function refuse(problems: PreflightProblem[], what: string): void {
+  if (problems.length === 0) return;
+  const detail = problems.map((problem) => `  - ${describe(problem)}`).join("\n");
   throw new BadRequestError(
     `Cannot start ${what}:\n${detail}\n\nRun 'citemine settings set <section>' or 'citemine settings preset apply <name>' to configure.`,
-    unconfigured.length > 0 ? unconfiguredRolesDetailsSchema.parse({ unconfiguredRoles: unconfigured }) : undefined,
+    preflightRefusalDetailsSchema.parse({ problems }),
   );
 }
 
@@ -63,59 +82,36 @@ export function preflightCheck(
   searchMode: RunMode,
   options?: { listOnly?: boolean; ftsOnly?: boolean },
 ): void {
-  const errors: PreflightError[] = [];
+  const problems: PreflightProblem[] = [];
   const isDR = searchMode === "deep_research";
 
   const enabledLlmProviders = settings.llmProviders.filter((p) => p.enabled !== false);
-  if (enabledLlmProviders.length === 0) {
-    errors.push({ category: "LLM Providers", message: "No LLM providers configured or enabled" });
-  }
+  if (enabledLlmProviders.length === 0) problems.push({ kind: "noLlmService" });
 
-  const unconfigured = checkRoles(settings, rolesCalled(searchMode, options?.listOnly === true), errors);
+  checkRoles(settings, rolesCalled(searchMode, options?.listOnly === true), problems);
 
   // Embedding not needed in FTS-only mode (reindex in progress)
   if (options?.ftsOnly !== true) {
-    if (settings.embedding.baseUrl.length === 0) {
-      errors.push({ category: "Embedding", message: "baseUrl not configured" });
-    }
+    if (settings.embedding.baseUrl.length === 0) problems.push({ kind: "serviceUnconfigured", service: "embedding" });
     const embDown = getHealthStatus("embedding");
-    if (embDown != null) errors.push({ category: "Embedding", message: `Service down: ${embDown}` });
+    if (embDown != null) problems.push({ kind: "serviceDown", service: "embedding", reason: embDown });
   }
-  if (settings.reranker.baseUrl.length === 0) {
-    errors.push({ category: "Reranker", message: "baseUrl not configured" });
-  }
+  if (settings.reranker.baseUrl.length === 0) problems.push({ kind: "serviceUnconfigured", service: "reranker" });
   const rrDown = getHealthStatus("reranker");
-  if (rrDown != null) errors.push({ category: "Reranker", message: `Service down: ${rrDown}` });
+  if (rrDown != null) problems.push({ kind: "serviceDown", service: "reranker", reason: rrDown });
 
   // Online/hybrid modes need search + download + OCR
   if (searchMode === "online" || searchMode === "hybrid" || isDR) {
-    const enabledSearch = settings.onlineSearch.searchProviders.filter((p) => p.enabled);
-    if (enabledSearch.length === 0) {
-      errors.push({ category: "Search", message: "No search providers enabled" });
-    }
-
-    const enabledDownload = settings.onlineSearch.downloadProviders.filter((p) => p.enabled);
-    if (enabledDownload.length === 0) {
-      errors.push({ category: "Download", message: "No download providers enabled" });
-    }
-
-    const enabledOcr = settings.ocr.providers.filter((p) => p.enabled);
-    if (enabledOcr.length === 0) {
-      errors.push({ category: "OCR", message: "No OCR providers enabled" });
-    }
-
-    const enabledPdfSource = settings.onlineSearch.pdfSourceProviders.filter((p) => p.enabled);
-    if (enabledPdfSource.length === 0) {
-      errors.push({ category: "PDF Source", message: "No PDF source providers enabled" });
-    }
-
-    const enabledFullText = settings.onlineSearch.fullTextProviders.filter((p) => p.enabled);
-    if (enabledFullText.length === 0) {
-      errors.push({ category: "FullText", message: "No fulltext extraction providers enabled" });
-    }
+    const noneEnabled = (providers: ReadonlyArray<{ enabled: boolean }>) => !providers.some((p) => p.enabled);
+    const online = settings.onlineSearch;
+    if (noneEnabled(online.searchProviders)) problems.push({ kind: "noneEnabled", list: "search" });
+    if (noneEnabled(online.downloadProviders)) problems.push({ kind: "noneEnabled", list: "download" });
+    if (noneEnabled(settings.ocr.providers)) problems.push({ kind: "noneEnabled", list: "ocr" });
+    if (noneEnabled(online.pdfSourceProviders)) problems.push({ kind: "noneEnabled", list: "pdfSource" });
+    if (noneEnabled(online.fullTextProviders)) problems.push({ kind: "noneEnabled", list: "fullText" });
   }
 
-  refuse(errors, unconfigured, "query");
+  refuse(problems, "query");
 }
 
 /** The preflight on the current settings, for a route to refuse a run before it creates or clears anything. */
@@ -125,6 +121,7 @@ export function preflightRun(searchMode: RunMode, options: { listOnly: boolean }
 
 /** A follow-up answers with the answer role; it is refused before the turn is created when that has no model. */
 export function preflightFollowUp(): void {
-  const errors: PreflightError[] = [];
-  refuse(errors, checkRoles(getSettings(), ["answer"], errors), "follow-up");
+  const problems: PreflightProblem[] = [];
+  checkRoles(getSettings(), ["answer"], problems);
+  refuse(problems, "follow-up");
 }

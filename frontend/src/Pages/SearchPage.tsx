@@ -16,8 +16,8 @@ import type { QueryRequest } from "@/Lib/Api/Types";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Button } from "@/Components/Ui";
 import { ErrorNotice } from "@/Components/ErrorNotice";
-import { ModelRolesLink } from "@/Components/ModelRolesLink";
-import { isUnconfiguredRolesMessage } from "@/Lib/ModelRoles";
+import { SettingsLink } from "@/Components/SettingsLink";
+import { runRefusalSection } from "@/Lib/RunRefusal";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/Features/Export/Document";
 import { stripLeadingTitle } from "@/Lib/Outline";
 import { useCitedDrawer } from "@/Components/ReferenceInspector";
@@ -104,6 +104,7 @@ export function SearchPage() {
   const canFollowUp = !demo && routeQueryId != null && done && !isRunning && answer.length > 0;
   // A finished run that found nothing; its stored answer is the API's English notice, worded here.
   const noEvidence = done && !cancelled && error == null && connectionError == null && evidence.length === 0;
+  const refusalSection = runRefusalSection(connectionError);
   const quoteSelection = useSelectionQuote(articleRef, canFollowUp);
 
   const clearDemoTimers = useCallback(() => {
@@ -531,10 +532,10 @@ export function SearchPage() {
               />
             ) : !hasRun ? (
               <IdleState setQuestion={setQuestion} />
-            ) : connectionError != null && isUnconfiguredRolesMessage(connectionError) ? (
-              // Refused before it started: a role it needs has no model, which only Settings can fix.
-              <ErrorNotice className="max-w-[72ch]" title={t("settings.rolesMissingTitle")} message={connectionError}>
-                <ModelRolesLink />
+            ) : connectionError != null && refusalSection != null ? (
+              // Refused before it started: settings it needs are missing, which only Settings can fix.
+              <ErrorNotice className="max-w-[72ch]" title={t("settings.runRefusedTitle")} message={connectionError}>
+                <SettingsLink section={refusalSection} />
               </ErrorNotice>
             ) : connectionError != null ? (
               <ErrorNotice className="max-w-[72ch]" title={t("errors.runStateTitle")} message={connectionError}>

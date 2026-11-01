@@ -34,7 +34,7 @@ POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快�
 API 端点模式：
 
 ```
-POST /api/queries              → 创建查询 + 返回 SSE 观察流（listOnly 时不生成回答，改发 evidence_concepts / evidence_aspects / evidence_rationale，说明跳过或部分失败时发 evidence_rationale_notice）；设置不全时 400 且不创建运行，运行用到的角色没有模型时 details.unconfiguredRoles 列出它们（regenerate / resume / 追问同样在开始前检查）
+POST /api/queries              → 创建查询 + 返回 SSE 观察流（listOnly 时不生成回答，改发 evidence_concepts / evidence_aspects / evidence_rationale，说明跳过或部分失败时发 evidence_rationale_notice）；设置不全时 400 且不创建运行，details.problems 逐项列出缺的设置（`Types/Preflight.ts`：角色没有模型、角色的服务缺地址或 key、服务未配置或连不上、某类来源全部关闭），前端据此逐条说明并链接到对应设置分区（regenerate / resume / 追问同样在开始前检查）
 GET  /api/queries/:id/stream   → 重连到运行中的查询；DR 带 `?after=<seq>` 时只回放该 seq 之后的事件，外加全部文本 / 推理 / 报告增量行（实时流里这些行不带 seq），DR 页断线后用它增量恢复（11-01）
 GET  /api/queries/:id          → 运行的问题、模式、范围、证据与回答；不含 DR 报告的 `references`（报告参考文献在回放事件里，追问自己读，11-01）
 POST /api/queries/:id/cancel   → 显式取消

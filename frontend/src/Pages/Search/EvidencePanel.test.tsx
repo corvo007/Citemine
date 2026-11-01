@@ -89,7 +89,7 @@ it("says above the list why passages carry no explanation, with the way to the m
   // It sits at the top of the panel, before any card.
   const panel = screen.getByTestId("search-evidence-panel");
   expect(panel.querySelector("[data-testid='evidence-rationale-notice'] ~ div article")).not.toBeNull();
-  expect(within(notice).getByRole("link", { name: "去设置模型角色" })).toHaveAttribute(
+  expect(within(notice).getByRole("link", { name: "去「模型角色」设置" })).toHaveAttribute(
     "href",
     "/settings?section=roles",
   );
