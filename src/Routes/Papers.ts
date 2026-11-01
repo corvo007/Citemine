@@ -27,8 +27,9 @@ import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { fromStoredLocation, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { logOperation } from "@/Lib/RequestLogger";
+import { fileResponse } from "@/Lib/FileResponse";
 import { mkdirSync, existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { basename, join, resolve, relative } from "node:path";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
@@ -207,7 +208,7 @@ papersRoute.get(
       404: { description: "Paper or local PDF not found" },
     },
   }),
-  async (c) => {
+  (c) => {
     const paperId = c.req.param("id");
     const libraryId = c.req.query("libraryId") ?? null;
     const resource = getPaperFileResource(paperId, libraryId);
@@ -226,12 +227,9 @@ papersRoute.get(
     }
     if (!existsSync(absPath)) throw new NotFoundError(`Local PDF not found for paper: ${paperId}`);
 
-    const buffer = await readFile(absPath);
-    return new Response(buffer, {
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `inline; filename="${paperId}.pdf"`,
-      },
+    return fileResponse(c, absPath, {
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `inline; filename="${paperId}.pdf"`,
     });
   },
 );

@@ -6,7 +6,7 @@ import { db } from "@/DB/Client";
 import { DATA_DIR } from "@/DB/Client";
 import { media } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
-import { readFile } from "node:fs/promises";
+import { fileResponse } from "@/Lib/FileResponse";
 import { extname, isAbsolute, resolve, relative } from "node:path";
 
 const mediaIdParamSchema = z.object({
@@ -46,7 +46,7 @@ mediaRoute.get(
     },
   }),
   zValidator("param", mediaIdParamSchema),
-  async (c) => {
+  (c) => {
     const { id } = c.req.valid("param");
 
     const row = db.select().from(media).where(eq(media.id, id)).get();
@@ -61,14 +61,13 @@ mediaRoute.get(
       if (rel.startsWith("..") || isAbsolute(rel)) {
         return c.json({ error: "Access denied: path outside data directory" }, 403);
       }
-      const buffer = await readFile(absPath);
       const mimeType = row.mediaType === "table" ? "text/plain; charset=utf-8" : guessMimeType(row.filePath);
       const headers: Record<string, string> = { "Content-Type": mimeType };
       const ext = extname(row.filePath).toLowerCase();
       if (ext === ".html" || ext === ".svg") {
         headers["Content-Disposition"] = `attachment; filename="media${ext}"`;
       }
-      return new Response(buffer, { headers });
+      return fileResponse(c, absPath, headers);
     }
 
     return c.json(row);
