@@ -23,6 +23,7 @@ import { databaseSourceSchema, databaseSearchSchema, databaseReadSchema, databas
 import { formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
 import { localDate } from "@/Lib/LocalDate";
 import { splitContextPrefix } from "@/Lib/ContextPrefix";
+import { TIER_LABELS } from "@/Services/Query/Evidence";
 import {
   TRIAL_STATUSES,
   TRIAL_PHASES,
@@ -924,7 +925,9 @@ function formatPaperDetails(p: PaperMetadata): string {
     `Journal: ${p.journal}${p.impactFactor != null ? ` (IF: ${p.impactFactor})` : ""}${p.quartile != null ? ` ${p.quartile}` : ""}`,
     `Year: ${p.year}`,
     p.doi != null ? `DOI: ${p.doi}` : null,
-    p.citationCount != null ? `Citations: ${p.citationCount}` : null,
+    p.citationCount != null
+      ? `Citations: ${p.citationCount} (as recorded when the paper entered CiteMine, not refreshed; search_online shows each source's current count)`
+      : null,
     `Full text: ${p.fullTextAvailable ? "yes" : "no"}${p.fulltextSource != null ? ` (${p.fulltextSource})` : ""}`,
     p.isRetracted ? "⚠ RETRACTED" : null,
     p.paperType != null ? `Type: ${p.paperType}` : null,
@@ -943,7 +946,9 @@ function formatCorpusOverview(o: CorpusOverview): string {
       .slice(0, 10)
       .map(([y, n]) => `  ${y}: ${n}`),
     "",
-    "Journal tier distribution:",
+    `Journal tier distribution (${Object.entries(TIER_LABELS)
+      .map(([tier, label]) => `tier${tier} = ${label}`)
+      .join(", ")} journal quality):`,
     ...Object.entries(o.byJournalTier).map(([t, n]) => `  ${t}: ${n}`),
   ];
   if (o.topJournals.length > 0) {
