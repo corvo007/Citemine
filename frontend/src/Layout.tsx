@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -47,6 +47,7 @@ export const FOCUS_SEARCH_EVENT = "citemine:focus-search";
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
   const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
   const [recentError, setRecentError] = useState<UiMessage | null>(null);
@@ -144,6 +145,14 @@ export function Layout() {
 
   return (
     <div className="flex h-full bg-paper text-ink">
+      {/* The first Tab stop: keyboard users reach the page without going through the sidebar's recent queries. */}
+      <button
+        type="button"
+        onClick={() => mainRef.current?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-accent-ink focus:shadow-float"
+      >
+        {t("shell.skipToContent")}
+      </button>
       {mobileNavOpen && (
         <button
           type="button"
@@ -266,7 +275,11 @@ export function Layout() {
         </div>
       </aside>
 
-      <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-surface lg:my-2 lg:mr-2 lg:rounded-lg lg:border lg:border-line lg:shadow-card">
+      <main
+        ref={mainRef}
+        tabIndex={-1}
+        className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-surface outline-none lg:my-2 lg:mr-2 lg:rounded-lg lg:border lg:border-line lg:shadow-card"
+      >
         <div className="flex items-center gap-2 border-b border-line px-3 py-2 lg:hidden">
           <IconButton label={t("shell.openNav")} icon={Menu} onClick={() => setMobileNavOpen(true)} />
           <LogoMark size={20} />

@@ -1,5 +1,5 @@
 import { Activity, Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
@@ -51,6 +51,19 @@ export function ProvidersSection({
   const { t } = useTranslation();
   // Deleting asks once, inline in the list row, instead of a browser confirm dialog.
   const [confirmIndex, setConfirmIndex] = useState<number | null>(null);
+  // Keyboard focus is not dropped when the confirmation closes: "cancel" returns it to the row's delete
+  // button, "delete" moves it to the row now in that place (or to "add service" when none is left).
+  const listRef = useRef<HTMLDivElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const [refocus, setRefocus] = useState<{ index: number; target: "delete" | "row" } | null>(null);
+  useEffect(() => {
+    if (refocus == null) return;
+    const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-provider-row]");
+    const row = rows?.[Math.min(refocus.index, rows.length - 1)];
+    const target = row?.querySelector<HTMLElement>(refocus.target === "delete" ? "[data-delete]" : "button");
+    (target ?? addRef.current)?.focus();
+    setRefocus(null);
+  }, [refocus]);
   const updateProvider = (patch: Partial<LlmProviderConfig>) => {
     setProviders((current) =>
       current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)),
@@ -74,10 +87,11 @@ export function ProvidersSection({
       <Header title={t("settings.navProviders")} onSave={onSave} busy={busy} />
       <div className="flex flex-col gap-4 xl:flex-row">
         <div className="w-full shrink-0 xl:w-60">
-          <div className="overflow-hidden rounded-md border border-line">
+          <div ref={listRef} className="overflow-hidden rounded-md border border-line">
             {providers.map((provider, index) => (
               <div
                 key={`${provider.id}-${index}`}
+                data-provider-row
                 className={`group flex w-full items-center gap-1 border-b border-line pl-3 pr-1.5 text-sm last:border-0 ${
                   selectedIndex === index ? "bg-accent-soft text-accent-ink" : "text-ink-2 hover:bg-surface-2"
                 }`}
@@ -102,6 +116,7 @@ export function ProvidersSection({
                       onClick={() => {
                         setConfirmIndex(null);
                         onDelete(index);
+                        setRefocus({ index, target: "row" });
                       }}
                       className="rounded p-1 text-danger hover:bg-danger-soft"
                     >
@@ -109,9 +124,13 @@ export function ProvidersSection({
                     </button>
                     <button
                       type="button"
+                      autoFocus
                       title={t("common.cancel")}
                       aria-label={t("common.cancel")}
-                      onClick={() => setConfirmIndex(null)}
+                      onClick={() => {
+                        setConfirmIndex(null);
+                        setRefocus({ index, target: "delete" });
+                      }}
                       className="rounded p-1 text-muted hover:bg-surface-2"
                     >
                       <X size={13} />
@@ -120,6 +139,7 @@ export function ProvidersSection({
                 ) : (
                   <button
                     type="button"
+                    data-delete
                     disabled={busy}
                     title={t("settings.deleteProvider")}
                     aria-label={t("settings.deleteProvider")}
@@ -134,6 +154,7 @@ export function ProvidersSection({
             {providers.length === 0 && <div className="px-3 py-2 text-sm text-faint">{t("settings.noProviders")}</div>}
           </div>
           <button
+            ref={addRef}
             type="button"
             onClick={() => {
               setProviders((current) => [

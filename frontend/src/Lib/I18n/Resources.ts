@@ -16,6 +16,7 @@ export const resources = {
         recent: "最近查询",
       },
       shell: {
+        skipToContent: "跳到正文",
         demoMode: "Demo 模式",
         offline: "已离线，后台任务仍会继续运行",
         reindex: "索引需要重建，检索会暂时降级为 FTS",
@@ -316,6 +317,7 @@ export const resources = {
         recent: "Recent",
       },
       shell: {
+        skipToContent: "Skip to content",
         demoMode: "Demo mode",
         offline: "Offline. Background tasks continue on the backend.",
         reindex: "Vector index needs rebuilding. Search may use FTS fallback.",
