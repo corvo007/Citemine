@@ -24,7 +24,7 @@ import type {
   RelatedPaper,
 } from "@/Lib/Api/Types";
 import { PaperDetail, relationFailure, type RelationFailure } from "./Papers/Detail";
-import { EmptyPapers, ListFooter, ListLoading, PaperRow, StatsStrip, UploadPanel } from "./Papers/List";
+import { EmptyPapers, ListFailed, ListFooter, ListLoading, PaperRow, StatsStrip, UploadPanel } from "./Papers/List";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "./Papers/Selection";
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
 import { ZoteroExportDialog, type ZoteroExportRequest } from "@/Features/Zotero/ExportDialog";
@@ -107,6 +107,7 @@ export function PapersPage() {
     try {
       setStats(await api.getPaperStats(libraryFilter ?? undefined));
     } catch (error) {
+      setStats(null);
       setListError(readError(error));
     }
   }, [demo, libraryFilter]);
@@ -450,11 +451,16 @@ export function PapersPage() {
 
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-center gap-3 border-b border-line px-4 py-2.5 sm:px-5">
-          <div className="min-w-0 truncate text-sm font-medium text-ink">
-            {t("papers.countLine", { shown: papers.length.toLocaleString(), total: total.toLocaleString() })}
-          </div>
+          {/* No count before a list has loaded: "0 / 0" would say the library is empty. */}
+          {(papers.length > 0 || (!loading && listError == null)) && (
+            <div className="min-w-0 truncate text-sm font-medium text-ink">
+              {t("papers.countLine", { shown: papers.length.toLocaleString(), total: total.toLocaleString() })}
+            </div>
+          )}
           {loading && <Loader2 size={14} className="animate-spin text-faint" />}
-          {listError != null && <div className="min-w-0 truncate text-xs text-danger">{messageText(listError)}</div>}
+          {listError != null && papers.length > 0 && (
+            <div className="min-w-0 truncate text-xs text-danger">{messageText(listError)}</div>
+          )}
           <div className="ml-auto flex items-center gap-2 md:hidden">
             <input
               value={q}
@@ -485,6 +491,15 @@ export function PapersPage() {
           {papers.length === 0 ? (
             loading ? (
               <ListLoading />
+            ) : listError != null ? (
+              // A list that did not load is not an empty library: say so, and offer to load it again.
+              <ListFailed
+                message={listError}
+                onRetry={() => {
+                  void fetchPapers(0);
+                  void loadStats();
+                }}
+              />
             ) : (
               <EmptyPapers
                 onUpload={openUploadDialog}

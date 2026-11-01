@@ -2,11 +2,13 @@ import { useState, type ChangeEvent, type DragEvent, type RefObject } from "reac
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/Lib/I18n/Message";
 import { formatProgressDetail } from "@/Lib/Progress";
-import { FileText, FolderInput, Loader2, Square, SquareCheck, Upload, X } from "lucide-react";
+import { FileText, FolderInput, Loader2, RefreshCw, Square, SquareCheck, Upload, X } from "lucide-react";
 import type { PaperUploadState } from "@/Features/Papers/Upload";
 import type { LibrarySummary, PaperMetadata, PaperStatsResponse } from "@/Lib/Api/Types";
 import { Badge, Button, EmptyState, StatTile, cn } from "@/Components/Ui";
 import { LibraryPicker } from "@/Components/LibraryPicker";
+import { ErrorNotice } from "@/Components/ErrorNotice";
+import type { UiMessage } from "@/Lib/I18n/Message";
 import { authorYearLine } from "@/Lib/PaperLabel";
 
 export function UploadPanel({
@@ -122,24 +124,26 @@ export function UploadPanel({
   );
 }
 
+/** The counts, or a dash while they load or when they did not: never a 0 the library may not have. */
 export function StatsStrip({ stats }: { stats: PaperStatsResponse | null }) {
   const { t } = useTranslation();
   const overview = stats?.overview;
+  const count = (value: number | undefined) => (value == null ? "–" : value.toLocaleString());
   return (
     <div className="mt-3 grid grid-cols-3 gap-2">
       <StatTile
         label={t("papers.statTotal")}
-        value={(overview?.totalPapers ?? 0).toLocaleString()}
+        value={count(overview?.totalPapers)}
         className="px-2.5 py-1.5"
       />
       <StatTile
         label={t("papers.statFullText")}
-        value={(overview?.fullText ?? 0).toLocaleString()}
+        value={count(overview?.fullText)}
         className="px-2.5 py-1.5"
       />
       <StatTile
         label={t("papers.statAbstract")}
-        value={(overview?.abstractOnly ?? 0).toLocaleString()}
+        value={count(overview?.abstractOnly)}
         className="px-2.5 py-1.5"
       />
     </div>
@@ -288,6 +292,19 @@ export function EmptyPapers({
           </Button>
         )}
       </EmptyState>
+    </div>
+  );
+}
+
+export function ListFailed({ message, onRetry }: { message: UiMessage; onRetry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-full items-center justify-center p-6">
+      <ErrorNotice className="max-w-lg" title={t("papers.listFailed")} message={message}>
+        <Button icon={RefreshCw} onClick={onRetry}>
+          {t("common.retry")}
+        </Button>
+      </ErrorNotice>
     </div>
   );
 }
