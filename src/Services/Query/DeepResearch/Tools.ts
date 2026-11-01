@@ -29,7 +29,7 @@ import {
   readPaperChunks,
   getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
-import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
+import { addPaperToLibrary, searchOnly, ingestPapers, checkRequestedSources } from "@/Services/Library/Operations";
 import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
@@ -635,6 +635,7 @@ async function executeSearchOnline(
   ctx: ToolContext,
 ): Promise<{ candidates: SearchCandidate[]; diagnostics: string[] }> {
   if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
+  checkRequestedSources(params.sources);
 
   // Query-level cache: avoid redundant external API calls for identical queries
   const mergedFilters = { ...params.filters, ...ctx.userFilters };

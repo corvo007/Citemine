@@ -27,7 +27,7 @@ import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
 import { funnelKey, type PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
-import { NotFoundError, InternalError } from "@/Lib/ApiError";
+import { NotFoundError, InternalError, BadRequestError } from "@/Lib/ApiError";
 import { getLibrary } from "@/Services/Library/Management";
 import { log } from "@/Lib/Logger";
 import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
@@ -77,6 +77,25 @@ export interface SearchOptions {
 }
 
 export type ProviderSearchOutcome = { results: number } | { error: string };
+
+/**
+ * Sources an agent names (MCP or Deep Research search_online) must be enabled in the settings: with a
+ * disabled one, nothing was left to search and the call failed as a retryable 503 "No enabled search
+ * providers". Throws a 400 that names the enabled sources. Quick search's domain whitelist is not
+ * checked: it names every source its domain suits, and searchOnly keeps the enabled ones.
+ */
+export function checkRequestedSources(sources: string[] | undefined): void {
+  if (sources == null || sources.length === 0) return;
+  const enabled = getSettings()
+    .onlineSearch.searchProviders.filter((p) => p.enabled)
+    .map((p) => p.provider);
+  const unusable = sources.filter((source) => !enabled.some((provider) => provider === source));
+  if (unusable.length === 0) return;
+  throw new BadRequestError(
+    `${unusable.join(", ")} ${unusable.length === 1 ? "is" : "are"} not enabled in CiteMine's settings. Enabled sources: ${enabled.join(", ")}. Name some of these, or leave sources out to search them all.`,
+    { unusable, enabled },
+  );
+}
 
 /**
  * Search academic databases — returns NormalizedPaper[] ranked by relevance + quality.

@@ -19,6 +19,10 @@ export const searchSourceSchema = z.enum([
   "core",
 ]);
 
+/** search_online's `sources`, for the MCP and Deep Research tools alike (checked by checkRequestedSources). */
+export const SEARCH_SOURCES_DESCRIPTION =
+  "Only search these sources (default: every source enabled in CiteMine's settings). A source not enabled there is rejected with the list of enabled ones. E.g. ['pubmed', 'arxiv']";
+
 /**
  * search_online's candidates per call. Each carries its whole abstract: 153 candidates of the 11-01
  * searches averaged 2,400 characters (median 2,200, p90 3,000, max 9,400). The MCP result keeps under

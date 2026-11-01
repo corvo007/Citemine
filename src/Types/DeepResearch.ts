@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
-import { searchSourceSchema } from "@/Types/MCP";
+import { searchSourceSchema, SEARCH_SOURCES_DESCRIPTION } from "@/Types/MCP";
 import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
 import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrugLabel } from "@/Types/Domain";
 import { databaseSourceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
@@ -55,10 +55,7 @@ export const searchOnlineParamsSchema = z.object({
       "Search queries for ONE topic — reformulations, synonyms, multilingual variants (max 3). For independent topics, use batch_execute with separate search_online calls",
     ),
   maxResultsPerQuery: z.number().int().positive().optional().describe("Max candidates returned (default 40)"),
-  sources: z
-    .array(searchSourceSchema)
-    .optional()
-    .describe("Only search these databases (default: all enabled). E.g. ['arxiv', 'semantic_scholar', 'pubmed']"),
+  sources: z.array(searchSourceSchema).optional().describe(SEARCH_SOURCES_DESCRIPTION),
   filters: queryFiltersSchema.optional().describe("Metadata filters to narrow results"),
 });
 export type SearchOnlineParams = z.infer<typeof searchOnlineParamsSchema>;

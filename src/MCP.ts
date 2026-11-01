@@ -20,7 +20,12 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Libr
 import { libraryNameSchema } from "@/Types/Library";
 import type { LibraryListResponse, PaperReadResponse, RemovePaperResponse } from "@/Types/Api";
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
-import { SEARCH_ONLINE_DEFAULT_RESULTS, SEARCH_ONLINE_MAX_RESULTS } from "@/Types/MCP";
+import {
+  SEARCH_ONLINE_DEFAULT_RESULTS,
+  SEARCH_ONLINE_MAX_RESULTS,
+  SEARCH_SOURCES_DESCRIPTION,
+  searchSourceSchema,
+} from "@/Types/MCP";
 import { BoundedMap } from "@/Lib/BoundedMap";
 import { ok, fail } from "@/MCP/Result";
 import { registerDatabaseTools, registerTrialAndDrugTools } from "@/MCP/DomainTools";
@@ -106,7 +111,7 @@ server.tool(
 
 server.tool(
   "search_online",
-  "Search academic databases (PubMed, Semantic Scholar, CrossRef, OpenAlex). Returns candidate papers ranked by relevance + quality. Papers are NOT ingested — use ingest_papers to add selected ones to the library. Each call should target ONE search topic. Multiple queries should be reformulations of the SAME topic (synonyms, abbreviation expansions, translations) — NOT independent topics. For independent topics, make separate calls.",
+  "Search the academic databases enabled in CiteMine's settings — of PubMed (through Europe PMC), Semantic Scholar (its API, or its website's search: semantic_scholar_internal), Crossref, OpenAlex, arXiv, bioRxiv and CORE. Returns candidate papers ranked by relevance + quality. Papers are NOT ingested — use ingest_papers to add selected ones to the library. Each call should target ONE search topic. Multiple queries should be reformulations of the SAME topic (synonyms, abbreviation expansions, translations) — NOT independent topics. For independent topics, make separate calls.",
   {
     queries: z
       .array(z.string())
@@ -124,21 +129,7 @@ server.tool(
       .describe(
         `Candidates to return, best first (default ${SEARCH_ONLINE_DEFAULT_RESULTS}, at most ${SEARCH_ONLINE_MAX_RESULTS}). Each comes with its whole abstract, about 2,400 characters (most 1,500–3,000, a few up to 9,000). The result stays under ${SEARCH_RESULT_BUDGET.toLocaleString("en-US")} characters: candidates past that are listed without their abstracts, which get_paper_details shows by candidateId. ${SEARCH_ONLINE_DEFAULT_RESULTS} nearly always fit whole; raise it for a broader sweep`,
       ),
-    sources: z
-      .array(
-        z.enum([
-          "semantic_scholar",
-          "semantic_scholar_internal",
-          "crossref",
-          "openalex",
-          "arxiv",
-          "pubmed",
-          "biorxiv",
-          "core",
-        ]),
-      )
-      .optional()
-      .describe("Only search these databases (default: all enabled). E.g. ['arxiv', 'semantic_scholar']"),
+    sources: z.array(searchSourceSchema).optional().describe(SEARCH_SOURCES_DESCRIPTION),
     filters: z
       .object({
         minYear: z.number().optional().describe("Earliest publication year (e.g. 2020)"),
