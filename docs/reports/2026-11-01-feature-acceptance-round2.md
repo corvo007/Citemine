@@ -1,7 +1,7 @@
 # 逐项功能验收：第二至第五轮与第一轮修复回归（2026-11-01）
 
 > 计划与方法：`docs/plans/2026-11-01-feature-acceptance-rounds.md`。第一轮报告：`docs/reports/2026-11-01-feature-acceptance.md`。
-> 状态：五个测试 agent 全部完成（只测不修）。MCP 黑盒的 A–F 前半与 E、论文列表性能、Zotero 一批已修或正在修，其余缺陷待用户排序（见 §7）。
+> 状态：五个测试 agent 全部完成（只测不修）；11-01 晚所有可修缺陷已修复合并并快速验证，见 §7。
 > 证据：各轮工作区 `tmp/accept-r2`、`tmp/accept-r3`、`tmp/accept-r4`、`tmp/accept-r5`、`tmp/accept-fe2` 下的 `evidence/` / `shots/` / `out/`（gitignore，清理工作区前如需留存请先挑出）。
 > 环境：五个 agent 并行，load average 6–20；约 11:58 起机器严重换页（swap 16–22 GB），这段时间的速度数据不可用。各轮都用正式库副本（`sqlite3 .backup` + `cp -c`）、自己的守护进程与 Vite 端口，测的是 10:40 构建的 `dist`（HEAD e5bad1e）。
 
@@ -116,8 +116,19 @@ Claude Code CLI 无头运行，任务 1、2 用 Sonnet，任务 3 用 Haiku，`-
 - 工作区仍在：`tmp/accept-r2`（24 MB，数据已删）、`tmp/accept-r3`（5.2 GB 表观，含数据副本与 Zotero 元数据快照）、`tmp/accept-r4`（5.1 GB，性能与 MCP 修复 agent 正以它为数据源）、`tmp/accept-r5`（5.8 GB）、`tmp/accept-fe2`（5.7 GB）。修复全部合并验证后再移入废纸篓。
 - 测试运行：正式库里第一轮留下的测试快搜与追问、第五轮 agent 只在副本里。
 
-## 7. 修复状态与待排
+## 7. 修复状态（11-01 晚）
 
-- 已修并在 main：MCP A–E、F 前半；论文列表性能（`ff83314`）。尚未重新构建 `dist`，合并全部修复后统一构建、`db:push`（先备份）、重启并快速验证。
-- 修复中（各自 worktree）：Zotero（N1、N2、N4、N9、N11、N17、N19、N23、性能 #7）；MCP G–P；性能审计 17 条（四个 agent，见 `docs/reports/2026-11-01-backend-performance-audit.md`）。
-- 待用户排序：第二轮 S1–S20；第三轮 N3、N5–N8、N10、N12–N16、N18、N20–N22 与缺功能；第五轮 R1–R7；前端回归 #12、#28（WebKit）、转圈动画、Markdown 转义、#31 文案。
+全部合并到 main、构建并重启后快速验证（API + Chromium）。
+
+- MCP A–P：已修（N 无需改代码，当前提取已无页眉残留）。
+- Zotero N1、N2、N4、N9、N11、N17、N19、N23 与导入流式化：已修，**未在真实 Zotero 上复测**（需用户同意）。
+- 性能审计 17 条：已修，见 `docs/reports/2026-11-01-backend-performance-audit.md`「修复结果」。
+- 第二轮 S1–S20：已修 17 项；S16（未保存提醒）、S20（"发现"可勾选）判为功能需求待用户决定；S7 余项（被拒绝的运行仍显示运行页头）未做。
+- 第三轮 N3、N5–N8、N10、N12–N16、N18、N20、N22：已修；N21 由 DR 标签带日期（同日同题带时分）解决；另做了用户要的论文库页建库 / 改名 / 删库（删除前用 `GET /api/libraries/:id/deletion` 的实数说明后果）、选中论文"加入库…"、选择栏导出 RIS / BibTeX。
+- 第五轮 R1–R6：已修；R7 九项修了八项，"被打断 agent 的花费不计入"需要按调用落库用量的设计，待用户决定；另做了用户要的侧栏历史分页（`GET /api/queries?limit&offset`，"加载更早的查询"）。
+- 前端回归：#12（Chromium 滚动锚定，时间线容器关掉 overflow-anchor）、#28（Safari 点查找框按钮焦点留在输入框，真 Safari 已复现）、#14 转圈暂停、Markdown 转义（网页入库路径去掉 Defuddle 转义，只影响新入库）、#13（揭示后核对并重试）、#31 文案：已修；#15 展开笔记白帧部分修复（WebKit 最终规则未测，headless Chromium 全白帧未定因）。
+- 真 Safari 输入法（#29）：1–5 用户手测通过（该输入法设置下回车上屏英文、空格上屏候选），6 即 #28 已修。computer use 发出的按键绕过输入法，自动化测不了拼音组字。
+- 只列证据的证据面板改为占满主内容区（用户：居中与快搜不一致）；标签文字下伸被裁（Badge 内层行高）已修。
+- 遗留数据：10-26 一个 DR 空库（`lib-64666ede4f12`）`origin` 已改为 `deep_research`。
+
+待用户决定：推送 origin；真实 Zotero 复测；S16、S20、R7 花费计入；存量回填（17 条 DR 事件去 `rawRecord`、115 篇页眉残留、246 MB 孤儿 OCR 缓存、旧 Markdown 转义段落）。
