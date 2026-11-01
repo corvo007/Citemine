@@ -132,3 +132,30 @@ Claude Code CLI 无头运行，任务 1、2 用 Sonnet，任务 3 用 Haiku，`-
 - 遗留数据：10-26 一个 DR 空库（`lib-64666ede4f12`）`origin` 已改为 `deep_research`。
 
 待用户决定：推送 origin；真实 Zotero 复测；S16、S20、R7 花费计入；存量回填（17 条 DR 事件去 `rawRecord`、115 篇页眉残留、246 MB 孤儿 OCR 缓存、旧 Markdown 转义段落）。
+
+## 8. 11-01 晚：收尾修复、MCP 黑盒复测与发行版
+
+**收尾修复（已合并）**：设置 S16 未保存提醒（分区标记、单区放弃、离开 / 刷新前询问，路由改为 data router）、S20「发现」先勾选再添加；Zotero 重新加入的条目改链、导入 / 同步校验集合 key；Europe PMC / arXiv 的结构化查询每次搜索只发一次；easyScholar 每秒 5 次、被拒时整体暂停并加倍间隔；R7「被打断 agent 花费计入」搁置（`docs/plans/shelved.md`）。
+
+**发行版**：SEA 从任意目录（CLI / MCP）启动时本地提取找不到 docext（`import()` 按当前目录解析）已修（`c95c3d42`）；重新打包的 SEA 与桌面版（DMG / zip）在隔离数据目录实测：从无关目录启动本地提取正常，App 启动、拉起自带守护进程并进入新手引导。Docker：`.dockerignore` 漏了 `tmp/`（构建上下文含各 agent 的数据副本，`d98ee597` 已修）；本机 Colima 虚拟机磁盘只有 11.7 GB，镜像构建空间紧张。
+
+**真实混合快搜**：一次 36.1 s，但与 10-29 的 63.9 / 68.4 s 非同条件（回答 1.7k 字 / 55 条证据 / 7 个新向量对 5.7k 字 / 102 条 / 120 个），可归于 11-01 代码的只有期刊质量补全约 2–3 s；要定量需同题、同数据副本、新旧构建背靠背对比。
+
+**MCP 黑盒复测**（同三题、同设置，Sonnet × 2 + Haiku；证据 `tmp/mcp-r2/`）：三题都完成，数字可溯源（任务 3 Haiku 自己误称一篇「已在总库」，工具未如此标注）；add_to_library 从 7 + 5 次降到 0，篇数与数据库一致。A、B、D、E、H、I、K、L、M 已消失，P 大部分消失；仍在或有变化：
+
+- C（中低）：默认 15 条带完整摘要约 47.5K 字，接近客户端落盘线（约 50K）；两个模型都把 maxResults 设成 20 导致落盘重搜。工具说明只说「调大可更广」，没提体积。
+- F（低）：CORE 6 次里错过 3 次 10 s 截止（设置里它的超时是 15 s）；同一源会出现两条说明。
+- G（半）：候选标出 `in CiteMine`；候选 ID 每次随机（有意不改）。
+- J（变化）：默认摘要视图已带格式化结果值；`section=results` 仍是原始 JSON。
+- N：FLOW NEJM 旧段落的页眉残留（存量）。
+
+新问题：
+
+| # | 严重 | 问题 | 位置 |
+| --- | --- | --- | --- |
+| M1 | 中低 | `remove_paper` 说「数据全局保留」，实际移除最后一个库标签后下次启动连同 PDF 删除（界面 11-01 已改为先确认，MCP 漏改） | `MCP.ts:553,565`、`WorkMaintenance.ts:18` |
+| M2 | 低 | `search_online` 的 `sources` 枚举与示例不看用户设置，传停用的源得 503「No enabled search providers」且 retryable；描述只写 4 个库、实际 7 个 | `MCP.ts:165,183-194`、`SearchDispatch.ts:57` |
+| M3 | 低 | `get_corpus_overview` 的 Top journals 按原始期刊名分组（NEJM 两行）且不给篇数 | `PaperRepository.ts:275-292` |
+| M4 | 低 | 多源合并时按引用数保留摘要，可能留下出版社笔误版（WJD 一篇 P < 0.05 / P > 0.05） | `SearchDispatch.ts:245-279` |
+| M5 | 低 | 试验搜索摘要超 4 字也截断；分页行打出约 1.1 KB 的 sourceUrl，无下一页仍提示 cursor | `ClinicalTrialsFormat.ts:73-76,119-123` |
+| M6 | 低 | MCP 文本仍有内部代码（`pdf_ocr` / `abstract_only`、"works table"） | `MCP.ts:250,932` |
