@@ -9,8 +9,10 @@ export interface PaperUploadState {
   taskId: string | null;
   running: boolean;
   done: boolean;
-  /** The user stopped it; distinct from a failure. */
+  /** The user asked to stop it (distinct from a failure); a running upload then says what it did by then. */
   cancelled: boolean;
+  /** Why asking the upload to stop failed; it is still running. */
+  cancelError: UiMessage | null;
   /** Ended with an error event; `error` carries the server's message when it sent one. */
   failed: boolean;
   /**
@@ -31,6 +33,7 @@ export const initialPaperUploadState: PaperUploadState = {
   running: false,
   done: false,
   cancelled: false,
+  cancelError: null,
   failed: false,
   lost: false,
   detail: null,
@@ -87,6 +90,7 @@ export function summarizeUpload(result: UploadResultEvent): Array<{ text: UiMess
     ["papers.countDuplicates", result.duplicates, "neutral"],
     ["papers.countAbstractOnly", result.abstractOnly, "warn"],
     ["papers.countFailed", result.failed, "danger"],
+    ["papers.countCancelled", result.cancelled, "neutral"],
   ];
   return counts
     .filter(([, count]) => count > 0)

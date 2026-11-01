@@ -232,10 +232,13 @@ export function PapersPage() {
     setUploadState((current) => reducePaperUploadEvent(current, event));
   }, []);
 
+  // An upload that ended with a result changed papers and counts, stopped part-way or not; once per upload.
+  const refreshedUpload = useRef<PaperUploadState["result"]>(null);
   useEffect(() => {
-    if (!uploadState.done || uploadState.failed || uploadState.cancelled) return;
+    if (!uploadState.done || uploadState.result == null || refreshedUpload.current === uploadState.result) return;
+    refreshedUpload.current = uploadState.result;
     refresh();
-  }, [refresh, uploadState.cancelled, uploadState.done, uploadState.failed]);
+  }, [refresh, uploadState.done, uploadState.result]);
 
   // Persist the in-flight upload taskId so progress can be resumed after navigation/refresh; forget
   // it once the upload has ended, not when this page only lost its stream (as a reload does).
@@ -327,11 +330,23 @@ export function PapersPage() {
     [applyUploadEvent, demo, targetLibraryId],
   );
 
+  // A running upload is asked to stop and followed until it says what it ingested before stopping; one
+  // the server has not named yet (its files still sending) is stopped by dropping the request.
+  const taskId = uploadState.taskId;
   const cancelUpload = useCallback(() => {
-    uploadControllerRef.current?.abort();
-    if (uploadState.taskId != null && !demo) void api.cancelPaperTask(uploadState.taskId).catch(() => {});
-    setUploadState({ ...initialPaperUploadState, done: true, cancelled: true });
-  }, [demo, uploadState.taskId]);
+    if (taskId == null || demo) {
+      uploadControllerRef.current?.abort();
+      for (const timer of uploadTimersRef.current) clearTimeout(timer);
+      setUploadState({ ...initialPaperUploadState, done: true, cancelled: true });
+      return;
+    }
+    setUploadState((current) => ({ ...current, cancelled: true, cancelError: null }));
+    api.cancelPaperTask(taskId).catch((error: unknown) => {
+      // 404: the upload had already ended; its result and `done` come on the stream.
+      if (error instanceof ApiError && error.status === 404) return;
+      setUploadState((current) => ({ ...current, cancelled: false, cancelError: readError(error) }));
+    });
+  }, [demo, taskId]);
 
   // A paper is a tag set; removing it from one library leaves it in the others.
   const removeFromLibrary = useCallback(

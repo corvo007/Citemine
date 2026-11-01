@@ -73,6 +73,10 @@ export const papersStrings = {
     countAbstractOnly: "仅摘要 {{count}} 篇",
     countFailed: "失败 {{count}} 篇",
     untitledFile: "（无文件名）",
+    countCancelled: "未入库 {{count}} 篇",
+    stopping: "正在停止…",
+    uploadStopped: "已停止：停止前已入库 {{ingested}} / {{total}} 篇",
+    cancelFailed: "没能停止上传：{{message}}",
   },
   en: {
     refresh: "Refresh",
@@ -149,5 +153,9 @@ export const papersStrings = {
     countAbstractOnly: "{{count}} abstract only",
     countFailed: "{{count}} failed",
     untitledFile: "(no file name)",
+    countCancelled: "{{count}} not ingested",
+    stopping: "Stopping…",
+    uploadStopped: "Stopped: {{ingested}} / {{total}} paper(s) ingested before the stop",
+    cancelFailed: "Could not stop the upload: {{message}}",
   },
 } as const;

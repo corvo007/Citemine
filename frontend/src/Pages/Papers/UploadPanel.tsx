@@ -43,7 +43,7 @@ export function UploadPanel({
     onFiles(Array.from(event.target.files ?? []));
     event.target.value = "";
   };
-  const finished = state.result != null && state.done && !state.failed && !state.cancelled ? state.result : null;
+  const finished = state.result != null && state.done && !state.failed ? state.result : null;
 
   return (
     <div className="p-4">
@@ -102,7 +102,10 @@ export function UploadPanel({
         {finished != null && (
           <div role="status" className="mt-2 space-y-1.5">
             <div className={cn("text-xs font-medium", finished.ingested > 0 ? "text-ok" : "text-ink-2")}>
-              {t("papers.imported", { ingested: finished.ingested, total: finished.total })}
+              {t(state.cancelled ? "papers.uploadStopped" : "papers.imported", {
+                ingested: finished.ingested,
+                total: finished.total,
+              })}
             </div>
             {summarizeUpload(finished).length > 0 && (
               <div className="flex flex-wrap gap-1">
@@ -115,16 +118,30 @@ export function UploadPanel({
             )}
           </div>
         )}
-        {state.cancelled && <div className="mt-2 text-xs text-muted">{t("papers.uploadCancelled")}</div>}
+        {state.cancelled && state.done && finished == null && !state.failed && (
+          <div className="mt-2 text-xs text-muted">{t("papers.uploadCancelled")}</div>
+        )}
+        {state.cancelError != null && (
+          <p role="alert" className="mt-2 text-xs text-danger">
+            {t("papers.cancelFailed", { message: messageText(state.cancelError) })}
+          </p>
+        )}
         {state.failed && (
           <div className="mt-2 text-xs text-danger">{messageText(state.error ?? { key: "papers.uploadUnknownError" })}</div>
         )}
         {state.running && (
-          <Button variant="ghost" size="xs" icon={X} onClick={onCancel} className="mt-1 text-danger">
-            {t("papers.cancel")}
+          <Button
+            variant="ghost"
+            size="xs"
+            icon={X}
+            disabled={state.cancelled}
+            onClick={onCancel}
+            className="mt-1 text-danger"
+          >
+            {t(state.cancelled ? "papers.stopping" : "papers.cancel")}
           </Button>
         )}
-        {state.papers.length > 0 && !state.cancelled && (
+        {state.papers.length > 0 && (
           <div className="mt-2 max-h-32 space-y-0.5 overflow-auto border-t border-line pt-2 text-[11px] text-muted">
             <PaperProgressLines
               lines={state.running ? state.papers.slice(-4) : state.papers}
