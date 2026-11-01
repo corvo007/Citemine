@@ -4,8 +4,10 @@ import { useTranslation } from "react-i18next";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
 import { ROLE_LABEL_KEYS } from "@/Lib/ModelRoles";
-import { newModelId } from "./Factories";
+import { newModelEntry } from "./Factories";
+import { ModelDiscoveryDialog } from "./ModelDiscovery";
 import type {
+  DiscoveredModel,
   EmbeddingConfig,
   LlmModelEntry,
   LlmProviderConfig,
@@ -41,7 +43,8 @@ export function ProvidersSection({
   roles: LlmRoleAssignments | null;
   setProviders: (updater: (current: LlmProviderConfig[]) => LlmProviderConfig[]) => void;
   setSelectedIndex: (index: number) => void;
-  onDiscover: (provider: LlmProviderConfig, index: number) => Promise<void>;
+  /** The provider's models as listed with the form's values, or null when that failed. */
+  onDiscover: (provider: LlmProviderConfig) => Promise<DiscoveredModel[] | null>;
   onTest: (provider: LlmProviderConfig, index: number) => Promise<void>;
   testResult: { index: number; result: ProviderTestResult } | null;
   onSave: () => Promise<void>;
@@ -56,6 +59,19 @@ export function ProvidersSection({
   const listRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const [refocus, setRefocus] = useState<{ index: number; target: "delete" | "row" } | null>(null);
+  // Discovered models wait here for the user to pick which to add to the provider they were listed for.
+  const [discovery, setDiscovery] = useState<{ index: number; models: DiscoveredModel[] } | null>(null);
+  const discoveryProvider = discovery == null ? undefined : providers[discovery.index];
+  // Closing the picker returns focus to "Discover", which lost it while disabled during the listing.
+  const discoverRef = useRef<HTMLButtonElement>(null);
+  const discoveryShown = useRef(false);
+  useEffect(() => {
+    if (discovery != null) discoveryShown.current = true;
+    else if (discoveryShown.current) {
+      discoveryShown.current = false;
+      discoverRef.current?.focus();
+    }
+  }, [discovery]);
   useEffect(() => {
     if (refocus == null) return;
     const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-provider-row]");
@@ -67,6 +83,13 @@ export function ProvidersSection({
   const updateProvider = (patch: Partial<LlmProviderConfig>) => {
     setProviders((current) =>
       current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)),
+    );
+  };
+  const addModels = (providerIndex: number, entries: LlmModelEntry[]) => {
+    setProviders((current) =>
+      current.map((provider, index) =>
+        index === providerIndex ? { ...provider, models: [...provider.models, ...entries] } : provider,
+      ),
     );
   };
   const updateModel = (modelIndex: number, patch: Partial<LlmModelEntry>) => {
@@ -232,9 +255,14 @@ export function ProvidersSection({
                 <h3 className="text-sm font-medium text-ink">{t("settings.models")}</h3>
                 <div className="flex items-center gap-2">
                   <button
+                    ref={discoverRef}
                     type="button"
                     disabled={busy || selectedProvider.apiHost.trim().length === 0}
-                    onClick={() => void onDiscover(selectedProvider, selectedIndex)}
+                    onClick={() =>
+                      void onDiscover(selectedProvider).then((models) => {
+                        if (models != null) setDiscovery({ index: selectedIndex, models });
+                      })
+                    }
                     className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <RefreshCw size={12} className="mr-1 inline" />
@@ -242,21 +270,7 @@ export function ProvidersSection({
                   </button>
                   <button
                     type="button"
-                    onClick={() =>
-                      setProviders((current) =>
-                        current.map((provider, index) =>
-                          index === selectedIndex
-                            ? {
-                                ...provider,
-                                models: [
-                                  ...provider.models,
-                                  { id: newModelId(), name: t("settings.newModel"), model: "", maxTokens: 4096, temperature: 0.3 },
-                                ],
-                              }
-                            : provider,
-                        ),
-                      )
-                    }
+                    onClick={() => addModels(selectedIndex, [newModelEntry(t("settings.newModel"), "")])}
                     className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2"
                   >
                     <Plus size={12} className="mr-1 inline" />
@@ -336,6 +350,18 @@ export function ProvidersSection({
           </div>
         )}
       </div>
+      {discovery != null && discoveryProvider != null && (
+        <ModelDiscoveryDialog
+          providerName={discoveryProvider.name || t("settings.unnamed")}
+          discovered={discovery.models}
+          existing={new Set(discoveryProvider.models.map((model) => model.model))}
+          onAdd={(picked) => {
+            addModels(discovery.index, picked.map((model) => newModelEntry(model.name, model.id)));
+            setDiscovery(null);
+          }}
+          onClose={() => setDiscovery(null)}
+        />
+      )}
     </section>
   );
 }

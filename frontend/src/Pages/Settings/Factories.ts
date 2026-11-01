@@ -1,6 +1,7 @@
 import type {
   DownloadProviderConfig,
   FullTextProviderConfig,
+  LlmModelEntry,
   LlmProviderConfig,
   LlmRoleAssignments,
   OcrProviderConfig,
@@ -9,12 +10,13 @@ import type {
 } from "@/Lib/Api/Types";
 
 /**
- * Assign a stable client-side id to a freshly added/discovered model. The backend's ensureIds
- * preserves non-empty ids, so a role assignment can target the new model immediately — without
- * waiting for a save round-trip to mint an id (which would otherwise leave the role unbound).
+ * A model entry added by hand ("Add") or picked from a provider's discovered models. It gets a stable
+ * client-side id: the backend's ensureIds preserves non-empty ids, so a role assignment can target the
+ * new model immediately — without waiting for a save round-trip to mint an id (which would otherwise
+ * leave the role unbound).
  */
-export function newModelId(): string {
-  return `model_${crypto.randomUUID().slice(0, 8)}`;
+export function newModelEntry(name: string, model: string): LlmModelEntry {
+  return { id: `model_${crypto.randomUUID().slice(0, 8)}`, name, model, maxTokens: 4096, temperature: 0.3 };
 }
 
 /**

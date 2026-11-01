@@ -26,6 +26,7 @@ import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { useSettingsStore } from "@/Stores/SettingsStore";
 import type {
   DeepResearchConfig,
+  DiscoveredModel,
   EmbeddingConfig,
   HealthResult,
   JournalQualityConfig,
@@ -47,7 +48,7 @@ import {
   RolesSection,
 } from "./Settings/SectionsModels";
 import { IngestionSection, SearchSection } from "./Settings/SectionsSources";
-import { keepOfferedModels, newModelId } from "./Settings/Factories";
+import { keepOfferedModels } from "./Settings/Factories";
 import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./Settings/SectionsMisc";
 import { ZoteroSection } from "./Settings/SectionsZotero";
 
@@ -216,32 +217,23 @@ export function SettingsPage() {
     });
   };
 
-  // Discover available models WITHOUT destroying existing entries — appending only
-  // genuinely new models preserves each model's id so LLM role assignments never orphan.
-  const discoverModels = async (provider: LlmProviderConfig, index: number) => {
-    await runAction({ key: "settings.modelsUpdated" }, async () => {
-      const result = await api.discoverModels(provider);
-      setProviders((current) =>
-        current.map((entry, entryIndex) => {
-          if (entryIndex !== index) return entry;
-          const existing = new Set(entry.models.map((model) => model.model));
-          const additions = result.models
-            .filter((discovered) => !existing.has(discovered.id))
-            .map((discovered) => ({
-              id: newModelId(),
-              name: discovered.name,
-              model: discovered.id,
-              maxTokens: 4096,
-              temperature: 0.3,
-            }));
-          return { ...entry, models: [...entry.models, ...additions] };
-        }),
-      );
-    });
+  // Lists the provider's models with the form's current values and changes nothing: the providers
+  // section asks which of them to add. Null when the listing failed (the reason is shown).
+  const discoverModels = async (provider: LlmProviderConfig): Promise<DiscoveredModel[] | null> => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      return (await api.discoverModels(provider)).models;
+    } catch (err) {
+      setMessage(readError(err));
+      return null;
+    } finally {
+      setBusy(false);
+    }
   };
 
   // Probe the provider with the form's current values: the same /models call Discover uses,
-  // but reported as reachability + latency instead of being merged into the model list.
+  // but reported as reachability + latency instead of being offered as models to add.
   const testProvider = async (provider: LlmProviderConfig, index: number) => {
     setBusy(true);
     setProviderTest(null);
