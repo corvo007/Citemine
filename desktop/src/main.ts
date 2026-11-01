@@ -29,7 +29,7 @@ async function openWindow(): Promise<void> {
   if (opening != null) return opening;
   opening = createWindow()
     .catch((error: unknown) => {
-      dialog.showErrorBox("CiteMine 启动失败", error instanceof Error ? error.message : String(error));
+      dialog.showErrorBox("无法打开 CiteMine", error instanceof Error ? error.message : String(error));
       app.quit();
     })
     .finally(() => {
@@ -155,7 +155,7 @@ if (!app.requestSingleInstanceLock()) {
       await openWindow();
     })
     .catch((error: unknown) => {
-      dialog.showErrorBox("CiteMine 启动失败", String(error));
+      dialog.showErrorBox("无法打开 CiteMine", String(error));
       app.quit();
     });
 }
