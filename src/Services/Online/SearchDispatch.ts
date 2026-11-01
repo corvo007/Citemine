@@ -241,7 +241,36 @@ export function annotateProvenance(papers: NormalizedPaper[], providerName: stri
   }
 }
 
-/** Merge per-provider tracking arrays from `source` into `target` (target is mutated). */
+/**
+ * Whose abstract a merged paper keeps, most trusted first. PubMed (searched through Europe PMC) has the
+ * MEDLINE abstract, which NLM curates and corrects after errata; arXiv and bioRxiv the authors' own text
+ * of the preprint; Semantic Scholar plain text gathered from those and from publishers; Crossref the
+ * publisher's deposit as first filed (not updated for corrections, often JATS-marked); CORE repository
+ * harvests; OpenAlex a text rebuilt from a word-position index of the others. On 11-01 a WJD
+ * meta-analysis read "P < 0.05" in Crossref and OpenAlex and "P > 0.05" in PubMed and the article.
+ */
+const ABSTRACT_SOURCE_ORDER: readonly string[] = [
+  "pubmed",
+  "arxiv",
+  "biorxiv",
+  "semantic_scholar",
+  "semantic_scholar_internal",
+  "s2_recommendations",
+  "crossref",
+  "core",
+  "openalex",
+] satisfies readonly (SearchProviderConfig["provider"] | "s2_recommendations")[];
+
+/** The rank of the most trusted source a record's abstract came from; Infinity without an abstract. */
+function abstractRank(paper: NormalizedPaper): number {
+  return Math.min(
+    ...(paper.abstractFromProviders ?? []).map((source) => {
+      const rank = ABSTRACT_SOURCE_ORDER.indexOf(source);
+      return rank < 0 ? ABSTRACT_SOURCE_ORDER.length : rank;
+    }),
+  );
+}
+
 /** Copy one field the kept record lacks (null, undefined or empty list) from its duplicate. */
 function fillMissing<K extends keyof NormalizedPaper>(target: NormalizedPaper, source: NormalizedPaper, key: K): void {
   const value = target[key];
@@ -249,11 +278,13 @@ function fillMissing<K extends keyof NormalizedPaper>(target: NormalizedPaper, s
 }
 
 /**
- * Merge a duplicate of the same paper from another provider into the kept record. Every field the
- * kept record lacks is filled (identifiers such as arxivId/s2Id drive later full-text sources), a
+ * Merge a duplicate of the same paper from another provider into the kept record. The abstract is the
+ * one from the more trusted source (ABSTRACT_SOURCE_ORDER), whichever record is kept; every other field
+ * the kept record lacks is filled (identifiers such as arxivId/s2Id drive later full-text sources), a
  * second PDF link becomes an alternate download, and retraction or open access from any source wins.
  */
 function mergeProvenance(target: NormalizedPaper, source: NormalizedPaper): void {
+  if (abstractRank(source) < abstractRank(target)) target.abstract = source.abstract;
   target.sources = unionStrings(target.sources, source.sources);
   target.abstractFromProviders = unionStrings(target.abstractFromProviders, source.abstractFromProviders);
   target.fulltextUrlFromProviders = unionStrings(target.fulltextUrlFromProviders, source.fulltextUrlFromProviders);
