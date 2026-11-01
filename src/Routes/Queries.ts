@@ -39,7 +39,8 @@ import {
   isTaskRunning,
 } from "@/Lib/Pipeline/TaskRegistry";
 import { mcpSearchOnlineSchema, mcpSearchLibrarySchema } from "@/Types/MCP";
-import { searchOnly, cacheCandidates, checkRequestedSources } from "@/Services/Library/Operations";
+import { searchOnly, cacheCandidates } from "@/Services/Library/Operations";
+import { checkRequestedSources } from "@/Services/Online/SearchDispatch";
 import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { capPerWork } from "@/Services/Query/CandidateFusion";

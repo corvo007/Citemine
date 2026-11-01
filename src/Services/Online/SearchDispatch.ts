@@ -3,7 +3,7 @@ import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
 import { getSearchProvider } from "@/Lib/ProviderRegistry";
-import { isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
+import { BadRequestError, isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
 import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
 import type { SearchProviderConfig } from "@/Types/Settings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
@@ -137,6 +137,25 @@ export async function enrichPapers(
       if (paper.journal != null) paper.quality = qualityMap.get(journalQualityKey(paper.journal));
     }
   }
+}
+
+/**
+ * Sources an agent names (MCP or Deep Research search_online) must be enabled in the settings: with a
+ * disabled one, nothing was left to search and the call failed as a retryable 503 "No enabled search
+ * providers". Throws a 400 that names the enabled sources. Quick search's domain whitelist is not
+ * checked: it names every source its domain suits, and searchOnly keeps the enabled ones.
+ */
+export function checkRequestedSources(sources: string[] | undefined): void {
+  if (sources == null || sources.length === 0) return;
+  const enabled = getSettings()
+    .onlineSearch.searchProviders.filter((p) => p.enabled)
+    .map((p) => p.provider);
+  const unusable = sources.filter((source) => !enabled.some((provider) => provider === source));
+  if (unusable.length === 0) return;
+  throw new BadRequestError(
+    `${unusable.join(", ")} ${unusable.length === 1 ? "is" : "are"} not enabled in CiteMine's settings. Enabled sources: ${enabled.join(", ")}. Name some of these, or leave sources out to search them all.`,
+    { unusable, enabled },
+  );
 }
 
 // --- Provider dispatch ---

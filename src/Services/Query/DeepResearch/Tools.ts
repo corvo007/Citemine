@@ -29,7 +29,8 @@ import {
   readPaperChunks,
   getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
-import { addPaperToLibrary, searchOnly, ingestPapers, checkRequestedSources } from "@/Services/Library/Operations";
+import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
+import { checkRequestedSources } from "@/Services/Online/SearchDispatch";
 import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
