@@ -8,7 +8,7 @@ import { api } from "@/Lib/Api/Client";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { clearDemoMode, setDemoMode } from "@/Lib/Demo";
-import { buildSiliconFlowConfig, SILICONFLOW_HOST } from "@/Features/Onboarding/SiliconFlow";
+import { buildSiliconFlowConfig, SILICONFLOW_HOST, type SiliconFlowConfig } from "@/Features/Onboarding/SiliconFlow";
 import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
 import type { LlmProviderConfig, LlmRoleAssignments, SettingsResponse } from "@/Lib/Api/Types";
 
@@ -38,88 +38,78 @@ export function OnboardingPage() {
   }, [load, loading, settings]);
 
   useEffect(() => {
-    if (settings != null && !needsOnboarding(settings)) navigate("/search", { replace: true });
-  }, [navigate, settings]);
+    // Someone already set up goes on to search; the wizard's own "done" screen waits for "Get started".
+    if (mode !== "done" && settings != null && !needsOnboarding(settings)) navigate("/search", { replace: true });
+  }, [mode, navigate, settings]);
 
-  const applySiliconFlow = async () => {
-    const current = await ensureSettings(settings);
-    const config = buildSiliconFlowConfig(apiKey.trim(), current);
-    await persistConfig(current, [config.provider], config.roleAssignments, config.embedding, config.reranker);
-  };
+  const applySiliconFlow = () => persistConfig((current) => buildSiliconFlowConfig(apiKey.trim(), current));
 
-  const applyCustom = async () => {
-    const current = await ensureSettings(settings);
-    const provider: LlmProviderConfig = {
-      id: "prov_custom",
-      name: custom.name.trim() || t("onboarding.customName"),
-      type: "openai",
-      apiHost: custom.apiHost.trim(),
-      apiKey: custom.apiKey.trim(),
-      enabled: true,
-      models: [
-        {
-          id: CUSTOM_MODEL_ID,
-          name: custom.model.trim(),
-          model: custom.model.trim(),
-          maxTokens: 8192,
-          temperature: 0.3,
+  const applyCustom = () =>
+    persistConfig((current) => {
+      const provider: LlmProviderConfig = {
+        id: "prov_custom",
+        name: custom.name.trim() || t("onboarding.customName"),
+        type: "openai",
+        apiHost: custom.apiHost.trim(),
+        apiKey: custom.apiKey.trim(),
+        enabled: true,
+        models: [
+          {
+            id: CUSTOM_MODEL_ID,
+            name: custom.model.trim(),
+            model: custom.model.trim(),
+            maxTokens: 8192,
+            temperature: 0.3,
+          },
+        ],
+      };
+      // The one model takes every role: each role is chosen explicitly, nothing falls back to a default.
+      const roleAssignments: LlmRoleAssignments = {
+        planner: CUSTOM_MODEL_ID,
+        answer: CUSTOM_MODEL_ID,
+        summarizer: CUSTOM_MODEL_ID,
+        deepResearch: {
+          coordinator: CUSTOM_MODEL_ID,
+          researcher: CUSTOM_MODEL_ID,
+          evaluator: CUSTOM_MODEL_ID,
+          writer: CUSTOM_MODEL_ID,
         },
-      ],
-    };
-    // The one model takes every role: each role is chosen explicitly, nothing falls back to a default.
-    const roleAssignments: LlmRoleAssignments = {
-      planner: CUSTOM_MODEL_ID,
-      answer: CUSTOM_MODEL_ID,
-      summarizer: CUSTOM_MODEL_ID,
-      deepResearch: {
-        coordinator: CUSTOM_MODEL_ID,
-        researcher: CUSTOM_MODEL_ID,
-        evaluator: CUSTOM_MODEL_ID,
-        writer: CUSTOM_MODEL_ID,
-      },
-    };
-    await persistConfig(
-      current,
-      [provider],
-      roleAssignments,
-      {
-        ...current.embedding,
-        provider: "openai",
-        baseUrl: custom.apiHost.trim(),
-        apiKey: custom.apiKey.trim(),
-        model: custom.embeddingModel.trim(),
-      },
-      {
-        ...current.reranker,
-        provider: "openai",
-        baseUrl: custom.apiHost.trim(),
-        apiKey: custom.apiKey.trim(),
-        model: custom.rerankerModel.trim(),
-      },
-    );
-  };
+      };
+      return {
+        provider,
+        roleAssignments,
+        embedding: {
+          ...current.embedding,
+          provider: "openai",
+          baseUrl: custom.apiHost.trim(),
+          apiKey: custom.apiKey.trim(),
+          model: custom.embeddingModel.trim(),
+        },
+        reranker: {
+          ...current.reranker,
+          provider: "openai",
+          baseUrl: custom.apiHost.trim(),
+          apiKey: custom.apiKey.trim(),
+          model: custom.rerankerModel.trim(),
+        },
+      };
+    });
 
-  const persistConfig = async (
-    current: SettingsResponse,
-    providersToUpsert: LlmProviderConfig[],
-    roleAssignments: LlmRoleAssignments,
-    embedding: SettingsResponse["embedding"],
-    reranker: SettingsResponse["reranker"],
-  ) => {
+  // Reading the current settings is inside the try too, so a backend that cannot be reached is reported here.
+  const persistConfig = async (build: (current: SettingsResponse) => SiliconFlowConfig) => {
     setSaving(true);
     setError(null);
     try {
-      const replacingIds = new Set(providersToUpsert.map((provider) => provider.id));
-      await api.saveLlmProviders([
-        ...current.llmProviders.filter((provider) => !replacingIds.has(provider.id)),
-        ...providersToUpsert,
-      ]);
+      const current = settings ?? (await api.getSettings());
+      const { provider, roleAssignments, embedding, reranker } = build(current);
+      await api.saveLlmProviders([...current.llmProviders.filter((entry) => entry.id !== provider.id), provider]);
       await api.saveEmbedding(embedding);
       await api.saveReranker(reranker);
       await api.saveLlmRoles(roleAssignments);
       clearDemoMode();
-      await load();
+      // The done screen before the reload, which makes the settings no longer fresh.
       setMode("done");
+      await load();
     } catch (err) {
       setError(readError(err));
     } finally {
@@ -374,8 +364,4 @@ function Field({
       />
     </label>
   );
-}
-
-async function ensureSettings(settings: SettingsResponse | null): Promise<SettingsResponse> {
-  return settings ?? api.getSettings();
 }
