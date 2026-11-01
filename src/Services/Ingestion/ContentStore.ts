@@ -153,12 +153,13 @@ export function fromStoredLocation(location: string): string | null {
 }
 
 /**
- * Delete a content hash's PDF and extracted media, once its work is gone. Returns whether there was
- * a PDF (full-text works hash their text and store none).
+ * Delete a content hash's PDF, extracted media and OCR cache (regions and their crops), once its work
+ * is gone. Returns whether there was a PDF (full-text works hash their text and store none).
  */
 export function removeContentFiles(contentHash: string): boolean {
   const hadPdf = existsSync(contentPath(contentHash));
-  for (const path of [contentPath(contentHash), join(DATA_DIR, "media", contentHash)]) {
+  const ocrCache = [join(OCR_CACHE_DIR, `${contentHash}.json`), join(OCR_CACHE_DIR, contentHash)];
+  for (const path of [contentPath(contentHash), join(DATA_DIR, "media", contentHash), ...ocrCache]) {
     try {
       rmSync(path, { recursive: true, force: true });
     } catch (err) {
