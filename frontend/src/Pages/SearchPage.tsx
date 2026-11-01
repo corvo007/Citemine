@@ -49,7 +49,7 @@ export function SearchPage() {
   const demo = isDemoMode();
   const { queryId, title, statusStep, statusDetail: statusMessage, evidence, answer, done, cancelled, error } =
     useQueryStore();
-  const { concepts, aspects, reset, applyEvent } = useQueryStore();
+  const { concepts, aspects, rationaleNotice, reset, applyEvent } = useQueryStore();
   const statusDetail = messageText(statusMessage);
   const { applyReplay, connectionError, connectionRetryable, failConnection } = useQueryStore();
   const libraries = useLibraryStore((state) => state.libraries);
@@ -406,6 +406,7 @@ export function SearchPage() {
       main={evidenceMain}
       concepts={concepts}
       aspects={aspects}
+      rationaleNotice={rationaleNotice}
       focusRequest={focusRequest}
       evidence={sortedEvidence}
       followUpFromRank={lastRunRank}

@@ -1,9 +1,11 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
-import { FileText } from "lucide-react";
+import { AlertTriangle, FileText } from "lucide-react";
 import { Badge, Segmented, cn } from "@/Components/Ui";
 import { RecordCard, recordCardTitle } from "@/Components/DomainReferenceCards";
+import { ModelRolesLink } from "@/Components/ModelRolesLink";
+import type { EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
 import { isCitedRecord, type CitedEvidence, type CitedRecord } from "@/Lib/References";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 import { useFindReveal, useFindSurface, type FindSegment } from "@/Features/Find/Context";
@@ -31,6 +33,7 @@ export function EvidencePanel({
   main = false,
   concepts = [],
   aspects = [],
+  rationaleNotice = null,
 }: {
   /** Every passage and record on the page, sorted by rank. */
   evidence: CitedEvidence[];
@@ -50,6 +53,8 @@ export function EvidencePanel({
   concepts?: ConceptGroups;
   /** A list-only run's question aspects, which the cards' explanations name. */
   aspects?: string[];
+  /** A list-only run whose passages carry no explanation, or not all of them, says why above the list. */
+  rationaleNotice?: EvidenceRationaleNotice | null;
 }) {
   const { t } = useTranslation();
   const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
@@ -116,6 +121,7 @@ export function EvidencePanel({
         )}
         {actions}
       </div>
+      {rationaleNotice != null && <RationaleNotice notice={rationaleNotice} />}
       {aspects.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-1.5 text-[11px] text-muted">
           <span className="mr-0.5">{t("search.questionAspects")}</span>
@@ -161,6 +167,29 @@ export function EvidencePanel({
         {!running && evidence.length === 0 && <EvidenceEmpty />}
       </div>
     </aside>
+  );
+}
+
+/**
+ * Why the passages below carry no explanation (no summarizer model, with the way to choose one) or
+ * not all of them (how many failed, and the first error). The run keeps it, so a reopened run shows it too.
+ */
+function RationaleNotice({ notice }: { notice: EvidenceRationaleNotice }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="status"
+      data-testid="evidence-rationale-notice"
+      className="flex flex-wrap items-start gap-x-3 gap-y-1 border-b border-warn/25 bg-warn-soft px-3 py-2 text-sm text-ink-2"
+    >
+      <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warn" />
+      <p className="min-w-0 flex-1 break-words">
+        {notice.code === "evidence_rationale_unavailable"
+          ? t("progress.evidenceRationaleUnavailable")
+          : t("progress.evidenceRationaleFailed", { count: notice.count, error: notice.error ?? "" })}
+      </p>
+      {notice.code === "evidence_rationale_unavailable" && <ModelRolesLink variant="inline" />}
+    </div>
   );
 }
 

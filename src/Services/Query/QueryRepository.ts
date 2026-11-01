@@ -6,10 +6,12 @@ import type { QueryFilters } from "@/Types/Query";
 import { extractionIssueSchema } from "@/Types/Retrieval";
 import {
   evidenceConceptsSchema,
+  evidenceRationaleNoticeSchema,
   evidenceRationaleSchema,
   questionAspectsSchema,
   type EvidenceConcepts,
   type EvidenceRationale,
+  type EvidenceRationaleNotice,
 } from "@/Types/EvidenceRationale";
 import { and, eq, desc, asc, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
@@ -55,6 +57,14 @@ export function setQueryConcepts(queryId: string, concepts: EvidenceConcepts): v
 export function setQueryAspects(queryId: string, aspects: string[]): void {
   db.update(queries)
     .set({ aspects: JSON.stringify(aspects) })
+    .where(eq(queries.id, queryId))
+    .run();
+}
+
+/** Why a list-only search's passages are not (all) explained, kept so a reopened run shows it too. */
+export function setQueryRationaleNotice(queryId: string, notice: EvidenceRationaleNotice): void {
+  db.update(queries)
+    .set({ rationaleNotice: JSON.stringify(notice) })
     .where(eq(queries.id, queryId))
     .run();
 }
@@ -207,6 +217,7 @@ export function clearQueryResults(queryId: string): void {
         rawAnswer: null,
         concepts: null,
         aspects: null,
+        rationaleNotice: null,
         cost: null,
         duration: null,
         timings: null,
@@ -398,6 +409,8 @@ export function getQueryWithContexts(queryId: string) {
     candidateTrace: row.candidateTrace !== null ? jsonArraySchema.parse(JSON.parse(row.candidateTrace)) : null,
     concepts: row.concepts !== null ? evidenceConceptsSchema.parse(JSON.parse(row.concepts)) : null,
     aspects: row.aspects !== null ? questionAspectsSchema.parse(JSON.parse(row.aspects)) : null,
+    rationaleNotice:
+      row.rationaleNotice !== null ? evidenceRationaleNoticeSchema.parse(JSON.parse(row.rationaleNotice)) : null,
     contexts: ctxRows.map((ctx) => {
       const work = ctx.workId != null ? workById.get(ctx.workId) : undefined;
       const paper = ctx.workId != null ? papers.get(ctx.workId) : undefined;

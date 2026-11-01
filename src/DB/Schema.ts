@@ -162,6 +162,8 @@ export const queries = sqliteTable(
     concepts: text("concepts"),
     /** List-only: JSON question aspects the passages' rationales name. */
     aspects: text("aspects"),
+    /** List-only: JSON EvidenceRationaleNotice when explanations were skipped (no summarizer) or failed; null otherwise. */
+    rationaleNotice: text("rationale_notice"),
     answer: text("answer"),
     rawAnswer: text("raw_answer"),
     references: text("references"), // JSON

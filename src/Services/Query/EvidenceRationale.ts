@@ -21,8 +21,9 @@ import {
   saveEvidenceRationales,
   setQueryAspects,
   setQueryConcepts,
+  setQueryRationaleNotice,
 } from "@/Services/Query/QueryRepository";
-import type { EvidenceConcepts, EvidenceRationale } from "@/Types/EvidenceRationale";
+import type { EvidenceConcepts, EvidenceRationale, EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
 import type { LlmProvider } from "@/Types/Settings";
 
 /** How many of a run's passages are explained, in rank order (user, 10-31). */
@@ -250,6 +251,28 @@ export interface RunRationale {
   explain(pipeline: PipelineContext, passageCount: number): Promise<void>;
 }
 
+/**
+ * Saves the notice with the run and sends it for the top of the evidence list, where a reopened run
+ * shows it too; the run log keeps it beside the stage it hit.
+ */
+function notify(pipeline: PipelineContext, queryId: string, write: SseWriter, notice: EvidenceRationaleNotice): void {
+  log.warn({ module: "EvidenceRationale" }, notice.message);
+  setQueryRationaleNotice(queryId, notice);
+  void write("evidence_rationale_notice", notice);
+  pipeline.progress.stage(
+    "degradation",
+    "progress",
+    notice.code === "evidence_rationale_failed"
+      ? {
+          code: notice.code,
+          message: notice.message,
+          metrics: { count: notice.count },
+          ...(notice.error != null ? { error: notice.error } : {}),
+        }
+      : notice,
+  );
+}
+
 export function startRunRationale(input: {
   queryId: string;
   question: string;
@@ -275,11 +298,7 @@ export function startRunRationale(input: {
     },
     async explain(pipeline, passageCount) {
       if (config == null || aspects == null) {
-        log.warn(
-          { module: "EvidenceRationale" },
-          "No summarizer model configured; passages are listed without explanations",
-        );
-        pipeline.progress.stage("degradation", "progress", {
+        notify(pipeline, input.queryId, input.write, {
           code: "evidence_rationale_unavailable",
           message: "No summarizer model configured; passages are listed without explanations",
         });
@@ -303,11 +322,11 @@ export function startRunRationale(input: {
         span.setAttr("failed", outcome.failed);
         if (outcome.failed > 0) {
           span.setStatus("degraded");
-          pipeline.progress.stage("degradation", "progress", {
+          notify(pipeline, input.queryId, input.write, {
             code: "evidence_rationale_failed",
-            message: `Could not explain ${outcome.failed} passages`,
-            metrics: { count: outcome.failed },
-            ...(outcome.error != null ? { error: outcome.error } : {}),
+            message: `Could not explain ${outcome.failed} of ${outcome.passages} passages`,
+            count: outcome.failed,
+            error: outcome.error,
           });
         }
       } finally {

@@ -27,7 +27,7 @@ import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
 import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
 import { zoteroConfigSchema, zoteroImportResultSchema, zoteroSyncResultSchema } from "@/Types/Zotero";
-import { evidenceRationaleEventSchema } from "@/Types/EvidenceRationale";
+import { evidenceRationaleEventSchema, evidenceRationaleNoticeSchema } from "@/Types/EvidenceRationale";
 
 // ─── ANSI colors ───
 
@@ -512,6 +512,17 @@ program
               const header = rationale.quoteHeader != null ? `${rationale.quoteHeader} ` : "";
               out(`  ${D}[${contextId}]${X} ${aspects}${header}${rationale.quote.replaceAll("\n", " ")}`);
             }
+          },
+          // --list: explanations skipped (no summarizer model) or partly failed.
+          evidence_rationale_notice: (data) => {
+            const notice = evidenceRationaleNoticeSchema.parse(data);
+            const hint =
+              notice.code === "evidence_rationale_unavailable"
+                ? " — choose one with 'citemine settings set llm summarizer <model id>'"
+                : notice.error != null
+                  ? `: ${notice.error}`
+                  : "";
+            out(`${Y}Note:${X} ${notice.message}${hint}`);
           },
           answer_delta: (data) => {
             const d = data as { text: string };

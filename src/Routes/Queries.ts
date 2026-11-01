@@ -62,6 +62,7 @@ queriesRoute.post(
       "- `status`：进度更新（step + detail + elapsedMs）",
       "- `title`：由问题生成的运行标题（与检索并行，失败时不发）",
       "- `evidence`：检索到的证据条目",
+      "- `evidence_rationale_notice`：只列证据没有生成或没生成全相关性说明（总结角色未配置 / 有批次失败），随运行保存",
       "- `answer_delta`：流式回答增量",
       "- `answer`：完整回答",
       "- `error`：错误信息",

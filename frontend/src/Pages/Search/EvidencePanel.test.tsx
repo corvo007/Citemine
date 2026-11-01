@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, expect, it, vi } from "vitest";
+import type { EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
 import { citedRecord } from "@/Lib/References";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 import { trialRecord } from "@/Test/Records";
@@ -61,6 +63,43 @@ it("windows a long evidence list and keeps filtering and the follow-up boundary"
   await waitFor(() => expect(screen.queryByText("Paper 1")).not.toBeInTheDocument());
   expect(screen.getByText("Paper 0")).toBeInTheDocument();
   expect(screen.getByText("Paper 2")).toBeInTheDocument();
+});
+
+it("says above the list why passages carry no explanation, with the way to the model roles when no summarizer is set", () => {
+  const props = {
+    evidence: evidence(2),
+    followUpFromRank: 2,
+    filter: "all" as const,
+    onFilterChange: vi.fn(),
+    running: false,
+    highlighted: () => false,
+    onOpen: vi.fn(),
+    main: true,
+  };
+  const view = (rationaleNotice: EvidenceRationaleNotice) => (
+    <MemoryRouter>
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 1200, itemHeight: 200 }}>
+        <EvidencePanel {...props} rationaleNotice={rationaleNotice} />
+      </VirtuosoMockContext.Provider>
+    </MemoryRouter>
+  );
+  const page = render(view({ code: "evidence_rationale_unavailable", message: "No summarizer model configured" }));
+  const notice = screen.getByTestId("evidence-rationale-notice");
+  expect(notice).toHaveTextContent("「总结」角色没有选模型");
+  // It sits at the top of the panel, before any card.
+  const panel = screen.getByTestId("search-evidence-panel");
+  expect(panel.querySelector("[data-testid='evidence-rationale-notice'] ~ div article")).not.toBeNull();
+  expect(within(notice).getByRole("link", { name: "去设置模型角色" })).toHaveAttribute(
+    "href",
+    "/settings?section=roles",
+  );
+
+  page.rerender(
+    view({ code: "evidence_rationale_failed", message: "Could not explain 5 of 40", count: 5, error: "AuthError: bad key" }),
+  );
+  const failed = screen.getByTestId("evidence-rationale-notice");
+  expect(failed).toHaveTextContent("5 条证据未能说明相关性：AuthError: bad key");
+  expect(within(failed).queryByRole("link")).toBeNull();
 });
 
 it("shows a record a follow-up found on its trial card, under the follow-up heading, and opens it", async () => {

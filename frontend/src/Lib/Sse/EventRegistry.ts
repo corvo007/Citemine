@@ -31,7 +31,8 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   evidence_concepts: ["quick-search"],
   evidence_aspects: ["quick-search"],
   evidence_rationale: ["quick-search"],
-  answer: ["quick-search", "deep-research", "follow-up"],
+  evidence_rationale_notice: ["quick-search"],
+  answer:["quick-search", "deep-research", "follow-up"],
   answer_delta: ["quick-search", "deep-research", "follow-up"],
   // Papers ingestion
   upload_result: ["papers"],

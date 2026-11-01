@@ -7,7 +7,9 @@ import type { SseEvidenceEvent } from "@/Lib/Api/Types";
 import {
   evidenceConceptsSchema,
   evidenceRationaleEventSchema,
+  evidenceRationaleNoticeSchema,
   questionAspectsSchema,
+  type EvidenceRationaleNotice,
 } from "../../../src/Types/EvidenceRationale";
 
 export type EvidenceEvent = SseEvidenceEvent & { replay?: boolean; [key: string]: unknown };
@@ -23,6 +25,8 @@ export interface QueryRunState {
   concepts: string[][];
   /** List-only: the question's aspects, which passages' rationales name. */
   aspects: string[];
+  /** List-only: why the passages carry no explanation, or not all of them; shown above the evidence. */
+  rationaleNotice: EvidenceRationaleNotice | null;
   answer: string;
   done: boolean;
   cancelled: boolean;
@@ -42,6 +46,7 @@ export const initialQueryRunState: QueryRunState = {
   evidence: [],
   concepts: [],
   aspects: [],
+  rationaleNotice: null,
   answer: "",
   done: false,
   cancelled: false,
@@ -92,6 +97,10 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
     case "evidence_aspects": {
       const aspects = questionAspectsSchema.safeParse(data.aspects);
       return { ...state, aspects: aspects.success ? aspects.data : state.aspects };
+    }
+    case "evidence_rationale_notice": {
+      const notice = evidenceRationaleNoticeSchema.safeParse(data);
+      return { ...state, rationaleNotice: notice.success ? notice.data : state.rationaleNotice };
     }
     case "evidence_rationale": {
       const batch = evidenceRationaleEventSchema.safeParse(data);

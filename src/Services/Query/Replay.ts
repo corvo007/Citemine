@@ -22,6 +22,9 @@ export function buildQueryReplay(
     if (result.title != null) write("title", { queryId, title: result.title, replay: true });
     if (result.concepts != null) write("evidence_concepts", { concepts: result.concepts, replay: true });
     if (result.aspects != null) write("evidence_aspects", { aspects: result.aspects, replay: true });
+    if (result.rationaleNotice != null) {
+      write("evidence_rationale_notice", { ...result.rationaleNotice, replay: true });
+    }
     for (const ctx of result.contexts) {
       write("evidence", {
         contextId: ctx.id,

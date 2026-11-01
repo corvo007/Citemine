@@ -101,4 +101,36 @@ describe("query reducer", () => {
     expect(final.evidence[0]?.preliminary).toBe(false);
     expect(final.evidence[0]?.rank).toBe(1);
   });
+
+  it("keeps a list-only run's rationale notice, from the live event and from the replay of a saved run", () => {
+    const live = reduceQueryEvent(initialQueryRunState, {
+      type: "evidence_rationale_notice",
+      data: { code: "evidence_rationale_unavailable", message: "No summarizer model configured" },
+    });
+    expect(live.rationaleNotice).toEqual({
+      code: "evidence_rationale_unavailable",
+      message: "No summarizer model configured",
+    });
+
+    const replay = reduceQueryEvent(initialQueryRunState, {
+      type: "evidence_rationale_notice",
+      data: {
+        code: "evidence_rationale_failed",
+        message: "Could not explain 5 of 40 passages",
+        count: 5,
+        error: "AuthError: invalid key",
+        replay: true,
+      },
+    });
+    expect(replay.rationaleNotice).toEqual({
+      code: "evidence_rationale_failed",
+      message: "Could not explain 5 of 40 passages",
+      count: 5,
+      error: "AuthError: invalid key",
+    });
+    // A malformed event leaves what the run already showed.
+    expect(reduceQueryEvent(replay, { type: "evidence_rationale_notice", data: { code: "other" } }).rationaleNotice).toBe(
+      replay.rationaleNotice,
+    );
+  });
 });
