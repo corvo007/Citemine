@@ -182,10 +182,6 @@ function SearchProviderList({
             <Field
               label={t("settings.proxyUrl")}
               type="password"
-              autoComplete="off"
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore="true"
               value={provider.proxyUrl}
               onChange={(proxyUrl) => update(index, { proxyUrl } as Partial<SearchProviderConfig>)}
             />
@@ -194,10 +190,6 @@ function SearchProviderList({
             <Field
               label="API Key"
               type="password"
-              autoComplete="off"
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore="true"
               value={provider.apiKey ?? ""}
               onChange={(apiKey) => update(index, { apiKey } as Partial<SearchProviderConfig>)}
             />
@@ -262,10 +254,6 @@ function PdfSourceProviderList({
             <Field
               label="Token"
               type="password"
-              autoComplete="off"
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore="true"
               value={provider.token}
               onChange={(token) => update(index, { token } as Partial<PdfSourceProviderConfig>)}
             />
@@ -380,10 +368,6 @@ function FullTextProviderList({
             <Field
               label="API Key"
               type="password"
-              autoComplete="off"
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore="true"
               value={provider.apiKey}
               onChange={(apiKey) => update(index, { apiKey } as Partial<FullTextProviderConfig>)}
             />
@@ -392,10 +376,6 @@ function FullTextProviderList({
             <Field
               label={t("settings.instToken")}
               type="password"
-              autoComplete="off"
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore="true"
               value={provider.insttoken}
               onChange={(insttoken) => update(index, { insttoken } as Partial<FullTextProviderConfig>)}
             />
@@ -492,10 +472,6 @@ export function IngestionSection({
                 <Field
                   label="Token"
                   type="password"
-                  autoComplete="off"
-                  data-1p-ignore
-                  data-lpignore="true"
-                  data-bwignore="true"
                   value={provider.token}
                   onChange={(token) => update(index, { token } as Partial<OcrProviderConfig>)}
                 />
@@ -504,10 +480,6 @@ export function IngestionSection({
                 <Field
                   label="API Key"
                   type="password"
-                  autoComplete="off"
-                  data-1p-ignore
-                  data-lpignore="true"
-                  data-bwignore="true"
                   value={provider.apiKey}
                   onChange={(apiKey) => update(index, { apiKey } as Partial<OcrProviderConfig>)}
                 />

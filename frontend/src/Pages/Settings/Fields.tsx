@@ -188,7 +188,18 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
   return <span className="text-xs font-medium text-muted">{children}</span>;
 }
 
-/** Other input attributes pass through (secret fields opt out of password-manager autofill with them). */
+/**
+ * A secret (API key, token, proxy URL with credentials) is not a login password: browsers and
+ * password managers should neither fill it in nor offer to save it.
+ */
+export const SECRET_INPUT_PROPS = {
+  autoComplete: "off",
+  "data-1p-ignore": true,
+  "data-lpignore": "true",
+  "data-bwignore": "true",
+} as const;
+
+/** Other input attributes pass through; a password-type field is treated as a secret (SECRET_INPUT_PROPS). */
 export function Field({
   label,
   value,
@@ -208,6 +219,7 @@ export function Field({
       <FieldLabel>{label}</FieldLabel>
       <input
         {...inputProps}
+        {...(type === "password" ? SECRET_INPUT_PROPS : {})}
         type={type}
         value={value}
         onChange={(event) => onChange(event.target.value)}

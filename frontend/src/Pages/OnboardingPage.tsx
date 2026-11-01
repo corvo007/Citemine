@@ -6,6 +6,7 @@ import { LogoMark, Wordmark } from "@/Components/Brand";
 import { Button } from "@/Components/Ui";
 import { api } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
+import { SECRET_INPUT_PROPS } from "@/Pages/Settings/Fields";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { clearDemoMode, setDemoMode } from "@/Lib/Demo";
@@ -360,6 +361,7 @@ function Field({
     <label className="block">
       <span className="text-xs font-medium text-muted">{label}</span>
       <input
+        {...(type === "password" ? SECRET_INPUT_PROPS : {})}
         autoFocus={autoFocus}
         readOnly={readOnly}
         type={type}

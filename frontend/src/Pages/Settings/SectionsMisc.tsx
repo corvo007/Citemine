@@ -107,10 +107,6 @@ export function JournalQualityBlock({
         <Field
           label={t("settings.easyScholarSecret")}
           type="password"
-          autoComplete="off"
-          data-1p-ignore
-          data-lpignore="true"
-          data-bwignore="true"
           value={easyScholar.secretKey}
           onChange={(secretKey) => setJournalQuality({ ...journalQuality, easyScholar: { ...easyScholar, secretKey } })}
           className="sm:col-span-2"

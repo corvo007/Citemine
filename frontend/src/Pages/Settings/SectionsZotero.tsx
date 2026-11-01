@@ -56,9 +56,6 @@ export function ZoteroSection({
           type="password"
           value={config.bbtToken}
           onChange={(bbtToken) => update({ ...config, bbtToken })}
-          autoComplete="off"
-          data-1p-ignore
-          data-lpignore="true"
         />
         <p className="text-xs leading-5 text-muted">{t("settings.zoteroTokenHint")}</p>
         <NumberField
