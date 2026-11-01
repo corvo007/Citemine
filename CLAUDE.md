@@ -84,7 +84,6 @@
 ### 待你决定
 
 - 是否开源，三选一：完全开源（初衷：除 `docs/` 外代码全部公开，含获取层，卖托管与维护的便利）、部分开源（客户端 AGPL 公开，获取层只在服务端）、闭源（不公开；连接器源自 Zotero，分发时仍要按 AGPL 给出源码或重写）。公开的两条路线都要用不含 `docs/` 的新历史，`package.json` 去 `private` / 改名 / 加 `bin`。**要在获取层迁移开始前定**：完全开源路线不需要迁移。异同见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8
-- 库作为标签第二步：DR 打运行标签而非建库、允许无库论文（先改孤儿清理）；纯全库查询的空库归属已随「取消全局当前库」于 10-31 完成（`docs/plans/2026-10-25-library-tags-ui.md`、`docs/plans/2026-10-27-remove-global-active-library.md`）
 - DR 放在服务端还是本地（服务端：付费点明确，但订阅段落经过运营方、可能要备案；本地：自带 key 或托管模型 API）。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §6
 - 入库门槛方案 C + 摘要入库方案 B（Zotero 无 PDF 条目仅元数据入库一起定）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
 
@@ -168,7 +167,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 
 - 加入库 = 插 junction 行；移出 = 删 junction 行；删库 = 删 junction 行 + 启动时清孤儿 works；限定该库的运行随库删除，全库运行（含所有 DR）改挂默认库保留（10-31）
 - 快搜按用户选的范围过滤（全部或某库），DR 搜全库；`queries.library_scope` 记录是否全库，全库时 `library_id` 是在线论文的入库目标
-- `libraries.origin`：`user` / `deep_research`。没有全局「当前库」（界面 10-25，CLI / MCP / 后端 10-31）：读取默认全库，写入显式给出目标库；全库且不入库的查询 `library_id` 为 null（`docs/plans/2026-10-27-remove-global-active-library.md`）；运行标签与无库论文见 `docs/plans/2026-10-25-library-tags-ui.md`
+- `libraries.origin`：`user` / `deep_research`。没有全局「当前库」（界面 10-25，CLI / MCP / 后端 10-31）：读取默认全库，写入显式给出目标库；全库且不入库的查询 `library_id` 为 null（`docs/plans/2026-10-27-remove-global-active-library.md`）；DR 的库是隐藏库（11-01）：选库处与 `list_libraries` 不列出，论文上只以标签显示（`docs/plans/2026-10-25-library-tags-ui.md`）
 - LanceDB ANN 用 workId BTree 标量索引预过滤；启动时 `table.optimize()` 回收版本碎片，但有新行时会追加一段永不合并的增量索引并挡住碎片合并（JS 只能 `createIndex(replace: true)` 重建合并；LanceDB 停在 0.26.2，升级与 float16 暂缓，见 `docs/plans/shelved.md`）
 
 ### 检索管线
