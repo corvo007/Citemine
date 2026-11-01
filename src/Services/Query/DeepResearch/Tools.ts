@@ -40,15 +40,11 @@ import { getSettings } from "@/Services/Settings";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { sanitizeLlmArgs, parseLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/LlmHelpers";
-import {
-  annotatePaperEvidence,
-  dedupeDuplicatePaperWorks,
-  harmonizePaperEvidence,
-  limitChunksPerPaper,
-} from "@/Services/Query/DeepResearch/EvidenceIdentity";
+import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
+import { refreshPaperEvidence, registerPaperEvidence } from "@/Services/Query/DeepResearch/PaperEvidenceLedger";
 import { log } from "@/Lib/Logger";
 import type { QueryPlan } from "@/Types/Query";
-import type { AskUserResponse, DrEvidenceItem } from "@/Types/DeepResearch";
+import type { AskUserResponse } from "@/Types/DeepResearch";
 import {
   searchTrialsBodySchema,
   getTrialBodySchema,
@@ -323,49 +319,6 @@ export const REVIEWER_TOOLS: ToolSpec[] = [
 
 // ── Tool Execution ──────────────────────────────────────────
 
-function refreshRegisteredPaperEvidence(ctx: ToolContext): void {
-  const registry = ctx.evidenceRegistry;
-  if (registry == null) return;
-  const paperEntries = [...registry.entries()].filter(
-    (entry): entry is [string, Extract<DrEvidenceItem, { kind: "paper_chunk" }>] => entry[1].kind === "paper_chunk",
-  );
-  if (paperEntries.length === 0) return;
-  const refreshed = annotatePaperEvidence(
-    harmonizePaperEvidence(paperEntries.map(([, evidence]) => evidence.result)),
-    ctx.domainEvidenceStore.listClinicalTrials(),
-  );
-  paperEntries.forEach(([canonicalId, evidence], index) => {
-    const refreshedResult = refreshed[index];
-    if (refreshedResult == null) throw new Error(`Missing refreshed paper evidence at index ${index}`);
-    registry.set(canonicalId, { ...evidence, result: refreshedResult });
-  });
-}
-
-/** Resolve identities against evidence already shown in earlier tool calls. This keeps sourceUnit
- * stable across sections, enriches duplicate chunks with the best bibliographic metadata, and still
- * returns every distinct incoming full-text chunk. */
-function preparePaperEvidenceForTool(incoming: RetrieveResult[], ctx: ToolContext): RetrieveResult[] {
-  const registry = ctx.evidenceRegistry;
-  const paperEntries =
-    registry == null
-      ? []
-      : [...registry.entries()].filter(
-          (entry): entry is [string, Extract<DrEvidenceItem, { kind: "paper_chunk" }>] =>
-            entry[1].kind === "paper_chunk",
-        );
-  const existing = paperEntries.map(([, evidence]) => evidence.result);
-  const combined = annotatePaperEvidence(
-    harmonizePaperEvidence([...existing, ...incoming]),
-    ctx.domainEvidenceStore.listClinicalTrials(),
-  );
-  paperEntries.forEach(([canonicalId, evidence], index) => {
-    const combinedResult = combined[index];
-    if (combinedResult == null) throw new Error(`Missing combined paper evidence at index ${index}`);
-    registry?.set(canonicalId, { ...evidence, result: combinedResult });
-  });
-  return dedupeDuplicatePaperWorks(combined.slice(existing.length));
-}
-
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
   // Enforce role-based tool access — reject tools not in this role's tool set
   if (ctx.allowedTools != null && !ctx.allowedTools.has(call.name)) {
@@ -436,17 +389,9 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "search_library": {
       const params = parseLlmArgs(searchLibraryParamsSchema, args);
-      const chunks = preparePaperEvidenceForTool(await executeSearchLibrary(params, ctx), ctx);
-      // Register evidence structurally (Writer reads from registry, not message history)
-      if (ctx.evidenceRegistry != null) {
-        for (const chunk of chunks) {
-          ctx.evidenceRegistry.set(chunk.objectId, {
-            kind: "paper_chunk",
-            canonicalId: chunk.objectId,
-            result: chunk,
-          });
-        }
-      }
+      const found = await executeSearchLibrary(params, ctx);
+      // Registered structurally: the Writer reads evidence from the registry, not message history.
+      const chunks = registerPaperEvidence(ctx.evidenceRegistry, found, ctx.domainEvidenceStore.listClinicalTrials());
       if (chunks.length === 0) {
         const parts = [`No evidence found. Query: "${params.query}"`];
         if (params.paperIds != null && params.paperIds.length > 0)
@@ -478,17 +423,11 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
     }
     case "read_paper": {
       const params = parseLlmArgs(readPaperParamsSchema, args);
-      const chunks = preparePaperEvidenceForTool(executeReadPaper(params, ctx), ctx);
-      // Register evidence structurally
-      if (ctx.evidenceRegistry != null) {
-        for (const chunk of chunks) {
-          ctx.evidenceRegistry.set(chunk.objectId, {
-            kind: "paper_chunk",
-            canonicalId: chunk.objectId,
-            result: chunk,
-          });
-        }
-      }
+      const chunks = registerPaperEvidence(
+        ctx.evidenceRegistry,
+        executeReadPaper(params, ctx),
+        ctx.domainEvidenceStore.listClinicalTrials(),
+      );
       if (chunks.length === 0) {
         return { result: "No chunks found for the given paper/page range.", isTerminal: false };
       }
@@ -545,7 +484,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       const params = parseLlmArgs(getTrialBodySchema, args);
       const { evidence, cacheHit } = await ctx.domainEvidenceStore.getTrialDetail(params.nctId, ctx.signal);
       ctx.evidenceRegistry?.set(evidence.canonicalId, evidence);
-      refreshRegisteredPaperEvidence(ctx);
+      refreshPaperEvidence(ctx.evidenceRegistry, ctx.domainEvidenceStore.listClinicalTrials());
       const source = cacheHit
         ? "Frozen run snapshot reused; no live request was made."
         : "Live detail frozen into the shared DR run snapshot.";

@@ -5,15 +5,37 @@ import type { DrClinicalTrialEvidence } from "@/Types/DeepResearch";
 import type { ClinicalTrialDetail, TrialLinkedPublication } from "@/Types/Domain";
 import { isMissingMetadataString } from "@/Lib/WorkIdentity";
 
+// A DR run re-resolves its registered evidence on every search_library / read_paper call, so the same
+// titles and DOIs are normalized again each time; the NFKC and regex passes were most of that cost. Each
+// distinct string is normalized once. A table is dropped when it outgrows any one run's distinct strings.
+const NORMALIZATION_CACHE_LIMIT = 10_000;
+const normalizedDois = new Map<string, string | null>();
+const normalizedTitles = new Map<string, string | null>();
+
+function cachedNormalization(
+  cache: Map<string, string | null>,
+  value: string,
+  normalize: (value: string) => string | null,
+): string | null {
+  const cached = cache.get(value);
+  if (cached !== undefined) return cached;
+  const normalized = normalize(value);
+  if (cache.size >= NORMALIZATION_CACHE_LIMIT) cache.clear();
+  cache.set(value, normalized);
+  return normalized;
+}
+
 export function normalizeEvidenceDoi(value: string | null | undefined): string | null {
   if (value == null) return null;
-  const normalized = value
-    .trim()
-    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//iu, "")
-    .replace(/^doi:\s*/iu, "")
-    .replace(/[.,;\s]+$/u, "")
-    .toLowerCase();
-  return normalized.length > 0 ? normalized : null;
+  return cachedNormalization(normalizedDois, value, (doi) => {
+    const normalized = doi
+      .trim()
+      .replace(/^https?:\/\/(?:dx\.)?doi\.org\//iu, "")
+      .replace(/^doi:\s*/iu, "")
+      .replace(/[.,;\s]+$/u, "")
+      .toLowerCase();
+    return normalized.length > 0 ? normalized : null;
+  });
 }
 
 export function normalizeEvidencePmid(value: string | null | undefined): string | null {
@@ -27,13 +49,15 @@ export function normalizeEvidencePmid(value: string | null | undefined): string 
 
 export function normalizeEvidenceTitle(value: string | null | undefined): string | null {
   if (value == null) return null;
-  const normalized = value
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/<[^>]+>/gu, " ")
-    .replace(/&(?:amp|quot|apos|lt|gt|nbsp);/giu, " ")
-    .replace(/[^\p{L}\p{N}]/gu, "");
-  return normalized.length >= 10 && normalized !== "untitled" ? normalized : null;
+  return cachedNormalization(normalizedTitles, value, (title) => {
+    const normalized = title
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/<[^>]+>/gu, " ")
+      .replace(/&(?:amp|quot|apos|lt|gt|nbsp);/giu, " ")
+      .replace(/[^\p{L}\p{N}]/gu, "");
+    return normalized.length >= 10 && normalized !== "untitled" ? normalized : null;
+  });
 }
 
 function normalizeIdentityToken(value: string | null | undefined): string | null {
@@ -320,18 +344,20 @@ export function harmonizePaperEvidence(results: RetrieveResult[]): RetrieveResul
 
   const metadataByRoot = new Map<number, Partial<RetrieveResult>>();
   for (const [root, indices] of indicesByRoot) {
+    // Completeness is computed once per record, not once per comparison.
     const candidates = indices
       .map((index) => {
         const paper = results[index];
         assert(paper != null, "Identity group references missing evidence");
-        return paper;
+        return { paper, completeness: metadataCompleteness(paper) };
       })
       .sort(
         (left, right) =>
-          metadataCompleteness(right) - metadataCompleteness(left) ||
-          Number(right.fullTextAvailable) - Number(left.fullTextAvailable) ||
-          right.score - left.score,
-      );
+          right.completeness - left.completeness ||
+          Number(right.paper.fullTextAvailable) - Number(left.paper.fullTextAvailable) ||
+          right.paper.score - left.paper.score,
+      )
+      .map(({ paper }) => paper);
     const firstWith = <T>(pick: (paper: RetrieveResult) => T | null | undefined): T | undefined => {
       for (const paper of candidates) {
         const value = pick(paper);
@@ -451,6 +477,43 @@ export function isStudyLinkedPublication(
   return namedMarkers.size === 0 && protocolSignal;
 }
 
+interface StudyPublicationIndex {
+  dois: Set<string>;
+  pmids: Set<string>;
+  citationTitles: string[];
+  /** Normalized paper title → whether a study citation contains it. */
+  titleHits: Map<string, boolean>;
+}
+
+// A trial snapshot is frozen for the run, so its study publications are filtered and normalized once,
+// not once per evidence chunk on every search_library / read_paper call (10-31 run: ~25k checks a call).
+const studyPublicationIndexes = new WeakMap<ClinicalTrialDetail, StudyPublicationIndex>();
+
+function studyPublicationIndex(snapshot: ClinicalTrialDetail): StudyPublicationIndex {
+  const cached = studyPublicationIndexes.get(snapshot);
+  if (cached != null) return cached;
+  const index: StudyPublicationIndex = { dois: new Set(), pmids: new Set(), citationTitles: [], titleHits: new Map() };
+  for (const publication of snapshot.linkedPublications ?? []) {
+    if (!isStudyLinkedPublication(publication, snapshot)) continue;
+    const doi = normalizeEvidenceDoi(publication.doi);
+    if (doi != null) index.dois.add(doi);
+    const pmid = normalizeEvidencePmid(publication.pmid);
+    if (pmid != null) index.pmids.add(pmid);
+    const citation = normalizeEvidenceTitle(publication.citation);
+    if (citation != null) index.citationTitles.push(citation);
+  }
+  studyPublicationIndexes.set(snapshot, index);
+  return index;
+}
+
+function citesTitle(index: StudyPublicationIndex, title: string): boolean {
+  const cached = index.titleHits.get(title);
+  if (cached != null) return cached;
+  const hit = index.citationTitles.some((citation) => citation.includes(title));
+  index.titleHits.set(title, hit);
+  return hit;
+}
+
 export function linkedTrialIdsForPaper(
   paper: Pick<RetrieveResult, "paperTitle" | "doi" | "pmid">,
   trials: DrClinicalTrialEvidence[],
@@ -461,16 +524,11 @@ export function linkedTrialIdsForPaper(
   const matches = new Set<string>();
 
   for (const trial of trials) {
-    const linked = (trial.snapshot.linkedPublications ?? [])
-      .filter((publication) => isStudyLinkedPublication(publication, trial.snapshot))
-      .some((publication) => {
-        const publicationDoi = normalizeEvidenceDoi(publication.doi);
-        if (doi != null && publicationDoi != null && doi === publicationDoi) return true;
-        const publicationPmid = normalizeEvidencePmid(publication.pmid);
-        if (pmid != null && publicationPmid != null && pmid === publicationPmid) return true;
-        const citation = normalizeEvidenceTitle(publication.citation);
-        return title != null && title.length >= 20 && citation != null && citation.includes(title);
-      });
+    const index = studyPublicationIndex(trial.snapshot);
+    const linked =
+      (doi != null && index.dois.has(doi)) ||
+      (pmid != null && index.pmids.has(pmid)) ||
+      (title != null && title.length >= 20 && citesTitle(index, title));
     if (linked) matches.add(trial.nctId.toUpperCase());
   }
   return [...matches].sort();
