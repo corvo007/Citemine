@@ -339,7 +339,7 @@ function ftsEntitySearch(concepts: ConceptGroups, limit: number, libraryIds: str
 
 // --- ANN (LanceDB) ---
 
-/** Schema for LanceDB search results — validates only the fields we consume, allows extras (e.g. vector) */
+/** LanceDB search results: the columns a search reads back, never the 4096-dim vector (16 KB a hit). */
 const annResultRowSchema = z.object({
   id: z.string(),
   objectId: z.string(),
@@ -351,7 +351,8 @@ const annResultRowSchema = z.object({
   sourceMode: sourceModeSchema,
   _distance: z.number(),
 });
-const annResultArraySchema = z.array(annResultRowSchema.passthrough());
+const annResultArraySchema = z.array(annResultRowSchema);
+const ANN_RESULT_COLUMNS = annResultRowSchema.keyof().options;
 
 async function annSearch(
   queryTexts: string[],
@@ -430,7 +431,7 @@ async function annSearchWithVectors(
   const idList = [...workIdFilter].map((id) => `'${id.replace(/'/g, "''")}'`).join(",");
   const whereClause = `workId IN (${idList})`;
   const perVector = await Promise.all(
-    vectors.map((vector) => table.search(vector).limit(limit).where(whereClause).toArray()),
+    vectors.map((vector) => table.search(vector).limit(limit).where(whereClause).select(ANN_RESULT_COLUMNS).toArray()),
   );
 
   const allResults: CandidateEvidence[] = [];
