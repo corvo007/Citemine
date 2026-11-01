@@ -1,8 +1,9 @@
 import type { LibrarySummary } from "@/Lib/Api/Types";
+import { parseServerTime } from "@/Lib/Time";
 
 /**
- * Libraries are tags on a global paper set. The user's own libraries are the ones worth choosing
- * from; the sets Deep Research runs collect are kept apart and listed after them.
+ * Libraries are tags on a global paper set. Only the user's own libraries are offered for choosing;
+ * the sets Deep Research runs collect stay tags on their papers, named by run date and question.
  */
 export interface LibraryGroups {
   user: LibrarySummary[];
@@ -16,9 +17,21 @@ export function isDeepResearchLibrary(library: LibrarySummary): boolean {
   return library.origin === "deep_research";
 }
 
-/** A Deep Research library is named after its question; the prefix adds nothing once grouped. */
+/** A run's local date as MM-DD, so two runs of one question tell apart. */
+function runDate(createdAt: string | null): string | null {
+  if (createdAt == null) return null;
+  const time = parseServerTime(createdAt);
+  if (!Number.isFinite(time)) return null;
+  const date = new Date(time);
+  return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+/** A Deep Research library is named after its question; as a tag it reads "DR · MM-DD · question". */
 export function libraryShortName(library: LibrarySummary): string {
-  return isDeepResearchLibrary(library) ? library.displayName.replace(DR_PREFIX, "") : library.displayName;
+  if (!isDeepResearchLibrary(library)) return library.displayName;
+  const question = library.displayName.replace(DR_PREFIX, "");
+  const date = runDate(library.createdAt);
+  return date != null ? `DR · ${date} · ${question}` : `DR · ${question}`;
 }
 
 const byRecent = (a: LibrarySummary, b: LibrarySummary): number =>
@@ -60,10 +73,10 @@ export function writePreferredLibraryId(id: string): void {
   }
 }
 
-/** Where new papers go unless the user picks: the remembered library, else the most recent user library. */
+/** Where new papers go unless the user picks: the remembered user library, else the most recent one. */
 export function defaultTargetLibrary(libraries: readonly LibrarySummary[]): string | null {
+  const { user } = groupLibraries(libraries);
   const preferred = readPreferredLibraryId();
-  if (preferred != null && libraries.some((library) => library.id === preferred)) return preferred;
-  const { user, deepResearch } = groupLibraries(libraries);
-  return user[0]?.id ?? deepResearch[0]?.id ?? null;
+  if (preferred != null && user.some((library) => library.id === preferred)) return preferred;
+  return user[0]?.id ?? null;
 }

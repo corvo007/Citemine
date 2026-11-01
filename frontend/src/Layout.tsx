@@ -23,6 +23,7 @@ import { setLanguage } from "@/Lib/I18n";
 import { useTheme, type ThemePreference } from "@/Lib/Theme";
 import { useDrStore } from "@/Stores/DrStore";
 import { libraryNameMap } from "@/Lib/Libraries";
+import { parseServerTime } from "@/Lib/Time";
 import { useLibraryStore } from "@/Stores/LibraryStore";
 import { useQueryStore } from "@/Stores/QueryStore";
 import { useSettingsStore } from "@/Stores/SettingsStore";
@@ -423,10 +424,7 @@ function readBanner({
 
 function formatRecentTime(value: string | null): string {
   if (value == null) return "";
-  // createdAt is SQLite's "YYYY-MM-DD HH:MM:SS" (UTC, no T/Z); completedAt is full ISO with Z.
-  // Normalize to a spec-compliant ISO string so parsing is not engine-dependent.
-  const iso = value.includes("T") ? value : value.replace(" ", "T");
-  const time = new Date(iso.endsWith("Z") ? iso : `${iso}Z`).getTime();
+  const time = parseServerTime(value);
   if (!Number.isFinite(time)) return "";
   const seconds = Math.max(0, Math.floor((Date.now() - time) / 1000));
   if (seconds < 60) return `${seconds}s`;

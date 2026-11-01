@@ -471,7 +471,7 @@ server.tool(
 
 server.tool(
   "list_libraries",
-  "List all libraries with paper counts. Reads span every library unless they name one; writes (ingest, add, remove, browser_download) name their library.",
+  "List the user's libraries with paper counts (the paper sets Deep Research runs collect are not listed). Reads span every library unless they name one; writes (ingest, add, remove, browser_download) name their library.",
   {},
   async (_params, extra) => {
     await ensureDaemon();
@@ -480,8 +480,11 @@ server.tool(
         body: { action: "list" },
         signal: extra.signal,
       });
-      const lines = result.libraries.map((lib) => `${lib.id} | ${lib.displayName} | ${lib.paperCount} papers`);
-      return ok(`${result.libraries.length} libraries:\n\n${lines.join("\n")}`);
+      const own = result.libraries.filter((lib) => lib.origin !== "deep_research");
+      const runs = result.libraries.length - own.length;
+      const lines = own.map((lib) => `${lib.id} | ${lib.displayName} | ${lib.paperCount} papers`);
+      const hidden = runs > 0 ? `\n\n${runs} Deep Research run collections are not listed.` : "";
+      return ok(`${own.length} libraries:\n\n${lines.join("\n")}${hidden}`);
     } catch (err) {
       return fail(err);
     }
@@ -772,6 +775,7 @@ interface ChunkEntry {
 interface LibEntry {
   id: string;
   displayName: string;
+  origin: "user" | "deep_research";
   paperCount: number;
 }
 

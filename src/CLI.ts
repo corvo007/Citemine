@@ -196,20 +196,26 @@ program
 
 const lib = program.command("library").description("Library management");
 
-lib.command("list").action(async () => {
-  await ensureDaemon();
-  const { libraries } = await daemonFetch<{
-    libraries: Array<{ id: string; displayName?: string; paperCount: number }>;
-  }>("/api/libraries", { body: { action: "list" } });
+lib
+  .command("list")
+  .option("-a, --all", "Also list the paper sets Deep Research runs collect")
+  .action(async (opts: { all?: boolean }) => {
+    await ensureDaemon();
+    const { libraries: all } = await daemonFetch<{
+      libraries: Array<{ id: string; displayName?: string; origin: "user" | "deep_research"; paperCount: number }>;
+    }>("/api/libraries", { body: { action: "list" } });
+    const libraries = opts.all === true ? all : all.filter((l) => l.origin !== "deep_research");
 
-  out(`\n  ${B}Libraries${X} (${libraries.length})\n`);
-  out(`  ${"ID".padEnd(24)} ${"Name".padEnd(30)} Papers`);
-  out("  " + "─".repeat(68));
-  for (const l of libraries) {
-    out(`  ${l.id.padEnd(24)} ${(l.displayName ?? "").padEnd(30)} ${String(l.paperCount).padStart(6)}`);
-  }
-  out("");
-});
+    out(`\n  ${B}Libraries${X} (${libraries.length})\n`);
+    out(`  ${"ID".padEnd(24)} ${"Name".padEnd(30)} Papers`);
+    out("  " + "─".repeat(68));
+    for (const l of libraries) {
+      out(`  ${l.id.padEnd(24)} ${(l.displayName ?? "").padEnd(30)} ${String(l.paperCount).padStart(6)}`);
+    }
+    const runs = all.length - libraries.length;
+    if (runs > 0) out(`\n  ${D}${runs} Deep Research run collections not listed (--all to list them)${X}`);
+    out("");
+  });
 
 lib
   .command("create")

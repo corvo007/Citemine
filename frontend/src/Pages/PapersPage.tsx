@@ -537,6 +537,7 @@ export function PapersPage() {
           onChunkStart={setChunkStart}
           onTab={setRelationTab}
           libraryNames={libraryNames}
+          onShowLibrary={setLibraryFilter}
           onRemoveFromLibrary={(libraryId) => void removeFromLibrary(libraryId)}
         />
       )}

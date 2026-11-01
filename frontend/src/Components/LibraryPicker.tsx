@@ -10,7 +10,8 @@ const OPTION_CHARS = 48;
 
 /**
  * Chooses a library where one is needed: the scope of a search, the target of an upload, the
- * filter of the paper list. The user's libraries come first; Deep Research runs are grouped after.
+ * filter of the paper list. Only the user's libraries are offered; a Deep Research run is listed
+ * only while it is the value (chosen from its tag on a paper), so the choice stays visible.
  * Styled as a compact chip the height of the other toolbar controls, not a form field.
  */
 export function LibraryPicker({
@@ -36,6 +37,7 @@ export function LibraryPicker({
 }) {
   const { t } = useTranslation();
   const groups = useMemo(() => groupLibraries(libraries), [libraries]);
+  const selectedRun = groups.deepResearch.find((library) => library.id === value);
   const selectedName = libraryLabel(libraries, value, t("shell.allLibraries"));
   const option = (library: LibrarySummary) => {
     const name = libraryShortName(library);
@@ -64,9 +66,7 @@ export function LibraryPicker({
       >
         {allowAll && <option value={ALL}>{t("shell.allLibraries")}</option>}
         {groups.user.length > 0 && <optgroup label={t("shell.libraryGroupUser")}>{groups.user.map(option)}</optgroup>}
-        {groups.deepResearch.length > 0 && (
-          <optgroup label={t("shell.libraryGroupDr")}>{groups.deepResearch.map(option)}</optgroup>
-        )}
+        {selectedRun != null && <optgroup label={t("shell.libraryGroupDr")}>{option(selectedRun)}</optgroup>}
       </select>
       <ChevronDown size={12} className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-faint" />
     </label>

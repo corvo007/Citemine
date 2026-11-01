@@ -12,7 +12,7 @@ import { ZoteroStatusLines } from "@/Features/Zotero/ZoteroStatusLines";
 import { ZoteroTaskReport } from "@/Features/Zotero/ZoteroTaskReport";
 import type { OrderedCollection } from "@/Features/Zotero/Collections";
 import type { ZoteroTaskRequest } from "@/Lib/Sse/Stream";
-import { defaultTargetLibrary, writePreferredLibraryId } from "@/Lib/Libraries";
+import { defaultTargetLibrary, isDeepResearchLibrary, writePreferredLibraryId } from "@/Lib/Libraries";
 import type { LibrarySummary } from "@/Lib/Api/Types";
 
 /** The running import / sync, remembered so the page follows it again after a reload. */
@@ -57,7 +57,11 @@ export function ZoteroPanel({
 
   const openForm = (mode: PullMode) => {
     status.refresh();
-    const libraryId = mode === "sync" && libraryFilter != null ? libraryFilter : defaultTargetLibrary(libraries);
+    const filtered = libraries.find((item) => item.id === libraryFilter);
+    const libraryId =
+      mode === "sync" && filtered != null && !isDeepResearchLibrary(filtered)
+        ? filtered.id
+        : defaultTargetLibrary(libraries);
     const library = libraries.find((item) => item.id === libraryId);
     setForm({
       mode,

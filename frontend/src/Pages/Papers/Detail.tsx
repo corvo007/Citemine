@@ -23,6 +23,7 @@ export function PaperDetail({
   onChunkStart,
   onTab,
   libraryNames,
+  onShowLibrary,
   onRemoveFromLibrary,
 }: {
   paper: PaperMetadata;
@@ -40,6 +41,8 @@ export function PaperDetail({
   onChunkStart: (start: number) => void;
   onTab: (tab: "chunks" | "references" | "citations" | "similar") => void;
   libraryNames: Map<string, string>;
+  /** Filters the list to one tag: the way to a Deep Research run's papers, which the pickers do not list. */
+  onShowLibrary: (libraryId: string) => void;
   /** Removing the paper from one library leaves its other tags in place. */
   onRemoveFromLibrary: (libraryId: string) => void;
 }) {
@@ -115,9 +118,14 @@ export function PaperDetail({
                       key={id}
                       className="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-surface-2 py-0.5 pl-2 pr-1 text-xs text-ink-2"
                     >
-                      <span className="truncate" title={name}>
+                      <button
+                        type="button"
+                        onClick={() => onShowLibrary(id)}
+                        title={t("papers.showLibrary", { name })}
+                        className="truncate rounded text-left hover:text-accent-ink hover:underline"
+                      >
                         {name}
-                      </span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => onRemoveFromLibrary(id)}
