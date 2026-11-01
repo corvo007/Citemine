@@ -62,6 +62,13 @@ export type SearchProviderFactory = (
   signal?: AbortSignal,
 ) => Promise<NormalizedPaper[]>;
 
+export type SearchPlanFactory = (
+  config: SearchProviderConfig,
+  plan: QueryPlan,
+  limit: number,
+  signal?: AbortSignal,
+) => Promise<NormalizedPaper[]>;
+
 export type DownloadProviderFactory = (
   url: string,
   savePath: string,
@@ -86,8 +93,15 @@ export type PdfSourceProviderFactory = (
 
 // ── Registries ──
 
-/** A search provider and whether one search's rewrites may reach it side by side. */
-export type SearchProviderEntry = { search: SearchProviderFactory; parallelRewrites: boolean };
+/**
+ * A search provider, its query built from the plan alone if it has one (sent once per search), and
+ * whether one search's rewrites may reach it side by side.
+ */
+export type SearchProviderEntry = {
+  search: SearchProviderFactory;
+  searchPlan: SearchPlanFactory | null;
+  parallelRewrites: boolean;
+};
 
 const searchRegistry = new Map<SearchProviderConfig["provider"], SearchProviderEntry>();
 const downloadRegistry = new Map<DownloadProviderConfig["provider"], DownloadProviderFactory>();
@@ -134,6 +148,7 @@ import { validateProviderScope } from "@/Lib/ProviderScope";
 function registerSearch<P extends SearchProviderConfig["provider"]>(name: P, adapter: SearchAdapter<P>): void {
   searchRegistry.set(name, {
     search: adapter.search as SearchProviderFactory,
+    searchPlan: adapter.searchPlan != null ? (adapter.searchPlan as SearchPlanFactory) : null,
     parallelRewrites: adapter.parallelRewrites === true,
   });
 }

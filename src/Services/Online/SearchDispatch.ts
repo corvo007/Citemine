@@ -2,7 +2,7 @@ import { batchLookupS2 } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
-import { getSearchProvider, type SearchProviderFactory } from "@/Lib/ProviderRegistry";
+import { getSearchProvider } from "@/Lib/ProviderRegistry";
 import { isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
 import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
 import type { SearchProviderConfig } from "@/Types/Settings";
@@ -16,8 +16,8 @@ export type { NormalizedPaper };
 
 /**
  * Fan-out search across all configured providers in parallel.
- * Platforms with structured query support (Europe PMC, arXiv, Google Scholar)
- * are searched twice: once with field-restricted syntax, once with plain keywords.
+ * Platforms with structured query support (Europe PMC, arXiv) also get one
+ * field-restricted query built from the plan, besides each rewrite as plain keywords.
  *
  * Pipeline: search → dedup → quality enrichment → filter → truncate to maxResults.
  * Over-fetches by `overFetchMultiplier` to compensate for quality filtering losses.
@@ -149,19 +149,41 @@ async function searchProvider(
   const queries = plan.rewrites.length > 0 ? plan.rewrites : [plan.originalQuestion];
   const provider = getSearchProvider(config.provider);
   const perQueryLimit = Math.ceil(limit / queries.length);
-  const run = (plain: string) => searchOneQuery(provider.search, config, plan, plain, perQueryLimit, parentSignal);
+  const run = (plain: string) =>
+    searchOneQuery(
+      config,
+      plain,
+      (signal) => provider.search(config, plan, plain, perQueryLimit, signal),
+      parentSignal,
+    );
+
+  // A query the provider builds from the plan alone is the same for every rewrite: it is sent once,
+  // beside them, and its results come first, as when it went out with the first rewrite.
+  const { searchPlan } = provider;
+  const planned =
+    searchPlan != null
+      ? searchOneQuery(
+          config,
+          "query from the plan",
+          (signal) => searchPlan(config, plan, perQueryLimit, signal),
+          parentSignal,
+        )
+      : null;
 
   // Each rewrite has the provider's full timeout, so one after another they can outlast the search
   // deadline; providers whose rate limit allows it take them side by side. Results keep rewrite order.
-  const outcomes: QueryOutcome[] = [];
-  if (provider.parallelRewrites) outcomes.push(...(await Promise.all(queries.map(run))));
-  else {
+  const rewrites = async (): Promise<QueryOutcome[]> => {
+    if (provider.parallelRewrites) return Promise.all(queries.map(run));
+    const outcomes: QueryOutcome[] = [];
     for (const plain of queries) {
       const outcome = await run(plain);
       outcomes.push(outcome);
       if ("error" in outcome && !outcome.retryable) break;
     }
-  }
+    return outcomes;
+  };
+  const [planOutcome, rewriteOutcomes] = await Promise.all([planned, rewrites()]);
+  const outcomes = planOutcome != null ? [planOutcome, ...rewriteOutcomes] : rewriteOutcomes;
   const papers = outcomes.flatMap((outcome) => ("papers" in outcome ? outcome.papers : []));
   const queryError = outcomes.flatMap((outcome) => ("error" in outcome ? [outcome.error] : [])).at(-1);
   if (outcomes.every((outcome) => "error" in outcome) && queryError != null) throw queryError;
@@ -170,13 +192,11 @@ async function searchProvider(
 
 type QueryOutcome = { papers: NormalizedPaper[] } | { error: Error; retryable: boolean };
 
-/** One rewrite against one provider, within the provider's timeout. A stop is thrown, a failure returned. */
+/** One query against one provider, within the provider's timeout. A stop is thrown, a failure returned. */
 async function searchOneQuery(
-  search: SearchProviderFactory,
   config: SearchProviderConfig,
-  plan: QueryPlan,
-  plain: string,
-  limit: number,
+  label: string,
+  search: (signal: AbortSignal) => Promise<NormalizedPaper[]>,
   parentSignal?: AbortSignal,
 ): Promise<QueryOutcome> {
   parentSignal?.throwIfAborted();
@@ -186,7 +206,7 @@ async function searchOneQuery(
   const signal = parentSignal != null ? AbortSignal.any([ac.signal, parentSignal]) : ac.signal;
   try {
     const papers = await Promise.race([
-      search(config, plan, plain, limit, signal),
+      search(signal),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
           reject(new TimeoutError(`${config.provider} timed out after ${timeout}ms`, config.provider));
@@ -199,7 +219,7 @@ async function searchOneQuery(
   } catch (err) {
     parentSignal?.throwIfAborted();
     if (err instanceof Error && err.name === "AbortError") throw err;
-    log.warn({ module: "Search" }, `${config.provider} query "${plain.slice(0, 60)}" failed: ${err}`);
+    log.warn({ module: "Search" }, `${config.provider} query "${label.slice(0, 60)}" failed: ${err}`);
     return {
       error: err instanceof Error ? err : new Error(String(err)),
       retryable: !(isApiError(err) && !err.retryable),

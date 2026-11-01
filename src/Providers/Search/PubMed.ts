@@ -5,7 +5,7 @@ import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildEuropePmcQueries } from "@/Providers/Search/QueryBuilder";
-import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
+import { cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
@@ -336,17 +336,16 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
 }
 
 export const adapter: SearchAdapter<"pubmed"> = {
-  async search(_config, plan, plain, limit, signal) {
-    return dualSearchHelper(
-      () =>
-        cascadeSearch(
-          buildEuropePmcQueries(plan),
-          (query) => searchPubMed(query, limit, signal),
-          limit,
-          (r) => r.id,
-        ),
-      () => searchPubMed(plain, limit, signal),
-      normalizeEuropePmcEntry,
+  async search(_config, _plan, plain, limit, signal) {
+    return (await searchPubMed(plain, limit, signal)).map(normalizeEuropePmcEntry);
+  },
+  async searchPlan(_config, plan, limit, signal) {
+    const results = await cascadeSearch(
+      buildEuropePmcQueries(plan),
+      (query) => searchPubMed(query, limit, signal),
+      limit,
+      (r) => r.id,
     );
+    return results.map(normalizeEuropePmcEntry);
   },
 };

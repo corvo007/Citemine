@@ -4,10 +4,21 @@ import type { QueryPlan } from "@/Types/Query";
 
 /** Unified interface every search provider must implement. Generic param narrows config type. */
 export interface SearchAdapter<P extends SearchProviderConfig["provider"] = SearchProviderConfig["provider"]> {
+  /** One rewrite of the question (`plain`), as the provider's keyword search. */
   search(
     config: Extract<SearchProviderConfig, { provider: P }>,
     plan: QueryPlan,
     plain: string,
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<NormalizedPaper[]>;
+  /**
+   * A query built from the plan alone (field-restricted syntax over its concepts), the same whatever
+   * the rewrite: sent once per search, beside the rewrites, instead of once with each of them.
+   */
+  searchPlan?(
+    config: Extract<SearchProviderConfig, { provider: P }>,
+    plan: QueryPlan,
     limit: number,
     signal?: AbortSignal,
   ): Promise<NormalizedPaper[]>;

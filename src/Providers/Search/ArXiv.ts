@@ -4,7 +4,7 @@ import { http } from "@/Lib/HttpClient";
 import { extractDomain, parseYear } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
-import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
+import { cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 
@@ -177,17 +177,16 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
 }
 
 export const adapter: SearchAdapter<"arxiv"> = {
-  async search(_config, plan, plain, limit, signal) {
-    return dualSearchHelper(
-      () =>
-        cascadeSearch(
-          buildArxivQueries(plan),
-          (query) => searchArxiv(query, limit, signal),
-          limit,
-          (r) => r.arxivId,
-        ),
-      () => searchArxiv(plain, limit, signal),
-      normalizeArxivEntry,
+  async search(_config, _plan, plain, limit, signal) {
+    return (await searchArxiv(plain, limit, signal)).map(normalizeArxivEntry);
+  },
+  async searchPlan(_config, plan, limit, signal) {
+    const results = await cascadeSearch(
+      buildArxivQueries(plan),
+      (query) => searchArxiv(query, limit, signal),
+      limit,
+      (r) => r.arxivId,
     );
+    return results.map(normalizeArxivEntry);
   },
 };
