@@ -11,187 +11,112 @@ CiteMine turns research questions into **cited evidence**. Unlike generic search
 
 - **Searches full text, not just abstracts** — downloads PDFs, runs OCR, extracts HTML, indexes at paragraph level
 - **Returns evidence passages with citations** — each result is a specific paragraph from a specific paper, with title/authors/year/journal/DOI
-- **Crosses multiple databases** — PubMed, Semantic Scholar, CrossRef, OpenAlex in one query
-- **Builds a local library** — papers are downloaded, processed, and indexed once; future searches are instant
+- **Crosses many sources** — PubMed (via Europe PMC), Semantic Scholar, Crossref, OpenAlex, arXiv, bioRxiv and CORE (whichever the user enabled in settings), plus ClinicalTrials.gov, FDA labels/FAERS and 14 scientific/regulatory databases
+- **Builds a local corpus** — a paper is downloaded, processed and indexed once; later searches over it are local
 
 ## When to use
 
-**User scenarios** — the user explicitly asks for:
+**User scenarios:**
 
-- "What does the literature say about [drug/mechanism/treatment]?" → `search` or `search_online`
-- "Find evidence for/against [claim]" → `search` then cite specific passages
-- "What papers discuss [topic]?" → `search_online` (returns actual content, not just a reference list)
-- "Help me write a literature review on [topic]" → Deep Research (30-60 min comprehensive report)
-- "Is there evidence that [drug X] affects [target Y]?" → `search`, present evidence with DOIs
-- "I need references for my paper on [topic]" → `search_online` to discover + download papers
+- "What does the literature say about [drug/mechanism/treatment]?" → `search_library`; if the corpus lacks it, `search_online` → `ingest_papers` → `search_library`
+- "Find evidence for/against [claim]" → `search_library`, then `read_paper` around the hits and cite the passages
+- "What papers discuss [topic]?" → `search_online` (candidates with abstracts; ingest the ones worth reading)
+- "What trials / what does the label say / is there a safety signal?" → `search_clinical_trials`, `get_drug_label`, `get_drug_safety`
+- "Help me write a literature review on [topic]" → Deep Research (CLI, 30–60 min)
 
-**Agent should proactively suggest CiteMine when:**
-
-- The user makes a factual claim about drugs, mechanisms, or treatments that should be verified — offer to search for supporting/contradicting evidence
-- The user is writing a manuscript section and needs citations — search their library before they have to ask
-- The user asks a biomedical question and the LLM's training data may be outdated or uncertain — primary literature is more reliable than parametric memory
-- The user mentions a drug interaction, side effect, or clinical outcome — these claims need traceable sources
-
-**Which tool for which situation:**
-
-| Situation | Tool | Why |
-|-----------|------|-----|
-| Quick fact check during writing | `search` (local, hybrid) | ≤30s, searches existing library |
-| Exploring a new topic with no papers in library | `search_online` | Discovers + downloads papers from PubMed/S2/CrossRef |
-| Need comprehensive coverage with structured narrative | Deep Research (CLI) | Multi-agent pipeline, 30-60 min, produces full literature review |
-| Already ran `search_online`, want to check progress | `get_search_result` | Polls daemon for status + results |
+**Proactively suggest CiteMine when** the user makes a checkable claim about drugs, mechanisms, outcomes, interactions or side effects; is writing a manuscript section that needs citations; or asks a biomedical question where your training data may be outdated — primary sources beat parametric memory.
 
 ## When NOT to use
 
-**Wrong tool for these jobs:**
+- **Reading/summarizing a single paper** — give the PDF to the LLM directly; CiteMine searches across papers, it is not a reader
+- **Bibliographic lookup / formatting** — finding a known paper by author, citation counts, h-index, reference-list formatting: use Google Scholar, PubMed or Zotero
+- **Non-research work or textbook facts** — don't add latency for "molecular weight of aspirin" or for coding questions
+- **Writing help on content the user already has** — CiteMine retrieves evidence, it doesn't write
 
-- **Reading/summarizing a single paper** — paste the PDF into the LLM's context window directly; CiteMine is for searching across many papers, not reading one
-- **Finding a specific paper by title or author** — use Google Scholar or PubMed directly; CiteMine is for question-driven evidence retrieval, not bibliographic lookup
-- **Non-academic questions** — CiteMine only searches academic databases; general knowledge questions don't need it
-- **Citation formatting / bibliography management** — use Zotero; CiteMine finds evidence, it doesn't format reference lists
-- **Checking citation counts, h-index, or journal rankings** — use Semantic Scholar or Google Scholar directly
+## Libraries
 
-**Signs the agent should NOT reach for CiteMine:**
+Papers are globally unique; a **library is a tag** on papers (a paper can be in several). Reads (`search_library`, `get_corpus_overview`, `read_paper`, `get_paper_details`) span every library unless you pass `libraryId`. Writes (`ingest_papers`, `add_to_library`, `remove_paper`, `browser_download`) must name a library: get IDs from `list_libraries` (paper counts; the collections Deep Research runs build are hidden) or make one with `create_library` (returns a generated `lib-…` ID — use that, not the name).
 
-- The user's question can be answered confidently from well-established knowledge (e.g., "what is the molecular weight of aspirin") — don't add 30s of latency for textbook facts
-- The user is debugging code, discussing project architecture, or doing non-research work — CiteMine is research-only
-- The user already has the answer and just needs help writing/formatting — CiteMine retrieves evidence, it doesn't write papers
+## Tools (22, all synchronous except browser_download)
 
-## Tools
+### Finding papers
 
-### search — Local library search (sync, ≤30s)
+- **`search_online`** `{ queries[1–3], maxResults?, sources?, filters? }` — searches the enabled academic databases and returns ranked **candidates** (`cand-…` IDs) with full abstracts. **Nothing is ingested.** One topic per call: the up-to-3 queries are reformulations of the same topic (synonyms, expansions, translations); independent topics get separate calls. Default 12 candidates, max 50; the result is kept under 40,000 characters, so candidates past that are listed without abstracts — read them with `get_paper_details` on the candidateId instead of raising maxResults. Candidates already in the corpus are marked `in CiteMine: <paperId> (full text | abstract only)` — usable directly. `sources` naming a source not enabled in settings is rejected with the enabled list. Filters: year range, citations, languages, retracted, quality tier, IF, SCI quartile, CAS warning list, paper types.
+- **`get_references`** `{ paperId, direction: references|citations, limit=20 }` and **`find_similar`** `{ paperId, limit=10 }` (Semantic Scholar recommendations) — need a paper already in CiteMine; return candidates like `search_online`.
+- **`ingest_papers`** `{ candidateIds[1–3], libraryId }` — downloads full text, OCR, chunks, embeds (10–60 s per batch). The result lists: *Ingested*, *Already in the corpus, added to this library without downloading again* (done — no `add_to_library` needed), *Added without full text* (abstract-only, with reason: not returned by `search_library`/`read_paper`), *Not found* (stale candidateId — search again), *Failed*. Candidate IDs change on every search and last only until the MCP server restarts.
+- **`browser_download`** `{ articleUrl, libraryId, doi?, title? }` → job ID; poll **`browser_download_status`** `{ jobId?, cancel? }` (no jobId = connector status). Fetches a paywalled article through the user's paired, signed-in Edge/Chrome connector (reuses existing indexed full text by DOI first). Use it for papers `ingest_papers` left abstract-only, if the connector is connected.
 
-Search papers already in the user's library. Returns ranked evidence passages with paper metadata (title, authors, year, journal, DOI, relevance score).
+### Retrieving evidence
 
-- `question`: research question (natural language)
-- `mode`: `"local"` (library only) or `"hybrid"` (library + online fallback, default)
-- `maxResults`: 1-50, default 15
+- **`search_library`** `{ query, libraryId?, paperIds?, topK=10, maxPerPaper?, filters? }` — FTS + vector hybrid with reranking over indexed full text. Each hit: title, authors, year, journal, DOI, score, `chunk N`, `paperId`, `objectId`, section, passage. The query is used **as written** (no rewriting or translation) — phrase it precisely and try another wording if it misses. `maxPerPaper: 1–2` spreads hits across papers.
+- **`read_paper`** `{ paperId, startChunk, endChunk, libraryId? }` — read surrounding chunks (inclusive, at most 5) using the `chunk N` from a hit.
+- **`get_paper_details`** `{ paperId, libraryId? }` — metadata, IF/quartile, citations (as recorded at ingest), where the full text came from, retraction flag, abstract. Also accepts a `cand-…` ID to read a candidate's abstract before ingesting.
+- **`get_corpus_overview`** `{ libraryId? }` — totals, full-text vs abstract-only, years, journal tiers, top journals. Check it first to see what's already there.
+- **`list_papers`** `{ libraryId, offset=0 }` — one library's papers, 50 per page, newest first; the result gives the next offset. To find papers on a topic, use `search_library` instead.
 
-**Can do:** instant evidence retrieval from previously downloaded papers; full-text paragraph-level matching (not just abstracts); cross-language queries (English query finds Chinese papers and vice versa); combine with `hybrid` mode to automatically fall back to online if local results are insufficient.
+### Managing libraries
 
-**Cannot do:** find papers not yet in the library (use `search_online` for that); return full paper text (returns relevant paragraphs only); search by author name, DOI, or paper title (this is evidence retrieval, not bibliographic lookup).
+- **`list_libraries`**, **`create_library`** `{ displayName, description? }` — see *Libraries* above.
+- **`add_to_library`** `{ paperId, libraryId }` — tag an existing paper (no copy).
+- **`remove_paper`** `{ paperId, libraryId, deleteIfLast=false }` — removes the tag. A paper left in no library is **deleted with its PDF and index at CiteMine's next start**, so removing its last library is refused unless `deleteIfLast=true`. **Ask the user before passing it**; to keep the paper, `add_to_library` elsewhere first.
 
-**Tip:** Always try `search` first — if the user has built a library, results come back in seconds. You can and should reason across the returned evidence passages yourself. Only escalate to `search_online` if results are empty or insufficient. See "Self-orchestrate vs. delegate to Deep Research" for when to use DR instead.
+### Trials, FDA and databases (live data, not stored)
 
-### search_online — Online database search (async, 60-240s)
+- **`search_clinical_trials`** `{ condition?, intervention?, term?, status?, phase?, pageSize≤50, cursor? }` → NCT summaries; **`get_trial_details`** `{ nctId, section?, cursor?, maxChars? }` — `summary` (default) gives design, eligibility, outcomes, posted results and serious AEs; `results`, `adverse_events`, `protocol`, `eligibility`, `publications`, `all`, `raw` are complete and paged.
+- **`get_drug_label`** `{ drugName | setId, sections?, … }` — by name returns SPL candidates; pick the one matching brand/application/route and call again with `setId`. OTC monograph/unclassified SPLs are not product-specific approval evidence.
+- **`get_drug_safety`** `{ drugName, startDate?, endDate? }` — FAERS report counts and top MedDRA terms: a **signal only**, no denominator — never incidence, causality or absence of risk.
+- **`database_guide`** → then **`search_database`** `{ source, query, resource?, taxonId?, pageSize?, cursor? }` (one source per call: jrct, pmda, uniprot, hpa, pubchem, chembl, reactome, geo, opentargets, ctis, euctr, drugsfda, ema, eu_union) and **`get_database_record`** `{ source, id, section?, cursor?, maxChars? }` (start large records with `section=index`). Resolve identifiers before dependent lookups; read the record before citing it.
 
-Search PubMed, Semantic Scholar, CrossRef, OpenAlex. Discovers new papers, downloads full text (PDF + HTML), runs OCR, indexes into the local library, and returns evidence.
+Paged tools return `nextCursor`: pass it back with the other arguments unchanged. The server also offers three prompts: `literature_search`, `evidence_check`, `citation_exploration`.
 
-- `question`: research question
-- Returns `taskId` immediately. Poll with `get_search_result`.
+## Citing evidence
 
-**Can do:** discover papers the user doesn't have yet; download and index full text automatically; search across 4 academic databases simultaneously; all newly found papers become available for future `search` calls.
-
-**Cannot do:** guarantee full-text access for all papers (some are behind paywalls — abstracts are still indexed); return results instantly (60-240s depending on how many papers need downloading/OCR); produce a synthesized narrative (returns ranked evidence passages, not a written review — use Deep Research for that).
-
-**Important:** Call `search_online` once, then poll `get_search_result` repeatedly. Do NOT call `search_online` again with the same question — that starts a duplicate task.
-
-### get_search_result — Poll online search status
-
-- `taskId`: from `search_online`
-- Returns status (`running`/`completed`/`error`/`cancelled`) + evidence when done.
-
-**Can do:** check whether an online search has finished; retrieve the full evidence list once completed; detect errors or cancellations; return **partial evidence** while the search is still running (if evidence has been collected but the answer is still generating).
-
-**Cannot do:** speed up the search; cancel a running search (not yet exposed via MCP).
-
-**Tip:** Poll every 10-15 seconds. If partial evidence is returned while status is still `searching`/`answering`, you can already start reasoning with it — don't wait for completion if the user needs a quick answer.
-
-### deep_research — Comprehensive literature review (30-60 min)
-
-CiteMine's built-in multi-agent framework (Coordinator → Researcher → Evaluator → Writer) that autonomously runs multiple rounds of search, evidence collection, quality evaluation, and report writing. Using DR means **delegating the entire research pipeline to CiteMine's agents** instead of orchestrating it yourself. See "Self-orchestrate vs. delegate to Deep Research" for when to use DR.
-
-The MCP tool only returns guidance — DR is too long-running for MCP timeouts. Run via CLI instead.
-
-```
-npx tsx src/CLI.ts dr start "research question"   # → taskId (returns in seconds)
-npx tsx src/CLI.ts dr status <taskId>              # → phase, agent activity, event log
-npx tsx src/CLI.ts dr result <taskId>              # → full report markdown (only when completed)
-```
-
-**Can do:** produce a structured literature review (introduction, themed sections, discussion, conclusion); search both local library and online databases; cite every factual claim to a specific paper paragraph; evaluate evidence sufficiency and flag gaps; save the report as a markdown file.
-
-**Cannot do:** run within MCP tool call timeouts (must use CLI); finish quickly (30-60 min is inherent to the multi-agent process); replace expert judgment (the report is a starting point, not a final manuscript); access non-academic sources (only searches PubMed/S2/CrossRef/OpenAlex).
-
-**How to execute DR depends on your agent environment** — see the section below.
+- Cite a paper claim to the passage that supports it (title/authors/year + DOI); check context with `read_paper` before relying on a single chunk.
+- An abstract-only paper supports only what its abstract says; say so.
+- Trials: NCT ID + access date. Labels: the selected SPL set. Database records: source + exact ID. A label is not an independent replication of the trials it summarizes.
+- Keep source attribution and disagreements when combining papers, trials and databases; don't merge them into one voice.
 
 ## Self-orchestrate vs. delegate to Deep Research
 
-`search`/`search_online` + host agent synthesis and Deep Research do the **same thing**: search → collect evidence → reason across papers → produce an answer. The difference is who runs the loop.
+The MCP tools + your synthesis and Deep Research do the **same thing** — search → collect evidence → reason across papers → answer. The difference is who runs the loop.
 
-| | Self-orchestrate (search + you synthesize) | Delegate to DR |
+| | Self-orchestrate (tools + you synthesize) | Delegate to DR |
 |---|---|---|
-| **Who orchestrates** | You (the host agent) call `search`/`search_online`, read evidence, synthesize | CiteMine's built-in agents (Coordinator → Researcher → Evaluator → Writer) |
-| **Speed** | Minutes — 1-3 tool calls | 30-60 min — dozens of internal agent steps |
-| **Scope** | 1-2 search rounds, 10-30 evidence passages | Multiple sub-questions, dozens of papers, iterative refinement |
-| **Output** | You weave evidence into your own response | Standalone structured report (intro, themed sections, discussion, conclusion) |
-| **Control** | You decide which sub-questions to pursue, when to stop | Autonomous — CiteMine's agents decide search strategy and coverage |
-| **Cost** | 1-2 search calls (cheap) | Many internal LLM calls for coordination, evaluation, writing (expensive) |
-| **When** | Quick answers, fact checks, writing a paragraph with citations | Comprehensive literature reviews, exploring an unfamiliar field, pre-submission evidence audits |
+| **Who orchestrates** | You call the tools, read evidence, synthesize | CiteMine's agents (Coordinator → Researcher → Evaluator → Writer) |
+| **Speed** | Minutes | 30–60 min |
+| **Scope** | A few searches, 10–30 passages | Many sub-questions, dozens of papers, iterative refinement |
+| **Output** | Evidence woven into your response | Standalone narrative review (themes, controversies, weighed evidence) |
+| **Control** | You choose sub-questions and when to stop | Autonomous |
+| **Cost** | A few tool calls | Many internal LLM calls |
 
-**Decision rule:** If you can answer the user's question with 1-3 `search` calls + your own synthesis, do that. Delegate to DR only when the user explicitly wants a literature review, or the question requires systematic coverage that would take you 10+ search rounds to do yourself.
+**Decision rule:** if a few `search_library` / `search_online` rounds plus your reasoning answer the question, do that. Use DR only when the user wants a review-style deliverable or systematic coverage that would take you 10+ rounds. Don't default to DR just because the question is complex.
 
-**Do NOT default to DR** just because the question is complex. Most questions are answerable with a few evidence passages + your reasoning. DR is for when the user needs a **deliverable document**, not just an answer.
+## Usage pattern
 
-## Usage Patterns
+`get_corpus_overview` / `search_library` (local) → insufficient? → `search_online` → read abstracts, pick candidates → `ingest_papers` (≤3 per call, to a named library) → `search_library` + `read_paper` → abstract-only but important? → `browser_download`. Add trials/labels/databases when the question involves clinical or regulatory evidence. Need a standalone review? → Deep Research.
 
-**Default escalation path**: `search` (local, instant) → insufficient? → `search_online` (discover new papers) → need standalone literature review? → Deep Research (CLI)
+## Deep Research (CLI only)
 
-For `search_online`: call once, then poll `get_search_result` every 10-15s until `completed`.
+There is no DR MCP tool. DR runs in the daemon and searches every library, collecting its own papers. Commands (`citemine …`, or `npx tsx src/CLI.ts …` in the repo):
 
-## Deep Research — Agent-Specific Guide
+```
+citemine dr start "research question"   # → taskId (returns in seconds)
+citemine dr status <taskId>              # → phase, agent activity, event log
+citemine dr result <taskId> [-o file]    # → report markdown (when completed)
+citemine dr "research question"          # foreground run with streaming output
+```
 
-DR runs in the daemon (30-60 min). The agent's job is: start → poll → retrieve. The polling mechanism varies by environment.
+The report is a starting point for the user, not a final manuscript.
 
-All commands below assume `npx tsx src/CLI.ts` prefix (or `citemine` if installed globally).
-
-### CLI agents (Claude Code / Codex CLI / Gemini CLI)
-
-These agents can execute shell commands directly.
-
-| Agent | Start | Poll | Notes |
-|-------|-------|------|-------|
-| **Claude Code** | Bash tool | `run_in_background` or `/loop` | Auto-notifies on completion. `BASH_MAX_TIMEOUT_MS` configurable |
-| **Codex CLI** | exec | background (300s max) | Background terminal unreliable — prefer foreground poll |
-| **Gemini CLI** | exec | background process | 5min hardcoded timeout — poll in foreground |
-
-1. Run `dr start "question"` — capture taskId
-2. Poll `dr status <taskId>` periodically (every 2-5 min) using the agent's background/scheduling mechanism
-3. When `completed`, run `dr result <taskId>` to retrieve the report
-
-### IDE agents (Cursor / Windsurf / Cline)
-
-These agents primarily use MCP tools. The `deep_research` MCP tool returns guidance text only.
-
-| Agent | Shell access | Background | Known limitations |
-|-------|-------------|------------|-------------------|
-| **Cursor** | IDE terminal | No | 10min hard timeout on terminal commands |
-| **Windsurf** | IDE terminal | Buggy | Background terminal unreliable |
-| **Cline** | IDE terminal | No | Terminal commands may hang |
-
-1. If terminal execution is available: run `dr start`, then ask the user to request status checks
-2. If terminal is unreliable: instruct the user to run `dr start` / `dr status` / `dr result` in an external terminal
-
-### MCP-only clients (no shell access)
-
-The `deep_research` tool returns the exact CLI commands. Instruct the user to:
-1. Open a terminal in the project directory
-2. Run `dr start` / `dr status` / `dr result` manually
-3. Paste the report back if needed
-
-## How results differ from generic search
-
-| Generic paper search | CiteMine |
-|---------------------|----------|
-| Returns paper titles + abstracts | Returns **specific paragraphs** from full text |
-| User must open each paper to find relevant content | Evidence is pre-extracted and ranked by relevance |
-| No citation metadata in results | Every passage includes title, authors, year, journal, DOI |
-| Searches one database at a time | Searches PubMed + S2 + CrossRef + OpenAlex in parallel |
-| Abstract-only matching misses key findings in methods/results/discussion | Full-text indexing finds evidence wherever it appears |
+| Environment | How to run |
+|---|---|
+| **Claude Code** | Bash `dr start`, then poll `dr status` every 2–5 min with `run_in_background` or `/loop`; `dr result` when completed |
+| **Codex CLI / Gemini CLI** | Background terminals are unreliable or time-limited (≈5 min) — poll in the foreground |
+| **Cursor / Windsurf / Cline** | Terminal commands time out or hang — run `dr start`, then check status when the user asks, or have the user run the commands in an external terminal |
+| **MCP-only clients** | Give the user the commands to run in a terminal and ask them to paste the report back |
 
 ## Operational notes
 
-- The daemon auto-starts on first tool call — no manual setup needed
-- Online search takes 60-240s because it downloads and OCRs full papers (not just metadata)
-- Once a paper is in the local library, all future searches against it are instant (≤30s)
-- Evidence scores reflect both semantic relevance and source quality (journal impact, recency)
+- The daemon starts automatically on the first tool call.
+- `search_online` returns candidates in one call — no polling, no task IDs. Don't repeat the same search to "check progress".
+- Errors come back as text (`Error (status): message`) listing what was wrong; fix the argument rather than retrying blindly.
