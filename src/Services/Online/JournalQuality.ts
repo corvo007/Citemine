@@ -8,18 +8,29 @@ import { journalQualitySourceSchema } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 import { openAlexApiKey } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
-import { and, gt, inArray } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
+import { setTimeout as sleep } from "node:timers/promises";
 
-const EASYSCHOLAR_INTERVAL_MS = 350;
-const easyScholarGate = new Semaphore(3);
-const OPENALEX_INTERVAL_MS = 200;
-const openAlexGate = new Semaphore(5);
+/** A provider's request budget, shared by every lookup in the process (parallel searches, DR agents). */
+interface ProviderGate {
+  permits: Semaphore;
+  /** Request starts stay this far apart: the provider's documented rate. */
+  spacingMs: number;
+  /** A permit returns this long after its response. */
+  holdMs: number;
+  nextStartAt: number;
+}
+
+// easyScholar documents at most 2 requests a second (EasyScholar.ts); OpenAlex 10 in the polite pool.
+const easyScholarGate: ProviderGate = { permits: new Semaphore(3), spacingMs: 500, holdMs: 350, nextStartAt: 0 };
+const openAlexGate: ProviderGate = { permits: new Semaphore(5), spacingMs: 100, holdMs: 200, nextStartAt: 0 };
 
 /**
  * Batch-resolve journal quality for a list of journal names.
- * Cache-first, then easyScholar (if configured) with OpenAlex fallback.
- * Returns a Map keyed by journal name (lowercase).
+ * Cache-first, then easyScholar (if configured) with OpenAlex fallback. An entry past its TTL is
+ * still the journal's last known rank: it is returned as is and refreshed in the background, so
+ * only journals never looked up wait for the network. Returns a Map keyed by journal name (lowercase).
  */
 export async function batchLookupJournalQuality(
   journalNames: string[],
@@ -29,66 +40,83 @@ export async function batchLookupJournalQuality(
   const unique = [...new Set(journalNames.map((n) => n.toLowerCase().trim()).filter((n) => n.length > 0))];
   if (unique.length === 0) return new Map();
 
-  const result = new Map<string, JournalQuality>();
-  const ttlDays = config.cacheTtlDays;
+  // Batch cache read — single query instead of N per-journal queries (was N+1)
+  const { fresh, stale } = batchReadCache(unique, config.cacheTtlDays);
+  const result = new Map([...fresh, ...stale]);
+  const uncached = unique.filter((name) => !result.has(name));
 
-  // 1. Batch cache read — single query instead of N per-journal queries (was N+1)
-  const { cached, uncached } = batchReadCache(unique, ttlDays);
-  for (const [name, quality] of cached) {
-    result.set(name, quality);
+  // The gate bounds the provider's request rate, so this batch's lookups run side by side within it.
+  // They take the gate before the stale journals, which are refreshed behind them.
+  const lookups = Promise.all(uncached.map(async (name) => [name, await lookupGated(name, config, signal)] as const));
+  refreshInBackground([...stale.keys()], config);
+  for (const [name, quality] of await lookups) result.set(name, quality);
+
+  if (uncached.length > 0) {
+    log.debug(
+      { module: "JournalQuality" },
+      `Resolved ${uncached.length} journals (cached=${fresh.size}, stale=${stale.size}, ` +
+        `easyScholar=${config.easyScholar?.enabled === true ? "on" : "off"})`,
+    );
   }
+  return result;
+}
 
-  if (uncached.length === 0) return result;
-
-  // 2. Resolve uncached via APIs
+/** One journal from the providers, within its provider's gate. */
+async function lookupGated(name: string, config: JournalQualityConfig, signal?: AbortSignal): Promise<JournalQuality> {
   const esConfig = config.easyScholar;
   const useEasyScholar = esConfig !== undefined && esConfig.enabled;
-
-  if (useEasyScholar) {
-    // Global token bucket: acquire gate before each request, delay after release.
-    // Cross-batch safe — concurrent batchLookup calls share the same semaphore.
-    for (const name of uncached) {
-      if (signal?.aborted === true) break;
-      await easyScholarGate.acquire(signal);
-      try {
-        const quality = await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds, signal);
-        result.set(name, quality);
-      } finally {
-        setTimeout(() => easyScholarGate.release(), EASYSCHOLAR_INTERVAL_MS);
-      }
-    }
-  } else {
-    // Serial with concurrency gate: OpenAlex has rate limits (429 on burst)
-    for (const name of uncached) {
-      if (signal?.aborted === true) break;
-      await openAlexGate.acquire(signal);
-      try {
-        const quality = await resolveOpenAlexOnly(name, config.tierThresholds, signal);
-        result.set(name, quality);
-      } finally {
-        setTimeout(() => openAlexGate.release(), OPENALEX_INTERVAL_MS);
-      }
-    }
+  const gate = useEasyScholar ? easyScholarGate : openAlexGate;
+  await gate.permits.acquire(signal);
+  try {
+    // Reserve the start slot before waiting for it, so concurrent lookups line up one spacing apart.
+    const startAt = Math.max(Date.now(), gate.nextStartAt);
+    gate.nextStartAt = startAt + gate.spacingMs;
+    if (startAt > Date.now()) await sleep(startAt - Date.now(), undefined, { signal });
+    return useEasyScholar
+      ? await resolveJournalSerial(name, esConfig.secretKey, config.tierThresholds, signal)
+      : await resolveOpenAlexOnly(name, config.tierThresholds, signal);
+  } finally {
+    setTimeout(() => gate.permits.release(), gate.holdMs);
   }
+}
 
-  log.debug(
-    { module: "JournalQuality" },
-    `Resolved ${uncached.length} journals (cached=${unique.length - uncached.length}, ` +
-      `easyScholar=${useEasyScholar ? "on" : "off"})`,
-  );
+// --- Background refresh of stale entries ---
 
-  return result;
+/** Stale journals waiting for a refresh. One refresh runs at a time, so searches keep the other permits. */
+const refreshQueue = new Set<string>();
+let refreshConfig: JournalQualityConfig | null = null;
+let refreshing = false;
+
+function refreshInBackground(names: string[], config: JournalQualityConfig): void {
+  for (const name of names) refreshQueue.add(name);
+  refreshConfig = config;
+  if (refreshing || refreshQueue.size === 0) return;
+  refreshing = true;
+  void drainRefreshQueue()
+    .catch((err: unknown) => log.warn({ module: "JournalQuality" }, `Background refresh stopped: ${String(err)}`))
+    .finally(() => {
+      refreshing = false;
+    });
+}
+
+async function drainRefreshQueue(): Promise<void> {
+  // A Set visits entries added while it is iterated, so journals queued meanwhile are refreshed too.
+  for (const name of refreshQueue) {
+    refreshQueue.delete(name);
+    if (refreshConfig != null) await lookupGated(name, refreshConfig);
+  }
 }
 
 // --- Cache read/write ---
 
-/** Batch cache read — single query for all journal names, returns cached + uncached lists. */
+/** Batch cache read — single query for all journal names, split by the TTL into fresh and stale entries. */
 function batchReadCache(
   journalNames: string[],
   ttlDays: number,
-): { cached: Map<string, JournalQuality>; uncached: string[] } {
-  const cached = new Map<string, JournalQuality>();
-  if (journalNames.length === 0) return { cached, uncached: [] };
+): { fresh: Map<string, JournalQuality>; stale: Map<string, JournalQuality> } {
+  const fresh = new Map<string, JournalQuality>();
+  const stale = new Map<string, JournalQuality>();
+  if (journalNames.length === 0) return { fresh, stale };
 
   const cutoff = sql`datetime('now', '-' || ${ttlDays} || ' days')`;
   const rows = db
@@ -100,13 +128,14 @@ function batchReadCache(
       sciUpZone: journalQualityCache.sciUpZone,
       isWarned: journalQualityCache.isWarned,
       source: journalQualityCache.source,
+      isFresh: sql<number>`${journalQualityCache.fetchedAt} > ${cutoff}`,
     })
     .from(journalQualityCache)
-    .where(and(inArray(journalQualityCache.journalName, journalNames), gt(journalQualityCache.fetchedAt, cutoff)))
+    .where(inArray(journalQualityCache.journalName, journalNames))
     .all();
 
   for (const row of rows) {
-    cached.set(row.journalName, {
+    (row.isFresh === 1 ? fresh : stale).set(row.journalName, {
       tier: row.qualityTier,
       impactFactor: row.impactFactor,
       sciQuartile: row.sciQuartile,
@@ -115,9 +144,7 @@ function batchReadCache(
       source: journalQualitySourceSchema.parse(row.source),
     });
   }
-
-  const uncached = journalNames.filter((n) => !cached.has(n));
-  return { cached, uncached };
+  return { fresh, stale };
 }
 
 function writeCache(journalName: string, quality: JournalQuality, rawData: unknown): void {
