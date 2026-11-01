@@ -193,20 +193,26 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     clearTimeout(deadlineTimer);
   }
   if (searchStream.resolved < searchStream.total) {
+    const seconds = Math.round(searchDeadlineMs / 1000);
     onDegradation?.({
       code: "search_deadline",
       message: `Search deadline exceeded after ${searchDeadlineMs}ms; ${searchStream.resolved}/${searchStream.total} providers completed`,
-      metrics: {
-        seconds: Math.round(searchDeadlineMs / 1000),
-        resolved: searchStream.resolved,
-        total: searchStream.total,
-      },
+      metrics: { seconds, resolved: searchStream.resolved, total: searchStream.total },
     });
+    // One line per source, as for a failed source, so the reader knows which results are missing.
+    for (const source of searchStream.pending) {
+      onDegradation?.({
+        code: "source_timed_out",
+        message: `${source}: no results within the ${seconds}s search deadline`,
+        metrics: { source, seconds },
+      });
+    }
     tracer?.event("search_deadline", {
       pid: PID.SEARCH,
       attrs: {
         resolvedProviders: searchStream.resolved,
         totalProviders: searchStream.total,
+        pendingProviders: searchStream.pending,
         deadlineMs: searchDeadlineMs,
       },
     });

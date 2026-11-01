@@ -48,6 +48,7 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   no_results_after_relaxation: "progress.noResultsAfterRelaxation",
   source_partial_failure: "progress.sourcePartialFailure",
   source_failed: "progress.sourceFailed",
+  source_timed_out: "progress.sourceTimedOut",
   search_deadline: "progress.searchDeadline",
   online_quality_relaxed: "progress.onlineQualityRelaxed",
   online_citation_relaxed: "progress.onlineCitationRelaxed",

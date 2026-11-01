@@ -47,6 +47,7 @@ export const progressCodeSchema = z.enum([
   "no_results_after_relaxation",
   "source_partial_failure",
   "source_failed",
+  "source_timed_out",
   "search_deadline",
   "online_quality_relaxed",
   "online_citation_relaxed",

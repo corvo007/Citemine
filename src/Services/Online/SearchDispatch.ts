@@ -29,6 +29,8 @@ export interface SearchStream {
   /** Number of providers that have returned so far */
   readonly resolved: number;
   readonly total: number;
+  /** Providers that have not returned yet */
+  readonly pending: string[];
 }
 
 /**
@@ -55,6 +57,7 @@ export function streamSearchProviders(
   if (active.length === 0) throw new ServiceUnavailableError("No enabled search providers", "search");
 
   let resolved = 0;
+  const pending = new Set(active.map((config) => config.provider));
   const startTime = Date.now();
 
   const providerPromises = active.map(async (config) => {
@@ -70,6 +73,7 @@ export function streamSearchProviders(
       log.warn({ module: "Search" }, `${config.provider} failed: ${err}`);
     } finally {
       resolved++;
+      pending.delete(config.provider);
     }
   });
 
@@ -79,6 +83,9 @@ export function streamSearchProviders(
       return resolved;
     },
     total: active.length,
+    get pending() {
+      return [...pending];
+    },
   };
 }
 
