@@ -28,6 +28,19 @@ const MAX_LINKED_PUBLICATIONS = 12; // CT.gov-linked reports shown to the agent
 const MAX_PUBLICATION_CITATION = 320;
 const MAX_DETAIL_CHARS = 7900; // final guard against external records growing across several bounded fields
 
+/** Results modules a reader of section=results looks for, placed ahead of participant flow and baseline. */
+const LEADING_RESULTS_MODULES = ["outcomeMeasuresModule", "adverseEventsModule"];
+
+/** The registry's results modules with outcome measures and adverse events first; the rest keep their order. */
+function resultsModulesFirst(results: unknown): unknown {
+  if (results == null || typeof results !== "object" || Array.isArray(results)) return results;
+  const rank = (key: string) => {
+    const index = LEADING_RESULTS_MODULES.indexOf(key);
+    return index < 0 ? LEADING_RESULTS_MODULES.length : index;
+  };
+  return Object.fromEntries(Object.entries(results).sort(([a], [b]) => rank(a) - rank(b)));
+}
+
 function trialSectionContent(t: ClinicalTrialDetail, section: NonNullable<GetTrialBody["section"]>): string {
   if (section === "raw")
     return t.rawRecord == null
@@ -38,7 +51,7 @@ function trialSectionContent(t: ClinicalTrialDetail, section: NonNullable<GetTri
     const protocol = raw["protocolSection"];
     const results = raw["resultsSection"];
     if (section === "protocol") return JSON.stringify(protocol ?? null, null, 2);
-    if (section === "results") return JSON.stringify(results ?? null, null, 2);
+    if (section === "results") return JSON.stringify(resultsModulesFirst(results ?? null), null, 2);
     if (section === "eligibility" || section === "publications") {
       if (protocol != null && typeof protocol === "object" && !Array.isArray(protocol))
         return JSON.stringify(
