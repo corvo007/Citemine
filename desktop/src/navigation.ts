@@ -1,4 +1,4 @@
-import { shell, type WebContents } from "electron";
+import { BrowserWindow, dialog, shell, type MessageBoxSyncOptions, type WebContents } from "electron";
 
 export function guardNavigation(contents: WebContents, origin: string): void {
   const external = (url: string): void => {
@@ -38,4 +38,19 @@ export function guardNavigation(contents: WebContents, origin: string): void {
     if (URL.parse(url)?.origin !== origin) event.preventDefault();
   });
   contents.on("will-attach-webview", (event) => event.preventDefault());
+  // A page that holds unsaved edits cancels its unload (the settings page's beforeunload). Electron
+  // asks nothing itself and would just keep the window open or the page loaded, so ask here.
+  contents.on("will-prevent-unload", (event) => {
+    const options: MessageBoxSyncOptions = {
+      type: "question",
+      buttons: ["放弃修改并离开", "留在此页"],
+      defaultId: 1,
+      cancelId: 1,
+      message: "有未保存的修改",
+      detail: "关闭或重新加载后，设置页里还没保存的修改会丢失。",
+    };
+    const owner = BrowserWindow.fromWebContents(contents);
+    const choice = owner == null ? dialog.showMessageBoxSync(options) : dialog.showMessageBoxSync(owner, options);
+    if (choice === 0) event.preventDefault();
+  });
 }

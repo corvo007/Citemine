@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/Components/Ui";
+import { hasUnsavedEdits, storedSettingsOf, takeSavedSection } from "@/Features/Settings/Drafts";
 import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/Features/Settings/Payloads";
 import { api } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
@@ -25,20 +26,11 @@ import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { useSettingsStore } from "@/Stores/SettingsStore";
 import type {
-  DeepResearchConfig,
   DiscoveredModel,
-  EmbeddingConfig,
   HealthResult,
-  JournalQualityConfig,
   LlmProviderConfig,
-  LlmRoleAssignments,
-  OcrConfig,
-  OnlineSearchConfig,
-  RerankerConfig,
-  RetrievalConfig,
   SettingsResponse,
   StoredSettings,
-  ZoteroConfig,
 } from "@/Lib/Api/Types";
 import {
   EmbeddingSection,
@@ -51,6 +43,8 @@ import { IngestionSection, SearchSection } from "./Settings/SectionsSources";
 import { keepOfferedModels } from "./Settings/Factories";
 import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./Settings/SectionsMisc";
 import { ZoteroSection } from "./Settings/SectionsZotero";
+import { UnsavedEdits } from "./Settings/Fields";
+import { LeaveGuard } from "./Settings/LeaveGuard";
 
 const NAV_ICONS: Record<SettingsSection, typeof Database> = {
   zotero: LibraryBig,
@@ -82,18 +76,8 @@ export function SettingsPage() {
   const requestedSection = searchParams.get("section");
   const active: SettingsSection = isSettingsSection(requestedSection) ? requestedSection : "providers";
   const setActive = (section: SettingsSection) => setSearchParams({ section }, { replace: true });
-  const [providers, setProviders] = useState<LlmProviderConfig[]>([]);
+  const [drafts, setDrafts] = useState<StoredSettings | null>(null);
   const [selectedProviderIndex, setSelectedProviderIndex] = useState(0);
-  const [roles, setRoles] = useState<LlmRoleAssignments | null>(null);
-  const [embedding, setEmbedding] = useState<EmbeddingConfig | null>(null);
-  const [reranker, setReranker] = useState<RerankerConfig | null>(null);
-  const [onlineSearch, setOnlineSearch] = useState<OnlineSearchConfig | null>(null);
-  const [retrieval, setRetrieval] = useState<RetrievalConfig | null>(null);
-  const [journalQuality, setJournalQuality] = useState<JournalQualityConfig | null>(null);
-  const [contactEmail, setContactEmail] = useState("");
-  const [zotero, setZotero] = useState<ZoteroConfig | null>(null);
-  const [ocr, setOcr] = useState<OcrConfig | null>(null);
-  const [deepResearch, setDeepResearch] = useState<DeepResearchConfig | null>(null);
   const [presets, setPresets] = useState<string[]>([]);
   const [presetName, setPresetName] = useState("");
   const [keepCredentials, setKeepCredentials] = useState(true);
@@ -107,23 +91,27 @@ export function SettingsPage() {
   }, [load, loading, settings]);
 
   // Each section edits a draft of the saved settings. The drafts are taken once; after that a save
-  // refreshes only what it wrote, so unsaved edits in the other sections survive it. A preset
-  // replaces every setting, so applying one takes all drafts again.
+  // takes back only the section it wrote, so unsaved edits in the other sections survive it. A
+  // preset replaces every setting, so applying one takes all drafts again.
+  const keepProviderSelected = (count: number) =>
+    setSelectedProviderIndex((index) => Math.min(index, Math.max(count - 1, 0)));
   const takeDrafts = useCallback((from: SettingsResponse) => {
-    setProviders(from.llmProviders);
-    setSelectedProviderIndex((index) => Math.min(index, Math.max(from.llmProviders.length - 1, 0)));
-    setRoles(from.llmRoleAssignments);
-    setEmbedding(from.embedding);
-    setReranker(from.reranker);
-    setOnlineSearch(from.onlineSearch);
-    setRetrieval(from.retrieval);
-    setJournalQuality(from.journalQuality);
-    setContactEmail(from.contactEmail);
-    setZotero(from.zotero);
-    setOcr(from.ocr);
-    setDeepResearch(from.deepResearch);
+    setDrafts(storedSettingsOf(from));
+    keepProviderSelected(from.llmProviders.length);
   }, []);
   const draftsTaken = useRef(false);
+  // One section changes its own part of the drafts.
+  const setDraft = useCallback(
+    <K extends keyof StoredSettings>(key: K, next: (current: StoredSettings[K]) => StoredSettings[K]) =>
+      setDrafts((current) => (current == null ? current : { ...current, [key]: next(current[key]) })),
+    [],
+  );
+  // Takes one section back from the saved settings — after its save (what the server stored), or to
+  // discard its edits — and leaves the other sections' edits as they are.
+  const takeSaved = (section: SettingsSection, saved: SettingsResponse) => {
+    setDrafts((current) => (current == null ? current : takeSavedSection(current, section, saved)));
+    if (section === "providers") keepProviderSelected(saved.llmProviders.length);
+  };
 
   useEffect(() => {
     if (settings == null || draftsTaken.current) return;
@@ -143,6 +131,7 @@ export function SettingsPage() {
     return () => window.clearTimeout(timer);
   }, [message]);
 
+  const providers = useMemo(() => drafts?.llmProviders ?? [], [drafts]);
   // A disabled service's models stay choosable but say so: a run refuses a required role on one.
   const modelOptions = useMemo(
     () =>
@@ -162,27 +151,16 @@ export function SettingsPage() {
     (index: number) => {
       if (providers[index] == null) return;
       const remaining = providers.filter((_, i) => i !== index);
-      setProviders(remaining);
+      setDraft("llmProviders", () => remaining);
       setSelectedProviderIndex((current) => Math.max(0, Math.min(current, providers.length - 2)));
-      setRoles((current) => (current == null ? current : keepOfferedModels(current, remaining)));
+      setDraft("llmRoleAssignments", (current) => keepOfferedModels(current, remaining));
     },
-    [providers],
+    [providers, setDraft],
   );
 
   if (loading && settings == null) return <div className="p-6 text-sm text-muted">{t("common.loadingSettings")}</div>;
   if (error != null) return <div className="p-6 text-sm text-danger">{messageText(error)}</div>;
-  if (
-    settings == null ||
-    roles == null ||
-    embedding == null ||
-    reranker == null ||
-    onlineSearch == null ||
-    retrieval == null ||
-    journalQuality == null ||
-    zotero == null ||
-    ocr == null ||
-    deepResearch == null
-  ) {
+  if (settings == null || drafts == null) {
     return (
       <div className="p-6">
         <Button variant="primary" onClick={() => void load()}>
@@ -191,6 +169,25 @@ export function SettingsPage() {
       </div>
     );
   }
+  const { llmRoleAssignments: roles, embedding, reranker, onlineSearch, retrieval, journalQuality } = drafts;
+  const { contactEmail, zotero, ocr, deepResearch } = drafts;
+  // The sections whose Save would change the saved settings, in the order the navigation lists them.
+  const unsaved = NAV_GROUPS.flatMap((group) => group.items).filter((section) =>
+    hasUnsavedEdits(section, drafts, settings),
+  );
+
+  // A section's setter replaces its part of the drafts.
+  const put =
+    <K extends keyof StoredSettings>(key: K) =>
+    (value: StoredSettings[K]) =>
+      setDraft(key, () => value);
+
+  // After a section's save, the saved settings are reloaded and the section takes what was stored.
+  const reloadSaved = async (section: SettingsSection) => {
+    await load();
+    const { settings: saved, error: loadError } = useSettingsStore.getState();
+    if (saved != null && loadError == null) takeSaved(section, saved);
+  };
 
   const saveProviders = async () => {
     // Validate client-side so one bad row doesn't 422 the whole batch with a cryptic error.
@@ -203,17 +200,16 @@ export function SettingsPage() {
     }
     await runAction({ key: "settings.savedProviders" }, async () => {
       const saved = await api.saveLlmProviders(providers);
-      setProviders(saved);
       // The save unsets roles on removed models; the roles draft follows without losing its own edits.
-      setRoles(keepOfferedModels(roles, saved));
-      await load();
+      setDraft("llmRoleAssignments", (current) => keepOfferedModels(current, saved));
+      await reloadSaved("providers");
     });
   };
 
   const saveZotero = async () => {
     await runAction({ key: "settings.savedZotero" }, async () => {
-      setZotero(await api.saveZotero(zotero));
-      await load();
+      await api.saveZotero(zotero);
+      await reloadSaved("zotero");
     });
   };
 
@@ -257,49 +253,49 @@ export function SettingsPage() {
   const saveRoles = async () => {
     await runAction({ key: "settings.savedRoles" }, async () => {
       await api.saveLlmRoles(roles);
-      await load();
+      await reloadSaved("roles");
     });
   };
 
   const saveEmbedding = async () => {
     await runAction({ key: "settings.savedEmbedding" }, async () => {
       await api.saveEmbedding(embedding);
-      await load();
+      await reloadSaved("embedding");
     });
   };
 
   const saveReranker = async () => {
     await runAction({ key: "settings.savedReranker" }, async () => {
       await api.saveReranker(reranker);
-      await load();
+      await reloadSaved("reranker");
     });
   };
 
   const saveSearch = async () => {
     await runAction({ key: "settings.savedSearch" }, async () => {
       await api.saveSearch(buildSearchBody(onlineSearch, contactEmail, journalQuality));
-      await load();
+      await reloadSaved("search");
     });
   };
 
   const saveRetrieval = async () => {
     await runAction({ key: "settings.savedRetrieval" }, async () => {
       await api.saveRetrieval(buildRetrievalBody(retrieval));
-      await load();
+      await reloadSaved("retrieval");
     });
   };
 
   const saveIngestion = async () => {
     await runAction({ key: "settings.savedIngestion" }, async () => {
       await api.saveIngestion(buildIngestionBody(ocr, retrieval));
-      await load();
+      await reloadSaved("ingestion");
     });
   };
 
   const saveDeepResearch = async () => {
     await runAction({ key: "settings.savedDeepResearch" }, async () => {
       await api.saveDeepResearch(deepResearch);
-      await load();
+      await reloadSaved("deepResearch");
     });
   };
 
@@ -318,21 +314,6 @@ export function SettingsPage() {
     }
   }
 
-  // A preset is a snapshot of the saved settings: unsaved edits in the sections are not part of it.
-  const savedSnapshot = (): StoredSettings => ({
-    contactEmail: settings.contactEmail,
-    zotero: settings.zotero,
-    llmProviders: settings.llmProviders,
-    llmRoleAssignments: settings.llmRoleAssignments,
-    embedding: settings.embedding,
-    reranker: settings.reranker,
-    ocr: settings.ocr,
-    retrieval: settings.retrieval,
-    journalQuality: settings.journalQuality,
-    onlineSearch: settings.onlineSearch,
-    deepResearch: settings.deepResearch,
-  });
-
   const savePreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
@@ -344,7 +325,8 @@ export function SettingsPage() {
       return;
     }
     await runAction({ key: "settings.presetSaved" }, async () => {
-      await api.savePreset(name, savedSnapshot());
+      // A preset is a snapshot of the saved settings: unsaved edits in the sections are not part of it.
+      await api.savePreset(name, storedSettingsOf(settings));
       await refreshPresets();
     });
   };
@@ -422,6 +404,11 @@ export function SettingsPage() {
                   >
                     <Icon size={15} />
                     <span className="whitespace-nowrap">{t(SECTION_LABEL_KEYS[key])}</span>
+                    {unsaved.includes(key) && (
+                      <span title={t("settings.unsavedEdits")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn lg:ml-auto">
+                        <span className="sr-only">{t("settings.unsavedMark")}</span>
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -440,90 +427,93 @@ export function SettingsPage() {
               {messageText(message)}
             </div>
           )}
-          {active === "providers" && (
-            <ProvidersSection
-              busy={busy}
-              providers={providers}
-              selectedIndex={selectedProviderIndex}
-              selectedProvider={selectedProvider}
-              setProviders={setProviders}
-              setSelectedIndex={setSelectedProviderIndex}
-              onDiscover={discoverModels}
-              onTest={testProvider}
-              testResult={providerTest}
-              onSave={saveProviders}
-              onDelete={deleteProvider}
-              roles={roles}
-            />
-          )}
-          {active === "roles" && (
-            <RolesSection
-              busy={busy}
-              modelOptions={modelOptions}
-              roles={roles}
-              setRoles={setRoles}
-              onSave={saveRoles}
-            />
-          )}
-          {active === "embedding" && (
-            <EmbeddingSection busy={busy} embedding={embedding} setEmbedding={setEmbedding} onSave={saveEmbedding} />
-          )}
-          {active === "reranker" && (
-            <RerankerSection busy={busy} reranker={reranker} setReranker={setReranker} onSave={saveReranker} />
-          )}
-          {active === "search" && (
-            <SearchSection
-              busy={busy}
-              onlineSearch={onlineSearch}
-              setOnlineSearch={setOnlineSearch}
-              contactEmail={contactEmail}
-              setContactEmail={setContactEmail}
-              journalQuality={journalQuality}
-              setJournalQuality={setJournalQuality}
-              onSave={saveSearch}
-            />
-          )}
-          {active === "retrieval" && (
-            <RetrievalSection busy={busy} retrieval={retrieval} setRetrieval={setRetrieval} onSave={saveRetrieval} />
-          )}
-          {active === "ingestion" && (
-            <IngestionSection
-              busy={busy}
-              ocr={ocr}
-              setOcr={setOcr}
-              retrieval={retrieval}
-              setRetrieval={setRetrieval}
-              onSave={saveIngestion}
-            />
-          )}
-          {active === "deepResearch" && (
-            <DeepResearchSection
-              busy={busy}
-              config={deepResearch}
-              setConfig={setDeepResearch}
-              onSave={saveDeepResearch}
-            />
-          )}
-          {active === "zotero" && (
-            <ZoteroSection busy={busy} config={zotero} setConfig={setZotero} onSave={saveZotero} />
-          )}
-          {active === "presets" && (
-            <PresetsSection
-              busy={busy}
-              presets={presets}
-              presetName={presetName}
-              setPresetName={setPresetName}
-              keepCredentials={keepCredentials}
-              setKeepCredentials={setKeepCredentials}
-              onRefresh={refreshPresets}
-              onSave={savePreset}
-              onApply={applyPreset}
-              onDelete={deletePreset}
-            />
-          )}
-          {active === "health" && <HealthSection busy={busy} results={healthResults} onRun={runHealthcheck} />}
+          <UnsavedEdits.Provider value={unsaved.includes(active) ? { discard: () => takeSaved(active, settings) } : null}>
+            {active === "providers" && (
+              <ProvidersSection
+                busy={busy}
+                providers={providers}
+                selectedIndex={selectedProviderIndex}
+                selectedProvider={selectedProvider}
+                setProviders={(update) => setDraft("llmProviders", update)}
+                setSelectedIndex={setSelectedProviderIndex}
+                onDiscover={discoverModels}
+                onTest={testProvider}
+                testResult={providerTest}
+                onSave={saveProviders}
+                onDelete={deleteProvider}
+                roles={roles}
+              />
+            )}
+            {active === "roles" && (
+              <RolesSection
+                busy={busy}
+                modelOptions={modelOptions}
+                roles={roles}
+                setRoles={put("llmRoleAssignments")}
+                onSave={saveRoles}
+              />
+            )}
+            {active === "embedding" && (
+              <EmbeddingSection busy={busy} embedding={embedding} setEmbedding={put("embedding")} onSave={saveEmbedding} />
+            )}
+            {active === "reranker" && (
+              <RerankerSection busy={busy} reranker={reranker} setReranker={put("reranker")} onSave={saveReranker} />
+            )}
+            {active === "search" && (
+              <SearchSection
+                busy={busy}
+                onlineSearch={onlineSearch}
+                setOnlineSearch={put("onlineSearch")}
+                contactEmail={contactEmail}
+                setContactEmail={put("contactEmail")}
+                journalQuality={journalQuality}
+                setJournalQuality={put("journalQuality")}
+                onSave={saveSearch}
+              />
+            )}
+            {active === "retrieval" && (
+              <RetrievalSection busy={busy} retrieval={retrieval} setRetrieval={put("retrieval")} onSave={saveRetrieval} />
+            )}
+            {active === "ingestion" && (
+              <IngestionSection
+                busy={busy}
+                ocr={ocr}
+                setOcr={put("ocr")}
+                retrieval={retrieval}
+                setRetrieval={put("retrieval")}
+                onSave={saveIngestion}
+              />
+            )}
+            {active === "deepResearch" && (
+              <DeepResearchSection
+                busy={busy}
+                config={deepResearch}
+                setConfig={put("deepResearch")}
+                onSave={saveDeepResearch}
+              />
+            )}
+            {active === "zotero" && (
+              <ZoteroSection busy={busy} config={zotero} setConfig={put("zotero")} onSave={saveZotero} />
+            )}
+            {active === "presets" && (
+              <PresetsSection
+                busy={busy}
+                presets={presets}
+                presetName={presetName}
+                setPresetName={setPresetName}
+                keepCredentials={keepCredentials}
+                setKeepCredentials={setKeepCredentials}
+                onRefresh={refreshPresets}
+                onSave={savePreset}
+                onApply={applyPreset}
+                onDelete={deletePreset}
+              />
+            )}
+            {active === "health" && <HealthSection busy={busy} results={healthResults} onRun={runHealthcheck} />}
+          </UnsavedEdits.Provider>
         </div>
       </div>
+      <LeaveGuard sections={unsaved} />
     </div>
   );
 }

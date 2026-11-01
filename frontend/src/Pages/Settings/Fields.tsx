@@ -1,10 +1,16 @@
-import { useEffect, useState, type InputHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useState, type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Plus, Save, Trash2, Undo2 } from "lucide-react";
 import { Button, IconButton, cn } from "@/Components/Ui";
 
 const INPUT_CLASS =
   "mt-1 block h-9 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft disabled:bg-surface-2 disabled:text-muted";
+
+/**
+ * Set by the settings page around the open section while that section holds edits not yet saved;
+ * its header then says so beside Save and offers to discard them.
+ */
+export const UnsavedEdits = createContext<{ discard: () => void } | null>(null);
 
 export function Header({
   title,
@@ -20,15 +26,35 @@ export function Header({
   saveLabel?: string;
 }) {
   const { t } = useTranslation();
+  const unsaved = useContext(UnsavedEdits);
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
         <h1 className="text-lg font-semibold tracking-tight text-ink">{title}</h1>
         {description != null && <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>}
       </div>
-      <Button variant="primary" icon={Save} loading={busy} onClick={() => void onSave()}>
-        {busy ? t("settings.processing") : (saveLabel ?? t("settings.saved"))}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {unsaved != null && (
+          <>
+            <span className="text-xs font-medium text-warn">{t("settings.unsavedEdits")}</span>
+            <Button
+              icon={Undo2}
+              disabled={busy}
+              onClick={(event) => {
+                // The button leaves with the edits it discards; keyboard focus moves on to Save beside it.
+                const save = event.currentTarget.nextElementSibling;
+                unsaved.discard();
+                if (save instanceof HTMLElement) save.focus();
+              }}
+            >
+              {t("settings.discardEdits")}
+            </Button>
+          </>
+        )}
+        <Button variant="primary" icon={Save} loading={busy} onClick={() => void onSave()}>
+          {busy ? t("settings.processing") : (saveLabel ?? t("settings.saved"))}
+        </Button>
+      </div>
     </div>
   );
 }
