@@ -117,7 +117,7 @@ export function EvidencePanel({
       className={cn(
         "flex min-h-0 min-w-0 flex-col bg-paper",
         main
-          ? "w-full max-w-[72ch] flex-1 overflow-hidden rounded-lg border border-line"
+          ? "w-full flex-1 overflow-hidden rounded-lg border border-line"
           : "border-t border-line md:border-l md:border-t-0",
       )}
     >
