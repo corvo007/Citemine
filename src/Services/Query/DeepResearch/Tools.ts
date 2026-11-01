@@ -328,10 +328,16 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
   }
 
   const emit = ctx.emitDrEvent ?? ctx.write;
-  // `callId` ties a call's later progress to it: calls in one step or one batch_execute run together.
-  emit("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, callId: call.id, detail: call.arguments });
-
-  const args: unknown = sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments)));
+  // The page shows the arguments the call runs with, repaired from the model's text; text that no
+  // repair parses is shown as written, and the call fails. `callId` ties a call's later progress to
+  // it: calls in one step or one batch_execute run together.
+  let args: unknown;
+  try {
+    args = sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments)));
+  } finally {
+    const detail = args === undefined ? call.arguments : JSON.stringify(args);
+    emit("dr_agent_tool", { agentId: ctx.agentId, tool: call.name, callId: call.id, detail });
+  }
 
   switch (call.name) {
     case "search_online": {

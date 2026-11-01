@@ -254,8 +254,9 @@ export function agentRole(agentId: string): { role: AgentRole; ordinal: string |
 }
 
 /**
- * Tool arguments as the model wrote them. Runs recorded before arguments were stored whole kept
- * only their first 200 characters, which no longer parse: those are shown as the text they are.
+ * Tool arguments as the call ran with them. Runs before 11-01 stored the model's text, which the
+ * backend repairs before running a call, and runs before arguments were stored whole kept only their
+ * first 200 characters: text that does not parse is shown as the text it is.
  */
 export function parseToolArgs(detail: string): Record<string, unknown> | null {
   try {
