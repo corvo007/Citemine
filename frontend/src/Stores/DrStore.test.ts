@@ -80,12 +80,8 @@ describe("DR reducer", () => {
     expect(replaced.lastSeq).toBe(2);
   });
 
-  it("tracks cumulative stats and checkpoint interaction", () => {
-    const withStats = reduceDrEvent(initialDrRunState, {
-      type: "dr_progress",
-      data: { seq: 2, phase: "stats", stats: { totalInputTokens: 100 } },
-    });
-    const withAsk = reduceDrEvent(withStats, {
+  it("tracks a checkpoint interaction", () => {
+    const withAsk = reduceDrEvent(initialDrRunState, {
       type: "dr_ask_user",
       data: {
         seq: 3,
@@ -95,7 +91,6 @@ describe("DR reducer", () => {
       },
     });
 
-    expect(withAsk.stats?.totalInputTokens).toBe(100);
     expect(withAsk.pendingInteractionId).toBe("ask-1");
     expect(withAsk.pendingInteraction?.question).toBe("Choose scope");
     expect(withAsk.pendingInteraction?.options).toEqual([{ label: "Focused" }, { label: "Broad" }]);
@@ -227,7 +222,7 @@ describe("DR reducer", () => {
     ]);
   });
 
-  it("aggregates stats from dr_agent_done as a fallback", () => {
+  it("sums the run's cost and tokens from its agents, not from the backend's running totals", () => {
     const a = reduceDrEvent(initialDrRunState, {
       type: "dr_agent_done",
       data: { seq: 1, agentId: "a1", stats: { totalInputTokens: 50, estimatedCost: 0.1, totalDurationMs: 1000 } },
@@ -236,8 +231,11 @@ describe("DR reducer", () => {
       type: "dr_agent_done",
       data: { seq: 2, agentId: "a2", stats: { totalInputTokens: 30, estimatedCost: 0.05, totalDurationMs: 500 } },
     });
-    expect(b.aggregateStats.agentsCompleted).toBe(2);
-    expect(b.aggregateStats.totalInputTokens).toBe(80);
+    // A run resumed after a restart before 11-01 stored totals that started again from zero.
+    const c = reduceDrEvent(b, { type: "dr_progress", data: { seq: 3, phase: "stats", stats: { totalInputTokens: 30 } } });
+    expect(c.aggregateStats.agentsCompleted).toBe(2);
+    expect(c.aggregateStats.totalInputTokens).toBe(80);
+    expect(c.aggregateStats.estimatedCost).toBeCloseTo(0.15);
   });
 
   it("times the run from its events' times, not its agents' summed loop times", () => {

@@ -5,10 +5,6 @@ export function readWritingFacts(timeline: readonly DrTimelineEvent[]): Record<s
   return timeline.findLast((event) => event.type === "dr_writing_facts")?.data;
 }
 
-export function readNumber(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
 export function formatMs(ms: number): string {
   const total = Math.round(ms / 1000);
   const min = Math.floor(total / 60);

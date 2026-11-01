@@ -25,7 +25,7 @@ import { useFollowUps } from "./FollowUp/useFollowUps";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
-import { formatCost, formatMs, readNumber } from "./Dr/Shared";
+import { formatCost, formatMs } from "./Dr/Shared";
 import { Checkpoint, RunTimeline } from "./Dr/Timeline";
 import { buildTimeline } from "./Dr/TimelineModel";
 
@@ -43,7 +43,6 @@ export function DrPage() {
     notes,
     unattributedNotes,
     report,
-    stats,
     aggregateStats,
     clock,
     lastSeq,
@@ -365,8 +364,7 @@ export function DrPage() {
   const ended = phase === "failed" || phase === "cancelled" || phase === "interrupted";
   const canResume = !demo && (routeQueryId ?? openStream.current?.queryId) != null;
   const durationMs = runElapsedMs(clock, isRunning ? now : undefined);
-  const cost = readNumber(stats?.estimatedCost) || aggregateStats.estimatedCost;
-  const tokensIn = readNumber(stats?.totalInputTokens) || aggregateStats.totalInputTokens;
+  const { estimatedCost: cost, totalInputTokens: tokensIn } = aggregateStats;
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-surface">

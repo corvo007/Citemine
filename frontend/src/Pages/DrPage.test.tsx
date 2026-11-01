@@ -154,7 +154,6 @@ describe("DR route replay", () => {
     useDrStore.setState({
       timeline: [{ seq: 1, type: "dr_agent_text", data: { seq: 1, text: "stale DR event should disappear" } }],
       report: "stale report",
-      stats: null,
       pendingInteractionId: null,
       pendingInteraction: null,
       lastSeq: 1,

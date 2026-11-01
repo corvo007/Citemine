@@ -88,9 +88,10 @@ export interface DrRunState {
   liveNoteAnchor: Record<string, number | null>;
   report: string;
   lastSeq: number;
-  /** Cumulative stats from dr_progress phase:stats (backend-aggregated, authoritative). */
-  stats: Record<string, unknown> | null;
-  /** Fallback aggregate summed from dr_agent_done when no phase:stats arrives. */
+  /**
+   * The run's agents' own stats (dr_agent_done) summed, as its stored cost is. The backend's running
+   * totals (dr_progress phase:stats) restarted from zero after a daemon restart in runs before 11-01.
+   */
   aggregateStats: DrAggregateStats;
   clock: DrRunClock;
   pendingInteractionId: string | null;
@@ -119,7 +120,6 @@ export const initialDrRunState: DrRunState = {
   liveNoteAnchor: {},
   report: "",
   lastSeq: 0,
-  stats: null,
   aggregateStats: EMPTY_AGGREGATE,
   clock: EMPTY_CLOCK,
   pendingInteractionId: null,
@@ -185,14 +185,6 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   }
   if (envelope.type === "dr_agent_done") {
     return { ...base, aggregateStats: addAgentStats(base.aggregateStats, getRecord(data.stats)) };
-  }
-  if (
-    envelope.type === "dr_progress" &&
-    data.phase === "stats" &&
-    data.stats != null &&
-    typeof data.stats === "object"
-  ) {
-    return { ...base, stats: data.stats as Record<string, unknown> };
   }
   if (envelope.type === "dr_ask_user" && typeof data.interactionId === "string") {
     return {
