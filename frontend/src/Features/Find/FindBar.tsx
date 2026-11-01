@@ -62,12 +62,17 @@ export function FindBar({
   const bar = useRef<HTMLDivElement>(null);
   const place = useBelowHeader(bar, layoutKey);
   return (
-    // Escape closes from anywhere in the bar: the field, or a button just clicked.
+    // Escape closes from anywhere in the bar: the field, or a button reached with Tab. A click on the
+    // bar leaves focus in the field, as the browsers' own find bars do (Safari would not focus the
+    // clicked button but the page, where Escape and Enter no longer reach the bar).
     <div
       ref={bar}
       role="search"
       data-find-skip
       style={place}
+      onMouseDown={(event) => {
+        if (event.target !== inputRef.current) event.preventDefault();
+      }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return;
         event.preventDefault();
