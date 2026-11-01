@@ -10,7 +10,7 @@
     📚 <b>109</b> traceable citations per report ·
     🧪 <b>18</b> trial &amp; regulatory databases ·
     ⚡ <b>2.7 s</b> to parse a PDF ·
-    🤖 <b>23</b> MCP tools
+    🤖 <b>22</b> MCP tools
   </p>
 
   <p>
@@ -26,7 +26,7 @@
     <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white" alt="React">
     <img src="https://img.shields.io/badge/SQLite-FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
-    <img src="https://img.shields.io/badge/MCP-23_tools-8A2BE2?style=flat-square" alt="MCP">
+    <img src="https://img.shields.io/badge/MCP-22_tools-8A2BE2?style=flat-square" alt="MCP">
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform">
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green?style=flat-square" alt="License">
   </p>
@@ -69,10 +69,11 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
 | 🔍 **Full text** | Not just abstracts — paragraph-, table- and figure-level retrieval with citations down to the passage |
 | 🧪 **Cross-source** | Papers + 18 domain databases (ClinicalTrials.gov, FDA labels, FAERS, EMA, …) cross-checked in one report |
 | 🧠 **Deep Research** | Multi-agent pipeline — research → independent evaluation → writing → review — producing a verifiable narrative review with figures and tables |
-| 💬 **Follow-ups & export** | Ask follow-up questions on any answer or report; copy, export to Word, export references as RIS / BibTeX |
+| 📋 **Evidence only** | Quick search can skip the answer and list the evidence, marking which part of the question each passage answers with the sentence that shows it, so you judge for yourself |
+| 💬 **Follow-ups & export** | Ask follow-up questions on any answer or report; copy, export to Word, export references as RIS / BibTeX or write them to Zotero |
 | 📄 **Local PDF extraction** | Native pipeline with GPU acceleration: 2.7 s for an 11-page paper, table structure preserved |
-| 🔐 **Local-first** | SQLite + LanceDB on your machine; bring your own LLM / embedding / reranker keys |
-| 🤖 **Agent-ready** | 23 MCP tools for Claude Code, Cursor and other agents |
+| 🔐 **Local-first** | SQLite + LanceDB on your machine; bring your own LLM / embedding / reranker keys; each paper is stored once and libraries are tags, so a paper can sit in several |
+| 🤖 **Agent-ready** | 22 MCP tools for Claude Code, Cursor and other agents |
 
 ---
 
@@ -145,7 +146,7 @@ Database records are cited as reproducibly as papers:
 | | ⚡ Quick Search | 🧠 Deep Research |
 | :-- | :-- | :-- |
 | Goal | **Find** the information | **Understand** a field |
-| Output | Evidence list + short cited answer | Multi-section narrative review that surfaces debates and adjudicates conflicts |
+| Output | Evidence list + short cited answer (or the evidence only) | Multi-section narrative review that surfaces debates and adjudicates conflicts |
 | Time | ~10 s local / 1–2 min online | ~40 min – 2 h |
 | Best for | One number, one mechanism, one finding | Project scoping, journal club, entering a new field |
 
@@ -179,9 +180,10 @@ export CITEMINE_API_KEY=sk-...
 
 > **Notes**
 >
-> - Swap in any OpenAI-compatible endpoint (DeepSeek, OpenRouter, local vLLM / Ollama …), Anthropic or Gemini, and assign a model per Deep Research role to control cost
+> - Swap in any OpenAI-compatible endpoint (DeepSeek, OpenRouter, local vLLM / Ollama …), Anthropic or Gemini
+> - There is no default model: the planner, the answer and each Deep Research role get their own model (`CITEMINE_API_KEY` or the setup wizard fills them all), so cost is set per role; the summarizer is optional, and without it evidence-only search skips the relevance notes
 > - Deep Research relies on reliable function calling — use a capable model for agent roles
-> - The web UI currently runs from source (see [Development](#development)); serving it from the backend is in progress
+> - Builds include the web interface: run `./citemine serve` and open `http://127.0.0.1:3000`. When packaging from source, run `yarn --cwd frontend build` first
 
 ### MCP (Claude Code / Cursor)
 
@@ -193,6 +195,8 @@ export CITEMINE_API_KEY=sk-...
 }
 ```
 
+Agents can search online literature, ingest papers, search passages, and query clinical trials, FDA and the other domain databases directly. Reads span every library unless they name one; writes name their library; the paper sets Deep Research runs collect are not listed as libraries.
+
 ---
 
 ## Data Sources
@@ -203,7 +207,7 @@ export CITEMINE_API_KEY=sk-...
 | Clinical trials | ClinicalTrials.gov · EU CTIS · EU CTR · jRCT |
 | Regulatory | openFDA labels + FAERS · Drugs@FDA · EMA · EU Union Register · PMDA · RxNorm |
 | Molecular / omics | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
-| Import | Zotero import & sync · local PDF upload |
+| Library | Zotero import, sync and write-back · local PDF upload · RIS / BibTeX export · create, rename and delete libraries on the papers page |
 
 Full text comes from publisher HTML extraction plus open-access PDFs. With an institutional subscription, the [browser connector](../extensions/citemine-connector) saves papers through your own signed-in browser — cookies never leave it.
 

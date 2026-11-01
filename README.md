@@ -10,7 +10,7 @@
     📚 <b>109</b> 条可溯源引用 / 一次调研 ·
     🧪 <b>18</b> 个试验与监管数据库 ·
     ⚡ <b>2.7 秒</b>解析一篇 PDF ·
-    🤖 <b>23</b> 个 MCP 工具
+    🤖 <b>22</b> 个 MCP 工具
   </p>
 
   <p>
@@ -26,7 +26,7 @@
     <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
     <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white" alt="React">
     <img src="https://img.shields.io/badge/SQLite-FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
-    <img src="https://img.shields.io/badge/MCP-23_tools-8A2BE2?style=flat-square" alt="MCP">
+    <img src="https://img.shields.io/badge/MCP-22_tools-8A2BE2?style=flat-square" alt="MCP">
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform">
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green?style=flat-square" alt="License">
   </p>
@@ -69,10 +69,11 @@
 |  🔍 **读全文**  | 不止摘要——下载并解析全文，段落 / 表格 / 图片级检索，引用精确到原文段落           |
 | 🧪 **跨源证据** | 论文 + ClinicalTrials.gov / FDA 说明书 / FAERS / EMA 等 18 个领域数据库，同一份报告交叉核对 |
 | 🧠 **Deep Research** | 多 Agent 协作调研：检索 → 独立评估 → 写作 → 审稿，产出带图表、可核查的叙事综述 |
-| 💬 **追问与导出** | 在答案和报告上接着追问；一键复制、导出 Word，参考文献导出 RIS / BibTeX |
+| 📋 **只列证据** | 快搜可以不生成回答，只列出证据，逐条标出它回答了问题的哪一方面、附上原文摘句，由你自己判断 |
+| 💬 **追问与导出** | 在答案和报告上接着追问；一键复制、导出 Word，参考文献导出 RIS / BibTeX，或直接写入 Zotero |
 |  📄 **本地 PDF 解析**  | 自研 native 提取管线，GPU 加速，11 页论文 2.7 秒，表格结构完整还原        |
-|   🔐 **数据在本地**   | SQLite + LanceDB 存在你的电脑上；LLM / Embedding / Reranker 自带 Key，自己选模型 |
-| 🤖 **接入 Agent**  | 23 个 MCP 工具，Claude Code / Cursor 等 Agent 直接调用你的文献库                    |
+|   🔐 **数据在本地**   | SQLite + LanceDB 存在你的电脑上；LLM / Embedding / Reranker 自带 Key，自己选模型；论文全局唯一，库只是标签，一篇论文可以属于多个库 |
+| 🤖 **接入 Agent**  | 22 个 MCP 工具，Claude Code / Cursor 等 Agent 直接调用你的文献库                    |
 
 ---
 
@@ -149,7 +150,7 @@
 |              | ⚡ 快搜                        | 🧠 Deep Research                          |
 | :----------- | :----------------------------- | :---------------------------------------- |
 | 目标         | 帮你**找到**信息               | 帮你**理解**一个领域                      |
-| 产出         | 证据列表 + 带引用的简短回答    | 多章节叙事综述，识别争议、裁决矛盾        |
+| 产出         | 证据列表 + 带引用的简短回答（也可以只列证据） | 多章节叙事综述，识别争议、裁决矛盾        |
 | 耗时         | 本地 ~10 秒 / 联网 1–2 分钟    | 约 40 分钟 – 2 小时                       |
 | 适合         | 查一个数字、一个机制、一个结论 | 开题调研、journal club、进入新领域        |
 
@@ -183,7 +184,8 @@ export CITEMINE_API_KEY=sk-...
 
 > **提示**
 >
-> - 也可以在设置里换成 OpenAI 兼容端点（DeepSeek、OpenRouter、本地 vLLM / Ollama 等）、Anthropic 或 Gemini，并为 Deep Research 的每个角色单独指定模型来控制成本
+> - 也可以在设置里换成 OpenAI 兼容端点（DeepSeek、OpenRouter、本地 vLLM / Ollama 等）、Anthropic 或 Gemini
+> - 没有默认模型：规划、回答和 Deep Research 的各个角色都单独选模型（`CITEMINE_API_KEY` 或新手引导会一次填好），可以按角色控制成本；总结角色可选，不配时「只列证据」跳过相关性说明
 > - Deep Research 依赖稳定的 function calling，Agent 角色建议使用能力较强的模型
 > - 新构建的发布包已内置 Web 界面：运行 `./citemine serve` 后访问 `http://127.0.0.1:3000`。从源码打包前需先运行 `yarn --cwd frontend build`
 
@@ -212,7 +214,7 @@ Zotero 的地址、Debug Bridge token、超时及附件目录映射可在「设�
 }
 ```
 
-Agent 可以直接搜索在线文献、入库、检索段落、查询临床试验和 FDA 数据。
+Agent 可以直接搜索在线文献、入库、检索段落、查询临床试验、FDA 和其他领域数据库。读取默认覆盖全部库，写入要指定库；Deep Research 运行建的论文集不在库列表里。
 
 ---
 
@@ -224,7 +226,7 @@ Agent 可以直接搜索在线文献、入库、检索段落、查询临床试�
 | 临床试验       | ClinicalTrials.gov · EU CTIS · EU CTR · jRCT                                   |
 | 监管           | openFDA 说明书 + FAERS · Drugs@FDA · EMA · 欧盟上市登记 · PMDA · RxNorm        |
 | 分子 / 组学    | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
-| 文献库导入     | Zotero 导入与同步 · 本地 PDF 上传                                              |
+| 文献库         | Zotero 导入、同步与写入 · 本地 PDF 上传 · RIS / BibTeX 导出 · 论文库页建库 / 改名 / 删库 |
 
 全文获取走出版商 HTML 提取 + 开放获取 PDF。如果你有机构订阅，可以用 [浏览器 Connector](extensions/citemine-connector) 借助自己已登录的浏览器保存论文，Cookie 不离开浏览器。
 
