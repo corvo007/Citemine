@@ -1,17 +1,13 @@
 import { z } from "zod";
-import type { ExportableWork } from "@/Types/Zotero";
+import { splitPersonName } from "@/Lib/PersonName";
+import type { ExportableWork, ZoteroCreator } from "@/Types/Zotero";
 
-/** Parse "LastName, FirstName" back to Zotero creator object */
-function reverseMapCreator(author: string): { firstName: string; lastName: string; creatorType: "author" } {
-  const commaIdx = author.indexOf(",");
-  if (commaIdx === -1) {
-    return { firstName: "", lastName: author.trim(), creatorType: "author" };
-  }
-  return {
-    lastName: author.slice(0, commaIdx).trim(),
-    firstName: author.slice(commaIdx + 1).trim(),
-    creatorType: "author",
-  };
+/** A stored author as a Zotero creator; a name with no given part (a group, one word) is one field, as Zotero keeps institutions */
+function zoteroCreator(author: string): ZoteroCreator {
+  const { family, given } = splitPersonName(author);
+  return given.length > 0
+    ? { creatorType: "author", firstName: given, lastName: family }
+    : { creatorType: "author", name: family };
 }
 
 /**
@@ -41,7 +37,7 @@ function reverseMapCreator(author: string): { firstName: string; lastName: strin
  */
 export function buildItemScript(work: ExportableWork, pdfAbsPath: string | null, collectionKey?: string): string {
   const authors: string[] = work.authors != null ? z.array(z.string()).parse(JSON.parse(work.authors)) : [];
-  const creators = authors.map(reverseMapCreator);
+  const creators = authors.map(zoteroCreator);
   const creatorsJson = JSON.stringify(creators);
   const doi = work.doi != null && work.doi !== "" ? work.doi : null;
   const title = work.title ?? "";

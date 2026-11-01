@@ -13,12 +13,15 @@ export const ACADEMIC_ITEM_TYPES = new Set([
   "report",
 ]);
 
-/** "LastName, FirstName" for individuals, institutional name for others */
+/**
+ * "Given Family" for individuals, as the works table stores names (and the export splits them back
+ * into the same creator), the single field for others. A creator whose whole name sits in lastName
+ * (CiteMine wrote them so before 11-01) reads back unchanged.
+ */
 export function mapZoteroCreators(creators: ZoteroCreator[]): string[] {
-  return creators.map((c) => {
-    if ("lastName" in c) return `${c.lastName}, ${c.firstName}`;
-    return c.name;
-  });
+  return creators
+    .map((c) => ("lastName" in c ? `${c.firstName} ${c.lastName}`.trim() : c.name.trim()))
+    .filter((name) => name.length > 0);
 }
 
 /** Extract year from Zotero date string (e.g. "2024-03-15", "March 2024", "2024") */

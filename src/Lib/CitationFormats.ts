@@ -1,4 +1,5 @@
 import { decodeHtmlEntities } from "@/Lib/HtmlEntities";
+import { splitPersonName } from "@/Lib/PersonName";
 import type { PaperMetadata } from "@/Types/Library";
 
 /**
@@ -6,45 +7,6 @@ import type { PaperMetadata } from "@/Types/Library";
  * table's metadata. Names are written "Family, Given": without the comma a reference manager takes
  * the last word as the family name, which reverses PubMed-style names such as "Barth RF".
  */
-
-export interface PersonName {
-  family: string;
-  given: string;
-}
-
-const INITIALS = /^(?:\p{Lu}\.?-?){1,3}$/u;
-const PARTICLES = new Set([
-  "van",
-  "von",
-  "der",
-  "den",
-  "de",
-  "del",
-  "della",
-  "da",
-  "di",
-  "du",
-  "la",
-  "le",
-  "dos",
-  "ter",
-]);
-const GROUP = /\b(investigators|group|consortium|collaborat\w*|committee|network|society|study)\b/iu;
-
-export function splitPersonName(name: string): PersonName {
-  const text = name.trim().replace(/\s+/gu, " ");
-  if (GROUP.test(text)) return { family: text, given: "" };
-  const comma = text.indexOf(",");
-  if (comma >= 0) return { family: text.slice(0, comma).trim(), given: text.slice(comma + 1).trim() };
-  const tokens = text.split(" ");
-  const last = tokens.at(-1) ?? "";
-  if (tokens.length === 1) return { family: text, given: "" };
-  // PubMed style: "Barth RF", "Wang L."
-  if (INITIALS.test(last)) return { family: tokens.slice(0, -1).join(" "), given: last };
-  let start = tokens.length - 1;
-  while (start > 1 && PARTICLES.has((tokens[start - 1] ?? "").toLowerCase())) start--;
-  return { family: tokens.slice(start).join(" "), given: tokens.slice(0, start).join(" ") };
-}
 
 function pageRange(pages: string | null): { first: string; last: string | null } | null {
   if (pages == null || pages.trim().length === 0) return null;
