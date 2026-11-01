@@ -95,9 +95,10 @@ export function PapersPage() {
   const selection = usePaperSelection(JSON.stringify([libraryFilter, q.trim(), fullText]));
   const [zoteroExport, setZoteroExport] = useState<ZoteroExportRequest | null>(null);
 
+  // Read on every visit: libraries come and go elsewhere (another tab, an MCP agent, a DR run).
   useEffect(() => {
-    if (libraries.length === 0 && !demo) void loadLibraries();
-  }, [demo, libraries.length, loadLibraries]);
+    if (!demo) void loadLibraries();
+  }, [demo, loadLibraries]);
 
   const loadStats = useCallback(async () => {
     if (demo) {
@@ -144,6 +145,14 @@ export function PapersPage() {
     }, 120);
     return () => clearTimeout(timer);
   }, [fetchPapers, loadStats]);
+
+  // What changes papers (an upload, an import or sync, a removal) changes the libraries' paper counts
+  // the pickers show too: a refresh reads the list, the stats and the libraries.
+  const refresh = useCallback(() => {
+    void fetchPapers(0);
+    void loadStats();
+    if (!demo) void loadLibraries();
+  }, [demo, fetchPapers, loadLibraries, loadStats]);
 
   useEffect(() => {
     setSelected(null);
@@ -218,22 +227,14 @@ export function PapersPage() {
       .finally(() => setRelationsLoading(false));
   }, [demo, relationAttempt, relationTab, relations, selected]);
 
-  // A Zotero import or sync ended: new papers, counts and the libraries' sync cursors.
-  const onZoteroSettled = useCallback(() => {
-    void fetchPapers(0);
-    void loadStats();
-    void loadLibraries();
-  }, [fetchPapers, loadLibraries, loadStats]);
-
   const applyUploadEvent = useCallback((event: { type: string; data: unknown }) => {
     setUploadState((current) => reducePaperUploadEvent(current, event));
   }, []);
 
   useEffect(() => {
     if (!uploadState.done || uploadState.failed || uploadState.cancelled) return;
-    void fetchPapers(0);
-    void loadStats();
-  }, [fetchPapers, loadStats, uploadState.cancelled, uploadState.done, uploadState.failed]);
+    refresh();
+  }, [refresh, uploadState.cancelled, uploadState.done, uploadState.failed]);
 
   // Persist the in-flight upload taskId so progress can be resumed after navigation/refresh; forget
   // it once the upload has ended, not when this page only lost its stream (as a reload does).
@@ -345,13 +346,12 @@ export function PapersPage() {
         await api.removePaper(selected.paperId, libraryId);
         if (remaining.length === 0 || libraryFilter === libraryId) setSelected(null);
         else setSelected({ ...selected, libraryIds: remaining });
-        await fetchPapers(0);
-        await loadStats();
+        refresh();
       } catch (error) {
         setDetailError(readError(error));
       }
     },
-    [demo, fetchPapers, libraryFilter, loadStats, selected],
+    [demo, libraryFilter, refresh, selected],
   );
 
   const hasMore = papers.length < total;
@@ -369,7 +369,7 @@ export function PapersPage() {
             <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={libraryName}>
               {libraryName}
             </h1>
-            <IconButton label={t("papers.refresh")} icon={RefreshCw} onClick={() => void fetchPapers(0)} />
+            <IconButton label={t("papers.refresh")} icon={RefreshCw} onClick={refresh} />
           </div>
           <StatsStrip stats={stats} />
         </div>
@@ -387,7 +387,8 @@ export function PapersPage() {
           }}
         />
 
-        {!demo && <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={onZoteroSettled} />}
+        {/* A Zotero import or sync ends with new papers, counts and the libraries' sync cursors. */}
+        {!demo && <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={refresh} />}
 
         <div className="space-y-3 border-t border-line p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
@@ -493,13 +494,7 @@ export function PapersPage() {
               <ListLoading />
             ) : listError != null ? (
               // A list that did not load is not an empty library: say so, and offer to load it again.
-              <ListFailed
-                message={listError}
-                onRetry={() => {
-                  void fetchPapers(0);
-                  void loadStats();
-                }}
-              />
+              <ListFailed message={listError} onRetry={refresh} />
             ) : (
               <EmptyPapers
                 onUpload={openUploadDialog}
