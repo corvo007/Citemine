@@ -230,16 +230,23 @@ export function NumberField({
   step?: string;
   className?: string;
 }) {
+  // While the field is being edited its text is its own: clearing it does not store 0, and an
+  // unfinished entry ("", "-") changes nothing; leaving the field shows the stored number again.
+  const stored = Number.isFinite(value) ? String(value) : "";
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <label className={cn("block min-w-0", className)}>
       <FieldLabel>{label}</FieldLabel>
       <input
         type="number"
         step={step}
-        value={Number.isFinite(value) ? String(value) : ""}
+        value={draft ?? stored}
+        onFocus={() => setDraft(stored)}
+        onBlur={() => setDraft(null)}
         onChange={(event) => {
-          const parsed = Number(event.target.value);
-          onChange(Number.isFinite(parsed) ? parsed : value);
+          const text = event.target.value;
+          setDraft(text);
+          if (text.trim().length > 0 && Number.isFinite(Number(text))) onChange(Number(text));
         }}
         className={cn(INPUT_CLASS, "font-mono")}
       />
