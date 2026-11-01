@@ -292,15 +292,27 @@ function protectFigureCaptions(document: Document, protect: (node: Element, text
 
 function preserveArticleLinks(document: Document, url: string, protect: (node: Element, text: string) => void): void {
   for (const node of document.querySelectorAll("a[href]")) {
-    // Atypon pages (Cell, The Lancet, Science) set paragraphs as div[role=paragraph]. Readability
-    // removed their author-year citation links (a[href^="#"] classed "reference-…") with the cited
-    // names, and renumbered numeric ones as its own footnotes, so Science's "(40–42)" came out "(31 – 32)".
-    if (node.closest("p, [role='paragraph'], figcaption, td, th, li, dt, dd, h2, h3, h4, h5, h6") == null) continue;
+    // Atypon pages (Cell, The Lancet, Science) set paragraphs as div[role=paragraph], ScienceDirect as
+    // div.u-margin-s-bottom. Readability removed their author-year citation links (a[href^="#"]
+    // classed "reference-…") with the cited names, and renumbered numeric ones as its own footnotes,
+    // so Science's "(40–42)" came out "(31 – 32)"; on ScienceDirect every citation, figure and table
+    // reference went with its text ("alternatives.,,,,", "as shown in.").
+    if (
+      node.closest(
+        "p, [role='paragraph'], div.u-margin-s-bottom, figcaption, td, th, li, dt, dd, h2, h3, h4, h5, h6",
+      ) == null
+    )
+      continue;
     if (node.closest("nav, aside, [role='navigation'], [role='complementary']") != null) continue;
     const label = readableInlineText(node).replace(/\s+/g, " ").trim();
     const href = node.getAttribute("href") ?? "";
     if (label.length === 0 || !URL.canParse(href, url)) continue;
     const destination = new URL(href, url);
+    // ScienceDirect links terms to its generated topic pages: site navigation, the term is the text.
+    if (/sciencedirect/i.test(destination.hostname) && destination.pathname.startsWith("/topics/")) {
+      node.replaceWith(...node.childNodes);
+      continue;
+    }
     if (!["http:", "https:", "mailto:"].includes(destination.protocol)) {
       // Script links in text (Silverchair equation and note references, "eq 4") keep only their label;
       // their classes ("split-view-modal") match readability's removal rules, which took the label too.
@@ -315,9 +327,9 @@ function preserveArticleLinks(document: Document, url: string, protect: (node: E
     const escaped = label.replace(/([\\[\]])/g, "\\$1");
     // Superscript bibliography markers need a boundary; scientific exponents remain untouched. The
     // marker is a link inside <sup>, or a link holding only a <sup> (The Lancet, Cell Press, older PMC
-    // articles), which came out as "[^(6)](…)".
+    // articles; ScienceDirect nests it in spans), which came out as "[^(6)](…)".
     const sup = node.parentElement?.tagName === "SUP" ? node.parentElement : null;
-    const inner = node.querySelector(":scope > sup");
+    const inner = node.querySelector("sup");
     const marker = (inner ?? sup)?.textContent?.trim() ?? "";
     const whole = inner != null ? node.textContent?.trim() : label;
     const isCitation = marker === whole && /^[\d,\s–-]+$/.test(marker);
