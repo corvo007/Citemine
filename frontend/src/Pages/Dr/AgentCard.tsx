@@ -211,8 +211,12 @@ function describeToolCall(step: ToolStep, t: TFunction) {
       : summary.kind === "text"
         ? summary.text
         : t(summary.kind === "batch" ? "drTimeline.batch" : "drTimeline.candidates", { count: summary.count });
+  // An ingest's count says what it achieved; the embedding line that follows it does not replace it.
   const last = step.progress.at(-1);
-  const progress = last == null || typeof last === "string" ? last : formatProgressDetail(last);
+  const count = step.progress.findLast((line) => typeof line !== "string" && line.code === "papers_ingested");
+  const shown = count != null && count !== last ? [count, last] : [last];
+  const lines = shown.flatMap((line) => (line == null ? [] : [typeof line === "string" ? line : formatProgressDetail(line)]));
+  const progress = lines.length > 0 ? lines.join(" · ") : undefined;
   return { args, text, progress };
 }
 

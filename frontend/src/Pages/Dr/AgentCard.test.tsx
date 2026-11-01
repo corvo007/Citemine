@@ -82,3 +82,37 @@ it("shows a writer's prose and handoff without the fences its parser reads them 
   expect(screen.getByText("Themes for the next section.")).toBeInTheDocument();
   expect(document.body.textContent).not.toMatch(/SECTION_PROSE|HANDOFF_(START|END)/u);
 });
+
+it("keeps an ingest's count on its line when the embedding line comes after it", async () => {
+  const run: AgentRun = {
+    key: "agent-r1-1#0",
+    agentId: "agent-r1-1",
+    subQuestion: "Q1",
+    sectionTitle: null,
+    toolCounts: [],
+    done: {},
+    interrupted: false,
+    steps: [{
+      key: "event-1",
+      kind: "tool",
+      tool: "ingest_papers",
+      callId: "call-1",
+      detail: '{"candidateIds":["c1","c2"]}',
+      progress: [
+        { code: "papers_ingested", message: "Ingested 1/2", metrics: { ingested: 1, total: 2 } },
+        { code: "papers_ingested", message: "Ingested 2/2", metrics: { ingested: 2, total: 2 } },
+        { code: "embedding_done", message: "Embedding done", metrics: { vectors: 40, batches: 1 } },
+      ],
+    }],
+  };
+  render(
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 600, itemHeight: 84 }}>
+      <div style={{ overflowY: "auto", height: 600 }}>
+        <AgentCard run={run} finished />
+      </div>
+    </VirtuosoMockContext.Provider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /agent-r1-1/u }));
+  const step = await screen.findByTestId("agent-step");
+  expect(step).toHaveTextContent(/2\/2.*·.*40/u);
+});
