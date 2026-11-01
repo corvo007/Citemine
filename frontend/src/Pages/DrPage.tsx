@@ -500,6 +500,9 @@ export function DrPage() {
           )}
 
           {tab === "timeline" ? (
+            // The agent cards' step lists scroll this box themselves and place their rows where they
+            // said: no scroll anchoring (Chromium), which would move it again for the room a list adds
+            // above the view, past the list (find's first match in a closed card, #12).
             <div
               ref={timelineRef}
               onScroll={onTimelineScroll}
@@ -507,7 +510,7 @@ export function DrPage() {
               onTouchMove={noteUserScroll}
               onPointerDown={noteUserScroll}
               onKeyDown={noteUserScroll}
-              className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6"
+              className="min-h-0 flex-1 overflow-y-auto px-4 [overflow-anchor:none] sm:px-6"
             >
               <div className="mx-auto max-w-4xl py-5">
                 {loadingHistory && (
