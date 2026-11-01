@@ -219,12 +219,14 @@ export function Layout() {
             </NavLink>
           )}
           <div className="ml-auto flex items-center">
-            <IconButton
-              label={collapsed ? t("shell.expandSidebar") : t("shell.collapseSidebar")}
-              icon={collapsed ? PanelLeft : PanelLeftClose}
-              onClick={() => setCollapsed((value) => !value)}
-              className="hidden lg:inline-flex"
-            />
+            {/* A wrapper hides it below lg: on the IconButton, "hidden" loses to its own inline-flex. */}
+            <span className="hidden lg:contents">
+              <IconButton
+                label={collapsed ? t("shell.expandSidebar") : t("shell.collapseSidebar")}
+                icon={collapsed ? PanelLeft : PanelLeftClose}
+                onClick={() => setCollapsed((value) => !value)}
+              />
+            </span>
             <IconButton
               label={t("shell.closeNav")}
               icon={X}
