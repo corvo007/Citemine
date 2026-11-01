@@ -57,6 +57,7 @@ import { UserInteractionRegistry } from "./UserInteraction";
 import {
   createDrEventEmitter,
   getLastDrEvent,
+  releaseDrRunCounters,
   replaceDrCheckpoint,
   sumAgentCost,
   type DrEventEmitter,
@@ -802,6 +803,7 @@ export async function deepResearchExecute(
       writeTraceFiles(queryId, tracer);
       userInteraction.clear();
       unregisterUserInteraction(queryId);
+      releaseDrRunCounters(queryId);
     }
   }); // runWithLogContext
 }

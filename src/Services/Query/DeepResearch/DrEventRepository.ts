@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
 import { eq, gt, and, desc, inArray, max, ne, or, sql } from "drizzle-orm";
@@ -5,21 +6,24 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "./AgentLoop";
 
+/** A running run's last seq and its agents' summed stats, read back from its stored events when absent. */
 const seqCounters = new Map<string, number>();
 const cumulativeStats = new Map<string, DrCumulativeStats>();
 
-interface DrCumulativeStats {
-  agentsCompleted: number;
-  steps: number;
-  toolCalls: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
-  cachedInputTokens: number;
-  cacheCreationTokens: number;
-  totalDurationMs: number;
-  peakUtilization: number | null;
-  estimatedCost: number | null;
-}
+const drCumulativeStatsSchema = z.object({
+  agentsCompleted: z.number(),
+  steps: z.number(),
+  toolCalls: z.number(),
+  totalInputTokens: z.number(),
+  totalOutputTokens: z.number(),
+  cachedInputTokens: z.number(),
+  cacheCreationTokens: z.number(),
+  totalDurationMs: z.number(),
+  peakUtilization: z.number().nullable(),
+  estimatedCost: z.number().nullable(),
+});
+type DrCumulativeStats = z.infer<typeof drCumulativeStatsSchema>;
+const storedStatsEventSchema = z.object({ stats: drCumulativeStatsSchema });
 
 const EMPTY_CUMULATIVE_STATS: DrCumulativeStats = {
   agentsCompleted: 0,
@@ -47,6 +51,12 @@ function nextSeq(queryId: string): number {
   const next = current + 1;
   seqCounters.set(queryId, next);
   return next;
+}
+
+/** Drop a run's in-memory counters once it stops; a resume reads both back from its stored events. */
+export function releaseDrRunCounters(queryId: string): void {
+  seqCounters.delete(queryId);
+  cumulativeStats.delete(queryId);
 }
 
 /** Insert a single event and return its seq number. */
@@ -264,8 +274,26 @@ function extractStats(data: unknown): AgentLoopStats | null {
   return stats as unknown as AgentLoopStats;
 }
 
+/** The run's stats as its last stats event left them: a resumed run counts the agents before it. */
+function storedCumulativeStats(queryId: string): DrCumulativeStats {
+  const row = db
+    .select({ data: drEvents.data })
+    .from(drEvents)
+    .where(
+      and(
+        eq(drEvents.queryId, queryId),
+        eq(drEvents.eventType, "dr_progress"),
+        sql`json_extract(${drEvents.data}, '$.phase') = 'stats'`,
+      ),
+    )
+    .orderBy(desc(drEvents.seq))
+    .limit(1)
+    .get();
+  return row != null ? storedStatsEventSchema.parse(JSON.parse(row.data)).stats : { ...EMPTY_CUMULATIVE_STATS };
+}
+
 function addCumulativeStats(queryId: string, stats: AgentLoopStats): DrCumulativeStats {
-  const current = cumulativeStats.get(queryId) ?? { ...EMPTY_CUMULATIVE_STATS };
+  const current = cumulativeStats.get(queryId) ?? storedCumulativeStats(queryId);
   const next: DrCumulativeStats = {
     agentsCompleted: current.agentsCompleted + 1,
     steps: current.steps + stats.steps,
