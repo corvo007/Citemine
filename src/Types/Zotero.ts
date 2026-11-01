@@ -112,7 +112,7 @@ export const zoteroActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("export"),
-    /** Works to export; omitted = every work in libraryId without a Zotero key */
+    /** Works to export; omitted = every work in libraryId without a Zotero item (none recorded, or deleted or trashed since) */
     workIds: z.array(z.string()).optional(),
     collectionKey: z.string().optional(),
     bbtToken: z.string().trim().min(1).optional(),
@@ -179,6 +179,9 @@ export const bbtExportResultSchema = z.object({
   /** A PDF attachment was linked in this run */
   attached: z.boolean(),
 });
+
+/** Value returned by the script built in buildLiveItemsScript: the given keys whose item is in Zotero, outside the trash */
+export const bbtLiveItemsResultSchema = z.object({ live: z.array(z.string()) });
 
 /** An import's counts over the items changed since the cursor, plus works whose metadata was refreshed */
 export const zoteroSyncResultSchema = zoteroImportResultSchema.extend({

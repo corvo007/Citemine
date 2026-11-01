@@ -108,3 +108,16 @@ export function buildItemScript(work: ExportableWork, pdfAbsPath: string | null,
 
   return lines.join("\n");
 }
+
+/**
+ * A script answering which of the given keys still name an item of the user library outside the
+ * trash (`bbtLiveItemsResultSchema`): a key CiteMine recorded holds only until the user deletes or
+ * trashes the item in Zotero. Read-only.
+ */
+export function buildLiveItemsScript(keys: readonly string[]): string {
+  return [
+    `var libraryID = Zotero.Libraries.userLibraryID;`,
+    `var keys = ${JSON.stringify(keys)};`,
+    `return { live: keys.filter(function (key) { var item = Zotero.Items.getByLibraryAndKey(libraryID, key); return !!item && !item.deleted; }) };`,
+  ].join("\n");
+}

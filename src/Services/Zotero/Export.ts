@@ -1,16 +1,21 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { existsSync } from "node:fs";
 import { db } from "@/DB/Client";
 import { libraryWorks, works } from "@/DB/Schema";
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
-import { buildItemScript } from "@/Lib/ZoteroItemScript";
+import { buildItemScript, buildLiveItemsScript } from "@/Lib/ZoteroItemScript";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getLibrary } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { fromStoredLocation } from "@/Services/Ingestion/ContentStore";
-import { bbtExportResultSchema, type ExportableWork, type ZoteroExportResult } from "@/Types/Zotero";
+import {
+  bbtExportResultSchema,
+  bbtLiveItemsResultSchema,
+  type ExportableWork,
+  type ZoteroExportResult,
+} from "@/Types/Zotero";
 
 // Per-item export progress lines (the client words them from `code`)
 const EXPORTED_TEXT: ProgressText = { code: "zotero_exported", message: "Created a Zotero item" };
@@ -24,7 +29,7 @@ const exportFailedText = (err: unknown): ProgressText => ({
 export interface ZoteroExportOptions {
   /** Debug Bridge token (Zotero hidden pref `extensions.zotero.debug-bridge.token`) */
   bbtToken?: string;
-  /** Works to export; omitted = every work in libraryId without a Zotero key */
+  /** Works to export; omitted = every work in libraryId without a Zotero item (none recorded, or deleted or trashed since) */
   workIds?: string[];
   /** Zotero collection to file the items under */
   collectionKey?: string;
@@ -41,6 +46,11 @@ export interface ZoteroExportOptions {
  * data dir; a work whose DOI/title already exists in Zotero is matched instead of
  * duplicated. The Zotero key is written back per work as soon as it is known, so an
  * abort or crash mid-batch never leaves created items untracked.
+ *
+ * A recorded key is checked in Zotero first: a work whose item is still there is skipped, one whose
+ * item the user deleted or trashed is written again like a work never written (the trashed item is
+ * not restored: the user removed it, and the search never matches trashed items), and the new key
+ * replaces the old.
  *
  * A stop takes effect between items and the task still reports what was written: before the
  * first item that is nothing, not an error.
@@ -71,8 +81,15 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
   };
   const stopped = () => signal?.aborted === true; // read afresh: a stop lands while items await
 
+  let live: Set<string>;
   try {
     await checkBridge(client, bbtToken, collectionKey, signal);
+    live = await liveItemKeys(
+      client,
+      bbtToken,
+      rows.flatMap((row) => (row.zoteroItemKey != null ? [row.zoteroItemKey] : [])),
+      signal,
+    );
   } catch (err) {
     if (stopped()) return counts;
     throw err;
@@ -81,10 +98,15 @@ export async function exportToZotero(options: ZoteroExportOptions): Promise<Zote
   for (const row of rows) {
     if (stopped()) break;
 
-    // Already linked to a Zotero item (only reachable when workIds names it explicitly)
     if (row.zoteroItemKey != null) {
-      counts.skipped++;
-      continue;
+      if (live.has(row.zoteroItemKey)) {
+        counts.skipped++;
+        continue;
+      }
+      log.info(
+        { module: "Zotero" },
+        `Export: "${row.title}" was written as ${row.zoteroItemKey}, now deleted or trashed in Zotero — writing it again`,
+      );
     }
 
     // fileLocation is a local PDF for pdf_ocr works, a source URL for html_api works,
@@ -151,7 +173,20 @@ async function checkBridge(
   }
 }
 
-/** Named works wherever they are tagged (narrowed to a library when one is given), or a library's works not yet in Zotero */
+/** The recorded keys whose item is still in Zotero, outside the trash: one bridge call for the batch */
+async function liveItemKeys(
+  client: ZoteroClient,
+  bbtToken: string,
+  keys: string[],
+  signal: AbortSignal | undefined,
+): Promise<Set<string>> {
+  if (keys.length === 0) return new Set();
+  // Read-only, so a stop may cut it
+  const result = bbtLiveItemsResultSchema.parse(await client.executeBBT(buildLiveItemsScript(keys), bbtToken, signal));
+  return new Set(result.live);
+}
+
+/** Named works wherever they are tagged (narrowed to a library when one is given), or all of a library's works */
 function selectExportRows(workIds: string[] | undefined, libId: string | null) {
   const exportColumns = {
     id: works.id,
@@ -175,7 +210,7 @@ function selectExportRows(workIds: string[] | undefined, libId: string | null) {
   return db
     .select(exportColumns)
     .from(works)
-    .where(workIds != null ? and(inArray(works.id, workIds), inLibrary) : and(inLibrary, isNull(works.zoteroItemKey)))
+    .where(workIds != null ? and(inArray(works.id, workIds), inLibrary) : inLibrary)
     .all();
 }
 
