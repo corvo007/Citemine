@@ -1,4 +1,5 @@
 import { zoteroConfigSchema } from "@/Types/Zotero";
+import { z } from "zod";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
@@ -53,25 +54,41 @@ function withTimeout(ms: number): AbortSignal {
   return controller.signal;
 }
 
+/** An OpenAI-compatible /models list; entries without a string id are skipped. */
+const modelListSchema = z.object({ data: z.array(z.unknown()) });
+const modelEntrySchema = z.object({ id: z.string(), name: z.string().optional() });
+
 async function fetchOpenAiModels(provider: LlmProviderConfig): Promise<Array<{ id: string; name: string }>> {
   const base = provider.apiHost.replace(/\/$/, "");
   const start = Date.now();
+  // An address that does not answer, or answers with something other than a model list, is the
+  // service's failure (502 with the reason), not this server's.
   const response = await fetch(`${base}/models`, {
     headers: provider.apiKey.length > 0 ? { Authorization: `Bearer ${provider.apiKey}` } : {},
     signal: withTimeout(10_000),
+  }).catch((err: unknown) => {
+    const reason = err instanceof Error ? (err.cause instanceof Error ? err.cause.message : err.message) : String(err);
+    throw new ProviderError(`Cannot reach ${base}: ${reason}`, provider.name, true, { latencyMs: Date.now() - start });
   });
   if (!response.ok) {
     throw new ProviderError(`Model discovery failed (${response.status})`, provider.name, response.status >= 500, {
       latencyMs: Date.now() - start,
     });
   }
-  const raw = (await response.json()) as unknown;
-  if (raw == null || typeof raw !== "object" || !Array.isArray((raw as { data?: unknown }).data)) {
-    throw new ProviderError("Model discovery returned an unsupported response shape", provider.name, false);
+  const unsupported = () =>
+    new ProviderError("Model discovery returned an unsupported response shape", provider.name, false);
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw unsupported();
   }
-  return (raw as { data: Array<{ id?: unknown; name?: unknown }> }).data
-    .map((m) => (typeof m.id === "string" ? { id: m.id, name: typeof m.name === "string" ? m.name : m.id } : null))
-    .filter((m): m is { id: string; name: string } => m != null);
+  const list = modelListSchema.safeParse(body);
+  if (!list.success) throw unsupported();
+  return list.data.data.flatMap((raw) => {
+    const entry = modelEntrySchema.safeParse(raw);
+    return entry.success ? [{ id: entry.data.id, name: entry.data.name ?? entry.data.id }] : [];
+  });
 }
 
 async function checkUrl(service: string, url: string, headers?: Record<string, string>): Promise<HealthResult> {

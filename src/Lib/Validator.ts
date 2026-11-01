@@ -17,6 +17,7 @@ import type { Simplify } from "hono/utils/types";
 import { validator as honoValidator } from "hono-openapi";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { ValidationError } from "./ApiError";
+import { validationIssueSchema } from "@/Types/Validation";
 
 type Target = "json" | "form" | "query" | "param" | "header" | "cookie";
 
@@ -41,6 +42,8 @@ function formatIssuePath(path: StandardSchemaV1.Issue["path"]): string {
     .join(".");
 }
 
+const ISSUE_PARAMS = new Set(["minimum", "maximum", "inclusive", "origin", "expected", "format"]);
+
 /** hono-openapi validates through Standard Schema and passes the hook a raw issues array, not a ZodError. */
 function formatValidationIssues(
   issues: ReadonlyArray<StandardSchemaV1.Issue>,
@@ -53,7 +56,11 @@ function formatValidationIssues(
       message += ` (expected ${String(issue.expected)}, got ${String(issue.received)})`;
     }
     const code = "code" in issue ? String(issue.code) : "validation";
-    return { path, message, code };
+    // Zod's bound / expected type / format, for a client to word the issue itself.
+    const params = Object.entries(issue).filter(
+      ([key, value]) => ISSUE_PARAMS.has(key) && ["number", "string", "boolean"].includes(typeof value),
+    );
+    return validationIssueSchema.parse({ ...Object.fromEntries(params), path, message, code });
   });
 
   const first = formattedIssues[0];

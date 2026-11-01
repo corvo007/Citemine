@@ -2,6 +2,7 @@ import { apiUrl } from "@/Lib/Api/Base";
 import { isAbortLike } from "@/Lib/Errors";
 import { LocalizedError } from "@/Lib/I18n/Message";
 import { runRefusalMessage } from "@/Lib/RunRefusal";
+import { validationMessage } from "@/Lib/ValidationMessage";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
 import type {
   ApiErrorPayload,
@@ -49,11 +50,13 @@ export class ApiError extends LocalizedError {
   constructor(status: number, payload: unknown) {
     const message = readServerMessage(payload);
     const unreachable = status === 0 || (status >= 500 && message == null);
-    // A run refused before it started is worded here, so every page that starts one names what is missing.
+    // A run refused before it started, and an invalid request, are worded here in the interface language.
     super(
       unreachable
         ? { key: "errors.unreachable" }
-        : (runRefusalMessage(payload) ?? message ?? { key: "errors.requestFailed", values: { status } }),
+        : (runRefusalMessage(payload) ??
+            validationMessage(payload) ??
+            message ?? { key: "errors.requestFailed", values: { status } }),
     );
     this.name = "ApiError";
     this.status = status;

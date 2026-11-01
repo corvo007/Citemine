@@ -431,7 +431,7 @@ export function SettingsPage() {
           {message != null && (
             <div
               role="status"
-              className="fixed bottom-5 right-5 z-30 max-w-md rounded-lg border border-line bg-ink px-4 py-2.5 text-sm text-paper shadow-float animate-rise"
+              className="fixed bottom-5 right-5 z-30 max-w-md whitespace-pre-line rounded-lg border border-line bg-ink px-4 py-2.5 text-sm text-paper shadow-float animate-rise"
             >
               {messageText(message)}
             </div>

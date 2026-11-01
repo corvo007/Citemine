@@ -80,6 +80,31 @@ describe("apiFetch", () => {
     expect(other.message).toBe("Query not found");
   });
 
+  it("words a 422 by each field's settings label in the interface language", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: "Validation failed: 2 errors",
+          code: "VALIDATION_ERROR",
+          details: {
+            count: 2,
+            issues: [
+              { path: "retrieval.ftsWeight", message: "Too small", code: "too_small", minimum: 0, inclusive: false, origin: "number" },
+              { path: "ocr.providers.3.serviceUrl", message: "Use an http:// or https:// address", code: "invalid_format", format: "url" },
+            ],
+          },
+        }),
+        { status: 422, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const error: unknown = await apiFetch("/api/settings/retrieval").catch((err: unknown) => err);
+    if (!(error instanceof ApiError)) throw new Error("expected an ApiError");
+    expect(error.message).toContain("FTS 权重：要大于 0");
+    expect(error.message).toContain("服务地址：要填 http:// 或 https:// 开头的地址");
+    expect(error.message).not.toContain("Validation failed");
+  });
+
   it("tells a backend it cannot reach from a backend that answered with an error", async () => {
     // The dev proxy answers an empty 500 while the backend restarts; fetch rejects when nothing answers.
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("", { status: 500 }));
