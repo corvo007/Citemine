@@ -22,7 +22,6 @@ import { UploadPanel } from "./Papers/UploadPanel";
 import { usePaperUpload } from "./Papers/usePaperUpload";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "./Papers/Selection";
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
-import { ZoteroExportDialog, type ZoteroExportRequest } from "@/Features/Zotero/ExportDialog";
 import { LibraryPicker } from "@/Components/LibraryPicker";
 import { defaultTargetLibrary, isDeepResearchLibrary, libraryNameMap, writePreferredLibraryId } from "@/Lib/Libraries";
 import { LibraryActions } from "./Papers/LibraryActions";
@@ -79,7 +78,6 @@ export function PapersPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   // A selection is of the list on screen: another library, search or full-text filter starts it empty
   const selection = usePaperSelection(JSON.stringify([libraryFilter, q.trim(), fullText]));
-  const [zoteroExport, setZoteroExport] = useState<ZoteroExportRequest | null>(null);
   const [addToLibrary, setAddToLibrary] = useState<PaperMetadata[] | null>(null);
 
   // Read on every visit: libraries come and go elsewhere (another tab, an MCP agent, a DR run).
@@ -409,7 +407,7 @@ export function PapersPage() {
         <SelectionBar
           selection={selection}
           loaded={papers}
-          onExport={(paperIds) => setZoteroExport({ paperIds, skipped: 0 })}
+          listName={libraryName}
           onAddToLibrary={(picked) => setAddToLibrary([...picked])}
         />
 
@@ -478,7 +476,6 @@ export function PapersPage() {
           onRemoveFromLibrary={(libraryId) => void removeFromLibrary(libraryId)}
         />
       )}
-      <ZoteroExportDialog request={zoteroExport} onClose={() => setZoteroExport(null)} />
       {addToLibrary != null && (
         <AddToLibraryDialog
           papers={addToLibrary}

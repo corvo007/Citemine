@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderPlus, ListChecks, Send } from "lucide-react";
+import { FolderPlus, ListChecks } from "lucide-react";
 import { Button } from "@/Components/Ui";
+import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
 import type { PaperMetadata } from "@/Lib/Api/Types";
 
-/** Picking papers in the list (rows toggle instead of opening), to write them to Zotero. */
+/** Picking papers in the list (rows toggle instead of opening), to add them to a library or export them. */
 export interface PaperSelection {
   active: boolean;
   ids: ReadonlySet<string>;
@@ -76,17 +77,21 @@ export function SelectionToggle({ selection }: { selection: PaperSelection }) {
   );
 }
 
-/** The bar over the list while picking: how many are picked, and what to do with them. */
+/**
+ * The bar over the list while picking: how many are picked, and what to do with them. Export is the
+ * same menu a quick-search answer has (RIS, BibTeX, 写入 Zotero…), over the picked papers.
+ */
 export function SelectionBar({
   selection,
   loaded,
-  onExport,
+  listName,
   onAddToLibrary,
 }: {
   selection: PaperSelection;
   /** The rows loaded so far (the list pages in as it scrolls). */
   loaded: readonly PaperMetadata[];
-  onExport: (paperIds: string[]) => void;
+  /** What the list is (a library's name, or all papers): names an exported file. */
+  listName: string;
   /** The picked papers (always loaded rows: picking is of rows on screen), to tag with a library. */
   onAddToLibrary: (papers: readonly PaperMetadata[]) => void;
 }) {
@@ -111,15 +116,11 @@ export function SelectionBar({
         >
           {t("papers.addToLibrary")}
         </Button>
-        <Button
-          size="xs"
-          variant="primary"
-          icon={Send}
+        <CitationExportMenu
+          name={listName}
           disabled={count === 0}
-          onClick={() => onExport([...selection.ids])}
-        >
-          {t("zotero.writeSelected")}
-        </Button>
+          collect={() => ({ paperIds: [...selection.ids], skipped: 0 })}
+        />
         <Button size="xs" onClick={selection.end}>
           {t("zotero.selectDone")}
         </Button>

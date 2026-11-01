@@ -22,12 +22,15 @@ const FORMATS = [
 export function CitationExportMenu({
   collect,
   name,
+  disabled = false,
   className,
 }: {
   /** Read on click, from the page as it is then. */
   collect: () => { paperIds: string[]; skipped: number };
-  /** What the run is called; names the file. */
+  /** What the run (or the list) is called; names the file. */
   name: string;
+  /** Nothing to export yet (no paper picked): the menu does not open. */
+  disabled?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -90,7 +93,16 @@ export function CitationExportMenu({
   return (
     <span className={cn("not-prose relative inline-flex items-center gap-2 align-middle", className)}>
       <details ref={menuRef} open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="relative">
-        <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1 font-sans text-xs font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden">
+        <summary
+          aria-disabled={disabled || undefined}
+          onClick={(event) => {
+            if (disabled) event.preventDefault();
+          }}
+          className={cn(
+            "flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1 font-sans text-xs font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden",
+            disabled && "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-ink-2",
+          )}
+        >
           {busy ? <Loader2 size={12} className="animate-spin" /> : <BookMarked size={12} />}
           {t("export.references")}
           <ChevronDown size={12} />

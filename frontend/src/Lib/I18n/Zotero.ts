@@ -85,7 +85,6 @@ export const zoteroStrings = {
     selectedCount: "已选 {{count}} 篇",
     selectLoaded: "全选已加载",
     clearSelection: "清除",
-    writeSelected: "写入 Zotero…",
   },
   en: {
     title: "Zotero",
@@ -176,6 +175,5 @@ export const zoteroStrings = {
     selectedCount: "{{count}} selected",
     selectLoaded: "Select loaded",
     clearSelection: "Clear",
-    writeSelected: "Write to Zotero…",
   },
 } as const;
