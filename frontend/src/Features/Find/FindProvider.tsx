@@ -27,6 +27,10 @@ const RENDERED = "";
  * page draws few frames.
  */
 const REVEAL_MS = 4000;
+/** Frames a revealed element may take to render (a virtual list drawing the rows it scrolled to). */
+const UNRENDERED_FRAMES = 3;
+/** Frames the placed match is kept in view while the list settles around it. */
+const PLACED_FRAMES = 10;
 /** The page may stream; matches and highlights follow its changes at most this often. */
 const DOM_SETTLE_MS = 150;
 /** On the text holding the current match, which index.css then shows unclamped. */
@@ -246,30 +250,42 @@ function FindController({
       setTarget(null);
       return;
     }
-    seq.current += 1;
     const holds = new Set<symbol>();
-    setTarget({
-      key: match.key,
-      path: match.path,
-      seq: seq.current,
-      hold: () => {
-        const token = Symbol("find-hold");
-        holds.add(token);
-        return () => {
-          holds.delete(token);
-        };
-      },
-    });
+    const hold = () => {
+      const token = Symbol("find-hold");
+      holds.add(token);
+      return () => {
+        holds.delete(token);
+      };
+    };
+    const reveal = () => {
+      seq.current += 1;
+      setTarget({ key: match.key, path: match.path, seq: seq.current, hold });
+    };
+    reveal();
     const deadline = performance.now() + REVEAL_MS;
     let frame = 0;
     let first = true;
+    let unrendered = 0;
+    // Revealed, yet not rendered, or gone again once found: the list moved after its reveal looked
+    // where it was (the previous match's row closing, that match's scroll still settling, its own
+    // rows measured late). It is revealed again.
+    const revealAgain = () => {
+      unrendered = 0;
+      first = true;
+      reveal();
+      frame = requestAnimationFrame(settle);
+    };
     const settle = () => {
       const late = performance.now() > deadline;
       // The first frame lets the reveals run and take their holds.
       const element = !first && (holds.size === 0 || late) ? elementOf(match) : null;
+      const waited = !first && holds.size === 0;
       first = false;
       if (element == null) {
-        if (!late) frame = requestAnimationFrame(settle);
+        if (late) return;
+        if (waited && ++unrendered > UNRENDERED_FRAMES) revealAgain();
+        else frame = requestAnimationFrame(settle);
         return;
       }
       if (match.key !== RENDERED) {
@@ -278,13 +294,30 @@ function FindController({
       }
       // One frame for the unclamped layout before measuring where the match is.
       frame = requestAnimationFrame(() => {
-        const shown = elementOf(match) ?? element;
+        const shown = elementOf(match);
+        if (shown == null) {
+          if (performance.now() <= deadline) revealAgain();
+          return;
+        }
         const ranges = renderedRanges(shown, folded);
         const range = ranges[Math.min(match.occurrence, ranges.length - 1)] ?? null;
         currentRange.current = range;
         if (range != null) scrollRangeIntoView(range);
         paint();
+        if (range != null) frame = requestAnimationFrame(() => keep(PLACED_FRAMES));
       });
+    };
+    // A list still adjusting to the unclamped text it measured (WebKit: correcting its scroll for the
+    // row that grew) can move the match away again: for a few frames it is put back.
+    const keep = (frames: number) => {
+      const range = currentRange.current;
+      if (range == null) return;
+      if (!range.startContainer.isConnected) {
+        if (performance.now() <= deadline) revealAgain();
+        return;
+      }
+      scrollRangeIntoView(range);
+      if (frames > 1) frame = requestAnimationFrame(() => keep(frames - 1));
     };
     frame = requestAnimationFrame(settle);
     return () => {
