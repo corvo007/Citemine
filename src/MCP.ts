@@ -824,6 +824,7 @@ interface IngestedPaper {
 interface IngestResult {
   ingested: IngestedPaper[];
   alreadyExisted: IngestedPaper[];
+  abstractOnly: Array<{ paperId: string; title: string; doi: string | null; reason: string }>;
   notFound: string[];
   failed: string[];
   embedFailed?: string;
@@ -842,6 +843,14 @@ function formatResolveAndIngestResult(result: IngestResult): string {
   if (result.alreadyExisted.length > 0) {
     parts.push(
       `Already in the corpus, added to this library without downloading again — ${result.alreadyExisted.length} paper(s):\n${formatIngestedLines(result.alreadyExisted)}`,
+    );
+  }
+  if (result.abstractOnly.length > 0) {
+    const lines = result.abstractOnly.map(
+      (p) => `  ${p.paperId}: "${p.title}"${p.doi != null ? ` DOI:${p.doi}` : ""} — ${p.reason}`,
+    );
+    parts.push(
+      `Added to this library without full text — ${result.abstractOnly.length} paper(s). Their metadata and abstract are kept, but no body is indexed, so search_library and read_paper do not return them; get_paper_details shows the abstract. If the browser connector is paired, browser_download can fetch the full text through the user's signed-in browser:\n${lines.join("\n")}`,
     );
   }
   if (result.notFound.length > 0) {

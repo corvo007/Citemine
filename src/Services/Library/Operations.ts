@@ -534,6 +534,8 @@ export async function ingestPapers(
 ): Promise<{
   ingested: string[];
   skipped: string[];
+  /** Kept in the library with metadata and abstract only: no body is indexed. */
+  abstractOnly: Array<{ workId: string; title: string; doi: string | null; reason: string }>;
   failed: Array<{ title: string; doi: string | null; reason: string }>;
   embedFailed?: boolean;
   embedError?: string;
@@ -552,6 +554,7 @@ export async function ingestPapers(
   const embedDone = runEmbedFlusher(embedQueue, embedBatchSize);
   let ingested: string[] = [];
   const skipped: string[] = [];
+  const abstractOnly: Array<{ workId: string; title: string; doi: string | null; reason: string }> = [];
   const failed: Array<{ title: string; doi: string | null; reason: string }> = [];
   const paperTidMap = new Map<string, number>();
 
@@ -591,14 +594,26 @@ export async function ingestPapers(
       } else if (result.status === "duplicate") {
         skipped.push(result.workId);
       } else if (result.status === "abstract-only") {
-        failed.push({
+        abstractOnly.push({
+          workId: result.workId,
           title: item.input.metadata?.title ?? "Untitled",
           doi: item.input.metadata?.doi ?? null,
-          reason: `abstract-only: ${result.workId}; metadata retained, no body indexed`,
+          reason: "the fetched text has no article body",
         });
       }
     },
-    (paper, reason) => failed.push({ title: paper.title, doi: paper.doi, reason }),
+    (paper, reason, retainedWorkId) => {
+      if (retainedWorkId != null) {
+        abstractOnly.push({
+          workId: retainedWorkId,
+          title: paper.title,
+          doi: paper.doi,
+          reason: `no full text: ${reason}`,
+        });
+      } else {
+        failed.push({ title: paper.title, doi: paper.doi, reason });
+      }
+    },
     effectiveSignal,
     (workId) => skipped.push(workId),
   );
@@ -623,7 +638,7 @@ export async function ingestPapers(
     ingested = ingested.filter((id) => !failedIds.includes(id));
   }
 
-  return { ingested, skipped, failed, embedFailed, embedError };
+  return { ingested, skipped, abstractOnly, failed, embedFailed, embedError };
 }
 
 /**

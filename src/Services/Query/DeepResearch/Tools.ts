@@ -811,6 +811,15 @@ async function executeIngestPapers(
       "These papers are available to search_library and read_paper; no retry is needed for them.",
     );
   }
+  if (result.abstractOnly.length > 0) {
+    parts.push(
+      `\nNo full text for ${result.abstractOnly.length} paper(s): metadata and abstract kept, no body indexed, so search_library does not return them:`,
+      ...result.abstractOnly.map((p) => {
+        const cid = candidateIdMap.get(p.doi ?? p.title);
+        return `  [${cid ?? "?"}] "${p.title}" — ${p.reason}`;
+      }),
+    );
+  }
   if (result.failed.length > 0) {
     parts.push(
       `\nFailed to acquire ${result.failed.length} paper(s):`,

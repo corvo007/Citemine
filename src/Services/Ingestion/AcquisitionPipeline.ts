@@ -73,7 +73,7 @@ export async function acquirePapers(
   libraryId: string,
   config: AcquisitionConfig,
   onAcquired: (item: PipelineItem) => void | Promise<void>,
-  onFallback?: (paper: NormalizedPaper, reason: string) => void,
+  onFallback?: (paper: NormalizedPaper, reason: string, retainedWorkId?: string) => void,
   signal?: AbortSignal,
   onSkipped?: (workId: string) => void,
 ): Promise<AcquisitionStats> {
@@ -132,7 +132,7 @@ async function processPaper(
   semaphores: Record<string, Semaphore>,
   stats: AcquisitionStats,
   onAcquired: (item: PipelineItem) => void | Promise<void>,
-  onFallback?: (paper: NormalizedPaper, reason: string) => void,
+  onFallback?: (paper: NormalizedPaper, reason: string, retainedWorkId?: string) => void,
   signal?: AbortSignal,
   onSkipped?: (workId: string) => void,
 ): Promise<void> {
@@ -410,7 +410,7 @@ async function processPaper(
       category: lastFailure?.category ?? "all_providers_failed",
       detail: failDetail,
     });
-    onFallback?.(paper, `abstract-only: ${retained.workId}; ${failDetail || "all_providers_failed"}`);
+    onFallback?.(paper, failDetail || "all_providers_failed", retained.workId);
     stats.fallback++;
   }); // end runWithLogContext
 }

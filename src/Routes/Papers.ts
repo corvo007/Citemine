@@ -310,6 +310,7 @@ papersRoute.post(
       return c.json({
         ingested: [],
         alreadyExisted: [],
+        abstractOnly: [],
         notFound,
         failed: [],
         message: "No candidates found. Use search_online, get_references, or find_similar first to get candidateIds.",
@@ -336,6 +337,12 @@ papersRoute.post(
         paperId: p.paperId,
         title: p.title,
         fullText: p.fullTextAvailable,
+      })),
+      abstractOnly: result.abstractOnly.map((p) => ({
+        paperId: p.workId,
+        title: p.title,
+        doi: p.doi,
+        reason: p.reason,
       })),
       notFound,
       failed: result.failed.map((f) => {
