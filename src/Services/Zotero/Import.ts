@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pMapIterable, pMapSkip } from "p-map";
@@ -221,16 +221,29 @@ export async function importNewItems(
   // on each import). Use index-based access: handedOver[i].input.workId is the temp ID in
   // zoteroKeyMap, while r.workId is the canonical ID (same for ingested, different for duplicates)
   const inCitemine = (r: PipelineResult) => r.status === "ingested" || r.status === "abstract-only";
+  const links: Array<{ workId: string; zKey: string }> = [];
   for (const [i, r] of results.entries()) {
     const item = handedOver[i];
     if (item == null) continue;
     if (!inCitemine(r) && r.status !== "duplicate") continue;
     const zKey = zoteroKeyMap.get(item.input.workId);
-    if (zKey == null) continue;
-    db.update(works)
+    if (zKey != null) links.push({ workId: r.workId, zKey });
+  }
+  // A work already linked to another item keeps that link while the item is live (the user has the
+  // paper twice in Zotero). One whose item was deleted or trashed since takes the new key: otherwise
+  // the re-added item is imported again on every run and its changes are never synced.
+  const recorded = otherRecordedKeys(links);
+  const dead = recorded.size > 0 && !stopped() ? await deadZoteroKeys(client, [...recorded.values()], signal) : [];
+  for (const { workId, zKey } of links) {
+    const old = recorded.get(workId);
+    const replace = old != null && dead.includes(old);
+    const { changes } = db
+      .update(works)
       .set({ zoteroItemKey: zKey })
-      .where(and(eq(works.id, r.workId), isNull(works.zoteroItemKey)))
+      .where(and(eq(works.id, workId), replace ? eq(works.zoteroItemKey, old) : isNull(works.zoteroItemKey)))
       .run();
+    if (replace && changes > 0)
+      log.info({ module: "Zotero" }, `Work ${workId}: Zotero item ${old} deleted or trashed, linked to ${zKey}`);
   }
 
   const imported = results.filter(inCitemine).length; // abstract-only: no PDF text, its log line says so
@@ -243,6 +256,43 @@ export async function importNewItems(
   );
   if (readError != null) throw readError;
   return { imported, noPdf, duplicates, failed };
+}
+
+/** The keys these works are linked to already, other than the items being linked (Zotero has just listed those) */
+function otherRecordedKeys(links: ReadonlyArray<{ workId: string; zKey: string }>): Map<string, string> {
+  const linking = new Set(links.map((l) => l.zKey));
+  const workIds = [...new Set(links.map((l) => l.workId))];
+  const recorded = new Map<string, string>();
+  const BATCH = 500;
+  for (let i = 0; i < workIds.length; i += BATCH) {
+    const rows = db
+      .select({ id: works.id, zoteroItemKey: works.zoteroItemKey })
+      .from(works)
+      .where(and(inArray(works.id, workIds.slice(i, i + BATCH)), isNotNull(works.zoteroItemKey)))
+      .all();
+    for (const row of rows) {
+      if (row.zoteroItemKey != null && !linking.has(row.zoteroItemKey)) recorded.set(row.id, row.zoteroItemKey);
+    }
+  }
+  return recorded;
+}
+
+/**
+ * The recorded keys whose item was deleted from Zotero or is in its trash: only these may be replaced.
+ * When Zotero cannot tell (a stop, a failed read) none counts as gone, so a live key is never replaced;
+ * the re-added item stays unlinked and the next import asks again.
+ */
+async function deadZoteroKeys(client: ZoteroClient, keys: string[], signal?: AbortSignal): Promise<string[]> {
+  try {
+    const live = await client.fetchLiveZoteroKeys(keys, signal);
+    return keys.filter((key) => !live.has(key));
+  } catch (err) {
+    if (signal?.aborted !== true) {
+      const reason = err instanceof Error ? err.message : String(err);
+      log.warn({ module: "Zotero" }, `Cannot check ${keys.length} recorded Zotero keys, keeping them: ${reason}`);
+    }
+    return [];
+  }
 }
 
 /** Pick the PDF to ingest among an item's children (original over derived copies) */

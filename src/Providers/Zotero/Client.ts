@@ -31,6 +31,8 @@ export function createZoteroClient(config: ZoteroConfig) {
   const TIMEOUT_MS = config.timeoutMs;
   const USER_AGENT = "citemine/1.0";
   const PAGE_SIZE = 100;
+  /** Keys per `itemKey` query: the web API's limit, which the local API mirrors */
+  const ITEM_KEY_BATCH = 50;
 
   async function zoteroFetch(url: string, signal?: AbortSignal): Promise<ImpitResponse> {
     const res = await http.fetch(url, {
@@ -112,6 +114,21 @@ export function createZoteroClient(config: ZoteroConfig) {
   /** Fetch the top-level items (optionally of one collection), standalone notes and attachments included. */
   async function fetchZoteroItems(collectionKey?: string, signal?: AbortSignal): Promise<ZoteroEnvelope[]> {
     return fetchAllPages(itemsBase(collectionKey), "", signal);
+  }
+
+  /**
+   * The given keys that still name an item of the user library outside the trash: the local API's item
+   * search leaves trashed items out, and a deleted key matches nothing (`itemKey`, Zotero 7.0+).
+   */
+  async function fetchLiveZoteroKeys(keys: readonly string[], signal?: AbortSignal): Promise<Set<string>> {
+    const live = new Set<string>();
+    for (let i = 0; i < keys.length; i += ITEM_KEY_BATCH) {
+      const batch = keys.slice(i, i + ITEM_KEY_BATCH).map(encodeURIComponent);
+      for (const item of await fetchAllPages(`${ZOTERO_API}/items`, `itemKey=${batch.join(",")}`, signal)) {
+        live.add(item.key);
+      }
+    }
+    return live;
   }
 
   /** Fetch children (attachments) for an item */
@@ -236,6 +253,7 @@ export function createZoteroClient(config: ZoteroConfig) {
     pingZotero,
     fetchZoteroServerId,
     fetchZoteroItems,
+    fetchLiveZoteroKeys,
     fetchZoteroChildren,
     fetchZoteroCollections,
     downloadZoteroFile,
