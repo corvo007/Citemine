@@ -803,7 +803,7 @@ async function executeIngestPapers(
   if (result.skipped.length > 0) {
     const paperMap = new Map(libraryPapers.map((p) => [p.paperId, p]));
     parts.push(
-      `\nAlready in library: ${result.skipped.length} paper(s), reused without re-ingestion:`,
+      `\nAlready in the corpus: ${result.skipped.length} paper(s), reused without re-ingestion:`,
       ...result.skipped.map((id) => {
         const paper = paperMap.get(id);
         return `  paperId: ${id}${paper != null ? `: "${paper.title}"` : ""}`;

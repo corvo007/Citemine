@@ -332,7 +332,11 @@ papersRoute.post(
         title: p.title,
         fullText: p.fullTextAvailable,
       })),
-      alreadyExisted: skippedMeta.map((p) => `${p.paperId}: "${p.title}"`),
+      alreadyExisted: skippedMeta.map((p) => ({
+        paperId: p.paperId,
+        title: p.title,
+        fullText: p.fullTextAvailable,
+      })),
       notFound,
       failed: result.failed.map((f) => {
         const cids = candidateIdsByKey.get(f.doi ?? f.title);

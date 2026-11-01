@@ -280,7 +280,7 @@ server.tool(
 
 server.tool(
   "ingest_papers",
-  "Download full text, OCR, chunk, and embed papers into the library. Pass candidateIds from search_online / get_references / find_similar results. Max 3 per call. Takes 10-60s per batch. If candidateIds are not found, search first.",
+  "Download full text, OCR, chunk, and embed papers into the library. Papers already in the corpus are added to the library as they are, without downloading again. Pass candidateIds from search_online / get_references / find_similar results. Max 3 per call. Takes 10-60s per batch. If candidateIds are not found, search first.",
   {
     candidateIds: z
       .array(z.string())
@@ -815,25 +815,34 @@ function formatChunks(chunks: ChunkEntry[]): string {
   return `${header}\n---\n${body}`;
 }
 
+interface IngestedPaper {
+  paperId: string;
+  title: string;
+  fullText: boolean;
+}
+
 interface IngestResult {
-  ingested: Array<{ paperId: string; title: string; fullText: boolean }>;
-  alreadyExisted: string[];
+  ingested: IngestedPaper[];
+  alreadyExisted: IngestedPaper[];
   notFound: string[];
   failed: string[];
   embedFailed?: string;
   message?: string;
 }
 
+function formatIngestedLines(papers: IngestedPaper[]): string {
+  return papers.map((p) => `  ${p.paperId}: "${p.title}" [${p.fullText ? "full-text" : "abstract-only"}]`).join("\n");
+}
+
 function formatResolveAndIngestResult(result: IngestResult): string {
   const parts: string[] = [];
   if (result.ingested.length > 0) {
-    const lines = result.ingested.map(
-      (p) => `  ${p.paperId}: "${p.title}" [${p.fullText ? "full-text" : "abstract-only"}]`,
-    );
-    parts.push(`Ingested ${result.ingested.length} paper(s):\n${lines.join("\n")}`);
+    parts.push(`Ingested ${result.ingested.length} paper(s):\n${formatIngestedLines(result.ingested)}`);
   }
   if (result.alreadyExisted.length > 0) {
-    parts.push(`Already in library: ${result.alreadyExisted.join(", ")}`);
+    parts.push(
+      `Already in the corpus, added to this library without downloading again — ${result.alreadyExisted.length} paper(s):\n${formatIngestedLines(result.alreadyExisted)}`,
+    );
   }
   if (result.notFound.length > 0) {
     parts.push(
@@ -848,8 +857,8 @@ function formatResolveAndIngestResult(result: IngestResult): string {
   }
   if (parts.length === 0) return "No papers processed.";
   const summary = parts.join("\n\n");
-  return result.ingested.length > 0
-    ? `${summary}\n\nUse search_library to find evidence within ingested papers.`
+  return result.ingested.length > 0 || result.alreadyExisted.length > 0
+    ? `${summary}\n\nUse search_library to find evidence within these papers.`
     : summary;
 }
 
