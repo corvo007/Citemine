@@ -58,9 +58,12 @@ function trialSectionContent(t: ClinicalTrialDetail, section: NonNullable<GetTri
   return JSON.stringify(t, null, 2);
 }
 
+/** A text at most this share over its cap is shown whole: cutting a few characters only swaps them for the marker. */
+const TRUNCATION_SLACK = 0.2;
+
 function truncate(text: string | null, max: number): string | null {
-  if (text == null) return null;
-  return text.length > max ? `${text.slice(0, max).trimEnd()} …[truncated ${text.length - max} chars]` : text;
+  if (text == null || text.length <= max * (1 + TRUNCATION_SLACK)) return text;
+  return `${text.slice(0, max).trimEnd()} …[truncated ${text.length - max} chars]`;
 }
 
 function boundDetailOutput(body: string, footer: string): string {
@@ -97,18 +100,21 @@ export function formatTrialSummary(t: ClinicalTrialSummary): string {
   if (t.conditions.length > 0) lines.push(`  Conditions: ${t.conditions.slice(0, 6).join("; ")}`);
   if (t.interventions.length > 0) lines.push(`  Interventions: ${t.interventions.slice(0, 8).join("; ")}`);
   if (t.primaryOutcome != null) lines.push(`  Primary outcome: ${t.primaryOutcome}`);
-  const brief = truncate(t.briefSummary, MAX_LIST_SUMMARY);
+  // One block per trial: the summary's paragraph breaks would leave its indentation.
+  const brief = truncate(t.briefSummary?.replace(/\s+/gu, " ").trim() ?? null, MAX_LIST_SUMMARY);
   if (brief != null) lines.push(`  ${brief}`);
   return lines.join("\n");
 }
 
-/** Format a list of search results. */
+/** Format a list of search results. A next page is offered only when the registry returned a cursor for it. */
 export function formatTrialList(trials: ClinicalTrialSummary[], page?: TrialSearchPage): string {
+  const next = page?.nextCursor != null ? ` Next page: repeat the same filters with cursor="${page.nextCursor}".` : "";
+  if (trials.length === 0) return `No clinical trials found.${next}`;
+  const total = page?.totalCount != null ? ` of ${page.totalCount}` : "";
   const paging =
     page == null
       ? ""
-      : `\nSearch pagination: ${JSON.stringify({ totalCount: page.totalCount, returned: trials.length, nextCursor: page.nextCursor, sourceUrl: page.sourceUrl })}\nRepeat the same filters with cursor=nextCursor to continue.\n`;
-  if (trials.length === 0) return `No clinical trials found.${paging}`;
+      : `\n${next.length > 0 ? `Showing ${trials.length}${total}.${next}` : `Showing ${trials.length}${total}; no more pages.`}\n`;
   return (
     `${trials.length} trial(s):\n${paging}\n` +
     trials.map(formatTrialSummary).join("\n\n") +
