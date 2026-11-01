@@ -7,7 +7,7 @@ import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client
 import { getLibrary } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";
 import { zoteroItemDataSchema, type ZoteroEnvelope, type ZoteroSyncResult } from "@/Types/Zotero";
-import { requireZotero } from "./Connection";
+import { requireZotero, requireZoteroCollection } from "./Connection";
 import { filterAcademic, getExistingZoteroKeys, importNewItems, type ZoteroImportOptions } from "./Import";
 
 /**
@@ -35,6 +35,7 @@ export async function syncFromZotero(options: ZoteroImportOptions): Promise<Zote
   const followed = collectionKey ?? null;
   let changes: { serverId: string | null; envelopes: ZoteroEnvelope[]; newVersion: number };
   try {
+    await requireZoteroCollection(client, collectionKey, signal);
     changes = await fetchChanges(client, libId, collectionKey, signal);
   } catch (err) {
     // Stopped while reading the changes: nothing was synced (the cursor stays), and the task still reports that

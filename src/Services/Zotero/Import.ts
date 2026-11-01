@@ -28,7 +28,7 @@ import {
   type ZoteroEnvelope,
   type ZoteroImportResult,
 } from "@/Types/Zotero";
-import { requireZotero } from "./Connection";
+import { requireZotero, requireZoteroCollection } from "./Connection";
 
 export interface ZoteroImportOptions {
   /** Zotero collection to read; omitted = whole user library */
@@ -48,6 +48,7 @@ export async function importFromZotero(options: ZoteroImportOptions): Promise<Zo
 
   let envelopes: ZoteroEnvelope[];
   try {
+    await requireZoteroCollection(client, collectionKey, signal);
     envelopes = await client.fetchZoteroItems(collectionKey, signal);
   } catch (err) {
     // Stopped while reading the item list: nothing was imported, and the task still reports that

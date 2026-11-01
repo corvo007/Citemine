@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { existsSync } from "node:fs";
 import { db } from "@/DB/Client";
 import { libraryWorks, works } from "@/DB/Schema";
-import { BadRequestError, NotFoundError, ServiceUnavailableError } from "@/Lib/ApiError";
+import { BadRequestError, ServiceUnavailableError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
 import { buildItemScript, buildLiveItemsScript } from "@/Lib/ZoteroItemScript";
@@ -16,6 +16,7 @@ import {
   type ExportableWork,
   type ZoteroExportResult,
 } from "@/Types/Zotero";
+import { requireZoteroCollection } from "./Connection";
 
 // Per-item export progress lines (the client words them from `code`)
 const EXPORTED_TEXT: ProgressText = { code: "zotero_exported", message: "Created a Zotero item" };
@@ -165,12 +166,7 @@ async function checkBridge(
       "zotero-bbt",
     );
   }
-  if (collectionKey != null) {
-    const collections = await client.fetchZoteroCollections(signal);
-    if (!collections.some((c) => c.key === collectionKey)) {
-      throw new NotFoundError(`Zotero collection not found: ${collectionKey}`);
-    }
-  }
+  await requireZoteroCollection(client, collectionKey, signal);
 }
 
 /** The recorded keys whose item is still in Zotero, outside the trash: one bridge call for the batch */
