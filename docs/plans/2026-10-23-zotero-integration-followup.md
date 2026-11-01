@@ -67,13 +67,13 @@
 
 - 导入循环单个附件读取失败（链接文件被移走等）只计 failed、继续批次，不再让整批抛错并留下已复制的孤儿 PDF。
 - 导出不再假定 `fileLocation` 是本地 PDF：`html_api` 论文存的是来源 URL，`abstract_only` 没有文件。现在本地 PDF 存在才链接，否则建仅元数据条目并写 `url`（`landingPageUrl` 或来源 URL），结果新增 `metadataOnly` 计数。
-- 无 DOI 时按标题查重改为「标题精确 + 年份一致」，无年份不自动关联，避免 "Editorial" 之类泛标题串到无关条目。
-- DOI 查重改为 `contains` 后用 `Zotero.Utilities.cleanDOI` 比较，兼容 `https://doi.org/…` 形式（Zotero `is` 走 SQLite `LIKE`，大小写本就不敏感）。
+- 无 DOI 时按标题查重改为「标题精确 + 年份一致」，无年份不自动关联，避免 "Editorial" 之类泛标题串到无关条目。（11-01 改为同年份内比较字母与数字、不计大小写，见末节。）
+- DOI 查重改为 `contains` 后用 `Zotero.Utilities.cleanDOI` 比较，兼容 `https://doi.org/…` 形式。（原写「Zotero `is` 走 SQLite `LIKE`，大小写本就不敏感」，有误，11-01 按 Zotero 10.0.6 的 `search.js` 更正：`is` 编译为 `=?`，只有纯数字值才用 `LIKE`，对标题与 DOI 都是区分大小写的精确比较；`contains` 才用 `LIKE`。第三轮验收实测同样如此，标题查重因此改了，见末节。）
 - 匹配到已有条目时检查其有无 PDF 附件，没有则补挂，覆盖「上次 `linkFromFile` 失败、条目已存在」的情况；脚本返回 `attached`。
 - 集合 key 在 Service 层预检一次（`fetchZoteroCollections`），错误 key 直接 404，不再逐条进桥失败。
 - 分页在空页时终止，防止 `Total-Results` 漂移导致死循环。
 - 去掉 `fetchZoteroItemsSince` 里未使用的 serverId 管道；`Seed.ts` 迁移改为 `PRAGMA table_info` 判断列是否存在后再 `ALTER`，不再用空 `catch`。
-- 未采纳：审查认为 DOI `is` 区分大小写——不成立。文档过期一条已在上一提交修掉。
+- 未采纳：审查认为 DOI `is` 区分大小写——当时判为不成立，11-01 核对源码后确认其实成立（见上一条更正）；DOI 已改用 `contains` 后比较，不受影响。文档过期一条已在上一提交修掉。
 
 第二轮实测（Zotero 10.0.6）：html_api 论文导出 → 仅元数据 + URL 条目、归入集合、无附件，已导出论文重复提交 → skipped；删掉 Zotero 侧 PDF 后重导出 → matched 1 且附件补回；错误集合 → 预检报错、Zotero 条目数不变；已导入集合重导入 → skipped 1；二次 sync → 无变化，游标与 server ID 稳定。
 
@@ -183,3 +183,9 @@
 - **入库失败原因（#10，#20）**：嵌入失败回滚的论文原来只改成 failed、不带原因，连接器只能显示「Paper was not saved to the library」，上传和 Zotero 导入的逐篇记录还停在「入库完成」。现在结果带 `Embedding failed: <原因>`，并补发该论文的 `ingest_failed` 进度行；向量写入器的失败改为 `Result`，不再出现未处理的拒绝（见 `docs/code-wiki.md` §5.2）。
 
 合并后快速验收（照报告 §4.3）：写入开始即停、中途停、接近结尾停（API 与界面），停止报告的新建数与 Zotero 测试集合里的条目数一致、每篇都有 key；停止后重跑（含无 DOI 无年份的论文）不重复；读响应时停止不再出错误事件；导入 / 同步开始即停给出全 0 结果；把嵌入指向会失败的端点后上传一篇，上传与 Zotero 导入的逐篇行显示「入库失败：Embedding failed: …」，日志没有 `Unhandled rejection`；同步对话框先选集合再换到有游标的库，所选集合保留并提示。
+
+## 2026-11-01：第三轮验收缺陷修复（Zotero）
+
+第三轮验收（11-01）发现的 Zotero 缺陷，按用户要求只改代码、做离线检查，不碰真实 Zotero；每条一个提交。
+
+- **按标题查重区分大小写（N4）**：没有 DOI 的论文按「标题 + 年份」查重，用的是 Zotero 搜索的 `is`，它对标题是区分大小写的精确比较（见上文更正），而用户装的 Linter 插件会把新条目的标题改成句首大写，于是丢了 key 后重跑、或用户已有大小写不同的同一篇时都会再建一条。现在脚本只用 `year is <年份>` 缩小候选，再在脚本里比较两边标题去掉行内标记后的字母与数字（不计大小写、标点与空格）；年份不同或字母有差别的仍新建，没有年份的仍不自动关联。用假 Zotero 对象核对：大小写不同、全小写加句点、Zotero 一侧带 `<i>` / `<sub>` 标记均关联到已有条目，年份不同或多一个字母均新建。

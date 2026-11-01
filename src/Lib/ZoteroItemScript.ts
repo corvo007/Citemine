@@ -25,9 +25,12 @@ function zoteroCreator(author: string): ZoteroCreator {
  *
  * Dedup: an item already in the user library with the same DOI (compared after
  * `Zotero.Utilities.cleanDOI`, so `https://doi.org/…` forms match) is reused; without a
- * DOI, an exact title match additionally needs the same year, and a work with neither
- * DOI nor year is never auto-linked. A reused item is added to the collection, and
- * gets the PDF linked if it has no PDF attachment yet.
+ * DOI, so is an item of the same year whose title has the same letters and digits (case, markup
+ * and punctuation aside), and a work with neither DOI nor year is never auto-linked. The search
+ * only narrows to the year: its `is` compares titles as stored (SQL `=`, case-sensitive; checked
+ * in the Zotero 10.0.6 source), and plugins re-case the titles of new items (Linter makes them
+ * sentence case). A reused item is added to the collection, and gets the PDF linked if it has no
+ * PDF attachment yet.
  *
  * The script is the unit of write: it either returns the new item's key or leaves no new
  * item behind (one whose PDF link failed goes to the Zotero trash), because an item whose key
@@ -64,10 +67,10 @@ export function buildItemScript(work: ExportableWork, pdfAbsPath: string | null,
     `  return Zotero.Items.get(await s.search());`,
     `}`,
     `function sameDoi(a, b) { return (Zotero.Utilities.cleanDOI(a) || a).toLowerCase() === (Zotero.Utilities.cleanDOI(b) || b).toLowerCase(); }`,
-    `function yearOf(item) { var d = Zotero.Date.strToDate(item.getField('date')); return d.year ? parseInt(d.year, 10) : null; }`,
+    `function titleKey(t) { return t.replace(/<\\/?[a-z][^<>]*>/gi, '').normalize('NFKC').toLowerCase().replace(/[^\\p{L}\\p{N}]/gu, ''); }`,
     `var existing = null;`,
     `if (doi) existing = (await searchItems('DOI', 'contains', doi)).find(function (it) { return sameDoi(it.getField('DOI'), doi); }) || null;`,
-    `if (!existing && title !== '' && year != null) existing = (await searchItems('title', 'is', title)).find(function (it) { return yearOf(it) === year; }) || null;`,
+    `if (!existing && titleKey(title) !== '' && year != null) existing = (await searchItems('year', 'is', String(year))).find(function (it) { return titleKey(it.getField('title')) === titleKey(title); }) || null;`,
     `async function linkPdfIfMissing(item) {`,
     `  if (!pdfPath) return false;`,
     `  await item.loadDataType('childItems');`,
