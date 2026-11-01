@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseEach } from "@/Lib/ParseEach";
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 export const s2InternalResultSchema = z
   .object({
@@ -81,7 +82,7 @@ export function mapInternalResultToS2Paper(result: S2InternalResult): S2Paper {
     citationCount: result.citationStats.numCitations,
     isOpenAccess: result.isPdfVisible,
     openAccessPdf: pdfUrl != null ? { url: pdfUrl } : null,
-    abstract: result.paperAbstract?.text ?? null,
+    abstract: cleanAbstractText(result.paperAbstract?.text),
     journal: result.journal?.name != null ? { name: result.journal.name } : null,
     isRetracted: false,
   };

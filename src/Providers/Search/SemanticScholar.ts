@@ -10,6 +10,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./Types";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 export const s2PaperSchema = z
   .object({
@@ -413,7 +414,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal,
-    abstract: p.abstract,
+    abstract: cleanAbstractText(p.abstract),
     s2Id: p.paperId,
     pmid: p.externalIds?.PubMed ?? null,
     pmcid: p.externalIds?.PubMedCentral != null ? `PMC${p.externalIds.PubMedCentral}` : null,

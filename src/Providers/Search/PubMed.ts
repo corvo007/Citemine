@@ -12,6 +12,7 @@ import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import type { SearchAdapter } from "./Types";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 const optionalStringSchema = z
   .string()
@@ -322,7 +323,7 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal,
-    abstract: p.abstractText ?? null,
+    abstract: cleanAbstractText(p.abstractText),
     pmid: p.pmid,
     pmcid: p.pmcid,
     volume: p.journalInfo?.volume ?? p.journalVolume,

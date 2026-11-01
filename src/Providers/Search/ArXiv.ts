@@ -6,6 +6,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
 import { dualSearchHelper, cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./Types";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 /** arXiv Atom entry (parsed from XML response) */
 export interface ArxivEntry {
@@ -168,7 +169,7 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal: p.journalRef ?? null,
-    abstract: p.summary ?? null,
+    abstract: cleanAbstractText(p.summary),
     arxivId: p.arxivId,
     paperType: "preprint",
     primaryCategory: p.primaryCategory,

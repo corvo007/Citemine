@@ -8,6 +8,7 @@ import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import type { SearchAdapter } from "./Types";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 const CoreWorkSchema = z
   .object({
@@ -132,7 +133,7 @@ export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal,
-    abstract: p.abstract,
+    abstract: cleanAbstractText(p.abstract),
     isOpenAccess: true,
     language: normalizeLanguageCode(p.language?.code),
   };

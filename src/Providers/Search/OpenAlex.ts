@@ -10,6 +10,7 @@ import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./Types";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 const OpenAlexWorkSchema = z
   .object({
@@ -187,7 +188,7 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal,
-    abstract: invertAbstract(p.abstract_inverted_index),
+    abstract: cleanAbstractText(invertAbstract(p.abstract_inverted_index)),
     pmid: p.ids?.pmid?.match(/\/(\d+)$/)?.[1] ?? null,
     pmcid: p.ids?.pmcid?.match(/(PMC\d+)/)?.[1] ?? null,
     isOpenAccess: p.open_access.is_oa,

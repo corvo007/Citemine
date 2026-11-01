@@ -11,6 +11,7 @@ import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import { parseEach } from "@/Lib/ParseEach";
 import type { SearchAdapter } from "./Types";
+import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 const CrossRefWorkSchema = z
   .object({
@@ -158,7 +159,7 @@ export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),
     journal: journal == null ? null : plainMetadataText(journal),
-    abstract: p.abstract ?? null,
+    abstract: cleanAbstractText(p.abstract),
     volume: p.volume ?? null,
     issue: p.issue ?? null,
     pages: p.page ?? null,
