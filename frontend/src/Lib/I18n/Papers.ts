@@ -62,6 +62,7 @@ export const papersStrings = {
     fulltextPdf: "PDF 全文",
     fulltextReused: "复用已存 PDF",
     fulltextAbstractOnly: "仅摘要",
+    noLookupIdentifier: "这篇论文没有 DOI 或 Semantic Scholar ID，查不到它的参考文献、被引与相似论文。",
   },
   en: {
     refresh: "Refresh",
@@ -126,5 +127,7 @@ export const papersStrings = {
     fulltextPdf: "PDF full text",
     fulltextReused: "Stored PDF reused",
     fulltextAbstractOnly: "Abstract only",
+    noLookupIdentifier:
+      "This paper has no DOI or Semantic Scholar ID, so its references, citing papers and similar papers cannot be looked up.",
   },
 } as const;

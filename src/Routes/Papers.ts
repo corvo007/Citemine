@@ -17,7 +17,7 @@ import {
 } from "@/Services/Library/PaperRepository";
 import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } from "@/Services/Library/Operations";
 import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
-import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
+import { getPaperReferences, getPaperCitations, noLookupIdentifier } from "@/Services/Library/References";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 import { libraryTargetSchema, removePaperBodySchema, PAPER_LIST_MAX_LIMIT } from "@/Types/Library";
@@ -169,9 +169,7 @@ papersRoute.get(
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 10;
 
     const s2Id = getWorkS2Id(paperId);
-    if (s2Id == null) {
-      throw new BadRequestError(`Paper "${paperId}" has no Semantic Scholar ID or DOI — cannot find similar papers.`);
-    }
+    if (s2Id == null) throw noLookupIdentifier(paperId, "similar papers");
 
     const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
     const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;

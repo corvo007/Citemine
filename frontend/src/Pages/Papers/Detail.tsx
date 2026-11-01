@@ -2,11 +2,29 @@ import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, RefreshCw, 
 import { useTranslation } from "react-i18next";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { apiUrl } from "@/Lib/Api/Base";
+import { ApiError } from "@/Lib/Api/Client";
+import { readError } from "@/Lib/Errors";
+import { asRecord } from "@/Lib/Records";
+import { paperLookupUnavailableSchema } from "@/Types/Library";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/Lib/Api/Types";
 import { AuthorList } from "@/Components/AuthorList";
 import { Badge, Button, IconButton } from "@/Components/Ui";
 import { FulltextSourceBadge } from "@/Components/SourceBadges";
 import { CHUNK_WINDOW } from "./Shared";
+
+/** Why a relation tab has nothing to show, and whether trying again could change that. */
+export interface RelationFailure {
+  message: UiMessage;
+  retryable: boolean;
+}
+
+/** A paper with no DOI or Semantic Scholar ID has nothing to look its relations up by: no retry helps. */
+export function relationFailure(error: unknown): RelationFailure {
+  const details = error instanceof ApiError ? asRecord(error.payload).details : undefined;
+  return paperLookupUnavailableSchema.safeParse(details).success
+    ? { message: { key: "papers.noLookupIdentifier" }, retryable: false }
+    : { message: readError(error), retryable: true };
+}
 
 export function PaperDetail({
   paper,
@@ -35,7 +53,7 @@ export function PaperDetail({
   relationTab: "chunks" | "references" | "citations" | "similar";
   relations: Record<"references" | "citations" | "similar", RelatedPaper[] | null>;
   relationsLoading: boolean;
-  relationError: UiMessage | null;
+  relationError: RelationFailure | null;
   onRetryRelations: () => void;
   detailError: UiMessage | null;
   onClose: () => void;
@@ -212,7 +230,7 @@ function RelationList({
 }: {
   items: RelatedPaper[] | null;
   loading: boolean;
-  error: UiMessage | null;
+  error: RelationFailure | null;
   onRetry: () => void;
 }) {
   const { t } = useTranslation();
@@ -224,10 +242,11 @@ function RelationList({
       </div>
     );
   }
+  if (error != null && !error.retryable) return <p className="p-5 text-sm text-muted">{messageText(error.message)}</p>;
   if (error != null) {
     return (
       <div className="p-5">
-        <p className="text-sm text-danger">{messageText(error)}</p>
+        <p className="text-sm text-danger">{messageText(error.message)}</p>
         <p className="mt-1 text-xs text-muted">{t("papers.relationUnavailable")}</p>
         <Button icon={RefreshCw} onClick={onRetry} className="mt-3">
           {t("common.retry")}

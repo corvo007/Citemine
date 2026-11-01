@@ -23,7 +23,7 @@ import type {
   PaperStatsResponse,
   RelatedPaper,
 } from "@/Lib/Api/Types";
-import { PaperDetail } from "./Papers/Detail";
+import { PaperDetail, relationFailure, type RelationFailure } from "./Papers/Detail";
 import { EmptyPapers, ListFooter, ListLoading, PaperRow, StatsStrip, UploadPanel } from "./Papers/List";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "./Papers/Selection";
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
@@ -85,7 +85,7 @@ export function PapersPage() {
     similar: null,
   });
   const [relationsLoading, setRelationsLoading] = useState(false);
-  const [relationError, setRelationError] = useState<UiMessage | null>(null);
+  const [relationError, setRelationError] = useState<RelationFailure | null>(null);
   const [relationAttempt, setRelationAttempt] = useState(0);
   const [uploadState, setUploadState] = useState<PaperUploadState>(initialPaperUploadState);
   const uploadControllerRef = useRef<AbortController | null>(null);
@@ -212,7 +212,7 @@ export function PapersPage() {
         : api.getPaperReferences(selected.paperId, relationTab, 20);
     void request
       .then((result) => setRelations((current) => ({ ...current, [relationTab]: result.papers })))
-      .catch((error) => setRelationError(readError(error)))
+      .catch((error) => setRelationError(relationFailure(error)))
       .finally(() => setRelationsLoading(false));
   }, [demo, relationAttempt, relationTab, relations, selected]);
 

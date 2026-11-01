@@ -72,6 +72,12 @@ export const removePaperBodySchema = z.object({
 });
 
 /** Papers cited by an answer or report, written as a reference manager's import file. */
+/**
+ * The details of the 400 a paper's references, citations or similar papers answer when it has neither
+ * a DOI nor a Semantic Scholar ID to look them up by: no retry can help, and the client can say why.
+ */
+export const paperLookupUnavailableSchema = z.object({ lookup: z.literal("no_identifier") });
+
 export const citationExportBodySchema = z.object({
   paperIds: z.array(z.string().min(1)).min(1).max(2000),
   format: z.enum(["ris", "bibtex"]),

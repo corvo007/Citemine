@@ -7,9 +7,18 @@ import { getOpenAlexReferences, getOpenAlexCitations } from "@/Providers/Search/
 import { getCrossRefReferences } from "@/Providers/Search/CrossRef";
 import { getOpenCitationsCitations } from "@/Providers/Search/OpenCitations";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
+import { paperLookupUnavailableSchema } from "@/Types/Library";
 import { getSettings } from "@/Services/Settings";
 import { batchGetPaperMetadata, getWorkS2Id } from "./PaperRepository";
 import { getCachedReferences, cacheReferences } from "./ReferenceRepository";
+
+/** The refusal for a paper with neither a DOI nor a Semantic Scholar ID to look its relations up by. */
+export function noLookupIdentifier(paperId: string, lookup: string): BadRequestError {
+  return new BadRequestError(
+    `Paper "${paperId}" has no DOI or Semantic Scholar ID for ${lookup}.`,
+    paperLookupUnavailableSchema.parse({ lookup: "no_identifier" }),
+  );
+}
 
 /** Live forward lookup; never read or write the outgoing-reference cache. */
 export async function getPaperCitations(
@@ -24,7 +33,7 @@ export async function getPaperCitations(
   const s2Id = getWorkS2Id(paperId);
   const doi = paper.doi?.replace(/^https?:\/\/doi\.org\//i, "") ?? null;
   if (s2Id == null && doi == null) {
-    throw new BadRequestError(`Paper "${paperId}" has no DOI or Semantic Scholar ID for citation lookup.`);
+    throw noLookupIdentifier(paperId, "citation lookup");
   }
   const config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
   const apiKey = config != null && "apiKey" in config ? config.apiKey : undefined;
@@ -127,7 +136,7 @@ export async function getPaperReferences(
   const doi = paper.doi?.replace(/^https?:\/\/doi\.org\//i, "") ?? null;
   if (s2Id == null && doi == null) {
     if (uniqueCached.length > 0) return uniqueCached.slice(0, limit);
-    throw new BadRequestError(`Paper "${paperId}" has no DOI or Semantic Scholar ID for reference lookup.`);
+    throw noLookupIdentifier(paperId, "reference lookup");
   }
   const config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
   const apiKey = config != null && "apiKey" in config ? config.apiKey : undefined;
