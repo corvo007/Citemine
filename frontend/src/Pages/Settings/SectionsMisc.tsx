@@ -202,8 +202,11 @@ export function PresetsSection({
   const { t } = useTranslation();
   return (
     <section>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold text-ink">{t("settings.presetsTitle")}</h1>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold text-ink">{t("settings.presetsTitle")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted">{t("settings.presetsDesc")}</p>
+        </div>
         <button
           type="button"
           onClick={() => void onRefresh()}

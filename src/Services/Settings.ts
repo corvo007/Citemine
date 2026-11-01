@@ -20,7 +20,8 @@ import {
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
-import { NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
+import { presetNameSchema } from "@/Types/Preset";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 import { zoteroConfigSchema } from "@/Types/Zotero";
@@ -330,8 +331,8 @@ export function saveDeepResearch(body: DeepResearchConfig): DeepResearchConfig {
 // ─── Preset operations (file-based at ${DATA_DIR}/presets/<name>.json) ───
 
 function presetPath(name: string): string {
-  if (!/^[A-Za-z0-9_.\-]+$/.test(name)) {
-    throw new InternalError(`Invalid preset name: ${name} (allowed: alphanumeric, _ . -)`);
+  if (!presetNameSchema.safeParse(name).success) {
+    throw new BadRequestError(`Invalid preset name: ${name} (allowed: letters, digits, _ . -)`);
   }
   return join(PRESET_DIR, `${name}.json`);
 }

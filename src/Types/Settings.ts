@@ -3,6 +3,7 @@ export type { ZoteroConfig } from "@/Types/Zotero";
 import { z } from "zod";
 import { BadRequestError } from "@/Lib/ApiError";
 import { deepResearchConfigSchema } from "@/Types/DeepResearch";
+import { presetNameSchema } from "@/Types/Preset";
 
 /** A service address: http(s) only — `new URL` also parses "localhost:8000" (scheme "localhost:") and ftp://. */
 const httpUrlSchema = z.url({ protocol: /^https?$/, error: "Use an http:// or https:// address" });
@@ -671,15 +672,15 @@ export type RuntimeSettings = StoredSettings & { llm: LlmRoles };
  */
 export const presetActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }),
-  z.object({ action: z.literal("get"), name: z.string().min(1) }),
+  z.object({ action: z.literal("get"), name: presetNameSchema }),
   z.object({
     action: z.literal("apply"),
     name: z.string().min(1),
     data: storedSettingsSchema,
     keepCredentials: z.boolean().default(false),
   }),
-  z.object({ action: z.literal("save"), name: z.string().min(1), data: storedSettingsSchema }),
-  z.object({ action: z.literal("delete"), name: z.string().min(1) }),
+  z.object({ action: z.literal("save"), name: presetNameSchema, data: storedSettingsSchema }),
+  z.object({ action: z.literal("delete"), name: presetNameSchema }),
 ]);
 export type PresetAction = z.infer<typeof presetActionSchema>;
 

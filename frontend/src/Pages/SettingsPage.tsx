@@ -18,6 +18,8 @@ import { Button } from "@/Components/Ui";
 import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/Features/Settings/Payloads";
 import { api } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
+import { ROLE_LABEL_KEYS, rolesWithoutUsableModel } from "@/Lib/ModelRoles";
+import { presetNameSchema } from "@/Types/Preset";
 import { isSettingsSection, SECTION_LABEL_KEYS, type SettingsSection } from "@/Lib/SettingsSections";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
@@ -324,18 +326,19 @@ export function SettingsPage() {
     }
   }
 
-  const snapshot = (): StoredSettings => ({
-    contactEmail,
-    zotero,
-    llmProviders: providers,
-    llmRoleAssignments: roles,
-    embedding,
-    reranker,
-    ocr,
-    retrieval,
-    journalQuality,
-    onlineSearch,
-    deepResearch,
+  // A preset is a snapshot of the saved settings: unsaved edits in the sections are not part of it.
+  const savedSnapshot = (): StoredSettings => ({
+    contactEmail: settings.contactEmail,
+    zotero: settings.zotero,
+    llmProviders: settings.llmProviders,
+    llmRoleAssignments: settings.llmRoleAssignments,
+    embedding: settings.embedding,
+    reranker: settings.reranker,
+    ocr: settings.ocr,
+    retrieval: settings.retrieval,
+    journalQuality: settings.journalQuality,
+    onlineSearch: settings.onlineSearch,
+    deepResearch: settings.deepResearch,
   });
 
   const savePreset = async () => {
@@ -344,8 +347,12 @@ export function SettingsPage() {
       setMessage({ key: "settings.enterPresetName" });
       return;
     }
+    if (!presetNameSchema.safeParse(name).success) {
+      setMessage({ key: "settings.invalidPresetName" });
+      return;
+    }
     await runAction({ key: "settings.presetSaved" }, async () => {
-      await api.savePreset(name, snapshot());
+      await api.savePreset(name, savedSnapshot());
       await refreshPresets();
     });
   };
@@ -363,6 +370,11 @@ export function SettingsPage() {
       const applied = useSettingsStore.getState().settings;
       if (applied != null) takeDrafts(applied);
       await refreshPresets();
+      // An older preset may leave required roles without a usable model; say so now, not at the next run.
+      const missing = applied == null ? [] : rolesWithoutUsableModel(applied.llmProviders, applied.llmRoleAssignments);
+      if (missing.length === 0) return undefined;
+      const roleNames = missing.map((role) => t(ROLE_LABEL_KEYS[role])).join(t("settings.roleSeparator"));
+      return { key: "settings.presetAppliedRolesMissing", values: { roles: roleNames } };
     });
   };
 
@@ -379,12 +391,12 @@ export function SettingsPage() {
     });
   };
 
-  async function runAction(success: UiMessage, action: () => Promise<void>) {
+  /** Runs a save or preset action; the action may return a message to show instead of `success`. */
+  async function runAction(success: UiMessage, action: () => Promise<UiMessage | undefined | void>) {
     setBusy(true);
     setMessage(null);
     try {
-      await action();
-      setMessage(success);
+      setMessage((await action()) ?? success);
     } catch (err) {
       setMessage(readError(err));
     } finally {
