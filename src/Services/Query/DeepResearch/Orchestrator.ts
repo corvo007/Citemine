@@ -54,6 +54,7 @@ import {
 } from "@/Types/DeepResearch";
 import { TodoState } from "./TodoState";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
+import { isTaskRunning } from "@/Lib/Pipeline/TaskRegistry";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { QueryFilters } from "@/Types/Query";
 import { jsonrepair } from "jsonrepair";
@@ -62,6 +63,7 @@ import { UserInteractionRegistry } from "./UserInteraction";
 import {
   createDrEventEmitter,
   getLastDrEvent,
+  hasDrCheckpoint,
   releaseDrRunCounters,
   replaceDrCheckpoint,
   sumAgentCost,
@@ -825,6 +827,17 @@ export async function resumeDeepResearch(queryId: string, write: SseWriter, sign
   const checkpoint = drCheckpointSchema.parse(JSON.parse(row.data));
   clearQueryError(queryId);
   return deepResearchExecute(queryId, source.question, checkpoint.filters, write, signal, undefined, checkpoint);
+}
+
+/**
+ * Why a run cannot be resumed now, or null when it can. Checked before the resume starts: once it runs
+ * in the background, a refusal reaches no one.
+ */
+export function drResumeRefusal(queryId: string, run: { searchMode: string }): string | null {
+  if (run.searchMode !== "deep_research") return "Only Deep Research runs can be resumed";
+  if (isTaskRunning(queryId)) return "This run is still running";
+  if (!hasDrCheckpoint(queryId)) return "This run has no completed stage to resume from";
+  return null;
 }
 
 /** Expose the UserInteractionRegistry so the Route can submit responses. */

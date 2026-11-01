@@ -85,6 +85,18 @@ export function replaceDrCheckpoint(queryId: string, data: unknown): number {
   return seq;
 }
 
+/** Whether the run has saved a stage to resume from, without reading the checkpoint itself. */
+export function hasDrCheckpoint(queryId: string): boolean {
+  return (
+    db
+      .select({ seq: drEvents.seq })
+      .from(drEvents)
+      .where(and(eq(drEvents.queryId, queryId), eq(drEvents.eventType, "dr_checkpoint")))
+      .limit(1)
+      .get() != null
+  );
+}
+
 /**
  * Fetch events for a query, optionally after a given seq (for incremental polling). With `allBuffered`,
  * the buffered rows (agents' text and reasoning, the report delta) come back whatever their seq: the

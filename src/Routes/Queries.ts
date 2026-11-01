@@ -15,6 +15,7 @@ import {
 import { deleteFollowUpsAfter, listFollowUps } from "@/Services/Query/FollowUp/FollowUpRepository";
 import {
   deepResearchExecute,
+  drResumeRefusal,
   getUserInteraction,
   resumeDeepResearch,
 } from "@/Services/Query/DeepResearch/Orchestrator";
@@ -312,7 +313,7 @@ queriesRoute.post(
     summary: "从上次完成的阶段继续失败的 Deep Research",
     responses: {
       202: { description: "已在后台继续" },
-      400: { description: "没有可继续的阶段，或查询仍在运行" },
+      400: { description: "不是 DR、仍在运行，或没有可继续的阶段（开始前拒绝）" },
       404: { description: "查询不存在" },
     },
   }),
@@ -320,8 +321,8 @@ queriesRoute.post(
     const queryId = c.req.param("id");
     const status = getQueryStatus(queryId);
     if (status == null) throw new NotFoundError(`Query not found: ${queryId}`);
-    if (status.searchMode !== "deep_research") throw new BadRequestError("Only Deep Research runs can be resumed");
-    if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
+    const refusal = drResumeRefusal(queryId, status);
+    if (refusal != null) throw new BadRequestError(refusal);
     preflightRun("deep_research", { listOnly: false });
     startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal), { buffer: false });
     return c.json({ queryId }, 202);
