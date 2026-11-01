@@ -143,18 +143,21 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   const apiKey = process.env["CITEMINE_API_KEY"];
   if (apiKey != null && apiKey.length > 0) {
+    const SILICONFLOW_PROVIDER_ID = "prov_siliconflow";
     const SILICONFLOW_PROVIDER_NAME = "SiliconFlow";
     const SILICONFLOW_HOST = "https://api.siliconflow.cn/v1";
     const SF_MODEL_ID = "sf_deepseek_v41_flash";
     const SF_PLANNER_MODEL_ID = "sf_deepseek_v41_flash_planner";
     const s = getSettings();
 
-    // LLM: create or update the "SiliconFlow" provider, don't touch others
-    const existingIdx = s.llmProviders.findIndex((p) => p.name === SILICONFLOW_PROVIDER_NAME);
+    // LLM: create or update the SiliconFlow provider, don't touch others. It is found by the id this
+    // setup gives it, so a rename keeps it (and its name), or by name when it was added by hand.
+    const byId = s.llmProviders.findIndex((p) => p.id === SILICONFLOW_PROVIDER_ID);
+    const existingIdx = byId >= 0 ? byId : s.llmProviders.findIndex((p) => p.name === SILICONFLOW_PROVIDER_NAME);
     const existing = existingIdx >= 0 ? s.llmProviders[existingIdx] : undefined;
     const sfProvider = {
-      id: existing?.id ?? `prov_siliconflow`,
-      name: SILICONFLOW_PROVIDER_NAME,
+      id: existing?.id ?? SILICONFLOW_PROVIDER_ID,
+      name: existing?.name ?? SILICONFLOW_PROVIDER_NAME,
       type: "openai" as const,
       apiHost: SILICONFLOW_HOST,
       apiKey,
