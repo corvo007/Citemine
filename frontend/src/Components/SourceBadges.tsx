@@ -2,6 +2,7 @@ import { AlertTriangle, Image as ImageIcon, Table as TableIcon } from "lucide-re
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/Components/Ui";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
+import { fulltextSourceSchema } from "@/Types/Library";
 
 /** Evidence kept despite an extraction problem; the tooltip carries the full note. */
 export function ExtractionBadge({ issue }: { issue: EvidenceEvent["extractionIssue"] }) {
@@ -57,4 +58,19 @@ export function QuartileBadge({ quartile }: { quartile: string | null | undefine
       {quartile}
     </Badge>
   );
+}
+
+const FULLTEXT_SOURCE_KEYS = {
+  html_api: "papers.fulltextHtml",
+  pdf_ocr: "papers.fulltextPdf",
+  cross_library: "papers.fulltextReused",
+  abstract_only: "papers.fulltextAbstractOnly",
+} as const;
+
+/** Where a paper's text came from, in words (the stored value, "html_api", is the code's name for it). */
+export function FulltextSourceBadge({ source }: { source: string | null | undefined }) {
+  const { t } = useTranslation();
+  if (source == null) return null;
+  const known = fulltextSourceSchema.safeParse(source);
+  return <Badge tone="outline">{known.success ? t(FULLTEXT_SOURCE_KEYS[known.data]) : source}</Badge>;
 }

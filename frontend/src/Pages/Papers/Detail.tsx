@@ -5,6 +5,7 @@ import { apiUrl } from "@/Lib/Api/Base";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/Lib/Api/Types";
 import { AuthorList } from "@/Components/AuthorList";
 import { Badge, Button, IconButton } from "@/Components/Ui";
+import { FulltextSourceBadge } from "@/Components/SourceBadges";
 import { CHUNK_WINDOW } from "./Shared";
 
 export function PaperDetail({
@@ -71,11 +72,7 @@ export function PaperDetail({
             <Badge>{paper.year || t("papers.noDate")}</Badge>
             <Badge>{paper.journal || t("papers.journalUnknown")}</Badge>
             {paper.quartile != null && <Badge>{paper.quartile}</Badge>}
-            {paper.fulltextSource != null && (
-              <Badge tone="accent" mono>
-                {paper.fulltextSource}
-              </Badge>
-            )}
+            <FulltextSourceBadge source={paper.fulltextSource} />
           </div>
           {paper.abstract != null && (
             <p className="mt-3 line-clamp-5 text-sm leading-relaxed text-ink-2">{paper.abstract}</p>

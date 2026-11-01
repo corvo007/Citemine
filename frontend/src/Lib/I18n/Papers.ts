@@ -58,6 +58,10 @@ export const papersStrings = {
     clearFilters: "清除筛选",
     countLine: "{{shown}} / {{total}} 篇论文",
     sortBy: "排序",
+    fulltextHtml: "网页全文",
+    fulltextPdf: "PDF 全文",
+    fulltextReused: "复用已存 PDF",
+    fulltextAbstractOnly: "仅摘要",
   },
   en: {
     refresh: "Refresh",
@@ -118,5 +122,9 @@ export const papersStrings = {
     clearFilters: "Clear filters",
     countLine: "{{shown}} / {{total}} papers",
     sortBy: "Sort by",
+    fulltextHtml: "Web full text",
+    fulltextPdf: "PDF full text",
+    fulltextReused: "Stored PDF reused",
+    fulltextAbstractOnly: "Abstract only",
   },
 } as const;

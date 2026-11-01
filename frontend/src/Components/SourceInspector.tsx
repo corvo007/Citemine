@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AuthorList } from "@/Components/AuthorList";
 import { Markdown } from "@/Components/Markdown";
-import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
+import { ExtractionBadge, FulltextSourceBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
 import { Badge } from "@/Components/Ui";
 import { apiUrl } from "@/Lib/Api/Base";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
@@ -146,11 +146,7 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
           {/* With a PDF the page goes on its link instead. */}
           {page != null && source.pdfUrl == null && <Badge tone="neutral">{page}</Badge>}
           {source.accessDate != null && <Badge tone="neutral">{t("dr.accessed", { date: source.accessDate })}</Badge>}
-          {source.fulltextSource != null && (
-            <Badge tone="outline" mono>
-              {source.fulltextSource}
-            </Badge>
-          )}
+          <FulltextSourceBadge source={source.fulltextSource} />
           {doiUrl != null && <SourceLink href={doiUrl}>DOI</SourceLink>}
           {source.pmid != null && (
             <SourceLink href={`https://pubmed.ncbi.nlm.nih.gov/${source.pmid}/`}>PubMed</SourceLink>
