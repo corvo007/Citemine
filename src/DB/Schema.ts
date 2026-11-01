@@ -234,6 +234,8 @@ export const contexts = sqliteTable(
   (table) => [
     primaryKey({ columns: [table.queryId, table.id] }),
     index("idx_contexts_query_rank").on(table.queryId, table.rank),
+    // Deleting a work sets its contexts' work_id to null; without this each deleted work scanned contexts.
+    index("idx_contexts_work").on(table.workId),
   ],
 );
 
