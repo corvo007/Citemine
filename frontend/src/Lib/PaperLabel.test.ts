@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paperChipLabel, surnameOf } from "@/Lib/PaperLabel";
+import { authorYearLine, paperChipLabel, surnameOf } from "@/Lib/PaperLabel";
 
 describe("paper labels", () => {
   it("reads the surname from every author format the sources use", () => {
@@ -17,5 +17,12 @@ describe("paper labels", () => {
     expect(paperChipLabel(["Barth RF", "Coderre JA"], 2018, "#4")).toBe("Barth 2018");
     expect(paperChipLabel([], 2018, "#4")).toBe("#4");
     expect(paperChipLabel(["Barth RF"], null, "#4")).toBe("Barth");
+    expect(paperChipLabel(["Barth RF"], 0, "#4")).toBe("Barth");
+  });
+
+  it("leaves an unknown year out of the author line, whether it comes as null or as 0", () => {
+    expect(authorYearLine(["Barth RF", "Coderre JA"], 2018, "Unknown")).toBe("Barth et al. (2018)");
+    expect(authorYearLine(["Barth RF"], 0, "Unknown")).toBe("Barth");
+    expect(authorYearLine([], 0, "Unknown")).toBe("Unknown");
   });
 });

@@ -18,6 +18,11 @@ export function surnameOf(author: string): string {
   return last;
 }
 
+/** A year a label can print: a paper's metadata carries 0, not null, when its year is unknown. */
+function knownYear(year: number | null | undefined): number | null {
+  return year != null && year > 0 ? year : null;
+}
+
 /** "Molica 2025" — compact label for inline citation chips. Falls back when no author is known. */
 export function paperChipLabel(
   authors: readonly string[] | null | undefined,
@@ -27,7 +32,8 @@ export function paperChipLabel(
   const first = authors?.[0];
   const surname = first != null ? surnameOf(first) : "";
   if (surname.length === 0) return fallback;
-  return year != null ? `${surname} ${year}` : surname;
+  const known = knownYear(year);
+  return known != null ? `${surname} ${known}` : surname;
 }
 
 /** "Molica et al. (2025)" — author line for cards and inspectors. */
@@ -39,7 +45,8 @@ export function authorYearLine(
   const first = authors?.[0];
   const surname = first != null ? surnameOf(first) : "";
   const names = surname.length === 0 ? unknownAuthor : (authors?.length ?? 0) > 1 ? `${surname} et al.` : surname;
-  return year != null ? `${names} (${year})` : names;
+  const known = knownYear(year);
+  return known != null ? `${names} (${known})` : names;
 }
 
 /**
