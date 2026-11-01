@@ -121,7 +121,8 @@ export function Badge({
       )}
     >
       {Icon != null && <Icon size={10} className="shrink-0" />}
-      <span className="truncate">{children}</span>
+      {/* Its own line height: with the badge's leading-none the clipping box ends at the baseline's line, cutting descenders. */}
+      <span className="truncate leading-4">{children}</span>
     </span>
   );
 }
