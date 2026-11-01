@@ -10,6 +10,7 @@ import {
   type LibraryScope,
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
+import { searchFoldedText } from "@/Lib/MetadataText";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
 import { log } from "@/Lib/Logger";
@@ -458,11 +459,11 @@ export function listLibraryPapersPage(
   // Filter and sort on the row's own fields with the values the metadata would show, and build full
   // metadata (abstract cleaning, author normalization: ~120 ms for 2.3k papers) for the page alone.
   let rows = db.select(paperColumns).from(works).where(libraryFilter(libraryId)).all();
-  const needle = opts.q?.trim().toLowerCase();
-  if (needle != null && needle.length > 0) {
+  const needle = searchFoldedText(opts.q?.trim() ?? "");
+  if (needle.length > 0) {
     rows = rows.filter((w) => {
       const journal = normalizeMetadataString(w.journal) ?? "";
-      const haystack = [w.title ?? "Untitled", journal, w.doi ?? "", ...parseAuthors(w)].join(" ").toLowerCase();
+      const haystack = searchFoldedText([w.title ?? "Untitled", journal, w.doi ?? "", ...parseAuthors(w)].join(" "));
       return haystack.includes(needle);
     });
   }
@@ -474,8 +475,8 @@ export function listLibraryPapersPage(
   const direction = (opts.sortDir ?? "desc") === "asc" ? 1 : -1;
   const jqMap = sortBy === "impactFactor" ? journalQualityByName(rows.map((w) => w.journal)) : null;
   const sortValue = (w: PaperRow): string | number | null => {
-    if (sortBy === "title") return w.title ?? "Untitled";
-    if (sortBy === "year") return w.year ?? 0;
+    if (sortBy === "title") return w.title ?? null;
+    if (sortBy === "year") return w.year ?? null;
     if (sortBy === "citationCount") return w.citationCount ?? null;
     return (
       w.impactFactor ?? (w.journal != null ? jqMap?.get(w.journal.toLowerCase().trim())?.impactFactor : null) ?? null
@@ -485,9 +486,10 @@ export function listLibraryPapersPage(
   keyed.sort((a, b) => {
     const av = a.key;
     const bv = b.key;
-    if (typeof av === "string" || typeof bv === "string")
-      return direction * String(av ?? "").localeCompare(String(bv ?? ""));
-    return direction * ((av ?? -Infinity) - (bv ?? -Infinity));
+    // An unknown value (no title, year, citation count or impact factor) comes last either way.
+    if (av == null || bv == null) return av == null ? (bv == null ? 0 : 1) : -1;
+    if (typeof av === "string" || typeof bv === "string") return direction * String(av).localeCompare(String(bv));
+    return direction * (av - bv);
   });
 
   const page = keyed.slice(opts.offset, opts.offset + opts.limit).map(({ w }) => w);

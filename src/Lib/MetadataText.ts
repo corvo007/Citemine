@@ -24,3 +24,12 @@ export function plainMetadataText(text: string): string {
     .replace(LAYOUT_SPACE, " ")
     .trim();
 }
+
+/**
+ * Metadata text as a search compares it, folded as the page's find folds text (frontend
+ * Features/Find/Match.ts): compatibility forms (NFKC: ¹⁰B → 10B, B₄C → B4C, ＢＰＡ → BPA), lower case,
+ * every whitespace a space, final sigma as sigma.
+ */
+export function searchFoldedText(text: string): string {
+  return text.normalize("NFKC").replace(/\s/gu, " ").toLowerCase().replace(/ς/gu, "σ");
+}
