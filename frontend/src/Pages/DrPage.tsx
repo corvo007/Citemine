@@ -9,6 +9,7 @@ import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/Components/Ui";
 import { ApiError, api } from "@/Lib/Api/Client";
 import { isDemoMode } from "@/Lib/Demo";
 import { isUnconfiguredRolesMessage } from "@/Lib/ModelRoles";
+import { isImeKey } from "@/Lib/Platform";
 import { reconnectQuery, streamQuery } from "@/Lib/Sse/Stream";
 import { useRunRecovery } from "@/Lib/Sse/useRunRecovery";
 import { useRunStream } from "@/Lib/Sse/useRunStream";
@@ -351,7 +352,7 @@ export function DrPage() {
                   value={question}
                   onChange={(event) => setQuestion(event.target.value)}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                    if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
                       event.preventDefault();
                       startResearch();
                     }

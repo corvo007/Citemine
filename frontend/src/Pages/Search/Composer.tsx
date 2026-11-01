@@ -4,6 +4,7 @@ import { Database, FolderInput, Globe2, Layers3, Library, ListChecks, MessageSqu
 import { LibraryPicker } from "@/Components/LibraryPicker";
 import { Button, Kbd, Segmented } from "@/Components/Ui";
 import { writePreferredLibraryId } from "@/Lib/Libraries";
+import { isImeKey } from "@/Lib/Platform";
 import type { LibrarySummary } from "@/Lib/Api/Types";
 import type { QuickSearchMode } from "./Components";
 
@@ -106,7 +107,7 @@ export function SearchComposer({
           onChange={(event) => onQuestionChange(event.target.value)}
           onKeyDown={(event) => {
             // Enter submits; Shift+Enter adds a line; never submit while an IME is composing.
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
               event.preventDefault();
               onSubmit();
             }

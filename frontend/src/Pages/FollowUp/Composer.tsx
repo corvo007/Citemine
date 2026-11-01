@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, CornerDownRight, Quote, Square, X } from "lucide-react";
 import { Button, cn } from "@/Components/Ui";
+import { isImeKey } from "@/Lib/Platform";
 
 /** The backend accepts quotes up to this length; a longer selection is not offered. */
 const QUOTE_MAX_CHARS = 8000;
@@ -71,7 +72,7 @@ export function FollowUpComposer({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+            if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
               event.preventDefault();
               submit();
             }
