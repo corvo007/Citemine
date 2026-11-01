@@ -479,19 +479,22 @@ const QUICK_SEARCH_THINKING = "disabled" as const;
 const DEEP_RESEARCH_THINKING = "enabled" as const;
 
 /**
- * Each role's model, chosen per role: nothing falls back to another role's model. A required role with
- * no model resolves to a placeholder that the preflight refuses; the optional summarizer is left out.
+ * Each role's model, chosen per role: nothing falls back to another role's model, and a disabled
+ * service's models are not used. A required role with no usable model resolves to a placeholder that
+ * the preflight refuses; the optional summarizer is left out.
  */
 export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmProviderConfig[]): LlmRoles {
+  const usable = (modelId: string) =>
+    modelId.length > 0 && findModelEntry(providers, modelId).provider.enabled !== false;
   const tryResolve = (modelId: string, thinkingDefault: "enabled" | "disabled"): LlmProvider => {
-    if (modelId.length === 0) return { ...PLACEHOLDER_LLM, thinkingDefault };
+    if (!usable(modelId)) return { ...PLACEHOLDER_LLM, thinkingDefault };
     return { ...resolveModel(providers, modelId), thinkingDefault };
   };
   const dr = assignments.deepResearch;
   const result: LlmRoles = {
     planner: tryResolve(assignments.planner, QUICK_SEARCH_THINKING),
     answer: tryResolve(assignments.answer, QUICK_SEARCH_THINKING),
-    ...(assignments.summarizer.length > 0
+    ...(usable(assignments.summarizer)
       ? { summarizer: tryResolve(assignments.summarizer, QUICK_SEARCH_THINKING) }
       : {}),
     deepResearch: {

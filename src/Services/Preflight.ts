@@ -1,4 +1,4 @@
-import type { LlmProvider, RuntimeSettings } from "@/Types/Settings";
+import { findModelEntry, type LlmProvider, type RuntimeSettings } from "@/Types/Settings";
 import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
 import { preflightRefusalDetailsSchema, type PreflightProblem } from "@/Types/Preflight";
 import { BadRequestError } from "@/Lib/ApiError";
@@ -26,6 +26,8 @@ function describe(problem: PreflightProblem): string {
       return `Model roles: no model for ${problem.roles.join(", ")} — ${ROLES_HINT}`;
     case "roleServiceIncomplete":
       return `LLM (${problem.role}): API key or baseUrl not configured`;
+    case "roleServiceDisabled":
+      return `LLM (${problem.role}): its service "${problem.service}" is disabled — enable it or choose another model`;
     case "noLlmService":
       return "LLM Providers: No LLM providers configured or enabled";
     case "serviceUnconfigured":
@@ -50,14 +52,20 @@ function roleConfig(settings: RuntimeSettings, role: LlmRoleName): LlmProvider |
 
 /**
  * Checks the roles a run calls: each needs a model of its own (nothing falls back to another role's),
- * and that model's provider needs an address and a key.
+ * on a service that is enabled and has an address and a key.
  */
 function checkRoles(settings: RuntimeSettings, roles: readonly LlmRoleName[], problems: PreflightProblem[]): void {
   const unconfigured = roles.filter((role) => roleModelId(settings.llmRoleAssignments, role).length === 0);
   if (unconfigured.length > 0) problems.push({ kind: "rolesWithoutModel", roles: unconfigured });
   for (const role of roles) {
+    if (unconfigured.includes(role)) continue;
+    const { provider } = findModelEntry(settings.llmProviders, roleModelId(settings.llmRoleAssignments, role));
+    if (provider.enabled === false) {
+      problems.push({ kind: "roleServiceDisabled", role, service: provider.name });
+      continue;
+    }
     const config = roleConfig(settings, role);
-    if (unconfigured.includes(role) || config == null) continue;
+    if (config == null) continue;
     if (config.apiKey.length === 0 || config.baseUrl.length === 0)
       problems.push({ kind: "roleServiceIncomplete", role });
   }

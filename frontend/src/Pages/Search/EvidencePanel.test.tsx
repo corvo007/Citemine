@@ -85,7 +85,7 @@ it("says above the list why passages carry no explanation, with the way to the m
   );
   const page = render(view({ code: "evidence_rationale_unavailable", message: "No summarizer model configured" }));
   const notice = screen.getByTestId("evidence-rationale-notice");
-  expect(notice).toHaveTextContent("「总结」角色没有选模型");
+  expect(notice).toHaveTextContent("「总结」角色没有可用的模型");
   // It sits at the top of the panel, before any card.
   const panel = screen.getByTestId("search-evidence-panel");
   expect(panel.querySelector("[data-testid='evidence-rationale-notice'] ~ div article")).not.toBeNull();

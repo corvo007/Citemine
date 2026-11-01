@@ -140,15 +140,16 @@ export function SettingsPage() {
     return () => window.clearTimeout(timer);
   }, [message]);
 
+  // A disabled service's models stay choosable but say so: a run refuses a required role on one.
   const modelOptions = useMemo(
     () =>
       providers.flatMap((provider) =>
         provider.models.map((model) => ({
           id: model.id,
-          label: `${provider.name} / ${model.name || model.model}`,
+          label: `${provider.name} / ${model.name || model.model}${provider.enabled === false ? t("settings.serviceDisabledSuffix") : ""}`,
         })),
       ),
-    [providers],
+    [providers, t],
   );
   const selectedProvider = providers[selectedProviderIndex] ?? providers[0] ?? null;
 

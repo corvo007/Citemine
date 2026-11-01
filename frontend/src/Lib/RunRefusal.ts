@@ -13,6 +13,7 @@ function sectionOf(problem: PreflightProblem): SettingsSection {
     case "rolesWithoutModel":
       return "roles";
     case "roleServiceIncomplete":
+    case "roleServiceDisabled":
     case "noLlmService":
       return "providers";
     case "serviceUnconfigured":
@@ -40,6 +41,8 @@ function lineOf(problem: PreflightProblem): string {
       });
     case "roleServiceIncomplete":
       return t("settings.refusalRoleService", { role: t(ROLE_LABEL_KEYS[problem.role]) });
+    case "roleServiceDisabled":
+      return t("settings.refusalRoleServiceDisabled", { role: t(ROLE_LABEL_KEYS[problem.role]), service: problem.service });
     case "noLlmService":
       return t("settings.refusalNoLlmService");
     case "serviceUnconfigured":

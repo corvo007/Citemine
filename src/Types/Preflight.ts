@@ -11,6 +11,8 @@ export const preflightProblemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("rolesWithoutModel"), roles: z.array(llmRoleNameSchema).min(1) }),
   /** A role whose model's service has no address or no key. */
   z.object({ kind: z.literal("roleServiceIncomplete"), role: llmRoleNameSchema }),
+  /** A role whose model belongs to a service the user switched off. */
+  z.object({ kind: z.literal("roleServiceDisabled"), role: llmRoleNameSchema, service: z.string() }),
   z.object({ kind: z.literal("noLlmService") }),
   z.object({ kind: z.literal("serviceUnconfigured"), service: z.enum(["embedding", "reranker"]) }),
   z.object({ kind: z.literal("serviceDown"), service: z.enum(["embedding", "reranker"]), reason: z.string() }),
