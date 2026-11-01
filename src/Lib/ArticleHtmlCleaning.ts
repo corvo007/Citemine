@@ -242,11 +242,14 @@ function unwrapEmphasis(document: Document): void {
 function preserveArticleInline(document: Document, url: string) {
   const prefix = `CITEMINEINLINE${randomUUID().replace(/-/g, "")}`;
   const replacements = new Map<string, string>();
-  const protect = (node: Element, text: string) => {
+  const protectMarkdown = (node: Element, markdown: string) => {
     const token = `${prefix}${replacements.size}END`;
-    replacements.set(token, text);
+    replacements.set(token, markdown);
     node.replaceWith(document.createTextNode(token));
   };
+  // Text goes into the Markdown as Markdown text: its backslashes (TeX) escaped like the rest of the
+  // page's, so the text reads as written once markdownToRegions drops the escapes.
+  const protect = (node: Element, text: string) => protectMarkdown(node, text.replaceAll("\\", "\\\\"));
   for (const node of document.querySelectorAll("tex-math, script[type^='math/']"))
     protect(node, readableTex(node.textContent ?? ""));
   for (const node of document.querySelectorAll("img[alt]")) {
@@ -261,7 +264,7 @@ function preserveArticleInline(document: Document, url: string) {
     const label = node.getAttribute("aria-label") ?? node.querySelector("title, desc")?.textContent ?? "";
     protect(node, label || "[unresolved graphic]");
   }
-  preserveArticleLinks(document, url, protect);
+  preserveArticleLinks(document, url, protectMarkdown);
   return {
     protect,
     restore(markdown: string): string {
@@ -307,7 +310,11 @@ function protectScripts(document: Document, protect: (node: Element, text: strin
   }
 }
 
-function preserveArticleLinks(document: Document, url: string, protect: (node: Element, text: string) => void): void {
+function preserveArticleLinks(
+  document: Document,
+  url: string,
+  protect: (node: Element, markdown: string) => void,
+): void {
   for (const node of document.querySelectorAll("a[href]")) {
     // Atypon pages (Cell, The Lancet, Science) set paragraphs as div[role=paragraph], ScienceDirect as
     // div.u-margin-s-bottom. Readability removed their author-year citation links (a[href^="#"]

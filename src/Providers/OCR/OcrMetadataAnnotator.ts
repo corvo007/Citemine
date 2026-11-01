@@ -4,6 +4,7 @@
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
+import { dropMarkdownEscapes } from "@/Providers/OCR/MarkdownToRegions";
 
 /** Consistent prefix extraction: trim first, then slice. */
 function prefix(text: string, len = 50): string {
@@ -93,7 +94,9 @@ export function annotateWithMetadata(
   referenceSnippets: Set<string>,
   pageCount?: number,
 ): ContentRegion[] {
-  const boundaries = buildPageBoundaries(markdown, anchors);
-  assignPageNumbers(regions, markdown, boundaries, pageCount);
+  // Regions hold the Markdown's text without its escapes; pages and regions are found in that text.
+  const text = dropMarkdownEscapes(markdown);
+  const boundaries = buildPageBoundaries(text, anchors);
+  assignPageNumbers(regions, text, boundaries, pageCount);
   return filterReferenceRegions(regions, referenceSnippets);
 }

@@ -35,12 +35,23 @@ function withoutEmphasis(text: string): string {
     .trim();
 }
 
+/** TeX set between $ or $$ is the formula's own source: its backslashes are not Markdown escapes. */
+const MATH_SPAN = /\$\$[\s\S]*?\$\$|\$(?=\S)[^$\n]*?\S\$(?!\d)/g;
+
 /**
- * A section name is plain text: drop the escapes Markdown puts before punctuation ("1\. Introduction"),
- * which also kept numbered headings from matching section rules ("8\. References").
+ * Text, section names and captions are stored as plain text: drop the escapes Markdown puts before
+ * punctuation ("1\. Introduction", "\[BPA\]", "TadA\*"), which also kept numbered headings from
+ * matching section rules ("8\. References").
  */
-function plainHeading(text: string): string {
-  return text.replace(/\\([\\`*_{}[\]()#+\-.!>~=|])/g, "$1");
+export function dropMarkdownEscapes(text: string): string {
+  const unescape = (part: string) => part.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+  let plain = "";
+  let last = 0;
+  for (const math of text.matchAll(MATH_SPAN)) {
+    plain += unescape(text.slice(last, math.index)) + math[0];
+    last = math.index + math[0].length;
+  }
+  return plain + unescape(text.slice(last));
 }
 
 /** Inline markup left in a caption line (sub/superscripts, emphasis) as readable text, like body text. */
@@ -89,6 +100,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
       const { document } = parseHTML(text);
       text = [...document.childNodes].map(readableInlineText).join("").replace(/\s+/g, " ").trim();
     }
+    text = dropMarkdownEscapes(text);
     if (text.length > 0) {
       regions.push({
         type: "text",
@@ -124,7 +136,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
         currentParagraphs.splice(-3);
       }
     }
-    return caption == null ? null : readableCaption(caption);
+    return caption == null ? null : dropMarkdownEscapes(readableCaption(caption));
   };
   let activeTableCaption: string | null = null;
 
@@ -209,7 +221,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
       flushText();
       pendingTableCaption = tableCaption(heading);
       if (pendingTableCaption == null) {
-        const name = plainHeading(heading);
+        const name = dropMarkdownEscapes(heading);
         currentHeading = isPublisherNavigationLabel(name) ? null : name;
       }
       continue;
