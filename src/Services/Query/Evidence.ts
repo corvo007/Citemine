@@ -20,11 +20,14 @@ export function effectiveScore(c: CandidateEvidence): number {
 /** Human-readable quality tier labels (1=top … 4=low) */
 export const TIER_LABELS: Record<number, string> = { 1: "top", 2: "high", 3: "medium", 4: "low" };
 
+// Built once: safeParseAuthors runs for every evidence row a search or a history page returns.
+const authorListSchema = z.array(z.string());
+
 /** Safely parse JSON-encoded authors array */
 export function safeParseAuthors(authors: string | null | undefined): string[] | null {
   if (authors == null) return null;
   try {
-    return z.array(z.string()).parse(JSON.parse(authors));
+    return authorListSchema.parse(JSON.parse(authors));
   } catch {
     log.warn({ module: "Evidence" }, `Malformed authors JSON: ${authors.slice(0, 100)}`);
     return null;
