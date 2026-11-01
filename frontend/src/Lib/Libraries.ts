@@ -17,20 +17,23 @@ export function isDeepResearchLibrary(library: LibrarySummary): boolean {
   return library.origin === "deep_research";
 }
 
-/** A run's local date as MM-DD, so two runs of one question tell apart. */
-function runDate(createdAt: string | null): string | null {
+const twoDigits = (value: number): string => String(value).padStart(2, "0");
+
+/** A run's local date as MM-DD, so two runs of one question tell apart; with the time when one day holds both. */
+function runDate(createdAt: string | null, withTime: boolean): string | null {
   if (createdAt == null) return null;
   const time = parseServerTime(createdAt);
   if (!Number.isFinite(time)) return null;
   const date = new Date(time);
-  return `${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const day = `${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+  return withTime ? `${day} ${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}` : day;
 }
 
 /** A Deep Research library is named after its question; as a tag it reads "DR · MM-DD · question". */
-export function libraryShortName(library: LibrarySummary): string {
+export function libraryShortName(library: LibrarySummary, withTime = false): string {
   if (!isDeepResearchLibrary(library)) return library.displayName;
   const question = library.displayName.replace(DR_PREFIX, "");
-  const date = runDate(library.createdAt);
+  const date = runDate(library.createdAt, withTime);
   return date != null ? `DR · ${date} · ${question}` : `DR · ${question}`;
 }
 
@@ -44,9 +47,18 @@ export function groupLibraries(libraries: readonly LibrarySummary[]): LibraryGro
   return { user, deepResearch };
 }
 
-/** id → short name, for tags on rows and recent queries. */
+/** id → short name, for tags on rows and recent queries; runs of one question on one day also show their time. */
 export function libraryNameMap(libraries: readonly LibrarySummary[]): Map<string, string> {
-  return new Map(libraries.map((library) => [library.id, libraryShortName(library)]));
+  const names = libraries.map((library) => libraryShortName(library));
+  const uses = new Map<string, number>();
+  for (const name of names) uses.set(name, (uses.get(name) ?? 0) + 1);
+  return new Map(
+    libraries.map((library, index) => {
+      const name = names[index] ?? library.displayName;
+      const shared = isDeepResearchLibrary(library) && (uses.get(name) ?? 0) > 1;
+      return [library.id, shared ? libraryShortName(library, true) : name];
+    }),
+  );
 }
 
 /** A chosen library's short name: `allLabel` for every library (null), the bare id while unloaded. */
