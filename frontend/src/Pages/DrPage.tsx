@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FlaskConical, Play, Plus, RefreshCw, RotateCcw, Square } from "lucide-react";
+import { FlaskConical, Play, RefreshCw } from "lucide-react";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import { SettingsLink } from "@/Components/SettingsLink";
 import { RunHeader } from "@/Components/RunHeader";
-import { Badge, Button, EmptyState, Kbd, StatTile, cn } from "@/Components/Ui";
+import { Button, EmptyState, Kbd, StatTile, cn } from "@/Components/Ui";
 import { ApiError, api } from "@/Lib/Api/Client";
 import { isDemoMode } from "@/Lib/Demo";
 import { runRefusalSection } from "@/Lib/RunRefusal";
@@ -19,6 +19,7 @@ import type { QueryRequest } from "@/Lib/Api/Types";
 import { runDemoDr } from "./Dr/Demo";
 import { ReportView } from "./Dr/ReportView";
 import { ResearchNotesView } from "./Dr/ResearchNotes";
+import { RunActions, RunEndNotice, runPhase } from "./Dr/RunControls";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./FollowUp/Composer";
 import { useFollowUps } from "./FollowUp/useFollowUps";
 import { isAbortLike, readError } from "@/Lib/Errors";
@@ -49,7 +50,9 @@ export function DrPage() {
     pendingInteraction,
     done,
     cancelled,
+    stopReason,
     error,
+    resumable,
     connectionError,
     connectionRetryable,
     reset,
@@ -65,8 +68,10 @@ export function DrPage() {
   const [tab, setTab] = useState<"timeline" | "notes" | "report">("timeline");
   const [userScrolled, setUserScrolled] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
-  // A checkpoint answer or a cancel that the backend refused; the run itself goes on.
+  // A checkpoint answer, a cancel or a resume that the backend refused; the run stays as it was.
   const [actionError, setActionError] = useState<UiMessage | null>(null);
+  // The user stopped the run and the page waits for the backend's word on how it ended.
+  const [stopping, setStopping] = useState(false);
   const timelineRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const demoTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
@@ -138,6 +143,7 @@ export function DrPage() {
     setUserScrolled(false);
     setQuote(null);
     setActionError(null);
+    setStopping(false);
     setLoadingHistory(false);
   }, []);
 
@@ -279,29 +285,46 @@ export function DrPage() {
     );
   }, [demo, follow, handleStreamEvent, isRunning, question, reset, resetView, stopStream]);
 
-  // A run cancelled before its id arrived is cancelled once it does, even if the page has moved on.
+  // A stopped run is read back once the backend has it: why it ended and whether it can resume. A run
+  // cancelled before its id arrived is cancelled once it does, even if the page has moved on.
   const cancelResearch = useCallback(() => {
     clearDemoTimers();
-    if (!demo) cancel(routeQueryId ?? null)?.catch((err: unknown) => setActionError(readError(err)));
-    markCancelled();
-  }, [cancel, clearDemoTimers, demo, markCancelled, routeQueryId]);
+    if (demo || routeQueryId == null) {
+      if (!demo) cancel(null)?.catch((err: unknown) => setActionError(readError(err)));
+      markCancelled();
+      return;
+    }
+    setStopping(true);
+    void cancel(routeQueryId)?.then(recoverRun, (err: unknown) => {
+      setActionError(readError(err));
+      recoverRun();
+    });
+  }, [cancel, clearDemoTimers, demo, markCancelled, recoverRun, routeQueryId]);
 
-  // A failed run continues after its last completed stage, then the page follows the resumed stream.
+  // A failed or cancelled run continues after its last completed stage, then the page follows the
+  // resumed stream. A refusal (the run changed since the page read it) leaves the page as it was.
   const resumeResearch = useCallback(() => {
     const activeId = routeQueryId ?? openStream.current?.queryId;
     if (activeId == null || demo) return;
+    setActionError(null);
+    setStopping(false);
     follow("reconnect", activeId, (controller) =>
-      api.resumeDr(activeId).then(() => {
-        if (!ownsStream(controller)) return;
-        reset();
-        setTab("timeline");
-        setLoadingHistory(true);
-        return reconnectQuery(activeId, undefined, {
-          signal: controller.signal,
-          onEvent: (event) => handleStreamEvent(event, controller),
-          onReplay: (events) => handleReplay(events, controller),
-        });
-      }),
+      api.resumeDr(activeId).then(
+        () => {
+          if (!ownsStream(controller)) return;
+          reset();
+          setTab("timeline");
+          setLoadingHistory(true);
+          return reconnectQuery(activeId, undefined, {
+            signal: controller.signal,
+            onEvent: (event) => handleStreamEvent(event, controller),
+            onReplay: (events) => handleReplay(events, controller),
+          });
+        },
+        (err: unknown) => {
+          if (ownsStream(controller)) setActionError(readError(err));
+        },
+      ),
     );
   }, [demo, follow, handleReplay, handleStreamEvent, openStream, ownsStream, reset, routeQueryId]);
 
@@ -338,7 +361,9 @@ export function DrPage() {
     else if (performance.now() - userScrollAt.current < 1000) setUserScrolled(false);
   };
 
-  const canResume = error != null && !isRunning && !demo && (routeQueryId ?? openStream.current?.queryId) != null;
+  const phase = runPhase({ done, cancelled, stopReason, error }, { running: isRunning, stopping, succeeded });
+  const ended = phase === "failed" || phase === "cancelled" || phase === "interrupted";
+  const canResume = !demo && (routeQueryId ?? openStream.current?.queryId) != null;
   const durationMs = runElapsedMs(clock, isRunning ? now : undefined);
   const cost = readNumber(stats?.estimatedCost) || aggregateStats.estimatedCost;
   const tokensIn = readNumber(stats?.totalInputTokens) || aggregateStats.totalInputTokens;
@@ -404,27 +429,12 @@ export function DrPage() {
                 </>
               }
               actions={
-                <>
-                  {isRunning && (
-                    <Badge tone="accent">
-                      <span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-accent animate-pulse-dot" />
-                      {t("dr.running")}
-                    </Badge>
-                  )}
-                  {succeeded && <Badge tone="ok">{t("dr.done")}</Badge>}
-                  {cancelled && error == null && <Badge tone="neutral">{t("dr.cancelled")}</Badge>}
-                  {/* What went wrong is told in full under the tabs, beside what can be done about it. */}
-                  {error != null && <Badge tone="danger">{t("dr.failed")}</Badge>}
-                  {isRunning ? (
-                    <Button variant="secondary" icon={Square} onClick={cancelResearch}>
-                      {t("common.cancel")}
-                    </Button>
-                  ) : (
-                    <Button variant="soft" icon={Plus} onClick={() => navigate("/dr")}>
-                      {t("dr.newResearch")}
-                    </Button>
-                  )}
-                </>
+                <RunActions
+                  key={routeQueryId ?? ""}
+                  phase={phase}
+                  onStop={cancelResearch}
+                  onNewResearch={() => navigate("/dr")}
+                />
               }
             />
           )}
@@ -449,17 +459,16 @@ export function DrPage() {
             </div>
           </div>
 
-          {(error != null || connectionError != null || actionError != null) && (
+          {(ended || connectionError != null || actionError != null) && (
             <div className="px-4 pt-4 sm:px-6">
               <div className="mx-auto max-w-4xl space-y-2">
-                {error != null && (
-                  <ErrorNotice title={t("dr.failedTitle")} message={error}>
-                    {canResume && (
-                      <Button variant="soft" icon={RotateCcw} onClick={resumeResearch}>
-                        {t("dr.resume")}
-                      </Button>
-                    )}
-                  </ErrorNotice>
+                {ended && (
+                  <RunEndNotice
+                    error={error}
+                    stopReason={stopReason}
+                    resumable={resumable}
+                    onResume={canResume ? resumeResearch : null}
+                  />
                 )}
                 {connectionError != null && refusalSection != null ? (
                   // Refused before it started: settings it needs are missing, which only Settings can fix.

@@ -67,10 +67,13 @@ export function startBackgroundTask(
     recentEvents: [],
   };
   tasks.set(queryId, task);
+  // An executor that sends its own error event (with fields of its own) is not reported twice.
+  let errorSent = false;
 
   // Broadcast writer: pushes to all connected observers + stores in ring buffer
   const write: SseWriter = (event, data) => {
     if (task.completed) return;
+    if (event === "error") errorSent = true;
     if (task.buffered) {
       task.recentEvents.push({ event, data });
       // Trim ring buffer
@@ -91,7 +94,7 @@ export function startBackgroundTask(
   // Run in background — never blocks the caller
   executor(write, ac.signal)
     .catch((err) => {
-      if (err instanceof AbortError || (err instanceof Error && err.name === "AbortError")) return;
+      if (err instanceof AbortError || (err instanceof Error && err.name === "AbortError") || errorSent) return;
       // Broadcast error to connected observers
       write("error", { message: err instanceof Error ? err.message : String(err) });
     })

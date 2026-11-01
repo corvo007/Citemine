@@ -244,10 +244,12 @@ queriesRoute.get(
         const replay = buildQueryReplay(queryId, queryStatus, afterSeq);
         const running = isTaskRunning(queryId);
         if (!running) {
+          // A failed or cancelled DR run that saved a stage can be resumed from its page.
+          const resumable = drResumeRefusal(queryId, queryStatus) == null;
           if (queryStatus.status === "error") {
             replay.events.push({
               type: "error",
-              data: queryStatus.errorMessage != null ? { message: queryStatus.errorMessage } : {},
+              data: { ...(queryStatus.errorMessage != null ? { message: queryStatus.errorMessage } : {}), resumable },
             });
           } else if (queryStatus.status === "cancelled") {
             replay.events.push({
@@ -256,6 +258,7 @@ queriesRoute.get(
                 step: "cancelled",
                 detail: queryStatus.errorMessage ?? "",
                 reason: queryStatus.errorMessage ?? null,
+                resumable,
               },
             });
           }

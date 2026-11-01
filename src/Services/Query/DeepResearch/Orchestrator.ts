@@ -787,10 +787,12 @@ export async function deepResearchExecute(
         coordinatorHandoff = buildRoundContext(allStatuses, evaluation, unresolvedClaimLedger);
       }
     } catch (err) {
+      // Every page learns how the run ended as the reconnect replay says it, with whether a saved
+      // stage lets it resume.
+      const resumable = hasDrCheckpoint(queryId);
       if (err instanceof Error && (err.name === "AbortError" || (signal != null && signal.aborted))) {
         finalizeQueryAbort(queryId);
-        // Pages that did not ask for the cancel learn it too (as the reconnect replay says it).
-        write("status", { step: "cancelled", detail: "", reason: null });
+        write("status", { step: "cancelled", detail: "", reason: null, resumable });
         return;
       }
       if (err instanceof ServiceDownError) {
@@ -798,11 +800,14 @@ export async function deepResearchExecute(
         const msg = `Critical service unavailable (${err.service}). Research aborted. ${paperCount} papers preserved in research library.`;
         setQueryError(queryId, msg);
         emitDrEvent("dr_critical_error", { service: err.service, message: msg, papersPreserved: paperCount });
+        write("error", { message: msg, resumable });
         log.error({ module: "DR" }, msg);
         return;
       }
       // An AggregateError has an empty message. The row must still say what happened.
-      setQueryError(queryId, (err as Error).message || (err as Error).name || "Deep Research failed");
+      const message = (err as Error).message || (err as Error).name || "Deep Research failed";
+      setQueryError(queryId, message);
+      write("error", { message, resumable });
       throw err;
     } finally {
       // Done, failed or cancelled, this stretch counts; a resume adds its own.

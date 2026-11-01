@@ -99,8 +99,12 @@ export interface DrRunState {
   pendingInteractionSeq: number;
   done: boolean;
   cancelled: boolean;
+  /** Why the backend stopped the run ("Server restarted"); null when the user cancelled it. */
+  stopReason: string | null;
   /** The run failed on the backend. */
   error: UiMessage | null;
+  /** It failed or was cancelled after saving a stage, so it can continue from there (its end event says so). */
+  resumable: boolean;
   /** This page lost the run's stream, or never got it; the run itself may be fine. */
   connectionError: UiMessage | null;
   /** The backend never answered, so following the run can be tried again on its own. */
@@ -123,9 +127,18 @@ export const initialDrRunState: DrRunState = {
   pendingInteractionSeq: 0,
   done: false,
   cancelled: false,
+  stopReason: null,
   error: null,
+  resumable: false,
   connectionError: null,
   connectionRetryable: false,
+};
+
+/** An ended run asks nothing any more: a plan it stopped at is no longer waiting for an answer. */
+const ENDED: Pick<DrRunState, "done" | "pendingInteraction" | "pendingInteractionId"> = {
+  done: true,
+  pendingInteraction: null,
+  pendingInteractionId: null,
 };
 
 export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunState {
@@ -162,7 +175,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
     return { ...base, title: readTitle(data) ?? base.title };
   }
   if (envelope.type === "dr_progress" && data.phase === "resumed") {
-    return { ...base, done: false, cancelled: false, error: null };
+    return { ...base, done: false, cancelled: false, stopReason: null, error: null, resumable: false };
   }
   if (envelope.type === "dr_agent_text" || envelope.type === "dr_agent_thinking") {
     return {
@@ -208,18 +221,19 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   }
   if (envelope.type === "dr_critical_error") {
     const message = typeof data.message === "string" ? data.message : readError(data);
-    return { ...base, done: true, error: message };
+    return { ...base, ...ENDED, error: message };
   }
   // Reconnect to a cancelled DR emits status{step:"cancelled"} then done{}. Mark it cancelled
   // so DrPage shows "已取消" instead of a green "完成". (status{step:"reconnected"} is ignored.)
   if (envelope.type === "status" && data.step === "cancelled") {
-    return { ...base, done: true, cancelled: true };
+    const stopReason = typeof data.reason === "string" && data.reason.length > 0 ? data.reason : null;
+    return { ...base, ...ENDED, cancelled: true, stopReason, resumable: data.resumable === true };
   }
   if (envelope.type === "done") {
-    return { ...base, done: true };
+    return { ...base, ...ENDED };
   }
   if (envelope.type === "error") {
-    return { ...base, done: true, error: readError(data) };
+    return { ...base, ...ENDED, error: readError(data), resumable: data.resumable === true };
   }
   return base;
 }
@@ -268,7 +282,9 @@ function continuedState(state: DrRunState): DrRunState {
     ),
     done: false,
     cancelled: false,
+    stopReason: null,
     error: null,
+    resumable: false,
     connectionError: null,
     connectionRetryable: false,
   };

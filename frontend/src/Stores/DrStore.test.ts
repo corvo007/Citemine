@@ -276,4 +276,24 @@ describe("DR reducer", () => {
     expect(reconnected.done).toBe(false);
     expect(reconnected.cancelled).toBe(false);
   });
+
+  it("keeps why the backend stopped a run and whether it can resume, until a resume starts", () => {
+    const ask = reduceDrEvent(initialDrRunState, {
+      type: "dr_ask_user",
+      data: { seq: 1, interactionId: "interaction-orchestrator-1", question: "Plan?", isCheckpoint: true },
+    });
+    const restarted = [
+      { type: "status", data: { step: "cancelled", detail: "Server restarted", reason: "Server restarted", resumable: true } },
+      { type: "done", data: {} },
+    ].reduce(reduceDrEvent, ask);
+    expect(restarted).toMatchObject({ cancelled: true, stopReason: "Server restarted", resumable: true });
+    // An ended run no longer waits at its plan.
+    expect(restarted.pendingInteraction).toBeNull();
+    const userCancel = reduceDrEvent(initialDrRunState, { type: "status", data: { step: "cancelled", reason: null } });
+    expect(userCancel).toMatchObject({ cancelled: true, stopReason: null, resumable: false });
+    const failed = reduceDrEvent(initialDrRunState, { type: "error", data: { message: "boom", resumable: true } });
+    expect(failed).toMatchObject({ error: "boom", resumable: true });
+    const resumed = reduceDrEvent(restarted, { type: "dr_progress", data: { seq: 2, phase: "resumed" } });
+    expect(resumed).toMatchObject({ done: false, cancelled: false, stopReason: null, resumable: false });
+  });
 });

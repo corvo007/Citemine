@@ -141,6 +141,8 @@ describe.each(["search", "dr"] as const)("%s stream ownership", (kind) => {
       ? { type: "status", data: { step: "planning" } }
       : { type: "dr_progress", data: { seq: 1, phase: "planning" } }));
     fireEvent.click(screen.getByRole("button", { name: i18n.t("common.cancel") }));
+    // A DR run asks once before it stops.
+    if (kind === "dr") fireEvent.click(screen.getByRole("button", { name: i18n.t("dr.stop") }));
     fireEvent.click(screen.getByRole("link", { name: "History" }));
     await waitFor(() => expect(reconnectQuery).toHaveBeenCalled());
     expect(creating.signal?.aborted).toBe(false);
@@ -156,7 +158,7 @@ it("does not reopen or reset a DR after its resume request resolves on another p
   vi.mocked(api.resumeDr).mockImplementation(() => resumed.promise.then(() => ({ queryId: "q-failed" })));
   vi.mocked(reconnectQuery).mockImplementation(async (id, _after, handlers) => {
     replay(handlers, id === "q-failed"
-      ? [{ type: "error", data: { message: "Failed research" } }, { type: "done", data: {} }]
+      ? [{ type: "error", data: { message: "Failed research", resumable: true } }, { type: "done", data: {} }]
       : [{ type: "title", data: { title: "Historical title" } }, { type: "status", data: { step: "cancelled" } }, { type: "done", data: {} }]);
   });
   renderPage("dr", "q-failed");
