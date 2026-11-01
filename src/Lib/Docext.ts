@@ -12,14 +12,33 @@
  * its calls are synchronous, and the addon's models and MuPDF context are one per process.
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { z } from "zod";
 import type * as Docext from "@citemine/docext";
 
 export type DocextModule = typeof Docext;
 
 let mod: DocextModule | null = null;
 
+const docextPackageSchema = z.object({ exports: z.object({ ".": z.object({ import: z.string() }) }) });
+
+/**
+ * In a SEA, import() of a bare name resolves against the current directory (the code has no file),
+ * so a CLI or MCP launched elsewhere could not find docext: import the entry its package.json
+ * declares, from the node_modules beside the exe.
+ */
+async function importBesideExe(): Promise<DocextModule> {
+  const dir = join(dirname(process.execPath), "node_modules", "@citemine", "docext");
+  const pkg = docextPackageSchema.parse(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")));
+  const loaded: DocextModule = await import(pathToFileURL(join(dir, pkg.exports["."].import)).href);
+  return loaded;
+}
+
 /** Load docext once (dynamic import → ESM; works under the CJS SEA bundle too). */
 export async function loadDocext(): Promise<DocextModule> {
+  if (typeof __CITEMINE_SEA__ !== "undefined" && __CITEMINE_SEA__) return (mod ??= await importBesideExe());
   return (mod ??= await import("@citemine/docext"));
 }
 
