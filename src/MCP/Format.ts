@@ -1,5 +1,6 @@
 /** How the MCP paper and library tools write the daemon's answers as text for the calling model. */
 
+import { fulltextSourceSchema, FULLTEXT_SOURCE_LABELS } from "@/Types/Library";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import type { PaperChunk } from "@/Types/Api";
 import { splitContextPrefix } from "@/Lib/ContextPrefix";
@@ -191,6 +192,14 @@ export function formatResolveAndIngestResult(result: IngestResult): string {
     : summary;
 }
 
+/** Where the paper's text came from, as the papers page says it; an unknown stored value is kept as is. */
+function fulltextWords(p: PaperMetadata): string {
+  const source = fulltextSourceSchema.safeParse(p.fulltextSource);
+  if (source.success) return FULLTEXT_SOURCE_LABELS[source.data];
+  const available = p.fullTextAvailable ? "yes" : "no";
+  return p.fulltextSource != null ? `${available} (${p.fulltextSource})` : available;
+}
+
 export function formatPaperDetails(p: PaperMetadata): string {
   const authors = p.authors.join(", ");
   const lines = [
@@ -202,7 +211,7 @@ export function formatPaperDetails(p: PaperMetadata): string {
     p.citationCount != null
       ? `Citations: ${p.citationCount} (as recorded when the paper entered CiteMine, not refreshed; search_online shows each source's current count)`
       : null,
-    `Full text: ${p.fullTextAvailable ? "yes" : "no"}${p.fulltextSource != null ? ` (${p.fulltextSource})` : ""}`,
+    `Full text: ${fulltextWords(p)}`,
     p.isRetracted ? "⚠ RETRACTED" : null,
     p.paperType != null ? `Type: ${p.paperType}` : null,
     p.abstract != null ? `\nAbstract: ${p.abstract}` : null,

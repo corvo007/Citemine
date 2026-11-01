@@ -186,7 +186,7 @@ server.tool(
 
 server.tool(
   "get_references",
-  "Get the reference list (backward) or citing papers (forward) of a known paper. The paper must have been ingested (exists in works table). Returns external paper metadata — use ingest_papers to add relevant ones to the library.",
+  "Get the reference list (backward) or citing papers (forward) of a known paper. The paper must be in CiteMine (a paperId from search_library, list_papers or ingest_papers). Returns external paper metadata — use ingest_papers to add relevant ones to the library.",
   {
     paperId: z.string().min(1).describe("Paper ID (from search_library results or list_papers)"),
     direction: z

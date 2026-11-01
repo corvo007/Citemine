@@ -2,6 +2,14 @@ import { z } from "zod";
 
 export const fulltextSourceSchema = z.enum(["html_api", "pdf_ocr", "cross_library", "abstract_only"]);
 
+/** Where a paper's text came from, in words: the papers page's English (frontend I18n papers.fulltext*). */
+export const FULLTEXT_SOURCE_LABELS = {
+  html_api: "Web full text",
+  pdf_ocr: "PDF full text",
+  cross_library: "Stored PDF reused",
+  abstract_only: "Abstract only",
+} as const satisfies Record<z.infer<typeof fulltextSourceSchema>, string>;
+
 // --- Library ID validation ---
 
 /** Library IDs: lowercase letter start, then lowercase alphanumeric + hyphens */
