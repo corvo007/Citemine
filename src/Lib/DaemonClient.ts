@@ -9,7 +9,7 @@
  *   daemonUploadSSE() — multipart POST + consume SSE stream
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   paperListResponseSchema,
@@ -54,6 +54,14 @@ function resolvePort(): number {
 
 export function getDaemonUrl(): string {
   return `http://127.0.0.1:${resolvePort()}`;
+}
+
+/**
+ * Where a daemon that fails to start writes why. ensureDaemon starts it with its output ignored,
+ * so this file is how a CLI, MCP or desktop start learns the reason (e.g. settings that no longer parse).
+ */
+export function daemonStartErrorPath(): string {
+  return join(resolveDataDir(), "daemon.start-error");
 }
 
 // ─── ensureDaemon ───
@@ -144,6 +152,8 @@ export async function connectDaemon(
 
   // Fork daemon
   process.stderr.write("Starting CiteMine daemon...\n");
+  const startErrorPath = daemonStartErrorPath();
+  rmSync(startErrorPath, { force: true });
   const { spawn } = await import("node:child_process");
   // Single-entry dispatch: re-enter citemine.js (packaged) / Entry.ts (dev) with
   // CITEMINE_ROLE=daemon, which routes to the daemon branch. Already the
@@ -170,12 +180,22 @@ export async function connectDaemon(
       ...(debug === true ? { LOG_LEVEL: "debug" } : {}),
     },
   });
+  let exitCode: number | null | undefined;
+  child.once("exit", (code) => {
+    exitCode = code;
+  });
   child.unref();
 
-  // Poll health (max 10s)
+  // Poll health (max 10s); a daemon that exits first is reported with the reason it left.
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 300));
+    if (exitCode !== undefined) {
+      const reason = existsSync(startErrorPath)
+        ? readFileSync(startErrorPath, "utf8")
+        : `it exited with code ${exitCode ?? "unknown"}; see the logs at ${join(resolveDataDir(), "logs")}`;
+      throw new Error(`CiteMine daemon failed to start: ${reason}`);
+    }
     const ready = await readDaemonHealth(url);
     if (ready != null) {
       if (ready.dataDir !== resolveDataDir())
