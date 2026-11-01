@@ -94,6 +94,14 @@ export function enrichMissingWorkMetadata(workId: string, metadata: IngestionMet
   });
 }
 
+/**
+ * DOIs are case-insensitive, and sources send them in different cases: every lookup here compares the
+ * same way, so dedup and reuse agree, and idx_works_doi_nocase serves it (stored DOIs keep their case).
+ */
+function sameDoi(doi: string) {
+  return sql`${works.doi} = ${doi} COLLATE NOCASE`;
+}
+
 export interface ExistingWorkMatch {
   id: string;
   matchedBy: "doi" | "fingerprint";
@@ -107,7 +115,7 @@ export function findIndexedWorkByDoi(doi: string | null | undefined) {
     .from(works)
     .where(
       and(
-        sql`${works.doi} = ${doi} COLLATE NOCASE`,
+        sameDoi(doi),
         eq(works.embeddingStatus, "ready"),
         or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only")),
       ),
@@ -122,7 +130,7 @@ export function findReusableFullTextByDoi(doi: string) {
     .from(works)
     .where(
       and(
-        sql`${works.doi} = ${doi} COLLATE NOCASE`,
+        sameDoi(doi),
         eq(works.embeddingStatus, "ready"),
         or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only")),
         exists(db.select({ workId: libraryWorks.workId }).from(libraryWorks).where(eq(libraryWorks.workId, works.id))),
@@ -157,7 +165,7 @@ export function findExistingWork(
     const existing = db
       .select({ id: works.id })
       .from(works)
-      .where(and(eq(works.doi, doi), hasLibrary, usable))
+      .where(and(sameDoi(doi), hasLibrary, usable))
       .get();
     if (existing != null) return { id: existing.id, matchedBy: "doi" };
   }
@@ -193,7 +201,7 @@ export function findCrossLibraryContent(doi: string): { contentHash: string } | 
   const row = db
     .select({ contentHash: works.contentHash })
     .from(works)
-    .where(and(eq(works.doi, doi), or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only"))))
+    .where(and(sameDoi(doi), or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only"))))
     .get();
   if (row?.contentHash == null) return null;
   return { contentHash: row.contentHash };

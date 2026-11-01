@@ -70,6 +70,9 @@ export const works = sqliteTable(
   },
   (table) => [
     uniqueIndex("idx_works_doi").on(table.doi),
+    // DOIs are case-insensitive and sources differ in case (Semantic Scholar sends 10.1007/S10508-…):
+    // every DOI lookup compares COLLATE NOCASE (IngestionRepository sameDoi), which only this index serves.
+    index("idx_works_doi_nocase").on(sql`${table.doi} COLLATE NOCASE`),
     uniqueIndex("idx_works_hash").on(table.contentHash),
     index("idx_works_year").on(table.year),
     index("idx_works_citations").on(table.citationCount),
