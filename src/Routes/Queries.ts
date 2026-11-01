@@ -110,8 +110,7 @@ queriesRoute.post(
     preflightRun(body.searchMode, { listOnly });
     insertQuery(queryId, body.question, body.searchMode, libraryId, scopeAll ? "all" : "library", listOnly);
 
-    // Start the task in the background — it runs independently of this SSE connection
-    startBackgroundTask(queryId, (write, signal) =>
+    const run = (write: SseWriter, signal: AbortSignal) =>
       runNamed(queryId, body.question, write, signal, async () => {
         if (body.searchMode === "deep_research") {
           await deepResearchExecute(queryId, body.question, body.filters, write, signal);
@@ -130,17 +129,18 @@ queriesRoute.post(
             scopeLibraryIds,
           );
         }
-      }),
-    );
+      });
 
-    // Return SSE as the first observer — send queryId so client knows what to reconnect to
+    // The task starts with this SSE response as its first observer (the first event sends the queryId
+    // the client reconnects to) and runs on independently of it. Its stream route replays what the run
+    // stores, so the task keeps no event buffer.
     let observerWrite: SseWriter | undefined;
     return createObserverSseResponse(
       c,
-      (write) => {
-        observerWrite = write;
-        write("status", { step: "init", detail: "Query started", queryId });
-        attachObserver(queryId, write);
+      (observer) => {
+        observerWrite = observer;
+        observer("status", { step: "init", detail: "Query started", queryId });
+        startBackgroundTask(queryId, run, { observer, buffer: false });
       },
       () => {
         if (observerWrite != null) detachObserver(queryId, observerWrite);
@@ -264,11 +264,11 @@ queriesRoute.get(
         if (snapshot === "1") {
           // Queue the complete state before live events, then attach without awaiting network I/O.
           void write("query_snapshot", replay);
-          if (running) attachObserver(queryId, write, 0, false);
+          if (running) attachObserver(queryId, write);
           else void write("done", {}); // Close the transport; the snapshot already contains terminal state.
         } else {
           for (const event of replay.events) await write(event.type, event.data);
-          if (running) attachObserver(queryId, write, 0, false);
+          if (running) attachObserver(queryId, write);
         }
       },
       () => {
@@ -323,7 +323,7 @@ queriesRoute.post(
     if (status.searchMode !== "deep_research") throw new BadRequestError("Only Deep Research runs can be resumed");
     if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
     preflightRun("deep_research", { listOnly: false });
-    startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal));
+    startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal), { buffer: false });
     return c.json({ queryId }, 202);
   },
 );
@@ -366,7 +366,7 @@ queriesRoute.post(
     clearQueryResults(queryId);
     const scopeLibraryIds = query.libraryScope === "all" ? listLibraries().map((library) => library.id) : undefined;
     // The question is unchanged, so a named run keeps its title; one from before titles is named now.
-    startBackgroundTask(queryId, (write, signal) => {
+    const regenerate = (write: SseWriter, signal: AbortSignal) => {
       const run = () =>
         executeQuery(
           queryId,
@@ -382,15 +382,15 @@ queriesRoute.post(
           scopeLibraryIds,
         );
       return query.title == null ? runNamed(queryId, query.question, write, signal, run) : run();
-    });
+    };
 
     let observerWrite: SseWriter | undefined;
     return createObserverSseResponse(
       c,
-      (write) => {
-        observerWrite = write;
-        write("status", { step: "init", detail: "Query started", queryId });
-        attachObserver(queryId, write);
+      (observer) => {
+        observerWrite = observer;
+        observer("status", { step: "init", detail: "Query started", queryId });
+        startBackgroundTask(queryId, regenerate, { observer, buffer: false });
       },
       () => {
         if (observerWrite != null) detachObserver(queryId, observerWrite);

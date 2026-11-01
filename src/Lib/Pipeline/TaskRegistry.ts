@@ -18,13 +18,20 @@ interface RunningTask {
   abortController: AbortController;
   observers: Set<SseWriter>;
   completed: boolean;
-  /** Monotonic event counter for replay tracking */
-  eventSeq: number;
+  /** Whether recentEvents is kept (TaskOptions.buffer). */
+  buffered: boolean;
+  /** Ring buffer of recent events, replayed to an observer that attaches later. */
+  recentEvents: Array<{ event: SseEventType; data: unknown }>;
+}
+
+export interface TaskOptions {
+  /** Attached before the task's first event: the response that starts the task. */
+  observer?: SseWriter;
   /**
-   * Ring buffer of recent events for fast replay on reconnect.
-   * Events older than the buffer are replayed from DB by the route handler.
+   * Keep recent events for observers that attach later (the default). A query run stores what it
+   * shows as it goes and its stream route replays that, so it keeps none.
    */
-  recentEvents: Array<{ seq: number; event: SseEventType; data: unknown }>;
+  buffer?: boolean;
 }
 
 const tasks = new Map<string, RunningTask>();
@@ -42,6 +49,7 @@ const COMPLETED_TTL_MS = 5 * 60 * 1000;
 export function startBackgroundTask(
   queryId: string,
   executor: (write: SseWriter, signal: AbortSignal) => Promise<void>,
+  options: TaskOptions = {},
 ): AbortSignal {
   const existing = tasks.get(queryId);
   if (existing != null && !existing.completed) {
@@ -53,9 +61,9 @@ export function startBackgroundTask(
   const task: RunningTask = {
     queryId,
     abortController: ac,
-    observers: new Set(),
+    observers: new Set(options.observer != null ? [options.observer] : []),
     completed: false,
-    eventSeq: 0,
+    buffered: options.buffer !== false,
     recentEvents: [],
   };
   tasks.set(queryId, task);
@@ -63,11 +71,12 @@ export function startBackgroundTask(
   // Broadcast writer: pushes to all connected observers + stores in ring buffer
   const write: SseWriter = (event, data) => {
     if (task.completed) return;
-    const seq = ++task.eventSeq;
-    task.recentEvents.push({ seq, event, data });
-    // Trim ring buffer
-    if (task.recentEvents.length > MAX_BUFFER * 2) {
-      task.recentEvents = task.recentEvents.slice(-MAX_BUFFER);
+    if (task.buffered) {
+      task.recentEvents.push({ event, data });
+      // Trim ring buffer
+      if (task.recentEvents.length > MAX_BUFFER * 2) {
+        task.recentEvents = task.recentEvents.slice(-MAX_BUFFER);
+      }
     }
     // Broadcast to all connected observers (disconnected ones silently fail)
     for (const observer of task.observers) {
@@ -109,29 +118,21 @@ export function startBackgroundTask(
 /**
  * Attach an SSE observer to a running task.
  *
- * Replays recent events from the in-memory ring buffer (events with seq > fromSeq),
- * then attaches for live events. The route handler is responsible for replaying
- * older state from the database before calling this.
- *
- * Pass replayBuffer=false when the caller already replayed authoritative state from the
- * database (e.g. the query reconnect route). Re-replaying the ring buffer there would
- * re-emit every buffered answer_delta tagged replay:true, and the frontend REPLACE-on-replay
- * reducer would collapse the answer to the last fragment.
+ * Replays the task's recent events from the in-memory ring buffer, then attaches for live events.
+ * A query run keeps no buffer (TaskOptions.buffer): its route replays the run's stored state before
+ * calling this, which re-replaying a buffer would repeat (every answer_delta tagged replay:true, which
+ * the frontend's REPLACE-on-replay reducer would collapse to the last fragment).
  *
  * @returns true if the task exists (running or recently completed), false if unknown.
  */
-export function attachObserver(queryId: string, write: SseWriter, fromSeq = 0, replayBuffer = true): boolean {
+export function attachObserver(queryId: string, write: SseWriter): boolean {
   const task = tasks.get(queryId);
   if (task == null) return false;
 
   // Replay buffered events the client missed
-  if (replayBuffer) {
-    for (const evt of task.recentEvents) {
-      if (evt.seq > fromSeq) {
-        const data = typeof evt.data === "object" && evt.data != null ? { ...evt.data, replay: true } : evt.data;
-        write(evt.event, data);
-      }
-    }
+  for (const evt of task.recentEvents) {
+    const data = typeof evt.data === "object" && evt.data != null ? { ...evt.data, replay: true } : evt.data;
+    write(evt.event, data);
   }
 
   if (task.completed) {
