@@ -1,11 +1,21 @@
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { DatabaseRecordView, readRecordSections } from "@/Components/DatabaseRecordView";
 import { SourceInspector, sourceFromEvidence, type SourceView } from "@/Components/SourceInspector";
 import type { DrawerState } from "@/Layout";
 import { isCitedRecord, type CitedEvidence, type ReportReferenceDetail } from "@/Lib/References";
 import { FdaLabelCards, FdaSafetyCards, readFdaLabelReferences, readFdaSafetyReferences } from "./DomainReferenceCards";
 import { TrialFacts, readTrialFacts } from "./TrialFacts";
+
+/**
+ * The drawer's title for a report reference, in the interface language for an FDA label
+ * ("WEGOVY · FDA 说明书"); its stored title (English, as exports cite it) otherwise.
+ */
+export function referenceDrawerTitle(reference: ReportReferenceDetail, t: TFunction): string {
+  if (reference.kind === "fda_label") return t("dr.fdaLabelTitle", { name: reference.label });
+  return reference.title.length > 0 ? reference.title : reference.label;
+}
 
 /** Open what a citation chip or an evidence card points at beside the page: a passage, or a record a follow-up cited. */
 export function useCitedDrawer(setDrawer: (drawer: DrawerState) => void): (item: CitedEvidence) => void {
@@ -14,7 +24,7 @@ export function useCitedDrawer(setDrawer: (drawer: DrawerState) => void): (item:
     (item: CitedEvidence) => {
       if (isCitedRecord(item)) {
         const { reference } = item;
-        const title = reference.title.length > 0 ? reference.title : reference.label;
+        const title = referenceDrawerTitle(reference, t);
         setDrawer({ open: true, title, content: <ReferenceInspector reference={reference} /> });
         return;
       }

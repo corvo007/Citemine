@@ -24,7 +24,7 @@ import type { FollowUpTurn } from "@/Pages/FollowUp/Turn";
 import { buildReportExport } from "./Export";
 import { readReportReferences, type CitedEvidence } from "@/Lib/References";
 import { readWritingFacts } from "./Shared";
-import { ReferenceInspector, useCitedDrawer } from "@/Components/ReferenceInspector";
+import { ReferenceInspector, referenceDrawerTitle, useCitedDrawer } from "@/Components/ReferenceInspector";
 import { NoteSourcePanel } from "./NoteSourcePanel";
 import { noteChips, readNoteSources } from "./NoteSources";
 import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
@@ -96,12 +96,12 @@ export function ReportView({
         if (reference == null) return;
         setDrawer({
           open: true,
-          title: reference.title.length > 0 ? reference.title : reference.label,
+          title: referenceDrawerTitle(reference, t),
           content: <ReferenceInspector reference={reference} />,
         });
       },
     }),
-    [referencesByNumber, setDrawer],
+    [referencesByNumber, setDrawer, t],
   );
   // The reference export sits in the report's own heading. It reads the follow-ups when clicked, so
   // the heading control stays the same while they stream: a new one would remount the whole report.
