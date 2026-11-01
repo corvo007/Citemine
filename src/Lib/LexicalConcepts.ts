@@ -42,6 +42,28 @@ export function localConceptGroups(plan: QueryPlan): ConceptGroups {
   );
 }
 
+/**
+ * Whether nothing but punctuation and spacing is left of `label` once every concept term is taken out of it.
+ * Compares as the client's concept marks do (frontend `Pages/Search/Concepts.ts`): case, width and
+ * compatibility forms, the kind of dash, invisible break hints and whitespace runs are ignored.
+ */
+export function onlyConceptTerms(label: string, groups: ConceptGroups): boolean {
+  const fold = (text: string) =>
+    text
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[‐-―−⸺⸻]/gu, "-")
+      .replace(/[­​-‍⁠﻿]/gu, "")
+      .replace(/\s+/gu, " ");
+  const terms = groups
+    .flat()
+    .map(fold)
+    .filter((term) => term.trim().length > 0)
+    .sort((a, b) => b.length - a.length);
+  const rest = terms.reduce((text, term) => text.split(term).join(" "), fold(label));
+  return !/[\p{L}\p{N}]/u.test(rest);
+}
+
 /** Strict → relaxed: groups are ordered by importance, so the trailing group is dropped first. */
 export function relaxationLadder(groups: ConceptGroups): ConceptGroups[] {
   return groups.map((_, i) => groups.slice(0, groups.length - i));

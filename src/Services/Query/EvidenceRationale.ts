@@ -1,13 +1,15 @@
 /**
  * Why each passage of a list-only search bears on the question (docs/plans/2026-10-31-list-only-quick-search.md).
  * Layer 1 is the planner's retrieval concepts, matched in the client. Layer 2: the question's aspects
- * come from one call beside retrieval; then the top passages go to the model five at a time, all
- * batches at once, and each passage keeps the span the model picked only when the passage holds it.
+ * (the information it asks for, not the concepts again: docs/research/2026-11-01-evidence-aspect-decomposition.md)
+ * come from one call once the plan is known, beside retrieval; then the top passages go to the model five
+ * at a time, all batches at once, and each passage keeps the span the model picked only when the passage holds it.
  */
 
 import { jsonrepair } from "jsonrepair";
 import { z } from "zod";
 import { ProviderError } from "@/Lib/ApiError";
+import { onlyConceptTerms } from "@/Lib/LexicalConcepts";
 import { log } from "@/Lib/Logger";
 import { locateQuote, tableRowsAt, withinTitle } from "@/Lib/QuoteLocator";
 import { withRetry } from "@/Lib/Retry";
@@ -32,7 +34,13 @@ const BATCH_SIZE = 5;
 const MAX_ASPECTS = 4;
 const CALL_TIMEOUT_MS = 60_000;
 
-const ASPECTS_SYSTEM = `List the aspects of the research question that a source passage could address: 2 to 4 short labels, in the question's language, each naming one thing the question asks about.
+const ASPECTS_SYSTEM = `A researcher scans passages retrieved for a research question; each passage will be tagged with the parts of the question it answers.
+List what the question asks to find out. Each label names one piece of information a passage would have to state for part of the question to be answered: a quantity, outcome, property, effect, comparison or judgement, such as "elimination half-life", "AUC ratio of drug A", "which is safer in renal impairment".
+- The question's search terms are given with it, and every passage is already checked for them; a label says what the question asks about them.
+- When the question asks the same thing about several items separately, give one label per item and name the item in it; a requested comparison or choice between them is a label of its own.
+- When the question has independent parts, each part gets its own labels.
+- One label when the question asks for one thing, at most 4 in all, and an empty list when you cannot tell what it asks for.
+- Labels are short noun phrases in the question's language, a few words each. What every label would share, such as the trial, time point or setting, stays out of them: the question already says it.
 Reply with JSON only, in this shape: {"aspects":["label"]}`;
 
 const EXPLAIN_SYSTEM = `You annotate source passages for a researcher who scans a list of evidence.
@@ -113,21 +121,31 @@ async function callForJson<T>(
 }
 
 /**
- * Starts splitting the question into aspects and saves them when they arrive. Never rejects: without
- * aspects the passages are still explained, only without aspect labels.
+ * Starts splitting the question into aspects and saves them when they arrive. A label that only names
+ * concepts is dropped: every passage is already checked for those. Never rejects: without aspects the
+ * passages are still explained, only without aspect labels.
  */
-export function startQuestionAspects(
+function startQuestionAspects(
   queryId: string,
   question: string,
+  concepts: EvidenceConcepts,
   config: LlmProvider,
   write: SseWriter,
   signal: AbortSignal | undefined,
   onUsage: (usage: TokenUsage) => void,
 ): Promise<string[]> {
-  return callForJson(aspectsReplySchema, ASPECTS_SYSTEM, question, config, "question aspects", signal, onUsage)
+  const user =
+    concepts.length > 0
+      ? `Question: ${question}\nSearch terms: ${concepts.map((group) => group.join(" / ")).join("; ")}`
+      : `Question: ${question}`;
+  return callForJson(aspectsReplySchema, ASPECTS_SYSTEM, user, config, "question aspects", signal, onUsage)
     .then((reply) => {
-      const labels = reply.aspects.map((label) => label.trim());
-      const aspects = [...new Set(labels.filter((label) => label.length > 0))].slice(0, MAX_ASPECTS);
+      const labels = reply.aspects.map((label) => label.trim()).filter((label) => label.length > 0);
+      const named = labels.filter((label) => !onlyConceptTerms(label, concepts));
+      if (named.length < labels.length) {
+        log.debug({ module: "EvidenceRationale" }, `Dropped aspects that only name concepts: ${labels.join(" | ")}`);
+      }
+      const aspects = [...new Set(named)].slice(0, MAX_ASPECTS);
       setQueryAspects(queryId, aspects);
       void write("evidence_aspects", { aspects });
       return aspects;
@@ -243,7 +261,7 @@ export async function explainEvidence(input: {
   return outcome;
 }
 
-/** A list-only run's explanations: started before retrieval, fed the plan, run once its passages are saved. */
+/** A list-only run's explanations: created before retrieval, fed the plan's concepts, run once its passages are saved. */
 export interface RunRationale {
   /** Saves and sends the retrieval concepts the client matches in each passage. */
   useConcepts(concepts: EvidenceConcepts): void;
@@ -287,16 +305,20 @@ export function startRunRationale(input: {
     tokens.output += usage.outputTokens;
   };
   const config = canExplain(input.config) ? input.config : null;
-  const aspects =
+  // Asked once the plan's concepts are known, so the aspects can leave them out; done long before the passages are.
+  let aspects: Promise<string[]> | null = null;
+  const askAspects = (concepts: EvidenceConcepts) =>
     config != null
-      ? startQuestionAspects(input.queryId, input.question, config, input.write, input.signal, countTokens)
+      ? startQuestionAspects(input.queryId, input.question, concepts, config, input.write, input.signal, countTokens)
       : null;
   return {
     useConcepts(concepts) {
       setQueryConcepts(input.queryId, concepts);
       void input.write("evidence_concepts", { concepts });
+      aspects ??= askAspects(concepts);
     },
     async explain(pipeline, passageCount) {
+      aspects ??= askAspects([]);
       if (config == null || aspects == null) {
         notify(pipeline, input.queryId, input.write, {
           code: "evidence_rationale_unavailable",
