@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
-import { eq, gt, and, desc, inArray, max, ne, or, sql } from "drizzle-orm";
+import { eq, gt, gte, and, desc, inArray, max, ne, or, sql } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "./AgentLoop";
@@ -150,6 +150,34 @@ export function getLastDrEvent(
     .orderBy(desc(drEvents.seq))
     .limit(1)
     .get();
+}
+
+/**
+ * Seconds from the start of the run's last stretch (its first event, or its latest resume) to its
+ * latest event: the work of a stretch that its process did not live to add to the run's duration.
+ */
+export function lastStretchSeconds(queryId: string): number {
+  const resumedAt = db
+    .select({ seq: max(drEvents.seq) })
+    .from(drEvents)
+    .where(
+      and(
+        eq(drEvents.queryId, queryId),
+        eq(drEvents.eventType, "dr_progress"),
+        sql`json_extract(${drEvents.data}, '$.phase') = 'resumed'`,
+      ),
+    )
+    .get()?.seq;
+  const row = db
+    .select({
+      seconds: sql<
+        number | null
+      >`(julianday(max(${drEvents.createdAt})) - julianday(min(${drEvents.createdAt}))) * 86400`,
+    })
+    .from(drEvents)
+    .where(and(eq(drEvents.queryId, queryId), gte(drEvents.seq, resumedAt ?? 0)))
+    .get();
+  return row?.seconds ?? 0;
 }
 
 /**

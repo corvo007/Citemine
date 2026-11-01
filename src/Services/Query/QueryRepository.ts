@@ -17,6 +17,7 @@ import { and, eq, desc, asc, getTableColumns, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
+import { lastStretchSeconds } from "@/Services/Query/DeepResearch/DrEventRepository";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -292,8 +293,16 @@ const DEFAULT_STALE_MINUTES = 10;
 /**
  * Mark all active queries as cancelled. Called once at startup —
  * any query still in queued/searching/answering after a restart is orphaned.
+ * A Deep Research run's cut-off stretch still counts in its duration, as a cancelled one's does:
+ * the process that ran it stopped (or was killed) before it could add it.
  */
 export function cleanupOrphanQueriesOnStartup(): number {
+  const orphanedResearch = db
+    .select({ id: queries.id })
+    .from(queries)
+    .where(and(inArray(queries.status, ACTIVE_STATUSES), eq(queries.searchMode, "deep_research")))
+    .all();
+  for (const { id } of orphanedResearch) addQueryDuration(id, lastStretchSeconds(id));
   const result = db
     .update(queries)
     .set({ status: "cancelled", errorMessage: "Server restarted", completedAt: new Date().toISOString() })
