@@ -41,6 +41,7 @@
 | [DR 报告出图：Mermaid / 结构化图说明 / SVG](./2026-10-25-dr-figures-mermaid-evaluation.md) | 人类综述的图分概念结构图与生物化学示意，前者是 DR 的地图价值所在。LLM 写 Mermaid 的两个 benchmark（能渲染≠正确，执行反馈修复消除大部分差距）；Node 端 `mermaid.parse` 实测；竞品无一做可溯源概念图。三路线矩阵，建议 Phase 1 Mermaid 三图型 + 验证纠错 + 图注引用，Phase 2 视结果转自绘。 | 2026-10-25 |
 | [DR Cache 第 8 轮：trace 逐步归因](./2026-10-24-dr-cache-round-8.md) | E2E 命中率 92–94% 已是结构上限，问题是未命中单价 10 倍。trace 归因出四个结构性来源：共享上下文放在私有任务后、并行 agent 同毫秒起跑、评估者新台账插在旧报告前、同一 agent 内证据块反复全文重发。四项已修，待下次 E2E trace 验证；顺带验证第 7 轮写作者重排。 | 2026-10-24 |
 | [DR 引用广度：历史回溯、当前瓶颈与增强方案](./2026-10-24-dr-citation-breadth-review.md) | 14 次运行数据：库 ≥138 篇时引用停在 66–84，瓶颈已从研究阶段挪到写作侧（每位点 1.16 篇引文对 Hou 2.25，topK 5 无每篇上限，写作者看不到库清单）。外部：引文扩展召回 <20% → >80%、人类引用列表一半不相关、Undermind 发现率停止规则。三个杠杆 A 并引 / B 每节清单 / C 共引扩展，待决定。 | 2026-10-24 |
+| [证据「为什么相关」的问题拆解：检索词、检索概念与方面](./2026-11-01-evidence-aspect-decomposition.md) | 方面复述实体（「BPA」83/83）的根因是没定义、看不到概念。方法学（Cochrane 检索概念 / 纳入标准 / 提取项三分、TREC nugget、分级不稳定）、开源（Asta 条件 prompt 明列实体名为失败、ScholarQA 维度与对比表）、商业（Elicit 筛选条件、Google Scholar Labs 实测、Undermind、Consensus）。冻结证据实验：改为「信息需求」+ 给出概念后复述 0/72（现行 39/72），乱码题返回空；单一需求题需显示规则兜底。另记剂量成组、列举截到 4 个。待用户决定。 | 2026-11-01 |
 | [Asta 搜索流程与 Insights：定位差异与选择性借鉴](./2026-10-21-asta-search-insights-positioning.md) | Safari BNCT 页面与固定源码核查：条件提取、引用扩展、逐篇相关性依据和结果分类。保留 CiteMine 跨源证据检索定位，明确预建语料差异与接入条件；仅调研归档，未立项或实施。 | 2026-10-21 |
 | [AMiner 竞品分析](./2026-03-24-aminer-competitive-analysis.md) | 智谱旗下 AMiner，1.3亿论文库 + GLM-4.6，"沉思"与 Phase 8 直接竞争，溯源树引用可视化有创意，安全极差（D级） | 2026-03-24 |
 | [Noah AI 竞品深度分析](./2026-03-30-noah-ai-competitive-analysis.md) | 生物医药 AI 平台，Search 模式（PubMed 单源 3分钟）+ Agent 模式（多源 14 步 45 分钟）。专有药物管线 DB 是护城河。Plan-Sequence 参数化设计 + Self-Reflection fallback 值得借鉴。CiteMine 在全文段落级检索和证据溯源上有代际优势。 | 2026-03-30 |
@@ -290,6 +291,7 @@
 | Undermind | 竞品矩阵（待深研） | 头号竞品，付费全文 |
 | Elicit | 竞品矩阵（待深研） | Synthesis 聚类功能 |
 | Consensus | 竞品矩阵（待深研） | Consensus Meter 共识度量 |
+| Google Scholar Labs | [方面拆解调研](./2026-11-01-evidence-aspect-decomposition.md) §4.3 | 每篇两条「标签: 一句话」，标签是信息需求但措辞每篇不同、无原文摘句；双主题题丢掉一个主题 |
 | 秘塔AI | 竞品矩阵（待深研） | 中文学术搜索标杆 |
 | ChatGPT Deep Research | 竞品矩阵 | 通用 DR 标杆，速度最慢 |
 | Gemini Deep Research | 竞品矩阵 | 速度/质量平衡好 |
