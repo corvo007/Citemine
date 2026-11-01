@@ -1,6 +1,6 @@
 # 证据「为什么相关」的问题拆解：检索词、检索概念与方面
 
-> 日期：2026-11-01。类型：方向性调研（research-driven-design）。状态：调研与对比实验完成，**建议待用户讨论决定**，未改产品代码。
+> 日期：2026-11-01。类型：方向性调研（research-driven-design）。状态：用户 11-01 采纳 §7 的 1–3、同意 4 暂缓；已实现并验证，实施中的三处修正与结果见 §10。
 > 起因：用户 11-01 看 `docs/reports/2026-10-31-evidence-rationale-experiment.md` 发现 1 时指出问题拆解仍有问题，要求参考其他开源与商业项目（可用浏览器实地看），对检索词、概念和用于标记相关的方面提出改进。
 > 前置：`docs/plans/2026-10-31-list-only-quick-search.md` §3（已实现的两层相关性说明）；`docs/research/2026-10-21-query-understanding-best-practices.md`（检索式实践，本文不重复）；`docs/research/2026-10-21-asta-search-insights-positioning.md`（Asta 定位，本文只补条件生成与判断的代码细节）。
 > 复现：`CITEMINE_DATA_DIR=<数据目录> npx tsx scripts/experiment-question-aspects.ts --out <report.json> --top 30 --samples 3 <queryId>...`（本文用的 12 个运行 ID 见 §3）。
@@ -168,6 +168,8 @@
 3. 检索概念的限定词与列举上限（6.2-1、6.2-2）：建议采纳，需跑规划评估脚本。
 4. 第 1 层显示命中备选（6.2-3）、双主题结构（6.2-4）：建议暂缓。
 
+**用户决定（11-01）：** 「第 1、2 条采纳，第 4 条同意暂缓，开始」，即 1–3 实施、4 暂缓。
+
 ## 8. 证据台账
 
 | 主张 | 来源与类型 | 访问 | 实际支持 | 反证 | 适用性 | 质量 | 重查条件 |
@@ -187,3 +189,21 @@
 - **开源**：allenai/asta-paper-finder `6eb5138`；allenai/ai2-scholarqa-lib `19e6827`；langchain-ai/open_deep_research `1b7d2e8`；Future-House/paper-qa `c692d0d`；bytedance/pasa `2aaa6a9`；stanford-oval/storm `fb951af`；assafelovic/gpt-researcher `3582a68`。
 - **商业**：Elicit 帮助文档与公开样例报告；Google Scholar Labs（实测 3 题 + 官方博文 + Aaron Tay 评测）；Undermind 公开样例报告与 JCHLA 评测；Consensus 帮助文档。
 - **本项目**：`scripts/experiment-question-aspects.ts`；`docs/reports/2026-10-31-evidence-rationale-experiment.md`；`docs/plans/2026-10-31-list-only-quick-search.md`。
+
+## 10. 实施与验证（11-01）
+
+提交（按主题）：`feat(list-only): question aspects name the information asked for…`（方面定义与生成位置）、`feat(list-only): an aspect nearly every passage gives…`（显示规则）、`fix(planner): doses and time points stay out of concept groups…`（检索概念）、`fix(list-only): "unrelated" means about something else…`（标注边界与方面 prompt 修订）。
+
+**按建议实施的：** 方面改为信息需求，在规划之后单独调用并带上概念组；`Lib/LexicalConcepts.onlyConceptTerms` 去掉只复述概念的标签（折叠方式与前端第 1 层一致：NFKC、大小写、各种连字符、软连字符与零宽字符）；≥90% 覆盖的方面只在顶部显示一次、卡片标「未给出：X」（`frontend/src/Pages/Search/Aspects.ts`）；剂量、时间点、试验臂不进概念组；`Types/Query.ts` 的 `MAX_CONCEPT_ALTERNATIVES = 8` 统一 prompt、schema、规划器与 `LexicalConcepts` 的上限（每组 8 个词加翻译后本地 FTS 中位 8.0 ms，4 个时 6.7 ms）。
+
+**规划评估**（`scripts/evaluate-query-planning.ts`，16 题 × 3 次，新增剂量限定与列举适应症两道开发题；prompt 示例取自评估题之外的领域）：85.9% → 95.5%（156 项检查），两道新题 3/3，除列举那题外没有组超过 4 个词，中位耗时仍为 2.8 s。结果在 `docs/reports/assets/2026-10-21-query-planning/aspects-{baseline,after}.json`。
+
+**实施中的三处修正**（真实运行暴露，§5 的冻结实验没有覆盖到）：
+
+1. **「部分 / 无关」的界线。** 方面变成信息需求后，标注 prompt 里一句「partial when it gives related context」不够用，未回答方面的段落大量落到「无关」（BPA 剂量题 48/100，包括一篇大鼠 BPA 剂量与输注时间研究），而界面把「无关」弱化成「可能无关」。改为：「部分」= 不回答任何方面但给出相关信息（同一指标在别的人群 / 模型 / 情境，背后的条件与原因）；「无关」= 讲别的或只是顺带提到。同一批冻结证据上四题的无关数 48 / 38 / 37 / 31 → 24 / 19 / 23 / 19。
+2. **无关条目的回复形状。** 改长的 prompt 让模型偶尔在无关条目写出 `"quote":"",""`，jsonrepair 修不了（约 1/14 批次，靠重试恢复，单题耗时翻倍）。无关条目改为只回 `n` 与 `relevance`，用同一 prompt 直接重放 60 批为 0 次解析失败（教训 #73 的重放方法）。
+3. **标签语言与边缘情况。** 英文为主的检索词会把中文题的标签带成英文（30 次中文题采样中 4 次），只在 system prompt 强调不够；改由代码用 `Lib/LanguageDetect` 按问题文字判断，在用户消息末尾写「Label language: Chinese」。「对象开头」的规则被乱码题过度套用（「ytterbium: quantity」），在规则首条加「问不出东西就返回空」后 6/6 为空。另加「主题 / 范围不做标签」与「同组备选不逐项拆」。
+
+**最终采样**（12 题 × 3 次）：没有复述概念，标签语言全部正确，乱码题为空。**已知局限**：宽泛的多适应症综述题约 1/7 次仍按适应症拆方面（prompt 迭代两版后按教训 #70 停止）；按对象逐项的英文标签偏长；单方面题在完整列表上的覆盖率为 57–85%，90% 显示规则在这几次真实运行中都没触发，是兜底而非常态。
+
+**端到端**（worktree 守护进程 + 克隆数据，CLI 与 Chrome 浏览器）：数字见 `docs/plans/2026-10-31-list-only-quick-search.md` §3「11-01 方面改版后的真实运行」。
