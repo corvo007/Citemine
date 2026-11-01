@@ -10,9 +10,12 @@ const LIBRARY_ID_MSG = "Library ID must start with a letter and contain only low
 
 // --- Library entity ---
 
+/** A library's name as the user types it: trimmed, and not blank once trimmed. */
+export const libraryNameSchema = z.string().trim().min(1);
+
 export const librarySchema = z.object({
   id: z.string().regex(LIBRARY_ID_REGEX, LIBRARY_ID_MSG),
-  displayName: z.string().min(1),
+  displayName: libraryNameSchema,
   description: z.string().optional(),
 });
 export type Library = z.infer<typeof librarySchema>;
@@ -41,11 +44,11 @@ export const libraryActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }),
   z.object({
     action: z.literal("create"),
-    displayName: z.string().min(1),
+    displayName: libraryNameSchema,
     description: z.string().optional(),
   }),
   z.object({ action: z.literal("delete"), id: z.string() }),
-  z.object({ action: z.literal("rename"), id: z.string(), displayName: z.string().min(1) }),
+  z.object({ action: z.literal("rename"), id: z.string(), displayName: libraryNameSchema }),
 ]);
 export type LibraryAction = z.infer<typeof libraryActionSchema>;
 

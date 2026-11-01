@@ -15,6 +15,7 @@ import { z } from "zod";
 import { ensureDaemon, daemonFetch, daemonListPapersPage, DaemonError } from "@/Lib/DaemonClient";
 import { CITEMINE_VERSION } from "@/Lib/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
+import { libraryNameSchema } from "@/Types/Library";
 
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
 import { formatTrialList, formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
@@ -509,7 +510,7 @@ server.tool(
   "create_library",
   "Create a new paper library and return its ID (a generated lib-… string, not derived from the name). Pass that ID as libraryId to ingest_papers, add_to_library and the other tools that write to a library.",
   {
-    displayName: z.string().min(1).describe("Display name"),
+    displayName: libraryNameSchema.describe("Display name"),
     description: z.string().optional().describe("Optional description"),
   },
   async ({ displayName, description }, extra) => {

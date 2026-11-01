@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
-import { libraryTargetSchema } from "@/Types/Library";
+import { libraryNameSchema, libraryTargetSchema } from "@/Types/Library";
 
 // ── MCP Tool Input Schemas ─────────────────────────────────
 // Used by both MCP.ts (server.tool) and Routes (zValidator).
@@ -70,7 +70,7 @@ export const mcpReadPaperSchema = z
 // ── Library Management ──
 
 export const mcpCreateLibrarySchema = z.object({
-  displayName: z.string().min(1),
+  displayName: libraryNameSchema,
   description: z.string().optional(),
 });
 
