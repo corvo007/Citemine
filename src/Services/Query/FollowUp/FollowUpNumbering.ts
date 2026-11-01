@@ -1,5 +1,10 @@
 import { ShortTagRegistry } from "@/Lib/ShortTags";
-import { canonicalCitationRegex, dropUnmappedCitations, remapShortCitations } from "@/Lib/CitationRepair";
+import {
+  canonicalCitationRegex,
+  dropUnmappedCitations,
+  normalizeCitationBrackets,
+  remapShortCitations,
+} from "@/Lib/CitationRepair";
 
 /**
  * A follow-up thread's numbering: one number per source on the reader's page. Quick-search evidence
@@ -68,7 +73,8 @@ export class ThreadNumbering {
       if (contextId != null) tagToContextId.set(tag, contextId);
     }
     const known = new Set([...this.tagByContextId.keys(), ...found]);
-    const answer = dropUnmappedCitations(remapShortCitations(raw, tagToContextId), known);
+    const cited = normalizeCitationBrackets(raw, { numbered: true });
+    const answer = dropUnmappedCitations(remapShortCitations(cited, tagToContextId), known);
     return answer.replace(canonicalCitationRegex(), (whole, id: string) => {
       const refNum = this.reportNumberById.get(id);
       return refNum != null ? `[${refNum}]` : whole;

@@ -20,9 +20,23 @@ export function extractCanonicalCitationIds(text: string): string[] {
   return [...text.matchAll(canonicalCitationRegex())].map((match) => match[1] ?? "").filter((id) => id.length > 0);
 }
 
-/** Replace per-answer short tags like `[E7]` with their canonical evidence id. */
+// Chinese prose often brackets a citation in full width: ［E2］, ［ctx-…］, ［2］.
+const bracketed = (token: string) => new RegExp(`[［\\[](${token})[］\\]]`, "gu");
+const TAG_CITATION = bracketed(`${CANONICAL_CITATION_ID_SOURCE}|E\\d+`);
+const TAG_OR_NUMBERED_CITATION = bracketed(`${CANONICAL_CITATION_ID_SOURCE}|E\\d+|\\d+`);
+
+/**
+ * Full-width bracketed citations as the ASCII-bracketed ones every pipeline reads. A bare number is a
+ * citation only where the model cites by number (`numbered`: a Deep Research thread cites the
+ * report's own [n]); elsewhere ［3］ stays text.
+ */
+export function normalizeCitationBrackets(text: string, options: { numbered?: boolean } = {}): string {
+  return text.replace(options.numbered === true ? TAG_OR_NUMBERED_CITATION : TAG_CITATION, "[$1]");
+}
+
+/** Replace per-answer short tags like `[E7]` with their canonical evidence id, full-width ones too. */
 export function remapShortCitations(text: string, shortToCanonical: Map<string, string>): string {
-  return text.replace(/\[(E\d+)\]/g, (whole, short: string) => {
+  return normalizeCitationBrackets(text).replace(/\[(E\d+)\]/g, (whole, short: string) => {
     const canonical = shortToCanonical.get(short);
     return canonical !== undefined ? `[${canonical}]` : whole;
   });
