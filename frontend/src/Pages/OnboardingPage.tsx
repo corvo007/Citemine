@@ -9,7 +9,7 @@ import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { clearDemoMode, setDemoMode } from "@/Lib/Demo";
 import { buildSiliconFlowConfig, SILICONFLOW_HOST } from "@/Features/Onboarding/SiliconFlow";
-import { isSettingsConfigured, useSettingsStore } from "@/Stores/SettingsStore";
+import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
 import type { LlmProviderConfig, LlmRoleAssignments, SettingsResponse } from "@/Lib/Api/Types";
 
 type Mode = "choice" | "siliconflow" | "custom" | "done";
@@ -38,7 +38,7 @@ export function OnboardingPage() {
   }, [load, loading, settings]);
 
   useEffect(() => {
-    if (settings != null && isSettingsConfigured(settings)) navigate("/search", { replace: true });
+    if (settings != null && !needsOnboarding(settings)) navigate("/search", { replace: true });
   }, [navigate, settings]);
 
   const applySiliconFlow = async () => {

@@ -11,7 +11,7 @@ import { SettingsPage } from "./Pages/SettingsPage";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import { Button } from "@/Components/Ui";
 import { clearDemoMode, useDemoMode } from "@/Lib/Demo";
-import { isSettingsConfigured, useSettingsStore } from "@/Stores/SettingsStore";
+import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
 import { apiUrl } from "@/Lib/Api/Base";
 
 export default function App() {
@@ -85,7 +85,7 @@ function RequireConfigured({ children }: { children: ReactNode }) {
   const { settings, loading, error, load } = useSettingsStore();
   const demo = useDemoMode();
   const { t } = useTranslation();
-  const configured = isSettingsConfigured(settings);
+  const fresh = settings == null || needsOnboarding(settings);
 
   // Loads once; after a failure it waits for "Retry" rather than asking again in a loop.
   useEffect(() => {
@@ -93,10 +93,10 @@ function RequireConfigured({ children }: { children: ReactNode }) {
   }, [error, load, loading, settings]);
 
   useEffect(() => {
-    if (configured && demo) clearDemoMode();
-  }, [configured, demo]);
+    if (!fresh && demo) clearDemoMode();
+  }, [fresh, demo]);
 
-  if (demo && !configured) return <>{children}</>;
+  if (demo && fresh) return <>{children}</>;
   if (settings == null && error != null) {
     return (
       <ErrorNotice className="m-6 max-w-2xl" title={t("errors.settingsTitle")} message={error}>
@@ -107,6 +107,6 @@ function RequireConfigured({ children }: { children: ReactNode }) {
     );
   }
   if (settings == null) return <div className="p-6 text-sm text-muted">{t("common.loadingConfig")}</div>;
-  if (!configured) return <Navigate to="/onboarding" replace />;
+  if (fresh) return <Navigate to="/onboarding" replace />;
   return <>{children}</>;
 }
