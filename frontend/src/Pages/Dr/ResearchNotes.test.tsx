@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -101,6 +101,18 @@ describe("research notes rendering", () => {
     expect(screen.getAllByTestId("note-markdown").length).toBeLessThan(props.notes.length);
     expect(screen.queryByRole("heading", { name: "Question 40" })).not.toBeInTheDocument();
     expect(rendered).toHaveBeenCalledWith(props.notes[0]?.text);
+  });
+
+  it("renders a collapsed long note's opening and the whole note once opened", async () => {
+    const props = fixture(1);
+    const opening = `Opening. ${"First paragraph sentence. ".repeat(70)}`;
+    const long = `${opening}\n\nSecond paragraph.\n\n\`\`\`\ncode\n\n\`\`\`\n\nLast paragraph.`;
+    const note = props.notes[0];
+    if (note == null) throw new Error("no note");
+    render(view({ ...props, notes: [{ ...note, text: long }] }));
+    await waitFor(() => expect(rendered).toHaveBeenLastCalledWith(opening));
+    fireEvent.click(screen.getByRole("button", { name: /展开全文|Show all/ }));
+    await waitFor(() => expect(rendered).toHaveBeenLastCalledWith(long));
   });
 
   it("prepares notes beyond the visible viewport without mounting the entire notebook", async () => {

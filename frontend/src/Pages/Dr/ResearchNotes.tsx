@@ -120,9 +120,16 @@ export function ResearchNotesView({
   );
 }
 
+/**
+ * A fling shows previews: a Markdown card costs more to mount than a fast scroll leaves the main
+ * thread, and the browser's asynchronous scrolling then shows space nothing was drawn in yet.
+ * Virtuoso's velocity is pixels per 100 ms sample; these thresholds are pixels per second.
+ */
+const PREVIEW_FROM_PX_S = 1500;
+const PREVIEW_UNTIL_PX_S = 300;
 const NOTE_SCROLL_SEEK = {
-  enter: (velocity: number) => Math.abs(velocity) > 1200,
-  exit: (velocity: number) => Math.abs(velocity) < 120,
+  enter: (velocity: number) => Math.abs(velocity) * 10 > PREVIEW_FROM_PX_S,
+  exit: (velocity: number) => Math.abs(velocity) * 10 < PREVIEW_UNTIL_PX_S,
 };
 const NOTE_COMPONENTS = { Header: NotesIntro, ScrollSeekPlaceholder: NoteScrollPreview };
 
