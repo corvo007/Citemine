@@ -16,7 +16,7 @@ import {
 import { and, eq, desc, asc, getTableColumns, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
-import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -402,7 +402,7 @@ export function getQueryWithContexts(queryId: string) {
           .all()
       : [];
   const workById = new Map(workRows.map((w) => [w.id, w]));
-  const papers = batchGetPaperMetadata(workIds);
+  const papers = batchGetPaperSummaries(workIds);
 
   const mediaRows = db
     .select({

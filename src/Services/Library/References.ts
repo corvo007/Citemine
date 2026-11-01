@@ -8,7 +8,8 @@ import { getCrossRefReferences } from "@/Providers/Search/CrossRef";
 import { getOpenCitationsCitations } from "@/Providers/Search/OpenCitations";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { getSettings } from "@/Services/Settings";
-import { batchGetPaperMetadata, getWorkS2Id, getCachedReferences, cacheReferences } from "./PaperRepository";
+import { batchGetPaperMetadata, getWorkS2Id } from "./PaperRepository";
+import { getCachedReferences, cacheReferences } from "./ReferenceRepository";
 
 /** Live forward lookup; never read or write the outgoing-reference cache. */
 export async function getPaperCitations(

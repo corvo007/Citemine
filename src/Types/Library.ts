@@ -116,6 +116,10 @@ export const paperMetadataSchema = z.object({
 });
 export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
 
+/** A paper's metadata without its abstract, for lists that show a citation line or a badge. */
+export const paperSummarySchema = paperMetadataSchema.omit({ abstract: true });
+export type PaperSummary = z.infer<typeof paperSummarySchema>;
+
 /** Largest page GET /api/papers serves. */
 export const PAPER_LIST_MAX_LIMIT = 200;
 

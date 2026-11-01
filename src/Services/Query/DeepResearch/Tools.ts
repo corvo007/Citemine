@@ -23,7 +23,7 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview, LibraryScope } from
 import { jsonrepair } from "jsonrepair";
 import {
   getPaperMetadata,
-  batchGetPaperMetadata,
+  batchGetPaperSummaries,
   getCorpusOverview as repoGetCorpusOverview,
   removePaperFromLibrary,
   readPaperChunks,
@@ -954,7 +954,7 @@ function executeReadPaper(params: z.infer<typeof readPaperParamsSchema>, _ctx: T
   const rows = readPaperChunks(params.paperIds, params.topK, params.startChunk, params.endChunk);
 
   const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
-  const metaMap = batchGetPaperMetadata(workIds);
+  const metaMap = batchGetPaperSummaries(workIds);
 
   return rows.map((r) => {
     const meta = r.workId != null ? metaMap.get(r.workId) : undefined;

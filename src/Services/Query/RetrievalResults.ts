@@ -1,5 +1,5 @@
 import { ConflictError } from "@/Lib/ApiError";
-import { batchGetPaperMetadata, batchGetReadingLocations } from "@/Services/Library/PaperRepository";
+import { batchGetPaperSummaries, batchGetReadingLocations } from "@/Services/Library/PaperRepository";
 import type { CandidateEvidence } from "@/Types/Query";
 import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
 
@@ -11,7 +11,7 @@ export function buildRetrieveResults(candidates: CandidateEvidence[], signal?: A
     candidates.map((candidate) => ({ viewId: candidate.viewId, workId: candidate.workId })),
     signal,
   );
-  const metadata = batchGetPaperMetadata(workIds);
+  const metadata = batchGetPaperSummaries(workIds);
   return candidates.map((candidate) => {
     signal?.throwIfAborted();
     const location = locations.get(candidate.viewId);

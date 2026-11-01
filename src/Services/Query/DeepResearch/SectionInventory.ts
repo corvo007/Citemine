@@ -1,5 +1,5 @@
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
-import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import type { OutlineSection } from "@/Types/DeepResearch";
 import type { QueryPlan } from "@/Types/Query";
 import type { LibraryScope } from "@/Types/Library";
@@ -41,7 +41,7 @@ export async function buildSectionPaperInventory(
   }
   if (paperIds.length === 0) return "";
 
-  const metadata = batchGetPaperMetadata(paperIds);
+  const metadata = batchGetPaperSummaries(paperIds);
   const lines = paperIds.flatMap((paperId) => {
     const paper = metadata.get(paperId);
     if (paper == null) return [];

@@ -5,7 +5,7 @@ import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { log } from "@/Lib/Logger";
 import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import { getSettings } from "@/Services/Settings";
-import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
@@ -200,7 +200,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
       const contextId = item.kind === "paper_chunk" ? ctxId(key) : item.canonicalId;
       return found.has(contextId) ? [] : [{ key, item, contextId }];
     });
-    const papers = batchGetPaperMetadata([
+    const papers = batchGetPaperSummaries([
       ...new Set(fresh.flatMap(({ item }) => (item.kind === "paper_chunk" ? [item.result.paperId] : []))),
     ]);
     for (const { key, item, contextId } of fresh) {

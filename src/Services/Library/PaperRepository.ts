@@ -1,22 +1,12 @@
 import { z } from "zod";
 import { db } from "@/DB/Client";
-import { generateId } from "@/Lib/IdGenerator";
-import {
-  works,
-  evidenceObjects,
-  retrievalViews,
-  journalQualityCache,
-  paperReferences,
-  libraryWorks,
-} from "@/DB/Schema";
+import { works, evidenceObjects, retrievalViews, journalQualityCache, libraryWorks } from "@/DB/Schema";
 import { eq, and, inArray, asc, count, sql, or, isNull, countDistinct, gte, lte } from "drizzle-orm";
 import {
-  cachedReferenceSchema,
   type PaperMetadata,
+  type PaperSummary,
   type CorpusOverview,
   type FullTextReadRow,
-  type CachedReference,
-  type CacheReferenceInput,
   type LibraryScope,
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
@@ -55,7 +45,7 @@ function libraryIdsByWork(workIds: string[]): Map<string, string[]> {
 
 // ── Shared column selection + row→PaperMetadata mapper ──────
 
-const paperColumns = {
+const summaryColumns = {
   id: works.id,
   title: works.title,
   journal: works.journal,
@@ -65,7 +55,6 @@ const paperColumns = {
   impactFactor: works.impactFactor,
   sciQuartile: works.sciQuartile,
   citationCount: works.citationCount,
-  abstract: works.abstract,
   authors: works.authors,
   embeddingStatus: works.embeddingStatus,
   isRetracted: works.isRetracted,
@@ -76,8 +65,10 @@ const paperColumns = {
   issue: works.issue,
   pages: works.pages,
 } as const;
+const paperColumns = { ...summaryColumns, abstract: works.abstract } as const;
 
 type WorkRow = typeof works.$inferSelect;
+type SummaryRow = Pick<WorkRow, keyof typeof summaryColumns>;
 type PaperRow = Pick<WorkRow, keyof typeof paperColumns>;
 
 type JournalQuality = { impactFactor: number | null; sciQuartile: string | null };
@@ -107,7 +98,7 @@ function journalQualityByName(journals: Array<string | null>): Map<string, Journ
 // Built once: constructing it per row cost ~35 ms for 2.3k papers.
 const authorListSchema = z.array(z.string()).catch([]);
 
-function parseAuthors(w: Pick<PaperRow, "id" | "authors">): string[] {
+function parseAuthors(w: Pick<SummaryRow, "id" | "authors">): string[] {
   if (w.authors == null) return [];
   try {
     return normalizeMetadataAuthors(authorListSchema.parse(JSON.parse(w.authors)));
@@ -117,13 +108,13 @@ function parseAuthors(w: Pick<PaperRow, "id" | "authors">): string[] {
   }
 }
 
-function hasFullText(w: Pick<PaperRow, "fulltextSource" | "embeddingStatus">): boolean {
+function hasFullText(w: Pick<SummaryRow, "fulltextSource" | "embeddingStatus">): boolean {
   return w.fulltextSource === "abstract_only"
     ? false
     : ["html_api", "pdf_ocr", "cross_library"].includes(w.fulltextSource ?? "") || w.embeddingStatus === "ready";
 }
 
-function mapRowToPaperMetadata(w: PaperRow, jq?: JournalQuality): PaperMetadata {
+function mapRowToPaperSummary(w: SummaryRow, jq?: JournalQuality): PaperSummary {
   return {
     paperId: w.id,
     title: w.title ?? "Untitled",
@@ -135,7 +126,6 @@ function mapRowToPaperMetadata(w: PaperRow, jq?: JournalQuality): PaperMetadata 
     impactFactor: w.impactFactor ?? jq?.impactFactor ?? null,
     quartile: w.sciQuartile ?? jq?.sciQuartile ?? null,
     citationCount: w.citationCount ?? null,
-    abstract: cleanAbstractText(w.abstract),
     fullTextAvailable: hasFullText(w),
     fulltextSource: w.fulltextSource ?? null,
     hasLocalPdf: isLocalPdfLocation(w.fileLocation),
@@ -145,6 +135,14 @@ function mapRowToPaperMetadata(w: PaperRow, jq?: JournalQuality): PaperMetadata 
     issue: w.issue ?? null,
     pages: w.pages ?? null,
   };
+}
+
+/** The summary with the abstract cleaned (~30 µs a paper), in the field order PaperMetadata always had. */
+function mapRowToPaperMetadata(w: PaperRow, jq?: JournalQuality): PaperMetadata {
+  const { paperId, title, authors, journal, year, doi, pmid, impactFactor, quartile, citationCount, ...rest } =
+    mapRowToPaperSummary(w, jq);
+  const head = { paperId, title, authors, journal, year, doi, pmid, impactFactor, quartile, citationCount };
+  return { ...head, abstract: cleanAbstractText(w.abstract), ...rest };
 }
 
 // ── Single paper metadata ───────────────────────────────────
@@ -206,18 +204,28 @@ export function getPaperFileResource(
 // ── Batch paper metadata (single query, no library filter — papers are global) ──
 
 export function batchGetPaperMetadata(paperIds: string[]): Map<string, PaperMetadata> {
-  const result = new Map<string, PaperMetadata>();
-  if (paperIds.length === 0) return result;
+  const read = (ids: string[]) => db.select(paperColumns).from(works).where(inArray(works.id, ids)).all();
+  return batchMap(paperIds, read, mapRowToPaperMetadata);
+}
 
-  const BATCH = Math.floor(900 / 17);
-  for (let i = 0; i < paperIds.length; i += BATCH) {
-    const batch = paperIds.slice(i, i + BATCH);
-    const rows = db.select(paperColumns).from(works).where(inArray(works.id, batch)).all();
+/** Batch metadata without abstracts, neither read nor cleaned: for citation lines and badges. */
+export function batchGetPaperSummaries(paperIds: string[]): Map<string, PaperSummary> {
+  const read = (ids: string[]) => db.select(summaryColumns).from(works).where(inArray(works.id, ids)).all();
+  return batchMap(paperIds, read, mapRowToPaperSummary);
+}
+
+function batchMap<R extends SummaryRow, T>(
+  paperIds: string[],
+  read: (ids: string[]) => R[],
+  map: (row: R, jq?: JournalQuality) => T,
+): Map<string, T> {
+  const result = new Map<string, T>();
+  for (let i = 0; i < paperIds.length; i += 900) {
+    const rows = read(paperIds.slice(i, i + 900));
     const jqMap = journalQualityByName(rows.map((w) => w.journal));
     for (const w of rows) {
       if (result.has(w.id)) continue;
-      const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
-      result.set(w.id, mapRowToPaperMetadata(w, jq));
+      result.set(w.id, map(w, w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined));
     }
   }
   return result;
@@ -519,62 +527,6 @@ export function getWorkCountForLibraries(scope: LibraryScope): number {
       .where(scope === "all" ? undefined : inArray(libraryWorks.libraryId, scope))
       .get()?.n ?? 0
   );
-}
-
-// ── Paper references cache ───────────────────────────────────
-
-export function getCachedReferences(workId: string): CachedReference[] {
-  const rows = db
-    .select({
-      refIndex: paperReferences.refIndex,
-      citedDoi: paperReferences.citedDoi,
-      citedS2Id: paperReferences.citedS2Id,
-      citedTitle: paperReferences.citedTitle,
-      citedAuthors: paperReferences.citedAuthors,
-      citedYear: paperReferences.citedYear,
-      citedJournal: paperReferences.citedJournal,
-      source: paperReferences.source,
-    })
-    .from(paperReferences)
-    .where(eq(paperReferences.workId, workId))
-    .all();
-  return rows.map((r) =>
-    cachedReferenceSchema.parse({
-      refIndex: r.refIndex,
-      citedDoi: r.citedDoi,
-      citedS2Id: r.citedS2Id,
-      citedTitle: r.citedTitle,
-      citedAuthors: r.citedAuthors != null ? JSON.parse(r.citedAuthors) : null,
-      citedYear: r.citedYear,
-      citedJournal: r.citedJournal,
-      source: r.source,
-    }),
-  );
-}
-
-export function cacheReferences(workId: string, refs: CacheReferenceInput[], source: string): void {
-  if (refs.length === 0) return;
-  const allValues = refs.map((ref, i) => ({
-    id: generateId(),
-    workId,
-    refIndex: ref.refIndex ?? i,
-    citedDoi: ref.citedDoi ?? null,
-    citedS2Id: ref.citedS2Id ?? null,
-    citedTitle: ref.citedTitle,
-    citedAuthors: ref.citedAuthors != null ? JSON.stringify(ref.citedAuthors) : null,
-    citedYear: ref.citedYear ?? null,
-    citedJournal: ref.citedJournal ?? null,
-    source,
-  }));
-  // Batch insert (10 cols × 50 rows = 500 params < SQLITE_MAX_VARIABLE_NUMBER)
-  const BATCH = 50;
-  db.transaction((tx) => {
-    for (let i = 0; i < allValues.length; i += BATCH) {
-      tx.insert(paperReferences)
-        .values(allValues.slice(i, i + BATCH))
-        .run();
-    }
-  });
 }
 
 // ── Source breakdown (for stats) ─────────────────────────────

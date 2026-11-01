@@ -87,7 +87,7 @@ import {
 import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/SectionTitle";
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
-import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { log } from "@/Lib/Logger";
 import {
   normalizeEvidenceDoi,
@@ -625,7 +625,7 @@ export async function runWriter(
     item.kind === "paper_chunk" ? [item.result.paperId] : [],
   );
   const localPdfPaperIds = new Set(
-    [...batchGetPaperMetadata([...new Set(paperIds)]).values()].filter((p) => p.hasLocalPdf).map((p) => p.paperId),
+    [...batchGetPaperSummaries([...new Set(paperIds)]).values()].filter((p) => p.hasLocalPdf).map((p) => p.paperId),
   );
   const assembly = assembleReport(abstract, [...revisedSections, availability], evidenceRegistry, localPdfPaperIds);
   const fullReport = assembly.text;

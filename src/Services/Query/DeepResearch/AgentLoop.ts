@@ -66,7 +66,7 @@ export interface ToolContext {
    *  when set, evidence is shown to the LLM with short [E#] tags that are remapped to canonical ids after
    *  the section (copy-reliable citations). Absent elsewhere → evidence shows canonical [ctx-…] as before. */
   shortTagRegistry?: ShortTagRegistry;
-  /** Per-run search_library result cache — avoids redundant localRetrieval + batchGetPaperMetadata for identical queries within one DR run. */
+  /** Per-run search_library result cache — avoids redundant localRetrieval + batchGetPaperSummaries for identical queries within one DR run. */
   searchLibraryCache: Map<string, RetrieveResult[]>;
   /** How search_library fills a result page for this role when the call names no paperIds. The writer
    *  wants breadth: a page no smaller than minTopK, from as many distinct papers as possible, so a

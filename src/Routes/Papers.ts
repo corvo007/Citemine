@@ -12,7 +12,7 @@ import {
   getCorpusOverview,
   getPaperSourceBreakdown,
   readPaperChunks,
-  batchGetPaperMetadata,
+  batchGetPaperSummaries,
   getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
 import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } from "@/Services/Library/Operations";
@@ -329,7 +329,7 @@ papersRoute.post(
     }
 
     const allIds = [...result.ingested, ...result.skipped];
-    const metaMap = batchGetPaperMetadata(allIds);
+    const metaMap = batchGetPaperSummaries(allIds);
     const ingestedMeta = result.ingested.map((id) => metaMap.get(id)).filter((m) => m != null);
     const skippedMeta = result.skipped.map((id) => metaMap.get(id)).filter((m) => m != null);
 
@@ -382,7 +382,7 @@ papersRoute.post(
     }
     const rows = readPaperChunks([body.paperId], 20, body.startChunk, body.endChunk, libraryId ?? undefined);
     const workIds = [...new Set(rows.map((r) => r.workId).filter((id): id is string => id != null))];
-    const metaMap = batchGetPaperMetadata(workIds);
+    const metaMap = batchGetPaperSummaries(workIds);
     const chunks: PaperReadResponse["chunks"] = rows.map((r) => {
       const meta = r.workId != null ? metaMap.get(r.workId) : undefined;
       // Stored views carry the "Title > Section: " retrieval header; readers get the section and the passage.

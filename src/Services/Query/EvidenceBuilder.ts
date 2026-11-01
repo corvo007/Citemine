@@ -9,7 +9,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { buildContextPrefix, stripContextPrefix } from "@/Lib/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
-import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 
 /**
  * Stored view text carries the "Title > Section: " retrieval header that ObjectProjection prepends.
@@ -118,7 +118,7 @@ export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, Do
     .from(works)
     .where(inArray(works.id, workIds))
     .all();
-  const papers = batchGetPaperMetadata(workIds);
+  const papers = batchGetPaperSummaries(workIds);
 
   return new Map(
     rows.map((r) => {

@@ -3,7 +3,7 @@ import { and, asc, eq, gt, max } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { followUps } from "@/DB/Schema";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
-import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
+import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { sseEvidenceEventSchema } from "@/Types/Query";
 import {
   followUpEvidenceSchema,
@@ -64,7 +64,7 @@ export function listFollowUps(queryId: string): FollowUpRow[] {
   const paperIds = rows.flatMap((row) =>
     row.evidence.flatMap((item) => (item.kind === "passage" && item.paperId != null ? [item.paperId] : [])),
   );
-  const papers = batchGetPaperMetadata([...new Set(paperIds)]);
+  const papers = batchGetPaperSummaries([...new Set(paperIds)]);
   return rows.map((row) => ({
     ...row,
     evidence: row.evidence.map((item) => {
