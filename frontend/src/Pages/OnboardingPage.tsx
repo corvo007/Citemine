@@ -5,6 +5,7 @@ import { ArrowLeft, Check, FlaskConical, KeyRound, Settings, Sparkles } from "lu
 import { LogoMark, Wordmark } from "@/Components/Brand";
 import { Button } from "@/Components/Ui";
 import { api } from "@/Lib/Api/Client";
+import { isHttpUrl } from "@/Lib/HttpUrl";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { clearDemoMode, setDemoMode } from "@/Lib/Demo";
@@ -44,8 +45,12 @@ export function OnboardingPage() {
 
   const applySiliconFlow = () => persistConfig((current) => buildSiliconFlowConfig(apiKey.trim(), current));
 
-  const applyCustom = () =>
-    persistConfig((current) => {
+  const applyCustom = async () => {
+    if (!isHttpUrl(custom.apiHost)) {
+      setError({ key: "onboarding.invalidHost" });
+      return;
+    }
+    await persistConfig((current) => {
       const provider: LlmProviderConfig = {
         id: "prov_custom",
         name: custom.name.trim() || t("onboarding.customName"),
@@ -94,6 +99,7 @@ export function OnboardingPage() {
         },
       };
     });
+  };
 
   // Reading the current settings is inside the try too, so a backend that cannot be reached is reported here.
   const persistConfig = async (build: (current: SettingsResponse) => SiliconFlowConfig) => {

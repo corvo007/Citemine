@@ -17,6 +17,7 @@ import {
 import { Button } from "@/Components/Ui";
 import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/Features/Settings/Payloads";
 import { api } from "@/Lib/Api/Client";
+import { isHttpUrl } from "@/Lib/HttpUrl";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { useSettingsStore } from "@/Stores/SettingsStore";
@@ -84,16 +85,6 @@ const NAV_GROUPS: Array<{ labelKey: string; items: Section[] }> = [
 /** `?section=zotero` opens that section (links from the places that need a setting). */
 function isSection(value: string | null): value is Section {
   return value != null && Object.hasOwn(NAV_ITEMS, value);
-}
-
-/** Matches the backend's z.string().url() — a parseable http(s) URL (rejects "localhost:8000"). */
-function isValidUrl(value: string): boolean {
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
 }
 
 export function SettingsPage() {
@@ -216,8 +207,8 @@ export function SettingsPage() {
   const saveProviders = async () => {
     // Validate client-side so one bad row doesn't 422 the whole batch with a cryptic error.
     const missingModel = providers.some((provider) => provider.models.some((model) => model.model.trim().length === 0));
-    // The backend validates apiHost (z.string().url()) on ALL providers — require a parseable URL.
-    const invalidHost = providers.some((provider) => !isValidUrl(provider.apiHost));
+    // The backend validates apiHost on ALL providers — require an http(s) address.
+    const invalidHost = providers.some((provider) => !isHttpUrl(provider.apiHost));
     if (missingModel || invalidHost) {
       setMessage({ key: "settings.saveFailValidation" });
       return;

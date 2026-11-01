@@ -4,6 +4,9 @@ import { z } from "zod";
 import { BadRequestError } from "@/Lib/ApiError";
 import { deepResearchConfigSchema } from "@/Types/DeepResearch";
 
+/** A service address: http(s) only — `new URL` also parses "localhost:8000" (scheme "localhost:") and ftp://. */
+const httpUrlSchema = z.url({ protocol: /^https?$/, error: "Use an http:// or https:// address" });
+
 // ── LLM Provider Config (Cherry Studio style: connection + models in one entity) ──
 
 export const llmModelEntrySchema = z.object({
@@ -32,7 +35,7 @@ export const llmProviderConfigSchema = z.object({
   /** User-facing display name (e.g. "我的中转站") */
   name: z.string().min(1),
   type: z.enum(["openai", "anthropic", "gemini"]),
-  apiHost: z.string().url(),
+  apiHost: httpUrlSchema,
   apiKey: z.string().default(""),
   enabled: z.boolean().default(true),
   models: z.array(llmModelEntrySchema).default([]),
@@ -45,7 +48,7 @@ export const llmProviderSchema = z.object({
   /** Configured service name retained for diagnostics; the adapter type alone cannot identify a relay. */
   providerName: z.string().optional(),
   /** Resolved from llmProviderConfigSchema.apiHost; "" only valid in DEFAULT_STORED_SETTINGS until a provider is configured. Preflight blocks queries while empty. */
-  baseUrl: z.string().url().or(z.literal("")),
+  baseUrl: httpUrlSchema.or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
   /** Actual model name for capability lookup. Falls back to model if not set. */
@@ -64,7 +67,7 @@ export type LlmProvider = z.infer<typeof llmProviderSchema>;
 export const embeddingConfigSchema = z.object({
   provider: z.enum(["openai", "vllm", "siliconflow"]),
   /** "" only valid in DEFAULT_STORED_SETTINGS until configured; Preflight blocks queries while empty. */
-  baseUrl: z.string().url().or(z.literal("")),
+  baseUrl: httpUrlSchema.or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
   dimensions: z.number().int().positive().default(1024),
@@ -80,7 +83,7 @@ export type EmbeddingConfig = z.infer<typeof embeddingConfigSchema>;
 export const rerankerConfigSchema = z.object({
   provider: z.enum(["vllm", "openai", "siliconflow"]),
   /** "" only valid in DEFAULT_STORED_SETTINGS until configured; Preflight blocks queries while empty. */
-  baseUrl: z.string().url().or(z.literal("")),
+  baseUrl: httpUrlSchema.or(z.literal("")),
   apiKey: z.string().default(""),
   model: z.string().min(1),
   topN: z.number().int().positive().default(10),
@@ -94,7 +97,7 @@ export type RerankerConfig = z.infer<typeof rerankerConfigSchema>;
 export const paddleOcrProviderSchema = z.object({
   provider: z.literal("paddleocr"),
   enabled: z.boolean().default(true),
-  serviceUrl: z.string().url(),
+  serviceUrl: httpUrlSchema,
   token: z.string().default(""),
   timeoutMs: z.number().int().positive().default(30000),
 });
@@ -104,7 +107,7 @@ export const mineruProviderSchema = z.object({
   enabled: z.boolean().default(true),
   token: z.string().default(""),
   modelVersion: z.enum(["pipeline", "vlm"]).default("vlm"),
-  apiUrl: z.string().url().default("https://mineru.net/api/v4"),
+  apiUrl: httpUrlSchema.default("https://mineru.net/api/v4"),
   timeoutMs: z.number().int().positive().default(180000),
 });
 
@@ -253,7 +256,7 @@ export type DownloadProviderConfig = z.infer<typeof downloadProviderSchema>;
 export const scihubPdfSourceSchema = z.object({
   provider: z.literal("scihub"),
   enabled: z.boolean().default(true),
-  mirror: z.string().url(),
+  mirror: httpUrlSchema,
   timeoutMs: z.number().int().positive().default(10000),
   /** Skip HEAD validation before download (default: false) */
   skipHeadValidation: z.boolean().default(false),
