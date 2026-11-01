@@ -3,15 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
 import { Database, Filter, Library, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload } from "lucide-react";
 import { buildPaperListParams } from "@/Features/Papers/Params";
-import {
-  initialPaperUploadState,
-  lostPaperUpload,
-  reducePaperUploadEvent,
-  type PaperUploadState,
-} from "@/Features/Papers/Upload";
-import { api, ApiError } from "@/Lib/Api/Client";
+import { api } from "@/Lib/Api/Client";
 import { isDemoMode } from "@/Lib/Demo";
-import { reconnectPaperUpload, streamPaperUpload } from "@/Lib/Sse/Stream";
 import { useLibraryStore } from "@/Stores/LibraryStore";
 import type {
   PaperChunk,
@@ -26,6 +19,7 @@ import type {
 import { PaperDetail, relationFailure, type RelationFailure } from "./Papers/Detail";
 import { EmptyPapers, ListFailed, ListFooter, ListLoading, PaperRow, StatsStrip } from "./Papers/List";
 import { UploadPanel } from "./Papers/UploadPanel";
+import { usePaperUpload } from "./Papers/usePaperUpload";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "./Papers/Selection";
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
 import { ZoteroExportDialog, type ZoteroExportRequest } from "@/Features/Zotero/ExportDialog";
@@ -33,19 +27,11 @@ import { LibraryPicker } from "@/Components/LibraryPicker";
 import { defaultTargetLibrary, libraryNameMap, writePreferredLibraryId } from "@/Lib/Libraries";
 import { Segmented, CHUNK_WINDOW } from "./Papers/Shared";
 import { IconButton } from "@/Components/Ui";
-import { isAbortLike, readError } from "@/Lib/Errors";
+import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import {
-  buildDemoChunks,
-  buildDemoStats,
-  DEMO_PAPERS,
-  DEMO_RELATED,
-  filterDemoPapers,
-  runDemoUpload,
-} from "./Papers/Demo";
+import { buildDemoChunks, buildDemoStats, DEMO_PAPERS, DEMO_RELATED, filterDemoPapers } from "./Papers/Demo";
 
 const PAGE_SIZE = 100;
-const UPLOAD_TASK_KEY = "citemine.uploadTaskId";
 
 const SORT_OPTIONS: Array<{ value: PaperSortBy; labelKey: string }> = [
   { value: "year", labelKey: "papers.sortYear" },
@@ -88,9 +74,6 @@ export function PapersPage() {
   const [relationsLoading, setRelationsLoading] = useState(false);
   const [relationError, setRelationError] = useState<RelationFailure | null>(null);
   const [relationAttempt, setRelationAttempt] = useState(0);
-  const [uploadState, setUploadState] = useState<PaperUploadState>(initialPaperUploadState);
-  const uploadControllerRef = useRef<AbortController | null>(null);
-  const uploadTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // A selection is of the list on screen: another library, search or full-text filter starts it empty
   const selection = usePaperSelection(JSON.stringify([libraryFilter, q.trim(), fullText]));
@@ -228,125 +211,8 @@ export function PapersPage() {
       .finally(() => setRelationsLoading(false));
   }, [demo, relationAttempt, relationTab, relations, selected]);
 
-  const applyUploadEvent = useCallback((event: { type: string; data: unknown }) => {
-    setUploadState((current) => reducePaperUploadEvent(current, event));
-  }, []);
-
-  // An upload that ended with a result changed papers and counts, stopped part-way or not; once per upload.
-  const refreshedUpload = useRef<PaperUploadState["result"]>(null);
-  useEffect(() => {
-    if (!uploadState.done || uploadState.result == null || refreshedUpload.current === uploadState.result) return;
-    refreshedUpload.current = uploadState.result;
-    refresh();
-  }, [refresh, uploadState.done, uploadState.result]);
-
-  // Persist the in-flight upload taskId so progress can be resumed after navigation/refresh; forget
-  // it once the upload has ended, not when this page only lost its stream (as a reload does).
-  useEffect(() => {
-    if (demo) return;
-    if (uploadState.taskId != null && !uploadState.done) {
-      localStorage.setItem(UPLOAD_TASK_KEY, uploadState.taskId);
-    } else if (uploadState.done && !uploadState.lost) {
-      localStorage.removeItem(UPLOAD_TASK_KEY);
-    }
-  }, [demo, uploadState.taskId, uploadState.done, uploadState.lost]);
-
-  // On mount, reconnect to a still-running upload task (the backend task survives disconnects).
-  useEffect(() => {
-    if (demo) return;
-    const taskId = localStorage.getItem(UPLOAD_TASK_KEY);
-    if (taskId == null) return;
-    const controller = new AbortController();
-    uploadControllerRef.current = controller;
-    setUploadState({ ...initialPaperUploadState, running: true, taskId, detail: { key: "papers.resumingUpload" } });
-    void reconnectPaperUpload(taskId, { signal: controller.signal, onEvent: applyUploadEvent })
-      .catch((error) => {
-        if (isAbortLike(error)) return;
-        // The backend forgets a finished task after a while: then there is nothing left to show.
-        if (error instanceof ApiError && error.status === 404) {
-          localStorage.removeItem(UPLOAD_TASK_KEY);
-          setUploadState(initialPaperUploadState);
-        } else setUploadState((current) => lostPaperUpload(current, readError(error)));
-      })
-      .finally(() => {
-        if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
-      });
-    return () => {
-      if (uploadControllerRef.current === controller) {
-        controller.abort();
-        uploadControllerRef.current = null;
-      }
-    };
-  }, [demo, applyUploadEvent]);
-
-  useEffect(
-    () => () => {
-      uploadControllerRef.current?.abort();
-      for (const timer of uploadTimersRef.current) clearTimeout(timer);
-    },
-    [],
-  );
-
-  const startUpload = useCallback(
-    (files: File[]) => {
-      const pdfFiles = files.filter((file) => file.name.toLowerCase().endsWith(".pdf"));
-      if (pdfFiles.length === 0) {
-        setUploadState({ ...initialPaperUploadState, done: true, failed: true, error: { key: "papers.noPdfSelected" } });
-        return;
-      }
-      // Uploads go to the library picked beside the button; the libraries may still be loading.
-      const target = demo ? "demo" : targetLibraryId;
-      if (target == null) {
-        setUploadState({ ...initialPaperUploadState, done: true, failed: true, error: { key: "papers.noTargetLibrary" } });
-        return;
-      }
-      uploadControllerRef.current?.abort();
-      for (const timer of uploadTimersRef.current) clearTimeout(timer);
-      uploadTimersRef.current = [];
-      setUploadState({
-        ...initialPaperUploadState,
-        running: true,
-        detail: { key: "papers.uploading", values: { count: pdfFiles.length } },
-      });
-
-      if (demo) {
-        runDemoUpload(pdfFiles, applyUploadEvent, uploadTimersRef.current);
-        return;
-      }
-
-      const controller = new AbortController();
-      uploadControllerRef.current = controller;
-      void streamPaperUpload(pdfFiles, target, {
-        signal: controller.signal,
-        onEvent: applyUploadEvent,
-      })
-        .catch((error) => {
-          if (!isAbortLike(error)) setUploadState((current) => lostPaperUpload(current, readError(error)));
-        })
-        .finally(() => {
-          if (uploadControllerRef.current === controller) uploadControllerRef.current = null;
-        });
-    },
-    [applyUploadEvent, demo, targetLibraryId],
-  );
-
-  // A running upload is asked to stop and followed until it says what it ingested before stopping; one
-  // the server has not named yet (its files still sending) is stopped by dropping the request.
-  const taskId = uploadState.taskId;
-  const cancelUpload = useCallback(() => {
-    if (taskId == null || demo) {
-      uploadControllerRef.current?.abort();
-      for (const timer of uploadTimersRef.current) clearTimeout(timer);
-      setUploadState({ ...initialPaperUploadState, done: true, cancelled: true });
-      return;
-    }
-    setUploadState((current) => ({ ...current, cancelled: true, cancelError: null }));
-    api.cancelPaperTask(taskId).catch((error: unknown) => {
-      // 404: the upload had already ended; its result and `done` come on the stream.
-      if (error instanceof ApiError && error.status === 404) return;
-      setUploadState((current) => ({ ...current, cancelled: false, cancelError: readError(error) }));
-    });
-  }, [demo, taskId]);
+  // An upload that ended with a result changed papers and counts: the page refreshes.
+  const upload = usePaperUpload({ demo, targetLibraryId, onEnded: refresh });
 
   // A paper is a tag set; removing it from one library leaves it in the others.
   const removeFromLibrary = useCallback(
@@ -384,10 +250,10 @@ export function PapersPage() {
   };
   const uploadPanel = (
     <UploadPanel
-      state={uploadState}
+      state={upload.state}
       onPick={pickFiles}
-      onFiles={startUpload}
-      onCancel={cancelUpload}
+      onFiles={upload.start}
+      onCancel={upload.cancel}
       libraries={demo ? [] : libraries}
       targetLibraryId={targetLibraryId}
       onTargetChange={(id) => {
@@ -406,7 +272,7 @@ export function PapersPage() {
         multiple
         className="hidden"
         onChange={(event) => {
-          startUpload(Array.from(event.target.files ?? []));
+          upload.start(Array.from(event.target.files ?? []));
           event.target.value = "";
         }}
       />
