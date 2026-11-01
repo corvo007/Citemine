@@ -1,6 +1,6 @@
 import { parseHTML } from "linkedom";
 import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
-import { unproxyHostname } from "@/Lib/EzProxy";
+import { unproxyUrl } from "@/Lib/EzProxy";
 import { extractHtmlContent } from "@/Providers/FullText/HtmlContentExtractor";
 import { isValidContent } from "@/Providers/FullText/FullTextExtractor";
 import { getStrategiesForUrl } from "@/Providers/FullText/PublisherStrategies";
@@ -8,17 +8,6 @@ import type { ExtractedFullText } from "@/Providers/FullText/Types";
 import { getSettings } from "@/Services/Settings";
 
 export const MAX_HTML_BYTES = 8 * 1024 * 1024;
-
-function publisherUrl(value: string, proxyHost: string | undefined): URL {
-  const url = new URL(value);
-  const hostname = unproxyHostname(url.hostname, proxyHost);
-  if (hostname !== url.hostname) {
-    // A self-hosted proxy's port belongs to the proxy, not to the publisher origin.
-    url.hostname = hostname;
-    url.port = "";
-  }
-  return url;
-}
 
 /** Identity and body qualification stay server-side; browser HTML is untrusted input. */
 export async function extractBrowserHtml(
@@ -36,8 +25,8 @@ export async function extractBrowserHtml(
   if (expected != null && observed.length > 0 && !observed.includes(expected))
     throw new Error("HTML article DOI differs from requested DOI");
   if (expected == null || !observed.includes(expected)) {
-    const actual = publisherUrl(articleUrl, proxyHost),
-      requested = publisherUrl(target.articleUrl, proxyHost);
+    const actual = unproxyUrl(articleUrl, proxyHost),
+      requested = unproxyUrl(target.articleUrl, proxyHost);
     if (
       actual.origin !== requested.origin ||
       actual.pathname.replace(/\/$/, "") !== requested.pathname.replace(/\/$/, "") ||
@@ -45,7 +34,7 @@ export async function extractBrowserHtml(
     )
       return null;
   }
-  const selector = getStrategiesForUrl(publisherUrl(articleUrl, proxyHost).href).find(
+  const selector = getStrategiesForUrl(unproxyUrl(articleUrl, proxyHost).href).find(
     (strategy) => strategy.type === "html",
   );
   const minWords = getSettings().retrieval.minArticleWords;

@@ -4,6 +4,7 @@ import { writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { DATA_DIR } from "@/DB/Client";
+import { unproxyUrl } from "@/Lib/EzProxy";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { resolveDoiUrl } from "@/Lib/DoiResolver";
 import { extractBrowserHtml, MAX_HTML_BYTES } from "./Html";
@@ -33,6 +34,7 @@ export const receiptSchema = z.object({
     .optional(),
 });
 export type BrowserReceipt = z.infer<typeof receiptSchema>;
+/** A receipt as the backend keeps it: `articleUrl` is the publisher's URL, not the proxy the browser went through. */
 export type BrowserAcquisition = BrowserReceipt & { fullText?: ExtractedFullText };
 const credentialsPath = join(DATA_DIR, "browser-connector.json");
 let credentials = existsSync(credentialsPath)
@@ -186,18 +188,20 @@ export async function acceptBrowserHtml(id: string, lease: string, bytes: Uint8A
   if (bytes.byteLength > MAX_HTML_BYTES) return { accepted: false, reason: "html_too_large" };
   validateDownloadUrl(receipt.articleUrl);
   validateDownloadUrl(receipt.finalUrl);
+  // The work keeps the article's own URL (its landing page, an HTML work's source), not the proxy's
+  const articleUrl = unproxyUrl(receipt.articleUrl, receipt.proxyHost).href;
   task.writing = true;
   try {
     const fullText = await extractBrowserHtml(
       Buffer.from(bytes).toString("utf8"),
-      receipt.articleUrl,
+      articleUrl,
       task.target,
       receipt.proxyHost,
     );
     if (!tasks.has(id) || task.deadline <= Date.now() || task.lease !== lease)
       throw new Error("Article task expired during HTML parsing");
     if (!fullText) return { accepted: false, reason: "no_qualifying_body" };
-    task.finish(undefined, { ...receipt, doi: task.target.doi ?? receipt.doi, fullText });
+    task.finish(undefined, { ...receipt, articleUrl, doi: task.target.doi ?? receipt.doi, fullText });
     return { accepted: true };
   } finally {
     task.writing = false;
@@ -222,7 +226,7 @@ export async function acceptBrowserPdf(id: string, lease: string, bytes: Uint8Ar
     await writeFile(temporary, bytes, { mode: 0o600 });
     if (!tasks.has(id) || task.deadline <= Date.now()) throw new Error("Download task expired before saving");
     await rename(temporary, task.savePath);
-    task.finish(undefined, receipt);
+    task.finish(undefined, { ...receipt, articleUrl: unproxyUrl(receipt.articleUrl, receipt.proxyHost).href });
   } catch (error) {
     await unlink(temporary).catch(() => {});
     task.finish(error instanceof Error ? error : new Error(String(error)));

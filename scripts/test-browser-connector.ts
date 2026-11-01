@@ -103,6 +103,17 @@ test("DOI is resolved to a publisher URL before the browser task is queued", asy
   await bridge.acceptBrowserPdf(task.id, task.lease, Buffer.from("%PDF-resolved"), receipt);
   await pending;
 });
+test("an article read through an institutional proxy is kept under the publisher's URL", async () => {
+  const pending = bridge.downloadUsingBrowser(target, join(dir, "proxied.pdf"), 2000);
+  const task = await bridge.nextBrowserTask();
+  assert.ok(task);
+  await bridge.acceptBrowserPdf(task.id, task.lease, Buffer.from("%PDF-proxied"), {
+    ...receipt,
+    articleUrl: "https://www-nature-com.ezproxy.example.edu:2443/articles/test?via=ezproxy",
+    proxyHost: "ezproxy.example.edu:2443",
+  });
+  assert.equal((await pending).articleUrl, "https://www.nature.com/articles/test?via=ezproxy");
+});
 test("cancel and timeout release task and reject late uploads", async () => {
   const controller = new AbortController();
   const p = bridge.downloadUsingBrowser(target, join(dir, "cancelled.pdf"), 1000, controller.signal);

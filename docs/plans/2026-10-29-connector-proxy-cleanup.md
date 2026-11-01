@@ -30,6 +30,8 @@
 
 README 的七脚本命令 81 / 81 通过（原基线本脚本 22 / 31）。
 
+**经代理读到的文章存出版社 URL（11-01 第三轮验收 N19）**：扩展回执的 `articleUrl` 是浏览器实际打开的地址，经机构 EZproxy 时是代理主机名；后端原样存为论文的 `landing_page_url`（HTML 全文还存作 `file_location`），写入 Zotero 的 `url` 因此是机构代理地址。现在 `Bridge` 接收回执时用 `Lib/EzProxy.unproxyUrl`（原 `Html.ts` 私有的 `publisherUrl`，与身份比对同一套解码）换回出版社 URL，PDF 与 HTML 两条路径都只存这个；扩展不变。`scripts/test-browser-connector.ts` 补一例自建代理带端口的回执，17 / 17 通过。已存的代理地址不回填。
+
 ## 本轮决定与实现
 
 用户 10-30 要求改成可配置，并明确保留通用规则。机构域名从配置读取；出版社识别、代理域名还原、PDF 链接转换继续复用，不删除通用能力。

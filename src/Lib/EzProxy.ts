@@ -16,3 +16,15 @@ export function unproxyHostname(hostname: string, proxyHost?: string): string {
   if (label == null || label === "") return hostname;
   return label.includes(".") ? label : label.replace(/--?/gu, (match) => (match === "--" ? "-" : "."));
 }
+
+/** The publisher's URL behind a proxied one; any other URL is returned as it is. */
+export function unproxyUrl(value: string, proxyHost?: string): URL {
+  const url = new URL(value);
+  const hostname = unproxyHostname(url.hostname, proxyHost);
+  if (hostname !== url.hostname) {
+    // A self-hosted proxy's port belongs to the proxy, not to the publisher origin.
+    url.hostname = hostname;
+    url.port = "";
+  }
+  return url;
+}
