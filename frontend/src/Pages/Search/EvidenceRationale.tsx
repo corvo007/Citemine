@@ -26,16 +26,26 @@ function tableCells(row: string): string[] {
 
 /**
  * Why a list-only passage bears on the question: the aspects it addresses and the span of it the
- * model picked (a table row under its header). Nothing when the span was not found in the passage.
+ * model picked (a table row under its header). The aspects nearly every passage gives are named above
+ * the list instead; a passage that does not give one says so. Nothing when the span was not found in the passage.
  */
-export function RationaleBlock({ rationale }: { rationale: EvidenceRationale }) {
+export function RationaleBlock({
+  rationale,
+  shared = [],
+}: {
+  rationale: EvidenceRationale;
+  /** The run's aspects nearly every relevant passage gives. */
+  shared?: readonly string[];
+}) {
   const { t } = useTranslation();
   if (rationale.quote == null) return null;
+  const tags = rationale.aspects.filter((aspect) => !shared.includes(aspect));
+  const notGiven = rationale.relevance === "none" ? [] : shared.filter((aspect) => !rationale.aspects.includes(aspect));
   return (
     <div className="mt-2 border-l-2 border-accent/50 pl-2.5" aria-label={t("search.whyRelevant")}>
-      {rationale.aspects.length > 0 && (
+      {tags.length > 0 && (
         <div className="mb-1 flex flex-wrap gap-1">
-          {rationale.aspects.map((aspect) => (
+          {tags.map((aspect) => (
             <Badge key={aspect} tone="outline">
               {aspect}
             </Badge>
@@ -69,6 +79,9 @@ export function RationaleBlock({ rationale }: { rationale: EvidenceRationale }) 
         </div>
       ) : (
         <p className="text-xs leading-relaxed text-ink">{rationale.quote}</p>
+      )}
+      {notGiven.length > 0 && (
+        <p className="mt-1 text-[11px] text-faint">{t("search.aspectsNotGiven", { aspects: notGiven.join(" · ") })}</p>
       )}
     </div>
   );

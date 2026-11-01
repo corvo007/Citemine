@@ -130,6 +130,7 @@ export function EvidenceCard({
   highlighted,
   onOpen,
   concepts = [],
+  sharedAspects = [],
   rise = false,
 }: {
   item: EvidenceEvent;
@@ -137,6 +138,8 @@ export function EvidenceCard({
   onOpen: () => void;
   /** A list-only run's retrieval concepts, marked in the preview; empty for other runs. */
   concepts?: ConceptGroups;
+  /** A list-only run's aspects nearly every relevant passage gives, named above the list rather than on each card. */
+  sharedAspects?: readonly string[];
   /** The card just arrived: it rises in (not each time a virtual list mounts it again). */
   rise?: boolean;
 }) {
@@ -205,7 +208,7 @@ export function EvidenceCard({
       {missing.length > 0 && (
         <p className="mt-1 text-[11px] text-faint">{t("search.conceptsMissing", { concepts: missing.join(" · ") })}</p>
       )}
-      {item.rationale != null && <RationaleBlock rationale={item.rationale} />}
+      {item.rationale != null && <RationaleBlock rationale={item.rationale} shared={sharedAspects} />}
       <div className="mt-2 flex items-center gap-3 text-[11px] text-faint">
         <button
           type="button"

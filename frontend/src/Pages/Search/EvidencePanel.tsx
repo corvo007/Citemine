@@ -18,6 +18,7 @@ import {
 } from "@/Features/Find/Context";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
 import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./Components";
+import { sharedAspects } from "./Aspects";
 import type { ConceptGroups } from "./Concepts";
 
 export type EvidenceFilter = "all" | "fulltext" | "structured";
@@ -67,6 +68,14 @@ export function EvidencePanel({
   const arriving = useArrivingIds(evidence);
   const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
   const firstFollowUp = visible.find((item) => item.rank > followUpFromRank)?.contextId;
+  const shared = useMemo(
+    () =>
+      sharedAspects(
+        aspects,
+        evidence.flatMap((item) => (isCitedRecord(item) || item.rationale == null ? [] : [item.rationale])),
+      ),
+    [aspects, evidence],
+  );
   const listRef = useRef<VirtuosoHandle>(null);
   const handledFocus = useRef<typeof focusRequest>(null);
   useEffect(() => {
@@ -148,6 +157,13 @@ export function EvidencePanel({
               {aspect}
             </Badge>
           ))}
+          {shared.length > 0 && (
+            <span className="ml-1 text-faint">
+              {shared.length === aspects.length
+                ? t("search.aspectsAllShared")
+                : t("search.aspectsShared", { aspects: shared.join(" · ") })}
+            </span>
+          )}
         </div>
       )}
       <div className="min-h-0 flex-1 p-3">
@@ -178,6 +194,7 @@ export function EvidencePanel({
                     highlighted={highlighted(item.contextId)}
                     onOpen={onOpen}
                     concepts={concepts}
+                    sharedAspects={shared}
                     rise={arriving.has(item.contextId)}
                   />
                 )}
@@ -253,16 +270,25 @@ const EvidenceRow = memo(function EvidenceRow({
   highlighted,
   onOpen,
   concepts,
+  sharedAspects,
   rise,
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
   onOpen: (item: CitedEvidence) => void;
   concepts: ConceptGroups;
+  sharedAspects: readonly string[];
   rise: boolean;
 }) {
   return (
-    <EvidenceCard item={item} highlighted={highlighted} onOpen={() => onOpen(item)} concepts={concepts} rise={rise} />
+    <EvidenceCard
+      item={item}
+      highlighted={highlighted}
+      onOpen={() => onOpen(item)}
+      concepts={concepts}
+      sharedAspects={sharedAspects}
+      rise={rise}
+    />
   );
 });
 

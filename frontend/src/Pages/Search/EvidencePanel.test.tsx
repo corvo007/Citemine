@@ -102,6 +102,41 @@ it("says above the list why passages carry no explanation, with the way to the m
   expect(within(failed).queryByRole("link")).toBeNull();
 });
 
+it("names an aspect nearly every relevant passage gives once above the list, and marks the cards that lack it", () => {
+  // "剂量" is on 9 of the 10 relevant passages (the unrelated eleventh does not count); "比值" on 3.
+  const items = evidence(11).map((item, i) => ({
+    ...item,
+    rationale: {
+      aspects: [...(i === 9 ? [] : ["剂量"]), ...(i < 3 ? ["比值"] : [])],
+      relevance: i === 10 ? ("none" as const) : ("direct" as const),
+      quote: i === 10 ? null : `Complete source ${i}`,
+      quoteHeader: null,
+    },
+  }));
+  render(
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 3000, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={items}
+        followUpFromRank={11}
+        filter="all"
+        onFilterChange={vi.fn()}
+        running={false}
+        highlighted={() => false}
+        onOpen={vi.fn()}
+        main
+        aspects={["剂量", "比值"]}
+      />
+    </VirtuosoMockContext.Provider>,
+  );
+  expect(screen.getByText("剂量 几乎每条都给出，卡片上只标出未给出的")).toBeInTheDocument();
+  const cards = screen.getAllByRole("button", { name: /Paper \d+/u });
+  const card = (i: number) => cards.find((element) => element.textContent?.includes(`Paper ${i}`) === true);
+  expect(within(card(0) ?? document.body).queryByText("剂量")).toBeNull();
+  expect(within(card(0) ?? document.body).getByText("比值")).toBeInTheDocument();
+  expect(within(card(9) ?? document.body).getByText("未给出：剂量")).toBeInTheDocument();
+  expect(screen.getAllByText(/^未给出：/u)).toHaveLength(1);
+});
+
 it("shows a record a follow-up found on its trial card, under the follow-up heading, and opens it", async () => {
   const record = citedRecord(trialRecord(3));
   if (record == null) throw new Error("unreadable record");

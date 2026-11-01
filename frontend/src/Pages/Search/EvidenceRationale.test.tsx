@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialQueryRunState, reduceQueryEvent, type EvidenceEvent } from "@/Stores/QueryStore";
+import { sharedAspects } from "./Aspects";
 import { EvidenceCard } from "./Components";
 import { conceptRuns, missingConcepts } from "./Concepts";
 
@@ -57,6 +58,29 @@ describe("retrieval concepts in a passage", () => {
     expect(runs.map((run) => run.text).join("")).toBe(text);
     // The card's two layers agree: what is marked is not reported missing.
     expect(missingConcepts(text, groups)).toEqual(["orforglipron"]);
+  });
+});
+
+describe("aspects nearly every passage gives", () => {
+  const given = (aspects: string[], relevance: "direct" | "partial" | "none" = "direct") => ({
+    aspects,
+    relevance,
+    quote: "q",
+    quoteHeader: null,
+  });
+
+  it("are those on at least 90% of the relevant passages, the unrelated ones not counted", () => {
+    const rationales = [
+      ...Array.from({ length: 9 }, () => given(["dose", "route"])),
+      given(["route"]),
+      given([], "none"),
+      given([], "none"),
+    ];
+    expect(sharedAspects(["dose", "route", "ratio"], rationales)).toEqual(["dose", "route"]);
+  });
+
+  it("are none until five relevant passages are explained", () => {
+    expect(sharedAspects(["dose"], Array.from({ length: 4 }, () => given(["dose"])))).toEqual([]);
   });
 });
 
