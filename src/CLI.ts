@@ -21,7 +21,7 @@ import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, Da
 import { connectDaemon, daemonListPapers } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve, join } from "node:path";
-import { uploadResultEventSchema } from "@/Types/Api";
+import { uploadResultEventSchema, type RemovePaperResponse } from "@/Types/Api";
 import { registerDomainCommands } from "@/CLI/Domain";
 import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
@@ -406,8 +406,10 @@ papers
   .action(async (paperId: string, opts: { library?: string }) => {
     const libraryId = requireLibrary(opts.library, "to remove the paper from");
     await ensureDaemon();
-    await daemonFetch("/api/papers/remove", { body: { paperId, libraryId } });
+    const removed = await daemonFetch<RemovePaperResponse>("/api/papers/remove", { body: { paperId, libraryId } });
     out(`${G}Removed:${X} ${paperId}`);
+    if (removed.libraryIds.length === 0)
+      out("It is now in no library: CiteMine deletes it, with its PDF and indexed text, the next time it starts.");
   });
 
 papers

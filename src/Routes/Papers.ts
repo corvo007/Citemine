@@ -9,6 +9,7 @@ import {
   getPaperMetadata,
   getPaperFileResource,
   removePaperFromLibrary,
+  getPaperLibraryIds,
   getCorpusOverview,
   getPaperSourceBreakdown,
   readPaperChunks,
@@ -47,6 +48,7 @@ import { getS2Recommendations, normalizeS2Paper } from "@/Providers/Search/Seman
 import { checkHealth } from "@/Lib/ServiceHealth";
 import type {
   PaperListResponse,
+  PaperMetadata,
   PaperReadResponse,
   PaperStatsResponse,
   RemovePaperResponse,
@@ -248,7 +250,8 @@ papersRoute.get(
     const libraryId = c.req.query("libraryId") ?? null;
     const paper = getPaperMetadata(paperId, libraryId);
     if (paper == null) throw new NotFoundError(`Paper not found: ${paperId}`);
-    return c.json(paper);
+    const payload: PaperMetadata = { ...paper, libraryIds: getPaperLibraryIds(paperId) };
+    return c.json(payload);
   },
 );
 
@@ -270,7 +273,7 @@ papersRoute.post(
     const paper = getPaperMetadata(body.paperId, libraryId);
     if (paper == null) throw new NotFoundError(`Paper not found: ${body.paperId}`);
     removePaperFromLibrary(body.paperId, libraryId);
-    const payload: RemovePaperResponse = { removed: body.paperId };
+    const payload: RemovePaperResponse = { removed: body.paperId, libraryIds: getPaperLibraryIds(body.paperId) };
     return c.json(payload);
   },
 );

@@ -18,7 +18,7 @@ import { ensureDaemon, daemonFetch, daemonListPapersPage } from "@/Lib/DaemonCli
 import { CITEMINE_VERSION } from "@/Lib/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import { libraryNameSchema } from "@/Types/Library";
-import type { LibraryListResponse, PaperReadResponse } from "@/Types/Api";
+import type { LibraryListResponse, PaperReadResponse, RemovePaperResponse } from "@/Types/Api";
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
 import { SEARCH_ONLINE_DEFAULT_RESULTS, SEARCH_ONLINE_MAX_RESULTS } from "@/Types/MCP";
 import { BoundedMap } from "@/Lib/BoundedMap";
@@ -512,19 +512,57 @@ server.tool(
 
 server.tool(
   "remove_paper",
-  "Remove a paper from a library. The paper data is preserved globally — only the library tag is removed.",
+  "Remove a paper from a library: that library's tag comes off the paper. A paper left in no library is deleted, with its PDF and indexed text, the next time CiteMine starts, so removing a paper from its last library is refused unless deleteIfLast is true — ask the user before passing it.",
   {
     paperId: z.string().min(1).describe("Paper ID to remove"),
     libraryId: z.string().min(1).describe("The library to remove the paper from"),
+    deleteIfLast: z
+      .boolean()
+      .default(false)
+      .describe(
+        "true also removes the paper from its last library, which deletes it at CiteMine's next start (ask the user first)",
+      ),
   },
-  async ({ paperId, libraryId }, extra) => {
+  async ({ paperId, libraryId, deleteIfLast }, extra) => {
     await ensureDaemon();
     try {
-      await daemonFetch("/api/papers/remove", {
+      // The facts the papers page shows before it asks: which libraries the paper is in, by name.
+      const paper = await daemonFetch<PaperMetadata>(`/api/papers/${encodeURIComponent(paperId)}`, {
+        signal: extra.signal,
+      });
+      const { libraries } = await daemonFetch<LibraryListResponse>("/api/libraries", {
+        body: { action: "list" },
+        signal: extra.signal,
+      });
+      const label = (id: string) => {
+        const lib = libraries.find((l) => l.id === id);
+        if (lib == null) return id;
+        return lib.origin === "deep_research" ? `a Deep Research run's papers (${id})` : `"${lib.displayName}" (${id})`;
+      };
+      const tags = paper.libraryIds ?? [];
+      if (!tags.includes(libraryId)) {
+        const where = tags.length > 0 ? tags.map(label).join(", ") : "no library";
+        return fail(new Error(`Paper ${paperId} is not in library ${libraryId}; it is in ${where}.`));
+      }
+      if (tags.length === 1 && !deleteIfLast) {
+        return fail(
+          new Error(
+            `Not removed: ${label(libraryId)} is the only library "${paper.title}" (${paperId}) is in. Without it the paper belongs to no library, and the next time CiteMine starts it is deleted together with its PDF and its indexed text; this cannot be undone. To keep the paper, add it to another library first (add_to_library). To delete it, ask the user, then call remove_paper again with deleteIfLast=true.`,
+          ),
+        );
+      }
+      const removed = await daemonFetch<RemovePaperResponse>("/api/papers/remove", {
         body: { paperId, libraryId },
         signal: extra.signal,
       });
-      return ok(`Paper ${paperId} removed from library.`);
+      if (removed.libraryIds.length === 0) {
+        return ok(
+          `Removed ${paperId} from ${label(libraryId)}. It is now in no library: the next time CiteMine starts it is deleted together with its PDF and its indexed text, unless add_to_library puts it in a library before then.`,
+        );
+      }
+      return ok(
+        `Removed ${paperId} from ${label(libraryId)}. It stays in ${removed.libraryIds.map(label).join(", ")}, so nothing is deleted.`,
+      );
     } catch (err) {
       return fail(err);
     }

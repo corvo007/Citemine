@@ -317,6 +317,11 @@ export function getLanguageDistribution(scope: LibraryScope): Record<string, num
 
 // ── Remove paper from library ───────────────────────────────
 
+/** The libraries a paper is in. A paper in none is deleted, with its files, at the next start (WorkMaintenance). */
+export function getPaperLibraryIds(paperId: string): string[] {
+  return libraryIdsByWork([paperId]).get(paperId) ?? [];
+}
+
 export function removePaperFromLibrary(paperId: string, libraryId: string): void {
   db.delete(libraryWorks)
     .where(and(eq(libraryWorks.workId, paperId), eq(libraryWorks.libraryId, libraryId)))

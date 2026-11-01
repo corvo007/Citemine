@@ -178,6 +178,8 @@ export interface PaperRelationResponse {
 
 export interface RemovePaperResponse {
   removed: string;
+  /** The libraries the paper is still in. None: it is deleted with its PDF at the daemon's next start. */
+  libraryIds: string[];
 }
 
 const uploadPipelineResultSchema = z.object({

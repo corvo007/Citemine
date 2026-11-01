@@ -140,7 +140,7 @@ export const paperMetadataSchema = z.object({
   volume: z.string().nullable(),
   issue: z.string().nullable(),
   pages: z.string().nullable(),
-  /** Libraries the paper is tagged with; filled by list endpoints that span libraries. */
+  /** Libraries the paper is tagged with; filled by list endpoints that span libraries and by GET /api/papers/:id. */
   libraryIds: z.array(z.string()).optional(),
 });
 export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
