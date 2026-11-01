@@ -493,7 +493,7 @@ server.tool(
 
 server.tool(
   "create_library",
-  "Create a new paper library. ID is auto-generated from the display name.",
+  "Create a new paper library and return its ID (a generated lib-… string, not derived from the name). Pass that ID as libraryId to ingest_papers, add_to_library and the other tools that write to a library.",
   {
     displayName: z.string().min(1).describe("Display name"),
     description: z.string().optional().describe("Optional description"),
