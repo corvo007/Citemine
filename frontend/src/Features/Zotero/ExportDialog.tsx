@@ -10,6 +10,9 @@ import { useZoteroTask } from "./useZoteroTask";
 import { ZoteroStatusLines } from "./ZoteroStatusLines";
 import { ZoteroTaskReport } from "./ZoteroTaskReport";
 
+/** The running write, remembered so the page follows it again after a reload (as import and sync are). */
+export const ZOTERO_EXPORT_TASK_KEY = "citemine.zoteroExportTaskId";
+
 /** The papers to write: those an answer cites, or those picked in the paper list. */
 export interface ZoteroExportRequest {
   paperIds: string[];
@@ -20,7 +23,8 @@ export interface ZoteroExportRequest {
 /**
  * "写入 Zotero": the given papers become Zotero items (matched, not duplicated, when Zotero already
  * has them) in a chosen collection, through the Debug Bridge. Rendered whether open or not, so a
- * write keeps being followed after the dialog is closed and its result is there when it reopens.
+ * write keeps being followed after the dialog is closed or the page reloaded, and its progress or result
+ * is there when it reopens (not a second write of the same papers).
  */
 export function ZoteroExportDialog({
   request,
@@ -31,7 +35,7 @@ export function ZoteroExportDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const task = useZoteroTask();
+  const task = useZoteroTask(ZOTERO_EXPORT_TASK_KEY);
   const open = request != null;
   const idle = !task.state.running && !task.state.done;
   const status = useZoteroStatus(open && idle);

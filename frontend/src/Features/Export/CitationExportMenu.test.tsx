@@ -3,14 +3,16 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/Lib/Api/Client";
 import { setLanguage } from "@/Lib/I18n";
-import { streamZoteroTask } from "@/Lib/Sse/Stream";
+import { reconnectZoteroTask, streamZoteroTask } from "@/Lib/Sse/Stream";
 import type * as Stream from "@/Lib/Sse/Stream";
 import { controlStream } from "@/Test/Streams";
+import { ZOTERO_EXPORT_TASK_KEY } from "@/Features/Zotero/ExportDialog";
 import { CitationExportMenu } from "./CitationExportMenu";
 
 vi.mock("@/Lib/Sse/Stream", async (importOriginal) => ({
   ...(await importOriginal<typeof Stream>()),
   streamZoteroTask: vi.fn(),
+  reconnectZoteroTask: vi.fn(),
 }));
 
 function renderMenu(collect: () => { paperIds: string[]; skipped: number }) {
@@ -25,6 +27,7 @@ beforeEach(() => {
   setLanguage("zh");
   localStorage.clear();
   vi.mocked(streamZoteroTask).mockReset();
+  vi.mocked(reconnectZoteroTask).mockReset();
   vi.spyOn(api, "zoteroCollections").mockResolvedValue([
     { key: "COLA", name: "领域核心", parentKey: false, itemCount: 6 },
     { key: "COLB", name: "处方优化", parentKey: "COLA", itemCount: 2 },
@@ -87,6 +90,37 @@ it("writes the papers the menu would export into a chosen Zotero collection and 
   // A finished write has been seen once closed: the next one starts from the form.
   fireEvent.click(screen.getByRole("button", { name: /写入 Zotero…/ }));
   expect(await screen.findByRole("button", { name: "开始写入" })).toBeInTheDocument();
+});
+
+it("follows a write started before the page was reloaded, instead of offering to start another", async () => {
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  localStorage.setItem(ZOTERO_EXPORT_TASK_KEY, "zotero-export-7");
+  const stream = controlStream(vi.mocked(reconnectZoteroTask));
+  renderMenu(() => ({ paperIds: ["w1", "w2"], skipped: 0 }));
+
+  expect(reconnectZoteroTask).toHaveBeenCalledWith("zotero-export-7", expect.anything());
+  stream.emit(
+    { type: "status", data: { step: "export", taskId: "zotero-export-7", replay: true } },
+    {
+      type: "progress",
+      data: { level: "paper", workId: "w1", code: "zotero_exported", message: "Created", paperTitle: "Paper 1" },
+    },
+  );
+  fireEvent.click(screen.getByRole("button", { name: /写入 Zotero…/ }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("正在写入 Zotero…")).toBeInTheDocument();
+  expect(within(dialog).queryByRole("button", { name: "开始写入" })).not.toBeInTheDocument();
+
+  stream.emit(
+    {
+      type: "zotero_result",
+      data: { exported: 2, matched: 0, metadataOnly: 0, skipped: 0, failed: 0, total: 2 },
+    },
+    { type: "done", data: {} },
+  );
+  stream.finish();
+  expect(await within(dialog).findByText("写入完成")).toBeInTheDocument();
+  expect(localStorage.getItem(ZOTERO_EXPORT_TASK_KEY)).toBeNull();
 });
 
 it("says what writing needs when the Debug Bridge has no token, and links to Settings → Zotero", async () => {
