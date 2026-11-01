@@ -33,3 +33,25 @@ export function plainMetadataText(text: string): string {
 export function searchFoldedText(text: string): string {
   return text.normalize("NFKC").replace(/\s/gu, " ").toLowerCase().replace(/ς/gu, "σ");
 }
+
+/** The key journal quality is cached and looked up under: the journal's name, lower-cased and trimmed. */
+export function journalQualityKey(name: string): string {
+  return name.toLowerCase().trim();
+}
+
+/**
+ * One journal however its sources spell it, for counting papers per journal. PubMed gives the NLM
+ * catalogue title ("The New England journal of medicine", "Journal of controlled release : official
+ * journal of the Controlled Release Society", "Advanced materials (Deerfield Beach, Fla.)", "Diabetes,
+ * obesity & metabolism"), Crossref and OpenAlex the publisher's ("New England Journal of Medicine").
+ * On top of the quality key: no leading "the", no NLM subtitle (" : …") or trailing place "(…)", "&" as
+ * "and". Not an identity: two journals of one title (which NLM tells apart by place) count as one.
+ */
+export function journalGroupKey(name: string): string {
+  return journalQualityKey(name)
+    .replace(/^the\s+/u, "")
+    .replace(/\s+:\s.*$/u, "")
+    .replace(/\s*\([^()]*\)$/u, "")
+    .replace(/\s*&\s*/gu, " and ")
+    .trim();
+}

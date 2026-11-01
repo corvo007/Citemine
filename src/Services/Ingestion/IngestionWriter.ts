@@ -3,7 +3,7 @@ import { works, evidenceObjects, retrievalViews, libraryWorks, journalQualityCac
 import { eq } from "drizzle-orm";
 import { generateId } from "@/Lib/IdGenerator";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { plainMetadataText } from "@/Lib/MetadataText";
+import { plainMetadataText, journalQualityKey } from "@/Lib/MetadataText";
 import { toStoredLocation } from "@/Services/Ingestion/ContentStore";
 import type { PendingEmbedding, ProjectedObject } from "@/Types/Retrieval";
 
@@ -203,7 +203,7 @@ function lookupCachedQuality(journal: string | undefined): {
       sciQuartile: journalQualityCache.sciQuartile,
     })
     .from(journalQualityCache)
-    .where(eq(journalQualityCache.journalName, journal.toLowerCase().trim()))
+    .where(eq(journalQualityCache.journalName, journalQualityKey(journal)))
     .get();
   return {
     tier: row?.qualityTier ?? null,

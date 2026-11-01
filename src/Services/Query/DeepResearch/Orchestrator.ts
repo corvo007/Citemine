@@ -399,7 +399,7 @@ function buildWriterHandoff(
       totalPapers: corpus.totalPapers,
       fullTextRate: corpus.totalPapers > 0 ? corpus.fullText / corpus.totalPapers : 0,
       yearRange: [years[0] ?? 0, years[years.length - 1] ?? 0],
-      topJournals: corpus.topJournals.slice(0, 5),
+      topJournals: corpus.topJournals.slice(0, 5).map((j) => j.journal),
     },
     domainEvidence: domainEvidenceStore.handoffIndex(),
     keyPaperIds: evaluation.keyPaperIds,

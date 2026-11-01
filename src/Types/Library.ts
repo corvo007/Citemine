@@ -196,7 +196,8 @@ export const corpusOverviewSchema = z.object({
   abstractOnly: z.number(),
   byJournalTier: z.record(z.string(), z.number()),
   byYear: z.record(z.string(), z.number()),
-  topJournals: z.array(z.string()),
+  /** The ten journals with most papers, each counted under all its spellings (journalGroupKey) */
+  topJournals: z.array(z.object({ journal: z.string(), count: z.number() })),
   recentSearchQueries: z.array(z.string()),
 });
 export type CorpusOverview = z.infer<typeof corpusOverviewSchema>;

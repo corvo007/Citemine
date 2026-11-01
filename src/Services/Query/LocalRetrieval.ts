@@ -28,6 +28,7 @@ import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import type { LibraryScope } from "@/Types/Library";
 import { lanceInFilter } from "@/Lib/LanceFilter";
+import { journalQualityKey } from "@/Lib/MetadataText";
 
 /** The works a scope reads, narrowed to paperIds; every library unnarrowed is never listed (annScopeFilter). */
 function scopedWorkIds(scope: LibraryScope, paperIds?: string[]): string[] {
@@ -551,7 +552,9 @@ function prefetchFilterMetadata(candidates: CandidateEvidence[]): FilterMetadata
   const jqMap = new Map<string, { impactFactor: number | null; sciQuartile: string | null; isWarned: number | null }>();
   const normalizedJournals = [
     ...new Set(
-      worksData.map((w) => w.journal?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0),
+      worksData
+        .map((w) => (w.journal != null ? journalQualityKey(w.journal) : null))
+        .filter((j): j is string => j != null && j.length > 0),
     ),
   ];
   if (normalizedJournals.length > 0) {
@@ -573,7 +576,7 @@ function prefetchFilterMetadata(candidates: CandidateEvidence[]): FilterMetadata
   // Pre-build workId→normalized journal lookup so filter loop avoids repeated toLowerCase/trim
   const workJournalNorm = new Map<string, string>();
   for (const w of worksData) {
-    if (w.journal != null) workJournalNorm.set(w.id, w.journal.toLowerCase().trim());
+    if (w.journal != null) workJournalNorm.set(w.id, journalQualityKey(w.journal));
   }
 
   return { workMap, jqMap, workJournalNorm };

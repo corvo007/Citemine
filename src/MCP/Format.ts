@@ -226,7 +226,7 @@ export function formatCorpusOverview(o: CorpusOverview): string {
     ...Object.entries(o.byJournalTier).map(([t, n]) => `  ${t}: ${n}`),
   ];
   if (o.topJournals.length > 0) {
-    lines.push("", "Top journals:", ...o.topJournals.slice(0, 10).map((j) => `  ${j}`));
+    lines.push("", "Top journals (papers):", ...o.topJournals.map((j) => `  ${j.journal}: ${j.count}`));
   }
   return lines.join("\n");
 }

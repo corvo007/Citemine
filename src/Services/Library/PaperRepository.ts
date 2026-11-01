@@ -11,7 +11,7 @@ import {
   UNTITLED_TITLE,
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
-import { searchFoldedText } from "@/Lib/MetadataText";
+import { searchFoldedText, journalQualityKey, journalGroupKey } from "@/Lib/MetadataText";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 import { storedPdfExists } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
@@ -82,7 +82,11 @@ type JournalQuality = { impactFactor: number | null; sciQuartile: string | null 
 /** Journal quality by lowercased, trimmed journal name. */
 function journalQualityByName(journals: Array<string | null>): Map<string, JournalQuality> {
   const names = [
-    ...new Set(journals.map((j) => j?.toLowerCase().trim()).filter((j): j is string => j != null && j.length > 0)),
+    ...new Set(
+      journals
+        .map((j) => (j != null ? journalQualityKey(j) : null))
+        .filter((j): j is string => j != null && j.length > 0),
+    ),
   ];
   const result = new Map<string, JournalQuality>();
   const BATCH = 900;
@@ -169,7 +173,7 @@ export function getPaperMetadata(paperId: string, libraryId: string | string[] |
             sciQuartile: journalQualityCache.sciQuartile,
           })
           .from(journalQualityCache)
-          .where(eq(journalQualityCache.journalName, work.journal.toLowerCase().trim()))
+          .where(eq(journalQualityCache.journalName, journalQualityKey(work.journal)))
           .get()
       : undefined;
 
@@ -231,7 +235,7 @@ function batchMap<R extends SummaryRow, T>(
     const jqMap = journalQualityByName(rows.map((w) => w.journal));
     for (const w of rows) {
       if (result.has(w.id)) continue;
-      result.set(w.id, map(w, w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined));
+      result.set(w.id, map(w, w.journal != null ? jqMap.get(journalQualityKey(w.journal)) : undefined));
     }
   }
   return result;
@@ -272,14 +276,27 @@ export function getCorpusOverview(libraryId: string | null): CorpusOverview {
   const byJournalTier: Record<string, number> = {};
   for (const r of tierRows) byJournalTier[r.tier != null ? `tier${r.tier}` : "unrated"] = r.n;
 
-  const journalRows = db
+  // One entry per journal however its sources spell it. It is named by its most frequent spelling,
+  // preferring one the grouping leaves as is (the publisher's title over NLM's "The …", " : subtitle").
+  const journals = new Map<string, { journal: string; count: number; rank: [number, number] }>();
+  for (const r of db
     .select({ journal: works.journal, n: count() })
     .from(works)
     .where(libFilter)
     .groupBy(works.journal)
-    .all()
-    .filter((r) => normalizeMetadataString(r.journal) != null);
-  journalRows.sort((a, b) => b.n - a.n);
+    .all()) {
+    const journal = normalizeMetadataString(r.journal);
+    if (journal == null) continue;
+    const key = journalGroupKey(journal);
+    const rank: [number, number] = [key === journalQualityKey(journal) ? 1 : 0, r.n];
+    const entry = journals.get(key);
+    if (entry == null) journals.set(key, { journal, count: r.n, rank });
+    else {
+      entry.count += r.n;
+      if (rank[0] > entry.rank[0] || (rank[0] === entry.rank[0] && rank[1] > entry.rank[1]))
+        Object.assign(entry, { journal, rank });
+    }
+  }
 
   return {
     totalPapers,
@@ -287,10 +304,10 @@ export function getCorpusOverview(libraryId: string | null): CorpusOverview {
     abstractOnly: totalPapers - fullText,
     byJournalTier,
     byYear,
-    topJournals: journalRows
+    topJournals: [...journals.values()]
+      .sort((a, b) => b.count - a.count || a.journal.localeCompare(b.journal))
       .slice(0, 10)
-      .map((r) => normalizeMetadataString(r.journal))
-      .filter((journal): journal is string => journal != null),
+      .map(({ journal, count }) => ({ journal, count })),
     recentSearchQueries: [],
   };
 }
@@ -487,7 +504,7 @@ export function listLibraryPapersPage(
     if (sortBy === "year") return w.year ?? null;
     if (sortBy === "citationCount") return w.citationCount ?? null;
     return (
-      w.impactFactor ?? (w.journal != null ? jqMap?.get(w.journal.toLowerCase().trim())?.impactFactor : null) ?? null
+      w.impactFactor ?? (w.journal != null ? jqMap?.get(journalQualityKey(w.journal))?.impactFactor : null) ?? null
     );
   };
   const keyed = rows.map((w) => ({ w, key: sortValue(w) }));
@@ -505,7 +522,7 @@ export function listLibraryPapersPage(
   const tags = libraryIdsByWork(page.map((w) => w.id));
   return {
     papers: page.map((w) => ({
-      ...mapRowToPaperMetadata(w, w.journal != null ? pageJq.get(w.journal.toLowerCase().trim()) : undefined),
+      ...mapRowToPaperMetadata(w, w.journal != null ? pageJq.get(journalQualityKey(w.journal)) : undefined),
       libraryIds: tags.get(w.id) ?? [],
     })),
     total: rows.length,

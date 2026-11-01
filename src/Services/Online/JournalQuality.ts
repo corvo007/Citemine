@@ -5,6 +5,7 @@ import { lookupOpenAlexSource, type OpenAlexSourceStats } from "@/Providers/Meta
 import type { JournalQuality } from "@/Types/Retrieval";
 import type { JournalQualityConfig } from "@/Types/Settings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
+import { journalQualityKey } from "@/Lib/MetadataText";
 import { log } from "@/Lib/Logger";
 import { openAlexApiKey } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
@@ -56,7 +57,7 @@ export async function batchLookupJournalQuality(
   config: JournalQualityConfig,
   signal?: AbortSignal,
 ): Promise<Map<string, JournalQuality>> {
-  const unique = [...new Set(journalNames.map((n) => n.toLowerCase().trim()).filter((n) => n.length > 0))];
+  const unique = [...new Set(journalNames.map(journalQualityKey).filter((n) => n.length > 0))];
   if (unique.length === 0) return new Map();
 
   // Batch cache read — single query instead of N per-journal queries (was N+1)
@@ -222,7 +223,7 @@ function batchReadCache(
 function writeCache(journalName: string, quality: JournalQuality, rawData: unknown): void {
   db.insert(journalQualityCache)
     .values({
-      journalName: journalName.toLowerCase().trim(),
+      journalName: journalQualityKey(journalName),
       qualityTier: quality.tier,
       impactFactor: quality.impactFactor,
       sciQuartile: quality.sciQuartile,

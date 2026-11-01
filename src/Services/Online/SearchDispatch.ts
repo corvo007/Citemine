@@ -10,6 +10,7 @@ import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
+import { journalQualityKey } from "@/Lib/MetadataText";
 
 export { normalizeS2Paper };
 export type { NormalizedPaper };
@@ -133,7 +134,7 @@ export async function enrichPapers(
   if (journalNames.length > 0) {
     const qualityMap = await batchLookupJournalQuality(journalNames, getSettings().journalQuality, signal);
     for (const paper of papers) {
-      if (paper.journal != null) paper.quality = qualityMap.get(paper.journal.toLowerCase().trim());
+      if (paper.journal != null) paper.quality = qualityMap.get(journalQualityKey(paper.journal));
     }
   }
 }

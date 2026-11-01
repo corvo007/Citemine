@@ -57,7 +57,9 @@ export function buildDemoStats(papers: PaperMetadata[]): PaperStatsResponse {
       abstractOnly: papers.length - fullTextCount,
       byJournalTier,
       byYear,
-      topJournals: [...new Set(papers.map((paper) => paper.journal))].slice(0, 10),
+      topJournals: [...new Set(papers.map((paper) => paper.journal))]
+        .slice(0, 10)
+        .map((journal) => ({ journal, count: papers.filter((paper) => paper.journal === journal).length })),
       recentSearchQueries: [],
     },
     sources: [...sourceCounts.entries()].map(([mode, count]) => ({ mode, count })),
