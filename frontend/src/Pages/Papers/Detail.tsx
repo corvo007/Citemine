@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, RefreshCw, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
@@ -8,6 +9,7 @@ import { asRecord } from "@/Lib/Records";
 import { paperLookupUnavailableSchema } from "@/Types/Library";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/Lib/Api/Types";
 import { AuthorList } from "@/Components/AuthorList";
+import { Dialog } from "@/Components/Dialog";
 import { Badge, Button, IconButton } from "@/Components/Ui";
 import { FulltextSourceBadge } from "@/Components/SourceBadges";
 import { CHUNK_WINDOW } from "./Shared";
@@ -68,6 +70,10 @@ export function PaperDetail({
   const { t } = useTranslation();
   const pdfHref = demo ? null : apiUrl(`/api/papers/${encodeURIComponent(paper.paperId)}/pdf`);
   const libraryIds = paper.libraryIds ?? [];
+  // A paper no library tags is deleted, with its PDF, when the daemon next starts: removing its last
+  // tag asks first.
+  const [lastLibrary, setLastLibrary] = useState<string | null>(null);
+  const lastLibraryName = lastLibrary == null ? "" : (libraryNames.get(lastLibrary) ?? lastLibrary);
 
   return (
     <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-full shrink-0 flex-col border-l border-line bg-surface shadow-xl sm:w-[420px] sm:max-w-[calc(100%-2rem)] lg:relative lg:z-auto lg:max-w-[45vw] lg:shadow-none">
@@ -143,7 +149,7 @@ export function PaperDetail({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onRemoveFromLibrary(id)}
+                        onClick={() => (libraryIds.length === 1 ? setLastLibrary(id) : onRemoveFromLibrary(id))}
                         title={t("papers.removeFromLibrary", { name })}
                         aria-label={t("papers.removeFromLibrary", { name })}
                         className="rounded p-0.5 text-faint hover:bg-danger-soft hover:text-danger"
@@ -172,6 +178,31 @@ export function PaperDetail({
             {t("papers.tabSimilar")}
           </DetailTab>
         </div>
+
+        <Dialog
+          open={lastLibrary != null}
+          onOpenChange={(open) => {
+            if (!open) setLastLibrary(null);
+          }}
+          title={t("papers.removeLastTitle")}
+          footer={
+            <>
+              <Button onClick={() => setLastLibrary(null)}>{t("papers.cancel")}</Button>
+              <Button
+                variant="danger"
+                icon={Trash2}
+                onClick={() => {
+                  if (lastLibrary != null) onRemoveFromLibrary(lastLibrary);
+                  setLastLibrary(null);
+                }}
+              >
+                {t("papers.removeLastConfirm")}
+              </Button>
+            </>
+          }
+        >
+          <p className="leading-relaxed text-ink-2">{t("papers.removeLastBody", { name: lastLibraryName })}</p>
+        </Dialog>
 
         {relationTab === "chunks" && paper.fulltextSource === "abstract_only" ? (
           <div className="space-y-3 p-4">

@@ -65,6 +65,10 @@ export const papersStrings = {
     noLookupIdentifier: "这篇论文没有 DOI 或 Semantic Scholar ID，查不到它的参考文献、被引与相似论文。",
     abstractOnlyNoChunks: "这篇论文只有摘要与元数据，没有正文段落。",
     listFailed: "论文列表没有加载出来",
+    removeLastTitle: "移出最后一个库？",
+    removeLastBody:
+      "这篇论文只在「{{name}}」里。移出后它不再属于任何库，CiteMine 下次启动时会把它连同 PDF 和已建立的正文索引一起删除，无法恢复。",
+    removeLastConfirm: "移出，下次启动时删除",
   },
   en: {
     refresh: "Refresh",
@@ -133,5 +137,9 @@ export const papersStrings = {
       "This paper has no DOI or Semantic Scholar ID, so its references, citing papers and similar papers cannot be looked up.",
     abstractOnlyNoChunks: "Only the abstract and metadata of this paper are kept; it has no body passages.",
     listFailed: "The paper list did not load",
+    removeLastTitle: "Remove it from its last library?",
+    removeLastBody:
+      "This paper is only in {{name}}. Once removed it belongs to no library, and the next time CiteMine starts it is deleted together with its PDF and its indexed text. This cannot be undone.",
+    removeLastConfirm: "Remove, delete at next start",
   },
 } as const;
