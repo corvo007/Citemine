@@ -18,6 +18,13 @@ export type SearchMode = z.infer<typeof searchModeSchema>;
 export const queryStatusSchema = z.enum(["queued", "searching", "answering", "done", "error", "cancelled"]);
 export type QueryStatus = z.infer<typeof queryStatusSchema>;
 
+/** GET /api/queries: one page of the run history, newest first; without parameters the latest 50. */
+export const queryListParamsSchema = z.object({
+  libraryId: z.string().optional(),
+  limit: z.coerce.number().int().positive().max(200).default(50),
+  offset: z.coerce.number().int().nonnegative().default(0),
+});
+
 export const retrievalStrategySchema = z.enum(["fts", "ann", "visual"]);
 export type RetrievalStrategy = z.infer<typeof retrievalStrategySchema>;
 

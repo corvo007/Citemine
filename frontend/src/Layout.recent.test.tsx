@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "@/Layout";
@@ -69,7 +69,8 @@ describe("Layout recent queries", () => {
     await waitFor(() => {
       expect(apiMock.listQueries).toHaveBeenCalled();
     });
-    expect(apiMock.listQueries).toHaveBeenCalledWith();
+    // The newest page, and one run more to tell whether older ones exist.
+    expect(apiMock.listQueries).toHaveBeenCalledWith({ limit: 51 });
   });
 
   it("lists a named run by its title and an unnamed one by its question", async () => {
@@ -134,6 +135,35 @@ describe("Layout recent queries", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
     await waitFor(() => expect(screen.queryByText("shell.running")).not.toBeInTheDocument());
     expect(apiMock.listQueries).toHaveBeenCalledTimes(3);
+  });
+
+  it("loads older runs below the newest page, a page at a time, until none are left", async () => {
+    const run = (n: number): RecentQuery => ({
+      id: `q-${n}`, question: `Question ${n}`, title: null, searchMode: "local", libraryId: "lib-a",
+      libraryScope: "library", status: "done", createdAt: null, completedAt: null, duration: null, isRunning: false,
+    });
+    const runs = Array.from({ length: 120 }, (_, n) => run(n));
+    apiMock.listQueries.mockImplementation(async ({ limit, offset = 0 }: { limit: number; offset?: number }) =>
+      runs.slice(offset, offset + limit));
+    render(
+      <MemoryRouter initialEntries={["/search"]}>
+        <Routes>
+          <Route path="/" element={<Layout />}>
+            <Route path="search" element={<div>search content</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByText("Question 49");
+    expect(screen.queryByText("Question 50")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "shell.loadOlder" }));
+    await screen.findByText("Question 99");
+    expect(apiMock.listQueries).toHaveBeenLastCalledWith({ limit: 51, offset: 50 });
+    fireEvent.click(screen.getByRole("button", { name: "shell.loadOlder" }));
+    await screen.findByText("Question 119");
+    // The last page is short: nothing older is left to load.
+    expect(screen.queryByRole("button", { name: "shell.loadOlder" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Question \d+/u })).toHaveLength(120);
   });
 });
 

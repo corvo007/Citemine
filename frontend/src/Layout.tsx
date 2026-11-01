@@ -44,12 +44,20 @@ const CLOSED_DRAWER: DrawerState = { open: false, title: "", content: null };
 /** Fired by the global ⌘K shortcut; the search page focuses its composer when it hears it. */
 export const FOCUS_SEARCH_EVENT = "citemine:focus-search";
 
+/** Runs per page of the recent list; one more is asked for to tell whether older ones exist. */
+const RECENT_PAGE = 50;
+
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
+  // The newest page, read again on every refresh, and the older pages loaded below it on request.
   const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
+  const [olderQueries, setOlderQueries] = useState<RecentQuery[]>([]);
+  const [newestHasMore, setNewestHasMore] = useState(false);
+  const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [recentError, setRecentError] = useState<UiMessage | null>(null);
   // Bumped by the error banner's "Retry" and by the list's own re-reads.
   const [retries, setRetries] = useState(0);
@@ -98,9 +106,10 @@ export function Layout() {
     let cancelled = false;
     async function loadRecent() {
       try {
-        const queries = await api.listQueries();
+        const queries = await api.listQueries({ limit: RECENT_PAGE + 1 });
         if (!cancelled) {
-          setRecentQueries(queries);
+          setRecentQueries(queries.slice(0, RECENT_PAGE));
+          setNewestHasMore(queries.length > RECENT_PAGE);
           setRecentError(null);
           // The backend answers again, so a library list that failed while it was away loads now.
           if (useLibraryStore.getState().error != null) void load();
@@ -119,7 +128,11 @@ export function Layout() {
   // (backing off to 30 s), and while it shows a run as running, which can end, or lose its backend
   // to a restart, with no page here to say so. The banner and the marks clear without a click.
   const failing = recentError != null || libraryError != null;
-  const anyRunning = recentQueries.some((query) => query.isRunning);
+  const shownQueries = useMemo(() => {
+    const newest = new Set(recentQueries.map((query) => query.id));
+    return [...recentQueries, ...olderQueries.filter((query) => !newest.has(query.id))];
+  }, [olderQueries, recentQueries]);
+  const anyRunning = shownQueries.some((query) => query.isRunning);
   const failedAttempts = useRef(0);
   useEffect(() => {
     if (!failing) failedAttempts.current = 0;
@@ -128,6 +141,22 @@ export function Layout() {
     const timer = window.setTimeout(() => setRetries((count) => count + 1), delay);
     return () => window.clearTimeout(timer);
   }, [anyRunning, failing, retries]);
+
+  // The next page after the runs shown; runs started since then shift it, so a run seen twice is shown once.
+  const loadOlder = useCallback(() => {
+    setLoadingOlder(true);
+    api
+      .listQueries({ limit: RECENT_PAGE + 1, offset: shownQueries.length })
+      .then((page) => {
+        setOlderQueries((older) => {
+          const known = new Set(older.map((query) => query.id));
+          return [...older, ...page.slice(0, RECENT_PAGE).filter((query) => !known.has(query.id))];
+        });
+        setOlderHasMore(page.length > RECENT_PAGE);
+      })
+      .catch((error: unknown) => setRecentError(readError(error)))
+      .finally(() => setLoadingOlder(false));
+  }, [shownQueries.length]);
 
   const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
 
@@ -217,8 +246,8 @@ export function Layout() {
               <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("nav.recent")}</span>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              {recentQueries.length === 0 && <div className="px-2 py-2 text-xs text-faint">{t("shell.noQueries")}</div>}
-              {recentQueries.map((query) => {
+              {shownQueries.length === 0 && <div className="px-2 py-2 text-xs text-faint">{t("shell.noQueries")}</div>}
+              {shownQueries.map((query) => {
                 const isDr = query.searchMode === "deep_research";
                 // A run goes by its title; hovering shows the whole of it, and only the run's own
                 // question bar opens onto the question.
@@ -263,6 +292,16 @@ export function Layout() {
                   </NavLink>
                 );
               })}
+              {(olderHasMore ?? newestHasMore) && (
+                <button
+                  type="button"
+                  onClick={loadOlder}
+                  disabled={loadingOlder}
+                  className="w-full rounded-md px-2 py-1.5 text-left text-xs text-muted hover:bg-surface-2 hover:text-ink disabled:cursor-wait disabled:opacity-60"
+                >
+                  {t(loadingOlder ? "common.loading" : "shell.loadOlder")}
+                </button>
+              )}
             </div>
           </div>
         )}

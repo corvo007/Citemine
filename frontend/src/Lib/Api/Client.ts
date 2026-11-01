@@ -152,10 +152,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ action: "delete", name }),
     }),
-  listQueries: (libraryId?: string) =>
-    apiFetch<RecentQuery[]>(
-      libraryId == null ? "/api/queries" : `/api/queries?libraryId=${encodeURIComponent(libraryId)}`,
-    ),
+  /** One page of the run history, newest first. */
+  listQueries: (page: { limit: number; offset?: number }) =>
+    apiFetch<RecentQuery[]>(`/api/queries?limit=${page.limit}&offset=${page.offset ?? 0}`),
   getQuery: (queryId: string) =>
     apiFetch<{
       question: string;

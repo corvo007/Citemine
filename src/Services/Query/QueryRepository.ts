@@ -361,8 +361,8 @@ export function cleanupStaleQueries(runningTaskIds: Set<string>): number {
   return cleaned;
 }
 
-/** List recent queries for a library, ordered by createdAt desc. */
-export function listQueries(libraryId?: string) {
+/** One page of the run history (of one library, or all), newest first. */
+export function listQueries({ libraryId, limit, offset }: { libraryId?: string; limit: number; offset: number }) {
   const q = db
     .select({
       id: queries.id,
@@ -377,10 +377,14 @@ export function listQueries(libraryId?: string) {
       duration: queries.duration,
     })
     .from(queries);
-  return (libraryId != null ? q.where(eq(queries.libraryId, libraryId)) : q)
-    .orderBy(desc(queries.createdAt))
-    .limit(50)
-    .all();
+  return (
+    (libraryId != null ? q.where(eq(queries.libraryId, libraryId)) : q)
+      // Runs created in the same second keep one order, so pages neither repeat nor skip one.
+      .orderBy(desc(queries.createdAt), desc(queries.id))
+      .limit(limit)
+      .offset(offset)
+      .all()
+  );
 }
 
 /**

@@ -21,7 +21,13 @@ import {
 } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
-import { queryBodySchema, queryStatusSchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
+import {
+  queryBodySchema,
+  queryListParamsSchema,
+  queryStatusSchema,
+  searchModeSchema,
+  type QueryPlan,
+} from "@/Types/Query";
 import type { RecentQuery } from "@/Types/Api";
 import { respondBodySchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
@@ -174,17 +180,18 @@ queriesRoute.get(
   },
 );
 
-/** GET /api/queries — List recent queries */
+/** GET /api/queries — One page of the run history, newest first (the latest 50 without parameters) */
 queriesRoute.get(
   "/",
   describeRoute({
     tags: ["Queries"],
-    summary: "列出最近 50 条查询（含运行状态）",
+    summary: "按页列出查询（含运行状态），默认最近 50 条",
+    description: "?limit=（1–200，默认 50）&offset=（默认 0）翻页；?libraryId= 只列该库的运行。",
     responses: { 200: { description: "按 createdAt 降序排列的查询列表" } },
   }),
+  zValidator("query", queryListParamsSchema),
   (c) => {
-    const libraryId = c.req.query("libraryId");
-    const queries = listQueries(libraryId ?? undefined);
+    const queries = listQueries(c.req.valid("query"));
     // Annotate each query with whether it's still running in memory
     const payload: RecentQuery[] = queries.map((q) => ({
       ...q,
