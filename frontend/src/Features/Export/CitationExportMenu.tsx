@@ -34,7 +34,7 @@ export function CitationExportMenu({
   const menuRef = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ danger: boolean; text: UiMessage } | null>(null);
+  const [notice, setNotice] = useState<{ danger: boolean; texts: UiMessage[] } | null>(null);
   const [zoteroRequest, setZoteroRequest] = useState<ZoteroExportRequest | null>(null);
 
   // A <details> menu stays open on an outside click unless told otherwise.
@@ -57,7 +57,7 @@ export function CitationExportMenu({
     setOpen(false);
     const { paperIds, skipped } = collect();
     if (paperIds.length === 0) {
-      setNotice({ danger: false, text: { key: "export.noPapers" } });
+      setNotice({ danger: false, texts: [{ key: "export.noPapers" }] });
       return;
     }
     setBusy(true);
@@ -68,9 +68,14 @@ export function CitationExportMenu({
         const fileName = exportFileName(name, choice.extension, new Date());
         saveFile(new Blob([result.content], { type: choice.type }), fileName);
         const left = skipped + result.missing.length;
-        if (left > 0) setNotice({ danger: false, text: { key: "export.skipped", values: { count: left } } });
+        const texts: UiMessage[] = [];
+        if (left > 0) texts.push({ key: "export.skipped", values: { count: left } });
+        if (result.untitled.length > 0) texts.push({ key: "export.untitled", values: { count: result.untitled.length } });
+        if (texts.length > 0) setNotice({ danger: false, texts });
       })
-      .catch((err: unknown) => setNotice({ danger: true, text: { key: "export.failed", values: { message: readError(err) } } }))
+      .catch((err: unknown) =>
+        setNotice({ danger: true, texts: [{ key: "export.failed", values: { message: readError(err) } }] }),
+      )
       .finally(() => setBusy(false));
   };
 
@@ -78,7 +83,7 @@ export function CitationExportMenu({
   const writeToZotero = () => {
     setOpen(false);
     const papers = collect();
-    if (papers.paperIds.length === 0) setNotice({ danger: false, text: { key: "export.noPapers" } });
+    if (papers.paperIds.length === 0) setNotice({ danger: false, texts: [{ key: "export.noPapers" }] });
     else setZoteroRequest(papers);
   };
 
@@ -121,9 +126,9 @@ export function CitationExportMenu({
             "max-w-64 truncate font-sans text-[11px] font-normal",
             notice.danger ? "text-danger" : "text-muted",
           )}
-          title={messageText(notice.text)}
+          title={notice.texts.map(messageText).join(" ")}
         >
-          {messageText(notice.text)}
+          {notice.texts.map(messageText).join(" ")}
         </span>
       )}
     </span>

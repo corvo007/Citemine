@@ -8,12 +8,16 @@ import type * as Stream from "@/Lib/Sse/Stream";
 import { controlStream } from "@/Test/Streams";
 import { ZOTERO_EXPORT_TASK_KEY } from "@/Features/Zotero/ExportDialog";
 import { CitationExportMenu } from "./CitationExportMenu";
+import { saveFile } from "./Download";
+import type * as Download from "./Download";
 
 vi.mock("@/Lib/Sse/Stream", async (importOriginal) => ({
   ...(await importOriginal<typeof Stream>()),
   streamZoteroTask: vi.fn(),
   reconnectZoteroTask: vi.fn(),
 }));
+
+vi.mock("./Download", async (importOriginal) => ({ ...(await importOriginal<typeof Download>()), saveFile: vi.fn() }));
 
 function renderMenu(collect: () => { paperIds: string[]; skipped: number }) {
   return render(
@@ -136,6 +140,23 @@ it("says what writing needs when the Debug Bridge has no token, and links to Set
   );
   expect(within(dialog).getByRole("button", { name: "开始写入" })).toBeDisabled();
   expect(streamZoteroTask).not.toHaveBeenCalled();
+});
+
+it("downloads the cited papers and says which it left out: other sources, and papers nothing identifies", async () => {
+  const exportCitations = vi
+    .spyOn(api, "exportCitations")
+    .mockResolvedValue({ content: "TY  - JOUR\r\nER  - \r\n", count: 1, missing: [], untitled: ["w2"] });
+  renderMenu(() => ({ paperIds: ["w1", "w2"], skipped: 1 }));
+
+  fireEvent.click(screen.getByRole("button", { name: /RIS/ }));
+
+  expect(exportCitations).toHaveBeenCalledWith({ paperIds: ["w1", "w2"], format: "ris" });
+  await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
+  expect(
+    await screen.findByText(
+      "已跳过 1 条非论文来源（试验、标签、数据库记录） 1 篇论文没有标题、DOI 或 PMID，未写入文件",
+    ),
+  ).toBeInTheDocument();
 });
 
 it("opens nothing when the answer cites no papers", () => {

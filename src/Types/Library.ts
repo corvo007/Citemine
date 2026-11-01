@@ -83,10 +83,15 @@ export const citationExportResponseSchema = z.object({
   /** Papers written; ids not in the works table are listed in `missing`. */
   count: z.number().int().nonnegative(),
   missing: z.array(z.string()),
+  /** Papers left out because nothing identifies them: no title, DOI or PMID. */
+  untitled: z.array(z.string()),
 });
 export type CitationExportResponse = z.infer<typeof citationExportResponseSchema>;
 
 // --- Paper metadata (returned by library/paper queries) ---
+
+/** The title paper metadata carries for a work stored without one (PaperMetadata.title is never null). */
+export const UNTITLED_TITLE = "Untitled";
 
 /** Who made a library: the user, or a Deep Research run collecting its papers. */
 export const libraryOriginSchema = z.enum(["user", "deep_research"]);

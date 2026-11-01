@@ -185,6 +185,7 @@ export const resources = {
         bibtexHint: "LaTeX",
         noPapers: "没有引用的论文可导出",
         skipped: "已跳过 {{count}} 条非论文来源（试验、标签、数据库记录）",
+        untitled: "{{count}} 篇论文没有标题、DOI 或 PMID，未写入文件",
       },
       source: {
         citedPassage: "引用段落",
@@ -431,6 +432,7 @@ export const resources = {
         bibtexHint: "LaTeX",
         noPapers: "No cited papers to export",
         skipped: "Skipped {{count}} non-paper sources (trials, labels, database records)",
+        untitled: "Left out {{count}} paper(s) with no title, DOI or PMID",
       },
       source: {
         citedPassage: "Cited passage",

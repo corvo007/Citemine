@@ -1,6 +1,6 @@
 import { decodeHtmlEntities } from "@/Lib/HtmlEntities";
 import { splitPersonName } from "@/Lib/PersonName";
-import type { PaperMetadata } from "@/Types/Library";
+import { UNTITLED_TITLE, type PaperMetadata } from "@/Types/Library";
 
 /**
  * RIS and BibTeX for reference managers (Zotero, EndNote, Mendeley, BibTeX/LaTeX), from the works
@@ -22,10 +22,17 @@ const journalOf = (paper: PaperMetadata): string | null =>
   paper.journal.length > 0 ? oneLine(decodeHtmlEntities(paper.journal)) : null;
 
 // Titles from PubMed and Crossref can carry escaped inline HTML ("&lt;i&gt;in vivo&lt;/i&gt;"), and
-// PubMed ends them with a period, which reference managers drop on their own imports.
+// PubMed ends them with a period, which reference managers drop on their own imports. A work stored
+// without a title has none here: the placeholder the library shows is not its title.
 const INLINE_TAG = /<(\/?)(i|em|b|strong|sub|sup|span)\b[^>]*>/giu;
-const titleOf = (paper: PaperMetadata): string => oneLine(decodeHtmlEntities(paper.title)).replace(/(?<!\.)\.$/u, "");
+const titleOf = (paper: PaperMetadata): string =>
+  paper.title === UNTITLED_TITLE ? "" : oneLine(decodeHtmlEntities(paper.title)).replace(/(?<!\.)\.$/u, "");
 const plainTitle = (paper: PaperMetadata): string => titleOf(paper).replace(INLINE_TAG, "");
+
+/** Whether a reference manager can place the record: it has a title, a DOI or a PMID. */
+export function isCitable(paper: PaperMetadata): boolean {
+  return plainTitle(paper).length > 0 || paper.doi != null || paper.pmid != null;
+}
 
 function risType(paper: PaperMetadata): string {
   if (isConference(paper)) return "CPAPER";
@@ -120,7 +127,10 @@ const asciiWord = (text: string): string =>
     .replace(/[^A-Za-z0-9]/gu, "")
     .toLowerCase();
 
-/** "barth2018boron": first author's family name, year, first word of the title of four letters or more. */
+/**
+ * "barth2018boron": first author's family name, year, first word of the title of four letters or more;
+ * a record with none of them is keyed by its DOI or PMID ("doi101038s41586…").
+ */
 function citationKey(paper: PaperMetadata): string {
   const first = paper.authors[0];
   const family = first != null ? asciiWord(splitPersonName(first).family) : "";
@@ -130,7 +140,8 @@ function citationKey(paper: PaperMetadata): string {
       .map(asciiWord)
       .find((part) => part.length >= 4) ?? "";
   const key = `${family}${yearOf(paper) ?? ""}${word}`;
-  return key.length > 0 ? key : "ref";
+  if (key.length > 0) return key;
+  return paper.doi != null ? `doi${asciiWord(paper.doi)}` : `pmid${asciiWord(paper.pmid ?? paper.paperId)}`;
 }
 
 function bibtexAuthor(author: string): string {

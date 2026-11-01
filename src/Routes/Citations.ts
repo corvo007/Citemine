@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
-import { formatBibtex, formatRis } from "@/Lib/CitationFormats";
+import { formatBibtex, formatRis, isCitable } from "@/Lib/CitationFormats";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { citationExportBodySchema, type CitationExportResponse } from "@/Types/Library";
 
@@ -21,10 +21,13 @@ citationsRoute.post(
     const ids = [...new Set(paperIds)];
     const found = batchGetPaperMetadata(ids);
     const papers = ids.flatMap((id) => found.get(id) ?? []);
+    // A record with nothing to identify it is an empty entry in the reference manager: leave it out, say so.
+    const citable = papers.filter(isCitable);
     const payload: CitationExportResponse = {
-      content: format === "ris" ? formatRis(papers) : formatBibtex(papers),
-      count: papers.length,
+      content: format === "ris" ? formatRis(citable) : formatBibtex(citable),
+      count: citable.length,
       missing: ids.filter((id) => !found.has(id)),
+      untitled: papers.filter((paper) => !isCitable(paper)).map((paper) => paper.paperId),
     };
     return c.json(payload);
   },

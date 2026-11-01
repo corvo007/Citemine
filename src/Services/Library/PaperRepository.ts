@@ -8,6 +8,7 @@ import {
   type CorpusOverview,
   type FullTextReadRow,
   type LibraryScope,
+  UNTITLED_TITLE,
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
 import { searchFoldedText } from "@/Lib/MetadataText";
@@ -122,7 +123,7 @@ function hasFullText(w: Pick<SummaryRow, "fulltextSource" | "embeddingStatus">):
 function mapRowToPaperSummary(w: SummaryRow, jq?: JournalQuality): PaperSummary {
   return {
     paperId: w.id,
-    title: w.title ?? "Untitled",
+    title: w.title ?? UNTITLED_TITLE,
     authors: parseAuthors(w),
     journal: normalizeMetadataString(w.journal) ?? "",
     year: w.year ?? 0,
@@ -463,7 +464,9 @@ export function listLibraryPapersPage(
   if (needle.length > 0) {
     rows = rows.filter((w) => {
       const journal = normalizeMetadataString(w.journal) ?? "";
-      const haystack = searchFoldedText([w.title ?? "Untitled", journal, w.doi ?? "", ...parseAuthors(w)].join(" "));
+      const haystack = searchFoldedText(
+        [w.title ?? UNTITLED_TITLE, journal, w.doi ?? "", ...parseAuthors(w)].join(" "),
+      );
       return haystack.includes(needle);
     });
   }
