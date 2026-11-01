@@ -15,27 +15,47 @@ export interface PaperSelection {
   clear: () => void;
 }
 
-export function usePaperSelection(): PaperSelection {
+/**
+ * `list` names the list the papers are picked from (its library, search and full-text filter). The picked
+ * papers belong to it: when it changes they are dropped, so the selection never holds papers the list no
+ * longer shows (switching to a one-paper library would otherwise keep and write 100 hidden ones).
+ */
+export function usePaperSelection(list: string): PaperSelection {
   const [active, setActive] = useState(false);
-  const [ids, setIds] = useState<ReadonlySet<string>>(new Set());
-  const toggle = useCallback((paperId: string) => {
-    setIds((current) => {
-      const next = new Set(current);
-      if (next.has(paperId)) next.delete(paperId);
-      else next.add(paperId);
-      return next;
-    });
-  }, []);
-  const pick = useCallback(
-    (paperIds: readonly string[]) => setIds((current) => new Set([...current, ...paperIds])),
+  const [picked, setPicked] = useState<{ list: string; ids: ReadonlySet<string> }>(() => ({ list, ids: new Set() }));
+  // Another list: drop the papers picked in the last one (React renders again at once with the reset)
+  if (picked.list !== list) setPicked({ list, ids: new Set() });
+  const ids = picked.ids;
+  const change = useCallback(
+    (edit: (next: Set<string>) => void) =>
+      setPicked((current) => {
+        const next = new Set(current.ids);
+        edit(next);
+        return { list: current.list, ids: next };
+      }),
     [],
   );
-  const clear = useCallback(() => setIds(new Set()), []);
+  const toggle = useCallback(
+    (paperId: string) =>
+      change((next) => {
+        if (next.has(paperId)) next.delete(paperId);
+        else next.add(paperId);
+      }),
+    [change],
+  );
+  const pick = useCallback(
+    (paperIds: readonly string[]) =>
+      change((next) => {
+        for (const paperId of paperIds) next.add(paperId);
+      }),
+    [change],
+  );
+  const clear = useCallback(() => change((next) => next.clear()), [change]);
   const begin = useCallback(() => setActive(true), []);
   const end = useCallback(() => {
     setActive(false);
-    setIds(new Set());
-  }, []);
+    clear();
+  }, [clear]);
   return useMemo(
     () => ({ active, ids, begin, end, toggle, pick, clear }),
     [active, begin, clear, end, ids, pick, toggle],

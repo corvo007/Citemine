@@ -91,7 +91,8 @@ export function PapersPage() {
   const uploadControllerRef = useRef<AbortController | null>(null);
   const uploadTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const selection = usePaperSelection();
+  // A selection is of the list on screen: another library, search or full-text filter starts it empty
+  const selection = usePaperSelection(JSON.stringify([libraryFilter, q.trim(), fullText]));
   const [zoteroExport, setZoteroExport] = useState<ZoteroExportRequest | null>(null);
 
   useEffect(() => {
