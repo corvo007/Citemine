@@ -1,8 +1,10 @@
 /**
  * Finds a span a model copied from a passage. Models drop the stored sub/superscript markup
- * (`^(10)B` → `10B` or `10 B`, `<sup>`), change spacing and case, so both sides are folded before
- * matching (whitespace dropped: a span is long enough that its characters in order still pin it);
- * what comes back is the passage's own text for that span, never the model's copy.
+ * (`^(10)B` → `10B` or `10 B`, `<sup>`) and the Markdown that web pages leave in passages (`*EGFR*`,
+ * `**Importance**`, the escape in `\[95% CI`), change spacing and case, so both sides are folded
+ * before matching (whitespace and asterisks dropped: a span is long enough that its characters in
+ * order still pin it, and whether an asterisk is emphasis or an allele's star never has to be
+ * decided); what comes back is the passage's own text for that span, never the model's copy.
  */
 
 const SUPERSCRIPTS: Record<string, string> = {
@@ -32,6 +34,9 @@ const SUPERSCRIPTS: Record<string, string> = {
 
 const SCRIPT_TAG = /^<\/?su[bp]>/iu;
 const SCRIPT_GROUP = /^[_^]\(([^()]*)\)/u;
+/** A Markdown escape: a backslash before ASCII punctuation, which renders as the punctuation alone. */
+const ESCAPE = /^\\[!-/:-@[-`{-~]/u;
+const WORD_CHAR = /[\p{L}\p{N}]/u;
 
 interface Folded {
   text: string;
@@ -40,7 +45,7 @@ interface Folded {
   to: number[];
 }
 
-/** Lower case, no whitespace, sub/superscript markup reduced to its content. */
+/** Lower case, no whitespace or asterisks, sub/superscript markup reduced to its content, escapes to what they escape. */
 function fold(source: string): Folded {
   const folded: Folded = { text: "", from: [], to: [] };
   // Per UTF-16 unit, so the ranges stay aligned when lower-casing changes a character's length.
@@ -66,11 +71,32 @@ function fold(source: string): Folded {
       i += group[0].length;
       continue;
     }
+    // The backslash goes; the character it escapes is read next.
+    if (ESCAPE.test(rest)) {
+      i++;
+      continue;
+    }
     const char = source[i] ?? "";
-    if (!/\s/u.test(char)) push((SUPERSCRIPTS[char] ?? char).toLowerCase(), i, i + 1);
+    if (char !== "*" && !/\s/u.test(char)) push((SUPERSCRIPTS[char] ?? char).toLowerCase(), i, i + 1);
     i++;
   }
   return folded;
+}
+
+/**
+ * The asterisks that open emphasis just before a span or close it just after, and the escape of its
+ * first character, go with it, so `*in vitro*` does not come back as `in vitro*`. A star between word
+ * characters (`CYP2D6*4`) is part of a name, not emphasis.
+ */
+function withMarkup(passage: string, start: number, end: number): { start: number; end: number } {
+  let open = start;
+  while (passage[open - 1] === "*") open--;
+  if (open < start && WORD_CHAR.test(passage[open - 1] ?? "")) open = start;
+  if (ESCAPE.test(passage.slice(open - 1, open + 1))) open--;
+  let close = end;
+  while (passage[close] === "*") close++;
+  if (close > end && WORD_CHAR.test(passage[close] ?? "")) close = end;
+  return { start: Math.max(0, open), end: close };
 }
 
 /** The passage's text for `quote` and where it sits, or null when the passage does not contain it. */
@@ -80,8 +106,11 @@ export function locateQuote(quote: string, passage: string): { text: string; sta
   const haystack = fold(passage);
   const at = haystack.text.indexOf(needle);
   if (at < 0) return null;
-  const start = haystack.from[at] ?? 0;
-  const end = haystack.to[at + needle.length - 1] ?? passage.length;
+  const { start, end } = withMarkup(
+    passage,
+    haystack.from[at] ?? 0,
+    haystack.to[at + needle.length - 1] ?? passage.length,
+  );
   return { text: passage.slice(start, end), start, end };
 }
 
