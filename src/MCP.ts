@@ -329,6 +329,12 @@ server.tool(
       .optional()
       .describe("Restrict search to specific papers (paperIds from list_papers or search_library results)"),
     topK: z.number().int().positive().default(10).describe("Max results"),
+    maxPerPaper: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe("At most this many passages from any one paper (default: no limit); 1–2 spreads results across papers"),
     filters: z
       .object({
         minYear: z.number().optional().describe("Earliest publication year"),
@@ -350,11 +356,11 @@ server.tool(
       .describe("Optional filters to narrow results"),
     libraryId: z.string().optional().describe("Search only this library (default: every library)"),
   },
-  async ({ query, paperIds, topK, filters, libraryId }, extra) => {
+  async ({ query, paperIds, topK, maxPerPaper, filters, libraryId }, extra) => {
     await ensureDaemon();
     try {
       const result = await daemonFetch<{ results: RetrieveResult[] }>("/api/queries/search/library", {
-        body: { query, paperIds, topK, filters, libraryId },
+        body: { query, paperIds, topK, maxPerPaper, filters, libraryId },
         signal: extra.signal,
       });
       if (result.results.length === 0) {

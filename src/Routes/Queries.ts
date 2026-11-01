@@ -34,6 +34,7 @@ import {
 import { mcpSearchOnlineSchema, mcpSearchLibrarySchema } from "@/Types/MCP";
 import { searchOnly, cacheCandidates } from "@/Services/Library/Operations";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
+import { capPerWork } from "@/Services/Query/CandidateFusion";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { checkHealth } from "@/Lib/ServiceHealth";
 import { buildQueryReplay } from "@/Services/Query/Replay";
@@ -515,14 +516,17 @@ queriesRoute.post(
       queryIntent: "factual",
     };
     // A named library limits the search; otherwise it reads every library.
-    const candidates = await localRetrieval(plan, {
+    const ranked = await localRetrieval(plan, {
       libraryIds: body.libraryId != null ? [getLibrary(body.libraryId).id] : undefined,
       paperIds: body.paperIds,
       topK: body.topK,
       filters: body.filters,
       signal: c.req.raw.signal,
       rerank: true,
+      // A per-paper cap is applied over the whole reranked pool, so it still fills topK.
+      allCandidates: body.maxPerPaper != null,
     });
+    const candidates = body.maxPerPaper != null ? capPerWork(ranked, body.maxPerPaper).slice(0, body.topK) : ranked;
     const results = buildRetrieveResults(candidates, c.req.raw.signal);
     return c.json({ results });
   },

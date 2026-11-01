@@ -32,13 +32,17 @@ export function fuseCandidates(...lists: CandidateEvidence[][]): CandidateEviden
   }
 
   const sorted = Array.from(map.values()).sort((a, b) => effectiveScore(b) - effectiveScore(a));
-
   // Per-work diversity cap: no single paper dominates the evidence list
+  return capPerWork(sorted, MAX_PER_WORK);
+}
+
+/** Keep at most `max` candidates per paper, in the given (best-first) order. */
+export function capPerWork(candidates: CandidateEvidence[], max: number): CandidateEvidence[] {
   const result: CandidateEvidence[] = [];
   const workCount = new Map<string, number>();
-  for (const c of sorted) {
+  for (const c of candidates) {
     const count = workCount.get(c.workId) ?? 0;
-    if (count >= MAX_PER_WORK) continue;
+    if (count >= max) continue;
     workCount.set(c.workId, count + 1);
     result.push(c);
   }
