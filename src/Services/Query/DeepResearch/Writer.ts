@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type SearchLibraryPolicy, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool, searchedLibraries } from "./Tools";
-import { domainReference } from "./DomainReference";
+import { domainReference, withoutRawRecord } from "./DomainReference";
 import type {
   CanonicalMandatoryDisclosureSection,
   DeepResearchConfig,
@@ -279,7 +279,7 @@ export async function runWriter(
           status: "done",
           role: section.role,
           text: result.text,
-          evidence: citedEvidence,
+          evidence: citedEvidence.map((item) => withoutRawRecord(item)),
           handoff: result.readerHandoff,
         });
         saveCheckpoint();
@@ -567,7 +567,7 @@ export async function runWriter(
         status: "done",
         role: section.role,
         text: section.text,
-        evidence: citedEvidence,
+        evidence: citedEvidence.map((item) => withoutRawRecord(item)),
         final: true,
       });
     });
@@ -633,7 +633,11 @@ export async function runWriter(
   // registry so final facts and coverage use the actual final evidence set.
   const finalPaperEvidence = evidenceRegistryToChunks(evidenceRegistry);
 
-  emit("dr_writing_facts", { references: assembly.references, evidenceChunks: finalPaperEvidence });
+  // The page's copy of the references; queries.references keeps the raw payloads for follow-ups.
+  emit("dr_writing_facts", {
+    references: assembly.references.map((reference) => withoutRawRecord(reference)),
+    evidenceChunks: finalPaperEvidence,
+  });
 
   const audit = auditEvidenceCoverage(finalPaperEvidence, assembly.references, preAssemblyText, evidenceRegistry);
   emit("dr_evidence_audit", audit);

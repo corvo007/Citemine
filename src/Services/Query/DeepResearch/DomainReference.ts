@@ -1,4 +1,4 @@
-import type { DrDomainEvidence } from "@/Types/DeepResearch";
+import type { DrDomainEvidence, DrEvidenceItem, DrReportReference } from "@/Types/DeepResearch";
 import type { DomainReference } from "@/Types/DomainReference";
 
 /**
@@ -56,5 +56,28 @@ export function domainReference(evidence: DrDomainEvidence, refNum: number): Dom
         url: evidence.url,
         snapshot: evidence.snapshot,
       };
+  }
+}
+
+/**
+ * A cited record as the run's events carry it to the page, without the provider's raw payload
+ * (`rawRecord`, about half a megabyte for a trial with posted results). The page shows the typed
+ * fields; the raw payload serves agents' section reads, so the run's store, its checkpoint (resume)
+ * and the report's stored references (follow-ups) keep it.
+ */
+export function withoutRawRecord(item: DrEvidenceItem): DrEvidenceItem;
+export function withoutRawRecord(item: DrReportReference): DrReportReference;
+export function withoutRawRecord(item: DrEvidenceItem | DrReportReference): DrEvidenceItem | DrReportReference {
+  switch (item.kind) {
+    case "clinical_trial": {
+      const { rawRecord, ...snapshot } = item.snapshot;
+      return rawRecord === undefined ? item : { ...item, snapshot };
+    }
+    case "fda_label": {
+      const { rawRecord, ...snapshot } = item.snapshot;
+      return rawRecord === undefined ? item : { ...item, snapshot };
+    }
+    default:
+      return item;
   }
 }

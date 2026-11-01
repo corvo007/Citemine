@@ -406,9 +406,11 @@ try {
   const writingFactsEvents = events.filter((event) => event.event === "dr_writing_facts");
   const latestWritingFacts = writingFactsEvents.at(-1)?.data as { references?: unknown[] } | undefined;
   const writingFactsReferences = latestWritingFacts?.references;
+  // The event carries the references without the provider's raw payloads; the stored ones keep them.
   const frozenReferencesMatch =
     Array.isArray(writingFactsReferences) &&
-    JSON.stringify(writingFactsReferences) === JSON.stringify(persistedReferences);
+    JSON.stringify(writingFactsReferences) ===
+      JSON.stringify(persistedReferences, (key: string, value: unknown) => (key === "rawRecord" ? undefined : value));
   const persistedReferenceKinds = persistedReferences.map((reference) =>
     reference != null && typeof reference === "object" && "kind" in reference
       ? String((reference as { kind: unknown }).kind)
@@ -1062,7 +1064,7 @@ try {
     },
     {
       category: "Audit",
-      name: "queries.references exactly matches the latest dr_writing_facts references",
+      name: "queries.references matches the latest dr_writing_facts references apart from raw payloads",
       pass: frozenReferencesMatch,
       detail: `${persistedReferences.length} persisted / ${Array.isArray(writingFactsReferences) ? writingFactsReferences.length : "missing"} facts`,
       hard: true,
