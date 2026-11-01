@@ -42,7 +42,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | 角色 | 触发 | 模块 | 说明 |
 | --- | --- | --- | --- |
 | 守护进程 | `CITEMINE_ROLE=daemon` | `Daemon.ts` → `Server.ts` | 唯一持有 DB 的进程。启动顺序：日志 → `initializeDatabase()` → `registerAllProviders()` → HTTP 监听 `127.0.0.1` |
-| MCP | `citemine mcp` | `MCP.ts` | stdio MCP 服务，23 个工具；`ensureDaemon()` 后经 HTTP 调守护进程 |
+| MCP | `citemine mcp` | `MCP.ts` + `MCP/` | stdio MCP 服务，22 个工具（11-01 拆出领域工具 `MCP/DomainTools.ts`、结果格式化 `MCP/Format.ts`、提示 `MCP/Prompts.ts`、`ok / fail` `MCP/Result.ts`）；`ensureDaemon()` 后经 HTTP 调守护进程 |
 | CLI | 其他参数 | `CLI.ts` | commander 命令行，同样只是守护进程的 HTTP 客户端（`Lib/DaemonClient.ts`） |
 | 开发 | `yarn dev` | `DevServer.ts` | watch 模式，不空闲退出 |
 | 桌面壳 | `desktop/` | `desktop/src/main.ts` | Electron 只开窗口：经 SEA 的 `serve --daemon --json` 复用 / 替换 / 拉起守护进程；页面加载失败或系统唤醒后重连；退出壳不停守护进程 |
@@ -64,7 +64,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | `Routes/` | 11 | 2,458 | Hono 路由，`/api/*` |
 | `CLI.ts` + `CLI/` | 3 | 1,834 | 命令行（`CLI/Domain.ts` 领域数据库命令，`CLI/DrEvents.ts` DR 事件的一行摘要） |
 | `DB/` | 4 | 706 | Drizzle schema（唯一的表定义）、由它生成的建表 SQL（`SchemaSql.ts`）、启动初始化、连接 |
-| `MCP.ts` | 1 | 921 | MCP 工具 |
+| `MCP.ts` + `MCP/` | 5 | 1,129 | MCP 工具（`MCP.ts` 578 行） |
 | 入口（Server / App / Entry 等） | 6 | 593 | 进程生命周期、中间件、错误映射 |
 
 ### 4.1 Services（23,044 行）
@@ -206,7 +206,6 @@ Orchestrator.deepResearchExecute
 | 1,035 | `src/Providers/FullText/ApiExtractor.ts` |
 | 1,022 | `src/Providers/OCR/LocalExtractor.ts` |
 | 926 | `src/Services/Query/DeepResearch/AgentLoop.ts` |
-| 921 | `src/MCP.ts` |
 | 911 | `src/Types/DeepResearch.ts` |
 | 761 | `src/Services/Library/Operations.ts` |
 | 721 | `src/Services/Query/QueryExecutor.ts` |
@@ -220,7 +219,7 @@ Orchestrator.deepResearchExecute
 | 要做的事 | 位置 |
 | --- | --- |
 | 加一个文献搜索源 | `src/Providers/Search/` + `Lib/ProviderRegistry.ts` 的 `registerAllProviders` |
-| 加一个领域数据库 | `src/Providers/Domain/` + `Types/Domain.ts`；DR 与 MCP 的工具在 `DeepResearch/Tools.ts`、`MCP.ts` |
+| 加一个领域数据库 | `src/Providers/Domain/` + `Types/Domain.ts`；DR 与 MCP 的工具在 `DeepResearch/Tools.ts`、`MCP/DomainTools.ts` |
 | 改某个出版商的正文抽取 | `src/Providers/FullText/Selectors/`、`PublisherStrategies.ts`、`ApiExtractor.ts` |
 | 改快搜 prompt | `Services/Query/PlannerPrompt.ts`、`AnswerPrompt.ts`；追问 `FollowUp/FollowUpPrompt.ts` |
 | 改 DR prompt | `DeepResearch/Prompts.ts`、`WriterPrompts.ts`、`ReviewPrompts.ts`、`PromptRules.ts` |

@@ -87,3 +87,5 @@ GET  /api/libraries/:id/deletion   删库之前的影响：{papers, onlyHere（�
 - `GET /api/papers?libraryId&limit&offset`：每页最多 200（`PAPER_LIST_MAX_LIMIT`），未知 `libraryId` 返回 404。MCP `list_papers` 必须给库、每页 50；CLI 取完整列表。
 - `POST /api/queries/search/library` 可选 `maxPerPaper`：给出时先在完整重排池里按篇限量，再取 `topK`。
 - `POST /api/papers/read`：每个 chunk 带 `section`（从段落前缀拆出的章节名，没有时为 null）。
+- `GET /api/papers/:id` 带 `libraryIds`；`POST /api/papers/remove` 返回论文剩下的库。MCP `remove_paper` 据此在移除论文的最后一个库之前拒绝，除非传 `deleteIfLast=true`（无库论文在下次启动连同 PDF 删除）。
+- `search_online` 整个结果预算 40,000 字（Claude Code 超过 50,000 字落盘只给预览）：按排名放完整摘要，放不下的只列条目行；默认 12 条、最多 50 条；`get_paper_details` 接受候选 ID 查看被省略的摘要（11-01）。
