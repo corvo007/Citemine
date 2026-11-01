@@ -12,7 +12,7 @@ import "dotenv/config";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch, daemonListPapers, DaemonError } from "@/Lib/DaemonClient";
+import { ensureDaemon, daemonFetch, daemonListPapersPage, DaemonError, PAPER_PAGE_SIZE } from "@/Lib/DaemonClient";
 import { CITEMINE_VERSION } from "@/Lib/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 
@@ -438,20 +438,29 @@ server.tool(
 
 server.tool(
   "list_papers",
-  "List papers with basic metadata (ID, title, year, journal, full-text status): one library's, or every paper.",
+  `List one library's papers with basic metadata (ID, title, year, journal, full-text status), ${PAPER_PAGE_SIZE} per page, newest first. For the whole corpus use get_corpus_overview; to find papers on a topic use search_library.`,
   {
-    libraryId: z.string().optional().describe("Library ID (default: every library)"),
+    libraryId: z.string().min(1).describe("Library ID (see list_libraries)"),
+    offset: z.number().int().nonnegative().default(0).describe("Papers to skip, for the next page (default 0)"),
   },
-  async ({ libraryId }, extra) => {
+  async ({ libraryId, offset }, extra) => {
     await ensureDaemon();
     try {
-      const papers = await daemonListPapers(libraryId, extra.signal);
-      if (papers.length === 0) return ok("Library is empty. Use search_online + ingest_papers to add papers.");
-      const lines = papers.map(
+      const page = await daemonListPapersPage(libraryId, offset, extra.signal);
+      if (page.total === 0)
+        return ok(
+          `No papers in library ${libraryId}. Check the ID with list_libraries, or add papers with search_online + ingest_papers.`,
+        );
+      if (page.papers.length === 0) return ok(`No papers at offset ${offset}: the library has ${page.total}.`);
+      const lines = page.papers.map(
         (p) =>
           `${p.paperId} | ${p.title} | ${p.journal ?? "?"} | ${p.year ?? "?"} | ${p.fullTextAvailable ? "full-text" : "abstract-only"}`,
       );
-      return ok(`${papers.length} papers in library:\n\n${lines.join("\n")}`);
+      const end = offset + page.papers.length;
+      const next = end < page.total ? ` Next page: offset=${end}.` : "";
+      return ok(
+        `${page.total} papers in library ${libraryId}, showing ${offset + 1}–${end}.${next}\n\n${lines.join("\n")}`,
+      );
     } catch (err) {
       return fail(err);
     }

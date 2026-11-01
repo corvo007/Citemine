@@ -11,7 +11,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { paperListResponseSchema, type PaperMetadata } from "@/Types/Library";
+import { paperListResponseSchema, type PaperListResponse, type PaperMetadata } from "@/Types/Library";
 import { resolveDataDir } from "@/Lib/Paths";
 import { daemonHealthSchema, legacyHealthSchema, type DaemonHealth } from "@/Types/Daemon";
 import { formatIdentity, planDaemonReuse, type DaemonIdentity } from "@/Lib/Version";
@@ -217,15 +217,27 @@ export async function daemonFetch<T = unknown>(
   return (await res.json()) as T;
 }
 
-/** Read every page for CLI/MCP consumers that promise a complete list: one library's, or every paper's. */
+export const PAPER_PAGE_SIZE = 50;
+
+/** Read one page of papers: one library's, or every paper's. */
+export async function daemonListPapersPage(
+  libraryId: string | undefined,
+  offset: number,
+  signal?: AbortSignal,
+): Promise<PaperListResponse> {
+  const params = new URLSearchParams({ limit: String(PAPER_PAGE_SIZE), offset: String(offset) });
+  if (libraryId != null) params.set("libraryId", libraryId);
+  const page = paperListResponseSchema.parse(await daemonFetch<unknown>(`/api/papers?${params}`, { signal }));
+  if (page.offset !== offset) throw new Error("Paper list returned an unexpected offset");
+  return page;
+}
+
+/** Read every page for consumers that promise a complete list (the CLI): one library's, or every paper's. */
 export async function daemonListPapers(libraryId?: string, signal?: AbortSignal): Promise<PaperMetadata[]> {
   const papers: PaperMetadata[] = [];
   let offset = 0;
   while (true) {
-    const params = new URLSearchParams({ limit: "50", offset: String(offset) });
-    if (libraryId != null) params.set("libraryId", libraryId);
-    const page = paperListResponseSchema.parse(await daemonFetch<unknown>(`/api/papers?${params}`, { signal }));
-    if (page.offset !== offset) throw new Error("Paper list returned an unexpected offset");
+    const page = await daemonListPapersPage(libraryId, offset, signal);
     papers.push(...page.papers);
     offset += page.papers.length;
     if (offset >= page.total) return papers;
