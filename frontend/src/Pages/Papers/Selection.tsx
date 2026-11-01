@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ListChecks, Send } from "lucide-react";
+import { FolderPlus, ListChecks, Send } from "lucide-react";
 import { Button } from "@/Components/Ui";
 import type { PaperMetadata } from "@/Lib/Api/Types";
 
@@ -81,11 +81,14 @@ export function SelectionBar({
   selection,
   loaded,
   onExport,
+  onAddToLibrary,
 }: {
   selection: PaperSelection;
   /** The rows loaded so far (the list pages in as it scrolls). */
   loaded: readonly PaperMetadata[];
   onExport: (paperIds: string[]) => void;
+  /** The picked papers (always loaded rows: picking is of rows on screen), to tag with a library. */
+  onAddToLibrary: (papers: readonly PaperMetadata[]) => void;
 }) {
   const { t } = useTranslation();
   if (!selection.active) return null;
@@ -100,6 +103,14 @@ export function SelectionBar({
         {t("zotero.clearSelection")}
       </Button>
       <div className="ml-auto flex items-center gap-2">
+        <Button
+          size="xs"
+          icon={FolderPlus}
+          disabled={count === 0}
+          onClick={() => onAddToLibrary(loaded.filter((paper) => selection.ids.has(paper.paperId)))}
+        >
+          {t("papers.addToLibrary")}
+        </Button>
         <Button
           size="xs"
           variant="primary"

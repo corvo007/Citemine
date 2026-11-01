@@ -33,17 +33,19 @@ const papers = ["p1", "p2", "p3"].map(
 function List({
   onOpen,
   onExport,
+  onAddToLibrary = () => {},
   list = "all",
 }: {
   onOpen: (id: string) => void;
   onExport: (ids: string[]) => void;
+  onAddToLibrary?: (picked: readonly { paperId: string }[]) => void;
   list?: string;
 }) {
   const selection = usePaperSelection(list);
   return (
     <>
       <SelectionToggle selection={selection} />
-      <SelectionBar selection={selection} loaded={papers} onExport={onExport} />
+      <SelectionBar selection={selection} loaded={papers} onExport={onExport} onAddToLibrary={onAddToLibrary} />
       {papers.map((paper) => (
         <PaperRow
           key={paper.paperId}
@@ -62,7 +64,8 @@ it("picks papers in the list instead of opening them, and writes the picked ones
   setLanguage("zh");
   const onOpen = vi.fn();
   const onExport = vi.fn();
-  render(<List onOpen={onOpen} onExport={onExport} />);
+  const onAddToLibrary = vi.fn((picked: readonly { paperId: string }[]) => picked.map((paper) => paper.paperId));
+  render(<List onOpen={onOpen} onExport={onExport} onAddToLibrary={onAddToLibrary} />);
 
   fireEvent.click(screen.getByText("Paper p1"));
   expect(onOpen).toHaveBeenCalledWith("p1");
@@ -82,6 +85,8 @@ it("picks papers in the list instead of opening them, and writes the picked ones
   expect(screen.getByText("已选 3 篇")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "写入 Zotero…" }));
   expect(onExport).toHaveBeenCalledWith(["p2", "p1", "p3"]);
+  fireEvent.click(screen.getByRole("button", { name: "加入库…" }));
+  expect(onAddToLibrary).toHaveReturnedWith(["p1", "p2", "p3"]);
 
   fireEvent.click(screen.getByRole("button", { name: "完成" }));
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();

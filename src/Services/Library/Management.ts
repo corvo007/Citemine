@@ -1,8 +1,9 @@
 import { db } from "@/DB/Client";
-import type { LibraryOrigin } from "@/Types/Library";
+import type { LibraryDeletionImpact, LibraryOrigin } from "@/Types/Library";
 import { libraries, queries, libraryWorks } from "@/DB/Schema";
 import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
-import { eq, and, inArray, ne } from "drizzle-orm";
+import { eq, and, inArray, ne, count, notExists, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { randomBytes } from "node:crypto";
 
 /** List all libraries ordered by last accessed */
@@ -32,6 +33,48 @@ export function createLibrary(displayName: string, description?: string, origin:
   return getLibrary(id);
 }
 
+const ACTIVE_RUN_STATUSES = ["queued", "searching", "answering"] as const;
+
+/**
+ * The runs that go with a library: quick searches over that library alone. Runs over every library
+ * (every DR run, including those from before the scope column) only ingested there: they are kept.
+ */
+function runsScopedTo(id: string) {
+  return and(eq(queries.libraryId, id), eq(queries.libraryScope, "library"), ne(queries.searchMode, "deep_research"));
+}
+
+/** What deleteLibrary would do to this library's papers and runs, for the user to read before confirming. */
+export function getLibraryDeletionImpact(id: string): LibraryDeletionImpact {
+  getLibrary(id);
+  const other = alias(libraryWorks, "other_tags");
+  const papers = db.select({ n: count() }).from(libraryWorks).where(eq(libraryWorks.libraryId, id)).get()?.n ?? 0;
+  const onlyHere =
+    db
+      .select({ n: count() })
+      .from(libraryWorks)
+      .where(
+        and(
+          eq(libraryWorks.libraryId, id),
+          notExists(
+            db
+              .select({ workId: other.workId })
+              .from(other)
+              .where(and(eq(other.workId, libraryWorks.workId), ne(other.libraryId, id))),
+          ),
+        ),
+      )
+      .get()?.n ?? 0;
+  const runs = (where: SQL | undefined) => db.select({ n: count() }).from(queries).where(where).get()?.n ?? 0;
+  const runsDeleted = runs(runsScopedTo(id));
+  return {
+    papers,
+    onlyHere,
+    runsDeleted,
+    runsKept: runs(eq(queries.libraryId, id)) - runsDeleted,
+    running: runs(and(eq(queries.libraryId, id), inArray(queries.status, [...ACTIVE_RUN_STATUSES]))),
+  };
+}
+
 /** Delete a library, the runs scoped to it and its paper tags; runs over every library are kept */
 export async function deleteLibrary(id: string) {
   if (id === "default") throw new BadRequestError("Cannot delete the default library");
@@ -43,23 +86,18 @@ export async function deleteLibrary(id: string) {
   const activeQueries = db
     .select({ id: queries.id })
     .from(queries)
-    .where(and(inArray(queries.status, ["queued", "searching", "answering"]), eq(queries.libraryId, id)))
+    .where(and(inArray(queries.status, [...ACTIVE_RUN_STATUSES]), eq(queries.libraryId, id)))
     .all();
   if (activeQueries.length > 0) {
     throw new ConflictError(`Cannot delete library: ${activeQueries.length} active query(s) still running`);
   }
 
   // 1. Runs that searched only this library go with it (their contexts, filters, media and events
-  //    cascade). Runs over every library (every DR run, including those from before the scope
-  //    column) only ingested here: queries.library_id ON DELETE SET NULL keeps them, without a library.
+  //    cascade); the others are kept, queries.library_id ON DELETE SET NULL leaving them without a library.
   //    library_works ON DELETE CASCADE handles junction rows when library is deleted
   //    Orphaned works (no remaining library tags) cleaned on next startup
   db.transaction((tx) => {
-    tx.delete(queries)
-      .where(
-        and(eq(queries.libraryId, id), eq(queries.libraryScope, "library"), ne(queries.searchMode, "deep_research")),
-      )
-      .run();
+    tx.delete(queries).where(runsScopedTo(id)).run();
     tx.delete(libraryWorks).where(eq(libraryWorks.libraryId, id)).run();
     tx.delete(libraries).where(eq(libraries.id, id)).run();
   });

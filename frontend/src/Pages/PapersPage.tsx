@@ -24,7 +24,9 @@ import { SelectionBar, SelectionToggle, usePaperSelection } from "./Papers/Selec
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
 import { ZoteroExportDialog, type ZoteroExportRequest } from "@/Features/Zotero/ExportDialog";
 import { LibraryPicker } from "@/Components/LibraryPicker";
-import { defaultTargetLibrary, libraryNameMap, writePreferredLibraryId } from "@/Lib/Libraries";
+import { defaultTargetLibrary, isDeepResearchLibrary, libraryNameMap, writePreferredLibraryId } from "@/Lib/Libraries";
+import { LibraryActions } from "./Papers/LibraryActions";
+import { AddToLibraryDialog } from "./Papers/AddToLibraryDialog";
 import { Segmented, CHUNK_WINDOW } from "./Papers/Shared";
 import { IconButton } from "@/Components/Ui";
 import { readError } from "@/Lib/Errors";
@@ -78,6 +80,7 @@ export function PapersPage() {
   // A selection is of the list on screen: another library, search or full-text filter starts it empty
   const selection = usePaperSelection(JSON.stringify([libraryFilter, q.trim(), fullText]));
   const [zoteroExport, setZoteroExport] = useState<ZoteroExportRequest | null>(null);
+  const [addToLibrary, setAddToLibrary] = useState<PaperMetadata[] | null>(null);
 
   // Read on every visit: libraries come and go elsewhere (another tab, an MCP agent, a DR run).
   useEffect(() => {
@@ -299,15 +302,31 @@ export function PapersPage() {
             {t("papers.filter")}
           </div>
           {!demo && (
-            <LibraryPicker
-              libraries={libraries}
-              value={libraryFilter}
-              onChange={setLibraryFilter}
-              allowAll
-              ariaLabel={t("papers.filterLibrary")}
-              icon={Library}
-              className="w-full max-w-none"
-            />
+            <div className="space-y-1.5">
+              <LibraryPicker
+                libraries={libraries}
+                value={libraryFilter}
+                onChange={setLibraryFilter}
+                allowAll
+                ariaLabel={t("papers.filterLibrary")}
+                icon={Library}
+                className="w-full max-w-none"
+              />
+              <LibraryActions
+                current={libraries.find((library) => library.id === libraryFilter && !isDeepResearchLibrary(library)) ?? null}
+                // The filter change reloads the list and stats; the pickers need the libraries again.
+                onCreated={(id) => {
+                  setLibraryFilter(id);
+                  void loadLibraries();
+                }}
+                onChanged={() => void loadLibraries()}
+                onDeleted={(id) => {
+                  setLibraryFilter(null);
+                  if (targetLibraryId === id) setTargetLibraryId(null);
+                  void loadLibraries();
+                }}
+              />
+            </div>
           )}
           <label className="block">
             <span className="sr-only">{t("papers.searchPapers")}</span>
@@ -391,6 +410,7 @@ export function PapersPage() {
           selection={selection}
           loaded={papers}
           onExport={(paperIds) => setZoteroExport({ paperIds, skipped: 0 })}
+          onAddToLibrary={(picked) => setAddToLibrary([...picked])}
         />
 
         <div className="min-h-0 flex-1">
@@ -459,6 +479,14 @@ export function PapersPage() {
         />
       )}
       <ZoteroExportDialog request={zoteroExport} onClose={() => setZoteroExport(null)} />
+      {addToLibrary != null && (
+        <AddToLibraryDialog
+          papers={addToLibrary}
+          libraries={libraries}
+          onClose={() => setAddToLibrary(null)}
+          onAdded={refresh}
+        />
+      )}
     </div>
   );
 }

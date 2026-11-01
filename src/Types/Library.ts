@@ -52,6 +52,21 @@ export const libraryActionSchema = z.discriminatedUnion("action", [
 ]);
 export type LibraryAction = z.infer<typeof libraryActionSchema>;
 
+/** What deleting a library would do (GET /api/libraries/:id/deletion), counted before the user confirms. */
+export const libraryDeletionImpactSchema = z.object({
+  /** Papers the library tags. */
+  papers: z.number().int().nonnegative(),
+  /** Of those, the papers no other library tags: deleted with their PDFs when the daemon next starts. */
+  onlyHere: z.number().int().nonnegative(),
+  /** Quick searches over this library alone: deleted with it. */
+  runsDeleted: z.number().int().nonnegative(),
+  /** Runs that only recorded it (searches over every library, every Deep Research run): kept, without it. */
+  runsKept: z.number().int().nonnegative(),
+  /** Runs still going on it: the delete is refused until they end. */
+  running: z.number().int().nonnegative(),
+});
+export type LibraryDeletionImpact = z.infer<typeof libraryDeletionImpactSchema>;
+
 /**
  * Assert a library ID is safe for LanceDB filter interpolation.
  * Defense-in-depth: even though Zod validates on API entry, internal callers

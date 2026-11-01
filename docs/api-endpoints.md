@@ -72,6 +72,7 @@ POST /shutdown/idle   → 仅在没有运行中任务时关闭，否则 409；�
 
 ```
 POST /api/libraries {action: list|create|delete|rename}   列表不再含 currentLibrary；switch 与 GET /api/libraries/current 已删除
+GET  /api/libraries/:id/deletion   删库之前的影响：{papers, onlyHere（删后成无库论文、下次启动连同 PDF 删除）, runsDeleted（只检索该库的快搜，随库删除）, runsKept（全库运行与 DR，保留、library_id 置空）, running（未结束的运行，有则删库被拒）}
 ```
 
 - 读取（论文列表、统计、详情、`/api/queries/search/library`、本地快搜）不传 `libraryId` 即全库。

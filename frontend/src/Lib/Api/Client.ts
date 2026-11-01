@@ -4,6 +4,7 @@ import { LocalizedError } from "@/Lib/I18n/Message";
 import { runRefusalMessage } from "@/Lib/RunRefusal";
 import { validationMessage } from "@/Lib/ValidationMessage";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
+import type { LibraryDeletionImpact } from "@/Types/Library";
 import type {
   ApiErrorPayload,
   CitationExportBody,
@@ -225,6 +226,21 @@ export const api = {
     apiFetch<LibrarySummary>("/api/libraries", {
       method: "POST",
       body: JSON.stringify({ action: "create", displayName, description }),
+    }),
+  renameLibrary: (id: string, displayName: string) =>
+    apiFetch<LibrarySummary>("/api/libraries", {
+      method: "POST",
+      body: JSON.stringify({ action: "rename", id, displayName }),
+    }),
+  deleteLibrary: (id: string) =>
+    apiFetch<{ deleted: string }>("/api/libraries", { method: "POST", body: JSON.stringify({ action: "delete", id }) }),
+  /** What deleting the library would do to its papers and runs. */
+  getLibraryDeletionImpact: (id: string) =>
+    apiFetch<LibraryDeletionImpact>(`/api/libraries/${encodeURIComponent(id)}/deletion`),
+  addPaperToLibrary: (paperId: string, libraryId: string) =>
+    apiFetch<{ tagged: string; libraryId: string }>("/api/papers/add-to-library", {
+      method: "POST",
+      body: JSON.stringify({ paperId, libraryId }),
     }),
 };
 
