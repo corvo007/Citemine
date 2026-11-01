@@ -16,6 +16,7 @@ import { asRecord } from "@/Lib/Records";
 import type { DrAgentNote } from "@/Stores/DrStore";
 import { agentRole, parseToolArgs, summarizeToolCall, type AgentRun, type AgentStep } from "./TimelineModel";
 import { formatCost, formatMs } from "./Shared";
+import { withoutWriterFences } from "../../../../src/Lib/WriterFences";
 
 const ROLE_KEYS = {
   coordinator: "drTimeline.roleCoordinator",
@@ -160,7 +161,7 @@ function StepView({ step, compact }: { step: AgentStep; compact: boolean }) {
 
 function NoteView({ note, compact }: { note: DrAgentNote; compact: boolean }) {
   const { t } = useTranslation();
-  const text = note.text.trim();
+  const text = noteText(note);
   if (note.kind === "thinking") {
     if (compact) return <p className="line-clamp-1 text-xs italic text-faint">{text}</p>;
     return (
@@ -383,6 +384,11 @@ function DraftView({ title, text, compact }: { title: string; text: string; comp
   );
 }
 
+/** A note as it reads: a writer's prose and handoff without the fences its parser needs. */
+function noteText(note: DrAgentNote): string {
+  return note.kind === "text" ? withoutWriterFences(note.text) : note.text.trim();
+}
+
 /** Pre-wrapped text, clamped to four lines, with a toggle only when the clamp actually hides something. */
 export function ClampedText({
   text,
@@ -444,7 +450,7 @@ export function agentFindSegments(run: AgentRun, t: TFunction): FindSegment[] {
         path: [run.key, step.key],
       });
       if (step.kind === "note") {
-        const text = step.note.text.trim();
+        const text = noteText(step.note);
         return [step.note.kind === "thinking" ? at("thinking", text) : at("text", markdownPlainText(text))];
       }
       if (step.kind === "draft") return [at("draft", step.text)];

@@ -10,6 +10,7 @@ import {
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
 import { ANTI_PATTERNS, NON_ENGLISH_GUIDE, PUNCTUATION_RULES, WRITING_STYLE } from "./WriterPrompts";
+import { REVISION_SECTION_END } from "@/Lib/WriterFences";
 
 // ── Writer: Revision agent loop prompt ────────────────────
 
@@ -65,12 +66,12 @@ ${NON_ENGLISH_GUIDE}
 4. For other factual issues: search_library to verify or find alternatives
 5. For structural issues (duplicated content, artifacts): revise only the affected sections
 6. Output only revised sections. Unchanged sections must be omitted because the code preserves them verbatim
-7. Each changed section must be complete and end with a line containing exactly REVISION_SECTION_END. If no disposition requires an edit and there is no code-level finding, output NO_REVISIONS
+7. Each changed section must be complete and end with a line containing exactly ${REVISION_SECTION_END}. If no disposition requires an edit and there is no code-level finding, output NO_REVISIONS
 8. Current year: ${currentYear()}
 
 ## CRITICAL: Output Format (for the revision step)
 
-Output ONLY complete revised sections. Each must start with its original ## heading and end with REVISION_SECTION_END on its own line. Do NOT include:
+Output ONLY complete revised sections. Each must start with its original ## heading and end with ${REVISION_SECTION_END} on its own line. Do NOT include:
 - Preamble ("Here are the revisions...", "I've addressed the following...")
 - Summaries of changes made
 - Lists of issues fixed
@@ -83,7 +84,7 @@ ${TOOL_GUIDE_PARALLEL}`;
 export function buildRevisionProsePrompt(): string {
   return (
     "SYSTEM: Research complete. Output ONLY the sections that require a verified change. " +
-    "Omit every unchanged section. Fix code-level blocking findings first, then the issues you accepted, in order of impact and within each issue's max scope, and return no more than four changed sections. Keep every citation tag immediately after the sentence it supports. Remove stale source-unavailable language when code-level findings say cite-ready evidence is present. Fold each unresolved limitation into the sentence whose conclusion it qualifies, as a fact about the evidence. Never add limitation headings, labels, bullets, or one template paragraph per claim. Every sentence you rewrite follows the writing rules and keeps only the numbers its claim turns on. Delete repeated evidence maps and complete endpoint tuples instead of restating them. For an OUTLINE-LEVEL CONFLICT, reframe or narrow only the affected sections under their existing headings so their argumentative jobs become distinct. Each returned section must start with its exact original ## heading, contain the full revised section, and end with REVISION_SECTION_END on its own line. " +
+    `Omit every unchanged section. Fix code-level blocking findings first, then the issues you accepted, in order of impact and within each issue's max scope, and return no more than four changed sections. Keep every citation tag immediately after the sentence it supports. Remove stale source-unavailable language when code-level findings say cite-ready evidence is present. Fold each unresolved limitation into the sentence whose conclusion it qualifies, as a fact about the evidence. Never add limitation headings, labels, bullets, or one template paragraph per claim. Every sentence you rewrite follows the writing rules and keeps only the numbers its claim turns on. Delete repeated evidence maps and complete endpoint tuples instead of restating them. For an OUTLINE-LEVEL CONFLICT, reframe or narrow only the affected sections under their existing headings so their argumentative jobs become distinct. Each returned section must start with its exact original ## heading, contain the full revised section, and end with ${REVISION_SECTION_END} on its own line. ` +
     "Use only the short [E#] citation tags present in the draft or returned by evidence tools. If no disposition requires an edit and there is no code-level finding, output NO_REVISIONS."
   );
 }

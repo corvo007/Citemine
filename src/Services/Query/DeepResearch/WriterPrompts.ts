@@ -9,6 +9,7 @@ import {
   TOOL_GUIDE_LIBRARY_READING,
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
+import { HANDOFF_END, HANDOFF_START, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/WriterFences";
 
 // ── Writer: Section-level agent loop prompt ──────────────
 
@@ -404,9 +405,6 @@ export function buildAvailabilityUserPrompt(
   ].join("\n");
 }
 
-export const SECTION_PROSE_START = "SECTION_PROSE_START";
-export const SECTION_PROSE_END = "SECTION_PROSE_END";
-
 export const SECTION_PROSE_PROMPT =
   "SYSTEM: All research tasks complete. Now write the section. " +
   `Output ${SECTION_PROSE_START} on its own line, then the full section text starting with the exact ## heading specified in the user message. ` +
@@ -420,7 +418,7 @@ export const SECTION_PROSE_PROMPT =
 
 export const SECTION_HANDOFF_PROMPT =
   "SYSTEM: Section text captured. Now write a brief HANDOFF NOTE for the next section's writer. " +
-  "Wrap your entire handoff note between the exact markers HANDOFF_START and HANDOFF_END (each on its own line). " +
+  `Wrap your entire handoff note between the exact markers ${HANDOFF_START} and ${HANDOFF_END} (each on its own line). ` +
   "Include: " +
   "(1) key cross-cutting themes that the next section should connect to, " +
   "(2) any contradictions or surprises you encountered, " +

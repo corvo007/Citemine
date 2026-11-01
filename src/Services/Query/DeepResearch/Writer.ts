@@ -34,10 +34,15 @@ import {
   buildAvailabilityUserPrompt,
   buildAbstractUserPrompt,
   SECTION_PROSE_PROMPT,
-  SECTION_PROSE_START,
-  SECTION_PROSE_END,
   SECTION_HANDOFF_PROMPT,
 } from "./WriterPrompts";
+import {
+  HANDOFF_END,
+  HANDOFF_START,
+  REVISION_SECTION_END,
+  SECTION_PROSE_END,
+  SECTION_PROSE_START,
+} from "@/Lib/WriterFences";
 import {
   buildRevisionPrompt,
   buildReviewerPrompt,
@@ -1107,7 +1112,9 @@ export interface WriterSectionProseValidation {
 
 export function validateWriterSectionProse(content: string, expectedTitle: string): WriterSectionProseValidation {
   const proseOnly = stripHandoffFromText(content);
-  const completion = new RegExp(`(?:^|[\\r\\n])${SECTION_PROSE_END}(?=$|[\\r\\n]|HANDOFF_START)`, "u").exec(proseOnly);
+  const completion = new RegExp(`(?:^|[\\r\\n])${SECTION_PROSE_END}(?=$|[\\r\\n]|${HANDOFF_START})`, "u").exec(
+    proseOnly,
+  );
   if (completion == null) return { text: null, issue: `missing ${SECTION_PROSE_END} completion fence` };
 
   let completed = proseOnly.slice(0, completion.index).trim();
@@ -1451,10 +1458,10 @@ async function writeSectionWithAgentLoop(
 
 /** Extract handoff content from between HANDOFF_START/HANDOFF_END markers. Returns "" if not found. */
 function extractHandoffFromText(text: string): string {
-  const startIdx = text.indexOf("HANDOFF_START");
+  const startIdx = text.indexOf(HANDOFF_START);
   if (startIdx < 0) return "";
-  const contentStart = startIdx + "HANDOFF_START".length;
-  const endIdx = text.indexOf("HANDOFF_END", contentStart);
+  const contentStart = startIdx + HANDOFF_START.length;
+  const endIdx = text.indexOf(HANDOFF_END, contentStart);
   if (endIdx > contentStart) {
     return text.slice(contentStart, endIdx).trim();
   }
@@ -1472,12 +1479,12 @@ function handoffWithoutUnavailable(note: string): string {
  *  Falls back to heading-based detection for models that ignore the marker instruction. */
 function stripHandoffFromText(text: string): string {
   // Strategy 1: HANDOFF_START/END fence
-  const startIdx = text.indexOf("HANDOFF_START");
+  const startIdx = text.indexOf(HANDOFF_START);
   if (startIdx > 200) {
-    const endIdx = text.indexOf("HANDOFF_END", startIdx);
+    const endIdx = text.indexOf(HANDOFF_END, startIdx);
     if (endIdx > startIdx) {
       // Remove the fenced block; keep anything after HANDOFF_END (unlikely but safe)
-      return (text.slice(0, startIdx) + text.slice(endIdx + "HANDOFF_END".length)).trimEnd();
+      return (text.slice(0, startIdx) + text.slice(endIdx + HANDOFF_END.length)).trimEnd();
     }
     // No END — strip from START to end of text
     return text.slice(0, startIdx).trimEnd();
@@ -1999,8 +2006,6 @@ async function runReviewer(
 }
 
 // ── Phase 6: Targeted Revision ──────────────────────────────
-
-const REVISION_SECTION_END = "REVISION_SECTION_END";
 
 interface RevisionOutcome {
   sections: WrittenSection[];

@@ -50,3 +50,35 @@ it("windows expanded steps using the parent scroller and preserves disclosure st
   fireEvent.click(card);
   await screen.findByText("Full thinking 0");
 });
+
+it("shows a writer's prose and handoff without the fences its parser reads them by", async () => {
+  const note = (seq: number, text: string, summary: boolean) => ({
+    key: `note-${seq}`,
+    kind: "note" as const,
+    note: { agentId: "writer-section-1", kind: "text" as const, text, summary, seq, anchor: seq },
+  });
+  const run: AgentRun = {
+    key: "writer-section-1#0",
+    agentId: "writer-section-1",
+    subQuestion: null,
+    sectionTitle: "Intro",
+    toolCounts: [],
+    done: {},
+    interrupted: false,
+    steps: [
+      note(1, "SECTION_PROSE_START\n## Intro\n\nThe body.\nSECTION_PROSE_ENDHANDOFF_START", false),
+      note(2, "HANDOFF_START\n\nThemes for the next section.\n\nHANDOFF_END", true),
+    ],
+  };
+  render(
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 600, itemHeight: 84 }}>
+      <div style={{ overflowY: "auto", height: 600 }}>
+        <AgentCard run={run} finished />
+      </div>
+    </VirtuosoMockContext.Provider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /writer-section-1/u }));
+  await screen.findByText("The body.");
+  expect(screen.getByText("Themes for the next section.")).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/SECTION_PROSE|HANDOFF_(START|END)/u);
+});
