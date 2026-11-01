@@ -49,11 +49,77 @@ const BLOCK_SET = new Set(BLOCK_TAGS);
 /** Rendered text that is not the page's prose: diagrams, code the browser runs, explicit opt-outs. */
 const SKIPPED = "svg, script, style, [data-find-skip]";
 
-/** Case-insensitive where lowering keeps the length (so offsets still point into the original); every whitespace a space. */
+/**
+ * Text as find compares it, with where each of its characters came from: `from[i]` and `to[i]`
+ * bound the source character folded unit `i` belongs to. Null when the fold kept every position, or
+ * when only the text was asked for.
+ */
+interface Folded {
+  text: string;
+  from: number[] | null;
+  to: number[] | null;
+}
+
+const ASCII_OR_NOT = /[\u0000-\u007f]+|[^\u0000-\u007f]+/gu;
+const pieces = new Map<string, string>();
+
+/** Lowered and spaced; final sigma as sigma, so lowering a whole text and one character at a time agree. */
+function lowerSpaced(text: string): string {
+  return text.replace(/\s/gu, " ").toLowerCase().replace(/ς/gu, "σ");
+}
+
+/** One character folded: its compatibility form (NFKC: ¹⁰ → 10, ₄ → 4, Ｂ → B, ﬁ → fi), lowered and spaced. */
+function foldChar(char: string): string {
+  let piece = pieces.get(char);
+  if (piece == null) {
+    piece = lowerSpaced(char.normalize("NFKC"));
+    pieces.set(char, piece);
+  }
+  return piece;
+}
+
+/** Character by character, so a folded offset maps back to the source; `mapped` false when only the text is needed. */
+function fold(text: string, mapped: boolean): Folded {
+  const simple = lowerSpaced(text);
+  if (simple.length === text.length && text.normalize("NFKC") === text) return { text: simple, from: null, to: null };
+  let out = "";
+  const from: number[] = [];
+  const to: number[] = [];
+  let at = 0;
+  for (const part of text.match(ASCII_OR_NOT) ?? []) {
+    if (part.charCodeAt(0) < 0x80) {
+      // ASCII folds one to one.
+      out += lowerSpaced(part);
+      if (mapped) {
+        for (let index = at; index < at + part.length; index++) {
+          from.push(index);
+          to.push(index + 1);
+        }
+      }
+      at += part.length;
+      continue;
+    }
+    for (const char of part) {
+      const piece = foldChar(char);
+      out += piece;
+      if (mapped) {
+        for (let unit = 0; unit < piece.length; unit++) {
+          from.push(at);
+          to.push(at + char.length);
+        }
+      }
+      at += char.length;
+    }
+  }
+  return { text: out, from: mapped ? from : null, to: mapped ? to : null };
+}
+
+/**
+ * Case- and compatibility-insensitive, every whitespace a space: "10B" finds ¹⁰B, "B4C" finds B₄C and
+ * "BPA" finds ＢＰＡ, as the browser's own find does.
+ */
 export function foldText(text: string): string {
-  const spaced = text.replace(/\s/gu, " ");
-  const lower = spaced.toLowerCase();
-  return lower.length === spaced.length ? lower : spaced;
+  return fold(text, false).text;
 }
 
 export function normalizeQuery(query: string): string {
@@ -95,6 +161,7 @@ function hastText(node: Nodes): string {
 interface TextRun {
   node: Text;
   start: number;
+  folded: Folded;
 }
 
 /** The rendered text under `root`, folded, with where each text node begins in it. */
@@ -110,8 +177,9 @@ function renderedText(root: Element): { text: string; runs: TextRun[] } {
     const nodeBlock = parent.closest(BLOCK_SELECTOR) ?? root;
     if (block != null && nodeBlock !== block) text += BLOCK_BREAK;
     block = nodeBlock;
-    runs.push({ node, start: text.length });
-    text += foldText(node.data);
+    const folded = fold(node.data, true);
+    runs.push({ node, start: text.length, folded });
+    text += folded.text;
   }
   return { text, runs };
 }
@@ -121,7 +189,10 @@ export function renderedCount(root: Element, query: string): number {
   return occurrences(renderedText(root).text, query).length;
 }
 
-/** Each occurrence of the folded query in what `root` renders, as a DOM range (it may span several text nodes). */
+/**
+ * Each occurrence of the folded query in what `root` renders, as a DOM range (it may span several
+ * text nodes) over the source characters: a match on "10b" covers the "¹⁰B" the page shows.
+ */
 export function renderedRanges(root: Element, query: string): Range[] {
   const { text, runs } = renderedText(root);
   const locate = (offset: number, end: boolean): { node: Text; offset: number } | null => {
@@ -135,7 +206,12 @@ export function renderedRanges(root: Element, query: string): Range[] {
       else high = mid - 1;
     }
     const run = runs[low];
-    return run == null ? null : { node: run.node, offset: offset - run.start };
+    if (run == null) return null;
+    const local = offset - run.start;
+    const { from, to } = run.folded;
+    // A start maps to where its source character begins, an end to where the last matched one ends.
+    const source = end ? (to == null ? local : to[local - 1]) : from == null ? local : from[local];
+    return { node: run.node, offset: source ?? run.node.data.length };
   };
   return occurrences(text, query).flatMap((start) => {
     const from = locate(start, false);

@@ -13,6 +13,17 @@ describe("matching", () => {
     expect(occurrences("anything", "")).toEqual([]);
   });
 
+  it("folds compatibility forms: superscripts, subscripts, full-width letters and ligatures", () => {
+    const text = foldText("¹⁰B uptake, B₄C shielding, ＢＰＡ dose, ﬁle, ΟΔΟΣ");
+    expect(occurrences(text, normalizeQuery("10B"))).toHaveLength(1);
+    expect(occurrences(text, normalizeQuery("b4c"))).toHaveLength(1);
+    expect(occurrences(text, normalizeQuery("BPA"))).toHaveLength(1);
+    expect(occurrences(text, normalizeQuery("file"))).toHaveLength(1);
+    expect(occurrences(text, normalizeQuery("οδος"))).toHaveLength(1);
+    // Either side may be the compatibility form.
+    expect(occurrences(foldText("10B and B4C"), normalizeQuery("¹⁰B ａｎｄ B₄C"))).toEqual([0]);
+  });
+
   it("reads Markdown as its rendered words with blocks kept apart", () => {
     const text = markdownPlainText("# Boron\n\nUptake is **high** in [tumour](https://x.org).\n\n- BPA\n- BSH");
     expect(text).toContain("Uptake is high in tumour.");
@@ -34,5 +45,20 @@ describe("rendered ranges", () => {
     expect(renderedRanges(root, normalizeQuery("ct"))).toHaveLength(2);
     expect(renderedRanges(root, normalizeQuery("trial ct"))).toEqual([]);
     expect(renderedRanges(root, normalizeQuery("Ct d")).map((range) => range.toString())).toEqual(["CT d"]);
+  });
+
+  it("covers the characters the page shows when the fold changed their length", () => {
+    document.body.innerHTML =
+      "<section><p>Uptake of <sup>10</sup>B and ¹⁰B, then B₄C</p><p>ﬁ<em>le</em> 中文（ＢＰＡ）组</p></section>";
+    const root = document.querySelector("section");
+    if (root == null) throw new Error("no root");
+    const text = (query: string) => renderedRanges(root, normalizeQuery(query)).map((range) => range.toString());
+    expect(text("10B")).toEqual(["10B", "¹⁰B"]);
+    expect(text("b4c")).toEqual(["B₄C"]);
+    expect(text("(bpa)")).toEqual(["（ＢＰＡ）"]);
+    expect(text("文(b")).toEqual(["文（Ｂ"]);
+    // A match inside a ligature's expansion covers the whole ligature.
+    expect(text("file")).toEqual(["ﬁle"]);
+    expect(text("ile")).toEqual(["ﬁle"]);
   });
 });
