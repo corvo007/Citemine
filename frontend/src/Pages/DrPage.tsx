@@ -363,7 +363,10 @@ export function DrPage() {
   const phase = runPhase({ done, cancelled, stopReason, error }, { running: isRunning, stopping, succeeded });
   const ended = phase === "failed" || phase === "cancelled" || phase === "interrupted";
   const canResume = !demo && (routeQueryId ?? openStream.current?.queryId) != null;
-  const durationMs = runElapsedMs(clock, isRunning ? now : undefined);
+  // A run whose stream was lost keeps the time it had reached (the clock's last tick) until the page
+  // has it back, rather than dropping to its last event.
+  const lostWhileRunning = connectionRetryable && !cancelled && error == null;
+  const durationMs = runElapsedMs(clock, isRunning || lostWhileRunning ? now : undefined);
   const { estimatedCost: cost, totalInputTokens: tokensIn } = aggregateStats;
 
   return (
