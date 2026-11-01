@@ -303,17 +303,17 @@ queriesRoute.post(
 );
 
 /**
- * POST /api/queries/:id/resume — Continue a failed Deep Research run after its last completed
- * stage. Runs in the background like the original query; reconnect to /:id/stream to observe it.
+ * POST /api/queries/:id/resume — Continue a failed or cancelled Deep Research run after its last
+ * completed stage. Runs in the background like the original query; reconnect to /:id/stream to observe it.
  */
 queriesRoute.post(
   "/:id/resume",
   describeRoute({
     tags: ["Queries"],
-    summary: "从上次完成的阶段继续失败的 Deep Research",
+    summary: "从上次完成的阶段继续失败或已取消的 Deep Research",
     responses: {
       202: { description: "已在后台继续" },
-      400: { description: "不是 DR、仍在运行，或没有可继续的阶段（开始前拒绝）" },
+      400: { description: "不是 DR、仍在运行、不是失败或已取消的运行，或没有可继续的阶段（开始前拒绝）" },
       404: { description: "查询不存在" },
     },
   }),

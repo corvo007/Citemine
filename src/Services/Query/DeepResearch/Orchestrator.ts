@@ -830,12 +830,16 @@ export async function resumeDeepResearch(queryId: string, write: SseWriter, sign
 }
 
 /**
- * Why a run cannot be resumed now, or null when it can. Checked before the resume starts: once it runs
- * in the background, a refusal reaches no one.
+ * Why a run cannot be resumed now, or null when it can: a failed or cancelled run with a saved stage.
+ * Checked before the resume starts: once it runs in the background, a refusal reaches no one.
  */
-export function drResumeRefusal(queryId: string, run: { searchMode: string }): string | null {
+export function drResumeRefusal(queryId: string, run: { searchMode: string; status: string }): string | null {
   if (run.searchMode !== "deep_research") return "Only Deep Research runs can be resumed";
   if (isTaskRunning(queryId)) return "This run is still running";
+  // A finished run's checkpoint is its last stage: resuming it would redo that stage and re-date the run.
+  if (run.status !== "error" && run.status !== "cancelled") {
+    return `Only a failed or cancelled run can be resumed; this one is ${run.status}`;
+  }
   if (!hasDrCheckpoint(queryId)) return "This run has no completed stage to resume from";
   return null;
 }
