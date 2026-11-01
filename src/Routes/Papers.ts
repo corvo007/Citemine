@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { stripContextPrefix } from "@/Lib/ContextPrefix";
+import { splitContextPrefix } from "@/Lib/ContextPrefix";
 import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
@@ -380,12 +380,14 @@ papersRoute.post(
     const metaMap = batchGetPaperMetadata(workIds);
     const chunks: PaperReadResponse["chunks"] = rows.map((r) => {
       const meta = r.workId != null ? metaMap.get(r.workId) : undefined;
+      // Stored views carry the "Title > Section: " retrieval header; readers get the section and the passage.
+      const { section, body } = splitContextPrefix(r.content, meta?.title ?? r.workTitle);
       return {
         objectId: r.objectId,
         paperId: r.workId ?? "",
         chunkIndex: r.chunkIndex,
-        // Stored views carry the "Title > Section: " retrieval header; readers see the passage itself.
-        content: stripContextPrefix(r.content, meta?.title ?? r.workTitle),
+        section,
+        content: body,
         objectType: r.objectType,
         paperTitle: meta?.title ?? r.workTitle ?? "Untitled",
         authors: meta?.authors ?? [],

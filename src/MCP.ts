@@ -22,6 +22,7 @@ import { formatDrugLabelLookup, formatDrugSafety } from "@/Providers/Domain/Open
 import { databaseSourceSchema, databaseSearchSchema, databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import { formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
 import { localDate } from "@/Lib/LocalDate";
+import { splitContextPrefix } from "@/Lib/ContextPrefix";
 import {
   TRIAL_STATUSES,
   TRIAL_PHASES,
@@ -775,6 +776,7 @@ interface ChunkEntry {
   objectId: string;
   paperId: string;
   chunkIndex: number;
+  section: string | null;
   content: string;
   objectType?: string | null;
   paperTitle: string;
@@ -823,7 +825,10 @@ function formatEvidence(results: RetrieveResult[]): string {
     const authors = r.authors.slice(0, 3).join(", ");
     const typeTag = r.chunkType !== "text" ? ` [${r.chunkType}]` : "";
     const chunk = ` chunk ${r.chunkIndex}`;
-    return `[${i + 1}] ${r.paperTitle} — ${authors} (${r.year}), ${r.journal} DOI:${r.doi ?? "n/a"} [score: ${r.score.toFixed(3)}]${typeTag}${chunk}\npaperId: ${r.paperId} | objectId: ${r.objectId}\n${r.content}`;
+    // The stored "Title > Section: " header repeats the title shown above; the section gets its own line.
+    const { section, body } = splitContextPrefix(r.content, r.paperTitle);
+    const sectionLine = section != null ? `section: ${section}\n` : "";
+    return `[${i + 1}] ${r.paperTitle} — ${authors} (${r.year}), ${r.journal} DOI:${r.doi ?? "n/a"} [score: ${r.score.toFixed(3)}]${typeTag}${chunk}\npaperId: ${r.paperId} | objectId: ${r.objectId}\n${sectionLine}${body}`;
   });
   return `${results.length} evidence passages:\n\n${lines.join("\n\n")}`;
 }
@@ -836,7 +841,7 @@ function formatChunks(chunks: ChunkEntry[]): string {
   const body = chunks
     .map((c) => {
       const typeTag = c.objectType != null && c.objectType !== "text" ? ` [${c.objectType}]` : "";
-      return `[${c.objectId}] chunk ${c.chunkIndex}${typeTag}\n${c.content}`;
+      return `[${c.objectId}] chunk ${c.chunkIndex}${typeTag}${c.section != null ? ` — section: ${c.section}` : ""}\n${c.content}`;
     })
     .join("\n\n");
   return `${header}\n---\n${body}`;

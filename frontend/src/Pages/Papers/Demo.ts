@@ -71,6 +71,7 @@ export function buildDemoChunks(paper: PaperMetadata, start: number): PaperChunk
       objectId: `${paper.paperId}-chunk-${chunkIndex}`,
       paperId: paper.paperId,
       chunkIndex,
+      section: null,
       content:
         chunkIndex === 0
           ? (paper.abstract ?? "Demo chunk text.")

@@ -135,6 +135,8 @@ export interface PaperChunk {
   objectId: string;
   paperId: string;
   chunkIndex: number;
+  /** Section named in the passage's stored header; null when the header names none. */
+  section: string | null;
   content: string;
   objectType: string | null;
   paperTitle: string;
