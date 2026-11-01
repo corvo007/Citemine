@@ -173,7 +173,16 @@ export function PaperDetail({
           </DetailTab>
         </div>
 
-        {relationTab === "chunks" ? (
+        {relationTab === "chunks" && paper.fulltextSource === "abstract_only" ? (
+          <div className="space-y-3 p-4">
+            <p className="text-sm text-muted">{t("papers.abstractOnlyNoChunks")}</p>
+            {paper.abstract != null && (
+              <p className="whitespace-pre-wrap rounded-md border border-line bg-surface-2 p-3 text-sm leading-relaxed text-ink-2">
+                {paper.abstract}
+              </p>
+            )}
+          </div>
+        ) : relationTab === "chunks" ? (
           <div className="p-4">
             <div className="mb-3 flex items-center gap-2">
               <IconButton

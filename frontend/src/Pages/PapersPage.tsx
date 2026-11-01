@@ -194,7 +194,8 @@ export function PapersPage() {
   );
 
   useEffect(() => {
-    if (selected == null || relationTab !== "chunks") return;
+    // An abstract-only paper has no body indexed: there are no passages to read.
+    if (selected == null || relationTab !== "chunks" || selected.fulltextSource === "abstract_only") return;
     void loadChunks(selected, chunkStart);
   }, [chunkStart, loadChunks, relationTab, selected]);
 
