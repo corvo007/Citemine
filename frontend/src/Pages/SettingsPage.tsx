@@ -75,12 +75,12 @@ const NAV_GROUPS: Array<{ labelKey: string; items: SettingsSection[] }> = [
 export function SettingsPage() {
   const { t } = useTranslation();
   const { settings, loading, error, load } = useSettingsStore();
-  const [searchParams] = useSearchParams();
-  // `?section=zotero` opens that section (links from the places that need a setting).
-  const [active, setActive] = useState<SettingsSection>(() => {
-    const requested = searchParams.get("section");
-    return isSettingsSection(requested) ? requested : "providers";
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The open section is the URL's `?section=`, so it can be linked to (from a notice that needs a
+  // setting), reloaded and shared; switching sections replaces it rather than adding history.
+  const requestedSection = searchParams.get("section");
+  const active: SettingsSection = isSettingsSection(requestedSection) ? requestedSection : "providers";
+  const setActive = (section: SettingsSection) => setSearchParams({ section }, { replace: true });
   const [providers, setProviders] = useState<LlmProviderConfig[]>([]);
   const [selectedProviderIndex, setSelectedProviderIndex] = useState(0);
   const [roles, setRoles] = useState<LlmRoleAssignments | null>(null);
