@@ -17,7 +17,7 @@ export function prepareArticleHtml(
   showLightboxTables(document);
   foldFloatLabels(document);
   unwrapLayoutTables(document);
-  joinFormattedWordFragments(document);
+  unwrapEmphasis(document);
   const inline = preserveArticleInline(document, url);
   // JAMA repeats the same figures in a secondary tab and the article body.
   if (document.querySelector(".article-full-text .figure-table-wrapper") != null) {
@@ -227,17 +227,15 @@ function unwrapLayoutTables(document: Document): void {
   }
 }
 
-function joinFormattedWordFragments(document: Document): void {
+/**
+ * Emphasis is typography, not evidence text: the JATS, publisher API and PDF paths store it as plain
+ * text, while readability's Markdown kept it as "*in vitro*" and "**Importance**", shown raw on
+ * evidence cards. Unwrapped before conversion, a word set partly in bold or italics is one word too.
+ */
+function unwrapEmphasis(document: Document): void {
   for (const node of document.querySelectorAll("b, strong, i, em, u")) {
     if (node.closest("math, mjx-container, .MathJax, .katex, pre, code") != null) continue;
-    const text = node.textContent ?? "";
-    const previous = node.previousSibling?.textContent ?? "";
-    const next = node.nextSibling?.textContent ?? "";
-    if (
-      (/[\p{L}\p{N}]$/u.test(previous) && /^[\p{L}\p{N}]/u.test(text)) ||
-      (/[\p{L}\p{N}]$/u.test(text) && /^[\p{L}\p{N}]/u.test(next))
-    )
-      node.replaceWith(...node.childNodes);
+    node.replaceWith(...node.childNodes);
   }
 }
 
