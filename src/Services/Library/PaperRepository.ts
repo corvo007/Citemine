@@ -9,7 +9,7 @@ import {
   paperReferences,
   libraryWorks,
 } from "@/DB/Schema";
-import { eq, and, inArray, asc, count, sql, or, isNull, countDistinct } from "drizzle-orm";
+import { eq, and, inArray, asc, count, sql, or, isNull, countDistinct, gte, lte } from "drizzle-orm";
 import {
   cachedReferenceSchema,
   type PaperMetadata,
@@ -370,22 +370,10 @@ export function readPaperChunks(
   /** When provided, only return chunks for papers belonging to this library */
   libraryId?: string,
 ): FullTextReadRow[] {
-  // Assign ordinals before slicing; page numbers can be missing, repeated or non-contiguous.
-  const rows = db
-    .select({
-      id: retrievalViews.id,
-      objectId: retrievalViews.objectId,
-      workId: retrievalViews.workId,
-      content: retrievalViews.content,
-      objectType: retrievalViews.objectType,
-      chunkIndex: readingChunkIndex,
-      pageNum: evidenceObjects.pageNum,
-      workTitle: works.title,
-      workJournal: works.journal,
-      workYear: works.year,
-      workDoi: works.doi,
-      fulltextSource: works.fulltextSource,
-    })
+  // Ordinals span every view of a paper (page numbers can be missing, repeated or non-contiguous), but
+  // only the views in range are read: a 1,158-chunk paper's text is ~1 MB, a page of it 20 views.
+  const ordinals = db
+    .select({ id: retrievalViews.id, workId: retrievalViews.workId, chunkIndex: readingChunkIndex.as("chunk_index") })
     .from(retrievalViews)
     .innerJoin(evidenceObjects, eq(evidenceObjects.id, retrievalViews.objectId))
     .innerJoin(works, eq(works.id, retrievalViews.workId))
@@ -395,19 +383,35 @@ export function readPaperChunks(
         libraryId != null ? inArray(retrievalViews.workId, worksInLibrary(libraryId)) : undefined,
       ),
     )
-    .orderBy(...paperReadingOrder)
+    .as("ordinals");
+  return db
+    .select({
+      id: retrievalViews.id,
+      objectId: retrievalViews.objectId,
+      workId: retrievalViews.workId,
+      content: retrievalViews.content,
+      objectType: retrievalViews.objectType,
+      chunkIndex: ordinals.chunkIndex,
+      pageNum: evidenceObjects.pageNum,
+      workTitle: works.title,
+      workJournal: works.journal,
+      workYear: works.year,
+      workDoi: works.doi,
+      fulltextSource: works.fulltextSource,
+    })
+    .from(ordinals)
+    .innerJoin(retrievalViews, eq(retrievalViews.id, ordinals.id))
+    .innerJoin(evidenceObjects, eq(evidenceObjects.id, retrievalViews.objectId))
+    .innerJoin(works, eq(works.id, retrievalViews.workId))
+    .where(
+      and(
+        startChunk != null ? gte(ordinals.chunkIndex, startChunk) : undefined,
+        endChunk != null ? lte(ordinals.chunkIndex, endChunk) : undefined,
+      ),
+    )
+    .orderBy(asc(ordinals.workId), asc(ordinals.chunkIndex))
+    .limit(topK)
     .all();
-
-  const lo = startChunk ?? 0;
-  const hi = endChunk ?? Number.MAX_SAFE_INTEGER;
-  const out: FullTextReadRow[] = [];
-  for (const row of rows) {
-    if (row.chunkIndex >= lo && row.chunkIndex <= hi) {
-      out.push(row);
-      if (out.length >= topK) break;
-    }
-  }
-  return out;
 }
 
 // ── Get S2-compatible paper ID from works table ──────────────
