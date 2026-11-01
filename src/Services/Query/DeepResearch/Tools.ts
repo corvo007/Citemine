@@ -28,7 +28,6 @@ import {
   removePaperFromLibrary,
   readPaperChunks,
   getWorkS2Id,
-  listLibraryPapers,
 } from "@/Services/Library/PaperRepository";
 import { addPaperToLibrary, searchOnly, ingestPapers } from "@/Services/Library/Operations";
 import { getPaperReferences, getPaperCitations } from "@/Services/Library/References";
@@ -724,8 +723,9 @@ async function executeIngestPapers(
   const embeddingDown = result.embedFailed === true ? getHealthStatus("embedding") : null;
   if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
   for (const paperId of result.ingested) ctx.ingestedPaperIds?.add(paperId);
-  const libraryPapers = listLibraryPapers(home);
-  const ingestedPapers = libraryPapers.filter((p) => result.ingested.includes(p.paperId));
+  // This call's papers only, not the whole run library (ingest tags both lists into it).
+  const metadata = batchGetPaperMetadata([...result.ingested, ...result.skipped]);
+  const ingestedPapers = [...metadata.values()].filter((p) => result.ingested.includes(p.paperId));
   const summary = ingestedPapers
     .map((p) => {
       const ftTag = p.fullTextAvailable ? "full-text" : "abstract-only";
@@ -738,11 +738,10 @@ async function executeIngestPapers(
     summary,
   ];
   if (result.skipped.length > 0) {
-    const paperMap = new Map(libraryPapers.map((p) => [p.paperId, p]));
     parts.push(
       `\nAlready in the corpus: ${result.skipped.length} paper(s), reused without re-ingestion:`,
       ...result.skipped.map((id) => {
-        const paper = paperMap.get(id);
+        const paper = metadata.get(id);
         return `  paperId: ${id}${paper != null ? `: "${paper.title}"` : ""}`;
       }),
       "These papers are available to search_library and read_paper; no retry is needed for them.",

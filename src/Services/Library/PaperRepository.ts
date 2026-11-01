@@ -438,17 +438,6 @@ export function getWorkS2Id(paperId: string): string | null {
   return null;
 }
 
-// ── List all paper metadata in library ──────────────────────
-
-export function listLibraryPapers(libraryId: string | null): PaperMetadata[] {
-  const rows = db.select(paperColumns).from(works).where(libraryFilter(libraryId)).all();
-  const jqMap = journalQualityByName(rows.map((w) => w.journal));
-  return rows.map((w) => {
-    const jq = w.journal != null ? jqMap.get(w.journal.toLowerCase().trim()) : undefined;
-    return mapRowToPaperMetadata(w, jq);
-  });
-}
-
 export interface ListLibraryPapersPageOptions {
   q?: string;
   fullText?: boolean;
