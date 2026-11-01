@@ -202,4 +202,6 @@ export const adapter: SearchAdapter<"openalex"> = {
   async search(config, _plan, plain, limit, signal) {
     return (await searchOpenAlex(plain, limit, signal, config.apiKey)).map(normalizeOpenAlexWork);
   },
+  // 10 requests a second in the polite pool; a search's three rewrites take three of them.
+  parallelRewrites: true,
 };

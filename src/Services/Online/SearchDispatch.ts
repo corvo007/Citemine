@@ -2,7 +2,7 @@ import { batchLookupS2 } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
-import { getSearchProvider } from "@/Lib/ProviderRegistry";
+import { getSearchProvider, type SearchProviderFactory } from "@/Lib/ProviderRegistry";
 import { isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
 import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
 import type { SearchProviderConfig } from "@/Types/Settings";
@@ -147,43 +147,66 @@ async function searchProvider(
   parentSignal?: AbortSignal,
 ): Promise<{ papers: NormalizedPaper[]; error?: Error }> {
   const queries = plan.rewrites.length > 0 ? plan.rewrites : [plan.originalQuestion];
-  const timeout = config.timeoutMs;
   const provider = getSearchProvider(config.provider);
   const perQueryLimit = Math.ceil(limit / queries.length);
+  const run = (plain: string) => searchOneQuery(provider.search, config, plan, plain, perQueryLimit, parentSignal);
 
-  const results: NormalizedPaper[] = [];
-  let successfulQueries = 0;
-  let queryError: Error | undefined;
-  for (const plain of queries) {
-    parentSignal?.throwIfAborted();
-    const ac = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const signal = parentSignal != null ? AbortSignal.any([ac.signal, parentSignal]) : ac.signal;
-    try {
-      const papers = await Promise.race([
-        provider(config, plan, plain, perQueryLimit, signal),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            reject(new TimeoutError(`${config.provider} timed out after ${timeout}ms`, config.provider));
-            ac.abort();
-          }, timeout);
-        }),
-      ]);
-      parentSignal?.throwIfAborted();
-      successfulQueries++;
-      results.push(...papers);
-    } catch (err) {
-      parentSignal?.throwIfAborted();
-      if (err instanceof Error && err.name === "AbortError") throw err;
-      queryError = err instanceof Error ? err : new Error(String(err));
-      log.warn({ module: "Search" }, `${config.provider} query "${plain.slice(0, 60)}" failed: ${err}`);
-      if (isApiError(err) && !err.retryable) break;
-    } finally {
-      clearTimeout(timer);
+  // Each rewrite has the provider's full timeout, so one after another they can outlast the search
+  // deadline; providers whose rate limit allows it take them side by side. Results keep rewrite order.
+  const outcomes: QueryOutcome[] = [];
+  if (provider.parallelRewrites) outcomes.push(...(await Promise.all(queries.map(run))));
+  else {
+    for (const plain of queries) {
+      const outcome = await run(plain);
+      outcomes.push(outcome);
+      if ("error" in outcome && !outcome.retryable) break;
     }
   }
-  if (successfulQueries === 0 && queryError != null) throw queryError;
-  return { papers: results, error: queryError };
+  const papers = outcomes.flatMap((outcome) => ("papers" in outcome ? outcome.papers : []));
+  const queryError = outcomes.flatMap((outcome) => ("error" in outcome ? [outcome.error] : [])).at(-1);
+  if (outcomes.every((outcome) => "error" in outcome) && queryError != null) throw queryError;
+  return { papers, error: queryError };
+}
+
+type QueryOutcome = { papers: NormalizedPaper[] } | { error: Error; retryable: boolean };
+
+/** One rewrite against one provider, within the provider's timeout. A stop is thrown, a failure returned. */
+async function searchOneQuery(
+  search: SearchProviderFactory,
+  config: SearchProviderConfig,
+  plan: QueryPlan,
+  plain: string,
+  limit: number,
+  parentSignal?: AbortSignal,
+): Promise<QueryOutcome> {
+  parentSignal?.throwIfAborted();
+  const timeout = config.timeoutMs;
+  const ac = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const signal = parentSignal != null ? AbortSignal.any([ac.signal, parentSignal]) : ac.signal;
+  try {
+    const papers = await Promise.race([
+      search(config, plan, plain, limit, signal),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new TimeoutError(`${config.provider} timed out after ${timeout}ms`, config.provider));
+          ac.abort();
+        }, timeout);
+      }),
+    ]);
+    parentSignal?.throwIfAborted();
+    return { papers };
+  } catch (err) {
+    parentSignal?.throwIfAborted();
+    if (err instanceof Error && err.name === "AbortError") throw err;
+    log.warn({ module: "Search" }, `${config.provider} query "${plain.slice(0, 60)}" failed: ${err}`);
+    return {
+      error: err instanceof Error ? err : new Error(String(err)),
+      retryable: !(isApiError(err) && !err.retryable),
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // --- Provenance helpers ---

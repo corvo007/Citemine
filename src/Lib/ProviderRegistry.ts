@@ -86,7 +86,10 @@ export type PdfSourceProviderFactory = (
 
 // ── Registries ──
 
-const searchRegistry = new Map<SearchProviderConfig["provider"], SearchProviderFactory>();
+/** A search provider and whether one search's rewrites may reach it side by side. */
+export type SearchProviderEntry = { search: SearchProviderFactory; parallelRewrites: boolean };
+
+const searchRegistry = new Map<SearchProviderConfig["provider"], SearchProviderEntry>();
 const downloadRegistry = new Map<DownloadProviderConfig["provider"], DownloadProviderFactory>();
 const ocrRegistry = new Map<OcrProviderConfig["provider"], OcrProviderFactory>();
 const pdfSourceRegistry = new Map<PdfSourceProviderConfig["provider"], PdfSourceProviderFactory>();
@@ -129,7 +132,10 @@ import { listKnownPublishers } from "@/Lib/DoiPrefix";
 import { validateProviderScope } from "@/Lib/ProviderScope";
 
 function registerSearch<P extends SearchProviderConfig["provider"]>(name: P, adapter: SearchAdapter<P>): void {
-  searchRegistry.set(name, adapter.search as SearchProviderFactory);
+  searchRegistry.set(name, {
+    search: adapter.search as SearchProviderFactory,
+    parallelRewrites: adapter.parallelRewrites === true,
+  });
 }
 
 export function registerDownload(name: DownloadProviderConfig["provider"], factory: DownloadProviderFactory): void {
@@ -150,10 +156,10 @@ export function registerApiExtractor(factory: ApiExtractorFactory): void {
 
 // ── Lookup functions (throw on missing) ──
 
-export function getSearchProvider(name: SearchProviderConfig["provider"]): SearchProviderFactory {
-  const factory = searchRegistry.get(name);
-  if (factory == null) throw new Error(`[ProviderRegistry] Search provider not registered: ${name}`);
-  return factory;
+export function getSearchProvider(name: SearchProviderConfig["provider"]): SearchProviderEntry {
+  const entry = searchRegistry.get(name);
+  if (entry == null) throw new Error(`[ProviderRegistry] Search provider not registered: ${name}`);
+  return entry;
 }
 
 export function getDownloadProvider(name: DownloadProviderConfig["provider"]): DownloadProviderFactory {

@@ -11,4 +11,9 @@ export interface SearchAdapter<P extends SearchProviderConfig["provider"] = Sear
     limit: number,
     signal?: AbortSignal,
   ): Promise<NormalizedPaper[]>;
+  /**
+   * One search's rewrites may be sent side by side: set only where the provider's documented rate
+   * limit leaves room for them beside the process's other searches. Otherwise they go one at a time.
+   */
+  parallelRewrites?: boolean;
 }

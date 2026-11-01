@@ -143,4 +143,6 @@ export const adapter: SearchAdapter<"core"> = {
   async search(config, _plan, plain, limit, signal) {
     return (await searchCore(plain, limit, config.apiKey, signal)).map(normalizeCoreWork);
   },
+  // 150 requests a minute per key (x-ratelimit-limit, 11-01); one request per rewrite.
+  parallelRewrites: true,
 };
