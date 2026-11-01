@@ -153,14 +153,19 @@ export function RoleSelect({
 }) {
   const { t } = useTranslation();
   const missing = !optional && value.length === 0;
+  // Narrow screens put the select on its own line under the role, so model names are not cut to a few letters.
   return (
-    <label className="flex items-center gap-3 border-b border-line px-3 py-2.5 text-sm last:border-0">
-      <span className="w-36 shrink-0 text-ink-2">{label}</span>
+    <label className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-2.5 text-sm last:border-0 sm:grid-cols-[9rem_minmax(0,1fr)_4rem]">
+      <span className="text-ink-2">{label}</span>
       <select
         value={value}
         aria-invalid={missing}
         onChange={(event) => onChange(event.target.value)}
-        className={cn(INPUT_CLASS, "mt-0 h-8 flex-1", missing && "border-warn")}
+        className={cn(
+          INPUT_CLASS,
+          "col-span-2 row-start-2 mt-0 h-8 sm:col-span-1 sm:col-start-2 sm:row-start-1",
+          missing && "border-warn",
+        )}
       >
         <option value="">{t(optional ? "settings.roleNotConfigured" : "settings.roleNoModel")}</option>
         {options.map((option) => (
@@ -171,7 +176,7 @@ export function RoleSelect({
       </select>
       <span
         data-testid="role-requirement"
-        className={cn("w-16 shrink-0 text-right text-xs", missing ? "font-medium text-warn" : "text-faint")}
+        className={cn("text-right text-xs", missing ? "font-medium text-warn" : "text-faint")}
       >
         {t(optional ? "settings.roleOptional" : "settings.roleRequired")}
       </span>
