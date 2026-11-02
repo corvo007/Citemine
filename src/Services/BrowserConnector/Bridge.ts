@@ -46,8 +46,11 @@ let pairing: { code: string; expires: number } | null = null;
 let lastSeen = 0;
 const connectionWaiters = new Set<() => void>();
 
-/** A task waits this long for the extension to pick it up; its run time starts from the pick-up. */
-const QUEUE_TIMEOUT_MS = 60_000;
+/**
+ * A task waits this long for the extension to pick it up; its run time starts from the pick-up. Wide
+ * enough for several tasks of the same host to run ahead of it, one at a time.
+ */
+const QUEUE_TIMEOUT_MS = 180_000;
 /**
  * How many tasks the extension works on at once. A task counts toward MAX_ACTIVE until it stalls: its
  * phase has not changed for STALL_MS, or it waits on a person. A stalled task makes room for the next
@@ -253,6 +256,19 @@ export async function nextBrowserTask(signal?: AbortSignal) {
   }
   return task;
 }
+/**
+ * The extension only accepts HTTPS article URLs. A DOI can still resolve to an `http://` address
+ * (doi.org redirects to http://doi.wiley.com/… and http://www.bioone.org/… for some journals), and
+ * the publishers answer on HTTPS, so the scheme is upgraded here instead of failing in the browser.
+ */
+function httpsTarget(target: BrowserTarget): BrowserTarget {
+  const upgrade = (value: string) => value.replace(/^http:\/\//iu, "https://");
+  return {
+    ...target,
+    articleUrl: upgrade(target.articleUrl),
+    ...(target.pdfUrl != null ? { pdfUrl: upgrade(target.pdfUrl) } : {}),
+  };
+}
 export async function downloadUsingBrowser(
   target: BrowserTarget,
   savePath: string,
@@ -261,7 +277,7 @@ export async function downloadUsingBrowser(
   acceptHtml = false,
   context: { paperId?: string; tracer?: Tracer } = {},
 ): Promise<BrowserAcquisition> {
-  target = targetSchema.parse(target);
+  target = httpsTarget(targetSchema.parse(target));
   validateDownloadUrl(target.articleUrl);
   if (target.pdfUrl != null) validateDownloadUrl(target.pdfUrl);
   if (!connectorStatus().connected)
@@ -274,8 +290,8 @@ export async function downloadUsingBrowser(
     const publisherUrl = await resolveDoiUrl(target.articleUrl, signal);
     signal?.throwIfAborted();
     if (publisherUrl != null) {
-      validateDownloadUrl(publisherUrl);
-      target = { ...target, articleUrl: publisherUrl };
+      target = httpsTarget({ ...target, articleUrl: publisherUrl });
+      validateDownloadUrl(target.articleUrl);
     }
   }
   return new Promise<BrowserAcquisition>((resolve, reject) => {

@@ -114,7 +114,7 @@ export function createDownloadProvider(provider: DownloadProviderConfig["provide
   return {
     provider,
     enabled: true,
-    timeoutMs: provider === "browser_extension" ? 240000 : 30000,
+    timeoutMs: provider === "browser_extension" ? 45000 : 30000,
   };
 }
 

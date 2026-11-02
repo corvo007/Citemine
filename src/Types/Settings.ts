@@ -244,7 +244,8 @@ export const fetchDownloadProviderSchema = z.object({
 export const extensionDownloadProviderSchema = z.object({
   provider: z.literal("browser_extension"),
   enabled: z.boolean().default(true),
-  timeoutMs: z.number().int().positive().default(240000),
+  /** One paper's run in the browser, counted from when the extension picks it up. */
+  timeoutMs: z.number().int().positive().default(45000),
 });
 
 export const downloadProviderSchema = z.discriminatedUnion("provider", [

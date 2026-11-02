@@ -321,10 +321,13 @@ async function networkAttempt(operation, parentSignal, timeoutMs = 20000) {
     parentSignal.removeEventListener("abort", cancel);
   }
 }
-async function acquireAtUrl(task, signal, report) {
-  if (/(^|\.)sciencedirect\.com$/.test(new URL(task.articleUrl).hostname))
-    return CiteMinePublisherSession.acquire(task, signal, report);
-  let directError;
+// Whether the proxy would serve this URL: no proxy configured, or a host it does not cover, or an
+// address already on the proxy, leave it unchanged.
+const proxyApplies = (url, proxyHost) => new URL(accessUrl(url, proxyHost)).href !== new URL(url).href;
+const isScienceDirect = (url) => /(^|\.)sciencedirect\.com$/.test(new URL(url).hostname);
+// A plain request for the article page and its PDF, with no browser page opened. A failure carries
+// the publisher's resolved `articleUrl` so a proxy fallback starts from the right address.
+async function directAcquire(task, signal, report) {
   let resolvedUrl = task.articleUrl;
   try {
     const acquired = await networkAttempt(
@@ -354,6 +357,16 @@ async function acquireAtUrl(task, signal, report) {
     }
     return acquired;
   } catch (error) {
+    error.articleUrl ||= resolvedUrl;
+    throw error;
+  }
+}
+async function acquireAtUrl(task, signal, report) {
+  if (isScienceDirect(task.articleUrl)) return CiteMinePublisherSession.acquire(task, signal, report);
+  let directError;
+  try {
+    return await directAcquire(task, signal, report);
+  } catch (error) {
     signal.throwIfAborted();
     if (error.identityMismatch) throw error;
     directError = error;
@@ -363,24 +376,76 @@ async function acquireAtUrl(task, signal, report) {
   } catch (error) {
     signal.throwIfAborted();
     const failure = new Error(`Direct request: ${directError.message}; browser session: ${error.message}`);
-    failure.articleUrl = directError.articleUrl || resolvedUrl;
+    failure.articleUrl = directError.articleUrl || task.articleUrl;
     failure.identityMismatch = error.identityMismatch;
     throw failure;
   }
 }
 async function acquirePaper(task, signal, report) {
+  // With a proxy configured, a failed direct request goes to the proxy before any browser page is
+  // opened: opening the article and then a verification window waits for a person, which an
+  // unattended run does not have and an institution without direct sign-in cannot satisfy. The
+  // browser session on the publisher's own site stays as the last resort. ScienceDirect keeps its
+  // session-first route, and an explicit proxy URL is honored as supplied (it must not nest).
+  if (isScienceDirect(task.articleUrl) || !proxyApplies(task.articleUrl, task.proxyHost)) {
+    return acquireDirectThenProxy(task, signal, report);
+  }
+  let directError;
+  try {
+    return await directAcquire(task, signal, report);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error.identityMismatch) throw error;
+    directError = error;
+  }
+  const originalUrl = directError.articleUrl || task.articleUrl;
+  if (!proxyApplies(originalUrl, task.proxyHost)) {
+    // The resolved publisher is not one the proxy serves; only the browser session is left.
+    try {
+      return await CiteMinePublisherSession.acquire(task, signal, report);
+    } catch (error) {
+      signal.throwIfAborted();
+      throw new Error(`Direct request: ${directError.message}; browser session: ${error.message}`);
+    }
+  }
+  await report("proxy-fallback");
+  try {
+    return await acquireAtUrl(
+      { ...task, articleUrl: accessUrl(originalUrl, task.proxyHost), pdfUrl: undefined },
+      signal,
+      report,
+    );
+  } catch (proxyError) {
+    signal.throwIfAborted();
+    if (proxyError.identityMismatch) throw proxyError;
+    try {
+      return await CiteMinePublisherSession.acquire(task, signal, report);
+    } catch (sessionError) {
+      signal.throwIfAborted();
+      throw new Error(
+        `Direct request: ${directError.message}; proxy fallback: ${proxyError.message}; browser session: ${sessionError.message}`,
+      );
+    }
+  }
+}
+// The earlier order, kept for ScienceDirect and for tasks the proxy does not apply to: the direct and
+// session routes run first, and the proxy is tried after they fail.
+async function acquireDirectThenProxy(task, signal, report) {
   try {
     return await acquireAtUrl(task, signal, report);
   } catch (error) {
     signal.throwIfAborted();
     if (error.identityMismatch) throw error;
     const originalUrl = error.articleUrl || task.articleUrl;
-    const proxyUrl = accessUrl(originalUrl, task.proxyHost);
     // Explicit proxy input is honored as supplied; it must not loop or nest.
-    if (proxyUrl === originalUrl) throw error;
+    if (!proxyApplies(originalUrl, task.proxyHost)) throw error;
     await report("proxy-fallback");
     try {
-      return await acquireAtUrl({ ...task, articleUrl: proxyUrl, pdfUrl: undefined }, signal, report);
+      return await acquireAtUrl(
+        { ...task, articleUrl: accessUrl(originalUrl, task.proxyHost), pdfUrl: undefined },
+        signal,
+        report,
+      );
     } catch (proxyError) {
       signal.throwIfAborted();
       throw new Error(`Publisher access: ${error.message}; proxy fallback: ${proxyError.message}`);
