@@ -15,6 +15,8 @@ import {
   removePaperParamsSchema,
   askUserParamsSchema,
   batchExecuteParamsSchema,
+  batchCallSchema,
+  batchEnvelopeSchema,
   manageTodoParamsSchema,
   type SearchCandidate,
   type BatchResultItem,
@@ -229,7 +231,7 @@ const TOOL_ASK_USER: ToolSpec = {
 const TOOL_BATCH_EXECUTE: ToolSpec = {
   name: "batch_execute",
   description:
-    "Execute multiple independent data/evidence tool calls in parallel. Each call runs independently — no data passing between calls. Never include batch_execute or manage_todo inside calls; call manage_todo separately. Max 20 calls total. Local-only tools (get_paper_details, read_paper, search_library, get_corpus_overview) can fill all 20 slots; network tools (search_online, ingest_papers, get_references) limited to 10.",
+    "Execute multiple independent data/evidence tool calls in parallel. Each call runs independently — no data passing between calls. Every call needs its own `tool` and `arguments` object, also when the same tool repeats. Never include batch_execute or manage_todo inside calls; put manage_todo next to batch_execute in the same reply. Max 20 calls total. Local-only tools (get_paper_details, read_paper, search_library, get_corpus_overview) can fill all 20 slots; network tools (search_online, ingest_papers, get_references) limited to 10.",
   parameters: toParams(batchExecuteParamsSchema),
 };
 
@@ -552,8 +554,8 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       return { result: JSON.stringify(response), isTerminal: false };
     }
     case "batch_execute": {
-      const params = parseLlmArgs(batchExecuteParamsSchema, nestFlattenedBatchArguments(args));
-      const results = await executeBatchExecute(params, ctx);
+      const { calls } = parseLlmArgs(batchEnvelopeSchema, nestFlattenedBatchArguments(args));
+      const results = await executeBatchExecute(calls, ctx);
       return { result: JSON.stringify(results), isTerminal: false };
     }
     case "manage_todo": {
@@ -1018,16 +1020,24 @@ function normalizeBatchToolName(toolName: string, allowedTools?: ReadonlySet<str
   return toolName;
 }
 
-async function executeBatchExecute(
-  params: z.infer<typeof batchExecuteParamsSchema>,
-  ctx: ToolContext,
-): Promise<BatchResultItem[]> {
+async function executeBatchExecute(rawCalls: unknown[], ctx: ToolContext): Promise<BatchResultItem[]> {
   const FORBIDDEN = new Set(["batch_execute", "manage_todo"]);
   const LOCAL_READONLY = new Set(["get_paper_details", "get_corpus_overview", "read_paper", "search_library"]);
-  const calls = params.calls.map((call) => ({
-    ...call,
-    tool: normalizeBatchToolName(call.tool, ctx.allowedTools),
-  }));
+  // Each call is checked on its own: a malformed call is answered with its error and the others still
+  // run, so one slip does not discard the evidence the rest would have returned.
+  const entries = rawCalls.map((raw, i) => {
+    const parsed = batchCallSchema.safeParse(raw);
+    if (parsed.success) {
+      return { call: { ...parsed.data, tool: normalizeBatchToolName(parsed.data.tool, ctx.allowedTools) } };
+    }
+    const issues = parsed.error.issues.map((issue) => `${issue.path.join(".") || "call"}: ${issue.message}`);
+    return {
+      tool:
+        raw != null && typeof raw === "object" && "tool" in raw && typeof raw.tool === "string" ? raw.tool : "unknown",
+      error: `Call ${i + 1} was not run. Every call needs {"tool": string, "arguments": object} (${issues.join("; ")})`,
+    };
+  });
+  const calls = entries.flatMap((entry) => (entry.call != null ? [entry.call] : []));
   const nonLocalCount = calls.filter((c) => !LOCAL_READONLY.has(c.tool)).length;
   if (nonLocalCount > 10) throw new BadRequestError(`batch_execute: max 10 non-local calls, got ${nonLocalCount}`);
 
@@ -1058,11 +1068,15 @@ async function executeBatchExecute(
     }
   }
 
-  return results.map((r, i) => {
-    const call = calls[i];
-    const toolName = call != null ? call.tool : "unknown";
-    const args = call != null ? summarizeArgs(call.arguments) : "";
-    if (r.status === "fulfilled") return r.value;
-    return { tool: toolName, args, error: r.reason instanceof Error ? r.reason.message : String(r.reason) };
+  let ran = 0;
+  return entries.map((entry): BatchResultItem => {
+    if (entry.call == null) return { tool: entry.tool, args: "", error: entry.error };
+    const r = results[ran++];
+    if (r?.status === "fulfilled") return r.value;
+    return {
+      tool: entry.call.tool,
+      args: summarizeArgs(entry.call.arguments),
+      error: r?.reason instanceof Error ? r.reason.message : String(r?.reason),
+    };
   });
 }

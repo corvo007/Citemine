@@ -210,6 +210,12 @@ export const batchExecuteParamsSchema = z.object({
 });
 export type BatchExecuteParams = z.infer<typeof batchExecuteParamsSchema>;
 
+/** What the server checks of a batch up front: the list. Each call is checked on its own, so one
+ *  malformed call does not discard the rest of the batch. */
+export const batchEnvelopeSchema = z.object({
+  calls: z.array(z.unknown()).min(1).max(20),
+});
+
 export const batchResultItemSchema = z.object({
   tool: z.string(),
   args: z.string().optional(),
