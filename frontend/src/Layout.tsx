@@ -200,7 +200,7 @@ export function Layout() {
         <button
           type="button"
           aria-label={t("shell.closeNav")}
-          className="fixed inset-0 z-30 bg-black/30 lg:hidden"
+          className="scrim fixed inset-0 z-30 lg:hidden"
           onClick={() => setMobileNavOpen(false)}
         />
       )}
@@ -367,7 +367,7 @@ export function Layout() {
             <button
               type="button"
               aria-label={t("shell.closeDrawer")}
-              className="absolute inset-0 z-10 bg-black/20"
+              className="scrim absolute inset-0 z-10 [--scrim:0.2]"
               onClick={closeDrawer}
             />
             <section className="absolute bottom-0 right-0 top-0 z-20 flex w-full min-w-0 flex-col border-l border-line bg-surface shadow-float animate-rise sm:w-[80%] sm:min-w-[420px] lg:w-[50%] lg:max-w-[760px]">

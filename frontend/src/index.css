@@ -125,6 +125,14 @@ body {
   background: var(--accent-soft);
 }
 
+/* The dim behind a menu, drawer or dialog. iOS 26 Safari tints its top and bottom bars with the
+   background-color of a fixed layer at the screen's edge and keeps that grey after the layer closes
+   (the page itself never scrolls, so it never samples again). Drawn as an image, the dim leaves the
+   bars the page's colour. `--scrim` sets how dark. */
+.scrim {
+  background-image: linear-gradient(rgb(0 0 0 / var(--scrim, 0.3)), rgb(0 0 0 / var(--scrim, 0.3)));
+}
+
 /* Page find (features/find): every match, and the current one above it. */
 ::highlight(find-match) {
   background-color: var(--warn-soft);

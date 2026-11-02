@@ -29,7 +29,7 @@ export function Dialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/30" />
+        <RadixDialog.Overlay className="scrim fixed inset-0 z-40" />
         <RadixDialog.Content
           // Radix links its Description itself; without one, say so instead of pointing at nothing.
           {...(description == null ? { "aria-describedby": undefined } : {})}
