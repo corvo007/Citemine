@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderPlus, ListChecks } from "lucide-react";
-import { Button, cn } from "@/Components/Ui";
+import { Button, ToolbarDivider, cn } from "@/Components/Ui";
 import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
 import { AddToLibraryDialog } from "./AddToLibraryDialog";
 
@@ -63,14 +63,21 @@ export function usePaperSelection(list: string): PaperSelection {
   );
 }
 
-export function SelectionToggle({ selection }: { selection: PaperSelection }) {
+/** Framed in a toolbar (the papers list, the evidence column); plain beside a report heading. */
+export function SelectionToggle({
+  selection,
+  variant = "secondary",
+}: {
+  selection: PaperSelection;
+  variant?: "secondary" | "ghost";
+}) {
   const { t } = useTranslation();
   if (selection.active) return null;
   // Desktop width only (the narrow layout has no room for the bar). The wrapper hides it: on the
   // Button itself, "hidden" loses to the Button's own inline-flex. Inline, so it can sit in a heading.
   return (
     <span className="hidden md:inline-flex">
-      <Button size="xs" variant="ghost" icon={ListChecks} onClick={selection.begin}>
+      <Button size="xs" variant={variant} icon={ListChecks} onClick={selection.begin}>
         {t("zotero.select")}
       </Button>
     </span>
@@ -116,11 +123,13 @@ export function SelectionBar({
         className ?? "border-b border-line bg-surface-2 px-4 sm:px-5",
       )}
     >
-      <span className="font-medium text-ink">{t("zotero.selectedCount", { count })}</span>
-      <Button size="xs" variant="ghost" onClick={() => selection.pick(listed)}>
+      {/* The count is a statement, set apart from the controls; every control is a framed button. */}
+      <span className="font-medium tabular-nums text-ink">{t("zotero.selectedCount", { count })}</span>
+      <ToolbarDivider />
+      <Button size="xs" onClick={() => selection.pick(listed)}>
         {selectAllLabel}
       </Button>
-      <Button size="xs" variant="ghost" disabled={count === 0} onClick={selection.clear}>
+      <Button size="xs" disabled={count === 0} onClick={selection.clear}>
         {t("zotero.clearSelection")}
       </Button>
       <div className="ml-auto flex items-center gap-2">
@@ -131,8 +140,10 @@ export function SelectionBar({
           name={listName}
           disabled={count === 0}
           placement={menuPlacement}
+          variant="secondary"
           collect={() => ({ paperIds: [...selection.ids], skipped: 0 })}
         />
+        <ToolbarDivider />
         <Button size="xs" onClick={selection.end}>
           {t("zotero.selectDone")}
         </Button>

@@ -14,7 +14,7 @@ import { useLibraryStore } from "@/Stores/LibraryStore";
 import { defaultTargetLibrary, libraryLabel } from "@/Lib/Libraries";
 import type { QueryRequest } from "@/Lib/Api/Types";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
-import { Button } from "@/Components/Ui";
+import { Button, ToolbarDivider } from "@/Components/Ui";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import { SettingsLink } from "@/Components/SettingsLink";
 import { runRefusalSection } from "@/Lib/RunRefusal";
@@ -421,19 +421,25 @@ export function SearchPage() {
       actions={
         done && evidenceMain ? (
           <>
-            <Button size="xs" variant="ghost" icon={RefreshCw} onClick={regenerateAnswer}>
-              {t("search.rerun")}
-            </Button>
-            <Button size="xs" variant="ghost" icon={FlaskConical} onClick={() => navigate("/dr", { state: { question } })}>
-              {t("search.toDeepResearch")}
-            </Button>
             <CitationExportMenu
               name={runName}
+              variant="secondary"
               collect={() => citedPapers(sortedEvidence.filter((item): item is EvidenceEvent => !isCitedRecord(item)))}
             />
+            <ToolbarDivider />
+            <Button size="xs" icon={RefreshCw} onClick={regenerateAnswer}>
+              {t("search.rerun")}
+            </Button>
+            <Button size="xs" icon={FlaskConical} onClick={() => navigate("/dr", { state: { question } })}>
+              {t("search.toDeepResearch")}
+            </Button>
           </>
         ) : done && !noEvidence && answerBody.length > 0 ? (
-          <CitationExportMenu name={runName} collect={() => citedPapers(buildExport().doc.references)} />
+          <CitationExportMenu
+            name={runName}
+            variant="secondary"
+            collect={() => citedPapers(buildExport().doc.references)}
+          />
         ) : null
       }
     />

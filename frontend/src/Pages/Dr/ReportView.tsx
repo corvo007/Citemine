@@ -327,7 +327,7 @@ function ReferencesActions({
   return (
     <span className="ml-3 inline-flex items-center gap-1 align-middle">
       <CitationExportMenu name={name} collect={collect} />
-      {selection != null && <SelectionToggle selection={selection} />}
+      {selection != null && <SelectionToggle selection={selection} variant="ghost" />}
     </span>
   );
 }

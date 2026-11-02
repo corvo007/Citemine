@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BookMarked, ChevronDown, Loader2 } from "lucide-react";
-import { cn } from "@/Components/Ui";
+import { buttonClass, cn } from "@/Components/Ui";
 import { ZoteroExportDialog, type ZoteroExportRequest } from "@/Features/Zotero/ExportDialog";
 import { api } from "@/Lib/Api/Client";
 import { isDemoMode } from "@/Lib/Demo";
@@ -24,6 +24,7 @@ export function CitationExportMenu({
   name,
   disabled = false,
   placement = "down",
+  variant = "ghost",
   className,
 }: {
   /** Read on click, from the page as it is then. */
@@ -34,6 +35,8 @@ export function CitationExportMenu({
   disabled?: boolean;
   /** Where the menu opens: below the button, or above it on a bar pinned to the bottom of the view. */
   placement?: "down" | "up";
+  /** Framed in a toolbar, among framed buttons; plain beside a heading or under an answer. */
+  variant?: "ghost" | "secondary";
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -102,8 +105,9 @@ export function CitationExportMenu({
             if (disabled) event.preventDefault();
           }}
           className={cn(
-            "flex cursor-pointer list-none items-center gap-1 rounded-md px-2 py-1 font-sans text-xs font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink [&::-webkit-details-marker]:hidden",
-            disabled && "cursor-not-allowed opacity-50 hover:bg-transparent hover:text-ink-2",
+            buttonClass(variant, "xs"),
+            "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+            disabled && "cursor-not-allowed opacity-50",
           )}
         >
           {busy ? <Loader2 size={12} className="animate-spin" /> : <BookMarked size={12} />}
