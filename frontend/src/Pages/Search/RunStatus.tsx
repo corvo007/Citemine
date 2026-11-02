@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, ChevronUp, RefreshCw, ScrollText } from "lucide-react";
 import { Button } from "@/Components/Ui";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { Stepper, type QuickSearchMode } from "./Components";
@@ -36,25 +37,41 @@ export function RunStatusPanel({
 }) {
   const { t } = useTranslation();
   const lines = statusLines.length > 0 ? statusLines.map(messageText) : [statusDetail];
+  const hasLog = statusDetail.length > 0 || statusLines.length > 0;
+  // The log is open while the run works and folds once it is done; the reader can open it again.
+  const [log, setLog] = useState({ done, open: !done });
+  if (log.done !== done) setLog({ done, open: !done });
   return (
-    <div className="rounded-lg border border-line bg-paper px-3 py-2.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="rounded-lg border border-line bg-paper px-3 py-2">
+      {/* One row: the steps, then the elapsed time and the log's toggle at its end. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Stepper mode={mode} statusStep={statusStep} done={done} interrupted={interrupted} listOnly={listOnly} />
-        {elapsed != null && <span className="ml-auto font-mono text-[11px] tabular-nums text-muted">{elapsed}</span>}
+        <div className="ml-auto flex items-center gap-2 text-[11px] text-muted">
+          {elapsed != null && <span className="tabular-nums">{elapsed}</span>}
+          {hasLog && (
+            <button
+              type="button"
+              aria-expanded={log.open}
+              onClick={() => setLog({ done, open: !log.open })}
+              title={t("search.runLog")}
+              className="flex items-center gap-0.5 rounded px-1 py-0.5 hover:bg-surface-2 hover:text-ink"
+            >
+              {/* On a phone the icon stands for the label, so the log stays on the steps' row. */}
+              <ScrollText size={11} className="sm:hidden" />
+              <span className="max-sm:sr-only">{t("search.runLog")}</span> {lines.length}
+              {log.open ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
+            </button>
+          )}
+        </div>
       </div>
-      {(statusDetail.length > 0 || statusLines.length > 0) && (
-        <details className="mt-2" open={!done}>
-          <summary className="cursor-pointer select-none text-[11px] text-muted hover:text-ink">
-            {t("search.runLog")} · {lines.length}
-          </summary>
-          <div className="mt-1.5 max-h-32 overflow-y-auto rounded-md border border-line bg-surface px-3 py-2 font-mono text-[11px] leading-5">
-            {lines.map((line, index) => (
-              <div key={`${line}-${index}`} className={index === lines.length - 1 ? "text-ink-2" : "text-faint"}>
-                {line}
-              </div>
-            ))}
-          </div>
-        </details>
+      {hasLog && log.open && (
+        <div className="mt-1.5 max-h-32 overflow-y-auto rounded-md border border-line bg-surface px-3 py-2 font-mono text-[11px] leading-5">
+          {lines.map((line, index) => (
+            <div key={`${line}-${index}`} className={index === lines.length - 1 ? "text-ink-2" : "text-faint"}>
+              {line}
+            </div>
+          ))}
+        </div>
       )}
       {error != null && (
         <div className="mt-2 rounded-md border border-danger/20 bg-danger-soft px-3 py-2 text-xs text-danger">

@@ -50,6 +50,14 @@
     - `buttonClass` 不带 display：`<button>` 用 inline-flex，「导出参考文献 ▾」的 `<summary>` 用块级 flex。第一轮让 summary 变成了 inline-flex，在 24px 报告标题里它落在标题的文字行上，比旁边的「选择论文」低 2px（实测），这就是「没对齐」。带操作的 h2 改为 flex 行，操作在标题行内垂直居中（实测与标题文字中线相差 0.5px），不再落在基线附近。
     - `Button` / `IconButton` 自带 `font-sans`。根因：报告标题的衬线字体栈里，Iowan Old Style 没有中文字形，中文回落到宋体；报告「References」标题旁的「选择论文」继承了这个字体，与旁边的苹方按钮不一致。
     - 条数用无衬线等宽数字，不用等宽字体。导出位置不变（10-26 用户确认：快搜放证据面板标题栏，见 `docs/plans/2026-10-26-answer-copy-and-export.md` §3.4）。
+12. **手机（经 Tailscale 打开开发服务器）**（11-02，用户在 iPhone 上：「证据栏可以折叠」「进度条更紧凑」「表头重新设计」「第一张图下面无界，很难看」「还有 api 错误，但是加载得了数据」）：
+    - **证据栏折叠**：手机上证据栏叠在回答下方，展开时高 45dvh，标题行最右是折叠按钮（双箭头，与导出菜单的 ▾ 区分）。折叠后只剩标题行，回答占满屏幕；选择记在本浏览器（`citemine.evidenceFolded`）。在回答里点引用会自动展开并停在那一条。桌面不显示折叠按钮。
+    - 折叠的坑：Virtuoso 在隐藏（display:none）的容器里挂载，显示后一直空白。所以展开时用 `key` 重新挂载列表；由点引用触发的展开用 `initialTopMostItemIndex` 直接从那条开始，挂载后再滚动来不及。
+    - **进度条**：步骤从药丸标签改成文字（颜色和 ✓ / 转圈表示状态，› 分隔）。「运行日志 n」移到同一行右端，可点开收起；手机上只显示图标和条数。桌面也变成一行。
+    - **表头**：`Button` / `CitationExportMenu` 加 `compact`，手机（< 640px）上只显示图标，文字留给读屏和悬停提示，带框按钮在手机上去掉框。用在问题栏（导出 Word、新搜索、取消；「展开」只留箭头）和只列证据的证据栏（导出、重新搜索、转 DR）。手机上的工具栏分隔线隐藏。
+    - **底部无界 / 灰条**：iOS 26 Safari 不再看 theme-color，按页面边缘处 fixed 元素的 background-color 给顶栏和底栏着色。侧栏菜单、抽屉、对话框的遮罩用 `bg-black/30` 时，栏变灰；因为页面本身不滚动，关掉遮罩后栏仍然是灰的。抽屉打开时，白色抽屉夹在灰条之间，底部像被截断。现在遮罩改用 `.scrim`（用渐变画暗色，background-color 透明），栏保持页面底色（参考 benfrain.com 对 iOS 26 着色的实测）。这一条只能在真机上确认。
+    - **API 错误「Origin is not allowed」**：手机从 `100.x:5173` 或 `*.ts.net:5173` 打开时，POST 带页面自己的 Origin，经 Vite 代理到守护进程后，被 `localServerSecurity` 拒绝；GET 不带 Origin，所以数据能加载。现在 Vite 代理在 Origin 与请求所用的 Host 相同（即这个开发服务器自己的页面）时，把 Origin 改成守护进程的本地地址，其他来源原样转发、仍被拒绝。不靠 `CITEMINE_ALLOWED_HOSTS`：那个环境变量守护进程每次重启都可能丢。
+    - **WebKit 不重算样式**（排查折叠时发现）：Tailwind 4 开发服务器输出的 CSS 把 @media 嵌在类规则里（`.max-md\:x { @media … }`）。WebKit 在这种类被后加上时不重算样式（最小复现：加类后高度仍是 18px，应为 200px；扁平写法正常）。构建产物已被 Lightning CSS 展平，不受影响；手机走的是开发服务器。现在开发服务器也用 Lightning CSS 展平（`css.transformer: "lightningcss"`，目标 Safari 16.4，与 Tailwind 构建一致），`lightningcss` 1.32.0 显式列入 devDependencies（与 Tailwind 锁定的版本相同，yarn.lock 不变）。
 
 ## 4. 实现清单
 

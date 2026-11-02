@@ -12,11 +12,14 @@ export function WordExportButton({
   build,
   disabled,
   size,
+  compact = false,
 }: {
   build: () => { doc: ExportDocument; fileName: string };
   /** The run or a follow-up is still writing. */
   disabled: boolean;
   size?: "xs" | "sm";
+  /** On a phone only the icon shows. */
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
   const [exporting, setExporting] = useState(false);
@@ -36,7 +39,15 @@ export function WordExportButton({
           {t("export.failed", { message: messageText(error) })}
         </span>
       )}
-      <Button variant="ghost" size={size} icon={FileDown} loading={exporting} disabled={disabled} onClick={exportWord}>
+      <Button
+        variant="ghost"
+        size={size}
+        icon={FileDown}
+        loading={exporting}
+        disabled={disabled}
+        compact={compact}
+        onClick={exportWord}
+      >
         {t("export.word")}
       </Button>
     </>

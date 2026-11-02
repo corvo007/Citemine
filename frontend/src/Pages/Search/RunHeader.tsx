@@ -62,13 +62,13 @@ export function SearchRunHeader({
       }
       actions={
         running ? (
-          <Button variant="secondary" icon={Square} onClick={onCancel}>
+          <Button variant="secondary" icon={Square} compact onClick={onCancel}>
             {t("common.cancel")}
           </Button>
         ) : (
           <>
-            <WordExportButton build={buildExport} disabled={exportDisabled} />
-            <Button variant="soft" icon={Plus} onClick={onNewSearch}>
+            <WordExportButton build={buildExport} disabled={exportDisabled} compact />
+            <Button variant="soft" icon={Plus} compact onClick={onNewSearch}>
               {t("search.newSearch")}
             </Button>
           </>

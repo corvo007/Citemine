@@ -39,9 +39,9 @@ export function buttonClass(variant: ButtonVariant, size: ButtonSize): string {
   );
 }
 
-/** A thin upright line between groups of controls in a toolbar. */
+/** A thin upright line between groups of controls in a toolbar; a phone's row of bare icons has no room for it. */
 export function ToolbarDivider() {
-  return <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />;
+  return <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line max-sm:hidden" />;
 }
 
 export function Button({
@@ -53,23 +53,35 @@ export function Button({
   children,
   type = "button",
   disabled,
+  compact = false,
+  title,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   icon?: LucideIcon;
   loading?: boolean;
+  /** On a phone only the icon shows; the label stays for screen readers and as the tooltip. */
+  compact?: boolean;
 }) {
   const iconSize = size === "xs" ? 12 : 14;
   return (
     <button
       type={type}
       disabled={disabled === true || loading}
-      className={cn("inline-flex", buttonClass(variant, size), className)}
+      title={title ?? (compact && typeof children === "string" ? children : undefined)}
+      className={cn(
+        "inline-flex",
+        buttonClass(variant, size),
+        compact && "max-sm:px-2",
+        // An icon alone needs no frame; a soft or primary button keeps its fill, which marks it as the main action.
+        compact && variant === "secondary" && "max-sm:border-transparent max-sm:bg-transparent",
+        className,
+      )}
       {...rest}
     >
       {loading ? <Loader2 size={iconSize} className="animate-spin" /> : Icon != null ? <Icon size={iconSize} /> : null}
-      {children}
+      {compact ? <span className="max-sm:sr-only">{children}</span> : children}
     </button>
   );
 }

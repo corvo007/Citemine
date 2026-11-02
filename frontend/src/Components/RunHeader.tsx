@@ -55,7 +55,8 @@ export function RunHeader({
           </span>
           <span className={cn(toggleClass, "group-hover:border-line-strong group-hover:text-ink")}>
             <ChevronDown size={12} />
-            {t("common.expand")}
+            {/* On a phone the arrow alone, so the question keeps the room. */}
+            <span className="max-sm:sr-only">{t("common.expand")}</span>
           </span>
         </button>
         {/* The question keeps a third of the row; a long summary (a library name) truncates instead. */}

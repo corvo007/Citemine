@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, FileText, Loader2, Search, Square, SquareCheck } from "lucide-react";
+import { Check, ChevronRight, Copy, ExternalLink, FileText, Loader2, Search, Square, SquareCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/Lib/I18n/Message";
 import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
@@ -73,7 +73,8 @@ export function Stepper({
     : STEPS[mode];
   const currentIndex = steps.findIndex((step) => step.key === statusStep);
   return (
-    <ol className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1.5">
+    // Text, not pills: the colour and icon carry each step's state, so six steps fit one row on a phone.
+    <ol className="flex min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1 text-[11px] font-medium">
       {steps.map((step, index) => {
         const active = !done && index === currentIndex;
         // On a clean finish `done` marks every step complete. On an interrupted run we only know the
@@ -82,17 +83,13 @@ export function Stepper({
           ? currentIndex >= 0 && index < currentIndex
           : done || (currentIndex >= 0 && index < currentIndex);
         return (
-          <li key={step.key} className="flex items-center gap-1">
-            {index > 0 && <span className={cn("h-px w-3", complete || active ? "bg-line-strong" : "bg-line")} />}
+          <li key={step.key} className="flex items-center gap-0.5">
+            {index > 0 && <ChevronRight size={10} aria-hidden className="text-faint" />}
             <span
               aria-current={active ? "step" : undefined}
               className={cn(
-                "inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-medium",
-                complete
-                  ? "bg-ok-soft text-ok"
-                  : active
-                    ? "bg-accent text-paper"
-                    : "border border-line bg-surface text-faint",
+                "inline-flex h-5 items-center gap-0.5",
+                complete ? "text-ok" : active ? "text-accent-ink" : "text-faint",
               )}
             >
               {complete ? <Check size={11} /> : active ? <Loader2 size={11} className="animate-spin" /> : null}

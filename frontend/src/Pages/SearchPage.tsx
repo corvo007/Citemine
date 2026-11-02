@@ -424,13 +424,14 @@ export function SearchPage() {
             <CitationExportMenu
               name={runName}
               variant="secondary"
+              compact
               collect={() => citedPapers(sortedEvidence.filter((item): item is EvidenceEvent => !isCitedRecord(item)))}
             />
             <ToolbarDivider />
-            <Button size="xs" icon={RefreshCw} onClick={regenerateAnswer}>
+            <Button size="xs" icon={RefreshCw} compact onClick={regenerateAnswer}>
               {t("search.rerun")}
             </Button>
-            <Button size="xs" icon={FlaskConical} onClick={() => navigate("/dr", { state: { question } })}>
+            <Button size="xs" icon={FlaskConical} compact onClick={() => navigate("/dr", { state: { question } })}>
               {t("search.toDeepResearch")}
             </Button>
           </>
@@ -452,7 +453,7 @@ export function SearchPage() {
       className={
         hasRun && listOnly
           ? "flex h-full min-w-0 flex-col bg-surface"
-          : "grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_minmax(320px,1fr)] bg-surface md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
+          : "grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] bg-surface md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
       }
     >
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">

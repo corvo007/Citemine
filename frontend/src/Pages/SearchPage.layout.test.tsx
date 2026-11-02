@@ -114,7 +114,9 @@ describe("SearchPage responsive layout", () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByTestId("search-workspace")).toHaveClass("grid-rows-[minmax(0,1fr)_minmax(320px,1fr)]");
+    // On a phone the evidence row sizes itself: under half the screen, or only its header when folded.
+    expect(screen.getByTestId("search-workspace")).toHaveClass("grid-rows-[minmax(0,1fr)_auto]");
+    expect(screen.getByTestId("search-evidence-panel")).toHaveClass("max-md:h-[45dvh]");
     expect(screen.getByTestId("search-workspace")).toHaveClass("lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)]");
     expect(screen.getByTestId("search-workspace")).toHaveClass("lg:grid-rows-1");
     expect(screen.getByTestId("search-answer-column")).not.toHaveClass("max-w-3xl");

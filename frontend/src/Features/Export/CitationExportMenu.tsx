@@ -25,6 +25,7 @@ export function CitationExportMenu({
   disabled = false,
   placement = "down",
   variant = "ghost",
+  compact = false,
   className,
 }: {
   /** Read on click, from the page as it is then. */
@@ -37,6 +38,8 @@ export function CitationExportMenu({
   placement?: "down" | "up";
   /** Framed in a wide toolbar; plain beside a heading; only its icon in the narrow evidence column (named on hover). */
   variant?: "ghost" | "secondary" | "icon";
+  /** On a phone only the icon shows, as a Button's `compact`. */
+  compact?: boolean;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -106,11 +109,13 @@ export function CitationExportMenu({
             if (disabled) event.preventDefault();
           }}
           aria-label={iconOnly ? t("export.references") : undefined}
-          title={iconOnly ? t("export.references") : undefined}
+          title={iconOnly || compact ? t("export.references") : undefined}
           className={cn(
             "flex",
             buttonClass(iconOnly ? "ghost" : variant, "xs"),
             "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+            compact && "max-sm:px-2",
+            compact && variant === "secondary" && "max-sm:border-transparent max-sm:bg-transparent",
             disabled && "cursor-not-allowed opacity-50",
           )}
         >
@@ -119,7 +124,7 @@ export function CitationExportMenu({
           ) : (
             <BookMarked size={iconOnly ? 14 : 12} />
           )}
-          {!iconOnly && t("export.references")}
+          {!iconOnly && <span className={cn(compact && "max-sm:sr-only")}>{t("export.references")}</span>}
           <ChevronDown size={12} />
         </summary>
         <div

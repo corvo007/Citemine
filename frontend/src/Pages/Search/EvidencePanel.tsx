@@ -1,8 +1,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, FileText } from "lucide-react";
-import { Badge, Segmented, cn } from "@/Components/Ui";
+import { AlertTriangle, ChevronsDown, ChevronsUp, FileText } from "lucide-react";
+import { Badge, IconButton, Segmented, cn } from "@/Components/Ui";
 import { RecordCard, recordCardTitle } from "@/Components/DomainReferenceCards";
 import { SettingsLink } from "@/Components/SettingsLink";
 import type { EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
@@ -95,18 +95,40 @@ export function EvidencePanel({
       ),
     [aspects, evidence],
   );
+  // A phone stacks the evidence under the answer; folded, it leaves the answer the screen. A citation
+  // tapped in the answer unfolds it to show that passage: the list unfolding mounts anew (see the
+  // Virtuoso's key) and starts at it (`startAt`). Only the reader's own choice is remembered.
+  const [fold, setFold] = useState<{ folded: boolean; focus: typeof focusRequest; startAt: string | null }>(() => ({
+    folded: readEvidenceFolded(),
+    focus: focusRequest,
+    startAt: null,
+  }));
+  if (fold.focus !== focusRequest) {
+    const unfoldAt = focusRequest != null && fold.folded ? focusRequest.contextId : null;
+    setFold({ folded: focusRequest != null ? false : fold.folded, focus: focusRequest, startAt: unfoldAt });
+  }
+  const phoneFolded = !main && fold.folded;
+  const startIndex = fold.startAt == null ? -1 : visible.findIndex((item) => item.contextId === fold.startAt);
   const listRef = useRef<VirtuosoHandle>(null);
   const handledFocus = useRef<typeof focusRequest>(null);
   useEffect(() => {
     if (focusRequest == null || handledFocus.current === focusRequest) return;
     const index = visible.findIndex((item) => item.contextId === focusRequest.contextId);
     if (index < 0 || listRef.current == null) return;
-    // Virtuoso consumes new filtered data in its own effects before accepting a new index.
-    const frame = requestAnimationFrame(() => {
-      listRef.current?.scrollToIndex({ index, align: "center", behavior: "auto" });
-      handledFocus.current = focusRequest;
+    // Virtuoso consumes new filtered data in its own effects before accepting a new index, and a list
+    // the tap just unfolded on a phone measures itself in the frame after: scrolled before that, it
+    // stayed blank. So the scroll waits two frames.
+    let inner = 0;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => {
+        listRef.current?.scrollToIndex({ index, align: "center", behavior: "auto" });
+        handledFocus.current = focusRequest;
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
   }, [focusRequest, visible]);
   // Page find searches every card under the current filter, rendered or not; a blank page has none.
   const root = useRef<HTMLElement>(null);
@@ -127,7 +149,12 @@ export function EvidencePanel({
   const findIndex = (target: FindTarget) => visible.findIndex((item) => item.contextId === target.path[0]);
   useFindReveal(
     (target) => findIndex(target) >= 0,
-    (target) => scrollRowIntoView(listRef, findIndex(target), target),
+    (target) => {
+      if (!phoneFolded) return scrollRowIntoView(listRef, findIndex(target), target);
+      // Folded on a phone: show the list first, and scroll once it has measured itself.
+      setFold({ folded: false, focus: focusRequest, startAt: null });
+      requestAnimationFrame(() => scrollRowIntoView(listRef, findIndex(target), target));
+    },
   );
   // Another filter lays the list out anew: a current match that is still listed comes back into view.
   const findTarget = useFindTarget();
@@ -147,6 +174,8 @@ export function EvidencePanel({
         main
           ? "w-full flex-1 overflow-hidden rounded-lg border border-line"
           : "border-t border-line md:border-l md:border-t-0",
+        // Under the answer on a phone: under half the screen, or only its header when folded.
+        !main && !phoneFolded && "max-md:h-[45dvh]",
       )}
     >
       {/* One row: what the list is and how it is filtered on the left, what to do with it on the right.
@@ -168,9 +197,21 @@ export function EvidencePanel({
             ]}
           />
         )}
-        <div className={cn("ml-auto flex flex-wrap items-center justify-end", main ? "gap-2" : "gap-0.5")}>
+        <div className={cn("ml-auto flex flex-wrap items-center justify-end", main ? "gap-2 max-sm:gap-0.5" : "gap-0.5")}>
           {canPick && <SelectionToggle selection={selection} variant={main ? "secondary" : "icon"} />}
           {!picking && actions}
+          {!main && (
+            <IconButton
+              label={t(phoneFolded ? "search.unfoldEvidence" : "search.foldEvidence")}
+              icon={phoneFolded ? ChevronsUp : ChevronsDown}
+              aria-expanded={!phoneFolded}
+              onClick={() => {
+                writeEvidenceFolded(!phoneFolded);
+                setFold({ folded: !phoneFolded, focus: focusRequest, startAt: null });
+              }}
+              className="md:hidden"
+            />
+          )}
         </div>
       </div>
       {pickPapers != null && (
@@ -200,10 +241,13 @@ export function EvidencePanel({
           )}
         </div>
       )}
-      <div className="min-h-0 flex-1 p-3">
+      <div className={cn("min-h-0 flex-1 p-3", phoneFolded && "max-md:hidden")}>
         {running && evidence.length === 0 && <EvidenceSkeleton />}
         {visible.length > 0 && (
           <Virtuoso
+            // Mounted inside a folded (hidden) column, the list stays blank once shown: unfolding mounts a new one.
+            key={phoneFolded ? "folded" : "shown"}
+            initialTopMostItemIndex={startIndex >= 0 ? { index: startIndex, align: "center" } : 0}
             ref={listRef}
             className="h-full"
             data={visible}
@@ -386,4 +430,24 @@ function matchesFilter(item: CitedEvidence, filter: EvidenceFilter): boolean {
   if (filter === "structured")
     return item.objectType != null && item.objectType !== "chunk" && item.objectType !== "text";
   return true;
+}
+
+const FOLDED_KEY = "citemine.evidenceFolded";
+
+/** Whether the reader folded the evidence under the answer on a phone, remembered per browser. */
+function readEvidenceFolded(): boolean {
+  try {
+    return localStorage.getItem(FOLDED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeEvidenceFolded(folded: boolean): void {
+  try {
+    if (folded) localStorage.setItem(FOLDED_KEY, "1");
+    else localStorage.removeItem(FOLDED_KEY);
+  } catch {
+    /* private window or blocked storage: the choice just is not remembered */
+  }
 }
