@@ -186,31 +186,8 @@ export function removeContentFiles(contentHash: string): boolean {
 /** Bump when extraction or post-processing changes. A mismatch reruns the full OCR pipeline. */
 const CACHE_VERSION = OCR_CACHE_VERSION;
 
-const ocrRawPageSchema = z.object({
-  pageNum: z.number(),
-  pageSize: z.object({ width: z.number(), height: z.number() }),
-  detections: z.array(
-    z.object({
-      label: z.string(),
-      box: z.tuple([z.number(), z.number(), z.number(), z.number()]),
-      confidence: z.number(),
-    }),
-  ),
-  textLines: z.array(
-    z.object({
-      text: z.string(),
-      x: z.number(),
-      y: z.number(),
-      w: z.number(),
-      h: z.number(),
-    }),
-  ),
-});
-// ocrRawPageSchema kept in envelope for forward-compat reading
-
 const ocrCacheEnvelopeSchema = z.object({
   version: z.number(),
-  raw: z.object({ pages: z.array(ocrRawPageSchema) }).optional(),
   processed: z.array(contentRegionSchema),
 });
 
@@ -271,28 +248,25 @@ export function setOcrCache(contentHash: string, regions: ContentRegion[]): Cont
   return relocated;
 }
 
-/**
- * The version a cache file was written with, from its head: setOcrCache writes `{"version":N,` first;
- * the earliest versions wrote `{"version": N,` or pretty-printed JSON with CRLF.
- */
+/** The version a cache file was written with, from its head: setOcrCache writes `{"version":N,` first. */
 function cachedVersion(metaPath: string): number | null {
-  const head = Buffer.alloc(64);
+  const head = Buffer.alloc(32);
   const fd = openSync(metaPath, "r");
   try {
     readSync(fd, head, 0, head.length, 0);
   } finally {
     closeSync(fd);
   }
-  const match = /^\{\s*"version"\s*:\s*(\d+)\s*[,}]/.exec(head.toString("utf8"));
+  const match = /^\{"version":(\d+),/.exec(head.toString("utf8"));
   return match == null ? null : Number(match[1]);
 }
 
 /**
  * Remove OCR cache entries from earlier extraction versions: a version mismatch always extracts again
- * (getOcrCache), so they can never be read. Whether a paper holds the content does not matter for the
- * regions. Crops are `<hash>/v<N>/` (the earliest versions wrote them straight into `<hash>/`); earlier
- * ones stay while a work holds the content, since evidence written with images on may point into them.
- * Returns how many entries (cache files, crop folders, loose crops) and bytes went.
+ * (getOcrCache), so they can never be read; a file not in setOcrCache's form goes too. Whether a paper
+ * holds the content does not matter for the regions. Their crops are `<hash>/v<N>/`: an earlier version's
+ * stays while a work holds the content, since evidence written with images on points into it. Returns
+ * how many entries (cache files, crop folders) and bytes went.
  */
 export function pruneStaleOcrCache(heldHashes: ReadonlySet<string>): { entries: number; bytes: number } {
   if (!existsSync(OCR_CACHE_DIR)) return { entries: 0, bytes: 0 };
@@ -312,14 +286,13 @@ export function pruneStaleOcrCache(heldHashes: ReadonlySet<string>): { entries: 
     const path = join(OCR_CACHE_DIR, name);
     if (name.endsWith(".json")) {
       const version = cachedVersion(path);
-      if (version != null && version !== CACHE_VERSION) remove(path);
+      if (version !== CACHE_VERSION) remove(path);
       continue;
     }
     if (heldHashes.has(name) || !statSync(path).isDirectory()) continue;
-    for (const entry of readdirSync(path, { withFileTypes: true })) {
-      const version = /^v(\d+)$/.exec(entry.name)?.[1];
-      const stale = entry.isDirectory() ? version != null && Number(version) !== CACHE_VERSION : true;
-      if (stale) remove(join(path, entry.name));
+    for (const folder of readdirSync(path)) {
+      const version = /^v(\d+)$/.exec(folder)?.[1];
+      if (version != null && Number(version) !== CACHE_VERSION) remove(join(path, folder));
     }
     if (readdirSync(path).length === 0) rmSync(path, { recursive: true, force: true });
   }
