@@ -519,7 +519,7 @@ export function SearchPage() {
 
           {evidenceMain && <div className="flex min-h-0 flex-1 flex-col pt-5">{evidencePanel}</div>}
           {/* The answer scrolls on its own so the evidence panel beside it stays put; a list-only run has none. */}
-          <article ref={articleRef} className={evidenceMain ? "hidden" : "min-h-0 flex-1 overflow-y-auto py-6"}>
+          <article ref={articleRef} className={evidenceMain ? "hidden" : "min-h-0 flex-1 overflow-y-auto py-6 max-sm:pb-16"}>
             {evidenceMain ? null : answer.length > 0 && !noEvidence ? (
               <AnswerView
                 question={question}

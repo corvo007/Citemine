@@ -196,7 +196,7 @@ export function ReportView({
   return (
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
       {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
-      <div className="mx-auto flex max-w-4xl gap-8 py-6">
+      <div className="mx-auto flex max-w-4xl gap-8 py-6 max-sm:pb-16">
         <div className="min-w-0 max-w-[76ch] flex-1">
           {report.length > 0 && (
             <header className="mb-5 flex items-start gap-3 border-b border-line pb-4">

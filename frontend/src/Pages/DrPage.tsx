@@ -540,7 +540,8 @@ export function DrPage() {
                 followUpBusy={followUps.running}
               />
               {canFollowUp && (
-                <div className="border-t border-line px-4 py-3 sm:px-6">
+                // On a phone, while the composer is only its floating pill, the bar folds to nothing.
+                <div className="border-t border-line px-4 py-3 sm:px-6 max-sm:has-[[data-follow-up-pill]]:border-0 max-sm:has-[[data-follow-up-pill]]:py-0">
                   <div className="mx-auto max-w-4xl">
                     <FollowUpComposer
                       className="max-w-[76ch]"

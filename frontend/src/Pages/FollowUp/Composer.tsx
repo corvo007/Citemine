@@ -57,14 +57,19 @@ export function FollowUpComposer({
   return (
     <>
       {!expanded && (
-        <button
-          type="button"
-          onClick={expand}
-          className="ml-auto flex h-9 w-fit shrink-0 items-center gap-1.5 rounded-full border border-line-strong/70 bg-surface px-4 text-sm font-medium text-ink-2 shadow-card sm:hidden"
-        >
-          <CornerDownRight size={15} className="text-accent" />
-          {t("followUp.label")}
-        </button>
+        // The pill floats over the corner of the text above, from an anchor that takes no room (user
+        // 11-02: not a bar across the page), and is see-through. `data-follow-up-pill` lets a page drop
+        // the frame it puts around the box while only the pill shows.
+        <div data-follow-up-pill className="relative h-0 shrink-0 sm:hidden">
+          <button
+            type="button"
+            onClick={expand}
+            className="absolute bottom-3 right-0 z-10 flex h-10 items-center gap-1.5 rounded-full border border-line-strong/50 bg-surface/80 px-4 text-sm font-medium text-ink shadow-float backdrop-blur-md"
+          >
+            <CornerDownRight size={15} className="text-accent" />
+            {t("followUp.label")}
+          </button>
+        </div>
       )}
       <div
         // Open while focused, so clearing the text as one types does not fold the box away under the
