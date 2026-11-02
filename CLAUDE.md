@@ -90,7 +90,7 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **Zotero 前端入口** — `docs/plans/2026-10-23-zotero-integration-followup.md`「2026-10-31」一节。状态、导入、同步、写入已在真实 Zotero 验收；剩余：整库导出未导出论文、18 篇论文的 PDF 不在磁盘、MCP `import_from_zotero`；写入暂只用 Debug Bridge 3.0.1。
-- **浏览器连接器并发**（用户 11-03，方案已定、未实施）— `docs/plans/2026-11-03-connector-concurrency.md`。扩展改并发（同一域名 1、全局 3，停滞让出名额）、超时从领取起算、补任务级日志与 tracer；入库不再等连接器另立项。
+- **浏览器连接器并发**（用户 11-03）— `docs/plans/2026-11-03-connector-concurrency.md`。已实现：同一域名 1、全局 3、停滞让位、超时从领取起算、任务级日志与 tracer、扩展 0.4.5；待做：重新加载扩展后用小批量付费墙论文做真实验证；入库不再等连接器另立项。
 - **调研借鉴点落地追踪**（待做，用户 10-29）— `docs/research/2026-10-29-research-implementation-audit.md`。逐项关联「借鉴点 → 用户决定 → 实现 → 验收 → 缺口」，更新过期状态并按当前定位排优先级。
 - **前端** — `docs/research/2026-10-25-frontend-competitor-ui-review.md`、`docs/reports/2026-11-01-feature-acceptance.md`。待做：chip hover 浮卡、目录 scroll spy、章节名跨行的段落头部拆不掉（`splitContextPrefix`）。观察：展开的研究笔记惯性滑动白帧（WebKit 未测）、离开 DR 页内存不回落。首证据受 planner 3 s + 检索 5 s 限制，只能换更快的 planner 模型。
 - **快搜「只列证据」** — `docs/plans/2026-10-31-list-only-quick-search.md`。已实现并实跑；方面标签 11-01 改版，待自用观察；基于证据的追问、冻结证据补生成回答待你决定。
