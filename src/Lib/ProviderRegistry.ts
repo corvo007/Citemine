@@ -105,7 +105,10 @@ export type SearchProviderEntry = {
 
 const searchRegistry = new Map<SearchProviderConfig["provider"], SearchProviderEntry>();
 const downloadRegistry = new Map<DownloadProviderConfig["provider"], DownloadProviderFactory>();
-const ocrRegistry = new Map<OcrProviderConfig["provider"], OcrProviderFactory>();
+const ocrRegistry = new Map<
+  OcrProviderConfig["provider"],
+  { parse: OcrProviderFactory; prewarm: (() => void) | null }
+>();
 const pdfSourceRegistry = new Map<PdfSourceProviderConfig["provider"], PdfSourceProviderFactory>();
 
 type DatabaseAdapter = {
@@ -158,7 +161,7 @@ export function registerDownload(name: DownloadProviderConfig["provider"], facto
 }
 
 function registerOcr<P extends OcrProviderConfig["provider"]>(name: P, adapter: OcrAdapter<P>): void {
-  ocrRegistry.set(name, adapter.parse as OcrProviderFactory);
+  ocrRegistry.set(name, { parse: adapter.parse as OcrProviderFactory, prewarm: adapter.prewarm ?? null });
 }
 
 function registerPdfSource<P extends PdfSourceProviderConfig["provider"]>(name: P, adapter: PdfSourceAdapter<P>): void {
@@ -184,9 +187,16 @@ export function getDownloadProvider(name: DownloadProviderConfig["provider"]): D
 }
 
 export function getOcrProvider(name: OcrProviderConfig["provider"]): OcrProviderFactory {
-  const factory = ocrRegistry.get(name);
-  if (factory == null) throw new Error(`[ProviderRegistry] OCR provider not registered: ${name}`);
-  return factory;
+  const entry = ocrRegistry.get(name);
+  if (entry == null) throw new Error(`[ProviderRegistry] OCR provider not registered: ${name}`);
+  return entry.parse;
+}
+
+/** The provider's background warm-up, or null when it has nothing to load ahead (a remote service). */
+export function getOcrPrewarm(name: OcrProviderConfig["provider"]): (() => void) | null {
+  const entry = ocrRegistry.get(name);
+  if (entry == null) throw new Error(`[ProviderRegistry] OCR provider not registered: ${name}`);
+  return entry.prewarm;
 }
 
 export function getPdfSourceProvider(name: PdfSourceProviderConfig["provider"]): PdfSourceProviderFactory {

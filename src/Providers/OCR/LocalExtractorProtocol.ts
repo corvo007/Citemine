@@ -17,6 +17,8 @@ export type LocalExtractionOptions = z.infer<typeof localExtractionOptionsSchema
 export const extractorRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("extract"), id: z.number(), pdfPath: z.string(), options: localExtractionOptionsSchema }),
   z.object({ kind: z.literal("leading_text"), id: z.number(), pdfPath: z.string(), pageCount: z.number() }),
+  /** Load the models now, before the first PDF arrives. */
+  z.object({ kind: z.literal("warm"), id: z.number() }),
   z.object({ kind: z.literal("stop"), id: z.number() }),
 ]);
 export type ExtractorRequest = z.infer<typeof extractorRequestSchema>;
@@ -24,6 +26,7 @@ export type ExtractorRequest = z.infer<typeof extractorRequestSchema>;
 export const extractorResponseSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("regions"), id: z.number(), regions: z.array(contentRegionSchema) }),
   z.object({ kind: z.literal("text"), id: z.number(), text: z.string() }),
+  z.object({ kind: z.literal("ready"), id: z.number() }),
   z.object({
     kind: z.literal("error"),
     id: z.number(),

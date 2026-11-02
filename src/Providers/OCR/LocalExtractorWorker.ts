@@ -7,7 +7,7 @@
  */
 
 import { parentPort } from "node:worker_threads";
-import { extractWithLocalDocling } from "@/Providers/OCR/LocalExtractor";
+import { extractWithLocalDocling, warmUpLocalExtraction } from "@/Providers/OCR/LocalExtractor";
 import { extractLeadingText } from "@/Providers/OCR/LeadingText";
 import {
   extractorRequestSchema,
@@ -45,6 +45,10 @@ async function run(
   request: Exclude<ExtractorRequest, { kind: "stop" }>,
   signal: AbortSignal,
 ): Promise<ExtractorResponse> {
+  if (request.kind === "warm") {
+    await warmUpLocalExtraction();
+    return { kind: "ready", id: request.id };
+  }
   if (request.kind === "extract") {
     const regions = await extractWithLocalDocling(request.pdfPath, { ...request.options, signal });
     return { kind: "regions", id: request.id, regions };

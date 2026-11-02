@@ -5,8 +5,9 @@
  * never loads the addon: its models and MuPDF context are one per process, and a second thread's
  * init would rebuild the layout session under the first.
  *
- * The thread starts with the first job and stays up, keeping the models warm; it does not hold the
- * process open while idle. Its log lines are written by the main logger in the caller's context.
+ * The thread starts with the first job (or a warm-up sent when a run that may parse PDFs begins) and
+ * stays up, keeping the models warm; it does not hold the process open while idle. Its log lines are
+ * written by the main logger in the caller's context.
  */
 
 import { Worker } from "node:worker_threads";
@@ -52,6 +53,8 @@ interface PendingJob {
 }
 
 let thread: Worker | null = null;
+/** The thread a warm-up was sent to: one per thread, and a thread started afresh gets its own. */
+let warmedThread: Worker | null = null;
 const pending = new Map<number, PendingJob>();
 let nextJobId = 1;
 
@@ -64,7 +67,31 @@ export const adapter: OcrAdapter<"local_docling"> = {
       signal: options?.signal,
     });
   },
+  prewarm: prewarmLocalExtractor,
 };
+
+/**
+ * Start the thread and load the models in the background, so the first PDF does not wait for them
+ * (about 12 s on CoreML). Called when a run that may parse PDFs starts; a thread that already loaded
+ * them answers at once.
+ */
+export function prewarmLocalExtractor(): void {
+  if (thread != null && warmedThread === thread) return;
+  const started = performance.now();
+  runJob({ kind: "warm" }).then(
+    () =>
+      log.info(
+        { module: "LocalExtractor", ms: Math.round(performance.now() - started) },
+        "Local extraction models ready ahead of the first PDF",
+      ),
+    (error: unknown) =>
+      log.warn(
+        { module: "LocalExtractor", err: error },
+        "Loading local extraction models ahead failed; the first PDF loads them",
+      ),
+  );
+  warmedThread = thread;
+}
 
 /** Layout-aware regions of a PDF (LocalExtractor.extractWithLocalDocling), on the extraction thread. */
 export async function extractPdfLocally(pdfPath: string, config: LocalDoclingConfig): Promise<ContentRegion[]> {

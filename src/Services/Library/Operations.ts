@@ -11,6 +11,7 @@ import {
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem } from "@/Services/Ingestion/IngestionPipeline";
+import { prewarmOcr } from "@/Services/Ingestion/OCR";
 import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { cleanupLanceDbForWorks, cleanupFailedWork } from "@/Services/Ingestion/Ingestion";
 import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository";
@@ -553,6 +554,7 @@ export async function ingestPapers(
   const effectiveSignal = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
 
   const settings = getSettings();
+  prewarmOcr(); // while the papers download
   const config = settings.onlineSearch;
   const embedBatchSize = settings.embedding.batchSize ?? 64;
   const ocrSem = new Semaphore(config.initialConcurrency);

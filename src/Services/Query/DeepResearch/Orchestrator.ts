@@ -10,6 +10,7 @@ import { listLibraries } from "@/Services/Library";
 import { prepareResearchLibrary } from "./ResearchLibrary";
 import { getSettings } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
+import { prewarmOcr } from "@/Services/Ingestion/OCR";
 import {
   addQueryDuration,
   clearQueryError,
@@ -436,6 +437,7 @@ export async function deepResearchExecute(
 
     updateQueryStatus(queryId, "searching");
     preflightCheck(settings, "deep_research");
+    prewarmOcr(); // the researchers ingest papers: the PDF extractor loads its models meanwhile
 
     const candidateCache = new CandidateCache();
     const userInteraction = new UserInteractionRegistry();

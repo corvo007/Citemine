@@ -345,6 +345,15 @@ export function resolveModelDir(): string {
   return resolveResource("models");
 }
 
+/**
+ * Load the addon and its models, once per thread: TATR and the layout model (CoreML compiles it here,
+ * about 12 s on Apple Silicon). Every extraction starts with it; later calls return at once.
+ */
+export async function warmUpLocalExtraction(): Promise<void> {
+  await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
+  await docext().init({ modelDir: resolveModelDir(), forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1" });
+}
+
 // ── Main Extraction ─────────────────────────────────────────
 
 export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoclingConfig): Promise<ContentRegion[]> {
@@ -353,8 +362,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   const skipImages = config?.skipImages ?? false;
   const signal = config?.signal;
 
-  await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
-  await docext().init({ modelDir: resolveModelDir(), forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1" });
+  await warmUpLocalExtraction();
 
   const absPath = resolve(pdfPath).replace(/\\/g, "/");
 

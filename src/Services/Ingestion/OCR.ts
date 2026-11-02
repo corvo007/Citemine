@@ -2,7 +2,7 @@ import type { ProgressLine } from "@/Types/Progress";
 import type { ContentRegion } from "@/Types/Retrieval";
 import type { OcrProviderConfig } from "@/Types/Settings";
 import { getSettings } from "@/Services/Settings";
-import { getOcrProvider } from "@/Lib/ProviderRegistry";
+import { getOcrPrewarm, getOcrProvider } from "@/Lib/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/ApiError";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -45,6 +45,19 @@ export async function parsePdf(
     return race(active, pdfPath, onDegradation, signal, skipImages, traceOpts);
   }
   return fallback(active, pdfPath, onDegradation, signal, skipImages, traceOpts);
+}
+
+/**
+ * A run that may parse PDFs is starting (online search, Deep Research, ingesting papers): the
+ * provider that will parse the first one loads its models now, so that PDF does not wait for them.
+ * The primary provider in fallback mode, every active one in race mode; a fallback provider runs only
+ * when the one before it fails, so it is not loaded ahead.
+ */
+export function prewarmOcr(): void {
+  const { ocr } = getSettings();
+  const active = ocr.providers.filter((p) => p.enabled);
+  const first = ocr.ocrMode === "race" && active.length >= 2 ? active : active.slice(0, 1);
+  for (const config of first) getOcrPrewarm(config.provider)?.();
 }
 
 /** Race mode: run all providers concurrently, first success wins. */

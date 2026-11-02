@@ -32,4 +32,6 @@ export interface OcrAdapter<P extends OcrProviderConfig["provider"] = OcrProvide
     pdfPath: string,
     options?: OcrParseOptions,
   ): Promise<ContentRegion[]>;
+  /** Load what the first parse would (models, sessions) ahead of it, in the background; idempotent, never throws. */
+  prewarm?(): void;
 }

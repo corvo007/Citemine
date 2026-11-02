@@ -1,5 +1,5 @@
-import { loadDocext } from "@/Lib/Docext";
-import { resolveModelDir } from "@/Providers/OCR/LocalExtractor";
+import { docext } from "@/Lib/Docext";
+import { warmUpLocalExtraction } from "@/Providers/OCR/LocalExtractor";
 import { resolve } from "node:path";
 
 /**
@@ -8,13 +8,12 @@ import { resolve } from "node:path";
  * the article DOI, so identity recovery reads them here. MuPDF only; no layout or table models run.
  */
 export async function extractLeadingText(pdfPath: string, pageCount = 2): Promise<string> {
-  const docext = await loadDocext();
-  await docext.init({ modelDir: resolveModelDir(), forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1" });
+  await warmUpLocalExtraction();
   const absPath = resolve(pdfPath).replace(/\\/g, "/");
-  const pages = Math.min(pageCount, docext.getPageCount(absPath));
+  const pages = Math.min(pageCount, docext().getPageCount(absPath));
   const lines: string[] = [];
   for (let page = 0; page < pages; page++) {
-    for (const line of docext.extractPage(absPath, page, 1).textLines) lines.push(line.text);
+    for (const line of docext().extractPage(absPath, page, 1).textLines) lines.push(line.text);
   }
   return lines.join("\n");
 }

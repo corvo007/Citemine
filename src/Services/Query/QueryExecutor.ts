@@ -42,6 +42,7 @@ import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Servic
 import { dropUnmappedCitations, remapShortCitations } from "@/Lib/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
+import { prewarmOcr } from "@/Services/Ingestion/OCR";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
@@ -101,6 +102,8 @@ export async function executeQuery(
 
       // Preflight: fail fast if required providers are missing/disabled
       preflightCheck(settings, searchMode, { listOnly, ftsOnly });
+      // Online papers may arrive as PDFs: their extractor loads its models during planning and search.
+      if (ingestTarget != null) prewarmOcr();
 
       ctx = createPipelineContext({ queryId, libraryId, settings, write, signal });
       ctx.tracer.nameTid(PID.PIPELINE, 1, "main");
