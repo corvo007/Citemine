@@ -4,7 +4,9 @@
  *
  * Operates on ContentRegion[] with bbox + lines data. Groups adjacent text blocks,
  * detects list/index patterns, and merges blocks that belong to the same paragraph.
- * Merges stay on one physical page so the region bbox and source locator remain valid.
+ * Adjacent blocks merge within one page and column. A paragraph that runs on past the bottom of a
+ * column or page, or around a float, joins its continuation only on strong signals
+ * (mergeContinuations); the joined region keeps its first part's page and box, where it starts.
  *
  * Key adaptation: MinerU works with block→line→span hierarchy. Our ContentRegion has
  * block→line (with optional font). We use line.text instead of span.content, and
@@ -58,8 +60,6 @@ interface ParaBlock extends ContentRegion {
   pageWidth: number;
   /** Whether lines have been merged into another block */
   linesDeleted: boolean;
-  /** Cross-page flag */
-  crossPage: boolean;
 }
 
 // ── Main entry point ────────────────────────────────────────
@@ -77,24 +77,18 @@ export function paraSplit(regions: ContentRegion[], defaultPageWidth?: number): 
     blockClass: "text" as const,
     pageWidth: defaultPageWidth ?? 1000,
     linesDeleted: false,
-    crossPage: false,
   }));
 
   // Run merge pipeline on text blocks only
   paraMergePage(blocks);
+  mergeContinuations(blocks);
 
   // Convert back to ContentRegion[], removing deleted blocks
   return blocks
     .filter((b) => !b.linesDeleted)
     .map(
-      ({
-        bboxFs: _bboxFs,
-        blockClass: _blockClass,
-        pageWidth: _pageWidth,
-        linesDeleted: _linesDeleted,
-        crossPage: _crossPage,
-        ...region
-      }) => region,
+      ({ bboxFs: _bboxFs, blockClass: _blockClass, pageWidth: _pageWidth, linesDeleted: _linesDeleted, ...region }) =>
+        region,
     );
 }
 
@@ -320,8 +314,9 @@ function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
     reachesMargin &&
     // 2. No sentence terminator — skipped for strictly full lines
     (strictlyFull || !LINE_STOP_FLAG.has(lastChar)) &&
-    // 3. Width difference within bounds
-    Math.abs(block1Width - block2Width) < minWidth &&
+    // 3. Width difference within bounds, unless the next block carries on the sentence: a paragraph's
+    //    short last line, boxed on its own, starts lowercase after a line with no terminator
+    (Math.abs(block1Width - block2Width) < minWidth || (!LINE_STOP_FLAG.has(lastChar) && /\p{Ll}/u.test(firstChar))) &&
     // 4. Next block doesn't start with digit (relaxed when prev line is full / CJK / hyphen)
     (relaxDigitUpper || !/\d/.test(firstChar)) &&
     // 5. Next block doesn't start with uppercase (relaxed when prev line is full / CJK / hyphen)
@@ -345,6 +340,92 @@ function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
     return true;
   }
   return false;
+}
+
+// ── Paragraphs that run on across a column, page or float ──
+
+/** Body text: a paragraph runs on only from body text into body text. */
+const BODY_LABELS = new Set(["Text", "text"]);
+
+/** Placed by the typesetter, not where the sentence breaks: a paragraph runs on past them. */
+function isFloat(b: ParaBlock): boolean {
+  return b.type !== "text" || b.layoutLabel === "Caption" || b.layoutLabel === "Footnote";
+}
+
+/**
+ * Join a paragraph to its continuation in the next column, on the next page or after a figure or table
+ * set into it. In reading order, floats between them are passed over; a heading, formula, abstract,
+ * reference or list item ends the paragraph. Only strong signals join (continuesInto): before 10-20 a
+ * looser rule merged across columns and pages and joined unrelated blocks.
+ */
+function mergeContinuations(blocks: ParaBlock[]): void {
+  // `head` receives the paragraph; `tail` is its last physical block, whose last line is checked.
+  let head: ParaBlock | null = null;
+  let tail: ParaBlock | null = null;
+  for (const block of blocks) {
+    if (block.linesDeleted || isFloat(block)) continue;
+    // Not blockClass: a block that opens with a continuation (first line unindented) and holds more
+    // paragraphs after it (indented first lines, short last lines) reads as a list to classifyBlock.
+    if (block.type !== "text" || !BODY_LABELS.has(block.layoutLabel)) {
+      head = tail = null;
+      continue;
+    }
+    if (head != null && tail != null && continuesInto(tail, block)) {
+      appendContinuation(head, block);
+      tail = block;
+      continue;
+    }
+    head = tail = block;
+  }
+}
+
+/**
+ * `before`'s last line fills the line and stops mid-sentence, and `after` starts its unindented first
+ * line with a lowercase letter. Blocks next to each other in one column were already decided above.
+ * What the 300-paper evaluation showed joining wrongly, and is ruled out: a narrow side block before it
+ * (a DOI line, a keyword list, a figure link) and figure panel letters ("c"). Not ruled out: a box set
+ * between a paragraph and its continuation that starts lowercase ("eLife digest …", 2 of ~1,400 joins).
+ */
+function continuesInto(before: ParaBlock, after: ParaBlock): boolean {
+  if (before.lines.length < 2 || after.lines.length === 0 || spatiallyAdjacent(after, before)) return false;
+  const lastLine = before.lines[before.lines.length - 1]!;
+  const firstLine = after.lines[0]!;
+  const lastHeight = lastLine.bbox.y2 - lastLine.bbox.y1;
+  const firstHeight = firstLine.bbox.y2 - firstLine.bbox.y1;
+  if (lastHeight <= 0 || firstHeight <= 0) return false;
+  const lastText = lastLine.text.trim();
+  const firstText = firstLine.text.trim();
+  if (lastText.length === 0 || firstText.length === 0) return false;
+  const fillsLine = Math.abs(before.bboxFs.x2 - lastLine.bbox.x2) < lastHeight;
+  const midSentence = !LINE_STOP_FLAG.has(lastText[lastText.length - 1]!);
+  const unindented = Math.abs(after.bboxFs.x1 - firstLine.bbox.x1) < firstHeight / 2;
+  if (!fillsLine || !midSentence || !unindented || !/^\p{Ll}/u.test(firstText)) return false;
+  // A paragraph's part is a full column: not much narrower than what carries it on.
+  const beforeWidth = before.bboxFs.x2 - before.bboxFs.x1;
+  const afterWidth = after.bboxFs.x2 - after.bboxFs.x1;
+  if (beforeWidth < afterWidth * 0.7) return false;
+  // A one-line continuation is words, not a figure's panel letter.
+  return after.lines.length > 1 || (firstText.match(/\p{L}/gu)?.length ?? 0) >= 3;
+}
+
+/**
+ * The continuation's lines join the paragraph; across pages the box stays the first page's. `next`
+ * keeps its lines (it is dropped from the output by its flag): the paragraph's next part is checked
+ * against its last line.
+ */
+function appendContinuation(head: ParaBlock, next: ParaBlock): void {
+  head.lines.push(...next.lines);
+  head.content = `${head.content} ${next.content}`;
+  if (next.sourceLinks != null) head.sourceLinks = [...(head.sourceLinks ?? []), ...next.sourceLinks];
+  if (next.pageNum === head.pageNum) {
+    head.bbox = {
+      x1: Math.min(head.bbox.x1, next.bbox.x1),
+      y1: Math.min(head.bbox.y1, next.bbox.y1),
+      x2: Math.max(head.bbox.x2, next.bbox.x2),
+      y2: Math.max(head.bbox.y2, next.bbox.y2),
+    };
+  }
+  next.linesDeleted = true;
 }
 
 /** Merge contiguous list blocks on the same page/column. */
