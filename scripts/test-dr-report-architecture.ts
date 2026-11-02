@@ -1180,7 +1180,7 @@ const checkpoint = drCheckpointSchema.parse(
       round: 0,
       tasks: [{ subQuestion: "Q1", searchQueries: ["q"] }],
       evaluationDimensions: [{ subQuestion: "Q1", searchQueries: ["q"] }],
-      statuses: [{ subQuestion: "Q1", papersIngested: 3, summary: "s", confidence: "high" }],
+      statuses: [{ subQuestion: "Q1", papersIngested: 3, summary: "s" }],
       unresolvedClaims: [],
       domainEvidence: [emaRecord],
       sourceActivity: checkpointLog.list(),
@@ -1202,7 +1202,7 @@ const baseCheckpoint = {
 const inProgress = drCheckpointSchema.parse({
   ...baseCheckpoint,
   stage: "research_in_progress",
-  roundStatuses: [{ taskIndex: 1, status: { subQuestion: "Q2", papersIngested: 2, summary: "s", confidence: "medium" } }],
+  roundStatuses: [{ taskIndex: 1, status: { subQuestion: "Q2", papersIngested: 2, summary: "s" } }],
 });
 const writing = drCheckpointSchema.parse({
   ...baseCheckpoint,

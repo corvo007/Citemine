@@ -235,16 +235,27 @@ ${TOOL_GUIDE_ASK_USER}`;
 
 // ── Summary / Handoff prompts (used as preSummaryPrompt / summaryPrompt in agent loop) ──
 
+// The summary step also follows a step-budget exit, so it states only what holds on every exit: the
+// tools are closed. "All tasks complete" was false there and sent the model to check off its open
+// handoff item with a tool call (docs/plans/2026-10-24-dr-fix-tracker.md W-21).
 export const DEFAULT_SUMMARY_PROMPT =
-  "SYSTEM: All tasks complete. Write a concise handoff summary for the next agent in the pipeline. " +
+  "SYSTEM: The tool phase is over and this turn has no tools. Write a concise handoff summary for the next agent in the pipeline. " +
   "The next agent will use your summary to understand what you found — mention which findings surprised you, " +
   "which evidence is strong vs. tentative, and what you couldn't find. " +
   "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
   "(3) confidence assessment and remaining uncertainties. Be specific — cite paper IDs and evidence where relevant. " +
   "If clinical trials were checked, include one compact mapping for each material trial: NCT ID -> primary paperId/PMID/DOI, or explicitly state that the paper was not found or acquisition failed. Also state whether registry evidence supports, contradicts, or narrows the paper evidence. If FDA evidence was checked, identify the selected SPL setId and/or the exact FAERS drug/date scope, state the source role, and preserve the rule that FAERS report counts are signals rather than incidence or causal risk.";
 
+/** Put before the summary prompt when the agent ran out of steps with todo items still open. */
+export const STEP_BUDGET_USED_NOTE =
+  "SYSTEM: Your step budget ran out before your todo list was finished. The unfinished items stay open, so name them in what you write now as work not done.";
+
+/** Sent once when a reply in a turn without tools ends on a tool call, which never runs. */
+export const NO_TOOLS_CALL_RETRY_PROMPT =
+  "SYSTEM: Your reply ended on a tool call. This turn has no tools, so the call did not run and nothing came back. Write your reply again as text.";
+
 export const EVALUATOR_SUMMARY_PROMPT =
-  "SYSTEM: All tasks complete. Write a synthesis readiness assessment for the Writer agent. " +
+  "SYSTEM: The tool phase is over and this turn has no tools. Write a synthesis readiness assessment for the Writer agent. " +
   "Help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports. " +
   "Include: (1) per-sub-question coverage and confidence, (2) cross-cutting contradictions or debates, " +
   "(3) recommendations for emphasis and narrative arc. Be specific — cite paper IDs and NCT IDs. " +

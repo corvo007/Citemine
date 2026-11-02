@@ -699,7 +699,6 @@ function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
         subQuestion,
         papersIngested: 0,
         summary: recoveredParts.join("\n\n"),
-        confidence: "low",
       });
       warnings.push(
         `${state.agentId}: interrupted before dr_agent_done; recovered transcript and ${state.toolCalls.length} tool call(s) as low-confidence context`,
@@ -717,7 +716,6 @@ function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
       subQuestion,
       papersIngested: state.papersIngested,
       summary,
-      confidence: summary.length > 500 ? "high" : summary.length > 100 ? "medium" : "low",
     });
   }
 

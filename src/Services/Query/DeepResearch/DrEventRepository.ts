@@ -3,6 +3,7 @@ import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
 import { eq, gt, gte, and, desc, inArray, max, ne, or, sql } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
+import { splitToolCallMarkup } from "@/Lib/ToolCallMarkup";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "./AgentLoop";
 
@@ -252,10 +253,13 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
   emitter.flush = (agentId?: string) => {
     for (const [key, buffer] of buffers) {
       if (agentId != null && buffer.agentId !== agentId) continue;
-      if (buffer.text.length > 0) {
+      // Tool-call markup is transport, not the agent's text: a stored note keeps only the text
+      // (docs/plans/2026-10-24-dr-fix-tracker.md W-21). The live stream has already shown it.
+      const text = buffer.eventType === "dr_agent_text" ? splitToolCallMarkup(buffer.text).text : buffer.text;
+      if (text.length > 0) {
         const owner = buffer.agentId != null ? { agentId: buffer.agentId } : {};
         const marker = buffer.summary ? { summary: true } : {};
-        insertDrEvent(queryId, buffer.eventType, { ...owner, text: buffer.text, ...marker });
+        insertDrEvent(queryId, buffer.eventType, { ...owner, text, ...marker });
       }
       buffers.delete(key);
     }

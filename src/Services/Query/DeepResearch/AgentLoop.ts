@@ -27,7 +27,8 @@ import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/ServiceHealth";
 import { isRetryable } from "@/Lib/ApiError";
-import { DEFAULT_SUMMARY_PROMPT } from "./Prompts";
+import { DEFAULT_SUMMARY_PROMPT, NO_TOOLS_CALL_RETRY_PROMPT, STEP_BUDGET_USED_NOTE } from "./Prompts";
+import { splitToolCallMarkup } from "@/Lib/ToolCallMarkup";
 import { runToolCallGroup, scheduleToolCalls } from "./ToolCallSchedule";
 
 export interface ToolContext {
@@ -276,7 +277,8 @@ export async function runAgentLoop(opts: {
     }
   }
 
-  /** Shared helper: one no-tools LLM call with usage tracking, compaction, and message push. */
+  /** One no-tools step: compaction before a summary, the call, and its reply with any tool-call
+   *  markup removed. A reply that ended on a call gets one more turn. */
   async function runNoToolsStep(prompt: string, step: "prose" | "summary"): Promise<LlmToolResponse> {
     const label = `(${step})`;
     const stepStart = Date.now();
@@ -292,6 +294,27 @@ export async function runAgentLoop(opts: {
       if (compacted) compactionFailures = 0;
       else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
     }
+    let resp = await runNoToolsCall(step, stepStart);
+    let markup = splitToolCallMarkup(resp.text);
+    if (markup.endedOnCall) {
+      // A call in a turn without tools never runs, and what the model meant to write after it is
+      // missing: tell it so, once (docs/plans/2026-10-24-dr-fix-tracker.md W-21).
+      log.warn({ module: "AgentLoop" }, `${ctx.agentId} ${label}: reply ended on a tool call, asking once more`);
+      messages.push({ role: "user", content: NO_TOOLS_CALL_RETRY_PROMPT });
+      resp = await runNoToolsCall(step, Date.now());
+      markup = splitToolCallMarkup(resp.text);
+    }
+    if (!markup.found) return resp;
+    log.warn(
+      { module: "AgentLoop" },
+      `${ctx.agentId} ${label}: stripped tool-call markup (${resp.text.length} → ${markup.text.length} chars)`,
+    );
+    return { ...resp, text: markup.text };
+  }
+
+  /** One no-tools LLM call, appended to the history as sent back and counted in the stats. */
+  async function runNoToolsCall(step: "prose" | "summary", stepStart: number): Promise<LlmToolResponse> {
+    const label = `(${step})`;
     const resp = await streamLlmCall([], step === "summary");
     messages.push({ role: "assistant", content: resp.text });
     const tokIn = resp.usage?.inputTokens ?? 0;
@@ -361,15 +384,18 @@ export async function runAgentLoop(opts: {
   }
 
   /** Final summary step: one more LLM turn without tools for the free-text handoff to the next
-   *  agent. When it is skipped (`summaryPrompt: false`) or fails, `fallback` stays the last response. */
+   *  agent. When it is skipped (`summaryPrompt: false`) or fails, `fallback` stays the last response.
+   *  After a step-budget exit the prompt first says the todo list was left unfinished. */
   async function runFinalSummaryStep(
     context: string,
     fallback: LlmToolResponse | undefined,
+    stepBudgetUsed = false,
   ): Promise<LlmToolResponse | undefined> {
     const prompt = opts.summaryPrompt ?? defaultSummaryPrompt;
     if (prompt === false) return fallback;
+    const unfinished = stepBudgetUsed && ctx.todoState != null && !ctx.todoState.isComplete();
     try {
-      return await runNoToolsStep(prompt, "summary");
+      return await runNoToolsStep(unfinished ? `${STEP_BUDGET_USED_NOTE}\n\n${prompt}` : prompt, "summary");
     } catch (err) {
       if (isAborted()) throw err;
       if (err instanceof ServiceDownError) throw err;
@@ -807,7 +833,7 @@ export async function runAgentLoop(opts: {
   // Preserve the same completion contract as todo-complete exit. Section and revision callers need
   // their atomic prose output before any final handoff, even when the tool loop exhausts maxSteps.
   // Run summary step even on maxSteps exit — agent still has useful findings to hand off
-  const maxStepsLastResp = await runFinalSummaryStep("maxSteps ", await runOptionalPreSummaryStep("maxSteps "));
+  const maxStepsLastResp = await runFinalSummaryStep("maxSteps ", await runOptionalPreSummaryStep("maxSteps "), true);
 
   stats.totalDurationMs = Date.now() - loopStart;
   finalizeStats(stats, modelCaps);

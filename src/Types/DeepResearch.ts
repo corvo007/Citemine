@@ -668,7 +668,6 @@ export const researchStatusSchema = z.object({
   subQuestion: z.string(),
   papersIngested: z.number(),
   summary: z.string(),
-  confidence: confidenceSchema,
 });
 export type ResearchStatus = z.infer<typeof researchStatusSchema>;
 
@@ -905,11 +904,6 @@ export const drProgressPhaseSchema = z.enum([
   "revising",
 ]);
 
-export const drAgentDoneSchema = z.object({
-  agentId: z.string(),
-  papersIngested: z.number(),
-  confidence: confidenceSchema,
-});
 export const drEvaluationSchema = z.object({
   sufficient: z.boolean(),
   gaps: z.array(z.string()),

@@ -125,6 +125,24 @@ export class TodoState {
       }));
   }
 
+  /** Every item with its status and, when done, its recorded output in full: for a reader who did
+   *  not see the agent work and has only this list. */
+  formatRecord(): string {
+    return this.items
+      .map((item) => {
+        const head = `- ${item.id}. ${item.description}`;
+        switch (item.status) {
+          case "done":
+            return `${head} (done): ${JSON.stringify(item.output ?? {})}`;
+          case "skipped":
+            return `${head} (skipped: ${item.skipReason ?? "no reason given"})`;
+          default:
+            return `${head} (not done)`;
+        }
+      })
+      .join("\n");
+  }
+
   /** Find items stuck for ≥ threshold steps (in_progress but not checked). */
   stuckItems(threshold: number): TodoItem[] {
     return this.items.filter((i) => i.status === "in_progress" && i.stepsSpent >= threshold);

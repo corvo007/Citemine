@@ -351,9 +351,7 @@ function buildRoundContext(
   const parts: string[] = [];
   parts.push("## Previous Research Findings");
   for (const s of allStatuses) {
-    parts.push(
-      `- **${s.subQuestion}** (${s.confidence} confidence, ${s.papersIngested} papers ingested): ${s.summary}`,
-    );
+    parts.push(`- **${s.subQuestion}** (${s.papersIngested} papers ingested): ${s.summary}`);
   }
   if (evaluation.overallAssessment.length > 0) {
     parts.push(`\n## Evaluator Assessment\n${evaluation.overallAssessment}`);
@@ -614,7 +612,6 @@ export async function deepResearchExecute(
           const failedStatus = (task: ResearchTask, reason: string): ResearchStatus => ({
             subQuestion: task.subQuestion,
             papersIngested: 0,
-            confidence: "low",
             summary: `Agent failed: ${reason}`,
           });
           try {
@@ -1023,9 +1020,7 @@ async function redecompose(
   const sections = [
     `# Original Question\n${question}\n`,
     `# Completed Research\n`,
-    ...existingStatuses.map(
-      (s) => `- ${s.subQuestion}: ${s.confidence} confidence, ${s.papersIngested} papers ingested. ${s.summary}`,
-    ),
+    ...existingStatuses.map((s) => `- ${s.subQuestion}: ${s.papersIngested} papers ingested. ${s.summary}`),
   ];
   if (evaluation.overallAssessment.length > 0) {
     sections.push(`\n# Evaluator Assessment\n${evaluation.overallAssessment}`);
