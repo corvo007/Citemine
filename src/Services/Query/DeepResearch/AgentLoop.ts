@@ -332,7 +332,9 @@ export async function runAgentLoop(opts: {
    *  answered as not run, which keeps the history valid. */
   async function runTextCall(step: "prose" | "summary", stepStart: number): Promise<LlmToolResponse> {
     const label = `(${step})`;
+    const llmStart = Date.now();
     const resp = await streamLlmCall(tools, step === "summary");
+    const llmMs = Date.now() - llmStart;
     messages.push({
       role: "assistant",
       content: resp.text,
@@ -360,10 +362,30 @@ export async function runAgentLoop(opts: {
       inputTokens: tokIn,
       outputTokens: tokOut,
     });
-    log.debug(
+    // Same record as a tool step's call: without it these calls' cache misses never showed when
+    // misses were attributed per agent and step (docs/architecture-lessons.md #75).
+    const cachedIn = resp.usage?.cachedInputTokens ?? 0;
+    const cacheCreation = resp.usage?.cacheCreationTokens ?? 0;
+    const called = resp.toolCalls.map((tc) => tc.name).join("+");
+    log.info(
       { module: "AgentLoop" },
-      `${ctx.agentId} ${label}: ${tokIn.toLocaleString()} in + ${tokOut.toLocaleString()} out`,
+      `${ctx.agentId} ${label}: LLM ${(llmMs / 1000).toFixed(1)}s${called.length > 0 ? ` → ${called} (not run)` : ""} | ${tokIn.toLocaleString()} in (${cachedIn.toLocaleString()} cached) + ${tokOut.toLocaleString()} out`,
     );
+    ctx.tracer?.addCompletedSpan("dr_llm_call", llmStart, llmMs, {
+      kind: "llm",
+      pid: PID.DR_AGENTS,
+      tid: agentTid,
+      attrs: {
+        role: ctx.agentId,
+        step: stats.steps,
+        model: config.model,
+        inputTokens: tokIn,
+        outputTokens: tokOut,
+        tools: called.length > 0 ? `${label} ${called}` : label,
+        ...(cachedIn > 0 ? { cache_read_tokens: cachedIn } : {}),
+        ...(cacheCreation > 0 ? { cache_creation_tokens: cacheCreation } : {}),
+      },
+    });
     return resp;
   }
 
@@ -573,11 +595,11 @@ export async function runAgentLoop(opts: {
     }
 
     const toolSummary = resp.toolCalls.length > 0 ? resp.toolCalls.map((tc) => tc.name).join("+") : "(text)";
+    const cachedIn = resp.usage?.cachedInputTokens ?? 0;
     log.info(
       { module: "AgentLoop" },
-      `${ctx.agentId} step ${step + 1}: LLM ${(llmMs / 1000).toFixed(1)}s → ${toolSummary} | ${inputTokens.toLocaleString()} in + ${outputTokens.toLocaleString()} out`,
+      `${ctx.agentId} step ${step + 1}: LLM ${(llmMs / 1000).toFixed(1)}s → ${toolSummary} | ${inputTokens.toLocaleString()} in (${cachedIn.toLocaleString()} cached) + ${outputTokens.toLocaleString()} out`,
     );
-    const cachedIn = resp.usage?.cachedInputTokens ?? 0;
     const cacheCreation = resp.usage?.cacheCreationTokens ?? 0;
     ctx.tracer?.addCompletedSpan("dr_llm_call", llmStart, llmMs, {
       kind: "llm",
