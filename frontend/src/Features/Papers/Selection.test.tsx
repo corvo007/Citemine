@@ -6,7 +6,7 @@ import { setLanguage } from "@/Lib/I18n";
 import type { PaperMetadata } from "@/Lib/Api/Types";
 import { saveFile } from "@/Features/Export/Download";
 import type * as Download from "@/Features/Export/Download";
-import { PaperRow } from "./List";
+import { PaperRow } from "@/Pages/Papers/List";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "./Selection";
 
 vi.mock("@/Features/Export/Download", async (importOriginal) => ({
@@ -61,7 +61,13 @@ function List({
   return (
     <MemoryRouter>
       <SelectionToggle selection={selection} />
-      <SelectionBar selection={selection} loaded={papers} listName="All papers" onAddToLibrary={onAddToLibrary} />
+      <SelectionBar
+        selection={selection}
+        listed={papers.map((paper) => paper.paperId)}
+        selectAllLabel="全选已加载"
+        listName="All papers"
+        onAddToLibrary={() => onAddToLibrary(papers.filter((paper) => selection.ids.has(paper.paperId)))}
+      />
       {papers.map((paper) => (
         <PaperRow
           key={paper.paperId}

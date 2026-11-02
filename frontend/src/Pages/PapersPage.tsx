@@ -20,7 +20,7 @@ import { PaperDetail, relationFailure, type RelationFailure } from "./Papers/Det
 import { EmptyPapers, ListFailed, ListFooter, ListLoading, PaperRow, StatsStrip } from "./Papers/List";
 import { UploadPanel } from "./Papers/UploadPanel";
 import { usePaperUpload } from "./Papers/usePaperUpload";
-import { SelectionBar, SelectionToggle, usePaperSelection } from "./Papers/Selection";
+import { SelectionBar, SelectionToggle, usePaperSelection } from "@/Features/Papers/Selection";
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
 import { LibraryPicker } from "@/Components/LibraryPicker";
 import { defaultTargetLibrary, isDeepResearchLibrary, libraryNameMap, writePreferredLibraryId } from "@/Lib/Libraries";
@@ -406,9 +406,10 @@ export function PapersPage() {
         {narrowUpload && <div className="border-b border-line bg-paper md:hidden">{uploadPanel}</div>}
         <SelectionBar
           selection={selection}
-          loaded={papers}
+          listed={papers.map((paper) => paper.paperId)}
+          selectAllLabel={t("zotero.selectLoaded")}
           listName={libraryName}
-          onAddToLibrary={(picked) => setAddToLibrary([...picked])}
+          onAddToLibrary={() => setAddToLibrary(papers.filter((paper) => selection.ids.has(paper.paperId)))}
         />
 
         <div className="min-h-0 flex-1">

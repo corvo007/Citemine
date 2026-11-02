@@ -1,11 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderPlus, ListChecks } from "lucide-react";
-import { Button } from "@/Components/Ui";
+import { Button, cn } from "@/Components/Ui";
 import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
-import type { PaperMetadata } from "@/Lib/Api/Types";
 
-/** Picking papers in the list (rows toggle instead of opening), to add them to a library or export them. */
+/** Picking papers in a list (rows or cards toggle instead of opening), to add them to a library or export them. */
 export interface PaperSelection {
   active: boolean;
   ids: ReadonlySet<string>;
@@ -79,43 +78,50 @@ export function SelectionToggle({ selection }: { selection: PaperSelection }) {
 
 /**
  * The bar over the list while picking: how many are picked, and what to do with them. Export is the
- * same menu a quick-search answer has (RIS, BibTeX, 写入 Zotero…), over the picked papers.
+ * same menu a quick-search answer has (RIS, BibTeX, 写入 Zotero…), over the picked papers. The papers
+ * page picks library rows; a list-only quick search picks the papers behind its evidence cards.
  */
 export function SelectionBar({
   selection,
-  loaded,
+  listed,
+  selectAllLabel,
   listName,
   onAddToLibrary,
+  className,
 }: {
   selection: PaperSelection;
-  /** The rows loaded so far (the list pages in as it scrolls). */
-  loaded: readonly PaperMetadata[];
-  /** What the list is (a library's name, or all papers): names an exported file. */
+  /** The papers the list shows now (rows loaded so far, or cards under the current filter): what select-all picks. */
+  listed: readonly string[];
+  selectAllLabel: string;
+  /** What the list is (a library's name, all papers, or a run's title): names an exported file. */
   listName: string;
-  /** The picked papers (always loaded rows: picking is of rows on screen), to tag with a library. */
-  onAddToLibrary: (papers: readonly PaperMetadata[]) => void;
+  /** Tag the picked papers with a library; lists that cannot leave it out. */
+  onAddToLibrary?: () => void;
+  className?: string;
 }) {
   const { t } = useTranslation();
   if (!selection.active) return null;
   const count = selection.ids.size;
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-xs sm:px-5">
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 py-2 text-xs",
+        className ?? "px-4 sm:px-5",
+      )}
+    >
       <span className="font-medium text-ink">{t("zotero.selectedCount", { count })}</span>
-      <Button size="xs" variant="ghost" onClick={() => selection.pick(loaded.map((paper) => paper.paperId))}>
-        {t("zotero.selectLoaded")}
+      <Button size="xs" variant="ghost" onClick={() => selection.pick(listed)}>
+        {selectAllLabel}
       </Button>
       <Button size="xs" variant="ghost" disabled={count === 0} onClick={selection.clear}>
         {t("zotero.clearSelection")}
       </Button>
       <div className="ml-auto flex items-center gap-2">
-        <Button
-          size="xs"
-          icon={FolderPlus}
-          disabled={count === 0}
-          onClick={() => onAddToLibrary(loaded.filter((paper) => selection.ids.has(paper.paperId)))}
-        >
-          {t("papers.addToLibrary")}
-        </Button>
+        {onAddToLibrary != null && (
+          <Button size="xs" icon={FolderPlus} disabled={count === 0} onClick={onAddToLibrary}>
+            {t("papers.addToLibrary")}
+          </Button>
+        )}
         <CitationExportMenu
           name={listName}
           disabled={count === 0}
