@@ -27,7 +27,12 @@ import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/ServiceHealth";
 import { isRetryable } from "@/Lib/ApiError";
-import { DEFAULT_SUMMARY_PROMPT, NO_TOOLS_CALL_RETRY_PROMPT, STEP_BUDGET_USED_NOTE } from "./Prompts";
+import {
+  DEFAULT_SUMMARY_PROMPT,
+  STEP_BUDGET_USED_NOTE,
+  TOOL_CALL_AS_TEXT_PROMPT,
+  TOOL_CALL_NOT_RUN_PROMPT,
+} from "./Prompts";
 import { splitToolCallMarkup } from "@/Lib/ToolCallMarkup";
 import { runToolCallGroup, scheduleToolCalls } from "./ToolCallSchedule";
 
@@ -277,9 +282,10 @@ export async function runAgentLoop(opts: {
     }
   }
 
-  /** One no-tools step: compaction before a summary, the call, and its reply with any tool-call
-   *  markup removed. A reply that ended on a call gets one more turn. */
-  async function runNoToolsStep(prompt: string, step: "prose" | "summary"): Promise<LlmToolResponse> {
+  /** A step whose reply must be text: compaction before a summary, the call, and its reply with any
+   *  tool-call markup removed. A reply that called a tool, as a call or written into the text, gets
+   *  one more turn; calls are never run here. */
+  async function runTextStep(prompt: string, step: "prose" | "summary"): Promise<LlmToolResponse> {
     const label = `(${step})`;
     const stepStart = Date.now();
     messages.push({ role: "user", content: prompt });
@@ -294,29 +300,48 @@ export async function runAgentLoop(opts: {
       if (compacted) compactionFailures = 0;
       else if (stats.peakUtilization != null && stats.peakUtilization >= 0.75) compactionFailures++;
     }
-    let resp = await runNoToolsCall(step, stepStart);
-    let markup = splitToolCallMarkup(resp.text);
-    if (markup.endedOnCall) {
-      // A call in a turn without tools never runs, and what the model meant to write after it is
-      // missing: tell it so, once (docs/plans/2026-10-24-dr-fix-tracker.md W-21).
-      log.warn({ module: "AgentLoop" }, `${ctx.agentId} ${label}: reply ended on a tool call, asking once more`);
-      messages.push({ role: "user", content: NO_TOOLS_CALL_RETRY_PROMPT });
-      resp = await runNoToolsCall(step, Date.now());
-      markup = splitToolCallMarkup(resp.text);
+    let resp = await runTextCall(step, stepStart);
+    const markupCall = splitToolCallMarkup(resp.text).endedOnCall;
+    if (resp.toolCalls.length > 0 || markupCall) {
+      // What the model meant to write after the call is missing: tell it the call was not run, once
+      // (docs/research/2026-11-02-tool-call-markup-leak.md). A structured call is answered by its
+      // results, which runTextCall has added; a call written into the text by a user message.
+      log.warn(
+        { module: "AgentLoop" },
+        `${ctx.agentId} ${label}: reply called a tool, which is not run here; asking once more`,
+      );
+      if (resp.toolCalls.length === 0) messages.push({ role: "user", content: TOOL_CALL_NOT_RUN_PROMPT });
+      resp = await runTextCall(step, Date.now());
     }
-    if (!markup.found) return resp;
-    log.warn(
-      { module: "AgentLoop" },
-      `${ctx.agentId} ${label}: stripped tool-call markup (${resp.text.length} → ${markup.text.length} chars)`,
-    );
-    return { ...resp, text: markup.text };
+    const markup = splitToolCallMarkup(resp.text);
+    if (markup.found) {
+      log.warn(
+        { module: "AgentLoop" },
+        `${ctx.agentId} ${label}: stripped tool-call markup (${resp.text.length} → ${markup.text.length} chars)`,
+      );
+    }
+    // Calls in the reply were not run, so the reply is its text alone.
+    return { ...resp, type: "text", text: markup.text, toolCalls: [] };
   }
 
-  /** One no-tools LLM call, appended to the history as sent back and counted in the stats. */
-  async function runNoToolsCall(step: "prose" | "summary", stepStart: number): Promise<LlmToolResponse> {
+  /** One LLM call of a text step, appended to the history as sent back and counted in the stats.
+   *  It sends the agent's tools like every other step. The tool list is rendered after the system
+   *  prompt, so dropping it misses the prefix cache for the whole history (4.5% vs 99.6% at 60K
+   *  tokens), and DeepSeek then writes the calls it still makes into the text. Measured with tools
+   *  sent: handoffs 15/15 and section prose 6/6 came back as text with no call. Any call is
+   *  answered as not run, which keeps the history valid. */
+  async function runTextCall(step: "prose" | "summary", stepStart: number): Promise<LlmToolResponse> {
     const label = `(${step})`;
-    const resp = await streamLlmCall([], step === "summary");
-    messages.push({ role: "assistant", content: resp.text });
+    const resp = await streamLlmCall(tools, step === "summary");
+    messages.push({
+      role: "assistant",
+      content: resp.text,
+      toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
+      reasoningContent: resp.reasoningContent,
+    });
+    for (const call of resp.toolCalls) {
+      messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: TOOL_CALL_NOT_RUN_PROMPT });
+    }
     const tokIn = resp.usage?.inputTokens ?? 0;
     const tokOut = resp.usage?.outputTokens ?? 0;
     stats.steps++;
@@ -354,7 +379,7 @@ export async function runAgentLoop(opts: {
     let proseAttempt = 0;
     for (; proseAttempt < 2; proseAttempt++) {
       try {
-        response ??= await runNoToolsStep(prompt, "prose");
+        response ??= await runTextStep(prompt, "prose");
         const validationIssue =
           response.text.length < 100
             ? `response is only ${response.text.length} characters`
@@ -383,7 +408,7 @@ export async function runAgentLoop(opts: {
     return response;
   }
 
-  /** Final summary step: one more LLM turn without tools for the free-text handoff to the next
+  /** Final summary step: one more text turn (tools sent, calls not run) for the free-text handoff to the next
    *  agent. When it is skipped (`summaryPrompt: false`) or fails, `fallback` stays the last response.
    *  After a step-budget exit the prompt first says the todo list was left unfinished. */
   async function runFinalSummaryStep(
@@ -395,7 +420,7 @@ export async function runAgentLoop(opts: {
     if (prompt === false) return fallback;
     const unfinished = stepBudgetUsed && ctx.todoState != null && !ctx.todoState.isComplete();
     try {
-      return await runNoToolsStep(unfinished ? `${STEP_BUDGET_USED_NOTE}\n\n${prompt}` : prompt, "summary");
+      return await runTextStep(unfinished ? `${STEP_BUDGET_USED_NOTE}\n\n${prompt}` : prompt, "summary");
     } catch (err) {
       if (isAborted()) throw err;
       if (err instanceof ServiceDownError) throw err;
@@ -580,6 +605,15 @@ export async function runAgentLoop(opts: {
     // No tool calls → agent finished with text (or monologue)
     if (resp.toolCalls.length === 0) {
       consecutiveTextSteps++;
+
+      // DeepSeek can write a call into the text even when tools are sent, and the server then does
+      // not run it: that is a call that came back as text, not an agent that finished
+      // (docs/research/2026-11-02-tool-call-markup-leak.md §3).
+      if (splitToolCallMarkup(resp.text).endedOnCall) {
+        log.warn({ module: "AgentLoop" }, `${ctx.agentId} step ${step + 1}: tool call came back as text`);
+        messages.push({ role: "user", content: TOOL_CALL_AS_TEXT_PROMPT });
+        continue;
+      }
 
       if (!satisfiesRequiredAnyTools()) {
         messages.push({

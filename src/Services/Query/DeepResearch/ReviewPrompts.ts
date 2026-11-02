@@ -83,14 +83,14 @@ ${TOOL_GUIDE_PARALLEL}`;
 
 export function buildRevisionProsePrompt(): string {
   return (
-    "SYSTEM: Research complete. Output ONLY the sections that require a verified change. " +
+    "SYSTEM: Research is over. Output ONLY the sections that require a verified change. " +
     `Omit every unchanged section. Fix code-level blocking findings first, then the issues you accepted, in order of impact and within each issue's max scope, and return no more than four changed sections. Keep every citation tag immediately after the sentence it supports. Remove stale source-unavailable language when code-level findings say cite-ready evidence is present. Fold each unresolved limitation into the sentence whose conclusion it qualifies, as a fact about the evidence. Never add limitation headings, labels, bullets, or one template paragraph per claim. Every sentence you rewrite follows the writing rules and keeps only the numbers its claim turns on. Delete repeated evidence maps and complete endpoint tuples instead of restating them. For an OUTLINE-LEVEL CONFLICT, reframe or narrow only the affected sections under their existing headings so their argumentative jobs become distinct. Each returned section must start with its exact original ## heading, contain the full revised section, and end with ${REVISION_SECTION_END} on its own line. ` +
     "Use only the short [E#] citation tags present in the draft or returned by evidence tools. If no disposition requires an edit and there is no code-level finding, output NO_REVISIONS."
   );
 }
 
 export const REVIEWER_SUMMARY_PROMPT =
-  "SYSTEM: All dimensions are submitted. In 3-5 sentences, state the report's main strengths and the few changes that would most improve it. " +
+  "SYSTEM: The review is over. In 3-5 sentences, state the report's main strengths and the few changes that would most improve it. " +
   "The structured issues you submitted are the revision's instructions. This summary is for the record only.";
 
 // ── Reviewer: Independent quality reviewer ───────────────────

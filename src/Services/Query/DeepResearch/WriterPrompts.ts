@@ -406,7 +406,7 @@ export function buildAvailabilityUserPrompt(
 }
 
 export const SECTION_PROSE_PROMPT =
-  "SYSTEM: All research tasks complete. Now write the section. " +
+  "SYSTEM: Research for this section is over. Now write the section. " +
   `Output ${SECTION_PROSE_START} on its own line, then the full section text starting with the exact ## heading specified in the user message. ` +
   "Follow all writing rules from your system prompt. Cite evidence using the short [E#] tags shown by evidence tools. " +
   "Read how the previously written sections end, and end this one differently. " +

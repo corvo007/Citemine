@@ -235,11 +235,11 @@ ${TOOL_GUIDE_ASK_USER}`;
 
 // ── Summary / Handoff prompts (used as preSummaryPrompt / summaryPrompt in agent loop) ──
 
-// The summary step also follows a step-budget exit, so it states only what holds on every exit: the
-// tools are closed. "All tasks complete" was false there and sent the model to check off its open
-// handoff item with a tool call (docs/plans/2026-10-24-dr-fix-tracker.md W-21).
+// The summary step also follows a step-budget exit, so it states only what holds on every exit: tool
+// calls are no longer run. "All tasks complete" was false there and sent the model to check off its
+// open handoff item with a tool call (docs/plans/2026-10-24-dr-fix-tracker.md W-21).
 export const DEFAULT_SUMMARY_PROMPT =
-  "SYSTEM: The tool phase is over and this turn has no tools. Write a concise handoff summary for the next agent in the pipeline. " +
+  "SYSTEM: The tool phase is over, and tool calls are no longer run. Write a concise handoff summary for the next agent in the pipeline. " +
   "The next agent will use your summary to understand what you found — mention which findings surprised you, " +
   "which evidence is strong vs. tentative, and what you couldn't find. " +
   "Include: (1) key findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
@@ -250,12 +250,17 @@ export const DEFAULT_SUMMARY_PROMPT =
 export const STEP_BUDGET_USED_NOTE =
   "SYSTEM: Your step budget ran out before your todo list was finished. The unfinished items stay open, so name them in what you write now as work not done.";
 
-/** Sent once when a reply in a turn without tools ends on a tool call, which never runs. */
-export const NO_TOOLS_CALL_RETRY_PROMPT =
-  "SYSTEM: Your reply ended on a tool call. This turn has no tools, so the call did not run and nothing came back. Write your reply again as text.";
+/** Answers a tool call made in a step whose reply must be text (as the call's result, or after a call
+ *  written into the text). Sent once. */
+export const TOOL_CALL_NOT_RUN_PROMPT =
+  "SYSTEM: Tool calls are not run in this step, so the call did not run and nothing came back. Write your reply as text now.";
+
+/** Sent when a tool step's reply is a call written into the text, which the server did not run. */
+export const TOOL_CALL_AS_TEXT_PROMPT =
+  "SYSTEM: Your last tool call came back as text, so it did not run. Make the call again.";
 
 export const EVALUATOR_SUMMARY_PROMPT =
-  "SYSTEM: The tool phase is over and this turn has no tools. Write a synthesis readiness assessment for the Writer agent. " +
+  "SYSTEM: The tool phase is over, and tool calls are no longer run. Write a synthesis readiness assessment for the Writer agent. " +
   "Help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports. " +
   "Include: (1) per-sub-question coverage and confidence, (2) cross-cutting contradictions or debates, " +
   "(3) recommendations for emphasis and narrative arc. Be specific — cite paper IDs and NCT IDs. " +
