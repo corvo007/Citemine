@@ -11,6 +11,9 @@ import {
   statSync,
   rmSync,
   readdirSync,
+  openSync,
+  readSync,
+  closeSync,
 } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { join, basename, resolve, isAbsolute, relative, sep } from "node:path";
@@ -161,13 +164,14 @@ export function storedPdfExists(location: string | null): boolean {
 }
 
 /**
- * Delete a content hash's PDF, extracted media and OCR cache (regions and their crops), once its work
- * is gone. Returns whether there was a PDF (full-text works hash their text and store none).
+ * Delete a content hash's PDF and extracted media once its work is gone. Returns whether there was a
+ * PDF (full-text works hash their text and store none). Its OCR cache stays (user 11-02): keyed by the
+ * PDF's content and the extraction version, it serves the same PDF ingested again (a paper removed and
+ * re-added, an ingestion retried); entries of earlier versions go at startup (pruneStaleOcrCache).
  */
 export function removeContentFiles(contentHash: string): boolean {
   const hadPdf = existsSync(contentPath(contentHash));
-  const ocrCache = [join(OCR_CACHE_DIR, `${contentHash}.json`), join(OCR_CACHE_DIR, contentHash)];
-  for (const path of [contentPath(contentHash), join(DATA_DIR, "media", contentHash), ...ocrCache]) {
+  for (const path of [contentPath(contentHash), join(DATA_DIR, "media", contentHash)]) {
     try {
       rmSync(path, { recursive: true, force: true });
     } catch (err) {
@@ -265,4 +269,65 @@ export function setOcrCache(contentHash: string, regions: ContentRegion[]): Cont
   writeFileSync(tmpPath, JSON.stringify(envelope));
   renameSync(tmpPath, metaPath);
   return relocated;
+}
+
+/**
+ * The version a cache file was written with, from its head: setOcrCache writes `{"version":N,` first;
+ * the earliest versions wrote `{"version": N,` or pretty-printed JSON with CRLF.
+ */
+function cachedVersion(metaPath: string): number | null {
+  const head = Buffer.alloc(64);
+  const fd = openSync(metaPath, "r");
+  try {
+    readSync(fd, head, 0, head.length, 0);
+  } finally {
+    closeSync(fd);
+  }
+  const match = /^\{\s*"version"\s*:\s*(\d+)\s*[,}]/.exec(head.toString("utf8"));
+  return match == null ? null : Number(match[1]);
+}
+
+/**
+ * Remove OCR cache entries from earlier extraction versions: a version mismatch always extracts again
+ * (getOcrCache), so they can never be read. Whether a paper holds the content does not matter for the
+ * regions. Crops are `<hash>/v<N>/` (the earliest versions wrote them straight into `<hash>/`); earlier
+ * ones stay while a work holds the content, since evidence written with images on may point into them.
+ * Returns how many entries (cache files, crop folders, loose crops) and bytes went.
+ */
+export function pruneStaleOcrCache(heldHashes: ReadonlySet<string>): { entries: number; bytes: number } {
+  if (!existsSync(OCR_CACHE_DIR)) return { entries: 0, bytes: 0 };
+  let entries = 0;
+  let bytes = 0;
+  const remove = (path: string): void => {
+    try {
+      const size = sizeOf(path);
+      rmSync(path, { recursive: true, force: true });
+      entries += 1;
+      bytes += size;
+    } catch (err) {
+      log.warn({ module: "ContentStore" }, `Could not remove stale OCR cache ${path}: ${(err as Error).message}`);
+    }
+  };
+  for (const name of readdirSync(OCR_CACHE_DIR)) {
+    const path = join(OCR_CACHE_DIR, name);
+    if (name.endsWith(".json")) {
+      const version = cachedVersion(path);
+      if (version != null && version !== CACHE_VERSION) remove(path);
+      continue;
+    }
+    if (heldHashes.has(name) || !statSync(path).isDirectory()) continue;
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      const version = /^v(\d+)$/.exec(entry.name)?.[1];
+      const stale = entry.isDirectory() ? version != null && Number(version) !== CACHE_VERSION : true;
+      if (stale) remove(join(path, entry.name));
+    }
+    if (readdirSync(path).length === 0) rmSync(path, { recursive: true, force: true });
+  }
+  return { entries, bytes };
+}
+
+function sizeOf(path: string): number {
+  const stat = statSync(path);
+  if (!stat.isDirectory()) return stat.size;
+  return readdirSync(path).reduce((total, name) => total + sizeOf(join(path, name)), 0);
 }

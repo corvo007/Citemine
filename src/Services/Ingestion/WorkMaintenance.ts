@@ -1,8 +1,9 @@
 import { log } from "@/Lib/Logger";
-import { clearStagingDirs, removeContentFiles } from "@/Services/Ingestion/ContentStore";
+import { clearStagingDirs, pruneStaleOcrCache, removeContentFiles } from "@/Services/Ingestion/ContentStore";
 import { cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import {
   deleteWorks,
+  listHeldContentHashes,
   listOrphanWorks,
   listStalePendingWorks,
   type RemovedWork,
@@ -11,7 +12,8 @@ import {
 /**
  * Startup upkeep of works: the works that should go, with their vectors and the files they stored. A
  * work's PDF and media are named by its content hash, which no other work can hold (unique index), so
- * they go with the work. PDFs still staged for ingestion go too: no run survives a restart to ingest them.
+ * they go with the work; its OCR cache stays for the same PDF ingested again. PDFs still staged for
+ * ingestion go too (no run survives a restart to ingest them), and OCR cache from earlier extraction versions.
  */
 export async function maintainWorksAtStartup(): Promise<void> {
   // Works no library tags any more: deleting a library or a paper's last tag leaves them for here.
@@ -19,6 +21,17 @@ export async function maintainWorksAtStartup(): Promise<void> {
   // Works a crashed session left "pending": rows written, vectors not all.
   await removeWorks(listStalePendingWorks(), "stale pending works");
   clearStagedPdfs();
+  pruneOcrCache();
+}
+
+/** Cache an extraction-version bump left behind: never read again, whichever papers remain. */
+function pruneOcrCache(): void {
+  const { entries, bytes } = pruneStaleOcrCache(listHeldContentHashes());
+  if (entries > 0)
+    log.info(
+      { module: "DB" },
+      `Removed ${entries} OCR cache entries from earlier extraction versions (${Math.round(bytes / 1e6)} MB)`,
+    );
 }
 
 /** Vectors before rows: when the vectors cannot be deleted the rows stay, unread, for the next start. */

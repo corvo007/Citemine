@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { works, libraryWorks, retrievalViews } from "@/DB/Schema";
-import { eq, and, exists, notExists, or, isNull, ne, sql, inArray } from "drizzle-orm";
+import { eq, and, exists, notExists, or, isNull, isNotNull, ne, sql, inArray } from "drizzle-orm";
 import type { IngestionMetadata } from "@/Types/Retrieval";
 import {
   computeTitleFingerprint,
@@ -242,6 +242,12 @@ function untagged() {
  * The works no library tags: kept with their evidence and vectors until the next start, so a paper
  * added again in the same session is reused intact, and read by no search meanwhile.
  */
+/** Every content hash a work holds: their files belong to the library. */
+export function listHeldContentHashes(): Set<string> {
+  const rows = db.select({ contentHash: works.contentHash }).from(works).where(isNotNull(works.contentHash)).all();
+  return new Set(rows.flatMap((row) => (row.contentHash != null ? [row.contentHash] : [])));
+}
+
 export function listOrphanWorks(): RemovedWork[] {
   return db.select({ id: works.id, contentHash: works.contentHash }).from(works).where(untagged()).all();
 }
