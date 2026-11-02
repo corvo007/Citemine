@@ -646,7 +646,14 @@ export async function runAgentLoop(opts: {
         inputTokens,
         outputTokens,
       });
-      const validatedTextResponse = (await runOptionalPreSummaryStep("text-only ", resp)) ?? resp;
+      // A call written mid-text, with prose after it, leaves its markup in a reply that is otherwise
+      // the agent's text: keep the text.
+      const markup = splitToolCallMarkup(resp.text);
+      if (markup.found) {
+        log.warn({ module: "AgentLoop" }, `${ctx.agentId} step ${step + 1}: stripped tool-call markup from final text`);
+      }
+      const textResponse = markup.found ? { ...resp, text: markup.text } : resp;
+      const validatedTextResponse = (await runOptionalPreSummaryStep("text-only ", textResponse)) ?? textResponse;
       // A prose step is followed by the summary step, however the prose arrived: a section writer
       // that writes before checking off its writing item still owes the next section its handoff.
       const lastResponse =
