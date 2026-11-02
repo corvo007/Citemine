@@ -124,7 +124,7 @@ function recordTaskEnd(task: Task, error: Error | undefined, receipt: BrowserAcq
     visibleWindow: task.visibleWindow,
     outcome,
   };
-  const message = `Browser task ${outcome}${error != null ? `: ${error.message.slice(0, 200)}` : ""}`;
+  const message = `Browser task ${outcome}${error != null ? `: ${error.message.slice(0, 500)}` : ""}`;
   if (outcome.startsWith("ok") || outcome === "cancelled") log.info({ ...taskFields(task), ...summary }, message);
   else log.warn({ ...taskFields(task), ...summary }, message);
   if (task.tracer == null) return;
