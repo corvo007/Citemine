@@ -47,7 +47,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | 开发 | `yarn dev` | `DevServer.ts` | watch 模式，不空闲退出 |
 | 桌面壳 | `desktop/` | `desktop/src/main.ts` | Electron 只开窗口：经 SEA 的 `serve --daemon --json` 复用 / 替换 / 拉起守护进程；页面加载失败或系统唤醒后重连；退出壳不停守护进程 |
 
-所以 CLI、MCP、前端都只和守护进程的 HTTP API 说话；业务逻辑只有一份，在 `Services/`。守护进程内有一条本地 PDF 提取 worker 线程（11-01）：原生插件只在这条线程里加载，主线程从不加载（`Providers/OCR/LocalExtractorThread.ts` 主线程侧、`LocalExtractorWorker.ts` 线程入口、`LocalExtractorProtocol.ts` 消息协议；构建产出 `dist/local-extractor-worker.js`，SEA 里作为 asset 嵌入），提取期间守护进程照常响应。守护进程托管 `dist/resources/frontend` 的前端静态文件（`Lib/Frontend.ts`）。
+所以 CLI、MCP、前端都只和守护进程的 HTTP API 说话；业务逻辑只有一份，在 `Services/`。守护进程内有一条本地 PDF 提取 worker 线程（11-01）：原生插件只在这条线程里加载，主线程从不加载（`Providers/OCR/LocalExtractorThread.ts` 主线程侧、`LocalExtractorWorker.ts` 线程入口、`LocalExtractorProtocol.ts` 消息协议；构建产出 `dist/local-extractor-worker.js`，SEA 里作为 asset 嵌入），提取期间守护进程照常响应。线程在第一篇 PDF 前就加载模型（11-02）：在线 / 混合快搜、DR 开始时与 `ingestPapers` 下载时，`Services/Ingestion/OCR.ts` 的 `prewarmOcr()` 让将要解析的 OCR 提供方预热（本地提取的 `prewarm` 向线程发 `warm`）。守护进程托管 `dist/resources/frontend` 的前端静态文件（`Lib/Frontend.ts`）。
 
 数据目录只由 `Lib/Paths.ts` 的 `resolveDataDir()` 决定：`CITEMINE_DATA_DIR` → 发行构建（`__CITEMINE_RELEASE__`：便携包 / Docker / SEA / 桌面版）用系统应用目录 → 开发（tsx 与仓库 `dist/`，含 MCP）用仓库 `data/`。版本号只来自根 `package.json`；SEA 另有可执行文件哈希作 build id，只在两个发行版之间替换旧守护进程（`Lib/Version.ts`）。空闲退出由 `Lib/IdleClock.ts` 判断，系统睡眠不算空闲。
 

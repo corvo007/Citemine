@@ -200,7 +200,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | --- | --- | --- | --- |
 | Local 快搜 | 9.1 s（p50） | ≤ 30 s | planning 4.5 s + reranking 3.1 s |
 | Online 快搜 | 36–68 s（hybrid，10-29 两次、11-01 一次，条件不同，见 `docs/reports/2026-11-01-feature-acceptance-round2.md`） | ≤ 60 s | 最终证据重排 12–18 s、回答约 18 s、新论文入库；长尾为 reranker 30 s 超时重试（`docs/reports/2026-10-29-quick-search-trace-review.md`） |
-| 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML ~3 s（12 页） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 进程首篇预热 16 s |
+| 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 模型加载约 12 s，在线快搜 / DR 开始时提前做 |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
 
 ### Electron 运行时约束
