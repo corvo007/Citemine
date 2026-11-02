@@ -96,6 +96,7 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
           extension.timeoutMs,
           ctx.signal,
           true,
+          { paperId: ctx.paperId, tracer: ctx.tracer },
         );
         return {
           pdfPath: receipt?.fullText ? "" : savePath,

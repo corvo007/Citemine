@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
-import { log } from "@/Lib/Logger";
 import {
   acceptBrowserPdf,
   acceptBrowserHtml,
@@ -80,8 +79,7 @@ browserConnectorRoute.post("/heartbeat", async (c) => {
         .optional(),
     })
     .parse(await c.req.json());
-  if (phase != null) log.debug({ module: "BrowserConnector", taskId: id, phase }, "Browser acquisition phase");
-  return c.json({ active: heartbeat(id, lease) });
+  return c.json({ active: heartbeat(id, lease, phase) });
 });
 browserConnectorRoute.post("/failure", async (c) => {
   const { id, lease, error } = leaseSchema.extend({ error: z.string().max(1000) }).parse(await c.req.json());

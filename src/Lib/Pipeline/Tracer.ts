@@ -14,6 +14,7 @@ export const PID = {
   ACQUISITION: 3,
   INGESTION: 4,
   DR_AGENTS: 5,
+  CONNECTOR: 6,
 } as const;
 
 /** Reserved TID for background embed flusher / enrichment (not tied to a specific paper) */
@@ -25,6 +26,7 @@ const PID_NAMES: Record<number, string> = {
   [PID.ACQUISITION]: "Acquisition",
   [PID.INGESTION]: "Ingestion",
   [PID.DR_AGENTS]: "Deep Research",
+  [PID.CONNECTOR]: "Browser Connector",
 };
 
 // ─── Types ────────────────────────────────────────────────────
@@ -84,6 +86,14 @@ export interface TraceAnalysis {
       status: TraceSpan["status"];
       error?: string;
     }>;
+  };
+  connectorSummary?: {
+    tasks: number;
+    maxParallel: number;
+    queueMs: { median: number; max: number };
+    runMs: { median: number; max: number };
+    outcomes: Record<string, number>;
+    byHost: Array<{ host: string; tasks: number; ok: number; timeouts: number; failed: number }>;
   };
   concurrency?: {
     maxParallelAcquisitions: number;
@@ -436,6 +446,14 @@ function buildAnalysis(
     };
   }
 
+  const connectorDone = spans.filter((s) => s.pid === PID.CONNECTOR && s.name === "connector:done");
+  if (connectorDone.length > 0) {
+    analysis.connectorSummary = summarizeConnector(
+      connectorDone,
+      real.filter((s) => s.pid === PID.CONNECTOR && s.name === "connector:running"),
+    );
+  }
+
   if (acqTids.size > 0 || ingSpans.length > 0) {
     analysis.concurrency = {
       maxParallelAcquisitions: computeMaxParallel(real.filter((s) => s.pid === PID.ACQUISITION)),
@@ -444,6 +462,50 @@ function buildAnalysis(
   }
 
   return analysis;
+}
+
+function attrNumber(attrs: Record<string, unknown>, key: string): number {
+  const value = attrs[key];
+  return typeof value === "number" ? value : 0;
+}
+
+function attrString(attrs: Record<string, unknown>, key: string, fallback: string): string {
+  const value = attrs[key];
+  return typeof value === "string" ? value : fallback;
+}
+
+function medianAndMax(values: number[]): { median: number; max: number } {
+  if (values.length === 0) return { median: 0, max: 0 };
+  const sorted = [...values].sort((a, b) => a - b);
+  return { median: sorted[Math.floor(sorted.length / 2)] ?? 0, max: sorted[sorted.length - 1] ?? 0 };
+}
+
+/** One "connector:done" event per browser task: how long it queued and ran, how it ended, on which host. */
+function summarizeConnector(
+  done: readonly TraceSpan[],
+  running: readonly CompletedSpan[],
+): NonNullable<TraceAnalysis["connectorSummary"]> {
+  const outcomes: Record<string, number> = {};
+  const hosts = new Map<string, { tasks: number; ok: number; timeouts: number; failed: number }>();
+  for (const event of done) {
+    const outcome = attrString(event.attrs, "outcome", "failed");
+    outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+    const host = attrString(event.attrs, "host", "unknown");
+    const entry = hosts.get(host) ?? { tasks: 0, ok: 0, timeouts: 0, failed: 0 };
+    entry.tasks++;
+    if (outcome.startsWith("ok")) entry.ok++;
+    else if (outcome.startsWith("timeout")) entry.timeouts++;
+    else entry.failed++;
+    hosts.set(host, entry);
+  }
+  return {
+    tasks: done.length,
+    maxParallel: computeMaxParallel(running),
+    queueMs: medianAndMax(done.map((event) => attrNumber(event.attrs, "queueMs"))),
+    runMs: medianAndMax(done.map((event) => attrNumber(event.attrs, "runMs"))),
+    outcomes,
+    byHost: [...hosts].map(([host, entry]) => ({ host, ...entry })).sort((a, b) => b.tasks - a.tasks),
+  };
 }
 
 /**

@@ -7,6 +7,8 @@ import { DATA_DIR } from "@/DB/Client";
 import { unproxyUrl } from "@/Lib/EzProxy";
 import { validateDownloadUrl } from "@/Lib/UrlValidation";
 import { resolveDoiUrl } from "@/Lib/DoiResolver";
+import { log } from "@/Lib/Logger";
+import { PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { extractBrowserHtml, MAX_HTML_BYTES } from "./Html";
 import type { ExtractedFullText } from "@/Providers/FullText/Types";
 
@@ -44,18 +46,81 @@ let pairing: { code: string; expires: number } | null = null;
 let lastSeen = 0;
 const connectionWaiters = new Set<() => void>();
 
+/** A task waits this long for the extension to pick it up; its run time starts from the pick-up. */
+const QUEUE_TIMEOUT_MS = 60_000;
+type TaskOutcome = "ok-pdf" | "ok-html" | "failed" | "timeout-queued" | "timeout-running" | "cancelled";
 type Task = {
   id: string;
   target: BrowserTarget;
   savePath: string;
+  /** Until the first pick-up this is the queue limit; after it, the end of the run. */
   deadline: number;
   lease: string | null;
   leaseUntil: number;
   writing: boolean;
   acceptHtml: boolean;
   finish: (error?: Error, receipt?: BrowserAcquisition) => void;
+  runTimeoutMs: number;
+  timer: ReturnType<typeof setTimeout> | undefined;
+  queuedAt: number;
+  leasedAt: number | null;
+  leases: number;
+  endReason: "timeout-queued" | "timeout-running" | "cancelled" | undefined;
+  ended: boolean;
+  host: string;
+  paperId: string | undefined;
+  phase: string | null;
+  visibleWindow: boolean;
+  tracer: Tracer | undefined;
+  tid: number;
 };
 const tasks = new Map<string, Task>();
+
+function taskFields(task: Task) {
+  return {
+    module: "BrowserConnector",
+    taskId: task.id,
+    paperId: task.paperId,
+    doi: task.target.doi,
+    host: task.host,
+  };
+}
+
+function mark(task: Task, name: string, attrs: Record<string, unknown> = {}) {
+  task.tracer?.event(name, {
+    pid: PID.CONNECTOR,
+    tid: task.tid,
+    attrs: { taskId: task.id, host: task.host, ...attrs },
+  });
+}
+
+function recordTaskEnd(task: Task, error: Error | undefined, receipt: BrowserAcquisition | undefined) {
+  const now = Date.now();
+  const outcome: TaskOutcome =
+    receipt != null ? (receipt.fullText ? "ok-html" : "ok-pdf") : (task.endReason ?? "failed");
+  const queueMs = (task.leasedAt ?? now) - task.queuedAt;
+  const runMs = task.leasedAt == null ? 0 : now - task.leasedAt;
+  const summary = {
+    queueMs,
+    runMs,
+    leases: task.leases,
+    lastPhase: task.phase,
+    visibleWindow: task.visibleWindow,
+    outcome,
+  };
+  const message = `Browser task ${outcome}${error != null ? `: ${error.message.slice(0, 200)}` : ""}`;
+  if (outcome.startsWith("ok") || outcome === "cancelled") log.info({ ...taskFields(task), ...summary }, message);
+  else log.warn({ ...taskFields(task), ...summary }, message);
+  if (task.tracer == null) return;
+  const attrs = { taskId: task.id, host: task.host, paperId: task.paperId, ...summary };
+  const options = { kind: "tool", pid: PID.CONNECTOR, tid: task.tid, attrs } as const;
+  task.tracer.addCompletedSpan("connector:queued", task.queuedAt, queueMs, options);
+  if (task.leasedAt != null) {
+    const running = task.tracer.addCompletedSpan("connector:running", task.leasedAt, runMs, options);
+    if (!outcome.startsWith("ok")) running.setStatus(outcome === "cancelled" ? "degraded" : "error");
+  }
+  mark(task, "connector:done", summary);
+}
 
 export function connectorStatus() {
   return { paired: credentials != null, connected: Date.now() - lastSeen < 45_000, pending: tasks.size };
@@ -81,14 +146,34 @@ export function authenticateConnector(token: string | undefined, origin: string 
     actual = Buffer.from(token);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
-export function heartbeat(id?: string, lease?: string): boolean {
+export function heartbeat(id?: string, lease?: string, phase?: string): boolean {
   lastSeen = Date.now();
   if (id == null || id === "") return true;
   const task = tasks.get(id);
   if (!task || task.lease !== lease || task.deadline <= Date.now()) return false;
   task.leaseUntil = Date.now() + 30_000;
+  if (phase != null && phase !== task.phase) {
+    task.phase = phase;
+    if (phase === "visible-window-fallback") task.visibleWindow = true;
+    log.debug({ ...taskFields(task), phase }, "Browser acquisition phase");
+    mark(task, "connector:phase", { phase });
+  }
   return true;
 }
+/** The extension picked the task up: the queue limit ends and the run's own clock starts. */
+function startRun(task: Task) {
+  const now = Date.now();
+  task.leasedAt = now;
+  task.deadline = now + task.runTimeoutMs;
+  clearTimeout(task.timer);
+  task.timer = setTimeout(() => {
+    task.endReason = "timeout-running";
+    task.finish(new Error("Browser download timed out; check the publisher or institutional login"));
+  }, task.runTimeoutMs);
+  log.debug({ ...taskFields(task), queueMs: now - task.queuedAt }, "Browser task leased");
+  mark(task, "connector:leased", { queueMs: now - task.queuedAt });
+}
+
 export async function nextBrowserTask(signal?: AbortSignal) {
   heartbeat();
   const take = () => {
@@ -96,6 +181,8 @@ export async function nextBrowserTask(signal?: AbortSignal) {
       if (!task.writing && (task.lease == null || task.leaseUntil < Date.now())) {
         task.lease = randomUUID();
         task.leaseUntil = Date.now() + 30_000;
+        task.leases++;
+        if (task.leasedAt == null) startRun(task);
         return { id: task.id, lease: task.lease, deadline: task.deadline, acceptHtml: task.acceptHtml, ...task.target };
       }
     }
@@ -125,6 +212,7 @@ export async function downloadUsingBrowser(
   timeoutMs = 120_000,
   signal?: AbortSignal,
   acceptHtml = false,
+  context: { paperId?: string; tracer?: Tracer } = {},
 ): Promise<BrowserAcquisition> {
   target = targetSchema.parse(target);
   validateDownloadUrl(target.articleUrl);
@@ -145,30 +233,56 @@ export async function downloadUsingBrowser(
   }
   return new Promise<BrowserAcquisition>((resolve, reject) => {
     const id = randomUUID();
-    const abort = () => finish(new DOMException("Browser download cancelled", "AbortError"));
-    const timer = setTimeout(
-      () => finish(new Error("Browser download timed out; check the publisher or institutional login")),
-      timeoutMs,
-    );
-    const finish = (error?: Error, receipt?: BrowserAcquisition) => {
-      clearTimeout(timer);
-      signal?.removeEventListener("abort", abort);
-      tasks.delete(id);
-      if (error) reject(error);
-      else if (receipt) resolve(receipt);
-      else reject(new Error("No article receipt"));
+    const now = Date.now();
+    const host = new URL(target.articleUrl).hostname;
+    const { paperId, tracer } = context;
+    const abort = () => {
+      task.endReason = "cancelled";
+      task.finish(new DOMException("Browser download cancelled", "AbortError"));
     };
-    tasks.set(id, {
+    const task: Task = {
       id,
       target,
       savePath,
-      deadline: Date.now() + timeoutMs,
+      deadline: now + QUEUE_TIMEOUT_MS,
       lease: null,
       leaseUntil: 0,
       writing: false,
       acceptHtml,
-      finish,
-    });
+      finish: (error, receipt) => {
+        if (task.ended) return;
+        task.ended = true;
+        clearTimeout(task.timer);
+        signal?.removeEventListener("abort", abort);
+        tasks.delete(id);
+        recordTaskEnd(task, error, receipt);
+        if (error) reject(error);
+        else if (receipt) resolve(receipt);
+        else reject(new Error("No article receipt"));
+      },
+      runTimeoutMs: timeoutMs,
+      timer: undefined,
+      queuedAt: now,
+      leasedAt: null,
+      leases: 0,
+      endReason: undefined,
+      ended: false,
+      host,
+      paperId,
+      phase: null,
+      visibleWindow: false,
+      tracer,
+      tid: tracer?.allocateTid(PID.CONNECTOR, `${host} ${paperId ?? target.doi ?? ""}`.trim()) ?? 0,
+    };
+    task.timer = setTimeout(() => {
+      task.endReason = "timeout-queued";
+      task.finish(
+        new Error(`Browser connector is busy: the task was not picked up within ${QUEUE_TIMEOUT_MS / 1000} s`),
+      );
+    }, QUEUE_TIMEOUT_MS);
+    tasks.set(id, task);
+    log.debug({ ...taskFields(task), pending: tasks.size }, "Browser task queued");
+    mark(task, "connector:queued", { pending: tasks.size });
     signal?.addEventListener("abort", abort, { once: true });
     for (const wake of connectionWaiters) wake();
   });
