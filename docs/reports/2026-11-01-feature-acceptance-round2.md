@@ -121,7 +121,7 @@ Claude Code CLI 无头运行，任务 1、2 用 Sonnet，任务 3 用 Haiku，`-
 全部合并到 main、构建并重启后快速验证（API + Chromium）。
 
 - MCP A–P：已修（N 无需改代码，当前提取已无页眉残留）。
-- Zotero N1、N2、N4、N9、N11、N17、N19、N23 与导入流式化：已修，**未在真实 Zotero 上复测**（需用户同意）。
+- Zotero N1、N2、N4、N9、N11、N17、N19、N23 与导入流式化：已修，**未在真实 Zotero 上复测**（需用户同意）。用户 11-02：已测。
 - 性能审计 17 条：已修，见 `docs/reports/2026-11-01-backend-performance-audit.md`「修复结果」。
 - 第二轮 S1–S20：已修 17 项；S16（未保存提醒）、S20（"发现"可勾选）判为功能需求待用户决定；S7 余项（被拒绝的运行仍显示运行页头）未做。
 - 第三轮 N3、N5–N8、N10、N12–N16、N18、N20、N22：已修；N21 由 DR 标签带日期（同日同题带时分）解决；另做了用户要的论文库页建库 / 改名 / 删库（删除前用 `GET /api/libraries/:id/deletion` 的实数说明后果）、选中论文"加入库…"、选择栏导出 RIS / BibTeX。
@@ -131,7 +131,7 @@ Claude Code CLI 无头运行，任务 1、2 用 Sonnet，任务 3 用 Haiku，`-
 - 只列证据的证据面板改为占满主内容区（用户：居中与快搜不一致）；标签文字下伸被裁（Badge 内层行高）已修。
 - 遗留数据：10-26 一个 DR 空库（`lib-64666ede4f12`）`origin` 已改为 `deep_research`。
 
-待用户决定：~~推送 origin~~（11-02 已推送）；真实 Zotero 复测；~~S16、S20~~（11-01 晚已实现，见 §8）、~~R7 花费计入~~（11-01 已搁置，见 `docs/plans/shelved.md`）；存量回填（17 条 DR 事件去 `rawRecord`、115 篇页眉残留、246 MB 孤儿 OCR 缓存、旧 Markdown 转义段落）。
+待用户决定：~~推送 origin~~（11-02 已推送）；~~真实 Zotero 复测~~（用户 11-02：已测）；~~S16、S20~~（11-01 晚已实现，见 §8）、~~R7 花费计入~~（11-01 已搁置，见 `docs/plans/shelved.md`）；~~存量回填（17 条 DR 事件去 `rawRecord`、115 篇页眉残留、旧 Markdown 转义段落）~~（用户 11-02：不做，见 `docs/plans/abandoned.md`）；246 MB 孤儿 OCR 缓存：用户 11-02 认为不入库也能复用，分析见 `docs/reports/2026-11-01-backend-performance-audit.md` 第 16 条下的 11-02 补记。
 
 ## 8. 11-01 晚：收尾修复、MCP 黑盒复测与发行版
 

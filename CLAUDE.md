@@ -84,7 +84,6 @@
 
 - 是否开源（完全开源 / 部分开源：获取层只在服务端 / 闭源），**要在获取层迁移开始前定**，完全开源不需要迁移；DR 放服务端还是本地。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8、§6
 - 入库门槛方案 C + 摘要入库方案 B（连同 Zotero 无 PDF 条目仅元数据入库）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
-- 11-01 那批 Zotero 修复在真实 Zotero 上复测（要你同意）；验收第二轮报告末节列的其余待定项（`docs/reports/2026-11-01-feature-acceptance-round2.md`）
 
 ### 进行中
 
