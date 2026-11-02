@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, CornerDownRight, Quote, Square, X } from "lucide-react";
 import { Button, cn } from "@/Components/Ui";
@@ -27,12 +28,17 @@ export function FollowUpComposer({
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
+  // On a phone the box waits as a pill until tapped (user 11-02), and stays open while it holds a
+  // draft, a quote or a running follow-up. A wider screen always shows the box.
+  const [open, setOpen] = useState(false);
+  const expanded = open || draft.length > 0 || quote != null || running;
+  // Measured again when the box opens: measured while hidden, the placeholder got one cut-off line.
   useLayoutEffect(() => {
     const element = textareaRef.current;
     if (element == null) return;
     element.style.height = "0px";
     element.style.height = `${Math.min(element.scrollHeight, 168)}px`;
-  }, [draft, textareaRef]);
+  }, [draft, expanded, textareaRef]);
 
   const submit = () => {
     const question = draft.trim();
@@ -42,56 +48,82 @@ export function FollowUpComposer({
     onClearQuote();
   };
 
+  const expand = () => {
+    // Shown before it is focused, within the tap: iOS opens the keyboard only for a focus the tap makes.
+    flushSync(() => setOpen(true));
+    textareaRef.current?.focus();
+  };
+
   return (
-    <div
-      className={cn(
-        "rounded-xl border border-line-strong/70 bg-surface shadow-card focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft",
-        className,
+    <>
+      {!expanded && (
+        <button
+          type="button"
+          onClick={expand}
+          className="ml-auto flex h-9 w-fit shrink-0 items-center gap-1.5 rounded-full border border-line-strong/70 bg-surface px-4 text-sm font-medium text-ink-2 shadow-card sm:hidden"
+        >
+          <CornerDownRight size={15} className="text-accent" />
+          {t("followUp.label")}
+        </button>
       )}
-    >
-      {quote != null && (
-        <div className="flex items-start gap-2 border-b border-line px-3 py-2 text-xs text-muted">
-          <Quote size={13} className="mt-0.5 shrink-0 text-accent" />
-          <span className="line-clamp-2 min-w-0 flex-1 whitespace-pre-line">{quote}</span>
-          <button
-            type="button"
-            onClick={onClearQuote}
-            aria-label={t("followUp.removeQuote")}
-            title={t("followUp.removeQuote")}
-            className="shrink-0 rounded p-0.5 text-faint hover:bg-surface-2 hover:text-ink"
-          >
-            <X size={13} />
-          </button>
-        </div>
-      )}
-      <div className="flex items-end gap-2 px-3 py-2">
-        <CornerDownRight size={16} className="mb-2 shrink-0 text-faint" />
-        <textarea
-          ref={textareaRef}
-          rows={1}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
-              event.preventDefault();
-              submit();
-            }
-          }}
-          placeholder={t("followUp.placeholder")}
-          aria-label={t("followUp.label")}
-          className="min-h-6 min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-sm leading-6 text-ink outline-none placeholder:text-faint"
-        />
-        {running ? (
-          <Button variant="secondary" icon={Square} onClick={onCancel}>
-            {t("common.cancel")}
-          </Button>
-        ) : (
-          <Button variant="primary" icon={ArrowUp} onClick={submit} disabled={draft.trim().length === 0}>
-            {t("followUp.ask")}
-          </Button>
+      <div
+        // Open while focused, so clearing the text as one types does not fold the box away under the
+        // finger; once focus leaves (a tap elsewhere), an empty box folds back to its pill.
+        onFocus={() => setOpen(true)}
+        onBlur={(event) => {
+          const next = event.relatedTarget;
+          if (!(next instanceof Node && event.currentTarget.contains(next))) setOpen(false);
+        }}
+        className={cn(
+          "rounded-xl border border-line-strong/70 bg-surface shadow-card focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft",
+          !expanded && "max-sm:hidden",
+          className,
         )}
+      >
+        {quote != null && (
+          <div className="flex items-start gap-2 border-b border-line px-3 py-2 text-xs text-muted">
+            <Quote size={13} className="mt-0.5 shrink-0 text-accent" />
+            <span className="line-clamp-2 min-w-0 flex-1 whitespace-pre-line">{quote}</span>
+            <button
+              type="button"
+              onClick={onClearQuote}
+              aria-label={t("followUp.removeQuote")}
+              title={t("followUp.removeQuote")}
+              className="shrink-0 rounded p-0.5 text-faint hover:bg-surface-2 hover:text-ink"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        )}
+        <div className="flex items-end gap-2 px-3 py-2">
+          <CornerDownRight size={16} className="mb-2 shrink-0 text-faint" />
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
+                event.preventDefault();
+                submit();
+              }
+            }}
+            placeholder={t("followUp.placeholder")}
+            aria-label={t("followUp.label")}
+            className="min-h-6 min-w-0 flex-1 resize-none border-0 bg-transparent py-1.5 text-sm leading-6 text-ink outline-none placeholder:text-faint"
+          />
+          {running ? (
+            <Button variant="secondary" icon={Square} onClick={onCancel}>
+              {t("common.cancel")}
+            </Button>
+          ) : (
+            <Button variant="primary" icon={ArrowUp} onClick={submit} disabled={draft.trim().length === 0}>
+              {t("followUp.ask")}
+            </Button>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
