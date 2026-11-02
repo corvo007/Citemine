@@ -231,3 +231,11 @@ API 路由基本不丢表格。Springer 批 dry-run 经 API 重取的 128 篇里
 3. **旧版 Springer 页面的 "Open Access" 许可声明**作为一条文本证据入库(每篇一条)。可用许可句式的内容规则过滤,注意不要误删混在同一块里的正文。
 4. **Elsevier 解析器召回**仍未测,方法同上(约 40 次机构访问,需用户同意)。
 5. 原"获取顺序:有 PMCID 的论文是否优先走 PMC JATS"按 10-24 用户决定关闭,不改获取顺序。
+
+## 挂着的问题（11-02 从 CLAUDE.md「持续 · 全文提取质量」移入）
+
+发现问题或抽检时按出版社 / 版式修，保留原获取顺序与降级、只改各来源本身（10-24）。仍挂着：
+
+- 本地 PDF：长尾字形（`docs/reports/2026-10-22-pdf-glyph-repair.md`）；表头混入标题、横排表；引文块后段落错位。单元格换行拆行搁置（教训 #70）。
+- 网页 / API：CMAJ 未实测；旧 Springer 页面的许可声明被入库。上下标空格与 ScienceDirect 链接残留 11-01 已修，新入库生效。
+- `docs/reports/2026-10-18-fulltext-channel-audit.md` 中 `requirePdfText=true` 一段已过期。

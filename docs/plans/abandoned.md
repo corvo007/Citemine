@@ -1,0 +1,19 @@
+# 放弃的计划
+
+> 明确不做的事，记录原因，避免重新考虑。2026-11-02 从 `CLAUDE.md`「计划状态追踪」移出，原表照搬；`CLAUDE.md` 只留名称。新放弃的条目加在这里并写清原因，同时在 `CLAUDE.md` 的名称列表里补上。暂时不做、条件满足再重启的事在 `shelved.md`。
+
+| 计划 | 文档 | 原因 |
+| --- | --- | --- |
+| Elasticsearch 检索后端 | `docs/plans/2026-10-20-elasticsearch-retirement.md` | 10-20 用户确认：精确率与原后端持平，延迟 +51%/+57%，另加独立服务与同步；代码已删 |
+| Patchright 内置浏览器渲染回退 | `docs/plans/2026-10-20-browser-fallback-retirement.md` | 10-20 退役：慢且绕过 Connector；`browserFallback` / `capsolverApiKey` 是被忽略的旧字段 |
+| Benchmark 评测（LitQA2 等） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 类目错配（单问单答 vs 多段叙事 + 溯源）；改用自用信号 + 盲评 + 固定回归集 |
+| Google Scholar / 浏览器搜索与下载 | `docs/research/2026-04-15-google-scholar-investigation.md` | 10-23 代码已删：自动化不可靠且与现有源重叠；patchright / playwright 移出依赖 |
+| `serve --config` 支持 .env | — | dev-only，自己转 JSON 即可 |
+| 存量回填与重处理：468 篇 PDF 重提取、网页全文存量重处理、166 条历史运行补标题、96 条 DR 运行补用时与费用 | — | 10-26 用户决定：新入库的正确即可，存量不回填（作者、期刊已回填，见归档） |
+| 阅读页（论文全文阅读：PDF viewer、HTML 入库论文的 Markdown 渲染） | `docs/plans/2026-05-06-html-content-display-notes.md` | 10-27 用户决定：文献阅读器已经很多，没必要再做一个；论文在本产品里是存储介质（见产品定位）。原先以它为前提的：存量 chunk 清洗（随之放弃，见下行）、报告图表的 PDF 导出 |
+| 存量 chunk 清洗 | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 10-27 用户决定：原定阅读页做完后再按高亮方案倒推，阅读页放弃后无从倒推；与 10-26「存量不回填」同类，新入库的正确即可 |
+| 旧向量库重建前入库回滚 | `docs/plans/2026-10-22-post-july-review-followups.md` | 10-29 用户决定放弃修复；保留旧向量库的重建保护，不再挂起此项 |
+| 跨查询污染的专项隔离 / 自动清理 / 阈值方案 | `docs/plans/2026-04-26-provenance-tracking-handoff.md` | 10-29 用户决定放弃该专项；当前 DR 检索全库，旧查询论文仍可被召回，未标记为已解决 |
+| Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 10-29 用户决定放弃该评测计划；未实施的 baseline 不再作为重启条件 |
+| 检索 / 文本处理 native 迁移 | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 10-29 用户决定放弃：现有 TypeScript 实现成熟，迁移到 Rust 没有明确收益；继续使用现有 TS 实现与 C++ docext，退出待评估清单 |
+| 引用段落的章节编号与完整标题路径 | `docs/research/2026-10-30-source-section-hierarchy-design.md` | 11-01 用户决定放弃（10-30 先搁置）：要改全部全文解析器与整条数据链，本地 PDF（约 3 成）拿不到可靠层级，存量不回填又使现有论文永远是扁平标题；回原文定位已有小节标题、PDF 页码跳转与原文摘句。若 DR 复查发现因分不清「结果 / 讨论」而误判证据分量，再单独评估「所在章节类型」标签 |

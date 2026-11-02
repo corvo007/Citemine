@@ -1,6 +1,6 @@
 # 已完成计划归档
 
-更新：2026-10-30。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
+更新：2026-11-02。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
 
 - 当前待做与持续观察以 [CLAUDE.md](../../CLAUDE.md) 为准，搁置事项见 [搁置清单](shelved.md)。
 - 历次实施过程、具体数字、提交和旧状态完整保存在 [历史记录](archive/completed-history-2026-10-29.md)。其中的“待做”按原日期理解。
@@ -53,7 +53,7 @@
 | 本地上传与连接器元数据（10-23～25） | **已完成当轮改动**。DOI / 标题发现、Crossref + OpenAlex 补齐，作者 / 期刊与 HTML 实体恢复；连接器入库前按 DOI 补元数据 | [本地 PDF 方案](2026-06-30-backlog-design-notes.md)、[前端复查](../research/2026-10-25-frontend-competitor-ui-review.md) |
 | 作者、期刊存量回填（10-26） | **已执行**。162 篇只填空字段，缺作者 94→2、缺期刊 99→6；其余存量回填 / 重处理按用户决定不做 | [回填脚本](../../scripts/backfill-work-metadata.ts)、[执行与停止范围](archive/completed-history-2026-10-29.md) |
 | 浏览器连接器 0.2.0→0.4.1（10-18～23） | **主体完成**。ScienceDirect 实下载、入库管线、HTML-first、代理域名设置与元数据补齐；出版商扩展按需 | [实时验证](../reports/2026-10-18-browser-connector-live-validation.md)、[HTML-first](2026-10-20-connector-html-first.md) |
-| 通用机构代理配置与连接器 0.4.2（10-30） | **实现完成，离线验证通过**。扩展独立「机构访问」设置，保留通用出版社 / PDF 规则，修复旧 bundle 覆盖 core 与 tab helper 注入；42 项扩展检查通过。本机重载与真实获取待验收，旧 HTTP 集成基线失败见详情 | [实现、验证与边界](2026-10-29-connector-proxy-cleanup.md) |
+| 通用机构代理配置与连接器 0.4.2→0.4.4（10-30～11-01） | **已完成并验收**。扩展独立「机构访问」设置，保留通用出版社 / PDF 规则，修复旧 bundle 覆盖 core 与 tab helper 注入；0.4.3 补旧保存值、`--` 连字符与自建 EZproxy，0.4.4 弹窗记住所选库。11-01 用机构会话真实获取 ScienceDirect 全文入库可检索，旧 HTTP 集成脚本 31/31 | [实现、验证与边界](2026-10-29-connector-proxy-cleanup.md)、[11-01 验收](../reports/2026-11-01-feature-acceptance.md) |
 | 获取提速与降级（04～06） | **历史实施已归档**。DOI publisher routing、挑战检测、内容嗅探、provider 冷却、race / fallback、Sci-Hub 竞速、自适应源打分、超时与背压改善 | [获取优化](2026-04-25-acquisition-optimization-roadmap.md)、[架构借鉴](../research/2026-06-21-scansci-pdf-architecture-comparison.md)、[完整历史](archive/completed-history-2026-10-29.md) |
 | 元数据、身份与溯源（04～05） | **已归档**。metadata 字段端到端透传、DOI 大小写 / 标题指纹去重、publication type 与语言归一化、IF / JCR fallback、provider 来源合并、PaperFunnel 与错误分类 | [元数据修复](2026-05-08-metadata-pipeline-fix.md)、[Provenance](2026-04-26-provenance-tracking-handoff.md)、[DOI 路由](2026-04-25-doi-publisher-routing.md) |
 
@@ -73,6 +73,8 @@
 | 标题、断线恢复与 DR 时间线（10-26～28） | **已实现并完成相应检查**。自动运行标题、按 agent 展示、连接错误与运行错误分开、历史原子恢复及笔记滚动优化；Safari 长时堆与惯性滑动仍观察 | [标题与导出 §8](2026-10-26-answer-copy-and-export.md)、[历史与滚动验证](../reports/2026-10-28-dr-history-and-notes-scroll.md) |
 | 库标签界面第一步（10-25） | **已完成**。全库列表与库标签、查询时选择范围及在线入库目标、DR 分组 | [标签界面](2026-10-25-library-tags-ui.md) |
 | 库标签第二步（11-01） | **已完成**。用户改为 DR 的库作为隐藏库：选库下拉、MCP `list_libraries`、CLI `library list` 不再列出，论文上以「DR · 月-日 · 问题」标签显示，点标签筛选；不改数据模型 | [标签界面](2026-10-25-library-tags-ui.md) |
+| 页内查找（10-31～11-01） | **已完成**。接管 ⌘F，可搜虚拟列表与折叠内容（快搜页、DR 页）；11-01 在 Chromium / WebKit / 桌面壳验收，定位、折叠、Esc、首处无高亮等问题已修，真 Safari 输入法用户手测通过。论文库列表未做 | [设计与实现](2026-10-31-in-page-find.md)、[验收](../reports/2026-11-01-feature-acceptance.md) |
+| 逐项功能验收（11-01） | **已完成**。五轮浏览器实测（DR 时间线与追问、快搜只列证据、Zotero 与连接器、页内查找 / 滚动 / 内存 / 桌面版、设置、论文库、MCP 黑盒、DR 其余功能），第一轮 35 条缺陷与后续各轮可修缺陷、MCP A–P、性能审计 17 条均已修复合并并快速验证；默认模型去掉，每个角色显式配置。R7「被打断 agent 花费计入」搁置；第二轮报告末节另列待用户决定项 | [测试表](2026-11-01-feature-acceptance-rounds.md)、[第一轮](../reports/2026-11-01-feature-acceptance.md)、[第二至五轮](../reports/2026-11-01-feature-acceptance-round2.md)、[性能审计](../reports/2026-11-01-backend-performance-audit.md) |
 | 结果页选择论文（11-02） | **已完成**。快搜两种模式（证据卡片，按论文选）、DR（报告引用条目）与论文库页共用一套选择条：导出参考文献（RIS / BibTeX / 写入 Zotero）与加入库；「已在库里」以后端 `added` 为准；换运行 / 换筛选清空已选。真实运行浏览器实测（临时库，测后删除） | [实现与验证](2026-11-02-paper-selection-everywhere.md) |
 | 取消全局当前库（10-31） | **已完成**。读取默认全库、写入显式目标；查询库归属可空（真实数据副本迁移行数一致）；删除共享切换状态、`switch` 端点与 MCP `switch_library`；CLI / MCP / Zotero / 连接器 / 上传 / 前端统一 | [方案与实施记录](2026-10-27-remove-global-active-library.md) |
 

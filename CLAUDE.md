@@ -58,7 +58,7 @@
 
 **快搜 vs DR：** 快搜帮用户找到信息（证据列表 + 简短回答）；DR 帮用户理解一个领域（叙事综述，识别争论、裁决矛盾、加权证据）。DR 的价值不是"替你写综述"，而是"替你读文献"：用户拿到地图后去做只有自己能做的事（跨领域推论、精读关键论文、形成研究想法）。对标高年级博士生两周做的 journal club，不是 Nature Reviews 专家综述。
 
-**运营模式：** 是否开源未定，有完全开源（初衷，04-10）、部分开源、闭源三条路线；后两条让出版商获取与清洗只在服务端，客户端只用用户的 IP 与会话取件，这部分代码从不分发（10-26，`docs/plans/2026-10-26-thin-client-server-acquisition.md`，取代 04-10 的「代码全开源」）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化。（`docs/research/2026-04-10-commercial-model-revision.md`）
+**运营模式：** 是否开源未定（见「待你决定」）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化（`docs/research/2026-04-10-commercial-model-revision.md`）。
 
 **差异化壁垒：** PDF 提取质量（`@citemine/docext`）/ 跨源关联 / 检索引擎质量（entity-aware FTS + RRF + Reranker）/ 高级 Provider + 策展期刊数据。
 
@@ -74,38 +74,31 @@
 - 第一原则全文：`docs/first-principles.md`；架构教训全文：`docs/architecture-lessons.md`
 - 已完成计划归档：`docs/plans/completed-archive.md`（按模块索引，含详细历史记录入口）；调研索引：`docs/research/INDEX.md`；API 端点：`docs/api-endpoints.md`
 - 实施总计划与初始设计：`docs/plans/2026-03-13-implementation-plan.md`、`docs/plans/2026-03-12-initial-design-document.md`
-- 最近 handoff：`docs/plans/2026-10-24-dr-fix-tracker.md`（DR 修复追踪）、`docs/research/2026-10-25-frontend-competitor-ui-review.md`（前端改版与复查）
 - DR 评估与信息架构：`docs/plans/2026-04-27-dr-evaluation-report.md`、`docs/plans/2026-07-23-dr-report-information-architecture-and-provenance.md`；Provenance：`docs/plans/2026-04-26-provenance-tracking-handoff.md`
 
 ## 计划状态追踪
 
-> 核心引擎、前端 MVP、SEA 单 exe 打包已完成；结果与验证按模块见归档，历次实施明细见归档中的历史记录。维护规则：做完的并入 `docs/plans/completed-archive.md` 对应模块；取消的标注原因；每条「进行中」只留文档指针、一句现状和剩余待做，数字与过程写进被引用的文档。
+> 维护规则：做完的并入 `docs/plans/completed-archive.md` 对应模块（含「主体完成、只剩尾巴的五条」）；搁置的写 `docs/plans/shelved.md`，放弃的写 `docs/plans/abandoned.md`，都写原因。每条「进行中」只留文档指针、一句现状和剩余待做，数字与过程写进被引用的文档。
 
 ### 待你决定
 
-- 是否开源，三选一：完全开源（初衷：除 `docs/` 外代码全部公开，含获取层，卖托管与维护的便利）、部分开源（客户端 AGPL 公开，获取层只在服务端）、闭源（不公开；连接器源自 Zotero，分发时仍要按 AGPL 给出源码或重写）。公开的两条路线都要用不含 `docs/` 的新历史，`package.json` 去 `private` / 改名 / 加 `bin`。**要在获取层迁移开始前定**：完全开源路线不需要迁移。异同见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8
-- DR 放在服务端还是本地（服务端：付费点明确，但订阅段落经过运营方、可能要备案；本地：自带 key 或托管模型 API）。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §6
-- 入库门槛方案 C + 摘要入库方案 B（Zotero 无 PDF 条目仅元数据入库一起定）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
+- 是否开源（完全开源 / 部分开源：获取层只在服务端 / 闭源），**要在获取层迁移开始前定**，完全开源不需要迁移；DR 放服务端还是本地。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8、§6
+- 入库门槛方案 C + 摘要入库方案 B（连同 Zotero 无 PDF 条目仅元数据入库）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
+- 11-01 那批 Zotero 修复在真实 Zotero 上复测（要你同意）；验收第二轮报告末节列的其余待定项（`docs/reports/2026-11-01-feature-acceptance-round2.md`）
 
 ### 进行中
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
-- **连接器浏览器验收**（11-01 已验收，待归档）— `docs/plans/2026-10-29-connector-proxy-cleanup.md`。0.4.2 已完成扩展「机构访问」配置、通用机构识别、core 打包与 tab 注入修复，保留通用出版社 / PDF 规则；0.4.3（10-31）补 0.4.1 保存值读取、`--` 连字符还原与自建 EZproxy 域名 / 端口，离线验证通过。0.4.4（10-31）弹窗记住自己选的库（已无当前库）。11-01 验收通过：0.4.4 已加载、已存配置核对、用你的机构会话真实获取 ScienceDirect 全文并入库可检索；旧 HTTP 集成脚本修为 31/31（`docs/reports/2026-11-01-feature-acceptance.md`）。
-- **Zotero 前端入口**（已实现，真实验收完成；用户 10-25）— `docs/plans/2026-10-23-zotero-integration-followup.md`「2026-10-31」一节。论文库侧栏的连接状态、从 Zotero 导入、同步，论文库多选与导出菜单的「写入 Zotero…」已完成（10-31），导入 / 同步计数逐项拆分、同步游标随分类集。真实 Zotero 验收（10-31）：状态、导入、同步、写入均过，修了 8 处（含入库管线停止时回滚并报告停止前结果、刷新后续跟任务），测试数据已清理；写入中途停止 11-01 测出漏记并已修，第三轮验收在真实 Zotero 复测通过；第三轮发现的作者整名写进「姓」、无 DOI 按标题查重区分大小写、已删 / 回收站条目被当「已写入」、重新加入的条目改链、空标题、同步对话框目标、写入刷新后跟随、代理 URL、导入流式交给入库、导入 / 同步校验集合 key 已于 11-01 修复合并（假 Zotero 离线验证，**真实 Zotero 待复测，需用户同意**）；孤儿论文清理不删 PDF 已修，下载 / 复制后未入库的 PDF 不删也已修，此前留下的无引用 PDF、中转残留与无主图片已移入废纸篓（10-31）；18 篇论文的 PDF 不在磁盘上（见该节末）；未做：整库导出未导出论文。写入暂只用 Debug Bridge 3.0.1。其余：无 PDF 条目仅元数据入库（与摘要入库方案 B 一起定）、MCP `import_from_zotero`
-- **调研借鉴点落地追踪**（待做，用户 10-29）— `docs/research/2026-10-29-research-implementation-audit.md`。领域数据库、竞品与开源方案的首轮实现核对已归档；待逐项关联「来源 / 借鉴点 → 用户决定 → 实现 → 验收 → 剩余缺口」，更新过期状态，并按当前定位整理后续优先级；保留已有暂缓与放弃决定，具体功能沿用各自计划追踪。
-- **前端** — `docs/plans/2026-06-04-frontend-fix-session-handoff.md`、`docs/research/2026-10-25-frontend-competitor-ui-review.md`。后端改动需重新构建并重启 `dist/citemine.js` 才生效。研究笔记挂载优化与历史快照恢复已实现；页内查找（10-31，接管 ⌘F，可搜虚拟列表与折叠内容，`docs/plans/2026-10-31-in-page-find.md`）11-01 在 Chromium / WebKit / 桌面壳验收，定位、折叠、Esc 等问题已修；真 Safari 输入法 1–5 用户手测通过，点按钮后 Esc 不关（#28）、Chromium 时间线第一处无高亮（#12）、证据栏偶发无高亮（#13）已修；Safari 本机分页往返后内容正常、展开状态保留，测试范围见 `docs/reports/2026-10-28-dr-history-and-notes-scroll.md`；惯性滑动白帧：证据栏已修；展开的研究笔记 11-01 部分修复（WebKit 最终规则未测，headless Chromium 仍有全白帧、原因未定）；内存无持续增长但离开 DR 页不回落（`docs/reports/2026-11-01-feature-acceptance.md`）。待做：chip hover 浮卡 / 目录 scroll spy / 首证据受 planner 3 s + 检索 5 s 限制（只能换更快的 planner 模型）/ 段落拆不掉「标题 > 章节:」前缀：标题与头部只差标记的已按字母匹配（10-31），仍拆不掉的是章节名跨行的头部（`splitContextPrefix` 的章节不含换行）；设置各分区 11-01 第二轮已在浏览器实测（S1–S20 已修，未保存提醒与「发现」可勾选也已做）
-- **快搜「只列证据」**（已实现，用户 10-31）— `docs/plans/2026-10-31-list-only-quick-search.md`。模式选择与持久化、证据主视图、每条证据「为什么相关」（概念高亮 + 方面标签 + 代码核对过的原文摘句，前 100 条约 2 s）均已完成，本地真实查询 3 次。在线 / 混合与总结角色未配置 11-01 已实跑（未配置提示改在证据面板顶部并随运行保存）；证据面板改为占满主内容区（11-01 用户：居中与快搜不一致）；结果页选择论文导出 / 加入库 11-02 已覆盖快搜两种模式与 DR（已归档，`docs/plans/2026-11-02-paper-selection-everywhere.md`）。剩余：方面标签偏宽（复述实体）11-01 已按调研改版（方面 = 信息需求、近乎全覆盖的方面只在顶部显示、概念组不含剂量且列举不截断，`docs/research/2026-11-01-evidence-aspect-decomposition.md` §10），11-01 晚已合并，待自用观察；基于证据的追问、冻结证据补生成回答（不能用 regenerate）待用户决定。
-- **前端聊天 + 追问** — `docs/plans/2026-10-25-follow-up-questions.md`、`docs/plans/2026-10-26-answer-copy-and-export.md`。追问接数据库工具已实现（10-31，快搜与 DR，记录以卡片引用并进入导出），11-01 真实运行验收通过（快搜与 DR 各类追问、复制导出、取消与重新生成；回答中途取消现存为已取消并保留部分回答）。剩余：独立聊天页、复制粘贴矩阵待用户确认；标题转义 HTML 已在入库端修复（10-31，各检索源、写库、指纹与段落前缀共用 `Lib/MetadataText.ts`），存量已于 11-01 在正式库回填（`scripts/backfill-title-markup.ts --apply`：13 篇标题、另 30 个指纹、86 条证据快照、3 条参考文献副本，复查为 0，见追问文档 10-31 一节）
-- **领域数据库** — 设计 `docs/plans/2026-07-20-domain-database-integration-design.md`，扩展 `docs/plans/2026-10-19-domain-expansion-implementation.md`、`docs/plans/2026-10-20-regional-regulatory-databases.md`。Phase 0–2 已经 E2E 验证，扩展源未跑 LLM DR 测试。Phase 3 于 10-27 拆开：3a 追问接领域工具（顺带做出快搜页的领域证据卡，见上一条）10-31 已实现、11-01 真实运行验收通过；3b 快搜管线接领域等自用信号再启动（回答要等领域结果，拖慢完成时间）；不做论文 / 数据库模式开关
-- **检索与查询理解验收** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。查询理解三轮已验收（`scripts/test-search-pipeline.ts` 22/24）；"直接相关率 > 80% 且保留来源多样性"仍未达成（开发集、AI 暂定标签）。下一步：冻结问题集与留出题、独立标签重测、条件逐项证据核对、"转述 ≠ 独立重复"、黑盒发现的元数据 / 提取问题
-- **ChatGPT 订阅登录接入**（待评估，用户 10-27：可以考虑）— `docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`。在 API Key 之外评估 Sign in with ChatGPT 使用订阅额度；SDK 选型、验证范围与条款复核见文档。尚未实现或实测，未排为下一步。
-- **桌面版与后端托管前端** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。阶段 0–1 已完成；10-28 实现 Electron 薄壳与安装包，macOS arm64 只读 DMG / 进程 / 窗口验证见 `docs/reports/2026-10-28-electron-shell-validation.md`。11-01：本地 PDF 提取移到 worker 线程；SEA 从任意目录（CLI / MCP）启动时找不到 docext 已修，重新打包的 SEA 与 DMG 在隔离数据目录实测启动、新手引导与本地提取。剩余：Windows / Linux 与下载隔离标记的首次安装实测；阶段 3 自动更新。
-- **逐项功能验收**（用户 11-01）— `docs/plans/2026-11-01-feature-acceptance-rounds.md`。按文档列测试表、界面效果一律在浏览器实测并标验证方式、只测不修。第一轮（DR 时间线与追问、快搜只列证据与追问、Zotero 写入停止与连接器、页内查找 / 滚动 / 内存 / 桌面版）已完成，见 `docs/reports/2026-11-01-feature-acceptance.md`：主要路径通过，35 条缺陷（中高 4：Zotero 写入停止漏记、论文库切库白屏、研究笔记查找定位、默认模型回退）；35 条已于 11-01 修复合并并快速验证（报告 §7：逐项状态与待实测项），默认模型已去掉、每个角色显式配置。第二至第五轮（设置页、论文库页与 Zotero、MCP 黑盒、DR 其余功能）与第一轮修复回归 11-01 已完成，见 `docs/reports/2026-11-01-feature-acceptance-round2.md`；MCP A–P、Zotero 一批、性能审计 17 条（`docs/reports/2026-11-01-backend-performance-audit.md`）已于 11-01 修复合并、构建并快速验证；其余可修缺陷（设置 S1–S20、论文库、DR 续跑 R1–R7、前端回归）与用户追加的论文库建库 / 改名 / 删库、加入库、选择栏导出、侧栏历史分页、设置未保存提醒与「发现」可勾选 11-01 晚全部修复合并并快速验证（报告 §7）；R7「被打断 agent 花费计入」搁置；真 Safari 输入法 computer use 测不了（按键绕过输入法），用户手测通过
-
-
-
-主体完成、只剩尾巴的五条（浏览器连接器、本地提取速度、DR 成本、代码审计、检索质量）已归档，尾巴见 `docs/plans/completed-archive.md`「主体完成、只剩尾巴的五条」。
+- **Zotero 前端入口** — `docs/plans/2026-10-23-zotero-integration-followup.md`「2026-10-31」一节。状态、导入、同步、写入已在真实 Zotero 验收；剩余：整库导出未导出论文、18 篇论文的 PDF 不在磁盘、MCP `import_from_zotero`；写入暂只用 Debug Bridge 3.0.1。
+- **调研借鉴点落地追踪**（待做，用户 10-29）— `docs/research/2026-10-29-research-implementation-audit.md`。逐项关联「借鉴点 → 用户决定 → 实现 → 验收 → 缺口」，更新过期状态并按当前定位排优先级。
+- **前端** — `docs/research/2026-10-25-frontend-competitor-ui-review.md`、`docs/reports/2026-11-01-feature-acceptance.md`。待做：chip hover 浮卡、目录 scroll spy、章节名跨行的段落头部拆不掉（`splitContextPrefix`）。观察：展开的研究笔记惯性滑动白帧（WebKit 未测）、离开 DR 页内存不回落。首证据受 planner 3 s + 检索 5 s 限制，只能换更快的 planner 模型。
+- **快搜「只列证据」** — `docs/plans/2026-10-31-list-only-quick-search.md`。已实现并实跑；方面标签 11-01 改版，待自用观察；基于证据的追问、冻结证据补生成回答待你决定。
+- **追问与聊天** — `docs/plans/2026-10-25-follow-up-questions.md`。快搜与 DR 追问（含数据库工具）11-01 验收通过；独立聊天页、复制粘贴矩阵待你确认。
+- **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
+- **检索质量** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。「直接相关率 > 80% 且保留来源多样性」未达成。下一步：冻结问题集与留出题、独立标签重测、条件逐项核对、「转述 ≠ 独立重复」、黑盒发现的元数据 / 提取问题。
+- **ChatGPT 订阅登录**（待评估，用户 10-27：可以考虑）— `docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`。未实现，未排期。
+- **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续
 
@@ -113,32 +106,16 @@
 | --- | --- | --- |
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
-| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（已结案，看开着的行）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查。挂着：W-15/16/17 写作规则；研究阶段供给（评估者判充分前至少消化一轮引文扩展候选）；数值图（W-13 Phase 2）；篇幅超 editorial ceiling 与少量 table / prose replay；续跑后半程检查点已补齐（`docs/reports/2026-10-27-dr-finalization-checkpoints.md`），待新真实失败复查；入库长尾与 OpenAlex 429 待下次完整运行确认；研究笔记（10-27 已上线，见归档）的尾巴见 `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` §0.5：协调者与研究员的交接卡片待完整运行核对、修订理由的标签格式规则未加、节重写 API 未做 |
-| 全文提取质量 | 本地 PDF：`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-10-22-pdf-glyph-repair.md`；网页 / API：`docs/reports/2026-10-23-fulltext-path-audit.md`、`docs/reports/2026-10-24-tables-captions-notes-audit.md` | 发现问题或抽检时按出版社 / 版式修，保留原获取顺序与降级、只改各来源本身（10-24）。挂着：长尾字形、表头混入标题 / 横排表、引文块后段落错位（单元格换行拆行搁置，教训 #70）；CMAJ 未实测、旧 Springer 页面许可声明入库（上下标空格与 ScienceDirect 链接残留 11-01 已修，新入库生效）。`2026-10-18-fulltext-channel-audit.md` 的 `requirePdfText=true` 一段已过期 |
+| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查 |
+| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md` | 发现问题或抽检时按出版社 / 版式修，只改各来源本身 |
 
 ### 搁置
 
-暂时不做、条件满足再重启的 12 项见 `docs/plans/shelved.md`；重启时移回「进行中」，新搁置的写到那里。
+条件满足再重启的事见 `docs/plans/shelved.md`；重启时移回「进行中」。
 
 ### 放弃
 
-> 明确不做，记录原因避免重新考虑。
-
-| 计划 | 文档 | 原因 |
-| --- | --- | --- |
-| Elasticsearch 检索后端 | `docs/plans/2026-10-20-elasticsearch-retirement.md` | 10-20 用户确认：精确率与原后端持平，延迟 +51%/+57%，另加独立服务与同步；代码已删 |
-| Patchright 内置浏览器渲染回退 | `docs/plans/2026-10-20-browser-fallback-retirement.md` | 10-20 退役：慢且绕过 Connector；`browserFallback` / `capsolverApiKey` 是被忽略的旧字段 |
-| Benchmark 评测（LitQA2 等） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 类目错配（单问单答 vs 多段叙事 + 溯源）；改用自用信号 + 盲评 + 固定回归集 |
-| Google Scholar / 浏览器搜索与下载 | `docs/research/2026-04-15-google-scholar-investigation.md` | 10-23 代码已删：自动化不可靠且与现有源重叠；patchright / playwright 移出依赖 |
-| `serve --config` 支持 .env | — | dev-only，自己转 JSON 即可 |
-| 存量回填与重处理：468 篇 PDF 重提取、网页全文存量重处理、166 条历史运行补标题、96 条 DR 运行补用时与费用 | — | 10-26 用户决定：新入库的正确即可，存量不回填（作者、期刊已回填，见归档） |
-| 阅读页（论文全文阅读：PDF viewer、HTML 入库论文的 Markdown 渲染） | `docs/plans/2026-05-06-html-content-display-notes.md` | 10-27 用户决定：文献阅读器已经很多，没必要再做一个；论文在本产品里是存储介质（见产品定位）。原先以它为前提的：存量 chunk 清洗（随之放弃，见下行）、报告图表的 PDF 导出 |
-| 存量 chunk 清洗 | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 10-27 用户决定：原定阅读页做完后再按高亮方案倒推，阅读页放弃后无从倒推；与 10-26「存量不回填」同类，新入库的正确即可 |
-| 旧向量库重建前入库回滚 | `docs/plans/2026-10-22-post-july-review-followups.md` | 10-29 用户决定放弃修复；保留旧向量库的重建保护，不再挂起此项 |
-| 跨查询污染的专项隔离 / 自动清理 / 阈值方案 | `docs/plans/2026-04-26-provenance-tracking-handoff.md` | 10-29 用户决定放弃该专项；当前 DR 检索全库，旧查询论文仍可被召回，未标记为已解决 |
-| Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 10-29 用户决定放弃该评测计划；未实施的 baseline 不再作为重启条件 |
-| 检索 / 文本处理 native 迁移 | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 10-29 用户决定放弃：现有 TypeScript 实现成熟，迁移到 Rust 没有明确收益；继续使用现有 TS 实现与 C++ docext，退出待评估清单 |
-| 引用段落的章节编号与完整标题路径 | `docs/research/2026-10-30-source-section-hierarchy-design.md` | 11-01 用户决定放弃（10-30 先搁置）：要改全部全文解析器与整条数据链，本地 PDF（约 3 成）拿不到可靠层级，存量不回填又使现有论文永远是扁平标题；回原文定位已有小节标题、PDF 页码跳转与原文摘句。若 DR 复查发现因分不清「结果 / 讨论」而误判证据分量，再单独评估「所在章节类型」标签 |
+明确不做，原因见 `docs/plans/abandoned.md`，提议新方向前先查：Elasticsearch 检索后端；Patchright 内置浏览器渲染回退；LitQA2 等 benchmark 评测；Google Scholar / 浏览器搜索与下载；`serve --config` 支持 .env；存量回填与重处理；阅读页（PDF viewer / HTML 渲染）；存量 chunk 清洗；旧向量库重建前入库回滚；跨查询污染专项；Phase 7 OHR-Bench；检索 / 文本处理 native 迁移；引用段落的章节编号与完整标题路径。
 
 ## 架构约束
 
@@ -165,10 +142,10 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 
 **论文全局唯一，Library 是标签**（Zotero collectionItems 模型）：`works` 一篇一行，`library_works` 多对多，证据对象、检索视图、LanceDB 向量各一份（向量无 libraryId）。
 
-- 加入库 = 插 junction 行；移出 = 删 junction 行；删库 = 删 junction 行 + 启动时清孤儿 works；限定该库的运行随库删除，全库运行（含所有 DR）保留、`library_id` 置空（外键 ON DELETE SET NULL，10-31）；论文库页可建库 / 改名 / 删库，删除前用 `GET /api/libraries/:id/deletion` 的实数说明后果（11-01）
-- 快搜按用户选的范围过滤（全部或某库），DR 搜全库；`queries.library_scope` 记录是否全库，全库时 `library_id` 是在线论文的入库目标
-- `libraries.origin`：`user` / `deep_research`。没有全局「当前库」（界面 10-25，CLI / MCP / 后端 10-31）：读取默认全库，写入显式给出目标库；全库且不入库的查询 `library_id` 为 null（`docs/plans/2026-10-27-remove-global-active-library.md`）；DR 的库是隐藏库（11-01）：选库处与 `list_libraries` 不列出，论文上只以标签显示（`docs/plans/2026-10-25-library-tags-ui.md`）
-- LanceDB ANN 用 workId BTree 标量索引预过滤；启动时 `table.optimize()` 回收版本碎片，但有新行时会追加一段永不合并的增量索引并挡住碎片合并（JS 只能 `createIndex(replace: true)` 重建合并；LanceDB 停在 0.26.2，升级与 float16 暂缓，见 `docs/plans/shelved.md`）
+- 加入库 = 插 junction 行；移出 = 删 junction 行；删库 = 删 junction 行 + 启动时清孤儿 works；限定该库的运行随库删除，全库运行（含所有 DR）保留、`library_id` 置空（ON DELETE SET NULL）
+- 快搜按用户选的范围过滤（全部或某库），DR 搜全库；`queries.library_scope` 记录是否全库，全库时 `library_id` 是在线论文的入库目标（不入库为 null）
+- 没有全局「当前库」：读取默认全库，写入显式给出目标库（`docs/plans/2026-10-27-remove-global-active-library.md`）；`libraries.origin = deep_research` 的是 DR 隐藏库，选库处与 `list_libraries` 不列出，论文上只以标签显示（`docs/plans/2026-10-25-library-tags-ui.md`）
+- LanceDB ANN 用 workId BTree 标量索引预过滤；有新行时 `table.optimize()` 追加的增量索引永不合并、挡住碎片回收，只能 `createIndex(replace: true)` 重建；停在 0.26.2（升级与 float16 暂缓，见 `docs/plans/shelved.md`）
 
 ### 检索管线
 
@@ -222,7 +199,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 模式 | 当前实测 | SLO | 瓶颈 |
 | --- | --- | --- | --- |
 | Local 快搜 | 9.1 s（p50） | ≤ 30 s | planning 4.5 s + reranking 3.1 s |
-| Online 快搜 | 36.1 s（11-01 hybrid 一次，**非同条件对比**：回答 1.7k 字 / 55 条证据 / 7 个新向量，10-29 那次 5.7k 字 / 102 条 / 120 个；可归于 11-01 代码的只有期刊质量补全约 2–3 s）；63.9 / 68.4 s（10-29 同题 hybrid 两次）；04 月 p50 88.7 s 为历史基线 | ≤ 60 s | 最终证据重排约 12–18 s、回答约 18 s、新论文获取入库；长尾为 reranker 30 s 超时重试（`docs/reports/2026-10-29-quick-search-trace-review.md`） |
+| Online 快搜 | 36–68 s（hybrid，10-29 两次、11-01 一次，条件不同，见 `docs/reports/2026-11-01-feature-acceptance-round2.md`） | ≤ 60 s | 最终证据重排 12–18 s、回答约 18 s、新论文入库；长尾为 reranker 30 s 超时重试（`docs/reports/2026-10-29-quick-search-trace-review.md`） |
 | 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML ~3 s（12 页） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 进程首篇预热 16 s |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
 
@@ -265,6 +242,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 ### 验证策略
 
 - **不做 TDD，后端不写单元测试**，以端到端实际效果为准；类型安全（strict TS + Zod + Drizzle）承担正确性保障
+- 后端改动要 `yarn build` 并重启 `dist/citemine.js`（:3000）才生效；:5173 的开发前端热更新
 - **MCP 工具黑盒测试**：每批后端改完，在不含 CiteMine 代码的项目里让 agent 只凭工具名、描述和参数 schema 完成真实文献任务（搜索 → 入库 → 写作），收集原始反馈逐条追根因。它不脑补正确用法、返回空就报告，能暴露前提漂移（`docs/research/2026-05-11-mcp-tool-feedback-investigation.md`）
 - **故意用较弱的模型跑测试**（Sonnet / Haiku）：强模型会替工具脑补 workaround、掩盖 bug
 
