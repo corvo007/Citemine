@@ -23,6 +23,7 @@ export function CitationExportMenu({
   collect,
   name,
   disabled = false,
+  placement = "down",
   className,
 }: {
   /** Read on click, from the page as it is then. */
@@ -31,6 +32,8 @@ export function CitationExportMenu({
   name: string;
   /** Nothing to export yet (no paper picked): the menu does not open. */
   disabled?: boolean;
+  /** Where the menu opens: below the button, or above it on a bar pinned to the bottom of the view. */
+  placement?: "down" | "up";
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -107,7 +110,12 @@ export function CitationExportMenu({
           {t("export.references")}
           <ChevronDown size={12} />
         </summary>
-        <div className="absolute right-0 z-30 mt-1 w-60 rounded-md border border-line bg-surface p-1 font-sans shadow-float">
+        <div
+          className={cn(
+            "absolute right-0 z-30 w-60 rounded-md border border-line bg-surface p-1 font-sans shadow-float",
+            placement === "up" ? "bottom-full mb-1" : "mt-1",
+          )}
+        >
           {FORMATS.map((choice) => (
             <button
               key={choice.format}
@@ -125,7 +133,7 @@ export function CitationExportMenu({
               onClick={writeToZotero}
               className="flex w-full items-baseline justify-between gap-3 rounded border-t border-line px-2 py-1.5 text-left text-xs text-ink hover:bg-surface-2"
             >
-              <span className="font-medium">{t("zotero.menuItem")}</span>
+              <span className="shrink-0 font-medium">{t("zotero.menuItem")}</span>
               <span className="text-[11px] text-faint">{t("zotero.menuHint")}</span>
             </button>
           )}

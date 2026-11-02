@@ -12,6 +12,7 @@ import { CANONICAL_CITATION_ID_SOURCE } from "../../../src/Lib/CitationRepair";
 import { cn } from "./Ui";
 import { MermaidFigure } from "./MermaidFigure";
 import { ImagePreview } from "./ImagePreview";
+import { ReferenceEntry } from "./ReferenceEntry";
 
 /** The source of a ```mermaid fence, when a <pre> wraps exactly that; otherwise null. */
 function mermaidSource(children: ReactNode): string | null {
@@ -327,21 +328,10 @@ export const Markdown = memo(function Markdown({
             p: ({ children, className }) => {
               const entries = references == null ? null : referenceEntries(children);
               if (references == null || entries == null) return <p className={className}>{inline(children)}</p>;
-              // An entry opens its source like the chip that cites it; Enter does the same from the keyboard.
               return entries.map((entry) => (
-                <p
-                  key={entry.refNum}
-                  id={`ref-${entry.refNum}`}
-                  className="reference-entry"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => references.onOpen(entry.refNum)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") references.onOpen(entry.refNum);
-                  }}
-                >
+                <ReferenceEntry key={entry.refNum} refNum={entry.refNum} onOpen={references.onOpen}>
                   {entry.nodes}
-                </p>
+                </ReferenceEntry>
               ));
             },
             li: ({ children }) => <li>{inline(children)}</li>,

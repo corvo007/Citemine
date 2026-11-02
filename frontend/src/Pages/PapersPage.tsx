@@ -25,7 +25,6 @@ import { ZoteroPanel } from "./Papers/ZoteroPanel";
 import { LibraryPicker } from "@/Components/LibraryPicker";
 import { defaultTargetLibrary, isDeepResearchLibrary, libraryNameMap, writePreferredLibraryId } from "@/Lib/Libraries";
 import { LibraryActions } from "./Papers/LibraryActions";
-import { AddToLibraryDialog } from "./Papers/AddToLibraryDialog";
 import { Segmented, CHUNK_WINDOW } from "./Papers/Shared";
 import { IconButton } from "@/Components/Ui";
 import { readError } from "@/Lib/Errors";
@@ -78,7 +77,6 @@ export function PapersPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   // A selection is of the list on screen: another library, search or full-text filter starts it empty
   const selection = usePaperSelection(JSON.stringify([libraryFilter, q.trim(), fullText]));
-  const [addToLibrary, setAddToLibrary] = useState<PaperMetadata[] | null>(null);
 
   // Read on every visit: libraries come and go elsewhere (another tab, an MCP agent, a DR run).
   useEffect(() => {
@@ -409,7 +407,7 @@ export function PapersPage() {
           listed={papers.map((paper) => paper.paperId)}
           selectAllLabel={t("zotero.selectLoaded")}
           listName={libraryName}
-          onAddToLibrary={() => setAddToLibrary(papers.filter((paper) => selection.ids.has(paper.paperId)))}
+          onAdded={refresh}
         />
 
         <div className="min-h-0 flex-1">
@@ -475,14 +473,6 @@ export function PapersPage() {
           libraryNames={libraryNames}
           onShowLibrary={setLibraryFilter}
           onRemoveFromLibrary={(libraryId) => void removeFromLibrary(libraryId)}
-        />
-      )}
-      {addToLibrary != null && (
-        <AddToLibraryDialog
-          papers={addToLibrary}
-          libraries={libraries}
-          onClose={() => setAddToLibrary(null)}
-          onAdded={refresh}
         />
       )}
     </div>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/Lib/Api/Client";
@@ -7,6 +7,7 @@ import type { PaperMetadata } from "@/Lib/Api/Types";
 import { saveFile } from "@/Features/Export/Download";
 import type * as Download from "@/Features/Export/Download";
 import { PaperRow } from "@/Pages/Papers/List";
+import { useLibraryStore } from "@/Stores/LibraryStore";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "./Selection";
 
 vi.mock("@/Features/Export/Download", async (importOriginal) => ({
@@ -18,6 +19,24 @@ const exported = () => vi.mocked(api.exportCitations).mock.calls.map(([body]) =>
 
 beforeEach(() => {
   vi.spyOn(api, "exportCitations").mockResolvedValue({ content: "", count: 0, missing: [], untitled: [] });
+  vi.spyOn(api, "listLibraries").mockResolvedValue({ libraries: [] });
+  useLibraryStore.setState({
+    libraries: [
+      {
+        id: "lib-bnct",
+        displayName: "BNCT",
+        description: null,
+        origin: "user",
+        createdAt: null,
+        lastAccessedAt: null,
+        zoteroSyncVersion: null,
+        zoteroServerId: null,
+        zoteroCollectionKey: null,
+        zoteroSyncedAt: null,
+        paperCount: 1,
+      },
+    ],
+  });
 });
 
 afterEach(() => {
@@ -48,15 +67,7 @@ const papers = ["p1", "p2", "p3"].map(
   }),
 );
 
-function List({
-  onOpen,
-  onAddToLibrary = () => {},
-  list = "all",
-}: {
-  onOpen: (id: string) => void;
-  onAddToLibrary?: (picked: readonly { paperId: string }[]) => void;
-  list?: string;
-}) {
+function List({ onOpen, onAdded, list = "all" }: { onOpen: (id: string) => void; onAdded?: () => void; list?: string }) {
   const selection = usePaperSelection(list);
   return (
     <MemoryRouter>
@@ -66,7 +77,7 @@ function List({
         listed={papers.map((paper) => paper.paperId)}
         selectAllLabel="全选已加载"
         listName="All papers"
-        onAddToLibrary={() => onAddToLibrary(papers.filter((paper) => selection.ids.has(paper.paperId)))}
+        onAdded={onAdded}
       />
       {papers.map((paper) => (
         <PaperRow
@@ -85,8 +96,12 @@ function List({
 it("picks papers in the list instead of opening them, and exports or adds the picked ones", async () => {
   setLanguage("zh");
   const onOpen = vi.fn();
-  const onAddToLibrary = vi.fn((picked: readonly { paperId: string }[]) => picked.map((paper) => paper.paperId));
-  render(<List onOpen={onOpen} onAddToLibrary={onAddToLibrary} />);
+  const onAdded = vi.fn();
+  // The library already holds p3: the backend says so, the page does not need to know.
+  const tag = vi
+    .spyOn(api, "addPaperToLibrary")
+    .mockImplementation((paperId, libraryId) => Promise.resolve({ tagged: paperId, libraryId, added: paperId !== "p3" }));
+  render(<List onOpen={onOpen} onAdded={onAdded} />);
 
   fireEvent.click(screen.getByText("Paper p1"));
   expect(onOpen).toHaveBeenCalledWith("p1");
@@ -108,7 +123,18 @@ it("picks papers in the list instead of opening them, and exports or adds the pi
   expect(exported()).toEqual([["p2", "p1", "p3"]]);
   await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
   fireEvent.click(screen.getByRole("button", { name: "加入库…" }));
-  expect(onAddToLibrary).toHaveReturnedWith(["p1", "p2", "p3"]);
+  const dialog = await screen.findByRole("dialog", { name: "把 3 篇论文加入库" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "加入库…" }));
+  expect(await within(dialog).findByText("已加入 2 篇")).toBeInTheDocument();
+  expect(within(dialog).getByText("1 篇已在这个库里")).toBeInTheDocument();
+  expect(tag.mock.calls).toEqual([
+    ["p2", "lib-bnct"],
+    ["p1", "lib-bnct"],
+    ["p3", "lib-bnct"],
+  ]);
+  expect(onAdded).toHaveBeenCalledTimes(1);
+  fireEvent.click(within(dialog).getByText("关闭", { selector: "button" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   fireEvent.click(screen.getByRole("button", { name: "完成" }));
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();

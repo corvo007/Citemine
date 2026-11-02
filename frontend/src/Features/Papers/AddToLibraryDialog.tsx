@@ -8,7 +8,7 @@ import { api } from "@/Lib/Api/Client";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { defaultTargetLibrary } from "@/Lib/Libraries";
-import type { LibrarySummary, PaperMetadata } from "@/Lib/Api/Types";
+import { useLibraryStore } from "@/Stores/LibraryStore";
 
 interface Outcome {
   added: number;
@@ -19,20 +19,23 @@ interface Outcome {
 
 /**
  * Tag the picked papers with one of the user's libraries (a tag, not a copy): the way to fill a library
- * from papers already in CiteMine. Papers it already holds are left as they are. Mounted while open.
+ * from papers already in CiteMine. Papers it already holds are left as they are, and counted as such
+ * from the backend's answer, so a list that does not know each paper's libraries (a run's evidence or
+ * references) counts them right too. Mounted while open.
  */
 export function AddToLibraryDialog({
-  papers,
-  libraries,
+  paperIds,
   onClose,
   onAdded,
 }: {
-  papers: readonly PaperMetadata[];
-  libraries: readonly LibrarySummary[];
+  paperIds: readonly string[];
   onClose: () => void;
-  onAdded: () => void;
+  /** Papers were tagged: the list showing them reloads. The libraries' own counts reload here. */
+  onAdded?: () => void;
 }) {
   const { t } = useTranslation();
+  const libraries = useLibraryStore((state) => state.libraries);
+  const reloadLibraries = useLibraryStore((state) => state.load);
   const [target, setTarget] = useState<string | null>(() => defaultTargetLibrary(libraries));
   const [progress, setProgress] = useState({ done: 0, count: 0 });
   const [busy, setBusy] = useState(false);
@@ -43,23 +46,29 @@ export function AddToLibraryDialog({
   };
   const add = async () => {
     if (target == null) return;
-    const pending = papers.filter((paper) => !(paper.libraryIds ?? []).includes(target));
     setBusy(true);
-    setProgress({ done: 0, count: pending.length });
+    setProgress({ done: 0, count: paperIds.length });
     // One tag at a time: each is a local insert, and a failure is counted with its reason, not lost.
+    let added = 0;
     const failures: unknown[] = [];
-    for (const paper of pending) {
-      await api.addPaperToLibrary(paper.paperId, target).catch((err: unknown) => failures.push(err));
+    for (const paperId of paperIds) {
+      await api
+        .addPaperToLibrary(paperId, target)
+        .then((result) => {
+          if (result.added) added += 1;
+        })
+        .catch((err: unknown) => failures.push(err));
       setProgress((value) => ({ ...value, done: value.done + 1 }));
     }
     setOutcome({
-      added: pending.length - failures.length,
-      already: papers.length - pending.length,
+      added,
+      already: paperIds.length - added - failures.length,
       failed: failures.length,
       error: failures.length > 0 ? readError(failures[0]) : null,
     });
     setBusy(false);
-    onAdded();
+    void reloadLibraries();
+    onAdded?.();
   };
 
   return (
@@ -68,7 +77,7 @@ export function AddToLibraryDialog({
       onOpenChange={(next) => {
         if (!next) close();
       }}
-      title={t("papers.addToLibraryTitle", { count: papers.length })}
+      title={t("papers.addToLibraryTitle", { count: paperIds.length })}
       footer={
         outcome != null ? (
           <Button onClick={close}>{t("papers.close")}</Button>

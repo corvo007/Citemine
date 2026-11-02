@@ -250,6 +250,7 @@ it("picks the papers behind a finished list-only run's cards and exports only th
   // Picking a passage picks its paper: the other passage of the same paper shows checked too.
   expect(card(0)).toHaveAttribute("aria-checked", "true");
   expect(screen.getByText("已选 1 篇")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "加入库…" })).toBeEnabled();
   fireEvent.keyDown(card(3) ?? document.body, { key: " " });
   fireEvent.keyDown(card(3) ?? document.body, { key: " " });
   expect(card(3)).toHaveAttribute("aria-checked", "false");

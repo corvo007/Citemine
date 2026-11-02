@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
-import { useOutletContext } from "react-router-dom";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type RefObject } from "react";
+import { useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Markdown, type CitationContext } from "@/Components/Markdown";
 import { DatabaseEvidenceCards } from "@/Components/DatabaseEvidenceCards";
+import { ReferencePickContext, type ReferencePicking } from "@/Components/ReferenceEntry";
 import { cn } from "@/Components/Ui";
 import type { DrawerState } from "@/Layout";
 import {
@@ -14,6 +15,8 @@ import {
   withoutReferenceQuartiles,
 } from "@/Features/Export/Document";
 import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
+import { SelectionBar, SelectionToggle, usePaperSelection, type PaperSelection } from "@/Features/Papers/Selection";
+import { isDemoMode } from "@/Lib/Demo";
 import { copyExportDocument } from "@/Features/Export/Clipboard";
 import { CopyButton } from "@/Features/Export/CopyButton";
 import { WordExportButton } from "@/Features/Export/WordExportButton";
@@ -87,6 +90,33 @@ export function ReportView({
   const outline = useMemo(() => readOutline(report).filter((entry) => entry.level <= 2), [report]);
   const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
   const referencesByNumber = useMemo(() => readReportReferences(facts), [facts]);
+  // Picking the report's papers (its reference list) to export them or add them to a library; another run drops them.
+  const { id: runId } = useParams();
+  const selection = usePaperSelection(runId ?? "");
+  const reportPapers = useMemo(
+    () => [
+      ...new Set(
+        [...referencesByNumber.values()].flatMap((ref) =>
+          ref.kind === "paper" && ref.paperId != null ? [ref.paperId] : [],
+        ),
+      ),
+    ],
+    [referencesByNumber],
+  );
+  const picking = useMemo<ReferencePicking | null>(
+    () =>
+      selection.active
+        ? {
+            paperOf: (refNum) => {
+              const ref = referencesByNumber.get(refNum);
+              return ref?.kind === "paper" ? ref.paperId : null;
+            },
+            picked: selection.ids,
+            toggle: selection.toggle,
+          }
+        : null,
+    [referencesByNumber, selection.active, selection.ids, selection.toggle],
+  );
   // A `[n]` chip and the list entry it points at open the same source beside the report.
   const reportReferences = useMemo(
     () => ({
@@ -149,7 +179,7 @@ export function ReportView({
         const added = answers.references.filter((ref) => !sources.referencesByNumber.has(ref.number));
         return citedPapers([...report, ...added]);
       };
-      return <CitationExportMenu name={reportTitle} collect={collect} className="ml-3 align-middle" />;
+      return <ReferencesActions name={reportTitle} collect={collect} />;
     },
     [reportTitle, sectionNotes, openSectionNotes],
   );
@@ -201,7 +231,11 @@ export function ReportView({
           )}
           {report.length > 0 ? (
             <>
-              <Markdown content={report} size="base" references={reportReferences} headingAction={headingAction} />
+              <ReportSelectionContext.Provider value={reportPapers.length > 0 && !isDemoMode() ? selection : null}>
+                <ReferencePickContext.Provider value={picking}>
+                  <Markdown content={report} size="base" references={reportReferences} headingAction={headingAction} />
+                </ReferencePickContext.Provider>
+              </ReportSelectionContext.Provider>
               {clinicalTrials.length > 0 && (
                 <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
               )}
@@ -256,6 +290,44 @@ export function ReportView({
           </nav>
         )}
       </div>
+      {/* Pinned to the bottom while picking, over the report's own column, so it stays at hand through the list. */}
+      {selection.active && (
+        <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface-2 px-4 sm:-mx-6 sm:px-6">
+          <SelectionBar
+            selection={selection}
+            listed={reportPapers}
+            selectAllLabel={t("search.selectListed")}
+            listName={reportTitle}
+            menuPlacement="up"
+            className="mx-auto max-w-4xl"
+          />
+        </div>
+      )}
     </div>
+  );
+}
+
+/** The report's selection, for the controls in its references heading; null when there is no paper to pick. */
+const ReportSelectionContext = createContext<PaperSelection | null>(null);
+
+/**
+ * The references heading's controls: export every cited paper, or pick some. While picking, the bar
+ * at the bottom holds the export instead. Read from context so the heading control stays the same
+ * function: a new one would remount the whole report.
+ */
+function ReferencesActions({
+  name,
+  collect,
+}: {
+  name: string;
+  collect: () => { paperIds: string[]; skipped: number };
+}) {
+  const selection = useContext(ReportSelectionContext);
+  if (selection?.active === true) return null;
+  return (
+    <span className="ml-3 inline-flex items-center gap-1 align-middle">
+      <CitationExportMenu name={name} collect={collect} />
+      {selection != null && <SelectionToggle selection={selection} />}
+    </span>
   );
 }

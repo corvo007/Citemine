@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { FolderPlus, ListChecks } from "lucide-react";
 import { Button, cn } from "@/Components/Ui";
 import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
+import { AddToLibraryDialog } from "./AddToLibraryDialog";
 
 /** Picking papers in a list (rows or cards toggle instead of opening), to add them to a library or export them. */
 export interface PaperSelection {
@@ -66,47 +67,53 @@ export function SelectionToggle({ selection }: { selection: PaperSelection }) {
   const { t } = useTranslation();
   if (selection.active) return null;
   // Desktop width only (the narrow layout has no room for the bar). The wrapper hides it: on the
-  // Button itself, "hidden" loses to the Button's own inline-flex.
+  // Button itself, "hidden" loses to the Button's own inline-flex. Inline, so it can sit in a heading.
   return (
-    <div className="hidden md:block">
+    <span className="hidden md:inline-flex">
       <Button size="xs" variant="ghost" icon={ListChecks} onClick={selection.begin}>
         {t("zotero.select")}
       </Button>
-    </div>
+    </span>
   );
 }
 
 /**
- * The bar over the list while picking: how many are picked, and what to do with them. Export is the
- * same menu a quick-search answer has (RIS, BibTeX, 写入 Zotero…), over the picked papers. The papers
- * page picks library rows; a list-only quick search picks the papers behind its evidence cards.
+ * The bar over the list while picking: how many are picked, and what to do with them: tag them with a
+ * library, or export them with the same menu a quick-search answer has (RIS, BibTeX, 写入 Zotero…).
+ * The papers page picks library rows; quick search the papers behind its evidence cards; Deep
+ * Research the papers in its report's reference list.
  */
 export function SelectionBar({
   selection,
   listed,
   selectAllLabel,
   listName,
-  onAddToLibrary,
+  onAdded,
+  menuPlacement = "down",
   className,
 }: {
   selection: PaperSelection;
-  /** The papers the list shows now (rows loaded so far, or cards under the current filter): what select-all picks. */
+  /** The papers the list shows now (rows loaded so far, cards under the filter, the report's references): what select-all picks. */
   listed: readonly string[];
   selectAllLabel: string;
   /** What the list is (a library's name, all papers, or a run's title): names an exported file. */
   listName: string;
-  /** Tag the picked papers with a library; lists that cannot leave it out. */
-  onAddToLibrary?: () => void;
+  /** Papers were tagged with a library: the list reloads what it shows of their libraries. */
+  onAdded?: () => void;
+  /** A bar pinned to the bottom of the view opens its export menu upward. */
+  menuPlacement?: "down" | "up";
+  /** The bar's own frame (border, background, padding); the papers page's by default. */
   className?: string;
 }) {
   const { t } = useTranslation();
+  const [adding, setAdding] = useState<readonly string[] | null>(null);
   if (!selection.active) return null;
   const count = selection.ids.size;
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-2 border-b border-line bg-surface-2 py-2 text-xs",
-        className ?? "px-4 sm:px-5",
+        "flex flex-wrap items-center gap-2 py-2 text-xs",
+        className ?? "border-b border-line bg-surface-2 px-4 sm:px-5",
       )}
     >
       <span className="font-medium text-ink">{t("zotero.selectedCount", { count })}</span>
@@ -117,20 +124,20 @@ export function SelectionBar({
         {t("zotero.clearSelection")}
       </Button>
       <div className="ml-auto flex items-center gap-2">
-        {onAddToLibrary != null && (
-          <Button size="xs" icon={FolderPlus} disabled={count === 0} onClick={onAddToLibrary}>
-            {t("papers.addToLibrary")}
-          </Button>
-        )}
+        <Button size="xs" icon={FolderPlus} disabled={count === 0} onClick={() => setAdding([...selection.ids])}>
+          {t("papers.addToLibrary")}
+        </Button>
         <CitationExportMenu
           name={listName}
           disabled={count === 0}
+          placement={menuPlacement}
           collect={() => ({ paperIds: [...selection.ids], skipped: 0 })}
         />
         <Button size="xs" onClick={selection.end}>
           {t("zotero.selectDone")}
         </Button>
       </div>
+      {adding != null && <AddToLibraryDialog paperIds={adding} onClose={() => setAdding(null)} onAdded={onAdded} />}
     </div>
   );
 }

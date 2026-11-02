@@ -66,7 +66,7 @@ export function EvidencePanel({
   /** A list-only run whose passages carry no explanation, or not all of them, says why above the list. */
   rationaleNotice?: EvidenceRationaleNotice | null;
   /**
-   * A finished list-only run offers picking papers to export: `list` is the run, `name` names the file.
+   * A finished run offers picking papers to export or add to a library: `list` is the run, `name` names the file.
    * Picks belong to the cards in view, as on the papers page: another run or filter drops them, so no
    * hidden paper is exported. Picking ends when this goes null (a rerun starts).
    */
@@ -174,7 +174,7 @@ export function EvidencePanel({
           listed={listedPapers}
           selectAllLabel={t("search.selectListed")}
           listName={pickPapers.name}
-          className="px-3"
+          className="border-b border-line bg-surface-2 px-3"
         />
       )}
       {rationaleNotice != null && <RationaleNotice notice={rationaleNotice} />}
