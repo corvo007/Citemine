@@ -13,6 +13,8 @@ export default defineConfig({
   },
   server: {
     port: Number(process.env.VITE_PORT ?? 5173),
+    // Opened from another of the user's devices by its Tailscale name (MagicDNS), not only by IP.
+    allowedHosts: [".ts.net"],
     proxy: {
       "/api": {
         target: `http://127.0.0.1:${process.env.PORT ?? 3000}`,
