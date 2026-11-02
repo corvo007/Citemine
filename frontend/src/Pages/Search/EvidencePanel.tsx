@@ -434,19 +434,23 @@ function matchesFilter(item: CitedEvidence, filter: EvidenceFilter): boolean {
 
 const FOLDED_KEY = "citemine.evidenceFolded";
 
-/** Whether the reader folded the evidence under the answer on a phone, remembered per browser. */
+/**
+ * Whether the evidence under the answer starts folded: the reader's last choice in this browser, else
+ * folded on a phone (user 11-02: unfolded, it left the answer only its title) and shown on a wider screen.
+ */
 function readEvidenceFolded(): boolean {
   try {
-    return localStorage.getItem(FOLDED_KEY) === "1";
+    const saved = localStorage.getItem(FOLDED_KEY);
+    if (saved != null) return saved === "1";
   } catch {
-    return false;
+    /* private window or blocked storage: no remembered choice, so the screen decides */
   }
+  return typeof window.matchMedia === "function" && window.matchMedia("(width < 48rem)").matches;
 }
 
 function writeEvidenceFolded(folded: boolean): void {
   try {
-    if (folded) localStorage.setItem(FOLDED_KEY, "1");
-    else localStorage.removeItem(FOLDED_KEY);
+    localStorage.setItem(FOLDED_KEY, folded ? "1" : "0");
   } catch {
     /* private window or blocked storage: the choice just is not remembered */
   }
