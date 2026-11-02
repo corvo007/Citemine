@@ -62,7 +62,7 @@ export function evidencePolicy(domainSources: boolean): string {
 
 export const TOOL_GUIDE_PARALLEL = `
 ### Parallel Execution
-\`batch_execute\` runs multiple independent data/evidence tool calls as ONE step. Use it to batch search_library queries, get_paper_details calls, etc. NEVER put \`manage_todo\` or another \`batch_execute\` inside it, call \`manage_todo\` separately. NEVER batch dependent calls (e.g. search_online → ingest_papers).`;
+\`batch_execute\` runs multiple independent data/evidence tool calls as ONE step. Use it to batch search_library queries, get_paper_details calls, etc. NEVER put \`manage_todo\` or another \`batch_execute\` inside it, put \`manage_todo\` next to it in the same reply. NEVER batch dependent calls (e.g. search_online → ingest_papers).`;
 
 export const TOOL_GUIDE_ASK_USER = `
 ### User Clarification

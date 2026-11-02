@@ -144,7 +144,7 @@ ${evidencePolicy(domainSources)}
 ## Task Management (REQUIRED)
 
 Do NOT call any other tool before creating your plan.
-\`manage_todo(plan)\` first. Each item = one atomic action. Check with:
+\`manage_todo(plan)\` first. Each item = one atomic action. Check an item as soon as its results are in, in the same reply as your next tool call, and check several finished items in one reply. Check with:
 \`\`\`json
 {"paperIds": ["id1"], "keyFindings": [{"finding": "X reduces Y by 30%", "stance": "supports", "studyType": "experiment"}], "confidence": "high", "gaps": []}
 \`\`\`
