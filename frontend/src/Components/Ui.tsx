@@ -6,7 +6,7 @@ export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter((part): part is string => typeof part === "string" && part.length > 0).join(" ");
 }
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "soft" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "soft" | "danger" | "link";
 type ButtonSize = "xs" | "sm" | "md";
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
@@ -15,6 +15,8 @@ const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   ghost: "text-ink-2 hover:bg-surface-2 hover:text-ink",
   soft: "bg-accent-soft text-accent-ink hover:brightness-95",
   danger: "border border-danger/30 bg-surface text-danger hover:bg-danger-soft",
+  // A text action beside plain text (the cards' 查看原文): the accent colour says it can be clicked.
+  link: "text-accent-ink underline-offset-2 hover:underline",
 };
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {
@@ -26,10 +28,12 @@ const BUTTON_SIZE: Record<ButtonSize, string> = {
 /**
  * A button's look, for controls that are not a <button> (a menu's <summary>). Always the UI font:
  * a button in a report heading would otherwise take the heading's serif, and its Chinese falls back to Songti.
+ * No display: a <button> is inline-flex; a <summary> must be a block flex, as an inline box it sits on
+ * the line of a large heading's text and drops below the buttons beside it.
  */
 export function buttonClass(variant: ButtonVariant, size: ButtonSize): string {
   return cn(
-    "inline-flex shrink-0 items-center justify-center rounded-md font-sans font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+    "shrink-0 items-center justify-center rounded-md font-sans font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
     BUTTON_VARIANT[variant],
     BUTTON_SIZE[size],
   );
@@ -61,7 +65,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled === true || loading}
-      className={cn(buttonClass(variant, size), className)}
+      className={cn("inline-flex", buttonClass(variant, size), className)}
       {...rest}
     >
       {loading ? <Loader2 size={iconSize} className="animate-spin" /> : Icon != null ? <Icon size={iconSize} /> : null}

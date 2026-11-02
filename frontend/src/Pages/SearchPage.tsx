@@ -435,9 +435,10 @@ export function SearchPage() {
             </Button>
           </>
         ) : done && !noEvidence && answerBody.length > 0 ? (
+          // Beside an answer the evidence column is narrow: the menu shows its icon, named on hover.
           <CitationExportMenu
             name={runName}
-            variant="secondary"
+            variant="icon"
             collect={() => citedPapers(buildExport().doc.references)}
           />
         ) : null

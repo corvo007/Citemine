@@ -82,7 +82,6 @@ export function EvidencePanel({
     if (!canPick) endPicking();
   }, [canPick, endPicking]);
   const picking = canPick && selection.active;
-  const hasActions = (canPick && !selection.active) || (!picking && actions != null);
   const listedPapers = useMemo(
     () => [...new Set(visible.flatMap((item) => (isCitedRecord(item) || item.paperId == null ? [] : [item.paperId])))],
     [visible],
@@ -150,34 +149,28 @@ export function EvidencePanel({
           : "border-t border-line md:border-l md:border-t-0",
       )}
     >
-      {/* What the list is and how it is filtered on the left, what to do with it on the right. A column too
-          narrow for one row keeps the title with the actions and puts the filter on its own row, above the list. */}
-      <div className="@container border-b border-line bg-surface px-3 py-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="flex items-baseline gap-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("search.evidence")}</span>
-            <span className="text-[11px] tabular-nums text-faint">{evidence.length}</span>
-          </span>
-          {evidence.length > 0 && (
-            <div className={cn(hasActions && "order-last basis-full @md:order-none @md:basis-auto")}>
-              <Segmented
-                size="xs"
-                value={filter}
-                onChange={onFilterChange}
-                options={[
-                  { value: "all", label: t("search.filterAll") },
-                  { value: "fulltext", label: t("search.filterFullText") },
-                  { value: "structured", label: t("search.filterStructured") },
-                ]}
-              />
-            </div>
-          )}
-          {hasActions && (
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-              {canPick && <SelectionToggle selection={selection} />}
-              {!picking && actions}
-            </div>
-          )}
+      {/* One row: what the list is and how it is filtered on the left, what to do with it on the right.
+          Beside an answer the column is narrow, so its actions show only their icons (named on hover). */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2">
+        <span className="flex items-baseline gap-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("search.evidence")}</span>
+          <span className="text-[11px] tabular-nums text-faint">{evidence.length}</span>
+        </span>
+        {evidence.length > 0 && (
+          <Segmented
+            size="xs"
+            value={filter}
+            onChange={onFilterChange}
+            options={[
+              { value: "all", label: t("search.filterAll") },
+              { value: "fulltext", label: t("search.filterFullText") },
+              { value: "structured", label: t("search.filterStructured") },
+            ]}
+          />
+        )}
+        <div className={cn("ml-auto flex flex-wrap items-center justify-end", main ? "gap-2" : "gap-0.5")}>
+          {canPick && <SelectionToggle selection={selection} variant={main ? "secondary" : "icon"} />}
+          {!picking && actions}
         </div>
       </div>
       {pickPapers != null && (

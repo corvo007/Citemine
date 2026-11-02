@@ -310,12 +310,18 @@ export const Markdown = memo(function Markdown({
         ),
       // Headings carry stable ids so a table of contents (DR report) can scroll to them.
       h1: ({ children }) => <h1 id={headingId(children)}>{inline(children)}</h1>,
-      h2: ({ children }) => (
-        <h2 id={headingId(children)}>
-          {inline(children)}
-          {headingAction?.(headingText(children))}
-        </h2>
-      ),
+      h2: ({ children }) => {
+        const action = headingAction?.(headingText(children));
+        if (action == null) return <h2 id={headingId(children)}>{inline(children)}</h2>;
+        // A row, so the controls centre on the heading's line: inline, they sat on its text line, lower
+        // than its letters. Their box is a flex too (no text line of its own) and never shrinks.
+        return (
+          <h2 id={headingId(children)} className="flex items-center">
+            <span className="min-w-0">{inline(children)}</span>
+            <span className="flex shrink-0">{action}</span>
+          </h2>
+        );
+      },
       h3: ({ children }) => <h3 id={headingId(children)}>{inline(children)}</h3>,
       // A ```mermaid fence becomes a rendered figure; every other code block stays a <pre>.
       pre: ({ children }) => {

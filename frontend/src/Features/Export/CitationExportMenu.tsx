@@ -35,11 +35,12 @@ export function CitationExportMenu({
   disabled?: boolean;
   /** Where the menu opens: below the button, or above it on a bar pinned to the bottom of the view. */
   placement?: "down" | "up";
-  /** Framed in a toolbar, among framed buttons; plain beside a heading or under an answer. */
-  variant?: "ghost" | "secondary";
+  /** Framed in a wide toolbar; plain beside a heading; only its icon in the narrow evidence column (named on hover). */
+  variant?: "ghost" | "secondary" | "icon";
   className?: string;
 }) {
   const { t } = useTranslation();
+  const iconOnly = variant === "icon";
   const menuRef = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -104,14 +105,21 @@ export function CitationExportMenu({
           onClick={(event) => {
             if (disabled) event.preventDefault();
           }}
+          aria-label={iconOnly ? t("export.references") : undefined}
+          title={iconOnly ? t("export.references") : undefined}
           className={cn(
-            buttonClass(variant, "xs"),
+            "flex",
+            buttonClass(iconOnly ? "ghost" : variant, "xs"),
             "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
             disabled && "cursor-not-allowed opacity-50",
           )}
         >
-          {busy ? <Loader2 size={12} className="animate-spin" /> : <BookMarked size={12} />}
-          {t("export.references")}
+          {busy ? (
+            <Loader2 size={iconOnly ? 14 : 12} className="animate-spin" />
+          ) : (
+            <BookMarked size={iconOnly ? 14 : 12} />
+          )}
+          {!iconOnly && t("export.references")}
           <ChevronDown size={12} />
         </summary>
         <div

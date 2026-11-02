@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderPlus, ListChecks } from "lucide-react";
-import { Button, ToolbarDivider, cn } from "@/Components/Ui";
+import { Button, cn } from "@/Components/Ui";
 import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
 import { AddToLibraryDialog } from "./AddToLibraryDialog";
 
@@ -63,13 +63,13 @@ export function usePaperSelection(list: string): PaperSelection {
   );
 }
 
-/** Framed in a toolbar (the papers list, the evidence column); plain beside a report heading. */
+/** Framed in a wide toolbar; plain beside a report heading; only its icon in the narrow evidence column (named on hover). */
 export function SelectionToggle({
   selection,
   variant = "secondary",
 }: {
   selection: PaperSelection;
-  variant?: "secondary" | "ghost";
+  variant?: "secondary" | "ghost" | "icon";
 }) {
   const { t } = useTranslation();
   if (selection.active) return null;
@@ -77,9 +77,21 @@ export function SelectionToggle({
   // Button itself, "hidden" loses to the Button's own inline-flex. Inline, so it can sit in a heading.
   return (
     <span className="hidden md:inline-flex">
-      <Button size="xs" variant={variant} icon={ListChecks} onClick={selection.begin}>
-        {t("zotero.select")}
-      </Button>
+      {variant === "icon" ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          aria-label={t("zotero.select")}
+          title={t("zotero.select")}
+          onClick={selection.begin}
+        >
+          <ListChecks size={14} />
+        </Button>
+      ) : (
+        <Button size="xs" variant={variant} icon={ListChecks} onClick={selection.begin}>
+          {t("zotero.select")}
+        </Button>
+      )}
     </span>
   );
 }
@@ -119,20 +131,21 @@ export function SelectionBar({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-2 py-2 text-xs",
+        "@container flex flex-wrap items-center gap-x-1 gap-y-1.5 py-2 text-xs",
         className ?? "border-b border-line bg-surface-2 px-4 sm:px-5",
       )}
     >
-      {/* The count is a statement, set apart from the controls; every control is a framed button. */}
-      <span className="font-medium tabular-nums text-ink">{t("zotero.selectedCount", { count })}</span>
-      <ToolbarDivider />
-      <Button size="xs" onClick={() => selection.pick(listed)}>
+      {/* The count is plain text, picking all or none are text links beside it, and what to do with
+          the picked papers are framed buttons. A bar too narrow for one row keeps 完成 at the top
+          right and gives those buttons a row of their own. */}
+      <span className="mr-1 font-medium tabular-nums text-ink">{t("zotero.selectedCount", { count })}</span>
+      <Button size="xs" variant="link" onClick={() => selection.pick(listed)}>
         {selectAllLabel}
       </Button>
-      <Button size="xs" disabled={count === 0} onClick={selection.clear}>
+      <Button size="xs" variant="link" disabled={count === 0} onClick={selection.clear}>
         {t("zotero.clearSelection")}
       </Button>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-2 @max-[30rem]:order-last @max-[30rem]:ml-0 @max-[30rem]:basis-full">
         <Button size="xs" icon={FolderPlus} disabled={count === 0} onClick={() => setAdding([...selection.ids])}>
           {t("papers.addToLibrary")}
         </Button>
@@ -143,11 +156,10 @@ export function SelectionBar({
           variant="secondary"
           collect={() => ({ paperIds: [...selection.ids], skipped: 0 })}
         />
-        <ToolbarDivider />
-        <Button size="xs" onClick={selection.end}>
-          {t("zotero.selectDone")}
-        </Button>
       </div>
+      <Button size="xs" className="ml-1 @max-[30rem]:ml-auto" onClick={selection.end}>
+        {t("zotero.selectDone")}
+      </Button>
       {adding != null && <AddToLibraryDialog paperIds={adding} onClose={() => setAdding(null)} onAdded={onAdded} />}
     </div>
   );
