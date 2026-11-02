@@ -649,16 +649,20 @@ export async function ingestPapers(
 
 /**
  * Tag a paper with a library. No data copy — papers are globally unique,
- * libraries are tags (junction table). Returns the original workId.
+ * libraries are tags (junction table). Returns false when the library already held it.
  */
-export function addPaperToLibrary(sourceWorkId: string, targetLibraryId: string): string {
+export function addPaperToLibrary(sourceWorkId: string, targetLibraryId: string): boolean {
   if (!/^[\w-]+$/.test(sourceWorkId)) throw new InternalError("Invalid sourceWorkId format");
   getLibrary(targetLibraryId);
   const source = db.select({ id: works.id }).from(works).where(eq(works.id, sourceWorkId)).get();
   if (source == null) throw new NotFoundError(`Source work not found: ${sourceWorkId}`);
 
-  db.insert(libraryWorks).values({ libraryId: targetLibraryId, workId: sourceWorkId }).onConflictDoNothing().run();
-  return sourceWorkId;
+  const result = db
+    .insert(libraryWorks)
+    .values({ libraryId: targetLibraryId, workId: sourceWorkId })
+    .onConflictDoNothing()
+    .run();
+  return result.changes > 0;
 }
 
 // ── Provenance gate events ────────────────────────────────────

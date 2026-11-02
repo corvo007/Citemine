@@ -411,7 +411,7 @@ papersRoute.post(
     tags: ["Papers"],
     summary: "Tag an existing paper into a library (no data copy)",
     responses: {
-      200: { description: "Paper tagged" },
+      200: { description: "Paper tagged; added is false when the library already held it" },
       404: { description: "Paper not found" },
     },
   }),
@@ -425,8 +425,8 @@ papersRoute.post(
   (c) => {
     const body = c.req.valid("json");
     const libraryId = getLibrary(body.libraryId).id;
-    addPaperToLibrary(body.paperId, libraryId);
-    return c.json({ tagged: body.paperId, libraryId });
+    const added = addPaperToLibrary(body.paperId, libraryId);
+    return c.json({ tagged: body.paperId, libraryId, added });
   },
 );
 

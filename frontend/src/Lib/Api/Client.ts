@@ -238,7 +238,7 @@ export const api = {
   getLibraryDeletionImpact: (id: string) =>
     apiFetch<LibraryDeletionImpact>(`/api/libraries/${encodeURIComponent(id)}/deletion`),
   addPaperToLibrary: (paperId: string, libraryId: string) =>
-    apiFetch<{ tagged: string; libraryId: string }>("/api/papers/add-to-library", {
+    apiFetch<{ tagged: string; libraryId: string; added: boolean }>("/api/papers/add-to-library", {
       method: "POST",
       body: JSON.stringify({ paperId, libraryId }),
     }),
