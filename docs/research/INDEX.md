@@ -83,6 +83,7 @@
 | 文档 | 内容 | 日期 |
 |------|------|------|
 | [DR 报告生成调研](./2026-03-26-dr-report-generation-research.md) | DR 报告质量优化方向 | 2026-03-26 |
+| [**工具调用标记泄漏进正文**](./2026-11-02-tool-call-markup-leak.md) | **工具调用标记不通用**：每个模型家族自有格式，DeepSeek 三代三种，闭源 API 不暴露。W-21 的 DSML 交接即 DeepSeek-V3 #1678（官方 API 省略 tools 而历史有调用时泄漏，未修）。实测官方 `deepseek-flash`：无工具步骤只命中系统提示词的缓存（60K 上下文 4.5%），照发工具 99.6%；`tool_choice: "none"` 等同省略；泄漏 27 次未复现。建议无工具步骤照发工具、结构化调用不执行，DSML 检测兜底 | 2026-11-02 |
 | [**DR 最新运行复盘、发展回溯与改进方向**](./2026-10-24-dr-semaglutide-run-review-and-next-steps.md) | 10-19/20 司美格鲁肽 DR 逐条根因：摘要照抄修订前审稿意见、显式来源义务停在 07-27 的三源、参数清洗把 CID 转成数字、openFDA 缺原研注射剂标签（DailyMed 有）、化合物表格行错配。10-24 已修 4 项（参数按 schema、来源活动台账、只读工具并发、LLM 故障等待）；建议 07-27 计划改为 Phase 4 先行，待用户决定 | 2026-10-24 |
 | [**DR 文风与人类综述对比、7 月规则清理与写作 Prompt 翻新**](./2026-10-24-dr-writing-quality-vs-human-reviews.md) | 司美格鲁肽报告与 4 篇参考综述 + 同领域 Müller 2019（Mol Metab）逐项对比：句长、引用密度接近人类，偏差在过程叙述、模板收尾、主线讲来源类型；根因是 7 月来源规则绕开 4 月写作章法。删单题门禁、规则拆层、写作 Prompt 翻新、可用性一章、Phase 4；四轮写作回放的指标 | 2026-10-24 |
 | [DR 综述质量调研综合讨论稿](./2026-07-25-dr-quality-consolidated-discussion.md) | **当前 DR 综述质量研究的唯一讨论入口，2026-07-27 首轮设计讨论已收敛**。综合五份专项报告、历史决策、实现审计、跨领域 E2E 与外部研究，保留候选框架从提出、质疑到降级的推理链。D1–D8 结论包括三个充分性维度、三轴 issue 语义、增量 regression cases、Revision 内风险核对、紧凑检索加按需精读、固定 Outline，以及不经预分类的 Core 加 Source Adapters。动态 Outline、大型人工 benchmark、代码 scope diff 和 post-revision verifier 暂缓。本文不批准实施，不改 Prompt、代码、模型配置或运行参数。 | 2026-07-27 |
