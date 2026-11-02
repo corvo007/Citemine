@@ -131,7 +131,7 @@ Claude Code CLI 无头运行，任务 1、2 用 Sonnet，任务 3 用 Haiku，`-
 - 只列证据的证据面板改为占满主内容区（用户：居中与快搜不一致）；标签文字下伸被裁（Badge 内层行高）已修。
 - 遗留数据：10-26 一个 DR 空库（`lib-64666ede4f12`）`origin` 已改为 `deep_research`。
 
-待用户决定：~~推送 origin~~（11-02 已推送）；~~真实 Zotero 复测~~（用户 11-02：已测）；~~S16、S20~~（11-01 晚已实现，见 §8）、~~R7 花费计入~~（11-01 已搁置，见 `docs/plans/shelved.md`）；~~存量回填（17 条 DR 事件去 `rawRecord`、115 篇页眉残留、旧 Markdown 转义段落）~~（用户 11-02：不做，见 `docs/plans/abandoned.md`）；246 MB 孤儿 OCR 缓存：用户 11-02 认为不入库也能复用，分析见 `docs/reports/2026-11-01-backend-performance-audit.md` 第 16 条下的 11-02 补记。
+待用户决定：~~推送 origin~~（11-02 已推送）；~~真实 Zotero 复测~~（用户 11-02：已测）；~~S16、S20~~（11-01 晚已实现，见 §8）、~~R7 花费计入~~（11-01 已搁置，见 `docs/plans/shelved.md`）；~~存量回填（17 条 DR 事件去 `rawRecord`、115 篇页眉残留、旧 Markdown 转义段落）~~（用户 11-02：不做，见 `docs/plans/abandoned.md`）；~~246 MB 孤儿 OCR 缓存~~（用户 11-02：删论文时保留 OCR 缓存，启动时清理旧版本；已实现，见 `docs/reports/2026-11-01-backend-performance-audit.md` 第 16 条下的 11-02 补记）。
 
 ## 8. 11-01 晚：收尾修复、MCP 黑盒复测与发行版
 
