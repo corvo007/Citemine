@@ -10,13 +10,14 @@ import { discardStagedPdf, STAGING_DIRS } from "@/Services/Ingestion/ContentStor
 import { findReusableFullTextByDoi } from "@/Services/Ingestion/IngestionRepository";
 import { resolveMetadataByDoi } from "@/Services/Ingestion/LocalMetadata";
 import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
+import { getSettings } from "@/Services/Settings";
+import { extensionDownloadProviderSchema } from "@/Types/Settings";
 
 export const browserRequestSchema = targetSchema.extend({
   // Accept legacy explicit imports, but reject old download-only requests.
   ingest: z.literal(true).optional(),
   /** The library the imported paper goes to; the popup sends the one the user picked. */
   libraryId: libraryTargetSchema,
-  timeoutMs: z.number().int().min(5000).max(300000).default(240000),
 });
 export type BrowserRequest = z.infer<typeof browserRequestSchema>;
 const jobs = new Map<
@@ -78,7 +79,11 @@ export function startBrowserImport(request: BrowserRequest) {
         return;
       }
       mkdirSync(STAGING_DIRS.browser, { recursive: true });
-      const receipt = await downloadUsingBrowser(request, staged, request.timeoutMs, controller.signal, true);
+      // The same per-paper limit as Deep Research and online search: the download provider's setting.
+      const provider = getSettings().onlineSearch.downloadProviders.find((p) => p.provider === "browser_extension");
+      const timeoutMs =
+        provider?.timeoutMs ?? extensionDownloadProviderSchema.parse({ provider: "browser_extension" }).timeoutMs;
+      const receipt = await downloadUsingBrowser(request, staged, timeoutMs, controller.signal, true);
       if (!receipt.fullText) job.file = staged;
       job.acquisitionFormat = receipt.fullText ? "html" : "pdf";
       job.doi = receipt.doi ?? request.doi;

@@ -41,7 +41,7 @@
 - **停滞定义**与主线程一致：同一阶段 15 s 没变化，或进入 `waiting-authenticated-link` / `visible-window-fallback`（等人）。
 - **停滞的任务不占全局 3**，但仍占它的域名名额，因为同一出版商不该被反复打；所有任务总数硬上限 6。
 - **可见窗口同一时刻只开一个**（人一次只能处理一个）。自动任务打开的文章标签页改 `active: false`，不抢焦点。
-- **超时拆两段**：排队上限（没被领取就失败，原因「连接器忙」）；运行上限 `timeoutMs`，从领取起算。**11-03 真实验证后改为：排队 180 s，运行 45 s**（DR 与在线检索用的下载 provider）；弹窗手动保存和 CLI / MCP 导入仍是 240 s，因为那时有人在登录。
+- **超时拆两段**：排队上限（没被领取就失败，原因「连接器忙」）；运行上限 `timeoutMs`，从领取起算。**11-03 真实验证后改为：排队 180 s，运行 45 s**。用户 11-03：弹窗手动保存与 CLI / MCP 导入也用同一个 45 s（原先是请求体里一个没人传的 `timeoutMs`，默认 240 s，不是设置），现在统一读 `browser_extension` 下载 provider 的 `timeoutMs`。
 - 并发数、60 s、15 s 等写成 `Bridge.ts` 里的常量，不进设置（不加开关，不过度工程）。`timeoutMs` 字段保留，含义改为运行上限。
 
 ## 3. 方案
@@ -133,7 +133,7 @@
 ### 8.3 验证后的调整（用户 11-03：代理优先、单篇 45 s、排队放宽、查 doi.wiley.com）
 
 - **代理优先**（扩展 0.4.6）：配了代理时，直接请求失败后先走代理，再不行才用发布商站点的浏览器会话（标签页 + 可见窗口）作最后手段。ScienceDirect 与代理不适用的域名保持原顺序。
-- **单篇运行期限 45 s**：`browser_extension` 的 `timeoutMs` 默认值与已存设置都改为 45000。弹窗手动保存与 CLI / MCP 导入的 240 s 不变。风险：慢的代理传输（这次 Wiley 的 PDF 取回约 29 s）在 45 s 内比较紧。
+- **单篇运行期限 45 s**：`browser_extension` 的 `timeoutMs` 默认值与已存设置都改为 45000，弹窗手动保存与 CLI / MCP 导入同样读它。风险：慢的代理传输（这次 Wiley 的 PDF 取回约 29 s）在 45 s 内比较紧。
 - **排队上限 60 s → 180 s**：同域名 1 个、每篇最长 45 s，约可让 3–4 篇同域名任务排在前面。
 - **doi.wiley.com 的失败**：根因是 doi.org 把部分期刊重定向到 `http://` 地址（`http://doi.wiley.com/…`、`http://www.bioone.org/…`），服务端对 doi.wiley.com 的 HEAD 请求被拒（403），停在 http 地址，扩展只收 HTTPS 才报「A public HTTPS article URL is required」。在 `Bridge.ts` 入队前把 http 升成 https。
 
