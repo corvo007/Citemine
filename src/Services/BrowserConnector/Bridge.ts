@@ -48,6 +48,16 @@ const connectionWaiters = new Set<() => void>();
 
 /** A task waits this long for the extension to pick it up; its run time starts from the pick-up. */
 const QUEUE_TIMEOUT_MS = 60_000;
+/**
+ * How many tasks the extension works on at once. A task counts toward MAX_ACTIVE until it stalls: its
+ * phase has not changed for STALL_MS, or it waits on a person. A stalled task makes room for the next
+ * one (as the download stall detector does), up to MAX_RUNNING in all. One publisher host never gets
+ * more than one task at a time, stalled or not, so a hung page is not retried against the same site.
+ */
+const MAX_ACTIVE = 3;
+const MAX_RUNNING = 6;
+const STALL_MS = 15_000;
+const WAITING_ON_PERSON = new Set(["waiting-authenticated-link", "visible-window-fallback"]);
 type TaskOutcome = "ok-pdf" | "ok-html" | "failed" | "timeout-queued" | "timeout-running" | "cancelled";
 type Task = {
   id: string;
@@ -70,6 +80,10 @@ type Task = {
   host: string;
   paperId: string | undefined;
   phase: string | null;
+  phaseAt: number;
+  stalledAt: number | null;
+  /** Why the last pick-up skipped this task: its host is busy, or the extension is at capacity. */
+  blockedBy: "host" | "capacity" | null;
   visibleWindow: boolean;
   tracer: Tracer | undefined;
   tid: number;
@@ -105,6 +119,8 @@ function recordTaskEnd(task: Task, error: Error | undefined, receipt: BrowserAcq
     runMs,
     leases: task.leases,
     lastPhase: task.phase,
+    stalled: task.stalledAt != null,
+    blockedBy: task.blockedBy,
     visibleWindow: task.visibleWindow,
     outcome,
   };
@@ -154,6 +170,7 @@ export function heartbeat(id?: string, lease?: string, phase?: string): boolean 
   task.leaseUntil = Date.now() + 30_000;
   if (phase != null && phase !== task.phase) {
     task.phase = phase;
+    task.phaseAt = Date.now();
     if (phase === "visible-window-fallback") task.visibleWindow = true;
     log.debug({ ...taskFields(task), phase }, "Browser acquisition phase");
     mark(task, "connector:phase", { phase });
@@ -161,7 +178,7 @@ export function heartbeat(id?: string, lease?: string, phase?: string): boolean 
   return true;
 }
 /** The extension picked the task up: the queue limit ends and the run's own clock starts. */
-function startRun(task: Task) {
+function startRun(task: Task, load: { active: number; running: number }) {
   const now = Date.now();
   task.leasedAt = now;
   task.deadline = now + task.runTimeoutMs;
@@ -170,26 +187,56 @@ function startRun(task: Task) {
     task.endReason = "timeout-running";
     task.finish(new Error("Browser download timed out; check the publisher or institutional login"));
   }, task.runTimeoutMs);
-  log.debug({ ...taskFields(task), queueMs: now - task.queuedAt }, "Browser task leased");
-  mark(task, "connector:leased", { queueMs: now - task.queuedAt });
+  const picked = { queueMs: now - task.queuedAt, blockedBy: task.blockedBy, ...load };
+  log.debug({ ...taskFields(task), ...picked }, "Browser task leased");
+  mark(task, "connector:leased", picked);
 }
 
+function isRunning(task: Task, now: number) {
+  return task.lease != null && task.leaseUntil >= now;
+}
+function isStalled(task: Task, now: number) {
+  return (task.phase != null && WAITING_ON_PERSON.has(task.phase)) || now - task.phaseAt >= STALL_MS;
+}
+
+/** The next queued task the limits allow, or null when none may start yet. */
+function takeTask() {
+  const now = Date.now();
+  const running = [...tasks.values()].filter((task) => isRunning(task, now));
+  let active = 0;
+  for (const task of running) {
+    if (!isStalled(task, now)) active++;
+    else if (task.stalledAt == null) {
+      task.stalledAt = now;
+      log.info({ ...taskFields(task), phase: task.phase, runMs: now - (task.leasedAt ?? now) }, "Browser task stalled");
+      mark(task, "connector:stalled", { phase: task.phase });
+    }
+  }
+  const full = running.length >= MAX_RUNNING || active >= MAX_ACTIVE;
+  const busyHosts = new Set(running.map((task) => task.host));
+  for (const task of tasks.values()) {
+    if (task.writing || isRunning(task, now)) continue;
+    if (full || busyHosts.has(task.host)) {
+      task.blockedBy = full ? "capacity" : "host";
+      continue;
+    }
+    task.lease = randomUUID();
+    task.leaseUntil = now + 30_000;
+    task.leases++;
+    task.phase = null;
+    task.phaseAt = now;
+    if (task.leasedAt == null) startRun(task, { active, running: running.length });
+    return { id: task.id, lease: task.lease, deadline: task.deadline, acceptHtml: task.acceptHtml, ...task.target };
+  }
+  return null;
+}
+
+/** Long-poll for the next task; gated tasks are looked at again every second until one may start. */
 export async function nextBrowserTask(signal?: AbortSignal) {
   heartbeat();
-  const take = () => {
-    for (const task of tasks.values()) {
-      if (!task.writing && (task.lease == null || task.leaseUntil < Date.now())) {
-        task.lease = randomUUID();
-        task.leaseUntil = Date.now() + 30_000;
-        task.leases++;
-        if (task.leasedAt == null) startRun(task);
-        return { id: task.id, lease: task.lease, deadline: task.deadline, acceptHtml: task.acceptHtml, ...task.target };
-      }
-    }
-    return null;
-  };
-  let task = take();
-  if (!task && signal?.aborted !== true) {
+  const until = Date.now() + 15_000;
+  let task = takeTask();
+  while (!task && signal?.aborted !== true && Date.now() < until) {
     await new Promise<void>((resolve) => {
       const done = () => {
         clearTimeout(timer);
@@ -197,12 +244,12 @@ export async function nextBrowserTask(signal?: AbortSignal) {
         signal?.removeEventListener("abort", done);
         resolve();
       };
-      const timer = setTimeout(done, 15_000);
+      const timer = setTimeout(done, Math.min(1000, until - Date.now()));
       connectionWaiters.add(done);
       signal?.addEventListener("abort", done, { once: true });
     });
     signal?.throwIfAborted();
-    task = take();
+    task = takeTask();
   }
   return task;
 }
@@ -270,6 +317,9 @@ export async function downloadUsingBrowser(
       host,
       paperId,
       phase: null,
+      phaseAt: now,
+      stalledAt: null,
+      blockedBy: null,
       visibleWindow: false,
       tracer,
       tid: tracer?.allocateTid(PID.CONNECTOR, `${host} ${paperId ?? target.doi ?? ""}`.trim()) ?? 0,

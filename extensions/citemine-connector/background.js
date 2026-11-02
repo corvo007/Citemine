@@ -1,5 +1,9 @@
 importScripts("connectorCore.js", "htmlParser.js", "publisherSession.js", "saveFeedback.js");
-let polling = false;
+// Up to this many pickup loops run at once. The server decides how many tasks it hands out (per
+// host, and in all); the extra loops only wait for a task they may take.
+const MAX_WORKERS = 6;
+let workers = 0;
+let runningTasks = 0;
 async function config() {
   return chrome.storage.local.get(["server", "token"]);
 }
@@ -388,6 +392,9 @@ async function processTask(task) {
   const started = Date.now(),
     controller = new AbortController();
   task.started = started;
+  // Beside other running tasks, the article tab opens behind the user's page instead of in front of it.
+  task.background = runningTasks > 0;
+  runningTasks++;
   const timeout = setTimeout(() => controller.abort(), Math.max(1, task.deadline - Date.now()));
   const pulse = setInterval(
     () =>
@@ -435,13 +442,12 @@ async function processTask(task) {
   } catch (error) {
     await post("/failure", { id: task.id, lease: task.lease, error: error.message || String(error) }).catch(() => {});
   } finally {
+    runningTasks--;
     clearTimeout(timeout);
     clearInterval(pulse);
   }
 }
-async function poll() {
-  if (polling || !(await config()).token) return;
-  polling = true;
+async function worker() {
   try {
     while ((await config()).token) {
       const { task } = await post("/next", {});
@@ -450,7 +456,14 @@ async function poll() {
   } catch (error) {
     await chrome.storage.local.set({ connectionError: error.message });
   } finally {
-    polling = false;
+    workers--;
+  }
+}
+async function poll() {
+  if (!(await config()).token) return;
+  while (workers < MAX_WORKERS) {
+    workers++;
+    void worker();
   }
 }
 chrome.alarms.create("citemine-connect", { periodInMinutes: 0.5 });

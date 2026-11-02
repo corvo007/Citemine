@@ -47,7 +47,7 @@ const CiteMinePublisherSession = (() => {
   }
   async function articlePage(task, signal, report) {
     await report("opening-article");
-    const tab = await chrome.tabs.create({ url: task.articleUrl, active: true });
+    const tab = await chrome.tabs.create({ url: task.articleUrl, active: task.background !== true });
     const close = () => chrome.tabs.remove(tab.id).catch(() => {});
     try {
       await report("waiting-authenticated-link");
@@ -141,7 +141,31 @@ const CiteMinePublisherSession = (() => {
       if (installed) await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ruleId] });
     }
   }
+  // One verification window at a time: a person can only answer one, and each takes the focus. A
+  // waiter that is cancelled leaves at once, yet the next one still waits for the window in front.
+  let windowTail = Promise.resolve();
   async function verifiedWindow(url, signal) {
+    const previous = windowTail;
+    let release;
+    const mine = new Promise((resolve) => { release = resolve; });
+    windowTail = Promise.all([previous, mine]);
+    let cancelWait;
+    try {
+      await Promise.race([
+        previous,
+        new Promise((_, reject) => {
+          cancelWait = () => reject(signal.reason);
+          if (signal.aborted) cancelWait();
+          else signal.addEventListener("abort", cancelWait, { once: true });
+        }),
+      ]);
+      return await openVerifiedWindow(url, signal);
+    } finally {
+      signal.removeEventListener("abort", cancelWait);
+      release();
+    }
+  }
+  async function openVerifiedWindow(url, signal) {
     CiteMineCore.validateRemoteUrl(url);
     // Register listeners and DNR before navigating the monitor, avoiding the old
     // initial-message race. The publisher then runs its normal browser flow.

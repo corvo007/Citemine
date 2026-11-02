@@ -1,6 +1,6 @@
 # CiteMine Connector (development build)
 
-Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. Version 0.4.4 keeps institutional proxy configuration in the extension popup and shares publisher rules across institutions, including self-hosted EZproxy hosts. Available article HTML is sent to the existing backend extractor before trying PDF. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
+Saves papers to a CiteMine library through the user's signed-in Edge/Chrome session. Version 0.4.5 keeps institutional proxy configuration in the extension popup and shares publisher rules across institutions, including self-hosted EZproxy hosts. Available article HTML is sent to the existing backend extractor before trying PDF. Cookies and passwords stay in the browser. Source migrated from the Windows `scripts/extension-poc`; the original snapshot is preserved outside this directory.
 
 ## Install once
 
@@ -53,7 +53,7 @@ Network attempts have an idle deadline so an unresponsive request can reach the 
 - Pairing binds a random local bearer token to the extension origin; subsequent polling and uploads require both.
 - Only loopback hosts are accepted by the bridge. Webpage origins cannot pair, queue downloads or submit PDFs.
 - PDF byte magic is checked (not only Content-Type), with a 100 MB size cap. OCR/body checks happen separately.
-- Downloads are serialized in the extension; server tasks have leases, timeouts, cancellation and atomic file replacement.
+- Up to six tasks run at once in the extension; the server decides which to hand out: at most three that are not stalled, one per publisher host, six in all (`docs/plans/2026-11-03-connector-concurrency.md`). Only one verification window is open at a time, and a task that runs beside others opens its article tab behind the current page. Server tasks have leases, timeouts that start when the extension picks the task up, cancellation and atomic file replacement.
 - ScienceDirect tasks may open temporary article/verification windows. The default acquisition allowance is 240 seconds, including up to 120 seconds for the rendered link and 60 seconds for verification. Cancellation removes owned pages and temporary rules.
 - A PDF for an already indexed DOI reuses the existing record and index, preserving its prior text. Metadata-only records still follow the body-upgrade path. The downloaded PDF is retained in content-addressed storage.
 - Jobs are in memory and do not survive daemon restart. Downloaded files do survive; expired jobs cannot upload late.
@@ -90,7 +90,7 @@ Inside the connector, original publisher access precedes configured institutiona
 
 Configured platforms: Nature, Wiley, ScienceDirect, Springer, ACS, RSC, Taylor & Francis, Science, PNAS, Cell, Oxford, Cambridge, BMJ, JAMA, NEJM, LWW, SAGE, Karger, Thieme, Frontiers, MDPI, PLOS, eLife, IEEE, IOP, AIP and APS.
 
-For original publisher URLs, the existing direct/session route runs first; failure invokes the configured institution's login URL with the original publisher URL encoded as `qurl`. An empty setting skips automatic proxy fallback. A successful direct acquisition stops before proxy routing. Explicit proxy URLs are honored without another proxy wrapper. Cancellation and identity mismatches still stop the task. The original 0.3.6 release used a fixed Kyoto host; 0.4.1 introduced configuration and 0.4.2 completes the parser/bundle migration. 0.4.3 decodes self-hosted proxy hosts and doubled hyphens, accepts a proxy port, and reads 0.4.1 saved values without replacing acquisition errors. 0.4.4 (2026-10-31): CiteMine has no current library any more, so the popup remembers the library last picked in it.
+For original publisher URLs, the existing direct/session route runs first; failure invokes the configured institution's login URL with the original publisher URL encoded as `qurl`. An empty setting skips automatic proxy fallback. A successful direct acquisition stops before proxy routing. Explicit proxy URLs are honored without another proxy wrapper. Cancellation and identity mismatches still stop the task. The original 0.3.6 release used a fixed Kyoto host; 0.4.1 introduced configuration and 0.4.2 completes the parser/bundle migration. 0.4.3 decodes self-hosted proxy hosts and doubled hyphens, accepts a proxy port, and reads 0.4.1 saved values without replacing acquisition errors. 0.4.4 (2026-10-31): CiteMine has no current library any more, so the popup remembers the library last picked in it. 0.4.5 (2026-11-03): tasks run concurrently (see above); reload the extension for it to take effect.
 
 This update changes only the fallback publisher list and version/docs. No automated tests or live acquisition reruns were performed, as requested. Previous acquisition evidence includes both original-site and explicit-proxy samples; it does not establish proxy entitlement for every listed platform/article (IOP's selected subscription sample remained inaccessible).
 
