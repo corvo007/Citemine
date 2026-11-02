@@ -17,6 +17,7 @@ import {
   type FindTarget,
 } from "@/Features/Find/Context";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
+import { SelectionBar, SelectionToggle, usePaperSelection } from "@/Features/Papers/Selection";
 import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./Components";
 import { sharedAspects } from "./Aspects";
 import type { ConceptGroups } from "./Concepts";
@@ -42,6 +43,7 @@ export function EvidencePanel({
   concepts = [],
   aspects = [],
   rationaleNotice = null,
+  pickPapers = null,
 }: {
   /** Every passage and record on the page, sorted by rank. */
   evidence: CitedEvidence[];
@@ -63,10 +65,27 @@ export function EvidencePanel({
   aspects?: string[];
   /** A list-only run whose passages carry no explanation, or not all of them, says why above the list. */
   rationaleNotice?: EvidenceRationaleNotice | null;
+  /**
+   * A finished list-only run offers picking papers to export: `list` is the run, `name` names the file.
+   * Picks belong to the cards in view, as on the papers page: another run or filter drops them, so no
+   * hidden paper is exported. Picking ends when this goes null (a rerun starts).
+   */
+  pickPapers?: { list: string; name: string } | null;
 }) {
   const { t } = useTranslation();
   const arriving = useArrivingIds(evidence);
   const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
+  const selection = usePaperSelection(pickPapers == null ? "" : JSON.stringify([pickPapers.list, filter]));
+  const canPick = pickPapers != null;
+  const endPicking = selection.end;
+  useEffect(() => {
+    if (!canPick) endPicking();
+  }, [canPick, endPicking]);
+  const picking = canPick && selection.active;
+  const listedPapers = useMemo(
+    () => [...new Set(visible.flatMap((item) => (isCitedRecord(item) || item.paperId == null ? [] : [item.paperId])))],
+    [visible],
+  );
   const firstFollowUp = visible.find((item) => item.rank > followUpFromRank)?.contextId;
   const shared = useMemo(
     () =>
@@ -146,8 +165,18 @@ export function EvidencePanel({
             ]}
           />
         )}
-        {actions}
+        {canPick && <SelectionToggle selection={selection} />}
+        {!picking && actions}
       </div>
+      {pickPapers != null && (
+        <SelectionBar
+          selection={selection}
+          listed={listedPapers}
+          selectAllLabel={t("search.selectListed")}
+          listName={pickPapers.name}
+          className="px-3"
+        />
+      )}
       {rationaleNotice != null && <RationaleNotice notice={rationaleNotice} />}
       {aspects.length > 0 && (
         <div className="flex flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-1.5 text-[11px] text-muted">
@@ -196,6 +225,9 @@ export function EvidencePanel({
                     concepts={concepts}
                     sharedAspects={shared}
                     rise={arriving.has(item.contextId)}
+                    picking={picking}
+                    checked={item.paperId != null && selection.ids.has(item.paperId)}
+                    onToggle={selection.toggle}
                   />
                 )}
               </div>
@@ -272,6 +304,9 @@ const EvidenceRow = memo(function EvidenceRow({
   concepts,
   sharedAspects,
   rise,
+  picking,
+  checked,
+  onToggle,
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
@@ -279,7 +314,12 @@ const EvidenceRow = memo(function EvidenceRow({
   concepts: ConceptGroups;
   sharedAspects: readonly string[];
   rise: boolean;
+  /** Picking papers to export: the card toggles its paper instead of opening. */
+  picking: boolean;
+  checked: boolean;
+  onToggle: (paperId: string) => void;
 }) {
+  const paperId = item.paperId;
   return (
     <EvidenceCard
       item={item}
@@ -288,6 +328,7 @@ const EvidenceRow = memo(function EvidenceRow({
       concepts={concepts}
       sharedAspects={sharedAspects}
       rise={rise}
+      pick={picking ? { checked, toggle: paperId != null ? () => onToggle(paperId) : null } : undefined}
     />
   );
 });

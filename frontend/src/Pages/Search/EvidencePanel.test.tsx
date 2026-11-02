@@ -3,12 +3,23 @@ import { MemoryRouter } from "react-router-dom";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, expect, it, vi } from "vitest";
 import type { EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
+import { api } from "@/Lib/Api/Client";
+import { saveFile } from "@/Features/Export/Download";
+import type * as Download from "@/Features/Export/Download";
 import { citedRecord } from "@/Lib/References";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 import { trialRecord } from "@/Test/Records";
 import { EvidencePanel } from "./EvidencePanel";
 
-afterEach(cleanup);
+vi.mock("@/Features/Export/Download", async (importOriginal) => ({
+  ...(await importOriginal<typeof Download>()),
+  saveFile: vi.fn(),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function evidence(count: number): EvidenceEvent[] {
   return Array.from({ length: count }, (_, i) => ({
@@ -200,4 +211,66 @@ it("lets only cards that just arrived rise in, so scrolling the virtual list nev
   page.rerender(view(items, "all"));
   await screen.findByText("Paper 5");
   expect(card("ctx-5")).not.toHaveClass("animate-rise");
+});
+
+it("picks the papers behind a finished list-only run's cards and exports only those", async () => {
+  vi.spyOn(api, "exportCitations").mockResolvedValue({ content: "", count: 0, missing: [], untitled: [] });
+  // Paper 0 and Paper 1 are two passages of one paper; Paper 4 is an online abstract never ingested.
+  const paperIds = ["p-a", "p-a", "p-b", "p-c", null];
+  const items = evidence(5).map((item, i) => ({ ...item, paperId: paperIds[i] ?? null }));
+  const onOpen = vi.fn();
+  const view = (filter: "all" | "fulltext", pickPapers: { list: string; name: string } | null) => (
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 1200, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={items}
+        followUpFromRank={5}
+        filter={filter}
+        onFilterChange={vi.fn()}
+        running={false}
+        highlighted={() => false}
+        onOpen={onOpen}
+        main
+        actions={<button type="button">导出全部</button>}
+        pickPapers={pickPapers}
+      />
+    </VirtuosoMockContext.Provider>
+  );
+  const run = { list: "q-1", name: "BPA dose" };
+  const page = render(view("all", run));
+  const card = (i: number) => document.getElementById(`evidence-ctx-${i}`);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "选择论文" }));
+  // The run's own actions give way to the bar; the abstract with no paper stays a plain card.
+  expect(screen.queryByRole("button", { name: "导出全部" })).toBeNull();
+  expect(screen.getAllByRole("checkbox")).toHaveLength(4);
+  expect(card(4)).toHaveAttribute("role", "button");
+
+  fireEvent.click(card(1) ?? document.body);
+  // Picking a passage picks its paper: the other passage of the same paper shows checked too.
+  expect(card(0)).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByText("已选 1 篇")).toBeInTheDocument();
+  fireEvent.keyDown(card(3) ?? document.body, { key: " " });
+  fireEvent.keyDown(card(3) ?? document.body, { key: " " });
+  expect(card(3)).toHaveAttribute("aria-checked", "false");
+  expect(onOpen).not.toHaveBeenCalled();
+
+  // Another filter is another list: what was picked is dropped. Select-all takes the papers it lists
+  // (full text: Paper 0, 2 and the abstract).
+  page.rerender(view("fulltext", run));
+  await waitFor(() => expect(card(3)).toBeNull());
+  expect(screen.getByText("已选 0 篇")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "全选列出的" }));
+  expect(screen.getByText("已选 2 篇")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /RIS/u }));
+  expect(vi.mocked(api.exportCitations).mock.calls.map(([body]) => body.paperIds)).toEqual([["p-a", "p-b"]]);
+  await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
+
+  // A rerun ends picking; the finished run offers it again from nothing picked.
+  page.rerender(view("all", null));
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(screen.queryByRole("button", { name: "选择论文" })).toBeNull();
+  page.rerender(view("all", run));
+  fireEvent.click(screen.getByRole("button", { name: "选择论文" }));
+  expect(screen.getByText("已选 0 篇")).toBeInTheDocument();
 });

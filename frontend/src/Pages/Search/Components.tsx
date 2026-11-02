@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, FileText, Loader2, Search } from "lucide-react";
+import { Check, Copy, ExternalLink, FileText, Loader2, Search, Square, SquareCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/Lib/I18n/Message";
 import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
@@ -132,6 +132,7 @@ export function EvidenceCard({
   concepts = [],
   sharedAspects = [],
   rise = false,
+  pick,
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
@@ -142,23 +143,36 @@ export function EvidenceCard({
   sharedAspects?: readonly string[];
   /** The card just arrived: it rises in (not each time a virtual list mounts it again). */
   rise?: boolean;
+  /**
+   * Set while picking papers to export: the card is a checkbox for its paper and clicking it toggles.
+   * `toggle` is null for an online abstract whose paper was never ingested: there is no record to export.
+   */
+  pick?: { checked: boolean; toggle: (() => void) | null };
 }) {
   const { t } = useTranslation();
   const chip = paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`);
   const { copied, error: copyError, copy } = useCopy();
   const missing = missingConcepts(`${item.docTitle ?? ""}\n${item.sourceText ?? item.summary}`, concepts);
   const unrelated = item.rationale?.relevance === "none";
+  const toggle = pick?.toggle ?? null;
+  const checked = toggle != null && pick?.checked === true;
   return (
     <article
       id={`evidence-${item.contextId}`}
-      role="button"
+      role={toggle != null ? "checkbox" : "button"}
+      aria-checked={toggle != null ? checked : undefined}
       tabIndex={0}
-      onClick={onOpen}
+      onClick={toggle ?? onOpen}
       onKeyDown={(event) => {
-        if (event.key === "Enter") onOpen();
+        if (event.key === "Enter") (toggle ?? onOpen)();
+        else if (event.key === " " && toggle != null) {
+          event.preventDefault();
+          toggle();
+        }
       }}
       className={cn(
-        "group mb-2 rounded-lg border bg-surface p-3 text-left transition-[border-color,box-shadow]",
+        "group mb-2 rounded-lg border p-3 text-left transition-[border-color,box-shadow]",
+        checked ? "bg-accent-soft/50" : "bg-surface",
         rise && "animate-rise",
         highlighted
           ? "border-accent shadow-card ring-2 ring-accent-soft"
@@ -167,6 +181,16 @@ export function EvidenceCard({
       )}
     >
       <div className="flex min-w-0 items-center gap-1.5">
+        {pick != null &&
+          (toggle == null ? (
+            <span title={t("search.pickNoPaper")} className="shrink-0">
+              <Square size={15} className="text-line-strong" aria-hidden="true" />
+            </span>
+          ) : checked ? (
+            <SquareCheck size={15} className="shrink-0 text-accent" aria-hidden="true" />
+          ) : (
+            <Square size={15} className="shrink-0 text-faint" aria-hidden="true" />
+          ))}
         <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded bg-ink px-1 font-mono text-[10px] font-semibold text-paper">
           {item.rank}
         </span>

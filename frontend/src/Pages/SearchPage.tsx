@@ -409,6 +409,7 @@ export function SearchPage() {
       concepts={concepts}
       aspects={aspects}
       rationaleNotice={rationaleNotice}
+      pickPapers={done && evidenceMain ? { list: queryId ?? "", name: runName } : null}
       focusRequest={focusRequest}
       evidence={sortedEvidence}
       followUpFromRank={lastRunRank}
