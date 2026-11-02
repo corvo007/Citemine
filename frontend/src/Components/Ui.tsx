@@ -6,7 +6,7 @@ export function cn(...parts: Array<string | false | null | undefined>): string {
   return parts.filter((part): part is string => typeof part === "string" && part.length > 0).join(" ");
 }
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "soft" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "soft" | "danger";
 type ButtonSize = "xs" | "sm" | "md";
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
@@ -22,6 +22,23 @@ const BUTTON_SIZE: Record<ButtonSize, string> = {
   sm: "h-8 gap-1.5 px-3 text-sm",
   md: "h-9 gap-2 px-3.5 text-sm",
 };
+
+/**
+ * A button's look, for controls that are not a <button> (a menu's <summary>). Always the UI font:
+ * a button in a report heading would otherwise take the heading's serif, and its Chinese falls back to Songti.
+ */
+export function buttonClass(variant: ButtonVariant, size: ButtonSize): string {
+  return cn(
+    "inline-flex shrink-0 items-center justify-center rounded-md font-sans font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+    BUTTON_VARIANT[variant],
+    BUTTON_SIZE[size],
+  );
+}
+
+/** A thin upright line between groups of controls in a toolbar. */
+export function ToolbarDivider() {
+  return <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />;
+}
 
 export function Button({
   variant = "secondary",
@@ -44,12 +61,7 @@ export function Button({
     <button
       type={type}
       disabled={disabled === true || loading}
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-md font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        BUTTON_VARIANT[variant],
-        BUTTON_SIZE[size],
-        className,
-      )}
+      className={cn(buttonClass(variant, size), className)}
       {...rest}
     >
       {loading ? <Loader2 size={iconSize} className="animate-spin" /> : Icon != null ? <Icon size={iconSize} /> : null}
@@ -72,7 +84,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex shrink-0 items-center justify-center rounded-md font-sans text-muted transition-colors hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50",
         size === "xs" ? "h-6 w-6" : "h-8 w-8",
         className,
       )}
