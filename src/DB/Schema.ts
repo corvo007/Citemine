@@ -181,10 +181,31 @@ export const queries = sqliteTable(
   (table) => [
     index("idx_queries_status").on(table.status),
     index("idx_queries_created").on(table.createdAt),
+    index("idx_queries_created_id").on(table.createdAt, table.id),
     index("idx_queries_library").on(table.libraryId),
     index("idx_queries_library_created").on(table.libraryId, table.createdAt),
+    index("idx_queries_library_created_id").on(table.libraryId, table.createdAt, table.id),
     index("idx_queries_status_library").on(table.status, table.libraryId),
   ],
+);
+
+/** Manual answer folders are independent of the libraries holding their papers. */
+export const queryGroups = sqliteTable("query_groups", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+});
+
+export const queryGroupMembers = sqliteTable(
+  "query_group_members",
+  {
+    queryId: text("query_id")
+      .primaryKey()
+      .references(() => queries.id, { onDelete: "cascade" }),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => queryGroups.id, { onDelete: "cascade" }),
+  },
+  (table) => [index("idx_query_group_members_group_query").on(table.groupId, table.queryId)],
 );
 
 export const queryFilters = sqliteTable("query_filters", {

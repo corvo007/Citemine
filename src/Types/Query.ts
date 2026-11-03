@@ -21,9 +21,13 @@ export type QueryStatus = z.infer<typeof queryStatusSchema>;
 /** GET /api/queries: one page of the run history, newest first; without parameters the latest 50. */
 export const queryListParamsSchema = z.object({
   libraryId: z.string().optional(),
+  search: z.string().trim().max(500).optional(),
+  /** Omitted: every group; "ungrouped": runs without a manual group. */
+  groupId: z.string().min(1).optional(),
   limit: z.coerce.number().int().positive().max(200).default(50),
   offset: z.coerce.number().int().nonnegative().default(0),
 });
+export type QueryListParams = z.infer<typeof queryListParamsSchema>;
 
 export const retrievalStrategySchema = z.enum(["fts", "ann", "visual"]);
 export type RetrievalStrategy = z.infer<typeof retrievalStrategySchema>;

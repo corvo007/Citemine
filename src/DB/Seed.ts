@@ -3,6 +3,7 @@ import { settings, works, libraries } from "@/DB/Schema";
 import { storedSettingsSchema } from "@/Types/Settings";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
 import { SCHEMA_STATEMENTS } from "@/DB/SchemaSql";
+import { createQueryHistoryFts } from "@/DB/QueryHistoryFts";
 import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
@@ -23,6 +24,7 @@ export async function initializeDatabase(): Promise<void> {
 
   // 2. FTS5 virtual table + sync triggers
   createFts5();
+  createQueryHistoryFts();
 
   // 3. Seed default library
   seedDefaultLibrary();

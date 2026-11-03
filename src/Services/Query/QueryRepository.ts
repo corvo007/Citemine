@@ -1,8 +1,8 @@
 import { db } from "@/DB/Client";
-import { queries, queryFilters, contexts, evidenceObjects, media, works } from "@/DB/Schema";
+import { queries, queryFilters, contexts, evidenceObjects, media, works, queryGroupMembers } from "@/DB/Schema";
 import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
-import type { QueryFilters } from "@/Types/Query";
+import type { QueryFilters, QueryListParams } from "@/Types/Query";
 import { extractionIssueSchema } from "@/Types/Retrieval";
 import {
   evidenceConceptsSchema,
@@ -13,7 +13,7 @@ import {
   type EvidenceRationale,
   type EvidenceRationaleNotice,
 } from "@/Types/EvidenceRationale";
-import { and, eq, desc, asc, getTableColumns, inArray, sql } from "drizzle-orm";
+import { and, eq, desc, asc, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
@@ -362,12 +362,24 @@ export function cleanupStaleQueries(runningTaskIds: Set<string>): number {
 }
 
 /** One page of the run history (of one library, or all), newest first. */
-export function listQueries({ libraryId, limit, offset }: { libraryId?: string; limit: number; offset: number }) {
+export function listQueries({ libraryId, limit, offset, search, groupId }: QueryListParams) {
+  const text = search?.trim() ?? "";
+  // Trigrams index literal substrings (Chinese included). One or two characters cannot form a
+  // trigram; SQLite checks those directly, still projecting/paging only the small history rows.
+  const match =
+    text.length === 0
+      ? undefined
+      : [...text].length >= 3
+        ? sql`queries.rowid IN (SELECT rowid FROM query_history_fts WHERE query_history_fts MATCH ${'"' + text.replaceAll('"', '""') + '"'})`
+        : sql`(instr(lower(coalesce(${queries.title}, '')), lower(${text})) > 0
+      OR instr(lower(${queries.question}), lower(${text})) > 0
+      OR instr(lower(coalesce(${queries.answer}, '')), lower(${text})) > 0)`;
   const q = db
     .select({
       id: queries.id,
       question: queries.question,
       title: queries.title,
+      groupId: queryGroupMembers.groupId,
       searchMode: queries.searchMode,
       libraryId: queries.libraryId,
       libraryScope: queries.libraryScope,
@@ -376,9 +388,21 @@ export function listQueries({ libraryId, limit, offset }: { libraryId?: string; 
       completedAt: queries.completedAt,
       duration: queries.duration,
     })
-    .from(queries);
+    .from(queries)
+    .leftJoin(queryGroupMembers, eq(queryGroupMembers.queryId, queries.id));
   return (
-    (libraryId != null ? q.where(eq(queries.libraryId, libraryId)) : q)
+    q
+      .where(
+        and(
+          libraryId != null ? eq(queries.libraryId, libraryId) : undefined,
+          groupId === "ungrouped"
+            ? isNull(queryGroupMembers.queryId)
+            : groupId != null
+              ? eq(queryGroupMembers.groupId, groupId)
+              : undefined,
+          match,
+        ),
+      )
       // Runs created in the same second keep one order, so pages neither repeat nor skip one.
       .orderBy(desc(queries.createdAt), desc(queries.id))
       .limit(limit)

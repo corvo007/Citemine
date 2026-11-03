@@ -5,13 +5,7 @@ import { zValidator } from "@/Lib/Validator";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { preflightRun } from "@/Services/Preflight";
 import { runNamed } from "@/Services/Query/QueryTitle";
-import {
-  clearQueryResults,
-  insertQuery,
-  listQueries,
-  getQueryWithContexts,
-  getQueryStatus,
-} from "@/Services/Query/QueryRepository";
+import { clearQueryResults, insertQuery, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
 import { deleteFollowUpsAfter, listFollowUps } from "@/Services/Query/FollowUp/FollowUpRepository";
 import {
   deepResearchExecute,
@@ -21,14 +15,8 @@ import {
 } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
-import {
-  queryBodySchema,
-  queryListParamsSchema,
-  queryStatusSchema,
-  searchModeSchema,
-  type QueryPlan,
-} from "@/Types/Query";
-import type { RecentQuery } from "@/Types/Api";
+import { queryBodySchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
+import { queryHistoryRoute } from "@/Routes/QueryHistory";
 import { respondBodySchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
 import {
@@ -50,6 +38,7 @@ import { buildQueryReplay } from "@/Services/Query/Replay";
 import { queryStreamParamsSchema } from "@/Types/QueryReplay";
 
 export const queriesRoute = new Hono();
+queriesRoute.route("/", queryHistoryRoute);
 
 /**
  * POST /api/queries — Create and execute a query, returning SSE stream.
@@ -178,30 +167,6 @@ queriesRoute.get(
 
     // Include whether the task is still running (for frontend reconnection decision)
     return c.json({ ...result, isRunning: isTaskRunning(queryId) });
-  },
-);
-
-/** GET /api/queries — One page of the run history, newest first (the latest 50 without parameters) */
-queriesRoute.get(
-  "/",
-  describeRoute({
-    tags: ["Queries"],
-    summary: "按页列出查询（含运行状态），默认最近 50 条",
-    description: "?limit=（1–200，默认 50）&offset=（默认 0）翻页；?libraryId= 只列该库的运行。",
-    responses: { 200: { description: "按 createdAt 降序排列的查询列表" } },
-  }),
-  zValidator("query", queryListParamsSchema),
-  (c) => {
-    const queries = listQueries(c.req.valid("query"));
-    // Annotate each query with whether it's still running in memory
-    const payload: RecentQuery[] = queries.map((q) => ({
-      ...q,
-      searchMode: searchModeSchema.parse(q.searchMode),
-      libraryScope: q.libraryScope === "all" ? "all" : "library",
-      status: queryStatusSchema.parse(q.status),
-      isRunning: isTaskRunning(q.id),
-    }));
-    return c.json(payload);
   },
 );
 

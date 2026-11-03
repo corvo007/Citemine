@@ -96,6 +96,8 @@ export interface RecentQuery {
   question: string;
   /** Generated from the question; null until generated, or when generating failed. */
   title: string | null;
+  /** The manual answer group; independent of the paper library. */
+  groupId: string | null;
   searchMode: SearchMode;
   /** null for a search over every library that ingested nothing (see libraryScope). */
   libraryId: string | null;

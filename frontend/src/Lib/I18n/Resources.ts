@@ -5,6 +5,7 @@ import { papersStrings } from "@/Lib/I18n/Papers";
 import { progressStrings } from "@/Lib/I18n/Progress";
 import { settingsStrings } from "@/Lib/I18n/Settings";
 import { zoteroStrings } from "@/Lib/I18n/Zotero";
+import { historyStrings } from "@/Lib/I18n/History";
 
 export const resources = {
   zh: {
@@ -14,8 +15,9 @@ export const resources = {
         deepResearch: "Deep Research",
         settings: "设置",
         papers: "论文库",
-        recent: "最近查询",
+        recent: "最近回答",
       },
+      history: historyStrings.zh,
       shell: {
         skipToContent: "跳到正文",
         demoMode: "Demo 模式",
@@ -266,8 +268,9 @@ export const resources = {
         deepResearch: "Deep Research",
         settings: "Settings",
         papers: "Papers",
-        recent: "Recent",
+        recent: "Recent answers",
       },
+      history: historyStrings.en,
       shell: {
         skipToContent: "Skip to content",
         demoMode: "Demo mode",

@@ -1,0 +1,62 @@
+import { Hono } from "hono";
+import { describeRoute } from "hono-openapi";
+import { zValidator } from "@/Lib/Validator";
+import { isTaskRunning } from "@/Lib/Pipeline/TaskRegistry";
+import { listQueries } from "@/Services/Query/QueryRepository";
+import { assignQueryGroup, changeQueryGroup, deleteQuery, listQueryGroups } from "@/Services/Query/HistoryRepository";
+import { queryListParamsSchema, queryStatusSchema, searchModeSchema } from "@/Types/Query";
+import { queryGroupActionSchema, queryGroupAssignmentSchema } from "@/Types/QueryHistory";
+import type { RecentQuery } from "@/Types/Api";
+
+export const queryHistoryRoute = new Hono();
+
+queryHistoryRoute.get("/groups", describeRoute({ tags: ["Queries"], summary: "List manual answer groups" }), (c) =>
+  c.json(listQueryGroups()),
+);
+queryHistoryRoute.post(
+  "/groups",
+  describeRoute({ tags: ["Queries"], summary: "Create, rename or delete an answer group (keeps answers and papers)" }),
+  zValidator("json", queryGroupActionSchema),
+  (c) => c.json(changeQueryGroup(c.req.valid("json"))),
+);
+queryHistoryRoute.post(
+  "/:id/group",
+  describeRoute({ tags: ["Queries"], summary: "Move an answer into a group, or leave it ungrouped (groupId: null)" }),
+  zValidator("json", queryGroupAssignmentSchema),
+  (c) => {
+    assignQueryGroup(c.req.param("id"), c.req.valid("json").groupId);
+    return c.body(null, 204);
+  },
+);
+queryHistoryRoute.post(
+  "/:id/delete",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "Delete an idle answer and its run records; keep all papers and libraries",
+  }),
+  (c) => {
+    deleteQuery(c.req.param("id"));
+    return c.body(null, 204);
+  },
+);
+queryHistoryRoute.get(
+  "/",
+  describeRoute({
+    tags: ["Queries"],
+    summary: "Search and page through answer history",
+    description:
+      "?search= literal substring of title, question or answer; ?groupId= folder ID or ungrouped; ?libraryId= paper library; ?limit=1–200 (50); ?offset=0.",
+    responses: { 200: { description: "Newest first; lightweight metadata only, never answer bodies or event logs" } },
+  }),
+  zValidator("query", queryListParamsSchema),
+  (c) => {
+    const payload: RecentQuery[] = listQueries(c.req.valid("query")).map((q) => ({
+      ...q,
+      searchMode: searchModeSchema.parse(q.searchMode),
+      libraryScope: q.libraryScope === "all" ? "all" : "library",
+      status: queryStatusSchema.parse(q.status),
+      isRunning: isTaskRunning(q.id),
+    }));
+    return c.json(payload);
+  },
+);

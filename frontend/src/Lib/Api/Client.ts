@@ -5,6 +5,7 @@ import { runRefusalMessage } from "@/Lib/RunRefusal";
 import { validationMessage } from "@/Lib/ValidationMessage";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
 import type { LibraryDeletionImpact } from "@/Types/Library";
+import { queryGroupSchema, type QueryGroupAction } from "@/Types/QueryHistory";
 import type {
   ApiErrorPayload,
   CitationExportBody,
@@ -160,8 +161,19 @@ export const api = {
       body: JSON.stringify({ action: "delete", name }),
     }),
   /** One page of the run history, newest first. */
-  listQueries: (page: { limit: number; offset?: number }) =>
-    apiFetch<RecentQuery[]>(`/api/queries?limit=${page.limit}&offset=${page.offset ?? 0}`),
+  listQueries: (page: { limit: number; offset?: number; search?: string; groupId?: string }, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset ?? 0) });
+    if (page.search != null && page.search !== "") params.set("search", page.search);
+    if (page.groupId != null && page.groupId !== "") params.set("groupId", page.groupId);
+    return apiFetch<RecentQuery[]>(`/api/queries?${params}`, { signal });
+  },
+  listQueryGroups: async (signal?: AbortSignal) =>
+    queryGroupSchema.array().parse(await apiFetch<unknown>("/api/queries/groups", { signal })),
+  changeQueryGroup: (action: QueryGroupAction) =>
+    apiFetch<unknown>("/api/queries/groups", { method: "POST", body: JSON.stringify(action) }),
+  assignQueryGroup: (id: string, groupId: string | null) =>
+    apiFetch<void>(`/api/queries/${encodeURIComponent(id)}/group`, { method: "POST", body: JSON.stringify({ groupId }) }),
+  deleteQuery: (id: string) => apiFetch<void>(`/api/queries/${encodeURIComponent(id)}/delete`, { method: "POST" }),
   getQuery: (queryId: string) =>
     apiFetch<{
       question: string;

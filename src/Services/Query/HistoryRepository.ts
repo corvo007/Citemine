@@ -1,0 +1,65 @@
+import { randomUUID } from "node:crypto";
+import { asc, eq } from "drizzle-orm";
+import { db } from "@/DB/Client";
+import { queries, queryGroups, queryGroupMembers, followUps } from "@/DB/Schema";
+import { ConflictError, NotFoundError } from "@/Lib/ApiError";
+import { isTaskRunning } from "@/Lib/Pipeline/TaskRegistry";
+import { queryGroupSchema, type QueryGroupAction } from "@/Types/QueryHistory";
+
+export function listQueryGroups() {
+  return queryGroupSchema
+    .array()
+    .parse(db.select().from(queryGroups).orderBy(asc(queryGroups.name), asc(queryGroups.id)).all());
+}
+
+export function changeQueryGroup(action: QueryGroupAction) {
+  if (action.action === "create") {
+    const group = queryGroupSchema.parse({ id: randomUUID(), name: action.name });
+    db.insert(queryGroups).values(group).run();
+    return group;
+  }
+  requireGroup(action.id);
+  if (action.action === "rename") {
+    db.update(queryGroups).set({ name: action.name }).where(eq(queryGroups.id, action.id)).run();
+    return queryGroupSchema.parse({ id: action.id, name: action.name });
+  }
+  // Cascades only to folder membership. The answers and all papers remain.
+  db.delete(queryGroups).where(eq(queryGroups.id, action.id)).run();
+  return null;
+}
+
+function requireGroup(id: string): void {
+  if (db.select({ id: queryGroups.id }).from(queryGroups).where(eq(queryGroups.id, id)).get() == null) {
+    throw new NotFoundError(`Answer group not found: ${id}`);
+  }
+}
+
+function requireQuery(id: string): void {
+  if (db.select({ id: queries.id }).from(queries).where(eq(queries.id, id)).get() == null) {
+    throw new NotFoundError(`Query not found: ${id}`);
+  }
+}
+
+export function assignQueryGroup(queryId: string, groupId: string | null): void {
+  requireQuery(queryId);
+  if (groupId == null) {
+    db.delete(queryGroupMembers).where(eq(queryGroupMembers.queryId, queryId)).run();
+    return;
+  }
+  requireGroup(groupId);
+  db.insert(queryGroupMembers)
+    .values({ queryId, groupId })
+    .onConflictDoUpdate({ target: queryGroupMembers.queryId, set: { groupId } })
+    .run();
+}
+
+/** Only the run and its child snapshots/events/turns are deleted; never its paper collection. */
+export function deleteQuery(queryId: string): void {
+  requireQuery(queryId);
+  const turns = db.select({ id: followUps.id }).from(followUps).where(eq(followUps.queryId, queryId)).all();
+  if (isTaskRunning(queryId) || turns.some((turn) => isTaskRunning(turn.id))) {
+    throw new ConflictError("Stop the running answer or follow-up before deleting this answer");
+  }
+  // All checks and deletion are synchronous: a task cannot start between them.
+  db.delete(queries).where(eq(queries.id, queryId)).run();
+}

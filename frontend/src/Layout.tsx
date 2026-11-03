@@ -15,23 +15,19 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { api } from "@/Lib/Api/Client";
-import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { useDemoMode } from "@/Lib/Demo";
 import { setLanguage } from "@/Lib/I18n";
 import { useTheme, type ThemePreference } from "@/Lib/Theme";
 import { useDrStore } from "@/Stores/DrStore";
 import { libraryNameMap } from "@/Lib/Libraries";
-import { parseServerTime } from "@/Lib/Time";
 import { useLibraryStore } from "@/Stores/LibraryStore";
-import { useQueryStore } from "@/Stores/QueryStore";
 import { useSettingsStore } from "@/Stores/SettingsStore";
-import type { RecentQuery } from "@/Lib/Api/Types";
 import { LogoMark, Wordmark } from "@/Components/Brand";
 import { IconButton, cn } from "@/Components/Ui";
 import { FindProvider } from "@/Features/Find/FindProvider";
 import { ErrorBoundary } from "@/Components/ErrorBoundary";
+import { RecentAnswers } from "@/Features/History/RecentAnswers";
 
 export interface DrawerState {
   open: boolean;
@@ -44,22 +40,12 @@ const CLOSED_DRAWER: DrawerState = { open: false, title: "", content: null };
 /** Fired by the global ⌘K shortcut; the search page focuses its composer when it hears it. */
 export const FOCUS_SEARCH_EVENT = "citemine:focus-search";
 
-/** Runs per page of the recent list; one more is asked for to tell whether older ones exist. */
-const RECENT_PAGE = 50;
-
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
-  // The newest page, read again on every refresh, and the older pages loaded below it on request.
-  const [recentQueries, setRecentQueries] = useState<RecentQuery[]>([]);
-  const [olderQueries, setOlderQueries] = useState<RecentQuery[]>([]);
-  const [newestHasMore, setNewestHasMore] = useState(false);
-  const [olderHasMore, setOlderHasMore] = useState<boolean | null>(null);
-  const [loadingOlder, setLoadingOlder] = useState(false);
   const [recentError, setRecentError] = useState<UiMessage | null>(null);
-  // Bumped by the error banner's "Retry" and by the list's own re-reads.
   const [retries, setRetries] = useState(0);
   const [online, setOnline] = useState(() => navigator.onLine);
   const { i18n, t } = useTranslation();
@@ -70,13 +56,7 @@ export function Layout() {
   const { libraries, error: libraryError, load } = useLibraryStore();
   // Libraries are tags shown on rows and recent queries; nothing in the shell is scoped to one.
   const libraryNames = useMemo(() => libraryNameMap(libraries), [libraries]);
-  // A run finishing (done, cancelled or failed) flips these; the recent list re-reads so the
-  // "running" marker clears without a route change. A new run's title arrives the same way.
-  const quickSearchDone = useQueryStore((state) => state.done);
-  const deepResearchDone = useDrStore((state) => state.done);
-  const quickSearchTitle = useQueryStore((state) => state.title);
   const deepResearchTitle = useDrStore((state) => state.title);
-
   useEffect(() => {
     void load();
     void loadSettings();
@@ -102,63 +82,19 @@ export function Layout() {
     setMobileNavOpen(false);
   }, [location.pathname]);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadRecent() {
-      try {
-        const queries = await api.listQueries({ limit: RECENT_PAGE + 1 });
-        if (!cancelled) {
-          setRecentQueries(queries.slice(0, RECENT_PAGE));
-          setNewestHasMore(queries.length > RECENT_PAGE);
-          setRecentError(null);
-          // The backend answers again, so a library list that failed while it was away loads now.
-          if (useLibraryStore.getState().error != null) void load();
-        }
-      } catch (error) {
-        if (!cancelled) setRecentError(readError(error));
-      }
-    }
-    void loadRecent();
-    return () => {
-      cancelled = true;
-    };
-  }, [location.pathname, quickSearchDone, deepResearchDone, quickSearchTitle, deepResearchTitle, retries, load]);
+  const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
 
-  // The list is read again on its own while it may be stale: while the backend does not answer
-  // (backing off to 30 s), and while it shows a run as running, which can end, or lose its backend
-  // to a restart, with no page here to say so. The banner and the marks clear without a click.
   const failing = recentError != null || libraryError != null;
-  const shownQueries = useMemo(() => {
-    const newest = new Set(recentQueries.map((query) => query.id));
-    return [...recentQueries, ...olderQueries.filter((query) => !newest.has(query.id))];
-  }, [olderQueries, recentQueries]);
-  const anyRunning = shownQueries.some((query) => query.isRunning);
   const failedAttempts = useRef(0);
   useEffect(() => {
-    if (!failing) failedAttempts.current = 0;
-    if (!failing && !anyRunning) return;
-    const delay = failing ? Math.min(2000 * 2 ** failedAttempts.current++, 30_000) : 15_000;
-    const timer = window.setTimeout(() => setRetries((count) => count + 1), delay);
+    if (!failing) { failedAttempts.current = 0; return; }
+    const timer = window.setTimeout(() => setRetries((count) => count + 1),
+      Math.min(2000 * 2 ** failedAttempts.current++, 30_000));
     return () => window.clearTimeout(timer);
-  }, [anyRunning, failing, retries]);
-
-  // The next page after the runs shown; runs started since then shift it, so a run seen twice is shown once.
-  const loadOlder = useCallback(() => {
-    setLoadingOlder(true);
-    api
-      .listQueries({ limit: RECENT_PAGE + 1, offset: shownQueries.length })
-      .then((page) => {
-        setOlderQueries((older) => {
-          const known = new Set(older.map((query) => query.id));
-          return [...older, ...page.slice(0, RECENT_PAGE).filter((query) => !known.has(query.id))];
-        });
-        setOlderHasMore(page.length > RECENT_PAGE);
-      })
-      .catch((error: unknown) => setRecentError(readError(error)))
-      .finally(() => setLoadingOlder(false));
-  }, [shownQueries.length]);
-
-  const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
+  }, [failing, retries]);
+  useEffect(() => {
+    if (retries > 0 && useLibraryStore.getState().error != null) void load();
+  }, [retries, load]);
 
   // Global keys: Esc closes the drawer; ⌘K / Ctrl+K jumps to the search composer.
   useEffect(() => {
@@ -242,71 +178,7 @@ export function Layout() {
           <ShellLink collapsed={collapsed} to="/papers" icon={BookOpen} label={t("nav.papers")} />
         </nav>
 
-        {!collapsed && (
-          <div className="flex min-h-0 flex-1 flex-col px-2 pt-3">
-            <div className="flex items-center justify-between px-2 pb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("nav.recent")}</span>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {shownQueries.length === 0 && <div className="px-2 py-2 text-xs text-faint">{t("shell.noQueries")}</div>}
-              {shownQueries.map((query) => {
-                const isDr = query.searchMode === "deep_research";
-                // A run goes by its title; hovering shows the whole of it, and only the run's own
-                // question bar opens onto the question.
-                const name = query.title ?? query.question;
-                const scope =
-                  query.libraryScope === "all" || query.libraryId == null
-                    ? t("shell.scopeAll")
-                    : (libraryNames.get(query.libraryId) ?? query.libraryId);
-                return (
-                  <NavLink
-                    key={query.id}
-                    to={isDr ? `/dr/${query.id}` : `/search/${query.id}`}
-                    title={name}
-                    className={({ isActive }) =>
-                      cn(
-                        "group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px]",
-                        isActive ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink",
-                      )
-                    }
-                  >
-                    <span className="relative shrink-0 text-muted">
-                      {isDr ? <FlaskConical size={13} /> : <Search size={13} />}
-                      {query.isRunning && (
-                        <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent animate-pulse-dot" />
-                      )}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">{name}</span>
-                    <span
-                      className="hidden max-w-[4.5rem] shrink-0 truncate rounded bg-surface-2 px-1 text-[10px] leading-4 text-faint group-hover:text-muted sm:inline"
-                      title={scope}
-                    >
-                      {scope}
-                    </span>
-                    <span
-                      className={cn(
-                        "shrink-0 text-[11px]",
-                        query.isRunning ? "font-medium text-accent-ink" : "text-faint",
-                      )}
-                    >
-                      {query.isRunning ? t("shell.running") : formatRecentTime(query.createdAt)}
-                    </span>
-                  </NavLink>
-                );
-              })}
-              {(olderHasMore ?? newestHasMore) && (
-                <button
-                  type="button"
-                  onClick={loadOlder}
-                  disabled={loadingOlder}
-                  className="w-full rounded-md px-2 py-1.5 text-left text-xs text-muted hover:bg-surface-2 hover:text-ink disabled:cursor-wait disabled:opacity-60"
-                >
-                  {t(loadingOlder ? "common.loading" : "shell.loadOlder")}
-                </button>
-              )}
-            </div>
-          </div>
-        )}
+        <RecentAnswers hidden={collapsed} retry={retries} libraryNames={libraryNames} onError={setRecentError} />
 
         <div
           className={cn("mt-auto border-t border-line px-2 py-2", collapsed ? "flex flex-col items-center gap-1" : "")}
@@ -489,17 +361,4 @@ function readBanner({
     };
   }
   return null;
-}
-
-function formatRecentTime(value: string | null): string {
-  if (value == null) return "";
-  const time = parseServerTime(value);
-  if (!Number.isFinite(time)) return "";
-  const seconds = Math.max(0, Math.floor((Date.now() - time) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
 }

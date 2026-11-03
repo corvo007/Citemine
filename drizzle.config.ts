@@ -13,5 +13,5 @@ export default {
   },
   // The FTS5 table and its shadow tables are not in Schema.ts (Seed.ts creates them); push leaves them alone.
   // Back up first: a change that rebuilds a table can fail half-way in drizzle-kit (docs/plans/2026-10-31-schema-single-source.md §5).
-  tablesFilter: ["!retrieval_views_fts*"],
+  tablesFilter: ["!retrieval_views_fts*", "!query_history_fts*"],
 } satisfies Config;

@@ -25,6 +25,7 @@ beforeEach(async () => {
   vi.spyOn(api, "listLibraries").mockRejectedValue(new ApiError(0, null));
   vi.spyOn(api, "getSettings").mockRejectedValue(new ApiError(0, null));
   vi.spyOn(api, "listQueries").mockRejectedValue(new ApiError(0, null));
+  vi.spyOn(api, "listQueryGroups").mockRejectedValue(new ApiError(0, null));
   vi.spyOn(api, "getQuery").mockRejectedValue(new ApiError(0, null));
   vi.spyOn(api, "listFollowUps").mockRejectedValue(new ApiError(0, null));
 });

@@ -1,4 +1,6 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render as renderUi, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { VirtuosoMockContext } from "react-virtuoso";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Layout } from "@/Layout";
@@ -10,7 +12,12 @@ const apiMock = vi.hoisted(() => ({
   getSettings: vi.fn(),
   listLibraries: vi.fn(),
   listQueries: vi.fn(),
+  listQueryGroups: vi.fn(),
 }));
+
+function render(node: ReactNode) {
+  return renderUi(<VirtuosoMockContext.Provider value={{ viewportHeight: 5000, itemHeight: 36 }}>{node}</VirtuosoMockContext.Provider>);
+}
 
 vi.mock("@/Lib/Api/Client", () => ({
   api: apiMock,
@@ -51,6 +58,7 @@ describe("Layout recent queries", () => {
     apiMock.getSettings.mockResolvedValue(configuredSettings());
     apiMock.listLibraries.mockResolvedValue(librariesResponse());
     apiMock.listQueries.mockResolvedValue([]);
+    apiMock.listQueryGroups.mockResolvedValue([]);
     useLibraryStore.setState({ libraries: [], loading: false, error: null });
     useSettingsStore.setState({ settings: null, loading: false, error: null });
   });
@@ -70,7 +78,7 @@ describe("Layout recent queries", () => {
       expect(apiMock.listQueries).toHaveBeenCalled();
     });
     // The newest page, and one run more to tell whether older ones exist.
-    expect(apiMock.listQueries).toHaveBeenCalledWith({ limit: 51 });
+    expect(apiMock.listQueries).toHaveBeenCalledWith({ limit: 51 }, expect.any(AbortSignal));
   });
 
   it("lists a named run by its title and an unnamed one by its question", async () => {
@@ -78,6 +86,7 @@ describe("Layout recent queries", () => {
       id,
       question,
       title,
+      groupId: null,
       searchMode: "local",
       libraryId: "lib-a",
       libraryScope: "library",
@@ -110,7 +119,7 @@ describe("Layout recent queries", () => {
   it("reads the list again on its own until the backend answers and while a run shows as running", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const run = (isRunning: boolean): RecentQuery => ({
-      id: "q-dr", question: "DR question", title: null, searchMode: "deep_research", libraryId: "lib-a",
+      id: "q-dr", question: "DR question", title: null, groupId: null, searchMode: "deep_research", libraryId: "lib-a",
       libraryScope: "all", status: isRunning ? "searching" : "cancelled", createdAt: null, completedAt: null,
       duration: null, isRunning,
     });
@@ -139,7 +148,7 @@ describe("Layout recent queries", () => {
 
   it("loads older runs below the newest page, a page at a time, until none are left", async () => {
     const run = (n: number): RecentQuery => ({
-      id: `q-${n}`, question: `Question ${n}`, title: null, searchMode: "local", libraryId: "lib-a",
+      id: `q-${n}`, question: `Question ${n}`, title: null, groupId: null, searchMode: "local", libraryId: "lib-a",
       libraryScope: "library", status: "done", createdAt: null, completedAt: null, duration: null, isRunning: false,
     });
     const runs = Array.from({ length: 120 }, (_, n) => run(n));
@@ -158,7 +167,7 @@ describe("Layout recent queries", () => {
     expect(screen.queryByText("Question 50")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "shell.loadOlder" }));
     await screen.findByText("Question 99");
-    expect(apiMock.listQueries).toHaveBeenLastCalledWith({ limit: 51, offset: 50 });
+    expect(apiMock.listQueries).toHaveBeenLastCalledWith({ limit: 51, offset: 50 }, expect.any(AbortSignal));
     fireEvent.click(screen.getByRole("button", { name: "shell.loadOlder" }));
     await screen.findByText("Question 119");
     // The last page is short: nothing older is left to load.

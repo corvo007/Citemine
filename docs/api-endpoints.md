@@ -38,7 +38,11 @@ API 端点模式：
 
 ```
 POST /api/queries              → 创建查询 + 返回 SSE 观察流（listOnly 时不生成回答，改发 evidence_concepts / evidence_aspects / evidence_rationale，说明跳过或部分失败时发 evidence_rationale_notice）；设置不全时 400 且不创建运行，details.problems 逐项列出缺的设置（`Types/Preflight.ts`：角色没有模型、角色的服务缺地址或 key、服务未配置或连不上、某类来源全部关闭），前端据此逐条说明并链接到对应设置分区（regenerate / resume / 追问同样在开始前检查）
-GET  /api/queries              → 运行历史一页，按创建时间倒序：`?limit=`（1–200，默认 50）、`?offset=`（默认 0）、`?libraryId=`；不带参数仍是最近 50 条（11-01）
+GET  /api/queries              → 回答历史一页，按创建时间和 ID 倒序：`?limit=`（1–200，默认 50）、`?offset=`（默认 0）、`?libraryId=`；`?search=` 搜标题 / 问题 / 回答正文的字面子串，`?groupId=` 手动分组 ID 或 ungrouped；只返回轻量元数据，含 groupId（11-03）
+GET  /api/queries/groups       → 手动回答分组列表
+POST /api/queries/groups       → {action: create, name} / {action: rename, id, name} / {action: delete, id}；删组保留回答和论文
+POST /api/queries/:id/group    → {groupId: 分组 ID 或 null} 移动回答 / 回到未分组
+POST /api/queries/:id/delete   → 删除回答及子记录，保留论文、PDF 和论文库；回答或追问仍在运行时 409
 GET  /api/queries/:id/stream   → 重连到运行中的查询；DR 带 `?after=<seq>` 时只回放该 seq 之后的事件，外加全部文本 / 推理 / 报告增量行（实时流里这些行不带 seq），DR 页断线后用它增量恢复（11-01）；已结束的运行在回放末尾给出结束状态：失败为 `error {message}`，取消为 `status {step: cancelled, reason}`（`reason` 是后端停止它的原因，如 `Server restarted`，用户取消为 null），两者都带 `resumable`（失败或取消且有检查点，可从页面续跑），DR 实时流的结束事件同样带它（11-01）
 GET  /api/queries/:id          → 运行的问题、模式、范围、证据与回答；不含 DR 报告的 `references`（报告参考文献在回放事件里，追问自己读，11-01）
 POST /api/queries/:id/cancel   → 显式取消
