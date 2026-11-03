@@ -93,6 +93,7 @@
 - **浏览器连接器并发**（用户 11-03）— `docs/plans/2026-11-03-connector-concurrency.md`。已实现：同一域名 1、全局 3、停滞让位、超时从领取起算、任务级日志与 tracer、扩展 0.4.5；待做：重新加载扩展后用小批量付费墙论文做真实验证；入库不再等连接器另立项。
 - **调研借鉴点落地追踪**（待做，用户 10-29）— `docs/research/2026-10-29-research-implementation-audit.md`。逐项关联「借鉴点 → 用户决定 → 实现 → 验收 → 缺口」，更新过期状态并按当前定位排优先级。
 - **前端** — `docs/research/2026-10-25-frontend-competitor-ui-review.md`、`docs/reports/2026-11-01-feature-acceptance.md`。待做：chip hover 浮卡、目录 scroll spy、章节名跨行的段落头部拆不掉（`splitContextPrefix`）。观察：展开的研究笔记惯性滑动白帧（WebKit 未测）、离开 DR 页内存不回落。首证据受 planner 3 s + 检索 5 s 限制，只能换更快的 planner 模型。
+- **回答历史界面改版**（用户 11-03）— `docs/research/2026-11-03-answer-history-chatgpt-ui.md`。Safari 实看已完成；待按截图改 ⋯ 菜单、选组对话框、分组侧栏与搜索弹层，并验收焦点和分页边界；本轮用户要求先调研，尚未改 UI。
 - **快搜「只列证据」** — `docs/plans/2026-10-31-list-only-quick-search.md`。已实现并实跑；方面标签 11-01 改版，待自用观察；基于证据的追问、冻结证据补生成回答待你决定。
 - **追问与聊天** — `docs/plans/2026-10-25-follow-up-questions.md`。快搜与 DR 追问（含数据库工具）11-01 验收通过；独立聊天页、复制粘贴矩阵待你确认。
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
