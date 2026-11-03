@@ -64,24 +64,24 @@ export function HistorySearch({ onClose, trigger }: {
     const time = query.createdAt == null ? NaN : parseServerTime(query.createdAt);
     return <button id={listId + "-" + query.id} type="button" role="option" aria-selected={active === query.id}
       onClick={() => open(query)} onMouseEnter={() => setActive(query.id)}
-      className={cn("flex h-[76px] w-full items-center gap-3 rounded-xl px-3 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2",
+      className={cn("flex h-[76px] w-full items-center gap-3 rounded-md px-3 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2",
         active === query.id && "bg-surface-2")}>
       <FileText size={18} className="shrink-0 text-muted" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] text-ink"><Match text={query.title ?? query.question} search={search} /></span>
-        <span className="mt-1 block truncate text-[12px] text-muted"><Match text={query.preview ?? query.question} search={search} /></span>
+        <span className="block truncate text-sm text-ink"><Match text={query.title ?? query.question} search={search} /></span>
+        <span className="mt-1 block truncate text-xs text-muted"><Match text={query.preview ?? query.question} search={search} /></span>
       </span>
-      <span className="shrink-0 text-[11px] text-faint">{Number.isFinite(time) ? date.format(time) : ""}</span>
+      <span className="shrink-0 text-[11px] text-muted">{Number.isFinite(time) ? date.format(time) : ""}</span>
     </button>;
   };
   return <Dialog.Root open onOpenChange={(next) => { if (!next) onClose(); }}>
     <Dialog.Portal>
-      <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/5" />
+      <Dialog.Overlay className="scrim fixed inset-0 z-40" />
       <Dialog.Content aria-describedby={undefined}
         onOpenAutoFocus={(event) => { event.preventDefault(); input.current?.focus(); }}
         onCloseAutoFocus={(event) => { event.preventDefault(); trigger.current?.focus(); }}
         onEscapeKeyDown={(event) => { if (composing.current || event.isComposing) event.preventDefault(); }}
-        className="fixed left-1/2 top-[16vh] z-50 w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-line bg-surface p-3 text-ink shadow-float outline-none">
+        className="fixed left-1/2 top-[16vh] z-50 w-[min(46rem,calc(100vw-2rem))] -translate-x-1/2 rounded-lg border border-line bg-surface p-3 font-sans text-ink shadow-float outline-none">
         <Dialog.Title className="sr-only">{t("history.search")}</Dialog.Title>
         <div className="flex h-12 items-center gap-2 px-2">
           <Search size={18} className="shrink-0 text-muted" />
@@ -104,13 +104,13 @@ export function HistorySearch({ onClose, trigger }: {
             }}
             className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint" />
           {text && <button type="button" onClick={() => { setText(""); setSearch(""); input.current?.focus(); }}
-            className="shrink-0 px-2 text-xs text-muted hover:text-ink">{t("history.clearSearch")}</button>}
+            className="shrink-0 px-2 text-xs text-accent-ink hover:underline">{t("history.clearSearch")}</button>}
           <Dialog.Close asChild><IconButton label={t("common.close")} icon={X} /></Dialog.Close>
         </div>
         <div className="px-3 pb-2 pt-3 text-xs text-muted">{t(search ? "history.searchResults" : "history.searchRecent")}</div>
         <div aria-live="polite">
           {(pending || (page.loading && page.rows.length === 0)) ? <div role="status" className="space-y-4 p-4">
-            {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-10 animate-pulse rounded-lg bg-surface-2" />)}
+            {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-10 animate-pulse rounded-md bg-surface-2" />)}
             <span className="sr-only">{t("common.loading")}</span>
           </div> : page.error != null ? <div role="alert" className="p-4 text-sm text-danger">
             {messageText(page.error)} <button type="button" onClick={() => setRetry((value) => value + 1)} className="ml-2 underline">{t("history.retry")}</button>

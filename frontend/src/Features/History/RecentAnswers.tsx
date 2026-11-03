@@ -13,7 +13,7 @@ import type { QueryGroup } from "@/Types/QueryHistory";
 import { useDrStore } from "@/Stores/DrStore";
 import { useQueryStore } from "@/Stores/QueryStore";
 import { HistoryActions, type HistoryAction } from "./HistoryActions";
-import { HistoryMenu, HISTORY_MENU_ITEM } from "./HistoryMenu";
+import { HistoryMenu, historyMenuItemClass } from "./HistoryMenu";
 import { RecentQueryRow } from "./RecentQueryRow";
 import { EMPTY_HISTORY_PAGE, useHistoryPages } from "./useHistoryPages";
 import { HistorySearch } from "./HistorySearch";
@@ -111,7 +111,7 @@ export const RecentAnswers = memo(function RecentAnswers({ hidden, retry, onErro
       <span className="text-xs font-medium text-muted">{t("history.groups")}</span>
       <button type="button" aria-label={t("history.newGroup")} title={t("history.newGroup")}
         onClick={(event) => { origin.current = event.currentTarget; chooseAction({ kind: "create" }); }}
-        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink">
+        className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink">
         <Plus size={15} />
       </button>
     </div>;
@@ -119,20 +119,20 @@ export const RecentAnswers = memo(function RecentAnswers({ hidden, retry, onErro
     if (row.kind === "answer") return <RecentQueryRow query={row.query} nested={row.nested} onAction={chooseAction} onMenuSelect={remember} />;
     if (row.kind === "group") {
       const open = expanded.has(row.group.id);
-      return <div className="group flex h-9 items-center rounded-lg px-1 hover:bg-surface-2">
+      return <div className="group flex h-9 items-center rounded-md px-1 hover:bg-surface-2">
         <button type="button" aria-expanded={open} onClick={() => toggle(row.group.id)}
           aria-label={t(open ? "history.collapseGroup" : "history.expandGroup", { name: row.group.name })}
-          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-1 text-left text-[13px] text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-accent">
+          className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-left text-[13px] text-ink-2 outline-none focus-visible:ring-2 focus-visible:ring-accent">
           {open ? <ChevronDown size={13} className="shrink-0 text-faint" /> : <ChevronRight size={13} className="shrink-0 text-faint" />}
           <Folder size={16} className="shrink-0" /><span className="truncate">{row.group.name}</span>
         </button>
         <HistoryMenu label={t("history.groupOptions", { name: row.group.name })} onSelect={remember}>
           {(choose) => <>
-            <DropdownMenu.Item className={HISTORY_MENU_ITEM} onSelect={() => choose(() => chooseAction({ kind: "rename", group: row.group }))}>
+            <DropdownMenu.Item className={historyMenuItemClass()} onSelect={() => choose(() => chooseAction({ kind: "rename", group: row.group }))}>
               <Pencil size={16} />{t("history.renameGroup")}
             </DropdownMenu.Item>
             <DropdownMenu.Separator className="my-1 h-px bg-line" />
-            <DropdownMenu.Item className={HISTORY_MENU_ITEM + " text-danger data-[highlighted]:bg-danger-soft"}
+            <DropdownMenu.Item className={historyMenuItemClass(true)}
               onSelect={() => choose(() => chooseAction({ kind: "deleteGroup", group: row.group }))}>
               <Trash2 size={16} />{t("history.deleteGroup")}
             </DropdownMenu.Item>
@@ -142,7 +142,7 @@ export const RecentAnswers = memo(function RecentAnswers({ hidden, retry, onErro
     }
     const page = pages[row.scope] ?? EMPTY_HISTORY_PAGE;
     if (row.kind === "more") return <button type="button" onClick={() => loadMore(row.scope)} disabled={page.loading || page.loadingMore}
-      className={cn("h-9 w-full rounded-lg px-3 text-left text-xs text-muted hover:bg-surface-2 disabled:opacity-50", row.scope !== "ungrouped" && "pl-9")}>
+      className={cn("h-9 w-full rounded-md px-3 text-left text-xs text-muted hover:bg-surface-2 disabled:opacity-50", row.scope !== "ungrouped" && "pl-9")}>
       {t(page.loadingMore ? "common.loading" : "history.loadGroup")}
     </button>;
     return <div role="status" className={cn("flex h-9 items-center px-3 text-xs text-faint", row.scope !== "ungrouped" && "pl-9")}>

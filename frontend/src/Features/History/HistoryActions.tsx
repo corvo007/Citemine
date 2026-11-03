@@ -49,7 +49,7 @@ export function HistoryActions({ action, groups, onClose, onChanged, onGroupCrea
     } catch (err) { setError(readError(err)); }
     finally { setBusy(false); }
   };
-  return <Dialog open title={title} className="!w-[min(26rem,calc(100vw-2rem))] !rounded-2xl"
+  return <Dialog open title={title} className="!w-[min(26rem,calc(100vw-2rem))] font-sans"
     onOpenChange={(open) => { if (!open && !busy) onClose(); }} onCloseAutoFocus={restoreFocus}
     description={deleting ? t(action.kind === "deleteGroup" ? "history.deleteGroupHint" : "history.deleteAnswerHint") : undefined}
     footer={<>
@@ -61,7 +61,7 @@ export function HistoryActions({ action, groups, onClose, onChanged, onGroupCrea
       {(action.kind === "create" || action.kind === "rename") && <label className="block text-xs text-muted">
         {t("history.groupName")}
         <input autoFocus maxLength={100} value={name} onChange={(event) => setName(event.target.value)}
-          className="mt-2 h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-accent" />
+          className="mt-2 h-10 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft" />
       </label>}
       {"query" in action && <p className="break-words text-sm text-ink-2">{action.query.title ?? action.query.question}</p>}
       {"group" in action && deleting && <p className="break-words text-sm text-ink-2">{action.group.name}</p>}

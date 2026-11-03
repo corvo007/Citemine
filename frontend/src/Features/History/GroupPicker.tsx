@@ -57,7 +57,7 @@ export function GroupPicker({ query, groups, removing, onClose, onChanged, onGro
     finally { setBusy(false); }
   };
   return <Dialog open title={t(removing ? "history.removeFromGroup" : "history.pickGroup")}
-    className="!w-[min(27rem,calc(100vw-2rem))] !rounded-2xl"
+    className="!w-[min(27rem,calc(100vw-2rem))] font-sans"
     onOpenChange={(open) => { if (!open && !busy) onClose(); }} onCloseAutoFocus={restoreFocus}
     onOpenAutoFocus={(event) => { event.preventDefault(); input.current?.focus(); }}
     footer={<>
@@ -71,7 +71,7 @@ export function GroupPicker({ query, groups, removing, onClose, onChanged, onGro
       <Search size={15} className="pointer-events-none absolute left-3 top-2.5 text-muted" />
       <input ref={input} value={filter} onChange={(event) => setFilter(event.target.value)}
         aria-label={t("history.groupSearch")} placeholder={t("history.groupSearch")}
-        className="h-9 w-full rounded-lg bg-surface-2 pl-9 pr-3 text-sm outline-none focus:ring-1 focus:ring-line-strong" />
+        className="h-9 w-full rounded-md border border-line bg-surface pl-9 pr-3 text-sm outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft" />
     </div>
     <div role="group" aria-label={t("history.group")}>
       {choices.length === 0 ? <p className="py-6 text-center text-xs text-muted">{t("history.noGroupsMatching")}</p>
@@ -79,7 +79,7 @@ export function GroupPicker({ query, groups, removing, onClose, onChanged, onGro
             style={{ height: Math.min(6, choices.length) * 42 }}
             itemContent={(_index, group) => <button type="button" disabled={busy}
               aria-pressed={selected === group.id} onClick={() => setSelected(group.id)}
-              className={cn("flex h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-surface-2",
+              className={cn("flex h-10 w-full items-center gap-3 rounded-md px-3 text-left text-sm hover:bg-surface-2",
                 selected === group.id && "bg-surface-2")}>
               <Folder size={16} className="shrink-0 text-muted" /><span className="min-w-0 flex-1 truncate">{group.name}</span>
               {selected === group.id && <Check size={16} className="shrink-0 text-ink" />}
@@ -88,10 +88,10 @@ export function GroupPicker({ query, groups, removing, onClose, onChanged, onGro
     {creating ? <form className="flex gap-2 border-t border-line pt-3" onSubmit={(event) => { event.preventDefault(); void create(); }}>
       <input autoFocus maxLength={100} value={name} onChange={(event) => setName(event.target.value)}
         aria-label={t("history.groupName")} placeholder={t("history.groupName")}
-        className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-accent" />
+        className="min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm outline-none placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft" />
       <Button loading={busy} disabled={!name.trim()} onClick={() => void create()}>{t("history.create")}</Button>
     </form> : <button type="button" disabled={busy} onClick={() => setCreating(true)}
-      className="flex h-10 w-full items-center gap-3 rounded-lg border-t border-line px-3 text-sm text-ink-2 hover:bg-surface-2">
+      className="flex h-10 w-full items-center gap-3 rounded-md border-t border-line px-3 text-sm text-ink-2 hover:bg-surface-2">
       <FolderPlus size={16} />{t("history.newGroup")}
     </button>}
     {error != null && <p role="alert" className="text-xs text-danger">{messageText(error)}</p>}
