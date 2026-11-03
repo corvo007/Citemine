@@ -408,6 +408,7 @@ export function RolesSection({
       value={roleModelId(roles, role)}
       options={modelOptions}
       optional={role === "summarizer"}
+      hint={role === "summarizer" ? t("settings.roleSummarizerHint") : undefined}
       onChange={(value) => setRole(role, value)}
     />
   );

@@ -1,6 +1,12 @@
-import { RefreshCw, Save, Trash2 } from "lucide-react";
+import { Play, RefreshCw, Save, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { DeepResearchConfig, HealthReason, HealthResult, JournalQualityConfig, RetrievalConfig } from "@/Lib/Api/Types";
+import type {
+  DeepResearchConfig,
+  HealthReason,
+  HealthResult,
+  JournalQualityConfig,
+  RetrievalConfig,
+} from "@/Lib/Api/Types";
 import { ActionButton, CheckboxField, Field, Header, NumberField, SectionBlock, SelectField } from "./Fields";
 
 const HEALTH_STATUS_KEYS: Record<HealthResult["status"], string> = {
@@ -30,7 +36,12 @@ export function RetrievalSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navRetrieval")} description={t("settings.retrievalDesc")} onSave={onSave} busy={busy} />
+      <Header
+        title={t("settings.navRetrieval")}
+        description={t("settings.retrievalDesc")}
+        onSave={onSave}
+        busy={busy}
+      />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <NumberField
           label={t("settings.ftsWeight")}
@@ -198,21 +209,15 @@ export function PresetsSection({
   const { t } = useTranslation();
   return (
     <section>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-ink">{t("settings.presetsTitle")}</h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted">{t("settings.presetsDesc")}</p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void onRefresh()}
-          disabled={busy}
-          className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <RefreshCw size={14} />
-          {t("settings.refresh")}
-        </button>
-      </div>
+      <Header
+        title={t("settings.presetsTitle")}
+        description={t("settings.presetsDesc")}
+        onSave={onRefresh}
+        busy={busy}
+        saveLabel={t("settings.refresh")}
+        icon={RefreshCw}
+        variant="secondary"
+      />
       <div className="max-w-2xl space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <SelectField
@@ -249,7 +254,7 @@ export function HealthSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navHealth")} onSave={onRun} busy={busy} saveLabel={t("settings.run")} />
+      <Header title={t("settings.navHealth")} onSave={onRun} busy={busy} saveLabel={t("settings.run")} icon={Play} />
       <div className="max-w-2xl overflow-hidden rounded-md border border-line">
         {results.length === 0 && <div className="px-4 py-3 text-sm text-faint">{t("settings.noResults")}</div>}
         {results.map((result) => (
@@ -267,9 +272,7 @@ export function HealthSection({
               {result.latencyMs != null ? `${result.latencyMs}ms` : t(HEALTH_STATUS_KEYS[result.status])}
             </span>
             {(result.reason != null || result.error != null) && (
-              <span
-                className={`max-w-xs truncate text-xs ${result.status === "error" ? "text-danger" : "text-muted"}`}
-              >
+              <span className={`max-w-xs truncate text-xs ${result.status === "error" ? "text-danger" : "text-muted"}`}>
                 {result.reason != null ? t(HEALTH_REASON_KEYS[result.reason]) : result.error}
               </span>
             )}

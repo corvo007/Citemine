@@ -1,7 +1,7 @@
-import { createContext, useContext, useEffect, useState, type InputHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useId, useState, type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, Save, Trash2, Undo2 } from "lucide-react";
-import { Button, IconButton, cn } from "@/Components/Ui";
+import { Plus, Save, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import { Button, IconButton, cn, type ButtonVariant } from "@/Components/Ui";
 
 const INPUT_CLASS =
   "mt-1 block h-9 w-full min-w-0 rounded-md border border-line bg-surface px-2.5 text-sm text-ink outline-none transition-colors placeholder:text-faint focus:border-accent focus:ring-2 focus:ring-accent-soft disabled:bg-surface-2 disabled:text-muted";
@@ -18,43 +18,49 @@ export function Header({
   onSave,
   busy,
   saveLabel,
+  icon = Save,
+  variant = "primary",
 }: {
   title: string;
   description?: string;
   onSave: () => Promise<void>;
   busy: boolean;
   saveLabel?: string;
+  icon?: LucideIcon;
+  variant?: ButtonVariant;
 }) {
   const { t } = useTranslation();
   const unsaved = useContext(UnsavedEdits);
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-lg font-semibold tracking-tight text-ink">{title}</h1>
-        {description != null && <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {unsaved != null && (
-          <>
-            <span className="text-xs font-medium text-warn">{t("settings.unsavedEdits")}</span>
-            <Button
-              icon={Undo2}
-              disabled={busy}
-              onClick={(event) => {
-                // The button leaves with the edits it discards; keyboard focus moves on to Save beside it.
-                const save = event.currentTarget.nextElementSibling;
-                unsaved.discard();
-                if (save instanceof HTMLElement) save.focus();
-              }}
-            >
-              {t("settings.discardEdits")}
+    <div className="@container mb-6">
+      <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
+        <h1 className="min-w-0 text-lg font-semibold tracking-tight text-ink">{title}</h1>
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 @xl:w-auto @xl:shrink-0">
+          {unsaved != null && (
+            <span className="whitespace-nowrap text-xs font-medium text-warn">{t("settings.unsavedEdits")}</span>
+          )}
+          <div className="flex items-center gap-2">
+            {unsaved != null && (
+              <Button
+                icon={Undo2}
+                disabled={busy}
+                onClick={(event) => {
+                  // The button leaves with the edits it discards; keyboard focus moves on to Save beside it.
+                  const save = event.currentTarget.nextElementSibling;
+                  unsaved.discard();
+                  if (save instanceof HTMLElement) save.focus();
+                }}
+              >
+                {t("settings.discardEdits")}
+              </Button>
+            )}
+            <Button variant={variant} icon={icon} loading={busy} onClick={() => void onSave()}>
+              {busy ? t("settings.processing") : (saveLabel ?? t("settings.saved"))}
             </Button>
-          </>
-        )}
-        <Button variant="primary" icon={Save} loading={busy} onClick={() => void onSave()}>
-          {busy ? t("settings.processing") : (saveLabel ?? t("settings.saved"))}
-        </Button>
+          </div>
+        </div>
       </div>
+      {description != null && <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{description}</p>}
     </div>
   );
 }
@@ -166,12 +172,14 @@ export function ProviderRow({
  */
 export function RoleSelect({
   label,
+  hint,
   value,
   options,
   optional = false,
   onChange,
 }: {
   label: string;
+  hint?: string;
   value: string;
   options: Array<{ id: string; label: string }>;
   optional?: boolean;
@@ -179,6 +187,7 @@ export function RoleSelect({
 }) {
   const { t } = useTranslation();
   const missing = !optional && value.length === 0;
+  const hintId = useId();
   // Narrow screens put the select on its own line under the role, so model names are not cut to a few letters.
   return (
     <label className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-line px-3 py-2.5 text-sm last:border-0 sm:grid-cols-[9rem_minmax(0,1fr)_4rem]">
@@ -186,6 +195,7 @@ export function RoleSelect({
       <select
         value={value}
         aria-invalid={missing}
+        aria-describedby={hint != null ? hintId : undefined}
         onChange={(event) => onChange(event.target.value)}
         className={cn(
           INPUT_CLASS,
@@ -206,6 +216,11 @@ export function RoleSelect({
       >
         {t(optional ? "settings.roleOptional" : "settings.roleRequired")}
       </span>
+      {hint != null && (
+        <span id={hintId} className="col-span-2 text-xs leading-5 text-muted sm:col-start-2">
+          {hint}
+        </span>
+      )}
     </label>
   );
 }
