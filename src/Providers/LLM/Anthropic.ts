@@ -1,4 +1,6 @@
 import AnthropicSDK from "@anthropic-ai/sdk";
+import { z } from "zod";
+import { ProviderError } from "@/Lib/ApiError";
 import type { ChatMessage, ToolCall, LlmAdapter, OnUsage } from "./Types";
 import { parseToolArgs } from "./Types";
 
@@ -49,6 +51,26 @@ function splitSystem(messages: ChatMessage[]): { system: string; nonSystem: Chat
 
 // ── Helpers ──────────────────────────────────────────────────
 
+const refusedResponseSchema = z.object({
+  stop_reason: z.literal("refusal"),
+  stop_details: z.object({ category: z.string().nullish(), explanation: z.string().nullish() }).nullish(),
+});
+
+/** A classifier can close a partial tool block before refusing. Never execute that block or retry
+ * the unchanged request as an outage. Read the raw delta: older SDKs drop stop_details on assembly. */
+function getRefusalError(response: unknown, model: string): ProviderError | undefined {
+  const parsed = refusedResponseSchema.safeParse(response);
+  if (!parsed.success) return undefined;
+  const details = parsed.data.stop_details;
+  const category = details?.category != null ? `, category=${details.category}` : "";
+  return new ProviderError(
+    `${model}: Anthropic refused the response (stop_reason=refusal${category}).`,
+    "anthropic",
+    false,
+    { stopReason: "refusal", ...details },
+  );
+}
+
 function emitStreamUsage(event: AnthropicSDK.MessageStreamEvent, onUsage: OnUsage): void {
   if (event.type !== "message_delta") return;
   const u = event.usage;
@@ -76,6 +98,7 @@ export const adapter: LlmAdapter = {
       { signal },
     );
     let stopReason = "";
+    let refusal: ProviderError | undefined;
     for await (const event of stream) {
       if (signal != null && signal.aborted) {
         const e = new Error("LLM stream aborted");
@@ -84,8 +107,10 @@ export const adapter: LlmAdapter = {
       }
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       if (event.type === "message_delta" && event.delta.stop_reason != null) stopReason = event.delta.stop_reason;
+      if (event.type === "message_delta") refusal ??= getRefusalError(event.delta, config.model);
       if (onUsage != null) emitStreamUsage(event, onUsage);
     }
+    if (refusal != null) throw refusal;
     onFinish?.(stopReason);
   },
 
@@ -103,6 +128,7 @@ export const adapter: LlmAdapter = {
       { signal },
     );
     let stopReason = "";
+    let refusal: ProviderError | undefined;
     for await (const event of stream) {
       if (signal != null && signal.aborted) {
         const e = new Error("LLM stream aborted");
@@ -111,8 +137,10 @@ export const adapter: LlmAdapter = {
       }
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
       if (event.type === "message_delta" && event.delta.stop_reason != null) stopReason = event.delta.stop_reason;
+      if (event.type === "message_delta") refusal ??= getRefusalError(event.delta, config.model);
       if (onUsage != null) emitStreamUsage(event, onUsage);
     }
+    if (refusal != null) throw refusal;
     onFinish?.(stopReason);
   },
 
@@ -136,6 +164,10 @@ export const adapter: LlmAdapter = {
       { signal },
     );
 
+    let refusal: ProviderError | undefined;
+    stream.on("streamEvent", (event) => {
+      if (event.type === "message_delta") refusal ??= getRefusalError(event.delta, config.model);
+    });
     if (onText != null) stream.on("text", (text) => onText(text));
     if (onReasoning != null) {
       stream.on("contentBlock", (block) => {
@@ -144,6 +176,8 @@ export const adapter: LlmAdapter = {
     }
 
     const resp = await stream.finalMessage();
+    const rejected = refusal ?? getRefusalError(resp, config.model);
+    if (rejected != null) throw rejected;
 
     const text = resp.content
       .filter((b): b is AnthropicSDK.TextBlock => b.type === "text")

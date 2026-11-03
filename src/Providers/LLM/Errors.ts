@@ -1,4 +1,11 @@
-import { AuthError, RateLimitError, ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
+import {
+  AuthError,
+  RateLimitError,
+  ProviderError,
+  ServiceUnavailableError,
+  TimeoutError,
+  isApiError,
+} from "@/Lib/ApiError";
 import { withErrorContext } from "@/Lib/ErrorContext";
 import type { LlmProvider } from "@/Types/Settings";
 
@@ -19,6 +26,9 @@ export function wrapLlmError(err: unknown, config: LlmProvider): Error {
 
 function classifyLlmError(err: unknown, provider: string): Error {
   if (!(err instanceof Error)) return new ProviderError(String(err), provider);
+  // Adapters already classify provider outcomes such as refusals. Reclassifying their HTTP 502
+  // as an upstream outage would lose the non-retryable flag and the original refusal details.
+  if (isApiError(err)) return err;
 
   // DOMException from AbortSignal.timeout() — retryable
   if (err.name === "TimeoutError") {
