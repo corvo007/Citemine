@@ -76,7 +76,12 @@ export function ModelDiscoveryDialog({
           type="checkbox"
           checked={pickable.length > 0 && pickable.every((model) => picked.has(model.id))}
           disabled={pickable.length === 0}
-          onChange={(event) => pick(pickable.map((model) => model.id), event.target.checked)}
+          onChange={(event) =>
+            pick(
+              pickable.map((model) => model.id),
+              event.target.checked,
+            )
+          }
           className={CHECKBOX_CLASS}
         />
         {t("settings.discoverPickShown", { count: pickable.length })}
@@ -96,8 +101,10 @@ export function ModelDiscoveryDialog({
                 onChange={(event) => pick([model.id], event.target.checked)}
                 className={CHECKBOX_CLASS}
               />
-              <span className="min-w-0 flex-1 break-all font-mono text-xs">{model.id}</span>
-              {model.name !== model.id && <span className="min-w-0 truncate text-xs text-muted">{model.name}</span>}
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="block break-all font-mono text-xs">{model.id}</span>
+                {model.name !== model.id && <span className="block break-words text-xs text-muted">{model.name}</span>}
+              </span>
               {present && <Badge tone="outline">{t("settings.discoverPresent")}</Badge>}
             </label>
           );
