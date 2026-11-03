@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { MoreHorizontal } from "lucide-react";
 
-export const HISTORY_MENU_ITEM = "flex cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-ink outline-none data-[highlighted]:bg-surface-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-40";
+export const HISTORY_MENU_ITEM = "flex cursor-default select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] outline-none data-[highlighted]:bg-surface-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-40";
 
 /** The menu portal is created only when opened, outside the virtualized scroller. */
 export function HistoryMenu({ label, children, onSelect }: {

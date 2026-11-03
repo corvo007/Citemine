@@ -49,7 +49,7 @@ export function HistoryActions({ action, groups, onClose, onChanged, onGroupCrea
     } catch (err) { setError(readError(err)); }
     finally { setBusy(false); }
   };
-  return <Dialog open title={title} className="w-[min(26rem,calc(100vw-2rem))] rounded-2xl"
+  return <Dialog open title={title} className="!w-[min(26rem,calc(100vw-2rem))] !rounded-2xl"
     onOpenChange={(open) => { if (!open && !busy) onClose(); }} onCloseAutoFocus={restoreFocus}
     description={deleting ? t(action.kind === "deleteGroup" ? "history.deleteGroupHint" : "history.deleteAnswerHint") : undefined}
     footer={<>

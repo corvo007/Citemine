@@ -57,7 +57,7 @@ export function GroupPicker({ query, groups, removing, onClose, onChanged, onGro
     finally { setBusy(false); }
   };
   return <Dialog open title={t(removing ? "history.removeFromGroup" : "history.pickGroup")}
-    className="w-[min(27rem,calc(100vw-2rem))] rounded-2xl"
+    className="!w-[min(27rem,calc(100vw-2rem))] !rounded-2xl"
     onOpenChange={(open) => { if (!open && !busy) onClose(); }} onCloseAutoFocus={restoreFocus}
     onOpenAutoFocus={(event) => { event.preventDefault(); input.current?.focus(); }}
     footer={<>
