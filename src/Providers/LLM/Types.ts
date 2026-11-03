@@ -47,6 +47,16 @@ export const tokenUsageSchema = z.object({
 });
 export type TokenUsage = z.infer<typeof tokenUsageSchema>;
 
+/** Opaque reasoning state returned by the native Responses API, replayed with tool results. */
+export const openAIReasoningItemSchema = z.object({
+  id: z.string(),
+  type: z.literal("reasoning"),
+  summary: z.array(z.object({ type: z.literal("summary_text"), text: z.string() })),
+  content: z.array(z.object({ type: z.literal("reasoning_text"), text: z.string() })).optional(),
+  encrypted_content: z.string().nullable().optional(),
+  status: z.enum(["in_progress", "completed", "incomplete"]).optional(),
+});
+
 export const llmToolResponseSchema = z.object({
   type: z.enum(["text", "tool_calls"]),
   text: z.string(),
@@ -54,6 +64,7 @@ export const llmToolResponseSchema = z.object({
   stopReason: z.string(),
   /** OpenAI-compatible thinking models may require this to be replayed after a tool call. */
   reasoningContent: z.string().optional(),
+  openAIReasoning: z.array(openAIReasoningItemSchema).optional(),
   usage: tokenUsageSchema.optional(),
 });
 export type LlmToolResponse = z.infer<typeof llmToolResponseSchema>;
@@ -69,6 +80,7 @@ export const chatMessageSchema = z.discriminatedUnion("role", [
     toolCalls: z.array(toolCallSchema).optional(),
     /** DeepSeek V4 requires the complete reasoning content in subsequent tool-call turns. */
     reasoningContent: z.string().optional(),
+    openAIReasoning: z.array(openAIReasoningItemSchema).optional(),
   }),
   z.object({ role: z.literal("tool"), toolCallId: z.string(), name: z.string(), content: z.string() }),
 ]);

@@ -16,7 +16,7 @@ import type {
  * leave the role unbound).
  */
 export function newModelEntry(name: string, model: string): LlmModelEntry {
-  return { id: `model_${crypto.randomUUID().slice(0, 8)}`, name, model, maxTokens: 4096, temperature: 0.3 };
+  return { id: `model_${crypto.randomUUID().slice(0, 8)}`, name, model };
 }
 
 /**

@@ -62,7 +62,8 @@ export const settingsStrings = {
     runRefused: "开始前的检查没有通过，补齐下面的设置后再开始：\n{{problems}}",
     refusalRoles: "{{roles}}还没有选模型（设置 → 模型角色）",
     refusalRoleService: "{{role}}所用的 LLM 服务没有填 API Host 或 API Key（设置 → LLM 服务）",
-    refusalRoleServiceDisabled: "{{role}}的模型所在的服务「{{service}}」已停用，请启用它或换一个模型（设置 → LLM 服务）",
+    refusalRoleServiceDisabled:
+      "{{role}}的模型所在的服务「{{service}}」已停用，请启用它或换一个模型（设置 → LLM 服务）",
     serviceDisabledSuffix: "（已停用）",
     refusalNoLlmService: "没有已启用的 LLM 服务（设置 → LLM 服务）",
     refusalServiceUnconfigured: "{{service}} 没有填 Base URL（设置 → {{service}}）",
@@ -133,7 +134,8 @@ export const settingsStrings = {
     presetApplied: "预设已应用",
     presetAppliedRolesMissing: "预设已应用，但这些必填角色没有可用的模型：{{roles}}。到「模型角色」里选好后再运行。",
     invalidPresetName: "预设名只能用字母、数字和 _ . -",
-    presetsDesc: "预设是已保存设置的完整快照（含 API key）。「保存当前」不含各分区还没保存的修改；「应用」会替换全部设置。",
+    presetsDesc:
+      "预设是已保存设置的完整快照（含 API key）。「保存当前」不含各分区还没保存的修改；「应用」会替换全部设置。",
     presetDeleted: "预设已删除",
     saveFailValidation: "保存失败：请为每个模型填写「模型 ID」，并为已启用的服务填写 API Host",
     enterPresetName: "请输入预设名称",
@@ -166,6 +168,9 @@ export const settingsStrings = {
     modelId: "模型 ID",
     maxTokens: "最大 Token",
     temperature: "温度",
+    generationDefaults: "最大 Token 和温度可留空，留空时使用服务端默认值。",
+    anthropicGenerationDefaults:
+      "最大 Token 和温度可留空。Anthropic 要求输出上限，留空时使用服务端公布的模型上限；温度使用服务端默认值。",
     rolePlanner: "查询规划",
     roleAnswer: "回答",
     roleSummarizer: "总结",
@@ -286,7 +291,8 @@ export const settingsStrings = {
     runRefused: "The check before starting did not pass. Set these, then start again:\n{{problems}}",
     refusalRoles: "{{roles}}: no model chosen (Settings → Model Roles)",
     refusalRoleService: "{{role}}: its LLM service has no API Host or API Key (Settings → LLM Services)",
-    refusalRoleServiceDisabled: "{{role}}: its model's service \"{{service}}\" is disabled — enable it or choose another model (Settings → LLM Services)",
+    refusalRoleServiceDisabled:
+      '{{role}}: its model\'s service "{{service}}" is disabled — enable it or choose another model (Settings → LLM Services)',
     serviceDisabledSuffix: " (disabled)",
     refusalNoLlmService: "No LLM service is enabled (Settings → LLM Services)",
     refusalServiceUnconfigured: "{{service}}: no Base URL (Settings → {{service}})",
@@ -357,9 +363,11 @@ export const settingsStrings = {
     discoverAdd: "Add {{count}} model(s)",
     presetSaved: "Preset saved",
     presetApplied: "Preset applied",
-    presetAppliedRolesMissing: "Preset applied, but these required roles have no usable model: {{roles}}. Choose one for each in Model Roles before a run.",
+    presetAppliedRolesMissing:
+      "Preset applied, but these required roles have no usable model: {{roles}}. Choose one for each in Model Roles before a run.",
     invalidPresetName: "Preset names use letters, digits, _ . and - only",
-    presetsDesc: "A preset is a full snapshot of the saved settings (API keys included). \"Save current\" leaves out edits not yet saved in the sections; \"Apply\" replaces every setting.",
+    presetsDesc:
+      'A preset is a full snapshot of the saved settings (API keys included). "Save current" leaves out edits not yet saved in the sections; "Apply" replaces every setting.',
     presetDeleted: "Preset deleted",
     saveFailValidation:
       "Save failed: fill in the Model field for every model, and the API Host for every enabled service",
@@ -393,6 +401,9 @@ export const settingsStrings = {
     modelId: "Model",
     maxTokens: "Max tokens",
     temperature: "Temperature",
+    generationDefaults: "Leave Max tokens and Temperature empty to use the service defaults.",
+    anthropicGenerationDefaults:
+      "Both fields may be left empty. Anthropic requires an output limit, so an empty Max tokens uses the model limit published by the service; Temperature uses the service default.",
     rolePlanner: "Planner",
     roleAnswer: "Answer",
     roleSummarizer: "Summarizer",

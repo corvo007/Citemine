@@ -47,10 +47,11 @@ function classifyLlmError(err: unknown, provider: string): Error {
   if (status !== undefined) {
     if (status === 401 || status === 403) return new AuthError(err.message, provider);
     if (status === 429) return new RateLimitError(err.message, provider);
-    // LLM API 400/422 are almost always transient (truncated response, model overload,
-    // input edge cases) — not true bad requests, since params are code-generated.
+    // Retrying an unsupported configured parameter cannot fix it. Other input edge cases can be transient.
     if (status === 400 || status === 422) {
-      return new ProviderError(err.message, provider, true, { originalStatus: status });
+      const code = "code" in err && typeof err.code === "string" ? err.code : "";
+      const retryable = !["unsupported_parameter", "unsupported_value"].includes(code);
+      return new ProviderError(err.message, provider, retryable, { originalStatus: status });
     }
     if (status >= 500) return new ServiceUnavailableError(err.message, provider);
     return new ProviderError(err.message, provider, status >= 500);

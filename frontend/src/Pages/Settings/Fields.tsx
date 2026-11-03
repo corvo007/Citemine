@@ -261,16 +261,20 @@ export function NumberField({
   onChange,
   step = "1",
   className = "",
+  placeholder,
+  optional,
 }: {
   label: string;
-  value: number;
-  onChange: (value: number) => void;
   step?: string;
   className?: string;
-}) {
-  // While the field is being edited its text is its own: clearing it does not store 0, and an
-  // unfinished entry ("", "-") changes nothing; leaving the field shows the stored number again.
-  const stored = Number.isFinite(value) ? String(value) : "";
+  placeholder?: string;
+} & (
+  | { optional?: false; value: number; onChange: (value: number) => void }
+  | { optional: true; value?: number; onChange: (value: number | undefined) => void }
+)) {
+  // Required numbers retain their stored value while empty; optional numbers clear to undefined.
+  // An unfinished numeric entry ("-", "1e") must never clear an optional stored value.
+  const stored = value != null && Number.isFinite(value) ? String(value) : "";
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <label className={cn("block min-w-0", className)}>
@@ -278,12 +282,14 @@ export function NumberField({
       <input
         type="number"
         step={step}
+        placeholder={placeholder}
         value={draft ?? stored}
         onFocus={() => setDraft(stored)}
         onBlur={() => setDraft(null)}
         onChange={(event) => {
           const text = event.target.value;
           setDraft(text);
+          if (optional === true && text.trim().length === 0 && !event.target.validity.badInput) onChange(undefined);
           if (text.trim().length > 0 && Number.isFinite(Number(text))) onChange(Number(text));
         }}
         className={cn(INPUT_CLASS, "font-mono")}

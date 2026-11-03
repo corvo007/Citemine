@@ -182,7 +182,15 @@ export function ProvidersSection({
             onClick={() => {
               setProviders((current) => [
                 ...current,
-                { id: "", name: t("settings.newProvider"), type: "openai", apiHost: "", apiKey: "", enabled: true, models: [] },
+                {
+                  id: "",
+                  name: t("settings.newProvider"),
+                  type: "openai",
+                  apiHost: "",
+                  apiKey: "",
+                  enabled: true,
+                  models: [],
+                },
               ]);
               setSelectedIndex(providers.length);
             }}
@@ -214,6 +222,7 @@ export function ProvidersSection({
               <Field
                 label="API Host"
                 value={selectedProvider.apiHost}
+                placeholder="https://api.openai.com/v1"
                 onChange={(value) => updateProvider({ apiHost: value })}
                 className="sm:col-span-2"
               />
@@ -302,7 +311,9 @@ export function ProvidersSection({
                       value={model.baseModel ?? ""}
                       placeholder={model.model}
                       title={t("settings.baseModelHint")}
-                      onChange={(value) => updateModel(index, { baseModel: value.trim().length > 0 ? value : undefined })}
+                      onChange={(value) =>
+                        updateModel(index, { baseModel: value.trim().length > 0 ? value : undefined })
+                      }
                     />
                     <button
                       type="button"
@@ -322,12 +333,16 @@ export function ProvidersSection({
                       <Trash2 size={15} />
                     </button>
                     <NumberField
+                      optional
                       label={t("settings.maxTokens")}
+                      placeholder={t("settings.thinkingProvider")}
                       value={model.maxTokens}
                       onChange={(value) => updateModel(index, { maxTokens: value })}
                     />
                     <NumberField
+                      optional
                       label={t("settings.temperature")}
+                      placeholder={t("settings.thinkingProvider")}
                       value={model.temperature}
                       step="0.1"
                       onChange={(value) => updateModel(index, { temperature: value })}
@@ -343,6 +358,13 @@ export function ProvidersSection({
                         })
                       }
                     />
+                    <p className="col-span-2 text-xs leading-5 text-faint sm:col-span-4">
+                      {t(
+                        selectedProvider.type === "anthropic"
+                          ? "settings.anthropicGenerationDefaults"
+                          : "settings.generationDefaults",
+                      )}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -356,7 +378,10 @@ export function ProvidersSection({
           discovered={discovery.models}
           existing={new Set(discoveryProvider.models.map((model) => model.model))}
           onAdd={(picked) => {
-            addModels(discovery.index, picked.map((model) => newModelEntry(model.name, model.id)));
+            addModels(
+              discovery.index,
+              picked.map((model) => newModelEntry(model.name, model.id)),
+            );
             setDiscovery(null);
           }}
           onClose={() => setDiscovery(null)}
@@ -531,7 +556,11 @@ export function RerankerSection({
           options={["siliconflow", "openai", "vllm"].map((value) => ({ value, label: value }))}
           onChange={(value) => setReranker({ ...reranker, provider: value as RerankerConfig["provider"] })}
         />
-        <Field label={t("settings.model")} value={reranker.model} onChange={(value) => setReranker({ ...reranker, model: value })} />
+        <Field
+          label={t("settings.model")}
+          value={reranker.model}
+          onChange={(value) => setReranker({ ...reranker, model: value })}
+        />
         <Field
           label="Base URL"
           value={reranker.baseUrl}

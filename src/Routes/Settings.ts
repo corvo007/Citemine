@@ -40,6 +40,7 @@ import {
 } from "@/Types/Settings";
 import type { HealthResult, ModelDiscoveryResponse, SettingsHealthcheckResponse, SettingsResponse } from "@/Types/Api";
 import { ProviderError } from "@/Lib/ApiError";
+import { openAIBaseUrl } from "@/Lib/OpenAIEndpoint";
 import { getZoteroStatus } from "@/Services/Zotero";
 
 export const settingsRoute = new Hono();
@@ -59,7 +60,7 @@ const modelListSchema = z.object({ data: z.array(z.unknown()) });
 const modelEntrySchema = z.object({ id: z.string(), name: z.string().optional() });
 
 async function fetchOpenAiModels(provider: LlmProviderConfig): Promise<Array<{ id: string; name: string }>> {
-  const base = provider.apiHost.replace(/\/$/, "");
+  const base = openAIBaseUrl(provider.apiHost);
   const start = Date.now();
   // An address that does not answer, or answers with something other than a model list, is the
   // service's failure (502 with the reason), not this server's.
@@ -365,7 +366,7 @@ settingsRoute.post(
         tasks.push(
           checkUrl(
             `llm:${provider.name}`,
-            `${provider.apiHost.replace(/\/$/, "")}/models`,
+            `${openAIBaseUrl(provider.apiHost)}/models`,
             provider.apiKey.length > 0 ? { Authorization: `Bearer ${provider.apiKey}` } : undefined,
           ),
         );

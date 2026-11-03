@@ -1359,7 +1359,7 @@ settings
       out(`  ${status} ${(p.name as string).padEnd(20)} ${D}${p.apiHost}${X}  ${reason}`);
       const models = p.models as Array<Record<string, unknown>>;
       for (const m of models) {
-        out(`    ${D}${m.model}  maxTokens=${m.maxTokens}  temp=${m.temperature}${X}`);
+        out(`    ${D}${m.model}  maxTokens=${m.maxTokens ?? "not set"}  temp=${m.temperature ?? "not set"}${X}`);
       }
     }
 

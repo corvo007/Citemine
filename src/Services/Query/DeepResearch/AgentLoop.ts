@@ -340,6 +340,7 @@ export async function runAgentLoop(opts: {
       content: resp.text,
       toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
       reasoningContent: resp.reasoningContent,
+      openAIReasoning: resp.openAIReasoning,
     });
     for (const call of resp.toolCalls) {
       messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: TOOL_CALL_NOT_RUN_PROMPT });
@@ -622,6 +623,7 @@ export async function runAgentLoop(opts: {
       content: resp.text,
       toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
       reasoningContent: resp.reasoningContent,
+      openAIReasoning: resp.openAIReasoning,
     });
 
     // No tool calls → agent finished with text (or monologue)

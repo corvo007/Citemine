@@ -3,6 +3,29 @@ import { z } from "zod";
 import { ProviderError } from "@/Lib/ApiError";
 import type { ChatMessage, ToolCall, LlmAdapter, OnUsage } from "./Types";
 import { parseToolArgs } from "./Types";
+import type { LlmProvider } from "@/Types/Settings";
+
+const modelTokenLimitSchema = z.object({ max_tokens: z.number().int().positive() });
+const modelTokenLimits = new Map<string, number>();
+
+/** Messages requires max_tokens. An unset choice uses the model limit published by this service. */
+async function maxTokens(client: AnthropicSDK, config: LlmProvider, signal?: AbortSignal): Promise<number> {
+  if (config.maxTokens != null) return config.maxTokens;
+  const key = JSON.stringify([config.baseUrl, config.apiKey, config.model]);
+  const cached = modelTokenLimits.get(key);
+  if (cached != null) return cached;
+  const model = await client.models.retrieve(config.model, {}, { signal });
+  const limit = modelTokenLimitSchema.safeParse(model);
+  if (!limit.success) {
+    throw new ProviderError(
+      `${config.model}: Anthropic requires max_tokens, but this service does not publish its model limit. Set Max tokens in LLM Services.`,
+      "anthropic",
+      false,
+    );
+  }
+  modelTokenLimits.set(key, limit.data.max_tokens);
+  return limit.data.max_tokens;
+}
 
 // ── Message conversion (shared) ───────────────────────────────
 
@@ -92,8 +115,8 @@ export const adapter: LlmAdapter = {
         model: config.model,
         system,
         messages: [{ role: "user", content: user }],
-        max_tokens: config.maxTokens,
-        temperature: config.temperature,
+        max_tokens: await maxTokens(client, config, signal),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
       },
       { signal },
     );
@@ -122,8 +145,8 @@ export const adapter: LlmAdapter = {
         model: config.model,
         system,
         messages: toAnthropicMessages(nonSystem),
-        max_tokens: config.maxTokens,
-        temperature: config.temperature,
+        max_tokens: await maxTokens(client, config, signal),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
       },
       { signal },
     );
@@ -151,8 +174,8 @@ export const adapter: LlmAdapter = {
     const stream = client.messages.stream(
       {
         model: config.model,
-        max_tokens: config.maxTokens,
-        temperature: config.temperature,
+        max_tokens: await maxTokens(client, config, signal),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
         system,
         messages: toAnthropicMessages(nonSystem),
         tools: tools.map((t) => ({

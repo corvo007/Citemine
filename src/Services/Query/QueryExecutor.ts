@@ -655,15 +655,16 @@ export async function executeQuery(
         // An empty stream is a failure, not an answer. With hybrid thinking on, reasoning tokens can
         // use up max_tokens before any answer text and the provider ends with finish_reason "length"
         // and no content — report that instead of marking an empty answer done.
+        const answerBudget = settings.llm.answer.maxTokens ?? "service default";
         const answerDetail =
           `finish_reason=${finishReason.length > 0 ? finishReason : "unknown"}, model=${settings.llm.answer.model}, ` +
-          `max_tokens=${settings.llm.answer.maxTokens}` +
+          `max_tokens=${answerBudget}` +
           (answerUsage != null ? `, output_tokens=${answerUsage.outputTokens}` : "");
         if (fullAnswer.trim().length === 0) {
           log.warn({ module: "QueryExecutor" }, `Answer model returned no text (${answerDetail})`);
           throw new ProviderError(
             finishReason === "length"
-              ? `Answer model returned no text: its max_tokens budget (${settings.llm.answer.maxTokens}) was used up before any answer — turn thinking off for this model or raise its max tokens (${answerDetail})`
+              ? `Answer model returned no text: its output token budget (${answerBudget}) was used up before any answer — reduce reasoning or increase Max tokens (${answerDetail})`
               : `Answer model returned no text (${answerDetail})`,
             settings.llm.answer.provider,
             false,

@@ -19,8 +19,9 @@ export const llmModelEntrySchema = z.object({
   model: z.string().min(1),
   /** Actual underlying model for capability lookup (e.g. "gemini-2.5-pro-preview"). If omitted, model is used. */
   baseModel: z.string().min(1).optional(),
-  maxTokens: z.number().int().positive().default(4096),
-  temperature: z.number().min(0).max(2).default(0.3),
+  /** Omitted generation parameters are left to the service. */
+  maxTokens: z.number().int().positive().optional(),
+  temperature: z.number().min(0).max(2).optional(),
   /**
    * Hybrid-thinking switch for OpenAI-compatible endpoints: "enabled" / "disabled" send `thinking: { type }`,
    * "provider" sends nothing (the model's own default). Not yet chosen (absent) follows the role default —
@@ -54,8 +55,8 @@ export const llmProviderSchema = z.object({
   model: z.string().min(1),
   /** Actual model name for capability lookup. Falls back to model if not set. */
   baseModel: z.string().min(1).optional(),
-  maxTokens: z.number().int().positive().default(4096),
-  temperature: z.number().min(0).max(2).default(0.3),
+  maxTokens: z.number().int().positive().optional(),
+  temperature: z.number().min(0).max(2).optional(),
   /** The model entry's choice ("provider" = send nothing); wins over `thinkingDefault`. */
   thinking: z.enum(["enabled", "disabled", "provider"]).optional(),
   /** Role default used while the entry has no choice: quick-search roles "disabled", Deep Research roles "enabled". */
@@ -468,8 +469,6 @@ const PLACEHOLDER_LLM: LlmProvider = {
   baseUrl: "",
   apiKey: "",
   model: "unconfigured",
-  maxTokens: 4096,
-  temperature: 0.3,
 };
 
 /**

@@ -2,6 +2,8 @@ import OpenAISDK from "openai";
 import type { ChatMessage, ToolCall, TokenUsage, LlmAdapter } from "./Types";
 import type { LlmProvider } from "@/Types/Settings";
 import { z } from "zod";
+import { isOpenAIEndpoint, openAIBaseUrl, usesOpenAIResponses } from "@/Lib/OpenAIEndpoint";
+import { adapter as responses } from "./OpenAIResponses";
 
 /** Vendor extensions (DeepSeek/OpenRouter) carry reasoning text outside the OpenAI delta type. */
 const reasoningDeltaSchema = z
@@ -53,6 +55,7 @@ function parseUsage(raw: Record<string, unknown>, promptTokens: number, completi
  * evidence prompt can spend the whole budget before any answer text (deepseek-flash, 2026-10-25).
  */
 export function thinkingParam(config: LlmProvider): { thinking?: { type: "enabled" | "disabled" } } {
+  if (isOpenAIEndpoint(config.baseUrl)) return {};
   const mode = config.thinking ?? config.thinkingDefault;
   if (mode == null || mode === "provider") return {};
   return { thinking: { type: mode } };
@@ -62,7 +65,11 @@ export function thinkingParam(config: LlmProvider): { thinking?: { type: "enable
 
 export const adapter: LlmAdapter = {
   async *stream(system, user, config, signal, onUsage, onFinish) {
-    const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
+    if (usesOpenAIResponses(config.baseUrl, config.model)) {
+      yield* responses.stream(system, user, config, signal, onUsage, onFinish);
+      return;
+    }
+    const client = new OpenAISDK({ baseURL: openAIBaseUrl(config.baseUrl), apiKey: config.apiKey });
     const stream = await client.chat.completions.create(
       {
         model: config.model,
@@ -70,8 +77,8 @@ export const adapter: LlmAdapter = {
           { role: "system", content: system },
           { role: "user", content: user },
         ],
-        max_tokens: config.maxTokens,
-        temperature: config.temperature,
+        ...(config.maxTokens != null ? { max_tokens: config.maxTokens } : {}),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
         ...thinkingParam(config),
         stream: true,
         ...(onUsage != null ? { stream_options: { include_usage: true } } : {}),
@@ -103,13 +110,17 @@ export const adapter: LlmAdapter = {
   },
 
   async *streamHistory(messages, config, signal, onUsage, onFinish) {
-    const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
+    if (usesOpenAIResponses(config.baseUrl, config.model)) {
+      yield* responses.streamHistory(messages, config, signal, onUsage, onFinish);
+      return;
+    }
+    const client = new OpenAISDK({ baseURL: openAIBaseUrl(config.baseUrl), apiKey: config.apiKey });
     const stream = await client.chat.completions.create(
       {
         model: config.model,
         messages: toOpenAIMessages(messages),
-        max_tokens: config.maxTokens,
-        temperature: config.temperature,
+        ...(config.maxTokens != null ? { max_tokens: config.maxTokens } : {}),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
         ...thinkingParam(config),
         stream: true,
         ...(onUsage != null ? { stream_options: { include_usage: true } } : {}),
@@ -141,12 +152,15 @@ export const adapter: LlmAdapter = {
   },
 
   async chatWithTools(messages, tools, config, signal, onText, onReasoning) {
-    const client = new OpenAISDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
+    if (usesOpenAIResponses(config.baseUrl, config.model)) {
+      return responses.chatWithTools(messages, tools, config, signal, onText, onReasoning);
+    }
+    const client = new OpenAISDK({ baseURL: openAIBaseUrl(config.baseUrl), apiKey: config.apiKey });
     const stream = await client.chat.completions.create(
       {
         model: config.model,
-        max_tokens: config.maxTokens,
-        temperature: config.temperature,
+        ...(config.maxTokens != null ? { max_tokens: config.maxTokens } : {}),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
         ...thinkingParam(config),
         stream: true,
         stream_options: { include_usage: true },

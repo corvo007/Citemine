@@ -56,8 +56,8 @@ export const adapter: LlmAdapter = {
       contents: user,
       config: {
         systemInstruction: system,
-        maxOutputTokens: config.maxTokens,
-        temperature: config.temperature,
+        ...(config.maxTokens != null ? { maxOutputTokens: config.maxTokens } : {}),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
         abortSignal: signal,
       },
     });
@@ -88,8 +88,8 @@ export const adapter: LlmAdapter = {
       contents: toGeminiContents(nonSystem),
       config: {
         systemInstruction: system,
-        maxOutputTokens: config.maxTokens,
-        temperature: config.temperature,
+        ...(config.maxTokens != null ? { maxOutputTokens: config.maxTokens } : {}),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
         abortSignal: signal,
       },
     });
@@ -129,8 +129,8 @@ export const adapter: LlmAdapter = {
       contents: toGeminiContents(nonSystem),
       config: {
         systemInstruction: system,
-        maxOutputTokens: config.maxTokens,
-        temperature: config.temperature,
+        ...(config.maxTokens != null ? { maxOutputTokens: config.maxTokens } : {}),
+        ...(config.temperature != null ? { temperature: config.temperature } : {}),
         tools: [
           {
             functionDeclarations: tools.map((t) => ({
