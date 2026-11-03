@@ -92,6 +92,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 模型测试与发现（11-03） | **已修复并部署本机**。选择模型按当前草稿参数真实生成，展示回答与耗时；三种原生协议发现、分页与陈旧结果隔离。11 项前端测试、类型 / lint / 构建、HTTP 协议与异常、真实 OpenAI / Anthropic 页面和 API、弱模型 MCP 黑盒通过；Gemini 中转实际报账号迁移，协议用本地服务验证 | [实现与验证](2026-11-03-model-test-and-discovery.md) |
 | OpenAI 原生接口与可选生成参数（11-03） | **已修复并部署本机**。官方根地址补 /v1，GPT-5+ / o 系列接 Responses，普通回答 / 历史 / 工具均实测；最大 Token 与温度可不配置。Anthropic 上限改读本地 OpenRouter 模型表，24 小时后台刷新，生成不查模型接口。相关前端测试、类型 / lint / 构建、生产快搜与重启持久化通过；未重制安装包 | [实现与验证](2026-11-03-openai-native-api-and-optional-generation.md) |
 | Docker 分发与运行设置（10-27） | **已完成本轮验证**。Linux amd64 / CPU 镜像、Compose、数据卷、路径、空闲超时与配置保留；Colima + Rosetta 构建、PDF 原生提取、页面 / API smoke 通过 | [Docker 与配置](2026-10-27-docker-distribution-and-runtime-settings.md) |
 | Electron 桌面壳（10-28） | **已实现并完成 macOS arm64 检查**。只读 DMG、进程和窗口验证；Windows / Linux 首装与自动更新仍在进行中 | [验证报告](../reports/2026-10-28-electron-shell-validation.md)、[桌面路线](2026-10-26-desktop-app-and-hosted-frontend.md) |

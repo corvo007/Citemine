@@ -32,13 +32,7 @@ import type {
   SettingsResponse,
   StoredSettings,
 } from "@/Lib/Api/Types";
-import {
-  EmbeddingSection,
-  ProvidersSection,
-  type ProviderTestResult,
-  RerankerSection,
-  RolesSection,
-} from "./Settings/SectionsModels";
+import { EmbeddingSection, ProvidersSection, RerankerSection, RolesSection } from "./Settings/SectionsModels";
 import { IngestionSection, SearchSection } from "./Settings/SectionsSources";
 import { keepOfferedModels } from "./Settings/Factories";
 import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./Settings/SectionsMisc";
@@ -83,7 +77,6 @@ export function SettingsPage() {
   const [keepCredentials, setKeepCredentials] = useState(true);
   const [message, setMessage] = useState<UiMessage | null>(null);
   const [healthResults, setHealthResults] = useState<HealthResult[]>([]);
-  const [providerTest, setProviderTest] = useState<{ index: number; result: ProviderTestResult } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -223,28 +216,6 @@ export function SettingsPage() {
     } catch (err) {
       setMessage(readError(err));
       return null;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Probe the provider with the form's current values: the same /models call Discover uses,
-  // but reported as reachability + latency instead of being offered as models to add.
-  const testProvider = async (provider: LlmProviderConfig, index: number) => {
-    setBusy(true);
-    setProviderTest(null);
-    const start = performance.now();
-    try {
-      const result = await api.discoverModels(provider);
-      setProviderTest({
-        index,
-        result: { status: "ok", latencyMs: Math.round(performance.now() - start), modelCount: result.models.length },
-      });
-    } catch (err) {
-      setProviderTest({
-        index,
-        result: { status: "error", message: readError(err) },
-      });
     } finally {
       setBusy(false);
     }
@@ -405,7 +376,10 @@ export function SettingsPage() {
                     <Icon size={15} />
                     <span className="whitespace-nowrap">{t(SECTION_LABEL_KEYS[key])}</span>
                     {unsaved.includes(key) && (
-                      <span title={t("settings.unsavedEdits")} className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn lg:ml-auto">
+                      <span
+                        title={t("settings.unsavedEdits")}
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-warn lg:ml-auto"
+                      >
                         <span className="sr-only">{t("settings.unsavedMark")}</span>
                       </span>
                     )}
@@ -427,7 +401,9 @@ export function SettingsPage() {
               {messageText(message)}
             </div>
           )}
-          <UnsavedEdits.Provider value={unsaved.includes(active) ? { discard: () => takeSaved(active, settings) } : null}>
+          <UnsavedEdits.Provider
+            value={unsaved.includes(active) ? { discard: () => takeSaved(active, settings) } : null}
+          >
             {active === "providers" && (
               <ProvidersSection
                 busy={busy}
@@ -437,8 +413,6 @@ export function SettingsPage() {
                 setProviders={(update) => setDraft("llmProviders", update)}
                 setSelectedIndex={setSelectedProviderIndex}
                 onDiscover={discoverModels}
-                onTest={testProvider}
-                testResult={providerTest}
                 onSave={saveProviders}
                 onDelete={deleteProvider}
                 roles={roles}
@@ -454,7 +428,12 @@ export function SettingsPage() {
               />
             )}
             {active === "embedding" && (
-              <EmbeddingSection busy={busy} embedding={embedding} setEmbedding={put("embedding")} onSave={saveEmbedding} />
+              <EmbeddingSection
+                busy={busy}
+                embedding={embedding}
+                setEmbedding={put("embedding")}
+                onSave={saveEmbedding}
+              />
             )}
             {active === "reranker" && (
               <RerankerSection busy={busy} reranker={reranker} setReranker={put("reranker")} onSave={saveReranker} />
@@ -472,7 +451,12 @@ export function SettingsPage() {
               />
             )}
             {active === "retrieval" && (
-              <RetrievalSection busy={busy} retrieval={retrieval} setRetrieval={put("retrieval")} onSave={saveRetrieval} />
+              <RetrievalSection
+                busy={busy}
+                retrieval={retrieval}
+                setRetrieval={put("retrieval")}
+                onSave={saveRetrieval}
+              />
             )}
             {active === "ingestion" && (
               <IngestionSection

@@ -19,6 +19,11 @@ export function newModelEntry(name: string, model: string): LlmModelEntry {
   return { id: `model_${crypto.randomUUID().slice(0, 8)}`, name, model };
 }
 
+/** Results apply only to the same service entry and connection values. Never display this key. */
+export function providerConnectionKey(provider: LlmProviderConfig): string {
+  return JSON.stringify([provider.id, provider.type, provider.apiHost, provider.apiKey]);
+}
+
 /**
  * Role assignments with every model these providers no longer offer unset, as the backend's
  * pruneRoleAssignments does when a provider save removes it — so no role points at nothing.

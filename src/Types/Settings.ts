@@ -689,7 +689,17 @@ export const settingsHealthcheckBodySchema = z.object({
 });
 export type SettingsHealthcheckBody = z.infer<typeof settingsHealthcheckBodySchema>;
 
-export const modelDiscoveryBodySchema = z.object({
-  provider: llmProviderConfigSchema,
+/** Read-only diagnostics use connection fields, independently of unfinished model rows or display names. */
+export const llmConnectionSchema = llmProviderConfigSchema.pick({ type: true, apiHost: true, apiKey: true }).extend({
+  name: z.string().default(""),
 });
+export type LlmConnection = z.infer<typeof llmConnectionSchema>;
+
+export const modelDiscoveryBodySchema = z.object({ provider: llmConnectionSchema });
 export type ModelDiscoveryBody = z.infer<typeof modelDiscoveryBodySchema>;
+
+export const modelTestBodySchema = z.object({
+  provider: llmConnectionSchema,
+  model: llmModelEntrySchema.omit({ id: true, name: true }),
+});
+export type ModelTestBody = z.infer<typeof modelTestBodySchema>;

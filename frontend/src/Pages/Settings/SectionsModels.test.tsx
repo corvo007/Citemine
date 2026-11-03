@@ -1,11 +1,78 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useState } from "react";
-import type { LlmProviderConfig, LlmRoleAssignments } from "@/Lib/Api/Types";
+import type { DiscoveredModel, LlmProviderConfig, LlmRoleAssignments } from "@/Lib/Api/Types";
 import { ProvidersSection, RolesSection } from "./SectionsModels";
 import { newModelEntry } from "./Factories";
 
 afterEach(cleanup);
+
+it("discovers models for a service before it has any configured models", async () => {
+  const provider: LlmProviderConfig = {
+    id: "new",
+    name: "Draft",
+    type: "anthropic",
+    apiHost: "https://example.com",
+    apiKey: "draft",
+    enabled: true,
+    models: [],
+  };
+  const discover = vi.fn().mockResolvedValue([{ id: "claude-test", name: "Claude Test" }]);
+  render(
+    <ProvidersSection
+      busy={false}
+      providers={[provider]}
+      selectedIndex={0}
+      selectedProvider={provider}
+      setProviders={vi.fn()}
+      setSelectedIndex={vi.fn()}
+      onDiscover={discover}
+      onSave={vi.fn()}
+      onDelete={vi.fn()}
+      roles={roles}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "发现" }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent("claude-test");
+  expect(discover).toHaveBeenCalledWith(provider);
+});
+
+it("does not open a late discovery result after switching to another service", async () => {
+  let complete: (models: DiscoveredModel[]) => void = () => {
+    throw new Error("No request");
+  };
+  const pending = new Promise<DiscoveredModel[]>((resolve) => {
+    complete = resolve;
+  });
+  const first: LlmProviderConfig = {
+    id: "first",
+    name: "First",
+    type: "openai",
+    apiHost: "https://first.example/v1",
+    apiKey: "",
+    enabled: true,
+    models: [],
+  };
+  const second = { ...first, id: "second", name: "Second" };
+  const props = {
+    busy: false,
+    providers: [first, second],
+    setProviders: vi.fn(),
+    setSelectedIndex: vi.fn(),
+    onDiscover: vi.fn(() => pending),
+    onSave: vi.fn(),
+    onDelete: vi.fn(),
+    roles,
+  };
+  const { rerender } = render(<ProvidersSection {...props} selectedIndex={0} selectedProvider={first} />);
+  fireEvent.click(screen.getByRole("button", { name: "发现" }));
+  rerender(<ProvidersSection {...props} selectedIndex={1} selectedProvider={second} />);
+  await act(async () => {
+    complete([{ id: "late-model", name: "Late" }]);
+    await pending;
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
 
 it("saves cleared generation settings as unset and preserves an explicit zero temperature", () => {
   const save = vi.fn<(payload: string) => void>();
@@ -30,8 +97,6 @@ it("saves cleared generation settings as unset and preserves an explicit zero te
         setProviders={setProviders}
         setSelectedIndex={vi.fn()}
         onDiscover={vi.fn()}
-        onTest={vi.fn()}
-        testResult={null}
         onSave={async () => {
           save(JSON.stringify(providers));
         }}

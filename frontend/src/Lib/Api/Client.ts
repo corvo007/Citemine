@@ -17,6 +17,8 @@ import type {
   LlmProviderConfig,
   LlmRoleAssignments,
   ModelDiscoveryResponse,
+  ModelTestBody,
+  ModelTestResponse,
   IngestionBody,
   PaperListResponse,
   PaperMetadata,
@@ -102,7 +104,9 @@ export const api = {
   zoteroCollections: async () =>
     zoteroCollectionInfoSchema
       .array()
-      .parse(await apiFetch<unknown>("/api/zotero", { method: "POST", body: JSON.stringify({ action: "collections" }) })),
+      .parse(
+        await apiFetch<unknown>("/api/zotero", { method: "POST", body: JSON.stringify({ action: "collections" }) }),
+      ),
   cancelZoteroTask: (taskId: string) =>
     apiFetch<void>(`/api/zotero/tasks/${encodeURIComponent(taskId)}/cancel`, { method: "POST" }),
   saveLlmProviders: (providers: LlmProviderConfig[]) =>
@@ -126,6 +130,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ provider }),
     }),
+  testModel: (body: ModelTestBody, signal?: AbortSignal) =>
+    apiFetch<ModelTestResponse>("/api/settings/test-model", { method: "POST", body: JSON.stringify(body), signal }),
   healthcheck: (targets: string[]) =>
     apiFetch<SettingsHealthcheckResponse>("/api/settings/healthcheck", {
       method: "POST",

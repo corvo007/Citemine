@@ -1,5 +1,4 @@
 import { zoteroConfigSchema } from "@/Types/Zotero";
-import { z } from "zod";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
@@ -36,11 +35,11 @@ import {
   presetActionSchema,
   settingsHealthcheckBodySchema,
   modelDiscoveryBodySchema,
-  type LlmProviderConfig,
+  modelTestBodySchema,
 } from "@/Types/Settings";
 import type { HealthResult, ModelDiscoveryResponse, SettingsHealthcheckResponse, SettingsResponse } from "@/Types/Api";
-import { ProviderError } from "@/Lib/ApiError";
-import { openAIBaseUrl } from "@/Lib/OpenAIEndpoint";
+import { discoverLlmModels } from "@/Providers/LLM/Discovery";
+import { testLlmModel } from "@/Services/LlmDiagnostics";
 import { getZoteroStatus } from "@/Services/Zotero";
 
 export const settingsRoute = new Hono();
@@ -53,43 +52,6 @@ function withTimeout(ms: number): AbortSignal {
   const controller = new AbortController();
   setTimeout(() => controller.abort(), ms).unref();
   return controller.signal;
-}
-
-/** An OpenAI-compatible /models list; entries without a string id are skipped. */
-const modelListSchema = z.object({ data: z.array(z.unknown()) });
-const modelEntrySchema = z.object({ id: z.string(), name: z.string().optional() });
-
-async function fetchOpenAiModels(provider: LlmProviderConfig): Promise<Array<{ id: string; name: string }>> {
-  const base = openAIBaseUrl(provider.apiHost);
-  const start = Date.now();
-  // An address that does not answer, or answers with something other than a model list, is the
-  // service's failure (502 with the reason), not this server's.
-  const response = await fetch(`${base}/models`, {
-    headers: provider.apiKey.length > 0 ? { Authorization: `Bearer ${provider.apiKey}` } : {},
-    signal: withTimeout(10_000),
-  }).catch((err: unknown) => {
-    const reason = err instanceof Error ? (err.cause instanceof Error ? err.cause.message : err.message) : String(err);
-    throw new ProviderError(`Cannot reach ${base}: ${reason}`, provider.name, true, { latencyMs: Date.now() - start });
-  });
-  if (!response.ok) {
-    throw new ProviderError(`Model discovery failed (${response.status})`, provider.name, response.status >= 500, {
-      latencyMs: Date.now() - start,
-    });
-  }
-  const unsupported = () =>
-    new ProviderError("Model discovery returned an unsupported response shape", provider.name, false);
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch {
-    throw unsupported();
-  }
-  const list = modelListSchema.safeParse(body);
-  if (!list.success) throw unsupported();
-  return list.data.data.flatMap((raw) => {
-    const entry = modelEntrySchema.safeParse(raw);
-    return entry.success ? [{ id: entry.data.id, name: entry.data.name ?? entry.data.id }] : [];
-  });
 }
 
 async function checkUrl(service: string, url: string, headers?: Record<string, string>): Promise<HealthResult> {
@@ -352,22 +314,16 @@ settingsRoute.post(
 
     if (wantsTarget(targets, "llm")) {
       for (const provider of s.llmProviders.filter((p) => p.enabled !== false)) {
-        if (provider.type !== "openai") {
-          tasks.push(
-            Promise.resolve({
-              service: `llm:${provider.name}`,
-              status: "skipped",
-              error: "No probe implemented",
-              reason: "no_probe",
-            }),
-          );
-          continue;
-        }
+        const start = Date.now();
         tasks.push(
-          checkUrl(
-            `llm:${provider.name}`,
-            `${openAIBaseUrl(provider.apiHost)}/models`,
-            provider.apiKey.length > 0 ? { Authorization: `Bearer ${provider.apiKey}` } : undefined,
+          discoverLlmModels(provider, c.req.raw.signal).then(
+            (): HealthResult => ({ service: `llm:${provider.name}`, status: "ok", latencyMs: Date.now() - start }),
+            (err: unknown): HealthResult => ({
+              service: `llm:${provider.name}`,
+              status: "error",
+              latencyMs: Date.now() - start,
+              error: err instanceof Error ? err.message : String(err),
+            }),
           ),
         );
       }
@@ -456,20 +412,24 @@ settingsRoute.post(
   zValidator("json", modelDiscoveryBodySchema),
   async (c) => {
     const { provider } = c.req.valid("json");
-    if (provider.type !== "openai") {
-      throw new ProviderError(
-        `Model discovery is not implemented for provider type: ${provider.type}`,
-        provider.name,
-        false,
-      );
-    }
-    const payload: ModelDiscoveryResponse = { models: await fetchOpenAiModels(provider) };
+    const payload: ModelDiscoveryResponse = { models: await discoverLlmModels(provider, c.req.raw.signal) };
     return c.json(payload);
   },
 );
 
-// ─── Presets ───
+// ─── Model generation test ───
+settingsRoute.post(
+  "/test-model",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "Test one model with the current form values without saving",
+    responses: { 200: { description: "Model generated a non-empty response" } },
+  }),
+  zValidator("json", modelTestBodySchema),
+  async (c) => c.json(await testLlmModel(c.req.valid("json"), c.req.raw.signal)),
+);
 
+// ─── Presets ───
 settingsRoute.post(
   "/presets",
   describeRoute({

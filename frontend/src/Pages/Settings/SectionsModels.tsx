@@ -1,11 +1,11 @@
-import { Activity, Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
 import { ROLE_LABEL_KEYS } from "@/Lib/ModelRoles";
-import { newModelEntry } from "./Factories";
+import { newModelEntry, providerConnectionKey } from "./Factories";
 import { ModelDiscoveryDialog } from "./ModelDiscovery";
+import { ModelTest } from "./ModelTest";
 import type {
   DiscoveredModel,
   EmbeddingConfig,
@@ -16,11 +16,6 @@ import type {
 } from "@/Lib/Api/Types";
 import { CheckboxField, Field, Header, NumberField, RoleSelect, SelectField, TextAreaField } from "./Fields";
 
-/** Outcome of probing a provider's API host with the values currently in the form (saved or not). */
-export type ProviderTestResult =
-  | { status: "ok"; latencyMs: number; modelCount: number }
-  | { status: "error"; message: UiMessage };
-
 export function ProvidersSection({
   busy,
   providers,
@@ -29,8 +24,6 @@ export function ProvidersSection({
   setProviders,
   setSelectedIndex,
   onDiscover,
-  onTest,
-  testResult,
   onSave,
   onDelete,
   roles,
@@ -45,8 +38,6 @@ export function ProvidersSection({
   setSelectedIndex: (index: number) => void;
   /** The provider's models as listed with the form's values, or null when that failed. */
   onDiscover: (provider: LlmProviderConfig) => Promise<DiscoveredModel[] | null>;
-  onTest: (provider: LlmProviderConfig, index: number) => Promise<void>;
-  testResult: { index: number; result: ProviderTestResult } | null;
   onSave: () => Promise<void>;
   /** Removes the provider from the draft; the change is written by the section's Save. */
   onDelete: (index: number) => void;
@@ -60,8 +51,12 @@ export function ProvidersSection({
   const addRef = useRef<HTMLButtonElement>(null);
   const [refocus, setRefocus] = useState<{ index: number; target: "delete" | "row" } | null>(null);
   // Discovered models wait here for the user to pick which to add to the provider they were listed for.
-  const [discovery, setDiscovery] = useState<{ index: number; models: DiscoveredModel[] } | null>(null);
+  const [discovery, setDiscovery] = useState<{ index: number; connection: string; models: DiscoveredModel[] } | null>(
+    null,
+  );
   const discoveryProvider = discovery == null ? undefined : providers[discovery.index];
+  const selection = useRef({ providers, selectedIndex });
+  selection.current = { providers, selectedIndex };
   // Closing the picker returns focus to "Discover", which lost it while disabled during the listing.
   const discoverRef = useRef<HTMLButtonElement>(null);
   const discoveryShown = useRef(false);
@@ -239,26 +234,7 @@ export function ProvidersSection({
               checked={selectedProvider.enabled !== false}
               onChange={(enabled) => updateProvider({ enabled })}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={busy || selectedProvider.apiHost.trim().length === 0}
-                onClick={() => void onTest(selectedProvider, selectedIndex)}
-                className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Activity size={12} className="mr-1 inline" />
-                {t("settings.test")}
-              </button>
-              {testResult != null && testResult.index === selectedIndex && (
-                <span
-                  className={`min-w-0 truncate text-xs ${testResult.result.status === "ok" ? "text-ok" : "text-danger"}`}
-                >
-                  {testResult.result.status === "ok"
-                    ? t("settings.testOk", { count: testResult.result.modelCount, ms: testResult.result.latencyMs })
-                    : t("settings.testFailed", { message: messageText(testResult.result.message) })}
-                </span>
-              )}
-            </div>
+            <ModelTest key={`${selectedProvider.id}-${selectedIndex}`} provider={selectedProvider} busy={busy} />
             <div>
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-medium text-ink">{t("settings.models")}</h3>
@@ -269,7 +245,16 @@ export function ProvidersSection({
                     disabled={busy || selectedProvider.apiHost.trim().length === 0}
                     onClick={() =>
                       void onDiscover(selectedProvider).then((models) => {
-                        if (models != null) setDiscovery({ index: selectedIndex, models });
+                        const current = selection.current.providers[selectedIndex];
+                        const connection = providerConnectionKey(selectedProvider);
+                        if (
+                          models != null &&
+                          selection.current.selectedIndex === selectedIndex &&
+                          current != null &&
+                          providerConnectionKey(current) === connection
+                        ) {
+                          setDiscovery({ index: selectedIndex, connection, models });
+                        }
                       })
                     }
                     className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
@@ -372,21 +357,23 @@ export function ProvidersSection({
           </div>
         )}
       </div>
-      {discovery != null && discoveryProvider != null && (
-        <ModelDiscoveryDialog
-          providerName={discoveryProvider.name || t("settings.unnamed")}
-          discovered={discovery.models}
-          existing={new Set(discoveryProvider.models.map((model) => model.model))}
-          onAdd={(picked) => {
-            addModels(
-              discovery.index,
-              picked.map((model) => newModelEntry(model.name, model.id)),
-            );
-            setDiscovery(null);
-          }}
-          onClose={() => setDiscovery(null)}
-        />
-      )}
+      {discovery != null &&
+        discoveryProvider != null &&
+        providerConnectionKey(discoveryProvider) === discovery.connection && (
+          <ModelDiscoveryDialog
+            providerName={discoveryProvider.name || t("settings.unnamed")}
+            discovered={discovery.models}
+            existing={new Set(discoveryProvider.models.map((model) => model.model))}
+            onAdd={(picked) => {
+              addModels(
+                discovery.index,
+                picked.map((model) => newModelEntry(model.name, model.id)),
+              );
+              setDiscovery(null);
+            }}
+            onClose={() => setDiscovery(null)}
+          />
+        )}
     </section>
   );
 }

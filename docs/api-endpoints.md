@@ -9,6 +9,9 @@ per-page 保存，每个设置页面对应一个 POST：
 ```
 GET  /api/settings              完整配置（只读，前端一次加载）
 POST /api/settings/providers    LLM 服务列表（Provider[] 完整覆盖，后端自动生成 ID）
+POST /api/settings/models       按当前连接配置发现模型（OpenAI / Anthropic / Gemini 原生协议，不保存；忽略未完成的其他模型行）
+POST /api/settings/test-model   { provider, model } 用当前参数做一次简短生成，返回模型、正文、耗时和结束原因；不依赖模型列表接口、不保存
+POST /api/settings/healthcheck  验证服务连通性；LLM 部分读取各原生协议的模型列表，具体模型能否生成由 test-model 验证
 POST /api/settings/embedding    嵌入模型配置
 POST /api/settings/reranker     重排模型配置
 POST /api/settings/search       在线检索：搜索源 + PDF 源 + 下载 + 全文获取 + 联系邮箱 + 期刊分区 + S2 推荐扩展

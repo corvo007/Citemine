@@ -26,6 +26,8 @@ export type {
   LlmRoleAssignments,
   ModelDiscoveryBody,
   ModelDiscoveryResponse,
+  ModelTestBody,
+  ModelTestResponse,
   OcrConfig,
   OcrProviderConfig,
   OnlineSearchConfig,

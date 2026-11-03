@@ -251,11 +251,5 @@ export interface SettingsHealthcheckResponse {
   };
 }
 
-export interface DiscoveredModel {
-  id: string;
-  name: string;
-}
-
-export interface ModelDiscoveryResponse {
-  models: DiscoveredModel[];
-}
+export type { DiscoveredModel, ModelDiscoveryResponse, ModelTestResponse } from "@/Types/LlmDiagnostics";
+export type { ModelTestBody } from "@/Types/Settings";
