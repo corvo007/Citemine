@@ -17,7 +17,7 @@ import { sqlite, DATA_DIR } from "@/DB/Client";
 import { registerAllProviders } from "@/Lib/ProviderRegistry";
 import { llmProvidersBodySchema, embeddingBodySchema, rerankerBodySchema } from "@/Types/Settings";
 import { zoteroConfigSchema } from "@/Types/Zotero";
-import { refreshModelCapabilities } from "@/Lib/ModelCapabilities";
+import { refreshModelCapabilities, MODEL_CAPABILITIES_REFRESH_MS } from "@/Lib/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
 import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
@@ -278,6 +278,8 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   }
 
   void refreshModelCapabilities();
+  const modelCapabilitiesTimer = setInterval(() => void refreshModelCapabilities(), MODEL_CAPABILITIES_REFRESH_MS);
+  modelCapabilitiesTimer.unref();
 
   // ── Idle timeout tracking ──
 
@@ -342,6 +344,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
     clearInterval(cleanupTimer);
     clearInterval(idleTimer);
+    clearInterval(modelCapabilitiesTimer);
 
     // Stop accepting new connections. close() waits for open ones, and an SSE observer (a page
     // watching a run or follow-up) never ends on its own, so they are closed too.

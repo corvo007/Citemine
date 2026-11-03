@@ -146,7 +146,7 @@ export const settingsStrings = {
     groupSystem: "系统",
     thinking: "思考",
     baseModel: "能力匹配名",
-    baseModelHint: "按这个名字查上下文窗口和价格；中转站的模型别名不是真实模型名时填真实名，留空则用模型 ID",
+    baseModelHint: "按这个名字查上下文窗口、输出上限和价格；中转站的模型别名不是真实模型名时填真实名，留空则用模型 ID",
     thinkingDefaultSuffix: "（默认）",
     thinkingProvider: "不配置",
     thinkingOff: "关闭",
@@ -170,7 +170,7 @@ export const settingsStrings = {
     temperature: "温度",
     generationDefaults: "最大 Token 和温度可留空，留空时使用服务端默认值。",
     anthropicGenerationDefaults:
-      "最大 Token 和温度可留空。Anthropic 要求输出上限，留空时使用服务端公布的模型上限；温度使用服务端默认值。",
+      "Anthropic 最大 Token 留空时使用本地模型表的上限，中转限制不同时可手填覆盖；温度留空时使用服务端默认值。",
     rolePlanner: "查询规划",
     roleAnswer: "回答",
     roleSummarizer: "总结",
@@ -380,7 +380,7 @@ export const settingsStrings = {
     thinking: "Thinking",
     baseModel: "Capability name",
     baseModelHint:
-      "Context window and pricing are looked up by this name; fill in the real model when a relay uses an alias, leave empty to use Model",
+      "Context window, output limit and pricing are looked up by this name; fill in the real model when a relay uses an alias, leave empty to use Model",
     thinkingDefaultSuffix: " (default)",
     thinkingProvider: "Not set",
     thinkingOff: "Off",
@@ -403,7 +403,7 @@ export const settingsStrings = {
     temperature: "Temperature",
     generationDefaults: "Leave Max tokens and Temperature empty to use the service defaults.",
     anthropicGenerationDefaults:
-      "Both fields may be left empty. Anthropic requires an output limit, so an empty Max tokens uses the model limit published by the service; Temperature uses the service default.",
+      "An empty Max tokens uses the local model catalog's limit for Anthropic. Set a value if your relay has a different limit. Leave Temperature empty to use the service default.",
     rolePlanner: "Planner",
     roleAnswer: "Answer",
     roleSummarizer: "Summarizer",
