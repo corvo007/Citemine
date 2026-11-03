@@ -13,7 +13,7 @@ import {
   type EvidenceRationale,
   type EvidenceRationaleNotice,
 } from "@/Types/EvidenceRationale";
-import { and, eq, desc, asc, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, desc, asc, getTableColumns, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
@@ -362,7 +362,7 @@ export function cleanupStaleQueries(runningTaskIds: Set<string>): number {
 }
 
 /** One page of the run history (of one library, or all), newest first. */
-export function listQueries({ libraryId, limit, offset, search, groupId }: QueryListParams) {
+export function listQueries({ libraryId, limit, offset, search, groupId, beforeId, beforeCreatedAt }: QueryListParams) {
   const text = search?.trim() ?? "";
   // Trigrams index literal substrings (Chinese included). One or two characters cannot form a
   // trigram; SQLite checks those directly, still projecting/paging only the small history rows.
@@ -401,6 +401,15 @@ export function listQueries({ libraryId, limit, offset, search, groupId }: Query
               ? eq(queryGroupMembers.groupId, groupId)
               : undefined,
           match,
+          beforeId != null && beforeCreatedAt != null
+            ? beforeCreatedAt === ""
+              ? and(or(isNull(queries.createdAt), eq(queries.createdAt, "")), lt(queries.id, beforeId))
+              : or(
+                  lt(queries.createdAt, beforeCreatedAt),
+                  and(eq(queries.createdAt, beforeCreatedAt), lt(queries.id, beforeId)),
+                  isNull(queries.createdAt),
+                )
+            : undefined,
         ),
       )
       // Runs created in the same second keep one order, so pages neither repeat nor skip one.

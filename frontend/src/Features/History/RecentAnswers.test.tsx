@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useRef, useState } from "react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -6,6 +7,8 @@ import { RecentAnswers } from "./RecentAnswers";
 import { api } from "@/Lib/Api/Client";
 import type * as ApiClient from "@/Lib/Api/Client";
 import type { RecentQuery } from "@/Lib/Api/Types";
+import { initialQueryRunState, useQueryStore } from "@/Stores/QueryStore";
+import { initialDrRunState, useDrStore } from "@/Stores/DrStore";
 
 vi.mock("@/Lib/Api/Client", async (importOriginal) => {
   const original = await importOriginal<typeof ApiClient>();
@@ -15,22 +18,41 @@ vi.mock("@/Lib/Api/Client", async (importOriginal) => {
 const run = (n: number, groupId: string | null = null): RecentQuery => ({
   id: "q-" + n, title: "Answer " + n, question: "Question " + n, groupId,
   searchMode: "local", libraryId: null, libraryScope: "all", status: "done",
-  createdAt: null, completedAt: null, duration: null, isRunning: false,
+  createdAt: null, completedAt: null, duration: null, isRunning: false, preview: "Evidence preview " + n,
 });
 const runs = Array.from({ length: 120 }, (_, n) => run(n));
-const names = new Map<string, string>();
 const onError = vi.fn();
-function RouteName() { return <output data-testid="route">{useLocation().pathname}</output>; }
+function Shell() {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  return <>
+    <button ref={trigger} onClick={() => setOpen(true)}>搜索回答</button>
+    <RecentAnswers hidden={false} retry={0} onError={onError} searchOpen={open}
+      onSearchClose={() => setOpen(false)} searchTrigger={trigger} />
+    <output data-testid="route">{useLocation().pathname}</output>
+  </>;
+}
 function mount(height = 360, route = "/search") {
   return render(<MemoryRouter initialEntries={[route]}>
     <VirtuosoMockContext.Provider value={{ viewportHeight: height, itemHeight: 36 }}>
-      <div style={{ height }}><RecentAnswers hidden={false} retry={0} libraryNames={names} onError={onError} /></div>
-    </VirtuosoMockContext.Provider><RouteName />
+      <div style={{ height }}><Shell /></div>
+    </VirtuosoMockContext.Provider>
   </MemoryRouter>);
+}
+async function menu(name = "管理回答：Answer 0") {
+  const trigger = await screen.findByRole("button", { name });
+  trigger.focus();
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  return screen.findByRole("menu");
 }
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(api.listQueries).mockImplementation(async ({ limit, offset = 0 }) => runs.slice(offset, offset + limit));
+  useQueryStore.setState(initialQueryRunState);
+  useDrStore.setState(initialDrRunState);
+  vi.mocked(api.listQueries).mockImplementation(async ({ limit, beforeId }) => {
+    const offset = beforeId == null ? 0 : runs.findIndex((row) => row.id === beforeId) + 1;
+    return runs.slice(offset, offset + limit);
+  });
   vi.mocked(api.listQueryGroups).mockResolvedValue([{ id: "g1", name: "BNCT" }]);
   vi.mocked(api.changeQueryGroup).mockResolvedValue(null);
   vi.mocked(api.assignQueryGroup).mockResolvedValue(undefined);
@@ -38,89 +60,133 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-it("bounds rendered rows while loading history a page at a time", async () => {
+it("keeps history virtual and leaves collapsed groups unloaded", async () => {
   mount();
   await screen.findByText("Answer 0");
   expect(screen.getAllByRole("link").length).toBeLessThan(30);
   expect(screen.queryByText("Answer 49")).not.toBeInTheDocument();
-  expect(api.listQueries).toHaveBeenCalledWith({ limit: 51 }, expect.any(AbortSignal));
+  expect(api.listQueries).toHaveBeenCalledWith({ limit: 51, groupId: "ungrouped" }, expect.any(AbortSignal));
+  expect(vi.mocked(api.listQueries).mock.calls.some(([params]) => params.groupId === "g1")).toBe(false);
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
 });
 
-it("debounces search and prevents an aborted result from replacing the latest search", async () => {
+it("opens a dropdown first, then a searchable group picker, and restores focus on cancel", async () => {
+  vi.mocked(api.listQueries).mockResolvedValue([run(0)]);
+  mount();
+  const dropdown = await menu();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  fireEvent.click(within(dropdown).getByRole("menuitem", { name: "添加到分组…" }));
+  const dialog = await screen.findByRole("dialog", { name: "选择分组" });
+  expect(within(dialog).queryByRole("combobox")).not.toBeInTheDocument();
+  expect(within(dialog).queryByRole("button", { name: "删除回答" })).not.toBeInTheDocument();
+  expect(within(dialog).getByRole("button", { name: "保存" })).toBeDisabled();
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "搜索分组" }), { target: { value: "bNc" } });
+  fireEvent.click(await within(dialog).findByRole("button", { name: "BNCT" }));
+  expect(within(dialog).getByRole("button", { name: "保存" })).toBeEnabled();
+  fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "管理回答：Answer 0" })).toHaveFocus());
+});
+
+it("moves an answer through the picker and exposes remove-from-group in its menu", async () => {
+  let grouped = false;
+  vi.mocked(api.listQueries).mockImplementation(async ({ groupId }) =>
+    groupId === "g1" ? (grouped ? [run(0, "g1")] : []) : grouped ? [] : [run(0)]);
+  vi.mocked(api.assignQueryGroup).mockImplementation(async (_id, group) => { grouped = group != null; });
+  mount();
+  fireEvent.click(within(await menu()).getByRole("menuitem", { name: "添加到分组…" }));
+  fireEvent.click(await screen.findByRole("button", { name: "BNCT" }));
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.assignQueryGroup).toHaveBeenCalledWith("q-0", "g1"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  fireEvent.click(within(await menu()).getByRole("menuitem", { name: "移出分组…" }));
+  const dialog = await screen.findByRole("dialog", { name: "移出分组…" });
+  expect(within(dialog).getByRole("button", { name: "未分组" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(within(dialog).getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.assignQueryGroup).toHaveBeenCalledWith("q-0", null));
+});
+
+it("cancels a collapsed group's pending older page", async () => {
+  let resolveOlder!: (rows: RecentQuery[]) => void;
+  vi.mocked(api.listQueries).mockImplementation(async ({ groupId, beforeId }) => {
+    if (groupId !== "g1") return [run(900)];
+    if (beforeId != null) return new Promise((resolve) => { resolveOlder = resolve; });
+    return runs.slice(0, 51).map((row) => ({ ...row, groupId: "g1" }));
+  });
+  mount(5000);
+  fireEvent.click(await screen.findByRole("button", { name: "展开分组：BNCT" }));
+  await screen.findByText("Answer 49");
+  fireEvent.click(screen.getByRole("button", { name: "展开显示" }));
+  const pending = vi.mocked(api.listQueries).mock.calls.at(-1)?.[1];
+  fireEvent.click(screen.getByRole("button", { name: "收起分组：BNCT" }));
+  await waitFor(() => expect(pending?.aborted).toBe(true));
+  await act(async () => { resolveOlder([run(999, "g1")]); });
+  expect(screen.queryByText("Answer 999")).not.toBeInTheDocument();
+  expect(screen.getByText("Answer 900")).toBeInTheDocument();
+});
+
+it("loads search only when opened, debounces it and rejects an aborted late result", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   let resolveOld!: (rows: RecentQuery[]) => void;
   vi.mocked(api.listQueries).mockImplementation(async ({ search }) => search === "old"
     ? new Promise((resolve) => { resolveOld = resolve; }) : [run(search === "new" ? 999 : 0)]);
   mount();
   await screen.findByText("Answer 0");
-  const input = screen.getByRole("searchbox", { name: "搜索回答" });
+  expect(vi.mocked(api.listQueries).mock.calls.some(([params]) => params.preview === true)).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "搜索回答" }));
+  const dialog = await screen.findByRole("dialog", { name: "搜索回答" });
+  const input = within(dialog).getByRole("combobox", { name: "搜索回答" });
+  await waitFor(() => expect(input).toHaveFocus());
+  const baseline = vi.mocked(api.listQueries).mock.calls.length;
   fireEvent.change(input, { target: { value: "o" } });
   fireEvent.change(input, { target: { value: "old" } });
-  expect(api.listQueries).toHaveBeenCalledTimes(1);
+  expect(api.listQueries).toHaveBeenCalledTimes(baseline);
   await act(async () => { await vi.advanceTimersByTimeAsync(250); });
   const oldSignal = vi.mocked(api.listQueries).mock.calls.at(-1)?.[1];
   fireEvent.change(input, { target: { value: "new" } });
   await act(async () => { await vi.advanceTimersByTimeAsync(250); });
-  await screen.findByText("Answer 999");
+  await within(dialog).findByText("Answer 999");
   expect(oldSignal?.aborted).toBe(true);
   await act(async () => { resolveOld([run(888)]); });
-  expect(screen.queryByText("Answer 888")).not.toBeInTheDocument();
-  expect(screen.getByText("Answer 999")).toBeInTheDocument();
+  expect(within(dialog).queryByText("Answer 888")).not.toBeInTheDocument();
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(screen.getByTestId("route")).toHaveTextContent("/search/q-999"));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-it("cancels an older page when the group filter changes", async () => {
-  let resolveOlder!: (rows: RecentQuery[]) => void;
-  vi.mocked(api.listQueries).mockImplementation(async ({ offset, groupId }) => {
-    if (groupId === "g1") return [run(777, "g1")];
-    if (offset != null && offset > 0) return new Promise((resolve) => { resolveOlder = resolve; });
-    return runs.slice(0, 51);
-  });
-  mount(5000);
-  await screen.findByText("Answer 49");
-  fireEvent.click(screen.getByRole("button", { name: "加载更早的查询" }));
-  const oldSignal = vi.mocked(api.listQueries).mock.calls.at(-1)?.[1];
-  fireEvent.change(screen.getByRole("combobox", { name: "筛选回答分组" }), { target: { value: "g1" } });
-  await screen.findByText("Answer 777");
-  expect(oldSignal?.aborted).toBe(true);
-  await act(async () => { resolveOlder([run(999)]); });
-  expect(screen.queryByText("Answer 999")).not.toBeInTheDocument();
+it("keeps IME Enter from opening a search result", async () => {
+  vi.mocked(api.listQueries).mockResolvedValue([run(1)]);
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "搜索回答" }));
+  const input = await screen.findByRole("combobox", { name: "搜索回答" });
+  await screen.findByRole("option");
+  fireEvent.compositionStart(input);
+  fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+  expect(screen.getByTestId("route")).toHaveTextContent("/search");
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  fireEvent.compositionEnd(input);
+  fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "搜索回答" })).toHaveFocus());
 });
 
-it("moves an answer and deletes the open answer after showing what is kept", async () => {
+it("deletes through its own menu item and confirmation, preserving the stated paper boundary", async () => {
   vi.mocked(api.listQueries).mockResolvedValue([run(1)]);
   mount(360, "/search/q-1");
-  fireEvent.click(await screen.findByRole("button", { name: "管理回答：Answer 1" }));
-  fireEvent.change(screen.getByRole("combobox", { name: "回答分组" }), { target: { value: "g1" } });
-  fireEvent.click(screen.getByRole("button", { name: "保存" }));
-  await waitFor(() => expect(api.assignQueryGroup).toHaveBeenCalledWith("q-1", "g1"));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole("button", { name: "管理回答：Answer 1" }));
-  fireEvent.click(screen.getByRole("button", { name: "删除回答" }));
-  const dialog = screen.getByRole("dialog");
+  fireEvent.click(within(await menu("管理回答：Answer 1")).getByRole("menuitem", { name: "删除回答" }));
+  const dialog = await screen.findByRole("dialog", { name: "删除回答" });
   expect(within(dialog).getByText(/相关论文、PDF 和论文库归属会保留/)).toBeInTheDocument();
   vi.mocked(api.listQueries).mockResolvedValue([]);
   fireEvent.click(within(dialog).getByRole("button", { name: "删除回答" }));
   await waitFor(() => expect(api.deleteQuery).toHaveBeenCalledWith("q-1"));
   await waitFor(() => expect(screen.getByTestId("route")).toHaveTextContent("/search"));
-  expect(screen.queryByText("Answer 1")).not.toBeInTheDocument();
 });
 
-it("creates, renames and removes a manual group without deleting answers", async () => {
+it("manages a group from its dropdown", async () => {
   mount();
-  fireEvent.click(screen.getByRole("button", { name: "新建分组" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "分组名称" }), { target: { value: "Test group" } });
-  fireEvent.click(screen.getByRole("button", { name: "创建" }));
-  await waitFor(() => expect(api.changeQueryGroup).toHaveBeenCalledWith({ action: "create", name: "Test group" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  fireEvent.change(screen.getByRole("combobox", { name: "筛选回答分组" }), { target: { value: "g1" } });
-  fireEvent.click(screen.getByRole("button", { name: "重命名分组" }));
+  const trigger = await screen.findByRole("button", { name: "分组操作：BNCT" });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "重命名分组" }));
   fireEvent.change(screen.getByRole("textbox", { name: "分组名称" }), { target: { value: "Updated" } });
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(api.changeQueryGroup).toHaveBeenCalledWith({ action: "rename", id: "g1", name: "Updated" }));
-  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-  fireEvent.click(screen.getByRole("button", { name: "删除分组" }));
-  expect(screen.getByText(/回答会回到“未分组”/)).toBeInTheDocument();
-  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "删除分组" }));
-  await waitFor(() => expect(api.changeQueryGroup).toHaveBeenCalledWith({ action: "delete", id: "g1" }));
-  expect(api.deleteQuery).not.toHaveBeenCalled();
 });

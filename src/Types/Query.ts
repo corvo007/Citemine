@@ -19,14 +19,28 @@ export const queryStatusSchema = z.enum(["queued", "searching", "answering", "do
 export type QueryStatus = z.infer<typeof queryStatusSchema>;
 
 /** GET /api/queries: one page of the run history, newest first; without parameters the latest 50. */
-export const queryListParamsSchema = z.object({
-  libraryId: z.string().optional(),
-  search: z.string().trim().max(500).optional(),
-  /** Omitted: every group; "ungrouped": runs without a manual group. */
-  groupId: z.string().min(1).optional(),
-  limit: z.coerce.number().int().positive().max(200).default(50),
-  offset: z.coerce.number().int().nonnegative().default(0),
-});
+export const queryListParamsSchema = z
+  .object({
+    libraryId: z.string().optional(),
+    search: z.string().trim().max(500).optional(),
+    /** Omitted: every group; "ungrouped": runs without a manual group. */
+    groupId: z.string().min(1).optional(),
+    /** Optional keyset cursor, carrying both fields so deleting the cursor row cannot break paging. */
+    beforeId: z.string().min(1).optional(),
+    beforeCreatedAt: z.string().optional(),
+    preview: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    limit: z.coerce.number().int().positive().max(200).default(50),
+    offset: z.coerce.number().int().nonnegative().default(0),
+  })
+  .refine((value) => (value.beforeId == null) === (value.beforeCreatedAt == null), {
+    message: "beforeId and beforeCreatedAt must be provided together",
+  })
+  .refine((value) => value.beforeId == null || value.offset === 0, {
+    message: "Use a cursor or an offset, not both",
+  });
 export type QueryListParams = z.infer<typeof queryListParamsSchema>;
 
 export const retrievalStrategySchema = z.enum(["fts", "ann", "visual"]);

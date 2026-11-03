@@ -161,16 +161,23 @@ export const api = {
       body: JSON.stringify({ action: "delete", name }),
     }),
   /** One page of the run history, newest first. */
-  listQueries: (page: { limit: number; offset?: number; search?: string; groupId?: string }, signal?: AbortSignal) => {
+  listQueries: (page: { limit: number; offset?: number; search?: string; groupId?: string;
+    beforeId?: string; beforeCreatedAt?: string; preview?: boolean }, signal?: AbortSignal) => {
     const params = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset ?? 0) });
     if (page.search != null && page.search !== "") params.set("search", page.search);
     if (page.groupId != null && page.groupId !== "") params.set("groupId", page.groupId);
+    if (page.beforeId != null && page.beforeCreatedAt != null) {
+      params.set("beforeId", page.beforeId);
+      params.set("beforeCreatedAt", page.beforeCreatedAt);
+    }
+    if (page.preview === true) params.set("preview", "true");
     return apiFetch<RecentQuery[]>(`/api/queries?${params}`, { signal });
   },
   listQueryGroups: async (signal?: AbortSignal) =>
     queryGroupSchema.array().parse(await apiFetch<unknown>("/api/queries/groups", { signal })),
-  changeQueryGroup: (action: QueryGroupAction) =>
-    apiFetch<unknown>("/api/queries/groups", { method: "POST", body: JSON.stringify(action) }),
+  changeQueryGroup: async (action: QueryGroupAction) =>
+    queryGroupSchema.nullable().parse(
+      await apiFetch<unknown>("/api/queries/groups", { method: "POST", body: JSON.stringify(action) })),
   assignQueryGroup: (id: string, groupId: string | null) =>
     apiFetch<void>(`/api/queries/${encodeURIComponent(id)}/group`, { method: "POST", body: JSON.stringify({ groupId }) }),
   deleteQuery: (id: string) => apiFetch<void>(`/api/queries/${encodeURIComponent(id)}/delete`, { method: "POST" }),

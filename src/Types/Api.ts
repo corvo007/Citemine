@@ -98,6 +98,8 @@ export interface RecentQuery {
   title: string | null;
   /** The manual answer group; independent of the paper library. */
   groupId: string | null;
+  /** Bounded matching text, only requested by the search dialog. */
+  preview?: string;
   searchMode: SearchMode;
   /** null for a search over every library that ingested nothing (see libraryScope). */
   libraryId: string | null;

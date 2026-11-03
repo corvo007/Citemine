@@ -16,6 +16,9 @@ export function Dialog({
   children,
   footer,
   className,
+  onCloseAutoFocus,
+  onOpenAutoFocus,
+  onEscapeKeyDown,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -24,6 +27,9 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  onCloseAutoFocus?: (event: Event) => void;
+  onOpenAutoFocus?: (event: Event) => void;
+  onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -31,6 +37,9 @@ export function Dialog({
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="scrim fixed inset-0 z-40" />
         <RadixDialog.Content
+          onCloseAutoFocus={onCloseAutoFocus}
+          onOpenAutoFocus={onOpenAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
           // Radix links its Description itself; without one, say so instead of pointing at nothing.
           {...(description == null ? { "aria-describedby": undefined } : {})}
           className={cn(

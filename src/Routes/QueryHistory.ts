@@ -3,7 +3,13 @@ import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Validator";
 import { isTaskRunning } from "@/Lib/Pipeline/TaskRegistry";
 import { listQueries } from "@/Services/Query/QueryRepository";
-import { assignQueryGroup, changeQueryGroup, deleteQuery, listQueryGroups } from "@/Services/Query/HistoryRepository";
+import {
+  assignQueryGroup,
+  changeQueryGroup,
+  deleteQuery,
+  getQueryPreviews,
+  listQueryGroups,
+} from "@/Services/Query/HistoryRepository";
 import { queryListParamsSchema, queryStatusSchema, searchModeSchema } from "@/Types/Query";
 import { queryGroupActionSchema, queryGroupAssignmentSchema } from "@/Types/QueryHistory";
 import type { RecentQuery } from "@/Types/Api";
@@ -45,17 +51,31 @@ queryHistoryRoute.get(
     tags: ["Queries"],
     summary: "Search and page through answer history",
     description:
-      "?search= literal substring of title, question or answer; ?groupId= folder ID or ungrouped; ?libraryId= paper library; ?limit=1–200 (50); ?offset=0.",
-    responses: { 200: { description: "Newest first; lightweight metadata only, never answer bodies or event logs" } },
+      "?search= literal substring of title, question or answer; ?groupId= folder ID or ungrouped; ?libraryId= paper library; ?limit=1–200 (50); ?offset=0. For stable paging use both beforeId and beforeCreatedAt (empty for null) instead of offset. ?preview=true adds up to 240 matching characters per row.",
+    responses: {
+      200: {
+        description:
+          "Newest first; lightweight metadata with optional bounded previews, never full answer bodies or event logs",
+      },
+    },
   }),
   zValidator("query", queryListParamsSchema),
   (c) => {
-    const payload: RecentQuery[] = listQueries(c.req.valid("query")).map((q) => ({
+    const params = c.req.valid("query");
+    const rows = listQueries(params);
+    const previews = params.preview
+      ? getQueryPreviews(
+          rows.map((row) => row.id),
+          params.search ?? "",
+        )
+      : null;
+    const payload: RecentQuery[] = rows.map((q) => ({
       ...q,
       searchMode: searchModeSchema.parse(q.searchMode),
       libraryScope: q.libraryScope === "all" ? "all" : "library",
       status: queryStatusSchema.parse(q.status),
       isRunning: isTaskRunning(q.id),
+      ...(previews != null ? { preview: previews.get(q.id) ?? "" } : {}),
     }));
     return c.json(payload);
   },

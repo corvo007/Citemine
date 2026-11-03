@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { queries, queryGroups, queryGroupMembers, followUps } from "@/DB/Schema";
 import { ConflictError, NotFoundError } from "@/Lib/ApiError";
@@ -10,6 +10,26 @@ export function listQueryGroups() {
   return queryGroupSchema
     .array()
     .parse(db.select().from(queryGroups).orderBy(asc(queryGroups.name), asc(queryGroups.id)).all());
+}
+
+/** Read only one page's bounded matching text; never send whole reports to the search dialog. */
+export function getQueryPreviews(ids: string[], search: string): Map<string, string> {
+  if (ids.length === 0) return new Map();
+  const body = sql`coalesce(nullif(${queries.answer}, ''), ${queries.question})`;
+  const source =
+    search.length === 0
+      ? body
+      : sql`CASE
+    WHEN instr(lower(coalesce(${queries.answer}, '')), lower(${search})) > 0 THEN ${queries.answer}
+    WHEN instr(lower(${queries.question}), lower(${search})) > 0 THEN ${queries.question}
+    ELSE ${body} END`;
+  const start = search.length === 0 ? sql`1` : sql`max(1, instr(lower(${source}), lower(${search})) - 60)`;
+  const rows = db
+    .select({ id: queries.id, preview: sql<string>`substr(${source}, ${start}, 240)` })
+    .from(queries)
+    .where(inArray(queries.id, ids))
+    .all();
+  return new Map(rows.map((row) => [row.id, row.preview]));
 }
 
 export function changeQueryGroup(action: QueryGroupAction) {

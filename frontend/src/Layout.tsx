@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,7 +20,6 @@ import { useDemoMode } from "@/Lib/Demo";
 import { setLanguage } from "@/Lib/I18n";
 import { useTheme, type ThemePreference } from "@/Lib/Theme";
 import { useDrStore } from "@/Stores/DrStore";
-import { libraryNameMap } from "@/Lib/Libraries";
 import { useLibraryStore } from "@/Stores/LibraryStore";
 import { useSettingsStore } from "@/Stores/SettingsStore";
 import { LogoMark, Wordmark } from "@/Components/Brand";
@@ -47,15 +46,16 @@ export function Layout() {
   const [drawer, setDrawer] = useState<DrawerState>(CLOSED_DRAWER);
   const [recentError, setRecentError] = useState<UiMessage | null>(null);
   const [retries, setRetries] = useState(0);
+  const [historySearchOpen, setHistorySearchOpen] = useState(false);
+  const historySearchTrigger = useRef<HTMLButtonElement>(null);
+  const closeHistorySearch = useCallback(() => setHistorySearchOpen(false), []);
   const [online, setOnline] = useState(() => navigator.onLine);
   const { i18n, t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const demo = useDemoMode();
   const { settings, load: loadSettings } = useSettingsStore();
-  const { libraries, error: libraryError, load } = useLibraryStore();
-  // Libraries are tags shown on rows and recent queries; nothing in the shell is scoped to one.
-  const libraryNames = useMemo(() => libraryNameMap(libraries), [libraries]);
+  const { error: libraryError, load } = useLibraryStore();
   const deepResearchTitle = useDrStore((state) => state.title);
   useEffect(() => {
     void load();
@@ -155,6 +155,11 @@ export function Layout() {
             </NavLink>
           )}
           <div className="ml-auto flex items-center">
+            {!collapsed && <button ref={historySearchTrigger} type="button"
+              aria-label={t("history.search")} title={t("history.search")} onClick={() => setHistorySearchOpen(true)}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink">
+              <Search size={16} />
+            </button>}
             {/* A wrapper hides it below lg: on the IconButton, "hidden" loses to its own inline-flex. */}
             <span className="hidden lg:contents">
               <IconButton
@@ -178,7 +183,8 @@ export function Layout() {
           <ShellLink collapsed={collapsed} to="/papers" icon={BookOpen} label={t("nav.papers")} />
         </nav>
 
-        <RecentAnswers hidden={collapsed} retry={retries} libraryNames={libraryNames} onError={setRecentError} />
+        <RecentAnswers hidden={collapsed} retry={retries} onError={setRecentError}
+          searchOpen={historySearchOpen} onSearchClose={closeHistorySearch} searchTrigger={historySearchTrigger} />
 
         <div
           className={cn("mt-auto border-t border-line px-2 py-2", collapsed ? "flex flex-col items-center gap-1" : "")}
