@@ -29,7 +29,6 @@ it("discovers models for a service before it has any configured models", async (
       onDiscover={discover}
       onSave={vi.fn()}
       onDelete={vi.fn()}
-      roles={roles}
     />,
   );
   fireEvent.click(screen.getByRole("button", { name: "发现" }));
@@ -62,7 +61,6 @@ it("does not open a late discovery result after switching to another service", a
     onDiscover: vi.fn(() => pending),
     onSave: vi.fn(),
     onDelete: vi.fn(),
-    roles,
   };
   const { rerender } = render(<ProvidersSection {...props} selectedIndex={0} selectedProvider={first} />);
   fireEvent.click(screen.getByRole("button", { name: "发现" }));
@@ -101,11 +99,12 @@ it("saves cleared generation settings as unset and preserves an explicit zero te
           save(JSON.stringify(providers));
         }}
         onDelete={vi.fn()}
-        roles={roles}
       />
     );
   }
   render(<Form />);
+  const thinking = screen.getByRole("combobox", { name: "思考" });
+  expect(thinking).toHaveValue("provider");
   const max = screen.getByRole("spinbutton", { name: "最大 Token" });
   const temperature = screen.getByRole("spinbutton", { name: "温度" });
   for (const input of [max, temperature]) {
@@ -118,12 +117,18 @@ it("saves cleared generation settings as unset and preserves an explicit zero te
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   expect(save).toHaveBeenLastCalledWith(expect.not.stringContaining('"maxTokens"'));
   expect(save).toHaveBeenLastCalledWith(expect.not.stringContaining('"temperature"'));
+  expect(save).toHaveBeenLastCalledWith(expect.not.stringContaining('"thinking"'));
+  fireEvent.change(thinking, { target: { value: "disabled" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  expect(save).toHaveBeenLastCalledWith(expect.stringContaining('"thinking":"disabled"'));
+  fireEvent.change(thinking, { target: { value: "provider" } });
   fireEvent.change(temperature, { target: { value: "0" } });
   fireEvent.blur(temperature);
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   expect(save).toHaveBeenLastCalledWith(expect.stringContaining('"temperature":0'));
   expect(newModelEntry("New", "gpt-6.1-sol")).not.toHaveProperty("maxTokens");
   expect(newModelEntry("New", "gpt-6.1-sol")).not.toHaveProperty("temperature");
+  expect(newModelEntry("New", "gpt-6.1-sol")).not.toHaveProperty("thinking");
 });
 
 const roles: LlmRoleAssignments = {

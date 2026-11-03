@@ -62,7 +62,7 @@ async function* responseTurn(
   onReasoning?: OnReasoningChunk,
 ): AsyncGenerator<string, LlmToolResponse, undefined> {
   const client = new OpenAISDK({ baseURL: openAIBaseUrl(config.baseUrl), apiKey: config.apiKey });
-  const thinking = config.thinking ?? config.thinkingDefault;
+  const thinking = config.thinking;
   const stream = await client.responses.create(
     {
       model: config.model,

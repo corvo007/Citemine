@@ -180,7 +180,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 - 所有组件经 `getSettings()` 读运行参数；运行时代码禁止直接读 JSON 文件（例外：`ModelCapabilities.ts` 的 cache → bundle、用户主动的 `preset apply --file`）
 - 模型能力：`${DATA_DIR}/model_capabilities.json` cache → bundle，都不可读时为空并 warn；启动时检查新鲜度、运行时每 24 小时后台刷新，失败保留旧表，生成阶段只读本地
-- **思考模式按角色默认**（10-25，教训 #73）：条目未设 `thinking` 时快搜三角色关、DR 四角色开；条目三态「开启 / 关闭 / 不配置」，前两者对 OpenAI 兼容端点直接发 `thinking: {type}`。回答阶段空流抛 `ProviderError`（附 finish_reason）
+- **思考默认不配置**（11-03 用户修正，取代 10-25 按角色默认）：条目未设 `thinking` 或选「不配置」时，所有角色都不补思考参数，使用服务端默认；显式「开启 / 关闭」才发送对应参数。回答阶段空流仍抛 `ProviderError`（附 finish_reason）；见 `docs/plans/2026-11-03-model-test-and-discovery.md`。
 - **生成参数可不配置**（11-03 用户决定）：`maxTokens` / `temperature` 留空时不补固定默认值；OpenAI / Gemini 省略参数，Anthropic 必填的 max_tokens 从本地模型表读取输出上限（支持 baseModel），生成时不查询官方 / 中转的 Models API；缺失上限保持未知、提示配置。官方 OpenAI GPT-5+ / o 系列走 Responses（`max_output_tokens`、原生 reasoning），工具历史保留加密 reasoning items；见 `docs/plans/2026-11-03-openai-native-api-and-optional-generation.md`。
 - **`CITEMINE_API_KEY` 是 SiliconFlow 一键配置**，守护进程启动时据此填好 LLM / Embedding / Reranker（`src/Server.ts`）。**不是 HTTP 鉴权 token，不要用于路由鉴权**
 

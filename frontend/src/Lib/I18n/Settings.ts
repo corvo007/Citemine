@@ -151,7 +151,6 @@ export const settingsStrings = {
     thinking: "思考",
     baseModel: "能力匹配名",
     baseModelHint: "按这个名字查上下文窗口、输出上限和价格；中转站的模型别名不是真实模型名时填真实名，留空则用模型 ID",
-    thinkingDefaultSuffix: "（默认）",
     thinkingProvider: "不配置",
     thinkingOff: "关闭",
     thinkingOn: "开启",
@@ -389,7 +388,6 @@ export const settingsStrings = {
     baseModel: "Capability name",
     baseModelHint:
       "Context window, output limit and pricing are looked up by this name; fill in the real model when a relay uses an alias, leave empty to use Model",
-    thinkingDefaultSuffix: " (default)",
     thinkingProvider: "Not set",
     thinkingOff: "Off",
     thinkingOn: "On",

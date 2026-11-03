@@ -415,7 +415,6 @@ export function SettingsPage() {
                 onDiscover={discoverModels}
                 onSave={saveProviders}
                 onDelete={deleteProvider}
-                roles={roles}
               />
             )}
             {active === "roles" && (
