@@ -91,7 +91,7 @@ export const RecentAnswers = memo(function RecentAnswers({ hidden, retry, librar
     </div>
     <div className="relative mb-1">
       <Search size={12} className="pointer-events-none absolute left-2 top-2.5 text-faint" />
-      <input type="search" maxLength={500} aria-label={t("history.search")} placeholder={t("history.searchPlaceholder")}
+      <input type="text" role="searchbox" maxLength={500} aria-label={t("history.search")} placeholder={t("history.searchPlaceholder")}
         value={input} onChange={(event) => setInput(event.target.value)}
         onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
         className={HISTORY_FIELD + " w-full pl-6 pr-7"} />
