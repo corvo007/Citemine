@@ -221,6 +221,14 @@ body {
   vertical-align: top;
 }
 
+/* Long equations scroll within the report, including in narrow drawers and on phones. */
+.prose-doc .katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-block: 0.25em;
+}
+
 /* Numbered reference entries: hanging indent under the "[n]" label, as a journal sets them. */
 .prose-doc .reference-entry {
   margin: 0.4em -0.4em;

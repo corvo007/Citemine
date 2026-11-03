@@ -2,6 +2,9 @@ import { Children, cloneElement, isValidElement, memo, useMemo, type ReactNode }
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkCjkFriendly from "remark-cjk-friendly";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
+import "katex/dist/katex.min.css";
 import type { Root } from "hast";
 import { splitAnswerCitations } from "@/Features/Search/Citations";
 import { captionParagraphs } from "@/Lib/Captions";
@@ -218,7 +221,17 @@ export function headingText(children: ReactNode): string {
   return Children.toArray(children)
     .map((child) => {
       if (typeof child === "string" || typeof child === "number") return String(child);
-      if (isValidElement<{ children?: ReactNode }>(child)) return headingText(child.props.children);
+      if (isValidElement<{ children?: ReactNode; className?: string; encoding?: string }>(child)) {
+        // KaTeX includes both MathML and visual HTML. Use its TeX source once, matching the outline slug.
+        if (/\bkatex-html\b/u.test(child.props.className ?? "")) return "";
+        if (child.type === "semantics") {
+          const source = Children.toArray(child.props.children).find(
+            (part) => isValidElement<{ encoding?: string }>(part) && part.props.encoding === "application/x-tex",
+          );
+          if (source != null) return headingText(source);
+        }
+        return headingText(child.props.children);
+      }
       return "";
     })
     .join("");
@@ -245,7 +258,9 @@ const rehypeCaptions = () => (tree: Root) => {
 function injectCitations(children: ReactNode, render: (text: string) => ReactNode): ReactNode {
   return Children.map(children, (child) => {
     if (typeof child === "string") return render(child);
-    if (isValidElement<{ children?: ReactNode }>(child) && child.props.children != null) {
+    if (isValidElement<{ children?: ReactNode; className?: string }>(child) && child.props.children != null) {
+      // Formula indices and TeX annotations are not evidence citations; code stays literal too.
+      if (child.type === "code" || /\bkatex(?:-display|-error)?\b/u.test(child.props.className ?? "")) return child;
       return cloneElement(child, {}, injectCitations(child.props.children, render));
     }
     return child;
@@ -253,7 +268,7 @@ function injectCitations(children: ReactNode, render: (text: string) => ReactNod
 }
 
 /**
- * Render LLM markdown (headings, lists, tables, bold, code) via react-markdown + GFM, styled by
+ * Render LLM markdown (headings, lists, tables, math, bold, code) via react-markdown, styled by
  * the Tailwind typography `prose` plugin. With a CitationContext, inline [ctx-…] markers in
  * text-bearing blocks become clickable evidence chips; with a report's numbered references, `[n]`
  * becomes a chip named after its source that jumps to the entry, and the entries carry ids.
@@ -358,8 +373,8 @@ export const Markdown = memo(function Markdown({
       className={cn("prose prose-doc max-w-none break-words", size === "base" ? "prose-base" : "prose-sm", className)}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkCjkFriendly]}
-        rehypePlugins={[rehypeCaptions]}
+        remarkPlugins={[remarkGfm, remarkCjkFriendly, remarkMath]}
+        rehypePlugins={[rehypeKatex, rehypeCaptions]}
         components={components}
       >
         {content}

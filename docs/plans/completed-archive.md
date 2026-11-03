@@ -61,6 +61,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| LaTeX 公式显示（11-03） | **已完成并部署本机**。共用 Markdown 接入行内 / 块级公式与 math 围栏；保护公式中的引用样式、目录标题和代码字面量。238 项前端测试、类型 / lint / 构建通过，原 BNCT 回答在 Edge 显示 5 处公式且无错误；导出沿原管线，未重制安装包 | [实现与验证](2026-11-03-markdown-math.md) |
 | 前端 MVP 与后端协议（05～06） | **已完成**。快搜 / DR / 论文库 / 设置 / onboarding，i18n、SSE、上传进度与引用；后端 schema、媒体 URL、状态与累计费用协议同步 | [前端 handoff](2026-06-04-frontend-fix-session-handoff.md)、[后端前置清理](2026-04-26-frontend-prep-backend-fixes.md)、[i18n 策略](2026-04-22-i18n-strategy.md) |
 | 视觉、快搜与设置复查（10-23～26） | **本轮完成**。语义化主题、输入与快捷键、流式引用、首证据提速、筛选 / 空态、只读运行页头、设置分区与缺失控件、store 去重；未验证交互仍见当前追踪 | [竞品与点击复查](../research/2026-10-25-frontend-competitor-ui-review.md)、[详细历史](archive/completed-history-2026-10-29.md) |
 | 引用与来源抽屉（10-25～26） | **已实现**。作者年份 chip / DR 数字引用、完整引用段落、冻结试验及数据库记录、完整作者、JCR 分区与有效 PDF 链接；Markdown 组件复用消除点击重挂载 | [复查记录](../research/2026-10-25-frontend-competitor-ui-review.md)、[详细历史](archive/completed-history-2026-10-29.md) |
