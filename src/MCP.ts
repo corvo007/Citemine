@@ -151,8 +151,8 @@ server.tool(
       .describe("Optional filters to narrow results"),
   },
   async ({ queries, maxResults, sources, filters }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const result = await daemonFetch<{ candidates: PaperEntry[]; diagnostics?: string[] }>(
         "/api/queries/search/online",
         {
@@ -196,8 +196,8 @@ server.tool(
     limit: z.number().int().positive().max(100).default(20).describe("Max results"),
   },
   async ({ paperId, direction, limit }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const result = await daemonFetch<{ papers: PaperEntry[] }>(
         `/api/papers/${paperId}/references?direction=${direction}&limit=${limit}`,
         { signal: extra.signal },
@@ -219,8 +219,8 @@ server.tool(
     limit: z.number().int().positive().max(100).default(10).describe("Max results"),
   },
   async ({ paperId, limit }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const result = await daemonFetch<{ papers: PaperEntry[] }>(`/api/papers/${paperId}/similar?limit=${limit}`, {
         signal: extra.signal,
       });
@@ -248,8 +248,8 @@ server.tool(
       .describe("The library the papers go to (see list_libraries; create_library for a new one)"),
   },
   async ({ candidateIds, libraryId }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const result = await daemonFetch<IngestResult>("/api/papers/ingest", {
         body: { candidateIds, libraryId },
         signal: extra.signal,
@@ -301,8 +301,8 @@ server.tool(
     libraryId: z.string().optional().describe("Search only this library (default: every library)"),
   },
   async ({ query, paperIds, topK, maxPerPaper, filters, libraryId }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const result = await daemonFetch<{ results: RetrieveResult[] }>("/api/queries/search/library", {
         body: { query, paperIds, topK, maxPerPaper, filters, libraryId },
         signal: extra.signal,
@@ -337,8 +337,8 @@ server.tool(
     libraryId: z.string().optional().describe("Optional: read the paper only if it is in this library"),
   },
   async ({ paperId, startChunk, endChunk, libraryId }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const result = await daemonFetch<PaperReadResponse>("/api/papers/read", {
         body: { paperId, startChunk, endChunk, libraryId },
         signal: extra.signal,
@@ -371,8 +371,8 @@ server.tool(
         ),
       );
     }
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const libParam = libraryId != null ? `?libraryId=${libraryId}` : "";
       const result = await daemonFetch<PaperMetadata>(`/api/papers/${paperId}${libParam}`, { signal: extra.signal });
       return ok(formatPaperDetails(result));
@@ -391,8 +391,8 @@ server.tool(
     libraryId: z.string().optional().describe("Library ID (default: every library)"),
   },
   async ({ libraryId }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const libParam = libraryId != null ? `?libraryId=${libraryId}` : "";
       const result = await daemonFetch<{ overview: CorpusOverview }>(`/api/papers/stats${libParam}`, {
         signal: extra.signal,
@@ -414,8 +414,8 @@ server.tool(
     offset: z.number().int().nonnegative().default(0).describe("Papers to skip, for the next page (default 0)"),
   },
   async ({ libraryId, offset }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const page = await daemonListPapersPage(libraryId, offset, LIST_PAPERS_PAGE_SIZE, extra.signal);
       if (page.total === 0)
         return ok(`Library ${libraryId} is empty. Use search_online + ingest_papers to add papers.`);
@@ -442,8 +442,8 @@ server.tool(
   "List the user's libraries with paper counts (the paper sets Deep Research runs collect are not listed). Reads span every library unless they name one; writes (ingest, add, remove, browser_download) name their library.",
   {},
   async (_params, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const result = await daemonFetch<LibraryListResponse>("/api/libraries", {
         body: { action: "list" },
         signal: extra.signal,
@@ -467,8 +467,8 @@ server.tool(
     description: z.string().optional().describe("Optional description"),
   },
   async ({ displayName, description }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       const result = await daemonFetch<{ id: string }>("/api/libraries", {
         body: { action: "create", displayName, description },
         signal: extra.signal,
@@ -488,8 +488,8 @@ server.tool(
     libraryId: z.string().min(1).describe("The library to tag the paper into"),
   },
   async ({ paperId, libraryId }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       await daemonFetch("/api/papers/add-to-library", {
         body: { paperId, libraryId },
         signal: extra.signal,
@@ -515,8 +515,8 @@ server.tool(
       ),
   },
   async ({ paperId, libraryId, deleteIfLast }, extra) => {
-    await ensureDaemon();
     try {
+      await ensureDaemon();
       // The facts the papers page shows before it asks: which libraries the paper is in, by name.
       const paper = await daemonFetch<PaperMetadata>(`/api/papers/${encodeURIComponent(paperId)}`, {
         signal: extra.signal,
@@ -573,6 +573,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  process.stderr.write(`MCP server error: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.stderr.write(`MCP server error: ${fail(err).content[0].text}\n`);
   process.exit(1);
 });
