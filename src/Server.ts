@@ -309,9 +309,13 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     const error = z.object({ code: z.literal("EADDRINUSE") }).safeParse(cause);
     if (!error.success) throw cause;
     if (opts?.autoPort !== true) {
-      throw new StartupError("PORT_IN_USE", `端口 ${port} 正被其他程序使用。请关闭对应程序，或选择其他端口后重试。`, {
-        cause,
-      });
+      throw new StartupError(
+        "PORT_IN_USE",
+        `Port ${port} is in use. Close the program using it, or choose another port and try again.`,
+        {
+          cause,
+        },
+      );
     }
     log.warn({ module: "Daemon", port }, "Preferred port is occupied; selecting an available port");
     server.listen(0, hostname);

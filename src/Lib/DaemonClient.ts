@@ -109,12 +109,12 @@ async function probeDaemon(port: number, recorded = false): Promise<DaemonHealth
     if (recorded && cause instanceof StartupError && cause.code === "SERVICE_INCOMPATIBLE") {
       throw new StartupError(
         "SERVICE_INCOMPATIBLE",
-        "资料库记录的旧版 CiteMine 服务仍在运行，无法确认兼容性。请先关闭对应服务，再重新打开。",
+        "An older CiteMine service is still running for this data directory. Close that service and reopen CiteMine to use the current version.",
         { cause },
       );
     }
     if (cause instanceof StartupError && ["PORT_IN_USE", "SERVICE_INCOMPATIBLE"].includes(cause.code)) {
-      process.stderr.write(`端口 ${port} 已有其他服务，正在寻找可用的 CiteMine 服务。\n`);
+      process.stderr.write(`Port ${port} is used by another service; looking for an available CiteMine service.\n`);
       return null;
     }
     throw cause;
@@ -159,7 +159,7 @@ export async function connectDaemon(
   if (recordedPort != null && health == null) {
     // A previous process may be shutting down, starting, or no longer identifiable.
     // The ownership lock below prevents a second daemon from touching its databases.
-    process.stderr.write("正在检查资料库服务的状态。\n");
+    process.stderr.write("Checking the service recorded for this data directory.\n");
   }
   if (health != null && usesDataDirectory(health)) {
     const plan = expected == null ? "reuse" : planDaemonReuse(health, expected);
@@ -168,7 +168,7 @@ export async function connectDaemon(
     if (plan === "refuse") {
       throw new StartupError(
         "SERVICE_INCOMPATIBLE",
-        "这份资料库正在由其他版本的 CiteMine 使用。请关闭对应的 CiteMine 服务后重新打开。",
+        "This data directory is in use by a different version of CiteMine. Close that service and reopen CiteMine.",
         { cause: new Error(mismatch) },
       );
     }
@@ -176,7 +176,7 @@ export async function connectDaemon(
     if (!stopped.ok) {
       throw new StartupError(
         "SERVICE_BUSY",
-        "这份资料库中的服务正在运行任务，暂时无法更新。请等待任务完成后重新打开 CiteMine。",
+        "The CiteMine service is running tasks and cannot be updated yet. Wait for those tasks to finish, then reopen CiteMine.",
         { cause: new Error(`${mismatch} (${stopped.status})`) },
       );
     }
@@ -185,11 +185,16 @@ export async function connectDaemon(
     const deadline = Date.now() + 10_000;
     while ((await probeDaemon(port)) != null || existsSync(portFile)) {
       if (Date.now() >= deadline)
-        throw new StartupError("START_TIMEOUT", "旧的 CiteMine 服务仍在关闭，请稍后重新打开。");
+        throw new StartupError(
+          "START_TIMEOUT",
+          "The previous CiteMine service is still shutting down. Wait a moment and try again.",
+        );
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   } else if (health != null) {
-    process.stderr.write(`端口 ${port} 上的 CiteMine 使用另一份资料库，正在选择空闲端口。\n`);
+    process.stderr.write(
+      `The CiteMine service on port ${port} uses another data directory; selecting an available port.\n`,
+    );
     port = 0;
   }
 
@@ -244,7 +249,7 @@ export async function connectDaemon(
       if (expected != null && planDaemonReuse(ready, expected) !== "reuse") {
         throw new StartupError(
           "SERVICE_INCOMPATIBLE",
-          "资料库中的 CiteMine 服务与当前版本不匹配，请关闭对应服务后重试。",
+          "The service for this data directory does not match the current CiteMine version. Close that service and try again.",
         );
       }
       rmSync(startErrorPath, { force: true });
@@ -265,7 +270,10 @@ export async function connectDaemon(
     rmSync(startErrorPath, { force: true });
     throw new StartupError(failure.code, failure.message, { cause: new Error(failure.details) });
   }
-  throw new StartupError("START_TIMEOUT", "CiteMine 服务启动超时。请稍后重试，或打开日志查看详细原因。");
+  throw new StartupError(
+    "START_TIMEOUT",
+    "The CiteMine service did not start in time. Try again, or open the logs for details.",
+  );
 }
 
 // ─── daemonFetch ───

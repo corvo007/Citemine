@@ -15,6 +15,7 @@ export type DaemonHealth = z.infer<typeof daemonHealthSchema>;
 /** `/health` before 2026-10-27 had no daemon identity. */
 export const legacyHealthSchema = z.object({ status: z.literal("ok") });
 
+/** Shared startup protocol. Messages use English until a client localizes the stable code. */
 export const startupErrorSchema = z.object({
   code: z.enum([
     "DATA_DIRECTORY_IN_USE",

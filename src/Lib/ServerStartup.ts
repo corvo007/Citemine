@@ -18,7 +18,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     if (describeStartupError(cause).code === "DATABASE_BUSY") {
       throw new StartupError(
         "DATA_DIRECTORY_IN_USE",
-        `这份资料库已由另一个 CiteMine 进程使用。请关闭对应的 CiteMine 服务后重试。\n\n资料库位置\n${dataDir}`,
+        `This data directory is already in use by another CiteMine process. Close that service and try again.\n\nData directory\n${dataDir}`,
         { cause },
       );
     }
@@ -36,7 +36,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     release();
     const failure = describeStartupError(cause);
     if (failure.code === "DATABASE_BUSY") {
-      throw new StartupError(failure.code, `${failure.message}\n\n资料库位置\n${dataDir}`, { cause });
+      throw new StartupError(failure.code, `${failure.message}\n\nData directory\n${dataDir}`, { cause });
     }
     throw cause;
   }

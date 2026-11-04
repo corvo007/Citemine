@@ -27,13 +27,14 @@ export function describeStartupError(error: unknown): StartupFailure {
   if (system.success && /^(SQLITE_BUSY|SQLITE_LOCKED)(_|$)/.test(system.data.code)) {
     return {
       code: "DATABASE_BUSY",
-      message: "资料库正被其他程序占用。请等待正在进行的写入完成，或关闭使用该资料库的程序后重试。",
+      message:
+        "The database is locked by another program. Wait for its write operation to finish, or close that program and try again.",
     };
   }
   if (error instanceof Error && error.cause != null) return describeStartupError(error.cause);
   return {
     code: "START_FAILED",
-    message: "CiteMine 服务暂时无法启动。请重试，或打开日志查看详细原因。",
+    message: "Unable to start the CiteMine service. Try again, or open the logs for details.",
     details: error instanceof Error ? (error.stack ?? error.message) : String(error),
   };
 }

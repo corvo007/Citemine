@@ -43,11 +43,11 @@ export function guardNavigation(contents: WebContents, origin: string): void {
   contents.on("will-prevent-unload", (event) => {
     const options: MessageBoxSyncOptions = {
       type: "question",
-      buttons: ["放弃修改并离开", "留在此页"],
+      buttons: ["Discard Changes and Leave", "Stay"],
       defaultId: 1,
       cancelId: 1,
-      message: "有未保存的修改",
-      detail: "关闭或重新加载后，设置页里还没保存的修改会丢失。",
+      message: "Unsaved changes",
+      detail: "Closing or reloading this page will discard unsaved settings.",
     };
     const owner = BrowserWindow.fromWebContents(contents);
     const choice = owner == null ? dialog.showMessageBoxSync(options) : dialog.showMessageBoxSync(owner, options);

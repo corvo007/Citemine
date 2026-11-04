@@ -23,10 +23,12 @@ async function showStartupError(error: unknown): Promise<void> {
   console.error("CiteMine startup failed", error);
   const result = await dialog.showMessageBox({
     type: "error",
-    title: "无法打开 CiteMine",
+    title: "Unable to open CiteMine",
     message:
-      error instanceof BackendStartupError ? error.message : "CiteMine 暂时无法打开，请重试，或查看日志了解详细原因。",
-    buttons: ["好", "查看日志"],
+      error instanceof BackendStartupError
+        ? error.message
+        : "Unable to open CiteMine. Try again, or choose View Logs for details.",
+    buttons: ["OK", "View Logs"],
     defaultId: 0,
     cancelId: 0,
   });
@@ -56,7 +58,7 @@ async function openWindow(): Promise<void> {
  * The daemon may have exited while the window stayed open (idle shutdown, crash, system sleep).
  * Re-run the bootstrap, which restarts it if needed, then reload the page when it failed to load or
  * now talks to a new daemon process. Concurrent triggers share one attempt, so a reload that fails
- * again cannot loop; the user retries from 视图 → 重新加载.
+ * again cannot loop; the user retries from View → Reload.
  */
 function recover(target: BrowserWindow, url: string, failed: boolean): Promise<void> {
   recovering ??= (async () => {
@@ -113,7 +115,10 @@ async function createWindow(): Promise<void> {
   next.webContents.on("render-process-gone", (_event, details) => {
     console.error("CiteMine renderer exited", details);
     if (details.reason !== "clean-exit") {
-      dialog.showErrorBox("CiteMine 页面已停止", "请重新打开窗口。后端任务会继续运行。");
+      dialog.showErrorBox(
+        "CiteMine page stopped",
+        "Reopen the window to continue. Background tasks will keep running.",
+      );
       next.close();
     }
   });
@@ -146,7 +151,7 @@ if (!app.requestSingleInstanceLock()) {
           { role: "fileMenu" },
           { role: "editMenu" },
           {
-            label: "视图",
+            label: "View",
             submenu: [
               { role: "reload" },
               { role: "toggleDevTools" },

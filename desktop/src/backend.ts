@@ -52,7 +52,7 @@ export async function connectBackend(): Promise<Backend> {
     } catch (logError) {
       console.error("Cannot write CiteMine startup log", logError);
     }
-    let message = "CiteMine 服务暂时无法启动。请重试，或选择「查看日志」了解详细原因。";
+    let message = "Unable to start the CiteMine service. Try again, or choose View Logs for details.";
     if (command.success && command.data.stdout.trim().length > 0) {
       try {
         const failure = bootstrapErrorSchema.safeParse(JSON.parse(command.data.stdout));
@@ -65,12 +65,14 @@ export async function connectBackend(): Promise<Backend> {
   }
   // The daemon runs from here on: what follows says why this one cannot be used, not that it failed to start.
   if (result.version !== app.getVersion()) {
-    throw new BackendStartupError("CiteMine 的界面与内置服务版本不一致。请重新安装完整的 CiteMine 应用后重试。");
+    throw new BackendStartupError(
+      "The CiteMine interface and bundled service have different versions. Reinstall the complete CiteMine app and try again.",
+    );
   }
   // Opening it would show the daemon's JSON 404. It may be running tasks, so it is left alone.
   if (!result.frontend) {
     throw new BackendStartupError(
-      `这份资料库正在由开发版 CiteMine 使用。请先结束开发服务，再重新打开桌面版。\n\n资料库位置\n${result.dataDir}`,
+      `This data directory is in use by a development service that does not serve the desktop interface. Stop that service and reopen CiteMine.\n\nData directory\n${result.dataDir}`,
     );
   }
   return { origin: `http://127.0.0.1:${result.port}`, started: result.started };
