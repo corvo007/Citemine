@@ -20,12 +20,13 @@ import { Command } from "commander";
 import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, DaemonError } from "@/Lib/DaemonClient";
 import { connectDaemon, daemonListPapers } from "@/Lib/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, resolve, join } from "node:path";
+import { basename, resolve } from "node:path";
 import { uploadResultEventSchema, type RemovePaperResponse } from "@/Types/Api";
 import { registerDomainCommands } from "@/CLI/Domain";
 import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
 import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
+import { describeStartupError } from "@/Lib/StartupError";
 import { zoteroConfigSchema, zoteroImportResultSchema, zoteroSyncResultSchema } from "@/Types/Zotero";
 import { evidenceRationaleEventSchema, evidenceRationaleNoticeSchema } from "@/Types/EvidenceRationale";
 
@@ -155,19 +156,14 @@ program
           },
           enableTrace,
           opts.debug,
-        ).catch((cause: unknown) => {
-          throw new Error(
-            `${cause instanceof Error ? cause.message : String(cause)}\nLogs: ${join(resolveDataDir(), "logs")}`,
-            { cause },
-          );
-        });
+        );
         out(
           opts.json === true
             ? JSON.stringify({ port, version: CITEMINE_VERSION, build, started, frontend, dataDir: resolveDataDir() })
             : `Daemon running on port ${port}`,
         );
       } else {
-        const { startServer } = await import("@/Server");
+        const { startServer } = await import("@/Lib/ServerStartup");
         await startServer({
           port: opts.port != null ? Number(opts.port) : undefined,
           idleTimeoutMs: 0,
@@ -1689,6 +1685,11 @@ browserConnector
 // ─── Parse and execute ───
 
 program.parseAsync(process.argv).catch((err) => {
+  if (process.argv[2] === "serve" && process.argv.includes("--json")) {
+    out(JSON.stringify({ error: describeStartupError(err) }));
+    process.exitCode = 1;
+    return;
+  }
   if (err instanceof DaemonError) {
     try {
       const body = JSON.parse(err.body) as Record<string, unknown>;

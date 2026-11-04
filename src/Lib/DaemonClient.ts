@@ -9,7 +9,8 @@
  *   daemonUploadSSE() — multipart POST + consume SSE stream
  */
 
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, realpathSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
   paperListResponseSchema,
@@ -18,7 +19,8 @@ import {
   type PaperMetadata,
 } from "@/Types/Library";
 import { resolveDataDir } from "@/Lib/Paths";
-import { daemonHealthSchema, legacyHealthSchema, type DaemonHealth } from "@/Types/Daemon";
+import { daemonHealthSchema, legacyHealthSchema, startupErrorSchema, type DaemonHealth } from "@/Types/Daemon";
+import { StartupError } from "@/Lib/StartupError";
 import { formatIdentity, planDaemonReuse, type DaemonIdentity } from "@/Lib/Version";
 
 // ─── Error class ───
@@ -35,18 +37,25 @@ export class DaemonError extends Error {
 
 // ─── Port discovery ───
 
-function resolvePort(): number {
-  // 1. Port file (written by daemon on startup)
+function readPortFile(): number | undefined {
   const portFile = join(resolveDataDir(), "daemon.port");
-  if (existsSync(portFile)) {
+  try {
     const parsed = Number(readFileSync(portFile, "utf8").trim());
-    if (!isNaN(parsed) && parsed > 0) return parsed;
+    if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) return parsed;
+  } catch (cause) {
+    if (!(cause instanceof Error && "code" in cause && cause.code === "ENOENT")) throw cause;
   }
+  return undefined;
+}
+
+function resolvePort(): number {
+  const recorded = readPortFile();
+  if (recorded != null) return recorded;
   // 2. Env var
   const envPort = process.env["CITEMINE_PORT"] ?? process.env["PORT"];
   if (envPort != null) {
     const parsed = Number(envPort);
-    if (!isNaN(parsed) && parsed > 0) return parsed;
+    if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) return parsed;
   }
   // 3. Default
   return 3000;
@@ -61,7 +70,7 @@ export function getDaemonUrl(): string {
  * so this file is how a CLI, MCP or desktop start learns the reason (e.g. settings that no longer parse).
  */
 export function daemonStartErrorPath(): string {
-  return join(resolveDataDir(), "daemon.start-error");
+  return process.env["CITEMINE_START_ERROR_PATH"] ?? join(resolveDataDir(), "daemon.start-error");
 }
 
 // ─── ensureDaemon ───
@@ -75,21 +84,46 @@ async function readDaemonHealth(url: string): Promise<DaemonHealth | null> {
   }
   const stopHint = `stop it with \`citemine stop\`, \`curl -X POST ${url}/shutdown\` or by ending its process, then retry`;
   const message = `Port at ${url} is occupied by a service without CiteMine daemon identity — another program, or a CiteMine daemon from before 2026-10-27. Stop that program or choose another port (CITEMINE_PORT); for an old CiteMine, ${stopHint}.`;
-  if (!res.ok) throw new Error(message);
+  if (!res.ok) throw new StartupError("PORT_IN_USE", message);
   let body: unknown;
   try {
     body = await res.json();
   } catch (cause) {
-    throw new Error(message, { cause });
+    throw new StartupError("PORT_IN_USE", message, { cause });
   }
   const parsed = daemonHealthSchema.safeParse(body);
   if (parsed.success) return parsed.data;
   if (legacyHealthSchema.safeParse(body).success) {
-    throw new Error(
+    throw new StartupError(
+      "SERVICE_INCOMPATIBLE",
       `Port at ${url} answers like a CiteMine daemon from before 2026-10-27, which cannot report its version or data directory. To replace it, ${stopHint}.`,
     );
   }
-  throw new Error(message);
+  throw new StartupError("PORT_IN_USE", message);
+}
+
+async function probeDaemon(port: number, recorded = false): Promise<DaemonHealth | null> {
+  try {
+    return await readDaemonHealth(`http://127.0.0.1:${port}`);
+  } catch (cause) {
+    if (recorded && cause instanceof StartupError && cause.code === "SERVICE_INCOMPATIBLE") {
+      throw new StartupError(
+        "SERVICE_INCOMPATIBLE",
+        "资料库记录的旧版 CiteMine 服务仍在运行，无法确认兼容性。请先关闭对应服务，再重新打开。",
+        { cause },
+      );
+    }
+    if (cause instanceof StartupError && ["PORT_IN_USE", "SERVICE_INCOMPATIBLE"].includes(cause.code)) {
+      process.stderr.write(`端口 ${port} 已有其他服务，正在寻找可用的 CiteMine 服务。\n`);
+      return null;
+    }
+    throw cause;
+  }
+}
+
+function usesDataDirectory(health: DaemonHealth): boolean {
+  const wanted = resolveDataDir();
+  return existsSync(health.dataDir) && existsSync(wanted) && realpathSync(health.dataDir) === realpathSync(wanted);
 }
 
 /**
@@ -115,45 +149,53 @@ export async function connectDaemon(
   trace?: boolean,
   debug?: boolean,
 ): Promise<{ port: number; started: boolean; frontend: boolean }> {
-  const port = opts?.port ?? resolvePort();
+  const recordedPort = readPortFile();
+  let port = recordedPort ?? opts?.port ?? resolvePort();
   const url = `http://127.0.0.1:${port}`;
   const expected = opts?.expected;
 
   // Health check — already running?
-  const health = await readDaemonHealth(url);
-  if (health != null) {
-    if (health.dataDir !== resolveDataDir()) {
-      throw new Error(
-        `CiteMine at ${url} uses ${health.dataDir}; requested ${resolveDataDir()}. Use its data directory or choose another port.`,
-      );
-    }
+  const health = await probeDaemon(port, recordedPort != null);
+  if (recordedPort != null && health == null) {
+    // A previous process may be shutting down, starting, or no longer identifiable.
+    // The ownership lock below prevents a second daemon from touching its databases.
+    process.stderr.write("正在检查资料库服务的状态。\n");
+  }
+  if (health != null && usesDataDirectory(health)) {
     const plan = expected == null ? "reuse" : planDaemonReuse(health, expected);
     if (expected == null || plan === "reuse") return { port, started: false, frontend: health.frontend === true };
     const mismatch = `CiteMine at ${url} runs ${formatIdentity(health)}; this client needs ${formatIdentity(expected)}.`;
     if (plan === "refuse") {
-      throw new Error(
-        `${mismatch} A daemon is replaced automatically only between two release builds, so development and pre-build-id daemons are left running: stop it with \`citemine stop\` (or end \`yarn dev\` / its process), then reopen CiteMine.`,
+      throw new StartupError(
+        "SERVICE_INCOMPATIBLE",
+        "这份资料库正在由其他版本的 CiteMine 使用。请关闭对应的 CiteMine 服务后重新打开。",
+        { cause: new Error(mismatch) },
       );
     }
     const stopped = await fetch(`${url}/shutdown/idle`, { method: "POST", signal: AbortSignal.timeout(5000) });
     if (!stopped.ok) {
-      throw new Error(
-        `${mismatch} Safe restart refused (${stopped.status}): finish or cancel its running tasks, then reopen CiteMine.`,
+      throw new StartupError(
+        "SERVICE_BUSY",
+        "这份资料库中的服务正在运行任务，暂时无法更新。请等待任务完成后重新打开 CiteMine。",
+        { cause: new Error(`${mismatch} (${stopped.status})`) },
       );
     }
     // The port file is removed last in shutdown, after the database is closed.
     const portFile = join(resolveDataDir(), "daemon.port");
     const deadline = Date.now() + 10_000;
-    while ((await readDaemonHealth(url)) != null || existsSync(portFile)) {
-      if (Date.now() >= deadline) throw new Error(`Old daemon ${formatIdentity(health)} did not shut down within 10s`);
+    while ((await probeDaemon(port)) != null || existsSync(portFile)) {
+      if (Date.now() >= deadline)
+        throw new StartupError("START_TIMEOUT", "旧的 CiteMine 服务仍在关闭，请稍后重新打开。");
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
+  } else if (health != null) {
+    process.stderr.write(`端口 ${port} 上的 CiteMine 使用另一份资料库，正在选择空闲端口。\n`);
+    port = 0;
   }
 
   // Fork daemon
   process.stderr.write("Starting CiteMine daemon...\n");
-  const startErrorPath = daemonStartErrorPath();
-  rmSync(startErrorPath, { force: true });
+  const startErrorPath = join(resolveDataDir(), `daemon.start-error.${randomUUID()}`);
   const { spawn } = await import("node:child_process");
   // Single-entry dispatch: re-enter citemine.js (packaged) / Entry.ts (dev) with
   // CITEMINE_ROLE=daemon, which routes to the daemon branch. Already the
@@ -172,6 +214,7 @@ export async function connectDaemon(
       ...process.env,
       CITEMINE_ROLE: "daemon",
       CITEMINE_DATA_DIR: resolveDataDir(),
+      CITEMINE_START_ERROR_PATH: startErrorPath,
       PORT: String(port),
       ...(typeof __CITEMINE_PACKAGED__ === "undefined" || !__CITEMINE_PACKAGED__
         ? { TSX_TSCONFIG_PATH: join(import.meta.dirname, "..", "..", "tsconfig.json") }
@@ -181,6 +224,10 @@ export async function connectDaemon(
     },
   });
   let exitCode: number | null | undefined;
+  let spawnError: Error | undefined;
+  child.once("error", (error) => {
+    spawnError = error;
+  });
   child.once("exit", (code) => {
     exitCode = code;
   });
@@ -190,25 +237,35 @@ export async function connectDaemon(
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 300));
-    if (exitCode !== undefined) {
-      const reason = existsSync(startErrorPath)
-        ? readFileSync(startErrorPath, "utf8")
-        : `it exited with code ${exitCode ?? "unknown"}; see the logs at ${join(resolveDataDir(), "logs")}`;
-      throw new Error(`CiteMine daemon failed to start: ${reason}`);
-    }
-    const ready = await readDaemonHealth(url);
-    if (ready != null) {
-      if (ready.dataDir !== resolveDataDir())
-        throw new Error(`Daemon data directory does not match ${resolveDataDir()}`);
+    if (spawnError != null) throw spawnError;
+    const actualPort = readPortFile();
+    const ready = actualPort != null ? await probeDaemon(actualPort) : null;
+    if (ready != null && usesDataDirectory(ready)) {
       if (expected != null && planDaemonReuse(ready, expected) !== "reuse") {
-        throw new Error(`Started daemon ${formatIdentity(ready)} does not match ${formatIdentity(expected)}`);
+        throw new StartupError(
+          "SERVICE_INCOMPATIBLE",
+          "资料库中的 CiteMine 服务与当前版本不匹配，请关闭对应服务后重试。",
+        );
       }
+      rmSync(startErrorPath, { force: true });
       process.stderr.write("Daemon ready.\n");
-      return { port, started: true, frontend: ready.frontend === true };
+      return { port: actualPort ?? port, started: exitCode === undefined, frontend: ready.frontend === true };
+    }
+    if (exitCode !== undefined && existsSync(startErrorPath)) {
+      const failure = startupErrorSchema.parse(JSON.parse(readFileSync(startErrorPath, "utf8")));
+      // Another simultaneous client may be starting the owner; wait for its port file.
+      if (failure.code === "DATA_DIRECTORY_IN_USE") continue;
+      rmSync(startErrorPath, { force: true });
+      throw new StartupError(failure.code, failure.message, { cause: new Error(failure.details) });
     }
   }
 
-  throw new Error(`Daemon did not start within 10s on port ${port}. Check logs at ${join(resolveDataDir(), "logs")}`);
+  if (existsSync(startErrorPath)) {
+    const failure = startupErrorSchema.parse(JSON.parse(readFileSync(startErrorPath, "utf8")));
+    rmSync(startErrorPath, { force: true });
+    throw new StartupError(failure.code, failure.message, { cause: new Error(failure.details) });
+  }
+  throw new StartupError("START_TIMEOUT", "CiteMine 服务启动超时。请稍后重试，或打开日志查看详细原因。");
 }
 
 // ─── daemonFetch ───

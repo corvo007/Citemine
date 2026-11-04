@@ -8,6 +8,7 @@
 
 import { writeFileSync, unlinkSync, existsSync, readFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { once } from "node:events";
 import { z } from "zod";
 import { resolveDataDir } from "@/Lib/Paths";
 import { initLogger, log, flushLogger } from "@/Lib/Logger";
@@ -36,6 +37,7 @@ import {
 import { setContactEmail } from "@/Lib/HttpClient";
 import { stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
 import app, { setShutdownCallback } from "@/App";
+import { StartupError } from "@/Lib/StartupError";
 
 // ─── Types ───
 
@@ -51,6 +53,8 @@ export interface StartServerOpts {
   hostname?: string;
   /** HTTP port. Default: env PORT ?? 3000 */
   port?: number;
+  /** Background daemons select an available port if the preferred port is occupied. */
+  autoPort?: boolean;
   /** Must be set via CITEMINE_DATA_DIR before importing Server when overriding the default. */
   dataDir?: string;
   /** Log level. Default: env LOG_LEVEL ?? "info" */
@@ -80,7 +84,12 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   if (dataDir !== DATA_DIR) {
     throw new Error("Set CITEMINE_DATA_DIR before importing Server so the database and daemon use the same directory.");
   }
-  const port = opts?.port ?? Number(process.env["PORT"] ?? 3000);
+  let port = z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(65535)
+    .parse(opts?.port ?? process.env["PORT"] ?? 3000);
   const hostname = z
     .string()
     .min(1)
@@ -294,6 +303,21 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   // Fix the build identity before listening, so /health reports the executable this daemon started from.
   await citemineBuildId();
   const server: ServerType = serve({ fetch: wrappedFetch, port, hostname });
+  try {
+    await once(server, "listening");
+  } catch (cause) {
+    const error = z.object({ code: z.literal("EADDRINUSE") }).safeParse(cause);
+    if (!error.success) throw cause;
+    if (opts?.autoPort !== true) {
+      throw new StartupError("PORT_IN_USE", `端口 ${port} 正被其他程序使用。请关闭对应程序，或选择其他端口后重试。`, {
+        cause,
+      });
+    }
+    log.warn({ module: "Daemon", port }, "Preferred port is occupied; selecting an available port");
+    server.listen(0, hostname);
+    await once(server, "listening");
+  }
+  port = z.object({ port: z.number().int().positive() }).parse(server.address()).port;
   log.info(`Server running on http://${hostname}:${port}`);
 
   // ── Port file ──

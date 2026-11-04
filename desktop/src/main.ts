@@ -1,5 +1,5 @@
-import { app, BrowserWindow, dialog, Menu, powerMonitor, session } from "electron";
-import { connectBackend } from "./backend.js";
+import { app, BrowserWindow, dialog, Menu, powerMonitor, session, shell } from "electron";
+import { connectBackend, BackendStartupError } from "./backend.js";
 import { guardNavigation } from "./navigation.js";
 import { mkdirSync } from "node:fs";
 import { z } from "zod";
@@ -19,6 +19,20 @@ let recovering: Promise<void> | undefined;
 const ERR_ABORTED = -3;
 const abortedLoadSchema = z.object({ code: z.literal("ERR_ABORTED") });
 
+async function showStartupError(error: unknown): Promise<void> {
+  console.error("CiteMine startup failed", error);
+  const result = await dialog.showMessageBox({
+    type: "error",
+    title: "无法打开 CiteMine",
+    message:
+      error instanceof BackendStartupError ? error.message : "CiteMine 暂时无法打开，请重试，或查看日志了解详细原因。",
+    buttons: ["好", "查看日志"],
+    defaultId: 0,
+    cancelId: 0,
+  });
+  if (result.response === 1) await shell.openPath(app.getPath("logs"));
+}
+
 async function openWindow(): Promise<void> {
   if (window != null) {
     if (window.isMinimized()) window.restore();
@@ -28,8 +42,8 @@ async function openWindow(): Promise<void> {
   }
   if (opening != null) return opening;
   opening = createWindow()
-    .catch((error: unknown) => {
-      dialog.showErrorBox("无法打开 CiteMine", error instanceof Error ? error.message : String(error));
+    .catch(async (error: unknown) => {
+      await showStartupError(error);
       app.quit();
     })
     .finally(() => {
@@ -61,10 +75,7 @@ function recover(target: BrowserWindow, url: string, failed: boolean): Promise<v
     } catch (error) {
       if (abortedLoadSchema.safeParse(error).success) return;
       console.error("CiteMine backend recovery failed", error);
-      dialog.showErrorBox(
-        "CiteMine 后端不可用",
-        `${error instanceof Error ? error.message : String(error)}\n\n可在「视图 → 重新加载」重试。`,
-      );
+      await showStartupError(error);
     }
   })().finally(() => {
     recovering = undefined;
@@ -154,8 +165,8 @@ if (!app.requestSingleInstanceLock()) {
       });
       await openWindow();
     })
-    .catch((error: unknown) => {
-      dialog.showErrorBox("无法打开 CiteMine", String(error));
+    .catch(async (error: unknown) => {
+      await showStartupError(error);
       app.quit();
     });
 }
