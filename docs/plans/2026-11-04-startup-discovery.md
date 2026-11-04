@@ -24,6 +24,17 @@ macOS arm64 的 DMG 和 ZIP 已重新生成。真实打包应用验证了端口�
 
 源码 CLI、普通 Node bundle、便携包、SEA、桌面版和 MCP 共用启动发现与资料库所有权逻辑。后台模式动态选端口，前台 `serve`、开发服务器和 Docker 使用明确的监听端口，冲突时返回英文错误。Docker 的端口映射和健康检查都依赖固定容器端口。浏览器前端的离线提示继续使用已有中英文翻译。
 
+MCP 实测发现 13 个工具将 `ensureDaemon()` 放在错误处理之外，SDK 接管错误后丢失启动错误码。现已将检查移入各工具已有的错误处理，统一通过 `fail()` 返回英文错误与代码，MCP 初始化失败的 stderr 也使用同一格式。
+
+| 客户端形态 | 本轮验证 |
+| --- | --- |
+| 源码 CLI、Node bundle、便携包、SEA | macOS 上每种入口通过 9 类进程测试，覆盖固定端口冲突、动态发现、不同资料库、失效记录、旧服务、并发启动、重复进程、SQLite 锁及崩溃恢复；检查输出为英文 |
+| 上述四种形态的 MCP stdio | 实际初始化、工具发现、列出库、数据库写锁后的 `DATABASE_BUSY` 英文响应，以及释放锁后重试均通过 |
+| macOS arm64 桌面包 | 动态端口、数据库锁的英文弹窗及 `View Logs`，原有 8 项 smoke 均通过 |
+| 浏览器前端 | 现有中英文资源、动态消息及语言切换共 6 项 i18n 测试通过 |
+| Docker | 核对前台入口、固定容器端口、映射和健康检查，容器运行需在对应环境验证 |
+| Windows / Linux | 共用实现已更新，安装器和原生运行待对应系统验证 |
+
 ## 依据
 
 - [Node.js server.listen](https://nodejs.org/api/net.html#serverlistenport-host-backlog-callback) 支持端口 0，实际端口在监听后读取。
