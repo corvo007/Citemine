@@ -1,8 +1,9 @@
-import { Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Check, Plug, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
 import { ROLE_LABEL_KEYS } from "@/Lib/ModelRoles";
+import { buttonClass, EmptyState } from "@/Components/Ui";
 import { newModelEntry, providerConnectionKey } from "./Factories";
 import { ModelDiscoveryDialog } from "./ModelDiscovery";
 import { ModelTest } from "./ModelTest";
@@ -72,6 +73,13 @@ export function ProvidersSection({
     (target ?? addRef.current)?.focus();
     setRefocus(null);
   }, [refocus]);
+  const addProvider = () => {
+    setProviders((current) => [
+      ...current,
+      { id: "", name: t("settings.newProvider"), type: "openai", apiHost: "", apiKey: "", enabled: true, models: [] },
+    ]);
+    setSelectedIndex(providers.length);
+  };
   const updateProvider = (patch: Partial<LlmProviderConfig>) => {
     setProviders((current) =>
       current.map((provider, index) => (index === selectedIndex ? { ...provider, ...patch } : provider)),
@@ -96,6 +104,31 @@ export function ProvidersSection({
       ),
     );
   };
+
+  if (providers.length === 0) {
+    return (
+      <section>
+        <Header title={t("settings.navProviders")} onSave={onSave} busy={busy} />
+        <EmptyState
+          icon={Plug}
+          title={t("settings.noProviders")}
+          description={t("settings.noProvidersHint")}
+          className="min-h-72 justify-center py-10"
+        >
+          <button
+            ref={addRef}
+            type="button"
+            disabled={busy}
+            onClick={addProvider}
+            className={`inline-flex ${buttonClass("primary", "sm")}`}
+          >
+            <Plus size={14} />
+            {t("settings.addProvider")}
+          </button>
+        </EmptyState>
+      </section>
+    );
+  }
 
   return (
     <section>
@@ -166,26 +199,11 @@ export function ProvidersSection({
                 )}
               </div>
             ))}
-            {providers.length === 0 && <div className="px-3 py-2 text-sm text-faint">{t("settings.noProviders")}</div>}
           </div>
           <button
             ref={addRef}
             type="button"
-            onClick={() => {
-              setProviders((current) => [
-                ...current,
-                {
-                  id: "",
-                  name: t("settings.newProvider"),
-                  type: "openai",
-                  apiHost: "",
-                  apiKey: "",
-                  enabled: true,
-                  models: [],
-                },
-              ]);
-              setSelectedIndex(providers.length);
-            }}
+            onClick={addProvider}
             className="mt-2 flex h-8 w-full items-center justify-center gap-1 rounded-md border border-dashed border-line-strong text-xs font-medium text-muted transition-colors hover:border-line-strong hover:bg-surface-2 hover:text-ink"
           >
             <Plus size={13} />
