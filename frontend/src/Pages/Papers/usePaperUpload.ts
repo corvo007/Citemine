@@ -8,7 +8,6 @@ import {
 import { api, ApiError } from "@/Lib/Api/Client";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import { reconnectPaperUpload, streamPaperUpload } from "@/Lib/Sse/Stream";
-import { runDemoUpload } from "./Demo";
 
 const UPLOAD_TASK_KEY = "citemine.uploadTaskId";
 
@@ -25,18 +24,15 @@ export interface PaperUploadControls {
  * stopped part-way or not: it changed papers and counts.
  */
 export function usePaperUpload({
-  demo,
   targetLibraryId,
   onEnded,
 }: {
-  demo: boolean;
   /** Where uploaded PDFs are tagged; null while the libraries load. */
   targetLibraryId: string | null;
   onEnded: () => void;
 }): PaperUploadControls {
   const [state, setState] = useState<PaperUploadState>(initialPaperUploadState);
   const controllerRef = useRef<AbortController | null>(null);
-  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
   const applyEvent = useCallback((event: { type: string; data: unknown }) => {
     setState((current) => reducePaperUploadEvent(current, event));
@@ -52,17 +48,15 @@ export function usePaperUpload({
   // Persist the in-flight upload taskId so progress can be resumed after navigation/refresh; forget
   // it once the upload has ended, not when this page only lost its stream (as a reload does).
   useEffect(() => {
-    if (demo) return;
     if (state.taskId != null && !state.done) {
       localStorage.setItem(UPLOAD_TASK_KEY, state.taskId);
     } else if (state.done && !state.lost) {
       localStorage.removeItem(UPLOAD_TASK_KEY);
     }
-  }, [demo, state.taskId, state.done, state.lost]);
+  }, [state.taskId, state.done, state.lost]);
 
   // On mount, reconnect to a still-running upload task (the backend task survives disconnects).
   useEffect(() => {
-    if (demo) return;
     const taskId = localStorage.getItem(UPLOAD_TASK_KEY);
     if (taskId == null) return;
     const controller = new AbortController();
@@ -86,12 +80,11 @@ export function usePaperUpload({
         controllerRef.current = null;
       }
     };
-  }, [demo, applyEvent]);
+  }, [applyEvent]);
 
   useEffect(
     () => () => {
       controllerRef.current?.abort();
-      for (const timer of timersRef.current) clearTimeout(timer);
     },
     [],
   );
@@ -104,24 +97,17 @@ export function usePaperUpload({
         return;
       }
       // Uploads go to the library picked beside the button; the libraries may still be loading.
-      const target = demo ? "demo" : targetLibraryId;
+      const target = targetLibraryId;
       if (target == null) {
         setState({ ...initialPaperUploadState, done: true, failed: true, error: { key: "papers.noTargetLibrary" } });
         return;
       }
       controllerRef.current?.abort();
-      for (const timer of timersRef.current) clearTimeout(timer);
-      timersRef.current = [];
       setState({
         ...initialPaperUploadState,
         running: true,
         detail: { key: "papers.uploading", values: { count: pdfFiles.length } },
       });
-
-      if (demo) {
-        runDemoUpload(pdfFiles, applyEvent, timersRef.current);
-        return;
-      }
 
       const controller = new AbortController();
       controllerRef.current = controller;
@@ -136,16 +122,15 @@ export function usePaperUpload({
           if (controllerRef.current === controller) controllerRef.current = null;
         });
     },
-    [applyEvent, demo, targetLibraryId],
+    [applyEvent, targetLibraryId],
   );
 
   // A running upload is asked to stop and followed until it says what it ingested before stopping; one
   // the server has not named yet (its files still sending) is stopped by dropping the request.
   const taskId = state.taskId;
   const cancel = useCallback(() => {
-    if (taskId == null || demo) {
+    if (taskId == null) {
       controllerRef.current?.abort();
-      for (const timer of timersRef.current) clearTimeout(timer);
       setState({ ...initialPaperUploadState, done: true, cancelled: true });
       return;
     }
@@ -155,7 +140,7 @@ export function usePaperUpload({
       if (error instanceof ApiError && error.status === 404) return;
       setState((current) => ({ ...current, cancelled: false, cancelError: readError(error) }));
     });
-  }, [demo, taskId]);
+  }, [taskId]);
 
   return { state, start, cancel };
 }

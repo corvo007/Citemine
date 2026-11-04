@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Check, FlaskConical, KeyRound, Settings, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, KeyRound, Settings, Sparkles } from "lucide-react";
 import { LogoMark, Wordmark } from "@/Components/Brand";
 import { Button } from "@/Components/Ui";
 import { api } from "@/Lib/Api/Client";
@@ -9,7 +9,6 @@ import { isHttpUrl } from "@/Lib/HttpUrl";
 import { SECRET_INPUT_PROPS } from "@/Pages/Settings/Fields";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { clearDemoMode, setDemoMode } from "@/Lib/Demo";
 import { buildSiliconFlowConfig, SILICONFLOW_HOST, type SiliconFlowConfig } from "@/Features/Onboarding/SiliconFlow";
 import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
 import type { LlmProviderConfig, LlmRoleAssignments, SettingsResponse } from "@/Lib/Api/Types";
@@ -113,7 +112,6 @@ export function OnboardingPage() {
       await api.saveEmbedding(embedding);
       await api.saveReranker(reranker);
       await api.saveLlmRoles(roleAssignments);
-      clearDemoMode();
       // The done screen before the reload, which makes the settings no longer fresh.
       setMode("done");
       await load();
@@ -122,11 +120,6 @@ export function OnboardingPage() {
     } finally {
       setSaving(false);
     }
-  };
-
-  const enterDemo = () => {
-    setDemoMode(true);
-    navigate("/search", { replace: true });
   };
 
   if (settings == null && loading) {
@@ -174,12 +167,6 @@ export function OnboardingPage() {
                 title={t("onboarding.customProvider")}
                 detail={t("onboarding.customProviderDesc")}
                 onClick={() => setMode("custom")}
-              />
-              <OnboardingChoice
-                icon={FlaskConical}
-                title={t("onboarding.demoMode")}
-                detail={t("onboarding.demoModeDesc")}
-                onClick={enterDemo}
               />
             </div>
             <button

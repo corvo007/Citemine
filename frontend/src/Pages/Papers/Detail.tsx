@@ -30,7 +30,6 @@ export function relationFailure(error: unknown): RelationFailure {
 
 export function PaperDetail({
   paper,
-  demo,
   chunks,
   chunksLoading,
   chunkStart,
@@ -48,7 +47,6 @@ export function PaperDetail({
   onRemoveFromLibrary,
 }: {
   paper: PaperMetadata;
-  demo: boolean;
   chunks: PaperChunk[];
   chunksLoading: boolean;
   chunkStart: number;
@@ -68,7 +66,7 @@ export function PaperDetail({
   onRemoveFromLibrary: (libraryId: string) => void;
 }) {
   const { t } = useTranslation();
-  const pdfHref = demo ? null : apiUrl(`/api/papers/${encodeURIComponent(paper.paperId)}/pdf`);
+  const pdfHref = apiUrl(`/api/papers/${encodeURIComponent(paper.paperId)}/pdf`);
   const libraryIds = paper.libraryIds ?? [];
   // A paper no library tags is deleted, with its PDF, when the daemon next starts: removing its last
   // tag asks first.
@@ -114,7 +112,7 @@ export function PaperDetail({
                 {t("papers.openSource")}
               </a>
             )}
-            {pdfHref != null && paper.hasLocalPdf && (
+            {paper.hasLocalPdf && (
               <a
                 href={pdfHref}
                 target="_blank"

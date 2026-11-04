@@ -130,7 +130,7 @@ export function RunEndNotice({
   error: UiMessage | null;
   stopReason: string | null;
   resumable: boolean;
-  /** Null where the run cannot be continued from this page (the demo). */
+  /** Null when there is no run that can be continued from this page. */
   onResume: (() => void) | null;
 }) {
   const { t } = useTranslation();

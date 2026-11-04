@@ -12,7 +12,6 @@ import { api } from "@/Lib/Api/Client";
 import { i18n } from "@/Lib/I18n";
 import type * as ApiClient from "@/Lib/Api/Client";
 
-vi.mock("@/Lib/Demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/Lib/Sse/Stream", () => ({ reconnectQuery: vi.fn(), streamQuery: vi.fn(), regenerateQuery: vi.fn() }));
 vi.mock("@/Lib/Api/Client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),

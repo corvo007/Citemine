@@ -11,10 +11,6 @@ const setDrawerMock = vi.fn();
 const reconnectQueryMock =
   vi.fn<(queryId: string, afterSeq: number | undefined, handlers: ReconnectHandlers) => Promise<void>>();
 
-vi.mock("@/Lib/Demo", () => ({
-  isDemoMode: () => false,
-}));
-
 vi.mock("@/Lib/Sse/Stream", () => ({
   reconnectQuery: (...args: Parameters<typeof reconnectQueryMock>) => reconnectQueryMock(...args),
   streamQuery: vi.fn(),

@@ -17,7 +17,6 @@ import {
 } from "@/Features/Export/Document";
 import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
 import { SelectionBar, SelectionToggle, usePaperSelection, type PaperSelection } from "@/Features/Papers/Selection";
-import { isDemoMode } from "@/Lib/Demo";
 import { copyExportDocument } from "@/Features/Export/Clipboard";
 import { CopyButton } from "@/Features/Export/CopyButton";
 import { WordExportButton } from "@/Features/Export/WordExportButton";
@@ -236,7 +235,7 @@ export function ReportView({
           )}
           {report.length > 0 ? (
             <>
-              <ReportSelectionContext.Provider value={reportPapers.length > 0 && !isDemoMode() ? selection : null}>
+              <ReportSelectionContext.Provider value={reportPapers.length > 0 ? selection : null}>
                 <ReferencePickContext.Provider value={picking}>
                   <Markdown content={report} size="base" references={reportReferences} headingAction={headingAction} />
                 </ReferencePickContext.Provider>

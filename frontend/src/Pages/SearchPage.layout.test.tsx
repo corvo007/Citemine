@@ -7,10 +7,6 @@ import type * as ApiClient from "@/Lib/Api/Client";
 import { api } from "@/Lib/Api/Client";
 import { reconnectQuery, streamQuery } from "@/Lib/Sse/Stream";
 
-vi.mock("@/Lib/Demo", () => ({
-  isDemoMode: () => false,
-}));
-
 vi.mock("@/Lib/Sse/Stream", () => ({
   reconnectQuery: vi.fn(),
   streamQuery: vi.fn(),
@@ -103,7 +99,7 @@ describe("SearchPage responsive layout", () => {
     useQueryStore.setState(initialQueryRunState);
   });
 
-  it("uses a full-width responsive workspace instead of a fixed-width demo layout", () => {
+  it("uses a full-width responsive workspace", () => {
     render(
       <MemoryRouter initialEntries={["/search"]}>
         <Routes>

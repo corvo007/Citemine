@@ -7,7 +7,6 @@ import { SettingsLink } from "@/Components/SettingsLink";
 import { RunHeader } from "@/Components/RunHeader";
 import { Button, EmptyState, Kbd, StatTile, cn } from "@/Components/Ui";
 import { ApiError, api } from "@/Lib/Api/Client";
-import { isDemoMode } from "@/Lib/Demo";
 import { runRefusalSection } from "@/Lib/RunRefusal";
 import { isImeKey } from "@/Lib/Platform";
 import { reconnectQuery, streamQuery } from "@/Lib/Sse/Stream";
@@ -16,7 +15,6 @@ import { useRunStream } from "@/Lib/Sse/useRunStream";
 import type { SseEnvelope } from "@/Lib/Sse/Events";
 import { runElapsedMs, useDrStore } from "@/Stores/DrStore";
 import type { QueryRequest } from "@/Lib/Api/Types";
-import { runDemoDr } from "./Dr/Demo";
 import { ReportView } from "./Dr/ReportView";
 import { ResearchNotesView } from "./Dr/ResearchNotes";
 import { RunActions, RunEndNotice, DrTabButton, runPhase } from "./Dr/RunControls";
@@ -29,14 +27,11 @@ import { formatCost, formatMs } from "./Dr/Shared";
 import { Checkpoint, RunTimeline } from "./Dr/Timeline";
 import { buildTimeline } from "./Dr/TimelineModel";
 
-const DEFAULT_DR_QUESTION = "What are the recent advances in CRISPR-Cas9 delivery methods for in vivo gene therapy?";
-
 export function DrPage() {
   const { id: routeQueryId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
-  const demo = isDemoMode();
   const {
     title,
     timeline,
@@ -63,7 +58,7 @@ export function DrPage() {
   } = useDrStore();
   // The quick-search page hands a question over through router state ("open in Deep Research").
   const handedQuestion = readHandedQuestion(location.state);
-  const [question, setQuestion] = useState(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
+  const [question, setQuestion] = useState(handedQuestion ?? "");
   const [tab, setTab] = useState<"timeline" | "notes" | "report">("timeline");
   const [userScrolled, setUserScrolled] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -73,7 +68,6 @@ export function DrPage() {
   const [stopping, setStopping] = useState(false);
   const timelineRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const demoTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
   // Research questions are often several sentences; the composer grows with them (up to ~6 lines).
   useLayoutEffect(() => {
@@ -100,18 +94,13 @@ export function DrPage() {
   const blocks = useMemo(() => buildTimeline(timeline, notes), [timeline, notes]);
   // Agent runs, as the timeline shows them: an agent that runs twice (a second revision) is two cards.
   const agentRuns = useMemo(() => blocks.filter((block) => block.kind === "agent").length, [blocks]);
-  const followUps = useFollowUps(demo ? null : (routeQueryId ?? null));
+  const followUps = useFollowUps(routeQueryId ?? null);
   const [quote, setQuote] = useState<string | null>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
   // A finished report takes follow-ups; text selected in it can be quoted in one.
-  const canFollowUp = !demo && routeQueryId != null && done && !isRunning && report.length > 0 && tab === "report";
+  const canFollowUp = routeQueryId != null && done && !isRunning && report.length > 0 && tab === "report";
   const quoteSelection = useSelectionQuote(reportRef, canFollowUp);
-
-  const clearDemoTimers = useCallback(() => {
-    for (const timer of demoTimers.current) clearTimeout(timer);
-    demoTimers.current = [];
-  }, []);
 
   // The stream failed, not the run: the page stops following it and offers to load it again.
   const applyStreamFailure = useCallback(
@@ -131,11 +120,6 @@ export function DrPage() {
     identify,
     cancel,
   } = useRunStream(applyStreamFailure, cancelRun);
-
-  const stopStream = useCallback(() => {
-    stop();
-    clearDemoTimers();
-  }, [clearDemoTimers, stop]);
 
   const resetView = useCallback(() => {
     setTab("timeline");
@@ -196,7 +180,7 @@ export function DrPage() {
     );
   }, [applyReplay, follow, handleStreamEvent, lastSeq, ownsStream, routeQueryId]);
   useRunRecovery(
-    !demo && routeQueryId != null && (!done || connectionError != null),
+    routeQueryId != null && (!done || connectionError != null),
     connectionError,
     connectionRetryable,
     recoverRun,
@@ -206,15 +190,14 @@ export function DrPage() {
   // of the run just viewed is cleared here rather than by a remount.
   useEffect(() => {
     if (routeQueryId != null) return;
-    stopStream();
+    stop();
     reset();
     resetView();
-    setQuestion(handedQuestion ?? (demo ? DEFAULT_DR_QUESTION : ""));
-  }, [demo, handedQuestion, reset, resetView, routeQueryId, stopStream]);
+    setQuestion(handedQuestion ?? "");
+  }, [handedQuestion, reset, resetView, routeQueryId, stop]);
 
   useEffect(() => {
-    if (demo || routeQueryId == null || openStream.current?.queryId === routeQueryId) return;
-    clearDemoTimers();
+    if (routeQueryId == null || openStream.current?.queryId === routeQueryId) return;
     reset();
     resetView();
     setLoadingHistory(true);
@@ -240,8 +223,6 @@ export function DrPage() {
       if (ownsStream(controller)) stop();
     };
   }, [
-    clearDemoTimers,
-    demo,
     follow,
     handleReplay,
     handleStreamEvent,
@@ -253,7 +234,7 @@ export function DrPage() {
     stop,
   ]);
 
-  useEffect(() => stopStream, [stopStream]);
+  useEffect(() => stop, [stop]);
 
   // Follow the live stream unless the user scrolled up to read; a finished run is for reading and stays put.
   useEffect(() => {
@@ -269,27 +250,21 @@ export function DrPage() {
   const startResearch = useCallback(() => {
     const trimmed = question.trim();
     if (trimmed.length === 0 || isRunning) return;
-    stopStream();
+    stop();
     reset();
     resetView();
-
-    if (demo) {
-      runDemoDr(trimmed, handleStreamEvent, demoTimers.current);
-      return;
-    }
 
     const body: QueryRequest = { question: trimmed, searchMode: "deep_research", listOnly: false, fresh: false };
     follow("run", null, (controller) =>
       streamQuery(body, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
     );
-  }, [demo, follow, handleStreamEvent, isRunning, question, reset, resetView, stopStream]);
+  }, [follow, handleStreamEvent, isRunning, question, reset, resetView, stop]);
 
   // A stopped run is read back once the backend has it: why it ended and whether it can resume. A run
   // cancelled before its id arrived is cancelled once it does, even if the page has moved on.
   const cancelResearch = useCallback(() => {
-    clearDemoTimers();
-    if (demo || routeQueryId == null) {
-      if (!demo) cancel(null)?.catch((err: unknown) => setActionError(readError(err)));
+    if (routeQueryId == null) {
+      cancel(null)?.catch((err: unknown) => setActionError(readError(err)));
       markCancelled();
       return;
     }
@@ -298,13 +273,13 @@ export function DrPage() {
       setActionError(readError(err));
       recoverRun();
     });
-  }, [cancel, clearDemoTimers, demo, markCancelled, recoverRun, routeQueryId]);
+  }, [cancel, markCancelled, recoverRun, routeQueryId]);
 
   // A failed or cancelled run continues after its last completed stage, then the page follows the
   // resumed stream. A refusal (the run changed since the page read it) leaves the page as it was.
   const resumeResearch = useCallback(() => {
     const activeId = routeQueryId ?? openStream.current?.queryId;
-    if (activeId == null || demo) return;
+    if (activeId == null) return;
     setActionError(null);
     setStopping(false);
     follow("reconnect", activeId, (controller) =>
@@ -325,15 +300,11 @@ export function DrPage() {
         },
       ),
     );
-  }, [demo, follow, handleReplay, handleStreamEvent, openStream, ownsStream, reset, routeQueryId]);
+  }, [follow, handleReplay, handleStreamEvent, openStream, ownsStream, reset, routeQueryId]);
 
   const respond = useCallback(
     (option: string, freeText?: string) => {
       if (pendingInteraction == null) return;
-      if (demo) {
-        clearPendingInteraction();
-        return;
-      }
       const activeId = routeQueryId ?? openStream.current?.queryId;
       if (activeId == null) return;
       void api
@@ -344,7 +315,7 @@ export function DrPage() {
         })
         .catch((err) => setActionError(readError(err)));
     },
-    [clearPendingInteraction, demo, openStream, pendingInteraction, routeQueryId],
+    [clearPendingInteraction, openStream, pendingInteraction, routeQueryId],
   );
 
   // Leaving the bottom stops following whoever scrolled; only the user's own scroll back resumes it,
@@ -362,7 +333,7 @@ export function DrPage() {
 
   const phase = runPhase({ done, cancelled, stopReason, error }, { running: isRunning, stopping, succeeded });
   const ended = phase === "failed" || phase === "cancelled" || phase === "interrupted";
-  const canResume = !demo && (routeQueryId ?? openStream.current?.queryId) != null;
+  const canResume = (routeQueryId ?? openStream.current?.queryId) != null;
   // A run whose stream was lost keeps the time it had reached (the clock's last tick) until the page
   // has it back, rather than dropping to its last event.
   const lostWhileRunning = connectionRetryable && !cancelled && error == null;

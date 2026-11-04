@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { MemoryRouter, Outlet } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -39,8 +39,17 @@ describe("configured app guard", () => {
     useSettingsStore.setState({ settings: configuredSettings(), loading: false, error: null });
   });
 
-  it("clears stale demo mode when real settings are already configured", async () => {
+  it("requires configuration even when an obsolete browser preference is set", async () => {
     window.localStorage.setItem("citemine.demoMode", "1");
+    const settings = configuredSettings();
+    useSettingsStore.setState({
+      settings: {
+        ...settings,
+        llmProviders: [],
+        embedding: { ...settings.embedding, baseUrl: "" },
+        reranker: { ...settings.reranker, baseUrl: "" },
+      },
+    });
 
     render(
       <MemoryRouter initialEntries={["/search"]}>
@@ -48,9 +57,8 @@ describe("configured app guard", () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => {
-      expect(window.localStorage.getItem("citemine.demoMode")).toBeNull();
-    });
+    expect(await screen.findByText("onboarding page")).toBeInTheDocument();
+    expect(screen.queryByText("search page")).not.toBeInTheDocument();
   });
 
   it("waits for settings to load before redirecting to onboarding", async () => {

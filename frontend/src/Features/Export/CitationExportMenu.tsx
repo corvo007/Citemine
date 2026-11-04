@@ -4,7 +4,6 @@ import { BookMarked, ChevronDown, Loader2 } from "lucide-react";
 import { buttonClass, cn } from "@/Components/Ui";
 import { ZoteroExportDialog, type ZoteroExportRequest } from "@/Features/Zotero/ExportDialog";
 import { api } from "@/Lib/Api/Client";
-import { isDemoMode } from "@/Lib/Demo";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { exportFileName, saveFile } from "./Download";
@@ -144,16 +143,14 @@ export function CitationExportMenu({
               <span className="text-[11px] text-faint">{t(`export.${choice.format}Hint`)}</span>
             </button>
           ))}
-          {!isDemoMode() && (
-            <button
-              type="button"
-              onClick={writeToZotero}
-              className="flex w-full items-baseline justify-between gap-3 rounded border-t border-line px-2 py-1.5 text-left text-xs text-ink hover:bg-surface-2"
-            >
-              <span className="shrink-0 font-medium">{t("zotero.menuItem")}</span>
-              <span className="text-[11px] text-faint">{t("zotero.menuHint")}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={writeToZotero}
+            className="flex w-full items-baseline justify-between gap-3 rounded border-t border-line px-2 py-1.5 text-left text-xs text-ink hover:bg-surface-2"
+          >
+            <span className="shrink-0 font-medium">{t("zotero.menuItem")}</span>
+            <span className="text-[11px] text-faint">{t("zotero.menuHint")}</span>
+          </button>
         </div>
       </details>
       <ZoteroExportDialog request={zoteroRequest} onClose={() => setZoteroRequest(null)} />

@@ -8,7 +8,6 @@ import { ApiError, api } from "@/Lib/Api/Client";
 import { SUSPEND_SUSPECT_MS } from "@/Lib/Sse/useRunRecovery";
 import type * as ApiClient from "@/Lib/Api/Client";
 
-vi.mock("@/Lib/Demo", () => ({ isDemoMode: () => false }));
 vi.mock("@/Lib/Sse/Stream", () => ({ reconnectQuery: vi.fn(), streamQuery: vi.fn() }));
 vi.mock("@/Lib/Api/Client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()), api: {

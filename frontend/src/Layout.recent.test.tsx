@@ -23,10 +23,6 @@ vi.mock("@/Lib/Api/Client", () => ({
   api: apiMock,
 }));
 
-vi.mock("@/Lib/Demo", () => ({
-  useDemoMode: () => false,
-}));
-
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     i18n: { language: "zh", changeLanguage: vi.fn() },
@@ -40,7 +36,6 @@ vi.mock("react-i18next", () => ({
         "shell.noQueries": "暂无查询",
         "shell.offline": "离线",
         "shell.reindex": "需要重建索引",
-        "shell.demoMode": "Demo",
       })[key] ?? key,
   }),
 }));

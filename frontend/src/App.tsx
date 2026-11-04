@@ -10,7 +10,6 @@ import { SearchPage } from "./Pages/SearchPage";
 import { SettingsPage } from "./Pages/SettingsPage";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import { Button } from "@/Components/Ui";
-import { clearDemoMode, useDemoMode } from "@/Lib/Demo";
 import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
 import { apiUrl } from "@/Lib/Api/Base";
 
@@ -83,7 +82,6 @@ export default function App() {
 
 function RequireConfigured({ children }: { children: ReactNode }) {
   const { settings, loading, error, load } = useSettingsStore();
-  const demo = useDemoMode();
   const { t } = useTranslation();
   const fresh = settings == null || needsOnboarding(settings);
 
@@ -92,11 +90,6 @@ function RequireConfigured({ children }: { children: ReactNode }) {
     if (settings == null && !loading && error == null) void load();
   }, [error, load, loading, settings]);
 
-  useEffect(() => {
-    if (!fresh && demo) clearDemoMode();
-  }, [fresh, demo]);
-
-  if (demo && fresh) return <>{children}</>;
   if (settings == null && error != null) {
     return (
       <ErrorNotice className="m-6 max-w-2xl" title={t("errors.settingsTitle")} message={error}>

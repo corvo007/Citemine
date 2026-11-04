@@ -16,7 +16,6 @@ import {
   X,
 } from "lucide-react";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { useDemoMode } from "@/Lib/Demo";
 import { setLanguage } from "@/Lib/I18n";
 import { useTheme, type ThemePreference } from "@/Lib/Theme";
 import { useDrStore } from "@/Stores/DrStore";
@@ -53,7 +52,6 @@ export function Layout() {
   const { i18n, t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
-  const demo = useDemoMode();
   const { settings, load: loadSettings } = useSettingsStore();
   const { error: libraryError, load } = useLibraryStore();
   const deepResearchTitle = useDrStore((state) => state.title);
@@ -115,7 +113,6 @@ export function Layout() {
 
   const banner = readBanner({
     online,
-    demo,
     reindex: settings?.reindexRequired === true,
     libraryError,
     recentError,
@@ -324,14 +321,12 @@ function ShellLink({
 
 function readBanner({
   online,
-  demo,
   reindex,
   libraryError,
   recentError,
   t,
 }: {
   online: boolean;
-  demo: boolean;
   reindex: boolean;
   libraryError: UiMessage | null;
   recentError: UiMessage | null;
@@ -349,14 +344,6 @@ function readBanner({
       title: t("shell.apiTitle"),
       detail: messageText(libraryError ?? recentError ?? ""),
       className: "border-danger/20 bg-danger-soft text-danger",
-    };
-  }
-  // Demo pages show demo data, so the notice that says so comes before one about the real index.
-  if (demo) {
-    return {
-      title: t("shell.demoMode"),
-      detail: t("shell.demoDetail"),
-      className: "border-accent/20 bg-accent-soft text-accent-ink",
     };
   }
   if (reindex) {

@@ -4,7 +4,6 @@ import { Virtuoso } from "react-virtuoso";
 import { Database, Filter, Library, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload } from "lucide-react";
 import { buildPaperListParams } from "@/Features/Papers/Params";
 import { api } from "@/Lib/Api/Client";
-import { isDemoMode } from "@/Lib/Demo";
 import { useLibraryStore } from "@/Stores/LibraryStore";
 import type {
   PaperChunk,
@@ -29,7 +28,6 @@ import { Segmented, CHUNK_WINDOW } from "./Papers/Shared";
 import { IconButton } from "@/Components/Ui";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { buildDemoChunks, buildDemoStats, DEMO_PAPERS, DEMO_RELATED, filterDemoPapers } from "./Papers/Demo";
 
 const PAGE_SIZE = 100;
 
@@ -42,7 +40,6 @@ const SORT_OPTIONS: Array<{ value: PaperSortBy; labelKey: string }> = [
 
 export function PapersPage() {
   const { t } = useTranslation();
-  const demo = isDemoMode();
   const { libraries, load: loadLibraries } = useLibraryStore();
   const libraryNames = useMemo(() => libraryNameMap(libraries), [libraries]);
   // The list spans every library unless filtered; uploads go to a chosen target library.
@@ -80,21 +77,17 @@ export function PapersPage() {
 
   // Read on every visit: libraries come and go elsewhere (another tab, an MCP agent, a DR run).
   useEffect(() => {
-    if (!demo) void loadLibraries();
-  }, [demo, loadLibraries]);
+    void loadLibraries();
+  }, [loadLibraries]);
 
   const loadStats = useCallback(async () => {
-    if (demo) {
-      setStats(buildDemoStats(DEMO_PAPERS));
-      return;
-    }
     try {
       setStats(await api.getPaperStats(libraryFilter ?? undefined));
     } catch (error) {
       setStats(null);
       setListError(readError(error));
     }
-  }, [demo, libraryFilter]);
+  }, [libraryFilter]);
 
   // A first page starts a new list; a page of an earlier list (another library or filter) that
   // answers late is dropped rather than appended to this one.
@@ -106,9 +99,7 @@ export function PapersPage() {
       setListError(null);
       const filters = { libraryId: libraryFilter, q, fullText, sortBy, sortDir, limit: PAGE_SIZE, offset };
       try {
-        const result = demo
-          ? filterDemoPapers(DEMO_PAPERS, filters)
-          : await api.listPapers(buildPaperListParams(filters));
+        const result = await api.listPapers(buildPaperListParams(filters));
         if (request !== listRequest.current) return;
         setPapers((current) => (offset === 0 ? result.papers : [...current, ...result.papers]));
         setTotal(result.total);
@@ -118,7 +109,7 @@ export function PapersPage() {
         if (request === listRequest.current) setLoading(false);
       }
     },
-    [demo, fullText, libraryFilter, q, sortBy, sortDir],
+    [fullText, libraryFilter, q, sortBy, sortDir],
   );
 
   useEffect(() => {
@@ -134,8 +125,8 @@ export function PapersPage() {
   const refresh = useCallback(() => {
     void fetchPapers(0);
     void loadStats();
-    if (!demo) void loadLibraries();
-  }, [demo, fetchPapers, loadLibraries, loadStats]);
+    void loadLibraries();
+  }, [fetchPapers, loadLibraries, loadStats]);
 
   useEffect(() => {
     setSelected(null);
@@ -151,7 +142,6 @@ export function PapersPage() {
       setChunkStart(0);
       setRelationTab("chunks");
       setRelations({ references: null, citations: null, similar: null });
-      if (demo) return;
       try {
         // The detail endpoint has no library tags; keep the ones the list row carried.
         setSelected({ ...(await api.getPaper(paper.paperId)), libraryIds: paper.libraryIds });
@@ -159,15 +149,11 @@ export function PapersPage() {
         setDetailError(readError(error));
       }
     },
-    [demo],
+    [],
   );
 
   const loadChunks = useCallback(
     async (paper: PaperMetadata, start: number) => {
-      if (demo) {
-        setChunks(buildDemoChunks(paper, start));
-        return;
-      }
       setChunksLoading(true);
       setDetailError(null);
       try {
@@ -183,7 +169,7 @@ export function PapersPage() {
         setChunksLoading(false);
       }
     },
-    [demo],
+    [],
   );
 
   useEffect(() => {
@@ -194,10 +180,6 @@ export function PapersPage() {
 
   useEffect(() => {
     if (selected == null || relationTab === "chunks" || relations[relationTab] != null) return;
-    if (demo) {
-      setRelations((current) => ({ ...current, [relationTab]: DEMO_RELATED }));
-      return;
-    }
     setRelationsLoading(true);
     setRelationError(null);
     const request: Promise<PaperRelationResponse> =
@@ -208,21 +190,16 @@ export function PapersPage() {
       .then((result) => setRelations((current) => ({ ...current, [relationTab]: result.papers })))
       .catch((error) => setRelationError(relationFailure(error)))
       .finally(() => setRelationsLoading(false));
-  }, [demo, relationAttempt, relationTab, relations, selected]);
+  }, [relationAttempt, relationTab, relations, selected]);
 
   // An upload that ended with a result changed papers and counts: the page refreshes.
-  const upload = usePaperUpload({ demo, targetLibraryId, onEnded: refresh });
+  const upload = usePaperUpload({ targetLibraryId, onEnded: refresh });
 
   // A paper is a tag set; removing it from one library leaves it in the others.
   const removeFromLibrary = useCallback(
     async (libraryId: string) => {
       if (selected == null) return;
       const remaining = (selected.libraryIds ?? []).filter((id) => id !== libraryId);
-      if (demo) {
-        setPapers((current) => current.filter((paper) => paper.paperId !== selected.paperId));
-        setSelected(null);
-        return;
-      }
       try {
         await api.removePaper(selected.paperId, libraryId);
         if (remaining.length === 0 || libraryFilter === libraryId) setSelected(null);
@@ -232,7 +209,7 @@ export function PapersPage() {
         setDetailError(readError(error));
       }
     },
-    [demo, libraryFilter, refresh, selected],
+    [libraryFilter, refresh, selected],
   );
 
   const hasMore = papers.length < total;
@@ -253,7 +230,7 @@ export function PapersPage() {
       onPick={pickFiles}
       onFiles={upload.start}
       onCancel={upload.cancel}
-      libraries={demo ? [] : libraries}
+      libraries={libraries}
       targetLibraryId={targetLibraryId}
       onTargetChange={(id) => {
         setTargetLibraryId(id);
@@ -290,40 +267,38 @@ export function PapersPage() {
         {uploadPanel}
 
         {/* A Zotero import or sync ends with new papers, counts and the libraries' sync cursors. */}
-        {!demo && <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={refresh} />}
+        <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={refresh} />
 
         <div className="space-y-3 border-t border-line p-4">
           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
             <Filter size={12} />
             {t("papers.filter")}
           </div>
-          {!demo && (
-            <div className="space-y-1.5">
-              <LibraryPicker
-                libraries={libraries}
-                value={libraryFilter}
-                onChange={setLibraryFilter}
-                allowAll
-                ariaLabel={t("papers.filterLibrary")}
-                icon={Library}
-                className="w-full max-w-none"
-              />
-              <LibraryActions
-                current={libraries.find((library) => library.id === libraryFilter && !isDeepResearchLibrary(library)) ?? null}
-                // The filter change reloads the list and stats; the pickers need the libraries again.
-                onCreated={(id) => {
-                  setLibraryFilter(id);
-                  void loadLibraries();
-                }}
-                onChanged={() => void loadLibraries()}
-                onDeleted={(id) => {
-                  setLibraryFilter(null);
-                  if (targetLibraryId === id) setTargetLibraryId(null);
-                  void loadLibraries();
-                }}
-              />
-            </div>
-          )}
+          <div className="space-y-1.5">
+            <LibraryPicker
+              libraries={libraries}
+              value={libraryFilter}
+              onChange={setLibraryFilter}
+              allowAll
+              ariaLabel={t("papers.filterLibrary")}
+              icon={Library}
+              className="w-full max-w-none"
+            />
+            <LibraryActions
+              current={libraries.find((library) => library.id === libraryFilter && !isDeepResearchLibrary(library)) ?? null}
+              // The filter change reloads the list and stats; the pickers need the libraries again.
+              onCreated={(id) => {
+                setLibraryFilter(id);
+                void loadLibraries();
+              }}
+              onChanged={() => void loadLibraries()}
+              onDeleted={(id) => {
+                setLibraryFilter(null);
+                if (targetLibraryId === id) setTargetLibraryId(null);
+                void loadLibraries();
+              }}
+            />
+          </div>
           <label className="block">
             <span className="sr-only">{t("papers.searchPapers")}</span>
             <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft">
@@ -399,7 +374,7 @@ export function PapersPage() {
           <div className="ml-auto hidden truncate text-xs text-faint md:block" title={libraryFilter ?? undefined}>
             {libraryName}
           </div>
-          {!demo && <SelectionToggle selection={selection} />}
+          <SelectionToggle selection={selection} />
         </div>
         {narrowUpload && <div className="border-b border-line bg-paper md:hidden">{uploadPanel}</div>}
         <SelectionBar
@@ -454,7 +429,6 @@ export function PapersPage() {
       {selected != null && (
         <PaperDetail
           paper={selected}
-          demo={demo}
           chunks={chunks}
           chunksLoading={chunksLoading}
           chunkStart={chunkStart}

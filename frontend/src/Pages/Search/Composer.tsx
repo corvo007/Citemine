@@ -146,7 +146,6 @@ export function SearchComposer({
   needsIngestTarget,
   listOnly,
   onListOnlyChange,
-  demo,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   question: string;
@@ -164,7 +163,6 @@ export function SearchComposer({
   /** List the evidence without generating an answer. */
   listOnly: boolean;
   onListOnlyChange: (listOnly: boolean) => void;
-  demo: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -235,17 +233,15 @@ export function SearchComposer({
             }}
             ariaLabel={t("search.question")}
           />
-          {!demo && (
-            <LibraryPicker
-              libraries={libraries}
-              value={scopeLibraryId}
-              onChange={onScopeChange}
-              allowAll
-              ariaLabel={t("search.scope")}
-              icon={Library}
-            />
-          )}
-          {!demo && needsIngestTarget && libraries.length > 0 && (
+          <LibraryPicker
+            libraries={libraries}
+            value={scopeLibraryId}
+            onChange={onScopeChange}
+            allowAll
+            ariaLabel={t("search.scope")}
+            icon={Library}
+          />
+          {needsIngestTarget && libraries.length > 0 && (
             <LibraryPicker
               libraries={libraries}
               value={ingestLibraryId}

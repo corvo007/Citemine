@@ -3,7 +3,6 @@ import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { FlaskConical, Loader2, RefreshCw } from "lucide-react";
 import { ApiError, api } from "@/Lib/Api/Client";
-import { isDemoMode } from "@/Lib/Demo";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/Lib/Sse/Stream";
 import { useRunRecovery } from "@/Lib/Sse/useRunRecovery";
 import { useRunStream } from "@/Lib/Sse/useRunStream";
@@ -35,18 +34,14 @@ import { isAbortLike, readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
 import { isCitedRecord } from "@/Lib/References";
-import { runDemoSearch } from "./Search/Demo";
 
 type DrawerSetter = (drawer: { open: boolean; title: string; content: ReactNode }) => void;
-
-const DEFAULT_QUESTION = "BTK inhibitors in CLL treatment outcomes";
 
 export function SearchPage() {
   const { id: routeQueryId } = useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: DrawerSetter }>();
-  const demo = isDemoMode();
   const { queryId, title, statusStep, statusDetail: statusMessage, evidence, answer, done, cancelled, error } =
     useQueryStore();
   const { concepts, aspects, rationaleNotice, reset, applyEvent } = useQueryStore();
@@ -58,12 +53,12 @@ export function SearchPage() {
   const [scopeLibraryId, setScopeLibraryId] = useState<string | null>(null);
   const [ingestLibraryId, setIngestLibraryId] = useState<string | null>(null);
   useEffect(() => {
-    if (!demo && libraries.length === 0) void loadLibraries();
-  }, [demo, libraries.length, loadLibraries]);
+    if (libraries.length === 0) void loadLibraries();
+  }, [libraries.length, loadLibraries]);
   useEffect(() => {
     if (ingestLibraryId == null && libraries.length > 0) setIngestLibraryId(defaultTargetLibrary(libraries));
   }, [ingestLibraryId, libraries]);
-  const [question, setQuestion] = useState(demo ? DEFAULT_QUESTION : "");
+  const [question, setQuestion] = useState("");
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   // A run's own mode once it exists (restored with it); a new search's from the composer.
   const [listOnly, setListOnly] = useState(readListOnlyPreference);
@@ -77,9 +72,8 @@ export function SearchPage() {
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const demoTimers = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
-  const followUps = useFollowUps(demo ? null : (routeQueryId ?? null));
+  const followUps = useFollowUps(routeQueryId ?? null);
   const [quote, setQuote] = useState<string | null>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
   const articleRef = useRef<HTMLElement>(null);
@@ -101,16 +95,11 @@ export function SearchPage() {
   // Page find takes ⌘F over on a run's page; the blank new-search page leaves it to the browser.
   useFindSurface(hasRun ? { id: "search-answer", order: 0, root: articleRef } : null);
   // A finished run with an answer takes follow-ups; text selected in it can be quoted in one.
-  const canFollowUp = !demo && routeQueryId != null && done && !isRunning && answer.length > 0;
+  const canFollowUp = routeQueryId != null && done && !isRunning && answer.length > 0;
   // A finished run that found nothing; its stored answer is the API's English notice, worded here.
   const noEvidence = done && !cancelled && error == null && connectionError == null && evidence.length === 0;
   const refusalSection = runRefusalSection(connectionError);
   const quoteSelection = useSelectionQuote(articleRef, canFollowUp);
-
-  const clearDemoTimers = useCallback(() => {
-    for (const timer of demoTimers.current) clearTimeout(timer);
-    demoTimers.current = [];
-  }, []);
 
   const applyStreamFailure = useCallback(
     (err: unknown) => {
@@ -128,11 +117,6 @@ export function SearchPage() {
     identify,
     cancel,
   } = useRunStream(applyStreamFailure, cancelRun);
-
-  const stopStream = useCallback(() => {
-    stop();
-    clearDemoTimers();
-  }, [clearDemoTimers, stop]);
 
   const pushStatus = useCallback((detail: UiMessage) => {
     if (typeof detail === "string" && detail.trim().length === 0) return;
@@ -184,7 +168,7 @@ export function SearchPage() {
     );
   }, [applyReplay, follow, handleStreamEvent, ownsStream, routeQueryId]);
   useRunRecovery(
-    !demo && routeQueryId != null && (!done || connectionError != null),
+    routeQueryId != null && (!done || connectionError != null),
     connectionError,
     connectionRetryable,
     recoverRun,
@@ -194,20 +178,19 @@ export function SearchPage() {
   // question of the run just viewed is cleared here rather than by a remount.
   useEffect(() => {
     if (routeQueryId != null) return;
-    stopStream();
+    stop();
     reset();
     resetView();
-    setQuestion(demo ? DEFAULT_QUESTION : "");
+    setQuestion("");
     // A replay restored its own scope and mode; a new draft searches every library again.
     setScopeLibraryId(null);
     setListOnly(readListOnlyPreference());
     startedAtRef.current = null;
     setElapsedMs(null);
-  }, [demo, reset, resetView, routeQueryId, stopStream]);
+  }, [reset, resetView, routeQueryId, stop]);
 
   useEffect(() => {
-    if (demo || routeQueryId == null || openStream.current?.queryId === routeQueryId) return;
-    clearDemoTimers();
+    if (routeQueryId == null || openStream.current?.queryId === routeQueryId) return;
     reset();
     resetView();
     // A replayed run was not timed in this tab; the persisted duration (seconds) stands in for it.
@@ -247,9 +230,9 @@ export function SearchPage() {
       cancelled = true;
       if (ownsStream(controller)) stop();
     };
-  }, [clearDemoTimers, demo, follow, handleStreamEvent, openStream, ownsStream, reset, resetView, routeQueryId, stop]);
+  }, [follow, handleStreamEvent, openStream, ownsStream, reset, resetView, routeQueryId, stop]);
 
-  useEffect(() => stopStream, [stopStream]);
+  useEffect(() => stop, [stop]);
 
   // ⌘K from anywhere in the shell lands in the composer. From a run's page the shell first returns to
   // the blank route, so the composer can mount after the event; the focus then waits for it.
@@ -286,16 +269,11 @@ export function SearchPage() {
   const runSearch = useCallback(() => {
     const trimmed = question.trim();
     if (trimmed.length === 0 || isRunning) return;
-    stopStream();
+    stop();
     reset();
     resetView();
     startedAtRef.current = Date.now();
     setElapsedMs(0);
-
-    if (demo) {
-      runDemoSearch(trimmed, searchMode, handleStreamEvent, demoTimers.current, listOnly);
-      return;
-    }
 
     const body: QueryRequest = {
       question: trimmed,
@@ -309,7 +287,6 @@ export function SearchPage() {
       streamQuery(body, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
     );
   }, [
-    demo,
     follow,
     handleStreamEvent,
     ingestLibraryId,
@@ -321,19 +298,19 @@ export function SearchPage() {
     resetView,
     scopeLibraryId,
     searchMode,
-    stopStream,
+    stop,
   ]);
 
   // Regenerate runs this search again in place (same id and URL); the follow-ups asked on the old
-  // answer go with it. The demo has no backend run to regenerate, so it searches again.
+  // answer go with it.
   const regenerateAnswer = useCallback(() => {
-    if (demo || routeQueryId == null) {
+    if (routeQueryId == null) {
       runSearch();
       return;
     }
     if (isRunning) return;
     const id = routeQueryId;
-    stopStream();
+    stop();
     reset();
     resetView();
     followUps.clear();
@@ -343,7 +320,6 @@ export function SearchPage() {
       regenerateQuery(id, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
     );
   }, [
-    demo,
     follow,
     followUps.clear,
     handleStreamEvent,
@@ -352,20 +328,19 @@ export function SearchPage() {
     resetView,
     routeQueryId,
     runSearch,
-    stopStream,
+    stop,
   ]);
 
   // A run cancelled before its id arrived is cancelled once it does, even if the page has moved on.
   const cancelSearch = useCallback(() => {
     const activeQueryId = queryId ?? openStream.current?.queryId ?? null;
-    clearDemoTimers();
-    if (!demo) cancel(activeQueryId)?.catch((err: unknown) => failConnection(readError(err), false));
+    cancel(activeQueryId)?.catch((err: unknown) => failConnection(readError(err), false));
     applyEvent({
       type: "status",
       data: { queryId: activeQueryId ?? undefined, step: "cancelled", cancelledByUser: true },
     });
     pushStatus({ key: "search.cancelledByUser" });
-  }, [applyEvent, cancel, clearDemoTimers, demo, failConnection, openStream, pushStatus, queryId]);
+  }, [applyEvent, cancel, failConnection, openStream, pushStatus, queryId]);
 
   // A citation chip points at the card in the evidence panel; Inspect on the card opens the drawer.
   const focusEvidence = useCallback((item: { contextId: string }) => {
@@ -408,7 +383,7 @@ export function SearchPage() {
       concepts={concepts}
       aspects={aspects}
       rationaleNotice={rationaleNotice}
-      pickPapers={done && !demo && evidence.length > 0 ? { list: queryId ?? "", name: runName } : null}
+      pickPapers={done && evidence.length > 0 ? { list: queryId ?? "", name: runName } : null}
       focusRequest={focusRequest}
       evidence={sortedEvidence}
       followUpFromRank={lastRunRank}
@@ -481,7 +456,7 @@ export function SearchPage() {
               question={question}
               onQuestionChange={setQuestion}
               onSubmit={runSearch}
-              canSubmit={question.trim().length > 0 && (!needsIngestTarget || ingestTarget != null || demo)}
+              canSubmit={question.trim().length > 0 && (!needsIngestTarget || ingestTarget != null)}
               searchMode={searchMode}
               onSearchModeChange={setSearchMode}
               libraries={libraries}
@@ -492,7 +467,6 @@ export function SearchPage() {
               needsIngestTarget={needsIngestTarget}
               listOnly={listOnly}
               onListOnlyChange={setListOnly}
-              demo={demo}
             />
           )}
 
