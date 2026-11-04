@@ -391,7 +391,7 @@ export function SettingsPage() {
         </div>
       </nav>
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 lg:pt-4">
         <div className="max-w-4xl">
           {message != null && (
             <div
