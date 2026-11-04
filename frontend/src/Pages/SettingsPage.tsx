@@ -350,8 +350,8 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-surface lg:flex-row">
-      <nav className="shrink-0 border-b border-line bg-paper px-2 py-2 lg:w-56 lg:border-b-0 lg:border-r lg:px-3 lg:py-4">
+    <div className="relative flex h-full min-h-0 flex-col bg-paper lg:flex-row">
+      <nav className="shrink-0 border-b border-line bg-paper px-2 py-2 lg:w-56 lg:border-b-0 lg:px-3 lg:py-4">
         <div className="flex gap-1 overflow-x-auto lg:block lg:overflow-visible">
           {NAV_GROUPS.map((group) => (
             <div key={group.labelKey} className="flex shrink-0 gap-1 lg:mb-4 lg:block">
@@ -391,7 +391,7 @@ export function SettingsPage() {
         </div>
       </nav>
 
-      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 lg:pt-4">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-surface p-4 sm:p-6 lg:my-2 lg:mr-2 lg:rounded-lg lg:border lg:border-line lg:p-8 lg:shadow-card">
         <div className="max-w-4xl">
           {message != null && (
             <div

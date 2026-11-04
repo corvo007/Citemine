@@ -51,6 +51,7 @@ export function Layout() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const { i18n, t } = useTranslation();
   const location = useLocation();
+  const isSettingsPage = location.pathname === "/settings";
   const navigate = useNavigate();
   const { settings, load: loadSettings } = useSettingsStore();
   const { error: libraryError, load } = useLibraryStore();
@@ -208,7 +209,12 @@ export function Layout() {
       <main
         ref={mainRef}
         tabIndex={-1}
-        className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-surface outline-none lg:my-2 lg:mr-2 lg:rounded-lg lg:border lg:border-line lg:shadow-card"
+        className={cn(
+          "relative flex min-w-0 flex-1 flex-col overflow-hidden outline-none",
+          isSettingsPage
+            ? "bg-paper"
+            : "bg-surface lg:my-2 lg:mr-2 lg:rounded-lg lg:border lg:border-line lg:shadow-card",
+        )}
       >
         <div className="flex items-center gap-2 border-b border-line px-3 py-2 lg:hidden">
           <IconButton label={t("shell.openNav")} icon={Menu} onClick={() => setMobileNavOpen(true)} />
