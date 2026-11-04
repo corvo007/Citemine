@@ -6,12 +6,14 @@ import { log } from "@/Lib/Logger";
 import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import { getSettings } from "@/Services/Settings";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
-import { getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
+import { createLibrary } from "@/Services/Library/Management";
+import { attachQueryLibrary, getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
-import { WRITER_TOOLS, executeTool } from "@/Services/Query/DeepResearch/Tools";
+import { RESEARCH_AGENT_TOOLS, executeTool } from "@/Services/Query/DeepResearch/Tools";
+import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
-import type { DrEvidenceItem } from "@/Types/DeepResearch";
+import { ingestPapersParamsSchema, type DrEvidenceItem } from "@/Types/DeepResearch";
 import { domainReferenceSchema, type DomainReference } from "@/Types/DomainReference";
 import type { FollowUpEvidence, FollowUpRecord } from "@/Types/FollowUp";
 import { finishFollowUp, getFollowUp, listFollowUps, type FollowUpRow } from "./FollowUpRepository";
@@ -25,8 +27,10 @@ import {
   type ThreadPassage,
 } from "./FollowUpPrompt";
 
-/** The library tools, and the registry, regulator and database tools Deep Research uses. */
+/** Paper discovery and acquisition, library reads, and the domain tools Deep Research uses. */
 const FOLLOW_UP_TOOL_NAMES = new Set([
+  "search_online",
+  "ingest_papers",
   "search_library",
   "read_paper",
   "get_paper_details",
@@ -38,7 +42,7 @@ const FOLLOW_UP_TOOL_NAMES = new Set([
   "search_database",
   "get_database_record",
 ]);
-const FOLLOW_UP_TOOLS = WRITER_TOOLS.filter((tool) => FOLLOW_UP_TOOL_NAMES.has(tool.name));
+const FOLLOW_UP_TOOLS = RESEARCH_AGENT_TOOLS.filter((tool) => FOLLOW_UP_TOOL_NAMES.has(tool.name));
 /**
  * Model calls a turn may take; the loop ends sooner, when the model answers, and at the cap it answers
  * from what it has. A library lookup takes one or two (search, then read). A database lookup is a chain
@@ -53,6 +57,8 @@ const agentTextSchema = z.object({ text: z.string() });
 const toolArgsSchema = z
   .object({
     query: z.string().optional(),
+    queries: z.array(z.string()).optional(),
+    candidateIds: ingestPapersParamsSchema.shape.candidateIds.optional(),
     paperIds: z.array(z.string()).optional(),
     condition: z.string().optional(),
     intervention: z.string().optional(),
@@ -165,6 +171,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   // so `draft` (what a cancel keeps) is the text since the last tool step.
   let draft = "";
   const relay: SseWriter = (event, data) => {
+    if (event === "dr_agent_tool" || event === "progress") return write(event, data);
     if (event !== "dr_agent_text") return;
     const { text } = agentTextSchema.parse(data);
     draft += text;
@@ -185,14 +192,37 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
     const lookup = [args.condition, args.intervention, args.term].filter((part) => part != null).join(" · ");
     // A label read by its set id is named by its drug: the id means nothing to the reader.
     const label = args.setId != null ? (store.labelDrugName(args.setId) ?? args.setId) : undefined;
-    const subject = args.query ?? args.nctId ?? args.drugName ?? label ?? args.id ?? (lookup || undefined);
+    const subject =
+      args.query ??
+      args.queries?.join(" · ") ??
+      args.nctId ??
+      args.drugName ??
+      label ??
+      args.id ??
+      (lookup || undefined);
     write("status", {
       step: "tool",
       tool: call.name,
       query: subject,
       source: args.source,
-      papers: args.paperIds?.length,
+      papers: args.candidateIds?.length ?? args.paperIds?.length,
     });
+    // Local all-library searches have no acquisition target. Create one only for a valid ingest,
+    // synchronously before tools can run concurrently, and persist it for later turns and retries.
+    if (
+      call.name === "ingest_papers" &&
+      toolCtx.libraryId == null &&
+      args.candidateIds?.some((id) => toolCtx.candidateCache?.getCandidate(id) != null) === true
+    ) {
+      signal.throwIfAborted();
+      const library = createLibrary(
+        query.title ?? query.question,
+        query.question,
+        kind === "deep_research" ? "deep_research" : "user",
+      );
+      attachQueryLibrary(query.id, library.id);
+      toolCtx.libraryId = library.id;
+    }
     const result = await executeTool(call, toolCtx);
     // The loop runs one step's read-only calls concurrently, so any of them may add to the registry;
     // `found` alone decides what the page has already been sent.
@@ -225,6 +255,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
     progress: createProgressReporter({ sseWriter: relay, sseLevel: "paper" }),
     signal,
     allowedTools: FOLLOW_UP_TOOL_NAMES,
+    candidateCache: new CandidateCache(),
     summarizer: settings.llm.summarizer,
     evidenceRegistry,
     shortTagRegistry: numbering.tags,

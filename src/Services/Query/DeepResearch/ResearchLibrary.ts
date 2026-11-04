@@ -1,5 +1,5 @@
 import { createLibrary, findLibrary, getLibrary, renameLibrary } from "@/Services/Library/Management";
-import { attachResearchLibrary } from "@/Services/Query/QueryRepository";
+import { attachQueryLibrary } from "@/Services/Query/QueryRepository";
 import { researchLibraryEventSchema } from "@/Types/Library";
 import { BadRequestError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
@@ -19,7 +19,7 @@ export function prepareResearchLibrary(queryId: string, question: string, resume
   }
   const provisionalName = `DR: ${question.slice(0, 50)}`;
   const library = kept ?? createLibrary(provisionalName, question, "deep_research");
-  const title = attachResearchLibrary(queryId, library.id);
+  const title = attachQueryLibrary(queryId, library.id);
   // Name it only while it carries the provisional name, so a resume keeps the user's own rename.
   const named =
     title != null && library.origin === "deep_research" && library.displayName === provisionalName

@@ -2,6 +2,7 @@ import type { SseEnvelope } from "@/Lib/Sse/Events";
 import type { FollowUp, FollowUpEvidence, FollowUpStatus } from "@/Lib/Api/Types";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
+import { progressDetailMessage, progressMessage } from "@/Lib/Progress";
 import { citedRecord, type CitedEvidence } from "@/Lib/References";
 
 /** The tool step a running turn is on, shown in place of the answer until text arrives. */
@@ -12,6 +13,7 @@ export interface FollowUpActivity {
   /** The database a search_database or get_database_record step queries. */
   source: string | null;
   papers: number | null;
+  message?: UiMessage;
 }
 
 /** One turn as the page shows it: a stored follow-up, or one streaming now. */
@@ -68,6 +70,14 @@ const numberOrNull = (value: unknown): number | null => (typeof value === "numbe
 export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): FollowUpTurn {
   const data = asRecord(event.data);
   switch (event.type) {
+    case "progress":
+      if (turn.status !== "running" || turn.activity == null) return turn;
+      return { ...turn, activity: { ...turn.activity, message: progressDetailMessage(data) } };
+    case "dr_agent_tool": {
+      if (turn.status !== "running" || turn.activity == null || data.progress == null) return turn;
+      const message = typeof data.progress === "string" ? data.progress : progressMessage(asRecord(data.progress));
+      return { ...turn, activity: { ...turn.activity, message } };
+    }
     case "status":
       if (data.step === "init") return { ...turn, id: text(data.followUpId) || turn.id };
       // A tool step: whatever text streamed before it was the model thinking aloud, not the answer.

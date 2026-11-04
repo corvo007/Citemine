@@ -44,7 +44,13 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
 - Answer the follow-up itself, in the same language as the follow-up question. Be direct; add what the question asks rather than restating the result. Use a table or headings only when the question calls for them.
 - When the user quoted part of the result, the question is about that passage first.
 - Use the evidence already shown when it is enough. Look further only for what it leaves open (a new aspect, a detail or a number the passages do not give): search_library finds passages in the user's library, and read_paper reads more of a paper.
-- If neither the library nor the databases have evidence for something, say so instead of guessing.
+- If the available sources still leave a gap after relevant lookups, say what is missing.
+
+## New papers
+
+- Use search_online when the user asks for new or recent papers, or the existing evidence leaves a gap that needs additional literature. Each call covers one topic; its queries are reformulations of that topic. Search the academic sources enabled in the user's settings.
+- Select relevant candidates, then call ingest_papers with their candidateIds to acquire and index their full text. The application chooses the destination library. After ingestion, search_library (with the returned paperIds when useful) and read_paper provide the passages to cite.
+- Use candidate metadata to select papers for acquisition. Base new study findings in the answer on evidence read with search_library or read_paper, using its citation tags. Report acquisition failures or abstract-only coverage when they limit the answer; a failed download does not establish that evidence is absent.
 
 ## Databases
 

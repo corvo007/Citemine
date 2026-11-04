@@ -169,6 +169,10 @@ const DATABASE_ACTIVITY: Record<string, string> = {
 
 function activityLabel(activity: FollowUpActivity | null, t: TFunction): string {
   if (activity == null) return t("followUp.thinking");
+  if (activity.message != null) return messageText(activity.message);
+  if (activity.tool === "search_online")
+    return activity.query != null ? t("followUp.searchingOnline", { query: activity.query }) : t("followUp.searchingOnlineAny");
+  if (activity.tool === "ingest_papers") return t("followUp.ingesting", { count: activity.papers ?? 1 });
   if (activity.tool === "search_library")
     return activity.query != null ? t("followUp.searching", { query: activity.query }) : t("followUp.searchingAny");
   if (activity.tool === "read_paper") return t("followUp.reading", { count: activity.papers ?? 1 });

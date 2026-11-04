@@ -6,6 +6,40 @@ import { pendingTurn, reduceFollowUpTurn, turnFromFollowUp, type FollowUpTurn } 
 
 const answer = "The trial enrolled 240 [nct-NCT01234567]; a paper agrees [ctx-found-6].";
 
+describe("a follow-up acquiring new papers", () => {
+  it("shows acquisition progress, then clears it when reading the acquired evidence", () => {
+    let turn = reduceFollowUpTurn(pendingTurn("local", "Find a new paper", null), {
+      type: "status", data: { step: "tool", tool: "ingest_papers", papers: 2 },
+    });
+    turn = reduceFollowUpTurn(turn, {
+      type: "dr_agent_tool",
+      data: { tool: "ingest_papers", progress: { code: "papers_ingested", message: "Ingested", metrics: { count: 2 } } },
+    });
+    expect(turn.activity).toMatchObject({ tool: "ingest_papers", papers: 2,
+      message: { key: "progress.papersIngested", values: { count: 2, error: "" } } });
+    turn = reduceFollowUpTurn(turn, { type: "status", data: { step: "tool", tool: "read_paper", papers: 1 } });
+    expect(turn.activity).toMatchObject({ tool: "read_paper", papers: 1 });
+    expect(turn.activity?.message).toBeUndefined();
+    turn = reduceFollowUpTurn(turn, { type: "evidence", data: followUpPassage(6) });
+    turn = reduceFollowUpTurn(turn, { type: "answer", data: { text: "New evidence [ctx-found-6]" } });
+    turn = reduceFollowUpTurn(turn, { type: "progress", data: { message: "Late progress" } });
+    expect(turn.status).toBe("done");
+    expect(turn.activity).toBeNull();
+    expect(turn.evidence).toHaveLength(1);
+  });
+
+  it("shows source search progress and legacy text acquisition progress", () => {
+    let turn = reduceFollowUpTurn(pendingTurn("local", "Q", null), {
+      type: "status", data: { step: "tool", tool: "search_online", query: "new papers" },
+    });
+    turn = reduceFollowUpTurn(turn, { type: "progress", data: { message: "PubMed returned papers" } });
+    expect(turn.activity?.message).toBe("PubMed returned papers");
+    turn = reduceFollowUpTurn(turn, { type: "status", data: { step: "tool", tool: "ingest_papers", papers: 1 } });
+    turn = reduceFollowUpTurn(turn, { type: "dr_agent_tool", data: { tool: "ingest_papers", progress: "Reading PDF" } });
+    expect(turn.activity?.message).toBe("Reading PDF");
+  });
+});
+
 function streamed(): FollowUpTurn {
   const events = [
     { type: "status", data: { step: "init", followUpId: "fu-1", seq: 1 } },

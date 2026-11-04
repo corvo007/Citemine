@@ -111,8 +111,8 @@ export function saveEvidenceRationales(
   });
 }
 
-/** Link a DR run to its own collection; its retrieval scope still spans every library. */
-export function attachResearchLibrary(queryId: string, libraryId: string): string | null {
+/** Set the acquisition library for a run that retrieves across every library. */
+export function attachQueryLibrary(queryId: string, libraryId: string): string | null {
   db.update(queries).set({ libraryId, libraryScope: "all" }).where(eq(queries.id, queryId)).run();
   return db.select({ title: queries.title }).from(queries).where(eq(queries.id, queryId)).get()?.title ?? null;
 }
