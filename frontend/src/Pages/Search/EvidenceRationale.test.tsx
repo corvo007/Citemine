@@ -1,8 +1,9 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialQueryRunState, reduceQueryEvent, type EvidenceEvent } from "@/Stores/QueryStore";
 import { sharedAspects } from "./Aspects";
-import { EvidenceCard } from "./Components";
+import { evidenceFindSegments, EvidenceCard } from "./Components";
+import { i18n } from "@/Lib/I18n";
 import { conceptRuns, missingConcepts } from "./Concepts";
 
 afterEach(cleanup);
@@ -85,6 +86,34 @@ describe("aspects nearly every passage gives", () => {
 });
 
 describe("a passage's explanation", () => {
+  it("shows the AI contribution instead of the preview and lets the source expand without opening or selecting the card", () => {
+    const explanation = "给出了胶质瘤中 BPA 的肿瘤/血液比 3.5，可用于比较载体的分布。";
+    const item = { ...passage, rationale: { aspects: [], relevance: "direct" as const, explanation, quote: "ratio of 3.5", quoteHeader: null } };
+    const onOpen = vi.fn();
+    const toggle = vi.fn();
+    const { container } = render(<EvidenceCard item={item} highlighted={false} onOpen={onOpen} pick={{ checked: false, toggle }} />);
+    expect(screen.getByText(explanation)).toBeVisible();
+    expect(screen.queryByText(passage.summary)).not.toBeInTheDocument();
+    expect(container.querySelector("details")).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("核对原文摘句"));
+    fireEvent.keyDown(screen.getByText("核对原文摘句"), { key: "Enter" });
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(toggle).not.toHaveBeenCalled();
+    const segments = evidenceFindSegments(item, i18n.t);
+    expect(segments.find((segment) => segment.key === "ctx-1/rationale")?.text).toBe(explanation);
+    expect(segments.some((segment) => segment.key === "ctx-1/preview")).toBe(false);
+    expect(screen.getByText(explanation)).toHaveAttribute("data-find-key", "ctx-1/rationale");
+  });
+
+  it("explains weak matches even when there is no supporting quote", () => {
+    const explanation = "仅在参考文献中提到 BPA，本段没有提供输注剂量。";
+    const item = { ...passage, rationale: { aspects: [], relevance: "none" as const, explanation, quote: null, quoteHeader: null } };
+    render(<EvidenceCard item={item} highlighted={false} onOpen={vi.fn()} />);
+    expect(screen.getByText(explanation)).toBeVisible();
+    expect(screen.getByText("可能无关")).toBeInTheDocument();
+    expect(screen.queryByText("核对原文摘句")).not.toBeInTheDocument();
+  });
+
   it("lands on the passages its batch names and leaves the others", () => {
     const state = { ...initialQueryRunState, evidence: [passage, { ...passage, contextId: "ctx-2", rank: 2 }] };
     const rationale = { aspects: ["T/B ratio"], relevance: "direct", quote: "ratio of 3.5", quoteHeader: null };

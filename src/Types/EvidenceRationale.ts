@@ -2,13 +2,15 @@ import { z } from "zod";
 
 /**
  * Why a list-only search's passage bears on the question (docs/plans/2026-10-31-list-only-quick-search.md):
- * a model picks the aspects and a span, code keeps the span only when the passage holds it.
+ * a model explains its specific contribution and picks a source span for checking it.
  */
 export const evidenceRationaleSchema = z.object({
   /** The run's question aspects this passage addresses. */
   aspects: z.array(z.string()),
   /** The model's call; the interface dims "none" and shows no other grade. */
   relevance: z.enum(["direct", "partial", "none"]),
+  /** AI relevance note; absent on older runs, null when missing or its supporting span was rejected. */
+  explanation: z.string().nullable().optional(),
   /** The passage's own text for the span the model picked; null when the passage does not hold it. */
   quote: z.string().nullable(),
   /** For a quote from a table's data row, that table's header row. */

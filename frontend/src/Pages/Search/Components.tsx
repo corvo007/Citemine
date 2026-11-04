@@ -106,6 +106,7 @@ export function Stepper({
 
 /** What page find searches in an evidence card, under the keys the card renders them with. */
 export function evidenceFindSegments(item: EvidenceEvent, t: TFunction): FindSegment[] {
+  const explanation = item.rationale?.explanation?.trim() ?? "";
   const at = (part: string, text: string): FindSegment => ({
     key: `${item.contextId}/${part}`,
     text,
@@ -118,7 +119,9 @@ export function evidenceFindSegments(item: EvidenceEvent, t: TFunction): FindSeg
       "meta",
       `${authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} · ${item.docJournal ?? t("search.journalUnknown")}`,
     ),
-    at("preview", previewText(item.summary, item.objectType)),
+    explanation.length > 0
+      ? at("rationale", explanation)
+      : at("preview", previewText(item.summary, item.objectType)),
   ];
 }
 
@@ -151,6 +154,7 @@ export function EvidenceCard({
   const { copied, error: copyError, copy } = useCopy();
   const missing = missingConcepts(`${item.docTitle ?? ""}\n${item.sourceText ?? item.summary}`, concepts);
   const unrelated = item.rationale?.relevance === "none";
+  const explanation = item.rationale?.explanation?.trim() ?? "";
   const toggle = pick?.toggle ?? null;
   const checked = toggle != null && pick?.checked === true;
   return (
@@ -223,13 +227,17 @@ export function EvidenceCard({
         {authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} ·{" "}
         {item.docJournal ?? t("search.journalUnknown")}
       </div>
-      <p data-find-key={`${item.contextId}/preview`} className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-2">
-        <ConceptText text={previewText(item.summary, item.objectType)} concepts={concepts} />
-      </p>
+      {explanation.length === 0 && (
+        <p data-find-key={`${item.contextId}/preview`} className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-2">
+          <ConceptText text={previewText(item.summary, item.objectType)} concepts={concepts} />
+        </p>
+      )}
       {missing.length > 0 && (
         <p className="mt-1 text-[11px] text-faint">{t("search.conceptsMissing", { concepts: missing.join(" · ") })}</p>
       )}
-      {item.rationale != null && <RationaleBlock rationale={item.rationale} shared={sharedAspects} />}
+      {item.rationale != null && (
+        <RationaleBlock rationale={item.rationale} shared={sharedAspects} findKey={`${item.contextId}/rationale`} />
+      )}
       <div className="mt-2 flex items-center gap-3 text-[11px] text-faint">
         <button
           type="button"

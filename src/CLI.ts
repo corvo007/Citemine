@@ -508,13 +508,15 @@ program
               out(`    ${D}${body.replaceAll("\n", "\n    ")}${X}`);
             }
           },
-          // --list: the span each explained passage was kept for, under its context id.
+          // --list: a passage's specific contribution to the question, under its context id.
           evidence_rationale: (data) => {
             for (const { contextId, rationale } of evidenceRationaleEventSchema.parse(data).items) {
-              if (rationale.quote == null) continue;
+              const text = rationale.explanation ?? rationale.quote;
+              if (text == null) continue;
               const aspects = rationale.aspects.length > 0 ? `${rationale.aspects.join(" · ")}: ` : "";
-              const header = rationale.quoteHeader != null ? `${rationale.quoteHeader} ` : "";
-              out(`  ${D}[${contextId}]${X} ${aspects}${header}${rationale.quote.replaceAll("\n", " ")}`);
+              const header =
+                rationale.explanation == null && rationale.quoteHeader != null ? `${rationale.quoteHeader} ` : "";
+              out(`  ${D}[${contextId}]${X} ${aspects}${header}${text.replaceAll("\n", " ")}`);
             }
           },
           // --list: explanations skipped (no summarizer model) or partly failed.
