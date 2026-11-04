@@ -5,9 +5,20 @@ import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { log } from "@/Lib/Logger";
 import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
 import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/LlmHelpers";
+import {
+  abstractContextId,
+  abstractSourceKey,
+  buildAbstractEvidence,
+  formatAbstractEvidence,
+  isWorthyMetadataFallback,
+  metadataFallbackFromPaper,
+} from "@/Lib/AbstractEvidence";
 import { getSettings } from "@/Services/Settings";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { createLibrary } from "@/Services/Library/Management";
+import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
+import { scoreByKeywords } from "@/Services/Online/OnlineFilter";
+import type { QueryPlan } from "@/Types/Query";
 import { attachQueryLibrary, getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
@@ -115,10 +126,14 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   const store = new DomainEvidenceStore();
   const passages: ThreadPassage[] = [];
   const records: FollowUpRecord[] = [];
+  const abstractIds = new Map<string, string>();
   if (kind === "quick") {
     for (const context of query.contexts) {
       if (context.rank == null) continue;
       numbering.reservePassage(context.id, context.rank);
+      if (context.fullTextAvailable === 0) {
+        abstractIds.set(abstractSourceKey({ doi: context.docDoi, title: context.docTitle ?? "" }), context.id);
+      }
       passages.push({
         tag: `E${context.rank}`,
         title: context.docTitle,
@@ -127,6 +142,8 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
         journal: context.docJournal,
         section: context.section,
         text: context.sourceText ?? context.summary,
+        abstractOnly: context.fullTextAvailable === 0,
+        doi: context.docDoi,
       });
     }
   } else {
@@ -140,6 +157,9 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
         continue;
       }
       numbering.reservePassage(item.contextId, item.rank);
+      if (kind === "quick" && item.fullTextAvailable === false) {
+        abstractIds.set(abstractSourceKey({ doi: item.docDoi ?? null, title: item.docTitle ?? "" }), item.contextId);
+      }
       passages.push({
         tag: `E${item.rank}`,
         title: item.docTitle,
@@ -148,6 +168,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
         journal: item.docJournal,
         section: item.section,
         text: item.sourceText ?? item.summary,
+        ...(kind === "quick" ? { abstractOnly: item.fullTextAvailable === false, doi: item.docDoi } : {}),
       });
     }
   }
@@ -180,6 +201,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   };
   const evidenceRegistry = new Map<string, DrEvidenceItem>();
   const found = new Map<string, FollowUpEvidence>();
+  const searchTerms = new Set<string>();
   /** An answer as stored, with the sources it cites among those this turn found. */
   const cite = (raw: string): Omit<TurnOutcome, "status"> => {
     const answer = numbering.toStored(raw, found.keys());
@@ -190,6 +212,9 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   const runTool: ToolExecutor = async (call, toolCtx) => {
     draft = "";
     const args = parseLlmArgs(toolArgsSchema, sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments))));
+    if (kind === "quick" && call.name === "search_online") {
+      for (const query of args.queries ?? []) searchTerms.add(query);
+    }
     const lookup = [args.condition, args.intervention, args.term].filter((part) => part != null).join(" · ");
     // A label read by its set id is named by its drug: the id means nothing to the reader.
     const label = args.setId != null ? (store.labelDrugName(args.setId) ?? args.setId) : undefined;
@@ -224,7 +249,41 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
       attachQueryLibrary(query.id, library.id);
       toolCtx.libraryId = library.id;
     }
-    const result = await executeTool(call, toolCtx);
+    let result = await executeTool(call, toolCtx);
+    if (kind === "quick" && call.name === "ingest_papers") {
+      const candidates = toolCtx.candidateCache?.getCandidates(args.candidateIds ?? []) ?? [];
+      const matches = findCorpusMatches(candidates);
+      const plan: QueryPlan = {
+        originalQuestion: turn.question,
+        cleanedQuestion: turn.question,
+        rewrites: [...searchTerms],
+        keyphrases: [],
+        keywords: [],
+        queryIntent: "factual",
+      };
+      const abstracts: string[] = [];
+      for (const paper of candidates) {
+        if (matches.get(paper)?.fullText === true) continue;
+        const fallback = metadataFallbackFromPaper(paper, abstracts.length + 1, scoreByKeywords(paper, plan));
+        if (fallback == null || !isWorthyMetadataFallback(fallback)) continue;
+        const key = abstractSourceKey(fallback);
+        const contextId = abstractIds.get(key) ?? abstractContextId(fallback);
+        abstractIds.set(key, contextId);
+        const rank = numbering.place(contextId, contextId);
+        if (rank != null && !found.has(contextId)) {
+          const evidence = { ...buildAbstractEvidence(fallback, contextId, rank), kind: "passage" as const };
+          found.set(contextId, evidence);
+          write("evidence", evidence);
+        }
+        abstracts.push(`[${numbering.tags.tagFor(contextId)}]\n${formatAbstractEvidence(fallback)}`);
+      }
+      if (abstracts.length > 0) {
+        result = {
+          ...result,
+          result: `${result.result}\n\nAbstract-only evidence (full text unavailable):\n${abstracts.join("\n\n")}`,
+        };
+      }
+    }
     // The loop runs one step's read-only calls concurrently, so any of them may add to the registry;
     // `found` alone decides what the page has already been sent.
     const fresh = [...evidenceRegistry].flatMap(([key, item]) => {

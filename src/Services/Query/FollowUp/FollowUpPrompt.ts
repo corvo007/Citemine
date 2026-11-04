@@ -17,6 +17,8 @@ export interface ThreadPassage {
   journal: string | null | undefined;
   section: string | null | undefined;
   text: string;
+  abstractOnly?: boolean;
+  doi?: string | null;
 }
 
 export interface FollowUpPromptInput {
@@ -33,6 +35,10 @@ export interface FollowUpPromptInput {
 }
 
 export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): string {
+  const paperEvidenceRule =
+    kind === "quick"
+      ? "Use candidate metadata to select papers for acquisition. Base findings on passages read with search_library or read_paper, or on tagged abstract-only evidence supplied after acquisition fails. Qualify abstract-based findings explicitly as based on the abstract, and keep claims within what it states. Include the supplied DOI link or, without a DOI, the full title with available authors and year."
+      : "Use candidate metadata to select papers for acquisition. Base new study findings in the answer on evidence read with search_library or read_paper, using its citation tags. Report acquisition failures or abstract-only coverage when they limit the answer; a failed download does not establish that evidence is absent.";
   const reportRule =
     kind === "deep_research"
       ? `\n- The report cites its references as [n]; the reference list is at its end. Cite [n] for what the report already supports. Anything new needs evidence from your tools, cited [E#].`
@@ -51,7 +57,7 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
 
 - Use search_online when the user asks for new or recent papers, or the existing evidence leaves a gap that needs additional literature. Each call covers one topic; its queries are reformulations of that topic. Search the academic sources enabled in the user's settings.
 - Select relevant candidates, then call ingest_papers with their candidateIds to acquire and index their full text. The application chooses the destination library. After ingestion, search_library (with the returned paperIds when useful) and read_paper provide the passages to cite.
-- Use candidate metadata to select papers for acquisition. Base new study findings in the answer on evidence read with search_library or read_paper, using its citation tags. Report acquisition failures or abstract-only coverage when they limit the answer; a failed download does not establish that evidence is absent.
+- ${paperEvidenceRule}
 
 ## Databases
 
@@ -104,7 +110,9 @@ function formatPassage(passage: ThreadPassage): string {
     .filter((part) => part != null && part !== "")
     .join(", ");
   const section = passage.section != null && passage.section.length > 0 ? ` · ${passage.section}` : "";
-  return `[${passage.tag}] ${passage.title ?? "Untitled"}${byline.length > 0 ? ` (${byline})` : ""}${section}\n${passage.text}`;
+  const level = passage.abstractOnly === true ? " [Abstract only; full text not read]" : "";
+  const locator = passage.doi != null ? `\nDOI: https://doi.org/${passage.doi}` : "";
+  return `[${passage.tag}] ${passage.title ?? "Untitled"}${byline.length > 0 ? ` (${byline})` : ""}${section}${level}${locator}\n${passage.text}`;
 }
 
 /** One line naming a record; its tool returns the frozen record again. */

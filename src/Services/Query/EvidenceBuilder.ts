@@ -10,6 +10,7 @@ import { log } from "@/Lib/Logger";
 import { buildContextPrefix, stripContextPrefix } from "@/Lib/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
+import { buildAbstractEvidence } from "@/Lib/AbstractEvidence";
 
 /**
  * Stored view text carries the "Title > Section: " retrieval header that ObjectProjection prepends.
@@ -317,26 +318,7 @@ export function persistAndStreamEvidence(
   }
 
   for (const [i, fb] of metadataFallbacks.entries()) {
-    write("evidence", {
-      contextId: metaId(i),
-      rank: topK.length + i + 1,
-      paperId: null,
-      summary: `[Abstract only] ${fb.abstract}`,
-      score: 0,
-      sourceText: fb.abstract,
-      objectType: "text",
-      pageNum: null,
-      docTitle: fb.title,
-      docAuthors: fb.authors.length > 0 ? fb.authors : null,
-      docYear: fb.year,
-      docJournal: fb.journal ?? null,
-      docDoi: fb.doi ?? null,
-      pdfUrl: null,
-      fulltextSource: "abstract_only",
-      externalUrl: fb.doi != null ? `https://doi.org/${fb.doi}` : null,
-      fullTextAvailable: false,
-      media: [],
-    });
+    write("evidence", buildAbstractEvidence(fb, metaId(i), topK.length + i + 1));
   }
 }
 

@@ -18,6 +18,7 @@ import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { domainToSources } from "@/Lib/DomainProviderMatrix";
 import { log } from "@/Lib/Logger";
+import { metadataFallbackFromPaper } from "@/Lib/AbstractEvidence";
 
 const METADATA_FALLBACK_MIN = 5;
 
@@ -222,16 +223,6 @@ function emitIngestEvent(
 // ─── Helpers ───
 
 function collectFallback(pool: MetadataFallback[], paper: NormalizedPaper, plan?: QueryPlan): void {
-  if (paper.abstract == null || paper.abstract.length === 0) return;
-  pool.push({
-    title: paper.title,
-    abstract: paper.abstract,
-    authors: paper.authors,
-    year: paper.year,
-    journal: paper.journal,
-    doi: paper.doi,
-    rank: pool.length + 1,
-    keywordScore: plan != null ? scoreByKeywords(paper, plan) : 0,
-    qualityTier: paper.quality?.tier ?? null,
-  });
+  const fallback = metadataFallbackFromPaper(paper, pool.length + 1, plan != null ? scoreByKeywords(paper, plan) : 0);
+  if (fallback != null) pool.push(fallback);
 }

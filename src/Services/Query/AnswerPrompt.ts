@@ -2,6 +2,7 @@ import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryIntent, Qu
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import type { ExtractionIssue } from "@/Types/Retrieval";
 import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
+import { formatAbstractEvidence } from "@/Lib/AbstractEvidence";
 
 /** Search context passed to prompt builder for empty-result guidance */
 export interface SearchContext {
@@ -182,8 +183,7 @@ export function buildUserPrompt(
           idx++;
           const shortId = `E${idx}`;
           idMap.set(shortId, metaId(i));
-          const citation = [fb.title, fb.journal, fb.year].filter(Boolean).join(", ");
-          return `<evidence id="${shortId}" type="abstract-only">\n` + `${citation}\n${fb.abstract}\n` + `</evidence>`;
+          return `<evidence id="${shortId}" type="abstract-only">\n${formatAbstractEvidence(fb)}\n</evidence>`;
         })
         .join("\n\n");
   }

@@ -1,6 +1,7 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { BadRequestError, ConflictError, ProviderError } from "@/Lib/ApiError";
 import { withErrorContext } from "@/Lib/ErrorContext";
+import { isWorthyMetadataFallback } from "@/Lib/AbstractEvidence";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
   updateQueryStatus,
@@ -397,11 +398,7 @@ export async function executeQuery(
       }
 
       // Abstract-only papers that clear the quality bar are evidence too, even with no full text found.
-      const MIN_KEYWORD_SCORE = 3;
-      const MAX_QUALITY_TIER = 2;
-      const worthyFallbacks = metadataFallbacks.filter(
-        (fb) => fb.keywordScore >= MIN_KEYWORD_SCORE || (fb.qualityTier != null && fb.qualityTier <= MAX_QUALITY_TIER),
-      );
+      const worthyFallbacks = metadataFallbacks.filter(isWorthyMetadataFallback);
       // The English text is for the API, CLI and MCP; the interface words a run with no evidence itself.
       const finishWithoutEvidence = (pipeline: PipelineContext): void => {
         if (listOnly !== true) {

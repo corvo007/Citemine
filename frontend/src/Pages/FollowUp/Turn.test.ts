@@ -6,6 +6,21 @@ import { pendingTurn, reduceFollowUpTurn, turnFromFollowUp, type FollowUpTurn } 
 
 const answer = "The trial enrolled 240 [nct-NCT01234567]; a paper agrees [ctx-found-6].";
 
+it("keeps an abstract citation, its locator and evidence level through completion and reload", () => {
+  const abstract = { ...followUpPassage(6), contextId: "meta-abstract-paper", paperId: null,
+    fullTextAvailable: false, fulltextSource: "abstract_only", pdfUrl: null,
+    externalUrl: "https://doi.org/10.1234/example", docDoi: "10.1234/example" };
+  const text = "Based on the abstract [meta-abstract-paper].";
+  let live = reduceFollowUpTurn(pendingTurn("local", "Q", null), { type: "evidence", data: abstract });
+  live = reduceFollowUpTurn(live, { type: "answer", data: { text } });
+  const stored: FollowUp = { id: "fu-abstract", queryId: "q", seq: 1, question: "Q", quote: null,
+    answer: text, evidence: [abstract], status: "done", error: null, createdAt: null, isRunning: false };
+  const replayed = turnFromFollowUp(stored);
+  expect(live.evidence).toEqual(replayed.evidence);
+  expect(live.evidence[0]).toMatchObject({ fullTextAvailable: false, fulltextSource: "abstract_only",
+    paperId: null, externalUrl: "https://doi.org/10.1234/example" });
+});
+
 describe("a follow-up acquiring new papers", () => {
   it("shows acquisition progress, then clears it when reading the acquired evidence", () => {
     let turn = reduceFollowUpTurn(pendingTurn("local", "Find a new paper", null), {
