@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp, RefreshCw, ScrollText } from "lucide-react";
-import { Button } from "@/Components/Ui";
+import { Button, cn } from "@/Components/Ui";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { Stepper, type QuickSearchMode } from "./Components";
 
@@ -23,6 +23,7 @@ export function RunStatusPanel({
   statusLines,
   error,
   listOnly,
+  className,
 }: {
   mode: QuickSearchMode;
   statusStep: string;
@@ -34,6 +35,7 @@ export function RunStatusPanel({
   statusDetail: string;
   statusLines: UiMessage[];
   error: UiMessage | null;
+  className?: string;
 }) {
   const { t } = useTranslation();
   const lines = statusLines.length > 0 ? statusLines.map(messageText) : [statusDetail];
@@ -42,7 +44,7 @@ export function RunStatusPanel({
   const [log, setLog] = useState({ done, open: !done });
   if (log.done !== done) setLog({ done, open: !done });
   return (
-    <div className="rounded-lg border border-line bg-paper px-3 py-2">
+    <div className={cn("rounded-lg border border-line bg-paper px-3 py-2", className)}>
       {/* One row: the steps, then the elapsed time and the log's toggle at its end. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Stepper mode={mode} statusStep={statusStep} done={done} interrupted={interrupted} listOnly={listOnly} />
@@ -108,8 +110,14 @@ export function RunEndNotice({
       ? "search.noEvidenceLocalHint"
       : "search.noEvidenceHint";
   return (
-    <div className="max-w-[72ch] rounded-lg border border-line bg-paper px-4 py-3 text-sm text-ink-2">
-      <p>
+    <div
+      className={
+        error != null
+          ? "w-full rounded-lg border border-danger/30 bg-danger-soft/40 px-4 py-3.5 text-sm text-ink"
+          : "w-full rounded-lg border border-line bg-paper px-4 py-3.5 text-sm text-ink-2"
+      }
+    >
+      <p className={error != null ? "text-danger" : undefined}>
         {cancelled
           ? statusDetail || t("search.cancelledByUser")
           : messageText(error ?? { key: noEvidence ? "search.noEvidence" : "search.noAnswer" })}

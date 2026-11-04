@@ -1,10 +1,34 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, RotateCcw, Square } from "lucide-react";
+import { AlertCircle, Ban, Plus, RotateCcw, Square } from "lucide-react";
 import { ErrorNotice } from "@/Components/ErrorNotice";
-import { Badge, Button } from "@/Components/Ui";
+import { Badge, Button, cn } from "@/Components/Ui";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import type { DrRunState } from "@/Stores/DrStore";
+
+export function DrTabButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "-mb-px flex items-center border-b-2 px-3.5 py-2.5 text-xs font-medium transition-colors",
+        active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 /**
  * Where a run stands, as its header shows it. `interrupted` is a stop the backend made (a daemon
@@ -123,19 +147,30 @@ export function RunEndNotice({
       </ErrorNotice>
     );
   }
+  const isInterrupted = stopReason != null;
   return (
     <div
       role="status"
-      className="flex flex-wrap items-start gap-x-4 gap-y-2 rounded-lg border border-line bg-surface-2 px-4 py-3"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 shadow-card"
     >
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-ink">
-          {t(stopReason != null ? "dr.interruptedTitle" : "dr.cancelledTitle")}
-        </p>
-        <p className="mt-0.5 break-words text-xs leading-5 text-ink-2">
-          {stopReason != null && <span className="mr-1 font-mono">{stopReason}.</span>}
-          {t(resumable ? "dr.resumableHint" : "dr.notResumableHint")}
-        </p>
+      <div className="flex min-w-0 items-center gap-3">
+        <div
+          className={cn(
+            "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+            isInterrupted ? "bg-warn-soft text-warn" : "bg-surface-2 text-muted",
+          )}
+        >
+          {isInterrupted ? <AlertCircle size={16} /> : <Ban size={16} />}
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-ink">
+            {t(isInterrupted ? "dr.interruptedTitle" : "dr.cancelledTitle")}
+          </p>
+          <p className="mt-0.5 truncate text-[11px] text-muted">
+            {stopReason != null && <span className="mr-1 font-mono">{stopReason}.</span>}
+            {t(resumable ? "dr.resumableHint" : "dr.notResumableHint")}
+          </p>
+        </div>
       </div>
       {resume != null && <div className="flex shrink-0 items-center gap-2">{resume}</div>}
     </div>

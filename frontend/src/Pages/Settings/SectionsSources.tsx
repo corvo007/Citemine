@@ -101,29 +101,33 @@ export function SearchSection({
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={t("settings.contactEmail")} value={contactEmail} onChange={setContactEmail} />
-          <CheckboxField
-            label={t("settings.s2Recommendations")}
-            hint={t("settings.s2RecommendationsHint")}
-            className="sm:pt-6"
-            checked={onlineSearch.s2Recommendations}
-            onChange={(s2Recommendations) => setOnlineSearch({ ...onlineSearch, s2Recommendations })}
-          />
-          <CheckboxField
-            label={t("settings.enableFullTextApi")}
-            checked={onlineSearch.fullText.enabled}
-            onChange={(enabled) =>
-              setOnlineSearch({ ...onlineSearch, fullText: { ...onlineSearch.fullText, enabled } })
-            }
-          />
-          <CheckboxField
-            label={t("settings.fullTextFallbackPdf")}
-            checked={onlineSearch.fullText.fallbackToPdf}
-            onChange={(fallbackToPdf) =>
-              setOnlineSearch({ ...onlineSearch, fullText: { ...onlineSearch.fullText, fallbackToPdf } })
-            }
-          />
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={t("settings.contactEmail")} value={contactEmail} onChange={setContactEmail} />
+          </div>
+          <div className="grid grid-cols-1 gap-2 rounded-lg border border-line bg-paper/50 p-3.5 sm:grid-cols-2">
+            <CheckboxField
+              label={t("settings.s2Recommendations")}
+              hint={t("settings.s2RecommendationsHint")}
+              className="sm:col-span-2"
+              checked={onlineSearch.s2Recommendations}
+              onChange={(s2Recommendations) => setOnlineSearch({ ...onlineSearch, s2Recommendations })}
+            />
+            <CheckboxField
+              label={t("settings.enableFullTextApi")}
+              checked={onlineSearch.fullText.enabled}
+              onChange={(enabled) =>
+                setOnlineSearch({ ...onlineSearch, fullText: { ...onlineSearch.fullText, enabled } })
+              }
+            />
+            <CheckboxField
+              label={t("settings.fullTextFallbackPdf")}
+              checked={onlineSearch.fullText.fallbackToPdf}
+              onChange={(fallbackToPdf) =>
+                setOnlineSearch({ ...onlineSearch, fullText: { ...onlineSearch.fullText, fallbackToPdf } })
+              }
+            />
+          </div>
         </div>
 
         <SearchProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
@@ -268,6 +272,7 @@ function PdfSourceProviderList({
           {"skipHeadValidation" in provider && (
             <CheckboxField
               label={t("settings.skipHead")}
+              className="sm:col-span-2 xl:col-span-3"
               checked={provider.skipHeadValidation}
               onChange={(skipHeadValidation) =>
                 update(index, { skipHeadValidation } as Partial<PdfSourceProviderConfig>)
@@ -424,29 +429,32 @@ export function IngestionSection({
     <section>
       <Header title={t("settings.navIngestion")} description={t("settings.ingestionDesc")} onSave={onSave} busy={busy} />
       <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <NumberField
-            label={t("settings.minArticleWords")}
-            value={retrieval.minArticleWords}
-            onChange={(minArticleWords) => setRetrieval({ ...retrieval, minArticleWords })}
-          />
-          <CheckboxField
-            label={t("settings.skipImages")}
-            hint={t("settings.skipImagesHint")}
-            className="sm:pt-6"
-            checked={retrieval.skipImages}
-            onChange={(skipImages) => setRetrieval({ ...retrieval, skipImages })}
-          />
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <NumberField
+              label={t("settings.minArticleWords")}
+              value={retrieval.minArticleWords}
+              onChange={(minArticleWords) => setRetrieval({ ...retrieval, minArticleWords })}
+            />
+            <SelectField
+              label={t("settings.ocrMode")}
+              value={ocr.ocrMode}
+              options={[
+                { value: "fallback", label: t("settings.modeFallback") },
+                { value: "race", label: t("settings.modeRace") },
+              ]}
+              onChange={(ocrMode) => setOcr({ ...ocr, ocrMode: ocrMode as OcrConfig["ocrMode"] })}
+            />
+          </div>
+          <div className="rounded-lg border border-line bg-paper/50 px-3.5 py-2">
+            <CheckboxField
+              label={t("settings.skipImages")}
+              hint={t("settings.skipImagesHint")}
+              checked={retrieval.skipImages}
+              onChange={(skipImages) => setRetrieval({ ...retrieval, skipImages })}
+            />
+          </div>
         </div>
-        <SelectField
-          label={t("settings.ocrMode")}
-          value={ocr.ocrMode}
-          options={[
-            { value: "fallback", label: t("settings.modeFallback") },
-            { value: "race", label: t("settings.modeRace") },
-          ]}
-          onChange={(ocrMode) => setOcr({ ...ocr, ocrMode: ocrMode as OcrConfig["ocrMode"] })}
-        />
         <ProviderGroup
           title={t("settings.ocrProviderTitle")}
           options={OCR_PROVIDER_OPTIONS}
@@ -522,6 +530,7 @@ export function IngestionSection({
               {"enableTableRecognition" in provider && (
                 <CheckboxField
                   label={t("settings.tableRecognition")}
+                  className="sm:col-span-2 xl:col-span-3"
                   checked={provider.enableTableRecognition}
                   onChange={(enableTableRecognition) =>
                     update(index, { enableTableRecognition } as Partial<OcrProviderConfig>)

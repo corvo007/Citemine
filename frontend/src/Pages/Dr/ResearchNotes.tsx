@@ -4,9 +4,10 @@ import type { TFunction } from "i18next";
 import { useShallow } from "zustand/react/shallow";
 import { useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { BookOpen, Clock, NotebookPen } from "lucide-react";
 import { CollapsedMarkdown } from "@/Components/CollapsedMarkdown";
 import type { NoteSources } from "@/Components/Markdown";
-import { Badge } from "@/Components/Ui";
+import { Badge, Button } from "@/Components/Ui";
 import { useFindReveal, useFindSurface, useFindTarget } from "@/Features/Find/Context";
 import { markdownPlainText } from "@/Features/Find/Match";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
@@ -30,11 +31,13 @@ const ROLE_LABEL: Record<ResearchNote["role"], string> = {
 export function ResearchNotesView({
   timeline,
   notes,
-  finished,
+  running = false,
+  onViewTimeline,
 }: {
   timeline: readonly DrTimelineEvent[];
   notes: readonly DrAgentNote[];
-  finished: boolean;
+  running?: boolean;
+  onViewTimeline?: () => void;
 }) {
   const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
@@ -104,8 +107,25 @@ export function ResearchNotesView({
   const finding = useFindTarget() != null;
   if (researchNotes.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
-        {t(finished ? "drNotes.emptyFinished" : "drNotes.emptyRunning")}
+      <div className="px-4 py-6 sm:px-6">
+        <div className="mx-auto max-w-4xl rounded-2xl border border-line bg-surface/60 p-10 text-center shadow-card">
+          <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-muted">
+            {running ? <NotebookPen size={22} className="text-accent animate-pulse" /> : <BookOpen size={22} />}
+          </div>
+          <h3 className="text-sm font-semibold text-ink">
+            {t(running ? "drNotes.notesRunningTitle" : "drNotes.notesEmptyTitle")}
+          </h3>
+          <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
+            {t(running ? "drNotes.notesRunningDesc" : "drNotes.notesEmptyDesc")}
+          </p>
+          {onViewTimeline != null && (
+            <div className="mt-5">
+              <Button variant="secondary" size="xs" icon={Clock} onClick={onViewTimeline}>
+                {t("dr.viewTimeline", "查看时间线")}
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
@@ -123,8 +143,10 @@ export function ResearchNotesView({
         computeItemKey={(_, note) => note.key}
         components={NOTE_COMPONENTS}
         itemContent={(_, { key, ...note }) => (
-          <div className="mx-auto max-w-4xl px-4 pb-3 sm:px-6">
-            <NoteCard {...note} noteKey={key} sources={sources.chips} full={expanded.has(key)} onToggle={toggle} />
+          <div className="px-4 pb-3 sm:px-6">
+            <div className="mx-auto max-w-4xl">
+              <NoteCard {...note} noteKey={key} sources={sources.chips} full={expanded.has(key)} onToggle={toggle} />
+            </div>
           </div>
         )}
       />
@@ -144,7 +166,9 @@ const NOTE_COMPONENTS = { Header: NotesIntro, ScrollSeekPlaceholder: NoteScrollP
 function NotesIntro() {
   const { t } = useTranslation();
   return (
-    <p className="mx-auto max-w-4xl px-4 pb-3 pt-5 text-xs leading-relaxed text-muted sm:px-6">{t("drNotes.intro")}</p>
+    <div className="px-4 pb-3 pt-5 sm:px-6">
+      <p className="mx-auto max-w-4xl text-xs leading-relaxed text-muted">{t("drNotes.intro")}</p>
+    </div>
   );
 }
 
@@ -157,10 +181,10 @@ function NoteScrollPreview({
   const { t } = useTranslation();
   const note = context?.[index];
   return (
-    <div style={{ height }} className="mx-auto max-w-4xl px-4 pb-3 sm:px-6">
+    <div style={{ height }} className="px-4 pb-3 sm:px-6">
       {note != null && (
         <article
-          className="sticky top-0 overflow-hidden rounded-lg border border-line bg-surface p-4"
+          className=" sticky top-0 mx-auto max-w-4xl overflow-hidden rounded-lg border border-line bg-surface p-4"
           style={{ maxHeight: "100%" }}
           data-testid="note-scroll-preview"
         >

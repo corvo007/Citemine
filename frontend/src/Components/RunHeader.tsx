@@ -41,16 +41,16 @@ export function RunHeader({
 
   if (!open) {
     return (
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-h-8 w-full min-w-0 items-center gap-3">
         <button
           type="button"
           aria-expanded={false}
           onClick={() => setOpen(true)}
           title={name ?? (hasQuestion ? question : undefined)}
-          className="group -ml-2 flex min-w-[35%] flex-1 items-center gap-3 rounded-md px-2 py-1 text-left transition-colors hover:bg-surface-2"
+          className="group -ml-2 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1 text-left transition-colors hover:bg-surface-2"
         >
           <Icon size={16} className="shrink-0 text-faint" />
-          <span className={cn("min-w-0 truncate text-sm", hasQuestion || name != null ? "text-ink" : "text-faint")}>
+          <span className={cn("min-w-0 truncate text-sm font-medium", hasQuestion || name != null ? "text-ink" : "text-faint")}>
             {name ?? text}
           </span>
           <span className={cn(toggleClass, "group-hover:border-line-strong group-hover:text-ink")}>
@@ -59,15 +59,17 @@ export function RunHeader({
             <span className="max-sm:sr-only">{t("common.expand")}</span>
           </span>
         </button>
-        {/* The question keeps a third of the row; a long summary (a library name) truncates instead. */}
-        {summary != null && <div className="hidden min-w-0 truncate text-[11px] text-faint md:block">{summary}</div>}
+        {/* The question keeps priority on the row; a long summary (a library name) truncates instead. */}
+        {summary != null && (
+          <div className="hidden max-w-[38%] shrink truncate text-[11px] text-faint xl:block">{summary}</div>
+        )}
         <div className="flex shrink-0 items-center gap-2">{actions}</div>
       </div>
     );
   }
 
   return (
-    <div className="min-w-0 py-1">
+    <div className="w-full min-w-0 py-1">
       <div className="flex min-w-0 items-start gap-3">
         <Icon size={16} className="mt-1 shrink-0 text-faint" />
         <p

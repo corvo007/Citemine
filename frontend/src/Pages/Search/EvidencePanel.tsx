@@ -180,7 +180,7 @@ export function EvidencePanel({
     >
       {/* One row: what the list is and how it is filtered on the left, what to do with it on the right.
           Beside an answer the column is narrow, so its actions show only their icons (named on hover). */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-3 py-2">
+      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface px-4 py-2">
         <span className="flex items-baseline gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{t("search.evidence")}</span>
           <span className="text-[11px] tabular-nums text-faint">{evidence.length}</span>

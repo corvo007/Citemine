@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FlaskConical, Play, RefreshCw } from "lucide-react";
+import { FlaskConical, Play, RefreshCw, Sparkles } from "lucide-react";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import { SettingsLink } from "@/Components/SettingsLink";
 import { RunHeader } from "@/Components/RunHeader";
@@ -19,7 +19,7 @@ import type { QueryRequest } from "@/Lib/Api/Types";
 import { runDemoDr } from "./Dr/Demo";
 import { ReportView } from "./Dr/ReportView";
 import { ResearchNotesView } from "./Dr/ResearchNotes";
-import { RunActions, RunEndNotice, runPhase } from "./Dr/RunControls";
+import { RunActions, RunEndNotice, DrTabButton, runPhase } from "./Dr/RunControls";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./FollowUp/Composer";
 import { useFollowUps } from "./FollowUp/useFollowUps";
 import { isAbortLike, readError } from "@/Lib/Errors";
@@ -371,11 +371,11 @@ export function DrPage() {
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-surface">
-      <div className={cn("border-b border-line px-4 sm:px-6", hasRun ? "py-2" : "py-4")}>
-        <div className="mx-auto max-w-4xl">
+      <div className={cn("border-b border-line px-4 sm:px-6", hasRun ? "flex min-h-12 items-center py-2" : "py-4")}>
+        <div className="mx-auto w-full max-w-4xl">
           {!hasRun ? (
-            <div className="rounded-xl border border-line-strong/70 bg-surface shadow-card focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
-              <div className="flex items-start gap-2 px-4 pt-3">
+            <div className="rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
+              <div className="flex items-start gap-2.5 px-4 pt-3.5">
                 <FlaskConical size={18} className="mt-0.5 shrink-0 text-faint" />
                 <textarea
                   ref={textareaRef}
@@ -393,9 +393,12 @@ export function DrPage() {
                   className="min-h-6 min-w-0 flex-1 resize-none border-0 bg-transparent py-0.5 text-[15px] leading-6 text-ink outline-none placeholder:text-faint"
                 />
               </div>
-              <div className="flex flex-wrap items-center gap-2 px-3 pb-2.5 pt-2">
-                <span className="min-w-0 truncate text-[11px] text-faint">{t("dr.composerHint")}</span>
-                <div className="ml-auto flex items-center gap-2">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 px-3.5 py-2.5">
+                <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-xs text-muted">
+                  <Sparkles size={13} className="shrink-0 text-accent" />
+                  <span className="truncate">{t("dr.composerHint")}</span>
+                </span>
+                <div className="ml-auto flex shrink-0 items-center gap-2">
                   <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
                     <Kbd>⏎</Kbd> {t("common.start")}
                   </span>
@@ -422,11 +425,7 @@ export function DrPage() {
                   <StatTile label={t("dr.statDuration")} value={formatMs(durationMs)} className="min-w-24 py-1.5" />
                   <StatTile label={t("dr.statCost")} value={formatCost(cost)} className="min-w-24 py-1.5" />
                   <StatTile label={t("dr.statAgents")} value={agentRuns} className="min-w-20 py-1.5" />
-                  <StatTile
-                    label={t("dr.statTokensIn")}
-                    value={tokensIn.toLocaleString()}
-                    className="min-w-28 py-1.5"
-                  />
+                  <StatTile label={t("dr.statTokensIn")} value={tokensIn.toLocaleString()} className="min-w-28 py-1.5" />
                 </>
               }
               actions={
@@ -446,17 +445,17 @@ export function DrPage() {
         <>
           <div data-find-anchor className="flex border-b border-line px-4 sm:px-6">
             <div className="mx-auto flex w-full max-w-4xl">
-              <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")}>
+              <DrTabButton active={tab === "timeline"} onClick={() => setTab("timeline")}>
                 {t("dr.timeline")}
                 <span className="ml-1.5 font-mono text-[10px] text-faint">{timeline.length}</span>
-              </TabButton>
-              <TabButton active={tab === "notes"} onClick={() => setTab("notes")}>
+              </DrTabButton>
+              <DrTabButton active={tab === "notes"} onClick={() => setTab("notes")}>
                 {t("dr.researchNotes")}
-              </TabButton>
-              <TabButton active={tab === "report"} onClick={() => setTab("report")}>
+              </DrTabButton>
+              <DrTabButton active={tab === "report"} onClick={() => setTab("report")}>
                 {t("dr.report")}
                 {report.length > 0 && <span className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-ok" />}
-              </TabButton>
+              </DrTabButton>
             </div>
           </div>
 
@@ -472,21 +471,15 @@ export function DrPage() {
                   />
                 )}
                 {connectionError != null && refusalSection != null ? (
-                  // Refused before it started: settings it needs are missing, which only Settings can fix.
                   <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
                     <SettingsLink section={refusalSection} />
                   </ErrorNotice>
                 ) : connectionError != null && (
                   <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
-                    {/* A run that never started has nothing to load again; it is started again instead. */}
                     {routeQueryId != null ? (
-                      <Button variant="soft" icon={RefreshCw} onClick={recoverRun}>
-                        {t("errors.reconnect")}
-                      </Button>
+                      <Button variant="soft" icon={RefreshCw} onClick={recoverRun}>{t("errors.reconnect")}</Button>
                     ) : (
-                      <Button variant="soft" icon={RefreshCw} onClick={startResearch}>
-                        {t("common.retry")}
-                      </Button>
+                      <Button variant="soft" icon={RefreshCw} onClick={startResearch}>{t("common.retry")}</Button>
                     )}
                   </ErrorNotice>
                 )}
@@ -500,9 +493,6 @@ export function DrPage() {
           )}
 
           {tab === "timeline" ? (
-            // The agent cards' step lists scroll this box themselves and place their rows where they
-            // said: no scroll anchoring (Chromium), which would move it again for the room a list adds
-            // above the view, past the list (find's first match in a closed card, #12).
             <div
               ref={timelineRef}
               onScroll={onTimelineScroll}
@@ -512,7 +502,7 @@ export function DrPage() {
               onKeyDown={noteUserScroll}
               className="min-h-0 flex-1 overflow-y-auto px-4 [overflow-anchor:none] sm:px-6"
             >
-              <div className="mx-auto max-w-4xl py-5">
+              <div className="mx-auto max-w-4xl py-6">
                 {loadingHistory && (
                   <p role="status" className="py-6 text-center text-sm text-muted">
                     {t("common.loading")}
@@ -523,8 +513,13 @@ export function DrPage() {
               </div>
             </div>
           ) : tab === "notes" ? (
-            <div className="min-h-0 flex-1">
-              <ResearchNotesView timeline={timeline} notes={notes} finished={done} />
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <ResearchNotesView
+                timeline={timeline}
+                notes={notes}
+                running={isRunning}
+                onViewTimeline={() => setTab("timeline")}
+              />
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col">
@@ -538,9 +533,10 @@ export function DrPage() {
                 followUpEvidence={followUps.evidence}
                 onRegenerateFollowUp={followUps.regenerate}
                 followUpBusy={followUps.running}
+                running={isRunning}
+                onViewTimeline={() => setTab("timeline")}
               />
               {canFollowUp && (
-                // On a phone, while the composer is only its floating pill, the bar folds to nothing.
                 <div className="border-t border-line px-4 py-3 sm:px-6 max-sm:has-[[data-follow-up-pill]]:border-0 max-sm:has-[[data-follow-up-pill]]:py-0">
                   <div className="mx-auto max-w-4xl">
                     <FollowUpComposer
@@ -581,20 +577,4 @@ export function DrPage() {
 function readHandedQuestion(state: unknown): string | null {
   const record = asRecord(state);
   return typeof record.question === "string" && record.question.trim().length > 0 ? record.question : null;
-}
-
-function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "-mb-px flex items-center border-b-2 px-3 py-2.5 text-xs font-medium transition-colors",
-        active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink",
-      )}
-    >
-      {children}
-    </button>
-  );
 }

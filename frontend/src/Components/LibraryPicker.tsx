@@ -22,6 +22,7 @@ export function LibraryPicker({
   disabled = false,
   ariaLabel,
   icon: Icon,
+  prefix,
   className,
 }: {
   libraries: readonly LibrarySummary[];
@@ -33,6 +34,8 @@ export function LibraryPicker({
   ariaLabel: string;
   /** Says what the choice is for (scope, target, filter) without a text label. */
   icon?: LucideIcon;
+  /** Optional prefix text displayed before the select (e.g. "入库至: "). */
+  prefix?: string;
   className?: string;
 }) {
   const { t } = useTranslation();
@@ -51,24 +54,28 @@ export function LibraryPicker({
     <label
       title={`${ariaLabel}: ${selectedName}`}
       className={cn(
-        "relative inline-flex h-8 max-w-[14rem] min-w-0 items-center gap-1.5 rounded-md border border-line bg-surface pl-2 pr-6 text-xs text-ink transition-colors hover:border-line-strong focus-within:border-accent",
+        "relative inline-flex h-8 max-w-[13rem] min-w-0 items-center gap-1.5 rounded-md border border-line bg-surface pl-2.5 pr-6 text-xs font-medium text-ink-2 transition-colors hover:border-line-strong hover:bg-surface-2 hover:text-ink focus-within:border-accent",
         disabled && "cursor-not-allowed opacity-60",
         className,
       )}
     >
       {Icon != null && <Icon size={13} className="shrink-0 text-muted" />}
+      {prefix != null && <span className="shrink-0 text-[11px] text-faint">{prefix}</span>}
+      <span aria-hidden="true" className="min-w-0 flex-1 truncate text-xs font-medium text-ink">
+        {selectedName}
+      </span>
       <select
         value={value ?? ALL}
         disabled={disabled}
         aria-label={ariaLabel}
         onChange={(event) => onChange(event.target.value === ALL ? null : event.target.value)}
-        className="min-w-0 flex-1 cursor-pointer appearance-none truncate bg-transparent text-xs text-ink outline-none disabled:cursor-not-allowed"
+        className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 outline-none disabled:cursor-not-allowed"
       >
         {allowAll && <option value={ALL}>{t("shell.allLibraries")}</option>}
         {groups.user.length > 0 && <optgroup label={t("shell.libraryGroupUser")}>{groups.user.map(option)}</optgroup>}
         {selectedRun != null && <optgroup label={t("shell.libraryGroupDr")}>{option(selectedRun)}</optgroup>}
       </select>
-      <ChevronDown size={12} className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-faint" />
+      <ChevronDown size={11} className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-faint" />
     </label>
   );
 }

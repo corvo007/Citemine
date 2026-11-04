@@ -72,7 +72,7 @@ export function ZoteroSection({
             <p className="mb-3 text-xs leading-5 text-muted">{t("settings.zoteroPathHint")}</p>
             <div className="space-y-3">
               {config.pathMappings.map((mapping, index) => (
-                <div key={index} className="grid gap-2 sm:grid-cols-2">
+                <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
                   <Field
                     label={t("settings.zoteroHostPath")}
                     value={mapping.zoteroPath}
@@ -98,6 +98,7 @@ export function ZoteroSection({
                     }
                   />
                   <Button
+                    size="md"
                     onClick={() =>
                       update({ ...config, pathMappings: config.pathMappings.filter((_, i) => i !== index) })
                     }

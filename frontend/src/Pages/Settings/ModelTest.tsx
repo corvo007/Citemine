@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Activity } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "@/Components/Ui";
 import { api } from "@/Lib/Api/Client";
 import type { LlmProviderConfig, ModelTestResponse } from "@/Lib/Api/Types";
 import { readError } from "@/Lib/Errors";
@@ -40,14 +41,14 @@ export function ModelTest({ provider, busy }: { provider: LlmProviderConfig; bus
   };
   const outcome = result?.signature === signature ? result.outcome : null;
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="space-y-1.5 sm:ml-auto sm:text-right">
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         <select
           aria-label={t("settings.testModel")}
           value={model?.id ?? ""}
           disabled={running || busy}
           onChange={(event) => setSelectedId(event.target.value)}
-          className="min-w-0 max-w-full rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink"
+          className="h-8 min-w-44 max-w-full rounded-md border border-line bg-surface px-2.5 text-xs font-medium text-ink outline-none transition-colors focus:border-accent disabled:bg-surface-2 disabled:text-muted"
         >
           {provider.models.length === 0 && <option value="">{t("settings.testNoModel")}</option>}
           {provider.models.map((entry) => (
@@ -56,17 +57,17 @@ export function ModelTest({ provider, busy }: { provider: LlmProviderConfig; bus
             </option>
           ))}
         </select>
-        <button
-          type="button"
+        <Button
+          size="sm"
+          variant="secondary"
+          icon={Activity}
           onClick={() => void test()}
           disabled={
             busy || running || provider.apiHost.trim().length === 0 || model == null || model.model.trim().length === 0
           }
-          className="rounded-md border border-line px-2 py-1 text-xs text-ink-2 hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <Activity size={12} className="mr-1 inline" />
           {t(running ? "settings.testing" : "settings.test")}
-        </button>
+        </Button>
       </div>
       <p className="text-xs text-faint">{t("settings.testGenerationHint")}</p>
       {outcome != null && (

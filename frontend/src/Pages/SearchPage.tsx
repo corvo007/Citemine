@@ -391,18 +391,17 @@ export function SearchPage() {
   const runName = title ?? titleFromQuestion(question);
   const buildExport = () =>
     buildSearchExport({
-      question,
-      title,
-      modeLabel,
-      scopeLabel,
-      answer: answerBody,
-      followUps: followUps.turns,
-      evidence: sortedEvidence,
+      question, title, modeLabel, scopeLabel, answer: answerBody,
+      followUps: followUps.turns, evidence: sortedEvidence,
       followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
     });
 
   // A list-only run's evidence is its main content, so it moves out of the column beside the answer.
   const evidenceMain = hasRun && listOnly && evidence.length > 0;
+  const statusError =
+    !done || (answer.length > 0 && !noEvidence) || evidenceMain
+      ? (error ?? (answer.length > 0 || evidenceMain ? connectionError : null))
+      : null;
   const evidencePanel = (
     <EvidencePanel
       main={evidenceMain}
@@ -428,20 +427,14 @@ export function SearchPage() {
               collect={() => citedPapers(sortedEvidence.filter((item): item is EvidenceEvent => !isCitedRecord(item)))}
             />
             <ToolbarDivider />
-            <Button size="xs" icon={RefreshCw} compact onClick={regenerateAnswer}>
-              {t("search.rerun")}
-            </Button>
+            <Button size="xs" icon={RefreshCw} compact onClick={regenerateAnswer}>{t("search.rerun")}</Button>
             <Button size="xs" icon={FlaskConical} compact onClick={() => navigate("/dr", { state: { question } })}>
               {t("search.toDeepResearch")}
             </Button>
           </>
         ) : done && !noEvidence && answerBody.length > 0 ? (
           // Beside an answer the evidence column is narrow: the menu shows its icon, named on hover.
-          <CitationExportMenu
-            name={runName}
-            variant="icon"
-            collect={() => citedPapers(buildExport().doc.references)}
-          />
+          <CitationExportMenu name={runName} variant="icon" collect={() => citedPapers(buildExport().doc.references)} />
         ) : null
       }
     />
@@ -458,7 +451,7 @@ export function SearchPage() {
     >
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         {hasRun && (
-          <div data-find-anchor className="border-b border-line px-4 py-2 sm:px-6 2xl:px-10">
+          <div data-find-anchor className="flex min-h-12 items-center border-b border-line px-4 py-2 sm:px-6 2xl:px-10">
             <SearchRunHeader
               question={question}
               title={title}
@@ -505,6 +498,7 @@ export function SearchPage() {
 
           {hasRun && (
             <RunStatusPanel
+              className={evidenceMain ? "w-full" : "mx-auto w-full max-w-3xl"}
               mode={searchMode}
               statusStep={statusStep}
               done={done}
@@ -512,7 +506,7 @@ export function SearchPage() {
               elapsed={elapsedMs != null && startedAtRef.current != null ? formatElapsed(elapsedMs) : null}
               statusDetail={statusDetail}
               statusLines={statusLines}
-              error={error ?? (answer.length > 0 || evidenceMain ? connectionError : null)}
+              error={statusError}
               listOnly={listOnly}
             />
           )}
@@ -520,57 +514,59 @@ export function SearchPage() {
           {evidenceMain && <div className="flex min-h-0 flex-1 flex-col pt-5">{evidencePanel}</div>}
           {/* The answer scrolls on its own so the evidence panel beside it stays put; a list-only run has none. */}
           <article ref={articleRef} className={evidenceMain ? "hidden" : "min-h-0 flex-1 overflow-y-auto py-6 max-sm:pb-16"}>
-            {evidenceMain ? null : answer.length > 0 && !noEvidence ? (
-              <AnswerView
-                question={question}
-                runName={runName}
-                modeLabel={modeLabel}
-                evidenceCount={evidence.length}
-                paperCount={paperCount}
-                elapsed={elapsedMs != null ? formatElapsed(elapsedMs) : null}
-                cancelled={cancelled}
-                answer={answerBody}
-                citations={citationContext}
-                streaming={isRunning && statusStep === "answering"}
-                finished={done && !isRunning}
-                runKey={queryId ?? ""}
-                answerDocument={answerDocument}
-                followUps={followUps}
-                onRegenerate={regenerateAnswer}
-                onDeepResearch={(asked) => navigate("/dr", { state: { question: asked } })}
-              />
-            ) : !hasRun ? (
-              <IdleState setQuestion={setQuestion} />
-            ) : connectionError != null && refusalSection != null ? (
-              // Refused before it started: settings it needs are missing, which only Settings can fix.
-              <ErrorNotice className="max-w-[72ch]" title={t("settings.runRefusedTitle")} message={connectionError}>
-                <SettingsLink section={refusalSection} />
-              </ErrorNotice>
-            ) : connectionError != null ? (
-              <ErrorNotice className="max-w-[72ch]" title={t("errors.runStateTitle")} message={connectionError}>
-                <Button icon={RefreshCw} onClick={routeQueryId != null ? recoverRun : runSearch}>
-                  {routeQueryId != null ? t("errors.reconnect") : t("common.retry")}
-                </Button>
-              </ErrorNotice>
-            ) : done ? (
-              <RunEndNotice
-                cancelled={cancelled}
-                statusDetail={statusDetail}
-                error={error}
-                noEvidence={noEvidence}
-                mode={searchMode}
-                onRegenerate={regenerateAnswer}
-              />
-            ) : (
-              <div className="flex items-center gap-2 text-sm text-muted">
-                <Loader2 size={16} className="animate-spin" />
-                {statusDetail || t("search.waitingForStream")}
-              </div>
-            )}
+            <div className="mx-auto w-full max-w-3xl">
+              {evidenceMain ? null : answer.length > 0 && !noEvidence ? (
+                <AnswerView
+                  question={question}
+                  runName={runName}
+                  modeLabel={modeLabel}
+                  evidenceCount={evidence.length}
+                  paperCount={paperCount}
+                  elapsed={elapsedMs != null ? formatElapsed(elapsedMs) : null}
+                  cancelled={cancelled}
+                  answer={answerBody}
+                  citations={citationContext}
+                  streaming={isRunning && statusStep === "answering"}
+                  finished={done && !isRunning}
+                  runKey={queryId ?? ""}
+                  answerDocument={answerDocument}
+                  followUps={followUps}
+                  onRegenerate={regenerateAnswer}
+                  onDeepResearch={(asked) => navigate("/dr", { state: { question: asked } })}
+                />
+              ) : !hasRun ? (
+                <IdleState setQuestion={setQuestion} />
+              ) : connectionError != null && refusalSection != null ? (
+                // Refused before it started: settings it needs are missing, which only Settings can fix.
+                <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
+                  <SettingsLink section={refusalSection} />
+                </ErrorNotice>
+              ) : connectionError != null ? (
+                <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
+                  <Button icon={RefreshCw} onClick={routeQueryId != null ? recoverRun : runSearch}>
+                    {routeQueryId != null ? t("errors.reconnect") : t("common.retry")}
+                  </Button>
+                </ErrorNotice>
+              ) : done ? (
+                <RunEndNotice
+                  cancelled={cancelled}
+                  statusDetail={statusDetail}
+                  error={error}
+                  noEvidence={noEvidence}
+                  mode={searchMode}
+                  onRegenerate={regenerateAnswer}
+                />
+              ) : (
+                <div className="flex items-center gap-2 text-sm text-muted">
+                  <Loader2 size={16} className="animate-spin" />
+                  {statusDetail || t("search.waitingForStream")}
+                </div>
+              )}
+            </div>
           </article>
           {canFollowUp && (
             <FollowUpComposer
-              className="max-w-[72ch] shrink-0"
+              className="mx-auto w-full max-w-3xl shrink-0"
               textareaRef={followUpInputRef}
               quote={quote}
               onClearQuote={() => setQuote(null)}

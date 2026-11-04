@@ -23,7 +23,7 @@ export function HistoryMenu({ label, children, onSelect }: {
   return <DropdownMenu.Root onOpenChange={(open) => { if (open) openingDialog.current = false; }}>
     <DropdownMenu.Trigger asChild>
       <button ref={trigger} type="button" aria-label={label} title={label}
-        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 outline-none hover:bg-surface-2 hover:text-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:bg-surface-2 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100">
+        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted opacity-0 outline-none hover:bg-line/60 hover:text-ink focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:bg-line/60 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100">
         <MoreHorizontal size={16} />
       </button>
     </DropdownMenu.Trigger>

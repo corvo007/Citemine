@@ -2,7 +2,7 @@ import { memo } from "react";
 import { NavLink } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { FolderInput, FolderMinus, Trash2 } from "lucide-react";
+import { FlaskConical, FolderInput, FolderMinus, Search, Trash2 } from "lucide-react";
 import type { RecentQuery } from "@/Lib/Api/Types";
 import { cn } from "@/Components/Ui";
 import type { HistoryAction } from "./HistoryActions";
@@ -15,11 +15,13 @@ export const RecentQueryRow = memo(function RecentQueryRow({ query, nested = fal
   onMenuSelect: (trigger: HTMLButtonElement | null) => void;
 }) {
   const { t } = useTranslation();
+  const isDr = query.searchMode === "deep_research";
   const name = query.title ?? query.question;
-  return <div className={cn("group flex h-9 min-w-0 items-center rounded-md px-1 hover:bg-surface-2", nested && "ml-4")}>
-    <NavLink to={query.searchMode === "deep_research" ? `/dr/${query.id}` : `/search/${query.id}`} title={name}
+  return <div className={cn("group flex h-9 min-w-0 items-center rounded-md px-1 hover:bg-surface-2 has-[[aria-current=page]]:bg-surface-2", nested && "ml-4")}>
+    <NavLink to={isDr ? `/dr/${query.id}` : `/search/${query.id}`} title={name}
       className={({ isActive }) => cn("flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[13px]",
-        isActive ? "bg-surface-2 font-medium text-ink" : "text-ink-2")}>
+        isActive ? "font-medium text-ink" : "text-ink-2 group-hover:text-ink")}>
+      {isDr ? <FlaskConical size={14} className="shrink-0 text-muted" /> : <Search size={14} className="shrink-0 text-muted" />}
       <span className="min-w-0 flex-1 truncate">{name}</span>
       {query.isRunning && <span title={t("shell.running")} aria-label={t("shell.running")}
         className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent animate-pulse-dot" />}

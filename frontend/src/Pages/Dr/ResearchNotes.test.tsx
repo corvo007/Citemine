@@ -52,7 +52,7 @@ function fixture(count: number): Props {
     });
     timeline.push({ seq: seq + 3, type: "dr_agent_done", data: { agentId, stats: {} } });
   }
-  return { timeline, notes, finished: false };
+  return { timeline, notes };
 }
 
 describe("research notes rendering", () => {

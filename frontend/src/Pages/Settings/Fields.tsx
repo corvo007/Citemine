@@ -32,10 +32,13 @@ export function Header({
   const { t } = useTranslation();
   const unsaved = useContext(UnsavedEdits);
   return (
-    <div className="@container mb-6">
-      <div className="flex flex-col gap-3 @xl:flex-row @xl:items-center @xl:justify-between">
-        <h1 className="min-w-0 text-lg font-semibold tracking-tight text-ink">{title}</h1>
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 @xl:w-auto @xl:shrink-0">
+    <div className="@container mb-6 border-b border-line pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="min-w-0 text-lg font-semibold tracking-tight text-ink">{title}</h1>
+          {description != null && <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">{description}</p>}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {unsaved != null && (
             <span className="whitespace-nowrap text-xs font-medium text-warn">{t("settings.unsavedEdits")}</span>
           )}
@@ -60,7 +63,6 @@ export function Header({
           </div>
         </div>
       </div>
-      {description != null && <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">{description}</p>}
     </div>
   );
 }

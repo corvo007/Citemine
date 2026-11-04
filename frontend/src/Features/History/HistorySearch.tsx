@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
-import { FileText, Search, X } from "lucide-react";
+import { FlaskConical, Search, X } from "lucide-react";
 import { IconButton, cn } from "@/Components/Ui";
 import { messageText } from "@/Lib/I18n/Message";
 import { parseServerTime } from "@/Lib/Time";
@@ -66,7 +66,7 @@ export function HistorySearch({ onClose, trigger }: {
       onClick={() => open(query)} onMouseEnter={() => setActive(query.id)}
       className={cn("flex h-[76px] w-full items-center gap-3 rounded-md px-3 text-left outline-none hover:bg-surface-2 focus-visible:bg-surface-2",
         active === query.id && "bg-surface-2")}>
-      <FileText size={18} className="shrink-0 text-muted" />
+      {query.searchMode === "deep_research" ? <FlaskConical size={16} className="shrink-0 text-muted" /> : <Search size={16} className="shrink-0 text-muted" />}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm text-ink"><Match text={query.title ?? query.question} search={search} /></span>
         <span className="mt-1 block truncate text-xs text-muted"><Match text={query.preview ?? query.question} search={search} /></span>

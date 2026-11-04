@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type RefObject } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Clock, FileText } from "lucide-react";
 import { Markdown, type CitationContext } from "@/Components/Markdown";
 import { DatabaseEvidenceCards } from "@/Components/DatabaseEvidenceCards";
 import { ReferencePickContext, type ReferencePicking } from "@/Components/ReferenceEntry";
-import { cn } from "@/Components/Ui";
+import { Button, cn } from "@/Components/Ui";
 import type { DrawerState } from "@/Layout";
 import {
   buildReportDocument,
@@ -57,6 +58,8 @@ export function ReportView({
   followUpEvidence,
   onRegenerateFollowUp,
   followUpBusy,
+  running = false,
+  onViewTimeline,
 }: {
   question: string;
   /** The run's generated name; without one the report is titled from the question. */
@@ -71,6 +74,8 @@ export function ReportView({
   onRegenerateFollowUp: (turn: FollowUpTurn) => void;
   /** A follow-up is running; only one runs at a time. */
   followUpBusy: boolean;
+  running?: boolean;
+  onViewTimeline?: () => void;
 }) {
   const { t } = useTranslation();
   // Page find searches the report as rendered: nothing in it is virtualized or folded.
@@ -197,7 +202,7 @@ export function ReportView({
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
       {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
       <div className="mx-auto flex max-w-4xl gap-8 py-6 max-sm:pb-16">
-        <div className="min-w-0 max-w-[76ch] flex-1">
+        <div className={cn("min-w-0 flex-1", report.length > 0 && outline.length > 1 && "max-w-[76ch]")}>
           {report.length > 0 && (
             <header className="mb-5 flex items-start gap-3 border-b border-line pb-4">
               {/* Above the report's own h2 sections (prose-base, 1.5em). */}
@@ -260,8 +265,23 @@ export function ReportView({
               />
             </>
           ) : (
-            <div className="rounded-lg border border-dashed border-line-strong bg-paper p-10 text-center text-sm text-muted">
-              {t("dr.reportPlaceholder")}
+            <div className="rounded-2xl border border-line bg-surface/60 p-10 text-center shadow-card">
+              <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-muted">
+                {running ? <FileText size={22} className="text-accent animate-pulse" /> : <FileText size={22} />}
+              </div>
+              <h3 className="text-sm font-semibold text-ink">
+                {t(running ? "dr.reportRunningTitle" : "dr.reportEmptyTitle")}
+              </h3>
+              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
+                {t(running ? "dr.reportRunningDesc" : "dr.reportEmptyDesc")}
+              </p>
+              {onViewTimeline != null && (
+                <div className="mt-5">
+                  <Button variant="secondary" size="xs" icon={Clock} onClick={onViewTimeline}>
+                    {t("dr.viewTimeline", "查看时间线")}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -77,7 +77,7 @@ export function PaperDetail({
 
   return (
     <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-full shrink-0 flex-col border-l border-line bg-surface shadow-xl sm:w-[420px] sm:max-w-[calc(100%-2rem)] lg:relative lg:z-auto lg:max-w-[45vw] lg:shadow-none">
-      <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+      <div className="flex min-h-12 items-center gap-2 border-b border-line px-4 py-2">
         <BookOpen size={17} className="text-muted" />
         <div className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{t("papers.detailTitle")}</div>
         <IconButton label={t("papers.close")} icon={X} onClick={onClose} />
@@ -320,7 +320,7 @@ function DetailTab({ active, onClick, children }: { active: boolean; onClick: ()
     <button
       type="button"
       onClick={onClick}
-      className={`border-b-2 px-3 py-2 text-xs font-medium ${active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
+      className={`-mb-px border-b-2 px-3.5 py-2.5 text-xs font-medium transition-colors ${active ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink"}`}
     >
       {children}
     </button>
