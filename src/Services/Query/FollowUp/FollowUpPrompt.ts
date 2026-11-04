@@ -43,8 +43,9 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
 
 - Answer the follow-up itself, in the same language as the follow-up question. Be direct; add what the question asks rather than restating the result. Use a table or headings only when the question calls for them.
 - When the user quoted part of the result, the question is about that passage first.
-- Use the evidence already shown when it is enough. Look further only for what it leaves open (a new aspect, a detail or a number the passages do not give): search_library finds passages in the user's library, and read_paper reads more of a paper.
-- If the available sources still leave a gap after relevant lookups, say what is missing.
+- Investigate sufficiently before answering. Check whether the evidence covers the question's key aspects, requested scope and recency. Use the evidence already shown, search_library for additional passages and read_paper for source context; follow important gaps with online literature or relevant database searches.
+- When the user asks whether reports exist, or asks for recent developments, check relevant online sources before drawing a conclusion about the literature. Sparse results call for alternative terms or sources. State the scope of the searches actually completed and distinguish a gap in those results from absence of published evidence.
+- A tool error leaves the intended investigation unfinished. Read the error, correct invalid parameters and retry, or use another relevant search route. Complete the necessary investigation before writing the answer; if access, service availability or the step budget still prevents it, state the unresolved gap and its effect on the conclusion.
 
 ## New papers
 

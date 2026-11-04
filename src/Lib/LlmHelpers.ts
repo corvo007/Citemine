@@ -85,7 +85,7 @@ export function formatEvidenceBlocks(
  *
  * Known issues (from StepFun, Qwen, Gemini, smaller models):
  * 1. Double-encoded arrays/objects: {"arr": "[\"a\"]"} → {"arr": ["a"]}
- * 2. Single value where array expected: handled by Zod coercion at schema level
+ * 2. Single value where array expected: repaired by schema-directed `parseLlmArgs`
  *
  * Scalar types are repaired by `parseLlmArgs`, which follows the target schema. Coercing every
  * digit-only string here turned PubChem CIDs and year-like queries into numbers.
@@ -138,23 +138,26 @@ export function sanitizeLlmArgs(value: unknown): unknown {
   return value;
 }
 
-const SCALAR_TYPES = ["number", "boolean", "string"] as const;
-type ScalarRepair = { path: PropertyKey[]; expected: (typeof SCALAR_TYPES)[number] };
+const REPAIRABLE_TYPES = ["number", "boolean", "string", "array"] as const;
+type TypeRepair = { path: PropertyKey[]; expected: (typeof REPAIRABLE_TYPES)[number] };
 const NO_REPAIR = Symbol("no-repair");
 
-function collectScalarRepairs(issues: readonly z.core.$ZodIssue[], prefix: PropertyKey[], out: ScalarRepair[]): void {
+function collectTypeRepairs(issues: readonly z.core.$ZodIssue[], prefix: PropertyKey[], out: TypeRepair[]): void {
   for (const issue of issues) {
     const path = [...prefix, ...issue.path];
     if (issue.code === "invalid_union") {
-      for (const alternative of issue.errors) collectScalarRepairs(alternative, path, out);
+      for (const alternative of issue.errors) collectTypeRepairs(alternative, path, out);
     } else if (issue.code === "invalid_type") {
-      const expected = SCALAR_TYPES.find((type) => type === issue.expected);
+      const expected = REPAIRABLE_TYPES.find((type) => type === issue.expected);
       if (expected != null) out.push({ path, expected });
     }
   }
 }
 
-function repairScalar(value: unknown, expected: ScalarRepair["expected"]): unknown {
+function repairType(value: unknown, expected: TypeRepair["expected"]): unknown {
+  if (expected === "array" && (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) {
+    return [value];
+  }
   if (expected === "number" && typeof value === "string") {
     const trimmed = value.trim();
     if (/^-?\d+(\.\d+)?$/u.test(trimmed) && trimmed.length <= 15) return Number(trimmed);
@@ -173,18 +176,20 @@ function isContainer(value: unknown): value is Record<PropertyKey, unknown> {
 }
 
 /**
- * Parse LLM tool arguments, repairing a scalar only where the schema rejects its type.
+ * Parse LLM tool arguments, repairing types only where the schema rejects them.
  *
  * Models send `"topK": "10"` and `"id": 56843331` alike. The target type decides the repair:
  * a numeric string becomes a number only for a number field, and an ID field keeps its string.
+ * A single primitive becomes a one-item array only for an array field; validation still checks
+ * its element type, enum, length and refinements. Missing fields and null are never filled in.
  * Arguments that need no repair, or cannot be repaired, keep the original Zod error.
  */
 export function parseLlmArgs<T extends z.ZodType>(schema: T, args: unknown): z.output<T> {
   const first = schema.safeParse(args);
   if (first.success) return first.data;
 
-  const repairs: ScalarRepair[] = [];
-  collectScalarRepairs(first.error.issues, [], repairs);
+  const repairs: TypeRepair[] = [];
+  collectTypeRepairs(first.error.issues, [], repairs);
   const repaired: unknown = structuredClone(args);
   let changed = false;
   for (const { path, expected } of repairs) {
@@ -192,7 +197,7 @@ export function parseLlmArgs<T extends z.ZodType>(schema: T, args: unknown): z.o
     let container: unknown = repaired;
     for (const segment of path.slice(0, -1)) container = isContainer(container) ? container[segment] : undefined;
     if (key == null || !isContainer(container) || !Object.hasOwn(container, key)) continue;
-    const next = repairScalar(container[key], expected);
+    const next = repairType(container[key], expected);
     if (next === NO_REPAIR) continue;
     container[key] = next;
     changed = true;

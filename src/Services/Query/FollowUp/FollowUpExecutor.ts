@@ -4,6 +4,7 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { log } from "@/Lib/Logger";
 import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
+import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/LlmHelpers";
 import { getSettings } from "@/Services/Settings";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { createLibrary } from "@/Services/Library/Management";
@@ -188,7 +189,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   };
   const runTool: ToolExecutor = async (call, toolCtx) => {
     draft = "";
-    const args = toolArgsSchema.parse(JSON.parse(jsonrepair(call.arguments)));
+    const args = parseLlmArgs(toolArgsSchema, sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments))));
     const lookup = [args.condition, args.intervention, args.term].filter((part) => part != null).join(" · ");
     // A label read by its set id is named by its drug: the id means nothing to the reader.
     const label = args.setId != null ? (store.labelDrugName(args.setId) ?? args.setId) : undefined;
