@@ -23,7 +23,7 @@ export function Header({
 }: {
   title: string;
   description?: string;
-  onSave: () => Promise<void>;
+  onSave?: () => Promise<void>;
   busy: boolean;
   saveLabel?: string;
   icon?: LucideIcon;
@@ -38,30 +38,32 @@ export function Header({
           <h1 className="min-w-0 text-lg font-semibold tracking-tight text-ink">{title}</h1>
           {description != null && <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">{description}</p>}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-          {unsaved != null && (
-            <span className="whitespace-nowrap text-xs font-medium text-warn">{t("settings.unsavedEdits")}</span>
-          )}
-          <div className="flex items-center gap-2">
+        {onSave != null && (
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
             {unsaved != null && (
-              <Button
-                icon={Undo2}
-                disabled={busy}
-                onClick={(event) => {
-                  // The button leaves with the edits it discards; keyboard focus moves on to Save beside it.
-                  const save = event.currentTarget.nextElementSibling;
-                  unsaved.discard();
-                  if (save instanceof HTMLElement) save.focus();
-                }}
-              >
-                {t("settings.discardEdits")}
-              </Button>
+              <span className="whitespace-nowrap text-xs font-medium text-warn">{t("settings.unsavedEdits")}</span>
             )}
-            <Button variant={variant} icon={icon} loading={busy} onClick={() => void onSave()}>
-              {busy ? t("settings.processing") : (saveLabel ?? t("settings.saved"))}
-            </Button>
+            <div className="flex items-center gap-2">
+              {unsaved != null && (
+                <Button
+                  icon={Undo2}
+                  disabled={busy}
+                  onClick={(event) => {
+                    // The button leaves with the edits it discards; keyboard focus moves on to Save beside it.
+                    const save = event.currentTarget.nextElementSibling;
+                    unsaved.discard();
+                    if (save instanceof HTMLElement) save.focus();
+                  }}
+                >
+                  {t("settings.discardEdits")}
+                </Button>
+              )}
+              <Button variant={variant} icon={icon} loading={busy} onClick={() => void onSave?.()}>
+                {busy ? t("settings.processing") : (saveLabel ?? t("settings.saved"))}
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

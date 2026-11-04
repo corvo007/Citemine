@@ -1,12 +1,13 @@
-import { Check, Plug, Plus, RefreshCw, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
 import { ROLE_LABEL_KEYS } from "@/Lib/ModelRoles";
-import { buttonClass, EmptyState } from "@/Components/Ui";
 import { newModelEntry, providerConnectionKey } from "./Factories";
 import { ModelDiscoveryDialog } from "./ModelDiscovery";
 import { ModelTest } from "./ModelTest";
+import { ServicesEmptyState } from "./ServicesEmptyState";
+import { UnsavedEdits } from "./Fields";
 import type {
   DiscoveredModel,
   EmbeddingConfig,
@@ -41,6 +42,7 @@ export function ProvidersSection({
   onDelete: (index: number) => void;
 }) {
   const { t } = useTranslation();
+  const unsaved = useContext(UnsavedEdits);
   // Deleting asks once, inline in the list row, instead of a browser confirm dialog.
   const [confirmIndex, setConfirmIndex] = useState<number | null>(null);
   // Keyboard focus is not dropped when the confirmation closes: "cancel" returns it to the row's delete
@@ -108,24 +110,8 @@ export function ProvidersSection({
   if (providers.length === 0) {
     return (
       <section>
-        <Header title={t("settings.navProviders")} onSave={onSave} busy={busy} />
-        <EmptyState
-          icon={Plug}
-          title={t("settings.noProviders")}
-          description={t("settings.noProvidersHint")}
-          className="min-h-72 justify-center py-10"
-        >
-          <button
-            ref={addRef}
-            type="button"
-            disabled={busy}
-            onClick={addProvider}
-            className={`inline-flex ${buttonClass("primary", "sm")}`}
-          >
-            <Plus size={14} />
-            {t("settings.addProvider")}
-          </button>
-        </EmptyState>
+        <Header title={t("settings.navProviders")} onSave={unsaved != null ? onSave : undefined} busy={busy} />
+        <ServicesEmptyState busy={busy} onAdd={addProvider} buttonRef={addRef} />
       </section>
     );
   }
