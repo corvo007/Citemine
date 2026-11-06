@@ -136,7 +136,7 @@ export function ResearchNotesView({
         className="h-full"
         data={preparedNotes}
         context={preparedNotes}
-        increaseViewportBy={360}
+        increaseViewportBy={{ top: 800, bottom: 800 }}
         minOverscanItemCount={1}
         skipAnimationFrameInResizeObserver
         scrollSeekConfiguration={finding ? false : scrollSeek}

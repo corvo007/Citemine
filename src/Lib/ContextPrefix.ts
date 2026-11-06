@@ -1,8 +1,8 @@
 /** Identical contextual prefix for stored views and their input-budget checks. */
 export function buildContextPrefix(title: string | undefined, caption: string | null): string {
   const parts: string[] = [];
-  if (title != null && title.length > 0) parts.push(title);
-  if (caption != null && caption.length > 0) parts.push(caption);
+  if (title != null && title.trim().length > 0) parts.push(title.replace(/\s+/gu, " ").trim());
+  if (caption != null && caption.trim().length > 0) parts.push(caption.replace(/\s+/gu, " ").trim());
   if (parts.length === 0) return "";
   return parts.join(" > ") + ": ";
 }
@@ -49,7 +49,12 @@ export function splitContextPrefix(
 ): { section: string | null; body: string } {
   const stored = title == null || title.length === 0 ? null : headerTitle(content, title);
   if (stored == null) return { section: null, body: content };
-  const header = new RegExp(`^${escapeRegExp(stored)}(?: > ([^\\n]{1,300}?))?: `, "u").exec(content);
+  const header = new RegExp(
+    `^${escapeRegExp(stored)}(?: > ((?:(?!\\r?\\n\\s*\\r?\\n)[\\s\\S]){1,1000}?)(?::(?:\\s+|$)|$)|: )`,
+    "u",
+  ).exec(content);
   if (header == null) return { section: null, body: content };
-  return { section: header[1] ?? null, body: content.slice(header[0].length) };
+  const sectionRaw = header[1] ?? null;
+  const section = sectionRaw != null ? sectionRaw.replace(/\s+/gu, " ").trim() || null : null;
+  return { section, body: content.slice(header[0].length) };
 }

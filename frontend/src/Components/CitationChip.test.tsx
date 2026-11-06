@@ -49,7 +49,10 @@ it("shows preview popover on hover after delay", async () => {
   );
 
   const chip = screen.getByRole("button", { name: "2 Kawabata 2010" });
-  fireEvent.mouseEnter(chip.parentElement!);
+  expect(chip.parentElement).not.toBeNull();
+  if (chip.parentElement != null) {
+    fireEvent.mouseEnter(chip.parentElement);
+  }
 
   // Before timer, no tooltip
   expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
