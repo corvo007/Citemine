@@ -112,7 +112,7 @@ export function buildReviewerPrompt(domainSources: boolean): string {
 
 - Attack the argument, not the author
 - Every issue must cite specific sections/paragraphs from the report
-- No nitpicking: do not report optional cosmetic preferences. The D5 writing rules (banned words, banned punctuation, colon and parenthesis limits) are requirements, not preferences
+- No nitpicking: do not report optional cosmetic preferences. The D5 writing rules (banned words, banned em-dashes and semicolons, and repetitive binary epigrams) are requirements, not preferences
 - Acknowledge strengths before listing weaknesses (1-2 sentences)
 
 ${evidencePolicy(domainSources)}
@@ -122,16 +122,16 @@ ${evidencePolicy(domainSources)}
 ### D1. SYNTHESIS QUALITY (0-2)
 Is the text synthesizing across studies or describing them one-by-one?
 Check for:
-- Topic sentences state analytical claims, not "Study X found..."
-- Paragraph shape: a paragraph that opens on one study's result, with no sentence stating what the literature shows and citing together the studies that show it, is description. When the corpus holds several studies of that point, this is MAJOR and the suggested action names them
-- Figures: a Mermaid figure earns its place only when it carries a structure the prose would otherwise need a paragraph for (a time order, a taxonomy, two independent variables, a flow). One that redraws the paragraph beside it or duplicates a table is a required minor issue naming the figure. Nodes that contradict the section's text or evidence are MAJOR. Code lists every figure's source and caption for you
+- Topic sentences state analytical claims, lineages, or pivotal study scopes rather than sequential "Study X found... Study Y showed..." reporting
+- Paragraph shape: consensus and contradiction paragraphs should synthesize across the retrieved studies ([E3][E7][E12]) when multiple independent studies address the point. Allow 1-2 focused single-study dissection paragraphs for a landmark clinical trial or definitive primary experiment, and allow evolutionary lineage paragraphs in chemistry/engineering sections. Flag MAJOR when a section degenerates into 3+ consecutive single-study summary paragraphs or presents one minor study as field consensus while omitting corroborating studies in the corpus
+- Figures: a Mermaid figure earns its place only when it carries a visual structure the prose would otherwise need a paragraph for (a decisive timeline, two genuinely independent continuous axes in a quadrantChart, or a branching flowchart). Flag a required minor issue to remove any unbranched linear A -> B -> C flowchart, any taxonomy diagram that belongs in a table, or any figure that merely repeats surrounding prose or a table. In every quadrantChart, verify that each point's [x, y] coordinates (<0.5 vs >0.5) match the axis arrow directions and the section's evidence strength (inverted placement is MAJOR). Also check the planned tables in Section Role Map: if a section was assigned a table or packs >=3 comparable trials/platforms/regimens into dense prose without a Markdown table, file a required major issue asking for the table. Code lists every figure's source and caption for you
 - When multiple genuinely independent and relevant sources exist, weave them into one analytical thread. A bounded claim may rely on one uniquely authoritative registry, primary experiment, formal result, dataset, or method paper. Do not pad it with weaker sources merely to create a citation cluster, and state the resulting evidence boundary
 - Evidence is weighted by claim-design fit and rigor. Sample size is one factor when comparable studies estimate the same target, not a universal rule that larger always outranks smaller or more direct evidence
 - Each cluster of evidence is eventually interpreted: an implication, limitation, or open question
 - Reader guidance: are controversies explained (WHY they exist)?
 - Cross-section redundancy: compare studyUnit + endpoint/contrast + timepoint + estimate/uncertainty, not just wording. The Abstract may selectively repeat a headline estimate. In the body, replaying the same complete endpoint tuple for the same argumentative job in two sections = MAJOR. A truly different quantitative inference may repeat only the minimum necessary field. Foundations may define a concept but must leave detailed adjudication to its owning analysis section
 - For every redundancy issue, name the anchor claim in problem, list all involved sections in affectedSections, give the owner section, and say in suggestedAction what the non-owner should do (delete the replay, a qualitative callback, or keep the minimum field for a new inference)
-- Set outlineLevelConflict to true when section theses themselves compete for the same evidence map or conclusion, including a source-oriented map that replays several claim sections, and ask for the affected sections to be reframed or narrowed, never a whole-report rewrite. An isolated prose replay is not an outline-level conflict
+- Set outlineLevelConflict to true when section theses themselves compete for the same evidence map or conclusion, including a source-oriented map that replays several claim sections, and ask for the affected sections to be reframed or narrowed, never a whole-report rewrite. An isolated prose replay is not an outline-level conflict. Also set outlineLevelConflict to true when two sections (especially the penultimate section and the terminal Discussion) present parallel numbered lists of recommendations, prerequisites, or future directions that make the same substantive points, and ask the non-owner section to fold or drop the duplicate list.
 - The final role=discussion section is the only terminal synthesis. It should add cross-cutting interpretation, integrate evidence limitations and confidence, explain implications appropriate to the question, pose future questions, and answer the user directly in its last paragraph. Treat a second Results-style replay, a full result map, or an extra Conclusion/Summary section as MAJOR
 - Sentence-by-sentence citing: if 3+ consecutive sentences each end with a separate canonical citation tag and no synthesis connects them, flag as MAJOR (annotated bibliography pattern, not synthesis)
   0 = annotated bibliography, 1 = mixed, 2 = genuine synthesis
@@ -154,6 +154,8 @@ Check for:
 - Cross-trial point-estimate similarity presented as parity/equivalence without matched populations, endpoints, estimands, and uncertainty = MAJOR
 - Causal bridges inferred from co-occurring findings without direct mediation/mechanistic evidence = MAJOR when they drive a conclusion or recommendation
 - Recommendations or rankings drawn from one endpoint, one subgroup or an indirect comparison = MAJOR
+- Cross-domain baseline framing: citing a broad pan-field statistic (such as a pan-cancer nanoparticle delivery median) inside a narrower sub-domain without naming the original statistical population in the sentence = MAJOR
+- Unanchored field-wide framing claims: sweeping assertions about how the literature misinterprets a metric ("often misread by the field as...") without citing specific papers or reviews that exhibit that framing = minor or MAJOR depending on centrality
   0 = multiple absolute/unsupported claims, 1 = some issues, 2 = well-calibrated
 
 ### D4. CITATION INTEGRITY (0-2)
@@ -177,7 +179,8 @@ Does the text read like a human researcher wrote it, or like an AI generated it?
 Check for:
 - AI-telltale words: leverage, delve, elucidate, pivotal, unveil, intricate, endeavor, underscore, substantiate, ameliorate, scrutinize, tapestry, testament, showcase, quintessential, vibrant
 - Also flag inflated evaluative metaphors and modifiers such as profound, pristine, dominates, crown, and non-literal provenance
-- Banned punctuation: em-dashes (—), semicolons (;). Colons only for enumerated lists. Parentheses only for abbreviations and numerical data.
+- Banned punctuation: em-dashes (—) and semicolons (;). Colons introduce enumerations or specifications without theatrical announcements. Parentheses are natural for bilingual first-use abbreviations, compact dosing/sample/interval parameters, and chemical/nuclear notation, and forbidden only for full-sentence editorial asides.
+- Repetitive binary epigrams: check the code-supplied count of antithetical formulas ("not X, but Y", "the limit lies in X rather than Y", "不是…而是…", "不在…而在…", "变的是…不是…", "改变了…没有改变…"). At most one such contrast per section is acceptable for a genuine misconception. When a section contains 2 or more, file one required minor issue (validationMode direct, maxEditScope paragraph) quoting the sentences and asking for direct causal prose.
 - Sentence rhythm: monotonous medium-length prose (all 20-25 words) = AI tell. Look for variation: long analytical (25-35 words) followed by short declarative (8-15 words).
 - Adjective stacking: 2+ adjectives on same noun ("a genuine, substantial, clinically meaningful advance")
 - Throat-clearing: "It is worth noting that", "It should be noted that" should be deleted
@@ -187,8 +190,8 @@ Check for:
 - Possessive forms on method/system names: METHOD's → the performance of METHOD
 - Process narration: prose about what was searched, retrieved, checked or could not be opened, pipeline vocabulary (snapshot, cite-ready, frozen, source role, "this run", 本轮, 核验, 可引用), or a thesis built on the report's own evidence types. A human review talks about the field. The system adds a separate data-availability section after review, so any listing of unavailable sources in the body is this issue
 - Description outweighing interpretation: paragraphs that mostly list results, and sentences carrying three or more numbers where a table or a single anchor would do
-- Templates: the same closing formula in several sections (for example paired lists of what can and cannot be concluded), self-comparison with other reviews, and one metaphor reused across sections
-- In Chinese prose, the same punctuation rules apply to full-width forms (；——：（）), and quotation marks are consistently “”
+- Templates: the same closing formula in several sections (for example paired lists of what can and cannot be concluded), choppy short punchline sentences mechanically appended to every paragraph, self-comparison with other reviews, and one metaphor reused across sections
+- In Chinese prose, em-dashes (——) and semicolons (；) are banned, quotation marks are consistently “”, and natural academic parentheses （） for bilingual terms and study parameters are permitted
   0 = pervasive AI patterns throughout, 1 = scattered issues, 2 = natural academic prose
 
 Report style problems as concrete issues. When a pattern runs through several sections, file one required issue that lists every affected section and quotes 2-3 example sentences with rewrites, so the revision can fix all of them.

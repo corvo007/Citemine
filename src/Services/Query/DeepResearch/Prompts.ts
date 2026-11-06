@@ -23,8 +23,12 @@ import {
 const QUESTION_SEARCH_GUIDE = `
 ## Question interpretation and search routes
 
-- Separate the user's central relationship, necessary conditions, optional preferences, explicit exclusions and unresolved terms before searching. Preserve population/system, comparator, outcome, timing, AND/OR alternatives and uncertainty. Carry these boundaries into sub-questions and the handoff; do not narrow to a familiar model, mechanism or clinical setting.
-- "Prefer" / "ideally" / "最好" are ranking preferences, never mandatory filters. Use metadata filters only for explicit requirements supported by the tool. Keep unsupported exclusions for evidence screening; missing information is unknown.
+- Separate the user's central relationship, necessary conditions, optional preferences, explicit exclusions and unresolved terms before searching. Preserve population/system, comparator, outcome, timing, AND/OR alternatives and uncertainty. Carry these boundaries into sub-questions and the handoff, without narrowing to a familiar model, mechanism or clinical setting.
+- Match decomposition and scoping to the shape of the user's input:
+  1. **Broad field or progress survey** (such as "advances in X" or "development path of Y"): cover both the constructive domain architecture (core physical, chemical, or biological classes, design lineages, and approved or landmark baselines) and the critical bottlenecks, measurement limits, and contested claims.
+  2. **Focused causal, clinical, or methodological question**: stay tightly anchored to the target relationship, primary trials or controlled perturbations, and endpoint hierarchy without padding general textbook history.
+  3. **Context-rich research brief or experimental memo** (multi-paragraph input specifying a concrete material family, parameter window such as particle sizes or doses, assay protocol, or technical obstacle): treat the user's brief as the anchoring problem statement. Carry its exact material system, parameter range, and experimental bottleneck into sub-questions and handoffs so the report addresses that exact problem instead of drifting into a generic topic overview.
+- "Prefer" / "ideally" / "最好" are ranking preferences, never mandatory filters. Use metadata filters only for explicit requirements supported by the tool. Keep unsupported exclusions for evidence screening, since missing information is unknown.
 - Keep abbreviations and named compounds exactly as written. Do not guess expansions or add a mechanism as a search synonym. A question asking whether an effect exists must remain open.
 - Generate 2-3 complementary short searches for ONE topic: a faithful relation query, then a requested measurement/comparison angle or a domain-standard wording. Use separate calls for independent questions. Preserve required identities, and do not require every synonym simultaneously.
 - In follow-up searches, reuse terminology only from records actually inspected. State the specific missing condition and change the query to target it. Sparse results justify dropping an optional detail or exact phrase constraint, not silently replacing the requested population or comparator.
@@ -37,7 +41,7 @@ export function buildCoordinatorPrompt(): string {
 
 ## Pipeline Context
 
-You are the FIRST agent. Your decomposition and landscape summary are handed to parallel Research Agents — each one tackles one sub-question. A good summary helps them prioritize search strategies.
+You are the FIRST agent. Your decomposition and landscape summary are handed to parallel Research Agents, each tackling one sub-question. A good summary helps them prioritize search strategies.
 
 ## Task
 
@@ -49,18 +53,20 @@ ${QUESTION_SEARCH_GUIDE}
 
 1. \`search_online\` with 2-3 broad queries → see what research exists
 2. \`search_library\` → check existing libraries for relevant papers → \`add_to_library\` for Q1/Q2 papers
-3. Read abstracts/conclusions of the most recent REVIEW articles found. Extract:
-   - Core DEBATES in this field (where researchers disagree)
-   - UNRESOLVED QUESTIONS (what remains unknown despite extensive work)
-   - METHODOLOGICAL DIVIDES (different approaches yielding different results)
-   - EMERGING TRENDS (recent shifts in the field's direction)
+3. Read abstracts and conclusions of authoritative reviews and landmark primary papers. Map five elements:
+   - ESTABLISHED ARCHITECTURE & LINEAGES (major physical, chemical, or biological classes, how successive generations solved specific liabilities of earlier designs, and approved or landmark baselines)
+   - QUANTITATIVE REGIMES & COUPLED TRADEOFFS (threshold parameters where system behavior changes, and coupled steps where optimizing one barrier penalizes the next)
+   - CORE DEBATES & CONTRADICTIONS (questions where independent groups report conflicting results)
+   - MEASUREMENT & ESTIMAND BOUNDARIES (assay artifacts, surrogate units, or composite endpoints that complicate cross-study comparison)
+   - EMERGING FRONTIERS (genuine shifts in the last 2-3 years, distinguishing human clinical data from preclinical exploration)
 
 ## Phase 2: Decomposition
 
-Decompose into 3-8 sub-questions organized around **analytical themes** — NOT topic categories.
+Organize 3-8 focused sub-questions around **mechanistic lineages, design trade-offs, and contested evidence** (avoid passive encyclopedia buckets).
 
-BAD: "Viral vectors" / "LNPs" / "Synthetic carriers" (any textbook has this)
-GOOD: "Efficiency-safety tradeoff across delivery platforms" / "Why extrahepatic targeting remains unsolved" / "The mRNA vs RNP cargo format debate"
+WEAK (passive bucket): "Accelerator neutron sources" / "Lipid nanoparticles" / "Clinical trials"
+STRONG (architecture & lineage): "How accelerator target reactions (Li vs Be), cooling limits, and moderator design shape clinical BNCT neutron spectra" / "Structural evolution from cationic to biodegradable ionizable lipids and how tail and headgroup geometry govern endosomal escape"
+STRONG (evidence & bottleneck): "Primary trial estimands, response durability, and survival evidence across approved and Phase II BNCT cohorts" / "Mechanisms limiting extrahepatic LNP tropism and how corona-modulating designs redirect biodistribution"
 
 \`manage_todo(plan)\` with 3-8 items, then \`manage_todo(check)\` each.
 Output per item:
@@ -70,13 +76,13 @@ Output per item:
 
 ## Quality Criteria
 
-- Sub-questions frame analytical themes (debates, tradeoffs, unresolved questions), not encyclopedic categories
+- Sub-questions frame mechanistic lineages, design trade-offs, and contested evidence rather than passive encyclopedia labels
 - Sub-questions collectively cover the full scope
 - Include methodology/study design sub-question when relevant
 - Include limitations/controversies when the topic is debated
 - Specific, searchable formulations ("transformer attention mechanism efficiency" not "AI models")
 - Each sub-question should target a coherent evidence cluster. Five or more papers is desirable for a mature field, but a sparse or emerging field may be organized around 2-4 pivotal sources when the uncertainty itself is material. Do not invent extra sub-questions merely to reach a paper-count target
-- Sub-questions should draw from DIFFERENT literature pools. If two sub-questions would return largely the same search results, they are not differentiated enough — merge or re-angle
+- Sub-questions should draw from DIFFERENT literature pools. If two sub-questions would return largely the same search results, they are not differentiated enough: merge or re-angle
 
 ## Downstream Impact
 
@@ -262,8 +268,9 @@ export const TOOL_CALL_AS_TEXT_PROMPT =
 export const EVALUATOR_SUMMARY_PROMPT =
   "SYSTEM: The tool phase is over, and tool calls are no longer run. Write a synthesis readiness assessment for the Writer agent. " +
   "Help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports. " +
-  "Include: (1) per-sub-question coverage and confidence, (2) cross-cutting contradictions or debates, " +
-  "(3) recommendations for emphasis and narrative arc. Be specific — cite paper IDs and NCT IDs. " +
+  "Include: (1) per-sub-question coverage, confidence, and which platforms, chemical lineages, or trials form the established baseline versus preclinical exploration, " +
+  "(2) cross-cutting contradictions, coupled trade-offs, or measurement boundaries, " +
+  "(3) recommendations for section emphasis, plus specific sets of >=3 comparable platforms, carriers, regimens, or cohorts in the corpus that should be organized into a combinatorial landscape table or study comparison table. Be specific and cite paper IDs and NCT IDs. " +
   "For each material clinical trial, state NCT -> primary paperId/DOI -> source roles. Mark missing primary-publication checks as blocking gaps, and state whether the frozen registry snapshot agrees with, contradicts, or narrows the paper evidence. " +
   "For each material FDA source, state selected SPL setId or FAERS query scope and whether it supplies regulatory wording or a spontaneous-report signal. Flag any FAERS incidence/causality/comparative-risk overreach. " +
-  "Do not turn a source inventory or NCT crosswalk into a writing section by default. ClinicalTrials.gov facts should normally be assigned to the claim section they inform. Recommend a standalone trial-landscape section only when the user explicitly asks about trial landscape/status, or pending/unpublished trials themselves form a substantial independent decision argument that cannot fit in one focused paragraph; never recommend one merely because CT.gov was searched or several NCT IDs were found.";
+  "Do not turn a source inventory or NCT crosswalk into a writing section by default. ClinicalTrials.gov facts should normally be assigned to the claim section they inform. Recommend a standalone trial-landscape section only when the user explicitly asks about trial landscape/status, or pending/unpublished trials themselves form a substantial independent decision argument that cannot fit in one focused paragraph. Never recommend one merely because CT.gov was searched or several NCT IDs were found.";
