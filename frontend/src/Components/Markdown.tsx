@@ -11,11 +11,13 @@ import { captionParagraphs } from "@/Lib/Captions";
 import { paperChipLabel } from "@/Lib/PaperLabel";
 import { isCitedRecord, type CitedEvidence } from "@/Lib/References";
 import { headingSlug } from "@/Lib/Outline";
+import { asRecord } from "@/Lib/Records";
 import { CANONICAL_CITATION_ID_SOURCE } from "../../../src/Lib/CitationRepair";
 import { cn } from "./Ui";
 import { MermaidFigure } from "./MermaidFigure";
 import { ImagePreview } from "./ImagePreview";
 import { ReferenceEntry } from "./ReferenceEntry";
+import { CitationChip, type CitationPreviewData } from "./CitationChip";
 
 /** The source of a ```mermaid fence, when a <pre> wraps exactly that; otherwise null. */
 function mermaidSource(children: ReactNode): string | null {
@@ -131,17 +133,29 @@ function renderNumberedCitations(text: string, references: ReportReferences): Re
     const item = references.byNumber.get(refNum);
     if (item == null) continue;
     if (match.index > cursor) parts.push(text.slice(cursor, match.index));
+    const detail = asRecord(item);
+    const preview: CitationPreviewData = {
+      refNum,
+      name: item.label,
+      title: item.title,
+      journal: typeof detail.journal === "string" ? detail.journal : null,
+      year: typeof detail.year === "number" ? detail.year : null,
+      quartile: typeof detail.quartile === "string" ? detail.quartile : null,
+      snippet:
+        typeof detail.content === "string" && detail.content.trim().length > 0
+          ? detail.content.slice(0, 160)
+          : null,
+    };
     parts.push(
-      <button
+      <CitationChip
         key={`${refNum}-${match.index}`}
-        type="button"
-        onClick={() => references.onOpen(refNum)}
+        label={String(refNum)}
         className={chipClass(true)}
         title={item.title.length > 0 ? `${item.label} · ${item.title}` : item.label}
-        aria-label={`${refNum} ${item.label}`}
-      >
-        <CitationNumber value={refNum} />
-      </button>,
+        ariaLabel={`${refNum} ${item.label}`}
+        preview={preview}
+        onOpen={() => references.onOpen(refNum)}
+      />,
     );
     cursor = match.index + match[0].length;
   }
@@ -176,31 +190,78 @@ function referenceEntries(children: ReactNode): Array<{ refNum: number; nodes: R
 }
 
 /** Split a text run on [ctx-…]/[meta-…]/record markers and render each marker as a citation chip. */
-function renderCitations(text: string, ctx: CitationContext): ReactNode {
+function renderCitations(text: string, ctx: CitationContext, reportRefs?: ReportReferences): ReactNode {
   const parts = splitAnswerCitations(text);
   if (parts.length === 1 && parts[0]?.type === "text") return text;
   return parts.map((part, index) => {
     if (part.type === "text") return part.text;
     const item = part.rank != null ? ctx.evidenceByRank?.get(part.rank) : ctx.evidenceById?.get(part.contextId);
+    const reportRef = item == null && part.rank != null ? reportRefs?.byNumber.get(part.rank) : undefined;
     // The chip shows the evidence number, as the DR report cites by number; the source's name is
     // in the tooltip and the accessible name.
-    const { name, title } = item != null ? citedNames(item) : { name: "", title: "" };
-    const label = item != null ? String(item.rank) : "?";
+    const { name, title } =
+      item != null
+        ? citedNames(item)
+        : reportRef != null
+          ? { name: reportRef.label, title: reportRef.title }
+          : { name: "", title: "" };
+    const label = item != null ? String(item.rank) : reportRef != null ? String(reportRef.refNum) : "?";
+    const found = item != null || reportRef != null;
+
+    let preview: CitationPreviewData | null = null;
+    if (item != null) {
+      if (isCitedRecord(item)) {
+        preview = {
+          refNum: item.rank,
+          name: item.reference.label,
+          title: item.reference.title,
+          journal: item.reference.journal,
+          year: item.reference.year,
+          quartile: item.reference.quartile,
+          snippet: item.reference.content ? item.reference.content.slice(0, 160) : null,
+        };
+      } else {
+        const contentSnippet = typeof item.content === "string" ? item.content.slice(0, 160) : null;
+        preview = {
+          refNum: item.rank,
+          name: paperChipLabel(item.docAuthors, item.docYear, ""),
+          title: item.docTitle ?? "",
+          journal: item.docJournal ?? null,
+          year: item.docYear ?? null,
+          quartile: item.docQuartile ?? null,
+          snippet: item.rationale?.explanation ?? item.rationale?.quote ?? contentSnippet,
+        };
+      }
+    } else if (reportRef != null) {
+      const detail = asRecord(reportRef);
+      preview = {
+        refNum: reportRef.refNum,
+        name: reportRef.label,
+        title: reportRef.title,
+        journal: typeof detail.journal === "string" ? detail.journal : null,
+        year: typeof detail.year === "number" ? detail.year : null,
+        quartile: typeof detail.quartile === "string" ? detail.quartile : null,
+        snippet:
+          typeof detail.content === "string" && detail.content.trim().length > 0
+            ? detail.content.slice(0, 160)
+            : null,
+      };
+    }
+
     return (
-      <button
+      <CitationChip
         key={`${part.label}-${index}`}
-        type="button"
-        onMouseEnter={() => ctx.onHighlight?.(item?.contextId ?? null)}
-        onMouseLeave={() => ctx.onHighlight?.(null)}
-        onClick={() => {
+        label={label}
+        className={chipClass(found)}
+        title={found ? [name, title].filter((piece) => piece.length > 0).join(" · ") : part.label}
+        ariaLabel={found ? `${label} ${name}`.trim() : part.label}
+        preview={preview}
+        onHighlight={(highlight) => ctx.onHighlight?.(highlight ? (item?.contextId ?? null) : null)}
+        onOpen={() => {
           if (item != null) ctx.onOpen?.(item);
+          else if (reportRef != null && reportRefs != null) reportRefs.onOpen(reportRef.refNum);
         }}
-        className={chipClass(item != null)}
-        title={item != null ? [name, title].filter((part) => part.length > 0).join(" · ") : part.label}
-        aria-label={item != null ? `${label} ${name}`.trim() : part.label}
-      >
-        <CitationNumber value={label} />
-      </button>
+      />
     );
   });
 }
@@ -299,7 +360,7 @@ export const Markdown = memo(function Markdown({
     // A follow-up on a report cites both: passages as [ctx-…]/[E#] and the report's references as [n].
     // Each pass works on the text the passes before it left.
     const passes: Array<(text: string) => ReactNode> = [];
-    if (citations != null) passes.push((text) => renderCitations(text, citations));
+    if (citations != null) passes.push((text) => renderCitations(text, citations, references));
     if (references != null) passes.push((text) => renderNumberedCitations(text, references));
     if (sources != null) passes.push((text) => renderNoteSources(text, sources));
     const render =

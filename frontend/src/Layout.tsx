@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   BookOpen,
   FlaskConical,
+  History,
   Languages,
   Menu,
   Monitor,
@@ -106,6 +107,11 @@ export function Layout() {
         event.preventDefault();
         if (location.pathname !== "/search") navigate("/search");
         window.setTimeout(() => window.dispatchEvent(new Event(FOCUS_SEARCH_EVENT)), 0);
+        return;
+      }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "h") {
+        event.preventDefault();
+        setHistorySearchOpen((value) => !value);
       }
     };
     window.addEventListener("keydown", handler);
@@ -179,6 +185,18 @@ export function Layout() {
           <ShellLink collapsed={collapsed} to="/search" icon={Search} label={t("nav.search")} />
           <ShellLink collapsed={collapsed} to="/dr" icon={FlaskConical} label={t("nav.deepResearch")} />
           <ShellLink collapsed={collapsed} to="/papers" icon={BookOpen} label={t("nav.papers")} />
+          {collapsed && (
+            <button
+              ref={historySearchTrigger}
+              type="button"
+              aria-label={t("history.search")}
+              title={t("history.search")}
+              onClick={() => setHistorySearchOpen(true)}
+              className="flex h-9 w-full items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink"
+            >
+              <History size={18} />
+            </button>
+          )}
         </nav>
 
         <RecentAnswers hidden={collapsed} retry={retries} onError={setRecentError}
@@ -248,7 +266,7 @@ export function Layout() {
             <button
               type="button"
               aria-label={t("shell.closeDrawer")}
-              className="scrim absolute inset-0 z-10 [--scrim:0.2]"
+              className="scrim absolute inset-0 z-10 xl:hidden [--scrim:0.2]"
               onClick={closeDrawer}
             />
             <section className="absolute bottom-0 right-0 top-0 z-20 flex w-full min-w-0 flex-col border-l border-line bg-surface shadow-float animate-rise sm:w-[80%] sm:min-w-[420px] lg:w-[50%] lg:max-w-[760px]">

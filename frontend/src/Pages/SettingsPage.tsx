@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import {
   Activity,
+  AlertCircle,
   BarChart3,
   BrainCircuit,
   Cpu,
@@ -13,8 +14,9 @@ import {
   ScanText,
   Search,
   SlidersHorizontal,
+  X,
 } from "lucide-react";
-import { Button } from "@/Components/Ui";
+import { Button, cn } from "@/Components/Ui";
 import { hasUnsavedEdits, storedSettingsOf, takeSavedSection } from "@/Features/Settings/Drafts";
 import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/Features/Settings/Payloads";
 import { api } from "@/Lib/Api/Client";
@@ -75,7 +77,9 @@ export function SettingsPage() {
   const [presets, setPresets] = useState<string[]>([]);
   const [presetName, setPresetName] = useState("");
   const [keepCredentials, setKeepCredentials] = useState(true);
-  const [message, setMessage] = useState<UiMessage | null>(null);
+  const [toast, setToast] = useState<{ message: UiMessage; tone: "success" | "danger" } | null>(null);
+  const showSuccess = (msg: UiMessage) => setToast({ message: msg, tone: "success" });
+  const showError = (msg: UiMessage) => setToast({ message: msg, tone: "danger" });
   const [healthResults, setHealthResults] = useState<HealthResult[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -119,10 +123,11 @@ export function SettingsPage() {
 
   // Save/apply outcomes show as a transient toast instead of a banner that sits above the form.
   useEffect(() => {
-    if (message == null) return;
-    const timer = window.setTimeout(() => setMessage(null), 4000);
+    if (toast == null) return;
+    const timeout = toast.tone === "danger" ? 8000 : 4000;
+    const timer = window.setTimeout(() => setToast(null), timeout);
     return () => window.clearTimeout(timer);
-  }, [message]);
+  }, [toast]);
 
   const providers = useMemo(() => drafts?.llmProviders ?? [], [drafts]);
   // A disabled service's models stay choosable but say so: a run refuses a required role on one.
@@ -188,7 +193,7 @@ export function SettingsPage() {
     // The backend validates apiHost on ALL providers — require an http(s) address.
     const invalidHost = providers.some((provider) => !isHttpUrl(provider.apiHost));
     if (missingModel || invalidHost) {
-      setMessage({ key: "settings.saveFailValidation" });
+      showError({ key: "settings.saveFailValidation" });
       return;
     }
     await runAction({ key: "settings.savedProviders" }, async () => {
@@ -210,11 +215,11 @@ export function SettingsPage() {
   // section asks which of them to add. Null when the listing failed (the reason is shown).
   const discoverModels = async (provider: LlmProviderConfig): Promise<DiscoveredModel[] | null> => {
     setBusy(true);
-    setMessage(null);
+    setToast(null);
     try {
       return (await api.discoverModels(provider)).models;
     } catch (err) {
-      setMessage(readError(err));
+      showError(readError(err));
       return null;
     } finally {
       setBusy(false);
@@ -281,18 +286,18 @@ export function SettingsPage() {
     try {
       setPresets(await api.listPresets());
     } catch (err) {
-      setMessage({ key: "settings.presetsLoadFailed", values: { message: readError(err) } });
+      showError({ key: "settings.presetsLoadFailed", values: { message: readError(err) } });
     }
   }
 
   const savePreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage({ key: "settings.enterPresetName" });
+      showError({ key: "settings.enterPresetName" });
       return;
     }
     if (!presetNameSchema.safeParse(name).success) {
-      setMessage({ key: "settings.invalidPresetName" });
+      showError({ key: "settings.invalidPresetName" });
       return;
     }
     await runAction({ key: "settings.presetSaved" }, async () => {
@@ -305,7 +310,7 @@ export function SettingsPage() {
   const applyPreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage({ key: "settings.selectPresetFirst" });
+      showError({ key: "settings.selectPresetFirst" });
       return;
     }
     await runAction({ key: "settings.presetApplied" }, async () => {
@@ -326,7 +331,7 @@ export function SettingsPage() {
   const deletePreset = async () => {
     const name = presetName.trim();
     if (name.length === 0) {
-      setMessage({ key: "settings.selectPresetFirst" });
+      showError({ key: "settings.selectPresetFirst" });
       return;
     }
     await runAction({ key: "settings.presetDeleted" }, async () => {
@@ -339,11 +344,12 @@ export function SettingsPage() {
   /** Runs a save or preset action; the action may return a message to show instead of `success`. */
   async function runAction(success: UiMessage, action: () => Promise<UiMessage | undefined | void>) {
     setBusy(true);
-    setMessage(null);
+    setToast(null);
     try {
-      setMessage((await action()) ?? success);
+      const outcome = await action();
+      showSuccess(outcome ?? success);
     } catch (err) {
-      setMessage(readError(err));
+      showError(readError(err));
     } finally {
       setBusy(false);
     }
@@ -393,12 +399,29 @@ export function SettingsPage() {
 
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-surface p-4 sm:p-6 lg:my-2 lg:mr-2 lg:rounded-lg lg:border lg:border-line lg:p-8 lg:shadow-card">
         <div className="max-w-4xl">
-          {message != null && (
+          {toast != null && (
             <div
-              role="status"
-              className="fixed bottom-5 right-5 z-30 max-w-md whitespace-pre-line rounded-lg border border-line bg-ink px-4 py-2.5 text-sm text-paper shadow-float animate-rise"
+              role={toast.tone === "danger" ? "alert" : "status"}
+              className={cn(
+                "fixed bottom-5 right-5 z-30 flex max-w-md items-start gap-2.5 whitespace-pre-line rounded-lg border px-4 py-3 text-sm shadow-float animate-rise",
+                toast.tone === "danger"
+                  ? "border-danger/40 bg-surface text-danger shadow-danger/10"
+                  : "border-line bg-ink text-paper",
+              )}
             >
-              {messageText(message)}
+              {toast.tone === "danger" && <AlertCircle size={16} className="mt-0.5 shrink-0 text-danger" />}
+              <div className="flex-1 min-w-0 leading-relaxed">{messageText(toast.message)}</div>
+              <button
+                type="button"
+                onClick={() => setToast(null)}
+                className={cn(
+                  "shrink-0 rounded p-0.5 transition-colors",
+                  toast.tone === "danger" ? "hover:bg-danger-soft text-danger" : "hover:bg-white/10 text-paper/80",
+                )}
+                aria-label={t("common.close")}
+              >
+                <X size={15} />
+              </button>
             </div>
           )}
           <UnsavedEdits.Provider

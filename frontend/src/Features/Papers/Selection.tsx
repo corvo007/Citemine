@@ -76,7 +76,7 @@ export function SelectionToggle({
   // Desktop width only (the narrow layout has no room for the bar). The wrapper hides it: on the
   // Button itself, "hidden" loses to the Button's own inline-flex. Inline, so it can sit in a heading.
   return (
-    <span className="hidden md:inline-flex">
+    <span className="inline-flex">
       {variant === "icon" ? (
         <Button
           size="xs"

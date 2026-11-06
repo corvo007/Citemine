@@ -77,7 +77,7 @@ export function sourceFromEvidence(item: EvidenceEvent): SourceView {
  * caption off and put each row on its own line so it renders as a real table. No-op for
  * text that has no table separator.
  */
-function normalizeInlineTable(text: string): string {
+export function normalizeInlineTable(text: string): string {
   // Real row boundaries preserve empty cells; only repair legacy flattened tables.
   if (/\r?\n\s*\|/.test(text)) return text;
   if (!/\|\s*:?-{3,}/.test(text)) return text;

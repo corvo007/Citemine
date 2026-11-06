@@ -98,14 +98,14 @@ export function ClinicalTrialCards({
               </a>
             </div>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-ink-2">
-              <span className="rounded bg-surface px-2 py-0.5">{trial.phase ?? t("dr.phaseUnknown")}</span>
-              <span className="rounded bg-surface px-2 py-0.5">{trial.status ?? t("dr.statusUnknown")}</span>
+              <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">{trial.phase ?? t("dr.phaseUnknown")}</span>
+              <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">{trial.status ?? t("dr.statusUnknown")}</span>
               <span
                 className={`rounded px-2 py-0.5 ${trial.hasResults ? "bg-ok-soft text-ok" : "bg-warn-soft text-warn"}`}
               >
                 {trial.hasResults ? t("dr.trialResultsPosted") : t("dr.trialNoResults")}
               </span>
-              <span className="rounded bg-surface px-2 py-0.5">{t("dr.accessed", { date: trial.accessDate })}</span>
+              <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">{t("dr.accessed", { date: trial.accessDate })}</span>
             </div>
             <div className="mt-3">
               <TrialFacts
@@ -162,7 +162,15 @@ function labelCardName(label: FdaLabelReferenceView | undefined): string | undef
   return label.brandNames.join(" / ") || label.genericNames.join(" / ") || label.setId;
 }
 
-export function FdaLabelCards({ labels, withHeading = true, findKey }: { labels: FdaLabelReferenceView[] } & CardListOptions) {
+export function FdaLabelCards({
+  labels,
+  withHeading = true,
+  findKey,
+  onOpen,
+}: {
+  labels: FdaLabelReferenceView[];
+  onOpen?: (refNum: number) => void;
+} & CardListOptions) {
   const { t } = useTranslation();
   return (
     <section className={withHeading ? "mt-8 border-t border-line pt-5" : ""}>
@@ -187,38 +195,49 @@ export function FdaLabelCards({ labels, withHeading = true, findKey }: { labels:
                     </p>
                   )}
                 </div>
-                <a
-                  href={label.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-struct hover:bg-struct-soft"
-                >
-                  {t("dr.openDailyMed")} <ExternalLink size={11} />
-                </a>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {onOpen != null && (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(label.refNum)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface-2 px-2 py-1 text-xs font-medium text-ink-2 hover:bg-surface-3"
+                    >
+                      {t("search.inspect")}
+                    </button>
+                  )}
+                  <a
+                    href={label.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-xs font-medium text-struct hover:bg-struct-soft"
+                  >
+                    {t("dr.openDailyMed")} <ExternalLink size={11} />
+                  </a>
+                </div>
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-ink-2">
-                <span className="rounded bg-surface px-2 py-0.5">SPL set {label.setId}</span>
+                <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">SPL set {label.setId}</span>
                 {label.applicationNumbers.length > 0 && (
-                  <span className="rounded bg-surface px-2 py-0.5">
+                  <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">
                     {t("dr.applicationNumber")}: {label.applicationNumbers.join(", ")}
                   </span>
                 )}
                 {label.productTypes.length > 0 && (
-                  <span className="rounded bg-surface px-2 py-0.5">
+                  <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">
                     {t("dr.productType")}: {label.productTypes.join(", ")}
                   </span>
                 )}
                 {label.effectiveTime != null && (
-                  <span className="rounded bg-surface px-2 py-0.5">
+                  <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">
                     {t("dr.effectiveDate")}: {formatFdaDate(label.effectiveTime)}
                   </span>
                 )}
                 {label.version != null && (
-                  <span className="rounded bg-surface px-2 py-0.5">
+                  <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">
                     {t("dr.labelVersion")}: {label.version}
                   </span>
                 )}
-                <span className="rounded bg-surface px-2 py-0.5">{t("dr.accessed", { date: label.accessDate })}</span>
+                <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">{t("dr.accessed", { date: label.accessDate })}</span>
               </div>
               <div
                 className={`mt-3 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${
@@ -285,7 +304,11 @@ export function FdaSafetyCards({
   snapshots,
   withHeading = true,
   findKey,
-}: { snapshots: FdaSafetyReferenceView[] } & CardListOptions) {
+  onOpen,
+}: {
+  snapshots: FdaSafetyReferenceView[];
+  onOpen?: (refNum: number) => void;
+} & CardListOptions) {
   const { t } = useTranslation();
   return (
     <section className={withHeading ? "mt-8 border-t border-line pt-5" : ""}>
@@ -313,14 +336,25 @@ export function FdaSafetyCards({
                   {t("dr.reportingDateRange")}: {formatFaersDateRange(snapshot.startDate, snapshot.endDate, t)}
                 </p>
               </div>
-              <a
-                href={snapshot.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-warn/40 bg-surface px-2 py-1 text-xs font-medium text-warn hover:bg-warn-soft"
-              >
-                {t("dr.openReproducibleQuery")} <ExternalLink size={11} />
-              </a>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {onOpen != null && (
+                  <button
+                    type="button"
+                    onClick={() => onOpen(snapshot.refNum)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-warn/40 bg-surface-2 px-2 py-1 text-xs font-medium text-ink-2 hover:bg-surface-3"
+                  >
+                    {t("search.inspect")}
+                  </button>
+                )}
+                <a
+                  href={snapshot.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-warn/40 bg-surface px-2 py-1 text-xs font-medium text-warn hover:bg-warn-soft"
+                >
+                  {t("dr.openReproducibleQuery")} <ExternalLink size={11} />
+                </a>
+              </div>
             </div>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <FaersCount label={t("dr.totalReports")} value={snapshot.totalReportCount} />
@@ -332,7 +366,7 @@ export function FdaSafetyCards({
                 <div className="font-medium">{t("dr.topReportedReactions")}</div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {snapshot.topReactions.map((reaction) => (
-                    <span key={reaction.term} className="rounded bg-surface px-2 py-1">
+                    <span key={reaction.term} className="rounded border border-line-subtle bg-surface-2 px-2 py-1">
                       {reaction.term}: {reaction.reportCount.toLocaleString()}
                     </span>
                   ))}
@@ -340,10 +374,10 @@ export function FdaSafetyCards({
               </div>
             )}
             <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-ink-2">
-              <span className="rounded bg-surface px-2 py-0.5">
+              <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">
                 {t("dr.datasetUpdated")}: {snapshot.datasetLastUpdated ?? t("dr.notAvailable")}
               </span>
-              <span className="rounded bg-surface px-2 py-0.5">{t("dr.accessed", { date: snapshot.accessDate })}</span>
+              <span className="rounded border border-line-subtle bg-surface-2 px-2 py-0.5">{t("dr.accessed", { date: snapshot.accessDate })}</span>
             </div>
             <div className="mt-3 flex items-start gap-2 rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-xs font-medium leading-relaxed text-warn">
               <AlertCircle size={15} className="mt-0.5 shrink-0" />

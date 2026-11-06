@@ -10,7 +10,9 @@ import { paperLookupUnavailableSchema } from "@/Types/Library";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/Lib/Api/Types";
 import { AuthorList } from "@/Components/AuthorList";
 import { Dialog } from "@/Components/Dialog";
-import { Badge, Button, IconButton } from "@/Components/Ui";
+import { Markdown } from "@/Components/Markdown";
+import { normalizeInlineTable } from "@/Components/SourceInspector";
+import { Badge, Button, IconButton, cn } from "@/Components/Ui";
 import { FulltextSourceBadge } from "@/Components/SourceBadges";
 import { CHUNK_WINDOW } from "./Shared";
 
@@ -72,9 +74,11 @@ export function PaperDetail({
   // tag asks first.
   const [lastLibrary, setLastLibrary] = useState<string | null>(null);
   const lastLibraryName = lastLibrary == null ? "" : (libraryNames.get(lastLibrary) ?? lastLibrary);
+  const [expandedAbstractId, setExpandedAbstractId] = useState<string | null>(null);
+  const abstractExpanded = expandedAbstractId === paper.paperId;
 
   return (
-    <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-full shrink-0 flex-col border-l border-line bg-surface shadow-xl sm:w-[420px] sm:max-w-[calc(100%-2rem)] lg:relative lg:z-auto lg:max-w-[45vw] lg:shadow-none">
+    <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-full shrink-0 flex-col border-l border-line bg-surface shadow-xl sm:w-[420px] sm:max-w-[calc(100%-2rem)] xl:relative xl:z-auto xl:max-w-[45vw] xl:shadow-none">
       <div className="flex min-h-12 items-center gap-2 border-b border-line px-4 py-2">
         <BookOpen size={17} className="text-muted" />
         <div className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">{t("papers.detailTitle")}</div>
@@ -97,7 +101,20 @@ export function PaperDetail({
             <FulltextSourceBadge source={paper.fulltextSource} />
           </div>
           {paper.abstract != null && (
-            <p className="mt-3 line-clamp-5 text-sm leading-relaxed text-ink-2">{paper.abstract}</p>
+            <div className="mt-3">
+              <p className={cn("text-sm leading-relaxed text-ink-2", !abstractExpanded && "line-clamp-5")}>
+                {paper.abstract}
+              </p>
+              {paper.abstract.length > 240 && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedAbstractId(abstractExpanded ? null : paper.paperId)}
+                  className="mt-1 text-xs font-medium text-accent hover:underline"
+                >
+                  {t(abstractExpanded ? "common.collapse" : "common.expand")}
+                </button>
+              )}
+            </div>
           )}
           {detailError != null && <div className="mt-3 text-xs text-danger">{messageText(detailError)}</div>}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -217,14 +234,18 @@ export function PaperDetail({
               <IconButton
                 label={t("papers.prevGroup")}
                 icon={ChevronLeft}
+                disabled={chunkStart === 0 || chunksLoading}
                 onClick={() => onChunkStart(Math.max(0, chunkStart - CHUNK_WINDOW))}
               />
               <div className="font-mono text-xs text-muted">
-                {chunkStart}-{chunkStart + CHUNK_WINDOW - 1}
+                {chunks.length > 0
+                  ? `${chunkStart + 1}–${chunkStart + chunks.length}`
+                  : `${chunkStart}–${chunkStart + CHUNK_WINDOW}`}
               </div>
               <IconButton
                 label={t("papers.nextGroup")}
                 icon={ChevronRight}
+                disabled={chunks.length < CHUNK_WINDOW || chunksLoading}
                 onClick={() => onChunkStart(chunkStart + CHUNK_WINDOW)}
               />
               {chunksLoading && <Loader2 size={14} className="animate-spin text-faint" />}
@@ -241,7 +262,7 @@ export function PaperDetail({
                       <span className="font-mono">#{chunk.chunkIndex}</span>
                       <span>{chunk.objectType ?? "text"}</span>
                     </div>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink-2">{chunk.content}</p>
+                    <Markdown content={normalizeInlineTable(chunk.content)} size="sm" />
                   </div>
                 ))}
               </div>

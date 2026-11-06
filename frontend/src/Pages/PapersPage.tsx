@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
-import { Database, Filter, Library, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload } from "lucide-react";
+import { Database, Filter, Library, Loader2, RefreshCw, Search, SortAsc, SortDesc, Upload, X } from "lucide-react";
 import { buildPaperListParams } from "@/Features/Papers/Params";
 import { api } from "@/Lib/Api/Client";
 import { useLibraryStore } from "@/Stores/LibraryStore";
@@ -220,6 +220,7 @@ export function PapersPage() {
   // Narrower than md the side panel is hidden: the upload panel (target library, progress, report) opens
   // under the header instead, and picking files from the empty state opens it too.
   const [narrowUpload, setNarrowUpload] = useState(false);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const openUploadDialog = () => {
     setNarrowUpload(true);
     pickFiles();
@@ -239,6 +240,103 @@ export function PapersPage() {
     />
   );
 
+  const filterAsideContent = (
+    <>
+      <div className="border-b border-line p-4">
+        <div className="flex items-center gap-2">
+          <Database size={16} className="shrink-0 text-muted" />
+          <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={libraryName}>
+            {libraryName}
+          </h1>
+          <IconButton label={t("papers.refresh")} icon={RefreshCw} onClick={refresh} />
+        </div>
+        <StatsStrip stats={stats} />
+      </div>
+
+      {uploadPanel}
+
+      {/* A Zotero import or sync ends with new papers, counts and the libraries' sync cursors. */}
+      <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={refresh} />
+
+      <div className="space-y-3 border-t border-line p-4">
+        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+          <Filter size={12} />
+          {t("papers.filter")}
+        </div>
+        <div className="space-y-1.5">
+          <LibraryPicker
+            libraries={libraries}
+            value={libraryFilter}
+            onChange={(id) => {
+              setLibraryFilter(id);
+              setMobileFilterOpen(false);
+            }}
+            allowAll
+            ariaLabel={t("papers.filterLibrary")}
+            icon={Library}
+            className="w-full max-w-none"
+          />
+          <LibraryActions
+            current={libraries.find((library) => library.id === libraryFilter && !isDeepResearchLibrary(library)) ?? null}
+            // The filter change reloads the list and stats; the pickers need the libraries again.
+            onCreated={(id) => {
+              setLibraryFilter(id);
+              setMobileFilterOpen(false);
+              void loadLibraries();
+            }}
+            onChanged={() => void loadLibraries()}
+            onDeleted={(id) => {
+              setLibraryFilter(null);
+              if (targetLibraryId === id) setTargetLibraryId(null);
+              void loadLibraries();
+            }}
+          />
+        </div>
+        <label className="block">
+          <span className="sr-only">{t("papers.searchPapers")}</span>
+          <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft">
+            <Search size={14} className="text-faint" />
+            <input
+              value={q}
+              onChange={(event) => setQ(event.target.value)}
+              placeholder={t("papers.searchPlaceholder")}
+              className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
+            />
+          </div>
+        </label>
+        <Segmented
+          value={fullText}
+          options={[
+            ["all", t("papers.fullTextAll")],
+            ["true", t("papers.fullTextTrue")],
+            ["false", t("papers.fullTextFalse")],
+          ]}
+          onChange={(value) => setFullText(value as PaperFullTextFilter)}
+        />
+        <div className="grid grid-cols-[1fr_auto] gap-2">
+          <select
+            value={sortBy}
+            onChange={(event) => setSortBy(event.target.value as PaperSortBy)}
+            aria-label={t("papers.sortBy")}
+            className="h-8 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-accent"
+          >
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {t(option.labelKey)}
+              </option>
+            ))}
+          </select>
+          <IconButton
+            label={sortDir === "desc" ? t("papers.descending") : t("papers.ascending")}
+            icon={sortDir === "desc" ? SortDesc : SortAsc}
+            onClick={() => setSortDir((current) => (current === "desc" ? "asc" : "desc"))}
+            className="border border-line bg-surface"
+          />
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <div className="relative flex h-full min-w-0 overflow-hidden bg-surface text-ink">
       <input
@@ -253,95 +351,28 @@ export function PapersPage() {
         }}
       />
       <aside className="hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-line bg-paper md:flex">
-        <div className="border-b border-line p-4">
-          <div className="flex items-center gap-2">
-            <Database size={16} className="shrink-0 text-muted" />
-            <h1 className="min-w-0 flex-1 truncate text-sm font-semibold text-ink" title={libraryName}>
-              {libraryName}
-            </h1>
-            <IconButton label={t("papers.refresh")} icon={RefreshCw} onClick={refresh} />
-          </div>
-          <StatsStrip stats={stats} />
-        </div>
-
-        {uploadPanel}
-
-        {/* A Zotero import or sync ends with new papers, counts and the libraries' sync cursors. */}
-        <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={refresh} />
-
-        <div className="space-y-3 border-t border-line p-4">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
-            <Filter size={12} />
-            {t("papers.filter")}
-          </div>
-          <div className="space-y-1.5">
-            <LibraryPicker
-              libraries={libraries}
-              value={libraryFilter}
-              onChange={setLibraryFilter}
-              allowAll
-              ariaLabel={t("papers.filterLibrary")}
-              icon={Library}
-              className="w-full max-w-none"
-            />
-            <LibraryActions
-              current={libraries.find((library) => library.id === libraryFilter && !isDeepResearchLibrary(library)) ?? null}
-              // The filter change reloads the list and stats; the pickers need the libraries again.
-              onCreated={(id) => {
-                setLibraryFilter(id);
-                void loadLibraries();
-              }}
-              onChanged={() => void loadLibraries()}
-              onDeleted={(id) => {
-                setLibraryFilter(null);
-                if (targetLibraryId === id) setTargetLibraryId(null);
-                void loadLibraries();
-              }}
-            />
-          </div>
-          <label className="block">
-            <span className="sr-only">{t("papers.searchPapers")}</span>
-            <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft">
-              <Search size={14} className="text-faint" />
-              <input
-                value={q}
-                onChange={(event) => setQ(event.target.value)}
-                placeholder={t("papers.searchPlaceholder")}
-                className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-faint"
-              />
-            </div>
-          </label>
-          <Segmented
-            value={fullText}
-            options={[
-              ["all", t("papers.fullTextAll")],
-              ["true", t("papers.fullTextTrue")],
-              ["false", t("papers.fullTextFalse")],
-            ]}
-            onChange={(value) => setFullText(value as PaperFullTextFilter)}
-          />
-          <div className="grid grid-cols-[1fr_auto] gap-2">
-            <select
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as PaperSortBy)}
-              aria-label={t("papers.sortBy")}
-              className="h-8 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-accent"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(option.labelKey)}
-                </option>
-              ))}
-            </select>
-            <IconButton
-              label={sortDir === "desc" ? t("papers.descending") : t("papers.ascending")}
-              icon={sortDir === "desc" ? SortDesc : SortAsc}
-              onClick={() => setSortDir((current) => (current === "desc" ? "asc" : "desc"))}
-              className="border border-line bg-surface"
-            />
-          </div>
-        </div>
+        {filterAsideContent}
       </aside>
+
+      {mobileFilterOpen && (
+        <div className="fixed inset-0 z-40 md:hidden">
+          <button
+            type="button"
+            aria-label={t("common.close")}
+            className="scrim absolute inset-0 [--scrim:0.3]"
+            onClick={() => setMobileFilterOpen(false)}
+          />
+          <aside className="absolute inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-line bg-paper shadow-float animate-rise">
+            <div className="flex h-12 shrink-0 items-center justify-between border-b border-line px-4">
+              <span className="text-sm font-semibold text-ink">{t("papers.filter")}</span>
+              <IconButton label={t("common.close")} icon={X} onClick={() => setMobileFilterOpen(false)} />
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              {filterAsideContent}
+            </div>
+          </aside>
+        </div>
+      )}
 
       <main className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-h-12 items-center gap-3 border-b border-line px-4 py-2 sm:px-5">
@@ -355,13 +386,20 @@ export function PapersPage() {
           {listError != null && papers.length > 0 && (
             <div className="min-w-0 truncate text-xs text-danger">{messageText(listError)}</div>
           )}
-          <div className="ml-auto flex items-center gap-2 md:hidden">
+          <div className="ml-auto flex items-center gap-1.5 md:hidden">
+            <IconButton
+              label={t("papers.filter")}
+              icon={Filter}
+              aria-expanded={mobileFilterOpen}
+              onClick={() => setMobileFilterOpen(true)}
+              className={libraryFilter != null || fullText !== "all" ? "border border-accent bg-accent-soft text-accent" : "border border-line bg-surface"}
+            />
             <input
               value={q}
               onChange={(event) => setQ(event.target.value)}
               placeholder={t("papers.searchPlaceholder")}
               aria-label={t("papers.searchPapers")}
-              className="h-8 w-36 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none placeholder:text-faint focus:border-accent"
+              className="h-8 w-28 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none placeholder:text-faint focus:border-accent"
             />
             <IconButton
               label={t("papers.selectPdf")}

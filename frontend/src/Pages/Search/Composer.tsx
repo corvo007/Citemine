@@ -231,7 +231,7 @@ export function SearchComposer({
               onListOnlyChange(value === "list");
               writeListOnlyPreference(value === "list");
             }}
-            ariaLabel={t("search.question")}
+            ariaLabel={t("search.outputMode")}
           />
           <LibraryPicker
             libraries={libraries}

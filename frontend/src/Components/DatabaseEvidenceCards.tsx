@@ -13,11 +13,13 @@ export function DatabaseEvidenceCards({
   references,
   withHeading = true,
   findKey,
+  onOpen,
 }: {
   references: unknown;
   withHeading?: boolean;
   /** Page find's key for the card's title, when the list holds one record (a quick-search evidence row). */
   findKey?: string;
+  onOpen?: (refNum: number) => void;
 }) {
   const { t } = useTranslation();
   const records = (Array.isArray(references) ? references : [])
@@ -41,9 +43,20 @@ export function DatabaseEvidenceCards({
                 {snapshot.title}
               </h3>
             </div>
-            <a href={snapshot.url} target="_blank" rel="noreferrer" className="shrink-0 text-struct">
-              <ExternalLink size={16} aria-label={t("dr.openRecord")} />
-            </a>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {onOpen != null && (
+                <button
+                  type="button"
+                  onClick={() => onOpen(refNum)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md border border-line bg-surface-2 px-2 py-1 text-xs font-medium text-ink-2 hover:bg-surface-3"
+                >
+                  {t("search.inspect")}
+                </button>
+              )}
+              <a href={snapshot.url} target="_blank" rel="noreferrer" className="shrink-0 text-struct">
+                <ExternalLink size={16} aria-label={t("dr.openRecord")} />
+              </a>
+            </div>
           </div>
           <p className="mt-2 text-xs text-ink-2">{snapshot.coverage}</p>
           <p className="mt-1 text-xs text-muted">

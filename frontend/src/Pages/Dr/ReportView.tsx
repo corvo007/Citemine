@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Clock, FileText } from "lucide-react";
+import { Clock, FileText, List } from "lucide-react";
 import { Markdown, type CitationContext } from "@/Components/Markdown";
 import { DatabaseEvidenceCards } from "@/Components/DatabaseEvidenceCards";
 import { ReferencePickContext, type ReferencePicking } from "@/Components/ReferenceEntry";
@@ -92,6 +92,31 @@ export function ReportView({
   const fdaLabels = readFdaLabelReferences(facts?.references);
   const fdaSafetySnapshots = readFdaSafetyReferences(facts?.references);
   const outline = useMemo(() => readOutline(report).filter((entry) => entry.level <= 2), [report]);
+  const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
+  const [mobileTocOpen, setMobileTocOpen] = useState(false);
+
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (container == null || outline.length === 0) return;
+    const onScroll = () => {
+      const containerTop = container.getBoundingClientRect().top;
+      let currentId: string | null = null;
+      for (const entry of outline) {
+        const el = document.getElementById(entry.id);
+        if (el == null) continue;
+        const top = el.getBoundingClientRect().top - containerTop;
+        if (top <= 120) {
+          currentId = el.id;
+        } else {
+          break;
+        }
+      }
+      setActiveHeadingId(currentId ?? outline[0]?.id ?? null);
+    };
+    onScroll();
+    container.addEventListener("scroll", onScroll, { passive: true });
+    return () => container.removeEventListener("scroll", onScroll);
+  }, [outline, scrollRef]);
   const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
   const referencesByNumber = useMemo(() => readReportReferences(facts), [facts]);
   // Picking the report's papers (its reference list) to export them or add them to a library; another run drops them.
@@ -243,9 +268,11 @@ export function ReportView({
               {clinicalTrials.length > 0 && (
                 <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
               )}
-              {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} />}
-              {fdaSafetySnapshots.length > 0 && <FdaSafetyCards snapshots={fdaSafetySnapshots} />}
-              <DatabaseEvidenceCards references={facts?.references} />
+              {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} onOpen={reportReferences.onOpen} />}
+              {fdaSafetySnapshots.length > 0 && (
+                <FdaSafetyCards snapshots={fdaSafetySnapshots} onOpen={reportReferences.onOpen} />
+              )}
+              <DatabaseEvidenceCards references={facts?.references} onOpen={reportReferences.onOpen} />
               <FollowUpThread
                 turns={followUps}
                 renderAnswer={(turn) => (
@@ -288,27 +315,84 @@ export function ReportView({
           <nav className="sticky top-6 hidden w-48 shrink-0 self-start xl:block" aria-label={t("dr.outline")}>
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t("dr.outline")}</div>
             <ol className="space-y-0.5 border-l border-line">
-              {outline.map((entry) => (
-                <li key={entry.id}>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" })
-                    }
-                    className={cn(
-                      "-ml-px block w-full truncate border-l-2 border-transparent py-1 text-left text-xs text-muted hover:border-line-strong hover:text-ink",
-                      entry.level === 1 ? "pl-3 font-medium text-ink-2" : "pl-5",
-                    )}
-                    title={entry.text}
-                  >
-                    {entry.text}
-                  </button>
-                </li>
-              ))}
+              {outline.map((entry) => {
+                const active = entry.id === activeHeadingId;
+                return (
+                  <li key={entry.id}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" })
+                      }
+                      className={cn(
+                        "-ml-px block w-full truncate border-l-2 py-1 text-left text-xs transition-colors",
+                        entry.level === 1 ? "pl-3" : "pl-5",
+                        active
+                          ? "border-accent font-semibold text-accent-ink"
+                          : "border-transparent text-muted hover:border-line-strong hover:text-ink",
+                      )}
+                      title={entry.text}
+                    >
+                      {entry.text}
+                    </button>
+                  </li>
+                );
+              })}
             </ol>
           </nav>
         )}
       </div>
+
+      {outline.length > 1 && (
+        <div className="fixed bottom-6 right-6 z-20 xl:hidden">
+          {mobileTocOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-10"
+                onClick={() => setMobileTocOpen(false)}
+              />
+              <div className="relative z-20 mb-2 max-h-[60vh] w-64 overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-float animate-rise">
+                <div className="mb-2 border-b border-line pb-1.5 text-xs font-semibold text-ink">
+                  {t("dr.outline")}
+                </div>
+                <ol className="space-y-1">
+                  {outline.map((entry) => {
+                    const active = entry.id === activeHeadingId;
+                    return (
+                      <li key={entry.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileTocOpen(false);
+                            document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" });
+                          }}
+                          className={cn(
+                            "block w-full truncate rounded px-2 py-1 text-left text-xs transition-colors",
+                            entry.level === 1 ? "font-medium" : "pl-4",
+                            active
+                              ? "bg-accent-soft font-semibold text-accent-ink"
+                              : "text-muted hover:bg-surface-2 hover:text-ink",
+                          )}
+                        >
+                          {entry.text}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setMobileTocOpen((v) => !v)}
+            aria-label={t("dr.outline")}
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-float transition-transform active:scale-95 hover:bg-surface-2"
+          >
+            <List size={18} />
+          </button>
+        </div>
+      )}
       {/* Pinned to the bottom while picking, over the report's own column, so it stays at hand through the list. */}
       {selection.active && (
         <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface-2 px-4 sm:-mx-6 sm:px-6">

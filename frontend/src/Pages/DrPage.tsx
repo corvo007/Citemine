@@ -88,9 +88,16 @@ export function DrPage() {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [isRunning]);
+  // Refused before it started: settings it needs are missing. Keep the composer editable so the user
+  // does not lose their typed question when fixing settings.
+  const isPreflightRefused =
+    routeQueryId == null &&
+    timeline.length === 0 &&
+    connectionError != null &&
+    refusalSection != null;
   // A run's page shows the run's read-only header; only the blank page has a composer. The route id
   // covers a replay whose events have not arrived yet.
-  const hasRun = routeQueryId != null || timeline.length > 0 || done;
+  const hasRun = !isPreflightRefused && (routeQueryId != null || timeline.length > 0 || done);
   const blocks = useMemo(() => buildTimeline(timeline, notes), [timeline, notes]);
   // Agent runs, as the timeline shows them: an agent that runs twice (a second revision) is two cards.
   const agentRuns = useMemo(() => blocks.filter((block) => block.kind === "agent").length, [blocks]);
@@ -345,40 +352,49 @@ export function DrPage() {
       <div className={cn("border-b border-line px-4 sm:px-6", hasRun ? "flex min-h-12 items-center py-2" : "py-4")}>
         <div className="mx-auto w-full max-w-4xl">
           {!hasRun ? (
-            <div className="rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
-              <div className="flex items-start gap-2.5 px-4 pt-3.5">
-                <FlaskConical size={18} className="mt-0.5 shrink-0 text-faint" />
-                <textarea
-                  ref={textareaRef}
-                  rows={1}
-                  value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
-                      event.preventDefault();
-                      startResearch();
-                    }
-                  }}
-                  placeholder={t("dr.question")}
-                  aria-label={t("dr.question")}
-                  className="min-h-6 min-w-0 flex-1 resize-none border-0 bg-transparent py-0.5 text-[15px] leading-6 text-ink outline-none placeholder:text-faint"
-                />
-              </div>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 px-3.5 py-2.5">
-                <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-xs text-muted">
-                  <Sparkles size={13} className="shrink-0 text-accent" />
-                  <span className="truncate">{t("dr.composerHint")}</span>
-                </span>
-                <div className="ml-auto flex shrink-0 items-center gap-2">
-                  <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
-                    <Kbd>⏎</Kbd> {t("common.start")}
+            <>
+              <div className="rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
+                <div className="flex items-start gap-2.5 px-4 pt-3.5">
+                  <FlaskConical size={18} className="mt-0.5 shrink-0 text-faint" />
+                  <textarea
+                    ref={textareaRef}
+                    rows={1}
+                    value={question}
+                    onChange={(event) => setQuestion(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
+                        event.preventDefault();
+                        startResearch();
+                      }
+                    }}
+                    placeholder={t("dr.question")}
+                    aria-label={t("dr.question")}
+                    className="min-h-6 min-w-0 flex-1 resize-none border-0 bg-transparent py-0.5 text-[15px] leading-6 text-ink outline-none placeholder:text-faint"
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 px-3.5 py-2.5">
+                  <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-xs text-muted">
+                    <Sparkles size={13} className="shrink-0 text-accent" />
+                    <span className="truncate">{t("dr.composerHint")}</span>
                   </span>
-                  <Button variant="primary" icon={Play} onClick={startResearch} disabled={question.trim().length === 0}>
-                    {t("common.start")}
-                  </Button>
+                  <div className="ml-auto flex shrink-0 items-center gap-2">
+                    <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
+                      <Kbd>⏎</Kbd> {t("common.start")}
+                    </span>
+                    <Button variant="primary" icon={Play} onClick={startResearch} disabled={question.trim().length === 0}>
+                      {t("common.start")}
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
+              {isPreflightRefused && (
+                <div className="mt-4">
+                  <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
+                    <SettingsLink section={refusalSection} />
+                  </ErrorNotice>
+                </div>
+              )}
+            </>
           ) : (
             <RunHeader
               icon={FlaskConical}

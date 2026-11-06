@@ -89,17 +89,25 @@ export function SearchPage() {
     [evidence],
   );
   const isRunning = statusStep !== "idle" && !done;
-  // A run's page shows the run's read-only header; only the blank page has a composer. `done` covers a
-  // run that failed before its first status, and the route id a replay whose events have not arrived.
-  const hasRun = routeQueryId != null || statusStep !== "idle" || done;
-  // Page find takes ⌘F over on a run's page; the blank new-search page leaves it to the browser.
-  useFindSurface(hasRun ? { id: "search-answer", order: 0, root: articleRef } : null);
   // A finished run with an answer takes follow-ups; text selected in it can be quoted in one.
   const canFollowUp = routeQueryId != null && done && !isRunning && answer.length > 0;
   // A finished run that found nothing; its stored answer is the API's English notice, worded here.
   const noEvidence = done && !cancelled && error == null && connectionError == null && evidence.length === 0;
   const refusalSection = runRefusalSection(connectionError);
   const quoteSelection = useSelectionQuote(articleRef, canFollowUp);
+  // Refused before it started: settings it needs are missing. Keep the composer editable so the user
+  // does not lose their typed question and options when fixing settings.
+  const isPreflightRefused =
+    routeQueryId == null &&
+    evidence.length === 0 &&
+    answer.length === 0 &&
+    connectionError != null &&
+    refusalSection != null;
+  // A run's page shows the run's read-only header; only the blank page has a composer. `done` covers a
+  // run that failed before its first status, and the route id a replay whose events have not arrived.
+  const hasRun = !isPreflightRefused && (routeQueryId != null || statusStep !== "idle" || done);
+  // Page find takes ⌘F over on a run's page; the blank new-search page leaves it to the browser.
+  useFindSurface(hasRun ? { id: "search-answer", order: 0, root: articleRef } : null);
 
   const applyStreamFailure = useCallback(
     (err: unknown) => {
@@ -451,23 +459,32 @@ export function SearchPage() {
           className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6 2xl:px-10"
         >
           {!hasRun && (
-            <SearchComposer
-              textareaRef={textareaRef}
-              question={question}
-              onQuestionChange={setQuestion}
-              onSubmit={runSearch}
-              canSubmit={question.trim().length > 0 && (!needsIngestTarget || ingestTarget != null)}
-              searchMode={searchMode}
-              onSearchModeChange={setSearchMode}
-              libraries={libraries}
-              scopeLibraryId={scopeLibraryId}
-              onScopeChange={setScopeLibraryId}
-              ingestLibraryId={ingestLibraryId}
-              onIngestChange={setIngestLibraryId}
-              needsIngestTarget={needsIngestTarget}
-              listOnly={listOnly}
-              onListOnlyChange={setListOnly}
-            />
+            <>
+              <SearchComposer
+                textareaRef={textareaRef}
+                question={question}
+                onQuestionChange={setQuestion}
+                onSubmit={runSearch}
+                canSubmit={question.trim().length > 0 && (!needsIngestTarget || ingestTarget != null)}
+                searchMode={searchMode}
+                onSearchModeChange={setSearchMode}
+                libraries={libraries}
+                scopeLibraryId={scopeLibraryId}
+                onScopeChange={setScopeLibraryId}
+                ingestLibraryId={ingestLibraryId}
+                onIngestChange={setIngestLibraryId}
+                needsIngestTarget={needsIngestTarget}
+                listOnly={listOnly}
+                onListOnlyChange={setListOnly}
+              />
+              {isPreflightRefused && (
+                <div className="mx-auto mt-4 w-full max-w-3xl">
+                  <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
+                    <SettingsLink section={refusalSection} />
+                  </ErrorNotice>
+                </div>
+              )}
+            </>
           )}
 
           {hasRun && (
@@ -509,7 +526,7 @@ export function SearchPage() {
                   onDeepResearch={(asked) => navigate("/dr", { state: { question: asked } })}
                 />
               ) : !hasRun ? (
-                <IdleState setQuestion={setQuestion} />
+                isPreflightRefused ? null : <IdleState setQuestion={setQuestion} />
               ) : connectionError != null && refusalSection != null ? (
                 // Refused before it started: settings it needs are missing, which only Settings can fix.
                 <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
