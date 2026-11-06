@@ -32,6 +32,7 @@ import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 const PAGE_SIZE = 100;
 
 const SORT_OPTIONS: Array<{ value: PaperSortBy; labelKey: string }> = [
+  { value: "addedAt", labelKey: "papers.sortAddedAt" },
   { value: "year", labelKey: "papers.sortYear" },
   { value: "citationCount", labelKey: "papers.sortCitation" },
   { value: "impactFactor", labelKey: "papers.sortIf" },
@@ -53,7 +54,7 @@ export function PapersPage() {
   const [stats, setStats] = useState<PaperStatsResponse | null>(null);
   const [q, setQ] = useState("");
   const [fullText, setFullText] = useState<PaperFullTextFilter>("all");
-  const [sortBy, setSortBy] = useState<PaperSortBy>("year");
+  const [sortBy, setSortBy] = useState<PaperSortBy>("addedAt");
   const [sortDir, setSortDir] = useState<PaperSortDir>("desc");
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<UiMessage | null>(null);
@@ -143,8 +144,8 @@ export function PapersPage() {
       setRelationTab("chunks");
       setRelations({ references: null, citations: null, similar: null });
       try {
-        // The detail endpoint has no library tags; keep the ones the list row carried.
-        setSelected({ ...(await api.getPaper(paper.paperId)), libraryIds: paper.libraryIds });
+        // Keep the list's library scope and its membership timestamp in the detail panel.
+        setSelected({ ...(await api.getPaper(paper.paperId)), libraryIds: paper.libraryIds, addedAt: paper.addedAt });
       } catch (error) {
         setDetailError(readError(error));
       }

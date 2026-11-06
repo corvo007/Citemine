@@ -15,6 +15,7 @@ import { normalizeInlineTable } from "@/Components/SourceInspector";
 import { Badge, Button, IconButton, cn } from "@/Components/Ui";
 import { FulltextSourceBadge } from "@/Components/SourceBadges";
 import { CHUNK_WINDOW } from "./Shared";
+import { AddedTime } from "./AddedTime";
 
 /** Why a relation tab has nothing to show, and whether trying again could change that. */
 export interface RelationFailure {
@@ -99,6 +100,9 @@ export function PaperDetail({
             <Badge>{paper.journal || t("papers.journalUnknown")}</Badge>
             {paper.quartile != null && <Badge>{paper.quartile}</Badge>}
             <FulltextSourceBadge source={paper.fulltextSource} />
+          </div>
+          <div className="mt-2 text-xs text-muted">
+            <AddedTime value={paper.addedAt} />
           </div>
           {paper.abstract != null && (
             <div className="mt-3">

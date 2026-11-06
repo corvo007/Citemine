@@ -5,6 +5,7 @@ import { Badge, Button, EmptyState, StatTile, cn } from "@/Components/Ui";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { authorYearLine } from "@/Lib/PaperLabel";
+import { AddedTime } from "./AddedTime";
 
 /** The counts, or a dash while they load or when they did not: never a 0 the library may not have. */
 export function StatsStrip({ stats }: { stats: PaperStatsResponse | null }) {
@@ -120,6 +121,7 @@ export function PaperRow({
             <Badge tone="outline">{t("papers.fullTextFalse")}</Badge>
           )}
           <LibraryTags ids={paper.libraryIds} names={libraryNames} />
+          <AddedTime value={paper.addedAt} />
         </div>
       </div>
       <div

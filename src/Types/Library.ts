@@ -150,6 +150,8 @@ export const paperMetadataSchema = z.object({
   pages: z.string().nullable(),
   /** Libraries the paper is tagged with; filled by list endpoints that span libraries and by GET /api/papers/:id. */
   libraryIds: z.array(z.string()).optional(),
+  /** List scope's UTC timestamp: first ingestion for all papers, membership time for one library. */
+  addedAt: z.string().nullable().optional(),
 });
 export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
 

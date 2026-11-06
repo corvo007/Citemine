@@ -15,6 +15,7 @@ import { searchFoldedText, journalQualityKey, journalGroupKey } from "@/Lib/Meta
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 import { storedPdfExists } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
+import type { PaperSortBy, PaperSortDir } from "@/Types/Api";
 
 /** Subquery: work IDs belonging to a library */
 function worksInLibrary(libraryId: string) {
@@ -158,8 +159,13 @@ function mapRowToPaperMetadata(w: PaperRow, jq?: JournalQuality): PaperMetadata 
 // ── Single paper metadata ───────────────────────────────────
 
 export function getPaperMetadata(paperId: string, libraryId: string | string[] | null): PaperMetadata | null {
+  const addedAt =
+    typeof libraryId === "string"
+      ? sql<string | null>`(select ${libraryWorks.addedAt} from ${libraryWorks}
+          where ${libraryWorks.workId} = ${works.id} and ${libraryWorks.libraryId} = ${libraryId})`
+      : works.createdAt;
   const work = db
-    .select(paperColumns)
+    .select({ ...paperColumns, addedAt })
     .from(works)
     .where(and(eq(works.id, paperId), libraryFilter(libraryId)))
     .get();
@@ -177,7 +183,7 @@ export function getPaperMetadata(paperId: string, libraryId: string | string[] |
           .get()
       : undefined;
 
-  return mapRowToPaperMetadata(work, jq);
+  return { ...mapRowToPaperMetadata(work, jq), addedAt: work.addedAt };
 }
 
 /** Canonical external identifiers used to verify that an Evaluator resolved the exact source. */
@@ -469,8 +475,8 @@ export function getWorkS2Id(paperId: string): string | null {
 export interface ListLibraryPapersPageOptions {
   q?: string;
   fullText?: boolean;
-  sortBy?: "title" | "year" | "citationCount" | "impactFactor";
-  sortDir?: "asc" | "desc";
+  sortBy?: PaperSortBy;
+  sortDir?: PaperSortDir;
   limit: number;
   offset: number;
 }
@@ -481,7 +487,16 @@ export function listLibraryPapersPage(
 ): { papers: PaperMetadata[]; total: number; limit: number; offset: number } {
   // Filter and sort on the row's own fields with the values the metadata would show, and build full
   // metadata (abstract cleaning, author normalization: ~120 ms for 2.3k papers) for the page alone.
-  let rows = db.select(paperColumns).from(works).where(libraryFilter(libraryId)).all();
+  const addedAt =
+    libraryId == null
+      ? works.createdAt
+      : sql<string | null>`(select ${libraryWorks.addedAt} from ${libraryWorks}
+        where ${libraryWorks.workId} = ${works.id} and ${libraryWorks.libraryId} = ${libraryId})`;
+  let rows = db
+    .select({ ...paperColumns, addedAt })
+    .from(works)
+    .where(libraryFilter(libraryId))
+    .all();
   const needle = searchFoldedText(opts.q?.trim() ?? "");
   if (needle.length > 0) {
     rows = rows.filter((w) => {
@@ -496,10 +511,11 @@ export function listLibraryPapersPage(
     rows = rows.filter((w) => hasFullText(w) === opts.fullText);
   }
 
-  const sortBy = opts.sortBy ?? "year";
+  const sortBy = opts.sortBy ?? "addedAt";
   const direction = (opts.sortDir ?? "desc") === "asc" ? 1 : -1;
   const jqMap = sortBy === "impactFactor" ? journalQualityByName(rows.map((w) => w.journal)) : null;
-  const sortValue = (w: PaperRow): string | number | null => {
+  const sortValue = (w: PaperRow & { addedAt: string | null }): string | number | null => {
+    if (sortBy === "addedAt") return w.addedAt;
     if (sortBy === "title") return w.title ?? null;
     if (sortBy === "year") return w.year ?? null;
     if (sortBy === "citationCount") return w.citationCount ?? null;
@@ -511,10 +527,12 @@ export function listLibraryPapersPage(
   keyed.sort((a, b) => {
     const av = a.key;
     const bv = b.key;
-    // An unknown value (no title, year, citation count or impact factor) comes last either way.
-    if (av == null || bv == null) return av == null ? (bv == null ? 0 : 1) : -1;
-    if (typeof av === "string" || typeof bv === "string") return direction * String(av).localeCompare(String(bv));
-    return direction * (av - bv);
+    // Unknown values come last either way; IDs break ties for stable pagination.
+    const tie = a.w.id.localeCompare(b.w.id);
+    if (av == null || bv == null) return av == null ? (bv == null ? tie : 1) : -1;
+    if (typeof av === "string" || typeof bv === "string")
+      return direction * String(av).localeCompare(String(bv)) || tie;
+    return direction * (av - bv) || tie;
   });
 
   const page = keyed.slice(opts.offset, opts.offset + opts.limit).map(({ w }) => w);
@@ -524,6 +542,7 @@ export function listLibraryPapersPage(
     papers: page.map((w) => ({
       ...mapRowToPaperMetadata(w, w.journal != null ? pageJq.get(journalQualityKey(w.journal)) : undefined),
       libraryIds: tags.get(w.id) ?? [],
+      addedAt: w.addedAt,
     })),
     total: rows.length,
     limit: opts.limit,

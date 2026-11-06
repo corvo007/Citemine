@@ -77,9 +77,13 @@ papersRoute.get(
     const offset = Math.max(Number(rawOffset ?? "0") || 0, 0);
     const sortByRaw = c.req.query("sortBy");
     const sortBy =
-      sortByRaw === "title" || sortByRaw === "year" || sortByRaw === "citationCount" || sortByRaw === "impactFactor"
+      sortByRaw === "addedAt" ||
+      sortByRaw === "title" ||
+      sortByRaw === "year" ||
+      sortByRaw === "citationCount" ||
+      sortByRaw === "impactFactor"
         ? sortByRaw
-        : "year";
+        : "addedAt";
     const sortDir = c.req.query("sortDir") === "asc" ? "asc" : "desc";
     const fullTextRaw = c.req.query("fullText");
     const payload: PaperListResponse = listLibraryPapersPage(libraryId, {

@@ -115,7 +115,7 @@ export interface RecentQuery {
 export type { PaperListResponse } from "@/Types/Library";
 export type { CitationExportBody, CitationExportResponse } from "@/Types/Library";
 
-export type PaperSortBy = "title" | "year" | "citationCount" | "impactFactor";
+export type PaperSortBy = "addedAt" | "title" | "year" | "citationCount" | "impactFactor";
 export type PaperSortDir = "asc" | "desc";
 export type PaperFullTextFilter = "all" | "true" | "false";
 
