@@ -1,5 +1,6 @@
 import OpenAISDK from "openai";
 import type { ChatMessage, ToolCall, TokenUsage, LlmAdapter } from "./Types";
+import { normalizeStopReason } from "./Types";
 import type { LlmProvider } from "@/Types/Settings";
 import { z } from "zod";
 import { isOpenAIEndpoint, openAIBaseUrl, usesOpenAIResponses } from "@/Lib/OpenAIEndpoint";
@@ -103,7 +104,7 @@ export const adapter: LlmAdapter = {
         );
       }
     }
-    onFinish?.(finishReason);
+    onFinish?.(normalizeStopReason(finishReason));
   },
 
   async *streamHistory(messages, config, signal, onUsage, onFinish) {
@@ -145,7 +146,7 @@ export const adapter: LlmAdapter = {
         );
       }
     }
-    onFinish?.(finishReason);
+    onFinish?.(normalizeStopReason(finishReason));
   },
 
   async chatWithTools(messages, tools, config, signal, onText, onReasoning) {
@@ -217,7 +218,7 @@ export const adapter: LlmAdapter = {
       // An empty finish reason is meaningful: some OpenAI-compatible providers silently end an
       // aborted stream without throwing. The facade combines this with its own timeout signal and
       // must not misclassify a partial response as a normal stop.
-      stopReason: finishReason,
+      stopReason: normalizeStopReason(finishReason),
       usage,
     };
   },

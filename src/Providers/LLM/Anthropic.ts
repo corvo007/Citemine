@@ -2,7 +2,7 @@ import AnthropicSDK from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { ProviderError } from "@/Lib/ApiError";
 import type { ChatMessage, ToolCall, LlmAdapter, OnUsage } from "./Types";
-import { parseToolArgs } from "./Types";
+import { parseToolArgs, normalizeStopReason } from "./Types";
 import type { LlmProvider } from "@/Types/Settings";
 import { getModelCapabilities } from "@/Lib/ModelCapabilities";
 
@@ -127,7 +127,7 @@ export const adapter: LlmAdapter = {
       if (onUsage != null) emitStreamUsage(event, onUsage);
     }
     if (refusal != null) throw refusal;
-    onFinish?.(stopReason);
+    onFinish?.(normalizeStopReason(stopReason));
   },
 
   async *streamHistory(messages, config, signal, onUsage, onFinish) {
@@ -157,7 +157,7 @@ export const adapter: LlmAdapter = {
       if (onUsage != null) emitStreamUsage(event, onUsage);
     }
     if (refusal != null) throw refusal;
-    onFinish?.(stopReason);
+    onFinish?.(normalizeStopReason(stopReason));
   },
 
   async chatWithTools(messages, tools, config, signal, onText, onReasoning) {
@@ -208,7 +208,7 @@ export const adapter: LlmAdapter = {
       type: (toolCalls.length > 0 ? "tool_calls" : "text") as "text" | "tool_calls",
       text,
       toolCalls,
-      stopReason: resp.stop_reason ?? "end_turn",
+      stopReason: normalizeStopReason(resp.stop_reason ?? "end_turn"),
       usage: {
         inputTokens: resp.usage.input_tokens,
         outputTokens: resp.usage.output_tokens,

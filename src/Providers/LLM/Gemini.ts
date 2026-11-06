@@ -1,7 +1,7 @@
 import { GoogleGenAI, type Part } from "@google/genai";
 import { randomUUID } from "node:crypto";
 import type { ChatMessage, ToolCall, LlmAdapter } from "./Types";
-import { parseToolArgs } from "./Types";
+import { parseToolArgs, normalizeStopReason } from "./Types";
 
 // ── Message conversion (shared) ───────────────────────────────
 
@@ -77,7 +77,7 @@ export const adapter: LlmAdapter = {
     if (onUsage != null && lastUsage != null) {
       onUsage({ inputTokens: lastUsage.promptTokenCount ?? 0, outputTokens: lastUsage.candidatesTokenCount ?? 0 });
     }
-    onFinish?.(finishReason);
+    onFinish?.(normalizeStopReason(finishReason));
   },
 
   async *streamHistory(messages, config, signal, onUsage, onFinish) {
@@ -109,7 +109,7 @@ export const adapter: LlmAdapter = {
     if (onUsage != null && lastUsage != null) {
       onUsage({ inputTokens: lastUsage.promptTokenCount ?? 0, outputTokens: lastUsage.candidatesTokenCount ?? 0 });
     }
-    onFinish?.(finishReason);
+    onFinish?.(normalizeStopReason(finishReason));
   },
 
   async chatWithTools(messages, tools, config, signal, onText) {
@@ -172,7 +172,7 @@ export const adapter: LlmAdapter = {
       type: (toolCalls.length > 0 ? "tool_calls" : "text") as "text" | "tool_calls",
       text: textContent,
       toolCalls,
-      stopReason: candidate?.finishReason ?? "STOP",
+      stopReason: normalizeStopReason(String(candidate?.finishReason ?? "STOP")),
       usage: usageMeta
         ? {
             inputTokens: usageMeta.promptTokenCount ?? 0,

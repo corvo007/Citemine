@@ -97,6 +97,32 @@ export type OnUsage = (usage: TokenUsage) => void;
 /** Called once at stream end with the provider's finish reason ("stop", "length", …; "" when the provider sent none). */
 export type OnFinish = (finishReason: string) => void;
 
+/**
+ * Normalizes vendor-specific completion stop reasons into standard values:
+ * "length" (token limit hit), "stop" (natural completion), "tool_calls" (tool invocation),
+ * or the original string if unrecognized.
+ */
+export function normalizeStopReason(raw: string | null | undefined): string {
+  if (raw == null || raw.length === 0) return "";
+  switch (raw) {
+    case "max_tokens":
+    case "MAX_TOKENS":
+    case "length":
+    case "model_context_window_exceeded":
+      return "length";
+    case "end_turn":
+    case "STOP":
+    case "stop":
+    case "stop_sequence":
+      return "stop";
+    case "tool_use":
+    case "tool_calls":
+      return "tool_calls";
+    default:
+      return raw;
+  }
+}
+
 // ── Provider adapter interface ────────────────────────────────
 
 import type { LlmProvider } from "@/Types/Settings";

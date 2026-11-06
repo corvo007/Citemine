@@ -85,13 +85,13 @@ Then produce retrievalConcepts: 1-3 groups of short positive English lexical anc
   - "interdisciplinary": clearly spans multiple domains (e.g., "computational drug design", "bioinformatics", "medical AI")
   When in doubt, prefer "interdisciplinary" over guessing a single domain.
 - Infer queryIntent from the question type:
-  - "comparison": X vs Y, pros and cons, comparing methods/approaches (e.g. "RLHF vs DPO", "优缺点")
-  - "survey": broad overview, advances in X, impact of X on Y (e.g. "What are the advances in...", "How has X impacted...")
-  - "factual": specific fact or result (e.g. "What method does paper X use?", "What are the results of X?")
-  - "mechanism": how/why something works (e.g. "How does X work?", "Why does X cause Y?")
-  - "trend": recent progress, evolution over time (e.g. "Recent progress in X", "How has X evolved?")
-  - "controversy": contested claims, effectiveness debates (e.g. "Is X effective?", "debate around X")
-  - "other": anything that doesn't fit the above
+  - "comparison": X vs Y, pros and cons, head-to-head trade-offs (e.g. "RLHF vs DPO", "BPA vs BSH 优缺点")
+  - "survey": state-of-the-art overview, recent advances or latest progress, current landscape, or broad impact (e.g. "BNCT 最新进展", "What are the recent advances in X?", "How does X impact Y?")
+  - "factual": specific fact, parameter, regimen, or study result (e.g. "BNCT 中 BPA 的常用输注剂量是多少？", "What are the primary endpoints of FLOW?")
+  - "mechanism": how or why a physical, chemical, or biological process works (e.g. "How does ionizable lipid endosomal escape work?")
+  - "trend": multi-period historical evolution, origin-to-present timeline, or paradigm trajectory over decades (e.g. "How has X evolved from early work to today?", "X 的发展历程与演变")
+  - "controversy": contested efficacy, conflicting findings, or unresolved methodological debates (e.g. "Is X effective?", "EPR 效应的争议")
+  - "other": anything that does not fit the above
 
 ## Output Schema
 

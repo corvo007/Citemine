@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { collapseRepeatedPaste } from "@/Lib/InputNormalize";
 import { sseEvidenceEventSchema } from "@/Types/Query";
 import { domainReferenceSchema } from "@/Types/DomainReference";
 
 /** POST /api/queries/:id/followups — a follow-up question on a finished quick search or Deep Research run. */
 export const followUpBodySchema = z.object({
-  question: z.string().trim().min(1).max(4000),
+  question: z.string().trim().min(1).max(4000).transform(collapseRepeatedPaste),
   /** Text the user selected in the answer or report and attached to the question. */
   quote: z.string().trim().min(1).max(8000).optional(),
 });

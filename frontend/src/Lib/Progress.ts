@@ -59,6 +59,7 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   ocr_provider_failed: "progress.ocrProviderFailed",
   evidence_rationale_unavailable: "progress.evidenceRationaleUnavailable",
   evidence_rationale_failed: "progress.evidenceRationaleFailed",
+  answer_truncated: "progress.answerTruncated",
   zotero_items: "progress.zoteroItems",
   zotero_changes: "progress.zoteroChanges",
   zotero_no_pdf: "progress.zoteroNoPdf",

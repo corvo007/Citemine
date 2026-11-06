@@ -673,6 +673,10 @@ export async function executeQuery(
             { module: "QueryExecutor" },
             `Answer truncated by max_tokens; ${fullAnswer.length} chars kept (${answerDetail})`,
           );
+          notifyDegradation({
+            code: "answer_truncated",
+            message: "Answer reached the output token limit and was cut short",
+          });
         }
 
         // Translate the LLM's short [E#] tags back to canonical ctx-/meta- ids, then drop any citation

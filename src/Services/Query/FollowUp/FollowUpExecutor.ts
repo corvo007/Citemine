@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
+import { ProviderError } from "@/Lib/ApiError";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { log } from "@/Lib/Logger";
@@ -342,7 +343,21 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   }
 
   const raw = result.lastResponse?.text ?? "";
-  if (raw.trim().length === 0) throw new Error(`The answer model returned no text (loop ended: ${result.reason})`);
+  const stopReason = result.lastResponse?.stopReason ?? "";
+  if (raw.trim().length === 0) {
+    if (stopReason === "length") {
+      throw new ProviderError(
+        `Answer model returned no text: output token limit was reached before generation finished`,
+        settings.llm.answer.provider,
+        false,
+        { finishReason: stopReason },
+      );
+    }
+    throw new Error(`The answer model returned no text (loop ended: ${result.reason})`);
+  }
+  if (stopReason === "length") {
+    log.warn({ module: "FollowUpExecutor" }, `Follow-up answer truncated by token limit (${raw.length} chars)`);
+  }
   return { status: "done", ...cite(raw) };
 }
 

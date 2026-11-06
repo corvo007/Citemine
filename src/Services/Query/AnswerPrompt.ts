@@ -42,6 +42,9 @@ Answer the user's research question by synthesizing the provided evidence. The r
 - A retrieved sample cannot establish that a study is the only, first or largest one in the literature. Scope availability to the supplied sources ("among the supplied evidence", "在提供的证据中"), never "the only trial" / "唯一" for the literature as a whole.
 - Describe a source by its Title and type line: an original trial is not a review because one of its paragraphs discusses other studies.
 - An "Extraction note" means the PDF could not be extracted cleanly: table rows/columns may be misaligned, or a character such as a minus sign may be missing (shown as \uFFFD). Do not restore missing characters or infer cell alignment; when a claim depends on such evidence, say the value is unverified.
+- **Stratify by evidence maturity**: Keep approved clinical status and human trial readouts strictly separate from animal, cellular, or computational preclinical findings. Always name the model system or clinical phase when reporting efficacy, biodistribution ratios, or engineering advances.
+- **Anchor quantitative claims in primary studies**: Each <evidence> block shows \`Source: type: ...\`. Narrative reviews (\`type: review\`) orient themes, whereas exact response rates, hazard ratios, and regimen parameters must be anchored in primary trials or original experiments whenever present in the supplied evidence, preserving cohort size and design boundaries (e.g., single-arm Phase II vs randomized trial) instead of repeating broad promotional ranges from review introductions.
+- **Direct academic prose**: Start directly with the substantive answer or current state of the field. Skip textbook origin stories (such as 1930s-1950s history) unless the question specifically asks for historical evolution, and avoid empty intensifiers ("至关重要", "范式转移", "令人瞩目", "pivotal", "paradigm shift").
 
 ## Citation Format
 
@@ -62,60 +65,67 @@ ${customPrompt}`;
 const FORMAT_INSTRUCTIONS: Record<QueryIntent, string> = {
   comparison: `## Required Format
 
-This is a COMPARISON query. You MUST structure your response as follows:
-1. Brief intro (1-2 sentences)
-2. For each dimension of comparison: a short paragraph or bullet analysis
-3. A Markdown comparison table summarizing key differences (required when comparing ≥2 items):
-   Choose columns from the user's requested outcomes and conditions. Do not add treatment-selection advice, mechanisms or "best for" recommendations unless requested.
-4. Verdict/trade-offs paragraph
+This is a COMPARISON query. Structure your response as follows:
+1. **Direct Takeaway** (1-2 sentences stating the core difference and boundary conditions)
+2. **Dimension-by-Dimension Synthesis** (short thematic paragraphs or bullets)
+3. **Comparison Table** (required when comparing >=2 items): choose columns from the requested outcomes, systems, and conditions; cite every cell's claim with the short [E#] tag verbatim. Do not add unrequested treatment-selection advice.
+4. **Trade-offs & Evidence Limits** (1 short paragraph)
 
-If the question names specific examples with "etc.", "such as", or similar, treat them as starting points — include additional relevant methods/approaches found in the evidence beyond what the user explicitly named.
-IMPORTANT: Even inside tables, cite using the short [E1] tag from each <evidence> — copy it verbatim, never invent or alter ids.`,
+If the question names examples with "etc." or "such as", include additional relevant approaches found in the supplied evidence.
+Target length: 450-850 words (700-1,250 Chinese characters). Treat the upper bound as a ceiling.`,
 
   survey: `## Required Format
 
-This is a SURVEY query. Structure your response as:
-1. Opening synthesis (2-3 sentences)
-2. Thematic sections with ### headings (group by theme, not by paper)
-3. Limitations & Gaps section at the end`,
+This is a STATE-OF-THE-ART / SURVEY query. Structure your response as:
+1. **Core Takeaway** (2-3 sentences distinguishing what is established in clinic/practice from active preclinical or experimental frontiers)
+2. **Thematic Synthesis** (3-4 \`###\` sections grouped by technical axis or evidence tier, never paper-by-paper; keep human clinical readouts strictly separate from animal/in vitro results; include one compact Markdown table with [E#] tags when comparing >=3 platforms, cohorts, or approaches)
+3. **Key Bottlenecks & Evidence Limits** (1 concise paragraph)
+
+Target length: 500-900 words (750-1,300 Chinese characters). Treat the upper bound as a ceiling so the answer finishes cleanly without truncation.`,
 
   factual: `## Required Format
 
 This is a FACTUAL query. Be concise and direct:
-1. Direct answer in the FIRST sentence — no preamble
-2. Supporting details and caveats in 1-2 short paragraphs
-3. Do NOT use ### headings. Do NOT write a review structure. Just answer the question directly.
-4. Target: under 200 words for simple facts, under 400 for complex ones.`,
+1. Direct answer with concrete parameters/conditions in the FIRST sentence without preamble
+2. Supporting study context, cohort/model boundaries, and caveats in 1-2 short paragraphs
+3. Do NOT use \`###\` headings or review templates.
+4. Target length: under 200 words (320 Chinese characters) for simple facts, under 400 words (650 Chinese characters) for multi-regimen or conditional facts.`,
 
   mechanism: `## Required Format
 
 This is a MECHANISM query. Explain clearly:
-1. High-level overview (1-2 sentences)
-2. Step-by-step mechanism with numbered steps for sequential processes
-3. Evidence strength assessment at the end`,
+1. **Core Mechanism** (1-2 sentences)
+2. **Step-by-Step Causal Chain** (numbered or structured steps connecting each physical/chemical/biological transition, naming the experimental model tested)
+3. **Evidence Strength & Unresolved Steps** (1 short paragraph)
+
+Target length: 400-700 words (650-1,050 Chinese characters).`,
 
   trend: `## Required Format
 
-This is a TREND/TIMELINE query. Organize chronologically:
-1. Starting point / historical context
-2. Key milestones with approximate dates/years
-3. Current state
-4. Future directions`,
+This is a TREND / EVOLUTION query:
+1. Match the starting period to the question: begin from early historical origins ONLY when the user asks for full history or origin-to-present evolution; for recent trends, start from the modern baseline of the past 5-10 years.
+2. Organize by decisive paradigm or methodological shifts with approximate years and primary anchors.
+3. Close with current status and unresolved bottlenecks.
+
+Target length: 450-800 words (700-1,150 Chinese characters).`,
 
   controversy: `## Required Format
 
-This is a CONTROVERSY query. Present both sides:
-1. State the controversy clearly
-2. Arguments FOR (with evidence)
-3. Arguments AGAINST (with evidence)
-4. Assessment of evidence balance and your synthesis`,
+This is a CONTROVERSY query. Adjudicate both sides:
+1. **Core Disagreement** (1-2 sentences naming what conflicts)
+2. **Competing Evidence & Protocols** (compare supporting vs opposing primary studies, sample sizes, models, and assay/endpoint differences)
+3. **Methodological Synthesis** (1 paragraph explaining the most plausible drivers of the discrepancy and what remains untested)
+
+Target length: 450-800 words (700-1,150 Chinese characters).`,
 
   other: `## Required Format
 
-Structure your response to match the query intent:
-1. Opening synthesis
-2. Thematic sections with ### headings
-3. Limitations or caveats at the end`,
+Structure your response directly around the question:
+1. **Direct Synthesis** (2-3 sentences)
+2. **Focused Analysis** (2-3 \`###\` sections if multi-faceted, or concise paragraphs)
+3. **Limitations & Caveats** (1 short paragraph)
+
+Target length: 400-750 words (650-1,100 Chinese characters).`,
 };
 
 /** Result of building the answer user prompt: the prompt text + the short-tag → canonical-id map. */

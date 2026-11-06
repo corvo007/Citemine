@@ -2,7 +2,7 @@ import OpenAISDK from "openai";
 import { ProviderError } from "@/Lib/ApiError";
 import { openAIBaseUrl } from "@/Lib/OpenAIEndpoint";
 import type { LlmProvider } from "@/Types/Settings";
-import { openAIReasoningItemSchema } from "./Types";
+import { openAIReasoningItemSchema, normalizeStopReason } from "./Types";
 import type { ChatMessage, LlmAdapter, LlmToolResponse, OnReasoningChunk, ToolSpec } from "./Types";
 
 function toResponseInput(messages: ChatMessage[]): OpenAISDK.Responses.ResponseInput {
@@ -40,7 +40,7 @@ export const adapter: LlmAdapter = {
   async *streamHistory(messages, config, signal, onUsage, onFinish) {
     const response = yield* responseTurn(messages, [], config, signal);
     if (response.usage != null) onUsage?.(response.usage);
-    onFinish?.(response.stopReason);
+    onFinish?.(normalizeStopReason(response.stopReason));
   },
   async chatWithTools(messages, tools, config, signal, onText, onReasoning) {
     const stream = responseTurn(messages, tools, config, signal, onReasoning);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { collapseRepeatedPaste } from "@/Lib/InputNormalize";
 import { evidenceRationaleSchema } from "@/Types/EvidenceRationale";
 import {
   objectTypeSchema,
@@ -71,7 +72,7 @@ export type QueryFilters = z.infer<typeof queryFiltersSchema>;
 
 /** POST /api/queries body */
 export const queryBodySchema = z.object({
-  question: z.string().trim().min(1),
+  question: z.string().trim().min(1).transform(collapseRepeatedPaste),
   searchMode: searchModeSchema.default("local"),
   /** Library to search; omitted or null searches every library. Not for deep_research, which collects its own. */
   libraryId: z.string().min(1).nullable().optional(),
