@@ -231,6 +231,7 @@ export function PapersPage() {
       onPick={pickFiles}
       onFiles={upload.start}
       onCancel={upload.cancel}
+      onDismiss={upload.dismiss}
       libraries={libraries}
       targetLibraryId={targetLibraryId}
       onTargetChange={(id) => {

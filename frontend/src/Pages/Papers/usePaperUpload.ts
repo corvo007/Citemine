@@ -16,6 +16,14 @@ export interface PaperUploadControls {
   start: (files: File[]) => void;
   /** Ask the upload to stop; it reports when it has, with what it ingested by then. */
   cancel: () => void;
+  /** Clear a finished upload report. */
+  dismiss: () => void;
+}
+
+function isCleanSuccess(state: PaperUploadState): boolean {
+  if (!state.done || state.failed || state.cancelled || state.result == null) return false;
+  const r = state.result;
+  return r.ingested > 0 && r.failed === 0 && r.duplicates === 0 && r.abstractOnly === 0 && r.cancelled === 0;
 }
 
 /**
@@ -33,6 +41,19 @@ export function usePaperUpload({
 }): PaperUploadControls {
   const [state, setState] = useState<PaperUploadState>(initialPaperUploadState);
   const controllerRef = useRef<AbortController | null>(null);
+  const autoDismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearAutoDismiss = useCallback(() => {
+    if (autoDismissTimerRef.current != null) {
+      clearTimeout(autoDismissTimerRef.current);
+      autoDismissTimerRef.current = null;
+    }
+  }, []);
+
+  const dismiss = useCallback(() => {
+    clearAutoDismiss();
+    setState(initialPaperUploadState);
+  }, [clearAutoDismiss]);
 
   const applyEvent = useCallback((event: { type: string; data: unknown }) => {
     setState((current) => reducePaperUploadEvent(current, event));
@@ -82,15 +103,30 @@ export function usePaperUpload({
     };
   }, [applyEvent]);
 
+  // Automatically dismiss clean successes after a brief pause so the upload panel stays clean.
+  useEffect(() => {
+    if (isCleanSuccess(state)) {
+      clearAutoDismiss();
+      autoDismissTimerRef.current = setTimeout(() => {
+        setState(initialPaperUploadState);
+      }, 3500);
+    }
+    return () => {
+      clearAutoDismiss();
+    };
+  }, [clearAutoDismiss, state]);
+
   useEffect(
     () => () => {
+      clearAutoDismiss();
       controllerRef.current?.abort();
     },
-    [],
+    [clearAutoDismiss],
   );
 
   const start = useCallback(
     (files: File[]) => {
+      clearAutoDismiss();
       const pdfFiles = files.filter((file) => file.name.toLowerCase().endsWith(".pdf"));
       if (pdfFiles.length === 0) {
         setState({ ...initialPaperUploadState, done: true, failed: true, error: { key: "papers.noPdfSelected" } });
@@ -142,5 +178,5 @@ export function usePaperUpload({
     });
   }, [taskId]);
 
-  return { state, start, cancel };
+  return { state, start, cancel, dismiss };
 }

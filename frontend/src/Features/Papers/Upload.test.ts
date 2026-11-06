@@ -37,6 +37,15 @@ describe("paper upload reducer", () => {
     expect(done.done).toBe(true);
   });
 
+  it("clears initial uploading detail once the server status advances to ingesting", () => {
+    const uploading = { ...initialPaperUploadState, running: true, detail: "Uploading 1 PDF(s)" };
+    const ingesting = reducePaperUploadEvent(uploading, {
+      type: "status",
+      data: { step: "ingesting", detail: "Processing 1 PDF(s)", taskId: "upload-1" },
+    });
+    expect(ingesting.detail).toBeNull();
+  });
+
   it("keeps one line per file, named by the file until the paper has a title", () => {
     const events = [
       { workId: "w1", paperTitle: "a.pdf", code: "pdf_ocr", status: "start" },

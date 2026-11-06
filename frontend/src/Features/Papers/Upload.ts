@@ -53,6 +53,7 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
       running: true,
       done: false,
       error: null,
+      detail: data.step === "ingesting" ? null : state.detail,
     };
   }
   if (envelope.type === "progress") {
