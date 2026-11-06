@@ -48,27 +48,10 @@ export function countFigures(texts: string[]): number {
   return texts.reduce((sum, text) => sum + extractFigures(text).length, 0);
 }
 
-/** Mindmap lines carry one node each; the shape markers around a label are not part of it. */
-function mindmapLabels(code: string): string[] {
-  return code
-    .split("\n")
-    .slice(1)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("%%"))
-    .map((line) =>
-      line
-        .replace(/^[A-Za-z_][\w-]*(?=[\[({])/u, "")
-        .replace(/^[\[({)]+|[\])}(]+$/gu, "")
-        .replace(/^"|"$/gu, "")
-        .trim(),
-    );
-}
-
 function labelsOf(code: string, keyword: string): string[] {
   if (keyword === "flowchart" || keyword === "graph") {
     return [...code.matchAll(/[\[({]+"?([^\]"})]+)"?[\])}]+/gu)].map((m) => m[1]?.trim() ?? "");
   }
-  if (keyword === "mindmap") return mindmapLabels(code);
   if (keyword === "timeline") {
     return code
       .split("\n")
@@ -105,6 +88,7 @@ const QUADRANT_LABEL_CHARS = 10;
  * from the frame and their labels stay short; the caption explains.
  */
 function quadrantPointIssue(code: string): string | null {
+  const seenBaseLabels = new Map<string, string>();
   for (const match of code.matchAll(QUADRANT_POINT)) {
     const label = match[1]?.trim() ?? "";
     const x = Number(match[2]);
@@ -114,6 +98,17 @@ function quadrantPointIssue(code: string): string | null {
     }
     if (x < QUADRANT_MARGIN || x > 1 - QUADRANT_MARGIN || y < QUADRANT_MARGIN || y > 1 - QUADRANT_MARGIN) {
       return `the quadrant point "${label}" at [${match[2]}, ${match[3]}] sits closer than ${QUADRANT_MARGIN} to the frame, where its label overlaps the axis; keep both coordinates between ${QUADRANT_MARGIN} and ${1 - QUADRANT_MARGIN}`;
+    }
+    const base = label
+      .normalize("NFKC")
+      .replace(/[\s\d()（）-]+$/u, "")
+      .toLowerCase();
+    if (base.length >= 2) {
+      const prior = seenBaseLabels.get(base);
+      if (prior != null && prior !== label) {
+        return `quadrant point "${label}" clones existing label "${prior}"; do not duplicate points by appending numbers or symbols, place each distinct entity once`;
+      }
+      seenBaseLabels.set(base, label);
     }
   }
   return null;
@@ -248,4 +243,106 @@ export function formatFigureSources(sections: Array<{ title: string; text: strin
     }
   }
   return lines.join("\n");
+}
+
+/**
+ * Strips fenced code blocks (```...```) from markdown text to avoid false positives in table detection.
+ */
+function stripCodeFences(text: string): string {
+  return text.replace(/```[\s\S]*?```/gu, "");
+}
+
+/**
+ * Checks if markdown text contains at least one standard GitHub Flavored Markdown table
+ * (header row, separator row |---|:---:|, and at least one data row).
+ */
+export function hasMarkdownTable(text: string): boolean {
+  const clean = stripCodeFences(text);
+  const tableRegex = /^[ \t]*\|[^\n]+\|\s*\n[ \t]*\|[\s:|-]+\|\s*\n(?:[ \t]*\|[^\n]+\|\s*(?:\n|$))+/mu;
+  return tableRegex.test(clean);
+}
+
+/**
+ * Checks if prose sentences contain literal table references like "表 1", "表 2", "Table 1".
+ * Tables are renumbered across the entire report at assembly, so prose must refer to them
+ * relatively (e.g. "下表" or "the table below") or by the dimensions compared.
+ */
+export function inlineTableNumberIssue(text: string): string | null {
+  const clean = stripCodeFences(text);
+  const lines = clean.split("\n");
+  const captionOrTableRegex = /^\s*(?:[*_]{2})?(?:表|Table)\s*\d*[.．:：\s]/iu;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("|") && trimmed.endsWith("|")) continue;
+    if (captionOrTableRegex.test(trimmed)) continue;
+    // Match literal table references like "表 1", "表1", "Table 1", "Table 2" while avoiding "Table of"
+    const match = /(?:表\s*\d+|Table\s+\d+)/u.exec(trimmed);
+    if (match != null) {
+      return `the text mentions "${match[0]}" by its literal number; refer to a table without a literal number (for example '下表' or 'the table below'), because tables are renumbered at assembly`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Verifies whether any tables were inadvertently dropped during revision.
+ */
+export function tablesDroppedByRevision(
+  originals: Array<{ title: string; text: string }>,
+  revisedText: string,
+  removalRequested: Set<string>,
+): string[] {
+  const dropped: string[] = [];
+  const revisedHasTable = hasMarkdownTable(revisedText);
+  for (const original of originals) {
+    if (removalRequested.has(comparableFigureTitle(original.title))) continue;
+    if (hasMarkdownTable(original.text) && !revisedHasTable) {
+      dropped.push(original.title);
+    }
+  }
+  return dropped;
+}
+
+/**
+ * Sections whose required review issues speak about a table; a revision may drop or adjust their table.
+ */
+export function sectionsWithTableIssues(
+  issues: Array<{ section: string; affectedSections?: string[]; problem: string; suggestedAction: string }>,
+): Set<string> {
+  const titles = new Set<string>();
+  for (const issue of issues) {
+    if (!/表|table/iu.test(`${issue.problem} ${issue.suggestedAction}`)) continue;
+    for (const title of [issue.section, ...(issue.affectedSections ?? [])]) titles.add(comparableFigureTitle(title));
+  }
+  return titles;
+}
+
+const TABLE_CAPTION_REGEX = /^\s*([*_]{2})?(表|Table)\s*\d*\s*[.．:：]\s*(.+?)([*_]{2})?\s*$/u;
+
+/**
+ * Renumbers Markdown table captions across the report as **表 1. 标题** / **Table 1. Title**.
+ * Scans for Markdown tables and checks the line immediately above (or below) each table.
+ */
+export function renumberTableCaptions(text: string): string {
+  const parts = text.split(/(```[\s\S]*?```)/gu);
+  let ordinal = 0;
+  for (let p = 0; p < parts.length; p++) {
+    if (p % 2 === 1) continue;
+    const part = parts[p];
+    if (part == null) continue;
+    const lines = part.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line == null) continue;
+      const match = TABLE_CAPTION_REGEX.exec(line);
+      if (match != null) {
+        ordinal += 1;
+        const prefix = match[2] === "Table" ? "Table" : "表";
+        const title = (match[3] ?? "").trim();
+        lines[i] = `**${prefix} ${ordinal}. ${title}**`;
+      }
+    }
+    parts[p] = lines.join("\n");
+  }
+  return parts.join("");
 }

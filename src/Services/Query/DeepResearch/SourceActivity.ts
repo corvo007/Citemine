@@ -165,7 +165,9 @@ export function formatSourceActivity(
   evidenceRegistry: Map<string, DrEvidenceItem>,
   citedText: string,
   paperSearches: PaperSearchEntry[] = [],
+  options?: { audience?: "audit" | "reader" },
 ): string {
+  const audience = options?.audience ?? "audit";
   const requestedSources = requestedActivitySources(detectRequestedDomainEvidence(question));
   const cited = new Map<ActivitySource, Set<string>>();
   for (const canonicalId of extractCanonicalCitationIds(citedText)) {
@@ -176,10 +178,26 @@ export function formatSourceActivity(
   }
   const bySource = new Map(activity.map((entry) => [entry.source, entry]));
   const sources = [...new Set<ActivitySource>([...requestedSources, ...bySource.keys(), ...cited.keys()])];
-  const paperLines = paperSearches.map((entry) => {
-    const failure = entry.lastError != null ? `; last error: ${entry.lastError}` : "";
-    return `- ${PAPER_PROVIDER_NAMES[entry.provider] ?? entry.provider} [literature search]: ${plural(entry.searches, "search")} (${entry.emptySearches} empty, ${entry.failedSearches} failed)${failure}`;
-  });
+  let paperLines: string[];
+  if (audience === "reader") {
+    const hitProviders = paperSearches
+      .filter((e) => e.searches - e.emptySearches - e.failedSearches > 0)
+      .map((e) => PAPER_PROVIDER_NAMES[e.provider] ?? e.provider);
+    if (hitProviders.length > 0) {
+      paperLines = [`- Academic literature databases searched with results: ${hitProviders.join(", ")}`];
+    } else if (paperSearches.length > 0) {
+      paperLines = [
+        `- Academic literature databases: all searched providers failed (${paperSearches.map((e) => `${PAPER_PROVIDER_NAMES[e.provider] ?? e.provider}: ${e.lastError ?? "failed"}`).join(", ")})`,
+      ];
+    } else {
+      paperLines = [];
+    }
+  } else {
+    paperLines = paperSearches.map((entry) => {
+      const failure = entry.lastError != null ? `; last error: ${entry.lastError}` : "";
+      return `- ${PAPER_PROVIDER_NAMES[entry.provider] ?? entry.provider} [literature search]: ${plural(entry.searches, "search")} (${entry.emptySearches} empty, ${entry.failedSearches} failed)${failure}`;
+    });
+  }
   // A literature-only run lists its paper searches only, not a line saying no database was used.
   if (sources.length === 0) return paperLines.join("\n");
 

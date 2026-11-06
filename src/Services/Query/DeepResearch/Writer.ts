@@ -60,17 +60,23 @@ import {
   extractFigures,
   figuresDroppedByRevision,
   formatFigureSources,
+  hasMarkdownTable,
+  inlineTableNumberIssue,
   MAX_FIGURES_PER_REPORT,
   MAX_FIGURES_PER_SECTION,
   plannedFigureNumber,
   renumberFigureCaptions,
+  renumberTableCaptions,
   sectionsWithFigureIssues,
+  sectionsWithTableIssues,
+  tablesDroppedByRevision,
   validateFigures,
 } from "./Figures";
 import {
   collectReviewIssues,
   deferredIssues,
   DISPOSITIONS_ITEM_ID,
+  formatAntithesisCounts,
   formatPunctuationCounts,
   formatRegeneratedSectionIssues,
   formatRepeatedEndings,
@@ -118,12 +124,14 @@ export interface WriterResumeState {
 
 type WrittenSection = WriterDraftSection;
 
-function formatSectionRoleMap(sections: WrittenSection[]): string {
+function formatSectionRoleMap(sections: WrittenSection[], outlineSections?: OutlineSection[]): string {
   return sections
     .map((section, index) => {
       const role = section.role ?? (index === sections.length - 1 ? "discussion" : "analysis");
       const terminal = role === "discussion" ? " (terminal synthesis)" : "";
-      return `${index + 1}. ${section.title} — role=${role}${terminal}`;
+      const plannedTable =
+        outlineSections?.[index]?.table != null ? ` | planned table: ${outlineSections[index]!.table}` : "";
+      return `${index + 1}. ${section.title} — role=${role}${terminal}${plannedTable}`;
     })
     .join("\n");
 }
@@ -354,7 +362,7 @@ export async function runWriter(
       writtenSections,
       activeHandoff,
       evidenceRegistry,
-      formatRunSourceActivity(question, ctx, writtenSections.map((s) => s.text).join("\n")),
+      formatRunSourceActivity(question, ctx, writtenSections.map((s) => s.text).join("\n"), { audience: "reader" }),
       config,
       signal,
     );
@@ -389,7 +397,7 @@ export async function runWriter(
       activeHandoff,
       sectionHandoffNotes,
       evidenceRegistry,
-      formatRunSourceActivity(question, ctx, writtenSections.map((s) => s.text).join("\n")),
+      formatRunSourceActivity(question, ctx, writtenSections.map((s) => s.text).join("\n"), { audience: "reader" }),
       config,
       signal,
     ));
@@ -417,6 +425,7 @@ export async function runWriter(
       drConfig,
       domainSources,
       signal,
+      outline.sections,
     );
     progress.reviewFeedback = reviewFeedback;
     saveCheckpoint();
@@ -591,7 +600,7 @@ export async function runWriter(
       activeHandoff,
       sectionHandoffNotes,
       evidenceRegistry,
-      formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
+      formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n"), { audience: "reader" }),
       config,
       signal,
       formatRegeneratedSectionIssues(reviewFeedback.issues, "availability"),
@@ -612,7 +621,7 @@ export async function runWriter(
       revisedSections,
       activeHandoff,
       evidenceRegistry,
-      formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n")),
+      formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n"), { audience: "reader" }),
       config,
       signal,
       formatRegeneratedSectionIssues(reviewFeedback.issues, "abstract"),
@@ -888,13 +897,19 @@ function mandatoryDisclosureSections(
 }
 
 /** Code-recorded source activity, so process claims never rest on a model's memory of earlier steps. */
-function formatRunSourceActivity(question: string, ctx: ToolContext, citedText: string): string {
+function formatRunSourceActivity(
+  question: string,
+  ctx: ToolContext,
+  citedText: string,
+  options?: { audience?: "audit" | "reader" },
+): string {
   return formatSourceActivity(
     question,
     ctx.domainEvidenceStore.activity.list(),
     ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>(),
     citedText,
     ctx.domainEvidenceStore.activity.listPaperSearches(),
+    options,
   );
 }
 
@@ -1166,7 +1181,12 @@ async function writeSectionWithAgentLoop(
   readerHandoff: string;
   evidenceCoverage: SectionEvidenceCoverage;
 }> {
-  const outlineSummary = outline.sections.map((s, i) => `${i + 1}. ${s.title} — ${s.direction}`).join("\n");
+  const outlineSummary = outline.sections
+    .map(
+      (s, i) =>
+        `${i + 1}. ${s.title}: ${s.direction}${s.table != null ? ` [Table: ${s.table}]` : ""}${s.figure != null ? ` [Figure: ${s.figure.type}]` : ""}`,
+    )
+    .join("\n");
 
   const previousSectionText =
     previousSections.length > 0
@@ -1273,6 +1293,9 @@ async function writeSectionWithAgentLoop(
     `Argument direction: ${currentSection.direction}`,
     `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
     `Citation breadth: each search page lists distinct papers. When more than one of them supports a claim you make, cite all of them at that claim. The reviewer receives the list of papers you were shown but did not cite.`,
+    currentSection.table != null
+      ? `Table: this section carries a planned Markdown table (${currentSection.table}). Place a standalone bold caption line (**表 N. ...** or **Table N. ...**) immediately above the table, put multi-item parameters and secondary numbers inside the table, and never write literal table numbers (表 1 / Table 1) in prose sentences.`
+      : `Table: none is pre-assigned, though you may include a Markdown table (with a standalone bold caption line above it and no literal table number in prose) if 3+ sources compare directly on shared dimensions.`,
     plannedFigure != null
       ? `Figure: this section carries Figure ${plannedFigureNumber(outline.sections, currentSection)} of the report, a ${plannedFigure.type} that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid ${plannedFigure.type} block at the point where the argument reaches that structure, followed by its caption paragraph (图 N. / Figure N.) that cites the sources of every fact in the diagram. The prose states the claim and does not re-describe what the figure shows.`
       : figureBudgetLeft > 0
@@ -1333,6 +1356,11 @@ async function writeSectionWithAgentLoop(
     preSummaryValidator: async (text) => {
       const prose = validateWriterSectionProse(text, currentSection.title);
       if (prose.issue != null || prose.text == null) return prose.issue;
+      if (currentSection.table != null && !hasMarkdownTable(prose.text)) {
+        return `the outline assigns this section a Markdown table (${currentSection.table}). Build the table with a standalone bold caption line above it (**表 N. ...** or **Table N. ...**) and move secondary numbers into it`;
+      }
+      const tableIssue = inlineTableNumberIssue(prose.text);
+      if (tableIssue != null) return tableIssue;
       const drawn = extractFigures(prose.text);
       if (plannedFigure != null && drawn.length === 0) {
         return `the outline assigns this section a ${plannedFigure.type} figure that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid block with a cited caption paragraph`;
@@ -1640,6 +1668,12 @@ async function generateAbstract(
   throw new WriterCitationInvariantError(rejectionReason || "Abstract did not satisfy the atomic completion contract");
 }
 
+function stripInternalCandidateIds(text: string): string {
+  return text
+    .replace(/\s*\(\s*(?:online|work|cand)-[A-Za-z0-9_-]+\s*\)/gu, "")
+    .replace(/\b(?:online|work|cand)-[A-Za-z0-9_-]+\b/gu, "");
+}
+
 /**
  * The report's data and evidence availability section, written after revision from the code-recorded
  * source activity, the unresolved source gaps and the section writers' notes. If the model never
@@ -1663,8 +1697,10 @@ async function generateAvailabilitySection(
     tags,
     evidenceRegistry,
   );
-  const notes = convertCanonicalCitationsToRevisionTags(sectionNotes.join("\n\n"), tags, evidenceRegistry);
-  const unresolved = formatUnresolvedSourceClaims(handoff);
+  const notes = stripInternalCandidateIds(
+    convertCanonicalCitationsToRevisionTags(sectionNotes.join("\n\n"), tags, evidenceRegistry),
+  );
+  const unresolved = stripInternalCandidateIds(formatUnresolvedSourceClaims(handoff));
   let rejectionReason = "";
   for (let attempt = 0; attempt < 3; attempt++) {
     const prompt = buildAvailabilityUserPrompt(
@@ -1686,6 +1722,10 @@ async function generateAvailabilitySection(
     const text = marker == null ? null : generated.slice(0, marker.index).trim();
     if (text == null || !sectionHasSingleExpectedH2(text, heading)) {
       rejectionReason = `The previous output was rejected: it must start with the line "## ${heading}", contain no other H2 heading, and end with ${AVAILABILITY_END} on its own line.`;
+      continue;
+    }
+    if (/(?:^|[^\w-])(?:online|work|cand)-[A-Za-z0-9_-]+/u.test(text)) {
+      rejectionReason = `The previous output was rejected: it contained internal candidate identifiers (online-..., work-..., or cand-...). Refer to sources by their authors, title, DOI, or database record ID.`;
       continue;
     }
     try {
@@ -1861,6 +1901,16 @@ function runHardChecks(
     );
   }
 
+  // Internal candidate/work identifiers must not leak into published prose
+  const leakedIds = allText.match(/(?:^|[^\w-])(?:online|work|cand)-[A-Za-z0-9_-]+/gu);
+  if (leakedIds != null && leakedIds.length > 0) {
+    const unique = [...new Set(leakedIds.map((s) => s.trim()))];
+    stopFlags.push(`internal_ids_leaked: ${unique.length}`);
+    issues.push(
+      `Internal candidate identifiers leaked into prose: ${unique.slice(0, 5).join(", ")}. Refer to sources by their authors, title, DOI, or database record ID.`,
+    );
+  }
+
   // Candidate-use percentage is intentionally not a hard check. Reviewer/revision verification
   // searches share this registry, and source-role fit outranks citing an arbitrary fraction of
   // retrieved candidates. Bibliographic diversity is evaluated semantically by the reviewer.
@@ -1886,10 +1936,12 @@ async function runReviewer(
   drConfig: DeepResearchConfig,
   domainSources: boolean,
   signal?: AbortSignal,
+  outlineSections?: OutlineSection[],
 ): Promise<WriterReviewFeedback> {
   const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text), availability.text].join("\n\n");
   const repeatedEndings = formatRepeatedEndings(sections);
   const punctuationCounts = formatPunctuationCounts([{ title: "Abstract", text: abstract }, ...sections, availability]);
+  const antithesisCounts = formatAntithesisCounts(sections);
   const uncitedEvidence = formatUncitedEvidence(sections);
   const figureSources = formatFigureSources(sections);
 
@@ -1950,8 +2002,16 @@ async function runReviewer(
           ``,
         ]
       : []),
+    ...(antithesisCounts.length > 0
+      ? [
+          `# Repetitive Binary Epigrams Found by Code`,
+          antithesisCounts,
+          `At most one "not X, but Y" / "不是…而是…" contrast per section is acceptable for a genuine misconception. File one required minor issue (validationMode direct, maxEditScope paragraph) that quotes these sentences and asks each to express the relationship in direct causal prose.`,
+          ``,
+        ]
+      : []),
     `# Section Role Map`,
-    formatSectionRoleMap(sections),
+    formatSectionRoleMap(sections, outlineSections),
     `The final role=discussion section is the report's only terminal synthesis, regardless of its translated or argumentative title.`,
     ``,
     `# Full Report to Review (${sections.length} sections)`,
@@ -2314,6 +2374,12 @@ async function runTargetedRevision(
     preSummaryValidator: async (text) => {
       const revision = validateRevisionProse(text, expectedTitles, requireChanges());
       if (revision.issue != null || revision.text == null || revision.noRevisions) return revision.issue;
+      const droppedTables = tablesDroppedByRevision(sections, revision.text, sectionsWithTableIssues(requiredIssues));
+      if (droppedTables.length > 0) {
+        return `the revised section "${droppedTables[0]}" lost the Markdown table the original carried and no review issue asked for that; keep the table and its caption, edit the prose around it`;
+      }
+      const tableIssue = inlineTableNumberIssue(revision.text);
+      if (tableIssue != null) return tableIssue;
       const dropped = figuresDroppedByRevision(sections, revision.text, sectionsWithFigureIssues(requiredIssues));
       if (dropped.length > 0) {
         return `the revised section "${dropped[0]}" lost the figure the original carried and no review issue asked for that; keep the figure and its caption, edit the prose around it`;
@@ -2742,7 +2808,7 @@ export function assembleReport(
     return domainReference(evidence, ref.num);
   });
 
-  return { text: renumberFigureCaptions(parts.join("\n\n")), references: assembledRefs };
+  return { text: renumberTableCaptions(renumberFigureCaptions(parts.join("\n\n"))), references: assembledRefs };
 }
 
 // ── Evidence Audit ──────────────────────────────────────────

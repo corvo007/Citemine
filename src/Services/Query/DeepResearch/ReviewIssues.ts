@@ -164,6 +164,7 @@ export function formatPunctuationCounts(sections: Array<{ title: string; text: s
   const lines: string[] = [];
   for (const section of sections) {
     const prose = section.text
+      .replace(/```[\s\S]*?```/gu, "")
       .split("\n")
       .filter((line) => !line.trimStart().startsWith("|") && !line.trimStart().startsWith("#"))
       .join("\n");
@@ -178,6 +179,44 @@ export function formatPunctuationCounts(sections: Array<{ title: string; text: s
       .slice(0, EXAMPLES_PER_SECTION)
       .map((sentence) => `  > ${sentence.trim().slice(0, 160)}`);
     lines.push(`- ${section.title}: ${counts.map((c) => `${c.count} ${c.label}`).join(", ")}`, ...examples);
+  }
+  return lines.join("\n");
+}
+
+const ANTITHESIS_PATTERNS = [
+  /不是[^。！？\n]{1,40}而是/u,
+  /不在[^。！？\n]{1,40}而在/u,
+  /变的是[^。！？\n]{1,30}不是/u,
+  /改变了[^。！？\n]{1,30}(?:却|而)?(?:没有|未)改变/u,
+  /\bnot\s+[^.!?\n,;]{2,50},\s*but\s+/iu,
+  /\blies\s+in\s+[^.!?\n]{2,40}\s+rather\s+than\b/iu,
+];
+
+/**
+ * Counts repetitive binary antithesis / epigram formulas per section.
+ * At most 1 per section is acceptable; >= 2 triggers a reviewer prompt note with examples.
+ */
+export function formatAntithesisCounts(sections: Array<{ title: string; text: string }>): string {
+  const lines: string[] = [];
+  for (const section of sections) {
+    const prose = section.text
+      .replace(/```[\s\S]*?```/gu, "")
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("|") && !line.trimStart().startsWith("#"))
+      .join("\n");
+    const sentences = prose.split(/(?<=[。！？.!?])\s*/u);
+    const matchedSentences: string[] = [];
+    for (const sentence of sentences) {
+      if (ANTITHESIS_PATTERNS.some((p) => p.test(sentence))) {
+        matchedSentences.push(sentence.trim());
+      }
+    }
+    if (matchedSentences.length >= 2) {
+      lines.push(
+        `- ${section.title}: ${matchedSentences.length} binary epigrams ("not X, but Y" / "不是…而是…")`,
+        ...matchedSentences.slice(0, EXAMPLES_PER_SECTION).map((s) => `  > ${s.slice(0, 160)}`),
+      );
+    }
   }
   return lines.join("\n");
 }

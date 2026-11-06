@@ -464,9 +464,10 @@ export const evaluatorTodoOutputSchema = z.object({
 
 // ── Writer Outline Schema ──────────────────────────────────
 
-/** Diagram types the outline may assign to a section: flow, time order, two variables, taxonomy. */
-export const FIGURE_PLAN_TYPES = ["flowchart", "timeline", "quadrantChart", "mindmap"] as const;
+/** Diagram types the outline may assign to a section: flow, time order, two variables. */
+export const FIGURE_PLAN_TYPES = ["flowchart", "timeline", "quadrantChart"] as const;
 export const MAX_FIGURES_PER_REPORT = 3;
+export const MAX_TABLES_PER_REPORT = 5;
 
 export const outlineFigureSchema = z.object({
   type: z.enum(FIGURE_PLAN_TYPES),
@@ -483,6 +484,8 @@ export const outlineSectionSchema = z.object({
    * The one terminal synthesis uses discussion.
    */
   role: z.enum(["introduction", "foundation", "analysis", "application", "discussion"]),
+  /** Optional one-sentence description of the landscape or comparison table this section builds. */
+  table: z.string().trim().min(1).optional(),
   /** Planned at outline time, where the report's structure is decided; the section writer draws it. */
   figure: outlineFigureSchema.optional(),
 });
@@ -499,6 +502,14 @@ export const writerOutlineSchema = z
         code: "custom",
         path: ["sections"],
         message: `At most ${MAX_FIGURES_PER_REPORT} sections may carry a figure; ${planned} were planned`,
+      });
+    }
+    const plannedTables = outline.sections.filter((section) => section.table != null).length;
+    if (plannedTables > MAX_TABLES_PER_REPORT) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections"],
+        message: `At most ${MAX_TABLES_PER_REPORT} sections may carry a planned table; ${plannedTables} were planned`,
       });
     }
     const last = outline.sections.length - 1;
@@ -525,6 +536,29 @@ export const writerOutlineSchema = z
   });
 export type WriterOutline = z.infer<typeof writerOutlineSchema>;
 export type OutlineSection = z.infer<typeof outlineSectionSchema>;
+
+/** Legacy-tolerant figure schema for historical checkpoints that may contain deprecated diagram types. */
+const checkpointFigureSchema = z
+  .object({
+    type: z.enum([...FIGURE_PLAN_TYPES, "mindmap"] as const),
+    shows: z.string().min(1),
+  })
+  .transform((fig): z.infer<typeof outlineFigureSchema> | undefined => {
+    if (fig.type === "mindmap") return undefined;
+    return fig as z.infer<typeof outlineFigureSchema>;
+  });
+
+const checkpointSectionSchema = z.object({
+  title: z.string(),
+  direction: z.string(),
+  role: z.enum(["introduction", "foundation", "analysis", "application", "discussion"]),
+  table: z.string().trim().min(1).optional(),
+  figure: checkpointFigureSchema.optional(),
+});
+
+export const checkpointOutlineSchema = z.object({
+  sections: z.array(checkpointSectionSchema).min(4).max(12),
+});
 
 // ── Writer Handoff (Evaluator → Writer) ────────────────────
 // Principle: structured for code control flow, free-text for LLM-to-LLM communication.
@@ -856,7 +890,7 @@ export const drCheckpointSchema = z.discriminatedUnion("stage", [
       stage: z.literal("writing"),
       ...checkpointBase,
       evaluation: evaluationResultSchema,
-      outline: writerOutlineSchema,
+      outline: checkpointOutlineSchema,
       sections: z.array(writerDraftSectionSchema),
       paperEvidence: z.array(retrieveResultSchema),
       progress: writerProgressCheckpointSchema.optional(),

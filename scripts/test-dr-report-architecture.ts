@@ -18,7 +18,13 @@ import {
   figuresDroppedByRevision,
   sectionsWithFigureIssues,
   renumberFigureCaptions,
+  hasMarkdownTable,
+  inlineTableNumberIssue,
+  renumberTableCaptions,
+  tablesDroppedByRevision,
+  sectionsWithTableIssues,
 } from "@/Services/Query/DeepResearch/Figures";
+import { collapseRepeatedPaste } from "@/Lib/InputNormalize";
 import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/ApiError";
 import {
@@ -67,6 +73,7 @@ import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools
 import {
   collectReviewIssues,
   deferredIssues,
+  formatAntithesisCounts,
   formatPunctuationCounts,
   formatRegeneratedSectionIssues,
   formatRepeatedEndings,
@@ -945,10 +952,9 @@ const mindmapSection = [
   "图 2. 硼载体的三条路线 [E4]。",
 ].join("\n");
 check(
-  "mindmap taxonomies and the graph alias are accepted, with labels read without their shape markers",
-  figureRuleIssue(extractFigures(mindmapSection)) == null &&
-    figureRuleIssue(extractFigures(figureSection.replace("timeline\n  title 硼载体代际\n  1950s : 硼酸\n  2020 : borofalan 获批", "graph LR\n  A[硼酸] --> B[BPA]"))) == null &&
-    figureRuleIssue(extractFigures(mindmapSection.replace("工程化平台[靶向与纳米]", "工程化平台[这是一个远远超过二十四个字符长度上限的标签文本用于测试]")))?.includes("longer than") === true,
+  "mindmap is rejected in favour of landscape tables, while graph alias is accepted",
+  figureRuleIssue(extractFigures(mindmapSection))?.includes("not allowed") === true &&
+    figureRuleIssue(extractFigures(figureSection.replace("timeline\n  title 硼载体代际\n  1950s : 硼酸\n  2020 : borofalan 获批", "graph LR\n  A[硼酸] --> B[BPA]"))) == null,
 );
 const plannedOutline = writerOutlineSchema.safeParse({
   sections: validSections.map((section, index) =>
@@ -956,8 +962,107 @@ const plannedOutline = writerOutlineSchema.safeParse({
   ),
 });
 const overPlanned = writerOutlineSchema.safeParse({
-  sections: validSections.map((section) => ({ ...section, figure: { type: "mindmap", shows: "x" } })),
+  sections: validSections.map((section) => ({ ...section, figure: { type: "flowchart", shows: "x" } })),
 });
+const outlineWithTable = writerOutlineSchema.safeParse({
+  sections: validSections.map((section, index) =>
+    index === 1 ? { ...section, table: "Comparison of 3 generations of boron carriers" } : section,
+  ),
+});
+check(
+  "outline accepts planned tables up to report limit and validates table property",
+  outlineWithTable.success === true &&
+    outlineWithTable.data?.sections[1]?.table === "Comparison of 3 generations of boron carriers",
+);
+
+const historicalCheckpointWithMindmap = drCheckpointSchema.safeParse({
+  stage: "writing",
+  libraryId: "lib-test",
+  round: 1,
+  tasks: [{ subQuestion: "Q1", searchQueries: ["q"] }],
+  evaluationDimensions: [{ subQuestion: "Q1", searchQueries: ["q"] }],
+  statuses: [],
+  unresolvedClaims: [],
+  domainEvidence: [],
+  sourceActivity: [],
+  paperSearches: [],
+  ledger: [],
+  evaluation: {
+    sufficient: true,
+    coverage: {},
+    gaps: [],
+    conflicts: [],
+    overallAssessment: "ok",
+  },
+  outline: {
+    sections: validSections.map((section, index) =>
+      index === 1 ? { ...section, figure: { type: "mindmap", shows: "legacy taxonomy" } } : section,
+    ),
+  },
+  sections: [],
+  paperEvidence: [],
+});
+check(
+  "drCheckpointSchema backward-compatible parsing drops legacy mindmap without throwing",
+  historicalCheckpointWithMindmap.success === true &&
+    historicalCheckpointWithMindmap.data?.stage === "writing" &&
+    historicalCheckpointWithMindmap.data.outline.sections[1]?.figure === undefined,
+);
+
+const sampleMarkdownTable = [
+  "| Platform | Target | Stage |",
+  "|:---|:---|:---|",
+  "| LNP-mRNA | Liver | Clinical |",
+].join("\n");
+check(
+  "hasMarkdownTable detects valid GFM table structure and ignores code blocks",
+  hasMarkdownTable(sampleMarkdownTable) === true &&
+    hasMarkdownTable("```\n| a | b |\n|---|---|\n| 1 | 2 |\n```") === false,
+);
+
+check(
+  "inlineTableNumberIssue catches literal table mentions in prose while allowing captions and relative references",
+  inlineTableNumberIssue("如表 1 所示，该平台具有优势") != null &&
+    inlineTableNumberIssue("As shown in Table 2, efficacy varies") != null &&
+    inlineTableNumberIssue("**表 1. 简要说明**\n如下表所示，各代际差异明显") == null,
+);
+
+const reportWithTables = [
+  "**表. 第一张表**",
+  sampleMarkdownTable,
+  "",
+  "**表. 第二张表**",
+  sampleMarkdownTable,
+].join("\n");
+check(
+  "renumberTableCaptions renumbers tables in sequence across the report",
+  renumberTableCaptions(reportWithTables).includes("**表 1. 第一张表**") &&
+    renumberTableCaptions(reportWithTables).includes("**表 2. 第二张表**"),
+);
+
+const sectionWithQuotedCode = {
+  title: "Section 1",
+  text: '## 1. 标题\n\n正常中文句子不含英文双引号。\n\n```mermaid\nflowchart LR\n  A["Node with quotes"] --> B["Another node"]\n```\n',
+};
+check(
+  "formatPunctuationCounts strips code blocks before counting straight quotes",
+  formatPunctuationCounts([sectionWithQuotedCode]) === "",
+);
+
+const sectionWithAntithesis = {
+  title: "Section 1",
+  text: "## 1. 标题\n\n这门技术不是基于物理穿透，而是依赖化学亲和力。当前瓶颈不在递送效率，而在内体逃逸。因此变的是配体设计，不是母核结构。\n",
+};
+check(
+  "formatAntithesisCounts catches sections with >=2 repetitive binary formulas",
+  formatAntithesisCounts([sectionWithAntithesis]).includes('3 binary epigrams ("not X, but Y" / "不是…而是…")'),
+);
+
+const pasted40Times = "自噬在肿瘤微环境中到底扮演什么角色？".repeat(40);
+check(
+  "collapseRepeatedPaste collapses 40x repeated input down to single instance",
+  collapseRepeatedPaste(pasted40Times) === "自噬在肿瘤微环境中到底扮演什么角色？",
+);
 const quadrantSection = [
   "## 2. 代际",
   "",
