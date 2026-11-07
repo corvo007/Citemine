@@ -184,7 +184,7 @@ export function formatPunctuationCounts(sections: Array<{ title: string; text: s
 }
 
 const ANTITHESIS_PATTERNS = [
-  /不是[^。！？\n]{1,40}而是/u,
+  /(?:不是|并非)[^。！？\n]{1,40}(?:而是|才是)/u,
   /不在[^。！？\n]{1,40}而在/u,
   /变的是[^。！？\n]{1,30}不是/u,
   /改变了[^。！？\n]{1,30}(?:却|而)?(?:没有|未)改变/u,
@@ -193,8 +193,20 @@ const ANTITHESIS_PATTERNS = [
 ];
 
 /**
- * Counts repetitive binary antithesis / epigram formulas per section.
- * At most 1 per section is acceptable; >= 2 triggers a reviewer prompt note with examples.
+ * A heading is a label, so any contrast in it reads as a slogan. In prose the bare "而非" and ", not"
+ * forms are often a precise correction, so they count only in headings.
+ */
+const HEADING_ANTITHESIS_PATTERNS = [...ANTITHESIS_PATTERNS, /[，,、][^，。、\n]{0,24}而非/u, /,\s*not\s+/iu];
+
+/**
+ * The Abstract and the section headings are the report's most read lines, so one epigram there is
+ * already the voice a reader meets first. Elsewhere a single contrast may be the right correction.
+ */
+const ABSTRACT_TITLES = new Set(["abstract", "摘要"]);
+
+/**
+ * Counts repetitive binary antithesis / epigram formulas per section, headings included.
+ * At most 1 per body section is acceptable; the Abstract and every heading are flagged from the first.
  */
 export function formatAntithesisCounts(sections: Array<{ title: string; text: string }>): string {
   const lines: string[] = [];
@@ -202,19 +214,30 @@ export function formatAntithesisCounts(sections: Array<{ title: string; text: st
     const prose = section.text
       .replace(/```[\s\S]*?```/gu, "")
       .split("\n")
-      .filter((line) => !line.trimStart().startsWith("|") && !line.trimStart().startsWith("#"))
+      .filter((line) => !line.trimStart().startsWith("|"))
       .join("\n");
-    const sentences = prose.split(/(?<=[。！？.!?])\s*/u);
+    const headings = prose
+      .split("\n")
+      .filter((line) => line.trimStart().startsWith("#"))
+      .filter((line) => HEADING_ANTITHESIS_PATTERNS.some((p) => p.test(line)))
+      .map((line) => line.trim());
+    const sentences = prose
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("#"))
+      .join("\n")
+      .split(/(?<=[。！？.!?])\s*/u);
     const matchedSentences: string[] = [];
     for (const sentence of sentences) {
       if (ANTITHESIS_PATTERNS.some((p) => p.test(sentence))) {
         matchedSentences.push(sentence.trim());
       }
     }
-    if (matchedSentences.length >= 2) {
+    const matched = [...headings, ...matchedSentences];
+    const threshold = headings.length > 0 || ABSTRACT_TITLES.has(section.title.trim().toLowerCase()) ? 1 : 2;
+    if (matched.length >= threshold) {
       lines.push(
-        `- ${section.title}: ${matchedSentences.length} binary epigrams ("not X, but Y" / "不是…而是…")`,
-        ...matchedSentences.slice(0, EXAMPLES_PER_SECTION).map((s) => `  > ${s.slice(0, 160)}`),
+        `- ${section.title}: ${matched.length} binary epigram${matched.length === 1 ? "" : "s"} ("not X, but Y" / "不是…而是…")${headings.length > 0 ? ", including its heading" : ""}`,
+        ...matched.slice(0, EXAMPLES_PER_SECTION).map((s) => `  > ${s.slice(0, 160)}`),
       );
     }
   }

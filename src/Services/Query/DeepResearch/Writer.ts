@@ -1941,7 +1941,7 @@ async function runReviewer(
   const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text), availability.text].join("\n\n");
   const repeatedEndings = formatRepeatedEndings(sections);
   const punctuationCounts = formatPunctuationCounts([{ title: "Abstract", text: abstract }, ...sections, availability]);
-  const antithesisCounts = formatAntithesisCounts(sections);
+  const antithesisCounts = formatAntithesisCounts([{ title: "Abstract", text: abstract }, ...sections]);
   const uncitedEvidence = formatUncitedEvidence(sections);
   const figureSources = formatFigureSources(sections);
 

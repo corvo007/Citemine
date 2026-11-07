@@ -37,14 +37,18 @@ import {
 } from "@/Types/DeepResearch";
 import {
   buildCoordinatorPrompt,
+  buildEvaluatorPrompt,
   buildResearchAgentPrompt,
+  DEFAULT_SUMMARY_PROMPT,
   EVALUATOR_SUMMARY_PROMPT,
 } from "@/Services/Query/DeepResearch/Prompts";
 import {
+  ABSTRACT_SYSTEM_PROMPT,
   buildAbstractUserPrompt,
   buildOutlineUserPrompt,
   buildAvailabilityUserPrompt,
   buildWriterSectionPrompt,
+  OUTLINE_SYSTEM_PROMPT,
   SECTION_HANDOFF_PROMPT,
   SECTION_PROSE_PROMPT,
 } from "@/Services/Query/DeepResearch/WriterPrompts";
@@ -646,13 +650,42 @@ check(
 );
 
 check(
-  "writer, revision and reviewer prompts model no semicolons or em dashes outside their rule definitions and BAD examples",
-  [writerPrompt, buildRevisionPrompt(true), buildReviewerPrompt(true), SECTION_PROSE_PROMPT].every((prompt) =>
+  "every prompt the pipeline sends models no semicolons or em dashes outside its rule definitions and BAD examples",
+  [
+    writerPrompt,
+    buildRevisionPrompt(true),
+    buildReviewerPrompt(true),
+    SECTION_PROSE_PROMPT,
+    buildCoordinatorPrompt(),
+    buildResearchAgentPrompt(20, true),
+    buildEvaluatorPrompt(true),
+    OUTLINE_SYSTEM_PROMPT,
+    buildOutlineUserPrompt("Q", "assessment", ["summary"], "corpus: 10 papers"),
+    ABSTRACT_SYSTEM_PROMPT,
+    buildAbstractUserPrompt("Q", "## 1. Intro\n\nBody [E1]."),
+    DEFAULT_SUMMARY_PROMPT,
+    EVALUATOR_SUMMARY_PROMPT,
+  ].every((prompt) =>
     prompt
       .split("\n")
       .filter((line) => !/BAD|Em-dashes|Semicolons|semicolons \(;\)|em-dashes \(—\)|——|；/u.test(line))
       .every((line) => !line.includes("; ") && !line.includes("—")),
   ),
+);
+check(
+  "the abstract prompt carries the punctuation and binary-epigram rules, because the final abstract is written after the review",
+  buildAbstractUserPrompt("Q", "body").includes("no semicolons and no em-dashes") &&
+    buildAbstractUserPrompt("Q", "body").includes("never open on a binary epigram"),
+);
+check(
+  "the epigram count covers the abstract from the first instance and a heading that carries one",
+  formatAntithesisCounts([
+    { title: "Abstract", text: "核心矛盾不是提高浓度，而是压住血硼。" },
+  ]).includes("Abstract: 1 binary epigram") &&
+    formatAntithesisCounts([
+      { title: "4. 第二代小分子：三种失败模式，而非一条待翻译管线", text: "## 4. 第二代小分子：三种失败模式，而非一条待翻译管线\n\n正文。" },
+    ]).includes("including its heading") &&
+    formatAntithesisCounts([{ title: "1. Intro", text: "## 1. Intro\n\n该段只有一处不是A而是B的对比。" }]) === "",
 );
 const coordinatorPrompt = buildCoordinatorPrompt();
 check(

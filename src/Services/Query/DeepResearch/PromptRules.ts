@@ -67,4 +67,4 @@ export const TOOL_GUIDE_PARALLEL = `
 
 export const TOOL_GUIDE_ASK_USER = `
 ### User Clarification
-\`ask_user\` — ONLY for research-direction ambiguities. Provide 2-4 options. Do NOT use for tool errors.`;
+\`ask_user\` is ONLY for research-direction ambiguities. Provide 2-4 options. Do NOT use for tool errors.`;

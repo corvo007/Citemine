@@ -116,7 +116,7 @@ ${WRITING_STYLE}
 
 ## Example: What Good Academic Synthesis Looks Like
 
-BAD — what to avoid (sequential study descriptions, no synthesis, no analytical voice):
+BAD, what to avoid (sequential study descriptions, no synthesis, no analytical voice):
 "Smith et al. (2020) found that modified mRNA reduced immune activation. Additionally, Jones et al. (2021) showed that purified mRNA increased protein production by 1,000-fold. Furthermore, Lee et al. (2022) demonstrated that combining modification and purification achieved the best results. These findings highlight the importance of mRNA optimization for therapeutic applications."
 
 GOOD, from Pardi et al. (2018), Nature Reviews Drug Discovery, 6000+ citations:
@@ -253,8 +253,8 @@ export function buildOutlineUserPrompt(
     `## Output Format`,
     `JSON object: {"sections":[{"title":"Section Title","direction":"1-2 sentence analytical direction for this section","role":"introduction|foundation|analysis|application|discussion","table":"optional one-sentence description of the landscape or comparison table this section builds","figure":{"type":"flowchart|timeline|quadrantChart","shows":"one sentence: what the figure depicts"}}]}`,
     `These role values describe narrative function only. They are not a taxonomy of research domains, question types, study designs, or source types.`,
-    `"table" is optional (plan 2 to 4 tables for a broad or clinical review, 1 to 2 for a narrow review, at most 5). Assign "table" to sections where structured rows orient the reader faster than prose: combinatorial landscape tables (Class/Platform x Chemistry/Mechanism x Route/Target x Clinical/Experimental Stage) or study/protocol comparison tables (Cohort/Model x Regimen/Condition x Primary Readout & Boundary). Never use a Mermaid figure for a taxonomy list; map taxonomies with a landscape "table".`,
-    `"figure" is optional (at most 1 per section and 1 to 3 per report; omit when a table serves better). Give it only to sections whose argument rests on a visual structure: a decisive chronological shift (timeline), two genuinely independent continuous axes partitioning 5 to 10 items across at least three quadrants (quadrantChart), or a branching multi-barrier cascade / experimental decision tree (flowchart; never plan a flowchart for an unbranched linear A -> B -> C sequence). "shows" names what the diagram depicts in the question's language. Omit "figure" for the Introduction and the Discussion unless the whole review turns on that structure, and for any numeric chart.`,
+    `"table" is optional (plan 2 to 4 tables for a broad or clinical review, 1 to 2 for a narrow review, at most 5). Assign "table" to sections where structured rows orient the reader faster than prose: combinatorial landscape tables (Class/Platform x Chemistry/Mechanism x Route/Target x Clinical/Experimental Stage) or study/protocol comparison tables (Cohort/Model x Regimen/Condition x Primary Readout & Boundary). Never use a Mermaid figure for a taxonomy list. Map taxonomies with a landscape "table".`,
+    `"figure" is optional, at most 1 per section and 1 to 3 per report, and omitted when a table serves better. Give it only to sections whose argument rests on a visual structure: a decisive chronological shift (timeline), two genuinely independent continuous axes partitioning 5 to 10 items across at least three quadrants (quadrantChart), or a branching multi-barrier cascade / experimental decision tree (flowchart, never planned for an unbranched linear A -> B -> C sequence). "shows" names what the diagram depicts in the question's language. Omit "figure" for the Introduction and the Discussion unless the whole review turns on that structure, and for any numeric chart.`,
     `The internal role "application" means an OPTIONAL implications/frontiers section. Its possible meanings include, but are not limited to, experimental, methodological, theoretical, engineering, policy, clinical, or other decision implications. Infer the right meaning from the question and evidence. Omit it when the evidence does not support a distinct implications argument. Never create a clinical-application section for a non-clinical question merely to fill the role.`,
     ``,
     `## Structure: Evidence-dependent funnel`,
@@ -350,6 +350,7 @@ export function buildAbstractUserPrompt(
     ``,
     `Rules:`,
     `- Do NOT start with a generic opener ("In recent years...", "X has attracted growing attention...")`,
+    `- Write calm, direct prose with no semicolons and no em-dashes, in full-width form either. State what the evidence shows in plain causal sentences, and never open on a binary epigram such as "not X, but Y" or "不是…而是…", which is the most copied line in the report`,
     `- The body supplied below uses short [E#] citation tags. Copy only tags that actually appear there. Never invent a tag. Keep every tag atomic: write [E41][E43], never [E41,E43] or another grouped form`,
     `- Every precise number, effect estimate, confidence interval, named study result, and non-consensus factual claim must carry its supporting [E#] tag in the same sentence. Preserve source roles: an original experiment owns its result, a primary trial paper owns its published outcomes, and registry-posted results remain distinct from primary-paper results`,
     `- If a blocking source gap affects a headline number, causal conclusion, or recommendation, qualify that conclusion in one clause, as a fact about the evidence`,
