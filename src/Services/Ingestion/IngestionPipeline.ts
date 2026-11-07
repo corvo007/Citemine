@@ -67,8 +67,6 @@ export interface PipelineConfig {
   signal?: AbortSignal;
   /** Separate download concurrency (default: same as OCR concurrency) */
   downloadConcurrency?: number;
-  /** Max successful ingestions before stopping (for online search quota) */
-  targetIngested?: number;
   /** Callback when a paper is successfully ingested */
   onIngested?: (workId: string) => void;
   /** Callback for metadata fallback collection (papers that failed download/ingest) */
@@ -105,7 +103,6 @@ export async function runIngestionPipeline(
   const embedDone = runEmbedFlusher(embedQueue, embedBatchSize);
 
   let lastProgressTime = Date.now();
-  let ingestedCount = 0;
   const stopped = () => config.signal?.aborted === true; // read afresh: a stop lands while items await
   const downloadedFiles: { workId: string; path: string; contentHash?: string }[] = [];
   const arrived: PipelineItem[] = []; // results[i] is arrived[i]'s
@@ -125,24 +122,7 @@ export async function runIngestionPipeline(
     items,
     async (item, index): Promise<PipelineResult> => {
       arrived[index] = item;
-      // Quota check: skip remaining items once target reached
-      if (config?.targetIngested != null && ingestedCount >= config.targetIngested) {
-        config.tracer?.event("quota_reached", {
-          pid: PID.INGESTION,
-          attrs: { target: config.targetIngested, current: ingestedCount },
-        });
-        return { workId: item.input.workId, status: "skipped", error: "quota_reached" };
-      }
       if (stopped()) return { workId: item.input.workId, status: "cancelled" };
-
-      // Reserve slot BEFORE await to prevent TOCTOU race under concurrent pMap workers.
-      // In Node.js single-threaded event loop, check+increment is atomic as long as
-      // there's no await between them.
-      let reserved = false;
-      if (config?.targetIngested != null) {
-        ingestedCount++;
-        reserved = true;
-      }
 
       try {
         const ingestResult = await runSingleItem(item, {
@@ -155,16 +135,8 @@ export async function runIngestionPipeline(
         });
         lastProgressTime = Date.now();
 
-        if (ingestResult.status === "duplicate") {
-          if (reserved) ingestedCount--;
-          return ingestResult;
-        }
-
-        if (ingestResult.status === "ingested") {
-          config?.onIngested?.(ingestResult.workId);
-        } else if (reserved) {
-          ingestedCount--; // Release reservation on non-ingested outcome
-        }
+        if (ingestResult.status === "duplicate") return ingestResult;
+        if (ingestResult.status === "ingested") config?.onIngested?.(ingestResult.workId);
 
         // Track downloaded files for cleanup
         if (item.fullText == null && ingestResult.status !== "abstract-only") {
@@ -177,7 +149,6 @@ export async function runIngestionPipeline(
 
         return ingestResult;
       } catch (err) {
-        if (reserved) ingestedCount--; // Release reservation on failure
         lastProgressTime = Date.now();
         // Track downloaded files for cleanup even on failure
         if (item.fullText == null) {
