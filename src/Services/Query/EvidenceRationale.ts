@@ -320,9 +320,9 @@ async function explainBatch(
 }
 
 /**
- * A note whose span the passage does not hold is dropped. Without thinking the model sometimes copies
- * the span from another passage of the batch or from a background, so such a passage is asked again
- * alone, with nothing else to copy from. Its first reply stays if the second is no better.
+ * A note whose span the passage does not hold is dropped. Without thinking the model sometimes takes
+ * the span from the study background or rewrites it, so such a passage is asked again on its own,
+ * which recovered them in testing. Its first reply stays if the second is no better.
  */
 async function explainWithRecheck(
   question: string,
