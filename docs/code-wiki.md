@@ -125,8 +125,9 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 POST /api/queries
 → planning    QueryPlanner：核心实体 + 跨语言改写（同时提前发起 ANN / FTS）
 → retrieval   LocalRetrieval：FTS(AND/OR + entity-only) + ANN → RRF
-              （online / hybrid 时再走 OnlineSearch：多源搜索 → 获取全文 → 入库 → 补检索）
-→ reranking   Reranker 全候选打分，每篇最多两段
+              （online / hybrid 时再走 OnlineSearch：多源搜索 → enrich（15 s 截止）→ 候选排序 → 前 10 篇获取，入库名额按排名给
+               Lib/Pipeline/RankedQuota → 补检索）
+→ reranking   Reranker 全候选打分，每篇最多两段；前 30 条为候选带
 → evidence    EvidenceBuilder 组装证据（先推给前端）
 → explaining  EvidenceRationale（两种模式）：规划后拆出问题「方面」（信息需求，不含概念），与检索并行；证据入库后候选带
               （前 30 条，CANDIDATE_BAND）每 5 条一批交总结角色，摘句经 Lib/QuoteLocator 在原文中核对后写入
@@ -141,8 +142,11 @@ POST /api/queries
 AcquisitionPipeline.acquirePapers   库内去重 → 全文 API / HTML → 跨库复用 → PDF 下载 → 元数据兜底；记录 acquisitionTrace
 → IngestionPipeline                 runFullTextPath（html_api）或 runPdfOcrPath（pdf_ocr，走 Providers/OCR）
 → IngestionWriter                   单个 SQLite 事务写 work + objects + views + 库标签
-→ EmbeddingWriter / EmbedFlusher   批量 embedding 写 LanceDB
+→ EmbeddingWriter / EmbedFlusher   批量 embedding 写 LanceDB；最多 embedding.concurrency 批同时发，查询嵌入另有限流器
+                                   （Providers/Embedding/RequestLimiter，按 endpoint × query/document）
 ```
+
+截止线（11-08，数字见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`）：全文一步 30 s（`BaseStep.deadlineMs`，从拿到槽算起，超时去试 PDF），本地 OCR 预热后 30 s + 每页 5 s（页间检查）。
 
 按论文流式推进，不设批处理边界。在线快搜、`ingest_papers`、上传都复用这一条管线。`runIngestionPipeline` 收数组（一次全部进入）或异步可迭代（每产出一篇就进入，结果按到达顺序；产出方自己计失败、不抛错）：Zotero 导入每复制好一篇 PDF 就交给它，读 Zotero 与入库重叠（11-01）。
 

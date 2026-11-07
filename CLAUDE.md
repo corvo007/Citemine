@@ -22,7 +22,7 @@
 
 **7. 管线流式连接，不设批处理边界** — 获取一篇立刻入库，不等最后一篇；DB 事务内零网络 I/O，先收集外部结果再单个 `db.transaction()` 写入。（#4 #14）
 
-**8. 取消信号端到端穿透** — `withRetry` 传 `shouldRetry` 排除 `AbortError`；`Promise.allSettled` 后 re-throw `AbortError`；并发 quota 先 `count++` 预约再 await，失败归还。新签名检查：调用者有 signal？被调用者接受？中间层透传？（#23–#26）
+**8. 取消信号端到端穿透** — `withRetry` 传 `shouldRetry` 排除 `AbortError`；`Promise.allSettled` 后 re-throw `AbortError`；并发 quota 先 `count++` 预约再 await，失败归还；有排序时名额按排名给（#76）。新签名检查：调用者有 signal？被调用者接受？中间层透传？（#23–#26）
 
 **9. 缓存 / 聚合的 key 包含所有区分维度** — 逐个入参问"它变了缓存还有效吗"，不确定就加进 key；存聚合代表时同时存选择依据，比较时用存的依据。（#20 #22）
 
@@ -87,6 +87,7 @@
 - 快搜基于证据的追问、冻结证据补生成回答（`docs/plans/2026-11-06-prompt-and-synthesis-calibration.md`）
 - 独立聊天页、复制粘贴矩阵（`docs/plans/2026-10-25-follow-up-questions.md`）
 - ChatGPT 订阅登录评估（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`，待评估，未排期）
+
 ### 进行中
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
@@ -102,7 +103,7 @@
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
 | DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准；11-06 W-15~W-17 表格生命周期/退役脑图/候选ID拦截已完成）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最新 11-06 BNCT 运行已复查 |
 | 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md` | 发现问题或抽检时按出版社 / 版式修，只改各来源本身 |
-| 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-07 起重排器只给候选带、`EvidenceRationale` 判读定回答证据）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户，判官材料截断致绝对分不采信，人工锚点 40 段待标）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词 |
+| 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-07 起重排器只给候选带、`EvidenceRationale` 判读定回答证据）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户，判官材料截断致绝对分不采信，人工锚点 40 段待标）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、模拟用户 40 段人工锚点、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词、Planner 改写随机性（同题两次候选池只重合约 65%）、回答对比表串条件（u01）、GPT / agy 额度恢复后用全文材料重判 |
 
 ### 搁置
 
@@ -145,8 +146,10 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 ### 检索管线
 
 ```
-问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤 / 对象去重 → Reranker 全候选打分 → 每篇最多两段（快搜）→ Evidence → 流式回答
+问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤 / 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 30 段候选带 → EvidenceRationale 判读 → 回答读 direct 段（不足 3 段补 partial）流式生成；只列证据列 100 段、判读前 30
 ```
+
+在线 / 混合时本地召回之后走 OnlineSearch：多源搜索 → enrich → 候选排序（logit 门控）→ 前 10 篇获取，入库名额按排名给（`Lib/Pipeline/RankedQuota.ts`，教训 #76）→ 补检索新入库论文。
 
 ### 依赖方向
 
@@ -194,7 +197,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 | 模式 | 当前实测 | SLO | 瓶颈 |
 | --- | --- | --- | --- |
-| Local 快搜 | 9.1 s（p50） | ≤ 30 s | planning 4.5 s + reranking 3.1 s |
+| Local 快搜 | 只列证据 15.6 s（p50，p90 20.5 s，11-07 起 86 次，多为 42 题重放）；回答模式 46 s / 99 s（仅 2 次，超 SLO，样本不足） | ≤ 30 s | 判读 7.0 s + 重排 4.9 s + planning 2.8 s；回答生成约 50 s |
 | Online 快搜 | 只列证据 35–54 s（hybrid，11-08 调参后 8 次串行，含 2 道新题；不含回答约 20 s，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`） | ≤ 60 s | 获取 + 入库 p50 11–15 s；长尾为 reranker 超时重试（11-08 起 20 s 一次）与 PDF OCR |
 | 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 模型加载约 12 s，在线快搜 / DR 开始时提前做 |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
@@ -245,7 +248,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ## 架构演进教训（精简版）
 
-> 每条一句规则；75 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
+> 每条一句规则；77 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
 
 ### DB 规范（#10–#14）
 
@@ -277,10 +280,11 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 用户 / LLM 消费的内容不 `.slice()`，只有硬性技术约束才截断；给 LLM 的已有内容优先全量，不手写摘要
 - 多信号融合管线中间步骤只评分不淘汰，最终截断在所有信号合并后执行一次
 
-### 检索与性能（#44–#48）
+### 检索与性能（#44–#48 #76）
 
 - 归一化公式代入实际数据 min/max 验证；检索质量靠固定查询集 E2E 回归，不只靠组件验证
-- 优化前先 `--trace` 量化每步；遇到反爬 / 限流先换路径，不搞对抗；并发 / 超时等配置值要有实测支撑
+- 优化前先 `--trace` 量化每步（服务要以 `TRACE=1` 启动）；遇到反爬 / 限流先换路径，不搞对抗；并发 / 超时等配置值要有实测支撑（11-08 一轮见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`）
+- **#76 有排序的候选争有限名额时按排名给，不按到达顺序**：先到的可以先等、不能先占；等待有上限；每个候选不管怎么结束都要通知名额
 
 ### 接口与数据契约（#56–#61）
 
@@ -298,12 +302,13 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 复刻前先画出参考实现的完整链路（#65）；错误码含义靠对照实验确认（#64）
 - 与已知成功的实现做单变量对比，找最小差异集；相关不是因果（#68）；用户看到的真实行为优先于推理（#66）
 
-### 验证与运行时（#70 #71 #73 #74）
+### 验证与运行时（#70 #71 #73 #74 #77）
 
 - **#70** 歧义信号上的规则只能交换误差：修前找反例，事先定通过线，连续两版不过线就停，回到起点换信号
 - **#71** 加速后端先看节点覆盖率与分区数，再看毫秒；换精度的后端与 CPU 逐框比对
 - **#73** 流式调用必须看 `finish_reason`，空正文不是成功；排查用同一提示词直接重放 API
 - **#74** 多步完成契约（如正文 → 交接）在每条退出路径上都要走完；缺失时与"无内容"同形的可选产出，要在运行数据里按次统计出现率
+- **#77** 判官读到的材料与被评对象相同，判官报"幻觉"先抽查是不是材料不一致；要用耗时 / 限流数据的评测逐个串行跑
 
 ## 编辑纪律
 
