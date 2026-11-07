@@ -242,6 +242,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 后端改动要 `yarn build` 并重启 `dist/citemine.js`（:3000）才生效；:5173 的开发前端热更新
 - **MCP 工具黑盒测试**：每批后端改完，在不含 CiteMine 代码的项目里让 agent 只凭工具名、描述和参数 schema 完成真实文献任务（搜索 → 入库 → 写作），收集原始反馈逐条追根因。它不脑补正确用法、返回空就报告，能暴露前提漂移（`docs/research/2026-05-11-mcp-tool-feedback-investigation.md`）
 - **故意用较弱的模型跑测试**（Sonnet / Haiku）：强模型会替工具脑补 workaround、掩盖 bug
+- **质量评测就是 LLM-as-a-judge**（11-07 确认；放弃的是公开 benchmark，不是判官）：只比同一批题上的前后两版，判官与被评模型分开且跨公司，多判官分别报告，每轮抽 40 条人工核对一致率，低于 80% 不采信绝对数字（`docs/plans/2026-11-07-second-stage-evidence-selection.md`「评测方法」）
 
 ## 架构演进教训（精简版）
 
