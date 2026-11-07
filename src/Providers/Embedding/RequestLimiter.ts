@@ -6,11 +6,19 @@ import type { EmbeddingConfig } from "@/Types/Settings";
  * process. `concurrency` therefore bounds the requests in flight to that endpoint, not the requests
  * of one embedBatch call: eight parallel ingestions each running four requests sent SiliconFlow 32
  * at once, and three of them timed out on the response body in the 10-24 BNCT E2E.
+ *
+ * A search's query embedding has its own limiter, so it never queues behind passages being
+ * ingested: in the 11-07 online runs, which overlapped other searches ingesting papers, it took
+ * 6.0 s median against 0.3 s in local runs.
  */
 const limiters = new Map<string, Semaphore>();
 
-export function embeddingRequestLimiter(config: EmbeddingConfig, concurrency: number): Semaphore {
-  const key = `${config.baseUrl}|${config.model}`;
+export function embeddingRequestLimiter(
+  config: EmbeddingConfig,
+  concurrency: number,
+  mode: "query" | "document",
+): Semaphore {
+  const key = `${config.baseUrl}|${config.model}|${mode}`;
   const existing = limiters.get(key);
   if (existing != null) {
     if (concurrency > existing.max) existing.resize(concurrency);

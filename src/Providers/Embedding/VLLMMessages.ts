@@ -36,12 +36,12 @@ export class VLLMMessagesEmbedding implements EmbeddingProvider {
 
   async embedBatch(
     texts: string[],
-    _mode: "query" | "document",
+    mode: "query" | "document",
     signal?: AbortSignal,
     onUsage?: (usage: { inputTokens: number }) => void,
   ): Promise<number[][]> {
     let totalInputTokens = 0;
-    const limiter = embeddingRequestLimiter(this.config, this.concurrency);
+    const limiter = embeddingRequestLimiter(this.config, this.concurrency, mode);
     const vectors = await pMap(
       texts,
       (text, idx) =>

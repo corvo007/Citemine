@@ -11,7 +11,6 @@ import { bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { rerank } from "@/Services/Query/Reranker";
 import { uniqueQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
 import { ftsConceptClause, localConceptGroups, relaxationLadder, type ConceptGroups } from "@/Lib/LexicalConcepts";
-import { withRetry } from "@/Lib/Retry";
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings } from "@/Services/Settings";
 import {
@@ -123,10 +122,8 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     try {
       const embedStart = Date.now();
       const provider = createEmbeddingProvider(embeddingSnapshot.config);
-      sharedVectors = await withRetry(() => provider.embedBatch(annQueryTexts, "query", signal), {
-        label: "query embedding",
-        signal,
-      });
+      // embedBatch retries each request itself; another layer here made a hang nine attempts
+      sharedVectors = await provider.embedBatch(annQueryTexts, "query", signal);
       log.debug({ module: "Retrieval" }, `Query embed ${annQueryTexts.length} texts: ${Date.now() - embedStart}ms`);
     } catch (err) {
       signal?.throwIfAborted();
@@ -405,13 +402,10 @@ async function annSearch(
   });
   let vectors: number[][];
   try {
-    vectors = await withRetry(
-      () =>
-        provider.embedBatch(trimmed, "query", signal, (usage) => {
-          embedSpan.setAttr("input_tokens", usage.inputTokens);
-        }),
-      { label: "batch embedding", signal },
-    );
+    // embedBatch retries each request itself
+    vectors = await provider.embedBatch(trimmed, "query", signal, (usage) => {
+      embedSpan.setAttr("input_tokens", usage.inputTokens);
+    });
   } catch (err) {
     embedSpan.setStatus("error");
     throw err;

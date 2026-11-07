@@ -53,7 +53,7 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
     }
 
     let totalInputTokens = 0;
-    const limiter = embeddingRequestLimiter(this.config, this.concurrency);
+    const limiter = embeddingRequestLimiter(this.config, this.concurrency, mode);
     const batchResults = await pMap(
       batches,
       (batch, idx) =>
