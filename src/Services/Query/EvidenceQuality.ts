@@ -2,6 +2,7 @@ import { z } from "zod";
 import { sqlite } from "@/DB/Client";
 import type { CandidateEvidence } from "@/Types/Query";
 import { deduplicateExactTextEvidence } from "@/Lib/EvidenceDedup";
+import { stripContextPrefix } from "@/Lib/ContextPrefix";
 import { effectiveScore } from "@/Services/Query/Evidence";
 import { isCompleteTableView } from "@/Lib/TableEvidence";
 import {
@@ -62,8 +63,13 @@ export function buildRerankerDocuments(candidates: CandidateEvidence[], signal?:
     signal?.throwIfAborted();
     const source = bodies.get(candidate.viewId);
     const result = evaluateEvidenceView(candidate, source);
-    const body = result.bodySource === "raw_text" ? result.body : candidate.content;
     const title = matchesAuthoritativeEvidenceView(candidate, source) ? source.title?.trim() : undefined;
+    // A stored body is the passage itself; a view's content carries the "Title > Section: " header,
+    // which would otherwise sit twice in front of a table (10-17 audit).
+    const body =
+      result.bodySource === "raw_text" || result.bodySource === "raw_media"
+        ? result.body
+        : stripContextPrefix(candidate.content, title ?? null);
     return title != null && title.length > 0 ? `${title} ${body}` : body;
   });
 }

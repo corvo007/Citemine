@@ -318,6 +318,16 @@ export function isNonEvidenceSectionHeading(heading: string): boolean {
   );
 }
 
+/**
+ * The paper's own abstract as a section ("Abstract", "ABSTRACT\nAims: …", "摘要"): the same text that
+ * `works.abstract` holds, so readers who get the abstract beside a passage must not get it twice.
+ */
+export function isAbstractSection(heading: string | null | undefined): boolean {
+  if (heading == null) return false;
+  const firstLine = stripExtractionMarker(heading).split(/\r?\n/u, 1)[0] ?? "";
+  return /^\s*(?:abstract\b|摘要)/iu.test(firstLine);
+}
+
 function matchesPaperTitle(body: string, paperTitle: string | null, sectionHeading?: string | null): boolean {
   const normalize = (text: string): string =>
     text

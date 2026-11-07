@@ -10,7 +10,7 @@ import { buildRerankerDocuments } from "@/Services/Query/EvidenceQuality";
 // Keep passage batches below the configured provider timeout; scores are per pair.
 const RERANK_BATCH_SIZE = 32;
 const RERANK_CONCURRENCY = 2;
-export const RERANKER_INPUT_VERSION = "stored-evidence-body-title-v3";
+export const RERANKER_INPUT_VERSION = "stored-evidence-body-title-v4";
 
 /** Rerank RRF-fused candidates, return top-N sorted by score */
 export async function rerank(

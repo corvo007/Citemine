@@ -3,6 +3,7 @@ import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import type { ExtractionIssue } from "@/Types/Retrieval";
 import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
 import { formatAbstractEvidence } from "@/Lib/AbstractEvidence";
+import { isAbstractSection } from "@/Lib/ChunkFilter";
 
 /** Search context passed to prompt builder for empty-result guidance */
 export interface SearchContext {
@@ -180,10 +181,11 @@ export function buildUserPrompt(
       const firstId = firstIdByWork.get(e.workId);
       if (firstId == null) firstIdByWork.set(e.workId, shortId);
       const abstract = doc?.abstract?.trim() ?? "";
+      // A passage that is the paper's abstract already carries the study context.
       const abstractLine =
         firstId != null
           ? `Study context: same paper as ${firstId}\n`
-          : abstract.length > 0
+          : abstract.length > 0 && !isAbstractSection(e.caption)
             ? `Study context (abstract): ${abstract}\n`
             : "";
       const captionLine = e.caption !== null ? `Caption: ${e.caption}\n` : "";
