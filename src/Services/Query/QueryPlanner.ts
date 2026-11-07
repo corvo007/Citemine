@@ -45,6 +45,8 @@ export async function planQuery(
   libraryLanguages?: Record<string, number>,
   onUsage?: OnUsage,
 ): Promise<QueryPlan> {
+  // chatComplete retries the call itself; this layer only asks again for a reply that was not a valid plan.
+  const callFailures = new WeakSet<Error>();
   return withRetry(
     async () => {
       const planner = plannerConfig ?? getSettings().llm.planner;
@@ -55,7 +57,10 @@ export async function planQuery(
         planner,
         signal,
         onUsage,
-      );
+      ).catch((err: unknown) => {
+        if (err instanceof Error) callFailures.add(err);
+        throw err;
+      });
 
       let parsed: unknown;
       try {
@@ -74,6 +79,7 @@ export async function planQuery(
       label: "query planning",
       attempts: 2,
       baseDelayMs: 1000,
+      shouldRetry: (err) => !callFailures.has(err) && err.name !== "AbortError",
       signal,
     },
   );
