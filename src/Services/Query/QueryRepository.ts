@@ -81,6 +81,7 @@ export function listPassagesToExplain(queryId: string, limit: number) {
     .select({
       contextId: contexts.id,
       title: contexts.docTitle,
+      section: contexts.section,
       sourceText: contexts.sourceText,
       summary: contexts.summary,
       abstract: works.abstract,
@@ -98,6 +99,7 @@ export function listPassagesToExplain(queryId: string, limit: number) {
     .map((row) => ({
       contextId: row.contextId,
       title: row.title,
+      section: row.section,
       text: row.table ?? row.sourceText ?? row.summary,
       abstract: row.abstract,
     }));

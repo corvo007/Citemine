@@ -9,7 +9,9 @@ it("orders a hybrid search's steps as the backend runs them: local, then online"
   const step = (labelKey: string) => screen.getByText(i18n.t(labelKey)).closest("span");
   const page = render(<Stepper mode="hybrid" statusStep="retrieval" done={false} />);
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
-    ["planning", "local", "online", "reranking", "evidence", "answering"].map((key) => i18n.t(`searchStep.${key}`)),
+    ["planning", "local", "online", "reranking", "evidence", "explaining", "answering"].map((key) =>
+      i18n.t(`searchStep.${key}`),
+    ),
   );
   // Searching the library: online has not started.
   expect(step("searchStep.local")).toHaveAttribute("aria-current", "step");

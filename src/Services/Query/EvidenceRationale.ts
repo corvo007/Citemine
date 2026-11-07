@@ -1,9 +1,10 @@
 /**
- * Why each passage of a list-only search bears on the question (docs/plans/2026-10-31-list-only-quick-search.md).
+ * Why each passage of a quick search bears on the question (docs/plans/2026-10-31-list-only-quick-search.md).
  * Layer 1 is the planner's retrieval concepts, matched in the client. Layer 2: the question's aspects
  * (the information it asks for, not the concepts again: docs/research/2026-11-01-evidence-aspect-decomposition.md)
- * come from one call once the plan is known, beside retrieval; then the top passages go to the model five
+ * come from one call once the plan is known, beside retrieval; then the candidate band goes to the model five
  * at a time, all batches at once. Each gets a short relevance explanation grounded in a checked source span.
+ * The verdicts also choose what an answer reads (docs/plans/2026-11-07-second-stage-evidence-selection.md).
  */
 
 import { jsonrepair } from "jsonrepair";
@@ -11,6 +12,7 @@ import { z } from "zod";
 import { ProviderError } from "@/Lib/ApiError";
 import { detectLanguage, type DetectedLanguage } from "@/Lib/LanguageDetect";
 import { onlyConceptTerms } from "@/Lib/LexicalConcepts";
+import { isAbstractSection } from "@/Lib/ChunkFilter";
 import { log } from "@/Lib/Logger";
 import { locateQuote, tableRowsAt, withinTitle } from "@/Lib/QuoteLocator";
 import { withRetry } from "@/Lib/Retry";
@@ -36,8 +38,12 @@ import {
 import { Semaphore } from "@/Lib/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
 
-/** How many of a run's passages are explained, in rank order (user, 10-31). */
-export const EXPLAINED_PASSAGES = 100;
+/**
+ * The candidate band: the reranked passages, in rank order, that are explained and that an answer
+ * chooses from. Thirty holds most of a question's direct passages and is explained in one wave
+ * (docs/research/2026-11-07-retrieval-second-stage-selection.md).
+ */
+export const CANDIDATE_BAND = 30;
 const BATCH_SIZE = 5;
 const EXPLAIN_CONCURRENCY = 8;
 const MAX_ASPECTS = 4;
@@ -217,10 +223,15 @@ function startQuestionAspects(
 interface Passage {
   contextId: string;
   title: string | null;
+  /** The section the passage sits under; the abstract itself gets no study background. */
+  section?: string | null;
   text: string;
   /** The paper's abstract, given to the model as the passage's study background. */
   abstract?: string | null;
 }
+
+/** The model's relevance call for each explained passage, by context id. */
+export type RationaleVerdicts = ReadonlyMap<string, EvidenceRationale["relevance"]>;
 
 /** A tag's letters and digits, for telling "RCT" and "RCT / 随机对照" or "实体瘤" and "实体瘤患者" apart from new tags. */
 function tagKey(tag: string): string {
@@ -296,7 +307,7 @@ async function explainBatch(
   const blocks = passages
     .map((passage, index) => {
       const bg =
-        passage.abstract != null && passage.abstract.trim().length > 0
+        passage.abstract != null && passage.abstract.trim().length > 0 && !isAbstractSection(passage.section)
           ? `\nStudy background: ${passage.abstract.trim()}`
           : "";
       return `[${index + 1}] ${passage.title ?? ""}${bg}\nPassage:\n${passage.text}`;
@@ -355,6 +366,8 @@ export interface ExplainOutcome {
   /** Passages without usable prose: failed calls, omitted items, empty notes or rejected source spans. */
   failed: number;
   error: string | null;
+  /** Every relevance call that arrived, usable prose or not. */
+  verdicts: Map<string, EvidenceRationale["relevance"]>;
 }
 
 /**
@@ -370,7 +383,7 @@ export async function explainEvidence(input: {
   signal: AbortSignal | undefined;
   onUsage: (usage: TokenUsage) => void;
 }): Promise<ExplainOutcome> {
-  const passages = listPassagesToExplain(input.queryId, EXPLAINED_PASSAGES);
+  const passages = listPassagesToExplain(input.queryId, CANDIDATE_BAND);
   const batches = Array.from({ length: Math.ceil(passages.length / BATCH_SIZE) }, (_, i) =>
     passages.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE),
   );
@@ -396,9 +409,17 @@ export async function explainEvidence(input: {
     }),
   );
   if (input.signal?.aborted === true) throw new AbortError();
-  const outcome: ExplainOutcome = { passages: passages.length, explained: 0, quoted: 0, failed: 0, error: null };
+  const outcome: ExplainOutcome = {
+    passages: passages.length,
+    explained: 0,
+    quoted: 0,
+    failed: 0,
+    error: null,
+    verdicts: new Map(),
+  };
   for (const [index, result] of settled.entries()) {
     if (result.status === "fulfilled") {
+      for (const item of result.value) outcome.verdicts.set(item.contextId, item.rationale.relevance);
       const explained = result.value.filter((item) => item.rationale.explanation != null).length;
       outcome.explained += explained;
       outcome.quoted += result.value.filter((item) => item.rationale.quote != null).length;
@@ -417,12 +438,15 @@ export async function explainEvidence(input: {
   return outcome;
 }
 
-/** A list-only run's explanations: created before retrieval, fed the plan's concepts, run once its passages are saved. */
+/** A run's explanations: created before retrieval, fed the plan's concepts, run once its passages are saved. */
 export interface RunRationale {
   /** Saves and sends the retrieval concepts the client matches in each passage. */
   useConcepts(concepts: EvidenceConcepts): void;
-  /** Explains the saved passages; a model that cannot be called or a failed batch is a notice, not a failure. */
-  explain(pipeline: PipelineContext, passageCount: number): Promise<void>;
+  /**
+   * Explains the saved candidate band and returns its verdicts; a model that cannot be called or a
+   * failed batch is a notice, not a failure, and leaves those passages without a verdict.
+   */
+  explain(pipeline: PipelineContext, passageCount: number): Promise<RationaleVerdicts>;
 }
 
 /**
@@ -480,10 +504,10 @@ export function startRunRationale(input: {
           code: "evidence_rationale_unavailable",
           message: "No summarizer model configured; passages are listed without explanations",
         });
-        return;
+        return new Map();
       }
       pipeline.checkAbort();
-      const count = Math.min(EXPLAINED_PASSAGES, passageCount);
+      const count = Math.min(CANDIDATE_BAND, passageCount);
       pipeline.progress.stage("explaining", "start", {
         code: "explaining",
         message: `Explaining why ${count} passages are relevant`,
@@ -507,6 +531,7 @@ export function startRunRationale(input: {
             error: outcome.error,
           });
         }
+        return outcome.verdicts;
       } finally {
         pipeline.stopTimer("explaining");
         span.setAttr("input_tokens", tokens.input);

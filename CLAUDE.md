@@ -93,7 +93,7 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
-- **检索质量** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。「直接相关率 > 80% 且保留来源多样性」未达成。下一步：冻结问题集与留出题、独立标签重测、条件逐项核对、「转述 ≠ 独立重复」、黑盒发现的元数据 / 提取问题。
+- **检索质量** — `docs/plans/2026-11-07-second-stage-evidence-selection.md`（11-07 已实施：重排器只给前 30 候选带，`EvidenceRationale` 的判读决定回答读什么，listOnly 第 31 条起折叠；在线筛文 B4 确定性修复同日落地）；背景与数字见 `docs/research/2026-11-07-retrieval-second-stage-selection.md`、`docs/reports/2026-11-07-antigravity-retrieval-proposal-audit.md`；此前：`docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。「直接相关率 > 80%」未验证。下一步：42 题冻结池按新管线重放、`n01–n16` 留出集人工抽检（过线：Top-10 直接率 ≥ 75% 且直接召回与独立论文数不降）；「转述 ≠ 独立重复」另立指标。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续

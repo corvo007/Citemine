@@ -13,7 +13,9 @@ import {
 } from "@/Services/Query/QueryRepository";
 import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
-import { startRunRationale } from "@/Services/Query/EvidenceRationale";
+import { CANDIDATE_BAND, startRunRationale } from "@/Services/Query/EvidenceRationale";
+import { selectAnswerEvidence } from "@/Lib/EvidenceSelection";
+import { ctxId } from "@/Services/Query/Evidence";
 import { trackQueryProgress } from "@/Services/Query/RunningProgress";
 import {
   localRetrieval,
@@ -126,11 +128,9 @@ export async function executeQuery(
         insertQueryFilters(queryId, filters);
       }
 
-      // List-only: why each passage bears on the question; the question's aspects arrive beside retrieval.
-      const rationale =
-        listOnly === true
-          ? startRunRationale({ queryId, question, config: settings.llm.summarizer, write, signal })
-          : null;
+      // Why each passage of the candidate band bears on the question: shown on every run, and in
+      // answer mode its verdicts choose what the answer reads. The aspects arrive beside retrieval.
+      const rationale = startRunRationale({ queryId, question, config: settings.llm.summarizer, write, signal });
 
       // ① Planning + Early Retrieval (overlapped)
       // Start FTS+ANN with original question immediately while LLM generates rewrites
@@ -196,7 +196,7 @@ export async function executeQuery(
       });
       planSpan.end();
       progress.timings = ctx.getTimings();
-      rationale?.useConcepts(localConceptGroups(plan));
+      rationale.useConcepts(localConceptGroups(plan));
 
       // Merge user-specified filters with planner-suggested filters (stricter wins)
       const mergedFilters = mergeFilters(filters, plan.suggestedFilters);
@@ -440,7 +440,7 @@ export async function executeQuery(
 
       // Retrieval-ordered preview: the panel fills now instead of after the reranker round-trip.
       if (listOnly !== true) {
-        const preview = fuseCandidates(rerankCandidates).slice(0, settings.reranker.topN);
+        const preview = fuseCandidates(rerankCandidates).slice(0, CANDIDATE_BAND);
         streamPreliminaryEvidence(preview, loadDocMetadata(preview), write);
       }
 
@@ -504,17 +504,21 @@ export async function executeQuery(
       ctx.progress.stage("evidence", "start", { code: "evidence", message: "Building evidence" });
       progress.step = "evidence";
 
+      // The candidate band is explained and chosen from; a list-only run also lists the rest for browsing.
+      const band = topK.slice(0, CANDIDATE_BAND);
+      const shown = listOnly === true ? topK : band;
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
-      const docMeta = loadDocMetadata(topK);
-      persistAndStreamEvidence(queryId, topK, docMeta, worthyFallbacks, write);
-      evidenceSpan.setAttr("evidenceCount", topK.length);
+      const docMeta = loadDocMetadata(shown);
+      persistAndStreamEvidence(queryId, shown, docMeta, worthyFallbacks, write, band.length);
+      evidenceSpan.setAttr("evidenceCount", shown.length);
+      evidenceSpan.setAttr("bandCount", band.length);
       evidenceSpan.setAttr("fallbackCount", worthyFallbacks.length);
       evidenceSpan.end();
 
       // Provenance: record evidence chunk counts back to funnel + emit aggregate event
       if (ctx.funnel != null) {
         const perWorkChunks = new Map<string, { count: number; maxScore: number }>();
-        for (const c of topK) {
+        for (const c of shown) {
           const e = perWorkChunks.get(c.workId) ?? { count: 0, maxScore: 0 };
           e.count++;
           if (c.rerankScore != null && c.rerankScore > e.maxScore) e.maxScore = c.rerankScore;
@@ -556,7 +560,7 @@ export async function executeQuery(
         ctx.tracer.event("provenance:evidence", {
           pid: PID.PIPELINE,
           attrs: {
-            evidenceChunkCount: topK.length,
+            evidenceChunkCount: shown.length,
             uniquePaperCount: perWorkChunks.size,
             byProviderEvidenceChunks,
             evidencePapers,
@@ -574,10 +578,8 @@ export async function executeQuery(
         });
       }
 
-      if (rationale != null) {
-        progress.step = "explaining";
-        await rationale.explain(ctx, topK.length + worthyFallbacks.length);
-      }
+      progress.step = "explaining";
+      const verdicts = await rationale.explain(ctx, band.length);
 
       // ⑥ Answer generation (streaming) — skip in list-only mode
       if (listOnly !== true) {
@@ -594,13 +596,29 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getWorkCountForLibraries(scopeIds),
         };
+        // The answer reads the band's direct passages (docs/plans/2026-11-07-second-stage-evidence-selection.md).
+        const selection = selectAnswerEvidence(band, (c) => verdicts.get(ctxId(c.objectId)) ?? "unknown");
+        ctx.tracer.event("evidence_selection", {
+          attrs: {
+            band: band.length,
+            ...selection.counts,
+            selected: selection.selected.length,
+            fallback: selection.fallback,
+          },
+        });
+        if (selection.fallback) {
+          log.warn(
+            { module: "QueryExecutor" },
+            `No relevance verdicts for the candidate band; the answer reads all ${band.length} passages`,
+          );
+        }
         const { prompt: userPrompt, idMap } = buildUserPrompt(
-          topK,
+          selection.selected,
           plan,
           docMeta,
           worthyFallbacks,
           searchContext,
-          loadExtractionIssues(topK),
+          loadExtractionIssues(selection.selected),
         );
         const validCitationIds = new Set(idMap.values());
 
@@ -692,7 +710,7 @@ export async function executeQuery(
       finalizeQuery(queryId, {
         status: "done",
         timings: finalTimings,
-        candidateTrace: topK.map((c) => ({
+        candidateTrace: shown.map((c) => ({
           objectId: c.objectId,
           strategy: c.strategy,
           rrfScore: c.rrfScore,

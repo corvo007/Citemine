@@ -30,6 +30,7 @@ export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: strin
     { key: "retrieval", labelKey: "searchStep.retrievalLocal" },
     { key: "reranking", labelKey: "searchStep.reranking" },
     { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "explaining", labelKey: "searchStep.explaining" },
     { key: "answering", labelKey: "searchStep.answering" },
   ],
   hybrid: [
@@ -38,6 +39,7 @@ export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: strin
     { key: "online_search", labelKey: "searchStep.online" },
     { key: "reranking", labelKey: "searchStep.reranking" },
     { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "explaining", labelKey: "searchStep.explaining" },
     { key: "answering", labelKey: "searchStep.answering" },
   ],
   online: [
@@ -46,6 +48,7 @@ export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: strin
     { key: "retrieval", labelKey: "searchStep.ingestRetrieve" },
     { key: "reranking", labelKey: "searchStep.reranking" },
     { key: "evidence", labelKey: "searchStep.evidence" },
+    { key: "explaining", labelKey: "searchStep.explaining" },
     { key: "answering", labelKey: "searchStep.answering" },
   ],
 };
@@ -62,15 +65,11 @@ export function Stepper({
   done: boolean;
   /** Cancelled or errored: the run stopped early, so don't paint every step as completed. */
   interrupted?: boolean;
-  /** A list-only search explains its passages instead of answering. */
+  /** A list-only search stops after explaining its passages. */
   listOnly?: boolean;
 }) {
   const { t } = useTranslation();
-  const steps = listOnly
-    ? STEPS[mode].map((step) =>
-        step.key === "answering" ? { key: "explaining", labelKey: "searchStep.explaining" } : step,
-      )
-    : STEPS[mode];
+  const steps = listOnly ? STEPS[mode].filter((step) => step.key !== "answering") : STEPS[mode];
   const currentIndex = steps.findIndex((step) => step.key === statusStep);
   return (
     // Text, not pills: the colour and icon carry each step's state, so six steps fit one row on a phone.

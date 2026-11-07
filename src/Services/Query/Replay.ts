@@ -2,6 +2,7 @@ import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import type { getQueryStatus } from "@/Services/Query/QueryRepository";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
 import { runningQueryStep } from "@/Services/Query/RunningProgress";
+import { CANDIDATE_BAND } from "@/Services/Query/EvidenceRationale";
 import { sseEventTypeSchema } from "@/Types/Query";
 import type { QuerySnapshot } from "@/Types/QueryReplay";
 import { sqliteUtcMs } from "@/Lib/SqliteTime";
@@ -60,6 +61,7 @@ export function buildQueryReplay(
         externalUrl: ctx.externalUrl,
         media: ctx.media,
         rationale: ctx.rationale,
+        tail: ctx.id.startsWith("ctx-") && ctx.rank != null && ctx.rank > CANDIDATE_BAND,
         replay: true,
       });
     }
