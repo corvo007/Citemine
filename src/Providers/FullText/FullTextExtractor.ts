@@ -27,6 +27,8 @@ import { lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
  * since slow PMC responses overwhelmingly indicate "no PMC version".
  */
 const PMC_TIMEOUT_MS = 10000;
+/** Publisher HTML when the html_scraper entry is absent; its own timeoutMs applies otherwise. */
+const HTML_TIMEOUT_MS = 15000;
 
 function extractDomainFromUrl(url: string): string | null {
   try {
@@ -168,7 +170,7 @@ export async function tryExtractFullText(
             landingUrl,
             minArticleWords,
             strategy.selectors.body[0],
-            15000,
+            providerMap.get("html_scraper")?.timeoutMs ?? HTML_TIMEOUT_MS,
             signal,
           );
           if (httpContent != null) {

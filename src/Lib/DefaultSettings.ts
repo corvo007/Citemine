@@ -89,7 +89,8 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     // 11-01–11-07: 101 successful PDF fetches took at most 18.2 s; one timeout plus its retry took 62 s
     downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 20000 }],
     fullTextProviders: [
-      { provider: "html_scraper", enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },
+      // Per publisher HTML fetch (was a fixed 15 s that ignored this value); 51 successes took at most 5.9 s
+      { provider: "html_scraper", enabled: true, timeoutMs: 15000, capsolverApiKey: "", browserFallback: false },
     ],
     fullText: { enabled: true, fallbackToPdf: true },
   },

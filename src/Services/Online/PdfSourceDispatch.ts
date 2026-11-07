@@ -351,7 +351,7 @@ async function tryUnpaywallMulti(
   if (config.provider !== "unpaywall") return fail(new Error("not unpaywall"));
   signal?.throwIfAborted();
   try {
-    const urls = (await getUnpaywallUrls(doi, config.email, signal)).filter(isArticlePdfCandidate);
+    const urls = (await getUnpaywallUrls(doi, config.email, signal, config.timeoutMs)).filter(isArticlePdfCandidate);
     signal?.throwIfAborted();
     if (urls.length === 0) return fail(new Error("no OA locations found"));
 

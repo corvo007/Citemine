@@ -65,7 +65,7 @@ const doiResultCache = new BoundedMap<string, string | null>(500);
 
 export const adapter: PdfSourceAdapter<"scihub"> = {
   resolve(config, doi, signal) {
-    return getScihubPdfUrl(doi, config.mirror, signal);
+    return getScihubPdfUrl(doi, config.mirror, signal, config.timeoutMs);
   },
 };
 
@@ -76,7 +76,13 @@ export const adapter: PdfSourceAdapter<"scihub"> = {
  * advances to the next; success cancels its peers. Global backoff applies
  * only when every available mirror is blocked, not when a DOI is absent.
  */
-export async function getScihubPdfUrl(doi: string, mirror: string, signal?: AbortSignal): Promise<string | null> {
+/** `timeoutMs` bounds each mirror's page request (the scihub entry's setting). */
+export async function getScihubPdfUrl(
+  doi: string,
+  mirror: string,
+  signal?: AbortSignal,
+  timeoutMs = 10_000,
+): Promise<string | null> {
   if (shouldSkipDoi(doi)) {
     log.debug({ module: "SciHub" }, `Skipping low-value DOI: ${doi}`);
     return null;
@@ -119,7 +125,7 @@ export async function getScihubPdfUrl(doi: string, mirror: string, signal?: Abor
 
     const racePromises = racePool.map(async (m): Promise<{ mirror: string; url: string } | null> => {
       const t0 = Date.now();
-      const outcome = await tryMirror(doi, m, linkedSignal);
+      const outcome = await tryMirror(doi, m, timeoutMs, linkedSignal);
       const durationMs = Date.now() - t0;
       if (outcome.kind === "success") {
         recordSourceResult(`scihub:${m}`, true, durationMs);
@@ -187,10 +193,10 @@ type MirrorOutcome =
   | { kind: "not_found" } // mirror reachable but doesn't have this DOI / empty page
   | { kind: "blocked"; reason: string }; // mirror unreachable / 5xx / blocked → record cooldown
 
-async function tryMirror(doi: string, mirror: string, signal?: AbortSignal): Promise<MirrorOutcome> {
+async function tryMirror(doi: string, mirror: string, timeoutMs: number, signal?: AbortSignal): Promise<MirrorOutcome> {
   try {
     const pageUrl = `${mirror.replace(/\/+$/, "")}/${doi}`;
-    const response = await http.fetch(pageUrl, { redirect: "follow", timeout: 10_000, signal: signal ?? undefined });
+    const response = await http.fetch(pageUrl, { redirect: "follow", timeout: timeoutMs, signal: signal ?? undefined });
 
     if (response.status === 404) return { kind: "not_found" };
     if (!response.ok) {
