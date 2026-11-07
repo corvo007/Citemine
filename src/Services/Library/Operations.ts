@@ -33,6 +33,17 @@ import { getLibrary } from "@/Services/Library/Management";
 import { log } from "@/Lib/Logger";
 import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
+import pMap from "p-map";
+import {
+  ONLINE_RELEVANCE_FLOOR,
+  combinedRankScore,
+  compareEnrichPriority,
+  dedupeQueries,
+  maxRelevancePerDocument,
+  paperQualityScore,
+  rerankQueriesFor,
+  summarizeScores,
+} from "@/Lib/OnlineRankScoring";
 
 // ── Global Candidate Cache ─────────────────────────────────
 // Lives until daemon restart. search_online / references / similar store results here;
@@ -75,6 +86,13 @@ export interface SearchOptions {
   onDegradation?: (notice: ProgressLine) => void;
   /** Receive each provider's outcome: how many results it returned, or why it failed */
   onProviderResult?: (provider: string, outcome: ProviderSearchOutcome) => void;
+  /**
+   * Queries the reranker scores candidates against; each is scored separately and a paper keeps
+   * its best. Overrides `rerankQueriesFor(plan)`, which scores a planner plan against its faithful
+   * rewrite 0 only. Callers whose queries are independent search angles (DR tool, HTTP / MCP
+   * search) pass them all here.
+   */
+  rerankQueries?: string[];
 }
 
 export type ProviderSearchOutcome = { results: number } | { error: string };
@@ -87,6 +105,7 @@ export type ProviderSearchOutcome = { results: number } | { error: string };
  */
 export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Promise<NormalizedPaper[]> {
   const { progress, signal, maxResults, filters, sources, tracer, funnel, onDegradation, onProviderResult } = opts;
+  const rerankQueries = opts.rerankQueries ?? rerankQueriesFor(plan);
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
@@ -278,8 +297,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const funnelDeduped = dedupedPapers.length;
   if (funnel != null) emitDedupEvent(tracer, funnel, allPapers, dedupedPapers);
 
-  // Pre-rank cap: only enrich the top candidates by cheap signals (citationCount).
-  // This avoids enriching 150+ papers when only ~10 will be acquired.
+  // Pre-rank cap: only enrich the top candidates by cheap signals (provider consensus, recency,
+  // citations). This avoids enriching 150+ papers when only ~10 will be acquired.
   // Exception: when user set quality filters, all papers need quality data for accurate filtering.
   const hasQualityFilter =
     filters?.minImpactFactor !== undefined ||
@@ -289,7 +308,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const enrichCap = Math.max(50, (maxResults ?? 10) * 5);
   let papersToEnrich: NormalizedPaper[];
   if (!hasQualityFilter && dedupedPapers.length > enrichCap) {
-    dedupedPapers.sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0));
+    dedupedPapers.sort(compareEnrichPriority);
     papersToEnrich = dedupedPapers.slice(0, enrichCap);
   } else {
     papersToEnrich = dedupedPapers;
@@ -341,20 +360,27 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   }
 
   // Rank by relevance + quality
-  const queries = [plan.cleanedQuestion, ...plan.rewrites];
   progress?.stage("filter", "start", `Ranking ${filteredPapers.length} papers by relevance + quality`);
   const rerankerConfig = getSettings().reranker;
   const rankSpan = tracer?.startSpan("reranker_scoring", {
     kind: "reranker",
     pid: PID.SEARCH,
     tid: TID_BACKGROUND,
-    attrs: { candidateCount: filteredPapers.length, model: rerankerConfig.model },
+    attrs: {
+      candidateCount: filteredPapers.length,
+      model: rerankerConfig.model,
+      queryCount: rerankQueries.length,
+      queries: rerankQueries,
+    },
   });
   let ranked: NormalizedPaper[];
   const topCandidates = maxResults ?? filteredPapers.length;
+  // Raw reranker probability per paper (null when the reranker failed), for the acquisition floor.
+  const rawRelevance = new Map<NormalizedPaper, number | null>();
   try {
     if (filteredPapers.length > 1) {
-      ranked = await rankPapers(filteredPapers, queries, signal, progress, (entries) => {
+      ranked = await rankPapers(filteredPapers, rerankQueries, signal, progress, (entries) => {
+        for (const e of entries) rawRelevance.set(e.paper, e.relevanceScore);
         if (funnel != null) {
           for (const e of entries) {
             funnel.recordRankScores(
@@ -371,6 +397,24 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       });
     } else {
       ranked = filteredPapers;
+    }
+    const probabilities = ranked.map((p) => rawRelevance.get(p)).filter((p): p is number => p != null);
+    if (probabilities.length > 0) {
+      const summary = summarizeScores(probabilities);
+      rankSpan?.setAttr("scoreMin", summary.min);
+      rankSpan?.setAttr("scoreMedian", summary.median);
+      rankSpan?.setAttr("scoreMax", summary.max);
+      // Acquisition floor: a pool where nothing reaches the floor downloads nothing.
+      const kept = ranked.filter((p) => (rawRelevance.get(p) ?? 0) >= ONLINE_RELEVANCE_FLOOR);
+      const belowFloor = ranked.length - kept.length;
+      rankSpan?.setAttr("belowFloor", belowFloor);
+      if (belowFloor > 0) {
+        log.debug(
+          { module: "Search" },
+          `${belowFloor}/${ranked.length} papers below relevance floor ${ONLINE_RELEVANCE_FLOOR} (max p=${summary.max.toFixed(3)}), dropped`,
+        );
+      }
+      ranked = kept;
     }
     rankSpan?.setAttr("outputCount", ranked.length);
   } catch (err) {
@@ -394,42 +438,19 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
 
 // ── Paper ranking (relevance + quality) ─────────────────────
 
-/**
- * Relevance gate: papers below this normalized relevance threshold are penalized
- * so that quality alone cannot push irrelevant papers into top-K.
- * Without this, a Q1 high-citation physics paper (quality ≈ 1.0) can outrank
- * a relevant but low-citation PROTAC paper when using linear combination.
- */
-const RELEVANCE_GATE = 0.3;
-const RELEVANCE_WEIGHT = 0.75;
-
-/** Quartile → normalized score [0, 1] */
-const QUARTILE_NORM: Record<string, number> = { Q1: 1.0, Q2: 0.75, Q3: 0.5, Q4: 0.25 };
-
-/**
- * Compute normalized quality score in [0, 1] from bibliometric signals.
- * Quartile (50%) + citation percentile (30%) + IF percentile (20%).
- */
-function paperQualityScore(p: NormalizedPaper, maxCitations: number, maxIF: number): number {
-  const q = QUARTILE_NORM[p.quality?.sciQuartile ?? ""] ?? 0;
-  const citNorm = maxCitations > 0 ? (p.citationCount ?? 0) / maxCitations : 0;
-  const ifNorm = maxIF > 0 ? (p.quality?.impactFactor ?? 0) / maxIF : 0;
-  const raw = 0.5 * q + 0.3 * citNorm + 0.2 * ifNorm;
-  // Preprints (arXiv, bioRxiv, SSRN etc.) have no journal metrics — without a
-  // floor they always score 0 and get outranked by any published paper regardless
-  // of relevance. A 0.3 floor puts them on par with a Q4 journal, letting the
-  // reranker's relevance signal decide the final order.
-  if (raw === 0 && p.paperType === "preprint") return 0.3;
-  return raw;
-}
+/** Reranker calls in flight at once when several queries are scored. */
+const RERANK_QUERY_CONCURRENCY = 2;
 
 export interface RankedScoreEntry {
   paper: NormalizedPaper;
-  /** Normalized relevance from reranker [0, 1]; null when reranker unavailable */
+  /** Raw reranker probability [0, 1], the max over the scored queries; null when reranker unavailable */
   relevanceScore: number | null;
   /** paperQualityScore output [0, 1] */
   qualityScore: number;
-  /** RELEVANCE_WEIGHT × relevance + (1-w) × gatedQuality (or qualityScore alone if no reranker) */
+  /**
+   * In logit space: `logit(relevance) + gate(relevance) × QUALITY_WEIGHT × quality`
+   * (see `Lib/OnlineRankScoring.ts`), or qualityScore alone if no reranker.
+   */
   finalScore: number;
   /** 1-based rank in the FULL sorted list */
   rankPosition: number;
@@ -437,7 +458,10 @@ export interface RankedScoreEntry {
 
 /**
  * Rank papers by combined relevance (reranker) + quality (bibliometric).
- * Falls back to quality-only if reranker fails.
+ *
+ * Each query is scored separately against `title. abstract` and a paper keeps its best
+ * probability, so a list of search angles is OR-combined without the reranker ever seeing a
+ * joined prompt. Falls back to quality-only if the reranker fails (never on abort).
  *
  * Optional `onScored` callback receives the per-paper score breakdown after sort.
  */
@@ -448,33 +472,36 @@ export async function rankPapers(
   progress?: ProgressReporter,
   onScored?: (entries: readonly RankedScoreEntry[]) => void,
 ): Promise<NormalizedPaper[]> {
-  const maxCitations = Math.max(1, ...papers.map((p) => p.citationCount ?? 0));
-  const maxIF = Math.max(1, ...papers.map((p) => p.quality?.impactFactor ?? 0));
+  const rerankQueries = dedupeQueries(queries);
+  if (rerankQueries.length === 0) throw new InternalError("rankPapers needs at least one non-empty query");
+  const currentYear = new Date().getFullYear();
 
   // Try reranker for relevance scoring
   let relevanceScores: number[] | null = null;
   try {
-    const query = queries.join(" | ");
     const documents = papers.map((p) => {
       const parts = [p.title];
       if (p.abstract != null) parts.push(p.abstract);
       return parts.join(". ");
     });
     const rerankStart = Date.now();
-    relevanceScores = await getRerankerProvider().rerank(query, documents, signal);
+    const provider = getRerankerProvider();
+    const perQuery = await pMap(rerankQueries, (query) => provider.rerank(query, documents, signal), {
+      concurrency: RERANK_QUERY_CONCURRENCY,
+      signal,
+    });
+    relevanceScores = maxRelevancePerDocument(perQuery, documents.length);
     const rerankMs = Date.now() - rerankStart;
-    const sorted = [...relevanceScores].sort((a, b) => b - a);
-    const max = sorted[0] ?? 0;
-    const min = sorted[sorted.length - 1] ?? 0;
-    const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    const { min, median, max } = summarizeScores(relevanceScores);
     progress?.report({
       level: "stage",
       stage: "reranker",
       status: "done",
-      message: `Reranker: ${papers.length} papers, ${rerankMs}ms, scores ${min.toFixed(3)}/${median.toFixed(3)}/${max.toFixed(3)}`,
+      message: `Reranker: ${papers.length} papers × ${rerankQueries.length} queries, ${rerankMs}ms, scores ${min.toFixed(3)}/${median.toFixed(3)}/${max.toFixed(3)}`,
       metrics: { inputCount: papers.length, durationMs: rerankMs, minScore: min, medianScore: median, maxScore: max },
     });
   } catch (err) {
+    if (signal?.aborted === true) throw err;
     progress?.report({
       level: "stage",
       stage: "reranker",
@@ -484,40 +511,29 @@ export async function rankPapers(
     });
   }
 
-  // Normalize relevance scores to [0, 1]
-  const maxRelevance = relevanceScores != null ? Math.max(1e-6, ...relevanceScores) : 0;
-
   const scored = papers.map((p, i) => {
-    const qScore = paperQualityScore(p, maxCitations, maxIF);
-    if (relevanceScores != null) {
-      const rScore = (relevanceScores[i] ?? 0) / maxRelevance;
-      // Relevance gate: below threshold, quality contributes almost nothing.
-      // This prevents high-quality but irrelevant papers from ranking above
-      // relevant but low-quality papers (relevance is a hard gate, quality is tiebreaker).
-      const gatedQuality = rScore >= RELEVANCE_GATE ? qScore : qScore * 0.1;
-      return { paper: p, score: RELEVANCE_WEIGHT * rScore + (1 - RELEVANCE_WEIGHT) * gatedQuality, rScore, qScore };
+    const qScore = paperQualityScore(p, currentYear);
+    const relevance = relevanceScores?.[i] ?? null;
+    if (relevance != null) {
+      return { paper: p, score: combinedRankScore(relevance, qScore), relevance, qScore };
     }
-    return { paper: p, score: qScore, rScore: 0, qScore };
+    return { paper: p, score: qScore, relevance, qScore };
   });
 
   scored.sort((a, b) => b.score - a.score);
 
-  // Log top candidates and tail for debugging ranking decisions
-  const topN = Math.min(15, scored.length);
-  for (let i = 0; i < topN; i++) {
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const s = scored[i]!;
-    const rel = relevanceScores?.[papers.indexOf(s.paper)] ?? null;
+  // Log top candidates for debugging ranking decisions
+  for (const [i, s] of scored.slice(0, 15).entries()) {
     log.debug(
       { module: "Search" },
-      `rank #${i + 1}: combined=${s.score.toFixed(3)} rel=${s.rScore.toFixed(3)}(raw=${rel?.toFixed(3) ?? "n/a"}) qual=${s.qScore.toFixed(3)} | ${s.paper.title.slice(0, 70)}`,
+      `rank #${i + 1}: score=${s.score.toFixed(3)} p=${s.relevance?.toFixed(3) ?? "n/a"} qual=${s.qScore.toFixed(3)} | ${s.paper.title.slice(0, 70)}`,
     );
   }
 
   if (onScored != null) {
     const entries: RankedScoreEntry[] = scored.map((s, i) => ({
       paper: s.paper,
-      relevanceScore: relevanceScores != null ? s.rScore : null,
+      relevanceScore: s.relevance,
       qualityScore: s.qScore,
       finalScore: s.score,
       rankPosition: i + 1,

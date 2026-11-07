@@ -45,13 +45,13 @@ export interface PaperFunnelEntry {
   hadFulltextUrl: boolean;
 
   // ── Rank stage ──
-  /** Raw reranker relevance score [0, 1] (post-normalization) */
+  /** Raw reranker probability [0, 1], the max over the scored queries */
   relevanceScore: number | null;
   /** Bibliometric quality score [0, 1] (paperQualityScore output) */
   qualityScore: number | null;
   /** true = no quartile + no impactFactor; quality is structural zero, not low-rated */
   qualityDataMissing: boolean;
-  /** Combined RELEVANCE_WEIGHT × relevance + (1-w) × gatedQuality */
+  /** Combined rank score in logit space (Lib/OnlineRankScoring.ts) */
   finalScore: number | null;
   /** 1-based position in the FULL ranked list (may exceed topCandidates) */
   rankPosition: number | null;

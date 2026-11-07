@@ -34,6 +34,7 @@ import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { capPerWork } from "@/Services/Query/CandidateFusion";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { checkHealth } from "@/Lib/ServiceHealth";
+import { dedupeQueries } from "@/Lib/OnlineRankScoring";
 import { buildQueryReplay } from "@/Services/Query/Replay";
 import { queryStreamParamsSchema } from "@/Types/QueryReplay";
 
@@ -431,11 +432,13 @@ queriesRoute.post(
   zValidator("json", mcpSearchOnlineSchema),
   async (c) => {
     const body = c.req.valid("json");
+    // Independent search angles: each is searched and scored on its own; a paper keeps its best score.
+    const queries = dedupeQueries(body.queries);
     const plan: QueryPlan = {
       originalQuestion: body.queries[0] ?? "",
-      cleanedQuestion: body.queries[0] ?? "",
-      rewrites: body.queries,
-      keyphrases: body.queries,
+      cleanedQuestion: queries[0] ?? "",
+      rewrites: queries,
+      keyphrases: queries,
       keywords: [],
       queryIntent: "survey",
     };
@@ -443,6 +446,7 @@ queriesRoute.post(
     const degradations: string[] = [];
     const papers = await searchOnly(plan, {
       maxResults: body.maxResults,
+      rerankQueries: queries,
       sources: body.sources,
       filters: body.filters,
       signal: c.req.raw.signal,

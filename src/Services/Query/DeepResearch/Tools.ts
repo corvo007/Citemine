@@ -44,6 +44,7 @@ import { sanitizeLlmArgs, parseLlmArgs, formatEvidenceBlocks, formatChunkLabel }
 import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { refreshPaperEvidence, registerPaperEvidence } from "@/Services/Query/DeepResearch/PaperEvidenceLedger";
 import { log } from "@/Lib/Logger";
+import { dedupeQueries } from "@/Lib/OnlineRankScoring";
 import type { QueryPlan } from "@/Types/Query";
 import type { AskUserResponse } from "@/Types/DeepResearch";
 import {
@@ -658,11 +659,14 @@ async function executeSearchOnline(
     return { candidates: cached, diagnostics: [] };
   }
 
+  // The agent's queries are independent search angles: each is searched, and each is scored by
+  // the reranker on its own with a paper keeping its best score.
+  const queries = dedupeQueries(params.queries);
   const plan: QueryPlan = {
     originalQuestion: params.queries[0] ?? "",
-    cleanedQuestion: params.queries[0] ?? "",
-    rewrites: params.queries,
-    keyphrases: params.queries,
+    cleanedQuestion: queries[0] ?? "",
+    rewrites: queries,
+    keyphrases: queries,
     keywords: [],
     queryIntent: "survey",
   };
@@ -672,6 +676,7 @@ async function executeSearchOnline(
     progress: ctx.progress,
     signal: ctx.signal,
     maxResults: effectiveMaxResults,
+    rerankQueries: queries,
     sources: params.sources,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
     tracer: ctx.tracer,
