@@ -23,6 +23,13 @@ export interface FullTextOutput {
 class FullTextStepImpl extends BaseStep<FullTextInput, FullTextOutput | null> {
   name = "fulltext";
 
+  /**
+   * Strategies run one after another and linked table pages are fetched serially, each with its own
+   * timeout, so nothing else bounds the whole step. 11-01–11-07: 289 full-text steps took at most
+   * 15.6 s; twice that leaves the normal case alone and ends a stuck one, which then tries the PDF.
+   */
+  protected override readonly deadlineMs = 30_000;
+
   /** null = "step failed gracefully, proceed to next fallback" */
   protected override getFallback(_input: FullTextInput, _err: Error): null {
     return null;

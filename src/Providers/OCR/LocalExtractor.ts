@@ -275,6 +275,14 @@ const MIN_IMAGE_DIM = 120;
 // tables), a figure set as lone unmapped glyphs and read as text reaches 15%, a garbled layer ~100%.
 const MAX_DAMAGED_WORD_SHARE = 0.1;
 
+/**
+ * A document's OCR budget, counted after the model is warm: 30 s plus 5 s a page, checked between
+ * pages. 112 documents (up to 48 pages, 11-01–11-07) took 0.32 s a page median, 1.24 s p99 and 2.48 s
+ * at most, so only a stuck extraction reaches it. A single native call that never returns is not covered.
+ */
+const OCR_BASE_BUDGET_MS = 30_000;
+const OCR_PAGE_BUDGET_MS = 5_000;
+
 // ── Table Markdown Builder ──────────────────────────────────
 function buildMarkdownFromStructure(
   rows: NativeBBox[],
@@ -371,6 +379,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
   const realPageCount = docext().getPageCount(absPath);
   if (realPageCount === 0) throw new UnreadablePdfError("PDF has 0 pages: the file is damaged or incomplete");
+  const deadlineAt = Date.now() + OCR_BASE_BUDGET_MS + OCR_PAGE_BUDGET_MS * realPageCount;
 
   const pageCache = new Map<number, NativePageData>();
   function getPage(p: number): NativePageData {
@@ -453,6 +462,11 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     if (signal?.aborted === true) {
       const err = new Error("OCR aborted");
       err.name = "AbortError";
+      throw err;
+    }
+    if (Date.now() > deadlineAt) {
+      const err = new Error(`OCR exceeded its budget for ${realPageCount} pages at page ${pageNum + 1}`);
+      err.name = "TimeoutError";
       throw err;
     }
     // ── Phase 1: Extract page (MuPDF C in addon — PNG + text in one call) ──

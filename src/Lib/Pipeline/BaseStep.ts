@@ -22,6 +22,11 @@ export interface StepResult<T> {
   durationMs: number;
 }
 
+/** Read afresh: a stop can land while the step awaits. */
+function isAborted(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
+
 /** Thrown when a step detects abort signal */
 export class StepCancelledError extends Error {
   constructor(public stepName: string) {
@@ -54,6 +59,12 @@ export abstract class BaseStep<TInput, TOutput> {
     return undefined;
   }
 
+  /**
+   * Longest the step may work once it holds its slot; past it the step's signal aborts and the step
+   * fails with a TimeoutError (its fallback applies). Undefined = no deadline of its own.
+   */
+  protected readonly deadlineMs: number | undefined = undefined;
+
   async run(input: TInput, ctx: StepContext): Promise<StepResult<TOutput>> {
     const sem = this.getSemaphore(ctx);
     const start = Date.now();
@@ -77,8 +88,23 @@ export abstract class BaseStep<TInput, TOutput> {
 
       if (ctx.signal?.aborted === true) throw new StepCancelledError(this.name);
 
+      const deadline = this.deadlineMs != null ? AbortSignal.timeout(this.deadlineMs) : null;
+      const stepCtx =
+        deadline == null
+          ? ctx
+          : { ...ctx, signal: ctx.signal != null ? AbortSignal.any([ctx.signal, deadline]) : deadline };
       ctx.onProgress?.(this.name, "processing");
-      const output = await this.execute(input, ctx);
+      let output: TOutput;
+      try {
+        output = await this.execute(input, stepCtx);
+      } catch (err) {
+        if (deadline?.aborted === true && !isAborted(ctx.signal)) {
+          const timeout = new Error(`${this.name} exceeded its ${this.deadlineMs} ms deadline`);
+          timeout.name = "TimeoutError";
+          throw timeout;
+        }
+        throw err;
+      }
       ctx.onProgress?.(this.name, "done");
 
       return { output, status: "success", durationMs: Date.now() - start };

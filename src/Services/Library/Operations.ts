@@ -53,6 +53,13 @@ import { randomBytes } from "node:crypto";
 import { BoundedMap } from "@/Lib/BoundedMap";
 
 const candidateStore = new BoundedMap<string, NormalizedPaper>(2000);
+/** Whole-enrichment bound. 11-01–11-07: 36 online searches enriched in 1.9 s median, 9.3 s at most. */
+const ENRICH_DEADLINE_MS = 15_000;
+
+/** Read afresh: a stop can land while a step awaits. */
+function isStopped(signal: AbortSignal | undefined): boolean {
+  return signal?.aborted === true;
+}
 
 /** Cache papers and return candidateId → paper mapping. */
 export function cacheCandidates(papers: NormalizedPaper[]): Map<string, NormalizedPaper> {
@@ -320,11 +327,22 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     tid: TID_BACKGROUND,
     attrs: { paperCount: papersToEnrich.length, totalDeduped: dedupedPapers.length, enrichCap },
   });
+  // S2 lookup and journal quality each retry with their own timeouts, so nothing bounded the whole step
+  const enrichDeadline = AbortSignal.timeout(ENRICH_DEADLINE_MS);
   try {
-    await enrichPapers(papersToEnrich, config.searchProviders, signal);
+    await enrichPapers(
+      papersToEnrich,
+      config.searchProviders,
+      signal != null ? AbortSignal.any([signal, enrichDeadline]) : enrichDeadline,
+    );
   } catch (err) {
-    enrichSpan?.setStatus("error");
-    throw err;
+    if (!enrichDeadline.aborted || isStopped(signal)) {
+      enrichSpan?.setStatus("error");
+      throw err;
+    }
+    // Ranking works without the missing journal data; the papers keep what was filled in time
+    enrichSpan?.setStatus("degraded");
+    log.warn({ module: "Search" }, `Enrichment stopped at its ${ENRICH_DEADLINE_MS} ms deadline: ${String(err)}`);
   } finally {
     enrichSpan?.end();
   }
