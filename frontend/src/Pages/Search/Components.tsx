@@ -1,7 +1,7 @@
 import { Check, ChevronRight, Copy, ExternalLink, FileText, Loader2, Search, Square, SquareCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/Lib/I18n/Message";
-import { ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
+import { ExtractionBadge, ObjectTypeBadge, QuartileBadge, StudyTagBadge } from "@/Components/SourceBadges";
 import { writePlainText } from "@/Features/Export/Clipboard";
 import { useCopy } from "@/Features/Export/CopyButton";
 import { Badge, EmptyState, Kbd, cn } from "@/Components/Ui";
@@ -157,6 +157,7 @@ export function EvidenceCard({
   const explanation = item.rationale?.explanation?.trim() ?? "";
   const toggle = pick?.toggle ?? null;
   const checked = toggle != null && pick?.checked === true;
+  const studyTags = item.rationale?.studyTags ?? [];
   return (
     <article
       id={`evidence-${item.contextId}`}
@@ -199,6 +200,9 @@ export function EvidenceCard({
         <span className="flex shrink-0 items-center gap-1.5">
           <QuartileBadge quartile={item.docQuartile} />
           <ObjectTypeBadge objectType={item.objectType} />
+          {studyTags.map((tag) => (
+            <StudyTagBadge key={tag} tag={tag} />
+          ))}
           <ExtractionBadge issue={item.extractionIssue} />
           {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
           {unrelated && <Badge tone="neutral">{t("search.likelyUnrelated")}</Badge>}

@@ -166,19 +166,32 @@ export function buildUserPrompt(
 
   // Use <evidence> tags for clear data boundaries (Anthropic/Google best practice)
   let idx = 0;
+  // Passages are ordered by score, so one paper's passages are not adjacent: its first passage
+  // carries the abstract (species, phase, population), the later ones point back to it.
+  const firstIdByWork = new Map<string, string>();
   const fullTextBlock = evidence
     .map((e) => {
       idx++;
       const shortId = `E${idx}`;
       idMap.set(shortId, ctxId(e.objectId));
       const score = effectiveScore(e).toFixed(3);
-      const sourceLine = formatSourceLine(docMeta.get(e.workId));
+      const doc = docMeta.get(e.workId);
+      const sourceLine = formatSourceLine(doc);
+      const firstId = firstIdByWork.get(e.workId);
+      if (firstId == null) firstIdByWork.set(e.workId, shortId);
+      const abstract = doc?.abstract?.trim() ?? "";
+      const abstractLine =
+        firstId != null
+          ? `Study context: same paper as ${firstId}\n`
+          : abstract.length > 0
+            ? `Study context (abstract): ${abstract}\n`
+            : "";
       const captionLine = e.caption !== null ? `Caption: ${e.caption}\n` : "";
       const issue = extractionIssues?.get(e.objectId);
       const issueLine = issue != null ? `Extraction note: ${issue.detail}\n` : "";
       return (
         `<evidence id="${shortId}" type="${e.objectType}" relevance="${score}">\n` +
-        `${sourceLine}${issueLine}${captionLine}${e.content}\n` +
+        `${sourceLine}${abstractLine}${issueLine}${captionLine}${e.content}\n` +
         `</evidence>`
       );
     })

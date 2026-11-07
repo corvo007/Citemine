@@ -83,17 +83,24 @@ export function listPassagesToExplain(queryId: string, limit: number) {
       title: contexts.docTitle,
       sourceText: contexts.sourceText,
       summary: contexts.summary,
+      abstract: works.abstract,
       table: sql<string | null>`CASE WHEN ${contexts.objectType} = 'table' AND json_valid(${evidenceObjects.rawPayload})
         AND json_type(${evidenceObjects.rawPayload}, '$.content') = 'text'
         THEN NULLIF(json_extract(${evidenceObjects.rawPayload}, '$.content'), '') END`,
     })
     .from(contexts)
     .leftJoin(evidenceObjects, and(eq(evidenceObjects.id, contexts.id), eq(evidenceObjects.workId, contexts.workId)))
+    .leftJoin(works, eq(works.id, contexts.workId))
     .where(eq(contexts.queryId, queryId))
     .orderBy(asc(contexts.rank))
     .limit(limit)
     .all()
-    .map((row) => ({ contextId: row.contextId, title: row.title, text: row.table ?? row.sourceText ?? row.summary }));
+    .map((row) => ({
+      contextId: row.contextId,
+      title: row.title,
+      text: row.table ?? row.sourceText ?? row.summary,
+      abstract: row.abstract,
+    }));
 }
 
 /** Save the rationales of one batch of a run's passages. */
@@ -442,6 +449,8 @@ export function getQueryWithContexts(queryId: string) {
             pdfUrl: works.pdfUrl,
             landingPageUrl: works.landingPageUrl,
             fulltextSource: works.fulltextSource,
+            abstract: works.abstract,
+            paperType: works.paperType,
           })
           .from(works)
           .where(inArray(works.id, workIds))
@@ -479,6 +488,7 @@ export function getQueryWithContexts(queryId: string) {
     contexts: ctxRows.map((ctx) => {
       const work = ctx.workId != null ? workById.get(ctx.workId) : undefined;
       const paper = ctx.workId != null ? papers.get(ctx.workId) : undefined;
+      const rationale = ctx.rationale != null ? evidenceRationaleSchema.parse(JSON.parse(ctx.rationale)) : null;
       return {
         ...ctx,
         paperId: ctx.workId ?? null,
@@ -486,7 +496,7 @@ export function getQueryWithContexts(queryId: string) {
         docQuartile: paper?.quartile ?? null,
         extractionIssue:
           ctx.extractionIssue != null ? extractionIssueSchema.parse(JSON.parse(ctx.extractionIssue)) : null,
-        rationale: ctx.rationale != null ? evidenceRationaleSchema.parse(JSON.parse(ctx.rationale)) : null,
+        rationale,
         pdfUrl: paper != null ? storedPdfUrl(paper.paperId, paper.hasLocalPdf) : null,
         fulltextSource: work?.fulltextSource ?? null,
         externalUrl:

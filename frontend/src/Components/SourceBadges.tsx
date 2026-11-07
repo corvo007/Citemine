@@ -1,6 +1,6 @@
 import { AlertTriangle, Image as ImageIcon, Table as TableIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Badge } from "@/Components/Ui";
+import { Badge, type BadgeTone } from "@/Components/Ui";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 import { fulltextSourceSchema } from "@/Types/Library";
 
@@ -73,4 +73,36 @@ export function FulltextSourceBadge({ source }: { source: string | null | undefi
   if (source == null) return null;
   const known = fulltextSourceSchema.safeParse(source);
   return <Badge tone="outline">{known.success ? t(FULLTEXT_SOURCE_KEYS[known.data]) : source}</Badge>;
+}
+
+const REVIEW_TAG = /综述|荟萃|系统评价|\bmeta\b|\breviews?\b/iu;
+/** Explicit bench settings only: "细胞" alone also sits inside tumour names such as 胶质母细胞瘤. */
+const BENCH_TAG = /体外|细胞系|细胞培养|类器官|计算模拟|分子对接|\b(?:in vitro|in silico|docking|cell lines?|organoids?)\b/iu;
+/** Checked before the clinical family, so "临床前" and model systems never read as human evidence. */
+const PRECLINICAL_TAG =
+  /动物|小鼠|大鼠|仓鼠|裸鼠|家兔|灵长类|临床前|体内|异种移植|模型|\b(?:mouse|mice|murine|rats?|hamsters?|rabbits?|animal|in vivo|xenograft|preclinical)\b/iu;
+const CLINICAL_TAG =
+  /临床|随机|双盲|安慰剂|队列|病例|受试者|志愿者|患者|人体|\b(?:clinical|phase|rct|cohort|trial|patients?|volunteers)\b/iu;
+
+/**
+ * The tone a study tag is shown in: green for human clinical evidence, amber as the warning that a
+ * figure comes from animals or another preclinical model, purple for bench and computational work,
+ * grey for secondary literature, outline for populations and other conditions.
+ */
+export function studyTagTone(tag: string): BadgeTone {
+  if (REVIEW_TAG.test(tag)) return "neutral";
+  if (BENCH_TAG.test(tag)) return "struct";
+  if (PRECLINICAL_TAG.test(tag)) return "warn";
+  if (CLINICAL_TAG.test(tag)) return "ok";
+  return "outline";
+}
+
+/** A badge for study design, experimental model, or cohort tags (e.g. [临床 III 期], [动物: 小鼠], [实体瘤]). */
+export function StudyTagBadge({ tag }: { tag: string }) {
+  const tone = studyTagTone(tag);
+  return (
+    <Badge tone={tone} title={tag}>
+      {tag}
+    </Badge>
+  );
 }

@@ -90,6 +90,7 @@ export interface DocMeta {
   sources: string | null;
   /** article | review | preprint | ... — lets the answer model tell reviews from primary studies */
   paperType: string | null;
+  abstract: string | null;
   /** JCR quartile, resolved as the paper library resolves it */
   quartile: string | null;
   hasLocalPdf: boolean;
@@ -115,6 +116,7 @@ export function loadDocMetadata(candidates: CandidateEvidence[]): Map<string, Do
       isRetracted: works.isRetracted,
       sources: works.sources,
       paperType: works.paperType,
+      abstract: works.abstract,
     })
     .from(works)
     .where(inArray(works.id, workIds))

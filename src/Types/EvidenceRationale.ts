@@ -15,6 +15,8 @@ export const evidenceRationaleSchema = z.object({
   quote: z.string().nullable(),
   /** For a quote from a table's data row, that table's header row. */
   quoteHeader: z.string().nullable(),
+  /** Study condition and design tags, e.g. ["临床 III 期", "动物: 小鼠", "实体瘤"] */
+  studyTags: z.array(z.string()).optional(),
 });
 export type EvidenceRationale = z.infer<typeof evidenceRationaleSchema>;
 
