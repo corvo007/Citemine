@@ -1,7 +1,7 @@
 import { Check, ChevronRight, Copy, ExternalLink, FileText, Loader2, Search, Square, SquareCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/Lib/I18n/Message";
-import { ExtractionBadge, ObjectTypeBadge, QuartileBadge, StudyTagBadge } from "@/Components/SourceBadges";
+import { EvidenceTagBadge, ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
 import { writePlainText } from "@/Features/Export/Clipboard";
 import { useCopy } from "@/Features/Export/CopyButton";
 import { Badge, EmptyState, Kbd, cn } from "@/Components/Ui";
@@ -157,7 +157,7 @@ export function EvidenceCard({
   const explanation = item.rationale?.explanation?.trim() ?? "";
   const toggle = pick?.toggle ?? null;
   const checked = toggle != null && pick?.checked === true;
-  const studyTags = item.rationale?.studyTags ?? [];
+  const evidenceTags = item.rationale?.evidenceTags ?? [];
   return (
     <article
       id={`evidence-${item.contextId}`}
@@ -218,10 +218,10 @@ export function EvidenceCard({
           </span>
         ) : null}
       </div>
-      {studyTags.length > 0 && (
+      {evidenceTags.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1">
-          {studyTags.map((tag) => (
-            <StudyTagBadge key={tag} tag={tag} />
+          {evidenceTags.map((tag) => (
+            <EvidenceTagBadge key={tag.label} tag={tag} />
           ))}
         </div>
       )}

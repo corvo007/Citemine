@@ -1,5 +1,24 @@
 import { z } from "zod";
 
+/** What a tag's evidence was obtained from, as the model read it. The interface colours by this, never by the tag's words. */
+export const evidenceTagKindSchema = z.enum([
+  "clinical",
+  "human",
+  "animal",
+  "bench",
+  "computational",
+  "literature",
+  "other",
+]);
+export type EvidenceTagKind = z.infer<typeof evidenceTagKindSchema>;
+
+export const evidenceTagSchema = z.object({
+  /** The model's free label, in its field's own words: "fMRI 实验", "健康受试者". */
+  label: z.string(),
+  kind: evidenceTagKindSchema,
+});
+export type EvidenceTag = z.infer<typeof evidenceTagSchema>;
+
 /**
  * Why a list-only search's passage bears on the question (docs/plans/2026-10-31-list-only-quick-search.md):
  * a model explains its specific contribution and picks a source span for checking it.
@@ -15,8 +34,8 @@ export const evidenceRationaleSchema = z.object({
   quote: z.string().nullable(),
   /** For a quote from a table's data row, that table's header row. */
   quoteHeader: z.string().nullable(),
-  /** The model's free tags for the evidence and who it was studied in, e.g. ["fMRI 实验", "健康受试者"]. */
-  studyTags: z.array(z.string()).optional(),
+  /** The design and the population of this passage's evidence; absent on runs saved before tags had a kind. */
+  evidenceTags: z.array(evidenceTagSchema).optional(),
 });
 export type EvidenceRationale = z.infer<typeof evidenceRationaleSchema>;
 
