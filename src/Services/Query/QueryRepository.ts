@@ -82,6 +82,7 @@ export function listPassagesToExplain(queryId: string, limit: number) {
       contextId: contexts.id,
       title: contexts.docTitle,
       section: contexts.section,
+      objectType: contexts.objectType,
       sourceText: contexts.sourceText,
       summary: contexts.summary,
       abstract: works.abstract,
@@ -100,6 +101,7 @@ export function listPassagesToExplain(queryId: string, limit: number) {
       contextId: row.contextId,
       title: row.title,
       section: row.section,
+      objectType: row.objectType,
       text: row.table ?? row.sourceText ?? row.summary,
       abstract: row.abstract,
     }));

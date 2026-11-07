@@ -69,7 +69,7 @@ List what the question asks to find out. Each label names one piece of informati
 Reply with JSON only, in this shape: {"aspects":["label"]}`;
 
 const EXPLAIN_SYSTEM = `You annotate source passages for a researcher who scans a list of evidence.
-For every numbered passage, explain its usefulness for this specific research question, using the passage and its study background:
+For every numbered passage, explain its usefulness for this specific research question, using the passage and its study background; a Caption line names what a table's rows and columns report:
 - aspects: the listed aspects it addresses (copy their labels; an empty list when it addresses none)
 - relevance: "direct" when it states concrete information, regimens, parameters, outcomes, or synthesis answering the question or an aspect in the target population/system (including a primary clinical trial or experiment reporting the exact regimen, dose, or protocol it administered, or evidence contradicting a premise); "partial" when it gives related background, methods without the requested readout, or evidence from another species, model, or setting (such as animal or in vitro dosing for a human clinical question); "none" when it is about something else or names the subject only in passing. Grade what the passage states, not who first reported it: a review, table or recounted finding that states the answer is "direct"
 - When question requirements are given, "direct" means the passage states the answer under the required conditions (the population, system, intervention, comparison, measure or setting they name); a passage that states it only for an excluded case, or for a different population, system or setting than required, is "partial" at most. Preferences and uncertain points do not decide the grade; name them in the explanation when the passage settles one
@@ -227,6 +227,8 @@ interface Passage {
   title: string | null;
   /** The section the passage sits under; the abstract itself gets no study background. */
   section?: string | null;
+  /** A table or figure's section is its caption, which names what the cells measure. */
+  objectType?: string | null;
   text: string;
   /** The paper's abstract, given to the model as the passage's study background. */
   abstract?: string | null;
@@ -328,7 +330,12 @@ async function explainBatch(
         passage.abstract != null && passage.abstract.trim().length > 0 && !isAbstractSection(passage.section)
           ? `\nStudy background: ${passage.abstract.trim()}`
           : "";
-      return `[${index + 1}] ${passage.title ?? ""}${bg}\nPassage:\n${passage.text}`;
+      const section = passage.section?.trim() ?? "";
+      const heading =
+        section.length === 0 || passage.text.trimStart().startsWith(section)
+          ? ""
+          : `\n${passage.objectType === "text" ? "Section" : "Caption"}: ${section}`;
+      return `[${index + 1}] ${passage.title ?? ""}${bg}${heading}\nPassage:\n${passage.text}`;
     })
     .join("\n\n");
   const language = LABEL_LANGUAGES[detectLanguage(question)];
