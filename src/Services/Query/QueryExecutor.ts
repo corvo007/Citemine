@@ -196,7 +196,7 @@ export async function executeQuery(
       });
       planSpan.end();
       progress.timings = ctx.getTimings();
-      rationale.useConcepts(localConceptGroups(plan));
+      rationale.useConcepts(localConceptGroups(plan), plan.questionAnalysis);
 
       // Merge user-specified filters with planner-suggested filters (stricter wins)
       const mergedFilters = mergeFilters(filters, plan.suggestedFilters);

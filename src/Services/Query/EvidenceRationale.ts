@@ -37,6 +37,7 @@ import {
 } from "@/Types/EvidenceRationale";
 import { Semaphore } from "@/Lib/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
+import type { QuestionAnalysis } from "@/Types/Query";
 
 /**
  * The candidate band: the reranked passages, in rank order, that are explained and that an answer
@@ -71,6 +72,7 @@ const EXPLAIN_SYSTEM = `You annotate source passages for a researcher who scans 
 For every numbered passage, explain its usefulness for this specific research question, using the passage and its study background:
 - aspects: the listed aspects it addresses (copy their labels; an empty list when it addresses none)
 - relevance: "direct" when it states concrete information, regimens, parameters, outcomes, or synthesis answering the question or an aspect in the target population/system (including a primary clinical trial or experiment reporting the exact regimen, dose, or protocol it administered, or evidence contradicting a premise); "partial" when it gives related background, methods without the requested readout, or evidence from another species, model, or setting (such as animal or in vitro dosing for a human clinical question); "none" when it is about something else or names the subject only in passing. Grade what the passage states, not who first reported it: a review, table or recounted finding that states the answer is "direct"
+- When question requirements are given, "direct" means the passage states the answer under the required conditions (the population, system, intervention, comparison, measure or setting they name); a passage that states it only for an excluded case, or for a different population, system or setting than required, is "partial" at most. Preferences and uncertain points do not decide the grade; name them in the explanation when the passage settles one
 - explanation: one or two short sentences in the question's language. Lead with the specific finding, quantity, regimen, comparison, method or relationship this passage contributes and connect it to what the question asks. Keep decisive conditions (population/phase, sample size, material, model, time, units) and name an important mismatch (such as preclinical model vs human clinic) or missing requested readout when relevant. For "none", state the incidental overlap and why it gives no useful evidence. Limit absence claims to this passage.
 - quote: one contiguous sentence or span copied character for character from the Passage text, never from the study background, anchoring the explanation's main concrete contribution. If the explanation draws on separate sentences, choose the main supporting sentence; retain every word and punctuation mark inside the chosen span, with no omissions or added ellipses. For a table, copy the relevant data row. Empty for "none".
 - evidenceTags: at most 2 short tags for where this passage's evidence comes from, each with a label and a kind. Write each label in the explanation's language, lowercase except acronyms. The first names the study design or kind of evidence in the words a researcher of this field would use: for an English explanation such as "phase III trial", "mouse model", "cell culture", "fMRI experiment", "panel survey", "quasi-experiment", "physicochemical assay", "benchmark", "systematic review"; for a Chinese one such as "临床 III 期", "小鼠模型", "体外细胞实验", "fMRI 实验", "面板调查", "准实验", "理化表征", "基准评测", "系统综述". The second is optional and names the population, model system or material studied, such as "solid tumor patients" or "健康受试者". Judge what this passage itself reports, not the paper's title. A passage that only recounts other authors' findings inside a primary study gets "cited findings" ("文献转述" in Chinese); keep review labels for papers that are reviews. Use a clinical label only for patients or a clinical trial; an experiment on healthy volunteers takes the experiment's own name. Never tag the topic, the drug or the subject matter. A reference list or bare citation gets an empty list, as does any passage that does not say.
@@ -296,8 +298,24 @@ function checkedRationale(
   };
 }
 
+/** The planner's reading of the question, for the model to grade against; nothing when the planner gave none. */
+function requirementsBlock(analysis: QuestionAnalysis | undefined): string {
+  if (analysis == null) return "";
+  const lines = [`Question requirements, as the question itself states them: objective: ${analysis.objective}`];
+  for (const [name, items] of [
+    ["required", analysis.required],
+    ["preferred", analysis.preferred],
+    ["excluded", analysis.excluded],
+    ["uncertain", analysis.uncertain],
+  ] as const) {
+    if (items.length > 0) lines.push(`- ${name}: ${items.join("; ")}`);
+  }
+  return `\n${lines.join("\n")}`;
+}
+
 async function explainBatch(
   question: string,
+  analysis: QuestionAnalysis | undefined,
   aspects: readonly string[],
   passages: readonly Passage[],
   config: LlmProvider,
@@ -314,7 +332,7 @@ async function explainBatch(
     })
     .join("\n\n");
   const language = LABEL_LANGUAGES[detectLanguage(question)];
-  const user = `Research question: ${question}${language != null ? `\nExplanation language: ${language}` : ""}\nAspects: ${aspects.map((aspect) => `"${aspect}"`).join(", ")}\n\nPassages:\n\n${blocks}`;
+  const user = `Research question: ${question}${requirementsBlock(analysis)}${language != null ? `\nExplanation language: ${language}` : ""}\nAspects: ${aspects.map((aspect) => `"${aspect}"`).join(", ")}\n\nPassages:\n\n${blocks}`;
   const reply = await callForJson(
     explainReplySchema,
     EXPLAIN_SYSTEM,
@@ -337,18 +355,19 @@ async function explainBatch(
  */
 async function explainWithRecheck(
   question: string,
+  analysis: QuestionAnalysis | undefined,
   aspects: readonly string[],
   passages: readonly Passage[],
   config: LlmProvider,
   signal: AbortSignal | undefined,
   onUsage: (usage: TokenUsage) => void,
 ): Promise<Array<{ contextId: string; rationale: EvidenceRationale }>> {
-  const items = await explainBatch(question, aspects, passages, config, signal, onUsage);
+  const items = await explainBatch(question, analysis, aspects, passages, config, signal, onUsage);
   const byContext = new Map(items.map((item) => [item.contextId, item]));
   for (const passage of passages) {
     if (byContext.get(passage.contextId)?.rationale.explanation != null) continue;
     try {
-      const [again] = await explainBatch(question, aspects, [passage], config, signal, onUsage);
+      const [again] = await explainBatch(question, analysis, aspects, [passage], config, signal, onUsage);
       if (again?.rationale.explanation != null) byContext.set(passage.contextId, again);
     } catch (err) {
       if (signal?.aborted === true) throw err;
@@ -377,6 +396,7 @@ export interface ExplainOutcome {
 export async function explainEvidence(input: {
   queryId: string;
   question: string;
+  analysis: QuestionAnalysis | undefined;
   aspects: readonly string[];
   config: LlmProvider;
   write: SseWriter;
@@ -394,6 +414,7 @@ export async function explainEvidence(input: {
       try {
         const items = await explainWithRecheck(
           input.question,
+          input.analysis,
           input.aspects,
           batch,
           input.config,
@@ -440,8 +461,8 @@ export async function explainEvidence(input: {
 
 /** A run's explanations: created before retrieval, fed the plan's concepts, run once its passages are saved. */
 export interface RunRationale {
-  /** Saves and sends the retrieval concepts the client matches in each passage. */
-  useConcepts(concepts: EvidenceConcepts): void;
+  /** Saves and sends the retrieval concepts the client matches in each passage; the planner's reading of the question grades the passages. */
+  useConcepts(concepts: EvidenceConcepts, analysis?: QuestionAnalysis): void;
   /**
    * Explains the saved candidate band and returns its verdicts; a model that cannot be called or a
    * failed batch is a notice, not a failure, and leaves those passages without a verdict.
@@ -487,12 +508,14 @@ export function startRunRationale(input: {
   const config = canExplain(input.config) ? input.config : null;
   // Asked once the plan's concepts are known, so the aspects can leave them out; done long before the passages are.
   let aspects: Promise<string[]> | null = null;
+  let analysis: QuestionAnalysis | undefined;
   const askAspects = (concepts: EvidenceConcepts) =>
     config != null
       ? startQuestionAspects(input.queryId, input.question, concepts, config, input.write, input.signal, countTokens)
       : null;
   return {
-    useConcepts(concepts) {
+    useConcepts(concepts, questionAnalysis) {
+      analysis = questionAnalysis;
       setQueryConcepts(input.queryId, concepts);
       void input.write("evidence_concepts", { concepts });
       aspects ??= askAspects(concepts);
@@ -517,7 +540,13 @@ export function startRunRationale(input: {
       pipeline.startTimer("explaining");
       span.setAttr("model", config.model);
       try {
-        const outcome = await explainEvidence({ ...input, config, aspects: await aspects, onUsage: countTokens });
+        const outcome = await explainEvidence({
+          ...input,
+          config,
+          analysis,
+          aspects: await aspects,
+          onUsage: countTokens,
+        });
         span.setAttr("passages", outcome.passages);
         span.setAttr("explained", outcome.explained);
         span.setAttr("quoted", outcome.quoted);

@@ -43,4 +43,4 @@ RRF → Reranker → capPerWork(2) → 前 30 = 候选带（CANDIDATE_BAND）
 
 ## 状态
 
-- 11-07：已实施并实跑验证。回答模式（本地）：GLP-1 头对头 99 s（候选带 30，判为 direct 17，回答引用 8 条全是 direct，回答输入 15K token）、橡胶手错觉 46 s（direct 8，回答输入 7K token）；只列证据 BPA vs BSH 27 s（100 条中判读 30，原来平均 43 s）。判读一波 10–13 s。SURMOUNT-5 进入候选带（第 16、24 名）并被判 direct。冻结池重放见 `docs/reports/2026-11-07-second-stage-replay.md`：42 题返回集直接率 54.0% → 73.0%（开发集 82.4% 过线，困难集 57.9% 未过），第一版；下一版把 `questionAnalysis` 接进判读。留出集人工抽检未做。
+- 11-07：已实施并实跑验证。回答模式（本地）：GLP-1 头对头 99 s（候选带 30，判为 direct 17，回答引用 8 条全是 direct，回答输入 15K token）、橡胶手错觉 46 s（direct 8，回答输入 7K token）；只列证据 BPA vs BSH 27 s（100 条中判读 30，原来平均 43 s）。判读一波 10–13 s。SURMOUNT-5 进入候选带（第 16、24 名）并被判 direct。冻结池重放见 `docs/reports/2026-11-07-second-stage-replay.md`：42 题返回集直接率 54.0% → 73.0%（开发集 82.4% 过线，困难集 57.9% 未过），第一版。第二版（判读接入 `questionAnalysis`）：开发集 83.9%、困难集 56.3%、全部 73.4%，direct 判定精度两集都升；困难集只看题面打标则 75.9%，差距主要是冻结判定条件比题面严。两版做完，按教训 #70 停止迭代这条信号，第二版保留。留出集人工抽检未做。

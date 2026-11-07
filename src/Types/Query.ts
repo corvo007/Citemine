@@ -123,6 +123,7 @@ export const questionAnalysisSchema = z.object({
   excluded: z.array(z.string().trim().min(1)).max(5),
   uncertain: z.array(z.string().trim().min(1)).max(5),
 });
+export type QuestionAnalysis = z.infer<typeof questionAnalysisSchema>;
 
 /**
  * Terms one concept group holds: room for the alternatives a user lists (seven indications in one
