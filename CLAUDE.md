@@ -87,8 +87,6 @@
 - 快搜基于证据的追问、冻结证据补生成回答（`docs/plans/2026-11-06-prompt-and-synthesis-calibration.md`）
 - 独立聊天页、复制粘贴矩阵（`docs/plans/2026-10-25-follow-up-questions.md`）
 - ChatGPT 订阅登录评估（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`，待评估，未排期）
-- 在线获取名额是否给排名靠前的论文保留位：现在先下完的 5 篇占满名额，排名第 1 的 PDF 可能被跳过（`docs/reports/2026-11-07-simulated-users.md` 问题 a）
-
 ### 进行中
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
