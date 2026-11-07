@@ -35,8 +35,9 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     model: "Qwen/Qwen3-Reranker-8B",
     topN: 100,
     maxInputChars: 8000,
-    // 11-01–11-07: 187 successful SiliconFlow calls took at most 17.5 s; each timeout at 30 s cost 30 s
-    timeoutMs: 20000,
+    // 11-08: 20 s (from 187 successful calls, all ≤ 17.5 s) timed out 11 times in 13 local runs on a slow
+    // evening and every retry succeeded, so the margin was too thin; back to 30 s by user decision
+    timeoutMs: 30000,
   },
 
   ocr: {

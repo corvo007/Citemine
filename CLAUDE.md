@@ -198,7 +198,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 模式 | 当前实测 | SLO | 瓶颈 |
 | --- | --- | --- | --- |
 | Local 快搜 | 只列证据 15.6 s（p50，p90 20.5 s，11-07 起 86 次，多为 42 题重放）；回答模式 46 s / 99 s（仅 2 次，超 SLO，样本不足） | ≤ 30 s | 判读 7.0 s + 重排 4.9 s + planning 2.8 s；回答生成约 50 s |
-| Online 快搜 | 只列证据 35–54 s（hybrid，11-08 调参后 8 次串行，含 2 道新题；不含回答约 20 s，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`） | ≤ 60 s | 获取 + 入库 p50 11–15 s；长尾为 reranker 超时重试（11-08 起 20 s 一次）与 PDF OCR |
+| Online 快搜 | 只列证据 35–54 s（hybrid，11-08 调参后 8 次串行，含 2 道新题；不含回答约 20 s，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`） | ≤ 60 s | 获取 + 入库 p50 11–15 s；长尾为 reranker 超时重试（30 s 一次，11-08 试过 20 s 后撤回）与 PDF OCR |
 | 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 模型加载约 12 s，在线快搜 / DR 开始时提前做 |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
 

@@ -118,7 +118,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
-| 快搜超时、并发与截止线（11-08） | **已完成并串行重跑**。入库嵌入并行、查询嵌入单独限流、去掉嵌套重试（查询嵌入、Planner）；全文请求一候选一槽；重排器与 PDF 下载超时 20 s，html_scraper / Unpaywall / Sci-Hub 改读设置；enrich 15 s、全文一步 30 s、本地 OCR 30 s + 每页 5 s 截止；删除没人传的 `targetIngested`。两道新题的嵌入尾巴约 2 s（原中位 28.7 s）。未覆盖：单个 OCR 原生调用卡死、判读复查总上限 | [调参报告](../reports/2026-11-08-quick-search-latency-tuning.md) |
+| 快搜超时、并发与截止线（11-08） | **已完成并串行重跑**。入库嵌入并行、查询嵌入单独限流、去掉嵌套重试（查询嵌入、Planner）；全文请求一候选一槽；PDF 下载超时 20 s（重排器试过 20 s，同日撤回 30 s），html_scraper / Unpaywall / Sci-Hub 改读设置；enrich 15 s、全文一步 30 s、本地 OCR 30 s + 每页 5 s 截止；删除没人传的 `targetIngested`。两道新题的嵌入尾巴约 2 s（原中位 28.7 s）。未覆盖：单个 OCR 原生调用卡死、判读复查总上限 | [调参报告](../reports/2026-11-08-quick-search-latency-tuning.md) |
 | 核心阶段与结构重构（03） | **Phase 1–6 与本轮重构已归档**。管线、结构、库领域、全文提取、多库、内容寻址与元数据基础 | [实施总计划](2026-03-13-implementation-plan.md)、[管线重构](2026-03-14-pipeline-refactor.md)、[结构重构](2026-03-17-structural-refactor.md)、[领域归属](2026-03-20-library-layer-consolidation.md)、[完整历史](archive/completed-history-2026-10-29.md) |
 | Library-as-Tag 与管线统一（04～05） | **已完成当轮迁移**。全局唯一论文与 junction 标签、OCR / HTML 汇合后处理、对象 ID 统一、元数据读取与资源清理 | [标签数据模型](2026-04-30-library-as-tag-redesign.md)、[后处理统一](2026-04-30-pipeline-post-processing-unification.md) |
 | HTTP 重试与上下文压缩（04） | **已实现**。共享重试、健康熔断、入库回滚 / 预检、turn-based compaction、消息结构验证与失败熔断 | [HTTP 重设计](2026-04-29-http-retry-middleware-redesign.md)、[上下文重设计](2026-04-27-context-compaction-redesign.md) |
