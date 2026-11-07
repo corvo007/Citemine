@@ -88,7 +88,9 @@ export async function onlineSearch(
     downloadProviders: config.downloadProviders,
     acquisitionMode: config.acquisitionMode,
     fresh: opts?.fresh,
-    fulltextConcurrency: config.initialConcurrency,
+    // One publisher request per candidate, all started together: 6 slots for 10 candidates made 90 of
+    // them wait a median 1.9 s in the 11-07 runs. OCR keeps its own, smaller limit (ocrSem).
+    fulltextConcurrency: Math.max(config.initialConcurrency, ranked.length),
     downloadConcurrency: config.initialConcurrency,
     pMapConcurrency: ACQUISITION_CONCURRENCY,
     tracer,

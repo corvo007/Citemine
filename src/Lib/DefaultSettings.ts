@@ -35,7 +35,8 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     model: "Qwen/Qwen3-Reranker-8B",
     topN: 100,
     maxInputChars: 8000,
-    timeoutMs: 30000,
+    // 11-01–11-07: 187 successful SiliconFlow calls took at most 17.5 s; each timeout at 30 s cost 30 s
+    timeoutMs: 20000,
   },
 
   ocr: {
@@ -85,7 +86,8 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
       { provider: "biorxiv", enabled: true, timeoutMs: 15000 },
     ],
     pdfSourceProviders: [{ provider: "oa_direct", enabled: true, skipHeadValidation: false }],
-    downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 30000 }],
+    // 11-01–11-07: 101 successful PDF fetches took at most 18.2 s; one timeout plus its retry took 62 s
+    downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 20000 }],
     fullTextProviders: [
       { provider: "html_scraper", enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },
     ],
