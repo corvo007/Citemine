@@ -529,6 +529,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
 
     // ── Phase 3: Caption matching ──
     const captionMap = new Map<NativeDetection, string>();
+    const tableCaptionDets = new Set<NativeDetection>();
     for (const capDet of captionDets) {
       const capText = matchTextInBox(textIndex, {
         x1: capDet.box[0],
@@ -556,13 +557,18 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       if (bestTarget != null && bestDist < PDF_RENDER_ZOOM * 80) {
         const existing = captionMap.get(bestTarget);
         captionMap.set(bestTarget, existing != null ? existing + " " + capText.trim() : capText.trim());
+        if (tableDets.includes(bestTarget)) tableCaptionDets.add(capDet);
       }
     }
 
     // ── Phase 4: Pre-scale detections to PDF coords + exclude MuPDF blocks ──
     const zoom = PDF_RENDER_ZOOM;
-    const excludeBoxesPdf = scaleDetsToPdf([...excludeDets, ...(enableTables ? tableDets : []), ...imageDets], zoom);
-    // Keep caption text as independently locatable evidence, including vector
+    // A table object carries its own caption with its rows, so that caption is not repeated as prose.
+    const excludeBoxesPdf = scaleDetsToPdf(
+      [...excludeDets, ...(enableTables ? [...tableDets, ...tableCaptionDets] : []), ...imageDets],
+      zoom,
+    );
+    // Keep other caption text as independently locatable evidence, including vector
     // figures or skipImages requests where no image object will be emitted.
     const scaledTextDets = scaleDetsToPdf([...textDets, ...captionDets], zoom);
 

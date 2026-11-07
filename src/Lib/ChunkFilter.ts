@@ -84,7 +84,7 @@ export function isLikelyHeading(text: string): boolean {
 
 /** Non-evidence section patterns: reference lists, keywords, acknowledgments, author info, etc. */
 const NON_EVIDENCE_RE =
-  /^(?:References|参考文献|Bibliography|Keywords|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding(?:\s*Information)?|基金|Received|Accepted|收稿|修订|Conflicts?\s*of\s*interest|Competing\s*interests?|利益冲突(?:声明)?|声明|Disclosure\s*statement|Data\s*(?:Availability|Sharing)|数据可用性|Code\s*(?:Availability|Sharing)|代码可用性|Abbreviations?|缩略词|Accepted\s*Manuscript|About\s*the\s*authors?|Explore\s*related\s*subjects|Ethical?\s*(?:Approval|Clearance|Statement)|Ethics\s*Committee|Informed\s*Consent|知情同意|伦理|Supplementary\s*(?:Materials?|Information)|补充(?:资料|材料|信息)|Appendix|附录|个人简历)\s*[\uff1a:]?/i;
+  /^(?:References|参考文献|Bibliography|Key\s*words|关键词|文章信息|Article\s*Info|Acknowledg\w*|致谢|Author\s*(?:Contributions?|Info)|作者(?:信息|简介|贡献)|Corresponding\s*Author|通讯作者|Funding(?:\s*Information)?|基金|Received|Accepted|收稿|修订|Conflicts?\s*of\s*interest|Competing\s*interests?|利益冲突(?:声明)?|声明|Disclosure\s*statement|Data\s*(?:Availability|Sharing)|数据可用性|Code\s*(?:Availability|Sharing)|代码可用性|Abbreviations?|缩略词|Accepted\s*Manuscript|About\s*the\s*authors?|Explore\s*related\s*subjects|Ethical?\s*(?:Approval|Clearance|Statement)|Ethics\s*Committee|Informed\s*Consent|知情同意|伦理|Supplementary\s*(?:Materials?|Information)|补充(?:资料|材料|信息)|Appendix|附录|个人简历)\s*[\uff1a:]?/i;
 
 /**
  * Publisher access prompts on paywalled pages, shown instead of or beside the article body. The box
@@ -103,7 +103,17 @@ const AUTHOR_AFFIL_RE =
 
 /** Journal boilerplate that slips through OCR */
 const BOILERPLATE_RE =
-  /^(?:Authors?['’]?\s+Contributions?\s*:|Submit\s*your\s*article|Find\s*articles\s*by\b|Publisher[’']s\s*Note\s*:|Springer\s+Nature\s+remains\s+neutral|Published\s+in\s+final\s+edited\s+form\s+as\s*:|Copyright\s+and\s+License\s+information\b|Click\s+here\s+for\s+additional\s+data\s+file\b|The\s+publisher[’']s\s+version\s+of\s+this\s+article\s+is\s+available\b)/i;
+  /^(?:Authors?['’]?\s+Contributions?\s*:|Submit\s*your\s*article|Find\s*articles\s*by\b|Publisher[’']s\s*Note\s*:|Springer\s+Nature\s+remains\s+neutral|Published\s+in\s+final\s+edited\s+form\s+as\s*:|Copyright\s+and\s+License\s+information\b|Click\s+here\s+for\s+additional\s+data\s+file\b|The\s+publisher[’']s\s+version\s+of\s+this\s+article\s+is\s+available\b|Supplementary\s+data\s+(?:associated\s+with|to|for)\s+this\s+article\b|Published\s+on\s+\d{1,2}\s+[A-Za-z]+\s+\d{4}\.\s+Downloaded\s+(?:by|from)\b|Published\s+online\s*:|Cite\s+this\s*:)/i;
+
+/** Author lines with their postal affiliations and e-mail (Wiley, RSC): "Dr. J. H. Heo, Y. K. Choi, Prof. S. H. Im Department … E-mail: …". */
+function isAuthorAffiliationBlock(text: string): boolean {
+  const author = String.raw`(?:(?:Dr|Prof)\.\s+)?(?:[A-Z]\.[\s-]*){1,3}[A-Z][\p{L}'’-]+`;
+  return (
+    new RegExp(`^${author}(?:,\\s+${author})*\\s`, "u").test(text) &&
+    /\bE-?mail\s*:/i.test(text) &&
+    /\b(?:Department|Institute|University|Division|Laborator(?:y|ies)|School|College|Hospital|Corporation)\b/.test(text)
+  );
+}
 
 /**
  * Heuristic: is this chunk a reference list, keyword list, bibliography, author block, or boilerplate?
@@ -115,6 +125,7 @@ export function isNonEvidenceSection(text: string): boolean {
   if (ACCESS_PROMPT_RE.test(trimmed)) return true;
   if (AUTHOR_AFFIL_RE.test(trimmed)) return true;
   if (BOILERPLATE_RE.test(trimmed)) return true;
+  if (isAuthorAffiliationBlock(trimmed)) return true;
   if (/^Available\s+online\s+\d{1,2}\s+[A-Za-z]+\s+\d{4}\s+Keywords\s*:/i.test(trimmed)) return true;
   // "Find articles by X" anywhere in chunk (PMC author blocks)
   if (trimmed.includes("Find articles by")) return true;
@@ -191,14 +202,15 @@ function isReferenceLine(line: string): boolean {
 /** A single citation needs an author-list opening AND a publication locator.
  * Years, DOIs, or numbered citations inside scientific prose are insufficient. */
 function isStandaloneReference(text: string): boolean {
-  const prefix = /^(?:\[\^?\d+\]:?\s*|\(\d+\)\.?\s*|\d+[.)]\s*|[-\u2013\u2022]\s+)/;
+  // ACS lists group several entries under one number: "(2) (a) Wang, W.; \u2026 (b) Vaz, B.; \u2026".
+  const prefix = /^(?:(?:\[\^?\d+\]:?\s*|\(\d+\)\.?\s*|\d+[.)]\s*|[-\u2013\u2022]\s+)(?:\([a-z]\)\s*)?|\([a-z]\)\s*)/;
   const marked = stripExtractionMarker(text);
   const body = marked.replace(prefix, "");
   const authorOpening =
     /^(?:[A-Z][\p{L}'’\-]+(?:\s+[A-Z][\p{L}'’\-]+)?\s+(?:[A-Z][‐‑-]?){1,4}(?:[.,]|\s)|[A-Z][\p{L}'’\-]+,\s*(?:[A-Z]\.\s*){1,3}|(?:[A-Z]\.\s*){1,3}[A-Z][\p{L}'’\-]+[,\s])/u;
   if (!authorOpening.test(body) || !/\b(?:18|19|20)\d{2}[a-z]?\b/.test(body)) return false;
   const locator =
-    /(?:\b\d{4}[a-z]?\s*[;,]\s*\d+\s*(?:\([^)]*\))?\s*[:,]\s*(?:No\.\s*)?[eEsS]?\d|\b\d+\s*\(\d{4}\)\s*:?\s+\d|\b\d+\s*,\s*[A-Za-z]*\d+(?:\s*[-–−]\s*[A-Za-z]*\d+)?\s*\(\d{4}\))/i;
+    /(?:\b\d{4}[a-z]?\s*[;,]\s*\d+\s*(?:\([^)]*\))?\s*[:,]\s*(?:No\.\s*)?[eEsS]?\d|\b\d+\s*\(\d{4}\)\s*:?\s+\d|\b\d+\s*,\s*[A-Za-z]*\d+(?:\s*[-–−]\s*[A-Za-z]*\d+)?\s*\(\d{4}\)|\b\d{1,4}\s*:\s*[eE]?\d+\s*[-–−]\s*\d+|\b(?:18|19|20)\d{2}[a-z]?\.\s+[A-Z][^\n]{1,120}?\s\d{1,4}\s*:\s*[A-Za-z]?\d+[A-Za-z0-9]*(?:\s*[-–−]\s*\d+)?\s*$)/i;
   const navigation = body.match(/\[(?:DOI|PMC free article|PubMed|Google Scholar)\]/g) ?? [];
   const bookChapter = /\bIn:\s/.test(body) && /\beditors?\b/i.test(body) && /\bpp\.\s*\d+\s*[-–−]\s*\d+/.test(body);
   return (
@@ -218,7 +230,7 @@ function hasInlineReferenceDensity(text: string, threshold: number): boolean {
   // Preserve bracketed formats independently: extra numeric boundaries must
   // not split years or page locators inside otherwise complete citations.
   const separators = [
-    /(?=(?:\(\d{1,4}\)|\[\^?\d{1,4}\]:?)\s+(?:[A-Z][\p{L}'’\-]+,?\s+[A-Z]|[A-Z]\.))/u,
+    /(?=(?:\(\d{1,4}\)|\[\^?\d{1,4}\]:?|\([a-z]\))\s+(?:[A-Z][\p{L}'’\-]+,?\s+[A-Z]|[A-Z]\.))/u,
     // Split explanatory numbered notes too, then classify each part. Otherwise
     // a citation would absorb the scientific prose in the following footnote.
     /(?=(?:\(\d{1,3}\)\.?|\[\^?\d{1,4}\]:?|\b\d{1,3}[.)])\s*\p{L})/u,
@@ -286,8 +298,13 @@ function hasWrappedReferenceDensity(text: string, threshold: number): boolean {
  * Character density is more robust than line count: a few long citations mixed into
  * prose won't trigger, but a reference list where most text is citations will.
  */
-export function isReferenceContent(text: string, threshold = 0.8): boolean {
-  const lines = text.split("\n").filter((l) => l.trim().length > 0);
+export function isReferenceContent(raw: string, threshold = 0.8): boolean {
+  // Zero-width spaces from publisher HTML sit inside locators ("2023;​ 389:​1069-84").
+  const text = raw.replace(/[​-‍⁠﻿]/g, "");
+  // A lone navigation link or a repeated entry number ("45. 45.") is list scaffolding, neither prose nor citation.
+  const scaffolding =
+    /^(?:\[(?:DOI|PMC free article|PubMed|Google Scholar|CrossRef|Crossref)\](?:\s*\(https?:\/\/\S*\)?)?[\s,]*)+$|^(?:\d{1,4}[.)]\s*)+$/;
+  const lines = text.split("\n").filter((l) => l.trim().length > 0 && !scaffolding.test(l.trim()));
   let refChars = 0;
   let totalChars = 0;
   for (const line of lines) {
@@ -363,6 +380,12 @@ export function isSubstantiveTextBody(
   if (matchesPaperTitle(trimmed, paperTitle, sectionHeading)) return false;
   // Use stored structural metadata, never a guessed split of the displayed prefix.
   if (sectionHeading != null && isNonEvidenceSectionHeading(sectionHeading)) return false;
+  // A table's title as its own passage ("Table 3. Suzuki-Miyaura Coupling of Various Aryl Chlorides"):
+  // the table object carries it with the data, and alone it reports nothing.
+  // A capital or bracket follows a caption's label; prose continues in lower case ("Table 1 shows …").
+  const tableLabel = /^(?:Table|Tab\.)\s*S?\d+[A-Za-z]?(?:[.:|]\s*|\s+(?=[A-Z(]))/;
+  if (tableLabel.test(trimmed) && trimmed.length < 200 && !/[.!?。]\s+\S/.test(trimmed.replace(tableLabel, "")))
+    return false;
   return !isLikelyHeading(trimmed) && !isNonEvidenceSection(trimmed) && !isReferenceContent(trimmed);
 }
 
