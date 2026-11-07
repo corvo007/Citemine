@@ -1,6 +1,6 @@
 # 已完成计划归档
 
-更新：2026-11-04。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
+更新：2026-11-06。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
 
 - 当前待做与持续观察以 [CLAUDE.md](../../CLAUDE.md) 为准，搁置事项见 [搁置清单](shelved.md)。
 - 历次实施过程、具体数字、提交和旧状态完整保存在 [历史记录](archive/completed-history-2026-10-29.md)。其中的“待做”按原日期理解。
@@ -13,6 +13,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 表格生命周期、退役脑图与学术文风校准（11-06） | **已完成并全量验证**。W-15（反题计数注入）、W-16（表格入 outline、上限 5 表、编号自修复、避免正文提及表号）、W-17（内部候选 ID 拦截清洗与可用性披露）；思维导图正式退役。11-06 BNCT 报告 4.68 万字、121 条参考文献，破折号 0、中文分号 4（英文分号 6），11-07 按数据库核对 | [实施计划](2026-11-06-prompt-and-synthesis-calibration.md)、[修复追踪](2026-10-24-dr-fix-tracker.md) |
 | 方法透明度（10-29 结案） | **已完成**。详细 agent 日志、来源台账、研究 / 写作笔记、引用审计与可用性披露满足当前需求；完整 Manifest、study-unit 汇总及统一导出退出待办 | [能力核对与结案决定](../reports/2026-10-29-dr-method-transparency-audit.md) |
 | Evaluator 旧总库阈值（10-29 核对） | **后续机制已覆盖**。移除“子问题 ×5”，按固定维度覆盖与阻塞证据缺口判断；旧 ×12 方案结案。引文扩展候选消化仍持续追踪 | [旧问题与状态更新](../research/2026-05-12-dr-quality-regression-investigation.md)、[引用广度复查 §9.1](../research/2026-10-24-dr-citation-breadth-review.md) |
 | 写作上下文优化（10-29 核对） | **后续实现已覆盖**。重复证据只回一行引用，配合上下文压缩、预算控制及已验证的写作者前缀重排；重复折叠的完整运行收益仍沿 W-18 观察 | [原分析与结案](2026-05-07-writer-context-bloat-analysis.md)、[缓存第 8 轮](../research/2026-10-24-dr-cache-round-8.md) |
@@ -30,6 +31,8 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 概念与条件层级轻量透出及研究坐标系注入（11-07） | **已完成并实测验证**。解决文献检索中的“移花接木”痛点。纯函数研究层级分类器（Tier 1）；快搜回答、只列证据、DR 与追问全链路注入首切片摘要背景（消除全文切片丢失受试对象/物种的盲区）；前端卡片依据语义色系（绿/临床、琥珀/动物体内警示、紫/体外模拟、轮廓/受试对象）透出小标签；BNCT 剂量题改前改后回答一致（均为 500 mg/kg 两步输注），只列证据模式改前已把动物段落判为 partial，这次改动显出的收益是卡片可见标签与 DR / 追问 / MCP 输出的同一份标签，未显出模型判断变化；11-07 review 修正分类器中文匹配失效、正文误报、tone 子串误报与摘要截断，并给 `RetrieveResult` 加 `studyTags` 覆盖 DR 与追问 | [实施计划](2026-11-07-study-condition-hierarchy-and-context-injection.md)、[调研借鉴点审计](../research/2026-10-29-research-implementation-audit.md) |
+| 快搜 Prompt 体系重构与意图生成（11-04～11-06） | **已完成并批量评测**。7 种意图模板（对比、综述、事实、机制、趋势、争议、其他）格式化与字数预算对齐；跨模型 `finish_reason: length` 统一与 `answer_truncated` 截断优雅降级；重复粘贴清洗；证据理由解释（11-04）。10 领域批量评测 9 题完成、无截断降级；第 1 题（司美格鲁肽对比）回答模型推理用尽 16384 输出预算、零正文，记为失败 | [实施计划](2026-11-06-prompt-and-synthesis-calibration.md)、[评测报告](../reports/2026-11-06-batch-quicksearch-evaluation.md) |
 | 查询理解三轮（10-21） | **实现与本轮验收完成**。结构化拆解、概念组检索、快速 planner、在线零结果放宽；22/24 用例。留出题与独立标签验收仍在进行中 | [后续与验收](2026-10-21-query-understanding-followup.md) |
 | 检索质量一轮与日常模型（10-16～18） | **一轮修复完成**。向量错配、正文重排、结构噪声、同文去重与表格证据；日常切换文本 embedding。直接相关率目标尚未达成，见后续事项 | [决策与边界](../reports/2026-10-17-retrieval-quality-decision.md)、[日常部署](../reports/2026-10-18-text-model-daily-deployment.md) |
 | 7 月后提交审查（10-22～23） | **已定修复完成**。Unicode 计词与门槛设置、DR 检索去重排、数据库指南按需、清理残留 / 未启用路径、反向依赖与代理硬编码；摘要入库等剩余事项仍按原计划追踪 | [决定、实现与后续](2026-10-22-post-july-review-followups.md) |
@@ -50,6 +53,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 浏览器连接器并发门控与 0.4.5～0.4.6（11-03） | **已完成并真实小批量验收**。服务端域名并发门控（同域名 1、全局活跃 3、硬上限 6、停滞 15s 或等待让位）、从领取起算超时与排队超时分离、任务级日志与 Tracer 泳道；扩展 0.4.5～0.4.6 代理优先、45s 单篇期限。11-03 用 8 篇真实付费墙论文实测，同域名并发 ≤1、等待让位与代理回落符合预期；验证后改为代理优先（0.4.6）、单篇 45 s 与排队放宽；用户 11-07 确认结案，不再复测 | [连接器并发设计与验收](2026-11-03-connector-concurrency.md) |
 | 本地上传与连接器元数据（10-23～25） | **已完成当轮改动**。DOI / 标题发现、Crossref + OpenAlex 补齐，作者 / 期刊与 HTML 实体恢复；连接器入库前按 DOI 补元数据 | [本地 PDF 方案](2026-06-30-backlog-design-notes.md)、[前端复查](../research/2026-10-25-frontend-competitor-ui-review.md) |
 | 作者、期刊存量回填（10-26） | **已执行**。162 篇只填空字段，缺作者 94→2、缺期刊 99→6；其余存量回填 / 重处理按用户决定不做 | [回填脚本](../../scripts/backfill-work-metadata.ts)、[执行与停止范围](archive/completed-history-2026-10-29.md) |
 | 浏览器连接器 0.2.0→0.4.1（10-18～23） | **主体完成**。ScienceDirect 实下载、入库管线、HTML-first、代理域名设置与元数据补齐；出版商扩展按需 | [实时验证](../reports/2026-10-18-browser-connector-live-validation.md)、[HTML-first](2026-10-20-connector-html-first.md) |
@@ -61,13 +65,15 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 前端排版长尾细节与视口滚动优化（11-07） | **已完成并全量验证**。修复章节名跨行与长图表标题导致段落头部拆不掉的缺陷（`splitContextPrefix` 正则支持单换行与宽松末尾冒号，13 万条数据拆分失败数 1,522→34，成功恢复 1,482 条；`buildContextPrefix` 入口规范化空白）；研究笔记 Virtuoso 预渲染区从 360 px 扩到上下各 800 px，对白帧的效果未实测。离开 DR 页内存不回落但无持续增长（11-01 验收：桌面版 20 次来回每次增量收敛到约 0.06 MB），不视为泄漏；首证据延迟受 planner 与检索耗时限制，代码层无可做。三条观察用户 11-07 确认结案 | [11-01 验收](../reports/2026-11-01-feature-acceptance.md)、[第二轮](../reports/2026-11-01-feature-acceptance-round2.md) |
+| 前端交互增强与响应式适配（11-06） | **已完成并验收**。CitationChip 150ms 浮卡预览与边缘防遮挡；目录 scroll spy 滚动高亮；非模态侧边抽屉（>=1280px 不遮挡主内容）；移动端折叠与紧凑表头；深浅色主题适配（提交 `1dc06c25`；原稿的「问题框失焦保护」在提交里找不到对应改动，11-07 划去） | [竞品复查](../research/2026-10-25-frontend-competitor-ui-review.md)、[11-01 验收](../reports/2026-11-01-feature-acceptance.md) |
+| 结果页追问与领域工具对接（10-25～11-01） | **已完成闭环**。快搜与 DR 结果页追问、持久化与选中文字追问；对接 7 个领域工具（试验搜索 / 详情、FDA 标签 / FAERS、数据库指南 / 搜索 / 记录，Phase 3a）及摘要降级证据复用均实测通过；原稿写的「14 个」有误。独立聊天页移入待你决定 | [追问计划](2026-10-25-follow-up-questions.md)、[11-01 验收](../reports/2026-11-01-feature-acceptance.md) |
 | 移除 Demo 模式（11-04） | **已完成并更新本机与安装包**。删除入口、模拟数据、假流与配置绕过，统一真实 API；249 项前端测试、中英文打包应用检查、8 项桌面 smoke、签名 / DMG / ZIP 校验通过 | [实现与验证](2026-11-04-remove-demo-mode.md) |
 | 回答历史管理及界面改版（11-03） | **已完成并部署本机**。⋯ 下拉菜单、可搜索选组弹窗、可展开分组侧栏、独立全文搜索与有界片段，删除回答保留论文。分页 / 全文索引 / 虚拟化 / 请求隔离及焦点回归通过；249 项前端测试、隔离 HTTP / 1 万条性能检查、Safari 实际交互与部署前后数据核对通过；未重制安装包 | [实现与验证](2026-11-03-answer-history.md)、[Safari 调研](../research/2026-11-03-answer-history-chatgpt-ui.md) |
 | LaTeX 公式显示（11-03） | **已完成并部署本机**。共用 Markdown 接入行内 / 块级公式与 math 围栏；保护公式中的引用样式、目录标题和代码字面量。238 项前端测试、类型 / lint / 构建通过，原 BNCT 回答在 Edge 显示 5 处公式且无错误；导出沿原管线，未重制安装包 | [实现与验证](2026-11-03-markdown-math.md) |
 | 前端 MVP 与后端协议（05～06） | **已完成**。快搜 / DR / 论文库 / 设置 / onboarding，i18n、SSE、上传进度与引用；后端 schema、媒体 URL、状态与累计费用协议同步 | [前端 handoff](2026-06-04-frontend-fix-session-handoff.md)、[后端前置清理](2026-04-26-frontend-prep-backend-fixes.md)、[i18n 策略](2026-04-22-i18n-strategy.md) |
 | 视觉、快搜与设置复查（10-23～26） | **本轮完成**。语义化主题、输入与快捷键、流式引用、首证据提速、筛选 / 空态、只读运行页头、设置分区与缺失控件、store 去重；未验证交互仍见当前追踪 | [竞品与点击复查](../research/2026-10-25-frontend-competitor-ui-review.md)、[详细历史](archive/completed-history-2026-10-29.md) |
 | 引用与来源抽屉（10-25～26） | **已实现**。作者年份 chip / DR 数字引用、完整引用段落、冻结试验及数据库记录、完整作者、JCR 分区与有效 PDF 链接；Markdown 组件复用消除点击重挂载 | [复查记录](../research/2026-10-25-frontend-competitor-ui-review.md)、[详细历史](archive/completed-history-2026-10-29.md) |
-| 结果页追问（10-25） | **基础功能完成**。复用 agent loop、后台任务与 SSE、持久化、选中文字追问、重跑和转 DR；领域工具与独立聊天页仍在进行中 | [追问计划](2026-10-25-follow-up-questions.md) |
 | 复制、Word 与文献导出（10-26） | **三阶段完成**。Markdown + HTML 双写复制、含追问的 Word、Mermaid 转图、RIS / BibTeX；Word 逐页及 Notion 粘贴实看，Zotero 导入器核对 | [实现与验收](2026-10-26-answer-copy-and-export.md)、[调研](../research/2026-10-26-answer-copy-and-export.md) |
 | PNG 图片与报告复制（10-29） | **已完成**。放大预览按钮 / 右键复制 PNG，报告 HTML 与 Markdown 将 Mermaid 替换为 PNG；本机 Chromium 真剪贴板及四类中文图核对通过。跨软件粘贴矩阵、Safari 尚未复测 | [实现与验证](../reports/2026-10-29-png-clipboard.md) |
 | 快搜正文标题一致性（10-29） | **已修复并部署**。正文优先显示生成标题，完整问题保留在页头展开区；截图对应记录及无生成标题的旧记录均经本机生产页面核对 | [修复与验证](../reports/2026-10-29-search-answer-title.md) |
@@ -88,6 +94,7 @@
 | ClinicalTrials.gov（07-20～23） | **完整闭环已验证**。daemon / MCP / DR 冻结快照、角色共享、typed references、引用 remap 与试验卡；fresh E2E 和数据库 / 事件引用一致性核对通过 | [设计与验收](2026-07-20-domain-database-integration-design.md) |
 | openFDA + RxNorm（07-23～24） | **完整闭环已验证**。label / FAERS、药物身份归一化、共享快照与引用卡；208/208 专项 / 集成检查，恢复成稿 23 条 references | [原始实施记录](archive/completed-history-2026-10-29.md)、[领域数据库设计](2026-07-20-domain-database-integration-design.md) |
 | 领域源扩展（10-19～20） | **已接入**。日本 / 欧美注册监管及生物数据库接 MCP / CLI / DR 引用与恢复；CT.gov / FDA 完整分页。扩展源 LLM DR 验证与快搜接入边界见当前追踪 | [领域扩展](2026-10-19-domain-expansion-implementation.md)、[区域源](2026-10-20-regional-regulatory-databases.md) |
+| Zotero 前端操作入口与真实验收（10-31～11-01） | **已完成并真实验收**。论文库侧栏连接状态、导入（集合树/目标库/重连/取消）、同步（集合游标/增量更新）、论文多选写入，以及快搜与 DR 导出参考文献写入 Zotero（按 DOI/标题去重、补挂 PDF）；10-31～11-01 真实 Zotero 10.0.6 验收，姓名解析、大小写比较等多项缺陷修复通过；11-01 晚最后一批修复只做了离线检查；整库导出、18 篇缺 PDF、MCP `import_from_zotero` 等尾巴用户 11-07 确认不再做 | [后续与前端实现](2026-10-23-zotero-integration-followup.md)、[11-01 验收](../reports/2026-11-01-feature-acceptance.md) |
 | Zotero 导入与集成复查（03、10-23） | **后端与本轮修复完成**。import / export / sync / collections、去重、附件排除、游标与取消；Zotero 10 实测。前端操作入口另行进行 | [初始集成](2026-03-14-zotero-integration.md)、[复查与后续](2026-10-23-zotero-integration-followup.md) |
 | Zotero 连接配置（10-27） | **已实现并验证**。地址 / token / 超时 / 路径映射与连接测试；HTTP mock 导出及重启持久化通过 | [运行与连接设置](2026-10-27-docker-distribution-and-runtime-settings.md) |
 

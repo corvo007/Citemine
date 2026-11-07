@@ -84,20 +84,16 @@
 
 - 是否开源（完全开源 / 部分开源：获取层只在服务端 / 闭源），**要在获取层迁移开始前定**，完全开源不需要迁移；DR 放服务端还是本地。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8、§6
 - 入库门槛方案 C + 摘要入库方案 B（连同 Zotero 无 PDF 条目仅元数据入库）；MCP `search_library` 是否保留重排（`docs/plans/2026-10-22-post-july-review-followups.md`）
+- 快搜基于证据的追问、冻结证据补生成回答（`docs/plans/2026-11-06-prompt-and-synthesis-calibration.md`）
+- 独立聊天页、复制粘贴矩阵（`docs/plans/2026-10-25-follow-up-questions.md`）
+- ChatGPT 订阅登录评估（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`，待评估，未排期）
 
 ### 进行中
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
-- **Zotero 前端入口** — `docs/plans/2026-10-23-zotero-integration-followup.md`「2026-10-31」一节。状态、导入、同步、写入已在真实 Zotero 验收；剩余：整库导出未导出论文、18 篇论文的 PDF 不在磁盘、MCP `import_from_zotero`；写入暂只用 Debug Bridge 3.0.1。
-- **浏览器连接器并发**（用户 11-03）— `docs/plans/2026-11-03-connector-concurrency.md`。已实现：同一域名 1、全局 3、停滞让位、超时从领取起算、任务级日志与 tracer、扩展 0.4.5；待做：重新加载扩展后用小批量付费墙论文做真实验证；入库不再等连接器另立项。
-- **调研借鉴点落地追踪**（待做，用户 10-29）— `docs/research/2026-10-29-research-implementation-audit.md`。逐项关联「借鉴点 → 用户决定 → 实现 → 验收 → 缺口」，更新过期状态并按当前定位排优先级。
-- **前端** — `docs/research/2026-10-25-frontend-competitor-ui-review.md`、`docs/reports/2026-11-01-feature-acceptance.md`。待做：chip hover 浮卡、目录 scroll spy、章节名跨行的段落头部拆不掉（`splitContextPrefix`）。观察：展开的研究笔记惯性滑动白帧（WebKit 未测）、离开 DR 页内存不回落。首证据受 planner 3 s + 检索 5 s 限制，只能换更快的 planner 模型。
-- **快搜「只列证据」** — `docs/plans/2026-10-31-list-only-quick-search.md`；11-04 [AI 相关性说明](docs/plans/2026-11-04-evidence-relevance-explanations.md) 改为解释段落的具体用途，原文摘句可展开核对；基于证据的追问、冻结证据补生成回答待你决定。
-- **追问与聊天** — `docs/plans/2026-10-25-follow-up-questions.md`。快搜与 DR 追问（含数据库工具）11-01 验收通过；独立聊天页、复制粘贴矩阵待你确认。
-- **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
+- **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
 - **检索质量** — `docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。「直接相关率 > 80% 且保留来源多样性」未达成。下一步：冻结问题集与留出题、独立标签重测、条件逐项核对、「转述 ≠ 独立重复」、黑盒发现的元数据 / 提取问题。
-- **ChatGPT 订阅登录**（待评估，用户 10-27：可以考虑）— `docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`。未实现，未排期。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续
@@ -106,7 +102,7 @@
 | --- | --- | --- |
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
-| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查 |
+| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准；11-06 W-15~W-17 表格生命周期/退役脑图/候选ID拦截已完成）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最新 11-06 BNCT 运行已复查 |
 | 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md` | 发现问题或抽检时按出版社 / 版式修，只改各来源本身 |
 
 ### 搁置
