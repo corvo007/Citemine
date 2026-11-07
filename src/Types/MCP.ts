@@ -64,7 +64,8 @@ export const mcpSearchLibrarySchema = z.object({
   query: z.string().min(1),
   paperIds: z.array(z.string()).optional(),
   topK: z.number().int().positive().default(10),
-  maxPerPaper: z.number().int().positive().optional(),
+  /** Passages from any one paper; two spreads a page across papers (11-07), a caller may ask for more. */
+  maxPerPaper: z.number().int().positive().default(2),
   filters: queryFiltersSchema.optional(),
   libraryId: z.string().optional(),
 });

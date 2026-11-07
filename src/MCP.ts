@@ -277,8 +277,10 @@ server.tool(
       .number()
       .int()
       .positive()
-      .optional()
-      .describe("At most this many passages from any one paper (default: no limit); 1–2 spreads results across papers"),
+      .default(2)
+      .describe(
+        "At most this many passages from any one paper (default 2, spreading results across papers); raise it to read one paper in depth",
+      ),
     filters: z
       .object({
         minYear: z.number().optional().describe("Earliest publication year"),

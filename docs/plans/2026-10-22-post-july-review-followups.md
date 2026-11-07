@@ -44,7 +44,7 @@
    - **现行行为**：快搜 / DR 不命中（无 views）；`read_paper` 返回 400 并指向 `get_paper_details`；库概览单独计 abstract-only；同一 DOI 后续拿到全文时 `IngestionWriter` 原地升级（保留 ID 与 library 标签，缺字段从旧行补）。`AnswerPrompt.ts` 的 abstract-only 限定规则目前只对在线搜索的摘要兜底（`EvidenceBuilder` `metadataFallbacks`）生效，对库内这 16 条不生效。
 
    **对设计的含义**：方案 C 只能救 3 条门槛拦截的短文；13 条全文获取失败的只有方案 B 能让摘要可检索；7 条无摘要的记录 B 也无效，是否该入库、入库后展示什么，需在 B 设计时一并回答。
-3. **MCP `search_library` 仍默认重排**：来自同一个 10 月改动（`dba0523`），这次按决定只改了 DR。需要时用同样的离线回放评估后决定。
+3. **MCP `search_library` 仍默认重排**：来自同一个 10 月改动（`dba0523`），这次按决定只改了 DR。11-07 已定：保留重排，`maxPerPaper` 默认 2 并加 `minRerankScore` 底线；DR 非 Writer 角色与追问默认每篇 2 条（`docs/reports/2026-11-07-dr-mcp-search-library-replay.md`）。
 4. **其余 Lib → Services 引用**：`src/Lib/LlmHelpers.ts`（`ShortTagRegistry` 类型）、`src/Lib/Daemon.ts`（启动编排，引用 `QueryRepository` 与 `Settings`）、`src/Lib/Pipeline/PaperFunnel.ts`（`computeTitleFingerprint`）。`ProviderRegistry` 那一处已在 `f1a4ce8` 修复。
 5. **个人环境硬编码**：`src/Services/BrowserConnector/Html.ts` 写死 `.kyoto-u.idm.oclc.org` 代理域名。
 6. **docext 版本错位**（用户决定 10-22：暂缓，做好后发布到 npm）：`f949336`（10-20）把原生接口升到 v2、`packages/docext` 升到 0.2.0，但 0.2.0 从未发布（无 `docext-v*` tag，npm 上只有 0.1.1），根 `package.json` 仍锁 0.1.1。没有本地编译 addon 的新克隆或新 worktree 只能拿到 v1 二进制：`scripts/build.mjs` 失败，开发态本地 PDF 提取也会报 "requires native API v2"。修法：推 `docext-v0.2.0` tag 由 `docext-publish.yml` 发布，再把根依赖升到 0.2.0 并更新 `yarn.lock`。

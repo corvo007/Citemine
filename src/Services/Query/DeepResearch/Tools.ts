@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { ToolSpec, ToolCall } from "@/Providers/LLM";
-import type { ToolContext } from "./AgentLoop";
+import type { SearchLibraryPolicy, ToolContext } from "./AgentLoop";
 import { InternalError, BadRequestError, NotFoundError } from "@/Lib/ApiError";
 import { checkHealth, getHealthStatus, ServiceDownError } from "@/Lib/ServiceHealth";
 import {
@@ -631,6 +631,11 @@ const DR_MAX_SEARCH_RESULTS = 40;
 
 /** search_library page size when neither the call nor the role's policy sets one. */
 const DEFAULT_SEARCH_LIBRARY_TOP_K = 5;
+/**
+ * Every role's open search spreads its page across papers (11-07): a page the agent asked for, at most
+ * two chunks from any one paper, recalled deeper so the page still fills. The writer sets a wider one.
+ */
+const DEFAULT_SEARCH_LIBRARY_POLICY: SearchLibraryPolicy = { minTopK: 1, maxChunksPerPaper: 2 };
 /** Under a per-paper policy, recall this many times the page before spreading it across papers. */
 const POLICY_RECALL_MULTIPLIER = 4;
 
@@ -856,12 +861,15 @@ async function executeSearchLibrary(
   const configIdentity = getLocalSearchConfigIdentity();
   const mergedFilters = { ...params.filters, ...ctx.userFilters };
   const hasFilters = Object.keys(mergedFilters).length > 0;
+  // A policy spreads the page across papers. It applies only to open searches; a call that names
+  // paperIds wants those papers' chunks.
+  const policy = params.paperIds == null ? (ctx.searchLibraryPolicy ?? DEFAULT_SEARCH_LIBRARY_POLICY) : undefined;
   const cacheKey = JSON.stringify([
     configIdentity,
     params.query.trim(),
     params.paperIds === undefined ? null : [...params.paperIds].sort(),
     params.topK ?? null,
-    params.paperIds == null ? (ctx.searchLibraryPolicy ?? null) : null,
+    policy ?? null,
     scopeKey(searchedLibraries(ctx)),
     hasFilters ? mergedFilters : null,
   ]);
@@ -879,11 +887,8 @@ async function executeSearchLibrary(
     keywords: [],
     queryIntent: "factual",
   };
-  // A role policy spreads the page across papers: recall a deeper fused list, then keep a few chunks
-  // per paper. It applies only to open searches; a call that names paperIds wants those papers' chunks.
-  const policy = params.paperIds == null ? ctx.searchLibraryPolicy : undefined;
-  const topK =
-    policy == null ? (params.topK ?? DEFAULT_SEARCH_LIBRARY_TOP_K) : Math.max(params.topK ?? 0, policy.minTopK);
+  // With a policy the fused list is recalled deeper, then a few chunks per paper fill the page.
+  const topK = Math.max(params.topK ?? DEFAULT_SEARCH_LIBRARY_TOP_K, policy?.minTopK ?? 0);
   // Fused order, no rerank: replaying DR queries, the reranker pushed primary sources below
   // review paraphrases (docs/research/2026-10-21-post-july-commit-review.md §1.4).
   const candidates = await localRetrieval(plan, {
