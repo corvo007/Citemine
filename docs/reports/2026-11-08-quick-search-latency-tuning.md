@@ -67,9 +67,16 @@
 - 这 6 题重跑的论文都已在库，内容哈希去重后几乎不用嵌入，并行嵌入没被充分检验。另跑两道新题（二甲双胍与癌症发生率、镍基高温合金晶界工程）：嵌入 8 / 12 次请求、181 / 338 条文本，最多 3 / 4 个同时在发，与入库重叠进行；最后一篇入库后的尾巴 1.7 s / 1.9 s（11-07 的 36 条 p50 28.7 s）；总耗时 53 s / 48 s。批大小大多 13–32 条，只有一批 4 条。
 - 改后日志里没有嵌入错误、没有重排器超时，只有常规的下载失败。
 
-## 盘点中的问题（未处理）
+## 盘点中的问题（11-08 第二批处理）
 
-- 几个设置里的超时实际没被用：html_scraper 的 `timeoutMs`（出版商 HTML 固定 15 s）、各搜索源 HTTP 调用（固定 15 s，设置只管外层竞速）、Unpaywall 与 Sci-Hub 的 `timeoutMs`。
-- 其余嵌套重试：Planner 2 × 3 次（`planQuery` 外层 + `chatComplete`）。
-- `maxConcurrency` / `stallThresholdMs` 快搜不读，只有上传 / Zotero 入库读；`IngestionPipeline` 里还留着先到先得的 `targetIngested` 名额，没有调用方传它。
-- 没有总截止线覆盖 enrich、全文提取、本地 OCR 与判读复查。
+| 问题 | 处理 | 提交 |
+| --- | --- | --- |
+| Planner 2 × 3 次嵌套重试 | 外层只在回复不是合法 plan（JSON 或 schema 不过）时再问一次；调用失败交给 `chatComplete` 自己的 3 次 | `43429c61` |
+| html_scraper、Unpaywall、Sci-Hub 的 `timeoutMs` 没被读 | 改为读设置，旧的固定值作缺省；html_scraper 默认值与运行中的设置 30 s → 15 s，行为不变（51 次成功最长 5.9 s） | `8ecdd2d9` |
+| 搜索源 HTTP 固定 15 s | 不是问题：`searchOneQuery` 已按设置的 `timeoutMs` 给每条查询竞速并中止请求，15 s 只是其中单次请求的上限；盘点的说法不准 | — |
+| `IngestionPipeline` 里没人传的 `targetIngested` 名额 | 删除；在线搜索的名额在 `RankedQuota` | `a0abafd0` |
+| enrich、全文提取、本地 OCR 没有总截止线 | enrich 15 s（36 次最长 9.3 s），超过就带着已补到的数据去排序并记降级；全文一步 30 s（拿到槽后算，289 次最长 15.6 s），超过就去试 PDF，`BaseStep` 增加可选的 `deadlineMs`；本地 OCR 预热后 30 s + 每页 5 s，页间检查（112 篇、最多 48 页：每页中位 0.32 s、最长 2.48 s） | `6fcdb07e` |
+
+仍未覆盖：单个原生调用卡死（OCR 的某一页永不返回）不在页间检查的范围内；判读复查逐段串行、没有总上限；`maxConcurrency` / `stallThresholdMs` 快搜不读（只有上传 / Zotero 入库读），设置页上的说明未核对。
+
+验证：截止线单测（100 ms 截止、1 s 工作）在 102 ms 落到回退并记 TimeoutError，10 ms 工作正常完成，用户取消仍报取消。三道新题端到端（两道只列证据、一道回答）：44 s / 54 s / 64 s，enrich 最长 2.4 s、全文最长 10.7 s、OCR 最长 4.9 s，没有截止线触发；回答 6,849 字、40 处引用、没有裸标签。
