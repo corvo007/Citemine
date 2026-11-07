@@ -6,6 +6,7 @@ import { ingestSingleItem } from "@/Services/Ingestion/IngestionPipeline";
 import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
+import { RankedQuota } from "@/Lib/Pipeline/RankedQuota";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
@@ -21,6 +22,12 @@ import { log } from "@/Lib/Logger";
 import { metadataFallbackFromPaper } from "@/Lib/AbstractEvidence";
 
 const METADATA_FALLBACK_MIN = 5;
+/**
+ * How long a candidate still downloading holds back lower-ranked ones. 11-07 simulated-user runs
+ * (30 searches, 10 candidates each, all started together): successful downloads took 3.1 s median,
+ * 6.8 s p90, 19.1 s at most; failures ran to 68.6 s.
+ */
+const RANK_WAIT_MS = 20_000;
 
 /**
  * Online pipeline:
@@ -67,7 +74,12 @@ export async function onlineSearch(
   const embedDone = runEmbedFlusher(embedQueue, embedBatchSize, tracer);
   const metadataFallbacks: MetadataFallback[] = [];
   const ingested: string[] = [];
-  let ingestedCount = 0;
+
+  // Stops the remaining acquisitions once the best-ranked papers in play are ingested
+  const quotaAc = new AbortController();
+  const acquisitionSignal = signal != null ? AbortSignal.any([signal, quotaAc.signal]) : quotaAc.signal;
+  const quota = new RankedQuota(ranked.length, TARGET_INGESTED, RANK_WAIT_MS, () => quotaAc.abort(), signal);
+  const rankOf = (paper: NormalizedPaper): number => ranked.indexOf(paper);
 
   const acqConfig: AcquisitionConfig = {
     fullText: config.fullText,
@@ -82,13 +94,10 @@ export async function onlineSearch(
     tracer,
     funnel,
     paperTidMap,
+    onSettled: (paper) => quota.dropped(rankOf(paper)),
   };
 
   progress.stage("acquisition", "start", `${ranked.length} papers to acquire`);
-
-  // Abort controller that fires when ingestion quota is met — stops remaining acquisitions early
-  const quotaAc = new AbortController();
-  const acquisitionSignal = signal != null ? AbortSignal.any([signal, quotaAc.signal]) : quotaAc.signal;
 
   // Log ranked candidates for debugging online search quality
   for (const [i, p] of ranked.entries()) {
@@ -102,13 +111,12 @@ export async function onlineSearch(
     ranked,
     libraryId,
     acqConfig,
-    async (item) => {
-      if (ingestedCount >= TARGET_INGESTED) {
+    async (item, paper) => {
+      const rank = rankOf(paper);
+      if (!(await quota.admit(rank))) {
         funnel?.overrideAcquisitionByWorkId(item.input.workId, "quota_skipped");
         return;
       }
-      // Reserve slot BEFORE await to prevent TOCTOU race under concurrent workers
-      ingestedCount++;
       try {
         const result = await ingestSingleItem(item, {
           ocrSem,
@@ -122,9 +130,9 @@ export async function onlineSearch(
         });
         if (result.status === "ingested" || result.status === "duplicate") {
           ingested.push(result.workId);
-          if (ingested.length >= TARGET_INGESTED) quotaAc.abort();
+          quota.ingested(rank);
         } else {
-          ingestedCount--; // Release reservation on non-ingested outcome
+          quota.dropped(rank);
           if (result.status === "failed" || result.status === "abstract-only") {
             const failedDoi = item.input.metadata?.doi;
             const paper = ranked.find((p) =>
@@ -134,7 +142,8 @@ export async function onlineSearch(
           }
         }
       } catch (err) {
-        ingestedCount--; // Release reservation on thrown error
+        quota.dropped(rank);
+        if (err instanceof Error && err.name === "AbortError") throw err;
         log.warn({ module: "OnlineSearch" }, `Ingestion failed: ${err instanceof Error ? err.message : err}`);
       }
     },
@@ -144,6 +153,7 @@ export async function onlineSearch(
     },
     acquisitionSignal,
   );
+  quota.close();
 
   embedQueue.close();
   const embed = await embedDone;

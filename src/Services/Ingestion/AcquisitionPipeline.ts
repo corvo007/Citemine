@@ -51,6 +51,8 @@ export interface AcquisitionConfig {
   tracer?: Tracer;
   funnel?: PaperFunnel;
   paperTidMap?: Map<string, number>;
+  /** Called once per paper when its acquisition is over, whatever the outcome (after `onAcquired` returns). */
+  onSettled?: (paper: NormalizedPaper) => void;
 }
 
 export interface AcquisitionStats {
@@ -72,7 +74,7 @@ export async function acquirePapers(
   papers: NormalizedPaper[],
   libraryId: string,
   config: AcquisitionConfig,
-  onAcquired: (item: PipelineItem) => void | Promise<void>,
+  onAcquired: (item: PipelineItem, paper: NormalizedPaper) => void | Promise<void>,
   onFallback?: (paper: NormalizedPaper, reason: string, retainedWorkId?: string) => void,
   signal?: AbortSignal,
   onSkipped?: (workId: string) => void,
@@ -100,10 +102,10 @@ export async function acquirePapers(
   await pMap(
     papers,
     async (paper) => {
-      if (signal?.aborted === true) return;
-
       try {
-        await processPaper(paper, libraryId, config, semaphores, stats, onAcquired, onFallback, signal, onSkipped);
+        if (signal?.aborted === true) return;
+        const acquired = (item: PipelineItem) => onAcquired(item, paper);
+        await processPaper(paper, libraryId, config, semaphores, stats, acquired, onFallback, signal, onSkipped);
         lastDownloadProgress = Date.now();
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
@@ -111,6 +113,8 @@ export async function acquirePapers(
         log.error({ module: "Acquisition" }, `Unexpected error for "${paper.title.slice(0, 50)}": ${errMsg}`);
         onFallback?.(paper, errMsg);
         stats.fallback++;
+      } finally {
+        config.onSettled?.(paper);
       }
     },
     { concurrency: config.pMapConcurrency, stopOnError: false },
