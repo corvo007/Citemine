@@ -93,7 +93,6 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
-- **检索质量** — `docs/plans/2026-11-07-second-stage-evidence-selection.md`（11-07 已实施：重排器只给前 30 候选带，`EvidenceRationale` 的判读决定回答读什么，listOnly 第 31 条起折叠；在线筛文 B4 确定性修复同日落地）；背景与数字见 `docs/research/2026-11-07-retrieval-second-stage-selection.md`、`docs/reports/2026-11-07-antigravity-retrieval-proposal-audit.md`；此前：`docs/plans/2026-10-21-query-understanding-followup.md`、`docs/reports/2026-10-17-retrieval-quality-decision.md`。42 题重放两版（`docs/reports/2026-11-07-second-stage-replay.md`）：返回集直接率基线 52–54% → 73%，开发集 84% 过线、困难集 56% 未过，但困难集只按题面打标则 76%（冻结判定条件比题面严）；判读接入 `questionAnalysis` 的第二版保留，这条信号按教训 #70 停止迭代。下一步：`n01–n16` 留出集人工抽检；困难题证据不足 3 条时是否不补 partial 待定；「转述 ≠ 独立重复」另立指标。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续
@@ -104,6 +103,7 @@
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
 | DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准；11-06 W-15~W-17 表格生命周期/退役脑图/候选ID拦截已完成）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最新 11-06 BNCT 运行已复查 |
 | 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md` | 发现问题或抽检时按出版社 / 版式修，只改各来源本身 |
+| 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-07 起重排器只给候选带、`EvidenceRationale` 判读定回答证据）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词 |
 
 ### 搁置
 
