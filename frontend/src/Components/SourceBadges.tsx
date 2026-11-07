@@ -75,12 +75,12 @@ export function FulltextSourceBadge({ source }: { source: string | null | undefi
   return <Badge tone="outline">{known.success ? t(FULLTEXT_SOURCE_KEYS[known.data]) : source}</Badge>;
 }
 
-const REVIEW_TAG = /综述|荟萃|系统评价|\bmeta\b|\breviews?\b/iu;
+const REVIEW_TAG = /综述|荟萃|系统评价|转述|\bmeta\b|\b(?:reviews?|cited)\b/iu;
 /** Explicit bench settings only: "细胞" alone also sits inside tumour names such as 胶质母细胞瘤. */
-const BENCH_TAG = /体外|细胞系|细胞培养|类器官|计算模拟|分子对接|\b(?:in vitro|in silico|docking|cell lines?|organoids?)\b/iu;
-/** Checked before the clinical family, so "临床前" and model systems never read as human evidence. */
+const BENCH_TAG = /体外|细胞系|细胞培养|类器官|计算模拟|分子对接|\b(?:in vitro|in silico|docking|cell lines?|cell culture|organoids?)\b/iu;
+/** Checked before the clinical family, so "临床前" and model systems never read as human evidence. Only a disease model counts: 大语言模型 and 联立方程模型 are not animals. */
 const PRECLINICAL_TAG =
-  /动物|小鼠|大鼠|仓鼠|裸鼠|家兔|灵长类|临床前|体内|异种移植|模型|\b(?:mouse|mice|murine|rats?|hamsters?|rabbits?|animal|in vivo|xenograft|preclinical)\b/iu;
+  /动物|小鼠|大鼠|仓鼠|裸鼠|家兔|灵长类|临床前|体内|异种移植|(?:瘤|癌|病|炎|损伤)模型|\b(?:mouse|mice|murine|rats?|hamsters?|rabbits?|animal|in vivo|xenograft|preclinical)\b/iu;
 const CLINICAL_TAG =
   /临床|随机|双盲|安慰剂|队列|病例|受试者|志愿者|患者|人体|\b(?:clinical|phase|rct|cohort|trial|patients?|volunteers)\b/iu;
 
@@ -97,7 +97,7 @@ export function studyTagTone(tag: string): BadgeTone {
   return "outline";
 }
 
-/** A badge for study design, experimental model, or cohort tags (e.g. [临床 III 期], [动物: 小鼠], [实体瘤]). */
+/** A badge for study design, experimental model, or cohort tags (e.g. [临床 III 期], [小鼠模型], [实体瘤患者]). */
 export function StudyTagBadge({ tag }: { tag: string }) {
   const tone = studyTagTone(tag);
   return (

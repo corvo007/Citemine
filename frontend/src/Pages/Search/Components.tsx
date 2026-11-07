@@ -200,9 +200,6 @@ export function EvidenceCard({
         <span className="flex shrink-0 items-center gap-1.5">
           <QuartileBadge quartile={item.docQuartile} />
           <ObjectTypeBadge objectType={item.objectType} />
-          {studyTags.map((tag) => (
-            <StudyTagBadge key={tag} tag={tag} />
-          ))}
           <ExtractionBadge issue={item.extractionIssue} />
           {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
           {unrelated && <Badge tone="neutral">{t("search.likelyUnrelated")}</Badge>}
@@ -221,6 +218,13 @@ export function EvidenceCard({
           </span>
         ) : null}
       </div>
+      {studyTags.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1">
+          {studyTags.map((tag) => (
+            <StudyTagBadge key={tag} tag={tag} />
+          ))}
+        </div>
+      )}
       <div
         data-find-key={`${item.contextId}/title`}
         className="mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-snug text-ink"
