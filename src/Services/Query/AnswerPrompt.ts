@@ -185,7 +185,7 @@ export function buildUserPrompt(
       // A passage that is the paper's abstract already carries the study context.
       const abstractLine =
         firstId != null
-          ? `Study context: same paper as ${firstId}\n`
+          ? `Study context: same paper as [${firstId}]\n`
           : abstract.length > 0 && !isAbstractSection(e.caption)
             ? `Study context (abstract): ${abstract}\n`
             : "";
