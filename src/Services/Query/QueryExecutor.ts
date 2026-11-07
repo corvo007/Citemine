@@ -42,7 +42,12 @@ import {
 import { streamChat } from "@/Providers/LLM";
 import type { TokenUsage } from "@/Providers/LLM/Types";
 import { buildSystemPrompt, buildUserPrompt, type SearchContext } from "@/Services/Query/AnswerPrompt";
-import { dropUnmappedCitations, remapShortCitations } from "@/Lib/CitationRepair";
+import {
+  bracketBareShortTags,
+  dropUnmappedCitations,
+  normalizeCitationBrackets,
+  remapShortCitations,
+} from "@/Lib/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import { prewarmOcr } from "@/Services/Ingestion/OCR";
@@ -697,9 +702,10 @@ export async function executeQuery(
           });
         }
 
-        // Translate the LLM's short [E#] tags back to canonical ctx-/meta- ids, then drop any citation
-        // that still doesn't map (mistyped tag) so the UI never renders a broken citation chip.
-        const finalAnswer = dropUnmappedCitations(remapShortCitations(fullAnswer, idMap), validCitationIds);
+        // Translate the LLM's short [E#] tags (and tags it wrote as words) back to canonical ctx-/meta- ids,
+        // then drop any citation that still doesn't map (mistyped tag) so the UI never renders a broken chip.
+        const cited = bracketBareShortTags(normalizeCitationBrackets(fullAnswer), idMap, userPrompt);
+        const finalAnswer = dropUnmappedCitations(remapShortCitations(cited, idMap), validCitationIds);
         write("answer", { text: finalAnswer });
         updateQueryAnswer(queryId, finalAnswer);
       }

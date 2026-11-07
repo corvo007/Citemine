@@ -42,6 +42,26 @@ export function remapShortCitations(text: string, shortToCanonical: Map<string, 
   });
 }
 
+/**
+ * A short tag the model wrote as a word ("E3 states …", "E1 与 E2") as the citation it stands for.
+ * A tag that also occurs as a word where the model read it (estradiol "E2", an "E3 ligase" in the
+ * evidence or question) stays as written: there it may be the subject's own name.
+ */
+export function bracketBareShortTags(text: string, shortToCanonical: Map<string, string>, promptText: string): string {
+  const read = promptText.replace(/id="E\d+"|\[E\d+\]/g, "");
+  // One bracket around a list ("[E1, E2, E18]") cites each tag in it.
+  const listed = text.replace(/\[(E\d+(?:\s*[,，;；]\s*E\d+)+)\]/g, (_whole, list: string) =>
+    list
+      .split(/\s*[,，;；]\s*/)
+      .map((tag) => `[${tag}]`)
+      .join(""),
+  );
+  return listed.replace(/(?<![A-Za-z0-9[\-/_.])(E\d+)(?![A-Za-z0-9\]\-_])/g, (whole, tag: string) => {
+    if (!shortToCanonical.has(tag)) return whole;
+    return new RegExp(`(?<![A-Za-z0-9])${tag}(?![A-Za-z0-9])`).test(read) ? whole : `[${tag}]`;
+  });
+}
+
 /** Strip canonical / short citations that don't map to a known evidence id. */
 export function dropUnmappedCitations(text: string, validIds: Set<string>): string {
   const citationRegex = new RegExp(`\\[(${CANONICAL_CITATION_ID_SOURCE}|E\\d+)\\]`, "g");

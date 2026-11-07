@@ -52,6 +52,7 @@ Answer the user's research question by synthesizing the provided evidence. The r
 - Cite using EXACTLY the id attribute shown on each <evidence> tag — a short tag like [E1] or [E2]
 - Copy the tag verbatim. NEVER invent a tag or alter it (e.g., a bare [1] or a made-up id are WRONG)
 - Multiple sources for one claim: [E1][E2]
+- A tag is only a bracketed citation after the claim it supports; to refer to a source in a sentence, name its study, authors or design (e.g., "a 2019 cohort study [E3] found …")
 - Abstract-only evidence (tag marked type="abstract-only"): qualify with "Based on limited available evidence..."`;
 
   if (customPrompt === undefined || customPrompt.length === 0) return base;
