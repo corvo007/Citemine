@@ -84,8 +84,7 @@
 
 - 是否开源（完全开源 / 部分开源：获取层只在服务端 / 闭源），**要在获取层迁移开始前定**，完全开源不需要迁移；DR 放服务端还是本地。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8、§6
 - 入库门槛方案 C + 摘要入库方案 B（连同 Zotero 无 PDF 条目仅元数据入库）（`docs/plans/2026-10-22-post-july-review-followups.md`）
-- 只列证据的运行能否追问、冻结证据补生成回答（`docs/plans/2026-10-31-list-only-quick-search.md` §2 末、`docs/research/2026-10-30-list-only-quick-search.md` §5）
-- 独立聊天页、复制粘贴矩阵（`docs/plans/2026-10-25-follow-up-questions.md`）
+- 复制粘贴矩阵：要你把复制的内容在 Word / WPS / 飞书 / Notion / Obsidian / 微信里各粘一次（`docs/plans/2026-10-26-answer-copy-and-export.md`）
 - ChatGPT 订阅登录评估（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`，待评估，未排期）
 
 ### 进行中
@@ -93,6 +92,7 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
+- **只列证据可追问 + 输入框 @ 引用论文** — `docs/plans/2026-11-08-list-only-follow-ups-and-paper-mentions.md`。11-08 用户定了含义与布局，实施中。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续
@@ -111,7 +111,7 @@
 
 ### 放弃
 
-明确不做，原因见 `docs/plans/abandoned.md`，提议新方向前先查：Elasticsearch 检索后端；Patchright 内置浏览器渲染回退；LitQA2 等 benchmark 评测；Google Scholar / 浏览器搜索与下载；`serve --config` 支持 .env；存量回填与重处理；阅读页（PDF viewer / HTML 渲染）；存量 chunk 清洗；旧向量库重建前入库回滚；跨查询污染专项；Phase 7 OHR-Bench；检索 / 文本处理 native 迁移；引用段落的章节编号与完整标题路径。
+明确不做，原因见 `docs/plans/abandoned.md`，提议新方向前先查：Elasticsearch 检索后端；Patchright 内置浏览器渲染回退；LitQA2 等 benchmark 评测；Google Scholar / 浏览器搜索与下载；`serve --config` 支持 .env；存量回填与重处理；阅读页（PDF viewer / HTML 渲染）；存量 chunk 清洗；旧向量库重建前入库回滚；跨查询污染专项；Phase 7 OHR-Bench；检索 / 文本处理 native 迁移；引用段落的章节编号与完整标题路径；只列证据后补生成回答；独立聊天页。
 
 ## 架构约束
 

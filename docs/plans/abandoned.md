@@ -17,3 +17,5 @@
 | Phase 7 OHR-Bench 评测 | `docs/plans/phase-7-ohr-bench.md` | 10-29 用户决定放弃该评测计划；未实施的 baseline 不再作为重启条件 |
 | 检索 / 文本处理 native 迁移 | `docs/research/2026-04-24-code-protection-and-distribution-strategy.md` | 10-29 用户决定放弃：现有 TypeScript 实现成熟，迁移到 Rust 没有明确收益；继续使用现有 TS 实现与 C++ docext，退出待评估清单 |
 | 引用段落的章节编号与完整标题路径 | `docs/research/2026-10-30-source-section-hierarchy-design.md` | 11-01 用户决定放弃（10-30 先搁置）：要改全部全文解析器与整条数据链，本地 PDF（约 3 成）拿不到可靠层级，存量不回填又使现有论文永远是扁平标题；回原文定位已有小节标题、PDF 页码跳转与原文摘句。若 DR 复查发现因分不清「结果 / 讨论」而误判证据分量，再单独评估「所在章节类型」标签 |
+| 只列证据后按原问题补生成回答（冻结证据的 answer-only 服务） | `docs/plans/2026-10-31-list-only-quick-search.md` §2 末、`docs/research/2026-10-30-list-only-quick-search.md` §5 | 11-08 用户决定：只列证据的运行改为可以追问，想要回答直接追问即可，不必另做一条生成路径 |
+| 独立聊天页（无初始上下文的追问循环） | `docs/plans/2026-10-25-follow-up-questions.md` | 11-08 用户决定："没有人会单纯来聊天的"；追问已覆盖在结果上继续提问 |
