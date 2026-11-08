@@ -84,10 +84,13 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
 
 <div align="center">
   <img src="./assets/quick-search.png" alt="CiteMine Quick Search" width="800">
-  <p><em>Quick Search — every citation number maps to an evidence passage on the right and opens the source paragraph; ask a follow-up or export to Word</em></p>
+  <p><em>Quick Search — every citation number maps to an evidence passage on the right and opens the source paragraph; each passage is tagged with its study design and population and says why it is relevant; ask a follow-up or export to Word</em></p>
   <br>
   <img src="./assets/list-only.png" alt="CiteMine evidence-only search" width="800">
-  <p><em>Evidence only — no answer: the parts of the question sit on top, and each passage is marked with the part it answers and the sentence that shows it</em></p>
+  <p><em>Evidence only — no answer: the parts of the question sit on top, and each passage is marked with the part it answers and the sentence that shows it; ask a follow-up right there</em></p>
+  <br>
+  <img src="./assets/mention.png" alt="CiteMine @ paper citations" width="800">
+  <p><em>@ cite papers — type @ in the box and pick papers from your library by author, year or title words; the picked papers sit above the text</em></p>
   <br>
   <img src="./assets/deep-research.png" alt="CiteMine Deep Research report" width="800">
   <p><em>Deep Research report — 22 agents, 1,066 evidence items audited before the report was finalized; table of contents, copy and Word export</em></p>
@@ -153,7 +156,7 @@ Database records are cited as reproducibly as papers:
 | :-- | :-- | :-- |
 | Goal | **Find** the information | **Understand** a field |
 | Output | Evidence list + short cited answer (or the evidence only, then follow-ups) | Multi-section narrative review that surfaces debates and adjudicates conflicts |
-| Time | about 15–35 s local / about 1 min online (faster for evidence only) | ~40 min – 2 h |
+| Time | results in about 20 s local / about 1 min online | ~40 min – 2 h |
 | Best for | One number, one mechanism, one finding | Project scoping, journal club, entering a new field |
 
 > Deep Research doesn't write your review for you — it reads the literature for you. One hour, a month's worth of reading; you take the map and do what only you can: close-read the key papers, connect fields, form your own hypotheses.
