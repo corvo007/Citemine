@@ -44,7 +44,6 @@ console.log(`question: ${question}\npassages: ${passages.length}`);
 for (const variant of variants) {
   const counts: string[] = [];
   const perPassage = new Map<string, string[]>();
-  let unexplained = 0;
   for (let r = 0; r < Number(repeatsArg); r++) {
     const batches = Array.from({ length: Math.ceil(passages.length / 5) }, (_, i) => passages.slice(i * 5, i * 5 + 5));
     const items = (
@@ -55,7 +54,6 @@ for (const variant of variants) {
       )
     ).flat();
     const tally = { direct: 0, partial: 0, none: 0 };
-    unexplained += items.filter((item) => item.rationale.relevance !== "none" && item.rationale.explanation == null).length;
     for (const item of items) {
       tally[item.rationale.relevance]++;
       perPassage.set(item.contextId, [...(perPassage.get(item.contextId) ?? []), item.rationale.relevance[0] ?? "?"]);
@@ -65,5 +63,5 @@ for (const variant of variants) {
   const flips = [...perPassage.values()].filter((calls) => new Set(calls).size > 1).length;
   const out = process.env["JUDGE_OUT"];
   if (out != null) writeFileSync(`${out}.${variant.name.replace(/\W+/gu, "_")}.json`, JSON.stringify(Object.fromEntries(perPassage)));
-  console.log(`${variant.name}: d/p/n per repeat ${counts.join("  ")} | passages whose call changed: ${flips} | direct/partial without explanation: ${unexplained}`);
+  console.log(`${variant.name}: d/p/n per repeat ${counts.join("  ")} | passages whose call changed: ${flips}`);
 }
