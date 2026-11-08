@@ -475,7 +475,8 @@ export async function deepResearchExecute(
       let unresolvedClaimLedger: UnverifiedClaim[] = [];
       if (resumeFrom != null) {
         tasks = [...resumeFrom.tasks];
-        coordinatorHandoff = "";
+        // Any other stage rebuilds the briefing before a researcher runs again.
+        coordinatorHandoff = resumeFrom.stage === "research_in_progress" ? resumeFrom.coordinatorHandoff : "";
         evaluationDimensions = resumeFrom.evaluationDimensions;
         allStatuses = resumeFrom.statuses;
         unresolvedClaimLedger = resumeFrom.unresolvedClaims;
@@ -601,14 +602,20 @@ export async function deepResearchExecute(
           tracer.event("dr_round", { pid: PID.DR_AGENTS, attrs: { round: round + 1, taskCount: pending.length } });
           emitDrEvent("dr_role_handoff", { from: "coordinator", to: "researcher", round: round + 1 });
           emitDrEvent("dr_progress", { round: round + 1, agents: pending.length, phase: "researching" });
-          const recordRoundStatus = (index: number, status: ResearchStatus): ResearchStatus => {
-            completedByIndex.set(index, status);
+          const saveRoundProgress = (): void =>
             emitCheckpoint(round, {
               stage: "research_in_progress",
+              coordinatorHandoff,
               roundStatuses: [...completedByIndex].map(([taskIndex, s]) => ({ taskIndex, status: s })),
             });
+          const recordRoundStatus = (index: number, status: ResearchStatus): ResearchStatus => {
+            completedByIndex.set(index, status);
+            saveRoundProgress();
             return status;
           };
+          // The round's tasks are settled: a run stopped before any researcher finishes resumes at the
+          // researchers instead of running the coordinator (or the re-decomposition) again.
+          if (!resumedRound) saveRoundProgress();
 
           // Constant for the round, so every researcher in it shares one system prompt.
           const researchDomainSources = domainSourcesInPlay(question, evidenceRegistry);
@@ -830,8 +837,10 @@ export async function deepResearchExecute(
 }
 
 /**
- * Continue a failed run after its last completed stage: re-run the Evaluator when research had
- * finished, or go straight to the Writer when the evaluation had. The same query keeps its events.
+ * Continue a failed run after its last completed stage: run the round's unfinished researchers when
+ * it stopped mid-round (from the settled plan on, the coordinator never runs again), re-run the
+ * Evaluator when research had finished, or go straight to the Writer when the evaluation had. The
+ * same query keeps its events.
  */
 export async function resumeDeepResearch(queryId: string, write: SseWriter, signal?: AbortSignal): Promise<void> {
   const source = getQueryStatus(queryId);

@@ -872,15 +872,18 @@ export const writerProgressCheckpointSchema = z
 export type WriterProgressCheckpoint = z.infer<typeof writerProgressCheckpointSchema>;
 
 /**
- * Stage checkpoints, newest wins. `research_in_progress` is written after each researcher of a round
- * finishes (`statuses` holds the earlier rounds, `roundStatuses` this round so far), `writing` after
- * each completed body/review/revision/finalization operation. `paperEvidence` retains the paper
- * registry, including sources found in review but not yet cited. `progress` selects the remaining work.
+ * Stage checkpoints, newest wins. `research_in_progress` is written when a round's researchers start
+ * (the plan or re-decomposition is settled) and after each of them finishes (`statuses` holds the
+ * earlier rounds, `roundStatuses` this round so far), `writing` after each completed
+ * body/review/revision/finalization operation. `paperEvidence` retains the paper registry, including
+ * sources found in review but not yet cited. `progress` selects the remaining work.
  */
 export const drCheckpointSchema = z.discriminatedUnion("stage", [
   z.object({
     stage: z.literal("research_in_progress"),
     ...checkpointBase,
+    /** The briefing this round's researchers get, so the ones a resume runs get the same one. */
+    coordinatorHandoff: z.string(),
     roundStatuses: z.array(z.object({ taskIndex: z.number().int().nonnegative(), status: researchStatusSchema })),
   }),
   z.object({ stage: z.literal("research_done"), ...checkpointBase }),

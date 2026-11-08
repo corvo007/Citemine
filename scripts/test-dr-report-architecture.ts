@@ -1340,6 +1340,7 @@ const baseCheckpoint = {
 const inProgress = drCheckpointSchema.parse({
   ...baseCheckpoint,
   stage: "research_in_progress",
+  coordinatorHandoff: "",
   roundStatuses: [{ taskIndex: 1, status: { subQuestion: "Q2", papersIngested: 2, summary: "s" } }],
 });
 const writing = drCheckpointSchema.parse({
