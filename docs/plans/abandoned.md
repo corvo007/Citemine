@@ -20,3 +20,5 @@
 | 只列证据后按原问题补生成回答（冻结证据的 answer-only 服务） | `docs/plans/2026-10-31-list-only-quick-search.md` §2 末、`docs/research/2026-10-30-list-only-quick-search.md` §5 | 11-08 用户决定：只列证据的运行改为可以追问，想要回答直接追问即可，不必另做一条生成路径 |
 | 独立聊天页（无初始上下文的追问循环） | `docs/plans/2026-10-25-follow-up-questions.md` | 11-08 用户决定："没有人会单纯来聊天的"；追问已覆盖在结果上继续提问 |
 | 跨语言论文搜索（中文词找英文论文：换中文分词器、规划器同义词对照、模型翻译、向量检索） | `docs/plans/2026-11-08-list-only-follow-ups-and-paper-mentions.md`「数据与接口」 | 11-08 用户决定：中文找中文、英文找英文就够了；找英文论文用作者 + 年份或英文词。分词器只把中文切得更准，帮不了跨语言 |
+| Query Routing + Library Analysis（快搜内部按问题自动分发到 Tier 1–4 子管线；全库 context stuffing / map-reduce 分析与论文聚类） | `docs/plans/2026-03-24-query-routing-and-library-analysis.md` | 11-08 用户决定（原为搁置，依据 11-06 与 Gemini 的讨论）：自动路由让用户无法预期等多久、走哪条管线，研究者要的是可预测、自己选；快搜已有按问题意图切换的回答模板（`AnswerPrompt` 的 7 种格式），不需要另一层路由；路由器训练要的用户行为数据自用阶段不会有。Library Analysis 是路由 Tier 3/4 的后端，随之放弃；问「这几篇有什么共同点、缺口在哪」可以在 DR 或追问里 @ 引用这些论文 |
+| 课题反馈学习（ASReview 式相关 / 不相关标注驱动重排） | `docs/plans/2026-10-20-feedback-learning-roadmap.md`、`docs/research/2026-10-20-feedback-learning-asreview.md` | 11-08 用户决定（10-26 先搁置，依据 11-06 与 Gemini 的讨论）：伪需求。ASReview 的场景是系统评价初筛，几千篇逐篇标注；本产品的用法是提问后查证，没人会为一个课题先标几十篇来训练临时排序，方案比问题重得多 |

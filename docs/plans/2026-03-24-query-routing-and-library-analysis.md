@@ -1,7 +1,8 @@
 # Query Routing 与 Library Analysis 设计文档
 
 > 日期：2026-03-24（2026-07-01 更新：见 §7.4）
-> 状态：搁置中——设计已完整，待解冻。本文档是 **Claude Science 竞品响应的正身形态**（见 [`docs/research/2026-07-01-claude-science-competitive-analysis.md`](../research/2026-07-01-claude-science-competitive-analysis.md) §6–7）
+> 状态：**已放弃（2026-11-08，用户）**，原因见 `docs/plans/abandoned.md`。以下为原搁置时的说明。
+> 原状态：搁置中——设计已完整，待解冻。本文档是 **Claude Science 竞品响应的正身形态**（见 [`docs/research/2026-07-01-claude-science-competitive-analysis.md`](../research/2026-07-01-claude-science-competitive-analysis.md) §6–7）
 > 前置依赖：~~Phase 8 Deep Research 端到端测试完成~~（已完成）→ 解冻条件更新为"核心证据引擎稳定 + 前端 MVP 完成 + DR provenance 缺陷修复"，见 §7.4
 
 ## 1. 设计讨论过程
