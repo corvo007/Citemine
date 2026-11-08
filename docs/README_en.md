@@ -76,12 +76,12 @@ Gathering evidence on a drug, mechanism, or clinical regimen is grueling manual 
 | Capability | What It Does for Your Research |
 | :--- | :--- |
 | 🔍 **Full-Text & Table Mining** | Goes far beyond abstracts: our native engine extracts full-text paragraphs, Markdown tables, and figure captions, grounding citations in exact passages and data cells. |
-| 🎯 **Passage-by-Passage Rationale** | The top 30 retrieved passages undergo independent LLM adjudication — identifying study design (RCT/cohort), patient populations, and relevance rationale with verbatim quotes; answers prioritize direct evidence. |
+| 🎯 **Passage-by-Passage Rationale** | Every listed passage (up to 100) undergoes independent LLM adjudication — identifying study design (RCT/cohort), patient populations, and relevance rationale with verbatim quotes; answers prioritize direct evidence. |
 | 🧪 **Cross-Source Triangulation** | Reconciles academic publications with ClinicalTrials.gov, FDA Structured Product Labels (SPL), FAERS adverse event reports, and EMA filings within a unified report. |
 | 🧠 **Autonomous Deep Research** | Coordinator → Researcher → Evaluator → Writer → Reviewer multi-agent orchestration; autonomously audits 1,000+ evidence items to produce publication-grade narrative reviews complete with diagrams and tables. |
 | 📋 **Evidence-Only Mode (Zero-Bias)** | Don't want AI-generated conclusions? Switch to "List Evidence Only": breaks your question into sub-aspects and presents categorized passages and quotes so you can draw your own conclusions. |
 | 💬 **Contextual Iterative Follow-Ups** | Continue the conversation on any answer, review report, or evidence card. When existing evidence falls short, CiteMine autonomously searches online, downloads new PDFs, and updates your evidence base. |
-| 📌 **Targeted `@` Paper Mentions** | Type `@` in any input box to anchor on specific papers from your library by author, year, or title: Quick Search guarantees their inclusion in evidence bands, and Deep Research reads them first. |
+| 📌 **Targeted `@` Paper Mentions** | Type `@` in any input box to anchor on specific papers from your library by author, year, or title: Quick Search guarantees their inclusion in the evidence list, and Deep Research reads them first. |
 | ⚡ **GPU-Accelerated Native PDF Parser** | Powered by our native C++ addon ([`@citemine/docext`](../packages/docext)), integrating MuPDF, PP-DocLayoutV3 layout analysis, and TATR table extraction. Parses an 11-page paper in 2.7s with GPU acceleration. |
 | 🏠 **Local-First & Complete Privacy** | Your paper library, LanceDB vector database, and search history reside 100% on your machine. Papers are deduplicated globally with flexible tag-based library organization. |
 | 🤖 **22 Native MCP Tools** | Full Model Context Protocol (MCP) server support enables Claude Code, Cursor, Windsurf, and custom agents to leverage your local literature and biomedical databases directly. |
@@ -99,7 +99,7 @@ Gathering evidence on a drug, mechanism, or clinical regimen is grueling manual 
   <p><em><b>Evidence-Only Mode</b> — No AI bias: breaks questions down into core dimensions and presents structured passages with verbatim quotes; click any item to trigger focused follow-ups.</em></p>
   <br>
   <img src="./assets/mention.png" alt="CiteMine @ paper citations" width="800">
-  <p><em><b>@ Paper Mentions</b> — Type @ to search your library by author, year, or keywords; named papers are pinned above the prompt and prioritized in evidence bands.</em></p>
+  <p><em><b>@ Paper Mentions</b> — Type @ to search your library by author, year, or keywords; named papers are pinned above the prompt and prioritized in the evidence list.</em></p>
   <br>
   <img src="./assets/deep-research.png" alt="CiteMine Deep Research report" width="800">
   <p><em><b>Deep Research Report</b> — Autonomous multi-agent pipeline audits 1,000+ evidence items before finalizing a structured review with TOC, mechanistic diagrams, comparison tables, and Word export.</em></p>
@@ -296,7 +296,7 @@ User Question
 [3] Refinement & Reranking
   ├─ Reciprocal Rank Fusion (RRF)
   ├─ Quality filtering & passage deduplication
-  └─ Cross-Encoder Reranker (max 2 passages/paper, top 30 retained)
+  └─ Cross-Encoder Reranker (max 2 passages/paper, top 100 listed and judged)
   │
   ▼
 [4] Evidence Rationale Assessment
@@ -310,7 +310,7 @@ User Question
 ```
 
 - **Rank-Gated Online Ingestion**: Papers compete for ingestion slots strictly based on their rerank score — preventing fast downloads from displacing higher-quality literature.
-- **Prioritized `@` Mentions**: Any `@`-mentioned paper is recalled across all libraries and guaranteed a spot in the top 30 evidence band.
+- **Prioritized `@` Mentions**: Any `@`-mentioned paper is recalled across all libraries and guaranteed a spot in the evidence list.
 - **Local PDF Engine**: Powered by [`@citemine/docext`](../packages/docext) C++ native addon (MuPDF rendering + PP-DocLayoutV3 layout detection + TATR table recognition) with hardware GPU acceleration.
 
 ---

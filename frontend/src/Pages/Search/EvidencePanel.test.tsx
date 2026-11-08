@@ -76,32 +76,6 @@ it("windows a long evidence list and keeps filtering and the follow-up boundary"
   expect(screen.getByText("Paper 2")).toBeInTheDocument();
 });
 
-it("folds the passages below the candidate band until asked for them", async () => {
-  const items = evidence(40).map((item) => ({ ...item, tail: item.rank > 30 }));
-  const props = {
-    evidence: items,
-    followUpFromRank: 40,
-    filter: "all" as const,
-    onFilterChange: vi.fn(),
-    running: false,
-    highlighted: () => false,
-    onOpen: vi.fn(),
-    main: true,
-  };
-  render(
-    <VirtuosoMockContext.Provider value={{ viewportHeight: 20000, itemHeight: 200 }}>
-      <EvidencePanel {...props} />
-    </VirtuosoMockContext.Provider>,
-  );
-  await screen.findByText("Paper 29");
-  expect(screen.queryByText("Paper 30")).not.toBeInTheDocument();
-  const toggle = screen.getByTestId("evidence-tail-toggle");
-  expect(toggle).toHaveTextContent("另外 10 条未判读候选");
-  fireEvent.click(toggle);
-  await screen.findByText("Paper 39");
-  expect(screen.getByTestId("evidence-tail-toggle")).toHaveTextContent("收起未判读候选");
-});
-
 it("says above the list why passages carry no explanation, with the way to the model roles when no judge is set", () => {
   const props = {
     evidence: evidence(2),

@@ -129,12 +129,12 @@ POST /api/queries
                Lib/Pipeline/RankedQuota → 补检索）
 → cited       问题 @ 引用了论文时：被引论文在全部库里不加筛选召回，并入候选（规划与检索看到的 @label 是 "[cited paper N]"，
               规划器与判读另读题名与摘要清单；重排看到题名，回答看原问题；Lib/PaperMentions、Services/Library/PaperMentions）
-→ reranking   Reranker 全候选打分，每篇最多两段；前 30 条为候选带（CandidateFusion.keepCitedPapers 保证被引论文的段落在带内）
+→ reranking   Reranker 全候选打分，每篇最多两段；前 topN（100）条为列表（CandidateFusion.keepCitedPapers 保证被引论文的段落在列表内）
 → evidence    EvidenceBuilder 组装证据（先推给前端）
-→ explaining  EvidenceRationale（两种模式）：规划后拆出问题「方面」（信息需求，不含概念），与检索并行；证据入库后候选带
-              （前 30 条，CANDIDATE_BAND）每 5 条一批交证据判读角色（judge），摘句经 Lib/QuoteLocator 在原文中核对后写入
-              contexts.rationale（SSE evidence_rationale）；listOnly 的第 31 条起只列出不判读（evidence 事件 tail）
-→ answering   Lib/EvidenceSelection 取候选带内判为 direct 的段（不足 3 段按序补 partial），AnswerPrompt 流式回答（SSE answer_delta）；
+→ explaining  EvidenceRationale（两种模式）：规划后拆出问题「方面」（信息需求，不含概念），与检索并行；证据入库后整个列表
+              每 5 条一批、所有批次同时（并发 20）交证据判读角色（judge），摘句经 Lib/QuoteLocator 在原文中核对后写入
+              contexts.rationale（SSE evidence_rationale，按批到达）
+→ answering   Lib/EvidenceSelection 取列表内判为 direct 的段（不足 3 段按序补 partial），AnswerPrompt 流式回答（SSE answer_delta）；
               只列证据（listOnly）到 explaining 为止
 ```
 

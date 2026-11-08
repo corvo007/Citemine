@@ -13,7 +13,7 @@ import {
 } from "@/Services/Query/QueryRepository";
 import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
-import { CANDIDATE_BAND, startRunRationale } from "@/Services/Query/EvidenceRationale";
+import { startRunRationale } from "@/Services/Query/EvidenceRationale";
 import { selectAnswerEvidence } from "@/Lib/EvidenceSelection";
 import { ctxId } from "@/Services/Query/Evidence";
 import { trackQueryProgress } from "@/Services/Query/RunningProgress";
@@ -82,7 +82,7 @@ export async function executeQuery(
   fresh?: boolean,
   /** Libraries searched locally; defaults to [libraryId]. Online papers are always ingested into libraryId. */
   scope?: LibraryScope,
-  /** Papers the question cites with @: their passages always reach the candidate band. */
+  /** Papers the question cites with @: their passages always make the listing. */
   mentions: PaperMention[] = [],
 ): Promise<void> {
   const scopeIds = scope ?? (libraryId != null ? [libraryId] : null);
@@ -143,8 +143,8 @@ export async function executeQuery(
         insertQueryFilters(queryId, filters);
       }
 
-      // Why each passage of the candidate band bears on the question: shown on every run, and in
-      // answer mode its verdicts choose what the answer reads. The aspects arrive beside retrieval.
+      // Why each listed passage bears on the question: shown on every run, and in answer mode its
+      // verdicts choose what the answer reads. The aspects arrive beside retrieval.
       const rationale = startRunRationale({
         queryId,
         question: judgedQuestion,
@@ -488,7 +488,7 @@ export async function executeQuery(
 
       // Retrieval-ordered preview: the panel fills now instead of after the reranker round-trip.
       if (listOnly !== true) {
-        const preview = fuseCandidates(rerankCandidates).slice(0, CANDIDATE_BAND);
+        const preview = fuseCandidates(rerankCandidates).slice(0, settings.reranker.topN);
         streamPreliminaryEvidence(preview, loadDocMetadata(preview), write);
       }
 
@@ -552,17 +552,13 @@ export async function executeQuery(
       ctx.progress.stage("evidence", "start", { code: "evidence", message: "Building evidence" });
       progress.step = "evidence";
 
-      // The candidate band is explained and chosen from; a list-only run also lists the rest for browsing.
-      const band = keepCitedPapers(topK, citedIds, CANDIDATE_BAND);
-      // The band leads the listing (its first band.length are explained); a list-only run lists the rest
-      // after it. Without citations the band is topK's head, so this is topK in its own order.
-      const inBand = new Set(band);
-      const shown = listOnly === true ? [...band, ...topK.filter((c) => !inBand.has(c))] : band;
+      // Every listed passage is judged, and an answer chooses from all of them (11-09: judged at once,
+      // 100 take as long as 30, and ranks 31-100 hold direct passages the reranker put lower).
+      const shown = topK;
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
-      persistAndStreamEvidence(queryId, shown, docMeta, worthyFallbacks, write, band.length);
+      persistAndStreamEvidence(queryId, shown, docMeta, worthyFallbacks, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
-      evidenceSpan.setAttr("bandCount", band.length);
       evidenceSpan.setAttr("fallbackCount", worthyFallbacks.length);
       evidenceSpan.end();
 
@@ -630,7 +626,7 @@ export async function executeQuery(
       }
 
       progress.step = "explaining";
-      const verdicts = await rationale.explain(ctx, band.length);
+      const verdicts = await rationale.explain(ctx, shown.length);
 
       // ⑥ Answer generation (streaming) — skip in list-only mode
       if (listOnly !== true) {
@@ -647,15 +643,15 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getWorkCountForLibraries(scopeIds),
         };
-        // The answer reads the band's direct passages (docs/plans/2026-11-07-second-stage-evidence-selection.md).
+        // The answer reads the listing's direct passages (docs/plans/2026-11-07-second-stage-evidence-selection.md).
         const selection = selectAnswerEvidence(
-          band,
+          shown,
           (c) => verdicts.get(ctxId(c.objectId)) ?? "unknown",
           (c) => citedIds.has(c.workId),
         );
         ctx.tracer.event("evidence_selection", {
           attrs: {
-            band: band.length,
+            listed: shown.length,
             ...selection.counts,
             selected: selection.selected.length,
             fallback: selection.fallback,
@@ -664,7 +660,7 @@ export async function executeQuery(
         if (selection.fallback) {
           log.warn(
             { module: "QueryExecutor" },
-            `No relevance verdicts for the candidate band; the answer reads all ${band.length} passages`,
+            `No relevance verdicts for the listing; the answer reads all ${shown.length} passages`,
           );
         }
         const { prompt: userPrompt, idMap } = buildUserPrompt(

@@ -340,8 +340,6 @@ export const sseEvidenceEventSchema = z.object({
   extractionIssue: extractionIssueSchema.nullable().optional(),
   /** Why the passage bears on the question, once it has been explained */
   rationale: evidenceRationaleSchema.nullable().optional(),
-  /** Ranked below the candidate band: listed for browsing, never explained or read by an answer */
-  tail: z.boolean().optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 

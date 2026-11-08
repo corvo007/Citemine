@@ -1,6 +1,6 @@
 /**
  * Experiment (2026-11-08): how much do the judge's direct counts move on one fixed band? Re-judges a
- * finished quick search's first 30 passages several times per variant (no DB writes) and prints the
+ * finished quick search's listed passages several times per variant (no DB writes) and prints the
  * direct / partial / none counts, to separate sampling noise from the inputs that differ between runs
  * (the planner's question analysis, the aspects).
  *
@@ -13,7 +13,7 @@ import { initLogger } from "@/Lib/Logger";
 import { questionNamingCitedPapers } from "@/Lib/PaperMentions";
 import { getSettings } from "@/Services/Settings";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
-import { CANDIDATE_BAND, explainWithRecheck } from "@/Services/Query/EvidenceRationale";
+import { explainWithRecheck } from "@/Services/Query/EvidenceRationale";
 import { getQueryWithContexts, listPassagesToExplain } from "@/Services/Query/QueryRepository";
 import { questionAnalysisSchema } from "@/Types/Query";
 
@@ -24,7 +24,8 @@ const query = getQueryWithContexts(queryId);
 if (query == null) throw new Error(`Query not found: ${queryId}`);
 const cited = resolvePaperMentions(query.mentions, "skip");
 const question = cited.length > 0 ? questionNamingCitedPapers(query.question, cited) : query.question;
-const passages = listPassagesToExplain(queryId, CANDIDATE_BAND);
+// JUDGE_BAND judges only the top of the listing (30 was the candidate band before 11-09).
+const passages = listPassagesToExplain(queryId, Number(process.env["JUDGE_BAND"] ?? 100));
 const judge = getSettings().llm.judge;
 if (judge == null) throw new Error("No judge model configured");
 // JUDGE_TEMPERATURE overrides the entry's temperature, to see how much of the spread is sampling.
@@ -46,6 +47,7 @@ for (const variant of variants) {
   const perPassage = new Map<string, string[]>();
   for (let r = 0; r < Number(repeatsArg); r++) {
     const batches = Array.from({ length: Math.ceil(passages.length / 5) }, (_, i) => passages.slice(i * 5, i * 5 + 5));
+    const startedAt = Date.now();
     const items = (
       await Promise.all(
         batches.map((batch) =>
@@ -58,7 +60,7 @@ for (const variant of variants) {
       tally[item.rationale.relevance]++;
       perPassage.set(item.contextId, [...(perPassage.get(item.contextId) ?? []), item.rationale.relevance[0] ?? "?"]);
     }
-    counts.push(`${tally.direct}/${tally.partial}/${tally.none}`);
+    counts.push(`${tally.direct}/${tally.partial}/${tally.none} in ${((Date.now() - startedAt) / 1000).toFixed(1)} s`);
   }
   const flips = [...perPassage.values()].filter((calls) => new Set(calls).size > 1).length;
   const out = process.env["JUDGE_OUT"];

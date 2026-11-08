@@ -2,7 +2,7 @@
  * Why each passage of a quick search bears on the question (docs/plans/2026-10-31-list-only-quick-search.md).
  * Layer 1 is the planner's retrieval concepts, matched in the client. Layer 2: the question's aspects
  * (the information it asks for, not the concepts again: docs/research/2026-11-01-evidence-aspect-decomposition.md)
- * come from one call once the plan is known, beside retrieval; then the candidate band goes to the model five
+ * come from one call once the plan is known, beside retrieval; then every listed passage goes to the model five
  * at a time, all batches at once. Each gets a short relevance explanation grounded in a checked source span.
  * The verdicts also choose what an answer reads (docs/plans/2026-11-07-second-stage-evidence-selection.md).
  */
@@ -41,14 +41,13 @@ import type { QuestionAnalysis } from "@/Types/Query";
 import type { CitedPaper } from "@/Types/Library";
 import { citedPapersForJudge } from "@/Lib/PaperMentions";
 
-/**
- * The candidate band: the reranked passages, in rank order, that are explained and that an answer
- * chooses from. Thirty holds most of a question's direct passages and is explained in one wave
- * (docs/research/2026-11-07-retrieval-second-stage-selection.md).
- */
-export const CANDIDATE_BAND = 30;
 const BATCH_SIZE = 5;
-const EXPLAIN_CONCURRENCY = 8;
+/**
+ * Every batch of a full listing (100 passages) at once: one wave takes as long as the slowest call, so
+ * judging 100 takes as long as judging 30 did (5-10 s on the 42 replay questions, 11-09), while ranks
+ * 31-100 hold direct passages the reranker put lower (docs/plans/2026-11-07-second-stage-evidence-selection.md).
+ */
+const EXPLAIN_CONCURRENCY = 20;
 const MAX_ASPECTS = 4;
 /** One batch: about 5 s with thinking off, up to 82 s with it on (docs/reports/2026-11-07-evidence-rationale-timeout.md). */
 const CALL_TIMEOUT_MS = 120_000;
@@ -461,11 +460,14 @@ export interface ExplainOutcome {
 }
 
 /**
- * Explains the run's first passages (already saved), saving and sending each batch as it lands.
+ * Explains the run's listed passages (already saved), saving and sending each batch as it lands;
+ * batches start in rank order, so the top of the list is judged first when the provider queues them.
  * A failed batch costs only its own passages; a cancelled run throws.
  */
 export async function explainEvidence(input: {
   queryId: string;
+  /** How many of the run's passages, from the top: the whole listing. */
+  count: number;
   question: string;
   analysis: QuestionAnalysis | undefined;
   aspects: readonly string[];
@@ -476,7 +478,7 @@ export async function explainEvidence(input: {
   signal: AbortSignal | undefined;
   onUsage: (usage: TokenUsage) => void;
 }): Promise<ExplainOutcome> {
-  const passages = listPassagesToExplain(input.queryId, CANDIDATE_BAND);
+  const passages = listPassagesToExplain(input.queryId, input.count);
   const batches = Array.from({ length: Math.ceil(passages.length / BATCH_SIZE) }, (_, i) =>
     passages.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE),
   );
@@ -538,10 +540,10 @@ export interface RunRationale {
   /** Saves and sends the retrieval concepts the client matches in each passage; the planner's reading of the question grades the passages. */
   useConcepts(concepts: EvidenceConcepts, analysis?: QuestionAnalysis): void;
   /**
-   * Explains the saved candidate band and returns its verdicts; a model that cannot be called or a
+   * Explains the run's saved passages and returns their verdicts; a model that cannot be called or a
    * failed batch is a notice, not a failure, and leaves those passages without a verdict.
    */
-  explain(pipeline: PipelineContext, passageCount: number): Promise<RationaleVerdicts>;
+  explain(pipeline: PipelineContext, count: number): Promise<RationaleVerdicts>;
 }
 
 /**
@@ -595,7 +597,7 @@ export function startRunRationale(input: {
       void input.write("evidence_concepts", { concepts });
       aspects ??= askAspects(concepts);
     },
-    async explain(pipeline, passageCount) {
+    async explain(pipeline, count) {
       aspects ??= askAspects([]);
       if (config == null || aspects == null) {
         notify(pipeline, input.queryId, input.write, {
@@ -605,7 +607,6 @@ export function startRunRationale(input: {
         return new Map();
       }
       pipeline.checkAbort();
-      const count = Math.min(CANDIDATE_BAND, passageCount);
       pipeline.progress.stage("explaining", "start", {
         code: "explaining",
         message: `Explaining why ${count} passages are relevant`,
@@ -617,6 +618,7 @@ export function startRunRationale(input: {
       try {
         const outcome = await explainEvidence({
           ...input,
+          count,
           config,
           analysis,
           aspects: await aspects,

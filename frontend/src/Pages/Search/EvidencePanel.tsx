@@ -24,10 +24,6 @@ import type { ConceptGroups } from "./Concepts";
 
 export type EvidenceFilter = "all" | "fulltext" | "structured";
 
-function isTail(item: CitedEvidence): boolean {
-  return !isCitedRecord(item) && item.tail === true;
-}
-
 /**
  * The quick-search evidence column: the run's passages in rank order, then what its follow-ups
  * found (numbered after them) under their own heading: passages, and the trials, labels, FAERS
@@ -84,36 +80,11 @@ export function EvidencePanel({
 }) {
   const { t } = useTranslation();
   const arriving = useArrivingIds(evidence);
-  const filtered = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
-  // Passages below the candidate band were neither explained nor read by the answer: folded until asked for.
-  const tailCount = useMemo(() => filtered.filter(isTail).length, [filtered]);
-  const [tailShown, setTailShown] = useState(false);
-  const visible = useMemo(
-    () => (tailShown ? filtered : filtered.filter((item) => !isTail(item))),
-    [filtered, tailShown],
-  );
-  const TailFooter = useMemo(
-    () =>
-      function TailToggle() {
-        return (
-          <>
-            {tailCount > 0 && (
-              <button
-                type="button"
-                data-testid="evidence-tail-toggle"
-                aria-expanded={tailShown}
-                onClick={() => setTailShown((shown) => !shown)}
-                className="w-full py-3 text-center text-xs text-muted hover:text-ink"
-              >
-                {tailShown ? t("search.hideMoreCandidates") : t("search.moreCandidates", { count: tailCount })}
-              </button>
-            )}
-            {/* Room to scroll the last card up past the follow-up box floating over the list. */}
-            {floatingBoxBelow && <div aria-hidden className="h-24" />}
-          </>
-        );
-      },
-    [floatingBoxBelow, tailCount, tailShown, t],
+  const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
+  // Room to scroll the last card up past the follow-up box floating over the list.
+  const components = useMemo(
+    () => (floatingBoxBelow ? { Footer: () => <div aria-hidden className="h-24" /> } : {}),
+    [floatingBoxBelow],
   );
   const selection = usePaperSelection(pickPapers == null ? "" : JSON.stringify([pickPapers.list, filter]));
   const canPick = pickPapers != null;
@@ -291,7 +262,7 @@ export function EvidencePanel({
             ref={listRef}
             className="h-full"
             data={visible}
-            components={{ Footer: TailFooter }}
+            components={components}
             computeItemKey={(_index, item) => item.contextId}
             itemContent={(_index, item) => (
               <div>

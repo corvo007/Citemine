@@ -137,8 +137,6 @@ export function persistAndStreamEvidence(
   docMeta: Map<string, DocMeta>,
   metadataFallbacks: MetadataFallback[],
   write: SseWriter,
-  /** How many of `topK`, from the top, form the candidate band; the rest are sent as the tail. */
-  bandSize: number = topK.length,
 ): void {
   // Load media info (table markdown + image paths) and extraction issues from evidence objects
   const mediaInfo = loadMediaInfo(topK);
@@ -289,7 +287,6 @@ export function persistAndStreamEvidence(
       paperId: candidate.workId,
       summary: body,
       section: candidate.caption,
-      tail: index >= bandSize,
       score: effectiveScore(candidate),
       rrfScore: candidate.rrfScore,
       rerankScore: candidate.rerankScore,

@@ -103,7 +103,7 @@
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
 | DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准；11-06 W-15~W-17 表格生命周期/退役脑图/候选ID拦截已完成）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最新 11-06 BNCT 运行已复查 |
 | 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md` | 发现问题或抽检时按出版社 / 版式修，只改各来源本身 |
-| 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-07 起重排器只给候选带、`EvidenceRationale` 判读定回答证据）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户，判官材料截断致绝对分不采信，人工锚点 40 段待标）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、模拟用户 40 段人工锚点、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词、Planner 改写随机性（同题两次候选池只重合约 65%）、回答对比表串条件（u01）、GPT / agy 额度恢复后用全文材料重判、@ 被引论文的多部分问题判读仍随方面写法波动（同题 direct 10–19 段，见计划 11-08 条） |
+| 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-07 起重排器只给候选、`EvidenceRationale` 判读定回答证据，11-09 起判读整个列表）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户，判官材料截断致绝对分不采信，人工锚点 40 段待标）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、模拟用户 40 段人工锚点、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词、Planner 改写随机性（同题两次候选池只重合约 65%）、回答对比表串条件（u01）、GPT / agy 额度恢复后用全文材料重判、@ 被引论文的多部分问题判读仍随方面写法波动（同题 direct 10–19 段，见计划 11-08 条） |
 
 ### 搁置
 
@@ -146,12 +146,12 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 ### 检索管线
 
 ```
-问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤 / 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 30 段候选带 → EvidenceRationale 判读 → 回答读 direct 段（不足 3 段补 partial）流式生成；只列证据列 100 段、判读前 30
+问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤 / 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → EvidenceRationale 判读全部（所有批次同时发出，与判 30 段同耗时）→ 回答读 direct 段（不足 3 段补 partial）流式生成；只列证据同一列表
 ```
 
 在线 / 混合时本地召回之后走 OnlineSearch：多源搜索 → enrich → 候选排序（logit 门控）→ 前 10 篇获取，入库名额按排名给（`Lib/Pipeline/RankedQuota.ts`，教训 #76）→ 补检索新入库论文。
 
-问题里 @ 引用了论文时（三个输入框都能 @，最多 10 篇）：快搜把被引论文跨库、不加筛选召回，`keepCitedPapers` 保证它们的段落进候选带，回答无论判读都读；规划与检索看「[cited paper N]」，规划器另读每篇的题名与摘要，问题本身是关于这些论文（对比、找类似研究）时围绕它们规划，问题有自己的主题时只按主题规划；重排看题名，判读看题名并另读被引论文的摘要（教训 #78）。追问与 DR 先读被引论文再检索。
+问题里 @ 引用了论文时（三个输入框都能 @，最多 10 篇）：快搜把被引论文跨库、不加筛选召回，`keepCitedPapers` 保证它们的段落进列表，回答无论判读都读；规划与检索看「[cited paper N]」，规划器另读每篇的题名与摘要，问题本身是关于这些论文（对比、找类似研究）时围绕它们规划，问题有自己的主题时只按主题规划；重排看题名，判读看题名并另读被引论文的摘要（教训 #78）。追问与 DR 先读被引论文再检索。
 
 ### 依赖方向
 
@@ -178,7 +178,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 用户预设 | `${DATA_DIR}/presets/<name>.json` | 完整快照（含 credentials），不进 Git | `preset apply` / `preset save` |
 | Bundle 资源 | `resources/model_capabilities.json` | OpenRouter 模型能力快照（只读） | ModelCapabilities fallback |
 
-- 模型角色 8 个，各选各的、不互相兜底：查询规划、回答、证据判读（`judge`，可选：不配置时证据不附说明、回答读全部候选带）、上下文压缩（`summarizer`，可选：DR 与追问不压缩）、DR 四个（11-08 证据判读从「总结」拆出）
+- 模型角色 8 个，各选各的、不互相兜底：查询规划、回答、证据判读（`judge`，可选：不配置时证据不附说明、回答读整个列表）、上下文压缩（`summarizer`，可选：DR 与追问不压缩）、DR 四个（11-08 证据判读从「总结」拆出）
 - 所有组件经 `getSettings()` 读运行参数；运行时代码禁止直接读 JSON 文件（例外：`ModelCapabilities.ts` 的 cache → bundle、用户主动的 `preset apply --file`）
 - 模型能力：`${DATA_DIR}/model_capabilities.json` cache → bundle，都不可读时为空并 warn；启动时检查新鲜度、运行时每 24 小时后台刷新，失败保留旧表，生成阶段只读本地
 - **思考默认不配置**（11-03 用户修正，取代 10-25 按角色默认）：条目未设 `thinking` 或选「不配置」时，所有角色都不补思考参数，使用服务端默认；显式「开启 / 关闭」才发送对应参数。回答阶段空流仍抛 `ProviderError`（附 finish_reason）；见 `docs/plans/2026-11-03-model-test-and-discovery.md`。

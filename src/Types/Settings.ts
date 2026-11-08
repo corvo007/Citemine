@@ -400,9 +400,9 @@ const llmRolesSchema = z.object({
   planner: llmProviderSchema,
   answer: llmProviderSchema,
   /**
-   * Judges the candidate band's passages (direct / partial / none, with explanation and quote); its
-   * verdicts choose what the answer reads. Absent when no model is chosen: passages come without
-   * explanations and the answer reads the whole band.
+   * Judges the listed passages (direct / partial / none, with explanation and quote); its verdicts
+   * choose what the answer reads. Absent when no model is chosen: passages come without explanations
+   * and the answer reads every listed passage.
    */
   judge: llmProviderSchema.optional(),
   /** Absent when no model is chosen: Deep Research and follow-up agent loops skip context compaction. */
