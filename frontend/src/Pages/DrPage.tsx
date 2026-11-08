@@ -27,6 +27,7 @@ import { isAbortLike, readError } from "@/Lib/Errors";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
 import { formatCost, formatMs } from "./Dr/Shared";
+import { useDockedSources } from "./Dr/useDockedSources";
 import { Checkpoint, RunTimeline } from "./Dr/Timeline";
 import { buildTimeline } from "./Dr/TimelineModel";
 
@@ -110,6 +111,7 @@ export function DrPage() {
   const [quote, setQuote] = useState<string | null>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
+  useDockedSources(routeQueryId, tab === "report", reportRef);
   // A finished report takes follow-ups; text selected in it can be quoted in one.
   const canFollowUp = routeQueryId != null && done && !isRunning && report.length > 0 && tab === "report";
   const quoteSelection = useSelectionQuote(reportRef, canFollowUp);

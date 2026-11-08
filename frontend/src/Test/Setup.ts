@@ -7,3 +7,7 @@ globalThis.ResizeObserver ??= class {
   unobserve(): void {}
   disconnect(): void {}
 };
+
+// Nor hit-testing: no element or text is ever under a point.
+document.elementFromPoint ??= () => null;
+document.caretRangeFromPoint ??= () => null;

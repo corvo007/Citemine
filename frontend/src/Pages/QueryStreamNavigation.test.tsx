@@ -28,7 +28,7 @@ function deferred() {
 function Shell({ kind }: { kind: string }) {
   const { pathname } = useLocation();
   return <><Link to={`/${kind}/q-history`}>History</Link><Link to={`/${kind}/q-live`}>Live</Link>
-    <output data-testid="route">{pathname}</output><Outlet context={{ setDrawer: vi.fn() }} /></>;
+    <output data-testid="route">{pathname}</output><Outlet context={{ setDrawer: vi.fn(), dockDrawer: vi.fn() }} /></>;
 }
 
 function renderPage(kind: "search" | "dr", id?: string) {

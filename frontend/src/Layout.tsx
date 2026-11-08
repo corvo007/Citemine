@@ -26,6 +26,7 @@ import { LogoMark, Wordmark } from "@/Components/Brand";
 import { IconButton, cn } from "@/Components/Ui";
 import { FindProvider } from "@/Features/Find/FindProvider";
 import { ErrorBoundary } from "@/Components/ErrorBoundary";
+import { DOCK_MIN_PAGE_WIDTH, MIN_PAGE_BESIDE_PANEL, SourcePanel } from "@/Components/SourcePanel";
 import { RecentAnswers } from "@/Features/History/RecentAnswers";
 
 export interface DrawerState {
@@ -90,10 +91,30 @@ export function Layout() {
     setDrawer(next);
   }, []);
 
-  // A click outside the drawer closes it, on wide screens too where no scrim catches it. A click
-  // that opens another source into it (a citation, an evidence card) switches it instead, and a
-  // drag that selects text (to quote in a follow-up) is not a click away.
+  // A page read beside its sources (the DR report) docks the drawer as a column next to it; when
+  // the page or its run goes away, the sources it opened go too.
+  const [dockRequested, setDockRequested] = useState(false);
+  const dockDrawer = useCallback((on: boolean) => {
+    setDockRequested(on);
+    if (!on) setDrawer(CLOSED_DRAWER);
+  }, []);
+  const pageRowRef = useRef<HTMLDivElement>(null);
+  const [pageRowWidth, setPageRowWidth] = useState(0);
   useEffect(() => {
+    const row = pageRowRef.current;
+    if (row == null) return;
+    const observer = new ResizeObserver(() => setPageRowWidth(row.clientWidth));
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
+  const docked = dockRequested && pageRowWidth >= DOCK_MIN_PAGE_WIDTH;
+
+  // A click outside the drawer closes it when it lies over the page, on wide screens too where no
+  // scrim catches it. A click that opens another source into it (a citation, an evidence card)
+  // switches it instead, and a drag that selects text (to quote in a follow-up) is not a click away.
+  // Docked beside the page it covers nothing, so reading and clicking in the page leave it open.
+  useEffect(() => {
+    if (docked) return;
     let opensBeforeClick = 0;
     const beforeClick = () => {
       opensBeforeClick = drawerOpens.current;
@@ -111,7 +132,7 @@ export function Layout() {
       document.removeEventListener("click", beforeClick, true);
       document.removeEventListener("click", afterClick);
     };
-  }, [closeDrawer]);
+  }, [closeDrawer, docked]);
 
   const failing = recentError != null || libraryError != null;
   const failedAttempts = useRef(0);
@@ -283,14 +304,27 @@ export function Layout() {
             )}
           </div>
         )}
-        <FindProvider>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <ErrorBoundary resetKey={location.pathname} className="m-6 max-w-2xl">
-              <Outlet context={{ setDrawer: showDrawer }} />
-            </ErrorBoundary>
-          </div>
-        </FindProvider>
-        {drawer.open && (
+        <div ref={pageRowRef} className="flex min-h-0 flex-1">
+          <FindProvider>
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+              <ErrorBoundary resetKey={location.pathname} className="m-6 max-w-2xl">
+                <Outlet context={{ setDrawer: showDrawer, dockDrawer }} />
+              </ErrorBoundary>
+            </div>
+          </FindProvider>
+          {drawer.open && docked && (
+            <SourcePanel
+              docked
+              title={drawer.title}
+              onClose={closeDrawer}
+              maxWidth={pageRowWidth - MIN_PAGE_BESIDE_PANEL}
+              panelRef={drawerRef}
+            >
+              {drawer.content}
+            </SourcePanel>
+          )}
+        </div>
+        {drawer.open && !docked && (
           <>
             <button
               type="button"
@@ -298,15 +332,9 @@ export function Layout() {
               className="scrim absolute inset-0 z-10 xl:hidden [--scrim:0.2]"
               onClick={closeDrawer}
             />
-            <section ref={drawerRef} className="absolute bottom-0 right-0 top-0 z-20 flex w-full min-w-0 flex-col border-l border-line bg-surface shadow-float animate-rise sm:w-[80%] sm:min-w-[420px] lg:w-[50%] lg:max-w-[760px]">
-              <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-3">
-                <h3 className="min-w-0 flex-1 break-words text-sm font-semibold leading-relaxed text-ink">{drawer.title}</h3>
-                <IconButton label={t("common.close")} icon={X} onClick={closeDrawer} className="shrink-0" />
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-5 text-sm text-ink-2">
-                <ErrorBoundary resetKey={drawer.content}>{drawer.content}</ErrorBoundary>
-              </div>
-            </section>
+            <SourcePanel docked={false} title={drawer.title} onClose={closeDrawer} maxWidth={0} panelRef={drawerRef}>
+              {drawer.content}
+            </SourcePanel>
           </>
         )}
       </main>

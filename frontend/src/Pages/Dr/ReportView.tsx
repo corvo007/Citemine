@@ -1,4 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Clock, FileText, List } from "lucide-react";
@@ -97,6 +107,20 @@ export function ReportView({
   const outline = useMemo(() => readOutline(report).filter((entry) => entry.level <= 2), [report]);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
+  // The outline sits beside the report while the column has its full width (a source panel docked
+  // beside the page can take it); otherwise it folds into the floating button.
+  const columnRef = useRef<HTMLDivElement>(null);
+  const [outlineFits, setOutlineFits] = useState(false);
+  useLayoutEffect(() => {
+    const column = columnRef.current;
+    if (column == null) return;
+    const measure = () =>
+      setOutlineFits(column.clientWidth >= Number.parseFloat(getComputedStyle(column).maxWidth) - 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(column);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const container = scrollRef.current;
@@ -228,7 +252,10 @@ export function ReportView({
   return (
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
       {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
-      <div className={cn("mx-auto flex max-w-4xl gap-8 pt-6", floatingBoxBelow ? "pb-28" : "pb-6 max-sm:pb-16")}>
+      <div
+        ref={columnRef}
+        className={cn("mx-auto flex max-w-4xl gap-8 pt-6", floatingBoxBelow ? "pb-28" : "pb-6 max-sm:pb-16")}
+      >
         <div className={cn("min-w-0 flex-1", report.length > 0 && outline.length > 1 && "max-w-[76ch]")}>
           {report.length > 0 && (
             <header className="mb-5 flex items-start gap-3 border-b border-line pb-4">
@@ -314,8 +341,8 @@ export function ReportView({
             </div>
           )}
         </div>
-        {outline.length > 1 && (
-          <nav className="sticky top-6 hidden w-48 shrink-0 self-start xl:block" aria-label={t("dr.outline")}>
+        {outline.length > 1 && outlineFits && (
+          <nav className="sticky top-6 w-48 shrink-0 self-start" aria-label={t("dr.outline")}>
             <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t("dr.outline")}</div>
             <ol className="space-y-0.5 border-l border-line">
               {outline.map((entry) => {
@@ -346,9 +373,10 @@ export function ReportView({
         )}
       </div>
 
-      {outline.length > 1 && (
-        // Above the floating follow-up box (or its pill on a phone), which takes the bottom corner.
-        <div className={cn("fixed right-6 z-20 xl:hidden", floatingBoxBelow ? "bottom-24" : "bottom-6")}>
+      {outline.length > 1 && !outlineFits && (
+        // Above the floating follow-up box (or its pill on a phone), which takes the bottom corner. It
+        // stays in the report's own corner, so a source panel docked beside the report never covers it.
+        <div className={cn("absolute right-6 z-20", floatingBoxBelow ? "bottom-24" : "bottom-6")}>
           {mobileTocOpen && (
             <>
               <div

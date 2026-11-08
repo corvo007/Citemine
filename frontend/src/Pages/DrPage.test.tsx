@@ -40,7 +40,7 @@ describe("DR route replay", () => {
     render(
       <MemoryRouter initialEntries={["/dr/q-history"]}>
         <Routes>
-          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock, dockDrawer: vi.fn() }} />}>
             <Route path="/dr/:id" element={<DrPage />} />
           </Route>
         </Routes>
@@ -80,7 +80,7 @@ describe("DR route replay", () => {
     render(
       <MemoryRouter initialEntries={["/dr/q-history"]}>
         <Routes>
-          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock, dockDrawer: vi.fn() }} />}>
             <Route path="/dr" element={<DrPage />} />
             <Route path="/dr/:id" element={<DrPage />} />
           </Route>
@@ -127,7 +127,7 @@ describe("DR route replay", () => {
     render(
       <MemoryRouter initialEntries={["/dr/q-history"]}>
         <Routes>
-          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock, dockDrawer: vi.fn() }} />}>
             <Route path="/dr/:id" element={<DrPage />} />
           </Route>
         </Routes>
@@ -160,7 +160,7 @@ describe("DR route replay", () => {
     render(
       <MemoryRouter initialEntries={["/dr"]}>
         <Routes>
-          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock, dockDrawer: vi.fn() }} />}>
             <Route path="/dr" element={<DrPage />} />
           </Route>
         </Routes>
@@ -263,7 +263,7 @@ describe("DR route replay", () => {
     render(
       <MemoryRouter initialEntries={["/dr/q-trial"]}>
         <Routes>
-          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock, dockDrawer: vi.fn() }} />}>
             <Route path="/dr/:id" element={<DrPage />} />
           </Route>
         </Routes>
@@ -334,7 +334,7 @@ describe("DR route replay", () => {
     render(
       <MemoryRouter initialEntries={["/dr/q-refs"]}>
         <Routes>
-          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock, dockDrawer: vi.fn() }} />}>
             <Route path="/dr/:id" element={<DrPage />} />
           </Route>
         </Routes>
@@ -463,7 +463,7 @@ describe("DR route replay", () => {
     render(
       <MemoryRouter initialEntries={["/dr/q-fda"]}>
         <Routes>
-          <Route element={<Outlet context={{ setDrawer: setDrawerMock }} />}>
+          <Route element={<Outlet context={{ setDrawer: setDrawerMock, dockDrawer: vi.fn() }} />}>
             <Route path="/dr/:id" element={<DrPage />} />
           </Route>
         </Routes>

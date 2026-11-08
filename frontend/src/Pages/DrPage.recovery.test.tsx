@@ -30,7 +30,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function renderRun() {
   render(<MemoryRouter initialEntries={["/dr/q-recover"]}><Routes>
-    <Route element={<Outlet context={{ setDrawer: vi.fn() }} />}>
+    <Route element={<Outlet context={{ setDrawer: vi.fn(), dockDrawer: vi.fn() }} />}>
       <Route path="/dr/:id" element={<DrPage />} />
     </Route>
   </Routes></MemoryRouter>);
