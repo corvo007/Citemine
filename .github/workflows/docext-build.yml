@@ -25,11 +25,11 @@ jobs:
             platform: win32
             arch: x64
             node: 22
-          - os: macos-14
+          - os: macos-15
             platform: darwin
             arch: arm64
             node: 22
-          - os: macos-14
+          - os: macos-15
             platform: darwin
             arch: x64
             node: 22
@@ -41,6 +41,10 @@ jobs:
 
     name: ${{ matrix.platform }}-${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
+    env:
+      # macOS 14 runners retired on 2026-11-02; building on macOS 15 keeps the same floor the
+      # 0.4.1 binaries had (LC_BUILD_VERSION minos 14.0) instead of inheriting the host's 15.0.
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
 
     steps:
       - uses: actions/checkout@v6
