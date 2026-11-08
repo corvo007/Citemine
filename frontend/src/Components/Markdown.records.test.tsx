@@ -20,7 +20,8 @@ it("renders a follow-up's record citation as a numbered chip that opens the reco
   const chips = screen.getAllByRole("button", { name: "5 NCT01234567" });
   // The stored canonical id and the streaming [E5] resolve to the same record.
   expect(chips).toHaveLength(2);
-  expect(chips[0]).toHaveAttribute("title", "NCT01234567 · Randomized trial of ExampleDrug");
+  // The record's name and title live in the hover card, not a native tooltip.
+  expect(chips[0]).not.toHaveAttribute("title");
   const first = chips[0];
   if (first == null) throw new Error("chip missing");
   fireEvent.click(first);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowRight } from "lucide-react";
 import { Badge, cn } from "./Ui";
@@ -14,9 +15,11 @@ export interface CitationPreviewData {
   actionLabel?: string;
 }
 
+const CARD_GAP_PX = 8;
+const EDGE_MARGIN_PX = 12;
+
 export function CitationChip({
   label,
-  title,
   ariaLabel,
   className,
   preview,
@@ -24,7 +27,6 @@ export function CitationChip({
   onHighlight,
 }: {
   label: string;
-  title: string;
   ariaLabel: string;
   className?: string;
   preview?: CitationPreviewData | null;
@@ -38,18 +40,11 @@ export function CitationChip({
   const showTimer = useRef<number | null>(null);
   const hideTimer = useRef<number | null>(null);
 
-  // Position and placement state with automatic edge/margin avoidance
-  const [pos, setPos] = useState<{
-    placement: "top" | "bottom";
-    style: CSSProperties;
-  }>({
+  // The card is portaled to <body> and positioned in viewport coordinates, so no table row,
+  // panel or overflow clip of the chip's ancestors can cut it off or draw over it.
+  const [pos, setPos] = useState<{ placement: "top" | "bottom"; style: CSSProperties }>({
     placement: "top",
-    style: {
-      left: "50%",
-      transform: "translateX(-50%)",
-      bottom: "100%",
-      marginBottom: "8px",
-    },
+    style: { left: 0, top: 0 },
   });
 
   const clearTimers = () => {
@@ -63,7 +58,7 @@ export function CitationChip({
     }
   };
 
-  /** Calculate collision-free position within the closest column or viewport */
+  /** Place the card above or below the chip, kept inside the chip's column (or the viewport). */
   const updatePosition = useCallback(() => {
     if (containerRef.current == null || tooltipRef.current == null) return;
     const trigger = containerRef.current;
@@ -74,42 +69,35 @@ export function CitationChip({
     const tooltipWidth = tooltipRect.width > 0 ? tooltipRect.width : 320;
     const tooltipHeight = tooltipRect.height > 0 ? tooltipRect.height : 190;
 
-    // Constrain horizontally against the closest column or viewport edges
     const col = trigger.closest("article, main, [data-find-surface]");
     const colRect = col?.getBoundingClientRect();
-
-    const boundaryLeft = Math.max(12, colRect ? colRect.left + 12 : 12);
+    const boundaryLeft = Math.max(EDGE_MARGIN_PX, colRect ? colRect.left + EDGE_MARGIN_PX : EDGE_MARGIN_PX);
     const boundaryRight = Math.min(
-      window.innerWidth - 12,
-      colRect ? colRect.right - 12 : window.innerWidth - 12,
+      window.innerWidth - EDGE_MARGIN_PX,
+      colRect ? colRect.right - EDGE_MARGIN_PX : window.innerWidth - EDGE_MARGIN_PX,
     );
-
     const availableWidth = boundaryRight - boundaryLeft;
     const effectiveWidth = Math.min(tooltipWidth, Math.max(200, availableWidth));
 
-    // Ideal center matches the trigger chip center
     const triggerCenterX = triggerRect.left + triggerRect.width / 2;
     const idealLeft = triggerCenterX - effectiveWidth / 2;
+    const left = Math.max(boundaryLeft, Math.min(idealLeft, boundaryRight - effectiveWidth));
 
-    // Clamp horizontally so it never exceeds boundaries
-    const clampedLeft = Math.max(boundaryLeft, Math.min(idealLeft, boundaryRight - effectiveWidth));
-    const relativeLeft = clampedLeft - triggerRect.left;
-
-    // Vertical placement: place above if it fits without overflowing top of viewport
     const spaceAbove = triggerRect.top;
     const spaceBelow = window.innerHeight - triggerRect.bottom;
-    const fitsAbove = spaceAbove >= tooltipHeight + 16;
+    const fitsAbove = spaceAbove >= tooltipHeight + CARD_GAP_PX + EDGE_MARGIN_PX;
     const placement: "top" | "bottom" = fitsAbove || spaceAbove > spaceBelow ? "top" : "bottom";
+    const top =
+      placement === "top"
+        ? Math.max(EDGE_MARGIN_PX, triggerRect.top - CARD_GAP_PX - tooltipHeight)
+        : triggerRect.bottom + CARD_GAP_PX;
 
     setPos({
       placement,
       style: {
-        left: `${Math.round(relativeLeft)}px`,
-        transform: "none",
+        left: `${Math.round(left)}px`,
+        top: `${Math.round(top)}px`,
         maxWidth: availableWidth > 0 ? `${Math.floor(availableWidth)}px` : undefined,
-        ...(placement === "top"
-          ? { bottom: "100%", top: "auto", marginBottom: "8px" }
-          : { top: "100%", bottom: "auto", marginTop: "8px" }),
       },
     });
   }, []);
@@ -157,13 +145,15 @@ export function CitationChip({
     onOpen?.();
   };
 
-  // Close preview card on outside click or scroll
+  // Close the card on a click outside the chip and the card, or on any scroll.
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (containerRef.current != null && !containerRef.current.contains(event.target as Node)) {
-        setOpen(false);
-      }
+      const target = event.target as Node;
+      const inChip = containerRef.current?.contains(target) ?? false;
+      const inCard = tooltipRef.current?.contains(target) ?? false;
+      if (inChip || inCard) return;
+      setOpen(false);
     };
     const onScroll = () => setOpen(false);
 
@@ -177,6 +167,65 @@ export function CitationChip({
 
   useEffect(() => () => clearTimers(), []);
 
+  const card =
+    open && preview != null
+      ? createPortal(
+          <div
+            ref={tooltipRef}
+            role="tooltip"
+            onMouseEnter={clearTimers}
+            onMouseLeave={handleMouseLeave}
+            style={pos.style}
+            className={cn(
+              "fixed z-50 w-72 rounded-xl border border-line bg-surface p-3 text-left text-ink shadow-float font-sans sm:w-80",
+              pos.placement === "top" ? "animate-rise" : "animate-fade-in",
+            )}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-line-subtle pb-1.5 text-xs">
+              <span className="truncate font-semibold text-accent-ink">
+                [{preview.refNum}] {preview.name}
+              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                {preview.quartile != null && (
+                  <Badge tone="accent" className="px-1 py-0 text-[10px]">
+                    {preview.quartile}
+                  </Badge>
+                )}
+                {preview.year != null && (
+                  <span className="font-mono text-[11px] text-muted">{preview.year}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug text-ink">
+              {preview.title}
+            </div>
+
+            {preview.journal != null && (
+              <div className="mt-1 truncate text-[11px] italic text-muted">{preview.journal}</div>
+            )}
+
+            {preview.snippet != null && preview.snippet.trim().length > 0 && (
+              <div className="mt-2 line-clamp-3 rounded-md bg-surface-2/80 px-2 py-1.5 text-[11px] leading-relaxed text-ink-2">
+                "{preview.snippet}"
+              </div>
+            )}
+
+            {onOpen != null && (
+              <button
+                type="button"
+                onClick={handleAction}
+                className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
+              >
+                <span>{preview.actionLabel ?? t("search.inspect")}</span>
+                <ArrowRight size={12} />
+              </button>
+            )}
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
     <span
       ref={containerRef}
@@ -184,74 +233,12 @@ export function CitationChip({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      <button
-        type="button"
-        onClick={handleClick}
-        className={className}
-        title={title}
-        aria-label={ariaLabel}
-      >
+      <button type="button" onClick={handleClick} className={className} aria-label={ariaLabel}>
         <span className="sr-only">[</span>
         {label}
         <span className="sr-only">]</span>
       </button>
-
-      {open && preview != null && (
-        <div
-          ref={tooltipRef}
-          role="tooltip"
-          onMouseEnter={clearTimers}
-          onMouseLeave={handleMouseLeave}
-          style={pos.style}
-          className={cn(
-            "absolute z-40 w-72 rounded-xl border border-line bg-surface p-3 text-left shadow-float font-sans sm:w-80",
-            pos.placement === "top" ? "animate-rise" : "animate-fade-in",
-          )}
-        >
-          <div className="flex items-center justify-between gap-2 border-b border-line-subtle pb-1.5 text-xs">
-            <span className="truncate font-semibold text-accent-ink">
-              [{preview.refNum}] {preview.name}
-            </span>
-            <div className="flex shrink-0 items-center gap-1">
-              {preview.quartile != null && (
-                <Badge tone="accent" className="px-1 py-0 text-[10px]">
-                  {preview.quartile}
-                </Badge>
-              )}
-              {preview.year != null && (
-                <span className="font-mono text-[11px] text-muted">{preview.year}</span>
-              )}
-            </div>
-          </div>
-
-          <div className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug text-ink">
-            {preview.title}
-          </div>
-
-          {preview.journal != null && (
-            <div className="mt-1 truncate text-[11px] italic text-muted">
-              {preview.journal}
-            </div>
-          )}
-
-          {preview.snippet != null && preview.snippet.trim().length > 0 && (
-            <div className="mt-2 line-clamp-3 rounded-md bg-surface-2/80 px-2 py-1.5 text-[11px] leading-relaxed text-ink-2">
-              "{preview.snippet}"
-            </div>
-          )}
-
-          {onOpen != null && (
-            <button
-              type="button"
-              onClick={handleAction}
-              className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"
-            >
-              <span>{preview.actionLabel ?? t("search.inspect")}</span>
-              <ArrowRight size={12} />
-            </button>
-          )}
-        </div>
-      )}
+      {card}
     </span>
   );
 }

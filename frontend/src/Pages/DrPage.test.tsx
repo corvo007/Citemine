@@ -348,7 +348,8 @@ describe("DR route replay", () => {
     // The bare number shows; the brackets are visually hidden and only reach selections and copies.
     expect(chip).toHaveTextContent(/^\[1\]$/);
     expect(chip.querySelectorAll(".sr-only")).toHaveLength(2);
-    expect(chip).toHaveAttribute("title", "Kawabata 2010 · Convection enhanced delivery");
+    // The paper's name and title live in the hover card, not a native tooltip.
+    expect(chip).not.toHaveAttribute("title");
     expect(screen.getByRole("button", { name: "2 Barth 2015" })).toBeInTheDocument();
     expect(screen.getByText(/unknown \[9\]\./)).toBeInTheDocument();
     const entry = document.getElementById("ref-1");

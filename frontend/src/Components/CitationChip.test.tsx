@@ -9,7 +9,6 @@ it("renders citation chip with number and opens directly on mouse click", () => 
   render(
     <CitationChip
       label="1"
-      title="Molica 2025 · BTK inhibitors"
       ariaLabel="1 Molica 2025"
       preview={{
         refNum: 1,
@@ -35,7 +34,6 @@ it("shows preview popover on hover after delay", async () => {
   render(
     <CitationChip
       label="2"
-      title="Kawabata 2010"
       ariaLabel="2 Kawabata 2010"
       preview={{
         refNum: 2,

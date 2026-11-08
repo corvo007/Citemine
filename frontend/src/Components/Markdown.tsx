@@ -40,13 +40,13 @@ export interface CitationContext {
   onOpen?: (item: CitedEvidence) => void;
 }
 
-/** A chip's tooltip and accessible name: a paper's "Molica 2025" and title, a record's id and title. */
-function citedNames(item: CitedEvidence): { name: string; title: string } {
-  if (isCitedRecord(item)) return { name: item.reference.label, title: item.reference.title };
-  return { name: paperChipLabel(item.docAuthors, item.docYear, ""), title: item.docTitle ?? "" };
+/** A chip's accessible name: a paper's "Molica 2025", a record's id. */
+function citedName(item: CitedEvidence): string {
+  if (isCitedRecord(item)) return item.reference.label;
+  return paperChipLabel(item.docAuthors, item.docYear, "");
 }
 
-/** A numbered reference of a DR report, as the chip for `[n]` names it in its tooltip. */
+/** A numbered reference of a DR report, as the chip for `[n]` names it in its hover card. */
 export interface ReportReference {
   refNum: number;
   /** "Kawabata 2010", an NCT id, a drug name: the source's name. */
@@ -122,7 +122,7 @@ const REFERENCE_ENTRY = /^\[(\d+)\]\s/u;
 
 /**
  * Split a text run on numbered [n] citations and render each listed one as a chip showing the bare
- * number (the reference list is numbered); the source's name is in the tooltip and a click opens
+ * number (the reference list is numbered); the source's name is in the hover card and a click opens
  * the source beside the report.
  */
 function renderNumberedCitations(text: string, references: ReportReferences): ReactNode {
@@ -151,7 +151,6 @@ function renderNumberedCitations(text: string, references: ReportReferences): Re
         key={`${refNum}-${match.index}`}
         label={String(refNum)}
         className={chipClass(true)}
-        title={item.title.length > 0 ? `${item.label} · ${item.title}` : item.label}
         ariaLabel={`${refNum} ${item.label}`}
         preview={preview}
         onOpen={() => references.onOpen(refNum)}
@@ -198,13 +197,8 @@ function renderCitations(text: string, ctx: CitationContext, reportRefs?: Report
     const item = part.rank != null ? ctx.evidenceByRank?.get(part.rank) : ctx.evidenceById?.get(part.contextId);
     const reportRef = item == null && part.rank != null ? reportRefs?.byNumber.get(part.rank) : undefined;
     // The chip shows the evidence number, as the DR report cites by number; the source's name is
-    // in the tooltip and the accessible name.
-    const { name, title } =
-      item != null
-        ? citedNames(item)
-        : reportRef != null
-          ? { name: reportRef.label, title: reportRef.title }
-          : { name: "", title: "" };
+    // in the hover card and the accessible name.
+    const name = item != null ? citedName(item) : reportRef != null ? reportRef.label : "";
     const label = item != null ? String(item.rank) : reportRef != null ? String(reportRef.refNum) : "?";
     const found = item != null || reportRef != null;
 
@@ -253,7 +247,6 @@ function renderCitations(text: string, ctx: CitationContext, reportRefs?: Report
         key={`${part.label}-${index}`}
         label={label}
         className={chipClass(found)}
-        title={found ? [name, title].filter((piece) => piece.length > 0).join(" · ") : part.label}
         ariaLabel={found ? `${label} ${name}`.trim() : part.label}
         preview={preview}
         onHighlight={(highlight) => ctx.onHighlight?.(highlight ? (item?.contextId ?? null) : null)}
