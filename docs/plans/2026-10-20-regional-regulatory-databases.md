@@ -1,5 +1,7 @@
 # Regional clinical-trial and marketing-authorisation databases
 
+**2026-11-08: the Chinese sources (ChiCTR / NMPA / CDE) are abandoned by user decision; see `docs/plans/abandoned.md`.**
+
 User request: add EU, China and U.S. trial/marketing records. Chinese databases may be deferred when access is difficult. Prior instruction remains: no LLM DR test.
 
 ## Scope and rationale
