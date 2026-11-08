@@ -367,7 +367,7 @@ if (replacementCount / totalChars > 0.02) {
 |------|---------------------|-------------|---------|
 | **Windows + NVIDIA** | DirectML | Vulkan | ✅ 已验证（bench-ncnn） |
 | **Windows + AMD/Intel** | DirectML | Vulkan | 待验证：DML 跨厂商 + Vulkan 跨厂商 |
-| **macOS Apple Silicon** | CoreML EP | Metal (NCNN 原生支持) | 待验证：CoreML 算子覆盖 + Metal 性能 |
+| **macOS Apple Silicon** | CoreML EP | Metal (NCNN 原生支持) | 11-08 核实：TATR 跑的是 NCNN CPU；0.4.1 之前还是单线程（NCNN 无 OpenMP），0.4.2 起 SIMPLEOMP 多线程；Vulkan / MoltenVK 驱动链没有随包发布，从未在用户机器上生效（`docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §2） |
 | **macOS Intel** | CPU | Vulkan (MoltenVK) | 待验证：MoltenVK 兼容性 |
 | **Linux + NVIDIA** | CUDA EP | Vulkan | 待验证 |
 | **CPU fallback (所有平台)** | CPU EP | NCNN CPU | ✅ 已验证 |

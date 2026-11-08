@@ -390,3 +390,13 @@ Writer section agent 的 prose step 明明只被要求"写正文，不要 handof
 **修法**：规划与检索看「[cited paper N]」，判读看「label ("题名")」，回答看原问题加被引清单（`Lib/PaperMentions.ts`）。改后带内没有别的他汀论文，方面变成「Greene 2022: reported findings」并只贴在被引论文上。同日再补一层：问题本身关于被引论文时（「比较 A 和 B」「找和 A 类似的研究」），只有占位符的规划器拿不到主题、检索返回无关论文；改为规划器另读题名与摘要清单、由它按问题决定要不要围绕这些论文规划，重排也改看题名（`docs/plans/2026-11-08-list-only-follow-ups-and-paper-mentions.md`）。
 
 **规则**：(1) 用户点名的对象走结构化通道进管线，不写进检索文本：写进去等于替用户多问了一个主题；(2) 同一份输入流经多个阶段时，逐阶段问"它要判断什么、需要知道什么"，按需给不同版本，不图省事共用一份；(3) 多给（检索被带偏）和少给（判读张冠李戴、规划器无从规划）都要在真实运行里看产出才发现，组件测试看不出来；(4) 该不该用对象的内容取决于问题时（问题有自己的主题，还是关于对象本身），把对象作为可选材料交给做语义判断的那一步（这里是规划器），不在代码里一刀切。
+
+## #79 构建选项不等于二进制能力：发布的原生二进制要用工具核实（2026-11-08）
+
+**现象**：本地 PDF 提取的表格结构模型（TATR，NCNN）在 macOS 发行版里每表 282 ms。源码 `tatr.cpp` 写着 `opt.num_threads = 4`，构建脚本写着 `NCNN_VULKAN=ON`，设计文档写着「macOS 走 Vulkan (MoltenVK)，待验证」。Codex 审阅时对发布的 `docext.node` 做 `nm` / `otool -L` / 反汇编：没有 libomp、没有任何 OpenMP 符号，`ncnn::get_omp_num_threads()` 是 `mov w0, #1; ret`；Vulkan 以弱链接指向 GitHub runner 上的 SDK 路径，用户机器上不存在。TATR 一直是**单线程 CPU**：GitHub runner 的 Apple Clang 没有 libomp，NCNN 的 CMake 静默按无 OpenMP 编；Vulkan 从未在任何用户机器上加载成功。
+
+**根因**：把构建输入（选项、源码常量、CI 步骤）当成了运行时能力的证据。可选依赖（OpenMP、GPU 驱动）缺失时，库通常退化而不报错，日志里的 `ON` 和源码里的数字都还在。
+
+**修法**：NCNN 以 `-DNCNN_SIMPLEOMP=ON` 编译（自带的最小 OpenMP 运行时，静态、无依赖），TATR 282 → 74 ms/次；页间流水把它藏进下一页的版面推理，每页 258 → 141 ms（`docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §7）。
+
+**规则**：(1) 发布的原生二进制交付前用 `nm` / `otool -L` / `ldd` / 反汇编核实关键能力：线程运行时的符号、GPU 驱动的加载路径、动态库是否随包；(2) 可选依赖在构建脚本里要么显式要求（`REQUIRED`、找不到就失败），要么显式替代（SIMPLEOMP），不接受静默退化；(3) 「待验证」写进设计文档后要有验证的那一行，否则等于「未实现」；(4) 性能基线要标明它测的是哪条路径（单线程 / 多线程、CPU / GPU），否则后来的比较会把路径差异当成优化效果。

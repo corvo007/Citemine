@@ -3,7 +3,8 @@
 > 日期：2026-11-08
 > 前置：`2026-11-08-local-extraction-stage-timings.md`（每页 258 ms：版面 70%、TATR 24%、其余 6%）、`2026-10-22-coreml-layout-performance.md`（版面模型在 CoreML 上已做的事）
 > 结论：**版面推理本身（172 ms/页中位）在当前模型与后端下没有廉价的余量；最大的一处浪费在 TATR：macOS 发行版里它既没跑在 GPU 上，也没跑在多线程上（NCNN 编译时没带 OpenMP，`num_threads=4` 是空操作），262 ms/表是单线程 CPU 的数字。** 按收益排：修 TATR 后端（单线程 → 多线程或 GPU，折算每页省 30–50 ms）> 页间流水（再藏约 30 ms/页）> 同图重试去重（≤ 11 ms/页）> CoreML 启动缓存（每进程省约 7 s，不影响每页）> PNG 压缩级别、前处理拷贝（各约 1%）。
-> 两位审阅者：Claude（§1–4）与 Codex（独立的只读审阅，原文 `2026-11-08-local-extraction-speedup-codex-review.md`，与本文的对照在 §5）。所有建议都未实施。
+> 两位审阅者：Claude（§1–4）与 Codex（独立的只读审阅，原文 `2026-11-08-local-extraction-speedup-codex-review.md`，与本文的对照在 §5）。
+> **当日实施了 §6 的 1–3、5、6（结果见 §7）：热态每页 258 → 141 ms，66 页的论文 17.2 → 9.6 s，守护进程冷启动 13.4 → 2.8 s。** 未做：TATR 上 GPU（§2.1）、裁 mask 分支（§5.3）、内嵌图先过滤（§5.5）。
 
 ## 1. 数据（11-08 两轮 6 篇 312 页的 trace，模型已热）
 
@@ -123,3 +124,41 @@ Codex 拿到的是同一份背景与同样的文件清单，独立跑（只读�
 6. PNG 压缩级别、mask 分支、前处理拷贝、内嵌图先过滤：各 ≤ 1–2%，顺手做，不单独立项。
 
 每一步都用 `scripts/time-local-extraction.ts --rounds 2` 同 6 篇对照，同一时段交替跑，波动 ±15–30%，小于这个幅度的差别不作数；表结构与 regions 逐项比对，不能只看时间。
+
+## 7. 实施结果（11-08，用户决定「保持全平台可用的前提下大力优化」后）
+
+同 6 篇 PDF、两轮、第二轮作数，三次运行在同一小时内串行；`ocr:layout` 本身没改，三次 180 / 141 / 139 ms 的差别是机器负载（基线那次守护进程在跑），比较时看 TATR 与「页 − 叶子」。
+
+| 热态，156 页 | 基线 | 1. NCNN SIMPLEOMP | 2. 加页间流水、锁拆分、缓存、预热、PNG |
+| --- | --- | --- | --- |
+| 每页 | 257.9 ms | 169.0 ms | **141.5 ms** |
+| `ocr:tatr` 每次 / 折算每页 | 282 / 61.4 ms | 74 / 16.1 ms | 89 / 19.4 ms（与下一页版面并行，略慢） |
+| 页 − 叶子（负数 = 与版面重叠的部分） | −2.4 ms | +0.5 ms | **−27.7 ms** |
+| `ocr:image_ops` 每页 | 7.2 ms | 5.6 ms | 5.0 ms |
+| 66 页论文（`ff31b22722fa`） | 17.2 s | 10.8 s | **9.6 s** |
+| 进程里第一篇的 `ocr:warm_up` | 15.9 s | — | 13.4 s（首次建缓存）/ **2.8 s（命中）** |
+| 第一页版面（含首次预测） | 953 ms | — | 175 ms（首次预测挪进 warm_up） |
+
+6 篇的 region 数三次完全相同（49 / 57 / 60 / 137 / 258 / 644），TATR 调用数同为 34。
+
+做了什么（按提交）：
+
+1. **NCNN 用自带的 SIMPLEOMP 运行时编译**（`packages/docext/scripts/setup-deps.mjs`，macOS 与 Linux 的源码构建）。TATR 从单线程变 4 线程，每次 282 → 74 ms。同时 `download()` 加 `curl -f --retry`：GitHub 发布资产返回 504 时，之前会把错误页存成 zip。Windows 用官方预编译包，本来就带 OpenMP。
+2. **旋转表的加边距重试从原页扩边后再旋转**（`LocalExtractor.ts`）；无论旋转与否，重试的像素与第一次相同时直接走 fallback，不再调用 TATR。
+3. **页间流水**（`LocalExtractor.ts`）：第 N 页的版面检测返回后立即提交第 N+1 页，第 N 页的表格、裁图、组装与它并行；第 N+1 页的 MuPDF 提取在第 N 页版面推理期间做。任一时刻只有一个版面推理在飞，提交不会等模型锁。`ocr:layout` span 仍是推理的墙钟（在 promise 落定时结束，不在 await 时）。
+4. **原生侧**（docext 0.4.2，API 仍为 v4，`initLayout` 多一个可选的 `cacheDir`）：
+   - 版面与 TATR 各拆成「状态锁」（指针与代际，JS 线程提交时短暂持有）和「推理锁」（整次推理）：多篇论文在提取线程里交错时，一篇的提交不再卡在另一篇的推理后面；`release` / 重新 `init` 两把都拿，锁序固定为推理 → 状态。
+   - CoreML 编译结果缓存在 `${DATA_DIR}/cache/layout-model/<模型文件 sha256 前 16 位>/ort-<ORT 版本>/`：ORT 不检测模型或运行时变化，所以目录名带两者。命中后冷启动 13.4 → 2.8 s。ORT 把每个分区的转换包（`Data/`）和编译结果（`compiled_model.mlmodelc`）都留在缓存里，而命中时只读后者（ORT 1.31 `model.mm:439`、`model_builder.cc:494`），加载成功后删掉 `Data/` 与 `tmp/`，770 MB → 441 MB。
+   - `initLayout` 末尾用一张空白页跑一次推理，首次预测的 0.8 s 挪进 warm-up。
+   - 版面前处理：`/255` 用 NCNN 的 SIMD `substract_mean_normalize` 原地做，ORT tensor 直接读 Mat 内存，少一份 7.68 MB 的拷贝。
+   - PNG：stb 压缩级别 8 → 2、固定 Sub 过滤器；无损不变，文件大一些。
+5. `scripts/time-local-extraction.ts` 的「ts assembly」行改名「页 − 叶子」，流水之后它是负数。
+
+没做、以及为什么：
+
+- **TATR 上 GPU**（§2.1）：多线程之后 TATR 只占每页 19 ms 且已藏在版面后面，MoltenVK 随包发或换到 ORT 的收益上限是 0，除非表页密集。换到 ORT 消掉 NCNN 整条依赖的理由仍在（构建更简单、Windows DML 也能跑），但那是依赖整理不是提速，另立项。
+- **裁掉版面模型的 mask 分支**（§5.3）：要改模型文件并在四个平台回归，收益未量；版面 139 ms 里它最多几毫秒。
+- **内嵌图先过滤再导出**（§5.5）：要把 `extractImages` 拆成两个原生调用，上限不到 5 ms/页。
+- `DetectLayout` 提交时的 6.5 MB 像素拷贝：≤ 1 ms，换成持 Buffer 引用要管生命周期，不值。
+
+跨平台：SIMPLEOMP 在 macOS / Linux 源码构建里打开，Windows 用预编译包不变；两把锁与预热三平台通用；`ModelCacheDirectory` 只在 CoreML ML Program 分支传入，DML / CPU 会话不受影响；PNG 设置是 stb 全局变量，三平台同样。四平台二进制要经 `docext-publish` 工作流重新发布为 0.4.2，之前本机以 `packages/docext/native/build` 的本地构建运行（loader 优先它）。

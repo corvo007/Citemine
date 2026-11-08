@@ -202,7 +202,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | --- | --- | --- | --- |
 | Local 快搜 | 只列证据 15.6 s（p50，11-07 起 86 次，多为 42 题重放）；11-08 凌晨重测 10 题：只列证据 43 s、回答 58 s（p50），重排端点当时慢 5–7 倍，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`「本地模式重测」 | ≤ 30 s | 重排（正常中位 4.9 s，延迟离散时 1–69 s）+ 判读约 6 s + planning 3 s；回答生成约 20 s；首条证据要等重排完 |
 | Online 快搜 | 只列证据 35–54 s（hybrid，11-08 调参后 8 次串行，含 2 道新题；不含回答约 20 s，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`） | ≤ 60 s | 获取 + 入库 p50 11–15 s；长尾为 reranker 超时重试（30 s 一次，11-08 试过 20 s 后撤回）与 PDF OCR |
-| 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02）；258 ms/页（11-08，6 篇 156 页热态） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 模型加载约 12 s，在线快搜 / DR 开始时提前做。11-08 分阶段：版面 70%、TATR 24%、TS 后处理合计 1.1%（`docs/reports/2026-11-08-local-extraction-stage-timings.md`；`TRACE=1` 时每页每阶段进 trace，`scripts/time-local-extraction.ts` 单独量）。可提速处（11-08 两方审阅，未实施）：macOS 包的 TATR 是单线程 CPU（NCNN 无 OpenMP、Vulkan 驱动缺失）、页间无流水、旋转表同图重试，见 `docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §6 |
+| 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02）；141 ms/页（11-08 优化后，6 篇 156 页热态，优化前 258） | — | 版面检测：DML 39 / CPU 575 / CoreML 139–213 ms/页，页间流水后其余阶段都藏在它后面；CoreML 编译结果缓存在 `${DATA_DIR}/cache/layout-model/`（约 440 MB），模型加载命中缓存 2.8 s、首次 13 s，在线快搜 / DR 开始时提前做。分阶段计时 `docs/reports/2026-11-08-local-extraction-stage-timings.md`（`TRACE=1` 每页每阶段进 trace，`scripts/time-local-extraction.ts` 单独量）；11-08 两方审阅与当日实施（NCNN SIMPLEOMP 多线程、页间流水、锁拆分、缓存、预热）见 `docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §7，未做的是 TATR 上 GPU 与裁 mask 分支 |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
 
 ### Electron 运行时约束
@@ -251,7 +251,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ## 架构演进教训（精简版）
 
-> 每条一句规则；78 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
+> 每条一句规则；79 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
 
 ### DB 规范（#10–#14）
 
@@ -306,13 +306,14 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 复刻前先画出参考实现的完整链路（#65）；错误码含义靠对照实验确认（#64）
 - 与已知成功的实现做单变量对比，找最小差异集；相关不是因果（#68）；用户看到的真实行为优先于推理（#66）
 
-### 验证与运行时（#70 #71 #73 #74 #77）
+### 验证与运行时（#70 #71 #73 #74 #77 #79）
 
 - **#70** 歧义信号上的规则只能交换误差：修前找反例，事先定通过线，连续两版不过线就停，回到起点换信号
 - **#71** 加速后端先看节点覆盖率与分区数，再看毫秒；换精度的后端与 CPU 逐框比对
 - **#73** 流式调用必须看 `finish_reason`，空正文不是成功；排查用同一提示词直接重放 API
 - **#74** 多步完成契约（如正文 → 交接）在每条退出路径上都要走完；缺失时与"无内容"同形的可选产出，要在运行数据里按次统计出现率
 - **#77** 判官读到的材料与被评对象相同，判官报"幻觉"先抽查是不是材料不一致；要用耗时 / 限流数据的评测逐个串行跑
+- **#79** 构建选项不等于二进制能力：发布的原生二进制用 `nm` / `otool` / 反汇编核实关键能力（线程运行时、GPU 驱动链、动态库路径），构建日志里的 ON 和源码里的 `num_threads = 4` 都不是证据
 
 ## 编辑纪律
 
