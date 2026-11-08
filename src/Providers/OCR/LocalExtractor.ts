@@ -230,6 +230,7 @@ function prepareRotatedTable(
   height: number;
   tableBox: BBox;
   textLines: NativeTextLine[];
+  origin: { left: number; top: number };
 } {
   const z = PDF_RENDER_ZOOM;
   const left = Math.max(0, Math.round(tableBox.x1));
@@ -274,7 +275,39 @@ function prepareRotatedTable(
     height: rotated.height,
     tableBox: newTableBox,
     textLines: newTextLines,
+    origin: { left, top },
   };
+}
+
+/** Where a page-pixel box lands in a rotated crop (90° clockwise: x' = height - y, y' = x). */
+function rotatedTableBox(
+  prep: { width: number; height: number; origin: { left: number; top: number } },
+  box: BBox,
+): BBox {
+  return {
+    x1: Math.max(0, prep.width - (box.y2 - prep.origin.top)),
+    y1: Math.max(0, box.x1 - prep.origin.left),
+    x2: Math.min(prep.width, prep.width - (box.y1 - prep.origin.top)),
+    y2: Math.min(prep.height, box.x2 - prep.origin.left),
+  };
+}
+
+/** Whether two crops hand the recognizer the same pixels (the native side clamps and rounds the box). */
+function sameCrop(
+  a: { width: number; height: number },
+  boxA: BBox,
+  b: { width: number; height: number },
+  boxB: BBox,
+): boolean {
+  const edges = (img: { width: number; height: number }, box: BBox): number[] => [
+    Math.floor(Math.min(Math.max(box.x1, 0), img.width)),
+    Math.floor(Math.min(Math.max(box.y1, 0), img.height)),
+    Math.ceil(Math.min(Math.max(box.x2, 0), img.width)),
+    Math.ceil(Math.min(Math.max(box.y2, 0), img.height)),
+  ];
+  if (a.width !== b.width || a.height !== b.height) return false;
+  const ea = edges(a, boxA);
+  return edges(b, boxB).every((v, i) => v === ea[i]);
 }
 
 const MIN_IMAGE_DIM = 120;
@@ -664,8 +697,9 @@ export async function extractWithLocalDocling(
         let structureIndex = textIndex;
         let structureBox = tableBox;
         let structureImage = { rgbBuffer: pageData.rgbBuffer, width: pageData.width, height: pageData.height };
+        let rotated = false;
         try {
-          const rotated = isTableRotated(textIndex, tableBox);
+          rotated = isTableRotated(textIndex, tableBox);
 
           if (rotated) {
             const prep = prepareRotatedTable(
@@ -748,25 +782,40 @@ export async function extractWithLocalDocling(
           try {
             if (err instanceof TableReconstructionError) {
               // A different crop gives the recognizer new context after all geometric repairs failed.
+              // The padding comes from the page: a rotated table was cropped tight before rotating,
+              // and padding that crop clamps back to the same pixels, which give the same structure.
               const padding = PDF_RENDER_ZOOM * 12;
+              const paddedBox: BBox = {
+                x1: Math.max(0, tableBox.x1 - padding),
+                y1: Math.max(0, tableBox.y1 - padding),
+                x2: Math.min(pageData.width, tableBox.x2 + padding),
+                y2: Math.min(pageData.height, tableBox.y2 + padding),
+              };
+              const retryPrep = rotated
+                ? prepareRotatedTable(pageData.rgbBuffer, pageData.width, pageData.height, paddedBox, pageTextLines)
+                : null;
+              const retryImage = retryPrep ?? structureImage;
+              const retryBox = retryPrep?.tableBox ?? paddedBox;
+              if (sameCrop(retryImage, retryBox, structureImage, structureBox)) throw err;
               const retry = await stages.timeAsync("ocr:tatr", () =>
                 docext().detectTableFromPage(
-                  structureImage.rgbBuffer,
-                  structureImage.width,
-                  structureImage.height,
-                  Math.max(0, structureBox.x1 - padding),
-                  Math.max(0, structureBox.y1 - padding),
-                  Math.min(structureImage.width, structureBox.x2 + padding),
-                  Math.min(structureImage.height, structureBox.y2 + padding),
+                  retryImage.rgbBuffer,
+                  retryImage.width,
+                  retryImage.height,
+                  retryBox.x1,
+                  retryBox.y1,
+                  retryBox.x2,
+                  retryBox.y2,
                 ),
               );
+              // Cells are matched to the table's own text, not to the padding around it.
               tableMarkdown = buildMarkdownFromStructure(
                 retry.rows,
                 retry.cols,
                 retry.headers,
                 retry.spanningCells,
-                structureIndex,
-                structureBox,
+                retryPrep != null ? new TextLineIndex(retryPrep.textLines) : structureIndex,
+                retryPrep != null ? rotatedTableBox(retryPrep, tableBox) : structureBox,
                 stages,
               );
             } else {
