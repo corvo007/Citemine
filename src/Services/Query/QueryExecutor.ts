@@ -110,8 +110,10 @@ export async function executeQuery(
       const settings = getSettings();
       const citedPapers = resolvePaperMentions(mentions, "skip");
       const citedIds = new Set(citedPapers.map((paper) => paper.paperId));
-      // Planned and ranked with each @label as "[cited paper]", judged with each paper's title; the answer reads the labels.
+      // Searched with each @label as "[cited paper N]" (the planner is told which paper each is and when
+      // their topics belong in the search); reranked and judged with each paper's title; the answer reads the labels.
       const searchQuestion = questionWithoutCitations(question, citedPapers);
+      const judgedQuestion = questionNamingCitedPapers(question, citedPapers);
 
       // FTS-only degradation during reindex (instead of hard 503 block)
       const ftsOnly = isReindexRequired();
@@ -145,7 +147,7 @@ export async function executeQuery(
       // answer mode its verdicts choose what the answer reads. The aspects arrive beside retrieval.
       const rationale = startRunRationale({
         queryId,
-        question: questionNamingCitedPapers(question, citedPapers),
+        question: judgedQuestion,
         config: settings.llm.summarizer,
         write,
         signal,
@@ -206,13 +208,20 @@ export async function executeQuery(
       }
 
       const libraryLanguages = getLanguageDistribution(scopeIds);
-      const plan = await planQuery(searchQuestion, settings.llm.planner, signal, libraryLanguages, (u) => {
-        planSpan.setAttr("model", settings.llm.planner.model);
-        planSpan.setAttr("input_tokens", u.inputTokens);
-        planSpan.setAttr("output_tokens", u.outputTokens);
-        if (u.cachedInputTokens != null) planSpan.setAttr("cache_read_tokens", u.cachedInputTokens);
-        if (u.cacheCreationTokens != null) planSpan.setAttr("cache_creation_tokens", u.cacheCreationTokens);
-      });
+      const plan = await planQuery(
+        searchQuestion,
+        settings.llm.planner,
+        signal,
+        libraryLanguages,
+        (u) => {
+          planSpan.setAttr("model", settings.llm.planner.model);
+          planSpan.setAttr("input_tokens", u.inputTokens);
+          planSpan.setAttr("output_tokens", u.outputTokens);
+          if (u.cachedInputTokens != null) planSpan.setAttr("cache_read_tokens", u.cachedInputTokens);
+          if (u.cacheCreationTokens != null) planSpan.setAttr("cache_creation_tokens", u.cacheCreationTokens);
+        },
+        citedPapers,
+      );
       planSpan.end();
       progress.timings = ctx.getTimings();
       rationale.useConcepts(localConceptGroups(plan), plan.questionAnalysis);
@@ -491,7 +500,7 @@ export async function executeQuery(
       ctx.startTimer("reranking");
       let reranked: CandidateEvidence[];
       try {
-        reranked = await rerank(searchQuestion, rerankCandidates, signal, ctx.tracer);
+        reranked = await rerank(judgedQuestion, rerankCandidates, signal, ctx.tracer);
       } catch (err) {
         // Reranker is optional — degrade to RRF-only ranking when unavailable
         if (err instanceof Error && err.name === "AbortError") throw err;
@@ -544,7 +553,10 @@ export async function executeQuery(
 
       // The candidate band is explained and chosen from; a list-only run also lists the rest for browsing.
       const band = keepCitedPapers(topK, citedIds, CANDIDATE_BAND);
-      const shown = listOnly === true ? topK : band;
+      // The band leads the listing (its first band.length are explained); a list-only run lists the rest
+      // after it. Without citations the band is topK's head, so this is topK in its own order.
+      const inBand = new Set(band);
+      const shown = listOnly === true ? [...band, ...topK.filter((c) => !inBand.has(c))] : band;
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
       persistAndStreamEvidence(queryId, shown, docMeta, worthyFallbacks, write, band.length);

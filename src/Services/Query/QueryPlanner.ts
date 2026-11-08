@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
+import type { CitedPaper } from "@/Types/Library";
+import { citedPapersForPlanner } from "@/Lib/PaperMentions";
 import { getSettings } from "@/Services/Settings";
 import { withRetry } from "@/Lib/Retry";
 import { chatComplete, type OnUsage } from "@/Providers/LLM";
@@ -44,7 +46,10 @@ export async function planQuery(
   signal?: AbortSignal,
   libraryLanguages?: Record<string, number>,
   onUsage?: OnUsage,
+  /** Papers the question cites with @, written in it as "[cited paper N]": read after the question. */
+  citedPapers: CitedPaper[] = [],
 ): Promise<QueryPlan> {
+  const userMessage = citedPapers.length > 0 ? `${question}\n\n${citedPapersForPlanner(citedPapers)}` : question;
   // chatComplete retries the call itself; this layer only asks again for a reply that was not a valid plan.
   const callFailures = new WeakSet<Error>();
   return withRetry(
@@ -53,7 +58,7 @@ export async function planQuery(
 
       const content = await chatComplete(
         buildPlannerSystemPrompt(libraryLanguages),
-        question,
+        userMessage,
         planner,
         signal,
         onUsage,

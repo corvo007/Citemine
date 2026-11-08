@@ -26,20 +26,47 @@ function replaceMentions(question: string, cited: CitedPaper[], write: (paper: C
 }
 
 /**
- * The question with each @label written as "[cited paper]", for planning, retrieval and reranking.
- * The cited papers reach the candidates on their own; their label would be searched as a term, and
- * their title pulled its whole topic in (11-08: citing a statin paper in an SGLT2 question brought
- * three other statin papers into the band).
+ * The question with each @label written as "[cited paper N]" (N its place in `cited`), for planning and
+ * retrieval. The cited papers reach the candidates on their own; their label would be searched as a
+ * term, and their title pulled its whole topic in (11-08: citing a statin paper in an SGLT2 question
+ * brought three other statin papers into the band). The planner learns what each one is from
+ * `citedPapersForPlanner` and decides whether the question is about them.
  */
 export function questionWithoutCitations(question: string, cited: CitedPaper[]): string {
-  return replaceMentions(question, cited, () => "[cited paper]");
+  return replaceMentions(question, cited, (paper) => `[cited paper ${cited.indexOf(paper) + 1}]`);
 }
 
 /**
- * The question with each @label followed by its paper's title, for judging the band's passages: the
- * judge has to know which paper is meant (with "[cited paper]" it named an aspect "the cited papers'
- * findings" and gave it to passages of other papers). The band is already chosen, so the title pulls
- * nothing new in.
+ * What the planner reads after the question: which paper each "[cited paper N]" is, and when their
+ * topics belong in the search. A question about the papers themselves ("compare [cited paper 1] and
+ * [cited paper 2]", "find work like [cited paper 1]") has no topic of its own (11-08: the planner gave
+ * no concepts and the search returned papers on education inequality); a question with its own topic
+ * keeps to it.
+ */
+export function citedPapersForPlanner(cited: CitedPaper[]): string {
+  const lines = cited.map((paper, index) => {
+    const author = paper.authors[0];
+    const byline = [
+      author != null ? `${author}${paper.authors.length > 1 ? " et al." : ""}` : null,
+      paper.year > 0 ? String(paper.year) : null,
+    ]
+      .filter((part) => part != null)
+      .join(", ");
+    return `[cited paper ${index + 1}] = "${paper.title}"${byline.length > 0 ? ` (${byline})` : ""}`;
+  });
+  return [
+    "Papers the question cites (each is retrieved and kept on its own, whatever the search finds):",
+    ...lines,
+    "When the question asks about these papers themselves — comparing them, what they report, or finding work like them — plan the search around their topics. When the question names a topic of its own, plan for that topic only.",
+  ].join("\n");
+}
+
+/**
+ * The question with each @label followed by its paper's title, for reranking and judging: both score
+ * what retrieval already found, so the title pulls nothing new in, and both need to know which paper
+ * is meant (with "[cited paper]" the judge named an aspect "the cited papers' findings" and gave it to
+ * passages of other papers; a question like "find work like [cited paper]" gives the reranker nothing
+ * to score against).
  */
 export function questionNamingCitedPapers(question: string, cited: CitedPaper[]): string {
   return replaceMentions(question, cited, (paper) => `${paper.label} ("${paper.title}")`);
