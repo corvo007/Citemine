@@ -44,26 +44,41 @@ export function questionWithoutCitations(question: string, cited: CitedPaper[]):
  * no concepts and the search returned papers on education inequality); a question with its own topic
  * keeps to it.
  */
+/**
+ * One cited paper as a prompt names it: title, first author, year and abstract. A title alone can say
+ * little ("Time to deliver", a trial acronym, "Safety of Semaglutide"); the abstract names the design,
+ * model, population and the issues it covers, which "find work like it" or "what do others say about
+ * its concerns" turns on.
+ */
+function describeCitedPaper(paper: CitedPaper, name: string): string {
+  const author = paper.authors[0];
+  const byline = [
+    author != null ? `${author}${paper.authors.length > 1 ? " et al." : ""}` : null,
+    paper.year > 0 ? String(paper.year) : null,
+  ]
+    .filter((part) => part != null)
+    .join(", ");
+  const abstract = paper.abstract?.trim() ?? "";
+  const head = `${name} = "${paper.title}"${byline.length > 0 ? ` (${byline})` : ""}`;
+  return abstract.length > 0 ? `${head}\nAbstract: ${abstract}` : head;
+}
+
 export function citedPapersForPlanner(cited: CitedPaper[]): string {
-  const lines = cited.map((paper, index) => {
-    const author = paper.authors[0];
-    const byline = [
-      author != null ? `${author}${paper.authors.length > 1 ? " et al." : ""}` : null,
-      paper.year > 0 ? String(paper.year) : null,
-    ]
-      .filter((part) => part != null)
-      .join(", ");
-    const abstract = paper.abstract?.trim() ?? "";
-    const head = `[cited paper ${index + 1}] = "${paper.title}"${byline.length > 0 ? ` (${byline})` : ""}`;
-    // A title alone can say little ("Time to deliver", a trial acronym); the abstract names the design,
-    // model and population, which a question like "find work like it" turns on.
-    return abstract.length > 0 ? `${head}\nAbstract: ${abstract}` : head;
-  });
+  const lines = cited.map((paper, index) => describeCitedPaper(paper, `[cited paper ${index + 1}]`));
   return [
     "Papers the question cites (each is retrieved and kept on its own, whatever the search finds):",
     ...lines,
     "When the question asks about these papers themselves — comparing them, what they report, or finding work like them — plan the search around their topics. When the question names a topic of its own, plan for that topic only.",
   ].join("\n");
+}
+
+/**
+ * What the judge reads after the question about each paper it names: with only a title it guessed
+ * what the paper covers (11-08: "Safety of Semaglutide" read as only its cancer concerns, so other
+ * studies' gastrointestinal and gallbladder findings were judged partial).
+ */
+export function citedPapersForJudge(cited: readonly CitedPaper[]): string {
+  return ["Papers the question names:", ...cited.map((paper) => describeCitedPaper(paper, paper.label))].join("\n");
 }
 
 /**

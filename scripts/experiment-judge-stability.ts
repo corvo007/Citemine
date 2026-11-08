@@ -49,7 +49,7 @@ for (const variant of variants) {
     const items = (
       await Promise.all(
         batches.map((batch) =>
-          explainWithRecheck(question, variant.analysis, variant.aspects, batch, config, undefined, () => undefined),
+          explainWithRecheck(question, variant.analysis, variant.aspects, batch, config, undefined, () => undefined, cited),
         ),
       )
     ).flat();

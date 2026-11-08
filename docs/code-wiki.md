@@ -128,7 +128,7 @@ POST /api/queries
               （online / hybrid 时再走 OnlineSearch：多源搜索 → enrich（15 s 截止）→ 候选排序 → 前 10 篇获取，入库名额按排名给
                Lib/Pipeline/RankedQuota → 补检索）
 → cited       问题 @ 引用了论文时：被引论文在全部库里不加筛选召回，并入候选（规划与检索看到的 @label 是 "[cited paper N]"，
-              规划器另读题名与摘要清单；重排与判读看到题名，回答看原问题；Lib/PaperMentions、Services/Library/PaperMentions）
+              规划器与判读另读题名与摘要清单；重排看到题名，回答看原问题；Lib/PaperMentions、Services/Library/PaperMentions）
 → reranking   Reranker 全候选打分，每篇最多两段；前 30 条为候选带（CandidateFusion.keepCitedPapers 保证被引论文的段落在带内）
 → evidence    EvidenceBuilder 组装证据（先推给前端）
 → explaining  EvidenceRationale（两种模式）：规划后拆出问题「方面」（信息需求，不含概念），与检索并行；证据入库后候选带

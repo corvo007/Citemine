@@ -148,6 +148,7 @@ export async function executeQuery(
       const rationale = startRunRationale({
         queryId,
         question: judgedQuestion,
+        cited: citedPapers,
         config: settings.llm.judge,
         write,
         signal,

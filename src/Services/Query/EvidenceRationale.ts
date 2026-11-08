@@ -38,6 +38,8 @@ import {
 import { Semaphore } from "@/Lib/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
 import type { QuestionAnalysis } from "@/Types/Query";
+import type { CitedPaper } from "@/Types/Library";
+import { citedPapersForJudge } from "@/Lib/PaperMentions";
 
 /**
  * The candidate band: the reranked passages, in rank order, that are explained and that an answer
@@ -353,6 +355,7 @@ async function explainBatch(
   config: LlmProvider,
   signal: AbortSignal | undefined,
   onUsage: (usage: TokenUsage) => void,
+  cited: readonly CitedPaper[],
 ): Promise<CheckedNote[]> {
   const blocks = passages
     .map((passage, index) => {
@@ -369,7 +372,8 @@ async function explainBatch(
     })
     .join("\n\n");
   const language = LABEL_LANGUAGES[detectLanguage(question)];
-  const user = `Research question: ${question}${requirementsBlock(analysis)}${language != null ? `\nExplanation language: ${language}` : ""}\nAspects: ${aspects.map((aspect) => `"${aspect}"`).join(", ")}\n\nPassages:\n\n${blocks}`;
+  const named = cited.length > 0 ? `\n${citedPapersForJudge(cited)}` : "";
+  const user = `Research question: ${question}${named}${requirementsBlock(analysis)}${language != null ? `\nExplanation language: ${language}` : ""}\nAspects: ${aspects.map((aspect) => `"${aspect}"`).join(", ")}\n\nPassages:\n\n${blocks}`;
   const reply = await callForJson(
     explainReplySchema,
     EXPLAIN_SYSTEM,
@@ -401,8 +405,9 @@ export async function explainWithRecheck(
   config: LlmProvider,
   signal: AbortSignal | undefined,
   onUsage: (usage: TokenUsage) => void,
+  cited: readonly CitedPaper[] = [],
 ): Promise<Array<{ contextId: string; rationale: EvidenceRationale }>> {
-  const items = await explainBatch(question, analysis, aspects, passages, config, signal, onUsage);
+  const items = await explainBatch(question, analysis, aspects, passages, config, signal, onUsage, cited);
   const byContext = new Map(items.map((item) => [item.contextId, item]));
   for (const passage of passages) {
     const first = byContext.get(passage.contextId);
@@ -410,7 +415,7 @@ export async function explainWithRecheck(
     const onAbstract = first?.fromBackground === true;
     try {
       const asked = onAbstract ? { ...passage, abstract: null } : passage;
-      const [again] = await explainBatch(question, analysis, aspects, [asked], config, signal, onUsage);
+      const [again] = await explainBatch(question, analysis, aspects, [asked], config, signal, onUsage, cited);
       if (again != null && (onAbstract || again.rationale.explanation != null)) {
         if (onAbstract) {
           log.warn(
@@ -449,6 +454,8 @@ export async function explainEvidence(input: {
   question: string;
   analysis: QuestionAnalysis | undefined;
   aspects: readonly string[];
+  /** The papers the question cites, so the judge knows what each covers. */
+  cited: readonly CitedPaper[];
   config: LlmProvider;
   write: SseWriter;
   signal: AbortSignal | undefined;
@@ -471,6 +478,7 @@ export async function explainEvidence(input: {
           input.config,
           input.signal,
           input.onUsage,
+          input.cited,
         );
         saveEvidenceRationales(input.queryId, items);
         void input.write("evidence_rationale", { items });
@@ -546,6 +554,7 @@ function notify(pipeline: PipelineContext, queryId: string, write: SseWriter, no
 export function startRunRationale(input: {
   queryId: string;
   question: string;
+  cited: readonly CitedPaper[];
   /** The judge role; absent when no model is chosen for it. */
   config: LlmProvider | undefined;
   write: SseWriter;
