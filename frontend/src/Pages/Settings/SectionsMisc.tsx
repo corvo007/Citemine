@@ -70,13 +70,11 @@ export function RetrievalSection({
         />
         <NumberField
           label={t("settings.answerPassages")}
-          hint={t("settings.answerPassagesHint")}
           value={retrieval.answerPassages}
           onChange={(answerPassages) => setRetrieval({ ...retrieval, answerPassages })}
         />
         <NumberField
           label={t("settings.judgeConcurrency")}
-          hint={t("settings.judgeConcurrencyHint")}
           value={retrieval.judgeConcurrency}
           onChange={(judgeConcurrency) => setRetrieval({ ...retrieval, judgeConcurrency })}
         />

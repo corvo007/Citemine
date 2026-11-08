@@ -227,11 +227,7 @@ export const settingsStrings = {
     maxCandidates: "最大候选数",
     minRerankScore: "重排最低分",
     answerPassages: "回答读取段数",
-    answerPassagesHint:
-      "快搜回答读重排后的前几段（@ 引用论文的段落总会读），默认 30。调大覆盖更多论文，但回答更慢、更容易串错。",
     judgeConcurrency: "证据判读并发",
-    judgeConcurrencyHint:
-      "判读同时发出的批数（每批 5 段），默认 8。DeepSeek 官方可调到 20；SiliconFlow 低等级建议 3–5。被限流会自动等待后重试，不影响回答。",
     cacheTtlDays: "缓存有效期（天）",
     tierMinIf: "第 {{tier}} 档最低 IF",
     easyScholarSecret: "EasyScholar 密钥",
@@ -482,11 +478,7 @@ export const settingsStrings = {
     maxCandidates: "Max candidates",
     minRerankScore: "Min rerank score",
     answerPassages: "Passages the answer reads",
-    answerPassagesHint:
-      "A quick-search answer reads this many passages from the top of the reranked list (passages of papers cited with @ are always read). Default 30. More covers more papers but answers slower and mixes up studies more often.",
     judgeConcurrency: "Judge concurrency",
-    judgeConcurrencyHint:
-      "Judge batches (5 passages each) sent at once. Default 8. DeepSeek's own API takes 20; for SiliconFlow's lower tiers use 3–5. A rate-limited batch waits and retries, without holding up the answer.",
     cacheTtlDays: "Cache TTL (days)",
     tierMinIf: "Tier {{tier}} min IF",
     easyScholarSecret: "EasyScholar secret",

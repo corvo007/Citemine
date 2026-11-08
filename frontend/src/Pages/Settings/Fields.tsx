@@ -281,15 +281,12 @@ export function NumberField({
   step = "1",
   className = "",
   placeholder,
-  hint,
   optional,
 }: {
   label: string;
   step?: string;
   className?: string;
   placeholder?: string;
-  /** What the number does, on its own line under the field. */
-  hint?: string;
 } & (
   | { optional?: false; value: number; onChange: (value: number) => void }
   | { optional: true; value?: number; onChange: (value: number | undefined) => void }
@@ -298,7 +295,6 @@ export function NumberField({
   // An unfinished numeric entry ("-", "1e") must never clear an optional stored value.
   const stored = value != null && Number.isFinite(value) ? String(value) : "";
   const [draft, setDraft] = useState<string | null>(null);
-  const hintId = useId();
   return (
     <label className={cn("block min-w-0", className)}>
       <FieldLabel>{label}</FieldLabel>
@@ -306,7 +302,6 @@ export function NumberField({
         type="number"
         step={step}
         placeholder={placeholder}
-        aria-describedby={hint != null ? hintId : undefined}
         value={draft ?? stored}
         onFocus={() => setDraft(stored)}
         onBlur={() => setDraft(null)}
@@ -318,11 +313,6 @@ export function NumberField({
         }}
         className={cn(INPUT_CLASS, "font-mono")}
       />
-      {hint != null && (
-        <span id={hintId} className="mt-1 block text-xs leading-5 text-muted">
-          {hint}
-        </span>
-      )}
     </label>
   );
 }
