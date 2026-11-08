@@ -53,7 +53,8 @@ function run(cmd, opts = {}) {
 
 function download(url, dest) {
   console.log(`  curl ${url.split("/").pop()}...`);
-  run(`curl -sL "${url}" -o "${dest}"`);
+  // -f: an HTTP error page (a 504 from the GitHub release CDN) must not be saved as the archive.
+  run(`curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "${url}" -o "${dest}"`);
 }
 
 function extractZip(src, dest) {
@@ -196,6 +197,10 @@ if (existsSync(join(ncnnDir, "include"))) {
   const cmakeArgs = [
     `-DCMAKE_BUILD_TYPE=Release`,
     `-DNCNN_VULKAN=ON`,
+    // NCNN's own OpenMP runtime: Apple Clang has no libomp, and without it NCNN silently builds
+    // its operators single-threaded (opt.num_threads is then a no-op; the 0.4.1 macOS binary
+    // shipped that way). Static, no runtime dependency, same on Linux.
+    `-DNCNN_SIMPLEOMP=ON`,
     `-DNCNN_BUILD_EXAMPLES=OFF`,
     `-DNCNN_BUILD_TOOLS=OFF`,
     `-DNCNN_BUILD_BENCHMARK=OFF`,
