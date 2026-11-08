@@ -102,7 +102,7 @@ it("folds the passages below the candidate band until asked for them", async () 
   expect(screen.getByTestId("evidence-tail-toggle")).toHaveTextContent("收起未判读候选");
 });
 
-it("says above the list why passages carry no explanation, with the way to the model roles when no summarizer is set", () => {
+it("says above the list why passages carry no explanation, with the way to the model roles when no judge is set", () => {
   const props = {
     evidence: evidence(2),
     followUpFromRank: 2,
@@ -120,9 +120,9 @@ it("says above the list why passages carry no explanation, with the way to the m
       </VirtuosoMockContext.Provider>
     </MemoryRouter>
   );
-  const page = render(view({ code: "evidence_rationale_unavailable", message: "No summarizer model configured" }));
+  const page = render(view({ code: "evidence_rationale_unavailable", message: "No judge model configured" }));
   const notice = screen.getByTestId("evidence-rationale-notice");
-  expect(notice).toHaveTextContent("「总结」角色没有可用的模型");
+  expect(notice).toHaveTextContent("「证据判读」角色没有可用的模型");
   // It sits at the top of the panel, before any card.
   const panel = screen.getByTestId("search-evidence-panel");
   expect(panel.querySelector("[data-testid='evidence-rationale-notice'] ~ div article")).not.toBeNull();

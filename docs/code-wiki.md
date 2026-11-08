@@ -132,7 +132,7 @@ POST /api/queries
 → reranking   Reranker 全候选打分，每篇最多两段；前 30 条为候选带（CandidateFusion.keepCitedPapers 保证被引论文的段落在带内）
 → evidence    EvidenceBuilder 组装证据（先推给前端）
 → explaining  EvidenceRationale（两种模式）：规划后拆出问题「方面」（信息需求，不含概念），与检索并行；证据入库后候选带
-              （前 30 条，CANDIDATE_BAND）每 5 条一批交总结角色，摘句经 Lib/QuoteLocator 在原文中核对后写入
+              （前 30 条，CANDIDATE_BAND）每 5 条一批交证据判读角色（judge），摘句经 Lib/QuoteLocator 在原文中核对后写入
               contexts.rationale（SSE evidence_rationale）；listOnly 的第 31 条起只列出不判读（evidence 事件 tail）
 → answering   Lib/EvidenceSelection 取候选带内判为 direct 的段（不足 3 段按序补 partial），AnswerPrompt 流式回答（SSE answer_delta）；
               只列证据（listOnly）到 explaining 为止

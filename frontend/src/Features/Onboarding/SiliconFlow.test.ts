@@ -28,10 +28,11 @@ describe("SiliconFlow onboarding config", () => {
       baseUrl: "https://api.siliconflow.cn/v1",
       apiKey: "sk-test",
     });
-    // All 7 roles get a model of their own; none is left to fall back on a default.
+    // All 8 roles get a model of their own; none is left to fall back on a default.
     expect(config.roleAssignments).toEqual({
       planner: "sf_deepseek_v41_flash_planner",
       answer: "sf_deepseek_v41_flash",
+      judge: "sf_deepseek_v41_flash",
       summarizer: "sf_deepseek_v41_flash",
       deepResearch: {
         coordinator: "sf_deepseek_v41_flash",

@@ -335,7 +335,7 @@ export function EvidencePanel({
 }
 
 /**
- * Why the passages below carry no explanation (no summarizer model, with the way to choose one) or
+ * Why the passages below carry no explanation (no judge model, with the way to choose one) or
  * not all of them (how many failed, and the first error). The run keeps it, so a reopened run shows it too.
  */
 function RationaleNotice({ notice }: { notice: EvidenceRationaleNotice }) {

@@ -32,7 +32,7 @@ const labelSchema = z.object({
   rationale: z.string().min(1),
   evidenceQuote: z.string(),
 });
-// The judge is a model other than the pipeline's summarizer (both roles are deepseek-flash here), so the
+// This grader is a model other than the pipeline's judge role (both roles are deepseek-flash here), so the
 // selector is not grading itself; the entry id names it, else the planner as the 10-17 protocol did.
 const settings = getSettings();
 const judgeModel =

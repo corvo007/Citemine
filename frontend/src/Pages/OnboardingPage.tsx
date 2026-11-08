@@ -72,6 +72,7 @@ export function OnboardingPage() {
       const roleAssignments: LlmRoleAssignments = {
         planner: CUSTOM_MODEL_ID,
         answer: CUSTOM_MODEL_ID,
+        judge: CUSTOM_MODEL_ID,
         summarizer: CUSTOM_MODEL_ID,
         deepResearch: {
           coordinator: CUSTOM_MODEL_ID,

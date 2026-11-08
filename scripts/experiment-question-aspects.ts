@@ -6,7 +6,7 @@
  * Variants: "current" is the production aspects prompt, question only. "needs" asks for the
  * information the question seeks, is shown the planner's concepts, and code drops a label that is
  * only a concept term. Each variant's aspects are sampled several times; the first sample labels the
- * top passages with the production annotation prompt, five per call, all calls at once (summarizer role).
+ * top passages with the production annotation prompt, five per call, all calls at once (judge role).
  *
  * Usage:
  *   npx tsx scripts/experiment-question-aspects.ts --out <report.json> [--top 30] [--samples 3] <queryId>...
@@ -140,7 +140,7 @@ function tagStats(aspects: string[], labelled: Awaited<ReturnType<typeof labelPa
   };
 }
 
-const config = getSettings().llm.summarizer;
+const config = getSettings().llm.judge;
 const report: unknown[] = [];
 
 for (const queryId of queryIds) {

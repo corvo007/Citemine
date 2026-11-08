@@ -10,7 +10,7 @@ export const progressStrings = {
     evidence: "整理证据",
     answering: "生成回答",
     explaining: "说明 {{count}} 条证据为什么相关",
-    evidenceRationaleUnavailable: "「总结」角色没有可用的模型（未选择，或它的服务已停用），这些证据不附相关性说明。",
+    evidenceRationaleUnavailable: "「证据判读」角色没有可用的模型（未选择，或它的服务已停用），这些证据不附相关性说明。",
     evidenceRationaleFailed: "{{count}} 条证据未能说明相关性：{{error}}",
     answerTruncated: "回答达到模型输出上限而被截断，可在设置中调大最大输出 Token",
     providerResults: "新增 {{count}} 篇",
@@ -113,7 +113,7 @@ export const progressStrings = {
     zoteroExportFailed: "Could not write to Zotero: {{error}}",
     explaining: "Explaining why {{count}} passages are relevant",
     evidenceRationaleUnavailable:
-      "The summarizer role has no usable model (none chosen, or its service is disabled), so these passages come without explanations.",
+      "The evidence judge role has no usable model (none chosen, or its service is disabled), so these passages come without explanations.",
     evidenceRationaleFailed: "Could not explain {{count}} passages: {{error}}",
     answerTruncated: "The answer reached the model's output token limit and was cut short",
   },

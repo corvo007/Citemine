@@ -12,6 +12,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   llmRoleAssignments: {
     planner: "",
     answer: "",
+    judge: "",
     summarizer: "",
     deepResearch: { coordinator: "", researcher: "", evaluator: "", writer: "" },
   },

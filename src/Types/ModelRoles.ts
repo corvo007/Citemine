@@ -9,6 +9,7 @@ import type { LlmRoleAssignments } from "@/Types/Settings";
 export const llmRoleNameSchema = z.enum([
   "planner",
   "answer",
+  "judge",
   "summarizer",
   "coordinator",
   "researcher",
@@ -19,6 +20,6 @@ export type LlmRoleName = z.infer<typeof llmRoleNameSchema>;
 
 /** The model entry ID a role is assigned; "" when none is chosen. */
 export function roleModelId(assignments: LlmRoleAssignments, role: LlmRoleName): string {
-  if (role === "planner" || role === "answer" || role === "summarizer") return assignments[role];
+  if (role === "planner" || role === "answer" || role === "judge" || role === "summarizer") return assignments[role];
   return assignments.deepResearch[role];
 }

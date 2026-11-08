@@ -56,7 +56,7 @@ function readRawSettings(): unknown {
 }
 
 function pruneStaleRoleAssignments(stored: StoredSettings): void {
-  const roleNames = ["planner", "answer", "summarizer"] as const;
+  const roleNames = ["planner", "answer", "judge", "summarizer"] as const;
   const drRoleNames = ["coordinator", "researcher", "evaluator", "writer"] as const;
   let pruned = false;
   for (const role of roleNames) {

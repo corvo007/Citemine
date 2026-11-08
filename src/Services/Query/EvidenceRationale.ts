@@ -111,7 +111,7 @@ const explainReplySchema = z
   })
   .passthrough();
 
-/** Whether the summarizer can be called; without a model (or its provider's address and key) the run skips its explanations. */
+/** Whether the judge can be called; without a model (or its provider's address and key) the run skips its explanations. */
 export function canExplain(config: LlmProvider | undefined): config is LlmProvider {
   return config != null && config.apiKey.length > 0 && config.baseUrl.length > 0;
 }
@@ -502,7 +502,7 @@ function notify(pipeline: PipelineContext, queryId: string, write: SseWriter, no
 export function startRunRationale(input: {
   queryId: string;
   question: string;
-  /** The summarizer role; absent when no model is chosen for it. */
+  /** The judge role; absent when no model is chosen for it. */
   config: LlmProvider | undefined;
   write: SseWriter;
   signal: AbortSignal | undefined;
@@ -532,7 +532,7 @@ export function startRunRationale(input: {
       if (config == null || aspects == null) {
         notify(pipeline, input.queryId, input.write, {
           code: "evidence_rationale_unavailable",
-          message: "No summarizer model configured; passages are listed without explanations",
+          message: "No judge model configured; passages are listed without explanations",
         });
         return new Map();
       }

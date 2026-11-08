@@ -39,14 +39,14 @@ function describe(problem: PreflightProblem): string {
   }
 }
 
-/** The model roles a run calls. The planner names every run; the summarizer is optional everywhere. */
+/** The model roles a run calls. The planner names every run; the judge and the summarizer are optional everywhere. */
 function rolesCalled(searchMode: RunMode, listOnly: boolean): LlmRoleName[] {
   if (searchMode === "deep_research") return ["planner", "coordinator", "researcher", "evaluator", "writer"];
   return listOnly ? ["planner"] : ["planner", "answer"];
 }
 
 function roleConfig(settings: RuntimeSettings, role: LlmRoleName): LlmProvider | undefined {
-  if (role === "planner" || role === "answer" || role === "summarizer") return settings.llm[role];
+  if (role === "planner" || role === "answer" || role === "judge" || role === "summarizer") return settings.llm[role];
   return settings.llm.deepResearch[role];
 }
 

@@ -195,7 +195,8 @@ settingsRoute.get(
     const roles: Record<string, { provider: string; model: string }> = {
       planner: { provider: s.llm.planner.baseUrl, model: s.llm.planner.model },
       answer: { provider: s.llm.answer.baseUrl, model: s.llm.answer.model },
-      // The optional summarizer is listed only when it has a model.
+      // The optional judge and summarizer are listed only when they have a model.
+      ...(s.llm.judge != null ? { judge: { provider: s.llm.judge.baseUrl, model: s.llm.judge.model } } : {}),
       ...(s.llm.summarizer != null
         ? { summarizer: { provider: s.llm.summarizer.baseUrl, model: s.llm.summarizer.model } }
         : {}),

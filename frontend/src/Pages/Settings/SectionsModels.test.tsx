@@ -134,6 +134,7 @@ it("saves cleared generation settings as unset and preserves an explicit zero te
 const roles: LlmRoleAssignments = {
   planner: "flash",
   answer: "",
+  judge: "",
   summarizer: "",
   deepResearch: { coordinator: "flash", researcher: "flash", evaluator: "flash", writer: "flash" },
 };
@@ -144,7 +145,7 @@ function row(label: string): HTMLElement {
   return element;
 }
 
-it("shows one selector per role with what is saved, marks the required ones and offers 不配置 for the summarizer", () => {
+it("shows one selector per role with what is saved, marks the required ones and offers 不配置 for the judge and the summarizer", () => {
   const setRoles = vi.fn();
   render(
     <RolesSection
@@ -156,8 +157,8 @@ it("shows one selector per role with what is saved, marks the required ones and 
     />,
   );
 
-  // Seven roles, and no default model to fall back on.
-  expect(screen.getAllByRole("combobox")).toHaveLength(7);
+  // Eight roles, and no default model to fall back on.
+  expect(screen.getAllByRole("combobox")).toHaveLength(8);
   expect(screen.queryByText("默认模型")).toBeNull();
 
   const answer = within(row("回答")).getByRole("combobox");
@@ -166,10 +167,12 @@ it("shows one selector per role with what is saved, marks the required ones and 
   expect(within(answer).getAllByRole("option")[0]).toHaveTextContent("未选择模型");
   expect(within(row("回答")).getByTestId("role-requirement")).toHaveTextContent("必填");
 
-  const summarizer = within(row("总结")).getByRole("combobox");
-  expect(summarizer).toHaveAttribute("aria-invalid", "false");
-  expect(within(summarizer).getAllByRole("option")[0]).toHaveTextContent("不配置");
-  expect(within(row("总结")).getByTestId("role-requirement")).toHaveTextContent("可选");
+  for (const label of ["证据判读", "上下文压缩"]) {
+    const optional = within(row(label)).getByRole("combobox");
+    expect(optional).toHaveAttribute("aria-invalid", "false");
+    expect(within(optional).getAllByRole("option")[0]).toHaveTextContent("不配置");
+    expect(within(row(label)).getByTestId("role-requirement")).toHaveTextContent("可选");
+  }
 
   expect(within(row("DR 写作")).getByRole("combobox")).toHaveValue("flash");
 
@@ -178,6 +181,6 @@ it("shows one selector per role with what is saved, marks the required ones and 
   expect(setRoles).toHaveBeenLastCalledWith({ ...roles, planner: "" });
   fireEvent.change(within(row("DR 协调者")).getByRole("combobox"), { target: { value: "" } });
   expect(setRoles).toHaveBeenLastCalledWith({ ...roles, deepResearch: { ...roles.deepResearch, coordinator: "" } });
-  fireEvent.change(summarizer, { target: { value: "flash" } });
-  expect(setRoles).toHaveBeenLastCalledWith({ ...roles, summarizer: "flash" });
+  fireEvent.change(within(row("证据判读")).getByRole("combobox"), { target: { value: "flash" } });
+  expect(setRoles).toHaveBeenLastCalledWith({ ...roles, judge: "flash" });
 });

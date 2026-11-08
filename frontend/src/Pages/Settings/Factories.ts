@@ -34,6 +34,7 @@ export function keepOfferedModels(roles: LlmRoleAssignments, providers: LlmProvi
   return {
     planner: keep(roles.planner),
     answer: keep(roles.answer),
+    judge: keep(roles.judge),
     summarizer: keep(roles.summarizer),
     deepResearch: {
       coordinator: keep(roles.deepResearch.coordinator),

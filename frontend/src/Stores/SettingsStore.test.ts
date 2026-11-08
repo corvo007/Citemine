@@ -5,6 +5,7 @@ import type { LlmRoleAssignments, SettingsResponse } from "@/Lib/Api/Types";
 const noRoles: LlmRoleAssignments = {
   planner: "",
   answer: "",
+  judge: "",
   summarizer: "",
   deepResearch: { coordinator: "", researcher: "", evaluator: "", writer: "" },
 };

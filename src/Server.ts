@@ -196,15 +196,16 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
         : [...s.llmProviders, sfProvider];
     saveLlmProviders(providers);
 
-    // Roles: the start that creates the provider gives each of the 7 roles still without a model its own
+    // Roles: the start that creates the provider gives each of the 8 roles still without a model its own
     // (the planner the no-thinking entry). Later starts only refresh the key, so a role the user changed
-    // or left unconfigured on purpose (the optional summarizer) stays as they set it.
+    // or left unconfigured on purpose (the optional judge and summarizer) stays as they set it.
     if (existing == null) {
       const roles = getSettings().llmRoleAssignments;
       const fill = (modelId: string, sfModelId: string) => (modelId.length > 0 ? modelId : sfModelId);
       saveLlm({
         planner: fill(roles.planner, SF_PLANNER_MODEL_ID),
         answer: fill(roles.answer, SF_MODEL_ID),
+        judge: fill(roles.judge, SF_MODEL_ID),
         summarizer: fill(roles.summarizer, SF_MODEL_ID),
         deepResearch: {
           coordinator: fill(roles.deepResearch.coordinator, SF_MODEL_ID),

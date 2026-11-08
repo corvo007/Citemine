@@ -399,7 +399,13 @@ export type DeepResearchLlm = z.infer<typeof deepResearchLlmSchema>;
 const llmRolesSchema = z.object({
   planner: llmProviderSchema,
   answer: llmProviderSchema,
-  /** Absent when no model is chosen: list-only searches skip explanations, agent loops skip compaction. */
+  /**
+   * Judges the candidate band's passages (direct / partial / none, with explanation and quote); its
+   * verdicts choose what the answer reads. Absent when no model is chosen: passages come without
+   * explanations and the answer reads the whole band.
+   */
+  judge: llmProviderSchema.optional(),
+  /** Absent when no model is chosen: Deep Research and follow-up agent loops skip context compaction. */
   summarizer: llmProviderSchema.optional(),
   deepResearch: deepResearchLlmSchema,
 });
@@ -416,6 +422,7 @@ const drRoleAssignmentsSchema = z.object({
 export const llmRoleAssignmentsSchema = z.object({
   planner: z.string().default(""),
   answer: z.string().default(""),
+  judge: z.string().default(""),
   summarizer: z.string().default(""),
   deepResearch: drRoleAssignmentsSchema.default({
     coordinator: "",
@@ -471,7 +478,7 @@ const PLACEHOLDER_LLM: LlmProvider = {
 /**
  * Each role's model, chosen per role: nothing falls back to another role's model, and a disabled
  * service's models are not used. A required role with no usable model resolves to a placeholder that
- * the preflight refuses; the optional summarizer is left out.
+ * the preflight refuses; the optional judge and summarizer are left out.
  */
 export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmProviderConfig[]): LlmRoles {
   const usable = (modelId: string) =>
@@ -482,6 +489,7 @@ export function resolveAllRoles(assignments: LlmRoleAssignments, providers: LlmP
   const result: LlmRoles = {
     planner: tryResolve(assignments.planner),
     answer: tryResolve(assignments.answer),
+    ...(usable(assignments.judge) ? { judge: tryResolve(assignments.judge) } : {}),
     ...(usable(assignments.summarizer) ? { summarizer: tryResolve(assignments.summarizer) } : {}),
     deepResearch: {
       coordinator: tryResolve(dr.coordinator),
@@ -506,6 +514,7 @@ export function pruneRoleAssignments(
   return llmRoleAssignmentsSchema.parse({
     planner: keep(assignments.planner),
     answer: keep(assignments.answer),
+    judge: keep(assignments.judge),
     summarizer: keep(assignments.summarizer),
     deepResearch: {
       coordinator: keep(assignments.deepResearch.coordinator),
@@ -631,6 +640,7 @@ export const storedSettingsSchema = z.object({
   llmRoleAssignments: llmRoleAssignmentsSchema.default({
     planner: "",
     answer: "",
+    judge: "",
     summarizer: "",
     deepResearch: { coordinator: "", researcher: "", evaluator: "", writer: "" },
   }),

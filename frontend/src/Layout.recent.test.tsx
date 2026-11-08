@@ -222,6 +222,7 @@ function configuredSettings(): SettingsResponse {
     llmRoleAssignments: {
       planner: "model",
       answer: "model",
+      judge: "model",
       summarizer: "model",
       deepResearch: {
         coordinator: "model",

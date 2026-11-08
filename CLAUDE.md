@@ -178,6 +178,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 用户预设 | `${DATA_DIR}/presets/<name>.json` | 完整快照（含 credentials），不进 Git | `preset apply` / `preset save` |
 | Bundle 资源 | `resources/model_capabilities.json` | OpenRouter 模型能力快照（只读） | ModelCapabilities fallback |
 
+- 模型角色 8 个，各选各的、不互相兜底：查询规划、回答、证据判读（`judge`，可选：不配置时证据不附说明、回答读全部候选带）、上下文压缩（`summarizer`，可选：DR 与追问不压缩）、DR 四个（11-08 证据判读从「总结」拆出）
 - 所有组件经 `getSettings()` 读运行参数；运行时代码禁止直接读 JSON 文件（例外：`ModelCapabilities.ts` 的 cache → bundle、用户主动的 `preset apply --file`）
 - 模型能力：`${DATA_DIR}/model_capabilities.json` cache → bundle，都不可读时为空并 warn；启动时检查新鲜度、运行时每 24 小时后台刷新，失败保留旧表，生成阶段只读本地
 - **思考默认不配置**（11-03 用户修正，取代 10-25 按角色默认）：条目未设 `thinking` 或选「不配置」时，所有角色都不补思考参数，使用服务端默认；显式「开启 / 关闭」才发送对应参数。回答阶段空流仍抛 `ProviderError`（附 finish_reason）；见 `docs/plans/2026-11-03-model-test-and-discovery.md`。

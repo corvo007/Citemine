@@ -9,7 +9,7 @@ export const sseEventTypeSchema = z.enum([
   "evidence_concepts",
   "evidence_aspects",
   "evidence_rationale",
-  "evidence_rationale_notice", // Explanations skipped (no summarizer) or partly failed; saved with the run
+  "evidence_rationale_notice", // Explanations skipped (no judge) or partly failed; saved with the run
   "answer_delta",
   "answer",
   "error",

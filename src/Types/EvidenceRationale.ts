@@ -51,7 +51,7 @@ export const questionAspectsSchema = z.array(z.string());
  * as `evidence_rationale_notice`, live and when the run is reopened; the client words it from its code.
  */
 export const evidenceRationaleNoticeSchema = z.discriminatedUnion("code", [
-  /** No summarizer model is chosen, so no passage was explained. */
+  /** No judge model is chosen, so no passage was explained. */
   z.object({ code: z.literal("evidence_rationale_unavailable"), message: z.string() }),
   z.object({
     code: z.literal("evidence_rationale_failed"),

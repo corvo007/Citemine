@@ -105,11 +105,11 @@ describe("query reducer", () => {
   it("keeps a list-only run's rationale notice, from the live event and from the replay of a saved run", () => {
     const live = reduceQueryEvent(initialQueryRunState, {
       type: "evidence_rationale_notice",
-      data: { code: "evidence_rationale_unavailable", message: "No summarizer model configured" },
+      data: { code: "evidence_rationale_unavailable", message: "No judge model configured" },
     });
     expect(live.rationaleNotice).toEqual({
       code: "evidence_rationale_unavailable",
-      message: "No summarizer model configured",
+      message: "No judge model configured",
     });
 
     const replay = reduceQueryEvent(initialQueryRunState, {

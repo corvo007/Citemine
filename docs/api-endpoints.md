@@ -17,7 +17,7 @@ POST /api/settings/reranker     重排模型配置
 POST /api/settings/search       在线检索：搜索源 + PDF 源 + 下载 + 全文获取 + 联系邮箱 + 期刊分区 + S2 推荐扩展
 POST /api/settings/retrieval    本地召回：融合权重 + 候选上限 + 最低重排分
 POST /api/settings/ingestion    入库与提取：OCR + 入库正文门槛 + 跳过图片
-POST /api/settings/llm          LLM 角色分配（planner/answer/summarizer/dr.*，每个角色单独选，"" = 没有模型；没有默认模型，11-01）
+POST /api/settings/llm          LLM 角色分配（planner/answer/judge/summarizer/dr.*，每个角色单独选，"" = 没有模型；没有默认模型，11-01）
 POST /api/settings/deepResearch DR 步数限制（maxRounds、maxStepsPerAgent 等）
 POST /api/settings/zotero       Zotero 地址、Debug Bridge token、超时与双向附件路径映射
 POST /api/settings/zotero/test  测试当前表单配置（不保存），返回 available / bridgeAvailable

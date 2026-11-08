@@ -64,6 +64,7 @@ export function buildSiliconFlowConfig(apiKey: string, current: SettingsResponse
     roleAssignments: {
       planner: SILICONFLOW_PLANNER_MODEL_ID,
       answer: SILICONFLOW_MODEL_ID,
+      judge: SILICONFLOW_MODEL_ID,
       summarizer: SILICONFLOW_MODEL_ID,
       deepResearch: {
         coordinator: SILICONFLOW_MODEL_ID,

@@ -519,12 +519,12 @@ program
               out(`  ${D}[${contextId}]${X} ${aspects}${header}${text.replaceAll("\n", " ")}`);
             }
           },
-          // --list: explanations skipped (no summarizer model) or partly failed.
+          // Explanations skipped (no judge model) or partly failed.
           evidence_rationale_notice: (data) => {
             const notice = evidenceRationaleNoticeSchema.parse(data);
             const hint =
               notice.code === "evidence_rationale_unavailable"
-                ? " — choose one with 'citemine settings set llm summarizer <model id>'"
+                ? " — choose one with 'citemine settings set llm judge <model id>'"
                 : notice.error != null
                   ? `: ${notice.error}`
                   : "";
@@ -1366,6 +1366,7 @@ settings
     const roles = [
       ["planner", llm.planner],
       ["answer", llm.answer],
+      ["judge", llm.judge],
       ["summarizer", llm.summarizer],
       ["dr:coordinator", dr.coordinator],
       ["dr:researcher", dr.researcher],

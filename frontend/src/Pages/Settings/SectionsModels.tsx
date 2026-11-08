@@ -426,7 +426,7 @@ export function RolesSection({
   const { t } = useTranslation();
   // What is chosen is what is saved: an empty choice stays empty, it does not follow another role.
   const setRole = (role: LlmRoleName, value: string) => {
-    if (role === "planner" || role === "answer" || role === "summarizer") {
+    if (role === "planner" || role === "answer" || role === "judge" || role === "summarizer") {
       setRoles({ ...roles, [role]: value });
       return;
     }
@@ -438,8 +438,14 @@ export function RolesSection({
       label={t(ROLE_LABEL_KEYS[role])}
       value={roleModelId(roles, role)}
       options={modelOptions}
-      optional={role === "summarizer"}
-      hint={role === "summarizer" ? t("settings.roleSummarizerHint") : undefined}
+      optional={role === "judge" || role === "summarizer"}
+      hint={
+        role === "judge"
+          ? t("settings.roleJudgeHint")
+          : role === "summarizer"
+            ? t("settings.roleSummarizerHint")
+            : undefined
+      }
       onChange={(value) => setRole(role, value)}
     />
   );
@@ -449,7 +455,7 @@ export function RolesSection({
       <Header title={t("settings.navRoles")} description={t("settings.rolesDesc")} onSave={onSave} busy={busy} />
       <div className="max-w-3xl space-y-3">
         <div className="rounded-md border border-line">
-          {(["planner", "answer", "summarizer"] as const).map(roleSelect)}
+          {(["planner", "answer", "judge", "summarizer"] as const).map(roleSelect)}
         </div>
         <div className="rounded-md border border-line">
           {(["coordinator", "researcher", "evaluator", "writer"] as const).map(roleSelect)}
