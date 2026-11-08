@@ -38,9 +38,9 @@
 
 Checking the evidence on one drug usually means: search PubMed → download each full text → dig through Methods and Results → cross-check trial design on ClinicalTrials.gov → confirm the indication on the FDA label → stitch a dozen browser tabs into one paragraph.
 
-Generic AI answers mostly cite abstracts or web pages, so you still have to verify every number yourself.
+Generic AI skips those steps but cites abstracts and web pages, so where a number came from — and whether it was made up — is still yours to check.
 
-**CiteMine is different.** Ask one question. It searches, downloads, reads the full text, checks trial registries and regulatory records, and returns an answer where **every factual claim links back to a source paragraph**.
+**CiteMine hands the legwork to the machine and leaves the verdict to you.** Ask one question: it searches, downloads, reads the full text, and checks trial registries and regulatory records — and every fact in the answer **links back to its source paragraph in one click**.
 
 ---
 
@@ -64,19 +64,20 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
 
 ## Highlights
 
-|        | |
-| :-----: | --- |
-| 🔍 **Full text** | Not just abstracts — paragraph-, table- and figure-level retrieval with citations down to the passage |
-| 🎯 **Passage judging** | The top 30 passages after reranking are judged one by one: study design and population tagged (e.g. systematic review, adults with septic shock), the part of the question each answers named with the sentence that shows it; the answer reads the passages judged directly relevant, topped up with partly relevant ones when fewer than 3 |
-| 🧪 **Cross-source** | Papers + 18 domain databases (ClinicalTrials.gov, FDA labels, FAERS, EMA, …) cross-checked in one report |
-| 🧠 **Deep Research** | Multi-agent pipeline — research → independent evaluation → writing → review — producing a verifiable narrative review with figures and tables |
-| 📋 **Evidence only** | Quick search can skip the answer and list the evidence, marking which part of the question each passage answers with the sentence that shows it, so you judge for yourself; then ask a follow-up right there |
-| 💬 **Follow-ups & export** | Ask follow-up questions on any answer, report or evidence list; a follow-up searches online and ingests new papers when it needs to, and can read trial and FDA records; copy, export to Word, export references as RIS / BibTeX or write them to Zotero |
-| 📌 **@ cite papers** | Type @ in the quick search, Deep Research or follow-up box and pick papers from your library by author, year or title words: quick search always includes their passages, Deep Research and follow-ups read them first and then search on |
-| 🗂️ **History & picking** | Search, group and delete your answer history (papers stay); tick papers on evidence cards or in a report's references to export their citations or add them to a library |
-| 📄 **Local PDF extraction** | Native pipeline with GPU acceleration: 2.7 s for an 11-page paper, table structure preserved |
-| 🔐 **Local-first** | SQLite + LanceDB on your machine; bring your own LLM / embedding / reranker keys; each paper is stored once and libraries are tags, so a paper can sit in several |
-| 🤖 **Agent-ready** | 22 MCP tools for Claude Code, Cursor and other agents |
+|  | |
+| :-- | :-- |
+| 🔍 **It reads the full text** | Not just abstracts: paragraphs, tables and figure captions are all searchable, and citations point to the exact passage |
+| 🎯 **Every passage accounts for itself** | The top 30 passages are judged one by one: study design and population at a glance, which part of the question each answers, the sentence that shows it; the answer favours the directly relevant ones |
+| 🧪 **One report, many sources** | Papers + 18 databases (ClinicalTrials.gov, FDA labels, FAERS, EMA, …) cross-checked in the same report |
+| 🧠 **Deep Research** | A team of agents — research → independent evaluation → writing → review — delivers a narrative review with figures and tables you can check sentence by sentence |
+| 📋 **See the evidence, judge for yourself** | Don't want an AI verdict? List the evidence only: the question split into its parts, each passage marked with the part it answers and the sentence that shows it; then ask a follow-up |
+| 💬 **Follow-ups that keep digging** | Keep asking on any answer, report or evidence list; when the evidence runs short it searches online, downloads and ingests new papers, and checks trial and FDA records |
+| 📌 **@ name your papers** | Type @ in any box and name papers from your library by author, year or title words: quick search always includes their evidence, Deep Research and follow-ups read them first |
+| 📤 **Take your results with you** | Copy, export to Word, export references as RIS / BibTeX or write them to Zotero; tick papers on evidence cards or in the references to export them or add them to a library |
+| 🗂️ **History at hand** | Search, group and delete your answer history — your papers stay |
+| ⚡ **PDFs parsed locally in seconds** | Native extraction pipeline with GPU acceleration: 2.7 s for an 11-page paper, table structure preserved |
+| 🔐 **Your data is stored on your machine** | Library, full texts and reports live on your computer; you choose the models and keys; each paper is stored once and can sit in several libraries |
+| 🤖 **Your agents can use it too** | 22 MCP tools for Claude Code, Cursor and other agents to work with your library |
 
 ---
 
@@ -84,26 +85,26 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
 
 <div align="center">
   <img src="./assets/quick-search.png" alt="CiteMine Quick Search" width="800">
-  <p><em>Quick Search — every citation number maps to an evidence passage on the right and opens the source paragraph; each passage is tagged with its study design and population and says why it is relevant; ask a follow-up or export to Word</em></p>
+  <p><em>Quick Search — every number in the answer maps to a source passage on the right, one click from the original; each passage is tagged with its study design, population and why it is relevant</em></p>
   <br>
   <img src="./assets/list-only.png" alt="CiteMine evidence-only search" width="800">
-  <p><em>Evidence only — no answer: the parts of the question sit on top, and each passage is marked with the part it answers and the sentence that shows it; ask a follow-up right there</em></p>
+  <p><em>Evidence only — no verdict made for you: the question split into its parts, each passage marked with the part it answers and the sentence that shows it</em></p>
   <br>
   <img src="./assets/mention.png" alt="CiteMine @ paper citations" width="800">
-  <p><em>@ cite papers — type @ in the box and pick papers from your library by author, year or title words; the picked papers sit above the text</em></p>
+  <p><em>@ name your papers — type @, find papers by author, year or title words; the ones you name sit above the text</em></p>
   <br>
   <img src="./assets/deep-research.png" alt="CiteMine Deep Research report" width="800">
   <p><em>Deep Research report — 22 agents, 1,066 evidence items audited before the report was finalized; table of contents, copy and Word export</em></p>
   <br>
   <img src="./assets/deep-research-timeline.png" alt="CiteMine Deep Research timeline" width="800">
-  <p><em>Deep Research timeline — grouped by stage and agent: each researcher's sub-question, tool calls, papers ingested and cost</em></p>
+  <p><em>Deep Research timeline — what each researcher looked into, which tools it called, how many papers it ingested and what it cost, all in the open</em></p>
 </div>
 
 ---
 
 ## Example Output
 
-Two Deep Research runs, both unedited.
+Two Deep Research reports, exactly as they came out — no human edits.
 
 ### Example 1: boron delivery agents for BNCT (2026-10-26)
 
@@ -154,9 +155,9 @@ Database records are cited as reproducibly as papers:
 
 | | ⚡ Quick Search | 🧠 Deep Research |
 | :-- | :-- | :-- |
-| Goal | **Find** the information | **Understand** a field |
-| Output | Evidence list + short cited answer (or the evidence only, then follow-ups) | Multi-section narrative review that surfaces debates and adjudicates conflicts |
-| Time | results in about 20 s local / about 1 min online | ~40 min – 2 h |
+| Goal | **Find** the answer | **Understand** a field |
+| Output | Short cited answer + evidence list (or the evidence only, then follow-ups) | Multi-section narrative review: surfaces debates, adjudicates conflicts, weighs the evidence |
+| Time | results in about 20 s local / about 1 min online | ~40 min – 2 h, runs in the background |
 | Best for | One number, one mechanism, one finding | Project scoping, journal club, entering a new field |
 
 > Deep Research doesn't write your review for you — it reads the literature for you. One hour, a month's worth of reading; you take the map and do what only you can: close-read the key papers, connect fields, form your own hypotheses.
