@@ -46,3 +46,18 @@ B 的输入与 A 同量级，C 约为 3 倍。B 不必等判读，回答比现�
 - 两个判官都偏宽（Gemini 多数项 4.8 以上，天花板效应压缩差距）；Claude 判官与本会话同一模型族，但子代理只看材料、看不到组别。
 - 25 题，满列表题以 BNCT 与司美格鲁肽为主；没有 @ 题。
 - 答案引用的段落可能随后在证据栏被判读标为 none，界面上会出现"引用了一段被判为不相关的证据"，这一点本对照没有评。
+
+## 同类产品读多少、引多少（11-09 查）
+
+| 产品 | 一次回答读入 | 引用 | 来源 |
+| --- | --- | --- | --- |
+| PaperQA2 | 默认 `evidence_k` 10 段证据 | 默认 `answer_max_sources` 5 个来源 | 官方 README（设置表） |
+| OpenScholar | 检索 100 段 → 重排后 10 段给生成模型（多论文任务；单论文 5 段），每篇最多 3 段 | 论文未给每答平均 | 官方 README、arXiv 2411.14199 |
+| Perplexity | 未公开 | 第三方统计约 5–10 个来源 | 第三方文章，非官方 |
+| Consensus | 普通综合 / Pro Analysis 约前 10–20 篇；Deep Review 50–100 篇 | — | `docs/research/2026-10-20-competitor-recheck.md`；第三方指南 |
+| Elicit 报告 | Basic 10 篇；Pro 135 篇、Teams 200 篇（早先 40 → 80） | — | Elicit 帮助中心 |
+| Undermind | 每次检索分析 50（免费）/ 150（Pro）篇 | — | `docs/research/2026-04-06-commercial-competitive-landscape.md` |
+| scite Assistant | 用户可调引用数 | 用户可调 | 图书馆指南（2023） |
+| CiteMine 快搜 B | 30 段 | 满列表题平均引用 17 段（约 16 篇），模拟用户题 10 段 | 本报告 |
+
+快速回答类产品读 10–20 个来源、引 5–10 个；报告类（Elicit 报告、Consensus Deep Review、Undermind）读 50–200 篇，对应 CiteMine 的 DR。B 的读入与引用量已高于快速回答类同行，宽题要覆盖几十篇论文属于报告类的工作。
