@@ -48,6 +48,7 @@ export function EvidencePanel({
   aspects = [],
   rationaleNotice = null,
   pickPapers = null,
+  floatingBoxBelow = false,
 }: {
   /** Every passage and record on the page, sorted by rank. */
   evidence: CitedEvidence[];
@@ -75,6 +76,8 @@ export function EvidencePanel({
    * hidden paper is exported. Picking ends when this goes null (a rerun starts).
    */
   pickPapers?: { list: string; name: string } | null;
+  /** The follow-up box floats over the bottom of the list (a list-only run): the list ends with room for it. */
+  floatingBoxBelow?: boolean;
 }) {
   const { t } = useTranslation();
   const arriving = useArrivingIds(evidence);
@@ -89,20 +92,25 @@ export function EvidencePanel({
   const TailFooter = useMemo(
     () =>
       function TailToggle() {
-        if (tailCount === 0) return null;
         return (
-          <button
-            type="button"
-            data-testid="evidence-tail-toggle"
-            aria-expanded={tailShown}
-            onClick={() => setTailShown((shown) => !shown)}
-            className="w-full py-3 text-center text-xs text-muted hover:text-ink"
-          >
-            {tailShown ? t("search.hideMoreCandidates") : t("search.moreCandidates", { count: tailCount })}
-          </button>
+          <>
+            {tailCount > 0 && (
+              <button
+                type="button"
+                data-testid="evidence-tail-toggle"
+                aria-expanded={tailShown}
+                onClick={() => setTailShown((shown) => !shown)}
+                className="w-full py-3 text-center text-xs text-muted hover:text-ink"
+              >
+                {tailShown ? t("search.hideMoreCandidates") : t("search.moreCandidates", { count: tailCount })}
+              </button>
+            )}
+            {/* Room to scroll the last card up past the follow-up box floating over the list. */}
+            {floatingBoxBelow && <div aria-hidden className="h-24" />}
+          </>
         );
       },
-    [tailCount, tailShown, t],
+    [floatingBoxBelow, tailCount, tailShown, t],
   );
   const selection = usePaperSelection(pickPapers == null ? "" : JSON.stringify([pickPapers.list, filter]));
   const canPick = pickPapers != null;

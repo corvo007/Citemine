@@ -20,6 +20,7 @@ export function FollowUpComposer({
   running,
   onCancel,
   className,
+  floating = false,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   quote: string | null;
@@ -28,6 +29,8 @@ export function FollowUpComposer({
   running: boolean;
   onCancel: () => void;
   className?: string;
+  /** Floats over content (a list-only run's evidence): see-through and blurred, so the list shows under it. */
+  floating?: boolean;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
@@ -87,7 +90,8 @@ export function FollowUpComposer({
           if (!(next instanceof Node && event.currentTarget.contains(next))) setOpen(false);
         }}
         className={cn(
-          "rounded-xl border border-line-strong/70 bg-surface shadow-card focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft",
+          "rounded-xl border border-line-strong/70 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft",
+          floating ? "bg-surface/80 shadow-float backdrop-blur-md" : "bg-surface shadow-card",
           !expanded && "max-sm:hidden",
           className,
         )}

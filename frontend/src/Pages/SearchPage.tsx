@@ -395,9 +395,25 @@ export function SearchPage() {
     !done || (answer.length > 0 && !noEvidence) || evidenceMain
       ? (error ?? (answer.length > 0 || evidenceMain ? connectionError : null))
       : null;
+  const followUpComposer = (floating: boolean) => (
+    <FollowUpComposer
+      className={floating ? undefined : "mx-auto w-full max-w-3xl shrink-0"}
+      floating={floating}
+      textareaRef={followUpInputRef}
+      quote={quote}
+      onClearQuote={() => setQuote(null)}
+      onAsk={followUps.ask}
+      running={followUps.running}
+      onCancel={() => {
+        const turn = followUps.turns.findLast((item) => item.status === "running");
+        if (turn != null) followUps.cancel(turn);
+      }}
+    />
+  );
   const evidencePanel = (
     <EvidencePanel
       main={evidenceMain}
+      floatingBoxBelow={evidenceMain && canFollowUp}
       concepts={concepts}
       aspects={aspects}
       rationaleNotice={rationaleNotice}
@@ -513,7 +529,17 @@ export function SearchPage() {
             />
           )}
 
-          {evidenceMain && <div className="flex min-h-0 flex-1 flex-col pt-5">{evidencePanel}</div>}
+          {evidenceMain && (
+            // The follow-up box floats over the bottom of the list, which keeps the whole height.
+            <div className="relative flex min-h-0 flex-1 flex-col pt-5">
+              {evidencePanel}
+              {canFollowUp && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 px-4">
+                  <div className="pointer-events-auto mx-auto w-full max-w-3xl">{followUpComposer(true)}</div>
+                </div>
+              )}
+            </div>
+          )}
           {/* The answer scrolls on its own so the evidence panel beside it stays put; a list-only run has none. */}
           <article ref={articleRef} className={evidenceMain ? "hidden" : "min-h-0 flex-1 overflow-y-auto py-6 max-sm:pb-16"}>
             <div className="mx-auto w-full max-w-3xl">
@@ -567,20 +593,7 @@ export function SearchPage() {
               )}
             </div>
           </article>
-          {canFollowUp && (
-            <FollowUpComposer
-              className="mx-auto w-full max-w-3xl shrink-0"
-              textareaRef={followUpInputRef}
-              quote={quote}
-              onClearQuote={() => setQuote(null)}
-              onAsk={followUps.ask}
-              running={followUps.running}
-              onCancel={() => {
-                const turn = followUps.turns.findLast((item) => item.status === "running");
-                if (turn != null) followUps.cancel(turn);
-              }}
-            />
-          )}
+          {canFollowUp && !evidenceMain && followUpComposer(false)}
         </div>
       </section>
       <QuoteSelectionButton
