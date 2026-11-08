@@ -377,10 +377,11 @@ export function PapersPage() {
       )}
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <div className="flex min-h-12 items-center gap-3 border-b border-line px-4 py-2 sm:px-5">
+        {/* On a phone the count takes its own line and search fills the next, beside its buttons. */}
+        <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2 sm:px-5">
           {/* No count before a list has loaded: "0 / 0" would say the library is empty. */}
           {(papers.length > 0 || (!loading && listError == null)) && (
-            <div className="min-w-0 truncate text-sm font-medium text-ink">
+            <div className="min-w-0 truncate text-sm font-medium text-ink max-md:basis-full">
               {t("papers.countLine", { shown: papers.length.toLocaleString(), total: total.toLocaleString() })}
             </div>
           )}
@@ -388,7 +389,7 @@ export function PapersPage() {
           {listError != null && papers.length > 0 && (
             <div className="min-w-0 truncate text-xs text-danger">{messageText(listError)}</div>
           )}
-          <div className="ml-auto flex items-center gap-1.5 md:hidden">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 md:hidden">
             <IconButton
               label={t("papers.filter")}
               icon={Filter}
@@ -401,7 +402,7 @@ export function PapersPage() {
               onChange={(event) => setQ(event.target.value)}
               placeholder={t("papers.searchPlaceholder")}
               aria-label={t("papers.searchPapers")}
-              className="h-8 w-28 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none placeholder:text-faint focus:border-accent"
+              className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none placeholder:text-faint focus:border-accent"
             />
             <IconButton
               label={t("papers.selectPdf")}
