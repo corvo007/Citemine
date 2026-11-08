@@ -1,4 +1,4 @@
-import { Play, RefreshCw, Save, Trash2 } from "lucide-react";
+import { Activity, Play, RefreshCw, Save, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type {
   DeepResearchConfig,
@@ -7,6 +7,7 @@ import type {
   JournalQualityConfig,
   RetrievalConfig,
 } from "@/Lib/Api/Types";
+import { EmptyState } from "@/Components/Ui";
 import { ActionButton, CheckboxField, Field, Header, NumberField, SectionBlock, SelectField } from "./Fields";
 
 const HEALTH_STATUS_KEYS: Record<HealthResult["status"], string> = {
@@ -42,7 +43,7 @@ export function RetrievalSection({
         onSave={onSave}
         busy={busy}
       />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <NumberField
           label={t("settings.ftsWeight")}
           value={retrieval.ftsWeight}
@@ -155,7 +156,7 @@ export function DeepResearchSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navDeepResearch")} onSave={onSave} busy={busy} />
+      <Header title={t("settings.navDeepResearch")} description={t("settings.deepResearchDesc")} onSave={onSave} busy={busy} />
       <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <NumberField
           label={t("settings.maxRounds")}
@@ -232,7 +233,7 @@ export function PresetsSection({
         icon={RefreshCw}
         variant="secondary"
       />
-      <div className="max-w-2xl space-y-4">
+      <div className="max-w-3xl space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <SelectField
             label={t("settings.existingPreset")}
@@ -268,9 +269,18 @@ export function HealthSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navHealth")} onSave={onRun} busy={busy} saveLabel={t("settings.run")} icon={Play} />
-      <div className="max-w-2xl overflow-hidden rounded-md border border-line">
-        {results.length === 0 && <div className="px-4 py-3 text-sm text-faint">{t("settings.noResults")}</div>}
+      <Header
+        title={t("settings.navHealth")}
+        description={t("settings.healthDesc")}
+        onSave={onRun}
+        busy={busy}
+        saveLabel={t("settings.run")}
+        icon={Play}
+      />
+      {results.length === 0 && (
+        <EmptyState icon={Activity} title={t("settings.noResults")} description={t("settings.healthEmptyDesc")} className="mt-12" />
+      )}
+      <div className={results.length === 0 ? "hidden" : "max-w-3xl overflow-hidden rounded-md border border-line"}>
         {results.map((result) => (
           <div
             key={result.service}

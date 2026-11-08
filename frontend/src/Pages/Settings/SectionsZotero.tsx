@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight } from "lucide-react";
+import { Activity, ChevronRight } from "lucide-react";
 import { Button } from "@/Components/Ui";
 import { api } from "@/Lib/Api/Client";
 import { readError } from "@/Lib/Errors";
@@ -43,7 +43,7 @@ export function ZoteroSection({
   return (
     <section>
       <Header title="Zotero" description={t("settings.zoteroDesc")} onSave={onSave} busy={busy || testing} />
-      <fieldset disabled={testing} className="max-w-2xl space-y-4">
+      <fieldset disabled={testing} className="max-w-3xl space-y-4">
         <Field
           label={t("settings.serviceUrl")}
           value={config.baseUrl}
@@ -117,7 +117,7 @@ export function ZoteroSection({
             </div>
           </div>
         </details>
-        <Button disabled={busy || testing} loading={testing} onClick={() => void test()}>
+        <Button icon={Activity} disabled={busy || testing} loading={testing} onClick={() => void test()}>
           {t("settings.test")}
         </Button>
         {result != null && (

@@ -110,7 +110,12 @@ export function ProvidersSection({
   if (providers.length === 0) {
     return (
       <section>
-        <Header title={t("settings.navProviders")} onSave={unsaved != null ? onSave : undefined} busy={busy} />
+        <Header
+          title={t("settings.navProviders")}
+          description={t("settings.providersDesc")}
+          onSave={unsaved != null ? onSave : undefined}
+          busy={busy}
+        />
         <ServicesEmptyState busy={busy} onAdd={addProvider} buttonRef={addRef} />
       </section>
     );
@@ -118,7 +123,7 @@ export function ProvidersSection({
 
   return (
     <section>
-      <Header title={t("settings.navProviders")} onSave={onSave} busy={busy} />
+      <Header title={t("settings.navProviders")} description={t("settings.providersDesc")} onSave={onSave} busy={busy} />
       <div className="flex flex-col gap-5 md:flex-row md:items-start">
         <div className="w-full shrink-0 md:w-56">
           <div ref={listRef} className="overflow-hidden rounded-lg border border-line bg-surface">
@@ -442,7 +447,7 @@ export function RolesSection({
   return (
     <section>
       <Header title={t("settings.navRoles")} description={t("settings.rolesDesc")} onSave={onSave} busy={busy} />
-      <div className="max-w-2xl space-y-3">
+      <div className="max-w-3xl space-y-3">
         <div className="rounded-md border border-line">
           {(["planner", "answer", "summarizer"] as const).map(roleSelect)}
         </div>
@@ -468,7 +473,7 @@ export function EmbeddingSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navEmbedding")} onSave={onSave} busy={busy} />
+      <Header title={t("settings.navEmbedding")} description={t("settings.embeddingDesc")} onSave={onSave} busy={busy} />
       <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField
           label={t("settings.provider")}
@@ -538,7 +543,7 @@ export function RerankerSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navReranker")} onSave={onSave} busy={busy} />
+      <Header title={t("settings.navReranker")} description={t("settings.rerankerDesc")} onSave={onSave} busy={busy} />
       <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField
           label={t("settings.provider")}

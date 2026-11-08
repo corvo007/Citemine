@@ -49,7 +49,7 @@ export function SearchSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navSearch")} onSave={onSave} busy={busy} />
+      <Header title={t("settings.navSearch")} description={t("settings.searchDesc")} onSave={onSave} busy={busy} />
       <div className="space-y-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <NumberField
