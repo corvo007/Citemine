@@ -1,7 +1,8 @@
 /**
  * Finds a span a model copied from a passage. Models drop the stored sub/superscript markup
  * (`^(10)B` → `10B` or `10 B`, `<sup>`) and the Markdown that web pages leave in passages (`*EGFR*`,
- * `**Importance**`, the escape in `\[95% CI`), change spacing and case, so both sides are folded
+ * `**Importance**`, the escape in `\[95% CI`), join a word a PDF line broke with a hyphen (`re- ceived`),
+ * change spacing and case, so both sides are folded
  * before matching (whitespace and asterisks dropped: a span is long enough that its characters in
  * order still pin it, and whether an asterisk is emphasis or an allele's star never has to be
  * decided); what comes back is the passage's own text for that span, never the model's copy.
@@ -37,6 +38,8 @@ const SCRIPT_GROUP = /^[_^]\(([^()]*)\)/u;
 /** A Markdown escape: a backslash before ASCII punctuation, which renders as the punctuation alone. */
 const ESCAPE = /^\\[!-/:-@[-`{-~]/u;
 const WORD_CHAR = /[\p{L}\p{N}]/u;
+/** A hyphen a PDF line break left inside a word: a letter, the hyphen, the break, a lower-case letter. */
+const LINE_BREAK_HYPHEN = /^\p{L}-\s+\p{Ll}/u;
 
 interface Folded {
   text: string;
@@ -77,6 +80,11 @@ function fold(source: string): Folded {
       continue;
     }
     const char = source[i] ?? "";
+    // Both sides drop it, so a span reads the same whether the model joined the word or kept the break.
+    if (char === "\u00AD" || (char === "-" && i > 0 && LINE_BREAK_HYPHEN.test(source.slice(i - 1, i + 16)))) {
+      i++;
+      continue;
+    }
     if (char !== "*" && !/\s/u.test(char)) push((SUPERSCRIPTS[char] ?? char).toLowerCase(), i, i + 1);
     i++;
   }

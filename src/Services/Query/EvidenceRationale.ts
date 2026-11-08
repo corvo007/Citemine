@@ -266,21 +266,32 @@ export function normalizeEvidenceTags(modelTags: readonly EvidenceTag[]): Eviden
   return kept.slice(0, 2);
 }
 
+interface CheckedNote {
+  contextId: string;
+  rationale: EvidenceRationale;
+  /** The span is the study background's, not the passage's: the call was made on the abstract. */
+  fromBackground: boolean;
+}
+
 /** The model's reading of one passage, with its span replaced by the passage's own text for it. */
 function checkedRationale(
   item: z.infer<typeof explainReplySchema>["items"][number],
   passage: Passage,
   aspects: readonly string[],
-): EvidenceRationale {
+): CheckedNote {
   // An unrelated passage is no evidence here, so there is no source to label.
   if (item.relevance === "none") {
     return {
-      aspects: [],
-      relevance: "none",
-      explanation: item.explanation || null,
-      quote: null,
-      quoteHeader: null,
-      evidenceTags: [],
+      contextId: passage.contextId,
+      rationale: {
+        aspects: [],
+        relevance: "none",
+        explanation: item.explanation || null,
+        quote: null,
+        quoteHeader: null,
+        evidenceTags: [],
+      },
+      fromBackground: false,
     };
   }
   const byLabel = new Map(aspects.map((aspect) => [aspect.toLowerCase(), aspect]));
@@ -288,15 +299,34 @@ function checkedRationale(
   const found = locateQuote(item.quote, passage.text);
   // A span that only repeats the paper's title shows nothing about the passage.
   const quote = found != null && !withinTitle(found.text, passage.title) ? found : null;
+  const fromBackground = found == null && passage.abstract != null && locateQuote(item.quote, passage.abstract) != null;
+  if (quote == null) {
+    const reason =
+      item.quote.trim().length === 0
+        ? "empty"
+        : fromBackground
+          ? "in study background"
+          : found == null
+            ? "not in passage"
+            : "title only";
+    log.warn(
+      { module: "EvidenceRationale", contextId: passage.contextId, reason, quote: item.quote },
+      `Span rejected (${reason}); the ${item.relevance} note is dropped`,
+    );
+  }
   const table = quote != null ? tableRowsAt(passage.text, quote.start, quote.end) : null;
   return {
-    aspects: [...new Set(named)],
-    relevance: item.relevance,
-    // A matched span is an anchor for checking the prose, not a semantic correctness guarantee.
-    explanation: quote != null ? item.explanation || null : null,
-    quote: table?.rows ?? quote?.text ?? null,
-    quoteHeader: table?.header ?? null,
-    evidenceTags: normalizeEvidenceTags(item.evidenceTags ?? []),
+    contextId: passage.contextId,
+    rationale: {
+      aspects: [...new Set(named)],
+      relevance: item.relevance,
+      // A matched span is an anchor for checking the prose, not a semantic correctness guarantee.
+      explanation: quote != null ? item.explanation || null : null,
+      quote: table?.rows ?? quote?.text ?? null,
+      quoteHeader: table?.header ?? null,
+      evidenceTags: normalizeEvidenceTags(item.evidenceTags ?? []),
+    },
+    fromBackground,
   };
 }
 
@@ -323,7 +353,7 @@ async function explainBatch(
   config: LlmProvider,
   signal: AbortSignal | undefined,
   onUsage: (usage: TokenUsage) => void,
-): Promise<Array<{ contextId: string; rationale: EvidenceRationale }>> {
+): Promise<CheckedNote[]> {
   const blocks = passages
     .map((passage, index) => {
       const bg =
@@ -351,14 +381,17 @@ async function explainBatch(
   );
   return passages.flatMap((passage, index) => {
     const item = reply.items.find((candidate) => candidate.n === index + 1);
-    return item == null ? [] : [{ contextId: passage.contextId, rationale: checkedRationale(item, passage, aspects) }];
+    return item == null ? [] : [checkedRationale(item, passage, aspects)];
   });
 }
 
 /**
- * A note whose span the passage does not hold is dropped. Without thinking the model sometimes takes
- * the span from the study background or rewrites it, so such a passage is asked again on its own,
- * which recovered them in testing. Its first reply stays if the second is no better.
+ * A note whose span the passage does not hold is dropped, and the passage is asked again on its own.
+ * A span taken from the study background means the call was made on the abstract, not the passage
+ * (11-08: a garbled table footnote judged direct, an introduction judged partial, on their abstracts'
+ * results), and asking again with the background repeated it; such a passage is asked without the
+ * background and that call replaces the first, whatever it is. Otherwise the first reply stays if the
+ * second is no better.
  */
 async function explainWithRecheck(
   question: string,
@@ -372,16 +405,27 @@ async function explainWithRecheck(
   const items = await explainBatch(question, analysis, aspects, passages, config, signal, onUsage);
   const byContext = new Map(items.map((item) => [item.contextId, item]));
   for (const passage of passages) {
-    if (byContext.get(passage.contextId)?.rationale.explanation != null) continue;
+    const first = byContext.get(passage.contextId);
+    if (first?.rationale.explanation != null) continue;
+    const onAbstract = first?.fromBackground === true;
     try {
-      const [again] = await explainBatch(question, analysis, aspects, [passage], config, signal, onUsage);
-      if (again?.rationale.explanation != null) byContext.set(passage.contextId, again);
+      const asked = onAbstract ? { ...passage, abstract: null } : passage;
+      const [again] = await explainBatch(question, analysis, aspects, [asked], config, signal, onUsage);
+      if (again != null && (onAbstract || again.rationale.explanation != null)) {
+        if (onAbstract) {
+          log.warn(
+            { module: "EvidenceRationale", contextId: passage.contextId },
+            `Judged on its abstract; without it: ${first?.rationale.relevance ?? "none"} → ${again.rationale.relevance}`,
+          );
+        }
+        byContext.set(passage.contextId, again);
+      }
     } catch (err) {
       if (signal?.aborted === true) throw err;
       log.warn({ module: "EvidenceRationale" }, `Asking one passage again failed: ${String(err)}`);
     }
   }
-  return [...byContext.values()];
+  return [...byContext.values()].map(({ contextId, rationale }) => ({ contextId, rationale }));
 }
 
 export interface ExplainOutcome {
