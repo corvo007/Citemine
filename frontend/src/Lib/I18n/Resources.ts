@@ -205,6 +205,9 @@ export const resources = {
         citedPassage: "引用段落",
         allAuthors: "展开全部 {{count}} 位作者",
         fewerAuthors: "收起",
+        previousCitation: "上一处引用（←）",
+        nextCitation: "下一处引用（→）",
+        citationPosition: "报告中第 {{index}} 处引用，共 {{total}} 处",
       },
       mentions: {
         title: "引用论文",
@@ -476,6 +479,9 @@ export const resources = {
         citedPassage: "Cited passage",
         allAuthors: "Show all {{count}} authors",
         fewerAuthors: "Show fewer",
+        previousCitation: "Previous citation (←)",
+        nextCitation: "Next citation (→)",
+        citationPosition: "Citation {{index}} of {{total}} in the report",
       },
       mentions: {
         title: "Cite a paper",

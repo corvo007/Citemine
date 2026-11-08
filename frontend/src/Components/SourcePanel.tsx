@@ -19,6 +19,7 @@ const WIDTH_KEY = "citemine.sourcePanelWidth";
  */
 export function SourcePanel({
   title,
+  actions,
   children,
   onClose,
   docked,
@@ -26,6 +27,7 @@ export function SourcePanel({
   panelRef,
 }: {
   title: string;
+  actions?: ReactNode;
   children: ReactNode;
   onClose: () => void;
   docked: boolean;
@@ -101,13 +103,19 @@ export function SourcePanel({
           tabIndex={0}
           onPointerDown={startDrag}
           onKeyDown={onHandleKey}
-          className="group absolute inset-y-0 -left-1.5 z-10 flex w-3 cursor-col-resize touch-none select-none justify-center outline-none"
+          // Its own line is the focus mark: the global ring would frame the wide hit area as two lines.
+          style={{ outline: "none" }}
+          className="group absolute inset-y-0 -left-1.5 z-10 flex w-3 cursor-col-resize touch-none select-none justify-center"
         >
-          <span className="h-full w-px bg-transparent transition-colors group-hover:bg-accent group-focus-visible:bg-accent group-active:bg-accent" />
+          <span className="h-full w-px bg-transparent transition-colors group-hover:bg-accent group-focus-visible:w-0.5 group-focus-visible:bg-accent group-active:bg-accent" />
         </div>
       )}
       <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-3">
-        <h3 className="min-w-0 flex-1 break-words text-sm font-semibold leading-relaxed text-ink">{title}</h3>
+        {/* Controls go on their own line under the title, which keeps the panel's full width. */}
+        <div className="min-w-0 flex-1">
+          <h3 className="break-words text-sm font-semibold leading-relaxed text-ink">{title}</h3>
+          {actions != null && <div className="-ml-2 mt-1 flex items-center">{actions}</div>}
+        </div>
         <IconButton label={t("common.close")} icon={X} onClick={onClose} className="shrink-0" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-5 text-sm text-ink-2">

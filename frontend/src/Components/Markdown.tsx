@@ -250,10 +250,15 @@ function renderCitations(text: string, ctx: CitationContext, reportRefs?: Report
         ariaLabel={found ? `${label} ${name}`.trim() : part.label}
         preview={preview}
         onHighlight={(highlight) => ctx.onHighlight?.(highlight ? (item?.contextId ?? null) : null)}
-        onOpen={() => {
-          if (item != null) ctx.onOpen?.(item);
-          else if (reportRef != null && reportRefs != null) reportRefs.onOpen(reportRef.refNum);
-        }}
+        // A marker the run does not know opens nothing, so it is not a citation to step through.
+        onOpen={
+          found
+            ? () => {
+                if (item != null) ctx.onOpen?.(item);
+                else if (reportRef != null && reportRefs != null) reportRefs.onOpen(reportRef.refNum);
+              }
+            : undefined
+        }
       />
     );
   });

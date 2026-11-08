@@ -33,6 +33,8 @@ export interface DrawerState {
   open: boolean;
   title: string;
   content: ReactNode;
+  /** Controls beside the title, such as stepping through the report's citations. */
+  actions?: ReactNode;
 }
 
 const CLOSED_DRAWER: DrawerState = { open: false, title: "", content: null };
@@ -316,6 +318,7 @@ export function Layout() {
             <SourcePanel
               docked
               title={drawer.title}
+              actions={drawer.actions}
               onClose={closeDrawer}
               maxWidth={pageRowWidth - MIN_PAGE_BESIDE_PANEL}
               panelRef={drawerRef}
@@ -332,7 +335,14 @@ export function Layout() {
               className="scrim absolute inset-0 z-10 xl:hidden [--scrim:0.2]"
               onClick={closeDrawer}
             />
-            <SourcePanel docked={false} title={drawer.title} onClose={closeDrawer} maxWidth={0} panelRef={drawerRef}>
+            <SourcePanel
+              docked={false}
+              title={drawer.title}
+              actions={drawer.actions}
+              onClose={closeDrawer}
+              maxWidth={0}
+              panelRef={drawerRef}
+            >
               {drawer.content}
             </SourcePanel>
           </>

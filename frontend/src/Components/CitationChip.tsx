@@ -18,6 +18,12 @@ export interface CitationPreviewData {
 const CARD_GAP_PX = 8;
 const EDGE_MARGIN_PX = 12;
 
+/** A chip that opens its source; the DR report steps through these in reading order. */
+export const OPENABLE_CITATION = "button[data-citation]";
+
+/** The chip whose source the panel shows (`aria-current`), filled the way a primary button is. */
+const CURRENT_CHIP = "aria-[current=true]:border-accent aria-[current=true]:bg-accent aria-[current=true]:text-paper";
+
 export function CitationChip({
   label,
   ariaLabel,
@@ -36,6 +42,7 @@ export function CitationChip({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLSpanElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const showTimer = useRef<number | null>(null);
   const hideTimer = useRef<number | null>(null);
@@ -140,9 +147,10 @@ export function CitationChip({
     onOpen?.();
   };
 
+  // The card's action is a click on the chip itself, so the page sees which chip opened the source.
   const handleAction = () => {
     setOpen(false);
-    onOpen?.();
+    buttonRef.current?.click();
   };
 
   // Close the card on a click outside the chip and the card, or on any scroll.
@@ -233,7 +241,14 @@ export function CitationChip({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      <button type="button" onClick={handleClick} className={className} aria-label={ariaLabel}>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={handleClick}
+        className={cn(className, CURRENT_CHIP)}
+        aria-label={ariaLabel}
+        data-citation={onOpen != null ? "" : undefined}
+      >
         <span className="sr-only">[</span>
         {label}
         <span className="sr-only">]</span>

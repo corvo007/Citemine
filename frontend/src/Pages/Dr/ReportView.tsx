@@ -17,6 +17,7 @@ import { DatabaseEvidenceCards } from "@/Components/DatabaseEvidenceCards";
 import { ReferencePickContext, type ReferencePicking } from "@/Components/ReferenceEntry";
 import { Button, cn } from "@/Components/Ui";
 import type { DrawerState } from "@/Layout";
+import { useCitationSteps } from "./CitationSteps";
 import {
   buildReportDocument,
   citedPapers,
@@ -145,6 +146,9 @@ export function ReportView({
     return () => container.removeEventListener("scroll", onScroll);
   }, [outline, scrollRef]);
   const { setDrawer } = useOutletContext<{ setDrawer: (drawer: DrawerState) => void }>();
+  // A citation chip's source opens with steps through the report's other citations.
+  const withSteps = useCitationSteps(scrollRef);
+  const openCitation = useCallback((drawer: DrawerState) => setDrawer(withSteps(drawer)), [setDrawer, withSteps]);
   const referencesByNumber = useMemo(() => readReportReferences(facts), [facts]);
   // Picking the report's papers (its reference list) to export them or add them to a library; another run drops them.
   const { id: runId } = useParams();
@@ -180,14 +184,14 @@ export function ReportView({
       onOpen: (refNum: number) => {
         const reference = referencesByNumber.get(refNum);
         if (reference == null) return;
-        setDrawer({
+        openCitation({
           open: true,
           title: referenceDrawerTitle(reference, t),
           content: <ReferenceInspector reference={reference} />,
         });
       },
     }),
-    [referencesByNumber, setDrawer, t],
+    [referencesByNumber, openCitation, t],
   );
   // The reference export sits in the report's own heading. It reads the follow-ups when clicked, so
   // the heading control stays the same while they stream: a new one would remount the whole report.
@@ -240,7 +244,7 @@ export function ReportView({
     [reportTitle, sectionNotes, openSectionNotes],
   );
   // A follow-up's own passages and records open beside the report the way quick-search evidence does.
-  const openCited = useCitedDrawer(setDrawer);
+  const openCited = useCitedDrawer(openCitation);
   const followUpCitations = useMemo<CitationContext>(
     () => ({
       evidenceById: new Map(followUpEvidence.map((item) => [item.contextId, item])),
