@@ -18,7 +18,11 @@ import { createTracer, PID, writeTraceFiles, type TraceSpan } from "@/Lib/Pipeli
 import { adapter, stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
 import { localDoclingProviderSchema } from "@/Types/Settings";
 
-/** Stages inside ocr:page; what the page span holds beyond them is the TypeScript assembly. */
+/**
+ * Stages inside ocr:page. The page span minus them is the TypeScript assembly, less whatever ran in
+ * parallel: the next page's layout detection overlaps this page's tables and images, so the
+ * difference goes negative when that overlap exceeds the assembly.
+ */
 const PAGE_LEAVES = ["ocr:page_text", "ocr:text_repair", "ocr:layout", "ocr:tatr", "ocr:table_build", "ocr:image_ops"];
 const DOCUMENT_STAGES = ["ocr:warm_up", "ocr:preflight", "ocr:post_process"];
 
@@ -97,7 +101,7 @@ function reportStages(spans: readonly TraceSpan[], title: string): void {
   const assembly = pages.total - leaves;
   const share = pages.total > 0 ? `${((assembly / pages.total) * 100).toFixed(0)}%` : "-";
   console.log(
-    `  ${pad("ts assembly", 18)} ${pad(ms(assembly), 10)} ${pad("", 6)} ${pad(ms(assembly / pageCount), 9)} ${pad(share, 6)}`,
+    `  ${pad("page − leaves", 18)} ${pad(ms(assembly), 10)} ${pad("", 6)} ${pad(ms(assembly / pageCount), 9)} ${pad(share, 6)}`,
   );
   for (const name of DOCUMENT_STAGES) {
     const { total, count } = sumBy(spans, name);

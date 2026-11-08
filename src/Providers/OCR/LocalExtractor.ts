@@ -533,6 +533,25 @@ export async function extractWithLocalDocling(
   const suspectGlyphs = new Map<number, NativePageData["suspectGlyphs"]>();
   const documentText = { words: 0, damagedWords: 0 };
 
+  // A page's text and its layout detection. The next page is submitted as soon as this page's
+  // detection is back, so the layout model works on it while this page's tables and images are
+  // handled on this thread. One detection is in flight at a time, so submitting never waits for
+  // the model's lock. A job that fails leaves at most one detection running; its result is dropped.
+  type PageInFlight = { page: NativePageData; layout: Promise<NativeDetection[]> };
+  const submitPage = (p: number): PageInFlight => {
+    const page = getPage(p);
+    const endLayout = stages.begin("ocr:layout");
+    const layout = docext()
+      .detectLayout(page.rgbBuffer, page.width, page.height, threshold)
+      .then((dets) => {
+        endLayout({ page: p + 1, detections: dets.length });
+        return dets;
+      });
+    layout.catch(() => undefined); // its failure is thrown where it is awaited, not as an unhandled rejection
+    return { page, layout };
+  };
+  let ahead: PageInFlight | null = null;
+
   for (let pageNum = 0; pageNum < realPageCount; pageNum++) {
     const pageRegionStart = allRegions.length;
     if (signal?.aborted === true) {
@@ -546,16 +565,19 @@ export async function extractWithLocalDocling(
       throw err;
     }
     const endPage = stages.begin("ocr:page");
-    // ── Phase 1: Extract page (MuPDF C in addon — PNG + text in one call) ──
-    const pageData = getPage(pageNum);
+    // ── Phase 1: Extract page (MuPDF C in addon — pixels + text in one call) and detect its layout ──
+    const current = ahead ?? submitPage(pageNum);
+    ahead = null;
+    const pageData = current.page;
     if (pageNum > 0) pageCache.delete(pageNum - 1);
     if (pageNum === 0) pageWidth = pageData.pageWidth;
     remappedGlyphs += pageData.remappedGlyphs;
     if (pageData.suspectGlyphs.length > 0) suspectGlyphs.set(pageNum + 1, pageData.suspectGlyphs);
+    // The next page's text is read while this page's detection runs.
+    if (pageNum + 1 < realPageCount) getPage(pageNum + 1);
 
-    const endLayout = stages.begin("ocr:layout");
-    const rawDetections = await docext().detectLayout(pageData.rgbBuffer, pageData.width, pageData.height, threshold);
-    endLayout({ page: pageNum + 1, detections: rawDetections.length });
+    const rawDetections = await current.layout;
+    if (pageNum + 1 < realPageCount) ahead = submitPage(pageNum + 1);
     const detections = removeOverlappingDetections(rawDetections);
     pageDimensions.set(pageNum + 1, { width: pageData.pageWidth, height: pageData.pageHeight });
     const marginNumbers = findMarginLineNumbers(
