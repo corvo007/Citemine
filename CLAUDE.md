@@ -202,7 +202,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | --- | --- | --- | --- |
 | Local 快搜 | 只列证据 15.6 s（p50，11-07 起 86 次，多为 42 题重放）；11-08 凌晨重测 10 题：只列证据 43 s、回答 58 s（p50），重排端点当时慢 5–7 倍，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`「本地模式重测」 | ≤ 30 s | 重排（正常中位 4.9 s，延迟离散时 1–69 s）+ 判读约 6 s + planning 3 s；回答生成约 20 s；首条证据要等重排完 |
 | Online 快搜 | 只列证据 35–54 s（hybrid，11-08 调参后 8 次串行，含 2 道新题；不含回答约 20 s，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`） | ≤ 60 s | 获取 + 入库 p50 11–15 s；长尾为 reranker 超时重试（30 s 一次，11-08 试过 20 s 后撤回）与 PDF OCR |
-| 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02）；258 ms/页（11-08，6 篇 156 页热态） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 模型加载约 12 s，在线快搜 / DR 开始时提前做。11-08 分阶段：版面 70%、TATR 24%、TS 后处理合计 1.1%（`docs/reports/2026-11-08-local-extraction-stage-timings.md`；`TRACE=1` 时每页每阶段进 trace，`scripts/time-local-extraction.ts` 单独量） |
+| 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02）；258 ms/页（11-08，6 篇 156 页热态） | — | 版面检测：DML 39 / CPU 575 / CoreML 179–213 ms/页；CoreML 模型加载约 12 s，在线快搜 / DR 开始时提前做。11-08 分阶段：版面 70%、TATR 24%、TS 后处理合计 1.1%（`docs/reports/2026-11-08-local-extraction-stage-timings.md`；`TRACE=1` 时每页每阶段进 trace，`scripts/time-local-extraction.ts` 单独量）。可提速处（11-08 两方审阅，未实施）：macOS 包的 TATR 是单线程 CPU（NCNN 无 OpenMP、Vulkan 驱动缺失）、页间无流水、旋转表同图重试，见 `docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §6 |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
 
 ### Electron 运行时约束
