@@ -14,7 +14,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { initLogger } from "@/Lib/Logger";
-import { selectAnswerEvidence } from "@/Lib/EvidenceSelection";
 import { streamChat } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import { planQuery } from "@/Services/Query/QueryPlanner";
@@ -61,12 +60,16 @@ const listed: CandidateEvidence[] = query.contexts
 const settings = getSettings();
 const plan = await planQuery(query.question, settings.llm.planner, undefined, getLanguageDistribution("all"));
 const docMeta = loadDocMetadata(listed);
+/** Arm A, the 11-07 to 11-09 rule: every direct passage; fewer than 3, then partial, unjudged, unrelated fill up. */
+function judgeChosen(passages: CandidateEvidence[]): CandidateEvidence[] {
+  const verdictOf = (c: CandidateEvidence) => verdicts.get(ctxId(c.objectId)) ?? "unknown";
+  const chosen = passages.filter((c) => verdictOf(c) === "direct");
+  for (const tier of ["partial", "unknown", "none"])
+    for (const c of passages) if (chosen.length < 3 && verdictOf(c) === tier) chosen.push(c);
+  return chosen;
+}
 const arms: Record<string, CandidateEvidence[]> = {
-  A: selectAnswerEvidence(
-    listed,
-    (c) => verdicts.get(ctxId(c.objectId)) ?? "unknown",
-    () => false,
-  ).selected,
+  A: judgeChosen(listed),
   B: listed.slice(0, 30),
   C: listed,
 };

@@ -68,6 +68,18 @@ export function RetrievalSection({
           step="0.01"
           onChange={(minRerankScore) => setRetrieval({ ...retrieval, minRerankScore })}
         />
+        <NumberField
+          label={t("settings.answerPassages")}
+          hint={t("settings.answerPassagesHint")}
+          value={retrieval.answerPassages}
+          onChange={(answerPassages) => setRetrieval({ ...retrieval, answerPassages })}
+        />
+        <NumberField
+          label={t("settings.judgeConcurrency")}
+          hint={t("settings.judgeConcurrencyHint")}
+          value={retrieval.judgeConcurrency}
+          onChange={(judgeConcurrency) => setRetrieval({ ...retrieval, judgeConcurrency })}
+        />
       </div>
     </section>
   );
@@ -156,7 +168,12 @@ export function DeepResearchSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navDeepResearch")} description={t("settings.deepResearchDesc")} onSave={onSave} busy={busy} />
+      <Header
+        title={t("settings.navDeepResearch")}
+        description={t("settings.deepResearchDesc")}
+        onSave={onSave}
+        busy={busy}
+      />
       <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <NumberField
           label={t("settings.maxRounds")}
@@ -278,7 +295,12 @@ export function HealthSection({
         icon={Play}
       />
       {results.length === 0 && (
-        <EmptyState icon={Activity} title={t("settings.noResults")} description={t("settings.healthEmptyDesc")} className="mt-12" />
+        <EmptyState
+          icon={Activity}
+          title={t("settings.noResults")}
+          description={t("settings.healthEmptyDesc")}
+          className="mt-12"
+        />
       )}
       <div className={results.length === 0 ? "hidden" : "max-w-3xl overflow-hidden rounded-md border border-line"}>
         {results.map((result) => (

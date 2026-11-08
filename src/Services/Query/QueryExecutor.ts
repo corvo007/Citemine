@@ -14,8 +14,6 @@ import {
 import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import { startRunRationale } from "@/Services/Query/EvidenceRationale";
-import { selectAnswerEvidence } from "@/Lib/EvidenceSelection";
-import { ctxId } from "@/Services/Query/Evidence";
 import { trackQueryProgress } from "@/Services/Query/RunningProgress";
 import {
   localRetrieval,
@@ -143,13 +141,14 @@ export async function executeQuery(
         insertQueryFilters(queryId, filters);
       }
 
-      // Why each listed passage bears on the question: shown on every run, and in answer mode its
-      // verdicts choose what the answer reads. The aspects arrive beside retrieval.
+      // Why each listed passage bears on the question, shown on every run beside the answer, which does
+      // not wait for it. The aspects arrive beside retrieval.
       const rationale = startRunRationale({
         queryId,
         question: judgedQuestion,
         cited: citedPapers,
         config: settings.llm.judge,
+        concurrency: settings.retrieval.judgeConcurrency,
         write,
         signal,
       });
@@ -625,8 +624,16 @@ export async function executeQuery(
         });
       }
 
+      // The judge notes every listed passage, each batch reaching the evidence column as it lands; the
+      // answer starts now and reads the first passages (docs/reports/2026-11-09-answer-without-judge-gate.md).
+      // Its failure is held until the answer is done, so it never surfaces as an unhandled rejection.
       progress.step = "explaining";
-      const verdicts = await rationale.explain(ctx, shown.length);
+      let judged = false;
+      const judging = rationale.explain(ctx, shown.length).then(
+        () => null,
+        (err: unknown) => err,
+      );
+      void judging.then(() => (judged = true));
 
       // ⑥ Answer generation (streaming) — skip in list-only mode
       if (listOnly !== true) {
@@ -643,34 +650,17 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getWorkCountForLibraries(scopeIds),
         };
-        // The answer reads the listing's direct passages (docs/plans/2026-11-07-second-stage-evidence-selection.md).
-        const selection = selectAnswerEvidence(
-          shown,
-          (c) => verdicts.get(ctxId(c.objectId)) ?? "unknown",
-          (c) => citedIds.has(c.workId),
-        );
-        ctx.tracer.event("evidence_selection", {
-          attrs: {
-            listed: shown.length,
-            ...selection.counts,
-            selected: selection.selected.length,
-            fallback: selection.fallback,
-          },
-        });
-        if (selection.fallback) {
-          log.warn(
-            { module: "QueryExecutor" },
-            `No relevance verdicts for the listing; the answer reads all ${shown.length} passages`,
-          );
-        }
+        // The listing's first passages in rank order, with every passage of a paper the question cites.
+        const answerEvidence = keepCitedPapers(shown, citedIds, settings.retrieval.answerPassages);
+        ctx.tracer.event("evidence_selection", { attrs: { listed: shown.length, selected: answerEvidence.length } });
         const { prompt: userPrompt, idMap } = buildUserPrompt(
-          selection.selected,
+          answerEvidence,
           // The answer reads the question as asked: its @labels name the cited papers listed with it.
           { ...plan, originalQuestion: question },
           docMeta,
           worthyFallbacks,
           searchContext,
-          loadExtractionIssues(selection.selected),
+          loadExtractionIssues(answerEvidence),
           citedPapers,
         );
         const validCitationIds = new Set(idMap.values());
@@ -756,7 +746,17 @@ export async function executeQuery(
         const finalAnswer = dropUnmappedCitations(remapShortCitations(cited, idMap), validCitationIds);
         write("answer", { text: finalAnswer });
         updateQueryAnswer(queryId, finalAnswer);
+        // Answered before the judge finished: the stepper moves on to it.
+        if (!judged) {
+          ctx.progress.stage("explaining", "progress", {
+            code: "explaining",
+            message: `Explaining why ${shown.length} passages are relevant`,
+            metrics: { count: shown.length },
+          });
+        }
       }
+      const judgeFailure = await judging;
+      if (judgeFailure != null) throw judgeFailure;
 
       // Finalize
       const finalTimings = ctx.getTimings();

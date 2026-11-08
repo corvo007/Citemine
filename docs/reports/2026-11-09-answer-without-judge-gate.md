@@ -2,7 +2,7 @@
 
 日期：2026-11-09。协议与通过线在运行前写入 `docs/plans/2026-11-07-second-stage-evidence-selection.md`（11-09 条）。原始工件在 `../es-experiment/quality-round/answer-gate-2026-11-09/`：题目（`items.json`）、三组回答（`out-*.json`）、盲评材料（`dossiers.json`，组别键 `key.json`）、判官标签（`judge_gemini_*.json`、`judge_claude_*.json`、`judge_codex_*.json`）、汇总（`aggregate.py`、`aggregate_output.txt`）、列表判定（`verdicts/`）。生成脚本 `scripts/experiment-answer-selection.ts`，判官脚本 `scripts/judge-simulated-users.ts`。
 
-**结论：** B（不看判读，读重排前 30 段）在两个判官上都过线，C（读整个列表）也过线，但比 B 不多覆盖、忠实还略低，按事先规则选 B。回答可以与判读解耦。
+**结论：** B（不看判读，读重排前 30 段）在两个判官上都过线，C（读整个列表）也过线，但比 B 不多覆盖、忠实还略低，按事先规则选 B。回答可以与判读解耦。已实施（11-09），段数与判读并发做成设置项，见计划 11-09 实施条。
 
 ## 方法
 

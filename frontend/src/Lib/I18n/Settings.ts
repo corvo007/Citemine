@@ -68,7 +68,8 @@ export const settingsStrings = {
     roleNotConfigured: "不配置",
     roleRequired: "必填",
     roleOptional: "可选",
-    roleJudgeHint: "判断前 30 段证据与问题是否相关并摘句，回答只读判为直接相关的段落。不配置时证据不附说明，回答读全部 30 段。",
+    roleJudgeHint:
+      "判断前 30 段证据与问题是否相关并摘句，回答只读判为直接相关的段落。不配置时证据不附说明，回答读全部 30 段。",
     roleSummarizerHint: "深度研究和追问的上下文过长时压缩历史；不配置时不压缩。",
     roleSeparator: "、",
     runRefusedTitle: "这次运行缺少设置",
@@ -110,7 +111,8 @@ export const settingsStrings = {
     skipImagesHint: "OCR 不提取图片，也不做图片向量",
     s2Recommendations: "S2 推荐扩展",
     s2RecommendationsHint: "从高被引的搜索结果出发，补充相关论文",
-    retrievalDesc: "本库检索时全文检索与向量检索如何融合、取多少候选、重排分低于多少丢弃。",
+    retrievalDesc:
+      "本库检索时全文检索与向量检索如何融合、取多少候选、重排分低于多少丢弃；快搜回答读多少段、证据判读同时发几批。",
     ingestionDesc: "论文入库时如何拿到正文：正文词数门槛、是否提取图片、用哪些 OCR 服务。",
     journalQuality: "期刊质量",
     tableRecognition: "表格识别",
@@ -224,6 +226,12 @@ export const settingsStrings = {
     annWeight: "向量（ANN）权重",
     maxCandidates: "最大候选数",
     minRerankScore: "重排最低分",
+    answerPassages: "回答读取段数",
+    answerPassagesHint:
+      "快搜回答读重排后的前几段（@ 引用论文的段落总会读），默认 30。调大覆盖更多论文，但回答更慢、更容易串错。",
+    judgeConcurrency: "证据判读并发",
+    judgeConcurrencyHint:
+      "判读同时发出的批数（每批 5 段），默认 8。DeepSeek 官方可调到 20；SiliconFlow 低等级建议 3–5。被限流会自动等待后重试，不影响回答。",
     cacheTtlDays: "缓存有效期（天）",
     tierMinIf: "第 {{tier}} 档最低 IF",
     easyScholarSecret: "EasyScholar 密钥",
@@ -299,8 +307,10 @@ export const settingsStrings = {
     noConfig: "Not configured",
     allAdded: "All added",
     rolesDesc: "Choose a model for each role. Configure required roles to use the corresponding features.",
-    providersDesc: "Add model providers — address and key — then list or test their models; assign them to roles under Model roles.",
-    embeddingDesc: "Turns passages and questions into vectors for semantic search; changing the model requires rebuilding the index.",
+    providersDesc:
+      "Add model providers — address and key — then list or test their models; assign them to roles under Model roles.",
+    embeddingDesc:
+      "Turns passages and questions into vectors for semantic search; changing the model requires rebuilding the index.",
     rerankerDesc: "Rescores candidate passages by relevance to the question, deciding which become evidence.",
     searchDesc: "Which sources online search uses to find papers and fetch full text, with concurrency and timeouts.",
     deepResearchDesc: "Research rounds, per-role step limits and parallel agents for Deep Research.",
@@ -354,7 +364,7 @@ export const settingsStrings = {
     s2Recommendations: "S2 recommendations",
     s2RecommendationsHint: "Add related papers starting from highly cited search results",
     retrievalDesc:
-      "How full-text and vector search are fused for library search, how many candidates to keep, and the rerank cut-off.",
+      "How full-text and vector search are fused for library search, how many candidates to keep, and the rerank cut-off; how many passages a quick-search answer reads and how many judge batches run at once.",
     ingestionDesc:
       "How a paper's body gets indexed: the body-word threshold, image extraction, and which OCR services to use.",
     journalQuality: "Journal Quality",
@@ -471,6 +481,12 @@ export const settingsStrings = {
     annWeight: "ANN weight",
     maxCandidates: "Max candidates",
     minRerankScore: "Min rerank score",
+    answerPassages: "Passages the answer reads",
+    answerPassagesHint:
+      "A quick-search answer reads this many passages from the top of the reranked list (passages of papers cited with @ are always read). Default 30. More covers more papers but answers slower and mixes up studies more often.",
+    judgeConcurrency: "Judge concurrency",
+    judgeConcurrencyHint:
+      "Judge batches (5 passages each) sent at once. Default 8. DeepSeek's own API takes 20; for SiliconFlow's lower tiers use 3–5. A rate-limited batch waits and retries, without holding up the answer.",
     cacheTtlDays: "Cache TTL (days)",
     tierMinIf: "Tier {{tier}} min IF",
     easyScholarSecret: "EasyScholar secret",

@@ -3,8 +3,8 @@
  * Layer 1 is the planner's retrieval concepts, matched in the client. Layer 2: the question's aspects
  * (the information it asks for, not the concepts again: docs/research/2026-11-01-evidence-aspect-decomposition.md)
  * come from one call once the plan is known, beside retrieval; then every listed passage goes to the model five
- * at a time, all batches at once. Each gets a short relevance explanation grounded in a checked source span.
- * The verdicts also choose what an answer reads (docs/plans/2026-11-07-second-stage-evidence-selection.md).
+ * at a time, as many batches at once as the settings allow. Each gets a short relevance explanation grounded
+ * in a checked source span. The answer does not wait for them (docs/reports/2026-11-09-answer-without-judge-gate.md).
  */
 
 import { jsonrepair } from "jsonrepair";
@@ -42,12 +42,6 @@ import type { CitedPaper } from "@/Types/Library";
 import { citedPapersForJudge } from "@/Lib/PaperMentions";
 
 const BATCH_SIZE = 5;
-/**
- * Every batch of a full listing (100 passages) at once: one wave takes as long as the slowest call, so
- * judging 100 takes as long as judging 30 did (5-10 s on the 42 replay questions, 11-09), while ranks
- * 31-100 hold direct passages the reranker put lower (docs/plans/2026-11-07-second-stage-evidence-selection.md).
- */
-const EXPLAIN_CONCURRENCY = 20;
 const MAX_ASPECTS = 4;
 /** One batch: about 5 s with thinking off, up to 82 s with it on (docs/reports/2026-11-07-evidence-rationale-timeout.md). */
 const CALL_TIMEOUT_MS = 120_000;
@@ -117,7 +111,10 @@ export function canExplain(config: LlmProvider | undefined): config is LlmProvid
   return config != null && config.apiKey.length > 0 && config.baseUrl.length > 0;
 }
 
-/** One JSON reply from the model, retried once unless the run was cancelled or the provider is rate limiting. */
+/**
+ * One JSON reply from the model, asked up to three times unless the run was cancelled; a rate-limited
+ * call waits out the provider's window first (`withRetry`), which only delays the notes.
+ */
 async function callForJson<T>(
   schema: z.ZodType<T>,
   system: string,
@@ -155,11 +152,11 @@ async function callForJson<T>(
       return schema.parse(JSON.parse(jsonrepair(text.replace(/^```(?:json)?|```$/gmu, ""))));
     },
     {
-      attempts: 2,
+      attempts: 3,
       baseDelayMs: 500,
       label,
       signal,
-      shouldRetry: (err) => err.name !== "AbortError" && !("code" in err && err.code === "RATE_LIMITED"),
+      shouldRetry: (err) => err.name !== "AbortError",
     },
   );
 }
@@ -234,9 +231,6 @@ export interface Passage {
   /** The paper's abstract, given to the model as the passage's study background. */
   abstract?: string | null;
 }
-
-/** The model's relevance call for each explained passage, by context id. */
-export type RationaleVerdicts = ReadonlyMap<string, EvidenceRationale["relevance"]>;
 
 /** A tag's letters and digits, for telling "RCT" and "RCT / 随机对照" or "实体瘤" and "实体瘤患者" apart from new tags. */
 function tagKey(tag: string): string {
@@ -455,8 +449,6 @@ export interface ExplainOutcome {
   /** Passages without usable prose: failed calls, omitted items, empty notes or rejected source spans. */
   failed: number;
   error: string | null;
-  /** Every relevance call that arrived, usable prose or not. */
-  verdicts: Map<string, EvidenceRationale["relevance"]>;
 }
 
 /**
@@ -468,6 +460,8 @@ export async function explainEvidence(input: {
   queryId: string;
   /** How many of the run's passages, from the top: the whole listing. */
   count: number;
+  /** Batches in flight at once (`retrieval.judgeConcurrency`). */
+  concurrency: number;
   question: string;
   analysis: QuestionAnalysis | undefined;
   aspects: readonly string[];
@@ -482,7 +476,7 @@ export async function explainEvidence(input: {
   const batches = Array.from({ length: Math.ceil(passages.length / BATCH_SIZE) }, (_, i) =>
     passages.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE),
   );
-  const gate = new Semaphore(EXPLAIN_CONCURRENCY);
+  const gate = new Semaphore(input.concurrency);
   const settled = await Promise.allSettled(
     batches.map(async (batch) => {
       await gate.acquire(input.signal);
@@ -512,11 +506,9 @@ export async function explainEvidence(input: {
     quoted: 0,
     failed: 0,
     error: null,
-    verdicts: new Map(),
   };
   for (const [index, result] of settled.entries()) {
     if (result.status === "fulfilled") {
-      for (const item of result.value) outcome.verdicts.set(item.contextId, item.rationale.relevance);
       const explained = result.value.filter((item) => item.rationale.explanation != null).length;
       outcome.explained += explained;
       outcome.quoted += result.value.filter((item) => item.rationale.quote != null).length;
@@ -540,10 +532,10 @@ export interface RunRationale {
   /** Saves and sends the retrieval concepts the client matches in each passage; the planner's reading of the question grades the passages. */
   useConcepts(concepts: EvidenceConcepts, analysis?: QuestionAnalysis): void;
   /**
-   * Explains the run's saved passages and returns their verdicts; a model that cannot be called or a
+   * Explains the run's saved passages, sending each batch as it lands; a model that cannot be called or a
    * failed batch is a notice, not a failure, and leaves those passages without a verdict.
    */
-  explain(pipeline: PipelineContext, count: number): Promise<RationaleVerdicts>;
+  explain(pipeline: PipelineContext, count: number): Promise<void>;
 }
 
 /**
@@ -574,6 +566,8 @@ export function startRunRationale(input: {
   cited: readonly CitedPaper[];
   /** The judge role; absent when no model is chosen for it. */
   config: LlmProvider | undefined;
+  /** Judge batches in flight at once. */
+  concurrency: number;
   write: SseWriter;
   signal: AbortSignal | undefined;
 }): RunRationale {
@@ -604,7 +598,7 @@ export function startRunRationale(input: {
           code: "evidence_rationale_unavailable",
           message: "No judge model configured; passages are listed without explanations",
         });
-        return new Map();
+        return;
       }
       pipeline.checkAbort();
       pipeline.progress.stage("explaining", "start", {
@@ -637,7 +631,6 @@ export function startRunRationale(input: {
             error: outcome.error,
           });
         }
-        return outcome.verdicts;
       } finally {
         pipeline.stopTimer("explaining");
         span.setAttr("input_tokens", tokens.input);

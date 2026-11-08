@@ -34,10 +34,10 @@ export function buildSearchBody(
   };
 }
 
-/** The Local recall section: fusion weights and candidate limits only. */
+/** The Local recall section: fusion weights, candidate limits, how many passages an answer reads and the judge's concurrency. */
 export function buildRetrievalBody(retrieval: RetrievalConfig): RetrievalBody {
-  const { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore } = retrieval;
-  return { retrieval: { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore } };
+  const { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore, answerPassages, judgeConcurrency } = retrieval;
+  return { retrieval: { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore, answerPassages, judgeConcurrency } };
 }
 
 /** The Ingestion & extraction section: OCR plus the indexing threshold and image skipping stored under retrieval. */

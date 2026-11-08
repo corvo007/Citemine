@@ -1283,8 +1283,10 @@ function getSettingsSection(s: Record<string, unknown>, section: SettingsSection
       };
     case "retrieval": {
       const ret = s.retrieval as Record<string, unknown>;
-      const { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore } = ret;
-      return { retrieval: { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore } };
+      const { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore, answerPassages, judgeConcurrency } = ret;
+      return {
+        retrieval: { ftsWeight, annWeight, rrfK, maxCandidates, minRerankScore, answerPassages, judgeConcurrency },
+      };
     }
     case "ingestion": {
       const ret = s.retrieval as Record<string, unknown>;

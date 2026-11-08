@@ -9,6 +9,8 @@ const retrieval: RetrievalConfig = {
   maxCandidates: 50,
   skipImages: true,
   minRerankScore: 0.05,
+  answerPassages: 30,
+  judgeConcurrency: 8,
   minArticleWords: 1000,
 };
 
@@ -58,9 +60,17 @@ describe("settings payload builders", () => {
     });
   });
 
-  it("sends only the recall weights from the local recall section", () => {
+  it("sends the recall weights, the answer's passage count and the judge's concurrency from the local recall section", () => {
     expect(buildRetrievalBody(retrieval)).toEqual({
-      retrieval: { ftsWeight: 1, annWeight: 1.2, rrfK: 60, maxCandidates: 50, minRerankScore: 0.05 },
+      retrieval: {
+        ftsWeight: 1,
+        annWeight: 1.2,
+        rrfK: 60,
+        maxCandidates: 50,
+        minRerankScore: 0.05,
+        answerPassages: 30,
+        judgeConcurrency: 8,
+      },
     });
   });
 

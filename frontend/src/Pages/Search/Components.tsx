@@ -21,8 +21,9 @@ export function modeLabelKey(mode: QuickSearchMode): string {
 }
 
 /**
- * `key` matches the backend status step, in the order the backend runs them (QueryExecutor);
- * `labelKey` resolves a short mode-specific label. Hybrid searches the library before going online.
+ * `key` matches the backend status step, in the order the backend runs them (QueryExecutor); the judge
+ * starts with the answer and can finish after it, so it comes last. `labelKey` resolves a short
+ * mode-specific label. Hybrid searches the library before going online.
  */
 export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: string }>> = {
   local: [
@@ -30,8 +31,8 @@ export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: strin
     { key: "retrieval", labelKey: "searchStep.retrievalLocal" },
     { key: "reranking", labelKey: "searchStep.reranking" },
     { key: "evidence", labelKey: "searchStep.evidence" },
-    { key: "explaining", labelKey: "searchStep.explaining" },
     { key: "answering", labelKey: "searchStep.answering" },
+    { key: "explaining", labelKey: "searchStep.explaining" },
   ],
   hybrid: [
     { key: "planning", labelKey: "searchStep.planning" },
@@ -39,8 +40,8 @@ export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: strin
     { key: "online_search", labelKey: "searchStep.online" },
     { key: "reranking", labelKey: "searchStep.reranking" },
     { key: "evidence", labelKey: "searchStep.evidence" },
-    { key: "explaining", labelKey: "searchStep.explaining" },
     { key: "answering", labelKey: "searchStep.answering" },
+    { key: "explaining", labelKey: "searchStep.explaining" },
   ],
   online: [
     { key: "planning", labelKey: "searchStep.planning" },
@@ -48,8 +49,8 @@ export const STEPS: Record<QuickSearchMode, Array<{ key: string; labelKey: strin
     { key: "retrieval", labelKey: "searchStep.ingestRetrieve" },
     { key: "reranking", labelKey: "searchStep.reranking" },
     { key: "evidence", labelKey: "searchStep.evidence" },
-    { key: "explaining", labelKey: "searchStep.explaining" },
     { key: "answering", labelKey: "searchStep.answering" },
+    { key: "explaining", labelKey: "searchStep.explaining" },
   ],
 };
 
@@ -118,9 +119,7 @@ export function evidenceFindSegments(item: EvidenceEvent, t: TFunction): FindSeg
       "meta",
       `${authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} · ${item.docJournal ?? t("search.journalUnknown")}`,
     ),
-    explanation.length > 0
-      ? at("rationale", explanation)
-      : at("preview", previewText(item.summary, item.objectType)),
+    explanation.length > 0 ? at("rationale", explanation) : at("preview", previewText(item.summary, item.objectType)),
   ];
 }
 
@@ -265,11 +264,7 @@ export function EvidenceCard({
         <p className="mt-1 text-[11px] text-faint">{t("search.conceptsMissing", { concepts: missing.join(" · ") })}</p>
       )}
       {rationale != null && (
-        <RationaleBlock
-          rationale={rationale}
-          findKey={`${item.contextId}/rationale`}
-          showQuote={showQuote}
-        />
+        <RationaleBlock rationale={rationale} findKey={`${item.contextId}/rationale`} showQuote={showQuote} />
       )}
       <div className="mt-2 flex items-center gap-3 text-[11px] text-faint">
         <button
@@ -338,7 +333,12 @@ export function EvidenceSkeleton() {
 }
 
 /** Sample questions on the blank quick-search page. */
-export const SAMPLE_QUESTION_KEYS = ["search.sampleBtk", "search.sampleProtac", "search.sampleMrna", "search.sampleGlp1"];
+export const SAMPLE_QUESTION_KEYS = [
+  "search.sampleBtk",
+  "search.sampleProtac",
+  "search.sampleMrna",
+  "search.sampleGlp1",
+];
 
 export function EvidenceEmpty() {
   const { t } = useTranslation();

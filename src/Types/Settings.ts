@@ -148,6 +148,16 @@ export const retrievalConfigSchema = z.object({
   maxCandidates: z.number().int().positive().default(50),
   skipImages: z.boolean().default(false),
   minRerankScore: z.number().min(0).max(1).default(0.05),
+  /**
+   * How many listed passages, from the top, a quick-search answer reads; a cited paper's passages come
+   * too. 11-09: the first 30 read as well as the whole list (docs/reports/2026-11-09-answer-without-judge-gate.md).
+   */
+  answerPassages: z.number().int().positive().default(30),
+  /**
+   * Judge batches (five passages each) in flight at once. The judge runs beside the answer, so a slow or
+   * rate-limited provider only delays the notes (docs/research/2026-11-09-llm-provider-concurrency.md).
+   */
+  judgeConcurrency: z.number().int().positive().default(8),
   /** Body words (Unicode word segments) required before a document is indexed; shorter ones keep metadata only. 0 disables. */
   minArticleWords: z.number().int().nonnegative().default(1000),
 });
@@ -400,9 +410,9 @@ const llmRolesSchema = z.object({
   planner: llmProviderSchema,
   answer: llmProviderSchema,
   /**
-   * Judges the listed passages (direct / partial / none, with explanation and quote); its verdicts
-   * choose what the answer reads. Absent when no model is chosen: passages come without explanations
-   * and the answer reads every listed passage.
+   * Judges the listed passages (direct / partial / none, with explanation and quote), shown on each
+   * passage; the answer does not wait for it. Absent when no model is chosen: passages come without
+   * explanations.
    */
   judge: llmProviderSchema.optional(),
   /** Absent when no model is chosen: Deep Research and follow-up agent loops skip context compaction. */
@@ -570,6 +580,8 @@ export const retrievalBodySchema = z.object({
     rrfK: true,
     maxCandidates: true,
     minRerankScore: true,
+    answerPassages: true,
+    judgeConcurrency: true,
   }),
 });
 export type RetrievalBody = z.infer<typeof retrievalBodySchema>;

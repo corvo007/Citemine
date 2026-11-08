@@ -76,7 +76,7 @@ Gathering evidence on a drug, mechanism, or clinical regimen is grueling manual 
 | Capability | What It Does for Your Research |
 | :--- | :--- |
 | 🔍 **Full-Text & Table Mining** | Goes far beyond abstracts: our native engine extracts full-text paragraphs, Markdown tables, and figure captions, grounding citations in exact passages and data cells. |
-| 🎯 **Passage-by-Passage Rationale** | Every listed passage (up to 100) undergoes independent LLM adjudication — identifying study design (RCT/cohort), patient populations, and relevance rationale with verbatim quotes; answers prioritize direct evidence. |
+| 🎯 **Passage-by-Passage Rationale** | Every listed passage (up to 100) undergoes independent LLM adjudication — identifying study design (RCT/cohort), patient populations, and relevance rationale with verbatim quotes; judging runs in the background, so the answer never waits for it. |
 | 🧪 **Cross-Source Triangulation** | Reconciles academic publications with ClinicalTrials.gov, FDA Structured Product Labels (SPL), FAERS adverse event reports, and EMA filings within a unified report. |
 | 🧠 **Autonomous Deep Research** | Coordinator → Researcher → Evaluator → Writer → Reviewer multi-agent orchestration; autonomously audits 1,000+ evidence items to produce publication-grade narrative reviews complete with diagrams and tables. |
 | 📋 **Evidence-Only Mode (Zero-Bias)** | Don't want AI-generated conclusions? Switch to "List Evidence Only": breaks your question into sub-aspects and presents categorized passages and quotes so you can draw your own conclusions. |
@@ -296,7 +296,7 @@ User Question
 [3] Refinement & Reranking
   ├─ Reciprocal Rank Fusion (RRF)
   ├─ Quality filtering & passage deduplication
-  └─ Cross-Encoder Reranker (max 2 passages/paper, top 100 listed and judged)
+  └─ Cross-Encoder Reranker (max 2 passages/paper, top 100 listed and judged; the answer reads the first 30, adjustable)
   │
   ▼
 [4] Evidence Rationale Assessment

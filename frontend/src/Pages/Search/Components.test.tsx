@@ -5,11 +5,11 @@ import { Stepper } from "./Components";
 
 afterEach(cleanup);
 
-it("orders a hybrid search's steps as the backend runs them: local, then online", () => {
+it("orders a hybrid search's steps as the backend runs them: local, then online, the judge last", () => {
   const step = (labelKey: string) => screen.getByText(i18n.t(labelKey)).closest("span");
   const page = render(<Stepper mode="hybrid" statusStep="retrieval" done={false} />);
   expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(
-    ["planning", "local", "online", "reranking", "evidence", "explaining", "answering"].map((key) =>
+    ["planning", "local", "online", "reranking", "evidence", "answering", "explaining"].map((key) =>
       i18n.t(`searchStep.${key}`),
     ),
   );
