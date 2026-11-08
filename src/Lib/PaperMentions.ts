@@ -37,8 +37,9 @@ export function questionWithoutCitations(question: string, cited: CitedPaper[]):
 }
 
 /**
- * What the planner reads after the question: which paper each "[cited paper N]" is, and when their
- * topics belong in the search. A question about the papers themselves ("compare [cited paper 1] and
+ * What the planner reads after the question: which paper each "[cited paper N]" is (title, first author,
+ * year and abstract), and when their topics belong in the search. A question about the papers
+ * themselves ("compare [cited paper 1] and
  * [cited paper 2]", "find work like [cited paper 1]") has no topic of its own (11-08: the planner gave
  * no concepts and the search returned papers on education inequality); a question with its own topic
  * keeps to it.
@@ -52,7 +53,11 @@ export function citedPapersForPlanner(cited: CitedPaper[]): string {
     ]
       .filter((part) => part != null)
       .join(", ");
-    return `[cited paper ${index + 1}] = "${paper.title}"${byline.length > 0 ? ` (${byline})` : ""}`;
+    const abstract = paper.abstract?.trim() ?? "";
+    const head = `[cited paper ${index + 1}] = "${paper.title}"${byline.length > 0 ? ` (${byline})` : ""}`;
+    // A title alone can say little ("Time to deliver", a trial acronym); the abstract names the design,
+    // model and population, which a question like "find work like it" turns on.
+    return abstract.length > 0 ? `${head}\nAbstract: ${abstract}` : head;
   });
   return [
     "Papers the question cites (each is retrieved and kept on its own, whatever the search finds):",

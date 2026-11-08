@@ -182,6 +182,7 @@ export const citedPaperSchema = paperMentionSchema.extend(
     journal: true,
     doi: true,
     fullTextAvailable: true,
+    abstract: true,
   }).shape,
 );
 export type CitedPaper = z.infer<typeof citedPaperSchema>;

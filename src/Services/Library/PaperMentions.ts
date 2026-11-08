@@ -1,6 +1,6 @@
 import { BadRequestError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
-import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
+import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { CitedPaper, PaperMention } from "@/Types/Library";
 
 /**
@@ -10,7 +10,7 @@ import type { CitedPaper, PaperMention } from "@/Types/Library";
  */
 export function resolvePaperMentions(mentions: PaperMention[], missing: "refuse" | "skip"): CitedPaper[] {
   const unique = [...new Map(mentions.map((mention) => [mention.paperId, mention])).values()];
-  const papers = batchGetPaperSummaries(unique.map((mention) => mention.paperId));
+  const papers = batchGetPaperMetadata(unique.map((mention) => mention.paperId));
   const absent = unique.filter((mention) => !papers.has(mention.paperId)).map((mention) => mention.paperId);
   if (absent.length > 0) {
     if (missing === "refuse") throw new BadRequestError(`Cited papers not found: ${absent.join(", ")}`);
@@ -28,6 +28,7 @@ export function resolvePaperMentions(mentions: PaperMention[], missing: "refuse"
         journal: paper.journal,
         doi: paper.doi,
         fullTextAvailable: paper.fullTextAvailable,
+        abstract: paper.abstract,
       },
     ];
   });
