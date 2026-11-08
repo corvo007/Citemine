@@ -83,6 +83,7 @@
 ### 待你决定
 
 - 是否开源（完全开源 / 部分开源：获取层只在服务端 / 闭源），**要在获取层迁移开始前定**，完全开源不需要迁移；DR 放服务端还是本地。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8、§6
+- 是否把本地 OCR 后处理（`src/Providers/OCR` 约 3,500 行 TS）搬进 docext 原生模块闭源：只在部分开源 / 闭源路线下有意义，且等提取启发式收敛再搬；只搬页级处理，编排留 TS。见同文档 §4.9
 - 入库门槛方案 C + 摘要入库方案 B（连同 Zotero 无 PDF 条目仅元数据入库）（`docs/plans/2026-10-22-post-july-review-followups.md`）
 - 复制粘贴矩阵：要你把复制的内容在 Word / WPS / 飞书 / Notion / Obsidian / 微信里各粘一次（`docs/plans/2026-10-26-answer-copy-and-export.md`）
 - ChatGPT 订阅登录评估（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`，待评估，未排期）

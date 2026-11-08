@@ -1,7 +1,7 @@
 # 客户端只取件、服务端掌握获取知识：架构设计
 
 > 日期：2026-10-26
-> 状态：方向已定，待实施；DR 放在哪一端与法律边界两项未决（§6）；**是否开源未定（用户 10-26），有三条路线：完全开源时不需要本设计，部分开源与闭源都需要；异同见 §4.8**
+> 状态：方向已定，待实施；DR 放在哪一端与法律边界两项未决（§6）；**是否开源未定（用户 10-26），有三条路线：完全开源时不需要本设计，部分开源与闭源都需要；异同见 §4.8；PDF 提取层是否搬进原生模块闭源待定，§4.9**
 > 研究类型：Validatory（验证用户提出的架构）
 > 前提文档：`docs/research/2026-04-10-commercial-model-revision.md`（代码开源、服务分层）、`docs/research/2026-04-24-code-protection-and-distribution-strategy.md`（本地优先 + 卖 API；AI 已攻破常规混淆）、`docs/plans/2026-03-29-cloud-first-strategy-pivot.md`（已搁置）
 
@@ -186,6 +186,7 @@ flowchart LR
 | 公开仓库的历史 | 需要一份不含 `docs/` 的新历史 | 需要一份不含获取层与 `docs/` 的新历史 | 不公开 |
 | 浏览器连接器 | AGPL 开源 | AGPL 开源 | 派生自 Zotero，分发就得按 AGPL 给出源码，或不含 Zotero 代码重写 |
 | 防抄袭 | 不防：获取层任何人可复制（用户此前的顾虑在这条路线下接受） | 获取层不出服务器 | 获取层不出服务器 |
+| PDF 提取层（docext）的保护 | 不做：后处理留在 TS，闭源 docext 没有收益 | 把 TS 后处理搬进原生模块闭源（§4.9） | 同部分开源（§4.9） |
 | 客户端守则的可信度（§4.4） | 可审查 | 可审查 | 只能靠声明 |
 | 不连服务端时能用什么 | 全部功能 | 开放获取来源与本地功能，否则开源版是空壳 | 可以要求连服务端 |
 | 付费点 | 便利：托管模型、预配置、维护更新（04-10 的 Supabase 模式）；高级抓取 | 托管抓取 / 清洗服务、期刊数据、（视 §6）托管模型或服务端 DR | 同部分开源，另可对客户端收费 |
@@ -195,6 +196,36 @@ flowchart LR
 公开的两条路线发布时还要改 `package.json`：去掉 `private`、改名、加 `bin`。
 
 **顺序上的含义：** 完全开源路线不需要把获取层迁到服务端，所以开源决定要在 B、C 阶段（协议与获取层迁移）开始之前做出，否则迁移可能白做。部分开源与闭源两条路线共用 A–D，二者之间的选择可以晚于迁移。
+
+### 4.9 PDF 提取层的保护：把后处理搬进 docext 原生模块（11-08 用户提议，待决定）
+
+用户 11-08 问：能不能把整条本地 OCR 处理线（PostProcessor → ParaSplit → TextAssembler → ContentRegion[]）搬进 C++ 模块，让 docext 闭源，从而与开源部分彻底分离。核对代码后的结论：**可行、边界干净，但要排在开源决定之后，且只搬页级处理。**
+
+**现状（11-08 测量）：**
+
+| 层 | 位置 | 行数 | 09-01 以来提交 |
+|---|---|---|---|
+| 原生 C++（MuPDF 渲染与文字、ORT 版面、NCNN 表格、字形修复、裁图） | `packages/docext/native/src` | 约 2,400（不含 stb） | 14 |
+| docext 的 TS（字形表、编码表、加载器） | `packages/docext/src` | 约 1,600 | 12 |
+| 后处理 TS（PostProcessor、ParaSplit、TextAssembler、TableStructure、TableBandRepair、TableContinuation、ReadingOrder、PdfNativeText、PdfTextGeometry、PdfFigureRegions、LocalExtractor 编排） | `src/Providers/OCR` | 约 3,500 | 28 |
+
+- **边界已经干净。** 这 3,500 行只被 `LocalExtractor.ts` 引用；MinerU / GLM / Paddle 走 `MarkdownToRegions` + `OcrMetadataAnnotator`，不碰它们。搬走不牵连其他 provider。
+- **值钱的是 TS 那部分。** 模型（PP-DocLayoutV3、TATR）公开，C++ 目前基本是对 MuPDF / ORT / NCNN 的胶水；出版社版式判断、表格重建、段落切分、字形映射才是 `CLAUDE.md` 所说的"PDF 提取质量壁垒"。今天把 docext 闭源保护到的很少；只有把后处理搬进去，闭源才有意义。
+- **这是"必须在用户机器上跑"那一格唯一有效的保护手段。** §3 的划线原则把 PDF 提取放客户端；04-24 已确认 JS 混淆被 AI 攻破，编译成原生二进制是剩下的唯一办法。
+
+**该不该做，取决于路线：** 完全开源下搬了没有收益，只换来更慢的迭代，净亏；部分开源 / 闭源下这是让提取质量成为壁垒的唯一方法，值得做。所以与获取层迁移一样，**排在开源决定之后**。
+
+**第二个时机条件：后处理收敛。** 它的提交数是 C++ 的两倍，「全文提取质量」在 `CLAUDE.md` 里是持续项，`docs/reports/2026-10-23-fulltext-path-audit.md` 末节还挂着问题。搬进 C++ 后每次调版式启发式都要过 cmake-js 与四平台 CI，Windows / Intel Mac 还卡在 ORT 1.22。等启发式收敛到按出版社修小补丁的节奏再搬。
+
+**如果做，怎么做：**
+
+1. **只搬页级处理，不搬文档级编排。** 原生 API 形如 `extractPageRegions(pdf, page, options) → ContentRegion[]`。`LocalExtractor.ts` 的缓存哈希、数据目录、worker 线程、页间取消（第一原则 #8）、进度与 `ExtractionIssue` 上报不是机密，留在 TS。
+2. **字形表一起进二进制。** 它现在是 docext 的 TS，闭源后在 `dist/index.js` 里仍是明文数据。
+3. **用现有 TS 当规格做黄金对照。** 后端没有单元测试，直接重写 3,500 行启发式必然回归：先用当前 TS 在一批 PDF 上固化 `ContentRegion[]` JSON，C++ 版逐页 diff 到一致再切换（教训 #62 先复现再改、#71 换后端逐框比对）。
+4. **两个新依赖决策。** TS 里有 13 处 `\p{...}` Unicode 属性正则，`std::regex` 不支持，要引 ICU 或 PCRE2，或改手写字符分类；`TableStructure` 有 19 处日志与 issue 上报，要加一条 C++ → JS 的结构化日志通道。
+5. **许可证。** `packages/docext/package.json` 现为 AGPL-3.0，平台二进制包已发到 npm：已发布版本收不回；后续版本可改闭源许可（唯一版权人），要确认无外部贡献者，并把 package.json 与仓库内许可证声明一起改。
+
+**规模：** 约 3,500 行 TS 对应 4,500–5,000 行 C++，加对照测试，以周计。0 用户阶段机会成本不小，顺序是：先定开源 → 看启发式是否收敛 → 再动手。
 
 ## 5. 实施路线
 
@@ -210,6 +241,7 @@ flowchart LR
 
 1. **DR 放在哪一端。** 用户最初设想 DR 的 LLM 调用走远程服务器（付费点明确）；agent 的顾虑是这样一来用户订阅取得的段落会经过运营方，且服务端提供生成式 AI 可能要备案。另一种是 DR 留在本地、自带 key 或用托管模型 API。
 2. **服务端替用户清洗其订阅内容的法律边界。** 已核实：运营方保存用户附件有先例（Zotero Storage）；一个用户系统性下载会让整个学校被切断（HKUST），所以限速是硬要求。未核实：主要出版商机构订阅协议是否允许授权用户把内容交给第三方服务处理。实施 C 阶段前需逐家查条款。
+3. **是否把 OCR 后处理搬进 docext 原生模块闭源。** 只在部分开源 / 闭源路线下有意义，且等后处理启发式收敛；分析与做法见 §4.9。
 
 ## 7. 来源
 
