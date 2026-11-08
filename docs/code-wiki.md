@@ -197,7 +197,7 @@ Orchestrator.deepResearchExecute
 
 ## 7. 其他组件
 
-- **`packages/docext/`**：`native/src/` 是 C++（`addon.cpp` 入口、`pdf_page` / `layout` / `tatr` / `glyph_*` 字形修复），`src/` 是 TS 加载器与类型，`scripts/setup-deps.mjs` 拉取 MuPDF / ORT / NCNN。CI 在 `.github/workflows/docext-*.yml` 预编译四个平台
+- **`packages/docext/`**：`native/src/` 是 C++（`addon.cpp` 入口、`pdf_page` / `layout` / `tatr` / `glyph_*` 字形修复），`src/` 是 TS 加载器与类型，`scripts/setup-deps.mjs` 拉取 MuPDF / ORT / NCNN。CI 在 `.github/workflows/docext-*.yml` 预编译四个平台（darwin-x64 在 arm64 跑机上交叉编译）；发版打 `docext-v<版本>` 标签，流程与 11-08 踩过的跑机 / CDN / 制品配额坑见 `docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §8
 - **`extensions/citemine-connector/`**：Manifest V3 扩展，在用户浏览器里打开出版商页面取全文（`background.js`、`publisherSession.js`、`articleParser.mjs` / `htmlParser.js`）。后端对端在 `Routes/BrowserConnector.ts` + `Services/BrowserConnector/`
 - **`scripts/`**：`build.mjs`（esbuild → `dist/citemine.js`）、`build-sea.mjs` / `package.mjs`（SEA 单文件与分发包）；`test-*.ts` 是真实环境 E2E（DR、全文、检索管线、领域库）；`resume-dr.ts`、`reextract-works.ts`、`name-queries.ts` 是运维脚本
 

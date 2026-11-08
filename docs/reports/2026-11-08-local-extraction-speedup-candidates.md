@@ -161,4 +161,21 @@ Codex 拿到的是同一份背景与同样的文件清单，独立跑（只读�
 - **内嵌图先过滤再导出**（§5.5）：要把 `extractImages` 拆成两个原生调用，上限不到 5 ms/页。
 - `DetectLayout` 提交时的 6.5 MB 像素拷贝：≤ 1 ms，换成持 Buffer 引用要管生命周期，不值。
 
-跨平台：SIMPLEOMP 在 macOS / Linux 源码构建里打开，Windows 用预编译包不变；两把锁与预热三平台通用；`ModelCacheDirectory` 只在 CoreML ML Program 分支传入，DML / CPU 会话不受影响；PNG 设置是 stb 全局变量，三平台同样。四平台二进制要经 `docext-publish` 工作流重新发布为 0.4.2，之前本机以 `packages/docext/native/build` 的本地构建运行（loader 优先它）。
+跨平台：SIMPLEOMP 在 macOS / Linux 源码构建里打开，Windows 用预编译包不变；两把锁与预热三平台通用；`ModelCacheDirectory` 只在 CoreML ML Program 分支传入，DML / CPU 会话不受影响；PNG 设置是 stb 全局变量，三平台同样。四平台二进制经 `docext-publish` 工作流发布为 0.4.2（§8），发布前本机以 `packages/docext/native/build` 的本地构建运行（loader 优先它）。
+
+## 8. 发布 0.4.2（11-08）
+
+发布方式：打 `docext-v<版本>` 标签推送即触发 `.github/workflows/docext-publish.yml`；四个平台 job 各构建、冒烟、`npm publish` 自己的 `@citemine/docext-<platform>-<arch>`，全部成功后再发主包 `@citemine/docext`。npm 侧是 trusted publishing（OIDC），仓库不存 NPM_TOKEN。已发布的版本会被跳过，所以同一标签可以 `gh run rerun --failed` 或重打。darwin-x64 不用 Intel 跑机：在 arm64 的 macOS 跑机上 `arch -x86_64 cmake-js build --arch x64` 交叉编译，冒烟只能验 API 与加载、不能跑模型；四个 job 的排队时间都是 2–3 s，没有排队问题。
+
+这次跑了四遍才过，三个互不相干的原因，都已改进工作流（`docext-publish.yml` / `docext-build.yml` / `package.yml`）：
+
+| 次 | 失败 | 修法 |
+| --- | --- | --- |
+| 1 | `macos-14` 跑机 2026-11-02 退役，Mac job 调度不出来（"configuration not supported"）；同时 Linux job 下载 NCNN 源码遇 GitHub release CDN 504 | 三个工作流改 `macos-15`，job 级 `MACOSX_DEPLOYMENT_TARGET=14.0`，二进制仍是 `minos 14.0`，和 0.4.1 一样能在 macOS 14 上加载 |
+| 2 | Linux job 下载 ORT 包又 504；`fail-fast` 顺带取消了另外三个健康的构建 | `setup-deps.mjs` 的 `download()` 用 `curl -f --retry 30 --retry-delay 20 --retry-max-time 600 --retry-all-errors`（最多等 10 分钟）；矩阵 `fail-fast: false` |
+| 3 | 四个平台包都已发到 npm，随后「Upload build artifact」全部失败：仓库 Actions 制品存储配额满（62 个 30 天保留的 docext 构建，3.1 GB）；主包因此没发 | 上传步骤 `continue-on-error: true`，制品保留改 7 天（build 工作流同） |
+| 4 | 成功（run 42472059504，dd1b7b2d） | — |
+
+发布后核实（教训 #79）：从 npm 拉下 `@citemine/docext-darwin-arm64@0.4.2`，`otool` 看 `get_omp_num_threads` 跳转到 `_omp_get_num_threads`（SIMPLEOMP 真的链进去了），`LC_BUILD_VERSION minos 14.0`，二进制含 `compiled_model.mlmodelc` 字符串（缓存逻辑在），API v4。根目录 `package.json` / `yarn.lock` 升到 0.4.2（3f08481a）。
+
+挂着：那 62 个旧制品没删（都是已发到 npm 或已被取代的构建产物），配额按 GitHub 说法 6–12 小时后重算，要清用 `gh api repos/{owner}/{repo}/actions/artifacts` 逐个删。
