@@ -1,10 +1,10 @@
-import { Check, ChevronRight, Copy, ExternalLink, FileText, Loader2, Search, Square, SquareCheck } from "lucide-react";
+import { Check, ChevronRight, Copy, ExternalLink, FileText, Loader2, Square, SquareCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/Lib/I18n/Message";
 import { EvidenceTagBadge, ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
 import { writePlainText } from "@/Features/Export/Clipboard";
 import { useCopy } from "@/Features/Export/CopyButton";
-import { Badge, EmptyState, Kbd, cn } from "@/Components/Ui";
+import { Badge, EmptyState, cn } from "@/Components/Ui";
 import { authorYearLine, paperChipLabel, previewText } from "@/Lib/PaperLabel";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 import type { FindSegment } from "@/Features/Find/Context";
@@ -319,37 +319,8 @@ export function EvidenceSkeleton() {
   );
 }
 
-const SAMPLE_QUESTION_KEYS = ["search.sampleBtk", "search.sampleProtac", "search.sampleMrna", "search.sampleGlp1"];
-
-export function IdleState({ setQuestion }: { setQuestion: (question: string) => void }) {
-  const { t } = useTranslation();
-  return (
-    <div className="mt-12 flex flex-col items-center text-center sm:mt-20">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
-        <Search size={22} strokeWidth={1.8} />
-      </div>
-      <h1 className="font-serif text-2xl font-semibold tracking-tight text-ink">{t("search.idleTitle")}</h1>
-      <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted">{t("search.idleSubtitle")}</p>
-      <div className="mt-6 flex max-w-2xl flex-wrap justify-center gap-2">
-        {SAMPLE_QUESTION_KEYS.map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setQuestion(t(key))}
-            className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink-2 transition-colors hover:border-line-strong hover:bg-surface-2 hover:text-ink"
-          >
-            {t(key)}
-          </button>
-        ))}
-      </div>
-      <p className="mt-8 flex items-center gap-1.5 text-[11px] text-faint">
-        <Kbd>⌘</Kbd>
-        <Kbd>K</Kbd>
-        {t("search.shortcutHint")}
-      </p>
-    </div>
-  );
-}
+/** Sample questions on the blank quick-search page. */
+export const SAMPLE_QUESTION_KEYS = ["search.sampleBtk", "search.sampleProtac", "search.sampleMrna", "search.sampleGlp1"];
 
 export function EvidenceEmpty() {
   const { t } = useTranslation();

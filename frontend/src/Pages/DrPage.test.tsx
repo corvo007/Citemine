@@ -171,7 +171,7 @@ describe("DR route replay", () => {
       expect(useDrStore.getState().timeline).toHaveLength(0);
     });
     expect(screen.queryByText("stale DR event should disappear")).not.toBeInTheDocument();
-    expect(screen.getByText("多 Agent 文献综述，带 checkpoint 和可追踪事件流")).toBeInTheDocument();
+    expect(screen.getByText("多 Agent 精读全文、核对试验与监管数据，写成可逐句核查的叙事综述")).toBeInTheDocument();
   });
 
   it("renders a frozen ClinicalTrials.gov reference card with its live link", async () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { FlaskConical, Loader2, RefreshCw } from "lucide-react";
+import { FlaskConical, Loader2, RefreshCw, Search } from "lucide-react";
 import { ApiError, api } from "@/Lib/Api/Client";
 import { reconnectQuery, regenerateQuery, streamQuery } from "@/Lib/Sse/Stream";
 import { useRunRecovery } from "@/Lib/Sse/useRunRecovery";
@@ -20,7 +20,8 @@ import { runRefusalSection } from "@/Lib/RunRefusal";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/Features/Export/Document";
 import { stripLeadingTitle } from "@/Lib/Outline";
 import { useCitedDrawer } from "@/Components/ReferenceInspector";
-import { IdleState, modeLabelKey, type QuickSearchMode } from "./Search/Components";
+import { SAMPLE_QUESTION_KEYS, modeLabelKey, type QuickSearchMode } from "./Search/Components";
+import { IdleState } from "@/Components/IdleState";
 import { RunEndNotice, RunStatusPanel, formatElapsed } from "./Search/RunStatus";
 import { SearchRunHeader } from "./Search/RunHeader";
 import { buildSearchExport } from "./Search/Export";
@@ -574,7 +575,16 @@ export function SearchPage() {
                   listOnly={listThread}
                 />
               ) : !hasRun ? (
-                isPreflightRefused ? null : <IdleState setQuestion={setQuestion} />
+                isPreflightRefused ? null : (
+                  <IdleState
+                    icon={Search}
+                    title={t("search.idleTitle")}
+                    subtitle={t("search.idleSubtitle")}
+                    samples={SAMPLE_QUESTION_KEYS.map((key) => t(key))}
+                    setQuestion={setQuestion}
+                    shortcutHint={t("search.shortcutHint")}
+                  />
+                )
               ) : connectionError != null && refusalSection != null ? (
                 // Refused before it started: settings it needs are missing, which only Settings can fix.
                 <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>

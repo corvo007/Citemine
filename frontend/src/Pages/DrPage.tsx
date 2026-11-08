@@ -5,11 +5,12 @@ import { FlaskConical, Play, RefreshCw, Sparkles } from "lucide-react";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import { SettingsLink } from "@/Components/SettingsLink";
 import { RunHeader } from "@/Components/RunHeader";
-import { Button, EmptyState, Kbd, StatTile, cn } from "@/Components/Ui";
+import { Button, Kbd, StatTile, cn } from "@/Components/Ui";
 import { ApiError, api } from "@/Lib/Api/Client";
 import { runRefusalSection } from "@/Lib/RunRefusal";
 import { isImeKey } from "@/Lib/Platform";
 import { MentionChips, MentionPanel } from "@/Features/Mentions/MentionPanel";
+import { IdleState } from "@/Components/IdleState";
 import { usePaperMentions } from "@/Features/Mentions/usePaperMentions";
 import { reconnectQuery, streamQuery } from "@/Lib/Sse/Stream";
 import { useRunRecovery } from "@/Lib/Sse/useRunRecovery";
@@ -360,8 +361,9 @@ export function DrPage() {
 
   return (
     <div className="flex h-full min-w-0 flex-col bg-surface">
-      <div className={cn("border-b border-line px-4 sm:px-6", hasRun ? "flex min-h-12 items-center py-2" : "py-4")}>
-        <div className="mx-auto w-full max-w-4xl">
+      {/* A new question's box sits in the page, as quick search's does; a run's header is a bar. */}
+      <div className={cn("px-4 sm:px-6", hasRun ? "flex min-h-12 items-center border-b border-line py-2" : "pt-5 sm:pt-6")}>
+        <div className={cn("mx-auto w-full", hasRun ? "max-w-4xl" : "max-w-3xl")}>
           {!hasRun ? (
             <>
               <div
@@ -395,7 +397,7 @@ export function DrPage() {
                     <span className="truncate">{t("dr.composerHint")}</span>
                   </span>
                   <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <span className="hidden items-center gap-1 text-[11px] text-faint md:flex">
+                    <span className="hidden items-center gap-1 text-[11px] text-faint 2xl:flex">
                       <Kbd>⏎</Kbd> {t("common.start")}
                     </span>
                     <Button variant="primary" icon={Play} onClick={startResearch} disabled={question.trim().length === 0}>
@@ -574,13 +576,24 @@ export function DrPage() {
           />
         </>
       ) : (
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <EmptyState icon={FlaskConical} title={t("dr.emptyTitle")} description={t("dr.emptyDesc")} />
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+          {!isPreflightRefused && (
+            <IdleState
+              icon={FlaskConical}
+              title={t("dr.idleTitle")}
+              subtitle={t("dr.idleSubtitle")}
+              samples={DR_SAMPLE_KEYS.map((key) => t(key))}
+              setQuestion={setQuestion}
+            />
+          )}
         </div>
       )}
     </div>
   );
 }
+
+/** Sample topics on the blank Deep Research page. */
+const DR_SAMPLE_KEYS = ["dr.sampleBnct", "dr.sampleSemaglutide", "dr.sampleProtac", "dr.sampleMash"];
 
 function readHandedQuestion(state: unknown): string | null {
   const record = asRecord(state);
