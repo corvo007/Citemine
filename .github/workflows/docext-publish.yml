@@ -23,7 +23,9 @@ permissions:
 jobs:
   build:
     strategy:
-      fail-fast: true
+      # A platform that fails (a flaky download) must not cancel the others: their packages publish,
+      # and `gh run rerun --failed` finishes the rest before the main package publishes.
+      fail-fast: false
       matrix:
         include:
           - os: windows-latest

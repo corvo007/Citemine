@@ -54,7 +54,9 @@ function run(cmd, opts = {}) {
 function download(url, dest) {
   console.log(`  curl ${url.split("/").pop()}...`);
   // -f: an HTTP error page (a 504 from the GitHub release CDN) must not be saved as the archive.
-  run(`curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "${url}" -o "${dest}"`);
+  // GitHub's release CDN returns 504 for single assets for minutes at a time (two publish runs on
+  // 2026-11-08 died on it); ride it out for up to ten minutes rather than fail the whole matrix.
+  run(`curl -fsSL --retry 30 --retry-delay 20 --retry-max-time 600 --retry-all-errors "${url}" -o "${dest}"`);
 }
 
 function extractZip(src, dest) {
