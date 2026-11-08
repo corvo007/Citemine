@@ -230,7 +230,7 @@ flowchart LR
 **性能收益（11-08 用户补充：少几次数据往返、甩掉 V8）：** 成立但极小，不改变上面的判断。11-08 给本地提取接了常驻的分阶段 trace（`ocr:*` span，`scripts/time-local-extraction.ts` 驱动），6 篇 156 页热态实测见 `docs/reports/2026-11-08-local-extraction-stage-timings.md`：
 
 - 每页 258 ms 里版面检测 180 ms（70%）、TATR 61 ms（24%）、原生裁图 7 ms、`extractPage`（渲染 + 文字 + 封送）7 ms；**TS 侧全部工作 2.8 ms/页，1.1%**。
-- 跨边界往返每页 1 次 `extractPage` + 1 次 `detectLayout` + 每表 1 次 TATR + 每图 1 次裁图；RGB 缓冲只传指针。每字符一个 JS 对象的封送对字符数回归斜率为零（R² 0.01），**测不出来**。原打算的"chars 改 typed array"因此不做：上限不到 0.5%，代价是原生 API 升版与四平台二进制重发。
+- 跨边界往返每页 1 次 `extractPage` + 1 次 `detectLayout` + 每表 1 次 TATR + 每图 1 次裁图；RGB 缓冲只传指针。每字符一个 JS 对象的封送对字符数回归斜率为零（R² 0.01），**测不出来**。原打算的"chars 改 typed array"因此不做（用户 11-08 看过数字后确认放弃）：上限不到 0.5%，代价是原生 API 升版与四平台二进制重发。
 - "甩掉 V8"不准确：守护进程仍是 Node，worker 线程仍是一个 V8 isolate 托管 addon；能甩掉的那 1.1% 就是上面的 TS 工作，甩不掉的是模型加载（本次冷启动 15.9 s）与推理本身。
 - 搬进 C++ 的性能收益因此定量为 ≤ 1.1%，这件事只能按保护知识产权判断。提速的两处是版面检测后端（CoreML 180 对 DML 39 ms/页）与 TATR 每次 280 ms。
 
