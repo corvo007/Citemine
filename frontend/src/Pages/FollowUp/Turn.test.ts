@@ -14,6 +14,7 @@ it("keeps an abstract citation, its locator and evidence level through completio
   let live = reduceFollowUpTurn(pendingTurn("local", "Q", null), { type: "evidence", data: abstract });
   live = reduceFollowUpTurn(live, { type: "answer", data: { text } });
   const stored: FollowUp = { id: "fu-abstract", queryId: "q", seq: 1, question: "Q", quote: null,
+      mentions: [],
     answer: text, evidence: [abstract], status: "done", error: null, createdAt: null, isRunning: false };
   const replayed = turnFromFollowUp(stored);
   expect(live.evidence).toEqual(replayed.evidence);
@@ -96,6 +97,7 @@ describe("a follow-up turn that cites a database record", () => {
       seq: 1,
       question: "What did the trial enroll?",
       quote: null,
+      mentions: [],
       answer,
       evidence: [trialRecord(5), followUpPassage(6)],
       status: "done",
@@ -151,6 +153,7 @@ describe("a follow-up cancelled while its answer streams", () => {
       seq: 1,
       question: "What did the trial enroll?",
       quote: null,
+      mentions: [],
       answer: partial,
       evidence: [trialRecord(5)],
       status: "cancelled",

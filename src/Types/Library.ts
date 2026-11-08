@@ -159,6 +159,33 @@ export type PaperMetadata = z.infer<typeof paperMetadataSchema>;
 export const paperSummarySchema = paperMetadataSchema.omit({ abstract: true });
 export type PaperSummary = z.infer<typeof paperSummarySchema>;
 
+/** Most papers one question may cite with @. */
+export const MAX_PAPER_MENTIONS = 10;
+
+/**
+ * A paper the user cited in a question by typing @ and picking it: its id and `label`, the text after
+ * the @ in the question ("Packer 2021"), so the question's wording can point at it.
+ */
+export const paperMentionSchema = z.object({
+  paperId: z.string().min(1),
+  label: z.string().trim().min(1).max(120),
+});
+export const paperMentionsSchema = z.array(paperMentionSchema).max(MAX_PAPER_MENTIONS);
+export type PaperMention = z.infer<typeof paperMentionSchema>;
+
+/** A cited paper with the facts a prompt names it by. */
+export const citedPaperSchema = paperMentionSchema.extend(
+  paperMetadataSchema.pick({
+    title: true,
+    authors: true,
+    year: true,
+    journal: true,
+    doi: true,
+    fullTextAvailable: true,
+  }).shape,
+);
+export type CitedPaper = z.infer<typeof citedPaperSchema>;
+
 /** Largest page GET /api/papers serves. */
 export const PAPER_LIST_MAX_LIMIT = 200;
 

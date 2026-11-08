@@ -21,6 +21,7 @@ import {
 } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { executeFollowUp } from "@/Services/Query/FollowUp/FollowUpExecutor";
 import { preflightFollowUp } from "@/Services/Preflight";
+import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { followUpBodySchema, type FollowUp } from "@/Types/FollowUp";
 
 /** Follow-up questions on a finished run. Mounted under /api/queries beside the query routes. */
@@ -95,7 +96,7 @@ followUpsRoute.post(
     description: "后台任务，返回 SSE 观察流；断开不取消，可用 GET /:id/followups/:followUpId/stream 重连。",
     responses: {
       200: { description: "SSE event stream", content: { "text/event-stream": {} } },
-      400: { description: "运行仍在进行，或没有可追问的回答或证据" },
+      400: { description: "运行仍在进行，没有可追问的回答或证据，或 @ 引用的论文不存在" },
       404: { description: "查询不存在" },
       409: { description: "这次运行已有一个追问在进行" },
     },
@@ -105,7 +106,8 @@ followUpsRoute.post(
     const queryId = c.req.param("id");
     const body = c.req.valid("json");
     assertCanAnswer(queryId);
-    return answerTurn(c, insertFollowUp(queryId, body.question, body.quote ?? null));
+    resolvePaperMentions(body.mentions, "refuse");
+    return answerTurn(c, insertFollowUp(queryId, body.question, body.quote ?? null, body.mentions));
   },
 );
 

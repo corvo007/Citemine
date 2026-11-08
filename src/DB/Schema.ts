@@ -161,6 +161,8 @@ export const queries = sqliteTable(
       .default("library"),
     /** A quick search that returned its evidence without generating an answer. */
     listOnly: integer("list_only", { mode: "boolean" }).notNull().default(false),
+    /** JSON PaperMention[]: papers the question cites with @ (a rerun cites them again). */
+    mentions: text("mentions").notNull().default("[]"),
     /** List-only: JSON EvidenceConcepts, the planner's retrieval concepts the passages are checked against. */
     concepts: text("concepts"),
     /** List-only: JSON question aspects the passages' rationales name. */
@@ -384,6 +386,7 @@ export const followUps = sqliteTable(
     seq: integer("seq").notNull(),
     question: text("question").notNull(),
     quote: text("quote"),
+    mentions: text("mentions").notNull().default("[]"), // JSON PaperMention[] — papers the question cites with @
     answer: text("answer").notNull().default(""),
     evidence: text("evidence").notNull().default("[]"), // JSON FollowUpEvidence[] — cited passages and records this turn found
     status: text("status").notNull().default("running"), // running | done | error | cancelled

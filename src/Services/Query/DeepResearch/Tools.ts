@@ -864,13 +864,16 @@ async function executeSearchLibrary(
   // A policy spreads the page across papers. It applies only to open searches; a call that names
   // paperIds wants those papers' chunks.
   const policy = params.paperIds == null ? (ctx.searchLibraryPolicy ?? DEFAULT_SEARCH_LIBRARY_POLICY) : undefined;
+  // Named papers are searched wherever they are stored, as read_paper reads them: a paper the user
+  // cited with @ may sit outside the run's libraries. The scope limits open searches.
+  const scope: LibraryScope = params.paperIds == null ? searchedLibraries(ctx) : "all";
   const cacheKey = JSON.stringify([
     configIdentity,
     params.query.trim(),
     params.paperIds === undefined ? null : [...params.paperIds].sort(),
     params.topK ?? null,
     policy ?? null,
-    scopeKey(searchedLibraries(ctx)),
+    scopeKey(scope),
     hasFilters ? mergedFilters : null,
   ]);
   const cached = ctx.searchLibraryCache.get(cacheKey);
@@ -892,7 +895,7 @@ async function executeSearchLibrary(
   // Fused order, no rerank: replaying DR queries, the reranker pushed primary sources below
   // review paraphrases (docs/research/2026-10-21-post-july-commit-review.md §1.4).
   const candidates = await localRetrieval(plan, {
-    scope: searchedLibraries(ctx),
+    scope,
     signal: ctx.signal,
     paperIds: params.paperIds,
     topK: policy == null ? topK : topK * POLICY_RECALL_MULTIPLIER,

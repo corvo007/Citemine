@@ -12,6 +12,7 @@ import {
 } from "@/Types/Library";
 import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
 import { searchFoldedText, journalQualityKey, journalGroupKey } from "@/Lib/MetadataText";
+import { paperMatchScore, searchTerms } from "@/Lib/PaperMatch";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 import { storedPdfExists } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
@@ -497,14 +498,15 @@ export function listLibraryPapersPage(
     .from(works)
     .where(libraryFilter(libraryId))
     .all();
-  const needle = searchFoldedText(opts.q?.trim() ?? "");
-  if (needle.length > 0) {
+  // Every word of the query must appear (in any order): "greene sglt2" finds Greene's SGLT2 paper.
+  const terms = searchTerms(opts.q);
+  if (terms.length > 0) {
     rows = rows.filter((w) => {
       const journal = normalizeMetadataString(w.journal) ?? "";
       const haystack = searchFoldedText(
-        [w.title ?? UNTITLED_TITLE, journal, w.doi ?? "", ...parseAuthors(w)].join(" "),
+        [w.title ?? UNTITLED_TITLE, journal, w.doi ?? "", String(w.year ?? ""), ...parseAuthors(w)].join(" "),
       );
-      return haystack.includes(needle);
+      return terms.every((term) => haystack.includes(term));
     });
   }
   if (opts.fullText != null) {
@@ -515,6 +517,8 @@ export function listLibraryPapersPage(
   const direction = (opts.sortDir ?? "desc") === "asc" ? 1 : -1;
   const jqMap = sortBy === "impactFactor" ? journalQualityByName(rows.map((w) => w.journal)) : null;
   const sortValue = (w: PaperRow & { addedAt: string | null }): string | number | null => {
+    if (sortBy === "relevance")
+      return paperMatchScore(terms, { authors: parseAuthors(w), year: w.year, title: w.title ?? UNTITLED_TITLE });
     if (sortBy === "addedAt") return w.addedAt;
     if (sortBy === "title") return w.title ?? null;
     if (sortBy === "year") return w.year ?? null;

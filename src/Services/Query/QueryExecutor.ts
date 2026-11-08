@@ -31,7 +31,9 @@ import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib
 import { localConceptGroups } from "@/Lib/LexicalConcepts";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
-import { fuseCandidates, bestViewPerObject } from "@/Services/Query/CandidateFusion";
+import { fuseCandidates, bestViewPerObject, keepCitedPapers } from "@/Services/Query/CandidateFusion";
+import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
+import { questionNamingCitedPapers, questionWithoutCitations } from "@/Lib/PaperMentions";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import {
   loadDocMetadata,
@@ -54,7 +56,7 @@ import { prewarmOcr } from "@/Services/Ingestion/OCR";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
-import type { LibraryScope } from "@/Types/Library";
+import type { LibraryScope, PaperMention } from "@/Types/Library";
 import { queryFiltersSchema } from "@/Types/Query";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PipelineContext } from "@/Lib/Pipeline/PipelineContext";
@@ -80,6 +82,8 @@ export async function executeQuery(
   fresh?: boolean,
   /** Libraries searched locally; defaults to [libraryId]. Online papers are always ingested into libraryId. */
   scope?: LibraryScope,
+  /** Papers the question cites with @: their passages always reach the candidate band. */
+  mentions: PaperMention[] = [],
 ): Promise<void> {
   const scopeIds = scope ?? (libraryId != null ? [libraryId] : null);
   if (scopeIds == null) throw new BadRequestError("A search names the libraries it reads");
@@ -104,6 +108,10 @@ export async function executeQuery(
     try {
       // Snapshot settings once — entire pipeline sees the same config
       const settings = getSettings();
+      const citedPapers = resolvePaperMentions(mentions, "skip");
+      const citedIds = new Set(citedPapers.map((paper) => paper.paperId));
+      // Planned and ranked with each @label as "[cited paper]", judged with each paper's title; the answer reads the labels.
+      const searchQuestion = questionWithoutCitations(question, citedPapers);
 
       // FTS-only degradation during reindex (instead of hard 503 block)
       const ftsOnly = isReindexRequired();
@@ -135,7 +143,13 @@ export async function executeQuery(
 
       // Why each passage of the candidate band bears on the question: shown on every run, and in
       // answer mode its verdicts choose what the answer reads. The aspects arrive beside retrieval.
-      const rationale = startRunRationale({ queryId, question, config: settings.llm.summarizer, write, signal });
+      const rationale = startRunRationale({
+        queryId,
+        question: questionNamingCitedPapers(question, citedPapers),
+        config: settings.llm.summarizer,
+        write,
+        signal,
+      });
 
       // ① Planning + Early Retrieval (overlapped)
       // Start FTS+ANN with original question immediately while LLM generates rewrites
@@ -157,7 +171,7 @@ export async function executeQuery(
       if (searchMode !== "online") {
         if (!ftsOnly) {
           earlyAnnSpan = ctx.tracer.startSpan("early_ann", { kind: "retriever", pid: PID.PIPELINE, tid: 2 });
-          earlyAnnPromise = annSearch([question], limit, scopeIds, signal, ctx.tracer).catch((err) => {
+          earlyAnnPromise = annSearch([searchQuestion], limit, scopeIds, signal, ctx.tracer).catch((err) => {
             if (signal != null && signal.aborted) return [] as CandidateEvidence[];
             if (err instanceof ConflictError) {
               earlyAnnFailure = err;
@@ -175,7 +189,7 @@ export async function executeQuery(
         {
           const efSpan = ctx.tracer.startSpan("early_fts", { kind: "retriever", pid: PID.PIPELINE, tid: 3 });
           try {
-            earlyFts = ftsSearch([question], limit, scopeIds);
+            earlyFts = ftsSearch([searchQuestion], limit, scopeIds);
             efSpan.setAttr("resultCount", earlyFts.length);
           } catch (err) {
             efSpan.setStatus("error");
@@ -192,7 +206,7 @@ export async function executeQuery(
       }
 
       const libraryLanguages = getLanguageDistribution(scopeIds);
-      const plan = await planQuery(question, settings.llm.planner, signal, libraryLanguages, (u) => {
+      const plan = await planQuery(searchQuestion, settings.llm.planner, signal, libraryLanguages, (u) => {
         planSpan.setAttr("model", settings.llm.planner.model);
         planSpan.setAttr("input_tokens", u.inputTokens);
         planSpan.setAttr("output_tokens", u.outputTokens);
@@ -235,7 +249,7 @@ export async function executeQuery(
         const concepts = localConceptGroups(plan);
         // The early route has no concept constraint, so identical text with concepts is a distinct query.
         const expandedFtsQueries =
-          concepts.length > 0 ? lexicalVariants : unseenQueryTexts(lexicalVariants, [question]);
+          concepts.length > 0 ? lexicalVariants : unseenQueryTexts(lexicalVariants, [searchQuestion]);
         const { ftsWeight, annWeight } = retrievalConfig;
         const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
         const weights: number[] = [ftsWeight, annWeight];
@@ -263,7 +277,10 @@ export async function executeQuery(
         }
 
         if (!ftsOnly) {
-          const expandedAnnQueries = unseenQueryTexts([...plan.rewrites, ...(plan.nativeRewrites ?? [])], [question]);
+          const expandedAnnQueries = unseenQueryTexts(
+            [...plan.rewrites, ...(plan.nativeRewrites ?? [])],
+            [searchQuestion],
+          );
           const exAnnSpan = ctx.tracer.startSpan("expanded_ann", {
             kind: "retriever",
             pid: PID.PIPELINE,
@@ -402,6 +419,22 @@ export async function executeQuery(
         localCandidates = expandedCandidates;
       }
 
+      // Cited papers are searched wherever they are stored and whatever the filters: the user named them.
+      if (citedPapers.length > 0) {
+        ctx.checkAbort();
+        const fromCited = await localRetrieval(plan, {
+          onDegradation: notifyDegradation,
+          scope: "all",
+          retrievalConfig: settings.retrieval,
+          signal,
+          ftsOnly,
+          allCandidates: true,
+          paperIds: [...citedIds],
+        });
+        const seen = new Set(localCandidates.map((c) => c.viewId));
+        localCandidates = [...localCandidates, ...fromCited.filter((c) => !seen.has(c.viewId))];
+      }
+
       // Abstract-only papers that clear the quality bar are evidence too, even with no full text found.
       const worthyFallbacks = metadataFallbacks.filter(isWorthyMetadataFallback);
       // The English text is for the API, CLI and MCP; the interface words a run with no evidence itself.
@@ -458,7 +491,7 @@ export async function executeQuery(
       ctx.startTimer("reranking");
       let reranked: CandidateEvidence[];
       try {
-        reranked = await rerank(question, rerankCandidates, signal, ctx.tracer);
+        reranked = await rerank(searchQuestion, rerankCandidates, signal, ctx.tracer);
       } catch (err) {
         // Reranker is optional — degrade to RRF-only ranking when unavailable
         if (err instanceof Error && err.name === "AbortError") throw err;
@@ -478,12 +511,12 @@ export async function executeQuery(
 
       // Apply the existing per-paper display cap to its highest reranker scores.
       // Provider-outage fallback retains the same cap with RRF ordering.
-      let topK = fuseCandidates(reranked).slice(0, settings.reranker.topN);
+      let topK = keepCitedPapers(fuseCandidates(reranked), citedIds, settings.reranker.topN);
 
       const minScore = retrievalConfig.minRerankScore;
       const beforeFilter = topK.length;
       const topKBeforeScoreFilter = topK;
-      topK = topK.filter((c) => c.rerankScore == null || c.rerankScore >= minScore);
+      topK = topK.filter((c) => citedIds.has(c.workId) || c.rerankScore == null || c.rerankScore >= minScore);
       if (beforeFilter > topK.length && ctx.funnel != null) {
         const survivedWorkIds = new Set(topK.map((c) => c.workId));
         const droppedWorkIds = new Set(
@@ -510,7 +543,7 @@ export async function executeQuery(
       progress.step = "evidence";
 
       // The candidate band is explained and chosen from; a list-only run also lists the rest for browsing.
-      const band = topK.slice(0, CANDIDATE_BAND);
+      const band = keepCitedPapers(topK, citedIds, CANDIDATE_BAND);
       const shown = listOnly === true ? topK : band;
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
@@ -602,7 +635,11 @@ export async function executeQuery(
           localPaperCount: getWorkCountForLibraries(scopeIds),
         };
         // The answer reads the band's direct passages (docs/plans/2026-11-07-second-stage-evidence-selection.md).
-        const selection = selectAnswerEvidence(band, (c) => verdicts.get(ctxId(c.objectId)) ?? "unknown");
+        const selection = selectAnswerEvidence(
+          band,
+          (c) => verdicts.get(ctxId(c.objectId)) ?? "unknown",
+          (c) => citedIds.has(c.workId),
+        );
         ctx.tracer.event("evidence_selection", {
           attrs: {
             band: band.length,
@@ -619,11 +656,13 @@ export async function executeQuery(
         }
         const { prompt: userPrompt, idMap } = buildUserPrompt(
           selection.selected,
-          plan,
+          // The answer reads the question as asked: its @labels name the cited papers listed with it.
+          { ...plan, originalQuestion: question },
           docMeta,
           worthyFallbacks,
           searchContext,
           loadExtractionIssues(selection.selected),
+          citedPapers,
         );
         const validCitationIds = new Set(idMap.values());
 

@@ -18,7 +18,7 @@ it("keeps the evidence mapping stable during answer chunks and updates it when e
   const { result } = renderHook(() => useFollowUps("query"));
   await waitFor(() => expect(api.listFollowUps).toHaveBeenCalledWith("query"));
   await act(async () => {
-    result.current.ask("Question", null);
+    result.current.ask("Question", null, []);
   });
   const handlers = vi.mocked(streamFollowUp).mock.calls[0]?.[2];
   if (handlers == null) throw new Error("Missing stream handler");

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -20,6 +20,8 @@ import { writePreferredLibraryId } from "@/Lib/Libraries";
 import { isImeKey } from "@/Lib/Platform";
 import type { LibrarySummary } from "@/Lib/Api/Types";
 import type { QuickSearchMode } from "./Components";
+import { MentionChips, MentionPanel } from "@/Features/Mentions/MentionPanel";
+import type { PaperMentionsState } from "@/Features/Mentions/usePaperMentions";
 
 const LIST_ONLY_KEY = "citemine.quickSearch.listOnly";
 
@@ -146,6 +148,7 @@ export function SearchComposer({
   needsIngestTarget,
   listOnly,
   onListOnlyChange,
+  mention,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   question: string;
@@ -163,8 +166,11 @@ export function SearchComposer({
   /** List the evidence without generating an answer. */
   listOnly: boolean;
   onListOnlyChange: (listOnly: boolean) => void;
+  /** @ mentions of the question box; the page sends the cited papers with the search. */
+  mention: PaperMentionsState;
 }) {
   const { t } = useTranslation();
+  const boxRef = useRef<HTMLDivElement>(null);
 
   // The composer grows with the question (up to ~6 lines) instead of scrolling inside one line.
   useLayoutEffect(() => {
@@ -196,15 +202,18 @@ export function SearchComposer({
   );
 
   return (
-    <div className="mx-auto w-full max-w-3xl rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
+    <div ref={boxRef} className="mx-auto w-full max-w-3xl rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
+      <MentionChips cited={mention.cited} onRemove={mention.remove} className="px-4 pt-3" />
       <div className="flex items-start gap-2.5 px-4 pt-3.5">
         <Search size={18} className="mt-0.5 shrink-0 text-faint" />
         <textarea
           ref={textareaRef}
           rows={1}
           value={question}
+          {...mention.inputProps}
           onChange={(event) => onQuestionChange(event.target.value)}
           onKeyDown={(event) => {
+            if (mention.handleKeyDown(event)) return;
             // Enter submits; Shift+Enter adds a line; never submit while an IME is composing.
             if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
               event.preventDefault();
@@ -266,6 +275,7 @@ export function SearchComposer({
           </Button>
         </div>
       </div>
+      <MentionPanel state={mention.panel} anchorRef={boxRef} />
     </div>
   );
 }

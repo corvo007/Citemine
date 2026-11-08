@@ -34,6 +34,7 @@ import { isAbortLike, readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
 import { isCitedRecord } from "@/Lib/References";
+import { usePaperMentions } from "@/Features/Mentions/usePaperMentions";
 
 type DrawerSetter = (drawer: { open: boolean; title: string; content: ReactNode }) => void;
 
@@ -72,6 +73,7 @@ export function SearchPage() {
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const startedAtRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const mention = usePaperMentions(textareaRef, question, setQuestion);
 
   const followUps = useFollowUps(routeQueryId ?? null);
   const [quote, setQuote] = useState<string | null>(null);
@@ -192,12 +194,13 @@ export function SearchPage() {
     reset();
     resetView();
     setQuestion("");
+    mention.reset();
     // A replay restored its own scope and mode; a new draft searches every library again.
     setScopeLibraryId(null);
     setListOnly(readListOnlyPreference());
     startedAtRef.current = null;
     setElapsedMs(null);
-  }, [reset, resetView, routeQueryId, stop]);
+  }, [mention.reset, reset, resetView, routeQueryId, stop]);
 
   useEffect(() => {
     if (routeQueryId == null || openStream.current?.queryId === routeQueryId) return;
@@ -289,6 +292,7 @@ export function SearchPage() {
       question: trimmed,
       searchMode,
       listOnly,
+      mentions: mention.mentions,
       fresh: false,
       libraryId: scopeLibraryId,
       ingestLibraryId: needsIngestTarget && ingestLibraryId != null ? ingestLibraryId : undefined,
@@ -302,6 +306,7 @@ export function SearchPage() {
     ingestLibraryId,
     isRunning,
     listOnly,
+    mention.mentions,
     needsIngestTarget,
     question,
     reset,
@@ -481,6 +486,7 @@ export function SearchPage() {
                 needsIngestTarget={needsIngestTarget}
                 listOnly={listOnly}
                 onListOnlyChange={setListOnly}
+                mention={mention}
               />
               {isPreflightRefused && (
                 <div className="mx-auto mt-4 w-full max-w-3xl">

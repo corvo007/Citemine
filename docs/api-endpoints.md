@@ -37,7 +37,7 @@ POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快�
 API 端点模式：
 
 ```
-POST /api/queries              → 创建查询 + 返回 SSE 观察流（listOnly 时不生成回答，改发 evidence_concepts / evidence_aspects / evidence_rationale，说明跳过或部分失败时发 evidence_rationale_notice）；设置不全时 400 且不创建运行，details.problems 逐项列出缺的设置（`Types/Preflight.ts`：角色没有模型、角色的服务缺地址或 key、服务未配置或连不上、某类来源全部关闭），前端据此逐条说明并链接到对应设置分区（regenerate / resume / 追问同样在开始前检查）
+POST /api/queries              → 创建查询 + 返回 SSE 观察流（`mentions: [{paperId, label}]` 是问题里 @ 引用的论文，最多 10 篇，存进运行、重新生成与 DR 续跑沿用，引用不存在的论文时 400；listOnly 时不生成回答，改发 evidence_concepts / evidence_aspects / evidence_rationale，说明跳过或部分失败时发 evidence_rationale_notice）；设置不全时 400 且不创建运行，details.problems 逐项列出缺的设置（`Types/Preflight.ts`：角色没有模型、角色的服务缺地址或 key、服务未配置或连不上、某类来源全部关闭），前端据此逐条说明并链接到对应设置分区（regenerate / resume / 追问同样在开始前检查）
 GET  /api/queries              → 回答历史一页，按创建时间和 ID 倒序：`?limit=`（1–200，默认 50）、`?libraryId=`；`?search=` 搜标题 / 问题 / 回答正文的字面子串，`?groupId=` 手动分组 ID 或 ungrouped；默认返回含 groupId 的轻量元数据。`?preview=true` 另带至多 240 字符的命中片段。翻页成对传 beforeId / beforeCreatedAt（时间 null 用空串），游标记录被删仍可继续；offset 保留，禁止非零 offset 与游标混用（11-03）
 GET  /api/queries/groups       → 手动回答分组列表
 POST /api/queries/groups       → {action: create, name} / {action: rename, id, name} / {action: delete, id}；删组保留回答和论文
@@ -49,7 +49,7 @@ POST /api/queries/:id/cancel   → 显式取消
 POST /api/queries/:id/resume   → 失败或已取消的 DR 从最近的检查点在后台继续（202，再用 `/:id/stream` 跟随）；不是 DR、仍在运行、已完成或没有检查点时在开始前 400（11-01）
 POST /api/queries/:id/regenerate → 快搜原地重跑（同一问题、模式与范围），清除原证据、回答与追问（SSE）
 GET  /api/queries/:id/followups                       → 这次运行的追问列表（按顺序）
-POST /api/queries/:id/followups                       → 追问 { question, quote? }：后台任务 + SSE 观察流（status / evidence / answer_delta / answer；evidence 为论文段落或领域记录快照）
+POST /api/queries/:id/followups                       → 追问 { question, quote?, mentions? }（mentions 同上；只列证据且有证据的运行也可追问）：后台任务 + SSE 观察流（status / evidence / answer_delta / answer；evidence 为论文段落或领域记录快照）
 GET  /api/queries/:id/followups/:followUpId/stream    → 重连运行中的追问，或回放已结束的追问
 POST /api/queries/:id/followups/:followUpId/cancel    → 取消追问
 POST /api/queries/:id/followups/:followUpId/regenerate → 同一问题与引用重跑这一轮，原地替换回答与证据（SSE）
@@ -91,7 +91,7 @@ GET  /api/libraries/:id/deletion   删库之前的影响：{papers, onlyHere（�
 - `POST /api/queries/search/online` `{ queries, maxResults = 15, sources?, filters? }`：候选带完整摘要（各检索源已去 JATS 等标记），`inCorpus: { paperId, fullText } | null` 标出已在 CiteMine 的论文（按入库去重的 DOI / 标题指纹规则）；`diagnostics` 是降级说明，截止时间内没返回的源各有一条。
 - `GET /api/papers/:id/references`、`GET /api/papers/:id/similar`：每条同样带 `inCorpus`。
 - `POST /api/papers/ingest` `{ candidateIds, libraryId }`：`ingested` 与 `alreadyExisted`（已在总库、已加入目标库、未重新下载）都是 `{ paperId, title, fullText }`；`abstractOnly` 是已加入但没有正文的 `{ paperId, title, doi, reason }`；`failed` 只含真正失败的。
-- `GET /api/papers?libraryId&limit&offset`：每页最多 200（`PAPER_LIST_MAX_LIMIT`），未知 `libraryId` 返回 404。MCP `list_papers` 必须给库、每页 50；CLI 取完整列表。
+- `GET /api/papers?libraryId&limit&offset`：每页最多 200（`PAPER_LIST_MAX_LIMIT`），未知 `libraryId` 返回 404。`q` 的每个词都要在题名、期刊、DOI、年份或作者里出现；`sortBy=relevance` 按第一作者姓、其他作者姓、年份、题名词首的匹配排序（@ 引用面板用）。MCP `list_papers` 必须给库、每页 50；CLI 取完整列表。
 - `POST /api/queries/search/library` 重排整个召回池，去掉低于 `retrieval.minRerankScore` 的段，按 `maxPerPaper`（默认 2，11-07）限量后取 `topK`（`docs/reports/2026-11-07-dr-mcp-search-library-replay.md`）。
 - `POST /api/papers/read`：每个 chunk 带 `section`（从段落前缀拆出的章节名，没有时为 null）。
 - `GET /api/papers/:id` 带 `libraryIds`；`POST /api/papers/remove` 返回论文剩下的库。MCP `remove_paper` 据此在移除论文的最后一个库之前拒绝，除非传 `deleteIfLast=true`（无库论文在下次启动连同 PDF 删除）。

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { collapseRepeatedPaste } from "@/Lib/InputNormalize";
 import { evidenceRationaleSchema } from "@/Types/EvidenceRationale";
+import { paperMentionsSchema } from "@/Types/Library";
 import {
   objectTypeSchema,
   viewTypeSchema,
@@ -86,6 +87,11 @@ export const queryBodySchema = z.object({
   /** List mode: return evidence only, skip LLM answer generation.
    *  Only applies to local/online/hybrid modes — ignored for deep_research. */
   listOnly: z.boolean().default(false),
+  /**
+   * Papers the question cites with @. A quick search always brings their passages into its candidates
+   * and still searches as usual; Deep Research reads them first.
+   */
+  mentions: paperMentionsSchema.default([]),
   /** Dev: skip dedup check, re-acquire even if work already exists (end-to-end benchmarking). */
   fresh: z.boolean().default(false),
 });

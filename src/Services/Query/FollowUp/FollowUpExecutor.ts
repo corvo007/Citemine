@@ -18,6 +18,7 @@ import { getSettings } from "@/Services/Settings";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { createLibrary } from "@/Services/Library/Management";
 import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
+import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { scoreByKeywords } from "@/Services/Online/OnlineFilter";
 import type { QueryPlan } from "@/Types/Query";
 import { attachQueryLibrary, getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
@@ -190,6 +191,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
       answer: numbering.toShortTags(other.answer),
     })),
     quote: turn.quote,
+    cited: resolvePaperMentions(turn.mentions, "skip"),
     question: turn.question,
   });
 

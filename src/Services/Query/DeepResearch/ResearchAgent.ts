@@ -5,6 +5,8 @@ import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildResearchAgentPrompt } from "./Prompts";
 import { TodoState } from "./TodoState";
+import type { CitedPaper } from "@/Types/Library";
+import { formatCitedPapers } from "@/Lib/PaperMentions";
 
 export async function runResearchAgent(
   task: ResearchTask,
@@ -14,6 +16,8 @@ export async function runResearchAgent(
   drConfig: DeepResearchConfig,
   domainSources: boolean,
   coordinatorContext?: string,
+  /** Papers the question cites with @; the round's researchers share this block. */
+  citedPapers: CitedPaper[] = [],
 ): Promise<ResearchStatus> {
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_start", { agentId: ctx.agentId, subQuestion: task.subQuestion });
@@ -28,10 +32,15 @@ export async function runResearchAgent(
   // landscape analysis (45K tokens in round 2), and the prefix cache only matches a common prefix.
   // With the task first, each agent paid for the whole block (docs/research/2026-10-24-dr-cache-round-8.md).
   const taskMsg = formatTask(task);
-  const userMessage =
+  const shared = [
     coordinatorContext != null && coordinatorContext.length > 100
-      ? `## Coordinator's Landscape Analysis\n${coordinatorContext}\n\n${taskMsg}`
-      : taskMsg;
+      ? `## Coordinator's Landscape Analysis\n${coordinatorContext}`
+      : null,
+    citedPapers.length > 0
+      ? `## Papers the user cited\nThe question cites these papers with @. Read the ones that bear on your sub-question with read_paper before searching further, and use what they report.\n${formatCitedPapers(citedPapers)}`
+      : null,
+  ].filter((part) => part != null);
+  const userMessage = [...shared, taskMsg].join("\n\n");
 
   const result = await runAgentLoop({
     systemPrompt: buildResearchAgentPrompt(drConfig.maxStepsPerAgent, domainSources),

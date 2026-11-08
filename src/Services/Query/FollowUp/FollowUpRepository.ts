@@ -5,6 +5,7 @@ import { followUps } from "@/DB/Schema";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { sseEvidenceEventSchema } from "@/Types/Query";
+import { paperMentionsSchema, type PaperMention } from "@/Types/Library";
 import {
   followUpEvidenceSchema,
   followUpStatusSchema,
@@ -27,12 +28,18 @@ function parseRow(row: typeof followUps.$inferSelect): FollowUpRow {
   return {
     ...row,
     evidence: storedEvidenceSchema.parse(JSON.parse(row.evidence)),
+    mentions: paperMentionsSchema.parse(JSON.parse(row.mentions)),
     status: followUpStatusSchema.parse(row.status),
   };
 }
 
 /** Insert the next turn of a run's thread as running. */
-export function insertFollowUp(queryId: string, question: string, quote: string | null): FollowUpRow {
+export function insertFollowUp(
+  queryId: string,
+  question: string,
+  quote: string | null,
+  mentions: PaperMention[],
+): FollowUpRow {
   const id = `fu-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   return db.transaction((tx) => {
     const last = tx
@@ -41,7 +48,9 @@ export function insertFollowUp(queryId: string, question: string, quote: string 
       .where(eq(followUps.queryId, queryId))
       .get();
     const seq = (last?.seq ?? 0) + 1;
-    tx.insert(followUps).values({ id, queryId, seq, question, quote }).run();
+    tx.insert(followUps)
+      .values({ id, queryId, seq, question, quote, mentions: JSON.stringify(mentions) })
+      .run();
     const row = tx.select().from(followUps).where(eq(followUps.id, id)).get();
     if (row == null) throw new Error(`Follow-up ${id} was not stored`);
     return parseRow(row);

@@ -9,6 +9,8 @@ import { Button, EmptyState, Kbd, StatTile, cn } from "@/Components/Ui";
 import { ApiError, api } from "@/Lib/Api/Client";
 import { runRefusalSection } from "@/Lib/RunRefusal";
 import { isImeKey } from "@/Lib/Platform";
+import { MentionChips, MentionPanel } from "@/Features/Mentions/MentionPanel";
+import { usePaperMentions } from "@/Features/Mentions/usePaperMentions";
 import { reconnectQuery, streamQuery } from "@/Lib/Sse/Stream";
 import { useRunRecovery } from "@/Lib/Sse/useRunRecovery";
 import { useRunStream } from "@/Lib/Sse/useRunStream";
@@ -68,6 +70,8 @@ export function DrPage() {
   const [stopping, setStopping] = useState(false);
   const timelineRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  const mention = usePaperMentions(textareaRef, question, setQuestion);
 
   // Research questions are often several sentences; the composer grows with them (up to ~6 lines).
   useLayoutEffect(() => {
@@ -201,7 +205,8 @@ export function DrPage() {
     reset();
     resetView();
     setQuestion(handedQuestion ?? "");
-  }, [handedQuestion, reset, resetView, routeQueryId, stop]);
+    mention.reset();
+  }, [handedQuestion, mention.reset, reset, resetView, routeQueryId, stop]);
 
   useEffect(() => {
     if (routeQueryId == null || openStream.current?.queryId === routeQueryId) return;
@@ -261,11 +266,17 @@ export function DrPage() {
     reset();
     resetView();
 
-    const body: QueryRequest = { question: trimmed, searchMode: "deep_research", listOnly: false, fresh: false };
+    const body: QueryRequest = {
+      question: trimmed,
+      searchMode: "deep_research",
+      listOnly: false,
+      mentions: mention.mentions,
+      fresh: false,
+    };
     follow("run", null, (controller) =>
       streamQuery(body, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
     );
-  }, [follow, handleStreamEvent, isRunning, question, reset, resetView, stop]);
+  }, [follow, handleStreamEvent, isRunning, mention.mentions, question, reset, resetView, stop]);
 
   // A stopped run is read back once the backend has it: why it ended and whether it can resume. A run
   // cancelled before its id arrived is cancelled once it does, even if the page has moved on.
@@ -353,15 +364,21 @@ export function DrPage() {
         <div className="mx-auto w-full max-w-4xl">
           {!hasRun ? (
             <>
-              <div className="rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
+              <div
+                ref={composerRef}
+                className="rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft"
+              >
+                <MentionChips cited={mention.cited} onRemove={mention.remove} className="px-4 pt-3" />
                 <div className="flex items-start gap-2.5 px-4 pt-3.5">
                   <FlaskConical size={18} className="mt-0.5 shrink-0 text-faint" />
                   <textarea
                     ref={textareaRef}
                     rows={1}
                     value={question}
+                    {...mention.inputProps}
                     onChange={(event) => setQuestion(event.target.value)}
                     onKeyDown={(event) => {
+                      if (mention.handleKeyDown(event)) return;
                       if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
                         event.preventDefault();
                         startResearch();
@@ -386,6 +403,7 @@ export function DrPage() {
                     </Button>
                   </div>
                 </div>
+                <MentionPanel state={mention.panel} anchorRef={composerRef} />
               </div>
               {isPreflightRefused && (
                 <div className="mt-4">

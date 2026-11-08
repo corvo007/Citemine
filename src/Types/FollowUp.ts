@@ -2,12 +2,15 @@ import { z } from "zod";
 import { collapseRepeatedPaste } from "@/Lib/InputNormalize";
 import { sseEvidenceEventSchema } from "@/Types/Query";
 import { domainReferenceSchema } from "@/Types/DomainReference";
+import { paperMentionsSchema } from "@/Types/Library";
 
 /** POST /api/queries/:id/followups — a follow-up question on a finished quick search or Deep Research run. */
 export const followUpBodySchema = z.object({
   question: z.string().trim().min(1).max(4000).transform(collapseRepeatedPaste),
   /** Text the user selected in the answer or report and attached to the question. */
   quote: z.string().trim().min(1).max(8000).optional(),
+  /** Papers the question cites with @; the turn reads them before it searches further. */
+  mentions: paperMentionsSchema.default([]),
 });
 export type FollowUpBody = z.infer<typeof followUpBodySchema>;
 
@@ -51,6 +54,7 @@ export const followUpSchema = z.object({
   seq: z.number().int().positive(),
   question: z.string(),
   quote: z.string().nullable(),
+  mentions: paperMentionsSchema,
   answer: z.string(),
   evidence: z.array(followUpEvidenceSchema),
   status: followUpStatusSchema,

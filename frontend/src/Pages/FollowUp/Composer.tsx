@@ -1,14 +1,17 @@
-import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowUp, CornerDownRight, Quote, Square, X } from "lucide-react";
 import { Button, cn } from "@/Components/Ui";
 import { isImeKey } from "@/Lib/Platform";
+import type { PaperMention } from "@/Lib/Api/Types";
+import { MentionChips, MentionPanel } from "@/Features/Mentions/MentionPanel";
+import { usePaperMentions } from "@/Features/Mentions/usePaperMentions";
 
 /** The backend accepts quotes up to this length; a longer selection is not offered. */
 const QUOTE_MAX_CHARS = 8000;
 
-/** The follow-up box under a finished answer or report, with the quoted selection above the text. */
+/** The follow-up box under a finished answer or report, with the quoted selection and cited papers above the text. */
 export function FollowUpComposer({
   textareaRef,
   quote,
@@ -21,13 +24,15 @@ export function FollowUpComposer({
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   quote: string | null;
   onClearQuote: () => void;
-  onAsk: (question: string, quote: string | null) => void;
+  onAsk: (question: string, quote: string | null, mentions: PaperMention[]) => void;
   running: boolean;
   onCancel: () => void;
   className?: string;
 }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
+  const boxRef = useRef<HTMLDivElement>(null);
+  const mention = usePaperMentions(textareaRef, draft, setDraft);
   // On a phone the box waits as a pill until tapped (user 11-02), and stays open while it holds a
   // draft, a quote or a running follow-up. A wider screen always shows the box.
   const [open, setOpen] = useState(false);
@@ -43,8 +48,9 @@ export function FollowUpComposer({
   const submit = () => {
     const question = draft.trim();
     if (question.length === 0 || running) return;
-    onAsk(question, quote);
+    onAsk(question, quote, mention.mentions);
     setDraft("");
+    mention.reset();
     onClearQuote();
   };
 
@@ -72,6 +78,7 @@ export function FollowUpComposer({
         </div>
       )}
       <div
+        ref={boxRef}
         // Open while focused, so clearing the text as one types does not fold the box away under the
         // finger; once focus leaves (a tap elsewhere), an empty box folds back to its pill.
         onFocus={() => setOpen(true)}
@@ -100,14 +107,17 @@ export function FollowUpComposer({
             </button>
           </div>
         )}
+        <MentionChips cited={mention.cited} onRemove={mention.remove} className="px-3 pt-2" />
         <div className="flex items-end gap-2 px-3 py-2">
           <CornerDownRight size={16} className="mb-2 shrink-0 text-faint" />
           <textarea
             ref={textareaRef}
             rows={1}
             value={draft}
+            {...mention.inputProps}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
+              if (mention.handleKeyDown(event)) return;
               if (event.key === "Enter" && !event.shiftKey && !isImeKey(event.nativeEvent)) {
                 event.preventDefault();
                 submit();
@@ -128,6 +138,7 @@ export function FollowUpComposer({
           )}
         </div>
       </div>
+      <MentionPanel state={mention.panel} anchorRef={boxRef} />
     </>
   );
 }

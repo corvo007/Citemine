@@ -16,11 +16,13 @@ export interface AnswerSelection {
 /**
  * What an answer reads from the candidate band: every passage judged direct, in rank order; when they
  * are fewer than the floor, partial ones, then unjudged, then unrelated ones fill it up in rank order.
- * Without any verdict the band is read whole, as before the judgement existed.
+ * Passages `required` names (those of papers the user cited) are read whatever their verdict, after
+ * the rest. Without any verdict the band is read whole, as before the judgement existed.
  */
 export function selectAnswerEvidence(
   band: readonly CandidateEvidence[],
   verdictOf: (candidate: CandidateEvidence) => EvidenceVerdict,
+  required: (candidate: CandidateEvidence) => boolean = () => false,
   floor: number = MIN_ANSWER_PASSAGES,
 ): AnswerSelection {
   const counts: Record<EvidenceVerdict, number> = { direct: 0, partial: 0, none: 0, unknown: 0 };
@@ -38,5 +40,7 @@ export function selectAnswerEvidence(
       selected.push(candidate);
     }
   }
+  const chosen = new Set(selected);
+  selected.push(...band.filter((candidate) => required(candidate) && !chosen.has(candidate)));
   return { selected, counts, fallback: false };
 }

@@ -81,7 +81,8 @@ papersRoute.get(
       sortByRaw === "title" ||
       sortByRaw === "year" ||
       sortByRaw === "citationCount" ||
-      sortByRaw === "impactFactor"
+      sortByRaw === "impactFactor" ||
+      sortByRaw === "relevance"
         ? sortByRaw
         : "addedAt";
     const sortDir = c.req.query("sortDir") === "asc" ? "asc" : "desc";

@@ -4,6 +4,8 @@ import type { ExtractionIssue } from "@/Types/Retrieval";
 import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
 import { formatAbstractEvidence } from "@/Lib/AbstractEvidence";
 import { isAbstractSection } from "@/Lib/ChunkFilter";
+import { formatCitedPapers } from "@/Lib/PaperMentions";
+import type { CitedPaper } from "@/Types/Library";
 
 /** Search context passed to prompt builder for empty-result guidance */
 export interface SearchContext {
@@ -145,9 +147,17 @@ export function buildUserPrompt(
   metadataFallbacks?: MetadataFallback[],
   searchContext?: SearchContext,
   extractionIssues?: Map<string, ExtractionIssue>,
+  /** Papers the question cites with @: part of what it asks about. */
+  cited: CitedPaper[] = [],
 ): UserPromptBuild {
+  const citedContext =
+    cited.length > 0
+      ? `Papers the user cited (written as @ in the question; their items are marked "Cited by the user"); say what each one's items show on the question, or that they do not address it:\n${formatCitedPapers(cited)}\n`
+      : "";
+  const citedLabel = new Map(cited.map((paper) => [paper.paperId, paper.label]));
   const queryContext =
     `Question: ${plan.originalQuestion}\n` +
+    citedContext +
     (plan.questionAnalysis == null
       ? ""
       : `Interpreted requirements (the original question takes precedence; preferences are optional and missing evidence remains unknown): ${JSON.stringify(plan.questionAnalysis)}\n`) +
@@ -190,11 +200,13 @@ export function buildUserPrompt(
             ? `Study context (abstract): ${abstract}\n`
             : "";
       const captionLine = e.caption !== null ? `Caption: ${e.caption}\n` : "";
+      const label = citedLabel.get(e.workId);
+      const citedLine = label != null ? `Cited by the user as @${label}\n` : "";
       const issue = extractionIssues?.get(e.objectId);
       const issueLine = issue != null ? `Extraction note: ${issue.detail}\n` : "";
       return (
         `<evidence id="${shortId}" type="${e.objectType}" relevance="${score}">\n` +
-        `${sourceLine}${abstractLine}${issueLine}${captionLine}${e.content}\n` +
+        `${sourceLine}${citedLine}${abstractLine}${issueLine}${captionLine}${e.content}\n` +
         `</evidence>`
       );
     })

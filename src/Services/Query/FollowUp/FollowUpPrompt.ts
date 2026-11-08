@@ -2,6 +2,8 @@ import type { RetrieveResult } from "@/Types/Library";
 import type { DrDomainEvidence } from "@/Types/DeepResearch";
 import type { DomainReference } from "@/Types/DomainReference";
 import type { EvidenceRationale } from "@/Types/EvidenceRationale";
+import type { CitedPaper } from "@/Types/Library";
+import { formatCitedPapers } from "@/Lib/PaperMentions";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { FollowUpPassage, FollowUpRecord } from "@/Types/FollowUp";
 import { splitContextPrefix } from "@/Lib/ContextPrefix";
@@ -37,6 +39,8 @@ export interface FollowUpPromptInput {
   records: FollowUpRecord[];
   earlierTurns: Array<{ question: string; quote: string | null; answer: string }>;
   quote: string | null;
+  /** Papers this question cites with @. */
+  cited: CitedPaper[];
   question: string;
 }
 
@@ -55,6 +59,7 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
 
 - Answer the follow-up itself, in the same language as the follow-up question. Be direct; add what the question asks rather than restating the result. Use a table or headings only when the question calls for them.
 - When the user quoted part of the result, the question is about that passage first.
+- When the question cites papers with @ (listed under "Papers the user cited"), read each of them first: read_paper with its paperId, or search_library with its paperIds for the passages the question needs. Then investigate further as the question requires.
 - Investigate sufficiently before answering. Check whether the evidence covers the question's key aspects, requested scope and recency. Use the evidence already shown, search_library for additional passages and read_paper for source context; follow important gaps with online literature or relevant database searches.
 - When the user asks whether reports exist, or asks for recent developments, check relevant online sources before drawing a conclusion about the literature. Sparse results call for alternative terms or sources. State the scope of the searches actually completed and distinguish a gap in those results from absence of published evidence.
 - A tool error leaves the intended investigation unfinished. Read the error, correct invalid parameters and retry, or use another relevant search route. Complete the necessary investigation before writing the answer; if access, service availability or the step budget still prevents it, state the unresolved gap and its effect on the conclusion.
@@ -106,6 +111,7 @@ export function buildFollowUpUserMessage(input: FollowUpPromptInput): string {
     parts.push(`# Earlier follow-ups\n\n${turns.join("\n\n")}`);
   }
   if (input.quote != null) parts.push(`# The user quoted this from the result\n\n${blockquote(input.quote)}`);
+  if (input.cited.length > 0) parts.push(`# Papers the user cited\n\n${formatCitedPapers(input.cited)}`);
   parts.push(`# Follow-up question\n\n${input.question}`);
   return parts.join("\n\n");
 }

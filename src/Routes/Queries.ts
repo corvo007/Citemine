@@ -16,6 +16,7 @@ import {
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
 import { queryBodySchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
+import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { queryHistoryRoute } from "@/Routes/QueryHistory";
 import { respondBodySchema } from "@/Types/DeepResearch";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
@@ -107,12 +108,30 @@ queriesRoute.post(
     const listOnly = body.searchMode !== "deep_research" && body.listOnly;
     // A run missing a model or a provider is refused here, before it exists in the history.
     preflightRun(body.searchMode, { listOnly });
-    insertQuery(queryId, body.question, body.searchMode, libraryId, scopeAll ? "all" : "library", listOnly);
+    resolvePaperMentions(body.mentions, "refuse");
+    insertQuery(
+      queryId,
+      body.question,
+      body.searchMode,
+      libraryId,
+      scopeAll ? "all" : "library",
+      listOnly,
+      body.mentions,
+    );
 
     const run = (write: SseWriter, signal: AbortSignal) =>
       runNamed(queryId, body.question, write, signal, async () => {
         if (body.searchMode === "deep_research") {
-          await deepResearchExecute(queryId, body.question, body.filters, write, signal);
+          await deepResearchExecute(
+            queryId,
+            body.question,
+            body.filters,
+            write,
+            signal,
+            undefined,
+            undefined,
+            body.mentions,
+          );
         } else {
           await executeQuery(
             queryId,
@@ -126,6 +145,7 @@ queriesRoute.post(
             listOnly,
             body.fresh,
             scope,
+            body.mentions,
           );
         }
       });
@@ -359,6 +379,7 @@ queriesRoute.post(
           query.listOnly,
           false,
           scope,
+          query.mentions,
         );
       return query.title == null ? runNamed(queryId, query.question, write, signal, run) : run();
     };

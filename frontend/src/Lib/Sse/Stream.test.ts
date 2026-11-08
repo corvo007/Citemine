@@ -49,7 +49,7 @@ describe("query history transport", () => {
       expect(options.openWhenHidden).toBe(true);
       options.onerror?.(new TypeError("network lost"));
     });
-    await expect(streamQuery({ question: "test", searchMode: "deep_research", listOnly: false, fresh: false }, {
+    await expect(streamQuery({ question: "test", searchMode: "deep_research", listOnly: false, mentions: [], fresh: false }, {
       onEvent: vi.fn(),
     })).rejects.toMatchObject({ status: 0 });
     expect(fetchSource).toHaveBeenCalledTimes(1);

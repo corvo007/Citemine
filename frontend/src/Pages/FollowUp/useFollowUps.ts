@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { api } from "@/Lib/Api/Client";
 import type { SseEnvelope } from "@/Lib/Sse/Events";
+import type { PaperMention } from "@/Lib/Api/Types";
 import { reconnectFollowUp, regenerateFollowUp, streamFollowUp } from "@/Lib/Sse/Stream";
 import type { CitedEvidence } from "@/Lib/References";
 import { isAbortLike, readError } from "@/Lib/Errors";
@@ -66,14 +67,14 @@ export function useFollowUps(queryId: string | null) {
   }, [queryId, update, watch]);
 
   const ask = useCallback(
-    (question: string, quote: string | null) => {
+    (question: string, quote: string | null, mentions: PaperMention[]) => {
       if (queryId == null) return;
       const key = `local-${Date.now()}`;
       setTurns((current) => [...current, pendingTurn(key, question, quote)]);
       watch(key, (signal) =>
         streamFollowUp(
           queryId,
-          { question, quote: quote ?? undefined },
+          { question, quote: quote ?? undefined, mentions },
           { signal, onEvent: (event) => update(key, event) },
         ),
       );

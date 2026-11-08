@@ -17,6 +17,7 @@ import { and, eq, desc, asc, getTableColumns, inArray, isNull, lt, or, sql } fro
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
+import { paperMentionsSchema, type PaperMention } from "@/Types/Library";
 import { lastStretchSeconds } from "@/Services/Query/DeepResearch/DrEventRepository";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
@@ -262,9 +263,19 @@ export function insertQuery(
   libraryId: string | null,
   libraryScope: "library" | "all",
   listOnly: boolean,
+  mentions: PaperMention[],
 ): void {
   db.insert(queries)
-    .values({ id: queryId, question, searchMode, libraryId, libraryScope, listOnly, status: "queued" })
+    .values({
+      id: queryId,
+      question,
+      searchMode,
+      libraryId,
+      libraryScope,
+      listOnly,
+      mentions: JSON.stringify(mentions),
+      status: "queued",
+    })
     .run();
 }
 
@@ -280,12 +291,13 @@ export function getQueryStatus(queryId: string) {
       libraryId: queries.libraryId,
       libraryScope: queries.libraryScope,
       listOnly: queries.listOnly,
+      mentions: queries.mentions,
       errorMessage: queries.errorMessage,
     })
     .from(queries)
     .where(eq(queries.id, queryId))
     .get();
-  return row ?? null;
+  return row != null ? { ...row, mentions: paperMentionsSchema.parse(JSON.parse(row.mentions)) } : null;
 }
 
 /** How many passages a run lists (its numbered evidence). */
@@ -499,6 +511,7 @@ export function getQueryWithContexts(queryId: string) {
     aspects: row.aspects !== null ? questionAspectsSchema.parse(JSON.parse(row.aspects)) : null,
     rationaleNotice:
       row.rationaleNotice !== null ? evidenceRationaleNoticeSchema.parse(JSON.parse(row.rationaleNotice)) : null,
+    mentions: paperMentionsSchema.parse(JSON.parse(row.mentions)),
     contexts: ctxRows.map((ctx) => {
       const work = ctx.workId != null ? workById.get(ctx.workId) : undefined;
       const paper = ctx.workId != null ? papers.get(ctx.workId) : undefined;

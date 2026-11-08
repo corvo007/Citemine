@@ -35,6 +35,7 @@ export type {
   PaperFullTextFilter,
   PaperListResponse,
   PaperMetadata,
+  PaperMention,
   PaperReadRequest,
   PaperReadResponse,
   PaperRelationResponse,

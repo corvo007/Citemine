@@ -29,7 +29,9 @@ import {
   getPaperMetadata,
   getWorkCountForLibraries,
 } from "@/Services/Library/PaperRepository";
-import type { RetrieveResult } from "@/Types/Library";
+import type { PaperMention, RetrieveResult } from "@/Types/Library";
+import { formatCitedPapers } from "@/Lib/PaperMentions";
+import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { runResearchAgent } from "./ResearchAgent";
 import { runEvaluator } from "./Evaluator";
@@ -425,6 +427,8 @@ export async function deepResearchExecute(
   },
   /** Continue a failed run after its last completed stage instead of starting over. */
   resumeFrom?: DrCheckpoint,
+  /** Papers the question cites with @: the coordinator plans around them, researchers read them first. */
+  mentions: PaperMention[] = [],
 ): Promise<void> {
   return runWithLogContext({ queryId, mode: "deep_research" }, async () => {
     const startedAt = Date.now();
@@ -432,6 +436,11 @@ export async function deepResearchExecute(
     const drLlm = overrides?.deepResearchLlm ?? settings.llm.deepResearch;
     const summarizer = overrides?.summarizer ?? settings.llm.summarizer;
     const drConfig = settings.deepResearch;
+    const citedPapers = resolvePaperMentions(mentions, "skip");
+    const plannedQuestion =
+      citedPapers.length > 0
+        ? `${question}\n\nPapers the user cited (written as @ in the question); research reads each one first:\n${formatCitedPapers(citedPapers)}`
+        : question;
 
     updateQueryStatus(queryId, "searching");
     preflightCheck(settings, "deep_research");
@@ -496,7 +505,7 @@ export async function deepResearchExecute(
       } else {
         // ② Coordinator: warm-up + decompose
         ({ tasks, coordinatorHandoff } = await runCoordinator(
-          question,
+          plannedQuestion,
           libraryId,
           drLlm.coordinator,
           write,
@@ -530,7 +539,7 @@ export async function deepResearchExecute(
           log.info({ module: "DR" }, `User modified decomposition: ${decompositionReview.freeText.slice(0, 200)}`);
           // Re-decompose with user feedback
           const userGuidedTasks = await redecompose(
-            question + `\n\nUser feedback on research plan: ${decompositionReview.freeText}`,
+            plannedQuestion + `\n\nUser feedback on research plan: ${decompositionReview.freeText}`,
             [],
             { sufficient: false, coverage: {}, gaps: [], conflicts: [], overallAssessment: "" },
             drLlm.coordinator,
@@ -648,6 +657,7 @@ export async function deepResearchExecute(
                     drConfig,
                     researchDomainSources,
                     coordinatorHandoff,
+                    citedPapers,
                   );
                   return recordRoundStatus(i, status);
                 } catch (err) {
@@ -830,7 +840,16 @@ export async function resumeDeepResearch(queryId: string, write: SseWriter, sign
   if (row == null) throw new BadRequestError("This run has no completed stage to resume from");
   const checkpoint = drCheckpointSchema.parse(JSON.parse(row.data));
   clearQueryError(queryId);
-  return deepResearchExecute(queryId, source.question, checkpoint.filters, write, signal, undefined, checkpoint);
+  return deepResearchExecute(
+    queryId,
+    source.question,
+    checkpoint.filters,
+    write,
+    signal,
+    undefined,
+    checkpoint,
+    source.mentions,
+  );
 }
 
 /**

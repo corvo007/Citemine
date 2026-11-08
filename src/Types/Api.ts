@@ -112,10 +112,11 @@ export interface RecentQuery {
   isRunning: boolean;
 }
 
-export type { PaperListResponse } from "@/Types/Library";
+export type { PaperListResponse, PaperMention } from "@/Types/Library";
 export type { CitationExportBody, CitationExportResponse } from "@/Types/Library";
 
-export type PaperSortBy = "addedAt" | "title" | "year" | "citationCount" | "impactFactor";
+/** `relevance` ranks by how well a paper answers `q` (author, year, title words); without `q` all tie. */
+export type PaperSortBy = "addedAt" | "title" | "year" | "citationCount" | "impactFactor" | "relevance";
 export type PaperSortDir = "asc" | "desc";
 export type PaperFullTextFilter = "all" | "true" | "false";
 
