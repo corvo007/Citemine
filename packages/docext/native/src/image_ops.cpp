@@ -87,6 +87,10 @@ Napi::Value CropAndSavePng(const Napi::CallbackInfo& info) {
     std::string filePath = string_arg(info, 7);
     std::vector<uint8_t> cropPixels;
     crop_rgb(input.buffer.Data(), input.width, input.height, crop.x, crop.y, crop.width, crop.height, cropPixels);
+    // stb's deflate is plain and, by default, tries all five PNG filters per row; the figure and
+    // table crops are lossless either way, so the cheaper settings only cost file size.
+    stbi_write_png_compression_level = 2;
+    stbi_write_force_png_filter = 1;
     write_image_atomic(filePath, [&](auto callback, void* context) {
         return stbi_write_png_to_func(callback, context, crop.width, crop.height, 3,
                                      cropPixels.data(), crop.width * 3);

@@ -20,7 +20,7 @@ export type {
 
 export function getApiVersion(): number;
 
-export function initLayout(modelPath: string, ortDllPath: string, useGpu?: boolean): void;
+export function initLayout(modelPath: string, ortDllPath: string, useGpu?: boolean, cacheDir?: string): void;
 export function initTatr(paramPath: string, binPath: string, useVulkan: boolean): void;
 
 /** Run PPV3 layout detection on raw RGB pixels. */

@@ -57,7 +57,7 @@ export async function init(options: InitOptions): Promise<void> {
       );
     }
 
-    const { modelDir, forceCpu = false } = options;
+    const { modelDir, forceCpu = false, cacheDir } = options;
     const useVulkan = !forceCpu && loaded.getGpuInfo().vulkanGpuCount > 0;
 
     // TATR before PPV3 — TATR triggers Vulkan instance creation in NCNN
@@ -68,7 +68,7 @@ export async function init(options: InitOptions): Promise<void> {
         useVulkan,
       );
 
-      loaded.initLayout(join(modelDir, "pp_doclayoutv3.onnx"), resolveOrtDllPath(), !forceCpu);
+      loaded.initLayout(join(modelDir, "pp_doclayoutv3.onnx"), resolveOrtDllPath(), !forceCpu, cacheDir);
       loaded.configureGlyphs({
         fingerprints: GLYPH_MAP.map((entry) => [
           entry.fingerprint,

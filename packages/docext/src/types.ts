@@ -138,11 +138,16 @@ export interface GlyphRules {
 export interface InitOptions {
   modelDir: string;
   forceCpu?: boolean;
+  /**
+   * Where the layout model's compiled form is kept between processes (CoreML; about 7 s of its
+   * load). Name it after the model file's content: the runtime reuses whatever is there.
+   */
+  cacheDir?: string;
 }
 
 export interface NativeAddon {
   getApiVersion(): number;
-  initLayout(modelPath: string, ortDllPath: string, useGpu?: boolean): void;
+  initLayout(modelPath: string, ortDllPath: string, useGpu?: boolean, cacheDir?: string): void;
   initTatr(paramPath: string, binPath: string, useVulkan: boolean): void;
   detectLayout(rgbBuffer: Buffer, width: number, height: number, threshold: number): Promise<NativeDetection[]>;
   detectTableFromPage(

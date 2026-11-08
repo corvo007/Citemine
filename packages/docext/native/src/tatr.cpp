@@ -22,7 +22,10 @@ static const int   TATR_NUM_CLASSES = 7;
 // Raw pointer — no static destructor; released by release_tatr().
 static ncnn::Net* g_tatr_net = nullptr;
 static bool g_gpu_instance_created = false;
+// g_tatr_mutex guards the net pointer and generation (held briefly, also on the JS thread);
+// g_tatr_run_mutex is held for a whole inference. Lock order: run, then state.
 static std::mutex g_tatr_mutex;
+static std::mutex g_tatr_run_mutex;
 static uint64_t g_tatr_generation = 0;
 
 Napi::Value InitTatr(const Napi::CallbackInfo& info) {
@@ -30,6 +33,7 @@ Napi::Value InitTatr(const Napi::CallbackInfo& info) {
     std::string paramPath = string_arg(info, 0);
     std::string binPath = string_arg(info, 1);
     bool useVulkan = bool_arg(info, 2, false);
+    std::lock_guard<std::mutex> run(g_tatr_run_mutex);
     std::lock_guard<std::mutex> lock(g_tatr_mutex);
     auto newNet = std::make_unique<ncnn::Net>();
 
@@ -79,9 +83,14 @@ public:
           cropW_(cropW), cropH_(cropH), offsetX_(offsetX), offsetY_(offsetY), generation_(generation) {}
 
     void Execute() override try {
-        std::lock_guard<std::mutex> lock(g_tatr_mutex);
-        if (!g_tatr_net || generation_ != g_tatr_generation)
-            throw std::runtime_error("TATR model not initialized, replaced or disposed");
+        std::lock_guard<std::mutex> run(g_tatr_run_mutex);
+        ncnn::Net* net = nullptr;
+        {
+            std::lock_guard<std::mutex> state(g_tatr_mutex);
+            if (!g_tatr_net || generation_ != g_tatr_generation)
+                throw std::runtime_error("TATR model not initialized, replaced or disposed");
+            net = g_tatr_net;
+        }
         const int MODEL_SIZE = 800;
 
         // NCNN SIMD-optimized resize + pixel conversion in one step
@@ -93,7 +102,7 @@ public:
         in.substract_mean_normalize(mean_vals, norm_vals);
 
         ncnn::Mat logits_mat, boxes_mat;
-        ncnn::Extractor ex = g_tatr_net->create_extractor();
+        ncnn::Extractor ex = net->create_extractor();
         if (ex.input("in0", in) != 0 || ex.extract("out0", logits_mat) != 0 ||
             ex.extract("out1", boxes_mat) != 0)
             throw std::runtime_error("TATR input or output extraction failed");
@@ -246,6 +255,7 @@ Napi::Value GetGpuInfo(const Napi::CallbackInfo& info) {
 }
 
 void release_tatr() {
+    std::lock_guard<std::mutex> run(g_tatr_run_mutex);
     std::lock_guard<std::mutex> lock(g_tatr_mutex);
     ++g_tatr_generation;
     delete g_tatr_net; g_tatr_net = nullptr;

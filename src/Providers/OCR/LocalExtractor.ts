@@ -52,7 +52,7 @@ import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConst
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
 import { resolveDataDir, resolveResource } from "@/Lib/Paths";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { log } from "@/Lib/Logger";
 
 // ── PPV3 Label Classification ─────────────────────────────────
@@ -404,7 +404,24 @@ export function resolveModelDir(): string {
  */
 export async function warmUpLocalExtraction(): Promise<void> {
   await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
-  await docext().init({ modelDir: resolveModelDir(), forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1" });
+  const modelDir = resolveModelDir();
+  await docext().init({
+    modelDir,
+    forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1",
+    cacheDir: compiledModelCacheDir(join(modelDir, "pp_doclayoutv3.onnx")),
+  });
+}
+
+/**
+ * The compiled layout model lives under the data directory, in a folder named after the model
+ * file's content, so a changed model file compiles afresh instead of loading a stale build.
+ * Reading the 130 MB file costs about 0.1 s once per process.
+ */
+function compiledModelCacheDir(modelPath: string): string {
+  const hash = createHash("sha256").update(readFileSync(modelPath)).digest("hex").slice(0, 16);
+  const dir = join(resolveDataDir(), "cache", "layout-model", hash);
+  mkdirSync(dir, { recursive: true });
+  return dir;
 }
 
 // ── Main Extraction ─────────────────────────────────────────
