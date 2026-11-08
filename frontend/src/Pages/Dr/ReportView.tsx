@@ -59,6 +59,7 @@ export function ReportView({
   followUpBusy,
   running = false,
   onViewTimeline,
+  floatingBoxBelow = false,
 }: {
   question: string;
   /** The run's generated name; without one the report is titled from the question. */
@@ -75,6 +76,8 @@ export function ReportView({
   followUpBusy: boolean;
   running?: boolean;
   onViewTimeline?: () => void;
+  /** The follow-up box floats over the bottom of the report: it ends with room to scroll past the box. */
+  floatingBoxBelow?: boolean;
 }) {
   const { t } = useTranslation();
   // Page find searches the report as rendered: nothing in it is virtualized or folded.
@@ -225,7 +228,7 @@ export function ReportView({
   return (
     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
       {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
-      <div className="mx-auto flex max-w-4xl gap-8 py-6 max-sm:pb-16">
+      <div className={cn("mx-auto flex max-w-4xl gap-8 pt-6", floatingBoxBelow ? "pb-28" : "pb-6 max-sm:pb-16")}>
         <div className={cn("min-w-0 flex-1", report.length > 0 && outline.length > 1 && "max-w-[76ch]")}>
           {report.length > 0 && (
             <header className="mb-5 flex items-start gap-3 border-b border-line pb-4">
@@ -344,7 +347,8 @@ export function ReportView({
       </div>
 
       {outline.length > 1 && (
-        <div className="fixed bottom-6 right-6 z-20 xl:hidden">
+        // Above the floating follow-up box (or its pill on a phone), which takes the bottom corner.
+        <div className={cn("fixed right-6 z-20 xl:hidden", floatingBoxBelow ? "bottom-24" : "bottom-6")}>
           {mobileTocOpen && (
             <>
               <div

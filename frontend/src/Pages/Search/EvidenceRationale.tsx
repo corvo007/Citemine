@@ -32,15 +32,22 @@ export function RationaleBlock({
   rationale,
   shared = [],
   findKey,
+  showQuote = true,
 }: {
   rationale: EvidenceRationale;
   /** The run's aspects nearly every relevant passage gives. */
   shared?: readonly string[];
   findKey?: string;
+  /**
+   * The checked span under the note. An answer run leaves it out: its citations already open the passage
+   * itself. The span still vets the note either way (a note whose span is not in the passage is dropped).
+   */
+  showQuote?: boolean;
 }) {
   const { t } = useTranslation();
   const explanation = rationale.explanation?.trim() ?? "";
-  if (explanation.length === 0 && rationale.quote == null) return null;
+  const quote = showQuote ? rationale.quote : null;
+  if (explanation.length === 0 && quote == null) return null;
   const tags = rationale.aspects.filter((aspect) => !shared.includes(aspect));
   const notGiven = rationale.relevance === "none" ? [] : shared.filter((aspect) => !rationale.aspects.includes(aspect));
   return (
@@ -62,7 +69,7 @@ export function RationaleBlock({
           ))}
         </div>
       )}
-      {rationale.quote != null && (
+      {quote != null && (
         <details
           open={explanation.length === 0 ? true : undefined}
           className="mt-1.5"
@@ -87,7 +94,7 @@ export function RationaleBlock({
                   </tr>
                 </thead>
                 <tbody>
-                  {rationale.quote.split("\n").map((row, rowIndex) => (
+                  {quote.split("\n").map((row, rowIndex) => (
                     <tr key={rowIndex}>
                       {tableCells(row).map((cell, index) => (
                         <td key={index} className="pr-3 tabular-nums">
@@ -100,7 +107,7 @@ export function RationaleBlock({
               </table>
             </div>
           ) : (
-            <p className="text-xs leading-relaxed text-ink">{rationale.quote}</p>
+            <p className="text-xs leading-relaxed text-ink">{quote}</p>
           )}
         </details>
       )}

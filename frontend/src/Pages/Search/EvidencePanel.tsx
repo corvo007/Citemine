@@ -49,6 +49,7 @@ export function EvidencePanel({
   rationaleNotice = null,
   pickPapers = null,
   floatingBoxBelow = false,
+  showQuotes = true,
 }: {
   /** Every passage and record on the page, sorted by rank. */
   evidence: CitedEvidence[];
@@ -78,6 +79,8 @@ export function EvidencePanel({
   pickPapers?: { list: string; name: string } | null;
   /** The follow-up box floats over the bottom of the list (a list-only run): the list ends with room for it. */
   floatingBoxBelow?: boolean;
+  /** Cards show the AI note's checked span; an answer run, whose citations open the passage, leaves it out. */
+  showQuotes?: boolean;
 }) {
   const { t } = useTranslation();
   const arriving = useArrivingIds(evidence);
@@ -315,6 +318,7 @@ export function EvidencePanel({
                     picking={picking}
                     checked={item.paperId != null && selection.ids.has(item.paperId)}
                     onToggle={selection.toggle}
+                    showQuote={showQuotes}
                   />
                 )}
               </div>
@@ -394,6 +398,7 @@ const EvidenceRow = memo(function EvidenceRow({
   picking,
   checked,
   onToggle,
+  showQuote,
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
@@ -405,6 +410,7 @@ const EvidenceRow = memo(function EvidenceRow({
   picking: boolean;
   checked: boolean;
   onToggle: (paperId: string) => void;
+  showQuote: boolean;
 }) {
   const paperId = item.paperId;
   return (
@@ -416,6 +422,7 @@ const EvidenceRow = memo(function EvidenceRow({
       sharedAspects={sharedAspects}
       rise={rise}
       pick={picking ? { checked, toggle: paperId != null ? () => onToggle(paperId) : null } : undefined}
+      showQuote={showQuote}
     />
   );
 });

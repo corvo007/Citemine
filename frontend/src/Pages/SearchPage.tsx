@@ -395,10 +395,10 @@ export function SearchPage() {
     !done || (answer.length > 0 && !noEvidence) || evidenceMain
       ? (error ?? (answer.length > 0 || evidenceMain ? connectionError : null))
       : null;
-  const followUpComposer = (floating: boolean) => (
+  // The follow-up box floats over the bottom of what it follows up (the answer or the evidence list).
+  const followUpComposer = (
     <FollowUpComposer
-      className={floating ? undefined : "mx-auto w-full max-w-3xl shrink-0"}
-      floating={floating}
+      floating
       textareaRef={followUpInputRef}
       quote={quote}
       onClearQuote={() => setQuote(null)}
@@ -414,6 +414,7 @@ export function SearchPage() {
     <EvidencePanel
       main={evidenceMain}
       floatingBoxBelow={evidenceMain && canFollowUp}
+      showQuotes={listOnly}
       concepts={concepts}
       aspects={aspects}
       rationaleNotice={rationaleNotice}
@@ -482,7 +483,7 @@ export function SearchPage() {
         )}
         <div
           data-testid="search-answer-column"
-          className="flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6 2xl:px-10"
+          className="relative flex min-h-0 w-full flex-1 flex-col px-4 py-5 sm:px-6 sm:py-6 2xl:px-10"
         >
           {!hasRun && (
             <>
@@ -535,13 +536,22 @@ export function SearchPage() {
               {evidencePanel}
               {canFollowUp && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 px-4">
-                  <div className="pointer-events-auto mx-auto w-full max-w-3xl">{followUpComposer(true)}</div>
+                  <div className="pointer-events-auto mx-auto w-full max-w-3xl">{followUpComposer}</div>
                 </div>
               )}
             </div>
           )}
           {/* The answer scrolls on its own so the evidence panel beside it stays put; a list-only run has none. */}
-          <article ref={articleRef} className={evidenceMain ? "hidden" : "min-h-0 flex-1 overflow-y-auto py-6 max-sm:pb-16"}>
+          <article
+            ref={articleRef}
+            className={
+              evidenceMain
+                ? "hidden"
+                : canFollowUp
+                  ? "min-h-0 flex-1 overflow-y-auto pb-28 pt-6"
+                  : "min-h-0 flex-1 overflow-y-auto py-6 max-sm:pb-16"
+            }
+          >
             <div className="mx-auto w-full max-w-3xl">
               {evidenceMain ? null : (answer.length > 0 || listThread) && !noEvidence ? (
                 <AnswerView
@@ -593,7 +603,11 @@ export function SearchPage() {
               )}
             </div>
           </article>
-          {canFollowUp && !evidenceMain && followUpComposer(false)}
+          {canFollowUp && !evidenceMain && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 px-4 sm:bottom-6 sm:px-6 2xl:px-10">
+              <div className="pointer-events-auto mx-auto w-full max-w-3xl">{followUpComposer}</div>
+            </div>
+          )}
         </div>
       </section>
       <QuoteSelectionButton

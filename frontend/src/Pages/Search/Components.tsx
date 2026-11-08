@@ -132,6 +132,7 @@ export function EvidenceCard({
   sharedAspects = [],
   rise = false,
   pick,
+  showQuote = true,
 }: {
   item: EvidenceEvent;
   highlighted: boolean;
@@ -147,6 +148,8 @@ export function EvidenceCard({
    * `toggle` is null for an online abstract whose paper was never ingested: there is no record to export.
    */
   pick?: { checked: boolean; toggle: (() => void) | null };
+  /** The AI note's checked span; an answer run leaves it out (see RationaleBlock). */
+  showQuote?: boolean;
 }) {
   const { t } = useTranslation();
   const chip = paperChipLabel(item.docAuthors, item.docYear, `#${item.rank}`);
@@ -243,7 +246,12 @@ export function EvidenceCard({
         <p className="mt-1 text-[11px] text-faint">{t("search.conceptsMissing", { concepts: missing.join(" · ") })}</p>
       )}
       {item.rationale != null && (
-        <RationaleBlock rationale={item.rationale} shared={sharedAspects} findKey={`${item.contextId}/rationale`} />
+        <RationaleBlock
+          rationale={item.rationale}
+          shared={sharedAspects}
+          findKey={`${item.contextId}/rationale`}
+          showQuote={showQuote}
+        />
       )}
       <div className="mt-2 flex items-center gap-3 text-[11px] text-faint">
         <button

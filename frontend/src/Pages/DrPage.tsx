@@ -527,7 +527,7 @@ export function DrPage() {
               />
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col">
+            <div className="relative flex min-h-0 flex-1 flex-col">
               <ReportView
                 question={question}
                 title={title}
@@ -540,11 +540,14 @@ export function DrPage() {
                 followUpBusy={followUps.running}
                 running={isRunning}
                 onViewTimeline={() => setTab("timeline")}
+                floatingBoxBelow={canFollowUp}
               />
               {canFollowUp && (
-                <div className="border-t border-line px-4 py-3 sm:px-6 max-sm:has-[[data-follow-up-pill]]:border-0 max-sm:has-[[data-follow-up-pill]]:py-0">
-                  <div className="mx-auto max-w-4xl">
+                // Floats over the bottom of the report, as on quick search.
+                <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 px-4 sm:bottom-6 sm:px-6">
+                  <div className="pointer-events-auto mx-auto max-w-4xl">
                     <FollowUpComposer
+                      floating
                       className="max-w-[76ch]"
                       textareaRef={followUpInputRef}
                       quote={quote}
