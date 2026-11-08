@@ -67,10 +67,13 @@ Generic AI answers mostly cite abstracts or web pages, so you still have to veri
 |        | |
 | :-----: | --- |
 | 🔍 **Full text** | Not just abstracts — paragraph-, table- and figure-level retrieval with citations down to the passage |
+| 🎯 **Passage judging** | The top 30 passages after reranking are judged one by one: study design and population tagged (e.g. systematic review, adults with septic shock), the part of the question each answers named with the sentence that shows it; the answer reads the passages judged directly relevant, topped up with partly relevant ones when fewer than 3 |
 | 🧪 **Cross-source** | Papers + 18 domain databases (ClinicalTrials.gov, FDA labels, FAERS, EMA, …) cross-checked in one report |
 | 🧠 **Deep Research** | Multi-agent pipeline — research → independent evaluation → writing → review — producing a verifiable narrative review with figures and tables |
-| 📋 **Evidence only** | Quick search can skip the answer and list the evidence, marking which part of the question each passage answers with the sentence that shows it, so you judge for yourself |
-| 💬 **Follow-ups & export** | Ask follow-up questions on any answer or report; copy, export to Word, export references as RIS / BibTeX or write them to Zotero |
+| 📋 **Evidence only** | Quick search can skip the answer and list the evidence, marking which part of the question each passage answers with the sentence that shows it, so you judge for yourself; then ask a follow-up right there |
+| 💬 **Follow-ups & export** | Ask follow-up questions on any answer, report or evidence list; a follow-up searches online and ingests new papers when it needs to, and can read trial and FDA records; copy, export to Word, export references as RIS / BibTeX or write them to Zotero |
+| 📌 **@ cite papers** | Type @ in the quick search, Deep Research or follow-up box and pick papers from your library by author, year or title words: quick search always includes their passages, Deep Research and follow-ups read them first and then search on |
+| 🗂️ **History & picking** | Search, group and delete your answer history (papers stay); tick papers on evidence cards or in a report's references to export their citations or add them to a library |
 | 📄 **Local PDF extraction** | Native pipeline with GPU acceleration: 2.7 s for an 11-page paper, table structure preserved |
 | 🔐 **Local-first** | SQLite + LanceDB on your machine; bring your own LLM / embedding / reranker keys; each paper is stored once and libraries are tags, so a paper can sit in several |
 | 🤖 **Agent-ready** | 22 MCP tools for Claude Code, Cursor and other agents |
@@ -149,8 +152,8 @@ Database records are cited as reproducibly as papers:
 | | ⚡ Quick Search | 🧠 Deep Research |
 | :-- | :-- | :-- |
 | Goal | **Find** the information | **Understand** a field |
-| Output | Evidence list + short cited answer (or the evidence only) | Multi-section narrative review that surfaces debates and adjudicates conflicts |
-| Time | ~10 s local / 1–2 min online | ~40 min – 2 h |
+| Output | Evidence list + short cited answer (or the evidence only, then follow-ups) | Multi-section narrative review that surfaces debates and adjudicates conflicts |
+| Time | about 15–35 s local / about 1 min online (faster for evidence only) | ~40 min – 2 h |
 | Best for | One number, one mechanism, one finding | Project scoping, journal club, entering a new field |
 
 > Deep Research doesn't write your review for you — it reads the literature for you. One hour, a month's worth of reading; you take the map and do what only you can: close-read the key papers, connect fields, form your own hypotheses.
@@ -184,6 +187,7 @@ export CITEMINE_API_KEY=sk-...
 > **Notes**
 >
 > - Swap in any OpenAI-compatible endpoint (DeepSeek, OpenRouter, local vLLM / Ollama …), Anthropic or Gemini
+> - Settings can test whether each model generates and list the models a provider offers; official OpenAI GPT-5 / o-series models use the native Responses API; thinking, temperature and max output left blank use the provider's defaults
 > - There is no default model: the planner, the answer and each Deep Research role get their own model (`CITEMINE_API_KEY` or the setup wizard fills them all), so cost is set per role; the summarizer is optional, and without it evidence-only search skips the relevance notes
 > - Deep Research relies on reliable function calling — use a capable model for agent roles
 > - Builds include the web interface: run `./citemine serve` and open `http://127.0.0.1:3000`. When packaging from source, run `yarn --cwd frontend build` first
@@ -244,9 +248,12 @@ citemine settings reset                     # factory reset (wipes credentials)
 ```
 Question → Planner (core entities + cross-lingual rewrites)
          → FTS (AND/OR + entity-only) ∥ ANN
-         → RRF fusion → quality filter / dedup → Reranker
-         → Evidence (SSE) → cited answer
+         → RRF fusion → quality filter / dedup → Reranker, at most two passages per paper, top 30 kept
+         → each passage judged (study design, population, which part of the question it answers)
+         → Evidence (SSE) → the answer reads the passages judged directly relevant (partly relevant ones fill it to 3)
 ```
+
+Online, candidate papers compete for ingestion slots by rerank position: the best-ranked are ingested first, and a paper that downloads sooner cannot jump the queue. Papers cited with @ are recalled from every library and always reach the top 30, and the answer always reads them.
 
 Deep Research: **Coordinator → Researchers → Evaluator → Writer → Reviewer**, sharing a run-scoped frozen snapshot of trial / FDA records so every role cites the same data. Reports are 4–12 evidence-dependent sections with Mermaid figures, comparison tables and typed references (`paper`, `clinical_trial`, `fda_label`, `fda_safety`), and can resume after interruption.
 
