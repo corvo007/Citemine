@@ -15,6 +15,9 @@
  *   6. Table regions → TATR (NCNN) → row/col grid → Markdown (~50ms Vulkan)
  *   7. Caption association + image extraction
  *   8. PostProcessor (ParaSplit + TextAssembler)
+ *
+ * Every stage is timed (Lib/Pipeline/StageTimings) and the timings return with the regions, for the
+ * run's trace on the main thread.
  */
 
 import type { BBox, ContentRegion, ExtractionIssue, TextLine } from "@/Types/Retrieval";
@@ -39,6 +42,12 @@ import { completeFigureRegions } from "./PdfFigureRegions";
 import { orderByLayout } from "./ReadingOrder";
 import { mergeContinuedTables } from "./TableContinuation";
 import { UnreadablePdfError } from "./Types";
+import {
+  createStageRecorder,
+  type StageRecorder,
+  type StageSpanTarget,
+  type StageTiming,
+} from "@/Lib/Pipeline/StageTimings";
 import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
@@ -89,7 +98,7 @@ function ppv3ToLayoutLabel(ppv3Label: string): string {
 // ── Main API ────────────────────────────────────────────────
 
 /** Runs on the local extraction thread; the OCR adapter and other callers reach it through LocalExtractorThread. */
-export type LocalDoclingConfig = LocalExtractionOptions & { signal?: AbortSignal };
+export type LocalDoclingConfig = LocalExtractionOptions & { signal?: AbortSignal; trace?: StageSpanTarget };
 
 // ── Y-sorted spatial index for text line matching ────────────
 
@@ -291,8 +300,11 @@ function buildMarkdownFromStructure(
   spanningCells: NativeBBox[],
   textIndex: TextLineIndex,
   layoutBox: BBox,
+  stages: StageRecorder,
 ): string {
-  const result = reconstructTable(rows, cols, headers, spanningCells, textIndex, PDF_RENDER_ZOOM, layoutBox);
+  const result = stages.time("ocr:table_build", () =>
+    reconstructTable(rows, cols, headers, spanningCells, textIndex, PDF_RENDER_ZOOM, layoutBox),
+  );
   if (result.attempts.length > 1) {
     log.info({ module: "LocalExtractor", attempts: result.attempts }, "Table assignment repaired and revalidated");
   }
@@ -364,13 +376,17 @@ export async function warmUpLocalExtraction(): Promise<void> {
 
 // ── Main Extraction ─────────────────────────────────────────
 
-export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoclingConfig): Promise<ContentRegion[]> {
+export async function extractWithLocalDocling(
+  pdfPath: string,
+  config?: LocalDoclingConfig,
+): Promise<{ regions: ContentRegion[]; timings: StageTiming[] }> {
   const threshold = config?.confidenceThreshold ?? 0.25;
   const enableTables = config?.enableTableRecognition ?? true;
   const skipImages = config?.skipImages ?? false;
   const signal = config?.signal;
+  const stages = createStageRecorder();
 
-  await warmUpLocalExtraction();
+  await stages.timeAsync("ocr:warm_up", warmUpLocalExtraction);
 
   const absPath = resolve(pdfPath).replace(/\\/g, "/");
 
@@ -385,17 +401,24 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   function getPage(p: number): NativePageData {
     let pg = pageCache.get(p);
     if (pg == null) {
-      pg = docext().extractPage(absPath, p, PDF_RENDER_ZOOM);
+      const endText = stages.begin("ocr:page_text");
+      const raw = docext().extractPage(absPath, p, PDF_RENDER_ZOOM);
+      endText({
+        page: p + 1,
+        lines: raw.textLines.length,
+        chars: raw.textLines.reduce((n, line) => n + line.chars.length, 0),
+      });
+      const endRepair = stages.begin("ocr:text_repair");
       const readable = <T extends { text: string }>(line: T) => line.text.trim().length > 0;
       pg = {
-        ...pg,
-        textLines: pg.textLines
+        ...raw,
+        textLines: raw.textLines
           .map(repairControlGlyphs)
           .map(composeSpacingAccents)
           .map(restoreDegreeSigns)
           .filter(readable)
           .map(preserveNumericScripts),
-        blocks: pg.blocks
+        blocks: raw.blocks
           .map((block) => ({
             ...block,
             lines: block.lines
@@ -407,6 +430,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           }))
           .filter((block) => block.lines.length > 0),
       };
+      endRepair({ page: p + 1 });
       pageCache.set(p, pg);
     }
     return pg;
@@ -418,6 +442,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   // Pages are measured in readable characters and damaged words: a layer of unmapped glyphs (all
   // U+FFFD) is no text layer either, so that PDF goes to the next OCR provider without being read
   // further. Damage spread over part of the document is judged once every page is read (after the loop).
+  const endPreflight = stages.begin("ocr:preflight");
   const samples = [...new Set([0, 1, 2, 3, 4].map((i) => Math.floor((i * (realPageCount - 1)) / 4)))];
   const perPageReadable: number[] = [];
   let sampledWords = 0,
@@ -449,6 +474,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     }
   }
   const medianBodySize = computeModeFontSize(allFontSizes);
+  endPreflight({ pages: realPageCount });
 
   const allRegions: ContentRegion[] = [];
   const pageDimensions = new Map<number, PageDimensions>();
@@ -469,6 +495,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
       err.name = "TimeoutError";
       throw err;
     }
+    const endPage = stages.begin("ocr:page");
     // ── Phase 1: Extract page (MuPDF C in addon — PNG + text in one call) ──
     const pageData = getPage(pageNum);
     if (pageNum > 0) pageCache.delete(pageNum - 1);
@@ -476,7 +503,9 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     remappedGlyphs += pageData.remappedGlyphs;
     if (pageData.suspectGlyphs.length > 0) suspectGlyphs.set(pageNum + 1, pageData.suspectGlyphs);
 
+    const endLayout = stages.begin("ocr:layout");
     const rawDetections = await docext().detectLayout(pageData.rgbBuffer, pageData.width, pageData.height, threshold);
+    endLayout({ page: pageNum + 1, detections: rawDetections.length });
     const detections = removeOverlappingDetections(rawDetections);
     pageDimensions.set(pageNum + 1, { width: pageData.pageWidth, height: pageData.pageHeight });
     const marginNumbers = findMarginLineNumbers(
@@ -649,14 +678,16 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
             structureIndex = new TextLineIndex(prep.textLines);
             structureBox = prep.tableBox;
             structureImage = prep;
-            const result = await docext().detectTableFromPage(
-              prep.rgbBuffer,
-              prep.width,
-              prep.height,
-              prep.tableBox.x1,
-              prep.tableBox.y1,
-              prep.tableBox.x2,
-              prep.tableBox.y2,
+            const result = await stages.timeAsync("ocr:tatr", () =>
+              docext().detectTableFromPage(
+                prep.rgbBuffer,
+                prep.width,
+                prep.height,
+                prep.tableBox.x1,
+                prep.tableBox.y1,
+                prep.tableBox.x2,
+                prep.tableBox.y2,
+              ),
             );
             tableMarkdown = buildMarkdownFromStructure(
               result.rows,
@@ -665,16 +696,19 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               result.spanningCells,
               structureIndex,
               structureBox,
+              stages,
             );
           } else {
-            const result = await docext().detectTableFromPage(
-              pageData.rgbBuffer,
-              pageData.width,
-              pageData.height,
-              tableBox.x1,
-              tableBox.y1,
-              tableBox.x2,
-              tableBox.y2,
+            const result = await stages.timeAsync("ocr:tatr", () =>
+              docext().detectTableFromPage(
+                pageData.rgbBuffer,
+                pageData.width,
+                pageData.height,
+                tableBox.x1,
+                tableBox.y1,
+                tableBox.x2,
+                tableBox.y2,
+              ),
             );
             const parts = splitIndependentTableBoxes(
               result.cols,
@@ -703,6 +737,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
               result.spanningCells,
               textIndex,
               tableBox,
+              stages,
             );
           }
         } catch (err) {
@@ -714,14 +749,16 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
             if (err instanceof TableReconstructionError) {
               // A different crop gives the recognizer new context after all geometric repairs failed.
               const padding = PDF_RENDER_ZOOM * 12;
-              const retry = await docext().detectTableFromPage(
-                structureImage.rgbBuffer,
-                structureImage.width,
-                structureImage.height,
-                Math.max(0, structureBox.x1 - padding),
-                Math.max(0, structureBox.y1 - padding),
-                Math.min(structureImage.width, structureBox.x2 + padding),
-                Math.min(structureImage.height, structureBox.y2 + padding),
+              const retry = await stages.timeAsync("ocr:tatr", () =>
+                docext().detectTableFromPage(
+                  structureImage.rgbBuffer,
+                  structureImage.width,
+                  structureImage.height,
+                  Math.max(0, structureBox.x1 - padding),
+                  Math.max(0, structureBox.y1 - padding),
+                  Math.min(structureImage.width, structureBox.x2 + padding),
+                  Math.min(structureImage.height, structureBox.y2 + padding),
+                ),
               );
               tableMarkdown = buildMarkdownFromStructure(
                 retry.rows,
@@ -730,9 +767,10 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
                 retry.spanningCells,
                 structureIndex,
                 structureBox,
+                stages,
               );
             } else {
-              tableMarkdown = buildMarkdownFromStructure([], [], [], [], structureIndex, structureBox);
+              tableMarkdown = buildMarkdownFromStructure([], [], [], [], structureIndex, structureBox, stages);
             }
           } catch (retryErr) {
             if (!(retryErr instanceof TableReconstructionError)) throw retryErr;
@@ -788,15 +826,17 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
           const key = createHash("sha256").update(JSON.stringify(detBbox)).digest("hex").slice(0, 16);
           const path = join(mediaDir, `${contentHash}_p${pageNum}_table_${key}.png`);
           if (
-            docext().cropAndSavePng(
-              pageData.rgbBuffer,
-              pageData.width,
-              pageData.height,
-              Math.max(0, Math.floor(detBbox.x1 * zoom)),
-              Math.max(0, Math.floor(detBbox.y1 * zoom)),
-              Math.min(pageData.width, Math.ceil(detBbox.x2 * zoom)),
-              Math.min(pageData.height, Math.ceil(detBbox.y2 * zoom)),
-              path,
+            stages.time("ocr:image_ops", () =>
+              docext().cropAndSavePng(
+                pageData.rgbBuffer,
+                pageData.width,
+                pageData.height,
+                Math.max(0, Math.floor(detBbox.x1 * zoom)),
+                Math.max(0, Math.floor(detBbox.y1 * zoom)),
+                Math.min(pageData.width, Math.ceil(detBbox.x2 * zoom)),
+                Math.min(pageData.height, Math.ceil(detBbox.y2 * zoom)),
+                path,
+              ),
             )
           )
             imagePath = path;
@@ -820,7 +860,9 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
     if (!skipImages) {
       const mediaDir = join(resolveDataDir(), "media", contentHash, `v${OCR_CACHE_VERSION}`);
       mkdirSync(mediaDir, { recursive: true });
-      const images = docext().extractImages(absPath, pageNum, mediaDir, contentHash, MIN_IMAGE_DIM, 85);
+      const images = stages.time("ocr:image_ops", () =>
+        docext().extractImages(absPath, pageNum, mediaDir, contentHash, MIN_IMAGE_DIM, 85),
+      );
       const exportedFigureBoxes: BBox[] = [];
       for (const figure of completeFigureRegions(imageDets, images, captionMap, zoom)) {
         const [x1, y1, x2, y2] = figure.box;
@@ -833,15 +875,17 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         if (box.x2 - box.x1 < MIN_IMAGE_DIM || box.y2 - box.y1 < MIN_IMAGE_DIM) continue;
         const figureKey = createHash("sha256").update(JSON.stringify(box)).digest("hex").slice(0, 16);
         const imagePath = join(mediaDir, `${contentHash}_p${pageNum}_figure_${figureKey}.png`);
-        const saved = docext().cropAndSavePng(
-          pageData.rgbBuffer,
-          pageData.width,
-          pageData.height,
-          box.x1,
-          box.y1,
-          box.x2,
-          box.y2,
-          imagePath,
+        const saved = stages.time("ocr:image_ops", () =>
+          docext().cropAndSavePng(
+            pageData.rgbBuffer,
+            pageData.width,
+            pageData.height,
+            box.x1,
+            box.y1,
+            box.x2,
+            box.y2,
+            imagePath,
+          ),
         );
         // A figure image that cannot be written must not discard the paper; its caption is still evidence.
         if (!saved)
@@ -936,6 +980,7 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
         });
       if (sourceLinks.length > 0) region.sourceLinks = sourceLinks;
     }
+    endPage({ page: pageNum + 1, regions: allRegions.length - pageRegionStart, tables: tableDets.length });
   }
 
   // The local result is kept only when most of the text reads: otherwise the paper goes to the next
@@ -950,11 +995,15 @@ export async function extractWithLocalDocling(pdfPath: string, config?: LocalDoc
   // Symbols whose PDF text layer is wrong (e.g. "$" drawn as "≥"), restored from the docext glyph map.
   if (remappedGlyphs > 0)
     log.info({ module: "LocalExtractor", remappedGlyphs }, `Restored ${remappedGlyphs} mis-encoded symbols`);
-  const merged = mergeCrossPageTables(allRegions);
-  return flagSuspectGlyphs(
-    flagUnrecognizedGlyphs(postProcessLocalRegions(merged, realPageCount, pageWidth, pageDimensions)),
-    suspectGlyphs,
+  const regions = stages.time("ocr:post_process", () =>
+    flagSuspectGlyphs(
+      flagUnrecognizedGlyphs(
+        postProcessLocalRegions(mergeCrossPageTables(allRegions), realPageCount, pageWidth, pageDimensions),
+      ),
+      suspectGlyphs,
+    ),
   );
+  return { regions, timings: stages.entries };
 }
 
 // ── Helpers ──────────────────────────────────────────────────

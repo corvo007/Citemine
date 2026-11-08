@@ -50,8 +50,8 @@ async function run(
     return { kind: "ready", id: request.id };
   }
   if (request.kind === "extract") {
-    const regions = await extractWithLocalDocling(request.pdfPath, { ...request.options, signal });
-    return { kind: "regions", id: request.id, regions };
+    const { regions, timings } = await extractWithLocalDocling(request.pdfPath, { ...request.options, signal });
+    return { kind: "regions", id: request.id, regions, timings };
   }
   return { kind: "text", id: request.id, text: await extractLeadingText(request.pdfPath, request.pageCount) };
 }

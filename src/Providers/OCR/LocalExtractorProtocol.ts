@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { contentRegionSchema } from "@/Types/Retrieval";
+import { stageTimingSchema } from "@/Lib/Pipeline/StageTimings";
 
 /**
  * Messages between the main thread (LocalExtractorThread.ts) and the local extraction thread
@@ -24,7 +25,13 @@ export const extractorRequestSchema = z.discriminatedUnion("kind", [
 export type ExtractorRequest = z.infer<typeof extractorRequestSchema>;
 
 export const extractorResponseSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("regions"), id: z.number(), regions: z.array(contentRegionSchema) }),
+  z.object({
+    kind: z.literal("regions"),
+    id: z.number(),
+    regions: z.array(contentRegionSchema),
+    /** Stage timings of the extraction, for the run's trace (Lib/Pipeline/StageTimings). */
+    timings: z.array(stageTimingSchema),
+  }),
   z.object({ kind: z.literal("text"), id: z.number(), text: z.string() }),
   z.object({ kind: z.literal("ready"), id: z.number() }),
   z.object({

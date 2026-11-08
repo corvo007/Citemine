@@ -1,5 +1,6 @@
 import type { ContentRegion } from "@/Types/Retrieval";
 import type { OcrProviderConfig } from "@/Types/Settings";
+import type { StageSpanTarget } from "@/Lib/Pipeline/StageTimings";
 
 const UNREADABLE_PDF = "UnreadablePdfError";
 
@@ -23,6 +24,8 @@ export interface OcrParseOptions {
   /** Skip image download/extraction — saves network I/O (online) and sharp CPU (local) */
   skipImages?: boolean;
   signal?: AbortSignal;
+  /** The run's trace, for providers that time their stages (the local extractor). */
+  trace?: StageSpanTarget;
 }
 
 /** Unified interface every OCR provider must implement. Generic param narrows config type. */

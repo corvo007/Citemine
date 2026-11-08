@@ -25,6 +25,7 @@ import {
   type ExtractorResponse,
 } from "@/Providers/OCR/LocalExtractorProtocol";
 import { log } from "@/Lib/Logger";
+import { addStageSpans } from "@/Lib/Pipeline/StageTimings";
 
 /** The SEA embeds the thread's bundle under this asset name (scripts/build-sea.mjs). */
 const SEA_WORKER_ASSET = "local-extractor-worker.cjs";
@@ -65,6 +66,7 @@ export const adapter: OcrAdapter<"local_docling"> = {
       enableTableRecognition: config.enableTableRecognition,
       skipImages: options?.skipImages,
       signal: options?.signal,
+      trace: options?.trace,
     });
   },
   prewarm: prewarmLocalExtractor,
@@ -93,11 +95,15 @@ export function prewarmLocalExtractor(): void {
   warmedThread = thread;
 }
 
-/** Layout-aware regions of a PDF (LocalExtractor.extractWithLocalDocling), on the extraction thread. */
+/**
+ * Layout-aware regions of a PDF (LocalExtractor.extractWithLocalDocling), on the extraction thread.
+ * The thread's stage timings become spans of the run's trace when the caller passes one.
+ */
 export async function extractPdfLocally(pdfPath: string, config: LocalDoclingConfig): Promise<ContentRegion[]> {
-  const { signal, ...options } = config;
+  const { signal, trace, ...options } = config;
   const response = await runJob({ kind: "extract", pdfPath, options }, signal);
   if (response.kind !== "regions") throw new Error(`Local extraction answered ${response.kind} to a PDF extraction`);
+  if (trace != null) addStageSpans(response.timings, trace);
   return response.regions;
 }
 

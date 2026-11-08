@@ -8,6 +8,7 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { sniffContent } from "@/Lib/ContentSniff";
 import { isUnreadablePdf, UnreadablePdfError } from "@/Providers/OCR/Types";
+import type { StageSpanTarget } from "@/Lib/Pipeline/StageTimings";
 import { open } from "node:fs/promises";
 
 /**
@@ -81,7 +82,7 @@ async function race(
       tid: traceOpts.tid,
     });
     try {
-      const regions = await callProvider(config, pdfPath, skipImages, signal);
+      const regions = await callProvider(config, pdfPath, skipImages, signal, stageTarget(traceOpts, sp?.id));
       sp?.setAttr("regionCount", regions.length);
       sp?.setAttr(
         "output_chars",
@@ -139,7 +140,7 @@ async function fallback(
       tid: traceOpts.tid,
     });
     try {
-      const regions = await callProvider(config, pdfPath, skipImages, signal);
+      const regions = await callProvider(config, pdfPath, skipImages, signal, stageTarget(traceOpts, sp?.id));
       sp?.setAttr("regionCount", regions.length);
       sp?.setAttr(
         "output_chars",
@@ -183,9 +184,22 @@ async function callProvider(
   pdfPath: string,
   skipImages?: boolean,
   signal?: AbortSignal,
+  trace?: StageSpanTarget,
 ): Promise<ContentRegion[]> {
-  const options = skipImages === true || signal != null ? { skipImages: skipImages === true, signal } : undefined;
+  const options =
+    skipImages === true || signal != null || trace != null
+      ? { skipImages: skipImages === true, signal, trace }
+      : undefined;
   return getOcrProvider(config.provider)(config, pdfPath, options);
+}
+
+/** Where a provider's own stage timings go: under its span, on the paper's row of the run's trace. */
+function stageTarget(
+  traceOpts: { tracer?: Tracer; pid?: number; tid?: number } | undefined,
+  parentId: string | undefined,
+): StageSpanTarget | undefined {
+  if (traceOpts?.tracer == null) return undefined;
+  return { tracer: traceOpts.tracer, pid: traceOpts.pid, tid: traceOpts.tid, parentId };
 }
 
 /** The first KB, where a PDF's header must be (PDF 1.7 §7.5.2). */
