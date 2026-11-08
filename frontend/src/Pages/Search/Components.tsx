@@ -139,7 +139,7 @@ export function EvidenceCard({
   onOpen: () => void;
   /** A list-only run's retrieval concepts, marked in the preview; empty for other runs. */
   concepts?: ConceptGroups;
-  /** A list-only run's aspects nearly every relevant passage gives, named above the list rather than on each card. */
+  /** A list-only run's aspects nearly every relevant passage gives: named above the list, the card marks only passages that do not answer them. */
   sharedAspects?: readonly string[];
   /** The card just arrived: it rises in (not each time a virtual list mounts it again). */
   rise?: boolean;
@@ -159,7 +159,11 @@ export function EvidenceCard({
   const explanation = item.rationale?.explanation?.trim() ?? "";
   const toggle = pick?.toggle ?? null;
   const checked = toggle != null && pick?.checked === true;
-  const evidenceTags = item.rationale?.evidenceTags ?? [];
+  const rationale = item.rationale;
+  const evidenceTags = rationale?.evidenceTags ?? [];
+  const answered = rationale?.aspects.filter((aspect) => !sharedAspects.includes(aspect)) ?? [];
+  const notAnswered =
+    rationale != null && !unrelated ? sharedAspects.filter((aspect) => !rationale.aspects.includes(aspect)) : [];
   return (
     <article
       id={`evidence-${item.contextId}`}
@@ -220,13 +224,6 @@ export function EvidenceCard({
           </span>
         ) : null}
       </div>
-      {evidenceTags.length > 0 && (
-        <div className="mt-1 flex flex-wrap gap-1">
-          {evidenceTags.map((tag) => (
-            <EvidenceTagBadge key={tag.label} tag={tag} />
-          ))}
-        </div>
-      )}
       <div
         data-find-key={`${item.contextId}/title`}
         className="mt-1.5 line-clamp-2 text-[12.5px] font-medium leading-snug text-ink"
@@ -237,6 +234,28 @@ export function EvidenceCard({
         {authorYearLine(item.docAuthors, item.docYear, t("search.unknownAuthor"))} ·{" "}
         {item.docJournal ?? t("search.journalUnknown")}
       </div>
+      {(evidenceTags.length > 0 || answered.length > 0 || notAnswered.length > 0) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-faint">
+          {evidenceTags.map((tag) => (
+            <EvidenceTagBadge key={tag.label} tag={tag} />
+          ))}
+          {answered.length > 0 && (
+            <>
+              <span className={cn(evidenceTags.length > 0 && "ml-1")}>{t("search.answersAspects")}</span>
+              {answered.map((aspect) => (
+                <Badge key={aspect} tone="outline">
+                  {aspect}
+                </Badge>
+              ))}
+            </>
+          )}
+          {notAnswered.length > 0 && (
+            <span className={cn((evidenceTags.length > 0 || answered.length > 0) && "ml-1")}>
+              {t("search.aspectsNotGiven", { aspects: notAnswered.join(" · ") })}
+            </span>
+          )}
+        </div>
+      )}
       {explanation.length === 0 && (
         <p data-find-key={`${item.contextId}/preview`} className="mt-2 line-clamp-3 text-xs leading-relaxed text-ink-2">
           <ConceptText text={previewText(item.summary, item.objectType)} concepts={concepts} />
@@ -245,10 +264,9 @@ export function EvidenceCard({
       {missing.length > 0 && (
         <p className="mt-1 text-[11px] text-faint">{t("search.conceptsMissing", { concepts: missing.join(" · ") })}</p>
       )}
-      {item.rationale != null && (
+      {rationale != null && (
         <RationaleBlock
-          rationale={item.rationale}
-          shared={sharedAspects}
+          rationale={rationale}
           findKey={`${item.contextId}/rationale`}
           showQuote={showQuote}
         />

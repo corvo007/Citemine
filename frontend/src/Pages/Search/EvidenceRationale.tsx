@@ -1,5 +1,4 @@
 import { useTranslation } from "react-i18next";
-import { Badge } from "@/Components/Ui";
 import type { EvidenceRationale } from "@/Types/EvidenceRationale";
 import { conceptRuns, type ConceptGroups } from "./Concepts";
 
@@ -26,17 +25,14 @@ function tableCells(row: string): string[] {
 
 /**
  * A short AI relevance note, with its checked source span available to expand.
- * Older runs that hold only a quote keep showing that quote.
+ * Older runs that hold only a quote keep showing that quote. The passage's tags sit on the card's own tag row.
  */
 export function RationaleBlock({
   rationale,
-  shared = [],
   findKey,
   showQuote = true,
 }: {
   rationale: EvidenceRationale;
-  /** The run's aspects nearly every relevant passage gives. */
-  shared?: readonly string[];
   findKey?: string;
   /**
    * The checked span under the note. An answer run leaves it out: its citations already open the passage
@@ -48,8 +44,6 @@ export function RationaleBlock({
   const explanation = rationale.explanation?.trim() ?? "";
   const quote = showQuote ? rationale.quote : null;
   if (explanation.length === 0 && quote == null) return null;
-  const tags = rationale.aspects.filter((aspect) => !shared.includes(aspect));
-  const notGiven = rationale.relevance === "none" ? [] : shared.filter((aspect) => !rationale.aspects.includes(aspect));
   return (
     <div className="mt-2 border-l-2 border-accent/50 pl-2.5" aria-label={t("search.whyRelevant")}>
       {explanation.length > 0 && (
@@ -59,15 +53,6 @@ export function RationaleBlock({
             {explanation}
           </p>
         </>
-      )}
-      {tags.length > 0 && (
-        <div className="my-1 flex flex-wrap gap-1">
-          {tags.map((aspect) => (
-            <Badge key={aspect} tone="outline">
-              {aspect}
-            </Badge>
-          ))}
-        </div>
       )}
       {quote != null && (
         <details
@@ -110,9 +95,6 @@ export function RationaleBlock({
             <p className="text-xs leading-relaxed text-ink">{quote}</p>
           )}
         </details>
-      )}
-      {notGiven.length > 0 && (
-        <p className="mt-1 text-[11px] text-faint">{t("search.aspectsNotGiven", { aspects: notGiven.join(" · ") })}</p>
       )}
     </div>
   );
