@@ -423,7 +423,14 @@ export async function explainWithRecheck(
             `Judged on its abstract; without it: ${first?.rationale.relevance ?? "none"} → ${again.rationale.relevance}`,
           );
         }
-        byContext.set(passage.contextId, again);
+        // The tags keep the first call's reading: the abstract is where a passage's design and
+        // population show (11-07), and the second call is asked without it. An unrelated passage has none.
+        const firstTags = first?.rationale.evidenceTags ?? [];
+        const evidenceTags =
+          !onAbstract || again.rationale.relevance === "none" || firstTags.length === 0
+            ? again.rationale.evidenceTags
+            : firstTags;
+        byContext.set(passage.contextId, { ...again, rationale: { ...again.rationale, evidenceTags } });
       }
     } catch (err) {
       if (signal?.aborted === true) throw err;
