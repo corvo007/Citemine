@@ -83,6 +83,35 @@ export function Layout() {
   }, [location.pathname]);
 
   const closeDrawer = useCallback(() => setDrawer(CLOSED_DRAWER), []);
+  const drawerRef = useRef<HTMLElement>(null);
+  const drawerOpens = useRef(0);
+  const showDrawer = useCallback((next: DrawerState) => {
+    drawerOpens.current += 1;
+    setDrawer(next);
+  }, []);
+
+  // A click outside the drawer closes it, on wide screens too where no scrim catches it. A click
+  // that opens another source into it (a citation, an evidence card) switches it instead, and a
+  // drag that selects text (to quote in a follow-up) is not a click away.
+  useEffect(() => {
+    let opensBeforeClick = 0;
+    const beforeClick = () => {
+      opensBeforeClick = drawerOpens.current;
+    };
+    const afterClick = (event: MouseEvent) => {
+      const panel = drawerRef.current;
+      if (panel == null || drawerOpens.current !== opensBeforeClick) return;
+      if (event.target instanceof Node && panel.contains(event.target)) return;
+      if (window.getSelection()?.isCollapsed === false) return;
+      closeDrawer();
+    };
+    document.addEventListener("click", beforeClick, true);
+    document.addEventListener("click", afterClick);
+    return () => {
+      document.removeEventListener("click", beforeClick, true);
+      document.removeEventListener("click", afterClick);
+    };
+  }, [closeDrawer]);
 
   const failing = recentError != null || libraryError != null;
   const failedAttempts = useRef(0);
@@ -257,7 +286,7 @@ export function Layout() {
         <FindProvider>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <ErrorBoundary resetKey={location.pathname} className="m-6 max-w-2xl">
-              <Outlet context={{ setDrawer }} />
+              <Outlet context={{ setDrawer: showDrawer }} />
             </ErrorBoundary>
           </div>
         </FindProvider>
@@ -269,7 +298,7 @@ export function Layout() {
               className="scrim absolute inset-0 z-10 xl:hidden [--scrim:0.2]"
               onClick={closeDrawer}
             />
-            <section className="absolute bottom-0 right-0 top-0 z-20 flex w-full min-w-0 flex-col border-l border-line bg-surface shadow-float animate-rise sm:w-[80%] sm:min-w-[420px] lg:w-[50%] lg:max-w-[760px]">
+            <section ref={drawerRef} className="absolute bottom-0 right-0 top-0 z-20 flex w-full min-w-0 flex-col border-l border-line bg-surface shadow-float animate-rise sm:w-[80%] sm:min-w-[420px] lg:w-[50%] lg:max-w-[760px]">
               <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-5 py-3">
                 <h3 className="min-w-0 flex-1 break-words text-sm font-semibold leading-relaxed text-ink">{drawer.title}</h3>
                 <IconButton label={t("common.close")} icon={X} onClick={closeDrawer} className="shrink-0" />
