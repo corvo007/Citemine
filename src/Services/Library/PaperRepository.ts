@@ -498,7 +498,7 @@ export function listLibraryPapersPage(
     .from(works)
     .where(libraryFilter(libraryId))
     .all();
-  // Every word of the query must appear (in any order): "greene sglt2" finds Greene's SGLT2 paper.
+  // Every word of the query must appear (in any order): "greene sodium" finds Greene's SGLT2 paper.
   const terms = searchTerms(opts.q);
   if (terms.length > 0) {
     rows = rows.filter((w) => {

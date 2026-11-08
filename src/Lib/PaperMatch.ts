@@ -1,18 +1,25 @@
 import { familyName } from "@/Lib/AuthorName";
 import { searchFoldedText } from "@/Lib/MetadataText";
 
-/** A query's words, folded the way the searched fields are. */
+// ICU segments unspaced scripts (Chinese, Japanese) by dictionary, whatever the locale (as BodyPresence).
+const WORDS = new Intl.Segmenter(undefined, { granularity: "word" });
+
+/**
+ * A query's words, folded the way the searched fields are. Unspaced text is split into words too:
+ * "叶酸受体硼中子" is 叶酸 / 受体 / 硼 / 中子 and "SGLT2抑制剂" is sglt2 / 抑制剂, each of which a title
+ * may hold apart from the others.
+ */
 export function searchTerms(query: string | undefined): string[] {
-  return searchFoldedText(query?.trim() ?? "")
-    .split(/\s+/u)
-    .filter((term) => term.length > 0);
+  return [...WORDS.segment(searchFoldedText(query?.trim() ?? ""))]
+    .filter((part) => part.isWordLike === true)
+    .map((part) => part.segment);
 }
 
 /** A run of CJK characters has no word boundaries to start at, so it counts wherever it appears. */
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 /**
- * How well a paper answers a query typed to pick it, such as "lin 2011" or "greene sglt2": per word,
+ * How well a paper answers a query typed to pick it, such as "lin 2011" or "greene sodium": per word,
  * the first author's family name that starts with it counts most, then a co-author's, then the year,
  * then a title word that starts with it, then a match anywhere. People name a paper by its first
  * author and year, and "lin" inside "clinical" says nothing.

@@ -35,6 +35,7 @@
 - `PaperMention = { paperId, label }`（`Types/Library.ts`，最多 10 篇）。`label` 是问题文字里 @ 后面的那段（如「Greene 2022」），让问题能指名某篇。
 - `POST /api/queries`（快搜与 DR）与 `POST /api/queries/:id/followups` 的 body 加 `mentions`（默认 `[]`），存在 `queries.mentions` / `followups.mentions`（JSON，默认 `[]`），重新生成、DR 续跑沿用。新请求引用不存在的论文返回 400；存下的问题重跑时论文已删就跳过并 warn（`Services/Library/PaperMentions.ts`）。
 - 论文列表 `GET /api/papers?q=` 改为每个词都要出现（任意顺序），可搜的字段加上年份：「greene sodium」「lin 2011」都能找到；原来要求整串连续出现。论文库页的搜索同样受益。
+- 中文（11-08 用户问）：查询先用 `Intl.Segmenter` 分词再逐词匹配，「叶酸受体硼中子」「垂体腺瘤硼」能找到「叶酸受体介导的硼中子俘获疗法…」；原来只按空格切，连写的中文要整串连续出现才匹配。ICU 词典不认识受体、中子这类专业词，会拆成单字，相当于"每个字都在题名里"，偏宽，但中文字不会误配英文题名。限制：库里 2,764 篇只有 2 篇中文题名，中文关键词找不到英文论文（「硼中子 胶质瘤」为 0）；面板按元数据匹配、不做翻译，找英文论文用作者 + 年份或英文词。
 - 新增 `sortBy=relevance`（`Lib/PaperMatch.ts`）：每个词按第一作者姓 5、其他作者姓 4、年份 3、题名词首 2、其他位置 1 计分。@ 面板有查询词时用它；空查询列最新入库的。实测前：「lin 2011」排出的是题名里有 clinical 的论文，Lin 2011 不在前 4；「kawabata」先列出他只是合作者的论文。
 - 姓的取法（`Lib/AuthorName.ts`，前后端共用）：一般是最后一个词（「Stephen J. Greene」），最后一个词是大写缩写时取第一个词（「Krishnamurthy A」「Smith JD」）。实测前，按最后一个词取，一篇论文的标签成了「@A 2022」。
 
