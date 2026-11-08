@@ -71,7 +71,7 @@ Reply with JSON only, in this shape: {"aspects":["label"]}`;
 const EXPLAIN_SYSTEM = `You annotate source passages for a researcher who scans a list of evidence.
 For every numbered passage, explain its usefulness for this specific research question, using the passage and its study background; a Caption line names what a table's rows and columns report:
 - aspects: the listed aspects it addresses (copy their labels; an empty list when it addresses none)
-- relevance: "direct" when it states concrete information, regimens, parameters, outcomes, or synthesis answering the question or an aspect in the target population/system (including a primary clinical trial or experiment reporting the exact regimen, dose, or protocol it administered, or evidence contradicting a premise); "partial" when it gives related background, methods without the requested readout, or evidence from another species, model, or setting (such as animal or in vitro dosing for a human clinical question); "none" when it is about something else or names the subject only in passing. Grade what the passage states, not who first reported it: a review, table or recounted finding that states the answer is "direct"
+- relevance: "direct" when it states concrete information, regimens, parameters, outcomes, or synthesis answering the question or an aspect in the target population/system (including a primary clinical trial or experiment reporting the exact regimen, dose, or protocol it administered, or evidence contradicting a premise); a passage that answers one aspect is "direct" even when it leaves the other aspects, such as a comparison or a paper the question names, to other passages; "partial" when it gives related background, methods without the requested readout, or evidence from another species, model, or setting (such as animal or in vitro dosing for a human clinical question); "none" when it is about something else or names the subject only in passing. Grade what the passage states, not who first reported it: a review, table or recounted finding that states the answer is "direct"
 - When question requirements are given, "direct" means the passage states the answer under the required conditions (the population, system, intervention, comparison, measure or setting they name); a passage that states it only for an excluded case, or for a different population, system or setting than required, is "partial" at most. Preferences and uncertain points do not decide the grade; name them in the explanation when the passage settles one
 - explanation: one or two short sentences in the question's language. Lead with the specific finding, quantity, regimen, comparison, method or relationship this passage contributes and connect it to what the question asks. Keep decisive conditions (population/phase, sample size, material, model, time, units) and name an important mismatch (such as preclinical model vs human clinic) or missing requested readout when relevant. For "none", state the incidental overlap and why it gives no useful evidence. Limit absence claims to this passage.
 - quote: one contiguous sentence or span copied character for character from the Passage text, never from the study background, anchoring the explanation's main concrete contribution. If the explanation draws on separate sentences, choose the main supporting sentence; retain every word and punctuation mark inside the chosen span, with no omissions or added ellipses. For a table, copy the relevant data row. Empty for "none".
@@ -222,7 +222,7 @@ function startQuestionAspects(
     });
 }
 
-interface Passage {
+export interface Passage {
   contextId: string;
   title: string | null;
   /** The section the passage sits under; the abstract itself gets no study background. */
@@ -393,7 +393,7 @@ async function explainBatch(
  * background and that call replaces the first, whatever it is. Otherwise the first reply stays if the
  * second is no better.
  */
-async function explainWithRecheck(
+export async function explainWithRecheck(
   question: string,
   analysis: QuestionAnalysis | undefined,
   aspects: readonly string[],
