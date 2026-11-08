@@ -234,6 +234,9 @@ function hasInlineReferenceDensity(text: string, threshold: number): boolean {
     // Split explanatory numbered notes too, then classify each part. Otherwise
     // a citation would absorb the scientific prose in the following footnote.
     /(?=(?:\(\d{1,3}\)\.?|\[\^?\d{1,4}\]:?|\b\d{1,3}[.)])\s*\p{L})/u,
+    // Unnumbered author-year lists (Springer: "… Science 323:396–401 Shah D, Zhang Z, … (2006) Title …")
+    // run on in one PDF line; each entry starts after the last one's pages, at an author list and year.
+    /(?<=\d)\s+(?=[A-Z][\p{L}'’\-]+\s+[A-Z]{1,4}(?:,\s*[A-Z][\p{L}'’\-]+\s+[A-Z]{1,4})*(?:,?\s*et al\.?)?\s*\((?:18|19|20)\d{2}[a-z]?\))/u,
   ];
   return separators.some((separator) => {
     const references = normalized.split(separator).filter(isStandaloneReference);
