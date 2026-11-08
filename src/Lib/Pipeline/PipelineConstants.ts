@@ -1,4 +1,4 @@
-/** Shared pipeline constants and helpers used by OnlineSearch and Library Operations. */
+/** Shared pipeline constants used by OnlineSearch and Library Operations. */
 
 /** Maximum time to wait for search providers before proceeding with available results */
 export const SEARCH_DEADLINE_MS = 10_000;
@@ -11,8 +11,3 @@ export const OCR_CACHE_VERSION = 21;
 
 /** Max concurrent paper acquisitions (download + fulltext + OCR + embed buffer) */
 export const ACQUISITION_CONCURRENCY = 15;
-
-/** Promise-based sleep helper */
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
