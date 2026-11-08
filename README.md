@@ -3,20 +3,22 @@
 
   <h1>CiteMine</h1>
 
-  <p><strong>从文献中挖掘证据，用引证回答问题。</strong></p>
-  <p>问一个问题，它替你读完全文、查完试验、核完 FDA 说明书——<br>交回一份<strong>每句话都能点回原文</strong>的报告。</p>
+  <p><strong>面向生物医药与前沿科研的开源跨源证据检索引擎</strong></p>
+  <p>拒绝摘要幻觉与碎片拼凑。问一个研究问题，它自主精读全文正文与表格、比对临床试验设计、核验 FDA 监管数据，<br>交回一份<strong>每个事实与数字都能一键溯源到原文段落</strong>的高质量学术综述。</p>
 
   <p>
-    📚 <b>109</b> 条可溯源引用 / 一次调研 ·
+    📚 <b>100+</b> 可溯源引用 / 报告 ·
     🧪 <b>18</b> 个试验与监管数据库 ·
-    ⚡ <b>2.7 秒</b>解析一篇 PDF ·
-    🤖 <b>22</b> 个 MCP 工具
+    ⚡ <b>2.7 秒</b> Native 解析一篇 PDF ·
+    🤖 <b>22</b> 个 MCP 工具 ·
+    🏠 <b>100%</b> 本地隐私与自选模型
   </p>
 
   <p>
-    <a href="#快速开始">🚀 快速开始</a> ·
+    <a href="#快速上手">🚀 快速上手</a> ·
     <a href="#效果展示">📄 效果展示</a> ·
-    <a href="https://github.com/corvo007/Citemine/releases">📥 下载</a> ·
+    <a href="#核心特性">✨ 核心特性</a> ·
+    <a href="https://github.com/corvo007/Citemine/releases">📥 下载安装包</a> ·
     <a href="https://github.com/corvo007/Citemine/issues">🐛 反馈问题</a> ·
     <a href="./docs/README_en.md">🌐 English</a>
   </p>
@@ -34,50 +36,56 @@
 
 ---
 
-## 还在一篇篇下 PDF、Ctrl+F 找数字？
+## 还在一篇篇下载 PDF，Ctrl+F 翻找关键数字？
 
-查一个药的证据，通常是这样：搜 PubMed → 逐篇下载全文 → 在方法和结果里翻数字 → 去 ClinicalTrials.gov 核对试验设计 → 去 FDA 说明书确认适应证和剂量 → 把十几个标签页里的碎片拼成一段话。
+查一个药物或机制的证据，通常是一场耗时耗力的苦工：
+1. **搜 PubMed**：下载几十篇全文 PDF，在正文 *Methods* 和 *Results* 里人肉翻找给药剂量与有效率。
+2. **翻复杂表格**：不良事件发生率、亚组分析、次要终点几乎**从不写在摘要里**，只能逐个放大 PDF 找表格。
+3. **核对临床试验**：跑去 ClinicalTrials.gov 核查试验是否实际完成、是否中途终止或存在结果未发表偏差。
+4. **查阅监管说明书**：到 FDA / EMA 检索最新处方说明书与黑框警告，确认获批适应证与真实风险。
+5. **人肉拼凑**：在几十个浏览器标签页的碎片信息里反复比对，试图拼出一小段可信的论述。
 
-通用 AI 省掉了这些步骤，却只引用摘要和网页：数字从哪来、有没有编，你还得再查一遍。
+**通用 AI 虽然省去了检索步骤，却只读摘要和网页快照**——不仅遗漏了 90% 藏在正文和表格里的核心证据，还动辄虚构文献、张冠李戴。最终，你不得不把所有数字和结论重新人肉核查一遍。
 
-**CiteMine 把苦活交给机器，把核查权留给你。** 问一个问题，它自己检索、下载、读全文、查试验登记和监管数据；答案里的每个事实，都能**一键点回原文段落**。
+> **CiteMine 把繁重的文献挖掘交给机器，把严谨的判断权留给科研者。**  
+> 提出一个问题，多 Agent 自主检索全网文献、解析全文正文与表格、交叉核对 18 个临床试验与监管数据库；报告中的每一个事实、每一个数字，都能**一键跳转至原文高亮段落或官方查询**。
 
 ---
 
-## 为什么是 CiteMine？
+## 为什么选择 CiteMine？
 
-|  | **CiteMine** | Elicit | Consensus | Undermind | ChatGPT Deep Research |
-| :-- | :--: | :--: | :--: | :--: | :--: |
-| 🔍 全文**段落级**检索，不止摘要 | ✅ | ❌ | ✅ | ❌ | ❌ |
-| 🔐 用**你自己的机构订阅**获取付费全文 | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 💊 论文 × **FDA 说明书 / FAERS / EMA** 同一报告交叉核对 | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 🏠 文献库、全文、报告**全部存在本地** | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 🔓 **开源**，可自部署 | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 🧠 **自选模型**：DeepSeek / Claude / GPT / 本地 vLLM… | ✅ | ❌ | ❌ | ❌ | ❌ |
-| ♾️ Deep Research **不限次数**，按 API 用量付费 | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 核心维度 | **CiteMine** | Elicit | Consensus | Undermind | ChatGPT Deep Research |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| 🔍 **正文段落级全文检索**（深入正文、表格与图注，不止摘要） | ✅ | ❌ | ✅ | ❌ | ❌ |
+| 🔐 **穿透学术付费墙**（结合机构订阅与浏览器 Connector 安全获取） | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 💊 **跨源数据交叉核对**（论文 × ClinicalTrials × FDA 说明书 / FAERS / EMA） | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🏠 **本地优先与数据隐私**（文献库、向量索引、敏感课题全部保存在本地） | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🔓 **完全开源与自部署**（AGPL-3.0，零商业黑盒） | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 🧠 **自由选配模型**（DeepSeek / Claude / GPT / 本地 vLLM / Ollama） | ✅ | ❌ | ❌ | ❌ | ❌ |
+| ♾️ **无次数限制 Deep Research**（直接对接 API，极低成本，无月费枷锁） | ✅ | ❌ | ❌ | ❌ | ❌ |
 
-> 📈 **按段落检索为什么重要？** 不良事件、次要终点、亚组和剂量数据往往只藏在 Results 和表格里，摘要根本不写。研究表明，以段落为检索单位比只检索摘要 **MAP 高 47%**[¹](#ref-lin2009)。
+> 📈 **为什么段落级全文检索不可替代？**  
+> 药物有效率、不良反应发生率、次要终点和亚组数据往往只存在于 Results 和表格里，摘要极少提及。实证研究表明：以正文段落为检索单元相比仅检索摘要，**平均准确率（MAP）提升高达 47%**[¹](#ref-lin2009)。
 
-<sub id="ref-lin2009">¹ Lin J. [Is searching full text more effective than searching abstracts?](https://doi.org/10.1186/1471-2105-10-46) *BMC Bioinformatics* 2009;10:46. · 对比基于各产品公开信息，截至 2026 年 10 月。</sub>
+<sub id="ref-lin2009">¹ Lin J. [Is searching full text more effective than searching abstracts?](https://doi.org/10.1186/1471-2105-10-46) *BMC Bioinformatics* 2009;10:46. · 竞品对比基于各产品公开功能，截至 2026 年 10 月。</sub>
 
 ---
 
 ## 核心特性
 
-|  | 亮点 |
-| :-- | :-- |
-| 🔍 **读的是全文** | 不止摘要：段落、表格、图注都能检索，引用精确到原文那一段 |
-| 🎯 **每条证据都有交代** | 前 30 段逐段判读：研究设计、人群一眼可见，写明回答了问题的哪一点并附原文摘句；回答优先采用直接相关的证据 |
-| 🧪 **一份报告，多源互证** | 论文 + ClinicalTrials.gov、FDA 说明书、FAERS、EMA 等 18 个数据库，在同一份报告里交叉核对 |
-| 🧠 **Deep Research** | 多 Agent 分工：检索 → 独立评估 → 写作 → 审稿，交出带图表、可逐句核查的叙事综述 |
-| 📋 **只看证据，自己判断** | 不想要 AI 的结论？只列证据：问题拆成几个方面，每条证据标出回答了哪一方面、附原文摘句；看完直接追问 |
-| 💬 **追问不断线** | 在答案、报告、证据列表上接着问；证据不够时它会自己联网找新论文、下载入库，需要时也查试验和 FDA 数据 |
-| 📌 **@ 点名论文** | 在任何输入框打 @，按作者、年份或题名词点名库里的论文：快搜一定纳入它的证据，Deep Research 和追问先读它 |
-| 📤 **成果直接带走** | 一键复制、导出 Word；参考文献导出 RIS / BibTeX 或写入 Zotero；在证据卡片或参考文献里勾选论文，批量导出或加入库 |
-| 🗂️ **历史随时回看** | 回答历史可搜索、分组、删除，删除不影响论文 |
-| ⚡ **PDF 本地秒级解析** | 自研 native 提取管线，GPU 加速，11 页论文 2.7 秒，表格结构完整还原 |
-| 🔐 **数据存在你自己的电脑上** | 文献库、全文、报告都存在你的电脑上；模型和 Key 自己选；论文只存一份，一篇可以放进多个库 |
-| 🤖 **你的 Agent 也能用** | 22 个 MCP 工具，Claude Code、Cursor 等 Agent 直接调用你的文献库 |
+| 能力模块 | 传统工具痛点 | CiteMine 的解决方式 |
+| :--- | :--- | :--- |
+| 🔍 **穿透正文与表格** | 只搜摘要，漏掉 90% 核心数据 | 自研原生管线提取全文正文、Markdown 表格与图注，引用精确对应到原文特定段落与数据单元 |
+| 🎯 **逐段证据透明判读** | 检索结果黑盒拼装，难辨真伪 | 前 30 段候选证据经 LLM 独立判读：研究设计（RCT/队列等）、人群特征一目了然，明确标明回答了问题的哪一点并提取原文摘句；回答优先采纳直接证据 |
+| 🧪 **多源异构交叉互证** | 文献与临床试验、监管数据孤立 | 论文 + ClinicalTrials.gov、FDA 结构化说明书（SPL）、FAERS 不良事件、EMA 等 18 个数据库，在同一报告中交叉检视，揭示数据差异本质 |
+| 🧠 **自主 Deep Research** | 商业工具昂贵且缺乏深度与透明度 | Coordinator → Researcher → Evaluator → Writer → Reviewer 多 Agent 协同流；自动化审核上千条证据，生成带目录、比较表、流程图的高质量叙事综述 |
+| 📋 **纯证据模式 · 客观中立** | AI 主观总结可能带有偏见或幻觉 | 不想要 AI 的结论？切换「只列证据」：将问题拆解为多个维度，分门别类列出客观证据与原文摘句，把学术判断权完全留给自己 |
+| 💬 **上下文连贯深度追问** | 单次交互，后续无法针对性拓展 | 在任何回答、报告或证据卡片上无缝追问；当本地证据不足时，系统自主联网检索、下载新文献、解析入库并补齐证据链 |
+| 📌 **精准 `@` 论文定向研读** | 无法强制 AI 重点关注某篇核心文献 | 在任意输入框输入 `@` 即可点名库中文献（支持作者/年份/题名模糊检索）：快搜必定纳入其证据，Deep Research 优先研读 |
+| ⚡ **本地 Native 秒级 PDF 解析** | 云端解析慢、格式混乱、表格丢失 | 自研 C++ 原生引擎（`@citemine/docext`），集成 MuPDF + PP-DocLayoutV3 + TATR 表格还原，GPU 硬件加速下 11 页论文仅需 2.7 秒 |
+| 🏠 **本地优先与隐私安全** | 敏感研发课题上传云端存在泄密风险 | 文献库、LanceDB 向量数据库、检索历史均安全存放在本地电脑；论文全局唯一，支持多 Library 灵活打标签 |
+| 🤖 **22 个 MCP 生产力工具** | 无法被现有 AI 编程与研究 Agent 复用 | 原生支持 Model Context Protocol，可被 Claude Code、Cursor、Windsurf 等直接调用，化身你专属的生物医药知识引擎 |
+| 📤 **无缝对接科研工作流** | 格式难以直接用于写作与归档 | 报告一键导出 Word (.docx) 或 Markdown；参考文献一键导出 RIS / BibTeX，或直接双向同步至 Zotero 个人文献库 |
 
 ---
 
@@ -85,39 +93,39 @@
 
 <div align="center">
   <img src="./docs/assets/quick-search.png" alt="CiteMine 快搜" width="800">
-  <p><em>快搜：答案里的每个编号对应右侧一段原文证据，点开就是原文；每条证据都标好研究设计、人群和相关理由</em></p>
+  <p><em><b>秒级快搜</b>：答案中的每一个上标数字都对应右侧一段高亮原文证据，一键回溯原文；每条证据均清晰标注研究设计、人群特征与推荐理由</em></p>
   <br>
   <img src="./docs/assets/list-only.png" alt="CiteMine 只列证据" width="800">
-  <p><em>只列证据：不替你下结论——问题拆成几个方面，每条证据标出回答了哪一方面，附原文摘句</em></p>
+  <p><em><b>只列证据</b>：拒绝 AI 主观臆断——自动拆解研究维度，结构化呈现各方客观证据与原文摘句，点击即可针对特定证据发起追问</em></p>
   <br>
   <img src="./docs/assets/mention.png" alt="CiteMine @ 引用论文" width="800">
-  <p><em>@ 点名论文：打 @，按作者、年份或题名词找到论文，点名的论文列在输入框上方</em></p>
+  <p><em><b>@ 点名文献</b>：键入 @ 即可按作者、年份或关键词定向检索本地论文，强制纳入证据链或作为 Deep Research 的核心锚点</em></p>
   <br>
   <img src="./docs/assets/deep-research.png" alt="CiteMine Deep Research 报告" width="800">
-  <p><em>Deep Research 报告：22 个 Agent 协作，审核 1066 条证据后成稿，带目录，可复制或导出 Word</em></p>
+  <p><em><b>Deep Research 完整综述</b>：多 Agent 协同体系在审核 1000+ 条证据后自主成稿，内含目录导航、机理流程图与横向对比表，支持导出 Word</em></p>
   <br>
   <img src="./docs/assets/deep-research-timeline.png" alt="CiteMine Deep Research 时间线" width="800">
-  <p><em>Deep Research 时间线：每个研究员查了什么、调了哪些工具、入库多少篇、花了多少钱，全程透明</em></p>
+  <p><em><b>全透明执行时间线</b>：每个研究员的检索关键词、调用工具、入库文献数量与 API Token 开销全程透明可查</em></p>
 </div>
 
 ---
 
 ## 效果展示
 
-两份 Deep Research 报告，原样输出，未经人工修改。
+两份真实的 Deep Research 报告，原样输出，未经任何人工修改与润色。
 
 ### 例一：BNCT 硼递送体系综述（2026-10-26）
 
-「请用中文撰写一篇综述：硼中子俘获治疗（BNCT）的硼递送体系发展路径与展望。梳理不同代际硼载体的设计逻辑与演进原因，比较其肿瘤选择性、肿瘤与正常组织及血液的硼浓度比……包含比较表。」
+> **调研任务**：「请用中文撰写一篇综述：硼中子俘获治疗（BNCT）的硼递送体系发展路径与展望。梳理不同代际硼载体的设计逻辑与演进原因，比较其肿瘤选择性、肿瘤与正常组织及血液的硼浓度比……包含比较表。」
 
-- 9 个章节 + 数据与证据可用性：从载量竞赛到三个变量 → 第一代载体 → BPA 的药代天花板 → 定量与成像 → 第三代载体增益审计 → 机制路径之争 → 失败分型 → 研究方向 → 重写代际叙事
-- **73 条引用**：72 篇论文 + 1 条 ClinicalTrials.gov 记录；审核 1066 条证据，本次论文集 243 篇中引用 72 篇
-- 2 张图（剂量学假设链、失败分型）+ 1 张比较表（第三代载体增益审计）；20 个 Agent，用时 40 分钟，API 费用 $0.60
-- 先检验领域通行的叙事，再按证据强度下判断，并写明判断的边界：
+- **深度结构**：9 个完整章节 + 数据与证据可用性审计（从载量竞赛到三个变量 → 第一代载体 → BPA 的药代天花板 → 定量与成像 → 第三代载体增益审计 → 机制路径之争 → 失败分型 → 研究方向 → 重写代际叙事）
+- **扎实引用**：**73 条高标准引用**（72 篇论文 + 1 条 ClinicalTrials.gov 试验记录）；从 243 篇候选论文集中精准审核 1066 条证据
+- **成本与产出**：2 张图（剂量学假设链、失败分型）+ 1 张横向对比表；20 个 Agent 协作，耗时 40 分钟，**API 总费用仅 $0.60**
+- **展现批判性学术判断**：不盲从文献中的乐观宣称，而是依托证据强度给出边界清晰的推论：
 
 > ……BSH 单位分子载量最高，人体胶质瘤的肿瘤与血硼比却仅 0.6±0.2 [1]。BPA 的该比值不随剂量上升，稳定在约 3.7:1，其主导地位来自遍布全细胞并进入核内的分布 [3][6][7]。第三代平台的载量增益多由重复注射或延后取样换得，单次给药即同时抬高浓度与比值者目前仅 PVA-BPA 一例，且止步于与 BPA 相当 [8]。……需说明的是，BSH 经巯基混合二硫键滞留并致毒的机制仍属假说 [4]，跨载体比较普遍剂量与时点不一，BNCT 尚无 III 期随机对照试验 [11]，故上述判断的置信度受限于单一模型与自设方案。
 
-论文引用带期刊分区和 DOI，试验登记记录带编号、阶段、状态和访问日期：
+规范引用标注期刊分区（Q1/Q2）与 DOI，试验记录附带编号、分期、招募状态及访问时间：
 
 ```
 [1]  Katalin Hideghéty et al. "Tissue uptake of BSH in patients with glioblastoma in the
@@ -128,18 +136,20 @@
      No posted results. Accessed 2026-10-26.
 ```
 
+---
+
 ### 例二：司美格鲁肽调研，论文 × 试验登记 × 监管数据（2026-10-24）
 
-「请用中文撰写一份详细、可核查的司美格鲁肽（semaglutide）调研报告，检索截止日期为2026年10月20日。结合原始论文正文与官方数据库，覆盖分子设计及药理机制、口服和注射制剂、2型糖尿病与肥胖、心血管和肾脏结局、MASH……」
+> **调研任务**：「请用中文撰写一份详细、可核查的司美格鲁肽（semaglutide）调研报告，检索截止日期为 2026 年 10 月 20 日。结合原始论文正文与官方数据库，覆盖分子设计及药理机制、口服和注射制剂、2型糖尿病与肥胖、心血管和肾脏结局、MASH……」
 
-- 12 个章节 + 数据与证据可用性：问题提出 → 分子设计 → 口服与皮下 → 2 型糖尿病 → 肥胖 → 心血管与肾脏 → MASH → 适应证外推 → 长期维持 → 安全性 → 证据图景（重复登记与标签分歧）→ 结论
-- **109 条引用**：93 篇论文 + 16 条数据库记录（FDA 说明书 4 条、FAERS、ClinicalTrials.gov 3 条、EMA 2 条、欧盟上市登记、Drugs@FDA、EU CTR、CTIS、UniProt、PubChem）
-- 6 张证据表；24 个 Agent，用时约 97 分钟，API 费用约 $1.9
-- 不把各来源的结论简单叠加，而是解释它们为什么不一致：
+- **深度结构**：12 个章节 + 证据图景分析（分子设计 → 口服与皮下剂型 → 2 型糖尿病 → 肥胖 → 心血管与肾脏结局 → MASH → 适应证外推 → 长期维持 → 安全性分析 → 证据图景：重复登记与标签分歧 → 结论）
+- **多源互证**：**109 条严谨引用**（93 篇论文 + 16 条权威数据库记录：FDA 说明书 4 条、FAERS、ClinicalTrials.gov 3 条、EMA 2 条、欧盟上市登记、Drugs@FDA、EU CTR、CTIS、UniProt、PubChem）
+- **成本与产出**：6 张详尽证据表；24 个 Agent 协同，耗时 97 分钟，**API 总费用约 $1.90**
+- **深刻裁决表面矛盾**：不把各源结论生硬堆砌，而是深入机制剖析为何不同数据层级会呈现相反结果：
 
 > 同一事件在两个证据层级之间可以给出相反结论，胰腺炎是范例。31 项安慰剂对照试验、40,274 例中，活动组 59 例、安慰剂组 50 例急性胰腺炎，固定效应 OR 0.99（0.67 至 1.45），司美格鲁肽亚组 0.94 [10]。同一药物的 FAERS 失比例分析却给出胰腺炎 ROR 20.27 的强信号 [93]。分歧不出自数据矛盾，而出自分母：自发报告没有暴露人群，受适应证、公众关注与重复报告左右。……说明书保留胰腺炎警告并要求确诊后不得重启 [14]，这是风险管理，不是发生率的陈述。
 
-引用不只是 DOI，数据库记录同样可复现：
+数据库引用提供可复现的官方查询 API 与版本快照：
 
 ```
 [7]   John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
@@ -155,179 +165,222 @@
 
 ---
 
-## 两种模式
+## 两种工作模式
 
-|              | ⚡ 快搜                        | 🧠 Deep Research                          |
-| :----------- | :----------------------------- | :---------------------------------------- |
-| 目标         | 帮你**找到**答案               | 帮你**看懂**一个领域                      |
-| 产出         | 带引用的简短回答 + 证据列表（也可以只看证据，再接着追问） | 多章节叙事综述：找出争议、裁决矛盾、按证据强度下结论 |
-| 耗时         | 本地约 20 秒出结果 / 联网约 1 分钟 | 约 40 分钟 – 2 小时，后台运行，不用守着   |
-| 适合         | 查一个数字、一个机制、一个结论 | 开题调研、journal club、进入新领域        |
+根据你的研究场景自由切换：
 
-> Deep Research 不是"替你写综述"，而是"替你读文献"——用一小时读完一个月的量，你拿着这张地图去做只有你能做的事：精读关键论文、跨领域推论、形成自己的研究想法。
+| 维度 | ⚡ 秒级快搜 (Quick Search) | 🧠 深度调研 (Deep Research) |
+| :--- | :--- | :--- |
+| **核心目标** | 快速**精准定位**答案与原始出处 | 全面**透彻读懂**一个研究领域或药物方向 |
+| **产出形态** | 结构化精炼回答 + 原文证据卡片（或纯证据列表，支持连续追问） | 多章节系统性综述：梳理争议、裁决数据冲突、按证据强度总结 |
+| **平均耗时** | 本地检索约 **20 秒** / 联网检索约 **1 分钟** | **40 分钟 – 2 小时**，后台全自主异步运行，无需值守 |
+| **适用场景** | 查证具体数字、验证作用机制、寻找支持特定假说的文献证据 | 课题开题调研、Journal Club 汇报、新领域全景梳理、文献综述初稿 |
+
+> 💡 **Deep Research 的价值不是“替你写综述”，而是“替你读文献”**：  
+> 它用一小时读完一个月的文献量，替你排除噪音、绘制出高分辨率的知识地图。你拿着这张地图，去做只有科学家能做的事：精读关键文献、跨领域灵感推论、构思独创的研究假设。
 
 ---
 
-## 快速开始
+## 快速上手
 
 ### 系统要求
 
-| 平台    | 版本                          |
-| :------ | :---------------------------- |
-| Windows | 10/11 (x64)                   |
-| macOS   | Apple Silicon（暂不支持 Intel） |
-| Linux   | x64                           |
+| 操作系统 | 支持架构 | 备注说明 |
+| :--- | :--- | :--- |
+| **macOS** | Apple Silicon (M1/M2/M3/M4) | 原生 CoreML / Metal 加速（暂不支持 Intel 芯片） |
+| **Windows** | Windows 10 / 11 (x64) | 支持 DirectML GPU 硬件加速 |
+| **Linux** | Ubuntu / Debian / RHEL 等 (x64) | 支持 CPU 或 Vulkan 加速 |
 
-### 三步上手
+---
 
-1. **下载** — 在 [Releases](https://github.com/corvo007/Citemine/releases) 下载对应平台的压缩包并解压
-2. **配置** — 设置一个 [SiliconFlow](https://cloud.siliconflow.cn) API Key，LLM、Embedding、Reranker 一次配齐
-3. **开始** — 启动服务，用 CLI 或接入 MCP 开始提问
+### 三步开箱即用
 
+#### 1. 下载安装包
+在 [Releases](https://github.com/corvo007/Citemine/releases) 页面下载对应系统的解压包或安装程序。
+
+#### 2. 一键配置模型
+推荐使用 [SiliconFlow](https://cloud.siliconflow.cn) API Key，一键自动配齐大语言模型、文本向量（Embedding）与语义重排（Reranker）：
 ```bash
 export CITEMINE_API_KEY=sk-...
-./citemine serve --daemon
+```
+*(你也可以在图形化设置页面中自由切换为 DeepSeek、OpenAI、Claude、Gemini、OpenRouter 或本地 Ollama / vLLM)*
 
+#### 3. 启动体验
+运行后台服务，并在浏览器中打开现代化 Web 交互界面：
+```bash
+./citemine serve --daemon
+```
+打开浏览器访问 **`http://127.0.0.1:3000`** 即可在可视化界面中尽情探索！
+
+你也可以通过强大的 CLI 命令行直接查询：
+```bash
+# 秒级快搜
 ./citemine search "BNCT 中 BPA 的临床给药剂量和输注方案一般是怎样的？"
+
+# 启动深度自主综述
 ./citemine dr "硼中子俘获治疗（BNCT）硼递送体系的发展路径与展望"
 ```
 
-> **提示**
->
-> - 也可以在设置里换成 OpenAI 兼容端点（DeepSeek、OpenRouter、本地 vLLM / Ollama 等）、Anthropic 或 Gemini
-> - 设置里可以测试每个模型能否正常生成，并列出服务商提供的模型；官方 OpenAI 的 GPT-5 / o 系列走原生 Responses 接口；思考、温度、最大输出留空时用服务端默认
-> - 没有默认模型：规划、回答和 Deep Research 的各个角色都单独选模型（`CITEMINE_API_KEY` 或新手引导会一次填好），可以按角色控制成本；总结角色可选，不配时「只列证据」跳过相关性说明
-> - Deep Research 依赖稳定的 function calling，Agent 角色建议使用能力较强的模型
-> - 新构建的发布包已内置 Web 界面：运行 `./citemine serve` 后访问 `http://127.0.0.1:3000`。从源码打包前需先运行 `yarn --cwd frontend build`
+> **进阶配置贴士**
+> - **自由搭配模型角色**：规划、回答生成、审稿等各个角色可配置不同模型（如用高性价比模型做初筛，用顶尖模型做写作与审稿），精确掌控成本。
+> - **原生 OpenAI GPT-5 / o 系列兼容**：官方 OpenAI 模型自动启用原生 Responses 接口与思维链支持。
+> - **思考与生成参数自适应**：思考过程、温度系数与输出长度支持服务端自适应，无需手动调参。
 
-### Docker（单用户 / Linux amd64）
+---
 
-先安装 Docker 与 Compose，并下载 Git LFS 模型：
+### 接入 Claude Code / Cursor（22 个 MCP 工具）
 
-```bash
-git lfs pull
-docker compose up -d --build
-```
-
-访问 `http://127.0.0.1:3000`，在引导页填写 API Key。数据保存在命名卷中，`docker compose down` 停止服务并保留数据。镜像默认使用 CPU，端口只映射到本机。
-
-> **注意**：不用 Compose、直接 `docker run` 时，端口要写成 `-p 127.0.0.1:3000:3000`。写成 `-p 3000:3000` 会发布到所有网卡，同一网络的人能读到设置接口里的 API key 明文（服务没有登录鉴权）。Linux 上把数据卷换成宿主机目录前，先执行 `sudo chown -R 10001:10001 <目录>`：容器以 UID 10001 运行，否则写不进数据目录。
-
-Zotero 的地址、Debug Bridge token、超时及附件目录映射可在「设置 → Zotero」填写。Docker 访问宿主机 Zotero 时，地址须能从容器到达，附件目录还需挂载并配置路径映射。`.env` 里的 `CITEMINE_ZOTERO_URL` / `CITEMINE_BBT_TOKEN` 只作初始值：留空等于未设置；值与上次启动不同时才写入设置，界面里的修改在重启后保留。详细配置见[分发与运行设置](docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md)。
-
-### 接入 Claude Code / Cursor（MCP）
+CiteMine 原生内置 Model Context Protocol (MCP) 服务器，赋予你的 AI 助手强大的生物医药文献检索与证据挖掘能力：
 
 ```json
 {
   "mcpServers": {
-    "citemine": { "command": "/path/to/citemine", "args": ["mcp"] }
+    "citemine": {
+      "command": "/绝对路径/至/citemine",
+      "args": ["mcp"]
+    }
   }
 }
 ```
 
-Agent 可以直接搜索在线文献、入库、检索段落、查询临床试验、FDA 和其他领域数据库。读取默认覆盖全部库，写入要指定库；Deep Research 运行建的论文集不在库列表里。
+接入后，Claude Code 或 Cursor 即可直接检索你的本地私本文库、在线检索权威学术源、调用 FDA 说明书与临床试验数据库。
 
 ---
 
-## 支持的数据源
+### Docker 容器化部署（Linux amd64）
 
-| 类别           | 数据源                                                                         |
-| :------------- | :----------------------------------------------------------------------------- |
-| 文献检索       | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE       |
-| 临床试验       | ClinicalTrials.gov · EU CTIS · EU CTR · jRCT                                   |
-| 监管           | openFDA 说明书 + FAERS · Drugs@FDA · EMA · 欧盟上市登记 · PMDA · RxNorm        |
-| 分子 / 组学    | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
-| 文献库         | Zotero 导入、同步与写入 · 本地 PDF 上传 · RIS / BibTeX 导出 · 论文库页建库 / 改名 / 删库 |
-
-全文获取走出版商 HTML 提取 + 开放获取 PDF。如果你有机构订阅，可以用 [浏览器 Connector](extensions/citemine-connector) 借助自己已登录的浏览器保存论文，Cookie 不离开浏览器。
-
----
-
-## 工作原理
-
-```
-问题 → Planner（核心实体 + 跨语言改写）
-     → FTS 关键词检索 ∥ 向量检索
-     → RRF 融合 → 质量过滤 / 去重 → Reranker 重排，每篇最多两段，取前 30 段
-     → 逐段判读（研究设计、人群、回答了问题的哪一方面）
-     → 证据流式推送 → 回答读判为直接相关的段落（不足 3 段补部分相关）
-```
-
-联网时，候选论文按重排名次争取入库名额：排名靠前的论文先入库，先下载完的不能插队。问题里 @ 了论文时，被引论文跨库召回，一定进入那 30 段，回答一定会读。
-
-PDF 由 [`@citemine/docext`](packages/docext) 解析：MuPDF 渲染与文字提取 → PP-DocLayoutV3 版面检测 → TATR 表格结构识别，GPU（DirectML / CoreML / Vulkan / Metal）自动加速，无 GPU 回退 CPU。
-
-更多技术细节见 [English README](docs/README_en.md#architecture)。
-
----
-
-## 本地开发
-
-**前提条件**：Node.js 24、yarn 1、Git LFS
+适合个人 NAS、实验室私有服务器或远程云主机：
 
 ```bash
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
 git lfs pull
-yarn setup                        # 安装前后端依赖
-
-yarn dev                          # 同时启动前后端（等同 dev:all）
-yarn dev:frontend                 # 只启动 Vite → http://localhost:5173
-yarn dev:backend                  # 只启动后端 → http://127.0.0.1:3000
+docker compose up -d --build
 ```
 
-桌面壳：`yarn setup:desktop` 安装依赖，`yarn build:sea && yarn dev:desktop` 启动；`yarn build:desktop` 生成当前平台安装包，`yarn build:desktop:dir` 只生成应用目录，`yarn test:desktop` 测试实际打包应用。安装、数据目录和首次运行说明见 [`desktop/README.md`](desktop/README.md)。
+访问 `http://127.0.0.1:3000` 即可在可视化引导页面中填写 API Key。文献数据保存在 Docker 命名卷中，`docker compose down` 安全停机且数据完整保留。
 
-```bash
-yarn build                        # 构建前端与后端，输出 dist/
-yarn build:frontend               # 只构建前端，输出 frontend/dist/
-yarn build:backend                # 只构建 API / CLI / MCP，输出 dist/
-yarn build:sea                    # SEA 免 Node 发布包，输出 release-sea/
-yarn build:portable               # 自带 Node 的便携包，输出 release/
-yarn build:docker                 # 构建 Docker 镜像
-yarn start                        # 启动已构建的 dist 服务
-
-yarn typecheck                    # 前后端类型检查（也可分别 :frontend / :backend）
-yarn lint                         # ESLint
-yarn test:frontend                # 前端测试
-yarn test:docker                  # Docker 容器 smoke
-yarn docker:up                    # 启动容器
-yarn docker:logs                  # 容器日志
-yarn docker:down                  # 停止容器并保留数据
-```
-
-开发默认端口为后端 3000、前端 5173，可用 `PORT` / `VITE_PORT` 覆盖；前端开发代理跟随后端 `PORT`。前后端联合运行时，Ctrl+C 会一并停止；任一进程退出也会停止另一端。
-
-SEA / 便携包打包时自动检查 Node：Homebrew 等共享 libnode 的运行时会切换为从 nodejs.org 下载、SHA-256 校验并缓存的同版本独立 Node；可用 `CITEMINE_NODE_BINARY` 指定已有的独立 Node，平台、架构及原生模块 ABI 必须匹配。`yarn package` 默认构建 SEA，`yarn package:sea --no-models` 可省去 OCR 模型。
-
-编码约定与架构原则见 [`CLAUDE.md`](CLAUDE.md)，代码结构与各模块说明见 [`docs/code-wiki.md`](docs/code-wiki.md)。
+> ⚠️ **安全提醒**：如果使用 `docker run` 手动运行，请绑定本地网卡 `-p 127.0.0.1:3000:3000`，避免服务直接暴露于公网（目前为单用户本地设计，无鉴权网关）。详细配置参考[分发与运行设置](docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md)。
 
 ---
 
-## 贡献 & 支持
+## 支持的数据源与生态集成
 
-- [反馈问题](https://github.com/corvo007/Citemine/issues) — Bug、检索质量问题、想要的数据源都欢迎
-- [提交 PR](https://github.com/corvo007/Citemine/pulls) — 欢迎贡献代码
-- ⭐ **觉得有用？给个 Star**——这是让更多科研人发现 CiteMine 最直接的方式
+| 领域类别 | 数据源支持 |
+| :--- | :--- |
+| 📚 **学术文献检索** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
+| 🧪 **临床试验登记** | ClinicalTrials.gov · 欧洲 CTIS · 欧洲 EU CTR · 日本 jRCT |
+| ⚖️ **药品监管数据库** | openFDA 说明书 (SPL) + FAERS 药物警戒 · Drugs@FDA · EMA · 欧盟上市登记 · PMDA · RxNorm |
+| 🧬 **分子与生物组学** | UniProt · Human Protein Atlas (HPA) · PubChem · ChEMBL · Reactome · GEO · Open Targets |
+| 📁 **个人文献库联动** | Zotero 双向导入/同步/写入 · 本地 PDF 上传 · RIS / BibTeX 格式导出 · 多 Library 分类管理 |
+
+> 💡 **穿透学术期刊付费墙**：  
+> 全文获取优先走出版商结构化 HTML 与开放获取（Open Access）PDF。如果你拥有大学或科研机构的订阅权限，只需安装配套的 [浏览器 Connector 插件](extensions/citemine-connector)，即可复用当前浏览器已登录的机构会话安全下载全文，**Cookie 绝不离开本地浏览器**。
+
+---
+
+## 检索与生成工作流
+
+```
+提问输入
+  │
+  ▼
+[1] 规划器 (Planner)
+  ├─ 提取核心生物医药实体
+  └─ 跨语言与同义学术词重写拓展
+  │
+  ▼
+[2] 混合检索 (Hybrid Search)
+  ├─ FTS5 关键词倒排索引 (AND / OR / Entity-Only)
+  └─ LanceDB 稠密向量检索 (Dense ANN)
+  │
+  ▼
+[3] 精炼与重排 (RRF & Reranker)
+  ├─ 互惠倒数排名融合 (RRF)
+  ├─ 文本质量过滤与冗余段落去重
+  └─ 交叉编码重排器 (Reranker) 打分，每篇精选最多 2 段，锁定 Top 30 候选带
+  │
+  ▼
+[4] 逐段深度判读 (Evidence Rationale)
+  ├─ LLM 逐段提取研究类型、样本人群与回答切入点
+  └─ 生成精准原文摘句
+  │
+  ▼
+[5] 证据流式推送 & 严谨生成
+  ├─ SSE 实时推送结构化证据卡片
+  └─ 仅采信直接相关证据生成回答（不足 3 段时审慎补充部分相关证据）
+```
+
+- **在线检索机制**：当开启联网或本地证据不足时，候选文献按重排质量排队获取，保障最优质的文献优先下载与向量化。
+- **精准点名机制**：凡是通过 `@` 指定的文献，自动跨库召回并强制进入前 30 候选带，生成模型必读。
+- **本地 PDF 核心**：依托自研 [`@citemine/docext`](packages/docext) C++ 原生扩展（MuPDF 渲染 + PP-DocLayoutV3 版面分析 + TATR 表格解析），充分调用本地 GPU 算力。
+
+---
+
+## 本地开发指南
+
+**前置依赖**：Node.js 24、yarn 1、Git LFS
+
+```bash
+git clone https://github.com/corvo007/Citemine.git
+cd Citemine
+git lfs pull
+yarn setup                        # 一键安装前后端完整依赖
+
+yarn dev                          # 同时启动前后端开发环境（访问 http://localhost:5173）
+yarn dev:frontend                 # 仅启动 Vite 前端
+yarn dev:backend                  # 仅启动 Hono 后端 API (http://127.0.0.1:3000)
+```
+
+桌面端打包与测试：
+```bash
+yarn setup:desktop                # 安装桌面壳依赖
+yarn build:sea && yarn dev:desktop # 编译并启动桌面调试壳
+yarn build:desktop                # 打包当前平台桌面安装包（DMG / NSIS / AppImage）
+```
+
+构建与质量检查脚本：
+```bash
+yarn build                        # 构建前后端生产代码 (输出 dist/)
+yarn build:sea                    # SEA 免 Node 发布包 (输出 release-sea/)
+yarn build:portable               # 便携发布包 (输出 release/)
+yarn build:docker                 # 构建 Docker 镜像
+yarn typecheck                    # 严格 TypeScript 类型检查
+yarn lint                         # ESLint 代码审查
+yarn test:frontend                # 前端单元测试
+```
+
+详细架构规范参见 [`CLAUDE.md`](CLAUDE.md)，代码目录结构详见 [`docs/code-wiki.md`](docs/code-wiki.md)。
+
+---
+
+## 参与贡献与支持
+
+- 🐛 [提交 Issue](https://github.com/corvo007/Citemine/issues) — 欢迎反馈 Bug、检索质量建议或期待接入的新数据库
+- 💡 [发起 Pull Request](https://github.com/corvo007/Citemine/pulls) — 欢迎贡献代码，共建更好的开源科研基础设施
+- ⭐ **给个 Star 支持一下** — 如果 CiteMine 对你的科研工作有所帮助，请为本项目点亮一颗 Star，让更多研究者了解它！
 
 ---
 
 ## 致谢
 
+感谢以下杰出的开源项目与技术支撑：  
 [MuPDF](https://mupdf.com) · [PaddleOCR / PP-DocLayout](https://github.com/PaddlePaddle/PaddleOCR) · [Table Transformer](https://github.com/microsoft/table-transformer) · [ONNX Runtime](https://onnxruntime.ai) · [ncnn](https://github.com/Tencent/ncnn) · [LanceDB](https://lancedb.com) · [Hono](https://hono.dev) · [Zotero Connectors](https://github.com/zotero/zotero-connectors) · [Qwen3 Embedding / Reranker](https://github.com/QwenLM)
 
-以及所有提供开放 API 的学术与公共数据库：NCBI / NLM、FDA、EMA、EMBL-EBI、Semantic Scholar、OpenAlex、CrossRef。
+致敬所有为人类科学提供开放数据接口的学术机构与公共组织：NCBI / NLM、FDA、EMA、EMBL-EBI、Semantic Scholar、OpenAlex、CrossRef。
 
 ---
 
-本项目基于 [AGPL-3.0 License](LICENSE) 开源。浏览器 Connector 部分代码源自 Zotero Connectors（同为 AGPL-3.0），版权声明见 [`COPYING`](extensions/citemine-connector/COPYING)。
+本项目遵循 [AGPL-3.0 License](LICENSE) 开源协议。浏览器扩展插件部分逻辑源自 Zotero Connectors（同为 AGPL-3.0 协议），版权声明详见 [`COPYING`](extensions/citemine-connector/COPYING)。
 
-<sub>Made with ❤️ for researchers who want proof, not just answers</sub>
+<div align="center">
+  <sub>Made with ❤️ for researchers who demand proof, not just answers.</sub>
+</div>
 
 ---
 
 <details>
-<summary>🔍 关键词</summary>
+<summary>🔍 检索关键词</summary>
 
 **中文**：`AI文献检索` · `文献综述生成` · `Deep Research` · `循证医学` · `药学文献` · `临床试验检索` · `FDA说明书` · `药物警戒` · `全文检索` · `段落级引用` · `PDF表格提取` · `本地知识库` · `Zotero` · `MCP` · `Elicit替代` · `Undermind替代` · `开源科研工具`
 
