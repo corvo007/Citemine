@@ -86,14 +86,12 @@ export function listPassagesToExplain(queryId: string, limit: number) {
       objectType: contexts.objectType,
       sourceText: contexts.sourceText,
       summary: contexts.summary,
-      abstract: works.abstract,
       table: sql<string | null>`CASE WHEN ${contexts.objectType} = 'table' AND json_valid(${evidenceObjects.rawPayload})
         AND json_type(${evidenceObjects.rawPayload}, '$.content') = 'text'
         THEN NULLIF(json_extract(${evidenceObjects.rawPayload}, '$.content'), '') END`,
     })
     .from(contexts)
     .leftJoin(evidenceObjects, and(eq(evidenceObjects.id, contexts.id), eq(evidenceObjects.workId, contexts.workId)))
-    .leftJoin(works, eq(works.id, contexts.workId))
     .where(eq(contexts.queryId, queryId))
     .orderBy(asc(contexts.rank))
     .limit(limit)
@@ -104,7 +102,6 @@ export function listPassagesToExplain(queryId: string, limit: number) {
       section: row.section,
       objectType: row.objectType,
       text: row.table ?? row.sourceText ?? row.summary,
-      abstract: row.abstract,
     }));
 }
 
