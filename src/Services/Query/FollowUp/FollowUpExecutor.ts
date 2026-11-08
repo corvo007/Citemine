@@ -145,6 +145,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
         text: context.sourceText ?? context.summary,
         abstractOnly: context.fullTextAvailable === 0,
         doi: context.docDoi,
+        rationale: context.rationale,
       });
     }
   } else {
@@ -178,7 +179,9 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   const userMessage = buildFollowUpUserMessage({
     kind,
     originalQuestion: query.question,
-    result: numbering.toShortTags(query.answer ?? ""),
+    // A list-only search has its evidence and no answer; any other run is followed up on its result.
+    result:
+      query.listOnly && (query.answer ?? "").trim().length === 0 ? null : numbering.toShortTags(query.answer ?? ""),
     passages,
     records,
     earlierTurns: earlier.map((other) => ({
@@ -205,7 +208,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   const searchTerms = new Set<string>();
   /** An answer as stored, with the sources it cites among those this turn found. */
   const cite = (raw: string): Omit<TurnOutcome, "status"> => {
-    const answer = numbering.toStored(raw, found.keys());
+    const answer = numbering.toStored(raw, found.keys(), userMessage);
     const cited = new Set(extractCanonicalCitationIds(answer));
     const evidence = [...found.values()].filter((item) => cited.has(item.contextId)).sort((a, b) => a.rank - b.rank);
     return { answer, evidence };

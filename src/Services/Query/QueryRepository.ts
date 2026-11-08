@@ -288,6 +288,16 @@ export function getQueryStatus(queryId: string) {
   return row ?? null;
 }
 
+/** How many passages a run lists (its numbered evidence). */
+export function countRankedContexts(queryId: string): number {
+  const row = db
+    .select({ n: sql<number>`count(*)` })
+    .from(contexts)
+    .where(and(eq(contexts.queryId, queryId), sql`${contexts.rank} is not null`))
+    .get();
+  return row?.n ?? 0;
+}
+
 // ── Orphan query cleanup ────────────────────────────────────
 
 const ACTIVE_STATUSES = ["queued", "searching", "answering"];

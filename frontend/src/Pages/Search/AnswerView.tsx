@@ -9,7 +9,7 @@ import { messageText } from "@/Lib/I18n/Message";
 import { FollowUpThread, RegenerateButton } from "../FollowUp/FollowUpThread";
 import type { useFollowUps } from "../FollowUp/useFollowUps";
 
-/** A quick search's answer under its name, with its actions and the follow-ups asked on it. */
+/** A quick search's answer (or, list-only, a note) under its name, with its actions and the follow-ups asked on it. */
 export function AnswerView({
   question,
   runName,
@@ -27,6 +27,7 @@ export function AnswerView({
   followUps,
   onRegenerate,
   onDeepResearch,
+  listOnly = false,
 }: {
   question: string;
   runName: string;
@@ -46,6 +47,8 @@ export function AnswerView({
   followUps: ReturnType<typeof useFollowUps>;
   onRegenerate: () => void;
   onDeepResearch: (question: string) => void;
+  /** A list-only search followed up on: no answer, only a note pointing at the evidence column. */
+  listOnly?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -65,16 +68,27 @@ export function AnswerView({
           {t("search.cancelledPartial")}
         </div>
       )}
-      <Markdown content={answer} citations={citations} />
+      {listOnly ? (
+        <p className="text-sm text-muted">{t("search.listOnlyThread")}</p>
+      ) : (
+        <Markdown content={answer} citations={citations} />
+      )}
       {streaming && <span className="cursor-blink" />}
       {finished && (
         <div className="mt-3 flex flex-wrap items-center gap-1">
-          <CopyButton
-            key={runKey}
-            label={t("search.copyAnswer")}
-            write={() => copyExportDocument(answerDocument(answer), { references: t("search.references") })}
+          {!listOnly && (
+            <CopyButton
+              key={runKey}
+              label={t("search.copyAnswer")}
+              write={() => copyExportDocument(answerDocument(answer), { references: t("search.references") })}
+            />
+          )}
+          <RegenerateButton
+            dropsTurns={followUps.turns.length}
+            onRegenerate={onRegenerate}
+            disabled={followUps.running}
+            label={listOnly ? t("search.rerun") : undefined}
           />
-          <RegenerateButton dropsTurns={followUps.turns.length} onRegenerate={onRegenerate} disabled={followUps.running} />
           <Button size="xs" variant="ghost" icon={FlaskConical} onClick={() => onDeepResearch(question)}>
             {t("search.toDeepResearch")}
           </Button>

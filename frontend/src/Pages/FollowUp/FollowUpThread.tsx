@@ -125,10 +125,13 @@ export function RegenerateButton({
   dropsTurns,
   onRegenerate,
   disabled,
+  label,
 }: {
   dropsTurns: number;
   onRegenerate: () => void;
   disabled?: boolean;
+  /** Names the action where it is not an answer being regenerated (a list-only search runs again). */
+  label?: string;
 }) {
   const { t } = useTranslation();
   const [armed, setArmed] = useState(false);
@@ -152,7 +155,7 @@ export function RegenerateButton({
         onRegenerate();
       }}
     >
-      {armed ? t("followUp.regenerateConfirm", { count: dropsTurns }) : t("followUp.regenerate")}
+      {armed ? t("followUp.regenerateConfirm", { count: dropsTurns }) : (label ?? t("followUp.regenerate"))}
     </Button>
   );
 }

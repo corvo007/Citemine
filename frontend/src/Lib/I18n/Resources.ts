@@ -92,6 +92,7 @@ export const resources = {
         listOnly: "只列证据",
         listOnlyDesc: "只检索并排序原文证据，不生成回答",
         rerun: "重新搜索",
+        listOnlyThread: "这次只列了证据，没有生成回答；证据在右栏，追问会引用它们。",
         noAnswerHint: "证据已检索到，但回答模型没有返回内容。可以重试，或在设置 → 模型角色里换一个回答模型。",
         noEvidence: "没有找到相关证据",
         noEvidenceLocalHint: "论文库里没有与问题相关的段落。可以先添加论文，或改用在线检索。",
@@ -350,6 +351,7 @@ export const resources = {
         listOnly: "Evidence only",
         listOnlyDesc: "Retrieve and rank source passages without writing an answer",
         rerun: "Search again",
+        listOnlyThread: "This search listed evidence without writing an answer; the evidence is in the right column, and follow-ups cite it.",
         noAnswerHint:
           "Evidence was retrieved, but the answer model returned nothing. Try again, or pick another answer model under Settings → Model roles.",
         noEvidence: "No relevant evidence found",

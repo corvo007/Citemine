@@ -10,7 +10,7 @@ import {
   isTaskRunning,
   startBackgroundTask,
 } from "@/Lib/Pipeline/TaskRegistry";
-import { getQueryStatus } from "@/Services/Query/QueryRepository";
+import { countRankedContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
 import {
   getFollowUp,
   insertFollowUp,
@@ -35,14 +35,16 @@ function requireFollowUp(queryId: string, followUpId: string): FollowUpRow {
 }
 
 /**
- * A turn can start once the run is over and has an answer, while no other turn on it is running, and
- * while the answer role has a model.
+ * A turn can start once the run is over and has a result (an answer, or a list-only search's evidence),
+ * while no other turn on it is running, and while the answer role has a model.
  */
 function assertCanAnswer(queryId: string): void {
   const query = getQueryStatus(queryId);
   if (query == null) throw new NotFoundError(`Query not found: ${queryId}`);
   if (isTaskRunning(queryId)) throw new BadRequestError("This run is still running");
-  if ((query.answer ?? "").trim().length === 0) throw new BadRequestError("This run has no answer to follow up");
+  if ((query.answer ?? "").trim().length === 0 && !(query.listOnly && countRankedContexts(queryId) > 0)) {
+    throw new BadRequestError("This run has no answer or evidence to follow up");
+  }
   if (listFollowUps(queryId).some((turn) => isTaskRunning(turn.id))) {
     throw new ConflictError("A follow-up on this run is still running");
   }
@@ -93,7 +95,7 @@ followUpsRoute.post(
     description: "后台任务，返回 SSE 观察流；断开不取消，可用 GET /:id/followups/:followUpId/stream 重连。",
     responses: {
       200: { description: "SSE event stream", content: { "text/event-stream": {} } },
-      400: { description: "运行仍在进行，或没有可追问的结果" },
+      400: { description: "运行仍在进行，或没有可追问的回答或证据" },
       404: { description: "查询不存在" },
       409: { description: "这次运行已有一个追问在进行" },
     },

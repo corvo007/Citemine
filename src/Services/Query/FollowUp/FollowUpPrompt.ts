@@ -1,6 +1,7 @@
 import type { RetrieveResult } from "@/Types/Library";
 import type { DrDomainEvidence } from "@/Types/DeepResearch";
 import type { DomainReference } from "@/Types/DomainReference";
+import type { EvidenceRationale } from "@/Types/EvidenceRationale";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { FollowUpPassage, FollowUpRecord } from "@/Types/FollowUp";
 import { splitContextPrefix } from "@/Lib/ContextPrefix";
@@ -19,13 +20,18 @@ export interface ThreadPassage {
   text: string;
   abstractOnly?: boolean;
   doi?: string | null;
+  /** The relevance judgment the reader sees on the passage's card, when the run judged it. */
+  rationale?: EvidenceRationale | null;
 }
 
 export interface FollowUpPromptInput {
   kind: "quick" | "deep_research";
   originalQuestion: string;
-  /** The answer or report, citations already shown as [E#] (and the report's own [n]). */
-  result: string;
+  /**
+   * The answer or report, citations already shown as [E#] (and the report's own [n]); null for a
+   * list-only quick search, which returned its evidence without an answer.
+   */
+  result: string | null;
   passages: ThreadPassage[];
   /** Records earlier follow-ups found, under their thread numbers. */
   records: FollowUpRecord[];
@@ -43,7 +49,7 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
     kind === "deep_research"
       ? `\n- The report cites its references as [n]; the reference list is at its end. Cite [n] for what the report already supports. Anything new needs evidence from your tools, cited [E#].`
       : "";
-  return `You answer a follow-up question about a research result the user is reading: a quick-search answer or a Deep Research report, with the evidence behind it.
+  return `You answer a follow-up question about a research result the user is reading: a quick-search answer, a quick-search evidence list or a Deep Research report, with the evidence behind it.
 
 ## How to answer
 
@@ -71,6 +77,7 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
 ## Citations
 
 - Factual claims cite the source they rest on with the tag shown on it, e.g. [E3]; several sources: [E3][E7]. Copy tags verbatim; never invent one or merge them as [E3, E7].
+- A tag is only a bracketed citation after the claim it supports; to refer to a source in a sentence, name its study, authors or design (e.g., "a 2019 cohort study [E3] found …").
 - Domain knowledge and your own reasoning need no citation.${reportRule}`;
 }
 
@@ -79,9 +86,13 @@ export const FOLLOW_UP_FINAL_PROMPT =
 
 export function buildFollowUpUserMessage(input: FollowUpPromptInput): string {
   const parts = [`# Original question\n\n${input.originalQuestion}`];
-  parts.push(`# ${input.kind === "deep_research" ? "Report" : "Answer"}\n\n${input.result}`);
+  if (input.result != null) parts.push(`# ${input.kind === "deep_research" ? "Report" : "Answer"}\n\n${input.result}`);
   if (input.passages.length > 0) {
-    parts.push(`# Evidence passages\n\n${input.passages.map(formatPassage).join("\n\n")}`);
+    const heading =
+      input.result == null
+        ? "# Evidence list\n\nThe user asked for the evidence only, so no answer was written. These are the search's passages in rank order, each with the relevance judgment shown to the user."
+        : "# Evidence passages";
+    parts.push(`${heading}\n\n${input.passages.map(formatPassage).join("\n\n")}`);
   }
   if (input.records.length > 0) {
     const lines = input.records.map((record) => `[E${record.rank}] ${recordHeadline(record.reference)}`);
@@ -112,7 +123,15 @@ function formatPassage(passage: ThreadPassage): string {
   const section = passage.section != null && passage.section.length > 0 ? ` · ${passage.section}` : "";
   const level = passage.abstractOnly === true ? " [Abstract only; full text not read]" : "";
   const locator = passage.doi != null ? `\nDOI: https://doi.org/${passage.doi}` : "";
-  return `[${passage.tag}] ${passage.title ?? "Untitled"}${byline.length > 0 ? ` (${byline})` : ""}${section}${level}${locator}\n${passage.text}`;
+  const judged = passage.rationale != null ? `\n${formatRationale(passage.rationale)}` : "";
+  return `[${passage.tag}] ${passage.title ?? "Untitled"}${byline.length > 0 ? ` (${byline})` : ""}${section}${level}${locator}${judged}\n${passage.text}`;
+}
+
+/** The judgment as the card shows it: the grade, the aspects it addresses and the note. */
+function formatRationale(rationale: EvidenceRationale): string {
+  const aspects = rationale.aspects.length > 0 ? ` (${rationale.aspects.join("; ")})` : "";
+  const note = rationale.explanation != null && rationale.explanation.length > 0 ? `: ${rationale.explanation}` : "";
+  return `Relevance shown to the user: ${rationale.relevance}${aspects}${note}`;
 }
 
 /** One line naming a record; its tool returns the frozen record again. */

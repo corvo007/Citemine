@@ -89,8 +89,10 @@ export function SearchPage() {
     [evidence],
   );
   const isRunning = statusStep !== "idle" && !done;
-  // A finished run with an answer takes follow-ups; text selected in it can be quoted in one.
-  const canFollowUp = routeQueryId != null && done && !isRunning && answer.length > 0;
+  // A finished run with an answer, or a list-only one with evidence, takes follow-ups; text selected
+  // in the answer or a turn can be quoted in one.
+  const canFollowUp =
+    routeQueryId != null && done && !isRunning && (answer.length > 0 || (listOnly && evidence.length > 0));
   // A finished run that found nothing; its stored answer is the API's English notice, worded here.
   const noEvidence = done && !cancelled && error == null && connectionError == null && evidence.length === 0;
   const refusalSection = runRefusalSection(connectionError);
@@ -379,8 +381,11 @@ export function SearchPage() {
       followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
     });
 
-  // A list-only run's evidence is its main content, so it moves out of the column beside the answer.
-  const evidenceMain = hasRun && listOnly && evidence.length > 0;
+  // A list-only run's evidence is its main content, so it moves out of the column beside the answer;
+  // once followed up, its thread takes the answer's place and the evidence goes back beside it.
+  const listLayout = hasRun && listOnly && followUps.turns.length === 0;
+  const listThread = hasRun && listOnly && followUps.turns.length > 0;
+  const evidenceMain = listLayout && evidence.length > 0;
   const statusError =
     !done || (answer.length > 0 && !noEvidence) || evidenceMain
       ? (error ?? (answer.length > 0 || evidenceMain ? connectionError : null))
@@ -415,7 +420,7 @@ export function SearchPage() {
               {t("search.toDeepResearch")}
             </Button>
           </>
-        ) : done && !noEvidence && answerBody.length > 0 ? (
+        ) : done && !noEvidence && (answerBody.length > 0 || listThread) ? (
           // Beside an answer the evidence column is narrow: the menu shows its icon, named on hover.
           <CitationExportMenu name={runName} variant="icon" collect={() => citedPapers(buildExport().doc.references)} />
         ) : null
@@ -427,7 +432,7 @@ export function SearchPage() {
     <div
       data-testid="search-workspace"
       className={
-        hasRun && listOnly
+        listLayout
           ? "flex h-full min-w-0 flex-col bg-surface"
           : "grid h-full min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] bg-surface md:grid-cols-[minmax(0,1fr)_clamp(300px,36%,30rem)] md:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,34rem)] lg:grid-rows-1"
       }
@@ -506,7 +511,7 @@ export function SearchPage() {
           {/* The answer scrolls on its own so the evidence panel beside it stays put; a list-only run has none. */}
           <article ref={articleRef} className={evidenceMain ? "hidden" : "min-h-0 flex-1 overflow-y-auto py-6 max-sm:pb-16"}>
             <div className="mx-auto w-full max-w-3xl">
-              {evidenceMain ? null : answer.length > 0 && !noEvidence ? (
+              {evidenceMain ? null : (answer.length > 0 || listThread) && !noEvidence ? (
                 <AnswerView
                   question={question}
                   runName={runName}
@@ -524,6 +529,7 @@ export function SearchPage() {
                   followUps={followUps}
                   onRegenerate={regenerateAnswer}
                   onDeepResearch={(asked) => navigate("/dr", { state: { question: asked } })}
+                  listOnly={listThread}
                 />
               ) : !hasRun ? (
                 isPreflightRefused ? null : <IdleState setQuestion={setQuestion} />
@@ -580,7 +586,7 @@ export function SearchPage() {
         }}
       />
 
-      {!(hasRun && listOnly) && evidencePanel}
+      {!listLayout && evidencePanel}
     </div>
   );
 }

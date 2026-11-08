@@ -1,5 +1,6 @@
 import { ShortTagRegistry } from "@/Lib/ShortTags";
 import {
+  bracketBareShortTags,
   canonicalCitationRegex,
   dropUnmappedCitations,
   normalizeCitationBrackets,
@@ -62,18 +63,19 @@ export class ThreadNumbering {
   }
 
   /**
-   * The model's answer as stored: its [E#] become the ids they stand for, citations of nothing on
-   * the page or among `found` (this turn's new sources) are dropped, and the report's records take
-   * the report's numbers.
+   * The model's answer as stored: its [E#] (and tags written as words, unless `read`, the material it
+   * was given, uses that word itself) become the ids they stand for, citations of nothing on the page
+   * or among `found` (this turn's new sources) are dropped, and the report's records take the
+   * report's numbers.
    */
-  toStored(raw: string, found: Iterable<string>): string {
+  toStored(raw: string, found: Iterable<string>, read: string): string {
     const tagToContextId = new Map<string, string>();
     for (const [tag, key] of this.tags.toCanonicalMap()) {
       const contextId = this.contextIdByKey.get(key);
       if (contextId != null) tagToContextId.set(tag, contextId);
     }
     const known = new Set([...this.tagByContextId.keys(), ...found]);
-    const cited = normalizeCitationBrackets(raw, { numbered: true });
+    const cited = bracketBareShortTags(normalizeCitationBrackets(raw, { numbered: true }), tagToContextId, read);
     const answer = dropUnmappedCitations(remapShortCitations(cited, tagToContextId), known);
     return answer.replace(canonicalCitationRegex(), (whole, id: string) => {
       const refNum = this.reportNumberById.get(id);
