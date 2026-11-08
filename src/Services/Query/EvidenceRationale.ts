@@ -244,8 +244,13 @@ function tagKey(tag: string): string {
   return tag.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
-/** How wide a tag may be, a CJK character counting as two: a short phrase in any language, never a sentence. */
-const MAX_TAG_WIDTH = 24;
+/**
+ * How wide a tag may be, a CJK character counting as two: a short phrase in any language, never a
+ * sentence. 24 dropped common English designs ("clinical pharmacokinetic study", "in vitro
+ * cytotoxicity assay": 51 tags on six English questions, 11-08); tags sit on their own row and a
+ * badge truncates with the full label on hover.
+ */
+const MAX_TAG_WIDTH = 40;
 const WIDE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 function tagWidth(tag: string): number {
@@ -261,7 +266,10 @@ export function normalizeEvidenceTags(modelTags: readonly EvidenceTag[]): Eviden
   for (const tag of modelTags) {
     const label = tag.label.trim();
     const key = tagKey(label);
-    if (key.length === 0 || tagWidth(label) > MAX_TAG_WIDTH) continue;
+    if (key.length === 0 || tagWidth(label) > MAX_TAG_WIDTH) {
+      if (key.length > 0) log.warn({ module: "EvidenceRationale", label }, "Evidence tag dropped: too wide");
+      continue;
+    }
     if (kept.some((other) => tagKey(other.label).includes(key) || key.includes(tagKey(other.label)))) continue;
     kept.push({ label, kind: tag.kind });
   }
