@@ -111,7 +111,7 @@
 
 ### 放弃
 
-明确不做，原因见 `docs/plans/abandoned.md`，提议新方向前先查：Elasticsearch 检索后端；Patchright 内置浏览器渲染回退；LitQA2 等 benchmark 评测；Google Scholar / 浏览器搜索与下载；`serve --config` 支持 .env；存量回填与重处理；阅读页（PDF viewer / HTML 渲染）；存量 chunk 清洗；旧向量库重建前入库回滚；跨查询污染专项；Phase 7 OHR-Bench；检索 / 文本处理 native 迁移；引用段落的章节编号与完整标题路径；只列证据后补生成回答；独立聊天页；跨语言论文搜索；Query Routing 与 Library Analysis；课题反馈学习；DR 被打断 agent 的花费计入；中文注册 / 监管源（ChiCTR / NMPA / CDE）。
+明确不做，原因见 `docs/plans/abandoned.md`，提议新方向前先查：Elasticsearch 检索后端；Patchright 内置浏览器渲染回退；LitQA2 等 benchmark 评测；Google Scholar / 浏览器搜索与下载；`serve --config` 支持 .env；存量回填与重处理；阅读页（PDF viewer / HTML 渲染）；存量 chunk 清洗；旧向量库重建前入库回滚；跨查询污染专项；Phase 7 OHR-Bench；检索 / 文本处理 native 迁移；引用段落的章节编号与完整标题路径；只列证据后补生成回答；独立聊天页；跨语言论文搜索；Query Routing 与 Library Analysis；课题反馈学习；DR 被打断 agent 的花费计入；中文注册 / 监管源（ChiCTR / NMPA / CDE）；期刊推荐（不在本产品做，可另做独立工具）。
 
 ## 架构约束
 

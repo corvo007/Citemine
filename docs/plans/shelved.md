@@ -6,7 +6,6 @@
 | --- | --- | --- |
 | Cloud-First / Go-to-Market | `docs/plans/2026-03-29-cloud-first-strategy-pivot.md`、`docs/plans/2026-03-30-go-to-market-strategy.md` | 04-10 修正：技术架构与多渠道分发仍有参考价值，摩擦漏斗与数据飞轮废弃 |
 | Provider 插件化 | `docs/research/2026-04-01-provider-plugin-architecture.md` | 不做 Open Core；高级 provider 独立包，核心单仓库开源 |
-| 期刊推荐 | `docs/plans/2026-03-24-journal-recommendation.md` | 数据已就绪，自用功能，优先级低 |
 | Online 快搜速度 | `docs/reports/2026-10-29-quick-search-trace-review.md`；首轮 `docs/reports/2026-10-29-quick-search-timing-review.md` | 10-29 同题 hybrid 两次成功为 63.901 / 68.399 s；复跑新增 120 向量、无排序超时。另一扩展题 147.382 s 有 30 s 排序超时重试与较慢获取入库；按实际需求观察这些长尾，旧 88.7 s p50 仅作历史基线 |
 | 商业模式 | `docs/plans/2026-05-12-cost-model-and-monetization-strategy.md` | 开源 + BYOK + 学术服务订阅；条件（前端完成 + 前 10 用户反馈）未满足 |
 | 遥测与日志埋点 | `docs/plans/2026-06-30-backlog-design-notes.md` | 先收集、后加 opt-out；log / trace 取舍与 attrs taxonomy 待统一，暂无紧迫需求 |

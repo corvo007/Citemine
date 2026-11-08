@@ -2,7 +2,9 @@
 
 **Goal:** 根据用户的摘要/草稿/描述，推荐适合投稿的期刊。支持两种入口：直接输入摘要匹配（无 LLM），或通过聊天交互引导推荐。
 
-**Status:** 搁置，等 Deep Research 核心功能打磨完后实施。
+**Status:** 2026-11-08 移出本产品（用户决定，可另做独立工具），原因见 `docs/plans/abandoned.md`。原状态：搁置，等 Deep Research 核心功能打磨完后实施。
+
+**数据来源问题（11-08）：** 下面这份本地数据按 `journal_data/数据来源.md` 是经 ai4scholar 的 Supabase 权限漏洞拉取的，含爬取的 LetPub 用户评论与 JCR 授权数据，不是公开来源，不能用于对外产品；另做时用公开来源重建（OpenAlex、Scimago、DOAJ）。
 
 **数据来源:** 本地 `journal_data/jrec_dump/`（23,442 本期刊，2026-01-29 快照），无需外部 API。
 
