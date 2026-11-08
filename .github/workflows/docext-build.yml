@@ -164,4 +164,4 @@ jobs:
         with:
           name: docext-${{ matrix.platform }}-${{ matrix.arch }}
           path: artifacts/
-          retention-days: 30
+          retention-days: 7

@@ -208,12 +208,16 @@ jobs:
         working-directory: dist-pkg
         run: npm pack --dry-run
 
+      # The release is the npm package; the artifact is a convenience copy. The repository's
+      # artifact storage quota (62 kept builds, 3.1 GB) failed this step on 2026-11-08 after all
+      # four platform packages had published, and that must not stop the main package.
       - name: Upload build artifact
         uses: actions/upload-artifact@v6
+        continue-on-error: true
         with:
           name: docext-${{ matrix.platform }}-${{ matrix.arch }}
           path: dist-pkg/
-          retention-days: 30
+          retention-days: 7
 
   # ── Publish main JS package (after all platform packages) ──
   publish-main:
