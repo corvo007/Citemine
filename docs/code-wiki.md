@@ -127,7 +127,9 @@ POST /api/queries
 → retrieval   LocalRetrieval：FTS(AND/OR + entity-only) + ANN → RRF
               （online / hybrid 时再走 OnlineSearch：多源搜索 → enrich（15 s 截止）→ 候选排序 → 前 10 篇获取，入库名额按排名给
                Lib/Pipeline/RankedQuota → 补检索）
-→ reranking   Reranker 全候选打分，每篇最多两段；前 30 条为候选带
+→ cited       问题 @ 引用了论文时：被引论文在全部库里不加筛选召回，并入候选（规划 / 检索 / 重排看到的 @label 是 "[cited paper]"，
+              判读看到题名，回答看原问题；Lib/PaperMentions、Services/Library/PaperMentions）
+→ reranking   Reranker 全候选打分，每篇最多两段；前 30 条为候选带（CandidateFusion.keepCitedPapers 保证被引论文的段落在带内）
 → evidence    EvidenceBuilder 组装证据（先推给前端）
 → explaining  EvidenceRationale（两种模式）：规划后拆出问题「方面」（信息需求，不含概念），与检索并行；证据入库后候选带
               （前 30 条，CANDIDATE_BAND）每 5 条一批交总结角色，摘句经 Lib/QuoteLocator 在原文中核对后写入
@@ -236,6 +238,7 @@ Orchestrator.deepResearchExecute
 | 前端文案 / 颜色 | `frontend/src/Lib/I18n/`（`Resources.ts` 总表，`Dr.ts` / `Settings.ts` / `DrTimeline.ts` / `DrNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
 | 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
 | 数据目录 / 版本 / 空闲退出 | `Lib/Paths.ts`、`Lib/Version.ts`、`Lib/IdleClock.ts`；构建标记在 `src/Build.d.ts` |
+| 输入框 @ 引用论文 | 前端 `frontend/src/Features/Mentions/`（面板、引用条、`usePaperMentions`）；后端 `Lib/PaperMentions.ts`（提示词清单与问题改写）、`Services/Library/PaperMentions.ts`（查论文）、面板排序 `Lib/PaperMatch.ts`，见 `docs/plans/2026-11-08-list-only-follow-ups-and-paper-mentions.md` |
 | 页内查找（⌘F，含虚拟列表与折叠内容） | `frontend/src/Features/Find/`；页面用 `useFindSurface` 登记区域、`useFindReveal` 响应跳转，见 `docs/plans/2026-10-31-in-page-find.md` |
 | 运行页的 SSE 跟随、重连、取消 | `frontend/src/Lib/Sse/useRunStream.ts`、`useRunRecovery.ts`；快照回放在 `stores/*Store.ts` 的 `applyReplay` |
 | 桌面壳 / Docker | `desktop/src/`（`main.ts`、`backend.ts`、`navigation.ts`）/ `Dockerfile`、`compose.yaml`、`scripts/smoke-docker.mjs` |

@@ -21,10 +21,57 @@
 - 前提变化（第一原则 #20）：追问原来假设"运行有回答"。受影响的有：接口门槛（`Routes/FollowUps.ts` 的 `assertCanAnswer`）、追问提示词（结果段写的是 Answer）、前端 `canFollowUp`、只列证据页的布局。
 - 给模型的材料与读者看到的一致（教训 #77）：没有回答时说明用户只要了证据列表，证据按名次全给，带读者看到的相关性判读（direct / partial / none 与说明）。
 
+已实现（`383c36c8`）：
+- 接口：`assertCanAnswer` 放行"有回答"或"只列证据且有证据"的运行；400 说明改为"没有可追问的回答或证据"。
+- 提示词：只列证据的运行没有 Answer 段，证据段标题改为 Evidence list 并说明"用户只要了证据，按名次排列，带用户看到的相关性判读"；每段证据凡有判读（只列证据全部、回答模式的前 30 段）都带 `Relevance shown to the user: direct (方面): 说明`。
+- 页面：`listLayout`（只列证据且还没有追问）保持全宽证据；有追问后 `listThread` 用回答运行的两栏，回答位置换成一句说明，操作是「重新搜索」「转 DR」。
+- 顺带修的：追问回答此前没有快搜回答的裸标签修复，测试轮在正文写了「E15」。`ThreadNumbering.toStored` 改用 `bracketBareShortTags`（模型读过的材料作对照），追问提示词补上同一条规则。重跑同一轮：0 个裸标签、9 处引用。
+- 验证：Suzuki 配体题（非临床，17 段只列证据）上追问"哪几条直接比较 XPhos 与 SPhos"，回答逐条核对 17 段、指出 SPhos 未出现、在线补查到 Buchwald 2005 并说明只读到摘要。
+
 ## @ 引用论文
 
-见下方实现记录（实施中）。
+### 数据与接口
+
+- `PaperMention = { paperId, label }`（`Types/Library.ts`，最多 10 篇）。`label` 是问题文字里 @ 后面的那段（如「Greene 2022」），让问题能指名某篇。
+- `POST /api/queries`（快搜与 DR）与 `POST /api/queries/:id/followups` 的 body 加 `mentions`（默认 `[]`），存在 `queries.mentions` / `followups.mentions`（JSON，默认 `[]`），重新生成、DR 续跑沿用。新请求引用不存在的论文返回 400；存下的问题重跑时论文已删就跳过并 warn（`Services/Library/PaperMentions.ts`）。
+- 论文列表 `GET /api/papers?q=` 改为每个词都要出现（任意顺序），可搜的字段加上年份：「greene sodium」「lin 2011」都能找到；原来要求整串连续出现。论文库页的搜索同样受益。
+- 新增 `sortBy=relevance`（`Lib/PaperMatch.ts`）：每个词按第一作者姓 5、其他作者姓 4、年份 3、题名词首 2、其他位置 1 计分。@ 面板有查询词时用它；空查询列最新入库的。实测前：「lin 2011」排出的是题名里有 clinical 的论文，Lin 2011 不在前 4；「kawabata」先列出他只是合作者的论文。
+- 姓的取法（`Lib/AuthorName.ts`，前后端共用）：一般是最后一个词（「Stephen J. Greene」），最后一个词是大写缩写时取第一个词（「Krishnamurthy A」「Smith JD」）。实测前，按最后一个词取，一篇论文的标签成了「@A 2022」。
+
+### 三种运行里的含义
+
+| 运行 | 做法 |
+| --- | --- |
+| 快搜（本库 / 混合 / 在线） | 被引论文在全部库里、不加筛选地召回（`localRetrieval` 的 `paperIds`），与正常检索的候选合并后一起重排；`keepCitedPapers` 保证它们的段落（每篇照常最多 2 段）留在前 `topN` 与 30 段候选带里，挤掉的是排名最低的非引用段落，也不受最低重排分过滤；判读照常打分，回答无论判读结果都读这些段落（`selectAnswerEvidence` 的 `required`），提示词列出被引论文并标出它们的证据，要求说明每篇在这个问题上说了什么、或没有涉及 |
+| 追问 | 用户消息加「Papers the user cited」，提示词要求先用 read_paper / search_library(paperIds) 读，再按需检索 |
+| DR | Coordinator 拿到附了被引论文清单的问题；每个 Researcher 的消息在 Coordinator 分析之后、任务之前加同一段「Papers the user cited」（同一轮共享前缀，教训 #72），要求先读与子问题相关的 |
+
+- 规划、检索、重排看到的问题里，`@label` 换成「[cited paper]」；判读看到「label ("题名")」；回答看原问题（带 @label）和被引清单。
+  - 最初三处都换成论文标题，实测把标题的主题带进了整次检索：SGLT2 题里引用一篇他汀不耐受的论文，另外三篇他汀论文进了候选带，判读还把其中一篇判成 direct（第一原则 #14：问题出在"把标题写进检索问题"这一步）。
+  - 改成「[cited paper]」后判读又出了问题：它给问题拆出方面「被引论文报告的研究结果」，再把这个方面贴到别的论文上（Mikhail 2023 等），因为它不知道被引的是哪篇。判读只给候选带里已经选好的段落打分，看到题名不会再拉进新论文，所以只有判读改回带题名。改后方面变成「Greene 2022: reported findings」「Bytyçi 2022: reported findings」，只贴在这两篇的段落上，带内没有别的他汀论文。
+  - 遗留：问题是中文、题名是英文时，判读生成的方面标签是英文（上例三个方面都是英文）。只影响方面标签的语言，没有处理。
+- 没有 @ 时行为不变：`keepCitedPapers` 在空集合时就是 `slice`，`searchQuestion` 等于原问题，`required` 恒为假，回答的 `originalQuestion` 本来就是原问题。42 题重放不受影响。
+
+### 前提变化（第一原则 #20）
+
+- `search_library` 带 `paperIds` 时不再受运行的库范围限制，与 `read_paper` 一致：被引论文可能不在这次运行的库里。受影响的调用者：DR Researcher、追问（快搜追问原来按原查询的库搜）。不带 `paperIds` 的开放检索仍按范围。
+
+### 前端
+
+- `Features/Mentions/`：`Mentions.ts`（纯函数：识别正在输入的 @、插入、按「姓 年份」起名并加字母去重、删掉文字即取消引用）、`usePaperMentions.ts`（每个输入框一份：@ 后 120 ms 搜论文库，↑↓ / 回车 / Tab / Esc，输入法组字时不接管按键）、`MentionPanel.tsx`（浮在输入框下方，空间不够时在上方，按可见视口算，适配手机键盘；输入框上方的引用条显示全名、可移除）。
+- 快搜、DR、追问三个输入框接入；占位文字提示「@ 引用论文」。
+- 输入框保持 textbox 角色（用 `aria-autocomplete` / `aria-controls` / `aria-activedescendant` 指向面板）：改成 combobox 会让按角色找输入框的 6 个测试失败。
+- 标签按整词匹配：「@Kotit 2023」不算出现在「@Kotit 2023a」里。实测两篇 Kotit 2023 时，按前缀匹配会让移除第一个引用把第二个的文字截成「a」。移除引用后焦点回到输入框、光标在末尾。
+
+### 验证
+
+- 单元测试：`Features/Mentions/Mentions.test.ts` 6 例（识别 @、插入、起名与去重、缩写在后的姓、删文字取消引用、前缀标签）；前端全部 267 例通过；`yarn typecheck` / `yarn lint` 通过。
+- 快搜（本库，回答模式，SGLT2 / HFpEF 死亡率题，引用 Greene 2022 与无关的 Bytyçi 2022）：两篇都进了候选带（Greene 第 4、19 名，Bytyçi 第 29、30 名，重排分 0），带内没有别的他汀论文；回答先说两篇被引论文只有一篇与问题相关，再分别概述；没有裸标签。
+- 追问（BSH/BPA 题，按库检索的运行，引用另一个库里的 Lin 2011）：agent 先连续 5 次 `read_paper` 读这篇，回答指出它是体外研究、没有测肿瘤/血比，列出实际测到的细胞内硼浓度。
+- DR（引用 Lin 2011）：Coordinator 查了这篇的详情，第一个子问题就是"哪些体内研究跟进了 Lin 2011 的发现"；Researcher r1-1 第一个调用是 `read_paper` 读这篇；看到后取消。
+- 浏览器：Playwright（Chromium）桌面 1440×900 与手机 390×844 各 8 张截图（快搜面板、选中后的引用条、只列证据追问前、追问框面板、只列证据追问后两栏、引用两篇的回答、追问引用、DR 面板），都没有横向溢出和页面错误；内置浏览器里实测键盘选择、同名加字母、移除引用。内置浏览器发的 Esc 没有关掉面板，Playwright 里 Esc 能关，按面板外的按键注入问题处理，未改。
+- 截图里修掉的：手机上「证据在右栏」改成「追问会引用证据栏里的证据」（手机上证据在底部）。
 
 ## 当前状态
 
-实施中。
+已完成（`383c36c8` 只列证据追问，`0ae8387f` @ 引用论文）。遗留：判读方面标签在中英混合问题里用英文；没有为 @ 引用跑 42 题重放（无 @ 时代码路径不变）。
