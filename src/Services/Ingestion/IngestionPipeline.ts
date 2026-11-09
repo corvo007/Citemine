@@ -168,7 +168,6 @@ export async function runIngestionPipeline(
 
   const embed = await embedDone;
   if (arrived.length === 0) return results;
-  const embedFailed = !embed.ok;
   if (embed.ok) {
     config?.progress?.report({
       level: "stage",
@@ -189,41 +188,29 @@ export async function runIngestionPipeline(
     });
   }
 
-  // Cleanup: iterate ALL results (path-independent), not just downloadedFiles.
-  // Works already marked "ready" by earlier successful embed chunks survive.
+  // Cleanup: iterate ALL results (path-independent), not just downloadedFiles. Works already marked
+  // "ready" by earlier successful embed chunks survive; any other work written here, whatever its
+  // result (ingested, failed or cancelled after writing), is withdrawn now that the queue has drained.
   const succeeded = new Set(results.filter((r) => r.status === "ingested").map((r) => r.workId));
   const duplicates = new Set(results.filter((r) => r.status === "duplicate").map((r) => r.workId));
-  const failedWorkIds: string[] = [];
-
-  if (embedFailed) {
-    for (const r of results) {
-      if (r.status !== "ingested") continue;
-      const status = getWorkEmbeddingStatus(r.workId);
-      if (status !== "ready") failedWorkIds.push(r.workId);
-    }
-  } else {
-    for (const { workId } of downloadedFiles) {
-      if (!duplicates.has(workId) && !succeeded.has(workId)) failedWorkIds.push(workId);
-    }
+  const failedSet = new Set(
+    await withdrawUnembeddedWorks(results.filter((r) => r.status !== "duplicate").map((r) => r.workId)),
+  );
+  // Downloads that never became a work: their files go too.
+  const failedDownloads = downloadedFiles.filter(
+    ({ workId }) => !duplicates.has(workId) && !succeeded.has(workId) && !failedSet.has(workId),
+  );
+  for (const { workId, path, contentHash } of failedDownloads) {
+    cleanupFailedWork(workId, path, contentHash);
+    failedSet.add(workId);
   }
 
-  if (failedWorkIds.length > 0) {
-    await cleanupLanceDbForWorks(failedWorkIds);
-  }
-
-  const failedSet = new Set(failedWorkIds);
-  for (const { workId, path, contentHash } of downloadedFiles) {
-    if (failedSet.has(workId)) cleanupFailedWork(workId, path, contentHash);
-  }
-  const downloadedWorkIds = new Set(downloadedFiles.map((d) => d.workId));
-  for (const id of failedWorkIds) {
-    if (!downloadedWorkIds.has(id)) cleanupFailedWork(id);
-  }
-
-  if (!embed.ok) {
+  if (failedSet.size > 0) {
     // Papers whose vectors were never written were rolled back above. Their result and their line in the
     // task's log (which said "ingested") carry why, so uploads, imports and the connector can show it.
-    const reason = `Embedding failed: ${embed.error.message}`;
+    const reason = embed.ok
+      ? "Stopped before all its vectors were written"
+      : `Embedding failed: ${embed.error.message}`;
     for (const [i, r] of results.entries()) {
       if (r.status !== "ingested" || !failedSet.has(r.workId)) continue;
       r.status = "failed";
@@ -238,6 +225,29 @@ export async function runIngestionPipeline(
   for (const item of arrived) discardStagedPdf(item.input.pdfPath);
 
   return results;
+}
+
+/**
+ * After a run's vector queue has drained, a work it wrote that is still "pending" never gets the rest
+ * of its vectors: withdraw it now, rows and stored files with it. Left in place it stayed searchable
+ * until the next start removed it as a crash leftover, taking the evidence of runs that had cited it
+ * (11-09 RLHF run, docs/plans/2026-11-09-pending-works-after-embedding-failure.md). Returns the works
+ * withdrawn; when their vectors cannot be deleted they are kept for the startup cleanup.
+ */
+export async function withdrawUnembeddedWorks(workIds: Iterable<string>): Promise<string[]> {
+  const pending = [...new Set(workIds)].filter((id) => getWorkEmbeddingStatus(id) === "pending");
+  if (pending.length === 0) return [];
+  const vectors = await cleanupLanceDbForWorks(pending);
+  if (!vectors.ok) {
+    log.warn(
+      { module: "Pipeline" },
+      `Kept ${pending.length} works without all their vectors for the next start: ${vectors.error.message}`,
+    );
+    return [];
+  }
+  for (const id of pending) cleanupFailedWork(id);
+  log.warn({ module: "Pipeline" }, `Withdrew ${pending.length} works whose vectors were not all written`);
+  return pending;
 }
 
 // ─── Single item processor (fulltext vs PDF+OCR branching) ───

@@ -2,7 +2,7 @@ import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
 import { scoreByKeywords } from "@/Services/Online/OnlineFilter";
 import { searchOnly } from "@/Services/Library/Operations";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
-import { ingestSingleItem } from "@/Services/Ingestion/IngestionPipeline";
+import { ingestSingleItem, withdrawUnembeddedWorks } from "@/Services/Ingestion/IngestionPipeline";
 import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
@@ -73,7 +73,9 @@ export async function onlineSearch(
   const embedQueue = new BoundedQueue<PendingEmbedding>(embedBatchSize * 3);
   const embedDone = runEmbedFlusher(embedQueue, embedBatchSize, tracer);
   const metadataFallbacks: MetadataFallback[] = [];
-  const ingested: string[] = [];
+  let ingested: string[] = [];
+  /** Every work this run tried to ingest, with its candidate: a work left without its vectors is withdrawn. */
+  const attempted = new Map<string, NormalizedPaper>();
 
   // Stops the remaining acquisitions once the best-ranked papers in play are ingested
   const quotaAc = new AbortController();
@@ -119,6 +121,7 @@ export async function onlineSearch(
         funnel?.overrideAcquisitionByWorkId(item.input.workId, "quota_skipped");
         return;
       }
+      attempted.set(item.input.workId, paper);
       try {
         const result = await ingestSingleItem(item, {
           ocrSem,
@@ -160,6 +163,17 @@ export async function onlineSearch(
   embedQueue.close();
   const embed = await embedDone;
   const embedFailed = !embed.ok;
+  // A paper written without all its vectors is withdrawn, not left searchable until the next start
+  // deletes it (11-09); the run cites its abstract instead, as for any paper that failed to ingest.
+  const withdrawn = new Set(await withdrawUnembeddedWorks(attempted.keys()));
+  if (withdrawn.size > 0) {
+    ingested = ingested.filter((workId) => !withdrawn.has(workId));
+    for (const workId of withdrawn) {
+      const paper = attempted.get(workId);
+      if (paper != null) collectFallback(metadataFallbacks, paper, plan);
+      progress.paper(workId, "embedding", "failed", "Its vectors were not all written; withdrawn", paper?.title);
+    }
+  }
   if (embed.ok) {
     progress.report({
       level: "stage",
