@@ -9,6 +9,7 @@ import { mapInternalResultToS2Paper, s2InternalResultSchema } from "@/Providers/
 import {
   S2_ORIGIN,
   s2WebGet,
+  s2WebPost,
   withS2WebSession,
   type InternalSearchOptions,
   type S2WebSession,
@@ -19,14 +20,17 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 /**
  * A paper page's references through the website's own API: it shows the reference lists the public
  * API withholds for some publishers (Science, Nature, ACS, Chicago, the RSS journals: 11-10 check),
- * needs no key, and names works by S2 paper ID. One request per paper, since its batch endpoint
- * returns paper cards only; 90 requests five at a time drew no WAF challenge (11-10 staged probe).
+ * needs no key, and names works by S2 paper ID. One request per paper for its references (90 requests
+ * five at a time drew no WAF challenge, 11-10 staged probe); the paper cards, with DOIs, come from its
+ * batch endpoint, one request for many (53 cards in 0.26 s).
  */
 
 /** References per request: the endpoint refuses pages of 200. Papers citing more keep their first 100 by relevance. */
 const REFERENCES_PER_REQUEST = 100;
 /** Requests in flight on one session. */
 const DETAIL_CONCURRENCY = 5;
+/** Paper cards per batch request. */
+const CARDS_PER_REQUEST = 100;
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 /** A reference the site could not match to a paper of its own has no ID: it cannot be counted or followed. */
@@ -57,6 +61,8 @@ const paperDetailSchema = z
   })
   .passthrough();
 type CitedPaper = z.infer<typeof citedPaperSchema>;
+type PaperCard = z.infer<typeof s2InternalResultSchema>;
+const paperCardsSchema = z.object({ papers: z.array(z.unknown()) }).passthrough();
 interface PaperDetail {
   paper: z.infer<typeof s2InternalResultSchema>;
   cited: CitedPaper[];
@@ -112,37 +118,71 @@ function isChallenge(error: unknown): boolean {
   return error instanceof ProviderError && error.details?.["wafAction"] != null;
 }
 
-/** Papers by S2 ID through one session, five requests at a time; a paper that fails is left out (one warning). */
-async function details(
-  s2Ids: string[],
-  references: number,
-  options: InternalSearchOptions,
-): Promise<Map<string, PaperDetail>> {
+/** One session opened on the first paper's page, as a reader would arrive there. */
+function inSession<T>(
+  firstId: string,
+  config: ReferenceSourceConfig,
+  signal: AbortSignal | undefined,
+  use: (session: S2WebSession) => Promise<T>,
+): Promise<T> {
+  return withS2WebSession(`${S2_ORIGIN}/paper/${firstId}`, sessionOptions(config, signal), use);
+}
+
+/** Papers by S2 ID, five requests at a time; a paper that fails is left out (one warning). */
+async function details(session: S2WebSession, s2Ids: string[], references: number): Promise<Map<string, PaperDetail>> {
   const ids = [...new Set(s2Ids)];
-  if (ids.length === 0) return new Map();
-  return withS2WebSession(`${S2_ORIGIN}/paper/${ids[0]}`, options, async (session) => {
-    const found = new Map<string, PaperDetail>();
-    const failures: string[] = [];
-    await pMap(
-      ids,
-      async (id) => {
-        try {
-          found.set(id, await paperDetail(session, id, references));
-        } catch (error) {
-          options.signal?.throwIfAborted();
-          if (isChallenge(error)) throw error;
-          failures.push(error instanceof Error ? error.message : String(error));
-        }
-      },
-      { concurrency: DETAIL_CONCURRENCY, signal: options.signal },
+  const signal = session.options.signal;
+  const found = new Map<string, PaperDetail>();
+  const failures: string[] = [];
+  await pMap(
+    ids,
+    async (id) => {
+      try {
+        found.set(id, await paperDetail(session, id, references));
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (isChallenge(error)) throw error;
+        failures.push(error instanceof Error ? error.message : String(error));
+      }
+    },
+    { concurrency: DETAIL_CONCURRENCY, signal },
+  );
+  if (failures.length > 0)
+    log.warn(
+      { module: "S2Internal" },
+      `S2 web paper detail failed for ${failures.length}/${ids.length}: ${failures[0]}`,
     );
-    if (failures.length > 0)
-      log.warn(
-        { module: "S2Internal" },
-        `S2 web paper detail failed for ${failures.length}/${ids.length}: ${failures[0]}`,
-      );
-    return found;
-  });
+  return found;
+}
+
+/** Paper cards (title, authors, year, venue, DOI, citations, abstract) by S2 ID, keyed by ID. */
+async function paperCards(session: S2WebSession, s2Ids: string[]): Promise<Map<string, PaperCard>> {
+  const ids = [...new Set(s2Ids)];
+  const cards = new Map<string, PaperCard>();
+  for (let i = 0; i < ids.length; i += CARDS_PER_REQUEST) {
+    const page = paperCardsSchema.parse(
+      await s2WebPost(
+        session,
+        "/api/1/paper/batch-v2",
+        { ids: ids.slice(i, i + CARDS_PER_REQUEST), model: "Paper" },
+        "S2 web paper cards",
+      ),
+    );
+    for (const card of parseEach(s2InternalResultSchema, page.papers, "S2 web paper cards")) cards.set(card.id, card);
+  }
+  return cards;
+}
+
+/** The references' cards, or none when the batch fails: the references then keep what the page lists. */
+async function cardsOrNone(session: S2WebSession, s2Ids: string[]): Promise<Map<string, PaperCard>> {
+  try {
+    return await paperCards(session, s2Ids);
+  } catch (error) {
+    session.options.signal?.throwIfAborted();
+    if (isChallenge(error)) throw error;
+    log.warn({ module: "S2Internal" }, `S2 web paper cards unavailable; references keep no DOI: ${String(error)}`);
+    return new Map();
+  }
 }
 
 function citedToS2Paper(cited: CitedPaper): S2Paper {
@@ -165,23 +205,37 @@ function citedToS2Paper(cited: CitedPaper): S2Paper {
 }
 
 export const referenceAdapter: ReferenceAdapter = {
-  // The page lists references without DOIs: they carry the S2 ID, title, authors, year and venue.
-  paperReferences: (paper, limit, config, signal) =>
-    paper.s2Id != null
-      ? details([paper.s2Id], Math.min(limit, REFERENCES_PER_REQUEST), sessionOptions(config, signal)).then((found) =>
-          (found.get(paper.s2Id ?? "")?.cited ?? []).map((cited) => normalizeS2Paper(citedToS2Paper(cited))),
-        )
-      : null,
+  // The page lists references without DOIs; their cards, one batch request for all, carry them.
+  paperReferences: (paper, limit, config, signal) => {
+    const s2Id = paper.s2Id;
+    if (s2Id == null) return null;
+    return inSession(s2Id, config, signal, async (session) => {
+      const cited = (await details(session, [s2Id], Math.min(limit, REFERENCES_PER_REQUEST))).get(s2Id)?.cited ?? [];
+      const cards = await cardsOrNone(
+        session,
+        cited.map((c) => c.id),
+      );
+      return cited.map((c) => {
+        const card = cards.get(c.id);
+        return normalizeS2Paper(card != null ? mapInternalResultToS2Paper(card) : citedToS2Paper(c));
+      });
+    });
+  },
   // The site does not look papers up by DOI: by S2 ID only.
   referenceIds: async (papers, config, signal) => {
-    const found = await details(await s2IdsOf(papers, signal), REFERENCES_PER_REQUEST, sessionOptions(config, signal));
+    const ids = await s2IdsOf(papers, signal);
+    if (ids.length === 0) return new Map();
+    const found = await inSession(ids[0] ?? "", config, signal, (session) =>
+      details(session, ids, REFERENCES_PER_REQUEST),
+    );
     return new Map([...found].map(([id, detail]) => [id, detail.cited.map((c) => c.id)]));
   },
   works: async (ids, config, signal): Promise<NormalizedPaper[]> => {
-    const found = await details(ids, 1, sessionOptions(config, signal));
+    if (ids.length === 0) return [];
+    const cards = await inSession(ids[0] ?? "", config, signal, (session) => paperCards(session, ids));
     return ids.flatMap((id) => {
-      const detail = found.get(id);
-      return detail == null ? [] : [normalizeS2Paper(mapInternalResultToS2Paper(detail.paper))];
+      const card = cards.get(id);
+      return card == null ? [] : [normalizeS2Paper(mapInternalResultToS2Paper(card))];
     });
   },
 };

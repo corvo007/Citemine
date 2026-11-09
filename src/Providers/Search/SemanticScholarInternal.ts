@@ -15,7 +15,6 @@ import {
 import type { SearchAdapter } from "@/Providers/Search/Types";
 
 export const S2_ORIGIN = "https://www.semanticscholar.org";
-const S2_INTERNAL_SEARCH = `${S2_ORIGIN}/api/1/search`;
 const S2_DOMAIN = "www.semanticscholar.org";
 const S2_INTERNAL_MAX_PAGE_SIZE = 10;
 
@@ -121,6 +120,20 @@ async function openSession(pageUrl: string, options: SessionOptions): Promise<S2
   return { client, uiVersion: bootstrap.uiVersion, pageUrl, options };
 }
 
+/** POST a JSON body to one of the website's API paths (`/api/1/...`) as its pages do, and parse the JSON. */
+export async function s2WebPost(session: S2WebSession, path: string, body: unknown, stage: string): Promise<unknown> {
+  const response = await session.client.fetch(`${S2_ORIGIN}${path}`, {
+    method: "POST",
+    headers: searchHeaders(session.options.profile, session.uiVersion, session.pageUrl),
+    body: JSON.stringify(body),
+    timeout: session.options.timeoutMs,
+    signal: session.options.signal,
+  });
+  const text = await response.text();
+  ensureStatus(stage, response, text.length);
+  return parseJson(text, stage);
+}
+
 /** GET one of the website's API paths (`/api/1/...`) as its pages do, and parse the JSON. */
 export async function s2WebGet(session: S2WebSession, path: string, stage: string): Promise<unknown> {
   const response = await session.client.fetch(`${S2_ORIGIN}${path}`, {
@@ -194,7 +207,6 @@ async function solveWafToken(client: Impit, challengeUrl: string, options: Sessi
 }
 
 async function requestInternalSearch(session: S2WebSession, query: string, limit: number): Promise<S2Paper[]> {
-  const { client, options } = session;
   const pageSize = clampInternalPageSize(limit);
   const payload = {
     queryString: query,
@@ -216,16 +228,8 @@ async function requestInternalSearch(session: S2WebSession, query: string, limit
     includePdfVisibility: true,
   };
 
-  const response = await client.fetch(S2_INTERNAL_SEARCH, {
-    method: "POST",
-    headers: searchHeaders(options.profile, session.uiVersion, session.pageUrl),
-    body: JSON.stringify(payload),
-    timeout: options.timeoutMs,
-    signal: options.signal,
-  });
-  const text = await response.text();
-  ensureStatus("S2 internal search", response, text.length);
-  return parseS2InternalResults(parseJson(text, "S2 internal search")).slice(0, limit).map(mapInternalResultToS2Paper);
+  const json = await s2WebPost(session, "/api/1/search", payload, "S2 internal search");
+  return parseS2InternalResults(json).slice(0, limit).map(mapInternalResultToS2Paper);
 }
 
 export function clampInternalPageSize(limit: number): number {
