@@ -57,6 +57,7 @@ function sourceFromReference(reference: ReportReferenceDetail): SourceView {
     section: reference.section,
     passage: reference.content,
     media: [],
+    paperId: isPaper ? reference.paperId : null,
   };
 }
 

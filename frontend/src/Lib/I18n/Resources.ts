@@ -203,6 +203,8 @@ export const resources = {
       },
       source: {
         citedPassage: "引用段落",
+        abstract: "论文摘要",
+        abstractFailed: "摘要读取失败：{{message}}",
         allAuthors: "展开全部 {{count}} 位作者",
         fewerAuthors: "收起",
         previousCitation: "上一处引用（←）",
@@ -477,6 +479,8 @@ export const resources = {
       },
       source: {
         citedPassage: "Cited passage",
+        abstract: "Abstract",
+        abstractFailed: "Could not load the abstract: {{message}}",
         allAuthors: "Show all {{count}} authors",
         fewerAuthors: "Show fewer",
         previousCitation: "Previous citation (←)",

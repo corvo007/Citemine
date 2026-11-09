@@ -9,10 +9,11 @@ import { asRecord } from "@/Lib/Records";
 import { paperLookupUnavailableSchema } from "@/Types/Library";
 import type { PaperChunk, PaperMetadata, RelatedPaper } from "@/Lib/Api/Types";
 import { AuthorList } from "@/Components/AuthorList";
+import { ClampedAbstract } from "@/Components/ClampedAbstract";
 import { Dialog } from "@/Components/Dialog";
 import { Markdown } from "@/Components/Markdown";
 import { normalizeInlineTable } from "@/Components/SourceInspector";
-import { Badge, Button, IconButton, cn } from "@/Components/Ui";
+import { Badge, Button, IconButton } from "@/Components/Ui";
 import { FulltextSourceBadge } from "@/Components/SourceBadges";
 import { CHUNK_WINDOW } from "./Shared";
 import { AddedTime } from "./AddedTime";
@@ -75,8 +76,6 @@ export function PaperDetail({
   // tag asks first.
   const [lastLibrary, setLastLibrary] = useState<string | null>(null);
   const lastLibraryName = lastLibrary == null ? "" : (libraryNames.get(lastLibrary) ?? lastLibrary);
-  const [expandedAbstractId, setExpandedAbstractId] = useState<string | null>(null);
-  const abstractExpanded = expandedAbstractId === paper.paperId;
 
   return (
     <aside className="absolute inset-y-0 right-0 z-20 flex w-full max-w-full shrink-0 flex-col border-l border-line bg-surface shadow-xl sm:w-[420px] sm:max-w-[calc(100%-2rem)] xl:relative xl:z-auto xl:max-w-[45vw] xl:shadow-none">
@@ -105,20 +104,13 @@ export function PaperDetail({
             <AddedTime value={paper.addedAt} />
           </div>
           {paper.abstract != null && (
-            <div className="mt-3">
-              <p className={cn("text-sm leading-relaxed text-ink-2", !abstractExpanded && "line-clamp-5")}>
-                {paper.abstract}
-              </p>
-              {paper.abstract.length > 240 && (
-                <button
-                  type="button"
-                  onClick={() => setExpandedAbstractId(abstractExpanded ? null : paper.paperId)}
-                  className="mt-1 text-xs font-medium text-accent hover:underline"
-                >
-                  {t(abstractExpanded ? "common.collapse" : "common.expand")}
-                </button>
-              )}
-            </div>
+            <ClampedAbstract
+              key={paper.paperId}
+              text={paper.abstract}
+              lines={5}
+              className="mt-3"
+              textClassName="text-sm"
+            />
           )}
           {detailError != null && <div className="mt-3 text-xs text-danger">{messageText(detailError)}</div>}
           <div className="mt-3 flex flex-wrap gap-2">

@@ -84,6 +84,7 @@ export function readNoteSources(
       section,
       passage: body,
       media: [],
+      paperId,
     };
     const title = paperTitle.length > 0 ? paperTitle : label;
     if (!sources.has(id))

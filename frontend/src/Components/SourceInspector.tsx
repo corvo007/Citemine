@@ -1,11 +1,15 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AuthorList } from "@/Components/AuthorList";
+import { ClampedAbstract } from "@/Components/ClampedAbstract";
 import { Markdown } from "@/Components/Markdown";
 import { ExtractionBadge, FulltextSourceBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
 import { Badge } from "@/Components/Ui";
 import { apiUrl } from "@/Lib/Api/Base";
+import { api } from "@/Lib/Api/Client";
+import { readError } from "@/Lib/Errors";
+import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 
 /**
@@ -42,6 +46,8 @@ export interface SourceView {
   /** The cited text; empty for records, whose body the caller supplies. */
   passage: string;
   media: EvidenceEvent["media"];
+  /** The paper whose abstract opens the view, before the passage; null for records and papers no longer stored. */
+  paperId: string | null;
 }
 
 /** A quick-search or follow-up passage, as the source panel shows it. */
@@ -68,7 +74,38 @@ export function sourceFromEvidence(item: EvidenceEvent): SourceView {
     section: item.section ?? null,
     passage: item.sourceText != null && item.sourceText.length > 0 ? item.sourceText : item.summary,
     media: item.media,
+    paperId: item.paperId ?? null,
   };
+}
+
+/** The passage is the abstract itself (its section, or a paper with no body): showing the abstract again repeats it. */
+function passageIsAbstract(source: SourceView): boolean {
+  if (source.objectType === "abstract" || source.fulltextSource === "abstract_only") return true;
+  const heading = source.section?.split(/\r?\n/u, 1)[0] ?? "";
+  return /^\s*(?:abstract\b|摘要)/iu.test(heading);
+}
+
+/** The paper's abstract, read when the view opens; nothing while it loads or when the paper has none. */
+function usePaperAbstract(paperId: string | null): { text: string | null; error: UiMessage | null } {
+  const [state, setState] = useState<{ paperId: string; text: string | null; error: UiMessage | null } | null>(null);
+  useEffect(() => {
+    if (paperId == null) return;
+    let cancelled = false;
+    api.getPaper(paperId).then(
+      (paper) => {
+        if (cancelled) return;
+        const text = paper.abstract?.trim() ?? "";
+        setState({ paperId, text: text.length > 0 ? text : null, error: null });
+      },
+      (err: unknown) => {
+        if (!cancelled) setState({ paperId, text: null, error: readError(err) });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [paperId]);
+  return state != null && state.paperId === paperId ? state : { text: null, error: null };
 }
 
 /**
@@ -115,6 +152,7 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
   const showPassage = source.passage.length > 0 && !passageIsTable;
   const page = source.pageNum != null ? t("search.pageLabel", { page: source.pageNum }) : null;
   const doiUrl = source.doi != null ? `https://doi.org/${source.doi}` : null;
+  const paperAbstract = usePaperAbstract(passageIsAbstract(source) ? null : source.paperId);
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -163,6 +201,25 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
           )}
         </div>
       </div>
+
+      {paperAbstract.text != null && (
+        <div className="space-y-3">
+          <div className="text-[11px] font-medium uppercase tracking-wide text-faint">{t("source.abstract")}</div>
+          <div className="rounded-lg border border-line bg-surface-2 p-4">
+            <ClampedAbstract
+              key={source.id}
+              text={paperAbstract.text}
+              lines={3}
+              textClassName="whitespace-pre-line text-[13px]"
+            />
+          </div>
+        </div>
+      )}
+      {paperAbstract.error != null && (
+        <div className="text-xs text-danger">
+          {t("source.abstractFailed", { message: messageText(paperAbstract.error) })}
+        </div>
+      )}
 
       {(showPassage || tables.length > 0) && (
         <div className="space-y-3">
