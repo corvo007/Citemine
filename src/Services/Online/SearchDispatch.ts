@@ -11,6 +11,7 @@ import type { ProgressLine } from "@/Types/Progress";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 import { journalQualityKey } from "@/Lib/MetadataText";
+import { normalizedTitleKey, prefersVersion, sameFirstAuthor } from "@/Lib/WorkIdentity";
 
 export { normalizeS2Paper };
 export type { NormalizedPaper };
@@ -319,83 +320,52 @@ function mergeProvenance(target: NormalizedPaper, source: NormalizedPaper): void
 
 // --- Dedup + filters ---
 
-export function deduplicateByDoi(papers: NormalizedPaper[]): NormalizedPaper[] {
-  const seenDoi = new Map<string, NormalizedPaper>();
-  const seenTitle = new Map<string, NormalizedPaper>();
-  const noDoi: NormalizedPaper[] = [];
-
-  for (const paper of papers) {
-    if (paper.doi !== null) {
-      const doiKey = paper.doi.toLowerCase();
-      const existing = seenDoi.get(doiKey);
-      if (existing === undefined) {
-        seenDoi.set(doiKey, paper);
-      } else if ((paper.citationCount ?? 0) > (existing.citationCount ?? 0)) {
-        mergeProvenance(paper, existing);
-        seenDoi.set(doiKey, paper);
-      } else {
-        mergeProvenance(existing, paper);
-      }
-    } else {
-      const normTitle = normalizeTitle(paper.title);
-      if (normTitle.length === 0) {
-        noDoi.push(paper);
-        continue;
-      }
-      const existing = seenTitle.get(normTitle);
-      if (existing === undefined) {
-        seenTitle.set(normTitle, paper);
-      } else if ((paper.citationCount ?? 0) > (existing.citationCount ?? 0)) {
-        mergeProvenance(paper, existing);
-        seenTitle.set(normTitle, paper);
-      } else {
-        mergeProvenance(existing, paper);
-      }
-    }
-  }
-
-  return [...seenDoi.values(), ...seenTitle.values(), ...noDoi];
-}
-
 /**
  * Streaming dedup: drops duplicates against already-seen DOI/title maps and merges their
  * provenance into the previously-stored paper object (mutates the kept paper in place).
  * Used by both OnlineSearch and Library/Operations for incremental dedup.
+ *
+ * One work is the same DOI, or the same title with a first author both records can share: a
+ * preprint and its journal version, or two versions of a preprint, carry different DOIs, and a
+ * title match alone was never tried for records with a DOI, so both took acquisition slots (11-10:
+ * Preprints.org and Frontiers records of one CRISPR review). The published version stands for the
+ * work, with the higher citation count of the two.
  */
 export function dedup(
   papers: NormalizedPaper[],
   seenDoi: Map<string, NormalizedPaper>,
-  seenTitle: Map<string, NormalizedPaper>,
+  seenTitle: Map<string, NormalizedPaper[]>,
 ): NormalizedPaper[] {
   const novel: NormalizedPaper[] = [];
   for (const p of papers) {
-    if (p.doi != null) {
-      const doiKey = p.doi.toLowerCase();
-      const existing = seenDoi.get(doiKey);
-      if (existing != null) {
-        mergeProvenance(existing, p);
-        continue;
-      }
-      seenDoi.set(doiKey, p);
-    } else {
-      const norm = p.title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-      if (norm.length > 0) {
-        const existing = seenTitle.get(norm);
-        if (existing != null) {
-          mergeProvenance(existing, p);
-          continue;
-        }
-        seenTitle.set(norm, p);
-      }
+    const doiKey = p.doi?.toLowerCase();
+    const titleKey = normalizedTitleKey(p.title);
+    const sameDoi = doiKey != null ? seenDoi.get(doiKey) : undefined;
+    const sameTitle =
+      sameDoi == null && titleKey != null
+        ? seenTitle.get(titleKey)?.find((kept) => sameFirstAuthor(kept.authors, p.authors))
+        : undefined;
+    if (sameDoi != null) {
+      mergeProvenance(sameDoi, p);
+      continue;
     }
+    if (sameTitle != null) {
+      const citations = Math.max(sameTitle.citationCount ?? 0, p.citationCount ?? 0);
+      if (prefersVersion(p, sameTitle)) {
+        // The kept object is already queued: it takes the preferred version's fields in place.
+        const preferred = { ...p };
+        mergeProvenance(preferred, sameTitle);
+        Object.assign(sameTitle, preferred);
+      } else mergeProvenance(sameTitle, p);
+      if (sameTitle.citationCount != null || p.citationCount != null) sameTitle.citationCount = citations;
+      if (doiKey != null) seenDoi.set(doiKey, sameTitle);
+      continue;
+    }
+    if (doiKey != null) seenDoi.set(doiKey, p);
+    if (titleKey != null) seenTitle.set(titleKey, [...(seenTitle.get(titleKey) ?? []), p]);
     novel.push(p);
   }
   return novel;
-}
-
-/** Normalize title for dedup: lowercase, strip punctuation and whitespace */
-function normalizeTitle(title: string): string {
-  return title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 /**

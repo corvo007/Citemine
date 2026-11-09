@@ -2,7 +2,6 @@ import {
   streamSearchProviders,
   enrichPapers,
   dedup,
-  deduplicateByDoi,
   applyMetadataFiltersWithRelaxation,
   annotateProvenance,
   normalizeS2Paper,
@@ -148,7 +147,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   });
 
   const seenDoi = new Map<string, NormalizedPaper>();
-  const seenTitle = new Map<string, NormalizedPaper>();
+  const seenTitle = new Map<string, NormalizedPaper[]>();
   const paperQueue = new BoundedQueue<NormalizedPaper>(200);
   const pushPromises: Promise<boolean>[] = [];
   const searchStream = streamSearchProviders(
@@ -303,7 +302,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   if (signal?.aborted) return [];
 
   const funnelRaw = allPapers.length;
-  const dedupedPapers = deduplicateByDoi(allPapers);
+  // Each batch was deduped as it arrived; a second pass over the same keys found nothing more.
+  const dedupedPapers = allPapers;
   const funnelDeduped = dedupedPapers.length;
   if (funnel != null) emitDedupEvent(tracer, funnel, allPapers, dedupedPapers);
 
@@ -763,7 +763,7 @@ function emitDedupEvent(
   raw: readonly NormalizedPaper[],
   deduped: readonly NormalizedPaper[],
 ): void {
-  // Funnel entries were pre-seeded in onBatch callbacks (before dedup). deduplicateByDoi
+  // Funnel entries were pre-seeded in onBatch callbacks (before dedup). dedup
   // calls mergeProvenance on kept winners in-place, so funnel entries already have
   // merged sources — no need to re-seed here.
   const uniqueByProvider: Record<string, number> = {};

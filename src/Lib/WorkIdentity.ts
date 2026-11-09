@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { plainMetadataText } from "@/Lib/MetadataText";
+import type { NormalizedPaper } from "@/Types/Retrieval";
 
 const PLACEHOLDER_METADATA =
   /^(?:unknown(?:\s+(?:author|journal))?|(?:author|journal)\s+unknown|n\/?a|not\s+available|null|undefined|-+)$/iu;
@@ -29,6 +30,40 @@ export function normalizedTitleKey(title: string | null | undefined): string | n
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
   return norm.length < 10 ? null : norm;
+}
+
+/** The name tokens of a paper's first author longer than an initial, lowercase. */
+function firstAuthorTokens(authors: readonly string[] | undefined): Set<string> {
+  const first = normalizeMetadataAuthors(authors?.slice(0, 1))[0] ?? "";
+  return new Set(
+    plainMetadataText(first)
+      .toLowerCase()
+      .split(/[^\p{L}]+/u)
+      .filter((token) => token.length >= 2),
+  );
+}
+
+/**
+ * Whether two author lists can belong to one paper: either is unknown, or their first authors share a
+ * name. Sources write one author as "Nidhi Bharti", "Bharti N" or "N. Bharti".
+ */
+export function sameFirstAuthor(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  const left = firstAuthorTokens(a);
+  const right = firstAuthorTokens(b);
+  return left.size === 0 || right.size === 0 || [...left].some((token) => right.has(token));
+}
+
+/**
+ * Of two records of one work under different DOIs (a preprint and its journal version, or two preprint
+ * versions), whether `candidate` should stand for it: the published version, then the more cited.
+ */
+export function prefersVersion(
+  candidate: Pick<NormalizedPaper, "paperType" | "citationCount">,
+  current: Pick<NormalizedPaper, "paperType" | "citationCount">,
+): boolean {
+  const published = (p: Pick<NormalizedPaper, "paperType">) => p.paperType !== "preprint";
+  if (published(candidate) !== published(current)) return published(candidate);
+  return (candidate.citationCount ?? 0) > (current.citationCount ?? 0);
 }
 
 /**
