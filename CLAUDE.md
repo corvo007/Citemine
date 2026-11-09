@@ -149,7 +149,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤 / 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 30 段（`retrieval.answerPassages`）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
 ```
 
-论文摘要的去向（11-07 起）：判读给列表每一段附所在论文的摘要（`Study background`，段落本身是摘要时不附；摘句出自摘要就去掉摘要重判，标签沿用第一次）；回答给每篇论文第一段附摘要，后面的段指回第一段；段落重排不看摘要，在线候选排序看题名 + 摘要。附摘要对回答质量的作用未单独评测（`docs/plans/2026-11-07-second-stage-evidence-selection.md` 11-08 对照与回滚条）；11-09 抽查：回答里带数字的引用约一成数字只在摘要里、被引段落里没有，溯源断链（`docs/reports/2026-11-09-answer-abstract-provenance-spotcheck.md`）。
+论文摘要的去向（11-07 起）：判读给列表每一段附所在论文的摘要（`Study background`，段落本身是摘要时不附；摘句出自摘要就去掉摘要重判，标签沿用第一次）；回答给每篇论文第一段附摘要，后面的段指回第一段；段落重排不看摘要，在线候选排序看题名 + 摘要。附摘要对回答质量的作用未单独评测（`docs/plans/2026-11-07-second-stage-evidence-selection.md` 11-08 对照与回滚条）；11-09 抽查：回答里带数字的引用约一成数字只在摘要里、被引段落里没有，溯源断链；改为来源抽屉在引用段落前显示可折叠的论文摘要（`docs/reports/2026-11-09-answer-abstract-provenance-spotcheck.md`）。
 
 在线 / 混合时本地召回之后走 OnlineSearch：多源搜索 → enrich → 候选排序（logit 门控）→ 前 10 篇获取，入库名额按排名给（`Lib/Pipeline/RankedQuota.ts`，教训 #76）→ 补检索新入库论文。
 
