@@ -23,6 +23,8 @@ import {
  * `Zotero-Server-ID` (Zotero 10+) that identifies the instance they belong to.
  */
 
+type HttpOpts = NonNullable<Parameters<typeof http.fetch>[1]>;
+
 /** One configuration snapshot per operation, shared by local API and Debug Bridge. */
 export function createZoteroClient(config: ZoteroConfig) {
   const ZOTERO_BASE = config.baseUrl;
@@ -33,13 +35,20 @@ export function createZoteroClient(config: ZoteroConfig) {
   const PAGE_SIZE = 100;
   /** Keys per `itemKey` query: the web API's limit, which the local API mirrors */
   const ITEM_KEY_BATCH = 50;
+  const port = URL.parse(ZOTERO_BASE)?.port ?? "";
+  const LOOPBACK_HOST = port === "" ? "127.0.0.1" : `127.0.0.1:${port}`;
+
+  /**
+   * Every request to Zotero says it is for the loopback: Zotero answers 400 to any other Host header
+   * (its DNS-rebinding guard, server.js), so one reached under another name — `host.docker.internal`
+   * from a container — would be refused even when the address leads to it.
+   */
+  function zoteroHttp(url: string, opts: Omit<HttpOpts, "headers">, headers: Record<string, string> = {}) {
+    return http.fetch(url, { ...opts, headers: { "User-Agent": USER_AGENT, ...headers, Host: LOOPBACK_HOST } });
+  }
 
   async function zoteroFetch(url: string, signal?: AbortSignal): Promise<ImpitResponse> {
-    const res = await http.fetch(url, {
-      headers: { "User-Agent": USER_AGENT },
-      timeout: TIMEOUT_MS,
-      signal,
-    });
+    const res = await zoteroHttp(url, { timeout: TIMEOUT_MS, signal });
     if (!res.ok) {
       throw new ProviderError(`Zotero API error: ${res.status} ${res.statusText} for ${url}`, "zotero");
     }
@@ -60,10 +69,7 @@ export function createZoteroClient(config: ZoteroConfig) {
   /** Probe the local read API, so a running desktop with its API disabled fails the connection test. */
   async function pingZotero(): Promise<boolean> {
     try {
-      const res = await http.fetch(`${ZOTERO_API}/items?limit=1`, {
-        headers: { "User-Agent": USER_AGENT },
-        timeout: Math.min(TIMEOUT_MS, 3_000),
-      });
+      const res = await zoteroHttp(`${ZOTERO_API}/items?limit=1`, { timeout: Math.min(TIMEOUT_MS, 3_000) });
       return res.ok;
     } catch {
       return false;
@@ -148,12 +154,7 @@ export function createZoteroClient(config: ZoteroConfig) {
    *  which fetch() cannot follow. We read from the local filesystem instead. */
   async function downloadZoteroFile(attachmentKey: string, signal?: AbortSignal): Promise<Buffer> {
     const url = `${ZOTERO_API}/items/${attachmentKey}/file`;
-    const res = await http.fetch(url, {
-      headers: { "User-Agent": USER_AGENT },
-      timeout: TIMEOUT_MS,
-      redirect: "manual",
-      signal,
-    });
+    const res = await zoteroHttp(url, { timeout: TIMEOUT_MS, redirect: "manual", signal });
 
     // 302 → file:// URI: read directly from local Zotero storage
     if (res.status === 302) {
@@ -183,16 +184,11 @@ export function createZoteroClient(config: ZoteroConfig) {
    * plugins); the decoded value is returned as-is for the caller to validate.
    */
   async function executeBBT(code: string, token: string, signal?: AbortSignal): Promise<unknown> {
-    const res = await http.fetch(BBT_BRIDGE, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "text/plain",
-      },
-      body: code,
-      timeout: TIMEOUT_MS,
-      signal,
-    });
+    const res = await zoteroHttp(
+      BBT_BRIDGE,
+      { method: "POST", body: code, timeout: TIMEOUT_MS, signal },
+      { Authorization: `Bearer ${token}`, "Content-Type": "text/plain" },
+    );
     if (res.status !== 201) {
       const body = await res.text().catch(() => "");
       throw new ProviderError(`Debug Bridge error: ${res.status} ${res.statusText} — ${body}`, "zotero-bbt");
