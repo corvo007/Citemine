@@ -6,9 +6,13 @@ import { eq, and, inArray, ne, count, notExists, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { randomBytes } from "node:crypto";
 
-/** List all libraries ordered by last accessed */
-export function listLibraries() {
-  return db.select().from(libraries).all();
+/** List libraries, or only those of one origin (pickers offer the user's own, not Deep Research's hidden ones) */
+export function listLibraries(origin?: LibraryOrigin) {
+  return db
+    .select()
+    .from(libraries)
+    .where(origin != null ? eq(libraries.origin, origin) : undefined)
+    .all();
 }
 
 /** A library by ID, or null when it does not exist (e.g. a run's collection the user deleted) */

@@ -121,9 +121,10 @@ browserConnectorRoute.on("POST", ["/upload", "/html"], async (c) => {
     throw new HTTPException(400, { message });
   }
 });
+// The popup picks a save target: Deep Research's libraries are hidden, as in every other picker.
 browserConnectorRoute.get("/libraries", (c) =>
   c.json({
-    libraries: listLibraries().map((l) => ({ id: l.id, displayName: l.displayName })),
+    libraries: listLibraries("user").map((l) => ({ id: l.id, displayName: l.displayName })),
   }),
 );
 browserConnectorRoute.post("/request", async (c) => {
