@@ -472,7 +472,7 @@ export interface RankedScoreEntry {
   /** paperQualityScore output [0, 1] */
   qualityScore: number;
   /**
-   * In logit space: `logit(relevance) + gate(relevance) × QUALITY_WEIGHT × quality`
+   * In logit space: `logit(min(relevance, ceiling)) + gate(relevance) × QUALITY_WEIGHT × quality`
    * (see `Lib/OnlineRankScoring.ts`), or qualityScore alone if no reranker.
    */
   finalScore: number;

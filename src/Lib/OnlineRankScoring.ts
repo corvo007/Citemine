@@ -4,11 +4,17 @@
  * Pure functions only: no provider calls, no settings, no I/O. `Services/Library/Operations.ts`
  * orchestrates the reranker calls and feeds the raw probabilities in here.
  *
- * Score model: `score = logit(p) + gate(p) × QUALITY_WEIGHT × quality`, where `p` is the
- * reranker's raw relevance probability. Logit space keeps saturated probabilities apart
- * (0.998 vs 0.82 is 4.7 logits, not 0.18), and the gate keeps bibliometric quality from lifting
- * papers the reranker did not find relevant. Nothing is normalised against the pool: a pool of
- * noise stays noise instead of its best member becoming 1.0.
+ * Score model: `score = logit(min(p, RELEVANCE_CEILING)) + gate(p) × QUALITY_WEIGHT × quality`,
+ * where `p` is the reranker's raw relevance probability. Logit space keeps saturated probabilities
+ * apart (0.998 vs 0.82 is 4.7 logits, not 0.18), and the gate keeps bibliometric quality from
+ * lifting papers the reranker did not find relevant. Nothing is normalised against the pool: a pool
+ * of noise stays noise instead of its best member becoming 1.0.
+ *
+ * 11-09 (docs/reports/2026-11-09-cross-discipline-spot-check.md): above 0.99 the reranker only
+ * separates titles that repeat the question's words, so with weight 1 a 2025 conference abstract
+ * with no citations outranked EMPEROR-Preserved (NEJM, 5,182 citations) and RAG papers with
+ * thousands of citations ranked 68th. The ceiling, a weight of 2 and citations counting on their
+ * own let impact decide among papers that are all on topic.
  */
 
 import { z } from "zod";
@@ -16,8 +22,10 @@ import type { QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { InternalError } from "@/Lib/ApiError";
 
-/** Max quality contribution, in logits: one logit of tie-break for a perfect Q1 paper. */
-export const QUALITY_WEIGHT = 1.0;
+/** Max quality contribution, in logits: two logits for a perfect Q1 or a heavily cited paper. */
+export const QUALITY_WEIGHT = 2.0;
+/** Relevance above this counts as this: past it the reranker only rewards repeating the question's words. */
+const RELEVANCE_CEILING = 0.99;
 /** Papers whose best raw reranker probability is below this are not worth downloading. */
 export const ONLINE_RELEVANCE_FLOOR = 0.15;
 /** Quality bonus is zero at or below this probability … */
@@ -49,9 +57,9 @@ export function relevanceGate(p: number): number {
   return clamp((p - GATE_START) / (GATE_FULL - GATE_START), 0, 1);
 }
 
-/** Combined rank score in logit space: relevance plus a gated quality tie-break. */
+/** Combined rank score in logit space: relevance up to its ceiling, plus gated quality. */
 export function combinedRankScore(p: number, quality: number): number {
-  return logit(p) + relevanceGate(p) * QUALITY_WEIGHT * quality;
+  return logit(Math.min(p, RELEVANCE_CEILING)) + relevanceGate(p) * QUALITY_WEIGHT * quality;
 }
 
 /**
@@ -72,7 +80,9 @@ export function impactFactorNorm(impactFactor: number | null): number {
 }
 
 /**
- * Bibliometric quality in [0, 1]: quartile (50%) + citation velocity (30%) + impact factor (20%).
+ * Bibliometric quality in [0, 1]: quartile (50%) + citation velocity (30%) + impact factor (20%),
+ * or the citation velocity alone when that is higher, so a conference paper, preprint or report
+ * with no journal metrics still counts its citations in full.
  *
  * Preprints (arXiv, bioRxiv, SSRN etc.) have no journal metrics; without a floor they always
  * score 0 and lose to any published paper regardless of relevance. The 0.3 floor puts them on par
@@ -80,12 +90,9 @@ export function impactFactorNorm(impactFactor: number | null): number {
  */
 export function paperQualityScore(p: NormalizedPaper, currentYear: number): number {
   const q = QUARTILE_NORM[p.quality?.sciQuartile ?? ""] ?? 0;
-  const raw =
-    0.5 * q +
-    0.3 * citationVelocityNorm(p.citationCount, p.year, currentYear) +
-    0.2 * impactFactorNorm(p.quality?.impactFactor ?? null);
-  if (raw === 0 && p.paperType === "preprint") return 0.3;
-  return raw;
+  const velocity = citationVelocityNorm(p.citationCount, p.year, currentYear);
+  const raw = 0.5 * q + 0.3 * velocity + 0.2 * impactFactorNorm(p.quality?.impactFactor ?? null);
+  return Math.max(raw, velocity, p.paperType === "preprint" ? 0.3 : 0);
 }
 
 /** Trim, drop empty strings, and de-duplicate ignoring case and whitespace runs; order is kept. */
