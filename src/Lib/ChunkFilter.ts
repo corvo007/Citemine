@@ -206,6 +206,7 @@ function isStandaloneReference(text: string): boolean {
   const prefix = /^(?:(?:\[\^?\d+\]:?\s*|\(\d+\)\.?\s*|\d+[.)]\s*|[-\u2013\u2022]\s+)(?:\([a-z]\)\s*)?|\([a-z]\)\s*)/;
   const marked = stripExtractionMarker(text);
   const body = marked.replace(prefix, "");
+  if (isFullNameVenueReference(body)) return true;
   const authorOpening =
     /^(?:[A-Z][\p{L}'’\-]+(?:\s+[A-Z][\p{L}'’\-]+)?\s+(?:[A-Z][‐‑-]?){1,4}(?:[.,]|\s)|[A-Z][\p{L}'’\-]+,\s*(?:[A-Z]\.\s*){1,3}|(?:[A-Z]\.\s*){1,3}[A-Z][\p{L}'’\-]+[,\s])/u;
   if (!authorOpening.test(body) || !/\b(?:18|19|20)\d{2}[a-z]?\b/.test(body)) return false;
@@ -215,6 +216,31 @@ function isStandaloneReference(text: string): boolean {
   const bookChapter = /\bIn:\s/.test(body) && /\beditors?\b/i.test(body) && /\bpp\.\s*\d+\s*[-–−]\s*\d+/.test(body);
   return (
     locator.test(body) || bookChapter || ((prefix.test(marked) || navigation.length >= 2) && /10\.\d{4,9}\//.test(body))
+  );
+}
+
+const FULL_NAME = String.raw`[A-Z][\p{L}'’\-]+(?:\s+(?:[A-Z]\.|van|von|de|der|den|del|da|di|le|la|[A-Z][\p{L}'’\-]+)){1,3}`;
+const FULL_NAME_AUTHORS = new RegExp(
+  String.raw`^${FULL_NAME}(?:,\s+${FULL_NAME})*(?:,?\s+and\s+${FULL_NAME})?(?:,?\s+et\s+al)?\.\s+`,
+  "u",
+);
+
+/**
+ * Computing venues (natbib plainnat, ACL) spell given names out and give no volume or pages: "Thomas
+ * Coste, Usman Anwar, and David Krueger. Title. In International Conference on Learning Representations,
+ * 2024. URL …", "… Title. arXiv preprint arXiv:2310.02743, 2023." (11-09 RLHF run). The whole entry
+ * shape is required — full-name author list, then a year and a venue — within one entry's length.
+ */
+function isFullNameVenueReference(body: string): boolean {
+  if (body.length > 500) return false;
+  const authors = FULL_NAME_AUTHORS.exec(body);
+  if (authors == null) return false;
+  const rest = body.slice(authors[0].length);
+  return (
+    /\b(?:19|20)\d{2}[a-z]?\b/.test(rest) &&
+    /\bIn\s+(?:Proceedings|Advances|International|Conference|Annual|Workshop|Findings|The\s+[A-Z]|[A-Z]{2,})|\barXiv\b|\bCoRR\b|\bURL\s+https?:\/\/|\bopenreview\.net\b/.test(
+      rest,
+    )
   );
 }
 
