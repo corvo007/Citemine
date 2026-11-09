@@ -216,7 +216,9 @@ function isStandaloneReference(text: string): boolean {
   const locator =
     /(?:\b\d{4}[a-z]?\s*[;,]\s*\d+\s*(?:\([^)]*\))?\s*[:,]\s*(?:No\.\s*)?[eEsS]?\d|\b\d+\s*\(\d{4}\)\s*:?\s+\d|\b\d+\s*,\s*[A-Za-z]*\d+(?:\s*[-–−]\s*[A-Za-z]*\d+)?\s*\(\d{4}\)|\b\d{1,4}\s*:\s*[eE]?\d+\s*[-–−]\s*\d+|\b(?:18|19|20)\d{2}[a-z]?\.\s+[A-Z][^\n]{1,120}?\s\d{1,4}\s*:\s*[A-Za-z]?\d+[A-Za-z0-9]*(?:\s*[-–−]\s*\d+)?\s*$)/i;
   // Economics and APA give volume(issue) with pages, or end on it: "85(2), 238-243", "… Policy, 3(24)."
-  const volumeIssue = /\b\d{1,4}\s*\(\d{1,4}\)\s*,\s*[eE]?\d+\s*[-–−]\s*\d+|\b\d{1,4}\s*\(\d{1,4}\)\.?\s*$/;
+  // Also an issue range and a bare "volume, pages" at the end: "149(3-4), 133–173", "… Review, 67, 608-648."
+  const volumeIssue =
+    /\b\d{1,4}\s*\(\d{1,4}(?:\s*[-–]\s*\d{1,4})?\)\s*,\s*[eE]?\d+\s*[-–−]\s*\d+|\b\d{1,4}\s*\(\d{1,4}\)\.?\s*$|\b\d{1,4}\s*,\s*[eE]?\d+\s*[-–−]\s*\d+\.?\s*$/;
   const navigation = body.match(/\[(?:DOI|PMC free article|PubMed|Google Scholar)\]/g) ?? [];
   const bookChapter = /\bIn:\s/.test(body) && /\beditors?\b/i.test(body) && /\bpp\.\s*\d+\s*[-–−]\s*\d+/.test(body);
   return (
@@ -445,7 +447,8 @@ export function isSubstantiveTextBody(
   // Use stored structural metadata, never a guessed split of the displayed prefix.
   if (sectionHeading != null && isNonEvidenceSectionHeading(sectionHeading)) return false;
   // A table's title as its own passage ("Table 3. Suzuki-Miyaura Coupling of Various Aryl Chlorides"):
-  // the table object carries it with the data, and alone it reports nothing.
+  // the table object carries it with the data, and alone it reports nothing. Not figures: the full-text
+  // path keeps no images, so a figure's caption is the only place it is indexed, and often states a finding.
   // A capital or bracket follows a caption's label; prose continues in lower case ("Table 1 shows …").
   const tableLabel = /^(?:Table|Tab\.)\s*S?\d+[A-Za-z]?(?:[.:|]\s*|\s+(?=[A-Z(]))/;
   if (tableLabel.test(trimmed) && trimmed.length < 200 && !/[.!?。]\s+\S/.test(trimmed.replace(tableLabel, "")))
