@@ -120,22 +120,30 @@ async function fetchOpenAlexJson(url: string, signal?: AbortSignal, apiKey?: str
   );
 }
 
-/** Search OpenAlex */
+/**
+ * Search OpenAlex. `mostCited` takes the most cited works whose title or abstract matches instead of
+ * the most relevant: its default search also reads full text, so sorted by citations it returned
+ * GPT-4 and a depression rating scale for "working from home productivity".
+ */
 export async function searchOpenAlex(
   query: string,
   limit: number = 20,
   signal?: AbortSignal,
   apiKey?: string,
+  mostCited = false,
 ): Promise<OpenAlexWork[]> {
+  // OpenAlex reads ? and * as wildcards and rejects them in its default (stemmed) search with a
+  // 400; a question's closing "?" means nothing to the search. In a filter, , and | separate values.
+  const terms = query.replace(mostCited ? /[?*,|]/gu : /[?*]/gu, " ").trim();
   return withRetry(
     async () => {
       const params = new URLSearchParams({
-        // OpenAlex reads ? and * as wildcards and rejects them in its default (stemmed) search with a
-        // 400; a question's closing "?" means nothing to the search.
-        search: query.replace(/[?*]/gu, " ").trim(),
+        ...(mostCited ? {} : { search: terms }),
         per_page: String(limit),
-        sort: "relevance_score:desc",
-        filter: "type:article|review|preprint",
+        sort: mostCited ? "cited_by_count:desc" : "relevance_score:desc",
+        filter: mostCited
+          ? `title_and_abstract.search:${terms},type:article|review|preprint`
+          : "type:article|review|preprint",
         select:
           "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted,ids,type,language",
       });
@@ -198,9 +206,25 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
   };
 }
 
+/** Key phrases searched for a field's most cited works, and how many works each brings. */
+const MOST_CITED_PHRASES = 3;
+const MOST_CITED_PER_PHRASE = 10;
+
 export const adapter: SearchAdapter<"openalex"> = {
   async search(config, _plan, plain, limit, signal) {
     return (await searchOpenAlex(plain, limit, signal, config.apiKey)).map(normalizeOpenAlexWork);
+  },
+  // Relevance search fills the pool with recent papers that repeat the question's words; a field's
+  // landmark studies (Lewis 2020 on RAG, Yeager 2019 on growth mindset) never entered it (11-09 check).
+  // The most cited works per key phrase join it, one phrase after another to spare the rate limit;
+  // the reranker still decides whether each is on topic.
+  async searchPlan(config, plan, limit, signal) {
+    const papers: NormalizedPaper[] = [];
+    for (const phrase of plan.keyphrases.slice(0, MOST_CITED_PHRASES)) {
+      const works = await searchOpenAlex(phrase, Math.min(limit, MOST_CITED_PER_PHRASE), signal, config.apiKey, true);
+      papers.push(...works.map(normalizeOpenAlexWork));
+    }
+    return papers;
   },
   // 10 requests a second in the polite pool; a search's three rewrites take three of them.
   parallelRewrites: true,
