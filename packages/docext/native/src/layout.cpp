@@ -105,7 +105,9 @@ std::vector<Detection> run_layout(Ort::Session& session, const std::vector<uint8
     Ort::Value scaleTensor = Ort::Value::CreateTensor<float>(
         memInfo, scaleData, 2, scaleDims.data(), scaleDims.size());
 
-    // Run inference — PPV3 outputs: fetch_name_0 [N,7], fetch_name_1 [1], fetch_name_2 [N,200,200]
+    // Run inference — PPV3 outputs: fetch_name_0 [N,7], fetch_name_1 [1]. The shipped file has its mask
+    // output (fetch_name_2 [N,200,200]) and the 47 nodes only it needs removed: ORT computes every
+    // output whether requested or not, and that branch was 15-25% of a CoreML page.
     const char* inputNames[] = {"im_shape", "image", "scale_factor"};
     const char* outputNames[] = {"fetch_name_0", "fetch_name_1"};
     std::vector<Ort::Value> inputTensors;
