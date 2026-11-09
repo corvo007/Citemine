@@ -145,12 +145,13 @@ export function ProviderRow({
   enabled: boolean;
   onEnabled: (enabled: boolean) => void;
   onRemove: () => void;
-  children: React.ReactNode;
+  /** The provider's own fields; a provider with none shows its header only. */
+  children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   return (
     <div className={cn("rounded-lg border border-line bg-surface p-3", !enabled && "opacity-80")}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className={cn("flex flex-wrap items-center justify-between gap-2", children != null && "mb-3")}>
         <div className="flex items-center gap-2">
           <span className={cn("h-2 w-2 rounded-full", enabled ? "bg-ok" : "bg-line-strong")} />
           <h3 className="text-sm font-medium text-ink">{title}</h3>
@@ -165,7 +166,7 @@ export function ProviderRow({
           />
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{children}</div>
+      {children != null && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{children}</div>}
     </div>
   );
 }

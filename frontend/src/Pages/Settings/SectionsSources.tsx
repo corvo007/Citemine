@@ -427,9 +427,7 @@ function ReferenceProviderList({
           enabled={provider.enabled}
           onEnabled={(enabled) => set(providers.map((p, i) => (i === index ? { ...p, enabled } : p)))}
           onRemove={() => set(providers.filter((_, i) => i !== index))}
-        >
-          {null}
-        </ProviderRow>
+        />
       ))}
     </ProviderGroup>
   );
