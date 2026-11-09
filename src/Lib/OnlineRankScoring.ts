@@ -163,6 +163,51 @@ export function summarizeScores(scores: readonly number[]): ScoreSummary {
   };
 }
 
+/** A work joins the co-citation path when at least this share of the candidates with known references cite it. */
+const CO_CITATION_SHARE = 0.25;
+/** At most this many works rank on the co-citation path: they take acquisition slots from recent studies. */
+const CO_CITATION_LIMIT = 3;
+/** Fewer candidates with known references than this say too little about what a field cites. */
+const CO_CITATION_MIN_CITING = 20;
+/** Reciprocal-rank constant for fusing the two paths, as in local retrieval. */
+const RANK_FUSION_K = 60;
+
+/**
+ * The co-citation path: the works a candidate pool cites most often, most cited first. A field's
+ * landmark papers predate its later vocabulary or coined their own terms (Hodi 2010 says ipilimumab,
+ * not checkpoint inhibitor; Granovetter 1973 says weak ties), so neither key phrases nor the reranker
+ * find them, while a quarter to half of the pool cites them (11-09 check across 15 fields,
+ * docs/reports/2026-11-09-cross-discipline-spot-check.md).
+ */
+export function rankByCoCitation(referenceLists: readonly (readonly string[])[]): { id: string; citedBy: number }[] {
+  const citing = referenceLists.filter((refs) => refs.length > 0);
+  if (citing.length < CO_CITATION_MIN_CITING) return [];
+  const counts = new Map<string, number>();
+  for (const refs of citing) for (const id of new Set(refs)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const needed = Math.ceil(citing.length * CO_CITATION_SHARE);
+  return [...counts.entries()]
+    .filter(([, citedBy]) => citedBy >= needed)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, CO_CITATION_LIMIT)
+    .map(([id, citedBy]) => ({ id, citedBy }));
+}
+
+/**
+ * Mix the relevance order with the co-citation path by reciprocal ranks: the reranker judges whether a
+ * title and abstract answer the question and scores landmark papers low (Takahashi 2006 0.35 for
+ * induced pluripotent stem cells), so the path ranks them on its own instead of inflating that score.
+ * Not `rrfFuse` from local retrieval, which merges passage lists with top-rank bonuses tuned there.
+ */
+export function fuseRankPaths<T>(relevanceOrder: readonly T[], coCitationRank: (item: T) => number | undefined): T[] {
+  return relevanceOrder
+    .map((item, i) => {
+      const path = coCitationRank(item);
+      return { item, score: 1 / (RANK_FUSION_K + i + 1) + (path != null ? 1 / (RANK_FUSION_K + path) : 0) };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((entry) => entry.item);
+}
+
 /**
  * Which candidates deserve enrichment when the pool exceeds the cap: provider consensus first
  * (a paper several sources returned is likelier on-topic), then recency, then citations. Raw

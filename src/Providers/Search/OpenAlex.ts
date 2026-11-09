@@ -73,7 +73,15 @@ export async function getOpenAlexReferences(
   const seed = work.parse(
     await fetchOpenAlexJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal, apiKey),
   );
-  const ids = [...new Set(seed.referenced_works)].slice(0, Math.min(limit, 100));
+  return getOpenAlexWorksByIds([...new Set(seed.referenced_works)].slice(0, Math.min(limit, 100)), signal, apiKey);
+}
+
+/** Works by OpenAlex ID (at most 100), in the order given; IDs OpenAlex no longer has are left out. */
+export async function getOpenAlexWorksByIds(
+  ids: string[],
+  signal?: AbortSignal,
+  apiKey?: string,
+): Promise<NormalizedPaper[]> {
   if (ids.length === 0) return [];
   const params = new URLSearchParams({ filter: `openalex_id:${ids.join("|")}`, per_page: String(ids.length) });
   const works = parseOpenAlexWorks(await fetchOpenAlexJson(`${OA_BASE}?${params}`, signal, apiKey), "OpenAlex works");
@@ -82,6 +90,43 @@ export async function getOpenAlexReferences(
     const paper = byId.get(id);
     return paper == null ? [] : [normalizeOpenAlexWork(paper)];
   });
+}
+
+const DOIS_PER_REFERENCE_REQUEST = 50;
+const referencedWorksPageSchema = z.object({
+  results: z.array(z.object({ doi: z.string().nullable(), referenced_works: z.array(z.string()) }).passthrough()),
+});
+
+/**
+ * The works each DOI cites, as OpenAlex IDs, keyed by lowercase DOI; DOIs OpenAlex does not know are
+ * absent. Fifty DOIs a request, the requests side by side.
+ */
+export async function getOpenAlexReferencedWorks(
+  dois: string[],
+  signal?: AbortSignal,
+  apiKey?: string,
+): Promise<Map<string, string[]>> {
+  // In a filter, , and | separate values.
+  const usable = [...new Set(dois.map((d) => d.toLowerCase()))].filter((d) => !/[,|]/u.test(d));
+  const batches: string[][] = [];
+  for (let i = 0; i < usable.length; i += DOIS_PER_REFERENCE_REQUEST)
+    batches.push(usable.slice(i, i + DOIS_PER_REFERENCE_REQUEST));
+  const pages = await Promise.all(
+    batches.map(async (batch) => {
+      // One DOI can belong to more than one work, so a page may hold more works than DOIs asked for.
+      const params = new URLSearchParams({
+        filter: `doi:${batch.join("|")}`,
+        per_page: "200",
+        select: "doi,referenced_works",
+      });
+      return referencedWorksPageSchema.parse(await fetchOpenAlexJson(`${OA_BASE}?${params}`, signal, apiKey));
+    }),
+  );
+  const references = new Map<string, string[]>();
+  for (const work of pages.flatMap((page) => page.results))
+    if (work.doi != null)
+      references.set(work.doi.replace(/^https?:\/\/doi\.org\//i, "").toLowerCase(), work.referenced_works);
+  return references;
 }
 
 /** Resolve the seed by DOI, then query works that cite its OpenAlex ID. */

@@ -9,6 +9,7 @@ import {
   type NormalizedPaper,
 } from "@/Services/Online/SearchDispatch";
 import { fillMissingCitationCounts } from "@/Services/Online/CitationCounts";
+import { findCoCitationPath, type CoCitationPath } from "@/Services/Online/CoCitation";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem } from "@/Services/Ingestion/IngestionPipeline";
@@ -40,6 +41,7 @@ import {
   combinedRankScore,
   compareEnrichPriority,
   dedupeQueries,
+  fuseRankPaths,
   maxRelevancePerDocument,
   paperQualityScore,
   rerankQueriesFor,
@@ -308,6 +310,12 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   // S2 lookup and journal quality each retry with their own timeouts, so nothing bounded the whole step
   const enrichDeadline = AbortSignal.timeout(ENRICH_DEADLINE_MS);
   const enrichSignal = signal != null ? AbortSignal.any([signal, enrichDeadline]) : enrichDeadline;
+  // The second ranking path, looked up while the candidates are enriched; it never rejects, so a stop
+  // during enrichment leaves no unhandled rejection behind.
+  const coCitation = findCoCitationPath([...dedupedPapers], config.searchProviders, enrichSignal).then(
+    (path): CoCitationPath | { error: unknown } => path,
+    (error: unknown) => ({ error }),
+  );
   // Citation counts first, for every candidate: the cap below sorts on them and ranking reads them.
   try {
     await fillMissingCitationCounts(dedupedPapers, config.searchProviders, enrichSignal);
@@ -351,6 +359,16 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     log.warn({ module: "Search" }, `Enrichment stopped at its ${ENRICH_DEADLINE_MS} ms deadline: ${String(err)}`);
   } finally {
     enrichSpan?.end();
+  }
+  const coCitationOutcome = await coCitation;
+  let coCitationPath: NormalizedPaper[] = [];
+  if ("error" in coCitationOutcome) {
+    if (isStopped(signal)) throw coCitationOutcome.error;
+    log.warn({ module: "Search" }, `Co-citation path skipped: ${String(coCitationOutcome.error)}`);
+  } else {
+    coCitationPath = coCitationOutcome.ranked;
+    funnel?.upsertBatch(coCitationOutcome.added);
+    dedupedPapers.push(...coCitationOutcome.added);
   }
   funnel?.refreshQualityFlags(dedupedPapers);
   progress?.stage("search", "progress", `Found ${dedupedPapers.length} papers`);
@@ -401,24 +419,32 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const topCandidates = maxResults ?? filteredPapers.length;
   // Raw reranker probability per paper (null when the reranker failed), for the acquisition floor.
   const rawRelevance = new Map<NormalizedPaper, number | null>();
+  const coCitationRank = new Map(coCitationPath.map((p, i) => [p, i + 1]));
   try {
     if (filteredPapers.length > 1) {
-      ranked = await rankPapers(filteredPapers, rerankQueries, signal, progress, (entries) => {
-        for (const e of entries) rawRelevance.set(e.paper, e.relevanceScore);
-        if (funnel != null) {
-          for (const e of entries) {
-            funnel.recordRankScores(
-              e.paper,
-              e.relevanceScore ?? 0,
-              e.qualityScore,
-              e.finalScore,
-              e.rankPosition,
-              topCandidates,
-            );
+      ranked = await rankPapers(
+        filteredPapers,
+        rerankQueries,
+        signal,
+        progress,
+        (entries) => {
+          for (const e of entries) rawRelevance.set(e.paper, e.relevanceScore);
+          if (funnel != null) {
+            for (const e of entries) {
+              funnel.recordRankScores(
+                e.paper,
+                e.relevanceScore ?? 0,
+                e.qualityScore,
+                e.finalScore,
+                e.rankPosition,
+                topCandidates,
+              );
+            }
+            emitRankEvent(tracer, entries, topCandidates);
           }
-          emitRankEvent(tracer, entries, topCandidates);
-        }
-      });
+        },
+        coCitationRank,
+      );
     } else {
       ranked = filteredPapers;
     }
@@ -428,8 +454,9 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       rankSpan?.setAttr("scoreMin", summary.min);
       rankSpan?.setAttr("scoreMedian", summary.median);
       rankSpan?.setAttr("scoreMax", summary.max);
-      // Acquisition floor: a pool where nothing reaches the floor downloads nothing.
-      const kept = ranked.filter((p) => (rawRelevance.get(p) ?? 0) >= ONLINE_RELEVANCE_FLOOR);
+      // Acquisition floor: a pool where nothing reaches the floor downloads nothing. The co-citation
+      // path is its own evidence of relevance: the reranker gave Granovetter 1973 0.04 for job search.
+      const kept = ranked.filter((p) => coCitationRank.has(p) || (rawRelevance.get(p) ?? 0) >= ONLINE_RELEVANCE_FLOOR);
       const belowFloor = ranked.length - kept.length;
       rankSpan?.setAttr("belowFloor", belowFloor);
       if (belowFloor > 0) {
@@ -476,8 +503,10 @@ export interface RankedScoreEntry {
    * (see `Lib/OnlineRankScoring.ts`), or qualityScore alone if no reranker.
    */
   finalScore: number;
-  /** 1-based rank in the FULL sorted list */
+  /** 1-based rank in the FULL sorted list, after the co-citation path is mixed in */
   rankPosition: number;
+  /** 1-based rank on the co-citation path; null when the paper is not on it */
+  coCitationRank: number | null;
 }
 
 /**
@@ -487,7 +516,8 @@ export interface RankedScoreEntry {
  * probability, so a list of search angles is OR-combined without the reranker ever seeing a
  * joined prompt. Falls back to quality-only if the reranker fails (never on abort).
  *
- * Optional `onScored` callback receives the per-paper score breakdown after sort.
+ * Optional `onScored` callback receives the per-paper score breakdown after sort. Works on the
+ * co-citation path (`Services/Online/CoCitation.ts`) are mixed into that order by reciprocal ranks.
  */
 export async function rankPapers(
   papers: NormalizedPaper[],
@@ -495,6 +525,7 @@ export async function rankPapers(
   signal?: AbortSignal,
   progress?: ProgressReporter,
   onScored?: (entries: readonly RankedScoreEntry[]) => void,
+  coCitationRank: ReadonlyMap<NormalizedPaper, number> = new Map(),
 ): Promise<NormalizedPaper[]> {
   const rerankQueries = dedupeQueries(queries);
   if (rerankQueries.length === 0) throw new InternalError("rankPapers needs at least one non-empty query");
@@ -545,27 +576,30 @@ export async function rankPapers(
   });
 
   scored.sort((a, b) => b.score - a.score);
+  const order = fuseRankPaths(scored, (s) => coCitationRank.get(s.paper));
 
   // Log top candidates for debugging ranking decisions
-  for (const [i, s] of scored.slice(0, 15).entries()) {
+  for (const [i, s] of order.slice(0, 15).entries()) {
+    const path = coCitationRank.get(s.paper);
     log.debug(
       { module: "Search" },
-      `rank #${i + 1}: score=${s.score.toFixed(3)} p=${s.relevance?.toFixed(3) ?? "n/a"} qual=${s.qScore.toFixed(3)} | ${s.paper.title.slice(0, 70)}`,
+      `rank #${i + 1}: score=${s.score.toFixed(3)} p=${s.relevance?.toFixed(3) ?? "n/a"} qual=${s.qScore.toFixed(3)}${path != null ? ` co-cited #${path}` : ""} | ${s.paper.title.slice(0, 70)}`,
     );
   }
 
   if (onScored != null) {
-    const entries: RankedScoreEntry[] = scored.map((s, i) => ({
+    const entries: RankedScoreEntry[] = order.map((s, i) => ({
       paper: s.paper,
       relevanceScore: s.relevance,
       qualityScore: s.qScore,
       finalScore: s.score,
       rankPosition: i + 1,
+      coCitationRank: coCitationRank.get(s.paper) ?? null,
     }));
     onScored(entries);
   }
 
-  return scored.map((s) => s.paper);
+  return order.map((s) => s.paper);
 }
 
 /**
@@ -808,6 +842,7 @@ function emitRankEvent(tracer: Tracer | undefined, entries: readonly RankedScore
       inputCount: entries.length,
       topNCount: inTopN.length,
       topCandidates,
+      coCitedInTopN: inTopN.filter((e) => e.coCitationRank != null).length,
       byProviderInTopN: countByProvider(
         inTopN.map((e) => e.paper),
         (p) => p.sources,
