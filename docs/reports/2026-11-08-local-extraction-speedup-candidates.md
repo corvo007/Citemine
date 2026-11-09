@@ -179,3 +179,9 @@ Codex 拿到的是同一份背景与同样的文件清单，独立跑（只读�
 发布后核实（教训 #79）：从 npm 拉下 `@citemine/docext-darwin-arm64@0.4.2`，`otool` 看 `get_omp_num_threads` 跳转到 `_omp_get_num_threads`（SIMPLEOMP 真的链进去了），`LC_BUILD_VERSION minos 14.0`，二进制含 `compiled_model.mlmodelc` 字符串（缓存逻辑在），API v4。根目录 `package.json` / `yarn.lock` 升到 0.4.2（3f08481a）。
 
 挂着：那 62 个旧制品没删（都是已发到 npm 或已被取代的构建产物），配额按 GitHub 说法 6–12 小时后重算，要清用 `gh api repos/{owner}/{repo}/actions/artifacts` 逐个删。
+
+## 9. 11-09 补测：GPU 是否在用、隔夜后的冷启动
+
+- **GPU 在用**：66 页论文（`ff31b22722fa`）两轮提取期间每 0.25 s 读 `ioreg` 的 IOAccelerator「Device Utilization %」。空闲基线 39–49%（桌面与其他应用），提取进行中稳定在 64–82%。版面会话是 CoreML ML Program、`MLComputeUnits=ALL`，由 CoreML 在 GPU / ANE / CPU 间分配；ANE 占用不经 IOAccelerator，无 sudo 量不到。TATR 仍是 NCNN CPU 多线程（§2.1）。
+- **分区**：编译缓存里每个模型路径一份，各 17 个 `<n>_dynamic_mlprogram`，与 `layout.cpp` 注释的「1,215 个节点中 1,097 个在 CoreML、17 个分区」一致；其余约 118 个节点在 CPU 上，分区之间来回切换。这是版面 139 ms/页的首要怀疑对象，尚未逐节点量（教训 #71）。两份缓存分别属于仓库 `resources/models/` 与 `dist/resources/models/` 下的同一模型：ORT 按模型路径分键，同一内容两条路径各编一次。
+- **隔夜冷启动**：当天第一个进程 `ocr:warm_up` 10.3 s，缓存目录没有任何新写入（命中）；紧接着第二个进程 3.5 s。命中后的 2.8 s 只在系统级缓存热的时候成立，机器闲置一夜后首次约 10 s。原因未查（推测是 CoreML 的设备特化或磁盘页缓存）。
