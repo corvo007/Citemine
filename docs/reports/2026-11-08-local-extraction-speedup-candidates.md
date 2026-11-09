@@ -216,4 +216,16 @@ Codex 拿到的是同一份背景与同样的文件清单，独立跑（只读�
 
 **结论三：GPU 低精度累加没用。** `AllowLowPrecisionAccumulationOnGPU=1` 单独与叠加 mask 裁剪都不改变耗时（139–148 ms / 106–114 ms），输出也与 fp32 完全相同，说明这条选项在本模型上没有生效或 GPU 上本就如此。
 
-**落地方式（未做）**：把 `resources/models/pp_doclayoutv3.onnx` 换成裁剪后的文件（Git LFS）。编译缓存目录以模型文件 sha256 命名，换文件自动失效重建，不用改代码。要在 Windows DML 与 Intel Mac 上各跑一次冒烟，确认那两条路径也能加载、输出不变。
+**落地（11-09，用户决定上线）**：`resources/models/pp_doclayoutv3.onnx` 换成裁剪后的文件（LFS oid `397a1df87c` → `2aa03aa594`，130.50 → 130.49 MB）。裁剪只删 `fetch_name_2` 输出、只有它用到的 47 个节点和 25 个初始值，不做形状推断或其他改写：保留下来的节点逐字节与原文件相同，输入、opset、IR 版本不变（10-22 改输入形状曾让 Intel Mac 的 fp16 路径出错，见 e885c541，所以这次刻意不碰任何其他东西）。做法：从保留的两个输出往回走，收集所需节点和初始值，删掉其余，`onnx.checker` 通过后保存。编译缓存按模型 sha256 命名，换文件后自动重建，代码不用改；插件从来不请求第三个输出，旧版插件也能用新文件。
+
+验证：
+
+| 路径 | 方法 | 结果 |
+| --- | --- | --- |
+| macOS arm64 CoreML ML Program | 插件跑 6 篇 156 页 | region 数与字数六篇全同 |
+| 同上，耗时 | 插件交替 A/B 三对（2 篇 89 页，机器逐轮降频）；arXiv 1706.03762 15 页 | 版面 169→137、199→175、221→196 ms；137→105 ms |
+| macOS / Linux CPU | 插件 `CITEMINE_FORCE_CPU=1`，2 篇 | region 与字数全同，耗时不变 |
+| Intel Mac CoreML NeuralNetwork | 本机 Python ORT 1.22 默认选项（同一 EP 路径）；CI `macos-15-intel` 跑 npm 上的 0.4.2 插件 | 类别与顺序全同，坐标差 ≤ 0.25 px（800 画布，fp16 切分差异；同模型重跑差 0）；CI 311 个框全同，2625 → 2464 ms/页 |
+| Windows | CI `windows-latest` 跑 0.4.2 插件 | 311 个框全同；跑机没有 GPU，DML 报 "No devices detected" 退回 CPU，**DirectML 路径仍未测**，要在有显卡的 Windows 机器上跑一次 |
+
+临时 CI 分支 `ci/layout-model-check`（run 42573920946）验证后已删除。
