@@ -8,6 +8,7 @@ import {
   normalizeS2Paper,
   type NormalizedPaper,
 } from "@/Services/Online/SearchDispatch";
+import { fillMissingCitationCounts } from "@/Services/Online/CitationCounts";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem } from "@/Services/Ingestion/IngestionPipeline";
@@ -304,6 +305,17 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const funnelDeduped = dedupedPapers.length;
   if (funnel != null) emitDedupEvent(tracer, funnel, allPapers, dedupedPapers);
 
+  // S2 lookup and journal quality each retry with their own timeouts, so nothing bounded the whole step
+  const enrichDeadline = AbortSignal.timeout(ENRICH_DEADLINE_MS);
+  const enrichSignal = signal != null ? AbortSignal.any([signal, enrichDeadline]) : enrichDeadline;
+  // Citation counts first, for every candidate: the cap below sorts on them and ranking reads them.
+  try {
+    await fillMissingCitationCounts(dedupedPapers, config.searchProviders, enrichSignal);
+  } catch (err) {
+    if (!enrichDeadline.aborted || isStopped(signal)) throw err;
+    log.warn({ module: "Search" }, `Citation counts stopped at the ${ENRICH_DEADLINE_MS} ms deadline: ${String(err)}`);
+  }
+
   // Pre-rank cap: only enrich the top candidates by cheap signals (provider consensus, recency,
   // citations). This avoids enriching 150+ papers when only ~10 will be acquired.
   // Exception: when user set quality filters, all papers need quality data for accurate filtering.
@@ -327,14 +339,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     tid: TID_BACKGROUND,
     attrs: { paperCount: papersToEnrich.length, totalDeduped: dedupedPapers.length, enrichCap },
   });
-  // S2 lookup and journal quality each retry with their own timeouts, so nothing bounded the whole step
-  const enrichDeadline = AbortSignal.timeout(ENRICH_DEADLINE_MS);
   try {
-    await enrichPapers(
-      papersToEnrich,
-      config.searchProviders,
-      signal != null ? AbortSignal.any([signal, enrichDeadline]) : enrichDeadline,
-    );
+    await enrichPapers(papersToEnrich, config.searchProviders, enrichSignal);
   } catch (err) {
     if (!enrichDeadline.aborted || isStopped(signal)) {
       enrichSpan?.setStatus("error");
