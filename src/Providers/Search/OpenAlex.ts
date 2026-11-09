@@ -216,15 +216,17 @@ export const adapter: SearchAdapter<"openalex"> = {
   },
   // Relevance search fills the pool with recent papers that repeat the question's words; a field's
   // landmark studies (Lewis 2020 on RAG, Yeager 2019 on growth mindset) never entered it (11-09 check).
-  // The most cited works per key phrase join it, one phrase after another to spare the rate limit;
-  // the reranker still decides whether each is on topic.
+  // The most cited works per key phrase join it; the reranker still decides whether each is on topic.
+  // The phrases go out side by side, like the rewrites (six requests, within the ten a second): one
+  // after another they kept OpenAlex past the 10 s search deadline once, and every OpenAlex result
+  // was dropped with them (11-09 landmark check).
   async searchPlan(config, plan, limit, signal) {
-    const papers: NormalizedPaper[] = [];
-    for (const phrase of plan.keyphrases.slice(0, MOST_CITED_PHRASES)) {
-      const works = await searchOpenAlex(phrase, Math.min(limit, MOST_CITED_PER_PHRASE), signal, config.apiKey, true);
-      papers.push(...works.map(normalizeOpenAlexWork));
-    }
-    return papers;
+    const lists = await Promise.all(
+      plan.keyphrases
+        .slice(0, MOST_CITED_PHRASES)
+        .map((phrase) => searchOpenAlex(phrase, Math.min(limit, MOST_CITED_PER_PHRASE), signal, config.apiKey, true)),
+    );
+    return lists.flat().map(normalizeOpenAlexWork);
   },
   // 10 requests a second in the polite pool; a search's three rewrites take three of them.
   parallelRewrites: true,
