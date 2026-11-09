@@ -1,7 +1,7 @@
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryIntent, QueryPlan } from "@/Types/Query";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import type { ExtractionIssue } from "@/Types/Retrieval";
-import { ctxId, metaId, TIER_LABELS } from "@/Services/Query/Evidence";
+import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
 import { formatAbstractEvidence } from "@/Lib/AbstractEvidence";
 import { isAbstractSection } from "@/Lib/ChunkFilter";
 import { formatCitedPapers } from "@/Lib/PaperMentions";
@@ -186,6 +186,7 @@ export function buildUserPrompt(
       idx++;
       const shortId = `E${idx}`;
       idMap.set(shortId, ctxId(e.objectId));
+      const score = effectiveScore(e).toFixed(3);
       const doc = docMeta.get(e.workId);
       const sourceLine = formatSourceLine(doc);
       const firstId = firstIdByWork.get(e.workId);
@@ -203,9 +204,10 @@ export function buildUserPrompt(
       const citedLine = label != null ? `Cited by the user as @${label}\n` : "";
       const issue = extractionIssues?.get(e.objectId);
       const issueLine = issue != null ? `Extraction note: ${issue.detail}\n` : "";
-      // Source text and checkable facts only: no reranker score, which read as a relevance verdict (lesson #81).
+      // The reranker score stays: dropping it (lesson #81) failed the 11-09 non-inferiority check on 10
+      // questions (Gemini coverage -0.30); see docs/plans/2026-11-07-second-stage-evidence-selection.md.
       return (
-        `<evidence id="${shortId}" type="${e.objectType}">\n` +
+        `<evidence id="${shortId}" type="${e.objectType}" relevance="${score}">\n` +
         `${sourceLine}${citedLine}${abstractLine}${issueLine}${captionLine}${e.content}\n` +
         `</evidence>`
       );
