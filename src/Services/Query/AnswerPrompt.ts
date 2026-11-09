@@ -1,7 +1,7 @@
 import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryIntent, QueryPlan } from "@/Types/Query";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import type { ExtractionIssue } from "@/Types/Retrieval";
-import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
+import { ctxId, metaId, TIER_LABELS } from "@/Services/Query/Evidence";
 import { formatAbstractEvidence } from "@/Lib/AbstractEvidence";
 import { isAbstractSection } from "@/Lib/ChunkFilter";
 import { formatCitedPapers } from "@/Lib/PaperMentions";
@@ -186,7 +186,6 @@ export function buildUserPrompt(
       idx++;
       const shortId = `E${idx}`;
       idMap.set(shortId, ctxId(e.objectId));
-      const score = effectiveScore(e).toFixed(3);
       const doc = docMeta.get(e.workId);
       const sourceLine = formatSourceLine(doc);
       const firstId = firstIdByWork.get(e.workId);
@@ -204,8 +203,9 @@ export function buildUserPrompt(
       const citedLine = label != null ? `Cited by the user as @${label}\n` : "";
       const issue = extractionIssues?.get(e.objectId);
       const issueLine = issue != null ? `Extraction note: ${issue.detail}\n` : "";
+      // Source text and checkable facts only: no reranker score, which read as a relevance verdict (lesson #81).
       return (
-        `<evidence id="${shortId}" type="${e.objectType}" relevance="${score}">\n` +
+        `<evidence id="${shortId}" type="${e.objectType}">\n` +
         `${sourceLine}${citedLine}${abstractLine}${issueLine}${captionLine}${e.content}\n` +
         `</evidence>`
       );
