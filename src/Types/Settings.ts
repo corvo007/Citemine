@@ -354,12 +354,14 @@ export const referenceProviderSchema = z.object({
 export type ReferenceProviderConfig = z.infer<typeof referenceProviderSchema>;
 /**
  * OpenAlex first: fifty papers' reference lists a request, so a whole candidate pool takes a few. The
- * S2 website takes one request per paper but shows the lists the S2 API withholds for some publishers.
+ * S2 website before the S2 API (user, 11-10): one request per paper, but it shows the lists the API
+ * withholds for Science, Nature, ACS and others, so a pool's counts are fuller; its references carry
+ * no DOI, which the API's do.
  */
 export const DEFAULT_REFERENCE_PROVIDERS: ReferenceProviderConfig[] = [
   { provider: "openalex", enabled: true },
-  { provider: "semantic_scholar", enabled: true },
   { provider: "semantic_scholar_internal", enabled: true },
+  { provider: "semantic_scholar", enabled: true },
   { provider: "crossref", enabled: true },
 ];
 

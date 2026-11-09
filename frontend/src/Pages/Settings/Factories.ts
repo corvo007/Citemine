@@ -59,8 +59,8 @@ export const SEARCH_PROVIDER_OPTIONS: Array<{ value: SearchProviderConfig["provi
 
 export const REFERENCE_PROVIDER_OPTIONS: Array<{ value: ReferenceProviderConfig["provider"]; label: string }> = [
   { value: "openalex", label: "OpenAlex" },
-  { value: "semantic_scholar", label: "Semantic Scholar" },
   { value: "semantic_scholar_internal", label: "Semantic Scholar Internal (WAF)" },
+  { value: "semantic_scholar", label: "Semantic Scholar" },
   { value: "crossref", label: "CrossRef" },
 ];
 
