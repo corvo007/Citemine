@@ -42,7 +42,7 @@ Docker 提供单用户本机分发，复用桌面版的后端托管前端，不�
 - 删除变量会清除记录，之后再设回同一值会重新写入；「重置设置」同样清除记录，下次启动重新写入。
 - 非空但非法的地址在启动时报错，错误信息指明变量名。
 
-Zotero 需启用 `extensions.zotero.httpServer.localAPI.enabled`；导出仍通过现有 Debug Bridge 插件及 `extensions.zotero.debug-bridge.token`。容器修改地址不替代 Zotero 自身的网络监听限制，连接测试以实际可达结果为准。
+Zotero 需启用 `extensions.zotero.httpServer.localAPI.enabled`；导出仍通过现有 Debug Bridge 插件及 `extensions.zotero.debug-bridge.token`。Zotero 本地服务只监听 `127.0.0.1:23119`，并对 Host 头不是 `localhost` / `127.0.0.1` / `[::1]` 的请求回 400（它的 DNS rebinding 防护，`server.js`，没有开关）；CiteMine 的 Zotero 客户端每个请求都带 `Host: 127.0.0.1:<端口>`（11-09），所以用别的名字到达也能通过，能否到达取决于容器引擎是否把该名字转到宿主机回环。
 
 ## Docker 使用
 
@@ -68,7 +68,7 @@ docker compose down
 >
 > 需要从其他设备访问时，用 SSH 隧道或自带鉴权的反向代理，不要直接发布端口；`CITEMINE_ALLOWED_HOSTS` 只放行主机名，不是访问控制。Compose 可从环境或本地 `.env` 传入上述四个 `CITEMINE_*` 配置；Zotero 两项按上文「只作初始值」规则写入，未提供或留空不覆盖界面保存值。
 
-宿主机 Zotero 需后端确实可达的地址；在 Docker Desktop 常用 `host.docker.internal`，其他引擎按其网络配置填写。附件导入需把 Zotero 附件目录只读挂载进容器，并填写路径映射。导出 PDF 链接还需将 CiteMine 数据卷换成宿主机目录绑定挂载，并增加数据目录的反向映射，让 Zotero 能访问该 PDF；默认命名卷的内部路径无法直接被宿主机 Zotero 读取。
+宿主机 Zotero 填 `http://host.docker.internal:23119`：Colima 把它解析到 192.168.5.2 并转到宿主机回环，11-09 实测连接与读集合通过；Docker Desktop 同样转发到宿主机（未实测）。原生 Linux Docker 的 `host-gateway` 指向 docker0 网桥，到不了只听回环的 Zotero，要用 `network_mode: host` 并填 `http://127.0.0.1:23119`（未实测）。Zotero 在另一台电脑上（远程服务器部署）时连不到：反向 SSH 隧道能读元数据，但附件是 Zotero 那台电脑上的文件路径，容器读不到。附件导入需把 Zotero 附件目录只读挂载进容器，并填写路径映射。导出 PDF 链接还需将 CiteMine 数据卷换成宿主机目录绑定挂载，并增加数据目录的反向映射，让 Zotero 能访问该 PDF；默认命名卷的内部路径无法直接被宿主机 Zotero 读取。
 
 Linux 上换成绑定挂载前，先把宿主机目录交给容器用户（UID / GID 10001），否则容器写不进 `/data`、启动即失败；Docker Desktop（macOS / Windows）的文件共享会转换权限，一般不需要这一步：
 
@@ -134,3 +134,17 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 - **睡眠后空闲退出**：空闲检查只比较 `Date.now()` 与最后一次请求，整夜睡眠后醒来约 30 s 内就退出，早于页面 120 s 的心跳，窗口开着守护进程却没了。现在检查迟到（挂起）计作活动并记 info 日志；超时与检查间隔数值不变，`0` 时不再创建空转计时器。
 - **缺失资源的缓存头**：缺失的 `/assets/x-hash.js` 返回 404 时带着一年的 `immutable` 缓存头，浏览器可能长期记住这个 404；现在只给实际存在的文件发长缓存头。
 - **Docker 文档补充**：未改 API。补充 `docker run -p 3000:3000` 会把含明文 key 的设置接口暴露给局域网的警告与 `-p 127.0.0.1:3000:3000` 写法；补充 Linux 绑定挂载前 `chown 10001:10001` 的步骤（原文只说换成绑定挂载，容器以 UID 10001 运行，直接换会写不进去）。
+
+## 2026-11-09：容器连宿主机 Zotero
+
+用户问远程部署时 Zotero 能否接入，查 Zotero 10.0.8 源码发现上文推荐的 `host.docker.internal` 本身就过不了 Zotero 的 Host 头检查：10-27 的容器验证用的是 HTTP mock，真实 Zotero 只在本机直连测过，没有覆盖这条路径。修法是 `Providers/Zotero/Client.ts` 的全部请求（读 API、连接探测、附件、Debug Bridge）统一经 `zoteroHttp` 发出、带回环 Host 头；impit 按给定值发送 Host（本机回显服务确认）。
+
+| 验证（Colima，`citemine:local` 11-01 镜像，`CITEMINE_ZOTERO_URL=http://host.docker.internal:23119`） | 结果 |
+| --- | --- |
+| alpine 容器直连，不改 Host | 400 Bad Request |
+| 同上，`Host: 127.0.0.1:23119` | 200，返回 `Zotero-Server-ID` |
+| 镜像原有代码：`/api/zotero` status / collections | `available: false`；collections 报「Zotero is not running」 |
+| 挂载修复后的 release bundle：同上 | `available: true`；返回集合列表 |
+| 本机守护进程（修复后，直连 localhost） | `available: true`、`bridgeAvailable: true`，57 个集合 |
+
+未测：附件导入（要挂载附件目录与路径映射，与本次修复无关）、Docker Desktop、原生 Linux Docker。连接失败时界面只说「Zotero is not running」，看不出是被 Host 检查拒绝，这次排查因此要读 Zotero 源码。
