@@ -219,29 +219,40 @@ function isStandaloneReference(text: string): boolean {
   );
 }
 
-const FULL_NAME = String.raw`[A-Z][\p{L}'’\-]+(?:\s+(?:[A-Z]\.|van|von|de|der|den|del|da|di|le|la|[A-Z][\p{L}'’\-]+)){1,3}`;
+// A middle initial may lack its period ("Aaditya K Singh").
+const FULL_NAME = String.raw`[A-Z][\p{L}'’\-]+(?:\s+(?:[A-Z][\p{L}'’\-]+|[A-Z]\.?|van|von|de|der|den|del|da|di|le|la)){1,3}`;
 const FULL_NAME_AUTHORS = new RegExp(
   String.raw`^${FULL_NAME}(?:,\s+${FULL_NAME})*(?:,?\s+and\s+${FULL_NAME})?(?:,?\s+et\s+al)?\.\s+`,
   "u",
 );
+/**
+ * Where a computing entry was published: "In <venue>" (not "In Figure 2"), a preprint server or link,
+ * a venue named without "In" ("Advances in Neural …", "IEEE Transactions on …"), or vol(issue):page.
+ */
+const COMPUTING_VENUE = new RegExp(
+  [
+    String.raw`\bIn\s+(?!(?:Figure|Fig|Table|Section|Appendix|Eq|Equation|Algorithm|This|These|Our)\b)[A-Z]`,
+    String.raw`\barXiv\b|\bCoRR\b|\bURL\s+https?:\/\/|\bopenreview\.net\b`,
+    String.raw`\bAdvances in Neural Information Processing Systems\b|\b(?:IEEE|ACM)\b|\bTransactions on\b|\bJournal of\b`,
+    String.raw`\b\d{1,4}\s*(?:\(\d{1,4}\))?\s*:\s*\d+|\bpages\s+\d+`,
+  ].join("|"),
+);
 
 /**
- * Computing venues (natbib plainnat, ACL) spell given names out and give no volume or pages: "Thomas
- * Coste, Usman Anwar, and David Krueger. Title. In International Conference on Learning Representations,
- * 2024. URL …", "… Title. arXiv preprint arXiv:2310.02743, 2023." (11-09 RLHF run). The whole entry
- * shape is required — full-name author list, then a year and a venue — within one entry's length.
+ * Computing venues (natbib plainnat, ACL) spell given names out and often give no volume or pages:
+ * "Thomas Coste, Usman Anwar, and David Krueger. Title. In International Conference on Learning
+ * Representations, 2024. URL …", "… Title. arXiv preprint arXiv:2310.02743, 2023." (11-09 RLHF run).
+ * The whole entry shape is required — full-name author list, then a year and a venue — within one
+ * entry's length.
  */
 function isFullNameVenueReference(body: string): boolean {
   if (body.length > 500) return false;
   const authors = FULL_NAME_AUTHORS.exec(body);
   if (authors == null) return false;
   const rest = body.slice(authors[0].length);
-  return (
-    /\b(?:19|20)\d{2}[a-z]?\b/.test(rest) &&
-    /\bIn\s+(?:Proceedings|Advances|International|Conference|Annual|Workshop|Findings|The\s+[A-Z]|[A-Z]{2,})|\barXiv\b|\bCoRR\b|\bURL\s+https?:\/\/|\bopenreview\.net\b/.test(
-      rest,
-    )
-  );
+  // "Alzheimer’s Dement. 2024;20:8661–8672. … Our findings …" is a running head: a journal, not authors.
+  if (/^\d{4}[a-z]?\s*;/.test(rest)) return false;
+  return /\b(?:19|20)\d{2}[a-z]?\b/.test(rest) && COMPUTING_VENUE.test(rest);
 }
 
 /** PDF lines and HTML footnotes may contain several citations without newlines. */
