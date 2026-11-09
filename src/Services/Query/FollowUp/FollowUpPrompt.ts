@@ -22,7 +22,7 @@ export interface ThreadPassage {
   text: string;
   abstractOnly?: boolean;
   doi?: string | null;
-  /** The relevance judgment the reader sees on the passage's card, when the run judged it. */
+  /** The AI note the reader sees on the passage's card, when the run judged it. */
   rationale?: EvidenceRationale | null;
 }
 
@@ -95,7 +95,7 @@ export function buildFollowUpUserMessage(input: FollowUpPromptInput): string {
   if (input.passages.length > 0) {
     const heading =
       input.result == null
-        ? "# Evidence list\n\nThe user asked for the evidence only, so no answer was written. These are the search's passages in rank order, each with the relevance judgment shown to the user."
+        ? "# Evidence list\n\nThe user asked for the evidence only, so no answer was written. These are the search's passages in rank order, each with the AI note shown on its card when it has one."
         : "# Evidence passages";
     parts.push(`${heading}\n\n${input.passages.map(formatPassage).join("\n\n")}`);
   }
@@ -129,15 +129,26 @@ function formatPassage(passage: ThreadPassage): string {
   const section = passage.section != null && passage.section.length > 0 ? ` · ${passage.section}` : "";
   const level = passage.abstractOnly === true ? " [Abstract only; full text not read]" : "";
   const locator = passage.doi != null ? `\nDOI: https://doi.org/${passage.doi}` : "";
-  const judged = passage.rationale != null ? `\n${formatRationale(passage.rationale)}` : "";
+  const note = passage.rationale != null ? formatRationale(passage.rationale) : null;
+  const judged = note != null ? `\n${note}` : "";
   return `[${passage.tag}] ${passage.title ?? "Untitled"}${byline.length > 0 ? ` (${byline})` : ""}${section}${level}${locator}${judged}\n${passage.text}`;
 }
 
-/** The judgment as the card shows it: the grade, the aspects it addresses and the note. */
-function formatRationale(rationale: EvidenceRationale): string {
-  const aspects = rationale.aspects.length > 0 ? ` (${rationale.aspects.join("; ")})` : "";
-  const note = rationale.explanation != null && rationale.explanation.length > 0 ? `: ${rationale.explanation}` : "";
-  return `Relevance shown to the user: ${rationale.relevance}${aspects}${note}`;
+/**
+ * The AI note as the card shows it: "likely unrelated" when the judge found the passage unrelated, the
+ * aspects it answers, and the note. The card shows no direct / partial grade, and that boundary is where
+ * the judge errs (11-07: 27% of passages it called partial were direct), so the model is not given it.
+ */
+function formatRationale(rationale: EvidenceRationale): string | null {
+  const explanation = rationale.explanation?.trim() ?? "";
+  const unrelated = rationale.relevance === "none";
+  if (explanation.length === 0 && rationale.aspects.length === 0 && !unrelated) return null;
+  const label = unrelated
+    ? " (likely unrelated)"
+    : rationale.aspects.length > 0
+      ? ` (answers: ${rationale.aspects.join("; ")})`
+      : "";
+  return `AI note shown to the user${label}${explanation.length > 0 ? `: ${explanation}` : ""}`;
 }
 
 /** One line naming a record; its tool returns the frozen record again. */
