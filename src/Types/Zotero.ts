@@ -132,7 +132,12 @@ export type ZoteroAction = z.infer<typeof zoteroActionSchema>;
 
 export const zoteroStatusSchema = z.object({
   available: z.boolean(),
+  /** Why the local API did not answer; null when it did */
+  error: z.string().nullable(),
+  /** null without a token */
   bridgeAvailable: z.boolean().nullable(),
+  /** Why the Debug Bridge did not run the probe; null when it did or without a token */
+  bridgeError: z.string().nullable(),
 });
 export type ZoteroStatus = z.infer<typeof zoteroStatusSchema>;
 

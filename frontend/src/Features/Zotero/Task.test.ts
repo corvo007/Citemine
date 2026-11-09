@@ -50,10 +50,17 @@ describe("Zotero task reducer", () => {
     expect(bad.result).toBeNull();
     const errored = apply(
       started,
-      { type: "error", data: { message: "Zotero is not running" } },
+      {
+        type: "error",
+        data: { message: "No answer from Zotero at http://localhost:23119: Failed to connect to the server." },
+      },
       { type: "done", data: {} },
     );
-    expect(errored).toMatchObject({ failed: true, done: true, error: "Zotero is not running" });
+    expect(errored).toMatchObject({
+      failed: true,
+      done: true,
+      error: "No answer from Zotero at http://localhost:23119: Failed to connect to the server.",
+    });
     expect(lostZoteroTask(started, "gone")).toMatchObject({ running: false, done: true, failed: true, error: "gone" });
   });
 

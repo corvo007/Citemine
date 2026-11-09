@@ -147,4 +147,4 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 | 挂载修复后的 release bundle：同上 | `available: true`；返回集合列表 |
 | 本机守护进程（修复后，直连 localhost） | `available: true`、`bridgeAvailable: true`，57 个集合 |
 
-未测：附件导入（要挂载附件目录与路径映射，与本次修复无关）、Docker Desktop、原生 Linux Docker。连接失败时界面只说「Zotero is not running」，看不出是被 Host 检查拒绝，这次排查因此要读 Zotero 源码。
+未测：附件导入（要挂载附件目录与路径映射，与本次修复无关）、Docker Desktop、原生 Linux Docker。连接失败时界面原来只说「Zotero is not running」，看不出是被 Host 检查拒绝，这次排查因此要读 Zotero 源码；同日改为显示原因：连接探测返回失败原因（原先 `catch` 后返回 false），状态接口带 `error` / `bridgeError`，Zotero 面板、设置页「测试」与 CLI `zotero status` 显示它们。实测四种情况：没有服务监听（「No answer from Zotero at …: Failed to connect to the server.」）、本地 API 关闭（模拟服务 403「Local API is not enabled」）、地址指向别的服务（404）、Debug Bridge token 错（401 invalid bearer token）。

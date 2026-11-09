@@ -68,7 +68,12 @@ afterEach(() => {
 });
 
 it("imports a chosen collection into a chosen library, shows its progress, stops it and summarizes", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   const cancel = vi.spyOn(api, "cancelZoteroTask").mockResolvedValue(undefined);
   const stream = controlStream(vi.mocked(streamZoteroTask));
   const onSettled = vi.fn();
@@ -142,7 +147,12 @@ it("imports a chosen collection into a chosen library, shows its progress, stops
 });
 
 it("follows a task again after the page was left, and forgets one the backend no longer knows", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   localStorage.setItem(ZOTERO_TASK_KEY, "zotero-sync-9");
   const stream = controlStream(vi.mocked(reconnectZoteroTask));
   const view = renderPanel();
@@ -172,7 +182,12 @@ it("follows a task again after the page was left, and forgets one the backend no
 });
 
 it("keeps following a task whose stream dropped, as a reload drops it, instead of forgetting it", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   vi.mocked(streamZoteroTask).mockImplementation(async (_request, handlers) => {
     handlers.onEvent({ type: "status", data: { step: "import", taskId: "zotero-import-7" } });
     await Promise.resolve();
@@ -197,7 +212,12 @@ it("keeps following a task whose stream dropped, as a reload drops it, instead o
 });
 
 it("shows where a library's sync stands and warns when it would follow another collection", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   controlStream(vi.mocked(streamZoteroTask));
   renderPanel(vi.fn(), "lib-a");
 
@@ -230,7 +250,12 @@ it("shows where a library's sync stands and warns when it would follow another c
 });
 
 it("offers each library's own collection until the user picks one", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   renderPanel(vi.fn(), "lib-a");
 
   fireEvent.click(await screen.findByRole("button", { name: "同步" }));
@@ -247,7 +272,12 @@ it("offers each library's own collection until the user picks one", async () => 
 });
 
 it("makes the user choose when a library's cursor does not say which collection it followed", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   // Recorded before cursors named their collection: a version, but no collection and no sync time
   const legacy: LibrarySummary = { ...neverSynced, id: "lib-old", displayName: "zotero-test", zoteroSyncVersion: 3607 };
   renderPanel(vi.fn(), "lib-old", [...libraries, legacy]);
@@ -266,14 +296,21 @@ it("makes the user choose when a library's cursor does not say which collection 
 });
 
 it("shows a followed collection that is gone from Zotero as gone, and syncs only one the user picks", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   controlStream(vi.mocked(streamZoteroTask));
   const trashed: LibrarySummary = { ...bnct, id: "lib-t", displayName: "回收站测试", zoteroCollectionKey: "TRASHED1" };
   renderPanel(vi.fn(), "lib-t", [...libraries, trashed]);
 
   fireEvent.click(await screen.findByRole("button", { name: "同步" }));
   const dialog = await screen.findByRole("dialog");
-  expect(await within(dialog).findByText("这个集合已不在 Zotero 中（已删除或移入回收站），请重新选择。")).toBeInTheDocument();
+  expect(
+    await within(dialog).findByText("这个集合已不在 Zotero 中（已删除或移入回收站），请重新选择。"),
+  ).toBeInTheDocument();
   const collection = within(dialog).getByLabelText<HTMLSelectElement>("Zotero 集合");
   expect(collection).toHaveValue("TRASHED1");
   expect(collection.selectedOptions[0]).toHaveTextContent("已删除或看不到的集合 TRASHED1");
@@ -290,22 +327,35 @@ it("shows a followed collection that is gone from Zotero as gone, and syncs only
 });
 
 it("says when Zotero or the Debug Bridge is not available, with what to do and a link to Settings → Zotero", async () => {
-  const status = vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: false, bridgeAvailable: false });
+  const status = vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: false,
+    error: "No answer from Zotero at http://localhost:23119: connection refused",
+    bridgeAvailable: false,
+    bridgeError: "Debug Bridge error: connection refused",
+  });
   renderPanel();
 
   expect(await screen.findByText("未连接 Zotero")).toBeInTheDocument();
+  expect(screen.getByText("No answer from Zotero at http://localhost:23119: connection refused")).toBeInTheDocument();
   expect(screen.getByText(/允许此计算机上的其他应用程序与 Zotero 通信/)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "设置 → Zotero" })).toHaveAttribute("href", "/settings?section=zotero");
-  // Without Zotero the bridge cannot answer either: one hint, not two.
+  // Without Zotero the bridge cannot answer either: one hint, not two, and no bridge reason.
   expect(screen.queryByText(/debug-bridge 发布/)).not.toBeInTheDocument();
+  expect(screen.queryByText("Debug Bridge error: connection refused")).not.toBeInTheDocument();
 
-  status.mockResolvedValue({ available: true, bridgeAvailable: false });
+  status.mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: false,
+    bridgeError: "Debug Bridge error: 401 Unauthorized — invalid token",
+  });
   fireEvent.click(screen.getByRole("button", { name: "重新检查 Zotero" }));
   expect(await screen.findByText("Debug Bridge 不可用")).toBeInTheDocument();
   expect(screen.getByText("Zotero 已连接")).toBeInTheDocument();
   expect(screen.getByText(/Better BibTeX 仓库的 debug-bridge 发布/)).toBeInTheDocument();
+  expect(screen.getByText("Debug Bridge error: 401 Unauthorized — invalid token")).toBeInTheDocument();
 
-  status.mockResolvedValue({ available: true, bridgeAvailable: null });
+  status.mockResolvedValue({ available: true, error: null, bridgeAvailable: null, bridgeError: null });
   fireEvent.click(screen.getByRole("button", { name: "重新检查 Zotero" }));
   expect(await screen.findByText("未填写 Debug Bridge token")).toBeInTheDocument();
   expect(screen.getByText(/extensions\.zotero\.debug-bridge\.token 设一个随机长串/)).toBeInTheDocument();

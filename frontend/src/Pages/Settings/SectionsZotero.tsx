@@ -72,7 +72,10 @@ export function ZoteroSection({
             <p className="mb-3 text-xs leading-5 text-muted">{t("settings.zoteroPathHint")}</p>
             <div className="space-y-3">
               {config.pathMappings.map((mapping, index) => (
-                <div key={index} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+                <div
+                  key={index}
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
+                >
                   <Field
                     label={t("settings.zoteroHostPath")}
                     value={mapping.zoteroPath}
@@ -122,10 +125,11 @@ export function ZoteroSection({
         </Button>
         {result != null && (
           <div role="status" className="space-y-1 text-sm text-ink-2">
-            <p>
+            <p className="break-words">
               {t("settings.zoteroDesktop")}: {t(result.available ? "settings.healthOk" : "settings.healthError")}
+              {result.error != null && <span className="text-muted"> — {result.error}</span>}
             </p>
-            <p>
+            <p className="break-words">
               Debug Bridge:{" "}
               {t(
                 result.bridgeAvailable == null
@@ -134,6 +138,7 @@ export function ZoteroSection({
                     ? "settings.healthOk"
                     : "settings.healthError",
               )}
+              {result.bridgeError != null && <span className="text-muted"> — {result.bridgeError}</span>}
             </p>
           </div>
         )}

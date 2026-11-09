@@ -27,7 +27,12 @@ import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
 import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
 import { describeStartupError } from "@/Lib/StartupError";
-import { zoteroConfigSchema, zoteroImportResultSchema, zoteroSyncResultSchema } from "@/Types/Zotero";
+import {
+  zoteroConfigSchema,
+  zoteroImportResultSchema,
+  zoteroStatusSchema,
+  zoteroSyncResultSchema,
+} from "@/Types/Zotero";
 import { evidenceRationaleEventSchema, evidenceRationaleNoticeSchema } from "@/Types/EvidenceRationale";
 
 // ─── ANSI colors ───
@@ -956,8 +961,8 @@ const zotero = program.command("zotero").description("Zotero integration");
 
 zotero.command("status").action(async () => {
   await ensureDaemon();
-  const result = await daemonFetch<{ available: boolean }>("/api/zotero", { body: { action: "status" } });
-  out(result.available ? `${G}Zotero is running${X}` : `${R}Zotero is not running${X}`);
+  const result = zoteroStatusSchema.parse(await daemonFetch("/api/zotero", { body: { action: "status" } }));
+  out(result.available ? `${G}Zotero is running${X}` : `${R}Zotero local API unavailable:${X} ${result.error}`);
 });
 
 zotero.command("collections").action(async () => {

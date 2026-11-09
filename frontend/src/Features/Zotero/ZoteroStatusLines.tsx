@@ -7,12 +7,26 @@ import type { ZoteroStatusView } from "./useZoteroStatus";
 
 const ZOTERO_SETTINGS_PATH = "/settings?section=zotero";
 
-function StatusLine({ ok, label, busy = false }: { ok: boolean; label: string; busy?: boolean }) {
+/** A check's state, and under a failed one what the server got back (no answer, or what Zotero said). */
+function StatusLine({
+  ok,
+  label,
+  reason = null,
+  busy = false,
+}: {
+  ok: boolean;
+  label: string;
+  reason?: string | null;
+  busy?: boolean;
+}) {
   return (
-    <div className="flex items-center gap-1.5">
-      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", ok ? "bg-ok" : "bg-warn")} aria-hidden="true" />
-      <span className={ok ? "text-ink-2" : "text-warn"}>{label}</span>
-      {busy && <Loader2 size={11} className="animate-spin text-faint" />}
+    <div>
+      <div className="flex items-center gap-1.5">
+        <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", ok ? "bg-ok" : "bg-warn")} aria-hidden="true" />
+        <span className={ok ? "text-ink-2" : "text-warn"}>{label}</span>
+        {busy && <Loader2 size={11} className="animate-spin text-faint" />}
+      </div>
+      {!ok && reason != null && <p className="break-words pl-3 text-faint">{reason}</p>}
     </div>
   );
 }
@@ -70,9 +84,17 @@ export function ZoteroStatusLines({
       <StatusLine
         ok={status.available}
         label={t(status.available ? "zotero.connected" : "zotero.notConnected")}
+        reason={status.error}
         busy={checking}
       />
-      {bridge && <StatusLine ok={bridgeState === "ready"} label={t(bridgeLabel)} />}
+      {bridge && (
+        <StatusLine
+          ok={bridgeState === "ready"}
+          label={t(bridgeLabel)}
+          // Without Zotero the bridge cannot answer either: Zotero's own reason says it.
+          reason={status.available ? status.bridgeError : null}
+        />
+      )}
       {hint != null &&
         (foldHint ? (
           <details className="text-muted">

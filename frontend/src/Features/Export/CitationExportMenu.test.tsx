@@ -44,7 +44,12 @@ afterEach(() => {
 });
 
 it("writes the papers the menu would export into a chosen Zotero collection and reports the counts", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   const stream = controlStream(vi.mocked(streamZoteroTask));
   const collect = vi.fn(() => ({ paperIds: ["w1", "w2"], skipped: 1 }));
   renderMenu(collect);
@@ -97,7 +102,12 @@ it("writes the papers the menu would export into a chosen Zotero collection and 
 });
 
 it("follows a write started before the page was reloaded, instead of offering to start another", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: true });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: true,
+    bridgeError: null,
+  });
   localStorage.setItem(ZOTERO_EXPORT_TASK_KEY, "zotero-export-7");
   const stream = controlStream(vi.mocked(reconnectZoteroTask));
   renderMenu(() => ({ paperIds: ["w1", "w2"], skipped: 0 }));
@@ -128,7 +138,12 @@ it("follows a write started before the page was reloaded, instead of offering to
 });
 
 it("says what writing needs when the Debug Bridge has no token, and links to Settings → Zotero", async () => {
-  vi.spyOn(api, "zoteroStatus").mockResolvedValue({ available: true, bridgeAvailable: null });
+  vi.spyOn(api, "zoteroStatus").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: null,
+    bridgeError: null,
+  });
   renderMenu(() => ({ paperIds: ["w1"], skipped: 0 }));
 
   fireEvent.click(screen.getByRole("button", { name: /写入 Zotero…/ }));

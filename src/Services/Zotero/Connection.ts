@@ -1,15 +1,20 @@
-import { NotFoundError, ServiceUnavailableError } from "@/Lib/ApiError";
+import { ApiError, NotFoundError, ServiceUnavailableError } from "@/Lib/ApiError";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getSettings } from "@/Services/Settings";
 import type { ZoteroConfig } from "@/Types/Settings";
 import type { ZoteroCollectionInfo, ZoteroStatus } from "@/Types/Zotero";
 
-/** Check if Zotero desktop is running */
+/** Whether Zotero's local API and, with a token, the Debug Bridge answer, and why not */
 export async function getZoteroStatus(config: ZoteroConfig = getSettings().zotero): Promise<ZoteroStatus> {
   const client = createZoteroClient(config);
-  const available = await client.pingZotero();
-  const bridgeAvailable = config.bbtToken.length > 0 ? (await client.pingBBT(config.bbtToken)).ok : null;
-  return { available, bridgeAvailable };
+  const api = await client.pingZotero();
+  const bridge = config.bbtToken.length > 0 ? await client.pingBBT(config.bbtToken) : null;
+  return {
+    available: api.ok,
+    error: api.ok ? null : api.error.message,
+    bridgeAvailable: bridge?.ok ?? null,
+    bridgeError: bridge == null || bridge.ok ? null : bridge.error.message,
+  };
 }
 
 /** List Zotero collections */
@@ -27,7 +32,11 @@ export async function listZoteroCollections(signal?: AbortSignal): Promise<Zoter
 
 /** Reads go through the local API: fail fast when Zotero does not answer */
 export async function requireZotero(client: ZoteroClient): Promise<void> {
-  if (!(await client.pingZotero())) throw new ServiceUnavailableError("Zotero is not running", "zotero");
+  const api = await client.pingZotero();
+  if (!api.ok) {
+    const details = api.error instanceof ApiError ? api.error.details : undefined;
+    throw new ServiceUnavailableError(api.error.message, "zotero", details);
+  }
 }
 
 /**

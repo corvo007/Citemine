@@ -8,9 +8,14 @@ import { setLanguage } from "@/Lib/I18n";
 
 afterEach(() => vi.restoreAllMocks());
 
-it("tests the edited address and token, distinguishes Bridge failure, and saves the same configuration", async () => {
+it("tests the edited address and token, distinguishes Bridge failure with its reason, and saves the same configuration", async () => {
   setLanguage("zh");
-  const test = vi.spyOn(api, "testZotero").mockResolvedValue({ available: true, bridgeAvailable: false });
+  const test = vi.spyOn(api, "testZotero").mockResolvedValue({
+    available: true,
+    error: null,
+    bridgeAvailable: false,
+    bridgeError: "Debug Bridge error: 401 Unauthorized — invalid token",
+  });
   const save = vi.spyOn(api, "saveZotero").mockImplementation(async (config) => config);
   function Form() {
     const [config, setConfig] = useState<ZoteroConfig>({
@@ -37,6 +42,7 @@ it("tests the edited address and token, distinguishes Bridge failure, and saves 
   fireEvent.change(token, { target: { value: "user-token" } });
   fireEvent.click(screen.getByRole("button", { name: "测试" }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Debug Bridge: 失败"));
+  expect(screen.getByRole("status")).toHaveTextContent("Debug Bridge error: 401 Unauthorized — invalid token");
   expect(test).toHaveBeenCalledWith(
     expect.objectContaining({ baseUrl: "http://host.docker.internal:23119", bbtToken: "user-token" }),
   );

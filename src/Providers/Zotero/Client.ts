@@ -42,9 +42,24 @@ export function createZoteroClient(config: ZoteroConfig) {
    * Every request to Zotero says it is for the loopback: Zotero answers 400 to any other Host header
    * (its DNS-rebinding guard, server.js), so one reached under another name — `host.docker.internal`
    * from a container — would be refused even when the address leads to it.
+   * When nothing answers, impit says what failed in its first line and then dumps the Rust error (DNS
+   * lookup or refused connection) over many: the line goes in the message, the dump in details. A stop
+   * passes through as it is.
    */
-  function zoteroHttp(url: string, opts: Omit<HttpOpts, "headers">, headers: Record<string, string> = {}) {
-    return http.fetch(url, { ...opts, headers: { "User-Agent": USER_AGENT, ...headers, Host: LOOPBACK_HOST } });
+  async function zoteroHttp(
+    url: string,
+    opts: Omit<HttpOpts, "headers">,
+    headers: Record<string, string> = {},
+  ): Promise<ImpitResponse> {
+    try {
+      return await http.fetch(url, { ...opts, headers: { "User-Agent": USER_AGENT, ...headers, Host: LOOPBACK_HOST } });
+    } catch (err) {
+      if (opts.signal?.aborted === true || !(err instanceof Error)) throw err;
+      const summary = err.message.split("\n")[0] ?? err.message;
+      throw new ProviderError(`No answer from Zotero at ${ZOTERO_BASE}: ${summary}`, "zotero", true, {
+        transport: err.message,
+      });
+    }
   }
 
   async function zoteroFetch(url: string, signal?: AbortSignal): Promise<ImpitResponse> {
@@ -66,14 +81,23 @@ export function createZoteroClient(config: ZoteroConfig) {
     return id != null && id !== "" ? id : null;
   }
 
-  /** Probe the local read API, so a running desktop with its API disabled fails the connection test. */
-  async function pingZotero(): Promise<boolean> {
+  /**
+   * Probe the local read API, so a running desktop with its API disabled fails the connection test.
+   * The failure says why: no answer at the address, or what Zotero answered instead.
+   */
+  async function pingZotero(): Promise<Result<void>> {
+    let res: ImpitResponse;
     try {
-      const res = await zoteroHttp(`${ZOTERO_API}/items?limit=1`, { timeout: Math.min(TIMEOUT_MS, 3_000) });
-      return res.ok;
-    } catch {
-      return false;
+      res = await zoteroHttp(`${ZOTERO_API}/items?limit=1`, { timeout: Math.min(TIMEOUT_MS, 3_000) });
+    } catch (err) {
+      return fail(err instanceof Error ? err : new Error(String(err)));
     }
+    if (res.ok) return ok(undefined);
+    // Zotero refuses in one line of plain text ("Local API is not enabled"); another server's page is left out.
+    const plain = (res.headers.get("Content-Type") ?? "").startsWith("text/plain");
+    const said = plain ? (await res.text()).trim() : "";
+    const answer = `${res.status} ${res.statusText}${said === "" ? "" : `: ${said}`}`;
+    return fail(new ProviderError(`Zotero at ${ZOTERO_BASE} answered ${answer}`, "zotero"));
   }
 
   /** Identify the running Zotero instance (null on Zotero < 10, which sends no server ID) */
