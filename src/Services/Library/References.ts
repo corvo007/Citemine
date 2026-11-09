@@ -144,7 +144,7 @@ export async function getPaperReferences(
     signal?.throwIfAborted();
     let results: NormalizedPaper[];
     try {
-      const lookup = source.adapter.paperReferences({ doi, s2Id }, limit, source.apiKey, signal);
+      const lookup = source.adapter.paperReferences({ doi, s2Id }, limit, source.config, signal);
       if (lookup == null) continue;
       results = await lookup;
     } catch (error) {

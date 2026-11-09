@@ -2,6 +2,7 @@ import { rankByCoCitation } from "@/Lib/OnlineRankScoring";
 import { normalizedTitleKey } from "@/Lib/WorkIdentity";
 import { annotateProvenance } from "@/Services/Online/SearchDispatch";
 import { referenceSources, type ReferenceSource } from "@/Services/Online/ReferenceSources";
+import type { ReferenceLookupIds } from "@/Providers/References/Types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
@@ -24,10 +25,10 @@ export async function findCoCitationPath(
   candidates: readonly NormalizedPaper[],
   signal?: AbortSignal,
 ): Promise<CoCitationPath> {
-  const dois = candidates.flatMap((p) => (p.doi != null ? [p.doi] : []));
+  const ids = candidates.map((p) => ({ doi: p.doi, s2Id: p.s2Id ?? null }));
   for (const source of referenceSources()) {
     try {
-      const path = await pathFrom(source, candidates, dois, signal);
+      const path = await pathFrom(source, candidates, ids, signal);
       if (path != null) return path;
     } catch (error) {
       signal?.throwIfAborted();
@@ -45,10 +46,10 @@ export async function findCoCitationPath(
 async function pathFrom(
   source: ReferenceSource,
   candidates: readonly NormalizedPaper[],
-  dois: string[],
+  ids: ReferenceLookupIds[],
   signal?: AbortSignal,
 ): Promise<CoCitationPath | null> {
-  const references = [...(await source.adapter.referenceIds(dois, source.apiKey, signal)).values()];
+  const references = [...(await source.adapter.referenceIds(ids, source.config, signal)).values()];
   const citing = references.filter((refs) => refs.length > 0).length;
   const path = rankByCoCitation(references);
   if (path == null) {
@@ -65,7 +66,7 @@ async function pathFrom(
 
   const works = await source.adapter.works(
     path.map((entry) => entry.id),
-    source.apiKey,
+    source.config,
     signal,
   );
   const byKey = new Map<string, NormalizedPaper>();

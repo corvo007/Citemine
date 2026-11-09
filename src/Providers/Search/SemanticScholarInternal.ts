@@ -14,7 +14,7 @@ import {
 } from "@/Providers/Search/SemanticScholarWaf";
 import type { SearchAdapter } from "@/Providers/Search/Types";
 
-const S2_ORIGIN = "https://www.semanticscholar.org";
+export const S2_ORIGIN = "https://www.semanticscholar.org";
 const S2_INTERNAL_SEARCH = `${S2_ORIGIN}/api/1/search`;
 const S2_DOMAIN = "www.semanticscholar.org";
 const S2_INTERNAL_MAX_PAGE_SIZE = 10;
@@ -29,20 +29,28 @@ const wafInputsSchema = z
 
 const wafVerifySchema = z.object({ token: z.string().min(1) }).passthrough();
 
-interface InternalSearchOptions {
+export interface InternalSearchOptions {
   timeoutMs: number;
   proxyUrl?: string;
   signal?: AbortSignal;
 }
 
 interface PageBootstrap {
-  pageUrl: string;
   challengeUrl: string | undefined;
   uiVersion: string | undefined;
 }
 
 interface SessionOptions extends InternalSearchOptions {
   profile: S2BrowserProfile;
+}
+
+/** A browser session on the S2 website: the WAF token (in the client's cookie jar) and the UI version its API calls need. */
+export interface S2WebSession {
+  client: Impit;
+  uiVersion: string;
+  /** The page the session loaded, sent as the referer of its API calls. */
+  pageUrl: string;
+  options: SessionOptions;
 }
 
 /**
@@ -56,21 +64,35 @@ export async function searchS2Internal(
   limit: number,
   options: InternalSearchOptions,
 ): Promise<S2Paper[]> {
+  const pageUrl = new URL("/search", S2_ORIGIN);
+  pageUrl.searchParams.set("q", query);
+  pageUrl.searchParams.set("sort", "relevance");
+  return withS2WebSession(pageUrl.toString(), options, (session) => requestInternalSearch(session, query, limit));
+}
+
+/**
+ * Open a session on `pageUrl` and use it. When AWS WAF asks for a CAPTCHA, a fresh token already
+ * failed: retry once, and only when the browser version has changed.
+ */
+export async function withS2WebSession<T>(
+  pageUrl: string,
+  options: InternalSearchOptions,
+  use: (session: S2WebSession) => Promise<T>,
+): Promise<T> {
   const profile = await getS2BrowserProfile(options);
   try {
-    return await searchWithProfile(query, limit, { ...options, profile });
+    return await use(await openSession(pageUrl, { ...options, profile }));
   } catch (error) {
     options.signal?.throwIfAborted();
     if (!(error instanceof ProviderError) || error.details?.["wafAction"] !== "captcha") throw error;
     const refreshed = await getS2BrowserProfile(options, true);
-    // A fresh token already failed. Retry only when the browser version has changed.
     if (refreshed.major === profile.major) throw error;
-    log.info({ module: "S2Internal" }, `Retrying search with refreshed Chrome/${refreshed.major} profile`);
-    return searchWithProfile(query, limit, { ...options, profile: refreshed });
+    log.info({ module: "S2Internal" }, `Retrying with refreshed Chrome/${refreshed.major} profile`);
+    return use(await openSession(pageUrl, { ...options, profile: refreshed }));
   }
 }
 
-async function searchWithProfile(query: string, limit: number, options: SessionOptions): Promise<S2Paper[]> {
+async function openSession(pageUrl: string, options: SessionOptions): Promise<S2WebSession> {
   options.signal?.throwIfAborted();
   log.debug({ module: "S2Internal" }, `Starting fresh WAF session with Chrome/${options.profile.major}`);
   const jar = new CookieJar();
@@ -81,7 +103,7 @@ async function searchWithProfile(query: string, limit: number, options: SessionO
     proxyUrl: options.proxyUrl,
   });
 
-  let bootstrap = await loadPageBootstrap(client, query, options);
+  let bootstrap = await loadPageBootstrap(client, pageUrl, options);
   if (bootstrap.challengeUrl != null) {
     const token = await solveWafToken(client, bootstrap.challengeUrl, options);
     await jar.setCookie(
@@ -90,18 +112,28 @@ async function searchWithProfile(query: string, limit: number, options: SessionO
     );
     // A 202 interstitial contains the challenge but no application metadata.
     if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
-      bootstrap = await loadPageBootstrap(client, query, options);
+      bootstrap = await loadPageBootstrap(client, pageUrl, options);
     }
   }
-
-  return requestInternalSearch(client, bootstrap, query, limit, options);
+  if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
+    throw new Error("S2 internal bootstrap metadata missing after WAF verification: uiVersion=false");
+  }
+  return { client, uiVersion: bootstrap.uiVersion, pageUrl, options };
 }
 
-async function loadPageBootstrap(client: Impit, query: string, options: SessionOptions): Promise<PageBootstrap> {
-  const pageUrl = new URL("/search", S2_ORIGIN);
-  pageUrl.searchParams.set("q", query);
-  pageUrl.searchParams.set("sort", "relevance");
+/** GET one of the website's API paths (`/api/1/...`) as its pages do, and parse the JSON. */
+export async function s2WebGet(session: S2WebSession, path: string, stage: string): Promise<unknown> {
+  const response = await session.client.fetch(`${S2_ORIGIN}${path}`, {
+    headers: apiGetHeaders(session.options.profile, session.uiVersion, session.pageUrl),
+    timeout: session.options.timeoutMs,
+    signal: session.options.signal,
+  });
+  const text = await response.text();
+  ensureStatus(stage, response, text.length);
+  return parseJson(text, stage);
+}
 
+async function loadPageBootstrap(client: Impit, pageUrl: string, options: SessionOptions): Promise<PageBootstrap> {
   const response = await client.fetch(pageUrl, {
     headers: pageHeaders(options.profile),
     timeout: options.timeoutMs,
@@ -120,7 +152,7 @@ async function loadPageBootstrap(client: Impit, query: string, options: SessionO
   }
   if (challengeUrl != null) validateChallengeUrl(challengeUrl);
 
-  return { pageUrl: pageUrl.toString(), challengeUrl, uiVersion };
+  return { challengeUrl, uiVersion };
 }
 
 async function solveWafToken(client: Impit, challengeUrl: string, options: SessionOptions): Promise<string> {
@@ -161,16 +193,8 @@ async function solveWafToken(client: Impit, challengeUrl: string, options: Sessi
   return wafVerifySchema.parse(parseJson(verifyText, "S2 AWS WAF mp_verify")).token;
 }
 
-async function requestInternalSearch(
-  client: Impit,
-  bootstrap: PageBootstrap,
-  query: string,
-  limit: number,
-  options: SessionOptions,
-): Promise<S2Paper[]> {
-  if (bootstrap.uiVersion == null || bootstrap.uiVersion.length === 0) {
-    throw new Error("S2 internal bootstrap metadata missing after WAF verification: uiVersion=false");
-  }
+async function requestInternalSearch(session: S2WebSession, query: string, limit: number): Promise<S2Paper[]> {
+  const { client, options } = session;
   const pageSize = clampInternalPageSize(limit);
   const payload = {
     queryString: query,
@@ -194,7 +218,7 @@ async function requestInternalSearch(
 
   const response = await client.fetch(S2_INTERNAL_SEARCH, {
     method: "POST",
-    headers: searchHeaders(options.profile, bootstrap.uiVersion, bootstrap.pageUrl),
+    headers: searchHeaders(options.profile, session.uiVersion, session.pageUrl),
     body: JSON.stringify(payload),
     timeout: options.timeoutMs,
     signal: options.signal,
@@ -256,6 +280,12 @@ function searchHeaders(profile: S2BrowserProfile, uiVersion: string, referer: st
     "Sec-Fetch-Dest": "empty",
     Referer: referer,
   };
+}
+
+/** As `searchHeaders`, for a same-origin GET: browsers send no Origin or Content-Type with it. */
+function apiGetHeaders(profile: S2BrowserProfile, uiVersion: string, referer: string): Record<string, string> {
+  const { Origin: _origin, "Content-Type": _contentType, ...headers } = searchHeaders(profile, uiVersion, referer);
+  return headers;
 }
 
 function validateChallengeUrl(value: string): void {

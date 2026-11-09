@@ -10,7 +10,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./Types";
-import type { ReferenceAdapter } from "@/Providers/References/Types";
+import { apiKeyOf, doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 export const s2PaperSchema = z
@@ -484,13 +484,13 @@ export const adapter: SearchAdapter<"semantic_scholar"> = {
 };
 
 export const referenceAdapter: ReferenceAdapter = {
-  paperReferences: (paper, limit, apiKey, signal) =>
+  paperReferences: (paper, limit, config, signal) =>
     paper.s2Id != null
-      ? getS2References(paper.s2Id, limit, apiKey, signal).then((refs) => refs.map(normalizeS2Paper))
+      ? getS2References(paper.s2Id, limit, apiKeyOf(config), signal).then((refs) => refs.map(normalizeS2Paper))
       : null,
-  referenceIds: (dois, apiKey, signal) => batchS2ReferenceIds(dois, apiKey, signal),
-  works: async (ids, apiKey, signal) => {
-    const found = await batchLookupS2(ids, undefined, apiKey, signal);
+  referenceIds: (papers, config, signal) => batchS2ReferenceIds(doisOf(papers), apiKeyOf(config), signal),
+  works: async (ids, config, signal) => {
+    const found = await batchLookupS2(ids, undefined, apiKeyOf(config), signal);
     const byId = new Map(found.map((paper) => [paper.paperId, paper]));
     return ids.flatMap((id) => {
       const paper = byId.get(id);

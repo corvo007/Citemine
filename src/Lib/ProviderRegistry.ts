@@ -37,6 +37,7 @@ import type { FullTextResult, ApiExtractionInput } from "@/Providers/FullText/Ty
 // Provider imports — each exports an `adapter` implementing SearchAdapter / OcrAdapter
 import { adapter as s2, referenceAdapter as s2References } from "@/Providers/Search/SemanticScholar";
 import { adapter as s2Internal } from "@/Providers/Search/SemanticScholarInternal";
+import { referenceAdapter as s2WebReferences } from "@/Providers/Search/SemanticScholarWebReferences";
 import { adapter as crossref, referenceAdapter as crossrefReferences } from "@/Providers/Search/CrossRef";
 import { adapter as openalex, referenceAdapter as openalexReferences } from "@/Providers/Search/OpenAlex";
 import { adapter as arxiv } from "@/Providers/Search/ArXiv";
@@ -233,6 +234,7 @@ export function registerAllProviders(): void {
   registerPdfSourceProviders();
   referenceRegistry.set("openalex", openalexReferences);
   referenceRegistry.set("semantic_scholar", s2References);
+  referenceRegistry.set("semantic_scholar_internal", s2WebReferences);
   referenceRegistry.set("crossref", crossrefReferences);
   // Validate scope vs registry: every scope-referenced publisher must exist
   // in the prefix table, and every dispatch-relevant provider (download / pdf

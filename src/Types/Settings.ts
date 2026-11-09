@@ -348,14 +348,18 @@ export type FullTextProviderConfig = z.infer<typeof fullTextProviderSchema>;
  * co-citation ranking path. A source uses the key set for it under the search sources.
  */
 export const referenceProviderSchema = z.object({
-  provider: z.enum(["openalex", "semantic_scholar", "crossref"]),
+  provider: z.enum(["openalex", "semantic_scholar", "semantic_scholar_internal", "crossref"]),
   enabled: z.boolean().default(true),
 });
 export type ReferenceProviderConfig = z.infer<typeof referenceProviderSchema>;
-/** OpenAlex first: fifty papers' reference lists a request, so a whole candidate pool takes a few. */
+/**
+ * OpenAlex first: fifty papers' reference lists a request, so a whole candidate pool takes a few. The
+ * S2 website takes one request per paper but shows the lists the S2 API withholds for some publishers.
+ */
 export const DEFAULT_REFERENCE_PROVIDERS: ReferenceProviderConfig[] = [
   { provider: "openalex", enabled: true },
   { provider: "semantic_scholar", enabled: true },
+  { provider: "semantic_scholar_internal", enabled: true },
   { provider: "crossref", enabled: true },
 ];
 
