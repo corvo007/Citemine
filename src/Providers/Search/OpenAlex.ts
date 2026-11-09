@@ -10,6 +10,7 @@ import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./Types";
+import type { ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 const OpenAlexWorkSchema = z
@@ -275,4 +276,12 @@ export const adapter: SearchAdapter<"openalex"> = {
   },
   // 10 requests a second in the polite pool; a search's three rewrites take three of them.
   parallelRewrites: true,
+};
+
+export const referenceAdapter: ReferenceAdapter = {
+  paperReferences: (paper, limit, apiKey, signal) =>
+    paper.doi != null ? getOpenAlexReferences(paper.doi, limit, signal, apiKey) : null,
+  referenceIds: (dois, apiKey, signal) => getOpenAlexReferencedWorks(dois, signal, apiKey),
+  // At most 100 IDs a request; the co-citation path asks for a few.
+  works: (ids, apiKey, signal) => getOpenAlexWorksByIds(ids.slice(0, 100), signal, apiKey),
 };

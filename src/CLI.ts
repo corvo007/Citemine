@@ -1284,6 +1284,7 @@ function getSettingsSection(s: Record<string, unknown>, section: SettingsSection
         downloadProviders: (s.onlineSearch as Record<string, unknown>)?.downloadProviders,
         fullTextProviders: (s.onlineSearch as Record<string, unknown>)?.fullTextProviders,
         fullText: (s.onlineSearch as Record<string, unknown>)?.fullText,
+        referenceProviders: (s.onlineSearch as Record<string, unknown>)?.referenceProviders,
         journalQuality: s.journalQuality,
       };
     case "retrieval": {
@@ -1459,6 +1460,11 @@ settings
       if (ft.insttoken != null) detail += `  [insttoken: ${mask(ft.insttoken as string)}]`;
       out(`    ${icon(on)} ${(ft.provider as string).padEnd(15)} ${detail}`);
     }
+
+    // Reference providers, tried in order
+    const refProviders = (os.referenceProviders ?? []) as Array<Record<string, unknown>>;
+    out(`\n  ${B}References:${X}`);
+    for (const rp of refProviders) out(`    ${icon(rp.enabled !== false)} ${rp.provider as string}`);
 
     // OCR
     out(`\n${B}OCR:${X} mode=${ocr.ocrMode}`);

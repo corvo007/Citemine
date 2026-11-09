@@ -177,11 +177,14 @@ const RANK_FUSION_K = 60;
  * landmark papers predate its later vocabulary or coined their own terms (Hodi 2010 says ipilimumab,
  * not checkpoint inhibitor; Granovetter 1973 says weak ties), so neither key phrases nor the reranker
  * find them, while a quarter to half of the pool cites them (11-09 check across 15 fields,
- * docs/reports/2026-11-09-cross-discipline-spot-check.md).
+ * docs/reports/2026-11-09-cross-discipline-spot-check.md). Null when too few candidates have known
+ * references to tell, so another source can be asked; empty when no work is cited that widely.
  */
-export function rankByCoCitation(referenceLists: readonly (readonly string[])[]): { id: string; citedBy: number }[] {
+export function rankByCoCitation(
+  referenceLists: readonly (readonly string[])[],
+): { id: string; citedBy: number }[] | null {
   const citing = referenceLists.filter((refs) => refs.length > 0);
-  if (citing.length < CO_CITATION_MIN_CITING) return [];
+  if (citing.length < CO_CITATION_MIN_CITING) return null;
   const counts = new Map<string, number>();
   for (const refs of citing) for (const id of new Set(refs)) counts.set(id, (counts.get(id) ?? 0) + 1);
   const needed = Math.ceil(citing.length * CO_CITATION_SHARE);

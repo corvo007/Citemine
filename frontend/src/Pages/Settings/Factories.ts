@@ -6,6 +6,7 @@ import type {
   LlmRoleAssignments,
   OcrProviderConfig,
   PdfSourceProviderConfig,
+  ReferenceProviderConfig,
   SearchProviderConfig,
 } from "@/Lib/Api/Types";
 
@@ -54,6 +55,12 @@ export const SEARCH_PROVIDER_OPTIONS: Array<{ value: SearchProviderConfig["provi
   { value: "pubmed", label: "PubMed" },
   { value: "biorxiv", label: "bioRxiv" },
   { value: "core", label: "CORE" },
+];
+
+export const REFERENCE_PROVIDER_OPTIONS: Array<{ value: ReferenceProviderConfig["provider"]; label: string }> = [
+  { value: "openalex", label: "OpenAlex" },
+  { value: "semantic_scholar", label: "Semantic Scholar" },
+  { value: "crossref", label: "CrossRef" },
 ];
 
 export const PDF_SOURCE_OPTIONS: Array<{ value: PdfSourceProviderConfig["provider"]; label: string }> = [

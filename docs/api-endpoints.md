@@ -14,7 +14,7 @@ POST /api/settings/test-model   { provider, model } 用当前参数做一次简�
 POST /api/settings/healthcheck  验证服务连通性；LLM 部分读取各原生协议的模型列表，具体模型能否生成由 test-model 验证
 POST /api/settings/embedding    嵌入模型配置
 POST /api/settings/reranker     重排模型配置
-POST /api/settings/search       在线检索：搜索源 + PDF 源 + 下载 + 全文获取 + 联系邮箱 + 期刊分区 + S2 推荐扩展
+POST /api/settings/search       在线检索：搜索源 + PDF 源 + 下载 + 全文获取 + 参考文献来源 + 联系邮箱 + 期刊分区 + S2 推荐扩展
 POST /api/settings/retrieval    本地召回：融合权重 + 候选上限 + 最低重排分
 POST /api/settings/ingestion    入库与提取：OCR + 入库正文门槛 + 跳过图片
 POST /api/settings/llm          LLM 角色分配（planner/answer/judge/summarizer/dr.*，每个角色单独选，"" = 没有模型；没有默认模型，11-01）

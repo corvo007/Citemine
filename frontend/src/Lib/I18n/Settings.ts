@@ -104,6 +104,8 @@ export const settingsStrings = {
     pdfSourceTitle: "PDF 来源",
     downloadTitle: "下载器",
     fullTextTitle: "全文 Provider",
+    referenceTitle: "参考文献来源",
+    referenceHint: "按顺序尝试：论文的参考文献，以及在线检索里按被引排序的第二条路径。用搜索源里同一服务的 Key。",
     ocrProviderTitle: "OCR Provider",
     enableFullTextApi: "启用全文 API/HTML",
     fullTextFallbackPdf: "全文失败回退 PDF",
@@ -352,6 +354,9 @@ export const settingsStrings = {
     pdfSourceTitle: "PDF Sources",
     downloadTitle: "Downloaders",
     fullTextTitle: "Full-text Providers",
+    referenceTitle: "Reference Sources",
+    referenceHint:
+      "Tried in order: for a paper's references, and for the second ranking path of online search, by what the candidates cite. Each uses the key set for the same service under Search Sources.",
     ocrProviderTitle: "OCR Providers",
     enableFullTextApi: "Enable full-text API/HTML",
     fullTextFallbackPdf: "Fall back to PDF on full-text failure",

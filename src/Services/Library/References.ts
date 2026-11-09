@@ -2,9 +2,9 @@ import { z } from "zod";
 import { openAlexApiKey } from "@/Services/Settings";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/ApiError";
 import { log } from "@/Lib/Logger";
-import { getS2References, getS2Citations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
-import { getOpenAlexReferences, getOpenAlexCitations } from "@/Providers/Search/OpenAlex";
-import { getCrossRefReferences } from "@/Providers/Search/CrossRef";
+import { getS2Citations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
+import { getOpenAlexCitations } from "@/Providers/Search/OpenAlex";
+import { referenceSources } from "@/Services/Online/ReferenceSources";
 import { getOpenCitationsCitations } from "@/Providers/Search/OpenCitations";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { paperLookupUnavailableSchema } from "@/Types/Library";
@@ -138,40 +138,27 @@ export async function getPaperReferences(
     if (uniqueCached.length > 0) return uniqueCached.slice(0, limit);
     throw noLookupIdentifier(paperId, "reference lookup");
   }
-  const config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
-  const apiKey = config != null && "apiKey" in config ? config.apiKey : undefined;
-  const providers = [
-    {
-      source: "semantic_scholar",
-      enabled: s2Id != null,
-      fetch: async () => (await getS2References(s2Id ?? "", limit, apiKey, signal)).map(normalizeS2Paper),
-    },
-    {
-      source: "openalex",
-      enabled: doi != null,
-      fetch: async () => getOpenAlexReferences(doi ?? "", limit, signal, openAlexApiKey()),
-    },
-    { source: "crossref", enabled: doi != null, fetch: async () => getCrossRefReferences(doi ?? "", limit, signal) },
-  ];
   const failures: string[] = [];
-  for (const provider of providers) {
-    if (!provider.enabled) continue;
+  // The sources the settings enable, in their order; each skips a paper without the identifier it needs.
+  for (const source of referenceSources()) {
     signal?.throwIfAborted();
     let results: NormalizedPaper[];
     try {
-      results = await provider.fetch();
+      const lookup = source.adapter.paperReferences({ doi, s2Id }, limit, source.apiKey, signal);
+      if (lookup == null) continue;
+      results = await lookup;
     } catch (error) {
       signal?.throwIfAborted();
       if (error instanceof Error && error.name === "AbortError") throw error;
       const reason = error instanceof Error ? error.message : String(error);
-      failures.push(`${provider.source}: ${reason}`);
-      log.warn({ module: "References", paperId, source: provider.source, reason }, "Trying next reference provider");
+      failures.push(`${source.name}: ${reason}`);
+      log.warn({ module: "References", paperId, source: source.name, reason }, "Trying next reference provider");
       continue;
     }
     signal?.throwIfAborted();
     if (results.length === 0) {
       log.warn(
-        { module: "References", paperId, source: provider.source },
+        { module: "References", paperId, source: source.name },
         "No reference records returned; trying next provider",
       );
       continue;
@@ -180,7 +167,7 @@ export async function getPaperReferences(
       ...new Map(
         results.map((ref) => [
           ref.doi?.toLowerCase() ?? ref.s2Id ?? ref.title,
-          normalizedPaperSchema.parse({ ...ref, sources: [provider.source] }),
+          normalizedPaperSchema.parse({ ...ref, sources: [source.name] }),
         ]),
       ).values(),
     ].slice(0, limit);
@@ -199,10 +186,10 @@ export async function getPaperReferences(
         citedYear: ref.year,
         citedJournal: ref.journal,
       })),
-      provider.source,
+      source.name,
     );
     log.info(
-      { module: "References", paperId, source: provider.source, count: papers.length },
+      { module: "References", paperId, source: source.name, count: papers.length },
       "Reference lookup completed",
     );
     return papers;

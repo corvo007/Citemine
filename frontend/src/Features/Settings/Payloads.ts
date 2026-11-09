@@ -20,6 +20,7 @@ export function buildSearchBody(
     downloadProviders: onlineSearch.downloadProviders,
     fullTextProviders: onlineSearch.fullTextProviders,
     fullText: onlineSearch.fullText,
+    referenceProviders: onlineSearch.referenceProviders,
     maxResults: onlineSearch.maxResults,
     overFetchMultiplier: onlineSearch.overFetchMultiplier,
     targetIngested: onlineSearch.targetIngested,

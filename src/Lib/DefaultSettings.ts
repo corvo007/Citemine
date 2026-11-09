@@ -1,7 +1,7 @@
 // Replaces the old presets/{defaults,providers,balanced}.json seed pipeline.
 // Credentials are empty by design — Services/Preflight.ts gates execution
 // until the user configures providers via CLI / API / `preset apply`.
-import type { StoredSettings } from "@/Types/Settings";
+import { DEFAULT_REFERENCE_PROVIDERS, type StoredSettings } from "@/Types/Settings";
 
 export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   contactEmail: "",
@@ -97,6 +97,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
       { provider: "html_scraper", enabled: true, timeoutMs: 15000, capsolverApiKey: "", browserFallback: false },
     ],
     fullText: { enabled: true, fallbackToPdf: true },
+    referenceProviders: DEFAULT_REFERENCE_PROVIDERS,
   },
 
   deepResearch: {

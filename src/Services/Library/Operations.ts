@@ -312,7 +312,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const enrichSignal = signal != null ? AbortSignal.any([signal, enrichDeadline]) : enrichDeadline;
   // The second ranking path, looked up while the candidates are enriched; it never rejects, so a stop
   // during enrichment leaves no unhandled rejection behind.
-  const coCitation = findCoCitationPath([...dedupedPapers], config.searchProviders, enrichSignal).then(
+  const coCitation = findCoCitationPath([...dedupedPapers], enrichSignal).then(
     (path): CoCitationPath | { error: unknown } => path,
     (error: unknown) => ({ error }),
   );

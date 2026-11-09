@@ -11,6 +11,7 @@ import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import { parseEach } from "@/Lib/ParseEach";
 import type { SearchAdapter } from "./Types";
+import type { ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 const CrossRefWorkSchema = z
@@ -84,6 +85,38 @@ export async function getCrossRefReferences(
     Math.min(limit, 100),
   );
   return getCrossRefWorksByDoi(dois, signal);
+}
+
+/** Requests in flight for many papers' reference lists: Crossref has one record per request. */
+const REFERENCE_LIST_CONCURRENCY = 5;
+
+/**
+ * The DOIs each paper's deposited references carry, keyed by lowercase DOI; papers whose record could
+ * not be read are absent (counted in one warning).
+ */
+export async function getCrossRefReferenceDois(dois: string[], signal?: AbortSignal): Promise<Map<string, string[]>> {
+  const references = new Map<string, string[]>();
+  let failed = 0;
+  await pMap(
+    [...new Set(dois.map((doi) => doi.toLowerCase()))],
+    async (doi) => {
+      try {
+        const record = await fetchCrossRefRecord(doi, signal);
+        references.set(
+          doi,
+          record.reference.flatMap((ref) => (ref.DOI == null ? [] : [ref.DOI.toLowerCase()])),
+        );
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (error instanceof Error && error.name === "AbortError") throw error;
+        failed++;
+      }
+    },
+    { concurrency: REFERENCE_LIST_CONCURRENCY, signal },
+  );
+  if (failed > 0)
+    log.warn({ module: "CrossrefMetadata" }, `Reference lists unavailable for ${failed}/${dois.length} DOIs`);
+  return references;
 }
 
 /** Shared exact-DOI metadata resolution for deposited references and external citation graphs. */
@@ -173,4 +206,12 @@ export const adapter: SearchAdapter<"crossref"> = {
   async search(_config, _plan, plain, limit, signal) {
     return (await searchCrossRef(plain, limit, signal)).map(normalizeCrossRefWork);
   },
+};
+
+/** Crossref names works by DOI, and needs no key. */
+export const referenceAdapter: ReferenceAdapter = {
+  paperReferences: (paper, limit, _apiKey, signal) =>
+    paper.doi != null ? getCrossRefReferences(paper.doi, limit, signal) : null,
+  referenceIds: (dois, _apiKey, signal) => getCrossRefReferenceDois(dois, signal),
+  works: (ids, _apiKey, signal) => getCrossRefWorksByDoi(ids, signal),
 };

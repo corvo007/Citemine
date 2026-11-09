@@ -1,8 +1,7 @@
-import { getOpenAlexReferencedWorks, getOpenAlexWorksByIds } from "@/Providers/Search/OpenAlex";
 import { rankByCoCitation } from "@/Lib/OnlineRankScoring";
 import { normalizedTitleKey } from "@/Lib/WorkIdentity";
 import { annotateProvenance } from "@/Services/Online/SearchDispatch";
-import type { SearchProviderConfig } from "@/Types/Settings";
+import { referenceSources, type ReferenceSource } from "@/Services/Online/ReferenceSources";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
@@ -13,35 +12,61 @@ export interface CoCitationPath {
   added: NormalizedPaper[];
 }
 
+const NO_PATH: CoCitationPath = { ranked: [], added: [] };
+
 /**
- * The second ranking path for online candidates: the works the candidates cite most often, from their
- * reference lists in OpenAlex (one request per fifty DOIs, one more for the works found). Without
- * OpenAlex there is no path.
+ * The second ranking path for online candidates: the works the candidates cite most often. The
+ * reference sources are tried in the configured order; one source answers for the whole pool, since
+ * each names works by its own IDs. A source that fails, or knows too few of the candidates'
+ * reference lists, passes to the next.
  */
 export async function findCoCitationPath(
   candidates: readonly NormalizedPaper[],
-  providers: SearchProviderConfig[],
   signal?: AbortSignal,
 ): Promise<CoCitationPath> {
-  const openAlex = providers.find(
-    (c): c is Extract<SearchProviderConfig, { provider: "openalex" }> => c.enabled && c.provider === "openalex",
-  );
-  if (openAlex == null) return { ranked: [], added: [] };
-  const apiKey = openAlex.apiKey.length > 0 ? openAlex.apiKey : undefined;
-
   const dois = candidates.flatMap((p) => (p.doi != null ? [p.doi] : []));
-  const references = await getOpenAlexReferencedWorks(dois, signal, apiKey);
-  const path = rankByCoCitation([...references.values()]);
-  const citing = [...references.values()].filter((refs) => refs.length > 0).length;
+  for (const source of referenceSources()) {
+    try {
+      const path = await pathFrom(source, candidates, dois, signal);
+      if (path != null) return path;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (error instanceof Error && error.name === "AbortError") throw error;
+      log.warn(
+        { module: "Search" },
+        `Co-citation path: ${source.name} failed, trying the next source: ${String(error)}`,
+      );
+    }
+  }
+  return NO_PATH;
+}
+
+/** The path from one source; null when it knows too few of the candidates' reference lists. */
+async function pathFrom(
+  source: ReferenceSource,
+  candidates: readonly NormalizedPaper[],
+  dois: string[],
+  signal?: AbortSignal,
+): Promise<CoCitationPath | null> {
+  const references = [...(await source.adapter.referenceIds(dois, source.apiKey, signal)).values()];
+  const citing = references.filter((refs) => refs.length > 0).length;
+  const path = rankByCoCitation(references);
+  if (path == null) {
+    log.info({ module: "Search" }, `Co-citation path: ${source.name} has references for ${citing} candidates only`);
+    return null;
+  }
   if (path.length === 0) {
-    log.info({ module: "Search" }, `Co-citation path: no work cited by a quarter of ${citing} candidates`);
-    return { ranked: [], added: [] };
+    log.info(
+      { module: "Search" },
+      `Co-citation path (${source.name}): no work cited by a quarter of ${citing} candidates`,
+    );
+    return NO_PATH;
   }
 
-  const works = await getOpenAlexWorksByIds(
+  const works = await source.adapter.works(
     path.map((entry) => entry.id),
+    source.apiKey,
     signal,
-    apiKey,
   );
   const byKey = new Map<string, NormalizedPaper>();
   for (const p of candidates)
@@ -56,10 +81,10 @@ export async function findCoCitationPath(
       ranked.push(work);
     }
   }
-  annotateProvenance(added, "openalex");
+  annotateProvenance(added, source.name);
   log.info(
     { module: "Search" },
-    `Co-citation path, cited by ${path.map((entry) => entry.citedBy).join("/")} of ${citing} candidates: ${works
+    `Co-citation path (${source.name}), cited by ${path.map((entry) => entry.citedBy).join("/")} of ${citing} candidates: ${works
       .map((w) => w.title.slice(0, 50))
       .join(" | ")}; ${added.length} not yet candidates`,
   );

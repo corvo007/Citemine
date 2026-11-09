@@ -33,6 +33,7 @@ describe("settings payload builders", () => {
         { provider: "html_scraper", enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },
       ],
       fullText: { enabled: true, fallbackToPdf: true },
+      referenceProviders: [{ provider: "openalex", enabled: true }],
     };
     const journalQuality: JournalQualityConfig = {
       cacheTtlDays: 30,
@@ -55,6 +56,7 @@ describe("settings payload builders", () => {
       downloadProviders: onlineSearch.downloadProviders,
       fullTextProviders: onlineSearch.fullTextProviders,
       fullText: onlineSearch.fullText,
+      referenceProviders: onlineSearch.referenceProviders,
       contactEmail: "lab@example.com",
       journalQuality,
     });

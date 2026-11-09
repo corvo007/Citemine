@@ -14,7 +14,9 @@ import type {
   OcrProviderConfig,
   DownloadProviderConfig,
   PdfSourceProviderConfig,
+  ReferenceProviderConfig,
 } from "@/Types/Settings";
+import type { ReferenceAdapter } from "@/Providers/References/Types";
 import type { NormalizedPaper, ContentRegion } from "@/Types/Retrieval";
 import type { QueryPlan } from "@/Types/Query";
 import type { DatabaseSource, DatabaseSearch, DatabaseRead, DatabasePage, DatabaseRecord } from "@/Types/Database";
@@ -33,10 +35,10 @@ import { searchUnionRegister, readUnionRegister } from "@/Providers/Domain/Union
 import type { FullTextResult, ApiExtractionInput } from "@/Providers/FullText/Types";
 
 // Provider imports — each exports an `adapter` implementing SearchAdapter / OcrAdapter
-import { adapter as s2 } from "@/Providers/Search/SemanticScholar";
+import { adapter as s2, referenceAdapter as s2References } from "@/Providers/Search/SemanticScholar";
 import { adapter as s2Internal } from "@/Providers/Search/SemanticScholarInternal";
-import { adapter as crossref } from "@/Providers/Search/CrossRef";
-import { adapter as openalex } from "@/Providers/Search/OpenAlex";
+import { adapter as crossref, referenceAdapter as crossrefReferences } from "@/Providers/Search/CrossRef";
+import { adapter as openalex, referenceAdapter as openalexReferences } from "@/Providers/Search/OpenAlex";
 import { adapter as arxiv } from "@/Providers/Search/ArXiv";
 import { adapter as pubmed } from "@/Providers/Search/PubMed";
 import { adapter as biorxiv } from "@/Providers/Search/BioRxiv";
@@ -110,6 +112,7 @@ const ocrRegistry = new Map<
   { parse: OcrProviderFactory; prewarm: (() => void) | null }
 >();
 const pdfSourceRegistry = new Map<PdfSourceProviderConfig["provider"], PdfSourceProviderFactory>();
+const referenceRegistry = new Map<ReferenceProviderConfig["provider"], ReferenceAdapter>();
 
 type DatabaseAdapter = {
   search: (params: DatabaseSearch, signal?: AbortSignal) => Promise<DatabasePage>;
@@ -205,6 +208,12 @@ export function getPdfSourceProvider(name: PdfSourceProviderConfig["provider"]):
   return factory;
 }
 
+export function getReferenceProvider(name: ReferenceProviderConfig["provider"]): ReferenceAdapter {
+  const adapter = referenceRegistry.get(name);
+  if (adapter == null) throw new Error(`[ProviderRegistry] Reference provider not registered: ${name}`);
+  return adapter;
+}
+
 export function getApiExtractor(): ApiExtractorFactory {
   if (apiExtractor == null) throw new Error("[ProviderRegistry] API extractor not registered");
   return apiExtractor;
@@ -222,6 +231,9 @@ export function registerAllProviders(): void {
   registerOcrProviders();
   registerFullTextExtractors();
   registerPdfSourceProviders();
+  referenceRegistry.set("openalex", openalexReferences);
+  referenceRegistry.set("semantic_scholar", s2References);
+  referenceRegistry.set("crossref", crossrefReferences);
   // Validate scope vs registry: every scope-referenced publisher must exist
   // in the prefix table, and every dispatch-relevant provider (download / pdf
   // source / fulltext API) must declare a scope. Search/OCR are excluded —

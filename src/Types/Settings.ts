@@ -341,6 +341,24 @@ export const fullTextProviderSchema = z.discriminatedUnion("provider", [
 ]);
 export type FullTextProviderConfig = z.infer<typeof fullTextProviderSchema>;
 
+// --- Reference Providers ---
+
+/**
+ * Where a paper's reference list comes from, tried in order: for a paper's references and for the
+ * co-citation ranking path. A source uses the key set for it under the search sources.
+ */
+export const referenceProviderSchema = z.object({
+  provider: z.enum(["openalex", "semantic_scholar", "crossref"]),
+  enabled: z.boolean().default(true),
+});
+export type ReferenceProviderConfig = z.infer<typeof referenceProviderSchema>;
+/** OpenAlex first: fifty papers' reference lists a request, so a whole candidate pool takes a few. */
+export const DEFAULT_REFERENCE_PROVIDERS: ReferenceProviderConfig[] = [
+  { provider: "openalex", enabled: true },
+  { provider: "semantic_scholar", enabled: true },
+  { provider: "crossref", enabled: true },
+];
+
 // --- Full-text Extraction Global Config ---
 export const fullTextGlobalConfigSchema = z.object({
   enabled: z.boolean().default(true),
@@ -374,6 +392,7 @@ export const onlineSearchConfigSchema = z.object({
     { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },
   ]),
   fullText: fullTextGlobalConfigSchema.default({ enabled: true, fallbackToPdf: true }),
+  referenceProviders: z.array(referenceProviderSchema).default(DEFAULT_REFERENCE_PROVIDERS),
 });
 export type OnlineSearchConfig = z.infer<typeof onlineSearchConfigSchema>;
 
@@ -556,6 +575,7 @@ export const searchBodySchema = z.object({
   downloadProviders: z.array(downloadProviderSchema),
   fullTextProviders: z.array(fullTextProviderSchema),
   fullText: fullTextGlobalConfigSchema,
+  referenceProviders: z.array(referenceProviderSchema),
   /** Online search global params (optional — omit to keep current values) */
   maxResults: z.number().int().positive().optional(),
   overFetchMultiplier: z.number().min(1).optional(),

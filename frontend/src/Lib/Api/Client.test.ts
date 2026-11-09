@@ -35,7 +35,8 @@ describe("apiFetch", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response(
         JSON.stringify({
-          error: "Cannot start query:\n  - Model roles: no model for planner, writer\n  - Search: No search providers enabled",
+          error:
+            "Cannot start query:\n  - Model roles: no model for planner, writer\n  - Search: No search providers enabled",
           code: "BAD_REQUEST",
           details: {
             problems: [
@@ -59,7 +60,10 @@ describe("apiFetch", () => {
   it("points a refusal without roles at the section that fixes it, and keeps other errors as the backend wrote them", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
-        JSON.stringify({ error: "Cannot start query", details: { problems: [{ kind: "serviceUnconfigured", service: "reranker" }] } }),
+        JSON.stringify({
+          error: "Cannot start query",
+          details: { problems: [{ kind: "serviceUnconfigured", service: "reranker" }] },
+        }),
         { status: 400, headers: { "Content-Type": "application/json" } },
       ),
     );
@@ -89,8 +93,20 @@ describe("apiFetch", () => {
           details: {
             count: 2,
             issues: [
-              { path: "retrieval.ftsWeight", message: "Too small", code: "too_small", minimum: 0, inclusive: false, origin: "number" },
-              { path: "ocr.providers.3.serviceUrl", message: "Use an http:// or https:// address", code: "invalid_format", format: "url" },
+              {
+                path: "retrieval.ftsWeight",
+                message: "Too small",
+                code: "too_small",
+                minimum: 0,
+                inclusive: false,
+                origin: "number",
+              },
+              {
+                path: "ocr.providers.3.serviceUrl",
+                message: "Use an http:// or https:// address",
+                code: "invalid_format",
+                format: "url",
+              },
             ],
           },
         }),
@@ -141,10 +157,13 @@ describe("apiFetch", () => {
         { provider: "html_scraper", enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },
       ],
       fullText: { enabled: true, fallbackToPdf: true },
+      referenceProviders: [{ provider: "openalex", enabled: true }],
     };
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }),
-    );
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } }),
+      );
 
     await expect(api.saveSearch(body)).resolves.toEqual(body);
 
@@ -159,9 +178,11 @@ describe("apiFetch", () => {
 
   it("applies presets with keepCredentials enabled by default", async () => {
     const data = { contactEmail: "lab@example.com" } as StoredSettings;
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }),
-    );
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }),
+      );
 
     await expect(api.applyPreset("bench", data)).resolves.toEqual(data);
 

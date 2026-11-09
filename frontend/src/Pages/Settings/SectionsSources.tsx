@@ -8,6 +8,7 @@ import type {
   OcrProviderConfig,
   OnlineSearchConfig,
   PdfSourceProviderConfig,
+  ReferenceProviderConfig,
   RetrievalConfig,
   SearchProviderConfig,
 } from "@/Lib/Api/Types";
@@ -17,6 +18,7 @@ import {
   FULLTEXT_PROVIDER_OPTIONS,
   OCR_PROVIDER_OPTIONS,
   PDF_SOURCE_OPTIONS,
+  REFERENCE_PROVIDER_OPTIONS,
   SEARCH_PROVIDER_OPTIONS,
   createDownloadProvider,
   createFullTextProvider,
@@ -135,6 +137,7 @@ export function SearchSection({
         <BrowserConnectorCard />
         <DownloadProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
         <FullTextProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
+        <ReferenceProviderList onlineSearch={onlineSearch} setOnlineSearch={setOnlineSearch} />
         <JournalQualityBlock journalQuality={journalQuality} setJournalQuality={setJournalQuality} />
       </div>
     </section>
@@ -396,6 +399,42 @@ function FullTextProviderList({
   );
 }
 
+/** Where reference lists come from, tried in order; each source uses its search source's key. */
+function ReferenceProviderList({
+  onlineSearch,
+  setOnlineSearch,
+}: {
+  onlineSearch: OnlineSearchConfig;
+  setOnlineSearch: (config: OnlineSearchConfig) => void;
+}) {
+  const { t } = useTranslation();
+  const providers = onlineSearch.referenceProviders;
+  const set = (referenceProviders: ReferenceProviderConfig[]) =>
+    setOnlineSearch({ ...onlineSearch, referenceProviders });
+
+  return (
+    <ProviderGroup
+      title={t("settings.referenceTitle")}
+      options={REFERENCE_PROVIDER_OPTIONS}
+      existing={providers.map((p) => p.provider)}
+      onAdd={(provider) => set([...providers, { provider, enabled: true }])}
+    >
+      <p className="text-xs text-muted">{t("settings.referenceHint")}</p>
+      {providers.map((provider, index) => (
+        <ProviderRow
+          key={provider.provider}
+          title={labelFor(REFERENCE_PROVIDER_OPTIONS, provider.provider)}
+          enabled={provider.enabled}
+          onEnabled={(enabled) => set(providers.map((p, i) => (i === index ? { ...p, enabled } : p)))}
+          onRemove={() => set(providers.filter((_, i) => i !== index))}
+        >
+          {null}
+        </ProviderRow>
+      ))}
+    </ProviderGroup>
+  );
+}
+
 /** How a paper's body gets into the index: the indexing threshold, image skipping, and the OCR providers. */
 export function IngestionSection({
   busy,
@@ -427,7 +466,12 @@ export function IngestionSection({
 
   return (
     <section>
-      <Header title={t("settings.navIngestion")} description={t("settings.ingestionDesc")} onSave={onSave} busy={busy} />
+      <Header
+        title={t("settings.navIngestion")}
+        description={t("settings.ingestionDesc")}
+        onSave={onSave}
+        busy={busy}
+      />
       <div className="space-y-6">
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

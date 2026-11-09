@@ -44,6 +44,7 @@ export type {
   PaperStatsResponse,
   PdfSourceProviderConfig,
   PresetAction,
+  ReferenceProviderConfig,
   ProgressEvent,
   RelatedPaper,
   RemovePaperResponse,

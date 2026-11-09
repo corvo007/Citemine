@@ -128,7 +128,7 @@ settingsRoute.post(
   "/search",
   describeRoute({
     tags: ["Settings"],
-    summary: "保存在线检索配置（搜索 + PDF 源 + 下载 + 全文 + 联系邮箱 + 期刊分区）",
+    summary: "保存在线检索配置（搜索 + PDF 源 + 下载 + 全文 + 参考文献来源 + 联系邮箱 + 期刊分区）",
     responses: { 200: { description: "保存成功" } },
   }),
   zValidator("json", searchBodySchema),

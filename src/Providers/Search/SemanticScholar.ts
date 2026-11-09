@@ -10,6 +10,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./Types";
+import type { ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 
 export const s2PaperSchema = z
@@ -262,6 +263,54 @@ async function fetchCitationGraph(
   return response;
 }
 
+const s2ReferenceListSchema = z
+  .object({
+    externalIds: z.object({ DOI: z.string().optional() }).passthrough().nullable().optional(),
+    references: z
+      .array(z.object({ paperId: z.string().nullable() }).passthrough())
+      .nullable()
+      .optional(),
+  })
+  .passthrough();
+
+/** The works each DOI cites, as S2 paper IDs, keyed by lowercase DOI: one request for up to 500 DOIs. */
+export async function batchS2ReferenceIds(
+  dois: string[],
+  apiKey?: string,
+  signal?: AbortSignal,
+): Promise<Map<string, string[]>> {
+  if (dois.length === 0) return new Map();
+  return withRetry(
+    async () => {
+      const params = new URLSearchParams({ fields: "externalIds,references.paperId" });
+      const response = await http.fetch(`${S2_BASE}/paper/batch?${params.toString()}`, {
+        method: "POST",
+        headers: { ...s2Headers(apiKey), "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: dois.slice(0, 500).map((doi) => `DOI:${doi}`) }),
+        timeout: 15_000,
+        signal,
+      });
+      if (!response.ok) throw new Error(`S2 batch references error: ${response.status} ${await response.text()}`);
+      const rows = parseEach(
+        s2ReferenceListSchema.nullable(),
+        z.array(z.unknown()).parse(await response.json()),
+        "S2 batch references",
+      );
+      const references = new Map<string, string[]>();
+      for (const row of rows) {
+        const doi = row?.externalIds?.DOI;
+        if (doi != null)
+          references.set(
+            doi.toLowerCase(),
+            (row?.references ?? []).flatMap((ref) => (ref.paperId != null ? [ref.paperId] : [])),
+          );
+      }
+      return references;
+    },
+    { label: "S2 batch references", attempts: 2, baseDelayMs: 2000, signal, service: "s2" },
+  );
+}
+
 /** Get papers referenced BY the given paper (backward citation chasing) */
 export async function getS2References(
   paperId: string,
@@ -431,5 +480,21 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
 export const adapter: SearchAdapter<"semantic_scholar"> = {
   async search(config, _plan, plain, limit, signal) {
     return (await searchSemanticScholar(plain, limit, config.apiKey, signal)).map(normalizeS2Paper);
+  },
+};
+
+export const referenceAdapter: ReferenceAdapter = {
+  paperReferences: (paper, limit, apiKey, signal) =>
+    paper.s2Id != null
+      ? getS2References(paper.s2Id, limit, apiKey, signal).then((refs) => refs.map(normalizeS2Paper))
+      : null,
+  referenceIds: (dois, apiKey, signal) => batchS2ReferenceIds(dois, apiKey, signal),
+  works: async (ids, apiKey, signal) => {
+    const found = await batchLookupS2(ids, undefined, apiKey, signal);
+    const byId = new Map(found.map((paper) => [paper.paperId, paper]));
+    return ids.flatMap((id) => {
+      const paper = byId.get(id);
+      return paper == null ? [] : [normalizeS2Paper(paper)];
+    });
   },
 };
