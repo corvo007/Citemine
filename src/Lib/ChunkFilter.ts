@@ -53,6 +53,9 @@ export function isLikelyHeading(text: string): boolean {
   // Full captions and unmarked figure/table prose retain the normal prose checks.
   if (/^\s*\[\d+:h[1-6]\]/i.test(text) && trimmed.length < 150 && !/^(?:Figure|Fig\.|Table)\s*\d/i.test(trimmed))
     return true;
+  // Roman outline numbers ("II.B. Empirical Implementation", "IV. Results") carry their own periods.
+  const outlineTitle = trimmed.replace(/^[IVX]{1,4}\.(?:[A-Z]\.)?\s+(?=\S)/, "");
+  if (outlineTitle !== trimmed && !SENTENCE_PUNCT_RE.test(outlineTitle) && trimmed.length < 150) return true;
   const hasNumber = SECTION_NUM_RE.test(trimmed);
   // Nested section numbering is layout punctuation. Keep single-level numbered
   // lists conservative: they can contain methods or results without a final dot.
@@ -206,16 +209,35 @@ function isStandaloneReference(text: string): boolean {
   const prefix = /^(?:(?:\[\^?\d+\]:?\s*|\(\d+\)\.?\s*|\d+[.)]\s*|[-\u2013\u2022]\s+)(?:\([a-z]\)\s*)?|\([a-z]\)\s*)/;
   const marked = stripExtractionMarker(text);
   const body = marked.replace(prefix, "");
-  if (isFullNameVenueReference(body)) return true;
+  if (isFullNameVenueReference(body) || isQuotedTitleReference(body)) return true;
   const authorOpening =
     /^(?:[A-Z][\p{L}'’\-]+(?:\s+[A-Z][\p{L}'’\-]+)?\s+(?:[A-Z][‐‑-]?){1,4}(?:[.,]|\s)|[A-Z][\p{L}'’\-]+,\s*(?:[A-Z]\.\s*){1,3}|(?:[A-Z]\.\s*){1,3}[A-Z][\p{L}'’\-]+[,\s])/u;
   if (!authorOpening.test(body) || !/\b(?:18|19|20)\d{2}[a-z]?\b/.test(body)) return false;
   const locator =
     /(?:\b\d{4}[a-z]?\s*[;,]\s*\d+\s*(?:\([^)]*\))?\s*[:,]\s*(?:No\.\s*)?[eEsS]?\d|\b\d+\s*\(\d{4}\)\s*:?\s+\d|\b\d+\s*,\s*[A-Za-z]*\d+(?:\s*[-–−]\s*[A-Za-z]*\d+)?\s*\(\d{4}\)|\b\d{1,4}\s*:\s*[eE]?\d+\s*[-–−]\s*\d+|\b(?:18|19|20)\d{2}[a-z]?\.\s+[A-Z][^\n]{1,120}?\s\d{1,4}\s*:\s*[A-Za-z]?\d+[A-Za-z0-9]*(?:\s*[-–−]\s*\d+)?\s*$)/i;
+  // Economics and APA give volume(issue) with pages, or end on it: "85(2), 238-243", "… Policy, 3(24)."
+  const volumeIssue = /\b\d{1,4}\s*\(\d{1,4}\)\s*,\s*[eE]?\d+\s*[-–−]\s*\d+|\b\d{1,4}\s*\(\d{1,4}\)\.?\s*$/;
   const navigation = body.match(/\[(?:DOI|PMC free article|PubMed|Google Scholar)\]/g) ?? [];
   const bookChapter = /\bIn:\s/.test(body) && /\beditors?\b/i.test(body) && /\bpp\.\s*\d+\s*[-–−]\s*\d+/.test(body);
   return (
-    locator.test(body) || bookChapter || ((prefix.test(marked) || navigation.length >= 2) && /10\.\d{4,9}\//.test(body))
+    locator.test(body) ||
+    volumeIssue.test(body) ||
+    bookChapter ||
+    ((prefix.test(marked) || navigation.length >= 2) && /10\.\d{4,9}\//.test(body))
+  );
+}
+
+/**
+ * Economics journals (QJE, AER) put the surname first, spell the given name out and quote the title:
+ * "Dickens, Richard, Stephen Machin, and Alan Manning, “Estimating …,” Labour Economics, 5 (2), (1998),"
+ * (11-09 ten-discipline check). A surname-first opening, a quoted title and a year, within one entry.
+ */
+function isQuotedTitleReference(body: string): boolean {
+  return (
+    body.length <= 500 &&
+    /^[A-Z][\p{L}'’\-]+,\s+[A-Z][\p{L}'’\-]+(?:\s+[A-Z]\.)*(?:,|\s+and\s)/u.test(body) &&
+    /[“"][^”"]{10,}[,.]?[”"]/.test(body) &&
+    /\b(?:18|19|20)\d{2}[a-z]?\b/.test(body)
   );
 }
 
@@ -274,6 +296,8 @@ function hasInlineReferenceDensity(text: string, threshold: number): boolean {
     // Unnumbered author-year lists (Springer: "… Science 323:396–401 Shah D, Zhang Z, … (2006) Title …")
     // run on in one PDF line; each entry starts after the last one's pages, at an author list and year.
     /(?<=\d)\s+(?=[A-Z][\p{L}'’\-]+\s+[A-Z]{1,4}(?:,\s*[A-Z][\p{L}'’\-]+\s+[A-Z]{1,4})*(?:,?\s*et al\.?)?\s*\((?:18|19|20)\d{2}[a-z]?\))/u,
+    // APA lists run on the same way, each entry opening "Autor, D.H., Levy, F., & Murnane, R.J. (2003)".
+    /\s+(?=[A-Z][\p{L}'’\-]+,\s*(?:[A-Z]\.\s*){1,3}(?:,\s*(?:&\s*)?[A-Z][\p{L}'’\-]+,\s*(?:[A-Z]\.\s*){1,3})*\s*\((?:18|19|20)\d{2}[a-z]?\))/u,
   ];
   return separators.some((separator) => {
     const references = normalized.split(separator).filter(isStandaloneReference);
