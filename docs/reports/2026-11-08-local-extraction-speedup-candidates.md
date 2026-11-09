@@ -183,5 +183,37 @@ Codex 拿到的是同一份背景与同样的文件清单，独立跑（只读�
 ## 9. 11-09 补测：GPU 是否在用、隔夜后的冷启动
 
 - **GPU 在用**：66 页论文（`ff31b22722fa`）两轮提取期间每 0.25 s 读 `ioreg` 的 IOAccelerator「Device Utilization %」。空闲基线 39–49%（桌面与其他应用），提取进行中稳定在 64–82%。版面会话是 CoreML ML Program、`MLComputeUnits=ALL`，由 CoreML 在 GPU / ANE / CPU 间分配；ANE 占用不经 IOAccelerator，无 sudo 量不到。TATR 仍是 NCNN CPU 多线程（§2.1）。
-- **分区**：编译缓存里每个模型路径一份，各 17 个 `<n>_dynamic_mlprogram`，与 `layout.cpp` 注释的「1,215 个节点中 1,097 个在 CoreML、17 个分区」一致；其余约 118 个节点在 CPU 上，分区之间来回切换。这是版面 139 ms/页的首要怀疑对象，尚未逐节点量（教训 #71）。两份缓存分别属于仓库 `resources/models/` 与 `dist/resources/models/` 下的同一模型：ORT 按模型路径分键，同一内容两条路径各编一次。
+- **分区**：编译缓存里每个模型路径一份，各 17 个 `<n>_dynamic_mlprogram`，与 `layout.cpp` 注释的「1,215 个节点中 1,097 个在 CoreML、17 个分区」一致；其余约 118 个节点在 CPU 上，分区之间来回切换。这曾是版面 139 ms/页的首要怀疑对象，§10 逐节点量过后排除。两份缓存分别属于仓库 `resources/models/` 与 `dist/resources/models/` 下的同一模型：ORT 按模型路径分键，同一内容两条路径各编一次。
 - **隔夜冷启动**：当天第一个进程 `ocr:warm_up` 10.3 s，缓存目录没有任何新写入（命中）；紧接着第二个进程 3.5 s。命中后的 2.8 s 只在系统级缓存热的时候成立，机器闲置一夜后首次约 10 s。原因未查（推测是 CoreML 的设备特化或磁盘页缓存）。
+
+## 10. 11-09 逐节点测量：版面模型的时间花在哪
+
+方法：Python `onnxruntime` 1.31.1（插件为 1.31.0）按 `layout.cpp` 的会话配置复现（ML Program、`MLComputeUnits=ALL`、三个 DynamicDimension 固定为 1、4 线程），喂 66 页论文 `ff31b22722fa` 前 10 页的真实渲染图，热身 2 次后计 30 次。开 ORT verbose 日志看分区、ORT profiling 看每个分区与 CPU 节点的耗时、CoreML `ProfileComputePlan` 看每个算子被分到哪个设备。复现的每页 137–156 ms，与插件的 139 ms 一致。脚本在会话 scratchpad，未入库。
+
+**计算单元**（每页 p50，同一台 M5，多轮）：
+
+| 设置 | 每页 |
+| --- | --- |
+| `ALL`（现行） | 137–156 ms |
+| `CPUAndGPU` | 179–202 ms |
+| `CPUAndNeuralEngine` | 280 ms |
+| CoreML `CPUOnly` | 252 ms |
+| ORT CPU EP | 301 ms |
+
+**结论一：分区间的 CPU 往返不是瓶颈。** 17 个 CoreML 分区合计 146.5 ms/页，分区之间留在 ORT CPU 上的 106 个节点合计 7.2 ms/页（5%）。分区里 CoreML 自己又把 1,100 个算子中的 1,057 个放 GPU、43 个放 CPU（形状与索引运算），神经引擎一个算子也没分到：模型是 fp32 ML Program，神经引擎只跑 fp16。`ALL` 比 `CPUAndGPU` 稳定快 20–25%，而计算计划里看不到神经引擎参与，原因未查明。
+
+**结论二：没用到的 mask 分支占 15–25%。** 模型第三个输出 `fetch_name_2`（每个查询一张 200×200 mask）插件从不请求，但 ORT 照样计算整条分支；它是最后一个 CoreML 分区，单独 15.8 ms/页。用 `onnx.utils.Extractor` 只保留 `fetch_name_0` / `fetch_name_1` 两个输出，删掉 47 个节点（与 Codex 在 §5.3 的计数一致），分区 17 → 16：
+
+| | 现行模型 | 去掉 mask 分支 |
+| --- | --- | --- |
+| CoreML `ALL`，五轮交替 p50 | 137 / 143 / 138 / 151 / 156 ms | 111 / 313\* / 109 / 109 / 123 ms |
+| CoreML 开 profiling 的 model_run 均值 | 154.1 ms | 131.1 ms |
+| ORT CPU EP（Linux 的路径） | 301 ms | 300 ms |
+
+\* 那一轮最小值 117 ms、中位 313 ms，是同时段机器负载，其余四轮都在 109–123 ms。
+
+10 页、阈值 0.25 下的检测结果：类别与阅读顺序逐条相同，分数与坐标最大差 1.2e-7。CPU EP 上不快也不慢。DirectML（Windows）与 Intel Mac 的 ORT 1.22 NeuralNetwork 路径未测。
+
+**结论三：GPU 低精度累加没用。** `AllowLowPrecisionAccumulationOnGPU=1` 单独与叠加 mask 裁剪都不改变耗时（139–148 ms / 106–114 ms），输出也与 fp32 完全相同，说明这条选项在本模型上没有生效或 GPU 上本就如此。
+
+**落地方式（未做）**：把 `resources/models/pp_doclayoutv3.onnx` 换成裁剪后的文件（Git LFS）。编译缓存目录以模型文件 sha256 命名，换文件自动失效重建，不用改代码。要在 Windows DML 与 Intel Mac 上各跑一次冒烟，确认那两条路径也能加载、输出不变。
