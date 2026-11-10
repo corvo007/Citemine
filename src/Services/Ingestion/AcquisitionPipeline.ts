@@ -99,8 +99,16 @@ export async function acquirePapers(
     }
   }, 5_000);
 
+  // Every paper whose full text is already indexed is reused before any download: a quota that stops
+  // the downloads once it is met used to leave such papers unread, and their abstracts stood in for
+  // text the library had (11-10: seven abstracts in ten quick searches).
+  const toAcquire =
+    onSkipped != null && config.fresh !== true
+      ? papers.filter((paper) => !reuseIndexedWork(paper, libraryId, config, stats, onSkipped))
+      : papers;
+
   await pMap(
-    papers,
+    toAcquire,
     async (paper) => {
       try {
         if (signal?.aborted === true) return;
@@ -129,6 +137,60 @@ let workIdCounter = 0;
 
 // ─── Per-paper processing ───
 
+/**
+ * A work already stored stands for the paper: it is tagged into this library and the paper's metadata
+ * fills what the stored record lacks. Enrichment only fills missing or placeholder fields and never
+ * overwrites trusted values, so withholding it on an exact title + first-author fingerprint would keep
+ * "Unknown" metadata on the reused work for good.
+ */
+function tagExistingWork(
+  match: { id: string; matchedBy: string },
+  paper: NormalizedPaper,
+  libraryId: string,
+  config: AcquisitionConfig,
+  stats: AcquisitionStats,
+  tid: number,
+): {
+  metadata: ReturnType<typeof paperToIngestionMetadata>;
+  enrichedFields: ReturnType<typeof enrichMissingWorkMetadata>;
+} {
+  const metadata = paperToIngestionMetadata(paper);
+  const enrichedFields = enrichMissingWorkMetadata(match.id, metadata);
+  db.insert(libraryWorks).values({ libraryId, workId: match.id }).onConflictDoNothing().run();
+  config.tracer?.event("paper_skipped_dedup", {
+    pid: PID.ACQUISITION,
+    tid,
+    attrs: { doi: paper.doi, matchedBy: match.matchedBy, metadataEnriched: enrichedFields },
+  });
+  config.funnel?.recordAcquisition(paper, "db_skipped");
+  stats.skipped++;
+  return { metadata, enrichedFields };
+}
+
+/**
+ * Whether the paper's full text is already indexed and needs no download: a publisher page stored as
+ * text, or a work with indexed text under the same DOI. Then it is tagged and handed to `onSkipped`.
+ */
+function reuseIndexedWork(
+  paper: NormalizedPaper,
+  libraryId: string,
+  config: AcquisitionConfig,
+  stats: AcquisitionStats,
+  onSkipped: (workId: string, paper: NormalizedPaper) => void,
+): boolean {
+  const match = findExistingWork(paper.doi ?? null, computeTitleFingerprint(paper.title, paper.authors));
+  if (match == null) return false;
+  const fileLocation = getWorkFileLocation(match.id);
+  if (fileLocation == null) return false;
+  const isUrl = fileLocation.startsWith("http://") || fileLocation.startsWith("https://");
+  const reusableText = paper.doi != null && findReusableFullTextByDoi(paper.doi)?.id === match.id;
+  if (!isUrl && !reusableText) return false;
+  tagExistingWork(match, paper, libraryId, config, stats, 0);
+  stats.acquired++;
+  onSkipped(match.id, paper);
+  return true;
+}
+
 async function processPaper(
   paper: NormalizedPaper,
   libraryId: string,
@@ -151,24 +213,12 @@ async function processPaper(
   const fp = computeTitleFingerprint(paper.title, paper.authors);
   const existingMatch = findExistingWork(paper.doi ?? null, fp);
   const existingWorkId = existingMatch?.id ?? null;
-  if (existingWorkId != null && config.fresh !== true) {
-    const metadata = paperToIngestionMetadata(paper);
-    // Both match modes already reuse the same global work. Enrichment only fills missing/placeholder
-    // fields and never overwrites trusted values, so withholding it on an exact title+first-author
-    // fingerprint would permanently preserve "Unknown" metadata on the reused work.
-    const enrichedFields = enrichMissingWorkMetadata(existingWorkId, metadata);
-    db.insert(libraryWorks).values({ libraryId, workId: existingWorkId }).onConflictDoNothing().run();
+  if (existingMatch != null && existingWorkId != null && config.fresh !== true) {
+    const { metadata, enrichedFields } = tagExistingWork(existingMatch, paper, libraryId, config, stats, dedupTid);
     dedupSpan?.setAttr("result", "skip_tagged");
-    dedupSpan?.setAttr("matched_by", existingMatch?.matchedBy);
+    dedupSpan?.setAttr("matched_by", existingMatch.matchedBy);
     dedupSpan?.setAttr("metadata_enriched", enrichedFields);
     dedupSpan?.end();
-    config.tracer?.event("paper_skipped_dedup", {
-      pid: PID.ACQUISITION,
-      tid: dedupTid,
-      attrs: { doi: paper.doi, fingerprint: fp, matchedBy: existingMatch?.matchedBy, metadataEnriched: enrichedFields },
-    });
-    config.funnel?.recordAcquisition(paper, "db_skipped");
-    stats.skipped++;
     // Count toward quota: call onAcquired so the caller counts this paper toward targetIngested.
     // The ingestion pipeline will fast-dedup via content hash and return isDuplicate: true.
     const existingFileLoc = getWorkFileLocation(existingWorkId);
