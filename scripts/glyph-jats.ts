@@ -18,126 +18,15 @@
  * every glyph of a font that never runs on in words (symbol, Pi and math fonts), and any character
  * outside letters, digits and basic punctuation.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, appendFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
-import { extractPage, getPageCount, init, inspectGlyphs } from "@citemine/docext";
-import type { GlyphInfo } from "@citemine/docext";
+import { init, inspectGlyphs } from "@citemine/docext";
 import { resolveResource } from "@/Lib/Paths";
-import { withRetry } from "@/Lib/Retry";
 import { fold, indexArticle, jatsText, readLine } from "./glyph-jats-align";
 import { SIZE, writeSheets } from "./glyph-sheet";
-
-const BUCKET = "https://pmc-oa-opendata.s3.amazonaws.com";
-const MAX_PMC_ID = 13_400_000;
-const DOWNLOADS = 8; // articles fetched ahead of analysis
-const PLAIN = /^[A-Za-z0-9.,;:!?()[\]'"/%&-]$/u;
-
-// ── Articles ───────────────────────────────────────────────────
-
-const metadataSchema = z.object({
-  pmcid: z.string(),
-  doi: z.string().nullish(),
-  citation: z.string().nullish(),
-  is_manuscript: z.boolean(),
-  is_historical_ocr: z.boolean(),
-  is_retracted: z.boolean(),
-  // Absent outside the Open Access subset (text-mining-only articles have XML alone).
-  pdf_url: z.string().nullish(),
-  xml_url: z.string().nullish(),
-});
-const articleSchema = z.object({
-  pmcid: z.string(),
-  doi: z.string().nullable(),
-  citation: z.string().nullable(),
-  prefix: z.string(),
-  pdfKey: z.string(),
-  xmlKey: z.string(),
-});
-type Article = z.infer<typeof articleSchema>;
-const listingSchema = z.object({
-  ListBucketResult: z.object({
-    Contents: z.union([z.array(z.object({ Key: z.string() })), z.object({ Key: z.string() })]).optional(),
-  }),
-});
-
-async function get(url: string): Promise<Response> {
-  return withRetry(
-    async () => {
-      const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
-      if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
-      return response;
-    },
-    { label: "PMC bucket", attempts: 4 },
-  );
-}
-
-const keyOf = (s3Url: string) => s3Url.replace(/^s3:\/\/pmc-oa-opendata\//, "").replace(/\?.*$/, "");
-
-function readArticles(workDir: string): Article[] {
-  const path = join(workDir, "articles.jsonl");
-  if (!existsSync(path)) return [];
-  return readFileSync(path, "utf8")
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => articleSchema.parse(JSON.parse(line)));
-}
-
-async function sample(workDir: string, count: number, perPrefix: number) {
-  const articles = readArticles(workDir);
-  const known = new Set(articles.map((a) => a.pmcid));
-  const perBucket = new Map<string, number>();
-  for (const a of articles) perBucket.set(a.prefix, (perBucket.get(a.prefix) ?? 0) + 1);
-  const listing = new XMLParser({ parseTagValue: false });
-  let added = 0;
-  const draw = async () => {
-    // A random point in the key space, a few of the articles after it.
-    const after = `metadata/PMC${1 + Math.floor(Math.random() * MAX_PMC_ID)}`;
-    const page = await get(`${BUCKET}/?list-type=2&prefix=metadata/PMC&start-after=${after}&max-keys=40`);
-    const contents = listingSchema.parse(listing.parse(await page.text())).ListBucketResult.Contents ?? [];
-    const keys = (Array.isArray(contents) ? contents : [contents]).map((c) => c.Key);
-    const picked = keys.sort(() => Math.random() - 0.5).slice(0, 3);
-    const metadata = await Promise.all(
-      picked.map(async (key) => metadataSchema.parse(await (await get(`${BUCKET}/${key}`)).json())),
-    );
-    for (const m of metadata) {
-      if (m.pdf_url == null || m.xml_url == null || m.is_historical_ocr || m.is_retracted || known.has(m.pmcid))
-        continue;
-      const prefix = m.is_manuscript ? "manuscript" : (m.doi?.split("/")[0] ?? "no-doi");
-      if ((perBucket.get(prefix) ?? 0) >= perPrefix) continue;
-      perBucket.set(prefix, (perBucket.get(prefix) ?? 0) + 1);
-      known.add(m.pmcid);
-      const article: Article = {
-        pmcid: m.pmcid,
-        doi: m.doi ?? null,
-        citation: m.citation ?? null,
-        prefix,
-        pdfKey: keyOf(m.pdf_url),
-        xmlKey: keyOf(m.xml_url),
-      };
-      appendFileSync(join(workDir, "articles.jsonl"), JSON.stringify(article) + "\n");
-      if (++added >= count) break;
-    }
-  };
-  while (added < count) await Promise.all(Array.from({ length: DOWNLOADS }, draw));
-  console.log(`${added} articles added; ${known.size} in total across ${perBucket.size} DOI prefixes`);
-}
-
-async function download(workDir: string, article: Article): Promise<{ pdf: string; xml: string }> {
-  const pdf = join(workDir, "pdf", `${article.pmcid}.pdf`);
-  const xml = join(workDir, "xml", `${article.pmcid}.xml`);
-  for (const [path, key] of [
-    [pdf, article.pdfKey],
-    [xml, article.xmlKey],
-  ] as const) {
-    if (existsSync(path)) continue;
-    const body = Buffer.from(await (await get(`${BUCKET}/${key}`)).arrayBuffer());
-    writeFileSync(`${path}.part`, body);
-    renameSync(`${path}.part`, path);
-  }
-  return { pdf, xml };
-}
+import { DOWNLOADS, download, familyOf, isDoubtful, readArticles, sample, tracePdf } from "./glyph-pmc";
+import type { Article } from "./glyph-pmc";
 
 // ── Observation ────────────────────────────────────────────────
 
@@ -169,74 +58,10 @@ const paperObsSchema = z.object({
 });
 type PaperObs = z.infer<typeof paperObsSchema>;
 
-const familyOf = (fontName: string) => fontName.replace(/^[A-Z]{6}\+/, "");
-const placeKey = (x: number, y: number) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
-const privateUse = (cp: number) => cp >= 0xe000 && cp <= 0xf8ff;
-
-interface Traced {
-  chars: string[];
-  glyphs: Array<GlyphInfo | undefined>;
-  claims: number[];
-  page: number;
-}
-
 function analyze(article: Article, pdf: string, xml: string): PaperObs {
-  const pages = getPageCount(pdf);
-  const lines: Traced[] = [];
-  for (let page = 0; page < pages; page++) {
-    const at = new Map<string, Array<{ glyph: GlyphInfo; claim: number }>>();
-    for (const glyph of inspectGlyphs(pdf, page, 0))
-      for (const p of glyph.placements) {
-        const key = placeKey(p.x, p.y);
-        at.set(key, [...(at.get(key) ?? []), { glyph, claim: p.unicode }]);
-      }
-    // Glyphs sharing an origin (a zero-width space before a letter) are told apart by what they claim.
-    const glyphAt = (c: { text: string; originX: number; originY: number }) => {
-      const here = at.get(placeKey(c.originX, c.originY)) ?? [];
-      const cp = c.text.codePointAt(0);
-      return here.length === 1 ? here[0] : here.find((h) => h.claim === cp || h.glyph.mapped === cp);
-    };
-    for (const line of extractPage(pdf, page, 0.1).textLines) {
-      const found = line.chars.map(glyphAt);
-      lines.push({
-        chars: line.chars.map((c) => c.text),
-        glyphs: found.map((f) => f?.glyph),
-        claims: found.map((f) => f?.claim ?? -1),
-        page,
-      });
-    }
-  }
-  // Fonts whose characters run on in words are text fonts; symbol fonts appear a character at a time.
-  const runs = new Map<string, { chars: number; runs: number }>();
-  for (const line of lines) {
-    let previous: string | undefined;
-    line.glyphs.forEach((glyph, i) => {
-      if (glyph == null || line.chars[i]!.trim() === "") return;
-      const stats = runs.get(glyph.fontName) ?? { chars: 0, runs: 0 };
-      runs.set(glyph.fontName, stats);
-      stats.chars++;
-      if (glyph.fontName !== previous) stats.runs++;
-      previous = glyph.fontName;
-    });
-  }
-  const textFont = (font: string) => {
-    const stats = runs.get(font);
-    return stats != null && stats.chars >= 4 * stats.runs;
-  };
-  const doubtful = (line: Traced, i: number) => {
-    const glyph = line.glyphs[i];
-    const ch = line.chars[i]!;
-    if (glyph == null || glyph.fingerprint === "" || glyph.ligature || /^[\s\p{Cf}]$/u.test(ch)) return false;
-    const claim = line.claims[i]!;
-    return (
-      claim < 0x20 ||
-      claim === 0xfffd ||
-      privateUse(claim) ||
-      glyph.mapped > 0 ||
-      !textFont(glyph.fontName) ||
-      !PLAIN.test(ch)
-    );
-  };
+  const traced = tracePdf(pdf);
+  const { pages, lines } = traced;
+  const doubtful = (line: (typeof lines)[number], i: number) => isDoubtful(traced, line, i);
 
   const jats = indexArticle(jatsText(readFileSync(xml, "utf8")));
   const byFingerprint = new Map<string, GlyphObs & { pages: Set<number>; outputs: Map<string, number> }>();
