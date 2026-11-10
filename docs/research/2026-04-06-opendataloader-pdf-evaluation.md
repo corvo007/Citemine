@@ -99,3 +99,15 @@ Fast mode 中文读序正确。Hybrid mode 引入额外空格（Docling tokenize
 - 测试 PDF: CiteMine baseline 5 篇
 - 前置调研: `2026-03-25-pdf-extraction-benchmark.md`（Docling 完整评估）
 - 对比数据: 本地实测（2026-04-06，CPU-only）
+
+## 6. 复查（2026-11-10）
+
+只读 changelog（v2.2.1 → v2.5.21，二十多个版本），没有重跑实测。结论不变，仍不引入。
+
+- 词合并：没有根本修复。7 月新增 `--space-ratio`（默认 0.17，按字号 × 比例决定是否插空格），只是可手调的启发式阈值。
+- Fast 模式表格：只有表头、跨行跨列单元格、cluster 检测的零散修补，没有换检测方法。
+- Hybrid：后端仍是 Docling（升到 2.126.0）；新增的 Hancom AI 后端要联网调用其服务，不符合本地约束。
+- 架构：仍是 spawn `java -jar`；新增 `--threads` 页间并行，默认关闭。
+- 更新重点是 PDF/UA 无障碍标签、TOC 检测与依赖安全升级，与提取质量无关。
+
+能力矩阵（第一原则 #18）：没有它独占的格子。若再复查，只重跑 physics_math 一篇，看词合并是否还在。
