@@ -32,6 +32,17 @@ export function normalizedTitleKey(title: string | null | undefined): string | n
   return norm.length < 10 ? null : norm;
 }
 
+/** Publishers mark a retracted article's title ("RETRACTED:", "RETRACTED ARTICLE:") and title its notice "Retraction: …". */
+const RETRACTION_TITLE = /^\s*(?:retracted(?:\s+article)?|retraction(?:\s+note)?|notice\s+of\s+retraction)\s*[:：]/iu;
+
+/**
+ * Whether a title marks a retracted article or its retraction notice: for sources with no retraction
+ * flag of their own (S2, CrossRef, PubMed search), and for OpenAlex records it has not flagged.
+ */
+export function retractedByTitle(title: string | null | undefined): boolean {
+  return title != null && RETRACTION_TITLE.test(title);
+}
+
 /** The name tokens of a paper's first author longer than an initial, lowercase. */
 function firstAuthorTokens(authors: readonly string[] | undefined): Set<string> {
   const first = normalizeMetadataAuthors(authors?.slice(0, 1))[0] ?? "";

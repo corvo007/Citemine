@@ -9,6 +9,7 @@ import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import type { SearchAdapter } from "./Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { retractedByTitle } from "@/Lib/WorkIdentity";
 
 const CoreWorkSchema = z
   .object({
@@ -127,7 +128,7 @@ export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
     authors: p.authors.map((a) => a.name),
     year: p.yearPublished,
     citationCount: p.citationCount,
-    isRetracted: false,
+    isRetracted: retractedByTitle(p.title),
     pdfUrl: p.sourceFulltextUrls?.[0] ?? getPreprintPdfUrl(doi, journal),
     pdfUrlAlternates: p.sourceFulltextUrls.length > 1 ? p.sourceFulltextUrls.slice(1) : undefined,
     landingPageUrl,

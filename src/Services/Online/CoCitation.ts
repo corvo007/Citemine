@@ -81,6 +81,8 @@ async function pathFrom(
   for (const work of works) {
     if (ranked.length === plan.limit) break;
     const candidate = byKey.get(work.doi?.toLowerCase() ?? "") ?? byKey.get(normalizedTitleKey(work.title) ?? "");
+    // Widely cited is not sound: critiques and later trials keep citing a retracted study.
+    if (work.isRetracted || candidate?.isRetracted === true) continue;
     // A work of unknown year is not taken for a recent one.
     const year = candidate?.year ?? work.year;
     if (plan.sinceYear != null && (year == null || year < plan.sinceYear)) continue;

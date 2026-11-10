@@ -7,6 +7,7 @@ import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
 import { cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { retractedByTitle } from "@/Lib/WorkIdentity";
 
 /** arXiv Atom entry (parsed from XML response) */
 export interface ArxivEntry {
@@ -164,7 +165,7 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
     authors: p.authors ?? [],
     year: parseYear(p.published),
     citationCount: null,
-    isRetracted: false,
+    isRetracted: retractedByTitle(p.title),
     pdfUrl: p.pdfUrl ?? null,
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),

@@ -12,6 +12,7 @@ import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import { MOST_CITED_PER_PHRASE, MOST_CITED_PHRASES, type SearchAdapter } from "./Types";
 import { apiKeyOf, doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { retractedByTitle } from "@/Lib/WorkIdentity";
 
 const OpenAlexWorkSchema = z
   .object({
@@ -190,7 +191,7 @@ export async function searchOpenAlex(
         per_page: String(limit),
         sort: mostCited ? "cited_by_count:desc" : "relevance_score:desc",
         filter: mostCited
-          ? `title_and_abstract.search:${terms},type:article|review|preprint${sinceYear != null ? `,from_publication_date:${sinceYear}-01-01` : ""}`
+          ? `title_and_abstract.search:${terms},type:article|review|preprint,is_retracted:false${sinceYear != null ? `,from_publication_date:${sinceYear}-01-01` : ""}`
           : "type:article|review|preprint",
         select:
           "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted,ids,type,language",
@@ -239,7 +240,7 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
     authors: p.authorships.map((a) => a.author.display_name),
     year: p.publication_year,
     citationCount: p.cited_by_count,
-    isRetracted: p.is_retracted,
+    isRetracted: p.is_retracted || retractedByTitle(p.title),
     pdfUrl: p.open_access.oa_url ?? getPreprintPdfUrl(doi, journal),
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),

@@ -13,6 +13,7 @@ import { parseEach } from "@/Lib/ParseEach";
 import type { SearchAdapter } from "./Types";
 import { doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { retractedByTitle } from "@/Lib/WorkIdentity";
 
 const CrossRefWorkSchema = z
   .object({
@@ -187,7 +188,7 @@ export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
     authors: (p.author ?? []).map((a) => plainMetadataText(`${a.given ?? ""} ${a.family ?? ""}`)),
     year: p.published?.["date-parts"]?.[0]?.[0] ?? null,
     citationCount: p["is-referenced-by-count"],
-    isRetracted: false,
+    isRetracted: retractedByTitle(p.title?.[0]),
     pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? getPreprintPdfUrl(p.DOI, journal),
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),

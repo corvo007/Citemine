@@ -12,6 +12,7 @@ import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
 import type { SearchAdapter } from "./Types";
 import { apiKeyOf, doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { retractedByTitle } from "@/Lib/WorkIdentity";
 
 export const s2PaperSchema = z
   .object({
@@ -458,7 +459,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     authors: p.authors.map((a) => a.name),
     year: p.year,
     citationCount: p.citationCount,
-    isRetracted: p.isRetracted,
+    isRetracted: p.isRetracted || retractedByTitle(p.title),
     pdfUrl,
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),

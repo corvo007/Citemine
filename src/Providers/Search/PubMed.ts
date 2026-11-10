@@ -13,6 +13,7 @@ import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
 import { plainMetadataText } from "@/Lib/MetadataText";
 import type { SearchAdapter } from "./Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { retractedByTitle } from "@/Lib/WorkIdentity";
 
 const optionalStringSchema = z
   .string()
@@ -318,7 +319,7 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     authors: normalizeEuropePmcAuthors(p),
     year: p.pubYear != null && p.pubYear.length > 0 ? parseInt(p.pubYear, 10) : null,
     citationCount: p.citedByCount ?? null,
-    isRetracted: false,
+    isRetracted: retractedByTitle(p.title),
     pdfUrl: getPreprintPdfUrl(doi, journal) ?? getEuropePmcPdfUrls(p)[0] ?? null,
     landingPageUrl,
     publisherDomain: extractDomain(landingPageUrl),

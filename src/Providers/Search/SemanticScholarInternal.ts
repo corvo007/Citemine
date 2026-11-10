@@ -406,6 +406,10 @@ export const adapter: SearchAdapter<"semantic_scholar_internal"> = {
       { timeoutMs: config.timeoutMs, proxyUrl, signal },
       options.sinceYear,
     );
-    return lists.flat().map(normalizeS2Paper);
+    // The most cited include retracted studies (Wakefield 1998, 3,106 citations); OpenAlex's route filters them out.
+    return lists
+      .flat()
+      .map(normalizeS2Paper)
+      .filter((paper) => !paper.isRetracted);
   },
 };

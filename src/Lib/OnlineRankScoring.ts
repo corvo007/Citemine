@@ -114,6 +114,8 @@ export function paperQualityScore(
   currentYear: number,
   preference: LiteraturePreference = "balanced",
 ): number {
+  // A retracted work's citations are not standing: Mehra 2020 (Lancet, hydroxychloroquine) has 1,257.
+  if (p.isRetracted) return 0;
   if (preference === "recent" && (p.year == null || p.year < recentSinceYear(currentYear))) return 0;
   const q = QUARTILE_NORM[p.quality?.sciQuartile ?? ""] ?? 0;
   const citations =
