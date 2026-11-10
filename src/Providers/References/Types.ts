@@ -26,9 +26,8 @@ export interface ReferenceAdapter {
     signal?: AbortSignal,
   ): Promise<NormalizedPaper[]> | null;
   /**
-   * Many papers' reference lists, as this source's own work IDs, keyed by the paper's DOI in lower
-   * case, or by its S2 ID when the source looked it up by the S2 ID it came with (the co-citation path
-   * finds each paper's year by the key). Papers the source cannot look up are absent.
+   * Many papers' reference lists, as this source's own work IDs, keyed by the identifier the source
+   * looked each paper up by. Papers without that identifier, or unknown to the source, are absent.
    */
   referenceIds(
     papers: ReferenceLookupIds[],

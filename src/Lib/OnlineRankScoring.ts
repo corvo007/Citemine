@@ -224,64 +224,28 @@ const CO_CITATION_MIN_CITING = 20;
 /** Reciprocal-rank constant for fusing the two paths, as in local retrieval. */
 const RANK_FUSION_K = 60;
 
-/** One candidate's reference list, with the candidate's publication year (null when unknown). */
-export interface CitingList {
-  year: number | null;
-  refs: readonly string[];
-}
-
 /**
  * The co-citation path: the works a candidate pool cites most often, most cited first. A field's
  * landmark papers predate its later vocabulary or coined their own terms (Hodi 2010 says ipilimumab,
  * not checkpoint inhibitor; Granovetter 1973 says weak ties), so neither key phrases nor the reranker
  * find them, while a quarter to half of the pool cites them (11-09 check across 15 fields,
- * docs/reports/2026-11-09-cross-discipline-spot-check.md).
- *
- * The share counts only the candidates that could cite the work: those published no earlier than the
- * first candidate citing it, plus those of unknown year. A recent landmark is cited by the candidates
- * after it, not by the older half of the pool (DeepSeek-R1, 39 of 149 needed, 11-10). An old work's
- * share hardly changes, and the path still ranks by how many candidates cite a work, so the works
- * that passed over the whole pool keep their places.
- *
- * Null when too few candidates have known references to tell, so another source can be asked; empty
- * when no work is cited that widely. `firstCitedSince` keeps only works no candidate before that year
- * cites, the ones that can be that recent.
+ * docs/reports/2026-11-09-cross-discipline-spot-check.md). Null when too few candidates have known
+ * references to tell, so another source can be asked; empty when no work is cited that widely.
  */
 export function rankByCoCitation(
-  lists: readonly CitingList[],
+  referenceLists: readonly (readonly string[])[],
   limit: number,
-  firstCitedSince: number | null = null,
-): { id: string; citedBy: number; of: number }[] | null {
-  const citing = lists.filter((list) => list.refs.length > 0);
+): { id: string; citedBy: number }[] | null {
+  const citing = referenceLists.filter((refs) => refs.length > 0);
   if (citing.length < CO_CITATION_MIN_CITING) return null;
-  const works = new Map<string, { citedBy: number; firstCited: number | null }>();
-  for (const { year, refs } of citing) {
-    for (const id of new Set(refs)) {
-      const work = works.get(id) ?? { citedBy: 0, firstCited: null };
-      work.citedBy += 1;
-      if (year != null && (work.firstCited == null || year < work.firstCited)) work.firstCited = year;
-      works.set(id, work);
-    }
-  }
-  const couldCite = new Map<number, number>();
-  const candidatesSince = (year: number | null): number => {
-    if (year == null) return citing.length;
-    const known = couldCite.get(year);
-    if (known != null) return known;
-    const count = citing.filter((list) => list.year == null || list.year >= year).length;
-    couldCite.set(year, count);
-    return count;
-  };
-  return [...works.entries()]
-    .flatMap(([id, work]) => {
-      if (firstCitedSince != null && (work.firstCited == null || work.firstCited < firstCitedSince)) return [];
-      const of = candidatesSince(work.firstCited);
-      return of >= CO_CITATION_MIN_CITING && work.citedBy >= Math.ceil(of * CO_CITATION_SHARE)
-        ? [{ id, citedBy: work.citedBy, of }]
-        : [];
-    })
-    .sort((a, b) => b.citedBy - a.citedBy)
-    .slice(0, limit);
+  const counts = new Map<string, number>();
+  for (const refs of citing) for (const id of new Set(refs)) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const needed = Math.ceil(citing.length * CO_CITATION_SHARE);
+  return [...counts.entries()]
+    .filter(([, citedBy]) => citedBy >= needed)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([id, citedBy]) => ({ id, citedBy }));
 }
 
 /**

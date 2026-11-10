@@ -96,23 +96,18 @@ async function paperDetail(session: S2WebSession, s2Id: string, references: numb
  * batch lookup (one request). When that lookup fails (it is rate-limited without a key) only the
  * papers that carried an S2 ID are used.
  */
-async function s2IdsOf(papers: ReferenceLookupIds[], signal?: AbortSignal): Promise<Map<string, string>> {
-  // S2 ID → the key the paper's references are returned under: the DOI it was looked up by, else its S2 ID.
-  const known = new Map(papers.flatMap((p) => (p.s2Id != null ? [[p.s2Id, p.s2Id] as const] : [])));
+async function s2IdsOf(papers: ReferenceLookupIds[], signal?: AbortSignal): Promise<string[]> {
+  const known = papers.flatMap((p) => (p.s2Id != null ? [p.s2Id] : []));
   const dois = papers.flatMap((p) => (p.s2Id == null && p.doi != null ? [`DOI:${p.doi}`] : []));
   if (dois.length === 0) return known;
   try {
-    const found = await batchLookupS2(dois, undefined, undefined, signal);
-    return new Map([
-      ...known,
-      ...found.map((p) => [p.paperId, p.externalIds?.DOI?.toLowerCase() ?? p.paperId] as const),
-    ]);
+    return [...known, ...(await batchLookupS2(dois, undefined, undefined, signal)).map((p) => p.paperId)];
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof Error && error.name === "AbortError") throw error;
     log.warn(
       { module: "S2Internal" },
-      `S2 IDs for ${dois.length} DOIs unavailable, using the ${known.size} papers that have one: ${String(error)}`,
+      `S2 IDs for ${dois.length} DOIs unavailable, using the ${known.length} papers that have one: ${String(error)}`,
     );
     return known;
   }
@@ -228,13 +223,12 @@ export const referenceAdapter: ReferenceAdapter = {
   },
   // The site does not look papers up by DOI: by S2 ID only.
   referenceIds: async (papers, config, signal) => {
-    const keys = await s2IdsOf(papers, signal);
-    const ids = [...keys.keys()];
+    const ids = await s2IdsOf(papers, signal);
     if (ids.length === 0) return new Map();
     const found = await inSession(ids[0] ?? "", config, signal, (session) =>
       details(session, ids, REFERENCES_PER_REQUEST),
     );
-    return new Map([...found].map(([id, detail]) => [keys.get(id) ?? id, detail.cited.map((c) => c.id)]));
+    return new Map([...found].map(([id, detail]) => [id, detail.cited.map((c) => c.id)]));
   },
   works: async (ids, config, signal): Promise<NormalizedPaper[]> => {
     if (ids.length === 0) return [];
