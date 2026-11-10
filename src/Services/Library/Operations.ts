@@ -385,6 +385,16 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     coCitationPath = coCitationOutcome.ranked;
     funnel?.upsertBatch(coCitationOutcome.added);
     dedupedPapers.push(...coCitationOutcome.added);
+    // Works the path brings in arrive after enrichment; their journal quality is filled here, within
+    // the same deadline, for ranking among path works and for the quality tier their abstract carries.
+    if (coCitationOutcome.added.length > 0) {
+      try {
+        await enrichPapers(coCitationOutcome.added, config.searchProviders, enrichSignal);
+      } catch (err) {
+        if (!enrichDeadline.aborted || isStopped(signal)) throw err;
+        log.warn({ module: "Search" }, `Co-citation works left unenriched at the ${ENRICH_DEADLINE_MS} ms deadline`);
+      }
+    }
   }
   funnel?.refreshQualityFlags(dedupedPapers);
   progress?.stage("search", "progress", `Found ${dedupedPapers.length} papers`);
