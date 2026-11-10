@@ -400,4 +400,8 @@ Claude 的回答：
   - 用真正的 provider 从头跑，发现两个原有 bug（`2eaba367`）：
     - `content_list_v2.json` 顶层是数组，06-03（`6113081c`）起却按对象校验，每次都失败、只打 warn，所以线上 MinerU 一直没定页码、也没删参考文献。改成数组后，文本从 32,126 字符降到 20,623，与复刻结果一致，剩下的参考文献为 0。
     - 上传到签名地址那一步没有重试，一次连接中断（`RemoteProtocolError`）就让整篇解析失败。改为最多重试 3 次，并传入取消信号；复测时第一次上传 60 秒超时，重试后成功。
-  - PaddleOCR：设置里没配。用户给的 AI Studio jobs 接口（`paddleocr.aistudio-app.com/api/v2/ocr/jobs`）从这台机器连不上，TCP 到 443 端口超时，沙箱内外一样。另外，现有的 `PaddleOCR.ts` 调的是自建服务的 `/restructure-pages`，不是 jobs 接口；要用 AI Studio 托管服务，得另写适配。
+  - PaddleOCR：设置里没配。用户给的 AI Studio jobs 接口（`paddleocr.aistudio-app.com/api/v2/ocr/jobs`）从这台机器连不上，TCP 到 443 端口超时，沙箱内外一样。另外，现有的 `PaddleOCR.ts` 调的是自建服务的 `/restructure-pages`，不是 jobs 接口；要用 AI Studio 托管服务，得另写适配。（后来连上了，结果见下一条。）
+- **PaddleOCR（同晚重试，服务器在中国大陆，连接时快时慢）**：
+  - 两套接口，同一个 token：jobs 异步接口（`bearer`，可选 PaddleOCR-VL-1.6 / PP-OCRv6，multipart 上传、轮询、下载 JSONL），以及 AI Studio 给每个用户单独分配的同步服务地址（`token`，3 月起用的是用户个人的地址，跑的是 PaddleOCR-VL-1.5）。jobs 接口没有 `/restructure-pages`（3-13 实测 404），所以 `PaddleOCR.ts` 只接同步服务。这不是 API 版本更新。
+  - jobs 接口（VL-1.6）3 篇：每篇 40–617 秒。`reference_content` 和第 1 页 `footnote` 按标签删掉，其余与 GLM / MinerU 相同（结论保留，声明、关键词行、作者块不建视图）。
+  - 同步服务：真 PDF 能跑通，但线上 provider 有两处会失败（`9eb402af`）：每页 `page_count` 现在是 null，schema 要求数字；调用写死 120 秒超时，8 页实测 254 秒（建连 44 秒），而设置里的 `timeoutMs` 从没被读过。改为 `page_count` 可空、调用读 `timeoutMs`（schema 与设置表单默认 600 秒）后，7 页 178 秒跑通，参考文献和首页脚注按标签删掉。同步服务的 Markdown 本身就不含 `footnote` / `aside_text` / 页眉页脚（`markdown_ignore_labels`），但会把分图字母（"B"、"C"）作为单独文本输出，检索时被不足 30 字的规则拦掉。
