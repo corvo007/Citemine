@@ -103,7 +103,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
   - HTTP 与重试：`HttpClient`（impit 单例）、`Retry`、`Semaphore`、`BoundedQueue`、`RaceFirstSuccess`、`UrlValidation`
   - 文本与 HTML：`TextCleaning`、`MetadataText`（标题 / 期刊 / 作者名去转义与行内标记，入库各路径与指纹共用）、`HtmlEntities`、`ArticleHtmlCleaning`、`HtmlParser`、`HtmlTable`、`LinkedTables`、`EmbeddedTables`、`ChunkFilter`、`BodyPresence`、`CjkTypography`
   - 标识：`DoiIdentity` / `DoiQuality` / `DoiPrefix` / `DoiResolver`、`WorkIdentity`、`LocalPdfIdentity`
-  - 检索辅助：`ObjectProjection`（按小节打包正文，再在 3,000 字处按段落 / 表格行切分；PDF 正文带所在小节标题，11-10 起与 Markdown 路径同一规则；分类器得分 > 0.95 的段落不参与打包、不建检索视图）、`EvidenceClassifier`（文本是不是证据：n-gram + 结构特征的逻辑回归，权重在 `resources/evidence-classifier.json`，`scripts/train-evidence-classifier.ts` 重训）、`EvidenceViewPolicy`、`EvidenceDedup`、`LexicalConcepts`、`RerankerScores`、`EmbeddingIdentity`
+  - 检索辅助：`ObjectProjection`（按小节打包正文，再在 3,000 字处按段落 / 表格行切分；PDF 正文带所在小节标题，11-10 起与 Markdown 路径同一规则；打包后在证据与分类器确定的非证据之间切开，得分 > 0.95 的段落不建检索视图）、`EvidenceClassifier`（文本是不是证据：n-gram + 结构特征的逻辑回归，权重在 `resources/evidence-classifier.json`，`scripts/train-evidence-classifier.ts` 重训）、`EvidenceViewPolicy`、`EvidenceDedup`、`LexicalConcepts`、`RerankerScores`、`EmbeddingIdentity`
   - 基础设施：`Logger`、`ApiError`、`Result`、`Validator`、`DefaultSettings`、`ModelCapabilities`、`ProviderRegistry`、`Paths`
   - 其他：`CitationFormats`（RIS / BibTeX）、`PersonName`（作者名拆成姓与名，RIS / BibTeX 与写入 Zotero 共用）、`ShortTags`（DR 引用短标签）、`CitationRepair`（短标签换回正式 id、正式 id 规则，前端也引用；10-27 从 `Services/Query/` 移入）、`SectionTitle`（DR 节标题去编号与匹配，前后端共用）、`RunTitle`、`Mermaid/`
 
@@ -181,7 +181,7 @@ Orchestrator.deepResearchExecute
 
 ### 5.4 本地 PDF 提取
 
-`Providers/OCR/LocalExtractor.ts` → `@citemine/docext`（MuPDF 文字与渲染 → PP-DocLayoutV3 版面 → TATR 表格）→ `PostProcessor` → `ParaSplit` → `TextAssembler` → `ContentRegion[]`。详图见 `CLAUDE.md`「本地 OCR 管线」。
+`Providers/OCR/LayoutLabels.ts`（PPV3 里永远不是证据的标签：参考文献、侧栏、首页脚注；本地与在线 OCR 按它删）。`Providers/OCR/LocalExtractor.ts` → `@citemine/docext`（MuPDF 文字与渲染 → PP-DocLayoutV3 版面 → TATR 表格）→ `PostProcessor` → `ParaSplit` → `TextAssembler` → `ContentRegion[]`。详图见 `CLAUDE.md`「本地 OCR 管线」。
 
 ## 6. 前端（`frontend/src`，生产代码 14,773 行 + 测试 2,001 行）
 
