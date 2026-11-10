@@ -194,14 +194,30 @@ export function summarizeScores(scores: readonly number[]): ScoreSummary {
 
 /** A work joins the co-citation path when at least this share of the candidates with known references cite it. */
 const CO_CITATION_SHARE = 0.25;
-/**
- * How many works rank on the co-citation path: they take acquisition slots from recent studies, so
- * classic-first allows more and recent-first none.
- */
-const CO_CITATION_LIMIT: Record<LiteraturePreference, number> = { balanced: 3, classic: 5, recent: 0 };
+/** How many works rank on the co-citation path: they take acquisition slots, so classic-first allows more. */
+const CO_CITATION_LIMIT: Record<LiteraturePreference, number> = { balanced: 3, classic: 5, recent: 3 };
+/** Recent-first: the most co-cited works checked for their year, the recent ones among them taking the path. */
+const CO_CITATION_RECENT_POOL = 15;
 
-export function coCitationLimit(preference: LiteraturePreference): number {
-  return CO_CITATION_LIMIT[preference];
+export interface CoCitationPlan {
+  /** At most this many works take ranks on the path. */
+  limit: number;
+  /** How many of the most co-cited works to look at before keeping `limit` of them. */
+  pool: number;
+  /** Only works published in or after this year join the path; null for any year. */
+  sinceYear: number | null;
+}
+
+/**
+ * Recent-first keeps the path but only for works of the last three years: a field's recent landmark
+ * is co-cited as widely as its old one, and without the path DeepSeek-R1 fell from #1 to #27 (11-10,
+ * docs/plans/2026-11-10-classic-vs-recent-preference.md).
+ */
+export function coCitationPlan(preference: LiteraturePreference, currentYear: number): CoCitationPlan {
+  const limit = CO_CITATION_LIMIT[preference];
+  return preference === "recent"
+    ? { limit, pool: CO_CITATION_RECENT_POOL, sinceYear: recentSinceYear(currentYear) }
+    : { limit, pool: limit, sinceYear: null };
 }
 /** Fewer candidates with known references than this say too little about what a field cites. */
 const CO_CITATION_MIN_CITING = 20;

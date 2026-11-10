@@ -37,7 +37,7 @@ import { getRerankerProvider } from "@/Services/ProviderInstances";
 import pMap from "p-map";
 import {
   ONLINE_RELEVANCE_FLOOR,
-  coCitationLimit,
+  coCitationPlan,
   combinedRankScore,
   compareEnrichPriority,
   dedupeQueries,
@@ -319,7 +319,11 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const enrichSignal = signal != null ? AbortSignal.any([signal, enrichDeadline]) : enrichDeadline;
   // The second ranking path, looked up while the candidates are enriched; it never rejects, so a stop
   // during enrichment leaves no unhandled rejection behind.
-  const coCitation = findCoCitationPath([...dedupedPapers], coCitationLimit(preference), enrichSignal).then(
+  const coCitation = findCoCitationPath(
+    [...dedupedPapers],
+    coCitationPlan(preference, new Date().getFullYear()),
+    enrichSignal,
+  ).then(
     (path): CoCitationPath | { error: unknown } => path,
     (error: unknown) => ({ error }),
   );

@@ -1,4 +1,4 @@
-import { rankByCoCitation } from "@/Lib/OnlineRankScoring";
+import { rankByCoCitation, type CoCitationPlan } from "@/Lib/OnlineRankScoring";
 import { normalizedTitleKey } from "@/Lib/WorkIdentity";
 import { annotateProvenance } from "@/Services/Online/SearchDispatch";
 import { referenceSources, type ReferenceSource } from "@/Services/Online/ReferenceSources";
@@ -23,15 +23,15 @@ const NO_PATH: CoCitationPath = { ranked: [], added: [] };
  */
 export async function findCoCitationPath(
   candidates: readonly NormalizedPaper[],
-  /** At most this many works on the path (by the search's preference). */
-  limit: number,
+  /** How many works, and from what year, by the search's preference. */
+  plan: CoCitationPlan,
   signal?: AbortSignal,
 ): Promise<CoCitationPath> {
-  if (limit === 0) return NO_PATH;
+  if (plan.limit === 0) return NO_PATH;
   const ids = candidates.map((p) => ({ doi: p.doi, s2Id: p.s2Id ?? null }));
   for (const source of referenceSources()) {
     try {
-      const path = await pathFrom(source, candidates, ids, limit, signal);
+      const path = await pathFrom(source, candidates, ids, plan, signal);
       if (path != null) return path;
     } catch (error) {
       signal?.throwIfAborted();
@@ -50,12 +50,12 @@ async function pathFrom(
   source: ReferenceSource,
   candidates: readonly NormalizedPaper[],
   ids: ReferenceLookupIds[],
-  limit: number,
+  plan: CoCitationPlan,
   signal?: AbortSignal,
 ): Promise<CoCitationPath | null> {
   const references = [...(await source.adapter.referenceIds(ids, source.config, signal)).values()];
   const citing = references.filter((refs) => refs.length > 0).length;
-  const path = rankByCoCitation(references, limit);
+  const path = rankByCoCitation(references, plan.pool);
   if (path == null) {
     log.info({ module: "Search" }, `Co-citation path: ${source.name} has references for ${citing} candidates only`);
     return null;
@@ -79,7 +79,11 @@ async function pathFrom(
   const ranked: NormalizedPaper[] = [];
   const added: NormalizedPaper[] = [];
   for (const work of works) {
+    if (ranked.length === plan.limit) break;
     const candidate = byKey.get(work.doi?.toLowerCase() ?? "") ?? byKey.get(normalizedTitleKey(work.title) ?? "");
+    // A work of unknown year is not taken for a recent one.
+    const year = candidate?.year ?? work.year;
+    if (plan.sinceYear != null && (year == null || year < plan.sinceYear)) continue;
     if (candidate != null) ranked.push(candidate);
     else {
       added.push(work);
@@ -87,9 +91,10 @@ async function pathFrom(
     }
   }
   annotateProvenance(added, source.name);
+  const since = plan.sinceYear != null ? ` (${ranked.length} of ${works.length} from ${plan.sinceYear} on)` : "";
   log.info(
     { module: "Search" },
-    `Co-citation path (${source.name}), cited by ${path.map((entry) => entry.citedBy).join("/")} of ${citing} candidates: ${works
+    `Co-citation path (${source.name}), cited by ${path.map((entry) => entry.citedBy).join("/")} of ${citing} candidates${since}: ${ranked
       .map((w) => w.title.slice(0, 50))
       .join(" | ")}; ${added.length} not yet candidates`,
   );
