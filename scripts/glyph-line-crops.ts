@@ -6,9 +6,10 @@
  * the line's characters and the positions (and outline fingerprints) of the undecodable ones in
  * <workDir>/lines/<pmcid>.json.
  *
- * Usage: node --import tsx scripts/glyph-line-crops.ts <workDir> [--shard K/N]
+ * Usage: node --import tsx scripts/glyph-line-crops.ts <workDir> [--shard K/N] [--drop-pdf]
+ * --drop-pdf deletes each PDF once its lines are cropped (after glyph-dataset.ts has read it).
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cropAndSavePng, extractPage, init } from "@citemine/docext";
 import { resolveResource } from "@/Lib/Paths";
@@ -62,19 +63,24 @@ function crop(workDir: string, pmcid: string, pdf: string) {
   return records.length;
 }
 
-const [workDir, flag, spec] = process.argv.slice(2);
-if (workDir == null) throw new Error("Usage: glyph-line-crops.ts <workDir> [--shard K/N]");
-const [shard, shards] = flag === "--shard" && spec != null ? spec.split("/").map(Number) : [0, 1];
+const [workDir, ...rest] = process.argv.slice(2);
+if (workDir == null) throw new Error("Usage: glyph-line-crops.ts <workDir> [--shard K/N] [--drop-pdf]");
+const flag = rest.indexOf("--shard");
+const [shard, shards] = flag >= 0 ? rest[flag + 1]!.split("/").map(Number) : [0, 1];
+const dropPdf = rest.includes("--drop-pdf");
 await init({ modelDir: resolveResource("models"), forceCpu: true });
 mkdirSync(join(workDir, "lines"), { recursive: true });
 let done = 0;
 for (const [i, article] of readArticles(workDir).entries()) {
   if (i % shards! !== shard) continue;
   const pdf = join(workDir, "pdf", `${article.pmcid}.pdf`);
-  if (!existsSync(pdf) || existsSync(join(workDir, "lines", `${article.pmcid}.json`))) continue;
+  // Only after glyph-dataset.ts has read the article: --drop-pdf must not delete a PDF it still needs.
+  if (!existsSync(pdf) || !existsSync(join(workDir, "glyphs", `${article.pmcid}.json`))) continue;
+  if (existsSync(join(workDir, "lines", `${article.pmcid}.json`))) continue;
   try {
     const n = crop(workDir, article.pmcid, pdf);
     if (n > 0) console.log(`${++done} ${article.pmcid} ${n} lines`);
+    if (dropPdf) unlinkSync(pdf);
   } catch (error) {
     console.warn(`${article.pmcid}: ${(error as Error).message}`);
   }
