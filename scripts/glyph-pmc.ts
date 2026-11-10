@@ -137,6 +137,8 @@ export interface Traced {
   /** The character's centre lies in a box extractPage reports as suspect glyphs. */
   suspect: boolean[];
   page: number;
+  /** The line's box in PDF units, as extractPage reports it. */
+  box: { x: number; y: number; w: number; h: number };
 }
 
 export interface TracedPdf {
@@ -176,6 +178,7 @@ export function tracePdf(pdf: string, renderSize = 0): TracedPdf {
         claims: found.map((f) => f?.claim ?? -1),
         suspect: line.chars.map(inSuspect),
         page,
+        box: { x: line.x, y: line.y, w: line.w, h: line.h },
       });
     }
   }
