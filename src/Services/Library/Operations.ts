@@ -153,8 +153,11 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
 
   const seenDoi = new Map<string, NormalizedPaper>();
   const seenTitle = new Map<string, NormalizedPaper[]>();
-  const paperQueue = new BoundedQueue<NormalizedPaper>(200);
-  const pushPromises: Promise<boolean>[] = [];
+  // Every new candidate, in arrival order. Only the search deadline closes it: a count cap here cut
+  // the pool by arrival, not rank, and dropped the last source to answer (12 of 81 searches stopped
+  // at 200, 11-10). The reranker scores them all, and ranking cuts once, after every signal is in.
+  const allPapers: NormalizedPaper[] = [];
+  let searchClosed = false;
   const searchStream = streamSearchProviders(
     filteredProviders,
     plan,
@@ -184,13 +187,15 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       // dedup mutates kept papers in place to merge sources arrays.
       funnel?.upsertBatch(papers);
       onProviderResult?.(providerName, error != null ? { error: error.message } : { results: papers.length });
+      // A source answering after the deadline is reported, but its papers no longer join the pool.
+      if (searchClosed) return;
       const novel = dedup(papers, seenDoi, seenTitle);
       progress?.provider(providerName, "done", {
         code: "provider_results",
         message: `+${novel.length} papers`,
         metrics: { count: novel.length },
       });
-      for (const p of novel) pushPromises.push(paperQueue.push(p, signal));
+      allPapers.push(...novel);
     },
     (providerName, error, wallStartMs, durationMs) => {
       const message = error instanceof Error ? error.message : String(error);
@@ -253,11 +258,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       },
     });
   }
-  paperQueue.close();
-  await Promise.allSettled(pushPromises);
+  searchClosed = true;
   progress?.stage("search", "progress", `Search complete: ${searchStream.resolved}/${searchStream.total} providers`);
-
-  const allPapers = paperQueue.drain(paperQueue.length);
 
   // S2 recommendations on top-cited papers
   if (config.s2Recommendations === true) {
