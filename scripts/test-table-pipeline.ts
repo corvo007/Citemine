@@ -65,7 +65,7 @@ function showSampleTable(md: string, maxLines = 8) {
 
 function analyzeRegions(md: string, title: string) {
   const regions = markdownToRegions(md, new Map());
-  const projected = projectRegions(regions, title);
+  const projected = projectRegions(regions, title, "html_api");
 
   const typeCounts: Record<string, number> = {};
   const viewCounts: Record<string, number> = {};

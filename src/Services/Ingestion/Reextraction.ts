@@ -168,7 +168,7 @@ export async function reextractWork(workId: string, opts: ReextractOptions): Pro
   if (settings.retrieval.skipImages) {
     for (const r of regions) r.imagePath = null;
   }
-  const projected = projectRegions(regions, row.title ?? undefined);
+  const projected = projectRegions(regions, row.title ?? undefined, row.fulltextSource);
   if (projected.length === 0) return { ...base, status: "skipped", reason: "re-extraction produced zero regions" };
 
   const after: ExtractedContent[] = projected.map((p) => ({

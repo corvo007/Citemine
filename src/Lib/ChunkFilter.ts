@@ -1,6 +1,5 @@
 /**
- * Binary checks on evidence chunks (placeholders, the paper's own title, reference / acknowledgement section
- * headings) and the structural labels other gates use (publisher navigation and access prompts, paywall
+ * Binary checks on evidence chunks (too short, placeholders, the paper's own title) and the structural labels other gates use (publisher navigation and access prompts, paywall
  * previews, table and figure captions). Whether text is evidence is decided by EvidenceClassifier, not by
  * patterns here.
  */
@@ -136,19 +135,6 @@ export function isNonEvidenceSection(text: string): boolean {
   return false;
 }
 
-/** Exact structural labels only; words such as "contribution" in scientific headings remain valid.
- * Includes publisher interface sections, which hold licence text, publisher notes or swallowed
- * reference lists on some HTML pages, never scientific evidence. */
-export function isNonEvidenceSectionHeading(heading: string): boolean {
-  const normalized = stripExtractionMarker(heading)
-    .replace(/\s*\[[^\]\r\n]*\]\s*$/, "")
-    .replace(/^\s*(?:\d+(?:\.\d+)*[.)]?|[IVXLCDM]+\.)\s+/i, "")
-    .trim();
-  return /^(?:References|Bibliography|参考文献|Author(?:s[’'])?\s+(?:Contributions?|Information)|Contributor\s+Information|Acknowledg(?:e)?ments?|致谢|作者(?:信息|贡献)|Access\s+(?:this\s+article|options)|Rights\s+and\s+permissions|About\s+this\s+article|Additional\s+information|Similar\s+content\s+being\s+viewed\s+by\s+others)\s*[:：.]?$/i.test(
-    normalized,
-  );
-}
-
 /**
  * The paper's own abstract as a section ("Abstract", "ABSTRACT\nAims: …", "摘要"): the same text that
  * `works.abstract` holds, so readers who get the abstract beside a passage must not get it twice.
@@ -185,7 +171,7 @@ function matchesPaperTitle(body: string, paperTitle: string | null, sectionHeadi
 
 /**
  * Validate an authoritative text body, without its retrieval context prefix. Code keeps the binary invariants:
- * too short, a placeholder, the paper's own title, a stored reference / acknowledgement section heading. Whether
+ * too short, a placeholder, the paper's own title. Whether
  * the text is evidence is the classifier's call (EvidenceClassifier, 11-10), not a pattern list: the patterns
  * that were here let 15% non-evidence through and dropped a quarter of what they filtered as real evidence.
  */
@@ -193,8 +179,6 @@ export function isSubstantiveTextBody(body: string, paperTitle: string | null, p
   const trimmed = body.trim();
   if (trimmed.length < 30 || isExtractionPlaceholder(trimmed)) return false;
   if (matchesPaperTitle(trimmed, paperTitle, placement.section)) return false;
-  // Use stored structural metadata, never a guessed split of the displayed prefix.
-  if (placement.section != null && isNonEvidenceSectionHeading(placement.section)) return false;
   return !isLikelyNonEvidence(body, placement);
 }
 

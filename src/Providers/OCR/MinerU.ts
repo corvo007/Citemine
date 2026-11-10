@@ -111,9 +111,9 @@ export async function parsePdfWithMineru(
   // 5. Convert markdown to ContentRegion[]
   let regions = markdownToRegions(markdown, skipImages === true ? new Map() : imageMap);
 
-  // 6. Annotate with metadata: pageNum + reference_list filtering
+  // 6. Annotate with metadata: pageNum
   if (metadata.pageCount > 0) {
-    regions = annotateWithMetadata(regions, markdown, metadata.anchors, metadata.refSnippets, metadata.pageCount);
+    annotateWithMetadata(regions, markdown, metadata.anchors, metadata.pageCount);
   }
 
   regions = postProcessOnlineRegions(regions, Math.max(1, metadata.pageCount));
@@ -247,7 +247,6 @@ type ContentListV2Element = z.infer<typeof contentListV2ElementSchema>;
 interface ZipMetadata {
   pageCount: number;
   anchors: Array<{ page: number; text: string }>;
-  refSnippets: Set<string>;
 }
 
 interface ZipMarkdownResult {
@@ -316,8 +315,8 @@ async function downloadAndExtractMarkdown(
 
   const markdown = new TextDecoder().decode(mdBytes);
 
-  // Parse content_list_v2.json for page boundaries + reference detection
-  const metadata: ZipMetadata = { pageCount: 0, anchors: [], refSnippets: new Set() };
+  // Parse content_list_v2.json for page boundaries
+  const metadata: ZipMetadata = { pageCount: 0, anchors: [] };
   const clv2Key = Object.keys(files).find((n) => n.includes("content_list_v2"));
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   if (clv2Key != null && files[clv2Key] != null && files[clv2Key]!.length > 0) {
@@ -339,19 +338,6 @@ async function downloadAndExtractMarkdown(
         let firstText: string | null = null;
 
         for (const el of elements) {
-          const c = el.content;
-
-          // reference_list detection
-          if (c.list_type === "reference_list") {
-            if (c.list_items != null) {
-              for (const item of c.list_items) {
-                const text = item.item_content?.[0]?.content ?? "";
-                if (text.length > 10) metadata.refSnippets.add(text.trim().slice(0, 50));
-              }
-            }
-            continue;
-          }
-
           if (el.type === "page_header" || el.type === "page_footer" || el.type === "page_number") continue;
 
           if (firstText === null && (el.type === "paragraph" || el.type === "title")) {

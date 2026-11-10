@@ -1,5 +1,6 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
-import { isExtractionPlaceholder, isNonEvidenceSectionHeading } from "@/Lib/ChunkFilter";
+import { isExtractionPlaceholder } from "@/Lib/ChunkFilter";
+import { isSurelyNonEvidence, type ChunkPlacement } from "@/Lib/EvidenceClassifier";
 import { htmlTableToMarkdown } from "@/Lib/HtmlTable";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
 import { plainMetadataText } from "@/Lib/MetadataText";
@@ -157,14 +158,16 @@ const SECTION_START_LABELS = new Set(["Title", "Section-header", "Abstract"]);
  * table, figure, caption, footnote, reference entry or margin text ends the run; PDF body text takes the
  * heading it follows as its section. Text before the first heading or abstract (title block, authors,
  * affiliations) is not packed, and a region carrying an extraction issue stays alone so the issue keeps
- * pointing at its own text.
+ * pointing at its own text. A paragraph the evidence classifier is sure is not evidence (a declaration after the
+ * conclusion, a licence line) stays alone too: packed, it would either take the evidence beside it out of
+ * retrieval or ride into it.
  */
-function packSectionText(regions: ContentRegion[]): ContentRegion[] {
+function packSectionText(regions: ContentRegion[], fulltextSource: string): ContentRegion[] {
   const packed: ContentRegion[] = [];
   let heading: string | null = null;
   let structured = false;
   let open: ContentRegion | null = null;
-  for (const region of regions) {
+  for (const [i, region] of regions.entries()) {
     if (region.type === "text" && SECTION_START_LABELS.has(region.layoutLabel)) {
       structured ||= region.layoutLabel !== "Title";
       heading = region.layoutLabel === "Section-header" ? (region.caption ?? region.content).trim() : null;
@@ -174,7 +177,14 @@ function packSectionText(regions: ContentRegion[]): ContentRegion[] {
       region.type === "text" &&
       region.layoutLabel === "Text" &&
       region.extractionIssue == null &&
-      (structured || region.caption != null);
+      (structured || region.caption != null) &&
+      !isSurelyNonEvidence(region.content, {
+        fulltextSource,
+        sourcePage: region.sourcePage === undefined ? region.pageNum : region.sourcePage,
+        chunkIndex: i + 1,
+        lastChunkIndex: regions.length,
+        section,
+      });
     if (packable && open != null && open.caption === section) {
       const sourceLinks: ContentRegion["sourceLinks"] =
         open.sourceLinks != null || region.sourceLinks != null
@@ -205,25 +215,45 @@ function packSectionText(regions: ContentRegion[]): ContentRegion[] {
   return packed;
 }
 
-/** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
-export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
+/**
+ * Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews.
+ * `fulltextSource` is what works.fulltext_source will hold ("pdf_ocr", "html_api"): the evidence classifier reads
+ * it, with the chunk's order and page, exactly as retrieval later reads them back.
+ */
+export function projectRegions(
+  regions: ContentRegion[],
+  title: string | undefined,
+  fulltextSource: string,
+): ProjectedObject[] {
   // Every ingestion source passes here. Clean before splitting so signed URLs cannot consume chunk budgets.
   // Page furniture goes before packing, so a running head cannot end a section; splitting may leave empties.
   const cleaned = filterNoise(regions.map(cleanEvidenceRegion));
-  const processed = filterNoise(splitOversizedRegions(packSectionText(cleaned)));
+  const processed = filterNoise(splitOversizedRegions(packSectionText(cleaned, fulltextSource)));
   // The header title is cleaned like the stored work title, so readers can strip it by that title.
   title = title == null ? undefined : plainMetadataText(title);
-  return processed.map((r, i) =>
-    projectSingleRegion({ ...r, pageNum: i + 1 }, title, r.sourcePage === undefined ? r.pageNum : r.sourcePage),
-  );
+  return processed.map((r, i) => {
+    const sourcePage = r.sourcePage === undefined ? r.pageNum : r.sourcePage;
+    const placement: ChunkPlacement = {
+      fulltextSource,
+      sourcePage,
+      chunkIndex: i + 1,
+      lastChunkIndex: processed.length,
+      section: r.caption,
+    };
+    return projectSingleRegion({ ...r, pageNum: i + 1 }, title, placement);
+  });
 }
 
-function projectSingleRegion(region: ContentRegion, title?: string, originalPageNum?: number | null): ProjectedObject {
-  const views = generateViews(region, title);
+function projectSingleRegion(
+  region: ContentRegion,
+  title: string | undefined,
+  placement: ChunkPlacement,
+): ProjectedObject {
+  const views = generateViews(region, title, placement);
   return {
     objectType: region.type,
     pageNum: region.pageNum,
-    sourcePage: originalPageNum ?? null,
+    sourcePage: placement.sourcePage,
     caption: region.caption,
     semanticSummary: null,
     rawPayload: JSON.stringify({
@@ -238,17 +268,20 @@ function projectSingleRegion(region: ContentRegion, title?: string, originalPage
   };
 }
 
-function generateViews(region: ContentRegion, title?: string): ProjectedObject["views"] {
+function generateViews(
+  region: ContentRegion,
+  title: string | undefined,
+  placement: ChunkPlacement,
+): ProjectedObject["views"] {
   const views: ProjectedObject["views"] = [];
 
   // Text content → lexical_text (for FTS5 + embedding)
   if (region.content.length > 0 && !isExtractionPlaceholder(region.content)) {
     // FTS accepts newlines. Keep normalized table row boundaries for evidence readback.
     const ftsContent = region.content;
-    // Whether text is evidence is decided at retrieval by the evidence classifier, which can be retrained; a view
-    // skipped here is gone for good (11-10: the patterns once applied here skipped real evidence). Only a stored
-    // reference / acknowledgement section heading is final at ingestion, as it is at retrieval.
-    if (!(region.type === "text" && region.caption != null && isNonEvidenceSectionHeading(region.caption))) {
+    // Text the evidence classifier is sure is not evidence gets no view, so no embedding is spent on it; retrieval
+    // judges the rest with its own, looser threshold. The object is stored either way and can be projected again.
+    if (!(region.type === "text" && isSurelyNonEvidence(region.content, placement))) {
       // Contextual Chunk Header: prepend paper title + section heading for embedding context.
       // Skip caption in prefix when it equals ftsContent to avoid duplication (e.g., image regions where content == caption).
       const captionForPrefix = region.caption !== null && region.caption !== ftsContent ? region.caption : null;

@@ -163,3 +163,14 @@ export function nonEvidenceScore(body: string, placement: ChunkPlacement): numbe
 export function isLikelyNonEvidence(body: string, placement: ChunkPlacement): boolean {
   return nonEvidenceScore(body, placement) > model().threshold;
 }
+
+/**
+ * Ingestion skips the view, and so the embedding, of text scored above this; stricter than the retrieval threshold.
+ * Held out on gold-1 it lies above 0.22% of evidence and 81% of non-evidence (user's choice, 11-10). The object
+ * itself is stored, so text skipped here comes back by projecting again if the model or the threshold changes.
+ */
+export const INGEST_SKIP_THRESHOLD = 0.95;
+
+export function isSurelyNonEvidence(body: string, placement: ChunkPlacement): boolean {
+  return nonEvidenceScore(body, placement) > Math.max(INGEST_SKIP_THRESHOLD, model().threshold);
+}

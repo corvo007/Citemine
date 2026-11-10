@@ -183,7 +183,7 @@ export async function ingestPaperCore(
 
     // 3. Object projection + SQLite writes (timing merged — projection is pure memory, < 3ms)
     t = Date.now();
-    const projected = projectRegions(regions, metadata?.title);
+    const projected = projectRegions(regions, metadata?.title, "pdf_ocr");
 
     if (projected.length === 0) {
       _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId, pdfPath } });
@@ -357,7 +357,7 @@ export async function ingestFromFullText(
         db.insert(libraryWorks).values({ libraryId, workId: result.workId }).onConflictDoNothing().run();
       return result;
     }
-    const projected = projectRegions(regions, metadata?.title ?? content.title);
+    const projected = projectRegions(regions, metadata?.title ?? content.title, "html_api");
 
     if (projected.length === 0) {
       _t?.event("zero_regions", { pid: PID.INGESTION, tid: _tid, attrs: { workId } });

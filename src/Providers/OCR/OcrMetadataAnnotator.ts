@@ -1,6 +1,7 @@
 /**
  * Shared utilities for annotating markdownToRegions output with OCR metadata.
- * Used by PaddleOCR, GLM-OCR, and MinerU to assign pageNum and filter reference content.
+ * Used by PaddleOCR, GLM-OCR, and MinerU to assign pageNum. Reference lists stay: whether text is evidence is
+ * the evidence classifier's call at ingestion and retrieval, the same as for local PDF extraction.
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
@@ -71,32 +72,14 @@ function assignPageNumbers(
   }
 }
 
-/**
- * Filter regions whose content matches any of the reference texts collected from metadata.
- * Uses prefix matching (first 50 chars) to handle slight formatting differences.
- */
-function filterReferenceRegions(regions: ContentRegion[], referenceSnippets: Set<string>): ContentRegion[] {
-  if (referenceSnippets.size === 0) return regions;
-  return regions.filter((r) => {
-    if (r.type !== "text") return true;
-    return !referenceSnippets.has(prefix(r.content));
-  });
-}
-
-/**
- * Combined annotation: assign page numbers + filter reference content.
- * All three online OCR providers call this after markdownToRegions.
- */
+/** Assigns page numbers in place. All three online OCR providers call this after markdownToRegions. */
 export function annotateWithMetadata(
   regions: ContentRegion[],
   markdown: string,
   anchors: Array<{ page: number; text: string }>,
-  referenceSnippets: Set<string>,
   pageCount?: number,
-): ContentRegion[] {
+): void {
   // Regions hold the Markdown's text without its escapes; pages and regions are found in that text.
   const text = dropMarkdownEscapes(markdown);
-  const boundaries = buildPageBoundaries(text, anchors);
-  assignPageNumbers(regions, text, boundaries, pageCount);
-  return filterReferenceRegions(regions, referenceSnippets);
+  assignPageNumbers(regions, text, buildPageBoundaries(text, anchors), pageCount);
 }

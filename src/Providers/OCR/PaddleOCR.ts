@@ -61,16 +61,11 @@ export async function parsePdfWithPaddleOcr(
 
   let regions = markdownToRegions(fullMarkdown, imageMap);
 
-  // Annotate with metadata: pageNum + reference_content filtering
+  // Annotate with metadata: pageNum
   const anchors: Array<{ page: number; text: string }> = [];
-  const refSnippets = new Set<string>();
   for (const [pageNum, page] of pages.entries()) {
     let firstText: string | null = null;
     for (const block of page.prunedResult.parsing_res_list) {
-      if (block.block_label === "reference_content") {
-        refSnippets.add(block.block_content.trim().slice(0, 50));
-        continue;
-      }
       if (
         firstText === null &&
         block.block_label !== "header" &&
@@ -85,7 +80,7 @@ export async function parsePdfWithPaddleOcr(
     if (firstText !== null) anchors.push({ page: pageNum, text: firstText });
   }
 
-  regions = annotateWithMetadata(regions, fullMarkdown, anchors, refSnippets, pages.length);
+  annotateWithMetadata(regions, fullMarkdown, anchors, pages.length);
 
   regions = postProcessOnlineRegions(regions, pages.length);
   log.debug({ module: "PaddleOCR" }, `${regions.length} regions from ${pages.length} pages`);

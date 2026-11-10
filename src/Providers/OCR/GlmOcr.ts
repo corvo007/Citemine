@@ -49,7 +49,7 @@ const glmOcrResponseSchema = z
 /**
  * Parse a PDF via Zhipu GLM-OCR cloud API.
  * Returns ContentRegions with:
- *   - text: body paragraphs, titles, abstracts, footnotes (reference_content filtered out)
+ *   - text: body paragraphs, titles, abstracts, footnotes, reference lists
  *   - table: HTML with rowspan/colspan
  *   - image/chart: downloaded crop image + caption attached
  *   - formula mapped to text with LaTeX content
@@ -97,17 +97,12 @@ export async function parsePdfWithGlmOcr(
 
   let regions = markdownToRegions(result.markdown, imageMap);
 
-  // Annotate with metadata: pageNum + reference_content filtering
+  // Annotate with metadata: pageNum
   const anchors: Array<{ page: number; text: string }> = [];
-  const refSnippets = new Set<string>();
   for (const page of result.pages) {
     let firstText: string | null = null;
     for (const el of page.elements) {
       const nativeLabel = el.native_label ?? "";
-      if (nativeLabel === "reference_content") {
-        refSnippets.add(el.content.trim().slice(0, 50));
-        continue;
-      }
       if (
         firstText === null &&
         nativeLabel !== "header_image" &&
@@ -120,7 +115,7 @@ export async function parsePdfWithGlmOcr(
     if (firstText !== null) anchors.push({ page: page.pageNum, text: firstText });
   }
 
-  regions = annotateWithMetadata(regions, result.markdown, anchors, refSnippets, result.pages.length);
+  annotateWithMetadata(regions, result.markdown, anchors, result.pages.length);
 
   regions = postProcessOnlineRegions(regions, Math.max(1, result.pages.length));
   log.debug(

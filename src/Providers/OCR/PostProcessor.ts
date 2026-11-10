@@ -185,10 +185,8 @@ export function removeWatermarks(
     // Repeated table labels and footnotes carry evidence and are not watermarks.
     if (region.type !== "text" || protectedLabels.has(region.layoutLabel)) return [region];
     if (/^(?:Header|Footer|Page-header|Page-footer)$/i.test(region.layoutLabel)) return [];
-    if (region.lines.length === 0) {
-      const text = region.content.trim();
-      return text.length < 280 && PUBLISHER_NOTICE_PATTERNS.some((p) => p.test(text)) ? [] : [region];
-    }
+    // A whole notice region is the evidence classifier's call; here only notice lines at the page edge are cut.
+    if (region.lines.length === 0) return [region];
     const lines = region.lines.filter((line) => {
       const side = edge(line, region.pageNum);
       if (side == null) return true;
