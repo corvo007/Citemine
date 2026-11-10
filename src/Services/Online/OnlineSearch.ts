@@ -82,6 +82,8 @@ export async function onlineSearch(
   let ingested: string[] = [];
   /** Every work this run tried to ingest, with its candidate: a work left without its vectors is withdrawn. */
   const attempted = new Map<string, NormalizedPaper>();
+  /** Works already in the library with their full text indexed, reused instead of fetched again. */
+  const reused = new Map<string, NormalizedPaper>();
 
   // Stops the remaining acquisitions once the best-ranked papers in play are ingested
   const quotaAc = new AbortController();
@@ -163,6 +165,13 @@ export async function onlineSearch(
       collectFallback(metadataFallbacks, paper, rankOf(paper));
     },
     acquisitionSignal,
+    // Its full text is in the library: it is full text for this answer and counts toward the target.
+    // Without this, a work whose text came from a publisher page was dropped unread (11-10 review).
+    (workId, paper) => {
+      reused.set(workId, paper);
+      ingested.push(workId);
+      quota.ingested(rankOf(paper));
+    },
   );
   quota.close();
 
@@ -214,7 +223,7 @@ export async function onlineSearch(
 
   // Every candidate that did not become full text brings its abstract, the ones the quota stopped
   // included: once the target was met they were dropped unread, their abstracts already in hand (11-10).
-  const fullText = new Set(ingested.flatMap((workId) => attempted.get(workId) ?? []));
+  const fullText = new Set(ingested.flatMap((workId) => attempted.get(workId) ?? reused.get(workId) ?? []));
   const withAbstract = new Set(metadataFallbacks.map(abstractSourceKey));
   for (const paper of ranked) {
     if (!fullText.has(paper) && !withAbstract.has(abstractSourceKey(paper)))

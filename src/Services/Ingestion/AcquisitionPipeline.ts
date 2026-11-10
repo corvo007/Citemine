@@ -77,7 +77,7 @@ export async function acquirePapers(
   onAcquired: (item: PipelineItem, paper: NormalizedPaper) => void | Promise<void>,
   onFallback?: (paper: NormalizedPaper, reason: string, retainedWorkId?: string) => void,
   signal?: AbortSignal,
-  onSkipped?: (workId: string) => void,
+  onSkipped?: (workId: string, paper: NormalizedPaper) => void,
 ): Promise<AcquisitionStats> {
   if (!existsSync(STAGING_DIRS.online)) mkdirSync(STAGING_DIRS.online, { recursive: true });
 
@@ -138,7 +138,7 @@ async function processPaper(
   onAcquired: (item: PipelineItem) => void | Promise<void>,
   onFallback?: (paper: NormalizedPaper, reason: string, retainedWorkId?: string) => void,
   signal?: AbortSignal,
-  onSkipped?: (workId: string) => void,
+  onSkipped?: (workId: string, paper: NormalizedPaper) => void,
 ): Promise<void> {
   // 1. DB dedup (skipped in fresh mode — re-acquire for benchmarking)
   const dedupTid = config.tracer?.allocateTid(PID.ACQUISITION, paper.title.slice(0, 60)) ?? 0;
@@ -180,7 +180,7 @@ async function processPaper(
       const isUrl = existingFileLoc.startsWith("http://") || existingFileLoc.startsWith("https://");
       if (isUrl || reusableText) {
         stats.acquired++;
-        onSkipped?.(existingWorkId);
+        onSkipped?.(existingWorkId, paper);
         return;
       }
       await onAcquired({
