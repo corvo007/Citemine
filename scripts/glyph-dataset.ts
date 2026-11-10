@@ -57,7 +57,7 @@ interface GlyphRecord {
 }
 
 const CONTEXTS = 20;
-const CONTEXT = 4;
+const CONTEXT = 10; // characters each side: most words fit whole, for a word-frequency check
 
 interface PaperRecord {
   pmcid: string;
