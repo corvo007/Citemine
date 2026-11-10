@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>证据标注</title>
+    <style>
+      :root {
+        --bg: #f6f6f3;
+        --card: #ffffff;
+        --text: #1d1d1f;
+        --muted: #6e6e73;
+        --line: #e2e2dc;
+        --yes: #1f7a4d;
+        --no: #b3261e;
+        --part: #9a5b00;
+        --skip: #5f6368;
+        --cut-bg: #fbd9d6;
+        --cut-text: #7a1a14;
+        --accent: #1f5fa8;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 15px/1.6 -apple-system, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+      }
+      header {
+        position: sticky; top: 0; z-index: 2;
+        background: var(--bg); border-bottom: 1px solid var(--line);
+        padding: 10px 16px;
+      }
+      .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; max-width: 960px; margin: 0 auto; }
+      .bar h1 { font-size: 16px; margin: 0; }
+      .counts { color: var(--muted); font-size: 13px; }
+      .progress { height: 4px; background: var(--line); border-radius: 2px; max-width: 960px; margin: 8px auto 0; overflow: hidden; }
+      .progress > div { height: 100%; background: var(--accent); width: 0; transition: width 0.2s; }
+      main { max-width: 960px; margin: 0 auto; padding: 16px; }
+      details.guide { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; margin-bottom: 14px; font-size: 14px; }
+      details.guide summary { cursor: pointer; font-weight: 600; }
+      details.guide p { margin: 6px 0; }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+      .meta { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: 13px; }
+      .badge { border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+      .paper { font-weight: 600; margin: 6px 0 10px; }
+      .section { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+      .context { color: var(--muted); font-size: 13px; white-space: pre-wrap; border-left: 3px solid var(--line); padding: 2px 10px; margin: 8px 0; max-height: 7.5em; overflow: hidden; }
+      .body { white-space: pre-wrap; word-break: break-word; font-size: 16px; line-height: 1.75; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+      .body.partial { border-color: var(--part); box-shadow: 0 0 0 2px #f3e3c8; cursor: text; }
+      mark.cut { background: var(--cut-bg); color: var(--cut-text); text-decoration: line-through; border-radius: 2px; }
+      .body.partial mark.cut { cursor: pointer; }
+      .status { margin: 10px 0 0; font-size: 14px; min-height: 1.6em; }
+      .status b { padding: 1px 8px; border-radius: 4px; color: #fff; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+      button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+      button:hover { border-color: var(--muted); }
+      button kbd { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); margin-right: 4px; }
+      button.yes { border-color: var(--yes); color: var(--yes); }
+      button.no { border-color: var(--no); color: var(--no); }
+      button.part { border-color: var(--part); color: var(--part); }
+      .hint { color: var(--part); font-size: 13px; margin-top: 8px; }
+      .foot { color: var(--muted); font-size: 13px; margin-top: 12px; display: flex; gap: 16px; flex-wrap: wrap; }
+      .error { color: var(--no); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <h1 id="title">证据标注</h1>
+        <span class="counts" id="counts"></span>
+      </div>
+      <div class="progress"><div id="progress"></div></div>
+    </header>
+    <main>
+      <details class="guide" id="guide">
+        <summary>标注说明</summary>
+        <p><b style="color: var(--yes)">是证据（1）</b>：正文、方法、结果、讨论、摘要、图注、表注——能支撑一个事实陈述的内容。</p>
+        <p><b style="color: var(--no)">不是（2）</b>：作者名单、单位、邮箱、通讯作者、ORCID、收稿 / 接收日期、版权与许可、“To cite / Citation”、期刊页眉页脚、下载水印、行号、参考文献（含残段）、致谢、基金、利益冲突、作者贡献、数据 / 代码可用性、SI 可用性声明、投稿须知、相关文章推荐、读不通的乱码。</p>
+        <p><b style="color: var(--part)">部分（3）</b>：一段里两种都有（如正文后面粘着参考文献）。按 3 进入选择，用鼠标划选<b>无效</b>的部分，可以划多段，点红色片段取消，按 Enter 保存。也可以先划选再按 3。</p>
+        <p>拿不准按 S 跳过。边界情况按你的判断，上面只是举例。← / → 前后翻，N 跳到下一条未标的。</p>
+      </details>
+      <div class="card" id="card">
+        <div class="meta" id="meta"></div>
+        <div class="paper" id="paper"></div>
+        <div class="section" id="section"></div>
+        <div class="context" id="prev"></div>
+        <div class="body" id="body"></div>
+        <div class="context" id="next"></div>
+        <div class="status" id="status"></div>
+        <div class="hint" id="hint" hidden>划选无效内容（可多段）· 点红色片段取消 · Enter 保存 · Esc 退出</div>
+        <div class="actions" id="actions">
+          <button class="yes" data-act="evidence"><kbd>1</kbd>是证据</button>
+          <button class="no" data-act="not_evidence"><kbd>2</kbd>不是</button>
+          <button class="part" data-act="partial"><kbd>3</kbd>部分</button>
+          <button data-act="savePartial" id="savePartial" hidden><kbd>Enter</kbd>保存部分</button>
+          <button data-act="skip"><kbd>S</kbd>跳过</button>
+          <button data-act="prev"><kbd>←</kbd>上一条</button>
+          <button data-act="next"><kbd>→</kbd>下一条</button>
+          <button data-act="nextOpen"><kbd>N</kbd>下一条未标</button>
+        </div>
+        <div class="foot"><span id="position"></span><span id="error" class="error"></span></div>
+      </div>
+    </main>
+    <script>
+      const LABEL_TEXT = { evidence: "是证据", not_evidence: "不是", partial: "部分", skip: "跳过" };
+      const LABEL_COLOR = { evidence: "var(--yes)", not_evidence: "var(--no)", partial: "var(--part)", skip: "var(--skip)" };
+      const state = { batch: "", items: [], labels: {}, i: 0, partial: false, spans: [], justSelected: false };
+      const $ = (id) => document.getElementById(id);
+      const current = () => state.items[state.i];
+
+      function firstOpen(from) {
+        const n = state.items.length;
+        for (let k = 0; k < n; k++) {
+          const j = (from + k) % n;
+          if (state.labels[state.items[j].id] == null) return j;
+        }
+        return -1;
+      }
+
+      function mergeSpans(spans) {
+        const sorted = [...spans].sort((a, b) => a[0] - b[0]);
+        const out = [];
+        for (const [a, b] of sorted) {
+          const last = out[out.length - 1];
+          if (last != null && a <= last[1]) last[1] = Math.max(last[1], b);
+          else out.push([a, b]);
+        }
+        return out;
+      }
+
+      function renderBody() {
+        const item = current();
+        const body = $("body");
+        body.textContent = "";
+        const saved = state.labels[item.id];
+        const spans = state.partial ? state.spans : saved?.label === "partial" ? saved.spans : [];
+        let at = 0;
+        spans.forEach(([a, b], idx) => {
+          if (a > at) body.appendChild(document.createTextNode(item.body.slice(at, a)));
+          const mark = document.createElement("mark");
+          mark.className = "cut";
+          mark.dataset.idx = String(idx);
+          mark.textContent = item.body.slice(a, b);
+          body.appendChild(mark);
+          at = b;
+        });
+        if (at < item.body.length) body.appendChild(document.createTextNode(item.body.slice(at)));
+        body.classList.toggle("partial", state.partial);
+      }
+
+      function render() {
+        const done = Object.values(state.labels);
+        const tally = { evidence: 0, not_evidence: 0, partial: 0, skip: 0 };
+        for (const l of done) tally[l.label]++;
+        $("title").textContent = `证据标注 · ${state.batch}`;
+        $("counts").textContent = `已标 ${done.length} / ${state.items.length}（是 ${tally.evidence} · 不是 ${tally.not_evidence} · 部分 ${tally.partial} · 跳过 ${tally.skip}）`;
+        $("progress").style.width = `${(100 * done.length) / Math.max(1, state.items.length)}%`;
+        const item = current();
+        if (item == null) return;
+        const where = [item.source === "html_api" ? "HTML" : "PDF"];
+        if (item.source !== "html_api" && item.sourcePage != null) where.push(`第 ${item.sourcePage} 页`);
+        if (item.chunkIndex != null) where.push(`第 ${item.chunkIndex} 段 / 共 ${item.lastChunkIndex} 段`);
+        $("meta").innerHTML = "";
+        for (const text of [...where, item.journal ?? item.publisher ?? ""]) {
+          if (text === "") continue;
+          const span = document.createElement("span");
+          span.className = "badge";
+          span.textContent = text;
+          $("meta").appendChild(span);
+        }
+        $("paper").textContent = item.title ?? "（无题名）";
+        $("section").textContent = item.section != null ? `章节：${item.section}` : "";
+        $("prev").textContent = item.prev != null ? `上一段：…${item.prev.slice(-400)}` : "上一段：（无）";
+        $("next").textContent = item.next != null ? `下一段：${item.next.slice(0, 400)}…` : "下一段：（无）";
+        renderBody();
+        const saved = state.labels[item.id];
+        $("status").innerHTML = "";
+        if (saved != null) {
+          const b = document.createElement("b");
+          b.style.background = LABEL_COLOR[saved.label];
+          b.textContent = `已标：${LABEL_TEXT[saved.label]}`;
+          $("status").appendChild(b);
+        }
+        $("hint").hidden = !state.partial;
+        $("savePartial").hidden = !state.partial;
+        $("position").textContent = `第 ${state.i + 1} / ${state.items.length} 条${firstOpen(0) === -1 ? " · 已全部标完" : ""}`;
+      }
+
+      function go(i) {
+        state.i = Math.max(0, Math.min(state.items.length - 1, i));
+        exitPartial(false);
+        render();
+        window.scrollTo({ top: 0 });
+      }
+
+      // Labels apply at once so fast keystrokes never act on a stale item; requests go out in order.
+      let queue = Promise.resolve();
+      function save(label, spans) {
+        const index = state.i;
+        const item = state.items[index];
+        const previous = state.labels[item.id];
+        state.labels[item.id] = { id: item.id, label, spans };
+        $("error").textContent = "";
+        go(index + 1);
+        queue = queue
+          .then(async () => {
+            const res = await fetch("/api/label", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ id: item.id, label, spans }),
+            });
+            if (!res.ok) throw new Error(await res.text());
+          })
+          .catch((error) => {
+            if (previous != null) state.labels[item.id] = previous;
+            else delete state.labels[item.id];
+            render();
+            $("error").textContent = `第 ${index + 1} 条没保存上（${error.message}），请回去重标`;
+          });
+      }
+
+      function offsetIn(container, node, offset) {
+        const range = document.createRange();
+        range.selectNodeContents(container);
+        range.setEnd(node, offset);
+        return range.toString().length;
+      }
+
+      /** A selection boundary outside the body is clipped to the body's start or end. */
+      function bodyOffset(body, node, offset, isStart) {
+        if (body.contains(node)) return offsetIn(body, node, offset);
+        const pos = body.compareDocumentPosition(node);
+        if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 0;
+        if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return current().body.length;
+        return isStart ? 0 : current().body.length;
+      }
+
+      /** Adds the current mouse selection inside the body as a non-evidence span; true when one was added. */
+      function takeSelection() {
+        const sel = window.getSelection();
+        const body = $("body");
+        if (sel == null || sel.rangeCount === 0 || sel.isCollapsed) return false;
+        const r = sel.getRangeAt(0);
+        const a = bodyOffset(body, r.startContainer, r.startOffset, true);
+        const b = bodyOffset(body, r.endContainer, r.endOffset, false);
+        if (b <= a) return false;
+        sel.removeAllRanges();
+        state.spans = mergeSpans([...state.spans, [a, b]]);
+        state.justSelected = true;
+        return true;
+      }
+
+      function enterPartial() {
+        const saved = state.labels[current().id];
+        state.partial = true;
+        state.spans = saved?.label === "partial" ? saved.spans.map((s) => [...s]) : [];
+        takeSelection();
+        render();
+      }
+
+      function exitPartial(rerender = true) {
+        state.partial = false;
+        state.spans = [];
+        if (rerender) render();
+      }
+
+      function savePartial() {
+        takeSelection();
+        if (state.spans.length === 0) {
+          $("error").textContent = "先划选无效的部分";
+          return;
+        }
+        save("partial", state.spans);
+      }
+
+      document.addEventListener("mouseup", () => {
+        state.justSelected = false;
+        if (state.partial && takeSelection()) renderBody();
+      });
+      $("body").addEventListener("click", (event) => {
+        const target = event.target;
+        if (!state.partial || state.justSelected || !(target instanceof HTMLElement) || target.tagName !== "MARK") return;
+        state.spans.splice(Number(target.dataset.idx), 1);
+        renderBody();
+      });
+
+      function act(name) {
+        if (name === "evidence" || name === "not_evidence" || name === "skip") save(name, []);
+        else if (name === "partial") state.partial ? savePartial() : enterPartial();
+        else if (name === "savePartial") savePartial();
+        else if (name === "prev") go(state.i - 1);
+        else if (name === "next") go(state.i + 1);
+        else if (name === "nextOpen") {
+          const j = firstOpen(state.i + 1);
+          if (j >= 0) go(j);
+        }
+      }
+
+      $("actions").addEventListener("click", (event) => {
+        const button = event.target instanceof Element ? event.target.closest("button") : null;
+        if (button != null) act(button.dataset.act);
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        const key = event.key.toLowerCase();
+        if (state.partial) {
+          if (key === "enter" || key === "3") savePartial();
+          else if (key === "escape") exitPartial();
+          else return;
+          event.preventDefault();
+          return;
+        }
+        const map = { 1: "evidence", 2: "not_evidence", 3: "partial", s: "skip", arrowleft: "prev", arrowright: "next", n: "nextOpen" };
+        const name = map[key];
+        if (name == null) return;
+        event.preventDefault();
+        act(name);
+      });
+
+      (async () => {
+        const res = await fetch("/api/state");
+        const data = await res.json();
+        state.batch = data.batch;
+        state.items = data.items;
+        state.labels = data.labels;
+        const open = firstOpen(0);
+        state.i = open >= 0 ? open : 0;
+        $("guide").open = Object.keys(state.labels).length === 0;
+        render();
+      })();
+    </script>
+  </body>
+</html>
