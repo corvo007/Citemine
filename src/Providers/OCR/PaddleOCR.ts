@@ -1,11 +1,15 @@
 import type { ContentRegion } from "@/Types/Retrieval";
-import type { PagePrunedResult } from "@/Types/PaddleOCR";
+import {
+  jobStatusResponseSchema,
+  jobSubmitResponseSchema,
+  layoutParsingResponseSchema,
+  type PagePrunedResult,
+} from "@/Types/PaddleOCR";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
 import { isNonEvidenceLayoutLabel } from "./LayoutLabels";
 import { postProcessOnlineRegions } from "./PostProcessor";
-import { restructureResponseSchema } from "@/Types/PaddleOCR";
-import { withRetry } from "@/Lib/Retry";
+import { abortableSleep, withRetry } from "@/Lib/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./Types";
 import { mkdirSync, existsSync } from "node:fs";
@@ -16,41 +20,27 @@ import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"paddleocr"> = {
   parse(config, pdfPath, options) {
-    return parsePdfWithPaddleOcr(
-      config.serviceUrl,
-      config.token,
-      pdfPath,
-      config.timeoutMs,
-      options?.skipImages,
-      options?.signal,
-    );
+    return parsePdfWithPaddleOcr(config.token, pdfPath, config.timeoutMs, options?.skipImages, options?.signal);
   },
 };
 
 /**
- * Parse a PDF via PaddleOCR sync service.
- * Single call to /restructure-pages with base64 PDF → restructured per-page results
- * (infer + cross-page table merge + title leveling in one step).
+ * Parse a PDF with PaddleOCR-VL-1.6 through AI Studio's async jobs API: upload, poll, download the JSONL of
+ * per-page layout results. Any account's access token works; the per-user synchronous service only runs
+ * PaddleOCR-VL-1.5 (11-10). `timeoutMs` bounds the whole job, upload to result.
  */
 export async function parsePdfWithPaddleOcr(
-  serviceUrl: string,
   token: string,
   pdfPath: string,
   timeoutMs: number,
   skipImages?: boolean,
   signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
-  const pages = await withRetry(() => callRestructurePages(serviceUrl, token, pdfPath, timeoutMs, signal), {
-    label: "OCR restructure",
-    attempts: 2,
-    baseDelayMs: 2000,
-    signal,
-    shouldRetry: (err) => {
-      if (err.name === "AbortError") return false;
-      const msg = err.message;
-      return !(msg.includes("failed: 400") || msg.includes("failed: 500"));
-    },
-  });
+  const deadline = Date.now() + timeoutMs;
+  const jobId = await withRetry(() => submitJob(token, pdfPath, signal), retryOptions("PaddleOCR submit", signal));
+  log.debug({ module: "PaddleOCR" }, `Submitted ${basename(pdfPath)} as job ${jobId}`);
+  const jsonUrl = await waitForJob(token, jobId, deadline, timeoutMs, signal);
+  const pages = await withRetry(() => downloadResult(jsonUrl, signal), retryOptions("PaddleOCR result", signal));
   log.debug({ module: "PaddleOCR" }, `Parsed ${pages.length} pages`);
 
   const fullMarkdown = pages.map((p) => p.markdownText).join("\n\n");
@@ -99,7 +89,14 @@ export async function parsePdfWithPaddleOcr(
   return regions;
 }
 
-// --- PaddleOCR Sync API ---
+// --- PaddleOCR AI Studio async jobs API (ai.baidu.com/ai-doc/AISTUDIO/Mml7n69e7) ---
+
+const JOBS_URL = "https://paddleocr.aistudio-app.com/api/v2/ocr/jobs";
+const MODEL = "PaddleOCR-VL-1.6";
+const POLL_INTERVAL_MS = 5000;
+/** The service is in mainland China: connecting alone took 44 s once (11-10). */
+const REQUEST_TIMEOUT_MS = 120_000;
+const TRANSFER_TIMEOUT_MS = 300_000;
 
 interface PageResult {
   prunedResult: PagePrunedResult;
@@ -107,44 +104,85 @@ interface PageResult {
   images: Record<string, string>;
 }
 
-async function callRestructurePages(
-  serviceUrl: string,
-  token: string,
-  pdfPath: string,
-  timeoutMs: number,
-  signal?: AbortSignal,
-): Promise<PageResult[]> {
-  const fileBytes = await readFile(pdfPath);
-  const fileData = fileBytes.toString("base64");
+/** Network failures and 5xx / 429 are retried; a refused request (bad token, file, quota) is not. */
+function retryOptions(label: string, signal?: AbortSignal): Parameters<typeof withRetry>[1] {
+  return {
+    label,
+    attempts: 3,
+    baseDelayMs: 3000,
+    signal,
+    shouldRetry: (err) => err.name !== "AbortError" && !/failed: 4(?:0\d|1\d)\b/.test(err.message),
+  };
+}
 
-  const response = await http.fetch(`${serviceUrl}/restructure-pages`, {
+async function submitJob(token: string, pdfPath: string, signal?: AbortSignal): Promise<string> {
+  const form = new FormData();
+  form.append("file", new Blob([await readFile(pdfPath)], { type: "application/pdf" }), basename(pdfPath));
+  form.append("model", MODEL);
+  // Born-digital papers: no page rotation or unwarping; charts stay images.
+  form.append(
+    "optionalPayload",
+    JSON.stringify({ useDocOrientationClassify: false, useDocUnwarping: false, useChartRecognition: false }),
+  );
+  const response = await http.fetch(JOBS_URL, {
     method: "POST",
-    headers: {
-      Authorization: `token ${token}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      file: fileData,
-      fileType: 0,
-    }),
-    timeout: timeoutMs,
+    headers: { Authorization: `bearer ${token}` },
+    body: form,
+    timeout: TRANSFER_TIMEOUT_MS,
     signal,
   });
+  if (!response.ok) throw new Error(`[PaddleOCR] submit failed: ${response.status} ${await response.text()}`);
+  const body = jobSubmitResponseSchema.parse(await response.json());
+  if (body.data?.jobId == null) throw new Error(`[PaddleOCR] submit refused: ${body.code} ${body.msg}`);
+  return body.data.jobId;
+}
 
-  if (!response.ok) {
-    throw new Error(`OCR restructure failed: ${response.status} ${await response.text()}`);
+async function waitForJob(
+  token: string,
+  jobId: string,
+  deadline: number,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<string> {
+  for (;;) {
+    await abortableSleep(POLL_INTERVAL_MS, signal);
+    const { data } = await withRetry(
+      async () => {
+        const response = await http.fetch(`${JOBS_URL}/${jobId}`, {
+          headers: { Authorization: `bearer ${token}` },
+          timeout: REQUEST_TIMEOUT_MS,
+          signal,
+        });
+        if (!response.ok) throw new Error(`[PaddleOCR] poll failed: ${response.status} ${await response.text()}`);
+        return jobStatusResponseSchema.parse(await response.json());
+      },
+      retryOptions("PaddleOCR poll", signal),
+    );
+    if (data.state === "done") {
+      if (data.resultUrl == null) throw new Error(`[PaddleOCR] job ${jobId} done without a result URL`);
+      return data.resultUrl.jsonUrl;
+    }
+    if (data.state === "failed") throw new Error(`[PaddleOCR] job ${jobId} failed: ${data.errorMsg ?? ""}`);
+    if (Date.now() > deadline) {
+      throw new Error(`[PaddleOCR] job ${jobId} still ${data.state} after ${Math.round(timeoutMs / 1000)} s`);
+    }
   }
+}
 
-  const data = restructureResponseSchema.parse(await response.json());
-  if (data.errorCode !== 0) {
-    throw new Error(`OCR restructure error: ${data.errorMsg}`);
-  }
-
-  return data.result.layoutParsingResults.map((layout) => ({
-    prunedResult: layout.prunedResult,
-    markdownText: layout.markdown.text,
-    images: layout.markdown.images,
-  }));
+/** The result is JSONL: each line one layout-parsing response for a run of pages, in page order. */
+async function downloadResult(jsonUrl: string, signal?: AbortSignal): Promise<PageResult[]> {
+  const response = await http.fetch(jsonUrl, { timeout: TRANSFER_TIMEOUT_MS, signal });
+  if (!response.ok) throw new Error(`[PaddleOCR] result download failed: ${response.status}`);
+  const lines = (await response.text()).split("\n").filter((line) => line.trim().length > 0);
+  return lines.flatMap((line) => {
+    const part = layoutParsingResponseSchema.parse(JSON.parse(line));
+    if (part.errorCode !== 0) throw new Error(`[PaddleOCR] result error: ${part.errorMsg}`);
+    return part.result.layoutParsingResults.map((layout) => ({
+      prunedResult: layout.prunedResult,
+      markdownText: layout.markdown.text,
+      images: layout.markdown.images,
+    }));
+  });
 }
 
 // --- Image Handling ---

@@ -511,13 +511,6 @@ export function IngestionSection({
               onEnabled={(enabled) => update(index, { enabled })}
               onRemove={() => remove(index)}
             >
-              {"serviceUrl" in provider && (
-                <Field
-                  label={t("settings.serviceUrl")}
-                  value={provider.serviceUrl}
-                  onChange={(serviceUrl) => update(index, { serviceUrl } as Partial<OcrProviderConfig>)}
-                />
-              )}
               {"token" in provider && (
                 <Field
                   label="Token"

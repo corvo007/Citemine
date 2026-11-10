@@ -87,7 +87,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 
 | 子模块 | 文件 | 行数 | 内容 |
 | --- | ---: | ---: | --- |
-| `OCR/` | 19 | 4,781 | `LocalExtractor` 调 docext；`TableStructure` / `TableBandRepair` / `TableContinuation` 表格；`ParaSplit` / `TextAssembler` / `ReadingOrder` 段落与阅读顺序（移植自 MinerU；跨栏 / 跨页 / 跨浮动体的段落接续 `mergeContinuations` 为 11-02 自加）；`MinerU` / `PaddleOCR` / `GlmOcr` 远程 OCR |
+| `OCR/` | 23 | 5,384 | `LocalExtractor` 调 docext；`TableStructure` / `TableBandRepair` / `TableContinuation` 表格；`ParaSplit` / `TextAssembler` / `ReadingOrder` 段落与阅读顺序（移植自 MinerU；跨栏 / 跨页 / 跨浮动体的段落接续 `mergeContinuations` 为 11-02 自加）；`MinerU` / `PaddleOCR`（AI Studio jobs 接口，PaddleOCR-VL-1.6，11-10 起）/ `GlmOcr` 远程 OCR；`LayoutLabels` 是本地与远程共用的「按版面标签删非证据」规则 |
 | `Domain/` | 22 | 3,727 | 领域数据库：ClinicalTrials.gov、openFDA、DailyMed、Drugs@FDA、RxNorm、EMA、CTIS、EU CT、jRCT、PMDA、Union Register、Open Targets、Reactome、GEO、化学 / 蛋白库 |
 | `Search/` | 17 | 2,608 | 文献搜索：PubMed、Semantic Scholar（API + 内部接口 + WAF）、OpenAlex、Crossref、arXiv、bioRxiv、CORE、OpenCitations |
 | `FullText/` | 22 | 2,233 | `ApiExtractor`（PMC / Europe PMC / 出版商 API）、`HtmlContentExtractor`（Defuddle）、`selectors/` 15 个出版商正文选择器 |

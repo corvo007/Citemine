@@ -1472,7 +1472,6 @@ settings
     for (const op of ocrProviders) {
       const on = op.enabled !== false;
       let detail = "";
-      if (op.serviceUrl != null) detail += `url=${op.serviceUrl as string}  `;
       if (op.token != null) detail += `[token: ${mask(op.token as string)}]  `;
       if (op.apiKey != null) detail += `[key: ${mask(op.apiKey as string)}]  `;
       if (op.apiUrl != null) detail += `url=${op.apiUrl as string}  `;

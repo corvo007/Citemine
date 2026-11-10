@@ -89,7 +89,7 @@ export function parseRetryAfter(value: string | null): number | null {
   return Number.isFinite(ms) ? Math.max(0, ms) : null;
 }
 
-function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (signal != null && signal.aborted) return Promise.reject(makeAbortError("sleep"));
   return new Promise<void>((resolve, reject) => {
     const onAbort = (): void => {

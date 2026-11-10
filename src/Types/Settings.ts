@@ -96,10 +96,10 @@ export type RerankerConfig = z.infer<typeof rerankerConfigSchema>;
 export const paddleOcrProviderSchema = z.object({
   provider: z.literal("paddleocr"),
   enabled: z.boolean().default(true),
-  serviceUrl: httpUrlSchema,
+  /** AI Studio access token (aistudio.baidu.com/account/accessToken): the async jobs API takes any account's token. */
   token: z.string().default(""),
-  // One synchronous call parses the whole PDF: an 8-page paper took 254 s from here (11-10, 44 s of it connecting).
-  timeoutMs: z.number().int().positive().default(600000),
+  // The whole job, upload to result: 7–8-page papers took 40–617 s in the AI Studio queue (11-10).
+  timeoutMs: z.number().int().positive().default(900000),
 });
 
 export const mineruProviderSchema = z.object({

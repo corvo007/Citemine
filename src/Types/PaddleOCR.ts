@@ -1,4 +1,4 @@
-/** PaddleOCR sync service API types — Zod schemas */
+/** PaddleOCR AI Studio async jobs API types — Zod schemas (ai.baidu.com/ai-doc/AISTUDIO/Mml7n69e7) */
 
 import { z } from "zod";
 
@@ -46,8 +46,8 @@ export const pagePrunedResultSchema = z
 
 export type PagePrunedResult = z.infer<typeof pagePrunedResultSchema>;
 
-/** Response from POST /restructure-pages (infer + restructure in one call) */
-export const restructureResponseSchema = z
+/** One layout-parsing response: each line of a job's JSONL result holds one, for a run of pages. */
+export const layoutParsingResponseSchema = z
   .object({
     logId: z.string(),
     errorCode: z.number(),
@@ -69,4 +69,28 @@ export const restructureResponseSchema = z
   })
   .passthrough();
 
-export type RestructureResponse = z.infer<typeof restructureResponseSchema>;
+export type LayoutParsingResponse = z.infer<typeof layoutParsingResponseSchema>;
+
+/** POST /api/v2/ocr/jobs */
+export const jobSubmitResponseSchema = z
+  .object({
+    code: z.number(),
+    msg: z.string(),
+    data: z.object({ jobId: z.string() }).passthrough().nullable().optional(),
+  })
+  .passthrough();
+
+/** GET /api/v2/ocr/jobs/{jobId}: state is pending, running, done or failed */
+export const jobStatusResponseSchema = z
+  .object({
+    code: z.number(),
+    msg: z.string(),
+    data: z
+      .object({
+        state: z.string(),
+        errorMsg: z.string().nullable().optional(),
+        resultUrl: z.object({ jsonUrl: z.string() }).passthrough().nullable().optional(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
