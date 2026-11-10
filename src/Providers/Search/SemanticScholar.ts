@@ -291,7 +291,12 @@ export async function batchS2ReferenceIds(
         timeout: 15_000,
         signal,
       });
-      if (!response.ok) throw new Error(`S2 batch references error: ${response.status} ${await response.text()}`);
+      if (!response.ok)
+        throw new ProviderError(
+          `S2 batch references error: ${response.status} ${await response.text()}`,
+          "semantic_scholar",
+          response.status === 429 || response.status >= 500,
+        );
       const rows = parseEach(
         s2ReferenceListSchema.nullable(),
         z.array(z.unknown()).parse(await response.json()),
