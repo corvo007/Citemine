@@ -92,7 +92,7 @@ export async function parsePdfWithMineru(
   }
 
   // 2. Upload PDF binary
-  await uploadFile(uploadUrl, pdfPath);
+  await uploadFile(uploadUrl, pdfPath, signal);
   log.debug({ module: "MinerU" }, `Uploaded ${pdfPath}, batch_id=${batch_id}`);
 
   // 3. Poll for completion
@@ -156,18 +156,16 @@ async function requestUploadUrl(
   return data.data;
 }
 
-async function uploadFile(uploadUrl: string, pdfPath: string): Promise<void> {
+/** A PUT to the signed URL is idempotent, so a dropped connection is retried (11-10: one RemoteProtocolError). */
+async function uploadFile(uploadUrl: string, pdfPath: string, signal?: AbortSignal): Promise<void> {
   const fileBytes = await readFile(pdfPath);
-
-  const response = await http.fetch(uploadUrl, {
-    method: "PUT",
-    body: fileBytes,
-    timeout: 60_000,
-  });
-
-  if (!response.ok) {
-    throw new Error(`[MinerU] File upload failed: ${response.status}`);
-  }
+  await withRetry(
+    async () => {
+      const response = await http.fetch(uploadUrl, { method: "PUT", body: fileBytes, timeout: 60_000, signal });
+      if (!response.ok) throw new Error(`[MinerU] File upload failed: ${response.status}`);
+    },
+    { label: "MinerU upload", attempts: 3, baseDelayMs: 2000, signal },
+  );
 }
 
 async function pollUntilDone(
@@ -240,7 +238,9 @@ const contentListV2ElementSchema = z
   })
   .passthrough();
 
-const contentListV2Schema = z.record(z.string(), z.array(contentListV2ElementSchema));
+/** One array of elements per page, in page order (06-03 to 11-10 this was read as an object keyed by page, so every
+ * parse failed and MinerU output had no page numbers and kept its reference lists). */
+const contentListV2Schema = z.array(z.array(contentListV2ElementSchema));
 
 type ContentListV2Element = z.infer<typeof contentListV2ElementSchema>;
 
@@ -326,16 +326,9 @@ async function downloadAndExtractMarkdown(
       const jsonStr = new TextDecoder().decode(files[clv2Key]!);
       const parsed = contentListV2Schema.safeParse(JSON.parse(jsonStr));
       if (!parsed.success) throw new Error(`schema validation failed: ${parsed.error.message.slice(0, 100)}`);
-      const raw = parsed.data;
-      const pageKeys = Object.keys(raw)
-        .filter((k) => /^\d+$/.test(k))
-        .sort((a, b) => Number(a) - Number(b));
-      metadata.pageCount = pageKeys.length;
+      metadata.pageCount = parsed.data.length;
 
-      for (const pageKey of pageKeys) {
-        const pageNum = Number(pageKey);
-        const elements = raw[pageKey];
-        if (elements == null) continue;
+      for (const [pageNum, elements] of parsed.data.entries()) {
         let firstText: string | null = null;
 
         for (const el of elements) {
