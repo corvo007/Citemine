@@ -9,7 +9,7 @@ import { extractDomain } from "@/Providers/Search/DomainUtils";
 import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
-import type { SearchAdapter } from "./Types";
+import { MOST_CITED_PER_PHRASE, MOST_CITED_PHRASES, type SearchAdapter } from "./Types";
 import { apiKeyOf, doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/TextCleaning";
 
@@ -251,10 +251,6 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
     publisher: p.primary_location?.source?.publisher ?? null,
   };
 }
-
-/** Key phrases searched for a field's most cited works, and how many works each brings. */
-const MOST_CITED_PHRASES = 3;
-const MOST_CITED_PER_PHRASE = 10;
 
 export const adapter: SearchAdapter<"openalex"> = {
   async search(config, _plan, plain, limit, signal) {

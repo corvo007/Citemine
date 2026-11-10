@@ -12,7 +12,7 @@ import {
   takeMultipartPayload,
   type WafInputs,
 } from "@/Providers/Search/SemanticScholarWaf";
-import type { SearchAdapter } from "@/Providers/Search/Types";
+import { MOST_CITED_PER_PHRASE, MOST_CITED_PHRASES, type SearchAdapter } from "@/Providers/Search/Types";
 
 export const S2_ORIGIN = "https://www.semanticscholar.org";
 const S2_DOMAIN = "www.semanticscholar.org";
@@ -58,15 +58,40 @@ export interface S2WebSession {
  * The WAF algorithm is adapted from pytr/xKiian; transport stays in-process
  * through the project's existing impit dependency, preserving SEA packaging.
  */
+/** How the website orders search results: by relevance, or by citation count (its "total-citations"). */
+type S2WebSort = "relevance" | "total-citations";
+
+function searchPageUrl(query: string, sort: S2WebSort): string {
+  const pageUrl = new URL("/search", S2_ORIGIN);
+  pageUrl.searchParams.set("q", query);
+  pageUrl.searchParams.set("sort", sort);
+  return pageUrl.toString();
+}
+
 export async function searchS2Internal(
   query: string,
   limit: number,
   options: InternalSearchOptions,
 ): Promise<S2Paper[]> {
-  const pageUrl = new URL("/search", S2_ORIGIN);
-  pageUrl.searchParams.set("q", query);
-  pageUrl.searchParams.set("sort", "relevance");
-  return withS2WebSession(pageUrl.toString(), options, (session) => requestInternalSearch(session, query, limit));
+  return withS2WebSession(searchPageUrl(query, "relevance"), options, (session) =>
+    requestInternalSearch(session, query, limit, "relevance"),
+  );
+}
+
+/**
+ * The most cited works for each query, one list per query, the queries side by side on one session.
+ * The site matches more narrowly than OpenAlex's title-and-abstract filter (STEP 1, titled "overweight
+ * or obesity", is not among "semaglutide weight loss"), but needs no key and no budget.
+ */
+export async function searchS2InternalMostCited(
+  queries: string[],
+  limit: number,
+  options: InternalSearchOptions,
+): Promise<S2Paper[][]> {
+  if (queries.length === 0) return [];
+  return withS2WebSession(searchPageUrl(queries[0] ?? "", "total-citations"), options, (session) =>
+    Promise.all(queries.map((query) => requestInternalSearch(session, query, limit, "total-citations"))),
+  );
 }
 
 /**
@@ -206,13 +231,18 @@ async function solveWafToken(client: Impit, challengeUrl: string, options: Sessi
   return wafVerifySchema.parse(parseJson(verifyText, "S2 AWS WAF mp_verify")).token;
 }
 
-async function requestInternalSearch(session: S2WebSession, query: string, limit: number): Promise<S2Paper[]> {
+async function requestInternalSearch(
+  session: S2WebSession,
+  query: string,
+  limit: number,
+  sort: S2WebSort,
+): Promise<S2Paper[]> {
   const pageSize = clampInternalPageSize(limit);
   const payload = {
     queryString: query,
     page: 1,
     pageSize,
-    sort: "relevance",
+    sort,
     authors: [],
     coAuthors: [],
     venues: [],
@@ -361,5 +391,16 @@ export const adapter: SearchAdapter<"semantic_scholar_internal"> = {
         signal,
       })
     ).map(normalizeS2Paper);
+  },
+  // The most-cited route OpenAlex also runs, so it survives OpenAlex being out (11-10: its budget ran
+  // out, and the soil carbon and remote work questions lost the landmark studies that route brought).
+  async searchPlan(config, plan, limit, signal) {
+    const proxyUrl = config.proxyUrl.length > 0 ? config.proxyUrl : undefined;
+    const lists = await searchS2InternalMostCited(
+      plan.keyphrases.slice(0, MOST_CITED_PHRASES),
+      Math.min(limit, MOST_CITED_PER_PHRASE),
+      { timeoutMs: config.timeoutMs, proxyUrl, signal },
+    );
+    return lists.flat().map(normalizeS2Paper);
   },
 };

@@ -28,3 +28,10 @@ export interface SearchAdapter<P extends SearchProviderConfig["provider"] = Sear
    */
   parallelRewrites?: boolean;
 }
+
+/**
+ * The most-cited route of a provider's `searchPlan`: the planner's first key phrases, each bringing
+ * its most cited works, so a field's landmark studies reach the pool (11-09 check).
+ */
+export const MOST_CITED_PHRASES = 3;
+export const MOST_CITED_PER_PHRASE = 10;
