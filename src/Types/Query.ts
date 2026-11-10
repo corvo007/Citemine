@@ -69,6 +69,14 @@ export const queryFiltersSchema = z.object({
 });
 export type QueryFilters = z.infer<typeof queryFiltersSchema>;
 
+/**
+ * Which papers an online search favors among those on topic (11-10, user's choice per question):
+ * a field's foundational studies, recent ones (the last three years, as the planner reads "recent"),
+ * or both, as before. A preference reorders; it removes nothing.
+ */
+export const literaturePreferenceSchema = z.enum(["balanced", "classic", "recent"]);
+export type LiteraturePreference = z.infer<typeof literaturePreferenceSchema>;
+
 // --- Route request body schema (used by Queries route) ---
 
 /** POST /api/queries body */
@@ -87,6 +95,8 @@ export const queryBodySchema = z.object({
   /** List mode: return evidence only, skip LLM answer generation.
    *  Only applies to local/online/hybrid modes — ignored for deep_research. */
   listOnly: z.boolean().default(false),
+  /** Which papers an online search favors; also how the answer opens. Ignored for deep_research. */
+  preference: literaturePreferenceSchema.default("balanced"),
   /**
    * Papers the question cites with @. A quick search always brings their passages into its candidates
    * and still searches as usual; Deep Research reads them first.

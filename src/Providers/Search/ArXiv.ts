@@ -180,7 +180,7 @@ export const adapter: SearchAdapter<"arxiv"> = {
   async search(_config, _plan, plain, limit, signal) {
     return (await searchArxiv(plain, limit, signal)).map(normalizeArxivEntry);
   },
-  async searchPlan(_config, plan, limit, signal) {
+  async searchPlan(_config, plan, limit, _options, signal) {
     const results = await cascadeSearch(
       buildArxivQueries(plan),
       (query) => searchArxiv(query, limit, signal),

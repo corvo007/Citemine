@@ -21,6 +21,7 @@ export type {
   LibraryAction,
   LibraryListResponse,
   LibrarySummary,
+  LiteraturePreference,
   LlmModelEntry,
   LlmProviderConfig,
   LlmRoleAssignments,

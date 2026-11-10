@@ -69,6 +69,22 @@ describe("SearchPage list-only search", () => {
     expect(localStorage.getItem("citemine.quickSearch.listOnly")).toBe("1");
   });
 
+  it("sends the paper preference chosen in the composer, and remembers it", () => {
+    vi.mocked(streamQuery).mockClear();
+    vi.mocked(streamQuery).mockReturnValue(new Promise(() => undefined));
+    renderSearchPage("/search");
+    // Hybrid, the default, needs a library for new papers, and the test has none.
+    fireEvent.click(screen.getByRole("radio", { name: /本库|Local/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /经典优先|Classics first/ }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "iPSC reprogramming" } });
+    fireEvent.click(screen.getByRole("button", { name: /^(搜索|Search)$/ }));
+    expect(vi.mocked(streamQuery).mock.calls[0]?.[0]).toMatchObject({
+      question: "iPSC reprogramming",
+      preference: "classic",
+    });
+    expect(localStorage.getItem("citemine.quickSearch.preference")).toBe("classic");
+  });
+
   it("shows a finished list-only run's evidence as the page, without an answer step or a missing-answer notice", async () => {
     vi.mocked(api.getQuery).mockResolvedValue({
       question: "BPA uptake",
@@ -77,6 +93,7 @@ describe("SearchPage list-only search", () => {
       libraryId: null,
       libraryScope: "all",
       listOnly: true,
+      preference: "balanced",
     });
     vi.mocked(reconnectQuery).mockImplementation(async (_id, _after, handlers) => {
       handlers.onEvent({ type: "status", data: { queryId: "q-list", step: "evidence" } });

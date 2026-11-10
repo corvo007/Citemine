@@ -177,6 +177,8 @@ export async function searchOpenAlex(
   signal?: AbortSignal,
   apiKey?: string,
   mostCited = false,
+  /** With `mostCited`, only works published from this year on. */
+  sinceYear?: number,
 ): Promise<OpenAlexWork[]> {
   // OpenAlex reads ? and * as wildcards and rejects them in its default (stemmed) search with a
   // 400; a question's closing "?" means nothing to the search. In a filter, , and | separate values.
@@ -188,7 +190,7 @@ export async function searchOpenAlex(
         per_page: String(limit),
         sort: mostCited ? "cited_by_count:desc" : "relevance_score:desc",
         filter: mostCited
-          ? `title_and_abstract.search:${terms},type:article|review|preprint`
+          ? `title_and_abstract.search:${terms},type:article|review|preprint${sinceYear != null ? `,from_publication_date:${sinceYear}-01-01` : ""}`
           : "type:article|review|preprint",
         select:
           "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted,ids,type,language",
@@ -262,11 +264,20 @@ export const adapter: SearchAdapter<"openalex"> = {
   // The phrases go out side by side, like the rewrites (six requests, within the ten a second): one
   // after another they kept OpenAlex past the 10 s search deadline once, and every OpenAlex result
   // was dropped with them (11-09 landmark check).
-  async searchPlan(config, plan, limit, signal) {
+  async searchPlan(config, plan, limit, options, signal) {
     const lists = await Promise.all(
       plan.keyphrases
         .slice(0, MOST_CITED_PHRASES)
-        .map((phrase) => searchOpenAlex(phrase, Math.min(limit, MOST_CITED_PER_PHRASE), signal, config.apiKey, true)),
+        .map((phrase) =>
+          searchOpenAlex(
+            phrase,
+            Math.min(limit, MOST_CITED_PER_PHRASE),
+            signal,
+            config.apiKey,
+            true,
+            options.sinceYear,
+          ),
+        ),
     );
     return lists.flat().map(normalizeOpenAlexWork);
   },

@@ -9,7 +9,7 @@ import { authorYearLine, paperChipLabel, previewText } from "@/Lib/PaperLabel";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 import type { FindSegment } from "@/Features/Find/Context";
 import type { TFunction } from "i18next";
-import type { SearchMode } from "@/Lib/Api/Types";
+import type { LiteraturePreference, SearchMode } from "@/Lib/Api/Types";
 import { missingConcepts, type ConceptGroups } from "./Concepts";
 import { ConceptText, RationaleBlock } from "./EvidenceRationale";
 
@@ -19,6 +19,13 @@ export type QuickSearchMode = Exclude<SearchMode, "deep_research">;
 export function modeLabelKey(mode: QuickSearchMode): string {
   return `search.mode${mode.charAt(0).toUpperCase()}${mode.slice(1)}`;
 }
+
+/** The i18n key of a literature preference's name. */
+export const PREFERENCE_LABEL_KEYS: Record<LiteraturePreference, string> = {
+  balanced: "search.preferBalanced",
+  classic: "search.preferClassic",
+  recent: "search.preferRecent",
+};
 
 /**
  * `key` matches the backend status step, in the order the backend runs them (QueryExecutor); the judge

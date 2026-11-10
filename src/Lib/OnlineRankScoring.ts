@@ -18,7 +18,7 @@
  */
 
 import { z } from "zod";
-import type { QueryPlan } from "@/Types/Query";
+import type { LiteraturePreference, QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { InternalError } from "@/Lib/ApiError";
 
@@ -38,6 +38,15 @@ const PROBABILITY_EPSILON = 1e-5;
 const CITATION_VELOCITY_SATURATION = 50;
 /** Impact factor that saturates the IF norm. */
 const IMPACT_FACTOR_SATURATION = 30;
+/** Total citations that saturate the classic-first norm. */
+const TOTAL_CITATION_SATURATION = 5000;
+/** "Recent" is the last three years, as the planner reads "recent papers" (minYear = year - 3). */
+export const RECENT_YEARS = 3;
+
+/** The first year a recent-first search favors. */
+export function recentSinceYear(currentYear: number): number {
+  return currentYear - RECENT_YEARS;
+}
 
 /** Quartile → normalized score [0, 1] */
 const QUARTILE_NORM: Record<string, number> = { Q1: 1.0, Q2: 0.75, Q3: 0.5, Q4: 0.25 };
@@ -73,6 +82,15 @@ export function citationVelocityNorm(citations: number | null, year: number | nu
   return Math.min(1, Math.log(1 + citations / ageYears) / Math.log(1 + CITATION_VELOCITY_SATURATION));
 }
 
+/**
+ * Total citations on a log scale, saturating at 5,000. Velocity saturates at 50 a year, so a 2005
+ * study cited 2,000 times and a 2024 paper cited 100 times both score 1 on it; classics differ here.
+ */
+export function totalCitationNorm(citations: number | null): number {
+  if (citations == null) return 0;
+  return Math.min(1, Math.log(1 + citations) / Math.log(1 + TOTAL_CITATION_SATURATION));
+}
+
 /** Impact factor on a log scale, saturating at 30. */
 export function impactFactorNorm(impactFactor: number | null): number {
   if (impactFactor == null) return 0;
@@ -87,12 +105,23 @@ export function impactFactorNorm(impactFactor: number | null): number {
  * Preprints (arXiv, bioRxiv, SSRN etc.) have no journal metrics; without a floor they always
  * score 0 and lose to any published paper regardless of relevance. The 0.3 floor puts them on par
  * with a Q4 journal and lets the reranker decide.
+ *
+ * Classic-first counts total citations instead of their pace; recent-first gives the bonus only to
+ * papers from the last three years, so older ones compete on relevance alone.
  */
-export function paperQualityScore(p: NormalizedPaper, currentYear: number): number {
+export function paperQualityScore(
+  p: NormalizedPaper,
+  currentYear: number,
+  preference: LiteraturePreference = "balanced",
+): number {
+  if (preference === "recent" && (p.year == null || p.year < recentSinceYear(currentYear))) return 0;
   const q = QUARTILE_NORM[p.quality?.sciQuartile ?? ""] ?? 0;
-  const velocity = citationVelocityNorm(p.citationCount, p.year, currentYear);
-  const raw = 0.5 * q + 0.3 * velocity + 0.2 * impactFactorNorm(p.quality?.impactFactor ?? null);
-  return Math.max(raw, velocity, p.paperType === "preprint" ? 0.3 : 0);
+  const citations =
+    preference === "classic"
+      ? totalCitationNorm(p.citationCount)
+      : citationVelocityNorm(p.citationCount, p.year, currentYear);
+  const raw = 0.5 * q + 0.3 * citations + 0.2 * impactFactorNorm(p.quality?.impactFactor ?? null);
+  return Math.max(raw, citations, p.paperType === "preprint" ? 0.3 : 0);
 }
 
 /** Trim, drop empty strings, and de-duplicate ignoring case and whitespace runs; order is kept. */
@@ -165,8 +194,15 @@ export function summarizeScores(scores: readonly number[]): ScoreSummary {
 
 /** A work joins the co-citation path when at least this share of the candidates with known references cite it. */
 const CO_CITATION_SHARE = 0.25;
-/** At most this many works rank on the co-citation path: they take acquisition slots from recent studies. */
-const CO_CITATION_LIMIT = 3;
+/**
+ * How many works rank on the co-citation path: they take acquisition slots from recent studies, so
+ * classic-first allows more and recent-first none.
+ */
+const CO_CITATION_LIMIT: Record<LiteraturePreference, number> = { balanced: 3, classic: 5, recent: 0 };
+
+export function coCitationLimit(preference: LiteraturePreference): number {
+  return CO_CITATION_LIMIT[preference];
+}
 /** Fewer candidates with known references than this say too little about what a field cites. */
 const CO_CITATION_MIN_CITING = 20;
 /** Reciprocal-rank constant for fusing the two paths, as in local retrieval. */
@@ -182,6 +218,7 @@ const RANK_FUSION_K = 60;
  */
 export function rankByCoCitation(
   referenceLists: readonly (readonly string[])[],
+  limit: number,
 ): { id: string; citedBy: number }[] | null {
   const citing = referenceLists.filter((refs) => refs.length > 0);
   if (citing.length < CO_CITATION_MIN_CITING) return null;
@@ -191,7 +228,7 @@ export function rankByCoCitation(
   return [...counts.entries()]
     .filter(([, citedBy]) => citedBy >= needed)
     .sort((a, b) => b[1] - a[1])
-    .slice(0, CO_CITATION_LIMIT)
+    .slice(0, limit)
     .map(([id, citedBy]) => ({ id, citedBy }));
 }
 

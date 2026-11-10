@@ -3,6 +3,7 @@ import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
 import { getSearchProvider } from "@/Lib/ProviderRegistry";
+import type { SearchPlanOptions } from "@/Providers/Search/Types";
 import { BadRequestError, isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/ApiError";
 import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
 import type { SearchProviderConfig } from "@/Types/Settings";
@@ -54,6 +55,7 @@ export function streamSearchProviders(
   ) => void,
   onError?: (providerName: string, error: unknown, wallStartMs: number, durationMs: number) => void,
   signal?: AbortSignal,
+  planOptions: SearchPlanOptions = {},
 ): SearchStream {
   const active = providers.filter((p) => p.enabled);
   if (active.length === 0) throw new ServiceUnavailableError("No enabled search providers", "search");
@@ -65,7 +67,7 @@ export function streamSearchProviders(
   const providerPromises = active.map(async (config) => {
     const reqStart = Date.now();
     try {
-      const { papers, error } = await searchProvider(config, plan, fetchLimit, signal);
+      const { papers, error } = await searchProvider(config, plan, fetchLimit, signal, planOptions);
       annotateProvenance(papers, config.provider);
       onBatch(papers, config.provider, reqStart, Date.now() - reqStart, error);
       log.debug({ module: "Search" }, `${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
@@ -165,7 +167,8 @@ async function searchProvider(
   config: SearchProviderConfig,
   plan: QueryPlan,
   limit: number,
-  parentSignal?: AbortSignal,
+  parentSignal: AbortSignal | undefined,
+  planOptions: SearchPlanOptions,
 ): Promise<{ papers: NormalizedPaper[]; error?: Error }> {
   const queries = plan.rewrites.length > 0 ? plan.rewrites : [plan.originalQuestion];
   const provider = getSearchProvider(config.provider);
@@ -186,7 +189,7 @@ async function searchProvider(
       ? searchOneQuery(
           config,
           "query from the plan",
-          (signal) => searchPlan(config, plan, perQueryLimit, signal),
+          (signal) => searchPlan(config, plan, perQueryLimit, planOptions, signal),
           parentSignal,
         )
       : null;

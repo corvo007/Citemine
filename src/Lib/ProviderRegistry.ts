@@ -17,6 +17,7 @@ import type {
   ReferenceProviderConfig,
 } from "@/Types/Settings";
 import type { ReferenceAdapter } from "@/Providers/References/Types";
+import type { SearchPlanOptions } from "@/Providers/Search/Types";
 import type { NormalizedPaper, ContentRegion } from "@/Types/Retrieval";
 import type { QueryPlan } from "@/Types/Query";
 import type { DatabaseSource, DatabaseSearch, DatabaseRead, DatabasePage, DatabaseRecord } from "@/Types/Database";
@@ -69,6 +70,7 @@ export type SearchPlanFactory = (
   config: SearchProviderConfig,
   plan: QueryPlan,
   limit: number,
+  options: SearchPlanOptions,
   signal?: AbortSignal,
 ) => Promise<NormalizedPaper[]>;
 

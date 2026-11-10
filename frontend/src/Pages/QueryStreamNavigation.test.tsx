@@ -47,7 +47,7 @@ beforeEach(() => {
   vi.mocked(api.getQuery).mockImplementation(async (id) => ({
     question: id === "q-history" ? "Cancelled historical question" : "Live question",
     searchMode: "hybrid", status: id === "q-history" ? "cancelled" : "running",
-    libraryId: "default", libraryScope: "all", listOnly: false,
+    libraryId: "default", libraryScope: "all", listOnly: false, preference: "balanced",
   }));
   useQueryStore.setState(initialQueryRunState);
   useDrStore.setState(initialDrRunState);

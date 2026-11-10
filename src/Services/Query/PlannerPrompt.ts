@@ -1,4 +1,5 @@
 import { PAPER_TYPES } from "@/Lib/PaperTypeNormalize";
+import { recentSinceYear } from "@/Lib/OnlineRankScoring";
 import { MAX_CONCEPT_ALTERNATIVES } from "@/Types/Query";
 
 /**
@@ -73,7 +74,7 @@ Then produce retrievalConcepts: 1-3 groups of short positive English lexical anc
 - Extract 3-5 multi-word academic keyphrases for full-text search.
 - Extract up to 8 concise keywords for broad recall. Use fewer when the question is narrow; never add related but unrequested mechanisms just to fill a quota.
 - Extract metadata filters ONLY when explicitly requested. Set suggestedFilters to null when absent; do not invent excludeRetracted, quality tiers, or dates. "Prefer randomized trials" is a preference, not includePaperTypes. "Exclude reviews" maps to excludePaperTypes: ["review"]. User alternatives remain alternatives.
-- Current year: ${year}. Use this for relative time expressions (e.g. "recent papers" → minYear = ${year - 3}).
+- Current year: ${year}. Use this for relative time expressions (e.g. "recent papers" → minYear = ${recentSinceYear(year)}).
 - Infer domain from the query topic. This determines which academic databases to search. Examples (not exhaustive):
   - "biomedical": e.g. medicine, pharmacology, clinical research, drug discovery, public health, nursing, epidemiology
   - "life_sciences": e.g. biology, ecology, genetics, molecular biology, neuroscience, zoology, botany
@@ -135,7 +136,7 @@ Respond with ONLY a JSON object matching this structure:
 - keywords (string[]): up to 8 concise keywords
 - queryIntent (string): one of "comparison" | "survey" | "factual" | "mechanism" | "trend" | "controversy" | "other"
 - suggestedFilters (object | null): null if no filtering intent, otherwise:
-  - minYear (integer): earliest year (e.g. "recent papers" → ${year - 3})
+  - minYear (integer): earliest year (e.g. "recent papers" → ${recentSinceYear(year)})
   - maxYear (integer): latest year
   - minSourceQuality (integer 1-4): 1=top journals, 2=high quality, 3=medium, 4=low
   - excludeRetracted (boolean): exclude retracted papers

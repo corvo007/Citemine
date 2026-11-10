@@ -11,6 +11,7 @@ export function SearchRunHeader({
   title,
   modeLabel,
   scopeLabel,
+  preferenceLabel,
   ingestLabel,
   elapsed,
   running,
@@ -23,6 +24,8 @@ export function SearchRunHeader({
   title: string | null;
   modeLabel: string;
   scopeLabel: string;
+  /** The paper preference the run used; null for balanced, the default. */
+  preferenceLabel: string | null;
   /** Where online papers go; null when the search does not ingest. */
   ingestLabel: string | null;
   elapsed: string | null;
@@ -40,7 +43,7 @@ export function SearchRunHeader({
       question={question}
       title={title}
       placeholder={t("search.question")}
-      summary={`${modeLabel} · ${scopeLabel}`}
+      summary={[modeLabel, scopeLabel, ...(preferenceLabel != null ? [preferenceLabel] : [])].join(" · ")}
       details={
         <>
           <StatTile label={t("search.mode")} value={modeLabel} className="py-1.5" />
@@ -50,6 +53,9 @@ export function SearchRunHeader({
             hint={scopeLabel}
             className="py-1.5"
           />
+          {preferenceLabel != null && (
+            <StatTile label={t("search.preference")} value={preferenceLabel} className="py-1.5" />
+          )}
           {ingestLabel != null && (
             <StatTile
               label={t("search.ingestTo")}

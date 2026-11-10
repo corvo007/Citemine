@@ -74,7 +74,7 @@ export async function searchS2Internal(
   options: InternalSearchOptions,
 ): Promise<S2Paper[]> {
   return withS2WebSession(searchPageUrl(query, "relevance"), options, (session) =>
-    requestInternalSearch(session, query, limit, "relevance"),
+    requestInternalSearch(session, query, limit, "relevance", null),
   );
 }
 
@@ -87,10 +87,13 @@ export async function searchS2InternalMostCited(
   queries: string[],
   limit: number,
   options: InternalSearchOptions,
+  /** Only works published from this year on; the site applies a year range only with both ends. */
+  sinceYear?: number,
 ): Promise<S2Paper[][]> {
   if (queries.length === 0) return [];
+  const years = sinceYear != null ? { min: sinceYear, max: new Date().getFullYear() } : null;
   return withS2WebSession(searchPageUrl(queries[0] ?? "", "total-citations"), options, (session) =>
-    Promise.all(queries.map((query) => requestInternalSearch(session, query, limit, "total-citations"))),
+    Promise.all(queries.map((query) => requestInternalSearch(session, query, limit, "total-citations", years))),
   );
 }
 
@@ -236,6 +239,7 @@ async function requestInternalSearch(
   query: string,
   limit: number,
   sort: S2WebSort,
+  yearFilter: { min: number; max: number } | null,
 ): Promise<S2Paper[]> {
   const pageSize = clampInternalPageSize(limit);
   const payload = {
@@ -246,7 +250,7 @@ async function requestInternalSearch(
     authors: [],
     coAuthors: [],
     venues: [],
-    yearFilter: null,
+    yearFilter,
     requireViewablePdf: false,
     fieldsOfStudy: [],
     hydrateWithDdb: true,
@@ -394,12 +398,13 @@ export const adapter: SearchAdapter<"semantic_scholar_internal"> = {
   },
   // The most-cited route OpenAlex also runs, so it survives OpenAlex being out (11-10: its budget ran
   // out, and the soil carbon and remote work questions lost the landmark studies that route brought).
-  async searchPlan(config, plan, limit, signal) {
+  async searchPlan(config, plan, limit, options, signal) {
     const proxyUrl = config.proxyUrl.length > 0 ? config.proxyUrl : undefined;
     const lists = await searchS2InternalMostCited(
       plan.keyphrases.slice(0, MOST_CITED_PHRASES),
       Math.min(limit, MOST_CITED_PER_PHRASE),
       { timeoutMs: config.timeoutMs, proxyUrl, signal },
+      options.sinceYear,
     );
     return lists.flat().map(normalizeS2Paper);
   },

@@ -1,4 +1,12 @@
-import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryIntent, QueryPlan } from "@/Types/Query";
+import type {
+  CandidateEvidence,
+  LiteraturePreference,
+  MetadataFallback,
+  QueryFilters,
+  QueryIntent,
+  QueryPlan,
+} from "@/Types/Query";
+import { recentSinceYear } from "@/Lib/OnlineRankScoring";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import type { ExtractionIssue } from "@/Types/Retrieval";
 import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
@@ -132,6 +140,17 @@ Structure your response directly around the question:
 Target length: 400-750 words (650-1,100 Chinese characters).`,
 };
 
+/**
+ * The user's choice, per question, of which studies to see first (11-10). It changes which papers an
+ * online search fetches; here it tells the answer how to open. Balanced is the prompt as it was.
+ */
+const PREFERENCE_LINES: Record<LiteraturePreference, string> = {
+  balanced: "",
+  classic:
+    "\nThe user asked to see the field's foundational studies first: where the evidence includes them, open with them and place later work after.",
+  recent: `\nThe user asked to see recent studies first (published ${recentSinceYear(new Date().getFullYear())} or later): where the evidence includes them, open with them and use older studies as background.`,
+};
+
 /** Result of building the answer user prompt: the prompt text + the short-tag → canonical-id map. */
 export interface UserPromptBuild {
   prompt: string;
@@ -149,6 +168,8 @@ export function buildUserPrompt(
   extractionIssues?: Map<string, ExtractionIssue>,
   /** Papers the question cites with @: part of what it asks about. */
   cited: CitedPaper[] = [],
+  /** The user's choice of which studies to see first; balanced adds nothing to the prompt. */
+  preference: LiteraturePreference = "balanced",
 ): UserPromptBuild {
   const citedContext =
     cited.length > 0
@@ -162,7 +183,8 @@ export function buildUserPrompt(
       ? ""
       : `Interpreted requirements (the original question takes precedence; preferences are optional and missing evidence remains unknown): ${JSON.stringify(plan.questionAnalysis)}\n`) +
     `Search angles: ${plan.rewrites.join("; ")}\n` +
-    `Key concepts: ${plan.keyphrases.join(", ")}`;
+    `Key concepts: ${plan.keyphrases.join(", ")}` +
+    PREFERENCE_LINES[preference];
 
   const totalEvidence = evidence.length + (metadataFallbacks?.length ?? 0);
 

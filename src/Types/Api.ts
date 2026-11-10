@@ -3,6 +3,7 @@ import type { CorpusOverview, LibraryAction, PaperMetadata } from "@/Types/Libra
 export type { ZoteroConfig } from "@/Types/Settings";
 export type { ZoteroStatus } from "@/Types/Zotero";
 export type { FollowUp, FollowUpBody, FollowUpEvidence, FollowUpStatus } from "@/Types/FollowUp";
+export type { LiteraturePreference } from "@/Types/Query";
 import type {
   QueryBody,
   QueryStatus,

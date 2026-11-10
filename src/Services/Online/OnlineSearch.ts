@@ -10,7 +10,13 @@ import { RankedQuota } from "@/Lib/Pipeline/RankedQuota";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
-import type { QueryPlan, QueryFilters, MetadataFallback, OnlineSearchResult } from "@/Types/Query";
+import type {
+  LiteraturePreference,
+  QueryPlan,
+  QueryFilters,
+  MetadataFallback,
+  OnlineSearchResult,
+} from "@/Types/Query";
 import type { OnlineSearchConfig } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
@@ -42,7 +48,7 @@ export async function onlineSearch(
   onlineConfig?: OnlineSearchConfig,
   tracer?: Tracer,
   funnel?: PaperFunnel,
-  opts?: { fresh?: boolean },
+  opts?: { fresh?: boolean; preference?: LiteraturePreference },
 ): Promise<OnlineSearchResult> {
   const config = onlineConfig ?? getSettings().onlineSearch;
   const TARGET_INGESTED = config.targetIngested;
@@ -64,6 +70,7 @@ export async function onlineSearch(
     filters,
     tracer,
     funnel,
+    preference: opts?.preference,
   });
   if (ranked.length === 0 || signal?.aborted === true) return { ingested: [], metadataFallbacks: [] };
 

@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.mocked(reconnectQuery).mockReset();
   vi.mocked(streamQuery).mockReset();
   vi.mocked(api.getQuery).mockResolvedValue({
-    question: "Recovery test", searchMode: "deep_research", status: "running", libraryId: "default", libraryScope: "library", listOnly: false,
+    question: "Recovery test", searchMode: "deep_research", status: "running", libraryId: "default", libraryScope: "library", listOnly: false, preference: "balanced",
   });
   vi.mocked(api.listFollowUps).mockResolvedValue([]);
   useDrStore.setState(initialDrRunState);

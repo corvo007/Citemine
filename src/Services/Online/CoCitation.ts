@@ -23,12 +23,15 @@ const NO_PATH: CoCitationPath = { ranked: [], added: [] };
  */
 export async function findCoCitationPath(
   candidates: readonly NormalizedPaper[],
+  /** At most this many works on the path (by the search's preference). */
+  limit: number,
   signal?: AbortSignal,
 ): Promise<CoCitationPath> {
+  if (limit === 0) return NO_PATH;
   const ids = candidates.map((p) => ({ doi: p.doi, s2Id: p.s2Id ?? null }));
   for (const source of referenceSources()) {
     try {
-      const path = await pathFrom(source, candidates, ids, signal);
+      const path = await pathFrom(source, candidates, ids, limit, signal);
       if (path != null) return path;
     } catch (error) {
       signal?.throwIfAborted();
@@ -47,11 +50,12 @@ async function pathFrom(
   source: ReferenceSource,
   candidates: readonly NormalizedPaper[],
   ids: ReferenceLookupIds[],
+  limit: number,
   signal?: AbortSignal,
 ): Promise<CoCitationPath | null> {
   const references = [...(await source.adapter.referenceIds(ids, source.config, signal)).values()];
   const citing = references.filter((refs) => refs.length > 0).length;
-  const path = rankByCoCitation(references);
+  const path = rankByCoCitation(references, limit);
   if (path == null) {
     log.info({ module: "Search" }, `Co-citation path: ${source.name} has references for ${citing} candidates only`);
     return null;

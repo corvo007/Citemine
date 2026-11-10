@@ -339,7 +339,7 @@ export const adapter: SearchAdapter<"pubmed"> = {
   async search(_config, _plan, plain, limit, signal) {
     return (await searchPubMed(plain, limit, signal)).map(normalizeEuropePmcEntry);
   },
-  async searchPlan(_config, plan, limit, signal) {
+  async searchPlan(_config, plan, limit, _options, signal) {
     const results = await cascadeSearch(
       buildEuropePmcQueries(plan),
       (query) => searchPubMed(query, limit, signal),

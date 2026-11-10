@@ -15,6 +15,7 @@ import type {
   FollowUp,
   LibraryListResponse,
   LibrarySummary,
+  LiteraturePreference,
   LlmProviderConfig,
   LlmRoleAssignments,
   ModelDiscoveryResponse,
@@ -161,8 +162,18 @@ export const api = {
       body: JSON.stringify({ action: "delete", name }),
     }),
   /** One page of the run history, newest first. */
-  listQueries: (page: { limit: number; offset?: number; search?: string; groupId?: string;
-    beforeId?: string; beforeCreatedAt?: string; preview?: boolean }, signal?: AbortSignal) => {
+  listQueries: (
+    page: {
+      limit: number;
+      offset?: number;
+      search?: string;
+      groupId?: string;
+      beforeId?: string;
+      beforeCreatedAt?: string;
+      preview?: boolean;
+    },
+    signal?: AbortSignal,
+  ) => {
     const params = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset ?? 0) });
     if (page.search != null && page.search !== "") params.set("search", page.search);
     if (page.groupId != null && page.groupId !== "") params.set("groupId", page.groupId);
@@ -176,10 +187,14 @@ export const api = {
   listQueryGroups: async (signal?: AbortSignal) =>
     queryGroupSchema.array().parse(await apiFetch<unknown>("/api/queries/groups", { signal })),
   changeQueryGroup: async (action: QueryGroupAction) =>
-    queryGroupSchema.nullable().parse(
-      await apiFetch<unknown>("/api/queries/groups", { method: "POST", body: JSON.stringify(action) })),
+    queryGroupSchema
+      .nullable()
+      .parse(await apiFetch<unknown>("/api/queries/groups", { method: "POST", body: JSON.stringify(action) })),
   assignQueryGroup: (id: string, groupId: string | null) =>
-    apiFetch<void>(`/api/queries/${encodeURIComponent(id)}/group`, { method: "POST", body: JSON.stringify({ groupId }) }),
+    apiFetch<void>(`/api/queries/${encodeURIComponent(id)}/group`, {
+      method: "POST",
+      body: JSON.stringify({ groupId }),
+    }),
   deleteQuery: (id: string) => apiFetch<void>(`/api/queries/${encodeURIComponent(id)}/delete`, { method: "POST" }),
   getQuery: (queryId: string) =>
     apiFetch<{
@@ -192,6 +207,8 @@ export const api = {
       libraryScope: "library" | "all";
       /** Evidence listed without a generated answer. */
       listOnly: boolean;
+      /** Which papers the online search favored. */
+      preference: LiteraturePreference;
     }>(`/api/queries/${encodeURIComponent(queryId)}`),
   startQuery: (body: QueryRequest, signal?: AbortSignal) =>
     fetch(apiUrl("/api/queries"), {

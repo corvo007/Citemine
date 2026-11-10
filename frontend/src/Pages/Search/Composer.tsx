@@ -4,21 +4,22 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
   Check,
   ChevronDown,
+  Clock,
   Database,
-  FolderInput,
   Globe2,
+  Landmark,
   Layers3,
-  Library,
   ListChecks,
   MessageSquareText,
+  Scale,
   Search,
   type LucideIcon,
 } from "lucide-react";
-import { LibraryPicker } from "@/Components/LibraryPicker";
 import { Button, Kbd, cn } from "@/Components/Ui";
+import { SourceMenu } from "./SourceMenu";
 import { writePreferredLibraryId } from "@/Lib/Libraries";
 import { isImeKey } from "@/Lib/Platform";
-import type { LibrarySummary } from "@/Lib/Api/Types";
+import type { LibrarySummary, LiteraturePreference } from "@/Lib/Api/Types";
 import type { QuickSearchMode } from "./Components";
 import { MentionChips, MentionPanel } from "@/Features/Mentions/MentionPanel";
 import type { PaperMentionsState } from "@/Features/Mentions/usePaperMentions";
@@ -37,6 +38,27 @@ export function readListOnlyPreference(): boolean {
 function writeListOnlyPreference(listOnly: boolean): void {
   try {
     localStorage.setItem(LIST_ONLY_KEY, listOnly ? "1" : "0");
+  } catch {
+    /* private window or blocked storage: the choice just is not remembered */
+  }
+}
+
+const PREFERENCE_KEY = "citemine.quickSearch.preference";
+const PREFERENCES: readonly LiteraturePreference[] = ["balanced", "classic", "recent"];
+
+/** Which papers new searches favor: the last choice made here, balanced by default. */
+export function readLiteraturePreference(): LiteraturePreference {
+  try {
+    const stored = localStorage.getItem(PREFERENCE_KEY);
+    return PREFERENCES.find((preference) => preference === stored) ?? "balanced";
+  } catch {
+    return "balanced"; // private window or blocked storage: the default
+  }
+}
+
+function writeLiteraturePreference(preference: LiteraturePreference): void {
+  try {
+    localStorage.setItem(PREFERENCE_KEY, preference);
   } catch {
     /* private window or blocked storage: the choice just is not remembered */
   }
@@ -115,9 +137,7 @@ function ChipDropdown<T extends string>({
                 >
                   <OptIcon size={14} className="mt-0.5 shrink-0 text-muted" />
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className={cn("font-medium", isSelected ? "text-accent-ink" : "text-ink")}>
-                      {opt.label}
-                    </span>
+                    <span className={cn("font-medium", isSelected ? "text-accent-ink" : "text-ink")}>{opt.label}</span>
                     <span className="text-[11px] leading-tight text-faint">{opt.title}</span>
                   </div>
                   {isSelected && <Check size={13} className="ml-2 mt-0.5 shrink-0 text-accent" />}
@@ -148,6 +168,8 @@ export function SearchComposer({
   needsIngestTarget,
   listOnly,
   onListOnlyChange,
+  preference,
+  onPreferenceChange,
   mention,
 }: {
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -166,6 +188,9 @@ export function SearchComposer({
   /** List the evidence without generating an answer. */
   listOnly: boolean;
   onListOnlyChange: (listOnly: boolean) => void;
+  /** Which papers an online search favors among those on topic. */
+  preference: LiteraturePreference;
+  onPreferenceChange: (preference: LiteraturePreference) => void;
   /** @ mentions of the question box; the page sends the cited papers with the search. */
   mention: PaperMentionsState;
 }) {
@@ -200,9 +225,30 @@ export function SearchComposer({
     ],
     [t],
   );
+  const preferenceOptions = useMemo(
+    () => [
+      {
+        value: "balanced" as const,
+        label: t("search.preferBalanced"),
+        icon: Scale,
+        title: t("search.preferBalancedDesc"),
+      },
+      {
+        value: "classic" as const,
+        label: t("search.preferClassic"),
+        icon: Landmark,
+        title: t("search.preferClassicDesc"),
+      },
+      { value: "recent" as const, label: t("search.preferRecent"), icon: Clock, title: t("search.preferRecentDesc") },
+    ],
+    [t],
+  );
 
   return (
-    <div ref={boxRef} className="mx-auto w-full max-w-3xl rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft">
+    <div
+      ref={boxRef}
+      className="mx-auto w-full max-w-3xl rounded-2xl border border-line-strong/60 bg-surface shadow-card transition-all duration-200 focus-within:border-accent/60 focus-within:ring-4 focus-within:ring-accent-soft"
+    >
       <MentionChips cited={mention.cited} onRemove={mention.remove} className="px-4 pt-3" />
       <div className="flex items-start gap-2.5 px-4 pt-3.5">
         <Search size={18} className="mt-0.5 shrink-0 text-faint" />
@@ -227,11 +273,29 @@ export function SearchComposer({
       </div>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line/60 px-3.5 py-2.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          {/* Where to look, which papers to favor, what to return: one chip each (11-10 redesign). */}
+          <SourceMenu
+            modeOptions={modeOptions}
+            searchMode={searchMode}
+            onSearchModeChange={onSearchModeChange}
+            libraries={libraries}
+            scopeLibraryId={scopeLibraryId}
+            onScopeChange={onScopeChange}
+            ingestLibraryId={ingestLibraryId}
+            onIngestChange={(id) => {
+              onIngestChange(id);
+              writePreferredLibraryId(id);
+            }}
+            needsIngestTarget={needsIngestTarget && libraries.length > 0}
+          />
           <ChipDropdown
-            value={searchMode}
-            options={modeOptions}
-            onChange={onSearchModeChange}
-            ariaLabel={t("search.mode")}
+            value={preference}
+            options={preferenceOptions}
+            onChange={(value) => {
+              onPreferenceChange(value);
+              writeLiteraturePreference(value);
+            }}
+            ariaLabel={t("search.preference")}
           />
           <ChipDropdown
             value={listOnly ? "list" : "answer"}
@@ -242,29 +306,6 @@ export function SearchComposer({
             }}
             ariaLabel={t("search.outputMode")}
           />
-          <LibraryPicker
-            libraries={libraries}
-            value={scopeLibraryId}
-            onChange={onScopeChange}
-            allowAll
-            ariaLabel={t("search.scope")}
-            icon={Library}
-          />
-          {needsIngestTarget && libraries.length > 0 && (
-            <LibraryPicker
-              libraries={libraries}
-              value={ingestLibraryId}
-              onChange={(id) => {
-                if (id != null) {
-                  onIngestChange(id);
-                  writePreferredLibraryId(id);
-                }
-              }}
-              ariaLabel={t("search.ingestTo")}
-              prefix={t("search.ingestToPrefix", "入库至: ")}
-              icon={FolderInput}
-            />
-          )}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <span className="hidden items-center gap-1 text-[11px] text-faint 2xl:flex">

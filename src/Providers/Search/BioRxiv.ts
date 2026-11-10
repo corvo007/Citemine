@@ -20,7 +20,7 @@ export const adapter: SearchAdapter<"biorxiv"> = {
   async search(_config, _plan, plain, limit, signal) {
     return (await searchBioRxiv(plain, limit, signal)).map(normalizeEuropePmcEntry);
   },
-  async searchPlan(_config, plan, limit, signal) {
+  async searchPlan(_config, plan, limit, _options, signal) {
     const results = await cascadeSearch(
       buildEuropePmcQueries(plan),
       (query) => searchBioRxiv(query, limit, signal),

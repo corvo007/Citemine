@@ -23,7 +23,7 @@ import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
 import { BoundedQueue } from "@/Lib/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
-import type { QueryPlan, QueryFilters } from "@/Types/Query";
+import type { LiteraturePreference, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
@@ -37,12 +37,14 @@ import { getRerankerProvider } from "@/Services/ProviderInstances";
 import pMap from "p-map";
 import {
   ONLINE_RELEVANCE_FLOOR,
+  coCitationLimit,
   combinedRankScore,
   compareEnrichPriority,
   dedupeQueries,
   fuseRankPaths,
   maxRelevancePerDocument,
   paperQualityScore,
+  recentSinceYear,
   rerankQueriesFor,
   summarizeScores,
 } from "@/Lib/OnlineRankScoring";
@@ -102,6 +104,8 @@ export interface SearchOptions {
    * search) pass them all here.
    */
   rerankQueries?: string[];
+  /** Which papers the search favors among those on topic; balanced when absent. */
+  preference?: LiteraturePreference;
 }
 
 export type ProviderSearchOutcome = { results: number } | { error: string };
@@ -114,6 +118,7 @@ export type ProviderSearchOutcome = { results: number } | { error: string };
  */
 export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Promise<NormalizedPaper[]> {
   const { progress, signal, maxResults, filters, sources, tracer, funnel, onDegradation, onProviderResult } = opts;
+  const preference = opts.preference ?? "balanced";
   const rerankQueries = opts.rerankQueries ?? rerankQueriesFor(plan);
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
@@ -208,6 +213,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       onProviderResult?.(providerName, { error: message });
     },
     signal,
+    // Recent-first: the most-cited route reads the last three years only.
+    preference === "recent" ? { sinceYear: recentSinceYear(new Date().getFullYear()) } : {},
   );
 
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
@@ -312,7 +319,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const enrichSignal = signal != null ? AbortSignal.any([signal, enrichDeadline]) : enrichDeadline;
   // The second ranking path, looked up while the candidates are enriched; it never rejects, so a stop
   // during enrichment leaves no unhandled rejection behind.
-  const coCitation = findCoCitationPath([...dedupedPapers], enrichSignal).then(
+  const coCitation = findCoCitationPath([...dedupedPapers], coCitationLimit(preference), enrichSignal).then(
     (path): CoCitationPath | { error: unknown } => path,
     (error: unknown) => ({ error }),
   );
@@ -446,7 +453,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
             emitRankEvent(tracer, entries, topCandidates);
           }
         },
-        coCitationRank,
+        { coCitationRank, preference },
       );
     } else {
       ranked = filteredPapers;
@@ -528,8 +535,13 @@ export async function rankPapers(
   signal?: AbortSignal,
   progress?: ProgressReporter,
   onScored?: (entries: readonly RankedScoreEntry[]) => void,
-  coCitationRank: ReadonlyMap<NormalizedPaper, number> = new Map(),
+  options: {
+    /** Works on the co-citation path and their rank on it. */
+    coCitationRank?: ReadonlyMap<NormalizedPaper, number>;
+    preference?: LiteraturePreference;
+  } = {},
 ): Promise<NormalizedPaper[]> {
+  const coCitationRank = options.coCitationRank ?? new Map<NormalizedPaper, number>();
   const rerankQueries = dedupeQueries(queries);
   if (rerankQueries.length === 0) throw new InternalError("rankPapers needs at least one non-empty query");
   const currentYear = new Date().getFullYear();
@@ -570,7 +582,7 @@ export async function rankPapers(
   }
 
   const scored = papers.map((p, i) => {
-    const qScore = paperQualityScore(p, currentYear);
+    const qScore = paperQualityScore(p, currentYear, options.preference);
     const relevance = relevanceScores?.[i] ?? null;
     if (relevance != null) {
       return { paper: p, score: combinedRankScore(relevance, qScore), relevance, qScore };

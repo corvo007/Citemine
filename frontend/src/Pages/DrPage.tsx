@@ -97,10 +97,7 @@ export function DrPage() {
   // Refused before it started: settings it needs are missing. Keep the composer editable so the user
   // does not lose their typed question when fixing settings.
   const isPreflightRefused =
-    routeQueryId == null &&
-    timeline.length === 0 &&
-    connectionError != null &&
-    refusalSection != null;
+    routeQueryId == null && timeline.length === 0 && connectionError != null && refusalSection != null;
   // A run's page shows the run's read-only header; only the blank page has a composer. The route id
   // covers a replay whose events have not arrived yet.
   const hasRun = !isPreflightRefused && (routeQueryId != null || timeline.length > 0 || done);
@@ -237,17 +234,7 @@ export function DrPage() {
       cancelled = true;
       if (ownsStream(controller)) stop();
     };
-  }, [
-    follow,
-    handleReplay,
-    handleStreamEvent,
-    openStream,
-    ownsStream,
-    reset,
-    resetView,
-    routeQueryId,
-    stop,
-  ]);
+  }, [follow, handleReplay, handleStreamEvent, openStream, ownsStream, reset, resetView, routeQueryId, stop]);
 
   useEffect(() => stop, [stop]);
 
@@ -273,6 +260,8 @@ export function DrPage() {
       question: trimmed,
       searchMode: "deep_research",
       listOnly: false,
+      // Deep Research collects its own papers; the quick-search preference does not apply.
+      preference: "balanced",
       mentions: mention.mentions,
       fresh: false,
     };
@@ -364,7 +353,9 @@ export function DrPage() {
   return (
     <div className="flex h-full min-w-0 flex-col bg-surface">
       {/* A new question's box sits in the page, as quick search's does; a run's header is a bar. */}
-      <div className={cn("px-4 sm:px-6", hasRun ? "flex min-h-12 items-center border-b border-line py-2" : "pt-5 sm:pt-6")}>
+      <div
+        className={cn("px-4 sm:px-6", hasRun ? "flex min-h-12 items-center border-b border-line py-2" : "pt-5 sm:pt-6")}
+      >
         <div className={cn("mx-auto w-full", hasRun ? "max-w-4xl" : "max-w-3xl")}>
           {!hasRun ? (
             <>
@@ -402,7 +393,12 @@ export function DrPage() {
                     <span className="hidden items-center gap-1 text-[11px] text-faint 2xl:flex">
                       <Kbd>⏎</Kbd> {t("common.start")}
                     </span>
-                    <Button variant="primary" icon={Play} onClick={startResearch} disabled={question.trim().length === 0}>
+                    <Button
+                      variant="primary"
+                      icon={Play}
+                      onClick={startResearch}
+                      disabled={question.trim().length === 0}
+                    >
                       {t("common.start")}
                     </Button>
                   </div>
@@ -434,7 +430,11 @@ export function DrPage() {
                   <StatTile label={t("dr.statDuration")} value={formatMs(durationMs)} className="min-w-24 py-1.5" />
                   <StatTile label={t("dr.statCost")} value={formatCost(cost)} className="min-w-24 py-1.5" />
                   <StatTile label={t("dr.statAgents")} value={agentRuns} className="min-w-20 py-1.5" />
-                  <StatTile label={t("dr.statTokensIn")} value={tokensIn.toLocaleString()} className="min-w-28 py-1.5" />
+                  <StatTile
+                    label={t("dr.statTokensIn")}
+                    value={tokensIn.toLocaleString()}
+                    className="min-w-28 py-1.5"
+                  />
                 </>
               }
               actions={
@@ -483,14 +483,20 @@ export function DrPage() {
                   <ErrorNotice title={t("settings.runRefusedTitle")} message={connectionError}>
                     <SettingsLink section={refusalSection} />
                   </ErrorNotice>
-                ) : connectionError != null && (
-                  <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
-                    {routeQueryId != null ? (
-                      <Button variant="soft" icon={RefreshCw} onClick={recoverRun}>{t("errors.reconnect")}</Button>
-                    ) : (
-                      <Button variant="soft" icon={RefreshCw} onClick={startResearch}>{t("common.retry")}</Button>
-                    )}
-                  </ErrorNotice>
+                ) : (
+                  connectionError != null && (
+                    <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
+                      {routeQueryId != null ? (
+                        <Button variant="soft" icon={RefreshCw} onClick={recoverRun}>
+                          {t("errors.reconnect")}
+                        </Button>
+                      ) : (
+                        <Button variant="soft" icon={RefreshCw} onClick={startResearch}>
+                          {t("common.retry")}
+                        </Button>
+                      )}
+                    </ErrorNotice>
+                  )
                 )}
                 {actionError != null && (
                   <ErrorNotice title={t("errors.actionFailed")} message={actionError}>

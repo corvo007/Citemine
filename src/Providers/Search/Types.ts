@@ -20,6 +20,7 @@ export interface SearchAdapter<P extends SearchProviderConfig["provider"] = Sear
     config: Extract<SearchProviderConfig, { provider: P }>,
     plan: QueryPlan,
     limit: number,
+    options: SearchPlanOptions,
     signal?: AbortSignal,
   ): Promise<NormalizedPaper[]>;
   /**
@@ -27,6 +28,12 @@ export interface SearchAdapter<P extends SearchProviderConfig["provider"] = Sear
    * limit leaves room for them beside the process's other searches. Otherwise they go one at a time.
    */
   parallelRewrites?: boolean;
+}
+
+/** What a search's preference asks of a provider's plan query. */
+export interface SearchPlanOptions {
+  /** The first publication year the most-cited route reads (recent-first); every year when absent. */
+  sinceYear?: number;
 }
 
 /**

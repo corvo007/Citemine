@@ -117,6 +117,7 @@ queriesRoute.post(
       scopeAll ? "all" : "library",
       listOnly,
       body.mentions,
+      body.preference,
     );
 
     const run = (write: SseWriter, signal: AbortSignal) =>
@@ -146,6 +147,7 @@ queriesRoute.post(
             body.fresh,
             scope,
             body.mentions,
+            body.preference,
           );
         }
       });
@@ -380,6 +382,7 @@ queriesRoute.post(
           false,
           scope,
           query.mentions,
+          query.preference,
         );
       return query.title == null ? runNamed(queryId, query.question, write, signal, run) : run();
     };

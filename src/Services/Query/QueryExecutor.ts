@@ -52,7 +52,13 @@ import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { preflightCheck } from "@/Services/Preflight";
 import { prewarmOcr } from "@/Services/Ingestion/OCR";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
-import type { CandidateEvidence, MetadataFallback, QueryFilters, QueryProgress } from "@/Types/Query";
+import type {
+  CandidateEvidence,
+  LiteraturePreference,
+  MetadataFallback,
+  QueryFilters,
+  QueryProgress,
+} from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import type { LibraryScope, PaperMention } from "@/Types/Library";
 import { queryFiltersSchema } from "@/Types/Query";
@@ -82,6 +88,8 @@ export async function executeQuery(
   scope?: LibraryScope,
   /** Papers the question cites with @: their passages always make the listing. */
   mentions: PaperMention[] = [],
+  /** Which papers an online search favors, and how the answer opens. */
+  preference: LiteraturePreference = "balanced",
 ): Promise<void> {
   const scopeIds = scope ?? (libraryId != null ? [libraryId] : null);
   if (scopeIds == null) throw new BadRequestError("A search names the libraries it reads");
@@ -390,7 +398,7 @@ export async function executeQuery(
           settings.onlineSearch,
           ctx.tracer,
           ctx.funnel,
-          { fresh },
+          { fresh, preference },
         );
         metadataFallbacks = onlineResult.metadataFallbacks;
         ctx.stopTimer("online_search");
@@ -662,6 +670,7 @@ export async function executeQuery(
           searchContext,
           loadExtractionIssues(answerEvidence),
           citedPapers,
+          preference,
         );
         const validCitationIds = new Set(idMap.values());
 

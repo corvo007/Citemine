@@ -9,7 +9,7 @@ describe("quick-search run title", () => {
     const props = {
       question: "Explain the original research question in detail",
       modeLabel: "Local",
-      scopeLabel: "All libraries",
+      scopeLabel: "All libraries", preferenceLabel: null,
       ingestLabel: null,
       elapsed: null,
       running: true,

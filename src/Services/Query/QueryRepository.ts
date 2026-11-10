@@ -2,7 +2,7 @@ import { db } from "@/DB/Client";
 import { queries, queryFilters, contexts, evidenceObjects, media, works, queryGroupMembers } from "@/DB/Schema";
 import { safeParseAuthors } from "@/Services/Query/Evidence";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
-import type { QueryFilters, QueryListParams } from "@/Types/Query";
+import type { LiteraturePreference, QueryFilters, QueryListParams } from "@/Types/Query";
 import { extractionIssueSchema } from "@/Types/Retrieval";
 import {
   evidenceConceptsSchema,
@@ -264,6 +264,7 @@ export function insertQuery(
   libraryScope: "library" | "all",
   listOnly: boolean,
   mentions: PaperMention[],
+  preference: LiteraturePreference,
 ): void {
   db.insert(queries)
     .values({
@@ -273,6 +274,7 @@ export function insertQuery(
       libraryId,
       libraryScope,
       listOnly,
+      preference,
       mentions: JSON.stringify(mentions),
       status: "queued",
     })
@@ -291,6 +293,7 @@ export function getQueryStatus(queryId: string) {
       libraryId: queries.libraryId,
       libraryScope: queries.libraryScope,
       listOnly: queries.listOnly,
+      preference: queries.preference,
       mentions: queries.mentions,
       errorMessage: queries.errorMessage,
     })

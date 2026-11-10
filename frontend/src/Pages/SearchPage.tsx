@@ -20,13 +20,13 @@ import { runRefusalSection } from "@/Lib/RunRefusal";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/Features/Export/Document";
 import { stripLeadingTitle } from "@/Lib/Outline";
 import { useCitedDrawer } from "@/Components/ReferenceInspector";
-import { SAMPLE_QUESTION_KEYS, modeLabelKey, type QuickSearchMode } from "./Search/Components";
+import { PREFERENCE_LABEL_KEYS, SAMPLE_QUESTION_KEYS, modeLabelKey, type QuickSearchMode } from "./Search/Components";
 import { IdleState } from "@/Components/IdleState";
 import { RunEndNotice, RunStatusPanel, formatElapsed } from "./Search/RunStatus";
 import { SearchRunHeader } from "./Search/RunHeader";
 import { buildSearchExport } from "./Search/Export";
 import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
-import { SearchComposer, readListOnlyPreference } from "./Search/Composer";
+import { SearchComposer, readListOnlyPreference, readLiteraturePreference } from "./Search/Composer";
 import { AnswerView } from "./Search/AnswerView";
 import { EvidencePanel, type EvidenceFilter } from "./Search/EvidencePanel";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./FollowUp/Composer";
@@ -44,8 +44,17 @@ export function SearchPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { setDrawer } = useOutletContext<{ setDrawer: DrawerSetter }>();
-  const { queryId, title, statusStep, statusDetail: statusMessage, evidence, answer, done, cancelled, error } =
-    useQueryStore();
+  const {
+    queryId,
+    title,
+    statusStep,
+    statusDetail: statusMessage,
+    evidence,
+    answer,
+    done,
+    cancelled,
+    error,
+  } = useQueryStore();
   const { concepts, aspects, rationaleNotice, reset, applyEvent } = useQueryStore();
   const statusDetail = messageText(statusMessage);
   const { applyReplay, connectionError, connectionRetryable, failConnection } = useQueryStore();
@@ -64,6 +73,7 @@ export function SearchPage() {
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   // A run's own mode once it exists (restored with it); a new search's from the composer.
   const [listOnly, setListOnly] = useState(readListOnlyPreference);
+  const [preference, setPreference] = useState(readLiteraturePreference);
   const needsIngestTarget = searchMode !== "local" && scopeLibraryId == null;
   const ingestTarget = scopeLibraryId ?? ingestLibraryId;
   const [statusLines, setStatusLines] = useState<UiMessage[]>([]);
@@ -199,6 +209,7 @@ export function SearchPage() {
     // A replay restored its own scope and mode; a new draft searches every library again.
     setScopeLibraryId(null);
     setListOnly(readListOnlyPreference());
+    setPreference(readLiteraturePreference());
     startedAtRef.current = null;
     setElapsedMs(null);
   }, [mention.reset, reset, resetView, routeQueryId, stop]);
@@ -229,6 +240,7 @@ export function SearchPage() {
           if (query.searchMode !== "local") setIngestLibraryId(query.libraryId);
         }
         setListOnly(query.listOnly);
+        setPreference(query.preference);
         if (typeof query.duration === "number" && Number.isFinite(query.duration)) setElapsedMs(query.duration * 1000);
       })
       .catch(() => undefined);
@@ -293,6 +305,7 @@ export function SearchPage() {
       question: trimmed,
       searchMode,
       listOnly,
+      preference,
       mentions: mention.mentions,
       fresh: false,
       libraryId: scopeLibraryId,
@@ -307,6 +320,7 @@ export function SearchPage() {
     ingestLibraryId,
     isRunning,
     listOnly,
+    preference,
     mention.mentions,
     needsIngestTarget,
     question,
@@ -335,17 +349,7 @@ export function SearchPage() {
     follow("run", id, (controller) =>
       regenerateQuery(id, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
     );
-  }, [
-    follow,
-    followUps.clear,
-    handleStreamEvent,
-    isRunning,
-    reset,
-    resetView,
-    routeQueryId,
-    runSearch,
-    stop,
-  ]);
+  }, [follow, followUps.clear, handleStreamEvent, isRunning, reset, resetView, routeQueryId, runSearch, stop]);
 
   // A run cancelled before its id arrived is cancelled once it does, even if the page has moved on.
   const cancelSearch = useCallback(() => {
@@ -382,8 +386,13 @@ export function SearchPage() {
   const runName = title ?? titleFromQuestion(question);
   const buildExport = () =>
     buildSearchExport({
-      question, title, modeLabel, scopeLabel, answer: answerBody,
-      followUps: followUps.turns, evidence: sortedEvidence,
+      question,
+      title,
+      modeLabel,
+      scopeLabel,
+      answer: answerBody,
+      followUps: followUps.turns,
+      evidence: sortedEvidence,
       followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
     });
 
@@ -438,7 +447,9 @@ export function SearchPage() {
               collect={() => citedPapers(sortedEvidence.filter((item): item is EvidenceEvent => !isCitedRecord(item)))}
             />
             <ToolbarDivider />
-            <Button size="xs" icon={RefreshCw} compact onClick={regenerateAnswer}>{t("search.rerun")}</Button>
+            <Button size="xs" icon={RefreshCw} compact onClick={regenerateAnswer}>
+              {t("search.rerun")}
+            </Button>
             <Button size="xs" icon={FlaskConical} compact onClick={() => navigate("/dr", { state: { question } })}>
               {t("search.toDeepResearch")}
             </Button>
@@ -468,6 +479,7 @@ export function SearchPage() {
               title={title}
               modeLabel={modeLabel}
               scopeLabel={scopeLabel}
+              preferenceLabel={preference === "balanced" ? null : t(PREFERENCE_LABEL_KEYS[preference])}
               ingestLabel={
                 needsIngestTarget && ingestLibraryId != null
                   ? libraryLabel(libraries, ingestLibraryId, ingestLibraryId)
@@ -504,6 +516,8 @@ export function SearchPage() {
                 needsIngestTarget={needsIngestTarget}
                 listOnly={listOnly}
                 onListOnlyChange={setListOnly}
+                preference={preference}
+                onPreferenceChange={setPreference}
                 mention={mention}
               />
               {isPreflightRefused && (

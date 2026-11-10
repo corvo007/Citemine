@@ -161,6 +161,10 @@ export const queries = sqliteTable(
       .default("library"),
     /** A quick search that returned its evidence without generating an answer. */
     listOnly: integer("list_only", { mode: "boolean" }).notNull().default(false),
+    /** Which papers an online search favored among those on topic (a rerun keeps it). */
+    preference: text("literature_preference", { enum: ["balanced", "classic", "recent"] })
+      .notNull()
+      .default("balanced"),
     /** JSON PaperMention[]: papers the question cites with @ (a rerun cites them again). */
     mentions: text("mentions").notNull().default("[]"),
     /** List-only: JSON EvidenceConcepts, the planner's retrieval concepts the passages are checked against. */
