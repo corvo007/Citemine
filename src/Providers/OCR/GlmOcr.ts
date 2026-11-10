@@ -1,6 +1,7 @@
 import type { ContentRegion } from "@/Types/Retrieval";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
+import { isNonEvidenceLayoutLabel } from "./LayoutLabels";
 import { querySelectorAllAttr } from "@/Lib/HtmlParser";
 import { postProcessOnlineRegions } from "./PostProcessor";
 import { withRetry } from "@/Lib/Retry";
@@ -49,7 +50,7 @@ const glmOcrResponseSchema = z
 /**
  * Parse a PDF via Zhipu GLM-OCR cloud API.
  * Returns ContentRegions with:
- *   - text: body paragraphs, titles, abstracts, footnotes, reference lists
+ *   - text: body paragraphs, titles, abstracts, footnotes (text labelled as never evidence dropped, LayoutLabels)
  *   - table: HTML with rowspan/colspan
  *   - image/chart: downloaded crop image + caption attached
  *   - formula mapped to text with LaTeX content
@@ -97,12 +98,15 @@ export async function parsePdfWithGlmOcr(
 
   let regions = markdownToRegions(result.markdown, imageMap);
 
-  // Annotate with metadata: pageNum
+  // Annotate with metadata: pageNum + dropping text labelled as never evidence
   const anchors: Array<{ page: number; text: string }> = [];
+  const nonEvidenceTexts = new Set<string>();
   for (const page of result.pages) {
     let firstText: string | null = null;
     for (const el of page.elements) {
       const nativeLabel = el.native_label ?? "";
+      // Still a page anchor: pages are placed before labelled text is dropped.
+      if (isNonEvidenceLayoutLabel(nativeLabel, page.pageNum)) nonEvidenceTexts.add(el.content);
       if (
         firstText === null &&
         nativeLabel !== "header_image" &&
@@ -115,7 +119,7 @@ export async function parsePdfWithGlmOcr(
     if (firstText !== null) anchors.push({ page: page.pageNum, text: firstText });
   }
 
-  annotateWithMetadata(regions, result.markdown, anchors, result.pages.length);
+  regions = annotateWithMetadata(regions, result.markdown, anchors, nonEvidenceTexts, result.pages.length);
 
   regions = postProcessOnlineRegions(regions, Math.max(1, result.pages.length));
   log.debug(

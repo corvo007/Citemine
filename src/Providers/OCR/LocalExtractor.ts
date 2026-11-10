@@ -10,7 +10,8 @@
  *   1. MuPDF structured text → text blocks with reading order (~5ms)
  *   2. Render PDF page → PNG → raw RGB
  *   3. PPV3 layout detection → 25-class regions (~75ms DML)
- *   4. Exclude MuPDF blocks overlapping with table/figure/header/footer
+ *   4. Exclude MuPDF blocks overlapping with table/figure/header/footer, and with text the layout model labels as
+ *      never evidence (reference lists, margin text, first-page footnotes; LayoutLabels)
  *   5. Assign PPV3 labels to surviving MuPDF blocks
  *   6. Table regions → TATR (NCNN) → row/col grid → Markdown (~50ms Vulkan)
  *   7. Caption association + image extraction
@@ -54,6 +55,7 @@ import { join, resolve, basename } from "node:path";
 import { resolveDataDir, resolveResource } from "@/Lib/Paths";
 import { mkdirSync, readFileSync } from "node:fs";
 import { log } from "@/Lib/Logger";
+import { isNonEvidenceLayoutLabel } from "./LayoutLabels";
 
 // ── PPV3 Label Classification ─────────────────────────────────
 
@@ -82,12 +84,7 @@ const PPV3_TO_LAYOUT_LABEL: Record<string, string> = {
   content: "Text",
   footnote: "Footnote",
   vision_footnote: "Footnote",
-  reference: "Reference",
-  // Reference entries and margin text keep their own labels: body paragraphs are packed into section
-  // chunks (ObjectProjection) and must not absorb them. Until 11-10 both were Text.
-  reference_content: "Reference",
   algorithm: "Text",
-  aside_text: "Aside",
   vertical_text: "Text",
   inline_formula: "Text",
   figure_title: "Caption",
@@ -610,8 +607,11 @@ export async function extractWithLocalDocling(
     const captionDets: NativeDetection[] = [];
     const textDets: NativeDetection[] = [];
 
+    // Page furniture and text the layout model labels as never evidence (LayoutLabels) go before any text is read.
+    const excluded = (det: NativeDetection) =>
+      EXCLUDE_LABELS.has(det.label) || isNonEvidenceLayoutLabel(det.label, pageNum);
     for (const det of detections) {
-      if (EXCLUDE_LABELS.has(det.label)) {
+      if (excluded(det)) {
         excludeDets.push(det);
       } else if (det.label === TABLE_LABEL && det.score > 0.5) {
         tableDets.push(det);
@@ -1039,9 +1039,7 @@ export async function extractWithLocalDocling(
       }
     }
     const readingAreas = detections.flatMap((det) =>
-      EXCLUDE_LABELS.has(det.label) || det.readOrder == null
-        ? []
-        : [{ box: detBoxToPdfBbox(det.box), order: det.readOrder }],
+      excluded(det) || det.readOrder == null ? [] : [{ box: detBoxToPdfBbox(det.box), order: det.readOrder }],
     );
     allRegions.splice(pageRegionStart, Infinity, ...orderByLayout(allRegions.slice(pageRegionStart), readingAreas));
     for (const region of allRegions.slice(pageRegionStart)) {

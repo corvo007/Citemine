@@ -1,7 +1,6 @@
 /**
  * Shared utilities for annotating markdownToRegions output with OCR metadata.
- * Used by PaddleOCR, GLM-OCR, and MinerU to assign pageNum. Reference lists stay: whether text is evidence is
- * the evidence classifier's call at ingestion and retrieval, the same as for local PDF extraction.
+ * Used by PaddleOCR, GLM-OCR, and MinerU to assign pageNum and drop the text they label as never evidence.
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
@@ -72,14 +71,39 @@ function assignPageNumbers(
   }
 }
 
-/** Assigns page numbers in place. All three online OCR providers call this after markdownToRegions. */
+/**
+ * Drop the paragraphs the provider labelled as never evidence (reference entries, margin text, first-page
+ * footnotes; LayoutLabels): its own label is surer than a guess from the text (user, 11-10). Matched per paragraph
+ * by the first 50 characters, with Markdown escapes dropped as in the regions, so a reference list after a
+ * conclusion with no heading of its own goes and the conclusion stays.
+ */
+function dropLabelledText(regions: ContentRegion[], nonEvidenceTexts: Set<string>): ContentRegion[] {
+  if (nonEvidenceTexts.size === 0) return regions;
+  const labelled = new Set([...nonEvidenceTexts].map((text) => prefix(dropMarkdownEscapes(text))));
+  return regions.flatMap((r) => {
+    if (r.type !== "text") return [r];
+    const paragraphs = r.content.split(/\n{2,}/);
+    const kept = paragraphs.filter((p) => !labelled.has(prefix(p)));
+    if (kept.length === paragraphs.length) return [r];
+    const content = kept.join("\n\n").trim();
+    return content.length === 0 ? [] : [{ ...r, content }];
+  });
+}
+
+/**
+ * Combined annotation: assign page numbers + drop text labelled as never evidence.
+ * All three online OCR providers call this after markdownToRegions.
+ */
 export function annotateWithMetadata(
   regions: ContentRegion[],
   markdown: string,
   anchors: Array<{ page: number; text: string }>,
+  nonEvidenceTexts: Set<string>,
   pageCount?: number,
-): void {
+): ContentRegion[] {
   // Regions hold the Markdown's text without its escapes; pages and regions are found in that text.
   const text = dropMarkdownEscapes(markdown);
-  assignPageNumbers(regions, text, buildPageBoundaries(text, anchors), pageCount);
+  const boundaries = buildPageBoundaries(text, anchors);
+  assignPageNumbers(regions, text, boundaries, pageCount);
+  return dropLabelledText(regions, nonEvidenceTexts);
 }

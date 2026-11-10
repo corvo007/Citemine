@@ -2,6 +2,7 @@ import type { ContentRegion } from "@/Types/Retrieval";
 import type { PagePrunedResult } from "@/Types/PaddleOCR";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
+import { isNonEvidenceLayoutLabel } from "./LayoutLabels";
 import { postProcessOnlineRegions } from "./PostProcessor";
 import { restructureResponseSchema } from "@/Types/PaddleOCR";
 import { withRetry } from "@/Lib/Retry";
@@ -61,11 +62,14 @@ export async function parsePdfWithPaddleOcr(
 
   let regions = markdownToRegions(fullMarkdown, imageMap);
 
-  // Annotate with metadata: pageNum
+  // Annotate with metadata: pageNum + dropping text labelled as never evidence
   const anchors: Array<{ page: number; text: string }> = [];
+  const nonEvidenceTexts = new Set<string>();
   for (const [pageNum, page] of pages.entries()) {
     let firstText: string | null = null;
     for (const block of page.prunedResult.parsing_res_list) {
+      // Still a page anchor: pages are placed before labelled text is dropped.
+      if (isNonEvidenceLayoutLabel(block.block_label, pageNum)) nonEvidenceTexts.add(block.block_content);
       if (
         firstText === null &&
         block.block_label !== "header" &&
@@ -80,7 +84,7 @@ export async function parsePdfWithPaddleOcr(
     if (firstText !== null) anchors.push({ page: pageNum, text: firstText });
   }
 
-  annotateWithMetadata(regions, fullMarkdown, anchors, pages.length);
+  regions = annotateWithMetadata(regions, fullMarkdown, anchors, nonEvidenceTexts, pages.length);
 
   regions = postProcessOnlineRegions(regions, pages.length);
   log.debug({ module: "PaddleOCR" }, `${regions.length} regions from ${pages.length} pages`);

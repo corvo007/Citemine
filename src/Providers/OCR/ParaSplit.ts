@@ -277,7 +277,7 @@ function spatiallyAdjacent(below: ParaBlock, above: ParaBlock): boolean {
 }
 
 function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
-  // A paragraph has one layout label: body text never absorbs a reference entry or margin text.
+  // A paragraph has one layout label: body text never absorbs a footnote or caption.
   if (block1.layoutLabel !== block2.layoutLabel || !spatiallyAdjacent(block1, block2)) return false;
 
   // Hard limit: don't merge if the receiver is already large enough
@@ -357,7 +357,7 @@ const BODY_LABELS = new Set(["Text", "text"]);
 
 /** Placed by the typesetter, not where the sentence breaks: a paragraph runs on past them. */
 function isFloat(b: ParaBlock): boolean {
-  return b.type !== "text" || b.layoutLabel === "Caption" || b.layoutLabel === "Footnote" || b.layoutLabel === "Aside";
+  return b.type !== "text" || b.layoutLabel === "Caption" || b.layoutLabel === "Footnote";
 }
 
 /**
