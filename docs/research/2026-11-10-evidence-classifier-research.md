@@ -393,5 +393,11 @@ Claude 的回答：
   - 连字符断词要参考全文词频，参考文献删掉后少数词的断法变了（共新增 381 个词，是一删一增，不是丢失）。
 - **GLM-OCR**（3 篇，用缓存的响应重放）：参考文献按标签删掉；剩一段跨页接续的残句（开头是半条条目，对不上标签前缀），分类器没给它建视图。页码不变。
 - **没测成的**：
-  - MinerU：设置里的 token 已过期（JWT 过期时间是 07-23）。用户给的 Access Key / Secret Key 当 Bearer token 用，返回 A0202（token 错误）。文档里精准解析 API 只认 API 管理页创建的 token。
+  - MinerU：设置里的 token 已过期（JWT 过期时间是 07-23）。用户给的 Access Key / Secret Key 当 Bearer token 用，返回 A0202（token 错误）。文档里精准解析 API 只认 API 管理页创建的 token。（用户随后给了新 token，结果见下一条。）
+- **MinerU（新 token，3 篇 vlm）**：
+  - 标签：`page_footnote`（第 1 页的许可、版权、基金、利益冲突、通讯作者）、`page_header` / `page_footer` / `page_number` 都不进 `full.md`；进 Markdown 的只有 `list/reference_list`。不需要再补别的标签。
+  - 用脚本复刻 provider 的步骤：参考文献按标签删掉，结论句保留，声明和关键词行切出去、不建视图，作者和单位块不建视图。漏进检索的只有一句 "Ethics approval was acquired…"（0.820，略低于阈值 0.828）。
+  - 用真正的 provider 从头跑，发现两个原有 bug（`2eaba367`）：
+    - `content_list_v2.json` 顶层是数组，06-03（`6113081c`）起却按对象校验，每次都失败、只打 warn，所以线上 MinerU 一直没定页码、也没删参考文献。改成数组后，文本从 32,126 字符降到 20,623，与复刻结果一致，剩下的参考文献为 0。
+    - 上传到签名地址那一步没有重试，一次连接中断（`RemoteProtocolError`）就让整篇解析失败。改为最多重试 3 次，并传入取消信号；复测时第一次上传 60 秒超时，重试后成功。
   - PaddleOCR：设置里没配。用户给的 AI Studio jobs 接口（`paddleocr.aistudio-app.com/api/v2/ocr/jobs`）从这台机器连不上，TCP 到 443 端口超时，沙箱内外一样。另外，现有的 `PaddleOCR.ts` 调的是自建服务的 `/restructure-pages`，不是 jobs 接口；要用 AI Studio 托管服务，得另写适配。
