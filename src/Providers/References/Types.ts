@@ -28,6 +28,8 @@ export interface ReferenceAdapter {
   /**
    * Many papers' reference lists, as this source's own work IDs, keyed by the identifier the source
    * looked each paper up by. Papers without that identifier, or unknown to the source, are absent.
+   * A source that pays a request per paper (the S2 website) reads only the first ones: callers pass
+   * the papers best first.
    */
   referenceIds(
     papers: ReferenceLookupIds[],

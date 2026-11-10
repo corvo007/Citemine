@@ -1,5 +1,5 @@
 import { rankByCoCitation, type CoCitationPlan } from "@/Lib/OnlineRankScoring";
-import { normalizedTitleKey } from "@/Lib/WorkIdentity";
+import { isSameWork, normalizedTitleKey } from "@/Lib/WorkIdentity";
 import { annotateProvenance } from "@/Services/Online/SearchDispatch";
 import { referenceSources, type ReferenceSource } from "@/Services/Online/ReferenceSources";
 import type { ReferenceLookupIds } from "@/Providers/References/Types";
@@ -73,14 +73,20 @@ async function pathFrom(
     source.config,
     signal,
   );
-  const byKey = new Map<string, NormalizedPaper>();
-  for (const p of candidates)
-    for (const key of [p.doi?.toLowerCase(), normalizedTitleKey(p.title)]) if (key != null) byKey.set(key, p);
+  const byDoi = new Map<string, NormalizedPaper>();
+  const byTitle = new Map<string, NormalizedPaper[]>();
+  for (const p of candidates) {
+    if (p.doi != null) byDoi.set(p.doi.toLowerCase(), p);
+    const key = normalizedTitleKey(p.title);
+    if (key != null) byTitle.set(key, [...(byTitle.get(key) ?? []), p]);
+  }
   const ranked: NormalizedPaper[] = [];
   const added: NormalizedPaper[] = [];
   for (const work of works) {
     if (ranked.length === plan.limit) break;
-    const candidate = byKey.get(work.doi?.toLowerCase() ?? "") ?? byKey.get(normalizedTitleKey(work.title) ?? "");
+    const candidate =
+      byDoi.get(work.doi?.toLowerCase() ?? "") ??
+      byTitle.get(normalizedTitleKey(work.title) ?? "")?.find((p) => isSameWork(p, work));
     // Widely cited is not sound: critiques and later trials keep citing a retracted study.
     if (work.isRetracted || candidate?.isRetracted === true) continue;
     // A work of unknown year is not taken for a recent one.

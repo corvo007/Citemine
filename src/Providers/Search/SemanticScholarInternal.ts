@@ -1,3 +1,4 @@
+import pMap from "p-map";
 import { Impit, type ImpitResponse } from "impit";
 import { CookieJar } from "tough-cookie";
 import { z } from "zod";
@@ -94,6 +95,34 @@ export async function searchS2InternalMostCited(
   const years = sinceYear != null ? { min: sinceYear, max: new Date().getFullYear() } : null;
   return withS2WebSession(searchPageUrl(queries[0] ?? "", "total-citations"), options, (session) =>
     Promise.all(queries.map((query) => requestInternalSearch(session, query, limit, "total-citations", years))),
+  );
+}
+
+/**
+ * Several title searches on one session, a few at a time; each title's outcome is kept apart, so one
+ * that fails costs only its own result. A session per title opened ten WAF sessions within seconds
+ * whenever OpenAlex was out and citation counts fell to the site (11-10 review).
+ */
+export async function searchS2InternalTitles(
+  titles: string[],
+  limit: number,
+  options: InternalSearchOptions,
+  concurrency: number,
+): Promise<PromiseSettledResult<S2Paper[]>[]> {
+  if (titles.length === 0) return [];
+  return withS2WebSession(searchPageUrl(titles[0] ?? "", "relevance"), options, (session) =>
+    pMap(
+      titles,
+      (title) =>
+        requestInternalSearch(session, title, limit, "relevance", null).then(
+          (value): PromiseSettledResult<S2Paper[]> => ({ status: "fulfilled", value }),
+          (reason: unknown): PromiseSettledResult<S2Paper[]> => {
+            options.signal?.throwIfAborted();
+            return { status: "rejected", reason };
+          },
+        ),
+      { concurrency, signal: options.signal },
+    ),
   );
 }
 

@@ -1,14 +1,16 @@
 import pMap from "p-map";
 import { getOpenAlexWorkByDoi } from "@/Providers/Search/OpenAlex";
-import { batchLookupS2, type S2Paper } from "@/Providers/Search/SemanticScholar";
-import { searchS2Internal } from "@/Providers/Search/SemanticScholarInternal";
-import { normalizedTitleKey } from "@/Lib/WorkIdentity";
+import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
+import { searchS2InternalTitles } from "@/Providers/Search/SemanticScholarInternal";
+import { fillFromLookup, fillFromS2Batch } from "@/Services/Online/SearchDispatch";
+import { compareEnrichPriority } from "@/Lib/OnlineRankScoring";
+import { isSameWork } from "@/Lib/WorkIdentity";
 import type { SearchProviderConfig } from "@/Types/Settings";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
 const OPENALEX_CONCURRENCY = 8;
-/** S2 web search starts a session per query: only a few titles, two at a time. */
+/** S2 web search is a scraped site: a few titles, the most promising candidates, on one session. */
 const S2_WEB_LOOKUPS = 10;
 const S2_WEB_CONCURRENCY = 2;
 
@@ -16,15 +18,17 @@ type Uncounted = NormalizedPaper & { doi: string };
 type ProviderConfig<P extends SearchProviderConfig["provider"]> = Extract<SearchProviderConfig, { provider: P }>;
 
 /**
- * Citation counts the sources left blank, for every candidate: arXiv gives none, and the S2 batch in
- * enrichPapers runs only with its API on. Without them a preprint cited 6,000 times ranked as a new one,
- * and never made the enrichment cap, which sorts on citations (11-09 ten-discipline check).
+ * Candidates the sources left without a citation count, looked up by DOI: the count, and every other
+ * field the lookup's record has and the candidate lacks (its journal, for one, which journal quality
+ * needs). arXiv gives no counts, and the S2 batch in enrichPapers runs only with its API on. Without
+ * them a preprint cited 6,000 times ranked as a new one, and never made the enrichment cap, which
+ * sorts on citations (11-09 ten-discipline check).
  *
  * OpenAlex first; what it could not resolve (its anonymous search is rate-limited under load, or the DOI
  * is unknown) goes to Semantic Scholar: its API in one batch when that is on, else its web search, a
  * few titles only. Each enabled source is used as the settings allow.
  */
-export async function fillMissingCitationCounts(
+export async function fillUncountedCandidates(
   papers: NormalizedPaper[],
   providers: SearchProviderConfig[],
   signal?: AbortSignal,
@@ -39,7 +43,9 @@ export async function fillMissingCitationCounts(
   const s2Api = enabled("semantic_scholar");
   if (s2Api != null && missing().length > 0) await fillFromS2Api(missing(), s2Api.apiKey, signal);
   const s2Web = enabled("semantic_scholar_internal");
-  if (s2Web != null && missing().length > 0) await fillFromS2Web(missing().slice(0, S2_WEB_LOOKUPS), s2Web, signal);
+  // The few web lookups go to the candidates the enrichment would take first, not the first to arrive.
+  if (s2Web != null && missing().length > 0)
+    await fillFromS2Web(missing().sort(compareEnrichPriority).slice(0, S2_WEB_LOOKUPS), s2Web, signal);
 }
 
 /**
@@ -52,8 +58,7 @@ async function fillFromOpenAlex(papers: Uncounted[], apiKey: string | undefined,
     papers,
     async (paper) => {
       try {
-        const work = await getOpenAlexWorkByDoi(paper.doi, signal, apiKey);
-        if (work.citationCount != null) paper.citationCount = work.citationCount;
+        fillFromLookup(paper, await getOpenAlexWorkByDoi(paper.doi, signal, apiKey));
       } catch (err) {
         if (signal?.aborted === true) throw err;
         failures.push(err instanceof Error ? err.message : String(err));
@@ -64,23 +69,9 @@ async function fillFromOpenAlex(papers: Uncounted[], apiKey: string | undefined,
   report("OpenAlex", papers, failures);
 }
 
-/** One batch request; an arXiv paper goes by its arXiv id, which S2 keeps apart from a published DOI. */
 async function fillFromS2Api(papers: Uncounted[], apiKey: string | undefined, signal?: AbortSignal): Promise<void> {
   try {
-    const found = await batchLookupS2(
-      papers.map((p) => (p.arxivId != null ? `ARXIV:${p.arxivId}` : `DOI:${p.doi}`)),
-      undefined, // the default fields: the reply schema needs the title
-      apiKey,
-      signal,
-    );
-    const byDoi = new Map(
-      found.flatMap((s) => (s.externalIds?.DOI != null ? [[s.externalIds.DOI.toLowerCase(), s]] : [])),
-    );
-    const byArxiv = new Map(found.flatMap((s) => (s.externalIds?.ArXiv != null ? [[s.externalIds.ArXiv, s]] : [])));
-    for (const paper of papers) {
-      const s2 = (paper.arxivId != null ? byArxiv.get(paper.arxivId) : undefined) ?? byDoi.get(paper.doi.toLowerCase());
-      if (s2?.citationCount != null) paper.citationCount = s2.citationCount;
-    }
+    await fillFromS2Batch(papers, apiKey, signal);
     report("S2 API", papers, []);
   } catch (err) {
     if (signal?.aborted === true) throw err;
@@ -88,7 +79,7 @@ async function fillFromS2Api(papers: Uncounted[], apiKey: string | undefined, si
   }
 }
 
-/** Search each title and take the result with the same DOI or the same title. */
+/** Search each title on one web session and take the result that is the same work. */
 async function fillFromS2Web(
   papers: Uncounted[],
   config: ProviderConfig<"semantic_scholar_internal">,
@@ -96,27 +87,28 @@ async function fillFromS2Web(
 ): Promise<void> {
   const failures: string[] = [];
   const proxyUrl = config.proxyUrl.length > 0 ? config.proxyUrl : undefined;
-  await pMap(
-    papers,
-    async (paper) => {
-      try {
-        const results = await searchS2Internal(paper.title, 3, { timeoutMs: config.timeoutMs, proxyUrl, signal });
-        const match = results.find((s) => sameWork(s, paper));
-        if (match?.citationCount != null) paper.citationCount = match.citationCount;
-      } catch (err) {
-        if (signal?.aborted === true) throw err;
-        failures.push(err instanceof Error ? err.message : String(err));
+  try {
+    const outcomes = await searchS2InternalTitles(
+      papers.map((paper) => paper.title),
+      3,
+      { timeoutMs: config.timeoutMs, proxyUrl, signal },
+      S2_WEB_CONCURRENCY,
+    );
+    for (const [i, outcome] of outcomes.entries()) {
+      const paper = papers[i];
+      if (paper == null) continue;
+      if (outcome.status === "rejected") {
+        failures.push(outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason));
+        continue;
       }
-    },
-    { concurrency: S2_WEB_CONCURRENCY, signal },
-  );
+      const match = outcome.value.map(normalizeS2Paper).find((record) => isSameWork(record, paper));
+      if (match != null) fillFromLookup(paper, match);
+    }
+  } catch (err) {
+    if (signal?.aborted === true) throw err;
+    failures.push(err instanceof Error ? err.message : String(err));
+  }
   report("S2 web", papers, failures);
-}
-
-function sameWork(s2: S2Paper, paper: Uncounted): boolean {
-  if (s2.externalIds?.DOI != null && s2.externalIds.DOI.toLowerCase() === paper.doi.toLowerCase()) return true;
-  const key = normalizedTitleKey(paper.title);
-  return key != null && key === normalizedTitleKey(s2.title);
 }
 
 function report(source: string, papers: Uncounted[], failures: string[]): void {

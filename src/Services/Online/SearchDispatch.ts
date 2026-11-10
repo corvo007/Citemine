@@ -105,29 +105,17 @@ export async function enrichPapers(
   providers: SearchProviderConfig[],
   signal?: AbortSignal,
 ): Promise<void> {
-  // S2 batch enrichment (abstract / s2Id / pdfUrl / citationCount)
+  // S2 batch enrichment: abstract, journal, s2Id, open-access PDF, citation count
   const active = providers.filter((p) => p.enabled);
   const s2Config = active.find((c) => c.provider === "semantic_scholar");
   const needEnrich = papers.filter((p) => (p.abstract == null || p.journal == null) && p.doi != null);
   if (s2Config != null && needEnrich.length > 0) {
     const s2ApiKey = "apiKey" in s2Config ? s2Config.apiKey : undefined;
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    const ids = needEnrich.map((p) => `DOI:${p.doi!.replace(/^https?:\/\/doi\.org\//i, "")}`);
     try {
-      const enriched = await batchLookupS2(ids, undefined, s2ApiKey, signal);
-      const enrichMap = new Map(enriched.map((p) => [p.externalIds?.DOI, p]));
-      for (const paper of needEnrich) {
-        if (paper.doi == null) continue;
-        const s2 = enrichMap.get(paper.doi);
-        if (s2 == null) continue;
-        if (s2.abstract != null) paper.abstract = s2.abstract;
-        paper.s2Id ??= s2.paperId;
-        paper.journal ??= s2.journal?.name ?? null;
-        if (paper.pdfUrl == null && s2.openAccessPdf?.url != null) paper.pdfUrl = s2.openAccessPdf.url;
-        if (paper.citationCount == null && s2.citationCount != null) paper.citationCount = s2.citationCount;
-      }
-      log.info({ module: "Search" }, `S2 batch enriched ${enriched.length}/${needEnrich.length} papers`);
+      const matched = await fillFromS2Batch(needEnrich, s2ApiKey, signal);
+      log.info({ module: "Search" }, `S2 batch enriched ${matched}/${needEnrich.length} papers`);
     } catch (err) {
+      if (signal?.aborted === true) throw err;
       log.warn({ module: "Search" }, `S2 batch enrichment failed: ${err}`);
     }
   }
@@ -319,6 +307,50 @@ function mergeProvenance(target: NormalizedPaper, source: NormalizedPaper): void
   target.pdfUrlAlternates = alternates.length > 0 ? alternates : target.pdfUrlAlternates;
   target.isRetracted = target.isRetracted || source.isRetracted;
   if (source.isOpenAccess === true) target.isOpenAccess = true;
+}
+
+/**
+ * Fill what a candidate lacks from another record of the same work that a lookup fetched (by DOI,
+ * arXiv id or title): every missing field, retraction and open access. Its sources stay: they count
+ * the searches that returned it, which the enrichment order reads as consensus.
+ */
+export function fillFromLookup(target: NormalizedPaper, record: NormalizedPaper): void {
+  for (const key of normalizedPaperSchema.keyof().options) if (key !== "sources") fillMissing(target, record, key);
+  target.isRetracted = target.isRetracted || record.isRetracted;
+  if (record.isOpenAccess === true) target.isOpenAccess = true;
+}
+
+/**
+ * Look papers up in one S2 API batch, by arXiv id where they have one (S2 keeps it apart from a
+ * published DOI), else by DOI, and fill what each lacks. The citation-count fill and enrichment ran
+ * two copies of this request (11-10 review). Returns how many papers S2 had.
+ */
+export async function fillFromS2Batch(
+  papers: NormalizedPaper[],
+  apiKey: string | undefined,
+  signal?: AbortSignal,
+): Promise<number> {
+  const bareDoi = (doi: string) => doi.replace(/^https?:\/\/doi\.org\//i, "").toLowerCase();
+  const asked = papers.filter((p) => p.arxivId != null || p.doi != null);
+  if (asked.length === 0) return 0;
+  const found = await batchLookupS2(
+    asked.map((p) => (p.arxivId != null ? `ARXIV:${p.arxivId}` : `DOI:${bareDoi(p.doi ?? "")}`)),
+    undefined, // the default fields: the reply schema needs the title
+    apiKey,
+    signal,
+  );
+  const byDoi = new Map(found.flatMap((s) => (s.externalIds?.DOI != null ? [[bareDoi(s.externalIds.DOI), s]] : [])));
+  const byArxiv = new Map(found.flatMap((s) => (s.externalIds?.ArXiv != null ? [[s.externalIds.ArXiv, s]] : [])));
+  let matched = 0;
+  for (const paper of asked) {
+    const s2 =
+      (paper.arxivId != null ? byArxiv.get(paper.arxivId) : undefined) ??
+      (paper.doi != null ? byDoi.get(bareDoi(paper.doi)) : undefined);
+    if (s2 == null) continue;
+    fillFromLookup(paper, normalizeS2Paper(s2));
+    matched += 1;
+  }
+  return matched;
 }
 
 // --- Dedup + filters ---

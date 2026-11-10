@@ -7,7 +7,7 @@ import {
   normalizeS2Paper,
   type NormalizedPaper,
 } from "@/Services/Online/SearchDispatch";
-import { fillMissingCitationCounts } from "@/Services/Online/CitationCounts";
+import { fillUncountedCandidates } from "@/Services/Online/CitationCounts";
 import { findCoCitationPath, type CoCitationPath } from "@/Services/Online/CoCitation";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
@@ -328,7 +328,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   // The second ranking path, looked up while the candidates are enriched; it never rejects, so a stop
   // during enrichment leaves no unhandled rejection behind.
   const coCitation = findCoCitationPath(
-    [...dedupedPapers],
+    // Best first, as the enrichment takes them: a source paying a request per paper reads only the first.
+    [...dedupedPapers].sort(compareEnrichPriority),
     opts.coCitationPath === false
       ? { limit: 0, pool: 0, sinceYear: null }
       : coCitationPlan(preference, new Date().getFullYear()),
@@ -339,7 +340,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   );
   // Citation counts first, for every candidate: the cap below sorts on them and ranking reads them.
   try {
-    await fillMissingCitationCounts(dedupedPapers, config.searchProviders, enrichSignal);
+    await fillUncountedCandidates(dedupedPapers, config.searchProviders, enrichSignal);
   } catch (err) {
     if (!enrichDeadline.aborted || isStopped(signal)) throw err;
     log.warn({ module: "Search" }, `Citation counts stopped at the ${ENRICH_DEADLINE_MS} ms deadline: ${String(err)}`);

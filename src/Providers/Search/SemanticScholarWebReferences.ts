@@ -29,6 +29,12 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
 const REFERENCES_PER_REQUEST = 100;
 /** Requests in flight on one session. */
 const DETAIL_CONCURRENCY = 5;
+/**
+ * Papers whose reference lists one lookup reads, one request each, first given first: within the
+ * 90-request probe. With OpenAlex out, every candidate's list (about 160 requests) ran the co-citation
+ * path into the 15 s deadline (11-10 review).
+ */
+const REFERENCE_LISTS = 60;
 /** Paper cards per batch request. */
 const CARDS_PER_REQUEST = 100;
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -223,7 +229,7 @@ export const referenceAdapter: ReferenceAdapter = {
   },
   // The site does not look papers up by DOI: by S2 ID only.
   referenceIds: async (papers, config, signal) => {
-    const ids = await s2IdsOf(papers, signal);
+    const ids = await s2IdsOf(papers.slice(0, REFERENCE_LISTS), signal);
     if (ids.length === 0) return new Map();
     const found = await inSession(ids[0] ?? "", config, signal, (session) =>
       details(session, ids, REFERENCES_PER_REQUEST),

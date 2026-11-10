@@ -65,6 +65,21 @@ export function sameFirstAuthor(a: readonly string[] | undefined, b: readonly st
 }
 
 /**
+ * Whether two records are one work, by the rule dedup applies: the same DOI, or the same title with a
+ * first author both can share (a preprint and its journal version carry different DOIs). The
+ * co-citation path and the citation-count lookups match by it too; a title alone took one paper for
+ * another whenever two shared a title (11-10 review).
+ */
+export function isSameWork(
+  a: Pick<NormalizedPaper, "doi" | "title" | "authors">,
+  b: Pick<NormalizedPaper, "doi" | "title" | "authors">,
+): boolean {
+  if (a.doi != null && b.doi != null && a.doi.toLowerCase() === b.doi.toLowerCase()) return true;
+  const key = normalizedTitleKey(a.title);
+  return key != null && key === normalizedTitleKey(b.title) && sameFirstAuthor(a.authors, b.authors);
+}
+
+/**
  * Of two records of one work under different DOIs (a preprint and its journal version, two preprint
  * versions, a Cochrane review and its update), whether `candidate` should stand for it: the published
  * version, then the later, then the more cited. A Cochrane update keeps the title and first author
