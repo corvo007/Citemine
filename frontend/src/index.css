@@ -115,8 +115,9 @@ body {
 }
 
 /* Keyboard focus ring for buttons and links. Text fields carry their own focus border, so the
-   ring would draw a second frame inside the composer cards. */
-:focus-visible:not(input, textarea, select, [contenteditable="true"]) {
+   ring would draw a second frame inside the composer cards; menu items show focus by their
+   highlight background, and a ring drew a heavy frame around the item under the pointer. */
+:focus-visible:not(input, textarea, select, [contenteditable="true"], [role^="menuitem"]) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
