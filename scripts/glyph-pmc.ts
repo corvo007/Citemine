@@ -129,6 +129,11 @@ export async function download(workDir: string, article: Article): Promise<{ pdf
 export const familyOf = (fontName: string) => fontName.replace(/^[A-Z]{6}\+/, "");
 const placeKey = (x: number, y: number) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
 export const privateUse = (cp: number) => cp >= 0xe000 && cp <= 0xf8ff;
+/** Extraction output nobody can read: U+FFFD, private use or a control character. */
+export const unusable = (ch: string) => {
+  const cp = ch.codePointAt(0) ?? 0;
+  return ch.length === 1 && (cp === 0xfffd || privateUse(cp) || cp < 0x20);
+};
 
 export interface Traced {
   chars: string[];

@@ -174,6 +174,12 @@ export interface Reading {
   index: number; // position in the line's characters
   truth: string;
   agrees: boolean; // folded forms equal
+  /**
+   * Where JATS has nothing (truth ""): the combining marks of the JATS letter next to it, when that
+   * letter is the PDF's neighbouring character with an accent, i.e. the PDF draws the accent apart
+   * (´ e where JATS has é).
+   */
+  mark?: string;
 }
 
 /**
@@ -235,6 +241,17 @@ export function readLine(article: Article, chars: readonly string[], wanted: Rea
       readings.push(...readBlock(article, line, chars, blocks[block]!, rawAt, wanted));
     }
   }
+  const markNextTo = (index: number) => {
+    for (const neighbour of [index + 1, index - 1]) {
+      const at = placed.get(neighbour);
+      if (at == null || !at.every((k) => anchor[k])) continue;
+      const letter = article.raw[rawAt(pairs[at[0]!]!)]!;
+      const marks = letter.normalize("NFD").replace(/\P{M}/gu, "");
+      if (marks !== "" && fold(chars[neighbour]!) === fold(letter)) return marks;
+    }
+    return undefined;
+  };
+  for (const reading of readings) if (reading.truth === "") reading.mark = markNextTo(reading.index);
   return readings;
 }
 

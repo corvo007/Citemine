@@ -26,8 +26,8 @@ import type { GlyphBitmap } from "@citemine/docext";
 import { resolveResource } from "@/Lib/Paths";
 import { indexArticle, jatsText, readLine } from "./glyph-jats-align";
 import { SIZE } from "./glyph-sheet";
-import { DOWNLOADS, download, familyOf, isDoubtful, readArticles, tracePdf } from "./glyph-pmc";
-import type { Article } from "./glyph-pmc";
+import { DOWNLOADS, download, familyOf, isDoubtful, readArticles, tracePdf, unusable } from "./glyph-pmc";
+import type { Article, Traced } from "./glyph-pmc";
 
 interface GlyphRecord {
   fingerprint: string;
@@ -39,9 +39,20 @@ interface GlyphRecord {
   uses: number;
   doubtful: number;
   suspect: number;
-  /** JATS text at the glyph's uses, agreeing or not; "" where JATS has nothing there. */
+  /**
+   * JATS text at the glyph's uses, agreeing or not; "" where JATS has nothing there, or the combining
+   * marks of the next letter when the glyph is an accent drawn apart from it (glyph-jats-align.ts mark).
+   */
   truths: Record<string, number>;
+  /**
+   * Up to CONTEXTS windows around uses whose output is unusable: CONTEXT characters on each side, a
+   * glyph whose output is unusable given as "#" + its fingerprint, the use itself as "@".
+   */
+  contexts: string[][];
 }
+
+const CONTEXTS = 20;
+const CONTEXT = 4;
 
 interface PaperRecord {
   pmcid: string;
@@ -56,6 +67,17 @@ interface PaperRecord {
 const bump = (counts: Record<string, number>, key: string) => {
   counts[key] = (counts[key] ?? 0) + 1;
 };
+
+function contextAt(line: Traced, at: number): string[] {
+  const window: string[] = [];
+  for (let j = at - CONTEXT; j <= at + CONTEXT; j++) {
+    const ch = line.chars[j];
+    if (ch == null) continue;
+    const fingerprint = line.glyphs[j]?.fingerprint ?? "";
+    window.push(j === at ? "@" : unusable(ch) && fingerprint !== "" ? `#${fingerprint}` : ch);
+  }
+  return window;
+}
 
 function analyze(
   article: Article,
@@ -89,6 +111,7 @@ function analyze(
           doubtful: 0,
           suspect: 0,
           truths: {},
+          contexts: [],
         };
         records.set(key, record);
       }
@@ -96,13 +119,14 @@ function analyze(
       bump(record.outputs, line.chars[i]!);
       if (isDoubtful(traced, line, i)) record.doubtful++;
       if (line.suspect[i]) record.suspect++;
+      if (unusable(line.chars[i]!) && record.contexts.length < CONTEXTS) record.contexts.push(contextAt(line, i));
     });
     if (usable.size === 0) continue;
     for (const reading of readLine(jats, line.chars, usable)) {
       read++;
       const glyph = line.glyphs[reading.index]!;
       const record = records.get(`${glyph.fingerprint}|${familyOf(glyph.fontName)}|${glyph.mapped > 0}`)!;
-      bump(record.truths, reading.truth);
+      bump(record.truths, reading.mark ?? reading.truth);
     }
   }
   return {

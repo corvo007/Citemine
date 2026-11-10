@@ -13,17 +13,12 @@ import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cropAndSavePng, extractPage, init } from "@citemine/docext";
 import { resolveResource } from "@/Lib/Paths";
-import { readArticles, tracePdf } from "./glyph-pmc";
+import { readArticles, tracePdf, unusable } from "./glyph-pmc";
 
 const ZOOM = 4; // a 10 pt line is 40 px tall, close to the recogniser's 48 px input
 const PAD = { x: 4, y: 2 }; // PDF units around the line box
 const PER_OUTLINE = 3; // lines kept per (article, outline)
 const PER_ARTICLE = 40;
-
-const unusable = (ch: string) => {
-  const cp = ch.codePointAt(0) ?? 0;
-  return ch.length === 1 && (cp === 0xfffd || (cp >= 0xe000 && cp <= 0xf8ff) || cp < 0x20);
-};
 
 function crop(workDir: string, pmcid: string, pdf: string) {
   const traced = tracePdf(pdf);
