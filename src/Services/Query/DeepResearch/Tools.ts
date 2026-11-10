@@ -684,6 +684,7 @@ async function executeSearchOnline(
     rerankQueries: queries,
     sources: params.sources,
     filters: Object.keys(mergedFilters).length > 0 ? mergedFilters : undefined,
+    coCitationPath: false,
     tracer: ctx.tracer,
     onDegradation: (notice) => degradations.push(notice.message),
     onProviderResult: (provider, outcome) => {

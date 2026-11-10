@@ -106,6 +106,12 @@ export interface SearchOptions {
   rerankQueries?: string[];
   /** Which papers the search favors among those on topic; balanced when absent. */
   preference?: LiteraturePreference;
+  /**
+   * Whether the works the candidates co-cite most take the first places (default true). DR and MCP
+   * searches leave it off (11-10, user): their agents pick papers from the list themselves, and every
+   * search would open with the same few landmark works.
+   */
+  coCitationPath?: boolean;
 }
 
 export type ProviderSearchOutcome = { results: number } | { error: string };
@@ -323,7 +329,9 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   // during enrichment leaves no unhandled rejection behind.
   const coCitation = findCoCitationPath(
     [...dedupedPapers],
-    coCitationPlan(preference, new Date().getFullYear()),
+    opts.coCitationPath === false
+      ? { limit: 0, pool: 0, sinceYear: null }
+      : coCitationPlan(preference, new Date().getFullYear()),
     enrichSignal,
   ).then(
     (path): CoCitationPath | { error: unknown } => path,

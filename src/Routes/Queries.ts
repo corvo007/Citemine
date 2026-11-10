@@ -474,6 +474,7 @@ queriesRoute.post(
       rerankQueries: queries,
       sources: body.sources,
       filters: body.filters,
+      coCitationPath: false,
       signal: c.req.raw.signal,
       onDegradation: (notice) => degradations.push(notice.message),
     });
