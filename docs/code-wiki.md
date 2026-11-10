@@ -125,8 +125,10 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 POST /api/queries
 → planning    QueryPlanner：核心实体 + 跨语言改写（同时提前发起 ANN / FTS）
 → retrieval   LocalRetrieval：FTS(AND/OR + entity-only) + ANN → RRF
-              （online / hybrid 时再走 OnlineSearch：多源搜索 → enrich（15 s 截止）→ 候选排序 → 前 10 篇获取，入库名额按排名给
-               Lib/Pipeline/RankedQuota → 补检索）
+              （online / hybrid 时再走 OnlineSearch：多源搜索（另按关键短语取被引最多的作品）→ 补引用数 + enrich，同时取参考文献
+               算共同引用路径（三者共用 15 s 截止）→ 候选排序（影响力分 + 路径作品置顶，随文献偏好）→ 前 topCandidates（默认 12）
+               篇获取、入库 targetIngested（默认 8）篇，名额按排名给 Lib/Pipeline/RankedQuota → 补检索；没成为全文的候选以摘要作证据。
+               OnlineRankScoring、Online/CoCitation、Online/CitationCounts、Online/ReferenceSources）
 → cited       问题 @ 引用了论文时：被引论文在全部库里不加筛选召回，并入候选（规划与检索看到的 @label 是 "[cited paper N]"，
               规划器与判读另读题名与摘要清单；重排看到题名，回答看原问题；Lib/PaperMentions、Services/Library/PaperMentions）
 → reranking   Reranker 全候选打分，每篇最多两段；前 topN（100）条为列表（CandidateFusion.keepCitedPapers 保证被引论文的段落在列表内）

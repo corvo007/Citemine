@@ -57,7 +57,10 @@ import { randomBytes } from "node:crypto";
 import { BoundedMap } from "@/Lib/BoundedMap";
 
 const candidateStore = new BoundedMap<string, NormalizedPaper>(2000);
-/** Whole-enrichment bound. 11-01–11-07: 36 online searches enriched in 1.9 s median, 9.3 s at most. */
+/**
+ * Bound for what follows the search: citation-count lookups, enrichment and the co-citation path share
+ * it. 11-01–11-07, enrichment alone (before the other two): 1.9 s median over 36 searches, 9.3 s at most.
+ */
 const ENRICH_DEADLINE_MS = 15_000;
 
 /** Read afresh: a stop can land while a step awaits. */

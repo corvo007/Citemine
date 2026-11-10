@@ -14,7 +14,7 @@
 | 第二条路径（共同引用） | `Lib/OnlineRankScoring.ts` `rankByCoCitation` / `fuseRankPaths` | 开，名额可多于 3 | 关，或只留 1 篇 |
 | 按引用数召回 | `Providers/Search/OpenAlex.ts` `searchPlan` | 开 | 关，或改按近年引用排序 |
 | 影响力分 | `paperQualityScore`（速度 = 年均引用，饱和 50/年） | 用总引用 / 速度 | 只看速度或近 2 年引用，年龄惩罚 |
-| 期刊补全名额排序 | `compareEnrichPriority`（共识 → 年份 → 引用） | 引用优先 | 现状（年份优先） |
+| 期刊补全名额排序（未实现，11-10 审阅补记：影响力分取期刊分与引用分中较高者，被引多的经典论文不靠期刊补全也拿高分，改顺序得益小） | `compareEnrichPriority`（共识 → 年份 → 引用） | 引用优先 | 现状（年份优先） |
 
 默认值保持现状（两者兼顾）。规划器已有 `queryIntent = "trend"`（近期进展），可作为不设置时的自动判断，但规划器意图判断的准确率没测过，先只做用户显式选择。
 

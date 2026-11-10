@@ -72,7 +72,8 @@ export type QueryFilters = z.infer<typeof queryFiltersSchema>;
 /**
  * Which papers an online search favors among those on topic (11-10, user's choice per question):
  * a field's foundational studies, recent ones (the last three years, as the planner reads "recent"),
- * or both, as before. A preference reorders; it removes nothing.
+ * or both, as before. It reorders the candidates; recent-first also narrows the most-cited recall and
+ * the co-citation path to the last three years.
  */
 export const literaturePreferenceSchema = z.enum(["balanced", "classic", "recent"]);
 export type LiteraturePreference = z.infer<typeof literaturePreferenceSchema>;
