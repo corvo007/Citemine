@@ -588,6 +588,9 @@ export async function rankPapers(
     });
   } catch (err) {
     if (signal?.aborted === true) throw err;
+    // Logged as well: DR, MCP and scripts pass no progress, and 11-10 evaluations ran 23 minutes on
+    // impact alone (SiliconFlow balance out, 402) with nothing in the log.
+    log.warn({ module: "Search" }, `Reranker failed; ranking on impact alone, no relevance floor: ${String(err)}`);
     progress?.report({
       level: "stage",
       stage: "reranker",
