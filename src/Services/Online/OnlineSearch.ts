@@ -1,5 +1,4 @@
 import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
-import { scoreByKeywords } from "@/Services/Online/OnlineFilter";
 import { searchOnly } from "@/Services/Library/Operations";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem, withdrawUnembeddedWorks } from "@/Services/Ingestion/IngestionPipeline";
@@ -150,7 +149,7 @@ export async function onlineSearch(
             const paper = ranked.find((p) =>
               failedDoi != null && p.doi != null ? p.doi === failedDoi : item.input.metadata?.title === p.title,
             );
-            if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper), plan);
+            if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper));
           }
         }
       } catch (err) {
@@ -161,7 +160,7 @@ export async function onlineSearch(
     },
     (paper, reason) => {
       log.warn({ module: "OnlineSearch" }, `Paper fallback: "${paper.title.slice(0, 60)}" — ${reason}`);
-      collectFallback(metadataFallbacks, paper, rankOf(paper), plan);
+      collectFallback(metadataFallbacks, paper, rankOf(paper));
     },
     acquisitionSignal,
   );
@@ -177,7 +176,7 @@ export async function onlineSearch(
     ingested = ingested.filter((workId) => !withdrawn.has(workId));
     for (const workId of withdrawn) {
       const paper = attempted.get(workId);
-      if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper), plan);
+      if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper));
       progress.paper(workId, "embedding", "failed", "Its vectors were not all written; withdrawn", paper?.title);
     }
   }
@@ -219,7 +218,7 @@ export async function onlineSearch(
   const withAbstract = new Set(metadataFallbacks.map(abstractSourceKey));
   for (const paper of ranked) {
     if (!fullText.has(paper) && !withAbstract.has(abstractSourceKey(paper)))
-      collectFallback(metadataFallbacks, paper, rankOf(paper), plan);
+      collectFallback(metadataFallbacks, paper, rankOf(paper));
   }
 
   metadataFallbacks.sort((a, b) => a.rank - b.rank);
@@ -265,7 +264,7 @@ function emitIngestEvent(
 // ─── Helpers ───
 
 /** Adds the paper's abstract as evidence, ranked where the paper was among the candidates (0-based). */
-function collectFallback(pool: MetadataFallback[], paper: NormalizedPaper, rank: number, plan?: QueryPlan): void {
-  const fallback = metadataFallbackFromPaper(paper, rank + 1, plan != null ? scoreByKeywords(paper, plan) : 0);
+function collectFallback(pool: MetadataFallback[], paper: NormalizedPaper, rank: number): void {
+  const fallback = metadataFallbackFromPaper(paper, rank + 1);
   if (fallback != null) pool.push(fallback);
 }

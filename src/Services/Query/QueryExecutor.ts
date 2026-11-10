@@ -1,7 +1,6 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { BadRequestError, ConflictError, ProviderError } from "@/Lib/ApiError";
 import { withErrorContext } from "@/Lib/ErrorContext";
-import { isWorthyMetadataFallback } from "@/Lib/AbstractEvidence";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
   updateQueryStatus,
@@ -382,6 +381,9 @@ export async function executeQuery(
       }
 
       // ②b Online Search — search + download + ingest new papers
+      // Candidates that did not become full text are evidence by their abstracts, all of them: they
+      // passed the reranker's floor or came by the co-citation path. A count of the question's words
+      // (>= 3, or a tier 1-2 journal) gated them from before ranking had a floor; removed 11-10.
       let metadataFallbacks: MetadataFallback[] = [];
       if (searchMode === "online" || searchMode === "hybrid") {
         ctx.checkAbort();
@@ -452,8 +454,6 @@ export async function executeQuery(
         localCandidates = [...localCandidates, ...fromCited.filter((c) => !seen.has(c.viewId))];
       }
 
-      // Abstract-only papers that clear the quality bar are evidence too, even with no full text found.
-      const worthyFallbacks = metadataFallbacks.filter(isWorthyMetadataFallback);
       // The English text is for the API, CLI and MCP; the interface words a run with no evidence itself.
       const finishWithoutEvidence = (pipeline: PipelineContext): void => {
         if (listOnly !== true) {
@@ -483,7 +483,7 @@ export async function executeQuery(
       }
 
       // Early stop: no full text and no qualifying abstract after all retrieval + filter relaxation
-      if (localCandidates.length === 0 && worthyFallbacks.length === 0) {
+      if (localCandidates.length === 0 && metadataFallbacks.length === 0) {
         ctx.tracer.event("no_evidence", { attrs: { searchMode } });
         finishWithoutEvidence(ctx);
         return;
@@ -549,7 +549,7 @@ export async function executeQuery(
         });
       }
 
-      if (topK.length === 0 && worthyFallbacks.length === 0) {
+      if (topK.length === 0 && metadataFallbacks.length === 0) {
         ctx.tracer.event("no_evidence_after_rerank", { attrs: { searchMode, beforeFilter } });
         finishWithoutEvidence(ctx);
         return;
@@ -564,9 +564,9 @@ export async function executeQuery(
       const shown = topK;
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
-      persistAndStreamEvidence(queryId, shown, docMeta, worthyFallbacks, write);
+      persistAndStreamEvidence(queryId, shown, docMeta, metadataFallbacks, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
-      evidenceSpan.setAttr("fallbackCount", worthyFallbacks.length);
+      evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
       evidenceSpan.end();
 
       // Provenance: record evidence chunk counts back to funnel + emit aggregate event
@@ -666,7 +666,7 @@ export async function executeQuery(
           // The answer reads the question as asked: its @labels name the cited papers listed with it.
           { ...plan, originalQuestion: question },
           docMeta,
-          worthyFallbacks,
+          metadataFallbacks,
           searchContext,
           loadExtractionIssues(answerEvidence),
           citedPapers,

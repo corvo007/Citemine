@@ -3,11 +3,7 @@ import { metadataFallbackSchema, sseEvidenceEventSchema, type MetadataFallback }
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
 /** The same abstract fallback used by a quick-search answer and its follow-ups. */
-export function metadataFallbackFromPaper(
-  paper: NormalizedPaper,
-  rank: number,
-  keywordScore: number,
-): MetadataFallback | null {
+export function metadataFallbackFromPaper(paper: NormalizedPaper, rank: number): MetadataFallback | null {
   if (paper.abstract == null || paper.abstract.length === 0) return null;
   return metadataFallbackSchema.parse({
     title: paper.title,
@@ -17,14 +13,8 @@ export function metadataFallbackFromPaper(
     journal: paper.journal,
     doi: paper.doi,
     rank,
-    keywordScore,
     qualityTier: paper.quality?.tier ?? null,
   });
-}
-
-/** Existing quick-search eligibility: enough keyword matches or a top/high-quality source. */
-export function isWorthyMetadataFallback(fallback: MetadataFallback): boolean {
-  return fallback.keywordScore >= 3 || (fallback.qualityTier != null && fallback.qualityTier <= 2);
 }
 
 export function abstractSourceKey(source: { doi: string | null; title: string }): string {

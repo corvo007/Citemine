@@ -11,7 +11,6 @@ import {
   abstractSourceKey,
   buildAbstractEvidence,
   formatAbstractEvidence,
-  isWorthyMetadataFallback,
   metadataFallbackFromPaper,
 } from "@/Lib/AbstractEvidence";
 import { getSettings } from "@/Services/Settings";
@@ -19,8 +18,6 @@ import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { createLibrary } from "@/Services/Library/Management";
 import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
-import { scoreByKeywords } from "@/Services/Online/OnlineFilter";
-import type { QueryPlan } from "@/Types/Query";
 import { attachQueryLibrary, getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
@@ -207,7 +204,6 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   };
   const evidenceRegistry = new Map<string, DrEvidenceItem>();
   const found = new Map<string, FollowUpEvidence>();
-  const searchTerms = new Set<string>();
   /** An answer as stored, with the sources it cites among those this turn found. */
   const cite = (raw: string): Omit<TurnOutcome, "status"> => {
     const answer = numbering.toStored(raw, found.keys(), userMessage);
@@ -218,9 +214,6 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   const runTool: ToolExecutor = async (call, toolCtx) => {
     draft = "";
     const args = parseLlmArgs(toolArgsSchema, sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments))));
-    if (kind === "quick" && call.name === "search_online") {
-      for (const query of args.queries ?? []) searchTerms.add(query);
-    }
     const lookup = [args.condition, args.intervention, args.term].filter((part) => part != null).join(" · ");
     // A label read by its set id is named by its drug: the id means nothing to the reader.
     const label = args.setId != null ? (store.labelDrugName(args.setId) ?? args.setId) : undefined;
@@ -259,19 +252,12 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
     if (kind === "quick" && call.name === "ingest_papers") {
       const candidates = toolCtx.candidateCache?.getCandidates(args.candidateIds ?? []) ?? [];
       const matches = findCorpusMatches(candidates);
-      const plan: QueryPlan = {
-        originalQuestion: turn.question,
-        cleanedQuestion: turn.question,
-        rewrites: [...searchTerms],
-        keyphrases: [],
-        keywords: [],
-        queryIntent: "factual",
-      };
       const abstracts: string[] = [];
       for (const paper of candidates) {
         if (matches.get(paper)?.fullText === true) continue;
-        const fallback = metadataFallbackFromPaper(paper, abstracts.length + 1, scoreByKeywords(paper, plan));
-        if (fallback == null || !isWorthyMetadataFallback(fallback)) continue;
+        // The agent chose these candidates to ingest from a reranked search; every abstract is evidence.
+        const fallback = metadataFallbackFromPaper(paper, abstracts.length + 1);
+        if (fallback == null) continue;
         const key = abstractSourceKey(fallback);
         const contextId = abstractIds.get(key) ?? abstractContextId(fallback);
         abstractIds.set(key, contextId);

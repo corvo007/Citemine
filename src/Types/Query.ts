@@ -211,7 +211,6 @@ export const metadataFallbackSchema = z.object({
   journal: z.string().nullable(),
   doi: z.string().nullable(),
   rank: z.number(),
-  keywordScore: z.number(),
   qualityTier: z.number().nullable(),
 });
 export type MetadataFallback = z.infer<typeof metadataFallbackSchema>;
