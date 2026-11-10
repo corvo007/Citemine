@@ -93,7 +93,7 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
-- **非证据段落识别** — `docs/research/2026-11-10-evidence-classifier-research.md`。调研完成待讨论：先用 PPV3 已有的参考文献 / 侧栏 / 首页脚注标签（05-07 起被映射成 Text），剩余部分训练轻量分类器替代 `ChunkFilter` 的正则；金标集 gold-1（780 段，`scripts/label-evidence.ts`）已标完：用户 205 条，其余由 Haiku 盲标，与用户一致率 98%。结果：能进检索的段落约 15% 不是证据，被过滤掉的段落 24% 是真证据。用户已定"单行论文标题、关键词行不算"，4 条人机分歧也已按代理的判断改正。相关的 OCR 与表格模型复查见 `docs/research/2026-11-10-ocr-and-table-models.md`。
+- **非证据段落识别** — `docs/research/2026-11-10-evidence-classifier-research.md`。调研完成待讨论：先用 PPV3 已有的参考文献 / 侧栏 / 首页脚注标签（05-07 起被映射成 Text），剩余部分训练轻量分类器替代 `ChunkFilter` 的正则；金标集 gold-1（780 段，`scripts/label-evidence.ts`）已标完：用户 205 条，其余由 Haiku 盲标，与用户一致率 98%。结果：能进检索的段落约 15% 不是证据，被过滤掉的段落 24% 是真证据。用户已定"单行论文标题、关键词行不算"，4 条人机分歧也已按代理的判断改正。11-10 第一版分类器（§9）：n-gram + 结构特征的线性模型在 gold-1 上 AP 0.996，按全库加权误删证据 1.4%、拦下非证据 95%（正则为 5.0% / 47%）；向量分类头调参后仍明显不如它，故不做两阶段重训，只分发 n-gram 模型。下一步：产品化、阈值收紧到误删 ≤ 1%。相关的 OCR 与表格模型复查见 `docs/research/2026-11-10-ocr-and-table-models.md`。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续
