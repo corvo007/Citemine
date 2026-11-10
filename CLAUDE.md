@@ -93,6 +93,7 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
+- **非证据段落识别** — `docs/research/2026-11-10-evidence-classifier-research.md`。调研完成待讨论：先用 PPV3 已有的参考文献 / 侧栏 / 首页脚注标签（05-07 起被映射成 Text），剩余部分训练轻量分类器替代 `ChunkFilter` 的正则；金标集 gold-1（780 段，`scripts/label-evidence.ts`）待用户人工标注。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续
