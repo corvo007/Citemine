@@ -7,6 +7,7 @@ import {
   inferSharedValueSpans,
   isNumericRun,
   isOutsideMarginalLine,
+  isStackedValuePair,
   mergeWrappedBands,
   reconstructBands,
   repairVerticalSpans,
@@ -537,7 +538,7 @@ function parseCandidate(
             `Overlapping distinct numeric runs at row ${cell.row}, column ${cell.column}: ${line.text} / ${other.text}`,
           );
         }
-        if (cell.row >= headerCount && separated && isNumericRun(line.text) && isNumericRun(other.text)) {
+        if (cell.row >= headerCount && separated && isStackedValuePair(line, other)) {
           issues.push(
             `Distinct numeric rows collapsed in row ${cell.row}, column ${cell.column}: ${line.text} / ${other.text}`,
           );

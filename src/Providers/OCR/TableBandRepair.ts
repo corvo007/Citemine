@@ -5,6 +5,17 @@ import type { BBox } from "@/Types/Retrieval";
 export const isNumericRun = (text: string) => /^[<>≤≥+-]?\d[\d.,%()+−±/:\s]*$/u.test(text.trim());
 
 /**
+ * A value the line broke inside: it stops on a list comma, ±, an open range, a slash or a bracket ("72.34 ±" over
+ * "10.50", "81.0701 (15), 86.0966 (100)," over "175.1111 (37)"). The next line continues it; it is not another
+ * row. A finished value never ends this way ("65+" is finished, so + is not among them).
+ */
+export const endsMidValue = (text: string) => /[,;±/(\-–—−]\s*$/u.test(text.trim());
+
+/** Two numbers stacked in one cell are separate values, unless the upper one is a value the line broke inside. */
+export const isStackedValuePair = (a: NativeTextLine, b: NativeTextLine) =>
+  isNumericRun(a.text) && isNumericRun(b.text) && !endsMidValue((a.y <= b.y ? a : b).text);
+
+/**
  * Line bands inside one detected row are the wrapped lines of one table row. Bands stay separate
  * when they stack numeric runs in the same horizontal range (the detector merged two data rows)
  * or when they belong to the closing notes, which keep one row per line.
@@ -15,8 +26,13 @@ export function mergeWrappedBands(bands: BBox[], detectedRows: BBox[], lines: Na
   const linesIn = (band: BBox) =>
     lines.filter((line) => (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2);
   const numericIn = (band: BBox) => linesIn(band).filter((line) => isNumericRun(line.text));
+  // Two values stacked in a column: the nearest number above a lower one is finished, not broken by the line.
   const stacksNumbers = (upper: BBox, lower: BBox) =>
-    numericIn(upper).some((a) => numericIn(lower).some((b) => Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x)));
+    numericIn(lower).some((b) => {
+      const above = numericIn(upper).filter((a) => Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x));
+      const nearest = above.sort((p, q) => q.y - p.y)[0];
+      return nearest != null && !endsMidValue(nearest.text);
+    });
   const tableWidth = Math.max(...bands.map((band) => band.x2)) - Math.min(...bands.map((band) => band.x1));
   // Notes may be typeset in two text columns; every run is prose-wide, unlike a row of cells.
   const isNote = (band: BBox) => {
