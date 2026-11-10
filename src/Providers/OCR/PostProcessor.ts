@@ -6,7 +6,6 @@
  *
  * Removed steps (now handled by PPV3 25-class detection in LocalExtractor):
  * - removeLineNumbers — geometry-validated margin sequences filtered upstream
- * - removePublisherBoilerplate — PPV3 `header`/`footer` filtered upstream
  * - detectAbstract — PPV3 `abstract` class assigns layoutLabel directly
  */
 

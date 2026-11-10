@@ -318,26 +318,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
   if (pendingTableCaption != null) currentParagraphs.push(pendingTableCaption);
   flushText();
 
-  // Remove standalone publisher labels without discarding adjacent prose.
-  return regions.filter((r) => {
-    if (r.type !== "text") return true;
-    const text = r.content.trim();
-    if (isPublisherNavigationLabel(text)) return false;
-    if (!text.includes("\n") && text.length < 200 && BOILERPLATE_RE.some((p) => p.test(text))) return false;
-    return true;
-  });
+  // Remove standalone publisher interface labels without discarding adjacent prose. Whether other text is
+  // evidence is decided at retrieval by the evidence classifier, so nothing else is dropped at ingestion.
+  return regions.filter((r) => r.type !== "text" || !isPublisherNavigationLabel(r.content.trim()));
 }
-
-const BOILERPLATE_RE = [
-  /^Contents?\s+lists?\s+(available|accessible)/i,
-  /^Available\s+online\s+\d+\s+\w+\s+\d{4}$/i,
-  /^journal\s+homepage/i,
-  /^(?:在线查看|查看期刊|查看本期|Check for updates)$/i,
-  /^ISSN\s+\d/,
-  /^Received\s+\d+\s+\w+\s+\d{4}/i,
-  /^Accepted\s+\d+\s+\w+\s+\d{4}/i,
-  /^Article\s+(history|info)/i,
-  /^\*\s*Corresponding\s+author/i,
-  /^E-mail\s+address/i,
-  /^©\s*\d{4}/,
-];

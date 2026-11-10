@@ -5,7 +5,6 @@
  * Handles:
  * - CJK vs Western spacing: CJK lines join without space, Western with space
  * - Line-break dehyphenation: "wa-\n" + "ter" → "water" (unless academic compound)
- * - Publisher boilerplate filtering
  * - Empty table filtering
  * - Short region filtering (pre-embedding)
  */
@@ -307,39 +306,6 @@ export function assembleRegionText(region: ContentRegion, evidence: HyphenEviden
     if (i < texts.length - 1) parts.push(separator);
   }
   return parts.join("").replace(/  +/g, " ").trim();
-}
-
-// ── Publisher boilerplate patterns ──────────────────────────
-
-const PUBLISHER_BOILERPLATE = [
-  /^Contents?\s+lists?\s+(available|accessible)\s+at/i,
-  /^Available\s+online\s+at\s+/i,
-  /^journal\s+homepage/i,
-  /^www\.\w+\.(com|org|net)/i,
-  /^https?:\/\/doi\.org\//,
-  /^ScienceDirect$/i,
-  /^Elsevier\s+(B\.V\.|Ltd|Inc)/i,
-  /^Springer[-\s]Nature/i,
-  /^©\s*\d{4}\s/,
-  /^ISSN\s+\d{4}/,
-  /^DOI:\s*10\.\d+/i,
-  /^Received\s+\d+\s+\w+\s+\d{4}/i, // "Received 15 January 2025"
-  /^Accepted\s+\d+\s+\w+\s+\d{4}/i,
-  /^Article\s+history/i,
-  /^Keywords?:/i,
-  /^Abbreviations?:/i,
-  /^\*\s*Corresponding\s+author/i,
-  /^E-mail\s+address/i,
-];
-
-/** Remove publisher boilerplate from first 2 pages */
-export function removePublisherBoilerplate(regions: ContentRegion[]): ContentRegion[] {
-  return regions.filter((r) => {
-    if (r.type !== "text" || r.pageNum > 1) return true;
-    const text = r.content.trim();
-    if (text.length > 200) return true; // real content, not boilerplate
-    return !PUBLISHER_BOILERPLATE.some((p) => p.test(text));
-  });
 }
 
 // ── Empty table filtering ───────────────────────────────────
