@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { init } from "@citemine/docext";
 import type { GlyphBitmap } from "@citemine/docext";
 import { resolveResource } from "@/Lib/Paths";
-import { indexArticle, jatsText, readLine } from "./glyph-jats-align";
+import { IN_NAME, IN_REFERENCES, indexArticle, jatsText, readLine } from "./glyph-jats-align";
 import { SIZE } from "./glyph-sheet";
 import { DOWNLOADS, download, familyOf, isDoubtful, readArticles, tracePdf, unusable } from "./glyph-pmc";
 import type { Article, Traced } from "./glyph-pmc";
@@ -49,6 +49,11 @@ interface GlyphRecord {
    * glyph whose output is unusable given as "#" + its fingerprint, the use itself as "@".
    */
   contexts: string[][];
+  /**
+   * Uses whose output is unusable, by where JATS has them: "references" (inside ref-list), "name" (a
+   * person's name or a citation elsewhere), "text", or "unplaced" when the line could not be aligned.
+   */
+  unusableWhere: Record<string, number>;
 }
 
 const CONTEXTS = 20;
@@ -112,6 +117,7 @@ function analyze(
           suspect: 0,
           truths: {},
           contexts: [],
+          unusableWhere: {},
         };
         records.set(key, record);
       }
@@ -122,7 +128,19 @@ function analyze(
       if (unusable(line.chars[i]!) && record.contexts.length < CONTEXTS) record.contexts.push(contextAt(line, i));
     });
     if (usable.size === 0) continue;
-    for (const reading of readLine(jats, line.chars, usable)) {
+    const scopeOf = new Map<number, number>();
+    const readings = readLine(jats, line.chars, usable, scopeOf);
+    for (const i of usable) {
+      if (!unusable(line.chars[i]!)) continue;
+      const glyph = line.glyphs[i]!;
+      const record = records.get(`${glyph.fingerprint}|${familyOf(glyph.fontName)}|${glyph.mapped > 0}`)!;
+      const scope = scopeOf.get(i);
+      bump(
+        record.unusableWhere,
+        scope == null ? "unplaced" : scope & IN_REFERENCES ? "references" : scope & IN_NAME ? "name" : "text",
+      );
+    }
+    for (const reading of readings) {
       read++;
       const glyph = line.glyphs[reading.index]!;
       const record = records.get(`${glyph.fingerprint}|${familyOf(glyph.fontName)}|${glyph.mapped > 0}`)!;

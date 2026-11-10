@@ -48,21 +48,39 @@ const childrenOf = (node: XmlNode, tag: string): XmlNode[] => {
   return Array.isArray(children) ? children.filter((c): c is XmlNode => typeof c === "object" && c != null) : [];
 };
 
+/** Where a JATS character sits: bit flags. */
+export const IN_REFERENCES = 1;
+/** A person's name, or a citation in the text (author–year citations are names too). */
+export const IN_NAME = 2;
+const NAME_ELEMENTS = new Set(["name", "string-name", "surname", "given-names", "xref"]);
+
+/** JATS text with, for each character (code point), the IN_* flags of the elements around it. */
+export interface JatsText {
+  text: string;
+  scopes: number[];
+}
+
 /** The article's text in reading order, with OPAQUE where JATS carries no visible text. */
-export function jatsText(xml: string): string {
+export function jatsText(xml: string): JatsText {
   const parts: string[] = [];
-  const walk = (nodes: XmlNode[]) => {
+  const scopes: number[] = [];
+  const push = (part: string, scope: number) => {
+    parts.push(part);
+    for (const _ of part) scopes.push(scope);
+  };
+  const walk = (nodes: XmlNode[], outer: number) => {
     for (const node of nodes) {
       const tag = tagOf(node);
       if (tag == null || tag.startsWith("?") || tag === "#comment") continue;
       if (tag === "#text") {
-        parts.push(String(node[tag]));
+        push(String(node[tag]), outer);
         continue;
       }
       if (OPAQUE_ELEMENTS.has(tag)) {
-        parts.push(OPAQUE);
+        push(OPAQUE, outer);
         continue;
       }
+      const scope = outer | (tag === "ref-list" ? IN_REFERENCES : 0) | (NAME_ELEMENTS.has(tag) ? IN_NAME : 0);
       const children = childrenOf(node, tag);
       if (tag === "alternatives") {
         // One rendering of the same content: the first with text (MathML, a table), else none.
@@ -70,16 +88,16 @@ export function jatsText(xml: string): string {
           const childTag = tagOf(child);
           return childTag != null && !OPAQUE_ELEMENTS.has(childTag) && childTag !== "#text";
         });
-        if (shown == null) parts.push(OPAQUE);
-        else walk([shown]);
+        if (shown == null) push(OPAQUE, scope);
+        else walk([shown], scope);
         continue;
       }
-      walk(children);
-      parts.push(" ");
+      walk(children, scope);
+      push(" ", scope);
     }
   };
-  walk(parser.parse(xml) as XmlNode[]);
-  return parts.join("");
+  walk(parser.parse(xml) as XmlNode[], 0);
+  return { text: parts.join(""), scopes };
 }
 
 const windows1252 = new TextDecoder("windows-1252");
@@ -154,9 +172,11 @@ export interface Article {
   folded: Skeleton;
   /** 8-character runs occurring once → position. */
   unique: Map<string, number>;
+  /** IN_* flags per raw character. */
+  scopes: number[];
 }
 
-export function indexArticle(text: string): Article {
+export function indexArticle({ text, scopes }: JatsText): Article {
   const raw = [...text];
   const folded = skeleton(raw);
   const seen = new Map<string, number>();
@@ -166,7 +186,7 @@ export function indexArticle(text: string): Article {
     seen.set(gram, seen.has(gram) ? -1 : i);
   }
   const unique = new Map([...seen].filter(([, at]) => at >= 0));
-  return { raw, folded, unique };
+  return { raw, folded, unique, scopes };
 }
 
 /** What JATS has where a PDF character is: `truth` "" when JATS has nothing there. */
@@ -184,9 +204,16 @@ export interface Reading {
 
 /**
  * Read the JATS characters at the positions `wanted` (indexes into `chars`) of one PDF line.
- * Positions the alignment cannot pair reliably are left out.
+ * Positions the alignment cannot pair reliably are left out. With `scopeOf`, also the IN_* flags of
+ * the JATS text each wanted position falls in (the nearest JATS character it is aligned with), for
+ * every wanted position of a line that could be placed, read or not.
  */
-export function readLine(article: Article, chars: readonly string[], wanted: ReadonlySet<number>): Reading[] {
+export function readLine(
+  article: Article,
+  chars: readonly string[],
+  wanted: ReadonlySet<number>,
+  scopeOf?: Map<number, number>,
+): Reading[] {
   const line = skeleton(chars);
   const m = line.text.length;
   if (m < ANCHOR || m > MAX_LINE) return [];
@@ -225,6 +252,17 @@ export function readLine(article: Article, chars: readonly string[], wanted: Rea
     const index = line.source[p.s]!;
     placed.set(index, [...(placed.get(index) ?? []), k]);
   });
+  if (scopeOf != null)
+    for (const index of wanted) {
+      const k = placed.get(index)?.[0];
+      if (k == null) continue;
+      for (let d = 0; d < pairs.length; d++) {
+        const near = [k - d, k + d].find((j) => pairs[j] != null && pairs[j]!.t >= 0);
+        if (near == null) continue;
+        scopeOf.set(index, article.scopes[rawAt(pairs[near]!)]!);
+        break;
+      }
+    }
   const readings: Reading[] = [];
   const readBlocks = new Set<number>();
   for (const index of wanted) {
