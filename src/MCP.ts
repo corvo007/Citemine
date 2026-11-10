@@ -265,7 +265,7 @@ server.tool(
 
 server.tool(
   "search_library",
-  "Semantic search across every library (or one, with libraryId). Returns evidence passages ranked by relevance. Each result includes paperId (for get_paper_details, read_paper) and objectId (unique chunk identifier).",
+  "Semantic search across every library (or one, with libraryId). Returns evidence passages ranked by relevance. Each result includes paperId (for get_paper_details, read_paper) and objectId (unique chunk identifier). Ask one question per call: passages are ranked against the whole query, so a query joining independent questions (say, a mechanism and a reported value) ranks passages that answer only one part low. Put each part in its own call.",
   {
     query: z.string().min(1).describe("Search query"),
     paperIds: z

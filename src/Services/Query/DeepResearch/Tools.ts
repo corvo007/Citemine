@@ -135,7 +135,7 @@ const TOOL_FIND_SIMILAR: ToolSpec = {
 const TOOL_SEARCH_LIBRARY: ToolSpec = {
   name: "search_library",
   description:
-    "Semantic search across ALL libraries (not just the current research library — includes papers from prior queries and other libraries). Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters to narrow results (e.g. excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en']).",
+    "Semantic search across ALL libraries (not just the current research library — includes papers from prior queries and other libraries). Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters to narrow results (e.g. excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en']). Ask one question per call: passages are ranked against the whole query, so a query joining independent questions (say, a mechanism and a reported value) ranks passages that answer only one part low. Put each part in its own call; batch_execute runs them together.",
   parameters: toParams(searchLibraryParamsSchema),
 };
 

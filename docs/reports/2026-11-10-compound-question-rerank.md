@@ -3,7 +3,7 @@
 > 日期：2026-11-10
 > 起因：竞品快扫的同题对照（`docs/research/2026-11-10-sciverse-inkstone-competitor-scan.md` §2 补查）发现，本地库里有 Fukuda 2020 综述，它的 Table 2 列出 9 组病人的肿瘤/血硼比（T/B），却不在 `search_library` 的前 30 段里。用户要求查原因
 > 题目：「Does boronophenylalanine uptake in tumors depend on LAT1 expression, and what tumor-to-blood boron ratios are reported in BNCT?」，两个互相独立的子问题（机制 + 数值）拼成一句
-> 状态：根因已定位，未改代码；修法待用户决定
+> 状态：根因已定位。用户 11-10 决定只做方案 2：MCP 与 DR 的 `search_library` 工具说明加上「一次问一个问题」，检索与重排不动
 
 ## 结论
 
@@ -54,13 +54,13 @@
 
 取最高分不够，因为分数在 1 附近饱和：子问题 1（LAT1）下有 22 段 ≥ 0.99，表格在子问题 2 下是 0.988，被那一批挤下去。轮流取等于给每个子问题自己的名额，与教训 #76「有限名额按排名给」同一个思路。整题那一行重跑与实跑差 2–3 名，是重排接口本身的波动。
 
-## 修法候选（都未做）
+## 修法候选（11-10 只做了第 2 条）
 
 1. **快搜：有独立几部分的问题，按子问题分别重排、轮流取前 30**。待解决：
    - 子问题从哪来：判读已经在生成「方面」（独立的几部分各自列项，最多 4 项），但方面是标签，不是检索句；它现在与规划并行，重排要等它就会推迟
    - 什么时候拆：Ammann et al. 2025 指出问题本身已经具体时，拆解适得其反（`docs/research/2026-11-01-evidence-aspect-decomposition.md` §4.1）；只对真有独立部分的题拆
    - 代价：重排调用次数乘以子问题数；重排本来就是时延瓶颈（正常中位 4.9 s），须并行
-2. **MCP `search_library`：工具说明写明「一次只问一个问题，复合问题拆成几次调用」**（提示词管质量，第一原则 #12）。DR agent 的查询本来就是短关键词（`scripts/t6-search-library-check.ts` 里的 6 个真实调用），受影响的主要是外部 agent。改了工具说明按惯例做 MCP 黑盒测试
+2. **MCP `search_library`：工具说明写明「一次只问一个问题，复合问题拆成几次调用」**（提示词管质量，第一原则 #12）。DR agent 的查询本来就是短关键词（`scripts/t6-search-library-check.ts` 里的 6 个真实调用），受影响的主要是外部 agent。**已做**：MCP（`src/MCP.ts`）与 DR（`Services/Query/DeepResearch/Tools.ts`）的工具说明都加了「一次问一个问题；查询里拼着几个独立问题时，只回答其中一部分的段落会排得低，每部分单独调用」，DR 版另提示用 `batch_execute` 一起跑。按用户要求从简，未做 MCP 黑盒测试
 3. 不建议：
    - 调大 `search_library` 每路 50：不是根因，进了池重排后仍在 30 名外
    - 整题与子问题取最高分：分数饱和，见上表
