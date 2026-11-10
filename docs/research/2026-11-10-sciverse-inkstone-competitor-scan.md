@@ -36,7 +36,7 @@
 
 补查（同日）：
 - **Sciverse 漏在排序，不在覆盖**：Wittig 2009（EORTC 11001）在它库里有全文，按题名搜排第一（但返回的是题名作者块），原题 27 条里却没有它。按题名搜时，一本书的参考文献列表也被当作证据返回
-- **CiteMine 也漏了**：Fukuda 2020 综述在本地库里，它的 Table 2 列出 9 组病人的 T/B（正是后半问的最佳证据），但原题 `search/library` 的前 30 段里没有它。限定这篇论文时重排分 0.706，够排到第 27 名左右，说明是召回阶段没捞上来，不是重排压下去的。端砚的论文检索把这篇排在第 3
+- **CiteMine 也漏了**：Fukuda 2020 综述在本地库里，它的 Table 2 列出 9 组病人的 T/B（正是后半问的最佳证据），但原题 `search/library` 的前 30 段里没有它。限定这篇论文时重排分 0.706，够排到第 27 名左右，说明是召回阶段没捞上来，不是重排压下去的。端砚的论文检索把这篇排在第 3。追查结果：`search_library` 路径确实是召回没进池；快搜路径召回到了，是重排对两部分问题整体打分把它压到第 43，见 `docs/reports/2026-11-10-compound-question-rerank.md`
 - **CiteMine 找到了反证**：前 30 段里有 2011 年的「BPA uptake does not correlate with LAT1 and Ki67 expressions in tumor samples」（第 25、27 段）。端砚两种对话都写「strongly dependent」，没提反证
 
 ### 2.1 端砚对话 · 深度
