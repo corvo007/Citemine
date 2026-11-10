@@ -360,7 +360,10 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   } finally {
     enrichSpan?.end();
   }
+  // What the path adds to a search: how long ranking waits for it once enrichment is done.
+  const coCitationWaitStart = Date.now();
   const coCitationOutcome = await coCitation;
+  log.info({ module: "Search" }, `Co-citation path ready ${Date.now() - coCitationWaitStart} ms after enrichment`);
   let coCitationPath: NormalizedPaper[] = [];
   if ("error" in coCitationOutcome) {
     if (isStopped(signal)) throw coCitationOutcome.error;
