@@ -1,5 +1,5 @@
 import { rankByCoCitation, type CoCitationPlan } from "@/Lib/OnlineRankScoring";
-import { isSameWork, normalizedTitleKey } from "@/Lib/WorkIdentity";
+import { isSameWork, workTitleKey } from "@/Lib/WorkIdentity";
 import { annotateProvenance } from "@/Services/Online/SearchDispatch";
 import { referenceSources, type ReferenceSource } from "@/Services/Online/ReferenceSources";
 import type { ReferenceLookupIds } from "@/Providers/References/Types";
@@ -77,7 +77,7 @@ async function pathFrom(
   const byTitle = new Map<string, NormalizedPaper[]>();
   for (const p of candidates) {
     if (p.doi != null) byDoi.set(p.doi.toLowerCase(), p);
-    const key = normalizedTitleKey(p.title);
+    const key = workTitleKey(p.title);
     if (key != null) byTitle.set(key, [...(byTitle.get(key) ?? []), p]);
   }
   const ranked: NormalizedPaper[] = [];
@@ -86,7 +86,7 @@ async function pathFrom(
     if (ranked.length === plan.limit) break;
     const candidate =
       byDoi.get(work.doi?.toLowerCase() ?? "") ??
-      byTitle.get(normalizedTitleKey(work.title) ?? "")?.find((p) => isSameWork(p, work));
+      byTitle.get(workTitleKey(work.title) ?? "")?.find((p) => isSameWork(p, work));
     // Widely cited is not sound: critiques and later trials keep citing a retracted study.
     if (work.isRetracted || candidate?.isRetracted === true) continue;
     // A work of unknown year is not taken for a recent one.

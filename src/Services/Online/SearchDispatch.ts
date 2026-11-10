@@ -12,7 +12,7 @@ import type { ProgressLine } from "@/Types/Progress";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 import { journalQualityKey } from "@/Lib/MetadataText";
-import { normalizedTitleKey, prefersVersion, sameFirstAuthor } from "@/Lib/WorkIdentity";
+import { prefersVersion, sameFirstAuthor, workTitleKey } from "@/Lib/WorkIdentity";
 
 export { normalizeS2Paper };
 export type { NormalizedPaper };
@@ -374,7 +374,7 @@ export function dedup(
   const novel: NormalizedPaper[] = [];
   for (const p of papers) {
     const doiKey = p.doi?.toLowerCase();
-    const titleKey = normalizedTitleKey(p.title);
+    const titleKey = workTitleKey(p.title);
     const sameDoi = doiKey != null ? seenDoi.get(doiKey) : undefined;
     const sameTitle =
       sameDoi == null && titleKey != null

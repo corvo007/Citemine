@@ -43,6 +43,28 @@ export function retractedByTitle(title: string | null | undefined): boolean {
   return title != null && RETRACTION_TITLE.test(title);
 }
 
+/** Words two versions of one title gain or lose without becoming another paper. */
+const TITLE_FILLER_WORDS = new Set(["a", "an", "the", "and", "of"]);
+
+/**
+ * A title reduced for telling at search time whether two records are one work: its words in lowercase,
+ * without articles, "and" or "of", and without a final "s" (not "ss"). A preprint and its journal version
+ * often differ that much: "scGPT: Towards Building a Foundation Model…" and "scGPT: toward building a
+ * foundation model…" both took places in one top ten (11-10). Null when too short to tell papers apart.
+ * Looser than `normalizedTitleKey`, which the stored title fingerprints are made from and stays as it is;
+ * a title match also needs a first author both records can share (`isSameWork`, `dedup`).
+ */
+export function workTitleKey(title: string | null | undefined): string | null {
+  if (title == null || title.length === 0) return null;
+  const key = plainMetadataText(title)
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0 && !TITLE_FILLER_WORDS.has(word))
+    .map((word) => (word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word))
+    .join("");
+  return key.length < 10 ? null : key;
+}
+
 /** The name tokens of a paper's first author longer than an initial, lowercase. */
 function firstAuthorTokens(authors: readonly string[] | undefined): Set<string> {
   const first = normalizeMetadataAuthors(authors?.slice(0, 1))[0] ?? "";
@@ -75,8 +97,8 @@ export function isSameWork(
   b: Pick<NormalizedPaper, "doi" | "title" | "authors">,
 ): boolean {
   if (a.doi != null && b.doi != null && a.doi.toLowerCase() === b.doi.toLowerCase()) return true;
-  const key = normalizedTitleKey(a.title);
-  return key != null && key === normalizedTitleKey(b.title) && sameFirstAuthor(a.authors, b.authors);
+  const key = workTitleKey(a.title);
+  return key != null && key === workTitleKey(b.title) && sameFirstAuthor(a.authors, b.authors);
 }
 
 /**
