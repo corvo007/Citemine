@@ -25,7 +25,7 @@ import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { domainToSources } from "@/Lib/DomainProviderMatrix";
 import { log } from "@/Lib/Logger";
-import { metadataFallbackFromPaper } from "@/Lib/AbstractEvidence";
+import { abstractSourceKey, metadataFallbackFromPaper } from "@/Lib/AbstractEvidence";
 
 const METADATA_FALLBACK_MIN = 5;
 /**
@@ -150,7 +150,7 @@ export async function onlineSearch(
             const paper = ranked.find((p) =>
               failedDoi != null && p.doi != null ? p.doi === failedDoi : item.input.metadata?.title === p.title,
             );
-            if (paper != null) collectFallback(metadataFallbacks, paper, plan);
+            if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper), plan);
           }
         }
       } catch (err) {
@@ -161,7 +161,7 @@ export async function onlineSearch(
     },
     (paper, reason) => {
       log.warn({ module: "OnlineSearch" }, `Paper fallback: "${paper.title.slice(0, 60)}" — ${reason}`);
-      collectFallback(metadataFallbacks, paper, plan);
+      collectFallback(metadataFallbacks, paper, rankOf(paper), plan);
     },
     acquisitionSignal,
   );
@@ -177,7 +177,7 @@ export async function onlineSearch(
     ingested = ingested.filter((workId) => !withdrawn.has(workId));
     for (const workId of withdrawn) {
       const paper = attempted.get(workId);
-      if (paper != null) collectFallback(metadataFallbacks, paper, plan);
+      if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper), plan);
       progress.paper(workId, "embedding", "failed", "Its vectors were not all written; withdrawn", paper?.title);
     }
   }
@@ -211,6 +211,15 @@ export async function onlineSearch(
 
   if (funnel != null) {
     emitIngestEvent(tracer, funnel, ranked.length, ingested.length, metadataFallbacks.length);
+  }
+
+  // Every candidate that did not become full text brings its abstract, the ones the quota stopped
+  // included: once the target was met they were dropped unread, their abstracts already in hand (11-10).
+  const fullText = new Set(ingested.flatMap((workId) => attempted.get(workId) ?? []));
+  const withAbstract = new Set(metadataFallbacks.map(abstractSourceKey));
+  for (const paper of ranked) {
+    if (!fullText.has(paper) && !withAbstract.has(abstractSourceKey(paper)))
+      collectFallback(metadataFallbacks, paper, rankOf(paper), plan);
   }
 
   metadataFallbacks.sort((a, b) => a.rank - b.rank);
@@ -255,7 +264,8 @@ function emitIngestEvent(
 
 // ─── Helpers ───
 
-function collectFallback(pool: MetadataFallback[], paper: NormalizedPaper, plan?: QueryPlan): void {
-  const fallback = metadataFallbackFromPaper(paper, pool.length + 1, plan != null ? scoreByKeywords(paper, plan) : 0);
+/** Adds the paper's abstract as evidence, ranked where the paper was among the candidates (0-based). */
+function collectFallback(pool: MetadataFallback[], paper: NormalizedPaper, rank: number, plan?: QueryPlan): void {
+  const fallback = metadataFallbackFromPaper(paper, rank + 1, plan != null ? scoreByKeywords(paper, plan) : 0);
   if (fallback != null) pool.push(fallback);
 }
