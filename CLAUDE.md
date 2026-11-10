@@ -203,7 +203,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 模式 | 当前实测 | SLO | 瓶颈 |
 | --- | --- | --- | --- |
 | Local 快搜 | 只列证据 15.6 s（p50，11-07 起 86 次，多为 42 题重放）；11-08 凌晨重测 10 题：只列证据 43 s、回答 58 s（p50），重排端点当时慢 5–7 倍，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`「本地模式重测」 | ≤ 30 s | 重排（正常中位 4.9 s，延迟离散时 1–69 s）+ 判读约 6 s + planning 3 s；回答生成约 20 s；首条证据要等重排完 |
-| Online 快搜 | 只列证据 35–54 s（hybrid，11-08 调参后 8 次串行，含 2 道新题；不含回答约 20 s，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`）；11-10 入库目标改 8 篇后，10 道在线题带回答中位 73 s（检索 + 获取 40 s，回答约 29 s），9/10 超 60 s（改前 66 s、7/10），见 `docs/reports/2026-11-10-online-routes-review.md` | ≤ 60 s | 获取 + 入库 p50 11–15 s；长尾为 reranker 超时重试（30 s 一次，11-08 试过 20 s 后撤回）与 PDF OCR |
+| Online 快搜 | 只列证据 35–54 s（hybrid，11-08 调参后 8 次串行，含 2 道新题；不含回答约 20 s，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`）；11-10 共引另走一路、名额 5 / 10 后，10 道在线题带回答中位 54.5 s（检索 + 获取 29 s），3/10 超 60 s（8 / 12 + 融合时 73 s、9/10），见 `docs/plans/2026-11-10-classic-vs-recent-preference.md` 文末 | ≤ 60 s | 获取 + 入库 p50 11–15 s；长尾为 reranker 超时重试（30 s 一次，11-08 试过 20 s 后撤回）与 PDF OCR |
 | 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02）；141 ms/页（11-08 优化后，6 篇 156 页热态，优化前 258）；11-09 去掉版面模型没用的 mask 输出后 126 ms/页 | — | 版面检测：DML 39 / CPU 575 / CoreML 139–213 ms/页，页间流水后其余阶段都藏在它后面；CoreML 编译结果缓存在 `${DATA_DIR}/cache/layout-model/`（约 440 MB），模型加载命中缓存 2.8 s、首次 13 s，在线快搜 / DR 开始时提前做。分阶段计时 `docs/reports/2026-11-08-local-extraction-stage-timings.md`（`TRACE=1` 每页每阶段进 trace，`scripts/time-local-extraction.ts` 单独量）；11-08 两方审阅与当日实施（NCNN SIMPLEOMP 多线程、页间流水、锁拆分、缓存、预热）见 `docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §7，逐节点测量与裁 mask 分支见同文档 §10；未做的是 TATR 上 GPU |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
 
