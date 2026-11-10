@@ -1,6 +1,11 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
 import { isExtractionPlaceholder } from "@/Lib/ChunkFilter";
-import { isSurelyNonEvidence, type ChunkPlacement } from "@/Lib/EvidenceClassifier";
+import {
+  INGEST_SKIP_THRESHOLD,
+  isSurelyNonEvidence,
+  nonEvidenceScore,
+  type ChunkPlacement,
+} from "@/Lib/EvidenceClassifier";
 import { htmlTableToMarkdown } from "@/Lib/HtmlTable";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
 import { plainMetadataText } from "@/Lib/MetadataText";
@@ -155,19 +160,17 @@ const SECTION_START_LABELS = new Set(["Title", "Section-header", "Abstract"]);
  * Body paragraphs of one section form one evidence unit before size splitting, as markdownToRegions already
  * does per heading: a sentence cut by a missed layout merge rides with its section instead of standing alone
  * as a fragment (11-10: a fifth of PDF body chunks were such fragments, against 2% from HTML). A heading,
- * table, figure, caption, footnote, reference entry or margin text ends the run; PDF body text takes the
+ * table, figure, caption or footnote ends the run; PDF body text takes the
  * heading it follows as its section. Text before the first heading or abstract (title block, authors,
  * affiliations) is not packed, and a region carrying an extraction issue stays alone so the issue keeps
- * pointing at its own text. A paragraph the evidence classifier is sure is not evidence (a declaration after the
- * conclusion, a licence line) stays alone too: packed, it would either take the evidence beside it out of
- * retrieval or ride into it.
+ * pointing at its own text.
  */
-function packSectionText(regions: ContentRegion[], fulltextSource: string): ContentRegion[] {
+function packSectionText(regions: ContentRegion[]): ContentRegion[] {
   const packed: ContentRegion[] = [];
   let heading: string | null = null;
   let structured = false;
   let open: ContentRegion | null = null;
-  for (const [i, region] of regions.entries()) {
+  for (const region of regions) {
     if (region.type === "text" && SECTION_START_LABELS.has(region.layoutLabel)) {
       structured ||= region.layoutLabel !== "Title";
       heading = region.layoutLabel === "Section-header" ? (region.caption ?? region.content).trim() : null;
@@ -177,14 +180,7 @@ function packSectionText(regions: ContentRegion[], fulltextSource: string): Cont
       region.type === "text" &&
       region.layoutLabel === "Text" &&
       region.extractionIssue == null &&
-      (structured || region.caption != null) &&
-      !isSurelyNonEvidence(region.content, {
-        fulltextSource,
-        sourcePage: region.sourcePage === undefined ? region.pageNum : region.sourcePage,
-        chunkIndex: i + 1,
-        lastChunkIndex: regions.length,
-        section,
-      });
+      (structured || region.caption != null);
     if (packable && open != null && open.caption === section) {
       const sourceLinks: ContentRegion["sourceLinks"] =
         open.sourceLinks != null || region.sourceLinks != null
@@ -201,8 +197,7 @@ function packSectionText(regions: ContentRegion[], fulltextSource: string): Cont
       continue;
     }
     open = packable ? { ...region, caption: section } : null;
-    // Other text after a heading (footnote, reference entry, caption, margin text) belongs to that section too, as
-    // in the Markdown path: a reference list under "References" is then known by its section.
+    // Other text after a heading (footnote, caption) belongs to that section too, as in the Markdown path.
     const sectioned =
       region.type === "text" &&
       region.caption == null &&
@@ -213,6 +208,55 @@ function packSectionText(regions: ContentRegion[], fulltextSource: string): Cont
     packed.push(open ?? sectioned);
   }
   return packed;
+}
+
+/**
+ * A packed text unit holding both evidence and text the classifier is sure is not evidence is cut between them:
+ * the declarations after a conclusion would otherwise take the conclusion out of retrieval, and a licence line
+ * inside a section would ride into it. The unit's own score sets where it starts; a paragraph opens a new piece
+ * only when it is as sure of the other side (above INGEST_SKIP_THRESHOLD, or below 1 minus it), and the
+ * uncertain ones stay with the piece they are in. A single reference entry is uncertain where a reference list
+ * is not, so a list stays whole. Links go with the paragraph that shows their label.
+ */
+function separateNonEvidence(regions: ContentRegion[], fulltextSource: string): ContentRegion[] {
+  return regions.flatMap((region, i) => {
+    if (region.type !== "text" || region.layoutLabel !== "Text" || region.extractionIssue != null) return [region];
+    const parts = region.content
+      .split(/\n{2,}/)
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+    if (parts.length < 2) return [region];
+    const placement: ChunkPlacement = {
+      fulltextSource,
+      sourcePage: region.sourcePage === undefined ? region.pageNum : region.sourcePage,
+      chunkIndex: i + 1,
+      lastChunkIndex: regions.length,
+      section: region.caption,
+    };
+    let nonEvidence = nonEvidenceScore(region.content, placement) > INGEST_SKIP_THRESHOLD;
+    const pieces: string[][] = [];
+    for (const part of parts) {
+      const score = nonEvidenceScore(part, placement);
+      const flips = nonEvidence ? score < 1 - INGEST_SKIP_THRESHOLD : score > INGEST_SKIP_THRESHOLD;
+      if (flips) nonEvidence = !nonEvidence;
+      const last = pieces.at(-1);
+      if (flips || last == null) pieces.push([part]);
+      else last.push(part);
+    }
+    if (pieces.length === 1) return [region];
+    const owner = (label: string) => Math.max(0, label.length > 0 ? parts.findIndex((p) => p.includes(label)) : 0);
+    let first = 0;
+    return pieces.map((piece) => {
+      const range = [first, first + piece.length] as const;
+      first += piece.length;
+      const content = piece.join("\n\n");
+      const links = region.sourceLinks?.filter((link) => {
+        const k = owner(link.label);
+        return k >= range[0] && k < range[1];
+      });
+      return { ...region, content, lines: [], ...(links != null ? { sourceLinks: links } : {}) };
+    });
+  });
 }
 
 /**
@@ -228,7 +272,7 @@ export function projectRegions(
   // Every ingestion source passes here. Clean before splitting so signed URLs cannot consume chunk budgets.
   // Page furniture goes before packing, so a running head cannot end a section; splitting may leave empties.
   const cleaned = filterNoise(regions.map(cleanEvidenceRegion));
-  const processed = filterNoise(splitOversizedRegions(packSectionText(cleaned, fulltextSource)));
+  const processed = filterNoise(splitOversizedRegions(separateNonEvidence(packSectionText(cleaned), fulltextSource)));
   // The header title is cleaned like the stored work title, so readers can strip it by that title.
   title = title == null ? undefined : plainMetadataText(title);
   return processed.map((r, i) => {
