@@ -98,7 +98,8 @@ export const paddleOcrProviderSchema = z.object({
   enabled: z.boolean().default(true),
   serviceUrl: httpUrlSchema,
   token: z.string().default(""),
-  timeoutMs: z.number().int().positive().default(30000),
+  // One synchronous call parses the whole PDF: an 8-page paper took 254 s from here (11-10, 44 s of it connecting).
+  timeoutMs: z.number().int().positive().default(600000),
 });
 
 export const mineruProviderSchema = z.object({

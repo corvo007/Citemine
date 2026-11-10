@@ -36,7 +36,8 @@ export const pagePrunedResultSchema = z
   .object({
     width: z.number(),
     height: z.number(),
-    page_count: z.number(),
+    // The live service sends null per page (11-10); nothing reads it.
+    page_count: z.number().nullable(),
     parsing_res_list: z.array(parsingBlockSchema),
     layout_det_res: z.object({ boxes: z.array(layoutBoxSchema) }).passthrough(),
     model_settings: z.record(z.string(), z.unknown()),

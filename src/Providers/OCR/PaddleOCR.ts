@@ -16,7 +16,14 @@ import { log } from "@/Lib/Logger";
 
 export const adapter: OcrAdapter<"paddleocr"> = {
   parse(config, pdfPath, options) {
-    return parsePdfWithPaddleOcr(config.serviceUrl, config.token, pdfPath, options?.skipImages, options?.signal);
+    return parsePdfWithPaddleOcr(
+      config.serviceUrl,
+      config.token,
+      pdfPath,
+      config.timeoutMs,
+      options?.skipImages,
+      options?.signal,
+    );
   },
 };
 
@@ -29,10 +36,11 @@ export async function parsePdfWithPaddleOcr(
   serviceUrl: string,
   token: string,
   pdfPath: string,
+  timeoutMs: number,
   skipImages?: boolean,
   signal?: AbortSignal,
 ): Promise<ContentRegion[]> {
-  const pages = await withRetry(() => callRestructurePages(serviceUrl, token, pdfPath, signal), {
+  const pages = await withRetry(() => callRestructurePages(serviceUrl, token, pdfPath, timeoutMs, signal), {
     label: "OCR restructure",
     attempts: 2,
     baseDelayMs: 2000,
@@ -103,6 +111,7 @@ async function callRestructurePages(
   serviceUrl: string,
   token: string,
   pdfPath: string,
+  timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<PageResult[]> {
   const fileBytes = await readFile(pdfPath);
@@ -118,7 +127,7 @@ async function callRestructurePages(
       file: fileData,
       fileType: 0,
     }),
-    timeout: 120_000,
+    timeout: timeoutMs,
     signal,
   });
 

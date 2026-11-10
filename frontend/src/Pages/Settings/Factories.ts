@@ -146,7 +146,7 @@ export function createFullTextProvider(provider: FullTextProviderConfig["provide
 export function createOcrProvider(provider: OcrProviderConfig["provider"]): OcrProviderConfig {
   switch (provider) {
     case "paddleocr":
-      return { provider, enabled: true, serviceUrl: "http://127.0.0.1:8000", token: "", timeoutMs: 30000 };
+      return { provider, enabled: true, serviceUrl: "http://127.0.0.1:8000", token: "", timeoutMs: 600000 };
     case "mineru":
       return {
         provider,
