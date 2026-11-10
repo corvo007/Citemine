@@ -98,7 +98,15 @@ function shuffle<T>(items: T[], random: () => number): T[] {
 }
 
 function stratumOf(row: Row & { body: string }, lastIndex: number): Stratum | null {
-  const eligible = row.hasView === 1 && isSubstantiveTextBody(row.body, row.title, row.section);
+  const eligible =
+    row.hasView === 1 &&
+    isSubstantiveTextBody(row.body, row.title, {
+      fulltextSource: row.source,
+      sourcePage: row.sourcePage,
+      chunkIndex: row.chunkIndex,
+      lastChunkIndex: lastIndex,
+      section: row.section,
+    });
   if (!eligible) return row.body.trim().length >= FILTERED_MIN_CHARS ? "filtered_out" : null;
   if (row.source === "html_api") return "html";
   if (row.sourcePage === 1) return "pdf_first_page";

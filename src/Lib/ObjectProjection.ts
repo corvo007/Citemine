@@ -1,5 +1,5 @@
 import type { ContentRegion, ProjectedObject } from "@/Types/Retrieval";
-import { isExtractionPlaceholder, isNonEvidenceSection, isReferenceContent } from "@/Lib/ChunkFilter";
+import { isExtractionPlaceholder, isNonEvidenceSectionHeading } from "@/Lib/ChunkFilter";
 import { htmlTableToMarkdown } from "@/Lib/HtmlTable";
 import { buildContextPrefix } from "@/Lib/ContextPrefix";
 import { plainMetadataText } from "@/Lib/MetadataText";
@@ -191,7 +191,16 @@ function packSectionText(regions: ContentRegion[]): ContentRegion[] {
       continue;
     }
     open = packable ? { ...region, caption: section } : null;
-    packed.push(open ?? region);
+    // Other text after a heading (footnote, reference entry, caption, margin text) belongs to that section too, as
+    // in the Markdown path: a reference list under "References" is then known by its section.
+    const sectioned =
+      region.type === "text" &&
+      region.caption == null &&
+      heading != null &&
+      !SECTION_START_LABELS.has(region.layoutLabel)
+        ? { ...region, caption: heading }
+        : region;
+    packed.push(open ?? sectioned);
   }
   return packed;
 }
@@ -236,20 +245,10 @@ function generateViews(region: ContentRegion, title?: string): ProjectedObject["
   if (region.content.length > 0 && !isExtractionPlaceholder(region.content)) {
     // FTS accepts newlines. Keep normalized table row boundaries for evidence readback.
     const ftsContent = region.content;
-    // Skip heading-only chunks for text regions — these pollute retrieval with
-    // section titles like "3.4. Methods" or "Polymeric nanoparticles". The heading
-    // is already included as a contextual prefix on the next substantive chunk.
-    if (
-      ftsContent.length > 0 &&
-      !(
-        region.type === "text" &&
-        (isNonEvidenceSection(ftsContent) ||
-          isReferenceContent(ftsContent) ||
-          (region.caption != null &&
-            isNonEvidenceSection(region.caption) &&
-            (ftsContent.length < 200 || isReferenceContent(ftsContent, 0.3))))
-      )
-    ) {
+    // Whether text is evidence is decided at retrieval by the evidence classifier, which can be retrained; a view
+    // skipped here is gone for good (11-10: the patterns once applied here skipped real evidence). Only a stored
+    // reference / acknowledgement section heading is final at ingestion, as it is at retrieval.
+    if (!(region.type === "text" && region.caption != null && isNonEvidenceSectionHeading(region.caption))) {
       // Contextual Chunk Header: prepend paper title + section heading for embedding context.
       // Skip caption in prefix when it equals ftsContent to avoid duplication (e.g., image regions where content == caption).
       const captionForPrefix = region.caption !== null && region.caption !== ftsContent ? region.caption : null;

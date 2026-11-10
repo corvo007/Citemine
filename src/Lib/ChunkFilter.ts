@@ -6,6 +6,7 @@
  */
 
 import { htmlToText } from "@/Lib/HtmlParser";
+import { isLikelyNonEvidence, type ChunkPlacement } from "@/Lib/EvidenceClassifier";
 
 /**
  * Numbered section heading: "3. Title", "3.4. Title", "28.3.4.2 Title".
@@ -435,25 +436,19 @@ function matchesPaperTitle(body: string, paperTitle: string | null, sectionHeadi
   return footer?.[1] != null && normalize(footer[1]) === title;
 }
 
-/** Validate an authoritative text body, without its retrieval context prefix. */
-export function isSubstantiveTextBody(
-  body: string,
-  paperTitle: string | null,
-  sectionHeading?: string | null,
-): boolean {
+/**
+ * Validate an authoritative text body, without its retrieval context prefix. Code keeps the binary invariants:
+ * too short, a placeholder, the paper's own title, a stored reference / acknowledgement section heading. Whether
+ * the text is evidence is the classifier's call (EvidenceClassifier, 11-10), not a pattern list: the patterns
+ * that were here let 15% non-evidence through and dropped a quarter of what they filtered as real evidence.
+ */
+export function isSubstantiveTextBody(body: string, paperTitle: string | null, placement: ChunkPlacement): boolean {
   const trimmed = body.trim();
   if (trimmed.length < 30 || isExtractionPlaceholder(trimmed)) return false;
-  if (matchesPaperTitle(trimmed, paperTitle, sectionHeading)) return false;
+  if (matchesPaperTitle(trimmed, paperTitle, placement.section)) return false;
   // Use stored structural metadata, never a guessed split of the displayed prefix.
-  if (sectionHeading != null && isNonEvidenceSectionHeading(sectionHeading)) return false;
-  // A table's title as its own passage ("Table 3. Suzuki-Miyaura Coupling of Various Aryl Chlorides"):
-  // the table object carries it with the data, and alone it reports nothing. Not figures: the full-text
-  // path keeps no images, so a figure's caption is the only place it is indexed, and often states a finding.
-  // A capital or bracket follows a caption's label; prose continues in lower case ("Table 1 shows …").
-  const tableLabel = /^(?:Table|Tab\.)\s*S?\d+[A-Za-z]?(?:[.:|]\s*|\s+(?=[A-Z(]))/;
-  if (tableLabel.test(trimmed) && trimmed.length < 200 && !/[.!?。]\s+\S/.test(trimmed.replace(tableLabel, "")))
-    return false;
-  return !isLikelyHeading(trimmed) && !isNonEvidenceSection(trimmed) && !isReferenceContent(trimmed);
+  if (placement.section != null && isNonEvidenceSectionHeading(placement.section)) return false;
+  return !isLikelyNonEvidence(body, placement);
 }
 
 function isMediaBoilerplate(text: string): boolean {

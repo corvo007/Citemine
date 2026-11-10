@@ -3,12 +3,11 @@ import { objectTypeSchema, viewTypeSchema } from "@/Types/Retrieval";
 import {
   isExtractionPlaceholder,
   isLikelyHeading,
-  isNonEvidenceSection,
-  isReferenceContent,
   isSubstantiveMediaBody,
   isSubstantiveTextBody,
   stripExtractionMarker,
 } from "@/Lib/ChunkFilter";
+import { isLikelyNonEvidence, UNKNOWN_PLACEMENT } from "@/Lib/EvidenceClassifier";
 
 export const evidencePolicyViewSchema = z.object({
   viewId: z.string(),
@@ -24,6 +23,11 @@ export type EvidencePolicyView = z.infer<typeof evidencePolicyViewSchema>;
 export const authoritativeEvidenceViewSchema = evidencePolicyViewSchema.extend({
   body: z.string().nullable(),
   title: z.string().nullable(),
+  /** Where the chunk sits in its paper, for the evidence classifier (works.fulltext_source, page, chunk order). */
+  fulltextSource: z.string().nullable(),
+  sourcePage: z.number().nullable(),
+  chunkIndex: z.number().nullable(),
+  lastChunkIndex: z.number().nullable(),
 });
 export type AuthoritativeEvidenceView = z.infer<typeof authoritativeEvidenceViewSchema>;
 
@@ -34,21 +38,24 @@ export const evidenceViewEvaluationSchema = z.object({
 });
 export type EvidenceViewEvaluation = z.infer<typeof evidenceViewEvaluationSchema>;
 
-/** Preserve the pre-existing first-stage filter, including its prefix heuristic. */
+/** A text view's body after its "Title > Section: " context prefix, guessed from the displayed content. */
+function legacyTextBody(view: EvidencePolicyView): string {
+  const idx = view.content.lastIndexOf("> ");
+  return idx >= 0 ? view.content.slice(idx + 2).trimStart() : view.content;
+}
+
+/**
+ * First-stage filter on the displayed view. For text it keeps only the binary invariants; whether text is
+ * evidence is decided once, on the stored body, by the classifier (evaluateEvidenceView). Deciding it here too
+ * would drop text on less information before the authoritative check sees it.
+ */
 export function isLegacyShortViewEligible(view: EvidencePolicyView): boolean {
   if (view.content.length === 0) return false;
   if (view.objectType !== "text")
     return isSubstantiveMediaBody(view.content, null, view.caption, view.objectType === "table");
   if (view.viewType === "caption_text") return !isLikelyHeading(view.content);
-  const idx = view.content.lastIndexOf("> ");
-  const body = idx >= 0 ? view.content.slice(idx + 2).trimStart() : view.content;
-  return (
-    body.length >= 30 &&
-    !isExtractionPlaceholder(body) &&
-    !isLikelyHeading(body) &&
-    !isNonEvidenceSection(body) &&
-    !isReferenceContent(body)
-  );
+  const body = legacyTextBody(view);
+  return body.length >= 30 && !isExtractionPlaceholder(body);
 }
 
 export function matchesAuthoritativeEvidenceView(
@@ -83,13 +90,27 @@ function evaluateKnownBody(
   const caption = bodySource === "caption" ? null : row.caption;
   const runtimeEligible =
     view.objectType === "text"
-      ? isSubstantiveTextBody(body, row.title, caption)
+      ? isSubstantiveTextBody(body, row.title, {
+          fulltextSource: row.fulltextSource,
+          sourcePage: row.sourcePage,
+          chunkIndex: row.chunkIndex,
+          lastChunkIndex: row.lastChunkIndex,
+          section: caption,
+        })
       : isSubstantiveMediaBody(body, row.title, caption, view.objectType === "table");
   return evaluation(body, bodySource, runtimeEligible);
 }
 
+/** Unmappable views: the invariants, and for text lexical views the classifier on the displayed body alone. */
 function fallbackEvaluation(view: EvidencePolicyView): EvidenceViewEvaluation {
-  return evaluation(view.content, "view_content", isLegacyShortViewEligible(view));
+  const eligible =
+    isLegacyShortViewEligible(view) &&
+    !(
+      view.objectType === "text" &&
+      view.viewType === "lexical_text" &&
+      isLikelyNonEvidence(legacyTextBody(view), { ...UNKNOWN_PLACEMENT, section: view.caption })
+    );
+  return evaluation(view.content, "view_content", eligible);
 }
 
 /** Structural availability only, never semantic relevance. Views whose stored body cannot be

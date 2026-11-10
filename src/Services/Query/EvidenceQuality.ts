@@ -41,7 +41,9 @@ export function readEvidenceBodies(
              rv.content, w.title, eo.caption,
              CASE WHEN json_valid(eo.raw_payload) THEN
                CASE WHEN json_type(eo.raw_payload, '$.content') = 'text'
-                 THEN json_extract(eo.raw_payload, '$.content') END END AS body
+                 THEN json_extract(eo.raw_payload, '$.content') END END AS body,
+             w.fulltext_source AS fulltextSource, eo.source_page AS sourcePage, eo.page_num AS chunkIndex,
+             (SELECT max(x.page_num) FROM evidence_objects x WHERE x.work_id = rv.work_id) AS lastChunkIndex
       FROM retrieval_views rv
       JOIN evidence_objects eo ON eo.id = rv.object_id AND eo.work_id = rv.work_id
       JOIN works w ON w.id = rv.work_id
