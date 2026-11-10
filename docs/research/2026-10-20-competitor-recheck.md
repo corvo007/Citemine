@@ -79,6 +79,13 @@
 
 **可借鉴**：Semantic Scholar 的 snippet search 端点（OpenScholar 索引）可作为 CiteMine 的一个补充召回源——开放获取论文在入库前即可做段落级召回，减少「先下载再检索」的延迟。未立项，是否评估待用户决定（立项则加入 CLAUDE.md 计划追踪）。
 
+## 5. 2026-11-10 补充：上海 AI Lab 的 Sciverse 与书生·端砚
+
+详见 [`2026-11-10-sciverse-inkstone-competitor-scan.md`](./2026-11-10-sciverse-inkstone-competitor-scan.md)。对本文的影响：
+- §4.3 第 3 条「未见监管库」需加限定：端砚工具广场已有 FDA 说明书（禁忌症 / 妊娠 / 老年用药）与 ClinicalTrials.gov 技能，是零散工具、由 Agent 自行调用，不进同一份报告交叉核对
+- §4.3 第 4 条中的「MCP」不再单独构成差异：Sciverse 一行 `npx` 给 Agent 3,071 万篇开放获取片段
+- §4.3「可借鉴」的补充召回源多了一个候选（Sciverse `agentic-search`），与 S2 snippet 合并成一件待决定的事，前提是先有召回漏检的证据
+
 ## 来源
 
 - [Elicit Pricing](https://elicit.com/pricing) · [Introducing Clinical Trials – Elicit](https://elicit.com/blog/clinical-trials)

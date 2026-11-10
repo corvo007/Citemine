@@ -36,6 +36,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [Sciverse / 点石 / Paper Schema / 书生·端砚 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 上海 AI Lab（MinerU 团队）一组产品。Sciverse 是给 Agent 用的数据层（3,071 万篇 MinerU 解析开放获取全文的片段检索 + MCP），BNCT 同题试用片段多为引言背景、增刊摘要归属错；端砚是通用 AI4S 工作台，深度对话几分钟出带表格的回答，但引用只到 DOI / 网页。护城河判断不变；「MCP 接入」「试验 + FDA 工具」本身不再是差异。点石（专利反应 / 逆合成）与 Paper Schema（仅 AI 会议论文）不接；Sciverse 作召回源与 S2 snippet 同格，等有召回漏检证据再评估。 | 2026-11-10 |
 | [CiteMine 与 OpenScholar 组件接入核查](./2026-10-20-openscholar-component-integration.md) | 召回、嵌入、重排、回答、自反馈、引用逐项对照 OpenScholar（固定提交）。重排最易试接（兼容 /rerank 或 /score 即可复用 provider，阈值需重校）；嵌入需匹配 pooling/距离契约并全库重建；S2 snippet/search 远程片段召回需单独的片段身份与快照适配。仅调研，未实施。 | 2026-10-20 |
 | [快搜问题理解与检索式生成：外部实践](./2026-10-21-query-understanding-best-practices.md) | Cochrane 检索式结构、LLM Boolean 查询复现/AutoBool、ReDI 拆解、LLM 扩展失败条件、Scholar QA、PaSa。发现本地 FTS 未用概念组（同义词与跨语言实体被 AND）、结局被当必需概念、零结果无放宽；仅调研，未实施。 | 2026-10-21 |
 | [DR 报告出图：Mermaid / 结构化图说明 / SVG](./2026-10-25-dr-figures-mermaid-evaluation.md) | 人类综述的图分概念结构图与生物化学示意，前者是 DR 的地图价值所在。LLM 写 Mermaid 的两个 benchmark（能渲染≠正确，执行反馈修复消除大部分差距）；Node 端 `mermaid.parse` 实测；竞品无一做可溯源概念图。三路线矩阵，建议 Phase 1 Mermaid 三图型 + 验证纠错 + 图注引用，Phase 2 视结果转自绘。 | 2026-10-25 |
@@ -288,7 +289,7 @@
 | BabelDOC | funstory-ai/BabelDOC | — | [BabelDOC 分析](./2026-04-01-babeldoc-architecture-analysis.md) | ParagraphFinder R-tree，Node.js 无等价实现 |
 | DeepScientist | ResearAI/DeepScientist | 1.4K | [DeepScientist 分析](./2026-04-06-deepscientist-analysis.md) | ICLR 2026，Codex CLI harness。🔬 **最高质量科研 prompt**（8905 行/13 skills）：evidence-first 写作、outline-as-evidence-contract、3 Morandi 色板图表美学、Review≠Write≠Rebuttal 三分离、idea 评估（novelty+feasibility+defensibility）、experiment 设计、rebuttal 写作、finalization gate |
 
-### 快扫 / 竞品矩阵（26 个）
+### 快扫 / 竞品矩阵（30 个）
 
 | 项目 | 调研文档 | 一句话结论 |
 |------|---------|-----------|
@@ -322,6 +323,10 @@
 | scientify / ClawPhD / PaperFlow / claude-scientific-writer / research-superpower | [全景调研](./2026-03-30-open-source-landscape-survey.md) | 平庸 |
 | Patience | [Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) | 🔬 **假设驱动检索**：生成 3 个竞争性答案假设→每个独立生成检索词→验证+多样化二次检索，LitQA2 精度 90.3%（超 PaperQA2 的 85.2%） |
 | Aviary | [Benchmark 调研](./2026-03-29-academic-agent-benchmark-survey.md) | 5 环境 agent 评测框架 |
+| Sciverse / SciBase | [Sciverse 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | Agent 数据层，3,071 万篇开放获取全文片段检索 + MCP；与 S2 snippet 同格，片段质量一般 |
+| 书生·端砚 Intern InkStone | [Sciverse 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 通用 AI4S 工作台；深度对话是快搜竞品，输在溯源只到 DOI / 网页 |
+| 点石 DianShi | [Sciverse 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 专利反应 / 逆合成 MCP，不在 CiteMine 定位内 |
+| Paper Schema | [Sciverse 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 论文结构化对象，仅 AI 会议论文 |
 
 ### 代码无价值但 prompt/领域知识已蒸馏的（6 个）
 
