@@ -87,6 +87,9 @@ function formatTask(task: ResearchTask): string {
     `**Sub-question:** ${task.subQuestion}`,
     `**Initial search queries:** ${task.searchQueries.join(", ")}`,
     task.preferredDatabases ? `**Preferred databases:** ${task.preferredDatabases.join(", ")}` : "",
+    task.minQualityTier != null
+      ? `**Minimum journal tier:** ${task.minQualityTier} (1 top, 2 high, 3 medium, 4 low); pass it to search_online and search_library as filters.minSourceQuality`
+      : "",
     `\nFollow the Research Protocol in your system prompt.`,
   ]
     .filter(Boolean)

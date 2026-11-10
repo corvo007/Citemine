@@ -715,7 +715,11 @@ export const researchTaskSchema = z.object({
   subQuestion: z.string(),
   searchQueries: z.array(z.string()),
   preferredDatabases: z.array(z.string()).optional(),
-  minQualityTier: z.number().optional(),
+  /** Shown to the researcher, who passes it to its searches as filters.minSourceQuality. */
+  minQualityTier: z
+    .number()
+    .optional()
+    .describe("Lowest journal quality tier the evidence should come from: 1 top, 2 high, 3 medium, 4 low"),
   /** Verification-target IDs explicitly covered by this task during re-decomposition. */
   coversVerificationTargets: z.array(z.string()).optional(),
 });
