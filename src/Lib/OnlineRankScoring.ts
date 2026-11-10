@@ -254,6 +254,11 @@ export function rankByCoCitation(
  * Mix the relevance order with the co-citation path by reciprocal ranks: the reranker judges whether a
  * title and abstract answer the question and scores landmark papers low (Takahashi 2006 0.35 for
  * induced pluripotent stem cells), so the path ranks them on its own instead of inflating that score.
+ *
+ * In effect the path's works come first: with at most five on it and k = 60, the last of them scores
+ * at least 1/65 + 1/(60 + n) in a pool of n, above 1/61 for the first paper off the path while n is
+ * under 930 (pools hold 100–300). Among themselves they are ordered by both ranks. The path is the seeding of a field's landmark works,
+ * which take that many acquisition slots ahead of the relevance order.
  * Not `rrfFuse` from local retrieval, which merges passage lists with top-rank bonuses tuned there.
  */
 export function fuseRankPaths<T>(relevanceOrder: readonly T[], coCitationRank: (item: T) => number | undefined): T[] {
