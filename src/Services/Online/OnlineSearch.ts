@@ -82,8 +82,12 @@ export async function onlineSearch(
   let ingested: string[] = [];
   /** Every work this run tried to ingest, with its candidate: a work left without its vectors is withdrawn. */
   const attempted = new Map<string, NormalizedPaper>();
-  /** Works already in the library with their full text indexed, reused instead of fetched again. */
-  const reused = new Map<string, NormalizedPaper>();
+  /**
+   * The candidate behind each work that is full text for this answer, by the work id ingestion or
+   * reuse reports: a duplicate comes back under the id of the work already stored, not the id it was
+   * given, so a candidate found by that id only had its abstract added as well (11-10 d08).
+   */
+  const fullTextOf = new Map<string, NormalizedPaper>();
 
   // Stops the remaining acquisitions once the best-ranked papers in play are ingested
   const quotaAc = new AbortController();
@@ -143,6 +147,7 @@ export async function onlineSearch(
         });
         if (result.status === "ingested" || result.status === "duplicate") {
           ingested.push(result.workId);
+          fullTextOf.set(result.workId, paper);
           quota.ingested(rank);
         } else {
           quota.dropped(rank);
@@ -168,7 +173,7 @@ export async function onlineSearch(
     // Its full text is in the library: it is full text for this answer and counts toward the target.
     // Without this, a work whose text came from a publisher page was dropped unread (11-10 review).
     (workId, paper) => {
-      reused.set(workId, paper);
+      fullTextOf.set(workId, paper);
       ingested.push(workId);
       quota.ingested(rankOf(paper));
     },
@@ -223,7 +228,7 @@ export async function onlineSearch(
 
   // Every candidate that did not become full text brings its abstract, the ones the quota stopped
   // included: once the target was met they were dropped unread, their abstracts already in hand (11-10).
-  const fullText = new Set(ingested.flatMap((workId) => attempted.get(workId) ?? reused.get(workId) ?? []));
+  const fullText = new Set(ingested.flatMap((workId) => fullTextOf.get(workId) ?? []));
   const withAbstract = new Set(metadataFallbacks.map(abstractSourceKey));
   for (const paper of ranked) {
     if (!fullText.has(paper) && !withAbstract.has(abstractSourceKey(paper)))
