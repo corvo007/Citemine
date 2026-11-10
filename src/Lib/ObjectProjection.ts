@@ -147,10 +147,61 @@ function filterNoise(regions: ContentRegion[]): ContentRegion[] {
   });
 }
 
+/** PDF layout labels that open a section for the body text after them. */
+const SECTION_START_LABELS = new Set(["Title", "Section-header", "Abstract"]);
+
+/**
+ * Body paragraphs of one section form one evidence unit before size splitting, as markdownToRegions already
+ * does per heading: a sentence cut by a missed layout merge rides with its section instead of standing alone
+ * as a fragment (11-10: a fifth of PDF body chunks were such fragments, against 2% from HTML). A heading,
+ * table, figure, caption, footnote, reference entry or margin text ends the run; PDF body text takes the
+ * heading it follows as its section. Text before the first heading or abstract (title block, authors,
+ * affiliations) is not packed, and a region carrying an extraction issue stays alone so the issue keeps
+ * pointing at its own text.
+ */
+function packSectionText(regions: ContentRegion[]): ContentRegion[] {
+  const packed: ContentRegion[] = [];
+  let heading: string | null = null;
+  let structured = false;
+  let open: ContentRegion | null = null;
+  for (const region of regions) {
+    if (region.type === "text" && SECTION_START_LABELS.has(region.layoutLabel)) {
+      structured ||= region.layoutLabel !== "Title";
+      heading = region.layoutLabel === "Section-header" ? (region.caption ?? region.content).trim() : null;
+    }
+    const section = region.caption ?? heading;
+    const packable =
+      region.type === "text" &&
+      region.layoutLabel === "Text" &&
+      region.extractionIssue == null &&
+      (structured || region.caption != null);
+    if (packable && open != null && open.caption === section) {
+      const sourceLinks: ContentRegion["sourceLinks"] =
+        open.sourceLinks != null || region.sourceLinks != null
+          ? [...(open.sourceLinks ?? []), ...(region.sourceLinks ?? [])]
+          : undefined;
+      const merged: ContentRegion = {
+        ...open,
+        content: `${open.content}\n\n${region.content}`,
+        lines: [...open.lines, ...region.lines],
+        ...(sourceLinks != null ? { sourceLinks } : {}),
+      };
+      packed[packed.length - 1] = merged;
+      open = merged;
+      continue;
+    }
+    open = packable ? { ...region, caption: section } : null;
+    packed.push(open ?? region);
+  }
+  return packed;
+}
+
 /** Convert content regions (OCR or HTML/API extracted) into ProjectedObjects with RetrievalViews */
 export function projectRegions(regions: ContentRegion[], title?: string): ProjectedObject[] {
   // Every ingestion source passes here. Clean before splitting so signed URLs cannot consume chunk budgets.
-  const processed = filterNoise(splitOversizedRegions(regions.map(cleanEvidenceRegion)));
+  // Page furniture goes before packing, so a running head cannot end a section; splitting may leave empties.
+  const cleaned = filterNoise(regions.map(cleanEvidenceRegion));
+  const processed = filterNoise(splitOversizedRegions(packSectionText(cleaned)));
   // The header title is cleaned like the stored work title, so readers can strip it by that title.
   title = title == null ? undefined : plainMetadataText(title);
   return processed.map((r, i) =>

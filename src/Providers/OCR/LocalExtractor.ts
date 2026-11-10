@@ -83,9 +83,11 @@ const PPV3_TO_LAYOUT_LABEL: Record<string, string> = {
   footnote: "Footnote",
   vision_footnote: "Footnote",
   reference: "Reference",
-  reference_content: "Text",
+  // Reference entries and margin text keep their own labels: body paragraphs are packed into section
+  // chunks (ObjectProjection) and must not absorb them. Until 11-10 both were Text.
+  reference_content: "Reference",
   algorithm: "Text",
-  aside_text: "Text",
+  aside_text: "Aside",
   vertical_text: "Text",
   inline_formula: "Text",
   figure_title: "Caption",

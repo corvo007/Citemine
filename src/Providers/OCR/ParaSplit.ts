@@ -258,6 +258,11 @@ function isListGroup(group: ParaBlock[]): boolean {
 /** Max chars per merged region — prevents entire pages from collapsing into one region */
 const MAX_REGION_CHARS = 2000;
 
+/**
+ * One above the other in the same column: close vertically, and overlapping horizontally over most of the
+ * narrower block. Columns side by side do not overlap. Equal left edges were required before 11-10, which
+ * split off every paragraph's indented first line (30–40 pt in) as a sentence fragment of its own.
+ */
 function spatiallyAdjacent(below: ParaBlock, above: ParaBlock): boolean {
   if (below.pageNum !== above.pageNum) return false;
   const first = below.lines[0];
@@ -266,11 +271,14 @@ function spatiallyAdjacent(below: ParaBlock, above: ParaBlock): boolean {
   const height = Math.max(first.bbox.y2 - first.bbox.y1, last.bbox.y2 - last.bbox.y1);
   if (height <= 0) return false;
   const gap = first.bbox.y1 - last.bbox.y2;
-  return gap >= -height * 0.2 && gap <= height * 1.6 && Math.abs(below.bboxFs.x1 - above.bboxFs.x1) <= height * 1.5;
+  const overlap = Math.min(below.bboxFs.x2, above.bboxFs.x2) - Math.max(below.bboxFs.x1, above.bboxFs.x1);
+  const narrower = Math.min(below.bboxFs.x2 - below.bboxFs.x1, above.bboxFs.x2 - above.bboxFs.x1);
+  return gap >= -height * 0.2 && gap <= height * 1.6 && narrower > 0 && overlap >= narrower * 0.8;
 }
 
 function tryMergeTextBlocks(block1: ParaBlock, block2: ParaBlock): boolean {
-  if (!spatiallyAdjacent(block1, block2)) return false;
+  // A paragraph has one layout label: body text never absorbs a reference entry or margin text.
+  if (block1.layoutLabel !== block2.layoutLabel || !spatiallyAdjacent(block1, block2)) return false;
 
   // Hard limit: don't merge if the receiver is already large enough
   if (block2.content.length >= MAX_REGION_CHARS) return false;
@@ -349,7 +357,7 @@ const BODY_LABELS = new Set(["Text", "text"]);
 
 /** Placed by the typesetter, not where the sentence breaks: a paragraph runs on past them. */
 function isFloat(b: ParaBlock): boolean {
-  return b.type !== "text" || b.layoutLabel === "Caption" || b.layoutLabel === "Footnote";
+  return b.type !== "text" || b.layoutLabel === "Caption" || b.layoutLabel === "Footnote" || b.layoutLabel === "Aside";
 }
 
 /**
