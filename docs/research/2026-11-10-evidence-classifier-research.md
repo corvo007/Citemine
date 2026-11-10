@@ -405,3 +405,6 @@ Claude 的回答：
   - 两套接口，同一个 token：jobs 异步接口（`bearer`，可选 PaddleOCR-VL-1.6 / PP-OCRv6，multipart 上传、轮询、下载 JSONL），以及 AI Studio 给每个用户单独分配的同步服务地址（`token`，3 月起用的是用户个人的地址，跑的是 PaddleOCR-VL-1.5）。jobs 接口没有 `/restructure-pages`（3-13 实测 404），所以 `PaddleOCR.ts` 只接同步服务。这不是 API 版本更新。
   - jobs 接口（VL-1.6）3 篇：每篇 40–617 秒。`reference_content` 和第 1 页 `footnote` 按标签删掉，其余与 GLM / MinerU 相同（结论保留，声明、关键词行、作者块不建视图）。
   - 同步服务：真 PDF 能跑通，但线上 provider 有两处会失败（`9eb402af`）：每页 `page_count` 现在是 null，schema 要求数字；调用写死 120 秒超时，8 页实测 254 秒（建连 44 秒），而设置里的 `timeoutMs` 从没被读过。改为 `page_count` 可空、调用读 `timeoutMs`（schema 与设置表单默认 600 秒）后，7 页 178 秒跑通，参考文献和首页脚注按标签删掉。同步服务的 Markdown 本身就不含 `footnote` / `aside_text` / 页眉页脚（`markdown_ignore_labels`），但会把分图字母（"B"、"C"）作为单独文本输出，检索时被不足 30 字的规则拦掉。
+  - **改用 jobs 接口 + PaddleOCR-VL-1.6**（用户 11-10：同步服务是用户个人的地址，换成任何账号 token 都能用的 jobs 接口，`e01278a4`）：上传、轮询、下载 JSONL；设置只留 token 和整个任务的超时（默认 15 分钟），去掉服务地址。解析部分用之前取到的 3 份结果验证过。
+  - **从这台机器的实际情况**：查询任务状态正常（3.6 秒）；63 KB 的 PDF 上传成功（36 秒）。1.1 MB 的 PDF 通常卡住或被重置：项目统一用的 impit、Node 原生 fetch，以及带 `Expect: 100-continue` 握手的 node:https，各试 3 次全部失败（300 秒超时或 EPIPE）。curl 4 次里成功 2 次（单变量对比时带 `Expect` 的成功、不带的卡住，但之后 curl 也出现 TLS 握手失败），所以主要是到大陆服务器的网络不稳，不是某个客户端的问题。
+  - **结论（用户决定）**：太慢、不可用，不再继续折腾上传，代码停在 jobs 那一版（未提交的 Expect 上传改动已丢弃），PaddleOCR 不写进设置。
