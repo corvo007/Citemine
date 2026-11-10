@@ -93,7 +93,6 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
-- **非证据段落识别** — `docs/research/2026-11-10-evidence-classifier-research.md`。调研完成待讨论：先用 PPV3 已有的参考文献 / 侧栏 / 首页脚注标签（05-07 起被映射成 Text），剩余部分训练轻量分类器替代 `ChunkFilter` 的正则；金标集 gold-1（780 段，`scripts/label-evidence.ts`）已标完：用户 205 条，其余由 Haiku 盲标，与用户一致率 98%。结果：能进检索的段落约 15% 不是证据，被过滤掉的段落 24% 是真证据。用户已定"单行论文标题、关键词行不算"，4 条人机分歧也已按代理的判断改正。11-10 第一版分类器（§9）：n-gram + 结构特征的线性模型在 gold-1 上 AP 0.996，按全库加权误删证据 1.4%、拦下非证据 95%（正则为 5.0% / 47%）；向量分类头调参后仍明显不如它，故不做两阶段重训，只分发 n-gram 模型。11-10 已接入入库与检索（`00189e21`）：阈值按 Neyman-Pearson 定为误删 ≤ 1%（95% 把握），独立检验按全库加权误删 0.79%、拦下 91.7%；存量段落在检索时现场打分（约 0.23 ms / 段）；入库时得分 > 0.95 的段落不建视图，打包后的块在证据与确定非证据之间切开（滞回，`fc574946`）；与模型重叠的 References / 致谢小节规则已删（`d8046098`）；版面模型给了标签的按标签直接删（参考文献、侧栏、首页脚注，本地与在线 OCR 共用 `LayoutLabels`，`e9eebbc0`，用户 11-10），见 §9 末。剩余：新出版社的错例进训练集后用 `scripts/train-evidence-classifier.ts` 重训。相关的 OCR 与表格模型复查见 `docs/research/2026-11-10-ocr-and-table-models.md`。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续
@@ -103,7 +102,7 @@
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
 | DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准；11-06 W-15~W-17 表格生命周期/退役脑图/候选ID拦截已完成）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最新 11-06 BNCT 运行已复查 |
-| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md` | 发现问题或抽检时按出版社 / 版式修，只改各来源本身 |
+| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
 | 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-09 起回答不看判读、读重排前 30 段，判读整个列表只作标注，见 `docs/reports/2026-11-09-answer-without-judge-gate.md`）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户，判官材料截断致绝对分不采信，人工锚点 40 段待标）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、模拟用户 40 段人工锚点、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词、Planner 改写随机性（同题两次候选池只重合约 65%）、回答对比表串条件（u01）、GPT / agy 额度恢复后用全文材料重判、@ 被引论文的多部分问题判读仍随方面写法波动（同题 direct 10–19 段，见计划 11-08 条）、回答靠摘要补论文结果（11-09 抽查与追查：普通题 0–9%，集中在 @ 题，用户认为可接受；原因不是召回，是每篇两段被分数略高的引言 / 讨论占满、论文的 Abstract 节重排分低于列表末位；42 题上未见重排系统性偏向引言 / 讨论，不考虑微调；回答层面评测的材料含摘要，看不出选段好坏，见计划 11-09 两条）、两个独立子问题拼成一句时重排倒挂（只回答一部分的段落被压低，离线试按子问题轮流取有效；用户 11-10 决定只在 MCP / DR 工具说明里写「一次问一个问题」，快搜检索与重排不动，见 `docs/reports/2026-11-10-compound-question-rerank.md`） |
 
 ### 搁置
