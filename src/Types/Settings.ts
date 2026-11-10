@@ -376,12 +376,13 @@ export type FullTextGlobalConfig = z.infer<typeof fullTextGlobalConfigSchema>;
 export const onlineSearchConfigSchema = z.object({
   maxResults: z.number().int().positive().default(20),
   overFetchMultiplier: z.number().min(1).default(2),
-  targetIngested: z.number().int().positive().default(5),
+  /** Full texts an online search aims for; 8 since 11-10, so the co-citation seeds leave room for recent studies. */
+  targetIngested: z.number().int().positive().default(8),
   initialConcurrency: z.number().int().positive().default(3),
   maxConcurrency: z.number().int().positive().default(6),
   stallThresholdMs: z.number().int().positive().default(15000),
   /** Number of top-ranked papers to pass to ingestion after reranker scoring */
-  topCandidates: z.number().int().positive().default(10),
+  topCandidates: z.number().int().positive().default(12),
   /** PDF source acquisition strategy: "race" = tier-parallel first-win; "fallback" = serial cascade */
   acquisitionMode: z.enum(["fallback", "race"]).default("race"),
   /** Enable S2 recommendation expansion (seeds from top-cited search results). Default: false */

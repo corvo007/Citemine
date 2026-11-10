@@ -73,11 +73,11 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   onlineSearch: {
     maxResults: 20,
     overFetchMultiplier: 2,
-    targetIngested: 5,
+    targetIngested: 8,
     initialConcurrency: 6,
     maxConcurrency: 10,
     stallThresholdMs: 10000,
-    topCandidates: 10,
+    topCandidates: 12,
     acquisitionMode: "race",
     s2Recommendations: false,
     searchProviders: [
