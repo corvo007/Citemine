@@ -111,3 +111,24 @@ Fast mode 中文读序正确。Hybrid mode 引入额外空格（Docling tokenize
 - 更新重点是 PDF/UA 无障碍标签、TOC 检测与依赖安全升级，与提取质量无关。
 
 能力矩阵（第一原则 #18）：没有它独占的格子。若再复查，只重跑 physics_math 一篇，看词合并是否还在。
+
+## 7. Fast 模式实现（2026-11-10，读 v2.5.21 源码）
+
+纯规则的几何启发式，没有机器学习模型。入口 `java/opendataloader-pdf-core/.../processors/DocumentProcessor.java`。
+
+**底层**：解析库是 veraPDF（PDF/A 合规校验库），不是 PDFBox 一类的提取库；content stream 解析后得到 TextChunk / LineChunk / LineArtChunk / 图片。版面分析几乎全在外部依赖 `org.verapdf.wcag.algorithms`（WCAG 无障碍算法库）里，本仓库的 Java 只是调用。
+
+**词间距**：veraPDF 解析时按「字符间距 > 字号 × `textLineSpaceRatio`」决定是否插空格，默认 0.17（7 月的 `--space-ratio` 暴露的就是它）。纯几何阈值，不看字体的 space 字形，紧排的论文字体会合并成一团。这是 §3.1 词合并的根因。
+
+**流程**（按页并行，`--threads` 默认 1）：
+1. ContentFilter 过滤字符块（最大耗时点）；HiddenTextProcessor 去隐藏文字。
+2. 表格三条互不相干的路径，默认只走第一条：
+   - `TableBorderProcessor`：按 PDF 里画的线条还原有框表格；
+   - `SpecialTableProcessor`：特殊情形；
+   - `ClusterTableProcessor`：按文字块空间关系聚类，需 `--table-method cluster`。
+   论文常见的三线表几乎没有竖线，默认路径检不出来，这是 §3.2 表格 0 张的根因。
+3. TextLineProcessor 拼行并拆两栏块，ParagraphProcessor 合并段落。
+4. 页眉页脚、列表、标题（字号 / 字重 / 位置，再统一定级）、题注，全是规则。
+5. 读序 `XYCutPlusPlusSorter`（arXiv:2504.10258）：按空白间隙递归切分，按密度比选切割方向；源码注释自称「简化的纯几何实现，无语义优先级」，跨栏检测的 beta 默认 2.0，注释写明 effectively disabled。
+
+**出发点**：项目首要目标是 PDF/UA 无障碍标签（生成结构树），Fast 模式的启发式服务于「判断元素类型与顺序」，Markdown / JSON 输出是顺带的，没有针对检索场景调优。加 `--use-struct-tree` 会直接读 PDF 自带的结构标签，有标签时效果好得多，但学术论文大多没有。
