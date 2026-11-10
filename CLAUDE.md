@@ -93,7 +93,7 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
-- **非证据段落识别** — `docs/research/2026-11-10-evidence-classifier-research.md`。调研完成待讨论：先用 PPV3 已有的参考文献 / 侧栏 / 首页脚注标签（05-07 起被映射成 Text），剩余部分训练轻量分类器替代 `ChunkFilter` 的正则；金标集 gold-1（780 段，`scripts/label-evidence.ts`）已标完：用户 205 条，其余由 Haiku 盲标，与用户一致率 98%。结果：能进检索的段落约 15% 不是证据，被过滤掉的段落 24% 是真证据。用户已定"单行论文标题、关键词行不算"，4 条人机分歧也已按代理的判断改正。11-10 第一版分类器（§9）：n-gram + 结构特征的线性模型在 gold-1 上 AP 0.996，按全库加权误删证据 1.4%、拦下非证据 95%（正则为 5.0% / 47%）；向量分类头调参后仍明显不如它，故不做两阶段重训，只分发 n-gram 模型。下一步：产品化、阈值收紧到误删 ≤ 1%。相关的 OCR 与表格模型复查见 `docs/research/2026-11-10-ocr-and-table-models.md`。
+- **非证据段落识别** — `docs/research/2026-11-10-evidence-classifier-research.md`。调研完成待讨论：先用 PPV3 已有的参考文献 / 侧栏 / 首页脚注标签（05-07 起被映射成 Text），剩余部分训练轻量分类器替代 `ChunkFilter` 的正则；金标集 gold-1（780 段，`scripts/label-evidence.ts`）已标完：用户 205 条，其余由 Haiku 盲标，与用户一致率 98%。结果：能进检索的段落约 15% 不是证据，被过滤掉的段落 24% 是真证据。用户已定"单行论文标题、关键词行不算"，4 条人机分歧也已按代理的判断改正。11-10 第一版分类器（§9）：n-gram + 结构特征的线性模型在 gold-1 上 AP 0.996，按全库加权误删证据 1.4%、拦下非证据 95%（正则为 5.0% / 47%）；向量分类头调参后仍明显不如它，故不做两阶段重训，只分发 n-gram 模型。11-10 已接入入库与检索（`00189e21`）：阈值按 Neyman-Pearson 定为误删 ≤ 1%（95% 把握），独立检验按全库加权误删 0.79%、拦下 91.7%；存量段落在检索时现场打分（约 0.23 ms / 段），入库不再按正则跳过建视图。剩余：新出版社的错例进训练集后用 `scripts/train-evidence-classifier.ts` 重训。相关的 OCR 与表格模型复查见 `docs/research/2026-11-10-ocr-and-table-models.md`。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
 
 ### 持续
@@ -147,7 +147,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 ### 检索管线
 
 ```
-问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤 / 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 30 段（`retrieval.answerPassages`）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
+问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/EvidenceClassifier.ts` 判定，11-10 起取代正则；只保留过短、占位符、论文标题、参考文献 / 致谢小节几条硬规则）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 30 段（`retrieval.answerPassages`）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
 ```
 
 论文摘要的去向（11-07 起）：判读给列表每一段附所在论文的摘要（`Study background`，段落本身是摘要时不附；摘句出自摘要就去掉摘要重判，标签沿用第一次）；回答给每篇论文第一段附摘要，后面的段指回第一段；段落重排不看摘要，在线候选排序看题名 + 摘要。附摘要对回答质量的作用未单独评测（`docs/plans/2026-11-07-second-stage-evidence-selection.md` 11-08 对照与回滚条）；11-09 抽查：回答里带数字的引用约一成数字只在摘要里、被引段落里没有，溯源断链；改为来源抽屉在引用段落前显示可折叠的论文摘要（`docs/reports/2026-11-09-answer-abstract-provenance-spotcheck.md`）。
