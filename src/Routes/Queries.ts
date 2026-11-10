@@ -469,7 +469,7 @@ queriesRoute.post(
     };
     checkRequestedSources(body.sources);
     const degradations: string[] = [];
-    const papers = await searchOnly(plan, {
+    const { ranked: papers } = await searchOnly(plan, {
       maxResults: body.maxResults,
       rerankQueries: queries,
       sources: body.sources,

@@ -60,8 +60,8 @@ export async function onlineSearch(
 
   const paperTidMap = new Map<string, number>();
 
-  // ① Search + enrich + rank → top papers
-  const ranked = await searchOnly(plan, {
+  // ① Search + enrich + rank → the relevance track's top papers, and the co-cited works
+  const { ranked, coCited } = await searchOnly(plan, {
     progress,
     signal,
     maxResults: config.topCandidates,
@@ -71,7 +71,11 @@ export async function onlineSearch(
     funnel,
     preference: opts?.preference,
   });
-  if (ranked.length === 0 || signal?.aborted === true) return { ingested: [], metadataFallbacks: [] };
+  if ((ranked.length === 0 && coCited.length === 0) || signal?.aborted === true)
+    return { ingested: [], metadataFallbacks: [] };
+  /** Both tracks, relevance first: a candidate's rank is its place here, and in its track for `ranked`. */
+  const candidates = [...ranked, ...coCited];
+  const rankOf = (paper: NormalizedPaper): number => candidates.indexOf(paper);
 
   // ② Streaming acquire → ingest (no batch boundary)
   const embedBatchSize = getSettings().embedding.batchSize ?? 64;
@@ -89,11 +93,11 @@ export async function onlineSearch(
    */
   const fullTextOf = new Map<string, NormalizedPaper>();
 
-  // Stops the remaining acquisitions once the best-ranked papers in play are ingested
+  // The relevance track's quota stops its remaining acquisitions once its best-ranked papers in play
+  // are ingested. The co-cited track has none: each of its few works is tried, and none waits on it.
   const quotaAc = new AbortController();
-  const acquisitionSignal = signal != null ? AbortSignal.any([signal, quotaAc.signal]) : quotaAc.signal;
+  const relevanceSignal = signal != null ? AbortSignal.any([signal, quotaAc.signal]) : quotaAc.signal;
   const quota = new RankedQuota(ranked.length, TARGET_INGESTED, RANK_WAIT_MS, () => quotaAc.abort(), signal);
-  const rankOf = (paper: NormalizedPaper): number => ranked.indexOf(paper);
 
   const acqConfig: AcquisitionConfig = {
     fullText: config.fullText,
@@ -104,80 +108,77 @@ export async function onlineSearch(
     fresh: opts?.fresh,
     // One publisher request per candidate, all started together: 6 slots for 10 candidates made 90 of
     // them wait a median 1.9 s in the 11-07 runs. OCR keeps its own, smaller limit (ocrSem).
-    fulltextConcurrency: Math.max(config.initialConcurrency, ranked.length),
+    fulltextConcurrency: Math.max(config.initialConcurrency, candidates.length),
     downloadConcurrency: config.initialConcurrency,
     pMapConcurrency: ACQUISITION_CONCURRENCY,
     tracer,
     funnel,
     paperTidMap,
-    onSettled: (paper) => quota.dropped(rankOf(paper)),
   };
 
-  progress.stage("acquisition", "start", `${ranked.length} papers to acquire`);
+  progress.stage("acquisition", "start", `${ranked.length} papers to acquire, and ${coCited.length} co-cited`);
 
   // Log ranked candidates for debugging online search quality
-  for (const [i, p] of ranked.entries()) {
+  for (const [i, p] of candidates.entries()) {
     log.debug(
       { module: "OnlineSearch" },
-      `candidate #${i + 1}: ${p.doi ?? "no-doi"} | ${p.quality?.sciQuartile ?? "?"} | citations=${p.citationCount ?? 0} | ${p.title.slice(0, 60)}`,
+      `candidate #${i + 1}${i >= ranked.length ? " (co-cited)" : ""}: ${p.doi ?? "no-doi"} | ${p.quality?.sciQuartile ?? "?"} | citations=${p.citationCount ?? 0} | ${p.title.slice(0, 60)}`,
     );
   }
 
-  await acquirePapers(
-    ranked,
-    libraryId,
-    acqConfig,
-    async (item, paper) => {
-      const rank = rankOf(paper);
-      if (!(await quota.admit(rank))) {
-        funnel?.overrideAcquisitionByWorkId(item.input.workId, "quota_skipped");
-        return;
-      }
-      attempted.set(item.input.workId, paper);
-      try {
-        const result = await ingestSingleItem(item, {
-          ocrSem,
-          embedQueue,
-          libraryId,
-          signal,
-          progress,
-          tracer,
-          funnel,
-          paperTidMap,
-        });
-        if (result.status === "ingested" || result.status === "duplicate") {
-          ingested.push(result.workId);
-          fullTextOf.set(result.workId, paper);
-          quota.ingested(rank);
-        } else {
-          quota.dropped(rank);
-          if (result.status === "failed" || result.status === "abstract-only") {
-            const failedDoi = item.input.metadata?.doi;
-            const paper = ranked.find((p) =>
-              failedDoi != null && p.doi != null ? p.doi === failedDoi : item.input.metadata?.title === p.title,
-            );
-            if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper));
-          }
+  /** One track's acquisition; `trackQuota` is the relevance track's, null for the co-cited one. */
+  const acquireTrack = (papers: NormalizedPaper[], trackQuota: RankedQuota | null, trackSignal?: AbortSignal) =>
+    acquirePapers(
+      papers,
+      libraryId,
+      { ...acqConfig, onSettled: (paper) => trackQuota?.dropped(rankOf(paper)) },
+      async (item, paper) => {
+        const rank = rankOf(paper);
+        if (trackQuota != null && !(await trackQuota.admit(rank))) {
+          funnel?.overrideAcquisitionByWorkId(item.input.workId, "quota_skipped");
+          return;
         }
-      } catch (err) {
-        quota.dropped(rank);
-        if (err instanceof Error && err.name === "AbortError") throw err;
-        log.warn({ module: "OnlineSearch" }, `Ingestion failed: ${err instanceof Error ? err.message : err}`);
-      }
-    },
-    (paper, reason) => {
-      log.warn({ module: "OnlineSearch" }, `Paper fallback: "${paper.title.slice(0, 60)}" — ${reason}`);
-      collectFallback(metadataFallbacks, paper, rankOf(paper));
-    },
-    acquisitionSignal,
-    // Its full text is in the library: it is full text for this answer and counts toward the target.
-    // Without this, a work whose text came from a publisher page was dropped unread (11-10 review).
-    (workId, paper) => {
-      fullTextOf.set(workId, paper);
-      ingested.push(workId);
-      quota.ingested(rankOf(paper));
-    },
-  );
+        attempted.set(item.input.workId, paper);
+        try {
+          const result = await ingestSingleItem(item, {
+            ocrSem,
+            embedQueue,
+            libraryId,
+            signal,
+            progress,
+            tracer,
+            funnel,
+            paperTidMap,
+          });
+          if (result.status === "ingested" || result.status === "duplicate") {
+            ingested.push(result.workId);
+            fullTextOf.set(result.workId, paper);
+            trackQuota?.ingested(rank);
+          } else {
+            trackQuota?.dropped(rank);
+            if (result.status === "failed" || result.status === "abstract-only")
+              collectFallback(metadataFallbacks, paper, rank);
+          }
+        } catch (err) {
+          trackQuota?.dropped(rank);
+          if (err instanceof Error && err.name === "AbortError") throw err;
+          log.warn({ module: "OnlineSearch" }, `Ingestion failed: ${err instanceof Error ? err.message : err}`);
+        }
+      },
+      (paper, reason) => {
+        log.warn({ module: "OnlineSearch" }, `Paper fallback: "${paper.title.slice(0, 60)}" — ${reason}`);
+        collectFallback(metadataFallbacks, paper, rankOf(paper));
+      },
+      trackSignal,
+      // Its full text is in the library: it is full text for this answer and counts toward the target.
+      // Without this, a work whose text came from a publisher page was dropped unread (11-10 review).
+      (workId, paper) => {
+        fullTextOf.set(workId, paper);
+        ingested.push(workId);
+        trackQuota?.ingested(rankOf(paper));
+      },
+    );
+  await Promise.all([acquireTrack(ranked, quota, relevanceSignal), acquireTrack(coCited, null, signal)]);
   quota.close();
 
   embedQueue.close();
@@ -214,29 +215,39 @@ export async function onlineSearch(
     });
   }
 
+  const fullText = new Set(ingested.flatMap((workId) => fullTextOf.get(workId) ?? []));
+  const relevanceIngested = ranked.filter((paper) => fullText.has(paper)).length;
+  const coCitedIngested = coCited.filter((paper) => fullText.has(paper)).length;
   progress.report({
     level: "stage",
     stage: "acquisition",
     status: "done",
-    message: `Ingested ${ingested.length}/${TARGET_INGESTED} papers from ${ranked.length} candidates${embedFailed ? " (⚠ embedding failed)" : ""}`,
-    metrics: { candidates: ranked.length, ingested: ingested.length, fallback: metadataFallbacks.length, embedFailed },
+    message: `Ingested ${relevanceIngested}/${TARGET_INGESTED} papers from ${ranked.length} candidates, and ${coCitedIngested}/${coCited.length} co-cited${embedFailed ? " (⚠ embedding failed)" : ""}`,
+    metrics: {
+      candidates: ranked.length,
+      ingested: relevanceIngested,
+      coCited: coCited.length,
+      coCitedIngested,
+      fallback: metadataFallbacks.length,
+      embedFailed,
+    },
   });
 
   if (funnel != null) {
-    emitIngestEvent(tracer, funnel, ranked.length, ingested.length, metadataFallbacks.length);
+    emitIngestEvent(tracer, funnel, candidates.length, ingested.length, metadataFallbacks.length);
   }
 
   // Every candidate that did not become full text brings its abstract, the ones the quota stopped
   // included: once the target was met they were dropped unread, their abstracts already in hand (11-10).
-  const fullText = new Set(ingested.flatMap((workId) => fullTextOf.get(workId) ?? []));
   const withAbstract = new Set(metadataFallbacks.map(abstractSourceKey));
-  for (const paper of ranked) {
+  for (const paper of candidates) {
     if (!fullText.has(paper) && !withAbstract.has(abstractSourceKey(paper)))
       collectFallback(metadataFallbacks, paper, rankOf(paper));
   }
 
   metadataFallbacks.sort((a, b) => a.rank - b.rank);
-  const fallbackCap = Math.max(METADATA_FALLBACK_MIN, TARGET_INGESTED + (TARGET_INGESTED - ingested.length));
+  const fallbackCap =
+    Math.max(METADATA_FALLBACK_MIN, TARGET_INGESTED + (TARGET_INGESTED - relevanceIngested)) + coCited.length;
   return { ingested, metadataFallbacks: metadataFallbacks.slice(0, fallbackCap), embedFailed };
 }
 

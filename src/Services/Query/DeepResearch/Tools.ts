@@ -677,7 +677,7 @@ async function executeSearchOnline(
   };
   const degradations: string[] = [];
   let providerFailed = false;
-  const papers = await searchOnly(plan, {
+  const { ranked: papers } = await searchOnly(plan, {
     progress: ctx.progress,
     signal: ctx.signal,
     maxResults: effectiveMaxResults,

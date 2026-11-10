@@ -41,7 +41,6 @@ import {
   combinedRankScore,
   compareEnrichPriority,
   dedupeQueries,
-  fuseRankPaths,
   maxRelevancePerDocument,
   paperQualityScore,
   recentSinceYear,
@@ -119,20 +118,33 @@ export interface SearchOptions {
 
 export type ProviderSearchOutcome = { results: number } | { error: string };
 
+/** The two tracks an online search acquires from, which never share a paper. */
+export interface OnlineSearchTracks {
+  /** Candidates by relevance and impact, past the relevance floor, at most `maxResults`. */
+  ranked: NormalizedPaper[];
+  /**
+   * The co-citation path's works that `ranked` does not already hold, acquired on a quota of their own
+   * (11-10, user): ranked first among the others they took the first relevance slots. Empty without
+   * the path (DR, follow-up and MCP searches).
+   */
+  coCited: NormalizedPaper[];
+}
+
 /**
- * Search academic databases — returns NormalizedPaper[] ranked by relevance + quality.
+ * Search academic databases: candidates ranked by relevance + quality, and the works the candidates
+ * co-cite most as a track of their own.
  *
  * Shared by both DR search_online and the main online pipeline.
  * Optional features: S2 recommendations, metadata filters, progress reporting.
  */
-export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Promise<NormalizedPaper[]> {
+export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Promise<OnlineSearchTracks> {
   const { progress, signal, maxResults, filters, sources, tracer, funnel, onDegradation, onProviderResult } = opts;
   const preference = opts.preference ?? "balanced";
   const rerankQueries = opts.rerankQueries ?? rerankQueriesFor(plan);
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
-  if (signal?.aborted === true) return [];
+  if (signal?.aborted === true) return { ranked: [], coCited: [] };
   progress?.stage("search", "start", "Searching academic databases");
 
   const filteredProviders =
@@ -317,7 +329,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   }
 
   // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- aborted is mutable across await boundaries
-  if (signal?.aborted) return [];
+  if (signal?.aborted) return { ranked: [], coCited: [] };
 
   const funnelRaw = allPapers.length;
   // Each batch was deduped as it arrived; a second pass over the same keys found nothing more.
@@ -436,7 +448,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       message: `Funnel: ${funnelRaw} raw → ${funnelDeduped} deduped → ${funnelFiltered} filtered → 0 ranked`,
       metrics: { raw: funnelRaw, deduped: funnelDeduped, filtered: funnelFiltered, ranked: 0 },
     });
-    return [];
+    return { ranked: [], coCited: [] };
   }
 
   // Rank by relevance + quality
@@ -492,9 +504,8 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       rankSpan?.setAttr("scoreMin", summary.min);
       rankSpan?.setAttr("scoreMedian", summary.median);
       rankSpan?.setAttr("scoreMax", summary.max);
-      // Acquisition floor: a pool where nothing reaches the floor downloads nothing. The co-citation
-      // path is its own evidence of relevance: the reranker gave Granovetter 1973 0.04 for job search.
-      const kept = ranked.filter((p) => coCitationRank.has(p) || (rawRelevance.get(p) ?? 0) >= ONLINE_RELEVANCE_FLOOR);
+      // Acquisition floor: a pool where nothing reaches the floor downloads nothing.
+      const kept = ranked.filter((p) => (rawRelevance.get(p) ?? 0) >= ONLINE_RELEVANCE_FLOOR);
       const belowFloor = ranked.length - kept.length;
       rankSpan?.setAttr("belowFloor", belowFloor);
       if (belowFloor > 0) {
@@ -514,15 +525,26 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   }
 
   const result = maxResults != null && ranked.length > maxResults ? ranked.slice(0, maxResults) : ranked;
+  // The co-citation path is its own evidence of relevance (the reranker gave Granovetter 1973 0.04 for
+  // job search), so its works skip the floor; one relevance already took stays there, not in both.
+  const inRanked = new Set(result);
+  const passedFilters = new Set(filteredPapers);
+  const coCited = coCitationPath.filter((p) => passedFilters.has(p) && !inRanked.has(p));
   progress?.report({
     level: "stage",
     stage: "funnel",
     status: "done",
-    message: `Funnel: ${funnelRaw} raw → ${funnelDeduped} deduped → ${funnelFiltered} filtered → ${result.length} ranked`,
-    metrics: { raw: funnelRaw, deduped: funnelDeduped, filtered: funnelFiltered, ranked: result.length },
+    message: `Funnel: ${funnelRaw} raw → ${funnelDeduped} deduped → ${funnelFiltered} filtered → ${result.length} ranked + ${coCited.length} co-cited`,
+    metrics: {
+      raw: funnelRaw,
+      deduped: funnelDeduped,
+      filtered: funnelFiltered,
+      ranked: result.length,
+      coCited: coCited.length,
+    },
   });
 
-  return result;
+  return { ranked: result, coCited };
 }
 
 // ── Paper ranking (relevance + quality) ─────────────────────
@@ -541,9 +563,9 @@ export interface RankedScoreEntry {
    * (see `Lib/OnlineRankScoring.ts`), or qualityScore alone if no reranker.
    */
   finalScore: number;
-  /** 1-based rank in the FULL sorted list, after the co-citation path is mixed in */
+  /** 1-based rank in the FULL sorted list */
   rankPosition: number;
-  /** 1-based rank on the co-citation path; null when the paper is not on it */
+  /** 1-based rank on the co-citation path, for the trace; null when the paper is not on it */
   coCitationRank: number | null;
 }
 
@@ -554,8 +576,8 @@ export interface RankedScoreEntry {
  * probability, so a list of search angles is OR-combined without the reranker ever seeing a
  * joined prompt. Falls back to quality-only if the reranker fails (never on abort).
  *
- * Optional `onScored` callback receives the per-paper score breakdown after sort. Works on the
- * co-citation path (`Services/Online/CoCitation.ts`) are mixed into that order by reciprocal ranks.
+ * Optional `onScored` callback receives the per-paper score breakdown after sort. The co-citation path
+ * (`Services/Online/CoCitation.ts`) does not move papers here: its works are a track of their own.
  */
 export async function rankPapers(
   papers: NormalizedPaper[],
@@ -564,7 +586,7 @@ export async function rankPapers(
   progress?: ProgressReporter,
   onScored?: (entries: readonly RankedScoreEntry[]) => void,
   options: {
-    /** Works on the co-citation path and their rank on it. */
+    /** Works on the co-citation path and their rank on it, recorded in the trace. */
     coCitationRank?: ReadonlyMap<NormalizedPaper, number>;
     preference?: LiteraturePreference;
   } = {},
@@ -622,7 +644,7 @@ export async function rankPapers(
   });
 
   scored.sort((a, b) => b.score - a.score);
-  const order = fuseRankPaths(scored, (s) => coCitationRank.get(s.paper));
+  const order = scored;
 
   // Log top candidates for debugging ranking decisions
   for (const [i, s] of order.slice(0, 15).entries()) {

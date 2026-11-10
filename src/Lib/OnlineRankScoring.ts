@@ -196,13 +196,16 @@ export function summarizeScores(scores: readonly number[]): ScoreSummary {
 
 /** A work joins the co-citation path when at least this share of the candidates with known references cite it. */
 const CO_CITATION_SHARE = 0.25;
-/** How many works rank on the co-citation path: they take acquisition slots, so classic-first allows more. */
+/**
+ * How many co-cited works a search acquires beyond the relevance track's quota (11-10: a track of their
+ * own, not the first relevance slots); classic-first takes more of a field's landmarks.
+ */
 const CO_CITATION_LIMIT: Record<LiteraturePreference, number> = { balanced: 3, classic: 5, recent: 3 };
 /** Recent-first: the most co-cited works checked for their year, the recent ones among them taking the path. */
 const CO_CITATION_RECENT_POOL = 15;
 
 export interface CoCitationPlan {
-  /** At most this many works take ranks on the path. */
+  /** At most this many works on the path, acquired beyond the relevance track's quota. */
   limit: number;
   /** How many of the most co-cited works to look at before keeping `limit` of them. */
   pool: number;
@@ -223,8 +226,6 @@ export function coCitationPlan(preference: LiteraturePreference, currentYear: nu
 }
 /** Fewer candidates with known references than this say too little about what a field cites. */
 const CO_CITATION_MIN_CITING = 20;
-/** Reciprocal-rank constant for fusing the two paths, as in local retrieval. */
-const RANK_FUSION_K = 60;
 
 /**
  * The co-citation path: the works a candidate pool cites most often, most cited first. A field's
@@ -248,27 +249,6 @@ export function rankByCoCitation(
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
     .map(([id, citedBy]) => ({ id, citedBy }));
-}
-
-/**
- * Mix the relevance order with the co-citation path by reciprocal ranks: the reranker judges whether a
- * title and abstract answer the question and scores landmark papers low (Takahashi 2006 0.35 for
- * induced pluripotent stem cells), so the path ranks them on its own instead of inflating that score.
- *
- * In effect the path's works come first: with at most five on it and k = 60, the last of them scores
- * at least 1/65 + 1/(60 + n) in a pool of n, above 1/61 for the first paper off the path while n is
- * under 930 (pools hold 100–300). Among themselves they are ordered by both ranks. The path is the seeding of a field's landmark works,
- * which take that many acquisition slots ahead of the relevance order.
- * Not `rrfFuse` from local retrieval, which merges passage lists with top-rank bonuses tuned there.
- */
-export function fuseRankPaths<T>(relevanceOrder: readonly T[], coCitationRank: (item: T) => number | undefined): T[] {
-  return relevanceOrder
-    .map((item, i) => {
-      const path = coCitationRank(item);
-      return { item, score: 1 / (RANK_FUSION_K + i + 1) + (path != null ? 1 / (RANK_FUSION_K + path) : 0) };
-    })
-    .sort((a, b) => b.score - a.score)
-    .map((entry) => entry.item);
 }
 
 /**
