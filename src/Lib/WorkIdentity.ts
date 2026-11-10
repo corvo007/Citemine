@@ -65,15 +65,20 @@ export function sameFirstAuthor(a: readonly string[] | undefined, b: readonly st
 }
 
 /**
- * Of two records of one work under different DOIs (a preprint and its journal version, or two preprint
- * versions), whether `candidate` should stand for it: the published version, then the more cited.
+ * Of two records of one work under different DOIs (a preprint and its journal version, two preprint
+ * versions, a Cochrane review and its update), whether `candidate` should stand for it: the published
+ * version, then the later, then the more cited. A Cochrane update keeps the title and first author
+ * while the version it replaces has gathered more citations, so citations alone kept the outdated one.
+ * The merged record keeps the higher citation count either way (`dedup`).
  */
 export function prefersVersion(
-  candidate: Pick<NormalizedPaper, "paperType" | "citationCount">,
-  current: Pick<NormalizedPaper, "paperType" | "citationCount">,
+  candidate: Pick<NormalizedPaper, "paperType" | "year" | "citationCount">,
+  current: Pick<NormalizedPaper, "paperType" | "year" | "citationCount">,
 ): boolean {
   const published = (p: Pick<NormalizedPaper, "paperType">) => p.paperType !== "preprint";
   if (published(candidate) !== published(current)) return published(candidate);
+  if (candidate.year != null && current.year != null && candidate.year !== current.year)
+    return candidate.year > current.year;
   return (candidate.citationCount ?? 0) > (current.citationCount ?? 0);
 }
 

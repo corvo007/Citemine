@@ -355,7 +355,8 @@ export function dedup(
     if (sameTitle != null) {
       const citations = Math.max(sameTitle.citationCount ?? 0, p.citationCount ?? 0);
       if (prefersVersion(p, sameTitle)) {
-        // The kept object is already queued: it takes the preferred version's fields in place.
+        // The kept object is already in the pool: it takes the preferred version's fields in place, and
+        // the higher citation count of the two (the older version's, for an update or a preprint).
         const preferred = { ...p };
         mergeProvenance(preferred, sameTitle);
         Object.assign(sameTitle, preferred);
