@@ -13,7 +13,9 @@ import { withRetry } from "@/Lib/Retry";
 
 const BUCKET = "https://pmc-oa-opendata.s3.amazonaws.com";
 const MAX_PMC_ID = 13_400_000;
-export const DOWNLOADS = 8; // articles fetched ahead of analysis
+// Articles fetched ahead of analysis, and the per-request timeout; lower / raise both on a slow shared network.
+export const DOWNLOADS = Number(process.env["PMC_DOWNLOADS"] ?? 8);
+const TIMEOUT_MS = Number(process.env["PMC_TIMEOUT_MS"] ?? 120_000);
 const PLAIN = /^[A-Za-z0-9.,;:!?()[\]'"/%&-]$/u;
 
 // ── Articles ───────────────────────────────────────────────────
@@ -47,7 +49,7 @@ const listingSchema = z.object({
 async function get(url: string): Promise<Response> {
   return withRetry(
     async () => {
-      const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+      const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
       if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
       return response;
     },
