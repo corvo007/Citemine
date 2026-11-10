@@ -156,6 +156,16 @@
 - **不在这 15 题上调参。** 不切题的原因是结构性的：共同引用找到的是"领域引用什么"，其中除了奠基研究，还有对照药、方法、数据集。重排分分不开它们（离线数据里替尔泊肽 0.02、Granovetter 0.04），所以不能靠重排门槛。可选的改法（待用户定）：(a) 对第二条路径上的作品（每次最多 3 篇）用一次小的 LLM 判断"是在讲这个问题，还是工具 / 对照 / 背景"，语义判断交给 LLM、与期刊补全并行；(b) 接受这类作品作为背景，改口径；(c) 名额从 3 减到 2，治标。若改，另选一套新题（非这 15 题）定通过线再评。
 - **用户决定（11-10）：接受，不改。** 理由：回答的 LLM 读得出对照药、方法论文不是在答题，不会误用；只列证据时用户自己甄别；召回率是主要收益。第二条路径按现状保留（每次最多 3 篇、RRF 融合、不受重排门槛限制）。
 
+## S2 网页也做按引用数召回（11-10，用户：可以，先改进这个）
+
+按引用数召回原先只在 OpenAlex 上，凌晨 OpenAlex 额度用完时整条没了（土壤碳、远程办公两题因此退步）。S2 网页的搜索支持按引用数排序（`sort: "total-citations"`，另有 `yearFilter: {min, max}`），不要 Key、不耗额度；现在它也跑同一条召回：规划器前 3 个关键短语、每个取被引最多的 10 篇，在一个 WAF 会话里并行。"3 个短语、每个 10 篇"两个常量移到 `Providers/Search/Types.ts` 由两家共用。
+
+- 年份过滤生效、结果切题（"working from home productivity"按引用数：Barrero 2021、Bloom 2024 *Nature*、Gibbs 2022……），但匹配比 OpenAlex 的题名 + 摘要过滤窄："semaglutide weight loss"里没有 STEP 1（题名写的是"overweight or obesity"）；引用数口径也低一些（STEP 4：S2 1,330、OpenAlex 1,606）。
+- 实测（`pool4.mts`，`NO_OPENALEX=1` 在检索里去掉 OpenAlex 以模拟其不可用）：
+  - 土壤碳、无 OpenAlex：West & Post 2002（2,300 次）#3、Lal 2001 #1、2003 年汇编 #2，凌晨无 OpenAlex 时这些都丢了；有 OpenAlex：West & Post #1、Haddaway 2017 系统综述 #2，无副作用。
+  - 远程办公、无 OpenAlex：没帮上。规划器的英文关键短语是 remote work / telework / telecommuting，关键研究题名用的是 working from home，S2 网页又匹配得窄；有 OpenAlex：Choudhury 2021 #1、Gibbs 2022 #3。
+  - S2 网页这个来源的总耗时 3.3–4.9 s（召回与改写并行），结果数从 30 变为 50–60，在 10 s 检索时限内。
+
 ## 10 道快搜题重跑（11-10 02:50，用户：测试一下快搜题目）
 
 同一 10 题、同一测试库，在线模式生成回答，与 11-09 的结果比（`scratchpad/alldomain/rank-runs3.txt`、`compare-runs.cjs`）。条件：OpenAlex 当日额度用完，既不参与检索，也没有按引用数召回；第二条路径全部由 S2 网页提供。所以与昨天的差别混着"少了 OpenAlex"，只当作整链路验证。
