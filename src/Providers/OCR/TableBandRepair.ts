@@ -11,6 +11,22 @@ export const isNumericRun = (text: string) => /^[<>≤≥+-]?\d[\d.,%()+−±/:\
  */
 export const endsMidValue = (text: string) => /[,;±/(\-–—−]\s*$/u.test(text.trim());
 
+/**
+ * The detector boxed one row twice: the boxes overlap by more than half the shorter one, or hold exactly the same
+ * text lines, all on one visual line. Partly overlapping duplicates left an empty row once each line went to one of
+ * them (11-10). Two boxes that both reach over two visual rows are too tall, not duplicates: merging them joined
+ * two data rows.
+ */
+export function isDuplicateRow(upper: BBox, lower: BBox, lines: NativeTextLine[], zoom: number): boolean {
+  if (upper.y2 - lower.y1 > Math.min(upper.y2 - upper.y1, lower.y2 - lower.y1) / 2) return true;
+  const held = (row: BBox) =>
+    lines.filter((line) => (line.y + line.h / 2) * zoom >= row.y1 && (line.y + line.h / 2) * zoom <= row.y2);
+  const a = held(upper),
+    b = held(lower);
+  const oneVisualLine = a.every((l) => a.every((m) => l.y < m.y + m.h && m.y < l.y + l.h));
+  return a.length > 0 && oneVisualLine && a.length === b.length && a.every((line) => b.includes(line));
+}
+
 /** Two numbers stacked in one cell are separate values, unless the upper one is a value the line broke inside. */
 export const isStackedValuePair = (a: NativeTextLine, b: NativeTextLine) =>
   isNumericRun(a.text) && isNumericRun(b.text) && !endsMidValue((a.y <= b.y ? a : b).text);

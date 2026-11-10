@@ -5,6 +5,7 @@ import type { BBox } from "@/Types/Retrieval";
 import { z } from "zod";
 import {
   inferSharedValueSpans,
+  isDuplicateRow,
   isNumericRun,
   isOutsideMarginalLine,
   isStackedValuePair,
@@ -145,20 +146,14 @@ function parseCandidate(
   const cols = [...(strategy === "model" || strategy === "repaired-model" ? detectedColumns : inferred.columns)].sort(
     (a, b) => a.x1 - b.x1,
   );
-  if (
-    strategy === "model" &&
-    rows.some(
-      (row, i) => i > 0 && rows[i - 1]!.y2 - row.y1 > Math.min(row.y2 - row.y1, rows[i - 1]!.y2 - rows[i - 1]!.y1) / 2,
-    )
-  ) {
+  if (strategy === "model" && rows.some((row, i) => i > 0 && isDuplicateRow(rows[i - 1]!, row, lines, zoom))) {
     issues.push("Duplicate overlapping row detections");
   }
   if (strategy !== "model" && strategy !== "aligned-grid") {
     for (let i = rows.length - 1; i > 0; i--) {
       const previous = rows[i - 1]!,
         current = rows[i]!;
-      const overlap = previous.y2 - current.y1;
-      if (overlap > Math.min(previous.y2 - previous.y1, current.y2 - current.y1) / 2) {
+      if (isDuplicateRow(previous, current, lines, zoom)) {
         previous.y2 = Math.max(previous.y2, current.y2);
         rows.splice(i, 1);
       }
