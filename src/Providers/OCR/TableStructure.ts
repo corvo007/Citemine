@@ -132,7 +132,21 @@ function parseCandidate(
         !(/^Table\s+\d+[.:]/i.test(line.text.trim()) && line.y + line.h / 2 < pdfBox.y1),
     );
   if (lines.length === 0) throw new Error("Table has no readable PDF text; OCR is required to reconstruct it.");
-  headers = [...headers];
+  // Deduplicate overlapping header detections from DETR queries. Redundant queries often predict
+  // overlapping boxes for the same header band (e.g. one covering row 0, another covering rows 0+1).
+  const sortedHeaders = [...headers].sort((a, b) => a.y2 - a.y1 - (b.y2 - b.y1));
+  const dedupedHeaders: BBox[] = [];
+  for (const h of sortedHeaders) {
+    const overlaps = dedupedHeaders.some((existing) => {
+      const top = Math.max(h.y1, existing.y1);
+      const bottom = Math.min(h.y2, existing.y2);
+      const overlap = Math.max(0, bottom - top);
+      const minH = Math.min(h.y2 - h.y1, existing.y2 - existing.y1);
+      return overlap > minH * 0.5;
+    });
+    if (!overlaps) dedupedHeaders.push(h);
+  }
+  headers = dedupedHeaders;
   const validBands = (bands: BBox[], start: "x1" | "y1", end: "x2" | "y2") =>
     bands.filter((b) => Number.isFinite(b[start]) && Number.isFinite(b[end]) && b[end] > b[start]);
   const inferred = reconstructBands(lines, zoom);
