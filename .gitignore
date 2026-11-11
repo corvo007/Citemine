@@ -65,6 +65,10 @@ realworld/pdf
 journal_data/
 PDFMathTranslate-next/
 /models/
+resources/models/*-baseline/
+resources/models/tatr-structure-baseline/
+resources/models/tatr-pubtables-v2/
+resources/models/*.baseline
 .venv-bench/
 scripts/extension-poc/
 
