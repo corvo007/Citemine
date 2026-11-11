@@ -94,6 +94,76 @@ export function mergeWrappedBands(bands: BBox[], detectedRows: BBox[], lines: Na
 }
 
 /**
+ * Bands below the detected grid (notes, or data rows the detector missed at the bottom)
+ * should merge wrapped lines instead of emitting one row per line band.
+ */
+export function groupBelowGridBands(belowBands: BBox[], lines: NativeTextLine[], cols: BBox[], zoom: number): BBox[] {
+  if (belowBands.length <= 1) return belowBands;
+  const sorted = [...belowBands].sort((a, b) => a.y1 - b.y1);
+  const linesIn = (b: BBox) =>
+    lines.filter((line) => (line.y + line.h / 2) * zoom >= b.y1 && (line.y + line.h / 2) * zoom <= b.y2);
+  const numericIn = (b: BBox) => linesIn(b).filter((line) => isNumericRun(line.text));
+  const stacksNumbers = (upper: BBox, lower: BBox) =>
+    numericIn(lower).some((b) => {
+      const above = numericIn(upper).filter((a) => Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x));
+      const nearest = above.sort((p, q) => q.y - p.y)[0];
+      return nearest != null && !endsMidValue(nearest.text);
+    });
+  const colOf = (line: NativeTextLine) => {
+    const cx = (line.x + line.w / 2) * zoom;
+    return cols.findIndex((column) => cx >= column.x1 && cx <= column.x2);
+  };
+
+  const groups: { box: BBox; last: BBox }[] = [];
+  for (const band of sorted) {
+    if (groups.length === 0) {
+      groups.push({ box: { ...band }, last: band });
+      continue;
+    }
+    const prev = groups.at(-1)!;
+    const prevLines = linesIn(prev.box);
+    const currLines = linesIn(band);
+
+    if (stacksNumbers(prev.box, band)) {
+      groups.push({ box: { ...band }, last: band });
+      continue;
+    }
+
+    const prevCols = new Set(prevLines.map(colOf).filter((c) => c >= 0));
+    const currCols = new Set(currLines.map(colOf).filter((c) => c >= 0));
+
+    let shouldMerge = false;
+    if (prevCols.has(0) && !currCols.has(0) && currCols.size > 0) {
+      // Current band continues cells in non-first columns (e.g. multi-line gene lists or descriptions)
+      shouldMerge = true;
+    } else if (currCols.has(0) && currCols.size === 1 && prevCols.size > 1) {
+      // Current band only has continuation text for column 0 (e.g. units or sub-label), while data columns are empty
+      shouldMerge = true;
+    } else if (prevCols.size <= 1 && currCols.size <= 1 && [...prevCols][0] === [...currCols][0]) {
+      // Single-column notes or paragraph text
+      const sortedCurr = [...currLines].sort((a, b) => a.x - b.x);
+      const firstText = sortedCurr[0]?.text.trim() ?? "";
+      if (!/^(\*+|\d+[.)]|[a-z][.)]|Note:|Abbreviations:)/i.test(firstText)) {
+        shouldMerge = true;
+      }
+    }
+
+    if (shouldMerge) {
+      prev.box = {
+        x1: Math.min(prev.box.x1, band.x1),
+        y1: prev.box.y1,
+        x2: Math.max(prev.box.x2, band.x2),
+        y2: Math.max(prev.box.y2, band.y2),
+      };
+      prev.last = band;
+    } else {
+      groups.push({ box: { ...band }, last: band });
+    }
+  }
+  return groups.map((g) => g.box);
+}
+
+/**
  * Rows a vertical body span may keep. Body labels are top- or center-aligned, so a span reaching
  * further above its label than below it has grown over another group's empty cells; and a child
  * group cannot cross its parent's boundary, where a label starts (after an empty row) in the

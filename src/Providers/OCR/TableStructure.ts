@@ -9,6 +9,7 @@ import {
   isNumericRun,
   isOutsideMarginalLine,
   isStackedValuePair,
+  groupBelowGridBands,
   mergeWrappedBands,
   reconstructBands,
   repairVerticalSpans,
@@ -158,8 +159,7 @@ function parseCandidate(
         rows.splice(i, 1);
       }
     }
-    // Notes below the detected rows (abbreviations, footnote markers) inside the layout box are
-    // table content, not part of the last row: each line band gets its own full-width row.
+    // Missing rows above or inside the detected grid:
     const gridBottom = rows.length > 0 ? Math.max(...rows.map((row) => row.y2)) : Infinity;
     for (const band of inferred.rows) {
       const aboveGrid = rows[0] != null && band.y2 < rows[0].y1;
@@ -185,8 +185,17 @@ function parseCandidate(
           isNumericRun(line.text) && (line.y + line.h / 2) * zoom >= band.y1 && (line.y + line.h / 2) * zoom <= band.y2,
       );
       const center = (band.y1 + band.y2) / 2;
-      if ((numeric.length >= 2 || belowGrid) && !rows.some((row) => center >= row.y1 && center <= row.y2)) {
+      if (!belowGrid && numeric.length >= 2 && !rows.some((row) => center >= row.y1 && center <= row.y2)) {
         rows.push({ ...band });
+      }
+    }
+    // Bands below the detected rows (closing notes, or data rows the detector missed at the bottom)
+    // merge wrapped lines instead of emitting one row per line band.
+    const belowBands = inferred.rows.filter((band) => band.y1 >= gridBottom);
+    for (const row of groupBelowGridBands(belowBands, lines, cols, zoom)) {
+      const center = (row.y1 + row.y2) / 2;
+      if (!rows.some((existing) => center >= existing.y1 && center <= existing.y2)) {
+        rows.push({ ...row });
       }
     }
     rows.sort((a, b) => a.y1 - b.y1);
