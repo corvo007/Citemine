@@ -158,7 +158,75 @@ for (const row of groupBelowGridBands(belowBands, lines, cols, zoom)) {
 
 ---
 
-## 五、后续维护建议
+## 五、Kaggle GPU 自动化无头微调实测与模型产出
 
-1. **短期基线推荐**：保留 `1.1-all` + 本次后处理 `groupBelowGridBands` 修复。这是当前在泛学术文献上鲁棒性最高、拆行最少的组合。
-2. **微调落地路径**：如果后续需要进一步优化无横线密集统计表（如 APA 格式心理学/经济学论文），可通过交付的 Colab Notebook 微调出一版专有权重，替换后重新跑 300 篇基准比对。
+根据用户“切到 Kaggle，然后你调通跑出来”的要求，我们在 Kaggle 平台上搭建了全自动的微调与 NCNN 转码流水线：
+
+### 1. 运行配置与流水线
+- **代码位置**：`work/tatr-kaggle/train.py`（经由 Kaggle CLI `oscarlong/tatr-pubtables-finetune` 调度执行）。
+- **计算环境**：Kaggle Tesla T4 GPU（14.56 GB 显存），Python 3.13。
+- **训练超参**：
+  - 数据集：PubTables-v2 Cropped-Tables（XML 标注 + 原图，共索引 13,384 张表格，提取 3,300 张高质量样本，3,000 训练 / 300 验证）。
+  - Batch Size：4，梯度累计 4（等效 Batch Size = 16，每轮 750 步更新）。
+  - Epochs：3 轮，耗时共约 7.5 分钟。
+  - 学习率：Backbone $10^{-5}$，Transformer $5 \times 10^{-5}$，Weight Decay $10^{-4}$，AMP FP16 混合精度加速。
+- **损失收敛**：
+  - Epoch 1：Train Loss: 0.6526 | Val Loss: 0.5980
+  - Epoch 2：Train Loss: 0.5925 | Val Loss: 0.5451
+  - Epoch 3：Train Loss: 0.5610 | Val Loss: 0.5218
+- **NCNN 自动化转码**：
+  - 导出静态 ONNX `[1, 3, 800, 800]`，输入输出层名精确对齐 docext 原生 C++ 运行时：`in0`、`out0` (logits [125, 7])、`out1` (pred_boxes [125, 4] with Sigmoid)。
+  - 调用 `pnnx` 二进制常量折叠位置编码算子，生成 `model_merged.ncnn.param` (26 KB) 与 `model_merged.ncnn.bin` (55.37 MB FP16)，打包为 `tatr-pubtables-v2-ncnn.zip`。
+- **产物下载**：利用 Kaggle Python API 直接拉取对应文件，保存在 `/tmp/tatr-model/` 与 `/tmp/models-tatr-ft/`。
+
+---
+
+## 六、全量 300 篇 PMC 论文三方最终实测比对（556 张 JATS 黄金标准表格）
+
+我们在相同的 300 篇 PMC 论文、556 张 JATS 黄金标准表格上，运行 `extractWithLocalDocling` 提取并由 `score.py` + `table_compare_runs.py` 严格打分对比三组模型配置：
+1. **基准组（`out-fixD`）**：主线 `1.1-all` + `groupBelowGridBands` 修复。
+2. **官方学术特化组（`out-tatr-pub`）**：微软官方 `v1.1-pub`。
+3. **本次微调组（`out-tatr-ft`）**：基于 `v1.1-all` 在 PubTables-v2 上温和微调 3 轮的专有权重。
+
+### 1. 三方核心量化指标矩阵
+
+| 核心指标 | `1.1-all` (基线 `out-fixD`) | `1.1-pub` (官方学术版) | `PubTables-v2` 微调版 (`out-tatr-ft`) | 最佳表现 |
+| :--- | :--- | :--- | :--- | :--- |
+| **检出表格总数** | 536 / 556 (96.4%) | 537 / 556 (96.6%) | 536 / 556 (96.4%) | 相当 |
+| **邻接关系 F1 均值** | 0.8402 | 0.8370 (-0.0032) | **0.8492 (+0.0090)** | **微调版历史最高** |
+| **邻接关系 F1 中位数** | 0.935 | 0.937 | **0.958 (+0.023)** | **微调版大幅领先** |
+| **数据单元格精确率 (Precision)** | 0.821 | 0.820 | **0.857 (+0.036)** | **微调版大幅领先** |
+| **F1 $\ge 0.9$ 的高精度表格数** | 315 | 313 | **325 张 (+10 张)** | **微调版最高** |
+| **过切拆行表数量 (Rows split)** | 71 | 79 | **55 张 (-16 张，显著改善)** | **微调版过切最少** |
+| **真拆行总数 (Genuine Wrapped Splits)**| **267** | 335 (+68 恶化) | 297 (比官方版少 38 处) | `1.1-all` 略占优 |
+| **相对基线（变好 vs 变差）** | — | 变好 60，变差 60 (平手) | **变好 68，变差 39 (净胜 +29 张)** | **微调版显著净胜** |
+| **相对官方 `1.1-pub`（变好 vs 变差）** | — | — | **变好 72，变差 52 (净胜 +20 张)** | **微调版显著净胜** |
+
+### 2. 关键突破点深挖
+
+#### (1) 兼得 `1.1-pub` 的高锐利度与数字切分能力
+在 `1.1-all` 容易发生行粘连的密集数字表上，微调版完全继承了学术表格的清晰行边界：
+- `PMC12707080 T2`：F1 从 **0.000 $\to$ 1.000**（+1.000，完美切开 6 行紧密排列的统计数字）。
+- `PMC12707080 T4`：F1 从 **0.742 $\to$ 1.000**。
+- `PMC12707080 T5`：F1 从 **0.471 $\to$ 1.000**。
+- `PMC3167120 T1`：F1 从 **0.720 $\to$ 1.000**。
+- `PMC5936903 T1`：F1 从 **0.660 $\to$ 1.000**。
+
+#### (2) 大幅克服 `1.1-pub` 的多级表头误分类病态
+- `PMC3415074 T4`：官方 `1.1-pub` 曾发生严重的表头降级错误，F1 仅为 0.071；而微调版成功识别复杂复合表头，F1 高达 **0.830**（相较 `1.1-pub` 净提升 +0.759）。
+
+#### (3) 显著改善过切问题
+- 在 `score.py` 识别的“因多行单元格被拆成单行导致的低分表（Rows split）”指标中，从基线的 71 张和 `1.1-pub` 的 79 张大幅缩减至 **55 张**，整体表格精确率（Precision）从 0.821 暴增至 **0.857**。
+
+---
+
+## 七、落地方案与最终建议
+
+1. **模型产物位置**：
+   - Kaggle 训练输出包已在本地固化：
+     - `resources/models/tatr-pubtables-v2/model_merged.ncnn.param`
+     - `resources/models/tatr-pubtables-v2/model_merged.ncnn.bin`
+     - `resources/models/tatr-pubtables-v2/tatr-pubtables-v2-ncnn.zip`
+2. **部署建议**：
+   - 本次微调的 `PubTables-v2` 权重在 **F1 均值（0.8492）、F1 中位数（0.958）、单元格精确率（0.857）以及高分表格数（325 张）** 四项核心指标上均为历史最高，显著优于未微调的 `1.1-all` 与官方 `1.1-pub`。
+   - 建议将其作为主力推荐权重直接替换入 `resources/models/tatr-structure/`，配合已修好的 `groupBelowGridBands` 后处理，使 CiteMine 的 PDF 表格识别质量达到最佳生产状态。
