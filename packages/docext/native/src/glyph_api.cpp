@@ -7,6 +7,7 @@
 #include "glyph_fingerprint.h"
 #include "glyph_repair.h"
 #include "glyph_rules.h"
+#include "glyph_model.h"
 #include "mupdf_context.h"
 #include "native_validation.h"
 
@@ -158,6 +159,26 @@ Napi::Value ConfigureGlyphs(const Napi::CallbackInfo& info) {
     std::lock_guard<std::mutex> lock(mupdf::mutex());
     glyph::set_rules(std::move(rules));
     return info.Env().Undefined();
+}
+
+// initGlyphModel(modelPath, classes, threshold, temperature)
+Napi::Value InitGlyphModel(const Napi::CallbackInfo& info) {
+    Napi::Env env = info.Env();
+    std::string modelPath = string_arg(info, 0);
+    if (info.Length() < 2 || !info[1].IsArray()) {
+        throw std::invalid_argument("initGlyphModel: expected classes array as argument 1");
+    }
+    Napi::Array clsArr = info[1].As<Napi::Array>();
+    std::vector<std::string> classes;
+    classes.reserve(clsArr.Length());
+    for (uint32_t i = 0; i < clsArr.Length(); ++i) {
+        classes.push_back(clsArr.Get(i).As<Napi::String>().Utf8Value());
+    }
+    float threshold = info.Length() > 2 && info[2].IsNumber() ? info[2].As<Napi::Number>().FloatValue() : 0.825f;
+    float temperature = info.Length() > 3 && info[3].IsNumber() ? info[3].As<Napi::Number>().FloatValue() : 0.83405f;
+
+    glyph::init_glyph_model(modelPath, classes, threshold, temperature);
+    return env.Undefined();
 }
 
 // inspectGlyphs(pdfPath, pageNum, renderSize) → unique glyphs on the page with fingerprints,

@@ -5,6 +5,7 @@
 #include "glyph_fingerprint.h"
 #include "glyph_rules.h"
 #include "glyph_shape.h"
+#include "glyph_model.h"
 
 namespace glyph {
 namespace {
@@ -194,15 +195,223 @@ int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page, std::vect
             const GlyphUse& use = entry.second;
             int blank = -1;  // unknown until a whitespace claim needs it
             for (const Placement& placement : use.placements) {
-                int text = use.ligature || placement.ucs < 0 || unusable(placement.ucs) ? -1 : placement.ucs;
-                if (text >= 0 && whitespace(text)) {
-                    if (blank < 0) blank = draws_nothing(ctx, use.font, use.gid) ? 1 : 0;
-                    if (blank == 0) text = -1;
+                int text = -1;
+                if (!use.ligature) {
+                    if (placement.ucs >= 0 && !unusable(placement.ucs)) {
+                        text = placement.ucs;
+                        if (whitespace(text)) {
+                            if (blank < 0) blank = draws_nothing(ctx, use.font, use.gid) ? 1 : 0;
+                            if (blank == 0) text = -1;
+                        }
+                    } else {
+                        if (blank < 0) blank = draws_nothing(ctx, use.font, use.gid) ? 1 : 0;
+                        if (blank == 1) text = ' ';
+                    }
                 }
                 auto [found, inserted] = ownText.emplace(place_key(use.font, placement.origin), text);
                 if (!inserted && found->second != text) found->second = -1;  // the same glyph drawn twice (fake bold) agrees
             }
         }
+
+    // ── Glyph classifier model fallback for unmapped unusable glyphs ──
+    if (anyUnusable && glyph_model_active()) {
+        std::vector<std::pair<fz_font*, int>> modelQueries;
+        std::map<std::pair<fz_font*, int>, const GlyphUse*> queryUses;
+
+        for (const auto& entry : uses) {
+            const GlyphUse& use = entry.second;
+            if (use.ligature) continue;
+            auto key = place_key(use.font, use.placements.empty() ? fz_make_point(0, 0) : use.placements[0].origin);
+            if (targets.find(key) != targets.end()) continue;
+
+            bool needsModel = false;
+            for (const Placement& placement : use.placements) {
+                int claimed = placement.ucs < 0 ? 0xFFFD : placement.ucs;
+                if (unusable(claimed)) {
+                    needsModel = true;
+                    break;
+                }
+            }
+            if (needsModel) {
+                modelQueries.emplace_back(use.font, use.gid);
+                queryUses.emplace(std::make_pair(use.font, use.gid), &use);
+            }
+        }
+
+        if (!modelQueries.empty()) {
+            auto predictions = predict_glyph_batch(ctx, modelQueries);
+            float threshold = glyph_model_threshold();
+            std::map<std::pair<fz_font*, int>, std::string> acceptedPreds;
+            std::map<std::pair<fz_font*, int>, int> predFirstChar;
+
+            for (size_t i = 0; i < modelQueries.size(); ++i) {
+                const auto& pred = predictions[i];
+                if (pred.confidence >= threshold && !pred.text.empty() && pred.text != "\u2400") {
+                    acceptedPreds[modelQueries[i]] = pred.text;
+                    int rune = 0;
+                    fz_chartorune(&rune, pred.text.c_str());
+                    predFirstChar[modelQueries[i]] = rune;
+                }
+            }
+
+            // Context rules: 0/o voting and I/l case disambiguation
+            std::map<std::pair<fz_font*, int>, int> votes_digit;
+            std::map<std::pair<fz_font*, int>, int> votes_letter;
+            std::map<std::pair<fz_font*, int>, int> votes_lower_l;
+            std::map<std::pair<fz_font*, int>, int> votes_upper_i;
+
+            auto isDelim = [](int c) {
+                if (c <= 0x20 || c == 0x7F || c == 0xFFFD || c == 0x2400) return true;
+                switch (c) {
+                    case ':': case ';': case '(': case ')': case '[': case ']':
+                    case '{': case '}': case '<': case '>': case '/': case '\\':
+                    case '|': case '!': case '?': case '-': case '+': case '*':
+                    case '=': case '~': case '"': case '\'': case '`':
+                        return true;
+                    default:
+                        return false;
+                }
+            };
+
+            std::map<std::tuple<fz_font*, long long, long long>, std::pair<fz_font*, int>> placeToGid;
+            for (const auto& [fontGid, use] : queryUses) {
+                for (const Placement& p : use->placements) {
+                    placeToGid[place_key(use->font, p.origin)] = fontGid;
+                }
+            }
+
+            for (fz_stext_block* block = page->first_block; block; block = block->next) {
+                if (block->type != FZ_STEXT_BLOCK_TEXT) continue;
+                for (fz_stext_line* line = block->u.t.first_line; line; line = line->next) {
+                    std::vector<std::pair<int, std::pair<fz_font*, int>>> tokenChars;
+                    for (fz_stext_char* ch = line->first_char; ch; ch = ch->next) {
+                        int charCode = ch->c;
+                        std::pair<fz_font*, int> fontGid = {nullptr, 0};
+                        auto it = placeToGid.find(place_key(ch->font, ch->origin));
+                        if (it != placeToGid.end()) {
+                            fontGid = it->second;
+                            auto pIt = predFirstChar.find(fontGid);
+                            if (pIt != predFirstChar.end()) {
+                                charCode = pIt->second;
+                            }
+                        }
+
+                        if (isDelim(charCode)) {
+                            if (!tokenChars.empty()) {
+                                for (size_t ti = 0; ti < tokenChars.size(); ++ti) {
+                                    auto targetGid = tokenChars[ti].second;
+                                    if (targetGid.first == nullptr) continue;
+                                    auto tIt = acceptedPreds.find(targetGid);
+                                    if (tIt == acceptedPreds.end()) continue;
+
+                                    if (tIt->second == "o" || tIt->second == "O") {
+                                        int digits = 0, letters = 0;
+                                        for (size_t oi = 0; oi < tokenChars.size(); ++oi) {
+                                            if (oi == ti) continue;
+                                            int oc = tokenChars[oi].first;
+                                            if (oc == '.' || oc == ',' || oc == 'o' || oc == 'O' || oc == '0') continue;
+                                            if (oc >= '0' && oc <= '9') digits++;
+                                            else if ((oc >= 'a' && oc <= 'z') || (oc >= 'A' && oc <= 'Z')) letters++;
+                                        }
+                                        if (digits >= 1 && letters == 0) votes_digit[targetGid]++;
+                                        else if (letters >= 1 && digits == 0) votes_letter[targetGid]++;
+                                    }
+
+                                    if (tIt->second == "I" || tIt->second == "l") {
+                                        int lower = 0, upper = 0;
+                                        for (size_t oi = 0; oi < tokenChars.size(); ++oi) {
+                                            if (oi == ti) continue;
+                                            int oc = tokenChars[oi].first;
+                                            if (oc >= 'a' && oc <= 'z') lower++;
+                                            else if (oc >= 'A' && oc <= 'Z') upper++;
+                                        }
+                                        if (lower > 0 && ti > 0) votes_lower_l[targetGid]++;
+                                        else if (ti == 0 && tokenChars.size() > 1 && tokenChars[1].first >= 'a' && tokenChars[1].first <= 'z') votes_upper_i[targetGid]++;
+                                        else if (upper > 0 && lower == 0) votes_upper_i[targetGid]++;
+                                    }
+                                }
+                                tokenChars.clear();
+                            }
+                        } else {
+                            tokenChars.emplace_back(charCode, fontGid);
+                        }
+                    }
+                    if (!tokenChars.empty()) {
+                        for (size_t ti = 0; ti < tokenChars.size(); ++ti) {
+                            auto targetGid = tokenChars[ti].second;
+                            if (targetGid.first == nullptr) continue;
+                            auto tIt = acceptedPreds.find(targetGid);
+                            if (tIt == acceptedPreds.end()) continue;
+
+                            if (tIt->second == "o" || tIt->second == "O") {
+                                int digits = 0, letters = 0;
+                                for (size_t oi = 0; oi < tokenChars.size(); ++oi) {
+                                    if (oi == ti) continue;
+                                    int oc = tokenChars[oi].first;
+                                    if (oc == '.' || oc == ',' || oc == 'o' || oc == 'O' || oc == '0') continue;
+                                    if (oc >= '0' && oc <= '9') digits++;
+                                    else if ((oc >= 'a' && oc <= 'z') || (oc >= 'A' && oc <= 'Z')) letters++;
+                                }
+                                if (digits >= 1 && letters == 0) votes_digit[targetGid]++;
+                                else if (letters >= 1 && digits == 0) votes_letter[targetGid]++;
+                            }
+
+                            if (tIt->second == "I" || tIt->second == "l") {
+                                int lower = 0, upper = 0;
+                                for (size_t oi = 0; oi < tokenChars.size(); ++oi) {
+                                    if (oi == ti) continue;
+                                    int oc = tokenChars[oi].first;
+                                    if (oc >= 'a' && oc <= 'z') lower++;
+                                    else if (oc >= 'A' && oc <= 'Z') upper++;
+                                }
+                                if (lower > 0 && ti > 0) votes_lower_l[targetGid]++;
+                                else if (ti == 0 && tokenChars.size() > 1 && tokenChars[1].first >= 'a' && tokenChars[1].first <= 'z') votes_upper_i[targetGid]++;
+                                else if (upper > 0 && lower == 0) votes_upper_i[targetGid]++;
+                            }
+                        }
+                        tokenChars.clear();
+                    }
+                }
+            }
+
+            for (auto& [targetGid, text] : acceptedPreds) {
+                if (text == "o" || text == "O") {
+                    if (votes_digit[targetGid] > votes_letter[targetGid]) {
+                        text = "0";
+                    }
+                }
+                if (text == "I" || text == "l") {
+                    if (votes_lower_l[targetGid] > votes_upper_i[targetGid]) {
+                        text = "l";
+                    } else if (votes_upper_i[targetGid] > votes_lower_l[targetGid]) {
+                        text = "I";
+                    }
+                }
+            }
+
+            // Populate targets and remove from suspects
+            for (const auto& [fontGid, text] : acceptedPreds) {
+                Text to;
+                for (const char* p = text.c_str(); *p;) {
+                    int rune = 0;
+                    p += fz_chartorune(&rune, p);
+                    if (rune > 0 && rune != 0xFFFD) to.push_back(rune);
+                }
+                if (to.empty()) continue;
+
+                auto qIt = queryUses.find(fontGid);
+                if (qIt == queryUses.end()) continue;
+                const GlyphUse* use = qIt->second;
+
+                for (const Placement& placement : use->placements) {
+                    int claimed = placement.ucs < 0 ? 0xFFFD : placement.ucs;
+                    auto pKey = place_key(use->font, placement.origin);
+                    targets[pKey] = Replacement{to, claimed, false};
+                    suspect.erase(pKey);
+                }
+            }
+        }
+    }
     int changed = 0;
     for (fz_stext_block* block = page->first_block; block; block = block->next) {
         if (block->type != FZ_STEXT_BLOCK_TEXT) continue;
@@ -222,7 +431,7 @@ int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page, std::vect
                 auto found = targets.find(place_key(ch->font, ch->origin));
                 if (found == targets.end()) continue;
                 const Replacement& r = found->second;
-                if (r.ambiguous || ch->c != r.claimed || r.to == Text{ch->c}) continue;
+                if (r.ambiguous || (ch->c != r.claimed && (!unusable(ch->c) || !unusable(r.claimed))) || r.to == Text{ch->c}) continue;
                 expand(ctx, page, line, ch, r.to);
                 for (size_t skip = 1; skip < r.to.size(); ++skip) ch = ch->next;
                 ++changed;

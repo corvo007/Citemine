@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { loadAddon, resolveOrtDllPath } from "./loader.js";
 import type {
   NativeAddon,
@@ -79,6 +80,23 @@ export async function init(options: InitOptions): Promise<void> {
         encodings: FONT_ENCODINGS,
         suspectFonts: SUSPECT_FONTS,
       });
+
+      const glyphModelPath = join(modelDir, "glyph_cnn.onnx");
+      const glyphClassesPath = join(modelDir, "glyph_classes.json");
+      if (existsSync(glyphModelPath) && existsSync(glyphClassesPath)) {
+        try {
+          const glyphMeta = JSON.parse(readFileSync(glyphClassesPath, "utf-8"));
+          loaded.initGlyphModel(
+            glyphModelPath,
+            glyphMeta.classes,
+            glyphMeta.threshold ?? 0.825,
+            glyphMeta.temperature ?? 0.83405,
+          );
+        } catch (glyphErr) {
+          console.warn("Failed to initialize glyph classifier model:", glyphErr);
+        }
+      }
+
       addon = loaded;
     } catch (error) {
       try {

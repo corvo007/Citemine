@@ -149,6 +149,7 @@ export interface NativeAddon {
   getApiVersion(): number;
   initLayout(modelPath: string, ortDllPath: string, useGpu?: boolean, cacheDir?: string): void;
   initTatr(paramPath: string, binPath: string, useVulkan: boolean): void;
+  initGlyphModel(modelPath: string, classes: string[], threshold?: number, temperature?: number): void;
   detectLayout(rgbBuffer: Buffer, width: number, height: number, threshold: number): Promise<NativeDetection[]>;
   detectTableFromPage(
     rgbBuffer: Buffer,

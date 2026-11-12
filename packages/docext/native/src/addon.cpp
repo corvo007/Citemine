@@ -2,6 +2,7 @@
 // glyph repair, and RGB image operations. The JavaScript surface is declared in native/index.d.ts.
 #include <napi.h>
 #include "api.h"
+#include "glyph_model.h"
 #include "native_validation.h"
 
 // Bumped whenever an export changes shape; the TypeScript wrapper refuses other versions.
@@ -11,6 +12,7 @@ static void release_all() {
     release_mupdf();
     release_layout();
     release_tatr();
+    glyph::release_glyph_model();
 }
 
 static Napi::Value Dispose(const Napi::CallbackInfo& info) {
@@ -41,6 +43,7 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     define<ExtractPage>(env, exports, "extractPage");
     define<ExtractImages>(env, exports, "extractImages");
     define<ConfigureGlyphs>(env, exports, "configureGlyphs");
+    define<InitGlyphModel>(env, exports, "initGlyphModel");
     define<InspectGlyphs>(env, exports, "inspectGlyphs");
     define<RenderFontGlyph>(env, exports, "renderFontGlyph");
     define<FontFingerprints>(env, exports, "fontFingerprints");
