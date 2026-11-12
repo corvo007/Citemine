@@ -1,6 +1,8 @@
 #include "glyph_repair.h"
 
+#include <cctype>
 #include <cmath>
+#include <algorithm>
 #include <tuple>
 #include "glyph_fingerprint.h"
 #include "glyph_rules.h"
@@ -9,6 +11,90 @@
 
 namespace glyph {
 namespace {
+
+static bool is_non_latin_page(fz_stext_page* page) {
+    int nonLatinCount = 0;
+    int latinCount = 0;
+    for (fz_stext_block* block = page->first_block; block; block = block->next) {
+        if (block->type != FZ_STEXT_BLOCK_TEXT) continue;
+        for (fz_stext_line* line = block->u.t.first_line; line; line = line->next) {
+            for (fz_stext_char* ch = line->first_char; ch; ch = ch->next) {
+                int c = ch->c;
+                if ((c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) ||
+                    (c >= 0x3040 && c <= 0x30FF) || (c >= 0xAC00 && c <= 0xD7AF) ||
+                    (c >= 0x0400 && c <= 0x04FF) || (c >= 0x0600 && c <= 0x06FF) ||
+                    (c >= 0x0590 && c <= 0x05FF) || (c >= 0x0900 && c <= 0x097F)) {
+                    nonLatinCount++;
+                } else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                           (c >= 0xC0 && c <= 0x024F)) {
+                    latinCount++;
+                }
+            }
+        }
+    }
+    return nonLatinCount > 10 && (nonLatinCount * 5 > latinCount);
+}
+
+static bool is_cjk_or_non_latin_font(fz_context* ctx, fz_font* font) {
+    if (!font) return false;
+    fz_font_flags_t* flags = fz_font_flags(font);
+    if (flags && flags->cjk) return true;
+
+    const char* rawName = fz_font_name(ctx, font);
+    if (!rawName) return false;
+    std::string name(rawName);
+    for (char& c : name) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+
+    static const char* nonLatinSignatures[] = {
+        "gbk", "gb2312", "big5", "cns", "unigb", "unicns",
+        "simsun", "simhei", "song", "ming", "kaiti", "heiti", "fangsong",
+        "fzss", "fzkt", "fzht", "fzfs", "stsong", "stkaiti", "stheiti",
+        "ms-mincho", "ms-gothic", "meiryo", "yugothic", "kozgo", "kozmin",
+        "batang", "dotum", "gulim", "malgun", "mingliu", "pmingliu",
+        "dfkai", "hiragino", "hanyang", "hygo", "hysm", "sinosun",
+        "arial-cyr", "times-cyr", "courier-cyr", "cyrillic", "arabic", "hebrew"
+    };
+    for (const char* sig : nonLatinSignatures) {
+        if (name.find(sig) != std::string::npos) return true;
+    }
+    return false;
+}
+
+static bool font_has_non_latin_claim(const GlyphUse& use) {
+    for (const Placement& p : use.placements) {
+        int ucs = p.ucs;
+        if ((ucs >= 0x4E00 && ucs <= 0x9FFF) || (ucs >= 0x3400 && ucs <= 0x4DBF) ||
+            (ucs >= 0x3040 && ucs <= 0x30FF) || (ucs >= 0xAC00 && ucs <= 0xD7AF) ||
+            (ucs >= 0x0400 && ucs <= 0x04FF) || (ucs >= 0x0600 && ucs <= 0x06FF) ||
+            (ucs >= 0x0590 && ucs <= 0x05FF) || (ucs >= 0x0900 && ucs <= 0x097F)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool is_latin_or_scientific_rune(int rune) {
+    if (rune < 0x20) return false;
+    if (rune <= 0x024F) return true;  // ASCII + Latin-1 + Latin Extended-A/B
+    if (rune >= 0x0370 && rune <= 0x03FF) return true;  // Greek & Coptic (scientific symbols α, β, Δ, etc.)
+    if (rune >= 0x2000 && rune <= 0x206F) return true;  // General Punctuation (dash, curly quotes, bullets)
+    if (rune >= 0x2070 && rune <= 0x209F) return true;  // Superscripts & Subscripts (², ³, ⁺, ⁻)
+    if (rune >= 0x20A0 && rune <= 0x20CF) return true;  // Currency Symbols ($, €, £)
+    if (rune >= 0x2100 && rune <= 0x218F) return true;  // Letterlike Symbols, Roman Numerals (℃, ℉, Å, Ⅰ, Ⅱ)
+    if (rune >= 0x2190 && rune <= 0x23FF) return true;  // Arrows, Math Operators, Misc Technical (→, ±, ≤, ≥, ≠, √)
+    if (rune >= 0x25A0 && rune <= 0x27BF) return true;  // Geometric Shapes, Dingbats (checkmark ✓ U+2713, ■, ▲)
+    return false;
+}
+
+static bool is_latin_prediction(const std::string& text) {
+    if (text.empty() || text == "\u2400") return false;
+    for (const char* p = text.c_str(); *p;) {
+        int rune = 0;
+        p += fz_chartorune(&rune, p);
+        if (!is_latin_or_scientific_rune(rune)) return false;
+    }
+    return true;
+}
 
 struct Collector {
     fz_device super;
@@ -214,13 +300,16 @@ int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page, std::vect
         }
 
     // ── Glyph classifier model fallback for unmapped unusable glyphs ──
-    if (anyUnusable && glyph_model_active()) {
+    // Strictly restricted to Latin-script languages and Latin/Western fonts.
+    if (anyUnusable && glyph_model_active() && !is_non_latin_page(page)) {
         std::vector<std::pair<fz_font*, int>> modelQueries;
         std::map<std::pair<fz_font*, int>, const GlyphUse*> queryUses;
 
         for (const auto& entry : uses) {
             const GlyphUse& use = entry.second;
             if (use.ligature) continue;
+            if (is_cjk_or_non_latin_font(ctx, use.font)) continue;
+            if (font_has_non_latin_claim(use)) continue;
             auto key = place_key(use.font, use.placements.empty() ? fz_make_point(0, 0) : use.placements[0].origin);
             if (targets.find(key) != targets.end()) continue;
 
@@ -246,7 +335,7 @@ int apply(fz_context* ctx, const GlyphUses& uses, fz_stext_page* page, std::vect
 
             for (size_t i = 0; i < modelQueries.size(); ++i) {
                 const auto& pred = predictions[i];
-                if (pred.confidence >= threshold && !pred.text.empty() && pred.text != "\u2400") {
+                if (pred.confidence >= threshold && is_latin_prediction(pred.text)) {
                     acceptedPreds[modelQueries[i]] = pred.text;
                     int rune = 0;
                     fz_chartorune(&rune, pred.text.c_str());
