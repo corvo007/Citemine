@@ -48,6 +48,8 @@ import {
   remapShortCitations,
 } from "@/Lib/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
+import { DiscourseQueueService } from "@/Services/Discourse/DiscourseQueueService";
+import { calibrateRerankScores } from "@/Lib/Retrieval/RoleScoreCalibrator";
 import { preflightCheck } from "@/Services/Preflight";
 import { prewarmOcr } from "@/Services/Ingestion/OCR";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
@@ -95,6 +97,7 @@ export async function executeQuery(
   // Checked before any model call: the route requires it, older callers may not.
   const ingestTarget = searchMode === "local" ? null : requireIngestTarget(libraryId);
   return runWithLogContext({ queryId, libraryId }, async () => {
+    DiscourseQueueService.getInstance().yieldExecution(2000);
     const startedAt = Date.now();
     const timings: Record<string, number> = {};
 
@@ -525,6 +528,9 @@ export async function executeQuery(
       }
       ctx.stopTimer("reranking");
       progress.timings = ctx.getTimings();
+
+      // Stage 3: Bayesian Intent-Role soft prior calibration
+      reranked = calibrateRerankScores(judgedQuestion, reranked);
 
       // Apply the existing per-paper display cap to its highest reranker scores.
       // Provider-outage fallback retains the same cap with RRF ordering.

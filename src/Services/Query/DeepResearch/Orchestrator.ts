@@ -1,4 +1,5 @@
 import { runWithLogContext, log } from "@/Lib/Logger";
+import { DiscourseQueueService } from "@/Services/Discourse/DiscourseQueueService";
 import { ServiceDownError } from "@/Lib/ServiceHealth";
 import pMap from "p-map";
 import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
@@ -431,6 +432,7 @@ export async function deepResearchExecute(
   mentions: PaperMention[] = [],
 ): Promise<void> {
   return runWithLogContext({ queryId, mode: "deep_research" }, async () => {
+    DiscourseQueueService.getInstance().yieldExecution(5000);
     const startedAt = Date.now();
     const settings = getSettings();
     const drLlm = overrides?.deepResearchLlm ?? settings.llm.deepResearch;

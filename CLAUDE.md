@@ -94,7 +94,7 @@
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
-- **后台文献修辞分析与 Research Gaps 自动化挖掘** — `docs/plans/2026-11-11-background-discourse-gap-mining.md`。263 篇生科论文实证（引言 Q2~Q3 区间 Research Gap 占 20%、Q5 Findings 占 27.2%）与 32B 批量打标已验证；入库后异步批处理打标、存表与 DR 争议/空白综合消费待排期实现。
+- **本地轻量级科学语篇分类器集成与 Research Gaps 自动化挖掘** — `docs/plans/2026-11-12-discourse-classifier-integration.md`（深化并替代 11-11 草案）。11-12 完成 Phase 1~6 全闭环：105.2MB INT8 模型（~4ms/句，CPU NEON 专用 Worker 线程）、Hybrid 零冗余存储（`paper_discourse_spans` 字符偏移量与位掩码）、P0/P1 非阻塞异步入库队列与查询主动 Yield、贝叶斯意图修辞软先验校准器（`RoleScoreCalibrator` 防漂移）、前端证据卡左侧色条 + 规范大标题 + 主徽章与抽屉交互图例 + 句子级柔和色洗高亮、DR 讨论节真实未解空白与局限收割生成“争议焦点与未决科研盲区矩阵”。全流程单测与类型检查通过。
 
 ### 持续
 

@@ -50,7 +50,30 @@ export async function initializeDatabase(): Promise<void> {
 // ─── Table creation ───
 
 function createTables(): void {
+  migrateColumns();
   for (const statement of SCHEMA_STATEMENTS) sqlite.exec(statement);
+}
+
+/** Safe incremental column addition for existing local databases */
+function migrateColumns(): void {
+  const ensureColumn = (table: string, column: string, def: string) => {
+    try {
+      const info = sqlite.pragma(`table_info(${table})`) as Array<{ name: string }>;
+      if (!info.some((col) => col.name === column)) {
+        sqlite.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+      }
+    } catch {
+      // Ignore if table does not exist yet
+    }
+  };
+
+  ensureColumn("works", "discourse_status", "text DEFAULT 'pending' NOT NULL");
+  ensureColumn("retrieval_views", "discourse_mask", "integer DEFAULT 0 NOT NULL");
+  ensureColumn("retrieval_views", "dominant_role", "text");
+  ensureColumn("retrieval_views", "macro_section", "text DEFAULT 'other' NOT NULL");
+  ensureColumn("contexts", "discourse_mask", "integer");
+  ensureColumn("contexts", "dominant_role", "text");
+  ensureColumn("contexts", "macro_section", "text");
 }
 
 // ─── FTS5 ───

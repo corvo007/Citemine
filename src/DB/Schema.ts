@@ -66,6 +66,9 @@ export const works = sqliteTable(
     fulltextSource: text("fulltext_source"), // 'html_api' | 'pdf_ocr' | 'cross_library' | 'abstract_only'
     acquisitionTrace: text("acquisition_trace"), // JSON: [{provider,success,error?,durationMs,category?}]
     sources: text("sources"), // JSON array of search provider names that returned this paper (provenance, search-side only)
+    discourseStatus: text("discourse_status", { enum: ["pending", "processing", "ready", "failed", "skipped"] })
+      .notNull()
+      .default("pending"),
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [
@@ -79,6 +82,7 @@ export const works = sqliteTable(
     index("idx_works_zotero_key").on(table.zoteroItemKey),
     index("idx_works_title_fp").on(table.titleFingerprint),
     index("idx_works_embed_status").on(table.embeddingStatus),
+    index("idx_works_discourse_status").on(table.discourseStatus),
   ],
 );
 
@@ -133,12 +137,46 @@ export const retrievalViews = sqliteTable(
     pageNum: integer("page_num"),
     content: text("content").notNull(),
     metadata: text("metadata"), // JSON
+    discourseMask: integer("discourse_mask").default(0).notNull(),
+    dominantRole: text("dominant_role"),
+    macroSection: text("macro_section", {
+      enum: ["introduction", "methods", "results", "discussion", "conclusion", "other"],
+    })
+      .default("other")
+      .notNull(),
   },
   (table) => [
     index("idx_rv_object").on(table.objectId),
     index("idx_rv_work").on(table.workId),
     index("idx_rv_type").on(table.viewType),
     index("idx_rv_work_page").on(table.workId, table.pageNum),
+    index("idx_rv_discourse_mask").on(table.discourseMask),
+    index("idx_rv_macro_section").on(table.macroSection),
+  ],
+);
+
+export const paperDiscourseSpans = sqliteTable(
+  "paper_discourse_spans",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    workId: text("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    viewId: text("view_id")
+      .notNull()
+      .references(() => retrievalViews.id, { onDelete: "cascade" }),
+    sentenceIdx: integer("sentence_idx").notNull(),
+    quintile: integer("quintile").notNull(), // 1=Q1 .. 5=Q5
+    labelId: integer("label_id").notNull(), // 0..14
+    confidence: real("confidence").notNull(),
+    charStart: integer("char_start").notNull(),
+    charEnd: integer("char_end").notNull(),
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+  },
+  (table) => [
+    index("idx_pds_work_label").on(table.workId, table.labelId),
+    index("idx_pds_view").on(table.viewId),
+    index("idx_pds_label_conf").on(table.labelId, table.confidence),
   ],
 );
 
@@ -260,6 +298,9 @@ export const contexts = sqliteTable(
     section: text("section"),
     /** List-only: JSON EvidenceRationale, why the passage bears on the question. */
     rationale: text("rationale"),
+    discourseMask: integer("discourse_mask"),
+    dominantRole: text("dominant_role"),
+    macroSection: text("macro_section"),
   },
   (table) => [
     primaryKey({ columns: [table.queryId, table.id] }),

@@ -60,6 +60,9 @@ export function buildQueryReplay(
         externalUrl: ctx.externalUrl,
         media: ctx.media,
         rationale: ctx.rationale,
+        discourseMask: ctx.discourseMask ?? null,
+        dominantRole: ctx.dominantRole ?? null,
+        macroSection: ctx.macroSection ?? null,
         replay: true,
       });
     }

@@ -28,6 +28,7 @@ import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/Metada
 import { writeProjectedToSqlite } from "@/Services/Ingestion/IngestionWriter";
 import { resolveLocalMetadata } from "@/Services/Ingestion/LocalMetadata";
 import { resolveDataDir } from "@/Lib/Paths";
+import { DiscourseQueueService } from "@/Services/Discourse/DiscourseQueueService";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -240,6 +241,9 @@ export async function ingestPaperCore(
       }
     }
 
+    // Enqueue for asynchronous background discourse tagging (non-blocking, First Principle 7)
+    DiscourseQueueService.getInstance().enqueue(workId, "p1");
+
     return {
       workId,
       isDuplicate: false,
@@ -410,6 +414,9 @@ export async function ingestFromFullText(
         db.insert(libraryWorks).values({ libraryId: lib, workId }).onConflictDoNothing().run();
       }
     }
+
+    // Enqueue for asynchronous background discourse tagging (non-blocking, First Principle 7)
+    DiscourseQueueService.getInstance().enqueue(workId, "p1");
 
     return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {

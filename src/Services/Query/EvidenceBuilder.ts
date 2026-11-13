@@ -69,6 +69,9 @@ export function streamPreliminaryEvidence(
       externalUrl: doc?.landingPageUrl ?? doc?.pdfUrl ?? (doc?.doi != null ? `https://doi.org/${doc.doi}` : null),
       media: [],
       extractionIssue: null,
+      discourseMask: candidate.discourseMask ?? null,
+      dominantRole: candidate.dominantRole ?? null,
+      macroSection: candidate.macroSection ?? null,
     });
   }
 }
@@ -183,6 +186,9 @@ export function persistAndStreamEvidence(
         rerankScore: candidate.rerankScore ?? null,
         strategy: candidate.strategy,
         extractionIssue: issues.has(candidate.objectId) ? JSON.stringify(issues.get(candidate.objectId)) : null,
+        discourseMask: candidate.discourseMask ?? null,
+        dominantRole: candidate.dominantRole ?? null,
+        macroSection: candidate.macroSection ?? null,
       };
     });
 
@@ -316,6 +322,9 @@ export function persistAndStreamEvidence(
         };
       }),
       extractionIssue: issues.get(candidate.objectId) ?? null,
+      discourseMask: candidate.discourseMask ?? null,
+      dominantRole: candidate.dominantRole ?? null,
+      macroSection: candidate.macroSection ?? null,
     });
   }
 
