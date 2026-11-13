@@ -25,7 +25,6 @@ export const chunkPlacementSchema = z.object({
   chunkIndex: z.number().nullable(),
   lastChunkIndex: z.number().nullable(),
   section: z.string().nullable(),
-  language: z.string().nullable().optional(),
 });
 export type ChunkPlacement = z.infer<typeof chunkPlacementSchema>;
 
@@ -35,80 +34,17 @@ export const UNKNOWN_PLACEMENT: ChunkPlacement = {
   chunkIndex: null,
   lastChunkIndex: null,
   section: null,
-  language: null,
 };
 
 /**
- * Whether a language code represents a Latin-script language.
- * Non-Latin languages (e.g. Chinese, Japanese, Korean, Russian, Arabic) are not supported
- * by this n-gram classifier and must not be filtered by it.
+ * The classifier was trained on Latin-script papers only (user, 11-12): text where more than a tenth of
+ * the letters are in another script is outside what it learned, and is neither scored nor filtered by it.
+ * Greek letters are symbols in scientific English (α, β, μ) and count for neither side.
  */
-export function isLatinLanguageCode(code: string | null | undefined): boolean {
-  if (!code) return true;
-  const lower = code.toLowerCase().trim();
-  const nonLatinCodes = new Set([
-    "zh",
-    "chi",
-    "zho",
-    "ja",
-    "jpn",
-    "ko",
-    "kor",
-    "ru",
-    "rus",
-    "ar",
-    "ara",
-    "he",
-    "heb",
-    "fa",
-    "fas",
-    "per",
-    "hi",
-    "hin",
-    "bn",
-    "ben",
-    "th",
-    "tha",
-    "el",
-    "ell",
-    "gre",
-    "uk",
-    "ukr",
-    "be",
-    "bel",
-    "bg",
-    "bul",
-  ]);
-  const prefix = lower.split(/[-_]/)[0] ?? lower;
-  return !nonLatinCodes.has(prefix) && !nonLatinCodes.has(lower);
-}
-
-/**
- * Whether the text is primarily in Latin script.
- * The n-gram evidence classifier was trained purely on Latin-script (English) papers.
- * Non-Latin text (CJK, Cyrillic, Arabic, etc.) is out-of-domain and must not be
- * judged or filtered by this model.
- */
-export function isLatinScriptLanguage(text: string): boolean {
-  let latin = 0;
-  let nonLatin = 0;
-  for (const char of text) {
-    if (/\p{L}/u.test(char)) {
-      if (/\p{Script=Latin}/u.test(char)) {
-        latin++;
-      } else {
-        nonLatin++;
-      }
-    }
-  }
-  // If non-Latin letters constitute a non-trivial portion (> 10% of letters), it's not a Latin-script text.
-  if (nonLatin > 0 && nonLatin / (latin + nonLatin) > 0.1) return false;
-  // If there are letters and Latin dominates, it is Latin script.
-  if (latin > 0) return true;
-  // If there are no letters at all (pure numbers/symbols): check if any CJK/non-Latin script symbols exist.
-  return !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}]/u.test(
-    text,
-  );
+function isLatinScript(text: string): boolean {
+  const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  const otherScripts = text.match(/[^\P{L}\p{Script=Latin}\p{Script=Greek}]/gu)?.length ?? 0;
+  return otherScripts <= 0.1 * (latin + otherScripts);
 }
 
 const MAX_FEATURE_CHARS = 1500;
@@ -226,10 +162,9 @@ function model(): LoadedModel {
   return loaded;
 }
 
-/** Probability that the chunk is not evidence. Restricted to Latin-script languages. */
+/** Probability that the chunk is not evidence; 0 for text outside the Latin script, which the model never saw. */
 export function nonEvidenceScore(body: string, placement: ChunkPlacement): number {
-  if (placement.language && !isLatinLanguageCode(placement.language)) return 0;
-  if (!isLatinScriptLanguage(body)) return 0;
+  if (!isLatinScript(body)) return 0;
   const { bias, weights } = model();
   let z = bias;
   for (const [index, value] of evidenceFeatures(body, placement)) z += (weights[index] ?? 0) * value;
