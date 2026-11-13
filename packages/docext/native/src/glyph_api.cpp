@@ -161,24 +161,20 @@ Napi::Value ConfigureGlyphs(const Napi::CallbackInfo& info) {
     return info.Env().Undefined();
 }
 
-// initGlyphModel(modelPath, classes, threshold, temperature)
+// initGlyphModel(modelPath, classes, threshold, temperature): the classifier for glyphs no rule names.
 Napi::Value InitGlyphModel(const Napi::CallbackInfo& info) {
-    Napi::Env env = info.Env();
     std::string modelPath = string_arg(info, 0);
-    if (info.Length() < 2 || !info[1].IsArray()) {
-        throw std::invalid_argument("initGlyphModel: expected classes array as argument 1");
-    }
-    Napi::Array clsArr = info[1].As<Napi::Array>();
+    if (info.Length() < 2 || !info[1].IsArray()) throw std::invalid_argument("initGlyphModel: expected an array of class strings");
+    Napi::Array list = info[1].As<Napi::Array>();
     std::vector<std::string> classes;
-    classes.reserve(clsArr.Length());
-    for (uint32_t i = 0; i < clsArr.Length(); ++i) {
-        classes.push_back(clsArr.Get(i).As<Napi::String>().Utf8Value());
+    classes.reserve(list.Length());
+    for (uint32_t i = 0; i < list.Length(); ++i) {
+        Napi::Value item = list.Get(i);
+        if (!item.IsString()) throw std::invalid_argument("initGlyphModel: every class must be a string");
+        classes.push_back(item.As<Napi::String>().Utf8Value());
     }
-    float threshold = info.Length() > 2 && info[2].IsNumber() ? info[2].As<Napi::Number>().FloatValue() : 0.825f;
-    float temperature = info.Length() > 3 && info[3].IsNumber() ? info[3].As<Napi::Number>().FloatValue() : 0.83405f;
-
-    glyph::init_glyph_model(modelPath, classes, threshold, temperature);
-    return env.Undefined();
+    glyph::init_glyph_model(modelPath, classes, static_cast<float>(number_arg(info, 2)), static_cast<float>(number_arg(info, 3)));
+    return info.Env().Undefined();
 }
 
 // inspectGlyphs(pdfPath, pageNum, renderSize) → unique glyphs on the page with fingerprints,

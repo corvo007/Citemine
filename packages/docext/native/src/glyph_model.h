@@ -12,13 +12,17 @@ extern "C" {
 
 namespace glyph {
 
+// The classifier's first and second reading of a glyph with their calibrated probabilities; empty
+// text when the glyph draws nothing.
 struct ModelPrediction {
     std::string text;
     float confidence = 0.0f;
-    int classIndex = -1;
+    std::string runnerUp;
+    float runnerUpConfidence = 0.0f;
 };
 
-// Initializes the GlyphNet ONNX model session and classes dictionary.
+// Loads the model into the ONNX Runtime environment initLayout created. Throws when that has not
+// run, when the model cannot be loaded, or when its output is not one logit per class.
 void init_glyph_model(const std::string& modelPath, const std::vector<std::string>& classes, float threshold, float temperature);
 
 // Releases the GlyphNet session.
@@ -30,7 +34,7 @@ bool glyph_model_active();
 // Get configured confidence threshold
 float glyph_model_threshold();
 
-// Batch prediction for multiple glyphs.
+// One prediction per (font, glyph id), in order. Throws when inference fails.
 std::vector<ModelPrediction> predict_glyph_batch(fz_context* ctx, const std::vector<std::pair<fz_font*, int>>& targets);
 
 }  // namespace glyph

@@ -8,11 +8,14 @@
 
 #include "glyph_model.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <cstdio>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
+#include <string>
 #include <vector>
+#include "ort_runtime.h"
 
 namespace glyph {
 namespace {
@@ -23,11 +26,10 @@ constexpr int kX0 = -6;
 constexpr int kY0 = -36;
 constexpr int kGrid = 32;       // 32x32 bbox-normalized shape
 
-static Ort::Env* g_ort_env = nullptr;
-static Ort::Session* g_session = nullptr;
+static std::unique_ptr<Ort::Session> g_session;
 static std::vector<std::string> g_classes;
-static float g_threshold = 0.825f;
-static float g_temperature = 0.83405f;
+static float g_threshold = 1.0f;  // both come with the model's class file (initGlyphModel)
+static float g_temperature = 1.0f;
 static std::mutex g_model_mutex;
 
 #ifdef _WIN32
@@ -171,42 +173,42 @@ FeatureMaps extract_features(fz_context* ctx, fz_font* font, int gid) {
 }  // namespace
 
 void init_glyph_model(const std::string& modelPath, const std::vector<std::string>& classes, float threshold, float temperature) {
-    std::lock_guard<std::mutex> lock(g_model_mutex);
-    try {
-        Ort::InitApi();
-        if (!g_ort_env) {
-            g_ort_env = new Ort::Env(ORT_LOGGING_LEVEL_WARNING, "citemine_glyph");
-        }
-        Ort::SessionOptions opts;
-        opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-        opts.SetIntraOpNumThreads(2);
+    if (classes.empty()) throw std::invalid_argument("initGlyphModel: the class list is empty");
+    if (!(threshold > 0.0f && threshold <= 1.0f) || !(temperature > 0.0f))
+        throw std::invalid_argument("initGlyphModel: threshold must be in (0, 1] and temperature positive");
+    Ort::Env* env = shared_ort_env();
+    if (!env) throw std::runtime_error("initGlyphModel: call initLayout first, it loads ONNX Runtime");
 
-        delete g_session;
+    Ort::SessionOptions opts;
+    opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
+    opts.SetIntraOpNumThreads(2);
 #ifdef _WIN32
-        g_session = new Ort::Session(*g_ort_env, utf8_to_wstring(modelPath).c_str(), opts);
+    auto session = std::make_unique<Ort::Session>(*env, utf8_to_wstring(modelPath).c_str(), opts);
 #else
-        g_session = new Ort::Session(*g_ort_env, modelPath.c_str(), opts);
+    auto session = std::make_unique<Ort::Session>(*env, modelPath.c_str(), opts);
 #endif
-        g_classes = classes;
-        g_threshold = threshold > 0.0f ? threshold : 0.825f;
-        g_temperature = temperature > 0.0f ? temperature : 0.83405f;
-    } catch (const std::exception& e) {
-        delete g_session;
-        g_session = nullptr;
-        std::fprintf(stderr, "init_glyph_model failed: %s\n", e.what());
-    }
+    // The logits are read as one row of classes.size() per glyph: a class list from another model
+    // would read past the row.
+    const std::vector<int64_t> shape = session->GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
+    if (shape.size() != 2 || shape[1] != static_cast<int64_t>(classes.size()))
+        throw std::invalid_argument("initGlyphModel: the model's output does not match " + std::to_string(classes.size()) + " classes");
+
+    std::lock_guard<std::mutex> lock(g_model_mutex);
+    g_session = std::move(session);
+    g_classes = classes;
+    g_threshold = threshold;
+    g_temperature = temperature;
 }
 
 void release_glyph_model() {
     std::lock_guard<std::mutex> lock(g_model_mutex);
-    delete g_session;
-    g_session = nullptr;
+    g_session.reset();
     g_classes.clear();
 }
 
 bool glyph_model_active() {
     std::lock_guard<std::mutex> lock(g_model_mutex);
-    return g_session != nullptr && !g_classes.empty();
+    return g_session != nullptr;
 }
 
 float glyph_model_threshold() {
@@ -216,129 +218,66 @@ float glyph_model_threshold() {
 
 std::vector<ModelPrediction> predict_glyph_batch(fz_context* ctx, const std::vector<std::pair<fz_font*, int>>& targets) {
     std::lock_guard<std::mutex> lock(g_model_mutex);
-    if (!g_session || g_classes.empty() || targets.empty()) {
-        return std::vector<ModelPrediction>(targets.size());
-    }
+    std::vector<ModelPrediction> results(targets.size());
+    if (!g_session || targets.empty()) return results;
 
-    const size_t batchSize = targets.size();
-    std::vector<ModelPrediction> results(batchSize);
-
-    // Extract features for each target
-    std::vector<float> batch_em;
-    std::vector<float> batch_shape;
-    std::vector<float> batch_geo;
-    batch_em.reserve(batchSize * kCanvas * kCanvas);
-    batch_shape.reserve(batchSize * kGrid * kGrid);
-    batch_geo.reserve(batchSize * 5);
-
-    std::vector<size_t> validIndices;
-    validIndices.reserve(batchSize);
-
-    for (size_t i = 0; i < batchSize; ++i) {
+    std::vector<float> em, shape, geo;
+    std::vector<size_t> rows;  // index into targets of each glyph that drew ink
+    for (size_t i = 0; i < targets.size(); ++i) {
         FeatureMaps feat = extract_features(ctx, targets[i].first, targets[i].second);
-        if (feat.valid) {
-            validIndices.push_back(i);
-            batch_em.insert(batch_em.end(), feat.em.begin(), feat.em.end());
-            batch_shape.insert(batch_shape.end(), feat.shape.begin(), feat.shape.end());
-            batch_geo.insert(batch_geo.end(), feat.geo.begin(), feat.geo.end());
-        }
+        if (!feat.valid) continue;
+        rows.push_back(i);
+        em.insert(em.end(), feat.em.begin(), feat.em.end());
+        shape.insert(shape.end(), feat.shape.begin(), feat.shape.end());
+        geo.insert(geo.end(), feat.geo.begin(), feat.geo.end());
     }
+    if (rows.empty()) return results;
 
-    if (validIndices.empty()) {
-        return results;
-    }
-
-    const size_t numValid = validIndices.size();
-    Ort::MemoryInfo memInfo = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-
-    std::array<int64_t, 4> emDims = {static_cast<int64_t>(numValid), 1, kCanvas, kCanvas};
-    Ort::Value emTensor = Ort::Value::CreateTensor<float>(
-        memInfo, batch_em.data(), batch_em.size(), emDims.data(), emDims.size());
-
-    std::array<int64_t, 4> shapeDims = {static_cast<int64_t>(numValid), 1, kGrid, kGrid};
-    Ort::Value shapeTensor = Ort::Value::CreateTensor<float>(
-        memInfo, batch_shape.data(), batch_shape.size(), shapeDims.data(), shapeDims.size());
-
-    std::array<int64_t, 2> geoDims = {static_cast<int64_t>(numValid), 5};
-    Ort::Value geoTensor = Ort::Value::CreateTensor<float>(
-        memInfo, batch_geo.data(), batch_geo.size(), geoDims.data(), geoDims.size());
-
+    const int64_t count = static_cast<int64_t>(rows.size());
+    const size_t numClasses = g_classes.size();
+    Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    const std::array<int64_t, 4> emDims = {count, 1, kCanvas, kCanvas};
+    const std::array<int64_t, 4> shapeDims = {count, 1, kGrid, kGrid};
+    const std::array<int64_t, 2> geoDims = {count, 5};
+    std::array<Ort::Value, 3> inputs = {
+        Ort::Value::CreateTensor<float>(memory, em.data(), em.size(), emDims.data(), emDims.size()),
+        Ort::Value::CreateTensor<float>(memory, shape.data(), shape.size(), shapeDims.data(), shapeDims.size()),
+        Ort::Value::CreateTensor<float>(memory, geo.data(), geo.size(), geoDims.data(), geoDims.size()),
+    };
     const char* inputNames[] = {"em", "shape", "geo"};
-    Ort::Value inputTensors[] = {std::move(emTensor), std::move(shapeTensor), std::move(geoTensor)};
     const char* outputNames[] = {"logits"};
+    // A failed run throws; the page fails with the reason instead of passing as "nothing recognised".
+    auto outputs = g_session->Run(Ort::RunOptions{nullptr}, inputNames, inputs.data(), inputs.size(), outputNames, 1);
+    const std::vector<int64_t> outShape = outputs.at(0).GetTensorTypeAndShapeInfo().GetShape();
+    if (outShape.size() != 2 || outShape[0] != count || outShape[1] != static_cast<int64_t>(numClasses))
+        throw std::runtime_error("glyph model returned logits of an unexpected shape");
+    const float* logits = outputs[0].GetTensorData<float>();
 
-    try {
-        auto outputTensors = g_session->Run(
-            Ort::RunOptions{nullptr}, inputNames, inputTensors, 3, outputNames, 1);
-
-        if (outputTensors.empty()) return results;
-
-        const float* logits = outputTensors[0].GetTensorMutableData<float>();
-        const size_t numClasses = g_classes.size();
-
-        for (size_t v = 0; v < numValid; ++v) {
-            const float* sampleLogits = logits + v * numClasses;
-
-            // Find max logit scaled by temperature for numerical stability
-            float maxVal = -1e9f;
-            for (size_t c = 0; c < numClasses; ++c) {
-                float val = sampleLogits[c] / g_temperature;
-                if (val > maxVal) maxVal = val;
-            }
-
-            float sumExp = 0.0f;
-            for (size_t c = 0; c < numClasses; ++c) {
-                float expVal = std::exp((sampleLogits[c] / g_temperature) - maxVal);
-                sumExp += expVal;
-            }
-
-            int top1 = -1, top2 = -1;
-            float p1 = -1.0f, p2 = -1.0f;
-            if (sumExp > 0.0f) {
-                for (size_t c = 0; c < numClasses; ++c) {
-                    float prob = std::exp((sampleLogits[c] / g_temperature) - maxVal) / sumExp;
-                    if (prob > p1) {
-                        p2 = p1;
-                        top2 = top1;
-                        p1 = prob;
-                        top1 = static_cast<int>(c);
-                    } else if (prob > p2) {
-                        p2 = prob;
-                        top2 = static_cast<int>(c);
-                    }
-                }
-            }
-
-            float bestProb = p1;
-            int bestClass = top1;
-            if (top1 >= 0 && top2 >= 0) {
-                auto is_case_pair = [](const std::string& c1, const std::string& c2) {
-                    if (c1.size() != 1 || c2.size() != 1) return false;
-                    char a = c1[0], b = c2[0];
-                    if (std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b))) return true;
-                    if ((a == 'I' || a == 'l') && (b == 'I' || b == 'l')) return true;
-                    if ((a == 'O' || a == 'o' || a == '0') && (b == 'O' || b == 'o' || b == '0')) return true;
-                    return false;
-                };
-                if (is_case_pair(g_classes[top1], g_classes[top2])) {
-                    float combProb = p1 + p2;
-                    if (combProb >= g_threshold && p1 < g_threshold) {
-                        bestProb = combProb;
-                    }
-                }
-            }
-
-            size_t origIdx = validIndices[v];
-            if (bestClass >= 0 && bestClass < static_cast<int>(numClasses)) {
-                results[origIdx].text = g_classes[bestClass];
-                results[origIdx].confidence = bestProb;
-                results[origIdx].classIndex = bestClass;
+    for (size_t v = 0; v < rows.size(); ++v) {
+        const float* row = logits + v * numClasses;
+        // Calibrated softmax; the largest logit is subtracted first so the exponentials stay finite.
+        float top = row[0];
+        for (size_t c = 1; c < numClasses; ++c) top = std::max(top, row[c]);
+        double sum = 0.0;
+        size_t best = 0, second = numClasses;  // numClasses: none yet
+        for (size_t c = 0; c < numClasses; ++c) {
+            sum += std::exp((row[c] - top) / g_temperature);
+            if (c == 0) continue;
+            if (row[c] > row[best]) {
+                second = best;
+                best = c;
+            } else if (second == numClasses || row[c] > row[second]) {
+                second = c;
             }
         }
-    } catch (const std::exception& e) {
-        std::fprintf(stderr, "predict_glyph_batch ORT Run failed: %s\n", e.what());
+        ModelPrediction& result = results[rows[v]];
+        result.text = g_classes[best];
+        result.confidence = static_cast<float>(1.0 / sum);  // exp(0) / sum
+        if (second < numClasses) {
+            result.runnerUp = g_classes[second];
+            result.runnerUpConfidence = static_cast<float>(std::exp((row[second] - top) / g_temperature) / sum);
+        }
     }
-
     return results;
 }
 
