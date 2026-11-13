@@ -132,6 +132,8 @@ function userMessage(call: Call, wanted: Set<string>): string {
   });
 }
 
+/** Token counts as the provider reports them, summed over every call including retries, for costing a bulk run. */
+const usage = { calls: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 };
 let labelled = 0;
 let dropped = 0;
 let invalidItems = 0;
@@ -146,7 +148,12 @@ async function runCall(call: Call): Promise<void> {
   for (let attempt = 1; attempt <= 2 && wanted.size > 0; attempt++) {
     let raw = "";
     try {
-      raw = await chatComplete(systemPrompt, userMessage(call, wanted), config, AbortSignal.timeout(180_000));
+      raw = await chatComplete(systemPrompt, userMessage(call, wanted), config, AbortSignal.timeout(180_000), (u) => {
+        usage.calls++;
+        usage.inputTokens += u.inputTokens;
+        usage.outputTokens += u.outputTokens;
+        usage.cachedInputTokens += u.cachedInputTokens ?? 0;
+      });
       const answer = answerSchema.parse(JSON.parse(jsonrepair(raw.replace(/^```(?:json)?|```$/gmu, ""))));
       for (const item of answer.labels) {
         const sid = typeof item.sid === "string" ? item.sid : "";
@@ -184,6 +191,8 @@ async function runCall(call: Call): Promise<void> {
   }
 }
 
+const startedAt = Date.now();
+
 async function main(): Promise<void> {
   const total = calls.reduce(
     (n, c) => n + c.passage.sentences.slice(c.start, c.end).filter((s) => !done.has(s.sid)).length,
@@ -213,6 +222,8 @@ async function main(): Promise<void> {
       dropped,
       invalidItems,
       dropRate: Number(dropRate.toFixed(4)),
+      ...usage,
+      seconds: Math.round((Date.now() - startedAt) / 1000),
     }),
   );
   if (dropRate > MAX_DROP) {
