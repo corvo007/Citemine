@@ -20,6 +20,7 @@ import { jsonrepair } from "jsonrepair";
 import { getSettings } from "@/Services/Settings";
 import { resolveAllRoles } from "@/Types/Settings";
 import { chatComplete } from "@/Providers/LLM";
+import type { TokenUsage } from "@/Providers/LLM/Types";
 import { discourseFunctionSchema, renderGuide } from "./discourse-labels";
 
 const [inputPath, outputPath, modelArg, ...flags] = process.argv.slice(2);
@@ -148,12 +149,18 @@ async function runCall(call: Call): Promise<void> {
   for (let attempt = 1; attempt <= 2 && wanted.size > 0; attempt++) {
     let raw = "";
     try {
+      // The provider reports usage cumulatively while it streams; the last report of a call is its total.
+      let reported: TokenUsage | null = null;
       raw = await chatComplete(systemPrompt, userMessage(call, wanted), config, AbortSignal.timeout(180_000), (u) => {
-        usage.calls++;
-        usage.inputTokens += u.inputTokens;
-        usage.outputTokens += u.outputTokens;
-        usage.cachedInputTokens += u.cachedInputTokens ?? 0;
+        reported = u;
       });
+      const total = reported as TokenUsage | null;
+      if (total != null) {
+        usage.calls++;
+        usage.inputTokens += total.inputTokens;
+        usage.outputTokens += total.outputTokens;
+        usage.cachedInputTokens += total.cachedInputTokens ?? 0;
+      }
       const answer = answerSchema.parse(JSON.parse(jsonrepair(raw.replace(/^```(?:json)?|```$/gmu, ""))));
       for (const item of answer.labels) {
         const sid = typeof item.sid === "string" ? item.sid : "";
