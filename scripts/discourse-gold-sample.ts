@@ -7,8 +7,11 @@
  * no stratum or source shown). An existing manifest is never overwritten.
  *
  * Usage: CITEMINE_DATA_DIR=<library data dir> npx tsx scripts/discourse-gold-sample.ts [--batch gold-d1]
+ *          [--sizes limfut_headed=80,disc_tail=40] [--exclude gold-d1] [--pid-prefix Q]
+ * --sizes replaces the stratum sizes (strata not named are not sampled); --exclude leaves out the papers of an
+ * earlier batch, so that an extension batch adds new papers only.
  */
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
@@ -19,6 +22,11 @@ import { renderGuide } from "./discourse-labels";
 const args = process.argv.slice(2);
 const batchArg = args.indexOf("--batch");
 const batch = batchArg >= 0 ? (args[batchArg + 1] ?? "gold-d1") : "gold-d1";
+const sizesArg = args.indexOf("--sizes");
+const excludeArg = args.indexOf("--exclude");
+const prefixArg = args.indexOf("--pid-prefix");
+/** Passage ids must not repeat across batches that are later scored together. */
+const PID_PREFIX = prefixArg >= 0 ? (args[prefixArg + 1] ?? "P") : "P";
 const dataDir = resolveDataDir();
 const labelsDir = join(dataDir, "labels");
 const manifestPath = join(labelsDir, `discourse-${batch}.json`);
@@ -230,9 +238,29 @@ function assignStrata(byWork: Map<string, Passage[]>): Map<Stratum, Passage[]> {
   return pools;
 }
 
+const sizeOverrides: Map<string, number> | null =
+  sizesArg < 0
+    ? null
+    : new Map(
+        (args[sizesArg + 1] ?? "").split(",").map((pair): [string, number] => {
+          const [name, value] = pair.split("=");
+          return [name ?? "", Number(value)];
+        }),
+      );
+
+function excludedWorks(): Set<string> {
+  if (excludeArg < 0) return new Set();
+  const earlier = join(labelsDir, `discourse-${args[excludeArg + 1] ?? ""}.json`);
+  const parsed = z
+    .object({ passages: z.array(z.object({ workId: z.string() })) })
+    .parse(JSON.parse(readFileSync(earlier, "utf8")));
+  return new Set(parsed.passages.map((p) => p.workId));
+}
+
 function buildManifest(): z.infer<typeof manifestSchema> {
   const random = mulberry32(SEED);
   const byWork = loadPassages();
+  for (const workId of excludedWorks()) byWork.delete(workId);
   const pools = assignStrata(byWork);
   const perWork = new Map<string, number>();
   const picked: Array<z.infer<typeof passageSchema>> = [];
@@ -242,7 +270,9 @@ function buildManifest(): z.infer<typeof manifestSchema> {
     if (hit == null) return null;
     return offset < 0 ? hit.body.slice(-600) : hit.body.slice(0, 400);
   };
-  for (const { name, size } of STRATA) {
+  for (const { name, size: defaultSize } of STRATA) {
+    const size = sizeOverrides == null ? defaultSize : (sizeOverrides.get(name) ?? 0);
+    if (size === 0) continue;
     const pool = shuffle(pools.get(name) ?? [], random);
     const social = pool.filter((p) => p.category != null && SOCIAL_CATEGORIES.has(p.category));
     const rest = pool.filter((p) => !social.includes(p));
@@ -258,7 +288,7 @@ function buildManifest(): z.infer<typeof manifestSchema> {
         if (sentences.length === 0 || sentences.length > MAX_SENTENCES) continue;
         perWork.set(passage.workId, used + 1);
         taken++;
-        const pid = `P${String(picked.length + 1).padStart(3, "0")}`;
+        const pid = `${PID_PREFIX}${String(picked.length + 1).padStart(3, "0")}`;
         picked.push({
           pid,
           viewId: passage.viewId,
@@ -289,7 +319,7 @@ function buildManifest(): z.infer<typeof manifestSchema> {
   }
   // Mixed order, renumbered, so that neither the stratum nor its share shows while labelling.
   const mixed = shuffle(picked, random).map((p, i) => {
-    const pid = `P${String(i + 1).padStart(3, "0")}`;
+    const pid = `${PID_PREFIX}${String(i + 1).padStart(3, "0")}`;
     return {
       ...p,
       pid,
