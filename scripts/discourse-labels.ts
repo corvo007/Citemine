@@ -65,7 +65,7 @@ export const discourseFunctionSchema = z.enum([firstId as DiscourseFunction, ...
 
 /**
  * Rules for the cases where two labels compete. Add a rule when annotation meets a new one.
- * Rules 11 onwards settle the cases the six blind annotators of gold-d1 reported as undecided (11-14).
+ * Rules 11 onwards settle the cases the blind annotators reported as undecided: 11–16 after gold-d1, 17–21 after gold-d2 (11-14).
  */
 export const BOUNDARY_RULES = [
   'A contrast word (however, despite, lack, remains) does not make a GAP. If the sentence states a known fact, it is BACKGROUND: "Lack of ARRB1 in β cells enhances insulin secretion."',
@@ -81,9 +81,14 @@ export const BOUNDARY_RULES = [
   'A shortcoming of an existing method, material or treatment is GAP when the sentence presents it as an unsolved problem or unmet need ("…is important, yet it remains a challenge"); it is BACKGROUND when it is a neutral property.',
   'A sentence that only points somewhere is OTHER: a roadmap ("In the following sections we describe…"), a pointer to a table or figure ("Table 2 reports the estimates."), "Our key findings are as follows.", a note on terminology. If the pointer also states the finding, it is RESULT. A statement of what the whole paper does ("This review summarises…") is OBJECTIVE.',
   'In an introduction or background section of a research paper, what earlier work shows or implies is BACKGROUND, also when worded as the authors\' reading of it ("These findings suggest…").',
-  "An open question about the field is GAP wherever it stands; it is FUTURE only when the sentence says what should be done about it. A need stated up front to motivate the study is GAP.",
+  "An open question about the field is GAP wherever it stands; it is FUTURE when the sentence, or the future agenda it is listed in, presents it as something to be done. A need stated up front to motivate the study is GAP.",
   "A prediction or hypothesis offered for later testing is FUTURE; a hypothesis this paper tests is OBJECTIVE.",
   "A description of a tool, dataset or system is BACKGROUND when it says what the thing is in general, METHOD when it says how this study used it. A choice made during the analysis, also one justified by a result, is METHOD; so are parameter values and settings reported in a methods section.",
+  'Function wins over form in a list of limitations: a method fact or a number stated in order to name a weakness of this study ("First, conduct problems were assessed by parental report"; "The number of events was small") is LIMITATION.',
+  "In a review, a weakness of the evidence base is LIMITATION when the review states it as a limit on its own conclusions (typically in its limitations section), GAP when it describes the state of the field.",
+  'In an outlook or conclusion, a sentence that only predicts or asserts value without saying what should be done ("These advances may establish X as a pivotal tool") is INTERPRETATION; so is an untested explanation the authors offer for their own result with no call to test it.',
+  'What the paper covers or leaves out as a whole ("We will not consider the literature on M1") is OBJECTIVE. An announcement with no content ("The contributions of this study are threefold.") and a guideline\'s disclaimer are OTHER.',
+  "In a systematic or methodological review, what the review extracted or counted from the studies it reviewed is RESULT. A claim about the advantages or generality of the paper's own method is INTERPRETATION.",
 ] as const;
 
 export const sentenceLabelSchema = z.object({
