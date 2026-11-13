@@ -3,8 +3,8 @@
 
 Protocol: docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md §10.
 Samples are drawn at random within three groups read from the annotations (multi-line cells, complex headers,
-the rest), tables of the 300 benchmark papers are left out, and long tables are cropped to their first rows so
-that row heights at 800x800 match the small tables the extractor meets.
+the rest), tables of the 300 benchmark papers are left out, and long tables with wrapped cells are cropped to
+their first rows, so that the small tables the model learns from are the kind the extractor meets.
 Writes /kaggle/working/<candidate>/model_merged.ncnn.{param,bin} for ft, ft-e2 and wise50.
 """
 import glob
@@ -24,7 +24,7 @@ import xml.etree.ElementTree as ET
 SEED = 20261114
 CONFIG = {
     "base_model": "microsoft/table-transformer-structure-recognition-v1.1-all",
-    "split": "val",
+    "split": "train",
     "train_samples": 6000,
     "val_samples": 300,
     "group_shares": {"multiline": 0.5, "header": 0.25, "rest": 0.25},
@@ -171,7 +171,7 @@ def index(data_dir):
             continue
         sample["image"] = images[stem]
         samples.append(describe(sample))
-        if (i + 1) % 3000 == 0:
+        if (i + 1) % 20000 == 0:
             log(f"indexed {i + 1}/{len(xmls)}")
     log(f"usable {len(samples)}; left out: benchmark papers {benchmark}, unusable {unusable}")
     row_counts = sorted(s["rows"] for s in samples)
@@ -258,7 +258,9 @@ def main():
             sample = self.samples[i]
             image = Image.open(sample["image"]).convert("RGB")
             boxes, labels, width, height = sample["boxes"], sample["labels"], sample["width"], sample["height"]
-            if self.augment and len(sample["body"]) >= CONFIG["crop_min_body_rows"] and self.rng.random() < CONFIG["crop_probability"]:
+            # Only tables with wrapped cells are cropped: crops of one-line-per-row tables taught the model
+            # that a small table has a row per text line (first attempt, report §10).
+            if self.augment and sample["group"] == "multiline" and len(sample["body"]) >= CONFIG["crop_min_body_rows"] and self.rng.random() < CONFIG["crop_probability"]:
                 image, boxes, labels, height = crop_rows(sample, image, self.rng)
             size = CONFIG["image_size"]
             tensor = TF.normalize(TF.to_tensor(image.resize((size, size), Image.BILINEAR)), [0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
