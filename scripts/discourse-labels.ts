@@ -63,18 +63,27 @@ export type DiscourseFunction = (typeof DISCOURSE_FUNCTIONS)[number]["id"];
 const [firstId, ...restIds] = DISCOURSE_FUNCTIONS.map((f) => f.id);
 export const discourseFunctionSchema = z.enum([firstId as DiscourseFunction, ...(restIds as DiscourseFunction[])]);
 
-/** Rules for the cases where two labels compete. Add a rule when annotation meets a new one. */
+/**
+ * Rules for the cases where two labels compete. Add a rule when annotation meets a new one.
+ * Rules 11 onwards settle the cases the six blind annotators of gold-d1 reported as undecided (11-14).
+ */
 export const BOUNDARY_RULES = [
   'A contrast word (however, despite, lack, remains) does not make a GAP. If the sentence states a known fact, it is BACKGROUND: "Lack of ARRB1 in β cells enhances insulin secretion."',
-  "Criticism of the field's methods or of earlier studies is GAP, also in a review. LIMITATION is only for a weakness of the paper's own study.",
+  "Criticism of the field's methods or of earlier studies is GAP, also in a review. LIMITATION is only for a weakness of the paper's own study, including a weakness of a method the study itself used.",
   '"This study has limitation X, so further research is needed": primary LIMITATION, secondary FUTURE.',
   '"X remains unclear; here we aimed to …": primary OBJECTIVE, secondary GAP.',
   "A preview of this paper's findings in the abstract or at the end of the introduction is RESULT.",
-  "In the discussion, a plain restatement of this paper's finding is RESULT; once it explains, compares or concludes, it is INTERPRETATION.",
-  'A sentence that only announces limitations ("This study has several limitations.") is LIMITATION.',
-  "A recommendation for practice or policy drawn from the findings is INTERPRETATION; a call for more research is FUTURE.",
-  "In a review, a summary of what the reviewed studies found is BACKGROUND; the review's own synthesis or verdict is INTERPRETATION.",
-  "If a sentence is cut off, is a heading, a caption, a table row or a reference entry, it is OTHER whatever words it contains.",
+  'A sentence that reports this paper\'s finding is RESULT, in any section. If it also explains or compares ("X rose, probably because of Y"): primary RESULT, secondary INTERPRETATION. A sentence that only explains, compares or concludes is INTERPRETATION.',
+  'A sentence that only announces limitations ("This study has several limitations.") is LIMITATION. A statement of the study\'s strengths is INTERPRETATION.',
+  "A recommendation for practice or policy drawn from the findings is INTERPRETATION. A call for more research, or for doing research differently, is FUTURE.",
+  "In a review, a summary of what the reviewed studies found or recommend is BACKGROUND; the review's own synthesis or verdict is INTERPRETATION; the pooled numbers of a meta-analysis are RESULT.",
+  "A heading, a figure or table caption, a table row, a reference entry and an author or affiliation line are OTHER whatever words they contain. A sentence cut off by extraction keeps the label of what it visibly does (a truncated procedure is still METHOD); it is OTHER only when its function cannot be told.",
+  'A shortcoming of an existing method, material or treatment is GAP when the sentence presents it as an unsolved problem or unmet need ("…is important, yet it remains a challenge"); it is BACKGROUND when it is a neutral property.',
+  'A sentence that only points somewhere is OTHER: a roadmap ("In the following sections we describe…"), a pointer to a table or figure ("Table 2 reports the estimates."), "Our key findings are as follows.", a note on terminology. If the pointer also states the finding, it is RESULT. A statement of what the whole paper does ("This review summarises…") is OBJECTIVE.',
+  'In an introduction or background section of a research paper, what earlier work shows or implies is BACKGROUND, also when worded as the authors\' reading of it ("These findings suggest…").',
+  "An open question about the field is GAP wherever it stands; it is FUTURE only when the sentence says what should be done about it. A need stated up front to motivate the study is GAP.",
+  "A prediction or hypothesis offered for later testing is FUTURE; a hypothesis this paper tests is OBJECTIVE.",
+  "A description of a tool, dataset or system is BACKGROUND when it says what the thing is in general, METHOD when it says how this study used it. A choice made during the analysis, also one justified by a result, is METHOD; so are parameter values and settings reported in a methods section.",
 ] as const;
 
 export const sentenceLabelSchema = z.object({
