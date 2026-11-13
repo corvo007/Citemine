@@ -140,9 +140,6 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   }
   registerAllProviders();
 
-  // Startup backfill for background scientific discourse classifier
-  DiscourseQueueService.getInstance().startupBackfill();
-
   const orphaned = cleanupOrphanQueriesOnStartup();
   if (orphaned > 0) log.info({ module: "Startup" }, `Cancelled ${orphaned} orphan query(s) from previous session`);
   const orphanFollowUps = cleanupOrphanFollowUpsOnStartup();
