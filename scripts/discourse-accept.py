@@ -6,7 +6,7 @@ from token ids exactly as training and serving do; the directory's tokenizer-fix
 Usage:
   uv run --with onnxruntime --with tokenizers --with numpy python -I scripts/discourse-accept.py <model dir> <export dir>
       [--onnx discourse.int8.onnx] [--reference discourse.onnx] [--teacher labels.jsonl] [--papers paper-order.json]
-      [--refit] [--write-manifest manifest.json] [--version name] [--out report.json]
+      [--weights gold-weights.json] [--refit] [--write-manifest manifest.json] [--version name] [--out report.json]
 <export dir> holds dev.jsonl and test.jsonl from scripts/discourse-export.ts. --reference is the float model the
 quantized one must agree with; --teacher scores a labelling run on the same sentences; --papers comes from
 scripts/discourse-gold-paper-order.ts. --refit fits the temperature and thresholds again on the dev logits of the
@@ -119,19 +119,26 @@ def kappa(gold: list, pred: list, k: int) -> float:
     return (observed - expected) / (1 - expected) if expected < 1 else 0.0
 
 
-def score(rows: list, pred: list, labels: list, shown: list = None) -> dict:
-    """Plain argmax scores; with `shown`, a prediction below its label's threshold counts as not made."""
+def score(rows: list, pred: list, labels: list, shown: list = None, weights: list = None) -> dict:
+    """
+    Plain argmax scores; with `shown`, a prediction below its label's threshold counts as not made. With `weights`
+    (one per row), precision and recall are weighted shares and the Wilson bound uses the Kish effective count;
+    the counts stay raw. Accuracy, kappa and F1 are not weighted.
+    """
     gold = [labels.index(r["label"]) for r in rows]
+    w = [1.0] * len(rows) if weights is None else weights
     per_label, f1s = {}, []
     for i, label in enumerate(labels):
         made = [j for j in range(len(rows)) if pred[j] == i and (shown is None or shown[j])]
         hit = sum(gold[j] == i for j in made)
         actual = gold.count(i)
-        p, r = hit / max(1, len(made)), hit / max(1, actual)
+        p, lower = train.weighted_precision(made, gold, i, weights)
+        weighted_actual = sum(w[j] for j in range(len(rows)) if gold[j] == i)
+        r = sum(w[j] for j in made if gold[j] == i) / weighted_actual if weighted_actual else 0.0
         f1s.append(2 * p * r / (p + r) if p + r else 0.0)
         per_label[label] = dict(
-            gold=actual, predicted=len(made), hit=hit, precision=round(p, 4),
-            precision_lower=round(wilson_lower(hit, len(made)), 4), recall=round(r, 4),
+            gold=actual, predicted=len(made), hit=hit, precision=round(p, 4), precision_lower=round(lower, 4),
+            recall=round(r, 4),
         )
     return dict(
         n=len(rows), accuracy=round(sum(g == p for g, p in zip(gold, pred)) / max(1, len(rows)), 4),
@@ -167,6 +174,7 @@ def main() -> None:
     parser.add_argument("--reference", default="discourse.onnx")
     parser.add_argument("--teacher")
     parser.add_argument("--papers")
+    parser.add_argument("--weights", help="gold passage weights from scripts/discourse-gold-weights.ts")
     parser.add_argument("--refit", action="store_true")
     parser.add_argument("--write-manifest")
     parser.add_argument("--version", help="the version written into --write-manifest (default: the trainer's)")
@@ -203,11 +211,15 @@ def main() -> None:
             report["quantization"][split] = dict(argmax_changed=round(changed, 4))
         print(f"quantized vs reference, labels changed: {report['quantization']}")
 
+    weights = {"dev": None, "test": None}
+    if args.weights:
+        by_pid = json.load(open(args.weights, encoding="utf-8"))["weights"]
+        weights = {s: [float(by_pid[r["id"].split(".")[0]]) for r in rows] for s, rows in (("dev", dev), ("test", test))}
     temperature, thresholds = manifest["temperature"], manifest["thresholds"]
     if args.refit:
         dev_gold = [labels.index(r["label"]) for r in dev]
         temperature = train.fit_temperature(logits["dev"], dev_gold)
-        thresholds = train.thresholds_for(softmax(logits["dev"], temperature), dev_gold, labels)
+        thresholds = train.thresholds_for(softmax(logits["dev"], temperature), dev_gold, labels, weights["dev"])
         report["refit"] = dict(
             trainer=dict(temperature=manifest["temperature"], thresholds=manifest["thresholds"]),
             this_file=dict(temperature=temperature, thresholds=thresholds),
@@ -224,10 +236,21 @@ def main() -> None:
         report[f"{split}_shown"] = {
             k: v for k, v in score(rows, pred, labels, shown)["per_label"].items() if k in thresholds
         }
+        if weights[split] is not None:
+            report[f"{split}_weighted"] = score(rows, pred, labels, weights=weights[split])
+            report[f"{split}_shown_weighted"] = {
+                k: v for k, v in score(rows, pred, labels, shown, weights[split])["per_label"].items() if k in thresholds
+            }
     pred, rows = out["test"]["pred"], test
     print(f"test: {brief(report['test'])}")
 
-    shown = report["test_shown"]
+    # The acceptance line is about what a reader sees in the library, so the weighted estimate decides when it exists.
+    shown = report["test_shown_weighted"] if args.weights else report["test_shown"]
+    if args.weights:
+        print("test, weighted to the library, shown predictions:")
+        for k, v in shown.items():
+            print(f"  {k:15s} cut {thresholds[k]:.2f} precision {v['precision']:.3f} lower {v['precision_lower']:.3f} "
+                  f"recall {v['recall']:.3f} predicted {v['predicted']}")
     report["criterion1"] = {
         k: dict(precision=shown[k]["precision"], lower=shown[k]["precision_lower"], recall=shown[k]["recall"],
                 passed=shown[k]["precision"] >= 0.80 and shown[k]["precision_lower"] >= 0.70)
@@ -250,9 +273,13 @@ def main() -> None:
         by_sid = {r["sid"]: r["label"] for r in read_jsonl(args.teacher)}
         idx = [i for i, row in enumerate(rows) if row["id"] in by_sid]
         teacher_rows = [rows[i] for i in idx]
-        report["teacher"] = score(teacher_rows, [labels.index(by_sid[r["id"]]) for r in teacher_rows], labels)
+        teacher_pred = [labels.index(by_sid[r["id"]]) for r in teacher_rows]
+        report["teacher"] = score(teacher_rows, teacher_pred, labels)
         report["student_on_teacher_rows"] = score(teacher_rows, [pred[i] for i in idx], labels)
         print(f"teacher: {brief(report['teacher'])}")
+        if weights["test"] is not None:
+            report["teacher_weighted"] = score(teacher_rows, teacher_pred, labels, weights=[weights["test"][i] for i in idx])
+            print(f"teacher, weighted: {brief(report['teacher_weighted'])}")
 
     if args.papers:
         papers = json.load(open(args.papers, encoding="utf-8"))

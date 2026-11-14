@@ -133,20 +133,34 @@ def wilson_lower(hit: int, n: int) -> float:
     return (p + z * z / (2 * n) - z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n)
 
 
-def thresholds_for(probs, gold: list, labels: list) -> dict:
+def weighted_precision(idx: list, gold: list, label: int, weights) -> tuple:
+    """Precision of the predictions `idx` and its Wilson lower bound; with weights, on the Kish effective count."""
+    w = [1.0 if weights is None else float(weights[j]) for j in idx]
+    total = sum(w)
+    if total == 0:
+        return 0.0, 0.0
+    precision = sum(wj for wj, j in zip(w, idx) if gold[j] == label) / total
+    effective = total * total / sum(wj * wj for wj in w)
+    return precision, wilson_lower(precision * effective, effective)
+
+
+def thresholds_for(probs, gold: list, labels: list, weights=None) -> dict:
     """
     Per label, the lowest cut on the calibrated top probability at which the label meets the acceptance rule on
     dev: precision at least 0.80 with a Wilson lower bound of at least 0.70, on at least 15 predictions. A higher
     bar was tried first (precision 0.85) and cost the gap label a third of its recall for a few points of precision.
-    A label with no such cut gets no threshold and is not offered at all.
+    A label with no such cut gets no threshold and is not offered at all. With `weights` (one per row, from
+    scripts/discourse-gold-weights.ts) the rule holds on the library rather than on the oversampled gold set.
     """
     pred, top = probs.argmax(axis=1), probs.max(axis=1)
     out = {}
     for i, label in enumerate(labels):
         for cut in [round(0.05 * k, 2) for k in range(20)]:
             idx = [j for j in range(len(gold)) if pred[j] == i and top[j] >= cut]
-            hit = sum(gold[j] == i for j in idx)
-            if len(idx) >= 15 and hit / len(idx) >= 0.80 and wilson_lower(hit, len(idx)) >= 0.70:
+            if len(idx) < 15:
+                continue
+            precision, lower = weighted_precision(idx, gold, i, weights)
+            if precision >= 0.80 and lower >= 0.70:
                 out[label] = cut
                 break
     return out

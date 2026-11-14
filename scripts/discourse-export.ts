@@ -7,6 +7,7 @@
  * Usage: npx tsx scripts/discourse-export.ts <corpus.json[,more]> <teacherA.jsonl[,more]> <teacherB.jsonl[,more]> <gold-passages.json> <gold.jsonl> <out dir>
  * Several corpora and label files may be given, comma-separated; each training line names the corpus batch it came from.
  * Writes train.jsonl, dev.jsonl, test.jsonl and labels.json (the label order the model uses) into <out dir>.
+ * --keep-unlabelled also writes the sentences no teacher labelled (a and b null), for running the model on a corpus.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,7 +15,10 @@ import { z } from "zod";
 import { splitSentencesWithOffsets } from "@/Services/Discourse/DiscourseSentenceSplitter";
 import { DISCOURSE_FUNCTIONS, discourseFunctionSchema } from "./discourse-labels";
 
-const [corpusPath, pathA, pathB, goldPassagesPath, goldPath, outDir] = process.argv.slice(2);
+const keepUnlabelled = process.argv.includes("--keep-unlabelled");
+const [corpusPath, pathA, pathB, goldPassagesPath, goldPath, outDir] = process.argv
+  .slice(2)
+  .filter((a) => a !== "--keep-unlabelled");
 if (
   corpusPath == null ||
   pathA == null ||
@@ -98,7 +102,7 @@ for (const manifest of corpusPath.split(",").map(loadManifest)) {
       const b = teacherB.get(context.id) ?? null;
       if (a == null && b == null) {
         none++;
-        continue;
+        if (!keepUnlabelled) continue;
       }
       if (a != null && b != null && a === b) agreed++;
       if (a == null || b == null) onlyOne++;
@@ -118,7 +122,7 @@ for (const manifest of corpusPath.split(",").map(loadManifest)) {
 }
 writeFileSync(join(outDir, "train.jsonl"), `${train.join("\n")}\n`);
 console.log(
-  `train: ${train.length} sentences; both teachers agree on ${agreed}, one teacher only on ${onlyOne}; ${none} had no label and are left out`,
+  `train: ${train.length} sentences; both teachers agree on ${agreed}, one teacher only on ${onlyOne - none}; ${none} had no label and are ${keepUnlabelled ? "kept" : "left out"}`,
 );
 
 const goldSchema = z.object({

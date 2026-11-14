@@ -18,11 +18,15 @@ import { resolveDataDir } from "@/Lib/Paths";
 import { splitSentencesWithOffsets } from "@/Services/Discourse/DiscourseSentenceSplitter";
 import { renderGuide } from "./discourse-labels";
 import {
+  MAX_SENTENCES,
   SOCIAL_CATEGORIES,
+  STRATA,
+  assignStrata,
   loadLibraryPassages,
   mulberry32,
   shuffle,
   type LibraryPassage as Passage,
+  type Stratum,
 } from "./discourse-passages";
 
 const args = process.argv.slice(2);
@@ -38,29 +42,9 @@ const labelsDir = join(dataDir, "labels");
 const manifestPath = join(labelsDir, `discourse-${batch}.json`);
 
 const SEED = 20261114;
-/**
- * Passages per stratum. Rare functions sit at the end of introductions and discussions, so those are oversampled.
- * A section comes only from a passage's own heading; PDF passages without one (most of them) are sampled as pdf_unknown.
- */
-const STRATA = [
-  { name: "intro_last", size: 40 },
-  { name: "intro_other", size: 20 },
-  { name: "disc_tail", size: 40 },
-  { name: "limfut_headed", size: 15 },
-  { name: "disc_other", size: 10 },
-  { name: "methods", size: 10 },
-  { name: "results", size: 12 },
-  { name: "abstract", size: 10 },
-  { name: "pdf_unknown", size: 60 },
-  { name: "back", size: 10 },
-] as const;
-type Stratum = (typeof STRATA)[number]["name"];
 const SOCIAL_SHARE = 0.3;
-const MAX_SENTENCES = 25;
 const MAX_PASSAGES_PER_WORK = 3;
 const SHEET_SENTENCES = 280;
-
-const LIMFUT_HEADING = /\b(limitations?|future|outlook|perspectives?)\b/i;
 
 const passageSchema = z.object({
   pid: z.string(),
@@ -84,32 +68,6 @@ const manifestSchema = z.object({
   seed: z.number(),
   passages: z.array(passageSchema),
 });
-
-function assignStrata(byWork: Map<string, Passage[]>): Map<Stratum, Passage[]> {
-  const pools = new Map<Stratum, Passage[]>(STRATA.map((s) => [s.name, []]));
-  const add = (name: Stratum, passage: Passage): void => {
-    pools.get(name)?.push(passage);
-  };
-  for (const list of byWork.values()) {
-    const intro = list.filter((p) => p.kind === "intro");
-    const disc = list.filter((p) => p.kind === "disc");
-    const introLast = intro.at(-1);
-    const discTail = new Set(disc.slice(-2));
-    for (const passage of list) {
-      if (passage.headingPath.some((h) => LIMFUT_HEADING.test(h))) add("limfut_headed", passage);
-      else if (passage === introLast) add("intro_last", passage);
-      else if (passage.kind === "intro") add("intro_other", passage);
-      else if (discTail.has(passage)) add("disc_tail", passage);
-      else if (passage.kind === "disc") add("disc_other", passage);
-      else if (passage.kind === "methods") add("methods", passage);
-      else if (passage.kind === "results") add("results", passage);
-      else if (passage.kind === "abstract") add("abstract", passage);
-      else if (passage.kind === "back") add("back", passage);
-      else if (passage.source === "pdf_ocr") add("pdf_unknown", passage);
-    }
-  }
-  return pools;
-}
 
 const sizeOverrides: Map<string, number> | null =
   sizesArg < 0
