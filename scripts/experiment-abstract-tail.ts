@@ -3,7 +3,7 @@
  * list-only quick search, plans the question once and writes two answers with the configured answer
  * model, changing only what it reads (protocol: docs/plans/2026-11-07-second-stage-evidence-selection.md,
  * 11-15 entry):
- *   B  the first 30 passages and the acquisition list's abstracts (before 58c4e072)
+ *   B  the first 30 passages and the acquisition list's abstracts (before 726e0aaf)
  *   T  the same, with tail abstracts filling the rest of the 30 items in rank order
  * Adapted from scripts/experiment-answer-selection.ts. Writes no rows.
  *
