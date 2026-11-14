@@ -1301,14 +1301,6 @@ async function writeSectionWithAgentLoop(
       : figureBudgetLeft > 0
         ? `Figure: none is planned for this section. Draw one only if its argument turns out to rest on a structure (a time order, a taxonomy, two independent variables, a multi-step flow) that the outline missed; ${figuresUsed} of ${MAX_FIGURES_PER_REPORT} are used so far.`
         : `Figure: none is planned for this section and the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
-    ...(inferredRole === "introduction"
-      ? [
-          `This is the Introduction section. Follow the empirical review introduction laws:`,
-          `(1) Maintain objective third-person neutrality for the first 75% of the section. Do NOT use first-person pronouns (we, our, 本文, 我们) in the opening or early paragraphs.`,
-          `(2) Reserve first-person framing strictly for the final paragraph, which MUST provide a structured navigation roadmap outlining the sequence of themes and architectures explored in subsequent sections.`,
-          `(3) Do NOT spoil specific experimental endpoints, numerical trial results, or final verdicts in the introduction. Frame the core tensions, architectures, and analytical scope instead.`,
-        ]
-      : []),
     ...(inferredRole === "application"
       ? [
           `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,
@@ -1316,8 +1308,7 @@ async function writeSectionWithAgentLoop(
       : []),
     ...(inferredRole === "discussion"
       ? [
-          `This is the single terminal Discussion/synthesis section. Frame it around Roadblocks, Unmet Needs, and Future Perspectives rather than a mechanical summary of preceding sections.`,
-          `Weigh how the unresolved evidence gaps change confidence in the main conclusions, in one concise paragraph, without listing the unavailable sources, and keep each affected headline claim at its calibrated confidence.`,
+          `This is the single terminal Discussion/synthesis section. Weigh how the unresolved evidence gaps change confidence in the main conclusions, in one concise paragraph, without listing the unavailable sources, and keep each affected headline claim at its calibrated confidence.`,
           `Make new cross-cutting interpretations, integrate evidence limitations and confidence, explain practice or decision implications, and frame specific future questions. The final paragraph must answer the user's question directly. Do not add a forward transition or a separate Conclusion.`,
           `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section. Retain only the minimum numeric field required for a genuinely new inference.`,
         ]
