@@ -286,7 +286,8 @@ it("offers the sentence functions labelled in the listed passages and narrows th
   const GAP = 1 << 1;
   const LIMITATION = 1 << 6;
   const FUTURE = 1 << 7;
-  const masks = [GAP, LIMITATION | FUTURE, 0, FUTURE];
+  // Gap is labelled but not offered: its precision missed the line.
+  const masks = [GAP | LIMITATION, LIMITATION | FUTURE, GAP, FUTURE];
   const items = evidence(4).map((item, i) => ({ ...item, discourseMask: masks[i] }));
   render(
     <VirtuosoMockContext.Provider value={{ viewportHeight: 1200, itemHeight: 200 }}>
@@ -303,9 +304,9 @@ it("offers the sentence functions labelled in the listed passages and narrows th
   );
   const row = await screen.findByTestId("evidence-function-filter");
   const chip = (name: RegExp) => within(row).getByRole("button", { name });
-  expect(chip(/研究局限\s*1/u)).toHaveAttribute("aria-pressed", "false");
+  expect(chip(/研究局限\s*2/u)).toHaveAttribute("aria-pressed", "false");
   expect(chip(/未来工作\s*2/u)).toBeInTheDocument();
-  expect(chip(/研究空白\s*1/u)).toBeInTheDocument();
+  expect(within(row).queryByRole("button", { name: /研究空白/u })).not.toBeInTheDocument();
 
   fireEvent.click(chip(/未来工作/u));
   await waitFor(() => expect(screen.queryByText("Paper 0")).not.toBeInTheDocument());
@@ -314,12 +315,12 @@ it("offers the sentence functions labelled in the listed passages and narrows th
   expect(screen.queryByText("Paper 2")).not.toBeInTheDocument();
 
   // A second pick widens the list: passages with either function.
-  fireEvent.click(chip(/研究空白/u));
+  fireEvent.click(chip(/研究局限/u));
   await screen.findByText("Paper 0");
   expect(screen.queryByText("Paper 2")).not.toBeInTheDocument();
 
   fireEvent.click(chip(/未来工作/u));
-  fireEvent.click(chip(/研究空白/u));
+  fireEvent.click(chip(/研究局限/u));
   await screen.findByText("Paper 2");
 });
 

@@ -7,7 +7,12 @@ import { join } from "node:path";
 import { resolveResource } from "@/Lib/Paths";
 import { log } from "@/Lib/Logger";
 import { DISCOURSE_MODEL_FILE, DISCOURSE_TOKENIZER_FILE } from "@/Services/Discourse/DiscourseProtocol";
-import { DISCOURSE_FUNCTIONS, discourseManifestSchema, type DiscourseManifest } from "@/Types/Discourse";
+import {
+  DISCOURSE_FUNCTIONS,
+  FILTERABLE_DISCOURSE_FUNCTIONS,
+  discourseManifestSchema,
+  type DiscourseManifest,
+} from "@/Types/Discourse";
 
 export interface DiscourseModel {
   dir: string;
@@ -47,11 +52,18 @@ export function readDiscourseModel(dir: string): DiscourseModel | null {
     );
     return null;
   }
+  const unaccepted = FILTERABLE_DISCOURSE_FUNCTIONS.filter((fn) => !parsed.data.highlightByDefault.includes(fn));
+  if (unaccepted.length > 0) {
+    log.warn(
+      { module: "Discourse", version: parsed.data.version, unaccepted },
+      "Search can narrow passages to sentence functions whose precision this model did not pass",
+    );
+  }
   return { dir, manifest: parsed.data };
 }
 
 /** The model this process labels with, or null when none is usable. Read once; a new model takes a restart. */
 export function discourseModel(): DiscourseModel | null {
-  cached ??= load();
+  cached ??= readDiscourseModel(discourseModelDir());
   return cached;
 }

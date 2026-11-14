@@ -307,7 +307,7 @@ server.tool(
       .min(1)
       .optional()
       .describe(
-        "Keep only passages in which a local sentence classifier labelled at least one sentence as LIMITATION (a weakness of the paper's own study), FUTURE (what the authors say should be done next) or GAP (what the field does not know or has not done). The query still ranks the passages. The labels are a classifier's, miss some sentences, and exist only for English full-text papers, so this narrows the search: leave it out to search everything. A statement of a gap or of future work dates from the paper's year; check whether later papers address it.",
+        "Keep only passages in which a local sentence classifier labelled at least one sentence as LIMITATION (a weakness of the paper's own study) or FUTURE (what the authors say should be done next). The query still ranks the passages. The labels are a classifier's, miss some sentences, and exist only for English full-text papers, so this narrows the search: leave it out to search everything. A statement of future work dates from the paper's year; check whether later papers address it.",
       ),
   },
   async ({ query, paperIds, topK, maxPerPaper, filters, libraryId, sentenceFunctions }, extra) => {
