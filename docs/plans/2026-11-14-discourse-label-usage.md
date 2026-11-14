@@ -211,9 +211,10 @@
 | --- | --- |
 | `discourse.int8.onnx` | 量化模型；输入 `input_ids`、`attention_mask`、`token_type_ids`，输出 `logits` |
 | `tokenizer.json` | 训练时的分词器 |
-| `manifest.json` | `labels`（9 类的顺序）、`input`（`context` 或 `single`）、`temperature`、`thresholds`（按类）、`highlightByDefault`（精确率过线的类）、`version` |
+| `manifest.json` | `labels`（9 类的顺序）、`input`（`context` 或 `single`）、`maxTarget` / `maxHeading` / `maxContextPart`（各段截断的 token 数）、`temperature`、`thresholds`（按类）、`highlightByDefault`（精确率过线的类）、`version` |
 
 - 代码里的标签表（`src/Types/Discourse.ts`）与 `manifest.labels` 启动时比对，不一致就停用并报错。
+- 契约已于 11-14 转告训练会话，并请其在验收报告里加报“结果”“背景”两类的精确率与召回率。
 - 模型目录不存在或不合契约时，后台打标停用并 warn 一次，论文保持 `pending`；不影响入库和检索。
 - 旧模型文件（110 MB）从仓库删除。
 
