@@ -2,7 +2,7 @@ import { db } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, libraryWorks } from "@/DB/Schema";
 import { parsePdf } from "@/Services/Ingestion/OCR";
 import { projectRegions } from "@/Lib/ObjectProjection";
-import { detectLanguageFromChunks } from "@/Lib/LanguageDetect";
+import { detectLanguageFromChunks, eastAsianLanguage } from "@/Lib/LanguageDetect";
 import { InternalError } from "@/Lib/ApiError";
 import type { ProgressLine } from "@/Types/Progress";
 import type { ContentRegion, IngestionInput, IngestionMetadata, IngestCoreResult, SourceMode } from "@/Types/Retrieval";
@@ -28,6 +28,7 @@ import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/Metada
 import { writeProjectedToSqlite } from "@/Services/Ingestion/IngestionWriter";
 import { resolveLocalMetadata } from "@/Services/Ingestion/LocalMetadata";
 import { resolveDataDir } from "@/Lib/Paths";
+import { requestDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -190,9 +191,8 @@ export async function ingestPaperCore(
       throw new InternalError(`OCR produced zero usable regions for ${pdfPath}`);
     }
 
-    // 3b. Resolve language: prefer provider-supplied (already normalized to ISO 639-1
-    // by search provider normalize functions), fall back to chunk-based heuristic.
-    // Heuristic only covers zh/ja/ko/en — provider data covers French/German/etc.
+    // 3b. Resolve language: text that is mostly Chinese/Japanese/Korean first, then the provider's, then a
+    // chunk-based heuristic (resolveLanguage).
     const textChunks = regions.filter((r) => r.type === "text").map((r) => r.content);
     const language = resolveLanguage(metadata?.language, textChunks);
 
@@ -239,6 +239,8 @@ export async function ingestPaperCore(
         db.insert(libraryWorks).values({ libraryId: lib, workId }).onConflictDoNothing().run();
       }
     }
+
+    requestDiscourseLabelling(workId);
 
     return {
       workId,
@@ -364,7 +366,7 @@ export async function ingestFromFullText(
       throw new InternalError(`Full-text extraction produced zero usable regions for ${workId}`);
     }
 
-    // Resolve language: provider-supplied (normalized) takes precedence over heuristic.
+    // Resolve language: mostly East Asian text first, then the provider's, then the heuristic (resolveLanguage).
     const textChunks = regions.filter((r) => r.type === "text").map((r) => r.content);
     const language = resolveLanguage(metadata?.language, textChunks);
 
@@ -410,6 +412,8 @@ export async function ingestFromFullText(
         db.insert(libraryWorks).values({ libraryId: lib, workId }).onConflictDoNothing().run();
       }
     }
+
+    requestDiscourseLabelling(workId);
 
     return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {
@@ -504,16 +508,17 @@ function discardUnkeptContent(contentHash: string): void {
 }
 
 /**
- * Resolve final language code for storage. Provider-supplied language (already
- * normalized to ISO 639-1 by search provider normalizers) takes precedence;
- * fall back to chunk-based heuristic only when provider didn't supply.
- *
- * Trust order rationale: provider data covers languages the heuristic can't
- * (French/German/Spanish etc), and the heuristic itself was unreliable on
- * mixed-language papers (e.g. Chinese thesis with English abstract was being
- * classified as English).
+ * Resolve final language code for storage, in this order:
+ * 1. Chinese, Japanese or Korean when most of the text is in that script. The script settles it, and search
+ *    sources get it wrong (OpenAlex marks a Chinese paper in Scientia Sinica as English).
+ * 2. The provider-supplied language (already normalized to ISO 639-1 by search provider normalizers): it covers
+ *    languages the script cannot tell apart (French/German/Spanish etc).
+ * 3. The chunk-based heuristic, when the provider supplied nothing. It samples only the first chunks, so it
+ *    is not used to overrule the provider (a Chinese thesis with an English abstract read as English).
  */
 function resolveLanguage(providerLang: string | undefined, textChunks: string[]): string | null {
+  const eastAsian = eastAsianLanguage(textChunks);
+  if (eastAsian != null) return eastAsian;
   if (providerLang != null && providerLang.length > 0) return providerLang;
   const detected = detectLanguageFromChunks(textChunks);
   return detected !== "other" ? detected : null;

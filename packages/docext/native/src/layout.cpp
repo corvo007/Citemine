@@ -18,6 +18,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "ort_runtime.h"
 #include "api.h"
 #include "native_validation.h"
 
@@ -359,6 +360,11 @@ Napi::Value DetectLayout(const Napi::CallbackInfo& info) {
     auto promise = worker->GetPromise();
     worker->Queue();
     return promise;
+}
+
+Ort::Env* shared_ort_env() {
+    std::lock_guard<std::mutex> lock(g_layout_mutex);
+    return g_ort_env;
 }
 
 void release_layout() {

@@ -26,6 +26,7 @@ import {
 } from "@/Providers/OCR/LocalExtractorProtocol";
 import { log } from "@/Lib/Logger";
 import { addStageSpans } from "@/Lib/Pipeline/StageTimings";
+import { disableOnnxRuntimeTelemetry } from "@/Lib/OnnxRuntime";
 
 /** The SEA embeds the thread's bundle under this asset name (scripts/build-sea.mjs). */
 const SEA_WORKER_ASSET = "local-extractor-worker.cjs";
@@ -156,6 +157,7 @@ function runJob(job: DistributiveOmit<JobRequest, "id">, signal?: AbortSignal): 
 }
 
 function startThread(): Worker {
+  disableOnnxRuntimeTelemetry();
   const worker = createWorker();
   worker.unref();
   // A message the protocol does not describe is a broken thread: fail its jobs, start afresh.

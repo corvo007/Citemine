@@ -66,6 +66,9 @@ export const works = sqliteTable(
     fulltextSource: text("fulltext_source"), // 'html_api' | 'pdf_ocr' | 'cross_library' | 'abstract_only'
     acquisitionTrace: text("acquisition_trace"), // JSON: [{provider,success,error?,durationMs,category?}]
     sources: text("sources"), // JSON array of search provider names that returned this paper (provenance, search-side only)
+    discourseStatus: text("discourse_status", { enum: ["pending", "processing", "ready", "failed", "skipped"] })
+      .notNull()
+      .default("pending"),
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [
@@ -79,6 +82,7 @@ export const works = sqliteTable(
     index("idx_works_zotero_key").on(table.zoteroItemKey),
     index("idx_works_title_fp").on(table.titleFingerprint),
     index("idx_works_embed_status").on(table.embeddingStatus),
+    index("idx_works_discourse_status").on(table.discourseStatus),
   ],
 );
 
@@ -133,12 +137,41 @@ export const retrievalViews = sqliteTable(
     pageNum: integer("page_num"),
     content: text("content").notNull(),
     metadata: text("metadata"), // JSON
+    /** One bit per sentence function (Types/Discourse.ts) that a sentence of this passage has above its threshold. */
+    discourseMask: integer("discourse_mask").default(0).notNull(),
   },
   (table) => [
     index("idx_rv_object").on(table.objectId),
     index("idx_rv_work").on(table.workId),
     index("idx_rv_type").on(table.viewType),
     index("idx_rv_work_page").on(table.workId, table.pageNum),
+  ],
+);
+
+/**
+ * The classifier's label for every sentence of a text passage. Offsets are into the passage body (the view's
+ * text without its "Title > Heading: " header), in UTF-16 units; the text itself is not stored again.
+ */
+export const paperDiscourseSpans = sqliteTable(
+  "paper_discourse_spans",
+  {
+    viewId: text("view_id")
+      .notNull()
+      .references(() => retrievalViews.id, { onDelete: "cascade" }),
+    sentenceIdx: integer("sentence_idx").notNull(),
+    workId: text("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    /** Index into DISCOURSE_FUNCTIONS. */
+    labelId: integer("label_id").notNull(),
+    /** Calibrated probability of the predicted label. */
+    confidence: real("confidence").notNull(),
+    charStart: integer("char_start").notNull(),
+    charEnd: integer("char_end").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.viewId, table.sentenceIdx] }),
+    index("idx_pds_work_label").on(table.workId, table.labelId),
   ],
 );
 

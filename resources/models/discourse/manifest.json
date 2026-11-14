@@ -1,0 +1,87 @@
+{
+  "version": "2026-11-14.3",
+  "encoder": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+  "labels": [
+    "BACKGROUND",
+    "GAP",
+    "OBJECTIVE",
+    "METHOD",
+    "RESULT",
+    "INTERPRETATION",
+    "LIMITATION",
+    "FUTURE",
+    "OTHER"
+  ],
+  "input": "context",
+  "maxTarget": 128,
+  "maxHeading": 24,
+  "maxContextPart": 64,
+  "temperature": 1.5,
+  "thresholds": {
+    "BACKGROUND": 0.75,
+    "GAP": 0.6,
+    "OBJECTIVE": 0.85,
+    "METHOD": 0.0,
+    "RESULT": 0.0,
+    "LIMITATION": 0.8,
+    "FUTURE": 0.75,
+    "OTHER": 0.0
+  },
+  "highlightByDefault": [
+    "GAP",
+    "LIMITATION",
+    "FUTURE"
+  ],
+  "trainedOn": {
+    "sentences": 180612,
+    "labels": "a",
+    "loss": "ce"
+  },
+  "acceptance": {
+    "note": "Thresholds chosen on a precision sample of library predictions (precision-c1: lowest cut whose Wilson lower bound is at least 0.80) and accepted on another sample of different papers (precision-h1: precision at least 0.80 with a lower bound of at least 0.70). INTERPRETATION never reached the line and has no threshold, so it is not offered. OTHER keeps its gold-dev threshold and was not checked on the library. See docs/plans/2026-11-14-discourse-classifier-retrain.md \u00a78.7\u2013\u00a78.8.",
+    "library": {
+      "GAP": {
+        "threshold": 0.6,
+        "n": 100,
+        "precision": 0.91,
+        "lower": 0.838
+      },
+      "LIMITATION": {
+        "threshold": 0.8,
+        "n": 100,
+        "precision": 0.91,
+        "lower": 0.838
+      },
+      "FUTURE": {
+        "threshold": 0.75,
+        "n": 100,
+        "precision": 0.88,
+        "lower": 0.802
+      },
+      "BACKGROUND": {
+        "threshold": 0.75,
+        "n": 100,
+        "precision": 0.87,
+        "lower": 0.79
+      },
+      "OBJECTIVE": {
+        "threshold": 0.85,
+        "n": 100,
+        "precision": 0.83,
+        "lower": 0.745
+      },
+      "METHOD": {
+        "threshold": 0.0,
+        "n": 100,
+        "precision": 0.89,
+        "lower": 0.814
+      },
+      "RESULT": {
+        "threshold": 0.0,
+        "n": 100,
+        "precision": 0.88,
+        "lower": 0.802
+      }
+    }
+  }
+}

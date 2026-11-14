@@ -12,6 +12,7 @@ import { paperChipLabel } from "@/Lib/PaperLabel";
 import { isCitedRecord, type CitedEvidence } from "@/Lib/References";
 import { headingSlug } from "@/Lib/Outline";
 import { asRecord } from "@/Lib/Records";
+import { remarkTextHighlights, type TextHighlight } from "@/Lib/MarkdownHighlights";
 import { CANONICAL_CITATION_ID_SOURCE } from "../../../src/Lib/CitationRepair";
 import { cn } from "./Ui";
 import { MermaidFigure } from "./MermaidFigure";
@@ -142,9 +143,7 @@ function renderNumberedCitations(text: string, references: ReportReferences): Re
       year: typeof detail.year === "number" ? detail.year : null,
       quartile: typeof detail.quartile === "string" ? detail.quartile : null,
       snippet:
-        typeof detail.content === "string" && detail.content.trim().length > 0
-          ? detail.content.slice(0, 160)
-          : null,
+        typeof detail.content === "string" && detail.content.trim().length > 0 ? detail.content.slice(0, 160) : null,
     };
     parts.push(
       <CitationChip
@@ -236,9 +235,7 @@ function renderCitations(text: string, ctx: CitationContext, reportRefs?: Report
         year: typeof detail.year === "number" ? detail.year : null,
         quartile: typeof detail.quartile === "string" ? detail.quartile : null,
         snippet:
-          typeof detail.content === "string" && detail.content.trim().length > 0
-            ? detail.content.slice(0, 160)
-            : null,
+          typeof detail.content === "string" && detail.content.trim().length > 0 ? detail.content.slice(0, 160) : null,
       };
     }
 
@@ -338,10 +335,13 @@ export const Markdown = memo(function Markdown({
   references,
   sources,
   headingAction,
+  highlights,
   className = "",
   size = "sm",
 }: {
   content: string;
+  /** Stretches of `content` to mark, by offsets into it (a passage's labelled sentences). Pass a stable array. */
+  highlights?: readonly TextHighlight[];
   citations?: CitationContext;
   references?: ReportReferences;
   /** A DR run's notes: the ids they name. Pass a stable object. */
@@ -427,12 +427,19 @@ export const Markdown = memo(function Markdown({
       th: ({ children }) => <th className={cellClass(children)}>{inline(children)}</th>,
     };
   }, [citations, references, sources, headingAction]);
+  const remarkPlugins = useMemo(
+    () =>
+      highlights != null && highlights.length > 0
+        ? [remarkGfm, remarkCjkFriendly, remarkMath, remarkTextHighlights(highlights)]
+        : [remarkGfm, remarkCjkFriendly, remarkMath],
+    [highlights],
+  );
   return (
     <div
       className={cn("prose prose-doc max-w-none break-words", size === "base" ? "prose-base" : "prose-sm", className)}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkCjkFriendly, remarkMath]}
+        remarkPlugins={remarkPlugins}
         rehypePlugins={[rehypeKatex, rehypeCaptions]}
         components={components}
       >

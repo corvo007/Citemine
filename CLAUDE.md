@@ -28,7 +28,7 @@
 
 **10. 搬迁代码是修旧债的最佳时机** — 搬函数时逐个过一遍编码规则，不原样复制。（#7）
 
-**11. 用对的工具做对的事** — 排序、打分、匹配用 reranker / embedding，LLM 只做推理与生成；prompt 示例 ID 由代码常量生成；工具结果默认压缩。（#19 #21 #27）
+**11. 用对的工具做对的事** — 排序、打分、匹配用 reranker / embedding，LLM 只做推理与生成；prompt 示例 ID 由代码常量生成。（#19 #21）
 
 **12. 代码管不变量，prompt 管质量** — 二值违规（格式、资源上限、空数据、工具权限）由代码强制；需要语义判断的（文风、证据充分性、领域解读、矛盾综合）由 prompt 引导，代码可兜底。组件间用结构化通道传数据，不从文本输出正则反解析。（#35 #37 #38）
 
@@ -93,7 +93,9 @@
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
+- **语篇标签的用法与接入** — `docs/plans/2026-11-14-discourse-label-usage.md`（设计与实施记录）、`docs/reports/2026-11-14-discourse-integration-audit.md`（接入代码审计）。用户 11-14 定：先验证再接入；重排校准器、证据卡徽章与色条、DR 的清单注入与强制矩阵表、夹带的 DR 写作规则撤掉（已撤）；改为证据列表筛选、来源抽屉只高亮精确率过线的类、`search_library` 按句子功能筛选。后台打标已按新模型契约重写并接进构建（模型与推理线程在 `Providers/Discourse/`，调度与存储在 `Services/Discourse/`，输入构造在 `Lib/Discourse/`），证据列表筛选与抽屉高亮已做（`frontend/src/Features/Discourse/`）；`search_library` 的 `sentenceFunctions` 筛选已在检索层、HTTP 接口与 MCP 做好；11-14 训练侧交付的模型与库内定阈值的清单 2026-11-14.3 已装入并验收（设计文档 §8.9–§8.11）：输入与推理和训练侧逐句一致，约每秒 55 句（全库约 5 小时、4 核），快搜时后台让出；第一版清单的阈值在库内抽检未过（考卷抽样高估了精确率），改为在库内随机样本上定阈值、另一批验收：空白 / 局限 / 未来工作过线，列表筛选、`search_library` 与抽屉默认点亮都是这三类；背景、目标、方法、结果也过线，作为抽屉开关；“解释”不过线，没有阈值、不出开关；“其他”没验、不显示；只换阈值时用 `scripts/discourse-remask.ts` 重算掩码。11-14 用户定合并并回填：已合进 main，线上库已按 §8.3 改表（备份 `data/backups/app-before-discourse-schema-2026-11-14.db`），2,976 篇 22:58 起回填（守护进程空闲 10 分钟退出时暂停，下次启动续标）。剩余：新入库论文定期抽检局限（跨学科新论文上偏低）、给 DR 代理与追问开放筛选参数（随 E3 和一次 DR 运行）、MCP 黑盒测试。两个实验 11-14 已做：章节沿用未过线（HTML 61%、PDF 73–76%，HTML 的顶层标题在解析时就丢了），改为 HTML 解析时保留标题路径、按路径归属（重测 98.8%），证据卡与抽屉在小节标题前显示所在章节，只对新入库的 HTML 全文，PDF 不做（设计文档 §8.8）；回答里的转述在线上（复核后 4.7%，原始 5.7%），不做。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
+- **本地轻量级科学语篇分类器与 Research Gaps 挖掘** — `docs/plans/2026-11-12-discourse-classifier-integration.md`（Gemini 的接入设计）、`docs/reports/2026-11-14-discourse-classifier-audit.md`（模型审计：旧模型不可用，训练标签全是正则兜底）、`docs/plans/2026-11-14-discourse-classifier-retrain.md`（重训设计与实施记录 §8）。11-14 重训完成，模型已交付到 `resources/models/discourse/`（在分支 `claude/semantic-classification-audit-7a3a79` 上，未合并）：DeepSeek-V4.1-Flash 单教师标 18 万句，BiomedBERT INT8 逐通道量化；考卷分层多抽了稀有类、高估了线上精确率（教训 #84），阈值改为在库内预测上定、在另一批库内论文上验收：“空白”≥ 0.6、“局限”≥ 0.8、“未来工作”≥ 0.75 时精确率 0.91 / 0.91 / 0.88，三类都过线、都默认高亮，代价是只保留 60–77% 的预测（§8.7）；其余五类同法重定（用户 11-14“交给训练侧”）：背景 ≥ 0.75、目标 ≥ 0.85、方法与结果 ≥ 0 时精确率 0.87 / 0.83 / 0.89 / 0.88 都过线，“解释”在任何切点都过不了线、不给阈值（manifest `2026-11-14.3`，§8.8）。章节归属：新入库的 HTML 论文由接入分支按标题路径给出（顶层正确 98.8%），存量论文与本地 PDF 没有路径、不给（§3.4）。用户 11-14 定的不变：模型只判 9 类句子功能，验收看三类精确率 ≥ 0.80，打标绝不用规则兜底。剩余：“局限”在最新入库的跨学科论文上偏低（接入侧抽检 0.74，19 句），新入库论文要定期抽检；在 x86 上核对量化一致性（Windows / Linux 首次安装实测时跑 `scripts/discourse-accept.py`）；回填跑完后从线上库 `paper_discourse_spans` 抽样复核（11-14 两个分支已合进 main，线上库已改表，2,976 篇 22:58 起按 manifest `2026-11-14.3` 回填，守护进程开着时持续标注）。
 
 ### 持续
 
@@ -102,7 +104,7 @@
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
 | DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最近一轮 11-06 BNCT 已复查 |
-| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-11-10-table-split-rows-source.md`（表格拆行；遗留两项见文末）、`docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（300 篇 PMC 表格基准）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；改表格结构后跑 300 篇基准；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
+| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-11-10-table-split-rows-source.md`（表格拆行；遗留两项见文末）、`docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（默认表格模型是 PubTables-v2 微调版，11-14 在 600 篇新论文上复核后保留，重训候选与双模型都不采用，见 §十–§十二）；字形修复见 `docs/reports/2026-11-10-glyph-classifier-comparison.md`（字形分类器在 docext 原生层，只对拉丁文字生效；遗留见 §5.9.5，其中 docext 0.5.0 未发布：要推 `docext-v0.5.0` tag、根依赖升到 0.5.0，其他三个平台未编译过）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；表格改动在仓库外 `work/layout-eval/fresh600/` 的 600 篇上判定；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
 | 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状、「挂着的事」）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成（困难集差得最多），标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾 |
 
 ### 搁置
@@ -146,7 +148,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 ### 检索管线
 
 ```
-问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/EvidenceClassifier.ts` 判定，11-10 起取代正则；只保留过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 30 段（`retrieval.answerPassages`）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
+问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/EvidenceClassifier.ts` 判定；另有过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 30 段（`retrieval.answerPassages`）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
 ```
 
 论文摘要的去向（11-07 起）：判读给列表每一段附所在论文的摘要（`Study background`，段落本身是摘要时不附；摘句出自摘要就去掉摘要重判，标签沿用第一次）；回答给每篇论文第一段附摘要，后面的段指回第一段；段落重排不看摘要，在线候选排序看题名 + 摘要；来源抽屉在引用段落前显示可折叠的论文摘要，补上只出自摘要的数字的溯源（`docs/reports/2026-11-09-answer-abstract-provenance-spotcheck.md`）。附摘要对回答质量的作用未单独评测，撤掉前先读 `docs/plans/2026-11-07-second-stage-evidence-selection.md` 11-08 对照与回滚条（教训 #80）。
@@ -161,11 +163,11 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 @citemine/docext (npm) ← Lib/ ← Providers/ ← Services/ ← Routes/
 ```
 
-严禁反向。Native addon 只经 `Providers/OCR/LocalExtractor.ts` 引用。所有 provider 经 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）；禁止动态 import（例外：`Lib/Logger.ts` 懒加载 pino-roll、`HtmlContentExtractor.ts` 懒加载 defuddle）。
+严禁反向。Native addon 只经 `Lib/Docext.ts` 加载（由 `Providers/OCR/LocalExtractor.ts` 触发），只在 `Providers/OCR/` 内使用。所有 provider 经 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）；provider 分发不用动态 import。动态 import 只用于启动入口分流（`Entry.ts`、`CLI.ts`、`Lib/ServerStartup.ts`）、SEA 下加载 ESM 原生包（`Lib/Docext.ts`）和不在核心路径上的懒加载（pino-roll、defuddle、`Lib/DaemonClient.ts`）。
 
 ### 编排层职责边界
 
-- 编排层（QueryExecutor、OnlineSearch 等）不直接 `db.*`，经 `Services/*/Repository.ts`
+- 编排层（QueryExecutor、OnlineSearch 等）不直接 `db.*`，经 `Services/*/*Repository.ts`
 - SSE / 计时 / abort 经 `Lib/Pipeline/PipelineContext.ts` 集中管理
 - download + OCR + embed 管线只在 `IngestionPipeline.ts`，不在别处重建
 
@@ -180,8 +182,8 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 用户预设 | `${DATA_DIR}/presets/<name>.json` | 完整快照（含 credentials），不进 Git | `preset apply` / `preset save` |
 | Bundle 资源 | `resources/model_capabilities.json` | OpenRouter 模型能力快照（只读） | ModelCapabilities fallback |
 
-- 模型角色 8 个，各选各的、不互相兜底：查询规划、回答、证据判读（`judge`，可选：不配置时证据不附说明，回答不受影响）、上下文压缩（`summarizer`，可选：DR 与追问不压缩）、DR 四个（11-08 证据判读从「总结」拆出）
-- 所有组件经 `getSettings()` 读运行参数；运行时代码禁止直接读 JSON 文件（例外：`ModelCapabilities.ts` 的 cache → bundle、用户主动的 `preset apply --file`）
+- 模型角色 8 个，各选各的、不互相兜底：查询规划、回答、证据判读（`judge`，可选：不配置时证据不附说明，回答不受影响）、上下文压缩（`summarizer`，可选：DR 与追问不压缩）、DR 四个（coordinator / researcher / evaluator / writer）
+- 所有组件经 `getSettings()` 读运行参数；运行时代码不直接读 JSON 配置文件（例外：`ModelCapabilities.ts` 的 cache → bundle、用户主动的 `preset apply --file`）。随包发布的模型与数据资源（分类器权重、tokenizer、DOI 前缀表等）不是运行参数，可以直接读
 - 模型能力：`${DATA_DIR}/model_capabilities.json` cache → bundle，都不可读时为空并 warn；启动时检查新鲜度、运行时每 24 小时后台刷新，失败保留旧表，生成阶段只读本地
 - **思考默认不配置**（11-03 用户修正，取代 10-25 按角色默认）：条目未设 `thinking` 或选「不配置」时，所有角色都不补思考参数，使用服务端默认；显式「开启 / 关闭」才发送对应参数。回答阶段空流仍抛 `ProviderError`（附 finish_reason）；见 `docs/plans/2026-11-03-model-test-and-discovery.md`。
 - **生成参数可不配置**（11-03 用户决定）：`maxTokens` / `temperature` 留空时不补固定默认值；OpenAI / Gemini 省略参数，Anthropic 必填的 max_tokens 从本地模型表读取输出上限（支持 baseModel），生成时不查询官方 / 中转的 Models API；缺失上限保持未知、提示配置。官方 OpenAI GPT-5+ / o 系列走 Responses（`max_output_tokens`、原生 reasoning），工具历史保留加密 reasoning items；见 `docs/plans/2026-11-03-openai-native-api-and-optional-generation.md`。
@@ -253,7 +255,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ## 架构演进教训（精简版）
 
-> 每条一句规则；83 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，#49 已过时，这里只列第一原则未覆盖的执行规则。
+> 每条一句规则；85 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，#49 已过时，这里只列第一原则未覆盖的执行规则。
 
 ### DB 规范（#10–#14）
 
@@ -304,12 +306,12 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ### 逆向工程（#62–#68）
 
-- **开始任何逆向 / 调试前，先读** `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md` §5.3 和 `docs/research/2026-05-17-browser-extension-elsevier-handoff.md` §10（#67）
+- **逆向外部站点 / 接口（WAF、反爬、登录与下载链路），或排查这类链路的故障前，先读** `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md` §5.3 和 `docs/research/2026-05-17-browser-extension-elsevier-handoff.md` §10（#67）
 - 有参考实现就先逐行复现跑通，再理解、再改进；有源码就读源码，不猜行为（#62 #63）
 - 复刻前先画出参考实现的完整链路（#65）；错误码含义靠对照实验确认（#64）
 - 与已知成功的实现做单变量对比，找最小差异集；相关不是因果（#68）；用户看到的真实行为优先于推理（#66）
 
-### 验证与运行时（#70 #71 #73 #74 #77 #79 #80 #82 #83）
+### 验证与运行时（#70 #71 #73 #74 #77 #79 #80 #82 #83 #84 #85）
 
 - **#70** 歧义信号上的规则只能交换误差：修前找反例，事先定通过线，连续两版不过线就停，回到起点换信号
 - **#71** 加速后端先看节点覆盖率与分区数，再看毫秒；换精度的后端与 CPU 逐框比对
@@ -320,6 +322,8 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - **#80** 撤掉一个输入前先 `git log -S` 查它服务的所有用途；评测（判官看到的材料）看不到的用途，评测证明不了它没用；有利有弊的输入先拆开，不在全给与全撤之间选
 - **#82** DETR 类检测器（TATR）没有硬 NMS：对重叠会改变语义的类目（如表头），后处理按类目做几何去重、保留紧凑框；局部变差逐个看真实样例找机制，不打启发式补丁
 - **#83** 远程批任务（Kaggle 等）：先查清并发、时长、输出保留与挂载规则；一开始就按并发上限分块并行；结果边写边进会保留的目录；每个重试循环在每条路径上都有出口；以"完成"收尾，下游才能挂载；平台行为先用命令核实
+- **#84** 为召回分层多抽稀有类的考卷量不出线上精确率：精确率在线上预测里按类抽样量；定阈值与验收用两批独立论文，定阈值时给验收线留余量；加权只能核对、不能选切点；当随机样本用的批次要有自己的种子并核对构成
+- **#85** 分桶之后先数每桶有多少个：几十个样本的桶上看到的退步，先在新抽的样本上复现，再当成根因去修或写成通过线；审计别人的结论时，自己的结论也过这一关
 
 ## 编辑纪律
 

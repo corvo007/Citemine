@@ -18,6 +18,9 @@ import {
 } from "@/Features/Find/Context";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "@/Features/Papers/Selection";
+import { FunctionChip } from "@/Features/Discourse/FunctionChip";
+import { LIST_FILTER_FUNCTIONS, maskHasFunction } from "@/Features/Discourse/Functions";
+import type { DiscourseFunction } from "@/Types/Discourse";
 import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./Components";
 import { sharedAspects } from "./Aspects";
 import type { ConceptGroups } from "./Concepts";
@@ -80,13 +83,39 @@ export function EvidencePanel({
 }) {
   const { t } = useTranslation();
   const arriving = useArrivingIds(evidence);
-  const visible = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
+  const filtered = useMemo(() => evidence.filter((item) => matchesFilter(item, filter)), [evidence, filter]);
+  // Sentence functions the classifier labelled in the listed passages: each with a passage count, and the
+  // reader's picks among them. A pick whose function the list no longer has does nothing.
+  const functionCounts = useMemo(
+    () =>
+      LIST_FILTER_FUNCTIONS.flatMap((fn) => {
+        const count = filtered.filter((item) => !isCitedRecord(item) && maskHasFunction(item.discourseMask, fn)).length;
+        return count > 0 ? [{ fn, count }] : [];
+      }),
+    [filtered],
+  );
+  const [pickedFunctions, setPickedFunctions] = useState<readonly DiscourseFunction[]>([]);
+  const functionFilter = useMemo(
+    () => pickedFunctions.filter((fn) => functionCounts.some((entry) => entry.fn === fn)),
+    [pickedFunctions, functionCounts],
+  );
+  const visible = useMemo(
+    () =>
+      functionFilter.length === 0
+        ? filtered
+        : filtered.filter(
+            (item) => !isCitedRecord(item) && functionFilter.some((fn) => maskHasFunction(item.discourseMask, fn)),
+          ),
+    [filtered, functionFilter],
+  );
+  /** Everything that decides which cards are listed: picks and the find position belong to one listing. */
+  const listing = JSON.stringify([filter, functionFilter]);
   // Room to scroll the last card up past the follow-up box floating over the list.
   const components = useMemo(
     () => (floatingBoxBelow ? { Footer: () => <div aria-hidden className="h-24" /> } : {}),
     [floatingBoxBelow],
   );
-  const selection = usePaperSelection(pickPapers == null ? "" : JSON.stringify([pickPapers.list, filter]));
+  const selection = usePaperSelection(pickPapers == null ? "" : JSON.stringify([pickPapers.list, listing]));
   const canPick = pickPapers != null;
   const endPicking = selection.end;
   useEffect(() => {
@@ -151,9 +180,7 @@ export function EvidencePanel({
           order: 1,
           root,
           segments: () =>
-            visible.flatMap((item) =>
-              isCitedRecord(item) ? recordFindSegments(item) : evidenceFindSegments(item, t),
-            ),
+            visible.flatMap((item) => (isCitedRecord(item) ? recordFindSegments(item) : evidenceFindSegments(item, t))),
         },
     [visible, t],
   );
@@ -170,12 +197,12 @@ export function EvidencePanel({
   // Another filter lays the list out anew: a current match that is still listed comes back into view.
   const findTarget = useFindTarget();
   const showCurrentMatch = useShowCurrentMatch();
-  const shownFilter = useRef(filter);
+  const shownListing = useRef(listing);
   useEffect(() => {
-    if (shownFilter.current === filter) return;
-    shownFilter.current = filter;
+    if (shownListing.current === listing) return;
+    shownListing.current = listing;
     if (findTarget != null && visible.some((item) => item.contextId === findTarget.path[0])) showCurrentMatch();
-  }, [filter, findTarget, showCurrentMatch, visible]);
+  }, [listing, findTarget, showCurrentMatch, visible]);
   return (
     <aside
       ref={root}
@@ -208,7 +235,9 @@ export function EvidencePanel({
             ]}
           />
         )}
-        <div className={cn("ml-auto flex flex-wrap items-center justify-end", main ? "gap-2 max-sm:gap-0.5" : "gap-0.5")}>
+        <div
+          className={cn("ml-auto flex flex-wrap items-center justify-end", main ? "gap-2 max-sm:gap-0.5" : "gap-0.5")}
+        >
           {canPick && <SelectionToggle selection={selection} variant={main ? "secondary" : "icon"} />}
           {!picking && actions}
           {!main && (
@@ -250,6 +279,31 @@ export function EvidencePanel({
                 : t("search.aspectsShared", { aspects: shared.join(" · ") })}
             </span>
           )}
+        </div>
+      )}
+      {functionCounts.length > 0 && (
+        <div
+          data-testid="evidence-function-filter"
+          className={cn(
+            "flex flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-1.5 text-[11px] text-muted",
+            phoneFolded && "max-md:hidden",
+          )}
+          title={t("discourse.hint")}
+        >
+          <span className="mr-0.5">{t("discourse.passagesWith")}</span>
+          {functionCounts.map(({ fn, count }) => (
+            <FunctionChip
+              key={fn}
+              fn={fn}
+              count={count}
+              active={functionFilter.includes(fn)}
+              onToggle={() =>
+                setPickedFunctions((picked) =>
+                  picked.includes(fn) ? picked.filter((other) => other !== fn) : [...picked, fn],
+                )
+              }
+            />
+          ))}
         </div>
       )}
       <div className={cn("min-h-0 flex-1 p-3", phoneFolded && "max-md:hidden")}>

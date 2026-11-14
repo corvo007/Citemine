@@ -81,6 +81,13 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
   const lines = md.replace(/\n{3,}/g, "\n\n").split("\n");
 
   let currentHeading: string | null = null;
+  // The section headings above the current point, by level: "## Results" then "### Cell culture" gives
+  // ["Results", "Cell culture"]. A navigation label holds its level without naming a section.
+  const headingStack: Array<{ level: number; name: string | null }> = [];
+  const sectionPath = (): { sectionPath?: string[] } => {
+    const path = headingStack.flatMap((h) => (h.name == null ? [] : [h.name]));
+    return path.length > 0 ? { sectionPath: path } : {};
+  };
   let pendingTableCaption: string | null = null;
   let currentParagraphs: string[] = [];
   let currentTable: string[] = [];
@@ -109,6 +116,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
         sourceLinks: cleaned.links,
         content: text,
         caption: currentHeading,
+        ...sectionPath(),
         imagePath: null,
         bbox: ZERO_BBOX,
         layoutLabel: "Text",
@@ -150,6 +158,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
         content: tableContent,
         caption: activeTableCaption,
         sectionHeading: currentHeading,
+        ...sectionPath(),
         imagePath: null,
         bbox: ZERO_BBOX,
         layoutLabel: "Table",
@@ -172,6 +181,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
         content: tableContent,
         caption: ownCaption != null && ownCaption.length > 0 ? ownCaption : activeTableCaption,
         sectionHeading: currentHeading,
+        ...sectionPath(),
         imagePath: null,
         bbox: ZERO_BBOX,
         layoutLabel: "Table",
@@ -223,6 +233,9 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
       if (pendingTableCaption == null) {
         const name = dropMarkdownEscapes(heading);
         currentHeading = isPublisherNavigationLabel(name) ? null : name;
+        const level = (/^#+/.exec(line)?.[0] ?? "#").length;
+        while ((headingStack.at(-1)?.level ?? 0) >= level) headingStack.pop();
+        headingStack.push({ level, name: currentHeading });
       }
       continue;
     }
@@ -261,6 +274,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
           pageNum,
           sourcePage: null,
           sectionHeading: currentHeading,
+          ...sectionPath(),
           content: alt ?? "",
           caption: alt,
           sourceLinks: [{ url: src, label: alt ?? "", kind: "image" }],
@@ -285,6 +299,7 @@ export function markdownToRegions(md: string, imageMap: Map<string, string>): Co
         pageNum,
         sourcePage: null,
         sectionHeading: currentHeading,
+        ...sectionPath(),
         content: caption ?? "",
         caption,
         sourceLinks: [{ url: imgRef, label: caption ?? "", kind: "image" }],

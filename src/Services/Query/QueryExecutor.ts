@@ -48,6 +48,7 @@ import {
   remapShortCitations,
 } from "@/Lib/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
+import { holdDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 import { preflightCheck } from "@/Services/Preflight";
 import { prewarmOcr } from "@/Services/Ingestion/OCR";
 import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
@@ -95,6 +96,8 @@ export async function executeQuery(
   // Checked before any model call: the route requires it, older callers may not.
   const ingestTarget = searchMode === "local" ? null : requireIngestTarget(libraryId);
   return runWithLogContext({ queryId, libraryId }, async () => {
+    // Background sentence labelling waits while the search runs, so extraction and retrieval keep the CPU.
+    const resumeLabelling = holdDiscourseLabelling();
     const startedAt = Date.now();
     const timings: Record<string, number> = {};
 
@@ -808,6 +811,7 @@ export async function executeQuery(
       throw failure; // Persist and broadcast the same contextual message.
     } finally {
       untrackProgress();
+      resumeLabelling();
     }
   }); // runWithLogContext
 }

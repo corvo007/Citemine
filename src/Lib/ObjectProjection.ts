@@ -305,6 +305,7 @@ function projectSingleRegion(
       imagePath: region.imagePath,
       ...(region.type === "table" ? { bbox: region.bbox, lines: region.lines } : {}),
       ...(region.sectionHeading != null ? { sectionHeading: region.sectionHeading } : {}),
+      ...(region.sectionPath != null && region.sectionPath.length > 0 ? { sectionPath: region.sectionPath } : {}),
       ...(region.sourceLinks != null ? { sourceLinks: region.sourceLinks } : {}),
       ...(region.extractionIssue != null ? { extractionIssue: region.extractionIssue } : {}),
     }),

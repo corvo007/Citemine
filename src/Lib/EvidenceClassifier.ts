@@ -36,6 +36,17 @@ export const UNKNOWN_PLACEMENT: ChunkPlacement = {
   section: null,
 };
 
+/**
+ * The classifier was trained on Latin-script papers only (user, 11-12): text where more than a tenth of
+ * the letters are in another script is outside what it learned, and is neither scored nor filtered by it.
+ * Greek letters are symbols in scientific English (α, β, μ) and count for neither side.
+ */
+function isLatinScript(text: string): boolean {
+  const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  const otherScripts = text.match(/[^\P{L}\p{Script=Latin}\p{Script=Greek}]/gu)?.length ?? 0;
+  return otherScripts <= 0.1 * (latin + otherScripts);
+}
+
 const MAX_FEATURE_CHARS = 1500;
 
 function bucket(key: string): number {
@@ -151,8 +162,9 @@ function model(): LoadedModel {
   return loaded;
 }
 
-/** Probability that the chunk is not evidence. */
+/** Probability that the chunk is not evidence; 0 for text outside the Latin script, which the model never saw. */
 export function nonEvidenceScore(body: string, placement: ChunkPlacement): number {
+  if (!isLatinScript(body)) return 0;
   const { bias, weights } = model();
   let z = bias;
   for (const [index, value] of evidenceFeatures(body, placement)) z += (weights[index] ?? 0) * value;

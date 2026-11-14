@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { filterableDiscourseFunctionSchema } from "@/Types/Discourse";
 
 export const fulltextSourceSchema = z.enum(["html_api", "pdf_ocr", "cross_library", "abstract_only"]);
 
@@ -223,6 +224,8 @@ export const retrieveResultSchema = z.object({
   sourceUnit: z.string().optional(),
   /** NCT records whose linked-publication aliases match this paper. Paper + registry remain one study unit. */
   linkedNctIds: z.array(z.string()).optional(),
+  /** Set when the search was narrowed by sentence function: which of those functions the classifier labelled here. */
+  sentenceFunctions: z.array(filterableDiscourseFunctionSchema).optional(),
 });
 export type RetrieveResult = z.infer<typeof retrieveResultSchema>;
 
