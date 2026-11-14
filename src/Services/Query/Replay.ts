@@ -59,6 +59,7 @@ export function buildQueryReplay(
         fulltextSource: ctx.fulltextSource,
         externalUrl: ctx.externalUrl,
         media: ctx.media,
+        extractionIssue: ctx.extractionIssue,
         rationale: ctx.rationale,
         discourseMask: ctx.discourseMask,
         ...(ctx.sectionKind != null ? { sectionKind: ctx.sectionKind } : {}),
