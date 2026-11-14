@@ -106,7 +106,12 @@ it("says above the list why passages carry no explanation, with the way to the m
   );
 
   page.rerender(
-    view({ code: "evidence_rationale_failed", message: "Could not explain 5 of 40", count: 5, error: "AuthError: bad key" }),
+    view({
+      code: "evidence_rationale_failed",
+      message: "Could not explain 5 of 40",
+      count: 5,
+      error: "AuthError: bad key",
+    }),
   );
   const failed = screen.getByTestId("evidence-rationale-notice");
   expect(failed).toHaveTextContent("5 条证据未能说明相关性：AuthError: bad key");
@@ -274,4 +279,63 @@ it("picks the papers behind a finished list-only run's cards and exports only th
   page.rerender(view("all", run));
   fireEvent.click(screen.getByRole("button", { name: "选择论文" }));
   expect(screen.getByText("已选 0 篇")).toBeInTheDocument();
+});
+
+it("offers the sentence functions labelled in the listed passages and narrows the list to the picked ones", async () => {
+  // Bits follow DISCOURSE_FUNCTIONS: GAP 1, LIMITATION 6, FUTURE 7.
+  const GAP = 1 << 1;
+  const LIMITATION = 1 << 6;
+  const FUTURE = 1 << 7;
+  const masks = [GAP, LIMITATION | FUTURE, 0, FUTURE];
+  const items = evidence(4).map((item, i) => ({ ...item, discourseMask: masks[i] }));
+  render(
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 1200, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={items}
+        followUpFromRank={99}
+        filter="all"
+        onFilterChange={vi.fn()}
+        running={false}
+        highlighted={() => false}
+        onOpen={vi.fn()}
+      />
+    </VirtuosoMockContext.Provider>,
+  );
+  const row = await screen.findByTestId("evidence-function-filter");
+  const chip = (name: RegExp) => within(row).getByRole("button", { name });
+  expect(chip(/研究局限\s*1/u)).toHaveAttribute("aria-pressed", "false");
+  expect(chip(/未来工作\s*2/u)).toBeInTheDocument();
+  expect(chip(/研究空白\s*1/u)).toBeInTheDocument();
+
+  fireEvent.click(chip(/未来工作/u));
+  await waitFor(() => expect(screen.queryByText("Paper 0")).not.toBeInTheDocument());
+  expect(screen.getByText("Paper 1")).toBeInTheDocument();
+  expect(screen.getByText("Paper 3")).toBeInTheDocument();
+  expect(screen.queryByText("Paper 2")).not.toBeInTheDocument();
+
+  // A second pick widens the list: passages with either function.
+  fireEvent.click(chip(/研究空白/u));
+  await screen.findByText("Paper 0");
+  expect(screen.queryByText("Paper 2")).not.toBeInTheDocument();
+
+  fireEvent.click(chip(/未来工作/u));
+  fireEvent.click(chip(/研究空白/u));
+  await screen.findByText("Paper 2");
+});
+
+it("shows no sentence-function row when no listed passage carries a label", () => {
+  render(
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 1200, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={evidence(3)}
+        followUpFromRank={99}
+        filter="all"
+        onFilterChange={vi.fn()}
+        running={false}
+        highlighted={() => false}
+        onOpen={vi.fn()}
+      />
+    </VirtuosoMockContext.Provider>,
+  );
+  expect(screen.queryByTestId("evidence-function-filter")).not.toBeInTheDocument();
 });

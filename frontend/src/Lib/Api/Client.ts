@@ -4,6 +4,7 @@ import { LocalizedError } from "@/Lib/I18n/Message";
 import { runRefusalMessage } from "@/Lib/RunRefusal";
 import { validationMessage } from "@/Lib/ValidationMessage";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
+import { discourseSpansResponseSchema } from "@/Types/Discourse";
 import type { LibraryDeletionImpact } from "@/Types/Library";
 import { queryGroupSchema, type QueryGroupAction } from "@/Types/QueryHistory";
 import type {
@@ -237,6 +238,11 @@ export const api = {
   getPaperStats: (libraryId?: string) =>
     apiFetch<PaperStatsResponse>(
       libraryId == null ? "/api/papers/stats" : `/api/papers/stats?libraryId=${encodeURIComponent(libraryId)}`,
+    ),
+  /** The labelled sentences of an evidence passage (empty when it has none). */
+  discourseSpans: async (contextId: string) =>
+    discourseSpansResponseSchema.parse(
+      await apiFetch<unknown>(`/api/discourse/spans/${encodeURIComponent(contextId)}`),
     ),
   getPaper: (paperId: string, libraryId?: string) =>
     apiFetch<PaperMetadata>(
