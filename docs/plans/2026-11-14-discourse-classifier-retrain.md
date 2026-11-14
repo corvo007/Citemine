@@ -423,4 +423,5 @@
 - 线上现有的手写分词器与 HuggingFace 分词器在 9% 的句子上不一致（接入侧实测），接入侧会重写；速度与一致性测试不以它为基准。
 - 导出目录另写 `tokenizer-fixture.jsonl`（约 5,000 行，每行是标题、前句、本句、后句与对应的 `input_ids`、`token_type_ids`），由训练时的分词器和拼接规则生成，作为线上分词实现的标准答案。已建议接入侧改用官方的 `@huggingface/tokenizers`（纯 JS，读 `tokenizer.json`）而不是手写重写（用户 11-14 同意转告）；用哪种由接入侧定，逐行相同的验收都要做。
 - 验收报告对九类都报锁定测试集上的精确率 / 召回率，特别是"结果"和"背景"（接入侧要用它决定是否区分"本文结果"与"转述"）。
+- **P5 的接入工作由接入侧在其分支上完成**（11-14 核对过该分支）：后台打标已按上面的契约重写，读 `resources/models/discourse/` 下的 `manifest.json`、`discourse.int8.onnx`、`tokenizer.json`；入库后的触发和启动续跑已用新的调度恢复，所以 §5 的 P5 一行里"恢复 11-14 去掉的三处调用"不必再做；存量回填用 `scripts/discourse-requeue.ts`。切句器搬到了 `src/Lib/Discourse/Sentences.ts`，`headingPathOf` 搬到了 `src/Lib/Discourse/ModelInput.ts`，本分支的脚本在那边只改了 import。**合并时注意**：那个分支基于本分支的 `68db4cce`，之后本分支重写过 `scripts/discourse-corpus.ts`、改过 `discourse-passages.ts` 和 `discourse-export.ts`，这几个文件以本分支的内容为准，再把切句器和 `headingPathOf` 的 import 指向 `src/Lib/Discourse/`；合并后用冻结的考卷核对重新切句的结果与考卷里存的句子完全相同。
 - 待做（可选）：PDF 段落"不给标题"与"给按阅读顺序沿用的上一个标题"两种输入在开发集上的比较。需要在导出脚本里按库内的阅读顺序为考卷的 PDF 段落补出沿用的标题。
