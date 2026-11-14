@@ -216,7 +216,7 @@ Orchestrator.deepResearchExecute
 | 1,654 | `src/CLI.ts` |
 | 1,091 | `src/Services/Query/DeepResearch/Orchestrator.ts` |
 | 1,077 | `src/Services/Query/DeepResearch/Tools.ts` |
-| 1,035 | `src/Providers/FullText/ApiExtractor.ts` |
+| 1,064 | `src/Providers/FullText/ApiExtractor.ts` |
 | 1,022 | `src/Providers/OCR/LocalExtractor.ts` |
 | 926 | `src/Services/Query/DeepResearch/AgentLoop.ts` |
 | 911 | `src/Types/DeepResearch.ts` |
@@ -242,6 +242,7 @@ Orchestrator.deepResearchExecute
 | 前端新 SSE 事件 | `frontend/src/Lib/Sse/EventRegistry.ts` + 对应 store |
 | 前端文案 / 颜色 | `frontend/src/Lib/I18n/`（`Resources.ts` 总表，`Dr.ts` / `Settings.ts` / `DrTimeline.ts` / `DrNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
 | 句子功能标签（语篇分类器） | 标签表与模型清单契约 `Types/Discourse.ts`；输入构造 `Lib/Discourse/ModelInput.ts`（要与 `scripts/discourse-export.ts`、`discourse-train-kaggle.py` 逐项一致）、切句 `Lib/Discourse/Sentences.ts`；打标 `Services/Discourse/`；接口 `Routes/Discourse.ts`；重新排队 `scripts/discourse-requeue.ts`；前端的列表筛选与抽屉高亮 `frontend/src/Features/Discourse/`、`frontend/src/Lib/MarkdownHighlights.ts`。设计见 `docs/plans/2026-11-14-discourse-label-usage.md` |
+| 段落所在章节（证据卡与抽屉的“结果 ·”前缀） | 标题路径在提取时生成：`Providers/FullText/ApiExtractor.ts`（JATS / Elsevier 解析与 `sectionsToMarkdown`）、`Providers/OCR/MarkdownToRegions.ts`（标题栈），存在 `rawPayload.sectionPath`；归类规则 `Lib/SectionKind.ts`（训练脚本共用）；读取 `Services/Library/SectionKinds.ts`；前端文案键 `frontend/src/Lib/SectionKind.ts`。见 `docs/plans/2026-11-14-discourse-label-usage.md` §8.8 |
 | 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
 | 数据目录 / 版本 / 空闲退出 | `Lib/Paths.ts`、`Lib/Version.ts`、`Lib/IdleClock.ts`；构建标记在 `src/Build.d.ts` |
 | 输入框 @ 引用论文 | 前端 `frontend/src/Features/Mentions/`（面板、引用条、`usePaperMentions`）；后端 `Lib/PaperMentions.ts`（提示词清单与问题改写）、`Services/Library/PaperMentions.ts`（查论文）、面板排序 `Lib/PaperMatch.ts`，见 `docs/plans/2026-11-08-list-only-follow-ups-and-paper-mentions.md` |
