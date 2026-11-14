@@ -40,6 +40,30 @@ export function isEastAsianText(text: string): boolean {
   return eastAsian > 0 && eastAsian / (eastAsian + latin) >= 0.3;
 }
 
+export type EastAsianLanguage = Extract<DetectedLanguage, "zh" | "ja" | "ko">;
+
+/**
+ * The East Asian language a paper is written in, when more than half of its text chunks (of 50 characters
+ * or more) are East Asian text; null otherwise. The script tells Chinese, Japanese and Korean apart, so this
+ * outranks a search source's language field, which can be wrong; a translated abstract or a cited title is a
+ * minority of the chunks and does not decide it.
+ */
+export function eastAsianLanguage(chunks: string[]): EastAsianLanguage | null {
+  const long = chunks.filter((chunk) => chunk.length >= 50);
+  const eastAsian = long.filter(isEastAsianText);
+  if (eastAsian.length * 2 <= long.length) return null;
+  const votes = new Map<EastAsianLanguage, number>();
+  for (const chunk of eastAsian) {
+    const language = detectLanguage(chunk);
+    if (language === "zh" || language === "ja" || language === "ko") {
+      votes.set(language, (votes.get(language) ?? 0) + 1);
+    }
+  }
+  let best: EastAsianLanguage | null = null;
+  for (const [language, n] of votes) if (best == null || n > (votes.get(best) ?? 0)) best = language;
+  return best;
+}
+
 /** How many characters of each script a text has; characters of other scripts are not counted. */
 export function countScripts(text: string): ScriptCounts {
   let kana = 0;
