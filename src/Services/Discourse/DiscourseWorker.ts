@@ -46,8 +46,10 @@ const readJson = (path: string): object => jsonObjectSchema.parse(JSON.parse(rea
 
 async function load(dir: string, manifest: DiscourseManifest): Promise<Loaded> {
   const configPath = join(dir, "tokenizer_config.json");
+  // Part lengths are cut here from the manifest's limits; a truncation or padding setting saved in the
+  // tokenizer file (the trainer's, for another purpose) must not cut or pad a part first.
   const tokenizer = new Tokenizer(
-    readJson(join(dir, DISCOURSE_TOKENIZER_FILE)),
+    { ...readJson(join(dir, DISCOURSE_TOKENIZER_FILE)), truncation: null, padding: null },
     existsSync(configPath) ? readJson(configPath) : {},
   );
   // An empty text encodes to the two special tokens around a sentence.
