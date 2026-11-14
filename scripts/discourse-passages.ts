@@ -143,3 +143,28 @@ export function loadLibraryPassages(dataDir: string): Map<string, LibraryPassage
   }
   return byWork;
 }
+
+export type Field = "social" | "chemistry" | "pharmacy" | "physics" | "ecology" | "medicine";
+const FIELD_PATTERNS: Array<[Field, RegExp]> = [
+  [
+    "social",
+    /psychol|sociol|social|societ|educat|econom|adolescen|cognition|behavio|policy|school|inequal|class mobility|gender|sexual/,
+  ],
+  [
+    "chemistry",
+    /mater|nano(?!medic)|chem|polymer|crystal|catal|energy letters|microscopy|analytica|interface|omega|rsc/,
+  ],
+  ["pharmacy", /pharm|drug|deliver|nanomedic|lipid nanopart|vesicle|formulation|biomaterial/],
+  ["physics", /phys(?!iol)|radiation|isotope|neutron|optic|engineering|comput|inform|digit|internet|data/],
+  ["ecology", /plant|evol|zoo|ecol|ambio|arthropod|poult|vet|microbiol|astrobio/],
+];
+/**
+ * A paper's field guessed from its journal name and title. Rough on purpose: it only steers which papers a
+ * corpus draws, so that no field is left thin; it is never a label.
+ */
+export function roughField(journal: string | null, title: string, category: string | null): Field {
+  if (category != null && SOCIAL_CATEGORIES.has(category)) return "social";
+  const text = `${journal ?? ""} | ${title}`.toLowerCase();
+  for (const [field, pattern] of FIELD_PATTERNS) if (pattern.test(text)) return field;
+  return "medicine";
+}

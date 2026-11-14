@@ -43,6 +43,8 @@ const passageSchema = z.object({
   pid: z.string(),
   /** Present in a corpus of whole papers: consecutive passages of one paper are sent together. */
   paper: z.string().optional(),
+  /** The passage's place in its paper; passages are only sent together when nothing was left out between them. */
+  seq: z.number().optional(),
   title: z.string(),
   headingPath: z.array(z.string()),
   before: z.string().nullable(),
@@ -124,7 +126,11 @@ const flush = (): void => {
 };
 passages.forEach((passage, index) => {
   const previous = passages[index - 1];
-  if (passage.paper == null || previous?.paper !== passage.paper) flush();
+  const adjacent =
+    passage.paper != null &&
+    previous?.paper === passage.paper &&
+    (passage.seq == null || previous.seq == null || passage.seq === previous.seq + 1);
+  if (!adjacent) flush();
   for (let start = 0; start < passage.sentences.length; start += CHUNK) {
     const end = Math.min(passage.sentences.length, start + CHUNK);
     const held = open.reduce((n, seg) => n + seg.end - seg.start, 0);
