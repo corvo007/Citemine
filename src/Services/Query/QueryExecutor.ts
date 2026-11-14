@@ -611,7 +611,8 @@ export async function executeQuery(
       const docMeta = loadDocMetadata(shown);
       const readByAnswer = listOnly === true ? null : new Set(answerEvidence.map((c) => c.objectId));
       // The answer's abstracts come first, so the ids it cites (meta-1, …) are the listing's.
-      persistAndStreamEvidence(queryId, shown, docMeta, [...metadataFallbacks, ...listedTail], readByAnswer, write);
+      const listedAbstracts = [...metadataFallbacks, ...listedTail];
+      persistAndStreamEvidence(queryId, shown, docMeta, listedAbstracts, readByAnswer, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
       evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
       evidenceSpan.setAttr("tailCount", listedTail.length);
@@ -680,12 +681,14 @@ export async function executeQuery(
         });
       }
 
-      // The judge notes every listed passage, each batch reaching the evidence column as it lands; the
-      // answer starts now and reads the first passages (docs/reports/2026-11-09-answer-without-judge-gate.md).
-      // Its failure is held until the answer is done, so it never surfaces as an unhandled rejection.
+      // The judge notes every listed item, abstracts included (11-15, user), each batch reaching the
+      // evidence column as it lands; the answer starts now and reads the first passages
+      // (docs/reports/2026-11-09-answer-without-judge-gate.md). Its failure is held until the answer is
+      // done, so it never surfaces as an unhandled rejection.
       progress.step = "explaining";
       let judged = false;
-      const judging = rationale.explain(ctx, shown.length).then(
+      const listedCount = shown.length + listedAbstracts.length;
+      const judging = rationale.explain(ctx, listedCount).then(
         () => null,
         (err: unknown) => err,
       );
@@ -706,13 +709,23 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getWorkCountForLibraries(scopeIds),
         };
-        ctx.tracer.event("evidence_selection", { attrs: { listed: shown.length, selected: answerEvidence.length } });
+        // With the passages chosen above the answer reads the acquisition list's abstracts; when they come to
+        // fewer than answerPassages, the tail's abstracts take the rest in rank order (11-15, user: a topic
+        // the library lacks gave 16 items).
+        const answerTailRoom = Math.max(
+          0,
+          settings.retrieval.answerPassages - answerEvidence.length - metadataFallbacks.length,
+        );
+        const answerAbstracts = listedAbstracts.slice(0, metadataFallbacks.length + answerTailRoom);
+        ctx.tracer.event("evidence_selection", {
+          attrs: { listed: shown.length, selected: answerEvidence.length, abstracts: answerAbstracts.length },
+        });
         const { prompt: userPrompt, idMap } = buildUserPrompt(
           answerEvidence,
           // The answer reads the question as asked: its @labels name the cited papers listed with it.
           { ...plan, originalQuestion: question },
           docMeta,
-          metadataFallbacks,
+          answerAbstracts,
           searchContext,
           loadExtractionIssues(answerEvidence),
           citedPapers,
@@ -805,8 +818,8 @@ export async function executeQuery(
         if (!judged) {
           ctx.progress.stage("explaining", "progress", {
             code: "explaining",
-            message: `Explaining why ${shown.length} passages are relevant`,
-            metrics: { count: shown.length },
+            message: `Explaining why ${listedCount} passages are relevant`,
+            metrics: { count: listedCount },
           });
         }
       }
