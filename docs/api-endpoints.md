@@ -103,5 +103,6 @@ GET  /api/libraries/:id/deletion   删库之前的影响：{papers, onlyHere（�
   - `start` / `end` 是相对段落正文（即证据事件的 `sourceText`）的 UTF-16 偏移；`textLength` 是这段正文的长度，前端显示的文本长度对不上时不要套用偏移。
   - `label` 是九类之一（`Types/Discourse.ts` 的 `DISCOURSE_FUNCTIONS`）；`confident` 表示这句的预测达到了该类的阈值；`highlightByDefault` 是模型清单里精确率过线、默认高亮的类。
   - 没有安装模型、段落没打过标或找不到段落时，`spans` 为空、状态码仍是 200。
+- `POST /api/queries/search/library` 的可选参数 `sentenceFunctions`（`LIMITATION` / `FUTURE` / `GAP` 的数组）：只返回分类器在其中标出了这些功能之一的段落；每条结果另带 `sentenceFunctions`（该段里标出的可筛功能）。没有安装模型时带这个参数返回 400。
 - 证据事件（`evidence`）与历史回放带 `discourseMask`：段落里达到阈值的句子功能，每类一位（第 i 位对应 `DISCOURSE_FUNCTIONS[i]`）。实时从段落读取，不随查询保存。
 
