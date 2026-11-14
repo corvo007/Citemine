@@ -103,7 +103,7 @@ GET  /api/libraries/:id/deletion   删库之前的影响：{papers, onlyHere（�
   - `start` / `end` 是相对段落正文（即证据事件的 `sourceText`）的 UTF-16 偏移；`textLength` 是这段正文的长度，前端显示的文本长度对不上时不要套用偏移。
   - `label` 是九类之一（`Types/Discourse.ts` 的 `DISCOURSE_FUNCTIONS`）；`confident` 表示这句的预测达到了该类的阈值；`highlightByDefault` 是模型清单里精确率过线、默认高亮的类。
   - 没有安装模型、段落没打过标或找不到段落时，`spans` 为空、状态码仍是 200。
-- `POST /api/queries/search/library` 的可选参数 `sentenceFunctions`（`LIMITATION` / `FUTURE` 的数组；`GAP` 在 2026-11-14 的模型上精确率未过线，不接受）：只返回分类器在其中标出了这些功能之一的段落；每条结果另带 `sentenceFunctions`（该段里标出的可筛功能）。没有安装模型时带这个参数返回 400。
+- `POST /api/queries/search/library` 的可选参数 `sentenceFunctions`（`LIMITATION` / `FUTURE` / `GAP` 的数组，三类都在库内验收过线，见设计文档 §8.10）：只返回分类器在其中标出了这些功能之一的段落；每条结果另带 `sentenceFunctions`（该段里标出的可筛功能）。没有安装模型时带这个参数返回 400。
 - 证据事件（`evidence`）与历史回放带 `discourseMask`：段落里达到阈值的句子功能，每类一位（第 i 位对应 `DISCOURSE_FUNCTIONS[i]`）。实时从段落读取，不随查询保存。
 - 证据事件与历史回放带可选的 `sectionKind`（`abstract` / `intro` / `methods` / `results` / `disc` / `back`）：段落所在的规范章节，只在它来自段落小标题的上一级标题时给出（如 Results 下的 Cell viability）。从提取时保存的标题路径实时读取，2026-11-14 前入库的论文与本地 PDF 提取没有。
 
