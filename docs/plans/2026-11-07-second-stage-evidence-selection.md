@@ -100,7 +100,7 @@ RRF → Reranker → capPerWork(2) → 前 topN（100）= 列表
 
 **标签。** 按（题号 + 段落正文规整后的哈希）存，所以同一段落在以后的重放里复用，每轮只给新出现的段落补标。本轮判官是 Gemini 4 Argon：gpt-6.1 的 key 已过期、Anthropic 余额不足、MiMo key 失效、StepFun 超额，SiliconFlow 的 DeepSeek 与管线判读同公司按第 2 条排除。单判官、无跨判官一致度、也无可校准的存量标签（第 6 条本轮做不了），这是本轮的已知缺陷。
 
-**东西放在哪。** 题集与判定条件 `docs/reports/assets/retrieval-regression/questions.json`，标签 `labels.json`，都在 Git 里；脚本 `scripts/retrieval-regression.ts`（`all` 一条命令跑完重放 → 建池 → 判官 → 打分，也可分 `replay` / `pool` / `score` 三步）。`n01–n16` 留出集没有任何痕迹留下，不重建；以后要留出集就另出新题。
+**东西放在哪。** 题集与判定条件 `docs/reports/assets/retrieval-regression/questions.json`，标签 `labels.json`，都在 Git 里；脚本 `scripts/retrieval-regression.ts`（`yarn test:retrieval` 一条命令跑完重放 → 建池 → 判官 → 打分，也可分 `replay` / `pool` / `judge` / `score` 四步）。`n01–n16` 留出集没有任何痕迹留下，不重建；以后要留出集就另出新题。
 
 ## 评测方法：LLM-as-a-judge（11-07 用户确认：实际上就在用，写明并规范）
 
