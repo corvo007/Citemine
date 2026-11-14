@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { FlaskConical } from "lucide-react";
 import { Markdown, type CitationContext } from "@/Components/Markdown";
+import { SourceCheckNote } from "@/Components/SourceCheckNote";
 import { Badge, Button } from "@/Components/Ui";
 import { copyExportDocument } from "@/Features/Export/Clipboard";
 import { CopyButton } from "@/Features/Export/CopyButton";
@@ -92,6 +93,7 @@ export function AnswerView({
           <Button size="xs" variant="ghost" icon={FlaskConical} onClick={() => onDeepResearch(question)}>
             {t("search.toDeepResearch")}
           </Button>
+          {!listOnly && <SourceCheckNote className="ml-auto pl-2" />}
         </div>
       )}
       <FollowUpThread

@@ -15,6 +15,7 @@ import { Clock, FileText, List } from "lucide-react";
 import { Markdown, type CitationContext } from "@/Components/Markdown";
 import { DatabaseEvidenceCards } from "@/Components/DatabaseEvidenceCards";
 import { ReferencePickContext, type ReferencePicking } from "@/Components/ReferenceEntry";
+import { SourceCheckNote } from "@/Components/SourceCheckNote";
 import { Button, cn } from "@/Components/Ui";
 import type { DrawerState } from "@/Layout";
 import { useCitationSteps } from "./CitationSteps";
@@ -292,6 +293,8 @@ export function ReportView({
               {t("dr.evidenceAudited", { count: evidenceChunks })}
             </div>
           )}
+          {/* At the top: the report ends in its reference list, where a note would go unseen. */}
+          {report.length > 0 && <SourceCheckNote className="mb-4" />}
           {report.length > 0 ? (
             <>
               <ReportSelectionContext.Provider value={reportPapers.length > 0 ? selection : null}>
