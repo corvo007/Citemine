@@ -28,7 +28,7 @@
 
 **10. 搬迁代码是修旧债的最佳时机** — 搬函数时逐个过一遍编码规则，不原样复制。（#7）
 
-**11. 用对的工具做对的事** — 排序、打分、匹配用 reranker / embedding，LLM 只做推理与生成；prompt 示例 ID 由代码常量生成；工具结果默认压缩。（#19 #21 #27）
+**11. 用对的工具做对的事** — 排序、打分、匹配用 reranker / embedding，LLM 只做推理与生成；prompt 示例 ID 由代码常量生成。（#19 #21）
 
 **12. 代码管不变量，prompt 管质量** — 二值违规（格式、资源上限、空数据、工具权限）由代码强制；需要语义判断的（文风、证据充分性、领域解读、矛盾综合）由 prompt 引导，代码可兜底。组件间用结构化通道传数据，不从文本输出正则反解析。（#35 #37 #38）
 
@@ -94,7 +94,7 @@
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
-- **本地轻量级科学语篇分类器集成与 Research Gaps 自动化挖掘** — `docs/plans/2026-11-12-discourse-classifier-integration.md`（深化并替代 11-11 草案）。11-12 完成 Phase 1~6 全闭环：105.2MB INT8 模型（~4ms/句，CPU NEON 专用 Worker 线程）、Hybrid 零冗余存储（`paper_discourse_spans` 字符偏移量与位掩码）、P0/P1 非阻塞异步入库队列与查询主动 Yield、贝叶斯意图修辞软先验校准器（`RoleScoreCalibrator` 防漂移）、前端证据卡左侧色条 + 规范大标题 + 主徽章与抽屉交互图例 + 句子级柔和色洗高亮、DR 讨论节真实未解空白与局限收割生成“争议焦点与未决科研盲区矩阵”。全流程单测与类型检查通过。
+- **本地轻量级科学语篇分类器集成与 Research Gaps 自动化挖掘** — `docs/plans/2026-11-12-discourse-classifier-integration.md`（替代 11-11 草案）。Phase 1–6 代码已合入：语篇分类 Worker 线程、`paper_discourse_spans` 存储、异步打标队列、`RoleScoreCalibrator` 重排先验、证据卡与来源抽屉的语篇标注、DR 未决问题矩阵。剩余：Phase 4 验收（42 题重放，通用题 NDCG 不回退，见计划 §8），未跑；`Services/Discourse/DiscourseWorker.ts` 直接引用 `onnxruntime-node`，与依赖方向不符。
 
 ### 持续
 
@@ -103,7 +103,7 @@
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
 | DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准；11-06 W-15~W-17 表格生命周期/退役脑图/候选ID拦截已完成）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最新 11-06 BNCT 运行已复查 |
-| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-11-10-table-split-rows-source.md`（表格拆行来源；遗留：`repaired-model` 重叠过半就合并会把真实的两行并起来、仍有 12 行空行）、`docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（11-11 完成 PubTables-v2 结构微调与 `TableStructure.ts` 表头 NMS 去重，300 篇 PMC 全集 F1 中位数达 0.964，表头归属率提升至 98.0%，高分表格突破 61.4%，默认模型已切换为微调版，基线模型保留本地并忽略）；字形修复与乱码模型见 `docs/reports/2026-11-10-glyph-classifier-comparison.md`（11-12 原生 C++ 集成 `glyph_cnn.onnx` + 0/o 规则，JATS 300 篇 U+FFFD 消除率 98.83%、零回退，全乱码论文 4.1 万字符 100% 恢复）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
+| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-11-10-table-split-rows-source.md`（表格拆行来源；遗留：`repaired-model` 重叠过半就合并会把真实的两行并起来、仍有 12 行空行）、`docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（默认表格结构模型是 PubTables-v2 微调版，`TableStructure.ts` 对表头做 NMS 去重；基线模型只留本地、已 ignore）；字形修复与乱码模型见 `docs/reports/2026-11-10-glyph-classifier-comparison.md`（`glyph_cnn.onnx` 与 0/o 规则已接入原生管线）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
 | 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-09 起回答不看判读、读重排前 30 段，判读整个列表只作标注，见 `docs/reports/2026-11-09-answer-without-judge-gate.md`）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户，判官材料截断致绝对分不采信，人工锚点 40 段待标）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、模拟用户 40 段人工锚点、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词、Planner 改写随机性（同题两次候选池只重合约 65%）、回答对比表串条件（u01）、GPT / agy 额度恢复后用全文材料重判、@ 被引论文的多部分问题判读仍随方面写法波动（同题 direct 10–19 段，见计划 11-08 条）、回答靠摘要补论文结果（11-09 抽查与追查：普通题 0–9%，集中在 @ 题，用户认为可接受；原因不是召回，是每篇两段被分数略高的引言 / 讨论占满、论文的 Abstract 节重排分低于列表末位；42 题上未见重排系统性偏向引言 / 讨论，不考虑微调；回答层面评测的材料含摘要，看不出选段好坏，见计划 11-09 两条）、两个独立子问题拼成一句时重排倒挂（只回答一部分的段落被压低，离线试按子问题轮流取有效；用户 11-10 决定只在 MCP / DR 工具说明里写「一次问一个问题」，快搜检索与重排不动，见 `docs/reports/2026-11-10-compound-question-rerank.md`） |
 
 ### 搁置
@@ -147,7 +147,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 ### 检索管线
 
 ```
-问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/EvidenceClassifier.ts` 判定，11-10 起取代正则；只保留过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 30 段（`retrieval.answerPassages`）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
+问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/EvidenceClassifier.ts` 判定；另有过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 30 段（`retrieval.answerPassages`）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
 ```
 
 论文摘要的去向（11-07 起）：判读给列表每一段附所在论文的摘要（`Study background`，段落本身是摘要时不附；摘句出自摘要就去掉摘要重判，标签沿用第一次）；回答给每篇论文第一段附摘要，后面的段指回第一段；段落重排不看摘要，在线候选排序看题名 + 摘要。附摘要对回答质量的作用未单独评测（`docs/plans/2026-11-07-second-stage-evidence-selection.md` 11-08 对照与回滚条）；11-09 抽查：回答里带数字的引用约一成数字只在摘要里、被引段落里没有，溯源断链；改为来源抽屉在引用段落前显示可折叠的论文摘要（`docs/reports/2026-11-09-answer-abstract-provenance-spotcheck.md`）。
@@ -162,11 +162,11 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 @citemine/docext (npm) ← Lib/ ← Providers/ ← Services/ ← Routes/
 ```
 
-严禁反向。Native addon 只经 `Providers/OCR/LocalExtractor.ts` 引用。所有 provider 经 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）；禁止动态 import（例外：`Lib/Logger.ts` 懒加载 pino-roll、`HtmlContentExtractor.ts` 懒加载 defuddle）。
+严禁反向。Native addon 只经 `Lib/Docext.ts` 加载（由 `Providers/OCR/LocalExtractor.ts` 触发），只在 `Providers/OCR/` 内使用。所有 provider 经 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）；provider 分发不用动态 import。动态 import 只用于启动入口分流（`Entry.ts`、`CLI.ts`、`Lib/ServerStartup.ts`）、SEA 下加载 ESM 原生包（`Lib/Docext.ts`）和不在核心路径上的懒加载（pino-roll、defuddle、`Lib/DaemonClient.ts`）。
 
 ### 编排层职责边界
 
-- 编排层（QueryExecutor、OnlineSearch 等）不直接 `db.*`，经 `Services/*/Repository.ts`
+- 编排层（QueryExecutor、OnlineSearch 等）不直接 `db.*`，经 `Services/*/*Repository.ts`
 - SSE / 计时 / abort 经 `Lib/Pipeline/PipelineContext.ts` 集中管理
 - download + OCR + embed 管线只在 `IngestionPipeline.ts`，不在别处重建
 
@@ -181,8 +181,8 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 用户预设 | `${DATA_DIR}/presets/<name>.json` | 完整快照（含 credentials），不进 Git | `preset apply` / `preset save` |
 | Bundle 资源 | `resources/model_capabilities.json` | OpenRouter 模型能力快照（只读） | ModelCapabilities fallback |
 
-- 模型角色 8 个，各选各的、不互相兜底：查询规划、回答、证据判读（`judge`，可选：不配置时证据不附说明，回答不受影响）、上下文压缩（`summarizer`，可选：DR 与追问不压缩）、DR 四个（11-08 证据判读从「总结」拆出）
-- 所有组件经 `getSettings()` 读运行参数；运行时代码禁止直接读 JSON 文件（例外：`ModelCapabilities.ts` 的 cache → bundle、用户主动的 `preset apply --file`）
+- 模型角色 8 个，各选各的、不互相兜底：查询规划、回答、证据判读（`judge`，可选：不配置时证据不附说明，回答不受影响）、上下文压缩（`summarizer`，可选：DR 与追问不压缩）、DR 四个（coordinator / researcher / evaluator / writer）
+- 所有组件经 `getSettings()` 读运行参数；运行时代码不直接读 JSON 配置文件（例外：`ModelCapabilities.ts` 的 cache → bundle、用户主动的 `preset apply --file`）。随包发布的模型与数据资源（分类器权重、tokenizer、DOI 前缀表等）不是运行参数，可以直接读
 - 模型能力：`${DATA_DIR}/model_capabilities.json` cache → bundle，都不可读时为空并 warn；启动时检查新鲜度、运行时每 24 小时后台刷新，失败保留旧表，生成阶段只读本地
 - **思考默认不配置**（11-03 用户修正，取代 10-25 按角色默认）：条目未设 `thinking` 或选「不配置」时，所有角色都不补思考参数，使用服务端默认；显式「开启 / 关闭」才发送对应参数。回答阶段空流仍抛 `ProviderError`（附 finish_reason）；见 `docs/plans/2026-11-03-model-test-and-discovery.md`。
 - **生成参数可不配置**（11-03 用户决定）：`maxTokens` / `temperature` 留空时不补固定默认值；OpenAI / Gemini 省略参数，Anthropic 必填的 max_tokens 从本地模型表读取输出上限（支持 baseModel），生成时不查询官方 / 中转的 Models API；缺失上限保持未知、提示配置。官方 OpenAI GPT-5+ / o 系列走 Responses（`max_output_tokens`、原生 reasoning），工具历史保留加密 reasoning items；见 `docs/plans/2026-11-03-openai-native-api-and-optional-generation.md`。
@@ -305,7 +305,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ### 逆向工程（#62–#68）
 
-- **开始任何逆向 / 调试前，先读** `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md` §5.3 和 `docs/research/2026-05-17-browser-extension-elsevier-handoff.md` §10（#67）
+- **逆向外部站点 / 接口（WAF、反爬、登录与下载链路），或排查这类链路的故障前，先读** `docs/research/2026-04-27-s2-internal-api-reverse-engineering.md` §5.3 和 `docs/research/2026-05-17-browser-extension-elsevier-handoff.md` §10（#67）
 - 有参考实现就先逐行复现跑通，再理解、再改进；有源码就读源码，不猜行为（#62 #63）
 - 复刻前先画出参考实现的完整链路（#65）；错误码含义靠对照实验确认（#64）
 - 与已知成功的实现做单变量对比，找最小差异集；相关不是因果（#68）；用户看到的真实行为优先于推理（#66）
