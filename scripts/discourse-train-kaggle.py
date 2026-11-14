@@ -34,17 +34,20 @@ KEY_LABELS = ["GAP", "LIMITATION", "FUTURE", "OBJECTIVE"]
 SOCIAL = {"Psychology", "Sociology", "Education", "Economics", "Political Science", "econ.GN"}
 BIOMED = "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext"
 ARMS = {
-    # name: encoder, input ("context" | "single"), loss ("ce" | "focal"), labels ("agree" | "a" | "b" | "soft"), size (0 = all)
-    "biomed-context": dict(encoder=BIOMED, input="context", loss="ce", labels="agree", size=0),
-    "biomed-single": dict(encoder=BIOMED, input="single", loss="ce", labels="agree", size=0),
-    "scibert-context": dict(encoder="allenai/scibert_scivocab_uncased", input="context", loss="ce", labels="agree", size=0),
-    "minilm-context": dict(encoder="microsoft/MiniLM-L12-H384-uncased", input="context", loss="ce", labels="agree", size=0),
-    "biomed-context-focal": dict(encoder=BIOMED, input="context", loss="focal", labels="agree", size=0),
-    "biomed-context-teacher-a": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0),
-    "biomed-context-teacher-b": dict(encoder=BIOMED, input="context", loss="ce", labels="b", size=0),
-    "biomed-context-soft": dict(encoder=BIOMED, input="context", loss="ce", labels="soft", size=0),
-    "biomed-context-5k": dict(encoder=BIOMED, input="context", loss="ce", labels="agree", size=5000),
-    "biomed-context-20k": dict(encoder=BIOMED, input="context", loss="ce", labels="agree", size=20000),
+    # name: encoder, input ("context" | "single"), loss ("ce" | "focal"), labels (see targets_for), size (0 = all)
+    # Teacher A labelled the whole corpus; these arms train on its labels.
+    "biomed-context": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0),
+    "biomed-single": dict(encoder=BIOMED, input="single", loss="ce", labels="a", size=0),
+    "scibert-context": dict(encoder="allenai/scibert_scivocab_uncased", input="context", loss="ce", labels="a", size=0),
+    "minilm-context": dict(encoder="microsoft/MiniLM-L12-H384-uncased", input="context", loss="ce", labels="a", size=0),
+    "biomed-context-focal": dict(encoder=BIOMED, input="context", loss="focal", labels="a", size=0),
+    "biomed-context-5k": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=5000),
+    "biomed-context-20k": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=20000),
+    # Teacher B labelled part of the corpus. On the sentences both labelled: one teacher's labels, the labels the
+    # two agree on, and both labels as a soft target.
+    "biomed-both-one-teacher": dict(encoder=BIOMED, input="context", loss="ce", labels="a_both", size=0),
+    "biomed-both-agree": dict(encoder=BIOMED, input="context", loss="ce", labels="agree", size=0),
+    "biomed-both-soft": dict(encoder=BIOMED, input="context", loss="ce", labels="soft", size=0),
 }
 OUT = "/kaggle/working" if os.path.isdir("/kaggle") else "./discourse-train-out"
 SMOKE = os.environ.get("DISCOURSE_SMOKE") == "1"
@@ -67,27 +70,28 @@ def read_jsonl(path: str) -> list:
 
 
 def targets_for(rows: list, source: str, labels: list) -> tuple:
-    """The training rows and one probability vector per row, for the given label source."""
+    """
+    The training rows and one probability vector per row, for the given label source:
+    "a" teacher A's label wherever it gave one; "a_both" teacher A's label on the rows both teachers labelled;
+    "agree" the rows where the two teachers gave the same label; "soft" the rows both labelled, each label half.
+    """
     index = {name: i for i, name in enumerate(labels)}
     kept, vectors = [], []
     for row in rows:
         a, b = row.get("a"), row.get("b")
         vector = [0.0] * len(labels)
-        if source == "agree":
-            if a is None or a != b:
+        if source == "a":
+            if a is None:
                 continue
             vector[index[a]] = 1.0
-        elif source in ("a", "b"):
-            label = a if source == "a" else b
-            if label is None:
+        elif source in ("a_both", "agree", "soft"):
+            if a is None or b is None or (source == "agree" and a != b):
                 continue
-            vector[index[label]] = 1.0
-        elif source == "soft":
-            given = [x for x in (a, b) if x is not None]
-            if not given:
-                continue
-            for label in given:
-                vector[index[label]] += 1.0 / len(given)
+            if source == "soft":
+                vector[index[a]] += 0.5
+                vector[index[b]] += 0.5
+            else:
+                vector[index[a]] = 1.0
         else:
             raise ValueError(source)
         kept.append(row)
