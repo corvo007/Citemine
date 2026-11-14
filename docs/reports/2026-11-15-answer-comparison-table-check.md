@@ -78,6 +78,22 @@
 
 **推荐顺序**：先做 1，成本最低、对准最多的错。验证用这次的 24 道题：同一份证据、同一次规划，旧提示词与新提示词各生成两次（改 `scripts/experiment-answer-selection.ts` 的两组），新回答的表格行按本报告同一协议盲判（判官不知组别）。采用规则在运行前写定。1 不过线或剩下的错仍多，再做 3，先在本报告的 150 行上测 deepseek-flash 的回查精度，过线（例如复核成立 ≥ 70%）才接进界面。2 不单独做。
 
+## 对照实验：给表格加一条写法规则（11-15，运行前写定）
+
+用户 11-15 选了先跑做法 1 的对照。
+
+- **改动**（只在实验脚本里，生产代码不动）：系统提示词「Writing Rules」第 7 条后加第 8 条，正面写法（`scripts/experiment-table-rows.ts` 的 `TABLE_RULE`）。原文是："Tables: Keep each value with the study and the condition that produced it. A row or cell that covers several studies gives each study its own value and citation; each study keeps its own entry. Write the condition each value was measured under (model or population, subgroup, dose, time point, setting) as its source states it. A finding a source attributes to other work (its background or references) is that other work's finding, reported as such."
+- **题目**：本报告样本的 24 道题去掉带 @ 的一道（脚本不处理被引论文），共 23 道。
+- **生成**：每题规划一次，两组共用这一份规划和同一份证据，即保存的列表前 `retrieval.answerPassages`（30）段，与 11-09 起的线上一致。旧组用现在的系统提示词，新组加第 8 条，同一回答模型（本机配置），每组各生成 2 次，两组顺序交替。共 92 份回答。规划时问题类型若不需要表格，那题两组都可能没有表，照实计。
+- **判读**：沿用本报告「每行的判定」的定义和材料。按题分卷：每题 4 份回答的表格行放在一起，各份用随机字母标记，被引段落与摘要每题只给一次。判官（Claude 子代理）不知道组别。组别对照表单独存放，主会话复核完全部问题行之后才打开。
+- **采用规则**：同时满足才把第 8 条写进 `AnswerPrompt.ts`。
+  1. 新组有错行（MIXED + MISREAD + UNSUPPORTED + 引用挂错）占可判行的比例不超过旧组的 60%。
+  2. 新组 MIXED 行数少于旧组。
+  3. 守护项：新组有表的回答数不少于旧组减 4（共 46 份）；新组每份回答引用的不同段落数中位数不低于旧组的 85%；回答长度中位数在旧组的 ±25% 内。
+
+  有一条不满足就不改，记录结果。
+- **已知的弱点**：两组各约 250–300 行，基线错误率约 8%，统计上分不清小幅差异。上面的规则是按方向和幅度事先定的决定线，不是显著性检验。
+
 ## 局限
 
 - 模型核对模型，主会话复核也是模型，没有人工锚点（"评测方法"第 4 条），绝对数字只作参考。
