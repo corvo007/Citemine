@@ -96,3 +96,12 @@ GET  /api/libraries/:id/deletion   删库之前的影响：{papers, onlyHere（�
 - `POST /api/papers/read`：每个 chunk 带 `section`（从段落前缀拆出的章节名，没有时为 null）。
 - `GET /api/papers/:id` 带 `libraryIds`；`POST /api/papers/remove` 返回论文剩下的库。MCP `remove_paper` 据此在移除论文的最后一个库之前拒绝，除非传 `deleteIfLast=true`（无库论文在下次启动连同 PDF 删除）。
 - `search_online` 整个结果预算 40,000 字（Claude Code 超过 50,000 字落盘只给预览）：按排名放完整摘要，放不下的只列条目行；默认 12 条、最多 50 条；`get_paper_details` 接受候选 ID 查看被省略的摘要（11-01）。
+
+## 句子功能标签（11-14）
+
+- `GET /api/discourse/spans/:contextId`：一条证据段落里每句话的功能标签。返回 `{ textLength, highlightByDefault, spans: [{ start, end, label, confident }] }`。
+  - `start` / `end` 是相对段落正文（即证据事件的 `sourceText`）的 UTF-16 偏移；`textLength` 是这段正文的长度，前端显示的文本长度对不上时不要套用偏移。
+  - `label` 是九类之一（`Types/Discourse.ts` 的 `DISCOURSE_FUNCTIONS`）；`confident` 表示这句的预测达到了该类的阈值；`highlightByDefault` 是模型清单里精确率过线、默认高亮的类。
+  - 没有安装模型、段落没打过标或找不到段落时，`spans` 为空、状态码仍是 200。
+- 证据事件（`evidence`）与历史回放带 `discourseMask`：段落里达到阈值的句子功能，每类一位（第 i 位对应 `DISCOURSE_FUNCTIONS[i]`）。实时从段落读取，不随查询保存。
+

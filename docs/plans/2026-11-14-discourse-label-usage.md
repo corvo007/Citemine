@@ -1,7 +1,7 @@
 # 句子功能标签怎么用：设计文档
 
 > 日期：2026-11-14
-> 状态：设计完成；撤除项随本文提交，其余待实施
+> 状态：S0（撤除）与 S1（运行时）已完成，见 §8；S2–S5 待做
 > 调研类型：以验证型为主（检验 Gemini 11-12 的用法），加方向型（还有什么更该做）
 > 前置：`docs/plans/2026-11-14-discourse-classifier-retrain.md`（模型怎么训）、`docs/reports/2026-11-14-discourse-integration-audit.md`（现有接入代码的问题）
 > 取代：`docs/plans/2026-11-12-discourse-classifier-integration.md` 的 §3、§5、§6、§7（用法部分）；其 §2、§4 的存储与后台打标思路保留，按本文 §4 修订
@@ -226,7 +226,7 @@
 
 ### 4.3 后台打标
 
-- **取哪些文本**：只取正文段落（`object_type = 'text'` 的 `lexical_text` 视图），按 `page_num, rowid` 的阅读顺序；论文语言不是拉丁文字的标成 `skipped`。
+- **取哪些文本**：只取正文段落（`object_type = 'text'` 的 `lexical_text` 视图），按 `page_num, rowid` 的阅读顺序；训练语料只有英文，所以只给语言为英文或未标语言的论文打标，其余标成 `skipped`。
 - **输入**与 `scripts/discourse-export.ts` 逐项一致：对去掉前缀的正文切句；小节标题取视图前缀里的标题路径；前句、后句跨段取相邻段落的末句、首句。`headingPathOf` 从脚本搬进 `src/`，脚本改为引用，保证只有一份。
 - **分词器**：改用官方的 `@huggingface/tokenizers`（Tokenizers.js），不手写（训练会话 11-14 建议，用户在那边表示倾向成熟的分词器）。它直接读模型目录里的 `tokenizer.json`，换编码器只换文件。线上用它得到各段的 token，再按 §4.2 的截断长度自己拼 `[CLS] 本句 [SEP] 标题 [SEP] 前句 [SEP] 后句 [SEP]`。
   - 包的情况（11-14 查 npm）：0.2.0，Apache-2.0，纯 JS、零依赖，解包 361 KB，能随线程一起打包，不涉及原生模块。
@@ -280,9 +280,9 @@
 
 | 阶段 | 内容 | 规模 | 验证 |
 | --- | --- | --- | --- |
-| S0 撤除 | 删重排校准器及调用；删 DR 清单注入与强制矩阵表；删卡片徽章、左色条、大标题徽章，恢复小节标题显示 | 约 −700 行 | 类型检查、lint、构建；界面截图对照 |
-| S1 运行时 | 按 §4.2–§4.4 重写打标线程、分词器、调度、存储；接进构建；删旧模型与两个旧脚本 | 约 900 行 | E4；用冒烟模型端到端跑通；`yarn build` 产物里线程能启动 |
-| S2 换模型 | 训练侧交付模型目录后装入；把 `skipped` 复位为 `pending` 回填；恢复入库后的触发 | 小 | E5；回填日志无失败 |
+| S0 撤除（已完成） | 删重排校准器及调用；删 DR 清单注入与强制矩阵表；删卡片徽章、左色条、大标题徽章，恢复小节标题显示 | 约 −700 行 | 类型检查、lint、构建；界面截图对照 |
+| S1 运行时（已完成，见 §8.2） | 按 §4.2–§4.4 重写打标线程、分词器、调度、存储；接进构建；删旧模型与旧脚本 | 约 1,000 行 | E4；用替身模型端到端跑通；`yarn build` 产物里线程能启动 |
+| S2 换模型 | 训练侧交付模型目录后装入（Git LFS）；对线上库按 §8.3 改表；`scripts/discourse-requeue.ts --all` 把存量论文重新排队后重启守护进程回填。入库后的触发在 S1 已恢复 | 小 | E4 的 fixture；E5；回填日志无失败 |
 | S3 阅读界面 | 列表筛选、抽屉高亮与开关 | 约 350 行 | E6；明暗两种主题截图 |
 | S4 检索筛选 | `search_library` 的 `functions` 参数（DR 代理、追问、MCP） | 约 150 行 | MCP 黑盒测试；E3 |
 | S5 实验 | E1、E2；按结果决定回答提示词与章节显示 | 两份报告 | 各自的通过线 |
@@ -334,3 +334,69 @@ DR 讨论节的提示词指引排在 E3 之后，并随下一次完整 DR 运行
 - 11-11 起点：PDF 段落缺一级标题；空白挖掘入库后后台慢慢处理。
 - 11-12 界面设想与“置信度以下不显示”。
 - 11-14 本文 §2.1 的五个决定。
+
+---
+
+## 8. 实施记录
+
+### 8.1 S0 撤除（2026-11-14）
+
+- 重排校准器、DR 清单注入与强制矩阵表、证据卡徽章 / 左色条 / 大标题徽章已删；`SourceInspector.tsx`、`Pages/Search/Components.tsx` 恢复为 `8d1debae` 之前的文本。
+- 同一提交里夹带的 DR 写作规则也撤回了（用户 11-14 同意，依据见审计报告 §10），候选软约定记在 DR 追踪表 W-24。
+
+### 8.2 S1 运行时（2026-11-14）
+
+**做了什么**
+
+- 标签表与模型清单契约：`src/Types/Discourse.ts`。模型目录缺失或不合契约时打标停用并 warn 一次，其余功能不受影响。旧模型（110 MB）与 `backfill-discourse.ts`、`recompute-view-discourse-masks.ts`、`generate_kaggle_notebook.py` 已删。
+- 输入构造搬进 `src/Lib/Discourse/`（切句 `Sentences.ts`，标题路径、前后句与 token 排布 `ModelInput.ts`），训练脚本改为引用同一份。
+- 分词用 `@huggingface/tokenizers` 0.2.0；线程里先分词、按长度排序再分批推理。
+- 调度：`works.discourse_status` 就是队列，最新入库的先做；快搜运行期间持有占用，线程在两批（96 句）之间暂停；线程起不来或模型加载失败时论文保持排队，不标成失败；连续 3 篇失败就停，等下一篇入库或重启。
+- 入库后的触发恢复为 `requestDiscourseLabelling(workId)`（重新入库的论文也会重新排队）；启动时把上次没做完的重新排队。
+- 存储按 §4.4 改表；`contexts` 的快照列去掉，证据事件与历史回放实时读段落掩码；`Seed.ts` 的启动补列删除。
+- 构建：`dist/discourse-worker.js` 进 `build.mjs`，SEA 里作为 asset；`onnxruntime-node` 进外部依赖清单并随发布包复制，只带本机平台的二进制（`scripts/native-copy.mjs`）。
+- `scripts/discourse-requeue.ts`：把论文重新排队（`--all` / `--failed` / 指定 id）。
+
+**验证**（都在线上库的写时复制副本上，没有碰线上库；模型是只有接口相同的替身，标签本身没有意义）
+
+| 项 | 结果 |
+| --- | --- |
+| 句子行与训练导出一致 | 库内 81 篇、25,138 句，标题 / 前句 / 本句 / 后句逐行相同（对 `student-r1/dataset/train.jsonl`） |
+| token 排布与训练脚本一致 | 50,260 行的 `input_ids`、`token_type_ids` 逐行相同，含 6,365 行有截断、5,773 行无标题。对照的是我按 `83f54853` 的 `encode` 写的 Python 版；正式验收等训练侧的 fixture（E4） |
+| tsx 下端到端 | 4 篇：英文 HTML 253 句、英文 PDF 408 句打完，德文论文与无正文论文标成 `skipped`；偏移量全部落在去空白的句子上；掩码只出现在正文段落上 |
+| 快搜占用 | 占用期间 4 篇都保持 `pending`，释放后才开始 |
+| `yarn build` 的守护进程 | 启动后自动打完排队的 2 篇，`/api/discourse/spans/:contextId` 返回与库里掩码一致的句子 |
+| 发布目录（`package.mjs`） | `onnxruntime-node` 从 294 MB 减到 44 MB（只留本机平台，去掉重复的动态库）；用发布目录里的包与依赖跑守护进程，打标正常 |
+| 历史回放 | 一条有 49 段证据的旧查询：49 段的掩码都等于段落当前掩码，其中 8 段非零 |
+| 两份 ONNX Runtime 共存 | 同一进程里本地 PDF 提取（docext，CoreML）与 41 篇论文的打标同时进行，都完成 |
+| 类型检查、lint、prettier | 通过 |
+
+**过程中发现并处理的三件事**
+
+1. **ONNX Runtime 自带遥测。** 1.31 起的官方构建（docext 里那份与 `onnxruntime-node` 都是）会在 `~/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime/` 存设备 id 与事件队列，并上传到 `mobile.events.data.microsoft.com`；该目录自 10-22（docext 升到 1.31 那天）就在。两条线程启动前现在都设 `ORT_DISABLE_TELEMETRY=1`（`src/Lib/OnnxRuntime.ts`），实测设了之后这个目录不再被写入。
+2. **SEA 里线程代码以字符串执行，顶层声明会成为全局。** 打标线程的包里有 zod 的一个顶层函数叫 `process`，会盖掉全局 `process`，`onnxruntime-node` 就找不到本机平台的二进制。`build-sea.mjs` 里这个包现在包在函数里。用同样的构建选项模拟（CommonJS 包以字符串启动线程）验证：包之前报错，包之后能加载模型并打标。
+3. **`drizzle-kit push` 在重建表时中途失败**（重复建索引，`docs/plans/2026-10-31-schema-single-source.md` §5 记过的那个问题）。绕开的办法见 §8.3。
+
+**没有验证的**
+
+- SEA 可执行文件本身：本机的 Node 是 Homebrew 的共享库构建，做不出能独立运行的 SEA，只做了上面第 2 条的模拟。Windows / Linux 的发布目录没有测。
+- 真实模型：标签质量、速度（E5）、阈值都要等训练侧交付。替身模型太小，耗时数字没有意义。
+- 真正跑一次快搜时的暂停效果（只测了占用函数本身）。
+
+**顺带改的**
+
+- `src/Lib/EvidenceClassifier.ts` 两处 lint 错误（`f5ea1b6a` 留下的），行为不变。
+- `src/Lib/Paths.ts` 恢复为 `8d1debae` 之前的写法（那次改动是为旧线程加的，不需要）。
+
+### 8.3 合并后对线上库要做的事
+
+句子标签表现在是空的，所以先删掉它再 push，可以绕开 push 重建表的问题（已在库副本上走通，耗时几秒，`integrity_check` 与外键检查正常）：
+
+```bash
+cp data/app.db data/backups/app-before-discourse-schema.db
+sqlite3 data/app.db "DROP TABLE paper_discourse_spans;"
+yarn db:push --force
+```
+
+push 会执行：新建 `paper_discourse_spans` 与它的索引；删 `retrieval_views` 的 `dominant_role`、`macro_section` 两列及两个索引；删 `contexts` 的三列；另有一条 `idx_works_doi_nocase` 的删了重建（与本次无关，drizzle 每次都会做）。先停守护进程再做。
+

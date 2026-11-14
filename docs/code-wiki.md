@@ -47,7 +47,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | 开发 | `yarn dev` | `DevServer.ts` | watch 模式，不空闲退出 |
 | 桌面壳 | `desktop/` | `desktop/src/main.ts` | Electron 只开窗口：经 SEA 的 `serve --daemon --json` 复用 / 替换 / 拉起守护进程；页面加载失败或系统唤醒后重连；退出壳不停守护进程 |
 
-所以 CLI、MCP、前端都只和守护进程的 HTTP API 说话；业务逻辑只有一份，在 `Services/`。守护进程内有一条本地 PDF 提取 worker 线程（11-01）：原生插件只在这条线程里加载，主线程从不加载（`Providers/OCR/LocalExtractorThread.ts` 主线程侧、`LocalExtractorWorker.ts` 线程入口、`LocalExtractorProtocol.ts` 消息协议；构建产出 `dist/local-extractor-worker.js`，SEA 里作为 asset 嵌入），提取期间守护进程照常响应。线程在第一篇 PDF 前就加载模型（11-02）：在线 / 混合快搜、DR 开始时与 `ingestPapers` 下载时，`Services/Ingestion/OCR.ts` 的 `prewarmOcr()` 让将要解析的 OCR 提供方预热（本地提取的 `prewarm` 向线程发 `warm`）。守护进程托管 `dist/resources/frontend` 的前端静态文件（`Lib/Frontend.ts`）。
+所以 CLI、MCP、前端都只和守护进程的 HTTP API 说话；业务逻辑只有一份，在 `Services/`。守护进程内有一条本地 PDF 提取 worker 线程（11-01）：原生插件只在这条线程里加载，主线程从不加载（`Providers/OCR/LocalExtractorThread.ts` 主线程侧、`LocalExtractorWorker.ts` 线程入口、`LocalExtractorProtocol.ts` 消息协议；构建产出 `dist/local-extractor-worker.js`，SEA 里作为 asset 嵌入），提取期间守护进程照常响应。线程在第一篇 PDF 前就加载模型（11-02）：在线 / 混合快搜、DR 开始时与 `ingestPapers` 下载时，`Services/Ingestion/OCR.ts` 的 `prewarmOcr()` 让将要解析的 OCR 提供方预热（本地提取的 `prewarm` 向线程发 `warm`）。另有一条句子打标线程（11-14，`Services/Discourse/DiscourseThread.ts` 主线程侧、`DiscourseWorker.ts` 线程入口；构建产出 `dist/discourse-worker.js`，SEA 里同样作为 asset 嵌入），只在装了语篇模型且有论文待打标时启动。两条线程各带一份 ONNX Runtime，启动前由 `Lib/OnnxRuntime.ts` 关掉运行时自带的遥测。守护进程托管 `dist/resources/frontend` 的前端静态文件（`Lib/Frontend.ts`）。
 
 数据目录只由 `Lib/Paths.ts` 的 `resolveDataDir()` 决定：`CITEMINE_DATA_DIR` → 发行构建（`__CITEMINE_RELEASE__`：便携包 / Docker / SEA / 桌面版）用系统应用目录 → 开发（tsx 与仓库 `dist/`，含 MCP）用仓库 `data/`。版本号只来自根 `package.json`；SEA 另有可执行文件哈希作 build id，只在两个发行版之间替换旧守护进程（`Lib/Version.ts`）。空闲退出由 `Lib/IdleClock.ts` 判断，系统睡眠不算空闲。
 
@@ -77,6 +77,7 @@ dist/ dist-release/ dist-sea/ release*/  构建产物（不入库）：dist/ 是
 | `Ingestion/` | 19 | 4,431 | 获取 → 提取 → 入库 → 向量，见 §5.2；另有 `Reextraction` / `ReindexPipeline` 存量重处理 |
 | `Library/` | 5 | 1,703 | `Operations`（搜索候选、排序、入库、加入库）、`PaperRepository`、`References`、`Management` |
 | `Online/` | 5 | 1,346 | `OnlineSearch` 在线快搜编排、`SearchDispatch` 多源搜索、`PdfSourceDispatch`、`JournalQuality`（JCR / 分区） |
+| `Discourse/` | 6 | 708 | 句子功能标签的后台打标：`DiscourseTagger`（调度；`works.discourse_status` 就是队列，快搜期间暂停）、`DiscourseThread` / `DiscourseWorker` / `DiscourseProtocol`（打标线程：Tokenizers.js 分词 + onnxruntime-node 推理）、`DiscourseModel`（模型目录与 `manifest.json`）、`DiscourseRepository`。输入构造是纯函数，在 `Lib/Discourse/` |
 | `BrowserConnector/` | 3 | 409 | 与浏览器扩展的配对、任务队列、HTML 导入 |
 | `Zotero/` | 5 | 659 | 按用户动作分：`Connection`（连接状态、集合）、`Import`（选原版 PDF、复制、入库、写回 key，同步复用；停止时保留计数、删掉未入库的复制件）、`Sync`（游标按实例 + 集合）、`Export`（Debug Bridge 写入）；`index` 只导出这些入口。纯函数在 `Lib/ZoteroItems`（条目类型、元数据映射、选 PDF）、`Lib/ZoteroItemScript`（写入脚本）、`Lib/ZoteroPaths` |
 | 顶层文件 | 3 | 616 | `Settings`、`Preflight`、`ProviderInstances` |
@@ -240,6 +241,7 @@ Orchestrator.deepResearchExecute
 | 加 HTTP 端点 | `Routes/*.ts`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md` |
 | 前端新 SSE 事件 | `frontend/src/Lib/Sse/EventRegistry.ts` + 对应 store |
 | 前端文案 / 颜色 | `frontend/src/Lib/I18n/`（`Resources.ts` 总表，`Dr.ts` / `Settings.ts` / `DrTimeline.ts` / `DrNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
+| 句子功能标签（语篇分类器） | 标签表与模型清单契约 `Types/Discourse.ts`；输入构造 `Lib/Discourse/ModelInput.ts`（要与 `scripts/discourse-export.ts`、`discourse-train-kaggle.py` 逐项一致）、切句 `Lib/Discourse/Sentences.ts`；打标 `Services/Discourse/`；接口 `Routes/Discourse.ts`；重新排队 `scripts/discourse-requeue.ts`。设计见 `docs/plans/2026-11-14-discourse-label-usage.md` |
 | 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
 | 数据目录 / 版本 / 空闲退出 | `Lib/Paths.ts`、`Lib/Version.ts`、`Lib/IdleClock.ts`；构建标记在 `src/Build.d.ts` |
 | 输入框 @ 引用论文 | 前端 `frontend/src/Features/Mentions/`（面板、引用条、`usePaperMentions`）；后端 `Lib/PaperMentions.ts`（提示词清单与问题改写）、`Services/Library/PaperMentions.ts`（查论文）、面板排序 `Lib/PaperMatch.ts`，见 `docs/plans/2026-11-08-list-only-follow-ups-and-paper-mentions.md` |
