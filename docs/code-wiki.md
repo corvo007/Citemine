@@ -241,7 +241,7 @@ Orchestrator.deepResearchExecute
 | 加 HTTP 端点 | `Routes/*.ts`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md` |
 | 前端新 SSE 事件 | `frontend/src/Lib/Sse/EventRegistry.ts` + 对应 store |
 | 前端文案 / 颜色 | `frontend/src/Lib/I18n/`（`Resources.ts` 总表，`Dr.ts` / `Settings.ts` / `DrTimeline.ts` / `DrNotes.ts` 分表，中英两套键须一致）/ `frontend/src/index.css` |
-| 句子功能标签（语篇分类器） | 标签表与模型清单契约 `Types/Discourse.ts`；输入构造 `Lib/Discourse/ModelInput.ts`（要与 `scripts/discourse-export.ts`、`discourse-train-kaggle.py` 逐项一致）、切句 `Lib/Discourse/Sentences.ts`；打标 `Services/Discourse/`；接口 `Routes/Discourse.ts`；重新排队 `scripts/discourse-requeue.ts`。设计见 `docs/plans/2026-11-14-discourse-label-usage.md` |
+| 句子功能标签（语篇分类器） | 标签表与模型清单契约 `Types/Discourse.ts`；输入构造 `Lib/Discourse/ModelInput.ts`（要与 `scripts/discourse-export.ts`、`discourse-train-kaggle.py` 逐项一致）、切句 `Lib/Discourse/Sentences.ts`；打标 `Services/Discourse/`；接口 `Routes/Discourse.ts`；重新排队 `scripts/discourse-requeue.ts`；前端的列表筛选与抽屉高亮 `frontend/src/Features/Discourse/`、`frontend/src/Lib/MarkdownHighlights.ts`。设计见 `docs/plans/2026-11-14-discourse-label-usage.md` |
 | 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`、`Lib/Pipeline/PaperFunnel.ts` |
 | 数据目录 / 版本 / 空闲退出 | `Lib/Paths.ts`、`Lib/Version.ts`、`Lib/IdleClock.ts`；构建标记在 `src/Build.d.ts` |
 | 输入框 @ 引用论文 | 前端 `frontend/src/Features/Mentions/`（面板、引用条、`usePaperMentions`）；后端 `Lib/PaperMentions.ts`（提示词清单与问题改写）、`Services/Library/PaperMentions.ts`（查论文）、面板排序 `Lib/PaperMatch.ts`，见 `docs/plans/2026-11-08-list-only-follow-ups-and-paper-mentions.md` |
