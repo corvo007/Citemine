@@ -1,0 +1,122 @@
+{
+ "R017": {
+  "review": "not",
+  "note": ""
+ },
+ "R037": {
+  "review": "not",
+  "note": ""
+ },
+ "R042": {
+  "review": "not",
+  "note": ""
+ },
+ "R043": {
+  "review": "not",
+  "note": ""
+ },
+ "R049": {
+  "review": "not",
+  "note": ""
+ },
+ "R059": {
+  "review": "not",
+  "note": ""
+ },
+ "R060": {
+  "review": "not",
+  "note": ""
+ },
+ "R076": {
+  "review": "real",
+  "note": "26 个月 PFS 75% 写成 2 年"
+ },
+ "R142": {
+  "review": "real",
+  "note": "只相对 ChatGPT-4 的结论写成相对两个对照"
+ },
+ "R149": {
+  "review": "not",
+  "note": ""
+ },
+ "T045": {
+  "review": "not",
+  "note": ""
+ },
+ "T049": {
+  "review": "not",
+  "note": ""
+ },
+ "T076": {
+  "review": "real",
+  "note": "脑/血浓度比写成脑内绝对浓度"
+ },
+ "T119": {
+  "review": "real",
+  "note": "单一时间点的 2.5 当成模型的值"
+ },
+ "T139": {
+  "review": "not",
+  "note": ""
+ },
+ "T197": {
+  "review": "real",
+  "note": "体内 3:1 标成细胞水平（同 T170）"
+ },
+ "T202": {
+  "review": "not",
+  "note": ""
+ },
+ "T232": {
+  "review": "not",
+  "note": ""
+ },
+ "T236": {
+  "review": "not",
+  "note": ""
+ },
+ "T257": {
+  "review": "not",
+  "note": ""
+ },
+ "T272": {
+  "review": "not",
+  "note": ""
+ },
+ "T273": {
+  "review": "not",
+  "note": ""
+ },
+ "T295": {
+  "review": "not",
+  "note": ""
+ },
+ "T301": {
+  "review": "not",
+  "note": ""
+ },
+ "T311": {
+  "review": "not",
+  "note": ""
+ },
+ "T314": {
+  "review": "not",
+  "note": ""
+ },
+ "T353": {
+  "review": "not",
+  "note": ""
+ },
+ "T418": {
+  "review": "not",
+  "note": ""
+ },
+ "T564": {
+  "review": "not",
+  "note": ""
+ },
+ "T581": {
+  "review": "not",
+  "note": ""
+ }
+}

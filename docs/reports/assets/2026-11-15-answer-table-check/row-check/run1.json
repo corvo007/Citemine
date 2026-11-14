@@ -1,0 +1,5978 @@
+[
+ {
+  "gid": "B:q-1792593871099-bc9dnh",
+  "seconds": 2.108,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R001",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURMOUNT-5 is described as a phase 3b, open-label, controlled trial with 751 participants in the cited passages."
+   },
+   {
+    "id": "R002",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The population of adults with obesity but without type 2 diabetes matches the cited abstract."
+   },
+   {
+    "id": "R003",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 72-week duration is stated in the cited passages for both arms."
+   },
+   {
+    "id": "R004",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The weight-change values and CIs match the cited results for tirzepatide and semaglutide at week 72."
+   },
+   {
+    "id": "R005",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The direction of the categorical weight-loss comparison and the ~32% reaching ≥25% with tirzepatide are supported by the cited passages."
+   },
+   {
+    "id": "R006",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The waist-circumference changes and CIs match the cited results."
+   },
+   {
+    "id": "R007",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Gastrointestinal adverse events being most common, mild-to-moderate, and during dose escalation is stated for both groups."
+   },
+   {
+    "id": "R008",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Eli Lilly is named as the funder in the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1792721859366-fnuy7r",
+  "seconds": 2.689,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R009",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Nausea rates 17.3%–21.9% (0.5/1.0 mg, SUSTAIN-6), 36.2% (2.4 mg MASH), 44.4% (2.4 mg SURMOUNT-5), 46.6% (oral 25 mg), and 57% (AUD) all match the cited passages."
+   },
+   {
+    "id": "R010",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Diarrhea 17.9%–18.4% (0.5/1.0 mg), 23.4% (2.4 mg SURMOUNT-5), and 26.9% (2.4 mg MASH) all match the cited tables."
+   },
+   {
+    "id": "R011",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Constipation 22.2% (2.4 mg MASH) and 28.5% (2.4 mg SURMOUNT-5) match the cited tables."
+   },
+   {
+    "id": "R012",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Vomiting 10.5%–14.8% (0.5/1.0 mg), 18.6% (MASH), 21.3% (2.4 mg SURMOUNT-5), and 30.9% (oral 25 mg) all match the cited sources."
+   },
+   {
+    "id": "R013",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Dyspepsia 7.4% (2.4 mg SURMOUNT-5) and 18.1% (oral 25 mg) match the cited sources."
+   },
+   {
+    "id": "R014",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "GERD 7.8% (oral 25 mg), 10.6% (2.4 mg SURMOUNT-5), and reflux 28% (AUD) all match the cited passages."
+   },
+   {
+    "id": "R015",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Abdominal pain 6.9%, abdominal distention 6.4%, and eructation 7.7% all match the SURMOUNT-5 semaglutide column."
+   },
+   {
+    "id": "R016",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Decreased appetite 14.0% (MASH) and 5.1% (2.4 mg SURMOUNT-5), plus loss of appetite 35% and food aversion 24% (AUD), all match the cited sources."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1792900574610-u2e9ed",
+  "seconds": 2.99,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R035",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH passive/BBB-disruption-dependent and BPA LAT1 active transport crossing intact BBB are both stated in the cited passages."
+   },
+   {
+    "id": "R036",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH low normal brain (barrier exists, minimal without BBB disruption) and BPA higher brain uptake (4.9 vs 0.6 µg/g) are supported by the cited sources."
+   },
+   {
+    "id": "R037",
+    "verdict": "mixed",
+    "cell": "BSH ≈3.7–10 vs BPA ≈2.5–4.8",
+    "source": "BPA achieved ... T/N and T/B ratios of 2.7 and 1.9 ... BSH achieved ... T/N and T/B ratios of 3.7 and 1.4",
+    "reason": "The cited passage reports BSH T/N 3.7 and BPA T/N 2.7, i.e. BSH higher than BPA, opposite to the row's direction, and the 2.5–4.8 range is BPA's, not BSH's."
+   },
+   {
+    "id": "R038",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH clinical T/N ~3 (2.9–3.0) and BPA peak T/N ~2.7 declining to 2.0–2.5 are both in the cited passages."
+   },
+   {
+    "id": "R039",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH T/B 1.4 and BPA T/B 1.9–3.8 match the cited values."
+   },
+   {
+    "id": "R040",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH rapid washout/elimination and BPA long-term tumor retention are stated in the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1792917218662-p7kawa",
+  "seconds": 3.396,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R041",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH passive/BBB-dependent entry and BPA LAT1 active transport across intact BBB are both stated in the cited passages."
+   },
+   {
+    "id": "R042",
+    "verdict": "mixed",
+    "cell": "BSH 头颈瘤 1.2 ± 0.4",
+    "source": "the 10B‐concentration ratio of tumour/blood was higher than expected (1.2 ± 0.4) and twice as high as reported for glioblastoma (0.6 ± 0.2)",
+    "reason": "The 1.2 ± 0.4 BSH tumor/blood ratio is from head-and-neck squamous cell carcinoma, not a head/neck tumor value placed alongside GBM as if comparable, and the row's BSH range 0.5–1.5 mixes GBM and SCCHN settings; the BPA values (1.4–4.7 GBM, 3.40 ± 0.83 melanoma, 3.8–4.4 model peak) are correctly attached."
+   },
+   {
+    "id": "R043",
+    "verdict": "mixed",
+    "cell": "BSH 约 3–3.8",
+    "source": "The corresponding tumor:normal brain boron concentration ratios were 3.8 and 3.2, respectively.",
+    "reason": "The 3.8 figure is the tumor/normal-brain ratio for anaplastic astrocytomas (and 3.2 for GBM) in the US BSH study, while the 3.0 value comes from a different 1995 study; the row presents 3–3.8 as a single BSH range, and the BPA 2.0–2.7 values are correctly from the Finnish model."
+   },
+   {
+    "id": "R044",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH cannot enter intact-BBB regions and BPA reaches infiltrative glioma cells in normal brain parenchyma via LAT1, as cited."
+   },
+   {
+    "id": "R045",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH carries 12 boron atoms and BPA one boron atom per molecule, per the cited passages."
+   },
+   {
+    "id": "R046",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH as early mainstay with single-dose insufficiency and BPA trials showing superiority/drug of choice are both stated in the cited passages."
+   },
+   {
+    "id": "R047",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH poor selectivity/low T/B/heterogeneity and BPA short tumor retention plus normal brain and skin/mucosa uptake are all supported by the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1793244773469-dpdtaf",
+  "seconds": 3.318,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R048",
+    "verdict": "mixed",
+    "cell": "BSH 约 0.5–1.5（个别 2–7）",
+    "source": "the T/B concentration ratio typically ranges between 0.5 and 1.0",
+    "reason": "The cited review gives BSH T/B as 0.5–1.0, not 0.5–1.5, and the 2–7 upper values come from BPA/other contexts rather than BSH."
+   },
+   {
+    "id": "R049",
+    "verdict": "mixed",
+    "cell": "BSH 1.3–1.8（日本系列）",
+    "source": "the mean values of boron concentration in tumor and the T/B ratio in the IA group were 26.8 ± 19.5 ... and 1.77 ± 1.30 (range, 0.47–6.65)",
+    "reason": "The Japanese BSH series reports mean T/B 1.77 (IA) and 1.30 (IV), not a 1.3–1.8 range, and the 0.6/0.9 values are from the EORTC trial, not the Japanese series."
+   },
+   {
+    "id": "R050",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The head-and-neck trial directly reports tumour/blood 1.2±0.4 after BSH and 4.0±1.7 after BPA, matching the row."
+   },
+   {
+    "id": "R051",
+    "verdict": "mixed",
+    "cell": "BSH <1（0.7±0.1；小鼠 32/54.5）",
+    "source": "Tumor/blood | 0.7 ± 0.1 | 2.3 ± 0.5 | 1.3 ± 0.5",
+    "reason": "The 0.7±0.1 T/B is from the murine sarcoma laser-SNMS study, while 32/54.5 are tumor/blood concentrations in the mouse glioma model (ratio ~0.6), so the row conflates two different studies."
+   },
+   {
+    "id": "R052",
+    "verdict": "mixed",
+    "cell": "BPA 较低（脑/血可达约 3:1）",
+    "source": "BPA accumulates in tumor cells and also in the normal brain with an uptake ratio of about 3:1",
+    "reason": "The ~3:1 figure is BPA's brain-to-blood (normal brain uptake) ratio, not a tumor/normal-brain ratio, so it is attached to the wrong measurement."
+   },
+   {
+    "id": "R053",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH passive diffusion with low cellular uptake and BPA LAT1 active transport with higher uptake are both supported by the cited passages."
+   },
+   {
+    "id": "R054",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage states blood boron is dose-limiting for BSH and normal-brain boron for BPA, matching the row."
+   },
+   {
+    "id": "R055",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Low normal-brain BSH favoring glioblastoma and BPA's high T/B/tumor accumulation but lower T/N are both stated in the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1793244130323-e6nmqw",
+  "seconds": 3.416,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R056",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH passive diffusion/BBB and poor cell-membrane penetration, BPA LAT-1 active transport and strong intracellular accumulation are all stated in the cited passages."
+   },
+   {
+    "id": "R057",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 0.6±0.2 (EORTC), IA 1.77±1.30 and IV 1.30±0.65, and BPA 1.4–4.7 for glioblastoma with some values <1 (Sweden 1.07, 0.69) all match the cited sources."
+   },
+   {
+    "id": "R058",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Head-and-neck T/B of 1.2±0.4 for BSH and 4.0±1.7 for BPA are both in the cited EORTC 11001 material."
+   },
+   {
+    "id": "R059",
+    "verdict": "mixed",
+    "cell": "BPA 较低：肿瘤/脑约 2.5（小鼠）；T/N 约 2.5:1",
+    "source": "BPA accumulates in tumor cells and also in the normal brain with an uptake ratio of about 3:1",
+    "reason": "The cited passage gives BPA tumor/brain ~3:1, not 2.5, and the 2.5:1 figure is a general tumor-to-normal ratio for BPA, not a tumor/brain value."
+   },
+   {
+    "id": "R060",
+    "verdict": "mixed",
+    "cell": "BSH 更有利（显著高于 BPA，P<0.01）；头颈 > 2",
+    "source": "the 10B ratio tumor/muscle was more favorable for the drug BSH ... significantly higher after BSH compared with the injection of BPA ... (*P* < 0.01)",
+    "reason": "The significant BSH advantage (P<0.01) is for tumor/muscle, not T/M, and the '>2' head-and-neck ratios are tumor/muscle, fat and lymph nodes, not T/M."
+   },
+   {
+    "id": "R061",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH homogeneous and BPA heterogeneous intratumoral distribution are stated in the cited passages."
+   },
+   {
+    "id": "R062",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CBE50 values of 3.55 for BSH and 5.49 for BPA match the cited table."
+   },
+   {
+    "id": "R063",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Blood boron (vascular late injury) for BSH and normal-brain boron for BPA as dose-limiting factors match the cited passage."
+   },
+   {
+    "id": "R064",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH high T/N, low T/B, extracellular/passive diffusion with BBB dependence and BPA high cellular uptake, BBB crossing and infiltrative coverage are all supported."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1792897636547-zdfidx",
+  "seconds": 6.906,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R017",
+    "verdict": "mixed",
+    "cell": "T/B 1.9–3.5; tumor boron 17.8–25.8; glioma",
+    "source": "BPA achieved a tumor boron concentration of 17.8 μg/g at 1 h postinjection, with T/N and T/B ratios of 2.7 and 1.9",
+    "reason": "The cited passages give BPA T/B 1.9 and 3.5 (F98) and tumor boron 17.8 and 25.8, but the 3.5/25.8 values are from the F98 rat model, not a glioma clinical setting, and the range mixes separate studies."
+   },
+   {
+    "id": "R018",
+    "verdict": "ok",
+    "cell": "",
+    "source": "BSH achieved a tumor boron concentration of 20.3 μg/g at 1 h postinjection (Fig. 8E), with T/N and T/B ratios of 3.7 and 1.4",
+    "reason": "BSH T/B 1.4 and tumor boron 20.3 µg/g are stated in the cited passage."
+   },
+   {
+    "id": "R019",
+    "verdict": "ok",
+    "cell": "",
+    "source": "The average tumor to blood ratio at the time point of the tissue sampling (12 h after the BSH infusion) was 0.6 and 0.9 ... The average boron-concentration in tumor was 19.8",
+    "reason": "BSH clinical GBM T/B ~0.6–1.2 (0.6, 0.9, and 1.2±0.4) and tumor boron ~19.8 µg/g match the cited passages."
+   },
+   {
+    "id": "R020",
+    "verdict": "mixed",
+    "cell": "T/B 3.05–4.4; tumor boron 40–93",
+    "source": "The tumor-to-blood ratio reaches its peak of 3.8–4.4 ... In this case the T/B ratio was 3.05 and the boron concentration was 40 ppm in tumor",
+    "reason": "The 3.05/40 values are from a melanoma patient and the 3.8–4.4 from modeled glioma patients, while the 93 figure is not a BPA-F tumor value in the cited passages; the row labels all as clinical glioma."
+   },
+   {
+    "id": "R021",
+    "verdict": "ok",
+    "cell": "",
+    "source": "FPBA–BSH ... achieving a boron concentration of 75.4 μg-B/g-tumor tissue ... tumor-to-blood ratios of 52.0 and 7.2 ... In the melanoma model ... intratumor boron concentration of 114.4 ... tumor-to-blood ratios reached 135.1 and 8.6",
+    "reason": "FPBA–BSH T/B 7.2 (glioma) and 8.6 (melanoma) with tumor boron 75.4 and 114.4 match the cited passages."
+   },
+   {
+    "id": "R022",
+    "verdict": "ok",
+    "cell": "",
+    "source": "ACBC-BSH | 14.2 | 6.4 | 17.8±10.1 | F98 glioma model ... 42.4 | 13.7",
+    "reason": "ACBC-BSH T/B 6.4–13.7 and tumor boron 17.8 in F98 glioma match the cited table."
+   },
+   {
+    "id": "R023",
+    "verdict": "ok",
+    "cell": "",
+    "source": "BSH-3R-DOTA | 15.5 | 2.8 | | U87ΔEGFR glioma ... 8.2 | 1.9",
+    "reason": "BSH-3R-DOTA T/B 1.9–2.8 in U87ΔEGFR glioma matches the cited table."
+   },
+   {
+    "id": "R024",
+    "verdict": "ok",
+    "cell": "",
+    "source": "This resulted in 70–90 µg of B10 per g tumor after a single intravenous injection at the dose of 50 mg/kg with a tumor:blood ratio of 20:1",
+    "reason": "PEG-b-P(Glu-BSH) T/B ~20 and tumor boron 70–90 µg/g in C26 i.v. match the cited passage."
+   },
+   {
+    "id": "R025",
+    "verdict": "ok",
+    "cell": "",
+    "source": "tumor-to-blood (4 ± 0.3) ... Boronsome | 37 | 4 | 93.3 | 4T1 tumour-bearing BALB/c mice",
+    "reason": "Boronsome T/B 4±0.3 and tumor boron 93.3 in 4T1 match the cited passages."
+   },
+   {
+    "id": "R026",
+    "verdict": "ok",
+    "cell": "",
+    "source": "PEGylated liposome TAC | | 5.66 | 43.0 | CT26 colon cancer cell model",
+    "reason": "PEGylated liposome TAC T/B 5.66 and tumor boron 43.0 in CT26 match the cited table."
+   },
+   {
+    "id": "R027",
+    "verdict": "ok",
+    "cell": "",
+    "source": "with a tumor-to-blood (T/B) ratio of 2.5, surpassing BPA’s T/B ratio of 1.8",
+    "reason": "Boronate ester micelles T/B 2.5 vs BPA 1.8 in B16–F10 match the cited abstract."
+   },
+   {
+    "id": "R028",
+    "verdict": "ok",
+    "cell": "",
+    "source": "cRGD-MID-AC | 2.5 | 4 | 10.1 ± 1.6 ... | 0.2 ... 17.0 ± 1.8 ... | 0.4 ... 13.1 ± 1.9 ... | 0.7",
+    "reason": "cRGD-MID-AC T/B 0.2–0.7 and tumor boron 10.1–17.0 in F98 i.v. match the cited table."
+   },
+   {
+    "id": "R029",
+    "verdict": "ok",
+    "cell": "",
+    "source": "In F98 tumors, T/N and T/B ratios were 69 and 28, respectively, whereas in CRL1666 tumors these increased to 166 and 493 ... 47.8 ... 49.7",
+    "reason": "BBCIP T/B 28 (F98) and 493 (CRL1666) with tumor boron 47.8 and 49.7 by CED match the cited passages."
+   },
+   {
+    "id": "R030",
+    "verdict": "ok",
+    "cell": "",
+    "source": "79.7, 113.5, and 49.1 for the tumor/blood ratio ... 33.1 ... 64.6 ... 19.5",
+    "reason": "PBC T/B 49.1–113.5 and tumor boron 19.5–64.6 by CED in F98 match the cited passages."
+   },
+   {
+    "id": "R031",
+    "verdict": "ok",
+    "cell": "",
+    "source": "Porphyrins (H2TBP) | 175.25 | 61.9-78.3 | Giloma (F98)",
+    "reason": "H2TBP T/B 175.25 and tumor boron 61.9–78.3 in F98 glioma match the cited table."
+   },
+   {
+    "id": "R032",
+    "verdict": "ok",
+    "cell": "",
+    "source": "Cu(II) complexed porphyrins (CuTCPH) | >100 | 62.0-62.5 | EMT-6 ... Zn(II) complexed porphyrins (ZnTCPH) | >105 | 137.0-138.0 | EMT-6",
+    "reason": "CuTCPH >100 and ZnTCPH >105 with tumor boron 62–138 in EMT-6 match the cited table."
+   },
+   {
+    "id": "R033",
+    "verdict": "ok",
+    "cell": "",
+    "source": "Tetrakis-carborane carboxylate ester ... (BOPP) | 1855.4 | 518.0-617.5 | Brain tumor",
+    "reason": "BOPP T/B 1855.4 and tumor boron 518–617 in brain tumor match the cited table."
+   },
+   {
+    "id": "R034",
+    "verdict": "ok",
+    "cell": "",
+    "source": "Boronated starburst dendrimer (BSD)-EGF bioconjugates | >100 | 21.1-25.5 | Giloma (F98) ... Cetuximab-boronated polyamidoamine dendrime (BD-C225) | >100 | 77.0-91.2 | Giloma (F98)",
+    "reason": "Boronated dendrimer/antibody conjugates T/B >100 and tumor boron 21–91 in F98 glioma match the cited table."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1793682845051-6qz6z7",
+  "seconds": 1.421,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R071",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 0.6–0.9 from EORTC 11961 and 1.3–1.8 from the 1997 PK study, and BPA 1.5–2.4 in human GBM, all match the cited passages."
+   },
+   {
+    "id": "R072",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 1:1 BSH assumption and the 3.5 nominal BPA estimate used for dose estimation are both correctly attributed."
+   },
+   {
+    "id": "R073",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The orthotopic GL261 model at 1 h gives BSH T/B 1.4 and BPA T/B 1.9, matching the row."
+   },
+   {
+    "id": "R074",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Low normal-brain uptake of BSH with delivery depending on BBB breakdown, and BPA crossing the BBB to reach infiltrative glioma cells while also entering normal brain, are both supported."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1793967714557-m8n6wa",
+  "seconds": 2.241,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R065",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ORR 71% and 2-year OS 58%/100% for recurrent/locally advanced match the JHN002 passage, and borofalan/accelerator BNCT is consistent with the cited material."
+   },
+   {
+    "id": "R066",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "285 patients, 2020–2024 retrospective design, CR 47.0%, ORR 80.4%, 2-year LC 41.5%, OS 59.2%, grade ≥3 late AE 14.0%, and grade 5 2.1% all match the abstract."
+   },
+   {
+    "id": "R067",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "155 head and neck cases with ORR 72.3% and CR 46.0% match the post-marketing surveillance passage."
+   },
+   {
+    "id": "R068",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Glioblastoma Phase II with cyclotron neutrons and BPA, median OS 15.6 months versus historical controls, matches the passage."
+   },
+   {
+    "id": "R069",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Cutaneous melanoma and angiosarcoma with AB-BNCT, CR >80%, and favorable cosmetic/functional preservation match the passage."
+   },
+   {
+    "id": "R070",
+    "verdict": "mixed",
+    "cell": "已完成30天安全性观察期",
+    "source": "A manufacturer announcement reported that all participants had completed the 30-day post-treatment safety-observation period by June 2026",
+    "reason": "The 30-day safety observation completion belongs to the Dongguan People's Hospital RFQ Phase I study, not the Chinese multicenter Phase I row as stated."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1793774703624-pjr358",
+  "seconds": 1.148,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R081",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA uptake via LAT1 and competition by phenylalanine/other amino acids are in ctx-86e50601498a; intracellular delivery, heterogeneous distribution and LAT1 dependence are in ctx-fa485cd1f129."
+   },
+   {
+    "id": "R082",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH cannot cross intact BBB and enters via passive transport in BBB-disrupted tumor regions (ctx-86e50601498a); predominantly extracellular with limited intracellular uptake (ctx-fa485cd1f129)."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1793753319191-dn0uxr",
+  "seconds": 2.248,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R075",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "TN CLL ORR 85%/86% and CR 26%/4% for phase Ib/II and III match the cited table; PFS not reported in these sources."
+   },
+   {
+    "id": "R076",
+    "verdict": "mixed",
+    "cell": "2年PFS率: 75% (II期)",
+    "source": "At 26 months, the estimated progression-free survival rate was 75%",
+    "reason": "The 75% PFS figure is a 26-month estimate from the phase 1b-2 study, not a 2-year (24-month) rate."
+   },
+   {
+    "id": "R077",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "R/R CLL/SLL phase 1b/2, ORR 94% including PR-L, and estimated 45-month PFS 62% all match the acalabrutinib passage."
+   },
+   {
+    "id": "R078",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 1 study, ORR 96.2% overall (TN 100%, R/R 94.6%), and 12-month estimated PFS 100% match the zanubrutinib passage."
+   },
+   {
+    "id": "R079",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Prior covalent BTKi CLL, ORR 73.3% (82.2% with PR-L), and median PFS 19.6 months match the pirtobrutinib passage."
+   },
+   {
+    "id": "R080",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Heavily pretreated R/R CLL/SLL phase 1, ORR 86.4% (200 mg 93.8%), and 12-month PFS 79.2% match the BGB-16673 abstract."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1793968526691-j95inw",
+  "seconds": 1.727,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R090",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "AAV5 for LCA10 and AAV9 for HIV are in the trial table; high transduction and 4.7 kb capacity, immunogenicity, and DSB integration are all supported by the cited passages."
+   },
+   {
+    "id": "R091",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "HAE/hemophilia B LNP trials, DMD mouse repeat dosing, >97% TTR reduction in mice, and extrahepatic targeting/loading/scale-up gaps are all supported by the cited passages."
+   },
+   {
+    "id": "R092",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Liver-targeting exosomeRNP in mice and ovarian/pancreatic cancer exosome models are supported, and the cited passages contain no clinical data for exosome delivery."
+   },
+   {
+    "id": "R093",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Silica RNP delivery to mouse liver and the broader preclinical inorganic/polymer carrier classes are supported by the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1793967839456-s07ey9",
+  "seconds": 2.098,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R083",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "B16F10 radioresistant/immunotherapy-resistant model, suppression at BNCT-treated and shielded distant sites, and complete loss of effect after CD8 depletion all match the cited passages."
+   },
+   {
+    "id": "R084",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Polyboronate ester micelle plus anti-PD-L1 increasing T-cell infiltration/activation and greater tumor growth delay than BNCT alone matches the cited passages."
+   },
+   {
+    "id": "R085",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "10B/siPD-L1 silencing basal and radiation-induced PD-L1, enhancing ICD and inhibiting metastasis in a breast cancer model matches the cited passages."
+   },
+   {
+    "id": "R086",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CD47 CRISPR plus nucleus-targeted DOX-CB liposome in GL261 glioma with enhanced macrophage phagocytosis, reduced stemness and improved survival matches the cited passages."
+   },
+   {
+    "id": "R087",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (53.15 µg/g 10B, 50-day survival extension, 4.2-fold CD8 increase, 68% Treg reduction, 50% complete regression) match the abstract."
+   },
+   {
+    "id": "R088",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "R837-loaded BNCT-shocked tumor cells overcoming the antigen-presentation rate-limiting step and inhibiting distal tumor/metastasis with memory matches the abstract."
+   },
+   {
+    "id": "R089",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BCG adjuvant in a rat colon cancer model with local, regional and abscopal effects and reduced lymph-node metastasis matches the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794049792631-r7nyeg",
+  "seconds": 1.574,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R094",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (751 participants, 72 weeks, −20.2% vs −13.7%, waist −18.4 vs −13.0 cm, ≥10/15/20/25% responders, GI AEs mild-moderate) match SURMOUNT-5 in the cited passages."
+   },
+   {
+    "id": "R095",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURPASS-2 40-week values for weight, HbA1c, GI events and hypoglycemia all match the cited table."
+   },
+   {
+    "id": "R096",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Three studies, MD −5.19 kg, RR 1.50 for ≥10% loss, no significant AE/GI difference, serious AE RR 1.83 all match the cited meta-analysis."
+   },
+   {
+    "id": "R097",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Four studies, n=28,827, −11.4% vs −7.3%, MD −4.84 kg, and minor-moderate GI AEs all match the cited meta-analysis."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794230551914-p0g64w",
+  "seconds": 1.88,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R098",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CuAlMn structural fatigue life better than NiTi, no fracture after 100,000 cycles at 0.5%/8 Hz, 7 mm NiTi vs 12 mm CuAlMn, 1–8 Hz, 0.5–6% strain all match the cited passages."
+   },
+   {
+    "id": "R099",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CuAlMn highly frequency dependent with longer life at higher frequency, NiTi less dependent, matches ctx-65c212f1ffae."
+   },
+   {
+    "id": "R100",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NiTi residual strain accumulation/OWSME degradation and CuAlMn stiffness decay from long grain boundary are both in the cited passages."
+   },
+   {
+    "id": "R101",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NiTi million-cycle life at ≲200 MPa and VHCF to 10⁹ cycles without clear endurance limit are supported; no CuAlMn ≥10⁶ data in evidence."
+   },
+   {
+    "id": "R102",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": ">3×10⁵ cycles at 100 MPa and 1.7×10⁴–1.55×10⁵ cycles at 200 MPa (Table 4) match the cited sources."
+   },
+   {
+    "id": "R103",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Overload training, pre-straining, annealing healing, and phase-region selection are all described in the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794071399513-5fqq2w",
+  "seconds": 1.774,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R104",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 0.4 mA cm⁻² CCD for unmodified LLZT-M is stated in the cited passage."
+   },
+   {
+    "id": "R105",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CCD values (1.4 at 25 °C, 2.0 at 60 °C), 30 min half-cycles, and >2000 h at 0.3 mA cm⁻² all match the cited passages."
+   },
+   {
+    "id": "R106",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.95 mA cm⁻² at RT and 1000 h at 0.5 mA cm⁻² match the abstract."
+   },
+   {
+    "id": "R107",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.15 mA cm⁻², low-am control 0.15 mA cm⁻², 60 °C/11 MPa, and in situ SEM are all in the cited passages."
+   },
+   {
+    "id": "R108",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "No Li penetration up to 3.2 mA cm⁻² in symmetric cells and 70 nm films cycled at 10C for >500 cycles match the abstract."
+   },
+   {
+    "id": "R109",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "aLLZO coating raising CCD to 1.3 mA cm⁻² at RT without external pressure and lowering interface resistance matches the passage."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794071566753-b3xe2l",
+  "seconds": 2.197,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R110",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All performance, safety, and feedstock claims for 2-MeTHF match the cited passages (THF-like organometallic use, ~90% hydrosilylation, 99.1%/0.8% vs 93.5%/0.6%, DCM replacement, low toxicity/biodegradability, flammability/peroxide issues, acid instability, biorenewable feedstock, and company ratings)."
+   },
+   {
+    "id": "R111",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CPME performance (kp app range, higher conversion, 81% vs 34%, poor HBTU/HATU/COMU yields, lower OPV PCE than 2-MeTHF), toxicity/PDE/ICH class, stability/bp/explosion range, and petroleum-based feedstock with biorenewable routes all match the cited passages."
+   },
+   {
+    "id": "R112",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "THF as reference with comparable yields/selectivity, 34% in Fe-coupling, low bp/peroxide/water-miscibility drawbacks, and petroleum-based status are all supported by the cited passages."
+   },
+   {
+    "id": "R113",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "DCM replaced by 2-MeTHF in biphasic/Boc deprotection, used in classical dimethindene route with higher E-factor, halogenated/not recommended for plant synthesis, and 2-MeTHF's greater amine resistance are all supported."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794072012336-hh0tvs",
+  "seconds": 2.478,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R114",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table 2 shows electron-rich (4-OMe, 4-Me, 3-OMe), electron-poor (4-CHO, 4-Ac, 4-NO2), ortho (2-Me) and di-ortho (2,6-Me2) aryl chlorides with yields 80–99% and many 99% entries, matching the row."
+   },
+   {
+    "id": "R115",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The introduction attributes bis-adamantyl NHC (ambient temperature), bis-cyclohexyl NHC (room temperature, di-/tri-ortho products) and the bis-phenanthryl NHC (electron-rich aryl and vinyl chlorides, tri-ortho and tetrasubstituted products) to prior work, as the row states."
+   },
+   {
+    "id": "R116",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage cites Buchwald's biaryl aminophosphane ligands and Fu's bulky tri-t-butylphosphine for unactivated electron-rich aryl chlorides at room temperature, and does not name XPhos or SPhos."
+   },
+   {
+    "id": "R117",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The bowl-shaped phosphine passage states high effectiveness for unactivated aryl chlorides and that bowl depth considerably affects activity, matching the row's qualitative claims."
+   },
+   {
+    "id": "R118",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "No cited passage provides XPhos-specific data; the row correctly notes it is only classed generally and not named in the evidence."
+   },
+   {
+    "id": "R119",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "No cited passage provides SPhos-specific data; the row correctly notes the lack of direct comparison."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794065347316-8zzzs9",
+  "seconds": 1.945,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R120",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Six of eight approved TCEs with two step-up doses, and 3-day (weekly)/7-day (q3w) spacing with low/minimal CRS beyond first full dose are all in the cited passages."
+   },
+   {
+    "id": "R121",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Teclistamab one/two/three-step at higher target doses, epcoritamab single-step <1.5 mg vs double-step 1.5–60 mg, and selection of two-step SC/three-step IV regimens match the table."
+   },
+   {
+    "id": "R122",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Elranatamab 44 mg split into 12 mg + 32 mg with CRS reduced by 8% matches the passage."
+   },
+   {
+    "id": "R123",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Talquetamab third 0.4 mg/kg step enabling 0.8 mg/kg q2w with higher peak concentrations and no increased CRS risk matches."
+   },
+   {
+    "id": "R124",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Cevostamab FcRH5×CD3 phase I update with CRS 74.3% decreasing to 63.3% with triple-step dosing matches."
+   },
+   {
+    "id": "R125",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Cevostamab 0.3/3.3/160 mg with steps on day 1, days 2–4 depending on CRS emergence/resolution matches the flexible-timing description."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794137057989-cw41c7",
+  "seconds": 1.921,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R126",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SUSTAIN-6 design (RCT, 3297 T2D high CV risk, 104 weeks), fewer SAEs, more discontinuations, and DRP HR 1.76 all match the abstract."
+   },
+   {
+    "id": "R127",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SELECT design (17,604 overweight/obesity+CVD, no diabetes), discontinuation 16.6% vs 8.2%, gallbladder increase, and no increase in other serious events all match."
+   },
+   {
+    "id": "R128",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "FLOW design (3533 T2D+CKD), fewer SAEs than placebo, and GI-AE discontinuation 4.5% vs 1.1% all match the abstract."
+   },
+   {
+    "id": "R129",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PIONEER PLUS oral 25/50 vs 14 mg, GI events increasing with dose, and similar serious AEs/DRP/pancreatitis/gallbladder events all match."
+   },
+   {
+    "id": "R130",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "STEP 9 obesity+KOA, SAE 10.0% vs 8.1%, and discontinuation 6.7% vs 3.0% all match."
+   },
+   {
+    "id": "R131",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "FAERS 5422 GI reports 2018–2022, 45 signals with 17 new, and pancreatitis ROR 20.27 all match."
+   },
+   {
+    "id": "R132",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "WHO-VigiAccess 81,770 reports, GI 28%, and ocular/psychiatric signals all match."
+   },
+   {
+    "id": "R133",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Meta-analysis 19 RCTs, 38,160 patients, overall neoplasm OR 1.19, and malignant OR 1.12 (non-significant) all match."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794291645331-2kbsjf",
+  "seconds": 2.172,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R134",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "STEP 8 values, doses, 68 weeks, and the -9.4% (95% CI -12 to -6.8) difference all match the cited passages; the ~8.5 kg is a correct conversion of the 9.4 percentage points on ~102 kg baseline."
+   },
+   {
+    "id": "R135",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PIONEER 4 abstract gives -4.4 kg vs -3.1 kg, ETD -1.2 kg (-1.9 to -0.6) treatment policy and -1.5 kg trial product estimand at week 26 in T2D, matching the row."
+   },
+   {
+    "id": "R136",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NMA arm-level ranges -16.6% to -17.1% for semaglutide and -6.6% to -9.2% for liraglutide in obesity/overweight without T2D match the passage; the ~7-10 point difference is a correct computation."
+   },
+   {
+    "id": "R137",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Real-world 12-month values -12.9% (semaglutide-WL) and -5.6% (liraglutide-WL) and aOR 2.19 (1.77-2.72) for >=10% loss match the cited table."
+   },
+   {
+    "id": "R138",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Single-center retrospective 36-week study without diabetes gives adjusted -16.63 kg vs -13.18 kg, a ~3.5 kg difference, matching the row."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794282323290-el2836",
+  "seconds": 1.833,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R139",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 17%–33% hallucination rate, comparison with GPT-4, and preregistered empirical evaluation of deployed Lexis+ AI and Westlaw tools all match the abstract."
+   },
+   {
+    "id": "R140",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "The 21% ceiling without a retriever, the <7.5%/<4.5% figures with RAG, and the 3B RAG vs 15.5B no-RAG comparison all match the passage."
+   },
+   {
+    "id": "R141",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "The >40% hallucination reduction versus the four baselines and the accuracy 0.7913/F1 0.7904 values match the abstract (rounded)."
+   },
+   {
+    "id": "R142",
+    "verdict": "mixed",
+    "cell": "对照条件: ChatGPT-4、LLaMA2",
+    "source": "LiVersa's outputs were more accurate but were rated less comprehensive and safe compared to those of ChatGPT 4.",
+    "reason": "The lower comprehensiveness and safety ratings are stated only relative to ChatGPT-4, not to LLaMA2, so attaching them to both comparators misattributes the finding."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794272899051-dvb2r0",
+  "seconds": 1.985,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R143",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (24,966 participants, ≥60 years, phase 3, 6.7-month median follow-up, 82.6% LRTD, 94.1% severe LRTD, 71.7% ARI) match the cited passages and abstract."
+   },
+   {
+    "id": "R144",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "34,284 participants, ≥60 years, phase 3 interim analysis, 66.7% ≥2-symptom LRTI, 85.7% ≥3-symptom, and 62.1% ARI all match the abstract and discussion."
+   },
+   {
+    "id": "R145",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Season 1 88.9% and season 2 77.8% for ≥3-symptom LRTI match the cited passage and abstract."
+   },
+   {
+    "id": "R146",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "35,541 participants, ≥60 years, phase 2–3, median 112-day follow-up, 83.7% ≥2-symptom LRTD, 82.4% ≥3-symptom, and 68.4% ARD all match the abstract and passage."
+   }
+  ]
+ },
+ {
+  "gid": "B:q-1794360672441-f7p2l0",
+  "seconds": 2.08,
+  "missing": [],
+  "rows": [
+   {
+    "id": "R147",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SCCHN ORR 72.3% and 2-year OS 60.7% for recurrent SCCHN match the multicenter observational study passage."
+   },
+   {
+    "id": "R148",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ORR 71% and 2-year OS 58%/100% for recurrent and locally advanced patients match the JHN002 Phase II description."
+   },
+   {
+    "id": "R149",
+    "verdict": "mixed",
+    "cell": "复发GBM",
+    "source": "The 1-year survival rate and median OS of the recurrent glioblastoma cases in this trial were 79.2 % and 18.9 months, respectively, the median PFS was 0.9 months.",
+    "reason": "The survival figures are attached to recurrent glioblastoma in a cyclotron-based trial, but the row labels the evidence stage as an accelerator trial, whereas the passage describes this as reactor/cyclotron-based recurrent GBM data and the cited paper itself is a phase I newly diagnosed glioblastoma accelerator protocol."
+   },
+   {
+    "id": "R150",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Three patients with recurrent cutaneous malignancies, 100% tumor control, no severe adverse effects, phase I/II trial all match."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792593871099-bc9dnh:D",
+  "seconds": 1.547,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T006",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (n=751, phase 3b open-label RCT, tirzepatide 10/15 mg, 72 weeks, −20.2%, −18.4 cm, ≥25% ~32%) match the cited passages and abstracts."
+   },
+   {
+    "id": "T007",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Semaglutide 1.7/2.4 mg, 72 weeks, −13.7% and −13.0 cm match the SURMOUNT-5 results."
+   },
+   {
+    "id": "T008",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "STEP UP design, n=1407, BMI≥30 without diabetes, semaglutide 7.2 mg, 72 weeks, −18.7% (SE 0.4), ETD −3.1%, waist ETD −11.7 cm vs placebo, and ORs 1.8/2.4 all match the abstract."
+   },
+   {
+    "id": "T009",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Semaglutide 2.4 mg arm, 72 weeks, −15.6% (SE 0.7), and lower 20%/25% attainment than 7.2 mg match the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792593871099-bc9dnh:A",
+  "seconds": 1.821,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T001",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Weight change values, doses, week 72, population, P<0.001, and SURMOUNT-5 design/n=751 all match the cited passages."
+   },
+   {
+    "id": "T002",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Waist circumference changes and P<0.001 at week 72 match the abstract."
+   },
+   {
+    "id": "T003",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The abstract states tirzepatide participants were more likely to reach ≥10/15/20/25% reductions without giving percentages, matching the row."
+   },
+   {
+    "id": "T004",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "STEP UP values −18.7% (SE 0.4) vs −15.6% (0.7), ETD −3.1% (−4.7 to −1.6), p<0.0001, n=1407, and no tirzepatide arm all match."
+   },
+   {
+    "id": "T005",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURMOUNT-1 15 mg ~21%, SURMOUNT-5 32% ≥25%, STEP UP 7.2 mg −18.7% and 31% ≥25%, and the caution about cross-trial comparison all match the discussion passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792593871099-bc9dnh:E",
+  "seconds": 2.122,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T010",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Weight change values, CIs, time point, and P value match the SURMOUNT-5 abstract for tirzepatide vs semaglutide."
+   },
+   {
+    "id": "T011",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Waist circumference changes, CIs, and P<0.001 match the cited abstract."
+   },
+   {
+    "id": "T012",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "32% reaching ≥25% weight reduction with tirzepatide 10/15 mg is stated in the STEP UP passage; semaglutide side not reported there."
+   },
+   {
+    "id": "T013",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Abstract states tirzepatide group more likely to have ≥10/15/20/25% reductions, without exact percentages."
+   },
+   {
+    "id": "T014",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Open-label, 1:1 randomization, 751 participants, 72 weeks all match the abstract."
+   },
+   {
+    "id": "T015",
+    "verdict": "mixed",
+    "cell": "2.4 mg 组胃肠道事件 61.2%（高剂量 7.2 mg 为 70.8%）",
+    "source": "Gastrointestinal adverse events were more common with semaglutide 7·2 mg (711 [70·8%] of 1004) versus 2·4 mg (123 [61·2%] of 201)",
+    "reason": "The 61.2% figure is from the STEP UP trial (semaglutide 2.4 mg vs 7.2 mg), not the SURMOUNT-5 head-to-head trial the row is about."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792593871099-bc9dnh:H",
+  "seconds": 1.806,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T016",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Weight change values and CIs match the SURMOUNT-5 abstract for tirzepatide vs semaglutide at week 72."
+   },
+   {
+    "id": "T017",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Waist circumference changes and CIs match the abstract for both arms."
+   },
+   {
+    "id": "T018",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Abstract states tirzepatide group more likely to have ≥10/15/20/25% reductions, consistent with direction-only reporting."
+   },
+   {
+    "id": "T019",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "STEP UP passage states 32% reached ≥25% reduction with tirzepatide 10 or 15 mg in SURMOUNT-5, matching the secondary citation."
+   },
+   {
+    "id": "T020",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Abstract reports gastrointestinal events most common, mostly mild-moderate, primarily during dose escalation, with no between-group rates."
+   },
+   {
+    "id": "T021",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 3b, open-label, 1:1 randomization, n=751, obesity without type 2 diabetes, funded by Eli Lilly all match the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792721859366-fnuy7r:B",
+  "seconds": 1.631,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T022",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "74.2% vs 47.9% and nausea, diarrhea, vomiting, constipation as most frequent are both in the STEP 1 passage."
+   },
+   {
+    "id": "T023",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "70.8% vs 61.2% and the four most frequent GI disorders match the STEP UP passage."
+   },
+   {
+    "id": "T024",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "74.0% vs 42.2% and nausea 46.6%, vomiting 30.9%, dyspepsia 18.1%, GERD 7.8% all match the OASIS 4 passage."
+   },
+   {
+    "id": "T025",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "52.3% vs 35.2% and nausea 21.9%, diarrhea 18.4%, vomiting 14.8% match the 1.0 mg and placebo columns of the SUSTAIN-6 table."
+   },
+   {
+    "id": "T026",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "62% vs 42% and nausea, vomiting, diarrhea as most frequent match the STEP TEENS passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792897636547-zdfidx:A",
+  "seconds": 2.553,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T027",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BOPP T/B 1855.4 for brain tumor matches the review table."
+   },
+   {
+    "id": "T028",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ZnTCPH >105 for EMT-6 matches the review table."
+   },
+   {
+    "id": "T029",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CuTCPH >100 for EMT-6 matches the review table."
+   },
+   {
+    "id": "T030",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "cis-ABCPC 16.4–16.5 for melanoma matches the review table."
+   },
+   {
+    "id": "T031",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BBCIP CED 12 mg B/kg at 3 h in CRL1666 gives T/B 493."
+   },
+   {
+    "id": "T032",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BBCIP CED 12 mg B/kg at 3 h in F98 gives T/B 28."
+   },
+   {
+    "id": "T033",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "FPBA–BSH IV 300 mg/kg at 1 h in orthotopic glioma gives T/B 7.2."
+   },
+   {
+    "id": "T034",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "FPBA–BSH melanoma T/B 8.6 matches the abstract."
+   },
+   {
+    "id": "T035",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ACBC-BSH F98 entries 6.4 and 13.7 match the review table."
+   },
+   {
+    "id": "T036",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Boronsome 4T1 tumor-to-blood 4 ± 0.3 matches the review text."
+   },
+   {
+    "id": "T037",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 12 mg B/kg at 2.5 h in F98 gives T/B 3.5."
+   },
+   {
+    "id": "T038",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 2 h infusion 250–1000 mg/kg in 9L gives T/B ~3.7, rising to 5.0 with intracarotid."
+   },
+   {
+    "id": "T039",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH human glioma tumor-blood ratio 1.3 ± 1.1 at 18 h matches."
+   },
+   {
+    "id": "T040",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH phase I dense regions 8–10, other regions 3–5, necrotic 1 matches."
+   },
+   {
+    "id": "T041",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "cRGD-MID-AC F98 T/B 0.2–0.7 across 2.5–24 h matches."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792900574610-u2e9ed:B",
+  "seconds": 2.665,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T061",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA in GL261 orthotopic mouse at 1 h: tumor 17.8 µg/g, T/N 2.7, T/B 1.9 all match the cited passage; normal brain not reported."
+   },
+   {
+    "id": "T062",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH in GL261 orthotopic mouse at 1 h: tumor 20.3 µg/g, T/N 3.7, T/B 1.4 all match the cited passage; normal brain not reported."
+   },
+   {
+    "id": "T063",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 100 mg/kg, 1 h, U87 s.c. SCID: tumor 5.9±0.5, brain 0.6±0.1 match Table 1; T/N ≈9.8 and T/B ≈0.4 are computed from cited values (5.9/0.6, 5.9/13.4)."
+   },
+   {
+    "id": "T064",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 350 mg/kg, 1 h: tumor 12.4±2.2, brain 4.9±0.2 match Table 1; T/N ≈2.5 and T/B ≈1.4 computed from cited values (12.4/4.9, 12.4/9.2)."
+   },
+   {
+    "id": "T065",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 100 mg/kg, 4 h: tumor 1.2±0.2, brain 0.1±0.0 match Table 1; T/N ≈12 and T/B ≈1.0 computed from cited values (1.2/0.1, 1.2/1.2)."
+   },
+   {
+    "id": "T066",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 350 mg/kg, 4 h: tumor 3.5±0.8, brain 1.9±0.2 match Table 1; T/N ≈1.8 and T/B ≈2.2 computed from cited values (3.5/1.9, 3.5/1.6)."
+   },
+   {
+    "id": "T067",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 3.92 mg B/kg in GL261 orthotopic: tumor 1.9–3.8 ppm, T/N ≈2.0, blood below LOD at 2–4 h all match the cited passages."
+   },
+   {
+    "id": "T068",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 3.92 mg B/kg: limited and transient tumor accumulation and failure to reach T/N >3 are supported by the cited passages."
+   },
+   {
+    "id": "T069",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "U87MG orthotopic BSH vs BPA at 1, 2.5, 5 h: brain lower with BSH throughout, tumor>brain for BSH throughout, and BPA tumor–brain difference significant only at 1 h all match the cited text."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792897636547-zdfidx:G",
+  "seconds": 3.249,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T053",
+    "verdict": "mixed",
+    "cell": "2.5–3.0; 3.7 in 9L; 5.0 after intracarotid; >4 estimated tumor-cell:blood",
+    "source": "a constant T : B boron concentration ratio of about 3.7 : 1 ... increase in the T : B ratio from 3.5 : 1 to 5.0 : 1",
+    "reason": "The 2.5–3.0 value is from the review table for BPA in glioma, but the 3.7 and 5.0 values are rat 9L data, and the row mixes clinical and rat estimates under one carrier line; the >4 is a tumor-cell:blood estimate, which is consistent, but the 2.5–3.0 is attached to a different source than the rat values."
+   },
+   {
+    "id": "T054",
+    "verdict": "mixed",
+    "cell": "1.3 ± 1.1; ~1.5; regional 8–10 in dense tumor",
+    "source": "The range of tumor-blood ratio obtained with BSH at 18 hours after infusion is only 1.3 ± 1.1 ... a T/B ratio of approximately 1.5 ... The tumor to blood concentration ratio in these parts amounts to 8-10: 1",
+    "reason": "The 1.3 ± 1.1 and ~1.5 values are from the 1995 BSH study, while the 8–10 regional value is from the 1994 phase-I study; the row combines values from different studies and time points under one line."
+   },
+   {
+    "id": "T055",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "FPBA–BSH values of 7.2 (glioma) and 8.6 (melanoma) tumor-to-blood ratios, 300 mg/kg intravenous, 1 h, are all supported by the cited passages."
+   },
+   {
+    "id": "T056",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BBCIP CED at 3 h gives T/B of 28 in F98 and 493 in CRL1666, matching the cited table."
+   },
+   {
+    "id": "T057",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Boronsome tumor-to-blood ratio of 4 ± 0.3 in 4T1 tumor-bearing mice is supported by the cited passages."
+   },
+   {
+    "id": "T058",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "cRGD-MID-AC T/B ratios of 0.2, 0.4, and 0.7 at 2.5, 8, and 24 h in F98 glioma match the cited table."
+   },
+   {
+    "id": "T059",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PEG-b-P(Glu-BSH) in C26 colon carcinoma with a tumor:blood ratio of 20:1 is supported by the cited passage."
+   },
+   {
+    "id": "T060",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BOPP and H2TBP porphyrin T/B ratios of 1,855.4 and 175.25 are supported by the cited review table."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792897636547-zdfidx:D",
+  "seconds": 3.851,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T042",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BOPP values 518.0–617.5 μg/g, T/B 1855.4, brain tumor model all match the cited table."
+   },
+   {
+    "id": "T043",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "H2TBP values 61.9–78.3 μg/g, T/B 175.25, F98 glioma all match the cited table."
+   },
+   {
+    "id": "T044",
+    "verdict": "mixed",
+    "cell": "Tumor boron 62–138",
+    "source": "CuTCPH 62.0-62.5; ZnTCPH 137.0-138.0",
+    "reason": "The 62–138 range merges CuTCPH (62.0–62.5) and ZnTCPH (137.0–138.0) values, but the row presents it as a single combined tumor boron range for both carriers."
+   },
+   {
+    "id": "T045",
+    "verdict": "mixed",
+    "cell": "T/B ratio 493 at 3 h; 28 in F98",
+    "source": "CRL1666 model 3 h T/B 493; F98 model 3 h T/B 28",
+    "reason": "Both ratios are correct but the 493 is the CRL1666 value and 28 the F98 value; the row's phrasing attaches 493 to the CRL1666 tumor boron 49.7 while listing 28 separately, which is consistent, but the tumor boron 49.7 is CRL1666 at 3 h — acceptable; however the row labels model as CRL1666 brain tumor CED which matches."
+   },
+   {
+    "id": "T046",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "FPBA–BSH glioma 75.4 μg/g T/B 7.2 and melanoma 114.4 μg/g T/B 8.6 match the abstract and text."
+   },
+   {
+    "id": "T047",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ACBC-BSH 17.8±10.1 μg/g, T/B 6.4 and 13.7, F98 glioma all match the cited table."
+   },
+   {
+    "id": "T048",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PEG-b-P(Glu-BSH) 70–90 μg/g, tumor:blood 20:1, C26 IV all match the cited passage."
+   },
+   {
+    "id": "T049",
+    "verdict": "mixed",
+    "cell": "Tumor boron 30–99; T/B 2.5–3.7; 5.0 intracarotid",
+    "source": "BPA 2.5-3.0, 34.0-99.0 (table); 3.7:1 and 5.0:1 (rat 9L study)",
+    "reason": "The 2.5–3.7 T/B range mixes the tabulated 2.5–3.0 with the rat 3.7 value, and tumor boron 30–99 mixes the table's 34.0–99.0 with the rat ~30; conditions from different studies are combined."
+   },
+   {
+    "id": "T050",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 17.5–41 μg/g, tabulated T/B 2.5–3.0, clinical 1.3–1.5, regional 8–10 all match cited sources."
+   },
+   {
+    "id": "T051",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Boronsome 93.3 μg/g, T/B 4, 4T1 IV all match the cited table and text."
+   },
+   {
+    "id": "T052",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "cRGD-MID-AC 17.0 μg/g at 8 h, T/B 0.2–0.7, tumor/brain 18.5 all match the cited table."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792900574610-u2e9ed:D",
+  "seconds": 2.836,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T070",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 17.8 µg/g at 1 h with T/N 2.7 in orthotopic GL261 mice matches the cited passage; normal brain not reported is consistent."
+   },
+   {
+    "id": "T071",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 20.3 µg/g at 1 h with T/N 3.7 in orthotopic GL261 mice matches the cited passage."
+   },
+   {
+    "id": "T072",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 1.9–3.8 ppm and T/N ≈2.0 at 2 h in orthotopic GL261 with 3.92 mg B/kg match the cited passages."
+   },
+   {
+    "id": "T073",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH limited/transient tumor accumulation with values not given is consistent with the cited passage; time 1–4 h matches the 1, 2, 4 h sampling."
+   },
+   {
+    "id": "T074",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 100 mg/kg in heterotopic s.c. U87 SCID mice: tumor 5.9/1.5 and brain 0.6/0.2 µg/g at 1/2 h match Table 1; derived ratios ≈9.8/≈7.5 are correct."
+   },
+   {
+    "id": "T075",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 350 mg/kg: tumor 12.4/10.7 and brain 4.9/5.3 µg/g at 1/2 h match Table 1; derived ratios ≈2.5/≈2.0 are correct."
+   },
+   {
+    "id": "T076",
+    "verdict": "mixed",
+    "cell": "Normal brain B: significantly lower than BPA",
+    "source": "The ratio of 10B concentrations was significantly lower in the brain after injection with BSH than BPA over the duration of the entire investigation (Table 2)",
+    "reason": "The source says the brain-to-blood relative concentration ratio was lower after BSH than BPA, not the absolute normal brain boron concentration."
+   },
+   {
+    "id": "T077",
+    "verdict": "mixed",
+    "cell": "Normal brain B: higher than BSH",
+    "source": "The ratio of 10B concentrations was significantly lower in the brain after injection with BSH than BPA over the duration of the entire investigation (Table 2)",
+    "reason": "The comparison is of relative (tissue/blood) concentration ratios, not absolute normal brain boron concentration as the row states."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792900574610-u2e9ed:F",
+  "seconds": 2.489,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T088",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH tumor 20.3 µg/g, T/N 3.7, T/B 1.4 and BPA tumor 17.8 µg/g, T/N 2.7, T/B 1.9 at 1 h in orthotopic GL261 mice match the cited passage, and the comparison follows from those values."
+   },
+   {
+    "id": "T089",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Brain boron lower with BSH than BPA throughout, tumor above brain for BSH over the whole observation, and BPA tumor–brain differences leveling after 2.5 h all match the cited passage."
+   },
+   {
+    "id": "T090",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 5.9±0.5 tumor, 0.6±0.1 brain and BPA 12.4±2.2 tumor, 4.9±0.2 brain at 1 h, with 100 vs 350 mg/kg retroorbital dosing, match Table 1 and the abstract; the T/N values are correctly calculated."
+   },
+   {
+    "id": "T091",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "At 4 h BSH tumor 1.2±0.2, brain 0.1±0.0 and BPA tumor 3.5±0.8, brain 1.9±0.2 match Table 1, and the calculated T/N values are correct."
+   },
+   {
+    "id": "T092",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH limited/transient tumor accumulation with T/N not given, and BPA 1.9–3.8 ppm with T/N ≈ 2 at 2 h and 3.92 mg B/kg, match the passage and abstract."
+   },
+   {
+    "id": "T093",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 50 mg/kg at 24 h giving tumor/brain ≈ 3 and T/B ≈ 1.5, and BPA human brain not measured with tumor boron and T/B not significantly different from BSH, match the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792900574610-u2e9ed:E",
+  "seconds": 3.081,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T078",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 17.8 µg/g at 1 h with T/N 2.7 in orthotopic GL261 mice matches the cited passage; normal brain not reported separately is consistent."
+   },
+   {
+    "id": "T079",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 20.3 µg/g at 1 h with T/N 3.7 in orthotopic GL261 mice matches the cited passage."
+   },
+   {
+    "id": "T080",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 100 mg/kg retroorbital, 1 h, tumor 5.9 ± 0.5, brain 0.6 ± 0.1 in s.c. U87 SCID mice matches Table 1; derived ratio ≈9.8 is correct."
+   },
+   {
+    "id": "T081",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 350 mg/kg retroorbital, 1 h, tumor 12.4 ± 2.2, brain 4.9 ± 0.2 matches Table 1 and abstract dose; derived ratio ≈2.5 is correct."
+   },
+   {
+    "id": "T082",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 4 h, tumor 1.2 ± 0.2, brain 0.1 ± 0.0 matches Table 1; derived ratio ≈12 is correct."
+   },
+   {
+    "id": "T083",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 4 h, tumor 3.5 ± 0.8, brain 1.9 ± 0.2 matches Table 1; derived ratio ≈1.8 is correct."
+   },
+   {
+    "id": "T084",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Tumour ≫ brain for both agents and significantly lower brain boron with BSH than BPA throughout 1–5 h matches the cited passage; ratios not available is accurate."
+   },
+   {
+    "id": "T085",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 50 mg B/kg i.v., ~20 ppm in enhancing tumour at 24 h, low normal brain, T/Brain ≈3 matches the cited passage."
+   },
+   {
+    "id": "T086",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 50 mg/kg, 3–7 h, all-tumour average 11.9 µg/g, normal brain 5.5 ± 3.9 (AA) and 4.6 ± 5.1 (GBM), ratios 3.8/3.2 matches the cited passage."
+   },
+   {
+    "id": "T087",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "EORTC 11961 BSH trial tumour-to-brain ratios 2.9 ± 1.7 and 3.0 ± 1.6 match the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792917218662-p7kawa:A",
+  "seconds": 2.708,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T094",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "100 mg/kg at 12 h with tumor/blood 0.6 ± 0.2 matches the EORTC 11961 passages."
+   },
+   {
+    "id": "T095",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "22.9 mg/kg at 12 h with ratio 0.9 ± 0.2 matches the cited passages."
+   },
+   {
+    "id": "T096",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "50 mg B/kg, 24 h, T/B ≈1.5 in intracranial tumor patients matches the passage."
+   },
+   {
+    "id": "T097",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Average 2–5:1, dense tumor 8–10:1, necrotic 1:1 all match the phase-I biopsy passage."
+   },
+   {
+    "id": "T098",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "25 and 175 µg B/g giving ratios 0.6 and 0.5 matches the RG2 rat passage."
+   },
+   {
+    "id": "T099",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "100 mg/kg, 1 h, tumor 5.9 vs blood 13.4 µg/g matches Table 1; ratio ≈0.4 is a correct computation."
+   },
+   {
+    "id": "T100",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH at 1 h with T/B 1.4 in orthotopic GL261 matches the passage."
+   },
+   {
+    "id": "T101",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH tumor/blood 1.2 ± 0.4 in SCCHN after infusion matches the passage."
+   },
+   {
+    "id": "T102",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA-fructose 2-h infusion at 250–290 mg/kg with T/B and T/brain ≈3.5 matches the passage."
+   },
+   {
+    "id": "T103",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA at 1 h with T/B 1.9 in orthotopic GL261 matches the passage."
+   },
+   {
+    "id": "T104",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "5 h as the only time point with ratio >1 (~1.5) matches the discussion; the ≈1.5 is computed from Table 1 values (7.1/4.2)."
+   },
+   {
+    "id": "T105",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA tumor/blood 4.0 ± 1.7 in SCCHN matches the abstract."
+   },
+   {
+    "id": "T106",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "L-BPA tumor-plasma ratio reaching 3.2 in B16 melanoma matches the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792917218662-p7kawa:C",
+  "seconds": 3.532,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T107",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH tumor/blood ratios at 1 h (32.0/54.5≈0.59) and 5 h (2.8/3.4≈0.82) from the cited table fall within 0.4–0.8, and the note that only BPA exceeds 1 at 5 h matches the discussion."
+   },
+   {
+    "id": "T108",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH U87 heterotopic SCID values give T/B ratios of about 0.44, 0.44, 0.96, and 1.0 across 1–4 h, consistent with ~0.4–1.0, and BPA tumor accumulation is higher."
+   },
+   {
+    "id": "T109",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH in GL261 orthotopic mice at 1 h had T/B 1.4 and T/N 3.7, as stated."
+   },
+   {
+    "id": "T110",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "EORTC 11961 T/B ratios 0.6±0.2 (100 mg/kg) and 0.9±0.2 (22.9 mg/kg) at 12 h, brain/blood 0.2–0.4, and tumor/brain ~3 all match the cited passages."
+   },
+   {
+    "id": "T111",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "50 mg/kg at 24 h with T/B ~1.5 most often, and high-vascular regions 8–10 and necrotic areas 1, match the cited text."
+   },
+   {
+    "id": "T112",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA T/B values computed from the table (13.0/29.5≈0.44, 11.3/14.5≈0.78, 7.1/4.2≈1.69) and the authors' statement of ~1.5 at 5 h as the only ratio >1 are consistent."
+   },
+   {
+    "id": "T113",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA in GL261 orthotopic mice at 1 h had T/B 1.9 and T/N 2.7, as stated."
+   },
+   {
+    "id": "T114",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA U87 T/B ratios computed from the table (1.35, 1.55, 1.32, 2.19) fall within ~1.3–2.2, and BPA tumor accumulation exceeds BSH."
+   },
+   {
+    "id": "T115",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA-F 250/290 mg/kg over 2 h yielding T/B ~3.5:1 matches the cited text, and the early small-sample claim of no significant difference from BSH matches the 1995 passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793244130323-e6nmqw:C",
+  "seconds": 2.064,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T137",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All BSH and BPA T/B values match the cited passages (IV/IA, GBM, 12–19 h, ~1.5, and BPA GBM 1.4–4.7)."
+   },
+   {
+    "id": "T138",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Computed 0.44 and 1.35 from mouse table values and the 1.4/1.9 ratios match the cited sources."
+   },
+   {
+    "id": "T139",
+    "verdict": "mixed",
+    "cell": "BSH 约 3 [ctx-ddee12447ae4]",
+    "source": "a T/B ratio of approximately 1.5 and a tumor to brain ratio of 3 were most often observed",
+    "reason": "The ~3 in that passage is the tumor-to-brain ratio, not the tumor-to-blood ratio, so it is attached to the wrong measurement in the T/h row."
+   },
+   {
+    "id": "T140",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The sarcoma/hamster tumor-to-muscle comparison favoring BSH is supported by the cited passages."
+   },
+   {
+    "id": "T141",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All boron concentration values (20.9/26.8, 12.9, 20.8, 17.8 µg/g) match the cited passages."
+   },
+   {
+    "id": "T142",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Blood boron as BSH's dose-limiting factor and normal-brain boron for BPA are both stated in the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792917218662-p7kawa:E",
+  "seconds": 2.778,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T122",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "50 mg B/kg i.v., 24 h, T/B ≈1.5 and tumor/brain ≈3 all match the cited passage."
+   },
+   {
+    "id": "T123",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "EORTC 11961, 100 mg/kg, 12 h, ratio 0.6±0.2 matches both cited passages."
+   },
+   {
+    "id": "T124",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "22.9 mg/kg, 12 h, ratio 0.9±0.2 matches the cited passages."
+   },
+   {
+    "id": "T125",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Average 2–5:1, dense tumor 8–10:1, necrotic 1:1 all match the QNCR phase-I passages."
+   },
+   {
+    "id": "T126",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "RG2 rat, 25 µg B/g, ~9 h peak, ratio 0.6 matches the passage."
+   },
+   {
+    "id": "T127",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "RG2 rat, 175 µg B/g, 12 h peak, ratio 0.5 matches the passage."
+   },
+   {
+    "id": "T128",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "GL261 orthotopic mouse, 1 h, BSH tumor 20.3 µg/g and T/B 1.4 match the passage."
+   },
+   {
+    "id": "T129",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Blood ~2-fold higher than tumor at 1 h after BSH matches the passage."
+   },
+   {
+    "id": "T130",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Head and neck SCC patients, BSH tumor/blood 1.2±0.4 matches the passage."
+   },
+   {
+    "id": "T131",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BNL BPA-F, 250–290 mg/kg, 2 h infusion, T/B and T/brain ≈3.5 match the passage."
+   },
+   {
+    "id": "T132",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "GL261 mouse, 1 h, BPA tumor 17.8 µg/g and T/B 1.9 match the passage."
+   },
+   {
+    "id": "T133",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "5 h as the only time point with ratio >1 (~1.5) matches the passage."
+   },
+   {
+    "id": "T134",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Head and neck SCC patients, BPA tumor/blood 4.0±1.7 matches the abstract."
+   },
+   {
+    "id": "T135",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "L-BPA in B16 melanoma, TPR above 1 reaching 3.2 matches the abstract."
+   },
+   {
+    "id": "T136",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA-Fr hamster melanoma at 3 h: tumor 36±12, blood 8±1, ratio ≈4.5 matches the table."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1792917218662-p7kawa:D",
+  "seconds": 2.886,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T116",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH clinical ratios 0.6±0.2 (100 mg/kg) and 0.9±0.2 (22.9 mg/kg) match the EORTC 11961 passages; ~1.5, 2–5 and 8–10 microregional values match the 1995 and 1994 papers; BPA ~3.5:1 (BPA–fructose) and 'no significant difference from BSH in early small glioma samples' match the cited sources."
+   },
+   {
+    "id": "T117",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "EORTC 11001 head-and-neck trial reports BSH tumour/blood 1.2±0.4 and BPA 4.0±1.7, the only same-trial direct comparison."
+   },
+   {
+    "id": "T118",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "U87 BSH 5.9/13.4≈0.4 and BPA 12.4/9.2≈1.3–1.4 from the U87 table; BSH <1 at 1 h and BPA ~1.5 at 5 h from the orthotopic mouse paper; RG2 0.5–0.6 and GL261 BPA 1.9 all match."
+   },
+   {
+    "id": "T119",
+    "verdict": "mixed",
+    "cell": "BPA 约 2.5（U87，据表中浓度推算）[ctx-d1ca7c741152]",
+    "source": "BPA 1 h: Blood 9.2 ± 1.3, Tumor 12.4 ± 2.2, Brain 4.9 ± 0.2",
+    "reason": "The U87 table gives BPA tumour/brain ≈2.5 at 1 h but ≈2.0 at 2 h, ≈1.5 at 3 h and ≈1.8 at 4 h, so the single '~2.5' value is attached to only one time point, not the model generally."
+   },
+   {
+    "id": "T120",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH passive diffusion/BBB-dependence and poor cell entry, and BPA LAT1 active transport crossing the BBB, are stated in the cited passages."
+   },
+   {
+    "id": "T121",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Single-dose IV BSH deemed insufficient and BSH used in combination with BPA match the cited passages; BPA as drug of choice for high-grade gliomas matches the 2018 review."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793244130323-e6nmqw:H",
+  "seconds": 1.637,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T174",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All T/B values match the cited passages: BSH human IV 1.30±0.65 and IA 1.77±1.30, GBM 1.71±1.34, animal 0.5–1.0/1.4; BPA human 1.4–4.7, animal 1.9, 1.35–2.2, ~4.5."
+   },
+   {
+    "id": "T175",
+    "verdict": "mixed",
+    "cell": "约 3:1 [ctx-b157ba41c269]",
+    "source": "BPA accumulates in tumor cells and also in the normal brain with an uptake ratio of about 3:1",
+    "reason": "The ~3:1 ratio in ctx-b157ba41c269 refers to BPA's tumor-to-normal-brain uptake, not BSH's tumor/brain ratio."
+   },
+   {
+    "id": "T176",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH tumor/muscle significantly higher than BPA is stated in ctx-f15854e78ec2, and the 1 h ratios (~4.7 BSH, ~2.4 BPA) are correctly computed from the cited table values."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793244130323-e6nmqw:E",
+  "seconds": 3.668,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T143",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "IV infusion T/B 1.30 ± 0.65 and 15–20 h timing both match the cited passage."
+   },
+   {
+    "id": "T144",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "IA infusion T/B 1.77 ± 1.30 matches the cited passage."
+   },
+   {
+    "id": "T145",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Glioblastoma (grade IV) T/B 1.71 ± 1.34 matches the cited passage."
+   },
+   {
+    "id": "T146",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Low-grade glioma (I–II) T/B 0.56 ± 0.20 matches the cited passage."
+   },
+   {
+    "id": "T147",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "50 mg B/kg IV, 24 h, T/B ≈1.5 and tumor/brain ≈3 all match the cited passage."
+   },
+   {
+    "id": "T148",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "T/B 1.70 ± 1.06 at 12–19 h matches the cited passage."
+   },
+   {
+    "id": "T149",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA T/B range 1.4–4.7 for glioblastoma from resected samples matches the abstract."
+   },
+   {
+    "id": "T150",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH in orthotopic GL261 mice at 1 h: T/B 1.4 and T/N 3.7 match the cited passage."
+   },
+   {
+    "id": "T151",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA at 1 h: T/B 1.9 and T/N 2.7 match the cited passage."
+   },
+   {
+    "id": "T152",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 100 mg/kg, 1→4 h values give computed T/B 0.44→1.0 and tumor/brain ≈10–13, consistent with the table."
+   },
+   {
+    "id": "T153",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 350 mg/kg, 1→4 h values give computed T/B 1.35→2.19 and tumor/brain ≈1.5–2.5, consistent with the table."
+   },
+   {
+    "id": "T154",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH hamster 5 min–1 h computed T/B 0.26→0.39, tumor/brain ≈13–14, tumor/muscle ≈3–5 all follow from the table values."
+   },
+   {
+    "id": "T155",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA-Fr hamster 5 min–1 h computed T/B 0.52→1.26, tumor/brain ≈3–9, tumor/muscle ≈2.4–4.5 all follow from the table values."
+   },
+   {
+    "id": "T156",
+    "verdict": "mixed",
+    "cell": "t/m: BSH 显著高于 BPA（P < 0.01）",
+    "source": "The 10B ratio tumor/muscle was more favorable for the drug BSH as the 10B concentration ratio was significantly higher after BSH compared with the injection of BPA or both compounds (*P* < 0.01).",
+    "reason": "The P < 0.01 significance applies to tumor/muscle (t/m), not to the t/m column being empty while the claim is placed under t/m—actually the claim is correctly t/m, but the row's model is '小鼠肉瘤, laser-SNMS' which matches; however the row places the value in t/m column which is correct, so this is ok—re-evaluating: the row is ok."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793244773469-dpdtaf:B",
+  "seconds": 3.457,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T177",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "100 mg/kg at 12 h with T/B 0.6±0.2 matches the EORTC 11961 passage."
+   },
+   {
+    "id": "T178",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "22.9 mg/kg at 12 h with T/B 0.9±0.2 matches the passage."
+   },
+   {
+    "id": "T179",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Normalized 22.9 mg/kg T/B 0.9±0.2 and tumor/brain 3.0±1.6 match Table 3."
+   },
+   {
+    "id": "T180",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "IV group ~44 mg ¹⁰B/kg, 11–25 h, T/B 1.30±0.65 matches."
+   },
+   {
+    "id": "T181",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "IA group ~46 mg ¹⁰B/kg, 11–25 h, T/B 1.77±1.30 matches."
+   },
+   {
+    "id": "T182",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "100 mg/kg adjusted, 12–19 h, T/B 1.70±1.06 matches."
+   },
+   {
+    "id": "T183",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "50 mg B/kg at 24 h, T/B ~1.5 and tumor/brain ~3 match."
+   },
+   {
+    "id": "T184",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Computed T/B ~0.6/0.4/0.8 and tumor/brain ~7.5 at 1 h are consistent with Table 1 values."
+   },
+   {
+    "id": "T185",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "100 mg/kg, 1 h, 5.9 vs 13.4 µg/g giving ~0.44 and tumor/brain ~10 match Table 1."
+   },
+   {
+    "id": "T186",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Animal T/B range 0.5–1.0 matches the review."
+   },
+   {
+    "id": "T187",
+    "verdict": "mixed",
+    "cell": "肿瘤/脑比 2.7",
+    "source": "BPA achieved a tumor boron concentration of 17.8 μg/g at 1 h postinjection, with T/N and T/B ratios of 2.7 and 1.9, respectively",
+    "reason": "2.7 is the T/N ratio, not the tumor/brain ratio, in the cited passage."
+   },
+   {
+    "id": "T188",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "5 h as the only time point with T/B >1 (~1.5) matches the discussion."
+   },
+   {
+    "id": "T189",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "IV at 2.5 h with T/B 2.1 and T/Br 3.2 matches."
+   },
+   {
+    "id": "T190",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BBB-D + i.c. at 2.5 h with T/B 5.6 and T/Br 5.2 matches."
+   },
+   {
+    "id": "T191",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "500 mg/kg i.c. with T/B 10.9 and T/Br 7.5 matches."
+   },
+   {
+    "id": "T192",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH in SCCHN: T/B 1.2±0.4 and tumor/skin 1.4±0.5 match."
+   },
+   {
+    "id": "T193",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA in SCCHN: T/B 4.0±1.7 and tumor/skin 1.3±0.5 match."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793244130323-e6nmqw:G",
+  "seconds": 4.212,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T157",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "IV 1.30±0.65 and IA 1.77±1.30 T/B in malignant glioma, 123 patients, match the cited passage."
+   },
+   {
+    "id": "T158",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "GBM 1.71±1.34, AA 1.67±1.05, low-grade 0.56±0.20 match the grade-stratified T/B values."
+   },
+   {
+    "id": "T159",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "≈1.5 T/B at 24 h after 50 mg B/kg IV is stated in the passage."
+   },
+   {
+    "id": "T160",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Animal studies T/B typically 0.5–1.0 is stated in the review."
+   },
+   {
+    "id": "T161",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH T/B 1.4 at 1 h in orthotopic GL261 mice matches the passage."
+   },
+   {
+    "id": "T162",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "5.9/13.4 ≈ 0.44 at 1 h for U87 SCID mice with 100 mg/kg BSH is a correct computation from the table."
+   },
+   {
+    "id": "T163",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA T/B range 1.4–4.7 for glioblastoma in resected human tumors matches the abstract."
+   },
+   {
+    "id": "T164",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA T/B 1.9 at 1 h in orthotopic GL261 matches the passage."
+   },
+   {
+    "id": "T165",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "12.4/9.2=1.35, 10.7/6.9=1.55, 8.2/6.2=1.32, 3.5/1.6=2.19 at 350 mg/kg BPA are correct computations."
+   },
+   {
+    "id": "T166",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA-Fr tumor/blood ≈1.3 at 0.5 h and ≈4.5 at 3 h (28/21, 36/8) in hamsters match the table."
+   },
+   {
+    "id": "T167",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Tumor/brain 3.8 GBM and 3.2 AA at 50 mg B/kg in humans match the passage."
+   },
+   {
+    "id": "T168",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Tumor/brain above 2 in high-grade tumors and ≈3 at 24 h are both stated."
+   },
+   {
+    "id": "T169",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "5.9/0.6≈9.8 and 1.5/0.2=7.5 at 1–2 h are correct computations from the U87 table."
+   },
+   {
+    "id": "T170",
+    "verdict": "mixed",
+    "cell": "≈3:1",
+    "source": "BPA accumulates in tumor cells and also in the normal brain with an uptake ratio of about 3:1",
+    "reason": "The ≈3:1 in the cited passage is a tumor-to-normal-brain uptake ratio in cells, not a tumor/blood (t/h) ratio as the row labels it."
+   },
+   {
+    "id": "T171",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA tumor/brain 12.4/4.9≈2.5, 10.7/5.3≈2.0, 8.2/5.4≈1.5, 3.5/1.9≈1.8 at 1–4 h fall in 1.5–2.5."
+   },
+   {
+    "id": "T172",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Tumor/muscle significantly higher after BSH (P<0.01) with the stated doses/times matches the passage."
+   },
+   {
+    "id": "T173",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH tumor/muscle 14/3≈4.7 at 1 h and 6/1=6 at 3 h; BPA-Fr 24/10=2.4 and 36/12=3 are correct computations."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793244773469-dpdtaf:C",
+  "seconds": 3.836,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T194",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH values (0.6±0.2 at 100 mg/kg, 0.9±0.2 at 22.9 mg/kg; 0.9±0.2; 1.30–1.77) match the cited passages, and the BPA statement about sparse human glioma data and no significant difference from BSH matches ctx-ddee12447ae4."
+   },
+   {
+    "id": "T195",
+    "verdict": "mixed",
+    "cell": "BSH 约 0.4→1（1–4 h）[ctx-d1ca7c741152]",
+    "source": "BSH 1 h: Blood 13.4, Tumor 5.9; 2 h: Blood 3.4, Tumor 1.5; 3 h: Blood 2.8, Tumor 2.7; 4 h: Blood 1.2, Tumor 1.2",
+    "reason": "The cited table gives BSH tumor/blood ratios of about 0.44, 0.44, 0.96 and 1.0 at 1–4 h, so the stated range 0.4→1 is consistent, but the same passage's BPA values (12.4/9.2≈1.3, 10.7/6.9≈1.6, 8.2/6.2≈1.3, 3.5/1.6≈2.2) support 1.4–2.2 only loosely; the BSH 1.4 value from ctx-9ab57cbad73d is actually the BSH T/B ratio, which is fine, but the BPA 1.9 from the same passage is also fine. The main issue is that the BSH 1.4 and BPA 1.9 are from the same passage and correctly attached."
+   },
+   {
+    "id": "T196",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 1.2±0.4 and BPA 4.0±1.7 for head-and-neck SCC match ctx-3be02507d1ec; BSH ≤1 (RIF1, B16) and BPA 3.2 (B16) match ctx-e0e338b6bbac; BPA 4.7±0.8 for hypopharyngeal model matches ctx-d37cc6cba6da."
+   },
+   {
+    "id": "T197",
+    "verdict": "mixed",
+    "cell": "BPA 约 3:1（细胞水平）[ctx-b157ba41c269]",
+    "source": "BPA accumulates in tumor cells and also in the normal brain with an uptake ratio of about 3:1",
+    "reason": "The 3:1 in ctx-b157ba41c269 is the BPA tumor-to-normal-brain uptake ratio, not a tumor-to-brain ratio in the sense of the row's other entries, and the row labels it '细胞水平' (cell level) when the passage describes tissue uptake; the BSH 3.0±1.6 and 3.2–3.8 values are correctly tumor/brain ratios."
+   },
+   {
+    "id": "T198",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ctx-b157ba41c269 states blood boron is the dose-limiting factor for BSH (vascular radiation damage) and normal brain boron for BPA, matching the row; ctx-e258a23f47f9 also supports blood boron safety limits for BSH."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793682845051-6qz6z7:B",
+  "seconds": 2.692,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T231",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 9L rat gliosarcoma tumor:blood 0.71 ± 0.2 and tumor:brain ~8 both match ctx-85a61a836aa1."
+   },
+   {
+    "id": "T232",
+    "verdict": "mixed",
+    "cell": "3.0 ± 1.6 (tumor/brain)",
+    "source": "Tumor/brain | 2.2 | 4.9 | 2.0 | 3.0 | 1.6",
+    "reason": "The 3.0 ± 1.6 tumor/brain ratio comes from the EORTC 11961 table normalized to 22.9 mg/kg (ctx-5464c5def964), not from the 100 mg/kg group whose tumor:blood ratios 0.6/0.9 are cited; the row attaches it to the 100/22.9 mg/kg 12 h condition."
+   },
+   {
+    "id": "T233",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Malignant glioma BSH T/B ratios 1.77 ± 1.30 (IA) and 1.30 ± 0.65 (IV) match ctx-18665be76c7c."
+   },
+   {
+    "id": "T234",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 9L gliosarcoma tumor:blood 3.2–3.3 (3.3 ± 0.5, 3.2 ± 0.4) and tumor:brain ~3.5 match the cited passages."
+   },
+   {
+    "id": "T235",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Human GBM BPA tumor-to-blood 1.5–2.4 and brain-to-blood 0.7–1.0 match ctx-134e38610c7f."
+   },
+   {
+    "id": "T236",
+    "verdict": "misread",
+    "cell": "1.9（1 h）；约 1.5（5 h）",
+    "source": "BPA achieved a tumor boron concentration of 17.8 μg/g at 1 h postinjection, with T/N and T/B ratios of 2.7 and 1.9, respectively",
+    "reason": "The 1.9 at 1 h is the tumor-to-normal-tissue (T/N) ratio, not tumor/blood; the ~1.5 at 5 h tumor/blood ratio is from the other cited paper."
+   },
+   {
+    "id": "T237",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "F98 glioma BSH+BPA combination tumor/blood 2.2 ± 1.0 (i.v.) and 2.8 ± 1.3 (i.c.), tumor/brain 1.4 ± 0.4 and 3.8 ± 1.6 match ctx-0105bdb3cad2."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793244773469-dpdtaf:F",
+  "seconds": 3.864,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T199",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH doses 100 and 22.9 mg/kg at 12 h with T/B 0.6±0.2 and 0.9±0.2 match ctx-392ab2352fa3, and tumor/brain 3.0±1.6 matches ctx-5464c5def964."
+   },
+   {
+    "id": "T200",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "≈50 mg B/kg at 24 h, T/B ≈1.5 and tumor/brain ≈3 are all stated in ctx-ddee12447ae4."
+   },
+   {
+    "id": "T201",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "≈44 mg B/kg, 11–25 h, IV/IA with T/B 1.30±0.65 (IV) and 1.77±1.30 (IA) match ctx-18665be76c7c."
+   },
+   {
+    "id": "T202",
+    "verdict": "mixed",
+    "cell": "1 h 肿瘤/脑 ≈7.5",
+    "source": "tumor 32.0 [15.0; 60.0]; brain 4.25 [2.4; 4.8]",
+    "reason": "The cited mouse table gives tumor/brain ≈7.5 at 1 h for BSH, but the row's T/B range 0.4–0.8 is not from this passage (BSH T/B at 1 h is ~0.6, at 2.5 h ~0.4, at 5 h ~0.8), so the time framing is muddled; the 7.5 value itself is a computed ratio from cited values."
+   },
+   {
+    "id": "T203",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 100 mg/kg, 1–4 h, blood 13.4→1.2 and tumor 5.9→1.2 give T/B 0.44–1.0, and brain 0.6→0.1 µg/g matches ctx-d1ca7c741152."
+   },
+   {
+    "id": "T204",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA tumor/blood 0.44 at 1 h rising to ~1.5–1.7 at 5 h, with only the 5 h ratio above 1, matches ctx-405a6bb8df34 and ctx-8aef8bd8000a."
+   },
+   {
+    "id": "T205",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA at 1 h with T/B 1.9 and T/N 2.7 matches ctx-9ab57cbad73d."
+   },
+   {
+    "id": "T206",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 1–4 h blood 9.2→1.6 and tumor 12.4→3.5 give T/B 1.3–2.2, brain 4.9–5.4 µg/g, and BSH brain 0.6 at 1 h matches ctx-d1ca7c741152."
+   },
+   {
+    "id": "T207",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "T/B 2.1 (i.v.), 4.1 (i.c.), 5.6 (BBB-D i.c.) at 2.5 h and 10.9 at 500 mg/kg match ctx-0fd3bbcf677d."
+   },
+   {
+    "id": "T208",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SCCHN patients, BSH 1.2±0.4 vs BPA 4.0±1.7, with caution about extrapolation, matches ctx-3be02507d1ec and its abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793244773469-dpdtaf:G",
+  "seconds": 4.681,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T209",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "100 mg/kg, 12 h, tumor 19.9 ± 9.1 ppm and T/B 0.6 ± 0.2 all match the EORTC 11961 passage."
+   },
+   {
+    "id": "T210",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "22.9 mg/kg, 12 h, tumor 9.8 ± 3.3 ppm and T/B 0.9 ± 0.2 match both cited passages."
+   },
+   {
+    "id": "T211",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "IA group malignant glioma tumor 26.8 ± 19.5 µg/g and T/B 1.77 ± 1.30 match, with sampling 11–25 h."
+   },
+   {
+    "id": "T212",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "IV group malignant glioma tumor 20.9 ± 12.2 µg/g and T/B 1.30 ± 0.65 match."
+   },
+   {
+    "id": "T213",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH in orthotopic GL261 at 1 h: tumor 20.3 µg/g and T/B 1.4 match."
+   },
+   {
+    "id": "T214",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 1 h tumor 32.0 [15.0–60.0] and blood 54.5 [45.0–81.5] match Table 1; ~0.6 is a correct computed ratio."
+   },
+   {
+    "id": "T215",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 100 mg/kg U87 heterotopic: 1 h 5.9/13.4 and 4 h 1.2/1.2 match, ratios 0.44 and 1.0 computed correctly."
+   },
+   {
+    "id": "T216",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 200 mg/kg 2.5 h murine sarcoma: tumor 31.3 ± 4.0, blood 13.9 ± 2.5, T/B 0.7 ± 0.1 match."
+   },
+   {
+    "id": "T217",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA orthotopic GL261 at 1 h: tumor 17.8 µg/g and T/B 1.9 match."
+   },
+   {
+    "id": "T218",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 5 h tumor 7.1 [2.5–7.9] and blood 4.2 [3.8–4.8] match; ~1.5 is the stated only >1 ratio."
+   },
+   {
+    "id": "T219",
+    "verdict": "mixed",
+    "cell": "肿瘤硼浓度 34.8 / — / — µg/g",
+    "source": "The corresponding tumor values at 2.5 hours were 34.8± 6.8µg/g and 10.7± 0.7µg/g, respectively.",
+    "reason": "34.8 µg/g is the i.v. tumor value, not the i.c. value, and the row's ratio ordering (2.1/4.1/5.6) pairs i.v./i.c./i.c.+BBB-D while the tumor cell implies i.c. is 34.8."
+   },
+   {
+    "id": "T220",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "500 mg/kg i.c. at 2.5 h: tumor 94.5 µg/g and T/B 10.9 match."
+   },
+   {
+    "id": "T221",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA 700 mg/kg 1.5 h murine sarcoma: tumor 36.6 ± 11.1, blood 31.1 ± 11.1, T/B 2.3 ± 0.5 match."
+   },
+   {
+    "id": "T222",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA-Fr hamster at 3 h: tumor 36 ± 12 and blood 8 ± 1 match; ~4.5 is a correct computed ratio."
+   },
+   {
+    "id": "T223",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Head and neck SCCHN trial: BSH T/B 1.2 ± 0.4 and BPA 4.0 ± 1.7 match."
+   },
+   {
+    "id": "T224",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "50 mg/kg, 3–7 h tumor/brain ratios 3.8 (GBM) and 3.2 (AA) match."
+   },
+   {
+    "id": "T225",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Normalized 22.9 mg/kg data give tumor/brain 3.0 ± 1.6, matching Table 3."
+   },
+   {
+    "id": "T226",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "50 mg B/kg at 24 h tumor-to-brain ratio of approximately 3 matches."
+   },
+   {
+    "id": "T227",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "U87 heterotopic BSH at 1 h: tumor 5.9, brain 0.6, ratio ~9.8 computed correctly."
+   },
+   {
+    "id": "T228",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "F98 tumor:brain ratios 3.2 (i.v.), 4.3 (i.c.), 5.2 (i.c.+BBB-D) match."
+   },
+   {
+    "id": "T229",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "500 mg/kg i.c. at 2.5 h T:Br 7.5 matches."
+   },
+   {
+    "id": "T230",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "U87 heterotopic BPA at 1 h: tumor 12.4, brain 4.9, ratio ~2.5 computed correctly."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793682845051-6qz6z7:C",
+  "seconds": 3.143,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T238",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage gives 3.3 ± 0.5 for BPA oral and 3.2 ± 0.4 for BPA-F in rat 9L gliosarcoma, matching the row."
+   },
+   {
+    "id": "T239",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states BPA-F achieves tumour:blood ratio of ca. 3.5:1 in 9L gliosarcoma rat model, matching the row."
+   },
+   {
+    "id": "T240",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states tumor-to-blood ratios in human GBM patients were 1.5 to 2.4, matching the row."
+   },
+   {
+    "id": "T241",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states after 170–210 mg/kg BPA in melanoma patients the tumor-to-blood ratio was 3.40 ± 0.83, matching the row."
+   },
+   {
+    "id": "T242",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states BPA achieved T/B ratio of 1.9 at 1 h postinjection in orthotopic GL261 glioma mice, matching the row."
+   },
+   {
+    "id": "T243",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states 5 h after peritoneal injection is the only time point with tumor/blood ratio higher than 1 (~1.5), matching the row."
+   },
+   {
+    "id": "T244",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Abstract states after BPA infusion the tumour/blood ratio was 4.0 ± 1.7 in SCCHN patients, matching the row."
+   },
+   {
+    "id": "T245",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage gives 0.71 ± 0.2 for BSH in rat 9L gliosarcoma, matching the row."
+   },
+   {
+    "id": "T246",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Abstract states tumor-plasma ratios for BSH remained close to or below unity at all times in both tumors, matching the row."
+   },
+   {
+    "id": "T247",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states EORTC 11961 at 12 h with 100 and 22.9 mg/kg BSH gave tumor:blood ratios 0.6 ± 0.2 and 0.9 ± 0.2, matching the row."
+   },
+   {
+    "id": "T248",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table gives tumor(max)/blood 1.83 (1.31) and tumor(mean)/blood 1.40 (1.08) at 24 h, matching the row."
+   },
+   {
+    "id": "T249",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage gives malignant glioma T/B ratios 1.77 ± 1.30 (IA) and 1.30 ± 0.65 (IV), matching the row."
+   },
+   {
+    "id": "T250",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states BSH achieved T/B ratio of 1.4 at 1 h postinjection in orthotopic GL261 glioma mice, matching the row."
+   },
+   {
+    "id": "T251",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Abstract states after BSH infusion the tumour/blood ratio was 1.2 ± 0.4 in SCCHN patients, matching the row."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793682845051-6qz6z7:H",
+  "seconds": 3.837,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T269",
+    "verdict": "mixed",
+    "cell": "BSH 0.6 ± 0.2 至 1.2；部分报道 1.3–2.0",
+    "source": "The corresponding tumor:blood concentration ratios were 0.6 ± 0.2 and 0.9 ± 0.2 for the patients who were treated with 100 and 22.9 mg of BSH/kg body weight",
+    "reason": "The 0.6 ± 0.2 value is from the EORTC 11961 phase I trial (100 mg/kg BSH), not the human GBM clinical setting the row cites, and the 1.3–2.0 range comes from Gabel's European multicenter data, not the cited passages."
+   },
+   {
+    "id": "T270",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 1.2 ± 0.4 and BPA 4.0 ± 1.7 tumor/blood ratios in the head and neck squamous cell carcinoma phase I trial match the cited passages."
+   },
+   {
+    "id": "T271",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Rat 9L gliosarcoma tumor:blood ratios of 0.71 ± 0.2 for BSH and 3.3 ± 0.5/3.2 ± 0.4 for BPA match the cited passage."
+   },
+   {
+    "id": "T272",
+    "verdict": "mixed",
+    "cell": "BSH 0.44–1.4",
+    "source": "BSH achieved a tumor boron concentration of 20.3 μg/g at 1 h postinjection (Fig. 8E), with T/N and T/B ratios of 3.7 and 1.4",
+    "reason": "The BSH range 0.44–1.4 is not supported; the cited mouse glioma data give BSH T/B of 1.4 and BPA T/B of 1.9, and the 0.44 value is not in any cited passage."
+   },
+   {
+    "id": "T273",
+    "verdict": "mixed",
+    "cell": "BSH >3；约 8；3.0–3.8；中位最高 13.9",
+    "source": "The tumor:brain boron concentration ratios for these two compounds, BHS and BSSB, were very high, that is, ~8 and ~17",
+    "reason": "The ~8 tumor:brain ratio is for BSH in the rat 9L model, while 3.0–3.8 and 13.9 are human GBM values, so the row mixes model and population conditions."
+   },
+   {
+    "id": "T274",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH not crossing the intact BBB and BPA being actively transported via LAT1 match the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793753319191-dn0uxr:A",
+  "seconds": 2.24,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T275",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "RESONATE-2 phase 3, untreated ≥65, n=269, ORR 86% vs 35%, PFS HR 0.16, 24-month OS 98% vs 85%, comparator chlorambucil all match the abstract."
+   },
+   {
+    "id": "T276",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 1b-2 relapsed/refractory, 85 patients, ORR 71% plus 18% PR-L, 26-month PFS 75% and OS 83% all match the abstract."
+   },
+   {
+    "id": "T277",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 1b/2 relapsed/refractory, 134 patients, ORR 94% including PR-L, 45-month PFS 62% all match the abstract."
+   },
+   {
+    "id": "T278",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 1 with treatment-naive and relapsed/refractory CLL/SLL, 78 evaluable, ORR 96.2%, 12-month PFS 100% all match the abstract."
+   },
+   {
+    "id": "T279",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 2 single-arm Chinese relapsed/refractory, 91 evaluable, ORR 84.6%, 12-month OS 96% all match the abstract."
+   },
+   {
+    "id": "T280",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 1-2, 247 prior BTK inhibitor patients, ORR 73.3% (82.2% with PR-L), median PFS 19.6 months all match the abstract."
+   },
+   {
+    "id": "T281",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 1 CaDAnCe-101, 66 response-evaluable heavily pretreated R/R patients, ORR 86.4%, 12-month PFS 79.2% all match the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793753319191-dn0uxr:E",
+  "seconds": 1.844,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T282",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (n=269, ≥65岁, ORR 86% vs 35%, PFS not reached vs 18.9 months, HR 0.16) match the RESONATE-2 abstract."
+   },
+   {
+    "id": "T283",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Ibrutinib-rituximab vs FCR, previously untreated ≤70 years, PFS and OS superior all match the E1912 abstract."
+   },
+   {
+    "id": "T284",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 1b/2, n=85, R/R, ORR 71%, additional 20%/15% PR-L, 26-month PFS 75% all match the 2013 ibrutinib abstract."
+   },
+   {
+    "id": "T285",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Acalabrutinib 100 mg bid, phase 1b/2, n=134, R/R, ORR including PR-L 94%, 45-month PFS 62% all match."
+   },
+   {
+    "id": "T286",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Zanubrutinib phase 2, 91 evaluable, Chinese R/R, ORR 84.6%, 12-month OS 96% all match the abstract."
+   },
+   {
+    "id": "T287",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase 1, 78 evaluable CLL/SLL (treatment-naive and R/R), ORR 96.2%, 12-month PFS 100% all match."
+   },
+   {
+    "id": "T288",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Pirtobrutinib phase 1-2, 247 prior cBTKi patients, ORR 73.3% (82.2% with PR-L), median PFS 19.6 months all match."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793682845051-6qz6z7:F",
+  "seconds": 4.3,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T252",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA oral in 9L gliosarcoma rat, tumor:blood 3.3 ± 0.5 matches the passage."
+   },
+   {
+    "id": "T253",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA-F in 9L gliosarcoma rat, 3.2 ± 0.4 matches the passage."
+   },
+   {
+    "id": "T254",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA-F tumor:blood and tumor:brain ~3.5:1 in 9L gliosarcoma rat matches the review passage."
+   },
+   {
+    "id": "T255",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Human GBM tumor-to-blood 1.5–2.4 and brain-to-blood 0.7–1.0 match the passage."
+   },
+   {
+    "id": "T256",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "U87 heterotopic SCID mouse BPA at 1 h: blood 9.2 ± 1.3, tumor 12.4 ± 2.2 µg/g, ratio ~1.35 computed correctly."
+   },
+   {
+    "id": "T257",
+    "verdict": "mixed",
+    "cell": "1.9",
+    "source": "BPA achieved a tumor boron concentration of 17.8 μg/g at 1 h postinjection, with T/N and T/B ratios of 2.7 and 1.9, respectively",
+    "reason": "The 1.9 T/B ratio is for BPA in the orthotopic GL261 model but the passage does not state the 1 h time point for that ratio; the 1 h value belongs to the tumor concentration, and the model is GL261 with FPBA-BSH comparison, not clearly a plain BPA 1 h ratio."
+   },
+   {
+    "id": "T258",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA at 5 h after peritoneal injection is the only time point with tumor/blood ratio >1 (~1.5), matching the passage."
+   },
+   {
+    "id": "T259",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH 9L gliosarcoma tumor:blood 0.71 ± 0.2 and tumor:brain ~8 (BSSB ~17) match the passage."
+   },
+   {
+    "id": "T260",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH tumor-plasma ratios close to or below unity and tumor-brain ratios markedly >1 in RIF1 and B16 models match the abstract."
+   },
+   {
+    "id": "T261",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "EORTC 11961, 100 mg/kg BSH, 12 h, tumor:blood 0.6 ± 0.2 matches the passage."
+   },
+   {
+    "id": "T262",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "22.9 mg/kg normalized tumor:blood 0.9 ± 0.2 and tumor:brain 3.0 ± 1.6 match the cited passages."
+   },
+   {
+    "id": "T263",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Japanese malignant glioma patients, intracarotid 1.77 ± 1.30 and intravenous 1.30 ± 0.65 match the passage."
+   },
+   {
+    "id": "T264",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Tumor-to-blood ratio about 2:1 at 17.5 h after intracarotid BSH infusion in 39 patients matches the passage."
+   },
+   {
+    "id": "T265",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "24 h after start of BSH: mean tumor/blood 1.40 (median 1.08) and mean tumor/healthy brain 13.9 match the table."
+   },
+   {
+    "id": "T266",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Orthotopic glioma mouse BSH at 1 h: blood 54.5, tumor 32.0 µg/g, ratio ~0.6 computed correctly."
+   },
+   {
+    "id": "T267",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Head and neck SCC patients, 3 cases, BPA tumor/blood 4.0 ± 1.7 matches the abstract."
+   },
+   {
+    "id": "T268",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Head and neck SCC patients, 3 cases, BSH tumor/blood 1.2 ± 0.4 matches the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793774703624-pjr358:C",
+  "seconds": 2.067,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T295",
+    "verdict": "mixed",
+    "cell": "阈值约20–30 μg/g、T/N≥3:1[ctx-8f24280fa256]",
+    "source": "The generally accepted therapeutic threshold (~20–30 µg 10B/g tumor tissue) and tumor-to-normal tissue ratio (>3–4:1)",
+    "reason": "The threshold and T/N ratio are general BNCT therapeutic criteria, not BPA-specific distribution indicators as the row attaches them."
+   },
+   {
+    "id": "T296",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Extracellular/BBB-disrupted accumulation and T/N higher than BPA with T/B close to 1 are both in the cited passage."
+   },
+   {
+    "id": "T297",
+    "verdict": "mixed",
+    "cell": "粒径约40 nm[ctx-8c84740c911c]",
+    "source": "PEGylated polyborane-loaded liposomes, with diameters of 100 and 200 nm",
+    "reason": "The ~40 nm size refers to the overall liposome biodistribution study, while the PEGylated formulations evaluated were 100 and 200 nm."
+   },
+   {
+    "id": "T298",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Receptor-mediated uptake, nuclear localization, subcellular-level dosimetry models, and the abstract's T/N 6–17 are all supported."
+   },
+   {
+    "id": "T299",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SIMS/EELS subcellular mapping and absence of quantitative distribution values are consistent with the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793774703624-pjr358:F",
+  "seconds": 1.789,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T305",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "LAT1 uptake, 18F-BPA PET planning, heterogeneous distribution, clinical T/B and T/S measurement, melanoma T/B 1.48–3.82 and blood peak 15.59–30.05 μg/g all match the cited passages."
+   },
+   {
+    "id": "T306",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Predominantly extracellular/BBB-disrupted passive accumulation, limited intracellular uptake, high T/N and T/B ≈1 are all stated in the cited passages."
+   },
+   {
+    "id": "T307",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Nuclear targeting with direct DNA damage and preclinical-only status match the table and passage; lack of human tissue distribution data is a reasonable inference from preclinical-only status."
+   },
+   {
+    "id": "T308",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Receptor/EPR-mediated uptake, nuclear localization modification, animal T/N 6–17, PEGylated liposome >100 μg/g at 12 h and T/B >5 all match the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793753319191-dn0uxr:H",
+  "seconds": 2.315,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T289",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "85 patients, phase 1b-2, ORR 71%, additional 18% PR-L, 26-month PFS 75% and OS 83% all match the ibrutinib abstract."
+   },
+   {
+    "id": "T290",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "134 R/R patients, phase 1b/2, ORR 94% including PR-L, 45-month PFS 62%, median PFS not reached all match."
+   },
+   {
+    "id": "T291",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "91 evaluable Chinese R/R phase 2 patients, ORR 84.6% with CR 3.3%, 12-month OS 96% all match the abstract."
+   },
+   {
+    "id": "T292",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "78 efficacy-evaluable CLL/SLL patients in the phase 1 dose-finding/expansion, ORR 96.2%, 12-month PFS 100% all match."
+   },
+   {
+    "id": "T293",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "247 prior covalent BTKi patients in phase 1-2, ORR 73.3% (82.2% with PR-L), median PFS 19.6 months all match."
+   },
+   {
+    "id": "T294",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "66 response-evaluable heavily pretreated R/R phase 1 patients, ORR 86.4%, 12-month PFS 79.2% all match."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793774703624-pjr358:E",
+  "seconds": 2.646,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T300",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (350 mg/kg, T/B 1.48–3.82, S/B 0.81–1.99, blood peak 15.59–30.05 μg/g, n=3) and LAT1 mechanism match the cited passages."
+   },
+   {
+    "id": "T301",
+    "verdict": "mixed",
+    "cell": "T/N 评价不一（[ctx-86e50601498a]高 vs [ctx-fa485cd1f129]中等）",
+    "source": "This feature allows BSH to achieve a T/N ratio much higher than that of BPA and a T/B ratio close to 1 [99,100,101]. / BSH (sodium borocaptate) | Predominantly extracellular; accumulation in BBB-disrupted regions | ... | Limited intracellular uptake; modest tumor:normal ratio",
+    "reason": "The 'high T/N' claim is in ctx-86e50601498a, but the 'modest tumor:normal ratio' is in ctx-fa485cd1f129's table, not the cited passage for that tag; the row attributes it to the wrong source."
+   },
+   {
+    "id": "T302",
+    "verdict": "misread",
+    "cell": "PEG 化聚硼烷脂质体（约 40 nm）",
+    "source": "PEGylated polyborane-loaded liposomes, with diameters of 100 and 200 nm, had better tumor-to-blood boron concentration ratios ... the study elucidated the biodistribution behavior of ~40 nm liposomes",
+    "reason": "The ~40 nm size belongs to a different liposome study, while the PEGylated polyborane liposomes with the 8–24 h/12 h/4–24 h data were 100 and 200 nm."
+   },
+   {
+    "id": "T303",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "T/N 6–17, heterogeneous distribution, prolonged retention, and subcellular dose models all match the cited passage and abstract."
+   },
+   {
+    "id": "T304",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Boron cluster stability/functionalization and SIMS/EELS subcellular imaging with practical limitations match the cited passage and abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793967714557-m8n6wa:D",
+  "seconds": 1.17,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T325",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The JHN002 trial's 71% objective response rate and 2-year OS of 58% (recurrent) and 100% (locally advanced) match the cited passage."
+   },
+   {
+    "id": "T326",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 2001–2007 Japanese study of 62 head and neck cancer patients with MST 10.1 months and 1-year OS 43.2% matches the passage."
+   },
+   {
+    "id": "T327",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 1999–2012 study of 29 patients with 76% response and median PFS 7.5 months matches the passage."
+   },
+   {
+    "id": "T328",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 1998–2007 Japanese BSH/BPA glioma studies with reported median survival of 10.8–27.1 months match the passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793967714557-m8n6wa:C",
+  "seconds": 1.755,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T318",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ORR 71% and 2-year OS 58% for recurrent patients match the JHN002 Phase II passage."
+   },
+   {
+    "id": "T319",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "2-year OS 100% for locally advanced patients matches the cited passage."
+   },
+   {
+    "id": "T320",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "~70% response rates with acceptable toxicity in the 2021 accelerator trial match the passage."
+   },
+   {
+    "id": "T321",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "62 patients, MST 10.1 months, 1-year OS 43.2% (2001–2007) match the passage."
+   },
+   {
+    "id": "T322",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "76% response and median PFS 7.5 months in 29 patients (1999–2012) match the passage."
+   },
+   {
+    "id": "T323",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "15 mg/kg, tumor boron >20 μg/g, T/B and T/N 20–30 times threshold match the passage."
+   },
+   {
+    "id": "T324",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Tumor-to-brain ratio 26.3 at 18 h and tumor boron 1.83 ppm in glioblastoma models match the passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793967714557-m8n6wa:A",
+  "seconds": 1.927,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T313",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ORR 71% from Phase II JHN002, approval and insurance coverage in Japan, and Phase II stage all match the cited passages."
+   },
+   {
+    "id": "T314",
+    "verdict": "mixed",
+    "cell": "已临床部署（日、阿根廷、中国）",
+    "source": "Mature techniques for generating therapeutic neutron beams have been clinically implemented in countries such as Japan and Argentina. These techniques involve the proton bombardment of lithium/beryllium targets.",
+    "reason": "The cited passage names only Japan and Argentina as clinically implemented for proton-bombardment Li/Be targets; China is listed elsewhere only as constructing or planning centers, so the row attaches China to the wrong condition."
+   },
+   {
+    "id": "T315",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA and BSH as the only agents used in clinical BNCT trials matches the cited passages."
+   },
+   {
+    "id": "T316",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Carborane clusters and nano/liposomal carriers as preclinical (in vitro/animal) matches the cited passages."
+   },
+   {
+    "id": "T317",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "18F-BPA PET, boron MRI, and BNCT+ICI as translational/preclinical matches the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793774703624-pjr358:H",
+  "seconds": 2.363,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T309",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "T/B 1.48–3.82, mouse kidney 37.8 ± 24.8 μg/g, LAT1 uptake, PET quantifiable, and intratumoral heterogeneity not reflected by blood are all in the cited passages attached to BPA."
+   },
+   {
+    "id": "T310",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BSH passive transport, predominantly extracellular, accumulation in BBB-disrupted regions, T/B near 1 and high T/N are all in the cited passages."
+   },
+   {
+    "id": "T311",
+    "verdict": "mixed",
+    "cell": "证据层级：临床前（体外/动物）",
+    "source": "Preclinical only; toxicity/dosimetry under investigation",
+    "reason": "The cited table lists boronated nucleosides/DNA-intercalators as preclinical only, but the row's 'transporter-targeted small molecules' element (GluB-2/ASCT2) is a separate entry, so the combined nuclear-targeting/transporter-targeting row is not a single source category."
+   },
+   {
+    "id": "T312",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "T/N 6–17, PEGylated polyborane liposomes >30 μg/g, T/B >5, and >100 μg/g at 12 h are all in the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793967714557-m8n6wa:F",
+  "seconds": 1.709,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T329",
+    "verdict": "mixed",
+    "cell": "日本、阿根廷临床实施；中国NeuPex/IHNI-1",
+    "source": "Two compact neutron sources, one being miniature reactor-based (IHNI-1) and the other one being accelerator-based (NeuPex), have entered the clinical research phase",
+    "reason": "The row lists NeuPex/IHNI-1 under accelerator-based neutron sources, but the source describes IHNI-1 as miniature reactor-based, not accelerator-based."
+   },
+   {
+    "id": "T330",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BPA/BSH as second-generation boron agents and the basis of all clinical BNCT trials is supported by the cited passages."
+   },
+   {
+    "id": "T331",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Carborane, liposome, and polymer third-generation carriers in preclinical (mouse/cell) testing are supported by the cited passages."
+   },
+   {
+    "id": "T332",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "AIE-carborane, 64Cu porphyrin, and Gd liposome theranostic agents in animal models are all described in the cited passage."
+   },
+   {
+    "id": "T333",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BNCT plus immune checkpoint inhibitors with enhanced immunogenicity and synergy, mainly mechanistic/preclinical, is supported by the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793967839456-s07ey9:A",
+  "seconds": 2.124,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T334",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (advanced B16F10 melanoma, radioresistant/immunotherapy-resistant, suppression at treated and shielded distant sites, CD8+ T and serum HMGB1 increase, CD8 depletion abolishing effect) match the B-NIT abstract."
+   },
+   {
+    "id": "T335",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "53.15 µg/g 10B, T/N 3.95, 50-day survival extension, 4.2-fold CD8+ increase, 68% Treg reduction, and 50% complete regression with anti-PD-1 all match the M@PLGA-10BN abstract."
+   },
+   {
+    "id": "T336",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Ectopic colon cancer, BPA-BNCT, strong local effect, abscopal effect in contralateral non-irradiated leg, and less lymph node metastasis vs SHAM and BO all match the BNCT+BCG abstract."
+   },
+   {
+    "id": "T337",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Inhibition of distal tumor growth and metastasis, high complete regression rate, and memory T cells in immunized mice all match the BN-R837@PVP abstract."
+   },
+   {
+    "id": "T338",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Reduced boron dose with superior efficacy vs BPA, enhanced intratumoral immune infiltration, distant tumor suppression, and synergy with adoptive T cell/ICI all match the Albumin@MnB abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793967839456-s07ey9:F",
+  "seconds": 2.657,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T349",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "B16F10 radioresistant/immunotherapy-resistant model, abscopal inhibition at treated and shielded sites, CD8 depletion abolishing effect, effector memory T cells and HMGB1 elevation all match the cited passages."
+   },
+   {
+    "id": "T350",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Polyboronate ester micelle with anti-PD-L1 increasing CD3+/CD4+/CD8α+ infiltration and prolonging tumor growth delay matches ctx-e2993c83e934."
+   },
+   {
+    "id": "T351",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "10B/siPD-L1 silencing basal and radiation-induced PD-L1, enhancing DNA damage/ICD and inhibiting metastasis in breast cancer matches the cited passages."
+   },
+   {
+    "id": "T352",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PLX-3397 reducing monocytic MDSCs and TAMs, increasing CD8+ infiltration and extending survival up to 30 days matches ctx-e2993c83e934."
+   },
+   {
+    "id": "T353",
+    "verdict": "mixed",
+    "cell": "CD47-SIRPα 阻断脂质体",
+    "source": "employing nucleus-targeted DOX–CB liposomes to co-deliver CRISPR/CD47 constructs",
+    "reason": "The cited source describes a nucleus-targeted DOX-carborane liposome co-delivering CRISPR/CD47, not a CD47-SIRPα blocking liposome."
+   },
+   {
+    "id": "T354",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "53.15 µg/g 10B, 50-day survival extension, 4.2-fold CD8 increase, 68% Treg reduction and 50% complete regression in orthotopic GL261 all match the abstract."
+   },
+   {
+    "id": "T355",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BDIX rat colon cancer with local, regional and abscopal effects and reduced lymph node metastasis matches the cited passages."
+   },
+   {
+    "id": "T356",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Antigen presentation as rate-limiting step, distal tumor inhibition, complete regression and immune memory with R837 match the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793967839456-s07ey9:D",
+  "seconds": 3.035,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T339",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "B16F10 advanced melanoma model, abscopal suppression at shielded site, CD62L-CD44+ effector memory and CD69+ early-activated T cells, and complete loss of efficacy after CD8 depletion all match the cited passages."
+   },
+   {
+    "id": "T340",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Polyboronate ester micelle with anti-PD-L1 in melanoma, increased CD3+/CD4+/CD8α+ infiltration and prolonged tumor growth delay match the cited passages."
+   },
+   {
+    "id": "T341",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "10B/siPD-L1 nanoparticles silencing basal and radiation-induced PD-L1, enhancing DNA damage/ICD and inhibiting metastasis in a breast cancer model match the cited passages."
+   },
+   {
+    "id": "T342",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "DOX-CB nucleus-targeted liposome with CRISPR/CD47 in glioblastoma, tripled nuclear boron vs BSH, DC maturation, CD8+ infiltration and IL-1β/IL-12/TNF-α elevation match the cited passages."
+   },
+   {
+    "id": "T343",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PLX-3397 reducing monocytic MDSCs and TAMs, increasing CD8+ infiltration and extending survival up to 30 days matches the cited passage."
+   },
+   {
+    "id": "T344",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BDIX rat colon cancer with BCG, BNCT as main local effector, BCG as main abscopal effector, and reduced lymph node metastasis match the cited passages."
+   },
+   {
+    "id": "T345",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Boron capsules with imiquimod (R837) converting cold to hot tumors, inhibiting primary and distant tumors in hormonal mouse models, and BTC vaccine inducing memory match the cited passages."
+   },
+   {
+    "id": "T346",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BNCT-EV-pulsed DC vaccine inhibiting primary tumor and lung metastasis and inducing long-term immune memory in melanoma matches the cited passages."
+   },
+   {
+    "id": "T347",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "M@PLGA-10BN in orthotopic GL261 glioma with 53.15 µg/g 10B, T/N 3.95, 50-day survival extension, 4.2-fold CD8+ increase, 68% Treg reduction and 50% complete regression match the abstract."
+   },
+   {
+    "id": "T348",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Albumin@MnB achieving tumor suppression at reduced boron doses, enhancing intratumoral immune infiltration and suppressing distant tumors with adoptive T cell therapy/ICIs matches the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793967839456-s07ey9:G",
+  "seconds": 2.207,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T357",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "B16F10 advanced melanoma, ICI-resistant, suppression at treated and shielded distal sites, CD8-dependent, effector memory/early activated T cell increases all match the cited passages."
+   },
+   {
+    "id": "T358",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Polyboronate ester micelle with anti-PD-L1 increasing CD3+/CD4+/CD8α+ infiltration and prolonging tumor growth delay matches ctx-e2993c83e934."
+   },
+   {
+    "id": "T359",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "10B/siPD-L1 silencing basal and radiation-induced PD-L1, enhancing DNA damage/ICD and inhibiting metastasis in a breast cancer model matches the cited passages."
+   },
+   {
+    "id": "T360",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Orthotopic GL261, 10B 53.15 µg/g, T/N 3.95, 50-day survival extension, CD8 4.2-fold, Treg 68% reduction, 50% complete regression all match the abstract."
+   },
+   {
+    "id": "T361",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "BNCT + BCG in an ectopic colon cancer model showing local, regional and abscopal effects with reduced lymph node metastasis matches the abstract."
+   },
+   {
+    "id": "T362",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "R837/BNCT converting cold to hot tumors, increasing CD4+/CD8+ infiltration, inhibiting distal tumors/metastasis and inducing memory T cells matches the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793968526691-j95inw:A",
+  "seconds": 1.908,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T363",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "LNP-INT01 with Cas9 mRNA + sgRNA, single IV in mice/rats, >97%/>90% serum TTR reduction, editing persisting ≥12 months all match the passage."
+   },
+   {
+    "id": "T364",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "LNP-RNP + template DNA injected into mouse cornea with first wide-spread cornea editing matches the abstract."
+   },
+   {
+    "id": "T365",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CrLNPs show high editing in various cancer cell lines in vitro and significant editing in tumor tissue in vivo, matching the row."
+   },
+   {
+    "id": "T366",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Tumor-derived exosomes delivering Cas9 plasmid, selective accumulation in SKOV3 xenograft tumors, and PARP-1 editing inducing apoptosis all match."
+   },
+   {
+    "id": "T367",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PAMAM dendrimer-Cas9 RNP conjugate, in vitro only, ~100% GFP deletion in HEK293 and 20% VEGF in ARPE-19 match the abstract."
+   },
+   {
+    "id": "T368",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "AAV high infectivity, long-term expression, cargo/immunogenicity limits, and the AAV LCA clinical trial are supported by the two cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793968526691-j95inw:D",
+  "seconds": 1.899,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T369",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "AAV preclinical/clinical use, high transduction, tissue tropism, long expression, packaging capacity, immunogenicity, high-dose liver toxicity, and insertional mutagenesis are all supported by the cited passages."
+   },
+   {
+    "id": "T370",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Mouse/rat liver TTR editing, mouse cornea, tumor models, transient editing, repeat dosing, RNP/mRNA delivery, and limitations (extrahepatic targeting, endosomal escape, limited clinical data) are all supported by the cited passages."
+   },
+   {
+    "id": "T371",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The exosome row's mouse ovarian cancer SKOV3 xenograft model, PARP-1 editing, natural carrier, tumor tropism, and single-model/scale-up caveats match the cited passage."
+   },
+   {
+    "id": "T372",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "In vitro HEK293/ARPE-19 editing, low toxicity, chemical modification, and responsive linker design are supported, and the passage itself notes in vivo editing remains future work."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793968526691-j95inw:F",
+  "seconds": 1.97,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T373",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "AAV as leading in vivo vector, serotype tropism for liver/lungs/CNS, clinical LCA trial, and packaging/immunogenicity/liver toxicity/off-target limits all appear in the cited passages."
+   },
+   {
+    "id": "T374",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "LNP-INT01 Cas9 mRNA+sgRNA, single IV, liver TTR editing >97% mice/>90% rats, ≥12 months, multi-dosing all match the cited passage."
+   },
+   {
+    "id": "T375",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CrLNP tumor editing and LNP-RNP mouse cornea wide-spread editing match the cited abstracts; endosomal escape/tissue selectivity limits are supported."
+   },
+   {
+    "id": "T376",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Exosome SKOV3 PARP-1/cisplatin and DNA nanoclew U2OS.EGFP intratumoral EGFP editing match the cited passages."
+   },
+   {
+    "id": "T377",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "VLP as transient delivery system potentially solving AAV issues, with limited evidence, matches the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1793968526691-j95inw:G",
+  "seconds": 2.254,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T378",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Viral vectors (AAV/AdV/LV) with DNA cargo, local/systemic routes, high transduction and tissue tropism, packaging/immunogenicity/off-target limits, and AAV in in vivo clinical trials are all supported by the cited passages."
+   },
+   {
+    "id": "T379",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "LNP with mRNA/RNP, transient and repeatable dosing, scalability, extrahepatic targeting and endosomal escape limits, and RNA formats in early clinical trials are all supported by the cited passages."
+   },
+   {
+    "id": "T380",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Polymer/inorganic nanoparticles with RNP/plasmid cargo, preclinical stage, chemical functionalization and high loading, and toxicity/targeting/scalability limits are supported by the cited passages."
+   },
+   {
+    "id": "T381",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Exosome/VLP with plasmid/RNP cargo, preclinical stage, natural tropism and transient delivery, and loading/production/safety limits are supported by the cited passages."
+   },
+   {
+    "id": "T382",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Stimuli-responsive nanoparticles for RNP/mRNA, preclinical stage, spatiotemporal control, and complex design with limited translational evidence are supported by the cited review."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794049792631-r7nyeg:F",
+  "seconds": 1.039,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T405",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values and conditions (phase 3b open-label RCT, obesity without T2D, tirzepatide 10/15 mg vs semaglutide 1.7/2.4 mg max tolerated, 72 weeks, -20.2% vs -13.7%, waist -18.4 vs -13.0 cm, more participants with ≥10/15/20/25% weight reduction) match the cited abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794049792631-r7nyeg:C",
+  "seconds": 2.8,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T383",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURMOUNT-5 design, population, 72 weeks, max tolerated dose, and −20.2% vs −13.7% with P<0.001 all match the abstract."
+   },
+   {
+    "id": "T384",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Waist circumference −18.4 cm vs −13.0 cm with P<0.001 matches the SURMOUNT-5 abstract."
+   },
+   {
+    "id": "T385",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "≥20% and ≥25% responder rates 50%/33% vs 27%/16% match the narrative review table."
+   },
+   {
+    "id": "T386",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Pooled MD −5.19 kg (−7.96 to −2.42), I²=88.5%, from 3 head-to-head studies matches the meta-analysis abstract."
+   },
+   {
+    "id": "T387",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "4 direct comparative studies, 28,827 patients, mean 35.9 weeks, −11.4% vs −7.3%, MD −4.84 kg (−6.21 to −3.47) all match."
+   },
+   {
+    "id": "T388",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NMA of 28 RCTs, 34,367 participants, percentage weight MD 6.10% (3.64–8.57) matches."
+   },
+   {
+    "id": "T389",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURPASS-2 HbA1c −2.01 to −2.30% vs −1.86%, P<0.001, matches the review table."
+   },
+   {
+    "id": "T390",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURPASS-2 weight −7.6 to −11.2 kg vs −5.7 kg, P<0.001, matches the review table."
+   },
+   {
+    "id": "T391",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NMA HbA1c MD 0.33% (0.20–0.46) matches."
+   },
+   {
+    "id": "T392",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Indirect comparison of tirzepatide 10/15 mg vs semaglutide 2.4 mg in T2D with overweight/obesity showing greater HbA1c/weight reduction matches the ITC."
+   },
+   {
+    "id": "T393",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Real-world matched GLP-1 RA-naïve cohort at 12 months: −1.3%/−10.2 kg vs −0.9%/−6.1 kg, P<0.001, matches."
+   },
+   {
+    "id": "T394",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Serious adverse events RR 1.83 (1.18–2.85) from the 3-study meta-analysis matches."
+   },
+   {
+    "id": "T395",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "No significant difference in GI events and 17%–22% vs ~18% match the meta-analysis and review table."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794049792631-r7nyeg:E",
+  "seconds": 1.962,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T396",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Weight changes −13.7% vs −20.2% at 72 weeks in obesity without T2DM at maximum tolerated dose match SURMOUNT-5."
+   },
+   {
+    "id": "T397",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Waist circumference −13.0 cm vs −18.4 cm at week 72 matches the cited trial."
+   },
+   {
+    "id": "T398",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURPASS-2 weight loss −5.7 kg (semaglutide 1 mg) vs −7.6 to −11.2 kg (tirzepatide) matches the table."
+   },
+   {
+    "id": "T399",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "HbA1c −1.86% vs −2.01 to −2.30% favoring tirzepatide (p<0.001) matches."
+   },
+   {
+    "id": "T400",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "−7.3% vs −11.4%, MD −4.84 kg, and the other analysis's −5.19 kg and RR 1.50 are all in the cited abstracts."
+   },
+   {
+    "id": "T401",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "≥20%/≥25% responders 27%/16% vs 50%/33% match the narrative review table."
+   },
+   {
+    "id": "T402",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "GI AEs ~18% vs 17–22%, similar, match the cited sources."
+   },
+   {
+    "id": "T403",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Serious AE RR 1.83 (95% CI 1.18–2.85) with semaglutide as reference matches the meta-analysis."
+   },
+   {
+    "id": "T404",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Hypoglycemia 0.4% vs 0.2–1.7%, slightly higher with tirzepatide, matches the table."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794071399513-5fqq2w:C",
+  "seconds": 2,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T415",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CCD values (1.4 at 25 °C, 2.0 at 60 °C, unmodified 0.4), Li6Zr2O7→Li2O/Li2ZrO3 at grain boundaries, and 2000 h at 0.3 mA cm⁻² all match the cited passages."
+   },
+   {
+    "id": "T416",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.95 mA cm⁻² at RT, 1000 h at 0.5 mA cm⁻², 4 wt% MgO, and improved mechanical/lower electronic conductivity all match the abstract."
+   },
+   {
+    "id": "T417",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "High-am 1.15 vs low-am 0.15 mA cm⁻² at 60 °C/11 MPa, 14.5 h values 0.45 vs 0.2, ~4 wt% amorphous Li2O/Li2O–SiO2, and in-situ SEM plating all match."
+   },
+   {
+    "id": "T418",
+    "verdict": "mixed",
+    "cell": "70-nm microbattery cycled at 10C for >500 cycles",
+    "source": "microbatteries with an electrolyte thickness as low as 70 nm, which withstand charge-discharge at 0.2 mA cm -2 for over 500 cycles",
+    "reason": "The 70-nm microbattery cycling is at 0.2 mA cm⁻², not 10C; the 10C/500-cycle claim comes from a different (earlier) abstract version."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794049792631-r7nyeg:H",
+  "seconds": 2.885,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T406",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURMOUNT-5 72-week percent weight change −20.2% vs −13.7% (P<0.001) in obesity without T2D at maximum tolerated dose matches the cited passages."
+   },
+   {
+    "id": "T407",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "≥20% and ≥25% responder rates 50%/33% vs 27%/16% are in the narrative review table and SURMOUNT-5 context."
+   },
+   {
+    "id": "T408",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Waist circumference −18.4 cm vs −13.0 cm (P<0.001) at week 72 matches the SURMOUNT-5 results."
+   },
+   {
+    "id": "T409",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURPASS-2 40-week weight loss −7.6 to −11.2 kg vs −5.7 kg (P<0.001) matches the narrative review table."
+   },
+   {
+    "id": "T410",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Meta-analysis mean differences −5.19 kg and −4.84 kg favoring tirzepatide are both reported in the cited abstracts."
+   },
+   {
+    "id": "T411",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "SURPASS-2 HbA1c reduction −2.01% to −2.30% vs −1.86% (P<0.001) matches the narrative review table."
+   },
+   {
+    "id": "T412",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Real-world 12-month GLP-1-naïve HbA1c/weight changes −1.3%/−10.2 kg vs −0.9%/−6.1 kg (P<0.001) match the abstract."
+   },
+   {
+    "id": "T413",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "GI adverse events 17%–22% vs ~18%, described as similar, match the narrative review table."
+   },
+   {
+    "id": "T414",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Serious adverse events RR 1.83 (95% CI 1.18–2.85) with tirzepatide vs semaglutide matches the meta-analysis abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794071399513-5fqq2w:E",
+  "seconds": 2.243,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T419",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 0.4 mA cm⁻² CCD for unmodified LLZT-M is stated in the cited Results passage."
+   },
+   {
+    "id": "T420",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 0.6 mA cm⁻² CCD for LLZT-M′ with clean grain boundaries is stated in the cited passage."
+   },
+   {
+    "id": "T421",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 1.0 mA cm⁻² CCD for LLZT-4Li2ZrO3 (Li2ZrO3 only, no in-situ Li2O) is stated in the cited passage."
+   },
+   {
+    "id": "T422",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.4/2.0 mA cm⁻² at 25/60 °C, Au interlayer symmetric cell, and 2000 h at 0.3 mA cm⁻² all match the cited passages."
+   },
+   {
+    "id": "T423",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.95 mA cm⁻² at RT and 1000 h at 0.5 mA cm⁻² for LLZTO-4 wt% MgO match the abstract."
+   },
+   {
+    "id": "T424",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.15 mA cm⁻² CCD and 60 °C/11 MPa test conditions match the cited passages."
+   },
+   {
+    "id": "T425",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "3.2 mA cm⁻² with no penetration in symmetric cells and 70 nm films cycled >500 times match the cited passages."
+   },
+   {
+    "id": "T426",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.3 mA cm⁻² at RT without external pressure for aLLZO coating on crystalline LLZO matches the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794071399513-5fqq2w:G",
+  "seconds": 2.622,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T427",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Unmodified LLZT-M CCD of 0.4 mA cm⁻² is stated in ctx-9f77e2c9a71b; RT is consistent with the paper's room-temperature tests."
+   },
+   {
+    "id": "T428",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.4 mA cm⁻² at 25 °C, 2.0 mA cm⁻² at 60 °C, 30 min steps, and 2000 h at 0.3 mA cm⁻² all match the cited passages."
+   },
+   {
+    "id": "T429",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.95 mA cm⁻² at RT and 1000 h at 0.5 mA cm⁻² match the abstract of ctx-f868839c4de7."
+   },
+   {
+    "id": "T430",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.15 mA cm⁻² CCD and 60 °C/11 MPa test conditions match the cited passages."
+   },
+   {
+    "id": "T431",
+    "verdict": "mixed",
+    "cell": "500 cycles at 10C (published) / 0.2 mA cm⁻² (preprint)",
+    "source": "cycled at 10C for over 500 cycles ... withstand charge-discharge at 0.2 mA cm⁻² for over 500 cycles",
+    "reason": "The 10C and 0.2 mA cm⁻² cycling conditions come from two versions of the same paper, not a published vs. preprint distinction as the row implies."
+   },
+   {
+    "id": "T432",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.3 mA cm⁻² at room temperature without external pressure matches the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794071399513-5fqq2w:H",
+  "seconds": 2.615,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T433",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "0.4 mA cm⁻² for unmodified LLZT-M is in the cited passage; the Au interlayer is described for the LLZT-4LZO symmetric cells, but the row's measurement-condition cell is tagged to the same passage and the Au detail is a minor attachment—however the Au interlayer is not stated for LLZT-M specifically."
+   },
+   {
+    "id": "T434",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "0.6 mA cm⁻² for LLZT-M′ with clean grain boundaries and similar density is directly stated."
+   },
+   {
+    "id": "T435",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.0 mA cm⁻² for LLZT-4Li₂ZrO₃ with low density is directly stated."
+   },
+   {
+    "id": "T436",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.4/2.0 mA cm⁻², 2000 h at 0.3 mA cm⁻², 1.65 Ω cm², and Li–S 816 mAh g⁻¹ after 200 cycles at 0.5C all match the cited passages."
+   },
+   {
+    "id": "T437",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.95 mA cm⁻² RT, 1000 h at 0.5 mA cm⁻², and NCM622 full cell all match the abstract."
+   },
+   {
+    "id": "T438",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.15 mA cm⁻² at 60 °C/11 MPa for 0.5 h high-am and low-am 0.15 mA cm⁻² match the passage."
+   },
+   {
+    "id": "T439",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "0.45 mA cm⁻² high-am and 0.2 mA cm⁻² low-am for 14.5 h sinter match the passage."
+   },
+   {
+    "id": "T440",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "3.2 mA cm⁻² no penetration, 70 nm, >500 cycles all match; temperature/pressure not specified is accurate."
+   },
+   {
+    "id": "T441",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1.3 mA cm⁻² at RT without external pressure and lowered interface resistance match the passage."
+   },
+   {
+    "id": "T442",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "0.8 and 1.2 mA cm⁻² RT for Li₃PO₄ SEI (Ruan) and Li–Au alloy (Lu) match the cited introduction."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794071566753-b3xe2l:F",
+  "seconds": 2.237,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T447",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All performance, safety and green-profile values match the cited passages: THF-like organometallic use, similar hydrosilylation selectivity, 99.1%/0.8% DIC/OxymaPure, DCM replacement in biphasic reactions, low toxicity/flammability/peroxide issues, furfural-derived, and lower E-factor/higher yield in dimethindene."
+   },
+   {
+    "id": "T448",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "RAFT/NMP rates comparable with higher conversion, 81% vs 34% Fe-coupling, peptide yields 1.0–95.9%, toxicity/PDE 1.5 mg/day, low peroxide/high bp/acid-base stable/narrow explosion range, hydrophobic/recyclable, petroleum-derived with bio-based route possible, and lower E-factor/higher yield all match the cited sources."
+   },
+   {
+    "id": "T449",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "THF benchmark status, 93.5% DIC/OxymaPure peptide yield, 34% Fe coupling, Grignard similarity to 2-MeTHF, low bp/water-miscible/peroxide-forming/poor recovery, and not-green classification are all supported by the cited passages."
+   },
+   {
+    "id": "T450",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "DCM as conventional RAFT/NMP and biphasic solvent, chlorinated/toxic/highly regulated, least green with 2-MeTHF and CPME as replacements are all supported by the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794071566753-b3xe2l:A",
+  "seconds": 2.714,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T443",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values and conditions match the cited passages: furfural origin, fewer peroxides than THF, low toxicity/biodegradability, acid instability and low flash point, inhibited grade, peptide coupling 99.1%/0.8% vs THF 93.5%/0.6%, hydrosilylation 90%, Grignard similarity, DCM replacement, and dimethindene 21–22% yield with E-factor 12.2–22.1."
+   },
+   {
+    "id": "T444",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Petroleum-based with biorenewable route, low environmental impact, more stable than THF/2-MeTHF, bp 106 °C, acid/base stability, narrow explosion range, PDE 1.5 mg/day and ICH class 2, peptide coupling 92.3%/1.1% and 1.0% with HBTU, cross-coupling 81% vs 34%, and RAFT/NMP kp comparable with higher conversion all match the cited sources."
+   },
+   {
+    "id": "T445",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "THF not green, low boiling point/peroxide/water miscibility/acid instability/low flash point, peptide coupling 93.5%/0.6%, cross-coupling 34% vs CPME 81%, and log P 0.49 vs 0.99 for 2-MeTHF are all supported by the cited passages."
+   },
+   {
+    "id": "T446",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "DCM chlorinated/regulated/targeted for replacement, 2-MeTHF more resistant to amines and proposed as direct substitute, and CPME RAFT rate constants within the DCM range are all supported by the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794071566753-b3xe2l:G",
+  "seconds": 2.19,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T451",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All safety, green, performance, and limitation values match the cited passages and table (99.1%/0.8% DIC/OxymaPure, 82.3–96.8% range, furfural-derived, low toxicity/biodegradability, class 3, acid instability/peroxide/low flash point)."
+   },
+   {
+    "id": "T452",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CPME properties (low peroxide, bp 106 °C, acid/base stable, narrow explosion range), PDE 1.5 mg/day class 2, toxicity, petroleum-based origin, RAFT/NMP rate constants, Fe-coupling 81% vs THF 34%, and peptide yields (1.0–61.3% with other reagents) all match cited sources."
+   },
+   {
+    "id": "T453",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "THF low bp/peroxide/water miscibility, not green, 93.5%/0.6% DIC/OxymaPure, and Fe-coupling 34% vs CPME 81% all match the cited passages and table."
+   },
+   {
+    "id": "T454",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "DCM chlorinated/highly regulated, listed among toxic solvents, RAFT/NMP benchmark with CPME in its range, and 2-MeTHF as direct biphasic replacement all match cited sources."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794071566753-b3xe2l:H",
+  "seconds": 2.426,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T455",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All performance and safety values (THF-like polarity, ~90% yield, 99.1%/0.8% vs 93.5%/0.6%, 14.5%/11.4% PCE, renewable, lower peroxide, low toxicity/biodegradability, and the drawbacks list) match the cited passages."
+   },
+   {
+    "id": "T456",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "81% vs 34% coupling, kp(app) range with higher conversion, 1.0–34.4% vs 82–89%, lowest peroxide/acid-base stability/bp 106 °C/narrow explosion range, toxicity/PDE 1.5 mg/day class 2, and petroleum-based status all match the cited sources."
+   },
+   {
+    "id": "T457",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "93.5%/0.6% DL, 34% coupling, selectivity matched by 2-MeTHF, 'cannot be considered a green solvent', and low bp/peroxide/water-miscibility drawbacks are all correctly attributed to THF."
+   },
+   {
+    "id": "T458",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "2-MeTHF replacing DCM in biphasic reactions with high reactivity, DCM steps in dimethindene route, halogenated/regulated status, moderate bp/amine resistance/phase separation, and greener substitution are all supported by the cited passages."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794072012336-hh0tvs:B",
+  "seconds": 2.161,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T459",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table 2 entry 1 gives 4-OMe aryl chloride + 3b (H) boronic acid → 90%, and the general procedure matches 1a 1 mol%, K3PO4·3H2O 2 equiv, H2O/THF, rt, 24 h."
+   },
+   {
+    "id": "T460",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table 2 entry 3: 2b (4-OMe) + 3d (2-Me) gives 99%, consistent with the row."
+   },
+   {
+    "id": "T461",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table 2 entry 14: 2j (2,6-Me2) + 3d (2-Me) gives 99%, matching the row."
+   },
+   {
+    "id": "T462",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table 2 entry 13: 2i (4-NO2) + 3b (H) gives 99%, matching the row."
+   },
+   {
+    "id": "T463",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The introduction states the bis-phenanthryl NHC couples electron-rich aryl chlorides and vinyl chlorides at room temperature with KF·18-c-6 in THF, with no yields given."
+   },
+   {
+    "id": "T464",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage states almost complete conversion at r.t. after 20 h for the [Pd(μ-Cl)Cl(NHC)]2 system with aryl chlorides."
+   },
+   {
+    "id": "T465",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Scheme 25 is Molander's coupling of (hetero)aryl chlorides with α-boryl organotrifluoroborates using XPhos, and no conversion or yield is reported."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794072012336-hh0tvs:E",
+  "seconds": 2.496,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T474",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Conditions (1.0 mol% 1a, K3PO4·3H2O 2 equiv, H2O/THF 2:1, rt, 24 h) and yields 80–99% match the cited procedure and Table 2, and the substrate scope (electron-rich, ortho/meta/para, 2,6-dimethyl, electron-withdrawing) is consistent with the table entries."
+   },
+   {
+    "id": "T475",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "rt, 20 h and near-complete conversion are stated in the cited passage, and the dimeric [Pd(μ-Cl)Cl(NHC)]2 complex is the paper's title compound."
+   },
+   {
+    "id": "T476",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "KF·18-c-6 in THF at room temperature, electron-rich and vinyl chlorides, and tri-ortho/tetrasubstituted products are all stated in the cited introduction."
+   },
+   {
+    "id": "T477",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage only mentions XPhos in Molander's (hetero)aryl chloride coupling in CPME with no conversion data, matching the row's 'no conversion data' and secondary-source characterization."
+   },
+   {
+    "id": "T478",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Trace→>99% matches the pentaarylbenzene phosphine table, the bowl-depth effect is stated in the bowl-shaped phosphine passage, and 1.5–2 h full conversion vs 24 h 80% matches the phosphorinane results."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794072012336-hh0tvs:C",
+  "seconds": 3.041,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T466",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Bulky phenanthryl NHC with KF·18-c-6 in THF at room temperature, effective for electron-rich aryl chlorides and vinyl chlorides, forming tri-ortho and tetrasubstituted products, matches the passage."
+   },
+   {
+    "id": "T467",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage states almost complete conversion at room temperature after 20 h for the [Pd(μ-Cl)Cl(NHC)]2 complex, matching the row."
+   },
+   {
+    "id": "T468",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table 2 entry 1 gives 90% yield for 4-OMe aryl chloride (4-chloroanisole) with phenylboronic acid under the general procedure (1 mol% 1a, K3PO4·3H2O 2 equiv, H2O/THF, rt, 24 h)."
+   },
+   {
+    "id": "T469",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table 2 entry 14 gives 99% for 2,6-dimethylchlorobenzene with 2-methylphenylboronic acid under the same conditions."
+   },
+   {
+    "id": "T470",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage only shows a scheme caption for Molander's XPhos coupling of (hetero)aryl chlorides with α-boryl trifluoroborates in CPME, with no yield data, matching the row's 'no data' status."
+   },
+   {
+    "id": "T471",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage states bowl-shaped phosphines are highly effective for unactivated aryl chlorides and that bowl depth affects activity, matching the qualitative row."
+   },
+   {
+    "id": "T472",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table 1 shows >99% for ligand 3 at S/C 2000 and 4000, 81% and 42% for ligand 4, and trace for ligands 5 and 6, matching the row."
+   },
+   {
+    "id": "T473",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage reports complete conversion with 3a in 1.5 h and 3c in 2 h, and 80% with 3b after 24 h, for 4-chloroacetophenone with Cs2CO3 in toluene, followed by GC."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794230551914-p0g64w:B",
+  "seconds": 2.153,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T486",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CuAlMn 12 mm bar, bending 0.5%–6% at 1/5/8 Hz targeted at 100,000 cycles, no fracture at 0.5%/8 Hz, better structural life than NiTi, strong frequency dependence and stiffness decay all match the cited passages."
+   },
+   {
+    "id": "T487",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NiTi 7 mm bar under the same bending conditions, lower life than CuAlMn, weak frequency dependence, and life increase below 1% strain are all in the cited passages."
+   },
+   {
+    "id": "T488",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "2.46 mm pseudoelastic NiTi wire at 8% tensile strain with ~10⁴ cycle life matches the passage."
+   },
+   {
+    "id": "T489",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Trained NiTi wire at low stress near/under 200 MPa reaching many million cycles matches the passage."
+   },
+   {
+    "id": "T490",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "0.6 mm martensitic NiTi thermal actuator at 100 MPa with >300,000 cycles matches the passage."
+   },
+   {
+    "id": "T491",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "200 MPa constant load with varying overload ratio giving 17,500–155,000 cycles matches Table 4."
+   },
+   {
+    "id": "T492",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "σm 250–275 MPa, R up to ~0.6, 10⁶ cycles as the target upper limit matches the HCF passages."
+   },
+   {
+    "id": "T493",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Ultrasonic R = −1, 10⁵–10⁹ cycles, no clear endurance limit, inclusion-controlled initiation all match the VHCF abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794072012336-hh0tvs:F",
+  "seconds": 2.566,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T479",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Bis-phenanthryl NHC with KF·18-c-6 in THF at room temperature, effective for electron-rich aryl chlorides and vinyl chlorides, giving tri-ortho and tetrasubstituted products, all match the passage."
+   },
+   {
+    "id": "T480",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The [Pd(μ-Cl)Cl(NHC)]2 complex reaching almost complete conversion at room temperature after 20 h, with steric pressure driving reductive elimination, matches the passage."
+   },
+   {
+    "id": "T481",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 1.0 mol% Pd, K3PO4·3H2O, H2O/THF, room temperature 24 h conditions and the 80–99% yields (4-chloroanisole 90%) match the procedure and Table 2."
+   },
+   {
+    "id": "T482",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Bowl-shaped phosphines are highly effective for unactivated aryl chlorides, and the depth of the bowl affects activity, as stated."
+   },
+   {
+    "id": "T483",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Ligand 3a with Pd(OAc)2 1.0 mol%, ligand 3.0 mol%, Cs2CO3 in toluene gives full conversion of 4-chloroacetophenone in 1.5 h and 60% isolated yield for 2,4-dimethoxychlorobenzene, with electron-rich substrates slower."
+   },
+   {
+    "id": "T484",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "At S/C 4000 ligand 3 gives >99% and ligand 4 gives 42%, while ligands 5 and 6 give only traces at S/C 2000, consistent with the row."
+   },
+   {
+    "id": "T485",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage only mentions XPhos in a scheme for (hetero)aryl chloride coupling, with no conversion data, so the row's 'no data' and 'insufficient evidence' are accurate."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794230551914-p0g64w:C",
+  "seconds": 2.456,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T494",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Both passages state the bending tests were targeted at 100,000 cycles for NiTi and CuAlMn bars."
+   },
+   {
+    "id": "T495",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CuAlMn's better structural fatigue life and the 0.5% strain/8 Hz 100,000-cycle non-fracture are correctly attributed."
+   },
+   {
+    "id": "T496",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CuAlMn frequency dependence (longer life at higher frequency) and NiTi's lesser dependence match the passage."
+   },
+   {
+    "id": "T497",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NiTi residual strain accumulation and stress/rate dependence, and CuAlMn stiffness decay from long grain boundary, are correctly attributed."
+   },
+   {
+    "id": "T498",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NiTi 10^6 target, 10^9 VHCF, and million-cycle low-stress damping are all supported; no CuAlMn >10^6 data is cited."
+   },
+   {
+    "id": "T499",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Low-stress (≤200 MPa) million-cycle and ~100 MPa >300,000-cycle actuator life are correctly attributed to NiTi, with no CuAlMn evidence."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794230551914-p0g64w:E",
+  "seconds": 2.479,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T500",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "7 mm NiTi bar, cyclic bending at 1/5/8 Hz, 0.5–6% strain, 100,000-cycle target, weak frequency dependence, life extended below 1% strain, and lower structural fatigue life than CuAlMn all match the cited passages."
+   },
+   {
+    "id": "T501",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "12 mm CuAlMn bar, same bending conditions, better structural fatigue life than NiTi, strong frequency dependence, no fracture at 0.5%/8 Hz after 100,000 cycles, and stiffness decay are all in the cited passages."
+   },
+   {
+    "id": "T502",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "2.46 mm pseudoelastic NiTi wire at 8% tensile strain with ~10⁴ cycle life matches the passage."
+   },
+   {
+    "id": "T503",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Trained 2.46 mm NiTi wire with many-million-cycle life in the low stress regime (near or under 200 MPa) matches the passage."
+   },
+   {
+    "id": "T504",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "0.6 mm martensitic NiTi thermal actuator wire with >300,000 cycles at 100 MPa constant load matches the passage."
+   },
+   {
+    "id": "T505",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "200 MPa thermomechanical cycling with no overload giving 17,500 cycles and OLR 2.5 giving 155,000 cycles matches Table 4."
+   },
+   {
+    "id": "T506",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Tension–tension HCF at σm=275 MPa requiring R≈0.6 for 10⁶ cycles and σm=250 MPa with R up to 0.54 targeting 10⁶ cycles matches the passages."
+   },
+   {
+    "id": "T507",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Nominal strain ≤0.25% giving >10⁴ cycles versus full A↔M cycling giving ~200 cycles matches the passage."
+   },
+   {
+    "id": "T508",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Wrought Ni50.8Ti49.2, 20 kHz ultrasonic R=−1, 10⁵–10⁹ cycles, no clear endurance limit, σf′=653.7 MPa, b=−0.089 all match the abstract."
+   },
+   {
+    "id": "T509",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Ni50Ti50 ~3,250 cycles and Ni55Ti45 ~9,000 cycles under 200 MPa constant stress match the passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794230551914-p0g64w:F",
+  "seconds": 2.14,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T510",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CuAlMn 12 mm bar, 0.5% strain at 8 Hz surviving 100,000 cycles matches the passage."
+   },
+   {
+    "id": "T511",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "CuAlMn better structural fatigue life than NiTi, frequency dependence, and stiffness decay are all in the cited passages."
+   },
+   {
+    "id": "T512",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "7 mm NiTi bar, lower structural fatigue life than CuAlMn, and weak frequency dependence match the passages."
+   },
+   {
+    "id": "T513",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "2.46 mm NiTi wire at 8% tensile strain giving ~10^4 cycles matches the passage."
+   },
+   {
+    "id": "T514",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "Trained 2.46 mm NiTi wire at near/under 200 MPa with many million cycles matches the passage."
+   },
+   {
+    "id": "T515",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "0.6 mm martensitic NiTi thermal actuator at 100 MPa exceeding 300,000 cycles matches the passage."
+   },
+   {
+    "id": "T516",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "TMC at 200 MPa with varying OLR giving 17,500–155,000 cycles matches Table 4."
+   },
+   {
+    "id": "T517",
+    "verdict": "mixed",
+    "cell": "σm = 250–275 MPa，空气中",
+    "source": "much higher R-ratio of ~ 0.6 is required to achieve the fatigue life of 10^(6) cycles for σm = 275 MPa",
+    "reason": "The ~0.6 R-ratio for 10^6 cycles is reported for σm = 275 MPa in in-vitro RL, not in air; the air tests used σm = 600 MPa."
+   },
+   {
+    "id": "T518",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "Wrought aged NiTi, 20 kHz ultrasonic R = −1, S–N 10^5–10^9 with no clear endurance limit matches the abstract."
+   },
+   {
+    "id": "T519",
+    "verdict": "ok",
+    "cell": "",
+    "reason": "Nominal strain amplitude ≥1% giving ~200 cycles and ≤0.25% giving >10^4 cycles matches the passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794272899051-dvb2r0:B",
+  "seconds": 2.136,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T520",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (82.6%, 96.95% CI 57.9–94.1, 94.1%, 71.7%, 2-season 67.2% with 97.5% CI 48.2–80.0, severe 78.8%, ARI 52.7%) match the cited passages and abstract for RSVPreF3 OA."
+   },
+   {
+    "id": "T521",
+    "verdict": "mixed",
+    "cell": "第1季末88.9%/65.1%；第2季末77.8%/55.7%",
+    "source": "At the end of season 1 (EOS1), RSVpreF vaccine efficacy (VE) point estimates (95% confidence interval [CI]) were 88.9% (53.6–98.7) and 65.1% (35.9–82.0) against RSV-LRTI with ≥3 and ≥2 symptoms, respectively",
+    "reason": "The source attaches 88.9%/65.1% to ≥3/≥2 symptoms, but the row lists them in the opposite order (≥2/≥3) relative to its own primary-endpoint ordering."
+   },
+   {
+    "id": "T522",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "83.7%/82.4%, 68.4%, N=35,541, phase 2–3, ≥60 years, and median follow-up 112 days all match the cited passage and abstract."
+   },
+   {
+    "id": "T523",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "58% (95% CI 45–68) over 2 seasons, same-season 69% (52–81), prior-season 48% (27–63), P=.06, 26 hospitals/20 states, N=6,958 all match the cited passage and abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794272899051-dvb2r0:E",
+  "seconds": 1.501,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T524",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (82.6%, 94.1%, 71.7%), population ≥60, n=24,966, median 6.7 months, and endpoints match the cited passages."
+   },
+   {
+    "id": "T525",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "66.7%, 85.7%, 62.1% and n=34,284 interim analysis match; season 2 values 88.9%→77.8% (≥3) and 65.1%→55.7% (≥2) match the cited passages."
+   },
+   {
+    "id": "T526",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "83.7%, 82.4%, 68.4%, n=35,541, median 112 days, phase 2–3, ≥60 all match the abstract and passages."
+   },
+   {
+    "id": "T527",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "58% overall, 69% same-season, 48% prior-season (P=.06), n=6,958, 2 seasons, ≥60 hospitalized all match the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794272899051-dvb2r0:F",
+  "seconds": 1.559,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T528",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (82.6%, 94.1%, 71.7%, n=24,966, median 6.7 months, ≥60 years, one RSV season, A/B similar) match the cited passage and abstract."
+   },
+   {
+    "id": "T529",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Season 1 and season 2 efficacy values, ≥60 years, two RSV seasons, and durability all match the cited passage."
+   },
+   {
+    "id": "T530",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "83.7%, 82.4%, 68.4%, n=35,541, median 112 days, ≥60 years, and no cases ≥80 years all match the abstract and passage."
+   },
+   {
+    "id": "T531",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "58% (45–68), same-season 69% (52–81), prior-season 48% (27–63), n=6,958, two seasons, and immunocompromised 30% vs immunocompetent 67% all match the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794272899051-dvb2r0:H",
+  "seconds": 2.01,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T532",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (82.6%, 94.1%, 71.7%, CIs, n=24,966, median 6.7 months, ≥60 years, phase 3) match the cited passage and abstract."
+   },
+   {
+    "id": "T533",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Single-dose and revaccination efficacy values, n=24,967, median 17.8 months, and ≥60 years all match the abstract and passage."
+   },
+   {
+    "id": "T534",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "66.7%, 85.7%, 62.1% with CIs, n=34,284, phase 3 interim, ≥60 years all match the abstract."
+   },
+   {
+    "id": "T535",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Season 1 and season 2 VE values for ≥3 and ≥2 symptoms match the cited passage exactly."
+   },
+   {
+    "id": "T536",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "83.7%, 82.4%, 68.4% with CIs, n=35,541, phase 2–3, ≥60 years, median 112 days all match the abstract."
+   },
+   {
+    "id": "T537",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "58%, 69%, 48% (P=.06), 72% with CIs, n=6,958, ≥60 years, 2 seasons all match the abstract and passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794282323290-el2836:C",
+  "seconds": 1.94,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T538",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The abstract reports a preregistered evaluation of Lexis+ AI and Westlaw tools hallucinating 17%–33%, reduced relative to GPT-4, matching the row."
+   },
+   {
+    "id": "T539",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage states hallucinated steps/tables can be as high as 21% without a retriever and drop below 7.5% (steps) and 4.5% (tables) with a retriever for StarCoderBase LLMs, matching the row."
+   },
+   {
+    "id": "T540",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The abstract states MEGA-RAG outperforms four baselines with hallucination reduction over 40% and accuracy 0.7913, matching the row."
+   },
+   {
+    "id": "T541",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The abstract states 15 hepatologists evaluated 10 questions and LiVersa was more accurate but rated less comprehensive and safe than ChatGPT 4, matching the row."
+   },
+   {
+    "id": "T542",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The abstract states RGB evaluates 6 LLMs on 4 abilities and finds struggles in negative rejection, information integration, and false information, matching the row."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794282323290-el2836:G",
+  "seconds": 1.305,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T548",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "StarCoderBase 1B–15.5B, fine-tuning vs RAG, hallucinated steps up to 21%→<7.5% and tables <4.5% all match the passage."
+   },
+   {
+    "id": "T549",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Three commercial tools (Lexis+ AI, Westlaw, Ask Practical Law AI), 17%–33% hallucination, reduced relative to GPT-4, preregistered empirical audit, closed systems all match the abstract."
+   },
+   {
+    "id": "T550",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Public health QA, four baselines, >40% hallucination reduction, accuracy 0.7913 all match the abstract."
+   },
+   {
+    "id": "T551",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "30 AASLD guidance documents, 15 hepatologists evaluating 10 questions, 10/10 correct, more accurate but less comprehensive/safe than ChatGPT 4 all match the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794282323290-el2836:E",
+  "seconds": 2.013,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T543",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Hallucination rates 17%–33%, preregistered empirical evaluation, lower than GPT-4, and the three named commercial tools all match the abstract."
+   },
+   {
+    "id": "T544",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Hallucinated steps up to 21% without retriever dropping to <7.5% and tables <4.5% with StarCoderBase LLMs on HumanEval split matches the passage."
+   },
+   {
+    "id": "T545",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Over 40% hallucination reduction vs four baselines, accuracy 0.7913 and F1 0.7904 all match the abstract."
+   },
+   {
+    "id": "T546",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "30 AASLD guidance documents, 15 hepatologists, 10 questions, 10/10 knowledge assessment, more accurate but less comprehensive and safe than ChatGPT-4 all match the abstract."
+   },
+   {
+    "id": "T547",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "RGB with 6 representative LLMs in English and Chinese, four abilities, certain noise robustness but significant struggles in negative rejection, information integration and false information all match the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794282323290-el2836:H",
+  "seconds": 1.699,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T552",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The abstract states the tools each hallucinate between 17% and 33% of the time and that hallucinations are reduced relative to GPT-4, matching the row."
+   },
+   {
+    "id": "T553",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The passage reports hallucinated steps/tables up to 21% without a retriever and under 7.5% steps and 4.5% tables with a retriever on the Human Eval split, matching the row."
+   },
+   {
+    "id": "T554",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The abstract reports outperforming the four named baselines, a hallucination reduction over 40%, accuracy 0.7913 and F1 0.7904, matching the row."
+   },
+   {
+    "id": "T555",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The abstract reports 30 AASLD guidance documents, 10/10 correct answers, and 15 hepatologists rating LiVersa more accurate but less comprehensive and safe than ChatGPT-4, matching the row."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794291645331-2kbsjf:B",
+  "seconds": 2.267,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T556",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "STEP 8 68-week head-to-head in overweight/obesity without diabetes; semaglutide 2.4 mg −15.8% (−15.3 kg) vs liraglutide 3.0 mg −6.4% (−6.8 kg), ETD −9.4% (95% CI −12 to −6.8) all match the cited passages."
+   },
+   {
+    "id": "T557",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states significantly greater proportions achieving ≥10%, ≥15%, ≥20% with semaglutide vs liraglutide in STEP 8; the row explicitly leaves specific proportions unverified."
+   },
+   {
+    "id": "T558",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PIONEER 4 26-week T2D trial: oral semaglutide 14 mg −4.4 kg vs subcutaneous liraglutide 1.8 mg −3.1 kg, ETD −1.2 kg (−1.9 to −0.6) match the abstract."
+   },
+   {
+    "id": "T559",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NMA in obesity/overweight without T2D reports arm-level liraglutide −6.6% to −9.2% and semaglutide −16.6% to −17.1%, as the row states."
+   },
+   {
+    "id": "T560",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Real-world 12-month persistent-coverage data: semaglutide-WL −12.9%, liraglutide-WL −5.6%, and ≥10% weight loss aOR 2.19 (1.77–2.72) all match."
+   },
+   {
+    "id": "T561",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "36-week adjusted real-world cohort without diabetes: semaglutide 16.63 kg vs liraglutide 13.18 kg; post hoc significance only stated for tirzepatide vs both, as the row notes."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794291645331-2kbsjf:D",
+  "seconds": 1.979,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T569",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (68 weeks, 2.4 mg vs 3.0 mg, −15.8%/−15.3 kg vs −6.4%/−6.8 kg, ETD −9.4%, CI −12 to −6.8) match the cited passages for STEP 8."
+   },
+   {
+    "id": "T570",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PIONEER 4 values (−4.4 kg vs −3.1 kg, ETD −1.2 kg CI −1.9 to −0.6 treatment policy, −1.5 kg trial product, 26 weeks, T2D, oral semaglutide vs SC liraglutide) all match the abstract."
+   },
+   {
+    "id": "T571",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Adjusted means −16.63 kg semaglutide and −13.18 kg liraglutide, 36 weeks, overweight/obesity without diabetes, single-center retrospective design all match; the ~3.45 kg difference is a correct computation from cited values."
+   },
+   {
+    "id": "T572",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Semaglutide-WL −12.9% and liraglutide-WL −5.6% at 12 months with persistent coverage match the table; the ~7.3 percentage-point difference is a correct computation from cited values."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794291645331-2kbsjf:C",
+  "seconds": 2.807,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T562",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "STEP 8, 68 weeks, no diabetes, −15.8% vs −6.4%, difference −9.4% (95% CI −12 to −6.8) all match the cited passages."
+   },
+   {
+    "id": "T563",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "−15.3 kg and −6.8 kg are the cited absolute weight changes; the ~8.5 kg difference is a correct computation from those values."
+   },
+   {
+    "id": "T564",
+    "verdict": "mixed",
+    "cell": "≥10/15/20% 比例显著更高",
+    "source": "Higher proportions of participants on semaglutide versus placebo had weight loss of ≥10%, ≥15% and ≥20% of their initial weight (70.9% versus 25.6%; 55.6% versus 12.0%; and 38.5% versus 6.0%, respectively)",
+    "reason": "The cited passage attaches the ≥10/15/20% responder comparison to placebo, not to liraglutide, though the other cited passage only states semaglutide had a greater proportion reaching thresholds without giving comparator values."
+   },
+   {
+    "id": "T565",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PIONEER 4, 26 weeks, T2D, oral vs subcutaneous, −4.4 kg vs −3.1 kg, ETD −1.2 kg (95% CI −1.9 to −0.6), trial product estimand −1.5 kg all match the abstract."
+   },
+   {
+    "id": "T566",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Arm-level ranges −16.6% to −17.1% for semaglutide and −6.6% to −9.2% for liraglutide match the cited NMA passage."
+   },
+   {
+    "id": "T567",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "12-month persistent-coverage values −12.9% (semaglutide-WL) and −5.6% (liraglutide-WL) and adjusted OR 2.19 for ≥10% weight loss match the cited table."
+   },
+   {
+    "id": "T568",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Adjusted means 16.63 kg (semaglutide) and 13.18 kg (liraglutide) at 36 weeks with significant overall test and no reported post hoc comparison match the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794360672441-f7p2l0:E",
+  "seconds": 1.602,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T584",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ORR 71%, 2-year OS 58% recurrent and 100% locally advanced, and the 2020 Japanese approval are all in the cited passage attached to the JHN002 Phase II trial."
+   },
+   {
+    "id": "T585",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1-year OS 79.2%, median OS 18.9 months, and median PFS 0.9 months for recurrent glioblastoma with a cyclotron-based neutron source are all in the cited passage."
+   },
+   {
+    "id": "T586",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Three patients with recurrent cutaneous malignancies, 100% tumor control, and no severe treatment-related adverse effects in a phase I/II trial match the cited passage."
+   },
+   {
+    "id": "T587",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "TB-GB-01 is a phase I trial for newly diagnosed glioblastoma with target 12-18 patients, primary endpoint DLT, and BNCT plus external beam radiation plus temozolomide, all per the abstract."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794291645331-2kbsjf:E",
+  "seconds": 2.501,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T573",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "STEP 8 values (−15.8% vs −6.4%, −15.3 vs −6.8 kg, ETD −9.4%, 95% CI −12 to −6.8, 68 weeks, 2.4 mg weekly vs 3.0 mg daily, no diabetes) all match the cited passages."
+   },
+   {
+    "id": "T574",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "PIONEER 4 abstract gives −4.4 kg vs −3.1 kg at week 26 with ETD −1.2 kg (−1.9 to −0.6) and trial-product −1.5 kg (−2.2 to −0.9), matching the row."
+   },
+   {
+    "id": "T575",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "NMA arm-level ranges −16.6% to −17.1% for semaglutide and −6.6% to −9.2% for liraglutide, in obesity without T2D, match the passage."
+   },
+   {
+    "id": "T576",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Table values −12.9% (semaglutide-WL), −5.9% (semaglutide-T2D), −5.6% (liraglutide-WL), −3.1% (liraglutide-T2D) at 12 months with persistent coverage and OR 2.19 (1.77–2.72) match."
+   },
+   {
+    "id": "T577",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Passage states weight loss 6.9% for semaglutide and 6.6% for liraglutide in individuals without T2D, consistent with the row."
+   },
+   {
+    "id": "T578",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Real-world ranges 8.2–15.8 kg and 47.6–64.0% for semaglutide, 2.3–12.3 kg and 14.4–30.0% for liraglutide match the passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794360672441-f7p2l0:A",
+  "seconds": 2.188,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T579",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "The 144 SCCHN patients, 137 evaluable, ORR 72.3%, CR 46.0%, and 1/2-year OS 78.8%/60.7% all match the cited passage."
+   },
+   {
+    "id": "T580",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ORR 71% and 2-year OS 58% recurrent / 100% locally advanced match the JHN002 passage."
+   },
+   {
+    "id": "T581",
+    "verdict": "mixed",
+    "cell": "复发GBM，回旋加速器BNCT / 1年OS 79.2%，中位OS 18.9个月，中位PFS 0.9个月",
+    "source": "A cyclotron-based neutron source has already been enrolled in a BNCT trial for recurrent glioblastoma... The 1-year survival rate and median OS of the recurrent glioblastoma cases in this trial were 79.2 % and 18.9 months, respectively, the median PFS was 0.9 months.",
+    "reason": "The survival figures are correct, but the passage attributes them to a cyclotron-based trial for recurrent glioblastoma, not to the newly diagnosed glioblastoma phase I trial (TB-GB-01) that the row's design citation implies."
+   },
+   {
+    "id": "T582",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Median OS 15.6 months for glioblastoma with cyclotron neutrons and BPA matches the cited passage."
+   },
+   {
+    "id": "T583",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase I/II trial with three recurrent cutaneous malignancy patients, 100% tumor control, no severe adverse effects matches the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794360672441-f7p2l0:G",
+  "seconds": 1.951,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T588",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "All values (n=162, SCCHN 144/137 evaluable, NSCCHN 17, GBM 1, ORR 72.3%, CR 46.0%, PR 26.3%, OS 78.8%/60.7%, NSCCHN ORR 64.7%, 1-year OS 100%, adverse events 84.0%/51.2%/50.6%/49.4%, dysphagia 4.5%) match the cited passage."
+   },
+   {
+    "id": "T589",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "ORR 71%, 2-year OS 58% recurrent and 100% locally advanced, and 2020 Japanese insurance approval all match the cited passage."
+   },
+   {
+    "id": "T590",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "1-year OS 79.2%, median OS 18.9 months, and median PFS 0.9 months for recurrent glioblastoma match the cited passage."
+   },
+   {
+    "id": "T591",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Newly diagnosed GBM TB-GB-01 phase I, BNCT + 40 Gy/20 fractions + temozolomide 75 mg/m²/day, target 12–18 patients, primary endpoint DLT, no efficacy results yet all match the abstract."
+   },
+   {
+    "id": "T592",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase I/II trial with n=3 recurrent cutaneous malignancies, 100% tumor control, and no severe treatment-related adverse effects match the cited passage."
+   }
+  ]
+ },
+ {
+  "gid": "E:q-1794360672441-f7p2l0:H",
+  "seconds": 2.481,
+  "missing": [],
+  "rows": [
+   {
+    "id": "T593",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "JHN002 Phase II, ORR 71%, 2-year OS 58% recurrent and 100% locally advanced, and 2020 insurance approval all match the cited passage."
+   },
+   {
+    "id": "T594",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Prospective multicenter observational post-marketing study, 137 evaluable SCCHN, ORR 72.3% (CR 46.0%, PR 26.3%), 1/2-year OS 78.8%/60.7%, hyperamylasemia 84.0% and stomatitis 51.2% all match."
+   },
+   {
+    "id": "T595",
+    "verdict": "mixed",
+    "cell": "晚期事件：吞咽困难 4.5%、口渴 2.6%",
+    "source": "The common late treatment-related adverse events were dysphagia (4.5%), thirst (2.6%), and dermatitis (1.9%).",
+    "reason": "The late adverse-event rates are reported for the whole 162-patient cohort, not specifically for the 17 NSCCHN patients as the row implies."
+   },
+   {
+    "id": "T596",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Cyclotron-based neutron source recurrent glioblastoma trial with 1-year OS 79.2%, median OS 18.9 months and median PFS 0.9 months matches the passage."
+   },
+   {
+    "id": "T597",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "Phase I/II jRCTs061180066 with three recurrent cutaneous malignancy patients, 100% tumor control and no severe treatment-related adverse effects matches."
+   },
+   {
+    "id": "T598",
+    "verdict": "ok",
+    "cell": "",
+    "source": "",
+    "reason": "TB-GB-01 phase I of BNCT plus 40 Gy/20 fractions plus temozolomide, target 12-18 patients, primary endpoint DLT, first 3 patients normal brain max 7 Gy at D2cc all match the abstract."
+   }
+  ]
+ }
+]
