@@ -10,7 +10,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { splitSentencesWithOffsets } from "@/Services/Discourse/DiscourseSentenceSplitter";
+import { splitSentencesWithOffsets } from "@/Lib/Discourse/Sentences";
 import { DISCOURSE_FUNCTIONS, discourseFunctionSchema } from "./discourse-labels";
 
 const [corpusPath, pathA, pathB, goldPassagesPath, goldPath, outDir] = process.argv.slice(2);

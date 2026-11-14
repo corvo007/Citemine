@@ -6,6 +6,9 @@
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
+import { headingPathOf } from "@/Lib/Discourse/ModelInput";
+
+export { headingPathOf };
 
 export const SOCIAL_CATEGORIES = new Set([
   "Psychology",
@@ -84,20 +87,6 @@ export function shuffle<T>(items: T[], random: () => number): T[] {
     [out[i], out[j]] = [out[j] as T, out[i] as T];
   }
   return out;
-}
-
-/** "Title > Heading > Sub: body" → ["Heading", "Sub"]; a view whose prefix is only the title has no heading. */
-export function headingPathOf(content: string, body: string, title: string): string[] {
-  if (!content.endsWith(body)) return [];
-  let prefix = content.slice(0, content.length - body.length).replace(/:\s*$/u, "");
-  if (title.length > 0 && prefix.startsWith(title)) prefix = prefix.slice(title.length);
-  prefix = prefix.replace(/^\.?\s*>?\s*/u, "");
-  return prefix.length === 0
-    ? []
-    : prefix
-        .split(" > ")
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
 }
 
 /** The text passages of every English full-text work, in reading order. Nothing is written. */

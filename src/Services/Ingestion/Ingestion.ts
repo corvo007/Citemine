@@ -28,6 +28,7 @@ import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/Metada
 import { writeProjectedToSqlite } from "@/Services/Ingestion/IngestionWriter";
 import { resolveLocalMetadata } from "@/Services/Ingestion/LocalMetadata";
 import { resolveDataDir } from "@/Lib/Paths";
+import { requestDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 
 export type { PendingEmbedding, IngestCoreResult } from "@/Types/Retrieval";
 export { batchEmbedChunk, cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
@@ -240,6 +241,8 @@ export async function ingestPaperCore(
       }
     }
 
+    requestDiscourseLabelling(workId);
+
     return {
       workId,
       isDuplicate: false,
@@ -410,6 +413,8 @@ export async function ingestFromFullText(
         db.insert(libraryWorks).values({ libraryId: lib, workId }).onConflictDoNothing().run();
       }
     }
+
+    requestDiscourseLabelling(workId);
 
     return { workId, isDuplicate: false, contentHash, objectCount: projected.length, pendingEmbeddings, timings };
   } finally {

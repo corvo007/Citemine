@@ -1,151 +1,143 @@
 /**
- * src/Services/Discourse/DiscourseRepository.ts — Database access layer for discourse
- * annotations, passage bitmasks, and work statuses.
+ * Storage of sentence labels: which works still need labelling (works.discourse_status is the queue), the
+ * passages a work is labelled from, and the labels themselves.
  */
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/DB/Client";
+import { evidenceObjects, paperDiscourseSpans, retrievalViews, works } from "@/DB/Schema";
+import type { PassageText } from "@/Lib/Discourse/ModelInput";
+import { ctxId } from "@/Services/Query/Evidence";
 
-import { db, sqlite } from "@/DB/Client";
-import { works, retrievalViews, paperDiscourseSpans } from "@/DB/Schema";
-import { eq, asc } from "drizzle-orm";
-import { DISCOURSE_LABELS, labelIdToBadgeGroup, type MacroSection } from "@/Types/Discourse";
-import type { WorkerSpanResult } from "./DiscourseWorker";
+export type DiscourseStatus = "pending" | "processing" | "ready" | "failed" | "skipped";
 
-export interface PassageForDiscourse {
-  id: string;
-  pageNum: number | null;
-  content: string;
-  viewType: string;
+/** Rows per INSERT: seven columns each, under SQLite's 999-parameter limit. */
+const SPAN_BATCH = Math.floor(900 / 7);
+const ID_BATCH = 900;
+
+const payloadSchema = z.looseObject({ content: z.string() });
+
+/** The work to label next: the most recently added one that is waiting. */
+export function nextPendingWork(): string | null {
+  const row = db
+    .select({ id: works.id })
+    .from(works)
+    .where(eq(works.discourseStatus, "pending"))
+    .orderBy(desc(works.createdAt), asc(works.id))
+    .limit(1)
+    .get();
+  return row?.id ?? null;
 }
 
-export interface PassageUpdate {
+export function setDiscourseStatus(workId: string, status: DiscourseStatus): void {
+  db.update(works).set({ discourseStatus: status }).where(eq(works.id, workId)).run();
+}
+
+/** Works a stopped process left half-labelled wait again. Returns how many. */
+export function requeueInterruptedWorks(): number {
+  return db.update(works).set({ discourseStatus: "pending" }).where(eq(works.discourseStatus, "processing")).run()
+    .changes;
+}
+
+export function workForLabelling(workId: string): { title: string; language: string | null } | null {
+  const row = db.select({ title: works.title, language: works.language }).from(works).where(eq(works.id, workId)).get();
+  return row == null ? null : { title: (row.title ?? "").trim(), language: row.language };
+}
+
+/**
+ * A work's text passages in reading order: by page, then in the order ingestion wrote them. Tables, captions
+ * and keyword views are not sentences of the paper's argument and are left out, as in the training corpus.
+ */
+export function textPassages(workId: string): PassageText[] {
+  const rows = db
+    .select({ viewId: retrievalViews.id, content: retrievalViews.content, payload: evidenceObjects.rawPayload })
+    .from(retrievalViews)
+    .innerJoin(evidenceObjects, eq(evidenceObjects.id, retrievalViews.objectId))
+    .where(
+      and(
+        eq(retrievalViews.workId, workId),
+        eq(retrievalViews.objectType, "text"),
+        eq(retrievalViews.viewType, "lexical_text"),
+      ),
+    )
+    .orderBy(asc(retrievalViews.pageNum), sql`${retrievalViews}.rowid`)
+    .all();
+  return rows.flatMap((row): PassageText[] =>
+    row.payload == null
+      ? []
+      : [{ viewId: row.viewId, content: row.content, body: payloadSchema.parse(JSON.parse(row.payload)).content }],
+  );
+}
+
+export interface SentenceLabel {
   viewId: string;
-  discourseMask: number;
-  dominantRole: string | null;
-  macroSection: MacroSection;
+  sentenceIdx: number;
+  labelId: number;
+  confidence: number;
+  charStart: number;
+  charEnd: number;
 }
 
-export class DiscourseRepository {
-  public static getPendingWorks(limit = 10): string[] {
-    const rows = db.select({ id: works.id }).from(works).where(eq(works.discourseStatus, "pending")).limit(limit).all();
-    return rows.map((r) => r.id);
-  }
-
-  public static markWorkStatus(
-    workId: string,
-    status: "pending" | "processing" | "ready" | "failed" | "skipped",
-  ): void {
-    db.update(works).set({ discourseStatus: status }).where(eq(works.id, workId)).run();
-  }
-
-  public static resetStaleProcessingJobs(): void {
-    sqlite.prepare("UPDATE works SET discourse_status = 'pending' WHERE discourse_status = 'processing'").run();
-  }
-
-  public static getPassagesForWork(workId: string): PassageForDiscourse[] {
-    return db
-      .select({
-        id: retrievalViews.id,
-        pageNum: retrievalViews.pageNum,
-        content: retrievalViews.content,
-        viewType: retrievalViews.viewType,
-      })
-      .from(retrievalViews)
-      .where(eq(retrievalViews.workId, workId))
-      .orderBy(asc(retrievalViews.pageNum), asc(retrievalViews.id))
-      .all();
-  }
-
-  public static saveDiscourseAnnotations(
-    workId: string,
-    spans: WorkerSpanResult[],
-    passageUpdates: PassageUpdate[],
-  ): void {
-    sqlite.transaction(() => {
-      // 1. Delete prior spans for idempotency
-      db.delete(paperDiscourseSpans).where(eq(paperDiscourseSpans.workId, workId)).run();
-
-      // 2. Batch insert spans (112 items per batch to stay under SQLite variable limits)
-      const SPAN_BATCH = 112;
-      for (let i = 0; i < spans.length; i += SPAN_BATCH) {
-        const batch = spans.slice(i, i + SPAN_BATCH).map((s) => ({
-          workId,
-          viewId: s.viewId,
-          sentenceIdx: s.sentenceIdx,
-          quintile: s.quintile,
-          labelId: s.labelId,
-          confidence: s.confidence,
-          charStart: s.charStart,
-          charEnd: s.charEnd,
-        }));
-        db.insert(paperDiscourseSpans).values(batch).run();
-      }
-
-      // 3. Update each retrieval view with its bitmask, dominant role, and macro section
-      const updateStmt = sqlite.prepare(
-        "UPDATE retrieval_views SET discourse_mask = ?, dominant_role = ?, macro_section = ? WHERE id = ?",
-      );
-      for (const pu of passageUpdates) {
-        updateStmt.run(pu.discourseMask, pu.dominantRole, pu.macroSection, pu.viewId);
-      }
-
-      // 4. Mark work status as ready
-      sqlite.prepare("UPDATE works SET discourse_status = 'ready' WHERE id = ?").run(workId);
-    })();
-  }
-
-  public static getSpansForView(viewId: string) {
-    return db
-      .select()
-      .from(paperDiscourseSpans)
-      .where(eq(paperDiscourseSpans.viewId, viewId))
-      .orderBy(asc(paperDiscourseSpans.sentenceIdx))
-      .all();
-  }
-
-  public static getSpansForViewOrContext(id: string) {
-    const rawId = id.startsWith("ctx-") ? id.slice(4) : id;
-    const viewRow = sqlite
-      .prepare(
-        `SELECT id, content FROM retrieval_views WHERE id = ? OR object_id = ? OR id = ? OR object_id = ? LIMIT 1`,
-      )
-      .get(id, id, rawId, `ctx-${rawId}`) as { id: string; content?: string } | undefined;
-
-    const targetViewId = viewRow?.id ?? id;
-    const spans = db
-      .select()
-      .from(paperDiscourseSpans)
-      .where(eq(paperDiscourseSpans.viewId, targetViewId))
-      .orderBy(asc(paperDiscourseSpans.sentenceIdx))
-      .all();
-
-    // If caller queried via context id, check if context sourceText stripped the contextual prefix
-    let prefixOffset = 0;
-    if (viewRow?.content) {
-      const ctxRow = sqlite.prepare(`SELECT source_text FROM contexts WHERE id = ? LIMIT 1`).get(id) as
-        | { source_text: string }
-        | undefined;
-      if (ctxRow?.source_text) {
-        const idx = viewRow.content.indexOf(ctxRow.source_text);
-        if (idx > 0) {
-          prefixOffset = idx;
-        }
-      }
+/** Replace a work's labels and passage masks and mark it labelled, in one transaction. */
+export function saveLabels(workId: string, labels: SentenceLabel[], maskByView: Map<string, number>): void {
+  db.transaction((tx) => {
+    tx.delete(paperDiscourseSpans).where(eq(paperDiscourseSpans.workId, workId)).run();
+    for (let i = 0; i < labels.length; i += SPAN_BATCH) {
+      tx.insert(paperDiscourseSpans)
+        .values(labels.slice(i, i + SPAN_BATCH).map((label) => ({ ...label, workId })))
+        .run();
     }
+    tx.update(retrievalViews).set({ discourseMask: 0 }).where(eq(retrievalViews.workId, workId)).run();
+    for (const [viewId, mask] of maskByView) {
+      if (mask !== 0) tx.update(retrievalViews).set({ discourseMask: mask }).where(eq(retrievalViews.id, viewId)).run();
+    }
+    tx.update(works).set({ discourseStatus: "ready" }).where(eq(works.id, workId)).run();
+  });
+}
 
-    return spans
-      .map((s) => {
-        const charStart = Math.max(0, s.charStart - prefixOffset);
-        const charEnd = Math.max(0, s.charEnd - prefixOffset);
-        return {
-          sentenceIdx: s.sentenceIdx,
-          charStart,
-          charEnd,
-          labelId: s.labelId,
-          label: DISCOURSE_LABELS[s.labelId] ?? "OTHER_META",
-          badgeGroup: labelIdToBadgeGroup(s.labelId),
-          confidence: s.confidence,
-          quintile: s.quintile,
-        };
-      })
-      .filter((s) => s.charEnd > s.charStart);
+/** The labelled sentences of the passage a context id names, and the length of the text their offsets count in. */
+export function labelsOfPassage(contextId: string): { textLength: number; labels: SentenceLabel[] } | null {
+  const objectIds = [...new Set([contextId, contextId.replace(/^ctx-/u, "")])];
+  const view = db
+    .select({ viewId: retrievalViews.id, payload: evidenceObjects.rawPayload })
+    .from(retrievalViews)
+    .innerJoin(evidenceObjects, eq(evidenceObjects.id, retrievalViews.objectId))
+    .where(and(inArray(retrievalViews.objectId, objectIds), eq(retrievalViews.viewType, "lexical_text")))
+    .limit(1)
+    .get();
+  if (view?.payload == null) return null;
+  const labels = db
+    .select({
+      viewId: paperDiscourseSpans.viewId,
+      sentenceIdx: paperDiscourseSpans.sentenceIdx,
+      labelId: paperDiscourseSpans.labelId,
+      confidence: paperDiscourseSpans.confidence,
+      charStart: paperDiscourseSpans.charStart,
+      charEnd: paperDiscourseSpans.charEnd,
+    })
+    .from(paperDiscourseSpans)
+    .where(eq(paperDiscourseSpans.viewId, view.viewId))
+    .orderBy(asc(paperDiscourseSpans.sentenceIdx))
+    .all();
+  return { textLength: payloadSchema.parse(JSON.parse(view.payload)).content.length, labels };
+}
+
+/** The current passage mask of each context id; a context whose passage is gone has no entry. */
+export function discourseMasksOfContexts(contextIds: string[]): Map<string, number> {
+  const objectIds = [...new Set(contextIds.flatMap((id) => [id, id.replace(/^ctx-/u, "")]))];
+  const masks = new Map<string, number>();
+  for (let i = 0; i < objectIds.length; i += ID_BATCH) {
+    const rows = db
+      .select({ objectId: retrievalViews.objectId, mask: retrievalViews.discourseMask })
+      .from(retrievalViews)
+      .where(
+        and(
+          inArray(retrievalViews.objectId, objectIds.slice(i, i + ID_BATCH)),
+          eq(retrievalViews.viewType, "lexical_text"),
+        ),
+      )
+      .all();
+    for (const row of rows) masks.set(ctxId(row.objectId), row.mask);
   }
+  return masks;
 }

@@ -18,7 +18,7 @@ import { projectRegions } from "@/Lib/ObjectProjection";
 import { parsePmcXml } from "@/Providers/FullText/ApiExtractor";
 import { convertToContentRegions } from "@/Providers/FullText/Types";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
-import { splitSentencesWithOffsets } from "@/Services/Discourse/DiscourseSentenceSplitter";
+import { splitSentencesWithOffsets } from "@/Lib/Discourse/Sentences";
 import {
   SOCIAL_CATEGORIES,
   headingPathOf,

@@ -19,6 +19,7 @@ import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { paperMentionsSchema, type PaperMention } from "@/Types/Library";
 import { lastStretchSeconds } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { discourseMasksOfContexts } from "@/Services/Discourse/DiscourseRepository";
 
 /** Update query status (e.g. queued → searching, searching → answering). */
 export function updateQueryStatus(queryId: string, status: string): void {
@@ -506,6 +507,9 @@ export function getQueryWithContexts(queryId: string) {
     mediaByCtx.set(m.contextId, arr);
   }
 
+  // Read now, not stored with the run: labels arrive after a paper is ingested and change when it is relabelled.
+  const discourseMasks = discourseMasksOfContexts(ctxRows.map((ctx) => ctx.id));
+
   return {
     ...row,
     timings: row.timings !== null ? timingsSchema.parse(JSON.parse(row.timings)) : null,
@@ -527,6 +531,7 @@ export function getQueryWithContexts(queryId: string) {
         extractionIssue:
           ctx.extractionIssue != null ? extractionIssueSchema.parse(JSON.parse(ctx.extractionIssue)) : null,
         rationale,
+        discourseMask: discourseMasks.get(ctx.id) ?? 0,
         pdfUrl: paper != null ? storedPdfUrl(paper.paperId, paper.hasLocalPdf) : null,
         fulltextSource: work?.fulltextSource ?? null,
         externalUrl:

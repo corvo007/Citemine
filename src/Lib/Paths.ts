@@ -16,12 +16,7 @@
  */
 
 import { join, dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import envPaths from "env-paths";
-
-function currentDir(): string {
-  return import.meta.dirname ?? (import.meta.url ? dirname(fileURLToPath(import.meta.url)) : process.cwd());
-}
 
 /**
  * Shared by DB, CLI, MCP and daemon discovery; independent of the launch directory.
@@ -36,9 +31,9 @@ export function resolveDataDir(): string {
   }
   // dist/citemine.js → repo root is one level up; src/Lib/Paths.ts → two.
   if (typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__) {
-    return resolve(currentDir(), "..", "data");
+    return resolve(import.meta.dirname, "..", "data");
   }
-  return resolve(currentDir(), "..", "..", "data");
+  return resolve(import.meta.dirname, "..", "..", "data");
 }
 
 function resourceRoot(): string {
@@ -51,7 +46,7 @@ function resourceRoot(): string {
     return join(dirname(process.execPath), "resources");
   }
 
-  const here = currentDir();
+  const here = import.meta.dirname;
   if (typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__) {
     // Bundled entry (and any shared chunk) lives in dist/, beside resources/.
     return join(here, "resources");

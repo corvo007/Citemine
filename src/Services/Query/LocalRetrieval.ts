@@ -216,9 +216,7 @@ const ftsRowSchema = z.object({
   page_num: z.number().nullable(),
   caption: z.string().nullable(),
   source_mode: sourceModeSchema,
-  discourse_mask: z.number().nullable().optional(),
-  dominant_role: z.string().nullable().optional(),
-  macro_section: z.string().nullable().optional(),
+  discourse_mask: z.number(),
 });
 
 type FtsRow = z.infer<typeof ftsRowSchema>;
@@ -284,8 +282,6 @@ function ftsRowsToCandidates(rows: FtsRow[]): CandidateEvidence[] {
     rrfScore: 0,
     rerankScore: null,
     discourseMask: row.discourse_mask,
-    dominantRole: row.dominant_role,
-    macroSection: row.macro_section,
   }));
 }
 
@@ -315,7 +311,7 @@ function ftsSearchMulti(
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
-           rv.discourse_mask, rv.dominant_role, rv.macro_section,
+           rv.discourse_mask,
            eo.caption, w.source_mode
     FROM retrieval_views_fts fts
     JOIN retrieval_views rv ON rv.rowid = fts.rowid
@@ -355,7 +351,7 @@ function ftsEntitySearch(concepts: ConceptGroups, limit: number, scope: LibraryS
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
-           rv.discourse_mask, rv.dominant_role, rv.macro_section,
+           rv.discourse_mask,
            eo.caption, w.source_mode
     FROM retrieval_views_fts fts
     JOIN retrieval_views rv ON rv.rowid = fts.rowid
@@ -499,8 +495,6 @@ async function fillContent(candidates: CandidateEvidence[]): Promise<void> {
       id: retrievalViews.id,
       content: retrievalViews.content,
       discourseMask: retrievalViews.discourseMask,
-      dominantRole: retrievalViews.dominantRole,
-      macroSection: retrievalViews.macroSection,
     })
     .from(retrievalViews)
     .where(inArray(retrievalViews.id, viewIds))
@@ -512,8 +506,6 @@ async function fillContent(candidates: CandidateEvidence[]): Promise<void> {
     if (row !== undefined) {
       c.content = row.content;
       c.discourseMask = row.discourseMask;
-      c.dominantRole = row.dominantRole;
-      c.macroSection = row.macroSection;
     } else {
       log.warn({ module: "Retrieval" }, `Missing content for viewId=${c.viewId}, candidate will be excluded`);
       // content stays "" → caller filters out empty-content candidates

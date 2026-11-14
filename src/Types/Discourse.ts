@@ -1,210 +1,72 @@
 /**
- * src/Types/Discourse.ts — Scientific discourse classification types, label mappings,
- * bitmasks, macro-section derivations, and UI badge groupings.
- *
- * Backed by local ONNX model: citemine_discourse_turbo_int8.onnx (105.2 MB)
+ * What a sentence does in its paper, as the discourse classifier labels it, and the contract of the model
+ * directory (docs/plans/2026-11-14-discourse-label-usage.md §4.2).
  */
-
-export const DISCOURSE_LABELS = [
-  "ABS_BACKGROUND", // 0: Abstract background / broad context
-  "ABS_CONCLUSION", // 1: Abstract conclusion / takeaways
-  "ABS_RESULTS", // 2: Abstract main empirical findings
-  "DISC_FUTURE", // 3: Discussion future directions / outlook
-  "DISC_LIMITATION", // 4: Discussion limitations / caveats / weaknesses
-  "DISC_SYNTHESIS", // 5: Discussion literature synthesis / mechanisms
-  "INTRO_BACKGROUND", // 6: Introduction broad or domain background
-  "INTRO_GAP", // 7: Introduction unmet needs / research gaps (Swales Move 2)
-  "INTRO_OBJECTIVE", // 8: Introduction study objective / hypothesis (Swales Move 3)
-  "METHODS_ANALYSIS", // 9: Methods statistical analysis / computation
-  "METHODS_DESIGN", // 10: Methods cohort / model / study design
-  "METHODS_PROTOCOL", // 11: Methods assay protocol / reagents / doses
-  "OTHER_META", // 12: Acknowledgements, funding, ethics, metadata
-  "RESULTS_DATA", // 13: Results quantitative readout / metrics / statistics
-  "RESULTS_FINDING", // 14: Results qualitative observations / phenotyping
-] as const;
-
-export type DiscourseLabel = (typeof DISCOURSE_LABELS)[number];
+import { z } from "zod";
 
 /**
- * Minimum confidence required to display discourse badges, borders, or highlights.
- * Predictions below this threshold are treated as uncertain/neutral to avoid false positive noise.
+ * In the order of the model's logits. Stored label ids and mask bits are indexes into this list, so it only
+ * ever grows at the end; a model whose manifest lists another order is refused.
  */
-export const DISCOURSE_CONFIDENCE_THRESHOLD = 0.65;
-
-export const DISCOURSE_BITMASK: Record<DiscourseLabel, number> = {
-  ABS_BACKGROUND: 1 << 0,
-  ABS_CONCLUSION: 1 << 1,
-  ABS_RESULTS: 1 << 2,
-  DISC_FUTURE: 1 << 3,
-  DISC_LIMITATION: 1 << 4,
-  DISC_SYNTHESIS: 1 << 5,
-  INTRO_BACKGROUND: 1 << 6,
-  INTRO_GAP: 1 << 7,
-  INTRO_OBJECTIVE: 1 << 8,
-  METHODS_ANALYSIS: 1 << 9,
-  METHODS_DESIGN: 1 << 10,
-  METHODS_PROTOCOL: 1 << 11,
-  OTHER_META: 1 << 12,
-  RESULTS_DATA: 1 << 13,
-  RESULTS_FINDING: 1 << 14,
-};
-
-export const MACRO_SECTIONS = ["introduction", "methods", "results", "discussion", "conclusion", "other"] as const;
-
-export type MacroSection = (typeof MACRO_SECTIONS)[number];
-
-/** 5 consolidated functional badges for researcher cognitive scanning */
-export const DISCOURSE_BADGE_GROUPS = [
-  "gap", // [🔍 未解空白]
-  "limitation", // [⚠️ 科学局限]
-  "data", // [🎯 实验数据]
-  "protocol", // [🧪 实验协议]
-  "future", // [🚀 未来展望]
-  "neutral", // Regular prose, no badge
+export const DISCOURSE_FUNCTIONS = [
+  "BACKGROUND",
+  "GAP",
+  "OBJECTIVE",
+  "METHOD",
+  "RESULT",
+  "INTERPRETATION",
+  "LIMITATION",
+  "FUTURE",
+  "OTHER",
 ] as const;
 
-export type DiscourseBadgeGroup = (typeof DISCOURSE_BADGE_GROUPS)[number];
+export const discourseFunctionSchema = z.enum(DISCOURSE_FUNCTIONS);
+export type DiscourseFunction = z.infer<typeof discourseFunctionSchema>;
 
-export interface DiscourseBadgeMeta {
-  kind: DiscourseBadgeGroup;
-  labelZh: string;
-  labelEn: string;
-  icon: string;
-  tone: "warn" | "danger" | "ok" | "struct" | "accent" | "neutral";
-  priority: number; // 1 is highest priority for dominant badge selection
+/** The bit a passage's mask carries when one of its sentences has this label above the label's threshold. */
+export function discourseBit(label: DiscourseFunction): number {
+  return 1 << DISCOURSE_FUNCTIONS.indexOf(label);
 }
 
-export const BADGE_META_MAP: Record<DiscourseBadgeGroup, DiscourseBadgeMeta> = {
-  gap: {
-    kind: "gap",
-    labelZh: "未解空白",
-    labelEn: "Research Gap",
-    icon: "🔍",
-    tone: "warn",
-    priority: 1,
-  },
-  limitation: {
-    kind: "limitation",
-    labelZh: "科学局限",
-    labelEn: "Limitations",
-    icon: "⚠️",
-    tone: "danger",
-    priority: 2,
-  },
-  data: {
-    kind: "data",
-    labelZh: "实验数据",
-    labelEn: "Data & Findings",
-    icon: "🎯",
-    tone: "ok",
-    priority: 3,
-  },
-  protocol: {
-    kind: "protocol",
-    labelZh: "实验协议",
-    labelEn: "Protocol & Methods",
-    icon: "🧪",
-    tone: "struct",
-    priority: 4,
-  },
-  future: {
-    kind: "future",
-    labelZh: "未来展望",
-    labelEn: "Outlook & Future",
-    icon: "🚀",
-    tone: "accent",
-    priority: 5,
-  },
-  neutral: {
-    kind: "neutral",
-    labelZh: "背景常识",
-    labelEn: "Background",
-    icon: "📄",
-    tone: "neutral",
-    priority: 99,
-  },
-};
+/** manifest.json beside the exported model; the training script writes it (scripts/discourse-train-kaggle.py). */
+export const discourseManifestSchema = z.looseObject({
+  version: z.string().min(1),
+  labels: z.array(discourseFunctionSchema),
+  /** "context": the sentence with its heading and neighbours; "single": the sentence alone. */
+  input: z.enum(["context", "single"]),
+  /** Token limits of the sentence, its heading, and each neighbouring sentence. */
+  maxTarget: z.number().int().positive(),
+  maxHeading: z.number().int().positive(),
+  maxContextPart: z.number().int().positive(),
+  /** Logits are divided by this before the softmax. */
+  temperature: z.number().positive(),
+  /** The calibrated probability a predicted label needs to count; a label without one never counts. */
+  thresholds: z.partialRecord(discourseFunctionSchema, z.number().min(0).max(1)),
+  /** Labels whose precision held on the locked test split: shown without the reader asking. */
+  highlightByDefault: z.array(discourseFunctionSchema),
+});
+export type DiscourseManifest = z.infer<typeof discourseManifestSchema>;
 
-/** Map fine-grained 15 labelId to one of 5 badge groups */
-export function labelIdToBadgeGroup(labelId: number): DiscourseBadgeGroup {
-  switch (labelId) {
-    case 7: // INTRO_GAP
-    case 8: // INTRO_OBJECTIVE
-      return "gap";
-    case 4: // DISC_LIMITATION
-      return "limitation";
-    case 2: // ABS_RESULTS
-    case 13: // RESULTS_DATA
-    case 14: // RESULTS_FINDING
-      return "data";
-    case 9: // METHODS_ANALYSIS
-    case 10: // METHODS_DESIGN
-    case 11: // METHODS_PROTOCOL
-      return "protocol";
-    case 1: // ABS_CONCLUSION
-    case 3: // DISC_FUTURE
-    case 5: // DISC_SYNTHESIS
-      return "future";
-    default:
-      return "neutral";
-  }
+/** Whether a prediction counts: its label has a threshold and the probability reaches it. */
+export function passesThreshold(manifest: DiscourseManifest, label: DiscourseFunction, confidence: number): boolean {
+  const threshold = manifest.thresholds[label];
+  return threshold != null && confidence >= threshold;
 }
 
-export const BADGE_GROUP_LABELS: Record<DiscourseBadgeGroup, readonly DiscourseLabel[]> = {
-  gap: ["INTRO_GAP", "INTRO_OBJECTIVE"],
-  limitation: ["DISC_LIMITATION"],
-  data: ["RESULTS_DATA", "RESULTS_FINDING", "ABS_RESULTS"],
-  protocol: ["METHODS_PROTOCOL", "METHODS_DESIGN", "METHODS_ANALYSIS"],
-  future: ["DISC_FUTURE", "ABS_CONCLUSION", "DISC_SYNTHESIS"],
-  neutral: ["INTRO_BACKGROUND", "ABS_BACKGROUND", "OTHER_META"],
-};
+/** One labelled sentence of a passage; offsets count UTF-16 units of the passage text a reader sees. */
+export const discourseSpanSchema = z.object({
+  start: z.number().int().nonnegative(),
+  end: z.number().int().nonnegative(),
+  label: discourseFunctionSchema,
+  /** The prediction reaches its label's threshold. */
+  confident: z.boolean(),
+});
+export type DiscourseSpan = z.infer<typeof discourseSpanSchema>;
 
-/** Given a passage discourse bitmask, returns all matching badge groups in priority order */
-export function maskToBadgeGroups(mask: number): DiscourseBadgeGroup[] {
-  const groups: DiscourseBadgeGroup[] = [];
-  const priorityOrder: DiscourseBadgeGroup[] = ["gap", "limitation", "data", "protocol", "future"];
-
-  for (const group of priorityOrder) {
-    const labels = BADGE_GROUP_LABELS[group];
-    let hit = false;
-    for (const l of labels) {
-      if ((mask & (DISCOURSE_BITMASK[l] ?? 0)) !== 0) {
-        hit = true;
-        break;
-      }
-    }
-    if (hit) {
-      groups.push(group);
-    }
-  }
-  return groups;
-}
-
-/** Determine macro section for a paragraph from dominant label and quintile */
-export function deriveMacroSection(dominantLabelId: number, quintile: number): MacroSection {
-  switch (dominantLabelId) {
-    case 0: // ABS_BACKGROUND
-    case 6: // INTRO_BACKGROUND
-    case 7: // INTRO_GAP
-    case 8: // INTRO_OBJECTIVE
-      return "introduction";
-    case 9: // METHODS_ANALYSIS
-    case 10: // METHODS_DESIGN
-    case 11: // METHODS_PROTOCOL
-      return "methods";
-    case 2: // ABS_RESULTS
-    case 13: // RESULTS_DATA
-    case 14: // RESULTS_FINDING
-      return "results";
-    case 4: // DISC_LIMITATION
-    case 5: // DISC_SYNTHESIS
-      return "discussion";
-    case 1: // ABS_CONCLUSION
-    case 3: // DISC_FUTURE
-      return quintile >= 4 ? "conclusion" : "discussion";
-    default:
-      if (quintile <= 1) return "introduction";
-      if (quintile >= 5) return "conclusion";
-      return "other";
-  }
-}
+export const discourseSpansResponseSchema = z.object({
+  /** Length of the text the offsets refer to; a reader showing another text must not apply them. */
+  textLength: z.number().int().nonnegative(),
+  highlightByDefault: z.array(discourseFunctionSchema),
+  spans: z.array(discourseSpanSchema),
+});
+export type DiscourseSpansResponse = z.infer<typeof discourseSpansResponseSchema>;

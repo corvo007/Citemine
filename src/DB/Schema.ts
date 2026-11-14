@@ -137,46 +137,41 @@ export const retrievalViews = sqliteTable(
     pageNum: integer("page_num"),
     content: text("content").notNull(),
     metadata: text("metadata"), // JSON
+    /** One bit per sentence function (Types/Discourse.ts) that a sentence of this passage has above its threshold. */
     discourseMask: integer("discourse_mask").default(0).notNull(),
-    dominantRole: text("dominant_role"),
-    macroSection: text("macro_section", {
-      enum: ["introduction", "methods", "results", "discussion", "conclusion", "other"],
-    })
-      .default("other")
-      .notNull(),
   },
   (table) => [
     index("idx_rv_object").on(table.objectId),
     index("idx_rv_work").on(table.workId),
     index("idx_rv_type").on(table.viewType),
     index("idx_rv_work_page").on(table.workId, table.pageNum),
-    index("idx_rv_discourse_mask").on(table.discourseMask),
-    index("idx_rv_macro_section").on(table.macroSection),
   ],
 );
 
+/**
+ * The classifier's label for every sentence of a text passage. Offsets are into the passage body (the view's
+ * text without its "Title > Heading: " header), in UTF-16 units; the text itself is not stored again.
+ */
 export const paperDiscourseSpans = sqliteTable(
   "paper_discourse_spans",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    workId: text("work_id")
-      .notNull()
-      .references(() => works.id, { onDelete: "cascade" }),
     viewId: text("view_id")
       .notNull()
       .references(() => retrievalViews.id, { onDelete: "cascade" }),
     sentenceIdx: integer("sentence_idx").notNull(),
-    quintile: integer("quintile").notNull(), // 1=Q1 .. 5=Q5
-    labelId: integer("label_id").notNull(), // 0..14
+    workId: text("work_id")
+      .notNull()
+      .references(() => works.id, { onDelete: "cascade" }),
+    /** Index into DISCOURSE_FUNCTIONS. */
+    labelId: integer("label_id").notNull(),
+    /** Calibrated probability of the predicted label. */
     confidence: real("confidence").notNull(),
     charStart: integer("char_start").notNull(),
     charEnd: integer("char_end").notNull(),
-    createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [
+    primaryKey({ columns: [table.viewId, table.sentenceIdx] }),
     index("idx_pds_work_label").on(table.workId, table.labelId),
-    index("idx_pds_view").on(table.viewId),
-    index("idx_pds_label_conf").on(table.labelId, table.confidence),
   ],
 );
 
@@ -298,9 +293,6 @@ export const contexts = sqliteTable(
     section: text("section"),
     /** List-only: JSON EvidenceRationale, why the passage bears on the question. */
     rationale: text("rationale"),
-    discourseMask: integer("discourse_mask"),
-    dominantRole: text("dominant_role"),
-    macroSection: text("macro_section"),
   },
   (table) => [
     primaryKey({ columns: [table.queryId, table.id] }),

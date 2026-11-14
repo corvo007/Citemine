@@ -15,7 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { resolveDataDir } from "@/Lib/Paths";
-import { splitSentencesWithOffsets } from "@/Services/Discourse/DiscourseSentenceSplitter";
+import { splitSentencesWithOffsets } from "@/Lib/Discourse/Sentences";
 import { renderGuide } from "./discourse-labels";
 import {
   SOCIAL_CATEGORIES,

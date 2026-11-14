@@ -1,179 +1,153 @@
 /**
- * src/Services/Discourse/DiscourseWorker.ts — Dedicated Worker Thread for local INT8
- * Discourse Turbo ONNX inference. Runs completely off the main Node.js event loop.
+ * Entry of the sentence-labelling thread, started by DiscourseThread.ts. Tokenization and ONNX inference
+ * run here, off the daemon's event loop, on a capped number of CPU threads.
+ * No top-level await: the SEA runs this bundle as CommonJS.
  */
 
 import { parentPort } from "node:worker_threads";
-import * as ort from "onnxruntime-node";
-import os from "node:os";
-import { DiscourseTokenizer } from "./DiscourseTokenizer";
+import { availableParallelism } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { InferenceSession, Tensor } from "onnxruntime-node";
+import { Tokenizer } from "@huggingface/tokenizers";
+import { z } from "zod";
+import { assembleModelInput, type ModelInput } from "@/Lib/Discourse/ModelInput";
+import {
+  DISCOURSE_MODEL_FILE,
+  DISCOURSE_TOKENIZER_FILE,
+  discourseRequestSchema,
+  type DiscourseRequest,
+  type DiscourseResponse,
+  type DiscourseRow,
+} from "@/Services/Discourse/DiscourseProtocol";
+import type { DiscourseManifest } from "@/Types/Discourse";
 
-let session: ort.InferenceSession | null = null;
-let tokenizer: DiscourseTokenizer | null = null;
+/** Sentences per inference call; they are sorted by length first, so a batch pads little. */
+const BATCH = 32;
+/** Leaves two cores to the rest of the machine and never takes more than four. */
+const INFERENCE_THREADS = Math.min(4, Math.max(1, availableParallelism() - 2));
 
-interface WorkerInitMsg {
-  kind: "init";
-  modelPath: string;
-  tokenizerPath: string;
+const port = parentPort;
+if (port == null) throw new Error("DiscourseWorker runs only as a worker thread");
+const send = (response: DiscourseResponse): void => port.postMessage(response);
+
+interface Loaded {
+  session: InferenceSession;
+  manifest: DiscourseManifest;
+  encode: (text: string) => number[];
+  special: { cls: number; sep: number };
+  takesTokenTypes: boolean;
 }
 
-interface WorkerSentenceInput {
-  viewId: string;
-  sentenceIdx: number;
-  quintile: number;
-  charStart: number;
-  charEnd: number;
-  formattedText: string;
-}
+let loading: Promise<Loaded> | null = null;
 
-interface WorkerClassifyMsg {
-  kind: "classify";
-  id: number;
-  workId: string;
-  sentences: WorkerSentenceInput[];
-}
+const jsonObjectSchema = z.looseObject({});
+const readJson = (path: string): object => jsonObjectSchema.parse(JSON.parse(readFileSync(path, "utf8")));
 
-export interface WorkerSpanResult {
-  viewId: string;
-  sentenceIdx: number;
-  quintile: number;
-  labelId: number;
-  confidence: number;
-  charStart: number;
-  charEnd: number;
-}
-
-async function init(modelPath: string, tokenizerPath: string): Promise<void> {
-  tokenizer = new DiscourseTokenizer(tokenizerPath);
-
-  // Configure CPU threads: cap at Math.min(4, Math.max(1, os.cpus().length - 2))
-  // to avoid consuming 100% CPU cores and starving OS/UI rendering.
-  const intraThreads = Math.min(4, Math.max(1, os.cpus().length - 2));
-
-  const options: ort.InferenceSession.SessionOptions = {
-    graphOptimizationLevel: "all",
-    intraOpNumThreads: intraThreads,
-    executionMode: "sequential",
-  };
-
-  // Apple Silicon ARM NEON INT8 runs at 4.0ms/sent natively on CPU without CoreML subgraph compile delay
-  session = await ort.InferenceSession.create(modelPath, {
-    ...options,
+async function load(dir: string, manifest: DiscourseManifest): Promise<Loaded> {
+  const configPath = join(dir, "tokenizer_config.json");
+  const tokenizer = new Tokenizer(
+    readJson(join(dir, DISCOURSE_TOKENIZER_FILE)),
+    existsSync(configPath) ? readJson(configPath) : {},
+  );
+  // An empty text encodes to the two special tokens around a sentence.
+  const [cls, sep, ...rest] = tokenizer.encode("").ids;
+  if (cls == null || sep == null || rest.length > 0) {
+    throw new Error("The discourse tokenizer does not wrap a sentence in one start and one end token");
+  }
+  const session = await InferenceSession.create(join(dir, DISCOURSE_MODEL_FILE), {
     executionProviders: ["cpu"],
+    graphOptimizationLevel: "all",
+    executionMode: "sequential",
+    intraOpNumThreads: INFERENCE_THREADS,
   });
+  return {
+    session,
+    manifest,
+    encode: (text) => (text.length === 0 ? [] : tokenizer.encode(text, { add_special_tokens: false }).ids),
+    special: { cls, sep },
+    takesTokenTypes: session.inputNames.includes("token_type_ids"),
+  };
 }
 
-async function classify(msg: WorkerClassifyMsg): Promise<void> {
-  if (!session || !tokenizer) {
-    throw new Error("DiscourseWorker not initialized");
-  }
+function int64Tensor(rows: number[][], width: number): Tensor {
+  const data = new BigInt64Array(rows.length * width);
+  rows.forEach((row, r) => row.forEach((value, c) => (data[r * width + c] = BigInt(value))));
+  return new Tensor("int64", data, [rows.length, width]);
+}
 
-  const { id, workId, sentences } = msg;
-  const started = performance.now();
-  const batchSize = 32;
-  const results: WorkerSpanResult[] = [];
-  const numClasses = 15;
+async function label(model: Loaded, rows: DiscourseRow[]): Promise<{ labelIds: number[]; confidences: number[] }> {
+  const inputs = rows.map((row) => assembleModelInput(row, model.encode, model.manifest, model.special));
+  const order = inputs.map((_, i) => i).sort((a, b) => lengthOf(inputs[a]) - lengthOf(inputs[b]));
+  const classes = model.manifest.labels.length;
+  const labelIds = new Array<number>(rows.length).fill(0);
+  const confidences = new Array<number>(rows.length).fill(0);
 
-  for (let i = 0; i < sentences.length; i += batchSize) {
-    const chunk = sentences.slice(i, i + batchSize);
-    const formattedTexts = chunk.map((s) => s.formattedText);
-
-    // 1. Tokenize batch with dynamic padding
-    const batch = tokenizer.batchEncode(formattedTexts);
-    const N = batch.inputIds.length;
-    const L = batch.batchLength;
-
-    const flatInputIds = new BigInt64Array(N * L);
-    const flatAttentionMask = new BigInt64Array(N * L);
-
-    for (let r = 0; r < N; r++) {
-      const rowIds = batch.inputIds[r];
-      const rowMask = batch.attentionMask[r];
-      if (!rowIds || !rowMask) continue;
-
-      for (let c = 0; c < L; c++) {
-        flatInputIds[r * L + c] = BigInt(rowIds[c] ?? 0);
-        flatAttentionMask[r * L + c] = BigInt(rowMask[c] ?? 0);
-      }
-    }
-
-    // 2. Run INT8 ONNX inference
-    const feeds = {
-      input_ids: new ort.Tensor("int64", flatInputIds, [N, L]),
-      attention_mask: new ort.Tensor("int64", flatAttentionMask, [N, L]),
+  for (let start = 0; start < order.length; start += BATCH) {
+    const indexes = order.slice(start, start + BATCH);
+    const batch = indexes.flatMap((i): ModelInput[] => {
+      const input = inputs[i];
+      return input == null ? [] : [input];
+    });
+    const width = Math.max(...batch.map((input) => input.inputIds.length));
+    const feeds: Record<string, Tensor> = {
+      input_ids: int64Tensor(
+        batch.map((input) => input.inputIds),
+        width,
+      ),
+      attention_mask: int64Tensor(
+        batch.map((input) => input.inputIds.map(() => 1)),
+        width,
+      ),
     };
-
-    const out = await session.run(feeds);
-    const logitsTensor = out["logits"];
-    if (!logitsTensor) throw new Error("ONNX model output missing 'logits'");
-    const logits = logitsTensor.data as Float32Array;
-
-    // 3. Argmax & Softmax per sentence
-    for (let r = 0; r < N; r++) {
-      const row = logits.subarray(r * numClasses, (r + 1) * numClasses);
-      let maxLogit = -Infinity;
-      for (let c = 0; c < numClasses; c++) {
-        const val = row[c] ?? -Infinity;
-        if (val > maxLogit) maxLogit = val;
-      }
-
-      let sumExp = 0;
-      for (let c = 0; c < numClasses; c++) {
-        sumExp += Math.exp((row[c] ?? -Infinity) - maxLogit);
-      }
-
-      let bestClass = 0;
-      let bestProb = 0;
-      for (let c = 0; c < numClasses; c++) {
-        const prob = Math.exp((row[c] ?? -Infinity) - maxLogit) / sumExp;
-        if (prob > bestProb) {
-          bestProb = prob;
-          bestClass = c;
-        }
-      }
-
-      const orig = chunk[r];
-      if (!orig) continue;
-
-      results.push({
-        viewId: orig.viewId,
-        sentenceIdx: orig.sentenceIdx,
-        quintile: orig.quintile,
-        labelId: bestClass,
-        confidence: Number(bestProb.toFixed(4)),
-        charStart: orig.charStart,
-        charEnd: orig.charEnd,
-      });
+    if (model.takesTokenTypes) {
+      feeds["token_type_ids"] = int64Tensor(
+        batch.map((input) => input.tokenTypeIds),
+        width,
+      );
     }
-  }
-
-  const durationMs = performance.now() - started;
-
-  parentPort?.postMessage({
-    kind: "results",
-    id,
-    workId,
-    results,
-    durationMs,
-  });
-}
-
-parentPort?.on("message", async (msg: WorkerInitMsg | WorkerClassifyMsg) => {
-  try {
-    if (msg.kind === "init") {
-      await init(msg.modelPath, msg.tokenizerPath);
-      parentPort?.postMessage({ kind: "ready" });
-      return;
+    const logits = (await model.session.run(feeds))["logits"]?.data;
+    if (!(logits instanceof Float32Array) || logits.length !== batch.length * classes) {
+      throw new Error(`The discourse model did not return ${classes} scores per sentence`);
     }
-
-    if (msg.kind === "classify") {
-      await classify(msg);
-    }
-  } catch (err) {
-    parentPort?.postMessage({
-      kind: "error",
-      id: "id" in msg ? msg.id : -1,
-      error: (err as Error).message,
+    indexes.forEach((rowIndex, r) => {
+      const scores = Array.from(logits.subarray(r * classes, (r + 1) * classes), Number);
+      const best = scores.reduce((top, score, c) => (score > (scores[top] ?? -Infinity) ? c : top), 0);
+      const peak = scores[best] ?? 0;
+      // Softmax of logits / temperature, evaluated at the predicted label.
+      const total = scores.reduce((sum, score) => sum + Math.exp((score - peak) / model.manifest.temperature), 0);
+      labelIds[rowIndex] = best;
+      confidences[rowIndex] = 1 / total;
     });
   }
-});
+  return { labelIds, confidences };
+}
+
+function lengthOf(input: ModelInput | undefined): number {
+  return input?.inputIds.length ?? 0;
+}
+
+function handle(request: DiscourseRequest): void {
+  if (request.kind === "load") {
+    loading = load(request.dir, request.manifest);
+    loading.then(
+      () => send({ kind: "loaded" }),
+      (err: unknown) => send({ kind: "load_failed", message: err instanceof Error ? err.message : String(err) }),
+    );
+    return;
+  }
+  const model = loading;
+  if (model == null) {
+    send({ kind: "error", id: request.id, message: "The discourse thread was asked to label before loading a model" });
+    return;
+  }
+  model
+    .then((loaded) => label(loaded, request.rows))
+    .then(
+      (result) => send({ kind: "labels", id: request.id, ...result }),
+      (err: unknown) =>
+        send({ kind: "error", id: request.id, message: err instanceof Error ? err.message : String(err) }),
+    );
+}
+
+port.on("message", (value: unknown) => handle(discourseRequestSchema.parse(value)));

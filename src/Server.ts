@@ -36,7 +36,7 @@ import {
 } from "@/Services/Settings";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
-import { DiscourseQueueService } from "@/Services/Discourse/DiscourseQueueService";
+import { startDiscourseLabelling, stopDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 import app, { setShutdownCallback } from "@/App";
 import { StartupError } from "@/Lib/StartupError";
 
@@ -139,6 +139,9 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     log.info({ module: "Config" }, `${appliedEnv.join(", ")} changed since the last start → Zotero settings updated`);
   }
   registerAllProviders();
+
+  // Sentence labelling picks up the works that are still waiting; a no-op without an installed model.
+  startDiscourseLabelling();
 
   const orphaned = cleanupOrphanQueriesOnStartup();
   if (orphaned > 0) log.info({ module: "Startup" }, `Cancelled ${orphaned} orphan query(s) from previous session`);
@@ -383,7 +386,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     await closed;
 
     // Cleanup singleton resources (browser, render workers, ONNX sessions)
-    await Promise.allSettled([stopLocalExtractor(), DiscourseQueueService.getInstance().stop()]);
+    await Promise.allSettled([stopLocalExtractor(), stopDiscourseLabelling()]);
 
     // Flush logger
     flushLogger();

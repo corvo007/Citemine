@@ -199,9 +199,8 @@ export const candidateEvidenceSchema = z.object({
   rank: z.number(),
   rrfScore: z.number(),
   rerankScore: z.number().nullable(),
-  discourseMask: z.number().nullable().optional(),
-  dominantRole: z.string().nullable().optional(),
-  macroSection: z.string().nullable().optional(),
+  /** Sentence functions present in the passage, one bit each (Types/Discourse.ts). */
+  discourseMask: z.number().optional(),
 });
 export type CandidateEvidence = z.infer<typeof candidateEvidenceSchema>;
 
@@ -353,9 +352,8 @@ export const sseEvidenceEventSchema = z.object({
   extractionIssue: extractionIssueSchema.nullable().optional(),
   /** Why the passage bears on the question, once it has been explained */
   rationale: evidenceRationaleSchema.nullable().optional(),
-  discourseMask: z.number().nullable().optional(),
-  dominantRole: z.string().nullable().optional(),
-  macroSection: z.string().nullable().optional(),
+  /** Sentence functions present in the passage, one bit each (Types/Discourse.ts). */
+  discourseMask: z.number().optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 
