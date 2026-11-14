@@ -387,3 +387,11 @@
 - 数据在 Kaggle 私有数据集 `oscarlong/citemine-discourse-r1`（**含库内论文的句子，用户 11-14 同意上传**），内核 `oscarlong/citemine-discourse-student`；本机副本在 `work/discourse-distill-kaggle/student-r1/`。
 - 冒烟运行（每组 600 句）跑通了训练、评测、ONNX 导出与量化比对；DeBERTa-v3-xsmall 的权重在 Kaggle 当前的 transformers 下加载不完整、损失为 NaN，已去掉这一组。冒烟运行不读测试集。
 - 正式对比 10 组：BiomedBERT 带上下文 / 不带上下文 / focal、SciBERT、MiniLM-L12、5 千 / 2 万 / 全量的学习曲线，以及双教师子集上的"单教师 / 取一致 / 软标签"三组。结果待补。
+
+**与接入侧的约定**（接入代码审计会话 11-14 提出，分支 `claude/gemini-corpus-classification-audit-050ac7`，其设计见该分支的 `docs/plans/2026-11-14-discourse-label-usage.md` §4.2）：
+
+- 导出目录除 `discourse.int8.onnx`、分词器外写 `manifest.json`：`labels`（logits 的列顺序）、`input`、三个截断长度、开发集上拟合的 `temperature`、按类 `thresholds`（校准后的最大类概率不低于阈值才算命中；没有阈值的类接入侧不展示）、`highlightByDefault`（锁定测试集上精确率 ≥ 0.80 且 Wilson 下界 ≥ 0.70 的类）。训练脚本已实现：阈值取开发集上使精确率 ≥ 0.85 且至少剩 15 条预测的最低切点。
+- 模型输入由 token id 直接拼接：`[CLS] 本句[:128] [SEP] 标题[:24] [SEP] 前句[:64] [SEP] 后句[:64] [SEP]`，第一段 token type 为 0、其余为 1。训练脚本原先对每段"截断后解码再重新编码"，已改为直接截 token，与线上实现逐项相同。**本轮 10 组对比是用旧写法训练的**（只影响超长的句子，不影响组间比较）；最终模型用新写法重训后导出。
+- 线上现有的手写分词器与 HuggingFace 分词器在 9% 的句子上不一致（接入侧实测），接入侧会重写；速度与一致性测试不以它为基准。
+- 验收报告对九类都报锁定测试集上的精确率 / 召回率，特别是"结果"和"背景"（接入侧要用它决定是否区分"本文结果"与"转述"）。
+- 待做（可选）：PDF 段落"不给标题"与"给按阅读顺序沿用的上一个标题"两种输入在开发集上的比较。需要在导出脚本里按库内的阅读顺序为考卷的 PDF 段落补出沿用的标题。
