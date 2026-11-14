@@ -16,8 +16,13 @@ export interface DiscourseModel {
 
 let cached: DiscourseModel | null | undefined;
 
-function load(): DiscourseModel | null {
-  const dir = join(process.env["CITEMINE_MODELS_DIR"] ?? resolveResource("models"), "discourse");
+/** The directory a model is read from: `discourse/` under CITEMINE_MODELS_DIR or the bundled models. */
+export function discourseModelDir(): string {
+  return join(process.env["CITEMINE_MODELS_DIR"] ?? resolveResource("models"), "discourse");
+}
+
+/** The model in a directory when it meets the contract, else null with the reason logged. */
+export function readDiscourseModel(dir: string): DiscourseModel | null {
   const manifestPath = join(dir, "manifest.json");
   if (!existsSync(manifestPath)) {
     log.warn({ module: "Discourse", dir }, "No discourse model is installed; sentences are not labelled");
