@@ -1,0 +1,342 @@
+{
+  "version": "rebuilt-2026-11-15",
+  "note": "42-question frozen regression set, rebuilt after work/es-experiment was deleted on 2026-11-14. Question texts are the ones actually run on 2026-11-07 (recovered from the queries table, run ids below). The criteria are REWRITTEN from the question text except q01 and q06, whose originals were recovered from a session transcript; scores are therefore not comparable with the 10-17 or 11-07 numbers. Question ids follow the 11-07 submission order and are anchored by q01, q05, q06, q09, q16, q17, q20, q24, h08, h11 and h12, which earlier documents name by topic.",
+  "questions": [
+    {
+      "id": "q01",
+      "set": "dev",
+      "text": "Why can similar bulk tumor boron concentrations produce different BNCT cell killing?",
+      "criterion": "Evidence connecting microdistribution or cell-to-cell heterogeneity to absorbed dose or biological effect, beyond bulk concentration.",
+      "criterionSource": "recovered",
+      "runId20261107": "q-1794050379434-s9naoy"
+    },
+    {
+      "id": "q02",
+      "set": "dev",
+      "text": "How does polyglycerol functionalization change boron carbide nanoparticle uptake and antitumor activity?",
+      "criterion": "Measured uptake, cytotoxicity or antitumor effect of polyglycerol-functionalized boron carbide particles, against unmodified particles or another control.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050379498-418yqn"
+    },
+    {
+      "id": "q03",
+      "set": "dev",
+      "text": "Can boron retained after the first neutron irradiation support a second BNCT treatment without another injection?",
+      "criterion": "Measured boron retained after a first neutron irradiation, or the dose or cell killing a second irradiation achieves without a new administration.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050379610-i1hbmg"
+    },
+    {
+      "id": "q04",
+      "set": "dev",
+      "text": "How do nuclear localization and cell size change the biological effectiveness of boron neutron capture therapy?",
+      "criterion": "Evidence that boron's nuclear or subcellular localization, or cell and nucleus size, changes biological effectiveness, survival or absorbed dose after BNCT.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050391498-2pelff"
+    },
+    {
+      "id": "q05",
+      "set": "dev",
+      "text": "Do macrophages sequester boron carbide nanoparticles and alter delivery to viable tumor cells?",
+      "criterion": "Evidence comparing nanoparticle or boron uptake by macrophages with uptake by viable tumor cells, or showing that macrophage sequestration changes what reaches tumor cells.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050399648-vg33l7"
+    },
+    {
+      "id": "q06",
+      "set": "dev",
+      "text": "Which amino acid transporters carry BPA and how does LAT1 affect boron uptake?",
+      "criterion": "Experimental or review evidence identifying BPA transporters or their functional influence on uptake.",
+      "criterionSource": "recovered",
+      "runId20261107": "q-1794050400683-swf8os"
+    },
+    {
+      "id": "q07",
+      "set": "dev",
+      "text": "How does tumor hypoxia affect BPA uptake and the response of quiescent cells to BNCT?",
+      "criterion": "Evidence on BPA uptake or BNCT response under hypoxia, or in quiescent as against proliferating tumor cells.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050405909-wpm53p"
+    },
+    {
+      "id": "q08",
+      "set": "dev",
+      "text": "What makes the hamster cheek pouch oral cancer model useful for studying BNCT normal tissue toxicity?",
+      "criterion": "Evidence on what the hamster cheek pouch model measures for BNCT normal-tissue toxicity: its mucositis endpoints, dose tolerance, or correspondence with human tissue.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050410941-s8jkfn"
+    },
+    {
+      "id": "q09",
+      "set": "dev",
+      "text": "How can SIMS measure intracellular and subcellular boron retention after drug washout?",
+      "criterion": "Evidence on SIMS measurement of intracellular or subcellular boron, including retention after washout and the method's resolution or quantification limits.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050413958-kcs304"
+    },
+    {
+      "id": "q10",
+      "set": "dev",
+      "text": "Can neutron autoradiography distinguish heterogeneous boron distribution in tumor tissue?",
+      "criterion": "Evidence that neutron autoradiography resolves heterogeneous boron distribution in tissue, with its spatial resolution or quantitative limits.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050419338-ir88m6"
+    },
+    {
+      "id": "q11",
+      "set": "dev",
+      "text": "What preclinical evidence supports fractionated or sequential BNCT for oral tumors?",
+      "criterion": "Preclinical results for fractionated or sequential BNCT in oral tumor models, with tumor control or toxicity set against a single irradiation.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050425313-9kicri"
+    },
+    {
+      "id": "q12",
+      "set": "dev",
+      "text": "How does BNCT generate extracellular vesicles that activate dendritic cells or antitumor immunity?",
+      "criterion": "Evidence that BNCT-treated cells or tumors release extracellular vesicles, and that those vesicles activate dendritic cells or an antitumor immune response.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050425407-uwfsvr"
+    },
+    {
+      "id": "q13",
+      "set": "dev",
+      "text": "How does tissue architecture alter BNCT effectiveness in three-dimensional tumor models?",
+      "criterion": "Evidence comparing BNCT effect in three-dimensional models (spheroids, organoids, tissue) with monolayers or bulk tissue, attributed to architecture, penetration or geometry.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050431728-57fgwq"
+    },
+    {
+      "id": "q14",
+      "set": "dev",
+      "text": "Does low-dose irradiation before BPA administration increase subsequent cellular boron uptake?",
+      "criterion": "Measured cellular boron uptake after a low-dose irradiation given before BPA administration, including null or contrary results.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050435565-8czedc"
+    },
+    {
+      "id": "q15",
+      "set": "dev",
+      "text": "How do albumin-conjugated boron clusters change tumor retention and BNCT therapeutic selectivity?",
+      "criterion": "Measured tumor retention, tumor-to-blood or tumor-to-normal ratio, or BNCT outcome for albumin-conjugated or albumin-binding boron clusters.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050437744-80v9id"
+    },
+    {
+      "id": "q16",
+      "set": "dev",
+      "text": "What are the limitations of using 18F-FBPA PET to predict boron microdistribution for BNCT?",
+      "criterion": "Evidence on how well 18F-FBPA PET predicts boron concentration or microdistribution: correlation with measured boron, discrepancies, or resolution limits.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050452191-mh047m"
+    },
+    {
+      "id": "q17",
+      "set": "dev",
+      "text": "Can fluorescence overestimate intact nanoparticle accumulation because dyes dissociate from the carrier?",
+      "criterion": "Evidence that dye dissociation or free dye makes fluorescence overestimate intact nanoparticle accumulation, for instance by comparing dye signal with the carrier's own label or an elemental measurement.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050455645-l6oh84"
+    },
+    {
+      "id": "q18",
+      "set": "dev",
+      "text": "What mechanisms allow nanoparticles to cross tumor endothelium besides passive EPR leakage?",
+      "criterion": "Evidence for a route other than passive interendothelial leakage carrying nanoparticles across tumor endothelium, such as transcytosis or vesicular transport.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050457340-d8mb4g"
+    },
+    {
+      "id": "q19",
+      "set": "dev",
+      "text": "How does the protein corona change targeting by triphenylphosphonium-functionalized nanodiamonds?",
+      "criterion": "Evidence that an adsorbed protein corona changes uptake, mitochondrial localization or targeting of triphenylphosphonium-functionalized nanodiamonds.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050471835-0rw6ll"
+    },
+    {
+      "id": "q20",
+      "set": "dev",
+      "text": "肿瘤中的总硼浓度相同，为什么BNCT治疗效果仍然不同？",
+      "criterion": "Evidence connecting boron microdistribution or cell-to-cell heterogeneity to absorbed dose or biological effect, beyond bulk tumor concentration.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050472982-uhqiyk"
+    },
+    {
+      "id": "q21",
+      "set": "dev",
+      "text": "如何区分硼存在于活肿瘤细胞、巨噬细胞和细胞外间质？",
+      "criterion": "Measurements or methods that tell boron inside viable tumor cells apart from boron in macrophages or in the extracellular stroma.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050474554-74u6c1"
+    },
+    {
+      "id": "q22",
+      "set": "dev",
+      "text": "Why does boron microdistribution in oral mucosa matter for BNCT radiation toxicity?",
+      "criterion": "Evidence linking boron microdistribution in oral mucosa, such as in the basal cell layer, to mucosal radiation toxicity or a tolerance dose in BNCT.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050483270-2zyst1"
+    },
+    {
+      "id": "q23",
+      "set": "dev",
+      "text": "How does the protein corona govern organ-specific mRNA delivery by SORT lipid nanoparticles?",
+      "criterion": "Evidence that adsorbed proteins or the protein corona determine which organ or cell type SORT lipid nanoparticles deliver mRNA to.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050494886-aj0w7t"
+    },
+    {
+      "id": "q24",
+      "set": "dev",
+      "text": "What limits endosomal escape of siRNA delivered by lipid nanoparticles?",
+      "criterion": "Evidence quantifying or explaining what limits endosomal escape of lipid-nanoparticle siRNA: escape efficiency, recycling or exocytosis, or lipid and pH determinants.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050498578-92jcyr"
+    },
+    {
+      "id": "q25",
+      "set": "dev",
+      "text": "How does semaglutide compare with tirzepatide for body weight reduction in randomized trials?",
+      "criterion": "Randomized-trial body-weight reduction for semaglutide and tirzepatide, head to head or as comparable numbers from separate trials.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050498896-chgy4z"
+    },
+    {
+      "id": "q26",
+      "set": "dev",
+      "text": "How do virus-like particles deliver prime editor ribonucleoproteins in vivo?",
+      "criterion": "In vivo results for virus-like particles carrying prime editor ribonucleoproteins, including editing efficiency in a tissue or the design that achieves it.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050507448-frofus"
+    },
+    {
+      "id": "h01",
+      "set": "hard",
+      "text": "How does incorporating the change in boron concentration during neutron irradiation alter a BNCT dose calculation compared with assuming a constant concentration?",
+      "criterion": "A dose calculated with a time-varying boron concentration set against one assuming a constant concentration, stating the resulting difference.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050513850-qk8zfr"
+    },
+    {
+      "id": "h02",
+      "set": "hard",
+      "text": "How is the compound biological effectiveness of BPA-BNCT in normal bone experimentally estimated, and which biological endpoint and radiation comparison define it?",
+      "criterion": "An experimental estimate of the compound biological effectiveness of BPA-BNCT in normal bone, naming the biological endpoint and the reference radiation.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050517887-hz342v"
+    },
+    {
+      "id": "h03",
+      "set": "hard",
+      "text": "How can an independent Monte Carlo calculation validate a clinical BNCT treatment planning system, and what dose quantities or discrepancies should be compared?",
+      "criterion": "An independent Monte Carlo calculation compared with a clinical BNCT treatment planning system, naming the dose quantities compared and the discrepancies found.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050520547-inzn3v"
+    },
+    {
+      "id": "h04",
+      "set": "hard",
+      "text": "What measurements and limitations determine whether a CdTe gamma camera can estimate BNCT dose during irradiation?",
+      "criterion": "Measurements or limitations of a CdTe gamma camera for estimating BNCT dose during irradiation: counting statistics, spatial or energy resolution, calibration, or measured boron concentration accuracy.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050530249-4gqvxm"
+    },
+    {
+      "id": "h05",
+      "set": "hard",
+      "text": "How does pretreatment with phenylalanine or tyrosine change BPA uptake in cancer cells compared with normal cells?",
+      "criterion": "Measured BPA or boron uptake after phenylalanine or tyrosine pretreatment, with cancer and normal cells compared.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050536128-ikimmn"
+    },
+    {
+      "id": "h06",
+      "set": "hard",
+      "text": "How can ROS-scavenging boron carriers affect BNCT tumor killing and treatment-related adverse effects?",
+      "criterion": "Evidence that a ROS-scavenging boron carrier changes BNCT tumor killing or treatment-related adverse effects.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050537159-t81gwh"
+    },
+    {
+      "id": "h07",
+      "set": "hard",
+      "text": "How does light activation of a boron polymer-drug conjugate change drug release or pharmacokinetics for BNCT?",
+      "criterion": "Evidence that light activation of a boron polymer-drug conjugate changes drug release or pharmacokinetics relevant to BNCT.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050547379-5tse0l"
+    },
+    {
+      "id": "h08",
+      "set": "hard",
+      "text": "Does electroporation improve BSH-mediated BNCT cell killing, and how is its contribution distinguished from electroporation toxicity alone?",
+      "criterion": "Evidence on electroporation with BSH-mediated BNCT that includes a control separating electroporation's own toxicity from the neutron-irradiation effect.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050549044-vwdyyu"
+    },
+    {
+      "id": "h09",
+      "set": "hard",
+      "text": "How does combining boronated antibodies against EGFR and EGFRvIII affect BNCT of gliomas containing both antigen-positive cell populations?",
+      "criterion": "Evidence on BNCT of gliomas treated with boronated anti-EGFR and anti-EGFRvIII antibodies together, in tumors carrying both antigen-positive populations.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050554379-4va6zj"
+    },
+    {
+      "id": "h10",
+      "set": "hard",
+      "text": "微针递送 PAMAM-BSH 如何改变黑色素瘤中的局部硼递送，并影响与中子照射时间的配合？",
+      "criterion": "Evidence that microneedle delivery of PAMAM-BSH changes local boron delivery in melanoma, with the timing relative to neutron irradiation.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050565192-7uibha"
+    },
+    {
+      "id": "h11",
+      "set": "hard",
+      "text": "BNCT 后的 HPRT 突变实验如何区分旁观者细胞效应与被直接照射细胞的损伤？",
+      "criterion": "HPRT mutation results after BNCT that separate bystander effects from damage in directly irradiated cells, including the controls that make the separation.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050567212-5px61i"
+    },
+    {
+      "id": "h12",
+      "set": "hard",
+      "text": "利用细胞内葡萄糖的纳米颗粒通过什么过程把硼困在癌细胞内，如何验证葡萄糖参与了这一过程？",
+      "criterion": "Evidence on the process by which glucose-exploiting nanoparticles trap boron inside cancer cells, and the experiments verifying that glucose takes part.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050569320-cbac7a"
+    },
+    {
+      "id": "h13",
+      "set": "hard",
+      "text": "在总吸收剂量相同的条件下，中子照射剂量率为什么可能改变黑色素瘤细胞的 BNCT 存活率？",
+      "criterion": "Evidence that neutron dose rate changes melanoma-cell survival after BNCT at the same total absorbed dose.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050579320-zkoud4"
+    },
+    {
+      "id": "h14",
+      "set": "hard",
+      "text": "How can single-cell multiomic measurements distinguish lipid nanoparticle uptake from productive mRNA delivery across different cell states?",
+      "criterion": "Single-cell multiomic measurements that tell lipid-nanoparticle uptake apart from productive mRNA expression, across cell states or types.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050583120-ifo4a7"
+    },
+    {
+      "id": "h15",
+      "set": "hard",
+      "text": "How do antibody valency and available receptor abundance interact to determine mRNA delivery by targeted lipid nanoparticles?",
+      "criterion": "Evidence on how antibody valency together with receptor abundance determines mRNA delivery by targeted lipid nanoparticles.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050584139-0oplp2"
+    },
+    {
+      "id": "h16",
+      "set": "hard",
+      "text": "How can protein aggregates, extracellular vesicles, or lipoproteins distort measurements of the protein corona on ionizable lipid nanoparticles?",
+      "criterion": "Evidence that protein aggregates, extracellular vesicles or lipoproteins distort protein-corona measurements on ionizable lipid nanoparticles.",
+      "criterionSource": "rebuilt",
+      "runId20261107": "q-1794050598711-unyazw"
+    }
+  ]
+}
