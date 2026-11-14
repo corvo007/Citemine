@@ -137,6 +137,8 @@
 
 **11-14 后果（前提漂移，见 §2.6 更正）**：B 的"章节由代码给出"这一半这一版不交付。接入审计会话在 300 篇同时有 JATS 和 PDF 的 PMC 论文上量了"沿用上一个可归类标题"的章节归属，事先定的线是 HTML ≥ 90%、PDF ≥ 85%；实测 HTML 61%、PDF 新入库 73%、旧入库 76%，都没过，所以章节徽章不做（他们的 `docs/plans/2026-11-14-discourse-label-usage.md` §8.6，在接入分支上）。模型只判功能这一半不受影响：训练和线上给模型的都是同一个最近一级标题。要恢复章节归属，先得让 HTML 提取保留父级标题、PDF 路径把标题传下去，再重新测。
 
+**11-14 晚更新**：接入分支已让 HTML 提取保留标题层级（`e5dba4a8`：JATS、Elsevier、出版社网页与远程 OCR 的 Markdown 在 `raw_payload` 里存 `sectionPath`），并按路径上最外层能归类的标题显示章节（`ebc290dd`）。在 300 篇 PMC 上，顶层小节正确率 98.8%（原来沿用标题时 61.1%）。所以"章节由标题路径给出"对**新入库的 HTML 论文**成立；存量论文和本地 PDF 提取仍然没有路径，不显示章节。caption、检索文本和模型输入都没变，模型看到的仍是最近一级标题，训练数据和 fixture 不受影响。详见接入分支 `docs/plans/2026-11-14-discourse-label-usage.md` §8.8。
+
 ### 3.5 标签集
 
 - 9 类先细后并（主会话建议）、8 类（结果与解释直接合并）、只标 4 个关键类。
@@ -172,7 +174,7 @@
 
 | 输出 | 归属 | 说明 |
 | --- | --- | --- |
-| 章节（摘要 / 引言 / 方法 / 结果 / 讨论 / 结论 / 文后 / 未知） | 代码 | 原设计：小节标题路径归一化；PDF 路径把标题挂到后续段落。**这一版不交付**：提取只留最近一级标题，实测归属率未过线（§3.4 后果） |
+| 章节（摘要 / 引言 / 方法 / 结果 / 讨论 / 结论 / 文后 / 未知） | 代码 | 原设计：小节标题路径归一化；PDF 路径把标题挂到后续段落。新入库的 HTML 论文按标题路径给出（接入分支，顶层正确 98.8%）；存量论文与本地 PDF 没有路径，不给（§3.4 后果与更新） |
 | 功能（9 类，主标签 + 可选副标签） | 模型 | 本文的主体 |
 | 是否含定量数据 | 代码 | 数字、百分比、p 值、带单位的量 |
 
@@ -527,7 +529,7 @@ uv run --with onnxruntime --with tokenizers --with numpy python -I scripts/disco
    抓不到的正例也能召回大半，所以不是复述规则；但"空白"在没有那些提示词时召回明显更低。
 6. **按来源**：生医 HTML 875 句 κ 0.774（空白 0.77 / 0.66、局限 0.84 / 0.76、未来 0.80 / 0.80）；社科 466 句 κ 0.812（局限 0.92 / 0.94、未来 0.94 / 0.81）；PDF 282 句 κ 0.806（空白 0.93 / 0.72、局限 0.72 / 0.93）。各来源内某一类的句数只有几十，单类数字波动大。
 
-**交付**：`resources/models/discourse/` 下的 `discourse.int8.onnx`（Git LFS）、`manifest.json`、`tokenizer.json`、`tokenizer_config.json`、`tokenizer-fixture.jsonl`，即接入侧读取的文件。Gemini 的旧文件（`citemine_discourse_turbo_int8.onnx`、`config.json`、`label_map.json`）在本分支上没动：本分支旧的 `DiscourseWorkerThread.ts` 还引用它们，接入分支已把旧代码和这些文件一起删掉。合并时 `tokenizer.json` 会是"本分支修改 / 那边删除"的冲突，取本分支的。`resources/` 整个被 `build-sea.mjs` 复制进安装包，fixture（7.4 MB）也会跟着发给用户，放哪里由接入侧决定。
+**交付**：`resources/models/discourse/` 下的 `discourse.int8.onnx`（Git LFS）、`manifest.json`、`tokenizer.json`、`tokenizer_config.json`、`tokenizer-fixture.jsonl`，即接入侧读取的文件。Gemini 的旧文件（`citemine_discourse_turbo_int8.onnx`、`config.json`、`label_map.json`）在本分支上没动：本分支旧的 `DiscourseWorkerThread.ts` 还引用它们，接入分支已把旧代码和这些文件一起删掉。合并时 `tokenizer.json` 会是"本分支修改 / 那边删除"的冲突，取本分支的。另外，接入分支把 `scripts/discourse-passages.ts` 里的 `KIND_PATTERNS` 原样搬到了 `src/Lib/SectionKind.ts`（`ebc290dd`），`kindOfHeading` 改为引用它，行为不变；本分支在这个文件里只在末尾加了 `roughField`，没动那些正则。合并时保留那边的引用、加上本分支的 `roughField`；以后改章节归类规则，只改 `src/Lib/SectionKind.ts`。`resources/` 整个被 `build-sea.mjs` 复制进安装包，fixture（7.4 MB）也会跟着发给用户，放哪里由接入侧决定。
 
 **速度**：Python onnxruntime、4 线程、本机 arm64 约每秒 52–57 句，按这个速度回填 135 万句约 7 小时。线上 Worker 的速度要在接入侧实测。
 
