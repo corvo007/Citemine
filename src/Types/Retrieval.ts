@@ -139,6 +139,8 @@ export const contentRegionSchema = z.object({
   sourcePage: z.number().int().positive().nullable().optional(),
   /** Media can have both a surrounding section and its own caption. */
   sectionHeading: z.string().nullable().optional(),
+  /** Headings from the top-level section down to the one the region sits under, where the source nests them. */
+  sectionPath: z.array(z.string()).optional(),
   content: z.string(),
   caption: z.string().nullable(),
   imagePath: z.string().nullable(),

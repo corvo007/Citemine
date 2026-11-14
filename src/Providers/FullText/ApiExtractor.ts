@@ -465,7 +465,7 @@ function elsevierFloatsPO(container: unknown[]): Map<string, ElsevierFloat> {
   return floats;
 }
 
-function extractElsevierSections(container: unknown): Section[] {
+function extractElsevierSections(container: unknown, parents: string[] = []): Section[] {
   if (container == null) return [];
   const sections: Section[] = [];
   const secArray = asArray((container as Record<string, unknown>)["ce:section"]);
@@ -475,13 +475,14 @@ function extractElsevierSections(container: unknown): Section[] {
     const obj = sec as Record<string, unknown>;
     const heading = clean(textOf(obj["ce:section-title"]));
     if (heading.length < 2 || heading.length > 200) continue;
+    const path = [...parents, heading];
 
     const paras = asArray(obj["ce:para"]);
     const text = paras.map((p) => clean(textOf(p))).join("\n\n");
-    if (text.length > 50) sections.push({ heading, text });
+    if (text.length > 50) sections.push({ heading, text, path });
 
     // Recurse into nested ce:section (subsections)
-    const nested = extractElsevierSections(obj);
+    const nested = extractElsevierSections(obj, path);
     sections.push(...nested);
   }
   return sections;
@@ -519,6 +520,8 @@ function extractElsevierSectionsOrdered(
   floats: ReadonlyMap<string, ElsevierFloat>,
   placed: Set<string>,
   loose?: string,
+  /** Titles of the enclosing sections. */
+  parents: string[] = [],
 ): Section[] {
   const sections: Section[] = [];
   const looseParts: string[] = [];
@@ -526,7 +529,7 @@ function extractElsevierSectionsOrdered(
   const flushLoose = () => {
     const text = looseParts.splice(0).join("\n\n");
     if (loose != null && text.length > 50) {
-      sections.push({ heading: loose, text });
+      sections.push({ heading: loose, text, path: parents });
       for (const id of looseAnchored) placed.add(id);
     }
     looseAnchored.splice(0);
@@ -558,15 +561,17 @@ function extractElsevierSectionsOrdered(
     // An untitled section ("Appendix" with only a label) keeps its text under the label, or the
     // level's heading when the label is only a number.
     if (heading.length < 2) heading = label.length >= 2 ? label : (loose ?? heading);
+    const titled = heading.length >= 2 && heading.length <= 200;
+    const path = titled ? [...parents, heading] : parents;
 
-    if (heading.length >= 2 && heading.length <= 200) {
+    if (titled) {
       const text = bodyParts.join("\n\n");
       if (text.length > 50) {
-        sections.push({ heading, text });
+        sections.push({ heading, text, path });
         for (const id of anchored) placed.add(id);
       }
     }
-    sections.push(...extractElsevierSectionsOrdered(secChildren, floats, placed));
+    sections.push(...extractElsevierSectionsOrdered(secChildren, floats, placed, undefined, path));
   }
   flushLoose();
   return sections;
@@ -696,7 +701,8 @@ function parseSpringerContent(
   const orderedBack = findNestedPO(orderedDoc, "back");
   if (orderedBack != null) {
     for (const app of findAllChildrenPO(findChildPO(orderedBack, "app-group") ?? [], "app")) {
-      sections.push(...extractJatsSectionsOrdered(app, clean(textOfPO(findChildPO(app, "title"))) || "Appendix"));
+      const appTitle = clean(textOfPO(findChildPO(app, "title"))) || "Appendix";
+      sections.push(...extractJatsSectionsOrdered(app, appTitle, undefined, [appTitle]));
     }
     const backFloats = nodesPO(
       orderedBack.filter((node) => tagOfPO(node as PONode) !== "app-group"),
@@ -743,7 +749,7 @@ function withoutPO(nodes: unknown[], tags: ReadonlySet<string>): unknown[] {
   });
 }
 
-function extractJatsSections(body: unknown): Section[] {
+function extractJatsSections(body: unknown, parents: string[] = []): Section[] {
   if (body == null || typeof body !== "object") return [];
   const sections: Section[] = [];
   const secArray = asArray((body as Record<string, unknown>).sec);
@@ -753,13 +759,14 @@ function extractJatsSections(body: unknown): Section[] {
     const obj = sec as Record<string, unknown>;
     const heading = clean(textOf(obj.title));
     if (heading.length < 2 || heading.length > 200) continue;
+    const path = [...parents, heading];
 
     const paras = asArray(obj.p);
     const text = paras.map((p) => clean(textOf(p))).join("\n\n");
-    if (text.length > 50) sections.push({ heading, text });
+    if (text.length > 50) sections.push({ heading, text, path });
 
     // Recurse into nested <sec>
-    const nested = extractJatsSections(obj);
+    const nested = extractJatsSections(obj, path);
     sections.push(...nested);
   }
   return sections;
@@ -769,12 +776,18 @@ function extractJatsSections(body: unknown): Section[] {
 /** Figures and tables kept apart from the text (floats-group) by id, and those already placed. */
 type CitedFloats = { floats: Map<string, unknown>; placed: Set<string> };
 
-function extractJatsSectionsOrdered(children: unknown[], heading = "Body", cited?: CitedFloats): Section[] {
+/** `path`: titles of the enclosing sections, this one's last (empty above the first titled section). */
+function extractJatsSectionsOrdered(
+  children: unknown[],
+  heading = "Body",
+  cited?: CitedFloats,
+  path: string[] = [],
+): Section[] {
   const sections: Section[] = [];
   const bodyParts: string[] = [];
   const flush = () => {
     const text = bodyParts.splice(0).join("\n\n");
-    if (text.length > 0) sections.push({ heading, text });
+    if (text.length > 0) sections.push({ heading, text, path });
   };
   const visit = (nodes: unknown[], from = 0, to = nodes.length) => {
     for (const [nodeIndex, sc] of nodes.entries()) {
@@ -786,8 +799,10 @@ function extractJatsSectionsOrdered(children: unknown[], heading = "Body", cited
       if (tag === "sec") {
         flush();
         if (["pdf-only-notice", "ref-list"].includes(attrOfPO(sc, "sec-type") ?? "")) continue;
-        const sourceHeading = clean(textOfPO(findChildPO(val, "title"))) || heading;
-        sections.push(...extractJatsSectionsOrdered(val, sourceHeading, cited));
+        const title = clean(textOfPO(findChildPO(val, "title")));
+        // An untitled section continues the one it sits in, at the same level.
+        const sourceHeading = title || heading;
+        sections.push(...extractJatsSectionsOrdered(val, sourceHeading, cited, title ? [...path, title] : path));
       } else if (tag === "p") {
         const embedded = val.some(
           (node) => node != null && typeof node === "object" && ("table-wrap" in node || "fig" in node),
@@ -986,10 +1001,24 @@ async function extractFromSpringer(
 }
 
 /** Reconstruct Markdown from sections for downstream markdownToRegions routing */
+/**
+ * A section nested n levels deep is written as an (n + 1)-level heading, so the hierarchy reaches
+ * markdownToRegions. A section with no text of its own ("Results" holding only subsections) yields no
+ * section entry, so its heading is written just before its first subsection.
+ */
 function sectionsToMarkdown(sections: Section[], abstract?: string): string {
   const parts: string[] = [];
+  const hashes = (depth: number): string => "#".repeat(Math.min(6, 1 + Math.max(1, depth)));
   if (abstract != null && abstract.length > 0) parts.push(`## Abstract\n\n${abstract}`);
-  for (const s of sections) parts.push(`## ${s.heading}\n\n${s.text}`);
+  let written: string[] = [];
+  for (const s of sections) {
+    const path = s.path ?? [];
+    let shared = 0;
+    while (shared < path.length - 1 && written[shared] === path[shared]) shared++;
+    for (let i = shared; i < path.length - 1; i++) parts.push(`${hashes(i + 1)} ${path[i]}`);
+    parts.push(`${hashes(path.length)} ${s.heading}\n\n${s.text}`);
+    written = path;
+  }
   return parts.join("\n\n");
 }
 
