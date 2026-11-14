@@ -12,6 +12,7 @@
  *   npx tsx scripts/retrieval-regression.ts pool   <runs.json> <pool.json>
  *   npx tsx scripts/retrieval-regression.ts judge  <pool.json> <work dir>
  *   npx tsx scripts/retrieval-regression.ts score  <runs.json>
+ *   npx tsx scripts/retrieval-regression.ts compare <runs.json> <previous-runs.json>
  *
  * Env: JUDGE_MODEL_ENTRY (default model_815ff641, gpt-6.1), JUDGE_SHARDS (default 3),
  * REPLAY_CONCURRENCY (default 3), REGRESSION_DIR (where labels.json and new labels go).
@@ -352,6 +353,81 @@ async function judgePool(poolPath: string, outDir: string): Promise<void> {
   console.log(`labels: +${added} → ${rows.size} total in ${LABELS_PATH}`);
 }
 
+// ── paired comparison ─────────────────────────────────────────
+
+/**
+ * Two rounds compared question by question on the slots both of them labeled (the plan's paired
+ * protocol, 11-15). There is no absolute pass line: this prints the deltas and the overlap they rest
+ * on, and says nothing about whether a difference is real — the tolerance comes from a null round
+ * (the same code replayed twice), which has not been measured yet.
+ */
+function compare(now: Run[], before: Run[]): void {
+  const labels = loadLabels();
+  const questions = currentQuestions(now);
+  const oldById = new Map(before.map((r) => [r.id, r]));
+  const sizeNow = measuredCount(now);
+  const sizeBefore = measuredCount(before);
+  if (sizeNow !== sizeBefore) incomplete.push(`measured sizes differ: ${sizeNow} now against ${sizeBefore} before`);
+  const sums: Record<string, { g2a: number; na: number; g2b: number; nb: number; pa: number; pb: number; q: number }> =
+    {
+      dev: { g2a: 0, na: 0, g2b: 0, nb: 0, pa: 0, pb: 0, q: 0 },
+      hard: { g2a: 0, na: 0, g2b: 0, nb: 0, pa: 0, pb: 0, q: 0 },
+    };
+  const thin: string[] = [];
+  for (const run0 of now) {
+    const question = questions.get(run0.id);
+    const old = oldById.get(run0.id);
+    if (question == null || old == null) continue;
+    const graded = (run: Run) =>
+      new Map(
+        run.passages
+          .slice(0, sizeNow)
+          .map((p) => [p.pairId, { grade: gradeFor(labels, question, p.pairId), workId: p.workId ?? p.contextId }])
+          .filter((entry): entry is [string, { grade: number; workId: string }] => entry[1].grade != null),
+      );
+    const a = graded(run0);
+    const b = graded(old);
+    // Only slots both rounds labeled: the candidate pools differ between replays (planner rewrites).
+    const shared = [...a.keys()].filter((id) => b.has(id));
+    const measuredMin = Math.min(a.size, b.size);
+    if (shared.length * 2 < measuredMin) {
+      thin.push(`${run0.id} (${shared.length} shared of ${measuredMin})`);
+      continue;
+    }
+    const s = sums[question.set];
+    if (s == null) continue;
+    s.q++;
+    for (const id of shared) {
+      const ga = a.get(id)?.grade;
+      const gb = b.get(id)?.grade;
+      s.na++;
+      s.nb++;
+      if (ga === 2) s.g2a++;
+      if (gb === 2) s.g2b++;
+    }
+    s.pa += new Set(shared.filter((id) => a.get(id)?.grade === 2).map((id) => a.get(id)?.workId)).size;
+    s.pb += new Set(shared.filter((id) => b.get(id)?.grade === 2).map((id) => b.get(id)?.workId)).size;
+  }
+  const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+  console.log(`paired on the slots both rounds labeled, measured set ${sizeNow}\n`);
+  for (const [set, s] of Object.entries(sums)) {
+    if (s.q === 0) continue;
+    const rateB = s.nb > 0 ? s.g2b / s.nb : 0;
+    const rateA = s.na > 0 ? s.g2a / s.na : 0;
+    console.log(
+      [
+        `${set.padEnd(4)} n=${s.q} on ${s.na} shared labeled slots`,
+        `direct rate ${pct(rateB)} → ${pct(rateA)} (${((rateA - rateB) * 100).toFixed(1)} pp)`,
+        `direct papers ${(s.pb / s.q).toFixed(2)} → ${(s.pa / s.q).toFixed(2)} per question`,
+      ].join("\n     "),
+    );
+  }
+  if (thin.length > 0) console.log(`\nleft out, under half the slots in common: ${thin.join(", ")}`);
+  console.log(
+    "\nno pass line by design (user, 11-15): a difference here is an observation until the null round fixes the noise floor.",
+  );
+}
+
 // ── score ─────────────────────────────────────────────────────
 
 interface SetScore {
@@ -472,6 +548,12 @@ if (mode === "replay") {
   await judgePool(runsPath, arg2);
 } else if (mode === "score") {
   score(runsSchema.parse(JSON.parse(readFileSync(runsPath, "utf8"))));
+} else if (mode === "compare") {
+  if (arg2 == null) throw new Error("usage: compare <this round runs.json> <previous round runs.json>");
+  compare(
+    runsSchema.parse(JSON.parse(readFileSync(runsPath, "utf8"))),
+    runsSchema.parse(JSON.parse(readFileSync(arg2, "utf8"))),
+  );
 } else if (mode === "all") {
   const runs = await replay(runsPath);
   const workDir = join(dirname(runsPath), "retrieval-regression-judge");
