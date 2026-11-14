@@ -62,14 +62,6 @@ const SHEET_SENTENCES = 280;
 
 const LIMFUT_HEADING = /\b(limitations?|future|outlook|perspectives?)\b/i;
 
-function kindOfHeading(path: string[]): Kind {
-  for (const segment of path) {
-    const text = segment.replace(/^(?:\d+(?:\.\d+)*|[IVX]+)[.)]?\s+/u, "");
-    for (const [kind, pattern] of KIND_PATTERNS) if (pattern.test(text)) return kind;
-  }
-  return "unknown";
-}
-
 const passageSchema = z.object({
   pid: z.string(),
   viewId: z.string(),
