@@ -418,7 +418,10 @@ def export(
         dynamic_axes={**{k: {0: "batch", 1: "tokens"} for k in names}, "logits": {0: "batch"}}, opset_version=17, dynamo=False,
     )
     int8_path = os.path.join(target, "discourse.int8.onnx")
-    quantize_dynamic(float_path, int8_path, weight_type=QuantType.QInt8, per_channel=False)
+    # Per channel: on the final model's dev split per-tensor weights changed 1.7% of the float model's labels and
+    # per channel 0.9%, at the same size (design doc §8.6). The manifest written above is calibrated on these
+    # weights in float; scripts/discourse-accept.py --refit calibrates it again on the INT8 file the server runs.
+    quantize_dynamic(float_path, int8_path, weight_type=QuantType.QInt8, per_channel=True)
 
     def run(path: str):
         session = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
