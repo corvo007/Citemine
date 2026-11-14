@@ -57,6 +57,7 @@ import type {
   LiteraturePreference,
   MetadataFallback,
   QueryFilters,
+  TailAbstract,
   QueryProgress,
 } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
@@ -400,7 +401,10 @@ export async function executeQuery(
       // Candidates that did not become full text are evidence by their abstracts, all of them: they
       // passed the reranker's floor or came by the co-citation path. A count of the question's words
       // (>= 3, or a tier 1-2 journal) gated them from before ranking had a floor; removed 11-10.
+      // Candidates ranked past the acquisition list are listed by their abstracts too, for the reader
+      // only: without them a topic the library lacks listed about 15 items (11-15, user).
       let metadataFallbacks: MetadataFallback[] = [];
+      let abstractTail: TailAbstract[] = [];
       if (searchMode === "online" || searchMode === "hybrid") {
         ctx.checkAbort();
         ctx.progress.stage("online_search", "start", { code: "online_search", message: "Searching online databases" });
@@ -419,6 +423,7 @@ export async function executeQuery(
           { fresh, preference },
         );
         metadataFallbacks = onlineResult.metadataFallbacks;
+        abstractTail = onlineResult.abstractTail;
         ctx.stopTimer("online_search");
         progress.timings = ctx.getTimings();
 
@@ -560,6 +565,14 @@ export async function executeQuery(
           if (!survivedWorkIds.has(wid)) ctx.funnel.markBelowThreshold(wid);
         }
       }
+      // The tail fills the listing up to topN after its passages and the answer's abstracts; a paper
+      // whose passages are listed is not listed again by its abstract.
+      const listedWorks = new Set(topK.map((c) => c.workId));
+      const tailRoom = Math.max(0, settings.reranker.topN - topK.length - metadataFallbacks.length);
+      const listedTail = abstractTail
+        .filter((entry) => entry.workId == null || !listedWorks.has(entry.workId))
+        .slice(0, tailRoom)
+        .map((entry) => entry.abstract);
       ctx.tracer.event("listing_funnel", {
         attrs: {
           rerankObjects: rerankCandidates.length,
@@ -569,6 +582,7 @@ export async function executeQuery(
           listed: topK.length,
           listedPapers: paperCount(topK),
           abstracts: metadataFallbacks.length,
+          abstractTail: listedTail.length,
         },
       });
       if (topK.length === 0 && beforeFilter > 0) {
@@ -596,9 +610,11 @@ export async function executeQuery(
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
       const readByAnswer = listOnly === true ? null : new Set(answerEvidence.map((c) => c.objectId));
-      persistAndStreamEvidence(queryId, shown, docMeta, metadataFallbacks, readByAnswer, write);
+      // The answer's abstracts come first, so the ids it cites (meta-1, …) are the listing's.
+      persistAndStreamEvidence(queryId, shown, docMeta, [...metadataFallbacks, ...listedTail], readByAnswer, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
       evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
+      evidenceSpan.setAttr("tailCount", listedTail.length);
       evidenceSpan.end();
 
       // Provenance: record evidence chunk counts back to funnel + emit aggregate event

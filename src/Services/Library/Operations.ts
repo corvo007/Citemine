@@ -37,6 +37,7 @@ import { getRerankerProvider } from "@/Services/ProviderInstances";
 import pMap from "p-map";
 import {
   ONLINE_RELEVANCE_FLOOR,
+  ABSTRACT_TAIL_RELEVANCE,
   coCitationPlan,
   combinedRankScore,
   compareEnrichPriority,
@@ -128,6 +129,11 @@ export interface OnlineSearchTracks {
    * the path (DR, follow-up and MCP searches).
    */
   coCited: NormalizedPaper[];
+  /**
+   * Candidates ranked past `maxResults` whose relevance reaches `ABSTRACT_TAIL_RELEVANCE`, in rank
+   * order and outside `coCited`: never acquired, their abstracts already in hand (11-15, user).
+   */
+  tail: NormalizedPaper[];
 }
 
 /**
@@ -144,7 +150,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const config = getSettings().onlineSearch;
   const fetchLimit = Math.ceil(config.maxResults * config.overFetchMultiplier);
 
-  if (signal?.aborted === true) return { ranked: [], coCited: [] };
+  if (signal?.aborted === true) return { ranked: [], coCited: [], tail: [] };
   progress?.stage("search", "start", "Searching academic databases");
 
   const filteredProviders =
@@ -329,7 +335,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   }
 
   // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- aborted is mutable across await boundaries
-  if (signal?.aborted) return { ranked: [], coCited: [] };
+  if (signal?.aborted) return { ranked: [], coCited: [], tail: [] };
 
   const funnelRaw = allPapers.length;
   // Each batch was deduped as it arrived; a second pass over the same keys found nothing more.
@@ -448,7 +454,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       message: `Funnel: ${funnelRaw} raw → ${funnelDeduped} deduped → ${funnelFiltered} filtered → 0 ranked`,
       metrics: { raw: funnelRaw, deduped: funnelDeduped, filtered: funnelFiltered, ranked: 0 },
     });
-    return { ranked: [], coCited: [] };
+    return { ranked: [], coCited: [], tail: [] };
   }
 
   // Rank by relevance + quality
@@ -530,21 +536,26 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   const inRanked = new Set(result);
   const passedFilters = new Set(filteredPapers);
   const coCited = coCitationPath.filter((p) => passedFilters.has(p) && !inRanked.has(p));
+  const inCoCited = new Set(coCited);
+  const tail = ranked
+    .slice(result.length)
+    .filter((p) => !inCoCited.has(p) && (rawRelevance.get(p) ?? 0) >= ABSTRACT_TAIL_RELEVANCE);
   progress?.report({
     level: "stage",
     stage: "funnel",
     status: "done",
-    message: `Funnel: ${funnelRaw} raw → ${funnelDeduped} deduped → ${funnelFiltered} filtered → ${result.length} ranked + ${coCited.length} co-cited`,
+    message: `Funnel: ${funnelRaw} raw → ${funnelDeduped} deduped → ${funnelFiltered} filtered → ${result.length} ranked + ${coCited.length} co-cited, ${tail.length} more by abstract`,
     metrics: {
       raw: funnelRaw,
       deduped: funnelDeduped,
       filtered: funnelFiltered,
       ranked: result.length,
       coCited: coCited.length,
+      tail: tail.length,
     },
   });
 
-  return { ranked: result, coCited };
+  return { ranked: result, coCited, tail };
 }
 
 // ── Paper ranking (relevance + quality) ─────────────────────
