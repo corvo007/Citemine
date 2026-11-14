@@ -10,6 +10,7 @@
  * or step by step, to reuse a replay or judge elsewhere:
  *   npx tsx scripts/retrieval-regression.ts replay <runs.json> [q01,h03]
  *   npx tsx scripts/retrieval-regression.ts pool   <runs.json> <pool.json>
+ *   npx tsx scripts/retrieval-regression.ts judge  <pool.json> <work dir>
  *   npx tsx scripts/retrieval-regression.ts score  <runs.json>
  *
  * Env: JUDGE_MODEL_ENTRY (default model_815ff641, gpt-6.1), JUDGE_SHARDS (default 3),
@@ -332,6 +333,10 @@ if (mode === "replay") {
 } else if (mode === "pool") {
   if (arg2 == null) throw new Error("usage: pool <runs.json> <pool.json>");
   buildPool(runsSchema.parse(JSON.parse(readFileSync(runsPath, "utf8"))), arg2);
+} else if (mode === "judge") {
+  if (arg2 == null) throw new Error("usage: judge <pool.json> <work dir>");
+  mkdirSync(arg2, { recursive: true });
+  await judgePool(runsPath, arg2);
 } else if (mode === "score") {
   score(runsSchema.parse(JSON.parse(readFileSync(runsPath, "utf8"))));
 } else if (mode === "all") {

@@ -78,7 +78,7 @@ RRF → Reranker → capPerWork(2) → 前 topN（100）= 列表
 
 ## 前提变化：es-experiment 已删（11-14）
 
-42 题冻结集的判定条件、1,431 条 gpt-6.1 标签和 `run_replay.py` / `build_pool.py` / `score.py` / `paired.py` / `deep_band.py` 都随 `work/es-experiment` 删除，仓库里只剩 `scripts/judge-passages.ts`；题面能从 app.db 里 11-07 起的重放运行找回，判定条件与标签找不回。因此「每次改检索 / 重排 / 判读后跑 42 题重放」目前做不到，是否重建回归集待用户决定。本文、`docs/reports/2026-11-07-second-stage-replay.md`、`docs/reports/2026-11-07-simulated-users.md` 里指向 `../es-experiment/...` 的路径均已失效。11-15 已按下节「重建口径」重建题集、判定条件、标签与脚本，都放进 Git；留出集不重建。
+42 题冻结集的判定条件、1,431 条 gpt-6.1 标签和 `run_replay.py` / `build_pool.py` / `score.py` / `paired.py` / `deep_band.py` 都随 `work/es-experiment` 删除，仓库里只剩 `scripts/judge-passages.ts`；题面能从 app.db 里 11-07 起的重放运行找回，判定条件与标签找不回。因此「每次改检索 / 重排 / 判读后跑 42 题重放」一度做不到（11-15 已重建，见下节）。本文、`docs/reports/2026-11-07-second-stage-replay.md`、`docs/reports/2026-11-07-simulated-users.md` 里指向 `../es-experiment/...` 的路径均已失效。11-15 已按下节「重建口径」重建题集、判定条件、标签与脚本，都放进 Git；留出集不重建。
 
 ## 重建口径（11-15：冻结集被删后重建，放进 Git）
 
