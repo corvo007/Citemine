@@ -94,7 +94,7 @@
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；剩余：Windows / Linux 与下载隔离标记的首次安装实测、阶段 3 自动更新。
-- **本地轻量级科学语篇分类器与 Research Gaps 挖掘** — `docs/plans/2026-11-12-discourse-classifier-integration.md`（Gemini 的接入设计）、`docs/reports/2026-11-14-discourse-classifier-audit.md`（模型审计：旧模型不可用，训练标签全是正则兜底）、`docs/plans/2026-11-14-discourse-classifier-retrain.md`（重训设计与实施记录 §8）。11-14 重训完成，模型已交付到 `resources/models/discourse/`（在分支 `claude/semantic-classification-audit-7a3a79` 上，未合并）：DeepSeek-V4.1-Flash 单教师标 18 万句，BiomedBERT INT8 逐通道量化；锁定测试集上“局限”“未来工作”过线，“空白”未过（精确率 0.80、下界 0.69；可筛选，默认不高亮），见 §8.6。章节归属：新入库的 HTML 论文由接入分支按标题路径给出（顶层正确 98.8%），存量论文与本地 PDF 没有路径、不给（§3.4）。用户 11-14 定的不变：模型只判 9 类句子功能，验收看三类精确率 ≥ 0.80，打标绝不用规则兜底。剩余：“空白”是否再加一批引言 / 讨论数据重训（约 ¥25，待用户定）；与接入分支 `claude/gemini-corpus-classification-audit-050ac7` 合并（另一会话在做接入审计，合并注意见 §8.4 末条与 §8.6 交付条）；在 x86 上核对量化一致性（Windows / Linux 首次安装实测时跑 `scripts/discourse-accept.py`）；全库回填（库内旧标签已清空，入库排队已停）。
+- **本地轻量级科学语篇分类器与 Research Gaps 挖掘** — `docs/plans/2026-11-12-discourse-classifier-integration.md`（Gemini 的接入设计）、`docs/reports/2026-11-14-discourse-classifier-audit.md`（模型审计：旧模型不可用，训练标签全是正则兜底）、`docs/plans/2026-11-14-discourse-classifier-retrain.md`（重训设计与实施记录 §8）。11-14 重训完成，模型已交付到 `resources/models/discourse/`（在分支 `claude/semantic-classification-audit-7a3a79` 上，未合并）：DeepSeek-V4.1-Flash 单教师标 18 万句，BiomedBERT INT8 逐通道量化；考卷分层多抽了稀有类、高估了线上精确率（教训 #84），阈值改为在库内预测上定、在另一批库内论文上验收：“空白”≥ 0.6、“局限”≥ 0.8、“未来工作”≥ 0.75 时精确率 0.91 / 0.91 / 0.88，三类都过线、都默认高亮，代价是只保留 60–77% 的预测（manifest `2026-11-14.2`，§8.7）。章节归属：新入库的 HTML 论文由接入分支按标题路径给出（顶层正确 98.8%），存量论文与本地 PDF 没有路径、不给（§3.4）。用户 11-14 定的不变：模型只判 9 类句子功能，验收看三类精确率 ≥ 0.80，打标绝不用规则兜底。剩余：其余六类的阈值仍是考卷开发集上拟合的、没在库里验过；“局限”在最新入库的跨学科论文上偏低（接入侧抽检 0.74，19 句），新入库论文要定期抽检；与接入分支 `claude/gemini-corpus-classification-audit-050ac7` 合并（另一会话在做接入审计，合并注意见 §8.4 末条与 §8.6 交付条）；在 x86 上核对量化一致性（Windows / Linux 首次安装实测时跑 `scripts/discourse-accept.py`）；全库回填（库内旧标签已清空，入库排队已停）。
 
 ### 持续
 
@@ -254,7 +254,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ## 架构演进教训（精简版）
 
-> 每条一句规则；83 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
+> 每条一句规则；84 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
 
 ### DB 规范（#10–#14）
 
@@ -310,7 +310,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 复刻前先画出参考实现的完整链路（#65）；错误码含义靠对照实验确认（#64）
 - 与已知成功的实现做单变量对比，找最小差异集；相关不是因果（#68）；用户看到的真实行为优先于推理（#66）
 
-### 验证与运行时（#70 #71 #73 #74 #77 #79 #80 #83）
+### 验证与运行时（#70 #71 #73 #74 #77 #79 #80 #83 #84）
 
 - **#70** 歧义信号上的规则只能交换误差：修前找反例，事先定通过线，连续两版不过线就停，回到起点换信号
 - **#71** 加速后端先看节点覆盖率与分区数，再看毫秒；换精度的后端与 CPU 逐框比对
@@ -320,6 +320,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - **#79** 构建选项不等于二进制能力：发布的原生二进制用 `nm` / `otool` / 反汇编核实关键能力（线程运行时、GPU 驱动链、动态库路径），构建日志里的 ON 和源码里的 `num_threads = 4` 都不是证据
 - **#80** 撤掉一个输入前先 `git log -S` 查它服务的所有用途；评测（判官看到的材料）看不到的用途，评测证明不了它没用；有利有弊的输入先拆开，不在全给与全撤之间选
 - **#83** 远程批任务（Kaggle 等）：先查清并发、时长、输出保留与挂载规则；一开始就按并发上限分块并行；结果边写边进会保留的目录；每个重试循环在每条路径上都有出口；以"完成"收尾，下游才能挂载；平台行为先用命令核实
+- **#84** 为召回分层多抽稀有类的考卷量不出线上精确率：精确率在线上预测里按类抽样量；定阈值与验收用两批独立论文，定阈值时给验收线留余量；加权只能核对、不能选切点；当随机样本用的批次要有自己的种子并核对构成
 
 ## 编辑纪律
 
