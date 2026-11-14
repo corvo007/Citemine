@@ -19,6 +19,13 @@ export const PASSAGE_FUNCTIONS: readonly DiscourseFunction[] = [
   "FUTURE",
 ];
 
+/**
+ * The functions a reader scans a passage for. Those whose precision passed (the manifest's
+ * highlightByDefault) are marked without asking; common ones that pass too, such as results and methods,
+ * stay the reader's to switch on, so the marks stay sparse (docs/plans/2026-11-14-discourse-label-usage.md §3.5).
+ */
+export const READ_FOR_FUNCTIONS: readonly DiscourseFunction[] = ["GAP", "LIMITATION", "FUTURE"];
+
 export const FUNCTION_LABEL_KEY = {
   BACKGROUND: "discourse.background",
   GAP: "discourse.gap",

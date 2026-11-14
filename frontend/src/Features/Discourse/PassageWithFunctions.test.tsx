@@ -15,8 +15,8 @@ const at = (sentence: string) => ({ start: TEXT.indexOf(sentence), end: TEXT.ind
 function labels(overrides: Partial<DiscourseSpansResponse> = {}): DiscourseSpansResponse {
   return {
     textLength: TEXT.length,
-    // "Other" passes precision too, but marks nothing worth reading for: no switch, never marked.
-    highlightByDefault: ["GAP", "LIMITATION", "FUTURE", "OTHER"],
+    // Results pass precision too but start off, so marks stay sparse; "other" gets no switch and no mark.
+    highlightByDefault: ["GAP", "RESULT", "LIMITATION", "FUTURE", "OTHER"],
     spans: [
       { ...at("Uptake rose threefold."), label: "RESULT", confident: true },
       { ...at("Why it rose remains unknown."), label: "GAP", confident: true },

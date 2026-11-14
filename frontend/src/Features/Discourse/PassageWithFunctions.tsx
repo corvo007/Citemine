@@ -7,7 +7,7 @@ import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import type { TextHighlight } from "@/Lib/MarkdownHighlights";
 import type { DiscourseFunction, DiscourseSpansResponse } from "@/Types/Discourse";
 import { FunctionChip } from "./FunctionChip";
-import { FUNCTION_LABEL_KEY, FUNCTION_TONE, PASSAGE_FUNCTIONS, TONE_MARK_CLASS } from "./Functions";
+import { FUNCTION_LABEL_KEY, FUNCTION_TONE, PASSAGE_FUNCTIONS, READ_FOR_FUNCTIONS, TONE_MARK_CLASS } from "./Functions";
 
 /** A passage's labelled sentences, read when the view opens; nothing while they load. */
 function usePassageFunctions(contextId: string | null): {
@@ -60,7 +60,7 @@ export function PassageWithFunctions({ contextId, content }: { contextId: string
   /** The reader's own choice once a switch is touched; until then the model's accepted functions. */
   const [chosen, setChosen] = useState<ReadonlySet<DiscourseFunction> | null>(null);
   const shown = useMemo(
-    () => chosen ?? new Set((usable?.highlightByDefault ?? []).filter((fn) => PASSAGE_FUNCTIONS.includes(fn))),
+    () => chosen ?? new Set((usable?.highlightByDefault ?? []).filter((fn) => READ_FOR_FUNCTIONS.includes(fn))),
     [chosen, usable],
   );
   const highlights = useMemo(
