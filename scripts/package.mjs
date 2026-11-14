@@ -40,6 +40,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { stageLocalDocext } from "./stage-docext.mjs";
+import { shipsOnHost } from "./native-copy.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -60,7 +61,7 @@ const outArg = argv.indexOf("--out");
 const outRoot = outArg >= 0 ? argv[outArg + 1] : join(root, "release");
 const stage = join(outRoot, "citemine");
 
-const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
+const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext", "onnxruntime-node"];
 // External in the bundle because it reads its own files at load time (see build.mjs).
 const READS_OWN_FILES = ["jsdom"];
 
@@ -150,6 +151,7 @@ for (const name of deps) {
   cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), {
     recursive: true,
     verbatimSymlinks: true,
+    filter: shipsOnHost,
   });
 }
 // Override the installed wrapper/binary together after the dependency copy.
