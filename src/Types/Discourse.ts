@@ -34,12 +34,12 @@ export function discourseMaskOf(functions: readonly DiscourseFunction[]): number
 }
 
 /**
- * The functions a reader or an agent can narrow passages to, in the order they are offered: of the three
- * a filter was planned for (docs/plans/2026-11-14-discourse-label-usage.md §3.4), those whose precision
- * passed acceptance. GAP missed it on the 2026-11-14 model (0.797 against 0.80) and is left out until a
- * model passes; the installed manifest's highlightByDefault lists the classes that passed.
+ * The functions a reader or an agent can narrow passages to, in the order they are offered: the three a
+ * filter was planned for (docs/plans/2026-11-14-discourse-label-usage.md §3.4). Each is offered only while
+ * its precision passes acceptance on library passages; the installed manifest's highlightByDefault lists
+ * those that passed (all three since manifest 2026-11-14.2), and a model leaving one out is logged at load.
  */
-export const FILTERABLE_DISCOURSE_FUNCTIONS = ["LIMITATION", "FUTURE"] as const;
+export const FILTERABLE_DISCOURSE_FUNCTIONS = ["LIMITATION", "FUTURE", "GAP"] as const;
 export const filterableDiscourseFunctionSchema = z.enum(FILTERABLE_DISCOURSE_FUNCTIONS);
 export type FilterableDiscourseFunction = z.infer<typeof filterableDiscourseFunctionSchema>;
 
