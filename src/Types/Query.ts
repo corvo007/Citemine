@@ -357,6 +357,11 @@ export const sseEvidenceEventSchema = z.object({
   discourseMask: z.number().optional(),
   /** The part of the paper the passage sits in, when a section above its own heading names it. */
   sectionKind: sectionKindSchema.optional(),
+  /**
+   * A quick search with an answer: whether the answer was given this passage. Null or absent on a list-only run,
+   * a follow-up's passages, a retrieval preview and runs before 2026-11-15.
+   */
+  readByAnswer: z.boolean().nullable().optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 

@@ -565,9 +565,13 @@ export async function executeQuery(
       // Every listed passage is judged, and an answer chooses from all of them (11-09: judged at once,
       // 100 take as long as 30, and ranks 31-100 hold direct passages the reranker put lower).
       const shown = topK;
+      // The listing's first passages in rank order, with every passage of a paper the question cites. Each
+      // passage records whether the answer reads it, so the evidence column can fold the rest.
+      const answerEvidence = keepCitedPapers(shown, citedIds, settings.retrieval.answerPassages);
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
-      persistAndStreamEvidence(queryId, shown, docMeta, metadataFallbacks, write);
+      const readByAnswer = listOnly === true ? null : new Set(answerEvidence.map((c) => c.objectId));
+      persistAndStreamEvidence(queryId, shown, docMeta, metadataFallbacks, readByAnswer, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
       evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
       evidenceSpan.end();
@@ -661,8 +665,6 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getWorkCountForLibraries(scopeIds),
         };
-        // The listing's first passages in rank order, with every passage of a paper the question cites.
-        const answerEvidence = keepCitedPapers(shown, citedIds, settings.retrieval.answerPassages);
         ctx.tracer.event("evidence_selection", { attrs: { listed: shown.length, selected: answerEvidence.length } });
         const { prompt: userPrompt, idMap } = buildUserPrompt(
           answerEvidence,
