@@ -9,7 +9,7 @@
  * Usage: CITEMINE_DATA_DIR=<library data dir> npx tsx scripts/discourse-corpus.ts --batch train-r1 --pmc-dir <dir>
  *          [--library-sentences 25000] [--pmc-sentences 25000] [--exclude gold-d1,gold-d2,train-r1] [--pid-prefix T]
  *          [--fields social=0.25,pharmacy=0.2] [--pmc-fields chemistry=0.3] [--kinds intro,disc,abstract]
- *          [--min-sentences 60] [--max-sentences 600]
+ *          [--min-sentences 60] [--max-sentences 600] [--seed 20261115]
  * <dir> holds articles.jsonl ({ pmcid, citation } per line) and xml/<pmcid>.xml.
  * --fields / --pmc-fields give each rough field a share of the sentence budget; what a field cannot fill goes to
  * the papers that are left. --kinds keeps only the passages under such headings (and any "limitations" or
@@ -53,7 +53,12 @@ const MIN_SENTENCES = Number(flag("--min-sentences") ?? "60");
 /** A sample of the library as readers meet it (a precision check) lifts both limits. */
 const MAX_SENTENCES = Number(flag("--max-sentences") ?? "600");
 const MAX_PER_JOURNAL = 2;
-const SEED = 20261115;
+/**
+ * Batches built with the same seed see papers in the same order, so a later batch takes what earlier ones skipped
+ * (papers outside their length limits or over a field's share). A batch meant to be a random draw of the papers
+ * left (a precision sample) needs a seed of its own.
+ */
+const SEED = Number(flag("--seed") ?? "20261115");
 const LIMFUT_HEADING = /\b(limitations?|future|outlook|perspectives?)\b/i;
 const dataDir = resolveDataDir();
 const labelsDir = join(dataDir, "labels");
