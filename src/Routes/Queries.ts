@@ -15,6 +15,7 @@ import {
 } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
+import { discourseModel } from "@/Services/Discourse/DiscourseModel";
 import { queryBodySchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { queryHistoryRoute } from "@/Routes/QueryHistory";
@@ -518,6 +519,11 @@ queriesRoute.post(
   async (c) => {
     checkHealth("embedding");
     const body = c.req.valid("json");
+    if (body.sentenceFunctions != null && discourseModel() == null) {
+      throw new BadRequestError(
+        "Passages cannot be narrowed by sentence function here: no discourse model is installed, so no sentence is labelled. Search without sentenceFunctions.",
+      );
+    }
     const plan: QueryPlan = {
       originalQuestion: body.query,
       cleanedQuestion: body.query,
@@ -535,6 +541,7 @@ queriesRoute.post(
       paperIds: body.paperIds,
       topK: body.topK,
       filters: body.filters,
+      sentenceFunctions: body.sentenceFunctions,
       signal: c.req.raw.signal,
       rerank: true,
       allCandidates: true,
@@ -542,7 +549,7 @@ queriesRoute.post(
     const minScore = getSettings().retrieval.minRerankScore;
     const scored = ranked.filter((candidate) => candidate.rerankScore == null || candidate.rerankScore >= minScore);
     const candidates = capPerWork(scored, body.maxPerPaper).slice(0, body.topK);
-    const results = buildRetrieveResults(candidates, c.req.raw.signal);
+    const results = buildRetrieveResults(candidates, c.req.raw.signal, body.sentenceFunctions != null);
     return c.json({ results });
   },
 );

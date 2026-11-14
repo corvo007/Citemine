@@ -1,10 +1,19 @@
+import { FILTERABLE_DISCOURSE_FUNCTIONS, discourseBit } from "@/Types/Discourse";
 import { ConflictError } from "@/Lib/ApiError";
 import { batchGetPaperSummaries, batchGetReadingLocations } from "@/Services/Library/PaperRepository";
 import type { CandidateEvidence } from "@/Types/Query";
 import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
 
 /** Shared MCP/DR result projection: chunkIndex is a source locator, never a search rank. */
-export function buildRetrieveResults(candidates: CandidateEvidence[], signal?: AbortSignal): RetrieveResult[] {
+/**
+ * `nameSentenceFunctions`: the search was narrowed by sentence function, so each result says which of the
+ * filterable functions the classifier labelled in it.
+ */
+export function buildRetrieveResults(
+  candidates: CandidateEvidence[],
+  signal?: AbortSignal,
+  nameSentenceFunctions = false,
+): RetrieveResult[] {
   signal?.throwIfAborted();
   const workIds = [...new Set(candidates.map((candidate) => candidate.workId))];
   const locations = batchGetReadingLocations(
@@ -45,6 +54,13 @@ export function buildRetrieveResults(candidates: CandidateEvidence[], signal?: A
             ? "figure_caption"
             : "text",
       pageNumber: candidate.pageNum,
+      ...(nameSentenceFunctions
+        ? {
+            sentenceFunctions: FILTERABLE_DISCOURSE_FUNCTIONS.filter(
+              (label) => ((candidate.discourseMask ?? 0) & discourseBit(label)) !== 0,
+            ),
+          }
+        : {}),
       fullTextAvailable: meta?.fullTextAvailable ?? true,
       fulltextSource: meta?.fulltextSource ?? null,
     });

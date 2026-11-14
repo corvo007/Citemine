@@ -1,12 +1,11 @@
 import type { BadgeTone } from "@/Components/Ui";
-import { discourseBit, type DiscourseFunction } from "@/Types/Discourse";
+import { FILTERABLE_DISCOURSE_FUNCTIONS, discourseBit, type DiscourseFunction } from "@/Types/Discourse";
 
 /**
- * The functions the evidence list can be narrowed to: the three the classifier is accepted on
- * (docs/plans/2026-11-14-discourse-label-usage.md §3.4). A function the installed model has no threshold
- * for never sets a mask bit, so its chip simply does not appear.
+ * The functions the evidence list can be narrowed to, the same ones a search can be. A function the
+ * installed model has no threshold for never sets a mask bit, so its chip simply does not appear.
  */
-export const LIST_FILTER_FUNCTIONS: readonly DiscourseFunction[] = ["LIMITATION", "FUTURE", "GAP"];
+export const LIST_FILTER_FUNCTIONS: readonly DiscourseFunction[] = FILTERABLE_DISCOURSE_FUNCTIONS;
 
 /** Offered as switches in a passage, in the order of a paper's argument. "Other" marks nothing worth reading for. */
 export const PASSAGE_FUNCTIONS: readonly DiscourseFunction[] = [

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { filterableDiscourseFunctionSchema } from "@/Types/Discourse";
 import { queryFiltersSchema } from "@/Types/Query";
 import { libraryNameSchema, libraryTargetSchema } from "@/Types/Library";
 
@@ -68,6 +69,8 @@ export const mcpSearchLibrarySchema = z.object({
   maxPerPaper: z.number().int().positive().default(2),
   filters: queryFiltersSchema.optional(),
   libraryId: z.string().optional(),
+  /** Only passages in which the classifier labelled a sentence with one of these functions. */
+  sentenceFunctions: z.array(filterableDiscourseFunctionSchema).min(1).optional(),
 });
 
 export const mcpReadPaperSchema = z

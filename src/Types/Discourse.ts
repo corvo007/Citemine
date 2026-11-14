@@ -28,6 +28,19 @@ export function discourseBit(label: DiscourseFunction): number {
   return 1 << DISCOURSE_FUNCTIONS.indexOf(label);
 }
 
+/** The mask with the bit of each given function set. */
+export function discourseMaskOf(functions: readonly DiscourseFunction[]): number {
+  return functions.reduce((mask, label) => mask | discourseBit(label), 0);
+}
+
+/**
+ * The functions a reader or an agent can narrow passages to: the three the classifier is accepted on
+ * (docs/plans/2026-11-14-discourse-label-usage.md §3.4), in the order they are offered.
+ */
+export const FILTERABLE_DISCOURSE_FUNCTIONS = ["LIMITATION", "FUTURE", "GAP"] as const;
+export const filterableDiscourseFunctionSchema = z.enum(FILTERABLE_DISCOURSE_FUNCTIONS);
+export type FilterableDiscourseFunction = z.infer<typeof filterableDiscourseFunctionSchema>;
+
 /** manifest.json beside the exported model; the training script writes it (scripts/discourse-train-kaggle.py). */
 export const discourseManifestSchema = z.looseObject({
   version: z.string().min(1),
