@@ -365,7 +365,20 @@ export async function executeQuery(
           fillSpan.end();
         }
         const complete = completeTableEvidence(fused, signal);
-        const withContent = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(complete), signal));
+        const longEnough = filterShortChunks(complete);
+        const evidenceViews = filterEvidenceCandidates(longEnough, signal);
+        const withContent = bestViewPerObject(evidenceViews);
+        // How many passages each local step keeps, and from how many papers (11-15 evidence-count review).
+        ctx.tracer.event("local_candidates", {
+          attrs: {
+            fusedViews: fused.length,
+            withTables: complete.length,
+            longEnough: longEnough.length,
+            evidenceViews: evidenceViews.length,
+            objects: withContent.length,
+            papers: paperCount(withContent),
+          },
+        });
         if (mergedFilters !== undefined) {
           const afSpan = ctx.tracer.startSpan("apply_filters", {
             kind: "chain",
@@ -531,7 +544,8 @@ export async function executeQuery(
 
       // Apply the existing per-paper display cap to its highest reranker scores.
       // Provider-outage fallback retains the same cap with RRF ordering.
-      let topK = keepCitedPapers(fuseCandidates(reranked), citedIds, settings.reranker.topN);
+      const perPaper = fuseCandidates(reranked);
+      let topK = keepCitedPapers(perPaper, citedIds, settings.reranker.topN);
 
       const minScore = retrievalConfig.minRerankScore;
       const beforeFilter = topK.length;
@@ -546,6 +560,17 @@ export async function executeQuery(
           if (!survivedWorkIds.has(wid)) ctx.funnel.markBelowThreshold(wid);
         }
       }
+      ctx.tracer.event("listing_funnel", {
+        attrs: {
+          rerankObjects: rerankCandidates.length,
+          rerankPapers: paperCount(rerankCandidates),
+          perPaperCap: perPaper.length,
+          topN: beforeFilter,
+          listed: topK.length,
+          listedPapers: paperCount(topK),
+          abstracts: metadataFallbacks.length,
+        },
+      });
       if (topK.length === 0 && beforeFilter > 0) {
         ctx.tracer.event("all_below_threshold", {
           attrs: { beforeFilter, minRerankScore: minScore },
@@ -816,6 +841,10 @@ export async function executeQuery(
       resumeLabelling();
     }
   }); // runWithLogContext
+}
+
+function paperCount(candidates: CandidateEvidence[]): number {
+  return new Set(candidates.map((c) => c.workId)).size;
 }
 
 /** Merge user-specified filters with planner-suggested filters. Stricter value wins. */
