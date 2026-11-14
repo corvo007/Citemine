@@ -55,6 +55,7 @@ FINAL = os.environ.get("DISCOURSE_FINAL", "")
 MAX_TARGET, MAX_CONTEXT_PART, MAX_HEADING = 128, 64, 24
 EPOCHS, BATCH, HEADING_MASK, SEED = 3, 32, 0.4, 20261115
 ARM_TIMEOUT_S = 50 * 60
+FIXTURE_ROWS = 5000
 
 
 def find_data() -> str:
@@ -328,7 +329,8 @@ def run_arm(name: str) -> None:
             trainedOn=dict(sentences=len(train_rows), labels=arm["labels"], loss=arm["loss"]),
         )
         result["manifest"] = manifest
-        result["export"] = export(model, tokenizer, name, dev_rows, encode, dev_logits, labels, manifest)
+        fixture_rows = dev_rows + train_rows[: max(0, FIXTURE_ROWS - len(dev_rows))]
+        result["export"] = export(model, tokenizer, name, dev_rows, encode, dev_logits, labels, manifest, fixture_rows)
 
     with open(os.path.join(OUT, "results.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(result) + "\n")
@@ -336,7 +338,9 @@ def run_arm(name: str) -> None:
     print(f"[{name}] dev kappa {result['dev']['kappa']:.3f} macro-F1 {result['dev']['macro_f1']:.3f} | {key}", flush=True)
 
 
-def export(model, tokenizer, name: str, dev_rows: list, encode, dev_logits, labels: list, manifest: dict) -> dict:
+def export(
+    model, tokenizer, name: str, dev_rows: list, encode, dev_logits, labels: list, manifest: dict, fixture_rows: list
+) -> dict:
     """ONNX float and INT8 next to the tokenizer and the manifest; the INT8 model must give the float model's labels on dev."""
     import numpy as np
     import onnxruntime as ort
@@ -348,6 +352,12 @@ def export(model, tokenizer, name: str, dev_rows: list, encode, dev_logits, labe
     tokenizer.save_pretrained(target)
     json.dump(labels, open(os.path.join(target, "labels.json"), "w", encoding="utf-8"))
     json.dump(manifest, open(os.path.join(target, "manifest.json"), "w", encoding="utf-8"), indent=2)
+    # The reference a serving-side tokenizer is checked against: the full model input, row by row.
+    fixture = encode(fixture_rows, 0.0)
+    with open(os.path.join(target, "tokenizer-fixture.jsonl"), "w", encoding="utf-8") as f:
+        for row, input_ids, token_type_ids in zip(fixture_rows, fixture["input_ids"], fixture["token_type_ids"]):
+            f.write(json.dumps(dict(heading=row["heading"], prev=row["prev"], text=row["text"], next=row["next"],
+                                    input_ids=input_ids, token_type_ids=token_type_ids), ensure_ascii=False) + "\n")
     cpu = model.float().cpu().eval()
     sample = tokenizer.pad(encode(dev_rows[:2], 0.0), return_tensors="pt")
     names = [k for k in ("input_ids", "attention_mask", "token_type_ids") if k in sample]
