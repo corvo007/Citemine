@@ -34,6 +34,7 @@ import { execSync } from "node:child_process";
 import { stageLocalDocext, verifyDocextRuntime } from "./stage-docext.mjs";
 import { shipsOnHost } from "./native-copy.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
+import { shipsResource } from "./resource-filter.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -210,7 +211,7 @@ if (isMac) execSync(`codesign --sign - "${exe}"`, { stdio: "inherit" });
 // resources beside the exe (optionally minus the heavy OCR model)
 cpSync(join(root, "resources"), join(stage, "resources"), {
   recursive: true,
-  filter: (src) => withModels || !src.replace(/\\/g, "/").includes("/resources/models"),
+  filter: (src) => shipsResource(src, withModels),
 });
 
 stageFrontend(join(stage, "resources"));

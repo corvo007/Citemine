@@ -41,6 +41,7 @@ import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { stageLocalDocext } from "./stage-docext.mjs";
 import { shipsOnHost } from "./native-copy.mjs";
+import { shipsResource } from "./resource-filter.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -136,7 +137,7 @@ for (const f of readdirSync(dist)) {
 // 2. resources (optionally minus the heavy OCR model)
 cpSync(join(dist, "resources"), join(stage, "resources"), {
   recursive: true,
-  filter: (src) => withModels || !src.replace(/\\/g, "/").includes("/resources/models"),
+  filter: (src) => shipsResource(src, withModels),
 });
 
 // 3. Node runtime (platform-specific binary; unix needs +x)
