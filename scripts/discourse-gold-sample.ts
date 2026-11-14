@@ -2,7 +2,7 @@
  * Freeze the gold set for the discourse classifier (docs/plans/2026-11-14-discourse-classifier-retrain.md §4.4):
  * a stratified sample of library passages, split into sentences with the production splitter.
  *
- * Reads the library read-only. Writes ${DATA_DIR}/labels/discourse-<batch>.json (the manifest) and
+ * Only reads the library. Writes ${DATA_DIR}/labels/discourse-<batch>.json (the manifest) and
  * discourse-<batch>.sheet-<n>.txt (annotation sheets: numbered sentences with their passage as context,
  * no stratum or source shown). An existing manifest is never overwritten.
  *
@@ -13,11 +13,17 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import Database from "better-sqlite3";
 import { z } from "zod";
 import { resolveDataDir } from "@/Lib/Paths";
 import { splitSentencesWithOffsets } from "@/Services/Discourse/DiscourseSentenceSplitter";
 import { renderGuide } from "./discourse-labels";
+import {
+  SOCIAL_CATEGORIES,
+  loadLibraryPassages,
+  mulberry32,
+  shuffle,
+  type LibraryPassage as Passage,
+} from "./discourse-passages";
 
 const args = process.argv.slice(2);
 const batchArg = args.indexOf("--batch");
@@ -50,33 +56,10 @@ const STRATA = [
 ] as const;
 type Stratum = (typeof STRATA)[number]["name"];
 const SOCIAL_SHARE = 0.3;
-const SOCIAL_CATEGORIES = new Set([
-  "Psychology",
-  "Sociology",
-  "Education",
-  "Economics",
-  "Political Science",
-  "econ.GN",
-]);
 const MAX_SENTENCES = 25;
 const MAX_PASSAGES_PER_WORK = 3;
 const SHEET_SENTENCES = 280;
 
-type Kind = "abstract" | "intro" | "methods" | "results" | "disc" | "back" | "unknown";
-const KIND_PATTERNS: Array<[Kind, RegExp]> = [
-  ["abstract", /^(abstract|summary)\b/i],
-  ["intro", /\b(introduction|background)\b/i],
-  [
-    "methods",
-    /\b(methods?|materials|experimental|procedures?|participants|study design|data collection|statistical)\b/i,
-  ],
-  ["results", /\b(results?|findings)\b/i],
-  ["disc", /\b(discussion|conclusions?|limitations?|future|outlook|perspectives?|implications)\b/i],
-  [
-    "back",
-    /\b(acknowledge?ments?|funding|conflicts?|competing|author contributions?|data availability|ethic|declarations?|references|supplementary)\b/i,
-  ],
-];
 const LIMFUT_HEADING = /\b(limitations?|future|outlook|perspectives?)\b/i;
 
 function kindOfHeading(path: string[]): Kind {
@@ -85,34 +68,6 @@ function kindOfHeading(path: string[]): Kind {
     for (const [kind, pattern] of KIND_PATTERNS) if (pattern.test(text)) return kind;
   }
   return "unknown";
-}
-
-const rowSchema = z.object({
-  viewId: z.string(),
-  workId: z.string(),
-  ordinal: z.number(),
-  content: z.string(),
-  payload: z.string().nullable(),
-  title: z.string().nullable(),
-  journal: z.string().nullable(),
-  category: z.string().nullable(),
-  paperType: z.string().nullable(),
-  source: z.string(),
-});
-const payloadSchema = z.object({ content: z.string() }).passthrough();
-
-interface Passage {
-  viewId: string;
-  workId: string;
-  ordinal: number;
-  body: string;
-  headingPath: string[];
-  kind: Kind;
-  title: string;
-  journal: string | null;
-  category: string | null;
-  paperType: string | null;
-  source: string;
 }
 
 const passageSchema = z.object({
@@ -137,80 +92,6 @@ const manifestSchema = z.object({
   seed: z.number(),
   passages: z.array(passageSchema),
 });
-
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function shuffle<T>(items: T[], random: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j] as T, out[i] as T];
-  }
-  return out;
-}
-
-/** "Title > Heading > Sub: body" → ["Heading", "Sub"]; a view whose prefix is only the title has no heading. */
-function headingPathOf(content: string, body: string, title: string): string[] {
-  if (!content.endsWith(body)) return [];
-  let prefix = content.slice(0, content.length - body.length).replace(/:\s*$/u, "");
-  if (title.length > 0 && prefix.startsWith(title)) prefix = prefix.slice(title.length);
-  prefix = prefix.replace(/^\.?\s*>?\s*/u, "");
-  return prefix.length === 0
-    ? []
-    : prefix
-        .split(" > ")
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
-}
-
-function loadPassages(): Map<string, Passage[]> {
-  const db = new Database(join(dataDir, "app.db"), { readonly: true, fileMustExist: true });
-  const rows = db
-    .prepare(
-      `SELECT v.id AS viewId, v.work_id AS workId, v.page_num AS ordinal, v.content AS content, o.raw_payload AS payload,
-              w.title AS title, w.journal AS journal, w.primary_category AS category, w.paper_type AS paperType,
-              w.fulltext_source AS source
-       FROM retrieval_views v
-       JOIN works w ON w.id = v.work_id
-       JOIN evidence_objects o ON o.id = v.object_id
-       WHERE v.object_type = 'text' AND v.view_type = 'lexical_text'
-         AND w.fulltext_source IN ('html_api', 'pdf_ocr') AND (w.language = 'en' OR w.language IS NULL OR w.language = '')
-       ORDER BY v.work_id, v.page_num`,
-    )
-    .all();
-  db.close();
-  const byWork = new Map<string, Passage[]>();
-  for (const raw of rows) {
-    const row = rowSchema.parse(raw);
-    if (row.payload == null) continue;
-    const body = payloadSchema.parse(JSON.parse(row.payload)).content;
-    const title = (row.title ?? "").trim();
-    const headingPath = headingPathOf(row.content, body, title);
-    const list = byWork.get(row.workId) ?? [];
-    list.push({
-      viewId: row.viewId,
-      workId: row.workId,
-      ordinal: row.ordinal,
-      body,
-      headingPath,
-      kind: kindOfHeading(headingPath),
-      title,
-      journal: row.journal,
-      category: row.category,
-      paperType: row.paperType,
-      source: row.source,
-    });
-    byWork.set(row.workId, list);
-  }
-  return byWork;
-}
 
 function assignStrata(byWork: Map<string, Passage[]>): Map<Stratum, Passage[]> {
   const pools = new Map<Stratum, Passage[]>(STRATA.map((s) => [s.name, []]));
@@ -259,7 +140,7 @@ function excludedWorks(): Set<string> {
 
 function buildManifest(): z.infer<typeof manifestSchema> {
   const random = mulberry32(SEED);
-  const byWork = loadPassages();
+  const byWork = loadLibraryPassages(dataDir);
   for (const workId of excludedWorks()) byWork.delete(workId);
   const pools = assignStrata(byWork);
   const perWork = new Map<string, number>();
