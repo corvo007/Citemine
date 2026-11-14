@@ -1,0 +1,44 @@
+{
+  "version": "2026-11-14",
+  "encoder": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+  "labels": [
+    "BACKGROUND",
+    "GAP",
+    "OBJECTIVE",
+    "METHOD",
+    "RESULT",
+    "INTERPRETATION",
+    "LIMITATION",
+    "FUTURE",
+    "OTHER"
+  ],
+  "input": "context",
+  "maxTarget": 128,
+  "maxHeading": 24,
+  "maxContextPart": 64,
+  "temperature": 1.5,
+  "thresholds": {
+    "BACKGROUND": 0.0,
+    "GAP": 0.4,
+    "OBJECTIVE": 0.0,
+    "METHOD": 0.95,
+    "RESULT": 0.0,
+    "INTERPRETATION": 0.65,
+    "LIMITATION": 0.0,
+    "FUTURE": 0.0,
+    "OTHER": 0.0
+  },
+  "highlightByDefault": [
+    "BACKGROUND",
+    "METHOD",
+    "RESULT",
+    "LIMITATION",
+    "FUTURE",
+    "OTHER"
+  ],
+  "trainedOn": {
+    "sentences": 180612,
+    "labels": "a",
+    "loss": "ce"
+  }
+}
