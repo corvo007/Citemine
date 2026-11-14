@@ -7,6 +7,8 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
 import { headingPathOf } from "@/Lib/Discourse/ModelInput";
+import { headingKind } from "@/Lib/SectionKind";
+import type { SectionKind } from "@/Types/Retrieval";
 
 export { headingPathOf };
 
@@ -19,28 +21,10 @@ export const SOCIAL_CATEGORIES = new Set([
   "econ.GN",
 ]);
 
-export type Kind = "abstract" | "intro" | "methods" | "results" | "disc" | "back" | "unknown";
-const KIND_PATTERNS: Array<[Kind, RegExp]> = [
-  ["abstract", /^(abstract|summary)\b/i],
-  ["intro", /\b(introduction|background)\b/i],
-  [
-    "methods",
-    /\b(methods?|materials|experimental|procedures?|participants|study design|data collection|statistical)\b/i,
-  ],
-  ["results", /\b(results?|findings)\b/i],
-  ["disc", /\b(discussion|conclusions?|limitations?|future|outlook|perspectives?|implications)\b/i],
-  [
-    "back",
-    /\b(acknowledge?ments?|funding|conflicts?|competing|author contributions?|data availability|ethic|declarations?|references|supplementary)\b/i,
-  ],
-];
+export type Kind = SectionKind | "unknown";
 
 export function kindOfHeading(path: string[]): Kind {
-  for (const segment of path) {
-    const text = segment.replace(/^(?:\d+(?:\.\d+)*|[IVX]+)[.)]?\s+/u, "");
-    for (const [kind, pattern] of KIND_PATTERNS) if (pattern.test(text)) return kind;
-  }
-  return "unknown";
+  return headingKind(path)?.kind ?? "unknown";
 }
 
 const rowSchema = z.object({

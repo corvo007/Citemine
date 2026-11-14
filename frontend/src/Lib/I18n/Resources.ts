@@ -217,6 +217,14 @@ export const resources = {
         previousCitation: "上一处引用（←）",
         nextCitation: "下一处引用（→）",
         citationPosition: "报告中第 {{index}} 处引用，共 {{total}} 处",
+        sectionKind: {
+          abstract: "摘要",
+          intro: "引言",
+          methods: "方法",
+          results: "结果",
+          disc: "讨论",
+          back: "文后",
+        },
       },
       discourse: {
         passagesWith: "含有",
@@ -517,6 +525,14 @@ export const resources = {
         previousCitation: "Previous citation (←)",
         nextCitation: "Next citation (→)",
         citationPosition: "Citation {{index}} of {{total}} in the report",
+        sectionKind: {
+          abstract: "Abstract",
+          intro: "Introduction",
+          methods: "Methods",
+          results: "Results",
+          disc: "Discussion",
+          back: "Back matter",
+        },
       },
       discourse: {
         passagesWith: "Passages with",

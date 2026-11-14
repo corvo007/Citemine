@@ -4,13 +4,14 @@ import { contexts, works, evidenceObjects, media } from "@/DB/Schema";
 import { ctxId, metaId, effectiveScore, safeParseAuthors } from "@/Services/Query/Evidence";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
-import { extractionIssueSchema, type ExtractionIssue } from "@/Types/Retrieval";
+import { extractionIssueSchema, type ExtractionIssue, type SectionKind } from "@/Types/Retrieval";
 import { eq, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { buildContextPrefix, stripContextPrefix } from "@/Lib/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { buildAbstractEvidence } from "@/Lib/AbstractEvidence";
+import { enclosingSectionKinds } from "@/Services/Library/SectionKinds";
 
 /**
  * Stored view text carries the "Title > Section: " retrieval header that ObjectProjection prepends.
@@ -38,6 +39,7 @@ export function streamPreliminaryEvidence(
   docMeta: Map<string, DocMeta>,
   write: SseWriter,
 ): void {
+  const sectionKinds = enclosingSectionKinds(candidates.map((candidate) => ctxId(candidate.objectId)));
   for (const [index, candidate] of candidates.entries()) {
     const doc = docMeta.get(candidate.workId);
     const body = displayBody(candidate, doc?.title);
@@ -70,6 +72,7 @@ export function streamPreliminaryEvidence(
       media: [],
       extractionIssue: null,
       discourseMask: candidate.discourseMask ?? 0,
+      ...withSectionKind(sectionKinds, ctxId(candidate.objectId)),
     });
   }
 }
@@ -142,6 +145,7 @@ export function persistAndStreamEvidence(
   // Load media info (table markdown + image paths) and extraction issues from evidence objects
   const mediaInfo = loadMediaInfo(topK);
   const issues = loadExtractionIssues(topK);
+  const sectionKinds = enclosingSectionKinds(topK.map((candidate) => ctxId(candidate.objectId)));
   const objectIds = [...new Set(topK.map((candidate) => candidate.objectId))];
   const sourcePages = new Map(
     objectIds.length === 0
@@ -318,12 +322,19 @@ export function persistAndStreamEvidence(
       }),
       extractionIssue: issues.get(candidate.objectId) ?? null,
       discourseMask: candidate.discourseMask ?? 0,
+      ...withSectionKind(sectionKinds, cid),
     });
   }
 
   for (const [i, fb] of metadataFallbacks.entries()) {
     write("evidence", buildAbstractEvidence(fb, metaId(i), topK.length + i + 1));
   }
+}
+
+/** The event field only when the passage has a section kind, as older runs' events never carried one. */
+function withSectionKind(kinds: ReadonlyMap<string, SectionKind>, contextId: string): { sectionKind?: SectionKind } {
+  const kind = kinds.get(contextId);
+  return kind != null ? { sectionKind: kind } : {};
 }
 
 // ─── Media info loader ───

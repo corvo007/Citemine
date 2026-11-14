@@ -61,6 +61,7 @@ export function buildQueryReplay(
         media: ctx.media,
         rationale: ctx.rationale,
         discourseMask: ctx.discourseMask,
+        ...(ctx.sectionKind != null ? { sectionKind: ctx.sectionKind } : {}),
         replay: true,
       });
     }

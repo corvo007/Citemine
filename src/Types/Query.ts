@@ -10,6 +10,7 @@ import {
   paperTypeSchema,
   languageCodeSchema,
   extractionIssueSchema,
+  sectionKindSchema,
 } from "@/Types/Retrieval";
 
 // --- Enums ---
@@ -354,6 +355,8 @@ export const sseEvidenceEventSchema = z.object({
   rationale: evidenceRationaleSchema.nullable().optional(),
   /** Sentence functions present in the passage, one bit each (Types/Discourse.ts). */
   discourseMask: z.number().optional(),
+  /** The part of the paper the passage sits in, when a section above its own heading names it. */
+  sectionKind: sectionKindSchema.optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 

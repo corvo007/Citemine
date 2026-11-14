@@ -339,3 +339,28 @@ it("shows no sentence-function row when no listed passage carries a label", () =
   );
   expect(screen.queryByTestId("evidence-function-filter")).not.toBeInTheDocument();
 });
+
+it("names the part of the paper before a passage's own section heading, and page find still reads the heading alone", async () => {
+  const [withKind, plain] = evidence(2).map((item, i) => ({
+    ...item,
+    section: i === 0 ? "Cell viability" : "Discussion",
+    sectionKind: i === 0 ? ("results" as const) : undefined,
+  }));
+  render(
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 1200, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={[withKind, plain].flatMap((item) => (item == null ? [] : [item]))}
+        followUpFromRank={99}
+        filter="all"
+        onFilterChange={vi.fn()}
+        running={false}
+        highlighted={() => false}
+        onOpen={vi.fn()}
+      />
+    </VirtuosoMockContext.Provider>,
+  );
+  await screen.findByText("Cell viability");
+  expect(screen.getAllByTestId("evidence-section-kind").map((node) => node.textContent)).toEqual(["结果 ·"]);
+  expect(document.querySelector("[data-find-key='ctx-0/section']")?.textContent).toBe("Cell viability");
+  expect(document.querySelector("[data-find-key='ctx-1/section']")?.textContent).toBe("Discussion");
+});
