@@ -329,8 +329,36 @@ def run_arm(name: str) -> None:
             trainedOn=dict(sentences=len(train_rows), labels=arm["labels"], loss=arm["loss"]),
         )
         result["manifest"] = manifest
-        fixture_rows = dev_rows + train_rows[: max(0, FIXTURE_ROWS - len(dev_rows))]
+        # The fixture leads with the cases where joining the parts is easiest to get wrong: a part that is empty and
+        # a part longer than its limit. The counts go into the result so that the coverage can be checked.
+        def tokens(text: str) -> int:
+            return len(tokenizer.encode(text or "", add_special_tokens=False))
+
+        cases = {
+            "emptyHeading": lambda r: not r["heading"],
+            "emptyPrev": lambda r: not r["prev"],
+            "emptyNext": lambda r: not r["next"],
+            "longText": lambda r: tokens(r["text"]) > MAX_TARGET,
+            "longHeading": lambda r: tokens(r["heading"]) > MAX_HEADING,
+            "longPrev": lambda r: tokens(r["prev"]) > MAX_CONTEXT_PART,
+            "longNext": lambda r: tokens(r["next"]) > MAX_CONTEXT_PART,
+        }
+        fixture_rows, taken, coverage = [], set(), {}
+        for case, test in cases.items():
+            hits = [r for r in train_rows + dev_rows if test(r)][:40]
+            coverage[case] = len(hits)
+            for row in hits:
+                if id(row) not in taken:
+                    taken.add(id(row))
+                    fixture_rows.append(row)
+        for row in dev_rows + train_rows:
+            if len(fixture_rows) >= FIXTURE_ROWS:
+                break
+            if id(row) not in taken:
+                taken.add(id(row))
+                fixture_rows.append(row)
         result["export"] = export(model, tokenizer, name, dev_rows, encode, dev_logits, labels, manifest, fixture_rows)
+        result["export"]["fixture"] = dict(rows=len(fixture_rows), **coverage)
 
     with open(os.path.join(OUT, "results.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(result) + "\n")
