@@ -9,17 +9,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const TEXT = "Uptake rose threefold. Why it rose remains unknown. Larger cohorts are needed.";
+const TEXT = "Uptake rose threefold. Why it rose remains unknown. Larger cohorts are needed. Data are in Table S1.";
 const at = (sentence: string) => ({ start: TEXT.indexOf(sentence), end: TEXT.indexOf(sentence) + sentence.length });
 
 function labels(overrides: Partial<DiscourseSpansResponse> = {}): DiscourseSpansResponse {
   return {
     textLength: TEXT.length,
-    highlightByDefault: ["GAP", "LIMITATION", "FUTURE"],
+    // "Other" passes precision too, but marks nothing worth reading for: no switch, never marked.
+    highlightByDefault: ["GAP", "LIMITATION", "FUTURE", "OTHER"],
     spans: [
       { ...at("Uptake rose threefold."), label: "RESULT", confident: true },
       { ...at("Why it rose remains unknown."), label: "GAP", confident: true },
       { ...at("Larger cohorts are needed."), label: "FUTURE", confident: false },
+      { ...at("Data are in Table S1."), label: "OTHER", confident: true },
     ],
     ...overrides,
   };

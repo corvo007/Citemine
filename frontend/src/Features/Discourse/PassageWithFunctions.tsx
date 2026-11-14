@@ -59,7 +59,10 @@ export function PassageWithFunctions({ contextId, content }: { contextId: string
   }, [usable]);
   /** The reader's own choice once a switch is touched; until then the model's accepted functions. */
   const [chosen, setChosen] = useState<ReadonlySet<DiscourseFunction> | null>(null);
-  const shown = useMemo(() => chosen ?? new Set(usable?.highlightByDefault ?? []), [chosen, usable]);
+  const shown = useMemo(
+    () => chosen ?? new Set((usable?.highlightByDefault ?? []).filter((fn) => PASSAGE_FUNCTIONS.includes(fn))),
+    [chosen, usable],
+  );
   const highlights = useMemo(
     (): TextHighlight[] =>
       (usable?.spans ?? [])
