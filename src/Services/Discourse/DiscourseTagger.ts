@@ -5,6 +5,7 @@
  */
 
 import { sentenceRows, type SentenceRow } from "@/Lib/Discourse/ModelInput";
+import { isEastAsianText } from "@/Lib/LanguageDetect";
 import { log } from "@/Lib/Logger";
 import { discourseModel, type DiscourseModel } from "@/Providers/Discourse/DiscourseModel";
 import {
@@ -118,7 +119,15 @@ async function labelWork(workId: string, model: DiscourseModel): Promise<void> {
   const started = performance.now();
   setDiscourseStatus(workId, "processing");
   const work = workForLabelling(workId);
-  const rows = work != null && isEnglishOrUnknown(work.language) ? sentenceRows(textPassages(workId), work.title) : [];
+  // The metadata language can be wrong, and an English paper can carry a translated abstract: a passage in
+  // an East Asian script is left out whatever the paper's language says.
+  const rows =
+    work != null && isEnglishOrUnknown(work.language)
+      ? sentenceRows(
+          textPassages(workId).filter((passage) => !isEastAsianText(passage.body)),
+          work.title,
+        )
+      : [];
   if (rows.length === 0) {
     setDiscourseStatus(workId, "skipped");
     return;
