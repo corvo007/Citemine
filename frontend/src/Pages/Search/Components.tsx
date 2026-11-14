@@ -2,7 +2,6 @@ import { Check, ChevronRight, Copy, ExternalLink, FileText, Loader2, Square, Squ
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/Lib/I18n/Message";
 import { EvidenceTagBadge, ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
-import { getRoleBorderClass, MacroSectionBadge, DominantDiscourseBadge } from "@/Components/DiscourseBadges";
 import { writePlainText } from "@/Features/Export/Clipboard";
 import { useCopy } from "@/Features/Export/CopyButton";
 import { Badge, EmptyState, cn } from "@/Components/Ui";
@@ -189,7 +188,6 @@ export function EvidenceCard({
         "group mb-2 rounded-lg border p-3 text-left transition-[border-color,box-shadow]",
         checked ? "bg-accent-soft/50" : "bg-surface",
         rise && "animate-rise",
-        getRoleBorderClass(item.dominantRole),
         highlighted
           ? "border-accent shadow-card ring-2 ring-accent-soft"
           : "border-line hover:border-line-strong hover:shadow-card",
@@ -215,10 +213,6 @@ export function EvidenceCard({
           <QuartileBadge quartile={item.docQuartile} />
           <ObjectTypeBadge objectType={item.objectType} />
           <ExtractionBadge issue={item.extractionIssue} />
-          <DominantDiscourseBadge
-            dominantRole={item.dominantRole}
-            discourseMask={item.discourseMask}
-          />
           {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
           {unrelated && <Badge tone="neutral">{t("search.likelyUnrelated")}</Badge>}
         </span>
@@ -226,13 +220,15 @@ export function EvidenceCard({
           <Badge tone="warn" className="ml-auto">
             {t("search.preliminary")}
           </Badge>
-        ) : (
-          <MacroSectionBadge
-            macroSection={item.macroSection}
-            rawSection={item.section}
-            findKey={`${item.contextId}/section`}
-          />
-        )}
+        ) : item.section != null ? (
+          <span
+            data-find-key={`${item.contextId}/section`}
+            className="ml-auto min-w-0 max-w-[30%] truncate text-[10px] text-faint"
+            title={item.section}
+          >
+            {item.section}
+          </span>
+        ) : null}
       </div>
       <div
         data-find-key={`${item.contextId}/title`}

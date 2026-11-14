@@ -4,16 +4,6 @@ export type { ZoteroConfig } from "@/Types/Settings";
 export type { ZoteroStatus } from "@/Types/Zotero";
 export type { FollowUp, FollowUpBody, FollowUpEvidence, FollowUpStatus } from "@/Types/FollowUp";
 export type { LiteraturePreference } from "@/Types/Query";
-export type { DiscourseLabel, DiscourseBadgeGroup, MacroSection, DiscourseBadgeMeta } from "@/Types/Discourse";
-export {
-  DISCOURSE_LABELS,
-  DISCOURSE_BITMASK,
-  DISCOURSE_CONFIDENCE_THRESHOLD,
-  BADGE_META_MAP,
-  labelIdToBadgeGroup,
-  maskToBadgeGroups,
-  deriveMacroSection,
-} from "@/Types/Discourse";
 import type {
   QueryBody,
   QueryStatus,

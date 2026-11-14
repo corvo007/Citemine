@@ -6,10 +6,6 @@ export type {
   CitationExportResponse,
   DeepResearchConfig,
   DiscoveredModel,
-  DiscourseLabel,
-  DiscourseBadgeGroup,
-  MacroSection,
-  DiscourseBadgeMeta,
   DownloadProviderConfig,
   EmbeddingConfig,
   FollowUp,
@@ -73,14 +69,4 @@ export type {
   StatusStep,
   StoredSettings,
   UploadResultEvent,
-} from "../../../../src/Types/Api";
-
-export {
-  DISCOURSE_LABELS,
-  DISCOURSE_BITMASK,
-  DISCOURSE_CONFIDENCE_THRESHOLD,
-  BADGE_META_MAP,
-  labelIdToBadgeGroup,
-  maskToBadgeGroups,
-  deriveMacroSection,
 } from "../../../../src/Types/Api";

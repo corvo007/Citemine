@@ -5,14 +5,6 @@ import { AuthorList } from "@/Components/AuthorList";
 import { ClampedAbstract } from "@/Components/ClampedAbstract";
 import { Markdown } from "@/Components/Markdown";
 import { ExtractionBadge, FulltextSourceBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
-import {
-  DominantDiscourseBadge,
-  MacroSectionBadge,
-  DiscourseLegend,
-  DiscourseHighlightedPassage,
-  useDiscourseSpans,
-} from "@/Components/DiscourseBadges";
-import type { DiscourseBadgeGroup } from "@/Lib/Api/Types";
 import { Badge } from "@/Components/Ui";
 import { apiUrl } from "@/Lib/Api/Base";
 import { api } from "@/Lib/Api/Client";
@@ -56,9 +48,6 @@ export interface SourceView {
   media: EvidenceEvent["media"];
   /** The paper whose abstract opens the view, before the passage; null for records and papers no longer stored. */
   paperId: string | null;
-  discourseMask?: number | null;
-  dominantRole?: string | null;
-  macroSection?: string | null;
 }
 
 /** A quick-search or follow-up passage, as the source panel shows it. */
@@ -86,9 +75,6 @@ export function sourceFromEvidence(item: EvidenceEvent): SourceView {
     passage: item.sourceText != null && item.sourceText.length > 0 ? item.sourceText : item.summary,
     media: item.media,
     paperId: item.paperId ?? null,
-    discourseMask: item.discourseMask ?? null,
-    dominantRole: item.dominantRole ?? null,
-    macroSection: item.macroSection ?? null,
   };
 }
 
@@ -159,8 +145,6 @@ function SourceLink({ href, children }: { href: string; children: ReactNode }) {
  */
 export function SourceInspector({ source, children }: { source: SourceView; children?: ReactNode }) {
   const { t } = useTranslation();
-  const [activeDiscourseFilter, setActiveDiscourseFilter] = useState<DiscourseBadgeGroup | null>(null);
-  const { spans } = useDiscourseSpans(source.id);
   const images = source.media.filter((media) => media.url != null && media.mediaType !== "table");
   const tables = source.media.filter((media) => media.tableMarkdown != null && media.tableMarkdown.length > 0);
   // A table chunk's text is the table itself, which the media block below renders with its caption.
@@ -197,10 +181,6 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
           {source.byline != null && <QuartileBadge quartile={source.byline.quartile} />}
           <ObjectTypeBadge objectType={source.objectType} />
           <ExtractionBadge issue={source.extractionIssue} />
-          <DominantDiscourseBadge
-            dominantRole={source.dominantRole}
-            discourseMask={source.discourseMask}
-          />
           {/* With a PDF the page goes on its link instead. */}
           {page != null && source.pdfUrl == null && <Badge tone="neutral">{page}</Badge>}
           {source.accessDate != null && <Badge tone="neutral">{t("dr.accessed", { date: source.accessDate })}</Badge>}
@@ -243,34 +223,14 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
 
       {(showPassage || tables.length > 0) && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-faint">
-              {t("source.citedPassage")}
-            </span>
-            <MacroSectionBadge macroSection={source.macroSection} rawSection={source.section} />
-          </div>
+          <div className="text-[11px] font-medium uppercase tracking-wide text-faint">{t("source.citedPassage")}</div>
           {showPassage && (
             <div className="rounded-lg border border-line bg-surface p-4">
-              {/* The section heading if no macro section was recognized */}
-              {source.section != null && source.section.length > 0 && !source.macroSection && (
+              {/* The section the passage comes from reads as its heading, the way it does in the paper. */}
+              {source.section != null && source.section.length > 0 && (
                 <h4 className="mb-2 text-sm font-semibold leading-snug text-ink">{source.section}</h4>
               )}
-              {spans.length > 0 && (
-                <DiscourseLegend
-                  spans={spans}
-                  activeFilter={activeDiscourseFilter}
-                  onSelectFilter={setActiveDiscourseFilter}
-                />
-              )}
-              {spans.length > 0 ? (
-                <DiscourseHighlightedPassage
-                  text={source.passage}
-                  spans={spans}
-                  activeFilter={activeDiscourseFilter}
-                />
-              ) : (
-                <Markdown content={normalizeInlineTable(source.passage)} />
-              )}
+              <Markdown content={normalizeInlineTable(source.passage)} />
             </div>
           )}
           {tables.map((media, index) => (
