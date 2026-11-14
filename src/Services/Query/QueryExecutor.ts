@@ -607,14 +607,17 @@ export async function executeQuery(
       const shown = topK;
       // What the answer is given, chosen before the evidence is stored so that each item records whether the
       // answer reads it and the evidence column can fold the rest: the listing's first passages in rank order,
-      // with every passage of a paper the question cites, and the acquisition list's abstracts. Tail abstracts
-      // are listed and judged but not read: letting them fill the answer's 30-item budget gained no coverage
-      // or overall score from either judge on 10 paired questions (11-15, docs/reports/
-      // 2026-11-15-low-evidence-count-obesity-testosterone.md). The answer's abstracts come first in the
-      // listing, so the ids it cites (meta-1, …) are the listing's.
+      // with every passage of a paper the question cites, and the acquisition list's abstracts; when they come
+      // to fewer than answerPassages, the tail's abstracts take the rest in rank order (11-15, user: a topic
+      // the library lacks gave 16 items). The answer's abstracts come first in the listing, so the ids it
+      // cites (meta-1, …) are the listing's.
       const answerEvidence = keepCitedPapers(shown, citedIds, settings.retrieval.answerPassages);
       const listedAbstracts = [...metadataFallbacks, ...listedTail];
-      const answerAbstracts = metadataFallbacks;
+      const answerTailRoom = Math.max(
+        0,
+        settings.retrieval.answerPassages - answerEvidence.length - metadataFallbacks.length,
+      );
+      const answerAbstracts = listedAbstracts.slice(0, metadataFallbacks.length + answerTailRoom);
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
       // The context ids of everything the answer is given; null on a list-only run, which has no answer.
