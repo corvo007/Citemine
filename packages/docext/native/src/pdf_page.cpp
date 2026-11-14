@@ -12,6 +12,7 @@
 #include "api.h"
 #include "glyph_repair.h"
 #include "glyph_rules.h"
+#include "glyph_model.h"
 #include "image_ops.h"
 #include "mupdf_context.h"
 #include "native_validation.h"
@@ -241,7 +242,8 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
         tp = fz_new_stext_page_from_display_list(ctx, list, &opts);
         int remappedGlyphs = 0;
         std::vector<fz_rect> suspects;
-        if (glyph::rules_active()) remappedGlyphs = glyph::apply(ctx, glyph::collect(ctx, list), tp, suspects);
+        if (glyph::rules_active() || glyph::glyph_model_active())
+            remappedGlyphs = glyph::apply(ctx, glyph::collect(ctx, list), tp, suspects);
         result.Set("remappedGlyphs", remappedGlyphs);
         Napi::Array suspectGlyphs = Napi::Array::New(env, suspects.size());
         for (size_t i = 0; i < suspects.size(); ++i) suspectGlyphs.Set(static_cast<uint32_t>(i), bbox_object(env, suspects[i]));

@@ -54,6 +54,7 @@ add_library(${PROJECT_NAME} SHARED
   src/glyph_rules.cpp
   src/glyph_repair.cpp
   src/glyph_shape.cpp
+  src/glyph_model.cpp
   src/stb_impl.cpp
 )
 set_target_properties(${PROJECT_NAME} PROPERTIES

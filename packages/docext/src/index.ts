@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { loadAddon, resolveOrtDllPath } from "./loader.js";
 import type {
   NativeAddon,
@@ -39,7 +40,33 @@ export type {
 
 let addon: NativeAddon | null = null;
 let initPromise: Promise<void> | null = null;
-export const NATIVE_API_VERSION = 4;
+export const NATIVE_API_VERSION = 5;
+
+/** glyph_classes.json: the model's class strings, its acceptance threshold and softmax temperature. */
+function parseGlyphClasses(
+  value: unknown,
+  path: string,
+): { classes: string[]; threshold: number; temperature: number } {
+  if (
+    typeof value === "object" &&
+    value !== null &&
+    "classes" in value &&
+    "threshold" in value &&
+    "temperature" in value
+  ) {
+    const { classes, threshold, temperature } = value;
+    if (
+      Array.isArray(classes) &&
+      classes.length > 0 &&
+      classes.every((item): item is string => typeof item === "string") &&
+      typeof threshold === "number" &&
+      typeof temperature === "number"
+    ) {
+      return { classes, threshold, temperature };
+    }
+  }
+  throw new Error(`${path} must hold { classes: string[], threshold: number, temperature: number }`);
+}
 
 function ensureInit(): NativeAddon {
   if (addon == null) throw new Error("@citemine/docext not initialized. Call init() first.");
@@ -79,6 +106,18 @@ export async function init(options: InitOptions): Promise<void> {
         encodings: FONT_ENCODINGS,
         suspectFonts: SUSPECT_FONTS,
       });
+
+      // The classifier for glyphs no rule names is optional: without its files those glyphs stay
+      // flagged, as before it existed. Files that are present but unusable fail the init.
+      const glyphModelPath = join(modelDir, "glyph_cnn.onnx");
+      const glyphClassesPath = join(modelDir, "glyph_classes.json");
+      if (existsSync(glyphModelPath) && existsSync(glyphClassesPath)) {
+        const meta = parseGlyphClasses(JSON.parse(readFileSync(glyphClassesPath, "utf-8")), glyphClassesPath);
+        loaded.initGlyphModel(glyphModelPath, meta.classes, meta.threshold, meta.temperature);
+      } else {
+        console.warn(`@citemine/docext: no glyph classifier in ${modelDir}; unmapped glyphs stay flagged.`);
+      }
+
       addon = loaded;
     } catch (error) {
       try {

@@ -20,6 +20,7 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Libr
 import { libraryNameSchema } from "@/Types/Library";
 import type { LibraryListResponse, PaperReadResponse, RemovePaperResponse } from "@/Types/Api";
 import { paperTypeSchema, sciQuartileSchema } from "@/Types/Query";
+import { filterableDiscourseFunctionSchema } from "@/Types/Discourse";
 import {
   SEARCH_ONLINE_DEFAULT_RESULTS,
   SEARCH_ONLINE_MAX_RESULTS,
@@ -301,12 +302,19 @@ server.tool(
       .optional()
       .describe("Optional filters to narrow results"),
     libraryId: z.string().optional().describe("Search only this library (default: every library)"),
+    sentenceFunctions: z
+      .array(filterableDiscourseFunctionSchema)
+      .min(1)
+      .optional()
+      .describe(
+        "Keep only passages in which a local sentence classifier labelled at least one sentence as LIMITATION (a weakness of the paper's own study), FUTURE (what the authors say should be done next) or GAP (what the field does not know or has not done). The query still ranks the passages. The labels are a classifier's, miss some sentences, and exist only for English full-text papers, so this narrows the search: leave it out to search everything. A statement of a gap or of future work dates from the paper's year; check whether later papers address it.",
+      ),
   },
-  async ({ query, paperIds, topK, maxPerPaper, filters, libraryId }, extra) => {
+  async ({ query, paperIds, topK, maxPerPaper, filters, libraryId, sentenceFunctions }, extra) => {
     try {
       await ensureDaemon();
       const result = await daemonFetch<{ results: RetrieveResult[] }>("/api/queries/search/library", {
-        body: { query, paperIds, topK, maxPerPaper, filters, libraryId },
+        body: { query, paperIds, topK, maxPerPaper, filters, libraryId, sentenceFunctions },
         signal: extra.signal,
       });
       if (result.results.length === 0) {
@@ -319,7 +327,16 @@ server.tool(
             .map(([k, v]) => `${k}=${JSON.stringify(v)}`);
           if (activeFilters.length > 0) parts.push(`Filters: ${activeFilters.join(", ")}`);
         }
-        parts.push("Suggestions: try different keywords, remove paperIds to search all papers, or remove filters.");
+        if (sentenceFunctions != null) {
+          parts.push(
+            `Sentence functions: ${sentenceFunctions.join(", ")} (only passages the classifier labelled; papers it has not processed have none)`,
+          );
+        }
+        parts.push(
+          sentenceFunctions != null
+            ? "Suggestions: search again without sentenceFunctions, try different keywords, or remove paperIds or filters."
+            : "Suggestions: try different keywords, remove paperIds to search all papers, or remove filters.",
+        );
         return ok(parts.join("\n"));
       }
       return ok(formatEvidence(result.results));

@@ -48,7 +48,7 @@ Papers are globally unique; a **library is a tag** on papers (a paper can be in 
 
 ### Retrieving evidence
 
-- **`search_library`** `{ query, libraryId?, paperIds?, topK=10, maxPerPaper?, filters? }` — FTS + vector hybrid with reranking over indexed full text. Each hit: title, authors, year, journal, DOI, score, `chunk N`, `paperId`, `objectId`, section, passage. The query is used **as written** (no rewriting or translation) — phrase it precisely and try another wording if it misses. `maxPerPaper: 1–2` spreads hits across papers.
+- **`search_library`** `{ query, libraryId?, paperIds?, topK=10, maxPerPaper=2, filters? }` — FTS + vector hybrid with reranking over indexed full text. Each hit: title, authors, year, journal, DOI, score, `chunk N`, `paperId`, `objectId`, section, passage. The query is used **as written** (no rewriting or translation) — phrase it precisely and try another wording if it misses. `maxPerPaper` caps passages per paper: the default 2 spreads hits across papers; raise it to read one paper in depth.
 - **`read_paper`** `{ paperId, startChunk, endChunk, libraryId? }` — read surrounding chunks (inclusive, at most 5) using the `chunk N` from a hit.
 - **`get_paper_details`** `{ paperId, libraryId? }` — metadata, IF/quartile, citations (as recorded at ingest), where the full text came from, retraction flag, abstract. Also accepts a `cand-…` ID to read a candidate's abstract before ingesting.
 - **`get_corpus_overview`** `{ libraryId? }` — totals, full-text vs abstract-only, years, journal tiers, top journals. Check it first to see what's already there.

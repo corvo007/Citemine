@@ -2,8 +2,9 @@
  * scripts/build.mjs — esbuild bundler for the CiteMine backend (L1/L2 packaging).
  *
  * Produces dist/citemine.js (ESM, Node 22) — one entry that dispatches to CLI /
- * daemon / MCP by role (see src/Entry.ts) — and dist/local-extractor-worker.js,
- * the local PDF extraction thread it starts, with the four native addons
+ * daemon / MCP by role (see src/Entry.ts) — and the two threads it starts,
+ * dist/local-extractor-worker.js (local PDF extraction) and dist/discourse-worker.js
+ * (sentence labelling), with the five native addons
  * kept external (dlopen needs real files on disk — they cannot be bundled), as is
  * jsdom (it reads its own files beside its sources), plus a copy of resources/
  * beside it so resolveResource() finds them.
@@ -24,6 +25,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stageLocalDocext } from "./stage-docext.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
+import { shipsResource } from "./resource-filter.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const release = process.argv.includes("--release");
@@ -32,7 +34,7 @@ const outdir = join(root, outName);
 
 // Native addons (node-gyp + napi-rs) plus their per-platform subpackages.
 // Kept external; resolved from dist/node_modules at runtime (copied in L2).
-const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
+const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext", "onnxruntime-node"];
 
 // Pure JS that reads its own files at load time by path, which a bundle cannot keep:
 // jsdom loads browser/default-stylesheet.css via __dirname (Lib/Mermaid's DOM shim).
@@ -50,11 +52,13 @@ stageLocalDocext(join(outdir, "node_modules"));
 
 await build({
   // Entry.ts dispatches to CLI/daemon/MCP by role; without splitting, esbuild inlines its dynamic
-  // imports into one citemine.js. The second entry is the local PDF extraction thread, which
-  // Providers/OCR/LocalExtractorThread.ts starts from local-extractor-worker.js beside it.
+  // imports into one citemine.js. The other entries are the threads it starts from the files beside it:
+  // local PDF extraction (Providers/OCR/LocalExtractorThread.ts) and sentence labelling
+  // (Providers/Discourse/DiscourseThread.ts).
   entryPoints: {
     citemine: join(root, "src/Entry.ts"),
     "local-extractor-worker": join(root, "src/Providers/OCR/LocalExtractorWorker.ts"),
+    "discourse-worker": join(root, "src/Providers/Discourse/DiscourseWorker.ts"),
   },
   outdir,
   bundle: true,
@@ -74,7 +78,7 @@ await build({
 });
 
 // Bundle resources beside the entries so resolveResource() finds them in packaged mode.
-cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true });
+cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true, filter: (src) => shipsResource(src) });
 if (!process.argv.includes("--backend-only")) stageFrontend(join(outdir, "resources"));
 
 console.log(`Build complete → ${outName}/citemine.js + ${outName}/resources/ + matching docext runtime`);

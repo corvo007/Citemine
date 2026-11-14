@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { discourseMaskOf, type DiscourseFunction } from "@/Types/Discourse";
 import { sqlite, db, getLanceDb } from "@/DB/Client";
 import { retrievalViews, works, journalQualityCache, libraryWorks } from "@/DB/Schema";
 import { listOrphanWorkIds } from "@/Services/Ingestion/IngestionRepository";
@@ -87,8 +88,17 @@ export interface LocalRetrievalOptions {
   rerank?: boolean;
   /** Return every recalled candidate, untruncated, for a caller that reranks a combined pool. */
   allCandidates?: boolean;
+  /** Keep only passages in which the discourse classifier labelled a sentence with one of these functions. */
+  sentenceFunctions?: readonly DiscourseFunction[];
   tracer?: Tracer;
 }
+
+/**
+ * With a sentence-function filter, keyword recall asks only for labelled passages (a condition of its
+ * query). Vector recall cannot (the vector store has no labels), and the filter keeps a minority of what
+ * it returns (a twentieth to a half, by function and topic), so it goes this many times deeper first.
+ */
+const FUNCTION_FILTER_ANN_RECALL = 5;
 
 /** Dual-path recall → RRF → object dedup and evidence quality → metadata filters → optional rerank. */
 export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOptions): Promise<CandidateEvidence[]> {
@@ -97,6 +107,8 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const retrieval = opts.retrievalConfig ?? currentSettings.retrieval;
   const outputK = topK ?? retrieval.maxCandidates;
   const recallLimit = Math.max(outputK, retrieval.maxCandidates);
+  const functionMask = discourseMaskOf(opts.sentenceFunctions ?? []);
+  const annLimit = functionMask === 0 ? recallLimit : recallLimit * FUNCTION_FILTER_ANN_RECALL;
   signal?.throwIfAborted();
   if ((scope !== "all" && scope.length === 0) || paperIds?.length === 0) return [];
   const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);
@@ -147,13 +159,13 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     Promise.all(
       ftsQueries.map(async (query) => {
         signal?.throwIfAborted();
-        return ftsSearchMulti([query], recallLimit, scope, concepts, ftsWorkIds);
+        return ftsSearchMulti([query], recallLimit, scope, concepts, ftsWorkIds, functionMask);
       }),
     ),
     Promise.all(
       (sharedVectors ?? []).map(async (vector) => {
         signal?.throwIfAborted();
-        return annSearchWithVectors([vector], recallLimit, annFilter.where);
+        return annSearchWithVectors([vector], annLimit, annFilter.where);
       }),
     ),
   ]);
@@ -182,6 +194,13 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const complete = completeTableEvidence(fused, signal);
   let results = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(complete), signal));
   log.debug({ module: "Retrieval" }, `RRF+fill: ${Date.now() - fuseStart}ms, ${results.length} results`);
+  if (functionMask !== 0) {
+    const recalled = results.length;
+    results = results
+      .filter((candidate) => ((candidate.discourseMask ?? 0) & functionMask) !== 0)
+      .slice(0, recallLimit);
+    log.debug({ module: "Retrieval" }, `Sentence-function filter kept ${results.length} of ${recalled} passages`);
+  }
 
   // Metadata filters
   if (filters != null) {
@@ -216,6 +235,7 @@ const ftsRowSchema = z.object({
   page_num: z.number().nullable(),
   caption: z.string().nullable(),
   source_mode: sourceModeSchema,
+  discourse_mask: z.number(),
 });
 
 type FtsRow = z.infer<typeof ftsRowSchema>;
@@ -280,6 +300,7 @@ function ftsRowsToCandidates(rows: FtsRow[]): CandidateEvidence[] {
     rank: i + 1,
     rrfScore: 0,
     rerankScore: null,
+    discourseMask: row.discourse_mask,
   }));
 }
 
@@ -300,15 +321,23 @@ function ftsSearchMulti(
   scope: LibraryScope,
   concepts?: ConceptGroups,
   workIds?: string[],
+  /** Non-zero: only passages whose discourse mask shares a bit with it. */
+  functionMask = 0,
 ): CandidateEvidence[] {
   const results: CandidateEvidence[] = [];
   const libraryFilter = ftsScopeFilter(scope);
   const workIdFilter =
     workIds != null && workIds.length > 0 ? `AND rv.work_id IN (${workIds.map(() => "?").join(",")})` : "";
-  const scopeParams = [...libraryFilter.params, ...(workIds != null && workIds.length > 0 ? workIds : [])];
+  const functionFilter = functionMask !== 0 ? "AND (rv.discourse_mask & ?) != 0" : "";
+  const scopeParams = [
+    ...libraryFilter.params,
+    ...(workIds != null && workIds.length > 0 ? workIds : []),
+    ...(functionMask !== 0 ? [functionMask] : []),
+  ];
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
+           rv.discourse_mask,
            eo.caption, w.source_mode
     FROM retrieval_views_fts fts
     JOIN retrieval_views rv ON rv.rowid = fts.rowid
@@ -317,6 +346,7 @@ function ftsSearchMulti(
     WHERE retrieval_views_fts MATCH ?
       ${libraryFilter.clause}
       ${workIdFilter}
+      ${functionFilter}
     ORDER BY rank
     LIMIT ?
   `);
@@ -348,6 +378,7 @@ function ftsEntitySearch(concepts: ConceptGroups, limit: number, scope: LibraryS
   const stmt = sqlite.prepare(`
     SELECT rv.id, rv.object_id, rv.work_id, rv.object_type,
            rv.view_type, rv.content, rv.page_num,
+           rv.discourse_mask,
            eo.caption, w.source_mode
     FROM retrieval_views_fts fts
     JOIN retrieval_views rv ON rv.rowid = fts.rowid
@@ -487,16 +518,21 @@ async function fillContent(candidates: CandidateEvidence[]): Promise<void> {
 
   const viewIds = [...new Set(needFill.map((c) => c.viewId))];
   const rows = db
-    .select({ id: retrievalViews.id, content: retrievalViews.content })
+    .select({
+      id: retrievalViews.id,
+      content: retrievalViews.content,
+      discourseMask: retrievalViews.discourseMask,
+    })
     .from(retrievalViews)
     .where(inArray(retrievalViews.id, viewIds))
     .all();
 
-  const contentMap = new Map(rows.map((r) => [r.id, r.content]));
+  const rowMap = new Map(rows.map((r) => [r.id, r]));
   for (const c of needFill) {
-    const content = contentMap.get(c.viewId);
-    if (content !== undefined) {
-      c.content = content;
+    const row = rowMap.get(c.viewId);
+    if (row !== undefined) {
+      c.content = row.content;
+      c.discourseMask = row.discourseMask;
     } else {
       log.warn({ module: "Retrieval" }, `Missing content for viewId=${c.viewId}, candidate will be excluded`);
       // content stays "" → caller filters out empty-content candidates

@@ -36,6 +36,8 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [语篇句子分类器重训：调研与设计](../plans/2026-11-14-discourse-classifier-retrain.md) | **现有模型不可用**（训练标签 100% 是正则兜底，见 `docs/reports/2026-11-14-discourse-classifier-audit.md`）。调研三维：标签体系（Sci-Sentence / MuLMS-AZ / CoreSC 的按类一致性，细类人也标不齐）、LLM 教师打标（先考卷后放量、投票不等于验证、银标早见顶）、学生模型（上下文 +3–8 分、位置捷径、量化）。定：章节由标题给、模型判 9 类功能、徽章保精确率 | 2026-11-14 |
+| [学术文献 AI 工具篇章修辞与结构化信息呈现 UX 调研](./2026-11-12-scientific-discourse-ui-ux-research.md) | 对标 Elicit（表格/Drawer/Quote）、Consensus（Snapshot/Meter/Pills）、Scite（Smart Citations 三元分类/章节感知）与 Semantic Reader（Scim 四切面/密度滑块/淡色洗）。梳理学术社区对「徽章浓汤（Badge Soup）」、假阳性过度自信与去语境化断章取义的核心反弹。为 CiteMine 规划 15 类篇章修辞收敛映射为 5 大语义徽章组（实验数据、未解空白、实验协议、科学局限、未来展望）、快搜卡单主徽章约束、悬停工具提示、句级微高亮与三句上下文窗口规范。 | 2026-11-12 |
 | [Sciverse / 点石 / Paper Schema / 书生·端砚 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 上海 AI Lab（MinerU 团队）一组产品。Sciverse 是给 Agent 用的数据层（3,071 万篇 MinerU 解析开放获取全文的片段检索 + MCP），BNCT 同题试用片段多为引言背景、增刊摘要归属错；端砚是通用 AI4S 工作台，深度对话几分钟出带表格的回答，但引用只到 DOI / 网页。护城河判断不变；「MCP 接入」「试验 + FDA 工具」本身不再是差异。点石（专利反应 / 逆合成）不接；Paper Schema 不借鉴，理由是改写有损且拿卡片当闸门（教训 #81），原则是「给模型原文：可以少给，不能改写」；Sciverse 作召回源与 S2 snippet 同格，等有召回漏检证据再评估。 | 2026-11-10 |
 | [CiteMine 与 OpenScholar 组件接入核查](./2026-10-20-openscholar-component-integration.md) | 召回、嵌入、重排、回答、自反馈、引用逐项对照 OpenScholar（固定提交）。重排最易试接（兼容 /rerank 或 /score 即可复用 provider，阈值需重校）；嵌入需匹配 pooling/距离契约并全库重建；S2 snippet/search 远程片段召回需单独的片段身份与快照适配。仅调研，未实施。 | 2026-10-20 |
 | [快搜问题理解与检索式生成：外部实践](./2026-10-21-query-understanding-best-practices.md) | Cochrane 检索式结构、LLM Boolean 查询复现/AutoBool、ReDI 拆解、LLM 扩展失败条件、Scholar QA、PaSa。发现本地 FTS 未用概念组（同义词与跨语言实体被 AND）、结局被当必需概念、零结果无放宽；仅调研，未实施。 | 2026-10-21 |

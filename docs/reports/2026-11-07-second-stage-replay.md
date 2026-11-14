@@ -2,6 +2,8 @@
 
 日期：2026-11-07。对象：`docs/plans/2026-11-07-second-stage-evidence-selection.md` 落地后的管线（候选带 30 + `EvidenceRationale` 判读决定回答证据）。原始工件在 `../es-experiment/quality-round/replay-second-stage-2026-11-07/`（运行结果、判官池、标签、打分脚本）。
 
+> 11-15 注：`work/es-experiment` 已于 11-14 整个删除，本文指向 `../es-experiment/...` 的路径（题目、判定条件、标签、脚本、锚点表）均已失效，见 `docs/plans/2026-11-07-second-stage-evidence-selection.md`「前提变化」。
+
 ## 方法
 
 - 题集：`criteria-v2-frozen` 的 26 道开发题（q01–q26）与 16 道困难题（h01–h16），用题面文本以本地 `listOnly` 模式跑生产管线（平均 16 s / 题），取候选带 30 条及其判读。

@@ -1,6 +1,7 @@
 import { Check, ChevronRight, Copy, ExternalLink, FileText, Loader2, Square, SquareCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { messageText } from "@/Lib/I18n/Message";
+import { SECTION_KIND_KEY } from "@/Lib/SectionKind";
 import { EvidenceTagBadge, ExtractionBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
 import { writePlainText } from "@/Features/Export/Clipboard";
 import { useCopy } from "@/Features/Export/CopyButton";
@@ -222,11 +223,19 @@ export function EvidenceCard({
           </Badge>
         ) : item.section != null ? (
           <span
-            data-find-key={`${item.contextId}/section`}
-            className="ml-auto min-w-0 max-w-[30%] truncate text-[10px] text-faint"
-            title={item.section}
+            className="ml-auto flex min-w-0 max-w-[30%] items-baseline gap-1 text-[10px] text-faint"
+            title={
+              item.sectionKind != null ? `${t(SECTION_KIND_KEY[item.sectionKind])} · ${item.section}` : item.section
+            }
           >
-            {item.section}
+            {item.sectionKind != null && (
+              <span data-testid="evidence-section-kind" className="shrink-0 font-medium text-muted">
+                {t(SECTION_KIND_KEY[item.sectionKind])} ·
+              </span>
+            )}
+            <span data-find-key={`${item.contextId}/section`} className="min-w-0 truncate">
+              {item.section}
+            </span>
           </span>
         ) : null}
       </div>

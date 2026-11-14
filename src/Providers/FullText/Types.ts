@@ -52,7 +52,11 @@ export interface PublisherSelectors {
 export interface ExtractedFullText {
   title: string;
   abstract: string;
-  sections: Array<{ heading: string; text: string }>;
+  /**
+   * `path`: the titles from the top-level section down to this one (its own heading last), when the source
+   * nests sections; absent for sources that give only flat headings.
+   */
+  sections: Array<{ heading: string; text: string; path?: string[] }>;
   figures: Array<{
     id: string;
     caption: string;
@@ -110,6 +114,7 @@ export function convertToContentRegions(extracted: ExtractedFullText): ContentRe
       sourcePage: null,
       content: section.text,
       caption: section.heading,
+      ...(section.path != null && section.path.length > 0 ? { sectionPath: section.path } : {}),
       imagePath: null,
       bbox: ZERO_BBOX,
       layoutLabel: "Text",

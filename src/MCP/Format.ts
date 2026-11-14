@@ -117,7 +117,12 @@ export function formatEvidence(results: RetrieveResult[]): string {
     // The stored "Title > Section: " header repeats the title shown above; the section gets its own line.
     const { section, body } = splitContextPrefix(r.content, r.paperTitle);
     const sectionLine = section != null ? `section: ${section}\n` : "";
-    return `[${i + 1}] ${r.paperTitle} — ${authors} (${r.year}), ${r.journal} DOI:${r.doi ?? "n/a"} [score: ${r.score.toFixed(3)}]${typeTag}${chunk}\npaperId: ${r.paperId} | objectId: ${r.objectId}\n${sectionLine}${body}`;
+    // Named as what it is: another model's label, for the reader to check against the passage.
+    const functionsLine =
+      r.sentenceFunctions != null && r.sentenceFunctions.length > 0
+        ? `sentence functions labelled by the local classifier: ${r.sentenceFunctions.join(", ")}\n`
+        : "";
+    return `[${i + 1}] ${r.paperTitle} — ${authors} (${r.year}), ${r.journal} DOI:${r.doi ?? "n/a"} [score: ${r.score.toFixed(3)}]${typeTag}${chunk}\npaperId: ${r.paperId} | objectId: ${r.objectId}\n${sectionLine}${functionsLine}${body}`;
   });
   return `${results.length} evidence passages:\n\n${lines.join("\n\n")}`;
 }

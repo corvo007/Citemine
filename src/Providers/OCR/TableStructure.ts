@@ -4,17 +4,19 @@ import type { NativeTextLine } from "@citemine/docext";
 import type { BBox } from "@/Types/Retrieval";
 import { z } from "zod";
 import {
+  groupBelowGridBands,
   inferSharedValueSpans,
   isDuplicateRow,
   isNumericRun,
   isOutsideMarginalLine,
   isStackedValuePair,
-  groupBelowGridBands,
+  keepTightestHeaders,
   mergeWrappedBands,
   reconstructBands,
   repairVerticalSpans,
   trimBodySpan,
 } from "./TableBandRepair";
+import { hasInk, runFromChars, splitAtColumnEdge, splitNumbersAcrossColumns } from "./TableRunSplit";
 
 const tableAttemptSchema = z.object({
   strategy: z.enum(["model", "repaired-model", "aligned-columns", "aligned-grid"]),
@@ -37,73 +39,6 @@ function createCell(row: number, column: number) {
   return { row, column, rowSpan: 1, colSpan: 1, lines: [] as NativeTextLine[] };
 }
 type Cell = ReturnType<typeof createCell>;
-const hasInk = (char: NativeTextLine["chars"][number]) => char.text.trim().length > 0;
-
-/** A sub-run keeps the source line's identity; its box is the ink of the given characters. */
-function runFromChars(line: NativeTextLine, chars: NativeTextLine["chars"]): NativeTextLine | null {
-  const ink = chars.filter(hasInk);
-  if (ink.length === 0) return null;
-  const x = Math.min(...ink.map((c) => c.x)),
-    y = Math.min(...ink.map((c) => c.y));
-  return {
-    ...line,
-    x,
-    y,
-    w: Math.max(...ink.map((c) => c.x + c.w)) - x,
-    h: Math.max(...ink.map((c) => c.y + c.h)) - y,
-    chars,
-    text: chars.map((c) => c.text).join(""),
-  };
-}
-
-/**
- * Split a run whose words straddle a column edge, only at a word space where the edge falls
- * between the preceding and following ink. An edge through a word is still a reconstruction issue.
- */
-function splitAtColumnEdge(line: NativeTextLine, edge: number, zoom: number): NativeTextLine[] | null {
-  const chars = line.chars;
-  if (chars.map((c) => c.text).join("") !== line.text) return null;
-  const center = (c: NativeTextLine["chars"][number]) => (c.x + c.w / 2) * zoom;
-  for (let k = 1; k < chars.length - 1; k++) {
-    if (hasInk(chars[k]!)) continue;
-    const before = chars.slice(0, k).filter(hasInk);
-    const after = chars.slice(k + 1).filter(hasInk);
-    if (!before.length || !after.length) continue;
-    if (Math.max(...before.map(center)) <= edge && Math.min(...after.map(center)) >= edge) {
-      const parts = [runFromChars(line, chars.slice(0, k)), runFromChars(line, chars.slice(k + 1))];
-      return parts.every((part) => part != null) ? (parts as NativeTextLine[]) : null;
-    }
-  }
-  return null;
-}
-
-const BARE_NUMBER = /^[-−+]?\d+(?:[.,]\d+)?%?$/u;
-
-/**
- * Bare numbers set close together come out of the PDF as one run ("21.1 27.3 22.9"). When every word
- * is a bare number and each sits in its own column, the run is that many cells, not a heading that
- * spans them. Words, labels and value ± error pairs never split here.
- */
-function splitNumbersAcrossColumns(
-  line: NativeTextLine,
-  columnAt: (x: number) => number,
-  zoom: number,
-): NativeTextLine[] | null {
-  if (line.chars.length === 0 || line.chars.map((c) => c.text).join("") !== line.text) return null;
-  const words: NativeTextLine["chars"][] = [[]];
-  for (const char of line.chars) {
-    if (hasInk(char)) words.at(-1)!.push(char);
-    else if (words.at(-1)!.length > 0) words.push([]);
-  }
-  const filled = words.filter((word) => word.length > 0);
-  if (filled.length < 2 || !filled.every((word) => BARE_NUMBER.test(word.map((c) => c.text).join("")))) return null;
-  const columns = filled.map((word) =>
-    columnAt(((Math.min(...word.map((c) => c.x)) + Math.max(...word.map((c) => c.x + c.w))) / 2) * zoom),
-  );
-  if (columns.some((column, i) => column < 0 || (i > 0 && column <= columns[i - 1]!))) return null;
-  const runs = filled.map((word) => runFromChars(line, word));
-  return runs.every((run) => run != null) ? (runs as NativeTextLine[]) : null;
-}
 
 /** Reconstruct the grid and assign complete native text runs to single cell owners. */
 function parseCandidate(
@@ -132,21 +67,7 @@ function parseCandidate(
         !(/^Table\s+\d+[.:]/i.test(line.text.trim()) && line.y + line.h / 2 < pdfBox.y1),
     );
   if (lines.length === 0) throw new Error("Table has no readable PDF text; OCR is required to reconstruct it.");
-  // Deduplicate overlapping header detections from DETR queries. Redundant queries often predict
-  // overlapping boxes for the same header band (e.g. one covering row 0, another covering rows 0+1).
-  const sortedHeaders = [...headers].sort((a, b) => a.y2 - a.y1 - (b.y2 - b.y1));
-  const dedupedHeaders: BBox[] = [];
-  for (const h of sortedHeaders) {
-    const overlaps = dedupedHeaders.some((existing) => {
-      const top = Math.max(h.y1, existing.y1);
-      const bottom = Math.min(h.y2, existing.y2);
-      const overlap = Math.max(0, bottom - top);
-      const minH = Math.min(h.y2 - h.y1, existing.y2 - existing.y1);
-      return overlap > minH * 0.5;
-    });
-    if (!overlaps) dedupedHeaders.push(h);
-  }
-  headers = dedupedHeaders;
+  headers = keepTightestHeaders(headers);
   const validBands = (bands: BBox[], start: "x1" | "y1", end: "x2" | "y2") =>
     bands.filter((b) => Number.isFinite(b[start]) && Number.isFinite(b[end]) && b[end] > b[start]);
   const inferred = reconstructBands(lines, zoom);

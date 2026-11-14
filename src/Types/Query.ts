@@ -10,6 +10,7 @@ import {
   paperTypeSchema,
   languageCodeSchema,
   extractionIssueSchema,
+  sectionKindSchema,
 } from "@/Types/Retrieval";
 
 // --- Enums ---
@@ -199,6 +200,8 @@ export const candidateEvidenceSchema = z.object({
   rank: z.number(),
   rrfScore: z.number(),
   rerankScore: z.number().nullable(),
+  /** Sentence functions present in the passage, one bit each (Types/Discourse.ts). */
+  discourseMask: z.number().optional(),
 });
 export type CandidateEvidence = z.infer<typeof candidateEvidenceSchema>;
 
@@ -350,6 +353,10 @@ export const sseEvidenceEventSchema = z.object({
   extractionIssue: extractionIssueSchema.nullable().optional(),
   /** Why the passage bears on the question, once it has been explained */
   rationale: evidenceRationaleSchema.nullable().optional(),
+  /** Sentence functions present in the passage, one bit each (Types/Discourse.ts). */
+  discourseMask: z.number().optional(),
+  /** The part of the paper the passage sits in, when a section above its own heading names it. */
+  sectionKind: sectionKindSchema.optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 

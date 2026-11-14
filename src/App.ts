@@ -15,6 +15,7 @@ import { librariesRoute } from "@/Routes/Libraries";
 import { zoteroRoute } from "@/Routes/Zotero";
 import { reindexRoute } from "@/Routes/Reindex";
 import { domainRoute } from "@/Routes/Domain";
+import { discourseRoute } from "@/Routes/Discourse";
 import {
   isApiError,
   NotFoundError as ApiNotFoundError,
@@ -155,6 +156,7 @@ app.route("/api/libraries", librariesRoute);
 app.route("/api/zotero", zoteroRoute);
 app.route("/api/reindex", reindexRoute);
 app.route("/api/domain", domainRoute);
+app.route("/api/discourse", discourseRoute);
 
 app.get(
   "/health",

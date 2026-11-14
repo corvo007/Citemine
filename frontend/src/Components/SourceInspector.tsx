@@ -6,6 +6,9 @@ import { ClampedAbstract } from "@/Components/ClampedAbstract";
 import { Markdown } from "@/Components/Markdown";
 import { ExtractionBadge, FulltextSourceBadge, ObjectTypeBadge, QuartileBadge } from "@/Components/SourceBadges";
 import { Badge } from "@/Components/Ui";
+import { PassageWithFunctions } from "@/Features/Discourse/PassageWithFunctions";
+import { SECTION_KIND_KEY } from "@/Lib/SectionKind";
+import type { SectionKind } from "@/Types/Retrieval";
 import { apiUrl } from "@/Lib/Api/Base";
 import { api } from "@/Lib/Api/Client";
 import { readError } from "@/Lib/Errors";
@@ -48,6 +51,10 @@ export interface SourceView {
   media: EvidenceEvent["media"];
   /** The paper whose abstract opens the view, before the passage; null for records and papers no longer stored. */
   paperId: string | null;
+  /** Sentence functions labelled in the passage, one bit each; undefined when the source does not say. */
+  discourseMask?: number;
+  /** The part of the paper the passage sits in, when a section above its own heading names it. */
+  sectionKind?: SectionKind;
 }
 
 /** A quick-search or follow-up passage, as the source panel shows it. */
@@ -75,6 +82,8 @@ export function sourceFromEvidence(item: EvidenceEvent): SourceView {
     passage: item.sourceText != null && item.sourceText.length > 0 ? item.sourceText : item.summary,
     media: item.media,
     paperId: item.paperId ?? null,
+    discourseMask: item.discourseMask,
+    sectionKind: item.sectionKind,
   };
 }
 
@@ -153,6 +162,11 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
   const page = source.pageNum != null ? t("search.pageLabel", { page: source.pageNum }) : null;
   const doiUrl = source.doi != null ? `https://doi.org/${source.doi}` : null;
   const paperAbstract = usePaperAbstract(passageIsAbstract(source) ? null : source.paperId);
+  const passageContent = normalizeInlineTable(source.passage);
+  // Sentence labels belong to a paper's text passage as stored: not to a record, a passage known to have
+  // none, or a legacy flattened table whose text is rewritten before rendering.
+  const labelledPassage =
+    showPassage && source.byline != null && source.discourseMask !== 0 && passageContent === source.passage;
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -228,9 +242,20 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
             <div className="rounded-lg border border-line bg-surface p-4">
               {/* The section the passage comes from reads as its heading, the way it does in the paper. */}
               {source.section != null && source.section.length > 0 && (
-                <h4 className="mb-2 text-sm font-semibold leading-snug text-ink">{source.section}</h4>
+                <h4 className="mb-2 text-sm font-semibold leading-snug text-ink">
+                  {source.sectionKind != null && (
+                    <span className="mr-1.5 text-xs font-medium text-muted">
+                      {t(SECTION_KIND_KEY[source.sectionKind])} ·
+                    </span>
+                  )}
+                  {source.section}
+                </h4>
               )}
-              <Markdown content={normalizeInlineTable(source.passage)} />
+              <PassageWithFunctions
+                key={source.id}
+                contextId={labelledPassage ? source.id : null}
+                content={passageContent}
+              />
             </div>
           )}
           {tables.map((media, index) => (

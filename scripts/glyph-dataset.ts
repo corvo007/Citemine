@@ -98,8 +98,19 @@ function analyze(
   for (const line of traced.lines) {
     characters += line.chars.length;
     const usable = new Set<number>();
+    // A ligature glyph carries its first character; the rest follow with no glyph of their own ("f", "i").
+    // Its output is the whole span, and its JATS reading the span's readings joined.
+    const spanEnd = new Map<number, number>();
+    const wanted = new Set<number>();
     line.glyphs.forEach((glyph, i) => {
-      if (glyph == null || glyph.fingerprint === "" || glyph.ligature || /^[\s\p{Cf}]$/u.test(line.chars[i]!)) return;
+      if (glyph == null || glyph.fingerprint === "" || /^[\s\p{Cf}]$/u.test(line.chars[i]!)) return;
+      let end = i + 1;
+      if (glyph.ligature) while (end < line.chars.length && line.glyphs[end] == null && line.claims[end] === -1) end++;
+      // A ligature whose other characters were matched to glyphs of their own: its span is unknown, and its
+      // reading would be the first letter only, so the use is left out.
+      if (glyph.ligature && end === i + 1) return;
+      if (end > i + 1) spanEnd.set(i, end);
+      for (let j = i; j < end; j++) wanted.add(j);
       usable.add(i);
       if (glyph.bitmap != null) newBitmap(glyph.fingerprint, glyph.bitmap);
       const key = `${glyph.fingerprint}|${familyOf(glyph.fontName)}|${glyph.mapped > 0}`;
@@ -122,14 +133,15 @@ function analyze(
         records.set(key, record);
       }
       record.uses++;
-      bump(record.outputs, line.chars[i]!);
+      bump(record.outputs, line.chars.slice(i, end).join(""));
       if (isDoubtful(traced, line, i)) record.doubtful++;
       if (line.suspect[i]) record.suspect++;
       if (unusable(line.chars[i]!) && record.contexts.length < CONTEXTS) record.contexts.push(contextAt(line, i));
     });
     if (usable.size === 0) continue;
     const scopeOf = new Map<number, number>();
-    const readings = readLine(jats, line.chars, usable, scopeOf);
+    const readings = readLine(jats, line.chars, wanted, scopeOf);
+    const truthAt = new Map(readings.map((r) => [r.index, r.mark ?? r.truth]));
     for (const i of usable) {
       if (!unusable(line.chars[i]!)) continue;
       const glyph = line.glyphs[i]!;
@@ -140,11 +152,19 @@ function analyze(
         scope == null ? "unplaced" : scope & IN_REFERENCES ? "references" : scope & IN_NAME ? "name" : "text",
       );
     }
-    for (const reading of readings) {
+    for (const i of usable) {
+      const end = spanEnd.get(i) ?? i + 1;
+      const parts: string[] = [];
+      for (let j = i; j < end; j++) {
+        const truth = truthAt.get(j);
+        if (truth == null) break;
+        parts.push(truth);
+      }
+      if (parts.length < end - i) continue; // part of the span not read: no reading
       read++;
-      const glyph = line.glyphs[reading.index]!;
+      const glyph = line.glyphs[i]!;
       const record = records.get(`${glyph.fingerprint}|${familyOf(glyph.fontName)}|${glyph.mapped > 0}`)!;
-      bump(record.truths, reading.mark ?? reading.truth);
+      bump(record.truths, parts.join(""));
     }
   }
   return {

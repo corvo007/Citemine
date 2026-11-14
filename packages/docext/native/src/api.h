@@ -25,6 +25,7 @@ Napi::Value ExtractImages(const Napi::CallbackInfo& info);
 
 // glyph_api.cpp — glyph repair rules and the tooling that builds them
 Napi::Value ConfigureGlyphs(const Napi::CallbackInfo& info);
+Napi::Value InitGlyphModel(const Napi::CallbackInfo& info);
 Napi::Value InspectGlyphs(const Napi::CallbackInfo& info);
 Napi::Value RenderFontGlyph(const Napi::CallbackInfo& info);
 Napi::Value FontFingerprints(const Napi::CallbackInfo& info);

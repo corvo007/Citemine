@@ -32,7 +32,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { stageLocalDocext, verifyDocextRuntime } from "./stage-docext.mjs";
+import { shipsOnHost } from "./native-copy.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
+import { shipsResource } from "./resource-filter.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -45,7 +47,7 @@ const outRoot = join(root, "release-sea");
 const stage = join(outRoot, "citemine");
 const work = join(root, "dist-sea"); // bundle + blob scratch
 
-const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
+const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext", "onnxruntime-node"];
 // External because it reads its own files at load time (see build.mjs); shipped with the natives.
 const READS_OWN_FILES = ["jsdom"];
 const OPTIONAL = [];
@@ -142,6 +144,31 @@ await build({
   logLevel: "info",
 });
 
+// The sentence-labelling thread (src/Providers/Discourse/DiscourseThread.ts), carried the same way. Eval code
+// runs as a script, where a top-level declaration becomes a global: this bundle has a function named
+// `process` (zod's) and nothing of its own that mentions the global, so esbuild leaves the name alone and
+// it would replace the global `process` that onnxruntime-node reads its platform from. The bundle is
+// therefore wrapped in a function.
+console.log("→ esbuild CJS bundle of the sentence-labelling thread…");
+await build({
+  entryPoints: { "discourse-worker": join(root, "src/Providers/Discourse/DiscourseWorker.ts") },
+  outdir: work,
+  outExtension: { ".js": ".cjs" },
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node22",
+  tsconfig: join(root, "tsconfig.json"),
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true" },
+  minifySyntax: true,
+  external,
+  banner: { js: "(()=>{require=require('node:module').createRequire(process.execPath);" },
+  footer: { js: "})();" },
+  legalComments: "none",
+  logOverride: { "empty-import-meta": "silent" },
+  logLevel: "info",
+});
+
 // ── 2. blob ──────────────────────────────────────────────────────────────────
 const seaConfig = {
   main: join(work, "citemine.js"),
@@ -149,8 +176,11 @@ const seaConfig = {
   disableExperimentalSEAWarning: true,
   useCodeCache: false, // cross-platform safety (code cache is platform-specific)
   useSnapshot: false,
-  // Name read by LocalExtractorThread.ts (SEA_WORKER_ASSET).
-  assets: { "local-extractor-worker.cjs": join(work, "local-extractor-worker.cjs") },
+  // Names read by LocalExtractorThread.ts and DiscourseThread.ts (SEA_WORKER_ASSET).
+  assets: {
+    "local-extractor-worker.cjs": join(work, "local-extractor-worker.cjs"),
+    "discourse-worker.cjs": join(work, "discourse-worker.cjs"),
+  },
 };
 writeFileSync(join(work, "sea-config.json"), JSON.stringify(seaConfig));
 console.log("→ generating SEA blob…");
@@ -181,7 +211,7 @@ if (isMac) execSync(`codesign --sign - "${exe}"`, { stdio: "inherit" });
 // resources beside the exe (optionally minus the heavy OCR model)
 cpSync(join(root, "resources"), join(stage, "resources"), {
   recursive: true,
-  filter: (src) => withModels || !src.replace(/\\/g, "/").includes("/resources/models"),
+  filter: (src) => shipsResource(src, withModels),
 });
 
 stageFrontend(join(stage, "resources"));
@@ -193,6 +223,7 @@ for (const name of deps)
   cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), {
     recursive: true,
     verbatimSymlinks: true,
+    filter: shipsOnHost,
   });
 // SEA does not run build.mjs; stage the same wrapper/binary contract here too.
 stageLocalDocext(join(stage, "node_modules"));

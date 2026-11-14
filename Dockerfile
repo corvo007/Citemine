@@ -17,7 +17,7 @@ WORKDIR /app
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --ignore-scripts && npm rebuild better-sqlite3
 COPY . .
-RUN node -e 'const fs=require("node:fs"); for(const p of ["resources/models/pp_doclayoutv3.onnx","resources/models/tatr-structure/model_merged.ncnn.bin"]) { if(fs.readFileSync(p).subarray(0,80).toString().startsWith("version https://git-lfs")) throw new Error("Run git lfs pull before building: "+p); }'
+RUN node -e 'const fs=require("node:fs"); for(const p of ["resources/models/pp_doclayoutv3.onnx","resources/models/tatr-structure/model_merged.ncnn.bin","resources/models/discourse/discourse.int8.onnx"]) { if(fs.readFileSync(p).subarray(0,80).toString().startsWith("version https://git-lfs")) throw new Error("Run git lfs pull before building: "+p); }'
 # package.mjs stages the current wrapper and verifies the published native API v4.
 RUN yarn --cwd frontend install --frozen-lockfile && yarn --cwd frontend build
 RUN node scripts/package.mjs

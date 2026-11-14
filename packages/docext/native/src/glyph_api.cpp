@@ -7,6 +7,7 @@
 #include "glyph_fingerprint.h"
 #include "glyph_repair.h"
 #include "glyph_rules.h"
+#include "glyph_model.h"
 #include "mupdf_context.h"
 #include "native_validation.h"
 
@@ -157,6 +158,22 @@ Napi::Value ConfigureGlyphs(const Napi::CallbackInfo& info) {
     glyph::Rules rules = parse_rules(info[0].As<Napi::Object>());
     std::lock_guard<std::mutex> lock(mupdf::mutex());
     glyph::set_rules(std::move(rules));
+    return info.Env().Undefined();
+}
+
+// initGlyphModel(modelPath, classes, threshold, temperature): the classifier for glyphs no rule names.
+Napi::Value InitGlyphModel(const Napi::CallbackInfo& info) {
+    std::string modelPath = string_arg(info, 0);
+    if (info.Length() < 2 || !info[1].IsArray()) throw std::invalid_argument("initGlyphModel: expected an array of class strings");
+    Napi::Array list = info[1].As<Napi::Array>();
+    std::vector<std::string> classes;
+    classes.reserve(list.Length());
+    for (uint32_t i = 0; i < list.Length(); ++i) {
+        Napi::Value item = list.Get(i);
+        if (!item.IsString()) throw std::invalid_argument("initGlyphModel: every class must be a string");
+        classes.push_back(item.As<Napi::String>().Utf8Value());
+    }
+    glyph::init_glyph_model(modelPath, classes, static_cast<float>(number_arg(info, 2)), static_cast<float>(number_arg(info, 3)));
     return info.Env().Undefined();
 }
 
