@@ -1,0 +1,2595 @@
+[
+ {
+  "rid": "R001",
+  "query_id": "q-1792593871099-bc9dnh",
+  "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "created_at": "2026-10-21 14:44:31",
+  "row": "| 证据类型 | SURMOUNT-5 头对头、开放标签、3b 期 RCT（N=751） | 同一试验 | [ctx-44f66a2c49df][ctx-f15a01826478] |",
+  "cites": [
+   "ctx-44f66a2c49df",
+   "ctx-f15a01826478"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "开放标签、3b 期、随机、N=751、SURMOUNT-5 均见所引段落"
+ },
+ {
+  "rid": "R002",
+  "query_id": "q-1792593871099-bc9dnh",
+  "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "created_at": "2026-10-21 14:44:31",
+  "row": "| 人群 | 无 2 型糖尿病的肥胖成人 | 同一人群 | [ctx-44f66a2c49df] |",
+  "cites": [
+   "ctx-44f66a2c49df"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "无 2 型糖尿病的肥胖成人，与原文一致"
+ },
+ {
+  "rid": "R003",
+  "query_id": "q-1792593871099-bc9dnh",
+  "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "created_at": "2026-10-21 14:44:31",
+  "row": "| 疗程 | 72 周 | 72 周 | [ctx-44f66a2c49df] |",
+  "cites": [
+   "ctx-44f66a2c49df"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "两组均 72 周"
+ },
+ {
+  "rid": "R004",
+  "query_id": "q-1792593871099-bc9dnh",
+  "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "created_at": "2026-10-21 14:44:31",
+  "row": "| 体重变化（第 72 周，最小二乘均值） | −13.7%（95% CI −14.9 至 −12.6） | −20.2%（95% CI −21.4 至 −19.1）；P<0.001 | [ctx-f15a01826478][ctx-ffb63b688f5b] |",
+  "cites": [
+   "ctx-f15a01826478",
+   "ctx-ffb63b688f5b"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "−13.7%/−20.2% 及置信区间、P<0.001 与原文一致"
+ },
+ {
+  "rid": "R005",
+  "query_id": "q-1792593871099-bc9dnh",
+  "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "created_at": "2026-10-21 14:44:31",
+  "row": "| 达到 ≥10%/15%/20%/25% 减重的比例 | 较低 | 较高（其中约 32% 达到 ≥25%） | [ctx-f15a01826478][ctx-d05b9632e916] |",
+  "cites": [
+   "ctx-f15a01826478",
+   "ctx-d05b9632e916"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "≥10/15/20/25% 比例替尔泊肽更高；32% 达 ≥25% 出自 SURMOUNT-5（ctx-d05b9632e916）"
+ },
+ {
+  "rid": "R006",
+  "query_id": "q-1792593871099-bc9dnh",
+  "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "created_at": "2026-10-21 14:44:31",
+  "row": "| 腰围变化 | −13.0 cm（−14.3 至 −11.7） | −18.4 cm（−19.6 至 −17.2）；P<0.001 | [ctx-f15a01826478] |",
+  "cites": [
+   "ctx-f15a01826478"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "腰围 −13.0 cm / −18.4 cm 及 CI 一致"
+ },
+ {
+  "rid": "R007",
+  "query_id": "q-1792593871099-bc9dnh",
+  "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "created_at": "2026-10-21 14:44:31",
+  "row": "| 主要不良事件 | 胃肠道反应，多为轻至中度，集中于剂量递增期 | 同左（证据未给出组间定量差异） | [ctx-f15a01826478] |",
+  "cites": [
+   "ctx-f15a01826478"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "胃肠道反应、多为轻中度、集中于剂量递增期，一致"
+ },
+ {
+  "rid": "R008",
+  "query_id": "q-1792593871099-bc9dnh",
+  "question": "2020 年以来，semaglutide 与 tirzepatide 对无糖尿病肥胖成人减重的直接比较，优先随机试验，不要动物研究。",
+  "created_at": "2026-10-21 14:44:31",
+  "row": "| 资助方 | Eli Lilly | Eli Lilly | [ctx-f15a01826478] |",
+  "cites": [
+   "ctx-f15a01826478"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "Funded by Eli Lilly；同一试验两列同一资助方"
+ },
+ {
+  "rid": "R009",
+  "query_id": "q-1792721859366-fnuy7r",
+  "question": "司美格鲁肽的胃肠道不良反应有哪些，发生率如何？",
+  "created_at": "2026-10-23 02:17:39",
+  "row": "| 恶心 | 17.3%–21.9%（0.5/1.0 mg，T2D）；36.2%（2.4 mg，MASH）；44.4%（2.4 mg，肥胖头对头试验）；46.6%（口服25 mg）；57%（酒精使用障碍合并肥胖） | [ctx-10e3b2f7ee34][ctx-b2e3dd5c999b][ctx-c62841690cc3][ctx-c464d9918431][ctx-2734366792cd] |",
+  "cites": [
+   "ctx-10e3b2f7ee34",
+   "ctx-b2e3dd5c999b",
+   "ctx-c62841690cc3",
+   "ctx-c464d9918431",
+   "ctx-2734366792cd"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "各数值与 SUSTAIN-6、MASH、SURMOUNT-5、OASIS 4、酒精使用障碍试验原文对应；SURMOUNT-5 的司美格鲁肽组为最大耐受剂量 1.7 或 2.4 mg，表中简写为 2.4 mg，属概括。"
+ },
+ {
+  "rid": "R010",
+  "query_id": "q-1792721859366-fnuy7r",
+  "question": "司美格鲁肽的胃肠道不良反应有哪些，发生率如何？",
+  "created_at": "2026-10-23 02:17:39",
+  "row": "| 腹泻 | 17.9%–18.4%（0.5/1.0 mg）；23.4%（2.4 mg）；26.9%（2.4 mg，MASH） | [ctx-10e3b2f7ee34][ctx-c62841690cc3][ctx-b2e3dd5c999b] |",
+  "cites": [
+   "ctx-10e3b2f7ee34",
+   "ctx-c62841690cc3",
+   "ctx-b2e3dd5c999b"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "17.9/18.4、23.4、26.9 均与对应试验和剂量一致；SURMOUNT-5 的司美格鲁肽组为最大耐受剂量 1.7 或 2.4 mg，表中简写为 2.4 mg，属概括。"
+ },
+ {
+  "rid": "R011",
+  "query_id": "q-1792721859366-fnuy7r",
+  "question": "司美格鲁肽的胃肠道不良反应有哪些，发生率如何？",
+  "created_at": "2026-10-23 02:17:39",
+  "row": "| 便秘 | 22.2%（2.4 mg，MASH）；28.5%（2.4 mg） | [ctx-b2e3dd5c999b][ctx-c62841690cc3] |",
+  "cites": [
+   "ctx-b2e3dd5c999b",
+   "ctx-c62841690cc3"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "22.2%（MASH）与 28.5%（SURMOUNT-5 司美格鲁肽组）一致；SURMOUNT-5 的司美格鲁肽组为最大耐受剂量 1.7 或 2.4 mg，表中简写为 2.4 mg，属概括。"
+ },
+ {
+  "rid": "R012",
+  "query_id": "q-1792721859366-fnuy7r",
+  "question": "司美格鲁肽的胃肠道不良反应有哪些，发生率如何？",
+  "created_at": "2026-10-23 02:17:39",
+  "row": "| 呕吐 | 10.5%–14.8%（0.5/1.0 mg）；18.6%（MASH）；21.3%（2.4 mg）；30.9%（口服25 mg） | [ctx-10e3b2f7ee34][ctx-b2e3dd5c999b][ctx-c62841690cc3][ctx-c464d9918431] |",
+  "cites": [
+   "ctx-10e3b2f7ee34",
+   "ctx-b2e3dd5c999b",
+   "ctx-c62841690cc3",
+   "ctx-c464d9918431"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "10.5/14.8、18.6、21.3、30.9 均与原文对应；SURMOUNT-5 的司美格鲁肽组为最大耐受剂量 1.7 或 2.4 mg，表中简写为 2.4 mg，属概括。"
+ },
+ {
+  "rid": "R013",
+  "query_id": "q-1792721859366-fnuy7r",
+  "question": "司美格鲁肽的胃肠道不良反应有哪些，发生率如何？",
+  "created_at": "2026-10-23 02:17:39",
+  "row": "| 消化不良 | 7.4%（2.4 mg）；18.1%（口服25 mg） | [ctx-c62841690cc3][ctx-c464d9918431] |",
+  "cites": [
+   "ctx-c62841690cc3",
+   "ctx-c464d9918431"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "7.4%（SURMOUNT-5 dyspepsia）与 18.1%（口服 25 mg）一致；SURMOUNT-5 的司美格鲁肽组为最大耐受剂量 1.7 或 2.4 mg，表中简写为 2.4 mg，属概括。"
+ },
+ {
+  "rid": "R014",
+  "query_id": "q-1792721859366-fnuy7r",
+  "question": "司美格鲁肽的胃肠道不良反应有哪些，发生率如何？",
+  "created_at": "2026-10-23 02:17:39",
+  "row": "| 胃食管反流 | 7.8%（口服25 mg）；10.6%（2.4 mg）；28%（酒精使用障碍人群，报告为“反流”） | [ctx-c464d9918431][ctx-c62841690cc3][ctx-2734366792cd] |",
+  "cites": [
+   "ctx-c464d9918431",
+   "ctx-c62841690cc3",
+   "ctx-2734366792cd"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "7.8%、10.6%、28%（reflux）均与原文对应；SURMOUNT-5 的司美格鲁肽组为最大耐受剂量 1.7 或 2.4 mg，表中简写为 2.4 mg，属概括。"
+ },
+ {
+  "rid": "R015",
+  "query_id": "q-1792721859366-fnuy7r",
+  "question": "司美格鲁肽的胃肠道不良反应有哪些，发生率如何？",
+  "created_at": "2026-10-23 02:17:39",
+  "row": "| 腹痛/腹胀/嗳气 | 腹痛6.9%、腹胀6.4%、嗳气7.7% | [ctx-c62841690cc3] |",
+  "cites": [
+   "ctx-c62841690cc3"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "SURMOUNT-5 司美格鲁肽组腹痛 6.9、腹胀 6.4、嗳气 7.7，一致。"
+ },
+ {
+  "rid": "R016",
+  "query_id": "q-1792721859366-fnuy7r",
+  "question": "司美格鲁肽的胃肠道不良反应有哪些，发生率如何？",
+  "created_at": "2026-10-23 02:17:39",
+  "row": "| 食欲下降/食物厌恶 | 14.0%（MASH）；5.1%（2.4 mg）；35%（“食欲丧失”）与24%（“食物厌恶”） | [ctx-b2e3dd5c999b][ctx-c62841690cc3][ctx-2734366792cd] |",
+  "cites": [
+   "ctx-b2e3dd5c999b",
+   "ctx-c62841690cc3",
+   "ctx-2734366792cd"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "14.0%（MASH decreased appetite）、5.1%（SURMOUNT-5）、35%/24%（AUD 试验）一致；SURMOUNT-5 的司美格鲁肽组为最大耐受剂量 1.7 或 2.4 mg，表中简写为 2.4 mg，属概括。"
+ },
+ {
+  "rid": "R017",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| BPA | 1.9–3.5 | 17.8–25.8 | i.v., glioma | [ctx-9ab57cbad73d][ctx-807114952bb1] |",
+  "cites": [
+   "ctx-9ab57cbad73d",
+   "ctx-807114952bb1"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "T/B 1.9 与 17.8 µg/g 出自 GL261 胶质瘤 BPA 1 h（ctx-9ab57cbad73d），3.5 与 25.8 出自 F98 BPA i.v. 2.5 h（ctx-807114952bb1），跨研究汇成范围，对应一致。"
+ },
+ {
+  "rid": "R018",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| BSH | 1.4 | 20.3 | i.v., glioma | [ctx-9ab57cbad73d] |",
+  "cites": [
+   "ctx-9ab57cbad73d"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 1 h 肿瘤 20.3 µg/g、T/B 1.4 与原文一致。"
+ },
+ {
+  "rid": "R019",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| BSH | ~0.6–1.2 | ~19.8 | i.v., clinical GBM | [ctx-bb8be546de06][ctx-07b69a0d5dae] |",
+  "cites": [
+   "ctx-bb8be546de06",
+   "ctx-07b69a0d5dae"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "19.8 ppm 与 T/B 0.6 属 100 mg/kg 组，0.9 属 22.9 mg/kg 组，1.2 出自 EORTC 汇总，范围写法可接受，均为临床 GBM 静脉给药。"
+ },
+ {
+  "rid": "R020",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| BPA‑F | 3.05–4.4 | 40–93 | i.v., clinical glioma | [ctx-298001a127dc][ctx-ea172b2f3fc7][ctx-627dba6ec45f] |",
+  "cites": [
+   "ctx-298001a127dc",
+   "ctx-ea172b2f3fc7",
+   "ctx-627dba6ec45f"
+  ],
+  "agent_verdict": "UNSUPPORTED",
+  "final_verdict": "UNSUPPORTED",
+  "abstract_only": false,
+  "cell": "40–93",
+  "source_quote": "In this case the T/B ratio was 3.05 and the boron concentration was 40 ppm in tumor.",
+  "note": "所引三段中 BPA‑F/BPA 肿瘤硼只有 40 ppm（Finland 段无肿瘤硼值），上限 93 找不到出处（同一回答里只有 Boronsome 有 93.3）；另 3.05±0.46 一段是皮肤黑色素瘤而非胶质瘤，但台湾 GBM 病例也给出 3.05，T/B 范围本身可成立。"
+ },
+ {
+  "rid": "R021",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| FPBA–BSH | 7.2 / 8.6 | 75.4 / 114.4 | i.v., glioma / melanoma | [ctx-8cb22b25f072][ctx-9ab57cbad73d] |",
+  "cites": [
+   "ctx-8cb22b25f072",
+   "ctx-9ab57cbad73d"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "胶质瘤 T/B 7.2、75.4 µg/g，黑色素瘤 T/B 8.6、114.4 µg/g，与被引摘要段和正文一致。"
+ },
+ {
+  "rid": "R022",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| ACBC‑BSH | 6.4–13.7 | 17.8 | F98 glioma | [ctx-2a84ea21dce5] |",
+  "cites": [
+   "ctx-2a84ea21dce5"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "ACBC‑BSH T/B 6.4 与 13.7、肿瘤 17.8 µg/g、F98 胶质瘤，与综述表一致。"
+ },
+ {
+  "rid": "R023",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| BSH‑3R‑DOTA | 1.9–2.8 | — | U87ΔEGFR | [ctx-2a84ea21dce5] |",
+  "cites": [
+   "ctx-2a84ea21dce5"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH‑3R‑DOTA T/B 2.8 与 1.9、U87ΔEGFR，与综述表一致。"
+ },
+ {
+  "rid": "R024",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| PEG‑b‑P(Glu‑BSH) | ~20 | 70–90 | i.v., C26 | [ctx-462c916112af] |",
+  "cites": [
+   "ctx-462c916112af"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "PEG‑b‑P(Glu‑BSH) 静脉注射 C26 荷瘤小鼠，70–90 µg/g、T/B 20:1，与原文一致。"
+ },
+ {
+  "rid": "R025",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| Boronsome (liposome) | 4 ± 0.3 | 93.3 | 4T1 | [ctx-3a1360c558a4][ctx-2a84ea21dce5] |",
+  "cites": [
+   "ctx-3a1360c558a4",
+   "ctx-2a84ea21dce5"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "T/B 4±0.3、4T1、93.3 µg/g 由综述表支持（另一段把 93.3 写作 μg/10⁶ cells，单位不一但表格支持该行写法）。"
+ },
+ {
+  "rid": "R026",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| PEGylated liposome TAC | 5.66 | 43.0 | CT26 | [ctx-2a84ea21dce5] |",
+  "cites": [
+   "ctx-2a84ea21dce5"
+  ],
+  "agent_verdict": "UNCLEAR",
+  "final_verdict": "UNCLEAR",
+  "abstract_only": false,
+  "cell": "CT26",
+  "source_quote": "CT26 colon cancer cell model of BALB/c mice EMT6solid flank tumors in",
+  "note": "数值 5.66 与 43.0 对得上，但该表格行的模型单元格把 CT26 与 EMT6 两个模型、两条文献 [89][90] 挤在一格，表格提取错位，无法判定 TAC 对应的是 CT26 还是 EMT6。"
+ },
+ {
+  "rid": "R027",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| Boronate ester micelles | 2.5 (BPA 1.8) | — | B16–F10 | [ctx-afb8a954178f] |",
+  "cites": [
+   "ctx-afb8a954178f"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "B16–F10 模型 T/B 2.5 对比 BPA 1.8，与被引摘要段一致。"
+ },
+ {
+  "rid": "R028",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| cRGD‑MID‑AC (albumin/dendrimer) | 0.2–0.7 | 10.1–17.0 | i.v., F98 | [ctx-f3baf2f96168][ctx-f58a027572cf] |",
+  "cites": [
+   "ctx-f3baf2f96168",
+   "ctx-f58a027572cf"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "cRGD‑MID‑AC 静脉给药 F98，T/Bl 0.2–0.7、肿瘤 10.1–17.0 µg/g，与表与正文一致。"
+ },
+ {
+  "rid": "R029",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| BBCIP (SMVT‑targeted) | 28 / 493 | 47.8 / 49.7 | CED, F98 / CRL1666 | [ctx-fd7591887348][ctx-807114952bb1] |",
+  "cites": [
+   "ctx-fd7591887348",
+   "ctx-807114952bb1"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BBCIP CED 3 h：F98 47.8 µg/g、T/B 28；CRL1666 49.7 µg/g、T/B 493，对应关系正确。"
+ },
+ {
+  "rid": "R030",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| PBC (folate‑targeted) | 49.1–113.5 | 19.5–64.6 | CED, F98 | [ctx-69b7ce40fe12][ctx-e3d75e704bd7] |",
+  "cites": [
+   "ctx-69b7ce40fe12",
+   "ctx-e3d75e704bd7"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "PBC CED F98：T/B 49.1–113.5、肿瘤 19.5–64.6 µg/g，正文与表一致。"
+ },
+ {
+  "rid": "R031",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| H₂TBP (porphyrin) | 175.25 | 61.9–78.3 | F98 glioma | [ctx-b5d9ab38b7e6] |",
+  "cites": [
+   "ctx-b5d9ab38b7e6"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "H2TBP T/B 175.25、61.9–78.3 µg/g、F98，与表一致。"
+ },
+ {
+  "rid": "R032",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| CuTCPH / ZnTCPH | >100 / >105 | 62–138 | EMT‑6 | [ctx-b5d9ab38b7e6] |",
+  "cites": [
+   "ctx-b5d9ab38b7e6"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "CuTCPH >100、62.0–62.5；ZnTCPH >105、137.0–138.0；EMT‑6，合并范围正确。"
+ },
+ {
+  "rid": "R033",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| BOPP (porphyrin) | 1855.4 | 518–617 | brain tumor | [ctx-b5d9ab38b7e6] |",
+  "cites": [
+   "ctx-b5d9ab38b7e6"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BOPP T/B 1855.4、518.0–617.5 µg/g、脑肿瘤，与表一致。"
+ },
+ {
+  "rid": "R034",
+  "query_id": "q-1792897636547-zdfidx",
+  "question": "Which boron carriers achieve the highest tumor-to-blood boron ratio in BNCT?",
+  "created_at": "2026-10-25 03:07:16",
+  "row": "| Boronated dendrimer/antibody conjugates | >100 | 21–91 | F98 glioma | [ctx-b5d9ab38b7e6] |",
+  "cites": [
+   "ctx-b5d9ab38b7e6"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSD‑EGF、BD‑C225、BD‑L8A4 均 >100，肿瘤硼 21.1–91.2 µg/g，均为 F98，合并正确。"
+ },
+ {
+  "rid": "R035",
+  "query_id": "q-1792900574610-u2e9ed",
+  "question": "BSH versus BPA boron biodistribution in glioma models\nFocus on tumor-to-normal brain ratios.",
+  "created_at": "2026-10-25 03:56:14",
+  "row": "| Delivery mechanism | Passive, BBB-disruption-dependent | LAT1 active transport; crosses intact BBB | [ctx-c027e073a258][ctx-1fc92267bb99][ctx-80b6731b9d1b] |",
+  "cites": [
+   "ctx-c027e073a258",
+   "ctx-1fc92267bb99",
+   "ctx-80b6731b9d1b"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BPA 经 LAT1、可穿过完整 BBB；BSH 依赖 BBB 破坏，与 1fc9/80b6/c027 一致"
+ },
+ {
+  "rid": "R036",
+  "query_id": "q-1792900574610-u2e9ed",
+  "question": "BSH versus BPA boron biodistribution in glioma models\nFocus on tumor-to-normal brain ratios.",
+  "created_at": "2026-10-25 03:56:14",
+  "row": "| Normal-brain boron | Very low | Higher (intact-BBB entry) | [ctx-3b9d09a1485c][ctx-d1ca7c741152][ctx-6ad9899302d7] |",
+  "cites": [
+   "ctx-3b9d09a1485c",
+   "ctx-d1ca7c741152",
+   "ctx-6ad9899302d7"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 正常脑硼远低于 BPA（3b9d 比值、d1ca 0.1–0.6 vs 1.9–5.4 µg/g）"
+ },
+ {
+  "rid": "R037",
+  "query_id": "q-1792900574610-u2e9ed",
+  "question": "BSH versus BPA boron biodistribution in glioma models\nFocus on tumor-to-normal brain ratios.",
+  "created_at": "2026-10-25 03:56:14",
+  "row": "| T/N in glioma models | Higher in several models (≈3.7–10) | Lower (≈2.5–4.8) | [ctx-9ab57cbad73d][ctx-d1ca7c741152][ctx-f58a027572cf][ctx-fd7591887348] |",
+  "cites": [
+   "ctx-9ab57cbad73d",
+   "ctx-d1ca7c741152",
+   "ctx-f58a027572cf",
+   "ctx-fd7591887348"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH T/N 3.7（GL261）与 d1ca 约 7.5–13.5；BPA 2.5–4.8 取自 d1ca 1 h、9ab5、f58a、fd75，为选段范围（d1ca 后期 BPA 低至约 1.5）"
+ },
+ {
+  "rid": "R038",
+  "query_id": "q-1792900574610-u2e9ed",
+  "question": "BSH versus BPA boron biodistribution in glioma models\nFocus on tumor-to-normal brain ratios.",
+  "created_at": "2026-10-25 03:56:14",
+  "row": "| Clinical glioma T/N | ~3 (2.9–3.0) | ~2.0–2.7 (peak) | [ctx-ddee12447ae4][ctx-6512337aa224][ctx-5464c5def964][ctx-298001a127dc] |",
+  "cites": [
+   "ctx-ddee12447ae4",
+   "ctx-6512337aa224",
+   "ctx-5464c5def964",
+   "ctx-298001a127dc"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 患者 T/Br 2.9±1.7、3.0±1.6、约 3；BPA 模型估算峰值约 2.7、照射时 2.0–2.5（芬兰患者）"
+ },
+ {
+  "rid": "R039",
+  "query_id": "q-1792900574610-u2e9ed",
+  "question": "BSH versus BPA boron biodistribution in glioma models\nFocus on tumor-to-normal brain ratios.",
+  "created_at": "2026-10-25 03:56:14",
+  "row": "| T/B ratio | Low (≤1.4) | Higher (1.9–3.8) | [ctx-9ab57cbad73d][ctx-d1ca7c741152][ctx-5464c5def964][ctx-f58a027572cf] |",
+  "cites": [
+   "ctx-9ab57cbad73d",
+   "ctx-d1ca7c741152",
+   "ctx-5464c5def964",
+   "ctx-f58a027572cf"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH T/B 最高 1.4（9ab5），其余 ≤1；BPA 1.9（9ab5）至 3.8（f58a）"
+ },
+ {
+  "rid": "R040",
+  "query_id": "q-1792900574610-u2e9ed",
+  "question": "BSH versus BPA boron biodistribution in glioma models\nFocus on tumor-to-normal brain ratios.",
+  "created_at": "2026-10-25 03:56:14",
+  "row": "| Tumor retention | Rapid washout | Longer retention | [ctx-c027e073a258][ctx-79e86ee490df][ctx-989ed340e187] |",
+  "cites": [
+   "ctx-c027e073a258",
+   "ctx-79e86ee490df",
+   "ctx-989ed340e187"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 快速清除 / 洗脱，BPA 长时间滞留（989e、79e8、c027）"
+ },
+ {
+  "rid": "R041",
+  "query_id": "q-1792917218662-p7kawa",
+  "question": "BSH 与 BPA 的肿瘤/血硨浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-25 08:33:38",
+  "row": "| 转运机制 | 无主动转运；依赖 BBB 破坏后的被动蓄积/EPR 效应 | LAT1 介导的主动转运，可穿过完整 BBB | [ctx-c027e073a258][ctx-71ba03b38ed3][ctx-64afb4e00025][ctx-117bd04d5247] |",
+  "cites": [
+   "ctx-c027e073a258",
+   "ctx-71ba03b38ed3",
+   "ctx-64afb4e00025",
+   "ctx-117bd04d5247"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 无主动转运、依赖 BBB 破坏被动蓄积与 BPA 经 LAT1 穿过完整 BBB 都有原文；但「EPR 效应」一词在本回答所引段落与摘要中都没有出现，属模型自加的机制标签。"
+ },
+ {
+  "rid": "R042",
+  "query_id": "q-1792917218662-p7kawa",
+  "question": "BSH 与 BPA 的肿瘤/血硨浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-25 08:33:38",
+  "row": "| 胶质瘤中肿瘤/血液比 | 多数系统性测定 0.5–1.5（GBM 临床 0.6 ± 0.2 与 0.9 ± 0.2；头颈瘤 1.2 ± 0.4） | 临床 GBM 1.4–4.7；黑色素瘤 3.40 ± 0.83；模型峰值 3.8–4.4 | [ctx-392ab2352fa3][ctx-f014cae80242][ctx-3be02507d1ec][ctx-074181125760][ctx-ddb10a0e2b10][ctx-298001a127dc] |",
+  "cites": [
+   "ctx-392ab2352fa3",
+   "ctx-f014cae80242",
+   "ctx-3be02507d1ec",
+   "ctx-074181125760",
+   "ctx-ddb10a0e2b10",
+   "ctx-298001a127dc"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "0.6±0.2 与 0.9±0.2（两个剂量组）、头颈 1.2±0.4、BPA 1.4–4.7、黑色素瘤 3.40±0.83、模型峰值 3.8–4.4 逐项对得上；仅 BSH 概括下限 0.5 原文未见（最低均值 0.6）。"
+ },
+ {
+  "rid": "R043",
+  "query_id": "q-1792917218662-p7kawa",
+  "question": "BSH 与 BPA 的肿瘤/血硨浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-25 08:33:38",
+  "row": "| 肿瘤/正常脑比 | 高（约 3–3.8），正常脑几乎无硼 | 较低（模型约 2.0–2.7），因可进入正常脑 | [ctx-def9d359a99e][ctx-5464c5def964][ctx-298001a127dc][ctx-64afb4e00025] |",
+  "cites": [
+   "ctx-def9d359a99e",
+   "ctx-5464c5def964",
+   "ctx-298001a127dc",
+   "ctx-64afb4e00025"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 肿瘤/正常脑 3.8 与 3.2、EORTC 均值 3.0；BPA 模型 2.7（输注末）降至 2.0–2.5（照射时），与「2.0–2.7」一致。"
+ },
+ {
+  "rid": "R044",
+  "query_id": "q-1792917218662-p7kawa",
+  "question": "BSH 与 BPA 的肿瘤/血硨浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-25 08:33:38",
+  "row": "| 浸润灶覆盖 | 不能进入 BBB 完整区，仅覆盖强化肿瘤区 | 可覆盖浸润至正常脑实质的瘤细胞 | [ctx-ddee12447ae4][ctx-ed8448ab091f][ctx-64afb4e00025][ctx-117bd04d5247] |",
+  "cites": [
+   "ctx-ddee12447ae4",
+   "ctx-ed8448ab091f",
+   "ctx-64afb4e00025",
+   "ctx-117bd04d5247"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 只在强化（BBB 破坏）肿瘤可达、BPA 经 LAT1 覆盖 BBB 完整区的浸润灶，原文逐条支持。"
+ },
+ {
+  "rid": "R045",
+  "query_id": "q-1792917218662-p7kawa",
+  "question": "BSH 与 BPA 的肿瘤/血硨浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-25 08:33:38",
+  "row": "| 每分子硼原子数 | 12 个 ¹⁰B | 1 个 ¹⁰B | [ctx-64afb4e00025][ctx-61ffa2e236f8][ctx-e14ca4d8adf7] |",
+  "cites": [
+   "ctx-64afb4e00025",
+   "ctx-61ffa2e236f8",
+   "ctx-e14ca4d8adf7"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "原文「BPA 每分子仅 1 个 ¹⁰B，BSH 多 12 倍」与「十二个硼原子」一致。"
+ },
+ {
+  "rid": "R046",
+  "query_id": "q-1792917218662-p7kawa",
+  "question": "BSH 与 BPA 的肿瘤/血硨浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-25 08:33:38",
+  "row": "| 临床证据倾向 | 早期主力药物，单药被认为不足 | 多项试验显示疗效优于 BSH，成为首选 | [ctx-def9d359a99e][ctx-185868233055] |",
+  "cites": [
+   "ctx-def9d359a99e",
+   "ctx-185868233055"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BPA 疗效优于 BSH 并成首选有原文明证；BSH 一侧原文说的是「单次静脉给药不足」，表里概括为「单药被认为不足」，措辞有漂移但方向与材料一致。"
+ },
+ {
+  "rid": "R047",
+  "query_id": "q-1792917218662-p7kawa",
+  "question": "BSH 与 BPA 的肿瘤/血硨浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-25 08:33:38",
+  "row": "| 主要局限 | 选择性差、T/B 低、摄取异质性大 | 肿瘤滞留短、正常脑与皮肤/黏膜有摄取 | [ctx-c027e073a258][ctx-185868233055][ctx-2153a329e4bc][ctx-3be02507d1ec] |",
+  "cites": [
+   "ctx-c027e073a258",
+   "ctx-185868233055",
+   "ctx-2153a329e4bc",
+   "ctx-3be02507d1ec"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 选择性差/T/B 低/摄取变异大与 BPA 滞留差、皮肤黏膜比 <1.5（器官风险）均有原文。"
+ },
+ {
+  "rid": "R048",
+  "query_id": "q-1793244773469-dpdtaf",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:32:53",
+  "row": "| 肿瘤/血比（T/B），总体范围 | 约 **0.5–1.5**（个别 2–7） | 约 **1.5–4.5**（个别 5–10） | [ctx-e258a23f47f9][ctx-405a6bb8df34][ctx-0f0daca1877c][ctx-074181125760] |",
+  "cites": [
+   "ctx-e258a23f47f9",
+   "ctx-405a6bb8df34",
+   "ctx-0f0daca1877c",
+   "ctx-074181125760"
+  ],
+  "agent_verdict": "UNSUPPORTED",
+  "final_verdict": "MISCITED",
+  "abstract_only": false,
+  "cell": "约 **0.5–1.5**（个别 2–7）",
+  "source_quote": "In animal biodistribution studies reported in the literature, the T/B concentration ratio typically ranges between 0.5 and 1.0",
+  "note": "BSH 列的上限 1.5 与'个别 2–7'在本行所引四段里找不到（e258 写 0.5–1.0，405a 小鼠约 0.4–0.8，另两段只有 BPA）；最接近的是 R049 才引的 ctx-18665be76c7c 动脉给药组范围 0.47–6.65；BPA 列 1.4–4.7、个别至 10.9 有出处"
+ },
+ {
+  "rid": "R049",
+  "query_id": "q-1793244773469-dpdtaf",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:32:53",
+  "row": "| 人体胶质瘤 T/B | 0.6±0.2（100 mg/kg）、0.9±0.2（22.9 mg/kg）、1.3–1.8（日本系列） | 1.4–4.7（切除样本）、3.5（临床保守估值）、3.8–4.4（模型） | [ctx-f014cae80242][ctx-18665be76c7c][ctx-074181125760][ctx-9b0e0f7743c5][ctx-298001a127dc] |",
+  "cites": [
+   "ctx-f014cae80242",
+   "ctx-18665be76c7c",
+   "ctx-074181125760",
+   "ctx-9b0e0f7743c5",
+   "ctx-298001a127dc"
+  ],
+  "agent_verdict": "UNSUPPORTED",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "1.3–1.8（日本系列）",
+  "source_quote": "the T/B ratio in the IA group were 26.8 ± 19.5 (range, 6.1–104.7) µg/g and 1.77 ± 1.30 (range, 0.47–6.65)",
+  "note": "1.3–1.8 对得上 ctx-18665be76c7c 的 IV 组 1.30 与 IA 组 1.77，但材料没有说明该系列来自日本，只是标签无出处；其余数值（0.6±0.2/100 mg/kg、0.9±0.2/22.9 mg/kg、1.4–4.7、3.5、3.8–4.4）均一致"
+ },
+ {
+  "rid": "R050",
+  "query_id": "q-1793244773469-dpdtaf",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:32:53",
+  "row": "| 头颈癌人体 T/B（同试验直接对比） | 1.2±0.4 | 4.0±1.7 | [ctx-f85cf0329027] |",
+  "cites": [
+   "ctx-f85cf0329027"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "荷兰头颈癌试验 NCT00062348 同一试验 BSH 1.2±0.4、BPA 4.0±1.7"
+ },
+ {
+  "rid": "R051",
+  "query_id": "q-1793244773469-dpdtaf",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:32:53",
+  "row": "| 动物胶质瘤模型 T/B | <1（0.7±0.1；小鼠 32/54.5） | 2.1–3.8；BBB 破坏可达 10.9 | [ctx-484481470524][ctx-405a6bb8df34][ctx-f58a027572cf][ctx-0f0daca1877c] |",
+  "cites": [
+   "ctx-484481470524",
+   "ctx-405a6bb8df34",
+   "ctx-f58a027572cf",
+   "ctx-0f0daca1877c"
+  ],
+  "agent_verdict": "MIXED",
+  "final_verdict": "MIXED",
+  "abstract_only": false,
+  "cell": "<1（0.7±0.1；小鼠 32/54.5）",
+  "source_quote": "We showed in a murine sarcoma that the drugs used for clinical BNCT",
+  "note": "0.7±0.1 出自激光 SNMS 研究的小鼠肉瘤模型（ctx-484481470524），被放进'动物胶质瘤模型'行；且该表提取错位，按比值子表头字面 0.7 所在列未标化合物、BSH 列为 2.3，化合物归属本身也有歧义；32/54.5（小鼠原位胶质瘤 1 h）与 BPA 2.1–3.8、BBB 破坏 10.9 有出处"
+ },
+ {
+  "rid": "R052",
+  "query_id": "q-1793244773469-dpdtaf",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:32:53",
+  "row": "| 肿瘤/正常脑比（T/N 或 T/Br） | 高（约 3；BSH 几乎被正常脑排除） | 较低（脑/血可达约 3:1） | [ctx-5464c5def964][ctx-ddee12447ae4][ctx-b157ba41c269][ctx-2e8f3bb692db] |",
+  "cites": [
+   "ctx-5464c5def964",
+   "ctx-ddee12447ae4",
+   "ctx-b157ba41c269",
+   "ctx-2e8f3bb692db"
+  ],
+  "agent_verdict": "MISREAD",
+  "final_verdict": "MISREAD",
+  "abstract_only": false,
+  "cell": "较低（脑/血可达约 3:1）",
+  "source_quote": "BPA accumulates in tumor cells and also in the normal brain with an uptake ratio of about 3:1",
+  "note": "原文 3:1 是 BPA 在肿瘤与正常脑之间的摄取比，表中写成脑/血比；放在 T/N 行里该数反而与 BSH 的约 3 相当、与'较低'矛盾；BSH 列（T/Br 约 3、正常脑几乎不可测）有出处"
+ },
+ {
+  "rid": "R053",
+  "query_id": "q-1793244773469-dpdtaf",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:32:53",
+  "row": "| 肿瘤细胞摄取机制/程度 | 被动扩散，细胞摄取较低 | LAT1 主动转运，摄取较高 | [ctx-b157ba41c269][ctx-64e2b141bb1e][ctx-2e8f3bb692db] |",
+  "cites": [
+   "ctx-b157ba41c269",
+   "ctx-64e2b141bb1e",
+   "ctx-2e8f3bb692db"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 扩散、BPA 主动摄取经 LAT-1，BPA 摄取高 3–4 倍 / 1.30–3.26 倍"
+ },
+ {
+  "rid": "R054",
+  "query_id": "q-1793244773469-dpdtaf",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:32:53",
+  "row": "| 剂量限制因素 | 血硼（血管损伤风险） | 正常脑硼浓度 | [ctx-b157ba41c269] |",
+  "cites": [
+   "ctx-b157ba41c269"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 血硼、BPA 正常脑硼为剂量限制因素，与 ctx-b157ba41c269 一致"
+ },
+ {
+  "rid": "R055",
+  "query_id": "q-1793244773469-dpdtaf",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:32:53",
+  "row": "| 明确支持\"更适合胶质瘤\"的论述 | 低正常脑浓度支持用于胶质母细胞瘤 | 高 T/B 与高肿瘤蓄积支持 BPA；但 T/N 较低 | [ctx-e0e338b6bbac][ctx-6ad9899302d7][ctx-8aef8bd8000a] |",
+  "cites": [
+   "ctx-e0e338b6bbac",
+   "ctx-6ad9899302d7",
+   "ctx-8aef8bd8000a"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 低正常脑浓度利于胶质母细胞瘤（e0e3/6ad9）；BPA 被 8aef 在小鼠胶质瘤方案下判为更合适（5 h 时 T/B≈1.5），属定性概括"
+ },
+ {
+  "rid": "R056",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| 入瘤机制 | BBB 破坏后被动扩散；细胞膜穿透差 | LAT-1 主动转运；细胞内蓄积强 | [ctx-2e8f3bb692db][ctx-c027e073a258][ctx-3791869f13f0] |",
+  "cites": [
+   "ctx-2e8f3bb692db",
+   "ctx-c027e073a258",
+   "ctx-3791869f13f0"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 被动扩散/膜穿透差与 BPA LAT-1 主动转运、细胞内蓄积强，三段原文均明确支持。"
+ },
+ {
+  "rid": "R057",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| T/B（胶质瘤人体） | 0.6–1.5（EORTC 0.6±0.2；IA 1.77±1.30，IV 1.30±0.65） | 1.4–4.7（GBM）；方案依赖，部分 < 1 | [ctx-f014cae80242][ctx-e435bc2f5c93][ctx-074181125760][ctx-0f39299eeda9] |",
+  "cites": [
+   "ctx-f014cae80242",
+   "ctx-e435bc2f5c93",
+   "ctx-074181125760",
+   "ctx-0f39299eeda9"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "EORTC 0.6±0.2、IA 1.77±1.30 / IV 1.30±0.65、BPA GBM 1.4–4.7 与 Sweden 0.69（<1）都对得上；只是 BSH 概括范围写成 0.6–1.5，与其自己括号里的 1.77 上限略不自洽。"
+ },
+ {
+  "rid": "R058",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| T/B（非胶质瘤对照） | 头颈癌 1.2±0.4 | 头颈癌 4.0±1.7 | [ctx-f85cf0329027][ctx-3be02507d1ec] |",
+  "cites": [
+   "ctx-f85cf0329027",
+   "ctx-3be02507d1ec"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "头颈 SCC 中 BSH 1.2±0.4、BPA 4.0±1.7，两处原文（EORTC 11001 与综述表 1）一致。"
+ },
+ {
+  "rid": "R059",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| T/N（脑） | 高：肿瘤/脑 3.0–3.8；脑/血 0.2–0.4 | 较低：肿瘤/脑约 2.5（小鼠）；T/N 约 2.5:1 | [ctx-5464c5def964][ctx-5dd6af344918][ctx-d1ca7c741152][ctx-b157ba41c269] |",
+  "cites": [
+   "ctx-5464c5def964",
+   "ctx-5dd6af344918",
+   "ctx-d1ca7c741152",
+   "ctx-b157ba41c269"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 肿瘤/脑 3.0（EORTC 表）与 3.8（50 mg/kg 组 GBM）、脑/血 0.1–0.5 实测；BPA 小鼠 1 h 肿瘤 12.4 / 脑 4.9≈2.5 且原文另有 T/N >2.5:1，条件与人群标注正确。"
+ },
+ {
+  "rid": "R060",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| T/M | 更有利（显著高于 BPA，P<0.01）；头颈 > 2 | 较低（TSI 方案约 1.9） | [ctx-f15854e78ec2][ctx-3be02507d1ec][ctx-cee5e5c0a55a] |",
+  "cites": [
+   "ctx-f15854e78ec2",
+   "ctx-3be02507d1ec",
+   "ctx-cee5e5c0a55a"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 的 T/M 显著高于 BPA（P<0.01，小鼠肉瘤）与头颈 >2 均有原文；BPA 的 1.9 原文确为 TSI 第二步输注 30–60 min 的 T/M，条件写明。"
+ },
+ {
+  "rid": "R061",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| 肿瘤内均匀性 | 较均匀 | 不均一 | [ctx-8f8bd25afd49][ctx-e3e69acd4884] |",
+  "cites": [
+   "ctx-8f8bd25afd49",
+   "ctx-e3e69acd4884"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "原文直言 BSH 分布均匀、BPA 异质，两段互证。"
+ },
+ {
+  "rid": "R062",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| CBE（50% 生存） | 3.55 | 5.49 | [ctx-a1e7fd18a763] |",
+  "cites": [
+   "ctx-a1e7fd18a763"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "表中 CBE50：Boron(BSH) 3.55、Boron(BPA) 5.49，与被引表格逐格一致。"
+ },
+ {
+  "rid": "R063",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| 剂量限制因素 | 血液硼（血管晚期损伤） | 正常脑硼 | [ctx-b157ba41c269] |",
+  "cites": [
+   "ctx-b157ba41c269"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "原文明确 BSH 的剂量限制是血液硼（血管晚期损伤）、BPA 是正常脑硼。"
+ },
+ {
+  "rid": "R064",
+  "query_id": "q-1793244130323-e6nmqw",
+  "question": "BSH 与 BPA 的t/b t/h t/m各是多少？哪个更适合胶质瘤？",
+  "created_at": "2026-10-29 03:22:10",
+  "row": "| 对胶质瘤的定位 | 高 T/N、低 T/B、细胞外为主；需完整/破坏 BBB 条件 | 高细胞摄取、可穿 BBB、覆盖浸润灶 | [ctx-2e8f3bb692db][ctx-ddee12447ae4][ctx-e9f7cddecbbf] |",
+  "cites": [
+   "ctx-2e8f3bb692db",
+   "ctx-ddee12447ae4",
+   "ctx-e9f7cddecbbf"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 高 T/N、低 T/B、依赖 BBB 破坏与细胞外分布，BPA 高细胞摄取、覆盖浸润灶均有原文；BPA「可穿 BBB」在同份材料的另一段（BSH-3R 论文）明确写出。"
+ },
+ {
+  "rid": "R065",
+  "query_id": "q-1793967714557-m8n6wa",
+  "question": "bnct最新进展",
+  "created_at": "2026-11-06 12:21:54",
+  "row": "| 复发头颈癌 JHN002 II期 | 加速器BNCT＋borofalan | ORR 71%；2年OS 58%（复发）/100%（局部晚期）[ctx-a559a83667c3] | — |",
+  "cites": [
+   "ctx-a559a83667c3"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "ORR 71%、2 年 OS 58%/100% 与被引段一致；设计格「加速器＋borofalan」被引段未写明，但同一回答的 ctx-196feb1b88af 写明 AB-BNCT with borofalan、ORR 71%。"
+ },
+ {
+  "rid": "R066",
+  "query_id": "q-1793967714557-m8n6wa",
+  "question": "bnct最新进展",
+  "created_at": "2026-11-06 12:21:54",
+  "row": "| 头颈癌上市后285例 | 回顾性真实世界（2020–2024） | CR 47.0%、ORR 80.4%；2年LC 41.5%、OS 59.2%[ctx-e1a46f433e20] | ≥3级晚期AE 14.0%，5级2.1%[ctx-e1a46f433e20] |",
+  "cites": [
+   "ctx-e1a46f433e20",
+   "ctx-e1a46f433e20"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "285 例回顾性分析（2020-06 至 2024-05）、CR 47.0%、ORR 80.4%、2 年 LC 41.5%、OS 59.2%、≥3 级晚期 AE 14.0%、5 级 2.1% 全部一致（被引段即摘要节）。"
+ },
+ {
+  "rid": "R067",
+  "query_id": "q-1793967714557-m8n6wa",
+  "question": "bnct最新进展",
+  "created_at": "2026-11-06 12:21:54",
+  "row": "| 头颈癌上市后155例 | 上市后监测 | ORR 72.3%、CR 46.0%[ctx-0b0b4c9877e0] | — |",
+  "cites": [
+   "ctx-0b0b4c9877e0"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "上市后监测 155 例、ORR 72.3%、CR 46.0% 一致。"
+ },
+ {
+  "rid": "R068",
+  "query_id": "q-1793967714557-m8n6wa",
+  "question": "bnct最新进展",
+  "created_at": "2026-11-06 12:21:54",
+  "row": "| 胶质母细胞瘤II期 | 回旋加速器＋BPA | 中位OS 15.6个月（对比历史对照）[ctx-196feb1b88af] | — |",
+  "cites": [
+   "ctx-196feb1b88af"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "II 期、回旋加速器中子＋BPA、中位 OS 15.6 个月、优于贝伐珠单抗历史对照，一致。"
+ },
+ {
+  "rid": "R069",
+  "query_id": "q-1793967714557-m8n6wa",
+  "question": "bnct最新进展",
+  "created_at": "2026-11-06 12:21:54",
+  "row": "| 黑色素瘤/血管肉瘤 | AB-BNCT | CR>80%[ctx-196feb1b88af] | 外观与功能保留良好[ctx-196feb1b88af] |",
+  "cites": [
+   "ctx-196feb1b88af",
+   "ctx-196feb1b88af"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "皮肤黑色素瘤与血管肉瘤 AB-BNCT CR 超过 80%、外观与功能保留良好，一致。"
+ },
+ {
+  "rid": "R070",
+  "query_id": "q-1793967714557-m8n6wa",
+  "question": "bnct最新进展",
+  "created_at": "2026-11-06 12:21:54",
+  "row": "| 中国多中心I期 | 药物–器械I期 | 疗效尚未公开[ctx-25a82547abd5] | 已完成30天安全性观察期[ctx-25a82547abd5] |",
+  "cites": [
+   "ctx-25a82547abd5",
+   "ctx-25a82547abd5"
+  ],
+  "agent_verdict": "MIXED",
+  "final_verdict": "MIXED",
+  "abstract_only": false,
+  "cell": "已完成30天安全性观察期",
+  "source_quote": "A manufacturer announcement reported that all participants had completed the 30-day post-treatment safety-observation period by June 2026",
+  "note": "原文是厦门、东莞、齐鲁等多项各自独立的单院 I 期药械研究，并非一项多中心试验；「完成 30 天安全性观察」只属于东莞人民医院 RFQ 系统那一项，被安到合并后的「中国多中心 I 期」上；「疗效尚未公开」与原文一致。"
+ },
+ {
+  "rid": "R071",
+  "query_id": "q-1793682845051-6qz6z7",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比分别是多少？哪种更适合胶质瘤？",
+  "created_at": "2026-11-03 05:14:05",
+  "row": "| 人胶质瘤中的代表性实测 T/B | 部分研究约 **0.6–0.9∶1**；另有研究平均约 **1.3–1.8∶1**。[ctx-392ab2352fa3][ctx-18665be76c7c] | 代表性报告为 **1.5–2.4∶1**。[ctx-134e38610c7f] |",
+  "cites": [
+   "ctx-392ab2352fa3",
+   "ctx-18665be76c7c",
+   "ctx-134e38610c7f"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH：EORTC 11961 中 0.6±0.2 与 0.9±0.2，另一研究 IA 1.77、IV 1.30；BPA：人 GBM 1.5–2.4，均一致。"
+ },
+ {
+  "rid": "R072",
+  "query_id": "q-1793682845051-6qz6z7",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比分别是多少？哪种更适合胶质瘤？",
+  "created_at": "2026-11-03 05:14:05",
+  "row": "| 常见估算值的理解 | 部分临床方案假设肿瘤与血液浓度相等，即 **1∶1**。[ctx-a9d7f7e4ebe4] | **3.5∶1** 常用于临床肿瘤剂量估算，而非普遍实测常数。[ctx-9b0e0f7743c5] |",
+  "cites": [
+   "ctx-a9d7f7e4ebe4",
+   "ctx-9b0e0f7743c5"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 方案假设瘤与血浓度相等；BPA 3.5 为保守名义值、临床试验广泛采用以估算肿瘤剂量，一致。"
+ },
+ {
+  "rid": "R073",
+  "query_id": "q-1793682845051-6qz6z7",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比分别是多少？哪种更适合胶质瘤？",
+  "created_at": "2026-11-03 05:14:05",
+  "row": "| 同一原位胶质瘤小鼠模型、给药后 1 小时 | **1.4∶1**。[ctx-9ab57cbad73d] | **1.9∶1**。[ctx-9ab57cbad73d] |",
+  "cites": [
+   "ctx-9ab57cbad73d",
+   "ctx-9ab57cbad73d"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "同一 GL261 原位胶质瘤小鼠模型给药后 1 h：BSH T/B 1.4、BPA T/B 1.9，一致。"
+ },
+ {
+  "rid": "R074",
+  "query_id": "q-1793682845051-6qz6z7",
+  "question": "BSH 与 BPA 的肿瘤/血液浓度比分别是多少？哪种更适合胶质瘤？",
+  "created_at": "2026-11-03 05:14:05",
+  "row": "| 对胶质瘤的适用性 | 正常脑摄取低；递送依赖血脑屏障破坏。[ctx-ce7738784f31] | 可跨越血脑屏障，对浸润性胶质瘤细胞的递送更有利，但也进入正常脑。[ctx-134e38610c7f][ctx-117bd04d5247] |",
+  "cites": [
+   "ctx-ce7738784f31",
+   "ctx-134e38610c7f",
+   "ctx-117bd04d5247"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 不过完整 BBB、正常脑浓度很低、靠 BBB 破坏进入肿瘤；BPA 经 LAT1 跨 BBB、可达浸润性胶质瘤细胞、也被正常脑摄取，一致。"
+ },
+ {
+  "rid": "R075",
+  "query_id": "q-1793753319191-dn0uxr",
+  "question": "BTK 抑制剂治疗慢性淋巴细胞白血病的疗效",
+  "created_at": "2026-11-04 00:48:39",
+  "row": "| **第一代共价BTKi** | 伊布替尼 (Ibrutinib) | 初治 (TN) CLL | Ib/II期 及 III期 | 85%–86% (CR: 4%–26%) | 未报告具体数值 | [ctx-6cec942e019d][ctx-8c7d802dba23] |",
+  "cites": [
+   "ctx-6cec942e019d",
+   "ctx-8c7d802dba23"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "初治 CLL 伊布替尼 Ib/II ORR 85% CR 26%、III 期 ORR 86% CR 4%，与表一致。"
+ },
+ {
+  "rid": "R076",
+  "query_id": "q-1793753319191-dn0uxr",
+  "question": "BTK 抑制剂治疗慢性淋巴细胞白血病的疗效",
+  "created_at": "2026-11-04 00:48:39",
+  "row": "| **第一代共价BTKi** | 伊布替尼 (Ibrutinib) | R/R CLL | Ib/II期 及 III期 | 42.6%–71% (随访延长可达90%) | 2年PFS率: 75% (II期) | [ctx-6cec942e019d][ctx-0bf1714526dc][ctx-8c7d802dba23][ctx-0e3b63b37fea] |",
+  "cites": [
+   "ctx-6cec942e019d",
+   "ctx-0bf1714526dc",
+   "ctx-8c7d802dba23",
+   "ctx-0e3b63b37fea"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "R/R CLL ORR 42.6%（III 期 RESONATE）至 71%（Ib/II），随访延长达 90% 出自同段，2 年 PFS 75% 出自 II 期研究，均有出处。"
+ },
+ {
+  "rid": "R077",
+  "query_id": "q-1793753319191-dn0uxr",
+  "question": "BTK 抑制剂治疗慢性淋巴细胞白血病的疗效",
+  "created_at": "2026-11-04 00:48:39",
+  "row": "| **第二代共价BTKi** | 阿可替尼 (Acalabrutinib) | R/R CLL/SLL | Ib/2期 | 94% (含PR-L) | 预计45个月PFS率: 62% | [ctx-682124aef8d2] |",
+  "cites": [
+   "ctx-682124aef8d2"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "阿可替尼 1b/2 期 R/R CLL/SLL ORR 94%（含 PR‑L）、45 个月 PFS 62%，与原文一致。"
+ },
+ {
+  "rid": "R078",
+  "query_id": "q-1793753319191-dn0uxr",
+  "question": "BTK 抑制剂治疗慢性淋巴细胞白血病的疗效",
+  "created_at": "2026-11-04 00:48:39",
+  "row": "| **第二代共价BTKi** | 泽布替尼 (Zanubrutinib) | TN 及 R/R CLL/SLL | I期 | 总体 96.2% (TN: 100%; R/R: 94.6%) | 预计12个月PFS率: 100% | [ctx-ed45fa93f7be] |",
+  "cites": [
+   "ctx-ed45fa93f7be"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "泽布替尼 I 期 ORR 96.2%（TN 100%、R/R 94.6%）、12 个月 PFS 100%，与原文一致。"
+ },
+ {
+  "rid": "R079",
+  "query_id": "q-1793753319191-dn0uxr",
+  "question": "BTK 抑制剂治疗慢性淋巴细胞白血病的疗效",
+  "created_at": "2026-11-04 00:48:39",
+  "row": "| **非共价BTKi** | 吡托布替尼 (Pirtobrutinib) | 既往接受过共价BTKi的CLL | I/II期 (疗效队列) | 73.3% (含PR-L为82.2%) | 中位PFS: 19.6个月 | [ctx-8a1e3536ef9c] |",
+  "cites": [
+   "ctx-8a1e3536ef9c"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "吡托布替尼既往 cBTKi 人群 ORR 73.3%、含 PR‑L 82.2%、中位 PFS 19.6 个月，与原文一致。"
+ },
+ {
+  "rid": "R080",
+  "query_id": "q-1793753319191-dn0uxr",
+  "question": "BTK 抑制剂治疗慢性淋巴细胞白血病的疗效",
+  "created_at": "2026-11-04 00:48:39",
+  "row": "| **BTK降解剂** | BGB-16673 | 重度经治 R/R CLL/SLL | I期 | 86.4% (含PR-L; 200mg组为93.8%) | 12个月PFS率: 79.2% | [ctx-3e1bc2da76b9][ctx-46a463a44a7f] |",
+  "cites": [
+   "ctx-3e1bc2da76b9",
+   "ctx-46a463a44a7f"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BGB‑16673 I 期 ORR 86.4%（PR‑L 或更好）、200 mg 组 93.8%、12 个月 PFS 79.2%，与原文一致。"
+ },
+ {
+  "rid": "R081",
+  "query_id": "q-1793774703624-pjr358",
+  "question": "bnct治疗中粒子在细胞、亚细胞或组织中的生物分布研究的最新权威综述",
+  "created_at": "2026-11-04 06:45:03",
+  "row": "| BPA | 经LAT1转运体主动进入细胞，可被苯丙氨酸等竞争氨基酸影响 [ctx-86e50601498a] | 可实现细胞内递送，但分布不均一，且依赖LAT1表达 [ctx-fa485cd1f129] |",
+  "cites": [
+   "ctx-86e50601498a",
+   "ctx-fa485cd1f129"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BPA 经 LAT-1 进入细胞、受苯丙氨酸等竞争氨基酸影响；细胞内递送、分布不均、依赖 LAT1，一致。"
+ },
+ {
+  "rid": "R082",
+  "query_id": "q-1793774703624-pjr358",
+  "question": "bnct治疗中粒子在细胞、亚细胞或组织中的生物分布研究的最新权威综述",
+  "created_at": "2026-11-04 06:45:03",
+  "row": "| BSH | 不能透过完整血脑屏障，只在屏障破坏区被动进入 [ctx-86e50601498a] | 以细胞外分布为主，细胞内摄取有限 [ctx-fa485cd1f129] |",
+  "cites": [
+   "ctx-86e50601498a",
+   "ctx-fa485cd1f129"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BSH 不能透过完整 BBB、在屏障破坏的肿瘤区被动进入；以细胞外为主、细胞内摄取有限，一致。"
+ },
+ {
+  "rid": "R083",
+  "query_id": "q-1793967839456-s07ey9",
+  "question": "BNCT 联合免疫治疗的研究进展与机制",
+  "created_at": "2026-11-06 12:23:59",
+  "row": "| BNCT + anti-PD-1（B-NIT） | 小鼠 B16F10，放疗与 ICI 双重耐药 | 照射野及屏蔽远隔灶均受抑；CD8 清除后增效完全消失 | [ctx-26c6498a49a3][ctx-de7b3e068722] |",
+  "cites": [
+   "ctx-26c6498a49a3",
+   "ctx-de7b3e068722"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "B16F10 放疗与免疫治疗双重耐药模型、照射灶与屏蔽远隔灶均受抑、CD8 清除后增效完全消失，摘要段逐句对应。"
+ },
+ {
+  "rid": "R084",
+  "query_id": "q-1793967839456-s07ey9",
+  "question": "BNCT 联合免疫治疗的研究进展与机制",
+  "created_at": "2026-11-06 12:23:59",
+  "row": "| 聚硼酸酯酯胶束 + anti-PD-L1 | 小鼠皮下瘤 | T 细胞浸润与活化增加，肿瘤生长延迟优于 BNCT 单药 | [ctx-e2993c83e934][ctx-05e3843a05cc][ctx-920d566d2ebb] |",
+  "cites": [
+   "ctx-e2993c83e934",
+   "ctx-05e3843a05cc",
+   "ctx-920d566d2ebb"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "T 细胞浸润活化增加与 TGD 优于 BNCT 单药有原文；只是模型列写「皮下瘤」，所引段落仅说小鼠在体、未指明接种部位。"
+ },
+ {
+  "rid": "R085",
+  "query_id": "q-1793967839456-s07ey9",
+  "question": "BNCT 联合免疫治疗的研究进展与机制",
+  "created_at": "2026-11-06 12:23:59",
+  "row": "| ¹⁰B/siPD-L1 纳米粒 | 乳腺癌模型 | 沉默基础及辐射诱导的 PD-L1，增强 ICD，抑制转移 | [ctx-e2993c83e934][ctx-a6c9cec3a9ae] |",
+  "cites": [
+   "ctx-e2993c83e934",
+   "ctx-a6c9cec3a9ae"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "¹⁰B/siPD-L1 沉默基础与辐射诱导 PD-L1、增强 ICD、乳腺癌模型抑制转移，两段互证。"
+ },
+ {
+  "rid": "R086",
+  "query_id": "q-1793967839456-s07ey9",
+  "question": "BNCT 联合免疫治疗的研究进展与机制",
+  "created_at": "2026-11-06 12:23:59",
+  "row": "| CD47 CRISPR + 核靶向 DOX-CB 脂质体 | 原位 GL261 胶质瘤 | 巨噬细胞吞噬增强、干性降低、生存期延长 | [ctx-a6c9cec3a9ae][ctx-280c176f0fd5] |",
+  "cites": [
+   "ctx-a6c9cec3a9ae",
+   "ctx-280c176f0fd5"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "CD47 CRISPR + 核靶向 DOX-CB 的吞噬增强、干性降低、生存延长有原文；「原位」二字所引段落未写明（只说 GL261 胶质瘤模型）。"
+ },
+ {
+  "rid": "R087",
+  "query_id": "q-1793967839456-s07ey9",
+  "question": "BNCT 联合免疫治疗的研究进展与机制",
+  "created_at": "2026-11-06 12:23:59",
+  "row": "| 巨噬细胞膜仿生 PLGA-¹⁰BN + anti-PD-1 | 原位 GL261 | 瘤内 ¹⁰B 53.15 µg/g，生存延长 50 天，CD8⁺ T 增 4.2 倍、Treg 降 68%，50% 完全消退 | [ctx-c33b1b56fcfb] |",
+  "cites": [
+   "ctx-c33b1b56fcfb"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "53.15 µg/g、生存延长 50 天、CD8⁺ 增 4.2 倍、Treg 降 68%、50% 完全消退、原位 GL261，全部逐字对应被引段落。"
+ },
+ {
+  "rid": "R088",
+  "query_id": "q-1793967839456-s07ey9",
+  "question": "BNCT 联合免疫治疗的研究进展与机制",
+  "created_at": "2026-11-06 12:23:59",
+  "row": "| R837（imiquimod）负载 BNCT 休克瘤细胞 | 小鼠 | 突破抗原提呈限速步骤，抑制远隔瘤与转移并产生记忆 | [ctx-14fd9817a788] |",
+  "cites": [
+   "ctx-14fd9817a788"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "抗原提呈为限速步骤、R837 负载、远隔瘤与转移抑制、记忆 T 细胞，摘要段逐句支持。"
+ },
+ {
+  "rid": "R089",
+  "query_id": "q-1793967839456-s07ey9",
+  "question": "BNCT 联合免疫治疗的研究进展与机制",
+  "created_at": "2026-11-06 12:23:59",
+  "row": "| BCG 佐剂 | 大鼠结肠癌 | 局部、区域与远隔效应，淋巴结转移显著减少 | [ctx-c29bfb7e0026][ctx-b2a79e6c0669][ctx-28bfe37127dd] |",
+  "cites": [
+   "ctx-c29bfb7e0026",
+   "ctx-b2a79e6c0669",
+   "ctx-28bfe37127dd"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "BDIX 大鼠结肠癌、局部/区域/远隔效应、BNCT+BCG 淋巴结转移显著减少，三段一致。"
+ },
+ {
+  "rid": "R090",
+  "query_id": "q-1793968526691-j95inw",
+  "question": "CRISPR-Cas9 体内递送系统的最新研究进展",
+  "created_at": "2026-11-06 12:35:26",
+  "row": "| AAV | DNA；AAV5/AAV9 | LCA10、HIV 早期试验[ctx-edd2c0057fc1]；高转导[ctx-c04edf8dde26] | 4.7 kb、免疫原性、DSB 处整合[ctx-e26ea1aa6390][ctx-9b30bc727bfc][ctx-1f60aa88105e] |",
+  "cites": [
+   "ctx-edd2c0057fc1",
+   "ctx-c04edf8dde26",
+   "ctx-e26ea1aa6390",
+   "ctx-9b30bc727bfc",
+   "ctx-1f60aa88105e"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "EDIT-101（AAV5，LCA10，I/II）与 EBT-101（AAV9，HIV-1，I）、4.7 kb 装载上限、衣壳免疫原性、AAV 整合进 CRISPR 诱导的 DSB，全部有对应段落。"
+ },
+ {
+  "rid": "R091",
+  "query_id": "q-1793968526691-j95inw",
+  "question": "CRISPR-Cas9 体内递送系统的最新研究进展",
+  "created_at": "2026-11-06 12:35:26",
+  "row": "| LNP | mRNA/RNP；肝、肌、局部 | HAE/血友病 B I/II[ctx-edd2c0057fc1]；DMD 小鼠重复给药[ctx-2f7c1bb9add3]；TTR 编辑 >97%[ctx-f17228236ba9] | 肝外靶向、长期安全性、装载/规模化证据不足[ctx-443346971fb9][ctx-b186577ab9c9] |",
+  "cites": [
+   "ctx-edd2c0057fc1",
+   "ctx-2f7c1bb9add3",
+   "ctx-f17228236ba9",
+   "ctx-443346971fb9",
+   "ctx-b186577ab9c9"
+  ],
+  "agent_verdict": "MISREAD",
+  "final_verdict": "MISREAD",
+  "abstract_only": false,
+  "cell": "TTR 编辑 >97%[ctx-f17228236ba9]",
+  "source_quote": "this system enabled significant editing of the TTR gene in the liver of mice or rats, and resulted in a dramatic reduction (>97% for mice, >90% for rats) in serum TTR protein levels",
+  "note": ">97% 原文是小鼠血清 TTR 蛋白水平的下降幅度（大鼠 >90%），不是编辑效率，原文未给编辑百分比；另外瓶颈格的「规模化」在本回答材料里只用于病毒载体，未针对 LNP。"
+ },
+ {
+  "rid": "R092",
+  "query_id": "q-1793968526691-j95inw",
+  "question": "CRISPR-Cas9 体内递送系统的最新研究进展",
+  "created_at": "2026-11-06 12:35:26",
+  "row": "| EV/外泌体 | RNP/质粒；肝、肿瘤 | 肝靶向 exosomeRNP 小鼠[ctx-1a06c2498940]；卵巢癌/胰腺癌模型[ctx-94886acf791d][ctx-96ea0008cdac] | 所给证据未见临床数据；装载、靶向、放大 |",
+  "cites": [
+   "ctx-1a06c2498940",
+   "ctx-94886acf791d",
+   "ctx-96ea0008cdac"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "肝靶向 exosomeRNP 小鼠、SKOV3 卵巢癌与 KrasG12D 胰腺癌模型（均为质粒/RNP）、材料中确无 EV 临床数据；瓶颈格的「放大」未见原文，属自加概括。"
+ },
+ {
+  "rid": "R093",
+  "query_id": "q-1793968526691-j95inw",
+  "question": "CRISPR-Cas9 体内递送系统的最新研究进展",
+  "created_at": "2026-11-06 12:35:26",
+  "row": "| 无机/聚合物 | RNP/质粒；二氧化硅、金、聚合物 | 小鼠肝脏 RNP 递送[ctx-f620273a2e68]；多类临床前载体[ctx-6009edc13807][ctx-7f3743b038fd] | 毒性、载量、靶向与批间一致性 |",
+  "cites": [
+   "ctx-f620273a2e68",
+   "ctx-6009edc13807",
+   "ctx-7f3743b038fd"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "脂质包覆介孔二氧化硅 RNP 经全身给药到小鼠肝脏、金纳米与聚合物/脂质载体的毒性与载量限制、靶向特异性均有原文；只有「批间一致性」在材料中找不到。"
+ },
+ {
+  "rid": "R094",
+  "query_id": "q-1794049792631-r7nyeg",
+  "question": "司美格鲁肽与替尔泊肽在减重与降糖疗效及安全性上的头对头比较",
+  "created_at": "2026-11-07 11:09:52",
+  "row": "| 肥胖无T2D：SURMOUNT-5，72周，n=751[ctx-f15a01826478] | −20.2% vs −13.7%；腰围−18.4 vs −13.0 cm；更高比例达≥10/15/20/25%[ctx-f15a01826478] | 无T2D，未以HbA1c为主要终点[ctx-f15a01826478] | 胃肠道事件最常见，多为轻中度[ctx-f15a01826478] |",
+  "cites": [
+   "ctx-f15a01826478",
+   "ctx-f15a01826478",
+   "ctx-f15a01826478",
+   "ctx-f15a01826478"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "SURMOUNT‑5 无糖尿病肥胖者 72 周 n=751，体重 −20.2% vs −13.7%、腰围 −18.4 vs −13.0 cm、胃肠事件轻中度，均在被引段落。"
+ },
+ {
+  "rid": "R095",
+  "query_id": "q-1794049792631-r7nyeg",
+  "question": "司美格鲁肽与替尔泊肽在减重与降糖疗效及安全性上的头对头比较",
+  "created_at": "2026-11-07 11:09:52",
+  "row": "| T2D：SURPASS-2，40周，替尔泊肽5/10/15 mg vs 司美格鲁肽1 mg[ctx-96edba8bb39d][ctx-facfb96ec645] | −7.6至−11.2 kg vs −5.7 kg[ctx-facfb96ec645] | HbA1c −2.01%至−2.30% vs −1.86%[ctx-facfb96ec645] | 胃肠道事件17%–22% vs 约18%；低血糖0.2%–1.7% vs 0.4%[ctx-facfb96ec645] |",
+  "cites": [
+   "ctx-96edba8bb39d",
+   "ctx-facfb96ec645",
+   "ctx-facfb96ec645",
+   "ctx-facfb96ec645",
+   "ctx-facfb96ec645"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "体重与 HbA1c 数值明确标为 SURPASS‑2；胃肠事件 17%–22% vs ~18% 与低血糖 0.2%–1.7% vs 0.4% 在原表中未标试验名，但其剂量范围写法与表中 SURPASS‑2 行一致，归属属推断。"
+ },
+ {
+  "rid": "R096",
+  "query_id": "q-1794049792631-r7nyeg",
+  "question": "司美格鲁肽与替尔泊肽在减重与降糖疗效及安全性上的头对头比较",
+  "created_at": "2026-11-07 11:09:52",
+  "row": "| 直接比较Meta分析：3项[ctx-96edba8bb39d][ctx-369c67ca3838] | MD −5.19 kg；≥10%减重RR 1.50[ctx-96edba8bb39d][ctx-369c67ca3838] | 未报告合并降糖值[ctx-96edba8bb39d][ctx-369c67ca3838] | 任何不良事件/胃肠道事件无显著差异；严重不良事件RR 1.83[ctx-96edba8bb39d][ctx-369c67ca3838] |",
+  "cites": [
+   "ctx-96edba8bb39d",
+   "ctx-369c67ca3838",
+   "ctx-96edba8bb39d",
+   "ctx-369c67ca3838",
+   "ctx-96edba8bb39d",
+   "ctx-369c67ca3838",
+   "ctx-96edba8bb39d",
+   "ctx-369c67ca3838"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "3 项研究 Meta：MD −5.19 kg、≥10% 减重 RR 1.50、不良事件与胃肠事件无显著差异、严重不良事件 RR 1.83，与被引段落一致。"
+ },
+ {
+  "rid": "R097",
+  "query_id": "q-1794049792631-r7nyeg",
+  "question": "司美格鲁肽与替尔泊肽在减重与降糖疗效及安全性上的头对头比较",
+  "created_at": "2026-11-07 11:09:52",
+  "row": "| 直接比较Meta分析：4项，T2D，n=28,827[ctx-2153aa862262][ctx-69632271380b] | −11.4% vs −7.3%；MD −4.84 kg[ctx-2153aa862262] | 未报告合并降糖值[ctx-2153aa862262] | 轻中度胃肠道事件常见且发生率高[ctx-2153aa862262][ctx-69632271380b] |",
+  "cites": [
+   "ctx-2153aa862262",
+   "ctx-69632271380b",
+   "ctx-2153aa862262",
+   "ctx-2153aa862262",
+   "ctx-2153aa862262",
+   "ctx-69632271380b"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "4 项研究 28,827 例 T2D，−11.4% vs −7.3%、MD −4.84 kg、轻中度胃肠事件常见，与被引摘要段一致。"
+ },
+ {
+  "rid": "R098",
+  "query_id": "q-1794230551914-p0g64w",
+  "question": "NiTi 和铜基形状记忆合金的疲劳寿命差别有多大？做需要上百万次循环的驱动元件该选哪个？",
+  "created_at": "2026-11-09 13:22:31",
+  "row": "| 直接对比（弯曲，≤10⁵ 次） | 寿命较短 | 结构疲劳寿命更优；0.5%/8 Hz 下 10⁵ 次未断 | 7 mm vs 12 mm 棒材，1–8 Hz，0.5–6% 应变 [ctx-3fd0cbc0d905][ctx-65c212f1ffae] |",
+  "cites": [
+   "ctx-3fd0cbc0d905",
+   "ctx-65c212f1ffae"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "7 mm NiTi vs 12 mm CuAlMn 棒材弯曲，1/5/8 Hz，0.5–6% 应变，目标 10⁵ 次；CuAlMn 0.5%/8 Hz 10⁵ 次未断"
+ },
+ {
+  "rid": "R099",
+  "query_id": "q-1794230551914-p0g64w",
+  "question": "NiTi 和铜基形状记忆合金的疲劳寿命差别有多大？做需要上百万次循环的驱动元件该选哪个？",
+  "created_at": "2026-11-09 13:22:31",
+  "row": "| 频率敏感性 | 弱 | 强，频率越高寿命越长 | 同上 [ctx-65c212f1ffae] |",
+  "cites": [
+   "ctx-65c212f1ffae"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "CuAlMn 强频率依赖、频率高寿命长；NiTi 依赖性较弱"
+ },
+ {
+  "rid": "R100",
+  "query_id": "q-1794230551914-p0g64w",
+  "question": "NiTi 和铜基形状记忆合金的疲劳寿命差别有多大？做需要上百万次循环的驱动元件该选哪个？",
+  "created_at": "2026-11-09 13:22:31",
+  "row": "| 功能疲劳 | 残余应变累积、记忆效应退化 | 刚度衰减（粗大晶界） | [ctx-3fd0cbc0d905][ctx-5baa501f6cab][ctx-7b910f2b7119] |",
+  "cites": [
+   "ctx-3fd0cbc0d905",
+   "ctx-5baa501f6cab",
+   "ctx-7b910f2b7119"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "NiTi 微管单程记忆效应退化、残余应变累积；CuAlMn 刚度衰减归因 long grain boundary（意译为粗大晶界）"
+ },
+ {
+  "rid": "R101",
+  "query_id": "q-1794230551914-p0g64w",
+  "question": "NiTi 和铜基形状记忆合金的疲劳寿命差别有多大？做需要上百万次循环的驱动元件该选哪个？",
+  "created_at": "2026-11-09 13:22:31",
+  "row": "| ≥10⁶ 次数据 | 有：低应力（≲200 MPa）达百万次；VHCF 至 10⁹ 次无明确疲劳极限 | 证据中无 | [ctx-babaf4adf279][ctx-011004d48969][ctx-46d325b7f213] |",
+  "cites": [
+   "ctx-babaf4adf279",
+   "ctx-011004d48969",
+   "ctx-46d325b7f213"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "≲200 MPa 百万次级寿命；VHCF 10⁵–10⁹ 次无明确疲劳极限；铜基无 ≥10⁶ 数据"
+ },
+ {
+  "rid": "R102",
+  "query_id": "q-1794230551914-p0g64w",
+  "question": "NiTi 和铜基形状记忆合金的疲劳寿命差别有多大？做需要上百万次循环的驱动元件该选哪个？",
+  "created_at": "2026-11-09 13:22:31",
+  "row": "| 驱动工况寿命 | 100 MPa 热驱动 >3×10⁵ 次；200 MPa 下 1.7×10⁴–1.55×10⁵ 次 | 证据中无驱动疲劳数据 | [ctx-011004d48969][ctx-0249ee907061] |",
+  "cites": [
+   "ctx-011004d48969",
+   "ctx-0249ee907061"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "0.6 mm 马氏体丝热驱动 100 MPa >300000 次；200 MPa TMC 17,500–155,000 次（上限需 OLR 2.5 过载训练）"
+ },
+ {
+  "rid": "R103",
+  "query_id": "q-1794230551914-p0g64w",
+  "question": "NiTi 和铜基形状记忆合金的疲劳寿命差别有多大？做需要上百万次循环的驱动元件该选哪个？",
+  "created_at": "2026-11-09 13:22:31",
+  "row": "| 提寿手段 | 过载训练、预应变、退火愈合、相区选择 | 证据中无 | [ctx-fc30d4efd99c][ctx-0249ee907061] |",
+  "cites": [
+   "ctx-fc30d4efd99c",
+   "ctx-0249ee907061"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "过载训练（0249 OLR）、预应变、周期退火愈合、M↔(M+A) 相区选择均见 fc30"
+ },
+ {
+  "rid": "R104",
+  "query_id": "q-1794071399513-5fqq2w",
+  "question": "What is the current evidence on whether garnet LLZO solid electrolytes actually suppress lithium dendrite growth, and what critical current densities have been reached?",
+  "created_at": "2026-11-07 17:09:59",
+  "row": "| Ta-LLZO, unmodified (baseline) | 0.4 mA cm⁻² | RT | — | [ctx-9f77e2c9a71b] |",
+  "cites": [
+   "ctx-9f77e2c9a71b"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "未加 LZO 的 LLZT-M CCD 仅 0.4 mA cm⁻²，图 5 题注写明所有测试在室温进行，一致。"
+ },
+ {
+  "rid": "R105",
+  "query_id": "q-1794071399513-5fqq2w",
+  "question": "What is the current evidence on whether garnet LLZO solid electrolytes actually suppress lithium dendrite growth, and what critical current densities have been reached?",
+  "created_at": "2026-11-07 17:09:59",
+  "row": "| LLZT + Li₆Zr₂O₇ (Li₂O/Li₂ZrO₃ at grain boundaries) | 1.4 mA cm⁻² (25 °C); 2.0 mA cm⁻² (60 °C) | 30 min half-cycles | >2000 h at 0.3 mA cm⁻² | [ctx-907caaa1bc1a][ctx-9f77e2c9a71b] |",
+  "cites": [
+   "ctx-907caaa1bc1a",
+   "ctx-9f77e2c9a71b"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "1.4（25 °C）/2.0（60 °C）mA cm⁻²、每次充放电 30 min、0.3 mA cm⁻² 下稳定超过 2000 h，一致；括注里原文是 Li2ZrO3 留在晶界、Li2O 提供气氛，属概括。"
+ },
+ {
+  "rid": "R106",
+  "query_id": "q-1794071399513-5fqq2w",
+  "question": "What is the current evidence on whether garnet LLZO solid electrolytes actually suppress lithium dendrite growth, and what critical current densities have been reached?",
+  "created_at": "2026-11-07 17:09:59",
+  "row": "| Ta-LLZO + 4 wt% MgO composite | 1.95 mA cm⁻² | RT | 1000 h at 0.5 mA cm⁻² | [ctx-f868839c4de7] |",
+  "cites": [
+   "ctx-f868839c4de7"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "4 wt% MgO、室温 CCD 1.95 mA cm⁻²、0.5 mA cm⁻² 下 1000 h，一致。"
+ },
+ {
+  "rid": "R107",
+  "query_id": "q-1794071399513-5fqq2w",
+  "question": "What is the current evidence on whether garnet LLZO solid electrolytes actually suppress lithium dendrite growth, and what critical current densities have been reached?",
+  "created_at": "2026-11-07 17:09:59",
+  "row": "| Glass-ceramic Ta-LLZO, ~4 wt% amorphous grain-boundary phase | 1.15 mA cm⁻² (low-amorphous control: 0.15 mA cm⁻²) | 60 °C, 11 MPa | Morphologically stable plating/stripping; in situ SEM | [ctx-fa95392a94a4][ctx-46fc39141ef3] |",
+  "cites": [
+   "ctx-fa95392a94a4",
+   "ctx-46fc39141ef3"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "约 4 wt% 非晶相、60 °C 与 11 MPa、high-am 1.15 vs low-am 0.15 mA cm⁻²（均为 0.5 h 烧结样品）、原位 SEM，一致。"
+ },
+ {
+  "rid": "R108",
+  "query_id": "q-1794071399513-5fqq2w",
+  "question": "What is the current evidence on whether garnet LLZO solid electrolytes actually suppress lithium dendrite growth, and what critical current densities have been reached?",
+  "created_at": "2026-11-07 17:09:59",
+  "row": "| Amorphous aLLZO thin film (~70 nm) | No Li penetration up to 3.2 mA cm⁻² | Symmetric cells | Microbattery cycled at 10C for >500 cycles | [ctx-0e0bfebf42ce][ctx-345371d1d6cd] |",
+  "cites": [
+   "ctx-0e0bfebf42ce",
+   "ctx-345371d1d6cd"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "对称电池最高 3.2 mA cm⁻² 无锂穿透、70 nm 电解质微电池 10C 超过 500 次循环，一致。"
+ },
+ {
+  "rid": "R109",
+  "query_id": "q-1794071399513-5fqq2w",
+  "question": "What is the current evidence on whether garnet LLZO solid electrolytes actually suppress lithium dendrite growth, and what critical current densities have been reached?",
+  "created_at": "2026-11-07 17:09:59",
+  "row": "| aLLZO coating on bulk crystalline LLZO | CCD raised to 1.3 mA cm⁻² | RT, no external pressure | Interface resistance lowered | [ctx-3bb9b3696681] |",
+  "cites": [
+   "ctx-3bb9b3696681"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "aLLZO 涂层于晶态 LLZO，室温无外压 CCD 升至 1.3 mA cm⁻²、界面电阻降低，一致。"
+ },
+ {
+  "rid": "R110",
+  "query_id": "q-1794071566753-b3xe2l",
+  "question": "How do 2-MeTHF and cyclopentyl methyl ether compare with THF and dichloromethane as greener solvents in organic synthesis, in performance and safety?",
+  "created_at": "2026-11-07 17:12:46",
+  "row": "| **2-MeTHF** | THF-like in Grignard, lithiation, LiAlH₄, Reformatsky, couplings [ctx-0df2dc4ad05c]; ~90% yield, THF-like selectivity in hydrosilylation [ctx-9f89486f3eac]; 99.1% yield/0.8% DL vs THF 93.5%/0.6% [ctx-17e6afa8bd93]; direct DCM replacement in biphasic, better amine resistance and phase separation [ctx-8c226ad3bd8a] | Low toxicity, high biodegradability [ctx-9f89486f3eac]; flammable and peroxide-forming, mitigated by inhibited grade [ctx-774abf5696c2]; acid-unstable, low flash point, poor water recovery [ctx-83112527278a] | Biorenewable (furfural, levulinic acid) [ctx-774abf5696c2]; preferred by Sanofi, usable per Pfizer, \"some issues\" per GSK [ctx-774abf5696c2] |",
+  "cites": [
+   "ctx-0df2dc4ad05c",
+   "ctx-9f89486f3eac",
+   "ctx-17e6afa8bd93",
+   "ctx-8c226ad3bd8a",
+   "ctx-9f89486f3eac",
+   "ctx-774abf5696c2",
+   "ctx-83112527278a",
+   "ctx-774abf5696c2",
+   "ctx-774abf5696c2"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "Grignard 相似、可用于低温锂化/LiAlH4/Reformatsky/偶联；硅氢化约 90%、选择性同 THF；DIC/OxymaPure 下 99.1%/0.8 vs THF 93.5%/0.6；双相反应替代 DCM；安全与来源各格均与原文对应。"
+ },
+ {
+  "rid": "R111",
+  "query_id": "q-1794071566753-b3xe2l",
+  "question": "How do 2-MeTHF and cyclopentyl methyl ether compare with THF and dichloromethane as greener solvents in organic synthesis, in performance and safety?",
+  "created_at": "2026-11-07 17:12:46",
+  "row": "| **CPME** | k_p(app) within THF/DCM range with higher final conversion in RAFT/NMP [ctx-6fa629d1200d]; 81% vs THF 34% in Fe-coupling [ctx-624efd778916]; poor with HBTU/HATU/COMU (1.0–28.5%) [ctx-17e6afa8bd93]; lower OPV PCE than 2-MeTHF [ctx-774abf5696c2] | Low acute/subchronic toxicity, negative mutagenicity, PDE 1.5 mg/day, ICH class 2 [ctx-624efd778916][ctx-29c5368057b2]; low peroxide formation, acid/base stable, bp 106 °C, narrow explosion range [ctx-d4b4bcce9fc7] | Currently petroleum-based; biorenewable routes exist [ctx-774abf5696c2] |",
+  "cites": [
+   "ctx-6fa629d1200d",
+   "ctx-624efd778916",
+   "ctx-17e6afa8bd93",
+   "ctx-774abf5696c2",
+   "ctx-624efd778916",
+   "ctx-29c5368057b2",
+   "ctx-d4b4bcce9fc7",
+   "ctx-774abf5696c2"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "kp app 在 THF/DCM 等范围内且最终转化率更高；Fe 偶联 81% vs THF 34%；HBTU/HATU/COMU 下 1.0/3.5/28.5%；OPV 性能低于 2-MeTHF；毒理与物性、石油基来源均一致。"
+ },
+ {
+  "rid": "R112",
+  "query_id": "q-1794071566753-b3xe2l",
+  "question": "How do 2-MeTHF and cyclopentyl methyl ether compare with THF and dichloromethane as greener solvents in organic synthesis, in performance and safety?",
+  "created_at": "2026-11-07 17:12:46",
+  "row": "| **THF** (comparator) | Reference solvent; comparable yields and selectivity to 2-MeTHF [ctx-9f89486f3eac][ctx-17e6afa8bd93]; only 34% in Fe-coupling vs 81% for CPME [ctx-624efd778916] | Low boiling point, peroxide formation, water miscibility causing inefficient recovery [ctx-83112527278a] | Petroleum-based conventional ether [ctx-83112527278a] |",
+  "cites": [
+   "ctx-9f89486f3eac",
+   "ctx-17e6afa8bd93",
+   "ctx-624efd778916",
+   "ctx-83112527278a",
+   "ctx-83112527278a"
+  ],
+  "agent_verdict": "UNSUPPORTED",
+  "final_verdict": "UNSUPPORTED",
+  "abstract_only": false,
+  "cell": "Petroleum-based conventional ether",
+  "source_quote": "Typical ethereal solvents such as Et₂O, THF, DME, and dioxane have been widely used in synthesis.",
+  "note": "被引段只说 THF 是常用醚类溶剂及其低沸点、易生过氧化物、与水互溶难回收，没有说 THF 是石油基；其余格与原文一致。"
+ },
+ {
+  "rid": "R113",
+  "query_id": "q-1794071566753-b3xe2l",
+  "question": "How do 2-MeTHF and cyclopentyl methyl ether compare with THF and dichloromethane as greener solvents in organic synthesis, in performance and safety?",
+  "created_at": "2026-11-07 17:12:46",
+  "row": "| **DCM** (comparator) | Replaced directly by 2-MeTHF in biphasic displacement and Boc deprotection with high reactivity [ctx-8c226ad3bd8a]; used in the classical dimethindene route with higher E-factor [ctx-1c4f4934d7a0][ctx-398d5f26f0ff] | Halogenated solvent; not recommended for plant synthesis [ctx-83112527278a]; 2-MeTHF is more resistant to nucleophilic amines [ctx-8c226ad3bd8a] | Halogenated, highly regulated [ctx-8c226ad3bd8a] |",
+  "cites": [
+   "ctx-8c226ad3bd8a",
+   "ctx-1c4f4934d7a0",
+   "ctx-398d5f26f0ff",
+   "ctx-83112527278a",
+   "ctx-8c226ad3bd8a",
+   "ctx-8c226ad3bd8a"
+  ],
+  "agent_verdict": "MIXED",
+  "final_verdict": "MIXED",
+  "abstract_only": false,
+  "cell": "used in the classical dimethindene route with higher E-factor",
+  "source_quote": "In 2010, the same authors developed another synthetic approach to dimethindene analogs (Scheme 1C) [14]. In this case, 7 was first converted into 5b by a four-step process involving condensation with glycolic acid (j) followed by reduction with Zn in acetic acid (k), acyl chloride formation catalyzed by dimethylformamide (DMF) in DCM (l), and reaction with dimethylamine in DCM (m).",
+  "note": "原文中用 DCM 的是 Beaton 等 2010 年合成二甲茚定类似物的路线（Scheme 1C），而 E-factor 24.1–54.9 属于与绿色路线对比的工业 VOC 经典流程，原文未说经典流程用 DCM，两者被拼成一条；其余格与原文一致。"
+ },
+ {
+  "rid": "R114",
+  "query_id": "q-1794072012336-hh0tvs",
+  "question": "芳基氯做 Suzuki 偶联转化率总是很低，该选什么膦配体？XPhos、SPhos 和 NHC 卡宾哪个更合适，有什么注意点？",
+  "created_at": "2026-11-07 17:20:12",
+  "row": "| NHC–Pd(II)–Im（1a） | 原始实验，均相催化，逐底物产率表 [ctx-0c9e8a0f3c3c] | 富电子、缺电子、邻位及双邻位取代芳基氯均有报道，产率 80–99%，多例 99% [ctx-0c9e8a0f3c3c] | 条件参数（温度/碱/溶剂）未在表中给出；部分底物单元格空白 [ctx-0c9e8a0f3c3c] |",
+  "cites": [
+   "ctx-0c9e8a0f3c3c",
+   "ctx-0c9e8a0f3c3c",
+   "ctx-0c9e8a0f3c3c"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "表 2 底物覆盖 4-OMe、4-NO₂、2-Me、2,6-Me₂，产率最低 80、多例 99，且表内无温度/碱/溶剂列、确有空白格，与行内描述一致。"
+ },
+ {
+  "rid": "R115",
+  "query_id": "q-1794072012336-hh0tvs",
+  "question": "芳基氯做 Suzuki 偶联转化率总是很低，该选什么膦配体？XPhos、SPhos 和 NHC 卡宾哪个更合适，有什么注意点？",
+  "created_at": "2026-11-07 17:20:12",
+  "row": "| 大位阻 NHC（双金刚烷基、双环己基、双菲基） | 引言对既有工作的叙述 [ctx-21c78ddd8403] | 未活化、富电子芳基氯及乙烯基氯，室温；可生成三邻位/四取代产物 [ctx-21c78ddd8403] | 未给出与本研究的定量对比，属二手概述 [ctx-21c78ddd8403] |",
+  "cites": [
+   "ctx-21c78ddd8403",
+   "ctx-21c78ddd8403",
+   "ctx-21c78ddd8403"
+  ],
+  "agent_verdict": "MIXED",
+  "final_verdict": "MIXED",
+  "abstract_only": false,
+  "cell": "未活化、富电子芳基氯及乙烯基氯，室温；可生成三邻位/四取代产物 [ctx-21c78ddd8403]",
+  "source_quote": "We now report the use of a novel bis-phenanthryl NHC ligand for the efficient coupling of aryl chlorides at room temperature with KF·18-c-6 in THF where all substrate types including electron rich aryl chlorides and vinyl chlorides are shown to be effective. Hindered products including tri-ortho and tetrasubstituted products are readily formed from di-ortho substituted substrates.",
+  "note": "富电子/乙烯基氯与三邻位、四取代产物出自本文自己的双菲基配体工作，被与 Herrmann 双金刚烷基、Glorius 双环己基（后者原文只写到二、三邻位）并成一行，并把该行证据定性为「引言对既有工作的叙述…属二手概述」，而双菲基恰是本研究本身。"
+ },
+ {
+  "rid": "R116",
+  "query_id": "q-1794072012336-hh0tvs",
+  "question": "芳基氯做 Suzuki 偶联转化率总是很低，该选什么膦配体？XPhos、SPhos 和 NHC 卡宾哪个更合适，有什么注意点？",
+  "created_at": "2026-11-07 17:20:12",
+  "row": "| Buchwald 联芳基氨基膦 / Fu 的 P(t-Bu)₃ | 引言对既有工作的叙述 [ctx-21c78ddd8403] | 未活化、富电子芳基氯，室温 [ctx-21c78ddd8403] | 证据未点名 XPhos、SPhos，不能据此单独判定二者优劣 [ctx-21c78ddd8403] |",
+  "cites": [
+   "ctx-21c78ddd8403",
+   "ctx-21c78ddd8403",
+   "ctx-21c78ddd8403"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "Buchwald 联芳基氨基膦与 Fu 的 P(t-Bu)₃ 在室温用于未活化、富电子芳基氯，确为引言中对他人既有工作的叙述；原文也确未点名 XPhos/SPhos。"
+ },
+ {
+  "rid": "R117",
+  "query_id": "q-1794072012336-hh0tvs",
+  "question": "芳基氯做 Suzuki 偶联转化率总是很低，该选什么膦配体？XPhos、SPhos 和 NHC 卡宾哪个更合适，有什么注意点？",
+  "created_at": "2026-11-07 17:20:12",
+  "row": "| 碗形膦 | 摘要级报道 [ctx-71ebd4ae0d7b] | 未活化芳基氯，高效；活性随\"碗深\"显著变化 [ctx-71ebd4ae0d7b] | 无产率、底物表与条件，仅为定性结论 [ctx-71ebd4ae0d7b] |",
+  "cites": [
+   "ctx-71ebd4ae0d7b",
+   "ctx-71ebd4ae0d7b",
+   "ctx-71ebd4ae0d7b"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "被引材料只有一句摘要级结论（未活化芳基氯高效、活性随碗深显著变化），行内「无产率、底物表与条件」的自评与材料相符。"
+ },
+ {
+  "rid": "R118",
+  "query_id": "q-1794072012336-hh0tvs",
+  "question": "芳基氯做 Suzuki 偶联转化率总是很低，该选什么膦配体？XPhos、SPhos 和 NHC 卡宾哪个更合适，有什么注意点？",
+  "created_at": "2026-11-07 17:20:12",
+  "row": "| XPhos | 提供的证据中无独立数据 | — | 仅可归入\"大位阻联芳基膦\"的一般类别，证据未点名 [ctx-21c78ddd8403] |",
+  "cites": [
+   "ctx-21c78ddd8403"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "材料中确无 XPhos 的独立数据，行内如实写明无数据、不作优劣判定。"
+ },
+ {
+  "rid": "R119",
+  "query_id": "q-1794072012336-hh0tvs",
+  "question": "芳基氯做 Suzuki 偶联转化率总是很低，该选什么膦配体？XPhos、SPhos 和 NHC 卡宾哪个更合适，有什么注意点？",
+  "created_at": "2026-11-07 17:20:12",
+  "row": "| SPhos | 提供的证据中无独立数据 | — | 同上，缺少直接比较 [ctx-21c78ddd8403] |",
+  "cites": [
+   "ctx-21c78ddd8403"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "材料中确无 SPhos 的独立数据与直接比较，行内如实标注。"
+ },
+ {
+  "rid": "R120",
+  "query_id": "q-1794065347316-8zzzs9",
+  "question": "What dosing strategies reduce cytokine release syndrome with bispecific T-cell engagers?",
+  "created_at": "2026-11-07 15:29:07",
+  "row": "| Conventional two-step step-up | Six of eight approved TCEs; 3-day (weekly) or 7-day (q3w) spacing | CRS low/minimal after first full dose | [ctx-8d2e63d75307][ctx-ccc64d7df3fb] |",
+  "cites": [
+   "ctx-8d2e63d75307",
+   "ctx-ccc64d7df3fb"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "8 个已批 TCE 中 6 个两步递增、每周方案间隔 3 天、q3w 间隔 7 天、首个全剂量后 CRS 低，均有出处。"
+ },
+ {
+  "rid": "R121",
+  "query_id": "q-1794065347316-8zzzs9",
+  "question": "What dosing strategies reduce cytokine release syndrome with bispecific T-cell engagers?",
+  "created_at": "2026-11-07 15:29:07",
+  "row": "| More steps at higher target doses | Teclistamab one-, two-, three-step; epcoritamab single-step <1.5 mg vs double-step 1.5–60 mg | Selection of two-step SC / three-step IV regimens | [ctx-706b8b81c3d1] |",
+  "cites": [
+   "ctx-706b8b81c3d1"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "teclistamab 一/二/三步、选定皮下两步与静脉三步，epcoritamab <1.5 单步与 1.5–60 mg 双步，与表一致。"
+ },
+ {
+  "rid": "R122",
+  "query_id": "q-1794065347316-8zzzs9",
+  "question": "What dosing strategies reduce cytokine release syndrome with bispecific T-cell engagers?",
+  "created_at": "2026-11-07 15:29:07",
+  "row": "| Splitting step doses | Elranatamab 44 mg → 12 mg + 32 mg | CRS reduced by 8% | [ctx-706b8b81c3d1] |",
+  "cites": [
+   "ctx-706b8b81c3d1"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "elranatamab 44 mg 单步拆为 12 mg + 32 mg，CRS 降低 8%，与表一致。"
+ },
+ {
+  "rid": "R123",
+  "query_id": "q-1794065347316-8zzzs9",
+  "question": "What dosing strategies reduce cytokine release syndrome with bispecific T-cell engagers?",
+  "created_at": "2026-11-07 15:29:07",
+  "row": "| Added step to raise maintenance dose | Talquetamab third 0.4 mg/kg step enabling 0.8 mg/kg q2w | Higher Cmax without increased CRS risk | [ctx-706b8b81c3d1] |",
+  "cites": [
+   "ctx-706b8b81c3d1"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "talquetamab 加第三步 0.4 mg/kg 后改 0.8 mg/kg 每 2 周，峰浓度更高而 CRS 风险未增加，与表一致。"
+ },
+ {
+  "rid": "R124",
+  "query_id": "q-1794065347316-8zzzs9",
+  "question": "What dosing strategies reduce cytokine release syndrome with bispecific T-cell engagers?",
+  "created_at": "2026-11-07 15:29:07",
+  "row": "| Triple-step dosing | Cevostamab (FcRH5×CD3), phase I update | CRS 74.3% → 63.3% | [ctx-305292f3cf88] |",
+  "cites": [
+   "ctx-305292f3cf88"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "cevostamab I 期 CRS 74.3%，三步给药降至 63.3%，与原文一致。"
+ },
+ {
+  "rid": "R125",
+  "query_id": "q-1794065347316-8zzzs9",
+  "question": "What dosing strategies reduce cytokine release syndrome with bispecific T-cell engagers?",
+  "created_at": "2026-11-07 15:29:07",
+  "row": "| Flexible CRS-guided timing | Cevostamab 0.3/3.3/160 mg, steps on days 2–4 per CRS emergence/resolution | Tolerability-driven schedule | [ctx-706b8b81c3d1] |",
+  "cites": [
+   "ctx-706b8b81c3d1"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "cevostamab 0.3/3.3/160 方案，第二步在第 2–4 天视 CRS 出现与缓解而定，与表一致（原文未写 mg，属合理补全）。"
+ },
+ {
+  "rid": "R126",
+  "query_id": "q-1794137057989-cw41c7",
+  "question": "@Smits 2021 关注了哪些安全性问题？其他研究怎么说？",
+  "created_at": "2026-11-08 11:24:17",
+  "row": "| SUSTAIN-6 [ctx-89dadd3b34fc] | RCT，3297 例 T2D 高 CV 风险，104 周 | SAE 更少；因 AE 停药更多；DRP 并发症 HR 1.76 |",
+  "cites": [
+   "ctx-89dadd3b34fc"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": true,
+  "cell": "",
+  "source_quote": "",
+  "note": "3297 例、104 周、视网膜病变并发症 HR 1.76 只在摘要中，被引段落支持 SAE 更少与因 AE 停药更多。"
+ },
+ {
+  "rid": "R127",
+  "query_id": "q-1794137057989-cw41c7",
+  "question": "@Smits 2021 关注了哪些安全性问题？其他研究怎么说？",
+  "created_at": "2026-11-08 11:24:17",
+  "row": "| SELECT [ctx-750d1175089e] | RCT，17,604 例超重/肥胖+CVD，无糖尿病 | 停药 16.6% vs 8.2%；胆囊病增加；其他严重事件未增加 |",
+  "cites": [
+   "ctx-750d1175089e"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": true,
+  "cell": "",
+  "source_quote": "",
+  "note": "17,604 例与停药 16.6% vs 8.2% 只在摘要中；胆囊疾病增加与其他严重事件未增加见被引段落。"
+ },
+ {
+  "rid": "R128",
+  "query_id": "q-1794137057989-cw41c7",
+  "question": "@Smits 2021 关注了哪些安全性问题？其他研究怎么说？",
+  "created_at": "2026-11-08 11:24:17",
+  "row": "| FLOW [ctx-7d1d2ea36253] | RCT，3533 例 T2D+CKD | SAE 少于安慰剂；因 GI AE 停药 4.5% vs 1.1% |",
+  "cites": [
+   "ctx-7d1d2ea36253"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": true,
+  "cell": "",
+  "source_quote": "",
+  "note": "3533 例、SAE 少于安慰剂、因 GI AE 停药 4.5% vs 1.1% 均只在摘要中。"
+ },
+ {
+  "rid": "R129",
+  "query_id": "q-1794137057989-cw41c7",
+  "question": "@Smits 2021 关注了哪些安全性问题？其他研究怎么说？",
+  "created_at": "2026-11-08 11:24:17",
+  "row": "| PIONEER PLUS [ctx-0d5c28c66d70] | RCT，口服 25/50 mg vs 14 mg | GI 事件随剂量增加；严重 AE、DRP、胰腺、胆囊事件组间相似 |",
+  "cites": [
+   "ctx-0d5c28c66d70"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "被引讨论段支持 GI 事件随剂量增加、严重 AE 及特别关注事件组间相似。"
+ },
+ {
+  "rid": "R130",
+  "query_id": "q-1794137057989-cw41c7",
+  "question": "@Smits 2021 关注了哪些安全性问题？其他研究怎么说？",
+  "created_at": "2026-11-08 11:24:17",
+  "row": "| STEP 9 [ctx-aed058859428] | RCT，肥胖+膝骨关节炎 | SAE 10.0% vs 8.1%；停药 6.7% vs 3.0% |",
+  "cites": [
+   "ctx-aed058859428"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "SAE 10.0% vs 8.1%、因 AE 停药 6.7% vs 3.0% 与原文一致。"
+ },
+ {
+  "rid": "R131",
+  "query_id": "q-1794137057989-cw41c7",
+  "question": "@Smits 2021 关注了哪些安全性问题？其他研究怎么说？",
+  "created_at": "2026-11-08 11:24:17",
+  "row": "| FAERS 分析 [ctx-a07107ed288e] | 5422 例 GI 报告，2018–2022 | 45 个信号，17 个为新信号；胰腺炎 ROR 20.27 |",
+  "cites": [
+   "ctx-a07107ed288e"
+  ],
+  "agent_verdict": "MISREAD",
+  "final_verdict": "MISREAD",
+  "abstract_only": true,
+  "cell": "5422 例 GI 报告，2018–2022",
+  "source_quote": "We identified 5,442 cases of semaglutide-associated gastrointestinal AEs",
+  "note": "病例数原文为 5,442，表中写成 5422（数字错位）；45 个信号、17 个新信号只在摘要中，ROR 20.27 见被引段落。"
+ },
+ {
+  "rid": "R132",
+  "query_id": "q-1794137057989-cw41c7",
+  "question": "@Smits 2021 关注了哪些安全性问题？其他研究怎么说？",
+  "created_at": "2026-11-08 11:24:17",
+  "row": "| WHO-VigiAccess [ctx-1077ff9dd1a0] | 81,770 份报告 | GI 占 28%；眼、精神类信号 |",
+  "cites": [
+   "ctx-1077ff9dd1a0"
+  ],
+  "agent_verdict": "MIXED",
+  "final_verdict": "MIXED",
+  "abstract_only": true,
+  "cell": "眼、精神类信号",
+  "source_quote": "Recent studies have suggested an association between GLP-1 receptor ago­ nists and ocular adverse events",
+  "note": "眼部与精神类信号在原文是引用其他研究（文献 24–27）的背景叙述，不是本次 VigiAccess 分析的结果，摘要列出的系统器官类别中也没有；81,770 份、GI 28% 只在摘要中。"
+ },
+ {
+  "rid": "R133",
+  "query_id": "q-1794137057989-cw41c7",
+  "question": "@Smits 2021 关注了哪些安全性问题？其他研究怎么说？",
+  "created_at": "2026-11-08 11:24:17",
+  "row": "| 荟萃分析 [ctx-16691ee981f2] | 19 项 RCT，38,160 例 | 总体肿瘤 OR 1.19，恶性 OR 1.12（无统计学意义） |",
+  "cites": [
+   "ctx-16691ee981f2"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": true,
+  "cell": "",
+  "source_quote": "",
+  "note": "19 项 RCT、38,160 例、总体 OR 1.19、恶性 OR 1.12（P=0.054，不显著）均只在摘要中，与表一致。"
+ },
+ {
+  "rid": "R134",
+  "query_id": "q-1794291645331-2kbsjf",
+  "question": "司美格鲁肽与利拉鲁肽相比，减重效果差多少？",
+  "created_at": "2026-11-10 06:20:45",
+  "row": "| STEP 8 头对头 RCT [ctx-e76d02d99578][ctx-29b4381eb500] | 超重/肥胖，无糖尿病 | 2.4 mg 周制剂 vs 3.0 mg 日制剂，68 周 | −15.8%（−15.3 kg） | −6.4%（−6.8 kg） | −9.4 个百分点（95% CI −12.0 至 −6.8）；约 8.5 kg |",
+  "cites": [
+   "ctx-e76d02d99578",
+   "ctx-29b4381eb500"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "STEP 8：−15.8% vs −6.4%，ETD −9.4%（−12 至 −6.8），15.3/6.8 kg，差约 8.5 kg 为计算值"
+ },
+ {
+  "rid": "R135",
+  "query_id": "q-1794291645331-2kbsjf",
+  "question": "司美格鲁肽与利拉鲁肽相比，减重效果差多少？",
+  "created_at": "2026-11-10 06:20:45",
+  "row": "| PIONEER 4 RCT [ctx-4cb6de41d671] | 2 型糖尿病 | 口服司美格鲁肽 vs 皮下利拉鲁肽，26 周 | −4.4 kg | −3.1 kg | −1.2 kg（−1.9 至 −0.6）；试验产品估计 −1.5 kg |",
+  "cites": [
+   "ctx-4cb6de41d671"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "PIONEER 4：26 周 −4.4 vs −3.1 kg，ETD −1.2（−1.9 至 −0.6），试验产品估计 −1.5 kg"
+ },
+ {
+  "rid": "R136",
+  "query_id": "q-1794291645331-2kbsjf",
+  "question": "司美格鲁肽与利拉鲁肽相比，减重效果差多少？",
+  "created_at": "2026-11-10 06:20:45",
+  "row": "| 贝叶斯 NMA 臂级结果 [ctx-482a0bdd113a] | 肥胖/超重，无 T2D | 2.4 mg vs 3.0 mg | −16.6% 至 −17.1% | −6.6% 至 −9.2% | 约 7–10 个百分点（间接） |",
+  "cites": [
+   "ctx-482a0bdd113a"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "NMA 臂级：司美 −16.6%~−17.1%，利拉 −6.6%~−9.2%；7–10 个百分点为跨试验臂级相减的计算值"
+ },
+ {
+  "rid": "R137",
+  "query_id": "q-1794291645331-2kbsjf",
+  "question": "司美格鲁肽与利拉鲁肽相比，减重效果差多少？",
+  "created_at": "2026-11-10 06:20:45",
+  "row": "| 真实世界队列，12 个月 [ctx-e39b6fee1e01] | 超重/肥胖，以体重管理为适应证 | 常规临床剂量 | ≈−12.9% | ≈−5.6% | ≥10% 减重 aOR 2.19（1.77–2.72） |",
+  "cites": [
+   "ctx-e39b6fee1e01"
+  ],
+  "agent_verdict": "MIXED",
+  "final_verdict": "MIXED",
+  "abstract_only": false,
+  "cell": "≈−12.9%",
+  "source_quote": "Weight loss (mean, %) in individuals with persistent drug coverage: At 12 months, all subjects (n = 1381): �5.5% At 12 months, liraglutide-WL: �5.6%",
+  "note": "−12.9%/−5.6% 只是'持续有药物覆盖'亚组的数值（覆盖 90–275 天亚组为 −5.2%/−3.4%，<90 天为 −3.7%/−0.8%），表中人群未写此限定、当作体重管理适应证全体；两药同属该亚组，组内比较仍成立；aOR 2.19 原文未说明是否限于体重管理适应证；'常规临床剂量'材料未给"
+ },
+ {
+  "rid": "R138",
+  "query_id": "q-1794291645331-2kbsjf",
+  "question": "司美格鲁肽与利拉鲁肽相比，减重效果差多少？",
+  "created_at": "2026-11-10 06:20:45",
+  "row": "| 单中心回顾性研究，36 周 [ctx-494657a165b3] | 超重/肥胖，无糖尿病 | 常规临床剂量 | −16.63 kg（校正） | −13.18 kg（校正） | 约 −3.5 kg（观察性） |",
+  "cites": [
+   "ctx-494657a165b3"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "单中心回顾性、无糖尿病、36 周；校正后 16.63 vs 13.18 kg，差约 3.45 kg"
+ },
+ {
+  "rid": "R139",
+  "query_id": "q-1794282323290-el2836",
+  "question": "检索增强生成（RAG）在减少大语言模型幻觉方面效果如何？有哪些评测证据？",
+  "created_at": "2026-11-10 03:45:23",
+  "row": "| 商用法律研究工具（Lexis+ AI、Westlaw 等）[ctx-03fa96ee9560] | GPT-4 通用聊天机器人 | 幻觉率 17%–33%，低于 GPT-4 但非“零幻觉” | 预注册实证评测，已部署产品 |",
+  "cites": [
+   "ctx-03fa96ee9560"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": true,
+  "cell": "",
+  "source_quote": "",
+  "note": "17%–33%、低于 GPT-4、预注册评测均来自该论文摘要，被引段落只讲厂商「近乎零幻觉」的宣称，数值不在段落正文里。"
+ },
+ {
+  "rid": "R140",
+  "query_id": "q-1794282323290-el2836",
+  "question": "检索增强生成（RAG）在减少大语言模型幻觉方面效果如何？有哪些评测证据？",
+  "created_at": "2026-11-10 03:45:23",
+  "row": "| 企业工作流结构化输出（StarCoderBase + RAG）[ctx-8081b441843a] | 仅微调、无检索器 | 幻觉步骤/表格由最高 21% 降至 <7.5% / <4.5%；3B RAG 模型可媲美 15.5B 无 RAG 模型 | 单一企业任务，预印本 |",
+  "cites": [
+   "ctx-8081b441843a"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "无检索器最高 21%、加检索后步骤 <7.5%、表格 <4.5%、3B+RAG 媲美 15.5B 无 RAG，逐项对上被引段落；只有「预印本」这一发表形态在材料中无出处。"
+ },
+ {
+  "rid": "R141",
+  "query_id": "q-1794282323290-el2836",
+  "question": "检索增强生成（RAG）在减少大语言模型幻觉方面效果如何？有哪些评测证据？",
+  "created_at": "2026-11-10 03:45:23",
+  "row": "| 公共卫生 MEGA-RAG [ctx-0ff5db0fa015][ctx-0c8a2b28d381] | PubMedBERT、PubMedGPT、通用 LLM、标准 RAG | 幻觉率相对四个基线下降逾 40%；准确率 0.791、F1 0.790 | 单研究，期刊论文 |",
+  "cites": [
+   "ctx-0ff5db0fa015",
+   "ctx-0c8a2b28d381"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "四个基线（PubMedBERT、PubMedGPT、单独 LLM、标准 RAG）、幻觉率降逾 40%、准确率 0.7913、F1 0.7904，与被引摘要段一致（四舍五入）。"
+ },
+ {
+  "rid": "R142",
+  "query_id": "q-1794282323290-el2836",
+  "question": "检索增强生成（RAG）在减少大语言模型幻觉方面效果如何？有哪些评测证据？",
+  "created_at": "2026-11-10 03:45:23",
+  "row": "| 肝病 LiVersa [ctx-baa46b9cc023] | ChatGPT-4、LLaMA2 | 准确性更高，但全面性与安全性评分更低 | 原型验证，10 题、15 位肝病专家 |",
+  "cites": [
+   "ctx-baa46b9cc023"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": true,
+  "cell": "",
+  "source_quote": "",
+  "note": "10 题、15 位肝病专家、准确性更高但全面性与安全性更低都只在摘要里（被引段落是 Background）；严格说「更低」原文仅相对 ChatGPT 4 而言，表里把 LLaMA2 也列为对照。"
+ },
+ {
+  "rid": "R143",
+  "query_id": "q-1794272899051-dvb2r0",
+  "question": "RSV 疫苗对老年人的保护效果如何？",
+  "created_at": "2026-11-10 01:08:19",
+  "row": "| AS01E 佐剂 RSVPreF3 OA（Arexvy） | 24,966 人，≥60 岁，3 期，随访 6.7 个月 | LRTD 82.6%；重症 LRTD 94.1%；ARI 71.7% | [ctx-68ce0c1af11b][ctx-365cc501ad1f] |",
+  "cites": [
+   "ctx-68ce0c1af11b",
+   "ctx-365cc501ad1f"
+  ],
+  "agent_verdict": "UNSUPPORTED",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "AS01E 佐剂 RSVPreF3 OA（Arexvy）",
+  "source_quote": "an AS01E-adjuvanted RSV prefusion F protein-based candidate vaccine (RSVPreF3 OA)",
+  "note": "只有商品名 Arexvy 在所引段落与摘要中都没有；24,966 人、≥60 岁、3 期、6.7 个月、82.6%/94.1%/71.7% 全部一致"
+ },
+ {
+  "rid": "R144",
+  "query_id": "q-1794272899051-dvb2r0",
+  "question": "RSV 疫苗对老年人的保护效果如何？",
+  "created_at": "2026-11-10 01:08:19",
+  "row": "| 二价 RSVpreF（Abrysvo） | 34,284 人，≥60 岁，3 期中期 | ≥2 症状 LRTD 66.7%；≥3 症状 85.7%；ARI 62.1% | [ctx-fd9819b69ddd] |",
+  "cites": [
+   "ctx-fd9819b69ddd"
+  ],
+  "agent_verdict": "UNSUPPORTED",
+  "final_verdict": "OK",
+  "abstract_only": true,
+  "cell": "二价 RSVpreF（Abrysvo）",
+  "source_quote": "an investigational bivalent RSV prefusion F protein-based (RSVpreF) vaccine",
+  "note": "商品名 Abrysvo 不在本行所引 ctx-fd9819b69ddd 及其摘要中，只见于下一行才引的 ctx-904c04ea7213（同一 RENOIR 试验）；66.7%/85.7% 在段落，34,284 人与 ARI 62.1% 只在摘要"
+ },
+ {
+  "rid": "R145",
+  "query_id": "q-1794272899051-dvb2r0",
+  "question": "RSV 疫苗对老年人的保护效果如何？",
+  "created_at": "2026-11-10 01:08:19",
+  "row": "| 二价 RSVpreF，两季随访 | 同上（RENOIR） | ≥3 症状 LRTD：第 1 季 88.9%，第 2 季 77.8% | [ctx-904c04ea7213] |",
+  "cites": [
+   "ctx-904c04ea7213"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "RENOIR 两季：≥3 症状 LRTI 第 1 季末 88.9%、第 2 季末 77.8%"
+ },
+ {
+  "rid": "R146",
+  "query_id": "q-1794272899051-dvb2r0",
+  "question": "RSV 疫苗对老年人的保护效果如何？",
+  "created_at": "2026-11-10 01:08:19",
+  "row": "| mRNA-1345（mRESVIA） | 35,541 人，≥60 岁，2–3 期，中位随访 112 天 | ≥2 症状 LRTD 83.7%；≥3 症状 82.4%；ARD 68.4% | [ctx-2ae7e5da3e4b] |",
+  "cites": [
+   "ctx-2ae7e5da3e4b"
+  ],
+  "agent_verdict": "UNSUPPORTED",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "mRNA-1345（mRESVIA）",
+  "source_quote": "An mRNA-based RSV vaccine, mRNA-1345, encoding the stabilized RSV prefusion F glycoprotein",
+  "note": "只有商品名 mRESVIA 在材料中没有；83.7%/82.4%/68.4% 在段落，35,541 人与中位随访 112 天只在摘要，均一致"
+ },
+ {
+  "rid": "R147",
+  "query_id": "q-1794360672441-f7p2l0",
+  "question": "bnct临床治疗进展",
+  "created_at": "2026-11-11 01:31:12",
+  "row": "| 头颈癌（上市后） | SCCHN ORR 72.3%，复发2年OS 60.7% | 多中心观察[ctx-6e80d121d682] |",
+  "cites": [
+   "ctx-6e80d121d682"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "上市后多中心观察研究，SCCHN ORR 72.3%、复发 SCCHN 2 年 OS 60.7%，与原文一致。"
+ },
+ {
+  "rid": "R148",
+  "query_id": "q-1794360672441-f7p2l0",
+  "question": "bnct临床治疗进展",
+  "created_at": "2026-11-11 01:31:12",
+  "row": "| 头颈癌（JHN002） | ORR 71%，2年OS 58%/100% | II期[ctx-a559a83667c3] |",
+  "cites": [
+   "ctx-a559a83667c3"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "JHN002 II 期 ORR 71%、2 年 OS 复发 58% / 局部晚期 100%，与原文一致。"
+ },
+ {
+  "rid": "R149",
+  "query_id": "q-1794360672441-f7p2l0",
+  "question": "bnct临床治疗进展",
+  "created_at": "2026-11-11 01:31:12",
+  "row": "| 复发GBM | 1年OS 79.2%，中位OS 18.9个月，PFS 0.9个月 | 加速器试验[ctx-5f61ccc61615] |",
+  "cites": [
+   "ctx-5f61ccc61615"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "回旋加速器中子源复发 GBM 试验 1 年 OS 79.2%、中位 OS 18.9 个月、中位 PFS 0.9 个月，与原文一致。"
+ },
+ {
+  "rid": "R150",
+  "query_id": "q-1794360672441-f7p2l0",
+  "question": "bnct临床治疗进展",
+  "created_at": "2026-11-11 01:31:12",
+  "row": "| 皮肤恶性肿瘤 | 3例均达肿瘤控制，无严重AE | I/II期[ctx-d4e17cbcc4bd] |",
+  "cites": [
+   "ctx-d4e17cbcc4bd"
+  ],
+  "agent_verdict": "OK",
+  "final_verdict": "OK",
+  "abstract_only": false,
+  "cell": "",
+  "source_quote": "",
+  "note": "I/II 期 3 例复发皮肤恶性肿瘤，肿瘤控制率 100%，无严重治疗相关不良反应，与原文一致。"
+ }
+]
