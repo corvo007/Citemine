@@ -4,8 +4,10 @@
  * its neighbouring sentences, which is all the model is given. Both teachers' labels are kept side by side so that
  * the training script can build the agreed-only, single-teacher and soft-label variants from one file.
  *
- * Usage: npx tsx scripts/discourse-export.ts <corpus.json> <teacherA.jsonl> <teacherB.jsonl> <gold-passages.json> <gold.jsonl> <out dir>
+ * Usage: npx tsx scripts/discourse-export.ts <corpus.json[,more]> <teacherA.jsonl[,more]> <teacherB.jsonl[,more]> <gold-passages.json> <gold.jsonl> <out dir>
+ * Several corpora and label files may be given, comma-separated; each training line names the corpus batch it came from.
  * Writes train.jsonl, dev.jsonl, test.jsonl and labels.json (the label order the model uses) into <out dir>.
+ * --keep-unlabelled also writes the sentences no teacher labelled (a and b null), for running the model on a corpus.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,7 +15,10 @@ import { z } from "zod";
 import { splitSentencesWithOffsets } from "@/Lib/Discourse/Sentences";
 import { DISCOURSE_FUNCTIONS, discourseFunctionSchema } from "./discourse-labels";
 
-const [corpusPath, pathA, pathB, goldPassagesPath, goldPath, outDir] = process.argv.slice(2);
+const keepUnlabelled = process.argv.includes("--keep-unlabelled");
+const [corpusPath, pathA, pathB, goldPassagesPath, goldPath, outDir] = process.argv
+  .slice(2)
+  .filter((a) => a !== "--keep-unlabelled");
 if (
   corpusPath == null ||
   pathA == null ||
@@ -23,7 +28,7 @@ if (
   outDir == null
 )
   throw new Error(
-    "usage: discourse-export.ts <corpus.json> <teacherA.jsonl> <teacherB.jsonl> <gold-passages.json> <gold.jsonl> <out dir>",
+    "usage: discourse-export.ts <corpus.json[,more]> <teacherA.jsonl[,more]> <teacherB.jsonl[,more]> <gold-passages.json> <gold.jsonl> <out dir>",
   );
 
 const passageSchema = z.object({
@@ -38,16 +43,20 @@ const passageSchema = z.object({
   sentences: z.array(z.object({ sid: z.string(), text: z.string() })),
 });
 type Passage = z.infer<typeof passageSchema>;
-const loadPassages = (path: string): Passage[] =>
-  z.object({ passages: z.array(passageSchema) }).parse(JSON.parse(readFileSync(path, "utf8"))).passages;
+const loadManifest = (path: string): { batch: string; passages: Passage[] } =>
+  z
+    .object({ batch: z.string().default(""), passages: z.array(passageSchema) })
+    .parse(JSON.parse(readFileSync(path, "utf8")));
 
 const labelSchema = z.object({ sid: z.string(), label: discourseFunctionSchema }).passthrough();
-function loadLabels(path: string): Map<string, z.infer<typeof labelSchema>["label"]> {
+function loadLabels(paths: string): Map<string, z.infer<typeof labelSchema>["label"]> {
   const out = new Map<string, z.infer<typeof labelSchema>["label"]>();
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    if (line.trim().length === 0) continue;
-    const row = labelSchema.parse(JSON.parse(line));
-    out.set(row.sid, row.label);
+  for (const path of paths.split(",")) {
+    for (const line of readFileSync(path, "utf8").split("\n")) {
+      if (line.trim().length === 0) continue;
+      const row = labelSchema.parse(JSON.parse(line));
+      out.set(row.sid, row.label);
+    }
   }
   return out;
 }
@@ -86,31 +95,34 @@ const train: string[] = [];
 let agreed = 0;
 let onlyOne = 0;
 let none = 0;
-for (const passage of loadPassages(corpusPath)) {
-  for (const context of contexts(passage)) {
-    const a = teacherA.get(context.id) ?? null;
-    const b = teacherB.get(context.id) ?? null;
-    if (a == null && b == null) {
-      none++;
-      continue;
+for (const manifest of corpusPath.split(",").map(loadManifest)) {
+  for (const passage of manifest.passages) {
+    for (const context of contexts(passage)) {
+      const a = teacherA.get(context.id) ?? null;
+      const b = teacherB.get(context.id) ?? null;
+      if (a == null && b == null) {
+        none++;
+        if (!keepUnlabelled) continue;
+      }
+      if (a != null && b != null && a === b) agreed++;
+      if (a == null || b == null) onlyOne++;
+      train.push(
+        JSON.stringify({
+          ...context,
+          paper: passage.paper ?? "",
+          origin: passage.origin ?? "",
+          source: passage.source,
+          batch: manifest.batch,
+          a,
+          b,
+        }),
+      );
     }
-    if (a != null && b != null && a === b) agreed++;
-    if (a == null || b == null) onlyOne++;
-    train.push(
-      JSON.stringify({
-        ...context,
-        paper: passage.paper ?? "",
-        origin: passage.origin ?? "",
-        source: passage.source,
-        a,
-        b,
-      }),
-    );
   }
 }
 writeFileSync(join(outDir, "train.jsonl"), `${train.join("\n")}\n`);
 console.log(
-  `train: ${train.length} sentences; both teachers agree on ${agreed}, one teacher only on ${onlyOne}; ${none} had no label and are left out`,
+  `train: ${train.length} sentences; both teachers agree on ${agreed}, one teacher only on ${onlyOne - none}; ${none} had no label and are ${keepUnlabelled ? "kept" : "left out"}`,
 );
 
 const goldSchema = z.object({
@@ -128,7 +140,7 @@ const gold = new Map(
     .map((g) => [g.sid, g] as const),
 );
 const evaluation = { dev: [] as string[], test: [] as string[] };
-for (const passage of loadPassages(goldPassagesPath)) {
+for (const passage of loadManifest(goldPassagesPath).passages) {
   for (const context of contexts(passage)) {
     const row = gold.get(context.id);
     if (row == null) throw new Error(`${context.id} has no gold label`);

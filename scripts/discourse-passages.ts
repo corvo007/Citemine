@@ -116,3 +116,78 @@ export function loadLibraryPassages(dataDir: string): Map<string, LibraryPassage
   }
   return byWork;
 }
+
+/**
+ * The gold set's strata and their default sizes (scripts/discourse-gold-sample.ts). Rare functions sit at the end of
+ * introductions and discussions, so those are oversampled; scripts/discourse-gold-weights.ts undoes that for
+ * estimates on the library as a whole. A section comes only from a passage's own heading; PDF passages without one
+ * (most of them) are sampled as pdf_unknown.
+ */
+export const STRATA = [
+  { name: "intro_last", size: 40 },
+  { name: "intro_other", size: 20 },
+  { name: "disc_tail", size: 40 },
+  { name: "limfut_headed", size: 15 },
+  { name: "disc_other", size: 10 },
+  { name: "methods", size: 10 },
+  { name: "results", size: 12 },
+  { name: "abstract", size: 10 },
+  { name: "pdf_unknown", size: 60 },
+  { name: "back", size: 10 },
+] as const;
+export type Stratum = (typeof STRATA)[number]["name"];
+/** A gold passage has at most this many sentences; longer ones are never drawn. */
+export const MAX_SENTENCES = 25;
+const LIMFUT_HEADING = /\b(limitations?|future|outlook|perspectives?)\b/i;
+
+/** Every library passage in the stratum the gold sampler would draw it from; a passage in none is left out. */
+export function assignStrata(byWork: Map<string, LibraryPassage[]>): Map<Stratum, LibraryPassage[]> {
+  const pools = new Map<Stratum, LibraryPassage[]>(STRATA.map((s) => [s.name, []]));
+  const add = (name: Stratum, passage: LibraryPassage): void => {
+    pools.get(name)?.push(passage);
+  };
+  for (const list of byWork.values()) {
+    const intro = list.filter((p) => p.kind === "intro");
+    const disc = list.filter((p) => p.kind === "disc");
+    const introLast = intro.at(-1);
+    const discTail = new Set(disc.slice(-2));
+    for (const passage of list) {
+      if (passage.headingPath.some((h) => LIMFUT_HEADING.test(h))) add("limfut_headed", passage);
+      else if (passage === introLast) add("intro_last", passage);
+      else if (passage.kind === "intro") add("intro_other", passage);
+      else if (discTail.has(passage)) add("disc_tail", passage);
+      else if (passage.kind === "disc") add("disc_other", passage);
+      else if (passage.kind === "methods") add("methods", passage);
+      else if (passage.kind === "results") add("results", passage);
+      else if (passage.kind === "abstract") add("abstract", passage);
+      else if (passage.kind === "back") add("back", passage);
+      else if (passage.source === "pdf_ocr") add("pdf_unknown", passage);
+    }
+  }
+  return pools;
+}
+
+export type Field = "social" | "chemistry" | "pharmacy" | "physics" | "ecology" | "medicine";
+const FIELD_PATTERNS: Array<[Field, RegExp]> = [
+  [
+    "social",
+    /psychol|sociol|social|societ|educat|econom|adolescen|cognition|behavio|policy|school|inequal|class mobility|gender|sexual/,
+  ],
+  [
+    "chemistry",
+    /mater|nano(?!medic)|chem|polymer|crystal|catal|energy letters|microscopy|analytica|interface|omega|rsc/,
+  ],
+  ["pharmacy", /pharm|drug|deliver|nanomedic|lipid nanopart|vesicle|formulation|biomaterial/],
+  ["physics", /phys(?!iol)|radiation|isotope|neutron|optic|engineering|comput|inform|digit|internet|data/],
+  ["ecology", /plant|evol|zoo|ecol|ambio|arthropod|poult|vet|microbiol|astrobio/],
+];
+/**
+ * A paper's field guessed from its journal name and title. Rough on purpose: it only steers which papers a
+ * corpus draws, so that no field is left thin; it is never a label.
+ */
+export function roughField(journal: string | null, title: string, category: string | null): Field {
+  if (category != null && SOCIAL_CATEGORIES.has(category)) return "social";
+  const text = `${journal ?? ""} | ${title}`.toLowerCase();
+  for (const [field, pattern] of FIELD_PATTERNS) if (pattern.test(text)) return field;
+  return "medicine";
+}
