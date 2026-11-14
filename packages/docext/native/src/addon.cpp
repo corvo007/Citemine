@@ -6,13 +6,13 @@
 #include "native_validation.h"
 
 // Bumped whenever an export changes shape; the TypeScript wrapper refuses other versions.
-static constexpr int kApiVersion = 4;
+static constexpr int kApiVersion = 5;
 
 static void release_all() {
     release_mupdf();
+    glyph::release_glyph_model();  // its session lives in the environment release_layout tears down
     release_layout();
     release_tatr();
-    glyph::release_glyph_model();
 }
 
 static Napi::Value Dispose(const Napi::CallbackInfo& info) {

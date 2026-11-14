@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(join(root, "package.json"));
 const source = join(root, "packages", "docext");
 const platformName = `@citemine/docext-${process.platform}-${process.arch}`;
-const requiredApi = 4;
+const requiredApi = 5;
 
 function resolveRuntime() {
   const local = [

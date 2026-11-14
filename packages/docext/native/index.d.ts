@@ -22,7 +22,7 @@ export function getApiVersion(): number;
 
 export function initLayout(modelPath: string, ortDllPath: string, useGpu?: boolean, cacheDir?: string): void;
 export function initTatr(paramPath: string, binPath: string, useVulkan: boolean): void;
-export function initGlyphModel(modelPath: string, classes: string[], threshold?: number, temperature?: number): void;
+export function initGlyphModel(modelPath: string, classes: string[], threshold: number, temperature: number): void;
 
 /** Run PPV3 layout detection on raw RGB pixels. */
 export function detectLayout(

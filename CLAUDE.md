@@ -104,7 +104,7 @@
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
 | DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准；11-06 W-15~W-17 表格生命周期/退役脑图/候选ID拦截已完成）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最新 11-06 BNCT 运行已复查 |
-| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-11-10-table-split-rows-source.md`（表格拆行来源；遗留：`repaired-model` 重叠过半就合并会把真实的两行并起来、仍有 12 行空行）、`docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（默认表格结构模型是 PubTables-v2 微调版，`TableStructure.ts` 对表头做 NMS 去重；基线模型只留本地、已 ignore）；字形修复与乱码模型见 `docs/reports/2026-11-10-glyph-classifier-comparison.md`（`glyph_cnn.onnx` 与 0/o 规则已接入原生管线）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
+| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-11-10-table-split-rows-source.md`（表格拆行来源；遗留：`repaired-model` 重叠过半就合并会把真实的两行并起来、仍有 12 行空行）、`docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（默认表格模型是 11-11 的 PubTables-v2 微调版；11-14 在 600 篇新论文上复核后保留：变好是变差的 2.2 倍，文字型表格没有系统性退步，真拆行大体持平、个别表被严重过切；两次重训的四个候选在 600 篇上重判也都不如它，「基线的行 + 微调版的表头」双模型过线但表格一步耗时翻倍，都不采用；被过切的个别长表是模型自己的行框所致，后处理无可修，见 §十–§十二；以后表格改动在仓库外 `work/layout-eval/fresh600/` 的 600 篇上判定）；字形修复与乱码模型见 `docs/reports/2026-11-10-glyph-classifier-comparison.md`（字形分类器已接入 docext 原生层，只对拉丁文字生效；CNN 之后的规则 11-14 在测试集上补评并收窄，见 §5.9；遗留：O / 0 拿不准时拒识、连字约半数拒识、docext 0.5.0（原生接口 v5）未发布，要推 `docext-v0.5.0` tag 并把根依赖升到 0.5.0，其他三个平台未编译过）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
 | 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-09 起回答不看判读、读重排前 30 段，判读整个列表只作标注，见 `docs/reports/2026-11-09-answer-without-judge-gate.md`）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户，判官材料截断致绝对分不采信，人工锚点 40 段待标）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、模拟用户 40 段人工锚点、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词、Planner 改写随机性（同题两次候选池只重合约 65%）、回答对比表串条件（u01）、GPT / agy 额度恢复后用全文材料重判、@ 被引论文的多部分问题判读仍随方面写法波动（同题 direct 10–19 段，见计划 11-08 条）、回答靠摘要补论文结果（11-09 抽查与追查：普通题 0–9%，集中在 @ 题，用户认为可接受；原因不是召回，是每篇两段被分数略高的引言 / 讨论占满、论文的 Abstract 节重排分低于列表末位；42 题上未见重排系统性偏向引言 / 讨论，不考虑微调；回答层面评测的材料含摘要，看不出选段好坏，见计划 11-09 两条）、两个独立子问题拼成一句时重排倒挂（只回答一部分的段落被压低，离线试按子问题轮流取有效；用户 11-10 决定只在 MCP / DR 工具说明里写「一次问一个问题」，快搜检索与重排不动，见 `docs/reports/2026-11-10-compound-question-rerank.md`） |
 
 ### 搁置
@@ -255,7 +255,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ## 架构演进教训（精简版）
 
-> 每条一句规则；84 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
+> 每条一句规则；85 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
 
 ### DB 规范（#10–#14）
 
@@ -311,7 +311,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 复刻前先画出参考实现的完整链路（#65）；错误码含义靠对照实验确认（#64）
 - 与已知成功的实现做单变量对比，找最小差异集；相关不是因果（#68）；用户看到的真实行为优先于推理（#66）
 
-### 验证与运行时（#70 #71 #73 #74 #77 #79 #80 #83 #84）
+### 验证与运行时（#70 #71 #73 #74 #77 #79 #80 #83 #84 #85）
 
 - **#70** 歧义信号上的规则只能交换误差：修前找反例，事先定通过线，连续两版不过线就停，回到起点换信号
 - **#71** 加速后端先看节点覆盖率与分区数，再看毫秒；换精度的后端与 CPU 逐框比对
@@ -322,6 +322,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - **#80** 撤掉一个输入前先 `git log -S` 查它服务的所有用途；评测（判官看到的材料）看不到的用途，评测证明不了它没用；有利有弊的输入先拆开，不在全给与全撤之间选
 - **#83** 远程批任务（Kaggle 等）：先查清并发、时长、输出保留与挂载规则；一开始就按并发上限分块并行；结果边写边进会保留的目录；每个重试循环在每条路径上都有出口；以"完成"收尾，下游才能挂载；平台行为先用命令核实
 - **#84** 为召回分层多抽稀有类的考卷量不出线上精确率：精确率在线上预测里按类抽样量；定阈值与验收用两批独立论文，定阈值时给验收线留余量；加权只能核对、不能选切点；当随机样本用的批次要有自己的种子并核对构成
+- **#85** 分桶之后先数每桶有多少个：几十个样本的桶上看到的退步，先在新抽的样本上复现，再当成根因去修或写成通过线；审计别人的结论时，自己的结论也过这一关
 
 ## 编辑纪律
 

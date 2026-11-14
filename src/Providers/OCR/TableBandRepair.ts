@@ -94,6 +94,23 @@ export function mergeWrappedBands(bands: BBox[], detectedRows: BBox[], lines: Na
 }
 
 /**
+ * The detector can box one header twice: once around its first row, once reaching into the first
+ * data row (seen after the PubTables-v2 fine-tune, lesson #82). A row inside any header box is read
+ * as header, so of two boxes overlapping by more than half of the shorter one, the shorter stays.
+ */
+export function keepTightestHeaders(headers: BBox[]): BBox[] {
+  const kept: BBox[] = [];
+  for (const header of [...headers].sort((a, b) => a.y2 - a.y1 - (b.y2 - b.y1))) {
+    const duplicate = kept.some((other) => {
+      const overlap = Math.max(0, Math.min(header.y2, other.y2) - Math.max(header.y1, other.y1));
+      return overlap > 0.5 * Math.min(header.y2 - header.y1, other.y2 - other.y1);
+    });
+    if (!duplicate) kept.push(header);
+  }
+  return kept;
+}
+
+/**
  * Bands below the detected grid (notes, or data rows the detector missed at the bottom)
  * should merge wrapped lines instead of emitting one row per line band.
  */
@@ -114,18 +131,18 @@ export function groupBelowGridBands(belowBands: BBox[], lines: NativeTextLine[],
     return cols.findIndex((column) => cx >= column.x1 && cx <= column.x2);
   };
 
-  const groups: { box: BBox; last: BBox }[] = [];
+  const groups: BBox[] = [];
   for (const band of sorted) {
     if (groups.length === 0) {
-      groups.push({ box: { ...band }, last: band });
+      groups.push({ ...band });
       continue;
     }
     const prev = groups.at(-1)!;
-    const prevLines = linesIn(prev.box);
+    const prevLines = linesIn(prev);
     const currLines = linesIn(band);
 
-    if (stacksNumbers(prev.box, band)) {
-      groups.push({ box: { ...band }, last: band });
+    if (stacksNumbers(prev, band)) {
+      groups.push({ ...band });
       continue;
     }
 
@@ -149,18 +166,14 @@ export function groupBelowGridBands(belowBands: BBox[], lines: NativeTextLine[],
     }
 
     if (shouldMerge) {
-      prev.box = {
-        x1: Math.min(prev.box.x1, band.x1),
-        y1: prev.box.y1,
-        x2: Math.max(prev.box.x2, band.x2),
-        y2: Math.max(prev.box.y2, band.y2),
-      };
-      prev.last = band;
+      prev.x1 = Math.min(prev.x1, band.x1);
+      prev.x2 = Math.max(prev.x2, band.x2);
+      prev.y2 = Math.max(prev.y2, band.y2);
     } else {
-      groups.push({ box: { ...band }, last: band });
+      groups.push({ ...band });
     }
   }
-  return groups.map((g) => g.box);
+  return groups;
 }
 
 /**
