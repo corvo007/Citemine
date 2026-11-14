@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""
+Train and compare student models for the discourse sentence classifier on Kaggle
+(docs/plans/2026-11-14-discourse-classifier-retrain.md §4.6, §4.7).
+
+Input: the directory written by scripts/discourse-export.ts (train.jsonl, dev.jsonl, test.jsonl, labels.json),
+mounted as a Kaggle dataset. Each arm is one (encoder, input format, loss, label source, training size) choice.
+An arm is trained in its own process on one GPU; two run side by side on the two T4s.
+
+The model sees the target sentence first and its context second:
+    [CLS] target [SEP] heading [SEP] previous sentence [SEP] next sentence [SEP]
+There are no position tokens. The heading is blanked for a share of the training examples so that the model
+also works where a paper gives none.
+
+Results are appended to <out>/results.jsonl as each arm ends, so a run that is cut off keeps what it finished.
+The test split is read only for the arm named in DISCOURSE_FINAL, which is also the only arm whose model is
+exported (ONNX, float and INT8, with a parity check).
+
+Environment:
+  DISCOURSE_ARMS   comma-separated arm names to run (default: all in ARMS)
+  DISCOURSE_FINAL  arm name to evaluate on the test split and export
+  DISCOURSE_SMOKE  "1" trains on 600 sentences for one epoch, to check the pipeline end to end
+"""
+import glob
+import json
+import math
+import os
+import random
+import subprocess
+import sys
+import time
+
+KEY_LABELS = ["GAP", "LIMITATION", "FUTURE", "OBJECTIVE"]
+SOCIAL = {"Psychology", "Sociology", "Education", "Economics", "Political Science", "econ.GN"}
+BIOMED = "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext"
+ARMS = {
+    # name: encoder, input ("context" | "single"), loss ("ce" | "focal"), labels ("agree" | "a" | "b" | "soft"), size (0 = all)
+    "biomed-context": dict(encoder=BIOMED, input="context", loss="ce", labels="agree", size=0),
+    "biomed-single": dict(encoder=BIOMED, input="single", loss="ce", labels="agree", size=0),
+    "scibert-context": dict(encoder="allenai/scibert_scivocab_uncased", input="context", loss="ce", labels="agree", size=0),
+    "minilm-context": dict(encoder="microsoft/MiniLM-L12-H384-uncased", input="context", loss="ce", labels="agree", size=0),
+    "deberta-xs-context": dict(encoder="microsoft/deberta-v3-xsmall", input="context", loss="ce", labels="agree", size=0),
+    "biomed-context-focal": dict(encoder=BIOMED, input="context", loss="focal", labels="agree", size=0),
+    "biomed-context-teacher-a": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0),
+    "biomed-context-teacher-b": dict(encoder=BIOMED, input="context", loss="ce", labels="b", size=0),
+    "biomed-context-soft": dict(encoder=BIOMED, input="context", loss="ce", labels="soft", size=0),
+    "biomed-context-5k": dict(encoder=BIOMED, input="context", loss="ce", labels="agree", size=5000),
+    "biomed-context-20k": dict(encoder=BIOMED, input="context", loss="ce", labels="agree", size=20000),
+}
+OUT = "/kaggle/working" if os.path.isdir("/kaggle") else "./discourse-train-out"
+SMOKE = os.environ.get("DISCOURSE_SMOKE") == "1"
+FINAL = os.environ.get("DISCOURSE_FINAL", "")
+MAX_TARGET, MAX_CONTEXT_PART, MAX_HEADING = 128, 64, 24
+EPOCHS, BATCH, HEADING_MASK, SEED = 3, 32, 0.4, 20261115
+ARM_TIMEOUT_S = 50 * 60
+
+
+def find_data() -> str:
+    hits = glob.glob("/kaggle/input/**/train.jsonl", recursive=True) + glob.glob("./discourse-export/train.jsonl")
+    if not hits:
+        raise FileNotFoundError("train.jsonl not found under /kaggle/input")
+    return os.path.dirname(hits[0])
+
+
+def read_jsonl(path: str) -> list:
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def targets_for(rows: list, source: str, labels: list) -> tuple:
+    """The training rows and one probability vector per row, for the given label source."""
+    index = {name: i for i, name in enumerate(labels)}
+    kept, vectors = [], []
+    for row in rows:
+        a, b = row.get("a"), row.get("b")
+        vector = [0.0] * len(labels)
+        if source == "agree":
+            if a is None or a != b:
+                continue
+            vector[index[a]] = 1.0
+        elif source in ("a", "b"):
+            label = a if source == "a" else b
+            if label is None:
+                continue
+            vector[index[label]] = 1.0
+        elif source == "soft":
+            given = [x for x in (a, b) if x is not None]
+            if not given:
+                continue
+            for label in given:
+                vector[index[label]] += 1.0 / len(given)
+        else:
+            raise ValueError(source)
+        kept.append(row)
+        vectors.append(vector)
+    return kept, vectors
+
+
+def run_arm(name: str) -> None:
+    import numpy as np
+    import torch
+    from sklearn.metrics import cohen_kappa_score, precision_recall_fscore_support
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
+
+    arm = ARMS[name]
+    random.seed(SEED)
+    torch.manual_seed(SEED)
+    data = find_data()
+    labels = json.load(open(os.path.join(data, "labels.json"), encoding="utf-8"))
+    train_rows, train_targets = targets_for(read_jsonl(os.path.join(data, "train.jsonl")), arm["labels"], labels)
+    order = list(range(len(train_rows)))
+    random.shuffle(order)
+    size = 600 if SMOKE else arm["size"]
+    if size:
+        order = order[:size]
+    train_rows = [train_rows[i] for i in order]
+    train_targets = [train_targets[i] for i in order]
+    dev_rows = read_jsonl(os.path.join(data, "dev.jsonl"))
+
+    tokenizer = AutoTokenizer.from_pretrained(arm["encoder"])
+    sep = tokenizer.sep_token
+
+    def clip(text: str, limit: int) -> str:
+        ids = tokenizer.encode(text or "", add_special_tokens=False)[:limit]
+        return tokenizer.decode(ids)
+
+    def encode(rows: list, heading_mask: float, with_heading: bool = True) -> dict:
+        first, second = [], []
+        for row in rows:
+            first.append(clip(row["text"], MAX_TARGET))
+            if arm["input"] == "single":
+                continue
+            heading = row["heading"] if with_heading and random.random() >= heading_mask else ""
+            parts = [clip(heading, MAX_HEADING), clip(row["prev"], MAX_CONTEXT_PART), clip(row["next"], MAX_CONTEXT_PART)]
+            second.append(f" {sep} ".join(parts))
+        if arm["input"] == "single":
+            return tokenizer(first, truncation=True, max_length=MAX_TARGET + 2)
+        return tokenizer(first, second, truncation="only_second", max_length=MAX_TARGET + MAX_HEADING + 2 * MAX_CONTEXT_PART + 8)
+
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = AutoModelForSequenceClassification.from_pretrained(
+        arm["encoder"], num_labels=len(labels), id2label=dict(enumerate(labels)), label2id={l: i for i, l in enumerate(labels)}
+    ).to(device)
+    # DeBERTa is known to produce NaN under fp16; it trains in full precision.
+    use_amp = device.type == "cuda" and "deberta" not in arm["encoder"]
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    lr = 5e-5 if any(k in arm["encoder"] for k in ("MiniLM", "xsmall")) else 3e-5
+    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    epochs = 1 if SMOKE else EPOCHS
+    steps = epochs * math.ceil(len(train_rows) / BATCH)
+    scheduler = get_linear_schedule_with_warmup(optimizer, int(0.06 * steps), steps)
+
+    def batches(encoded: dict, indices: list):
+        for start in range(0, len(indices), BATCH):
+            chunk = indices[start : start + BATCH]
+            padded = tokenizer.pad({k: [v[i] for i in chunk] for k, v in encoded.items()}, return_tensors="pt")
+            yield chunk, {k: v.to(device) for k, v in padded.items()}
+
+    def loss_of(logits, target):
+        log_probs = torch.log_softmax(logits.float(), dim=-1)
+        per_item = -(target * log_probs).sum(dim=-1)
+        if arm["loss"] == "focal":
+            p_true = (target * log_probs.exp()).sum(dim=-1)
+            per_item = per_item * (1 - p_true) ** 2
+        return per_item.mean()
+
+    started = time.time()
+    for epoch in range(epochs):
+        model.train()
+        # Re-encoded every epoch so that a different share of headings is blanked each time.
+        encoded = encode(train_rows, HEADING_MASK)
+        indices = list(range(len(train_rows)))
+        random.shuffle(indices)
+        running, seen = 0.0, 0
+        for chunk, batch in batches(encoded, indices):
+            target = torch.tensor([train_targets[i] for i in chunk], dtype=torch.float, device=device)
+            with torch.autocast("cuda", enabled=use_amp):
+                logits = model(**batch).logits
+            loss = loss_of(logits, target)
+            optimizer.zero_grad()
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            scaler.step(optimizer)
+            scaler.update()
+            scheduler.step()
+            running += loss.item() * len(chunk)
+            seen += len(chunk)
+        print(f"[{name}] epoch {epoch + 1}/{epochs} loss {running / max(1, seen):.4f} ({time.time() - started:.0f}s)", flush=True)
+
+    def predict(rows: list, with_heading: bool = True):
+        model.eval()
+        encoded = encode(rows, 0.0, with_heading)
+        probs = np.zeros((len(rows), len(labels)), dtype=np.float32)
+        with torch.no_grad():
+            for chunk, batch in batches(encoded, list(range(len(rows)))):
+                with torch.autocast("cuda", enabled=use_amp):
+                    logits = model(**batch).logits
+                probs[chunk] = torch.softmax(logits.float(), dim=-1).cpu().numpy()
+        return probs
+
+    def score(rows: list, probs) -> dict:
+        gold = [labels.index(r["label"]) for r in rows]
+        pred = probs.argmax(axis=1).tolist()
+        p, r, f, support = precision_recall_fscore_support(gold, pred, labels=list(range(len(labels))), zero_division=0)
+        per_label = {
+            labels[i]: dict(precision=round(float(p[i]), 4), recall=round(float(r[i]), 4), f1=round(float(f[i]), 4),
+                            gold=int(support[i]), predicted=int(sum(1 for x in pred if x == i)),
+                            hit=int(sum(1 for x, y in zip(pred, gold) if x == i and y == i)))
+            for i in range(len(labels))
+        }
+
+        def accuracy(pick) -> float:
+            idx = [i for i, row in enumerate(rows) if pick(row)]
+            return round(sum(pred[i] == gold[i] for i in idx) / max(1, len(idx)), 4)
+
+        return dict(
+            n=len(rows), accuracy=accuracy(lambda row: True), kappa=round(float(cohen_kappa_score(gold, pred)), 4),
+            macro_f1=round(float(f.mean()), 4), per_label=per_label,
+            accuracy_html=accuracy(lambda row: row["source"] == "html_api"),
+            accuracy_pdf=accuracy(lambda row: row["source"] == "pdf_ocr"),
+            accuracy_social=accuracy(lambda row: row.get("category") in SOCIAL),
+        )
+
+    dev_probs = predict(dev_rows)
+    result = dict(arm=name, **arm, train_sentences=len(train_rows), train_seconds=round(time.time() - started),
+                  smoke=SMOKE, dev=score(dev_rows, dev_probs))
+    if arm["input"] == "context":
+        # Acceptance test (b): the same model with every heading removed.
+        result["dev_no_heading"] = score(dev_rows, predict(dev_rows, with_heading=False))
+    np.save(os.path.join(OUT, f"dev-probs.{name}.npy"), dev_probs)
+
+    if name == FINAL:
+        test_rows = read_jsonl(os.path.join(data, "test.jsonl"))
+        test_probs = predict(test_rows)
+        result["test"] = score(test_rows, test_probs)
+        result["test_no_heading"] = score(test_rows, predict(test_rows, with_heading=False))
+        np.save(os.path.join(OUT, f"test-probs.{name}.npy"), test_probs)
+        result["export"] = export(model, tokenizer, name, dev_rows, encode, dev_probs, labels)
+
+    with open(os.path.join(OUT, "results.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(result) + "\n")
+    key = " ".join(f"{k} {result['dev']['per_label'][k]['precision']:.2f}/{result['dev']['per_label'][k]['recall']:.2f}" for k in KEY_LABELS)
+    print(f"[{name}] dev kappa {result['dev']['kappa']:.3f} macro-F1 {result['dev']['macro_f1']:.3f} | {key}", flush=True)
+
+
+def export(model, tokenizer, name: str, dev_rows: list, encode, dev_probs, labels: list) -> dict:
+    """ONNX float and INT8 next to the tokenizer; the INT8 model must give the float model's labels on dev."""
+    import numpy as np
+    import onnxruntime as ort
+    import torch
+    from onnxruntime.quantization import QuantType, quantize_dynamic
+
+    target = os.path.join(OUT, f"model-{name}")
+    os.makedirs(target, exist_ok=True)
+    tokenizer.save_pretrained(target)
+    json.dump(labels, open(os.path.join(target, "labels.json"), "w", encoding="utf-8"))
+    cpu = model.float().cpu().eval()
+    sample = tokenizer.pad(encode(dev_rows[:2], 0.0), return_tensors="pt")
+    names = [k for k in ("input_ids", "attention_mask", "token_type_ids") if k in sample]
+    float_path = os.path.join(target, "discourse.onnx")
+    torch.onnx.export(
+        cpu, tuple(sample[k] for k in names), float_path, input_names=names, output_names=["logits"],
+        dynamic_axes={**{k: {0: "batch", 1: "tokens"} for k in names}, "logits": {0: "batch"}}, opset_version=17, dynamo=False,
+    )
+    int8_path = os.path.join(target, "discourse.int8.onnx")
+    quantize_dynamic(float_path, int8_path, weight_type=QuantType.QInt8, per_channel=False)
+
+    def run(path: str):
+        session = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+        encoded = encode(dev_rows, 0.0)
+        out = []
+        for start in range(0, len(dev_rows), 32):
+            batch = tokenizer.pad({k: v[start : start + 32] for k, v in encoded.items()}, return_tensors="np")
+            out.append(session.run(["logits"], {k: batch[k].astype(np.int64) for k in names})[0])
+        return np.concatenate(out).argmax(axis=1)
+
+    torch_labels = dev_probs.argmax(axis=1)
+    float_labels, int8_labels = run(float_path), run(int8_path)
+    return dict(
+        float_mb=round(os.path.getsize(float_path) / 1e6, 1), int8_mb=round(os.path.getsize(int8_path) / 1e6, 1),
+        float_vs_torch_changed=round(float((float_labels != torch_labels).mean()), 4),
+        int8_vs_float_changed=round(float((int8_labels != float_labels).mean()), 4),
+    )
+
+
+def main() -> None:
+    os.makedirs(OUT, exist_ok=True)
+    if len(sys.argv) > 2 and sys.argv[1] == "--arm":
+        run_arm(sys.argv[2])
+        return
+    os.system("pip install -q onnx onnxruntime sentencepiece protobuf scikit-learn > /dev/null 2>&1")
+    import torch
+
+    wanted = [a for a in os.environ.get("DISCOURSE_ARMS", ",".join(ARMS)).split(",") if a]
+    unknown = [a for a in wanted if a not in ARMS]
+    if unknown:
+        raise ValueError(f"unknown arms: {unknown}")
+    gpus = max(1, torch.cuda.device_count())
+    print(f"{len(wanted)} arms on {gpus} GPU(s); smoke={SMOKE}; final={FINAL or '-'}", flush=True)
+    queue, running = list(wanted), []
+    while queue or running:
+        free = [g for g in range(gpus) if g not in [r[1] for r in running]]
+        while queue and free:
+            name, gpu = queue.pop(0), free.pop(0)
+            env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(gpu))
+            running.append((name, gpu, subprocess.Popen([sys.executable, __file__, "--arm", name], env=env), time.time()))
+        time.sleep(5)
+        for entry in list(running):
+            name, _, process, since = entry
+            code = process.poll()
+            if code is None and time.time() - since > ARM_TIMEOUT_S:
+                process.kill()
+                code = -9
+            if code is not None:
+                running.remove(entry)
+                print(f"arm {name} ended with code {code} after {time.time() - since:.0f}s", flush=True)
+    path = os.path.join(OUT, "results.jsonl")
+    done = [json.loads(line)["arm"] for line in open(path, encoding="utf-8")] if os.path.exists(path) else []
+    print(f"finished: {len(done)}/{len(wanted)} arms have results; missing: {[a for a in wanted if a not in done]}", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:  # the kernel must end as COMPLETE so that its output can be read; the failure is printed
+        import traceback
+
+        traceback.print_exc()
+        print(f"FAILED: {error}", flush=True)
+        if len(sys.argv) > 2 and sys.argv[1] == "--arm":
+            sys.exit(1)
