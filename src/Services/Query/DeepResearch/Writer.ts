@@ -22,7 +22,6 @@ import type {
 } from "@/Types/DeepResearch";
 import { canonicalizeMandatoryDisclosureSections, writerOutlineSchema } from "@/Types/DeepResearch";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
-import { DiscourseRepository } from "@/Services/Discourse/DiscourseRepository";
 import type { LlmProvider } from "@/Types/Settings";
 import {
   buildWriterSectionPrompt,
@@ -1251,12 +1250,6 @@ async function writeSectionWithAgentLoop(
   const figureBudgetLeft = Math.max(0, MAX_FIGURES_PER_REPORT - figuresUsed);
   const plannedFigure = currentSection.figure;
 
-  const drPaperIds = handoff.keyPaperIds ?? [];
-  const extractedGaps =
-    inferredRole === "discussion" && drPaperIds.length > 0
-      ? DiscourseRepository.getGapsForWorks(drPaperIds).slice(0, 15)
-      : [];
-
   // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
   // previousSectionText grows by one section each iteration — placing it before per-section
   // variables lets cross-section prefix caching reuse all prior sections' tokens.
@@ -1327,22 +1320,6 @@ async function writeSectionWithAgentLoop(
           `Weigh how the unresolved evidence gaps change confidence in the main conclusions, in one concise paragraph, without listing the unavailable sources, and keep each affected headline claim at its calibrated confidence.`,
           `Make new cross-cutting interpretations, integrate evidence limitations and confidence, explain practice or decision implications, and frame specific future questions. The final paragraph must answer the user's question directly. Do not add a forward transition or a separate Conclusion.`,
           `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section. Retain only the minimum numeric field required for a genuinely new inference.`,
-          ...(extractedGaps.length > 0
-            ? [
-                ``,
-                `## Literature-Identified Research Gaps & Limitations`,
-                `The local scientific discourse classifier extracted the following explicit research gaps and study limitations from the primary key literature:`,
-                ...extractedGaps.map(
-                  (g) =>
-                    `- [Paper ${g.work_id}] (${g.label_id === 7 ? "未解空白/Gap" : "科学局限/Limitation"}): "${g.sentence_text}"`,
-                ),
-                ``,
-                `Synthesis Directive: Synthesize these real-world contradictions, conditions, and boundaries into a dedicated Markdown matrix table:`,
-                `**表 N. 争议焦点与未决科研瓶颈矩阵 (Controversies & Unmet Scientific Gaps Matrix)** (or Table N in English).`,
-                `Columns: | 焦点议题 / 假说 (Topic/Hypothesis) | 主要学术共识与支持证据 (Consensus & Evidence) | 关键分歧 / 矛盾结果 (Contradiction / Discrepancy) | 未决科学盲区与未来方向 (Unmet Gap & Future Direction) |`,
-                `Adjudicate differences in methodology, cohorts, and animal models vs human translation.`,
-              ]
-            : []),
         ]
       : []),
     ``,

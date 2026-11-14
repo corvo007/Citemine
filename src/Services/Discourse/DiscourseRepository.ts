@@ -148,40 +148,4 @@ export class DiscourseRepository {
       })
       .filter((s) => s.charEnd > s.charStart);
   }
-
-  public static getGapsForWorks(workIds: string[]): Array<{
-    work_id: string;
-    view_id: string;
-    sentence_idx: number;
-    label_id: number;
-    confidence: number;
-    sentence_text: string;
-  }> {
-    if (workIds.length === 0) return [];
-    // labelId 7 = INTRO_GAP, labelId 4 = DISC_LIMITATION
-    return sqlite
-      .prepare(
-        `SELECT 
-          s.work_id,
-          s.view_id,
-          s.sentence_idx,
-          s.label_id,
-          s.confidence,
-          substr(rv.content, s.char_start + 1, s.char_end - s.char_start) AS sentence_text
-        FROM paper_discourse_spans s
-        JOIN retrieval_views rv ON rv.id = s.view_id
-        WHERE s.work_id IN (${workIds.map(() => "?").join(",")})
-          AND s.label_id IN (4, 7)
-          AND s.confidence >= 0.70
-        ORDER BY s.confidence DESC`,
-      )
-      .all(...workIds) as Array<{
-      work_id: string;
-      view_id: string;
-      sentence_idx: number;
-      label_id: number;
-      confidence: number;
-      sentence_text: string;
-    }>;
-  }
 }
