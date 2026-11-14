@@ -8,6 +8,7 @@ import { db } from "@/DB/Client";
 import { evidenceObjects, paperDiscourseSpans, retrievalViews, works } from "@/DB/Schema";
 import type { PassageText } from "@/Lib/Discourse/ModelInput";
 import { ctxId } from "@/Services/Query/Evidence";
+import { DISCOURSE_FUNCTIONS, type DiscourseManifest } from "@/Types/Discourse";
 
 export type DiscourseStatus = "pending" | "processing" | "ready" | "failed" | "skipped";
 
@@ -92,6 +93,41 @@ export function saveLabels(workId: string, labels: SentenceLabel[], maskByView: 
       if (mask !== 0) tx.update(retrievalViews).set({ discourseMask: mask }).where(eq(retrievalViews.id, viewId)).run();
     }
     tx.update(works).set({ discourseStatus: "ready" }).where(eq(works.id, workId)).run();
+  });
+}
+
+/**
+ * Recompute every labelled passage's mask from the stored labels and confidences under the given thresholds,
+ * for a manifest whose thresholds changed: no sentence is labelled again. Returns how many masks changed.
+ */
+export function recomputeDiscourseMasks(thresholds: DiscourseManifest["thresholds"]): number {
+  const passing = DISCOURSE_FUNCTIONS.flatMap((label, labelId) => {
+    const threshold = thresholds[label];
+    return threshold == null
+      ? []
+      : [sql`(${paperDiscourseSpans.labelId} = ${labelId} AND ${paperDiscourseSpans.confidence} >= ${threshold})`];
+  });
+  const passes = passing.length === 0 ? sql`0` : sql.join(passing, sql` OR `);
+  // Each label's bit is distinct, so the sum of the distinct bits is their OR.
+  const mask = sql`coalesce((SELECT sum(DISTINCT 1 << ${paperDiscourseSpans.labelId}) FROM ${paperDiscourseSpans}
+    WHERE ${paperDiscourseSpans.viewId} = ${retrievalViews.id} AND (${passes})), 0)`;
+  return db.transaction((tx) => {
+    const labelled = sql`${retrievalViews.id} IN (SELECT ${paperDiscourseSpans.viewId} FROM ${paperDiscourseSpans})`;
+    const before = tx
+      .select({ id: retrievalViews.id, mask: retrievalViews.discourseMask })
+      .from(retrievalViews)
+      .where(labelled)
+      .all();
+    tx.update(retrievalViews).set({ discourseMask: mask }).where(labelled).run();
+    const after = new Map(
+      tx
+        .select({ id: retrievalViews.id, mask: retrievalViews.discourseMask })
+        .from(retrievalViews)
+        .where(labelled)
+        .all()
+        .map((row) => [row.id, row.mask]),
+    );
+    return before.filter((row) => after.get(row.id) !== row.mask).length;
   });
 }
 
