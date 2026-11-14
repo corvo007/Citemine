@@ -130,8 +130,8 @@ POST /api/queries
                算共同引用路径（三者共用 15 s 截止）→ 候选排序（影响力分，随文献偏好）→ 前 topCandidates（默认 10）篇获取、
                入库 targetIngested（默认 5）篇，名额按排名给 Lib/Pipeline/RankedQuota；共引作品另走一路、另给名额、全部尝试获取
                → 补检索；没成为全文的候选以摘要作证据（回答读这些）；获取名单之后、重排相关度 ≥ 0.5
-               （OnlineRankScoring.ABSTRACT_TAIL_RELEVANCE）的候选也以摘要列出，列表总数不超过 topN；回答在
-               answerPassages 额度内用它们补位，contexts.read_by_answer 记回答收到的每一条（11-15）。
+               （OnlineRankScoring.ABSTRACT_TAIL_RELEVANCE）的候选也以摘要列出，列表总数不超过 topN；回答不读
+               （补位 11-15 评测未过线、已撤回），contexts.read_by_answer 记回答收到的每一条（11-15）。
                OnlineRankScoring、Online/CoCitation、Online/CitationCounts、Online/ReferenceSources）
 → cited       问题 @ 引用了论文时：被引论文在全部库里不加筛选召回，并入候选（规划与检索看到的 @label 是 "[cited paper N]"，
               规划器与判读另读题名与摘要清单；重排看到题名，回答看原问题；Lib/PaperMentions、Services/Library/PaperMentions）
