@@ -1,7 +1,7 @@
 # 句子功能标签怎么用：设计文档
 
 > 日期：2026-11-14
-> 状态：S0（撤除）、S1（运行时）、S3（阅读界面）、S5（实验）已完成；S2 模型与 2026-11-14.3 清单已装入并验收（§8.9–§8.11），线上库改表与回填待用户确认；S4 完成了接口与 MCP 部分，DR 部分待做。见 §8
+> 状态：S0（撤除）、S1（运行时）、S3（阅读界面）、S5（实验）已完成；S2 模型与 2026-11-14.3 清单已装入并验收（§8.9–§8.11），已合进 main，线上库已改表、回填中（§8.3）；S4 完成了接口与 MCP 部分，DR 部分待做。见 §8
 > 调研类型：以验证型为主（检验 Gemini 11-12 的用法），加方向型（还有什么更该做）
 > 前置：`docs/plans/2026-11-14-discourse-classifier-retrain.md`（模型怎么训）、`docs/reports/2026-11-14-discourse-integration-audit.md`（现有接入代码的问题）
 > 取代：`docs/plans/2026-11-12-discourse-classifier-integration.md` 的 §3、§5、§6、§7（用法部分）；其 §2、§4 的存储与后台打标思路保留，按本文 §4 修订
@@ -697,4 +697,11 @@ yarn db:push --force
 然后 `npx tsx scripts/discourse-requeue.ts --all`，重启守护进程开始回填（约 5 小时，4 核）。以后只换阈值、不换模型时，停守护进程后跑 `npx tsx scripts/discourse-remask.ts`，按已存的置信度重算掩码，不必重新回填。
 
 push 会执行：新建 `paper_discourse_spans` 与它的索引；删 `retrieval_views` 的 `dominant_role`、`macro_section` 两列及两个索引；删 `contexts` 的三列；另有一条 `idx_works_doi_nocase` 的删了重建（与本次无关，drizzle 每次都会做）。先停守护进程再做。
+
+**已执行（2026-11-14，用户定“合并并回填”）**：
+
+- 接入分支与训练分支在接入分支里合并，解决 CLAUDE.md 一行冲突后通过类型检查、lint、前端 277 个测试与 `discourse-check-model`，再让 main 快进；主仓库 `yarn install`（新增 `@huggingface/tokenizers`）、`yarn build`。
+- 停守护进程时没有运行中的查询。备份为 `data/backups/app-before-discourse-schema-2026-11-14.db`（`quick_check` 通过）。句子标签表确认为空后删掉，`drizzle-kit push --force` 执行的语句与上面一致；之后 `integrity_check` ok，外键检查无违规，再 push 只剩那条与本次无关的 doi 索引。
+- 2,976 篇重新排队，22:58 用 `serve --daemon` 重启，加载清单 2026-11-14.3 开始回填。
+- 守护进程空闲 10 分钟（`CITEMINE_IDLE_TIMEOUT`）会退出，后台打标不算忙。打开的页面每 2 分钟有心跳，能让它一直运行；退出后没标完的论文留在队列里，下次启动续标。
 
