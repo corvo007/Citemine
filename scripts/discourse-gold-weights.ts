@@ -11,7 +11,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
-import { splitSentencesWithOffsets } from "@/Services/Discourse/DiscourseSentenceSplitter";
+import { splitSentencesWithOffsets } from "@/Lib/Discourse/Sentences";
 import { MAX_SENTENCES, SOCIAL_CATEGORIES, assignStrata, loadLibraryPassages } from "./discourse-passages";
 
 const [dataDir, goldPassagesPath, outPath] = process.argv.slice(2);
