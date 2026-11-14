@@ -56,18 +56,42 @@ const runSchema = questionSchema.extend({
   queryId: z.string(),
   seconds: z.number(),
   error: z.string().nullable(),
+  /** `retrieval.answerPassages` as it stood during the replay: the measured set is frozen with the run. */
+  measuredPassages: z.number().int().positive().optional(),
   passages: z.array(passageSchema),
 });
 const runsSchema = z.array(runSchema);
 type Run = z.infer<typeof runSchema>;
 
-const labelSchema = z.object({ pairId: z.string(), grade: z.number().int().min(0).max(2) });
+const labelSchema = z.object({
+  pairId: z.string(),
+  grade: z.number().int().min(0).max(2),
+  /** The criterion the judge was given, hashed: a rewritten criterion retires its labels (Codex review, 11-15). */
+  criterionHash: z.string().optional(),
+});
 const labelsFileSchema = z.object({ model: z.string().optional(), labels: z.array(labelSchema.passthrough()) });
+
+function normalizeText(text: string): string {
+  return text.normalize("NFKC").replace(/\s+/gu, " ").trim().toLowerCase();
+}
 
 /** A passage's identity across runs: the question plus its text, so labels survive a re-replay. */
 function pairId(questionId: string, content: string): string {
-  const normalized = content.normalize("NFKC").replace(/\s+/gu, " ").trim().toLowerCase();
-  return `${questionId}-${createHash("sha1").update(normalized).digest("hex").slice(0, 20)}`;
+  return `${questionId}-${createHash("sha1").update(normalizeText(content)).digest("hex").slice(0, 20)}`;
+}
+
+/** What the judge was asked, hashed: labels are only reused while the question's criterion is unchanged. */
+function criterionHash(criterion: string): string {
+  return createHash("sha1").update(normalizeText(criterion)).digest("hex").slice(0, 12);
+}
+
+/** A positive integer from the environment, or the default; a malformed value is a hard error, not a silent skip. */
+function envInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw == null || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1) throw new Error(`${name} must be a positive integer, got ${raw}`);
+  return value;
 }
 
 function loadQuestions(only?: string): Question[] {
@@ -77,11 +101,56 @@ function loadQuestions(only?: string): Question[] {
   return all.filter((q) => wanted.has(q.id));
 }
 
-function loadLabels(): Map<string, number> {
+type LabelKey = string;
+/**
+ * Labels live under (passage, criterion), not passage alone: a revised criterion is judged afresh and
+ * its label sits beside the old one, which stays as the record of what the old wording scored.
+ */
+function labelKey(passagePairId: string, hash: string | undefined): LabelKey {
+  return `${passagePairId}|${hash ?? "legacy"}`;
+}
+
+function loadLabels(): Map<LabelKey, number> {
   if (!existsSync(LABELS_PATH)) return new Map();
   const file = labelsFileSchema.parse(JSON.parse(readFileSync(LABELS_PATH, "utf8")));
-  return new Map(file.labels.map((l) => [l.pairId, l.grade]));
+  return new Map(file.labels.map((l) => [labelKey(l.pairId, l.criterionHash), l.grade]));
 }
+
+/**
+ * The question set is authoritative: a saved run carries the criterion it was replayed with, so pool
+ * and score must look the question up by id, or a revised criterion would keep matching its own old
+ * labels (found while fixing the Codex review's label-binding finding).
+ */
+function currentQuestions(runs: Run[]): Map<string, Question> {
+  const set = new Map(loadQuestions().map((q) => [q.id, q]));
+  for (const run of runs) {
+    const q = set.get(run.id);
+    if (q == null) throw new Error(`run ${run.id} is not in the question set`);
+    if (normalizeText(q.criterion) !== normalizeText(run.criterion))
+      console.error(`${run.id}: criterion was revised since this replay; its labels are re-judged`);
+  }
+  return set;
+}
+
+/** The grade for this passage under this question's current criterion, or undefined when it needs judging. */
+function gradeFor(
+  labels: Map<LabelKey, number>,
+  question: { id: string; criterion: string },
+  passagePairId: string,
+): number | undefined {
+  return (
+    labels.get(labelKey(passagePairId, criterionHash(question.criterion))) ??
+    // Labels written before criteria were hashed: taken at face value, they predate any revision.
+    labels.get(labelKey(passagePairId, undefined))
+  );
+}
+
+/**
+ * Everything that makes this round incomplete: a question that failed to run, a batch the judge could
+ * not label. Printed at the end and turned into a non-zero exit, so a broken round is never read as a
+ * score (Codex review, 11-15).
+ */
+const incomplete: string[] = [];
 
 // ── replay ────────────────────────────────────────────────────
 
@@ -130,6 +199,7 @@ async function replayOne(question: Question): Promise<Run> {
     queryId,
     seconds: Math.round((Date.now() - startedAt) / 100) / 10,
     error,
+    measuredPassages: getSettings().retrieval.answerPassages,
     passages,
   };
   const judged = passages.filter((p) => p.verdict != null).length;
@@ -141,7 +211,8 @@ async function replayOne(question: Question): Promise<Run> {
 
 async function replay(outPath: string, only?: string): Promise<Run[]> {
   const questions = loadQuestions(only);
-  const concurrency = Number(process.env["REPLAY_CONCURRENCY"] ?? 3);
+  if (questions.length === 0) throw new Error("no questions selected");
+  const concurrency = envInt("REPLAY_CONCURRENCY", 3);
   console.log(`replaying ${questions.length} questions, ${concurrency} at a time`);
   const queue = [...questions];
   const runs: Run[] = [];
@@ -155,7 +226,30 @@ async function replay(outPath: string, only?: string): Promise<Run[]> {
   runs.sort((a, b) => a.id.localeCompare(b.id));
   writeFileSync(outPath, JSON.stringify(runsSchema.parse(runs), null, 1) + "\n");
   console.log(`saved ${outPath}`);
+  const failed = runs.filter((r) => r.error != null);
+  if (failed.length > 0) {
+    // A failed question has no passages, so it would silently leave the metric's denominator.
+    incomplete.push(`${failed.length} question(s) failed to run: ${failed.map((r) => r.id).join(", ")}`);
+  }
   return runs;
+}
+
+/**
+ * The measured set's size: the value frozen into the replay, so re-scoring an old run cannot silently
+ * change the denominator when the setting changes. Runs saved before this field fall back to the setting.
+ */
+function measuredCount(runs: Run[]): number {
+  const frozen = [...new Set(runs.map((r) => r.measuredPassages).filter((n): n is number => n != null))];
+  if (frozen.length > 1) throw new Error(`runs mix measured sizes: ${frozen.join(", ")}`);
+  // Scoring an archived run must not need the library: only fall back to the setting when the run
+  // predates this field.
+  const size = frozen[0];
+  if (size == null) {
+    const live = getSettings().retrieval.answerPassages;
+    console.error(`runs carry no measured size; using the current retrieval.answerPassages (${live})`);
+    return live;
+  }
+  return size;
 }
 
 // ── judge pool ────────────────────────────────────────────────
@@ -163,33 +257,44 @@ async function replay(outPath: string, only?: string): Promise<Run[]> {
 /** The passages the metric needs and no label covers yet, in the blinded judge's input shape. */
 function buildPool(runs: Run[], poolPath: string): number {
   const labels = loadLabels();
-  const settings = getSettings();
-  const measured = settings.retrieval.answerPassages;
+  const measured = measuredCount(runs);
+  const questions = currentQuestions(runs);
   const queries = runs
-    .map((run) => ({
-      queryId: run.id,
-      question: run.text,
-      criterion: run.criterion,
-      candidates: run.passages
+    .map((run0) => {
+      const run = { ...run0, ...questions.get(run0.id) };
+      // One label per distinct passage text: the same text can occupy two result slots (two papers
+      // sharing a boilerplate paragraph), and a repeated id inside a batch fails the judge's id check.
+      const seen = new Set<string>();
+      const candidates = run.passages
         .slice(0, measured)
-        .filter((p) => !labels.has(p.pairId))
-        .map((p) => ({ pairId: p.pairId, content: p.content })),
-    }))
+        .filter((p) => gradeFor(labels, run, p.pairId) === undefined)
+        .filter((p) => !seen.has(p.pairId) && seen.add(p.pairId) !== undefined)
+        .map((p) => ({ pairId: p.pairId, content: p.content }));
+      return { queryId: run.id, question: run.text, criterion: run.criterion, candidates };
+    })
     .filter((q) => q.candidates.length > 0);
   const count = queries.reduce((sum, q) => sum + q.candidates.length, 0);
   writeFileSync(poolPath, JSON.stringify({ queries }, null, 1) + "\n");
   console.log(
-    `pool: ${count} unlabeled passages in the first ${measured} of ${queries.length} questions → ${poolPath}`,
+    `pool: ${count} distinct unlabeled passages in the first ${measured} of ${queries.length} questions → ${poolPath}`,
   );
   return count;
 }
 
 /** Blind-label the pool with scripts/judge-passages.ts, sharded so a round takes minutes, not hours. */
 async function judgePool(poolPath: string, outDir: string): Promise<void> {
+  // passthrough on both levels: the shard files are written back out, so dropping a field here would
+  // hand the judge a pool without the passage text.
+  const poolQuerySchema = z.object({
+    queryId: z.string(),
+    candidates: z.array(z.object({ pairId: z.string() }).passthrough()),
+  });
   const pool = z
-    .object({ queries: z.array(z.object({ queryId: z.string() }).passthrough()) })
+    .object({ queries: z.array(poolQuerySchema.passthrough()) })
     .parse(JSON.parse(readFileSync(poolPath, "utf8")));
-  const shards = Math.max(1, Number(process.env["JUDGE_SHARDS"] ?? 3));
+  const asked = new Set(pool.queries.flatMap((q) => q.candidates.map((c) => c.pairId)));
+  const criteria = new Map(loadQuestions().map((q) => [q.id, criterionHash(q.criterion)]));
+  const shards = envInt("JUDGE_SHARDS", 3);
   const entry = process.env["JUDGE_MODEL_ENTRY"] ?? "model_815ff641";
   const outPaths: string[] = [];
   const jobs = Array.from({ length: shards }, (_unused, shard) => {
@@ -206,20 +311,35 @@ async function judgePool(poolPath: string, outDir: string): Promise<void> {
     });
   }).filter((job): job is Promise<{ stdout: string; stderr: string }> => job != null);
   const results = await Promise.allSettled(jobs);
-  for (const [i, result] of results.entries())
-    if (result.status === "rejected") console.error(`judge shard ${i} failed: ${String(result.reason)}`);
+  // A shard that exits 0 still reports its refused batches on stdout/stderr; without this they vanish.
+  for (const [i, result] of results.entries()) {
+    const text =
+      result.status === "rejected" ? String(result.reason) : `${result.value.stdout}\n${result.value.stderr}`;
+    for (const line of text.split("\n"))
+      if (/failed|error|refus/iu.test(line) && line.trim() !== "") console.error(`judge shard ${i}: ${line.trim()}`);
+    if (result.status === "rejected") incomplete.push(`judge shard ${i} did not finish`);
+  }
   // Merge whatever landed into the tracked labels file; a shard that failed mid-way still wrote its labels.
-  const merged = loadLabels();
-  const rows = new Map<string, z.infer<typeof labelSchema>>();
+  const rows = new Map<LabelKey, z.infer<typeof labelSchema>>();
   if (existsSync(LABELS_PATH))
     for (const row of labelsFileSchema.parse(JSON.parse(readFileSync(LABELS_PATH, "utf8"))).labels)
-      rows.set(row.pairId, row);
+      rows.set(labelKey(row.pairId, row.criterionHash), row);
+  const before = new Set(rows.keys());
   let added = 0;
   for (const path of outPaths) {
     if (!existsSync(path)) continue;
     for (const row of labelsFileSchema.parse(JSON.parse(readFileSync(path, "utf8"))).labels) {
-      if (merged.has(row.pairId)) continue;
-      rows.set(row.pairId, row);
+      const hash = criteria.get(row.pairId.split("-")[0] ?? "");
+      const key = labelKey(row.pairId, hash);
+      const existing = rows.get(key);
+      if (existing != null && before.has(key)) continue;
+      if (existing != null && existing.grade !== row.grade) {
+        // Two shards graded the same passage differently: keep the first and say so, never overwrite quietly.
+        incomplete.push(`two shards disagree on ${row.pairId} (${existing.grade} vs ${row.grade}); kept the first`);
+        continue;
+      }
+      if (existing != null) continue;
+      rows.set(key, { ...row, criterionHash: hash });
       added++;
     }
   }
@@ -227,6 +347,8 @@ async function judgePool(poolPath: string, outDir: string): Promise<void> {
     LABELS_PATH,
     JSON.stringify({ judge: process.env["JUDGE_MODEL_LABEL"] ?? entry, labels: [...rows.values()] }, null, 1) + "\n",
   );
+  const unlabeled = [...asked].filter((id) => !rows.has(labelKey(id, criteria.get(id.split("-")[0] ?? ""))));
+  if (unlabeled.length > 0) incomplete.push(`${unlabeled.length} of ${asked.size} asked passages came back unlabeled`);
   console.log(`labels: +${added} → ${rows.size} total in ${LABELS_PATH}`);
 }
 
@@ -261,7 +383,8 @@ function emptyScore(): SetScore {
 
 function score(runs: Run[]): void {
   const labels = loadLabels();
-  const measuredCount = getSettings().retrieval.answerPassages;
+  const measured30 = measuredCount(runs);
+  const questions = currentQuestions(runs);
   const totals: Record<string, SetScore> = { dev: emptyScore(), hard: emptyScore(), all: emptyScore() };
   const sums: Record<string, { grade2: number; labeled: number; bGrade2: number; bLabeled: number }> = {
     dev: { grade2: 0, labeled: 0, bGrade2: 0, bLabeled: 0 },
@@ -269,11 +392,12 @@ function score(runs: Run[]): void {
     all: { grade2: 0, labeled: 0, bGrade2: 0, bLabeled: 0 },
   };
   const rows: string[] = [];
-  for (const run of runs) {
-    const measured = run.passages.slice(0, measuredCount);
+  for (const run0 of runs) {
+    const run = { ...run0, ...questions.get(run0.id) };
+    const measured = run.passages.slice(0, measured30);
     const baseline = run.passages.slice(0, 10);
     const graded = (passages: typeof measured) =>
-      passages.map((p) => ({ p, grade: labels.get(p.pairId) })).filter((x) => x.grade != null);
+      passages.map((p) => ({ p, grade: gradeFor(labels, run, p.pairId) })).filter((x) => x.grade != null);
     const m = graded(measured);
     const b = graded(baseline);
     const directPapers = new Set(m.filter((x) => x.grade === 2).map((x) => x.p.workId ?? x.p.contextId)).size;
@@ -307,20 +431,29 @@ function score(runs: Run[]): void {
     t.baselineDirectRate = s.bLabeled > 0 ? s.bGrade2 / s.bLabeled : null;
   }
   console.log(rows.join("\n"));
-  console.log(`\nmeasured set = the first ${measuredCount} passages in rerank order (what the answer reads)`);
+  console.log(`\nmeasured set = the first ${measured30} passages in rerank order (what the answer reads)`);
   for (const [key, t] of Object.entries(totals)) {
     if (t.questions === 0) continue;
     const pct = (v: number | null) => (v != null ? `${(v * 100).toFixed(1)}%` : "—");
+    const s = sums[key];
+    // Unlabeled slots are left out of the rate, so the rate alone is not a bound: give the span that
+    // counting every unlabeled slot as non-direct, then as direct, would produce (Codex review, 11-15).
+    const low = s != null && t.measuredPassages > 0 ? s.grade2 / t.measuredPassages : null;
+    const high =
+      s != null && t.measuredPassages > 0 ? (s.grade2 + (t.measuredPassages - t.labeled)) / t.measuredPassages : null;
     console.log(
       [
         `${key.padEnd(4)} n=${t.questions}`,
-        `direct rate ${pct(t.directRate)} (top10 baseline ${pct(t.baselineDirectRate)})`,
+        `direct rate ${pct(t.directRate)} on labeled slots (whole measured set lies in ${pct(low)}–${pct(high)})`,
+        `top10 baseline ${pct(t.baselineDirectRate)}`,
         `direct papers ${(t.directPapers / t.questions).toFixed(2)}/question (top10 ${(t.baselineDirectPapers / t.questions).toFixed(2)})`,
-        `label coverage ${t.labeled}/${t.measuredPassages}`,
+        `label coverage ${t.labeled}/${t.measuredPassages} slots`,
         `judge-called direct and labeled ${t.verdictDirectLabeled}, of those grade 2 ${t.verdictDirectLabeled > 0 ? pct(t.verdictDirectGrade2 / t.verdictDirectLabeled) : "—"}`,
       ].join("\n     "),
     );
   }
+  const unlabeledSlots = (totals["all"]?.measuredPassages ?? 0) - (totals["all"]?.labeled ?? 0);
+  if (unlabeledSlots > 0) incomplete.push(`${unlabeledSlots} measured slots have no label under the current criteria`);
 }
 
 // ── entry ─────────────────────────────────────────────────────
@@ -347,6 +480,11 @@ if (mode === "replay") {
   if (buildPool(runs, poolPath) > 0) await judgePool(poolPath, workDir);
   score(runs);
 } else {
-  throw new Error("usage: retrieval-regression.ts all|replay|pool|score …  (see the file header)");
+  throw new Error("usage: retrieval-regression.ts all|replay|pool|judge|score …  (see the file header)");
+}
+if (incomplete.length > 0) {
+  // The round ran but does not stand as a score; the caller must see that, not just the numbers.
+  console.error(`\nROUND INCOMPLETE:\n${incomplete.map((line) => `  - ${line}`).join("\n")}`);
+  process.exit(1);
 }
 process.exit(0);

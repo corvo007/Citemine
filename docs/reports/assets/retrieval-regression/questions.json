@@ -1,6 +1,6 @@
 {
   "version": "rebuilt-2026-11-15",
-  "note": "42-question frozen regression set, rebuilt after work/es-experiment was deleted on 2026-11-14. Question texts are the ones actually run on 2026-11-07 (recovered from the queries table, run ids below). The criteria are REWRITTEN from the question text except q01 and q06, whose originals were recovered from a session transcript; scores are therefore not comparable with the 10-17 or 11-07 numbers. Question ids follow the 11-07 submission order and are anchored by q01, q05, q06, q09, q16, q17, q20, q24, h08, h11 and h12, which earlier documents name by topic.",
+  "note": "42-question frozen regression set, rebuilt after work/es-experiment was deleted on 2026-11-14. Question texts are the ones actually run on 2026-11-07 (recovered from the queries table, run ids below). The criteria are REWRITTEN from the question text except q01 and q06, whose originals were recovered from a session transcript; scores are therefore not comparable with the 10-17 or 11-07 numbers. Question ids follow the 11-07 submission order and are anchored by q01, q05, q06, q09, q16, q17, q20, q24, h08, h11 and h12, which earlier documents name by topic. 11-15 修订（Codex 审阅）：q05 的条件曾放宽到任何纳米颗粒，另 9 条（q09、q10、q11、q12、q13、h03、h10、h11、h12）把题面允许的任一分支写成了必须同时满足；已改回题面的宽度，这些题的旧标签因 criterionHash 变化自动失效并重新打标。",
   "questions": [
     {
       "id": "q01",
@@ -38,9 +38,10 @@
       "id": "q05",
       "set": "dev",
       "text": "Do macrophages sequester boron carbide nanoparticles and alter delivery to viable tumor cells?",
-      "criterion": "Evidence comparing nanoparticle or boron uptake by macrophages with uptake by viable tumor cells, or showing that macrophage sequestration changes what reaches tumor cells.",
+      "criterion": "Evidence comparing boron carbide nanoparticle or its boron uptake by macrophages with uptake by viable tumor cells, or showing that macrophage sequestration changes what reaches tumor cells.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050399648-vg33l7"
+      "runId20261107": "q-1794050399648-vg33l7",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "q06",
@@ -70,41 +71,46 @@
       "id": "q09",
       "set": "dev",
       "text": "How can SIMS measure intracellular and subcellular boron retention after drug washout?",
-      "criterion": "Evidence on SIMS measurement of intracellular or subcellular boron, including retention after washout and the method's resolution or quantification limits.",
+      "criterion": "Evidence on SIMS measurement of intracellular or subcellular boron, including retention after washout, or the method's resolution or quantification limits.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050413958-kcs304"
+      "runId20261107": "q-1794050413958-kcs304",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "q10",
       "set": "dev",
       "text": "Can neutron autoradiography distinguish heterogeneous boron distribution in tumor tissue?",
-      "criterion": "Evidence that neutron autoradiography resolves heterogeneous boron distribution in tissue, with its spatial resolution or quantitative limits.",
+      "criterion": "Evidence that neutron autoradiography resolves heterogeneous boron distribution in tissue, or what its spatial resolution or quantitative limits are.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050419338-ir88m6"
+      "runId20261107": "q-1794050419338-ir88m6",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "q11",
       "set": "dev",
       "text": "What preclinical evidence supports fractionated or sequential BNCT for oral tumors?",
-      "criterion": "Preclinical results for fractionated or sequential BNCT in oral tumor models, with tumor control or toxicity set against a single irradiation.",
+      "criterion": "Preclinical results for fractionated or sequential BNCT in oral tumor models: tumor control or toxicity, with or without a single-irradiation comparison.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050425313-9kicri"
+      "runId20261107": "q-1794050425313-9kicri",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "q12",
       "set": "dev",
       "text": "How does BNCT generate extracellular vesicles that activate dendritic cells or antitumor immunity?",
-      "criterion": "Evidence that BNCT-treated cells or tumors release extracellular vesicles, and that those vesicles activate dendritic cells or an antitumor immune response.",
+      "criterion": "Evidence that BNCT-treated cells or tumors release extracellular vesicles, or that such vesicles activate dendritic cells or an antitumor immune response.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050425407-uwfsvr"
+      "runId20261107": "q-1794050425407-uwfsvr",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "q13",
       "set": "dev",
       "text": "How does tissue architecture alter BNCT effectiveness in three-dimensional tumor models?",
-      "criterion": "Evidence comparing BNCT effect in three-dimensional models (spheroids, organoids, tissue) with monolayers or bulk tissue, attributed to architecture, penetration or geometry.",
+      "criterion": "Evidence that tissue architecture, penetration or geometry changes the BNCT effect in three-dimensional models (spheroids, organoids, tissue), whether or not monolayers are the comparison.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050431728-57fgwq"
+      "runId20261107": "q-1794050431728-57fgwq",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "q14",
@@ -230,9 +236,10 @@
       "id": "h03",
       "set": "hard",
       "text": "How can an independent Monte Carlo calculation validate a clinical BNCT treatment planning system, and what dose quantities or discrepancies should be compared?",
-      "criterion": "An independent Monte Carlo calculation compared with a clinical BNCT treatment planning system, naming the dose quantities compared and the discrepancies found.",
+      "criterion": "An independent Monte Carlo calculation compared with a clinical BNCT treatment planning system, naming the dose quantities compared or the discrepancies found.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050520547-inzn3v"
+      "runId20261107": "q-1794050520547-inzn3v",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "h04",
@@ -286,25 +293,28 @@
       "id": "h10",
       "set": "hard",
       "text": "微针递送 PAMAM-BSH 如何改变黑色素瘤中的局部硼递送，并影响与中子照射时间的配合？",
-      "criterion": "Evidence that microneedle delivery of PAMAM-BSH changes local boron delivery in melanoma, with the timing relative to neutron irradiation.",
+      "criterion": "Evidence that microneedle delivery of PAMAM-BSH changes local boron delivery in melanoma, or how that delivery is timed relative to neutron irradiation.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050565192-7uibha"
+      "runId20261107": "q-1794050565192-7uibha",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "h11",
       "set": "hard",
       "text": "BNCT 后的 HPRT 突变实验如何区分旁观者细胞效应与被直接照射细胞的损伤？",
-      "criterion": "HPRT mutation results after BNCT that separate bystander effects from damage in directly irradiated cells, including the controls that make the separation.",
+      "criterion": "HPRT mutation results after BNCT that separate bystander effects from damage in directly irradiated cells, or the controls that make the separation.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050567212-5px61i"
+      "runId20261107": "q-1794050567212-5px61i",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "h12",
       "set": "hard",
       "text": "利用细胞内葡萄糖的纳米颗粒通过什么过程把硼困在癌细胞内，如何验证葡萄糖参与了这一过程？",
-      "criterion": "Evidence on the process by which glucose-exploiting nanoparticles trap boron inside cancer cells, and the experiments verifying that glucose takes part.",
+      "criterion": "Evidence on the process by which glucose-exploiting nanoparticles trap boron inside cancer cells, or the experiments verifying that glucose takes part.",
       "criterionSource": "rebuilt",
-      "runId20261107": "q-1794050569320-cbac7a"
+      "runId20261107": "q-1794050569320-cbac7a",
+      "criterionRevised": "2026-11-15b"
     },
     {
       "id": "h13",
@@ -338,5 +348,6 @@
       "criterionSource": "rebuilt",
       "runId20261107": "q-1794050598711-unyazw"
     }
-  ]
+  ],
+  "criteriaVersion": "rebuilt-2026-11-15b"
 }
