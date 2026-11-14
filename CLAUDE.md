@@ -101,9 +101,9 @@
 | --- | --- | --- |
 | 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
 | 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
-| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准；11-06 W-15~W-17 表格生命周期/退役脑图/候选ID拦截已完成）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最新 11-06 BNCT 运行已复查 |
-| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-11-10-table-split-rows-source.md`（表格拆行来源；遗留：`repaired-model` 重叠过半就合并会把真实的两行并起来、仍有 12 行空行）、`docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（11-11 完成 PubTables-v2 结构微调与 `TableStructure.ts` 表头 NMS 去重，300 篇 PMC 全集 F1 中位数达 0.964，表头归属率提升至 98.0%，高分表格突破 61.4%，默认模型已切换为微调版，基线模型保留本地并忽略）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
-| 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状；11-09 起回答不看判读、读重排前 30 段，判读整个列表只作标注，见 `docs/reports/2026-11-09-answer-without-judge-gate.md`）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户，判官材料截断致绝对分不采信，人工锚点 40 段待标）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成：开发集 84%、困难集 56%，标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾。挂着：`n01–n16` 留出集人工抽检、模拟用户 40 段人工锚点、困难题证据不足时是否不补 partial、「转述 ≠ 独立重复」另立指标、Planner 第 3 概念组结局词、Planner 改写随机性（同题两次候选池只重合约 65%）、回答对比表串条件（u01）、GPT / agy 额度恢复后用全文材料重判、@ 被引论文的多部分问题判读仍随方面写法波动（同题 direct 10–19 段，见计划 11-08 条）、回答靠摘要补论文结果（11-09 抽查与追查：普通题 0–9%，集中在 @ 题，用户认为可接受；原因不是召回，是每篇两段被分数略高的引言 / 讨论占满、论文的 Abstract 节重排分低于列表末位；42 题上未见重排系统性偏向引言 / 讨论，不考虑微调；回答层面评测的材料含摘要，看不出选段好坏，见计划 11-09 两条）、两个独立子问题拼成一句时重排倒挂（只回答一部分的段落被压低，离线试按子问题轮流取有效；用户 11-10 决定只在 MCP / DR 工具说明里写「一次问一个问题」，快搜检索与重排不动，见 `docs/reports/2026-11-10-compound-question-rerank.md`） |
+| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1 | 每次完整 DR 运行后对照优秀人类综述复查；最近一轮 11-06 BNCT 已复查 |
+| 全文提取质量 | `docs/reports/2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`docs/reports/2026-10-24-tables-captions-notes-audit.md`、`docs/reports/2026-10-22-local-extraction-jats-eval.md`、`docs/reports/2026-11-10-table-split-rows-source.md`（表格拆行；遗留两项见文末）、`docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（300 篇 PMC 表格基准）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；改表格结构后跑 300 篇基准；分类器判错的新出版社样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
+| 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、现状、「挂着的事」）、`docs/reports/2026-11-07-second-stage-replay.md`（42 题重放，`scripts/judge-passages.ts` 盲评）、`docs/reports/2026-11-07-simulated-users.md`（15 题模拟用户）。目标「返回集直接相关率 ≥ 80% 且直接论文数不降」未达成（困难集差得最多），标签未经人工核对 | 每次改检索 / 重排 / 判读后跑 42 题重放；每季度扩非 BNCT、非临床题进冻结集并人工抽检；达标后回「进行中」收尾 |
 
 ### 搁置
 
@@ -128,7 +128,7 @@
 ```
 PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
     → PP-DocLayoutV3（ORT：DML / CoreML ML Program / CPU，25 类版面）
-    → TATR（NCNN：Vulkan / Metal / CPU，表格结构）+ MuPDF 文字匹配 → Markdown 表格
+    → TATR（NCNN：Vulkan / Metal / CPU，表格结构；11-11 起默认 PubTables-v2 微调版，表头框按重叠去重）+ MuPDF 文字匹配 → Markdown 表格
     → PostProcessor → ParaSplit → TextAssembler → ContentRegion[]
 ```
 
@@ -149,7 +149,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/EvidenceClassifier.ts` 判定，11-10 起取代正则；只保留过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 30 段（`retrieval.answerPassages`）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
 ```
 
-论文摘要的去向（11-07 起）：判读给列表每一段附所在论文的摘要（`Study background`，段落本身是摘要时不附；摘句出自摘要就去掉摘要重判，标签沿用第一次）；回答给每篇论文第一段附摘要，后面的段指回第一段；段落重排不看摘要，在线候选排序看题名 + 摘要。附摘要对回答质量的作用未单独评测（`docs/plans/2026-11-07-second-stage-evidence-selection.md` 11-08 对照与回滚条）；11-09 抽查：回答里带数字的引用约一成数字只在摘要里、被引段落里没有，溯源断链；改为来源抽屉在引用段落前显示可折叠的论文摘要（`docs/reports/2026-11-09-answer-abstract-provenance-spotcheck.md`）。
+论文摘要的去向（11-07 起）：判读给列表每一段附所在论文的摘要（`Study background`，段落本身是摘要时不附；摘句出自摘要就去掉摘要重判，标签沿用第一次）；回答给每篇论文第一段附摘要，后面的段指回第一段；段落重排不看摘要，在线候选排序看题名 + 摘要；来源抽屉在引用段落前显示可折叠的论文摘要，补上只出自摘要的数字的溯源（`docs/reports/2026-11-09-answer-abstract-provenance-spotcheck.md`）。附摘要对回答质量的作用未单独评测，撤掉前先读 `docs/plans/2026-11-07-second-stage-evidence-selection.md` 11-08 对照与回滚条（教训 #80）。
 
 在线 / 混合时本地召回之后走 OnlineSearch：多源搜索（OpenAlex 与 S2 网页另按关键短语取被引最多的作品，不取撤稿；截止前到的候选全部入池，不按篇数截）→ 去重（同 DOI，或同题名且第一作者对得上；留正式版，再留较新的版本，引用数取两者较高）→ 补引用数 + enrich，同时取候选的参考文献 → 候选排序（logit 门控，引用与期刊质量在切题论文间起作用，撤稿不加分）→ 前 `topCandidates`（默认 10）篇获取、入库 `targetIngested`（默认 5）篇，名额按排名给（`Lib/Pipeline/RankedQuota.ts`，教训 #76）；共引另走一路（被至少四分之一候选共同引用、未撤稿的作品，按文献偏好：均衡 3 篇 / 经典优先 5 篇 / 新近优先只取近 3 年的 3 篇，已在相关度前列的不重复），不占相关度一路的名额、不受相关度下限约束、全部尝试获取（DR、追问与 MCP 的检索不走这一路，用户 11-10）；没成为全文的候选以摘要作证据 → 补检索新入库论文。文献偏好（均衡 / 经典优先 / 新近优先）随查询保存，见 `docs/plans/2026-11-10-classic-vs-recent-preference.md`。参考文献来源可在设置中排序（默认 OpenAlex → S2 网页 → S2 API → CrossRef），单篇参考文献查询共用（`docs/reports/2026-11-09-cross-discipline-spot-check.md`）。
 
@@ -202,9 +202,9 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 | 模式 | 当前实测 | SLO | 瓶颈 |
 | --- | --- | --- | --- |
-| Local 快搜 | 只列证据 15.6 s（p50，11-07 起 86 次，多为 42 题重放）；11-08 凌晨重测 10 题：只列证据 43 s、回答 58 s（p50），重排端点当时慢 5–7 倍，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`「本地模式重测」 | ≤ 30 s | 重排（正常中位 4.9 s，延迟离散时 1–69 s）+ 判读约 6 s + planning 3 s；回答生成约 20 s；首条证据要等重排完 |
-| Online 快搜 | 只列证据 35–54 s（hybrid，11-08 调参后 8 次串行，含 2 道新题；不含回答约 20 s，见 `docs/reports/2026-11-08-quick-search-latency-tuning.md`）；11-10 共引另走一路、名额 5 / 10 后，10 道在线题带回答中位 54.5 s（检索 + 获取 29 s），3/10 超 60 s（8 / 12 + 融合时 73 s、9/10），见 `docs/plans/2026-11-10-classic-vs-recent-preference.md` 文末 | ≤ 60 s | 获取 + 入库 p50 11–15 s；长尾为 reranker 超时重试（30 s 一次，11-08 试过 20 s 后撤回）与 PDF OCR |
-| 本地 PDF 提取 | GPU 2.7 s / CPU 7.4 s（11 页）；CoreML 1.9 s（11 页，11-02）；141 ms/页（11-08 优化后，6 篇 156 页热态，优化前 258）；11-09 去掉版面模型没用的 mask 输出后 126 ms/页 | — | 版面检测：DML 39 / CPU 575 / CoreML 139–213 ms/页，页间流水后其余阶段都藏在它后面；CoreML 编译结果缓存在 `${DATA_DIR}/cache/layout-model/`（约 440 MB），模型加载命中缓存 2.8 s、首次 13 s，在线快搜 / DR 开始时提前做。分阶段计时 `docs/reports/2026-11-08-local-extraction-stage-timings.md`（`TRACE=1` 每页每阶段进 trace，`scripts/time-local-extraction.ts` 单独量）；11-08 两方审阅与当日实施（NCNN SIMPLEOMP 多线程、页间流水、锁拆分、缓存、预热）见 `docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §7，逐节点测量与裁 mask 分支见同文档 §10；未做的是 TATR 上 GPU |
+| Local 快搜 | 只列证据 15.6 s（p50）；重排端点变慢时 43 s（`docs/reports/2026-11-08-quick-search-latency-tuning.md`） | ≤ 30 s | 重排（延迟离散）+ 判读 + planning；回答生成约 20 s；首条证据要等重排完 |
+| Online 快搜 | 带回答中位 54.5 s，3/10 超 60 s（11-10，`docs/plans/2026-11-10-classic-vs-recent-preference.md` 文末） | ≤ 60 s | 获取 + 入库；长尾为 reranker 超时重试与 PDF OCR |
+| 本地 PDF 提取 | 126 ms/页（Apple Silicon 热态，`docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §7、§10） | — | 版面检测，其余阶段已藏在页间流水后；未做的是 TATR 上 GPU。分阶段计时见 `docs/reports/2026-11-08-local-extraction-stage-timings.md`（`TRACE=1`） |
 | Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
 
 ### Electron 运行时约束
@@ -253,7 +253,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 ## 架构演进教训（精简版）
 
-> 每条一句规则；83 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，这里只列第一原则未覆盖的执行规则。
+> 每条一句规则；83 条全文与案例见 `docs/architecture-lessons.md`。#1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入第一原则，#49 已过时，这里只列第一原则未覆盖的执行规则。
 
 ### DB 规范（#10–#14）
 
@@ -309,7 +309,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - 复刻前先画出参考实现的完整链路（#65）；错误码含义靠对照实验确认（#64）
 - 与已知成功的实现做单变量对比，找最小差异集；相关不是因果（#68）；用户看到的真实行为优先于推理（#66）
 
-### 验证与运行时（#70 #71 #73 #74 #77 #79 #80 #83）
+### 验证与运行时（#70 #71 #73 #74 #77 #79 #80 #82 #83）
 
 - **#70** 歧义信号上的规则只能交换误差：修前找反例，事先定通过线，连续两版不过线就停，回到起点换信号
 - **#71** 加速后端先看节点覆盖率与分区数，再看毫秒；换精度的后端与 CPU 逐框比对
@@ -318,6 +318,7 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 - **#77** 判官读到的材料与被评对象相同，判官报"幻觉"先抽查是不是材料不一致；要用耗时 / 限流数据的评测逐个串行跑
 - **#79** 构建选项不等于二进制能力：发布的原生二进制用 `nm` / `otool` / 反汇编核实关键能力（线程运行时、GPU 驱动链、动态库路径），构建日志里的 ON 和源码里的 `num_threads = 4` 都不是证据
 - **#80** 撤掉一个输入前先 `git log -S` 查它服务的所有用途；评测（判官看到的材料）看不到的用途，评测证明不了它没用；有利有弊的输入先拆开，不在全给与全撤之间选
+- **#82** DETR 类检测器（TATR）没有硬 NMS：对重叠会改变语义的类目（如表头），后处理按类目做几何去重、保留紧凑框；局部变差逐个看真实样例找机制，不打启发式补丁
 - **#83** 远程批任务（Kaggle 等）：先查清并发、时长、输出保留与挂载规则；一开始就按并发上限分块并行；结果边写边进会保留的目录；每个重试循环在每条路径上都有出口；以"完成"收尾，下游才能挂载；平台行为先用命令核实
 
 ## 编辑纪律

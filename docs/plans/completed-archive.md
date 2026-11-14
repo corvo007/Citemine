@@ -44,6 +44,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| TATR PubTables-v2 微调与表头去重（11-11） | **已完成，默认模型已切换**。PubTables-v2 结构微调 + `TableStructure.ts` 表头按垂直重叠去重（教训 #82）；300 篇 PMC 全集 F1 中位数 0.935→0.964，表头归属率 89.6%→98.0%，F1 ≥ 0.9 的表格 61.4%；基线模型留在本地、不进 Git | [PubTables-v2 评测](../reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md) |
 | 在线 OCR 实测与修复（11-10） | **已修复，按真实服务验证**。GLM-OCR 正常。MinerU：`content_list_v2.json` 自 06-03 起按对象校验而它是数组，页码与参考文献标签一直丢失，改为数组；上传加重试与取消信号。PaddleOCR：改走 AI Studio jobs 接口 + PaddleOCR-VL-1.6（任何账号 token 可用，原同步服务是用户个人地址、只有 1.5）；解析按缓存结果验证，但从本机上传约 1 MB 的 PDF 常卡住或被重置（大陆服务器网络不稳），用户判断太慢，放在 OCR 回退链最后 | [调研文档 §9 末](../research/2026-11-10-evidence-classifier-research.md) |
 | PDF 正文碎片与小节打包（11-10） | **已完成**。PPV3 参考文献 / 侧栏标签不再映射成 Text；ParaSplit 相邻判断改为水平重叠；PDF 正文按小节打包并带小节标题，与 Markdown 路径同一规则 | [PDF 碎片报告](../reports/2026-11-10-pdf-chunk-fragments.md) |
 | MuPDF stderr / Watermark v2（10-29 结案） | **旧任务失效**。native docext 与版面标签 / 页边重复文本处理已改变原实现，旧降噪与共享前缀检测退出待办 | [水印方案 §6](2026-04-18-chunk-quality-redesign.md)、[native 管线](2026-05-06-ocr-pipeline-upgrade-design.md) |

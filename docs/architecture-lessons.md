@@ -1,6 +1,6 @@
 # 架构演进教训（完整版）
 
-> 精简版见 `CLAUDE.md` 架构演进教训部分。教训 #1-#9, #15-#17, #19-#22, #30-#33, #37 的核心规则已蒸馏入 `CLAUDE.md` 第一原则 #1-#13。
+> 精简版见 `CLAUDE.md` 架构演进教训部分。教训 #1–#9、#15–#17、#19–#26、#29–#33、#37 的核心规则已蒸馏入 `CLAUDE.md` 第一原则（全文 `docs/first-principles.md`）；#49 已过时。
 
 > 完整复盘见 `docs/plans/2026-03-19-pipeline-restructure.md` 和 `2026-03-20-library-layer-consolidation.md`
 
