@@ -6,12 +6,16 @@
 
 import { parentPort } from "node:worker_threads";
 import { availableParallelism } from "node:os";
-import { labelSentences, loadDiscourseModel, type LoadedDiscourseModel } from "@/Services/Discourse/DiscourseInference";
+import {
+  labelSentences,
+  loadDiscourseModel,
+  type LoadedDiscourseModel,
+} from "@/Providers/Discourse/DiscourseInference";
 import {
   discourseRequestSchema,
   type DiscourseRequest,
   type DiscourseResponse,
-} from "@/Services/Discourse/DiscourseProtocol";
+} from "@/Providers/Discourse/DiscourseProtocol";
 
 /** Leaves two cores to the rest of the machine and never takes more than four. */
 const INFERENCE_THREADS = Math.min(4, Math.max(1, availableParallelism() - 2));

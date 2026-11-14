@@ -15,8 +15,8 @@ import {
   loadDiscourseEncoder,
   loadDiscourseModel,
   modelInputOf,
-} from "@/Services/Discourse/DiscourseInference";
-import { discourseModelDir, readDiscourseModel } from "@/Services/Discourse/DiscourseModel";
+} from "@/Providers/Discourse/DiscourseInference";
+import { discourseModelDir, readDiscourseModel } from "@/Providers/Discourse/DiscourseModel";
 import { DISCOURSE_FUNCTIONS } from "@/Types/Discourse";
 
 const fixtureRowSchema = z.object({

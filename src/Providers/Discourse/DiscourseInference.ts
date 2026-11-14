@@ -13,7 +13,7 @@ import {
   DISCOURSE_MODEL_FILE,
   DISCOURSE_TOKENIZER_FILE,
   type DiscourseRow,
-} from "@/Services/Discourse/DiscourseProtocol";
+} from "@/Providers/Discourse/DiscourseProtocol";
 import type { DiscourseManifest } from "@/Types/Discourse";
 
 /** Sentences per inference call; they are sorted by length first, so a batch pads little. */

@@ -6,7 +6,7 @@
 
 import { sentenceRows, type SentenceRow } from "@/Lib/Discourse/ModelInput";
 import { log } from "@/Lib/Logger";
-import { discourseModel, type DiscourseModel } from "@/Services/Discourse/DiscourseModel";
+import { discourseModel, type DiscourseModel } from "@/Providers/Discourse/DiscourseModel";
 import {
   nextPendingWork,
   requeueInterruptedWorks,
@@ -16,7 +16,7 @@ import {
   workForLabelling,
   type SentenceLabel,
 } from "@/Services/Discourse/DiscourseRepository";
-import { DiscourseUnavailableError, labelSentences, stopDiscourseThread } from "@/Services/Discourse/DiscourseThread";
+import { DiscourseUnavailableError, labelSentences, stopDiscourseThread } from "@/Providers/Discourse/DiscourseThread";
 import { DISCOURSE_FUNCTIONS, passesThreshold } from "@/Types/Discourse";
 
 /** Sentences per message to the thread: the pause for a quick search takes effect between two of them. */

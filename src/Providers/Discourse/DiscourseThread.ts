@@ -11,8 +11,8 @@ import {
   discourseResponseSchema,
   type DiscourseRequest,
   type DiscourseRow,
-} from "@/Services/Discourse/DiscourseProtocol";
-import type { DiscourseModel } from "@/Services/Discourse/DiscourseModel";
+} from "@/Providers/Discourse/DiscourseProtocol";
+import type { DiscourseModel } from "@/Providers/Discourse/DiscourseModel";
 import { log } from "@/Lib/Logger";
 import { disableOnnxRuntimeTelemetry } from "@/Lib/OnnxRuntime";
 

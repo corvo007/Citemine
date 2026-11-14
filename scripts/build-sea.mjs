@@ -144,14 +144,14 @@ await build({
   logLevel: "info",
 });
 
-// The sentence-labelling thread (src/Services/Discourse/DiscourseThread.ts), carried the same way. Eval code
+// The sentence-labelling thread (src/Providers/Discourse/DiscourseThread.ts), carried the same way. Eval code
 // runs as a script, where a top-level declaration becomes a global: this bundle has a function named
 // `process` (zod's) and nothing of its own that mentions the global, so esbuild leaves the name alone and
 // it would replace the global `process` that onnxruntime-node reads its platform from. The bundle is
 // therefore wrapped in a function.
 console.log("→ esbuild CJS bundle of the sentence-labelling thread…");
 await build({
-  entryPoints: { "discourse-worker": join(root, "src/Services/Discourse/DiscourseWorker.ts") },
+  entryPoints: { "discourse-worker": join(root, "src/Providers/Discourse/DiscourseWorker.ts") },
   outdir: work,
   outExtension: { ".js": ".cjs" },
   bundle: true,

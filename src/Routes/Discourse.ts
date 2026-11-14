@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { discourseModel } from "@/Services/Discourse/DiscourseModel";
+import { discourseModel } from "@/Providers/Discourse/DiscourseModel";
 import { labelsOfPassage } from "@/Services/Discourse/DiscourseRepository";
 import { DISCOURSE_FUNCTIONS, passesThreshold, type DiscourseSpansResponse } from "@/Types/Discourse";
 

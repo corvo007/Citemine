@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { resolveResource } from "@/Lib/Paths";
 import { log } from "@/Lib/Logger";
-import { DISCOURSE_MODEL_FILE, DISCOURSE_TOKENIZER_FILE } from "@/Services/Discourse/DiscourseProtocol";
+import { DISCOURSE_MODEL_FILE, DISCOURSE_TOKENIZER_FILE } from "@/Providers/Discourse/DiscourseProtocol";
 import {
   DISCOURSE_FUNCTIONS,
   FILTERABLE_DISCOURSE_FUNCTIONS,

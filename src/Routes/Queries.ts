@@ -15,7 +15,7 @@ import {
 } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
-import { discourseModel } from "@/Services/Discourse/DiscourseModel";
+import { discourseModel } from "@/Providers/Discourse/DiscourseModel";
 import { queryBodySchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { queryHistoryRoute } from "@/Routes/QueryHistory";

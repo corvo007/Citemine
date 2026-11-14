@@ -6,7 +6,7 @@
  * Usage: npx tsx scripts/discourse-remask.ts [modelDir]
  * Runs against CITEMINE_DATA_DIR when set, else the repository's data/.
  */
-import { discourseModelDir, readDiscourseModel } from "@/Services/Discourse/DiscourseModel";
+import { discourseModelDir, readDiscourseModel } from "@/Providers/Discourse/DiscourseModel";
 import { recomputeDiscourseMasks } from "@/Services/Discourse/DiscourseRepository";
 
 const dir = process.argv[2] ?? discourseModelDir();

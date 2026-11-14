@@ -54,11 +54,11 @@ await build({
   // Entry.ts dispatches to CLI/daemon/MCP by role; without splitting, esbuild inlines its dynamic
   // imports into one citemine.js. The other entries are the threads it starts from the files beside it:
   // local PDF extraction (Providers/OCR/LocalExtractorThread.ts) and sentence labelling
-  // (Services/Discourse/DiscourseThread.ts).
+  // (Providers/Discourse/DiscourseThread.ts).
   entryPoints: {
     citemine: join(root, "src/Entry.ts"),
     "local-extractor-worker": join(root, "src/Providers/OCR/LocalExtractorWorker.ts"),
-    "discourse-worker": join(root, "src/Services/Discourse/DiscourseWorker.ts"),
+    "discourse-worker": join(root, "src/Providers/Discourse/DiscourseWorker.ts"),
   },
   outdir,
   bundle: true,
