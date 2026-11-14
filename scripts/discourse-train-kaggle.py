@@ -54,6 +54,8 @@ ARMS = {
     "r2-all-smooth": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0, smoothing=0.1),
     "r2-whole-papers": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0, batches=["train-r1", "train-r2a"]),
     "r2-first-batch": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0, batches=["train-r1"]),
+    # The configuration round 2 settled on: all three batches, two epochs (dev was flat from the first epoch on).
+    "final": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0, epochs=2),
 }
 OUT = "/kaggle/working" if os.path.isdir("/kaggle") else "./discourse-train-out"
 SMOKE = os.environ.get("DISCOURSE_SMOKE") == "1"
@@ -133,15 +135,18 @@ def wilson_lower(hit: int, n: int) -> float:
 
 def thresholds_for(probs, gold: list, labels: list) -> dict:
     """
-    Per label, the lowest cut on the calibrated top probability at which precision on dev reaches 0.85 with at
-    least 15 predictions left. A label with no such cut gets no threshold and is not offered at all.
+    Per label, the lowest cut on the calibrated top probability at which the label meets the acceptance rule on
+    dev: precision at least 0.80 with a Wilson lower bound of at least 0.70, on at least 15 predictions. A higher
+    bar was tried first (precision 0.85) and cost the gap label a third of its recall for a few points of precision.
+    A label with no such cut gets no threshold and is not offered at all.
     """
     pred, top = probs.argmax(axis=1), probs.max(axis=1)
     out = {}
     for i, label in enumerate(labels):
         for cut in [round(0.05 * k, 2) for k in range(20)]:
             idx = [j for j in range(len(gold)) if pred[j] == i and top[j] >= cut]
-            if len(idx) >= 15 and sum(gold[j] == i for j in idx) / len(idx) >= 0.85:
+            hit = sum(gold[j] == i for j in idx)
+            if len(idx) >= 15 and hit / len(idx) >= 0.80 and wilson_lower(hit, len(idx)) >= 0.70:
                 out[label] = cut
                 break
     return out
