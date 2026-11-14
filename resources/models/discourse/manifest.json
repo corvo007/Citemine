@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-14",
+  "version": "2026-11-14.2",
   "encoder": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
   "labels": [
     "BACKGROUND",
@@ -19,26 +19,46 @@
   "temperature": 1.5,
   "thresholds": {
     "BACKGROUND": 0.0,
-    "GAP": 0.4,
+    "GAP": 0.6,
     "OBJECTIVE": 0.0,
     "METHOD": 0.95,
     "RESULT": 0.0,
     "INTERPRETATION": 0.65,
-    "LIMITATION": 0.0,
-    "FUTURE": 0.0,
+    "LIMITATION": 0.8,
+    "FUTURE": 0.75,
     "OTHER": 0.0
   },
   "highlightByDefault": [
-    "BACKGROUND",
-    "METHOD",
-    "RESULT",
+    "GAP",
     "LIMITATION",
-    "FUTURE",
-    "OTHER"
+    "FUTURE"
   ],
   "trainedOn": {
     "sentences": 180612,
     "labels": "a",
     "loss": "ce"
+  },
+  "acceptance": {
+    "note": "Thresholds of GAP, LIMITATION and FUTURE chosen on a precision sample of library predictions (precision-c1) and accepted on another (precision-h1); the other labels keep thresholds fitted on the gold dev split, not checked on the library. See docs/plans/2026-11-14-discourse-classifier-retrain.md \u00a78.7.",
+    "library": {
+      "GAP": {
+        "threshold": 0.6,
+        "n": 100,
+        "precision": 0.91,
+        "lower": 0.838
+      },
+      "LIMITATION": {
+        "threshold": 0.8,
+        "n": 100,
+        "precision": 0.91,
+        "lower": 0.838
+      },
+      "FUTURE": {
+        "threshold": 0.75,
+        "n": 100,
+        "precision": 0.88,
+        "lower": 0.802
+      }
+    }
   }
 }
