@@ -140,13 +140,13 @@ export function persistAndStreamEvidence(
   topK: CandidateEvidence[],
   docMeta: Map<string, DocMeta>,
   metadataFallbacks: MetadataFallback[],
-  /** The evidence object ids the answer reads; null when the run asks for no answer (list-only). */
+  /** The context ids (`ctx-…`, `meta-…`) of the items the answer is given; null when the run asks for no answer (list-only). */
   readByAnswer: ReadonlySet<string> | null,
   write: SseWriter,
 ): void {
-  // A run with an answer gives it every abstract, and a passage only when it was chosen.
-  const passageRead = (objectId: string): boolean | null => (readByAnswer == null ? null : readByAnswer.has(objectId));
-  const abstractRead = readByAnswer == null ? null : true;
+  // Whether the answer was given an item, by its context id: passages and abstracts alike (11-15, tail abstracts
+  // fill the answer's budget, so not every abstract is read).
+  const readOf = (contextId: string): boolean | null => (readByAnswer == null ? null : readByAnswer.has(contextId));
   // Load media info (table markdown + image paths) and extraction issues from evidence objects
   const mediaInfo = loadMediaInfo(topK);
   const issues = loadExtractionIssues(topK);
@@ -193,7 +193,7 @@ export function persistAndStreamEvidence(
         rerankScore: candidate.rerankScore ?? null,
         strategy: candidate.strategy,
         extractionIssue: issues.has(candidate.objectId) ? JSON.stringify(issues.get(candidate.objectId)) : null,
-        readByAnswer: passageRead(candidate.objectId),
+        readByAnswer: readOf(ctxId(candidate.objectId)),
       };
     });
 
@@ -220,7 +220,7 @@ export function persistAndStreamEvidence(
         rerankScore: null,
         strategy: null,
         extractionIssue: null,
-        readByAnswer: abstractRead,
+        readByAnswer: readOf(metaId(i)),
       });
     }
 
@@ -330,12 +330,15 @@ export function persistAndStreamEvidence(
       extractionIssue: issues.get(candidate.objectId) ?? null,
       discourseMask: candidate.discourseMask ?? 0,
       ...withSectionKind(sectionKinds, cid),
-      readByAnswer: passageRead(candidate.objectId),
+      readByAnswer: readOf(cid),
     });
   }
 
   for (const [i, fb] of metadataFallbacks.entries()) {
-    write("evidence", { ...buildAbstractEvidence(fb, metaId(i), topK.length + i + 1), readByAnswer: abstractRead });
+    write("evidence", {
+      ...buildAbstractEvidence(fb, metaId(i), topK.length + i + 1),
+      readByAnswer: readOf(metaId(i)),
+    });
   }
 }
 

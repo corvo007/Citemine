@@ -29,6 +29,7 @@ import { localConceptGroups } from "@/Lib/LexicalConcepts";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates, bestViewPerObject, keepCitedPapers } from "@/Services/Query/CandidateFusion";
+import { ctxId, metaId } from "@/Services/Query/Evidence";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { questionNamingCitedPapers, questionWithoutCitations } from "@/Lib/PaperMentions";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
@@ -604,14 +605,26 @@ export async function executeQuery(
       // Every listed passage is judged, and an answer chooses from all of them (11-09: judged at once,
       // 100 take as long as 30, and ranks 31-100 hold direct passages the reranker put lower).
       const shown = topK;
-      // The listing's first passages in rank order, with every passage of a paper the question cites. Each
-      // passage records whether the answer reads it, so the evidence column can fold the rest.
+      // What the answer is given, chosen before the evidence is stored so that each item records whether the
+      // answer reads it and the evidence column can fold the rest: the listing's first passages in rank order,
+      // with every passage of a paper the question cites, and the acquisition list's abstracts; when they come
+      // to fewer than answerPassages, the tail's abstracts take the rest in rank order (11-15, user: a topic
+      // the library lacks gave 16 items). The answer's abstracts come first in the listing, so the ids it
+      // cites (meta-1, …) are the listing's.
       const answerEvidence = keepCitedPapers(shown, citedIds, settings.retrieval.answerPassages);
+      const listedAbstracts = [...metadataFallbacks, ...listedTail];
+      const answerTailRoom = Math.max(
+        0,
+        settings.retrieval.answerPassages - answerEvidence.length - metadataFallbacks.length,
+      );
+      const answerAbstracts = listedAbstracts.slice(0, metadataFallbacks.length + answerTailRoom);
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
-      const readByAnswer = listOnly === true ? null : new Set(answerEvidence.map((c) => c.objectId));
-      // The answer's abstracts come first, so the ids it cites (meta-1, …) are the listing's.
-      const listedAbstracts = [...metadataFallbacks, ...listedTail];
+      // The context ids of everything the answer is given; null on a list-only run, which has no answer.
+      const readByAnswer =
+        listOnly === true
+          ? null
+          : new Set([...answerEvidence.map((c) => ctxId(c.objectId)), ...answerAbstracts.map((_, i) => metaId(i))]);
       persistAndStreamEvidence(queryId, shown, docMeta, listedAbstracts, readByAnswer, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
       evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
@@ -709,14 +722,6 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getWorkCountForLibraries(scopeIds),
         };
-        // With the passages chosen above the answer reads the acquisition list's abstracts; when they come to
-        // fewer than answerPassages, the tail's abstracts take the rest in rank order (11-15, user: a topic
-        // the library lacks gave 16 items).
-        const answerTailRoom = Math.max(
-          0,
-          settings.retrieval.answerPassages - answerEvidence.length - metadataFallbacks.length,
-        );
-        const answerAbstracts = listedAbstracts.slice(0, metadataFallbacks.length + answerTailRoom);
         ctx.tracer.event("evidence_selection", {
           attrs: { listed: shown.length, selected: answerEvidence.length, abstracts: answerAbstracts.length },
         });

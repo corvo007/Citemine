@@ -295,7 +295,8 @@ export const contexts = sqliteTable(
     rationale: text("rationale"),
     /**
      * Whether the run's answer was given this passage (the first `retrieval.answerPassages`, every passage of a
-     * paper the question cites, and every abstract). Null when no answer was asked for (list-only) and before 11-15.
+     * paper the question cites, the acquisition list's abstracts, and the tail abstracts that fill the rest of
+     * `answerPassages`). Null when no answer was asked for (list-only) and before 11-15.
      */
     readByAnswer: integer("read_by_answer", { mode: "boolean" }),
   },
