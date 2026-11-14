@@ -1,0 +1,365 @@
+{
+ "judge": "claude-opus-5-5 subagents; blinded second judge, 60-passage stratified sample (11-15)",
+ "labels": [
+  {
+   "pairId": "h04-5dd1a9e57e79f86ee8b1",
+   "grade": 2,
+   "rationale": "Table quantifies the gamma-measurement limits for BNCT dose estimation: 30 min sampling, 1 cm voxel, and minimum detectable 10B concentration of 10 ppm.",
+   "evidenceQuote": "| Minimum ¹⁰B concentration |  |  | 10 ppm |"
+  },
+  {
+   "pairId": "q21-653299b13f3cf83425c6",
+   "grade": 2,
+   "rationale": "Shows measured tumor boron is proportional to tumor-cell density (cellularity index), which is used to separate boron in viable tumor tissue from boron in necrotic/interstitial compartments.",
+   "evidenceQuote": "It is shown in Fig. 4 that boron concentrations measured in tumor samples are proportional to the density of tumor cells in that sample."
+  },
+  {
+   "pairId": "h12-275691e2b6fde5b49634",
+   "grade": 1,
+   "rationale": "Only background on GLUT1/LAT1 nutrient transport across the BBB and BPA or BSH nanocarriers; no glucose-exploiting trapping mechanism and no experiment verifying glucose participation.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q24-6ea9a23352f7302c66ce",
+   "grade": 1,
+   "rationale": "Names inadequate endosomal escape as one impairment of functional delivery but neither quantifies escape efficiency nor explains lipid, pH, recycling or exocytosis determinants.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q13-c84ee549c9ae5812310a",
+   "grade": 1,
+   "rationale": "In vivo vascular-targeting argument for GB-10 with vessel-geometry reasoning, but no comparison of a three-dimensional model against monolayers or bulk tissue.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q12-2c5728af5e47ec0a40dc",
+   "grade": 1,
+   "rationale": "Describes extracellular vesicles engineered as boron carriers for BNCT, not BNCT-induced vesicle release or dendritic-cell/immune activation.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q04-571bd2c8f8544d73ed13",
+   "grade": 2,
+   "rationale": "Reports fitted relationships between tumor-cell D0 after BPA- or BSH-BNCT and nucleocytoplasmic ratio or cell size index, directly linking cell and nucleus size to biological effectiveness.",
+   "evidenceQuote": "The relationships between these D _(0) values and the nucleocytoplasmic ratios (Xncs) or cell size indices (Xcs) obtained by histopathological microslide image were as follows: (D _(0) = 0.1341Xnc ^(–1.586), R ^(2) = 0.9721) for all tumor types with BPA-BNCT, and D _(0) = 0.0122Xcs–0.1319 (R ^(2) = 0.9795) for four tumor types (all except the B16-BL6 melanoma) with BSH-BNCT."
+  },
+  {
+   "pairId": "h14-77c3d1c83cf6bed68be7",
+   "grade": 1,
+   "rationale": "Confocal colocalization separates internalized LNPs from mRNA that was released and translated, but this is single-sample imaging, not single-cell multiomic measurement across cell states.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q06-1f423d9ed6114671d152",
+   "grade": 2,
+   "rationale": "Measured BPA uptake in three canine HSA lines was significantly reduced by the LAT1 inhibitor BCH, establishing LAT1-mediated transport, with CBE values tracking uptake.",
+   "evidenceQuote": "All cell lines demonstrated BPA uptake, which was significantly reduced by BCH, confirming LAT1-mediated transport."
+  },
+  {
+   "pairId": "h05-3365b35702ef6c8456ea",
+   "grade": 1,
+   "rationale": "Pretreatment is with 5-aminolevulinic acid, not phenylalanine or tyrosine, and the comparison is tumor versus blood rather than cancer versus normal cells.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q26-4c8a90d6ed413b16f8b7",
+   "grade": 1,
+   "rationale": "General eVLP design and tissue-tropism background citing animal studies for a base editor; no prime editor ribonucleoprotein and no in vivo editing result.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q25-777df871ab24ad7b18f0",
+   "grade": 2,
+   "rationale": "Gives randomized-trial weight reductions for both drugs, including the head-to-head SURMOUNT-5 result and the STEP-HFpEF versus SUMMIT percentages.",
+   "evidenceQuote": "the SURMOUNT-5 trial (A Study of Tirzepatide in Participants With Obesity or Overweight With Weight-Related Comorbidities) demonstrated that once-weekly administration of tirzepatide at the maximum tolerated dose (10 or 15 mg) resulted in greater reductions in body weight (−6.5%, [95% CI −8.1% to −4.9%]) and waist circumference (−5.4 cm, [95% CI −7.1 to −3.6]) compared with semaglutide (1.7 or 2.4 mg) in non-diabetic patients with obesity."
+  },
+  {
+   "pairId": "q16-2bb3d69967a510511675",
+   "grade": 2,
+   "rationale": "Reports that measured boron accumulation and boron ratios differ between 18F-FBPA and BPA, a documented discrepancy in how well the tracer predicts boron concentration.",
+   "evidenceQuote": "Several reports have described that the boron drug accumulation in the tumor and normal tissue differs between ¹⁸F-FBPA and BPA."
+  },
+  {
+   "pairId": "q06-ddb557301a8c22116e0d",
+   "grade": 2,
+   "rationale": "Review evidence identifying LAT1 and the L system as BPA transporters and quantifying functional effects such as ~50% inhibition on co-incubation and five-fold preloading enhancement.",
+   "evidenceQuote": "BPA, a key boron carrier in BNCT, is predominantly transported into tumor cells via the L-type amino acid transport system, particularly LAT1."
+  },
+  {
+   "pairId": "q15-7f9016e9d59cee60c7d1",
+   "grade": 2,
+   "rationale": "Reports a BNCT outcome for an albumin-conjugated dodecaborate cluster: neutron capture by the boron-albumin conjugate reduced tumor cell survival while the conjugate alone did not affect viability.",
+   "evidenceQuote": "However, neutron capture by this boron-containing albumin decreased the tumor cell survival."
+  },
+  {
+   "pairId": "q26-617aa358fa4628bb0136",
+   "grade": 2,
+   "rationale": "Describes the LVNP3.0 design that packages all-in-one prime editor/epegRNA ribonucleoproteins and reports resulting editing at HEK3 in recipient cells, the design the criterion allows.",
+   "evidenceQuote": "Our data demonstrate incorporation and transfer of PE/epegRNA RNP complexes in LVNP3.0, leading to gene editing in recipient cells."
+  },
+  {
+   "pairId": "q16-40621f7befad472eee10",
+   "grade": 2,
+   "rationale": "States PET's 4-6 mm spatial resolution as a fundamental limit on detecting fine-scale boron heterogeneity, with partial-volume and registration errors biasing TBR.",
+   "evidenceQuote": "PET imaging, with its typical spatial resolution of 4–6 mm, imposes a fundamental limit on the detectability of fine-scale boron heterogeneity."
+  },
+  {
+   "pairId": "q19-116d6a88f5e70d462bbf",
+   "grade": 0,
+   "rationale": "Protein-corona and organ-tropism data are for lipid nanoparticles, not triphenylphosphonium-functionalized nanodiamonds, and mitochondrial targeting is absent.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q25-c3c6610b9b8af5a7171e",
+   "grade": 2,
+   "rationale": "Network meta-analysis of 25 randomized trials reports comparable percent weight reductions for tirzepatide 15 mg and semaglutide 7.2 mg.",
+   "evidenceQuote": "Tirzepatide 15 mg resulted in the greatest percent weight reduction (MD −17.97%), followed by CagriSema (MD −17.84%) and semaglutide 7.2 mg (MD −14.66%)."
+  },
+  {
+   "pairId": "q23-55b78436e5573f7b9398",
+   "grade": 2,
+   "rationale": "States that SORT lipids rebalance surface charge and plasma protein interactions to redirect delivery, and that follow-up work showed these changes alter corona composition and receptor engagement.",
+   "evidenceQuote": "Mechanistic follow-up showed these changes alter corona composition and receptor engagement, consistent with tissue-specific uptake pathways"
+  },
+  {
+   "pairId": "q05-633a085fda52808adc6e",
+   "grade": 1,
+   "rationale": "Only states the aim of comparing boron carbide uptake by RAW264.7 macrophages and MC38/0 tumor cells plus generic phagocytosis-versus-pinocytosis background; no measured comparison.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q16-fae9e194f9f293a7dd54",
+   "grade": 2,
+   "rationale": "Reports that 18F-FBPA pharmacokinetics may not recapitulate infused BPA and that its reliability for predicting absolute BPA accumulation remains uncertain.",
+   "evidenceQuote": "Consequently, the extent to which ¹⁸F-FBPA PET reliably predicts absolute BPA accumulation in both tumor and healthy tissues remains uncertain."
+  },
+  {
+   "pairId": "q13-54c52a39e5df53a39497",
+   "grade": 2,
+   "rationale": "Reports that in a 3D pancreatic spheroid platform larger spheroids were less sensitive to BNCT, attributing the architecture-dependent loss of efficacy to hypoxia and fibrosis.",
+   "evidenceQuote": "They reported that larger spheroids had lower sensitivity to BNCT."
+  },
+  {
+   "pairId": "q15-1c7c06ef089bc8205f79",
+   "grade": 2,
+   "rationale": "Gives measured tumor boron retention for the albumin-boron construct (45 ug/g at 24 h, >20 ug/g at 36 h, 4-fold increase) and tumor-to-muscle and tumor-to-blood ratios above 3.",
+   "evidenceQuote": "Between 24 and 36 h after injection, the tumor-to-muscle and tumor-to-blood boron concentration ratios both exceeded 3 (Fig. 5i), meeting the therapeutic threshold for boron neutron capture therapy (BNCT)."
+  },
+  {
+   "pairId": "h13-a97f79ced8c39c835e3b",
+   "grade": 0,
+   "rationale": "Discusses melanogenesis, melanophages and immunotherapy; neutron dose rate and survival at matched absorbed dose are not mentioned.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "h15-8755e5a7c27c802599fc",
+   "grade": 0,
+   "rationale": "Generic statements about tailoring LNP-mRNA formulations and GMP manufacturing, with no ligand valency or receptor abundance content.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "h15-38e78dffbd37788c98d1",
+   "grade": 1,
+   "rationale": "Quantifies ligand valency against receptor density, but for EC1 peptide ELP micelles and cellular uptake, not antibody-targeted lipid nanoparticles delivering mRNA.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q06-8f69cca9c477b2b42bfe",
+   "grade": 2,
+   "rationale": "Explicitly identifies LAT1 as the transporter by which BPA is taken up into tumor cells.",
+   "evidenceQuote": "4-boronophenylalanine (BPA), which has high biological safety and can be taken up by tumor cells through the abundant L-amino acid transporter (LAT1) on tumor cells"
+  },
+  {
+   "pairId": "q14-c7ced0578740fe90cee9",
+   "grade": 2,
+   "rationale": "Measures 10B uptake in U87 and GL261 cells X-irradiated (2 or 8 Gy) before BPA exposure, reporting 1.46- and 1.23-fold enhancement over controls.",
+   "evidenceQuote": "Notably, the 8 Gy irradiation group showed a more substantial enhancement, achieving ^(10)B uptake levels 1.46- and 1.23-fold higher than those of the control group in U87 and GL261 cells, respectively."
+  },
+  {
+   "pairId": "q02-a813c0101b0630a99a29",
+   "grade": 2,
+   "rationale": "States that hyperbranched-polyglycerol functionalization of boron carbide yields a hydrophilic construct that accumulates in tumors and that subsequent neutron irradiation dramatically reduces tumor volume.",
+   "evidenceQuote": "Surface functionalization of boron carbides with hyperbranched polyglycerol through ring-opening polymerization results in a hydrophilic construct that accumulates in tumors upon intravenous administration. Subsequent treatment with neutron irradiation or dual therapy (BNCT and photothermal therapy) with near-infrared laser illumination results in dramatic reductions in tumor volume."
+  },
+  {
+   "pairId": "q18-78e9f76e70ad66fc43df",
+   "grade": 1,
+   "rationale": "Describes only the passive EPR effect, leaky fenestrated tumor vessels and lymphatic drainage, with no alternative transendothelial route.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q12-cf610164f1269255c5b8",
+   "grade": 2,
+   "rationale": "States that BNCT-derived DNA damage accumulates in radiated tumor cell-derived extracellular vesicles that, once internalized by dendritic cells, boost antigen presentation and suppress tumors.",
+   "evidenceQuote": "accumulate in radiated tumor cell-derived extracellular vesicles (RT-EVs). It enhances antigen presentation, migration capacity, and cytokine secretion after being internalized by dendritic cells (DCs)."
+  },
+  {
+   "pairId": "h05-345926a9826f961deade",
+   "grade": 2,
+   "rationale": "Reports the measured null result that L-tyrosine pretreatment did not increase BPA uptake, in primary tumour-core and brain-around-tumour cells.",
+   "evidenceQuote": "Pre-treatment of samples with L-tyrosine was found not to increase the uptake of BPA, nor change the intracellular drug distribution."
+  },
+  {
+   "pairId": "q22-d93a0325ad1631d11684",
+   "grade": 1,
+   "rationale": "Links dental metals and calculated mucosal dose to severe oral mucositis in BNCT but says nothing about boron microdistribution in the mucosa.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q12-0bfa5ace3f322fb9e6da",
+   "grade": 2,
+   "rationale": "Reports that BNCT triggers abundant extracellular vesicle release and that those vesicles mature dendritic cells and prime tumor-specific T cells with tumor growth inhibition.",
+   "evidenceQuote": "leading to abundant release of extracellular vesicles that are devoid of replicative capacity yet enriched in neoantigens and damage-associated molecular patterns. BEV robustly mature dendritic cells and prime tumor-specific T cell responses"
+  },
+  {
+   "pairId": "q13-6475c90ad515926257d3",
+   "grade": 1,
+   "rationale": "Compares subcutaneous versus orthotopic animal models for boron uptake, not three-dimensional culture versus monolayer or bulk tissue.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q08-88a25c7d04e7a4ad18a3",
+   "grade": 2,
+   "rationale": "Explains that the model's DMBA carcinogenesis mimics human oral cancer and yields precancerous tissue as the potentially dose-limiting normal tissue, and names the endpoint restrictions this imposes.",
+   "evidenceQuote": "Studying precancerous tissue in addition to tumor and normal tissue is clinically relevant in terms of potentially dose-limiting tissue. The fact that the carcinogenesis process in this model mimics the process that takes place in human oral cancer is an advantage."
+  },
+  {
+   "pairId": "q15-1e45c700f03bbf953c2f",
+   "grade": 2,
+   "rationale": "Reports that adding human serum albumin increased tumor accumulation of the boron agent and that BNCT with BCDs-HSA shrank two subcutaneous tumor models.",
+   "evidenceQuote": "The introduction of HSA enabled BCDs‐HSA to exhibit good biocompatibility and increased tumor accumulation."
+  },
+  {
+   "pairId": "q14-105be9eec433e84ca78a",
+   "grade": 2,
+   "rationale": "Gives pretreated versus untreated group values and concludes low-dose gamma irradiation raised boron uptake in SAS cells.",
+   "evidenceQuote": "Experimental results indicated that a low dose of gamma irradiation can increase the boron uptake in SAS cells."
+  },
+  {
+   "pairId": "h05-e18d36e934153054c97a",
+   "grade": 1,
+   "rationale": "Explains BPA's LAT1-mediated transport and tyrosine-like structure but reports no phenylalanine or tyrosine pretreatment uptake measurement.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q15-8cec13759bdafeebb300",
+   "grade": 2,
+   "rationale": "Reports that a maleimide-closo-dodecaborate covalently conjugated to albumin accumulated selectively in tumor-bearing mice and gave strong tumor volume reduction under BNCT at low boron dose.",
+   "evidenceQuote": "covalent conjugation of a maleimide-closo-dodecaborate on albumin lysin (Lys221, Lys413 and Lys431) and cysteine Cys34 residues was reported to selectively accumulate in colon-26 tumor-bearing mice; such a molecule, when used as a boron carrier for BNCT, demonstrated a strong tumor volume reduction at low dose (7.5 mg[B]/kg)"
+  },
+  {
+   "pairId": "h13-571bd2c8f8544d73ed13",
+   "grade": 1,
+   "rationale": "Compares intrinsic radiosensitivity (D0) across five tumor lines including B16-BL6 melanoma but never varies neutron dose rate at fixed total dose.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "h08-11fc07de21b9167ec15f",
+   "grade": 1,
+   "rationale": "Background on BSH being unable to enter cells and on a peptide delivery system; electroporation and its own toxicity control are absent.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q07-918400a4a16ff5f289e1",
+   "grade": 2,
+   "rationale": "States directly that quiescent cells, hypoxia and G1 phase reduce BPA uptake while active, normoxic cells take up more BPA.",
+   "evidenceQuote": "The decrease in BPA uptake in tumors was caused by cell cycle distribution (G1 phase), quiescent cells, hypoxia, and necrosis [36,37,38]. In contrast, active tumor cells including G2/M phase cells and normoxia could uptake more BPA."
+  },
+  {
+   "pairId": "q20-fe2d9e9702e50f198eed",
+   "grade": 2,
+   "rationale": "States that high tumor:blood ratios do not predict local control and that compound localization (CBE factor) alongside absolute concentration governs the biological effect.",
+   "evidenceQuote": "A combination of high absolute boron concentration values and a favorable compound localization, that is, a high CBE factor are pivotal to obtaining the greatest biological effect."
+  },
+  {
+   "pairId": "q01-02684f50226149797ed3",
+   "grade": 2,
+   "rationale": "Ties sub-average boron in some tumor cells to tumor control probability via a 'minimal tumor microdose' distinct from the bulk minimal tumor dose.",
+   "evidenceQuote": "If the boron concentrations in some tumor cells is lower than the average tissue boron concentration, the tumor control probability should be considered based on the ‘minimal tumor microdose’, which is quite different from the minimal tumor dose used in the clinical trials."
+  },
+  {
+   "pairId": "q02-6ff48104d53e066514ae",
+   "grade": 1,
+   "rationale": "Reports antibody (LDLR/EGFR) functionalization of boron carbide, not polyglycerol functionalization, and gives no comparison with unmodified particles.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q20-669e824036c63652da64",
+   "grade": 2,
+   "rationale": "Attributes failure to sterilize EMT6 tumors to more heterogeneous boron distribution from central necrosis, versus durable control in CT26 tumors of equal size.",
+   "evidenceQuote": "the boron distribution in these EMT6 tumors is likely more heterogeneous than in CT26 tumors of equal size. This heterogeneity would prevent the sterilization of tumor cells, evidenced by the regrowth of all EMT6 tumors"
+  },
+  {
+   "pairId": "q20-bdfaa4079be79e9a24eb",
+   "grade": 1,
+   "rationale": "Clinical case dosimetry with assumed L/N ratios and minimal tumor doses; no link from boron microdistribution or cell-level heterogeneity to biological effect.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q07-0f995f214563f26ff2fe",
+   "grade": 2,
+   "rationale": "States that quiescent tumor cells take up less BPA than other cells, compromising BNCT effect and explaining tumor regrowth.",
+   "evidenceQuote": "The therapeutic effect of BPA has been compromised not only by the clearance from the tumor but also by quiescent tumor cells showing lower cellular uptake of BPA compared with other cells (32, 33)."
+  },
+  {
+   "pairId": "q13-8e8d274ef54b13213b9c",
+   "grade": 2,
+   "rationale": "Reports that larger 3D spheroids, with more hypoxic microenvironment, were less susceptible to BNCT, and that fibroblast membrane contact conferred resistance.",
+   "evidenceQuote": "we found that large spheroids, characterized by more hypoxic microenvironments, exhibited lower BNCT susceptibility"
+  },
+  {
+   "pairId": "q13-10572fc0450fb5492090",
+   "grade": 1,
+   "rationale": "A truncated general assertion that architecture and heterogeneity matter for BNCT prediction, with no comparative 3D-versus-bulk result.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q12-94d8456a8858a36591ed",
+   "grade": 2,
+   "rationale": "Reports that EVs released from tumor cells after BNCT are DNA-enriched and, taken up by dendritic cells, drive cGAS-STING activation, DC maturation and antitumor immunity in melanoma.",
+   "evidenceQuote": "extracellular vesicles (EVs/BNCT-EVs) released from tumor cells following BNCT treatment are enriched with DNA fragments due to high-LET radiation. Upon uptake by dendritic cells (DCs), these EVs/BNCT-EVs potently activate DNA-sensing pathways like cGAS-STING, driving DC maturation."
+  },
+  {
+   "pairId": "q18-1d0fa4222fb4037167db",
+   "grade": 2,
+   "rationale": "Names endothelial transcytosis as a route for nanocarrier tumor accumulation alongside EPR, plus receptor-mediated endocytosis at tumor vascular endothelium.",
+   "evidenceQuote": "Passively targeted nanocarriers, which utilized the EPR effect and newly suggested endothelial transcytosis [197]"
+  },
+  {
+   "pairId": "h07-84c0c5085006b4f9a63e",
+   "grade": 2,
+   "rationale": "Reports that photoirradiation cleaved the photolabile linker of PHPMA-PL-BSH in blood, causing renal clearance of released BSH and a light-dose-dependent rise in the tumor-to-blood ratio and antitumor effect.",
+   "evidenceQuote": "photoirradiation to blood vessels through the abdominal skin cleaved PL of the PHPMA-PL-BSH remaining in the blood, and the released BSH was immediately cleared through renal excretion, while PHPMA-PL-BSH in the tumor that was not photoirradiated could retain, maintaining a high intratumoral boron concentration. Consequently, the T/B ratio was critically increased in a light dose-dependent manner"
+  },
+  {
+   "pairId": "q16-8cba960b6913be3221f5",
+   "grade": 2,
+   "rationale": "Enumerates concrete limitations of FBPA PET for predicting BPA-fr accumulation (structure, tracer versus therapeutic dose, administration route) and states its predictive value remains unclear.",
+   "evidenceQuote": "However, there are several limitations of FBPA PET in predicting BPA-fr accumulation in the tumors and normal tissues."
+  },
+  {
+   "pairId": "h06-044fb8b90b5913dddb99",
+   "grade": 1,
+   "rationale": "Generic BNCT and boron-carrier targeting abstract; no ROS-scavenging carrier, tumor killing comparison or adverse-effect data.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "h08-92be84cea4c46b00364a",
+   "grade": 0,
+   "rationale": "Methods text for PAMAM-BSH versus BSH with neutron irradiation; electroporation is absent entirely and no results or toxicity control are reported.",
+   "evidenceQuote": ""
+  },
+  {
+   "pairId": "q07-48fdb5f83e2cba55c878",
+   "grade": 2,
+   "rationale": "Reports an inverse relationship between hypoxia and BNCT efficacy, with small, less hypoxic spheroids more susceptible than large ones.",
+   "evidenceQuote": "we suggest that an inverse relationship exists between hypoxia and BNCT efficacy. First, the small spheroids with smaller hypoxic portions (HIF1α-expressed cells) exhibited higher BNCT susceptibility than that by the large spheroids."
+  },
+  {
+   "pairId": "h15-24a583c1ab1f63d4f32c",
+   "grade": 0,
+   "rationale": "A table of liver-targeted LNP studies with no antibody-targeted LNPs, no valency variation and no receptor-abundance comparison.",
+   "evidenceQuote": ""
+  }
+ ]
+}
