@@ -48,13 +48,19 @@ ARMS = {
     "biomed-both-one-teacher": dict(encoder=BIOMED, input="context", loss="ce", labels="a_both", size=0),
     "biomed-both-agree": dict(encoder=BIOMED, input="context", loss="ce", labels="agree", size=0),
     "biomed-both-soft": dict(encoder=BIOMED, input="context", loss="ce", labels="soft", size=0),
+    # Round 2: the corpus grew from one batch to three. "batches" limits an arm to some of them; "smoothing" is
+    # label smoothing; every arm reports dev after each epoch, so the number of epochs is read off one run.
+    "r2-all": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0),
+    "r2-all-smooth": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0, smoothing=0.1),
+    "r2-whole-papers": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0, batches=["train-r1", "train-r2a"]),
+    "r2-first-batch": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0, batches=["train-r1"]),
 }
 OUT = "/kaggle/working" if os.path.isdir("/kaggle") else "./discourse-train-out"
 SMOKE = os.environ.get("DISCOURSE_SMOKE") == "1"
 FINAL = os.environ.get("DISCOURSE_FINAL", "")
 MAX_TARGET, MAX_CONTEXT_PART, MAX_HEADING = 128, 64, 24
 EPOCHS, BATCH, HEADING_MASK, SEED = 3, 32, 0.4, 20261115
-ARM_TIMEOUT_S = 50 * 60
+ARM_TIMEOUT_S = 170 * 60
 FIXTURE_ROWS = 5000
 
 
@@ -169,7 +175,10 @@ def run_arm(name: str) -> None:
     torch.manual_seed(SEED)
     data = find_data()
     labels = json.load(open(os.path.join(data, "labels.json"), encoding="utf-8"))
-    train_rows, train_targets = targets_for(read_jsonl(os.path.join(data, "train.jsonl")), arm["labels"], labels)
+    rows = read_jsonl(os.path.join(data, "train.jsonl"))
+    if arm.get("batches"):
+        rows = [row for row in rows if row.get("batch") in arm["batches"]]
+    train_rows, train_targets = targets_for(rows, arm["labels"], labels)
     order = list(range(len(train_rows)))
     random.shuffle(order)
     size = 600 if SMOKE else arm["size"]
@@ -218,7 +227,8 @@ def run_arm(name: str) -> None:
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     lr = 5e-5 if "MiniLM" in arm["encoder"] else 3e-5
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
-    epochs = 1 if SMOKE else EPOCHS
+    epochs = 1 if SMOKE else arm.get("epochs", EPOCHS)
+    smoothing = arm.get("smoothing", 0.0)
     steps = epochs * math.ceil(len(train_rows) / BATCH)
     scheduler = get_linear_schedule_with_warmup(optimizer, int(0.06 * steps), steps)
 
@@ -235,30 +245,6 @@ def run_arm(name: str) -> None:
             p_true = (target * log_probs.exp()).sum(dim=-1)
             per_item = per_item * (1 - p_true) ** 2
         return per_item.mean()
-
-    started = time.time()
-    for epoch in range(epochs):
-        model.train()
-        # Assembled again every epoch so that a different share of headings is blanked each time.
-        encoded = encode(train_rows, HEADING_MASK)
-        indices = list(range(len(train_rows)))
-        random.shuffle(indices)
-        running, seen = 0.0, 0
-        for chunk, batch in batches(encoded, indices):
-            target = torch.tensor([train_targets[i] for i in chunk], dtype=torch.float, device=device)
-            with torch.autocast("cuda", enabled=use_amp):
-                logits = model(**batch).logits
-            loss = loss_of(logits, target)
-            optimizer.zero_grad()
-            scaler.scale(loss).backward()
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            scaler.step(optimizer)
-            scaler.update()
-            scheduler.step()
-            running += loss.item() * len(chunk)
-            seen += len(chunk)
-        print(f"[{name}] epoch {epoch + 1}/{epochs} loss {running / max(1, seen):.4f} ({time.time() - started:.0f}s)", flush=True)
 
     def predict(rows: list, with_heading: bool = True):
         model.eval()
@@ -294,10 +280,42 @@ def run_arm(name: str) -> None:
             accuracy_social=accuracy(lambda row: row.get("category") in SOCIAL),
         )
 
+    by_epoch = []
+    started = time.time()
+    for epoch in range(epochs):
+        model.train()
+        # Assembled again every epoch so that a different share of headings is blanked each time.
+        encoded = encode(train_rows, HEADING_MASK)
+        indices = list(range(len(train_rows)))
+        random.shuffle(indices)
+        running, seen = 0.0, 0
+        for chunk, batch in batches(encoded, indices):
+            target = torch.tensor([train_targets[i] for i in chunk], dtype=torch.float, device=device)
+            if smoothing:
+                target = target * (1 - smoothing) + smoothing / len(labels)
+            with torch.autocast("cuda", enabled=use_amp):
+                logits = model(**batch).logits
+            loss = loss_of(logits, target)
+            optimizer.zero_grad()
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            scaler.step(optimizer)
+            scaler.update()
+            scheduler.step()
+            running += loss.item() * len(chunk)
+            seen += len(chunk)
+        after = score(dev_rows, softmax(predict(dev_rows)))
+        by_epoch.append(dict(epoch=epoch + 1, loss=round(running / max(1, seen), 4), accuracy=after["accuracy"],
+                             kappa=after["kappa"], macro_f1=after["macro_f1"],
+                             per_label={k: after["per_label"][k] for k in KEY_LABELS}))
+        print(f"[{name}] epoch {epoch + 1}/{epochs} loss {running / max(1, seen):.4f} dev kappa {after['kappa']:.3f} "
+              f"({time.time() - started:.0f}s)", flush=True)
+
     dev_logits = predict(dev_rows)
     dev_probs = softmax(dev_logits)
     result = dict(arm=name, **arm, train_sentences=len(train_rows), train_seconds=round(time.time() - started),
-                  smoke=SMOKE, dev=score(dev_rows, dev_probs))
+                  smoke=SMOKE, dev=score(dev_rows, dev_probs), dev_by_epoch=by_epoch)
     if arm["input"] == "context":
         # Acceptance test (b): the same model with every heading removed.
         result["dev_no_heading"] = score(dev_rows, softmax(predict(dev_rows, with_heading=False)))
