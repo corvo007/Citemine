@@ -239,7 +239,8 @@ interface SetScore {
   directPapers: number;
   baselineDirectRate: number | null;
   baselineDirectPapers: number;
-  verdictDirect: number;
+  /** Judge-called direct passages that carry a label, and how many of those are grade 2. */
+  verdictDirectLabeled: number;
   verdictDirectGrade2: number;
 }
 
@@ -252,7 +253,7 @@ function emptyScore(): SetScore {
     directPapers: 0,
     baselineDirectPapers: 0,
     baselineDirectRate: null,
-    verdictDirect: 0,
+    verdictDirectLabeled: 0,
     verdictDirectGrade2: 0,
   };
 }
@@ -289,7 +290,7 @@ function score(runs: Run[]): void {
       t.labeled += m.length;
       t.directPapers += directPapers;
       t.baselineDirectPapers += baselinePapers;
-      t.verdictDirect += measured.filter((p) => p.verdict === "direct").length;
+      t.verdictDirectLabeled += m.filter((x) => x.p.verdict === "direct").length;
       t.verdictDirectGrade2 += m.filter((x) => x.p.verdict === "direct" && x.grade === 2).length;
       s.grade2 += m.filter((x) => x.grade === 2).length;
       s.labeled += m.length;
@@ -315,7 +316,7 @@ function score(runs: Run[]): void {
         `direct rate ${pct(t.directRate)} (top10 baseline ${pct(t.baselineDirectRate)})`,
         `direct papers ${(t.directPapers / t.questions).toFixed(2)}/question (top10 ${(t.baselineDirectPapers / t.questions).toFixed(2)})`,
         `label coverage ${t.labeled}/${t.measuredPassages}`,
-        `judge-called direct ${t.verdictDirect}, of those grade 2 ${t.verdictDirect > 0 ? pct(t.verdictDirectGrade2 / t.verdictDirect) : "—"}`,
+        `judge-called direct and labeled ${t.verdictDirectLabeled}, of those grade 2 ${t.verdictDirectLabeled > 0 ? pct(t.verdictDirectGrade2 / t.verdictDirectLabeled) : "—"}`,
       ].join("\n     "),
     );
   }
