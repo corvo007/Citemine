@@ -2,6 +2,8 @@
 
 日期：2026-11-07。对象：11-07 第二版语义选段后的生产管线（候选带 30 + `EvidenceRationale` 判读，回答读 direct 段）。原始工件在 `../es-experiment/quality-round/simulated-users-2026-11-07/`：题目（`questions.json`）、运行（`runs.json`、`rebuild_runs.py`）、判官材料（`build_dossiers.py`、`dossiers.json`、`md/`）、各判官标签（`judge_*.json`、`logs/`）、汇总（`aggregate.py`、`aggregate_output.txt`、`summary.json`）、人工锚点表（`human_anchor_blank.csv` + 答案键 `human_anchor_key.json`）。判官脚本 `scripts/judge-simulated-users.ts`。
 
+> 11-15 注：`work/es-experiment` 已于 11-14 整个删除，本文指向 `../es-experiment/...` 的路径（题目、判定条件、标签、脚本、锚点表）均已失效，见 `docs/plans/2026-11-07-second-stage-evidence-selection.md`「前提变化」。
+
 **结论先行：** 这轮能用的是相对结论和问题清单，不是绝对分数。判官材料把段落截到 1,500 字（回答）/ 900 字（列表），被评模型却读全文，"幻觉"计数因此虚高（见「幻觉标记」）；GPT 与 agy 额度中途耗尽，只覆盖 20 / 10 项；人工锚点未标。按「评测方法」第 4 条，本轮绝对数字不采信。
 
 ## 方法
