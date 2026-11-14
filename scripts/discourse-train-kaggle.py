@@ -99,6 +99,64 @@ def targets_for(rows: list, source: str, labels: list) -> tuple:
     return kept, vectors
 
 
+def softmax(logits, temperature: float = 1.0):
+    import numpy as np
+
+    scaled = logits / temperature
+    scaled = scaled - scaled.max(axis=1, keepdims=True)
+    exp = np.exp(scaled)
+    return exp / exp.sum(axis=1, keepdims=True)
+
+
+def fit_temperature(logits, gold: list) -> float:
+    """The temperature that minimises the negative log-likelihood of the gold labels."""
+    import numpy as np
+
+    rows = np.arange(len(gold))
+    candidates = [round(0.5 + 0.05 * i, 2) for i in range(51)]
+    return min(candidates, key=lambda t: float(-np.log(softmax(logits, t)[rows, gold] + 1e-12).mean()))
+
+
+def wilson_lower(hit: int, n: int) -> float:
+    if n == 0:
+        return 0.0
+    z, p = 1.96, hit / n
+    return (p + z * z / (2 * n) - z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n)
+
+
+def thresholds_for(probs, gold: list, labels: list) -> dict:
+    """
+    Per label, the lowest cut on the calibrated top probability at which precision on dev reaches 0.85 with at
+    least 15 predictions left. A label with no such cut gets no threshold and is not offered at all.
+    """
+    pred, top = probs.argmax(axis=1), probs.max(axis=1)
+    out = {}
+    for i, label in enumerate(labels):
+        for cut in [round(0.05 * k, 2) for k in range(20)]:
+            idx = [j for j in range(len(gold)) if pred[j] == i and top[j] >= cut]
+            if len(idx) >= 15 and sum(gold[j] == i for j in idx) / len(idx) >= 0.85:
+                out[label] = cut
+                break
+    return out
+
+
+def thresholded(probs, gold: list, labels: list, thresholds: dict) -> dict:
+    """Precision and recall of each label that has a threshold, counting only predictions at or above it."""
+    pred, top = probs.argmax(axis=1), probs.max(axis=1)
+    out = {}
+    for label, cut in thresholds.items():
+        i = labels.index(label)
+        idx = [j for j in range(len(gold)) if pred[j] == i and top[j] >= cut]
+        hit = sum(gold[j] == i for j in idx)
+        actual = sum(1 for g in gold if g == i)
+        out[label] = dict(
+            threshold=cut, predicted=len(idx), hit=hit, gold=actual,
+            precision=round(hit / max(1, len(idx)), 4), precision_lower=round(wilson_lower(hit, len(idx)), 4),
+            recall=round(hit / max(1, actual), 4),
+        )
+    return out
+
+
 def run_arm(name: str) -> None:
     import numpy as np
     import torch
@@ -121,24 +179,35 @@ def run_arm(name: str) -> None:
     dev_rows = read_jsonl(os.path.join(data, "dev.jsonl"))
 
     tokenizer = AutoTokenizer.from_pretrained(arm["encoder"])
-    sep = tokenizer.sep_token
+    cls_id, sep_id = tokenizer.cls_token_id, tokenizer.sep_token_id
+    token_cache = {}
 
-    def clip(text: str, limit: int) -> str:
-        ids = tokenizer.encode(text or "", add_special_tokens=False)[:limit]
-        return tokenizer.decode(ids)
+    def ids(text: str, limit: int) -> list:
+        key = (text, limit)
+        if key not in token_cache:
+            token_cache[key] = tokenizer.encode(text or "", add_special_tokens=False)[:limit]
+        return token_cache[key]
 
     def encode(rows: list, heading_mask: float, with_heading: bool = True) -> dict:
-        first, second = [], []
+        """
+        [CLS] target [SEP] heading [SEP] previous [SEP] next [SEP], token type 0 up to the first [SEP] and 1 after it.
+        Each part is cut at its own token limit and the ids are joined as they are: the serving code builds its
+        input the same way, so nothing depends on how a tokenizer re-reads decoded text.
+        """
+        out = dict(input_ids=[], token_type_ids=[], attention_mask=[])
         for row in rows:
-            first.append(clip(row["text"], MAX_TARGET))
-            if arm["input"] == "single":
-                continue
-            heading = row["heading"] if with_heading and random.random() >= heading_mask else ""
-            parts = [clip(heading, MAX_HEADING), clip(row["prev"], MAX_CONTEXT_PART), clip(row["next"], MAX_CONTEXT_PART)]
-            second.append(f" {sep} ".join(parts))
-        if arm["input"] == "single":
-            return tokenizer(first, truncation=True, max_length=MAX_TARGET + 2)
-        return tokenizer(first, second, truncation="only_second", max_length=MAX_TARGET + MAX_HEADING + 2 * MAX_CONTEXT_PART + 8)
+            first = [cls_id] + ids(row["text"], MAX_TARGET) + [sep_id]
+            second = []
+            if arm["input"] == "context":
+                heading = row["heading"] if with_heading and random.random() >= heading_mask else ""
+                second = (
+                    ids(heading, MAX_HEADING) + [sep_id] + ids(row["prev"], MAX_CONTEXT_PART) + [sep_id]
+                    + ids(row["next"], MAX_CONTEXT_PART) + [sep_id]
+                )
+            out["input_ids"].append(first + second)
+            out["token_type_ids"].append([0] * len(first) + [1] * len(second))
+            out["attention_mask"].append([1] * (len(first) + len(second)))
+        return out
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = AutoModelForSequenceClassification.from_pretrained(
@@ -169,7 +238,7 @@ def run_arm(name: str) -> None:
     started = time.time()
     for epoch in range(epochs):
         model.train()
-        # Re-encoded every epoch so that a different share of headings is blanked each time.
+        # Assembled again every epoch so that a different share of headings is blanked each time.
         encoded = encode(train_rows, HEADING_MASK)
         indices = list(range(len(train_rows)))
         random.shuffle(indices)
@@ -193,13 +262,13 @@ def run_arm(name: str) -> None:
     def predict(rows: list, with_heading: bool = True):
         model.eval()
         encoded = encode(rows, 0.0, with_heading)
-        probs = np.zeros((len(rows), len(labels)), dtype=np.float32)
+        logits = np.zeros((len(rows), len(labels)), dtype=np.float32)
         with torch.no_grad():
             for chunk, batch in batches(encoded, list(range(len(rows)))):
                 with torch.autocast("cuda", enabled=use_amp):
-                    logits = model(**batch).logits
-                probs[chunk] = torch.softmax(logits.float(), dim=-1).cpu().numpy()
-        return probs
+                    out = model(**batch).logits
+                logits[chunk] = out.float().cpu().numpy()
+        return logits
 
     def score(rows: list, probs) -> dict:
         gold = [labels.index(r["label"]) for r in rows]
@@ -224,22 +293,42 @@ def run_arm(name: str) -> None:
             accuracy_social=accuracy(lambda row: row.get("category") in SOCIAL),
         )
 
-    dev_probs = predict(dev_rows)
+    dev_logits = predict(dev_rows)
+    dev_probs = softmax(dev_logits)
     result = dict(arm=name, **arm, train_sentences=len(train_rows), train_seconds=round(time.time() - started),
                   smoke=SMOKE, dev=score(dev_rows, dev_probs))
     if arm["input"] == "context":
         # Acceptance test (b): the same model with every heading removed.
-        result["dev_no_heading"] = score(dev_rows, predict(dev_rows, with_heading=False))
-    np.save(os.path.join(OUT, f"dev-probs.{name}.npy"), dev_probs)
+        result["dev_no_heading"] = score(dev_rows, softmax(predict(dev_rows, with_heading=False)))
+    np.save(os.path.join(OUT, f"dev-logits.{name}.npy"), dev_logits)
 
     if name == FINAL:
+        dev_gold = [labels.index(r["label"]) for r in dev_rows]
+        temperature = fit_temperature(dev_logits, dev_gold)
+        thresholds = thresholds_for(softmax(dev_logits, temperature), dev_gold, labels)
         # A smoke run must not read the locked test split; it exercises this path on dev.
         test_rows = read_jsonl(os.path.join(data, "dev.jsonl" if SMOKE else "test.jsonl"))
-        test_probs = predict(test_rows)
-        result["test"] = score(test_rows, test_probs)
-        result["test_no_heading"] = score(test_rows, predict(test_rows, with_heading=False))
-        np.save(os.path.join(OUT, f"test-probs.{name}.npy"), test_probs)
-        result["export"] = export(model, tokenizer, name, dev_rows, encode, dev_probs, labels)
+        test_gold = [labels.index(r["label"]) for r in test_rows]
+        test_logits = predict(test_rows)
+        result["test"] = score(test_rows, softmax(test_logits))
+        result["test_no_heading"] = score(test_rows, softmax(predict(test_rows, with_heading=False)))
+        result["temperature"] = temperature
+        result["dev_thresholded"] = thresholded(softmax(dev_logits, temperature), dev_gold, labels, thresholds)
+        result["test_thresholded"] = thresholded(softmax(test_logits, temperature), test_gold, labels, thresholds)
+        np.save(os.path.join(OUT, f"test-logits.{name}.npy"), test_logits)
+        manifest = dict(
+            version=os.environ.get("DISCOURSE_VERSION", "r1"), encoder=arm["encoder"], labels=labels, input=arm["input"],
+            maxTarget=MAX_TARGET, maxHeading=MAX_HEADING, maxContextPart=MAX_CONTEXT_PART, temperature=temperature,
+            thresholds=thresholds,
+            # Shown without the reader asking: precision at the threshold holds on the locked test split.
+            highlightByDefault=[
+                label for label, row in result["test_thresholded"].items()
+                if row["precision"] >= 0.80 and row["precision_lower"] >= 0.70
+            ],
+            trainedOn=dict(sentences=len(train_rows), labels=arm["labels"], loss=arm["loss"]),
+        )
+        result["manifest"] = manifest
+        result["export"] = export(model, tokenizer, name, dev_rows, encode, dev_logits, labels, manifest)
 
     with open(os.path.join(OUT, "results.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(result) + "\n")
@@ -247,8 +336,8 @@ def run_arm(name: str) -> None:
     print(f"[{name}] dev kappa {result['dev']['kappa']:.3f} macro-F1 {result['dev']['macro_f1']:.3f} | {key}", flush=True)
 
 
-def export(model, tokenizer, name: str, dev_rows: list, encode, dev_probs, labels: list) -> dict:
-    """ONNX float and INT8 next to the tokenizer; the INT8 model must give the float model's labels on dev."""
+def export(model, tokenizer, name: str, dev_rows: list, encode, dev_logits, labels: list, manifest: dict) -> dict:
+    """ONNX float and INT8 next to the tokenizer and the manifest; the INT8 model must give the float model's labels on dev."""
     import numpy as np
     import onnxruntime as ort
     import torch
@@ -258,6 +347,7 @@ def export(model, tokenizer, name: str, dev_rows: list, encode, dev_probs, label
     os.makedirs(target, exist_ok=True)
     tokenizer.save_pretrained(target)
     json.dump(labels, open(os.path.join(target, "labels.json"), "w", encoding="utf-8"))
+    json.dump(manifest, open(os.path.join(target, "manifest.json"), "w", encoding="utf-8"), indent=2)
     cpu = model.float().cpu().eval()
     sample = tokenizer.pad(encode(dev_rows[:2], 0.0), return_tensors="pt")
     names = [k for k in ("input_ids", "attention_mask", "token_type_ids") if k in sample]
@@ -278,7 +368,7 @@ def export(model, tokenizer, name: str, dev_rows: list, encode, dev_probs, label
             out.append(session.run(["logits"], {k: batch[k].astype(np.int64) for k in names})[0])
         return np.concatenate(out).argmax(axis=1)
 
-    torch_labels = dev_probs.argmax(axis=1)
+    torch_labels = dev_logits.argmax(axis=1)
     float_labels, int8_labels = run(float_path), run(int8_path)
     return dict(
         float_mb=round(os.path.getsize(float_path) / 1e6, 1), int8_mb=round(os.path.getsize(int8_path) / 1e6, 1),
