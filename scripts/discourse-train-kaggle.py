@@ -39,7 +39,6 @@ ARMS = {
     "biomed-single": dict(encoder=BIOMED, input="single", loss="ce", labels="agree", size=0),
     "scibert-context": dict(encoder="allenai/scibert_scivocab_uncased", input="context", loss="ce", labels="agree", size=0),
     "minilm-context": dict(encoder="microsoft/MiniLM-L12-H384-uncased", input="context", loss="ce", labels="agree", size=0),
-    "deberta-xs-context": dict(encoder="microsoft/deberta-v3-xsmall", input="context", loss="ce", labels="agree", size=0),
     "biomed-context-focal": dict(encoder=BIOMED, input="context", loss="focal", labels="agree", size=0),
     "biomed-context-teacher-a": dict(encoder=BIOMED, input="context", loss="ce", labels="a", size=0),
     "biomed-context-teacher-b": dict(encoder=BIOMED, input="context", loss="ce", labels="b", size=0),
@@ -141,10 +140,9 @@ def run_arm(name: str) -> None:
     model = AutoModelForSequenceClassification.from_pretrained(
         arm["encoder"], num_labels=len(labels), id2label=dict(enumerate(labels)), label2id={l: i for i, l in enumerate(labels)}
     ).to(device)
-    # DeBERTa is known to produce NaN under fp16; it trains in full precision.
-    use_amp = device.type == "cuda" and "deberta" not in arm["encoder"]
+    use_amp = device.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
-    lr = 5e-5 if any(k in arm["encoder"] for k in ("MiniLM", "xsmall")) else 3e-5
+    lr = 5e-5 if "MiniLM" in arm["encoder"] else 3e-5
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
     epochs = 1 if SMOKE else EPOCHS
     steps = epochs * math.ceil(len(train_rows) / BATCH)
@@ -231,7 +229,8 @@ def run_arm(name: str) -> None:
     np.save(os.path.join(OUT, f"dev-probs.{name}.npy"), dev_probs)
 
     if name == FINAL:
-        test_rows = read_jsonl(os.path.join(data, "test.jsonl"))
+        # A smoke run must not read the locked test split; it exercises this path on dev.
+        test_rows = read_jsonl(os.path.join(data, "dev.jsonl" if SMOKE else "test.jsonl"))
         test_probs = predict(test_rows)
         result["test"] = score(test_rows, test_probs)
         result["test_no_heading"] = score(test_rows, predict(test_rows, with_heading=False))
@@ -289,7 +288,7 @@ def main() -> None:
     if len(sys.argv) > 2 and sys.argv[1] == "--arm":
         run_arm(sys.argv[2])
         return
-    os.system("pip install -q onnx onnxruntime sentencepiece protobuf scikit-learn > /dev/null 2>&1")
+    os.system("pip install -q onnx onnxruntime scikit-learn > /dev/null 2>&1")
     import torch
 
     wanted = [a for a in os.environ.get("DISCOURSE_ARMS", ",".join(ARMS)).split(",") if a]
