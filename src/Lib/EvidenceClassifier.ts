@@ -44,7 +44,7 @@ export const UNKNOWN_PLACEMENT: ChunkPlacement = {
  * by this n-gram classifier and must not be filtered by it.
  */
 export function isLatinLanguageCode(code: string | null | undefined): boolean {
-  if (!code) return true;
+  if (code == null || code.length === 0) return true;
   const lower = code.toLowerCase().trim();
   const nonLatinCodes = new Set([
     "zh",
@@ -228,7 +228,7 @@ function model(): LoadedModel {
 
 /** Probability that the chunk is not evidence. Restricted to Latin-script languages. */
 export function nonEvidenceScore(body: string, placement: ChunkPlacement): number {
-  if (placement.language && !isLatinLanguageCode(placement.language)) return 0;
+  if (!isLatinLanguageCode(placement.language)) return 0;
   if (!isLatinScriptLanguage(body)) return 0;
   const { bias, weights } = model();
   let z = bias;
