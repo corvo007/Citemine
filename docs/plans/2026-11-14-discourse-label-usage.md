@@ -473,7 +473,10 @@ DR 讨论节的提示词指引排在 E3 之后，并随下一次完整 DR 运行
 **结论**：三路都没过线，HTML 差得最远。这不是沿用规则能修的（按教训 #70，歧义信号上调规则只是交换误差，HTML 这边连信号都没有），本项不实施，证据卡和抽屉的小节标题保持现在的显示（HTML 与 11-10 后入库的 PDF 显示所在那一级小标题；旧 PDF 段落不显示）。
 
 **要做就得改提取层，记为开放问题**（§6 第 3 条）：
-- HTML：解析时保留标题路径（`Section` 加 `path`，Markdown 按层级输出标题，`markdownToRegions` 维护标题栈，另存到 `rawPayload`，不改 `caption`，以免改变检索文本和模型的输入）。PMC 这条链路改完后，归属基本等于 JATS 顶层标题的归类。其他 HTML 来源（Elsevier、出版社网页）要逐个查；只对新入库的论文生效（存量重处理已放弃）。
+- HTML：解析时保留标题路径（`Section` 加 `path`，Markdown 按层级输出标题，`markdownToRegions` 维护标题栈，另存到 `rawPayload`，不改 `caption`，以免改变检索文本和模型的输入）。PMC 这条链路改完后，归属基本等于 JATS 顶层标题的归类。只对新入库的论文生效（存量重处理已放弃）。
+  - 11-14 查的改动范围（用户问“要改多少、能不能可靠提取”）：库里 1,848 篇 HTML 全文，约 61% 来自结构化 XML 接口（Elsevier 526、Springer JATS 355、Europe PMC JATS 约 248），层级在原始数据里是嵌套元素，压平发生在两个解析器里（JATS 一个、Elsevier 一个，各有有序和兜底两个递归）；约 39% 来自出版社网页，经 Defuddle 转成的 Markdown 里层级本来就在，只是 `markdownToRegions` 只留最近一个标题。
+  - 网页抽查：库里 8 个主要网页来源各取 3 篇，用入库同一个函数抓取。能抓到的 14 页（Frontiers、PMC 网页、Wiley、OUP、PLOS、T&F）标题层级都完整（`##` 顶层、`###` 子小节、`####` 再下一级，结构化摘要的小标题也挂在 Abstract 下）；Nature 3 页现在返回付费墙页面，Wiley / OUP / T&F 有 6 页被 Cloudflare 挡住，没法测。
+  - 估计改动：保留层级约 60–80 行、4 个文件（两个解析器、`sectionsToMarkdown`、`markdownToRegions` 与 `ContentRegion` / 投影各几行）；`markdownToRegions` 也被远程 OCR（GLM-OCR、PaddleOCR、MinerU）共用，它们的 Markdown 同样受益。在此之上做归属与显示约 100 行。验收：300 篇 PMC 上重跑 E2 的 HTML 一路，且投影出的对象除新字段外与改动前逐条相同。
 - PDF：取决于版面模型的标题检测，不在本计划范围。
 
 另外，这影响重训设计里的一个前提（第一原则 #20）：`2026-11-14-discourse-classifier-retrain.md` §4.1 写“章节由小节标题路径归一化给出”，而 HTML 一路实际上没有标题路径。模型本身不受影响（训练与线上看到的都是同一个最近一级标题），受影响的只是“章节由代码给出”这一承诺。
