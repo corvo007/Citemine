@@ -356,10 +356,13 @@ async function judgePool(poolPath: string, outDir: string): Promise<void> {
 // ── paired comparison ─────────────────────────────────────────
 
 /**
- * Two rounds compared question by question on the slots both of them labeled (the plan's paired
- * protocol, 11-15). There is no absolute pass line: this prints the deltas and the overlap they rest
- * on, and says nothing about whether a difference is real — the tolerance comes from a null round
- * (the same code replayed twice), which has not been measured yet.
+ * Two rounds compared question by question (the plan's paired protocol, 11-15). The headline numbers
+ * are each round's own measured set, because that is where a change acts and where the replay noise
+ * lives: which passages reach the top k differs between replays (the planner rewrites the query), while
+ * labels are cached per passage. The slots both rounds labeled are printed too, as a check that the
+ * labels themselves did not move — restricted to those slots the difference is ~0 by construction, so
+ * that figure can never detect a regression on its own (learned from the 11-15 null round).
+ * There is no absolute pass line; the 11-15 null round puts the noise floor near 1 pp.
  */
 function compare(now: Run[], before: Run[]): void {
   const labels = loadLabels();
@@ -368,11 +371,10 @@ function compare(now: Run[], before: Run[]): void {
   const sizeNow = measuredCount(now);
   const sizeBefore = measuredCount(before);
   if (sizeNow !== sizeBefore) incomplete.push(`measured sizes differ: ${sizeNow} now against ${sizeBefore} before`);
-  const sums: Record<string, { g2a: number; na: number; g2b: number; nb: number; pa: number; pb: number; q: number }> =
-    {
-      dev: { g2a: 0, na: 0, g2b: 0, nb: 0, pa: 0, pb: 0, q: 0 },
-      hard: { g2a: 0, na: 0, g2b: 0, nb: 0, pa: 0, pb: 0, q: 0 },
-    };
+  /** Own-set totals (the headline) and, separately, the slots both rounds labeled (the label check). */
+  const blank = () => ({ g2a: 0, na: 0, g2b: 0, nb: 0, pa: 0, pb: 0, q: 0 });
+  const own: Record<string, ReturnType<typeof blank>> = { dev: blank(), hard: blank() };
+  const sums: Record<string, ReturnType<typeof blank>> = { dev: blank(), hard: blank() };
   const thin: string[] = [];
   for (const run0 of now) {
     const question = questions.get(run0.id);
@@ -387,6 +389,17 @@ function compare(now: Run[], before: Run[]): void {
       );
     const a = graded(run0);
     const b = graded(old);
+    // Each round on its own measured set: this is what a change moves, and what the replay noise hits.
+    const o = own[question.set];
+    if (o != null) {
+      o.q++;
+      o.na += a.size;
+      o.nb += b.size;
+      o.g2a += [...a.values()].filter((x) => x.grade === 2).length;
+      o.g2b += [...b.values()].filter((x) => x.grade === 2).length;
+      o.pa += new Set([...a.values()].filter((x) => x.grade === 2).map((x) => x.workId)).size;
+      o.pb += new Set([...b.values()].filter((x) => x.grade === 2).map((x) => x.workId)).size;
+    }
     // Only slots both rounds labeled: the candidate pools differ between replays (planner rewrites).
     const shared = [...a.keys()].filter((id) => b.has(id));
     const measuredMin = Math.min(a.size, b.size);
@@ -409,22 +422,24 @@ function compare(now: Run[], before: Run[]): void {
     s.pb += new Set(shared.filter((id) => b.get(id)?.grade === 2).map((id) => b.get(id)?.workId)).size;
   }
   const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
-  console.log(`paired on the slots both rounds labeled, measured set ${sizeNow}\n`);
-  for (const [set, s] of Object.entries(sums)) {
-    if (s.q === 0) continue;
+  const line = (set: string, s: ReturnType<typeof blank>, slots: string) => {
     const rateB = s.nb > 0 ? s.g2b / s.nb : 0;
     const rateA = s.na > 0 ? s.g2a / s.na : 0;
-    console.log(
-      [
-        `${set.padEnd(4)} n=${s.q} on ${s.na} shared labeled slots`,
-        `direct rate ${pct(rateB)} → ${pct(rateA)} (${((rateA - rateB) * 100).toFixed(1)} pp)`,
-        `direct papers ${(s.pb / s.q).toFixed(2)} → ${(s.pa / s.q).toFixed(2)} per question`,
-      ].join("\n     "),
-    );
-  }
-  if (thin.length > 0) console.log(`\nleft out, under half the slots in common: ${thin.join(", ")}`);
+    return [
+      `${set.padEnd(4)} n=${s.q}, ${s.nb} → ${s.na} ${slots}`,
+      `direct rate ${pct(rateB)} → ${pct(rateA)} (${((rateA - rateB) * 100).toFixed(1)} pp)`,
+      `direct papers ${(s.pb / s.q).toFixed(2)} → ${(s.pa / s.q).toFixed(2)} per question`,
+    ].join("\n     ");
+  };
+  console.log(`measured set ${sizeNow}; previous round first, this round second\n`);
+  console.log("each round on its own measured set — the headline:");
+  for (const [set, s] of Object.entries(own)) if (s.q > 0) console.log(line(set, s, "labeled slots"));
+  console.log("\nslots both rounds labeled — a check that the labels held still, not a regression test:");
+  for (const [set, s] of Object.entries(sums)) if (s.q > 0) console.log(line(set, s, "shared labeled slots"));
+  if (thin.length > 0) console.log(`\nleft out of the shared view, under half in common: ${thin.join(", ")}`);
   console.log(
-    "\nno pass line by design (user, 11-15): a difference here is an observation until the null round fixes the noise floor.",
+    "\nno pass line by design (user, 11-15). The 11-15 null round (same code, two replays) moved the own-set" +
+      "\ndirect rate by 0.9 pp on the development set and 0.3 pp on the hard set: read smaller differences as noise.",
   );
 }
 
