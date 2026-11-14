@@ -81,23 +81,41 @@ for (let rep = 0; rep < repeats; rep++) {
   for (const arm of order) {
     let raw = "";
     let inputTokens = 0;
+    let emptyStreams = 0;
     const startedAt = Date.now();
-    for await (const delta of streamChat(
-      systems[arm],
-      prompt,
-      settings.llm.answer,
-      AbortSignal.timeout(300_000),
-      (u) => {
-        inputTokens = u.inputTokens;
-      },
-    ))
-      raw += delta;
+    // An empty stream is not an answer (lesson #73); long generations sometimes end empty, so one retry.
+    for (let attempt = 0; attempt < 2 && raw.trim().length === 0; attempt++) {
+      if (attempt > 0) emptyStreams++;
+      raw = "";
+      for await (const delta of streamChat(
+        systems[arm],
+        prompt,
+        settings.llm.answer,
+        AbortSignal.timeout(300_000),
+        (u) => {
+          inputTokens = u.inputTokens;
+        },
+      ))
+        raw += delta;
+    }
+    if (raw.trim().length === 0) throw new Error(`${queryId} ${arm}#${rep}: empty answer twice`);
     const answer = dropUnmappedCitations(
       remapShortCitations(bracketBareShortTags(normalizeCitationBrackets(raw), idMap, prompt), idMap),
       validIds,
     );
     const seconds = (Date.now() - startedAt) / 1000;
-    out.push({ queryId, question: query.question, intent: plan.queryIntent, arm, rep, read: evidence.length, inputTokens, seconds, answer });
+    out.push({
+      queryId,
+      question: query.question,
+      intent: plan.queryIntent,
+      arm,
+      rep,
+      read: evidence.length,
+      inputTokens,
+      seconds,
+      emptyStreams,
+      answer,
+    });
     console.log(`${queryId} ${arm}#${rep}: ${answer.length} chars, ${seconds.toFixed(0)} s`);
   }
 }
