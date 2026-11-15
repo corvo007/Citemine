@@ -81,6 +81,10 @@ export interface ToolContext {
   /** Evidence objectIds already shown to this agent in full. A repeat is rendered as one line, since the
    *  text is already in the agent's context and every repeated chunk is a fresh cache miss. Reset per loop. */
   shownEvidence?: Set<string>;
+  /** Present for DR roles only (11-15, user): the first passage of each paper this agent sees carries the
+   *  paper's abstract (species, design, population), later ones point back; paperId → that passage's reference.
+   *  Reset per loop. The follow-up leaves it unset. */
+  givenAbstracts?: Map<string, string>;
   tracer?: Tracer;
 }
 
@@ -218,6 +222,7 @@ export async function runAgentLoop(opts: {
   // Populate allowedTools from the role's tool set so batch_execute enforces role restrictions
   ctx.allowedTools = new Set(tools.map((t) => t.name));
   ctx.shownEvidence = new Set();
+  if (ctx.givenAbstracts != null) ctx.givenAbstracts = new Map();
   const loopStart = Date.now();
   const agentTid = ctx.tracer?.allocateTid(PID.DR_AGENTS, ctx.agentId) ?? 0;
   const contextWindow = await getContextWindow(config.model, config.baseModel);

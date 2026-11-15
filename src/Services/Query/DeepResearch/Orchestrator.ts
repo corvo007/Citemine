@@ -941,6 +941,7 @@ async function runCoordinator(
     tracer: drTracer,
     evidenceRegistry,
     searchLibraryCache: searchLibraryCache ?? new Map(),
+    givenAbstracts: new Map(),
     domainEvidenceStore: domainEvidenceStore ?? new DomainEvidenceStore(),
   };
 

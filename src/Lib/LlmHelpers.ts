@@ -14,6 +14,27 @@ export function formatChunkLabel(chunkIndex: number): string {
 // ── Evidence Block Formatting ──────────────────────────────
 
 /**
+ * Abstracts for the study context of DR results: `byPaper` holds those not yet given to this agent;
+ * `given` maps each paper whose abstract the agent has read to the passage that carried it, and grows here.
+ */
+export interface PaperAbstracts {
+  byPaper: Map<string, string>;
+  given: Map<string, string>;
+}
+
+/** The abstract with a paper's first passage (passages rarely name species, design or population), a
+ *  pointer back with its later ones; an abstract-only paper's passages are its abstract already. */
+function studyContextLine(r: RetrieveResult, ref: string, abstracts: PaperAbstracts | undefined): string {
+  if (abstracts == null || !r.fullTextAvailable) return "";
+  const earlier = abstracts.given.get(r.paperId);
+  if (earlier != null) return `Study context: same paper as ${earlier}\n`;
+  const text = abstracts.byPaper.get(r.paperId);
+  if (text == null) return "";
+  abstracts.given.set(r.paperId, ref);
+  return `Study context (abstract): ${text}\n`;
+}
+
+/**
  * Format RetrieveResult[] as semantic evidence blocks for LLM consumption.
  *
  * LiRA (arXiv:2510.05138) showed that semantic citation anchors like
@@ -27,6 +48,7 @@ export function formatEvidenceBlocks(
   results: RetrieveResult[],
   shortTags?: ShortTagRegistry,
   shown?: Set<string>,
+  abstracts?: PaperAbstracts,
 ): string {
   if (results.length === 0) return "No evidence found for this query.";
 
@@ -63,14 +85,19 @@ export function formatEvidenceBlocks(
       r.linkedNctIds != null && r.linkedNctIds.length > 0
         ? ` | studyUnit:${r.linkedNctIds.join(",")} (trial-linked result/protocol publication and registry are one study, not independent evidence)`
         : "";
-    const source = `paperId: ${r.paperId}${idPart}${chunk}${typeTag}${doiStr}${pmidStr}${ftTag}${sourceUnit}${studyUnit} | score=${r.score.toFixed(2)}`;
-    return `${header}\n${r.content}\n${source}`;
+    const source = `paperId: ${r.paperId}${idPart}${chunk}${typeTag}${doiStr}${pmidStr}${ftTag}${sourceUnit}${studyUnit} | retrieval score=${r.score.toFixed(2)}`;
+    // Stable short tags name the passage; per-call [E#] repeat across calls, so the objectId does.
+    const context = studyContextLine(r, shortTags != null ? label : `objectId ${r.objectId}`, abstracts);
+    return `${header}\n${context}${r.content}\n${source}`;
   });
 
+  // Whose number it is (lesson #81): the search's own ranking, not a verdict that the passage answers.
+  const scoreNote =
+    " Retrieval score is the search ranking's topic-similarity score (reranker, or rank fusion without one), not a judgment that a passage answers the question.";
   const footer =
     shortTags != null
-      ? `\n\n---\nUse paperId for get_paper_details/get_references. Cite evidence in your report with the [E#] tag shown at the start of each result (e.g. [E1]) — copy it exactly.`
-      : `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (e.g. [ctx-xxxxxxxx]) for citations in reports.`;
+      ? `\n\n---\nUse paperId for get_paper_details/get_references. Cite evidence in your report with the [E#] tag shown at the start of each result (e.g. [E1]) — copy it exactly.${scoreNote}`
+      : `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (e.g. [ctx-xxxxxxxx]) for citations in reports.${scoreNote}`;
   const unitInstruction =
     shortTags != null
       ? " Results sharing sourceUnit are the same bibliographic paper and count once. A paper and registry sharing studyUnit are not independent confirmation."

@@ -26,6 +26,7 @@ import { jsonrepair } from "jsonrepair";
 import {
   getPaperMetadata,
   batchGetPaperSummaries,
+  batchGetAbstracts,
   getCorpusOverview as repoGetCorpusOverview,
   removePaperFromLibrary,
   readPaperChunks,
@@ -427,7 +428,21 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
           },
         });
       }
-      return { result: formatEvidenceBlocks(chunks, ctx.shortTagRegistry, ctx.shownEvidence), isTerminal: false };
+      // DR roles get each paper's abstract once, with its first passage (11-15, user); the follow-up does not.
+      const given = ctx.givenAbstracts;
+      const abstracts =
+        given != null
+          ? {
+              byPaper: batchGetAbstracts([
+                ...new Set(chunks.filter((chunk) => !given.has(chunk.paperId)).map((chunk) => chunk.paperId)),
+              ]),
+              given,
+            }
+          : undefined;
+      return {
+        result: formatEvidenceBlocks(chunks, ctx.shortTagRegistry, ctx.shownEvidence, abstracts),
+        isTerminal: false,
+      };
     }
     case "read_paper": {
       const params = parseLlmArgs(readPaperParamsSchema, args);

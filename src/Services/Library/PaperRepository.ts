@@ -225,6 +225,20 @@ export function batchGetPaperMetadata(paperIds: string[]): Map<string, PaperMeta
   return batchMap(paperIds, read, mapRowToPaperMetadata);
 }
 
+/** Cleaned abstracts by paper id; a paper without one is absent. For the study context DR search results carry. */
+export function batchGetAbstracts(paperIds: string[]): Map<string, string> {
+  const result = new Map<string, string>();
+  for (let i = 0; i < paperIds.length; i += 900) {
+    const ids = paperIds.slice(i, i + 900);
+    const rows = db.select({ id: works.id, abstract: works.abstract }).from(works).where(inArray(works.id, ids)).all();
+    for (const row of rows) {
+      const text = cleanAbstractText(row.abstract)?.trim() ?? "";
+      if (text.length > 0) result.set(row.id, text);
+    }
+  }
+  return result;
+}
+
 /** Batch metadata without abstracts, neither read nor cleaned: for citation lines and badges. */
 export function batchGetPaperSummaries(paperIds: string[]): Map<string, PaperSummary> {
   const read = (ids: string[]) => db.select(summaryColumns).from(works).where(inArray(works.id, ids)).all();
