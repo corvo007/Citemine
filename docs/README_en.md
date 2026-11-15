@@ -17,7 +17,7 @@
   <p>
     <a href="#quick-start">🚀 Quick Start</a> ·
     <a href="#example-output">📄 Example Output</a> ·
-    <a href="#key-features">✨ Key Features</a> ·
+    <a href="#three-entry-points">✨ Three Entry Points</a> ·
     <a href="#in-house-technology">🔬 In-House Tech</a> ·
     <a href="https://github.com/corvo007/Citemine/releases">📥 Download Release</a> ·
     <a href="https://github.com/corvo007/Citemine/issues">🐛 Issues</a> ·
@@ -72,21 +72,38 @@ Gathering evidence on a drug, mechanism, or clinical regimen is grueling manual 
 
 ---
 
-## Key Features
+## Three Entry Points
 
-| Capability | What It Does for Your Research |
+The sidebar has three items, **Search** (quick search), **Deep Research** and **Papers**, plus Settings. We deliberately leave out paper feeds, author profiles, citation graphs and AI single-paper reading: CiteMine does one thing, finding the right evidence and reading it right.
+
+The options you see are the ones only you can judge:
+
+- **Quick Search**: where to search (Local / Hybrid / Online), output mode (With answer / Evidence only), search scope, and paper preference (Balanced / Classics first / Recent first).
+- **Deep Research**: one input box. Ask for a language, a focus or a comparison table in the question itself.
+- **Settings**: models, data sources and Zotero. Timeouts, proxies and the OCR mode are there for unusual networks or machines; the defaults need no changes.
+
+How many passages the answer reads, how many passages per paper, how many papers to download, the thresholds for sentence labels, how many judging calls run at once: none of these are left to you, because you would have nothing to set them by. We set them, and the reasoning is in this repository (for example the [threshold acceptance](plans/2026-11-14-discourse-classifier-retrain.md), the [latency tuning](reports/2026-11-08-quick-search-latency-tuning.md) and the [retrieval regression set](reports/2026-11-15-retrieval-regression-rebuild.md)).
+
+| What you see | What sits underneath |
 | :--- | :--- |
-| 🔍 **Full-Text & Table Mining** | Goes far beyond abstracts: our native engine extracts full-text paragraphs, Markdown tables, and figure captions, grounding citations in exact passages and data cells. |
-| 🎯 **Passage-by-Passage Rationale** | Every listed passage (up to 100) undergoes independent LLM adjudication — identifying study design (RCT/cohort), patient populations, and relevance rationale with verbatim quotes; judging runs in the background, so the answer never waits for it. |
-| 🧪 **Cross-Source Triangulation** | Reconciles academic publications with ClinicalTrials.gov, FDA Structured Product Labels (SPL), FAERS adverse event reports, and EMA filings within a unified report. |
-| 🧠 **Autonomous Deep Research** | Coordinator → Researcher → Evaluator → Writer → Reviewer multi-agent orchestration; autonomously audits 1,000+ evidence items to produce publication-grade narrative reviews complete with diagrams and tables. |
-| 📋 **Evidence-Only Mode (Zero-Bias)** | Don't want AI-generated conclusions? Switch to "List Evidence Only": breaks your question into sub-aspects and presents categorized passages and quotes so you can draw your own conclusions. |
-| 💬 **Contextual Iterative Follow-Ups** | Continue the conversation on any answer, review report, or evidence card. When existing evidence falls short, CiteMine autonomously searches online, downloads new PDFs, and updates your evidence base. |
-| 📌 **Targeted `@` Paper Mentions** | Type `@` in any input box to anchor on specific papers from your library by author, year, or title: Quick Search guarantees their inclusion in the evidence list, and Deep Research reads them first. |
-| ⚡ **GPU-Accelerated Native PDF Parser** | Powered by our native C++ addon ([`@citemine/docext`](../packages/docext)), integrating MuPDF, PP-DocLayoutV3 layout analysis, fine-tuned TATR table extraction, and glyph recovery. About 126 ms per page on Apple Silicon; a 66-page paper in 8.4 s. |
-| 🏠 **Local-First & Complete Privacy** | Your paper library, LanceDB vector database, and search history reside 100% on your machine. Papers are deduplicated globally with flexible tag-based library organization. |
-| 🤖 **22 Native MCP Tools** | Full Model Context Protocol (MCP) server support enables Claude Code, Cursor, Windsurf, and custom agents to leverage your local literature and biomedical databases directly. |
-| 📤 **Academic Workflow Integration** | Export reports directly to Word (.docx) or Markdown; export references to RIS / BibTeX, or sync bi-directionally with your Zotero library. |
+| Click a superscript in the answer and land on the source paragraph, with the paper's abstract folded above it | The retrieval unit is a full-text paragraph, not a whole abstract; the local PDF engine reads PDFs into paragraphs with their sections; an evidence classifier keeps out references, copyright notices and funding acknowledgements |
+| Doses and adverse-event rates come out right | A table model fine-tuned on PubTables-v2 (median cell F1 0.970 on 600 new papers); glyph recovery turns "25 mg ml21" back into "25 μg ml⁻¹" |
+| One click in the evidence panel shows research gaps, limitations and future work | A local BiomedBERT model labels each sentence's function, with thresholds set on a sample from the library and accepted on a separate batch of papers (precision 0.88–0.91) |
+| One long paper can't crowd out the results, and both classics and recent work show up | At most two passages per paper; online candidates get download slots by rank, and classics cited by many of the candidates come in through a separate path |
+| Evidence appears first; the answer doesn't wait for the judging | The answer starts from the top 60 passages right away while passage-by-passage judging covers the whole list in the background |
+| One question returns a full review | Coordinator → Researcher → Evaluator → Writer → Reviewer agents work together and write after auditing over a thousand evidence items |
+
+Methods and measured numbers for each layer are in [In-House Technology](#in-house-technology).
+
+**Also there when you need it:**
+
+- 📋 **Evidence only**: when you don't want the AI's conclusion, passages and verbatim quotes are grouped by the aspects of your question, and the judgement stays with you.
+- 💬 **Follow-ups**: keep asking on any answer, report or evidence card; when local evidence falls short, CiteMine searches online, downloads new papers and adds them to your library.
+- 📌 **`@` mentions**: all three input boxes can `@` a paper in your library. Quick Search always includes its evidence; Deep Research reads it first.
+- 🧪 **Cross-source checks**: papers plus ClinicalTrials.gov, FDA labels (SPL), FAERS, EMA and 18 databases in all, compared within one report.
+- 🏠 **Local-first**: the library, the vector index and your search history stay on your machine; each paper is stored once and can belong to several libraries.
+- 🤖 **22 MCP tools**: Claude Code, Cursor and other agents can call them directly.
+- 📤 **Export**: reports to Word or Markdown, references to RIS / BibTeX, or sync with Zotero.
 
 ---
 
