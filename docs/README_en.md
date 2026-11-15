@@ -9,7 +9,7 @@
   <p>
     📚 <b>100+</b> Traceable Citations / Report ·
     🧪 <b>18</b> Trial &amp; Regulatory Databases ·
-    ⚡ <b>2.7s</b> Native GPU-Accelerated PDF Parser ·
+    ⚡ <b>126 ms</b>/page Native Local PDF Parser ·
     🤖 <b>22</b> MCP Tools ·
     🏠 <b>100%</b> Local-First &amp; Privacy
   </p>
@@ -18,6 +18,7 @@
     <a href="#quick-start">🚀 Quick Start</a> ·
     <a href="#example-output">📄 Example Output</a> ·
     <a href="#key-features">✨ Key Features</a> ·
+    <a href="#in-house-technology">🔬 In-House Tech</a> ·
     <a href="https://github.com/corvo007/Citemine/releases">📥 Download Release</a> ·
     <a href="https://github.com/corvo007/Citemine/issues">🐛 Issues</a> ·
     <a href="../README.md">🌐 中文</a>
@@ -82,12 +83,57 @@ Gathering evidence on a drug, mechanism, or clinical regimen is grueling manual 
 | 📋 **Evidence-Only Mode (Zero-Bias)** | Don't want AI-generated conclusions? Switch to "List Evidence Only": breaks your question into sub-aspects and presents categorized passages and quotes so you can draw your own conclusions. |
 | 💬 **Contextual Iterative Follow-Ups** | Continue the conversation on any answer, review report, or evidence card. When existing evidence falls short, CiteMine autonomously searches online, downloads new PDFs, and updates your evidence base. |
 | 📌 **Targeted `@` Paper Mentions** | Type `@` in any input box to anchor on specific papers from your library by author, year, or title: Quick Search guarantees their inclusion in the evidence list, and Deep Research reads them first. |
-| ⚡ **GPU-Accelerated Native PDF Parser** | Powered by our native C++ addon ([`@citemine/docext`](../packages/docext)), integrating MuPDF, PP-DocLayoutV3 layout analysis, and TATR table extraction. Parses an 11-page paper in 2.7s with GPU acceleration. |
+| ⚡ **GPU-Accelerated Native PDF Parser** | Powered by our native C++ addon ([`@citemine/docext`](../packages/docext)), integrating MuPDF, PP-DocLayoutV3 layout analysis, fine-tuned TATR table extraction, and glyph recovery. About 126 ms per page on Apple Silicon; a 66-page paper in 8.4 s. |
 | 🏠 **Local-First & Complete Privacy** | Your paper library, LanceDB vector database, and search history reside 100% on your machine. Papers are deduplicated globally with flexible tag-based library organization. |
 | 🤖 **22 Native MCP Tools** | Full Model Context Protocol (MCP) server support enables Claude Code, Cursor, Windsurf, and custom agents to leverage your local literature and biomedical databases directly. |
 | 📤 **Academic Workflow Integration** | Export reports directly to Word (.docx) or Markdown; export references to RIS / BibTeX, or sync bi-directionally with your Zotero library. |
 
 ---
+
+## In-House Technology
+
+Good evidence depends on reading the literature right at every layer: a single glyph in a PDF, a single table cell, and which few dozen passages the model gets to read. CiteMine builds each of these for scientific papers. Every number below comes from a measurement report in this repository; follow the links for methods and limitations.
+
+### ⚡ docext: a native, local PDF engine
+
+[`@citemine/docext`](../packages/docext) is our C++ native addon. It turns a PDF into structured text with sections, tables and captions, entirely on your machine.
+
+- **Pipeline**: MuPDF rendering and text layer → PP-DocLayoutV3 layout detection (25 region classes, ONNX Runtime: CoreML / DirectML / CPU) → TATR table structure recognition (NCNN: Metal / Vulkan / CPU) → paragraph splitting and assembly.
+- **Speed**: 126 ms per page on an Apple M5 (6 papers, 156 pages, warm), 8.4 s for a 66-page paper. Pages are pipelined and the compiled layout model is cached. Measured before the fine-tuned table model shipped, which adds about 30 ms per table. [Report](reports/2026-11-08-local-extraction-speedup-candidates.md)
+
+### 📊 Table recovery: a table model fine-tuned on PubTables-v2
+
+Adverse-event rates and subgroup results live almost only in tables. CiteMine fine-tunes the TATR table structure model on PubTables-v2 and de-duplicates overlapping header boxes.
+
+- On 300 PMC papers with 556 tables scored against the JATS source: median cell-adjacency F1 **0.936 → 0.964**, tables with F1 ≥ 0.9 up from 55.4% to **61.4%**, header-row recall 89.6% → **98.0%**.
+- On 600 further papers (1,443 tables), median F1 0.950 → **0.970**. Known limitation: cells with line breaks are split into extra rows slightly more often. [Report](reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md)
+
+### 🔤 Glyph recovery: reading garbled text back into the right characters
+
+Some PDFs display correctly but carry a wrong text layer: the font puts symbols on ASCII code points with no mapping, so "≥1.0 × 10⁹/L" reads as "$1.0 3 10⁹/L" and "25 μg ml⁻¹" as "25 mg ml21". Once a dose or unit is wrong, the evidence can't be trusted.
+
+- **Two layers**: rules first (glyph outline fingerprints, glyph names, Symbol encodings); whatever the rules can't fix goes to a 1.2M-parameter CNN that reads the outline (2,482 classes). A glyph it isn't sure of stays unread rather than guessed.
+- **Results**: trained on 48,519 PMC papers with JATS and tested on held-out papers. In papers with no font mapping at all, 0 of 1,445 reviewed glyph outlines were misread; sporadic missing glyphs are misread 0.081% of the time; no digit was misread. [Report](reports/2026-11-10-glyph-classifier-comparison.md)
+
+### 🧹 Evidence classifier: which text counts as evidence
+
+References, copyright notices, author details and funding statements in search results push real evidence out. A local n-gram and structure classifier (about 0.7 MB, 0.2 ms per passage) decides whether each passage is evidence, replacing the old regex rules; text the layout model already marks as references or margin notes is dropped at extraction.
+
+- On a labelled set kept out of training: **0.79%** of evidence wrongly dropped, **91.7%** of non-evidence caught, against 4.97% and 47.4% for the regex rules. The set has 205 human labels; the rest are LLM labels. [Research](research/2026-11-10-evidence-classifier-research.md)
+
+### 🧭 Discourse classifier: research gaps and limitations at a glance
+
+A BiomedBERT model (INT8, about 110 MB) labels the function of every sentence on your CPU: background, research gap, objective, method, result, limitation, future work and more. It runs at about 55 sentences per second in the background and yields to quick search.
+
+- The evidence list can be filtered to research gaps, limitations and future work, and the source drawer highlights those sentences.
+- On a sample from other papers in the library, these three labels reach a precision of **0.91 / 0.91 / 0.88** (100 sentences each, LLM-labelled, not human-checked). [Design and acceptance](plans/2026-11-14-discourse-classifier-retrain.md)
+
+### 🔍 Retrieval and evidence orchestration
+
+- **Hybrid recall**: the planner extracts core entities and rewrites the question across languages; FTS5 keyword search (AND / OR / entity-only) and vector search run side by side, are fused with RRF, and the reranker scores every candidate.
+- **Breadth first**: at most 2 passages per paper and 100 in the list, so one long paper can't fill the results.
+- **The answer doesn't wait for the judge**: it starts from the top 60 passages (adjustable) right away while the evidence judge annotates the whole list in the background; passages the answer didn't read are folded away.
+- **Online slots go by rank**: candidates from all sources are de-duplicated and ranked together, and download and ingest slots follow that rank, so a paper that downloads first can't displace a higher-ranked one. Classics cited by many of the candidates come in through a separate path, and papers ranked past the download list that are still on topic are listed by their abstracts and read when the answer's budget has room.
 
 ## Screenshots
 
@@ -295,23 +341,22 @@ User Question
   ▼
 [3] Refinement & Reranking
   ├─ Reciprocal Rank Fusion (RRF)
-  ├─ Quality filtering & passage deduplication
-  └─ Cross-Encoder Reranker (max 2 passages/paper, top 100 listed and judged; the answer reads the first 30, adjustable)
+  ├─ Evidence classifier filters non-evidence text; passage deduplication
+  └─ Cross-Encoder Reranker (max 2 passages/paper, top 100 listed)
   │
   ▼
-[4] Evidence Rationale Assessment
-  ├─ LLM extracts study design, cohort, and question-answering rationale
-  └─ Verbatim quote extraction
+[4] Answer and Judge in Parallel
+  ├─ The answer streams right away from the top 60 passages (adjustable); unread passages are folded in the UI
+  └─ Evidence Rationale annotates every passage in the background: study design, cohort, what it answers, verbatim quote
   │
   ▼
-[5] Streaming Evidence & Synthesis
-  ├─ SSE streams structured evidence cards to client
-  └─ Answer synthesizes directly relevant passages (backfilled with partials to 3)
+[5] Streaming Evidence
+  └─ SSE streams structured evidence cards; judge results are added to the cards in batches
 ```
 
-- **Rank-Gated Online Ingestion**: Papers compete for ingestion slots strictly based on their rerank score — preventing fast downloads from displacing higher-quality literature.
+- **Rank-Gated Online Ingestion**: Candidates from all sources are ranked together and download slots follow that rank; classics cited by many candidates come in through a separate path; on-topic papers ranked past the download list are listed by their abstracts.
 - **Prioritized `@` Mentions**: Any `@`-mentioned paper is recalled across all libraries and guaranteed a spot in the evidence list.
-- **Local PDF Engine**: Powered by [`@citemine/docext`](../packages/docext) C++ native addon (MuPDF rendering + PP-DocLayoutV3 layout detection + TATR table recognition) with hardware GPU acceleration.
+- **Local PDF Engine**: Powered by [`@citemine/docext`](../packages/docext) C++ native addon (MuPDF rendering + PP-DocLayoutV3 layout detection + fine-tuned TATR table recognition + glyph recovery) with hardware GPU acceleration; see [In-House Technology](#in-house-technology).
 
 ---
 
