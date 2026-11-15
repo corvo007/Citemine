@@ -178,6 +178,7 @@ Orchestrator.deepResearchExecute
 ```
 
 - 通用 agent 循环：`AgentLoop.ts`；工具定义：`Tools.ts`；上下文压缩：`ContextCompression.ts`；任务状态：`TodoState.ts`
+- `search_library` 结果由 `Lib/LlmHelpers.ts` `formatEvidenceBlocks` 排版：同一 agent 读过的段只回一行（`shownEvidence`）；DR 角色每篇论文第一段附摘要、后面指回（`givenAbstracts`，11-15，追问不设）；`retrieval score` 在结尾说明是检索排序的分数
 - 证据：`EvidenceIdentity` / `DomainEvidenceStore` / `DatabaseEvidenceStore` 给论文段落与数据库记录统一编号；`PaperEvidenceLedger` 按运行增量维护论文证据的身份合并与试验关联（11-01，只重新解析本次结果涉及的簇）
 - Prompt：`Prompts.ts`（coordinator / researcher / evaluator）、`WriterPrompts.ts`、`ReviewPrompts.ts`、`PromptRules.ts`（共用块）
 - 事件持久化：`DrEventRepository.ts`（`dr_events` 表），失败可从检查点 `resumeDeepResearch` 续跑。各 agent summary 步骤的文本带 `summary` 标记，节草稿事件带 handoff，修订完成事件带每条必改意见的处理结论，前端研究笔记标签与逐节写作笔记读这三处
