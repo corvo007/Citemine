@@ -9,7 +9,7 @@ import type {
 import { recentSinceYear } from "@/Lib/OnlineRankScoring";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import type { ExtractionIssue } from "@/Types/Retrieval";
-import { ctxId, metaId, effectiveScore, TIER_LABELS } from "@/Services/Query/Evidence";
+import { ctxId, metaId, TIER_LABELS } from "@/Services/Query/Evidence";
 import { formatAbstractEvidence } from "@/Lib/AbstractEvidence";
 import { isAbstractSection } from "@/Lib/ChunkFilter";
 import { formatCitedPapers } from "@/Lib/PaperMentions";
@@ -55,6 +55,7 @@ Answer the user's research question by synthesizing the provided evidence. The r
 - An "Extraction note" means the PDF could not be extracted cleanly: table rows/columns may be misaligned, or a character such as a minus sign may be missing (shown as \uFFFD). Do not restore missing characters or infer cell alignment; when a claim depends on such evidence, say the value is unverified.
 - **Stratify by evidence maturity**: Keep established results strictly separate from earlier-stage findings: approved clinical status and human trial readouts apart from animal, cellular, or computational preclinical findings; results at deployment or full scale apart from prototypes, simulations, or small benchmarks. Always name the model system, setting, or clinical phase when reporting efficacy, biodistribution ratios, performance, or engineering advances.
 - **Anchor quantitative claims in primary studies**: Each <evidence> block shows \`Source: type: ...\`. Narrative reviews (\`type: review\`) orient themes, whereas exact effect sizes and parameters (response rates, hazard ratios, and regimen parameters; benchmark scores, yields, or material properties) must be anchored in the primary trials or original experiments that measured them whenever present in the supplied evidence, preserving sample size and design boundaries (e.g., single-arm Phase II vs randomized trial; one benchmark vs many) instead of repeating broad promotional ranges from review introductions.
+- **Recounted findings**: A passage that recounts earlier work (an introduction, a discussion, or a review summarizing other studies) reports that work's findings, not new data from its own paper. Use the finding, attribute it to the study it describes as reported by the citing paper, and count it once rather than as a further independent study or dataset.
 - **Direct academic prose**: Start directly with the substantive answer or current state of the field. Skip textbook origin stories (such as 1930s-1950s history) unless the question specifically asks for historical evolution, and avoid empty intensifiers ("至关重要", "范式转移", "令人瞩目", "pivotal", "paradigm shift").
 
 ## Citation Format
@@ -212,7 +213,6 @@ export function buildUserPrompt(
       idx++;
       const shortId = `E${idx}`;
       idMap.set(shortId, ctxId(e.objectId));
-      const score = effectiveScore(e).toFixed(3);
       const doc = docMeta.get(e.workId);
       const sourceLine = formatSourceLine(doc);
       const firstId = firstIdByWork.get(e.workId);
@@ -230,10 +230,10 @@ export function buildUserPrompt(
       const citedLine = label != null ? `Cited by the user as @${label}\n` : "";
       const issue = extractionIssues?.get(e.objectId);
       const issueLine = issue != null ? `Extraction note: ${issue.detail}\n` : "";
-      // The reranker score stays: dropping it (lesson #81) failed the 11-09 non-inferiority check on 10
-      // questions (Gemini coverage -0.30); see docs/plans/2026-11-07-second-stage-evidence-selection.md.
+      // Source text and checkable facts only; the order carries the reranker's ranking. Its score read as
+      // an unexplained relevance verdict (lesson #81; 11-15 review R2, lesson #86).
       return (
-        `<evidence id="${shortId}" type="${e.objectType}" relevance="${score}">\n` +
+        `<evidence id="${shortId}" type="${e.objectType}">\n` +
         `${sourceLine}${citedLine}${abstractLine}${issueLine}${captionLine}${e.content}\n` +
         `</evidence>`
       );
