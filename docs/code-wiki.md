@@ -132,7 +132,7 @@ POST /api/queries
                → 补检索；没成为全文的候选以摘要作证据（回答读这些）；获取名单之后、重排相关度 ≥ 0.5
                （OnlineRankScoring.ABSTRACT_TAIL_RELEVANCE）的候选也以摘要列出，列表总数不超过 topN；回答在
                answerPassages 额度内用它们补位，contexts.read_by_answer 记回答收到的每一条（11-15）。
-               OnlineRankScoring、Online/CoCitation、Online/CitationCounts、Online/ReferenceSources）
+               OnlineRankScoring、Online/CoCitation、Online/IncompleteCandidates（缺引用数或摘要的候选按 DOI 补：OpenAlex → S2 API → S2 网页题名搜索）、Online/ReferenceSources）
 → cited       问题 @ 引用了论文时：被引论文在全部库里不加筛选召回，并入候选（规划与检索看到的 @label 是 "[cited paper N]"，
               规划器与判读另读题名与摘要清单；重排看到题名，回答看原问题；Lib/PaperMentions、Services/Library/PaperMentions）
 → reranking   Reranker 全候选打分，每篇最多两段；前 topN（100）条为列表（CandidateFusion.keepCitedPapers 保证被引论文的段落在列表内）

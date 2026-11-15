@@ -14,28 +14,32 @@ const OPENALEX_CONCURRENCY = 8;
 const S2_WEB_LOOKUPS = 10;
 const S2_WEB_CONCURRENCY = 2;
 
-type Uncounted = NormalizedPaper & { doi: string };
+type Incomplete = NormalizedPaper & { doi: string };
 type ProviderConfig<P extends SearchProviderConfig["provider"]> = Extract<SearchProviderConfig, { provider: P }>;
 
 /**
- * Candidates the sources left without a citation count, looked up by DOI: the count, and every other
- * field the lookup's record has and the candidate lacks (its journal, for one, which journal quality
- * needs). arXiv gives no counts, and the S2 batch in enrichPapers runs only with its API on. Without
- * them a preprint cited 6,000 times ranked as a new one, and never made the enrichment cap, which
- * sorts on citations (11-09 ten-discipline check).
+ * Candidates the sources left without a citation count or an abstract, looked up by DOI: those, and
+ * every other field the lookup's record has and the candidate lacks (its journal, for one, which
+ * journal quality needs). arXiv gives no counts, Crossref seldom an abstract, and the S2 batch in
+ * enrichPapers runs only with its API on. Without counts a preprint cited 6,000 times ranked as a new
+ * one, and never made the enrichment cap, which sorts on citations (11-09 ten-discipline check);
+ * without an abstract a candidate is ranked on its title alone and cannot be listed by its abstract
+ * (11-15: 205 of 286 Crossref-only papers stored with none; OpenAlex had 7 of 12 sampled, the S2
+ * website 8, together 11).
  *
- * OpenAlex first; what it could not resolve (its anonymous search is rate-limited under load, or the DOI
- * is unknown) goes to Semantic Scholar: its API in one batch when that is on, else its web search, a
- * few titles only. Each enabled source is used as the settings allow.
+ * OpenAlex first; what it could not resolve (its anonymous search is rate-limited under load, the DOI
+ * is unknown, or it withholds the abstract, as for older Elsevier papers) goes to Semantic Scholar: its
+ * API in one batch when that is on, else its web search, a few titles only. Each enabled source is
+ * used as the settings allow.
  */
-export async function fillUncountedCandidates(
+export async function fillIncompleteCandidates(
   papers: NormalizedPaper[],
   providers: SearchProviderConfig[],
   signal?: AbortSignal,
 ): Promise<void> {
   const enabled = <P extends SearchProviderConfig["provider"]>(name: P): ProviderConfig<P> | undefined =>
     providers.find((c): c is ProviderConfig<P> => c.enabled && c.provider === name);
-  const missing = (): Uncounted[] => papers.filter((p): p is Uncounted => p.citationCount == null && p.doi != null);
+  const missing = (): Incomplete[] => papers.filter((p): p is Incomplete => isIncomplete(p) && p.doi != null);
 
   const openAlex = enabled("openalex");
   if (openAlex != null && missing().length > 0)
@@ -48,11 +52,16 @@ export async function fillUncountedCandidates(
     await fillFromS2Web(missing().sort(compareEnrichPriority).slice(0, S2_WEB_LOOKUPS), s2Web, signal);
 }
 
+/** Missing as fillFromLookup reads it: a null field is filled, a present one kept. */
+function isIncomplete(paper: NormalizedPaper): boolean {
+  return paper.citationCount == null || paper.abstract == null;
+}
+
 /**
  * Each DOI resolved on its own: OpenAlex maps a preprint's DOI to the merged work, whose DOI may be the
  * published version's, so a batch reply could not be matched back.
  */
-async function fillFromOpenAlex(papers: Uncounted[], apiKey: string | undefined, signal?: AbortSignal): Promise<void> {
+async function fillFromOpenAlex(papers: Incomplete[], apiKey: string | undefined, signal?: AbortSignal): Promise<void> {
   const failures: string[] = [];
   await pMap(
     papers,
@@ -69,7 +78,7 @@ async function fillFromOpenAlex(papers: Uncounted[], apiKey: string | undefined,
   report("OpenAlex", papers, failures);
 }
 
-async function fillFromS2Api(papers: Uncounted[], apiKey: string | undefined, signal?: AbortSignal): Promise<void> {
+async function fillFromS2Api(papers: Incomplete[], apiKey: string | undefined, signal?: AbortSignal): Promise<void> {
   try {
     await fillFromS2Batch(papers, apiKey, signal);
     report("S2 API", papers, []);
@@ -81,7 +90,7 @@ async function fillFromS2Api(papers: Uncounted[], apiKey: string | undefined, si
 
 /** Search each title on one web session and take the result that is the same work. */
 async function fillFromS2Web(
-  papers: Uncounted[],
+  papers: Incomplete[],
   config: ProviderConfig<"semantic_scholar_internal">,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -111,12 +120,17 @@ async function fillFromS2Web(
   report("S2 web", papers, failures);
 }
 
-function report(source: string, papers: Uncounted[], failures: string[]): void {
-  const filled = papers.filter((p) => p.citationCount != null).length;
-  log.info({ module: "Search" }, `${source} filled citation counts for ${filled}/${papers.length} papers`);
+/** Counted after the source: how many of the papers it was asked about now have each field. */
+function report(source: string, papers: Incomplete[], failures: string[]): void {
+  const counted = papers.filter((p) => p.citationCount != null).length;
+  const abstracts = papers.filter((p) => p.abstract != null).length;
+  log.info(
+    { module: "Search" },
+    `${source} lookup: ${counted}/${papers.length} papers with citation counts, ${abstracts}/${papers.length} with abstracts`,
+  );
   if (failures.length > 0)
     log.warn(
       { module: "Search" },
-      `${source} citation lookup failed for ${failures.length}/${papers.length} papers: ${failures[0]}`,
+      `${source} candidate lookup failed for ${failures.length}/${papers.length} papers: ${failures[0]}`,
     );
 }

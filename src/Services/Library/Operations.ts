@@ -7,7 +7,7 @@ import {
   normalizeS2Paper,
   type NormalizedPaper,
 } from "@/Services/Online/SearchDispatch";
-import { fillUncountedCandidates } from "@/Services/Online/CitationCounts";
+import { fillIncompleteCandidates } from "@/Services/Online/IncompleteCandidates";
 import { findCoCitationPath, type CoCitationPath } from "@/Services/Online/CoCitation";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
@@ -359,12 +359,30 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     (path): CoCitationPath | { error: unknown } => path,
     (error: unknown) => ({ error }),
   );
-  // Citation counts first, for every candidate: the cap below sorts on them and ranking reads them.
+  // Citation counts and abstracts first, for every candidate: the cap below sorts on counts, ranking
+  // reads both (the reranker scores title + abstract), and a listed candidate is shown by its abstract.
+  const withoutAbstract = (): number => dedupedPapers.filter((p) => p.abstract == null).length;
+  const lookupSpan = tracer?.startSpan("candidate_lookup", {
+    kind: "tool",
+    pid: PID.SEARCH,
+    tid: TID_BACKGROUND,
+    attrs: { candidates: dedupedPapers.length, withoutAbstractBefore: withoutAbstract() },
+  });
   try {
-    await fillUncountedCandidates(dedupedPapers, config.searchProviders, enrichSignal);
+    await fillIncompleteCandidates(dedupedPapers, config.searchProviders, enrichSignal);
   } catch (err) {
-    if (!enrichDeadline.aborted || isStopped(signal)) throw err;
-    log.warn({ module: "Search" }, `Citation counts stopped at the ${ENRICH_DEADLINE_MS} ms deadline: ${String(err)}`);
+    if (!enrichDeadline.aborted || isStopped(signal)) {
+      lookupSpan?.setStatus("error");
+      throw err;
+    }
+    lookupSpan?.setStatus("degraded");
+    log.warn(
+      { module: "Search" },
+      `Citation counts and abstracts stopped at the ${ENRICH_DEADLINE_MS} ms deadline: ${String(err)}`,
+    );
+  } finally {
+    lookupSpan?.setAttr("withoutAbstractAfter", withoutAbstract());
+    lookupSpan?.end();
   }
 
   // Pre-rank cap: only enrich the top candidates by cheap signals (provider consensus, recency,
