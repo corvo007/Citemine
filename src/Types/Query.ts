@@ -221,9 +221,19 @@ export type MetadataFallback = z.infer<typeof metadataFallbackSchema>;
 
 // --- Online Search Result ---
 
+/** A candidate past the acquisition list, listed by its abstract; `workId` is the stored work it matches. */
+export const tailAbstractSchema = z.object({
+  abstract: metadataFallbackSchema,
+  workId: z.string().nullable(),
+});
+export type TailAbstract = z.infer<typeof tailAbstractSchema>;
+
 export const onlineSearchResultSchema = z.object({
   ingested: z.array(z.string()),
+  /** Abstracts of the acquisition list's papers left without full text: the answer reads these. */
   metadataFallbacks: z.array(metadataFallbackSchema),
+  /** Abstracts listed after them for the reader only (11-15, user); the answer does not read them. */
+  abstractTail: z.array(tailAbstractSchema),
   embedFailed: z.boolean().optional(),
 });
 export type OnlineSearchResult = z.infer<typeof onlineSearchResultSchema>;
@@ -357,6 +367,11 @@ export const sseEvidenceEventSchema = z.object({
   discourseMask: z.number().optional(),
   /** The part of the paper the passage sits in, when a section above its own heading names it. */
   sectionKind: sectionKindSchema.optional(),
+  /**
+   * A quick search with an answer: whether the answer was given this passage. Null or absent on a list-only run,
+   * a follow-up's passages, a retrieval preview and runs before 2026-11-15.
+   */
+  readByAnswer: z.boolean().nullable().optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 

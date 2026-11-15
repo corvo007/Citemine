@@ -24,13 +24,15 @@ import type { DiscourseFunction } from "@/Types/Discourse";
 import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./Components";
 import { sharedAspects } from "./Aspects";
 import type { ConceptGroups } from "./Concepts";
+import { UnreadFold, evidenceRows, isUnread, rowIndex } from "./UnreadEvidence";
 
 export type EvidenceFilter = "all" | "fulltext" | "structured";
 
 /**
  * The quick-search evidence column: the run's passages in rank order, then what its follow-ups
  * found (numbered after them) under their own heading: passages, and the trials, labels, FAERS
- * summaries and database records they read, on the cards Deep Research shows them with.
+ * summaries and database records they read, on the cards Deep Research shows them with. A run with
+ * an answer folds the passages the answer was not given under one row after those it read.
  */
 export function EvidencePanel({
   evidence,
@@ -110,6 +112,14 @@ export function EvidencePanel({
   );
   /** Everything that decides which cards are listed: picks and the find position belong to one listing. */
   const listing = JSON.stringify([filter, functionFilter]);
+  // Folded again for each run (a new run starts from no evidence).
+  const [showUnread, setShowUnread] = useState(false);
+  if (showUnread && evidence.length === 0) setShowUnread(false);
+  const rows = useMemo(
+    () => evidenceRows(visible, followUpFromRank, showUnread),
+    [visible, followUpFromRank, showUnread],
+  );
+  const shownItems = useMemo(() => rows.flatMap((row) => (row.kind === "item" ? [row.item] : [])), [rows]);
   // Room to scroll the last card up past the follow-up box floating over the list.
   const components = useMemo(
     () => (floatingBoxBelow ? { Footer: () => <div aria-hidden className="h-24" /> } : {}),
@@ -122,11 +132,16 @@ export function EvidencePanel({
     if (!canPick) endPicking();
   }, [canPick, endPicking]);
   const picking = canPick && selection.active;
-  const listedPapers = useMemo(
-    () => [...new Set(visible.flatMap((item) => (isCitedRecord(item) || item.paperId == null ? [] : [item.paperId])))],
-    [visible],
-  );
-  const firstFollowUp = visible.find((item) => item.rank > followUpFromRank)?.contextId;
+  const listedPapers = useMemo(() => papersOf(shownItems), [shownItems]);
+  const toggleUnread = () => {
+    // Folded away, a paper picked only among those passages would be exported unseen: it is unpicked.
+    if (showUnread) {
+      const kept = new Set(papersOf(shownItems.filter((item) => !isUnread(item))));
+      for (const paperId of selection.ids) if (!kept.has(paperId)) selection.toggle(paperId);
+    }
+    setShowUnread(!showUnread);
+  };
+  const firstFollowUp = shownItems.find((item) => item.rank > followUpFromRank)?.contextId;
   const shared = useMemo(
     () =>
       sharedAspects(
@@ -146,14 +161,18 @@ export function EvidencePanel({
   if (fold.focus !== focusRequest) {
     const unfoldAt = focusRequest != null && fold.folded ? focusRequest.contextId : null;
     setFold({ folded: focusRequest != null ? false : fold.folded, focus: focusRequest, startAt: unfoldAt });
+    // A follow-up can cite a passage the answer was not given: its group opens to show it.
+    if (focusRequest != null && evidence.some((item) => item.contextId === focusRequest.contextId && isUnread(item))) {
+      setShowUnread(true);
+    }
   }
   const phoneFolded = !main && fold.folded;
-  const startIndex = fold.startAt == null ? -1 : visible.findIndex((item) => item.contextId === fold.startAt);
+  const startIndex = fold.startAt == null ? -1 : rowIndex(rows, fold.startAt);
   const listRef = useRef<VirtuosoHandle>(null);
   const handledFocus = useRef<typeof focusRequest>(null);
   useEffect(() => {
     if (focusRequest == null || handledFocus.current === focusRequest) return;
-    const index = visible.findIndex((item) => item.contextId === focusRequest.contextId);
+    const index = rowIndex(rows, focusRequest.contextId);
     if (index < 0 || listRef.current == null) return;
     // Virtuoso consumes new filtered data in its own effects before accepting a new index, and a list
     // the tap just unfolded on a phone measures itself in the frame after: scrolled before that, it
@@ -169,8 +188,8 @@ export function EvidencePanel({
       cancelAnimationFrame(outer);
       cancelAnimationFrame(inner);
     };
-  }, [focusRequest, visible]);
-  // Page find searches every card under the current filter, rendered or not; a blank page has none.
+  }, [focusRequest, rows]);
+  // Page find searches every card under the current filter, rendered or folded or not; a blank page has none.
   const root = useRef<HTMLElement>(null);
   useFindSurface(
     evidence.length === 0
@@ -184,14 +203,19 @@ export function EvidencePanel({
         },
     [visible, t],
   );
-  const findIndex = (target: FindTarget) => visible.findIndex((item) => item.contextId === target.path[0]);
+  const listed = (target: FindTarget) => visible.find((item) => item.contextId === target.path[0]);
   useFindReveal(
-    (target) => findIndex(target) >= 0,
+    (target) => listed(target) != null,
     (target) => {
-      if (!phoneFolded) return scrollRowIntoView(listRef, findIndex(target), target);
-      // Folded on a phone: show the list first, and scroll once it has measured itself.
-      setFold({ folded: false, focus: focusRequest, startAt: null });
-      requestAnimationFrame(() => scrollRowIntoView(listRef, findIndex(target), target));
+      const match = listed(target);
+      const unfold = !showUnread && match != null && isUnread(match);
+      if (!phoneFolded && !unfold) return scrollRowIntoView(listRef, rowIndex(rows, target.path[0] ?? ""), target);
+      // Folded on a phone, or among the passages the answer was not given: show them first, and
+      // scroll once the list has measured itself.
+      if (phoneFolded) setFold({ folded: false, focus: focusRequest, startAt: null });
+      if (unfold) setShowUnread(true);
+      const index = rowIndex(evidenceRows(visible, followUpFromRank, showUnread || unfold), target.path[0] ?? "");
+      requestAnimationFrame(() => scrollRowIntoView(listRef, index, target));
     },
   );
   // Another filter lays the list out anew: a current match that is still listed comes back into view.
@@ -203,6 +227,36 @@ export function EvidencePanel({
     shownListing.current = listing;
     if (findTarget != null && visible.some((item) => item.contextId === findTarget.path[0])) showCurrentMatch();
   }, [listing, findTarget, showCurrentMatch, visible]);
+  const itemRow = (item: CitedEvidence) => (
+    <div>
+      {item.contextId === firstFollowUp && (
+        <div className="mb-2 mt-4 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
+          {t("followUp.foundEvidence")}
+        </div>
+      )}
+      {isCitedRecord(item) ? (
+        <RecordRow
+          record={item}
+          highlighted={highlighted(item.contextId)}
+          onOpen={onOpen}
+          rise={arriving.has(item.contextId)}
+        />
+      ) : (
+        <EvidenceRow
+          item={item}
+          highlighted={highlighted(item.contextId)}
+          onOpen={onOpen}
+          concepts={concepts}
+          sharedAspects={shared}
+          rise={arriving.has(item.contextId)}
+          picking={picking}
+          checked={item.paperId != null && selection.ids.has(item.paperId)}
+          onToggle={selection.toggle}
+          showQuote={showQuotes}
+        />
+      )}
+    </div>
+  );
   return (
     <aside
       ref={root}
@@ -315,39 +369,16 @@ export function EvidencePanel({
             initialTopMostItemIndex={startIndex >= 0 ? { index: startIndex, align: "center" } : 0}
             ref={listRef}
             className="h-full"
-            data={visible}
+            data={rows}
             components={components}
-            computeItemKey={(_index, item) => item.contextId}
-            itemContent={(_index, item) => (
-              <div>
-                {item.contextId === firstFollowUp && (
-                  <div className="mb-2 mt-4 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">
-                    {t("followUp.foundEvidence")}
-                  </div>
-                )}
-                {isCitedRecord(item) ? (
-                  <RecordRow
-                    record={item}
-                    highlighted={highlighted(item.contextId)}
-                    onOpen={onOpen}
-                    rise={arriving.has(item.contextId)}
-                  />
-                ) : (
-                  <EvidenceRow
-                    item={item}
-                    highlighted={highlighted(item.contextId)}
-                    onOpen={onOpen}
-                    concepts={concepts}
-                    sharedAspects={shared}
-                    rise={arriving.has(item.contextId)}
-                    picking={picking}
-                    checked={item.paperId != null && selection.ids.has(item.paperId)}
-                    onToggle={selection.toggle}
-                    showQuote={showQuotes}
-                  />
-                )}
-              </div>
-            )}
+            computeItemKey={(_index, row) => (row.kind === "item" ? row.item.contextId : "unread-fold")}
+            itemContent={(_index, row) =>
+              row.kind === "unread" ? (
+                <UnreadFold count={row.count} open={showUnread} onToggle={toggleUnread} />
+              ) : (
+                itemRow(row.item)
+              )
+            }
           />
         )}
         {evidence.length > 0 && visible.length === 0 && (
@@ -491,6 +522,11 @@ const recordFindKey = (record: CitedRecord): string => `${record.contextId}/titl
 /** What page find searches in a record's card: its title. */
 function recordFindSegments(record: CitedRecord): FindSegment[] {
   return [{ key: recordFindKey(record), text: recordCardTitle(record.reference), path: [record.contextId] }];
+}
+
+/** The library papers behind the cards, each once; an online abstract or a record has none. */
+function papersOf(items: readonly CitedEvidence[]): string[] {
+  return [...new Set(items.flatMap((item) => (isCitedRecord(item) || item.paperId == null ? [] : [item.paperId])))];
 }
 
 /** The filters sort paper passages; a record shows under "all". */

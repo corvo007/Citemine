@@ -293,6 +293,12 @@ export const contexts = sqliteTable(
     section: text("section"),
     /** List-only: JSON EvidenceRationale, why the passage bears on the question. */
     rationale: text("rationale"),
+    /**
+     * Whether the run's answer was given this passage (the first `retrieval.answerPassages`, every passage of a
+     * paper the question cites, the acquisition list's abstracts, and the tail abstracts that fill the rest of
+     * `answerPassages`). Null when no answer was asked for (list-only) and before 11-15.
+     */
+    readByAnswer: integer("read_by_answer", { mode: "boolean" }),
   },
   (table) => [
     primaryKey({ columns: [table.queryId, table.id] }),

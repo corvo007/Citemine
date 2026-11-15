@@ -6,7 +6,7 @@ import type { EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
 import { api } from "@/Lib/Api/Client";
 import { saveFile } from "@/Features/Export/Download";
 import type * as Download from "@/Features/Export/Download";
-import { citedRecord } from "@/Lib/References";
+import { citedRecord, type CitedEvidence } from "@/Lib/References";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 import { trialRecord } from "@/Test/Records";
 import { EvidencePanel } from "./EvidencePanel";
@@ -363,4 +363,89 @@ it("names the part of the paper before a passage's own section heading, and page
   expect(screen.getAllByTestId("evidence-section-kind").map((node) => node.textContent)).toEqual(["结果 ·"]);
   expect(document.querySelector("[data-find-key='ctx-0/section']")?.textContent).toBe("Cell viability");
   expect(document.querySelector("[data-find-key='ctx-1/section']")?.textContent).toBe("Discussion");
+});
+
+it("folds the passages the answer was not given under one row after those it read, and opens it on a citation", async () => {
+  // The answer read Paper 0–2 and Paper 4 (a cited paper ranked after the cut); Paper 3 and 5 it was not given.
+  const read = [true, true, true, false, true, false];
+  const record = citedRecord(trialRecord(7));
+  if (record == null) throw new Error("unreadable record");
+  const items = [...evidence(6).map((item, i) => ({ ...item, readByAnswer: read[i] })), record];
+  const view = (shown: CitedEvidence[], focusRequest: { contextId: string } | null = null) => (
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 3000, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={shown}
+        followUpFromRank={6}
+        filter="all"
+        onFilterChange={vi.fn()}
+        running={false}
+        highlighted={() => false}
+        onOpen={vi.fn()}
+        focusRequest={focusRequest}
+      />
+    </VirtuosoMockContext.Provider>
+  );
+  const page = render(view(items));
+  const fold = await screen.findByTestId("unread-evidence-fold");
+  expect(fold).toHaveTextContent("未提供给回答的证据");
+  expect(fold).toHaveTextContent("2 条");
+  expect(fold).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByText("Paper 3")).toBeNull();
+  expect(screen.queryByText("Paper 5")).toBeNull();
+  // The cited paper's passage stays with those the answer read; what follow-ups found comes after the fold.
+  const order = (text: string) => page.container.textContent?.indexOf(text) ?? -1;
+  expect(order("Paper 4")).toBeLessThan(order("未提供给回答的证据"));
+  expect(order("未提供给回答的证据")).toBeLessThan(order("追问找到的证据"));
+
+  fireEvent.click(fold);
+  expect(await screen.findByText("Paper 3")).toBeInTheDocument();
+  expect(screen.getByText("Paper 5")).toBeInTheDocument();
+  expect(order("未提供给回答的证据")).toBeLessThan(order("Paper 3"));
+  expect(order("Paper 5")).toBeLessThan(order("追问找到的证据"));
+  fireEvent.click(screen.getByTestId("unread-evidence-fold"));
+  await waitFor(() => expect(screen.queryByText("Paper 3")).toBeNull());
+
+  // A follow-up citing a folded passage opens the fold to show it.
+  page.rerender(view(items, { contextId: "ctx-5" }));
+  expect(await screen.findByText("Paper 5")).toBeInTheDocument();
+  expect(screen.getByTestId("unread-evidence-fold")).toHaveAttribute("aria-expanded", "true");
+
+  // A list-only run (no answer) and a run from before the record fold nothing.
+  for (const flag of [null, undefined]) {
+    page.rerender(view(evidence(6).map((item) => ({ ...item, readByAnswer: flag }))));
+    await screen.findByText("Paper 5");
+    expect(screen.queryByTestId("unread-evidence-fold")).toBeNull();
+  }
+});
+
+it("unpicks a paper picked only among the folded passages when they are folded away", () => {
+  // Paper p-a has a passage the answer read and one it was not given; p-b only one it was not given.
+  const items = evidence(3).map((item, i) => ({
+    ...item,
+    paperId: ["p-a", "p-a", "p-b"][i] ?? null,
+    readByAnswer: i === 0,
+  }));
+  render(
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 3000, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={items}
+        followUpFromRank={3}
+        filter="all"
+        onFilterChange={vi.fn()}
+        running={false}
+        highlighted={() => false}
+        onOpen={vi.fn()}
+        pickPapers={{ list: "q-1", name: "run" }}
+      />
+    </VirtuosoMockContext.Provider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "选择论文" }));
+  fireEvent.click(screen.getByTestId("unread-evidence-fold"));
+  fireEvent.click(document.getElementById("evidence-ctx-1") ?? document.body);
+  fireEvent.click(document.getElementById("evidence-ctx-2") ?? document.body);
+  expect(screen.getByText("已选 2 篇")).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId("unread-evidence-fold"));
+  // p-a still has a card in view; p-b would be exported unseen.
+  expect(screen.getByText("已选 1 篇")).toBeInTheDocument();
+  expect(document.getElementById("evidence-ctx-0")).toHaveAttribute("aria-checked", "true");
 });

@@ -29,6 +29,7 @@ import { localConceptGroups } from "@/Lib/LexicalConcepts";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates, bestViewPerObject, keepCitedPapers } from "@/Services/Query/CandidateFusion";
+import { ctxId, metaId } from "@/Services/Query/Evidence";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { questionNamingCitedPapers, questionWithoutCitations } from "@/Lib/PaperMentions";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
@@ -57,6 +58,7 @@ import type {
   LiteraturePreference,
   MetadataFallback,
   QueryFilters,
+  TailAbstract,
   QueryProgress,
 } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
@@ -365,7 +367,20 @@ export async function executeQuery(
           fillSpan.end();
         }
         const complete = completeTableEvidence(fused, signal);
-        const withContent = bestViewPerObject(filterEvidenceCandidates(filterShortChunks(complete), signal));
+        const longEnough = filterShortChunks(complete);
+        const evidenceViews = filterEvidenceCandidates(longEnough, signal);
+        const withContent = bestViewPerObject(evidenceViews);
+        // How many passages each local step keeps, and from how many papers (11-15 evidence-count review).
+        ctx.tracer.event("local_candidates", {
+          attrs: {
+            fusedViews: fused.length,
+            withTables: complete.length,
+            longEnough: longEnough.length,
+            evidenceViews: evidenceViews.length,
+            objects: withContent.length,
+            papers: paperCount(withContent),
+          },
+        });
         if (mergedFilters !== undefined) {
           const afSpan = ctx.tracer.startSpan("apply_filters", {
             kind: "chain",
@@ -387,7 +402,10 @@ export async function executeQuery(
       // Candidates that did not become full text are evidence by their abstracts, all of them: they
       // passed the reranker's floor or came by the co-citation path. A count of the question's words
       // (>= 3, or a tier 1-2 journal) gated them from before ranking had a floor; removed 11-10.
+      // Candidates ranked past the acquisition list are listed by their abstracts too, for the reader
+      // only: without them a topic the library lacks listed about 15 items (11-15, user).
       let metadataFallbacks: MetadataFallback[] = [];
+      let abstractTail: TailAbstract[] = [];
       if (searchMode === "online" || searchMode === "hybrid") {
         ctx.checkAbort();
         ctx.progress.stage("online_search", "start", { code: "online_search", message: "Searching online databases" });
@@ -406,6 +424,7 @@ export async function executeQuery(
           { fresh, preference },
         );
         metadataFallbacks = onlineResult.metadataFallbacks;
+        abstractTail = onlineResult.abstractTail;
         ctx.stopTimer("online_search");
         progress.timings = ctx.getTimings();
 
@@ -531,7 +550,8 @@ export async function executeQuery(
 
       // Apply the existing per-paper display cap to its highest reranker scores.
       // Provider-outage fallback retains the same cap with RRF ordering.
-      let topK = keepCitedPapers(fuseCandidates(reranked), citedIds, settings.reranker.topN);
+      const perPaper = fuseCandidates(reranked);
+      let topK = keepCitedPapers(perPaper, citedIds, settings.reranker.topN);
 
       const minScore = retrievalConfig.minRerankScore;
       const beforeFilter = topK.length;
@@ -546,6 +566,26 @@ export async function executeQuery(
           if (!survivedWorkIds.has(wid)) ctx.funnel.markBelowThreshold(wid);
         }
       }
+      // The tail fills the listing up to topN after its passages and the answer's abstracts; a paper
+      // whose passages are listed is not listed again by its abstract.
+      const listedWorks = new Set(topK.map((c) => c.workId));
+      const tailRoom = Math.max(0, settings.reranker.topN - topK.length - metadataFallbacks.length);
+      const listedTail = abstractTail
+        .filter((entry) => entry.workId == null || !listedWorks.has(entry.workId))
+        .slice(0, tailRoom)
+        .map((entry) => entry.abstract);
+      ctx.tracer.event("listing_funnel", {
+        attrs: {
+          rerankObjects: rerankCandidates.length,
+          rerankPapers: paperCount(rerankCandidates),
+          perPaperCap: perPaper.length,
+          topN: beforeFilter,
+          listed: topK.length,
+          listedPapers: paperCount(topK),
+          abstracts: metadataFallbacks.length,
+          abstractTail: listedTail.length,
+        },
+      });
       if (topK.length === 0 && beforeFilter > 0) {
         ctx.tracer.event("all_below_threshold", {
           attrs: { beforeFilter, minRerankScore: minScore },
@@ -565,11 +605,30 @@ export async function executeQuery(
       // Every listed passage is judged, and an answer chooses from all of them (11-09: judged at once,
       // 100 take as long as 30, and ranks 31-100 hold direct passages the reranker put lower).
       const shown = topK;
+      // What the answer is given, chosen before the evidence is stored so that each item records whether the
+      // answer reads it and the evidence column can fold the rest: the listing's first passages in rank order,
+      // with every passage of a paper the question cites, and the acquisition list's abstracts; when they come
+      // to fewer than answerPassages, the tail's abstracts take the rest in rank order (11-15, user: a topic
+      // the library lacks gave 16 items). The answer's abstracts come first in the listing, so the ids it
+      // cites (meta-1, …) are the listing's.
+      const answerEvidence = keepCitedPapers(shown, citedIds, settings.retrieval.answerPassages);
+      const listedAbstracts = [...metadataFallbacks, ...listedTail];
+      const answerTailRoom = Math.max(
+        0,
+        settings.retrieval.answerPassages - answerEvidence.length - metadataFallbacks.length,
+      );
+      const answerAbstracts = listedAbstracts.slice(0, metadataFallbacks.length + answerTailRoom);
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
       const docMeta = loadDocMetadata(shown);
-      persistAndStreamEvidence(queryId, shown, docMeta, metadataFallbacks, write);
+      // The context ids of everything the answer is given; null on a list-only run, which has no answer.
+      const readByAnswer =
+        listOnly === true
+          ? null
+          : new Set([...answerEvidence.map((c) => ctxId(c.objectId)), ...answerAbstracts.map((_, i) => metaId(i))]);
+      persistAndStreamEvidence(queryId, shown, docMeta, listedAbstracts, readByAnswer, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
       evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
+      evidenceSpan.setAttr("tailCount", listedTail.length);
       evidenceSpan.end();
 
       // Provenance: record evidence chunk counts back to funnel + emit aggregate event
@@ -635,12 +694,14 @@ export async function executeQuery(
         });
       }
 
-      // The judge notes every listed passage, each batch reaching the evidence column as it lands; the
-      // answer starts now and reads the first passages (docs/reports/2026-11-09-answer-without-judge-gate.md).
-      // Its failure is held until the answer is done, so it never surfaces as an unhandled rejection.
+      // The judge notes every listed item, abstracts included (11-15, user), each batch reaching the
+      // evidence column as it lands; the answer starts now and reads the first passages
+      // (docs/reports/2026-11-09-answer-without-judge-gate.md). Its failure is held until the answer is
+      // done, so it never surfaces as an unhandled rejection.
       progress.step = "explaining";
       let judged = false;
-      const judging = rationale.explain(ctx, shown.length).then(
+      const listedCount = shown.length + listedAbstracts.length;
+      const judging = rationale.explain(ctx, listedCount).then(
         () => null,
         (err: unknown) => err,
       );
@@ -661,15 +722,15 @@ export async function executeQuery(
           filters: mergedFilters,
           localPaperCount: getWorkCountForLibraries(scopeIds),
         };
-        // The listing's first passages in rank order, with every passage of a paper the question cites.
-        const answerEvidence = keepCitedPapers(shown, citedIds, settings.retrieval.answerPassages);
-        ctx.tracer.event("evidence_selection", { attrs: { listed: shown.length, selected: answerEvidence.length } });
+        ctx.tracer.event("evidence_selection", {
+          attrs: { listed: shown.length, selected: answerEvidence.length, abstracts: answerAbstracts.length },
+        });
         const { prompt: userPrompt, idMap } = buildUserPrompt(
           answerEvidence,
           // The answer reads the question as asked: its @labels name the cited papers listed with it.
           { ...plan, originalQuestion: question },
           docMeta,
-          metadataFallbacks,
+          answerAbstracts,
           searchContext,
           loadExtractionIssues(answerEvidence),
           citedPapers,
@@ -762,8 +823,8 @@ export async function executeQuery(
         if (!judged) {
           ctx.progress.stage("explaining", "progress", {
             code: "explaining",
-            message: `Explaining why ${shown.length} passages are relevant`,
-            metrics: { count: shown.length },
+            message: `Explaining why ${listedCount} passages are relevant`,
+            metrics: { count: listedCount },
           });
         }
       }
@@ -814,6 +875,10 @@ export async function executeQuery(
       resumeLabelling();
     }
   }); // runWithLogContext
+}
+
+function paperCount(candidates: CandidateEvidence[]): number {
+  return new Set(candidates.map((c) => c.workId)).size;
 }
 
 /** Merge user-specified filters with planner-suggested filters. Stricter value wins. */

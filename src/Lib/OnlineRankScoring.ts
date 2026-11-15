@@ -28,6 +28,13 @@ export const QUALITY_WEIGHT = 2.0;
 const RELEVANCE_CEILING = 0.99;
 /** Papers whose best raw reranker probability is below this are not worth downloading. */
 export const ONLINE_RELEVANCE_FLOOR = 0.15;
+/**
+ * Candidates past the acquisition list are listed by their abstracts from this probability up (user,
+ * 11-15). On the obesity–testosterone question titles stayed on topic down to about 0.6 and drifted
+ * off below it; 49 hybrid runs of 11-07 kept a median 24 such candidates past rank 10
+ * (docs/reports/2026-11-15-low-evidence-count-obesity-testosterone.md).
+ */
+export const ABSTRACT_TAIL_RELEVANCE = 0.5;
 /** Quality bonus is zero at or below this probability … */
 const GATE_START = 0.5;
 /** … and full at or above this one. */

@@ -2,6 +2,7 @@ import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
 import { searchOnly } from "@/Services/Library/Operations";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem, withdrawUnembeddedWorks } from "@/Services/Ingestion/IngestionPipeline";
+import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { getSettings } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Semaphore";
@@ -15,6 +16,7 @@ import type {
   QueryFilters,
   MetadataFallback,
   OnlineSearchResult,
+  TailAbstract,
 } from "@/Types/Query";
 import type { OnlineSearchConfig } from "@/Types/Settings";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
@@ -25,6 +27,7 @@ import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { domainToSources } from "@/Lib/DomainProviderMatrix";
 import { log } from "@/Lib/Logger";
 import { abstractSourceKey, metadataFallbackFromPaper } from "@/Lib/AbstractEvidence";
+import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
 
 const METADATA_FALLBACK_MIN = 5;
 /**
@@ -61,7 +64,7 @@ export async function onlineSearch(
   const paperTidMap = new Map<string, number>();
 
   // ① Search + enrich + rank → the relevance track's top papers, and the co-cited works
-  const { ranked, coCited } = await searchOnly(plan, {
+  const { ranked, coCited, tail } = await searchOnly(plan, {
     progress,
     signal,
     maxResults: config.topCandidates,
@@ -72,7 +75,7 @@ export async function onlineSearch(
     preference: opts?.preference,
   });
   if ((ranked.length === 0 && coCited.length === 0) || signal?.aborted === true)
-    return { ingested: [], metadataFallbacks: [] };
+    return { ingested: [], metadataFallbacks: [], abstractTail: [] };
   /** Both tracks, relevance first: a candidate's rank is its place here, and in its track for `ranked`. */
   const candidates = [...ranked, ...coCited];
   const rankOf = (paper: NormalizedPaper): number => candidates.indexOf(paper);
@@ -248,7 +251,25 @@ export async function onlineSearch(
   metadataFallbacks.sort((a, b) => a.rank - b.rank);
   const fallbackCap =
     Math.max(METADATA_FALLBACK_MIN, TARGET_INGESTED + (TARGET_INGESTED - relevanceIngested)) + coCited.length;
-  return { ingested, metadataFallbacks: metadataFallbacks.slice(0, fallbackCap), embedFailed };
+  return {
+    ingested,
+    metadataFallbacks: metadataFallbacks.slice(0, fallbackCap),
+    abstractTail: tailAbstracts(tail, candidates.length),
+    embedFailed,
+  };
+}
+
+/**
+ * Candidates past the acquisition list, by their abstracts, ranked after every candidate (0-based
+ * `after`); each carries the stored work it matches, so the listing can skip a paper whose passages it shows.
+ */
+function tailAbstracts(tail: NormalizedPaper[], after: number): TailAbstract[] {
+  return tail.flatMap((paper, i) => {
+    const abstract = metadataFallbackFromPaper(paper, after + i + 1);
+    if (abstract == null) return [];
+    const stored = findExistingWork(paper.doi ?? null, computeTitleFingerprint(paper.title, paper.authors));
+    return [{ abstract, workId: stored?.id ?? null }];
+  });
 }
 
 function emitIngestEvent(
