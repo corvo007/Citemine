@@ -137,7 +137,7 @@ POST /api/queries
               规划器与判读另读题名与摘要清单；重排看到题名，回答看原问题；Lib/PaperMentions、Services/Library/PaperMentions）
 → reranking   Reranker 全候选打分，每篇最多两段；前 topN（100）条为列表（CandidateFusion.keepCitedPapers 保证被引论文的段落在列表内）
 → evidence    EvidenceBuilder 组装证据（先推给前端）
-→ answering   与 explaining 同时开始：读列表前 retrieval.answerPassages（默认 30）段，被引论文的段落都读
+→ answering   与 explaining 同时开始：读列表前 retrieval.answerPassages（默认 60，11-15 前为 30）段，被引论文的段落都读
               （keepCitedPapers），AnswerPrompt 流式回答（SSE answer_delta）；不看判读结果
 → explaining  EvidenceRationale（两种模式）：规划后拆出问题「方面」（信息需求，不含概念），与检索并行；证据入库后整个列表
               每 5 条一批交证据判读角色（judge），同时在途 retrieval.judgeConcurrency（默认 8）批，限流按 withRetry 等窗口重试；

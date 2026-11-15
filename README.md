@@ -298,7 +298,7 @@ docker compose up -d --build
 [3] 精炼与重排 (RRF & Reranker)
   ├─ 互惠倒数排名融合 (RRF)
   ├─ 文本质量过滤与冗余段落去重
-  └─ 交叉编码重排器 (Reranker) 打分，每篇精选最多 2 段，列出 Top 100 并全部判读，回答读前 30 段（可调）
+  └─ 交叉编码重排器 (Reranker) 打分，每篇精选最多 2 段，列出 Top 100 并全部判读，回答读前 60 段（可调）
   │
   ▼
 [4] 逐段深度判读 (Evidence Rationale)

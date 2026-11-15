@@ -151,9 +151,10 @@ export const retrievalConfigSchema = z.object({
   minRerankScore: z.number().min(0).max(1).default(0.05),
   /**
    * How many listed passages, from the top, a quick-search answer reads; a cited paper's passages come
-   * too. 11-09: the first 30 read as well as the whole list (docs/reports/2026-11-09-answer-without-judge-gate.md).
+   * too; when passages and abstracts come to fewer, tail abstracts fill it. 60 since 11-15 (user): seven in
+   * ten direct passages below rank 30 sit in ranks 31-60 (docs/reports/2026-11-15-judge-gated-decisions-review.md U1).
    */
-  answerPassages: z.number().int().positive().default(30),
+  answerPassages: z.number().int().positive().default(60),
   /**
    * Judge batches (five passages each) in flight at once. The judge runs beside the answer, so a slow or
    * rate-limited provider only delays the notes (docs/research/2026-11-09-llm-provider-concurrency.md).

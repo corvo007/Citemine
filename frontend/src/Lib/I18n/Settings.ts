@@ -69,7 +69,7 @@ export const settingsStrings = {
     roleRequired: "必填",
     roleOptional: "可选",
     roleJudgeHint:
-      "判断前 30 段证据与问题是否相关并摘句，回答只读判为直接相关的段落。不配置时证据不附说明，回答读全部 30 段。",
+      "判断列表里每条证据与问题是否相关并摘句，说明显示在证据卡片上，回答不看它。不配置时证据不附说明。",
     roleSummarizerHint: "深度研究和追问的上下文过长时压缩历史；不配置时不压缩。",
     roleSeparator: "、",
     runRefusedTitle: "这次运行缺少设置",
@@ -320,7 +320,7 @@ export const settingsStrings = {
     roleRequired: "Required",
     roleOptional: "Optional",
     roleJudgeHint:
-      "Judges whether each of the top 30 passages bears on the question and quotes it; the answer reads the directly relevant ones. Without it, passages come without explanations and the answer reads all 30.",
+      "Judges whether each listed item bears on the question and quotes it; the note shows on the evidence card and the answer does not use it. Without it, evidence comes without notes.",
     roleSummarizerHint: "Compresses long Deep Research and follow-up context. Without it, nothing is compressed.",
     roleSeparator: ", ",
     runRefusedTitle: "This run is missing settings",

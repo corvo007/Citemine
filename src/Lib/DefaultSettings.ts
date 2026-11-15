@@ -59,7 +59,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     rrfK: 60,
     maxCandidates: 50,
     minRerankScore: 0.05,
-    answerPassages: 30,
+    answerPassages: 60,
     judgeConcurrency: 8,
     skipImages: true,
     minArticleWords: 1000,
