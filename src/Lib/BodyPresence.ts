@@ -52,6 +52,25 @@ export function countArticleWords(markdown: string): number {
   return countWords(visibleText(markdown));
 }
 
+/**
+ * The abstract a PDF's layout model labelled, on the first page it labelled one: the paper's own record
+ * when its metadata brings none. Only the model's label, not an "Abstract" heading, which some
+ * extractors give the whole article. Later pages are left out: 26 of 208 cached PDFs had the label on
+ * more than one page, the longest run 40,078 characters; on the first page, median 1,301 and p90 2,144
+ * (11-15, 238 cached extractions). Null when no page carries the label.
+ */
+export function labelledAbstract(regions: readonly ContentRegion[]): string | null {
+  const labelled = regions.filter(
+    (r) => r.type === "text" && r.layoutLabel.toLowerCase() === "abstract" && r.content.trim().length > 50,
+  );
+  const first = labelled[0];
+  if (first == null) return null;
+  return labelled
+    .filter((r) => r.pageNum === first.pageNum)
+    .map((r) => r.content.trim())
+    .join("\n\n");
+}
+
 /** A document-level length gate, not a section classifier or completeness check. */
 export function assessBodyPresence(
   regions: readonly ContentRegion[],

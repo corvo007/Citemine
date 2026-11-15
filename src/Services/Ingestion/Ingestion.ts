@@ -23,7 +23,7 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { enrichMissingWorkMetadata, findIndexedWorkByDoi } from "@/Services/Ingestion/IngestionRepository";
 import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
-import { assessBodyPresence } from "@/Lib/BodyPresence";
+import { assessBodyPresence, labelledAbstract } from "@/Lib/BodyPresence";
 import { ingestionWorkId, retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { writeProjectedToSqlite } from "@/Services/Ingestion/IngestionWriter";
 import { resolveLocalMetadata } from "@/Services/Ingestion/LocalMetadata";
@@ -209,7 +209,8 @@ export async function ingestPaperCore(
       journal: metadata?.journal ?? null,
       pdfUrl: metadata?.pdfUrl ?? null,
       titleFingerprint: computeTitleFingerprint(metadata?.title, metadata?.authors),
-      abstract: metadata?.abstract ?? null,
+      // The paper's own abstract when the search record had none (11-15: 112 of 221 PDFs stored without one).
+      abstract: metadata?.abstract ?? labelledAbstract(regions),
       citationCount: metadata?.citationCount ?? null,
       isRetracted: metadata?.isRetracted ?? null,
       s2Id: metadata?.s2Id ?? null,
@@ -383,7 +384,9 @@ export async function ingestFromFullText(
       journal: metadata?.journal ?? null,
       pdfUrl: null,
       titleFingerprint: fingerprint,
-      abstract: metadata?.abstract ?? null,
+      // As with the title: the full text's own abstract when the search record had none (11-15: 367 of 432
+      // structured full texts stored without one, though their text began with it).
+      abstract: metadata?.abstract ?? (content.abstract.trim().length > 0 ? content.abstract : null),
       citationCount: metadata?.citationCount ?? null,
       isRetracted: metadata?.isRetracted ?? null,
       s2Id: metadata?.s2Id ?? null,
