@@ -27,7 +27,7 @@ if (!addonPath) {
 let addon;
 try {
   addon = require(addonPath);
-  if (addon.getApiVersion?.() !== 4) throw new Error("Expected native API v4");
+  if (addon.getApiVersion?.() !== 5) throw new Error("Expected native API v5");
   console.log(`OK: addon loaded from ${addonPath}`);
 } catch (e) {
   console.error(`FAIL: cannot load addon: ${e.message}`);
