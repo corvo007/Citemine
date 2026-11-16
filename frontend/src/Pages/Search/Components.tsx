@@ -214,6 +214,7 @@ export function EvidenceCard({
           <QuartileBadge quartile={item.docQuartile} />
           <ObjectTypeBadge objectType={item.objectType} />
           <ExtractionBadge issue={item.extractionIssue} />
+          {item.mentioned === true && <Badge tone="accent">{t("search.mentioned")}</Badge>}
           {!item.fullTextAvailable && <Badge tone="outline">{t("search.abs")}</Badge>}
           {unrelated && <Badge tone="neutral">{t("search.likelyUnrelated")}</Badge>}
         </span>

@@ -32,6 +32,7 @@ export function buildQueryReplay(
     if (result.rationaleNotice != null) {
       write("evidence_rationale_notice", { ...result.rationaleNotice, replay: true });
     }
+    const mentionedPapers = new Set(result.mentions.map((mention) => mention.paperId));
     for (const ctx of result.contexts) {
       write("evidence", {
         contextId: ctx.id,
@@ -64,6 +65,7 @@ export function buildQueryReplay(
         discourseMask: ctx.discourseMask,
         ...(ctx.sectionKind != null ? { sectionKind: ctx.sectionKind } : {}),
         readByAnswer: ctx.readByAnswer,
+        ...(ctx.paperId != null && mentionedPapers.has(ctx.paperId) ? { mentioned: true } : {}),
         replay: true,
       });
     }

@@ -628,7 +628,7 @@ export async function executeQuery(
         listOnly === true
           ? null
           : new Set([...answerEvidence.map((c) => ctxId(c.objectId)), ...answerAbstracts.map((_, i) => metaId(i))]);
-      persistAndStreamEvidence(queryId, shown, docMeta, listedAbstracts, readByAnswer, write);
+      persistAndStreamEvidence(queryId, shown, docMeta, listedAbstracts, readByAnswer, citedIds, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
       evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
       evidenceSpan.setAttr("tailCount", listedTail.length);
