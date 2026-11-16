@@ -328,4 +328,19 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 
 两处失败都在 `init()` 里，所以任何一处失败，整个本地 PDF 提取都用不了。UTF-8 转宽字符的函数原来在 `layout.cpp`、`glyph_model.cpp` 各有一份，现在提到 `packages/docext/native/src/utf8_path.h`。`scripts/smoke-test.mjs` 增加了一项检查：在非 ASCII 临时目录里打开 PDF、加载一个最小的 ncnn 网络，Windows 上还会从这个目录加载 ORT 动态库。这项检查不需要模型文件，`docext-build` 与 `package.yml` 的 Windows 任务都会跑；那里的代码页是 1252，旧代码在 ncnn 这一步会失败。
 
-验证：macOS 构建通过，在中文目录下三个模型都能加载，冒烟测试通过；Windows 分支本机编译不了，要等推送后 CI 的 Windows 任务验证。打包工作流会从源码编译 docext，所以下一次打包就带上这个修复，不需要先发 docext 新版本。还要在 Windows 虚拟机（Windows 11 ARM64，x64 模拟运行）上装好安装包，用中文路径实测一次。
+验证：macOS 构建通过，在中文目录下三个模型都能加载，冒烟测试通过。打包工作流会从源码编译 docext，所以下一次打包就带上这个修复，不需要先发 docext 新版本。
+
+修复前实测（11-16，Windows 11 ARM64 虚拟机，系统 zh-CN、代码页 936，x64 Node 22.23.5 在模拟下运行）：把已发布的 `@citemine/docext-win32-x64@0.5.0` 连同模型放进同一组目录，每个目录单独起一个进程（脚本在会话临时目录，没进仓库）。0.5.0 的原生源码和修复前一致，导入的是 `LoadLibraryA` 与 `SetDllDirectoryA`。
+
+| 目录 | PDF | TATR | 版面（ORT 动态库） | 字形模型 |
+| --- | --- | --- | --- | --- |
+| `ascii-0.5.0` | 成功 | 成功 | 成功 | 成功 |
+| `中文路径-0.5.0\模型` | 成功 | `Failed to load TATR param` | `Failed to load ORT library` | 跟着失败（要先初始化版面模型） |
+| `한국어-0.5.0\모델`（字符不在 CP936 里） | 成功 | 同上 | 同上 | 同上 |
+
+测这类问题时有两个坑：
+
+- **残留目录会造成假通过。** 窄字符 API 把 UTF-8 字节按 CP936 解读，落到乱码路径上（「中文路径」读成「涓枃璺緞」）。如果那个乱码目录里正好有一份残留副本，就会加载它、显得一切正常。第一轮就是这样：中文目录看上去全部通过，实际加载的是乱码目录里的 DLL。测试前要先删掉乱码路径。冒烟测试每次用 `mkdtemp` 新建随机目录，不会遇到这个问题。
+- **Node 22 的 `fs.cpSync` 本身有同类问题。** 在 Windows 上复制到非 ASCII 目标路径时，它会写进乱码目录；单个文件用 `copyFileSync` 复制则正常。运行时代码（`src/`、`desktop/src`、`packages/docext/src`）没有用到 `cpSync`，只有构建脚本在用，跑在 CI 和开发机的 ASCII 路径上。
+
+修复后的 Windows 版还没编译过：GitHub Actions 因为账户付款或支出上限的问题，任务全部起不来（11-16）。所以另加了 `.circleci/config.yml`，只编 Windows、只在这个分支上跑，等 CircleCI 项目建好后编译、跑冒烟测试，再拿产物回虚拟机做修复后的对照。
