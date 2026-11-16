@@ -412,7 +412,7 @@ yarn lint                         # ESLint 代码审查
 yarn test:frontend                # 前端单元测试
 ```
 
-详细架构规范参见 [`CLAUDE.md`](CLAUDE.md)，代码目录结构详见 [`docs/code-wiki.md`](docs/code-wiki.md)。
+详细架构规范参见 [`CLAUDE.md`](CLAUDE.md)，改什么去哪找见其中「改什么去哪找」一节。
 
 ---
 

@@ -410,7 +410,7 @@ yarn lint                         # Run ESLint
 yarn test:frontend                # Run frontend tests
 ```
 
-See [`CLAUDE.md`](../CLAUDE.md) for architectural principles, and [`docs/code-wiki.md`](code-wiki.md) for codebase structure.
+See [`CLAUDE.md`](../CLAUDE.md) for architectural principles (including a "where to find what" table).
 
 ---
 

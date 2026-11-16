@@ -70,7 +70,6 @@
 
 ### 核心文档
 
-- 代码 Wiki：`docs/code-wiki.md`（各模块行数、进程模型、主要流程、改什么去哪找）
 - 第一原则全文：`docs/first-principles.md`；架构教训全文：`docs/architecture-lessons.md`
 - 已完成计划归档：`docs/plans/completed-archive.md`（按模块索引，含详细历史记录入口）；调研索引：`docs/research/INDEX.md`；API 端点：`docs/api-endpoints.md`
 - 实施总计划与初始设计：`docs/plans/2026-03-13-implementation-plan.md`、`docs/plans/2026-03-12-initial-design-document.md`
@@ -164,6 +163,21 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 ```
 
 严禁反向。Native addon 只经 `Lib/Docext.ts` 加载（由 `Providers/OCR/LocalExtractor.ts` 触发），只在 `Providers/OCR/` 内使用。所有 provider 经 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）；provider 分发不用动态 import。动态 import 只用于启动入口分流（`Entry.ts`、`CLI.ts`、`Lib/ServerStartup.ts`）、SEA 下加载 ESM 原生包（`Lib/Docext.ts`）和不在核心路径上的懒加载（pino-roll、defuddle、`Lib/DaemonClient.ts`）。
+
+### 改什么去哪找
+
+目录结构自己看（`src/{Lib,Providers,Services,Routes,Types,DB,MCP,CLI}`、`frontend/src`、`desktop/`、`packages/docext/`）；下面只列不好猜的入口。
+
+| 要做的事 | 位置 |
+| --- | --- |
+| 加文献搜索源 / 领域数据库 | `Providers/Search/`、`Providers/Domain/`，注册在 `Lib/ProviderRegistry.ts` |
+| 某出版商的正文抽取 | `Providers/FullText/` |
+| 快搜 / 追问 / DR 的 prompt | `Services/Query/`（`PlannerPrompt.ts`、`AnswerPrompt.ts`、`FollowUp/`、`DeepResearch/`） |
+| 加设置项 | `Types/Settings.ts` → `Lib/DefaultSettings.ts` → `Routes/Settings.ts` → `frontend/src/Pages/Settings/` |
+| 加 HTTP 端点 | `Routes/`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md` |
+| 前端文案 / SSE 事件 | `frontend/src/Lib/I18n/`（中英键一致）/ `frontend/src/Lib/Sse/EventRegistry.ts` |
+| 语篇标签 | `Lib/Discourse/`、`Providers/Discourse/`、`Services/Discourse/`、`frontend/src/Features/Discourse/`，见设计文档 |
+| 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts` |
 
 ### 编排层职责边界
 
