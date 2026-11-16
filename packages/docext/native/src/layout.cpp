@@ -1,9 +1,6 @@
 // PP-DocLayoutV3 page layout detection on ONNX Runtime (DirectML on Windows, CoreML on macOS).
-#ifdef _WIN32
-  #define NOMINMAX
-  #define WIN32_LEAN_AND_MEAN
-  #include <windows.h>
-#else
+#include "utf8_path.h"
+#ifndef _WIN32
   #include <dlfcn.h>
 #endif
 #include <napi.h>
@@ -45,18 +42,6 @@ static void* g_ort_dll = nullptr;
 static std::mutex g_layout_mutex;
 static std::mutex g_layout_run_mutex;
 static uint64_t g_layout_generation = 0;
-
-#ifdef _WIN32
-static std::wstring utf8_to_wstring(const std::string& s) {
-    if (s.empty()) return {};
-    int len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.c_str(), -1, nullptr, 0);
-    if (len <= 0) return {};
-    std::wstring ws(static_cast<size_t>(len), L'\0');
-    int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.c_str(), -1, ws.data(), len);
-    if (written > 0) ws.resize(static_cast<size_t>(written - 1));
-    return ws;
-}
-#endif
 
 namespace {
 
@@ -200,13 +185,13 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
     try {
         // Pre-load the correct onnxruntime.dll before any ORT API call.
         // ORT_API_MANUAL_INIT prevents the static initializer from firing at .node load time.
-        // After LoadLibraryA, the delay-load stub finds the already-loaded module.
+        // After LoadLibraryW, the delay-load stub finds the already-loaded module.
         if (!g_ort_dll) {
 #ifdef _WIN32
             std::string dllDir = ortDllPath.substr(0, ortDllPath.find_last_of("/\\"));
-            SetDllDirectoryA(dllDir.c_str());
-            g_ort_dll = LoadLibraryA(ortDllPath.c_str());
-            SetDllDirectoryA(nullptr);
+            SetDllDirectoryW(utf8_to_wstring(dllDir).c_str());
+            g_ort_dll = LoadLibraryW(utf8_to_wstring(ortDllPath).c_str());
+            SetDllDirectoryW(nullptr);
 #else
             g_ort_dll = dlopen(ortDllPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
 #endif

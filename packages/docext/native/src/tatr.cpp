@@ -13,6 +13,7 @@
 #include "api.h"
 #include "image_ops.h"
 #include "native_validation.h"
+#include "utf8_path.h"
 
 static const float IMAGENET_MEAN[] = {0.485f, 0.456f, 0.406f};
 static const float IMAGENET_STD[]  = {0.229f, 0.224f, 0.225f};
@@ -48,12 +49,18 @@ Napi::Value InitTatr(const Napi::CallbackInfo& info) {
     }
     newNet->opt.num_threads = 4;
 
-    int ret = newNet->load_param(paramPath.c_str());
+#ifdef _WIN32
+    // ncnn's const char* overloads open with fopen, which reads the path in the system code page.
+    const std::wstring paramFile = utf8_to_wstring(paramPath), binFile = utf8_to_wstring(binPath);
+#else
+    const std::string &paramFile = paramPath, &binFile = binPath;
+#endif
+    int ret = newNet->load_param(paramFile.c_str());
     if (ret != 0) {
         Napi::Error::New(env, "Failed to load TATR param: " + paramPath).ThrowAsJavaScriptException();
         return env.Undefined();
     }
-    ret = newNet->load_model(binPath.c_str());
+    ret = newNet->load_model(binFile.c_str());
     if (ret != 0) {
         Napi::Error::New(env, "Failed to load TATR model: " + binPath).ThrowAsJavaScriptException();
         return env.Undefined();

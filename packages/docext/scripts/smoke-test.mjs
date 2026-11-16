@@ -8,7 +8,8 @@
 
 import { createRequire } from "node:module";
 import { resolve, dirname, join } from "node:path";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 const __dirname = dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/i, "$1"));
 const require = createRequire(import.meta.url);
@@ -113,5 +114,39 @@ try {
   process.exit(1);
 }
 
+// Non-ASCII paths, such as a Chinese user name in the per-user install directory: on Windows a
+// narrow file API reads its path in the system code page and cannot open them.
+const unicodeDir = mkdtempSync(join(tmpdir(), "docext-路径-"));
+try {
+  const pdfCopy = join(unicodeDir, "样例.pdf");
+  copyFileSync(pdfPath, pdfCopy);
+  if (addon.getPageCount(pdfCopy) === 0) throw new Error("getPageCount returned 0");
+  // The smallest ncnn network: one input layer and no weights.
+  const param = join(unicodeDir, "网络.param");
+  const bin = join(unicodeDir, "网络.bin");
+  writeFileSync(param, "7767517\n1 1\nInput in0 0 1 in0\n");
+  writeFileSync(bin, "");
+  addon.initTatr(param, bin, false);
+  if (process.platform === "win32") {
+    const ortLib = resolve(__dirname, "..", "native", "lib", "onnxruntime", "lib");
+    for (const name of readdirSync(ortLib).filter((file) => file.endsWith(".dll"))) {
+      copyFileSync(join(ortLib, name), join(unicodeDir, name));
+    }
+    // The model is missing on purpose: an error from loading it means the library itself loaded.
+    let message = "no error";
+    try {
+      addon.initLayout(join(unicodeDir, "缺失.onnx"), join(unicodeDir, "onnxruntime.dll"), false);
+    } catch (e) {
+      message = e.message;
+    }
+    if (!message.startsWith("ORT init failed")) throw new Error(`ORT library: ${message}`);
+  }
+  console.log("OK: PDF, ncnn network and (Windows) ORT library open from a non-ASCII path");
+} catch (e) {
+  console.error(`FAIL: non-ASCII path → ${e.message}`);
+  process.exit(1);
+}
+
 addon.dispose();
+rmSync(unicodeDir, { recursive: true });
 console.log("\n=== All smoke tests passed ===");

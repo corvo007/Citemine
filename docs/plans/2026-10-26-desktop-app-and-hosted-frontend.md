@@ -257,7 +257,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 | --- | --- | --- | --- |
 | **0 前置** | §4.1 安全中间件；§4.2 数据目录收敛；`/health` 加 `service` / `version`，`ensureDaemon` 校验 | 约半天 | 伪造 `Host: evil.com` 的请求 403；跨站 `text/plain` POST 与 multipart 上传被拒；连接器配对 / 上传仍正常；在两个不同目录运行 SEA 命令行指向同一库；Claude Code 拉起 MCP 不再在项目里建 `data/`；源码开发仍用仓库 `data/` |
 | **1 托管** | §4.3：构建复制、`serveStatic` + SPA 回退 + 缓存头、心跳、CI 前端构建、README 改为"浏览器访问 http://127.0.0.1:3000" | 约半天 | SEA 版访问 `/`、`/search`、`/dr/:id` 刷新都能打开；`/api/不存在` 仍返回 JSON 404；页面闲置 15 分钟守护进程不退出，关页 10 分钟后退出 |
-| **2 桌面壳** | §4.4：`desktop/`、`serve --daemon --json`、启动 / 版本错配 / 关窗 / 外链 / 失败对话框、electron-builder、ad-hoc 签名、CI 产物、README 首次启动说明（带截图） | 约 1–1.5 天 | 三平台双击出窗口、无终端窗口；先用 CLI 拉起守护进程再开桌面版不会起第二个；退出壳后 CLI 仍可用；DOI 链接在系统浏览器打开；**macOS 实测**：Safari 下载 + 归档实用工具解压后的提示文案与次数；**Windows 实测**：SmartScreen 一次后 `.node` 正常加载 |
+| **2 桌面壳** | §4.4：`desktop/`、`serve --daemon --json`、启动 / 版本错配 / 关窗 / 外链 / 失败对话框、electron-builder、ad-hoc 签名、CI 产物、README 首次启动说明（带截图） | 约 1–1.5 天 | 三平台双击出窗口、无终端窗口；先用 CLI 拉起守护进程再开桌面版不会起第二个；退出壳后 CLI 仍可用；DOI 链接在系统浏览器打开；**macOS 实测**：Safari 下载 + 归档实用工具解压后的提示文案与次数；**Windows 实测**：SmartScreen 一次后 `.node` 正常加载；装在含中文的路径下（中文用户名的默认按用户安装目录、或手选的中文目录）本地 PDF 提取可用（§8.3） |
 | **3 自动更新** | §4.4 自动更新 | 约半天 | 发两个测试版本：Windows / Linux 从旧版自动升级成功；macOS 弹出提示并打开 Release 页；升级后版本错配逻辑重启守护进程 |
 | **4 以后** | 托盘；Docker 兜底（Host 白名单可配置）；macOS 自动安装（§6）。不含 PDF 导出（用户已去掉，见 A4） | — | 各自立项 |
 
@@ -311,3 +311,21 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 - 约束不变：壳不加载原生模块，退出壳不杀守护进程，单实例锁。没有另加轮询式存活检查：页面的 2 分钟心跳 + 上述两个事件已覆盖"窗口开着、后端没了"的场景。
 - 同批修复的守护进程侧根因见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`「2026-10-31」：睡眠醒来后空闲检查不再立即退出；缺失资源的 404 不再带长缓存头。
 - 验证：desktop typecheck / lint 通过；未打包运行真实应用（`yarn test:desktop` 需要先构建 SEA 与安装包），睡眠唤醒与杀掉后端后的恢复待本机实测。
+
+### 8.3 2026-11-16 Windows 非 ASCII 路径下加载 docext
+
+问题：路径从 JS 以 UTF-8 传进 docext；Windows 的窄字符 API 按系统代码页（中文系统是 CP936）解读字符串，路径里有非 ASCII 字符就打不开。NSIS 配置是 `oneClick: false`、允许改安装目录，默认按用户装在 `C:\Users\<用户名>\AppData\Local\Programs\` 下，中文用户名或手选的中文目录都会碰上。和 MioSub 的 MIOSUB-A 同一类（`docs/research/2026-05-21-miosub-architecture-lessons-case-study.md` §4.2），这次是在读那批 Sentry 调查时对照出来的。
+
+逐个核对 docext 原生层的路径入口：
+
+| 入口 | 修复前 | 处理 |
+| --- | --- | --- |
+| ORT 模型（版面、字形分类器） | 已转宽字符 | 不变 |
+| 写图片 | `u8path` + `_wfopen` | 不变 |
+| PDF 与字体（MuPDF 1.27.0） | `fz_open_file` → `fz_fopen_utf8` → `_wfopen`（读 1.27.0 源码 `stream-open.c`、`time.c`、`stream-read.c`；`fz_is_directory` 未读） | 不变 |
+| ORT 动态库 | `SetDllDirectoryA` + `LoadLibraryA`：版面初始化失败 | 改用 `SetDllDirectoryW` + `LoadLibraryW` |
+| TATR（ncnn） | `load_param` / `load_model(const char*)`，内部是 `fopen`：表格模型初始化失败 | 改用 ncnn 的 `wchar_t*` 重载 |
+
+两处失败都在 `init()` 里，所以任何一处失败，整个本地 PDF 提取都用不了。UTF-8 转宽字符的函数原来在 `layout.cpp`、`glyph_model.cpp` 各有一份，现在提到 `packages/docext/native/src/utf8_path.h`。`scripts/smoke-test.mjs` 增加了一项检查：在非 ASCII 临时目录里打开 PDF、加载一个最小的 ncnn 网络，Windows 上还会从这个目录加载 ORT 动态库。这项检查不需要模型文件，`docext-build` 与 `package.yml` 的 Windows 任务都会跑；那里的代码页是 1252，旧代码在 ncnn 这一步会失败。
+
+验证：macOS 构建通过，在中文目录下三个模型都能加载，冒烟测试通过；Windows 分支本机编译不了，要等推送后 CI 的 Windows 任务验证。打包工作流会从源码编译 docext，所以下一次打包就带上这个修复，不需要先发 docext 新版本。还要在 Windows 虚拟机（Windows 11 ARM64，x64 模拟运行）上装好安装包，用中文路径实测一次。
