@@ -330,17 +330,27 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 
 验证：macOS 构建通过，在中文目录下三个模型都能加载，冒烟测试通过。打包工作流会从源码编译 docext，所以下一次打包就带上这个修复，不需要先发 docext 新版本。
 
-修复前实测（11-16，Windows 11 ARM64 虚拟机，系统 zh-CN、代码页 936，x64 Node 22.23.5 在模拟下运行）：把已发布的 `@citemine/docext-win32-x64@0.5.0` 连同模型放进同一组目录，每个目录单独起一个进程（脚本在会话临时目录，没进仓库）。0.5.0 的原生源码和修复前一致，导入的是 `LoadLibraryA` 与 `SetDllDirectoryA`。
+修复前后实测（11-16，Windows 11 ARM64 虚拟机，系统 zh-CN、代码页 936，x64 Node 22.23.5 在模拟下运行）：同一份模型分别放进三组目录，每个目录单独起一个进程（脚本在会话临时目录，没进仓库）。
 
-| 目录 | PDF | TATR | 版面（ORT 动态库） | 字形模型 |
-| --- | --- | --- | --- | --- |
-| `ascii-0.5.0` | 成功 | 成功 | 成功 | 成功 |
-| `中文路径-0.5.0\模型` | 成功 | `Failed to load TATR param` | `Failed to load ORT library` | 跟着失败（要先初始化版面模型） |
-| `한국어-0.5.0\모델`（字符不在 CP936 里） | 成功 | 同上 | 同上 | 同上 |
+- 修复前用已发布的 `@citemine/docext-win32-x64@0.5.0`。它的原生源码和修复前一致，导入的是 `LoadLibraryA` 与 `SetDllDirectoryA`。
+- 修复后用 CircleCI 第 4 条流水线（提交 `5b68cdf`）编出的 `docext.node`，sha256 前缀 `23f3f3d0`。它导入的是 `LoadLibraryW` 与 `SetDllDirectoryW`，还带有 ncnn 宽字符加载路径的报错字符串 `_wfopen %ls failed`。ORT 的三个 DLL 用 0.5.0 里同版本（1.22.0）的那几个。
+
+| 目录 | 版本 | PDF | TATR | 版面（ORT 动态库） | 字形模型 |
+| --- | --- | --- | --- | --- | --- |
+| ASCII | 0.5.0 / 修复后 | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 |
+| `中文路径\模型` | 0.5.0 | 成功 | `Failed to load TATR param` | `Failed to load ORT library` | 跟着失败（要先初始化版面模型） |
+| `中文路径\模型` | 修复后 | 成功 | 成功 | 成功，从这个目录加载了 `onnxruntime.dll` | 成功 |
+| `한국어\모델`（字符不在 CP936 里） | 0.5.0 | 成功 | 失败，同上 | 失败，同上 | 跟着失败 |
+| `한국어\모델` | 修复后 | 成功 | 成功 | 成功，从这个目录加载了 `onnxruntime.dll` | 成功 |
 
 测这类问题时有两个坑：
 
 - **残留目录会造成假通过。** 窄字符 API 把 UTF-8 字节按 CP936 解读，落到乱码路径上（「中文路径」读成「涓枃璺緞」）。如果那个乱码目录里正好有一份残留副本，就会加载它、显得一切正常。第一轮就是这样：中文目录看上去全部通过，实际加载的是乱码目录里的 DLL。测试前要先删掉乱码路径。冒烟测试每次用 `mkdtemp` 新建随机目录，不会遇到这个问题。
 - **Node 22 的 `fs.cpSync` 本身有同类问题。** 在 Windows 上复制到非 ASCII 目标路径时，它会写进乱码目录；单个文件用 `copyFileSync` 复制则正常。运行时代码（`src/`、`desktop/src`、`packages/docext/src`）没有用到 `cpSync`，只有构建脚本在用，跑在 CI 和开发机的 ASCII 路径上。
 
-修复后的 Windows 版还没编译过：GitHub Actions 因为账户付款或支出上限的问题，任务全部起不来（11-16）。所以另加了 `.circleci/config.yml`，只编 Windows、只在这个分支上跑，等 CircleCI 项目建好后编译、跑冒烟测试，再拿产物回虚拟机做修复后的对照。
+Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任务全部起不来（11-16），所以另加了 `.circleci/config.yml`。它只编 Windows、只在这个分支上跑，用 CircleCI 免费版，CircleCI 项目已经在 `github/corvo007` 组织下建好。第 4 条流水线全部通过，冒烟测试里中文路径那一项也是在 Windows runner 上通过的。前三条流水线踩了几个坑：
+
+- CircleCI 的 Windows 镜像里同时有 VS2026 Build Tools（没装 C++ 编译器）、VS 2022 Build Tools 和 VS 2022 Community。cmake-js 自己选会挑最新的那个，然后报找不到编译器，所以配置里固定了 `-G "Visual Studio 17 2022" -A x64`；`cmake.exe` 从第一个带它的 VS 实例里取。GitHub 的 `windows-latest` 镜像以后装上 VS2026 时，`docext-build.yml` 也会遇到同样的问题。
+- Windows 上加载过 ORT 的进程，在退出之前都删不掉那个 DLL（报 `EPERM`），所以冒烟测试改成在子进程里加载 ORT。
+
+还要做的：这份 CircleCI 配置只在这个分支上触发。合并进 main 之后，要不要改成在 main 上也跑，等 GitHub Actions 能用了再定。
