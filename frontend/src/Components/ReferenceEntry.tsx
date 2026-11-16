@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Square, SquareCheck } from "lucide-react";
-import { cn } from "./Ui";
+import { Badge, cn } from "./Ui";
 
 /**
  * Picking a report's papers in its reference list, to export them or add them to a library. The
@@ -16,6 +16,9 @@ export interface ReferencePicking {
 
 /** A context, not a Markdown prop: picking must not rebuild the report's components (that remounts it). */
 export const ReferencePickContext = createContext<ReferencePicking | null>(null);
+
+/** The numbers of the references whose paper the question cites with @; their entries carry a badge. */
+export const MentionedReferencesContext = createContext<ReadonlySet<number>>(new Set());
 
 /**
  * One entry of a report's numbered reference list ("[12] Author…"). It opens its source like the chip
@@ -33,6 +36,7 @@ export function ReferenceEntry({
 }) {
   const { t } = useTranslation();
   const picking = useContext(ReferencePickContext);
+  const mentioned = useContext(MentionedReferencesContext).has(refNum);
   const paperId = picking?.paperOf(refNum) ?? null;
   const pickable = picking != null && paperId != null;
   const checked = pickable && picking.picked.has(paperId);
@@ -72,6 +76,11 @@ export function ReferenceEntry({
         </span>
       )}
       {children}
+      {mentioned && (
+        <Badge tone="accent" className="ml-1.5 indent-0 align-baseline">
+          {t("search.mentioned")}
+        </Badge>
+      )}
     </p>
   );
 }

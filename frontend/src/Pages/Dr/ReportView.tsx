@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { Clock, FileText, List } from "lucide-react";
 import { Markdown, type CitationContext } from "@/Components/Markdown";
 import { DatabaseEvidenceCards } from "@/Components/DatabaseEvidenceCards";
-import { ReferencePickContext, type ReferencePicking } from "@/Components/ReferenceEntry";
+import { MentionedReferencesContext, ReferencePickContext, type ReferencePicking } from "@/Components/ReferenceEntry";
 import { SourceCheckNote } from "@/Components/SourceCheckNote";
 import { Button, cn } from "@/Components/Ui";
 import type { DrawerState } from "@/Layout";
@@ -72,6 +72,7 @@ export function ReportView({
   running = false,
   onViewTimeline,
   floatingBoxBelow = false,
+  mentionedPapers = [],
 }: {
   question: string;
   /** The run's generated name; without one the report is titled from the question. */
@@ -90,6 +91,8 @@ export function ReportView({
   onViewTimeline?: () => void;
   /** The follow-up box floats over the bottom of the report: it ends with room to scroll past the box. */
   floatingBoxBelow?: boolean;
+  /** The papers the question cites with @: their references are badged. */
+  mentionedPapers?: readonly string[];
 }) {
   const { t } = useTranslation();
   // Page find searches the report as rendered: nothing in it is virtualized or folded.
@@ -154,6 +157,15 @@ export function ReportView({
   // Picking the report's papers (its reference list) to export them or add them to a library; another run drops them.
   const { id: runId } = useParams();
   const selection = usePaperSelection(runId ?? "");
+  const mentionedRefs = useMemo(
+    () =>
+      new Set(
+        [...referencesByNumber.values()].flatMap((ref) =>
+          ref.kind === "paper" && ref.paperId != null && mentionedPapers.includes(ref.paperId) ? [ref.refNum] : [],
+        ),
+      ),
+    [referencesByNumber, mentionedPapers],
+  );
   const reportPapers = useMemo(
     () => [
       ...new Set(
@@ -299,7 +311,14 @@ export function ReportView({
             <>
               <ReportSelectionContext.Provider value={reportPapers.length > 0 ? selection : null}>
                 <ReferencePickContext.Provider value={picking}>
-                  <Markdown content={report} size="base" references={reportReferences} headingAction={headingAction} />
+                  <MentionedReferencesContext.Provider value={mentionedRefs}>
+                    <Markdown
+                      content={report}
+                      size="base"
+                      references={reportReferences}
+                      headingAction={headingAction}
+                    />
+                  </MentionedReferencesContext.Provider>
                 </ReferencePickContext.Provider>
               </ReportSelectionContext.Provider>
               {clinicalTrials.length > 0 && (
@@ -386,14 +405,9 @@ export function ReportView({
         <div className={cn("absolute right-6 z-20", floatingBoxBelow ? "bottom-24" : "bottom-6")}>
           {mobileTocOpen && (
             <>
-              <div
-                className="fixed inset-0 z-10"
-                onClick={() => setMobileTocOpen(false)}
-              />
+              <div className="fixed inset-0 z-10" onClick={() => setMobileTocOpen(false)} />
               <div className="relative z-20 mb-2 max-h-[60vh] w-64 overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-float animate-rise">
-                <div className="mb-2 border-b border-line pb-1.5 text-xs font-semibold text-ink">
-                  {t("dr.outline")}
-                </div>
+                <div className="mb-2 border-b border-line pb-1.5 text-xs font-semibold text-ink">{t("dr.outline")}</div>
                 <ol className="space-y-1">
                   {outline.map((entry) => {
                     const active = entry.id === activeHeadingId;

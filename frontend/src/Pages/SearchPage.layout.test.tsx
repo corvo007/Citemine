@@ -94,6 +94,7 @@ describe("SearchPage list-only search", () => {
       libraryScope: "all",
       listOnly: true,
       preference: "balanced",
+      mentions: [],
     });
     vi.mocked(reconnectQuery).mockImplementation(async (_id, _after, handlers) => {
       handlers.onEvent({ type: "status", data: { queryId: "q-list", step: "evidence" } });

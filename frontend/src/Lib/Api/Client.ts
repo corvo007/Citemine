@@ -5,7 +5,7 @@ import { runRefusalMessage } from "@/Lib/RunRefusal";
 import { validationMessage } from "@/Lib/ValidationMessage";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
 import { discourseSpansResponseSchema } from "@/Types/Discourse";
-import type { LibraryDeletionImpact } from "@/Types/Library";
+import type { LibraryDeletionImpact, PaperMention } from "@/Types/Library";
 import { queryGroupSchema, type QueryGroupAction } from "@/Types/QueryHistory";
 import type {
   ApiErrorPayload,
@@ -210,6 +210,8 @@ export const api = {
       listOnly: boolean;
       /** Which papers the online search favored. */
       preference: LiteraturePreference;
+      /** The papers the question cites with @. */
+      mentions: PaperMention[];
     }>(`/api/queries/${encodeURIComponent(queryId)}`),
   startQuery: (body: QueryRequest, signal?: AbortSignal) =>
     fetch(apiUrl("/api/queries"), {
