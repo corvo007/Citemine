@@ -10,9 +10,24 @@ import { createRequire } from "node:module";
 import { resolve, dirname, join } from "node:path";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/i, "$1"));
 const require = createRequire(import.meta.url);
+
+// Child process for the Windows ORT check: the library stays loaded until its process exits, and
+// Windows cannot delete a loaded DLL. Prints the error initLayout throws, or "no error".
+if (process.argv[2] === "--load-ort") {
+  const [addonFile, dir] = process.argv.slice(3);
+  try {
+    require(addonFile).initLayout(join(dir, "缺失.onnx"), join(dir, "onnxruntime.dll"), false);
+    console.log("no error");
+  } catch (e) {
+    console.log(e.message);
+  }
+  process.exit(0);
+}
 
 // Find the built .node
 const candidates = [
@@ -133,13 +148,11 @@ try {
       copyFileSync(join(ortLib, name), join(unicodeDir, name));
     }
     // The model is missing on purpose: an error from loading it means the library itself loaded.
-    let message = "no error";
-    try {
-      addon.initLayout(join(unicodeDir, "缺失.onnx"), join(unicodeDir, "onnxruntime.dll"), false);
-    } catch (e) {
-      message = e.message;
-    }
-    if (!message.startsWith("ORT init failed")) throw new Error(`ORT library: ${message}`);
+    const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--load-ort", addonPath, unicodeDir], {
+      encoding: "utf8",
+    });
+    const message = child.stdout.trim();
+    if (!message.startsWith("ORT init failed")) throw new Error(`ORT library: ${message || child.stderr}`);
   }
   console.log("OK: PDF, ncnn network and (Windows) ORT library open from a non-ASCII path");
 } catch (e) {
