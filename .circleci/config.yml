@@ -1,0 +1,69 @@
+version: 2.1
+
+# Windows build and smoke test of the docext native addon, the win32-x64 job of
+# .github/workflows/docext-build.yml, for while GitHub Actions cannot start jobs on this account.
+# No Vulkan SDK: ncnn's headers use simplevk (NCNN_SIMPLEVK) and CMakeLists links vulkan-1.lib
+# only when VULKAN_SDK is set.
+jobs:
+  docext-win32-x64:
+    machine:
+      image: windows-server-2022-gui:current
+      shell: powershell.exe -ExecutionPolicy Bypass
+    resource_class: windows.medium
+    steps:
+      - checkout
+      - run:
+          name: Node 22
+          command: |
+            nvm install 22.23.5
+            nvm use 22.23.5
+      - run:
+          name: Install docext build tools
+          command: |
+            node --version
+            npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
+      - run:
+          name: Download & build native dependencies
+          working_directory: packages/docext
+          environment:
+            TARGET_ARCH: x64
+          command: node scripts/setup-deps.mjs
+      - run:
+          name: Build docext.node
+          working_directory: packages/docext
+          # The image also has VS 2026 Build Tools without the C++ compiler, which cmake-js picks
+          # when left to choose; the generator names the VS 2022 that builds MuPDF.
+          command: |
+            $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+            & $vswhere -all -products * -format text | Select-String "displayName|installationVersion"
+            if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
+              $cmakeBin = & $vswhere -all -products * -property installationPath |
+                ForEach-Object { "$_\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin" } |
+                Where-Object { Test-Path "$_\cmake.exe" } | Select-Object -First 1
+              if (-not $cmakeBin) { throw "No cmake.exe in any Visual Studio instance" }
+              $env:PATH = "$cmakeBin;$env:PATH"
+            }
+            cmake --version
+            npx cmake-js build -d native -O native/build -G "Visual Studio 17 2022" -A x64
+      - run:
+          name: Smoke test
+          working_directory: packages/docext
+          command: node scripts/smoke-test.mjs
+      - run:
+          name: Collect artifacts
+          command: |
+            New-Item -ItemType Directory -Force artifacts | Out-Null
+            Copy-Item -ErrorAction Stop packages/docext/native/build/Release/docext.node artifacts/
+            Copy-Item -ErrorAction Stop packages/docext/native/lib/onnxruntime/lib/*.dll artifacts/
+            Get-ChildItem artifacts
+      - store_artifacts:
+          path: artifacts
+          destination: docext-win32-x64
+
+workflows:
+  docext:
+    jobs:
+      - docext-win32-x64:
+          filters:
+            branches:
+              only: claude/sentry-issues-investigation-c1ded5

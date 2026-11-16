@@ -1,8 +1,4 @@
-#ifdef _WIN32
-  #define NOMINMAX
-  #define WIN32_LEAN_AND_MEAN
-  #include <windows.h>
-#endif
+#include "utf8_path.h"
 #define ORT_API_MANUAL_INIT
 #include <onnxruntime_cxx_api.h>
 
@@ -31,18 +27,6 @@ static std::vector<std::string> g_classes;
 static float g_threshold = 1.0f;  // both come with the model's class file (initGlyphModel)
 static float g_temperature = 1.0f;
 static std::mutex g_model_mutex;
-
-#ifdef _WIN32
-static std::wstring utf8_to_wstring(const std::string& s) {
-    if (s.empty()) return {};
-    int len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.c_str(), -1, nullptr, 0);
-    if (len <= 0) return {};
-    std::wstring ws(static_cast<size_t>(len), L'\0');
-    int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.c_str(), -1, ws.data(), len);
-    if (written > 0) ws.resize(static_cast<size_t>(written - 1));
-    return ws;
-}
-#endif
 
 struct FeatureMaps {
     std::vector<float> em;     // 48 * 48

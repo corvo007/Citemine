@@ -257,7 +257,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 | --- | --- | --- | --- |
 | **0 前置** | §4.1 安全中间件；§4.2 数据目录收敛；`/health` 加 `service` / `version`，`ensureDaemon` 校验 | 约半天 | 伪造 `Host: evil.com` 的请求 403；跨站 `text/plain` POST 与 multipart 上传被拒；连接器配对 / 上传仍正常；在两个不同目录运行 SEA 命令行指向同一库；Claude Code 拉起 MCP 不再在项目里建 `data/`；源码开发仍用仓库 `data/` |
 | **1 托管** | §4.3：构建复制、`serveStatic` + SPA 回退 + 缓存头、心跳、CI 前端构建、README 改为"浏览器访问 http://127.0.0.1:3000" | 约半天 | SEA 版访问 `/`、`/search`、`/dr/:id` 刷新都能打开；`/api/不存在` 仍返回 JSON 404；页面闲置 15 分钟守护进程不退出，关页 10 分钟后退出 |
-| **2 桌面壳** | §4.4：`desktop/`、`serve --daemon --json`、启动 / 版本错配 / 关窗 / 外链 / 失败对话框、electron-builder、ad-hoc 签名、CI 产物、README 首次启动说明（带截图） | 约 1–1.5 天 | 三平台双击出窗口、无终端窗口；先用 CLI 拉起守护进程再开桌面版不会起第二个；退出壳后 CLI 仍可用；DOI 链接在系统浏览器打开；**macOS 实测**：Safari 下载 + 归档实用工具解压后的提示文案与次数；**Windows 实测**：SmartScreen 一次后 `.node` 正常加载 |
+| **2 桌面壳** | §4.4：`desktop/`、`serve --daemon --json`、启动 / 版本错配 / 关窗 / 外链 / 失败对话框、electron-builder、ad-hoc 签名、CI 产物、README 首次启动说明（带截图） | 约 1–1.5 天 | 三平台双击出窗口、无终端窗口；先用 CLI 拉起守护进程再开桌面版不会起第二个；退出壳后 CLI 仍可用；DOI 链接在系统浏览器打开；**macOS 实测**：Safari 下载 + 归档实用工具解压后的提示文案与次数；**Windows 实测**：SmartScreen 一次后 `.node` 正常加载；装在含中文的路径下（中文用户名的默认按用户安装目录、或手选的中文目录）本地 PDF 提取可用（§8.3） |
 | **3 自动更新** | §4.4 自动更新 | 约半天 | 发两个测试版本：Windows / Linux 从旧版自动升级成功；macOS 弹出提示并打开 Release 页；升级后版本错配逻辑重启守护进程 |
 | **4 以后** | 托盘；Docker 兜底（Host 白名单可配置）；macOS 自动安装（§6）。不含 PDF 导出（用户已去掉，见 A4） | — | 各自立项 |
 
@@ -311,3 +311,46 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 - 约束不变：壳不加载原生模块，退出壳不杀守护进程，单实例锁。没有另加轮询式存活检查：页面的 2 分钟心跳 + 上述两个事件已覆盖"窗口开着、后端没了"的场景。
 - 同批修复的守护进程侧根因见 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`「2026-10-31」：睡眠醒来后空闲检查不再立即退出；缺失资源的 404 不再带长缓存头。
 - 验证：desktop typecheck / lint 通过；未打包运行真实应用（`yarn test:desktop` 需要先构建 SEA 与安装包），睡眠唤醒与杀掉后端后的恢复待本机实测。
+
+### 8.3 2026-11-16 Windows 非 ASCII 路径下加载 docext
+
+问题：路径从 JS 以 UTF-8 传进 docext；Windows 的窄字符 API 按系统代码页（中文系统是 CP936）解读字符串，路径里有非 ASCII 字符就打不开。NSIS 配置是 `oneClick: false`、允许改安装目录，默认按用户装在 `C:\Users\<用户名>\AppData\Local\Programs\` 下，中文用户名或手选的中文目录都会碰上。和 MioSub 的 MIOSUB-A 同一类（`docs/research/2026-05-21-miosub-architecture-lessons-case-study.md` §4.2），这次是在读那批 Sentry 调查时对照出来的。
+
+逐个核对 docext 原生层的路径入口：
+
+| 入口 | 修复前 | 处理 |
+| --- | --- | --- |
+| ORT 模型（版面、字形分类器） | 已转宽字符 | 不变 |
+| 写图片 | `u8path` + `_wfopen` | 不变 |
+| PDF 与字体（MuPDF 1.27.0） | `fz_open_file` → `fz_fopen_utf8` → `_wfopen`（读 1.27.0 源码 `stream-open.c`、`time.c`、`stream-read.c`；`fz_is_directory` 未读） | 不变 |
+| ORT 动态库 | `SetDllDirectoryA` + `LoadLibraryA`：版面初始化失败 | 改用 `SetDllDirectoryW` + `LoadLibraryW` |
+| TATR（ncnn） | `load_param` / `load_model(const char*)`，内部是 `fopen`：表格模型初始化失败 | 改用 ncnn 的 `wchar_t*` 重载 |
+
+两处失败都在 `init()` 里，所以任何一处失败，整个本地 PDF 提取都用不了。UTF-8 转宽字符的函数原来在 `layout.cpp`、`glyph_model.cpp` 各有一份，现在提到 `packages/docext/native/src/utf8_path.h`。`scripts/smoke-test.mjs` 增加了一项检查：在非 ASCII 临时目录里打开 PDF、加载一个最小的 ncnn 网络，Windows 上还会从这个目录加载 ORT 动态库。这项检查不需要模型文件，`docext-build` 与 `package.yml` 的 Windows 任务都会跑；那里的代码页是 1252，旧代码在 ncnn 这一步会失败。
+
+验证：macOS 构建通过，在中文目录下三个模型都能加载，冒烟测试通过。打包工作流会从源码编译 docext，所以下一次打包就带上这个修复，不需要先发 docext 新版本。
+
+修复前后实测（11-16，Windows 11 ARM64 虚拟机，系统 zh-CN、代码页 936，x64 Node 22.23.5 在模拟下运行）：同一份模型分别放进三组目录，每个目录单独起一个进程（脚本在会话临时目录，没进仓库）。
+
+- 修复前用已发布的 `@citemine/docext-win32-x64@0.5.0`。它的原生源码和修复前一致，导入的是 `LoadLibraryA` 与 `SetDllDirectoryA`。
+- 修复后用 CircleCI 第 4 条流水线（提交 `5b68cdf`）编出的 `docext.node`，sha256 前缀 `23f3f3d0`。它导入的是 `LoadLibraryW` 与 `SetDllDirectoryW`，还带有 ncnn 宽字符加载路径的报错字符串 `_wfopen %ls failed`。ORT 的三个 DLL 用 0.5.0 里同版本（1.22.0）的那几个。
+
+| 目录 | 版本 | PDF | TATR | 版面（ORT 动态库） | 字形模型 |
+| --- | --- | --- | --- | --- | --- |
+| ASCII | 0.5.0 / 修复后 | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 | 成功 / 成功 |
+| `中文路径\模型` | 0.5.0 | 成功 | `Failed to load TATR param` | `Failed to load ORT library` | 跟着失败（要先初始化版面模型） |
+| `中文路径\模型` | 修复后 | 成功 | 成功 | 成功，从这个目录加载了 `onnxruntime.dll` | 成功 |
+| `한국어\모델`（字符不在 CP936 里） | 0.5.0 | 成功 | 失败，同上 | 失败，同上 | 跟着失败 |
+| `한국어\모델` | 修复后 | 成功 | 成功 | 成功，从这个目录加载了 `onnxruntime.dll` | 成功 |
+
+测这类问题时有两个坑：
+
+- **残留目录会造成假通过。** 窄字符 API 把 UTF-8 字节按 CP936 解读，落到乱码路径上（「中文路径」读成「涓枃璺緞」）。如果那个乱码目录里正好有一份残留副本，就会加载它、显得一切正常。第一轮就是这样：中文目录看上去全部通过，实际加载的是乱码目录里的 DLL。测试前要先删掉乱码路径。冒烟测试每次用 `mkdtemp` 新建随机目录，不会遇到这个问题。
+- **Node 22 的 `fs.cpSync` 本身有同类问题。** 在 Windows 上复制到非 ASCII 目标路径时，它会写进乱码目录；单个文件用 `copyFileSync` 复制则正常。运行时代码（`src/`、`desktop/src`、`packages/docext/src`）没有用到 `cpSync`，只有构建脚本在用，跑在 CI 和开发机的 ASCII 路径上。
+
+Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任务全部起不来（11-16），所以另加了 `.circleci/config.yml`。它只编 Windows、只在这个分支上跑，用 CircleCI 免费版，CircleCI 项目已经在 `github/corvo007` 组织下建好。第 4 条流水线全部通过，冒烟测试里中文路径那一项也是在 Windows runner 上通过的。前三条流水线踩了几个坑：
+
+- CircleCI 的 Windows 镜像里同时有 VS2026 Build Tools（没装 C++ 编译器）、VS 2022 Build Tools 和 VS 2022 Community。cmake-js 自己选会挑最新的那个，然后报找不到编译器，所以配置里固定了 `-G "Visual Studio 17 2022" -A x64`；`cmake.exe` 从第一个带它的 VS 实例里取。GitHub 的 `windows-latest` 镜像以后装上 VS2026 时，`docext-build.yml` 也会遇到同样的问题。
+- Windows 上加载过 ORT 的进程，在退出之前都删不掉那个 DLL（报 `EPERM`），所以冒烟测试改成在子进程里加载 ORT。
+
+还要做的：这份 CircleCI 配置只在这个分支上触发。合并进 main 之后，要不要改成在 main 上也跑，等 GitHub Actions 能用了再定。
