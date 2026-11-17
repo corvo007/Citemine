@@ -1301,6 +1301,12 @@ async function writeSectionWithAgentLoop(
       : figureBudgetLeft > 0
         ? `Figure: none is planned for this section. Draw one only if its argument turns out to rest on a structure (a time order, a taxonomy, two independent variables, a multi-step flow) that the outline missed; ${figuresUsed} of ${MAX_FIGURES_PER_REPORT} are used so far.`
         : `Figure: none is planned for this section and the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
+    ...(inferredRole === "introduction"
+      ? [
+          `Follow the funnel set by the argument direction so each paragraph is more specific than the last. Open with an accessible entry point (the problem's stakes, the prevailing assumption, or the turning point that created the question) rather than front-loading dense thresholds, multi-layer outlines, or body conclusions.`,
+          `Anchor the contested point or gap in a concrete, citable fact (an empirical outcome, measurement, benchmark, or method boundary) and note what keeps prior work from settling it before the final paragraph narrows to this review's scope and organizing logic.`,
+        ]
+      : []),
     ...(inferredRole === "application"
       ? [
           `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,

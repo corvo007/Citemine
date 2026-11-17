@@ -64,9 +64,9 @@ ${QUESTION_SEARCH_GUIDE}
 
 Organize 3-8 focused sub-questions around **mechanistic lineages, design trade-offs, and contested evidence** (avoid passive encyclopedia buckets).
 
-WEAK (passive bucket): "Accelerator neutron sources" / "Lipid nanoparticles" / "Clinical trials"
-STRONG (architecture & lineage): "How accelerator target reactions (Li vs Be), cooling limits, and moderator design shape clinical BNCT neutron spectra" / "Structural evolution from cationic to biodegradable ionizable lipids and how tail and headgroup geometry govern endosomal escape"
-STRONG (evidence & bottleneck): "Primary trial estimands, response durability, and survival evidence across approved and Phase II BNCT cohorts" / "Mechanisms limiting extrahepatic LNP tropism and how corona-modulating designs redirect biodistribution"
+WEAK (passive bucket): "Transformer architectures" / "Lipid nanoparticles" / "Clinical trials"
+STRONG (architecture & lineage): "Structural evolution from cationic to biodegradable ionizable lipids and how tail and headgroup geometry govern endosomal escape" / "How attention-sink mitigation and KV-cache compression methods trade memory reduction against long-context recall"
+STRONG (evidence & bottleneck): "Primary trial estimands, response durability, and survival boundaries across Phase II and pivotal cohorts" / "Why lab-scale solid-electrolyte interface metrics fail to predict full-cell cycling stability under high current density"
 
 \`manage_todo(plan)\` with 3-8 items, then \`manage_todo(check)\` each.
 Output per item:

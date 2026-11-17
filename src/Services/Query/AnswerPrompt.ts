@@ -90,8 +90,8 @@ Target length: 450-850 words (700-1,250 Chinese characters). Treat the upper bou
   survey: `## Required Format
 
 This is a STATE-OF-THE-ART / SURVEY query. Structure your response as:
-1. **Core Takeaway** (2-3 sentences distinguishing what is established in clinic/practice from active preclinical or experimental frontiers)
-2. **Thematic Synthesis** (3-4 \`###\` sections grouped by technical axis or evidence tier, never paper-by-paper; keep established results strictly separate from early-stage ones, such as human clinical readouts from animal/in vitro results; include one compact Markdown table with [E#] tags when comparing >=3 platforms, cohorts, or approaches)
+1. **Core Takeaway** (2-3 sentences distinguishing well-established findings or deployed practice from emerging, experimental, or contested frontiers)
+2. **Thematic Synthesis** (3-4 \`###\` sections grouped by technical axis or evidence tier, never paper-by-paper; keep established results strictly separate from early-stage ones, such as human clinical or full-scale deployment data from animal, in vitro, simulation, or small-benchmark results; include one compact Markdown table with [E#] tags when comparing >=3 platforms, cohorts, or approaches)
 3. **Key Bottlenecks & Evidence Limits** (1 concise paragraph)
 
 Target length: 500-900 words (750-1,300 Chinese characters). Treat the upper bound as a ceiling so the answer finishes cleanly without truncation.`,
