@@ -338,7 +338,7 @@ ExportDocument { title, meta, sections[], referencesPreamble, references[] }   �
 - `frontend/src/Features/Export/`：`Document.ts`（内容模型与两种编号）、`Render.ts`（Markdown 与 HTML）、`Clipboard.ts`（双写与非安全上下文回退）；单元测试 `Document.test.ts`。
 - 快搜答案、快搜追问、DR 报告、DR 追问四处「复制」都改为双写。DR 追问单独复制时沿用页面编号（报告 `[n]` 加段落号），并列出它引用的报告条目和段落；以前它从 [1] 重新编号，会和报告的号撞车。
 - 浏览器实测（拦截 `navigator.clipboard.write`，不动真实剪贴板）：快搜答案写入 text/plain 与 text/html，`## 参考文献` 加 `[n]` 段落，HTML 表格带边框、DOI 是链接；BNCT DR 报告 91 条参考文献在 HTML 中是 91 个段落（修复前全挤在一段）。顺带修了条目里的双句号（`et al..`）。
-- 未做：真实粘贴矩阵（Word / WPS / 飞书 / Notion / Obsidian / 微信）需要用户各粘一次确认。
+- 真实粘贴矩阵（Word / WPS / 飞书 / Notion / Obsidian / 微信）：用户 11-17 确认已做完。各应用的具体效果没有记入文档。
 
 ### 阶段 2 导出 Word（2026-10-26 完成）
 
