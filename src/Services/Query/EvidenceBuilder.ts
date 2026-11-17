@@ -142,6 +142,8 @@ export function persistAndStreamEvidence(
   metadataFallbacks: MetadataFallback[],
   /** The context ids (`ctx-…`, `meta-…`) of the items the answer is given; null when the run asks for no answer (list-only). */
   readByAnswer: ReadonlySet<string> | null,
+  /** The papers the question cites with @; their passages are marked on the card. */
+  mentionedPapers: ReadonlySet<string>,
   write: SseWriter,
 ): void {
   // Whether the answer was given an item, by its context id: passages and abstracts alike (11-15, tail abstracts
@@ -331,6 +333,7 @@ export function persistAndStreamEvidence(
       discourseMask: candidate.discourseMask ?? 0,
       ...withSectionKind(sectionKinds, cid),
       readByAnswer: readOf(cid),
+      ...(mentionedPapers.has(candidate.workId) ? { mentioned: true } : {}),
     });
   }
 

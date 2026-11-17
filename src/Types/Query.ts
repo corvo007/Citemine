@@ -372,6 +372,8 @@ export const sseEvidenceEventSchema = z.object({
    * a follow-up's passages, a retrieval preview and runs before 2026-11-15.
    */
   readByAnswer: z.boolean().nullable().optional(),
+  /** The passage is of a paper the question cites with @; absent otherwise. */
+  mentioned: z.boolean().optional(),
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 

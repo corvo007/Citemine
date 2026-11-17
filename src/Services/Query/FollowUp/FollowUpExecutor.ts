@@ -174,6 +174,8 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
   }
   store.restoreReportReferences(records.map((record) => record.reference));
 
+  const citedPapers = resolvePaperMentions(turn.mentions, "skip");
+  const citedIds = new Set(citedPapers.map((paper) => paper.paperId));
   const userMessage = buildFollowUpUserMessage({
     kind,
     originalQuestion: query.question,
@@ -188,7 +190,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
       answer: numbering.toShortTags(other.answer),
     })),
     quote: turn.quote,
-    cited: resolvePaperMentions(turn.mentions, "skip"),
+    cited: citedPapers,
     question: turn.question,
   });
 
@@ -290,7 +292,10 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
       if (rank == null) continue; // already on the reader's page
       const evidence =
         item.kind === "paper_chunk"
-          ? evidenceFromRetrieved(item.result, rank, papers.get(item.result.paperId)?.hasLocalPdf ?? false)
+          ? {
+              ...evidenceFromRetrieved(item.result, rank, papers.get(item.result.paperId)?.hasLocalPdf ?? false),
+              ...(citedIds.has(item.result.paperId) ? { mentioned: true } : {}),
+            }
           : recordFromEvidence(item, rank);
       found.set(evidence.contextId, evidence);
       write("evidence", evidence);

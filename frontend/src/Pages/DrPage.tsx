@@ -70,6 +70,8 @@ export function DrPage() {
   const [actionError, setActionError] = useState<UiMessage | null>(null);
   // The user stopped the run and the page waits for the backend's word on how it ended.
   const [stopping, setStopping] = useState(false);
+  // The papers this run's question cites with @: what was sent, or what a reopened run stored.
+  const [runMentions, setRunMentions] = useState<string[]>([]);
   const timelineRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -216,11 +218,14 @@ export function DrPage() {
     // The SSE replay does not carry the question; show the run's real question, never the last run's
     // (the header shows its placeholder until it loads).
     setQuestion("");
+    setRunMentions([]);
     let cancelled = false;
     void api
       .getQuery(routeQueryId)
       .then((query) => {
-        if (!cancelled) setQuestion(query.question);
+        if (cancelled) return;
+        setQuestion(query.question);
+        setRunMentions(query.mentions.map((mention) => mention.paperId));
       })
       .catch(() => undefined);
     const controller = follow("reconnect", routeQueryId, (stream) =>
@@ -265,6 +270,7 @@ export function DrPage() {
       mentions: mention.mentions,
       fresh: false,
     };
+    setRunMentions(mention.mentions.map((cited) => cited.paperId));
     follow("run", null, (controller) =>
       streamQuery(body, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
     );
@@ -551,6 +557,7 @@ export function DrPage() {
                 running={isRunning}
                 onViewTimeline={() => setTab("timeline")}
                 floatingBoxBelow={canFollowUp}
+                mentionedPapers={runMentions}
               />
               {canFollowUp && (
                 // Floats over the bottom of the report, as on quick search.

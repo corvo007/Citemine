@@ -569,7 +569,8 @@ export async function executeQuery(
       // The tail fills the listing up to topN after its passages and the answer's abstracts; a paper
       // whose passages are listed is not listed again by its abstract.
       const listedWorks = new Set(topK.map((c) => c.workId));
-      const tailRoom = Math.max(0, settings.reranker.topN - topK.length - metadataFallbacks.length);
+      const citedListed = topK.filter((c) => citedIds.has(c.workId)).length;
+      const tailRoom = Math.max(0, settings.reranker.topN - (topK.length - citedListed) - metadataFallbacks.length);
       const listedTail = abstractTail
         .filter((entry) => entry.workId == null || !listedWorks.has(entry.workId))
         .slice(0, tailRoom)
@@ -615,7 +616,9 @@ export async function executeQuery(
       const listedAbstracts = [...metadataFallbacks, ...listedTail];
       const answerTailRoom = Math.max(
         0,
-        settings.retrieval.answerPassages - answerEvidence.length - metadataFallbacks.length,
+        settings.retrieval.answerPassages -
+          answerEvidence.filter((c) => !citedIds.has(c.workId)).length -
+          metadataFallbacks.length,
       );
       const answerAbstracts = listedAbstracts.slice(0, metadataFallbacks.length + answerTailRoom);
       const evidenceSpan = ctx.tracer.startSpan("evidence_build", { kind: "chain", pid: PID.PIPELINE, tid: 1 });
@@ -625,7 +628,7 @@ export async function executeQuery(
         listOnly === true
           ? null
           : new Set([...answerEvidence.map((c) => ctxId(c.objectId)), ...answerAbstracts.map((_, i) => metaId(i))]);
-      persistAndStreamEvidence(queryId, shown, docMeta, listedAbstracts, readByAnswer, write);
+      persistAndStreamEvidence(queryId, shown, docMeta, listedAbstracts, readByAnswer, citedIds, write);
       evidenceSpan.setAttr("evidenceCount", shown.length);
       evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
       evidenceSpan.setAttr("tailCount", listedTail.length);

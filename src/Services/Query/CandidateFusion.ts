@@ -50,8 +50,8 @@ export function capPerWork(candidates: CandidateEvidence[], max: number): Candid
 }
 
 /**
- * The first `size` candidates, with every candidate of a `cited` paper kept: each one takes the place
- * of the lowest-ranked uncited one. Order is kept; with nothing cited this is `slice(0, size)`.
+ * The first `size` uncited candidates plus every candidate of a `cited` paper: cited papers sit on top of
+ * the quota and take nothing from the other papers. Order is kept; with nothing cited this is `slice(0, size)`.
  */
 export function keepCitedPapers(
   candidates: CandidateEvidence[],
@@ -59,8 +59,8 @@ export function keepCitedPapers(
   size: number,
 ): CandidateEvidence[] {
   if (cited.size === 0) return candidates.slice(0, size);
-  const citedOnes = candidates.filter((c) => cited.has(c.workId)).slice(0, size);
-  const others = candidates.filter((c) => !cited.has(c.workId)).slice(0, size - citedOnes.length);
+  const citedOnes = candidates.filter((c) => cited.has(c.workId));
+  const others = candidates.filter((c) => !cited.has(c.workId)).slice(0, size);
   const kept = new Set([...citedOnes, ...others]);
   return candidates.filter((c) => kept.has(c));
 }
