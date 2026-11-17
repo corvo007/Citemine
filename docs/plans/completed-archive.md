@@ -1,13 +1,13 @@
 # 已完成计划归档
 
-更新：2026-11-10。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
+更新：2026-11-17。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
 
 - 当前待做与持续观察以 [CLAUDE.md](../../CLAUDE.md) 为准，搁置事项见 [搁置清单](shelved.md)。
 - 历次实施过程、具体数字、提交和旧状态完整保存在 [历史记录](archive/completed-history-2026-10-29.md)。其中的“待做”按原日期理解。
 - 归档状态分为：**已完成**、**后续实现已覆盖**、**旧任务失效**；已按现有能力结案的扩展设想有实际需求时另行立项。
 - 新归档内容并入对应模块；每项保留结果、必要验证边界与文档指针，详细过程写入计划或报告。
 
-导航：[Deep Research](#deep-research) · [检索与查询](#检索与查询) · [全文提取](#全文提取) · [获取与元数据](#获取与元数据) · [前端与导出](#前端与导出) · [领域数据库与 Zotero](#领域数据库与-zotero) · [分发与运行配置](#分发与运行配置) · [基础架构](#基础架构) · [后续事项](#主体完成只剩尾巴的五条)
+导航：[Deep Research](#deep-research) · [检索与查询](#检索与查询) · [全文提取](#全文提取) · [获取与元数据](#获取与元数据) · [前端与导出](#前端与导出) · [领域数据库与 Zotero](#领域数据库与-zotero) · [分发与运行配置](#分发与运行配置) · [基础架构](#基础架构) · [后续事项](#主体完成只剩尾巴的六条)
 
 ## Deep Research
 
@@ -85,7 +85,7 @@
 | 前端 MVP 与后端协议（05～06） | **已完成**。快搜 / DR / 论文库 / 设置 / onboarding，i18n、SSE、上传进度与引用；后端 schema、媒体 URL、状态与累计费用协议同步 | [前端 handoff](2026-06-04-frontend-fix-session-handoff.md)、[后端前置清理](2026-04-26-frontend-prep-backend-fixes.md)、[i18n 策略](2026-04-22-i18n-strategy.md) |
 | 视觉、快搜与设置复查（10-23～26） | **本轮完成**。语义化主题、输入与快捷键、流式引用、首证据提速、筛选 / 空态、只读运行页头、设置分区与缺失控件、store 去重；未验证交互仍见当前追踪 | [竞品与点击复查](../research/2026-10-25-frontend-competitor-ui-review.md)、[详细历史](archive/completed-history-2026-10-29.md) |
 | 引用与来源抽屉（10-25～26） | **已实现**。作者年份 chip / DR 数字引用、完整引用段落、冻结试验及数据库记录、完整作者、JCR 分区与有效 PDF 链接；Markdown 组件复用消除点击重挂载 | [复查记录](../research/2026-10-25-frontend-competitor-ui-review.md)、[详细历史](archive/completed-history-2026-10-29.md) |
-| 复制、Word 与文献导出（10-26） | **三阶段完成**。Markdown + HTML 双写复制、含追问的 Word、Mermaid 转图、RIS / BibTeX；Word 逐页及 Notion 粘贴实看，Zotero 导入器核对 | [实现与验收](2026-10-26-answer-copy-and-export.md)、[调研](../research/2026-10-26-answer-copy-and-export.md) |
+| 复制、Word 与文献导出（10-26） | **三阶段完成**。Markdown + HTML 双写复制、含追问的 Word、Mermaid 转图、RIS / BibTeX；Word 逐页及 Notion 粘贴实看，Zotero 导入器核对；粘贴矩阵（Word / WPS / 飞书 / Notion / Obsidian / 微信）用户 11-17 确认已做完 | [实现与验收](2026-10-26-answer-copy-and-export.md)、[调研](../research/2026-10-26-answer-copy-and-export.md) |
 | PNG 图片与报告复制（10-29） | **已完成**。放大预览按钮 / 右键复制 PNG，报告 HTML 与 Markdown 将 Mermaid 替换为 PNG；本机 Chromium 真剪贴板及四类中文图核对通过。跨软件粘贴矩阵、Safari 尚未复测 | [实现与验证](../reports/2026-10-29-png-clipboard.md) |
 | 快搜正文标题一致性（10-29） | **已修复并部署**。正文优先显示生成标题，完整问题保留在页头展开区；截图对应记录及无生成标题的旧记录均经本机生产页面核对 | [修复与验证](../reports/2026-10-29-search-answer-title.md) |
 | 查询错误来源（10-29） | **已实现并验收**。快搜错误携带阶段，LLM 错误携带配置中的服务名 / host / 模型，实时、持久化与回放一致；隔离 Mock 402 端到端通过，旧记录不猜测回填 | [修复与验证](../reports/2026-10-29-error-source-context.md) |
@@ -131,11 +131,11 @@
 | 核心阶段与结构重构（03） | **Phase 1–6 与本轮重构已归档**。管线、结构、库领域、全文提取、多库、内容寻址与元数据基础 | [实施总计划](2026-03-13-implementation-plan.md)、[管线重构](2026-03-14-pipeline-refactor.md)、[结构重构](2026-03-17-structural-refactor.md)、[领域归属](2026-03-20-library-layer-consolidation.md)、[完整历史](archive/completed-history-2026-10-29.md) |
 | Library-as-Tag 与管线统一（04～05） | **已完成当轮迁移**。全局唯一论文与 junction 标签、OCR / HTML 汇合后处理、对象 ID 统一、元数据读取与资源清理 | [标签数据模型](2026-04-30-library-as-tag-redesign.md)、[后处理统一](2026-04-30-pipeline-post-processing-unification.md) |
 | HTTP 重试与上下文压缩（04） | **已实现**。共享重试、健康熔断、入库回滚 / 预检、turn-based compaction、消息结构验证与失败熔断 | [HTTP 重设计](2026-04-29-http-retry-middleware-redesign.md)、[上下文重设计](2026-04-27-context-compaction-redesign.md) |
-| 主分支整合与清理（10-20～23） | **已执行**。分支整合、AGPL-3.0、Elasticsearch 实验撤除、Patchright 回退退役、反向依赖整理、代码 Wiki 与 README。退役原因仍在 CLAUDE.md“放弃”表 | [分支整合](2026-10-20-main-branch-integration.md)、[ES 退役](2026-10-20-elasticsearch-retirement.md)、[浏览器回退退役](2026-10-20-browser-fallback-retirement.md)、[代码 Wiki](../code-wiki.md) |
+| 主分支整合与清理（10-20～23） | **已执行**。分支整合、AGPL-3.0、Elasticsearch 实验撤除、Patchright 回退退役、反向依赖整理、代码 Wiki 与 README。退役原因仍在 CLAUDE.md“放弃”表 | [分支整合](2026-10-20-main-branch-integration.md)、[ES 退役](2026-10-20-elasticsearch-retirement.md)、[浏览器回退退役](2026-10-20-browser-fallback-retirement.md)、代码 Wiki（手写版 11-17 已移除，改为 CLAUDE.md 的「改什么去哪找」表） |
 
-## 主体完成、只剩尾巴的五条
+## 主体完成、只剩尾巴的六条
 
-这五项按 10-26 用户决定归档。下表保留后续事项及去向；具体数值与当时实施过程见历史记录。
+前五项按 10-26 用户决定归档，语篇标签一项按 11-17 用户决定追加。下表保留后续事项及去向；具体数值与当时实施过程见历史记录。
 
 | 项目 | 已归档结果 | 后续事项与追踪 |
 | --- | --- | --- |
@@ -144,3 +144,4 @@
 | DR 成本 | 按角色模型配置、并发限制及快速 planner | 其余角色采用便宜模型按需评估；见 [历史记录](archive/completed-history-2026-10-29.md) |
 | 代码全面审计 | 127 条：06-03 修 57、10-23 再修 30、19 条被后续工作覆盖 | 超 600 行文件、Registry 层级、daemonFetch 泛型与按设计保留项；见 [审计](../research/2026-05-29-comprehensive-code-audit.md) |
 | 检索质量 | 第一轮修复完成，日常使用文本 embedding | “直接相关率 >80% 且保留来源多样性”未达成；42 问开发集前十精确率 42.86%，AI 暂定标签。冻结留出题、独立标签及重测转入 CLAUDE.md“检索与查询理解验收” |
+| 语篇标签（句子功能分类器与用法，11-12～14） | **主体完成并上线**。BiomedBERT INT8 模型（DeepSeek-V4.1-Flash 单教师标 18 万句）与 manifest `2026-11-14.3` 阈值清单已装入并验收；后台打标接进构建，线上库已改表并回填完成（11-17 实测 2,976 篇：ready 2,733 / skipped 243 / pending 0，共 1,104,974 句）；证据列表筛选、来源抽屉高亮（空白 / 局限 / 未来工作默认点亮）、`search_library` 的 `sentenceFunctions` 筛选（检索层、HTTP、MCP）已做；打标不用规则兜底 | “局限”在新入库跨学科论文上偏低，要定期抽检（已转入 CLAUDE.md「持续」）；DR 代理与追问暂不开放筛选参数、DR 讨论节提示词指引，等 E3 人工可用率检查与一次完整 DR 运行；MCP 黑盒测试未做；x86 上核对量化一致性（Windows / Linux 首次安装实测时跑 `scripts/discourse-accept.py`）；回填后从线上库 `paper_discourse_spans` 抽样复核，未见完成记录。见 [设计与实施记录](2026-11-14-discourse-label-usage.md)、[重训](2026-11-14-discourse-classifier-retrain.md)、[接入审计](../reports/2026-11-14-discourse-integration-audit.md)、[模型审计](../reports/2026-11-14-discourse-classifier-audit.md)、[Gemini 接入设计（用法部分已被取代）](2026-11-12-discourse-classifier-integration.md) |
