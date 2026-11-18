@@ -693,6 +693,8 @@ check(
     DEFAULT_SUMMARY_PROMPT,
     EVALUATOR_SUMMARY_PROMPT,
     buildRoleTaskInstructions("introduction").join("\n"),
+    buildRoleTaskInstructions("foundation").join("\n"),
+    buildRoleTaskInstructions("analysis").join("\n"),
     buildRoleTaskInstructions("application").join("\n"),
     buildRoleTaskInstructions("discussion", [{ materiality: "main_conclusion" }]).join("\n"),
     buildRoleTaskInstructions("discussion", [{ materiality: "section_only" }]).join("\n"),
@@ -750,10 +752,19 @@ check(
     writerPrompt.includes("four high-leverage roles") &&
     writerPrompt.includes("plain descriptive noun-phrase title") &&
     writerPrompt.includes("200 to 380 Chinese characters") &&
-    buildRoleTaskInstructions("introduction").join("\n").includes("Open one conceptual ring above the focal topic") &&
+    buildRoleTaskInstructions("introduction").join("\n").includes("open Paragraph 1 at the ground level") &&
     buildRoleTaskInstructions("introduction")
       .join("\n")
       .includes("zero exact decimals, plus-minus bounds, or confidence intervals") &&
+    buildRoleTaskInstructions("foundation")
+      .join("\n")
+      .includes("rather than turning Foundations into a dense metrology or metric-calibration catalogue") &&
+    buildRoleTaskInstructions("analysis")
+      .join("\n")
+      .includes("Keep measurement, metric, or assay caveats subordinate to the substantive mechanism") &&
+    outlinePrompt.includes("Reorganize the Evaluator's audit into an easy-to-deep pedagogical progression") &&
+    outlinePrompt.includes("Keep measurement, evaluation metrics, and assay calibration subordinate to the subject") &&
+    outlinePrompt.includes("Merge split foundational-constraint and metric/measurement sub-questions") &&
     buildRoleTaskInstructions("application")
       .join("\n")
       .includes("Leave open research bottlenecks and future directions for the terminal Discussion") &&
@@ -766,7 +777,8 @@ check(
     !hasMainConclusionSourceGap([{ materiality: "section_only" }]) &&
     hasMainConclusionSourceGap([{ materiality: "main_conclusion" }]) &&
     buildReviewerPrompt(false).includes("Conditional future outlook in the terminal Discussion") &&
-    buildReviewerPrompt(false).includes("table-to-prose number replay") &&
+    buildReviewerPrompt(false).includes("Progressive easy-to-deep onboarding") &&
+    buildReviewerPrompt(false).includes("Introduction number leaks, and table-to-prose number replay") &&
     buildReviewerPrompt(false).includes("never flag duplicate local"),
 );
 const coordinatorPrompt = buildCoordinatorPrompt();
@@ -774,7 +786,9 @@ check(
   "coordinator scales decomposition to question scope",
   coordinatorPrompt.includes("3-8 focused sub-questions") &&
     coordinatorPrompt.includes("Use 3-4 for a narrow or evidence-sparse question") &&
-    coordinatorPrompt.includes("Do not invent extra sub-questions"),
+    coordinatorPrompt.includes("Do not invent extra sub-questions") &&
+    coordinatorPrompt.includes("Sub-question 1 MUST include ground-level onboarding context") &&
+    coordinatorPrompt.includes("ground-level problem context, real-world impact"),
 );
 
 const researchPrompt = buildResearchAgentPrompt(20, false);
@@ -782,7 +796,14 @@ check(
   "researcher scales evidence targets without padding sparse fields",
   researchPrompt.includes("For a narrow or emerging theme, 3-5 pivotal sources") &&
     researchPrompt.includes("instead of padding the corpus with weakly related papers") &&
-    researchPrompt.includes("Examples include, but are not limited to"),
+    researchPrompt.includes("Examples include, but are not limited to") &&
+    researchPrompt.includes("FOUNDATIONAL WORK & ONBOARDING CONTEXT") &&
+    researchPrompt.includes("Authoritative reviews may be cited directly for ground-level problem context") &&
+    DEFAULT_SUMMARY_PROMPT.includes("ground-level onboarding context") &&
+    buildEvaluatorPrompt(false).includes("Pedagogical onboarding coverage") &&
+    buildEvaluatorPrompt(false).includes(
+      "rather than stuffing multi-parameter raw decimal or plus-minus strings into the claim text",
+    ),
 );
 check(
   "researcher treats explicitly named domain sources as core work",
@@ -810,6 +831,7 @@ check(
   "abstract requests numbers only when the evidence supports them",
   abstractPrompt.includes("only when the literature provides a meaningful, comparable measurement") &&
     abstractPrompt.includes("Never manufacture a number") &&
+    abstractPrompt.includes("Grounding and central thesis (1-2 sentences)") &&
     !abstractPrompt.includes("Include specific numbers"),
 );
 

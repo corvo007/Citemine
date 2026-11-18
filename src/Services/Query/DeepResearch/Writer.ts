@@ -923,8 +923,15 @@ export function buildRoleTaskInstructions(
   switch (inferredRole) {
     case "introduction":
       return [
-        `Follow a progressive funnel so each paragraph is more specific than the last. Open one conceptual ring above the focal topic by stating the parent problem and why conventional or baseline approaches hit a boundary, then explain how the focal mechanism or modality addresses that problem in principle so a reader from an adjacent discipline is oriented before you introduce specific historical failures or technical disputes.`,
-        `Anchor the central tension, limiting constraint, or unmapped gap in a concrete, citable qualitative or integer order-of-magnitude fact (an empirical outcome direction, a physical regime boundary such as "shorter than a single cell diameter", a benchmark ceiling, or the boundary of what a method reaches) with zero exact decimals, plus-minus bounds, or confidence intervals in the Introduction, and note why prior work leaves it open before the final paragraph narrows to this review's scope and organizing logic.`,
+        `Follow a four-step easy-to-deep onboarding funnel so an intelligent reader from an adjacent field can learn the subject from the ground up: (1) open Paragraph 1 at the ground level by first explaining what the target conditions, diseases, phenomena, or real-world tasks are and why their intrinsic nature (such as infiltrative growth into vital structures, severe damage to function, quality of life, and survival, or fundamental system demands) makes them hard to solve, then explain what conventional or mainstream approaches exist and why those existing approaches fail to relieve the problem (use plain domain common knowledge for the opening 1 to 2 orientation sentences if specialized library chunks jump straight into narrow trial cohorts, and never open Sentence 1 with narrow trial-inclusion labels, micro-scale parameters, or an isolated historical sub-study), (2) in Paragraph 2, define what the focal modality, technology, method, or phenomenon is and explain its basic working principle in plain, intuitive language before any technical critique, (3) in Paragraph 3, explain why that working principle makes this review's focal topic the decisive bottleneck and anchor that tension in a concrete, citable qualitative or integer order-of-magnitude fact with zero exact decimals, plus-minus bounds, or confidence intervals in the Introduction, and (4) close with this review's scope and easy-to-deep roadmap.`,
+      ];
+    case "foundation":
+      return [
+        `Build an intuitive, newcomer-accessible mental model of the core working principles, functional mechanisms, and qualitative design requirements that govern the field. Explain how the system works from easy to deep rather than turning Foundations into a dense metrology or metric-calibration catalogue (if competing threshold or metric conventions need listing, offload them to the callout box).`,
+      ];
+    case "analysis":
+      return [
+        `Follow an easy-to-deep progression within this section: first explain in plain causal language what each class, approach, or mechanism is, what design idea it relies on, and what concrete limitation of earlier approaches it was built to solve, then evaluate the primary evidence, trade-offs, and failure modes. Keep measurement, metric, or assay caveats subordinate to the substantive mechanism rather than making metrology the main story.`,
       ];
     case "application":
       return [
@@ -1314,7 +1321,7 @@ async function writeSectionWithAgentLoop(
     `# Research Context`,
     `Library: ${handoff.corpusOverview.totalPapers} papers available.`,
     `Evaluator-selected key paper IDs: ${keyPaperText}`,
-    `Evaluator claim-to-paper plan:`,
+    `Evaluator claim-to-paper plan (use this map to locate which papers address each claim and conflict, and follow your section's table-versus-prose numeric rules rather than copying raw numbers from this plan into prose):`,
     evaluatorEvidencePlan,
     ...(domainEvidenceText != null ? [`Domain evidence snapshots reviewed in this run:`, domainEvidenceText] : []),
     `Unresolved source limitations:`,
