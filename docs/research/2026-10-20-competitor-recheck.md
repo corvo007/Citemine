@@ -86,6 +86,12 @@
 - §4.3 第 4 条中的「MCP」不再单独构成差异：Sciverse 一行 `npx` 给 Agent 3,071 万篇开放获取片段
 - §4.3「可借鉴」的补充召回源多了一个候选（Sciverse `agentic-search`），与 S2 snippet 合并成一件待决定的事，前提是先有召回漏检的证据
 
+## 6. 2026-11-18 补充：Agentero 与 Cool Papers
+
+详见 [`2026-11-18-agentero-coolpapers-competitor-scan.md`](./2026-11-18-agentero-coolpapers-competitor-scan.md)。对本文 §4.3 护城河结论**无削弱**：
+- **Cool Papers**（`papers.cool`）：仅索引 arXiv + 23 个 CS 会议的标题与摘要（BM25）并提供单篇 Kimi FAQ，2025-06 已下架 bioRxiv，属 CS 每日刷选工具。
+- **Agentero**（`poco-ai/Agentero`，Tauri 桌面端）：定位阅读/翻译/双链笔记/LaTeX/ACP 本地 Agent 宿主；源码核实无 FTS5、无正文向量库、无重排器（`vault_search` 磁盘扫 `.md` 且跳过 TeX `source/`，本地默认 `liteparse` 无表格结构），其应用内重写高校 WebVPN URL 的付费文献下载链正陷于 C9 缺口（`#848`）与误抓附件/Wiley 失败（`#1147`），与 CiteMine 属上下游互补（其挂载的 Coding Agent 可直接接入 CiteMine MCP）。
+
 ## 来源
 
 - [Elicit Pricing](https://elicit.com/pricing) · [Introducing Clinical Trials – Elicit](https://elicit.com/blog/clinical-trials)

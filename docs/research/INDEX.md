@@ -36,6 +36,7 @@
 
 | 文档 | 内容 | 日期 |
 |------|------|------|
+| [Agentero 与 Cool Papers 竞品分析](./2026-11-18-agentero-coolpapers-competitor-scan.md) | 源码（`c159bd2d`）+ Issue/PR（至 `#1158`）+ 线上实测。**Cool Papers**（苏剑林）是 CS/AI 的 arXiv+23 顶会每日刷选器（`title+summary` BM25 + Kimi 单篇 6 问 FAQ，2025-06 因 CF 反爬下架 bioRxiv），零交集。**Agentero**（浙大团队，2.6K★，Tauri+Rust）是「Zotero + Obsidian + LaTeX + ACP 本地 Agent 宿主」工作台：**无检索引擎**（`vault_search` 无索引扫 `.md` 且跳过 TeX `source/` 前提漂移、`context_search` 截前 64 KB、本地 `liteparse` 无表格结构），机构代理重写 WebVPN URL 陷入 C9 缺口（`#848`）与误下附件/Wiley 失败（`#1147`）的连锁修补，反证 CiteMine 不造阅读壳与采用浏览器扩展借用 session 的决策。两者与 CiteMine 互补而非替代；仅留档其 S2 反向引用去均值 SPECTER2 `max-sim` 自校准公式作备查。 | 2026-11-18 |
 | [语篇句子分类器重训：调研与设计](../plans/2026-11-14-discourse-classifier-retrain.md) | **现有模型不可用**（训练标签 100% 是正则兜底，见 `docs/reports/2026-11-14-discourse-classifier-audit.md`）。调研三维：标签体系（Sci-Sentence / MuLMS-AZ / CoreSC 的按类一致性，细类人也标不齐）、LLM 教师打标（先考卷后放量、投票不等于验证、银标早见顶）、学生模型（上下文 +3–8 分、位置捷径、量化）。定：章节由标题给、模型判 9 类功能、徽章保精确率 | 2026-11-14 |
 | [学术文献 AI 工具篇章修辞与结构化信息呈现 UX 调研](./2026-11-12-scientific-discourse-ui-ux-research.md) | 对标 Elicit（表格/Drawer/Quote）、Consensus（Snapshot/Meter/Pills）、Scite（Smart Citations 三元分类/章节感知）与 Semantic Reader（Scim 四切面/密度滑块/淡色洗）。梳理学术社区对「徽章浓汤（Badge Soup）」、假阳性过度自信与去语境化断章取义的核心反弹。为 CiteMine 规划 15 类篇章修辞收敛映射为 5 大语义徽章组（实验数据、未解空白、实验协议、科学局限、未来展望）、快搜卡单主徽章约束、悬停工具提示、句级微高亮与三句上下文窗口规范。 | 2026-11-12 |
 | [Sciverse / 点石 / Paper Schema / 书生·端砚 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 上海 AI Lab（MinerU 团队）一组产品。Sciverse 是给 Agent 用的数据层（3,071 万篇 MinerU 解析开放获取全文的片段检索 + MCP），BNCT 同题试用片段多为引言背景、增刊摘要归属错；端砚是通用 AI4S 工作台，深度对话几分钟出带表格的回答，但引用只到 DOI / 网页。护城河判断不变；「MCP 接入」「试验 + FDA 工具」本身不再是差异。点石（专利反应 / 逆合成）不接；Paper Schema 不借鉴，理由是改写有损且拿卡片当闸门（教训 #81），原则是「给模型原文：可以少给，不能改写」；Sciverse 作召回源与 S2 snippet 同格，等有召回漏检证据再评估。 | 2026-11-10 |
@@ -290,6 +291,7 @@
 | ASReview | asreview/asreview | — | [反馈学习调研](./2026-10-20-feedback-learning-asreview.md) | 课题内显式反馈驱动轻量排序；源码与公开数据复现完成，已列入后续开发方向，产品尚未接入 |
 | BabelDOC | funstory-ai/BabelDOC | — | [BabelDOC 分析](./2026-04-01-babeldoc-architecture-analysis.md) | ParagraphFinder R-tree，Node.js 无等价实现 |
 | DeepScientist | ResearAI/DeepScientist | 1.4K | [DeepScientist 分析](./2026-04-06-deepscientist-analysis.md) | ICLR 2026，Codex CLI harness。🔬 **最高质量科研 prompt**（8905 行/13 skills）：evidence-first 写作、outline-as-evidence-contract、3 Morandi 色板图表美学、Review≠Write≠Rebuttal 三分离、idea 评估（novelty+feasibility+defensibility）、experiment 设计、rebuttal 写作、finalization gate |
+| Agentero | poco-ai/Agentero | 2.6K | [Agentero 与 Cool Papers 分析](./2026-11-18-agentero-coolpapers-competitor-scan.md) | Tauri+Rust 本地科研工作台（阅读/翻译/双链/LaTeX/ACP Agent 宿主），无检索引擎（无索引扫 `.md` 跳过 TeX、截 64KB），不同赛道且可挂 CiteMine MCP。🔬 S2 反向引用去均值 SPECTER2 单篇 `max-sim` + LOO p10 自校准；注意其内置 Yuyu Luo 的 `deep-research`/`idea-evaluator` 为 CC BY-NC-SA 4.0，禁拷文本 |
 
 ### 快扫 / 竞品矩阵（30 个）
 
@@ -329,6 +331,7 @@
 | 书生·端砚 Intern InkStone | [Sciverse 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 通用 AI4S 工作台；深度对话是快搜竞品，输在溯源只到 DOI / 网页 |
 | 点石 DianShi | [Sciverse 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 专利反应 / 逆合成 MCP，不在 CiteMine 定位内 |
 | Paper Schema | [Sciverse 快扫](./2026-11-10-sciverse-inkstone-competitor-scan.md) | 论文预先结构化（仅 AI 会议论文）；改写有损、卡片当闸门，原理上不借鉴 |
+| Cool Papers (`papers.cool`) | [Agentero 与 Cool Papers 分析](./2026-11-18-agentero-coolpapers-competitor-scan.md) | 苏剑林维护的 arXiv + 23 个 CS 顶会每日刷选站（标题摘要 BM25 + Kimi 单篇 6 问 FAQ，已下架 bioRxiv）；服务端闭源，非证据检索工具，不接 |
 
 ### 代码无价值但 prompt/领域知识已蒸馏的（6 个）
 
