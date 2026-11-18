@@ -746,14 +746,14 @@ check(
   outlinePrompt.includes("Never pre-fill specific experimental decimals") &&
     outlinePrompt.includes("name anchor systems/studies without raw result numbers") &&
     outlinePrompt.includes("even if background searches returned 60+ papers in the library") &&
-    writerPrompt.includes("never replay table cell decimals in surrounding sentences") &&
+    writerPrompt.includes("never replay table cell decimals or percentages in surrounding sentences") &&
     writerPrompt.includes("four high-leverage roles") &&
     writerPrompt.includes("plain descriptive noun-phrase title") &&
     writerPrompt.includes("200 to 380 Chinese characters") &&
+    buildRoleTaskInstructions("introduction").join("\n").includes("Open one conceptual ring above the focal topic") &&
     buildRoleTaskInstructions("introduction")
       .join("\n")
-      .includes("at most one conceptual ring above the focal topic") &&
-    buildRoleTaskInstructions("introduction").join("\n").includes("without dumping study-level decimals") &&
+      .includes("zero exact decimals, plus-minus bounds, or confidence intervals") &&
     buildRoleTaskInstructions("application")
       .join("\n")
       .includes("Leave open research bottlenecks and future directions for the terminal Discussion") &&
@@ -766,7 +766,8 @@ check(
     !hasMainConclusionSourceGap([{ materiality: "section_only" }]) &&
     hasMainConclusionSourceGap([{ materiality: "main_conclusion" }]) &&
     buildReviewerPrompt(false).includes("Conditional future outlook in the terminal Discussion") &&
-    buildReviewerPrompt(false).includes("table-to-prose number replay"),
+    buildReviewerPrompt(false).includes("table-to-prose number replay") &&
+    buildReviewerPrompt(false).includes("never flag duplicate local"),
 );
 const coordinatorPrompt = buildCoordinatorPrompt();
 check(

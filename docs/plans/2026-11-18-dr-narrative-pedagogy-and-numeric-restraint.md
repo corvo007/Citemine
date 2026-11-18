@@ -1,7 +1,7 @@
 # DR 叙事漏斗、散文数字节制、自包含专栏与尾章综合展望：设计文档
 
 > 日期：2026-11-18
-> 状态：设计完成，待实施
+> 状态：已实施并完成冻结检查点回放验证（`5a55a984`）
 > 调研类型：方向型（Directional — 问题与目标明确，跨学科与管线双向求证可行机制）
 > 前置：[2026-07-23-dr-report-information-architecture-and-provenance.md](./2026-07-23-dr-report-information-architecture-and-provenance.md)、[2026-10-24-dr-writing-quality-vs-human-reviews.md](../research/2026-10-24-dr-writing-quality-vs-human-reviews.md)、[2026-11-18-dr-introduction-and-prompt-generalization.md](../reports/2026-11-18-dr-introduction-and-prompt-generalization.md)、[2026-11-18-dr-callout-box-design.md](./2026-11-18-dr-callout-box-design.md)
 
@@ -233,15 +233,15 @@ const hasMainConclusionGap = handoff.unresolvedSourceClaims.some((c) => c.materi
   1. `npx tsx scripts/test-dr-report-architecture.ts` 全量通过（含专栏新阈值、`formatAntithesisCounts` 忽略 `>` 行、`hasMainConclusionGap` 门控与 Prompt 零分号/零破折号检查）；
   2. `yarn typecheck`、`yarn lint`、`yarn format:check`、前端单测与 `yarn build` 零报错。
 
-### 阶段 2：冻结检查点配对写作回放与实证验收
+### 阶段 2：冻结检查点配对写作回放与实证验收（已完成，`dr-rdd-replay-bnct`）
 
-- **范围：** 在冻结检查点 `q-1793967777626-ka6voz` 上运行 `scripts/resume-dr.ts --mode write` 配对回放，并在本地浏览器核验渲染效果与各节指标。
-- **预估改动量：** 零业务代码改动（运行验证与指标核对，结果更新至 `docs/plans/2026-10-24-dr-fix-tracker.md` 与 `CLAUDE.md`）。
-- **验收标准：**
-  1. 引言首段平滑建立一层母问题与核心机制语境，引言实验小数/`±`/`CI` 密度降至 `0`；
-  2. 带对比表章节正文对表内单元格小数复读率显著下降，全文散文句均精度数字降至 `≤ 0.25`/句，且对比表完整保留定量锚点；
-  3. 若生成专栏，具备直白标题、引导语与主谓完整句，且所在章节主体散文字数不低于角色下限；
-  4. 收尾章清晰呈现“全文跨章权衡总结 + 锚定瓶颈的具体未来展望”双层结构，不再被微观补漏计算或 `section_only` 免责占据。
+- **范围：** 在冻结检查点 `q-1793967777626-ka6voz` 上运行 `scripts/resume-dr.ts --mode write` 配对回放（对比 `dr-w25-replay-bnct` vs `dr-rdd-replay-bnct`），并基于回放日志做二次微调。
+- **配对回放实测对比（`dr-w25-replay-bnct` → `dr-rdd-replay-bnct`）：**
+  1. **大纲去数值化与具名锚点保留：** 大纲 `direction + table + box` 中的精度数字（小数、`%`、`±`）从 **`46` 处降至 `0` 处**（8 节全部为 `0`），同时完整保留了 `Takeno`、`Pöller`、`Nomoto`、`Fukuda`、`Goodman`、`Kageji`、`Linko`、`Ceberg`、`Sumitani`、`Kanno` 等全部具名研究与比较维度。
+  2. **主体散文数字密度与表文分工：** 主体散文总小数从 `123` 处（`0.48`/句）降至 **`44` 处（`0.22`/句，降幅 `54%`，达标 `≤ 0.25`/句）**；全篇散文中的 `±` 误差元组从 **`18` 处降至 `0` 处**；第 4 节（测量误差包络）、第 5 节（第二代小分子）、第 6 节（纳米载体）主体散文小数密度分别降至 **`0.00`/句、`0.00`/句、`0.04`/句**（表文单元格复读分别为 `0/0`、`0/0`、`1/1`），精确数值全部归入对应对比表。
+  3. **专栏自包含性与字数预算解耦：** 第 2 节（`foundation`）主体散文字数从被挤压的 `481` 字恢复至 **`663` 字**（落在 `560–800` 字预算内）；`专栏 1. 读到一个硼浓度阈值时必须追问的五件事` 从 `84` 字无谓语残片扩充为 **`241` 字**自包含教学卡片（47 字背景引导句 + 5 条完整主谓句问答）。
+  4. **收尾章综合与前提锚定展望：** 大纲自动省略了抢跑前沿的倒数第二章 `application`（全篇 8 章）；收尾章 `§8. 解耦：化学仍在前进，临床仍停在两个分子`（`1,176` 字，仅 `0.08` 个小数/句、`0` 处 `±`）第 1 段拉远镜头提炼贯穿全文的三条核心裁定，第 2 段以 `[E#]` 锚定正文中四处方法学盲区并条件式推演具体验证议程（同切片并置组织学与径迹密度、实测二阶段输注肿瘤硼动力学、PG-SPECT 人体参考比对、统一生物剂量判据与微剂量学筛选），末段直接回答用户问题并给出三项近期可交付方向。
+  5. **回放后二次微调：** 针对首轮回放日志暴露的三处细节——（a）引言首句直接切入 BNCT 核反应射程且带 `7.7 / 4.0 μm` 小数、（b）第 7 节临床队列剖析段落仍复读表 5 单元格百分比、（c）审稿人误报装配前草稿各节局部 `表 1` 编号（`R1`）——已同步收紧 `WriterPrompts.ts`、`Writer.ts` 与 `ReviewPrompts.ts`。
 
 ---
 
