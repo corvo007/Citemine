@@ -181,7 +181,7 @@ Check for:
 - Also flag inflated evaluative metaphors and modifiers such as profound, pristine, dominates, crown, and non-literal provenance
 - Banned punctuation: em-dashes (—) and semicolons (;). Colons introduce enumerations or specifications without theatrical announcements. Parentheses are natural for bilingual first-use abbreviations, compact dosing/sample/interval parameters, and chemical/nuclear notation, and forbidden only for full-sentence editorial asides.
 - Repetitive binary epigrams: check the code-supplied count of antithetical formulas ("not X, but Y", "the limit lies in X rather than Y", "不是…而是…", "不在…而在…", "变的是…不是…", "改变了…没有改变…"). At most one such contrast per section is acceptable for a genuine misconception. When a section contains 2 or more, file one required minor issue (validationMode direct, maxEditScope paragraph) quoting the sentences and asking for direct causal prose.
-- Sentence rhythm: monotonous medium-length prose (all 20-25 words) = AI tell. Look for variation: long analytical (25-35 words) followed by short declarative (8-15 words).
+- Sentence rhythm: monotonous uniform-length prose (every sentence 20-25 words) or mechanical choppy 8-to-15-word punchlines appended after long sentences are AI tells. Sentence length should vary naturally with reasoning complexity and close paragraphs in a calm, evidence-calibrated register.
 - Adjective stacking: 2+ adjectives on same noun ("a genuine, substantial, clinically meaningful advance")
 - Throat-clearing: "It is worth noting that", "It should be noted that" should be deleted
 - Synonym cycling: same concept called different names across paragraphs

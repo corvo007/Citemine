@@ -1303,8 +1303,8 @@ async function writeSectionWithAgentLoop(
         : `Figure: none is planned for this section and the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
     ...(inferredRole === "introduction"
       ? [
-          `Follow the funnel set by the argument direction so each paragraph is more specific than the last. Open with an accessible entry point (the problem's stakes, the prevailing assumption, or the turning point that created the question) rather than front-loading dense thresholds, multi-layer outlines, or body conclusions.`,
-          `Anchor the contested point or gap in a concrete, citable fact (an empirical outcome, measurement, benchmark, or method boundary) and note what keeps prior work from settling it before the final paragraph narrows to this review's scope and organizing logic.`,
+          `Follow a progressive funnel so each paragraph is more specific than the last. Open with an accessible entry point (the problem's stakes, the established baseline, or the turning point that created the question) rather than front-loading dense thresholds, multi-layer outlines, or detailed body conclusions.`,
+          `Anchor the central tension, limiting constraint, or unmapped gap in a concrete, citable fact (an empirical outcome, quantitative limit, benchmark ceiling, or method boundary) and note why prior work or earlier designs leave it open before the final paragraph narrows to this review's scope and organizing logic.`,
         ]
       : []),
     ...(inferredRole === "application"

@@ -681,6 +681,13 @@ check(
     EVALUATOR_SUMMARY_PROMPT.includes("landscape, study, or method comparison table"),
 );
 check(
+  "introduction funnel covers both contested debates and design constraints without spoiling body results, and reviewer sentence rhythm aligns with writer rules",
+  outlinePrompt.includes("contested, constrained, or unmapped") &&
+    outlinePrompt.includes("- (Introduction)") &&
+    !buildReviewerPrompt(false).includes("followed by short declarative (8-15 words)") &&
+    buildReviewerPrompt(false).includes("vary naturally with reasoning complexity"),
+);
+check(
   "the abstract prompt carries the punctuation and binary-epigram rules, because the final abstract is written after the review",
   buildAbstractUserPrompt("Q", "body").includes("no semicolons and no em-dashes") &&
     buildAbstractUserPrompt("Q", "body").includes("never open on a binary epigram"),
