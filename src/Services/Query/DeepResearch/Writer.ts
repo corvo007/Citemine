@@ -131,7 +131,7 @@ function formatSectionRoleMap(sections: WrittenSection[], outlineSections?: Outl
       const terminal = role === "discussion" ? " (terminal synthesis)" : "";
       const plannedTable =
         outlineSections?.[index]?.table != null ? ` | planned table: ${outlineSections[index]!.table}` : "";
-      return `${index + 1}. ${section.title} — role=${role}${terminal}${plannedTable}`;
+      return `${index + 1}. ${section.title}: role=${role}${terminal}${plannedTable}`;
     })
     .join("\n");
 }
@@ -684,7 +684,7 @@ function formatUnresolvedSourceClaims(handoff: WriterHandoff): string {
     .map((claim) => {
       const gapKind =
         claim.target == null
-          ? "EVIDENCE/DESIGN GAP — not a missing source"
+          ? "EVIDENCE/DESIGN GAP (not a missing source)"
           : claim.target.entity === "publication"
             ? "MISSING CITE-READY PUBLICATION"
             : "MISSING/UNVERIFIED REGISTRY RECORD";
@@ -708,16 +708,16 @@ function formatUnresolvedSourceClaims(handoff: WriterHandoff): string {
       const affectedClaims = claim.affectedClaims ?? [];
       const affected =
         affectedClaims.length > 0
-          ? ` Affected conclusions: ${affectedClaims.slice(0, 2).join("; ")}${affectedClaims.length > 2 ? `; +${affectedClaims.length - 2} more` : ""}.`
+          ? ` Affected conclusions: ${affectedClaims.slice(0, 2).join(" | ")}${affectedClaims.length > 2 ? ` (+${affectedClaims.length - 2} more)` : ""}.`
           : "";
       const mandatorySections = mandatoryDisclosureSections(claim);
       const mandatory =
         mandatorySections.length > 0
           ? ` Mandatory disclosure locations: ${mandatorySections.join(", ")}.`
           : claim.materiality === "section_only"
-            ? ` Scope: disclose only where the affected claim is analyzed; do not repeat it in an unrelated terminal Discussion as a ledger item.`
-            : ` Scope: integrate only where relevant; never create a standalone limitation inventory.`;
-      return `- [${priority}; ${gapKind}] ${claim.claim}${target}${reason}${affected}${mandatory}`;
+            ? ` Scope: disclose only where the affected claim is analyzed, and do not repeat it in an unrelated terminal Discussion as a ledger item.`
+            : ` Scope: integrate only where relevant, and never create a standalone limitation inventory.`;
+      return `- [${priority} | ${gapKind}] ${claim.claim}${target}${reason}${affected}${mandatory}`;
     })
     .join("\n");
 }
@@ -1058,7 +1058,7 @@ async function generateOutline(
     `Structured claim evidence plan:\n${evidencePlan}`,
     unresolvedClaims === "(None.)"
       ? ""
-      : `Unresolved source limitations that the report must disclose. Blocking gaps cannot be silently substituted; non-blocking registry-only fallbacks still require an explicit confidence downgrade:\n${unresolvedClaims}`,
+      : `Unresolved source limitations that the report must disclose. Blocking gaps cannot be silently substituted, and non-blocking registry-only fallbacks still require an explicit confidence downgrade:\n${unresolvedClaims}`,
   ]
     .filter((part) => part.length > 0)
     .join("\n\n");
@@ -1089,12 +1089,12 @@ async function generateOutline(
       const issues = JSON.stringify(parsed.error.issues).slice(0, 500);
       lastFailure = `schema validation failed: ${issues}`;
       log.warn({ module: "Writer" }, `Outline Zod validation failed: ${issues}`);
-      correction = `The previous outline failed validation: ${issues}. Return valid JSON with usually 4-9 non-overlapping sections and never more than 12. Use 4-5 for a narrow or evidence-sparse question and 6-9 for a broad, evidence-rich review. Four sections require two distinct body arguments between the Introduction and terminal Discussion; never split one claim merely to increase the count. Keep exactly one final Discussion/synthesis section. Do not add a separate Conclusion, Summary, or overall-synthesis recap.`;
+      correction = `The previous outline failed validation: ${issues}. Return valid JSON with usually 4-9 non-overlapping sections and never more than 12. Use 4-5 for a narrow or evidence-sparse question and 6-9 for a broad, evidence-rich review. Four sections require two distinct body arguments between the Introduction and terminal Discussion, and never split one claim merely to increase the count. Keep exactly one final Discussion/synthesis section. Do not add a separate Conclusion, Summary, or overall-synthesis recap.`;
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       lastFailure = `JSON parse failed: ${reason}`;
       log.warn({ module: "Writer" }, `Outline JSON parse failed: ${reason} Response: ${resp.slice(0, 200)}`);
-      correction = `The previous outline was not valid JSON (${reason}). Return only the required JSON object with usually 4-9 non-overlapping sections and never more than 12, ending with exactly one Discussion/synthesis role. Foundations and implications/application are optional; never add a filler section to reach a preferred count.`;
+      correction = `The previous outline was not valid JSON (${reason}). Return only the required JSON object with usually 4-9 non-overlapping sections and never more than 12, ending with exactly one Discussion/synthesis role. Foundations and implications/application are optional, and never add a filler section to reach a preferred count.`;
     }
   }
   throw new Error(`Writer outline generation failed after 2 correction attempts: ${lastFailure}`);
@@ -1190,7 +1190,7 @@ async function writeSectionWithAgentLoop(
 
   const previousSectionText =
     previousSections.length > 0
-      ? previousSections.map((s) => `### ${s.title}\n${s.text.replace(canonicalCitationRegex(), "")}`).join("\n\n")
+      ? previousSections.map((s) => s.text.replace(canonicalCitationRegex(), "")).join("\n\n")
       : "(This is the first section)";
 
   const domainEvidence = handoff.domainEvidence ?? [];
@@ -1213,7 +1213,7 @@ async function writeSectionWithAgentLoop(
                           : publication.citation.slice(0, 160);
                     return `${publication.type ?? "linked"}: ${id}`;
                   })
-                  .join("; ");
+                  .join(", ");
                 return `- [ClinicalTrials.gov] ${item.nctId}${item.acronym != null ? ` (${item.acronym})` : ""}: ${item.title} | ${item.phase ?? "phase n/a"} | ${item.status ?? "status n/a"} | ${item.hasResults ? "results posted" : "no posted results"} | ${item.linkedPublicationCount} linked publication(s)${linked.length > 0 ? ` | ${linked}` : ""}`;
               }
               case "fda_label":
@@ -1299,7 +1299,7 @@ async function writeSectionWithAgentLoop(
     plannedFigure != null
       ? `Figure: this section carries Figure ${plannedFigureNumber(outline.sections, currentSection)} of the report, a ${plannedFigure.type} that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid ${plannedFigure.type} block at the point where the argument reaches that structure, followed by its caption paragraph (图 N. / Figure N.) that cites the sources of every fact in the diagram. The prose states the claim and does not re-describe what the figure shows.`
       : figureBudgetLeft > 0
-        ? `Figure: none is planned for this section. Draw one only if its argument turns out to rest on a structure (a time order, a taxonomy, two independent variables, a multi-step flow) that the outline missed; ${figuresUsed} of ${MAX_FIGURES_PER_REPORT} are used so far.`
+        ? `Figure: none is planned for this section. Draw one only if its argument turns out to rest on a structure (a time order, a taxonomy, two independent variables, a multi-step flow) that the outline missed (${figuresUsed} of ${MAX_FIGURES_PER_REPORT} are used so far).`
         : `Figure: none is planned for this section and the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
     ...(inferredRole === "introduction"
       ? [
@@ -1372,7 +1372,7 @@ async function writeSectionWithAgentLoop(
         return `the outline assigns this section a ${plannedFigure.type} figure that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid block with a cited caption paragraph`;
       }
       if (plannedFigure == null && figuresUsed + drawn.length > MAX_FIGURES_PER_REPORT) {
-        return `the report's budget of ${MAX_FIGURES_PER_REPORT} figures is spent; this section must not add one`;
+        return `the report's budget of ${MAX_FIGURES_PER_REPORT} figures is spent, so this section must not add one`;
       }
       return validateFigures(prose.text);
     },
@@ -1605,7 +1605,7 @@ async function generateAbstract(
 ): Promise<string> {
   const abstractShortTags = new ShortTagRegistry();
   const bodySummary = convertCanonicalCitationsToRevisionTags(
-    sections.map((s) => `## ${s.title}\n${s.text}`).join("\n\n"),
+    sections.map((s) => s.text).join("\n\n"),
     abstractShortTags,
     evidenceRegistry,
   );
@@ -2382,13 +2382,13 @@ async function runTargetedRevision(
       if (revision.issue != null || revision.text == null || revision.noRevisions) return revision.issue;
       const droppedTables = tablesDroppedByRevision(sections, revision.text, sectionsWithTableIssues(requiredIssues));
       if (droppedTables.length > 0) {
-        return `the revised section "${droppedTables[0]}" lost the Markdown table the original carried and no review issue asked for that; keep the table and its caption, edit the prose around it`;
+        return `the revised section "${droppedTables[0]}" lost the Markdown table the original carried and no review issue asked for that. Keep the table and its caption, and edit the prose around it`;
       }
       const tableIssue = inlineTableNumberIssue(revision.text);
       if (tableIssue != null) return tableIssue;
       const dropped = figuresDroppedByRevision(sections, revision.text, sectionsWithFigureIssues(requiredIssues));
       if (dropped.length > 0) {
-        return `the revised section "${dropped[0]}" lost the figure the original carried and no review issue asked for that; keep the figure and its caption, edit the prose around it`;
+        return `the revised section "${dropped[0]}" lost the figure the original carried and no review issue asked for that. Keep the figure and its caption, and edit the prose around it`;
       }
       return validateFigures(revision.text, revision.completedSections * MAX_FIGURES_PER_SECTION);
     },

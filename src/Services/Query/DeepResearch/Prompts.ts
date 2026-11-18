@@ -57,8 +57,8 @@ ${QUESTION_SEARCH_GUIDE}
    - ESTABLISHED ARCHITECTURE & LINEAGES (major physical, chemical, or biological classes, how successive generations solved specific liabilities of earlier designs, and approved or landmark baselines)
    - QUANTITATIVE REGIMES & COUPLED TRADEOFFS (threshold parameters where system behavior changes, and coupled steps where optimizing one barrier penalizes the next)
    - CORE DEBATES & CONTRADICTIONS (questions where independent groups report conflicting results)
-   - MEASUREMENT & ESTIMAND BOUNDARIES (assay artifacts, surrogate units, or composite endpoints that complicate cross-study comparison)
-   - EMERGING FRONTIERS (genuine shifts in the last 2-3 years, distinguishing human clinical data from preclinical exploration)
+   - MEASUREMENT & ESTIMAND BOUNDARIES (measurement or assay artifacts, surrogate units, or composite metrics and endpoints that complicate cross-study comparison)
+   - EMERGING FRONTIERS (genuine shifts in the last 2-3 years, distinguishing deployed or human empirical evidence from controlled, benchmark, or preclinical exploration)
 
 ## Phase 2: Decomposition
 
@@ -268,9 +268,9 @@ export const TOOL_CALL_AS_TEXT_PROMPT =
 export const EVALUATOR_SUMMARY_PROMPT =
   "SYSTEM: The tool phase is over, and tool calls are no longer run. Write a synthesis readiness assessment for the Writer agent. " +
   "Help it understand which claims are solid, which are disputed, and what narrative structure the evidence supports. " +
-  "Include: (1) per-sub-question coverage, confidence, and which platforms, chemical lineages, or trials form the established baseline versus preclinical exploration, " +
+  "Include: (1) per-sub-question coverage, confidence, and which architectures, lineages, benchmarks, or trials form the established baseline versus controlled, benchmark, or preclinical exploration, " +
   "(2) cross-cutting contradictions, coupled trade-offs, or measurement boundaries, " +
-  "(3) recommendations for section emphasis, plus specific sets of >=3 comparable platforms, carriers, regimens, or cohorts in the corpus that should be organized into a combinatorial landscape table or study comparison table. Be specific and cite paper IDs and NCT IDs. " +
+  "(3) recommendations for section emphasis, plus specific sets of >=3 comparable approaches, models, platforms, carriers, regimens, or cohorts in the corpus that should be organized into a landscape, study, or method comparison table. Be specific and cite paper IDs (and NCT or database IDs when applicable). " +
   "For each material clinical trial, state NCT -> primary paperId/DOI -> source roles. Mark missing primary-publication checks as blocking gaps, and state whether the frozen registry snapshot agrees with, contradicts, or narrows the paper evidence. " +
   "For each material FDA source, state selected SPL setId or FAERS query scope and whether it supplies regulatory wording or a spontaneous-report signal. Flag any FAERS incidence/causality/comparative-risk overreach. " +
   "Do not turn a source inventory or NCT crosswalk into a writing section by default. ClinicalTrials.gov facts should normally be assigned to the claim section they inform. Recommend a standalone trial-landscape section only when the user explicitly asks about trial landscape/status, or pending/unpublished trials themselves form a substantial independent decision argument that cannot fit in one focused paragraph. Never recommend one merely because CT.gov was searched or several NCT IDs were found.";

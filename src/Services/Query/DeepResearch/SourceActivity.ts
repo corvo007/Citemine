@@ -194,7 +194,7 @@ export function formatSourceActivity(
     }
   } else {
     paperLines = paperSearches.map((entry) => {
-      const failure = entry.lastError != null ? `; last error: ${entry.lastError}` : "";
+      const failure = entry.lastError != null ? `, last error: ${entry.lastError}` : "";
       return `- ${PAPER_PROVIDER_NAMES[entry.provider] ?? entry.provider} [literature search]: ${plural(entry.searches, "search")} (${entry.emptySearches} empty, ${entry.failedSearches} failed)${failure}`;
     });
   }
@@ -203,18 +203,18 @@ export function formatSourceActivity(
 
   const sourceLines = sources.map((source) => {
     const entry = bySource.get(source);
-    const requested = requestedSources.includes(source) ? "explicitly requested; " : "";
+    const requested = requestedSources.includes(source) ? "explicitly requested, " : "";
     const citedCount = cited.get(source)?.size ?? 0;
     if (entry == null || entry.searches + entry.reads === 0) {
       const state =
         citedCount > 0
-          ? `no live query in this process; ${plural(citedCount, "cited record")} restored from a frozen run snapshot`
-          : "not queried in this run; 0 cited";
+          ? `no live query in this process, ${plural(citedCount, "cited record")} restored from a frozen run snapshot`
+          : "not queried in this run, 0 cited";
       return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${state}`;
     }
     const searches = `${plural(entry.searches, "search")} (${entry.emptySearches} empty, ${entry.failedSearches} failed)`;
     const reads = `${plural(entry.reads, "record read")} (${entry.emptyReads} not found, ${entry.failedReads} failed)`;
-    return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${searches}; ${reads}; ${citedCount} cited`;
+    return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${searches}, ${reads}, ${citedCount} cited`;
   });
   return [...paperLines, ...sourceLines].join("\n");
 }

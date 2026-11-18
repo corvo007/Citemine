@@ -663,6 +663,7 @@ check(
     buildOutlineUserPrompt("Q", "assessment", ["summary"], "corpus: 10 papers"),
     ABSTRACT_SYSTEM_PROMPT,
     buildAbstractUserPrompt("Q", "## 1. Intro\n\nBody [E1]."),
+    availabilityPrompt,
     DEFAULT_SUMMARY_PROMPT,
     EVALUATOR_SUMMARY_PROMPT,
   ].every((prompt) =>
@@ -671,6 +672,13 @@ check(
       .filter((line) => !/BAD|Em-dashes|Semicolons|semicolons \(;\)|em-dashes \(—\)|——|；/u.test(line))
       .every((line) => !line.includes("; ") && !line.includes("—")),
   ),
+);
+check(
+  "coordinator scouting and evaluator summary do not force a clinical-only baseline or table frame",
+  buildCoordinatorPrompt().includes("deployed or human empirical evidence") &&
+    !buildCoordinatorPrompt().includes("distinguishing human clinical data from preclinical exploration") &&
+    EVALUATOR_SUMMARY_PROMPT.includes("architectures, lineages, benchmarks, or trials") &&
+    EVALUATOR_SUMMARY_PROMPT.includes("landscape, study, or method comparison table"),
 );
 check(
   "the abstract prompt carries the punctuation and binary-epigram rules, because the final abstract is written after the review",
@@ -1138,6 +1146,31 @@ check(
     ).length === 0 &&
     sectionsWithFigureIssues([{ section: "3. 其他", problem: "数字不一致", suggestedAction: "核对" }]).size === 0,
 );
+const tableSection = `## 2. 代际\n\n**表 1. 载体对比**\n${sampleMarkdownTable}`;
+const secondTableSection = `## 4. 方案\n\n**表 2. 方案对比**\n${sampleMarkdownTable}`;
+check(
+  "a revision checks dropped tables per returned section and ignores omitted sections",
+  tablesDroppedByRevision(
+    [
+      { title: "2. 代际", text: tableSection },
+      { title: "7. 讨论", text: "## 7. 讨论\n\n综合分析。" },
+    ],
+    "## 7. 讨论\n\n修订后的综合分析。",
+  ).length === 0 &&
+    tablesDroppedByRevision(
+      [
+        { title: "2. 代际", text: tableSection },
+        { title: "4. 方案", text: secondTableSection },
+      ],
+      `## 2. 代际\n\n误删表格只剩正文。\n\n${secondTableSection}`,
+    ).join() === "代际" &&
+    tablesDroppedByRevision(
+      [{ title: "2. 代际", text: tableSection }],
+      "## 2. 代际\n\n按审稿意见删除冗余表格。",
+      sectionsWithTableIssues([{ section: "2. 代际", problem: "表 1 与正文重复", suggestedAction: "删去该表" }]),
+    ).length === 0 &&
+    sectionsWithTableIssues([{ section: "3. 其他", problem: "数字不一致", suggestedAction: "核对" }]).size === 0,
+);
 check(
   "assembly numbers figure captions in order of appearance, leaving non-caption lines alone",
   renumberFigureCaptions(
@@ -1161,7 +1194,7 @@ const endingSections = [
 }));
 check(
   "an opening shared by the endings of three sections is reported to the reviewer, two are not",
-  formatRepeatedEndings(endingSections) === '- "可操作的…" closes 3 sections: 6. 节六; 7. 节七; 8. 节八' &&
+  formatRepeatedEndings(endingSections) === '- "可操作的…" closes 3 sections: 6. 节六, 7. 节七, 8. 节八' &&
     formatRepeatedEndings(endingSections.slice(0, 2)) === "",
 );
 const availabilityIssue = collectReviewIssues([
@@ -1378,9 +1411,11 @@ const ledger = formatSourceActivity(
 );
 check(
   "ledger states which requested source was never queried and which records are cited",
-  /Drugs@FDA \[drugsfda\]: explicitly requested; not queried in this run/u.test(ledger) &&
-    /European Medicines Agency \[ema\]: explicitly requested; 1 search \(0 empty, 0 failed\).*1 cited/u.test(ledger) &&
-    /CTIS\) \[ctis\]: explicitly requested; 1 search \(1 empty, 0 failed\)/u.test(ledger),
+  /Drugs@FDA \[drugsfda\]: explicitly requested, not queried in this run/u.test(ledger) &&
+    /European Medicines Agency \[ema\]: explicitly requested, 1 search \(0 empty, 0 failed\).*1 cited/u.test(ledger) &&
+    /CTIS\) \[ctis\]: explicitly requested, 1 search \(1 empty, 0 failed\)/u.test(ledger) &&
+    !ledger.includes("; ") &&
+    !ledger.includes("—"),
   ledger.split("\n").slice(0, 3).join(" | "),
 );
 check(
@@ -1422,7 +1457,8 @@ const paperLedger = formatSourceActivity(
 check(
   "literature providers are recorded per live search, with failures and their last error",
   paperLedger.includes("PubMed [literature search]: 2 searches (1 empty, 0 failed)") &&
-    paperLedger.includes("Semantic Scholar [literature search]: 1 search (0 empty, 1 failed); last error: HTTP 403 Forbidden") &&
+    paperLedger.includes("Semantic Scholar [literature search]: 1 search (0 empty, 1 failed), last error: HTTP 403 Forbidden") &&
+    !paperLedger.includes("; ") &&
     paperLog.list().length === 0,
 );
 

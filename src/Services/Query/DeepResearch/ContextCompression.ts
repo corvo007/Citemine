@@ -139,15 +139,15 @@ export function validateMessageStructure(messages: ChatMessage[]): string | null
 
 // ── Compaction prompt ───────────────────────────────────────
 
-const COMPACTION_PROMPT = `Compress this autonomous research agent's tool-call history into a structured summary. The agent has no human interaction — all context comes from tool calls and their results. Optimize for the agent's ability to continue its research task without re-executing completed work.
+const COMPACTION_PROMPT = `Compress this autonomous research agent's tool-call history into a structured summary. The agent has no human interaction, and all context comes from tool calls and their results. Optimize for the agent's ability to continue its research task without re-executing completed work.
 
 Before summarizing, analyze:
 1. What is the research sub-question or goal?
 2. What searches were run and what did they find?
 3. Which papers were ingested into the library?
-4. Which tool calls failed and why? (critical — prevents retrying identical failed calls)
+4. Which tool calls failed and why? (critical, prevents retrying identical failed calls)
 5. What evidence sources and exact citation tags were collected (paper chunks, clinical-trial snapshots, selected FDA labels, or FAERS query snapshots)?
-6. What is the todo plan status — which items done, which pending?
+6. What is the todo plan status (which items are done and which are pending)?
 
 ## Research Progress
 - Sub-question or goal being investigated
@@ -164,7 +164,7 @@ Before summarizing, analyze:
 - List each todo item with ID and status (done/pending/skipped)
 - For completed items: include the structured output (paperIds, keyFindings, confidence)
 
-## IDs Registry (EXACT strings — use directly in tool calls)
+## IDs Registry (EXACT strings, use directly in tool calls)
 - candidateIds: [cand-1, cand-5, ...]
 - paperIds: [paper-xxx, ...]
 - citation tags / canonical IDs: [E1, E3, ctx-xxxxxxxx, nct-NCT01234567, fda-label-..., fda-faers-..., ...]

@@ -439,7 +439,7 @@ export async function deepResearchExecute(
     const citedPapers = resolvePaperMentions(mentions, "skip");
     const plannedQuestion =
       citedPapers.length > 0
-        ? `${question}\n\nPapers the user cited (written as @ in the question); research reads each one first:\n${formatCitedPapers(citedPapers)}`
+        ? `${question}\n\nPapers the user cited (written as @ in the question), which research reads first:\n${formatCitedPapers(citedPapers)}`
         : question;
 
     updateQueryStatus(queryId, "searching");
@@ -963,7 +963,7 @@ async function runCoordinator(
         `# Phase 1: Landscape Scouting`,
         `No existing papers in any library.`,
         `1. Use search_online ONCE with 2-3 broad queries to scout what papers exist`,
-        `2. Review the candidates — use this to inform your decomposition`,
+        `2. Review the candidates and use them to inform your decomposition`,
         `Do NOT call search_library (empty library). Do NOT call ingest_papers.`,
       ];
 
@@ -1077,8 +1077,8 @@ async function redecompose(
     `\n# Identified Gaps\n`,
     ...evaluation.gaps.map((g) => `- ${g.subQuestion}: ${g.reason}`),
     `\n# Task`,
-    `For each verification manifest target that a task genuinely covers, include its ID in that task's coversVerificationTargets array. Each target ID may be assigned to at most one task. Preserve the listed exactQuery strings in that task's searchQueries. Blocking targets must be covered; non-blocking targets may be omitted when they do not justify another agent. Do not create a second task for a target already covered by a broader gap task.`,
-    `Generate new research tasks for the gaps above. You MUST call the submit_decomposition tool — do NOT output text.`,
+    `For each verification manifest target that a task genuinely covers, include its ID in that task's coversVerificationTargets array. Each target ID may be assigned to at most one task. Preserve the listed exactQuery strings in that task's searchQueries. Blocking targets must be covered, whereas non-blocking targets may be omitted when they do not justify another agent. Do not create a second task for a target already covered by a broader gap task.`,
+    `Generate new research tasks for the gaps above. You MUST call the submit_decomposition tool, and do NOT output text.`,
   );
   const prompt = sections.join("\n");
 

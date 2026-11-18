@@ -421,7 +421,7 @@ export async function runAgentLoop(opts: {
           `${opts.preSummaryPrompt}\n\n` +
           `SYSTEM CORRECTION: Code rejected the previous prose because ${validationIssue}. ` +
           `Rewrite the complete section now using only the evidence already retrieved. Preserve supported claims, ` +
-          `but satisfy every output invariant exactly; do not explain the correction.`;
+          `but satisfy every output invariant exactly, and do not explain the correction.`;
         if (proseAttempt < 1) response = undefined;
       } catch (err) {
         if (isAborted()) throw err;

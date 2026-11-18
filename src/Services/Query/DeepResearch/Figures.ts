@@ -94,10 +94,10 @@ function quadrantPointIssue(code: string): string | null {
     const x = Number(match[2]);
     const y = Number(match[3]);
     if (label.length > QUADRANT_LABEL_CHARS) {
-      return `the quadrant point "${label}" has a label longer than ${QUADRANT_LABEL_CHARS} characters; a point label sits under the point without a box, so name the point in a word or two and explain in the caption`;
+      return `the quadrant point "${label}" has a label longer than ${QUADRANT_LABEL_CHARS} characters. A point label sits under the point without a box, so name the point in a word or two and explain in the caption`;
     }
     if (x < QUADRANT_MARGIN || x > 1 - QUADRANT_MARGIN || y < QUADRANT_MARGIN || y > 1 - QUADRANT_MARGIN) {
-      return `the quadrant point "${label}" at [${match[2]}, ${match[3]}] sits closer than ${QUADRANT_MARGIN} to the frame, where its label overlaps the axis; keep both coordinates between ${QUADRANT_MARGIN} and ${1 - QUADRANT_MARGIN}`;
+      return `the quadrant point "${label}" at [${match[2]}, ${match[3]}] sits closer than ${QUADRANT_MARGIN} to the frame, where its label overlaps the axis. Keep both coordinates between ${QUADRANT_MARGIN} and ${1 - QUADRANT_MARGIN}`;
     }
     const base = label
       .normalize("NFKC")
@@ -106,7 +106,7 @@ function quadrantPointIssue(code: string): string | null {
     if (base.length >= 2) {
       const prior = seenBaseLabels.get(base);
       if (prior != null && prior !== label) {
-        return `quadrant point "${label}" clones existing label "${prior}"; do not duplicate points by appending numbers or symbols, place each distinct entity once`;
+        return `quadrant point "${label}" clones existing label "${prior}". Do not duplicate points by appending numbers or symbols, and place each distinct entity once`;
       }
       seenBaseLabels.set(base, label);
     }
@@ -117,28 +117,29 @@ function quadrantPointIssue(code: string): string | null {
 /** The first rule a figure breaks, worded for the writer's correction turn, or null. */
 export function figureRuleIssue(figures: ReportFigure[], maxFigures = MAX_FIGURES_PER_SECTION): string | null {
   if (figures.length > maxFigures) {
-    return `the text has ${figures.length} figures; at most ${maxFigures} here (${MAX_FIGURES_PER_SECTION} per section)`;
+    return `the text has ${figures.length} figures, at most ${maxFigures} here (${MAX_FIGURES_PER_SECTION} per section)`;
   }
   for (const figure of figures) {
     if (!(FIGURE_TYPES as readonly string[]).includes(figure.keyword)) {
-      return `figure type "${figure.keyword}" is not allowed; use one of ${FIGURE_TYPES.join(", ")}`;
+      return `figure type "${figure.keyword}" is not allowed, use one of ${FIGURE_TYPES.join(", ")}`;
     }
     // Anything shaped like a short tag inside the code, even a node id "E1", would be read as a
     // citation by the assembly step. The caption is the only place for citations.
     if (SHORT_TAG.test(figure.code) || /\bE\d+\b/u.test(figure.code)) {
-      return "a citation tag, or a node id shaped like one (E1, E2…), appears inside the diagram code; cite in the caption and name nodes otherwise";
+      return "a citation tag, or a node id shaped like one (E1, E2…), appears inside the diagram code. Cite in the caption and name nodes otherwise";
     }
     if (figure.caption == null) {
       return "the figure has no caption paragraph right after its code block (start it with 图 N. or Figure N.)";
     }
     if (!SHORT_TAG.test(figure.caption)) {
-      return "the figure caption carries no [E#] citation; every fact the figure shows needs its source in the caption";
+      return "the figure caption carries no [E#] citation. Every fact the figure shows needs its source in the caption";
     }
     const nodes = nodeCount(figure.code, figure.keyword);
-    if (nodes > MAX_NODES) return `the figure has ${nodes} nodes; at most ${MAX_NODES}, or it belongs in a table`;
+    if (nodes > MAX_NODES)
+      return `the figure has ${nodes} nodes, at most ${MAX_NODES} (otherwise it belongs in a table)`;
     const longLabel = labelsOf(figure.code, figure.keyword).find((label) => label.length > MAX_LABEL_CHARS);
     if (longLabel != null) {
-      return `the label "${longLabel}" is longer than ${MAX_LABEL_CHARS} characters; a label names a thing, the caption explains it`;
+      return `the label "${longLabel}" is longer than ${MAX_LABEL_CHARS} characters. A label names a thing, and the caption explains it`;
     }
     if (figure.keyword === "quadrantChart") {
       const pointIssue = quadrantPointIssue(figure.code);
@@ -278,28 +279,30 @@ export function inlineTableNumberIssue(text: string): string | null {
     // Match literal table references like "表 1", "表1", "Table 1", "Table 2" while avoiding "Table of"
     const match = /(?:表\s*\d+|Table\s+\d+)/u.exec(trimmed);
     if (match != null) {
-      return `the text mentions "${match[0]}" by its literal number; refer to a table without a literal number (for example '下表' or 'the table below'), because tables are renumbered at assembly`;
+      return `the text mentions "${match[0]}" by its literal number. Refer to a table without a literal number (for example '下表' or 'the table below'), because tables are renumbered at assembly`;
     }
   }
   return null;
 }
 
 /**
- * Verifies whether any tables were inadvertently dropped during revision.
+ * Revised sections that lost a Markdown table their original carried, except where the reviewer asked
+ * for that. Only sections returned in `revisedText` are checked, because unchanged sections are omitted.
  */
 export function tablesDroppedByRevision(
   originals: Array<{ title: string; text: string }>,
   revisedText: string,
-  removalRequested: Set<string>,
+  removalRequested: Set<string> = new Set(),
 ): string[] {
+  const headings = extractMarkdownH2s(revisedText);
   const dropped: string[] = [];
-  const revisedHasTable = hasMarkdownTable(revisedText);
-  for (const original of originals) {
-    if (removalRequested.has(comparableFigureTitle(original.title))) continue;
-    if (hasMarkdownTable(original.text) && !revisedHasTable) {
-      dropped.push(original.title);
-    }
-  }
+  headings.forEach((heading, index) => {
+    const title = comparableFigureTitle(revisedText.slice(heading.start, heading.end));
+    const body = revisedText.slice(heading.end, headings[index + 1]?.start ?? revisedText.length);
+    const original = originals.find((section) => comparableFigureTitle(section.title) === title);
+    if (original == null || removalRequested.has(title)) return;
+    if (hasMarkdownTable(original.text) && !hasMarkdownTable(body)) dropped.push(title);
+  });
   return dropped;
 }
 

@@ -207,7 +207,7 @@ function extractEvaluation(todoState: TodoState, evaluationDimensions?: Research
       );
       gaps.push({
         subQuestion: dimension.description,
-        reason: data.missingAspects.join("; ") || "Insufficient coverage",
+        reason: data.missingAspects.join(", ") || "Insufficient coverage",
         verificationTargets: verificationTargets.length > 0 ? verificationTargets : undefined,
       });
     }
@@ -244,7 +244,7 @@ function extractEvaluation(todoState: TodoState, evaluationDimensions?: Research
     `Coverage: ${Object.entries(coverage)
       .map(([k, v]) => `${k}=${v}`)
       .join(", ")}`,
-    gaps.length > 0 ? `Gaps: ${gaps.map((g) => g.subQuestion).join("; ")}` : "No gaps",
+    gaps.length > 0 ? `Gaps: ${gaps.map((g) => g.subQuestion).join(" | ")}` : "No gaps",
     conflicts.length > 0 ? `${conflicts.length} conflicts found` : "No conflicts",
   ];
   if (totalClaims > 0) {

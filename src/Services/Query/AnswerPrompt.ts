@@ -81,7 +81,7 @@ const FORMAT_INSTRUCTIONS: Record<QueryIntent, string> = {
 This is a COMPARISON query. Structure your response as follows:
 1. **Direct Takeaway** (1-2 sentences stating the core difference and boundary conditions)
 2. **Dimension-by-Dimension Synthesis** (short thematic paragraphs or bullets)
-3. **Comparison Table** (required when comparing >=2 items): choose columns from the requested outcomes, systems, and conditions; cite every cell's claim with the short [E#] tag verbatim. Do not add unrequested treatment-selection advice.
+3. **Comparison Table** (required when comparing >=2 items): choose columns from the requested outcomes, systems, and conditions; cite every cell's claim with the short [E#] tag verbatim. Do not add unrequested selection or clinical-practice advice.
 4. **Trade-offs & Evidence Limits** (1 short paragraph)
 
 If the question names examples with "etc." or "such as", include additional relevant approaches found in the supplied evidence.
@@ -257,7 +257,7 @@ export function buildUserPrompt(
   // Long-context pattern: instructions → data → instruction reminder
   const prompt = `## Task
 
-Answer the original question from those of the following ${idx} candidate evidence items that match its required comparison, population and exclusions. Build the answer only from matching items; the rest take no part in it, neither cited nor described. If no item supports a required comparison or population, state the evidence gap without substituting another question.
+Answer the original question from those of the following ${idx} candidate evidence items that match its required comparison, population/system, and exclusions. Build the answer only from matching items; the rest take no part in it, neither cited nor described. If no item supports a required comparison or population/system, state the evidence gap without substituting another question.
 
 ## Query Context
 

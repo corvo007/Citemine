@@ -89,7 +89,7 @@ export function formatReviewIssues(issues: NumberedReviewIssue[]): string {
     .map((issue) => {
       const sections =
         issue.affectedSections != null && issue.affectedSections.length > 0
-          ? ` | sections: ${issue.affectedSections.join("; ")}`
+          ? ` | sections: ${issue.affectedSections.join(", ")}`
           : "";
       const anchor = issue.paragraphAnchor != null ? ` | paragraph: ${issue.paragraphAnchor}` : "";
       const owner = issue.owner != null ? ` | owner: ${issue.owner}` : "";
@@ -309,6 +309,6 @@ export function formatRepeatedEndings(sections: Array<{ title: string; text: str
   }
   return [...byOpening]
     .filter(([, titles]) => titles.size >= REPEATED_ENDING_MIN_SECTIONS)
-    .map(([opening, titles]) => `- "${opening}…" closes ${titles.size} sections: ${[...titles].join("; ")}`)
+    .map(([opening, titles]) => `- "${opening}…" closes ${titles.size} sections: ${[...titles].join(", ")}`)
     .join("\n");
 }
