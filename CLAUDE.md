@@ -96,14 +96,14 @@
 
 ### 持续
 
-| 计划 | 文档 | 节奏 |
-| --- | --- | --- |
-| 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md` | 每次功能上线前一轮；下一轮：前端上线前 |
-| 竞品复查 | `docs/research/2026-10-20-competitor-recheck.md` | 最近一轮 10-20，配合调研纪律的已调研清单 |
-| DR 写作质量 | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1、`docs/reports/2026-11-18-dr-introduction-and-prompt-generalization.md`、`docs/plans/2026-11-18-dr-callout-box-design.md` | 每次完整 DR 运行后对照优秀人类综述复查；11-18 已用 BNCT 检查点完成写作回放与浏览器实测（引言漏斗、Prompt 泛化、`W-25` 可折叠专栏卡片及图表重编号/宽时间线缩放修复），下次非生医完整运行继续观察跨学科泛化 |
-| 全文提取质量 | `docs/reports/` 下 `2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`2026-10-24-tables-captions-notes-audit.md`、`2026-10-22-local-extraction-jats-eval.md`、`2026-11-10-table-split-rows-source.md`（表格拆行）、`2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（默认表格模型 PubTables-v2 微调版）、`2026-11-10-glyph-classifier-comparison.md`（字形修复，原生层、只对拉丁文字；遗留见 §5.9.5，含 docext 0.5.0 未发布）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9 | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；表格改动在仓库外 `work/layout-eval/fresh600/` 的 600 篇上判定；分类器判错的新样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训 |
-| 检索质量 | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、「挂着的事」）；`docs/reports/` 下 `2026-11-15-retrieval-regression-rebuild.md`（42 题回归集、基线、噪声底）、`2026-11-15-retrieval-regression-codex-review.md`、`2026-11-15-answer-comparison-table-check.md`、`2026-11-07-second-stage-replay.md`（旧口径）、`2026-11-07-simulated-users.md`。不设绝对过线（11-15 用户决定），只做同题同标签的配对比较；`retrieval.answerPassages` 默认 60，本机改到 60 后先重测基线；标签是 AI 标签，未经人工核对 | 改检索 / 重排后跑 `yarn test:retrieval`（题集与标签在 `docs/reports/assets/retrieval-regression/`）配对比前后两版；每季度扩非 BNCT、非临床题并人工抽检。挂着：人工锚点 40 段未标、跨判官一致度待重标、53 个位次因判官拒引文未标 |
-| 语篇标签抽检 | `docs/plans/2026-11-14-discourse-label-usage.md`（设计与实施记录） | 新入库论文定期抽检“局限”（跨学科新论文上偏低，11-14 接入侧抽检 0.74、19 句）；只换阈值时跑 `scripts/discourse-remask.ts`，不用重新推理 |
+| 计划         | 文档                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 节奏                                                                                                                                                                                                                            |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 社媒痛点调研 | `docs/research/2026-04-14-social-media-pain-point-research.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 每次功能上线前一轮；下一轮：前端上线前                                                                                                                                                                                          |
+| 竞品复查     | `docs/research/2026-10-20-competitor-recheck.md`                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 最近一轮 10-20，配合调研纪律的已调研清单                                                                                                                                                                                        |
+| DR 写作质量  | `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1、`docs/reports/2026-11-18-dr-introduction-and-prompt-generalization.md`、`docs/plans/2026-11-18-dr-callout-box-design.md`、`docs/plans/2026-11-18-dr-narrative-pedagogy-and-numeric-restraint.md`（RDD 设计完成，待实施）                                                                                                                                                                       | 每次完整 DR 运行后对照优秀人类综述复查；11-18 已完成跨学科叙事漏斗、表文数字分工、自包含专栏与尾章综合展望 RDD 设计，待审阅后实施并做冻结检查点回放验证                                                                         |
+| 全文提取质量 | `docs/reports/` 下 `2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`2026-10-24-tables-captions-notes-audit.md`、`2026-10-22-local-extraction-jats-eval.md`、`2026-11-10-table-split-rows-source.md`（表格拆行）、`2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（默认表格模型 PubTables-v2 微调版）、`2026-11-10-glyph-classifier-comparison.md`（字形修复，原生层、只对拉丁文字；遗留见 §5.9.5，含 docext 0.5.0 未发布）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9         | 发现问题或抽检时按出版社 / 版式修，只改各来源本身；表格改动在仓库外 `work/layout-eval/fresh600/` 的 600 篇上判定；分类器判错的新样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训                                    |
+| 检索质量     | `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、「挂着的事」）；`docs/reports/` 下 `2026-11-15-retrieval-regression-rebuild.md`（42 题回归集、基线、噪声底）、`2026-11-15-retrieval-regression-codex-review.md`、`2026-11-15-answer-comparison-table-check.md`、`2026-11-07-second-stage-replay.md`（旧口径）、`2026-11-07-simulated-users.md`。不设绝对过线（11-15 用户决定），只做同题同标签的配对比较；`retrieval.answerPassages` 默认 60，本机改到 60 后先重测基线；标签是 AI 标签，未经人工核对 | 改检索 / 重排后跑 `yarn test:retrieval`（题集与标签在 `docs/reports/assets/retrieval-regression/`）配对比前后两版；每季度扩非 BNCT、非临床题并人工抽检。挂着：人工锚点 40 段未标、跨判官一致度待重标、53 个位次因判官拒引文未标 |
+| 语篇标签抽检 | `docs/plans/2026-11-14-discourse-label-usage.md`（设计与实施记录）                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 新入库论文定期抽检“局限”（跨学科新论文上偏低，11-14 接入侧抽检 0.74、19 句）；只换阈值时跑 `scripts/discourse-remask.ts`，不用重新推理                                                                                          |
 
 ### 搁置
 
@@ -167,16 +167,16 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 
 目录结构自己看（`src/{Lib,Providers,Services,Routes,Types,DB,MCP,CLI}`、`frontend/src`、`desktop/`、`packages/docext/`）；下面只列不好猜的入口。
 
-| 要做的事 | 位置 |
-| --- | --- |
-| 加文献搜索源 / 领域数据库 | `Providers/Search/`、`Providers/Domain/`，注册在 `Lib/ProviderRegistry.ts` |
-| 某出版商的正文抽取 | `Providers/FullText/` |
-| 快搜 / 追问 / DR 的 prompt | `Services/Query/`（`PlannerPrompt.ts`、`AnswerPrompt.ts`、`FollowUp/`、`DeepResearch/`） |
-| 加设置项 | `Types/Settings.ts` → `Lib/DefaultSettings.ts` → `Routes/Settings.ts` → `frontend/src/Pages/Settings/` |
-| 加 HTTP 端点 | `Routes/`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md` |
-| 前端文案 / SSE 事件 | `frontend/src/Lib/I18n/`（中英键一致）/ `frontend/src/Lib/Sse/EventRegistry.ts` |
-| 语篇标签 | `Lib/Discourse/`、`Providers/Discourse/`、`Services/Discourse/`、`frontend/src/Features/Discourse/`，见设计文档 |
-| 日志与追踪 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts` |
+| 要做的事                   | 位置                                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 加文献搜索源 / 领域数据库  | `Providers/Search/`、`Providers/Domain/`，注册在 `Lib/ProviderRegistry.ts`                                      |
+| 某出版商的正文抽取         | `Providers/FullText/`                                                                                           |
+| 快搜 / 追问 / DR 的 prompt | `Services/Query/`（`PlannerPrompt.ts`、`AnswerPrompt.ts`、`FollowUp/`、`DeepResearch/`）                        |
+| 加设置项                   | `Types/Settings.ts` → `Lib/DefaultSettings.ts` → `Routes/Settings.ts` → `frontend/src/Pages/Settings/`          |
+| 加 HTTP 端点               | `Routes/`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md`                                    |
+| 前端文案 / SSE 事件        | `frontend/src/Lib/I18n/`（中英键一致）/ `frontend/src/Lib/Sse/EventRegistry.ts`                                 |
+| 语篇标签                   | `Lib/Discourse/`、`Providers/Discourse/`、`Services/Discourse/`、`frontend/src/Features/Discourse/`，见设计文档 |
+| 日志与追踪                 | `Lib/Logger.ts`、`Lib/Pipeline/Tracer.ts`                                                                       |
 
 ### 编排层职责边界
 
@@ -188,12 +188,12 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 
 Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内嵌 models[]；Embedding / Reranker 自包含。
 
-| 层 | 位置 | 内容 | 何时读取 |
-| --- | --- | --- | --- |
-| 空模板 | `src/Lib/DefaultSettings.ts` | schema 完整、credentials 全空 | 仅 seed / `settings reset` |
-| 运行时数据 | DB `settings` 表 | 用户实际配置（含 credentials） | 每次 `getSettings()` |
-| 用户预设 | `${DATA_DIR}/presets/<name>.json` | 完整快照（含 credentials），不进 Git | `preset apply` / `preset save` |
-| Bundle 资源 | `resources/model_capabilities.json` | OpenRouter 模型能力快照（只读） | ModelCapabilities fallback |
+| 层          | 位置                                | 内容                                 | 何时读取                       |
+| ----------- | ----------------------------------- | ------------------------------------ | ------------------------------ |
+| 空模板      | `src/Lib/DefaultSettings.ts`        | schema 完整、credentials 全空        | 仅 seed / `settings reset`     |
+| 运行时数据  | DB `settings` 表                    | 用户实际配置（含 credentials）       | 每次 `getSettings()`           |
+| 用户预设    | `${DATA_DIR}/presets/<name>.json`   | 完整快照（含 credentials），不进 Git | `preset apply` / `preset save` |
+| Bundle 资源 | `resources/model_capabilities.json` | OpenRouter 模型能力快照（只读）      | ModelCapabilities fallback     |
 
 - 模型角色 8 个，各选各的、不互相兜底：查询规划、回答、证据判读（`judge`，可选：不配置时证据不附说明，回答不受影响）、上下文压缩（`summarizer`，可选：DR 与追问不压缩）、DR 四个（coordinator / researcher / evaluator / writer）
 - 所有组件经 `getSettings()` 读运行参数；运行时代码不直接读 JSON 配置文件（例外：`ModelCapabilities.ts` 的 cache → bundle、用户主动的 `preset apply --file`）。随包发布的模型与数据资源（分类器权重、tokenizer、DOI 前缀表等）不是运行参数，可以直接读
@@ -215,12 +215,12 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 
 首条证据 < 5 s（p95），Local 完成 ≤ 30 s，Online 完成 ≤ 60 s，证据展示不被回答生成阻塞。
 
-| 模式 | 当前实测 | SLO | 瓶颈 |
-| --- | --- | --- | --- |
-| Local 快搜 | 只列证据 15.6 s（p50）；重排端点变慢时 43 s（`docs/reports/2026-11-08-quick-search-latency-tuning.md`） | ≤ 30 s | 重排（延迟离散）+ 判读 + planning；回答生成约 20 s；首条证据要等重排完 |
-| Online 快搜 | 带回答中位 54.5 s，3/10 超 60 s（11-10，`docs/plans/2026-11-10-classic-vs-recent-preference.md` 文末） | ≤ 60 s | 获取 + 入库；长尾为 reranker 超时重试与 PDF OCR |
-| 本地 PDF 提取 | 126 ms/页（Apple Silicon 热态，`docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §7、§10） | — | 版面检测，其余阶段已藏在页间流水后；未做的是 TATR 上 GPU。分阶段计时见 `docs/reports/2026-11-08-local-extraction-stage-timings.md`（`TRACE=1`） |
-| Deep Research | 40 min（10-26 BNCT 完整运行） | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min |
+| 模式          | 当前实测                                                                                                  | SLO    | 瓶颈                                                                                                                                            |
+| ------------- | --------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local 快搜    | 只列证据 15.6 s（p50）；重排端点变慢时 43 s（`docs/reports/2026-11-08-quick-search-latency-tuning.md`）   | ≤ 30 s | 重排（延迟离散）+ 判读 + planning；回答生成约 20 s；首条证据要等重排完                                                                          |
+| Online 快搜   | 带回答中位 54.5 s，3/10 超 60 s（11-10，`docs/plans/2026-11-10-classic-vs-recent-preference.md` 文末）    | ≤ 60 s | 获取 + 入库；长尾为 reranker 超时重试与 PDF OCR                                                                                                 |
+| 本地 PDF 提取 | 126 ms/页（Apple Silicon 热态，`docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §7、§10） | —      | 版面检测，其余阶段已藏在页间流水后；未做的是 TATR 上 GPU。分阶段计时见 `docs/reports/2026-11-08-local-extraction-stage-timings.md`（`TRACE=1`） |
+| Deep Research | 40 min（10-26 BNCT 完整运行）                                                                             | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min                                                                                                       |
 
 ### Electron 运行时约束
 
