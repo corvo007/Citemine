@@ -68,7 +68,9 @@ import {
   REVIEWER_SUMMARY_PROMPT,
 } from "@/Services/Query/DeepResearch/ReviewPrompts";
 import {
+  buildRoleTaskInstructions,
   findBracketedSectionCrossReferences,
+  hasMainConclusionSourceGap,
   remapShortCitationsStrict,
   sectionHasSingleExpectedH2,
   stripKnownRevisionTransportResidue,
@@ -81,7 +83,11 @@ import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/LlmHelpers";
 import { databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import { canonicalDatabaseId } from "@/Providers/Domain/DatabaseShared";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
-import { domainSourcesInPlay, formatSourceActivity, SourceActivityLog } from "@/Services/Query/DeepResearch/SourceActivity";
+import {
+  domainSourcesInPlay,
+  formatSourceActivity,
+  SourceActivityLog,
+} from "@/Services/Query/DeepResearch/SourceActivity";
 import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
 import {
   collectReviewIssues,
@@ -633,11 +639,19 @@ check(
   "writer prompt prose uses no em dashes outside its BAD examples",
   writerPrompt
     .split("\n")
-    .filter((line) => line.includes("—") && !line.includes("BAD") && !line.includes("Em-dashes") && !line.includes("——"))
-    .length === 0,
+    .filter(
+      (line) => line.includes("—") && !line.includes("BAD") && !line.includes("Em-dashes") && !line.includes("——"),
+    ).length === 0,
 );
 
-const availabilityPrompt = buildAvailabilityUserPrompt("Q", "数据与证据可用性", "- EMA [ema]: 1 search", "(None.)", "", "## 1. Intro\n\nBody [E1].");
+const availabilityPrompt = buildAvailabilityUserPrompt(
+  "Q",
+  "数据与证据可用性",
+  "- EMA [ema]: 1 search",
+  "(None.)",
+  "",
+  "## 1. Intro\n\nBody [E1].",
+);
 check(
   "disclosures live in one availability section built from the code ledger and writer notes",
   writerPrompt.includes("separate data-availability section") &&
@@ -649,7 +663,10 @@ check(
 check(
   "an unnumbered availability heading passes the assembly heading check",
   sectionHasSingleExpectedH2("## 数据与证据可用性\n\n检索截至 2026-10-20。", "数据与证据可用性") &&
-    sectionHasSingleExpectedH2("## Data and evidence availability\n\nSearched to 2026.", "Data and evidence availability"),
+    sectionHasSingleExpectedH2(
+      "## Data and evidence availability\n\nSearched to 2026.",
+      "Data and evidence availability",
+    ),
 );
 
 check(
@@ -675,6 +692,10 @@ check(
     availabilityPrompt,
     DEFAULT_SUMMARY_PROMPT,
     EVALUATOR_SUMMARY_PROMPT,
+    buildRoleTaskInstructions("introduction").join("\n"),
+    buildRoleTaskInstructions("application").join("\n"),
+    buildRoleTaskInstructions("discussion", [{ materiality: "main_conclusion" }]).join("\n"),
+    buildRoleTaskInstructions("discussion", [{ materiality: "section_only" }]).join("\n"),
   ].every((prompt) =>
     prompt
       .split("\n")
@@ -703,13 +724,49 @@ check(
 );
 check(
   "the epigram count covers the abstract from the first instance and a heading that carries one",
-  formatAntithesisCounts([
-    { title: "Abstract", text: "核心矛盾不是提高浓度，而是压住血硼。" },
-  ]).includes("Abstract: 1 binary epigram") &&
+  formatAntithesisCounts([{ title: "Abstract", text: "核心矛盾不是提高浓度，而是压住血硼。" }]).includes(
+    "Abstract: 1 binary epigram",
+  ) &&
     formatAntithesisCounts([
-      { title: "4. 第二代小分子：三种失败模式，而非一条待翻译管线", text: "## 4. 第二代小分子：三种失败模式，而非一条待翻译管线\n\n正文。" },
+      {
+        title: "4. 第二代小分子：三种失败模式，而非一条待翻译管线",
+        text: "## 4. 第二代小分子：三种失败模式，而非一条待翻译管线\n\n正文。",
+      },
     ]).includes("including its heading") &&
-    formatAntithesisCounts([{ title: "1. Intro", text: "## 1. Intro\n\n该段只有一处不是A而是B的对比。" }]) === "",
+    formatAntithesisCounts([{ title: "1. Intro", text: "## 1. Intro\n\n该段只有一处不是A而是B的对比。" }]) === "" &&
+    formatAntithesisCounts([
+      {
+        title: "2. Foundation",
+        text: "## 2. Foundation\n\n正文只有一处不是A而是B的对比。\n\n> **专栏 1. 常用口径辨析**\n>\n> 专栏内部不是甲而是乙的说明不计入正文配额 [E1]。",
+      },
+    ]) === "",
+);
+check(
+  "RDD narrative funnel, numeric restraint, box pedagogy, and discussion outlook contracts",
+  outlinePrompt.includes("Never pre-fill specific experimental decimals") &&
+    outlinePrompt.includes("name anchor systems/studies without raw result numbers") &&
+    outlinePrompt.includes("even if background searches returned 60+ papers in the library") &&
+    writerPrompt.includes("never replay table cell decimals in surrounding sentences") &&
+    writerPrompt.includes("four high-leverage roles") &&
+    writerPrompt.includes("plain descriptive noun-phrase title") &&
+    writerPrompt.includes("200 to 380 Chinese characters") &&
+    buildRoleTaskInstructions("introduction")
+      .join("\n")
+      .includes("at most one conceptual ring above the focal topic") &&
+    buildRoleTaskInstructions("introduction").join("\n").includes("without dumping study-level decimals") &&
+    buildRoleTaskInstructions("application")
+      .join("\n")
+      .includes("Leave open research bottlenecks and future directions for the terminal Discussion") &&
+    buildRoleTaskInstructions("discussion", [{ materiality: "section_only" }])
+      .join("\n")
+      .includes("do not dump section-only local source caveats") &&
+    buildRoleTaskInstructions("discussion", [{ materiality: "main_conclusion" }])
+      .join("\n")
+      .includes("main-conclusion unresolved evidence gaps") &&
+    !hasMainConclusionSourceGap([{ materiality: "section_only" }]) &&
+    hasMainConclusionSourceGap([{ materiality: "main_conclusion" }]) &&
+    buildReviewerPrompt(false).includes("Conditional future outlook in the terminal Discussion") &&
+    buildReviewerPrompt(false).includes("table-to-prose number replay"),
 );
 const coordinatorPrompt = buildCoordinatorPrompt();
 check(
@@ -797,16 +854,61 @@ check(
 console.log("\n=== Reviewer issues and revision dispositions (07-27 Phase 4) ===");
 const reviewItems = [
   {
-    id: "D1", description: "D1", status: "done" as const, stepsSpent: 1,
-    output: { score: 1, issues: [{ obligation: "required", impact: "major", section: "2. Mechanism", problem: "Replays §4 tuple", suggestedAction: "Delete the replay", owner: "4. Efficacy" }] },
+    id: "D1",
+    description: "D1",
+    status: "done" as const,
+    stepsSpent: 1,
+    output: {
+      score: 1,
+      issues: [
+        {
+          obligation: "required",
+          impact: "major",
+          section: "2. Mechanism",
+          problem: "Replays §4 tuple",
+          suggestedAction: "Delete the replay",
+          owner: "4. Efficacy",
+        },
+      ],
+    },
   },
   {
-    id: "D4", description: "D4", status: "done" as const, stepsSpent: 1,
-    output: { score: 0, issues: [{ obligation: "required", impact: "critical", maxEditScope: "sentence", validationMode: "validate_before_edit", section: "Abstract", problem: "Abstract says EMA was not queried", suggestedAction: "Write: EMA returned no citable record" }] },
+    id: "D4",
+    description: "D4",
+    status: "done" as const,
+    stepsSpent: 1,
+    output: {
+      score: 0,
+      issues: [
+        {
+          obligation: "required",
+          impact: "critical",
+          maxEditScope: "sentence",
+          validationMode: "validate_before_edit",
+          section: "Abstract",
+          problem: "Abstract says EMA was not queried",
+          suggestedAction: "Write: EMA returned no citable record",
+        },
+      ],
+    },
   },
   {
-    id: "D5", description: "D5", status: "done" as const, stepsSpent: 1,
-    output: { score: 1, issues: [{ obligation: "advisory", impact: "minor", section: "3. Oral", problem: "Transition could be smoother", suggestedAction: "Rephrase" }] },
+    id: "D5",
+    description: "D5",
+    status: "done" as const,
+    stepsSpent: 1,
+    output: {
+      score: 1,
+      issues: [
+        {
+          obligation: "advisory",
+          impact: "minor",
+          section: "3. Oral",
+          problem: "Transition could be smoother",
+          suggestedAction: "Rephrase",
+        },
+      ],
+    },
   },
 ];
 const collected = collectReviewIssues(reviewItems);
@@ -825,11 +927,22 @@ check(
 );
 const abstractWithBody = collectReviewIssues([
   {
-    id: "D3", description: "D3", status: "done" as const, stepsSpent: 1,
+    id: "D3",
+    description: "D3",
+    status: "done" as const,
+    stepsSpent: 1,
     output: {
       score: 0,
       issues: [
-        { obligation: "required", impact: "critical", maxEditScope: "multi_section", section: "Abstract", affectedSections: ["1. Intro", "9. Discussion", "数据与证据可用性"], problem: "Abstract and §1 contradict §2", suggestedAction: "Reconcile" },
+        {
+          obligation: "required",
+          impact: "critical",
+          maxEditScope: "multi_section",
+          section: "Abstract",
+          affectedSections: ["1. Intro", "9. Discussion", "数据与证据可用性"],
+          problem: "Abstract and §1 contradict §2",
+          suggestedAction: "Reconcile",
+        },
       ],
     },
   },
@@ -876,8 +989,8 @@ check(
 check(
   "banned punctuation is found per section with the offending sentences, skipping tables and Chinese-only rules in English",
   formatPunctuationCounts([
-    { title: "1. 引言", text: "## 1. 引言\n\n甲；乙。他说\"好\"。\n| 列；表 | 值 |" },
-    { title: "2. Method", text: "## 2. Method\n\nA — B; and \"C\"." },
+    { title: "1. 引言", text: '## 1. 引言\n\n甲；乙。他说"好"。\n| 列；表 | 值 |' },
+    { title: "2. Method", text: '## 2. Method\n\nA — B; and "C".' },
     { title: "3. 干净", text: "## 3. 干净\n\n没有问题。" },
   ]) ===
     [
@@ -914,7 +1027,14 @@ const chunkOf = (paperId: string, objectId: string): RetrieveResult => ({
   fulltextSource: null,
 });
 const spread = limitChunksPerPaper(
-  [chunkOf("A", "a1"), chunkOf("A", "a2"), chunkOf("B", "b1"), chunkOf("A", "a3"), chunkOf("C", "c1"), chunkOf("D", "d1")],
+  [
+    chunkOf("A", "a1"),
+    chunkOf("A", "a2"),
+    chunkOf("B", "b1"),
+    chunkOf("A", "a3"),
+    chunkOf("C", "c1"),
+    chunkOf("D", "d1"),
+  ],
   1,
   3,
 );
@@ -944,7 +1064,16 @@ check(
     coCitation.referenceSourceCount(referenced("Never seen", "10.1/Z")) === 0,
 );
 const uncited = formatUncitedEvidence([
-  { title: "One", evidenceCoverage: { shown: [{ paperId: "p1", title: "A" }, { paperId: "p2", title: "B" }], citedPaperIds: ["p1"] } },
+  {
+    title: "One",
+    evidenceCoverage: {
+      shown: [
+        { paperId: "p1", title: "A" },
+        { paperId: "p2", title: "B" },
+      ],
+      citedPaperIds: ["p1"],
+    },
+  },
   { title: "Two", evidenceCoverage: { shown: [{ paperId: "p3", title: "C" }], citedPaperIds: ["p3"] } },
   { title: "Restored" },
 ]);
@@ -989,11 +1118,18 @@ check(
 );
 check(
   "figure rules: whitelist, caption with citation, no tag-like ids in code, one per section",
-  figureRuleIssue(extractFigures(figureSection.replace("timeline", "sequenceDiagram")))?.includes("not allowed") === true &&
-    figureRuleIssue(extractFigures(figureSection.replace("图 1. 三代硼载体进入人体的时间 [E3][E7]。", "正文。")))?.includes("no caption") === true &&
+  figureRuleIssue(extractFigures(figureSection.replace("timeline", "sequenceDiagram")))?.includes("not allowed") ===
+    true &&
+    figureRuleIssue(
+      extractFigures(figureSection.replace("图 1. 三代硼载体进入人体的时间 [E3][E7]。", "正文。")),
+    )?.includes("no caption") === true &&
     figureRuleIssue(extractFigures(figureSection.replace(" [E3][E7]", "")))?.includes("no [E#] citation") === true &&
-    figureRuleIssue(extractFigures(figureSection.replace("1950s : 硼酸", "1950s : 硼酸 E1")))?.includes("shaped like one") === true &&
-    figureRuleIssue(extractFigures(`${figureSection}\n\n${figureSection.replace("## 2. 代际", "")}`))?.includes("at most 1") === true,
+    figureRuleIssue(extractFigures(figureSection.replace("1950s : 硼酸", "1950s : 硼酸 E1")))?.includes(
+      "shaped like one",
+    ) === true &&
+    figureRuleIssue(extractFigures(`${figureSection}\n\n${figureSection.replace("## 2. 代际", "")}`))?.includes(
+      "at most 1",
+    ) === true,
 );
 const mindmapSection = [
   "```mermaid",
@@ -1011,7 +1147,14 @@ const mindmapSection = [
 check(
   "mindmap is rejected in favour of landscape tables, while graph alias is accepted",
   figureRuleIssue(extractFigures(mindmapSection))?.includes("not allowed") === true &&
-    figureRuleIssue(extractFigures(figureSection.replace("timeline\n  title 硼载体代际\n  1950s : 硼酸\n  2020 : borofalan 获批", "graph LR\n  A[硼酸] --> B[BPA]"))) == null,
+    figureRuleIssue(
+      extractFigures(
+        figureSection.replace(
+          "timeline\n  title 硼载体代际\n  1950s : 硼酸\n  2020 : borofalan 获批",
+          "graph LR\n  A[硼酸] --> B[BPA]",
+        ),
+      ),
+    ) == null,
 );
 const plannedOutline = writerOutlineSchema.safeParse({
   sections: validSections.map((section, index) =>
@@ -1143,9 +1286,15 @@ const quadrantSection = [
 check(
   "quadrant points keep off the frame and carry short labels",
   figureRuleIssue(extractFigures(quadrantSection)) == null &&
-    figureRuleIssue(extractFigures(quadrantSection.replace("[0.10, 0.30]", "[0.05, 0.30]")))?.includes("closer than") === true &&
-    figureRuleIssue(extractFigures(quadrantSection.replace("[0.30, 0.88]", "[0.30, 0.95]")))?.includes("closer than") === true &&
-    figureRuleIssue(extractFigures(quadrantSection.replace("硼酸:", "硼酸与简单硼酸盐以及其他:")))?.includes("longer than 10") === true,
+    figureRuleIssue(extractFigures(quadrantSection.replace("[0.10, 0.30]", "[0.05, 0.30]")))?.includes(
+      "closer than",
+    ) === true &&
+    figureRuleIssue(extractFigures(quadrantSection.replace("[0.30, 0.88]", "[0.30, 0.95]")))?.includes(
+      "closer than",
+    ) === true &&
+    figureRuleIssue(extractFigures(quadrantSection.replace("硼酸:", "硼酸与简单硼酸盐以及其他:")))?.includes(
+      "longer than 10",
+    ) === true,
 );
 check(
   "the outline plans at most three figures, each with a type and what it shows",
@@ -1226,7 +1375,13 @@ check(
     !outlineWithThreeBoxes.success &&
     extractBoxes(sampleBoxSection).length === 1 &&
     boxRuleIssue(extractBoxes(sampleBoxSection)) == null &&
-    boxRuleIssue(extractBoxes(sampleBoxSection.replace(" [E3]", "").replace(" [E5]", "")))?.includes("no [E#]") === true &&
+    boxRuleIssue(extractBoxes(`> **专栏 1. 常用口径辨析**\n>\n> ${"完整解释句子说明背景与定义".repeat(28)} [E1]。`)) ==
+      null &&
+    boxRuleIssue(
+      extractBoxes(`> **专栏 1. 常用口径辨析**\n>\n> ${"完整解释句子说明背景与定义".repeat(42)} [E1]。`),
+    )?.includes("ceiling 500") === true &&
+    boxRuleIssue(extractBoxes(sampleBoxSection.replace(" [E3]", "").replace(" [E5]", "")))?.includes("no [E#]") ===
+      true &&
     boxRuleIssue(extractBoxes(`${sampleBoxSection}\n> ### 子标题`))?.includes("# heading") === true &&
     inlineBoxNumberIssue(sampleBoxSection) == null &&
     inlineBoxNumberIssue("如专栏 1 所示，口径不同。") != null &&
@@ -1241,8 +1396,10 @@ check(
       ],
       "## 7. 讨论\n\n修订后的综合分析。",
     ).length === 0 &&
-    boxesDroppedByRevision([{ title: "3. 剂量学边界", text: sampleBoxSection }], "## 3. 剂量学边界\n\n误删专栏。")
-      .join() === "剂量学边界" &&
+    boxesDroppedByRevision(
+      [{ title: "3. 剂量学边界", text: sampleBoxSection }],
+      "## 3. 剂量学边界\n\n误删专栏。",
+    ).join() === "剂量学边界" &&
     boxesDroppedByRevision(
       [{ title: "3. 剂量学边界", text: sampleBoxSection }],
       "## 3. 剂量学边界\n\n按审稿意见合并回正文。",
@@ -1314,14 +1471,29 @@ check(
 );
 const availabilityIssue = collectReviewIssues([
   {
-    id: "D4", description: "D4", status: "done" as const, stepsSpent: 1,
-    output: { score: 1, issues: [{ obligation: "required", impact: "major", section: "数据与证据可用性", problem: "Says CTIS was searched; the ledger shows no query", suggestedAction: "Write: CTIS not queried" }] },
+    id: "D4",
+    description: "D4",
+    status: "done" as const,
+    stepsSpent: 1,
+    output: {
+      score: 1,
+      issues: [
+        {
+          obligation: "required",
+          impact: "major",
+          section: "数据与证据可用性",
+          problem: "Says CTIS was searched; the ledger shows no query",
+          suggestedAction: "Write: CTIS not queried",
+        },
+      ],
+    },
   },
 ]).issues;
 check(
   "abstract and availability problems go to their regeneration without the reviewer's wording",
   formatRegeneratedSectionIssues(collected.issues, "abstract") === "- Abstract says EMA was not queried" &&
-    formatRegeneratedSectionIssues(availabilityIssue, "availability") === "- Says CTIS was searched; the ledger shows no query" &&
+    formatRegeneratedSectionIssues(availabilityIssue, "availability") ===
+      "- Says CTIS was searched; the ledger shows no query" &&
     revisionIssues(availabilityIssue).length === 0,
 );
 
@@ -1477,7 +1649,10 @@ const checkpoint = drCheckpointSchema.parse(
 const baseCheckpoint = {
   libraryId: "lib-test",
   round: 0,
-  tasks: [{ subQuestion: "Q1", searchQueries: ["q"] }, { subQuestion: "Q2", searchQueries: ["q2"] }],
+  tasks: [
+    { subQuestion: "Q1", searchQueries: ["q"] },
+    { subQuestion: "Q2", searchQueries: ["q2"] },
+  ],
   evaluationDimensions: [{ subQuestion: "Q1", searchQueries: ["q"] }],
   statuses: [],
   unresolvedClaims: [],
@@ -1547,9 +1722,14 @@ check(
 
 const rejectedLog = new SourceActivityLog();
 try {
-  await rejectedLog.run("pmda", "search", async () => {
-    throw new BadRequestError("PMDA requires an official product page URL");
-  }, () => false);
+  await rejectedLog.run(
+    "pmda",
+    "search",
+    async () => {
+      throw new BadRequestError("PMDA requires an official product page URL");
+    },
+    () => false,
+  );
 } catch {
   // expected
 }
@@ -1572,7 +1752,9 @@ const paperLedger = formatSourceActivity(
 check(
   "literature providers are recorded per live search, with failures and their last error",
   paperLedger.includes("PubMed [literature search]: 2 searches (1 empty, 0 failed)") &&
-    paperLedger.includes("Semantic Scholar [literature search]: 1 search (0 empty, 1 failed), last error: HTTP 403 Forbidden") &&
+    paperLedger.includes(
+      "Semantic Scholar [literature search]: 1 search (0 empty, 1 failed), last error: HTTP 403 Forbidden",
+    ) &&
     !paperLedger.includes("; ") &&
     paperLog.list().length === 0,
 );

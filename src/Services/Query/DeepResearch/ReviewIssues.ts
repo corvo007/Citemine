@@ -214,7 +214,10 @@ export function formatAntithesisCounts(sections: Array<{ title: string; text: st
     const prose = section.text
       .replace(/```[\s\S]*?```/gu, "")
       .split("\n")
-      .filter((line) => !line.trimStart().startsWith("|"))
+      .filter((line) => {
+        const trimmed = line.trimStart();
+        return !trimmed.startsWith("|") && !trimmed.startsWith(">");
+      })
       .join("\n");
     const headings = prose
       .split("\n")

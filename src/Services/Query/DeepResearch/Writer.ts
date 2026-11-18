@@ -910,6 +910,42 @@ function mandatoryDisclosureSections(
   return canonicalizeMandatoryDisclosureSections(["abstract", "discussion", ...(claim.mandatorySections ?? [])]);
 }
 
+export function hasMainConclusionSourceGap(
+  claims: ReadonlyArray<Pick<UnverifiedClaim, "materiality">> | undefined,
+): boolean {
+  return (claims ?? []).some((claim) => claim.materiality === "main_conclusion");
+}
+
+export function buildRoleTaskInstructions(
+  inferredRole: OutlineSection["role"],
+  unresolvedSourceClaims?: ReadonlyArray<Pick<UnverifiedClaim, "materiality">>,
+): string[] {
+  switch (inferredRole) {
+    case "introduction":
+      return [
+        `Follow a progressive funnel so each paragraph is more specific than the last. Open at most one conceptual ring above the focal topic (or with a direct functional definition of the focal phenomenon in Sentence 1) so the first paragraph orients a reader from an adjacent discipline on what the phenomenon is, why the parent problem matters, and where established baselines hit a wall before introducing specific historical failures or technical disputes.`,
+        `Anchor the central tension, limiting constraint, or unmapped gap in a concrete, citable qualitative or order-of-magnitude fact (an empirical outcome direction, a physical regime boundary, a benchmark ceiling, or the boundary of what a method reaches) without dumping study-level decimals, plus-minus bounds, or confidence intervals in the Introduction, and note why prior work leaves it open before the final paragraph narrows to this review's scope and organizing logic.`,
+      ];
+    case "application":
+      return [
+        `The internal application role covers deployed practice, current protocol selection, engineering implementation constraints, or concrete experimental/methodological design grounded in existing evidence, not mandatory clinical translation. Leave open research bottlenecks and future directions for the terminal Discussion.`,
+      ];
+    case "discussion": {
+      const hasMainConclusionGap = hasMainConclusionSourceGap(unresolvedSourceClaims);
+      return [
+        `This is the single terminal Discussion and outlook section. Perform two connected jobs: first, zoom out to synthesize the 2 to 3 cross-cutting trade-offs, governing constraints, or evidence adjudications that unite the body sections (without a section-by-section replay of study numbers), and second, derive specific future research, engineering, or methodological directions from the concrete bottlenecks and measurement blind spots established in the body.`,
+        `For each future direction, cite with [E#] the specific empirical bottleneck, discrepancy, noise floor, or nascent enabling tool from the body that motivates it, then state conditionally what discriminating experiment, head-to-head comparator, characterization method, architectural change, or evaluation standard would resolve it and what practical trade-off it faces (do not attach fake [E#] tags to untested future outcomes). Close the final paragraph by answering the user's question directly, and do not add a separate Conclusion heading.`,
+        hasMainConclusionGap
+          ? `In 1 to 2 sentences within your synthesis, weigh how the main-conclusion unresolved evidence gaps change confidence in the headline conclusions without listing unavailable sources or repeating section-only local caveats.`
+          : `Keep evidence calibration concise and organic to your synthesis, and do not dump section-only local source caveats into the terminal Discussion.`,
+        `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section, and do not introduce leftover narrow single-study calculations that belong in a body section.`,
+      ];
+    }
+    default:
+      return [];
+  }
+}
+
 /** Code-recorded source activity, so process claims never rest on a model's memory of earlier steps. */
 function formatRunSourceActivity(
   question: string,
@@ -1307,11 +1343,11 @@ async function writeSectionWithAgentLoop(
     `Do not shorten, paraphrase, renumber, or omit that heading.`,
     `Section role: ${inferredRole}`,
     `Argument direction: ${currentSection.direction}`,
-    `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
+    `Length budget: ${sectionLengthBudget} of main-body prose (excluding Markdown tables, callout boxes, and Mermaid code blocks). Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
     `Citation breadth: each search page lists distinct papers. When more than one of them supports a claim you make, cite all of them at that claim. The reviewer receives the list of papers you were shown but did not cite.`,
     currentSection.table != null
-      ? `Table: this section carries a planned Markdown table (${currentSection.table}). Place a standalone bold caption line (**表 1. ...** or **Table 1. ...**) immediately above the table, put multi-item parameters and secondary numbers inside the table, and never write literal table numbers (表 1 / Table 1) in prose sentences.`
-      : `Table: none is pre-assigned, though you may include a Markdown table (with a standalone bold caption line above it and no literal table number in prose) if 3+ sources compare directly on shared dimensions.`,
+      ? `Table: this section carries a planned Markdown table (${currentSection.table}). Place a standalone bold caption line (**表 1. ...** or **Table 1. ...**) immediately above the table, put exact decimals, intervals, and secondary parameters inside the table (at most 7 text columns), never replay individual table cell numbers in surrounding prose sentences, and never write literal table numbers (表 1 / Table 1) in prose sentences.`
+      : `Table: none is pre-assigned, though you may include a Markdown table (with a standalone bold caption line above it, no literal table number in prose, and no table-cell decimal replay in surrounding sentences) if 3+ sources compare directly on shared dimensions.`,
     plannedFigure != null
       ? `Figure: this section carries Figure ${plannedFigureNumber(outline.sections, currentSection)} of the report, a ${plannedFigure.type} that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid ${plannedFigure.type} block at the point where the argument reaches that structure, followed by its caption paragraph (图 ${plannedFigureNumber(outline.sections, currentSection)}. / Figure ${plannedFigureNumber(outline.sections, currentSection)}.) that cites the sources of every fact in the diagram. The prose states the claim and does not re-describe what the figure shows.`
       : figureBudgetLeft > 0
@@ -1319,29 +1355,12 @@ async function writeSectionWithAgentLoop(
         : `Figure: none is planned for this section and the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
     ...(plannedBox != null
       ? [
-          `Callout box: this section carries Box ${plannedBoxNumber(outline.sections, currentSection)} of the report (${plannedBox}). Place one Markdown blockquote starting with "> **专栏 ${plannedBoxNumber(outline.sections, currentSection)}. 简明标题**" or "> **Box ${plannedBoxNumber(outline.sections, currentSection)}. Concise Title**", followed by ">" and up to 260 Chinese characters (160 English words) of concise prose or 3 to 5 bullet items with [E#] citations. Never write literal box numbers (专栏 1 / Box 1) in prose sentences, and do not repeat the box's details in the surrounding paragraphs.`,
+          `Callout box: this section carries Box ${plannedBoxNumber(outline.sections, currentSection)} of the report (${plannedBox}). Place one Markdown blockquote starting with a plain descriptive title ("> **专栏 ${plannedBoxNumber(outline.sections, currentSection)}. 简明描述性标题**" or "> **Box ${plannedBoxNumber(outline.sections, currentSection)}. Plain Descriptive Title**", never a cryptic riddle), followed by ">" and 200 to 380 Chinese characters (130 to 240 English words) of self-contained explanation with [E#] citations. Open the box with 1 to 2 framing sentences explaining why the concept or convention matters, write every bullet or sentence as a complete grammatical clause rather than telegraphic number fragments, keep the main prose 100% self-sufficient if a reader skips the box, and never write literal box numbers (专栏 1 / Box 1) in prose sentences.`,
         ]
       : boxesUsed >= MAX_BOXES_PER_REPORT || inferredRole === "introduction"
         ? [`Callout box: do not include a callout box in this section.`]
         : []),
-    ...(inferredRole === "introduction"
-      ? [
-          `Follow a progressive funnel so each paragraph is more specific than the last. Open with an accessible entry point (the problem's stakes, the established baseline, or the turning point that created the question) rather than front-loading dense thresholds, multi-layer outlines, or detailed body conclusions.`,
-          `Anchor the central tension, limiting constraint, or unmapped gap in a concrete, citable fact (an empirical outcome, quantitative limit, benchmark ceiling, or method boundary) and note why prior work or earlier designs leave it open before the final paragraph narrows to this review's scope and organizing logic.`,
-        ]
-      : []),
-    ...(inferredRole === "application"
-      ? [
-          `The internal application role means question-appropriate implications/frontiers, not mandatory clinical translation. Possible forms include, but are not limited to, experimental design, discriminating tests, methodological choice, theory, engineering, policy, clinical decisions, or another implication you infer from this question and evidence.`,
-        ]
-      : []),
-    ...(inferredRole === "discussion"
-      ? [
-          `This is the single terminal Discussion/synthesis section. Weigh how the unresolved evidence gaps change confidence in the main conclusions, in one concise paragraph, without listing the unavailable sources, and keep each affected headline claim at its calibrated confidence.`,
-          `Make new cross-cutting interpretations, integrate evidence limitations and confidence, explain practice or decision implications, and frame specific future questions. The final paragraph must answer the user's question directly. Do not add a forward transition or a separate Conclusion.`,
-          `Use qualitative callbacks to earlier evidence. Do not replay a complete n/N + estimate + uncertainty endpoint tuple already owned by a body section. Retain only the minimum numeric field required for a genuinely new inference.`,
-        ]
-      : []),
+    ...buildRoleTaskInstructions(inferredRole, handoff.unresolvedSourceClaims),
     ``,
     ...(paperInventory.length > 0
       ? [

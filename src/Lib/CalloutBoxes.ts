@@ -3,8 +3,8 @@ import { stripSectionNumber } from "@/Lib/SectionTitle";
 
 export const MAX_BOXES_PER_REPORT = 2;
 export const MAX_BOXES_PER_SECTION = 1;
-const MAX_BOX_CJK_CHARS = 380;
-const MAX_BOX_WORDS = 240;
+const MAX_BOX_CJK_CHARS = 500;
+const MAX_BOX_WORDS = 320;
 
 export interface CalloutBox {
   raw: string;
@@ -106,10 +106,10 @@ export function boxRuleIssue(boxes: CalloutBox[], maxBoxes = MAX_BOXES_PER_SECTI
       .split(/\s+/u)
       .filter((w) => w.length > 0).length;
     if (cjkCount > MAX_BOX_CJK_CHARS) {
-      return `the callout box "${box.title}" is ${cjkCount} Chinese characters long (ceiling ${MAX_BOX_CJK_CHARS}). Keep a box within 260 Chinese characters and leave detailed analysis in section prose`;
+      return `the callout box "${box.title}" is ${cjkCount} Chinese characters long (ceiling ${MAX_BOX_CJK_CHARS}). Keep a box within 200 to 380 Chinese characters and leave detailed analysis in section prose`;
     }
     if (cjkCount === 0 && wordCount > MAX_BOX_WORDS) {
-      return `the callout box "${box.title}" is ${wordCount} words long (ceiling ${MAX_BOX_WORDS}). Keep a box within 160 words and leave detailed analysis in section prose`;
+      return `the callout box "${box.title}" is ${wordCount} words long (ceiling ${MAX_BOX_WORDS}). Keep a box within 130 to 240 words and leave detailed analysis in section prose`;
     }
   }
   return null;
