@@ -95,7 +95,7 @@ export function ReportView({
   mentionedPapers?: readonly string[];
 }) {
   const { t } = useTranslation();
-  // Page find searches the report as rendered: nothing in it is virtualized or folded.
+  // Page find searches the report DOM directly (closed callout <details> stay mounted and auto-open on match).
   useFindSurface({ id: "dr-report", order: 0, root: scrollRef });
   const report = useMemo(() => withoutReferenceQuartiles(rawReport), [rawReport]);
   const reportTitle = title ?? titleFromQuestion(question);

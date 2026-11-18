@@ -73,6 +73,19 @@ import {
   validateFigures,
 } from "./Figures";
 import {
+  boxRuleIssue,
+  boxesDroppedByRevision,
+  countBoxes,
+  extractBoxes,
+  formatBoxSources,
+  inlineBoxNumberIssue,
+  MAX_BOXES_PER_REPORT,
+  MAX_BOXES_PER_SECTION,
+  plannedBoxNumber,
+  renumberBoxTitles,
+  sectionsWithBoxIssues,
+} from "@/Lib/CalloutBoxes";
+import {
   collectReviewIssues,
   deferredIssues,
   DISPOSITIONS_ITEM_ID,
@@ -131,7 +144,8 @@ function formatSectionRoleMap(sections: WrittenSection[], outlineSections?: Outl
       const terminal = role === "discussion" ? " (terminal synthesis)" : "";
       const plannedTable =
         outlineSections?.[index]?.table != null ? ` | planned table: ${outlineSections[index]!.table}` : "";
-      return `${index + 1}. ${section.title}: role=${role}${terminal}${plannedTable}`;
+      const plannedBox = outlineSections?.[index]?.box != null ? ` | planned box: ${outlineSections[index]!.box}` : "";
+      return `${index + 1}. ${section.title}: role=${role}${terminal}${plannedTable}${plannedBox}`;
     })
     .join("\n");
 }
@@ -1184,7 +1198,7 @@ async function writeSectionWithAgentLoop(
   const outlineSummary = outline.sections
     .map(
       (s, i) =>
-        `${i + 1}. ${s.title}: ${s.direction}${s.table != null ? ` [Table: ${s.table}]` : ""}${s.figure != null ? ` [Figure: ${s.figure.type}]` : ""}`,
+        `${i + 1}. ${s.title}: ${s.direction}${s.table != null ? ` [Table: ${s.table}]` : ""}${s.box != null ? ` [Box: ${s.box}]` : ""}${s.figure != null ? ` [Figure: ${s.figure.type}]` : ""}`,
     )
     .join("\n");
 
@@ -1249,6 +1263,8 @@ async function writeSectionWithAgentLoop(
   const figuresUsed = countFigures(previousSections.map((s) => s.text));
   const figureBudgetLeft = Math.max(0, MAX_FIGURES_PER_REPORT - figuresUsed);
   const plannedFigure = currentSection.figure;
+  const boxesUsed = countBoxes(previousSections.map((s) => s.text));
+  const plannedBox = currentSection.box;
 
   // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
   // previousSectionText grows by one section each iteration — placing it before per-section
@@ -1301,6 +1317,13 @@ async function writeSectionWithAgentLoop(
       : figureBudgetLeft > 0
         ? `Figure: none is planned for this section. Draw one only if its argument turns out to rest on a structure (a time order, a taxonomy, two independent variables, a multi-step flow) that the outline missed (${figuresUsed} of ${MAX_FIGURES_PER_REPORT} are used so far).`
         : `Figure: none is planned for this section and the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
+    ...(plannedBox != null
+      ? [
+          `Callout box: this section carries Box ${plannedBoxNumber(outline.sections, currentSection)} of the report (${plannedBox}). Place one Markdown blockquote starting with "> **专栏 ${plannedBoxNumber(outline.sections, currentSection)}. 简明标题**" or "> **Box ${plannedBoxNumber(outline.sections, currentSection)}. Concise Title**", followed by ">" and up to 260 Chinese characters (160 English words) of concise prose or 3 to 5 bullet items with [E#] citations. Never write literal box numbers (专栏 1 / Box 1) in prose sentences, and do not repeat the box's details in the surrounding paragraphs.`,
+        ]
+      : boxesUsed >= MAX_BOXES_PER_REPORT || inferredRole === "introduction"
+        ? [`Callout box: do not include a callout box in this section.`]
+        : []),
     ...(inferredRole === "introduction"
       ? [
           `Follow a progressive funnel so each paragraph is more specific than the last. Open with an accessible entry point (the problem's stakes, the established baseline, or the turning point that created the question) rather than front-loading dense thresholds, multi-layer outlines, or detailed body conclusions.`,
@@ -1367,6 +1390,20 @@ async function writeSectionWithAgentLoop(
       }
       const tableIssue = inlineTableNumberIssue(prose.text);
       if (tableIssue != null) return tableIssue;
+      const drawnBoxes = extractBoxes(prose.text);
+      if (plannedBox != null && drawnBoxes.length === 0) {
+        return `the outline assigns this section a callout box (${plannedBox}). Add one blockquote starting with "> **专栏 N. 标题**" or "> **Box N. Title**" and move that primer or criteria scaffold into it`;
+      }
+      if (plannedBox == null && inferredRole === "introduction" && drawnBoxes.length > 0) {
+        return `the Introduction must not carry a callout box. Fold essential context directly into the opening funnel`;
+      }
+      if (plannedBox == null && boxesUsed + drawnBoxes.length > MAX_BOXES_PER_REPORT) {
+        return `the report's budget of ${MAX_BOXES_PER_REPORT} callout boxes is spent, so this section must not add one`;
+      }
+      const boxInlineIssue = inlineBoxNumberIssue(prose.text);
+      if (boxInlineIssue != null) return boxInlineIssue;
+      const boxIssue = boxRuleIssue(drawnBoxes);
+      if (boxIssue != null) return boxIssue;
       const drawn = extractFigures(prose.text);
       if (plannedFigure != null && drawn.length === 0) {
         return `the outline assigns this section a ${plannedFigure.type} figure that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid block with a cited caption paragraph`;
@@ -1950,6 +1987,7 @@ async function runReviewer(
   const antithesisCounts = formatAntithesisCounts([{ title: "Abstract", text: abstract }, ...sections]);
   const uncitedEvidence = formatUncitedEvidence(sections);
   const figureSources = formatFigureSources(sections);
+  const boxSources = formatBoxSources(sections);
 
   const userMessage = [
     `# Research Question`,
@@ -2005,6 +2043,14 @@ async function runReviewer(
           `# Figures in the Report, by Code`,
           figureSources,
           `Syntax, type, size and caption citations were already checked by code. For D1, judge each figure's reason to exist: it earns its place only when it carries a structure the prose would otherwise need a paragraph for (a time order, a taxonomy, two independent variables, a flow). A figure that redraws the paragraph beside it or duplicates a table is a required minor issue naming the figure. Nodes that contradict the section's text or its evidence are MAJOR.`,
+          ``,
+        ]
+      : []),
+    ...(boxSources.length > 0
+      ? [
+          `# Callout Boxes in the Report, by Code`,
+          boxSources,
+          `Length, citation presence, and literal box-number avoidance were already checked by code. For D1 and D4, verify that each box genuinely offloads a local conceptual primer, measurement/estimand boundary, or compact criteria scaffold rather than repeating surrounding prose or a table, and check that every factual claim inside it matches its cited evidence.`,
           ``,
         ]
       : []),
@@ -2386,6 +2432,14 @@ async function runTargetedRevision(
       }
       const tableIssue = inlineTableNumberIssue(revision.text);
       if (tableIssue != null) return tableIssue;
+      const droppedBoxes = boxesDroppedByRevision(sections, revision.text, sectionsWithBoxIssues(requiredIssues));
+      if (droppedBoxes.length > 0) {
+        return `the revised section "${droppedBoxes[0]}" lost the callout box the original carried and no review issue asked for that. Keep the callout box, and edit the prose around it`;
+      }
+      const boxInlineIssue = inlineBoxNumberIssue(revision.text);
+      if (boxInlineIssue != null) return boxInlineIssue;
+      const boxIssue = boxRuleIssue(extractBoxes(revision.text), revision.completedSections * MAX_BOXES_PER_SECTION);
+      if (boxIssue != null) return boxIssue;
       const dropped = figuresDroppedByRevision(sections, revision.text, sectionsWithFigureIssues(requiredIssues));
       if (dropped.length > 0) {
         return `the revised section "${dropped[0]}" lost the figure the original carried and no review issue asked for that. Keep the figure and its caption, and edit the prose around it`;
@@ -2814,7 +2868,10 @@ export function assembleReport(
     return domainReference(evidence, ref.num);
   });
 
-  return { text: renumberTableCaptions(renumberFigureCaptions(parts.join("\n\n"))), references: assembledRefs };
+  return {
+    text: renumberBoxTitles(renumberTableCaptions(renumberFigureCaptions(parts.join("\n\n")))),
+    references: assembledRefs,
+  };
 }
 
 // ── Evidence Audit ──────────────────────────────────────────

@@ -5,7 +5,7 @@ import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 import type { Element, Root, RootContent } from "hast";
 import type { Nodes } from "mdast";
-import { captionParagraphs } from "@/Lib/Captions";
+import { captionParagraphs, hastText as elementText } from "@/Lib/Captions";
 import { formatReference, type ExportDocument } from "./Document";
 
 export interface ExportLabels {
@@ -76,6 +76,8 @@ export function toMarkdown(doc: ExportDocument, labels: ExportLabels): string {
 }
 
 const CELL_STYLE = "border:1px solid #999;padding:4px 8px;vertical-align:top";
+const BOX_STYLE = "border:1px solid #cbc7bc;border-left:3px solid #0d7a73;background-color:#f6f5f1;padding:8pt 12pt;margin:8pt 0";
+const BOX_HEADER_LABEL = /^\s*(?:专栏|Box)\s*\d*\s*[.．:：]/u;
 
 /** Word and WPS draw a pasted table without borders unless the HTML asks for them. */
 function borderTables(node: Root | RootContent): void {
@@ -90,6 +92,16 @@ function styleTableElement(element: Element): void {
     element.properties.style = "border-collapse:collapse";
   } else if (element.tagName === "th" || element.tagName === "td") {
     element.properties.style = CELL_STYLE;
+  } else if (element.tagName === "blockquote") {
+    const firstP = element.children.find((child): child is Element => child.type === "element");
+    const firstInline = firstP?.children.find((child): child is Element => child.type === "element");
+    if (
+      firstP?.tagName === "p" &&
+      firstInline?.tagName === "strong" &&
+      BOX_HEADER_LABEL.test(elementText(firstP.children))
+    ) {
+      element.properties.style = BOX_STYLE;
+    }
   }
 }
 

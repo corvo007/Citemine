@@ -19,6 +19,7 @@ import { MermaidFigure } from "./MermaidFigure";
 import { ImagePreview } from "./ImagePreview";
 import { ReferenceEntry } from "./ReferenceEntry";
 import { CitationChip, type CitationPreviewData } from "./CitationChip";
+import { renderCalloutBox } from "./CalloutBox";
 
 /** The source of a ```mermaid fence, when a <pre> wraps exactly that; otherwise null. */
 function mermaidSource(children: ReactNode): string | null {
@@ -402,6 +403,7 @@ export const Markdown = memo(function Markdown({
         const source = mermaidSource(children);
         return source == null ? <pre>{children}</pre> : <MermaidFigure code={source} />;
       },
+      blockquote: ({ node, children }) => renderCalloutBox(node, children) ?? <blockquote>{children}</blockquote>,
       ...(render == null
         ? {}
         : {

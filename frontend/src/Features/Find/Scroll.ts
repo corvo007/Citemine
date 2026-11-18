@@ -31,6 +31,9 @@ function centre(scroller: Element, axis: "x" | "y", start: number, end: number):
 export function scrollRangeIntoView(range: Range): void {
   const anchor = range.startContainer.parentElement;
   if (anchor == null) return;
+  for (let details = anchor.closest("details"); details != null; details = details.parentElement?.closest("details") ?? null) {
+    if (!details.open) details.open = true;
+  }
   // Without layout (a hidden element, or no layout engine) only the element can be brought in.
   const measurable = typeof range.getBoundingClientRect === "function";
   const first = measurable ? range.getBoundingClientRect() : null;

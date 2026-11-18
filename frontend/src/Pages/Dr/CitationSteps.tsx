@@ -105,6 +105,9 @@ function CitationSteps({ chip, scroller }: { chip: HTMLElement; scroller: HTMLEl
 
 /** Scrolls a chip into the readable part of the report, to its middle, unless it is already there. */
 function reveal(scroller: HTMLElement, chip: HTMLElement): void {
+  for (let details = chip.closest("details"); details != null; details = details.parentElement?.closest("details") ?? null) {
+    if (!details.open) details.open = true;
+  }
   const view = scroller.getBoundingClientRect();
   const box = chip.getBoundingClientRect();
   if (box.top >= view.top + TOP_CLEARANCE && box.bottom <= view.bottom - BOTTOM_CLEARANCE) return;

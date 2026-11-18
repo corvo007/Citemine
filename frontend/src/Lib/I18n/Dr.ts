@@ -107,6 +107,8 @@ export const drStrings = {
     allAvailableDates: "全部可用报告日期",
     earliestAvailable: "最早可用日期",
     latestAvailable: "最新可用日期",
+    expandBox: "展开",
+    collapseBox: "收起",
     faersInterpretationWarning:
       "FAERS 是自发报告（spontaneous-report）信号来源。这些是报告记录数，不是暴露人数或发生率（incidence），也不能证明因果关系（causality）、比较安全性或风险不存在。",
   },
@@ -217,6 +219,8 @@ export const drStrings = {
     allAvailableDates: "All available reporting dates",
     earliestAvailable: "Earliest available",
     latestAvailable: "Latest available",
+    expandBox: "Expand",
+    collapseBox: "Collapse",
     faersInterpretationWarning:
       "FAERS is a spontaneous-report signal source. These are report-record counts, not exposed patients or incidence, and they do not establish causality, comparative safety, or absence of risk.",
   },

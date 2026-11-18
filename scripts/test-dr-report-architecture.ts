@@ -24,6 +24,15 @@ import {
   tablesDroppedByRevision,
   sectionsWithTableIssues,
 } from "@/Services/Query/DeepResearch/Figures";
+import {
+  extractBoxes,
+  boxRuleIssue,
+  inlineBoxNumberIssue,
+  boxesDroppedByRevision,
+  sectionsWithBoxIssues,
+  plannedBoxNumber,
+  renumberBoxTitles,
+} from "@/Lib/CalloutBoxes";
 import { collapseRepeatedPaste } from "@/Lib/InputNormalize";
 import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/ApiError";
@@ -1177,6 +1186,64 @@ check(
       sectionsWithTableIssues([{ section: "2. 代际", problem: "表 1 与正文重复", suggestedAction: "删去该表" }]),
     ).length === 0 &&
     sectionsWithTableIssues([{ section: "3. 其他", problem: "数字不一致", suggestedAction: "核对" }]).size === 0,
+);
+const sampleBoxSection = [
+  "## 3. 剂量学边界",
+  "",
+  "正文只引用见本节专栏，不写字面编号 [E2]。",
+  "",
+  "> **专栏 4. 生物加权剂量（Gy-Eq）口径**",
+  ">",
+  "> BNCT 生物有效剂量依赖固定 CBE 假设 [E3]：",
+  "> - 仅在已知载体微观分布下可外推 [E5]",
+  "> - 跨载体不可直接按 Gy-Eq 等同比较",
+].join("\n");
+const outlineWithBox = writerOutlineSchema.safeParse({
+  sections: validSections.map((section, index) =>
+    index === 2 ? { ...section, box: "Gy-Eq dosimetry boundary primer" } : section,
+  ),
+});
+const outlineWithIntroBox = writerOutlineSchema.safeParse({
+  sections: validSections.map((section, index) => (index === 0 ? { ...section, box: "Intro box" } : section)),
+});
+const outlineWithThreeBoxes = writerOutlineSchema.safeParse({
+  sections: validSections.map((section, index) =>
+    index >= 1 && index <= 3 ? { ...section, box: `Box ${index}` } : section,
+  ),
+});
+check(
+  "callout boxes: outline bounds (0-2, never on Introduction), rules, inline number guard, revision guard, and assembly renumbering",
+  outlineWithBox.success === true &&
+    plannedBoxNumber(outlineWithBox.data.sections, outlineWithBox.data.sections[2]!) === 1 &&
+    !outlineWithIntroBox.success &&
+    !outlineWithThreeBoxes.success &&
+    extractBoxes(sampleBoxSection).length === 1 &&
+    boxRuleIssue(extractBoxes(sampleBoxSection)) == null &&
+    boxRuleIssue(extractBoxes(sampleBoxSection.replace(" [E3]", "").replace(" [E5]", "")))?.includes("no [E#]") === true &&
+    boxRuleIssue(extractBoxes(`${sampleBoxSection}\n> ### 子标题`))?.includes("# heading") === true &&
+    inlineBoxNumberIssue(sampleBoxSection) == null &&
+    inlineBoxNumberIssue("如专栏 1 所示，口径不同。") != null &&
+    inlineBoxNumberIssue("As summarized in Box 2, criteria differ.") != null &&
+    boxesDroppedByRevision(
+      [
+        { title: "3. 剂量学边界", text: sampleBoxSection },
+        { title: "7. 讨论", text: "## 7. 讨论\n\n综合分析。" },
+      ],
+      "## 7. 讨论\n\n修订后的综合分析。",
+    ).length === 0 &&
+    boxesDroppedByRevision([{ title: "3. 剂量学边界", text: sampleBoxSection }], "## 3. 剂量学边界\n\n误删专栏。")
+      .join() === "剂量学边界" &&
+    boxesDroppedByRevision(
+      [{ title: "3. 剂量学边界", text: sampleBoxSection }],
+      "## 3. 剂量学边界\n\n按审稿意见合并回正文。",
+      sectionsWithBoxIssues([{ section: "3. 剂量学边界", problem: "专栏与正文重复", suggestedAction: "删去专栏" }]),
+    ).length === 0 &&
+    renumberBoxTitles(`${sampleBoxSection}\n\n> **Box 9: Second Box**\n>\n> Criteria item [12].`).includes(
+      "> **专栏 1. 生物加权剂量（Gy-Eq）口径**",
+    ) &&
+    renumberBoxTitles(`${sampleBoxSection}\n\n> **Box 9: Second Box**\n>\n> Criteria item [12].`).includes(
+      "> **Box 2. Second Box**",
+    ),
 );
 check(
   "assembly numbers figure captions in order of appearance, leaving non-caption lines alone",

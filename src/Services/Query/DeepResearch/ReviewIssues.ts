@@ -296,7 +296,13 @@ export function formatRepeatedEndings(sections: Array<{ title: string; text: str
     const paragraphs = section.text
       .split(/\n\s*\n/u)
       .map((paragraph) => paragraph.trim())
-      .filter((paragraph) => paragraph.length > 0 && !paragraph.startsWith("#") && !paragraph.startsWith("|"));
+      .filter(
+        (paragraph) =>
+          paragraph.length > 0 &&
+          !paragraph.startsWith("#") &&
+          !paragraph.startsWith("|") &&
+          !paragraph.startsWith(">"),
+      );
     const sentences = (paragraphs.at(-1) ?? "")
       .split(/(?<=[。！？.!?])\s*/u)
       .map((sentence) => sentence.trim())

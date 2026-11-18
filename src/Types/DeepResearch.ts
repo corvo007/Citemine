@@ -6,6 +6,7 @@ import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrug
 import { databaseSourceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
 import type { DomainReference } from "@/Types/DomainReference";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
+import { MAX_BOXES_PER_REPORT } from "@/Lib/CalloutBoxes";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 
@@ -486,6 +487,8 @@ export const outlineSectionSchema = z.object({
   role: z.enum(["introduction", "foundation", "analysis", "application", "discussion"]),
   /** Optional one-sentence description of the landscape or comparison table this section builds. */
   table: z.string().trim().min(1).optional(),
+  /** Optional one-sentence description of the local conceptual primer, boundary note, or criteria box this section carries. */
+  box: z.string().trim().min(1).optional(),
   /** Planned at outline time, where the report's structure is decided; the section writer draws it. */
   figure: outlineFigureSchema.optional(),
 });
@@ -510,6 +513,21 @@ export const writerOutlineSchema = z
         code: "custom",
         path: ["sections"],
         message: `At most ${MAX_TABLES_PER_REPORT} sections may carry a planned table; ${plannedTables} were planned`,
+      });
+    }
+    const plannedBoxes = outline.sections.filter((section) => section.box != null).length;
+    if (plannedBoxes > MAX_BOXES_PER_REPORT) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections"],
+        message: `At most ${MAX_BOXES_PER_REPORT} sections may carry a planned callout box; ${plannedBoxes} were planned`,
+      });
+    }
+    if (outline.sections[0]?.box != null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections", 0, "box"],
+        message: "The Introduction must not carry a callout box",
       });
     }
     const last = outline.sections.length - 1;
@@ -553,6 +571,7 @@ const checkpointSectionSchema = z.object({
   direction: z.string(),
   role: z.enum(["introduction", "foundation", "analysis", "application", "discussion"]),
   table: z.string().trim().min(1).optional(),
+  box: z.string().trim().min(1).optional(),
   figure: checkpointFigureSchema.optional(),
 });
 
