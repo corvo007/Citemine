@@ -73,6 +73,18 @@
 - Issue 构成高度单一：① 求增补 CS 会议（`USENIX FAST` `#75`、`ECCV/SIGGRAPH` `#40`、`MICCAI` `#93`、语音/安全顶会 `#14`/`#15`）；② 列表筛选/排序/暗黑模式细节（`#21`、`#59`、`#71`、`#101`）；③ 单机服务偶发 502 宕机需作者手动重启（`#106`、`#108`）及高峰期 Kimi 排队拥堵（`#102`）。
 - `#104`（请求 MCP / Skill 支持）官方未做，仅社区用户用爬虫包了一层标题搜索。
 
+### 3.3 工程方法论反例（胖前端死锁、弱类型边界与 Agent 自写单测陷阱）
+
+深度走读 Agentero 源码还印证了 CiteMine 三条底层工程纪律的必要性：
+
+1. **胖前端改桌面再抽无头的「双头怪」死锁（对照 MioSub 教训 & `#1123`）**：
+   - 前端 `src/` 散布 **507 处 `isTauri()`**、直接调 `@tauri-apps/plugin-fs` 读写磁盘；明明 Rust 侧为 `liteparse` 已随包分发原生 `libpdfium`，却图省事直接接入网页端 `@embedpdf/ai` 在浏览器 `onnxruntime-web` WASM 里跑 `PP-DocLayoutV3`（慢到每次启动弹窗警告用户），并把文字层抽取与 21 条联图合并规则全锁死在前端 `src/lib/pdf/layout/`。结果无头服务器 CLI / MCP 完全无法生成 `layout.json`（`#1123`），iOS/Android 解析 PDF 甚至必须配对一台开机的桌面电脑（`paper-import.md` L179）；Rust 写缓存还因怕触发前端目录 watcher 误报而不敢用 `tmp+rename` 原子写（`citing.rs:236`）。反证 CiteMine「Day 1 独立无头守护进程 + 纯视图瘦前端」架构的价值。
+2. **用 Rust 却弃守系统边界：371 处裸 `serde_json::Value` + 零解析库手切 XML/YAML（违反第一原则 #13）**：
+   - `agentero-core/Cargo.toml` 未引任何 XML / HTML / YAML 甚至 `regex` 库（`roxmltree` 被锁在 `cfg(windows)` 仅读一次应用清单）；外部 JSON 统一反序列化为裸 `serde_json::Value` 手掏字段，XML/HTML/frontmatter 全靠 `str::split` / `find` 硬切，同仓衍生出 **4 套互不相通的手搓 YAML frontmatter 行扫描器**（`markdown/frontmatter.rs`），还曾因字节切片劈断中文 UTF-8 触发 Rust 线程 `panic`（`coolpapers.rs:559`）。
+3. **Agent 自写单测的「同义反复」与「焊死 Bug」（验证 CiteMine「后端不写单测，以边界 Schema + 真实 E2E 为准」）**：
+   - **真 Bug 被假单测掩盖**：`scholar_api/sources/pubmed.rs:123` 用 `xml.split("<Author>")` 提取作者，但 NCBI PubMed `efetch` DTD 真实返回恒为 `<Author ValidYN="Y">`，导致**线上真实 PubMed 论文作者 100% 丢失为空数组 `[]`**；而同文件 `L376` 的单测由写同一段代码的 Agent 自造了不含 `ValidYN="Y"` 的假 XML `<Author>` 绿灯通过，从未跑过一次真实 API。
+   - **把 Bug 焊成契约 + 双倍烧 Token**：`markdown/frontmatter.rs:57` 单测 `keeps_bom_in_frontmatter` 发现旧代码切片偏移算错导致 UTF-8 BOM 被重复拼接两次，Agent 不敢修反而写单测断言「BOM 必须翻倍」以“防止漂移”；其 `AGENTS.md` L28 甚至规定「先写单测跑通、提交前再把新增单测删掉」，白烧双倍 Token 却挡不住一次真实 `curl` 就能暴露的线上故障。
+
 ---
 
 ## 4. 代码与领域知识分开打分（调研纪律 #2）
