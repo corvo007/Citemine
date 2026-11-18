@@ -17,15 +17,16 @@ export interface CalloutBox {
 const SHORT_TAG = /\[E\d+\]/u;
 const CJK_CHAR = /[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff\uac00-\ud7af]/gu;
 
-/** Matches `> **专栏 1. 标题**`, `> **Box 1: Title**`, `> **专栏：标题**`, or `> **Box 1.** Title`. */
-const BOX_HEADER_LINE = /^\s*>\s*\*\*(专栏|Box)\s*(\d*)\s*(?:[.．:：]\s*(.+?)\*\*|\*\*\s*[.．:：]?\s*(.+?))\s*$/u;
+/** Matches `> **专栏 1. 标题**`, `> **专栏 N. 标题**`, `> **Box 1: Title**`, `> **专栏：标题**`, or `> **Box 1.** Title`. */
+const BOX_HEADER_LINE =
+  /^\s*>\s*\*\*(专栏|Box)\s*((?:\d+|[Nn#])?)\s*(?:[.．:：]\s*(.+?)\*\*|[.．:：]\s*\*\*\s*(.+?)|\*\*\s*[.．:：]\s*(.+?))\s*$/u;
 
 function parseBoxHeader(line: string): { prefix: "专栏" | "Box"; number: string; title: string } | null {
   const match = BOX_HEADER_LINE.exec(line);
   if (match == null) return null;
   const prefix = match[1] === "Box" ? "Box" : "专栏";
   const number = match[2] ?? "";
-  const title = (match[3] ?? match[4] ?? "").trim();
+  const title = (match[3] ?? match[4] ?? match[5] ?? "").trim();
   return title.length > 0 ? { prefix, number, title } : null;
 }
 
@@ -124,7 +125,7 @@ export function inlineBoxNumberIssue(text: string): string | null {
     const trimmed = line.trim();
     if (trimmed.startsWith("|") && trimmed.endsWith("|")) continue;
     if (parseBoxHeader(trimmed) != null) continue;
-    const match = /(?:专栏\s*\d+|\bBox\s+\d+\b)/u.exec(trimmed);
+    const match = /(?:专栏\s*(?:\d+|[Nn](?![A-Za-z]))|\bBox\s+(?:\d+|[Nn])\b)/u.exec(trimmed);
     if (match != null) {
       return `the text mentions "${match[0]}" by its literal number. Refer to a callout box without a literal number (for example '见本节专栏' or 'in the accompanying box'), because boxes are renumbered at assembly`;
     }
@@ -177,7 +178,46 @@ export function formatBoxSources(sections: ReadonlyArray<{ title: string; text: 
   return lines.join("\n");
 }
 
-/** Renumber callout box header lines across the assembled report as `> **专栏 1. 标题**` / `> **Box 1. Title**`. */
+const QUOTE_BLANK_LINE = /^\s*>\s*$/u;
+const QUOTE_LIST_ITEM = /^\s*>\s*(?:[-*+]|\d+[.)])\s+/u;
+const QUOTE_INDENTED_LINE = /^\s*>\s{2,}\S/u;
+
+function normalizeCalloutBlockLines(
+  blockLines: readonly string[],
+  header: { prefix: "专栏" | "Box"; title: string },
+  ordinal: number,
+): string[] {
+  const out = [`> **${header.prefix} ${ordinal}. ${header.title}**`];
+  if (blockLines.length > 1 && !QUOTE_BLANK_LINE.test(blockLines[1] ?? "")) {
+    out.push(">");
+  }
+  let inList = false;
+  for (let k = 1; k < blockLines.length; k++) {
+    const raw = blockLines[k] ?? "";
+    if (QUOTE_BLANK_LINE.test(raw)) {
+      inList = false;
+      out.push(">");
+    } else if (QUOTE_LIST_ITEM.test(raw)) {
+      inList = true;
+      out.push(raw);
+    } else if (QUOTE_INDENTED_LINE.test(raw)) {
+      out.push(raw);
+    } else {
+      // Prevent CommonMark lazy list continuation from merging a closing takeaway sentence into the last bullet.
+      if (inList) {
+        out.push(">");
+        inList = false;
+      }
+      out.push(raw);
+    }
+  }
+  return out;
+}
+
+/**
+ * Renumber callout box header lines across the assembled report as `> **专栏 1. 标题**` / `> **Box 1. Title**`,
+ * and ensure blank `>` separators after the header and after bullet lists so CommonMark keeps paragraphs separate.
+ */
 export function renumberBoxTitles(text: string): string {
   const parts = text.split(/(```[\s\S]*?```)/gu);
   let ordinal = 0;
@@ -186,14 +226,26 @@ export function renumberBoxTitles(text: string): string {
     const part = parts[p];
     if (part == null) continue;
     const lines = part.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-      const header = parseBoxHeader(lines[i] ?? "");
-      if (header != null) {
+    const out: string[] = [];
+    let i = 0;
+    while (i < lines.length) {
+      if (!/^\s*>/u.test(lines[i] ?? "")) {
+        out.push(lines[i] ?? "");
+        i++;
+        continue;
+      }
+      const start = i;
+      while (i < lines.length && /^\s*>/u.test(lines[i] ?? "")) i++;
+      const blockLines = lines.slice(start, i);
+      const header = parseBoxHeader(blockLines[0] ?? "");
+      if (header == null) {
+        out.push(...blockLines);
+      } else {
         ordinal += 1;
-        lines[i] = `> **${header.prefix} ${ordinal}. ${header.title}**`;
+        out.push(...normalizeCalloutBlockLines(blockLines, header, ordinal));
       }
     }
-    parts[p] = lines.join("\n");
+    parts[p] = out.join("\n");
   }
   return parts.join("");
 }

@@ -1080,21 +1080,28 @@ check(
 check(
   "inlineTableNumberIssue catches literal table mentions in prose while allowing captions and relative references",
   inlineTableNumberIssue("如表 1 所示，该平台具有优势") != null &&
+    inlineTableNumberIssue("如表 N 所示，该平台具有优势") != null &&
     inlineTableNumberIssue("As shown in Table 2, efficacy varies") != null &&
-    inlineTableNumberIssue("**表 1. 简要说明**\n如下表所示，各代际差异明显") == null,
+    inlineTableNumberIssue("As shown in Table N, efficacy varies") != null &&
+    inlineTableNumberIssue("Table notes explain the cohort") == null &&
+    inlineTableNumberIssue("**表 1. 简要说明**\n**表 N. 另一说明**\n如下表所示，各代际差异明显") == null,
 );
 
 const reportWithTables = [
   "**表. 第一张表**",
   sampleMarkdownTable,
   "",
-  "**表. 第二张表**",
+  "**表 N. 第二张表**",
+  sampleMarkdownTable,
+  "",
+  "**Table N: Third Table**",
   sampleMarkdownTable,
 ].join("\n");
 check(
-  "renumberTableCaptions renumbers tables in sequence across the report",
+  "renumberTableCaptions renumbers unnumbered and literal-N table captions in sequence across the report",
   renumberTableCaptions(reportWithTables).includes("**表 1. 第一张表**") &&
-    renumberTableCaptions(reportWithTables).includes("**表 2. 第二张表**"),
+    renumberTableCaptions(reportWithTables).includes("**表 2. 第二张表**") &&
+    renumberTableCaptions(reportWithTables).includes("**Table 3. Third Table**"),
 );
 
 const sectionWithQuotedCode = {
@@ -1223,7 +1230,10 @@ check(
     boxRuleIssue(extractBoxes(`${sampleBoxSection}\n> ### 子标题`))?.includes("# heading") === true &&
     inlineBoxNumberIssue(sampleBoxSection) == null &&
     inlineBoxNumberIssue("如专栏 1 所示，口径不同。") != null &&
+    inlineBoxNumberIssue("如专栏 N 所示，口径不同。") != null &&
     inlineBoxNumberIssue("As summarized in Box 2, criteria differ.") != null &&
+    inlineBoxNumberIssue("As summarized in Box N, criteria differ.") != null &&
+    inlineBoxNumberIssue("Box plots show median uptake.") == null &&
     boxesDroppedByRevision(
       [
         { title: "3. 剂量学边界", text: sampleBoxSection },
@@ -1238,19 +1248,50 @@ check(
       "## 3. 剂量学边界\n\n按审稿意见合并回正文。",
       sectionsWithBoxIssues([{ section: "3. 剂量学边界", problem: "专栏与正文重复", suggestedAction: "删去专栏" }]),
     ).length === 0 &&
-    renumberBoxTitles(`${sampleBoxSection}\n\n> **Box 9: Second Box**\n>\n> Criteria item [12].`).includes(
-      "> **专栏 1. 生物加权剂量（Gy-Eq）口径**",
-    ) &&
-    renumberBoxTitles(`${sampleBoxSection}\n\n> **Box 9: Second Box**\n>\n> Criteria item [12].`).includes(
-      "> **Box 2. Second Box**",
-    ),
+    renumberBoxTitles(
+      `${sampleBoxSection}\n\n> **Box N: Second Box**\n> - Item A [12]\n> - Item B [13]\n> Closing takeaway [12].`,
+    ).includes("> **专栏 1. 生物加权剂量（Gy-Eq）口径**") &&
+    renumberBoxTitles(
+      `${sampleBoxSection}\n\n> **Box N: Second Box**\n> - Item A [12]\n> - Item B [13]\n> Closing takeaway [12].`,
+    ).includes("> **Box 2. Second Box**\n>\n> - Item A [12]\n> - Item B [13]\n>\n> Closing takeaway [12]."),
 );
+const crowdedTimeline = [
+  "```mermaid",
+  "timeline",
+  "  title 化学与临床: 双轴对照",
+  "  1951 : 早期试验",
+  "  1968 : BSH 临床",
+  "  1987 : BPA 临床",
+  "  2010 : 金属催化",
+  "  2020 : 日本获批",
+  "  2024 : 瘤内缩合",
+  "  2026 : 单臂 II 期",
+  "```",
+  "",
+  "图 N. 节点过多 [E3]。",
+].join("\n");
+const stackedTimeline = [
+  "```mermaid",
+  "timeline",
+  "  title 化学与临床: 双轴对照",
+  "  1968 : BSH 临床",
+  "  1987 : BPA 临床",
+  "  2010s : 金属催化",
+  "  2020 : 日本获批",
+  "  2024 : 瘤内缩合 : 试验终止",
+  "  2026 : 光自由基偶联 : 单臂 II 期",
+  "```",
+  "",
+  "图 N. 六列并行事件 [E3]。",
+].join("\n");
 check(
-  "assembly numbers figure captions in order of appearance, leaving non-caption lines alone",
+  "assembly numbers figure captions (including literal N) in order of appearance and timeline caps horizontal columns at 6",
   renumberFigureCaptions(
-    `${figureSection.replace("图 1.", "图 3.")}\n\n${figureSection.replace("图 1.", "Figure 7:")}\n\n图 9 并非图注。`,
+    `${figureSection.replace("图 1.", "图 N.")}\n\n${figureSection.replace("图 1.", "Figure N:")}\n\n图 9 并非图注。`,
   ) === `${figureSection}\n\n${figureSection.replace("图 1.", "Figure 2:")}\n\n图 9 并非图注。` &&
-    renumberFigureCaptions("无图的正文。") === "无图的正文。",
+    renumberFigureCaptions("无图的正文。") === "无图的正文。" &&
+    figureRuleIssue(extractFigures(crowdedTimeline))?.includes("at most 6") === true &&
+    figureRuleIssue(extractFigures(stackedTimeline)) == null,
 );
 check(
   "writer, prose step and reviewer prompts carry the figure rules",

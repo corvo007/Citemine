@@ -69,11 +69,7 @@ it("supports single-newline English Box headers while keeping ordinary blockquot
 });
 
 it("auto-opens a collapsed callout box when page find scrolls to a match inside it", () => {
-  const markdown = [
-    "> **专栏 1. 剂量边界**",
-    ">",
-    "> 仅适用于均质载体假设 [3]。",
-  ].join("\n");
+  const markdown = ["> **专栏 1. 剂量边界**", ">", "> 仅适用于均质载体假设 [3]。"].join("\n");
 
   const { container } = render(<Markdown content={markdown} references={reportRefs()} />);
   const details = container.querySelector<HTMLDetailsElement>("details[data-callout-box]");
@@ -99,15 +95,28 @@ it("auto-opens a collapsed callout box when page find scrolls to a match inside 
 });
 
 it("adds shaded callout box inline styles in exported HTML while leaving normal quotes plain", () => {
-  const html = markdownToHtml(
-    [
-      "> **专栏 1. 简明标题**",
-      ">",
-      "> 框内说明。",
-      "",
-      "> 普通引用段落。",
-    ].join("\n"),
-  );
+  const html = markdownToHtml(["> **专栏 1. 简明标题**", ">", "> 框内说明。", "", "> 普通引用段落。"].join("\n"));
   expect(html).toContain('blockquote style="border:1px solid #cbc7bc;border-left:3px solid #0d7a73');
   expect(html).toContain("<blockquote>\n<p>普通引用段落。</p>\n</blockquote>");
+});
+
+it("handles unnumbered N placeholders and keeps closing sentences outside bullet lists when separated by >", () => {
+  const markdown = [
+    "> **专栏 N. 阈值不是一条线**",
+    ">",
+    "> - 第一条判据 [3]",
+    "> - 第二条判据 [5]",
+    ">",
+    "> 结论句作为独立段落呈现 [3]。",
+    "",
+    "> **Box** plots show medians across cohorts.",
+  ].join("\n");
+
+  const { container } = render(<Markdown content={markdown} references={reportRefs()} />);
+  const details = container.querySelector<HTMLDetailsElement>("details[data-callout-box]");
+  expect(details).not.toBeNull();
+  expect(screen.getByText("专栏")).toBeInTheDocument();
+  expect(details?.querySelectorAll("ul li")).toHaveLength(2);
+  expect(details?.querySelector("p")?.textContent).toContain("结论句作为独立段落呈现");
+  expect(container.querySelectorAll("blockquote")).toHaveLength(1);
 });

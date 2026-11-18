@@ -67,6 +67,16 @@ function themeVariables(): Record<string, string> {
   };
 }
 
+const WIDE_VIEWBOX_THRESHOLD = 1100;
+const MIN_READABLE_SCALE = 0.65;
+
+function readableMinWidth(svg: string): number | undefined {
+  const match = /\bviewBox="\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+[\d.]+\s*"/u.exec(svg);
+  const width = match?.[1] != null ? Number(match[1]) : NaN;
+  if (!Number.isFinite(width) || width <= WIDE_VIEWBOX_THRESHOLD) return undefined;
+  return Math.round(width * MIN_READABLE_SCALE);
+}
+
 /**
  * A Mermaid figure from a report. The source is model output, so Mermaid runs in strict mode (tags
  * escaped, clicks disabled) and the rendered SVG is used as Mermaid returns it. A diagram that fails
@@ -114,12 +124,14 @@ export function MermaidFigure({ code }: { code: string }) {
     );
   }
   if (svg == null) return <div className="not-prose my-4 h-32 animate-pulse rounded bg-surface-2" aria-busy="true" />;
+  const minWidth = readableMinWidth(svg);
   return (
     <ImagePreview source={() => svgPreview(svg)} pngSource={() => renderFigure(code).then((image) => image.src)}>
       <figure className="not-prose my-4 overflow-x-auto rounded border border-line bg-surface p-3">
         {/* Mermaid returns SVG it has already sanitized in strict mode; a generic sanitizer would strip the label foreignObjects. */}
         <div
-          className="mermaid-figure flex justify-center [&_svg]:h-auto [&_svg]:max-w-full"
+          className="mermaid-figure [&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto [&_svg]:max-w-full"
+          style={minWidth != null ? { minWidth: `${minWidth}px` } : undefined}
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       </figure>

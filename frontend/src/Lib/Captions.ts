@@ -14,8 +14,8 @@ export function hastText(nodes: readonly ElementContent[]): string {
     .join("");
 }
 
-const TABLE_LABEL = /^\s*(?:表|Table)\s*\d+/u;
-const FIGURE_LABEL = /^\s*(?:图|Figure|Fig\.)\s*\d+/u;
+const TABLE_LABEL = /^\s*(?:表|Table)\s*(?:\d+|[Nn#](?=[.．:：\s]|$))/u;
+const FIGURE_LABEL = /^\s*(?:图|Figure|Fig\.)\s*(?:\d+|[Nn#](?=[.．:：\s]|$))/u;
 
 /**
  * The caption paragraphs of a report's tables and figures: a paragraph opening with "表 N" /

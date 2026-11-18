@@ -1310,10 +1310,10 @@ async function writeSectionWithAgentLoop(
     `Length budget: ${sectionLengthBudget}. Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map, mechanism primer, or terminal synthesis.`,
     `Citation breadth: each search page lists distinct papers. When more than one of them supports a claim you make, cite all of them at that claim. The reviewer receives the list of papers you were shown but did not cite.`,
     currentSection.table != null
-      ? `Table: this section carries a planned Markdown table (${currentSection.table}). Place a standalone bold caption line (**表 N. ...** or **Table N. ...**) immediately above the table, put multi-item parameters and secondary numbers inside the table, and never write literal table numbers (表 1 / Table 1) in prose sentences.`
+      ? `Table: this section carries a planned Markdown table (${currentSection.table}). Place a standalone bold caption line (**表 1. ...** or **Table 1. ...**) immediately above the table, put multi-item parameters and secondary numbers inside the table, and never write literal table numbers (表 1 / Table 1) in prose sentences.`
       : `Table: none is pre-assigned, though you may include a Markdown table (with a standalone bold caption line above it and no literal table number in prose) if 3+ sources compare directly on shared dimensions.`,
     plannedFigure != null
-      ? `Figure: this section carries Figure ${plannedFigureNumber(outline.sections, currentSection)} of the report, a ${plannedFigure.type} that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid ${plannedFigure.type} block at the point where the argument reaches that structure, followed by its caption paragraph (图 N. / Figure N.) that cites the sources of every fact in the diagram. The prose states the claim and does not re-describe what the figure shows.`
+      ? `Figure: this section carries Figure ${plannedFigureNumber(outline.sections, currentSection)} of the report, a ${plannedFigure.type} that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid ${plannedFigure.type} block at the point where the argument reaches that structure, followed by its caption paragraph (图 ${plannedFigureNumber(outline.sections, currentSection)}. / Figure ${plannedFigureNumber(outline.sections, currentSection)}.) that cites the sources of every fact in the diagram. The prose states the claim and does not re-describe what the figure shows.`
       : figureBudgetLeft > 0
         ? `Figure: none is planned for this section. Draw one only if its argument turns out to rest on a structure (a time order, a taxonomy, two independent variables, a multi-step flow) that the outline missed (${figuresUsed} of ${MAX_FIGURES_PER_REPORT} are used so far).`
         : `Figure: none is planned for this section and the report's budget of ${MAX_FIGURES_PER_REPORT} is spent. Use prose and tables only.`,
@@ -1386,13 +1386,14 @@ async function writeSectionWithAgentLoop(
       const prose = validateWriterSectionProse(text, currentSection.title);
       if (prose.issue != null || prose.text == null) return prose.issue;
       if (currentSection.table != null && !hasMarkdownTable(prose.text)) {
-        return `the outline assigns this section a Markdown table (${currentSection.table}). Build the table with a standalone bold caption line above it (**表 N. ...** or **Table N. ...**) and move secondary numbers into it`;
+        return `the outline assigns this section a Markdown table (${currentSection.table}). Build the table with a standalone bold caption line above it (**表 1. ...** or **Table 1. ...**) and move secondary numbers into it`;
       }
       const tableIssue = inlineTableNumberIssue(prose.text);
       if (tableIssue != null) return tableIssue;
       const drawnBoxes = extractBoxes(prose.text);
       if (plannedBox != null && drawnBoxes.length === 0) {
-        return `the outline assigns this section a callout box (${plannedBox}). Add one blockquote starting with "> **专栏 N. 标题**" or "> **Box N. Title**" and move that primer or criteria scaffold into it`;
+        const boxNum = plannedBoxNumber(outline.sections, currentSection) ?? 1;
+        return `the outline assigns this section a callout box (${plannedBox}). Add one blockquote starting with "> **专栏 ${boxNum}. 标题**" or "> **Box ${boxNum}. Title**" and move that primer or criteria scaffold into it`;
       }
       if (plannedBox == null && inferredRole === "introduction" && drawnBoxes.length > 0) {
         return `the Introduction must not carry a callout box. Fold essential context directly into the opening funnel`;

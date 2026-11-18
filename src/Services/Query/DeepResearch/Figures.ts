@@ -16,6 +16,7 @@ export { MAX_FIGURES_PER_REPORT };
 export const FIGURE_TYPES = [...FIGURE_PLAN_TYPES, "graph"] as const;
 export const MAX_FIGURES_PER_SECTION = 1;
 const MAX_NODES = 12;
+const MAX_TIMELINE_PERIODS = 6;
 const MAX_LABEL_CHARS = 24;
 
 export interface ReportFigure {
@@ -27,7 +28,7 @@ export interface ReportFigure {
 }
 
 const FENCE = /```mermaid[^\n]*\n([\s\S]*?)\n```[ \t]*(?:\n|$)/gu;
-const CAPTION = /^[*_]*(?:图|Figure|Fig\.)\s*\d*[.．:：\s]/u;
+const CAPTION = /^[*_]*(?:图|Figure|Fig\.)(?:\s*(?:\d+|[Nn#])(?=[*_]*[.．:：\s]|$)|\s*(?=[*_]*[.．:：]))/u;
 const SHORT_TAG = /\[E\d+\]/u;
 
 export function extractFigures(text: string): ReportFigure[] {
@@ -48,14 +49,20 @@ export function countFigures(texts: string[]): number {
   return texts.reduce((sum, text) => sum + extractFigures(text).length, 0);
 }
 
+function timelinePeriodLines(code: string): string[] {
+  return code
+    .split("\n")
+    .slice(1)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !/^(?:title|section)\b/iu.test(line) && line.includes(":"));
+}
+
 function labelsOf(code: string, keyword: string): string[] {
   if (keyword === "flowchart" || keyword === "graph") {
     return [...code.matchAll(/[\[({]+"?([^\]"})]+)"?[\])}]+/gu)].map((m) => m[1]?.trim() ?? "");
   }
   if (keyword === "timeline") {
-    return code
-      .split("\n")
-      .slice(1)
+    return timelinePeriodLines(code)
       .flatMap((line) => line.split(":").slice(1))
       .map((part) => part.trim())
       .filter((part) => part.length > 0);
@@ -74,7 +81,6 @@ function nodeCount(code: string, keyword: string): number {
     ids.delete("graph");
     return ids.size;
   }
-  if (keyword === "timeline") return code.split("\n").filter((line) => line.includes(":")).length;
   return labelsOf(code, keyword).length;
 }
 
@@ -137,6 +143,12 @@ export function figureRuleIssue(figures: ReportFigure[], maxFigures = MAX_FIGURE
     const nodes = nodeCount(figure.code, figure.keyword);
     if (nodes > MAX_NODES)
       return `the figure has ${nodes} nodes, at most ${MAX_NODES} (otherwise it belongs in a table)`;
+    if (figure.keyword === "timeline") {
+      const periods = timelinePeriodLines(figure.code).length;
+      if (periods > MAX_TIMELINE_PERIODS) {
+        return `the timeline has ${periods} time-period columns, at most ${MAX_TIMELINE_PERIODS} fit legibly across a page (stack coeval events on one period line with "period : event 1 : event 2", or select the ${MAX_TIMELINE_PERIODS} decisive milestones)`;
+      }
+    }
     const longLabel = labelsOf(figure.code, figure.keyword).find((label) => label.length > MAX_LABEL_CHARS);
     if (longLabel != null) {
       return `the label "${longLabel}" is longer than ${MAX_LABEL_CHARS} characters. A label names a thing, and the caption explains it`;
@@ -208,7 +220,7 @@ export function sectionsWithFigureIssues(
   return titles;
 }
 
-const CAPTION_NUMBER = /^(\s*[*_]*)(图|Figure|Fig\.)\s*\d*/u;
+const CAPTION_NUMBER = /^(\s*[*_]*)(图|Figure|Fig\.)(?:\s*(?:\d+|[Nn#])(?=[*_]*[.．:：\s]|$)|\s*(?=[*_]*[.．:：]))/u;
 
 /**
  * Number figure captions 1, 2, 3 in order of appearance. Sections are written and revised one at a
@@ -271,13 +283,14 @@ export function hasMarkdownTable(text: string): boolean {
 export function inlineTableNumberIssue(text: string): string | null {
   const clean = stripCodeFences(text);
   const lines = clean.split("\n");
-  const captionOrTableRegex = /^\s*(?:[*_]{2})?(?:表|Table)\s*\d*[.．:：\s]/iu;
+  const captionOrTableRegex =
+    /^\s*(?:[*_]{2})?(?:表|Table)\s*(?:(?:\d+|[Nn#])(?=[*_]*[.．:：\s]|$)|(?=[*_]*[.．:：]))/iu;
   for (const line of lines) {
     const trimmed = line.trim();
     if (trimmed.startsWith("|") && trimmed.endsWith("|")) continue;
     if (captionOrTableRegex.test(trimmed)) continue;
-    // Match literal table references like "表 1", "表1", "Table 1", "Table 2" while avoiding "Table of"
-    const match = /(?:表\s*\d+|Table\s+\d+)/u.exec(trimmed);
+    // Match literal table references like "表 1", "表 N", "Table 1", "Table N" while avoiding "Table of"
+    const match = /(?:表\s*(?:\d+|[Nn](?![A-Za-z]))|\bTable\s+(?:\d+|[Nn]\b))/u.exec(trimmed);
     if (match != null) {
       return `the text mentions "${match[0]}" by its literal number. Refer to a table without a literal number (for example '下表' or 'the table below'), because tables are renumbered at assembly`;
     }
@@ -320,11 +333,12 @@ export function sectionsWithTableIssues(
   return titles;
 }
 
-const TABLE_CAPTION_REGEX = /^\s*([*_]{2})?(表|Table)\s*\d*\s*[.．:：]\s*(.+?)([*_]{2})?\s*$/u;
+const TABLE_CAPTION_REGEX =
+  /^\s*(?:[*_]{2})?(表|Table)\s*(?:\d+|[Nn#])?\s*(?:[*_]{2})?\s*[.．:：]\s*(?:[*_]{2})?\s*(.+?)(?:[*_]{2})?\s*$/u;
 
 /**
- * Renumbers Markdown table captions across the report as **表 1. 标题** / **Table 1. Title**.
- * Scans for Markdown tables and checks the line immediately above (or below) each table.
+ * Renumbers Markdown table captions across the report as **表 1. 标题** / **Table 1. Title**,
+ * including unnumbered captions and literal `N` / `#` placeholders copied from prompt examples.
  */
 export function renumberTableCaptions(text: string): string {
   const parts = text.split(/(```[\s\S]*?```)/gu);
@@ -340,8 +354,8 @@ export function renumberTableCaptions(text: string): string {
       const match = TABLE_CAPTION_REGEX.exec(line);
       if (match != null) {
         ordinal += 1;
-        const prefix = match[2] === "Table" ? "Table" : "表";
-        const title = (match[3] ?? "").trim();
+        const prefix = match[1] === "Table" ? "Table" : "表";
+        const title = (match[2] ?? "").trim();
         lines[i] = `**${prefix} ${ordinal}. ${title}**`;
       }
     }

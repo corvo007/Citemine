@@ -76,8 +76,9 @@ export function toMarkdown(doc: ExportDocument, labels: ExportLabels): string {
 }
 
 const CELL_STYLE = "border:1px solid #999;padding:4px 8px;vertical-align:top";
-const BOX_STYLE = "border:1px solid #cbc7bc;border-left:3px solid #0d7a73;background-color:#f6f5f1;padding:8pt 12pt;margin:8pt 0";
-const BOX_HEADER_LABEL = /^\s*(?:专栏|Box)\s*\d*\s*[.．:：]/u;
+const BOX_STYLE =
+  "border:1px solid #cbc7bc;border-left:3px solid #0d7a73;background-color:#f6f5f1;padding:8pt 12pt;margin:8pt 0";
+const BOX_HEADER_LABEL = /^\s*(?:专栏|Box)\s*(?:\d+|[Nn#])?\s*[.．:：]/u;
 
 /** Word and WPS draw a pasted table without borders unless the HTML asks for them. */
 function borderTables(node: Root | RootContent): void {

@@ -4,8 +4,13 @@ import { ChevronDown } from "lucide-react";
 import type { Element } from "hast";
 import { cn } from "./Ui";
 
-const FULL_BOLD_HEADER = /^\s*(专栏|Box)\s*(\d*)\s*[.．:：]\s*(.+?)\s*$/u;
-const PREFIX_ONLY_HEADER = /^\s*(专栏|Box)\s*(\d*)\s*[.．:：]?\s*$/u;
+const FULL_BOLD_HEADER = /^\s*(专栏|Box)\s*(\d+|[Nn#])?\s*[.．:：]\s*(.+?)\s*$/u;
+const PREFIX_ONLY_HEADER = /^\s*(专栏|Box)\s*(\d+|[Nn#])?\s*([.．:：])?\s*$/u;
+
+function formatBoxBadge(rawPrefix: string, rawNum: string | undefined): string {
+  const prefix = rawPrefix === "Box" ? "BOX" : "专栏";
+  return rawNum != null && /^\d+$/u.test(rawNum) ? `${prefix} ${rawNum}` : prefix;
+}
 
 function plainText(node: ReactNode): string {
   return Children.toArray(node)
@@ -58,26 +63,23 @@ function parseCalloutBox(hastNode: Element | undefined, children: ReactNode): Pa
   const strongText = plainText(firstInline.props.children);
   const fullMatch = FULL_BOLD_HEADER.exec(strongText);
   if (fullMatch != null) {
-    const prefix = fullMatch[1] === "Box" ? "BOX" : "专栏";
-    const num = fullMatch[2] ?? "";
+    const badge = formatBoxBadge(fullMatch[1] ?? "专栏", fullMatch[2]);
     const title = (fullMatch[3] ?? "").trim();
     const restInline = stripLeadingBreak(inlineParts.slice(1));
     const hasRest = plainText(restInline).trim().length > 0;
     const body = hasRest ? [<p key="callout-lead">{restInline}</p>, ...blocks.slice(1)] : blocks.slice(1);
     if (title.length === 0 || body.length === 0) return null;
-    return { badge: num.length > 0 ? `${prefix} ${num}` : prefix, title, body };
+    return { badge, title, body };
   }
 
   const prefixMatch = PREFIX_ONLY_HEADER.exec(strongText);
-  if (prefixMatch != null && !plainText(inlineParts.slice(1)).includes("\n")) {
-    const prefix = prefixMatch[1] === "Box" ? "BOX" : "专栏";
-    const num = prefixMatch[2] ?? "";
-    const title = plainText(inlineParts.slice(1))
-      .replace(/^\s*[.．:：]\s*/u, "")
-      .trim();
+  const restText = plainText(inlineParts.slice(1));
+  if (prefixMatch != null && !restText.includes("\n") && (prefixMatch[3] != null || /^\s*[.．:：]/u.test(restText))) {
+    const badge = formatBoxBadge(prefixMatch[1] ?? "专栏", prefixMatch[2]);
+    const title = restText.replace(/^\s*[.．:：]\s*/u, "").trim();
     const body = blocks.slice(1);
     if (title.length === 0 || body.length === 0) return null;
-    return { badge: num.length > 0 ? `${prefix} ${num}` : prefix, title, body };
+    return { badge, title, body };
   }
 
   return null;
