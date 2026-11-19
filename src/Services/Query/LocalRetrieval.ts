@@ -18,6 +18,8 @@ import {
   getEmbeddingCompatibility,
   captureEmbeddingRead,
   assertEmbeddingReadUnchanged,
+  hasIndexedText,
+  type EmbeddingReadSnapshot,
 } from "@/Services/Ingestion/EmbeddingProvenance";
 import { log } from "@/Lib/Logger";
 import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
@@ -116,7 +118,8 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   const embeddingSnapshot = ftsOnly
     ? null
     : captureEmbeddingRead(currentSettings.embedding, currentSettings.retrieval.skipImages);
-  if (!compatibility.compatible) {
+  // A corpus with no indexed text has no vectors yet; that is not a mismatch to reindex.
+  if (!compatibility.compatible && hasIndexedText()) {
     const message = `${compatibility.reason} Using keyword search only.`;
     log.warn({ module: "Retrieval" }, message);
     onDegradation?.({ code: "keyword_only_index_mismatch", message });
@@ -214,7 +217,7 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
 }
 
 /** Checked once after each ANN read: a reindex cutover between query embedding and the read would mix models. */
-function verifyEmbeddingRead(snapshot: ReturnType<typeof captureEmbeddingRead>): void {
+function verifyEmbeddingRead(snapshot: EmbeddingReadSnapshot): void {
   const current = getSettings();
   assertEmbeddingReadUnchanged(snapshot, current.embedding, current.retrieval.skipImages);
 }
@@ -422,6 +425,7 @@ async function annSearch(
   signal?.throwIfAborted();
   const settings = getSettings();
   const embeddingSnapshot = captureEmbeddingRead(settings.embedding, settings.retrieval.skipImages);
+  if (embeddingSnapshot == null) return [];
   const provider = createEmbeddingProvider(embeddingSnapshot.config);
 
   const t = tracer ?? nullTracer;
