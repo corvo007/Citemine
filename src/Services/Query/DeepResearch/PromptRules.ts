@@ -8,7 +8,7 @@ export const currentYear = (): number => new Date().getFullYear();
 
 export const TOOL_GUIDE_LIBRARY_READING = `
 ### Library Reading
-- \`search_library\`: Semantic search → ranked evidence chunks with objectId for citations. When \`sentenceFunctions\` (\`LIMITATION\`, \`GAP\`, \`FUTURE\`) is present in the tool schema, it narrows to passages labelled by the local classifier on English full-text papers: most useful with \`LIMITATION\` (especially with \`paperIds\`) to inspect a study's own caveats, or with \`GAP\` to surface open bottlenecks while checking publication year against newer studies. Do not rely on \`FUTURE\` to build a review's outlook, and retry without \`sentenceFunctions\` if empty
+- \`search_library\`: Semantic search → ranked evidence chunks with objectId for citations. When \`sentenceFunctions\` (\`LIMITATION\`, \`GAP\`) is present in the tool schema, it narrows to passages labelled by the local classifier on English full-text papers: use \`LIMITATION\` (especially with \`paperIds\`) to inspect a study's own caveats, or \`GAP\` to surface open bottlenecks while checking publication year against newer studies, and retry without \`sentenceFunctions\` if empty
 - \`read_paper\`: Read chunks by number range. Evidence shows \`chunk N\`. Use \`start=N-2, end=N+2\` to read context around it
 - \`get_paper_details\`: Paper metadata (abstract, journal, IF, citations). Zero cost
 - \`get_corpus_overview\`: Library statistics. Zero cost`;

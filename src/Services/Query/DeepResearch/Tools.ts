@@ -146,7 +146,7 @@ const TOOL_SEARCH_LIBRARY: ToolSpec = {
 
 const TOOL_SEARCH_LIBRARY_WITH_DISCOURSE: ToolSpec = {
   name: "search_library",
-  description: `${SEARCH_LIBRARY_BASE_DESCRIPTION} Optional sentenceFunctions (LIMITATION, GAP, FUTURE) restricts hits to passages labelled by the local sentence classifier on English full-text papers: most effective with LIMITATION (especially with paperIds) to inspect a study's own caveats, or with GAP to locate open bottlenecks while checking publication year against newer studies.`,
+  description: `${SEARCH_LIBRARY_BASE_DESCRIPTION} Optional sentenceFunctions (LIMITATION, GAP) restricts hits to passages labelled by the local sentence classifier on English full-text papers: most effective with LIMITATION (especially with paperIds) to inspect a study's own caveats, or with GAP to locate open bottlenecks while checking publication year against newer studies.`,
   parameters: toParams(searchLibraryParamsSchema),
 };
 

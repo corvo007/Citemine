@@ -728,7 +728,7 @@ push 会执行：新建 `paper_discourse_spans` 与它的索引；删 `retrieval
 
 **S4 DR 与追问侧轻量化接入**：
 
-- `Types/DeepResearch.ts` 拆出 `searchLibraryBaseParamsSchema` 与带 `sentenceFunctions`（复用 `filterableDiscourseFunctionSchema`）的 `searchLibraryParamsSchema`。
+- `Types/DeepResearch.ts` 拆出 `searchLibraryBaseParamsSchema` 与带 `sentenceFunctions` 的 `searchLibraryParamsSchema`，在代码层直接将 DR / 追问允许的取值限定为通过 E3 过线的 `["LIMITATION", "GAP"]`（`drSearchSentenceFunctionSchema`，不开放未过线的 `FUTURE`；前端筛选与 MCP 仍保留全部三类）。
 - `DeepResearch/Tools.ts` 新增 `resolveTools(tools, discourseAvailable = discourseModel() != null)`：仅在本地存在有效语篇模型时向 DR 各角色（Coordinator / Researcher / Evaluator / Writer / Reviewer / Revision）与 `FollowUpExecutor` 暴露 `sentenceFunctions`；无模型时调用返回与 HTTP 接口一致的 `BadRequestError`。`executeSearchLibrary` 将去重排序后的 `sentenceFunctions` 纳入 `searchLibraryCache` key 并透传至 `localRetrieval` 与 `buildRetrieveResults(..., sentenceFunctions != null)`；返回空时提示去掉参数重搜。
 - `Lib/LlmHelpers.ts`（`formatEvidenceBlocks`）仅在存在 `sentenceFunctions` 时附注 `Sentence functions labelled by the local classifier: ...`（遵循教训 #81 标明模型出处），重复折叠行同样保留该标注。
-- `PromptRules.ts`（`TOOL_GUIDE_LIBRARY_READING`）按 E3 结果定向引导：主推 `LIMITATION`（尤其配合 `paperIds` 核查单篇局限）与带年份交叉核对的 `GAP`，明确不依赖 `FUTURE` 拼凑综述展望，不恢复清单注入或强制矩阵表。
+- `PromptRules.ts`（`TOOL_GUIDE_LIBRARY_READING`）简洁说明 `LIMITATION`（尤其配合 `paperIds` 核查单篇局限）与带年份核对的 `GAP` 的用法，无结果时去掉参数重搜，不恢复清单注入或强制矩阵表。

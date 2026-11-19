@@ -1876,8 +1876,9 @@ check(
     !("sentenceFunctions" in searchPropsWithout),
 );
 check(
-  "searchLibraryParamsSchema accepts filterable sentenceFunctions and rejects non-filterable or empty lists",
+  "searchLibraryParamsSchema accepts only E3-passing sentenceFunctions (LIMITATION, GAP) and rejects FUTURE, RESULT, or empty lists",
   searchLibraryParamsSchema.safeParse({ query: "caveats", sentenceFunctions: ["LIMITATION", "GAP"] }).success &&
+    !searchLibraryParamsSchema.safeParse({ query: "caveats", sentenceFunctions: ["FUTURE"] }).success &&
     !searchLibraryParamsSchema.safeParse({ query: "caveats", sentenceFunctions: ["RESULT"] }).success &&
     !searchLibraryParamsSchema.safeParse({ query: "caveats", sentenceFunctions: [] }).success,
 );

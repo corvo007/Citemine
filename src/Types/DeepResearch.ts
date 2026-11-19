@@ -6,7 +6,6 @@ import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrug
 import { databaseSourceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
 import type { DomainReference } from "@/Types/DomainReference";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
-import { filterableDiscourseFunctionSchema } from "@/Types/Discourse";
 import { MAX_BOXES_PER_REPORT } from "@/Lib/CalloutBoxes";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
@@ -94,13 +93,16 @@ export const searchLibraryBaseParamsSchema = z.object({
   filters: queryFiltersSchema.optional().describe("Metadata filters to narrow results"),
 });
 
+/** Sentence functions that passed the E3 DR usability gate (docs/plans/2026-11-14-discourse-label-usage.md §8.12). */
+export const drSearchSentenceFunctionSchema = z.enum(["LIMITATION", "GAP"]);
+
 export const searchLibraryParamsSchema = searchLibraryBaseParamsSchema.extend({
   sentenceFunctions: z
-    .array(filterableDiscourseFunctionSchema)
+    .array(drSearchSentenceFunctionSchema)
     .min(1)
     .optional()
     .describe(
-      "Keep only passages where the local sentence classifier labelled at least one sentence as LIMITATION (a weakness or boundary condition of that study), GAP (an open field gap or unresolved bottleneck), or FUTURE (future work stated by authors). Best used with LIMITATION (especially with paperIds) to inspect a study's own caveats, or with GAP to surface open bottlenecks while checking the paper's year against newer studies. Avoid relying on FUTURE to build a review's outlook. Labels are classifier predictions on English full-text papers only and vary by field, so omit sentenceFunctions for broad searches or retry without it if empty.",
+      "Keep only passages where the local sentence classifier labelled at least one sentence as LIMITATION (a weakness or boundary condition of that study) or GAP (an open field gap or unresolved bottleneck). Best used with LIMITATION (especially with paperIds) to inspect a study's own caveats, or with GAP to surface open bottlenecks while checking the paper's year against newer studies. Labels are classifier predictions on English full-text papers only and vary by field, so omit sentenceFunctions for broad searches or retry without it if empty.",
     ),
 });
 export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
