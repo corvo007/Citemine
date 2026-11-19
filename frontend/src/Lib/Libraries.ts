@@ -92,3 +92,11 @@ export function defaultTargetLibrary(libraries: readonly LibrarySummary[]): stri
   if (preferred != null && user.some((library) => library.id === preferred)) return preferred;
   return user[0]?.id ?? null;
 }
+
+/** A chosen target while it still exists; once it is deleted (here or elsewhere), the default again. */
+export function validTargetLibrary(libraries: readonly LibrarySummary[], current: string | null): string | null {
+  // An empty list is also the not-yet-loaded one, so it never clears a choice.
+  if (libraries.length === 0) return current;
+  if (current != null && libraries.some((library) => library.id === current)) return current;
+  return defaultTargetLibrary(libraries);
+}
