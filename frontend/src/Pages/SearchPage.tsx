@@ -10,7 +10,7 @@ import { useFindSurface } from "@/Features/Find/Context";
 import { progressDetailMessage, statusDetailMessage } from "@/Lib/Progress";
 import { useQueryStore, type EvidenceEvent } from "@/Stores/QueryStore";
 import { useLibraryStore } from "@/Stores/LibraryStore";
-import { defaultTargetLibrary, libraryLabel } from "@/Lib/Libraries";
+import { libraryLabel, validTargetLibrary } from "@/Lib/Libraries";
 import type { QueryRequest } from "@/Lib/Api/Types";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Button, ToolbarDivider } from "@/Components/Ui";
@@ -67,7 +67,8 @@ export function SearchPage() {
     if (libraries.length === 0) void loadLibraries();
   }, [libraries.length, loadLibraries]);
   useEffect(() => {
-    if (ingestLibraryId == null && libraries.length > 0) setIngestLibraryId(defaultTargetLibrary(libraries));
+    const valid = validTargetLibrary(libraries, ingestLibraryId);
+    if (valid !== ingestLibraryId) setIngestLibraryId(valid);
   }, [ingestLibraryId, libraries]);
   const [question, setQuestion] = useState("");
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
