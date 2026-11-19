@@ -245,6 +245,9 @@ const hasMainConclusionGap = handoff.unresolvedSourceClaims.some((c) => c.materi
   6. **全链路（Coordinator / Researcher / Evaluator / Writer / Reviewer / Abstract）对齐（`f1fe6a66`）：**
      - **Coordinator / Researcher / Evaluator 上游扫盲语料保障：** `PromptRules.ts`（`CORE_EVIDENCE_POLICY`）明确允许直接引用权威综述支撑基础问题背景、主流基线局限与基本工作原理（具体试验/实验数值仍归属原始研究）；`Prompts.ts` 要求 Coordinator 第 1 个子问题必须包含接地气的问题背景与主流基线局限，Researcher 主动检索并入库建立基础问题背景与工作原理的综述/奠基论文并在 handoff `(1)` 中汇报，Evaluator 检查 `Pedagogical onboarding coverage` 并避免在 `verifiedClaims` 中堆砌多参数原始 `mean ± SD` 串。
      - **Reviewer 审稿门控与 Abstract 接地气开篇：** `ReviewPrompts.ts` 在 D1 新增 `Progressive easy-to-deep onboarding` 检查（拦截引言冷启动直接抛狭义入组标签/微米常数、或分析章未解释机制即直接挑刺误差），在 D5 新增 `Introduction number leaks` 检查；`WriterPrompts.ts`（`buildAbstractUserPrompt`）要求摘要首句先简明交代核心技术/现象是什么、解决什么未满足需求，再亮出核心论点，避免摘要首句直接冷启动抛微观常数。
+  7. **两次跨学科非生医完整端到端运行实测（11-19，从零检索至终稿，零过拟合验证）：**
+     - **材料电化学（`dr-test-1795062345879`，固态锂金属电池固体电解质与界面稳定化体系的发展路径与展望）：** 入库 `171` 篇、终稿引用 `95` 篇、花费 `\$1.06`；Coordinator 第 1 子问题自动生成液态锂电瓶颈与固态电解质原理扫盲议题；Evaluator `81` 条 `verifiedClaims` 仅 `1` 条带 `±`；大纲 `10` 节预填精度数字 `0` 处；终稿主体散文小数密度 **`0.23`/句**、`±` / 分号 / 破折号均 **`0` 处**、**5 表 / 2 专栏 / 1 象限图**、**0 处**生物医药或临床库泄漏；并在中途 DeepSeek 402 中断后通过 `resumeDeepResearch`（`dr_checkpoint`）从第 5/10 节无缝续跑完稿。
+     - **计算机系统（`dr-test-1795070243873`，大语言模型长上下文推理的 KV-cache 压缩与稀疏注意力演进路径与展望）：** 零存量冷启动入库 `106` 篇、终稿引用 `82` 篇（`0` 未匹配）、花费 `\$0.71`；大纲 `9` 节预填精度数字 `0` 处；终稿主体散文小数密度仅 **`0.04`/句**（268 句共 11 处小数，摘要、引言、讨论及全部 5 个带表章均为 `0.00`/句）、`±` / 分号 / 破折号均 **`0` 处**、**5 表 / 1 自包含专栏 / 1 合规 6 列时间线**、**0 处**生物医药泄漏；审稿人有效拦截 FlashAttention 归属原著、`KV-Kaizen` 范围夸大、跨节重播以及“检索 vs 推理”被输出长度混杂等实质问题。
 
 ---
 
