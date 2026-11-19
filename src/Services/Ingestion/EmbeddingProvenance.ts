@@ -100,16 +100,28 @@ export function assertEmbeddingConfigUnchanged(
   }
 }
 
-/** Pin the text encoder and completed index identity before crossing any async boundary. */
-export function captureEmbeddingRead(config: EmbeddingConfig, skipImages: boolean) {
+export interface EmbeddingReadSnapshot {
+  config: EmbeddingConfig;
+  tableName: string;
+  identity: EmbeddingIdentity;
+}
+
+/**
+ * Pin the text encoder and completed index identity before crossing any async boundary.
+ * Null when no text is indexed yet: there are no vectors to read and, as for isReindexRequired, nothing to reindex.
+ */
+export function captureEmbeddingRead(config: EmbeddingConfig, skipImages: boolean): EmbeddingReadSnapshot | null {
   const tableName = getReadTableName();
   const compatibility = getEmbeddingCompatibility(config, skipImages, tableName);
-  if (!compatibility.compatible) throw new ConflictError(compatibility.reason);
+  if (!compatibility.compatible) {
+    if (!hasIndexedText()) return null;
+    throw new ConflictError(compatibility.reason);
+  }
   return { config, tableName, identity: createEmbeddingIdentity(config, skipImages) };
 }
 
 export function assertEmbeddingReadUnchanged(
-  snapshot: ReturnType<typeof captureEmbeddingRead>,
+  snapshot: EmbeddingReadSnapshot,
   currentConfig: EmbeddingConfig,
   skipImages: boolean,
 ): void {
