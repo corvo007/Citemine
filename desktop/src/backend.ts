@@ -2,7 +2,7 @@ import { app } from "electron";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
-import { appendFileSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { z } from "zod";
 
 const run = promisify(execFile);
@@ -27,6 +27,11 @@ export async function connectBackend(): Promise<Backend> {
     ? join(process.resourcesPath, "citemine")
     : (process.env.CITEMINE_DESKTOP_SEA_DIR ?? join(app.getAppPath(), "..", "release-sea", "citemine"));
   const binary = join(directory, process.platform === "win32" ? "citemine.exe" : "citemine");
+  if (!app.isPackaged && !existsSync(binary)) {
+    throw new BackendStartupError(
+      `The development shell needs a built CiteMine service. Run yarn build:sea in the repository root, then reopen.\n\nExpected\n${binary}`,
+    );
+  }
   const env: NodeJS.ProcessEnv = { ...process.env, CITEMINE_HOST: "127.0.0.1" };
   if (app.isPackaged) env.CITEMINE_RESOURCES_DIR = join(directory, "assets");
   delete env.CITEMINE_ROLE;
