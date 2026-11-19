@@ -22,7 +22,7 @@ import {
   finalizeQueryAbort,
 } from "@/Services/Query/QueryRepository";
 import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
-import { COORDINATOR_TOOLS, executeTool } from "./Tools";
+import { COORDINATOR_TOOLS, executeTool, resolveTools } from "./Tools";
 import {
   getLibraryWorkCount,
   getPaperExternalIds,
@@ -976,7 +976,7 @@ async function runCoordinator(
       `# Phase 2: Decompose`,
       `Create a todo plan with one item per sub-question. For each item, call manage_todo(check) with structured output containing: subQuestion, searchQueries, preferredDatabases (optional), coverageDimensions (optional).`,
     ].join("\n"),
-    tools: COORDINATOR_TOOLS,
+    tools: resolveTools(COORDINATOR_TOOLS),
     config,
     ctx,
     maxSteps: hasExistingPapers ? drConfig.maxCoordinatorSteps : 8,

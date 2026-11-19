@@ -8,6 +8,7 @@ import {
   ingestPapersParamsSchema,
   getReferencesParamsSchema,
   findSimilarParamsSchema,
+  searchLibraryBaseParamsSchema,
   searchLibraryParamsSchema,
   readPaperParamsSchema,
   getPaperDetailsParamsSchema,
@@ -60,6 +61,7 @@ import { computeTitleFingerprint, normalizeMetadataString } from "@/Lib/WorkIden
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
 import { DATABASE_PRINCIPLES, DATABASE_SOURCE_GUIDE } from "@/Providers/Domain/Databases";
+import { discourseModel } from "@/Providers/Discourse/DiscourseModel";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
@@ -133,10 +135,18 @@ const TOOL_FIND_SIMILAR: ToolSpec = {
   parameters: toParams(findSimilarParamsSchema),
 };
 
+const SEARCH_LIBRARY_BASE_DESCRIPTION =
+  "Semantic search across ALL libraries (not just the current research library, including papers from prior queries and other libraries). Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters to narrow results (e.g. excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en']). Ask one question per call: passages are ranked against the whole query, so a query joining independent questions (say, a mechanism and a reported value) ranks passages that answer only one part low. Put each part in its own call and let batch_execute run them together.";
+
 const TOOL_SEARCH_LIBRARY: ToolSpec = {
   name: "search_library",
-  description:
-    "Semantic search across ALL libraries (not just the current research library — includes papers from prior queries and other libraries). Returns evidence chunks ranked by relevance. Each result includes paperId (use this for get_paper_details, read_paper, get_references) and objectId (unique chunk ID for citations in reports). Use optional filters to narrow results (e.g. excludePaperTypes: ['preprint'], minYear: 2020, languages: ['en']). Ask one question per call: passages are ranked against the whole query, so a query joining independent questions (say, a mechanism and a reported value) ranks passages that answer only one part low. Put each part in its own call; batch_execute runs them together.",
+  description: SEARCH_LIBRARY_BASE_DESCRIPTION,
+  parameters: toParams(searchLibraryBaseParamsSchema),
+};
+
+const TOOL_SEARCH_LIBRARY_WITH_DISCOURSE: ToolSpec = {
+  name: "search_library",
+  description: `${SEARCH_LIBRARY_BASE_DESCRIPTION} Optional sentenceFunctions (LIMITATION, GAP, FUTURE) restricts hits to passages labelled by the local sentence classifier on English full-text papers: most effective with LIMITATION (especially with paperIds) to inspect a study's own caveats, or with GAP to locate open bottlenecks while checking publication year against newer studies.`,
   parameters: toParams(searchLibraryParamsSchema),
 };
 
@@ -320,6 +330,16 @@ export const REVIEWER_TOOLS: ToolSpec[] = [
   TOOL_MANAGE_TODO,
 ];
 
+/**
+ * Resolve role tool specs against runtime capabilities. Exposes `sentenceFunctions` on
+ * `search_library` only when a local discourse classifier is installed so agents never see a
+ * parameter that would fail on every call.
+ */
+export function resolveTools(tools: readonly ToolSpec[], discourseAvailable = discourseModel() != null): ToolSpec[] {
+  const searchTool = discourseAvailable ? TOOL_SEARCH_LIBRARY_WITH_DISCOURSE : TOOL_SEARCH_LIBRARY;
+  return tools.map((tool) => (tool.name === "search_library" ? searchTool : tool));
+}
+
 // ── Tool Execution ──────────────────────────────────────────
 
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
@@ -411,8 +431,15 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
             .map(([k, v]) => `${k}=${JSON.stringify(v)}`);
           if (active.length > 0) parts.push(`Filters: ${active.join(", ")}`);
         }
+        if (params.sentenceFunctions != null && params.sentenceFunctions.length > 0) {
+          parts.push(
+            `Sentence functions: ${params.sentenceFunctions.join(", ")} (only passages labelled by the local classifier on English full-text papers; some fields rarely write explicit limitation sections)`,
+          );
+        }
         parts.push(
-          "Try different keywords, remove paperIds to search all papers, or check if papers are ingested with full text.",
+          params.sentenceFunctions != null && params.sentenceFunctions.length > 0
+            ? "Try searching again without sentenceFunctions, use different keywords, remove paperIds to search all papers, or check if papers are ingested with full text."
+            : "Try different keywords, remove paperIds to search all papers, or check if papers are ingested with full text.",
         );
         return { result: parts.join("\n"), isTerminal: false };
       }
@@ -877,6 +904,15 @@ async function executeSearchLibrary(
   const configIdentity = getLocalSearchConfigIdentity();
   const mergedFilters = { ...params.filters, ...ctx.userFilters };
   const hasFilters = Object.keys(mergedFilters).length > 0;
+  const sentenceFunctions =
+    params.sentenceFunctions != null && params.sentenceFunctions.length > 0
+      ? [...new Set(params.sentenceFunctions)].sort()
+      : undefined;
+  if (sentenceFunctions != null && discourseModel() == null) {
+    throw new BadRequestError(
+      "Passages cannot be narrowed by sentence function here: no discourse model is installed, so no sentence is labelled. Search without sentenceFunctions.",
+    );
+  }
   // A policy spreads the page across papers. It applies only to open searches; a call that names
   // paperIds wants those papers' chunks.
   const policy = params.paperIds == null ? (ctx.searchLibraryPolicy ?? DEFAULT_SEARCH_LIBRARY_POLICY) : undefined;
@@ -891,6 +927,7 @@ async function executeSearchLibrary(
     policy ?? null,
     scopeKey(scope),
     hasFilters ? mergedFilters : null,
+    sentenceFunctions ?? null,
   ]);
   const cached = ctx.searchLibraryCache.get(cacheKey);
   if (cached != null) {
@@ -916,10 +953,11 @@ async function executeSearchLibrary(
     paperIds: params.paperIds,
     topK: policy == null ? topK : topK * POLICY_RECALL_MULTIPLIER,
     filters: hasFilters ? mergedFilters : undefined,
+    sentenceFunctions,
     tracer: ctx.tracer,
   });
 
-  const fused = buildRetrieveResults(candidates, ctx.signal);
+  const fused = buildRetrieveResults(candidates, ctx.signal, sentenceFunctions != null);
   const results = policy == null ? fused : limitChunksPerPaper(fused, policy.maxChunksPerPaper, topK);
   ctx.signal?.throwIfAborted();
   if (getLocalSearchConfigIdentity() === configIdentity) ctx.searchLibraryCache.set(cacheKey, results);

@@ -60,7 +60,11 @@ export function formatEvidenceBlocks(
     if (shown != null) {
       if (shown.has(r.objectId)) {
         const ref = shortTags != null ? "" : ` | objectId: ${r.objectId}`;
-        return `${label} ${r.paperTitle} (${r.year}), ${formatChunkLabel(r.chunkIndex)}${ref} | shown above, full text unchanged`;
+        const fnNote =
+          r.sentenceFunctions != null && r.sentenceFunctions.length > 0
+            ? ` | classifier sentence functions: ${r.sentenceFunctions.join(", ")}`
+            : "";
+        return `${label} ${r.paperTitle} (${r.year}), ${formatChunkLabel(r.chunkIndex)}${ref} | shown above, full text unchanged${fnNote}`;
       }
       shown.add(r.objectId);
     }
@@ -88,7 +92,11 @@ export function formatEvidenceBlocks(
     const source = `paperId: ${r.paperId}${idPart}${chunk}${typeTag}${doiStr}${pmidStr}${ftTag}${sourceUnit}${studyUnit} | retrieval score=${r.score.toFixed(2)}`;
     // Stable short tags name the passage; per-call [E#] repeat across calls, so the objectId does.
     const context = studyContextLine(r, shortTags != null ? label : `objectId ${r.objectId}`, abstracts);
-    return `${header}\n${context}${r.content}\n${source}`;
+    const sentenceFnLine =
+      r.sentenceFunctions != null && r.sentenceFunctions.length > 0
+        ? `Sentence functions labelled by the local classifier: ${r.sentenceFunctions.join(", ")}\n`
+        : "";
+    return `${header}\n${context}${sentenceFnLine}${r.content}\n${source}`;
   });
 
   // Whose number it is (lesson #81): the search's own ranking, not a verdict that the passage answers.

@@ -21,7 +21,7 @@ import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { attachQueryLibrary, getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { ctxId } from "@/Services/Query/Evidence";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
-import { RESEARCH_AGENT_TOOLS, executeTool } from "@/Services/Query/DeepResearch/Tools";
+import { RESEARCH_AGENT_TOOLS, executeTool, resolveTools } from "@/Services/Query/DeepResearch/Tools";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { ingestPapersParamsSchema, type DrEvidenceItem } from "@/Types/DeepResearch";
@@ -325,7 +325,7 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
     result = await runAgentLoop({
       systemPrompt: buildFollowUpSystemPrompt(kind),
       userMessage,
-      tools: FOLLOW_UP_TOOLS,
+      tools: resolveTools(FOLLOW_UP_TOOLS),
       config: settings.llm.answer,
       ctx,
       maxSteps: MAX_STEPS,

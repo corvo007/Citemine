@@ -1,5 +1,5 @@
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
-import { RESEARCH_AGENT_TOOLS, executeTool } from "./Tools";
+import { RESEARCH_AGENT_TOOLS, executeTool, resolveTools } from "./Tools";
 import { type ResearchTask, type ResearchStatus } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
@@ -45,7 +45,7 @@ export async function runResearchAgent(
   const result = await runAgentLoop({
     systemPrompt: buildResearchAgentPrompt(drConfig.maxStepsPerAgent, domainSources),
     userMessage,
-    tools: RESEARCH_AGENT_TOOLS,
+    tools: resolveTools(RESEARCH_AGENT_TOOLS),
     config,
     ctx,
     maxSteps: drConfig.maxStepsPerAgent,

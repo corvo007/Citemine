@@ -6,6 +6,7 @@ import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrug
 import { databaseSourceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
 import type { DomainReference } from "@/Types/DomainReference";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
+import { filterableDiscourseFunctionSchema } from "@/Types/Discourse";
 import { MAX_BOXES_PER_REPORT } from "@/Lib/CalloutBoxes";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
@@ -86,11 +87,21 @@ export const findSimilarParamsSchema = z.object({
 });
 export type FindSimilarParams = z.infer<typeof findSimilarParamsSchema>;
 
-export const searchLibraryParamsSchema = z.object({
+export const searchLibraryBaseParamsSchema = z.object({
   query: z.string().min(1).describe("Natural language query to search the library"),
   paperIds: z.array(z.string()).optional().describe("Limit search to these specific papers"),
   topK: z.number().int().positive().optional().describe("Number of evidence chunks to return (default 5)"),
   filters: queryFiltersSchema.optional().describe("Metadata filters to narrow results"),
+});
+
+export const searchLibraryParamsSchema = searchLibraryBaseParamsSchema.extend({
+  sentenceFunctions: z
+    .array(filterableDiscourseFunctionSchema)
+    .min(1)
+    .optional()
+    .describe(
+      "Keep only passages where the local sentence classifier labelled at least one sentence as LIMITATION (a weakness or boundary condition of that study), GAP (an open field gap or unresolved bottleneck), or FUTURE (future work stated by authors). Best used with LIMITATION (especially with paperIds) to inspect a study's own caveats, or with GAP to surface open bottlenecks while checking the paper's year against newer studies. Avoid relying on FUTURE to build a review's outlook. Labels are classifier predictions on English full-text papers only and vary by field, so omit sentenceFunctions for broad searches or retry without it if empty.",
+    ),
 });
 export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
 

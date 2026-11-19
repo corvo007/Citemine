@@ -1,5 +1,5 @@
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
-import { EVALUATOR_TOOLS, executeTool } from "./Tools";
+import { EVALUATOR_TOOLS, executeTool, resolveTools } from "./Tools";
 import {
   evaluatorTodoOutputSchema,
   resolvedVerificationTargetSchema,
@@ -81,7 +81,7 @@ export async function runEvaluator(
       stableDimensions,
       priorUnresolvedClaims,
     ),
-    tools: EVALUATOR_TOOLS,
+    tools: resolveTools(EVALUATOR_TOOLS),
     config,
     ctx: evaluatorCtx,
     maxSteps: drConfig.maxEvaluatorSteps,

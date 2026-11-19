@@ -2,7 +2,7 @@
 import type { z } from "zod";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type SearchLibraryPolicy, type ToolContext } from "./AgentLoop";
-import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool, searchedLibraries } from "./Tools";
+import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool, resolveTools, searchedLibraries } from "./Tools";
 import { domainReference, withoutRawRecord } from "./DomainReference";
 import type {
   CanonicalMandatoryDisclosureSection,
@@ -1399,7 +1399,7 @@ async function writeSectionWithAgentLoop(
   const result = await runAgentLoop({
     systemPrompt: buildWriterSectionPrompt(domainSources),
     userMessage,
-    tools: WRITER_TOOLS,
+    tools: resolveTools(WRITER_TOOLS),
     config,
     ctx: sectionCtx,
     maxSteps: drConfig.maxWriterSteps,
@@ -2119,7 +2119,7 @@ async function runReviewer(
   const result = await runAgentLoop({
     systemPrompt: buildReviewerPrompt(domainSources),
     userMessage,
-    tools: REVIEWER_TOOLS,
+    tools: resolveTools(REVIEWER_TOOLS),
     config,
     ctx: reviewerCtx,
     maxSteps: drConfig.maxReviewerSteps,
@@ -2443,7 +2443,7 @@ async function runTargetedRevision(
   const result = await runAgentLoop({
     systemPrompt: buildRevisionPrompt(domainSources),
     userMessage,
-    tools: WRITER_TOOLS,
+    tools: resolveTools(WRITER_TOOLS),
     config,
     ctx: revisionCtx,
     maxSteps: drConfig.maxWriterSteps,

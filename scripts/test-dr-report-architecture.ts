@@ -88,7 +88,7 @@ import {
   formatSourceActivity,
   SourceActivityLog,
 } from "@/Services/Query/DeepResearch/SourceActivity";
-import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
+import { nestFlattenedBatchArguments, resolveTools, WRITER_TOOLS } from "@/Services/Query/DeepResearch/Tools";
 import {
   collectReviewIssues,
   deferredIssues,
@@ -1854,6 +1854,61 @@ try {
   groupError = err instanceof Error ? err.name : String(err);
 }
 check("a cancellation is rethrown after the whole group settles", groupError === "AbortError" && slowCallFinished);
+
+console.log("\n=== Discourse sentenceFunctions tool wiring (S4 DR + Follow-up) ===");
+const toolsWithDiscourse = resolveTools(WRITER_TOOLS, true);
+const toolsWithoutDiscourse = resolveTools(WRITER_TOOLS, false);
+const searchPropsWith = (
+  toolsWithDiscourse.find((tool) => tool.name === "search_library")?.parameters as {
+    properties?: Record<string, unknown>;
+  }
+)?.properties;
+const searchPropsWithout = (
+  toolsWithoutDiscourse.find((tool) => tool.name === "search_library")?.parameters as {
+    properties?: Record<string, unknown>;
+  }
+)?.properties;
+check(
+  "resolveTools exposes sentenceFunctions on search_library only when a discourse model is installed",
+  searchPropsWith != null &&
+    "sentenceFunctions" in searchPropsWith &&
+    searchPropsWithout != null &&
+    !("sentenceFunctions" in searchPropsWithout),
+);
+check(
+  "searchLibraryParamsSchema accepts filterable sentenceFunctions and rejects non-filterable or empty lists",
+  searchLibraryParamsSchema.safeParse({ query: "caveats", sentenceFunctions: ["LIMITATION", "GAP"] }).success &&
+    !searchLibraryParamsSchema.safeParse({ query: "caveats", sentenceFunctions: ["RESULT"] }).success &&
+    !searchLibraryParamsSchema.safeParse({ query: "caveats", sentenceFunctions: [] }).success,
+);
+const labelledChunk: RetrieveResult = {
+  objectId: "ctx-lim001",
+  paperId: "work-lim001",
+  chunkIndex: 12,
+  content: "Our study lacks theoretical guarantees for compression loss.",
+  score: 0.88,
+  paperTitle: "KVzip",
+  authors: ["Kim"],
+  journal: "arXiv",
+  year: 2025,
+  doi: null,
+  pmid: null,
+  impactFactor: null,
+  quartile: null,
+  chunkType: "text",
+  pageNumber: 9,
+  sentenceFunctions: ["LIMITATION"],
+  fullTextAvailable: true,
+  fulltextSource: "pdf_ocr",
+};
+const shownDiscourse = new Set<string>();
+const firstBlock = formatEvidenceBlocks([labelledChunk], undefined, shownDiscourse);
+const repeatBlock = formatEvidenceBlocks([labelledChunk], undefined, shownDiscourse);
+check(
+  "formatEvidenceBlocks attributes sentenceFunctions to the local classifier on both first and repeated views",
+  firstBlock.includes("Sentence functions labelled by the local classifier: LIMITATION") &&
+    repeatBlock.includes("shown above, full text unchanged | classifier sentence functions: LIMITATION"),
+);
 
 console.log(`\n${failed === 0 ? "✅" : "❌"} ${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
