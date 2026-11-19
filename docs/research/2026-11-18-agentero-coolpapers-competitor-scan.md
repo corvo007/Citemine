@@ -73,17 +73,22 @@
 - Issue 构成高度单一：① 求增补 CS 会议（`USENIX FAST` `#75`、`ECCV/SIGGRAPH` `#40`、`MICCAI` `#93`、语音/安全顶会 `#14`/`#15`）；② 列表筛选/排序/暗黑模式细节（`#21`、`#59`、`#71`、`#101`）；③ 单机服务偶发 502 宕机需作者手动重启（`#106`、`#108`）及高峰期 Kimi 排队拥堵（`#102`）。
 - `#104`（请求 MCP / Skill 支持）官方未做，仅社区用户用爬虫包了一层标题搜索。
 
-### 3.3 工程方法论反例（胖前端死锁、弱类型边界与 Agent 自写单测陷阱）
+### 3.3 工程方法论反例十条（逐条印证 CiteMine 第一原则）
 
-深度走读 Agentero 源码还印证了 CiteMine 三条底层工程纪律的必要性：
+2026-11-18～19 持续翻查 Agentero 源码与近期高频 Issue / RFC 后，整理出十个典型反面案例。它们几乎逐条对应 CiteMine `CLAUDE.md` 中确立的第一原则与架构教训，具有很高的复盘警示价值：
 
-1. **胖前端改桌面再抽无头的「双头怪」死锁（对照 MioSub 教训 & `#1123`）**：
-   - 前端 `src/` 散布 **507 处 `isTauri()`**、直接调 `@tauri-apps/plugin-fs` 读写磁盘；明明 Rust 侧为 `liteparse` 已随包分发原生 `libpdfium`，却图省事直接接入网页端 `@embedpdf/ai` 在浏览器 `onnxruntime-web` WASM 里跑 `PP-DocLayoutV3`（慢到每次启动弹窗警告用户），并把文字层抽取与 21 条联图合并规则全锁死在前端 `src/lib/pdf/layout/`。结果无头服务器 CLI / MCP 完全无法生成 `layout.json`（`#1123`），iOS/Android 解析 PDF 甚至必须配对一台开机的桌面电脑（`paper-import.md` L179）；Rust 写缓存还因怕触发前端目录 watcher 误报而不敢用 `tmp+rename` 原子写（`citing.rs:236`）。反证 CiteMine「Day 1 独立无头守护进程 + 纯视图瘦前端」架构的价值。
-2. **用 Rust 却弃守系统边界：371 处裸 `serde_json::Value` + 零解析库手切 XML/YAML（违反第一原则 #13）**：
-   - `agentero-core/Cargo.toml` 未引任何 XML / HTML / YAML 甚至 `regex` 库（`roxmltree` 被锁在 `cfg(windows)` 仅读一次应用清单）；外部 JSON 统一反序列化为裸 `serde_json::Value` 手掏字段，XML/HTML/frontmatter 全靠 `str::split` / `find` 硬切，同仓衍生出 **4 套互不相通的手搓 YAML frontmatter 行扫描器**（`markdown/frontmatter.rs`），还曾因字节切片劈断中文 UTF-8 触发 Rust 线程 `panic`（`coolpapers.rs:559`）。
-3. **Agent 自写单测的「同义反复」与「焊死 Bug」（验证 CiteMine「后端不写单测，以边界 Schema + 真实 E2E 为准」）**：
-   - **真 Bug 被假单测掩盖**：`scholar_api/sources/pubmed.rs:123` 用 `xml.split("<Author>")` 提取作者，但 NCBI PubMed `efetch` DTD 真实返回恒为 `<Author ValidYN="Y">`，导致**线上真实 PubMed 论文作者 100% 丢失为空数组 `[]`**；而同文件 `L376` 的单测由写同一段代码的 Agent 自造了不含 `ValidYN="Y"` 的假 XML `<Author>` 绿灯通过，从未跑过一次真实 API。
-   - **把 Bug 焊成契约 + 双倍烧 Token**：`markdown/frontmatter.rs:57` 单测 `keeps_bom_in_frontmatter` 发现旧代码切片偏移算错导致 UTF-8 BOM 被重复拼接两次，Agent 不敢修反而写单测断言「BOM 必须翻倍」以“防止漂移”；其 `AGENTS.md` L28 甚至规定「先写单测跑通、提交前再把新增单测删掉」，白烧双倍 Token 却挡不住一次真实 `curl` 就能暴露的线上故障。
+| # | Agentero 实证现场（源码 / Issue / PR） | 印证的 CiteMine 第一原则 / 教训 |
+| --- | --- | --- |
+| **1. 全品类摊大饼，复杂度相乘爆炸** | 4.5 个月内在一个壳里同时堆砌 Zotero + Obsidian（Plate 双链笔记）+ Overleaf（LaTeX IDE）+ BabelDOC（全文译文）+ 科研表格 + 15+ 家外部 CLI 调度器 + 移动端信息流/微信推文（`#417`）+ 论文短视频流媒体（`#1096`）+ 高校/公司 Logo 实体链接与商标包（`#1018`），核心检索却停留在无索引扫盘 | **第一原则 #0**（先问该不该做，深度优于广度）、**#19**（伪需求三问） |
+| **2. 胖前端锁死无头能力与多窗口重复计费** | 前端 `src/` 散布 **507 处 `isTauri()`** 并直连 `@tauri-apps/plugin-fs`；Rust 侧已打包原生 `libpdfium`，却把 `PP-DocLayoutV3` 和 21 条联图/文字层逻辑锁死在浏览器 WASM 中，导致无头服务器 CLI / MCP 无法生成 `layout.json`（`#1123`）、移动端必须配对开机电脑、多窗口广播 `job:offer` 把同一份 PDF 重复上传 N 次扣 N 倍配额（`#1153`）、Rust 写缓存因怕触发前端 watcher 误报而不敢原子 `rename`（`citing.rs:236`） | **第一原则 #4**（按领域归属放置）、**#14**（追溯第一个决策）、**MioSub 教训**（Day 1 独立无头守护进程 + 纯视图瘦前端） |
+| **3. 用 Rust 却弃守边界：371 处裸 `Value` + 万物手搓切字符串** | `agentero-core` 未引 XML / HTML / YAML / `regex` 解析库（已装的 `roxmltree` 被锁在 `cfg(windows)`）；外部 JSON 全是裸 `serde_json::Value` 手掏字段；`pubmed.rs:123` 用 `xml.split("<Author>")` 对不上真实 NCBI 的 `<Author ValidYN="Y">`，**线上 PubMed 作者 100% 丢失**；路径不用 `std::path::Path` 而手写 `split_once('/')`（`#1166`）；手写 4 套 YAML frontmatter 行扫描器、36 行裸字节扫 JPEG SOF 帧头（`paddle.rs:54`）、`find("href=")` 挖链误下 13 页附件（`#1147`），还曾切片劈断中文 UTF-8 直接 `panic`（`coolpapers.rs:559`） | **第一原则 #13**（外部数据先全收，结构化数据用标准库解析，不手写切分）、**Zod 唯一类型来源** |
+| **4. 拿 Tag 字符串当数据库列，且靠「过渡兼容层」埋永久双头债** | 明明有 `catalog.sqlite`，却把 IF/分区/venue/投稿模板/Zotero 全部拼成 `#easyscholar:if=` / `#venue:` / `#submitted:` / `@zotero:` 塞进 `tags_json`（`#719`）；Agent 聊天框与笔记编辑器各跑一套 Markdown 公式管线致 `\[...\]` 失效（`#1171`）；`#1056` 方案 C 主张保留旧 `ApiPaper` / `meta_source` 与新证据层并存维护过渡适配层 | **第一原则 #3**（重构要么完整迁移要么不开始）、**#5**（不并行两套实现）、**不过度工程**（不留 backward-compat shim） |
+| **5. 改前提不 grep 全局，酿成死代码与静默失效** | `#1165`：10-23 大 PR 改了 UI/CLI/文档支持 Git 同步排除，却漏删 10-18 留在 `config.rs:248` 的 `if backend == Git { self.scope = SyncScope::all(); }`，致整个功能成 100% 死代码、界面开关点保存自动弹回全开；`#1166`：支持多层目录后未改两层假设，致体积统计恒 `0 B`、`.gitignore` 排除全失效；`vault_search` 跳过 `source/` 致 arXiv TeX 论文全库不可搜 | **第一原则 #2**（改一处 grep 全局）、**#20**（前提漂移检测） |
+| **6. Agent 自写 mock 单测掩护真 Bug、固化错行为、替代真机 E2E** | `pubmed.rs:376` 用 Agent 自己捏的不含 `ValidYN` 假 XML 跑绿；`frontmatter.rs:57` 单测断言「BOM 必须翻倍出现两次」把切片偏移 Bug 焊成契约；`config.rs:898` 单测 `git_config_forces_full_scope` 锁死过时逻辑护航死代码（`#1165`）；`#1151` 纯 UI 交互改动以“同一 worktree 有其他会话占着 dev server”跳过桌面实测，凭 130 个 mock 单测结案；且 `AGENTS.md` 规定先写单测跑绿再删掉，白烧双倍 Token | **验证策略**（后端不写自嗨单测，靠严格类型 + 边界 Schema + 真实端到端 / 黑盒实测） |
+| **7. 裸写盘覆盖 + 反向重载与 WYSIWYG 往返，直接毁坏用户数据** | `#1169`：带空格/标点的双链 slug 化后无法回解析，二次点击走裸 `writeVaultFile`（无 `create_new` 排他保护）截断清空已保存笔记，且绕过自写登记触发 watcher 原地刷白编辑器（无版本历史，按了保存反而全军覆没）；`#1171` / `#1168` / `#1170`：Plate WYSIWYG 往返把公式静默改烂写回磁盘、标记互相吞并、`__下划线__` 变粗体 | **第一原则 #6**（面向用户心智建模）、**教训 #59**（函数自验前提，不信任调用者） |
+| **8. 违背单点真源，在网盘 WebDAV 与 Git 上手搓「一主三备」灾备同步** | 在坚果云 WebDAV 上手搓类 Git 对象库（`blobs/` + `manifests/` + `HEAD`），导致客户端镜像回本地后触发引擎自同步无限套娃（`#625`）；连接测试把坚果云根目录 `PUT 404` 吞成“无结论”放行保存（`#681`）；单后端尚未修稳即在 `#1048` 规划「1 主 + 3 只读镜像按后端分片」分布式同步 RFC，并在 `#1056` 规划字段级血缘表 | **第一原则 #14**（看到连锁修补追溯第一个决策）、**错误处理**（严禁吞错 / Fail Fast）；CiteMine 采用数据库为本体 + 无头服务端真源，PDF 仅可选 |
+| **9. 核心链路不啃原生根因，靠重型云端与二次 LLM 糊补丁** | `#1153`：为拿几个版面框把整本 PDF 传百度云跑完整 `PP-StructureV3`（含表格/公式/印章识别 + 1.7 MB/页 Base64 废图）再扔掉 99% 结果；`#848`/`#1147`：在后端重写高校 WebVPN URL 陷入无尽适配；`#1152`：因缺段落级索引，点一个引用要现拉起外部 ACP CLI 调快模型流式编 2 句二手简介；`#515`：前端 JS 硬搓低配版 BabelDOC 一天连翻 5 次车、升 3 版 schema 仍坏 | **第一原则 #1**（修根因）、**#15**（约束框内评估）、**教训 #81**（给原文不改写） |
+| **10. 温室小样本 Benchmark + 零消费者极客自嗨抽象** | `#788` 把脚本匿名下不下来的 4 篇付费期刊踢出局，仅凑 14 篇 OA 预印本当目标（实际版面回归仅 4 篇 / 20 页），却在其上堆 21 条手写几何规则；`#1054` / PR `#1058` 为极少数人的 PDF Vim `j/k` 快捷键，往主干合入 43 KB RFC 对应的 `keyboard ownership`、调外部云模型猜划词意图的 `Decision Gateway` 及**零 UI 入口、纯内存空转的 `Proactive Suggestion Coordinator`** | **教训 #70 #84 #85**（大样本异构语料 + 独立留出集定线，如 CiteMine 300/600/50,000 篇）、**第一原则 #19**（伪需求三问） |
 
 ---
 
@@ -154,6 +159,6 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 ## 来源
 
 - 仓库源码与文档：[`poco-ai/Agentero`](https://github.com/poco-ai/Agentero)（commit `c159bd2d`，核查路径：`AGENTS.md`、`docs/architecture.md`、`docs/backend/{search,academic-search-apis,paper-import,institution-proxy,connector,builtin-provider,mcp,context,citation-parsing,decision,agent}.md`、`docs/frontend/{pdf-layout-analysis,research-tables,writing}.md`、`docs/development/rfc-scholarly-data-resolution.md`、`crates/agentero-core/src/features/{markdown/search.rs,context/service.rs,paper/import/institution_proxy/*,paper/discovery/coolpapers.rs,paper/analyze/refs/citing.rs,paper/scholar_api/identifiers/fallback.rs}`、`src-tauri/src/features/jev/service.rs`、`templates/vault/.agents/skills/*`）
-- Agentero Issues / PRs：`#515`、`#652`、`#677`、`#685`、`#774`、`#793`、`#814`、`#848`、`#973`、`#1053`、`#1056`、`#1071`、`#1096`（ROADMAP）、`#1147`
+- Agentero Issues / PRs：`#417`、`#515`、`#625`、`#652`、`#677`、`#681`、`#685`、`#719`、`#774`、`#788`、`#793`、`#814`、`#848`、`#973`、`#1018`、`#1048`、`#1053`、`#1054`、`#1056`、`#1058`、`#1071`、`#1096`（ROADMAP）、`#1123`、`#1147`、`#1151`、`#1152`、`#1153`、`#1165`、`#1166`、`#1168`、`#1169`、`#1170`、`#1171`
 - Cool Papers 线上与仓库：[`https://papers.cool`](https://papers.cool)（2026-11-18 内置浏览器实测首页、`/arxiv/search`、`/venue/search`、`/arxiv/2602.01203`、`/arxiv/2603.14337`）· [`bojone/papers.cool`](https://github.com/bojone/papers.cool)（`README.md` 及 Issues `#35`、`#75`、`#102`、`#104`、`#106`、`#108`）
 - 本项目对照文档：`docs/research/2026-10-20-competitor-recheck.md`、`docs/research/2026-04-02-scholaraio-competitive-analysis.md`、`docs/research/2026-06-06-liteparse-evaluation.md`、`docs/plans/2026-04-24-browser-download-design.md`、`docs/plans/abandoned.md`
