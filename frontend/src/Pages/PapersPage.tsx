@@ -22,7 +22,8 @@ import { usePaperUpload } from "./Papers/usePaperUpload";
 import { SelectionBar, SelectionToggle, usePaperSelection } from "@/Features/Papers/Selection";
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
 import { LibraryPicker } from "@/Components/LibraryPicker";
-import { defaultTargetLibrary, isDeepResearchLibrary, libraryNameMap, writePreferredLibraryId } from "@/Lib/Libraries";
+import { isDeepResearchLibrary, libraryNameMap, writePreferredLibraryId } from "@/Lib/Libraries";
+import { useTargetLibrary } from "@/Lib/useTargetLibrary";
 import { LibraryActions } from "./Papers/LibraryActions";
 import { Segmented, CHUNK_WINDOW } from "./Papers/Shared";
 import { IconButton } from "@/Components/Ui";
@@ -45,10 +46,7 @@ export function PapersPage() {
   const libraryNames = useMemo(() => libraryNameMap(libraries), [libraries]);
   // The list spans every library unless filtered; uploads go to a chosen target library.
   const [libraryFilter, setLibraryFilter] = useState<string | null>(null);
-  const [targetLibraryId, setTargetLibraryId] = useState<string | null>(null);
-  useEffect(() => {
-    if (targetLibraryId == null && libraries.length > 0) setTargetLibraryId(defaultTargetLibrary(libraries));
-  }, [libraries, targetLibraryId]);
+  const [targetLibraryId, setTargetLibraryId] = useTargetLibrary(libraries);
   const [papers, setPapers] = useState<PaperMetadata[]>([]);
   const [total, setTotal] = useState(0);
   const [stats, setStats] = useState<PaperStatsResponse | null>(null);
@@ -287,9 +285,8 @@ export function PapersPage() {
               void loadLibraries();
             }}
             onChanged={() => void loadLibraries()}
-            onDeleted={(id) => {
+            onDeleted={() => {
               setLibraryFilter(null);
-              if (targetLibraryId === id) setTargetLibraryId(null);
               void loadLibraries();
             }}
           />

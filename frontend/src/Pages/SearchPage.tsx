@@ -10,7 +10,8 @@ import { useFindSurface } from "@/Features/Find/Context";
 import { progressDetailMessage, statusDetailMessage } from "@/Lib/Progress";
 import { useQueryStore, type EvidenceEvent } from "@/Stores/QueryStore";
 import { useLibraryStore } from "@/Stores/LibraryStore";
-import { defaultTargetLibrary, libraryLabel } from "@/Lib/Libraries";
+import { libraryLabel } from "@/Lib/Libraries";
+import { useTargetLibrary } from "@/Lib/useTargetLibrary";
 import type { QueryRequest } from "@/Lib/Api/Types";
 import { FOCUS_SEARCH_EVENT } from "@/Layout";
 import { Button, ToolbarDivider } from "@/Components/Ui";
@@ -62,13 +63,10 @@ export function SearchPage() {
   const loadLibraries = useLibraryStore((state) => state.load);
   // Scope is chosen per search: every library by default, or one. Online papers need a home.
   const [scopeLibraryId, setScopeLibraryId] = useState<string | null>(null);
-  const [ingestLibraryId, setIngestLibraryId] = useState<string | null>(null);
+  const [ingestLibraryId, setIngestLibraryId] = useTargetLibrary(libraries);
   useEffect(() => {
     if (libraries.length === 0) void loadLibraries();
   }, [libraries.length, loadLibraries]);
-  useEffect(() => {
-    if (ingestLibraryId == null && libraries.length > 0) setIngestLibraryId(defaultTargetLibrary(libraries));
-  }, [ingestLibraryId, libraries]);
   const [question, setQuestion] = useState("");
   const [searchMode, setSearchMode] = useState<QuickSearchMode>("hybrid");
   // A run's own mode once it exists (restored with it); a new search's from the composer.
