@@ -593,8 +593,9 @@ check(
 );
 check(
   "anchor ownership permits only minimum fields for a distinct inference",
-  writerPrompt.includes("same complete endpoint tuple or conclusion already appears for the same argumentative job") &&
-    writerPrompt.includes("minimum numeric field needed to support that new inference") &&
+  writerPrompt.includes("If the same complete tuple already appears for the same argumentative job") &&
+    writerPrompt.includes("may retain only the minimum numeric field it needs") &&
+    writerPrompt.includes("Each return adds a layer") &&
     !writerPrompt.includes("redundant even if the surrounding argument differs"),
 );
 
@@ -627,7 +628,8 @@ check(
 check(
   "terms are defined inside the sentence, consistent with the parenthesis rule",
   !writerPrompt.includes("add a brief parenthetical explanation") &&
-    writerPrompt.includes("explain it inside the sentence with a relative clause"),
+    writerPrompt.includes("is explained inside the sentence with a relative clause") &&
+    writerPrompt.includes("A term the argument rests on gets its own sentences before it is used"),
 );
 check(
   "the revision agent writes under the same style rules as the writer",
