@@ -10,6 +10,7 @@ import {
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
 import { HANDOFF_END, HANDOFF_START, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/WriterFences";
+import type { OutlineSection } from "@/Types/DeepResearch";
 
 // ── Writer: Section-level agent loop prompt ──────────────
 
@@ -306,7 +307,7 @@ export function buildOutlineUserPrompt(
     ``,
     `## Requirements`,
     `- Usually 4-9 sections total, chosen from the conceptual breadth of the user's question and the number of distinct claims (hard maximum 12). Use 4-5 for a narrow or evidence-sparse review (such as a single-mechanism question, a focused PICO comparison, or a specific experimental memo, even if background searches returned 60+ papers in the library) and 6-9 for a broad, evidence-rich review. Four sections are appropriate only when two distinct body arguments are sufficient for the terminal Discussion to synthesize. Never split one claim merely to increase the count`,
-    `- If the question states a target length, choose the number of sections so their budgets add up to it: an introduction is about 400-550 words, a body section 500-700, the Discussion 600-800 (in Chinese about 1.6 characters per word)`,
+    `- If the question states a target length, choose the number of sections so their budgets add up to it: an introduction is about ${SECTION_WORD_BUDGETS.introduction.join("-")} words, a Foundations section ${SECTION_WORD_BUDGETS.foundation.join("-")}, a body section ${SECTION_WORD_BUDGETS.analysis.join("-")}, the Discussion ${SECTION_WORD_BUDGETS.discussion.join("-")} (in Chinese about 1.6 characters per word)`,
     `- Do NOT include Abstract. It is written separately`,
     `- Do NOT pre-allocate evidence. The Writer will search for evidence during writing`,
     `- Section titles are short headings, as in a published review: the topic, optionally with a brief claim, in at most about 10 English words or 20 Chinese characters. The full argument belongs in "direction"`,
@@ -421,6 +422,19 @@ export function buildAvailabilityUserPrompt(
     `- After the last item, output ${AVAILABILITY_END} on its own line`,
   ].join("\n");
 }
+
+/**
+ * Main-body prose per section, in words (tables, boxes and figures excluded). Foundations is the
+ * section that teaches, so it gets the most room after the Discussion (user, 11-21: lengthen the
+ * report moderately rather than compress the explanations).
+ */
+export const SECTION_WORD_BUDGETS: Record<OutlineSection["role"], readonly [number, number]> = {
+  introduction: [500, 700],
+  foundation: [700, 1000],
+  analysis: [600, 850],
+  application: [600, 850],
+  discussion: [600, 800],
+};
 
 export const SECTION_PROSE_PROMPT =
   "SYSTEM: Research for this section is over. Now write the section. " +

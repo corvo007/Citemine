@@ -34,6 +34,7 @@ import {
   buildAvailabilityUserPrompt,
   buildAbstractUserPrompt,
   SECTION_PROSE_PROMPT,
+  SECTION_WORD_BUDGETS,
   SECTION_HANDOFF_PROMPT,
 } from "./WriterPrompts";
 import {
@@ -1292,14 +1293,7 @@ async function writeSectionWithAgentLoop(
   const sectionIndex = outline.sections.indexOf(currentSection);
   const inferredRole =
     currentSection.role ?? (sectionIndex === outline.sections.length - 1 ? "discussion" : "analysis");
-  const [minWords, maxWords] =
-    inferredRole === "introduction"
-      ? [400, 550]
-      : inferredRole === "foundation"
-        ? [350, 500]
-        : inferredRole === "discussion"
-          ? [600, 800]
-          : [500, 700];
+  const [minWords, maxWords] = SECTION_WORD_BUDGETS[inferredRole];
   // A Chinese report needs the budget in characters; "words" leaves the unit to the model.
   const sectionLengthBudget = /[\u3400-\u9fff]/u.test(question)
     ? `${Math.round(minWords * 1.6)}-${Math.round(maxWords * 1.6)} Chinese characters`
@@ -1352,7 +1346,7 @@ async function writeSectionWithAgentLoop(
     `Do not shorten, paraphrase, renumber, or omit that heading.`,
     `Section role: ${inferredRole}`,
     `Argument direction: ${currentSection.direction}`,
-    `Length budget: ${sectionLengthBudget} of main-body prose (excluding Markdown tables, callout boxes, and Mermaid code blocks). Treat the upper bound as an editorial ceiling. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map or terminal synthesis. A governing idea introduced earlier may return here one level deeper.`,
+    `Length budget: ${sectionLengthBudget} of main-body prose (excluding Markdown tables, callout boxes, and Mermaid code blocks). Treat the upper bound as an editorial ceiling. Spend the budget unevenly: most of it goes to the two or three ideas this section turns on, and a supporting point gets a sentence or a table row. If evidence is abundant, prioritize the sources and inferences that advance this section's unique argument. Do not repeat another section's evidence map or terminal synthesis. A governing idea introduced earlier may return here one level deeper.`,
     `Citation breadth: each search page lists distinct papers. When more than one of them supports a claim you make, cite all of them at that claim. Members of one family that support the same point are cited together at the sentence about the group or in their table rows, and they do not each need a clause of prose. The reviewer receives the list of papers you were shown but did not cite.`,
     currentSection.table != null
       ? `Table: this section carries a planned Markdown table (${currentSection.table}). Place a standalone bold caption line (**表 1. ...** or **Table 1. ...**) immediately above the table, put exact decimals, percentages, intervals, sample sizes, and secondary parameters inside the table (at most 7 text columns), never replay individual table cell decimals or percentages in surrounding prose sentences (even when dissecting a pivotal cohort from that table), and never write literal table numbers (表 1 / Table 1) in prose sentences.`
