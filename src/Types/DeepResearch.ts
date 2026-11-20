@@ -502,6 +502,8 @@ export const outlineSectionSchema = z.object({
   table: z.string().trim().min(1).optional(),
   /** Optional one-sentence description of the local conceptual primer, boundary note, or criteria box this section carries. */
   box: z.string().trim().min(1).optional(),
+  /** Plain-language questions a newcomer can answer after this section, planned so its argument does not presuppose them. */
+  teaches: z.array(z.string().trim().min(1)).optional(),
   /** Planned at outline time, where the report's structure is decided; the section writer draws it. */
   figure: outlineFigureSchema.optional(),
 });
@@ -585,6 +587,7 @@ const checkpointSectionSchema = z.object({
   role: z.enum(["introduction", "foundation", "analysis", "application", "discussion"]),
   table: z.string().trim().min(1).optional(),
   box: z.string().trim().min(1).optional(),
+  teaches: z.array(z.string().trim().min(1)).optional(),
   figure: checkpointFigureSchema.optional(),
 });
 

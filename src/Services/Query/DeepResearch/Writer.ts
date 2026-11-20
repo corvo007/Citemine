@@ -146,7 +146,9 @@ function formatSectionRoleMap(sections: WrittenSection[], outlineSections?: Outl
       const plannedTable =
         outlineSections?.[index]?.table != null ? ` | planned table: ${outlineSections[index]!.table}` : "";
       const plannedBox = outlineSections?.[index]?.box != null ? ` | planned box: ${outlineSections[index]!.box}` : "";
-      return `${index + 1}. ${section.title}: role=${role}${terminal}${plannedTable}${plannedBox}`;
+      const teaches = outlineSections?.[index]?.teaches ?? [];
+      const plannedTeaching = teaches.length > 0 ? ` | planned teaching questions: ${teaches.join(" / ")}` : "";
+      return `${index + 1}. ${section.title}: role=${role}${terminal}${plannedTable}${plannedBox}${plannedTeaching}`;
     })
     .join("\n");
 }
@@ -1244,7 +1246,7 @@ async function writeSectionWithAgentLoop(
   const outlineSummary = outline.sections
     .map(
       (s, i) =>
-        `${i + 1}. ${s.title}: ${s.direction}${s.table != null ? ` [Table: ${s.table}]` : ""}${s.box != null ? ` [Box: ${s.box}]` : ""}${s.figure != null ? ` [Figure: ${s.figure.type}]` : ""}`,
+        `${i + 1}. ${s.title}: ${s.direction}${s.table != null ? ` [Table: ${s.table}]` : ""}${s.box != null ? ` [Box: ${s.box}]` : ""}${s.teaches != null && s.teaches.length > 0 ? ` [Teaches: ${s.teaches.join(" / ")}]` : ""}${s.figure != null ? ` [Figure: ${s.figure.type}]` : ""}`,
     )
     .join("\n");
 
@@ -1304,6 +1306,7 @@ async function writeSectionWithAgentLoop(
   const plannedFigure = currentSection.figure;
   const boxesUsed = countBoxes(previousSections.map((s) => s.text));
   const plannedBox = currentSection.box;
+  const plannedTeaching = (currentSection.teaches ?? []).slice(0, 4);
 
   // Prefix-cache–friendly layout: stable → monotonically growing → per-section variable (small)
   // previousSectionText grows by one section each iteration — placing it before per-section
@@ -1363,6 +1366,11 @@ async function writeSectionWithAgentLoop(
       : boxesUsed >= MAX_BOXES_PER_REPORT || inferredRole === "introduction"
         ? [`Callout box: do not include a callout box in this section.`]
         : []),
+    ...(plannedTeaching.length > 0
+      ? [
+          `Concepts this section teaches: the outline planned that a reader new to the field can answer the questions below after reading this section. Answer them in this order, each in its own paragraph of plain words with one concrete example or everyday comparison, before the section's evidence relies on them. These paragraphs draw on textbook-level knowledge of the field and need no citation. Specialist detail, measurements, and named studies wait until the questions are answered.\n${plannedTeaching.map((item, i) => `${i + 1}. ${item}`).join("\n")}`,
+        ]
+      : []),
     ...buildRoleTaskInstructions(inferredRole, handoff.unresolvedSourceClaims),
     ``,
     ...(paperInventory.length > 0
