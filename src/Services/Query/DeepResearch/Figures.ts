@@ -144,7 +144,8 @@ export function figureRuleIssue(figures: ReportFigure[], maxFigures = MAX_FIGURE
     if (nodes > MAX_NODES)
       return `the figure has ${nodes} nodes, at most ${MAX_NODES} (otherwise it belongs in a table)`;
     if (figure.keyword === "timeline") {
-      const periods = timelinePeriodLines(figure.code).length;
+      // A line that opens with ":" continues the period above it with another event.
+      const periods = timelinePeriodLines(figure.code).filter((line) => !line.startsWith(":")).length;
       if (periods > MAX_TIMELINE_PERIODS) {
         return `the timeline has ${periods} time-period columns, at most ${MAX_TIMELINE_PERIODS} fit legibly across a page (stack coeval events on one period line with "period : event 1 : event 2", or select the ${MAX_TIMELINE_PERIODS} decisive milestones)`;
       }
@@ -290,7 +291,8 @@ export function inlineTableNumberIssue(text: string): string | null {
     if (trimmed.startsWith("|") && trimmed.endsWith("|")) continue;
     if (captionOrTableRegex.test(trimmed)) continue;
     // Match literal table references like "表 1", "表 N", "Table 1", "Table N" while avoiding "Table of"
-    const match = /(?:表\s*(?:\d+|[Nn](?![A-Za-z]))|\bTable\s+(?:\d+|[Nn]\b))/u.exec(trimmed);
+    // and the words 发表 / 代表 before a count ("发表 12 篇", "代表 3 种").
+    const match = /(?:(?<![发代])表\s*(?:\d+|[Nn](?![A-Za-z]))|\bTable\s+(?:\d+|[Nn]\b))/u.exec(trimmed);
     if (match != null) {
       return `the text mentions "${match[0]}" by its literal number. Refer to a table without a literal number (for example '下表' or 'the table below'), because tables are renumbered at assembly`;
     }
