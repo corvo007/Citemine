@@ -112,4 +112,8 @@ CLAUDE.md 有两条相关规则：单文件不超过 600 行、单一职责；�
 ### 6.5 没做的验证
 
 - 没跑 DR 轻量抽查与 `yarn test:retrieval`：全部是搬位置，类型检查、lint、前端 288 个测试和 CLI `--help` 比对覆盖了引用关系，没覆盖运行时行为。
-- 完整打包（`yarn build:backend`）在 worktree 里跑不了：worktree 的 `node_modules` 里 docext 原生包是旧版（要求 API v5），和本次改动无关；开发模式下守护进程用新路径能启动。
+- 完整打包在 worktree 里跑不了（worktree 的 docext 原生包是旧版，要求 API v5，与本次改动无关）；合并后在 main 上补做了：`yarn build:backend` 通过，打包出的守护进程能启动，`scripts/time-local-extraction.ts` 跑 `packages/docext/test/sample.pdf` 走通了拆分后的本地提取路径。
+
+### 6.6 和 03-19 管线重构的关系
+
+[`2026-03-19-pipeline-restructure.md`](2026-03-19-pipeline-restructure.md) 修的第 1 个问题是「`OnlineSearch.ts` 搜索编排 + 论文获取 + 管线调度三合一」。这次拆的 `Services/Library/Operations.ts` 是同一种腐化又长了一轮：名为 Library，装的是在线搜索、候选排序和入库。03-19 定下的分层（流式连接、BaseStep 统一横切、下载 + OCR + 入库只在 `IngestionPipeline.ts`）一直在用，后来的名额按排名给、浏览器扩展回退、溯源与 tracing 都是往这个骨架里加；它管不到的是「新功能写进第一个调用它的文件」（第一原则 #4）。所以文件归属要随功能增长定期复查，不是一次整理就够。03-19 第 1 层的 `runWithFallback` 级联已在 05-05 换成并发竞速（`Lib/Concurrency/RaceFirstSuccess`），分层没受影响。

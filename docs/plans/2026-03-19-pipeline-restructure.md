@@ -4,6 +4,7 @@
 **日期：** 2026-03-19
 **状态：** 已实施（2026-03-20），待端到端验证
 **前置：** 论文元数据完善（`2026-03-19-paper-metadata-enhancement.md`）已部分实施
+**后续：** 11-21 文件整理又拆了一次同类腐化（`Services/Library/Operations.ts` 混了搜索、排序、入库），以及本文分层哪些留下、哪些被换掉，见 [`2026-11-17-large-file-cleanup.md`](2026-11-17-large-file-cleanup.md) §6.6
 
 ---
 
