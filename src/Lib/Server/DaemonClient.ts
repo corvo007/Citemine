@@ -19,7 +19,7 @@ import {
   type PaperMetadata,
 } from "@/Types/Library";
 import { resolveDataDir } from "@/Lib/Paths";
-import { daemonHealthSchema, legacyHealthSchema, startupErrorSchema, type DaemonHealth } from "@/Types/Daemon";
+import { daemonHealthSchema, startupErrorSchema, type DaemonHealth } from "@/Types/Daemon";
 import { StartupError } from "@/Lib/Errors/StartupError";
 import { formatIdentity, planDaemonReuse, type DaemonIdentity } from "@/Lib/Server/Version";
 
@@ -83,7 +83,7 @@ async function readDaemonHealth(url: string): Promise<DaemonHealth | null> {
     return null; // No listener or a timed-out listener: try starting the daemon.
   }
   const stopHint = `stop it with \`citemine stop\`, \`curl -X POST ${url}/shutdown\` or by ending its process, then retry`;
-  const message = `Port at ${url} is occupied by a service without CiteMine daemon identity — another program, or a CiteMine daemon from before 2026-10-27. Stop that program or choose another port (CITEMINE_PORT); for an old CiteMine, ${stopHint}.`;
+  const message = `Port at ${url} is occupied by a service without CiteMine daemon identity — another program, or a CiteMine daemon from another version. Stop that program or choose another port (CITEMINE_PORT); for a CiteMine daemon, ${stopHint}.`;
   if (!res.ok) throw new StartupError("PORT_IN_USE", message);
   let body: unknown;
   try {
@@ -93,27 +93,14 @@ async function readDaemonHealth(url: string): Promise<DaemonHealth | null> {
   }
   const parsed = daemonHealthSchema.safeParse(body);
   if (parsed.success) return parsed.data;
-  if (legacyHealthSchema.safeParse(body).success) {
-    throw new StartupError(
-      "SERVICE_INCOMPATIBLE",
-      `Port at ${url} answers like a CiteMine daemon from before 2026-10-27, which cannot report its version or data directory. To replace it, ${stopHint}.`,
-    );
-  }
   throw new StartupError("PORT_IN_USE", message);
 }
 
-async function probeDaemon(port: number, recorded = false): Promise<DaemonHealth | null> {
+async function probeDaemon(port: number): Promise<DaemonHealth | null> {
   try {
     return await readDaemonHealth(`http://127.0.0.1:${port}`);
   } catch (cause) {
-    if (recorded && cause instanceof StartupError && cause.code === "SERVICE_INCOMPATIBLE") {
-      throw new StartupError(
-        "SERVICE_INCOMPATIBLE",
-        "An older CiteMine service is still running for this data directory. Close that service and reopen CiteMine to use the current version.",
-        { cause },
-      );
-    }
-    if (cause instanceof StartupError && ["PORT_IN_USE", "SERVICE_INCOMPATIBLE"].includes(cause.code)) {
+    if (cause instanceof StartupError && cause.code === "PORT_IN_USE") {
       process.stderr.write(`Port ${port} is used by another service; looking for an available CiteMine service.\n`);
       return null;
     }
@@ -155,7 +142,7 @@ export async function connectDaemon(
   const expected = opts?.expected;
 
   // Health check — already running?
-  const health = await probeDaemon(port, recordedPort != null);
+  const health = await probeDaemon(port);
   if (recordedPort != null && health == null) {
     // A previous process may be shutting down, starting, or no longer identifiable.
     // The ownership lock below prevents a second daemon from touching its databases.
@@ -163,7 +150,7 @@ export async function connectDaemon(
   }
   if (health != null && usesDataDirectory(health)) {
     const plan = expected == null ? "reuse" : planDaemonReuse(health, expected);
-    if (expected == null || plan === "reuse") return { port, started: false, frontend: health.frontend === true };
+    if (expected == null || plan === "reuse") return { port, started: false, frontend: health.frontend };
     const mismatch = `CiteMine at ${url} runs ${formatIdentity(health)}; this client needs ${formatIdentity(expected)}.`;
     if (plan === "refuse") {
       throw new StartupError(
@@ -254,7 +241,7 @@ export async function connectDaemon(
       }
       rmSync(startErrorPath, { force: true });
       process.stderr.write("Daemon ready.\n");
-      return { port: actualPort ?? port, started: exitCode === undefined, frontend: ready.frontend === true };
+      return { port: actualPort ?? port, started: exitCode === undefined, frontend: ready.frontend };
     }
     if (exitCode !== undefined && existsSync(startErrorPath)) {
       const failure = startupErrorSchema.parse(JSON.parse(readFileSync(startErrorPath, "utf8")));

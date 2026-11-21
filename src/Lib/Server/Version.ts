@@ -38,7 +38,7 @@ function hashFile(path: string): Promise<string> {
   });
 }
 
-/** `build`: release id, `null` = development build, absent = daemon older than build ids. */
+/** `build`: release id, `null` = development build. */
 export type DaemonIdentity = Pick<DaemonHealth, "version" | "build">;
 
 /**
@@ -47,12 +47,10 @@ export type DaemonIdentity = Pick<DaemonHealth, "version" | "build">;
  */
 export function planDaemonReuse(running: DaemonIdentity, wanted: DaemonIdentity): "reuse" | "restart" | "refuse" {
   if (wanted.build == null) return running.version === wanted.version ? "reuse" : "refuse";
-  if (running.build === undefined) return "refuse";
   if (running.build === null) return running.version === wanted.version ? "reuse" : "refuse";
   return running.version === wanted.version && running.build === wanted.build ? "reuse" : "restart";
 }
 
 export function formatIdentity(identity: DaemonIdentity): string {
-  if (identity.build === undefined) return `${identity.version} (no build id; older than 2026-10-31)`;
   return identity.build === null ? `${identity.version} (development build)` : `${identity.version}+${identity.build}`;
 }
