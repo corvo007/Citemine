@@ -120,7 +120,7 @@ import {
   harmonizePaperEvidence,
   paperIdentityGroups,
   paperSourceUnit,
-} from "@/Services/Query/DeepResearch/EvidenceIdentity";
+} from "@/Lib/Evidence/EvidenceIdentity";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import { domainSourcesInPlay, formatSourceActivity, type SourceActivityEntry } from "./SourceActivity";
 

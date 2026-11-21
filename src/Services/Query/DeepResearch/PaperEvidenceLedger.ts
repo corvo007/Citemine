@@ -9,7 +9,7 @@ import {
   normalizeEvidenceDoi,
   normalizeEvidencePmid,
   normalizeEvidenceTitle,
-} from "./EvidenceIdentity";
+} from "@/Lib/Evidence/EvidenceIdentity";
 
 type EvidenceRegistry = Map<string, DrEvidenceItem>;
 

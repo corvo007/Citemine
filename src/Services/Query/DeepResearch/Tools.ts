@@ -46,7 +46,7 @@ import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { sanitizeLlmArgs, parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { formatEvidenceBlocks, formatChunkLabel } from "@/Lib/Evidence/EvidenceBlocks";
-import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
+import { limitChunksPerPaper } from "@/Lib/Evidence/EvidenceIdentity";
 import { refreshPaperEvidence, registerPaperEvidence } from "@/Services/Query/DeepResearch/PaperEvidenceLedger";
 import { log } from "@/Lib/Logger";
 import { dedupeQueries } from "@/Lib/Query/OnlineRankScoring";

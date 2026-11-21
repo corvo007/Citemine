@@ -4,7 +4,7 @@
  */
 
 import { pairStraightQuotes } from "@/Lib/Report/CjkTypography";
-import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
+import { limitChunksPerPaper } from "@/Lib/Evidence/EvidenceIdentity";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { NormalizedPaper } from "@/Types/Retrieval";
