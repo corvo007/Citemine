@@ -13,6 +13,8 @@
 > **10-26 结案**：复盘条目全部处理完。仍开着的 W-13 Phase 2（数值图）、W-15/16/17、P1-1（续跑待真实失败验证）、P2-b（入库长尾观察）、P2-c（待下次完整运行确认），以及研究阶段供给问题（`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1），转入 `CLAUDE.md`「持续 · DR 写作质量」，每次完整 DR 运行后复查。10-26 BNCT 完整运行（`q-1792978025551-6uirvv`）：40 分钟、$0.60、73 篇引用、2 张图。
 >
 > **11-02 起开着的项以本文件为准**（`CLAUDE.md` 只留指针）。除上面各行外还挂着：篇幅超 editorial ceiling 与少量 table / prose replay；续跑后半程检查点已补齐（`docs/reports/2026-10-27-dr-finalization-checkpoints.md`），待新的真实失败复查；入库长尾与 OpenAlex 429 待下次完整运行确认（P2-b、P2-c）；研究笔记的尾巴见 `docs/plans/2026-05-07-handoff-notes-as-research-artifact.md` §0.5（交接卡片待完整运行核对、修订理由的标签格式规则未加、节重写 API 未做）。
+>
+> **相关设计与报告（11-21 从 `CLAUDE.md` 移入）**：`docs/plans/2026-11-18-dr-callout-box-design.md`（W-25 专栏）、`docs/plans/2026-11-18-dr-narrative-pedagogy-and-numeric-restraint.md`（W-26 叙事漏斗与数字分工、W-27 正文坡度）、`docs/reports/2026-11-18-dr-introduction-and-prompt-generalization.md`、`docs/reports/2026-11-21-dr-readability-prompt-changes.md`（11-21 可读性 prompt 净改动，哪些结论只有单轮支撑）、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1（研究阶段供给）。
 
 状态：✅ 已完成并验证 ｜ 🟡 已实现、待回放或 E2E 验证 ｜ 🔄 进行中 ｜ ⬜ 未开始 ｜ ⏸ 需要真实运行才能推进
 

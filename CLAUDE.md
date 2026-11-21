@@ -96,12 +96,14 @@
 
 ### 持续
 
-- **社媒痛点调研** — `docs/research/2026-04-14-social-media-pain-point-research.md`。每次功能上线前一轮；下一轮：前端上线前。
-- **竞品复查** — `docs/research/2026-10-20-competitor-recheck.md`。最近一轮 10-20，配合调研纪律的已调研清单。
-- **DR 写作质量** — `docs/plans/2026-10-24-dr-fix-tracker.md`（开着的项以它为准）；设计与过程：`docs/plans/2026-11-18-dr-callout-box-design.md`（W-25 专栏）、`docs/plans/2026-11-18-dr-narrative-pedagogy-and-numeric-restraint.md`（W-26 叙事漏斗与数字分工、W-27 正文坡度）、`docs/reports/2026-11-18-dr-introduction-and-prompt-generalization.md`、`docs/research/2026-10-24-dr-citation-breadth-review.md` §9.1。每次完整 DR 运行后对照优秀人类综述通读复查；11-21 可读性 prompt 的净改动与哪些结论只有单轮支撑见 `docs/reports/2026-11-21-dr-readability-prompt-changes.md`。
-- **全文提取质量** — `docs/reports/` 下 `2026-10-23-fulltext-path-audit.md`（末节挂着的问题）、`2026-10-24-tables-captions-notes-audit.md`、`2026-10-22-local-extraction-jats-eval.md`、`2026-11-10-table-split-rows-source.md`（表格拆行）、`2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`（默认表格模型）、`2026-11-10-glyph-classifier-comparison.md`（字形修复，遗留见 §5.9.5）；非证据分类器见 `docs/research/2026-11-10-evidence-classifier-research.md` §9。发现问题或抽检时按出版社 / 版式修，只改各来源本身；表格改动在仓库外 `work/layout-eval/fresh600/` 的 600 篇上判定；分类器判错的新样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训。
-- **检索质量** — `docs/plans/2026-11-07-second-stage-evidence-selection.md`（口径、协议、「挂着的事」）、`docs/reports/2026-11-15-retrieval-regression-rebuild.md`（42 题回归集、基线、噪声底）。不设绝对过线（11-15 用户决定），改检索 / 重排后跑 `yarn test:retrieval`（题集与标签在 `docs/reports/assets/retrieval-regression/`）配对比前后两版；标签是 AI 标签，未经人工核对；每季度扩非 BNCT、非临床题并人工抽检。挂着的标注工作见计划文档。
-- **语篇标签抽检** — `docs/plans/2026-11-14-discourse-label-usage.md`。新入库论文定期抽检「局限」（跨学科新论文上偏低）；只换阈值时跑 `scripts/discourse-remask.ts`，不用重新推理。
+每条一个入口文档，相关文档、做法与挂着的事都在入口里。
+
+- **社媒痛点调研** — `docs/research/2026-04-14-social-media-pain-point-research.md`；每次功能上线前一轮，下一轮在前端上线前
+- **竞品复查** — `docs/research/2026-10-20-competitor-recheck.md`；最近一轮 10-20
+- **DR 写作质量** — `docs/plans/2026-10-24-dr-fix-tracker.md`；每次完整 DR 运行后对照优秀人类综述通读复查
+- **全文提取质量** — `docs/reports/2026-10-23-fulltext-path-audit.md`；发现问题或抽检时按出版社 / 版式修
+- **检索质量** — `docs/plans/2026-11-07-second-stage-evidence-selection.md`；改检索 / 重排后跑 `yarn test:retrieval` 配对比前后两版，不设绝对过线
+- **语篇标签抽检** — `docs/plans/2026-11-14-discourse-label-usage.md`；新入库论文定期抽检「局限」
 
 ### 搁置
 

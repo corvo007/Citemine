@@ -2,6 +2,19 @@
 
 日期：2026-10-23。对象是 `fulltext_source='html_api'` 这条路径,即结构化全文（出版社 API / JATS XML / 出版社 HTML）,不含 PDF 提取。审计本身只读;审计中按用户决定做了一处解析器修复,见发现一。
 
+## 全文提取质量相关文档（11-21 从 `CLAUDE.md` 移入）
+
+本文档是「持续 · 全文提取质量」的入口。挂着的问题在本文末节。
+
+- `docs/reports/2026-10-24-tables-captions-notes-audit.md`：表格、图注、表注
+- `docs/reports/2026-10-22-local-extraction-jats-eval.md`：本地 PDF 提取对 JATS 的评测
+- `docs/reports/2026-11-10-table-split-rows-source.md`：表格拆行
+- `docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md`：默认表格模型（PubTables-v2 微调版）
+- `docs/reports/2026-11-10-glyph-classifier-comparison.md`：字形修复（原生层、只对拉丁文字；遗留见 §5.9.5，含 docext 0.5.0 未发布）
+- `docs/research/2026-11-10-evidence-classifier-research.md` §9：非证据分类器
+
+做法：发现问题或抽检时按出版社 / 版式修，只改各来源本身；表格改动在仓库外 `work/layout-eval/fresh600/` 的 600 篇上判定；分类器判错的新样例进训练集后用 `scripts/train-evidence-classifier.ts` 重训。
+
 ## 结论
 
 - **当前 JATS 解析器本身没有问题。** 用 173 篇 PMC JATS 作标准答案,解析器输出（入库过滤之前）的正文召回均值 97.8%,与本地 PDF 提取的 0.977 持平。
