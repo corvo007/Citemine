@@ -4,8 +4,8 @@ import {
   normalizedSafetyKey,
   canonicalFdaSafetyId,
   normalizeTrialSearchParams,
-} from "./DomainEvidenceIdentity";
-export { canonicalTrialId, canonicalFdaLabelId, canonicalFdaSafetyId } from "./DomainEvidenceIdentity";
+} from "@/Lib/Evidence/DomainEvidenceIdentity";
+export { canonicalTrialId, canonicalFdaLabelId, canonicalFdaSafetyId } from "@/Lib/Evidence/DomainEvidenceIdentity";
 import { formatTrialStatus } from "@/Providers/Domain/ClinicalTrials";
 import { formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
 import {

@@ -3,7 +3,7 @@ import type { z } from "zod";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop, type SearchLibraryPolicy, type ToolContext } from "./AgentLoop";
 import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool, resolveTools, searchedLibraries } from "./Tools";
-import { domainReference, withoutRawRecord } from "./DomainReference";
+import { domainReference, withoutRawRecord } from "@/Lib/Report/DomainReference";
 import type {
   CanonicalMandatoryDisclosureSection,
   DeepResearchConfig,
@@ -72,7 +72,7 @@ import {
   sectionsWithTableIssues,
   tablesDroppedByRevision,
   validateFigures,
-} from "./Figures";
+} from "@/Lib/Report/Figures";
 import {
   boxRuleIssue,
   boxesDroppedByRevision,

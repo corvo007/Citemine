@@ -6,7 +6,7 @@
 import { initFromDb } from "@/Lib/Vector/EmbeddingTableRouter";
 import { sqlite } from "@/DB/Client";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
-import { capPerWork } from "@/Services/Query/CandidateFusion";
+import { capPerWork } from "@/Lib/Query/CandidateFusion";
 import type { CandidateEvidence, QueryPlan } from "@/Types/Query";
 
 const QUERIES: Array<{ agent: string; query: string; topK: number; concepts: string[][] }> = [

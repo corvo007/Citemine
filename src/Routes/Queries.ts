@@ -34,7 +34,7 @@ import { cacheCandidates } from "@/Services/Online/CandidateStore";
 import { checkRequestedSources } from "@/Services/Online/SearchDispatch";
 import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
-import { capPerWork } from "@/Services/Query/CandidateFusion";
+import { capPerWork } from "@/Lib/Query/CandidateFusion";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { checkHealth } from "@/Lib/Errors/ServiceHealth";
 import { getSettings } from "@/Services/Settings";

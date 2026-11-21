@@ -5,10 +5,10 @@ import { retrievalViews, works, journalQualityCache, libraryWorks } from "@/DB/S
 import { listOrphanWorkIds } from "@/Services/Ingestion/IngestionRepository";
 import { and, inArray } from "drizzle-orm";
 import { TIER_LABELS } from "@/Lib/Evidence/EvidenceScore";
-import { rrfFuse } from "@/Services/Query/RRF";
+import { rrfFuse } from "@/Lib/Query/RRF";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
-import { bestViewPerObject } from "@/Services/Query/CandidateFusion";
+import { bestViewPerObject } from "@/Lib/Query/CandidateFusion";
 import { rerank } from "@/Services/Query/Reranker";
 import { uniqueQueryTexts, uniqueRouteCandidates } from "@/Lib/Query/RouteDedup";
 import {

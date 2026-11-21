@@ -10,20 +10,7 @@ import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepR
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
 import { formatEvidenceBlocks } from "@/Lib/Evidence/EvidenceBlocks";
-import {
-  extractFigures,
-  figureRuleIssue,
-  countFigures,
-  plannedFigureNumber,
-  figuresDroppedByRevision,
-  sectionsWithFigureIssues,
-  renumberFigureCaptions,
-  hasMarkdownTable,
-  inlineTableNumberIssue,
-  renumberTableCaptions,
-  tablesDroppedByRevision,
-  sectionsWithTableIssues,
-} from "@/Services/Query/DeepResearch/Figures";
+import { extractFigures, figureRuleIssue, countFigures, plannedFigureNumber, figuresDroppedByRevision, sectionsWithFigureIssues, renumberFigureCaptions, hasMarkdownTable, inlineTableNumberIssue, renumberTableCaptions, tablesDroppedByRevision, sectionsWithTableIssues } from "@/Lib/Report/Figures";
 import {
   extractBoxes,
   boxRuleIssue,

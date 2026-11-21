@@ -26,9 +26,9 @@ import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/Ev
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/Query/RouteDedup";
 import { localConceptGroups } from "@/Lib/Query/LexicalConcepts";
-import { rrfFuse } from "@/Services/Query/RRF";
+import { rrfFuse } from "@/Lib/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
-import { fuseCandidates, bestViewPerObject, keepCitedPapers } from "@/Services/Query/CandidateFusion";
+import { fuseCandidates, bestViewPerObject, keepCitedPapers } from "@/Lib/Query/CandidateFusion";
 import { ctxId, metaId } from "@/Lib/Evidence/ContextIds";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { questionNamingCitedPapers, questionWithoutCitations } from "@/Lib/Query/PaperMentions";
