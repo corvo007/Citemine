@@ -7,14 +7,12 @@ let runningTasks = 0;
 async function config() {
   return chrome.storage.local.get(["server", "token"]);
 }
-// 0.4.1 saved the raw input (e.g. "https://ezproxy.u.edu/login?url=") and skipped values it could
-// not use. A login prefix is read as its host; any other invalid value leaves proxy fallback off
-// and is reported in the popup, never thrown from an acquisition.
+// A saved value the extension cannot use leaves proxy fallback off and is reported in the popup,
+// never thrown from an acquisition.
 async function proxySettings() {
   const { proxyHost: saved = "" } = await chrome.storage.local.get("proxyHost");
   const value = String(saved);
-  const loginPrefix = /^(?:https:\/\/)?([^/?#]+)\/(?:login\/?)?(?:[?#].*)?$/i.exec(value.trim())?.[1];
-  const proxyHost = CiteMineCore.parseProxyHost(loginPrefix ?? value);
+  const proxyHost = CiteMineCore.parseProxyHost(value);
   return proxyHost == null ? { proxyHost: "", invalid: value } : { proxyHost };
 }
 async function api(path, init = {}) {

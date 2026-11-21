@@ -70,14 +70,9 @@ test("popup saves institutional settings independently of pairing and restores t
   } finally { dom.window.close(); }
 });
 
-test("popup reads a 0.4.1 login prefix as its host and flags an unusable saved value until replaced", async () => {
-  const saved = { proxyHost: "https://EZproxy.Example.edu/login?url=" };
+test("popup flags an unusable saved value until replaced", async () => {
+  const saved = { proxyHost: "http://ezproxy.example.edu/login?url=" };
   const context = worker(() => assert.fail("unpaired popup must not fetch"), saved);
-  const legacy = await openPopup(context);
-  assert.equal(legacy.window.document.getElementById("proxyHost").value, "ezproxy.example.edu");
-  assert.equal(legacy.window.document.getElementById("proxy-summary").textContent, "ezproxy.example.edu");
-  legacy.window.close();
-  saved.proxyHost = "http://ezproxy.example.edu/login?url=";
   const dom = await openPopup(context), $ = (id) => dom.window.document.getElementById(id);
   try {
     assert.equal($("proxyHost").value, saved.proxyHost);
@@ -94,10 +89,10 @@ test("popup reads a 0.4.1 login prefix as its host and flags an unusable saved v
   } finally { dom.window.close(); }
 });
 
-test("saved 0.4.1 proxy values: login prefixes still fall back, invalid values report the publisher error", async () => {
+test("saved proxy values: a host falls back, an unusable value reports the publisher error", async () => {
   const cases = [
-    ["https://EZproxy.Example.edu/login?url=", "ezproxy.example.edu"],
-    ["ezproxy.example.edu/login?qurl=", "ezproxy.example.edu"],
+    ["ezproxy.example.edu", "ezproxy.example.edu"],
+    ["https://EZproxy.Example.edu/login?url=", null],
     ["http://ezproxy.example.edu/login?url=", null],
     ["ezproxy.example.edu/menu", null],
   ];
@@ -111,7 +106,7 @@ test("saved 0.4.1 proxy values: login prefixes still fall back, invalid values r
     };
     const settings = await new Promise((reply) => context.onMessage({ type: "proxy-settings" }, { id: "test-extension" }, reply));
     assert.deepEqual({ ...settings.value }, host ? { proxyHost: host } : { proxyHost: "", invalid: proxyHost });
-    context.task = { articleUrl: canonical, id: "legacy", lease: "lease", deadline: Date.now() + 10000 };
+    context.task = { articleUrl: canonical, id: "saved", lease: "lease", deadline: Date.now() + 10000 };
     await vm.runInContext("processTask(task)", context);
     assert.equal(failures.length, 1);
     if (host) {
