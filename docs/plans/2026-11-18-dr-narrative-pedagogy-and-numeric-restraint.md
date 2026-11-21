@@ -253,6 +253,8 @@ const hasMainConclusionGap = handoff.unresolvedSourceClaims.some((c) => c.materi
 
 ### 阶段 3：正文坡度（11-21，prompt 已改，未回放）
 
+> 这一阶段的整理版（净改动、撤回项、验证表、哪些结论只有单轮支撑）见 `docs/reports/2026-11-21-dr-readability-prompt-changes.md`。下面是逐轮流水。
+
 - **起因：** 用户通读 `dr-test-1795070243873`（长上下文推理）后判断“还是太陡”，并指出 CircumVolve（CCS 2026，<https://gfw.report/publications/ccs26/zh/>）读着舒服。阶段 2 量的是散文小数密度，陡度不在数字上，这个指标看不到。
 - **读到的现象：** 漏斗只在引言第 1 段成立；第 2 段起直接使用未解释的概念（Key / Value、预填与解码、屋面模型）；正文每段引入六到八个方法名，各占半句；基础节在裁决争议而不是讲解。
 - **对照文章的做法：** 每个概念两到三句（是什么、怎么运作、局限在哪）；核心思想在摘要、引言、方法各层重讲，每次更具体；段首粗体标签，一段一件事；章首一句路线；一段里新出现的名字很少。
