@@ -9,7 +9,7 @@ import {
 } from "@/Services/Online/SearchDispatch";
 import { fillIncompleteCandidates } from "@/Services/Online/IncompleteCandidates";
 import { findCoCitationPath, type CoCitationPath } from "@/Services/Online/CoCitation";
-import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
+import { getS2Recommendations } from "@/Providers/Clients/SemanticScholar";
 import { getSettings } from "@/Services/Settings";
 import type { LiteraturePreference, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";

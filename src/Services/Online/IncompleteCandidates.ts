@@ -1,6 +1,6 @@
 import pMap from "p-map";
 import { getOpenAlexWorkByDoi } from "@/Providers/Search/OpenAlex";
-import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
+import { normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { searchS2InternalTitles } from "@/Providers/Search/SemanticScholarInternal";
 import { fillFromLookup, fillFromS2Batch } from "@/Services/Online/SearchDispatch";
 import { compareEnrichPriority } from "@/Lib/Query/OnlineRankScoring";

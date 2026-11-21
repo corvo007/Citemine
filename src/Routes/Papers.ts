@@ -45,7 +45,7 @@ import {
   isTaskKnown,
 } from "@/Lib/Pipeline/TaskRegistry";
 import { getSettings } from "@/Services/Settings";
-import { getS2Recommendations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
+import { getS2Recommendations, normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { checkHealth } from "@/Lib/Errors/ServiceHealth";
 import type {
   PaperListResponse,

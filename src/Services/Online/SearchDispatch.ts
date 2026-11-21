@@ -1,5 +1,5 @@
-import { batchLookupS2 } from "@/Providers/Search/SemanticScholar";
-import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
+import { batchLookupS2 } from "@/Providers/Clients/SemanticScholar";
+import { normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
 import { getSettings } from "@/Services/Settings";
 import { getSearchProvider } from "@/Lib/ProviderRouting/ProviderRegistry";

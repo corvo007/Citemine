@@ -2,7 +2,7 @@ import { z } from "zod";
 import { openAlexApiKey } from "@/Services/Settings";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
-import { getS2Citations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
+import { getS2Citations, normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { getOpenAlexCitations } from "@/Providers/Search/OpenAlex";
 import { referenceSources } from "@/Services/Online/ReferenceSources";
 import { getOpenCitationsCitations } from "@/Providers/Search/OpenCitations";
