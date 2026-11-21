@@ -151,13 +151,21 @@ export function findReusableFullTextByDoi(doi: string) {
     .get();
 }
 
-/** Check if a work already exists globally by DOI or title fingerprint (excludes orphans). */
+/**
+ * Check if a work already exists globally by DOI or title fingerprint. Works in no library are left out
+ * unless `includeOrphans`: a paper removed from every library stays stored, with its views and vectors,
+ * until the next start deletes it, so acquisition can take it back instead of fetching it again.
+ */
 export function findExistingWork(
   doi: string | null,
   fingerprint: string | null,
-  includeAbstractOnly = false,
+  opts: { includeAbstractOnly?: boolean; includeOrphans?: boolean } = {},
 ): ExistingWorkMatch | null {
-  const hasLibrary = exists(db.select().from(libraryWorks).where(eq(libraryWorks.workId, works.id)));
+  const includeAbstractOnly = opts.includeAbstractOnly === true;
+  const hasLibrary =
+    opts.includeOrphans === true
+      ? undefined
+      : exists(db.select().from(libraryWorks).where(eq(libraryWorks.workId, works.id)));
   const usable = includeAbstractOnly
     ? undefined
     : or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only"));
@@ -190,21 +198,6 @@ export function getWorkFileLocation(workId: string): string | null {
 export function getWorkEmbeddingStatus(workId: string): string | null {
   const row = db.select({ status: works.embeddingStatus }).from(works).where(eq(works.id, workId)).get();
   return row?.status ?? null;
-}
-
-/**
- * Cross-library content reuse: find any work with the given DOI that has a contentHash.
- * Used to skip PDF download when another library already has the same paper.
- */
-export function findCrossLibraryContent(doi: string): { contentHash: string } | null {
-  if (doi.length === 0) return null;
-  const row = db
-    .select({ contentHash: works.contentHash })
-    .from(works)
-    .where(and(sameDoi(doi), or(isNull(works.fulltextSource), ne(works.fulltextSource, "abstract_only"))))
-    .get();
-  if (row?.contentHash == null) return null;
-  return { contentHash: row.contentHash };
 }
 
 /** Write acquisition observability metadata to an existing work row */

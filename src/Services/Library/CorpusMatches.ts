@@ -14,7 +14,8 @@ export function findCorpusMatches(papers: NormalizedPaper[]): Map<NormalizedPape
   for (const paper of papers) {
     const doi = paper.doi ?? null;
     const fingerprint = computeTitleFingerprint(paper.title, paper.authors);
-    const match = findExistingWork(doi, fingerprint) ?? findExistingWork(doi, fingerprint, true);
+    const match =
+      findExistingWork(doi, fingerprint) ?? findExistingWork(doi, fingerprint, { includeAbstractOnly: true });
     if (match != null) workIds.set(paper, match.id);
   }
   const metadata = batchGetPaperMetadata([...new Set(workIds.values())]);

@@ -124,14 +124,6 @@ export function ensureContentAddressed(sourcePath: string, contentHash: string):
   return canonical;
 }
 
-/**
- * Check if a content-addressed PDF exists without having the file.
- * Used for cross-library DOI dedup: we know the hash from another library's work row.
- */
-export function hasContentFile(contentHash: string): boolean {
-  return existsSync(join(PAPERS_DIR, `${contentHash}.pdf`));
-}
-
 /** Canonical path for a content-addressed PDF */
 export function contentPath(contentHash: string): string {
   return join(PAPERS_DIR, `${contentHash}.pdf`);

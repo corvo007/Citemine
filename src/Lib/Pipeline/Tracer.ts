@@ -375,7 +375,7 @@ function buildAnalysis(
     provMap.set(s.name, e);
   }
   const acqTids = new Set(acqSpans.map((s) => s.tid));
-  const OUTCOME_SPANS = new Set(["download", "fulltext", "cross_library"]);
+  const OUTCOME_SPANS = new Set(["download", "fulltext"]);
   const successTids = new Set(
     acqSpans.filter((s) => OUTCOME_SPANS.has(s.name) && s.attrs["success"] === true).map((s) => s.tid),
   );

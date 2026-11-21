@@ -4,19 +4,12 @@ import { downloadStep } from "@/Services/Ingestion/Steps/DownloadStep";
 import {
   enrichMissingWorkMetadata,
   findExistingWork,
-  findCrossLibraryContent,
   findReusableFullTextByDoi,
   getWorkFileLocation,
 } from "@/Services/Ingestion/IngestionRepository";
 import { db } from "@/DB/Client";
 import { libraryWorks } from "@/DB/Schema";
-import {
-  hasContentFile,
-  contentPath,
-  fromStoredLocation,
-  STAGING_DIRS,
-  discardStagedPdf,
-} from "@/Services/Ingestion/ContentStore";
+import { fromStoredLocation, STAGING_DIRS, discardStagedPdf } from "@/Services/Ingestion/ContentStore";
 import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
@@ -63,7 +56,7 @@ export interface AcquisitionStats {
 }
 
 /**
- * Acquire papers: fulltext → cross-lib reuse → PDF download → metadata fallback.
+ * Acquire papers: stored work (local, orphans included) → fulltext → PDF download → metadata fallback.
  *
  * Key design: streaming — onAcquired fires as soon as each paper is obtained,
  * so downstream ingestion (OCR/embed) can start while other papers are still
@@ -179,7 +172,9 @@ function reuseIndexedWork(
   stats: AcquisitionStats,
   onSkipped: (workId: string, paper: NormalizedPaper) => void,
 ): boolean {
-  const match = findExistingWork(paper.doi ?? null, computeTitleFingerprint(paper.title, paper.authors));
+  const match = findExistingWork(paper.doi ?? null, computeTitleFingerprint(paper.title, paper.authors), {
+    includeOrphans: true,
+  });
   if (match == null) return false;
   const fileLocation = getWorkFileLocation(match.id);
   if (fileLocation == null) return false;
@@ -212,7 +207,8 @@ async function processPaper(
     attrs: { doi: paper.doi, fresh: config.fresh ?? false },
   });
   const fp = computeTitleFingerprint(paper.title, paper.authors);
-  const existingMatch = findExistingWork(paper.doi ?? null, fp);
+  // Orphans count: a paper removed from every library this run is still stored, and comes back without a fetch.
+  const existingMatch = findExistingWork(paper.doi ?? null, fp, { includeOrphans: true });
   const existingWorkId = existingMatch?.id ?? null;
   if (existingMatch != null && existingWorkId != null && config.fresh !== true) {
     const { metadata, enrichedFields } = tagExistingWork(existingMatch, paper, libraryId, config, stats, dedupTid);
@@ -309,33 +305,7 @@ async function processPaper(
         .setStatus("error");
     }
 
-    // 3. Cross-library reuse (via Repository — no direct db.*) — skipped in fresh mode
-    if (paper.doi != null && config.fresh !== true) {
-      const crossLib = findCrossLibraryContent(paper.doi);
-      if (crossLib != null && hasContentFile(crossLib.contentHash)) {
-        log.debug(
-          { module: "Acquisition" },
-          `Cross-library reuse: DOI=${paper.doi} (hash=${crossLib.contentHash.slice(0, 12)})`,
-        );
-        trace.push({ provider: "cross_library", success: true });
-        config.funnel?.recordAcquisition(paper, "success");
-        tracer?.addCompletedSpan("cross_library", Date.now(), 0, {
-          kind: "tool",
-          pid: PID.ACQUISITION,
-          tid,
-          attrs: { doi: paper.doi, success: true },
-        });
-        await onAcquired({
-          input: { workId, pdfPath: contentPath(crossLib.contentHash), sourceMode: "online", metadata },
-          fulltextSource: "cross_library",
-          acquisitionTrace: trace,
-        });
-        stats.acquired++;
-        return;
-      }
-    }
-
-    // 4. PDF download (via BaseStep — has semaphore + abort + timing). The PDF is staged until
+    // 3. PDF download (via BaseStep — has semaphore + abort + timing). The PDF is staged until
     // ingestion moves it into the store; one a stop or a failure leaves staged is removed.
     const savePath = join(STAGING_DIRS.online, `${workId}.pdf`);
     const dlStart = Date.now();
@@ -441,7 +411,7 @@ async function processPaper(
       })
       .setStatus("error");
 
-    // 5. Metadata fallback
+    // 4. Metadata fallback
     tracer?.event("paper_fallback_metadata", {
       pid: PID.ACQUISITION,
       tid,

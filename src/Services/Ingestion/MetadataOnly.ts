@@ -12,11 +12,9 @@ import { NotFoundError } from "@/Lib/Errors/ApiError";
 
 function findStoredWork(input: IngestionInput) {
   const metadata = input.metadata;
-  const match = findExistingWork(
-    metadata?.doi ?? null,
-    computeTitleFingerprint(metadata?.title, metadata?.authors),
-    true,
-  );
+  const match = findExistingWork(metadata?.doi ?? null, computeTitleFingerprint(metadata?.title, metadata?.authors), {
+    includeAbstractOnly: true,
+  });
   return db
     .select()
     .from(works)

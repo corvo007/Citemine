@@ -263,7 +263,9 @@ export async function executeGetReferences(
     const flags: string[] = [];
     const sources = cache.referenceSourceCount(paper);
     if (sources > 1) flags.push(`cited by ${sources} ingested papers this run`);
-    const existing = findExistingWork(paper.doi ?? null, computeTitleFingerprint(paper.title, paper.authors), true);
+    const existing = findExistingWork(paper.doi ?? null, computeTitleFingerprint(paper.title, paper.authors), {
+      includeAbstractOnly: true,
+    });
     if (existing != null) flags.push(`IN LIBRARY as ${existing.id}`);
     if (flags.length > 0) notes.set(candidate.candidateId, flags);
   });
