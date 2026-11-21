@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- bbox/detection access with validated indices */
+
 /**
  * Hybrid PDF extraction — MuPDF text + native addon layout/table detection.
  *
@@ -23,11 +24,11 @@
 
 import type { BBox, ContentRegion, ExtractionIssue, TextLine } from "@/Types/Retrieval";
 import type { LocalExtractionOptions } from "./LocalExtractorProtocol";
-import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, NativeBlock } from "@citemine/docext";
+import type { NativeDetection, NativePageData, NativeBlock } from "@citemine/docext";
 import { loadDocext, docext } from "@/Lib/Native/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDimensions } from "./PdfTextGeometry";
-import { reconstructTable, TableReconstructionError } from "./TableStructure";
+import { TableReconstructionError } from "./TableStructure";
 import { isOutsideMarginalLine, splitIndependentTableBoxes } from "./TableBandRepair";
 import {
   composeSpacingAccents,
@@ -41,14 +42,8 @@ import {
 import { tableTextInReadingOrder } from "./TableTextFallback";
 import { completeFigureRegions } from "./PdfFigureRegions";
 import { orderByLayout } from "./ReadingOrder";
-import { mergeContinuedTables } from "./TableContinuation";
 import { UnreadablePdfError } from "./Types";
-import {
-  createStageRecorder,
-  type StageRecorder,
-  type StageSpanTarget,
-  type StageTiming,
-} from "@/Lib/Pipeline/StageTimings";
+import { createStageRecorder, type StageSpanTarget, type StageTiming } from "@/Lib/Pipeline/StageTimings";
 import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
@@ -56,258 +51,37 @@ import { resolveDataDir, resolveResource } from "@/Lib/Paths";
 import { mkdirSync, readFileSync } from "node:fs";
 import { log } from "@/Lib/Logger";
 import { isNonEvidenceLayoutLabel } from "./LayoutLabels";
-
-// ── PPV3 Label Classification ─────────────────────────────────
-
-const EXCLUDE_LABELS = new Set([
-  "header",
-  "footer",
-  "number",
-  "header_image",
-  "footer_image",
-  "seal",
-  "formula_number",
-]);
-
-const CAPTION_LABELS = new Set(["figure_title"]);
-
-const TABLE_LABEL = "table";
-
-const IMAGE_LABELS = new Set(["image", "chart"]);
-
-const PPV3_TO_LAYOUT_LABEL: Record<string, string> = {
-  doc_title: "Title",
-  paragraph_title: "Section-header",
-  abstract: "Abstract",
-  display_formula: "Formula",
-  text: "Text",
-  content: "Text",
-  footnote: "Footnote",
-  vision_footnote: "Footnote",
-  algorithm: "Text",
-  vertical_text: "Text",
-  inline_formula: "Text",
-  figure_title: "Caption",
-};
-
-function ppv3ToLayoutLabel(ppv3Label: string): string {
-  return PPV3_TO_LAYOUT_LABEL[ppv3Label] ?? "Text";
-}
+import {
+  computeModeFontSize,
+  scaleDetsToPdf,
+  TABLE_LABEL,
+  IMAGE_LABELS,
+  EXCLUDE_LABELS,
+  CAPTION_LABELS,
+  PPV3_TO_LAYOUT_LABEL,
+  bboxOverlapRatio,
+  findPpv3LabelForBlock,
+  ppv3ToLayoutLabel,
+  detectFontLayoutLabel,
+} from "@/Providers/OCR/BlockLabels";
+import {
+  removeOverlappingDetections,
+  TextLineIndex,
+  matchTextInBox,
+  isTableRotated,
+  prepareRotatedTable,
+  buildMarkdownFromStructure,
+  detBoxToPdfBbox,
+  sameCrop,
+  rotatedTableBox,
+  matchTextLinesInBox,
+  mergeCrossPageTables,
+} from "@/Providers/OCR/DetectionText";
 
 // ── Main API ────────────────────────────────────────────────
 
 /** Runs on the local extraction thread; the OCR adapter and other callers reach it through LocalExtractorThread. */
 export type LocalDoclingConfig = LocalExtractionOptions & { signal?: AbortSignal; trace?: StageSpanTarget };
-
-// ── Y-sorted spatial index for text line matching ────────────
-
-class TextLineIndex {
-  private sorted: NativeTextLine[];
-  private maximumBottom: number[];
-  constructor(lines: NativeTextLine[]) {
-    this.sorted = [...lines].sort((a, b) => a.y - b.y);
-    let bottom = -Infinity;
-    this.maximumBottom = this.sorted.map((line) => (bottom = Math.max(bottom, line.y + line.h)));
-  }
-
-  linesInPdfBox(box: { x1: number; y1: number; x2: number; y2: number }): NativeTextLine[] {
-    const lines = this.sorted;
-    let lo = 0;
-    let hi = lines.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (this.maximumBottom[mid]! <= box.y1) lo = mid + 1;
-      else hi = mid;
-    }
-    const result: NativeTextLine[] = [];
-    for (let i = lo; i < lines.length && lines[i]!.y < box.y2; i++) {
-      const l = lines[i]!;
-      if (l.y + l.h > box.y1 && l.x < box.x2 && l.x + l.w > box.x1) result.push(l);
-    }
-    return result;
-  }
-}
-
-// ── Text matching helpers ─────────────────────────────────────
-
-function matchTextLinesInBox(index: TextLineIndex, imageBox: BBox): TextLine[] {
-  const z = PDF_RENDER_ZOOM;
-  const pdfBox = { x1: imageBox.x1 / z, y1: imageBox.y1 / z, x2: imageBox.x2 / z, y2: imageBox.y2 / z };
-  const matched = index.linesInPdfBox(pdfBox);
-  matched.sort((a, b) => {
-    const dy = a.y - b.y;
-    if (Math.abs(dy) > 3) return dy;
-    return a.x - b.x;
-  });
-  return matched.map((m) => ({
-    text: m.text,
-    bbox: { x1: m.x * z, y1: m.y * z, x2: (m.x + m.w) * z, y2: (m.y + m.h) * z },
-    font:
-      m.font != null
-        ? { name: m.font.name, family: m.font.family, size: m.font.size, weight: m.font.weight, style: m.font.style }
-        : undefined,
-  }));
-}
-
-function matchTextInBox(index: TextLineIndex, imageBox: BBox): string {
-  return matchTextLinesInBox(index, imageBox)
-    .map((l) => l.text)
-    .join(" ");
-}
-
-// ── Detection overlap removal ─────────────────────────────────
-
-function removeOverlappingDetections(detections: NativeDetection[]): NativeDetection[] {
-  const OVERLAP_THRESHOLD = 0.6;
-  const toRemove = new Set<number>();
-
-  for (let i = 0; i < detections.length; i++) {
-    if (toRemove.has(i)) continue;
-    for (let j = i + 1; j < detections.length; j++) {
-      if (toRemove.has(j)) continue;
-
-      const a = detections[i]!.box;
-      const b = detections[j]!.box;
-
-      const xLeft = Math.max(a[0], b[0]);
-      const yTop = Math.max(a[1], b[1]);
-      const xRight = Math.min(a[2], b[2]);
-      const yBottom = Math.min(a[3], b[3]);
-
-      if (xRight <= xLeft || yBottom <= yTop) continue;
-
-      const interArea = (xRight - xLeft) * (yBottom - yTop);
-      const areaA = (a[2] - a[0]) * (a[3] - a[1]);
-      const areaB = (b[2] - b[0]) * (b[3] - b[1]);
-      const minArea = Math.min(areaA, areaB);
-
-      if (minArea <= 0) continue;
-      if (interArea / minArea > OVERLAP_THRESHOLD) {
-        if (detections[i]!.score < detections[j]!.score) toRemove.add(i);
-        else if (detections[i]!.score > detections[j]!.score) toRemove.add(j);
-        else toRemove.add(areaA <= areaB ? i : j);
-      }
-    }
-  }
-
-  return detections.filter((_, idx) => !toRemove.has(idx));
-}
-
-// ── Rotated Table Handling ─────────────────────────────────
-
-function detBoxToPdfBbox(box: [number, number, number, number]): BBox {
-  const z = PDF_RENDER_ZOOM;
-  return { x1: box[0] / z, y1: box[1] / z, x2: box[2] / z, y2: box[3] / z };
-}
-
-function isTableRotated(index: TextLineIndex, imageBox: BBox): boolean {
-  const z = PDF_RENDER_ZOOM;
-  const pdfBox = { x1: imageBox.x1 / z, y1: imageBox.y1 / z, x2: imageBox.x2 / z, y2: imageBox.y2 / z };
-  const lines = index.linesInPdfBox(pdfBox);
-
-  let rotated = 0;
-  let normal = 0;
-
-  for (const line of lines) {
-    // Short vertical numbers can have wide boxes; PDF writing direction is authoritative.
-    if (line.direction.y < -Math.abs(line.direction.x)) rotated++;
-    else normal++;
-  }
-
-  return rotated > normal && rotated >= 3;
-}
-
-function prepareRotatedTable(
-  rgbBuffer: Buffer,
-  pageW: number,
-  pageH: number,
-  tableBox: BBox,
-  textLines: NativeTextLine[],
-): {
-  rgbBuffer: Buffer;
-  width: number;
-  height: number;
-  tableBox: BBox;
-  textLines: NativeTextLine[];
-  origin: { left: number; top: number };
-} {
-  const z = PDF_RENDER_ZOOM;
-  const left = Math.max(0, Math.round(tableBox.x1));
-  const top = Math.max(0, Math.round(tableBox.y1));
-  const width = Math.max(1, Math.min(Math.round(tableBox.x2) - left, pageW - left));
-  const height = Math.max(1, Math.min(Math.round(tableBox.y2) - top, pageH - top));
-
-  const rotated = docext().cropRotateRgb(rgbBuffer, pageW, pageH, left, top, left + width, top + height, 90);
-  const newTableBox: BBox = { x1: 0, y1: 0, x2: height, y2: width };
-
-  const pdfCrop = { x1: left / z, y1: top / z, x2: (left + width) / z, y2: (top + height) / z };
-  const cropH = pdfCrop.y2 - pdfCrop.y1;
-
-  const newTextLines: NativeTextLine[] = [];
-  for (const line of textLines) {
-    if (line.x + line.w <= pdfCrop.x1 || line.x >= pdfCrop.x2) continue;
-    if (line.y + line.h <= pdfCrop.y1 || line.y >= pdfCrop.y2) continue;
-    const relX = line.x - pdfCrop.x1;
-    const relY = line.y - pdfCrop.y1;
-    newTextLines.push({
-      ...line,
-      x: cropH - relY - line.h,
-      y: relX,
-      w: line.h,
-      h: line.w,
-      direction: { x: -line.direction.y, y: line.direction.x },
-      chars: line.chars.map((char) => ({
-        ...char,
-        x: cropH - (char.y - pdfCrop.y1) - char.h,
-        y: char.x - pdfCrop.x1,
-        w: char.h,
-        h: char.w,
-        originX: cropH - (char.originY - pdfCrop.y1),
-        originY: char.originX - pdfCrop.x1,
-      })),
-    });
-  }
-
-  return {
-    rgbBuffer: rotated.rgbBuffer,
-    width: rotated.width,
-    height: rotated.height,
-    tableBox: newTableBox,
-    textLines: newTextLines,
-    origin: { left, top },
-  };
-}
-
-/** Where a page-pixel box lands in a rotated crop (90° clockwise: x' = height - y, y' = x). */
-function rotatedTableBox(
-  prep: { width: number; height: number; origin: { left: number; top: number } },
-  box: BBox,
-): BBox {
-  return {
-    x1: Math.max(0, prep.width - (box.y2 - prep.origin.top)),
-    y1: Math.max(0, box.x1 - prep.origin.left),
-    x2: Math.min(prep.width, prep.width - (box.y1 - prep.origin.top)),
-    y2: Math.min(prep.height, box.x2 - prep.origin.left),
-  };
-}
-
-/** Whether two crops hand the recognizer the same pixels (the native side clamps and rounds the box). */
-function sameCrop(
-  a: { width: number; height: number },
-  boxA: BBox,
-  b: { width: number; height: number },
-  boxB: BBox,
-): boolean {
-  const edges = (img: { width: number; height: number }, box: BBox): number[] => [
-    Math.floor(Math.min(Math.max(box.x1, 0), img.width)),
-    Math.floor(Math.min(Math.max(box.y1, 0), img.height)),
-    Math.ceil(Math.min(Math.max(box.x2, 0), img.width)),
-    Math.ceil(Math.min(Math.max(box.y2, 0), img.height)),
-  ];
-  if (a.width !== b.width || a.height !== b.height) return false;
-  const ea = edges(a, boxA);
-  return edges(b, boxB).every((v, i) => v === ea[i]);
-}
 
 const MIN_IMAGE_DIM = 120;
 
@@ -323,74 +97,6 @@ const MAX_DAMAGED_WORD_SHARE = 0.1;
  */
 const OCR_BASE_BUDGET_MS = 30_000;
 const OCR_PAGE_BUDGET_MS = 5_000;
-
-// ── Table Markdown Builder ──────────────────────────────────
-function buildMarkdownFromStructure(
-  rows: NativeBBox[],
-  cols: NativeBBox[],
-  headers: NativeBBox[],
-  spanningCells: NativeBBox[],
-  textIndex: TextLineIndex,
-  layoutBox: BBox,
-  stages: StageRecorder,
-): string {
-  const result = stages.time("ocr:table_build", () =>
-    reconstructTable(rows, cols, headers, spanningCells, textIndex, PDF_RENDER_ZOOM, layoutBox),
-  );
-  if (result.attempts.length > 1) {
-    log.info({ module: "LocalExtractor", attempts: result.attempts }, "Table assignment repaired and revalidated");
-  }
-  return result.markdown;
-}
-
-const mergeCrossPageTables = mergeContinuedTables;
-
-// ── PPV3 label for MuPDF blocks ─────────────────────────────
-
-interface ScaledDet {
-  label: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-}
-
-function scaleDetsToPdf(dets: NativeDetection[], zoom: number): ScaledDet[] {
-  return dets.map((d) => ({
-    label: d.label,
-    x1: d.box[0] / zoom,
-    y1: d.box[1] / zoom,
-    x2: d.box[2] / zoom,
-    y2: d.box[3] / zoom,
-  }));
-}
-
-function findPpv3LabelForBlock(
-  blockBbox: { x1: number; y1: number; x2: number; y2: number },
-  scaledTextDets: ScaledDet[],
-): string | null {
-  let bestOverlap = 0;
-  let bestLabel: string | null = null;
-
-  for (const det of scaledTextDets) {
-    const xLeft = Math.max(blockBbox.x1, det.x1);
-    const yTop = Math.max(blockBbox.y1, det.y1);
-    const xRight = Math.min(blockBbox.x2, det.x2);
-    const yBottom = Math.min(blockBbox.y2, det.y2);
-    if (xRight <= xLeft || yBottom <= yTop) continue;
-
-    const inter = (xRight - xLeft) * (yBottom - yTop);
-    const blockArea = (blockBbox.x2 - blockBbox.x1) * (blockBbox.y2 - blockBbox.y1);
-    if (blockArea <= 0) continue;
-    const ratio = inter / blockArea;
-    if (ratio > bestOverlap) {
-      bestOverlap = ratio;
-      bestLabel = det.label;
-    }
-  }
-
-  return bestOverlap > 0.3 ? bestLabel : null;
-}
 
 export function resolveModelDir(): string {
   if (process.env["CITEMINE_MODELS_DIR"] != null) return process.env["CITEMINE_MODELS_DIR"];
@@ -1092,81 +798,4 @@ export async function extractWithLocalDocling(
     ),
   );
   return { regions, timings: stages.entries };
-}
-
-// ── Helpers ──────────────────────────────────────────────────
-
-function bboxOverlapRatio(
-  a: { x1: number; y1: number; x2: number; y2: number },
-  b: { x1: number; y1: number; x2: number; y2: number },
-): number {
-  const xLeft = Math.max(a.x1, b.x1);
-  const yTop = Math.max(a.y1, b.y1);
-  const xRight = Math.min(a.x2, b.x2);
-  const yBottom = Math.min(a.y2, b.y2);
-  if (xRight <= xLeft || yBottom <= yTop) return 0;
-  const inter = (xRight - xLeft) * (yBottom - yTop);
-  const areaA = (a.x2 - a.x1) * (a.y2 - a.y1);
-  return areaA > 0 ? inter / areaA : 0;
-}
-
-function computeModeFontSize(sizes: number[]): number {
-  if (sizes.length === 0) return 10;
-  const freq = new Map<number, number>();
-  for (const s of sizes) freq.set(s, (freq.get(s) ?? 0) + 1);
-
-  const threshold = sizes.length * 0.15;
-  let bodySize = 10;
-  for (const [s, c] of freq) {
-    if (c >= threshold && s > bodySize) bodySize = s;
-  }
-
-  if (bodySize === 10 && !freq.has(10)) {
-    let modeCount = 0;
-    for (const [s, c] of freq) {
-      if (c > modeCount) {
-        bodySize = s;
-        modeCount = c;
-      }
-    }
-  }
-
-  return bodySize;
-}
-
-const HEADING_SIZE_RATIO = 1.25;
-const CJK_DOMINANT_RE = /[一-鿿぀-ゟ゠-ヿ가-힯]/;
-
-function isCjkDominant(text: string): boolean {
-  let cjk = 0;
-  for (const ch of text) {
-    if (CJK_DOMINANT_RE.test(ch)) cjk++;
-  }
-  return text.length > 0 && cjk / text.length > 0.3;
-}
-
-function detectFontLayoutLabel(block: NativeBlock, medianBodySize: number): string {
-  if (block.lines.length === 0) return "Text";
-  const firstLine = block.lines[0]!;
-  const fontSize = firstLine.font?.size ?? medianBodySize;
-  const fontWeight = firstLine.font?.weight ?? "normal";
-  const totalChars = block.lines.reduce((s, l) => s + l.text.length, 0);
-  const blockText = block.lines.map((l) => l.text).join("");
-  const cjk = isCjkDominant(blockText);
-
-  if (fontSize > medianBodySize * 1.6 && block.lines.length <= 4) return "Title";
-
-  if (cjk) {
-    if (fontSize > medianBodySize * 1.5 && block.lines.length <= 3 && totalChars < 80) return "Section-header";
-    return "Text";
-  }
-
-  if (
-    (fontSize > medianBodySize * HEADING_SIZE_RATIO || (fontWeight === "bold" && fontSize >= medianBodySize)) &&
-    block.lines.length <= 3 &&
-    totalChars < 200
-  )
-    return "Section-header";
-
-  return "Text";
 }
