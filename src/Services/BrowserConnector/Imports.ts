@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { z } from "zod";
+import type { z } from "zod";
 import { downloadUsingBrowser, targetSchema } from "./Bridge";
 import { runIngestionPipeline, type PipelineResult } from "@/Services/Ingestion/IngestionPipeline";
 import { addPaperToLibrary, getLibrary } from "@/Services/Library";
@@ -14,8 +14,6 @@ import { getSettings } from "@/Services/Settings";
 import { extensionDownloadProviderSchema } from "@/Types/ProviderSettings";
 
 export const browserRequestSchema = targetSchema.extend({
-  // Accept legacy explicit imports, but reject old download-only requests.
-  ingest: z.literal(true).optional(),
   /** The library the imported paper goes to; the popup sends the one the user picked. */
   libraryId: libraryTargetSchema,
 });

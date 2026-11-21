@@ -283,19 +283,11 @@ test("HTTP save waits for ingestion and uses the library it names", async () => 
   assert.equal((await job.read()).state, "done");
 });
 
-test("legacy download-only requests are rejected before acquiring a PDF", async () => {
-  const call = await connectorApp();
+test("every import names an existing library", async () => {
   const { browserRequestSchema, startBrowserImport } = await import("../src/Services/BrowserConnector/Imports");
-  const response = await call("/request", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...target, ingest: false, libraryId: "default" }),
-  });
-  assert.equal(response.status, 400);
-  assert.equal(bridge.connectorStatus().pending, 0);
-  assert.equal(browserRequestSchema.safeParse({ ...target, ingest: true, libraryId: "default" }).success, true);
-  // Every import names its library (there is no current library to fall back on)
-  assert.equal(browserRequestSchema.safeParse({ ...target, ingest: true }).success, false);
+  assert.equal(browserRequestSchema.safeParse({ ...target, libraryId: "default" }).success, true);
+  // There is no current library to fall back on
+  assert.equal(browserRequestSchema.safeParse(target).success, false);
   assert.throws(
     () => startBrowserImport(browserRequestSchema.parse({ ...target, libraryId: "missing" })),
     /Library not found/,
