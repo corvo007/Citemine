@@ -16,30 +16,18 @@ import { isAbstractSection } from "@/Lib/Evidence/ChunkFilter";
 import { log } from "@/Lib/Logger";
 import { locateQuote, tableRowsAt, withinTitle } from "@/Lib/Evidence/QuoteLocator";
 import { withRetry } from "@/Lib/Concurrency/Retry";
-import { AbortError, type PipelineContext } from "@/Lib/Pipeline/PipelineContext";
-import { PID } from "@/Lib/Pipeline/Tracer";
+import { AbortError } from "@/Lib/Pipeline/PipelineContext";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { streamChat } from "@/Providers/LLM";
 import type { TokenUsage } from "@/Providers/LLM/Types";
-import {
-  listPassagesToExplain,
-  saveEvidenceRationales,
-  setQueryAspects,
-  setQueryConcepts,
-  setQueryRationaleNotice,
-} from "@/Services/Query/QueryRepository";
-import {
-  evidenceTagKindSchema,
-  type EvidenceConcepts,
-  type EvidenceRationale,
-  type EvidenceRationaleNotice,
-  type EvidenceTag,
-} from "@/Types/EvidenceRationale";
+import { listPassagesToExplain, saveEvidenceRationales, setQueryAspects } from "@/Services/Query/QueryRepository";
+import { evidenceTagKindSchema, type EvidenceConcepts, type EvidenceRationale } from "@/Types/EvidenceRationale";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
 import type { QuestionAnalysis } from "@/Types/Query";
 import type { CitedPaper } from "@/Types/Library";
 import { citedPapersForJudge } from "@/Lib/Query/PaperMentions";
+import { normalizeEvidenceTags } from "@/Lib/Evidence/EvidenceTags";
 
 const BATCH_SIZE = 5;
 const MAX_ASPECTS = 4;
@@ -197,7 +185,7 @@ export async function questionAspects(
 }
 
 /** Starts the aspects and saves them when they arrive. Never rejects: without aspects the passages are still explained, only without aspect labels. */
-function startQuestionAspects(
+export function startQuestionAspects(
   queryId: string,
   question: string,
   concepts: EvidenceConcepts,
@@ -230,43 +218,6 @@ export interface Passage {
   text: string;
   /** The paper's abstract, given to the model as the passage's study background. */
   abstract?: string | null;
-}
-
-/** A tag's letters and digits, for telling "RCT" and "RCT / 随机对照" or "实体瘤" and "实体瘤患者" apart from new tags. */
-function tagKey(tag: string): string {
-  return tag.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-/**
- * How wide a tag may be, a CJK character counting as two: a short phrase in any language, never a
- * sentence. 24 dropped common English designs ("clinical pharmacokinetic study", "in vitro
- * cytotoxicity assay": 51 tags on six English questions, 11-08); tags sit on their own row and a
- * badge truncates with the full label on hover.
- */
-const MAX_TAG_WIDTH = 40;
-const WIDE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
-
-function tagWidth(tag: string): number {
-  return [...tag].reduce((width, character) => width + (WIDE_CHARACTER.test(character) ? 2 : 1), 0);
-}
-
-/**
- * The shape of the model's tags, not their meaning: trimmed, deduplicated, short, at most two.
- * What a passage's evidence is and where it came from is the model's semantic call, so no label or kind changes here.
- */
-export function normalizeEvidenceTags(modelTags: readonly EvidenceTag[]): EvidenceTag[] {
-  const kept: EvidenceTag[] = [];
-  for (const tag of modelTags) {
-    const label = tag.label.trim();
-    const key = tagKey(label);
-    if (key.length === 0 || tagWidth(label) > MAX_TAG_WIDTH) {
-      if (key.length > 0) log.warn({ module: "EvidenceRationale", label }, "Evidence tag dropped: too wide");
-      continue;
-    }
-    if (kept.some((other) => tagKey(other.label).includes(key) || key.includes(tagKey(other.label)))) continue;
-    kept.push({ label, kind: tag.kind });
-  }
-  return kept.slice(0, 2);
 }
 
 interface CheckedNote {
@@ -525,118 +476,4 @@ export async function explainEvidence(input: {
     }
   }
   return outcome;
-}
-
-/** A run's explanations: created before retrieval, fed the plan's concepts, run once its passages are saved. */
-export interface RunRationale {
-  /** Saves and sends the retrieval concepts the client matches in each passage; the planner's reading of the question grades the passages. */
-  useConcepts(concepts: EvidenceConcepts, analysis?: QuestionAnalysis): void;
-  /**
-   * Explains the run's saved passages, sending each batch as it lands; a model that cannot be called or a
-   * failed batch is a notice, not a failure, and leaves those passages without a verdict.
-   */
-  explain(pipeline: PipelineContext, count: number): Promise<void>;
-}
-
-/**
- * Saves the notice with the run and sends it for the top of the evidence list, where a reopened run
- * shows it too; the run log keeps it beside the stage it hit.
- */
-function notify(pipeline: PipelineContext, queryId: string, write: SseWriter, notice: EvidenceRationaleNotice): void {
-  log.warn({ module: "EvidenceRationale" }, notice.message);
-  setQueryRationaleNotice(queryId, notice);
-  void write("evidence_rationale_notice", notice);
-  pipeline.progress.stage(
-    "degradation",
-    "progress",
-    notice.code === "evidence_rationale_failed"
-      ? {
-          code: notice.code,
-          message: notice.message,
-          metrics: { count: notice.count },
-          ...(notice.error != null ? { error: notice.error } : {}),
-        }
-      : notice,
-  );
-}
-
-export function startRunRationale(input: {
-  queryId: string;
-  question: string;
-  cited: readonly CitedPaper[];
-  /** The judge role; absent when no model is chosen for it. */
-  config: LlmProvider | undefined;
-  /** Judge batches in flight at once. */
-  concurrency: number;
-  write: SseWriter;
-  signal: AbortSignal | undefined;
-}): RunRationale {
-  const tokens = { input: 0, output: 0 };
-  const countTokens = (usage: TokenUsage) => {
-    tokens.input += usage.inputTokens;
-    tokens.output += usage.outputTokens;
-  };
-  const config = canExplain(input.config) ? input.config : null;
-  // Asked once the plan's concepts are known, so the aspects can leave them out; done long before the passages are.
-  let aspects: Promise<string[]> | null = null;
-  let analysis: QuestionAnalysis | undefined;
-  const askAspects = (concepts: EvidenceConcepts) =>
-    config != null
-      ? startQuestionAspects(input.queryId, input.question, concepts, config, input.write, input.signal, countTokens)
-      : null;
-  return {
-    useConcepts(concepts, questionAnalysis) {
-      analysis = questionAnalysis;
-      setQueryConcepts(input.queryId, concepts);
-      void input.write("evidence_concepts", { concepts });
-      aspects ??= askAspects(concepts);
-    },
-    async explain(pipeline, count) {
-      aspects ??= askAspects([]);
-      if (config == null || aspects == null) {
-        notify(pipeline, input.queryId, input.write, {
-          code: "evidence_rationale_unavailable",
-          message: "No judge model configured; passages are listed without explanations",
-        });
-        return;
-      }
-      pipeline.checkAbort();
-      pipeline.progress.stage("explaining", "start", {
-        code: "explaining",
-        message: `Explaining why ${count} passages are relevant`,
-        metrics: { count },
-      });
-      const span = pipeline.tracer.startSpan("explaining", { kind: "llm", pid: PID.PIPELINE, tid: 1 });
-      pipeline.startTimer("explaining");
-      span.setAttr("model", config.model);
-      try {
-        const outcome = await explainEvidence({
-          ...input,
-          count,
-          config,
-          analysis,
-          aspects: await aspects,
-          onUsage: countTokens,
-        });
-        span.setAttr("passages", outcome.passages);
-        span.setAttr("explained", outcome.explained);
-        span.setAttr("quoted", outcome.quoted);
-        span.setAttr("failed", outcome.failed);
-        if (outcome.failed > 0) {
-          span.setStatus("degraded");
-          notify(pipeline, input.queryId, input.write, {
-            code: "evidence_rationale_failed",
-            message: `Could not explain ${outcome.failed} of ${outcome.passages} passages`,
-            count: outcome.failed,
-            error: outcome.error,
-          });
-        }
-      } finally {
-        pipeline.stopTimer("explaining");
-        span.setAttr("input_tokens", tokens.input);
-        span.setAttr("output_tokens", tokens.output);
-        span.end();
-      }
-    },
-  };
 }
