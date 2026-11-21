@@ -6,7 +6,7 @@ import type { PdfSourceAdapter } from "./Types";
 
 export const adapter: PdfSourceAdapter<"unpaywall"> = {
   resolve(config, doi, signal) {
-    return getPdfUrl(doi, config.email, signal, config.timeoutMs);
+    return getAllPdfUrls(doi, config.email, signal, config.timeoutMs);
   },
 };
 
@@ -27,17 +27,6 @@ const unpaywallResponseSchema = z
     oa_locations: z.array(oaLocationSchema).optional(),
   })
   .passthrough();
-
-/** Get best PDF URL via Unpaywall (single-URL for registry compatibility) */
-export async function getPdfUrl(
-  doi: string,
-  email: string,
-  signal?: AbortSignal,
-  timeoutMs?: number,
-): Promise<string | null> {
-  const urls = await getAllPdfUrls(doi, email, signal, timeoutMs);
-  return urls[0] ?? null;
-}
 
 /**
  * Get ALL PDF URLs from Unpaywall, sorted by reachability.

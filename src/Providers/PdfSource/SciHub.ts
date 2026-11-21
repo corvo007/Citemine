@@ -64,8 +64,9 @@ function recordSuccess(): void {
 const doiResultCache = new BoundedMap<string, string | null>(500);
 
 export const adapter: PdfSourceAdapter<"scihub"> = {
-  resolve(config, doi, signal) {
-    return getScihubPdfUrl(doi, config.mirror, signal, config.timeoutMs);
+  async resolve(config, doi, signal) {
+    const url = await getScihubPdfUrl(doi, config.mirror, signal, config.timeoutMs);
+    return url != null ? [url] : [];
   },
 };
 

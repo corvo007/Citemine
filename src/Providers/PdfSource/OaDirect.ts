@@ -75,7 +75,7 @@ export const adapter: PdfSourceAdapter<"oa_direct"> = {
       const template = OA_PDF_TEMPLATES[publisher];
       if (template != null) {
         const url = template(doi);
-        if (url != null) return url;
+        if (url != null) return [url];
       }
     }
 
@@ -83,16 +83,16 @@ export const adapter: PdfSourceAdapter<"oa_direct"> = {
     const epmcUrl = await tryEuropePmc(doi, signal);
     if (epmcUrl != null) {
       log.debug({ module: "OaDirect" }, `EuropePMC hit for ${doi}`);
-      return epmcUrl;
+      return [epmcUrl];
     }
 
     // 3. Semantic Scholar OA — covers many preprints and green OA
     const s2Url = await trySemanticScholarOa(doi, signal);
     if (s2Url != null) {
       log.debug({ module: "OaDirect" }, `S2 OA hit for ${doi}`);
-      return s2Url;
+      return [s2Url];
     }
 
-    return null;
+    return [];
   },
 };

@@ -94,7 +94,7 @@ export type PdfSourceProviderFactory = (
   config: PdfSourceProviderConfig,
   doi: string,
   signal?: AbortSignal,
-) => Promise<string | null>;
+) => Promise<string[]>;
 
 // ── Registries ──
 

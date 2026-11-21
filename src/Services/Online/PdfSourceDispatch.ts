@@ -1,7 +1,6 @@
 import type { PdfSourceProviderConfig } from "@/Types/ProviderSettings";
 import { getPdfSourceProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
-import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywall";
-import { type Result, ok, fail } from "@/Lib/Result";
+import { type Result, ok, fail, safeAwait } from "@/Lib/Result";
 import { raceFirstSuccess } from "@/Lib/Concurrency/RaceFirstSuccess";
 import { attemptProvider, type ProviderAttempt, type TraceOpts } from "@/Lib/Pipeline/ProviderAttempt";
 import { log } from "@/Lib/Logger";
@@ -106,7 +105,7 @@ export async function resolvePdfUrl(
         record: (success, durationMs) => recordSourceResult(cfg.provider, success, durationMs),
       },
       async (span) => {
-        const resolved = await resolveWith(cfg, doi, validate, tried, signal, accept);
+        const resolved = await tryProvider(cfg, doi, validate, tried, signal, accept);
         if (resolved.ok) span?.setAttr("resolved_url", resolved.data.slice(0, 100));
         return resolved;
       },
@@ -198,7 +197,7 @@ export async function resolvePdfUrlRace(
           quiet: true,
         },
         async (span) => {
-          const resolved = await resolveWith(cfg, doi, validate, new Set(), linkedSignal);
+          const resolved = await tryProvider(cfg, doi, validate, new Set(), linkedSignal);
           if (resolved.ok) span?.setAttr("resolved_url", resolved.data.slice(0, 100));
           return resolved;
         },
@@ -242,21 +241,11 @@ export async function resolvePdfUrlRace(
 
 // ─── Single provider ─────────────────────────────────────────────────────────
 
-/** Unpaywall lists several OA locations and is walked location by location; other sources give one URL. */
-function resolveWith(
-  config: PdfSourceProviderConfig,
-  doi: string,
-  validate: ((url: string) => Promise<boolean>) | undefined,
-  tried: Set<string>,
-  signal?: AbortSignal,
-  accept?: AcceptPdf,
-): Promise<Result<string>> {
-  return config.provider === "unpaywall"
-    ? tryUnpaywallMulti(config, doi, validate, tried, signal, accept)
-    : tryProvider(config, doi, validate, tried, signal, accept);
-}
-
-/** Try a single provider, validate the URL if needed */
+/**
+ * One source's candidate URLs (best first), each tried once across the whole resolution. With `accept`
+ * (the download itself) candidates are tried in turn; otherwise the first that passes HEAD wins, all
+ * checked at once.
+ */
 async function tryProvider(
   config: PdfSourceProviderConfig,
   doi: string,
@@ -266,29 +255,14 @@ async function tryProvider(
   accept?: AcceptPdf,
 ): Promise<Result<string>> {
   try {
-    const url = await getPdfSourceProvider(config.provider)(config, doi, signal);
-    if (url == null || url.length === 0) return fail(new Error("returned null"));
-    if (!isArticlePdfCandidate(url)) return fail(new Error("Supplementary asset or legacy PMC renderer excluded"));
-    if (tried.has(url)) return fail(new Error(`duplicate URL: ${url.slice(0, 60)}`));
-    tried.add(url);
-
-    if (!config.skipHeadValidation && validate != null) {
-      const valid = await validate(url);
-      if (!valid) return fail(new Error(`URL failed HEAD validation: ${url.slice(0, 80)}`));
-    }
-
-    signal?.throwIfAborted();
-    if (accept != null && !(await accept({ url, provider: config.provider })))
-      return fail(new Error("Resolved PDF failed download validation"));
-    return ok(url);
+    return await candidatesFrom(config, doi, validate, tried, signal, accept);
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") throw err;
     return fail(err instanceof Error ? err : new Error(String(err)));
   }
 }
 
-/** Try all Unpaywall locations sequentially (repository first) */
-async function tryUnpaywallMulti(
+async function candidatesFrom(
   config: PdfSourceProviderConfig,
   doi: string,
   validate: ((url: string) => Promise<boolean>) | undefined,
@@ -296,49 +270,33 @@ async function tryUnpaywallMulti(
   signal?: AbortSignal,
   accept?: AcceptPdf,
 ): Promise<Result<string>> {
-  if (config.provider !== "unpaywall") return fail(new Error("not unpaywall"));
+  const urls = await getPdfSourceProvider(config.provider)(config, doi, signal);
   signal?.throwIfAborted();
-  try {
-    const urls = (await getUnpaywallUrls(doi, config.email, signal, config.timeoutMs)).filter(isArticlePdfCandidate);
-    signal?.throwIfAborted();
-    if (urls.length === 0) return fail(new Error("no OA locations found"));
+  const articles = urls.filter(isArticlePdfCandidate);
+  if (articles.length === 0)
+    return fail(new Error(urls.length > 0 ? "Supplementary asset or legacy PMC renderer excluded" : "no URL"));
+  const untried = articles.filter((url) => !tried.has(url));
+  for (const url of untried) tried.add(url);
+  if (untried.length === 0) return fail(new Error(`duplicate URL: ${articles[0]?.slice(0, 60) ?? ""}`));
 
-    const untried = urls.filter((u) => !tried.has(u));
-    for (const u of untried) tried.add(u);
-
-    if (accept != null) {
-      for (const url of untried) {
-        signal?.throwIfAborted();
-        if (!config.skipHeadValidation && validate != null && !(await validate(url))) continue;
-        if (await accept({ url, provider: config.provider })) return ok(url);
-      }
-      return fail(new Error("All Unpaywall locations failed download validation"));
+  const check = !config.skipHeadValidation && validate != null ? validate : null;
+  if (accept != null) {
+    for (const url of untried) {
+      signal?.throwIfAborted();
+      if (check != null && !(await check(url))) continue;
+      if (await accept({ url, provider: config.provider })) return ok(url);
     }
-
-    if (config.skipHeadValidation || validate == null) {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      if (untried.length > 0) return ok(untried[0]!);
-      return fail(new Error("no untried Unpaywall locations"));
-    }
-
-    // Parallel HEAD validation — take first valid result
-    const checks = await Promise.all(
-      untried.map(async (url) => {
-        try {
-          const valid = await validate(url);
-          return { url, valid };
-        } catch {
-          return { url, valid: false };
-        }
-      }),
-    );
-    const first = checks.find((c) => c.valid);
-    if (first != null) return ok(first.url);
-
-    const failedUrls = checks.map((c) => c.url.slice(0, 60)).join(", ");
-    return fail(new Error(`all ${untried.length} Unpaywall locations failed HEAD: ${failedUrls}`));
-  } catch (err) {
-    if (err instanceof Error && err.name === "AbortError") throw err;
-    return fail(err instanceof Error ? err : new Error(String(err)));
+    return fail(new Error(`${untried.length} candidate(s) failed download validation`));
   }
+  const first = untried[0];
+  if (check == null && first != null) return ok(first);
+  const checks = await Promise.all(
+    untried.map(async (url) => ({ url, head: await safeAwait(check?.(url) ?? Promise.resolve(true)) })),
+  );
+  signal?.throwIfAborted();
+  const passed = checks.find((c) => c.head.ok && c.head.data);
+  if (passed != null) return ok(passed.url);
+  return fail(
+    new Error(`${untried.length} candidate(s) failed HEAD: ${untried.map((u) => u.slice(0, 60)).join(", ")}`),
+  );
 }

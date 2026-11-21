@@ -2,8 +2,9 @@ import { http } from "@/Lib/HttpClient";
 import type { PdfSourceAdapter } from "./Types";
 
 export const adapter: PdfSourceAdapter<"wiley_tdm"> = {
-  resolve(config, doi, signal) {
-    return getWileyTdmPdfUrl(doi, config.token, config.timeoutMs, signal);
+  async resolve(config, doi, signal) {
+    const url = await getWileyTdmPdfUrl(doi, config.token, config.timeoutMs, signal);
+    return url != null ? [url] : [];
   },
 };
 
