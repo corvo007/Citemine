@@ -8,6 +8,7 @@ import {
   normalizeMetadataAuthors,
   normalizeMetadataString,
 } from "@/Lib/Paper/WorkIdentity";
+import { safeParseAuthors } from "@/Lib/Paper/StoredAuthors";
 
 type WorkRow = typeof works.$inferSelect;
 
@@ -34,17 +35,10 @@ function takeMissingString(current: string | null | undefined, incoming: string 
   return normalizeMetadataString(incoming) ?? undefined;
 }
 
+/** A malformed stored list (warned when parsed) counts as missing, so a provider's authors replace it. */
 function hasStoredAuthors(value: string | null | undefined): boolean {
   if (value == null || value.trim().length === 0) return false;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (parsed == null) return false;
-    if (!Array.isArray(parsed)) return true;
-    return parsed.some((author) => typeof author === "string" && !isMissingMetadataString(author));
-  } catch {
-    // Preserve a non-empty legacy value instead of overwriting data whose format we do not understand.
-    return true;
-  }
+  return safeParseAuthors(value)?.some((author) => !isMissingMetadataString(author)) ?? false;
 }
 
 /**
