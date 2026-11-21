@@ -7,12 +7,8 @@ import { preflightRun } from "@/Services/Preflight";
 import { runNamed } from "@/Services/Query/QueryTitle";
 import { clearQueryResults, insertQuery, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
 import { deleteFollowUpsAfter, listFollowUps } from "@/Services/Query/FollowUp/FollowUpRepository";
-import {
-  deepResearchExecute,
-  drResumeRefusal,
-  getUserInteraction,
-  resumeDeepResearch,
-} from "@/Services/Query/DeepResearch/Orchestrator";
+import { deepResearchExecute, drResumeRefusal, resumeDeepResearch } from "@/Services/Query/DeepResearch/Orchestrator";
+import { getUserInteraction } from "@/Services/Query/DeepResearch/UserCheckpoint";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { discourseModel } from "@/Providers/Discourse/DiscourseModel";

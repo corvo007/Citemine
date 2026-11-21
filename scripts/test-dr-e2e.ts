@@ -4,7 +4,8 @@ process.env["ORT_LOG_LEVEL"] = "ERROR";
 // Enable pipeline tracing by default for DR E2E tests
 process.env["TRACE"] ??= "1";
 import { availabilityHeading } from "@/Services/Query/DeepResearch/ReviewIssues";
-import { deepResearchExecute, getUserInteraction } from "@/Services/Query/DeepResearch/Orchestrator";
+import { deepResearchExecute } from "@/Services/Query/DeepResearch/Orchestrator";
+import { getUserInteraction } from "@/Services/Query/DeepResearch/UserCheckpoint";
 import { initializeDatabase } from "@/DB/Seed";
 import { registerAllProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { db, sqlite } from "@/DB/Client";
