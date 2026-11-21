@@ -11,6 +11,7 @@ const dir = mkdtempSync(join(tmpdir(), "citemine-connector-test-"));
 process.env.CITEMINE_DATA_DIR = dir;
 // Exercise the real HTTP bridge and import orchestration offline: no paid OCR/embedding calls,
 // no registrar lookups, no writes to the user's library. Full browser-to-library acceptance is separate.
+// Run: node --import tsx --experimental-test-module-mocks --test scripts/test-browser-connector.ts
 const pipeline = mock.fn(
   async (items: PipelineItem[], _config?: Partial<PipelineConfig>): Promise<PipelineResult[]> =>
     items.map(({ input }) => ({ workId: input.workId, status: "ingested" })),
@@ -27,6 +28,11 @@ mock.module("../src/Services/Library/index.ts", {
     },
     listLibraries: () => [{ id: "default", displayName: "Default" }],
   },
+});
+// The temporary data directory has no database; imports read the download provider's timeout from settings.
+const { DEFAULT_STORED_SETTINGS } = await import("../src/Lib/DefaultSettings");
+mock.module("../src/Services/Settings.ts", {
+  namedExports: { getSettings: () => DEFAULT_STORED_SETTINGS },
 });
 mock.module("../src/Services/Ingestion/IngestionRepository.ts", {
   namedExports: { findReusableFullTextByDoi: () => undefined },
@@ -122,7 +128,10 @@ test("cancel and timeout release task and reject late uploads", async () => {
   controller.abort();
   await assert.rejects(p, /cancelled/);
   await assert.rejects(bridge.acceptBrowserPdf(task.id, task.lease, Buffer.from("%PDF-test"), receipt), /expired/);
-  await assert.rejects(bridge.downloadUsingBrowser(target, join(dir, "timeout.pdf"), 10), /timed out/);
+  // The run timeout starts when the extension leases the task; a queued task waits up to the queue limit.
+  const timedOut = bridge.downloadUsingBrowser(target, join(dir, "timeout.pdf"), 10);
+  assert.ok(await bridge.nextBrowserTask());
+  await assert.rejects(timedOut, /timed out/);
   assert.equal(bridge.connectorStatus().pending, 0);
 });
 test("queued requests retain distinct identity and file destinations", async () => {
