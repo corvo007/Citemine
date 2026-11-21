@@ -13,7 +13,7 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type { DrCheckpoint, WriterDraftSection } from "@/Types/DrCheckpoints";
 import type { DrEvidenceItem, EvaluationResult, ResearchStatus, ResearchTask, UnverifiedClaim, WriterHandoff } from "@/Types/DeepResearch";
-import { canonicalizeHistoricalMandatoryDisclosureSections, canonicalizeMandatoryDisclosureSections, unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
+import { uniqueMandatorySections, unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
 import { drCheckpointSchema } from "@/Types/DrCheckpoints";
 import type { RetrieveResult } from "@/Types/Library";
 import { getCorpusOverview } from "@/Services/Library/CorpusStats";
@@ -219,29 +219,18 @@ function nonEmptyString(value: unknown): string | undefined {
 }
 
 function canonicalizeRecoveredClaim(claim: UnverifiedClaim): UnverifiedClaim {
-  const mandatorySections = canonicalizeMandatoryDisclosureSections(claim.mandatorySections);
+  const mandatorySections = uniqueMandatorySections(claim.mandatorySections);
   return {
     ...claim,
     mandatorySections: mandatorySections.length > 0 ? mandatorySections : undefined,
   };
 }
 
-function canonicalizeClaimForStructuredRecovery(value: unknown): unknown {
-  const claim = asRecord(value);
-  if (claim == null || !Array.isArray(claim["mandatorySections"])) return value;
-  const mandatorySections = canonicalizeMandatoryDisclosureSections(claim["mandatorySections"]);
-  const canonical = { ...claim };
-  if (mandatorySections.length > 0) canonical["mandatorySections"] = mandatorySections;
-  else delete canonical["mandatorySections"];
-  return canonical;
-}
-
 function recoverUnverifiedClaim(value: unknown): UnverifiedClaim | null {
-  const canonicalValue = canonicalizeClaimForStructuredRecovery(value);
-  const current = unverifiedClaimSchema.safeParse(canonicalValue);
+  const current = unverifiedClaimSchema.safeParse(value);
   if (current.success) return canonicalizeRecoveredClaim(current.data);
 
-  const legacy = asRecord(canonicalValue);
+  const legacy = asRecord(value);
   const claim = nonEmptyString(legacy?.["claim"]);
   if (claim == null) return null;
   const verificationQuery = nonEmptyString(legacy?.["verificationQuery"]);
@@ -274,19 +263,6 @@ function recoverUnverifiedClaim(value: unknown): UnverifiedClaim | null {
     mandatorySections: blocking ? ["abstract", "discussion"] : undefined,
   });
   return migrated.success ? canonicalizeRecoveredClaim(migrated.data) : null;
-}
-
-function canonicalizeEvaluatorOutputForText(output: Record<string, unknown>): Record<string, unknown> {
-  if (!Array.isArray(output["unverifiedClaims"])) return output;
-  const claims = output["unverifiedClaims"].map((value) => {
-    const claim = asRecord(value);
-    if (claim == null || !Array.isArray(claim["mandatorySections"])) return value;
-    return {
-      ...claim,
-      mandatorySections: canonicalizeHistoricalMandatoryDisclosureSections(claim["mandatorySections"]),
-    };
-  });
-  return { ...output, unverifiedClaims: claims };
 }
 
 function oneDistinct(label: string, values: Array<string | undefined>): string | undefined {
@@ -774,9 +750,8 @@ function recoverEvaluatorHandoff(crashEvents: CrashEvent[]): RecoveredEvaluatorH
     if (Array.isArray(output?.["keyPaperIds"])) {
       for (const id of output["keyPaperIds"]) if (typeof id === "string") keyPaperIds.add(id);
     }
-    const canonicalOutput = output == null ? null : canonicalizeEvaluatorOutputForText(output);
     sections.push(
-      `### ${description}\nStatus: ${String(item["status"] ?? "unknown")}\n${canonicalOutput == null ? "" : JSON.stringify(canonicalOutput)}`,
+      `### ${description}\nStatus: ${String(item["status"] ?? "unknown")}\n${output == null ? "" : JSON.stringify(output)}`,
     );
   }
   for (const snapshot of evaluatorSnapshots) {
@@ -800,7 +775,7 @@ function recoverEvaluatorHandoff(crashEvents: CrashEvent[]): RecoveredEvaluatorH
     }
   }
   if (evaluationEvent != null) {
-    sections.push(`### Prior evaluation event\n${JSON.stringify(canonicalizeEvaluatorOutputForText(evaluationEvent))}`);
+    sections.push(`### Prior evaluation event\n${JSON.stringify(evaluationEvent)}`);
   }
 
   return {
@@ -837,7 +812,7 @@ function dedupeUnverifiedClaims(claims: UnverifiedClaim[]): UnverifiedClaim[] {
         existing.materiality === "main_conclusion" || claim.materiality === "main_conclusion"
           ? "main_conclusion"
           : (existing.materiality ?? claim.materiality),
-      mandatorySections: canonicalizeMandatoryDisclosureSections([
+      mandatorySections: uniqueMandatorySections([
         ...(existing.mandatorySections ?? []),
         ...(claim.mandatorySections ?? []),
       ]),

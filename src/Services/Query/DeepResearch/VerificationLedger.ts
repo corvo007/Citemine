@@ -2,11 +2,11 @@
 
 import { getPaperExternalIds, getPaperMetadata } from "@/Services/Library/PaperRepository";
 import {
-  canonicalizeMandatoryDisclosureSections,
+  uniqueMandatorySections,
   type EvaluationResult,
   type UnverifiedClaim,
   type VerificationTarget,
-  type CanonicalMandatoryDisclosureSection,
+  type MandatoryDisclosureSection,
 } from "@/Types/DeepResearch";
 
 export interface VerificationWork {
@@ -18,7 +18,7 @@ export interface VerificationWork {
   reasons: string[];
   blocking: boolean;
   materiality?: "main_conclusion" | "section_only";
-  mandatorySections: CanonicalMandatoryDisclosureSection[];
+  mandatorySections: MandatoryDisclosureSection[];
 }
 
 export function normalizeWhitespace(value: string): string {
@@ -109,7 +109,7 @@ export function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWo
         reasons: claim.reason != null ? [claim.reason] : [],
         blocking: claim.blocking === true,
         materiality: claim.materiality,
-        mandatorySections: canonicalizeMandatoryDisclosureSections(claim.mandatorySections),
+        mandatorySections: uniqueMandatorySections(claim.mandatorySections),
         aliases: new Set(aliases),
       };
       groups.push(group);
@@ -140,7 +140,7 @@ export function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWo
       if (claim.reason != null && !group.reasons.includes(claim.reason)) group.reasons.push(claim.reason);
       group.blocking ||= claim.blocking === true;
       if (claim.materiality === "main_conclusion") group.materiality = "main_conclusion";
-      for (const section of canonicalizeMandatoryDisclosureSections(claim.mandatorySections)) {
+      for (const section of uniqueMandatorySections(claim.mandatorySections)) {
         if (!group.mandatorySections.includes(section)) group.mandatorySections.push(section);
       }
       for (const alias of aliases) group.aliases.add(alias);

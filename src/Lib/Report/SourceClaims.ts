@@ -1,13 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** The writer's unresolved source claims: matching them to collected evidence and where each must be disclosed. */
 
-import type {
-  CanonicalMandatoryDisclosureSection,
-  DrEvidenceItem,
-  UnverifiedClaim,
-  WriterHandoff,
-} from "@/Types/DeepResearch";
-import { canonicalizeMandatoryDisclosureSections } from "@/Types/DeepResearch";
+import type { MandatoryDisclosureSection, DrEvidenceItem, UnverifiedClaim, WriterHandoff } from "@/Types/DeepResearch";
+import { uniqueMandatorySections } from "@/Types/DeepResearch";
 import { log } from "@/Lib/Logger";
 import { normalizeEvidenceDoi, normalizeEvidencePmid } from "@/Lib/Evidence/EvidenceIdentity";
 
@@ -195,9 +190,9 @@ export function reconcileSourceClaims(
 
 function mandatoryDisclosureSections(
   claim: NonNullable<WriterHandoff["unresolvedSourceClaims"]>[number],
-): CanonicalMandatoryDisclosureSection[] {
+): MandatoryDisclosureSection[] {
   if (claim.blocking !== true || claim.materiality !== "main_conclusion") return [];
-  return canonicalizeMandatoryDisclosureSections(["abstract", "discussion", ...(claim.mandatorySections ?? [])]);
+  return uniqueMandatorySections(["abstract", "discussion", ...(claim.mandatorySections ?? [])]);
 }
 
 export function hasMainConclusionSourceGap(

@@ -101,25 +101,14 @@ export const verificationTargetSchema = z
   });
 export type VerificationTarget = z.infer<typeof verificationTargetSchema>;
 
-const mandatoryDisclosureSectionSchema = z.enum(["abstract", "discussion", "conclusion"]);
+const mandatoryDisclosureSectionSchema = z.enum(["abstract", "discussion"]);
 const mandatoryDisclosureSectionsSchema = z.array(mandatoryDisclosureSectionSchema).optional();
 export type MandatoryDisclosureSection = z.infer<typeof mandatoryDisclosureSectionSchema>;
-export type CanonicalMandatoryDisclosureSection = Exclude<MandatoryDisclosureSection, "conclusion">;
 
-export function canonicalizeMandatoryDisclosureSections(
-  sections: readonly unknown[] | undefined,
-): CanonicalMandatoryDisclosureSection[] {
-  const canonical = (sections ?? []).flatMap((section): CanonicalMandatoryDisclosureSection[] => {
-    if (section === "abstract") return ["abstract"];
-    if (section === "discussion" || section === "conclusion") return ["discussion"];
-    return [];
-  });
-  return [...new Set(canonical)];
-}
-
-/** Preserve historical free-text context while removing only the obsolete dual-terminal alias. */
-export function canonicalizeHistoricalMandatoryDisclosureSections(sections: readonly unknown[]): unknown[] {
-  return [...new Set(sections.map((section) => (section === "conclusion" ? "discussion" : section)))];
+export function uniqueMandatorySections(
+  sections: readonly MandatoryDisclosureSection[] | undefined,
+): MandatoryDisclosureSection[] {
+  return [...new Set(sections ?? [])];
 }
 
 /** A claim that still needs source verification before or during synthesis. */

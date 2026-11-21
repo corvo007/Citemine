@@ -25,7 +25,7 @@ import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { batchExecuteParamsSchema } from "@/Types/DrTools";
 import { drCheckpointSchema } from "@/Types/DrCheckpoints";
-import { canonicalizeHistoricalMandatoryDisclosureSections, canonicalizeMandatoryDisclosureSections, unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
+import { unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
 import {
   buildCoordinatorPrompt,
   buildEvaluatorPrompt,
@@ -418,40 +418,17 @@ check(
   ).text == null,
 );
 
-console.log("\n=== 2. Legacy mandatory disclosure compatibility ===");
-const legacyClaim = unverifiedClaimSchema.safeParse({
-  claim: "Primary publication is unavailable",
-  verificationQuery: "10.1000/example",
-  blocking: true,
-  target: { entity: "publication", doi: "10.1000/example" },
-  materiality: "main_conclusion",
-  mandatorySections: ["abstract", "discussion", "conclusion"],
-});
-check("legacy evaluator claim still parses", legacyClaim.success);
-const canonicalMandatory = legacyClaim.success
-  ? canonicalizeMandatoryDisclosureSections(legacyClaim.data.mandatorySections)
-  : [];
+console.log("\n=== 2. Mandatory disclosure locations ===");
 check(
-  "legacy conclusion disclosure canonicalizes to one discussion",
-  canonicalMandatory.join("|") === "abstract|discussion",
-  canonicalMandatory.join("|"),
-);
-const historicalMandatory = canonicalizeHistoricalMandatoryDisclosureSections([
-  "abstract",
-  "methods",
-  "results",
-  "discussion",
-  "conclusion",
-]);
-check(
-  "historical free-text preserves old locations while deduplicating the terminal alias",
-  historicalMandatory.join("|") === "abstract|methods|results|discussion",
-  historicalMandatory.join("|"),
-);
-check(
-  "structured recovery drops obsolete non-canonical locations",
-  canonicalizeMandatoryDisclosureSections(["abstract", "methods", "results", "discussion", "conclusion"]).join("|") ===
-    "abstract|discussion",
+  "a conclusion disclosure location is rejected: discussion is the one terminal section",
+  !unverifiedClaimSchema.safeParse({
+    claim: "Primary publication is unavailable",
+    verificationQuery: "10.1000/example",
+    blocking: true,
+    target: { entity: "publication", doi: "10.1000/example" },
+    materiality: "main_conclusion",
+    mandatorySections: ["abstract", "discussion", "conclusion"],
+  }).success,
 );
 
 const sectionOnlyWithMandatory = unverifiedClaimSchema.safeParse({
