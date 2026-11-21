@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-non-null-assertion -- bbox/detection access with validated indices */
-
 /**
  * Hybrid PDF extraction — MuPDF text + native addon layout/table detection.
  *
