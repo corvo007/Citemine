@@ -2,6 +2,7 @@ import { BaseStep } from "@/Lib/Pipeline/BaseStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { tryExtractFullText } from "@/Providers/FullText";
 import type { ExtractedFullText } from "@/Providers/FullText/Types";
+import type { ProviderAttempt } from "@/Lib/Pipeline/ProviderAttempt";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextGlobalConfig, FullTextProviderConfig } from "@/Types/ProviderSettings";
 import { getSettings } from "@/Services/Settings";
@@ -10,6 +11,8 @@ export interface FullTextInput {
   paper: NormalizedPaper;
   globalConfig: FullTextGlobalConfig;
   providers: FullTextProviderConfig[];
+  /** Filled with each API, publisher-HTML and PMC attempt, whether or not the step succeeds. */
+  attempts?: ProviderAttempt[];
 }
 
 export interface FullTextOutput {
@@ -44,6 +47,7 @@ class FullTextStepImpl extends BaseStep<FullTextInput, FullTextOutput | null> {
       getSettings().retrieval.minArticleWords,
       traceOpts,
       ctx.signal,
+      input.attempts,
     );
     if (fullText == null) return null;
     return { fullText };

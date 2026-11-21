@@ -2,18 +2,13 @@ import { connectorStatus, downloadUsingBrowser } from "@/Services/BrowserConnect
 import { BaseStep } from "@/Lib/Pipeline/BaseStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { safeAwait } from "@/Lib/Result";
-import {
-  resolvePdfUrl,
-  resolvePdfUrlRace,
-  type ResolvedPdf,
-  type ResolveAttempt,
-} from "@/Services/Online/PdfSourceDispatch";
+import { resolvePdfUrl, resolvePdfUrlRace, type ResolvedPdf } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
-import { downloadPdf, type DownloadAttempt } from "@/Services/Ingestion/DownloadDispatch";
+import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
+import type { ProviderAttempt, TraceOpts } from "@/Lib/Pipeline/ProviderAttempt";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/Types";
 import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/ProviderSettings";
-import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { stat, readFile, unlink } from "node:fs/promises";
 
@@ -29,8 +24,8 @@ export interface DownloadOutput {
   pdfPath: string;
   fullText?: ExtractedFullText;
   provider: string;
-  resolveAttempts?: ResolveAttempt[];
-  downloadAttempts?: DownloadAttempt[];
+  resolveAttempts?: ProviderAttempt[];
+  downloadAttempts?: ProviderAttempt[];
 }
 
 /**
@@ -125,10 +120,10 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
     pdfSourceProviders: PdfSourceProviderConfig[],
     downloadProviders: DownloadProviderConfig[],
     signal?: AbortSignal,
-    traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
-  ): Promise<{ provider: string; downloadAttempts: DownloadAttempt[]; resolveAttempts?: ResolveAttempt[] } | null> {
+    traceOpts?: TraceOpts,
+  ): Promise<{ provider: string; downloadAttempts: ProviderAttempt[]; resolveAttempts?: ProviderAttempt[] } | null> {
     const tried = new Set<string>();
-    let downloadAttempts: DownloadAttempt[] = [];
+    let downloadAttempts: ProviderAttempt[] = [];
     const accept = async (candidate: ResolvedPdf): Promise<boolean> => {
       signal?.throwIfAborted();
       if (tried.has(candidate.url)) return false;

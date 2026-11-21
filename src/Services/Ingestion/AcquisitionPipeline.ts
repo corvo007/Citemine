@@ -21,6 +21,7 @@ import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
+import type { ProviderAttempt } from "@/Lib/Pipeline/ProviderAttempt";
 import type { PipelineItem, AcquisitionTraceEntry } from "@/Services/Ingestion/IngestionPipeline";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { paperToIngestionMetadata } from "@/Lib/Paper/PaperMetadata";
@@ -266,8 +267,9 @@ async function processPaper(
     // 2. FullText extraction (via BaseStep — has semaphore + abort + timing)
     if (config.fullText.enabled) {
       const ftStart = Date.now();
+      const ftAttempts: ProviderAttempt[] = [];
       const ftResult = await fullTextStep.run(
-        { paper, globalConfig: config.fullText, providers: config.fullTextProviders },
+        { paper, globalConfig: config.fullText, providers: config.fullTextProviders, attempts: ftAttempts },
         ctx,
       );
       const ftMs = Date.now() - ftStart;
@@ -295,6 +297,7 @@ async function processPaper(
         stats.acquired++;
         return;
       }
+      for (const a of ftAttempts) if (!a.success) trace.push({ ...a, provider: `fulltext:${a.provider}` });
       trace.push({ provider: "fulltext", success: false, durationMs: ftMs, category: "no_fulltext" });
       tracer
         ?.addCompletedSpan("fulltext", ftStart, ftMs, {

@@ -13,7 +13,13 @@ import { http } from "@/Lib/HttpClient";
 import { resolveDoiUrl } from "@/Lib/Acquisition/DoiResolver";
 import { validateDownloadUrl } from "@/Lib/Acquisition/UrlValidation";
 import { pmcSelectors } from "./Selectors/Pmc";
-import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import {
+  attemptProvider,
+  type AttemptOptions,
+  type ProviderAttempt,
+  type TraceOpts,
+} from "@/Lib/Pipeline/ProviderAttempt";
+import { ok, fail, type Result } from "@/Lib/Result";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
 import { parsePmcXml } from "@/Providers/FullText/JatsXml";
@@ -41,8 +47,10 @@ export async function tryExtractFullText(
   globalConfig: FullTextGlobalConfig,
   providers: FullTextProviderConfig[],
   minArticleWords: number,
-  traceOpts?: { tracer?: Tracer; pid?: number; tid?: number },
+  traceOpts?: TraceOpts,
   signal?: AbortSignal,
+  /** Every API, publisher-HTML and PMC attempt is appended here, so a caller can say why full text failed. */
+  attempts?: ProviderAttempt[],
 ): Promise<ExtractedFullText | null> {
   if (!globalConfig.enabled) return null;
 
@@ -96,36 +104,50 @@ export async function tryExtractFullText(
     providerMap.set(p.provider, p);
   }
 
+  const attempt = <T>(
+    provider: string,
+    span: string,
+    attrs: AttemptOptions["attrs"],
+    run: Parameters<typeof attemptProvider<T>>[1],
+  ) => attemptProvider<T>({ provider, span, module: "FullText", traceOpts, attrs, attempts, quiet: true }, run);
+
   // Shared by HTML and API-only/no-strategy paths. Never repeat the same PMC attempt.
   let pmcAttempted = false;
   const attemptPmc = async (): Promise<ExtractedFullText | null> => {
     if (pmcAttempted) return null;
     pmcAttempted = true;
     signal?.throwIfAborted();
-    const span = traceOpts?.tracer?.startSpan("ft:pmc", { kind: "tool", pid: traceOpts.pid, tid: traceOpts.tid });
     try {
-      const pmcid =
-        paper.pmcid ??
-        (paper.doi != null && paper.doi !== "" ? (await lookupEuropePmcByDoi(paper.doi, signal))?.pmcid : null);
-      span?.setAttr("pmcid", pmcid ?? "unavailable");
-      const content =
-        pmcid != null && pmcid !== "" ? await tryPmcFallback(pmcid, providers, minArticleWords, signal) : null;
-      span?.setStatus(content ? "ok" : "error");
-      return content;
+      const result = await attempt<ExtractedFullText>("pmc", "ft:pmc", {}, async (span) => {
+        const pmcid =
+          paper.pmcid ??
+          (paper.doi != null && paper.doi !== "" ? (await lookupEuropePmcByDoi(paper.doi, signal))?.pmcid : null);
+        span?.setAttr("pmcid", pmcid ?? "unavailable");
+        if (pmcid == null || pmcid === "") return fail(new Error("no PMCID"));
+        const content = await tryPmcFallback(pmcid, providers, minArticleWords, signal);
+        return content != null ? ok(content) : fail(new Error(`no usable PMC text for ${pmcid}`));
+      });
+      return result.ok ? result.data : null;
     } catch (err) {
-      span?.setStatus("error");
       signal?.throwIfAborted();
       log.warn({ module: "FullText" }, `PMC fallback failed: ${String(err)}`);
       return null;
-    } finally {
-      span?.end();
     }
   };
 
+  /** Only content long enough and not a paywall preview counts as the article. */
+  const accepted = (result: FullTextResult | null): Result<ExtractedFullText> => {
+    if (result == null) return fail(new Error("no article text"));
+    if (!result.success) return fail(new Error(result.error));
+    return isValidContent(result.content, minArticleWords)
+      ? ok(result.content)
+      : fail(new Error("body too short or paywall preview"));
+  };
+
   for (const strategy of strategies) {
-    if (signal?.aborted === true) return null;
+    signal?.throwIfAborted();
     try {
-      let result: FullTextResult | null = null;
+      let result: Result<ExtractedFullText> | null = null;
 
       if (strategy.type === "api" && paper.doi != null && paper.doi !== "") {
         const config = providerMap.get(strategy.providerType);
@@ -133,75 +155,50 @@ export async function tryExtractFullText(
           log.warn({ module: "FullText" }, `API provider "${strategy.providerType}" not configured — skipping`);
           continue;
         }
-
-        const sp = traceOpts?.tracer?.startSpan(`ft:api:${strategy.providerType}`, {
-          kind: "tool",
-          pid: traceOpts.pid,
-          tid: traceOpts.tid,
-          attrs: { doi: paper.doi },
-        });
-        try {
-          result = await tryExtractFromApi(paper.doi, strategy, config);
-          sp?.setAttr("success", result?.success ?? false);
-          sp?.setStatus(result?.success === true ? "ok" : "error");
-        } catch (err) {
-          sp?.setStatus("error");
-          throw err;
-        } finally {
-          sp?.end();
-        }
+        const doi = paper.doi;
+        result = await attempt<ExtractedFullText>(
+          strategy.providerType,
+          `ft:api:${strategy.providerType}`,
+          { doi },
+          async () => accepted(await tryExtractFromApi(doi, strategy, config)),
+        );
       } else if (strategy.type === "html" && landingUrl != null) {
         // Layer 1+2: HTTP + Defuddle (fast, no browser)
-        const httpSpan = traceOpts?.tracer?.startSpan("ft:html:http", {
-          kind: "tool",
-          pid: traceOpts.pid,
-          tid: traceOpts.tid,
-          attrs: { url: landingUrl.slice(0, 80) },
-        });
-        try {
+        const url = landingUrl;
+        result = await attempt<ExtractedFullText>("html", "ft:html:http", { url: url.slice(0, 80) }, async () => {
           const httpContent = await extractHtmlViaHttp(
-            landingUrl,
+            url,
             minArticleWords,
             strategy.selectors.body[0],
             providerMap.get("html_scraper")?.timeoutMs ?? HTML_TIMEOUT_MS,
             signal,
           );
-          if (httpContent != null) {
-            result = {
-              success: true,
-              content: {
-                title: httpContent.title,
-                abstract: "",
-                sections: httpContent.sections,
-                figures: [],
-                references: [],
-                source: "html",
-                sourceUrl: landingUrl,
-                markdown: httpContent.markdown,
-              },
-            };
-          }
-          httpSpan?.setAttr("success", result?.success ?? false);
-          httpSpan?.setStatus(
-            result?.success === true && isValidContent(result.content, minArticleWords) ? "ok" : "error",
-          );
-        } catch (err) {
-          httpSpan?.setStatus("error");
-          throw err;
-        } finally {
-          httpSpan?.end();
-        }
+          if (httpContent == null) return accepted(null);
+          return accepted({
+            success: true,
+            content: {
+              title: httpContent.title,
+              abstract: "",
+              sections: httpContent.sections,
+              figures: [],
+              references: [],
+              source: "html",
+              sourceUrl: url,
+              markdown: httpContent.markdown,
+            },
+          });
+        });
 
         // Independent PMC recovery remains available after publisher HTTP failure.
-        if (result == null || !result.success || !isValidContent(result.content, minArticleWords)) {
+        if (!result.ok) {
           const pmc = await attemptPmc();
           if (pmc != null) return pmc;
         }
       }
 
-      if (result?.success === true && isValidContent(result.content, minArticleWords)) {
+      if (result?.ok === true) {
         log.info({ module: "FullText" }, `Success via ${strategy.type} for "${paper.title.slice(0, 50)}"`);
-        return result.content;
+        return result.data;
       }
     } catch (err) {
       signal?.throwIfAborted();
