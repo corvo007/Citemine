@@ -21,7 +21,7 @@ import {
   plosArticleXmlUrl,
   tableFromTablePage,
 } from "@/Lib/FullText/LinkedTables";
-import { jatsTablesByDoi } from "@/Providers/FullText/ApiExtractor";
+import { jatsTablesByDoi } from "@/Providers/FullText/JatsXml";
 import { inlineEmbeddedTables } from "@/Lib/FullText/EmbeddedTables";
 
 /**

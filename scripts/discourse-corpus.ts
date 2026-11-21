@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { resolveDataDir } from "@/Lib/Paths";
 import { projectRegions } from "@/Lib/FullText/ObjectProjection";
-import { parsePmcXml } from "@/Providers/FullText/ApiExtractor";
+import { parsePmcXml } from "@/Providers/FullText/JatsXml";
 import { convertToContentRegions } from "@/Providers/FullText/Types";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 import { splitSentencesWithOffsets } from "@/Lib/Discourse/Sentences";

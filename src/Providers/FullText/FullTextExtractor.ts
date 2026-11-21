@@ -16,7 +16,7 @@ import { pmcSelectors } from "./Selectors/Pmc";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
-import { parsePmcXml } from "./ApiExtractor";
+import { parsePmcXml } from "@/Providers/FullText/JatsXml";
 import { convertToContentRegions } from "./Types";
 import { assessBodyPresence, isPaywallPreview } from "@/Lib/FullText/BodyPresence";
 import { urlHostname } from "@/Lib/Acquisition/UrlHost";
