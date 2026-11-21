@@ -110,7 +110,7 @@ test("saved proxy values: a host falls back, an unusable value reports the publi
     await vm.runInContext("processTask(task)", context);
     assert.equal(failures.length, 1);
     if (host) {
-      assert.equal(events[2], `https://${host}/login?qurl=${encodeURIComponent(canonical)}`);
+      assert.equal(events[1], `https://${host}/login?qurl=${encodeURIComponent(canonical)}`);
       assert.match(failures[0], /; proxy fallback: /);
     } else {
       assert.deepEqual(events, [canonical, "page:" + canonical]);
@@ -211,7 +211,7 @@ for (const proxyHost of ["ezproxy.example.edu", "ezproxy.example.edu:2443"]) {
 }
 
 for (const publisher of ['nature', 'wiley']) {
-  test(`${publisher} uses proxy only after original request and owned-page session fail`, async () => {
+  test(`${publisher} goes to the proxy after the original request fails, before any browser page`, async () => {
     const original = publisher === 'nature' ? canonical : 'https://onlinelibrary.wiley.com/doi/10.1002/target';
     const doi = publisher === 'nature' ? '10.1038/target' : '10.1002/target';
     const proxyEntry = 'https://example-u.idm.oclc.org/login?qurl=' + encodeURIComponent(original);
@@ -226,7 +226,7 @@ for (const publisher of ['nature', 'wiley']) {
     Object.assign(context.CiteMinePublisherSession,{acquire:async(t)=>{events.push('page:'+t.articleUrl);throw new Error('session denied')}});
     context.task={articleUrl:original,doi,proxyHost:'example-u.idm.oclc.org'};context.signal=new AbortController().signal;context.report=async()=>{};
     const result=await vm.runInContext('acquirePaper(task,signal,report)',context);
-    assert.deepEqual(events.slice(0,3),[original,'page:'+original,proxyEntry]);
+    assert.deepEqual(events.slice(0,2),[original,proxyEntry]);
     assert.equal(await result.pdf.blob.text(),'%PDF-proxy');
   });
 }
@@ -239,11 +239,9 @@ for (const proxyHost of [undefined, "", "another-school.idm.oclc.org", "proxy.ex
     context.signal = new AbortController().signal;
     context.report = async () => {};
     await assert.rejects(vm.runInContext("acquirePaper(task,signal,report)", context), /denied/);
-    const expected = [canonical, "page:" + canonical];
-    if (proxyHost) {
-      const login = `https://${proxyHost}/login?qurl=${encodeURIComponent(canonical)}`;
-      expected.push(login, "page:" + login);
-    }
+    // With a proxy the publisher's own browser session is the last resort (11-03).
+    const login = `https://${proxyHost}/login?qurl=${encodeURIComponent(canonical)}`;
+    const expected = proxyHost ? [canonical, login, "page:" + login, "page:" + canonical] : [canonical, "page:" + canonical];
     assert.deepEqual(events, expected);
   });
 }
