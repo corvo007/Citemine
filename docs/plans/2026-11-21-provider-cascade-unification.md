@@ -8,12 +8,12 @@
 
 ### 1.1 现状：四处级联，同一套记账代码写了四遍
 
-| 位置 | 模式 | 每个 provider 做的事 |
-|------|------|------------------|
-| `src/Services/Ingestion/DownloadDispatch.ts` `downloadPdf` | 顺序 | abort 检查 → trace span → 计时 → 成功 / 失败 attempt（含 `classifyError` 类别）→ warn；404 直接终止 |
-| `src/Services/Online/PdfSourceDispatch.ts` 顺序路径 | 顺序 | 同上，另加 `recordSourceResult` 打分、按 `sortProvidersByScore` 排序、出版社不匹配时跳过并发 `provider_skip` 事件；unpaywall 和其他 provider 两个分支约 20 行逐字重复，只差调用的函数 |
-| `src/Services/Online/PdfSourceDispatch.ts` 竞速路径 | 并发取第一个成功（`Lib/Concurrency/RaceFirstSuccess.ts`） | span、计时、打分、类别又写一遍 |
-| `src/Providers/FullText/FullTextExtractor.ts` 策略循环 | 顺序（api → html → PMC 补救） | 只有 span 和 warn，没有 attempt 记录 |
+| 位置                                                       | 模式                                                      | 每个 provider 做的事                                                                                                                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/Services/Ingestion/DownloadDispatch.ts` `downloadPdf` | 顺序                                                      | abort 检查 → trace span → 计时 → 成功 / 失败 attempt（含 `classifyError` 类别）→ warn；404 直接终止                                                                                   |
+| `src/Services/Online/PdfSourceDispatch.ts` 顺序路径        | 顺序                                                      | 同上，另加 `recordSourceResult` 打分、按 `sortProvidersByScore` 排序、出版社不匹配时跳过并发 `provider_skip` 事件；unpaywall 和其他 provider 两个分支约 20 行逐字重复，只差调用的函数 |
+| `src/Services/Online/PdfSourceDispatch.ts` 竞速路径        | 并发取第一个成功（`Lib/Concurrency/RaceFirstSuccess.ts`） | span、计时、打分、类别又写一遍                                                                                                                                                        |
+| `src/Providers/FullText/FullTextExtractor.ts` 策略循环     | 顺序（api → html → PMC 补救）                             | 只有 span 和 warn，没有 attempt 记录                                                                                                                                                  |
 
 `src/Services/Online/SearchDispatch.ts` 是多源并行搜索、结果全收，不是「失败了换下一个」，不在范围内。
 
@@ -45,6 +45,7 @@
    - 可选的跳过判断、永久失败判断、打分回调
 
    全部失败时返回 attempts 和错误，由调用方决定抛错还是返回 `null`，保持现有对外行为。
+
 3. 竞速模式与顺序模式共用同一套 attempt 记账，竞速仍用 `raceFirstSuccess`。
 4. 四处迁移完才删旧循环（第一原则 #3）；FullText 补上 attempts，让失败轨迹能一路传到 MetadataFallback / 尾巴摘要。
 5. 迁移后 grep 旧的 span 名、`attempts.push`、`recordSourceResult`，确认没有漏网的手写循环（第一原则 #2）。
