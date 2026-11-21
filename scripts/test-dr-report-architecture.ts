@@ -754,10 +754,10 @@ check(
     writerPrompt.includes("four high-leverage roles") &&
     writerPrompt.includes("plain descriptive noun-phrase title") &&
     writerPrompt.includes("200 to 380 Chinese characters") &&
-    buildRoleTaskInstructions("introduction").join("\n").includes("open Paragraph 1 at the ground level") &&
+    buildRoleTaskInstructions("introduction").join("\n").includes("open at the ground level") &&
     buildRoleTaskInstructions("introduction")
       .join("\n")
-      .includes("zero exact decimals, plus-minus bounds, or confidence intervals") &&
+      .includes("leaving exact decimals, plus-minus bounds, and confidence intervals to the body sections") &&
     buildRoleTaskInstructions("foundation")
       .join("\n")
       .includes("rather than turning Foundations into a dense metrology or metric-calibration catalogue") &&
