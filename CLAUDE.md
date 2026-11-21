@@ -92,7 +92,6 @@
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；11-16 修了 docext 在 Windows 非 ASCII 路径下加载 ORT 动态库与 TATR 的问题，中文 Windows 虚拟机上修复前后实测、CircleCI 的 Windows 构建与冒烟测试都已通过（GitHub Actions 因账单问题起不来，§8.3）；剩余：Windows / Linux 与下载隔离标记的首次安装实测（Windows 含中文路径一项）、阶段 3 自动更新。
-- **大文件整理** — `docs/plans/2026-11-17-large-file-cleanup.md`。11-17 实测 17 个生产文件超过 600 行上限（最大 `DeepResearch/Writer.ts` 2877 行，里面的校验与引用处理函数疑似纯函数、应归 `Lib/`）；未排期，没动手。剩余：先读 `Writer.ts` 全文确认哪些是纯函数，再按计划逐文件拆。
 
 ### 持续
 
@@ -149,7 +148,7 @@
 
 - 文献搜索源 / 领域数据库：`Providers/Search/`、`Providers/Domain/`，注册在 `Lib/ProviderRouting/ProviderRegistry.ts`；出版商正文抽取：`Providers/FullText/`
 - 快搜 / 追问 / DR 的 prompt：`Services/Query/`（`PlannerPrompt.ts`、`AnswerPrompt.ts`、`FollowUp/`、`DeepResearch/`）
-- 加设置项：`Types/Settings.ts` → `Lib/DefaultSettings.ts` → `Routes/Settings.ts` → `frontend/src/Pages/Settings/`
+- 加设置项：`Types/Settings.ts`（各 provider 的配置在 `Types/ProviderSettings.ts`）→ `Lib/DefaultSettings.ts` → `Routes/Settings.ts` → `frontend/src/Pages/Settings/`
 - 加 HTTP 端点：`Routes/`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md`
 - 前端文案 / SSE 事件：`frontend/src/Lib/I18n/`（中英键一致）/ `frontend/src/Lib/Sse/EventRegistry.ts`
 - 语篇标签：`Lib/Discourse/`、`Providers/Discourse/`、`Services/Discourse/`、`frontend/src/Features/Discourse/`
@@ -209,7 +208,7 @@
 - 无状态逻辑用纯函数；只有管理状态 / 生命周期才用 class
 - 纯函数（无 I/O、无状态）属于 `Lib/`，不住在编排层 Service 文件中；`Lib/` 按领域分子目录（11-21：`Evidence/`、`Paper/`、`Acquisition/`、`Report/` 等），顶层只留各层都用的基础件（Logger、Paths、Result、HttpClient 等），新文件放进对应子目录
 - 用 path alias（`@/`），禁止跨目录 `../../`
-- 文件与目录名一律 PascalCase（10-31 用户决定，`src/` 与 `frontend/src/`）：组件、模块、目录都是每个词首字母大写（`Pages/Search/EvidencePanel.tsx`、`Lib/Api/Types.ts`）。按惯例保留：`index.*`、`main.*`、`use` 开头的 hook、`*.d.ts`；`scripts/`、`desktop/` 保持现名。前端自己的类型在 `Lib/Api/Types.ts`，`@/Types` 留给后端 `src/Types`。macOS 大小写不敏感：只改大小写的重命名用两步 `git mv`（先改成临时名）
+- 文件与目录名一律 PascalCase（10-31 用户决定，`src/` 与 `frontend/src/`）：组件、模块、目录都是每个词首字母大写（`Pages/Search/EvidencePanel.tsx`、`Lib/Api/Types.ts`）。按惯例保留：`index.*`、`main.*`、`use` 开头的 hook、`*.d.ts`；`scripts/`、`desktop/` 保持现名。前端自己的类型在 `Lib/Api/Types.ts`，`@/Types` 留给后端 `src/Types`，前端引用后端 `src/Lib` 用 `@backend/Lib`，不写 `../../src/` 相对路径。macOS 大小写不敏感：只改大小写的重命名用两步 `git mv`（先改成临时名）
 
 ### 不过度工程
 

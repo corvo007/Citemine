@@ -131,6 +131,7 @@
 | 核心阶段与结构重构（03） | **Phase 1–6 与本轮重构已归档**。管线、结构、库领域、全文提取、多库、内容寻址与元数据基础 | [实施总计划](2026-03-13-implementation-plan.md)、[管线重构](2026-03-14-pipeline-refactor.md)、[结构重构](2026-03-17-structural-refactor.md)、[领域归属](2026-03-20-library-layer-consolidation.md)、[完整历史](archive/completed-history-2026-10-29.md) |
 | Library-as-Tag 与管线统一（04～05） | **已完成当轮迁移**。全局唯一论文与 junction 标签、OCR / HTML 汇合后处理、对象 ID 统一、元数据读取与资源清理 | [标签数据模型](2026-04-30-library-as-tag-redesign.md)、[后处理统一](2026-04-30-pipeline-post-processing-unification.md) |
 | HTTP 重试与上下文压缩（04） | **已实现**。共享重试、健康熔断、入库回滚 / 预检、turn-based compaction、消息结构验证与失败熔断 | [HTTP 重设计](2026-04-29-http-retry-middleware-redesign.md)、[上下文重设计](2026-04-27-context-compaction-redesign.md) |
+| 文件整理（11-21） | **已执行**。`src/Lib` 按领域分 15 个子目录；含糊 / 误导的文件名改名、放错层的文件归位（`Services/Library/Operations` 拆进 Online / Ingestion）；17 个超 600 行文件拆了 14 个，`executeQuery`、`extractWithLocalDocling`、`runAgentLoop` 三个单一流程与两个页面组件、`Routes/Papers` 留着不拆。只搬位置，未跑 DR / 检索回放 | [大文件整理](2026-11-17-large-file-cleanup.md) §6 |
 | 主分支整合与清理（10-20～23） | **已执行**。分支整合、AGPL-3.0、Elasticsearch 实验撤除、Patchright 回退退役、反向依赖整理、代码 Wiki 与 README。退役原因仍在 CLAUDE.md“放弃”表 | [分支整合](2026-10-20-main-branch-integration.md)、[ES 退役](2026-10-20-elasticsearch-retirement.md)、[浏览器回退退役](2026-10-20-browser-fallback-retirement.md)、代码 Wiki（手写版 11-17 已移除，改为 CLAUDE.md 的「改什么去哪找」表） |
 
 ## 主体完成、只剩尾巴的六条
