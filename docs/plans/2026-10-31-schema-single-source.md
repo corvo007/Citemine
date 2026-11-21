@@ -7,6 +7,7 @@
 - 还没有用户，初始化里的迁移逻辑都不需要：启动只建表、写默认数据、做跨存储一致性检查，不再兼容老库。
 - 建表 SQL 只以 `src/DB/Schema.ts`（Drizzle）为准，去掉 `Seed.ts` 里手写的同一份 DDL。
 - 等正式发布（开始有别人的数据）时，再引入带版本号的迁移机制；之前一律不写迁移。已记入 `docs/plans/shelved.md`。
+- 读取代码也不兼容旧数据（11-22 用户决定）：存储的 JSON（证据判读、追问、报告引用、DR 事件与检查点）只按当前形状解析，不为旧形状留可选字段或分支。代码改了存储形状时，本机正式库用一次性脚本补成新形状，脚本不进代码库（做法见 §4 的 11-22 记录）。
 
 ## 2. 为什么
 
@@ -27,6 +28,8 @@
 - 验证：新启动流程在空目录建出的库与 `Schema.ts` 导出逐表比对无差异，FTS5 表与触发器、默认库、默认设置齐全；本机正式库启动、论文库列表、库内检索、快搜 / 论文库 / 设置 / DR 页面正常；typecheck、lint、178 个前端测试通过。
 - 设置解析失败（10-31 用户决定）：启动不再静默重置（会清空 API key），而是报错列出解析不过的字段，提示修正 `settings.payload`，或以 `CITEMINE_RESET_SETTINGS=1` 启动一次重置为默认（预设文件保留）。`citemine settings reset` 需要守护进程，这时起不来，所以重置走环境变量。
 - 本机正式库已对齐（10-31 用户同意）：原库两处与 `Schema.ts` 不同——多数表主键没有显式 `NOT NULL`（老的手写建表），`contexts.work_id` 缺 `ON DELETE SET NULL` 外键（SQLite 不能补外键）——使 `drizzle-kit push` 要重建全部表，而它在 SQLite 上重建表时先建已存在的索引（`index idx_eo_work already exists`）中途失败、不回滚。做法是一次性脚本（跑完即删，未入库）：停守护进程、合并 WAL，原库改名为 `data/app.db.bak-20261031-before-align`，用当前启动流程建空库，逐表拷入全部行并保留 rowid（全文检索与重建索引的断点按 rowid 关联），`contexts` 中指向已删论文的 8 行 `work_id` 置空（即新外键会做的事）。核对：15 张表行数一致，三个词的全文命中数一致，rowid 零差异，外键检查 0 违规，`integrity_check` 与全文索引检查通过，与 `Schema.ts` 逐表无差异，`drizzle-kit push` 显示 No changes；随后守护进程、论文库、库内检索（FTS+ANN）、PDF、四个页面正常。新库 784 MB（原 828 MB）。
+
+- 11-22 旧形状一次性补齐（用户同意）：删掉旧数据兼容后，按应用自己的读取函数逐行读正式库，找出读不出的行并补齐，共 1881 条判读（补 `explanation: null`、`evidenceTags: []`）、13 轮追问的 125 段证据（补 `kind: "passage"`、`sectionKind`、`docQuartile`；这些段落指向的证据对象都已被重新提取，没有可读的章节，`sectionKind` 为 null）、10 个报告的 23 条 FDA 说明书快照（`applicant` / `labelerIsApplicant` 为 null）、28 个检查点里的 mindmap 图（删去，与旧读取一致）。先在克隆副本上试跑并核对，再改正式库，一个事务；改前备份 `data/backups/app-2026-11-22-pre-legacy-normalize.db`。之后只剩 24 个 DR 检查点读不出（缺 `coordinatorHandoff`，早于本次就读不出，只影响恢复这些失败的旧运行）。
 
 ## 5. 开发期改表结构
 
