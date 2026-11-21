@@ -18,7 +18,7 @@ import type {
   OnlineSearchResult,
   TailAbstract,
 } from "@/Types/Query";
-import type { OnlineSearchConfig } from "@/Types/Settings";
+import type { OnlineSearchConfig } from "@/Types/ProviderSettings";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";

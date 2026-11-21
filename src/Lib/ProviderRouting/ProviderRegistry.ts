@@ -15,7 +15,7 @@ import type {
   DownloadProviderConfig,
   PdfSourceProviderConfig,
   ReferenceProviderConfig,
-} from "@/Types/Settings";
+} from "@/Types/ProviderSettings";
 import type { ReferenceAdapter } from "@/Providers/References/Types";
 import type { SearchPlanOptions } from "@/Providers/Search/Types";
 import type { NormalizedPaper, ContentRegion } from "@/Types/Retrieval";

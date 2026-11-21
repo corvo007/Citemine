@@ -1,5 +1,5 @@
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import type { SearchProviderConfig } from "@/Types/Settings";
+import type { SearchProviderConfig } from "@/Types/ProviderSettings";
 import type { QueryPlan } from "@/Types/Query";
 
 /** Unified interface every search provider must implement. Generic param narrows config type. */

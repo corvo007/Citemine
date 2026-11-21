@@ -16,7 +16,7 @@ import { DATA_DIR } from "@/DB/Client";
 import { initLogger } from "@/Lib/Logger";
 import { createTracer, PID, writeTraceFiles, type TraceSpan } from "@/Lib/Pipeline/Tracer";
 import { adapter, stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
-import { localDoclingProviderSchema } from "@/Types/Settings";
+import { localDoclingProviderSchema } from "@/Types/ProviderSettings";
 
 /**
  * Stages inside ocr:page. The page span minus them is the TypeScript assembly, less whatever ran in

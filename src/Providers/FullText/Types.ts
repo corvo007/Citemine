@@ -6,10 +6,10 @@
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
-import type { FullTextProviderConfig } from "@/Types/Settings";
+import type { FullTextProviderConfig } from "@/Types/ProviderSettings";
 
 // Re-export for convenience
-export type { FullTextProviderConfig } from "@/Types/Settings";
+export type { FullTextProviderConfig } from "@/Types/ProviderSettings";
 
 // ── Publisher strategy types (domain → extraction method) ──
 

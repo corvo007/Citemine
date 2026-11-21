@@ -6,7 +6,7 @@
 
 import type { FullTextResult, ExtractedFullText, ApiStrategy } from "./Types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
+import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/ProviderSettings";
 import { getStrategiesForUrl, getStrategiesForDomain, getStrategiesByDoiPrefix } from "./PublisherStrategies";
 import { getApiExtractor } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { http } from "@/Lib/HttpClient";

@@ -6,7 +6,7 @@ import { getSearchProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 import type { SearchPlanOptions } from "@/Providers/Search/Types";
 import { BadRequestError, isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/Errors/ApiError";
 import { unionStrings } from "@/Lib/Pipeline/PaperFunnel";
-import type { SearchProviderConfig } from "@/Types/Settings";
+import type { SearchProviderConfig } from "@/Types/ProviderSettings";
 import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";

@@ -11,7 +11,7 @@ import { findReusableFullTextByDoi } from "@/Services/Ingestion/IngestionReposit
 import { resolveMetadataByDoi } from "@/Services/Ingestion/LocalMetadata";
 import { normalizeDoiIdentity } from "@/Lib/Paper/DoiIdentity";
 import { getSettings } from "@/Services/Settings";
-import { extensionDownloadProviderSchema } from "@/Types/Settings";
+import { extensionDownloadProviderSchema } from "@/Types/ProviderSettings";
 
 export const browserRequestSchema = targetSchema.extend({
   // Accept legacy explicit imports, but reject old download-only requests.

@@ -12,7 +12,7 @@ import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf, type DownloadAttempt } from "@/Services/Ingestion/DownloadDispatch";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { ExtractedFullText } from "@/Providers/FullText/Types";
-import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/Settings";
+import type { PdfSourceProviderConfig, DownloadProviderConfig } from "@/Types/ProviderSettings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { stat, readFile, unlink } from "node:fs/promises";

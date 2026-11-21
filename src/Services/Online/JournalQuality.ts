@@ -3,7 +3,7 @@ import { journalQualityCache } from "@/DB/Schema";
 import { lookupEasyScholar, type EasyScholarRank } from "@/Providers/Metadata/EasyScholar";
 import { lookupOpenAlexSource, type OpenAlexSourceStats } from "@/Providers/Metadata/OpenAlexSource";
 import type { JournalQuality } from "@/Types/Retrieval";
-import type { JournalQualityConfig } from "@/Types/Settings";
+import type { JournalQualityConfig } from "@/Types/ProviderSettings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
 import { journalQualityKey } from "@/Lib/Paper/MetadataText";
 import { log } from "@/Lib/Logger";

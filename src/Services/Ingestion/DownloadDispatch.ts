@@ -1,4 +1,4 @@
-import type { DownloadProviderConfig } from "@/Types/Settings";
+import type { DownloadProviderConfig } from "@/Types/ProviderSettings";
 import type { DownloadMeta } from "@/Providers/Download/Types";
 import { validateDownloadUrl } from "@/Lib/Acquisition/UrlValidation";
 import { getDownloadProvider } from "@/Lib/ProviderRouting/ProviderRegistry";

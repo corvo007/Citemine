@@ -1,6 +1,6 @@
 import type { ProgressLine } from "@/Types/Progress";
 import type { ContentRegion } from "@/Types/Retrieval";
-import type { OcrProviderConfig } from "@/Types/Settings";
+import type { OcrProviderConfig } from "@/Types/ProviderSettings";
 import { getSettings } from "@/Services/Settings";
 import { getOcrPrewarm, getOcrProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/Errors/ApiError";

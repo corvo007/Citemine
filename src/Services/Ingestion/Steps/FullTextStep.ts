@@ -3,7 +3,7 @@ import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import { tryExtractFullText } from "@/Providers/FullText";
 import type { ExtractedFullText } from "@/Providers/FullText/Types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import type { FullTextGlobalConfig, FullTextProviderConfig } from "@/Types/Settings";
+import type { FullTextGlobalConfig, FullTextProviderConfig } from "@/Types/ProviderSettings";
 import { getSettings } from "@/Services/Settings";
 
 export interface FullTextInput {

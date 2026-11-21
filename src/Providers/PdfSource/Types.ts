@@ -1,4 +1,4 @@
-import type { PdfSourceProviderConfig } from "@/Types/Settings";
+import type { PdfSourceProviderConfig } from "@/Types/ProviderSettings";
 
 /** Unified interface every PDF source provider must implement. Generic param narrows config type. */
 export interface PdfSourceAdapter<P extends PdfSourceProviderConfig["provider"] = PdfSourceProviderConfig["provider"]> {

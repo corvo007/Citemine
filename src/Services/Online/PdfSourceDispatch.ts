@@ -1,4 +1,4 @@
-import type { PdfSourceProviderConfig } from "@/Types/Settings";
+import type { PdfSourceProviderConfig } from "@/Types/ProviderSettings";
 import { getPdfSourceProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywall";
 import { type Result, ok, fail } from "@/Lib/Result";

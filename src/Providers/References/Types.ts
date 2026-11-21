@@ -1,5 +1,5 @@
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import type { SearchProviderConfig } from "@/Types/Settings";
+import type { SearchProviderConfig } from "@/Types/ProviderSettings";
 
 /** The identifiers a paper can be looked up by. */
 export interface ReferenceLookupIds {

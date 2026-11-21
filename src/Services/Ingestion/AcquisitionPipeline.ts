@@ -29,7 +29,7 @@ import type {
   FullTextProviderConfig,
   PdfSourceProviderConfig,
   DownloadProviderConfig,
-} from "@/Types/Settings";
+} from "@/Types/ProviderSettings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";

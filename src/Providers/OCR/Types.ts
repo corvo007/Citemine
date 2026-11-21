@@ -1,5 +1,5 @@
 import type { ContentRegion } from "@/Types/Retrieval";
-import type { OcrProviderConfig } from "@/Types/Settings";
+import type { OcrProviderConfig } from "@/Types/ProviderSettings";
 import type { StageSpanTarget } from "@/Lib/Pipeline/StageTimings";
 
 const UNREADABLE_PDF = "UnreadablePdfError";

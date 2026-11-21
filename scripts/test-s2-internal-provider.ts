@@ -17,7 +17,7 @@ import { clampInternalPageSize } from "@/Providers/Search/SemanticScholarInterna
 import { mapInternalResultToS2Paper, parseS2InternalResults } from "@/Providers/Search/SemanticScholarInternalShared";
 import { buildNetworkBandwidthSolution, parseWafChallengeScript } from "@/Providers/Search/SemanticScholarWaf";
 import type { QueryPlan } from "@/Types/Query";
-import { searchProviderSchema } from "@/Types/Settings";
+import { searchProviderSchema } from "@/Types/ProviderSettings";
 
 function runPureChecks(): void {
   const parsed = parseWafChallengeScript(

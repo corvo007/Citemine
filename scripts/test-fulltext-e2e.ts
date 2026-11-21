@@ -23,7 +23,7 @@ import { resolvePdfUrl } from "@/Services/Online/PdfSourceDispatch";
 import { headCheckPdfUrl } from "@/Providers/Download/FetchDownload";
 import { downloadPdf } from "@/Services/Ingestion/DownloadDispatch";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
+import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/ProviderSettings";
 import { mkdirSync, existsSync, readFileSync } from "node:fs";
 
 // ── Test cases ──

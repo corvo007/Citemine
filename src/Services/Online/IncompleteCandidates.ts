@@ -5,7 +5,7 @@ import { searchS2InternalTitles } from "@/Providers/Search/SemanticScholarIntern
 import { fillFromLookup, fillFromS2Batch } from "@/Services/Online/SearchDispatch";
 import { compareEnrichPriority } from "@/Lib/Query/OnlineRankScoring";
 import { isSameWork } from "@/Lib/Paper/WorkIdentity";
-import type { SearchProviderConfig } from "@/Types/Settings";
+import type { SearchProviderConfig } from "@/Types/ProviderSettings";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
