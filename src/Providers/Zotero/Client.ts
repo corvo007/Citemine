@@ -16,7 +16,7 @@ import {
 
 /**
  * Zotero desktop local API client (Zotero 7+, read-only) plus the Debug Bridge
- * plugin endpoint used for writes (Zotero 7–12, see Lib/ZoteroItemScript.ts).
+ * plugin endpoint used for writes (Zotero 7–12, see Lib/Zotero/ZoteroItemScript.ts).
  *
  * Version numbers returned by the local API are per-instance `clientVersion`s with
  * no relation to the zotero.org sync versions; every response carries a

@@ -168,7 +168,7 @@ export async function getScihubPdfUrl(
 
 /**
  * Skip DOIs that SciHub specifically doesn't mirror.
- * Generic format / quality checks are in Lib/DoiQuality.ts (called by PdfSourceDispatch
+ * Generic format / quality checks are in Lib/Paper/DoiQuality.ts (called by PdfSourceDispatch
  * before any provider), so this only contains SciHub-specific coverage knowledge.
  */
 function shouldSkipDoi(doi: string): boolean {

@@ -1,7 +1,7 @@
 import { db } from "@/DB/Client";
 import type { LibraryDeletionImpact, LibraryOrigin } from "@/Types/Library";
-import { libraries, queries, libraryWorks } from "@/DB/Schema";
-import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/Errors/ApiError";
+import { libraries, queries, libraryWorks, works } from "@/DB/Schema";
+import { NotFoundError, BadRequestError, ConflictError, InternalError } from "@/Lib/Errors/ApiError";
 import { eq, and, inArray, ne, count, notExists, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { randomBytes } from "node:crypto";
@@ -112,4 +112,22 @@ export function renameLibrary(id: string, displayName: string) {
   getLibrary(id); // verify exists
   db.update(libraries).set({ displayName }).where(eq(libraries.id, id)).run();
   return getLibrary(id);
+}
+
+/**
+ * Tag a paper with a library. No data copy — papers are globally unique,
+ * libraries are tags (junction table). Returns false when the library already held it.
+ */
+export function addPaperToLibrary(sourceWorkId: string, targetLibraryId: string): boolean {
+  if (!/^[\w-]+$/.test(sourceWorkId)) throw new InternalError("Invalid sourceWorkId format");
+  getLibrary(targetLibraryId);
+  const source = db.select({ id: works.id }).from(works).where(eq(works.id, sourceWorkId)).get();
+  if (source == null) throw new NotFoundError(`Source work not found: ${sourceWorkId}`);
+
+  const result = db
+    .insert(libraryWorks)
+    .values({ libraryId: targetLibraryId, workId: sourceWorkId })
+    .onConflictDoNothing()
+    .run();
+  return result.changes > 0;
 }

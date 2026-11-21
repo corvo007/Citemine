@@ -132,7 +132,7 @@ export const extractionIssueSchema = z.object({
 });
 export type ExtractionIssue = z.infer<typeof extractionIssueSchema>;
 
-/** Standard parts of a paper, as headings name them (Lib/SectionKind.ts). */
+/** Standard parts of a paper, as headings name them (Lib/Evidence/SectionKind.ts). */
 export const sectionKindSchema = z.enum(["abstract", "intro", "methods", "results", "disc", "back"]);
 export type SectionKind = z.infer<typeof sectionKindSchema>;
 

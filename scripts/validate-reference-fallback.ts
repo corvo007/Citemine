@@ -118,7 +118,7 @@ for (const name of ["openalex", "crossref", "none", "abort"]) {
 }
 const { papersRoute } = await import("../src/Routes/Papers.ts");
 const { getPaperReferences, getPaperCitations } = await import("../src/Services/Library/References.ts");
-const { getCachedCandidate } = await import("../src/Services/Library/Operations.ts");
+const { getCachedCandidate } = await import("../src/Services/Online/CandidateStore.ts");
 const { executeTool } = await import("../src/Services/Query/DeepResearch/Tools.ts");
 const { CandidateCache } = await import("../src/Services/Query/DeepResearch/CandidateCache.ts");
 const { DomainEvidenceStore } = await import("../src/Services/Query/DeepResearch/DomainEvidenceStore.ts");

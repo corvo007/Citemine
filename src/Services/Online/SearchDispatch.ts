@@ -358,7 +358,7 @@ export async function fillFromS2Batch(
 /**
  * Streaming dedup: drops duplicates against already-seen DOI/title maps and merges their
  * provenance into the previously-stored paper object (mutates the kept paper in place).
- * Used by both OnlineSearch and Library/Operations for incremental dedup.
+ * Used by both OnlineSearch and Online/CandidateSearch for incremental dedup.
  *
  * One work is the same DOI, or the same title with a first author both records can share: a
  * preprint and its journal version, or two versions of a preprint, carry different DOIs, and a

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * One field a request failed validation on, as the API's 422 details list it (Lib/Validator.ts):
+ * One field a request failed validation on, as the API's 422 details list it (Lib/Server/Validator.ts):
  * the dotted path, the English message, Zod's issue code and, where Zod gives them, the bound or the
  * expected type or format, so a client can word it in its own language. Free of backend imports.
  */

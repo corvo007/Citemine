@@ -4,7 +4,7 @@ import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { DrEvidenceItem, paperSearchEntrySchema, sourceActivityEntrySchema } from "@/Types/DeepResearch";
 import { extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import { detectRequestedDomainEvidence, type RequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
-import type { ProviderSearchOutcome } from "@/Services/Library/Operations";
+import type { ProviderSearchOutcome } from "@/Services/Online/CandidateSearch";
 
 export type SourceActivityEntry = z.infer<typeof sourceActivityEntrySchema>;
 export type ActivitySource = SourceActivityEntry["source"];

@@ -51,7 +51,7 @@ export interface PaperFunnelEntry {
   qualityScore: number | null;
   /** true = no quartile + no impactFactor; quality is structural zero, not low-rated */
   qualityDataMissing: boolean;
-  /** Combined rank score in logit space (Lib/OnlineRankScoring.ts) */
+  /** Combined rank score in logit space (Lib/Query/OnlineRankScoring.ts) */
   finalScore: number | null;
   /** 1-based position in the FULL ranked list (may exceed topCandidates) */
   rankPosition: number | null;

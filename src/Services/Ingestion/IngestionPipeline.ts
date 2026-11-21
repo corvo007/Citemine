@@ -26,7 +26,7 @@ export interface AcquisitionTraceEntry {
   provider: string; // 'fulltext:pmc' | 'fulltext:unpaywall' | 'cross_library' | 'download:fetch' | ...
   success: boolean;
   error?: string;
-  /** Classified failure category (see Lib/ErrorClassifier) — set only on failures. */
+  /** Classified failure category (see Lib/Errors/ErrorClassifier) — set only on failures. */
   category?: string;
   durationMs?: number;
 }

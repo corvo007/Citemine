@@ -1,5 +1,5 @@
 import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
-import { searchOnly } from "@/Services/Library/Operations";
+import { searchOnly } from "@/Services/Online/CandidateSearch";
 import { acquirePapers, type AcquisitionConfig } from "@/Services/Ingestion/AcquisitionPipeline";
 import { ingestSingleItem, withdrawUnembeddedWorks } from "@/Services/Ingestion/IngestionPipeline";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";

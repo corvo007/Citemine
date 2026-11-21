@@ -132,7 +132,7 @@ export async function extractHtmlViaHttp(
 }
 
 /**
- * PLOS pages show tables as images (see Lib/LinkedTables): read the article XML the page links to,
+ * PLOS pages show tables as images (see Lib/FullText/LinkedTables): read the article XML the page links to,
  * once, and put each table with its notes under its caption. Pages without table images make no
  * request; if the XML cannot be read, the captions stay, with a warning.
  */
@@ -152,7 +152,7 @@ async function withPlosTables(html: string, url: string, timeoutMs: number, sign
 }
 
 /**
- * Springer Nature and HighWire pages keep each table in a resource of its own (see Lib/LinkedTables).
+ * Springer Nature and HighWire pages keep each table in a resource of its own (see Lib/FullText/LinkedTables).
  * Read those one at a time and put the tables back, so tables and table notes are extracted with the
  * article.
  * Links are taken from the article body only: paywalled pages render no body tables, so they cost

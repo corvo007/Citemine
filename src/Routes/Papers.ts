@@ -16,7 +16,9 @@ import {
   batchGetPaperSummaries,
   getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
-import { cacheCandidates, getCachedCandidate, addPaperToLibrary, ingestPapers } from "@/Services/Library/Operations";
+import { cacheCandidates, getCachedCandidate } from "@/Services/Online/CandidateStore";
+import { addPaperToLibrary } from "@/Services/Library/Libraries";
+import { ingestPapers } from "@/Services/Ingestion/IngestPapers";
 import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { getPaperReferences, getPaperCitations, noLookupIdentifier } from "@/Services/Library/References";
 import type { NormalizedPaper } from "@/Types/Retrieval";

@@ -7,7 +7,7 @@
  *   - Some sources include locale suffix: "en-US", "zh-CN"
  *
  * We canonicalize to ISO 639-1 so DB-level comparisons work consistently with
- * the heuristic fallback (`Lib/LanguageDetect.ts` returns "zh"/"ja"/"ko"/"en").
+ * the heuristic fallback (`Lib/Query/LanguageDetect.ts` returns "zh"/"ja"/"ko"/"en").
  */
 
 const ISO_639_2_TO_1: Record<string, string> = {

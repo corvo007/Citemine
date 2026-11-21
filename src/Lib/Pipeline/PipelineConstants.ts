@@ -1,4 +1,4 @@
-/** Shared pipeline constants used by OnlineSearch and Library Operations. */
+/** Shared pipeline constants used by the online search, acquisition and ingestion services. */
 
 /** Maximum time to wait for search providers before proceeding with available results */
 export const SEARCH_DEADLINE_MS = 10_000;

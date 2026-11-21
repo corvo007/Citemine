@@ -34,7 +34,7 @@ const { works, libraryWorks, paperReferences } = await import("../src/DB/Schema.
 db.insert(works).values({ id: "seed", fileLocation: "", sourceMode: "online", doi: "10.1002/smll.202204044" }).run();
 db.insert(libraryWorks).values({ libraryId: "default", workId: "seed" }).run();
 const { papersRoute } = await import("../src/Routes/Papers.ts");
-const { getCachedCandidate } = await import("../src/Services/Library/Operations.ts");
+const { getCachedCandidate } = await import("../src/Services/Online/CandidateStore.ts");
 const { executeTool } = await import("../src/Services/Query/DeepResearch/Tools.ts");
 const { CandidateCache } = await import("../src/Services/Query/DeepResearch/CandidateCache.ts");
 const { DomainEvidenceStore } = await import("../src/Services/Query/DeepResearch/DomainEvidenceStore.ts");

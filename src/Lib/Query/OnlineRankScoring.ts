@@ -1,7 +1,7 @@
 /**
  * Scoring math for online paper ranking (search online → rank candidates → acquire top ones).
  *
- * Pure functions only: no provider calls, no settings, no I/O. `Services/Library/Operations.ts`
+ * Pure functions only: no provider calls, no settings, no I/O. `Services/Online/CandidateSearch.ts`
  * orchestrates the reranker calls and feeds the raw probabilities in here.
  *
  * Score model: `score = logit(min(p, RELEVANCE_CEILING)) + gate(p) × QUALITY_WEIGHT × quality`,
