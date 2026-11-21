@@ -1368,7 +1368,7 @@ async function writeSectionWithAgentLoop(
         : []),
     ...(plannedTeaching.length > 0
       ? [
-          `Concepts this section teaches: the outline planned that a reader new to the field can answer the questions below after reading this section. Answer them in this order, each in its own paragraph of plain words with one concrete example or everyday comparison, before the section's evidence relies on them. These paragraphs draw on textbook-level knowledge of the field and need no citation. Specialist detail, measurements, and named studies wait until the questions are answered.\n${plannedTeaching.map((item, i) => `${i + 1}. ${item}`).join("\n")}`,
+          `Concepts this section teaches: the outline planned that a reader new to the field can answer the questions below after reading this section. Answer them in the order listed, each in its own paragraph of plain words with one concrete example or everyday comparison, before the section's evidence relies on them. This list is a plan the reader never sees: each of these paragraphs opens by stating its subject as a plain declarative sentence, the way a textbook paragraph does. These paragraphs draw on textbook-level knowledge of the field and need no citation. Specialist detail, measurements, and named studies wait until the questions are answered.\n${plannedTeaching.map((item) => `- ${item}`).join("\n")}`,
         ]
       : []),
     ...buildRoleTaskInstructions(inferredRole, handoff.unresolvedSourceClaims),
