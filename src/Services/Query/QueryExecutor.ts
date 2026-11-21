@@ -14,14 +14,10 @@ import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Li
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import { startRunRationale } from "@/Services/Query/EvidenceRationale";
 import { trackQueryProgress } from "@/Services/Query/RunningProgress";
-import {
-  localRetrieval,
-  ftsSearch,
-  ftsEntitySearch,
-  annSearch,
-  fillContent,
-  applyFiltersWithRelaxation,
-} from "@/Services/Query/LocalRetrieval";
+import { localRetrieval, fillContent } from "@/Services/Query/LocalRetrieval";
+import { ftsSearch, ftsEntitySearch } from "@/Services/Query/FtsSearch";
+import { annSearch } from "@/Services/Query/AnnSearch";
+import { applyFiltersWithRelaxation } from "@/Services/Query/RetrievalFilters";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/Query/RouteDedup";
@@ -63,9 +59,9 @@ import type {
 } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import type { LibraryScope, PaperMention } from "@/Types/Library";
-import { queryFiltersSchema } from "@/Types/Query";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PipelineContext } from "@/Lib/Pipeline/PipelineContext";
+import { mergeFilters } from "@/Lib/Query/QueryFilters";
 
 /** An online search puts the papers it fetches in this library. */
 function requireIngestTarget(libraryId: string | null): string {
@@ -882,51 +878,4 @@ export async function executeQuery(
 
 function paperCount(candidates: CandidateEvidence[]): number {
   return new Set(candidates.map((c) => c.workId)).size;
-}
-
-/** Merge user-specified filters with planner-suggested filters. Stricter value wins. */
-function mergeFilters(user: QueryFilters | undefined, suggested: QueryFilters | undefined): QueryFilters | undefined {
-  if (suggested === undefined) return user;
-  if (user === undefined) return suggested;
-
-  return queryFiltersSchema.parse({
-    minYear: max(user.minYear, suggested.minYear),
-    maxYear: min(user.maxYear, suggested.maxYear),
-    minCitationCount: max(user.minCitationCount, suggested.minCitationCount),
-    minSourceQuality: min(user.minSourceQuality, suggested.minSourceQuality), // lower tier = stricter
-    minImpactFactor: max(user.minImpactFactor, suggested.minImpactFactor),
-    maxSciQuartile: stricterQuartile(user.maxSciQuartile, suggested.maxSciQuartile),
-    excludeWarned: user.excludeWarned === true || suggested.excludeWarned === true,
-    excludeRetracted: user.excludeRetracted === true || suggested.excludeRetracted === true,
-    includePaperTypes: user.includePaperTypes ?? suggested.includePaperTypes,
-    excludePaperTypes: unionArrays(user.excludePaperTypes, suggested.excludePaperTypes),
-    languages: user.languages ?? suggested.languages,
-  });
-}
-
-function unionArrays(a: string[] | undefined, b: string[] | undefined): string[] | undefined {
-  if (a == null) return b;
-  if (b == null) return a;
-  return [...new Set([...a, ...b])];
-}
-
-function max(a: number | undefined, b: number | undefined): number | undefined {
-  if (a === undefined) return b;
-  if (b === undefined) return a;
-  return Math.max(a, b);
-}
-
-function min(a: number | undefined, b: number | undefined): number | undefined {
-  if (a === undefined) return b;
-  if (b === undefined) return a;
-  return Math.min(a, b);
-}
-
-function stricterQuartile(
-  a: "Q1" | "Q2" | "Q3" | "Q4" | undefined,
-  b: "Q1" | "Q2" | "Q3" | "Q4" | undefined,
-): "Q1" | "Q2" | "Q3" | "Q4" | undefined {
-  if (a === undefined) return b;
-  if (b === undefined) return a;
-  return a <= b ? a : b; // "Q1" < "Q2" lexically, and stricter
 }
