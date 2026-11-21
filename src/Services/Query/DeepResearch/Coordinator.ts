@@ -5,7 +5,8 @@ import { COORDINATOR_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/T
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { getWorkCountForLibraries } from "@/Services/Library/PaperRepository";
 import type { RetrieveResult } from "@/Types/Library";
-import { runAgentLoop, type ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
+import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
+import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { buildCoordinatorPrompt } from "@/Services/Query/DeepResearch/Prompts";
 import {
   decompositionResultSchema,

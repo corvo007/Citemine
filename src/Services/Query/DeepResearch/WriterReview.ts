@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Writer phases 5–6: the independent reviewer and the targeted revision of flagged sections. */
 
-import { runAgentLoop, type ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
+import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
+import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { WRITER_TOOLS, REVIEWER_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import type {

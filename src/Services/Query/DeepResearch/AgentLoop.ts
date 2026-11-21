@@ -7,26 +7,12 @@ import {
   type OnTextChunk,
   type OnReasoningChunk,
 } from "@/Providers/LLM";
-import { z } from "zod";
 import type { LlmProvider } from "@/Types/Settings";
 import { getContextWindow, getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
-import type { SseWriter } from "@/Lib/Pipeline/SSE";
-import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { compactMessages } from "@/Services/Query/DeepResearch/ContextCompression";
-import type { CandidateCache } from "./CandidateCache";
-import type { UserInteractionRegistry } from "./UserInteraction";
-import type { TodoState, TodoItem } from "./TodoState";
-import type { DrEventEmitter } from "./DrEventRepository";
-import type { QueryFilters } from "@/Types/Query";
-import type { RetrieveResult, LibraryScope } from "@/Types/Library";
-import type { DrEvidenceItem } from "@/Types/DeepResearch";
-import type { ShortTagRegistry } from "@/Lib/Report/ShortTags";
-import type { DomainEvidenceStore } from "./DomainEvidenceStore";
-import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
-import { isRetryable } from "@/Lib/Errors/ApiError";
 import {
   DEFAULT_SUMMARY_PROMPT,
   STEP_BUDGET_USED_NOTE,
@@ -35,152 +21,21 @@ import {
 } from "./Prompts";
 import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import { runToolCallGroup, scheduleToolCalls } from "./ToolCallSchedule";
-
-export interface ToolContext {
-  /** The run's own library: a DR collection, a follow-up's searched library; null for a follow-up over every library. */
-  libraryId: string | null;
-  queryId: string;
-  agentId: string;
-  write: SseWriter;
-  progress: ProgressReporter;
-  signal?: AbortSignal;
-  /** The libraries search_library reads; without it, the run's own library (see searchedLibraries). */
-  searchScope?: LibraryScope;
-  candidateCache?: CandidateCache;
-  userInteraction?: UserInteractionRegistry;
-  /** LLM config for context summarization (cheap/fast model) */
-  summarizer?: LlmProvider;
-  /** Tool names this role is allowed to call (batch_execute enforces this) */
-  allowedTools?: Set<string>;
-  /** Event emitter that SSE-pushes + DB-persists. Falls back to ctx.write if absent. */
-  emitDrEvent?: DrEventEmitter;
-  /** User-specified query filters — merged into every search_online call */
-  userFilters?: QueryFilters;
-  /** Todo state for structured task tracking + auto-termination */
-  todoState?: TodoState;
-  /** Papers this agent's ingest_papers calls ingested (new to the store), for its own count. */
-  ingestedPaperIds?: Set<string>;
-  /** Optional role-specific validator for manage_todo(check) output. Validation runs before the
-   *  item can transition to done, so malformed structured handoffs cannot fail only at phase end. */
-  todoOutputValidator?: (itemId: string, output: Record<string, unknown>) => Record<string, unknown>;
-  /** Structured mixed evidence registry — paper tools and domain tools write here, Writer reads.
-   *  Avoids fragile regex parsing of message history and keeps domain data out of the paper corpus. */
-  evidenceRegistry?: Map<string, DrEvidenceItem>;
-  /** Run-scoped live-query cache + frozen domain snapshots, shared by all DR roles. */
-  domainEvidenceStore: DomainEvidenceStore;
-  /** Section-scoped stable objectId→[E#] tags for the Writer. Present only in a writer-section context;
-   *  when set, evidence is shown to the LLM with short [E#] tags that are remapped to canonical ids after
-   *  the section (copy-reliable citations). Absent elsewhere → evidence shows canonical [ctx-…] as before. */
-  shortTagRegistry?: ShortTagRegistry;
-  /** Per-run search_library result cache — avoids redundant localRetrieval + batchGetPaperSummaries for identical queries within one DR run. */
-  searchLibraryCache: Map<string, RetrieveResult[]>;
-  /** How search_library fills a result page for this role when the call names no paperIds. The writer
-   *  wants breadth: a page no smaller than minTopK, from as many distinct papers as possible, so a
-   *  claim that several studies support can cite all of them. Absent → the tool's own defaults. */
-  searchLibraryPolicy?: SearchLibraryPolicy;
-  /** Evidence objectIds already shown to this agent in full. A repeat is rendered as one line, since the
-   *  text is already in the agent's context and every repeated chunk is a fresh cache miss. Reset per loop. */
-  shownEvidence?: Set<string>;
-  /** Present for DR roles only (11-15, user): the first passage of each paper this agent sees carries the
-   *  paper's abstract (species, design, population), later ones point back; paperId → that passage's reference.
-   *  Reset per loop. The follow-up leaves it unset. */
-  givenAbstracts?: Map<string, string>;
-  tracer?: Tracer;
-}
-
-export interface SearchLibraryPolicy {
-  /** Page floor. The agent may ask for more, never less: writers asked for 6-8 whatever the default was. */
-  minTopK: number;
-  maxChunksPerPaper: number;
-}
-
-export interface ToolExecutor {
-  (call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }>;
-}
-
-/** Cumulative stats for an agent loop run */
-export interface AgentLoopStats {
-  steps: number;
-  toolCalls: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
-  cachedInputTokens: number;
-  cacheCreationTokens: number;
-  totalDurationMs: number;
-  /** Model's context window size (null if unknown) */
-  contextWindow: number | null;
-  /** Peak context utilization (0-1, null if contextWindow unknown) */
-  peakUtilization: number | null;
-  /** Estimated cost in USD (null if model pricing unknown) */
-  estimatedCost: number | null;
-  stepTimings: Array<{ step: number; tool: string; durationMs: number; inputTokens: number; outputTokens: number }>;
-}
-
-export interface AgentLoopResult {
-  messages: ChatMessage[];
-  terminalCall?: ToolCall;
-  lastResponse?: LlmToolResponse;
-  reason: "terminal" | "no_tools" | "max_steps" | "todo_complete";
-  stats: AgentLoopStats;
-  /** Present when todo-based termination occurred — Orchestrator reads completedOutputs() */
-  todoState?: TodoState;
-}
-
-// ── Agent Loop ──────────────────────────────────────────────
-
-const LLM_GATE_RETRIES = 2;
-const LLM_GATE_RETRY_DELAY_MS = 30_000;
-// chatWithTools makes three attempts about 10-15 s apart. A provider outage longer than that ended
-// the 2026-10-19 semaglutide DR after 66 minutes of research. The agent keeps its messages in
-// memory, so it waits the outage out instead, without holding an LLM slot.
-const LLM_OUTAGE_WAITS_MS = [60_000, 120_000];
-
-/** Call chatWithTools with step-level waits. If the LLM semaphore can't be acquired within
- *  5 minutes (gate timeout), wait 30s and retry — releasing the queue slot so other agents can
- *  proceed. If the provider still fails with a retryable error after chatWithTools' own retries,
- *  wait for an outage to pass. Distinguishes both from user abort. */
-async function callWithGateRetry(
-  fn: () => Promise<LlmToolResponse>,
-  signal: AbortSignal | undefined,
-  agentId: string,
-): Promise<LlmToolResponse> {
-  let gateAttempt = 0;
-  let outageAttempt = 0;
-  for (;;) {
-    try {
-      return await fn();
-    } catch (err) {
-      if (signal?.aborted === true) throw err;
-      const isGateTimeout = err instanceof Error && err.name === "AbortError";
-      let delayMs: number | undefined;
-      if (isGateTimeout) {
-        gateAttempt++;
-        if (gateAttempt <= LLM_GATE_RETRIES) delayMs = LLM_GATE_RETRY_DELAY_MS;
-      } else if (isRetryable(err)) {
-        delayMs = LLM_OUTAGE_WAITS_MS[outageAttempt];
-        outageAttempt++;
-      }
-      if (delayMs == null) throw err;
-      log.warn(
-        { module: "AgentLoop" },
-        isGateTimeout
-          ? `${agentId} LLM gate timeout (attempt ${gateAttempt}/${LLM_GATE_RETRIES}), retrying in ${delayMs / 1000}s`
-          : `${agentId} LLM provider still failing after retries (wait ${outageAttempt}/${LLM_OUTAGE_WAITS_MS.length}), retrying in ${delayMs / 1000}s: ${err instanceof Error ? err.message : String(err)}`,
-      );
-      await new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(resolve, delayMs);
-        signal?.addEventListener(
-          "abort",
-          () => {
-            clearTimeout(timer);
-            reject(new Error("aborted"));
-          },
-          { once: true },
-        );
-      });
-    }
-  }
-}
+import type {
+  ToolContext,
+  ToolExecutor,
+  AgentLoopResult,
+  AgentLoopStats,
+} from "@/Services/Query/DeepResearch/AgentLoopTypes";
+import {
+  callWithGateRetry,
+  finalizeStats,
+  logStats,
+  getBudgetTier,
+  injectTodoReminder,
+  formatTodoStatus,
+  formatToolError,
+} from "@/Services/Query/DeepResearch/AgentLoopSupport";
 
 /**
  * Generic tool-calling agent loop shared by all 4 DR roles.
@@ -909,115 +764,4 @@ export async function runAgentLoop(opts: {
   finalizeStats(stats, modelCaps);
   logStats(ctx.agentId, stats, ctx.tracer, agentTid);
   return { messages, lastResponse: maxStepsLastResp, reason: "max_steps", stats, todoState: ctx.todoState };
-}
-
-// ── Error formatting ─────────────────────────────────────
-
-/** Format tool errors for LLM consumption — ZodError gets special treatment with actionable hints. */
-function formatToolError(call: ToolCall, err: unknown): string {
-  if (err instanceof z.ZodError) {
-    const issues = err.issues
-      .map((issue) => {
-        const path = issue.path.length > 0 ? issue.path.join(".") : "(root)";
-        return `- ${path}: ${issue.message}`;
-      })
-      .join("\n");
-    // Show what the agent actually sent (truncated) so it can spot typos
-    const input = call.arguments.length > 300 ? call.arguments.slice(0, 300) + "..." : call.arguments;
-    return `ERROR: Invalid parameters for ${call.name}.\nYour input: ${input}\nValidation errors:\n${issues}\nFix the parameters and retry.`;
-  }
-  const message = err instanceof Error ? err.message : String(err);
-  return `ERROR: ${message}. You may retry with different parameters or try a different approach.`;
-}
-
-// ── Todo helpers ──────────────────────────────────────────
-
-function getBudgetTier(step: number, maxSteps: number): "HIGH" | "MEDIUM" | "LOW" | "CRITICAL" {
-  const remaining = (maxSteps - step) / maxSteps;
-  if (remaining >= 0.7) return "HIGH";
-  if (remaining >= 0.3) return "MEDIUM";
-  if (remaining >= 0.1) return "LOW";
-  return "CRITICAL";
-}
-
-function formatTodoStatus(items: TodoItem[]): string {
-  const lines = items.map((i) => {
-    switch (i.status) {
-      case "done":
-        return `- [x] ${i.id}: ${i.description} (done)`;
-      case "skipped":
-        return `- [~] ${i.id}: ${i.description} (skipped: ${i.skipReason ?? "no reason"})`;
-      case "in_progress":
-        return `- [>] ${i.id}: ${i.description} (in_progress, ${i.stepsSpent} steps spent)`;
-      default:
-        return `- [ ] ${i.id}: ${i.description} (pending)`;
-    }
-  });
-  return `## Current Todo Status\n${lines.join("\n")}`;
-}
-
-/** Append todo status as a new tail message — never mutate earlier messages.
- *  DeepSeek prefix cache is exact-match: mutating messages[i] invalidates all tokens from i onward.
- *  Caller already deduplicates via lastTodoStateKey — this is only called when state changed. */
-function injectTodoReminder(messages: ChatMessage[], todoMsg: string): void {
-  messages.push({ role: "user", content: `SYSTEM: Todo Status\n${todoMsg}` });
-}
-
-function finalizeStats(stats: AgentLoopStats, caps: { inputCostPer1k: number; outputCostPer1k: number } | null): void {
-  if (caps != null && (caps.inputCostPer1k > 0 || caps.outputCostPer1k > 0)) {
-    stats.estimatedCost =
-      (stats.totalInputTokens * caps.inputCostPer1k + stats.totalOutputTokens * caps.outputCostPer1k) / 1000;
-  }
-}
-
-function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer, tid?: number): void {
-  const totalTokens = stats.totalInputTokens + stats.totalOutputTokens;
-  const utilStr =
-    stats.peakUtilization != null
-      ? `, peak ctx ${(stats.peakUtilization * 100).toFixed(1)}%` +
-        (stats.contextWindow != null ? ` of ${(stats.contextWindow / 1000).toFixed(0)}K` : "")
-      : "";
-  const cacheStr =
-    stats.cachedInputTokens > 0
-      ? `, cache hit ${((stats.cachedInputTokens / stats.totalInputTokens) * 100).toFixed(0)}% (${stats.cachedInputTokens.toLocaleString()} cached, ${stats.cacheCreationTokens.toLocaleString()} created)`
-      : "";
-  const costStr = stats.estimatedCost != null ? `, ~$${stats.estimatedCost.toFixed(4)}` : "";
-  log.info(
-    { module: "AgentLoop" },
-    `${agentId} done: ${stats.steps} steps, ${stats.toolCalls} tool calls, ` +
-      `${stats.totalInputTokens.toLocaleString()} in + ${stats.totalOutputTokens.toLocaleString()} out = ` +
-      `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}${cacheStr}${costStr}`,
-  );
-
-  if (tracer != null && stats.stepTimings.length > 0 && tid != null) {
-    const loopEnd = Date.now();
-    const loopStart = loopEnd - stats.totalDurationMs;
-    tracer.addCompletedSpan(`dr:${agentId}`, loopStart, stats.totalDurationMs, {
-      kind: "chain",
-      pid: PID.DR_AGENTS,
-      tid,
-      attrs: {
-        steps: stats.steps,
-        toolCalls: stats.toolCalls,
-        totalInputTokens: stats.totalInputTokens,
-        totalOutputTokens: stats.totalOutputTokens,
-        ...(stats.cachedInputTokens > 0 ? { cacheReadTokens: stats.cachedInputTokens } : {}),
-        ...(stats.cacheCreationTokens > 0 ? { cacheCreationTokens: stats.cacheCreationTokens } : {}),
-        estimatedCost: stats.estimatedCost,
-      },
-    });
-    // Note: steps are placed adjacently via offset accumulation. Inter-step overhead
-    // (compaction, abort checks, todo injections) is NOT measured, so the sum of
-    // child step spans will be less than the parent dr:{agentId} span. This is expected.
-    let offset = 0;
-    for (const st of stats.stepTimings) {
-      tracer.addCompletedSpan(`dr:${agentId}:step_${st.step}`, loopStart + offset, st.durationMs, {
-        kind: "llm",
-        pid: PID.DR_AGENTS,
-        tid,
-        attrs: { tool: st.tool, inputTokens: st.inputTokens, outputTokens: st.outputTokens },
-      });
-      offset += st.durationMs;
-    }
-  }
 }

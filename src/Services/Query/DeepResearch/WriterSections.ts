@@ -2,7 +2,8 @@
 /** Writer phases 1–2: the light outline and each section's own agent loop. */
 
 import type { z } from "zod";
-import { runAgentLoop, type SearchLibraryPolicy, type ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
+import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
+import { type SearchLibraryPolicy, type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { WRITER_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { searchedLibraries } from "@/Services/Query/DeepResearch/PaperTools";

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import type { RetrieveResult } from "@/Types/Library";
-import { type ToolContext } from "./AgentLoop";
+import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { withoutRawRecord } from "@/Lib/Report/DomainReference";
 import type {
   DeepResearchConfig,

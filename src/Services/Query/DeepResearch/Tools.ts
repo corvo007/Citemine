@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { ToolCall } from "@/Providers/LLM";
-import type { ToolContext } from "./AgentLoop";
+import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { InternalError, BadRequestError } from "@/Lib/Errors/ApiError";
 import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
 import {

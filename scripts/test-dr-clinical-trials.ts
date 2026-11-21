@@ -8,7 +8,7 @@
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { EVALUATOR_TOOLS, RESEARCH_AGENT_TOOLS, REVIEWER_TOOLS, WRITER_TOOLS } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
-import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
+import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { assembleReport } from "@/Lib/Report/Assembly";
 import { dropUnmappedCitations, extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";

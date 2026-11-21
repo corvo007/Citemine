@@ -5,7 +5,7 @@ import { eq, gt, gte, and, desc, inArray, max, ne, or, sql } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import type { SseEventType } from "@/Types/Query";
-import type { AgentLoopStats } from "./AgentLoop";
+import type { AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 
 /** A running run's last seq and its agents' summed stats, read back from its stored events when absent. */
 const seqCounters = new Map<string, number>();

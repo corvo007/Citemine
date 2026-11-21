@@ -1,0 +1,180 @@
+/** Helpers around the DR agent loop: LLM gate retries, tool error text, todo reminders and run stats. */
+
+import { type ChatMessage, type ToolCall, type LlmToolResponse } from "@/Providers/LLM";
+import { z } from "zod";
+import type { TodoItem } from "@/Services/Query/DeepResearch/TodoState";
+import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import { PID } from "@/Lib/Pipeline/Tracer";
+import { log } from "@/Lib/Logger";
+import { isRetryable } from "@/Lib/Errors/ApiError";
+import type { AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
+
+// ── Agent Loop ──────────────────────────────────────────────
+
+const LLM_GATE_RETRIES = 2;
+const LLM_GATE_RETRY_DELAY_MS = 30_000;
+// chatWithTools makes three attempts about 10-15 s apart. A provider outage longer than that ended
+// the 2026-10-19 semaglutide DR after 66 minutes of research. The agent keeps its messages in
+// memory, so it waits the outage out instead, without holding an LLM slot.
+const LLM_OUTAGE_WAITS_MS = [60_000, 120_000];
+
+/** Call chatWithTools with step-level waits. If the LLM semaphore can't be acquired within
+ *  5 minutes (gate timeout), wait 30s and retry — releasing the queue slot so other agents can
+ *  proceed. If the provider still fails with a retryable error after chatWithTools' own retries,
+ *  wait for an outage to pass. Distinguishes both from user abort. */
+export async function callWithGateRetry(
+  fn: () => Promise<LlmToolResponse>,
+  signal: AbortSignal | undefined,
+  agentId: string,
+): Promise<LlmToolResponse> {
+  let gateAttempt = 0;
+  let outageAttempt = 0;
+  for (;;) {
+    try {
+      return await fn();
+    } catch (err) {
+      if (signal?.aborted === true) throw err;
+      const isGateTimeout = err instanceof Error && err.name === "AbortError";
+      let delayMs: number | undefined;
+      if (isGateTimeout) {
+        gateAttempt++;
+        if (gateAttempt <= LLM_GATE_RETRIES) delayMs = LLM_GATE_RETRY_DELAY_MS;
+      } else if (isRetryable(err)) {
+        delayMs = LLM_OUTAGE_WAITS_MS[outageAttempt];
+        outageAttempt++;
+      }
+      if (delayMs == null) throw err;
+      log.warn(
+        { module: "AgentLoop" },
+        isGateTimeout
+          ? `${agentId} LLM gate timeout (attempt ${gateAttempt}/${LLM_GATE_RETRIES}), retrying in ${delayMs / 1000}s`
+          : `${agentId} LLM provider still failing after retries (wait ${outageAttempt}/${LLM_OUTAGE_WAITS_MS.length}), retrying in ${delayMs / 1000}s: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, delayMs);
+        signal?.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(timer);
+            reject(new Error("aborted"));
+          },
+          { once: true },
+        );
+      });
+    }
+  }
+}
+
+// ── Error formatting ─────────────────────────────────────
+
+/** Format tool errors for LLM consumption — ZodError gets special treatment with actionable hints. */
+export function formatToolError(call: ToolCall, err: unknown): string {
+  if (err instanceof z.ZodError) {
+    const issues = err.issues
+      .map((issue) => {
+        const path = issue.path.length > 0 ? issue.path.join(".") : "(root)";
+        return `- ${path}: ${issue.message}`;
+      })
+      .join("\n");
+    // Show what the agent actually sent (truncated) so it can spot typos
+    const input = call.arguments.length > 300 ? call.arguments.slice(0, 300) + "..." : call.arguments;
+    return `ERROR: Invalid parameters for ${call.name}.\nYour input: ${input}\nValidation errors:\n${issues}\nFix the parameters and retry.`;
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return `ERROR: ${message}. You may retry with different parameters or try a different approach.`;
+}
+
+// ── Todo helpers ──────────────────────────────────────────
+
+export function getBudgetTier(step: number, maxSteps: number): "HIGH" | "MEDIUM" | "LOW" | "CRITICAL" {
+  const remaining = (maxSteps - step) / maxSteps;
+  if (remaining >= 0.7) return "HIGH";
+  if (remaining >= 0.3) return "MEDIUM";
+  if (remaining >= 0.1) return "LOW";
+  return "CRITICAL";
+}
+
+export function formatTodoStatus(items: TodoItem[]): string {
+  const lines = items.map((i) => {
+    switch (i.status) {
+      case "done":
+        return `- [x] ${i.id}: ${i.description} (done)`;
+      case "skipped":
+        return `- [~] ${i.id}: ${i.description} (skipped: ${i.skipReason ?? "no reason"})`;
+      case "in_progress":
+        return `- [>] ${i.id}: ${i.description} (in_progress, ${i.stepsSpent} steps spent)`;
+      default:
+        return `- [ ] ${i.id}: ${i.description} (pending)`;
+    }
+  });
+  return `## Current Todo Status\n${lines.join("\n")}`;
+}
+
+/** Append todo status as a new tail message — never mutate earlier messages.
+ *  DeepSeek prefix cache is exact-match: mutating messages[i] invalidates all tokens from i onward.
+ *  Caller already deduplicates via lastTodoStateKey — this is only called when state changed. */
+export function injectTodoReminder(messages: ChatMessage[], todoMsg: string): void {
+  messages.push({ role: "user", content: `SYSTEM: Todo Status\n${todoMsg}` });
+}
+
+export function finalizeStats(
+  stats: AgentLoopStats,
+  caps: { inputCostPer1k: number; outputCostPer1k: number } | null,
+): void {
+  if (caps != null && (caps.inputCostPer1k > 0 || caps.outputCostPer1k > 0)) {
+    stats.estimatedCost =
+      (stats.totalInputTokens * caps.inputCostPer1k + stats.totalOutputTokens * caps.outputCostPer1k) / 1000;
+  }
+}
+
+export function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer, tid?: number): void {
+  const totalTokens = stats.totalInputTokens + stats.totalOutputTokens;
+  const utilStr =
+    stats.peakUtilization != null
+      ? `, peak ctx ${(stats.peakUtilization * 100).toFixed(1)}%` +
+        (stats.contextWindow != null ? ` of ${(stats.contextWindow / 1000).toFixed(0)}K` : "")
+      : "";
+  const cacheStr =
+    stats.cachedInputTokens > 0
+      ? `, cache hit ${((stats.cachedInputTokens / stats.totalInputTokens) * 100).toFixed(0)}% (${stats.cachedInputTokens.toLocaleString()} cached, ${stats.cacheCreationTokens.toLocaleString()} created)`
+      : "";
+  const costStr = stats.estimatedCost != null ? `, ~$${stats.estimatedCost.toFixed(4)}` : "";
+  log.info(
+    { module: "AgentLoop" },
+    `${agentId} done: ${stats.steps} steps, ${stats.toolCalls} tool calls, ` +
+      `${stats.totalInputTokens.toLocaleString()} in + ${stats.totalOutputTokens.toLocaleString()} out = ` +
+      `${totalTokens.toLocaleString()} tokens, ${(stats.totalDurationMs / 1000).toFixed(1)}s${utilStr}${cacheStr}${costStr}`,
+  );
+
+  if (tracer != null && stats.stepTimings.length > 0 && tid != null) {
+    const loopEnd = Date.now();
+    const loopStart = loopEnd - stats.totalDurationMs;
+    tracer.addCompletedSpan(`dr:${agentId}`, loopStart, stats.totalDurationMs, {
+      kind: "chain",
+      pid: PID.DR_AGENTS,
+      tid,
+      attrs: {
+        steps: stats.steps,
+        toolCalls: stats.toolCalls,
+        totalInputTokens: stats.totalInputTokens,
+        totalOutputTokens: stats.totalOutputTokens,
+        ...(stats.cachedInputTokens > 0 ? { cacheReadTokens: stats.cachedInputTokens } : {}),
+        ...(stats.cacheCreationTokens > 0 ? { cacheCreationTokens: stats.cacheCreationTokens } : {}),
+        estimatedCost: stats.estimatedCost,
+      },
+    });
+    // Note: steps are placed adjacently via offset accumulation. Inter-step overhead
+    // (compaction, abort checks, todo injections) is NOT measured, so the sum of
+    // child step spans will be less than the parent dr:{agentId} span. This is expected.
+    let offset = 0;
+    for (const st of stats.stepTimings) {
+      tracer.addCompletedSpan(`dr:${agentId}:step_${st.step}`, loopStart + offset, st.durationMs, {
+        kind: "llm",
+        pid: PID.DR_AGENTS,
+        tid,
+        attrs: { tool: st.tool, inputTokens: st.inputTokens, outputTokens: st.outputTokens },
+      });
+      offset += st.durationMs;
+    }
+  }
+}

@@ -1,7 +1,7 @@
 /** The paper and library tools a DR agent calls: online search, ingestion, references, library search and reads. */
 
 import type { z } from "zod";
-import type { SearchLibraryPolicy, ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
+import type { SearchLibraryPolicy, ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { InternalError, BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { checkHealth, getHealthStatus, ServiceDownError } from "@/Lib/Errors/ServiceHealth";
 import type {

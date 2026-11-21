@@ -1,4 +1,5 @@
-import { runAgentLoop, type ToolContext } from "./AgentLoop";
+import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
+import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { EVALUATOR_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import {

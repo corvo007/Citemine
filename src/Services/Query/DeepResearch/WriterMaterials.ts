@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Run facts the DR writer and reviewer are given as prompt material: section roles, source activity, evaluator plan. */
 
-import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
+import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import type { DrEvidenceItem, OutlineSection, UnverifiedClaim, WriterHandoff } from "@/Types/DeepResearch";
 import { formatSourceActivity } from "@/Services/Query/DeepResearch/SourceActivity";
 import type { WrittenSection } from "@/Lib/Report/SectionProse";
