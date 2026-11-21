@@ -12,19 +12,20 @@ import { z } from "zod";
 import { cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { lanceInFilter } from "@/Lib/Vector/LanceFilter";
 import { maintainWorksAtStartup } from "@/Services/Ingestion/WorkMaintenance";
+import { bringSchemaUpToDate } from "@/DB/MigrationRunner";
 
 /**
- * Initialize database: create tables, seed settings, ensure cross-store consistency.
- * No migrations until a release has other people's data (docs/plans/2026-10-31-schema-single-source.md):
- * tables come from Schema.ts only, and a schema change reaches an existing database by `yarn db:push`.
+ * Initialize database: create or migrate tables, seed settings, ensure cross-store consistency.
+ * Tables come from Schema.ts; an existing database reaches the latest schema version through
+ * DB/Migrations.ts, which stays empty until release (docs/plans/2026-10-31-schema-single-source.md §6).
  */
 export async function initializeDatabase(): Promise<void> {
-  // 1. Create all tables from Drizzle schema (idempotent via IF NOT EXISTS)
-  createTables();
-
-  // 2. FTS5 virtual table + sync triggers
-  createFts5();
-  createQueryHistoryFts();
+  // 1–2. Tables from Drizzle schema plus FTS5 tables and triggers (idempotent via IF NOT EXISTS)
+  bringSchemaUpToDate(() => {
+    createTables();
+    createFts5();
+    createQueryHistoryFts();
+  });
 
   // 3. Seed default library
   seedDefaultLibrary();
