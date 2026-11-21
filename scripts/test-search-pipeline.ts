@@ -15,7 +15,7 @@ import { searchArxiv } from "@/Providers/Search/ArXiv";
 import { searchPubMed } from "@/Providers/Clients/EuropePmc";
 import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
 import { searchS2Browser } from "@/Providers/Search/SemanticScholarBrowser";
-import { searchCrossRef } from "@/Providers/Search/CrossRef";
+import { searchCrossRef } from "@/Providers/Clients/CrossRef";
 import { searchOpenAlex } from "@/Providers/Search/OpenAlex";
 import { lookupEasyScholar } from "@/Providers/Metadata/EasyScholar";
 import { lookupOpenAlexSource } from "@/Providers/Metadata/OpenAlexSource";

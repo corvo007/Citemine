@@ -1,4 +1,4 @@
-import { getCrossRefWorksByDoi, searchCrossRef, normalizeCrossRefWork } from "@/Providers/Search/CrossRef";
+import { getCrossRefWorksByDoi, searchCrossRef, normalizeCrossRefWork } from "@/Providers/Clients/CrossRef";
 import { openAlexApiKey } from "@/Services/Settings";
 import { getOpenAlexWorkByDoi } from "@/Providers/Search/OpenAlex";
 import { paperToIngestionMetadata } from "@/Lib/Paper/PaperMetadata";

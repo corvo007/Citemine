@@ -4,7 +4,7 @@ import { http } from "@/Lib/HttpClient";
 import { withRetry } from "@/Lib/Concurrency/Retry";
 import { ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
-import { getCrossRefWorksByDoi } from "@/Providers/Search/CrossRef";
+import { getCrossRefWorksByDoi } from "@/Providers/Clients/CrossRef";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
 const CitationSchema = z.object({ citing: z.string(), cited: z.string() }).passthrough();
