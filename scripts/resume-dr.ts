@@ -16,7 +16,7 @@ import type { DrEvidenceItem, EvaluationResult, ResearchStatus, ResearchTask, Un
 import { canonicalizeHistoricalMandatoryDisclosureSections, canonicalizeMandatoryDisclosureSections, unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
 import { drCheckpointSchema } from "@/Types/DrCheckpoints";
 import type { RetrieveResult } from "@/Types/Library";
-import { getCorpusOverview } from "@/Services/Library/PaperRepository";
+import { getCorpusOverview } from "@/Services/Library/CorpusStats";
 import { getSettings } from "@/Services/Settings";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";

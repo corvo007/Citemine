@@ -10,12 +10,11 @@ import {
   getPaperFileResource,
   removePaperFromLibrary,
   getPaperLibraryIds,
-  getCorpusOverview,
-  getPaperSourceBreakdown,
   readPaperChunks,
   batchGetPaperSummaries,
   getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
+import { getCorpusOverview, getPaperSourceBreakdown } from "@/Services/Library/CorpusStats";
 import { cacheCandidates, getCachedCandidate } from "@/Services/Online/CandidateStore";
 import { addPaperToLibrary } from "@/Services/Library/Libraries";
 import { ingestPapers } from "@/Services/Ingestion/IngestPapers";

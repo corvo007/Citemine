@@ -18,7 +18,7 @@ import {
   finalizeQueryAbort,
 } from "@/Services/Query/QueryRepository";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
-import { getLibraryWorkCount } from "@/Services/Library/PaperRepository";
+import { getLibraryWorkCount } from "@/Services/Library/CorpusStats";
 import type { PaperMention, RetrieveResult } from "@/Types/Library";
 import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";

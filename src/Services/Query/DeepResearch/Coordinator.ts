@@ -3,7 +3,7 @@
 import { log } from "@/Lib/Logger";
 import { COORDINATOR_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
-import { getWorkCountForLibraries } from "@/Services/Library/PaperRepository";
+import { getWorkCountForLibraries } from "@/Services/Library/CorpusStats";
 import type { RetrieveResult } from "@/Types/Library";
 import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
 import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";

@@ -8,7 +8,7 @@ import {
   type WriterHandoff,
   type UnverifiedClaim,
 } from "@/Types/DeepResearch";
-import { getCorpusOverview } from "@/Services/Library/PaperRepository";
+import { getCorpusOverview } from "@/Services/Library/CorpusStats";
 import type { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import {
   formatVerificationTarget,

@@ -10,7 +10,7 @@ import {
   finalizeQueryAbort,
   setQueryError,
 } from "@/Services/Query/QueryRepository";
-import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Library/PaperRepository";
+import { getWorkCountForLibraries, getLanguageDistribution } from "@/Services/Library/CorpusStats";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import { startRunRationale } from "@/Services/Query/RunRationale";
 import { trackQueryProgress } from "@/Services/Query/RunningProgress";

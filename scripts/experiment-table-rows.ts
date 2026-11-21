@@ -24,7 +24,7 @@ import { planQuery } from "@/Services/Query/QueryPlanner";
 import { buildSystemPrompt, buildUserPrompt } from "@/Services/Query/AnswerPrompt";
 import { loadDocMetadata, loadExtractionIssues } from "@/Services/Query/EvidenceBuilder";
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
-import { getLanguageDistribution } from "@/Services/Library/PaperRepository";
+import { getLanguageDistribution } from "@/Services/Library/CorpusStats";
 import type { CandidateEvidence } from "@/Types/Query";
 import { objectTypeSchema } from "@/Types/Retrieval";
 

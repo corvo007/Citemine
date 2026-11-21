@@ -20,11 +20,11 @@ import type { PaperMetadata, RetrieveResult, CorpusOverview, LibraryScope } from
 import {
   getPaperMetadata,
   batchGetPaperSummaries,
-  getCorpusOverview as repoGetCorpusOverview,
   removePaperFromLibrary,
   readPaperChunks,
   getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
+import { getCorpusOverview as repoGetCorpusOverview } from "@/Services/Library/CorpusStats";
 import { addPaperToLibrary } from "@/Services/Library/Libraries";
 import { searchOnly } from "@/Services/Online/CandidateSearch";
 import { ingestPapers } from "@/Services/Ingestion/IngestPapers";

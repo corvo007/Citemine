@@ -21,7 +21,7 @@ import { buildSystemPrompt, buildUserPrompt } from "@/Services/Query/AnswerPromp
 import { loadDocMetadata, loadExtractionIssues } from "@/Services/Query/EvidenceBuilder";
 import { ctxId } from "@/Lib/Evidence/ContextIds";
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
-import { getLanguageDistribution } from "@/Services/Library/PaperRepository";
+import { getLanguageDistribution } from "@/Services/Library/CorpusStats";
 import type { CandidateEvidence } from "@/Types/Query";
 import { objectTypeSchema } from "@/Types/Retrieval";
 import type { EvidenceRationale } from "@/Types/EvidenceRationale";
