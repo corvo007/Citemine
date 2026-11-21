@@ -21,13 +21,8 @@ import {
   canonicalFdaSafetyId,
   DomainEvidenceStore,
 } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
-import {
-  EVALUATOR_TOOLS,
-  executeTool,
-  RESEARCH_AGENT_TOOLS,
-  REVIEWER_TOOLS,
-  WRITER_TOOLS,
-} from "@/Services/Query/DeepResearch/Tools";
+import { EVALUATOR_TOOLS, RESEARCH_AGENT_TOOLS, REVIEWER_TOOLS, WRITER_TOOLS } from "@/Services/Query/DeepResearch/ToolSpecs";
+import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { assembleReport } from "@/Lib/Report/Assembly";
 import { formatEvidenceUnitMap } from "@/Lib/Report/CitationMapping";
 import { getDrReportSource, insertQuery, updateQueryAnswer } from "@/Services/Query/QueryRepository";

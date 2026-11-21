@@ -6,13 +6,8 @@
  */
 
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
-import {
-  EVALUATOR_TOOLS,
-  RESEARCH_AGENT_TOOLS,
-  REVIEWER_TOOLS,
-  WRITER_TOOLS,
-  executeTool,
-} from "@/Services/Query/DeepResearch/Tools";
+import { EVALUATOR_TOOLS, RESEARCH_AGENT_TOOLS, REVIEWER_TOOLS, WRITER_TOOLS } from "@/Services/Query/DeepResearch/ToolSpecs";
+import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
 import { assembleReport } from "@/Lib/Report/Assembly";
 import { dropUnmappedCitations, extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";

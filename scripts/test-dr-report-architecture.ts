@@ -70,7 +70,8 @@ import {
   formatSourceActivity,
   SourceActivityLog,
 } from "@/Services/Query/DeepResearch/SourceActivity";
-import { nestFlattenedBatchArguments, resolveTools, WRITER_TOOLS } from "@/Services/Query/DeepResearch/Tools";
+import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
+import { resolveTools, WRITER_TOOLS } from "@/Services/Query/DeepResearch/ToolSpecs";
 import {
   collectReviewIssues,
   deferredIssues,

@@ -1,5 +1,6 @@
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
-import { EVALUATOR_TOOLS, executeTool, resolveTools } from "./Tools";
+import { EVALUATOR_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
+import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import {
   evaluatorTodoOutputSchema,
   resolvedVerificationTargetSchema,

@@ -1,5 +1,6 @@
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
-import { RESEARCH_AGENT_TOOLS, executeTool, resolveTools } from "./Tools";
+import { RESEARCH_AGENT_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
+import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { type ResearchTask, type ResearchStatus } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
