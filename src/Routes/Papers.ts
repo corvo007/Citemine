@@ -44,7 +44,7 @@ import {
   cancelTask,
   isTaskKnown,
 } from "@/Lib/Pipeline/TaskRegistry";
-import { getSettings } from "@/Services/Settings";
+import { searchProviderConfig } from "@/Services/Settings";
 import { getS2Recommendations, normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { checkHealth } from "@/Lib/Errors/ServiceHealth";
 import type {
@@ -179,8 +179,7 @@ papersRoute.get(
     const s2Id = getWorkS2Id(paperId);
     if (s2Id == null) throw noLookupIdentifier(paperId, "similar papers");
 
-    const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
-    const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
+    const apiKey = searchProviderConfig("semantic_scholar")?.apiKey;
 
     const recs = await getS2Recommendations([s2Id], [], limit, apiKey);
     const norms = recs.map((p) => normalizeS2Paper(p));

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { openAlexApiKey } from "@/Services/Settings";
+import { openAlexApiKey, searchProviderConfig } from "@/Services/Settings";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { getS2Citations, normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
@@ -8,7 +8,6 @@ import { referenceSources } from "@/Services/Online/ReferenceSources";
 import { getOpenCitationsCitations } from "@/Providers/Search/OpenCitations";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { paperLookupUnavailableSchema } from "@/Types/Library";
-import { getSettings } from "@/Services/Settings";
 import { batchGetPaperMetadata, getWorkS2Id } from "./PaperRepository";
 import { getCachedReferences, cacheReferences } from "./ReferenceRepository";
 
@@ -35,8 +34,7 @@ export async function getPaperCitations(
   if (s2Id == null && doi == null) {
     throw noLookupIdentifier(paperId, "citation lookup");
   }
-  const config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
-  const apiKey = config != null && "apiKey" in config ? config.apiKey : undefined;
+  const apiKey = searchProviderConfig("semantic_scholar")?.apiKey;
   const providers = [
     {
       source: "semantic_scholar",

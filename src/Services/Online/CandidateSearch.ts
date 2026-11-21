@@ -10,7 +10,7 @@ import {
 import { fillIncompleteCandidates } from "@/Services/Online/IncompleteCandidates";
 import { findCoCitationPath, type CoCitationPath } from "@/Services/Online/CoCitation";
 import { getS2Recommendations } from "@/Providers/Clients/SemanticScholar";
-import { getSettings } from "@/Services/Settings";
+import { getSettings, searchProviderConfig } from "@/Services/Settings";
 import type { LiteraturePreference, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
@@ -269,8 +269,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
         attrs: { seedCount: s2Seeds.length, seedPaperIds: s2Seeds },
       });
       try {
-        const s2Config = config.searchProviders.find((p) => p.provider === "semantic_scholar");
-        const s2Key = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
+        const s2Key = searchProviderConfig("semantic_scholar", config.searchProviders)?.apiKey;
         const recs = await getS2Recommendations(s2Seeds, [], 20, s2Key);
         const recPapers = recs.map(normalizeS2Paper);
         annotateProvenance(recPapers, "s2_recommendations");

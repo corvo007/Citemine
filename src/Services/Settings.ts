@@ -26,6 +26,7 @@ import { setContactEmail } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 import { zoteroConfigSchema } from "@/Types/Zotero";
 import {
+  type SearchProviderConfig,
   downloadProviderSchema,
   fullTextProviderSchema,
   ocrProviderSchema,
@@ -53,8 +54,15 @@ export function getSettings(): RuntimeSettings {
 
 /** The user's OpenAlex key, or "" for keyless requests on the shared per-IP budget. */
 export function openAlexApiKey(): string {
-  const provider = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "openalex");
-  return provider?.provider === "openalex" ? provider.apiKey : "";
+  return searchProviderConfig("openalex")?.apiKey ?? "";
+}
+
+/** A search source's settings entry, typed by its name, for code that uses that source's own API (S2 recommendations, OpenAlex keys). */
+export function searchProviderConfig<P extends SearchProviderConfig["provider"]>(
+  name: P,
+  providers: SearchProviderConfig[] = getSettings().onlineSearch.searchProviders,
+): Extract<SearchProviderConfig, { provider: P }> | undefined {
+  return providers.find((p): p is Extract<SearchProviderConfig, { provider: P }> => p.provider === name);
 }
 
 function readRawSettings(): unknown {

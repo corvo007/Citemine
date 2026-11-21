@@ -1,7 +1,7 @@
 import { batchLookupS2 } from "@/Providers/Clients/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { batchLookupJournalQuality } from "@/Services/Online/JournalQuality";
-import { getSettings } from "@/Services/Settings";
+import { getSettings, searchProviderConfig } from "@/Services/Settings";
 import { getSearchProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 import type { SearchPlanOptions } from "@/Providers/Search/Types";
 import { BadRequestError, isApiError, ServiceUnavailableError, TimeoutError } from "@/Lib/Errors/ApiError";
@@ -107,10 +107,10 @@ export async function enrichPapers(
 ): Promise<void> {
   // S2 batch enrichment: abstract, journal, s2Id, open-access PDF, citation count
   const active = providers.filter((p) => p.enabled);
-  const s2Config = active.find((c) => c.provider === "semantic_scholar");
+  const s2Config = searchProviderConfig("semantic_scholar", active);
   const needEnrich = papers.filter((p) => (p.abstract == null || p.journal == null) && p.doi != null);
   if (s2Config != null && needEnrich.length > 0) {
-    const s2ApiKey = "apiKey" in s2Config ? s2Config.apiKey : undefined;
+    const s2ApiKey = s2Config.apiKey;
     try {
       const matched = await fillFromS2Batch(needEnrich, s2ApiKey, signal);
       log.info({ module: "Search" }, `S2 batch enriched ${matched}/${needEnrich.length} papers`);

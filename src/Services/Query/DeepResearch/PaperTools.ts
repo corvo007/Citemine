@@ -33,7 +33,7 @@ import { getPaperReferences, getPaperCitations } from "@/Services/Library/Refere
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
-import { getSettings } from "@/Services/Settings";
+import { searchProviderConfig } from "@/Services/Settings";
 import { getS2Recommendations } from "@/Providers/Clients/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { limitChunksPerPaper } from "@/Lib/Evidence/EvidenceIdentity";
@@ -284,8 +284,7 @@ export async function executeFindSimilar(
     );
   }
 
-  const s2Config = getSettings().onlineSearch.searchProviders.find((p) => p.provider === "semantic_scholar");
-  const apiKey = s2Config != null && "apiKey" in s2Config ? s2Config.apiKey : undefined;
+  const apiKey = searchProviderConfig("semantic_scholar")?.apiKey;
 
   const recs = await getS2Recommendations([s2Id], [], params.limit, apiKey, ctx.signal);
   if (recs.length === 0) return [];
