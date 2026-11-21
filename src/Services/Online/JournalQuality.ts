@@ -5,12 +5,12 @@ import { lookupOpenAlexSource, type OpenAlexSourceStats } from "@/Providers/Meta
 import type { JournalQuality } from "@/Types/Retrieval";
 import type { JournalQualityConfig } from "@/Types/Settings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
-import { journalQualityKey } from "@/Lib/MetadataText";
+import { journalQualityKey } from "@/Lib/Paper/MetadataText";
 import { log } from "@/Lib/Logger";
 import { openAlexApiKey } from "@/Services/Settings";
-import { Semaphore } from "@/Lib/Semaphore";
-import { RateLimitError } from "@/Lib/ApiError";
-import { withRetry } from "@/Lib/Retry";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
+import { RateLimitError } from "@/Lib/Errors/ApiError";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { inArray } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { setTimeout as sleep } from "node:timers/promises";

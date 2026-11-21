@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
-import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
+import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { RerankerConfig } from "@/Types/Settings";
 import type { RerankerProvider } from "./Types";
-import { getRerankerInputTokens, orderRerankerScores, rerankerUsageEnvelopeSchema } from "@/Lib/RerankerScores";
+import { getRerankerInputTokens, orderRerankerScores, rerankerUsageEnvelopeSchema } from "@/Lib/Models/RerankerScores";
 
 const rerankResponseSchema = rerankerUsageEnvelopeSchema
   .extend({

@@ -2,7 +2,7 @@ import type { NoteSources } from "@/Components/Markdown";
 import type { SourceView } from "@/Components/SourceInspector";
 import { paperChipLabel } from "@/Lib/PaperLabel";
 import { asRecord } from "@/Lib/Records";
-import { splitContextPrefix } from "../../../../src/Lib/ContextPrefix";
+import { splitContextPrefix } from "../../../../src/Lib/Evidence/ContextPrefix";
 import type { ReportReferenceDetail } from "@/Lib/References";
 
 /**

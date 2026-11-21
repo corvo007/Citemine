@@ -28,13 +28,13 @@ import {
   RateLimitError,
   ConflictError,
   ValidationError,
-} from "@/Lib/ApiError";
-import { requestLoggerMiddleware } from "@/Lib/RequestLogger";
-import { formatZodError } from "@/Lib/Validator";
+} from "@/Lib/Errors/ApiError";
+import { requestLoggerMiddleware } from "@/Lib/Server/RequestLogger";
+import { formatZodError } from "@/Lib/Server/Validator";
 import { log } from "@/Lib/Logger";
-import { localServerSecurity, isAllowedOrigin, isConnectorOrigin } from "@/Lib/LocalServerSecurity";
-import { frontendMiddleware, frontendRoot } from "@/Lib/Frontend";
-import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
+import { localServerSecurity, isAllowedOrigin, isConnectorOrigin } from "@/Lib/Server/LocalServerSecurity";
+import { frontendMiddleware, frontendRoot } from "@/Lib/Server/Frontend";
+import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Server/Version";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { resolveDataDir } from "@/Lib/Paths";
 

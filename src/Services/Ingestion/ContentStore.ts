@@ -21,7 +21,7 @@ import { z } from "zod";
 import { contentRegionSchema, type ContentRegion } from "@/Types/Retrieval";
 import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
-import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
+import { isLocalPdfLocation } from "@/Lib/Acquisition/StoredPdfUrl";
 import { OCR_CACHE_VERSION } from "@/Lib/Pipeline/PipelineConstants";
 
 const PAPERS_DIR = join(DATA_DIR, "papers");

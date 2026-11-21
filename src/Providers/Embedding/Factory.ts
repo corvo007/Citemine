@@ -2,7 +2,7 @@ import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider } from "./Types";
 import { OpenAICompatibleEmbedding } from "./OpenAICompatible";
 import { VLLMMessagesEmbedding } from "./VLLMMessages";
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
 
 export function createEmbeddingProvider(config: EmbeddingConfig): EmbeddingProvider {
   const url = URL.parse(config.baseUrl.trim());

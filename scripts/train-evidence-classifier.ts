@@ -25,7 +25,7 @@ import {
   encodeEvidenceWeights,
   evidenceFeatures,
   evidenceModelSchema,
-} from "@/Lib/EvidenceClassifier";
+} from "@/Lib/Evidence/EvidenceClassifier";
 
 const ALPHA = 0.01;
 const DELTA = 0.05;

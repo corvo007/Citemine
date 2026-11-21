@@ -1,5 +1,10 @@
 import type { QueryPlan } from "@/Types/Query";
-import { cleanConceptTerm, englishConceptGroups, relaxationLadder, type ConceptGroups } from "@/Lib/LexicalConcepts";
+import {
+  cleanConceptTerm,
+  englishConceptGroups,
+  relaxationLadder,
+  type ConceptGroups,
+} from "@/Lib/Query/LexicalConcepts";
 
 /** One relaxation step bounds the extra sequential request a zero-hit query costs. */
 const MAX_STRUCTURED_ATTEMPTS = 2;

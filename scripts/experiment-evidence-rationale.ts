@@ -20,7 +20,7 @@ import { z } from "zod";
 import { db } from "@/DB/Client";
 import { contexts, queries } from "@/DB/Schema";
 import { initLogger } from "@/Lib/Logger";
-import { getModelCapabilities } from "@/Lib/ModelCapabilities";
+import { getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
 import { streamChat } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import { planQuery } from "@/Services/Query/QueryPlanner";

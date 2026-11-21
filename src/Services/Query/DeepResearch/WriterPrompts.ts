@@ -9,7 +9,7 @@ import {
   TOOL_GUIDE_LIBRARY_READING,
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
-import { HANDOFF_END, HANDOFF_START, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/WriterFences";
+import { HANDOFF_END, HANDOFF_START, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/Report/WriterFences";
 import type { OutlineSection } from "@/Types/DeepResearch";
 
 // ── Writer: Section-level agent loop prompt ──────────────

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion -- grid indices are bounded by validated rows and columns */
-import { tableRowsToMarkdown, type TableCell } from "@/Lib/HtmlTable";
+import { tableRowsToMarkdown, type TableCell } from "@/Lib/Html/HtmlTable";
 import type { NativeTextLine } from "@citemine/docext";
 import type { BBox } from "@/Types/Retrieval";
 import { z } from "zod";

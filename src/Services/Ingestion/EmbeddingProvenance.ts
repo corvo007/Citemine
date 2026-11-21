@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { sqlite, getLanceDb } from "@/DB/Client";
-import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
-import { ConflictError } from "@/Lib/ApiError";
+import { getReadTableName } from "@/Lib/Vector/EmbeddingTableRouter";
+import { ConflictError } from "@/Lib/Errors/ApiError";
 import {
   createEmbeddingIdentity,
   embeddingIdentitySchema,
   embeddingIdentityFingerprint,
   sameVectorSpace,
   type EmbeddingIdentity,
-} from "@/Lib/EmbeddingIdentity";
+} from "@/Lib/Models/EmbeddingIdentity";
 import type { EmbeddingConfig } from "@/Types/Settings";
 
 const provenanceRowSchema = z.object({ identity_json: z.string(), fingerprint: z.string() });

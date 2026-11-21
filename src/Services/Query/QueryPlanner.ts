@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
 import type { CitedPaper } from "@/Types/Library";
-import { citedPapersForPlanner } from "@/Lib/PaperMentions";
+import { citedPapersForPlanner } from "@/Lib/Query/PaperMentions";
 import { getSettings } from "@/Services/Settings";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { chatComplete, type OnUsage } from "@/Providers/LLM";
-import { ProviderError } from "@/Lib/ApiError";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import { buildPlannerSystemPrompt } from "@/Services/Query/PlannerPrompt";
 import type { QueryPlan, QueryFilters } from "@/Types/Query";
 import type { LlmProvider } from "@/Types/Settings";

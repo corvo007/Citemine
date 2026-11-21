@@ -2,7 +2,7 @@ import type { ContentRegion } from "@/Types/Retrieval";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
 import { postProcessOnlineRegions } from "./PostProcessor";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./Types";
 import { readFile, writeFile } from "node:fs/promises";

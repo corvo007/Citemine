@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseEach } from "@/Lib/ParseEach";
 import type { S2Paper } from "@/Providers/Search/SemanticScholar";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 
 export const s2InternalResultSchema = z
   .object({

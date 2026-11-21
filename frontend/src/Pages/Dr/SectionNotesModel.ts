@@ -1,6 +1,6 @@
 import { asRecord } from "@/Lib/Records";
 import type { DrTimelineEvent } from "@/Stores/DrStore";
-import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
+import { normalizedSectionTitle } from "../../../../src/Lib/Evidence/SectionTitle";
 
 /** How the revision ended a reviewer's finding. Advisory findings never reach the revision. */
 export type IssueOutcome =

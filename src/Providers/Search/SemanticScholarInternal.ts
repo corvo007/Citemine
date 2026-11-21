@@ -2,7 +2,7 @@ import pMap from "p-map";
 import { Impit, type ImpitResponse } from "impit";
 import { CookieJar } from "tough-cookie";
 import { z } from "zod";
-import { ProviderError } from "@/Lib/ApiError";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { getS2BrowserProfile, type S2BrowserProfile } from "@/Providers/Search/SemanticScholarBrowserProfile";
 import { normalizeS2Paper, type S2Paper } from "@/Providers/Search/SemanticScholar";

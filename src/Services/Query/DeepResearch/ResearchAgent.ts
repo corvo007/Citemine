@@ -6,7 +6,7 @@ import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildResearchAgentPrompt } from "./Prompts";
 import { TodoState } from "./TodoState";
 import type { CitedPaper } from "@/Types/Library";
-import { formatCitedPapers } from "@/Lib/PaperMentions";
+import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
 
 export async function runResearchAgent(
   task: ResearchTask,

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { collapseRepeatedPaste } from "@/Lib/InputNormalize";
+import { collapseRepeatedPaste } from "@/Lib/Query/InputNormalize";
 import { evidenceRationaleSchema } from "@/Types/EvidenceRationale";
 import { paperMentionsSchema } from "@/Types/Library";
 import {

@@ -17,7 +17,7 @@ import {
   dropUnmappedCitations,
   normalizeCitationBrackets,
   remapShortCitations,
-} from "@/Lib/CitationRepair";
+} from "@/Lib/Report/CitationRepair";
 import { streamChat } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import { planQuery } from "@/Services/Query/QueryPlanner";

@@ -8,9 +8,9 @@
  *   chatWithTools         — tool-calling with retry (DR agent loop)
  */
 
-import { withRetry } from "@/Lib/Retry";
-import { ProviderError, TimeoutError } from "@/Lib/ApiError";
-import { Semaphore } from "@/Lib/Semaphore";
+import { withRetry } from "@/Lib/Concurrency/Retry";
+import { ProviderError, TimeoutError } from "@/Lib/Errors/ApiError";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
 import { wrapLlmError } from "./Errors";
 

@@ -37,7 +37,7 @@ const outdir = join(root, outName);
 const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext", "onnxruntime-node"];
 
 // Pure JS that reads its own files at load time by path, which a bundle cannot keep:
-// jsdom loads browser/default-stylesheet.css via __dirname (Lib/Mermaid's DOM shim).
+// jsdom loads browser/default-stylesheet.css via __dirname (Lib/Report/Mermaid's DOM shim).
 // Kept external and shipped like the natives (package.mjs / build-sea.mjs).
 const READS_OWN_FILES = ["jsdom"];
 

@@ -1,5 +1,5 @@
-import { rankByCoCitation, type CoCitationPlan } from "@/Lib/OnlineRankScoring";
-import { isSameWork, workTitleKey } from "@/Lib/WorkIdentity";
+import { rankByCoCitation, type CoCitationPlan } from "@/Lib/Query/OnlineRankScoring";
+import { isSameWork, workTitleKey } from "@/Lib/Paper/WorkIdentity";
 import { annotateProvenance } from "@/Services/Online/SearchDispatch";
 import { referenceSources, type ReferenceSource } from "@/Services/Online/ReferenceSources";
 import type { ReferenceLookupIds } from "@/Providers/References/Types";

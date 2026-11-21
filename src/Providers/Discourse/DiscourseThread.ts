@@ -14,7 +14,7 @@ import {
 } from "@/Providers/Discourse/DiscourseProtocol";
 import type { DiscourseModel } from "@/Providers/Discourse/DiscourseModel";
 import { log } from "@/Lib/Logger";
-import { disableOnnxRuntimeTelemetry } from "@/Lib/OnnxRuntime";
+import { disableOnnxRuntimeTelemetry } from "@/Lib/Native/OnnxRuntime";
 
 /** The SEA embeds the thread's bundle under this asset name (scripts/build-sea.mjs). */
 const SEA_WORKER_ASSET = "discourse-worker.cjs";

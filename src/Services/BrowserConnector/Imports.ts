@@ -9,7 +9,7 @@ import { libraryTargetSchema } from "@/Types/Library";
 import { discardStagedPdf, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { findReusableFullTextByDoi } from "@/Services/Ingestion/IngestionRepository";
 import { resolveMetadataByDoi } from "@/Services/Ingestion/LocalMetadata";
-import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
+import { normalizeDoiIdentity } from "@/Lib/Paper/DoiIdentity";
 import { getSettings } from "@/Services/Settings";
 import { extensionDownloadProviderSchema } from "@/Types/Settings";
 

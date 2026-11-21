@@ -6,7 +6,7 @@ import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrug
 import { databaseSourceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
 import type { DomainReference } from "@/Types/DomainReference";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
-import { MAX_BOXES_PER_REPORT } from "@/Lib/CalloutBoxes";
+import { MAX_BOXES_PER_REPORT } from "@/Lib/Report/CalloutBoxes";
 
 // ── Deep Research Config (child of RuntimeSettings.deepResearch, persisted in DB) ────
 

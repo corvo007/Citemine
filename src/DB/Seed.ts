@@ -6,11 +6,11 @@ import { SCHEMA_STATEMENTS } from "@/DB/SchemaSql";
 import { createQueryHistoryFts } from "@/DB/QueryHistoryFts";
 import { eq, count, inArray } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
-import { getReadTableName, initFromDb } from "@/Lib/EmbeddingTableRouter";
+import { getReadTableName, initFromDb } from "@/Lib/Vector/EmbeddingTableRouter";
 import { Index, type Table } from "@lancedb/lancedb";
 import { z } from "zod";
 import { cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
-import { lanceInFilter } from "@/Lib/LanceFilter";
+import { lanceInFilter } from "@/Lib/Vector/LanceFilter";
 import { maintainWorksAtStartup } from "@/Services/Ingestion/WorkMaintenance";
 
 /**

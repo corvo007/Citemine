@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { sqlite } from "@/DB/Client";
 import type { CandidateEvidence } from "@/Types/Query";
-import { completeTableViewSchema, resolveTableCaption, type CompleteTableView } from "@/Lib/TableEvidence";
+import { completeTableViewSchema, resolveTableCaption, type CompleteTableView } from "@/Lib/Evidence/TableEvidence";
 import { readEvidenceBodies } from "@/Services/Query/EvidenceQuality";
 
 /** Complete a recalled table before scoring; callers then deduplicate by object. */

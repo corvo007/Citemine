@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import { zValidator } from "@/Lib/Validator";
+import { zValidator } from "@/Lib/Server/Validator";
 import { zoteroActionSchema } from "@/Types/Zotero";
 import {
   getZoteroStatus,
@@ -12,7 +12,7 @@ import {
 import { getLibrary } from "@/Services/Library";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
-import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import {
   startBackgroundTask,
   attachObserver,

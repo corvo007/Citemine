@@ -1,17 +1,17 @@
 import { z } from "zod";
 import { sqlite } from "@/DB/Client";
 import type { CandidateEvidence } from "@/Types/Query";
-import { deduplicateExactTextEvidence } from "@/Lib/EvidenceDedup";
-import { stripContextPrefix } from "@/Lib/ContextPrefix";
+import { deduplicateExactTextEvidence } from "@/Lib/Evidence/EvidenceDedup";
+import { stripContextPrefix } from "@/Lib/Evidence/ContextPrefix";
 import { effectiveScore } from "@/Services/Query/Evidence";
-import { isCompleteTableView } from "@/Lib/TableEvidence";
+import { isCompleteTableView } from "@/Lib/Evidence/TableEvidence";
 import {
   authoritativeEvidenceViewSchema,
   evaluateEvidenceView,
   isLegacyShortViewEligible,
   matchesAuthoritativeEvidenceView,
   type AuthoritativeEvidenceView,
-} from "@/Lib/EvidenceViewPolicy";
+} from "@/Lib/Evidence/EvidenceViewPolicy";
 
 /**
  * Remove chunks that are not useful evidence: empty, too short, or section headings.

@@ -5,7 +5,7 @@
 
 import { normalizeEuropePmcEntry, parseEuropePmcResponse } from "@/Providers/Search/PubMed";
 import { buildMissingWorkMetadataPatch } from "@/Services/Ingestion/IngestionRepository";
-import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
+import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 import { assembleReport } from "@/Services/Query/DeepResearch/Writer";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import type { RetrieveResult } from "@/Types/Library";

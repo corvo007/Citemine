@@ -3,7 +3,7 @@
 /// <reference lib="dom.asynciterable" />
 import { parseHTML } from "linkedom";
 import { z } from "zod";
-import { BadRequestError, ProviderError } from "@/Lib/ApiError";
+import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
 import { databaseRecordSchema, type DatabaseSearch, type DatabasePage, type DatabaseRecord } from "@/Types/Database";
 import { databaseFetch, searchCursor, searchToken } from "./DatabaseShared";
 

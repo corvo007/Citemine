@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { describeRoute } from "hono-openapi";
-import { zValidator } from "@/Lib/Validator";
+import { zValidator } from "@/Lib/Server/Validator";
 import { db } from "@/DB/Client";
 import { DATA_DIR } from "@/DB/Client";
 import { media } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
-import { fileResponse } from "@/Lib/FileResponse";
+import { fileResponse } from "@/Lib/Server/FileResponse";
 import { extname, isAbsolute, resolve, relative } from "node:path";
 
 const mediaIdParamSchema = z.object({

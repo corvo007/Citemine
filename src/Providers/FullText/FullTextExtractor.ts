@@ -8,17 +8,17 @@ import type { FullTextResult, ExtractedFullText, ApiStrategy } from "./Types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { FullTextProviderConfig, FullTextGlobalConfig } from "@/Types/Settings";
 import { getStrategiesForUrl, getStrategiesForDomain, getStrategiesByDoiPrefix } from "./PublisherStrategies";
-import { getApiExtractor } from "@/Lib/ProviderRegistry";
+import { getApiExtractor } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { http } from "@/Lib/HttpClient";
-import { resolveDoiUrl } from "@/Lib/DoiResolver";
-import { validateDownloadUrl } from "@/Lib/UrlValidation";
+import { resolveDoiUrl } from "@/Lib/Acquisition/DoiResolver";
+import { validateDownloadUrl } from "@/Lib/Acquisition/UrlValidation";
 import { pmcSelectors } from "./Selectors/Pmc";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
 import { parsePmcXml } from "./ApiExtractor";
 import { convertToContentRegions } from "./Types";
-import { assessBodyPresence, isPaywallPreview } from "@/Lib/BodyPresence";
+import { assessBodyPresence, isPaywallPreview } from "@/Lib/FullText/BodyPresence";
 import { lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
 
 /**

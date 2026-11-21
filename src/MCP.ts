@@ -14,8 +14,8 @@ import "dotenv/config";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch, daemonListPapersPage } from "@/Lib/DaemonClient";
-import { CITEMINE_VERSION } from "@/Lib/Version";
+import { ensureDaemon, daemonFetch, daemonListPapersPage } from "@/Lib/Server/DaemonClient";
+import { CITEMINE_VERSION } from "@/Lib/Server/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import { libraryNameSchema } from "@/Types/Library";
 import type { LibraryListResponse, PaperReadResponse, RemovePaperResponse } from "@/Types/Api";
@@ -27,7 +27,7 @@ import {
   SEARCH_SOURCES_DESCRIPTION,
   searchSourceSchema,
 } from "@/Types/MCP";
-import { BoundedMap } from "@/Lib/BoundedMap";
+import { BoundedMap } from "@/Lib/Concurrency/BoundedMap";
 import { ok, fail } from "@/MCP/Result";
 import { registerDatabaseTools, registerTrialAndDrugTools } from "@/MCP/DomainTools";
 import { registerPrompts } from "@/MCP/Prompts";

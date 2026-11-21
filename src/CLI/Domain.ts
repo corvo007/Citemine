@@ -1,6 +1,6 @@
 import type { Command } from "commander";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch } from "@/Lib/DaemonClient";
+import { ensureDaemon, daemonFetch } from "@/Lib/Server/DaemonClient";
 import { databaseSearchSchema, databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import {
   searchTrialsBodySchema,

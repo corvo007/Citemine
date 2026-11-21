@@ -10,7 +10,7 @@ import {
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
 import { ANTI_PATTERNS, NON_ENGLISH_GUIDE, PUNCTUATION_RULES, WRITING_STYLE } from "./WriterPrompts";
-import { REVISION_SECTION_END } from "@/Lib/WriterFences";
+import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
 
 // ── Writer: Revision agent loop prompt ────────────────────
 

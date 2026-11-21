@@ -15,7 +15,7 @@ import {
 } from "@/Types/EvidenceRationale";
 import { and, eq, desc, asc, getTableColumns, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
-import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { paperMentionsSchema, type PaperMention } from "@/Types/Library";
 import { lastStretchSeconds } from "@/Services/Query/DeepResearch/DrEventRepository";

@@ -1,6 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
-import { NotFoundError } from "@/Lib/ApiError";
+import { NotFoundError } from "@/Lib/Errors/ApiError";
 import { fdaDrugLabelSchema, type FdaDrugLabel, type FdaLabelSection } from "@/Types/Domain";
 import { databaseFetch, databaseJson } from "./DatabaseShared";
 

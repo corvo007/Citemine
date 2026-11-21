@@ -1,16 +1,16 @@
 import type { PdfSourceProviderConfig } from "@/Types/Settings";
-import { getPdfSourceProvider } from "@/Lib/ProviderRegistry";
+import { getPdfSourceProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { getAllPdfUrls as getUnpaywallUrls } from "@/Providers/PdfSource/Unpaywall";
 import { type Result, ok, fail } from "@/Lib/Result";
-import { raceFirstSuccess } from "@/Lib/RaceFirstSuccess";
+import { raceFirstSuccess } from "@/Lib/Concurrency/RaceFirstSuccess";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
-import { classifyError, shortErrorDetail } from "@/Lib/ErrorClassifier";
+import { classifyError, shortErrorDetail } from "@/Lib/Errors/ErrorClassifier";
 import { log } from "@/Lib/Logger";
-import { getPublisherByDoi } from "@/Lib/DoiPrefix";
-import { isScopeMismatch } from "@/Lib/ProviderScope";
-import { validateDoi } from "@/Lib/DoiQuality";
-import { recordSourceResult, sortProvidersByScore } from "@/Lib/SourceScoring";
-import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
+import { getPublisherByDoi } from "@/Lib/Paper/DoiPrefix";
+import { isScopeMismatch } from "@/Lib/ProviderRouting/ProviderScope";
+import { validateDoi } from "@/Lib/Paper/DoiQuality";
+import { recordSourceResult, sortProvidersByScore } from "@/Lib/ProviderRouting/SourceScoring";
+import { isArticlePdfCandidate } from "@/Lib/Acquisition/ArticlePdfUrl";
 
 export interface ResolveAttempt {
   provider: string;

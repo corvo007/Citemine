@@ -1,19 +1,19 @@
 import { z } from "zod";
 import { parseEach } from "@/Lib/ParseEach";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildEuropePmcQueries } from "@/Providers/Search/QueryBuilder";
 import { cascadeSearch } from "@/Providers/Search/SearchHelpers";
-import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
-import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
-import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
-import { isArticlePdfCandidate } from "@/Lib/ArticlePdfUrl";
-import { plainMetadataText } from "@/Lib/MetadataText";
+import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
+import { normalizeLanguageCode } from "@/Lib/Paper/LanguageNormalize";
+import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
+import { isArticlePdfCandidate } from "@/Lib/Acquisition/ArticlePdfUrl";
+import { plainMetadataText } from "@/Lib/Paper/MetadataText";
 import type { SearchAdapter } from "./Types";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { retractedByTitle } from "@/Lib/WorkIdentity";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
+import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
 
 const optionalStringSchema = z
   .string()

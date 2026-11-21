@@ -20,7 +20,7 @@ import {
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
-import { BadRequestError, NotFoundError, ConflictError, InternalError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError, ConflictError, InternalError } from "@/Lib/Errors/ApiError";
 import { presetNameSchema } from "@/Types/Preset";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";

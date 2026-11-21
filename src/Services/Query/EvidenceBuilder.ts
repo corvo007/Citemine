@@ -7,10 +7,10 @@ import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
 import { extractionIssueSchema, type ExtractionIssue, type SectionKind } from "@/Types/Retrieval";
 import { eq, inArray, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
-import { buildContextPrefix, stripContextPrefix } from "@/Lib/ContextPrefix";
-import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+import { buildContextPrefix, stripContextPrefix } from "@/Lib/Evidence/ContextPrefix";
+import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
-import { buildAbstractEvidence } from "@/Lib/AbstractEvidence";
+import { buildAbstractEvidence } from "@/Lib/Evidence/AbstractEvidence";
 import { enclosingSectionKinds } from "@/Services/Library/SectionKinds";
 
 /**

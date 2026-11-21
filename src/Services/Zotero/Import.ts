@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { pMapIterable, pMapSkip } from "p-map";
 import { db } from "@/DB/Client";
 import { libraryWorks, works } from "@/DB/Schema";
-import { NotFoundError } from "@/Lib/ApiError";
+import { NotFoundError } from "@/Lib/Errors/ApiError";
 import { generateId } from "@/Lib/IdGenerator";
 import { log } from "@/Lib/Logger";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
@@ -15,7 +15,7 @@ import {
   mapZoteroTitle,
   mapZoteroYear,
   selectPrimaryPdf,
-} from "@/Lib/ZoteroItems";
+} from "@/Lib/Zotero/ZoteroItems";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { discardStagedPdf, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { runIngestionPipeline, type PipelineItem, type PipelineResult } from "@/Services/Ingestion/IngestionPipeline";

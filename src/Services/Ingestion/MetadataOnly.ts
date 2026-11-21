@@ -2,13 +2,13 @@ import { db } from "@/DB/Client";
 import { works, libraryWorks, evidenceObjects, retrievalViews } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import type { IngestionInput, IngestCoreResult } from "@/Types/Retrieval";
-import type { BodyAssessment } from "@/Lib/BodyPresence";
-import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
+import type { BodyAssessment } from "@/Lib/FullText/BodyPresence";
+import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { toStoredLocation } from "@/Services/Ingestion/ContentStore";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { plainMetadataText } from "@/Lib/MetadataText";
-import { NotFoundError } from "@/Lib/ApiError";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
+import { plainMetadataText } from "@/Lib/Paper/MetadataText";
+import { NotFoundError } from "@/Lib/Errors/ApiError";
 
 function findStoredWork(input: IngestionInput) {
   const metadata = input.metadata;

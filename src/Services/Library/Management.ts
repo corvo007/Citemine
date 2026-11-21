@@ -1,7 +1,7 @@
 import { db } from "@/DB/Client";
 import type { LibraryDeletionImpact, LibraryOrigin } from "@/Types/Library";
 import { libraries, queries, libraryWorks } from "@/DB/Schema";
-import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/ApiError";
+import { NotFoundError, BadRequestError, ConflictError } from "@/Lib/Errors/ApiError";
 import { eq, and, inArray, ne, count, notExists, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { randomBytes } from "node:crypto";

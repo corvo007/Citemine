@@ -8,7 +8,7 @@ import "dotenv/config";
 
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { initializeDatabase } from "@/DB/Seed";
-import { registerAllProviders } from "@/Lib/ProviderRegistry";
+import { registerAllProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { getSettings } from "@/Services/Settings";
 import { sqlite, db } from "@/DB/Client";
 import { queries } from "@/DB/Schema";

@@ -24,7 +24,7 @@
 import type { BBox, ContentRegion, ExtractionIssue, TextLine } from "@/Types/Retrieval";
 import type { LocalExtractionOptions } from "./LocalExtractorProtocol";
 import type { NativeDetection, NativeBBox, NativePageData, NativeTextLine, NativeBlock } from "@citemine/docext";
-import { loadDocext, docext } from "@/Lib/Docext";
+import { loadDocext, docext } from "@/Lib/Native/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDimensions } from "./PdfTextGeometry";
 import { reconstructTable, TableReconstructionError } from "./TableStructure";

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
-import { RateLimitError } from "@/Lib/ApiError";
-import { parseRetryAfter } from "@/Lib/Retry";
+import { RateLimitError } from "@/Lib/Errors/ApiError";
+import { parseRetryAfter } from "@/Lib/Concurrency/Retry";
 
 /** Raw easyScholar officialRank response (partial — only fields we use) */
 export const easyScholarRankSchema = z.object({

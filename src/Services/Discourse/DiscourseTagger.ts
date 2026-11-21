@@ -5,7 +5,7 @@
  */
 
 import { sentenceRows, type SentenceRow } from "@/Lib/Discourse/ModelInput";
-import { isEastAsianText } from "@/Lib/LanguageDetect";
+import { isEastAsianText } from "@/Lib/Query/LanguageDetect";
 import { log } from "@/Lib/Logger";
 import { discourseModel, type DiscourseModel } from "@/Providers/Discourse/DiscourseModel";
 import {

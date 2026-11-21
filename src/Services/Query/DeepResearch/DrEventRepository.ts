@@ -3,7 +3,7 @@ import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
 import { eq, gt, gte, and, desc, inArray, max, ne, or, sql } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
-import { splitToolCallMarkup } from "@/Lib/ToolCallMarkup";
+import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "./AgentLoop";
 

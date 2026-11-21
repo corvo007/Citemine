@@ -3,10 +3,10 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { http } from "@/Lib/HttpClient";
 import type { ImpitResponse } from "impit";
-import { ProviderError } from "@/Lib/ApiError";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import { fail, ok, type Result } from "@/Lib/Result";
 import type { ZoteroConfig } from "@/Types/Settings";
-import { mapZoteroFilePath } from "@/Lib/ZoteroPaths";
+import { mapZoteroFilePath } from "@/Lib/Zotero/ZoteroPaths";
 import {
   zoteroEnvelopeSchema,
   zoteroCollectionSchema,

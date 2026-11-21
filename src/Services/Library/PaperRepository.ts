@@ -10,10 +10,10 @@ import {
   type LibraryScope,
   UNTITLED_TITLE,
 } from "@/Types/Library";
-import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/WorkIdentity";
-import { searchFoldedText, journalQualityKey, journalGroupKey } from "@/Lib/MetadataText";
-import { paperMatchScore, searchTerms } from "@/Lib/PaperMatch";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { normalizeMetadataAuthors, normalizeMetadataString } from "@/Lib/Paper/WorkIdentity";
+import { searchFoldedText, journalQualityKey, journalGroupKey } from "@/Lib/Paper/MetadataText";
+import { paperMatchScore, searchTerms } from "@/Lib/Paper/PaperMatch";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { storedPdfExists } from "@/Services/Ingestion/ContentStore";
 import { log } from "@/Lib/Logger";
 import type { PaperSortBy, PaperSortDir } from "@/Types/Api";

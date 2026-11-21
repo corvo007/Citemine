@@ -1,7 +1,7 @@
 import { chatComplete } from "@/Providers/LLM";
 import { getSettings } from "@/Services/Settings";
 import { setQueryTitle } from "@/Services/Query/QueryRepository";
-import { normalizeRunTitle } from "@/Lib/RunTitle";
+import { normalizeRunTitle } from "@/Lib/Query/RunTitle";
 import { nameResearchLibrary } from "@/Services/Query/DeepResearch/ResearchLibrary";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { log } from "@/Lib/Logger";

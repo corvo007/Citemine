@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
-import { NotFoundError, ConflictError } from "@/Lib/ApiError";
+import { NotFoundError, ConflictError } from "@/Lib/Errors/ApiError";
 import {
   startBackgroundTask,
   attachObserver,

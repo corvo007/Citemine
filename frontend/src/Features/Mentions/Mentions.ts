@@ -1,5 +1,5 @@
 import type { PaperMention, PaperMetadata } from "@/Lib/Api/Types";
-import { familyName } from "../../../../src/Lib/AuthorName";
+import { familyName } from "../../../../src/Lib/Paper/AuthorName";
 
 /** Most papers one question may cite; the backend refuses more (MAX_PAPER_MENTIONS). */
 export const MAX_MENTIONS = 10;

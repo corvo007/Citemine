@@ -1,5 +1,5 @@
 import { runWithLogContext, log } from "@/Lib/Logger";
-import { ServiceDownError } from "@/Lib/ServiceHealth";
+import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
 import pMap from "p-map";
 import { chatWithTools, type ToolSpec } from "@/Providers/LLM";
 import { setTimeout as delay } from "node:timers/promises";
@@ -21,7 +21,7 @@ import {
   setQueryError,
   finalizeQueryAbort,
 } from "@/Services/Query/QueryRepository";
-import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { COORDINATOR_TOOLS, executeTool, resolveTools } from "./Tools";
 import {
   getLibraryWorkCount,
@@ -30,7 +30,7 @@ import {
   getWorkCountForLibraries,
 } from "@/Services/Library/PaperRepository";
 import type { PaperMention, RetrieveResult } from "@/Types/Library";
-import { formatCitedPapers } from "@/Lib/PaperMentions";
+import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { runAgentLoop, type ToolContext } from "./AgentLoop";
 import { runResearchAgent } from "./ResearchAgent";

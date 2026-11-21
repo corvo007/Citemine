@@ -1,7 +1,7 @@
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { SearchCandidate } from "@/Types/DeepResearch";
-import { BoundedMap } from "@/Lib/BoundedMap";
-import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
+import { BoundedMap } from "@/Lib/Concurrency/BoundedMap";
+import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 
 /** One identity per paper across sources: DOI first, then the title fingerprint, then the bare title. */
 export function paperIdentity(paper: NormalizedPaper): string {

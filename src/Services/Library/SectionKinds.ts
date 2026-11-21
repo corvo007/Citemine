@@ -2,7 +2,7 @@ import { inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/DB/Client";
 import { evidenceObjects } from "@/DB/Schema";
-import { enclosingSectionKind } from "@/Lib/SectionKind";
+import { enclosingSectionKind } from "@/Lib/Evidence/SectionKind";
 import { ctxId } from "@/Services/Query/Evidence";
 import type { SectionKind } from "@/Types/Retrieval";
 

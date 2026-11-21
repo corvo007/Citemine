@@ -1,4 +1,4 @@
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import type { CitedPaper, PaperMention } from "@/Types/Library";

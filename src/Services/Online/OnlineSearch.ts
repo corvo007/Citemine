@@ -5,9 +5,9 @@ import { ingestSingleItem, withdrawUnembeddedWorks } from "@/Services/Ingestion/
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { getSettings } from "@/Services/Settings";
-import { Semaphore } from "@/Lib/Semaphore";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import { RankedQuota } from "@/Lib/Pipeline/RankedQuota";
-import { BoundedQueue } from "@/Lib/BoundedQueue";
+import { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type {
@@ -24,10 +24,10 @@ import { ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
-import { domainToSources } from "@/Lib/DomainProviderMatrix";
+import { domainToSources } from "@/Lib/ProviderRouting/DomainProviderMatrix";
 import { log } from "@/Lib/Logger";
-import { abstractSourceKey, metadataFallbackFromPaper } from "@/Lib/AbstractEvidence";
-import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
+import { abstractSourceKey, metadataFallbackFromPaper } from "@/Lib/Evidence/AbstractEvidence";
+import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 
 const METADATA_FALLBACK_MIN = 5;
 /**

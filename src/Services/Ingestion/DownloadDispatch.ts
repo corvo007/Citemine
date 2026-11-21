@@ -1,11 +1,11 @@
 import type { DownloadProviderConfig } from "@/Types/Settings";
 import type { DownloadMeta } from "@/Providers/Download/Types";
-import { validateDownloadUrl } from "@/Lib/UrlValidation";
-import { getDownloadProvider } from "@/Lib/ProviderRegistry";
+import { validateDownloadUrl } from "@/Lib/Acquisition/UrlValidation";
+import { getDownloadProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { safeAwait, type Result } from "@/Lib/Result";
-import { ServiceUnavailableError } from "@/Lib/ApiError";
+import { ServiceUnavailableError } from "@/Lib/Errors/ApiError";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
-import { classifyError, shortErrorDetail } from "@/Lib/ErrorClassifier";
+import { classifyError, shortErrorDetail } from "@/Lib/Errors/ErrorClassifier";
 import { log } from "@/Lib/Logger";
 
 export interface DownloadAttempt {

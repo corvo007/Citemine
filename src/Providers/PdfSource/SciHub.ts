@@ -1,10 +1,10 @@
 import { http } from "@/Lib/HttpClient";
-import { querySelectorAttr } from "@/Lib/HtmlParser";
-import { BoundedMap } from "@/Lib/BoundedMap";
-import { raceFirstSuccess } from "@/Lib/RaceFirstSuccess";
+import { querySelectorAttr } from "@/Lib/Html/HtmlParser";
+import { BoundedMap } from "@/Lib/Concurrency/BoundedMap";
+import { raceFirstSuccess } from "@/Lib/Concurrency/RaceFirstSuccess";
 import type { PdfSourceAdapter } from "./Types";
 import { log } from "@/Lib/Logger";
-import { getSourceScore, recordSourceResult } from "@/Lib/SourceScoring";
+import { getSourceScore, recordSourceResult } from "@/Lib/ProviderRouting/SourceScoring";
 
 /** DOI pages and linked PDFs verified on 2026-10-18 with 10.1021/acs.molpharmaceut.0c00478.
  * Keep the direct site and relay-backed mirrors first; scores adapt within the session.

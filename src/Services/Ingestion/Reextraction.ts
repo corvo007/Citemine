@@ -16,12 +16,12 @@ import {
   type FetchCacheOptions,
 } from "@/Services/Ingestion/ReextractionCache";
 import { tryExtractFullText } from "@/Providers/FullText/FullTextExtractor";
-import { projectRegions } from "@/Lib/ObjectProjection";
-import { assessBodyPresence, isPaywallPreview } from "@/Lib/BodyPresence";
-import { diffExtraction, type ExtractedContent, type ExtractionDiff } from "@/Lib/ExtractionDiff";
-import type { BoundedQueue } from "@/Lib/BoundedQueue";
+import { projectRegions } from "@/Lib/FullText/ObjectProjection";
+import { assessBodyPresence, isPaywallPreview } from "@/Lib/FullText/BodyPresence";
+import { diffExtraction, type ExtractedContent, type ExtractionDiff } from "@/Lib/FullText/ExtractionDiff";
+import type { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
 import { getSettings } from "@/Services/Settings";
-import { InternalError, NotFoundError } from "@/Lib/ApiError";
+import { InternalError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import {
   contentRegionSchema,

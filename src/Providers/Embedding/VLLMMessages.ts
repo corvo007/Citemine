@@ -1,10 +1,16 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import pMap from "p-map";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { embeddingRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
-import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError, BadRequestError } from "@/Lib/ApiError";
+import {
+  AuthError,
+  RateLimitError,
+  ServiceUnavailableError,
+  ProviderError,
+  BadRequestError,
+} from "@/Lib/Errors/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider } from "./Types";
 import { log } from "@/Lib/Logger";

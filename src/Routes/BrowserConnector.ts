@@ -22,7 +22,7 @@ import {
   startBrowserImport,
 } from "@/Services/BrowserConnector/Imports";
 import { listLibraries } from "@/Services/Library";
-import { isAllowedOrigin } from "@/Lib/LocalServerSecurity";
+import { isAllowedOrigin } from "@/Lib/Server/LocalServerSecurity";
 
 export const browserConnectorRoute = new Hono();
 browserConnectorRoute.use("*", async (c, next) => {

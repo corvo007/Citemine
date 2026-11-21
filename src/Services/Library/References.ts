@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { openAlexApiKey } from "@/Services/Settings";
-import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { getS2Citations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
 import { getOpenAlexCitations } from "@/Providers/Search/OpenAlex";

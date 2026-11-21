@@ -1,5 +1,5 @@
-import { PAPER_TYPES } from "@/Lib/PaperTypeNormalize";
-import { recentSinceYear } from "@/Lib/OnlineRankScoring";
+import { PAPER_TYPES } from "@/Lib/Paper/PaperTypeNormalize";
+import { recentSinceYear } from "@/Lib/Query/OnlineRankScoring";
 import { MAX_CONCEPT_ALTERNATIVES } from "@/Types/Query";
 
 /**

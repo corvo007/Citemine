@@ -1,8 +1,8 @@
 import { findModelEntry, type LlmProvider, type RuntimeSettings } from "@/Types/Settings";
 import { roleModelId, type LlmRoleName } from "@/Types/ModelRoles";
 import { preflightRefusalDetailsSchema, type PreflightProblem } from "@/Types/Preflight";
-import { BadRequestError } from "@/Lib/ApiError";
-import { getHealthStatus } from "@/Lib/ServiceHealth";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
+import { getHealthStatus } from "@/Lib/Errors/ServiceHealth";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 
 type RunMode = "local" | "online" | "hybrid" | "deep_research";

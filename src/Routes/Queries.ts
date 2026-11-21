@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { getLibrary } from "@/Services/Library/Management";
 import { describeRoute } from "hono-openapi";
-import { zValidator } from "@/Lib/Validator";
+import { zValidator } from "@/Lib/Server/Validator";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { preflightRun } from "@/Services/Preflight";
 import { runNamed } from "@/Services/Query/QueryTitle";
@@ -14,7 +14,7 @@ import {
   resumeDeepResearch,
 } from "@/Services/Query/DeepResearch/Orchestrator";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
-import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, ConflictError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { discourseModel } from "@/Providers/Discourse/DiscourseModel";
 import { queryBodySchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
@@ -35,9 +35,9 @@ import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { capPerWork } from "@/Services/Query/CandidateFusion";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
-import { checkHealth } from "@/Lib/ServiceHealth";
+import { checkHealth } from "@/Lib/Errors/ServiceHealth";
 import { getSettings } from "@/Services/Settings";
-import { dedupeQueries } from "@/Lib/OnlineRankScoring";
+import { dedupeQueries } from "@/Lib/Query/OnlineRankScoring";
 import { buildQueryReplay } from "@/Services/Query/Replay";
 import { queryStreamParamsSchema } from "@/Types/QueryReplay";
 

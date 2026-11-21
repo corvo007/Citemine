@@ -5,8 +5,8 @@ import { getWorkEmbeddingStatus } from "@/Services/Ingestion/IngestionRepository
 import { updateAcquisitionMetadata } from "@/Services/Ingestion/IngestionRepository";
 import { discardStagedPdf } from "@/Services/Ingestion/ContentStore";
 import { getSettings } from "@/Services/Settings";
-import { Semaphore } from "@/Lib/Semaphore";
-import { BoundedQueue } from "@/Lib/BoundedQueue";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
+import { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
 import { ingestStep } from "@/Services/Ingestion/Steps/IngestStep";
 import { fullTextIngestStep } from "@/Services/Ingestion/Steps/FullTextIngestStep";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";

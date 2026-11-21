@@ -9,7 +9,7 @@ import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
 import { annotateWithMetadata } from "@/Providers/OCR/OcrMetadataAnnotator";
 import { isNonEvidenceLayoutLabel } from "./LayoutLabels";
 import { postProcessOnlineRegions } from "./PostProcessor";
-import { abortableSleep, withRetry } from "@/Lib/Retry";
+import { abortableSleep, withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { OcrAdapter } from "./Types";
 import { mkdirSync, existsSync } from "node:fs";

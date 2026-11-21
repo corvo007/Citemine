@@ -2,7 +2,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseHTML } from "linkedom";
-import { BadRequestError, ProviderError } from "@/Lib/ApiError";
+import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
 import { extractPdfLocally } from "@/Providers/OCR/LocalExtractorThread";
 import { databaseRecordSchema, type DatabaseSearch, type DatabasePage, type DatabaseRecord } from "@/Types/Database";
 import { databaseFetch, pageOffset, searchCursor } from "./DatabaseShared";

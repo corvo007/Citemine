@@ -1,9 +1,9 @@
 import { Hono } from "hono";
-import { splitContextPrefix } from "@/Lib/ContextPrefix";
-import { isLocalPdfLocation } from "@/Lib/StoredPdfUrl";
+import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
+import { isLocalPdfLocation } from "@/Lib/Acquisition/StoredPdfUrl";
 import { describeRoute } from "hono-openapi";
 import { z } from "zod";
-import { zValidator } from "@/Lib/Validator";
+import { zValidator } from "@/Lib/Server/Validator";
 import {
   listLibraryPapersPage,
   getPaperMetadata,
@@ -26,9 +26,9 @@ import { getLibrary } from "@/Services/Library/Management";
 import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { fromStoredLocation, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
-import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
-import { logOperation } from "@/Lib/RequestLogger";
-import { fileResponse } from "@/Lib/FileResponse";
+import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { logOperation } from "@/Lib/Server/RequestLogger";
+import { fileResponse } from "@/Lib/Server/FileResponse";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename, join, resolve, relative } from "node:path";
@@ -45,7 +45,7 @@ import {
 } from "@/Lib/Pipeline/TaskRegistry";
 import { getSettings } from "@/Services/Settings";
 import { getS2Recommendations, normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
-import { checkHealth } from "@/Lib/ServiceHealth";
+import { checkHealth } from "@/Lib/Errors/ServiceHealth";
 import type {
   PaperListResponse,
   PaperMetadata,

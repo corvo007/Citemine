@@ -1,18 +1,18 @@
 import { z } from "zod";
 import { parseEach } from "@/Lib/ParseEach";
-import { withRetry } from "@/Lib/Retry";
-import { ProviderError } from "@/Lib/ApiError";
+import { withRetry } from "@/Lib/Concurrency/Retry";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import { openAlexFetch } from "./OpenAlexClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { plainMetadataText } from "@/Lib/MetadataText";
+import { plainMetadataText } from "@/Lib/Paper/MetadataText";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
-import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
-import { normalizeLanguageCode } from "@/Lib/LanguageNormalize";
-import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
+import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
+import { normalizeLanguageCode } from "@/Lib/Paper/LanguageNormalize";
+import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
 import { MOST_CITED_PER_PHRASE, MOST_CITED_PHRASES, type SearchAdapter } from "./Types";
 import { apiKeyOf, doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { retractedByTitle } from "@/Lib/WorkIdentity";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
+import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
 
 const OpenAlexWorkSchema = z
   .object({

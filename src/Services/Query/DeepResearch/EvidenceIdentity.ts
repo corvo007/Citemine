@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { RetrieveResult } from "@/Types/Library";
 import type { DrClinicalTrialEvidence } from "@/Types/DeepResearch";
 import type { ClinicalTrialDetail, TrialLinkedPublication } from "@/Types/Domain";
-import { isMissingMetadataString } from "@/Lib/WorkIdentity";
+import { isMissingMetadataString } from "@/Lib/Paper/WorkIdentity";
 
 // A DR run re-resolves its registered evidence on every search_library / read_paper call, so the same
 // titles and DOIs are normalized again each time; the NFKC and regex passes were most of that cost. Each

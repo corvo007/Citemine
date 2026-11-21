@@ -1,8 +1,8 @@
 import pMap from "p-map";
 import { z } from "zod";
-import { ProviderError } from "@/Lib/ApiError";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { parseEach } from "@/Lib/ParseEach";
 import { batchLookupS2, normalizeS2Paper, type S2Paper } from "@/Providers/Search/SemanticScholar";
 import { mapInternalResultToS2Paper, s2InternalResultSchema } from "@/Providers/Search/SemanticScholarInternalShared";

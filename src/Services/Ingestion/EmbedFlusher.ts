@@ -1,8 +1,8 @@
-import type { BoundedQueue } from "@/Lib/BoundedQueue";
+import type { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
 import { log } from "@/Lib/Logger";
 import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { safeAwait, type Result } from "@/Lib/Result";
-import { Semaphore } from "@/Lib/Semaphore";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import { batchEmbedChunk } from "@/Services/Ingestion/EmbeddingWriter";
 import { getSettings } from "@/Services/Settings";
 import type { PendingEmbedding } from "@/Types/Retrieval";

@@ -3,7 +3,7 @@ import type { ChatMessage, ToolCall, TokenUsage, LlmAdapter } from "./Types";
 import { normalizeStopReason } from "./Types";
 import type { LlmProvider } from "@/Types/Settings";
 import { z } from "zod";
-import { isOpenAIEndpoint, openAIBaseUrl, usesOpenAIResponses } from "@/Lib/OpenAIEndpoint";
+import { isOpenAIEndpoint, openAIBaseUrl, usesOpenAIResponses } from "@/Lib/Models/OpenAIEndpoint";
 import { adapter as responses } from "./OpenAIResponses";
 
 /** Vendor extensions (DeepSeek/OpenRouter) carry reasoning text outside the OpenAI delta type. */

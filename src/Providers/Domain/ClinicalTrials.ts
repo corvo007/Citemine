@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
-import { BadRequestError, ProviderError, RateLimitError } from "@/Lib/ApiError";
+import { BadRequestError, ProviderError, RateLimitError } from "@/Lib/Errors/ApiError";
 import {
   clinicalTrialSummarySchema,
   clinicalTrialDetailSchema,

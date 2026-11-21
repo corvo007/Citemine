@@ -13,7 +13,7 @@ import { sqlite } from "@/DB/Client";
 import { nullReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { buildFdaSafetyQuerySpec } from "@/Providers/Domain/OpenFda";
 import { labelerMatchesApplicant, parseDailyMedSpl } from "@/Providers/Domain/DailyMed";
-import { ShortTagRegistry } from "@/Lib/ShortTags";
+import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
 import { getDrEvents, insertDrEvent } from "@/Services/Query/DeepResearch/DrEventRepository";
 import {

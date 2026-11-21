@@ -1,13 +1,13 @@
 import { XMLParser } from "fast-xml-parser";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain, parseYear } from "@/Providers/Search/DomainUtils";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
 import { cascadeSearch } from "@/Providers/Search/SearchHelpers";
 import type { SearchAdapter } from "./Types";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { retractedByTitle } from "@/Lib/WorkIdentity";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
+import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
 
 /** arXiv Atom entry (parsed from XML response) */
 export interface ArxivEntry {

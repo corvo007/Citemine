@@ -10,8 +10,13 @@ import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/Ev
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
 import { bestViewPerObject } from "@/Services/Query/CandidateFusion";
 import { rerank } from "@/Services/Query/Reranker";
-import { uniqueQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
-import { ftsConceptClause, localConceptGroups, relaxationLadder, type ConceptGroups } from "@/Lib/LexicalConcepts";
+import { uniqueQueryTexts, uniqueRouteCandidates } from "@/Lib/Query/QueryRoutes";
+import {
+  ftsConceptClause,
+  localConceptGroups,
+  relaxationLadder,
+  type ConceptGroups,
+} from "@/Lib/Query/LexicalConcepts";
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings } from "@/Services/Settings";
 import {
@@ -22,15 +27,15 @@ import {
   type EmbeddingReadSnapshot,
 } from "@/Services/Ingestion/EmbeddingProvenance";
 import { log } from "@/Lib/Logger";
-import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
+import { getReadTableName } from "@/Lib/Vector/EmbeddingTableRouter";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import type { RetrievalConfig } from "@/Types/Settings";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import type { LibraryScope } from "@/Types/Library";
-import { lanceInFilter } from "@/Lib/LanceFilter";
-import { journalQualityKey } from "@/Lib/MetadataText";
+import { lanceInFilter } from "@/Lib/Vector/LanceFilter";
+import { journalQualityKey } from "@/Lib/Paper/MetadataText";
 
 /** The works a scope reads, narrowed to paperIds; every library unnarrowed is never listed (annScopeFilter). */
 function scopedWorkIds(scope: LibraryScope, paperIds?: string[]): string[] {

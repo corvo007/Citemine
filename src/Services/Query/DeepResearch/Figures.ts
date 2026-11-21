@@ -1,7 +1,7 @@
-import { validateMermaidSyntax } from "@/Lib/Mermaid";
+import { validateMermaidSyntax } from "@/Lib/Report/Mermaid";
 import { FIGURE_PLAN_TYPES, MAX_FIGURES_PER_REPORT, type OutlineSection } from "@/Types/DeepResearch";
-import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
-import { stripSectionNumber } from "@/Lib/SectionTitle";
+import { extractMarkdownH2s } from "@/Lib/Report/MarkdownHeadings";
+import { stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
 
 export { MAX_FIGURES_PER_REPORT };
 

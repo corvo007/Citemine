@@ -1,6 +1,6 @@
 import type { CorpusMatch } from "@/Types/Api";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
+import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { batchGetPaperMetadata } from "./PaperRepository";
 

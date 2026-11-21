@@ -1,13 +1,13 @@
 import { z } from "zod";
 import pMap from "p-map";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { embeddingRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
-import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/ApiError";
+import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import type { EmbeddingProvider, EmbeddingUsage } from "./Types";
-import { embeddingRequestBatchLimit } from "@/Lib/EmbeddingIdentity";
-import { formatEmbeddingInput } from "@/Lib/EmbeddingInput";
+import { embeddingRequestBatchLimit } from "@/Lib/Models/EmbeddingIdentity";
+import { formatEmbeddingInput } from "@/Lib/Models/EmbeddingInput";
 
 const DEFAULT_BATCH_SIZE = 64;
 const DEFAULT_CONCURRENCY = 4;

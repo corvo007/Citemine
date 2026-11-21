@@ -26,7 +26,7 @@ import {
 } from "@/Providers/OCR/LocalExtractorProtocol";
 import { log } from "@/Lib/Logger";
 import { addStageSpans } from "@/Lib/Pipeline/StageTimings";
-import { disableOnnxRuntimeTelemetry } from "@/Lib/OnnxRuntime";
+import { disableOnnxRuntimeTelemetry } from "@/Lib/Native/OnnxRuntime";
 
 /** The SEA embeds the thread's bundle under this asset name (scripts/build-sea.mjs). */
 const SEA_WORKER_ASSET = "local-extractor-worker.cjs";

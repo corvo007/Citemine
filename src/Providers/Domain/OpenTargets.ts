@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BadRequestError, ProviderError, NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, ProviderError, NotFoundError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
 import { databaseJson, recordFromJson, pageOffset, searchCursor, searchToken } from "./DatabaseShared";
 const ENDPOINT = "https://api.platform.opentargets.org/api/v4/graphql";

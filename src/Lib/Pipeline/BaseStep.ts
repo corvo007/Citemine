@@ -1,4 +1,4 @@
-import type { Semaphore } from "@/Lib/Semaphore";
+import type { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 

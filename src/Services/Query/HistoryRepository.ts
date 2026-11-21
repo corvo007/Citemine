@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { queries, queryGroups, queryGroupMembers, followUps } from "@/DB/Schema";
-import { ConflictError, NotFoundError } from "@/Lib/ApiError";
+import { ConflictError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { isTaskRunning } from "@/Lib/Pipeline/TaskRegistry";
 import { queryGroupSchema, type QueryGroupAction } from "@/Types/QueryHistory";
 

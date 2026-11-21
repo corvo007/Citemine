@@ -13,7 +13,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { z } from "zod";
 import { DATA_DIR, sqlite } from "@/DB/Client";
-import { isSubstantiveTextBody } from "@/Lib/ChunkFilter";
+import { isSubstantiveTextBody } from "@/Lib/Evidence/ChunkFilter";
 
 const args = process.argv.slice(2);
 const argValue = (name: string): string | undefined => {

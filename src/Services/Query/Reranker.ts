@@ -1,6 +1,6 @@
 import { createRerankerProvider } from "@/Providers/Reranker/Factory";
 import { getSettings } from "@/Services/Settings";
-import { InternalError } from "@/Lib/ApiError";
+import { InternalError } from "@/Lib/Errors/ApiError";
 import type { CandidateEvidence } from "@/Types/Query";
 import { PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";

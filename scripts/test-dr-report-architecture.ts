@@ -3,13 +3,13 @@
  * Run: yarn -s tsx scripts/test-dr-report-architecture.ts
  */
 
-import { pairStraightQuotes } from "@/Lib/CjkTypography";
+import { pairStraightQuotes } from "@/Lib/Report/CjkTypography";
 import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
-import { formatEvidenceBlocks } from "@/Lib/LlmHelpers";
+import { formatEvidenceBlocks } from "@/Lib/Models/LlmHelpers";
 import {
   extractFigures,
   figureRuleIssue,
@@ -32,10 +32,10 @@ import {
   sectionsWithBoxIssues,
   plannedBoxNumber,
   renumberBoxTitles,
-} from "@/Lib/CalloutBoxes";
-import { collapseRepeatedPaste } from "@/Lib/InputNormalize";
+} from "@/Lib/Report/CalloutBoxes";
+import { collapseRepeatedPaste } from "@/Lib/Query/InputNormalize";
 import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
 import {
   batchExecuteParamsSchema,
   drCheckpointSchema,
@@ -77,9 +77,9 @@ import {
   validateRevisionProse,
   validateWriterSectionProse,
 } from "@/Services/Query/DeepResearch/Writer";
-import { ShortTagRegistry } from "@/Lib/ShortTags";
-import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
-import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/LlmHelpers";
+import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
+import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
+import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmHelpers";
 import { databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import { canonicalDatabaseId } from "@/Providers/Domain/DatabaseShared";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";

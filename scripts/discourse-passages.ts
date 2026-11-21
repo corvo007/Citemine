@@ -7,7 +7,7 @@ import { join } from "node:path";
 import Database from "better-sqlite3";
 import { z } from "zod";
 import { headingPathOf } from "@/Lib/Discourse/ModelInput";
-import { headingKind } from "@/Lib/SectionKind";
+import { headingKind } from "@/Lib/Evidence/SectionKind";
 import type { SectionKind } from "@/Types/Retrieval";
 
 export { headingPathOf };

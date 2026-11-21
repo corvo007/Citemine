@@ -1,4 +1,4 @@
-import { Semaphore } from "@/Lib/Semaphore";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { EmbeddingConfig } from "@/Types/Settings";
 
 /**

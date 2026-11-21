@@ -29,14 +29,14 @@ import { and, eq } from "drizzle-orm";
 import { DATA_DIR, db, getLanceDb } from "@/DB/Client";
 import { works, libraryWorks, retrievalViews } from "@/DB/Schema";
 import { initLogger } from "@/Lib/Logger";
-import { registerAllProviders } from "@/Lib/ProviderRegistry";
-import { BoundedQueue } from "@/Lib/BoundedQueue";
-import { getReadTableName } from "@/Lib/EmbeddingTableRouter";
+import { registerAllProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
+import { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
+import { getReadTableName } from "@/Lib/Vector/EmbeddingTableRouter";
 import { getSettings } from "@/Services/Settings";
 import { runEmbedFlusher } from "@/Services/Ingestion/EmbedFlusher";
 import { reextractWork, type ReextractResult } from "@/Services/Ingestion/Reextraction";
 import type { FetchCacheOptions } from "@/Services/Ingestion/ReextractionCache";
-import type { ExtractionDiff } from "@/Lib/ExtractionDiff";
+import type { ExtractionDiff } from "@/Lib/FullText/ExtractionDiff";
 import type { PendingEmbedding } from "@/Types/Retrieval";
 
 type Source = "pdf_ocr" | "html_api";

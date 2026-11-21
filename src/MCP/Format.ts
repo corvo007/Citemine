@@ -3,7 +3,7 @@
 import { fulltextSourceSchema, FULLTEXT_SOURCE_LABELS } from "@/Types/Library";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import type { PaperChunk } from "@/Types/Api";
-import { splitContextPrefix } from "@/Lib/ContextPrefix";
+import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
 import { TIER_LABELS } from "@/Services/Query/Evidence";
 
 /** A paper search_online, get_references or find_similar returned, under its candidateId. */

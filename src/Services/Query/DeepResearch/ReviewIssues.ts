@@ -7,8 +7,8 @@ import {
   type RevisionDisposition,
   type SectionEvidenceCoverage,
 } from "@/Types/DeepResearch";
-import { parseLlmArgs } from "@/Lib/LlmHelpers";
-import { normalizedSectionTitle } from "@/Lib/SectionTitle";
+import { parseLlmArgs } from "@/Lib/Models/LlmHelpers";
+import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
 import type { TodoItem } from "./TodoState";
 
 /** Fixed reviewer plan: one structured result per rubric dimension. */

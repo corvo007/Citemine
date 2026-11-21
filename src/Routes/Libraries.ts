@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import { zValidator } from "@/Lib/Validator";
+import { zValidator } from "@/Lib/Server/Validator";
 import type { LibraryListResponse } from "@/Types/Api";
 import { libraryActionSchema, type LibraryDeletionImpact } from "@/Types/Library";
 import {

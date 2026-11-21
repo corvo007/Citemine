@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
 import { databaseJson, recordFromJson, pageOffset, searchCursor } from "./DatabaseShared";
 const BASE = "https://reactome.org/ContentService/data/";

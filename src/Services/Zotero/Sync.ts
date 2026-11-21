@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { libraries, works } from "@/DB/Schema";
 import { log } from "@/Lib/Logger";
-import { extractJournal, mapZoteroCreators, mapZoteroTitle, mapZoteroYear } from "@/Lib/ZoteroItems";
+import { extractJournal, mapZoteroCreators, mapZoteroTitle, mapZoteroYear } from "@/Lib/Zotero/ZoteroItems";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getLibrary } from "@/Services/Library";
 import { getSettings } from "@/Services/Settings";

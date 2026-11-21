@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { parseEach } from "@/Lib/ParseEach";
 import { http } from "@/Lib/HttpClient";
-import { withRetry } from "@/Lib/Retry";
-import { ProviderError } from "@/Lib/ApiError";
+import { withRetry } from "@/Lib/Concurrency/Retry";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { getCrossRefWorksByDoi } from "@/Providers/Search/CrossRef";
 import type { NormalizedPaper } from "@/Types/Retrieval";

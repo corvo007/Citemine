@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { NotFoundError, ProviderError } from "@/Lib/ApiError";
+import { NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
 import { recordFromJson } from "./DatabaseShared";
 import { regulatoryData, regulatoryOffset, regulatoryCursor, matchesRegulatoryQuery } from "./RegulatoryData";

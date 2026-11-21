@@ -10,19 +10,19 @@
  */
 
 import { http } from "@/Lib/HttpClient";
-import { countArticleWords } from "@/Lib/BodyPresence";
-import { removeElements } from "@/Lib/HtmlParser";
+import { countArticleWords } from "@/Lib/FullText/BodyPresence";
+import { removeElements } from "@/Lib/Html/HtmlParser";
 import { log } from "@/Lib/Logger";
-import { prepareArticleHtml } from "@/Lib/ArticleHtmlCleaning";
+import { prepareArticleHtml } from "@/Lib/FullText/ArticleHtmlCleaning";
 import {
   inlineLinkedTables,
   inlinePlosTables,
   linkedTablePages,
   plosArticleXmlUrl,
   tableFromTablePage,
-} from "@/Lib/LinkedTables";
+} from "@/Lib/FullText/LinkedTables";
 import { jatsTablesByDoi } from "@/Providers/FullText/ApiExtractor";
-import { inlineEmbeddedTables } from "@/Lib/EmbeddedTables";
+import { inlineEmbeddedTables } from "@/Lib/FullText/EmbeddedTables";
 
 /**
  * Most linked tables read for one article page. The library's largest work has 132 table objects,

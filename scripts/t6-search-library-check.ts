@@ -3,7 +3,7 @@
  * no reranker, no LLM. For each: the fused page as before, the same page with at most two chunks per
  * paper (11-07 default policy), and the page when hand-written concept groups drive FTS (B5 check).
  */
-import { initFromDb } from "@/Lib/EmbeddingTableRouter";
+import { initFromDb } from "@/Lib/Vector/EmbeddingTableRouter";
 import { sqlite } from "@/DB/Client";
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { capPerWork } from "@/Services/Query/CandidateFusion";

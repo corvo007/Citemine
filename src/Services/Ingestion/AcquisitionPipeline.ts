@@ -17,13 +17,13 @@ import {
   STAGING_DIRS,
   discardStagedPdf,
 } from "@/Services/Ingestion/ContentStore";
-import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
+import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
-import { Semaphore } from "@/Lib/Semaphore";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { StepContext } from "@/Lib/Pipeline/BaseStep";
 import type { PipelineItem, AcquisitionTraceEntry } from "@/Services/Ingestion/IngestionPipeline";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { paperToIngestionMetadata } from "@/Lib/PaperMetadata";
+import { paperToIngestionMetadata } from "@/Lib/Paper/PaperMetadata";
 import type {
   FullTextGlobalConfig,
   FullTextProviderConfig,

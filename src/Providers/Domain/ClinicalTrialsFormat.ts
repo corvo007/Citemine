@@ -6,7 +6,7 @@ import type {
   GetTrialBody,
   TrialSearchPage,
 } from "@/Types/Domain";
-import { readEvidencePage } from "@/Lib/EvidenceRead";
+import { readEvidencePage } from "@/Lib/Evidence/EvidenceRead";
 import { localDate } from "@/Lib/LocalDate";
 
 /**

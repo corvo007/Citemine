@@ -34,7 +34,7 @@ mock.module("../src/Services/Ingestion/IngestionRepository.ts", {
 const doiResolver = mock.fn(
   async (_url: string, _signal?: AbortSignal): Promise<string | null> => "https://www.nature.com/articles/test",
 );
-mock.module("../src/Lib/DoiResolver.ts", { namedExports: { resolveDoiUrl: doiResolver } });
+mock.module("../src/Lib/Acquisition/DoiResolver.ts", { namedExports: { resolveDoiUrl: doiResolver } });
 // The registrars (Crossref / OpenAlex) are network calls; the import only merges what they return.
 const registrarRecord: IngestionMetadata = { title: "Registrar title", journal: "Registrar Journal", year: 2024 };
 const metadataResolver = mock.fn(
@@ -47,7 +47,7 @@ const bridge = await import("../src/Services/BrowserConnector/Bridge");
 /** The connector route behind the app-wide Host / Origin check, mounted where the daemon mounts it */
 async function connectorApp() {
   const { browserConnectorRoute } = await import("../src/Routes/BrowserConnector");
-  const { localServerSecurity } = await import("../src/Lib/LocalServerSecurity");
+  const { localServerSecurity } = await import("../src/Lib/Server/LocalServerSecurity");
   const app = new Hono().use("*", localServerSecurity).route("/api/browser-connector", browserConnectorRoute);
   return (path: string, init: RequestInit = {}) =>
     app.request("http://127.0.0.1:3000/api/browser-connector" + path, {
@@ -164,7 +164,7 @@ test("article matching rejects same-host different papers and recognizes institu
   assert.throws(() => core.validateRemoteUrl("file:///etc/passwd"));
 });
 test("extension and backend decode EZproxy hostnames identically", async () => {
-  const { unproxyHostname } = await import("../src/Lib/EzProxy");
+  const { unproxyHostname } = await import("../src/Lib/Acquisition/EzProxy");
   const sandbox: {
     CiteMineCore?: { unproxyHostname: (hostname: string, proxyHost?: string) => string };
     URL: typeof URL;

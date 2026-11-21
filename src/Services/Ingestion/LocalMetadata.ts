@@ -1,7 +1,7 @@
 import { getCrossRefWorksByDoi, searchCrossRef, normalizeCrossRefWork } from "@/Providers/Search/CrossRef";
 import { openAlexApiKey } from "@/Services/Settings";
 import { getOpenAlexWorkByDoi } from "@/Providers/Search/OpenAlex";
-import { paperToIngestionMetadata } from "@/Lib/PaperMetadata";
+import { paperToIngestionMetadata } from "@/Lib/Paper/PaperMetadata";
 import {
   extractHeadingFallback,
   extractLayoutTitle,
@@ -9,7 +9,7 @@ import {
   leadingPagesText,
   titleContains,
   titleSimilarity,
-} from "@/Lib/LocalPdfIdentity";
+} from "@/Lib/Paper/LocalPdfIdentity";
 import { readLeadingText } from "@/Providers/OCR/LocalExtractorThread";
 import { log } from "@/Lib/Logger";
 import type { ContentRegion, IngestionMetadata, NormalizedPaper } from "@/Types/Retrieval";

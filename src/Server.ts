@@ -15,15 +15,15 @@ import { initLogger, log, flushLogger } from "@/Lib/Logger";
 import { serve, type ServerType } from "@hono/node-server";
 import { initializeDatabase } from "@/DB/Seed";
 import { sqlite, DATA_DIR } from "@/DB/Client";
-import { registerAllProviders } from "@/Lib/ProviderRegistry";
+import { registerAllProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { llmProvidersBodySchema, embeddingBodySchema, rerankerBodySchema } from "@/Types/Settings";
 import { zoteroConfigSchema } from "@/Types/Zotero";
-import { refreshModelCapabilities, MODEL_CAPABILITIES_REFRESH_MS } from "@/Lib/ModelCapabilities";
+import { refreshModelCapabilities, MODEL_CAPABILITIES_REFRESH_MS } from "@/Lib/Models/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
 import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
-import { IdleClock } from "@/Lib/IdleClock";
-import { citemineBuildId } from "@/Lib/Version";
+import { IdleClock } from "@/Lib/Server/IdleClock";
+import { citemineBuildId } from "@/Lib/Server/Version";
 import {
   getSettings,
   saveLlmProviders,
@@ -38,7 +38,7 @@ import { setContactEmail } from "@/Lib/HttpClient";
 import { stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
 import { startDiscourseLabelling, stopDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 import app, { setShutdownCallback } from "@/App";
-import { StartupError } from "@/Lib/StartupError";
+import { StartupError } from "@/Lib/Errors/StartupError";
 
 // ─── Types ───
 

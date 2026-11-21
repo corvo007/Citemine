@@ -43,7 +43,7 @@ import {
   REVISION_SECTION_END,
   SECTION_PROSE_END,
   SECTION_PROSE_START,
-} from "@/Lib/WriterFences";
+} from "@/Lib/Report/WriterFences";
 import {
   buildRevisionPrompt,
   buildReviewerPrompt,
@@ -51,9 +51,9 @@ import {
   REVIEWER_SUMMARY_PROMPT,
 } from "./ReviewPrompts";
 import { chatComplete } from "@/Providers/LLM";
-import { pairStraightQuotes } from "@/Lib/CjkTypography";
+import { pairStraightQuotes } from "@/Lib/Report/CjkTypography";
 import { jsonrepair } from "jsonrepair";
-import { extractMarkdownH2s } from "@/Lib/MarkdownHeadings";
+import { extractMarkdownH2s } from "@/Lib/Report/MarkdownHeadings";
 import { TodoState } from "./TodoState";
 import { buildSectionPaperInventory } from "./SectionInventory";
 import {
@@ -85,7 +85,7 @@ import {
   plannedBoxNumber,
   renumberBoxTitles,
   sectionsWithBoxIssues,
-} from "@/Lib/CalloutBoxes";
+} from "@/Lib/Report/CalloutBoxes";
 import {
   collectReviewIssues,
   deferredIssues,
@@ -108,10 +108,10 @@ import {
   canonicalCitationRegex,
   extractCanonicalCitationIds,
   remapShortCitations,
-} from "@/Lib/CitationRepair";
-import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/SectionTitle";
-import { ShortTagRegistry } from "@/Lib/ShortTags";
-import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+} from "@/Lib/Report/CitationRepair";
+import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
+import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
+import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { log } from "@/Lib/Logger";
 import {
@@ -121,7 +121,7 @@ import {
   paperIdentityGroups,
   paperSourceUnit,
 } from "@/Services/Query/DeepResearch/EvidenceIdentity";
-import { detectRequestedDomainEvidence } from "@/Lib/RequestedDomainEvidence";
+import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import { domainSourcesInPlay, formatSourceActivity, type SourceActivityEntry } from "./SourceActivity";
 
 export interface WriterResult {

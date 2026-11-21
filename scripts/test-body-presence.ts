@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assessBodyPresence } from "../src/Lib/BodyPresence";
+import { assessBodyPresence } from "../src/Lib/FullText/BodyPresence";
 import { ZERO_BBOX, type ContentRegion } from "../src/Types/Retrieval";
 
 const MIN_ARTICLE_WORDS = 1000;

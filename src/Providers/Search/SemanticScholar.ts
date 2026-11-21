@@ -1,18 +1,18 @@
 import { z } from "zod";
 import { parseEach } from "@/Lib/ParseEach";
-import { withRetry } from "@/Lib/Retry";
-import { ProviderError, RateLimitError } from "@/Lib/ApiError";
+import { withRetry } from "@/Lib/Concurrency/Retry";
+import { ProviderError, RateLimitError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { http } from "@/Lib/HttpClient";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
-import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
+import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { plainMetadataText } from "@/Lib/MetadataText";
-import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
+import { plainMetadataText } from "@/Lib/Paper/MetadataText";
+import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
 import type { SearchAdapter } from "./Types";
 import { apiKeyOf, doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { retractedByTitle } from "@/Lib/WorkIdentity";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
+import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
 
 export const s2PaperSchema = z
   .object({

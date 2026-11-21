@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DrTimelineEvent } from "@/Stores/DrStore";
-import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
+import { normalizedSectionTitle } from "../../../../src/Lib/Evidence/SectionTitle";
 import { buildSectionNotes } from "./SectionNotesModel";
 
 function events(rows: Array<[string, Record<string, unknown>]>): DrTimelineEvent[] {

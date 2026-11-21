@@ -1,5 +1,5 @@
 import type { NativeDetection } from "@citemine/docext";
-import type { DocextModule } from "@/Lib/Docext";
+import type { DocextModule } from "@/Lib/Native/Docext";
 
 type EmbeddedImage = ReturnType<DocextModule["extractImages"]>[number];
 type Box = NativeDetection["box"];

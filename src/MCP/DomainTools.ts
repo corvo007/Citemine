@@ -5,7 +5,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch } from "@/Lib/DaemonClient";
+import { ensureDaemon, daemonFetch } from "@/Lib/Server/DaemonClient";
 import { formatTrialList, formatTrialDetail } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup, formatDrugSafety } from "@/Providers/Domain/OpenFdaFormat";
 import { databaseSourceSchema, databaseSearchSchema, databaseReadSchema, databaseRecordSchema } from "@/Types/Database";

@@ -1,6 +1,6 @@
 import { parseHTML } from "linkedom";
-import { normalizeDoiIdentity } from "@/Lib/DoiIdentity";
-import { unproxyUrl } from "@/Lib/EzProxy";
+import { normalizeDoiIdentity } from "@/Lib/Paper/DoiIdentity";
+import { unproxyUrl } from "@/Lib/Acquisition/EzProxy";
 import { extractHtmlContent } from "@/Providers/FullText/HtmlContentExtractor";
 import { isValidContent } from "@/Providers/FullText/FullTextExtractor";
 import { getStrategiesForUrl } from "@/Providers/FullText/PublisherStrategies";

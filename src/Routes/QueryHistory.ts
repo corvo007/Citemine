@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import { zValidator } from "@/Lib/Validator";
+import { zValidator } from "@/Lib/Server/Validator";
 import { isTaskRunning } from "@/Lib/Pipeline/TaskRegistry";
 import { listQueries } from "@/Services/Query/QueryRepository";
 import {

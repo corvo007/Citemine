@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
 import { databaseFetch, databaseJson, recordFromJson, pageOffset, searchCursor } from "./DatabaseShared";
 const BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";

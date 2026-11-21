@@ -3,21 +3,21 @@ import { getLanceDb } from "@/DB/Client";
 import { works } from "@/DB/Schema";
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
-import { withRetry } from "@/Lib/Retry";
-import { InternalError } from "@/Lib/ApiError";
+import { withRetry } from "@/Lib/Concurrency/Retry";
+import { InternalError } from "@/Lib/Errors/ApiError";
 import type { EmbeddingRecord, PendingEmbedding } from "@/Types/Retrieval";
 import { inArray } from "drizzle-orm";
-import { Semaphore } from "@/Lib/Semaphore";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import { log } from "@/Lib/Logger";
 import { ok, fail, type Result } from "@/Lib/Result";
-import { lanceInFilter } from "@/Lib/LanceFilter";
+import { lanceInFilter } from "@/Lib/Vector/LanceFilter";
 import { z } from "zod";
 
 const visualMetaSchema = z.object({ imagePath: z.string().optional() }).passthrough();
-import { getWriteTableName, getReadTableName } from "@/Lib/EmbeddingTableRouter";
+import { getWriteTableName, getReadTableName } from "@/Lib/Vector/EmbeddingTableRouter";
 import { PID, TID_BACKGROUND, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { Index } from "@lancedb/lancedb";
-import { createEmbeddingIdentity } from "@/Lib/EmbeddingIdentity";
+import { createEmbeddingIdentity } from "@/Lib/Models/EmbeddingIdentity";
 import type { EmbeddingConfig } from "@/Types/Settings";
 import {
   assertEmbeddingWriteCompatible,

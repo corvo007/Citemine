@@ -42,7 +42,7 @@ import { readWritingFacts } from "./Shared";
 import { ReferenceInspector, referenceDrawerTitle, useCitedDrawer } from "@/Components/ReferenceInspector";
 import { NoteSourcePanel } from "./NoteSourcePanel";
 import { noteChips, readNoteSources } from "./NoteSources";
-import { normalizedSectionTitle } from "../../../../src/Lib/SectionTitle";
+import { normalizedSectionTitle } from "../../../../src/Lib/Evidence/SectionTitle";
 import { buildSectionNotes, type SectionNotes } from "./SectionNotesModel";
 import { SectionNotesButton, SectionNotesView } from "./SectionNotes";
 import {

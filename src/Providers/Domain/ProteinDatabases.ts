@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BadRequestError, ProviderError } from "@/Lib/ApiError";
+import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
 import { databaseFetch, databaseJson, recordFromJson, searchCursor, searchToken, pageOffset } from "./DatabaseShared";
 

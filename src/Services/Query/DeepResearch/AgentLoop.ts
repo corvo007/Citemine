@@ -9,7 +9,7 @@ import {
 } from "@/Providers/LLM";
 import { z } from "zod";
 import type { LlmProvider } from "@/Types/Settings";
-import { getContextWindow, getModelCapabilities } from "@/Lib/ModelCapabilities";
+import { getContextWindow, getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { compactMessages } from "@/Services/Query/DeepResearch/ContextCompression";
@@ -20,20 +20,20 @@ import type { DrEventEmitter } from "./DrEventRepository";
 import type { QueryFilters } from "@/Types/Query";
 import type { RetrieveResult, LibraryScope } from "@/Types/Library";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
-import type { ShortTagRegistry } from "@/Lib/ShortTags";
+import type { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import type { DomainEvidenceStore } from "./DomainEvidenceStore";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
-import { ServiceDownError } from "@/Lib/ServiceHealth";
-import { isRetryable } from "@/Lib/ApiError";
+import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
+import { isRetryable } from "@/Lib/Errors/ApiError";
 import {
   DEFAULT_SUMMARY_PROMPT,
   STEP_BUDGET_USED_NOTE,
   TOOL_CALL_AS_TEXT_PROMPT,
   TOOL_CALL_NOT_RUN_PROMPT,
 } from "./Prompts";
-import { splitToolCallMarkup } from "@/Lib/ToolCallMarkup";
+import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import { runToolCallGroup, scheduleToolCalls } from "./ToolCallSchedule";
 
 export interface ToolContext {

@@ -1,10 +1,10 @@
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
 import { writeFile } from "node:fs/promises";
-import { validateDownloadUrl } from "@/Lib/UrlValidation";
-import { sniffContent } from "@/Lib/ContentSniff";
-import { classifyHtmlBytes } from "@/Lib/HtmlChallengeDetector";
-import { isFastFailHost } from "@/Lib/PaywallHosts";
+import { validateDownloadUrl } from "@/Lib/Acquisition/UrlValidation";
+import { sniffContent } from "@/Lib/Acquisition/ContentSniff";
+import { classifyHtmlBytes } from "@/Lib/Acquisition/HtmlChallengeDetector";
+import { isFastFailHost } from "@/Lib/Acquisition/PaywallHosts";
 import { log } from "@/Lib/Logger";
 import type { DownloadAdapter, DownloadMeta } from "./Types";
 

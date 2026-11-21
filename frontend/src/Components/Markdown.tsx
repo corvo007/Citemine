@@ -13,7 +13,7 @@ import { isCitedRecord, type CitedEvidence } from "@/Lib/References";
 import { headingSlug } from "@/Lib/Outline";
 import { asRecord } from "@/Lib/Records";
 import { remarkTextHighlights, type TextHighlight } from "@/Lib/MarkdownHighlights";
-import { CANONICAL_CITATION_ID_SOURCE } from "../../../src/Lib/CitationRepair";
+import { CANONICAL_CITATION_ID_SOURCE } from "../../../src/Lib/Report/CitationRepair";
 import { cn } from "./Ui";
 import { MermaidFigure } from "./MermaidFigure";
 import { ImagePreview } from "./ImagePreview";

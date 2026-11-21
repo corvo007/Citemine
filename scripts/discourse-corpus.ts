@@ -19,7 +19,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { resolveDataDir } from "@/Lib/Paths";
-import { projectRegions } from "@/Lib/ObjectProjection";
+import { projectRegions } from "@/Lib/FullText/ObjectProjection";
 import { parsePmcXml } from "@/Providers/FullText/ApiExtractor";
 import { convertToContentRegions } from "@/Providers/FullText/Types";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";

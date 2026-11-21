@@ -1,4 +1,4 @@
-import { docext } from "@/Lib/Docext";
+import { docext } from "@/Lib/Native/Docext";
 import { warmUpLocalExtraction } from "@/Providers/OCR/LocalExtractor";
 import { resolve } from "node:path";
 

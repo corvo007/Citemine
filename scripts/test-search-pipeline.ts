@@ -28,7 +28,7 @@ import {
   dedup,
 } from "@/Services/Online/SearchDispatch";
 import { getSettings } from "@/Services/Settings";
-import { registerAllProviders } from "@/Lib/ProviderRegistry";
+import { registerAllProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
 import type { QueryPlan } from "@/Types/Query";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 

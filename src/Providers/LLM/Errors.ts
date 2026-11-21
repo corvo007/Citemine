@@ -5,8 +5,8 @@ import {
   ServiceUnavailableError,
   TimeoutError,
   isApiError,
-} from "@/Lib/ApiError";
-import { withErrorContext } from "@/Lib/ErrorContext";
+} from "@/Lib/Errors/ApiError";
+import { withErrorContext } from "@/Lib/Errors/ErrorContext";
 import type { LlmProvider } from "@/Types/Settings";
 
 /**

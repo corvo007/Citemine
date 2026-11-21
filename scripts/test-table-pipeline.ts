@@ -6,7 +6,7 @@
 import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
 import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
 import { markdownToRegions } from "@/Providers/OCR/MarkdownToRegions";
-import { projectRegions } from "@/Lib/ObjectProjection";
+import { projectRegions } from "@/Lib/FullText/ObjectProjection";
 
 // ── Test papers ──
 

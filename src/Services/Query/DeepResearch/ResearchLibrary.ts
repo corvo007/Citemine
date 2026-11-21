@@ -1,7 +1,7 @@
 import { createLibrary, findLibrary, getLibrary, renameLibrary } from "@/Services/Library/Management";
 import { attachQueryLibrary } from "@/Services/Query/QueryRepository";
 import { researchLibraryEventSchema } from "@/Types/Library";
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { getLastDrEvent } from "./DrEventRepository";
 

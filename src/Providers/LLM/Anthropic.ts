@@ -1,10 +1,10 @@
 import AnthropicSDK from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { ProviderError } from "@/Lib/ApiError";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import type { ChatMessage, ToolCall, LlmAdapter, OnUsage } from "./Types";
 import { parseToolArgs, normalizeStopReason } from "./Types";
 import type { LlmProvider } from "@/Types/Settings";
-import { getModelCapabilities } from "@/Lib/ModelCapabilities";
+import { getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
 
 /** Messages requires max_tokens. Unset uses the local catalog; generation never queries model metadata. */
 async function maxTokens(config: LlmProvider): Promise<number> {

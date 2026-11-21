@@ -2,8 +2,8 @@ import { db } from "@/DB/Client";
 import { works, evidenceObjects, retrievalViews, libraryWorks, journalQualityCache } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { generateId } from "@/Lib/IdGenerator";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { plainMetadataText, journalQualityKey } from "@/Lib/MetadataText";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
+import { plainMetadataText, journalQualityKey } from "@/Lib/Paper/MetadataText";
 import { toStoredLocation } from "@/Services/Ingestion/ContentStore";
 import type { PendingEmbedding, ProjectedObject } from "@/Types/Retrieval";
 

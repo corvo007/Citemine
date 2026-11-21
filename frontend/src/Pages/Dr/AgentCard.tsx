@@ -16,7 +16,7 @@ import { asRecord } from "@/Lib/Records";
 import type { DrAgentNote } from "@/Stores/DrStore";
 import { agentRole, parseToolArgs, summarizeToolCall, type AgentRun, type AgentStep } from "./TimelineModel";
 import { formatCost, formatMs } from "./Shared";
-import { withoutWriterFences } from "../../../../src/Lib/WriterFences";
+import { withoutWriterFences } from "../../../../src/Lib/Report/WriterFences";
 
 const ROLE_KEYS = {
   coordinator: "drTimeline.roleCoordinator",

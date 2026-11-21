@@ -1,7 +1,7 @@
 import { zoteroConfigSchema } from "@/Types/Zotero";
 export type { ZoteroConfig } from "@/Types/Zotero";
 import { z } from "zod";
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { deepResearchConfigSchema } from "@/Types/DeepResearch";
 import { presetNameSchema } from "@/Types/Preset";
 

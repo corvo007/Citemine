@@ -41,8 +41,8 @@ import type {
   DrFdaSafetyEvidence,
   WriterHandoff,
 } from "@/Types/DeepResearch";
-import type { ShortTagRegistry } from "@/Lib/ShortTags";
-import { BadRequestError, NotFoundError } from "@/Lib/ApiError";
+import type { ShortTagRegistry } from "@/Lib/Report/ShortTags";
+import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { DatabaseEvidenceStore } from "./DatabaseEvidenceStore";
 import { SourceActivityLog } from "./SourceActivity";
 import { domainRequests, type DomainEvidenceStoreOptions, type DomainRequests } from "./DomainRequests";

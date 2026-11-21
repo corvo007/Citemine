@@ -1,4 +1,4 @@
-import { ApiError, NotFoundError, ServiceUnavailableError } from "@/Lib/ApiError";
+import { ApiError, NotFoundError, ServiceUnavailableError } from "@/Lib/Errors/ApiError";
 import { createZoteroClient, type ZoteroClient } from "@/Providers/Zotero/Client";
 import { getSettings } from "@/Services/Settings";
 import type { ZoteroConfig } from "@/Types/Settings";

@@ -6,13 +6,13 @@ import type {
   QueryIntent,
   QueryPlan,
 } from "@/Types/Query";
-import { recentSinceYear } from "@/Lib/OnlineRankScoring";
+import { recentSinceYear } from "@/Lib/Query/OnlineRankScoring";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import type { ExtractionIssue } from "@/Types/Retrieval";
 import { ctxId, metaId, TIER_LABELS } from "@/Services/Query/Evidence";
-import { formatAbstractEvidence } from "@/Lib/AbstractEvidence";
-import { isAbstractSection } from "@/Lib/ChunkFilter";
-import { formatCitedPapers } from "@/Lib/PaperMentions";
+import { formatAbstractEvidence } from "@/Lib/Evidence/AbstractEvidence";
+import { isAbstractSection } from "@/Lib/Evidence/ChunkFilter";
+import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
 import type { CitedPaper } from "@/Types/Library";
 
 /** Search context passed to prompt builder for empty-result guidance */

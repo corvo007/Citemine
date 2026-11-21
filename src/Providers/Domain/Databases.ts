@@ -1,4 +1,4 @@
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
 import {
   databaseSearchSchema,
   databaseReadSchema,
@@ -8,7 +8,7 @@ import {
   type DatabasePage,
   type DatabaseRecord,
 } from "@/Types/Database";
-import { getDatabaseProvider } from "@/Lib/ProviderRegistry";
+import { getDatabaseProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 
 /** Selection and synthesis principles; agents that keep them in context read per-source details on demand. */
 export const DATABASE_PRINCIPLES = [

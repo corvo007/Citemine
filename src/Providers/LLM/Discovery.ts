@@ -1,8 +1,8 @@
 import OpenAI from "openai";
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
-import { ProviderError } from "@/Lib/ApiError";
-import { openAIBaseUrl } from "@/Lib/OpenAIEndpoint";
+import { ProviderError } from "@/Lib/Errors/ApiError";
+import { openAIBaseUrl } from "@/Lib/Models/OpenAIEndpoint";
 import type { LlmConnection } from "@/Types/Settings";
 import { modelListEntrySchema, modelListPageSchema, type DiscoveredModel } from "@/Types/LlmDiagnostics";
 import { wrapLlmError } from "./Errors";

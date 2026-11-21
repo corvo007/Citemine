@@ -1,4 +1,4 @@
-import { getReferenceProvider } from "@/Lib/ProviderRegistry";
+import { getReferenceProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { getSettings } from "@/Services/Settings";
 import type { ReferenceAdapter, ReferenceSourceConfig } from "@/Providers/References/Types";
 import type { ReferenceProviderConfig } from "@/Types/Settings";

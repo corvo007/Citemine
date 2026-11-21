@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseHTML } from "linkedom";
-import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/ApiError";
+import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
 import { databaseFetch, recordFromJson, searchToken, searchCursor } from "./DatabaseShared";
 

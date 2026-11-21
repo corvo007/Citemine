@@ -12,7 +12,7 @@ import {
   rollback,
   dropShadowTable,
   getReadTableName,
-} from "@/Lib/EmbeddingTableRouter";
+} from "@/Lib/Vector/EmbeddingTableRouter";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -20,7 +20,7 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PendingEmbedding } from "@/Types/Retrieval";
 import * as arrow from "apache-arrow";
 import { z } from "zod";
-import { createEmbeddingIdentity, embeddingIdentitySchema, sameVectorSpace } from "@/Lib/EmbeddingIdentity";
+import { createEmbeddingIdentity, embeddingIdentitySchema, sameVectorSpace } from "@/Lib/Models/EmbeddingIdentity";
 import {
   recordCompletedEmbeddingIdentity,
   forgetEmbeddingIdentity,

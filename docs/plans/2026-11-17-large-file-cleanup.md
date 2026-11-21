@@ -41,7 +41,7 @@ CLAUDE.md 有两条相关规则：单文件不超过 600 行、单一职责；�
 - 引用处理：`remapShortCitationsStrict`、`formatEvidenceUnitMap`、`findBracketedSectionCrossReferences`、`stripKnownRevisionTransportResidue`。
 - 报告组装：`assembleReport`、`AssemblyResult`、`countWords`。
 
-另外一个观察：`src/Lib/` 顶层平铺 103 个文件，没有子目录。这是否要分目录，**本文不做判断**，只记下来；CodeWiki 因此只能靠 LLM 按内容聚类 `shared_lib`。
+`src/Lib/` 原先顶层平铺 103 个文件；11-21 已按领域分成子目录（只搬位置、不改文件名），拆大文件时搬出的纯函数放进对应子目录。
 
 ## 3. 还没验证的
 
@@ -59,4 +59,4 @@ CLAUDE.md 有两条相关规则：单文件不超过 600 行、单一职责；�
 ## 5. 下一步
 
 - 等用户排期。排期后第一步是读 `Writer.ts` 全文，确认 §3 第一条。
-- 不属于这个待办：`Lib/` 是否分子目录（单独决定）。
+- 11-21 定的顺序：Lib 分子目录（已完成）→ 含糊 / 误导的文件名与放错层的文件（`Services/Library/Operations.ts`、`Lib/Query/QueryRoutes.ts`、`Providers/Search/DomainUtils.ts`、`Lib/Models/LlmHelpers.ts` 等）→ 本文的大文件拆分。

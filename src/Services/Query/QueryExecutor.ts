@@ -1,6 +1,6 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
-import { BadRequestError, ConflictError, ProviderError } from "@/Lib/ApiError";
-import { withErrorContext } from "@/Lib/ErrorContext";
+import { BadRequestError, ConflictError, ProviderError } from "@/Lib/Errors/ApiError";
+import { withErrorContext } from "@/Lib/Errors/ErrorContext";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
   updateQueryStatus,
@@ -24,14 +24,14 @@ import {
 } from "@/Services/Query/LocalRetrieval";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
-import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/QueryRoutes";
-import { localConceptGroups } from "@/Lib/LexicalConcepts";
+import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/Query/QueryRoutes";
+import { localConceptGroups } from "@/Lib/Query/LexicalConcepts";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates, bestViewPerObject, keepCitedPapers } from "@/Services/Query/CandidateFusion";
 import { ctxId, metaId } from "@/Services/Query/Evidence";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
-import { questionNamingCitedPapers, questionWithoutCitations } from "@/Lib/PaperMentions";
+import { questionNamingCitedPapers, questionWithoutCitations } from "@/Lib/Query/PaperMentions";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";
 import {
   loadDocMetadata,
@@ -47,7 +47,7 @@ import {
   dropUnmappedCitations,
   normalizeCitationBrackets,
   remapShortCitations,
-} from "@/Lib/CitationRepair";
+} from "@/Lib/Report/CitationRepair";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { holdDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 import { preflightCheck } from "@/Services/Preflight";

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { BadRequestError } from "@/Lib/ApiError";
+import { BadRequestError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch } from "@/Types/Database";
 import { databaseFetch, searchToken, searchCursor } from "./DatabaseShared";
 

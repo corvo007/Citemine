@@ -1,11 +1,11 @@
-import { ShortTagRegistry } from "@/Lib/ShortTags";
+import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import {
   bracketBareShortTags,
   canonicalCitationRegex,
   dropUnmappedCitations,
   normalizeCitationBrackets,
   remapShortCitations,
-} from "@/Lib/CitationRepair";
+} from "@/Lib/Report/CitationRepair";
 
 /**
  * A follow-up thread's numbering: one number per source on the reader's page. Quick-search evidence

@@ -2,8 +2,8 @@ import { z } from "zod";
 import { dailymedLabelUrl, getDailyMedLabel } from "./DailyMed";
 import { withApplicant, withApplicantLabels } from "./LabelApplicants";
 import { http } from "@/Lib/HttpClient";
-import { BadRequestError, NotFoundError, ProviderError, RateLimitError } from "@/Lib/ApiError";
-import { withRetry } from "@/Lib/Retry";
+import { BadRequestError, NotFoundError, ProviderError, RateLimitError } from "@/Lib/Errors/ApiError";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { resolveDrugIdentity } from "@/Providers/Domain/RxNorm";
 import {
   FDA_FAERS_REACTION_COUNT_FIELD,

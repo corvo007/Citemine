@@ -11,7 +11,7 @@ import {
 import { searchDatabase, readDatabase } from "@/Providers/Domain/Databases";
 import { canonicalDatabaseId, formatDatabaseRecord } from "@/Providers/Domain/DatabaseShared";
 import { localDate } from "@/Lib/LocalDate";
-import type { ShortTagRegistry } from "@/Lib/ShortTags";
+import type { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { SourceActivityLog } from "./SourceActivity";
 
 /** Run-local cache. A completed report restores full records without contacting mutable upstream APIs. */

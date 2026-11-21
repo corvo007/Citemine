@@ -1,19 +1,19 @@
 import { z } from "zod";
-import { plainMetadataText } from "@/Lib/MetadataText";
+import { plainMetadataText } from "@/Lib/Paper/MetadataText";
 import pMap from "p-map";
-import { withRetry } from "@/Lib/Retry";
-import { ProviderError } from "@/Lib/ApiError";
+import { withRetry } from "@/Lib/Concurrency/Retry";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { extractDomain } from "@/Providers/Search/DomainUtils";
-import { getPreprintPdfUrl } from "@/Lib/PreprintUrls";
-import { normalizePaperType } from "@/Lib/PaperTypeNormalize";
+import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
+import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
 import { parseEach } from "@/Lib/ParseEach";
 import type { SearchAdapter } from "./Types";
 import { doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
-import { cleanAbstractText } from "@/Lib/TextCleaning";
-import { retractedByTitle } from "@/Lib/WorkIdentity";
+import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
+import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
 
 const CrossRefWorkSchema = z
   .object({

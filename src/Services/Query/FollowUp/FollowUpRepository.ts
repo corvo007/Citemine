@@ -2,7 +2,7 @@ import { z } from "zod";
 import { and, asc, eq, gt, max } from "drizzle-orm";
 import { db } from "@/DB/Client";
 import { followUps } from "@/DB/Schema";
-import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { sseEvidenceEventSchema } from "@/Types/Query";
 import { paperMentionsSchema, type PaperMention } from "@/Types/Library";

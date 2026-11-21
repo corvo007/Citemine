@@ -1,6 +1,6 @@
 import OpenAISDK from "openai";
-import { ProviderError } from "@/Lib/ApiError";
-import { openAIBaseUrl } from "@/Lib/OpenAIEndpoint";
+import { ProviderError } from "@/Lib/Errors/ApiError";
+import { openAIBaseUrl } from "@/Lib/Models/OpenAIEndpoint";
 import type { LlmProvider } from "@/Types/Settings";
 import { openAIReasoningItemSchema, normalizeStopReason } from "./Types";
 import type { ChatMessage, LlmAdapter, LlmToolResponse, OnReasoningChunk, ToolSpec } from "./Types";

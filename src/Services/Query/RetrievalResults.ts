@@ -1,5 +1,5 @@
 import { FILTERABLE_DISCOURSE_FUNCTIONS, discourseBit } from "@/Types/Discourse";
-import { ConflictError } from "@/Lib/ApiError";
+import { ConflictError } from "@/Lib/Errors/ApiError";
 import { batchGetPaperSummaries, batchGetReadingLocations } from "@/Services/Library/PaperRepository";
 import type { CandidateEvidence } from "@/Types/Query";
 import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";

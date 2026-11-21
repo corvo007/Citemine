@@ -8,7 +8,7 @@
  */
 
 import "dotenv/config";
-import { NotFoundError } from "@/Lib/ApiError";
+import { NotFoundError } from "@/Lib/Errors/ApiError";
 import {
   buildFdaSafetyQuerySpec,
   getDrugLabelBySetId,

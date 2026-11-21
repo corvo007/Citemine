@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { DaemonError } from "@/Lib/DaemonClient";
-import { StartupError } from "@/Lib/StartupError";
+import { DaemonError } from "@/Lib/Server/DaemonClient";
+import { StartupError } from "@/Lib/Errors/StartupError";
 
 /** What every MCP tool returns: one text block, flagged when the call failed. */
 export type McpResult = { content: [{ type: "text"; text: string }]; isError?: boolean };

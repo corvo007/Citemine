@@ -139,15 +139,15 @@
 @citemine/docext (npm) ← Lib/ ← Providers/ ← Services/ ← Routes/
 ```
 
-- 严禁反向；native addon 只经 `Lib/Docext.ts` 加载、只在 `Providers/OCR/` 内使用
-- provider 一律经 `Lib/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）
+- 严禁反向；native addon 只经 `Lib/Native/Docext.ts` 加载、只在 `Providers/OCR/` 内使用
+- provider 一律经 `Lib/ProviderRouting/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）
 - 动态 import 只用于启动入口分流、SEA 下加载 ESM 原生包和不在核心路径上的懒加载（清单见 `docs/architecture.md`）
 
 ### 改什么去哪找
 
 目录结构自己看；下面只列不好猜的入口。
 
-- 文献搜索源 / 领域数据库：`Providers/Search/`、`Providers/Domain/`，注册在 `Lib/ProviderRegistry.ts`；出版商正文抽取：`Providers/FullText/`
+- 文献搜索源 / 领域数据库：`Providers/Search/`、`Providers/Domain/`，注册在 `Lib/ProviderRouting/ProviderRegistry.ts`；出版商正文抽取：`Providers/FullText/`
 - 快搜 / 追问 / DR 的 prompt：`Services/Query/`（`PlannerPrompt.ts`、`AnswerPrompt.ts`、`FollowUp/`、`DeepResearch/`）
 - 加设置项：`Types/Settings.ts` → `Lib/DefaultSettings.ts` → `Routes/Settings.ts` → `frontend/src/Pages/Settings/`
 - 加 HTTP 端点：`Routes/`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md`
@@ -207,7 +207,7 @@
 
 - 单文件不超过 600 行，单一职责
 - 无状态逻辑用纯函数；只有管理状态 / 生命周期才用 class
-- 纯函数（无 I/O、无状态）属于 `Lib/`，不住在编排层 Service 文件中
+- 纯函数（无 I/O、无状态）属于 `Lib/`，不住在编排层 Service 文件中；`Lib/` 按领域分子目录（11-21：`Evidence/`、`Paper/`、`Acquisition/`、`Report/` 等），顶层只留各层都用的基础件（Logger、Paths、Result、HttpClient 等），新文件放进对应子目录
 - 用 path alias（`@/`），禁止跨目录 `../../`
 - 文件与目录名一律 PascalCase（10-31 用户决定，`src/` 与 `frontend/src/`）：组件、模块、目录都是每个词首字母大写（`Pages/Search/EvidencePanel.tsx`、`Lib/Api/Types.ts`）。按惯例保留：`index.*`、`main.*`、`use` 开头的 hook、`*.d.ts`；`scripts/`、`desktop/` 保持现名。前端自己的类型在 `Lib/Api/Types.ts`，`@/Types` 留给后端 `src/Types`。macOS 大小写不敏感：只改大小写的重命名用两步 `git mv`（先改成临时名）
 

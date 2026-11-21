@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { ToolSpec, ToolCall } from "@/Providers/LLM";
 import type { SearchLibraryPolicy, ToolContext } from "./AgentLoop";
-import { InternalError, BadRequestError, NotFoundError } from "@/Lib/ApiError";
-import { checkHealth, getHealthStatus, ServiceDownError } from "@/Lib/ServiceHealth";
+import { InternalError, BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { checkHealth, getHealthStatus, ServiceDownError } from "@/Lib/Errors/ServiceHealth";
 import {
   searchOnlineParamsSchema,
   ingestPapersParamsSchema,
@@ -42,11 +42,11 @@ import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy
 import { getSettings } from "@/Services/Settings";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
-import { sanitizeLlmArgs, parseLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/LlmHelpers";
+import { sanitizeLlmArgs, parseLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/Models/LlmHelpers";
 import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { refreshPaperEvidence, registerPaperEvidence } from "@/Services/Query/DeepResearch/PaperEvidenceLedger";
 import { log } from "@/Lib/Logger";
-import { dedupeQueries } from "@/Lib/OnlineRankScoring";
+import { dedupeQueries } from "@/Lib/Query/OnlineRankScoring";
 import type { QueryPlan } from "@/Types/Query";
 import type { AskUserResponse } from "@/Types/DeepResearch";
 import {
@@ -57,7 +57,7 @@ import {
 } from "@/Types/Domain";
 import { formatTrialList } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup } from "@/Providers/Domain/OpenFdaFormat";
-import { computeTitleFingerprint, normalizeMetadataString } from "@/Lib/WorkIdentity";
+import { computeTitleFingerprint, normalizeMetadataString } from "@/Lib/Paper/WorkIdentity";
 import { findExistingWork } from "@/Services/Ingestion/IngestionRepository";
 import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
 import { DATABASE_PRINCIPLES, DATABASE_SOURCE_GUIDE } from "@/Providers/Domain/Databases";

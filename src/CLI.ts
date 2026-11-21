@@ -17,16 +17,23 @@ import "dotenv/config";
  */
 
 import { Command } from "commander";
-import { ensureDaemon, daemonFetch, daemonGetSSE, daemonSSE, daemonUploadSSE, DaemonError } from "@/Lib/DaemonClient";
-import { connectDaemon, daemonListPapers } from "@/Lib/DaemonClient";
+import {
+  ensureDaemon,
+  daemonFetch,
+  daemonGetSSE,
+  daemonSSE,
+  daemonUploadSSE,
+  DaemonError,
+} from "@/Lib/Server/DaemonClient";
+import { connectDaemon, daemonListPapers } from "@/Lib/Server/DaemonClient";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { uploadResultEventSchema, type RemovePaperResponse } from "@/Types/Api";
 import { registerDomainCommands } from "@/CLI/Domain";
 import { summarizeDrEvent } from "@/CLI/DrEvents";
 import { resolveDataDir } from "@/Lib/Paths";
-import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Version";
-import { describeStartupError } from "@/Lib/StartupError";
+import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Server/Version";
+import { describeStartupError } from "@/Lib/Errors/StartupError";
 import {
   zoteroConfigSchema,
   zoteroImportResultSchema,
@@ -168,7 +175,7 @@ program
             : `Daemon running on port ${port}`,
         );
       } else {
-        const { startServer } = await import("@/Lib/ServerStartup");
+        const { startServer } = await import("@/Lib/Server/ServerStartup");
         await startServer({
           port: opts.port != null ? Number(opts.port) : undefined,
           idleTimeoutMs: 0,

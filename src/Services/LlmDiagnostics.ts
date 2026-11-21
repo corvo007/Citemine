@@ -1,4 +1,4 @@
-import { ProviderError } from "@/Lib/ApiError";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import { streamChat } from "@/Providers/LLM";
 import { llmProviderSchema, type ModelTestBody } from "@/Types/Settings";
 import { modelTestResponseSchema, type ModelTestResponse } from "@/Types/LlmDiagnostics";

@@ -1,4 +1,4 @@
-import { CANONICAL_CITATION_ID_SOURCE } from "../../../../src/Lib/CitationRepair";
+import { CANONICAL_CITATION_ID_SOURCE } from "../../../../src/Lib/Report/CitationRepair";
 
 export type AnswerCitationPart =
   | { type: "text"; text: string }

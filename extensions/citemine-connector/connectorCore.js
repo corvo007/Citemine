@@ -27,7 +27,7 @@
   // EZproxy-by-hostname serves "www.thieme-connect.de" as "www-thieme--connect-de.<institution>.idm.oclc.org":
   // "." becomes "-" and a literal "-" becomes "--". Without HttpsHyphens the dotted host is kept as is.
   // A configured proxy host (self-hosted EZproxy; its port is ignored) is stripped the same way.
-  // Same logic as src/Lib/EzProxy.ts; the extension cannot import backend code.
+  // Same logic as src/Lib/Acquisition/EzProxy.ts; the extension cannot import backend code.
   function unproxyHostname(h, proxyHost) {
     const suffix = "." + String(proxyHost ?? "").replace(/:\d+$/, "");
     const label = suffix.length > 1 && h.endsWith(suffix) ? h.slice(0, -suffix.length)

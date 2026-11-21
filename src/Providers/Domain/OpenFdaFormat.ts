@@ -7,7 +7,7 @@ import {
   type GetDrugLabelBody,
   FDA_LABEL_SECTIONS,
 } from "@/Types/Domain";
-import { readEvidencePage } from "@/Lib/EvidenceRead";
+import { readEvidencePage } from "@/Lib/Evidence/EvidenceRead";
 import { localDate } from "@/Lib/LocalDate";
 
 /** Single display choke point: snapshots retain complete supported text; Agent/MCP output is bounded here. */

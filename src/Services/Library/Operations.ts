@@ -20,8 +20,8 @@ import { db } from "@/DB/Client";
 import { works, libraryWorks } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { getSettings } from "@/Services/Settings";
-import { Semaphore } from "@/Lib/Semaphore";
-import { BoundedQueue } from "@/Lib/BoundedQueue";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
+import { BoundedQueue } from "@/Lib/Concurrency/BoundedQueue";
 import { type PendingEmbedding } from "@/Services/Ingestion/Ingestion";
 import type { LiteraturePreference, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
@@ -29,7 +29,7 @@ import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
 import { funnelKey, type PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
-import { NotFoundError, InternalError } from "@/Lib/ApiError";
+import { NotFoundError, InternalError } from "@/Lib/Errors/ApiError";
 import { getLibrary } from "@/Services/Library/Management";
 import { log } from "@/Lib/Logger";
 import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
@@ -47,14 +47,14 @@ import {
   recentSinceYear,
   rerankQueriesFor,
   summarizeScores,
-} from "@/Lib/OnlineRankScoring";
+} from "@/Lib/Query/OnlineRankScoring";
 
 // ── Global Candidate Cache ─────────────────────────────────
 // Lives until daemon restart. search_online / references / similar store results here;
 // ingest_papers retrieves by candidateId — no identifier resolution needed.
 
 import { randomBytes } from "node:crypto";
-import { BoundedMap } from "@/Lib/BoundedMap";
+import { BoundedMap } from "@/Lib/Concurrency/BoundedMap";
 
 const candidateStore = new BoundedMap<string, NormalizedPaper>(2000);
 /**

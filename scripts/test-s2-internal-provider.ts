@@ -12,7 +12,7 @@
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
-import { getSearchProvider, registerAllProviders } from "@/Lib/ProviderRegistry";
+import { getSearchProvider, registerAllProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { clampInternalPageSize } from "@/Providers/Search/SemanticScholarInternal";
 import { mapInternalResultToS2Paper, parseS2InternalResults } from "@/Providers/Search/SemanticScholarInternalShared";
 import { buildNetworkBandwidthSolution, parseWafChallengeScript } from "@/Providers/Search/SemanticScholarWaf";

@@ -8,11 +8,11 @@
  */
 
 import { ZERO_BBOX, type ContentRegion } from "@/Types/Retrieval";
-import { htmlToText, querySelectorAttr, readableInlineText } from "@/Lib/HtmlParser";
+import { htmlToText, querySelectorAttr, readableInlineText } from "@/Lib/Html/HtmlParser";
 import { basename } from "node:path";
 import { parseHTML } from "linkedom";
-import { isPublisherNavigationLabel } from "@/Lib/ChunkFilter";
-import { cleanEvidenceText } from "@/Lib/TextCleaning";
+import { isPublisherNavigationLabel } from "@/Lib/Evidence/ChunkFilter";
+import { cleanEvidenceText } from "@/Lib/Evidence/TextCleaning";
 import { log } from "@/Lib/Logger";
 
 /** Table number: arabic with an optional letter prefix or suffix ("S2", "3b"), or roman ("II"). */

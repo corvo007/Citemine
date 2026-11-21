@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { initLogger } from "@/Lib/Logger";
-import { questionNamingCitedPapers } from "@/Lib/PaperMentions";
+import { questionNamingCitedPapers } from "@/Lib/Query/PaperMentions";
 import { getSettings } from "@/Services/Settings";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { explainWithRecheck } from "@/Services/Query/EvidenceRationale";

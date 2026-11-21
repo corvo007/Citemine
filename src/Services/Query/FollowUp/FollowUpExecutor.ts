@@ -1,18 +1,18 @@
 import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
-import { ProviderError } from "@/Lib/ApiError";
+import { ProviderError } from "@/Lib/Errors/ApiError";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { log } from "@/Lib/Logger";
-import { extractCanonicalCitationIds } from "@/Lib/CitationRepair";
-import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/LlmHelpers";
+import { extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
+import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmHelpers";
 import {
   abstractContextId,
   abstractSourceKey,
   buildAbstractEvidence,
   formatAbstractEvidence,
   metadataFallbackFromPaper,
-} from "@/Lib/AbstractEvidence";
+} from "@/Lib/Evidence/AbstractEvidence";
 import { getSettings } from "@/Services/Settings";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { createLibrary } from "@/Services/Library/Management";

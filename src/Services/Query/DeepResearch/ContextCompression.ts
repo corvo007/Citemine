@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import type { ChatMessage } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { chatComplete, type TokenUsage } from "@/Providers/LLM";
-import { getContextWindow } from "@/Lib/ModelCapabilities";
+import { getContextWindow } from "@/Lib/Models/ModelCapabilities";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";

@@ -1,5 +1,5 @@
 import type { ToolCall } from "@/Providers/LLM";
-import { Semaphore } from "@/Lib/Semaphore";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 
 /**
  * Read-only tools a model may fan out in one response. Each reads the library, a frozen run

@@ -9,13 +9,13 @@
 
 import { jsonrepair } from "jsonrepair";
 import { z } from "zod";
-import { ProviderError } from "@/Lib/ApiError";
-import { detectLanguage, type DetectedLanguage } from "@/Lib/LanguageDetect";
-import { onlyConceptTerms } from "@/Lib/LexicalConcepts";
-import { isAbstractSection } from "@/Lib/ChunkFilter";
+import { ProviderError } from "@/Lib/Errors/ApiError";
+import { detectLanguage, type DetectedLanguage } from "@/Lib/Query/LanguageDetect";
+import { onlyConceptTerms } from "@/Lib/Query/LexicalConcepts";
+import { isAbstractSection } from "@/Lib/Evidence/ChunkFilter";
 import { log } from "@/Lib/Logger";
-import { locateQuote, tableRowsAt, withinTitle } from "@/Lib/QuoteLocator";
-import { withRetry } from "@/Lib/Retry";
+import { locateQuote, tableRowsAt, withinTitle } from "@/Lib/Evidence/QuoteLocator";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 import { AbortError, type PipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
@@ -35,11 +35,11 @@ import {
   type EvidenceRationaleNotice,
   type EvidenceTag,
 } from "@/Types/EvidenceRationale";
-import { Semaphore } from "@/Lib/Semaphore";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
 import type { QuestionAnalysis } from "@/Types/Query";
 import type { CitedPaper } from "@/Types/Library";
-import { citedPapersForJudge } from "@/Lib/PaperMentions";
+import { citedPapersForJudge } from "@/Lib/Query/PaperMentions";
 
 const BATCH_SIZE = 5;
 const MAX_ASPECTS = 4;

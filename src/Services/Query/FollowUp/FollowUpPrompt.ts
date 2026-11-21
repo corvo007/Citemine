@@ -3,11 +3,11 @@ import type { DrDomainEvidence } from "@/Types/DeepResearch";
 import type { DomainReference } from "@/Types/DomainReference";
 import type { EvidenceRationale } from "@/Types/EvidenceRationale";
 import type { CitedPaper } from "@/Types/Library";
-import { formatCitedPapers } from "@/Lib/PaperMentions";
+import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { FollowUpPassage, FollowUpRecord } from "@/Types/FollowUp";
-import { splitContextPrefix } from "@/Lib/ContextPrefix";
-import { storedPdfUrl } from "@/Lib/StoredPdfUrl";
+import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
+import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { ctxId } from "@/Services/Query/Evidence";
 import { domainReference } from "@/Services/Query/DeepResearch/DomainReference";
 

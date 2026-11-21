@@ -1,5 +1,5 @@
-import { computeTitleFingerprint } from "@/Lib/WorkIdentity";
-import { getPublisherByDoi } from "@/Lib/DoiPrefix";
+import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
+import { getPublisherByDoi } from "@/Lib/Paper/DoiPrefix";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
 /**

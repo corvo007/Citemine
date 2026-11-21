@@ -1,7 +1,7 @@
 import { zoteroConfigSchema } from "@/Types/Zotero";
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import { zValidator } from "@/Lib/Validator";
+import { zValidator } from "@/Lib/Server/Validator";
 import {
   getSettings,
   isReindexRequired,
@@ -22,7 +22,7 @@ import {
   resetSettings,
 } from "@/Services/Settings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
-import { resetHealth } from "@/Lib/ServiceHealth";
+import { resetHealth } from "@/Lib/Errors/ServiceHealth";
 import {
   llmProvidersBodySchema,
   llmBodySchema,

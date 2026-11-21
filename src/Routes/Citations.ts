@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
-import { zValidator } from "@/Lib/Validator";
-import { formatBibtex, formatRis, isCitable } from "@/Lib/CitationFormats";
+import { zValidator } from "@/Lib/Server/Validator";
+import { formatBibtex, formatRis, isCitable } from "@/Lib/Paper/CitationFormats";
 import { batchGetPaperMetadata } from "@/Services/Library/PaperRepository";
 import { citationExportBodySchema, type CitationExportResponse } from "@/Types/Library";
 

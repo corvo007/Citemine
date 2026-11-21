@@ -9,7 +9,7 @@ import { XMLParser } from "fast-xml-parser";
 import { z } from "zod";
 import { extractPage, getPageCount, inspectGlyphs } from "@citemine/docext";
 import type { GlyphInfo } from "@citemine/docext";
-import { withRetry } from "@/Lib/Retry";
+import { withRetry } from "@/Lib/Concurrency/Retry";
 
 const BUCKET = "https://pmc-oa-opendata.s3.amazonaws.com";
 const MAX_PMC_ID = 13_400_000;
