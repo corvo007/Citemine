@@ -2,8 +2,8 @@ import type { ReportReference } from "@/Components/Markdown";
 import { paperChipLabel } from "@/Lib/PaperLabel";
 import { asRecord } from "@/Lib/Records";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
-import { splitContextPrefix } from "../../../src/Lib/Evidence/ContextPrefix";
-import { DATABASE_SOURCE_NAMES, databaseSourceSchema } from "../../../src/Types/Database";
+import { splitContextPrefix } from "@backend/Lib/Evidence/ContextPrefix";
+import { DATABASE_SOURCE_NAMES, databaseSourceSchema } from "@/Types/Database";
 
 /** One frozen reference of a report or a follow-up record, with what the side panel shows for it. */
 export interface ReportReferenceDetail extends ReportReference {

@@ -20,7 +20,7 @@ import { runRefusalSection } from "@/Lib/RunRefusal";
 import { buildCitedDocument, citedPapers, titleFromQuestion } from "@/Features/Export/Document";
 import { stripLeadingTitle } from "@/Lib/Outline";
 import { useCitedDrawer } from "@/Components/ReferenceInspector";
-import { PREFERENCE_LABEL_KEYS, SAMPLE_QUESTION_KEYS, modeLabelKey, type QuickSearchMode } from "./Search/Components";
+import { PREFERENCE_LABEL_KEYS, SAMPLE_QUESTION_KEYS, modeLabelKey, type QuickSearchMode } from "./Search/ComposerOptions";
 import { IdleState } from "@/Components/IdleState";
 import { RunEndNotice, RunStatusPanel, formatElapsed } from "./Search/RunStatus";
 import { SearchRunHeader } from "./Search/RunHeader";

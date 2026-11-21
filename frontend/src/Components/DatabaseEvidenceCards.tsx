@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
-import { DATABASE_SOURCE_NAMES, databaseReferenceSchema } from "../../../src/Types/Database";
+import { DATABASE_SOURCE_NAMES, databaseReferenceSchema } from "@/Types/Database";
 import { DatabaseRecordView } from "./DatabaseRecordView";
 
 /** The title a database record's card shows, as page find searches it; null for anything else. */

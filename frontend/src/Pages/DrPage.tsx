@@ -26,7 +26,7 @@ import { useFollowUps } from "./FollowUp/useFollowUps";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
-import { formatCost, formatMs } from "./Dr/Shared";
+import { formatCost, formatMs } from "./Dr/RunFormat";
 import { useDockedSources } from "./Dr/useDockedSources";
 import { Checkpoint, RunTimeline } from "./Dr/Timeline";
 import { buildTimeline } from "./Dr/TimelineModel";

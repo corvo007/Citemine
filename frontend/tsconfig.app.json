@@ -14,7 +14,8 @@
     "allowImportingTsExtensions": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*", "../src/*"]
+      "@/*": ["src/*", "../src/*"],
+      "@backend/Lib/*": ["../src/Lib/*"]
     },
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"]
   },

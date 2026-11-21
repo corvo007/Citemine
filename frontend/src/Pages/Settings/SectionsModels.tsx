@@ -123,7 +123,12 @@ export function ProvidersSection({
 
   return (
     <section>
-      <Header title={t("settings.navProviders")} description={t("settings.providersDesc")} onSave={onSave} busy={busy} />
+      <Header
+        title={t("settings.navProviders")}
+        description={t("settings.providersDesc")}
+        onSave={onSave}
+        busy={busy}
+      />
       <div className="flex flex-col gap-5 md:flex-row md:items-start">
         <div className="w-full shrink-0 md:w-56">
           <div ref={listRef} className="overflow-hidden rounded-lg border border-line bg-surface">
@@ -132,7 +137,9 @@ export function ProvidersSection({
                 key={`${provider.id}-${index}`}
                 data-provider-row
                 className={`group flex w-full items-center gap-1 border-b border-line pl-3 pr-1.5 text-sm last:border-0 ${
-                  selectedIndex === index ? "bg-accent-soft font-medium text-accent-ink" : "text-ink-2 hover:bg-surface-2"
+                  selectedIndex === index
+                    ? "bg-accent-soft font-medium text-accent-ink"
+                    : "text-ink-2 hover:bg-surface-2"
                 }`}
               >
                 <button
@@ -318,7 +325,10 @@ export function ProvidersSection({
                           setProviders((current) =>
                             current.map((provider, providerIndex) =>
                               providerIndex === selectedIndex
-                                ? { ...provider, models: provider.models.filter((_, modelIndex) => modelIndex !== index) }
+                                ? {
+                                    ...provider,
+                                    models: provider.models.filter((_, modelIndex) => modelIndex !== index),
+                                  }
                                 : provider,
                             ),
                           )
@@ -479,7 +489,12 @@ export function EmbeddingSection({
   const { t } = useTranslation();
   return (
     <section>
-      <Header title={t("settings.navEmbedding")} description={t("settings.embeddingDesc")} onSave={onSave} busy={busy} />
+      <Header
+        title={t("settings.navEmbedding")}
+        description={t("settings.embeddingDesc")}
+        onSave={onSave}
+        busy={busy}
+      />
       <div className="grid max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
         <SelectField
           label={t("settings.provider")}

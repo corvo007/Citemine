@@ -9,13 +9,16 @@ describe("quick-search run title", () => {
     const props = {
       question: "Explain the original research question in detail",
       modeLabel: "Local",
-      scopeLabel: "All libraries", preferenceLabel: null,
+      scopeLabel: "All libraries",
+      preferenceLabel: null,
       ingestLabel: null,
       elapsed: null,
       running: true,
       onCancel: () => undefined,
       onNewSearch: () => undefined,
-      buildExport: () => { throw new Error("Export is not used in this interaction"); },
+      buildExport: () => {
+        throw new Error("Export is not used in this interaction");
+      },
       exportDisabled: true,
     };
     const view = render(<SearchRunHeader {...props} title={null} />);

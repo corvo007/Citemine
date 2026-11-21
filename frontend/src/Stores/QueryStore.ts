@@ -10,7 +10,7 @@ import {
   evidenceRationaleNoticeSchema,
   questionAspectsSchema,
   type EvidenceRationaleNotice,
-} from "../../../src/Types/EvidenceRationale";
+} from "@/Types/EvidenceRationale";
 
 export type EvidenceEvent = SseEvidenceEvent & { replay?: boolean; [key: string]: unknown };
 

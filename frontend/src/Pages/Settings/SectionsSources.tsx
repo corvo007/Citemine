@@ -13,7 +13,7 @@ import type {
   SearchProviderConfig,
 } from "@/Lib/Api/Types";
 import { CheckboxField, Field, Header, NumberField, ProviderGroup, ProviderRow, SelectField } from "./Fields";
-import { JournalQualityBlock } from "./SectionsMisc";
+import { JournalQualityBlock } from "./JournalQualityBlock";
 import {
   FULLTEXT_PROVIDER_OPTIONS,
   OCR_PROVIDER_OPTIONS,

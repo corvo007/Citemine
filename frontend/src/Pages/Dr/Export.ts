@@ -4,7 +4,7 @@ import type { DrTimelineEvent } from "@/Stores/DrStore";
 import type { CitedEvidence } from "@/Lib/References";
 import type { FollowUpTurn } from "@/Pages/FollowUp/Turn";
 import { readReportReferences } from "@/Lib/References";
-import { readWritingFacts } from "./Shared";
+import { readWritingFacts } from "./WritingFacts";
 
 /**
  * What "Export Word" writes for a report: the run's title over its question, the report, its

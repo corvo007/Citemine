@@ -1,6 +1,6 @@
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
-import { progressCodeSchema, type ProgressCode } from "../../../src/Types/Progress";
+import { progressCodeSchema, type ProgressCode } from "@/Types/Progress";
 
 /** Format only when rendering; stored log lines use the message helpers above. */
 export function formatProgressDetail(data: Record<string, unknown>): string {

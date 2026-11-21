@@ -140,9 +140,7 @@ export function UploadPanel({
           role="alert"
           className="mt-2.5 flex items-start gap-2 rounded-md border border-line bg-surface-2 p-2.5 text-xs text-danger"
         >
-          <span className="min-w-0 flex-1">
-            {messageText(state.error ?? { key: "papers.uploadUnknownError" })}
-          </span>
+          <span className="min-w-0 flex-1">{messageText(state.error ?? { key: "papers.uploadUnknownError" })}</span>
           <IconButton label={t("papers.dismiss")} icon={X} size="xs" onClick={onDismiss} className="shrink-0" />
         </div>
       )}
@@ -163,51 +161,46 @@ export function UploadPanel({
         </div>
       )}
 
-      {!state.running &&
-        !state.failed &&
-        !isCleanSuccess &&
-        (finished != null || (state.cancelled && state.done)) && (
-          <div role="status" className="mt-2.5 space-y-1.5 rounded-md border border-line bg-surface-2 px-3 py-2 text-xs">
-            <div className="flex items-center gap-1.5 font-medium text-ink">
-              {state.cancelled ? (
-                <CircleSlash size={13} className="shrink-0 text-muted" />
-              ) : (finished?.ingested ?? 0) > 0 ? (
-                <CheckCircle2 size={13} className="shrink-0 text-ok" />
-              ) : (
-                <AlertCircle size={13} className="shrink-0 text-warn" />
-              )}
-              <span className="min-w-0 flex-1">
-                {state.cancelled
-                  ? finished != null
-                    ? t("papers.uploadStopped", { ingested: finished.ingested, total: finished.total })
-                    : t("papers.uploadCancelled")
-                  : finished != null
-                    ? t("papers.imported", { ingested: finished.ingested, total: finished.total })
-                    : ""}
-              </span>
-              <IconButton label={t("papers.dismiss")} icon={X} size="xs" onClick={onDismiss} className="shrink-0" />
-            </div>
-            {finished != null && summarizeUpload(finished).length > 0 && (
-              <div className="flex flex-wrap gap-1">
-                {summarizeUpload(finished).map((item, index) => (
-                  <Badge key={index} tone={item.tone}>
-                    {messageText(item.text)}
-                  </Badge>
-                ))}
-              </div>
+      {!state.running && !state.failed && !isCleanSuccess && (finished != null || (state.cancelled && state.done)) && (
+        <div role="status" className="mt-2.5 space-y-1.5 rounded-md border border-line bg-surface-2 px-3 py-2 text-xs">
+          <div className="flex items-center gap-1.5 font-medium text-ink">
+            {state.cancelled ? (
+              <CircleSlash size={13} className="shrink-0 text-muted" />
+            ) : (finished?.ingested ?? 0) > 0 ? (
+              <CheckCircle2 size={13} className="shrink-0 text-ok" />
+            ) : (
+              <AlertCircle size={13} className="shrink-0 text-warn" />
             )}
-            {state.papers.length > 0 && (
-              <details className="mt-1">
-                <summary className="cursor-pointer text-[11px] text-faint hover:text-muted">
-                  {t("papers.log")}
-                </summary>
-                <div className="mt-1 max-h-28 space-y-0.5 overflow-auto text-[11px] text-muted">
-                  <PaperProgressLines lines={state.papers} untitled={t("papers.untitledFile")} />
-                </div>
-              </details>
-            )}
+            <span className="min-w-0 flex-1">
+              {state.cancelled
+                ? finished != null
+                  ? t("papers.uploadStopped", { ingested: finished.ingested, total: finished.total })
+                  : t("papers.uploadCancelled")
+                : finished != null
+                  ? t("papers.imported", { ingested: finished.ingested, total: finished.total })
+                  : ""}
+            </span>
+            <IconButton label={t("papers.dismiss")} icon={X} size="xs" onClick={onDismiss} className="shrink-0" />
           </div>
-        )}
+          {finished != null && summarizeUpload(finished).length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {summarizeUpload(finished).map((item, index) => (
+                <Badge key={index} tone={item.tone}>
+                  {messageText(item.text)}
+                </Badge>
+              ))}
+            </div>
+          )}
+          {state.papers.length > 0 && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-[11px] text-faint hover:text-muted">{t("papers.log")}</summary>
+              <div className="mt-1 max-h-28 space-y-0.5 overflow-auto text-[11px] text-muted">
+                <PaperProgressLines lines={state.papers} untitled={t("papers.untitledFile")} />
+              </div>
+            </details>
+          )}
+        </div>
+      )}
     </div>
   );
 }

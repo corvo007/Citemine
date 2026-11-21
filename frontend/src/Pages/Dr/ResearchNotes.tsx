@@ -16,7 +16,7 @@ import type { DrAgentNote, DrTimelineEvent } from "@/Stores/DrStore";
 import { NoteSourcePanel } from "./NoteSourcePanel";
 import { bracketKnownIds, noteChips, readNoteSources, type NoteSource } from "./NoteSources";
 import { readReportReferences } from "@/Lib/References";
-import { readWritingFacts } from "./Shared";
+import { readWritingFacts } from "./WritingFacts";
 import { buildResearchNotes, type ResearchNote } from "./ResearchNotesModel";
 import { agentRole, buildTimeline } from "./TimelineModel";
 

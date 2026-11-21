@@ -5,7 +5,7 @@ import { Check, ChevronDown, ChevronRight, type LucideIcon } from "lucide-react"
 import { cn } from "@/Components/Ui";
 import { groupLibraries, libraryLabel, libraryShortName } from "@/Lib/Libraries";
 import type { LibrarySummary } from "@/Lib/Api/Types";
-import type { QuickSearchMode } from "./Components";
+import type { QuickSearchMode } from "./ComposerOptions";
 
 const ALL = "__all__";
 const NAME_CHARS = 40;

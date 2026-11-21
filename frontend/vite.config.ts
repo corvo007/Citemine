@@ -37,6 +37,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@/Types": fileURLToPath(new URL("../src/Types", import.meta.url)),
+      "@backend/Lib": fileURLToPath(new URL("../src/Lib", import.meta.url)),
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },

@@ -37,7 +37,10 @@ import type {
 import { EmbeddingSection, ProvidersSection, RerankerSection, RolesSection } from "./Settings/SectionsModels";
 import { IngestionSection, SearchSection } from "./Settings/SectionsSources";
 import { keepOfferedModels } from "./Settings/Factories";
-import { DeepResearchSection, HealthSection, PresetsSection, RetrievalSection } from "./Settings/SectionsMisc";
+import { DeepResearchSection } from "./Settings/SectionsDeepResearch";
+import { HealthSection } from "./Settings/SectionsHealth";
+import { PresetsSection } from "./Settings/SectionsPresets";
+import { RetrievalSection } from "./Settings/SectionsRetrieval";
 import { ZoteroSection } from "./Settings/SectionsZotero";
 import { UnsavedEdits } from "./Settings/Fields";
 import { LeaveGuard } from "./Settings/LeaveGuard";

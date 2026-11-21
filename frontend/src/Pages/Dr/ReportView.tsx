@@ -38,11 +38,11 @@ import { FollowUpThread } from "@/Pages/FollowUp/FollowUpThread";
 import type { FollowUpTurn } from "@/Pages/FollowUp/Turn";
 import { buildReportExport } from "./Export";
 import { readReportReferences, type CitedEvidence } from "@/Lib/References";
-import { readWritingFacts } from "./Shared";
+import { readWritingFacts } from "./WritingFacts";
 import { ReferenceInspector, referenceDrawerTitle, useCitedDrawer } from "@/Components/ReferenceInspector";
 import { NoteSourcePanel } from "./NoteSourcePanel";
 import { noteChips, readNoteSources } from "./NoteSources";
-import { normalizedSectionTitle } from "../../../../src/Lib/Evidence/SectionTitle";
+import { normalizedSectionTitle } from "@backend/Lib/Evidence/SectionTitle";
 import { buildSectionNotes, type SectionNotes } from "./SectionNotesModel";
 import { SectionNotesButton, SectionNotesView } from "./SectionNotes";
 import {

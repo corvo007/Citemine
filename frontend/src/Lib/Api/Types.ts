@@ -69,4 +69,4 @@ export type {
   StatusStep,
   StoredSettings,
   UploadResultEvent,
-} from "../../../../src/Types/Api";
+} from "@/Types/Api";

@@ -9,7 +9,10 @@ import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import type { LibrarySummary } from "@/Lib/Api/Types";
 import type { LibraryDeletionImpact } from "@/Types/Library";
 
-type Open = { kind: "create" } | { kind: "rename"; library: LibrarySummary } | { kind: "delete"; library: LibrarySummary };
+type Open =
+  | { kind: "create" }
+  | { kind: "rename"; library: LibrarySummary }
+  | { kind: "delete"; library: LibrarySummary };
 
 /**
  * Create, rename and delete the user's own libraries, under the library filter where they are chosen.

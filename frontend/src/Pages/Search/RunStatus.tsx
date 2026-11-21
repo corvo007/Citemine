@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp, RefreshCw, ScrollText } from "lucide-react";
 import { Button, cn } from "@/Components/Ui";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { Stepper, type QuickSearchMode } from "./Components";
+import { Stepper } from "./Stepper";
+import { type QuickSearchMode } from "./ComposerOptions";
 
 /** A run's elapsed time: "42s", or "3m 05s" from a minute on. */
 export function formatElapsed(ms: number): string {

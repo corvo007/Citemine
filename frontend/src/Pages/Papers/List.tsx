@@ -14,21 +14,9 @@ export function StatsStrip({ stats }: { stats: PaperStatsResponse | null }) {
   const count = (value: number | undefined) => (value == null ? "–" : value.toLocaleString());
   return (
     <div className="mt-3 grid grid-cols-3 gap-2">
-      <StatTile
-        label={t("papers.statTotal")}
-        value={count(overview?.totalPapers)}
-        className="px-2.5 py-1.5"
-      />
-      <StatTile
-        label={t("papers.statFullText")}
-        value={count(overview?.fullText)}
-        className="px-2.5 py-1.5"
-      />
-      <StatTile
-        label={t("papers.statAbstract")}
-        value={count(overview?.abstractOnly)}
-        className="px-2.5 py-1.5"
-      />
+      <StatTile label={t("papers.statTotal")} value={count(overview?.totalPapers)} className="px-2.5 py-1.5" />
+      <StatTile label={t("papers.statFullText")} value={count(overview?.fullText)} className="px-2.5 py-1.5" />
+      <StatTile label={t("papers.statAbstract")} value={count(overview?.abstractOnly)} className="px-2.5 py-1.5" />
     </div>
   );
 }
@@ -95,7 +83,9 @@ export function PaperRow({
         selected || checked === true ? "bg-accent-soft/50" : "bg-surface",
       )}
     >
-      {selected && !picking && <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-accent" aria-hidden="true" />}
+      {selected && !picking && (
+        <span className="absolute inset-y-2 left-0 w-0.5 rounded-r bg-accent" aria-hidden="true" />
+      )}
       {picking &&
         (checked ? (
           <SquareCheck size={15} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />

@@ -1,6 +1,6 @@
 import { asRecord } from "@/Lib/Records";
 import type { DrAgentNote, DrTimelineEvent } from "@/Stores/DrStore";
-import { progressLineSchema, type ProgressLine } from "../../../../src/Types/Progress";
+import { progressLineSchema, type ProgressLine } from "@/Types/Progress";
 
 /**
  * The run as the timeline shows it: stage dividers, run-level milestones, and one card per agent
@@ -213,8 +213,11 @@ function applyAgentEvent(
   // coded line in `progress`. Runs before 2026-10-27 put it in `detail` beside the calls' JSON
   // arguments, so there the only tell is that it is not JSON.
   const line = progressLineSchema.safeParse(data.progress);
-  const progress =
-    line.success ? line.data : tool === "ingest_papers" && detail != null && !detail.trimStart().startsWith("{") ? detail : null;
+  const progress = line.success
+    ? line.data
+    : tool === "ingest_papers" && detail != null && !detail.trimStart().startsWith("{")
+      ? detail
+      : null;
   if (progress != null) {
     // A step's calls, and a batch_execute's, run together, so the call reporting is not always the
     // latest step: it is the one its callId names (the latest such, as providers may reuse ids from

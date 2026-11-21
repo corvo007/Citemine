@@ -1,8 +1,4 @@
-import { Badge, Segmented as UiSegmented } from "@/Components/Ui";
-
-export const CHUNK_WINDOW = 5;
-
-export { Badge };
+import { Segmented as UiSegmented } from "@/Components/Ui";
 
 /** Three-way filter used by the library sidebar; a thin wrapper around the shared Segmented control. */
 export function Segmented({

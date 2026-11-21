@@ -20,7 +20,7 @@ import { SourceMenu } from "./SourceMenu";
 import { writePreferredLibraryId } from "@/Lib/Libraries";
 import { isImeKey } from "@/Lib/Platform";
 import type { LibrarySummary, LiteraturePreference } from "@/Lib/Api/Types";
-import type { QuickSearchMode } from "./Components";
+import type { QuickSearchMode } from "./ComposerOptions";
 import { MentionChips, MentionPanel } from "@/Features/Mentions/MentionPanel";
 import type { PaperMentionsState } from "@/Features/Mentions/usePaperMentions";
 

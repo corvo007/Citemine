@@ -15,8 +15,10 @@ import { Markdown } from "@/Components/Markdown";
 import { normalizeInlineTable } from "@/Components/SourceInspector";
 import { Badge, Button, IconButton } from "@/Components/Ui";
 import { FulltextSourceBadge } from "@/Components/SourceBadges";
-import { CHUNK_WINDOW } from "./Shared";
 import { AddedTime } from "./AddedTime";
+
+/** Passages the detail view shows at a time; paging moves by this many. */
+export const CHUNK_WINDOW = 5;
 
 /** Why a relation tab has nothing to show, and whether trying again could change that. */
 export interface RelationFailure {

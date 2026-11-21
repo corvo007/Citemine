@@ -191,7 +191,10 @@ describe("DR timeline grouping", () => {
         ["dr_agent_start", { agentId, subQuestion: "Q1" }],
         ["dr_agent_tool", { agentId, tool: "batch_execute", callId: "call_0", detail: '{"calls":[]}' }],
         ["dr_agent_tool", { agentId, tool: "ingest_papers", callId: "batch-a", detail: '{"candidateIds":["c1"]}' }],
-        ["dr_agent_tool", { agentId, tool: "ingest_papers", callId: "batch-b", detail: '{"candidateIds":["c2","c3"]}' }],
+        [
+          "dr_agent_tool",
+          { agentId, tool: "ingest_papers", callId: "batch-b", detail: '{"candidateIds":["c2","c3"]}' },
+        ],
         ["dr_agent_tool", { agentId, tool: "get_references", callId: "batch-c", detail: '{"paperId":"p1"}' }],
         ["dr_agent_tool", { agentId, tool: "ingest_papers", callId: "batch-a", progress: progress(1, 1) }],
         ["dr_agent_tool", { agentId, tool: "ingest_papers", callId: "batch-b", progress: progress(1, 2) }],
@@ -199,12 +202,9 @@ describe("DR timeline grouping", () => {
       [],
     );
     const run = blocks[0]?.kind === "agent" ? blocks[0].run : null;
-    expect(run?.steps.map((step) => (step.kind === "tool" ? `${step.tool}:${step.progress.length}` : step.kind))).toEqual([
-      "batch_execute:0",
-      "ingest_papers:1",
-      "ingest_papers:1",
-      "get_references:0",
-    ]);
+    expect(
+      run?.steps.map((step) => (step.kind === "tool" ? `${step.tool}:${step.progress.length}` : step.kind)),
+    ).toEqual(["batch_execute:0", "ingest_papers:1", "ingest_papers:1", "get_references:0"]);
     expect(run?.steps[2]).toMatchObject({ callId: "batch-b", progress: [progress(1, 2)] });
   });
 });

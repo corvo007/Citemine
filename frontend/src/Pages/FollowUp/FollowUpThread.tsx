@@ -7,7 +7,7 @@ import { Button } from "@/Components/Ui";
 import type { ExportDocument } from "@/Features/Export/Document";
 import { copyExportDocument } from "@/Features/Export/Clipboard";
 import { CopyButton } from "@/Features/Export/CopyButton";
-import { DATABASE_SOURCE_NAMES, databaseSourceSchema } from "../../../../src/Types/Database";
+import { DATABASE_SOURCE_NAMES, databaseSourceSchema } from "@/Types/Database";
 import type { FollowUpActivity, FollowUpTurn } from "./Turn";
 
 interface TurnActions {

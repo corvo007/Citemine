@@ -21,7 +21,7 @@ import { SelectionBar, SelectionToggle, usePaperSelection } from "@/Features/Pap
 import { FunctionChip } from "@/Features/Discourse/FunctionChip";
 import { LIST_FILTER_FUNCTIONS, maskHasFunction } from "@/Features/Discourse/Functions";
 import type { DiscourseFunction } from "@/Types/Discourse";
-import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./Components";
+import { EvidenceCard, EvidenceEmpty, EvidenceSkeleton, evidenceFindSegments } from "./EvidenceCard";
 import { sharedAspects } from "./Aspects";
 import type { ConceptGroups } from "./Concepts";
 import { UnreadFold, evidenceRows, isUnread, rowIndex } from "./UnreadEvidence";
