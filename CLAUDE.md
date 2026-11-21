@@ -90,8 +90,7 @@
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
-- **Provider 级联统一（下一步）** — `docs/plans/2026-11-21-provider-cascade-unification.md`。下载、PDF 解析（顺序 + 竞速）、全文提取四处级联各写一遍 span / attempt / 取消，行为有分叉（全文阶段取消可能被当成没拿到全文）；未动手。剩余：先核实分叉，再决定是抽 `Lib/` 帮手还是只做 PdfSource 内部去重。
-- **Provider 自包含** — `docs/plans/2026-11-21-self-contained-providers.md`。不做插件化（11-21 用户决定），改为仓库内自包含：provider 之间不互相 import（现有 8 处，多为外部服务客户端写在别的 provider 里），核心代码不按 provider 名字特判（设置密钥合并 13 处、S2 配置 5 处等）；未排期，排在级联统一之后。
+- **Provider 自包含（下一步）** — `docs/plans/2026-11-21-self-contained-providers.md`。不做插件化（11-21 用户决定），改为仓库内自包含：provider 之间不互相 import（现有 8 处，多为外部服务客户端写在别的 provider 里），核心代码不按 provider 名字特判（设置密钥合并 13 处、S2 配置 5 处等）；下一步（级联统一 11-21 已完成）。
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；11-16 修了 docext 在 Windows 非 ASCII 路径下加载 ORT 动态库与 TATR 的问题，中文 Windows 虚拟机上修复前后实测、CircleCI 的 Windows 构建与冒烟测试都已通过（GitHub Actions 因账单问题起不来，§8.3）；剩余：Windows / Linux 与下载隔离标记的首次安装实测（Windows 含中文路径一项）、阶段 3 自动更新。
 

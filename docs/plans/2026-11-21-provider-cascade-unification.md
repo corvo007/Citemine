@@ -1,7 +1,7 @@
 # Provider 级联统一 — 待办
 
 **日期：** 2026-11-21
-**状态：** 待办，用户定为下一步；未动手
+**状态：** 已完成（11-21，`4a845013`）。结果见文末 §6
 **来源：** 回看 `docs/plans/2026-03-19-pipeline-restructure.md` 时发现：三层抽象里第一层「provider 级联」（`runWithFallback`）从未被采用，3-26 代码审计时作为死代码删除（`docs/architecture-lessons.md` 死代码一条），各处级联至今各写各的循环。
 
 ## 1. Why
@@ -60,3 +60,31 @@
 
 - 11-21 另有会话在做 `Lib/` 分子目录与大文件拆分，文件路径可能还在变；开工前先 `git log` 看最新位置。
 - `AcquisitionPipeline.ts` 与 `IngestionPipeline.ts` 已接近 600 行，这次不往里加东西。
+
+## 6. 结果（11-21）
+
+**§1.2 核实：**
+
+- 取消：全文循环开头的 `return null` 没有造成错误结果。下一步下载阶段拿信号量时就抛 `AbortError`，代价只是多查一次跨库复用。已改为直接抛出。
+- 全部失败时的处理：下载抛错、另两处返回 `null`，都是各自调用方的约定，保持不变。
+- 失败轨迹：全文阶段确实不记录尝试，是真实的缺口。
+- 打分：下载 provider 是否进来源打分，没有改，需要时另议。
+
+**做法：** 按第 0 关的判断，抽「单次尝试」而不是整个循环。`runWithFallback` 当年就是抽了循环这一层才没人用：四处循环的跳过规则、404 提前终止、竞速都不同，但每次尝试前后的记账一样。
+
+- 新增 `src/Lib/Pipeline/ProviderAttempt.ts` 的 `attemptProvider()`，统一管 span、计时、attempt 记录（含 `classifyError` 类别）、失败 warn 和打分回调。取消只在 span 上标 `aborted`，不记入失败。
+- 下载、PDF 解析顺序 / 竞速、全文提取（API、出版社 HTML、PMC）四处都改用它。
+- unpaywall 的两段重复分支合成 `resolveWith()`。
+- `ResolveAttempt` / `DownloadAttempt` 统一为 `ProviderAttempt`。
+- 全文的尝试记录经 `FullTextStep` 接进获取轨迹，只剩摘要的论文能看到全文阶段每一步为什么失败。
+- 竞速模式也返回 attempts。
+
+**验证（免费本地检查）：** 用临时脚本在改前（HEAD 的独立 worktree）和改后两份代码上，对 4 个 DOI（PLoS、Lancet、Nature 各一篇 OA，加一个不存在的 DOI）直接跑四处级联，并测一次预先取消。
+
+- 胜出来源、成败、span 名与状态两边一致。
+- 改后多出全文 attempts、竞速 attempts，以及 span 上的 `success` / `error.type` 属性。
+- 下载的失败原因有一处文字不同：同一台远端服务器，两次网络报错不同。
+- 预先取消两边都抛 `AbortError`。
+- `yarn build` 通过。
+
+没有跑在线快搜。
