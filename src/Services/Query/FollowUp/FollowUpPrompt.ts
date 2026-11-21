@@ -1,4 +1,5 @@
 import type { RetrieveResult } from "@/Types/Library";
+import type { SectionKind } from "@/Types/Retrieval";
 import type { DrDomainEvidence } from "@/Types/DeepResearch";
 import type { DomainReference } from "@/Types/DomainReference";
 import type { EvidenceRationale } from "@/Types/EvidenceRationale";
@@ -177,7 +178,12 @@ function blockquote(text: string): string {
 }
 
 /** A passage a follow-up retrieved, in the shape of a quick-search evidence item numbered `rank` in the thread. */
-export function evidenceFromRetrieved(result: RetrieveResult, rank: number, hasLocalPdf: boolean): FollowUpPassage {
+export function evidenceFromRetrieved(
+  result: RetrieveResult,
+  rank: number,
+  hasLocalPdf: boolean,
+  sectionKind: SectionKind | null,
+): FollowUpPassage {
   // Readers see the passage itself, as quick-search evidence shows it; the section is its own field.
   const { section, body } = splitContextPrefix(result.content, result.paperTitle);
   return {
@@ -203,7 +209,7 @@ export function evidenceFromRetrieved(result: RetrieveResult, rank: number, hasL
     fulltextSource: result.fulltextSource,
     externalUrl: result.doi != null ? `https://doi.org/${result.doi}` : null,
     media: [],
-    sectionKind: null,
+    sectionKind,
   };
 }
 

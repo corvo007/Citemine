@@ -15,6 +15,7 @@ import {
 } from "@/Lib/Evidence/AbstractEvidence";
 import { getSettings } from "@/Services/Settings";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
+import { enclosingSectionKinds } from "@/Services/Library/SectionKinds";
 import { createLibrary } from "@/Services/Library/Libraries";
 import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
@@ -290,13 +291,21 @@ async function answerFollowUp(turn: FollowUpRow, write: SseWriter, signal: Abort
     const papers = batchGetPaperSummaries([
       ...new Set(fresh.flatMap(({ item }) => (item.kind === "paper_chunk" ? [item.result.paperId] : []))),
     ]);
+    const sectionKinds = enclosingSectionKinds(
+      fresh.flatMap(({ item, contextId }) => (item.kind === "paper_chunk" ? [contextId] : [])),
+    );
     for (const { key, item, contextId } of fresh) {
       const rank = numbering.place(key, contextId);
       if (rank == null) continue; // already on the reader's page
       const evidence =
         item.kind === "paper_chunk"
           ? {
-              ...evidenceFromRetrieved(item.result, rank, papers.get(item.result.paperId)?.hasLocalPdf ?? false),
+              ...evidenceFromRetrieved(
+                item.result,
+                rank,
+                papers.get(item.result.paperId)?.hasLocalPdf ?? false,
+                sectionKinds.get(contextId) ?? null,
+              ),
               ...(citedIds.has(item.result.paperId) ? { mentioned: true } : {}),
             }
           : recordFromEvidence(item, rank);
