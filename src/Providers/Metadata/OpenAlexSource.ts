@@ -1,6 +1,6 @@
 import { withRetry } from "@/Lib/Concurrency/Retry";
 import { parseEach } from "@/Lib/ParseEach";
-import { openAlexFetch } from "@/Providers/Search/OpenAlexClient";
+import { openAlexFetch } from "@/Providers/Clients/OpenAlex";
 import { z } from "zod";
 import { log } from "@/Lib/Logger";
 

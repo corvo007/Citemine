@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parseEach } from "@/Lib/ParseEach";
 import { withRetry } from "@/Lib/Concurrency/Retry";
 import { ProviderError } from "@/Lib/Errors/ApiError";
-import { openAlexFetch } from "./OpenAlexClient";
+import { openAlexFetch } from "@/Providers/Clients/OpenAlex";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { plainMetadataText } from "@/Lib/Paper/MetadataText";
 import { urlHostname } from "@/Lib/Acquisition/UrlHost";
