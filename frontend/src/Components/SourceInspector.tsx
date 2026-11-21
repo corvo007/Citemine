@@ -54,7 +54,7 @@ export interface SourceView {
   /** Sentence functions labelled in the passage, one bit each; undefined when the source does not say. */
   discourseMask?: number;
   /** The part of the paper the passage sits in, when a section above its own heading names it. */
-  sectionKind?: SectionKind;
+  sectionKind?: SectionKind | null;
 }
 
 /** A quick-search or follow-up passage, as the source panel shows it. */

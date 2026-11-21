@@ -203,6 +203,7 @@ export function evidenceFromRetrieved(result: RetrieveResult, rank: number, hasL
     fulltextSource: result.fulltextSource,
     externalUrl: result.doi != null ? `https://doi.org/${result.doi}` : null,
     media: [],
+    sectionKind: null,
   };
 }
 

@@ -67,6 +67,8 @@ export function followUpPassage(rank: number): Extract<FollowUpEvidence, { kind:
     docYear: 2024,
     docJournal: "Journal",
     docDoi: null,
+    docQuartile: null,
+    sectionKind: null,
     fullTextAvailable: true,
     media: [],
   };

@@ -39,6 +39,8 @@ function evidence(count: number): EvidenceEvent[] {
     docYear: null,
     docJournal: null,
     docDoi: null,
+    docQuartile: null,
+    sectionKind: null,
     sourceQuality: null,
     citationCount: null,
     fullTextAvailable: i % 2 === 0,
@@ -346,7 +348,7 @@ it("names the part of the paper before a passage's own section heading, and page
   const [withKind, plain] = evidence(2).map((item, i) => ({
     ...item,
     section: i === 0 ? "Cell viability" : "Discussion",
-    sectionKind: i === 0 ? ("results" as const) : undefined,
+    sectionKind: i === 0 ? ("results" as const) : null,
   }));
   render(
     <VirtuosoMockContext.Provider value={{ viewportHeight: 1200, itemHeight: 200 }}>

@@ -16,7 +16,7 @@ export interface ReportReferenceDetail extends ReportReference {
   pmid: string | null;
   paperId: string | null;
   pageNumber: number | null;
-  /** "text", "table", "figure_caption" or "abstract"; null on references frozen before 2026-10-26. */
+  /** "text", "table", "figure_caption" or "abstract" for a paper; null for a record. */
   chunkType: string | null;
   fulltextSource: string | null;
   pdfUrl: string | null;

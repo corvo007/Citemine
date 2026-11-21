@@ -25,6 +25,8 @@ const passage: EvidenceEvent = {
   docYear: 2021,
   docJournal: null,
   docDoi: null,
+  docQuartile: null,
+  sectionKind: null,
   sourceQuality: null,
   citationCount: null,
   fullTextAvailable: true,

@@ -213,6 +213,9 @@ export function parseDailyMedSpl(xml: string, setId: string, sourceUrl: string):
     routes: unique(findAll(nodes, "routeCode").map((route) => attribute(route, "displayName"))),
     productRxcuis: [],
     dailymedUrl: dailymedLabelUrl(setId),
+    // Drugs@FDA names the holder (LabelApplicants.ts); an SPL on its own does not.
+    applicant: null,
+    labelerIsApplicant: null,
     labelSource: "dailymed",
     datasetLastUpdated: null,
     sourceUrl,

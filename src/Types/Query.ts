@@ -349,8 +349,8 @@ export const sseEvidenceEventSchema = z.object({
   docYear: z.number().nullable(),
   docJournal: z.string().nullable().optional(),
   docDoi: z.string().nullable().optional(),
-  /** JCR quartile ("Q1"–"Q4") of the journal, as the paper library shows it; absent on follow-up passages stored before 2026-10-26 */
-  docQuartile: z.string().nullable().optional(),
+  /** JCR quartile ("Q1"–"Q4") of the journal, as the paper library shows it */
+  docQuartile: z.string().nullable(),
   /** CiteMine's 1–4 quality tier (impact factor + quartile), which quality filters use */
   sourceQuality: z.number().nullable().optional(),
   citationCount: z.number().nullable().optional(),
@@ -366,10 +366,10 @@ export const sseEvidenceEventSchema = z.object({
   /** Sentence functions present in the passage, one bit each (Types/Discourse.ts). */
   discourseMask: z.number().optional(),
   /** The part of the paper the passage sits in, when a section above its own heading names it. */
-  sectionKind: sectionKindSchema.optional(),
+  sectionKind: sectionKindSchema.nullable(),
   /**
    * A quick search with an answer: whether the answer was given this passage. Null or absent on a list-only run,
-   * a follow-up's passages, a retrieval preview and runs before 2026-11-15.
+   * a follow-up's passages and a retrieval preview.
    */
   readByAnswer: z.boolean().nullable().optional(),
   /** The passage is of a paper the question cites with @; absent otherwise. */

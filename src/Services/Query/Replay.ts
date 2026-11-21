@@ -63,7 +63,7 @@ export function buildQueryReplay(
         extractionIssue: ctx.extractionIssue,
         rationale: ctx.rationale,
         discourseMask: ctx.discourseMask,
-        ...(ctx.sectionKind != null ? { sectionKind: ctx.sectionKind } : {}),
+        sectionKind: ctx.sectionKind ?? null,
         readByAnswer: ctx.readByAnswer,
         ...(ctx.paperId != null && mentionedPapers.has(ctx.paperId) ? { mentioned: true } : {}),
         replay: true,

@@ -108,6 +108,8 @@ const label: FdaDrugLabel = {
   routes: ["ORAL"],
   productRxcuis: ["222222"],
   dailymedUrl: `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${labelSetId}`,
+  applicant: null,
+  labelerIsApplicant: null,
   datasetLastUpdated: "2026-07-01",
   sourceUrl: `https://api.fda.gov/drug/label.json?search=set_id%3A%22${labelSetId}%22&limit=1`,
   sections: {
@@ -135,6 +137,8 @@ const labelLookup: FdaDrugLabelLookup = {
       routes: label.routes,
       productRxcuis: label.productRxcuis,
       dailymedUrl: label.dailymedUrl,
+      applicant: null,
+      labelerIsApplicant: null,
     },
     {
       setId: alternateLabelSetId,
@@ -150,6 +154,8 @@ const labelLookup: FdaDrugLabelLookup = {
       routes: ["ORAL"],
       productRxcuis: ["333333"],
       dailymedUrl: `https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=${alternateLabelSetId}`,
+      applicant: null,
+      labelerIsApplicant: null,
     },
   ],
   totalMatches: 2,

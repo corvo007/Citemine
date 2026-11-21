@@ -23,6 +23,8 @@ const card = (mentioned: boolean): EvidenceEvent => ({
   docYear: null,
   docJournal: null,
   docDoi: null,
+  docQuartile: null,
+  sectionKind: null,
   sourceQuality: null,
   citationCount: null,
   fullTextAvailable: true,

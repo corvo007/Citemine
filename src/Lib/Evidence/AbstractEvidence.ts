@@ -49,6 +49,8 @@ export function buildAbstractEvidence(fallback: MetadataFallback, contextId: str
     docYear: fallback.year,
     docJournal: fallback.journal,
     docDoi: fallback.doi,
+    docQuartile: null,
+    sectionKind: null,
     pdfUrl: null,
     fulltextSource: "abstract_only",
     fullTextAvailable: false,

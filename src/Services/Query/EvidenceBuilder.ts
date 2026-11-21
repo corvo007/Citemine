@@ -347,10 +347,11 @@ export function persistAndStreamEvidence(
   }
 }
 
-/** The event field only when the passage has a section kind, as older runs' events never carried one. */
-function withSectionKind(kinds: ReadonlyMap<string, SectionKind>, contextId: string): { sectionKind?: SectionKind } {
-  const kind = kinds.get(contextId);
-  return kind != null ? { sectionKind: kind } : {};
+function withSectionKind(
+  kinds: ReadonlyMap<string, SectionKind>,
+  contextId: string,
+): { sectionKind: SectionKind | null } {
+  return { sectionKind: kinds.get(contextId) ?? null };
 }
 
 // ─── Media info loader ───

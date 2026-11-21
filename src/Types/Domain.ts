@@ -309,10 +309,10 @@ export const fdaDrugLabelCandidateSchema = z.object({
   routes: z.array(z.string()),
   productRxcuis: z.array(z.string()),
   dailymedUrl: z.string().url(),
-  /** Application holder from Drugs@FDA. Absent in snapshots frozen before 2026-10-24. */
-  applicant: z.string().nullable().optional(),
+  /** Application holder from Drugs@FDA. */
+  applicant: z.string().nullable(),
   /** False for a repackager or relabeler copy, which can lag the applicant's current label. */
-  labelerIsApplicant: z.boolean().nullable().optional(),
+  labelerIsApplicant: z.boolean().nullable(),
   /** openFDA omits some current applicant labels that DailyMed carries. */
   labelSource: z.enum(["openfda", "dailymed"]).optional(),
 });

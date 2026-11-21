@@ -274,6 +274,9 @@ function normalizeLabelCandidate(raw: RawLabel): FdaDrugLabelCandidate {
     routes: uniqueStrings(openfda?.route),
     productRxcuis: uniqueStrings(openfda?.rxcui),
     dailymedUrl: dailymedLabelUrl(setId),
+    // Drugs@FDA names the holder afterwards (LabelApplicants.ts); null until it does.
+    applicant: null,
+    labelerIsApplicant: null,
     labelSource: "openfda",
   };
 }
