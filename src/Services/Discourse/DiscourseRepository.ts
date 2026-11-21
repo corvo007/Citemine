@@ -7,7 +7,7 @@ import { z } from "zod";
 import { db } from "@/DB/Client";
 import { evidenceObjects, paperDiscourseSpans, retrievalViews, works } from "@/DB/Schema";
 import type { PassageText } from "@/Lib/Discourse/ModelInput";
-import { ctxId } from "@/Services/Query/Evidence";
+import { ctxId } from "@/Lib/Evidence/ContextIds";
 import { DISCOURSE_FUNCTIONS, type DiscourseManifest } from "@/Types/Discourse";
 
 export type DiscourseStatus = "pending" | "processing" | "ready" | "failed" | "skipped";

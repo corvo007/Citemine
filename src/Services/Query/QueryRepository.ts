@@ -1,6 +1,6 @@
 import { db } from "@/DB/Client";
 import { queries, queryFilters, contexts, evidenceObjects, media, works, queryGroupMembers } from "@/DB/Schema";
-import { safeParseAuthors } from "@/Services/Query/Evidence";
+import { safeParseAuthors } from "@/Lib/Paper/StoredAuthors";
 import { timingsSchema, jsonArraySchema } from "@/Types/Query";
 import type { LiteraturePreference, QueryFilters, QueryListParams } from "@/Types/Query";
 import { extractionIssueSchema } from "@/Types/Retrieval";

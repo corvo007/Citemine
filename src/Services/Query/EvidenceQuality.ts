@@ -3,7 +3,7 @@ import { sqlite } from "@/DB/Client";
 import type { CandidateEvidence } from "@/Types/Query";
 import { deduplicateExactTextEvidence } from "@/Lib/Evidence/EvidenceDedup";
 import { stripContextPrefix } from "@/Lib/Evidence/ContextPrefix";
-import { effectiveScore } from "@/Services/Query/Evidence";
+import { effectiveScore } from "@/Lib/Evidence/EvidenceScore";
 import { isCompleteTableView } from "@/Lib/Evidence/TableEvidence";
 import {
   authoritativeEvidenceViewSchema,

@@ -1,10 +1,11 @@
 import { XMLParser } from "fast-xml-parser";
 import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
-import { extractDomain, parseYear } from "@/Providers/Search/DomainUtils";
+import { urlHostname } from "@/Lib/Acquisition/UrlHost";
+import { parseYear } from "@/Lib/Paper/PublicationYear";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
-import { cascadeSearch } from "@/Providers/Search/SearchHelpers";
+import { cascadeSearch } from "@/Providers/Search/CascadeSearch";
 import type { SearchAdapter } from "./Types";
 import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
@@ -168,7 +169,7 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
     isRetracted: retractedByTitle(p.title),
     pdfUrl: p.pdfUrl ?? null,
     landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
+    publisherDomain: urlHostname(landingPageUrl),
     journal: p.journalRef ?? null,
     abstract: cleanAbstractText(p.summary),
     arxivId: p.arxivId,

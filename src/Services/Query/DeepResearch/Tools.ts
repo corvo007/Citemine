@@ -42,7 +42,8 @@ import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy
 import { getSettings } from "@/Services/Settings";
 import { getS2Recommendations } from "@/Providers/Search/SemanticScholar";
 import { normalizeS2Paper } from "@/Providers/Search/SemanticScholar";
-import { sanitizeLlmArgs, parseLlmArgs, formatEvidenceBlocks, formatChunkLabel } from "@/Lib/Models/LlmHelpers";
+import { sanitizeLlmArgs, parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
+import { formatEvidenceBlocks, formatChunkLabel } from "@/Lib/Evidence/EvidenceBlocks";
 import { limitChunksPerPaper } from "@/Services/Query/DeepResearch/EvidenceIdentity";
 import { refreshPaperEvidence, registerPaperEvidence } from "@/Services/Query/DeepResearch/PaperEvidenceLedger";
 import { log } from "@/Lib/Logger";

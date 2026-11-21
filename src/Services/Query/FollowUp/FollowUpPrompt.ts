@@ -8,7 +8,7 @@ import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
 import type { FollowUpPassage, FollowUpRecord } from "@/Types/FollowUp";
 import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
-import { ctxId } from "@/Services/Query/Evidence";
+import { ctxId } from "@/Lib/Evidence/ContextIds";
 import { domainReference } from "@/Services/Query/DeepResearch/DomainReference";
 
 /** A passage already on the reader's page, shown to the model under its thread number. */

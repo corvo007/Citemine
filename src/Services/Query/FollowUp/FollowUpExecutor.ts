@@ -5,7 +5,7 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { log } from "@/Lib/Logger";
 import { extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
-import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmHelpers";
+import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import {
   abstractContextId,
   abstractSourceKey,
@@ -15,11 +15,11 @@ import {
 } from "@/Lib/Evidence/AbstractEvidence";
 import { getSettings } from "@/Services/Settings";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
-import { createLibrary } from "@/Services/Library/Management";
+import { createLibrary } from "@/Services/Library/Libraries";
 import { findCorpusMatches } from "@/Services/Library/CorpusMatches";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { attachQueryLibrary, getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
-import { ctxId } from "@/Services/Query/Evidence";
+import { ctxId } from "@/Lib/Evidence/ContextIds";
 import { runAgentLoop, type ToolContext, type ToolExecutor } from "@/Services/Query/DeepResearch/AgentLoop";
 import { RESEARCH_AGENT_TOOLS, executeTool, resolveTools } from "@/Services/Query/DeepResearch/Tools";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";

@@ -19,7 +19,7 @@ import { getSettings } from "@/Services/Settings";
 import { planQuery } from "@/Services/Query/QueryPlanner";
 import { buildSystemPrompt, buildUserPrompt } from "@/Services/Query/AnswerPrompt";
 import { loadDocMetadata, loadExtractionIssues } from "@/Services/Query/EvidenceBuilder";
-import { ctxId } from "@/Services/Query/Evidence";
+import { ctxId } from "@/Lib/Evidence/ContextIds";
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { getLanguageDistribution } from "@/Services/Library/PaperRepository";
 import type { CandidateEvidence } from "@/Types/Query";

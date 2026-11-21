@@ -9,7 +9,8 @@ import type {
 import { recentSinceYear } from "@/Lib/Query/OnlineRankScoring";
 import type { DocMeta } from "@/Services/Query/EvidenceBuilder";
 import type { ExtractionIssue } from "@/Types/Retrieval";
-import { ctxId, metaId, TIER_LABELS } from "@/Services/Query/Evidence";
+import { ctxId, metaId } from "@/Lib/Evidence/ContextIds";
+import { TIER_LABELS } from "@/Lib/Evidence/EvidenceScore";
 import { formatAbstractEvidence } from "@/Lib/Evidence/AbstractEvidence";
 import { isAbstractSection } from "@/Lib/Evidence/ChunkFilter";
 import { formatCitedPapers } from "@/Lib/Query/PaperMentions";

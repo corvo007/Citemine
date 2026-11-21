@@ -25,7 +25,7 @@ import { contexts, paperReferences, retrievalViews, works } from "@/DB/Schema";
 import { initLogger } from "@/Lib/Logger";
 import { plainMetadataText } from "@/Lib/Paper/MetadataText";
 import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
-import { safeParseAuthors } from "@/Services/Query/Evidence";
+import { safeParseAuthors } from "@/Lib/Paper/StoredAuthors";
 
 const apply = process.argv.slice(2).includes("--apply");
 await initLogger({ mode: "cli", level: process.env["LOG_LEVEL"] ?? "warn" });

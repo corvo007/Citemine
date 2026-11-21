@@ -1,4 +1,4 @@
-import { effectiveScore } from "@/Services/Query/Evidence";
+import { effectiveScore } from "@/Lib/Evidence/EvidenceScore";
 import type { CandidateEvidence } from "@/Types/Query";
 
 const MAX_PER_WORK = 2;

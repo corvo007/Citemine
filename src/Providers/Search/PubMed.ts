@@ -2,10 +2,10 @@ import { z } from "zod";
 import { parseEach } from "@/Lib/ParseEach";
 import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
-import { extractDomain } from "@/Providers/Search/DomainUtils";
+import { urlHostname } from "@/Lib/Acquisition/UrlHost";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { buildEuropePmcQueries } from "@/Providers/Search/QueryBuilder";
-import { cascadeSearch } from "@/Providers/Search/SearchHelpers";
+import { cascadeSearch } from "@/Providers/Search/CascadeSearch";
 import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/Paper/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
@@ -322,7 +322,7 @@ export function normalizeEuropePmcEntry(p: EuropePmcResult): NormalizedPaper {
     isRetracted: retractedByTitle(p.title),
     pdfUrl: getPreprintPdfUrl(doi, journal) ?? getEuropePmcPdfUrls(p)[0] ?? null,
     landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
+    publisherDomain: urlHostname(landingPageUrl),
     journal,
     abstract: cleanAbstractText(p.abstractText),
     pmid: p.pmid,

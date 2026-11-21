@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/DB/Client";
 import { evidenceObjects } from "@/DB/Schema";
 import { enclosingSectionKind } from "@/Lib/Evidence/SectionKind";
-import { ctxId } from "@/Services/Query/Evidence";
+import { ctxId } from "@/Lib/Evidence/ContextIds";
 import type { SectionKind } from "@/Types/Retrieval";
 
 const ID_BATCH = 900;

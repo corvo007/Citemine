@@ -9,7 +9,7 @@
 
 import { extractCanonicalCitationIds, remapShortCitations } from "@/Lib/Report/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
-import { formatEvidenceBlocks } from "@/Lib/Models/LlmHelpers";
+import { formatEvidenceBlocks } from "@/Lib/Evidence/EvidenceBlocks";
 import type { RetrieveResult } from "@/Types/Library";
 
 let passed = 0;

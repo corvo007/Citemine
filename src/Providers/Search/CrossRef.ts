@@ -6,7 +6,7 @@ import { ProviderError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { extractDomain } from "@/Providers/Search/DomainUtils";
+import { urlHostname } from "@/Lib/Acquisition/UrlHost";
 import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
 import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
 import { parseEach } from "@/Lib/ParseEach";
@@ -191,7 +191,7 @@ export function normalizeCrossRefWork(p: CrossRefWork): NormalizedPaper {
     isRetracted: retractedByTitle(p.title?.[0]),
     pdfUrl: p.link?.find((l) => l["content-type"] === "application/pdf")?.URL ?? getPreprintPdfUrl(p.DOI, journal),
     landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
+    publisherDomain: urlHostname(landingPageUrl),
     journal: journal == null ? null : plainMetadataText(journal),
     abstract: cleanAbstractText(p.abstract),
     volume: p.volume ?? null,

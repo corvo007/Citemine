@@ -22,7 +22,7 @@ import { getPaperReferences, getPaperCitations, noLookupIdentifier } from "@/Ser
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 import { libraryTargetSchema, removePaperBodySchema, PAPER_LIST_MAX_LIMIT } from "@/Types/Library";
-import { getLibrary } from "@/Services/Library/Management";
+import { getLibrary } from "@/Services/Library/Libraries";
 import { mcpIngestPapersSchema, mcpReadPaperSchema } from "@/Types/MCP";
 import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { fromStoredLocation, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";

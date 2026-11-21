@@ -30,7 +30,7 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID, TID_BACKGROUND } from "@/Lib/Pipeline/Tracer";
 import { funnelKey, type PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { NotFoundError, InternalError } from "@/Lib/Errors/ApiError";
-import { getLibrary } from "@/Services/Library/Management";
+import { getLibrary } from "@/Services/Library/Libraries";
 import { log } from "@/Lib/Logger";
 import { SEARCH_DEADLINE_MS, ACQUISITION_CONCURRENCY } from "@/Lib/Pipeline/PipelineConstants";
 import { getRerankerProvider } from "@/Services/ProviderInstances";

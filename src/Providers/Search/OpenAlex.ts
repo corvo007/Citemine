@@ -5,7 +5,7 @@ import { ProviderError } from "@/Lib/Errors/ApiError";
 import { openAlexFetch } from "./OpenAlexClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { plainMetadataText } from "@/Lib/Paper/MetadataText";
-import { extractDomain } from "@/Providers/Search/DomainUtils";
+import { urlHostname } from "@/Lib/Acquisition/UrlHost";
 import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/Paper/LanguageNormalize";
 import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
@@ -243,7 +243,7 @@ export function normalizeOpenAlexWork(p: OpenAlexWork): NormalizedPaper {
     isRetracted: p.is_retracted || retractedByTitle(p.title),
     pdfUrl: p.open_access.oa_url ?? getPreprintPdfUrl(doi, journal),
     landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
+    publisherDomain: urlHostname(landingPageUrl),
     journal,
     abstract: cleanAbstractText(invertAbstract(p.abstract_inverted_index)),
     pmid: p.ids?.pmid?.match(/\/(\d+)$/)?.[1] ?? null,

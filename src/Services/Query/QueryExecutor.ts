@@ -24,12 +24,12 @@ import {
 } from "@/Services/Query/LocalRetrieval";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
-import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/Query/QueryRoutes";
+import { uniqueQueryTexts, unseenQueryTexts, uniqueRouteCandidates } from "@/Lib/Query/RouteDedup";
 import { localConceptGroups } from "@/Lib/Query/LexicalConcepts";
 import { rrfFuse } from "@/Services/Query/RRF";
 import { rerank } from "@/Services/Query/Reranker";
 import { fuseCandidates, bestViewPerObject, keepCitedPapers } from "@/Services/Query/CandidateFusion";
-import { ctxId, metaId } from "@/Services/Query/Evidence";
+import { ctxId, metaId } from "@/Lib/Evidence/ContextIds";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { questionNamingCitedPapers, questionWithoutCitations } from "@/Lib/Query/PaperMentions";
 import { onlineSearch } from "@/Services/Online/OnlineSearch";

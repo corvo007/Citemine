@@ -4,7 +4,7 @@ import { withRetry } from "@/Lib/Concurrency/Retry";
 import { ProviderError, RateLimitError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { http } from "@/Lib/HttpClient";
-import { extractDomain } from "@/Providers/Search/DomainUtils";
+import { urlHostname } from "@/Lib/Acquisition/UrlHost";
 import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { plainMetadataText } from "@/Lib/Paper/MetadataText";
@@ -467,7 +467,7 @@ export function normalizeS2Paper(p: S2Paper): NormalizedPaper {
     isRetracted: p.isRetracted || retractedByTitle(p.title),
     pdfUrl,
     landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
+    publisherDomain: urlHostname(landingPageUrl),
     journal,
     abstract: cleanAbstractText(p.abstract),
     s2Id: p.paperId,

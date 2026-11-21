@@ -4,7 +4,7 @@ import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { plainMetadataText } from "@/Lib/Paper/MetadataText";
-import { extractDomain } from "@/Providers/Search/DomainUtils";
+import { urlHostname } from "@/Lib/Acquisition/UrlHost";
 import { getPreprintPdfUrl } from "@/Lib/Acquisition/PreprintUrls";
 import { normalizeLanguageCode } from "@/Lib/Paper/LanguageNormalize";
 import type { SearchAdapter } from "./Types";
@@ -132,7 +132,7 @@ export function normalizeCoreWork(p: CoreWork): NormalizedPaper {
     pdfUrl: p.sourceFulltextUrls?.[0] ?? getPreprintPdfUrl(doi, journal),
     pdfUrlAlternates: p.sourceFulltextUrls.length > 1 ? p.sourceFulltextUrls.slice(1) : undefined,
     landingPageUrl,
-    publisherDomain: extractDomain(landingPageUrl),
+    publisherDomain: urlHostname(landingPageUrl),
     journal,
     abstract: cleanAbstractText(p.abstract),
     isOpenAccess: true,

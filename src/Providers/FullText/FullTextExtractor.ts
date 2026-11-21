@@ -19,6 +19,7 @@ import { extractHtmlViaHttp } from "@/Providers/FullText/HtmlContentExtractor";
 import { parsePmcXml } from "./ApiExtractor";
 import { convertToContentRegions } from "./Types";
 import { assessBodyPresence, isPaywallPreview } from "@/Lib/FullText/BodyPresence";
+import { urlHostname } from "@/Lib/Acquisition/UrlHost";
 import { lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
 
 /**
@@ -29,14 +30,6 @@ import { lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
 const PMC_TIMEOUT_MS = 10000;
 /** Publisher HTML when the html_scraper entry is absent; its own timeoutMs applies otherwise. */
 const HTML_TIMEOUT_MS = 15000;
-
-function extractDomainFromUrl(url: string): string | null {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Try to extract full text from a paper.
@@ -76,7 +69,7 @@ export async function tryExtractFullText(
       landingUrl = null;
     }
   }
-  const domain = landingUrl != null ? extractDomainFromUrl(landingUrl) : paper.publisherDomain;
+  const domain = landingUrl != null ? urlHostname(landingUrl) : paper.publisherDomain;
 
   let strategies =
     landingUrl != null ? getStrategiesForUrl(landingUrl) : domain != null ? getStrategiesForDomain(domain) : [];

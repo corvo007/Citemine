@@ -1,4 +1,4 @@
-import { createLibrary, findLibrary, getLibrary, renameLibrary } from "@/Services/Library/Management";
+import { createLibrary, findLibrary, getLibrary, renameLibrary } from "@/Services/Library/Libraries";
 import { attachQueryLibrary } from "@/Services/Query/QueryRepository";
 import { researchLibraryEventSchema } from "@/Types/Library";
 import { BadRequestError } from "@/Lib/Errors/ApiError";

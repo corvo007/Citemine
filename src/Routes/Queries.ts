@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { getLibrary } from "@/Services/Library/Management";
+import { getLibrary } from "@/Services/Library/Libraries";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Server/Validator";
 import { executeQuery } from "@/Services/Query/QueryExecutor";

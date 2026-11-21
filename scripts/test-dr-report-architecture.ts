@@ -9,7 +9,7 @@ import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
-import { formatEvidenceBlocks } from "@/Lib/Models/LlmHelpers";
+import { formatEvidenceBlocks } from "@/Lib/Evidence/EvidenceBlocks";
 import {
   extractFigures,
   figureRuleIssue,
@@ -79,7 +79,7 @@ import {
 } from "@/Services/Query/DeepResearch/Writer";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
-import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmHelpers";
+import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
 import { canonicalDatabaseId } from "@/Providers/Domain/DatabaseShared";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";

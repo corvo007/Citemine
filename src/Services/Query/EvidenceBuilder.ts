@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { db, sqlite } from "@/DB/Client";
 import { contexts, works, evidenceObjects, media } from "@/DB/Schema";
-import { ctxId, metaId, effectiveScore, safeParseAuthors } from "@/Services/Query/Evidence";
+import { ctxId, metaId } from "@/Lib/Evidence/ContextIds";
+import { effectiveScore } from "@/Lib/Evidence/EvidenceScore";
+import { safeParseAuthors } from "@/Lib/Paper/StoredAuthors";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { CandidateEvidence, MetadataFallback } from "@/Types/Query";
 import { extractionIssueSchema, type ExtractionIssue, type SectionKind } from "@/Types/Retrieval";
