@@ -1,4 +1,4 @@
-import { searchEuropePmc, normalizeEuropePmcEntry, type EuropePmcResult } from "@/Providers/Search/PubMed";
+import { searchEuropePmc, normalizeEuropePmcEntry, type EuropePmcResult } from "@/Providers/Clients/EuropePmc";
 import { buildEuropePmcQueries } from "@/Providers/Search/QueryBuilder";
 import { cascadeSearch } from "@/Providers/Search/CascadeSearch";
 import type { SearchAdapter } from "./Types";

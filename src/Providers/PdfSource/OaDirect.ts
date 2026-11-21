@@ -2,7 +2,7 @@ import type { PdfSourceAdapter } from "./Types";
 import { getPublisherByDoi } from "@/Lib/Paper/DoiPrefix";
 import { http } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
-import { getEuropePmcPdfUrls, lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
+import { getEuropePmcPdfUrls, lookupEuropePmcByDoi } from "@/Providers/Clients/EuropePmc";
 import { isArticlePdfCandidate } from "@/Lib/Acquisition/ArticlePdfUrl";
 import { z } from "zod";
 

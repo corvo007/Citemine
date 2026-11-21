@@ -3,7 +3,7 @@
  * Run: yarn tsx scripts/test-reference-metadata.ts
  */
 
-import { normalizeEuropePmcEntry, parseEuropePmcResponse } from "@/Providers/Search/PubMed";
+import { normalizeEuropePmcEntry, parseEuropePmcResponse } from "@/Providers/Clients/EuropePmc";
 import { buildMissingWorkMetadataPatch } from "@/Services/Ingestion/IngestionRepository";
 import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 import { assembleReport } from "@/Lib/Report/Assembly";

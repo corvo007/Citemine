@@ -12,7 +12,7 @@
 
 import { buildEuropePmcQueries, buildArxivQueries, buildGoogleScholarQueries } from "@/Providers/Search/QueryBuilder";
 import { searchArxiv } from "@/Providers/Search/ArXiv";
-import { searchPubMed } from "@/Providers/Search/PubMed";
+import { searchPubMed } from "@/Providers/Clients/EuropePmc";
 import { searchBioRxiv } from "@/Providers/Search/BioRxiv";
 import { searchS2Browser } from "@/Providers/Search/SemanticScholarBrowser";
 import { searchCrossRef } from "@/Providers/Search/CrossRef";

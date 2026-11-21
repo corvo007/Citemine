@@ -26,7 +26,7 @@ import { parsePmcXml } from "@/Providers/FullText/JatsXml";
 import { convertToContentRegions } from "./Types";
 import { assessBodyPresence, isPaywallPreview } from "@/Lib/FullText/BodyPresence";
 import { urlHostname } from "@/Lib/Acquisition/UrlHost";
-import { lookupEuropePmcByDoi } from "@/Providers/Search/PubMed";
+import { lookupEuropePmcByDoi } from "@/Providers/Clients/EuropePmc";
 
 /**
  * PMC fetches succeed in 6-8s; failures stretch to 18s+ waiting for timeout.
