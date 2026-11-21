@@ -14,7 +14,7 @@ import {
   type RetrievalBody,
   type IngestionBody,
   type ZoteroConfig,
-  requiredCredentials,
+  llmProviderConfigSchema,
   pruneRoleAssignments,
 } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
@@ -25,6 +25,14 @@ import { presetNameSchema } from "@/Types/Preset";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 import { zoteroConfigSchema } from "@/Types/Zotero";
+import {
+  downloadProviderSchema,
+  fullTextProviderSchema,
+  ocrProviderSchema,
+  pdfSourceProviderSchema,
+  searchProviderSchema,
+} from "@/Types/ProviderSettings";
+import { keepSecrets, missingRequired, providerSchema } from "@/Lib/ProviderRouting/ProviderFields";
 import { z } from "zod";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync } from "node:fs";
@@ -145,26 +153,20 @@ function replaceSettings(validated: StoredSettings, expectedVersion?: number): S
  * In-flight DB-edited settings are trusted; only external snapshots get this pass.
  */
 function disableMissingCredentials(rs: StoredSettings): void {
-  const checkAndDisable = (p: { enabled?: boolean; [key: string]: unknown }, providerKey: string): void => {
-    const fields = requiredCredentials[providerKey];
-    if (fields == null || fields.length === 0) return;
-    const missing = fields.filter((f) => {
-      const v = p[f];
-      return v == null || (typeof v === "string" && v.length === 0);
-    });
-    if (missing.length > 0 && p.enabled !== false) {
-      p.enabled = false;
-      log.warn({ module: "Config" }, `${providerKey} disabled — missing: ${missing.join(", ")}`);
+  const check = (config: { enabled: boolean }, name: string, schema: z.ZodObject | null): void => {
+    const missing = schema != null ? missingRequired(schema, config) : [];
+    if (missing.length > 0 && config.enabled) {
+      config.enabled = false;
+      log.warn({ module: "Config" }, `${name} disabled — missing: ${missing.join(", ")}`);
     }
   };
-
-  // LLM providers: discriminator field is `type`, not `provider`
-  for (const p of rs.llmProviders) checkAndDisable(p, p.type);
-  for (const p of rs.ocr.providers) checkAndDisable(p, p.provider);
-  for (const p of rs.onlineSearch.searchProviders) checkAndDisable(p, p.provider);
-  for (const p of rs.onlineSearch.pdfSourceProviders) checkAndDisable(p, p.provider);
-  for (const p of rs.onlineSearch.fullTextProviders) checkAndDisable(p, p.provider);
-  for (const p of rs.onlineSearch.downloadProviders) checkAndDisable(p, p.provider);
+  const os = rs.onlineSearch;
+  for (const p of rs.llmProviders) check(p, p.type, llmProviderConfigSchema);
+  for (const p of rs.ocr.providers) check(p, p.provider, providerSchema(ocrProviderSchema, p.provider));
+  for (const p of os.searchProviders) check(p, p.provider, providerSchema(searchProviderSchema, p.provider));
+  for (const p of os.pdfSourceProviders) check(p, p.provider, providerSchema(pdfSourceProviderSchema, p.provider));
+  for (const p of os.fullTextProviders) check(p, p.provider, providerSchema(fullTextProviderSchema, p.provider));
+  for (const p of os.downloadProviders) check(p, p.provider, providerSchema(downloadProviderSchema, p.provider));
 }
 
 /** Reset settings to factory defaults (including credentials). Preserves papers, queries, libraries.
@@ -363,60 +365,37 @@ function copyCredentials(current: StoredSettings, target: StoredSettings): Store
   updated.reranker.apiKey = current.reranker.apiKey;
   updated.zotero.bbtToken = current.zotero.bbtToken;
 
-  updated.ocr.providers = updated.ocr.providers.map((provider) => {
-    const currentProvider = current.ocr.providers.find((p) => p.provider === provider.provider);
-    if (currentProvider == null) return provider;
-    if (provider.provider === "paddleocr" && currentProvider.provider === "paddleocr") {
-      return { ...provider, token: currentProvider.token };
-    }
-    if (provider.provider === "mineru" && currentProvider.provider === "mineru") {
-      return { ...provider, token: currentProvider.token };
-    }
-    if (provider.provider === "glm_ocr" && currentProvider.provider === "glm_ocr") {
-      return { ...provider, apiKey: currentProvider.apiKey };
-    }
-    return provider;
-  });
-
-  updated.onlineSearch.searchProviders = updated.onlineSearch.searchProviders.map((provider) => {
-    const currentProvider = current.onlineSearch.searchProviders.find((p) => p.provider === provider.provider);
-    if (currentProvider == null) return provider;
-    if (provider.provider === "semantic_scholar_internal" && currentProvider.provider === "semantic_scholar_internal") {
-      return { ...provider, proxyUrl: currentProvider.proxyUrl };
-    }
-    if (provider.provider === "openalex") {
-      return currentProvider.provider === "openalex" ? { ...provider, apiKey: currentProvider.apiKey } : provider;
-    }
-    if ("apiKey" in provider && "apiKey" in currentProvider) return { ...provider, apiKey: currentProvider.apiKey };
-    return provider;
-  });
-
-  updated.onlineSearch.pdfSourceProviders = updated.onlineSearch.pdfSourceProviders.map((provider) => {
-    const currentProvider = current.onlineSearch.pdfSourceProviders.find((p) => p.provider === provider.provider);
-    if (currentProvider == null) return provider;
-    if (provider.provider === "unpaywall" && currentProvider.provider === "unpaywall") {
-      return { ...provider, email: currentProvider.email };
-    }
-    if (provider.provider === "wiley_tdm" && currentProvider.provider === "wiley_tdm") {
-      return { ...provider, token: currentProvider.token };
-    }
-    return provider;
-  });
-
-  updated.onlineSearch.fullTextProviders = updated.onlineSearch.fullTextProviders.map((provider) => {
-    const currentProvider = current.onlineSearch.fullTextProviders.find((p) => p.provider === provider.provider);
-    if (currentProvider == null) return provider;
-    if (provider.provider === "elsevier_api" && currentProvider.provider === "elsevier_api") {
-      return { ...provider, apiKey: currentProvider.apiKey, insttoken: currentProvider.insttoken };
-    }
-    if (provider.provider === "springer_api" && currentProvider.provider === "springer_api") {
-      return { ...provider, apiKey: currentProvider.apiKey };
-    }
-    if (provider.provider === "html_scraper" && currentProvider.provider === "html_scraper") {
-      return { ...provider, capsolverApiKey: currentProvider.capsolverApiKey };
-    }
-    return provider;
-  });
+  // Each provider's credentials are the fields its schema marks secret (Lib/ProviderRouting/ProviderFields.ts).
+  const os = updated.onlineSearch;
+  const was = current.onlineSearch;
+  updated.ocr.providers = updated.ocr.providers.map((p) =>
+    keepSecrets(
+      ocrProviderSchema,
+      p,
+      current.ocr.providers.find((c) => c.provider === p.provider),
+    ),
+  );
+  os.searchProviders = os.searchProviders.map((p) =>
+    keepSecrets(
+      searchProviderSchema,
+      p,
+      was.searchProviders.find((c) => c.provider === p.provider),
+    ),
+  );
+  os.pdfSourceProviders = os.pdfSourceProviders.map((p) =>
+    keepSecrets(
+      pdfSourceProviderSchema,
+      p,
+      was.pdfSourceProviders.find((c) => c.provider === p.provider),
+    ),
+  );
+  os.fullTextProviders = os.fullTextProviders.map((p) =>
+    keepSecrets(
+      fullTextProviderSchema,
+      p,
+      was.fullTextProviders.find((c) => c.provider === p.provider),
+    ),
+  );
 
   const presetEasyScholar = updated.journalQuality.easyScholar ?? { enabled: false, secretKey: "" };
   updated.journalQuality.easyScholar = {

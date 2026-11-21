@@ -297,7 +297,7 @@ function DownloadProviderList({
 }) {
   const { t } = useTranslation();
   const providers = onlineSearch.downloadProviders;
-  const options = downloadProviderOptions(t("settings.connectorTitle"));
+  const options = downloadProviderOptions(t);
   const update = (index: number, patch: Partial<DownloadProviderConfig>) =>
     setOnlineSearch({
       ...onlineSearch,

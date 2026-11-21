@@ -47,7 +47,7 @@ export const llmProviderConfigSchema = z.object({
   name: z.string().min(1),
   type: z.enum(["openai", "anthropic", "gemini"]),
   apiHost: httpUrlSchema,
-  apiKey: z.string().default(""),
+  apiKey: z.string().default("").meta({ secret: true, required: true }),
   enabled: z.boolean().default(true),
   models: z.array(llmModelEntrySchema).default([]),
 });
@@ -332,42 +332,6 @@ export const llmBodySchema = llmRoleAssignmentsSchema;
 
 /** POST /api/settings/deepResearch — DR step/round limits */
 export const deepResearchBodySchema = deepResearchConfigSchema;
-
-// ── Required credentials per provider ──────────────────────
-// Maps provider name → fields that must be non-empty for the provider to function.
-// Used by validateProviderCredentials() to auto-disable misconfigured providers.
-
-export const requiredCredentials: Record<string, readonly string[]> = {
-  // LLM
-  openai: ["apiKey"],
-  anthropic: ["apiKey"],
-  gemini: ["apiKey"],
-  // OCR
-  paddleocr: ["token"],
-  mineru: ["token"],
-  glm_ocr: ["apiKey"],
-  local_docling: [], // no credentials needed
-  // Search
-  semantic_scholar: [], // apiKey optional (works without, just rate-limited)
-  semantic_scholar_internal: [],
-  crossref: [],
-  openalex: [],
-  arxiv: [],
-  pubmed: [],
-  biorxiv: [],
-  core: [], // apiKey optional
-  // PDF sources
-  scihub: ["mirror"],
-  unpaywall: ["email"],
-  wiley_tdm: ["token"],
-  oa_direct: [],
-  // Full-text
-  elsevier_api: ["apiKey"],
-  springer_api: ["apiKey"],
-  html_scraper: [],
-  // Download
-  fetch: [],
-};
 
 // --- Stored settings (persisted to DB — role assignments are model IDs) ---
 export const storedSettingsSchema = z.object({

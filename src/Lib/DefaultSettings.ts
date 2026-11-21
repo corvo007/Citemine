@@ -82,7 +82,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     acquisitionMode: "race",
     s2Recommendations: false,
     searchProviders: [
-      { provider: "semantic_scholar", enabled: true, timeoutMs: 15000 },
+      { provider: "semantic_scholar", enabled: true, apiKey: "", timeoutMs: 15000 },
       { provider: "semantic_scholar_internal", enabled: false, proxyUrl: "", timeoutMs: 45000 },
       { provider: "crossref", enabled: true, timeoutMs: 15000 },
       { provider: "openalex", enabled: true, apiKey: "", timeoutMs: 15000 },

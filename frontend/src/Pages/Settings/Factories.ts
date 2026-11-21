@@ -9,6 +9,14 @@ import type {
   ReferenceProviderConfig,
   SearchProviderConfig,
 } from "@/Lib/Api/Types";
+import type { GlobalMeta } from "zod";
+import {
+  downloadProviderSchema,
+  fullTextProviderSchema,
+  ocrProviderSchema,
+  pdfSourceProviderSchema,
+  searchProviderSchema,
+} from "@/Types/ProviderSettings";
 
 /**
  * A model entry added by hand ("Add") or picked from a provider's discovered models. It gets a stable
@@ -46,16 +54,15 @@ export function keepOfferedModels(roles: LlmRoleAssignments, providers: LlmProvi
   };
 }
 
-export const SEARCH_PROVIDER_OPTIONS: Array<{ value: SearchProviderConfig["provider"]; label: string }> = [
-  { value: "semantic_scholar", label: "Semantic Scholar" },
-  { value: "semantic_scholar_internal", label: "Semantic Scholar Internal (WAF)" },
-  { value: "crossref", label: "CrossRef" },
-  { value: "openalex", label: "OpenAlex" },
-  { value: "arxiv", label: "arXiv" },
-  { value: "pubmed", label: "PubMed" },
-  { value: "biorxiv", label: "bioRxiv" },
-  { value: "core", label: "CORE" },
-];
+/** A provider's display name is its schema's title; a schema may name an interface string to translate instead. */
+function choice<T extends string>(value: T, meta: GlobalMeta | undefined, t?: (key: string) => string) {
+  const key = meta?.["titleKey"];
+  return { value, label: typeof key === "string" && t != null ? t(key) : (meta?.title ?? value) };
+}
+
+export const SEARCH_PROVIDER_OPTIONS = searchProviderSchema.options.map((o) =>
+  choice(o.shape.provider.value, o.meta()),
+);
 
 export const REFERENCE_PROVIDER_OPTIONS: Array<{ value: ReferenceProviderConfig["provider"]; label: string }> = [
   { value: "openalex", label: "OpenAlex" },
@@ -64,101 +71,30 @@ export const REFERENCE_PROVIDER_OPTIONS: Array<{ value: ReferenceProviderConfig[
   { value: "crossref", label: "CrossRef" },
 ];
 
-export const PDF_SOURCE_OPTIONS: Array<{ value: PdfSourceProviderConfig["provider"]; label: string }> = [
-  { value: "oa_direct", label: "OA Direct" },
-  { value: "unpaywall", label: "Unpaywall" },
-  { value: "scihub", label: "Sci-Hub" },
-  { value: "wiley_tdm", label: "Wiley TDM" },
-];
+export const PDF_SOURCE_OPTIONS = pdfSourceProviderSchema.options.map((o) => choice(o.shape.provider.value, o.meta()));
 
-/** The connector goes by the name its settings card gives it, in the interface language. */
-export function downloadProviderOptions(
-  connectorLabel: string,
-): Array<{ value: DownloadProviderConfig["provider"]; label: string }> {
-  return [
-    { value: "browser_extension", label: connectorLabel },
-    { value: "fetch", label: "Fetch" },
-  ];
+export function downloadProviderOptions(t: (key: string) => string) {
+  return downloadProviderSchema.options.map((o) => choice(o.shape.provider.value, o.meta(), t));
 }
 
-export const FULLTEXT_PROVIDER_OPTIONS: Array<{ value: FullTextProviderConfig["provider"]; label: string }> = [
-  { value: "html_scraper", label: "HTML Scraper" },
-  { value: "elsevier_api", label: "Elsevier API" },
-  { value: "springer_api", label: "Springer API" },
-];
+export const FULLTEXT_PROVIDER_OPTIONS = fullTextProviderSchema.options.map((o) =>
+  choice(o.shape.provider.value, o.meta()),
+);
 
-export const OCR_PROVIDER_OPTIONS: Array<{ value: OcrProviderConfig["provider"]; label: string }> = [
-  { value: "local_docling", label: "Local Docling" },
-  { value: "paddleocr", label: "PaddleOCR" },
-  { value: "mineru", label: "MinerU" },
-  { value: "glm_ocr", label: "GLM OCR" },
-];
+export const OCR_PROVIDER_OPTIONS = ocrProviderSchema.options.map((o) => choice(o.shape.provider.value, o.meta()));
 
 export function labelFor<T extends string>(options: Array<{ value: T; label: string }>, value: T): string {
   return options.find((option) => option.value === value)?.label ?? value;
 }
 
-export function createSearchProvider(provider: SearchProviderConfig["provider"]): SearchProviderConfig {
-  switch (provider) {
-    case "semantic_scholar":
-      return { provider, enabled: true, apiKey: "", timeoutMs: 15000 };
-    case "semantic_scholar_internal":
-      return { provider, enabled: false, proxyUrl: "", timeoutMs: 45000 };
-    case "core":
-      return { provider, enabled: true, apiKey: "", timeoutMs: 15000 };
-    default:
-      return { provider, enabled: true, timeoutMs: 15000 } as SearchProviderConfig;
-  }
-}
-
-export function createPdfSourceProvider(provider: PdfSourceProviderConfig["provider"]): PdfSourceProviderConfig {
-  switch (provider) {
-    case "scihub":
-      return { provider, enabled: true, mirror: "https://sci-hub.se", timeoutMs: 10000, skipHeadValidation: false };
-    case "unpaywall":
-      return { provider, enabled: true, email: "", timeoutMs: 10000, skipHeadValidation: true };
-    case "wiley_tdm":
-      return { provider, enabled: true, token: "", timeoutMs: 30000, skipHeadValidation: true };
-    case "oa_direct":
-      return { provider, enabled: true, skipHeadValidation: false };
-  }
-}
-
-export function createDownloadProvider(provider: DownloadProviderConfig["provider"]): DownloadProviderConfig {
-  return {
-    provider,
-    enabled: true,
-    timeoutMs: provider === "browser_extension" ? 45000 : 30000,
-  };
-}
-
-export function createFullTextProvider(provider: FullTextProviderConfig["provider"]): FullTextProviderConfig {
-  switch (provider) {
-    case "elsevier_api":
-      return { provider, enabled: true, apiKey: "", insttoken: "", timeoutMs: 30000 };
-    case "springer_api":
-      return { provider, enabled: true, apiKey: "", timeoutMs: 30000 };
-    case "html_scraper":
-      return { provider, enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false };
-  }
-}
-
-export function createOcrProvider(provider: OcrProviderConfig["provider"]): OcrProviderConfig {
-  switch (provider) {
-    case "paddleocr":
-      return { provider, enabled: true, token: "", timeoutMs: 900000 };
-    case "mineru":
-      return {
-        provider,
-        enabled: true,
-        token: "",
-        modelVersion: "vlm",
-        apiUrl: "https://mineru.net/api/v4",
-        timeoutMs: 180000,
-      };
-    case "glm_ocr":
-      return { provider, enabled: true, apiKey: "", timeoutMs: 60000 };
-    case "local_docling":
-      return { provider, enabled: true, confidenceThreshold: 0.25, enableTableRecognition: true };
-  }
-}
+/** A new entry: the provider's schema fills every field with its default. */
+export const createSearchProvider = (provider: SearchProviderConfig["provider"]): SearchProviderConfig =>
+  searchProviderSchema.parse({ provider });
+export const createPdfSourceProvider = (provider: PdfSourceProviderConfig["provider"]): PdfSourceProviderConfig =>
+  pdfSourceProviderSchema.parse({ provider });
+export const createDownloadProvider = (provider: DownloadProviderConfig["provider"]): DownloadProviderConfig =>
+  downloadProviderSchema.parse({ provider });
+export const createFullTextProvider = (provider: FullTextProviderConfig["provider"]): FullTextProviderConfig =>
+  fullTextProviderSchema.parse({ provider });
+export const createOcrProvider = (provider: OcrProviderConfig["provider"]): OcrProviderConfig =>
+  ocrProviderSchema.parse({ provider });

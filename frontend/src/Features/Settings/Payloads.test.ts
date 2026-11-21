@@ -26,7 +26,7 @@ describe("settings payload builders", () => {
       topCandidates: 10,
       acquisitionMode: "race",
       s2Recommendations: true,
-      searchProviders: [{ provider: "semantic_scholar", enabled: true, timeoutMs: 15000 }],
+      searchProviders: [{ provider: "semantic_scholar", enabled: true, apiKey: "", timeoutMs: 15000 }],
       pdfSourceProviders: [{ provider: "oa_direct", enabled: true, skipHeadValidation: false }],
       downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 30000 }],
       fullTextProviders: [

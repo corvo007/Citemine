@@ -150,7 +150,7 @@ describe("apiFetch", () => {
       stallThresholdMs: 10000,
       topCandidates: 8,
       acquisitionMode: "race",
-      searchProviders: [{ provider: "semantic_scholar", enabled: true, timeoutMs: 15000 }],
+      searchProviders: [{ provider: "semantic_scholar", enabled: true, apiKey: "", timeoutMs: 15000 }],
       pdfSourceProviders: [{ provider: "oa_direct", enabled: true, skipHeadValidation: false }],
       downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 30000 }],
       fullTextProviders: [
