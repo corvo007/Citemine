@@ -10,7 +10,7 @@ const drEventDataSchema = z
     agentId: z.string().optional(),
     subQuestion: z.string().optional(),
     tool: z.string().optional(),
-    /** A tool call's JSON arguments (runs before 2026-10-27 also put ingest progress text here). */
+    /** A tool call's JSON arguments. */
     detail: z.string().optional(),
     progress: progressLineSchema.optional(),
     stats: z.object({ steps: z.number().optional() }).passthrough().optional(),

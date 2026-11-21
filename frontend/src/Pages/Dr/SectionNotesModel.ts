@@ -22,7 +22,7 @@ export interface SectionNotes {
   direction: string | null;
   handoff: string | null;
   review: SectionReviewNote[];
-  /** Required findings left out because the run recorded no revision outcomes (runs before 2026-10-27). */
+  /** Required findings left out because the run stopped before its revision recorded their outcomes. */
   unrecordedRequired: number;
 }
 
@@ -100,11 +100,11 @@ function readReview(timeline: readonly DrTimelineEvent[]): { issues: ReviewIssue
       },
     ];
   });
-  // Revisions recorded before 2026-10-27 kept no outcomes: their required findings are not shown.
+  // A run that stopped before its revision recorded no outcomes: its required findings are not shown.
   const done = timeline.findLast((event) => event.type === "dr_revision_done");
-  if (done == null || !Array.isArray(done.data.dispositions)) return { issues, revision: null };
+  if (done == null) return { issues, revision: null };
   const dispositions = new Map<string, { status: string; rationale: string; requiresEdit: boolean }>();
-  for (const item of done.data.dispositions) {
+  for (const item of Array.isArray(done.data.dispositions) ? done.data.dispositions : []) {
     const disposition = asRecord(item);
     if (typeof disposition.issueId !== "string" || typeof disposition.status !== "string") continue;
     dispositions.set(disposition.issueId, {

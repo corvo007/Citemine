@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { progressMessage } from "@/Lib/Progress";
 import { isCitedRecord } from "@/Lib/References";
 import type { FollowUp } from "@/Lib/Api/Types";
 import { followUpPassage, trialRecord } from "@/Test/Records";
@@ -44,15 +45,18 @@ describe("a follow-up acquiring new papers", () => {
     expect(turn.evidence).toHaveLength(1);
   });
 
-  it("shows source search progress and legacy text acquisition progress", () => {
+  it("shows source search progress and ingest progress", () => {
     let turn = reduceFollowUpTurn(pendingTurn("local", "Q", null), {
       type: "status", data: { step: "tool", tool: "search_online", query: "new papers" },
     });
     turn = reduceFollowUpTurn(turn, { type: "progress", data: { message: "PubMed returned papers" } });
     expect(turn.activity?.message).toBe("PubMed returned papers");
     turn = reduceFollowUpTurn(turn, { type: "status", data: { step: "tool", tool: "ingest_papers", papers: 1 } });
-    turn = reduceFollowUpTurn(turn, { type: "dr_agent_tool", data: { tool: "ingest_papers", progress: "Reading PDF" } });
-    expect(turn.activity?.message).toBe("Reading PDF");
+    turn = reduceFollowUpTurn(turn, {
+      type: "dr_agent_tool",
+      data: { tool: "ingest_papers", progress: { code: "pdf_ocr", message: "Reading PDF" } },
+    });
+    expect(turn.activity?.message).toEqual(progressMessage({ code: "pdf_ocr", message: "Reading PDF" }));
   });
 });
 

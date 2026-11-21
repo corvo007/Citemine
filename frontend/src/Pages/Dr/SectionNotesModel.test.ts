@@ -91,7 +91,7 @@ describe("section writing notes", () => {
     expect(notes.has(normalizedSectionTitle("Abstract"))).toBe(false);
   });
 
-  it("leaves out required findings when the run recorded no revision outcomes", () => {
+  it("leaves out required findings when the run stopped before its revision", () => {
     const notes = buildSectionNotes(
       events([
         outline,
@@ -99,7 +99,6 @@ describe("section writing notes", () => {
           "dr_review_feedback",
           { issues: [issue("R1", "引言：三个变量", "required"), issue("R2", "引言：三个变量", "advisory")] },
         ],
-        ["dr_revision_done", { round: 1 }],
       ]),
     );
     const intro = notes.get(normalizedSectionTitle("引言：三个变量"));

@@ -206,16 +206,16 @@ function describeToolCall(step: ToolStep, t: TFunction) {
   const summary = args != null ? summarizeToolCall(step.tool, args) : null;
   const text =
     summary == null
-      ? // Unparsable arguments are an older run's cut-off text: show what there is.
+      ? // Arguments the model sent that do not parse: show them as sent.
         (step.detail ?? "")
       : summary.kind === "text"
         ? summary.text
         : t(summary.kind === "batch" ? "drTimeline.batch" : "drTimeline.candidates", { count: summary.count });
   // An ingest's count says what it achieved; the embedding line that follows it does not replace it.
   const last = step.progress.at(-1);
-  const count = step.progress.findLast((line) => typeof line !== "string" && line.code === "papers_ingested");
+  const count = step.progress.findLast((line) => line.code === "papers_ingested");
   const shown = count != null && count !== last ? [count, last] : [last];
-  const lines = shown.flatMap((line) => (line == null ? [] : [typeof line === "string" ? line : formatProgressDetail(line)]));
+  const lines = shown.flatMap((line) => (line == null ? [] : [formatProgressDetail(line)]));
   const progress = lines.length > 0 ? lines.join(" · ") : undefined;
   return { args, text, progress };
 }

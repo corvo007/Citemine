@@ -16,6 +16,11 @@ function outline(blocks: TimelineBlock[]): string[] {
 
 describe("DR timeline grouping", () => {
   it("gives each parallel researcher its own card and each evaluator round a new one", () => {
+    const ingested = (count: number) => ({
+      code: "papers_ingested",
+      message: `Ingested ${count}/2`,
+      metrics: { ingested: count, total: 2 },
+    });
     const timeline = events([
       ["dr_progress", { phase: "researching", round: 1, agents: 2 }],
       ["dr_agent_start", { agentId: "agent-r1-1", subQuestion: "Q1" }],
@@ -24,9 +29,9 @@ describe("DR timeline grouping", () => {
       ["dr_agent_tool", { agentId: "agent-r1-1", tool: "search_library", detail: '{"query":"a"}' }],
       ["dr_agent_tool", { agentId: "agent-r1-2", tool: "manage_todo", detail: '{"action":"plan"}' }],
       ["dr_todo_update", { agentId: "agent-r1-2", action: "plan", snapshot: [] }],
-      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", detail: '{"candidateIds":["c1","c2"]}' }],
-      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", detail: "Ingested 1/2" }],
-      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", detail: "Ingested 2/2" }],
+      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", detail: '{"candidateIds":["c1","c2"]}' }],
+      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", progress: ingested(1) }],
+      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", progress: ingested(2) }],
       ["dr_agent_done", { agentId: "agent-r1-1", stats: { steps: 3 } }],
       ["dr_agent_done", { agentId: "agent-r1-2", stats: { steps: 1 } }],
       ["dr_role_handoff", { from: "researcher", to: "evaluator", round: 1 }],
@@ -54,7 +59,7 @@ describe("DR timeline grouping", () => {
     ]);
     const researcher = blocks[1]?.kind === "agent" ? blocks[1].run : null;
     expect(researcher?.subQuestion).toBe("Q1");
-    expect(researcher?.steps[2]).toMatchObject({ tool: "ingest_papers", progress: ["Ingested 1/2", "Ingested 2/2"] });
+    expect(researcher?.steps[2]).toMatchObject({ tool: "ingest_papers", progress: [ingested(1), ingested(2)] });
     expect(researcher?.toolCounts).toEqual([
       ["search_library", 1],
       ["ingest_papers", 1],
@@ -99,7 +104,7 @@ describe("DR timeline grouping", () => {
     ]);
   });
 
-  it("marks the split redone from the user's plan changes, flagged or (older runs) by order", () => {
+  it("marks the split redone from the user's plan changes", () => {
     const revised = (rows: Array<[string, Record<string, unknown>]>) =>
       buildTimeline(events(rows), []).flatMap((block) =>
         block.kind === "milestone" && block.event.type === "dr_decomposed" ? [block.event.data.revisedByUser] : [],
@@ -112,16 +117,9 @@ describe("DR timeline grouping", () => {
         ["dr_decomposed", { subQuestions: ["b"], revisedByUser: true }],
       ]),
     ).toEqual([false, true]);
-    expect(
-      revised([
-        ["dr_decomposed", { subQuestions: ["a"] }],
-        ["dr_ask_user", { header: "Research Plan" }],
-        ["dr_decomposed", { subQuestions: ["b"] }],
-      ]),
-    ).toEqual([false, true]);
   });
 
-  it("lists an evaluation's conflicts, from the event or (older runs) the evaluator's todo outputs", () => {
+  it("lists an evaluation's conflicts from the event", () => {
     const conflictsOf = (rows: Array<[string, Record<string, unknown>]>) =>
       buildTimeline(events(rows), []).flatMap((block) =>
         block.kind === "milestone" && block.event.type === "dr_evaluation" ? [block.event.data.conflicts] : [],
@@ -130,21 +128,6 @@ describe("DR timeline grouping", () => {
 
     expect(
       conflictsOf([["dr_evaluation", { sufficient: true, gaps: [], conflictCount: 1, conflicts: [conflict] }]]),
-    ).toEqual([[conflict]]);
-    expect(
-      conflictsOf([
-        [
-          "dr_todo_update",
-          {
-            agentId: "evaluator",
-            snapshot: [
-              { id: "1", output: { conflicts: [conflict] } },
-              { id: "2", output: { conflicts: [] } },
-            ],
-          },
-        ],
-        ["dr_evaluation", { sufficient: true, gaps: [], conflictCount: 1 }],
-      ]),
     ).toEqual([[conflict]]);
   });
 
@@ -169,8 +152,8 @@ describe("DR timeline grouping", () => {
     const blocks = buildTimeline(
       events([
         ["dr_agent_start", { agentId: "agent-r1-1", subQuestion: "Q1" }],
-        ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", detail: '{"candidateIds":["c1","c2"]}' }],
-        ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", progress: line }],
+        ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", detail: '{"candidateIds":["c1","c2"]}' }],
+        ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", progress: line }],
       ]),
       [],
     );

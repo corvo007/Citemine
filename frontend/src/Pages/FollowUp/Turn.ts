@@ -75,8 +75,7 @@ export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): Foll
       return { ...turn, activity: { ...turn.activity, message: progressDetailMessage(data) } };
     case "dr_agent_tool": {
       if (turn.status !== "running" || turn.activity == null || data.progress == null) return turn;
-      const message = typeof data.progress === "string" ? data.progress : progressMessage(asRecord(data.progress));
-      return { ...turn, activity: { ...turn.activity, message } };
+      return { ...turn, activity: { ...turn.activity, message: progressMessage(asRecord(data.progress)) } };
     }
     case "status":
       if (data.step === "init") return { ...turn, id: text(data.followUpId) || turn.id };

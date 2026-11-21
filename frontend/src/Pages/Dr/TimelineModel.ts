@@ -15,8 +15,7 @@ export type TimelineBlock =
 export type AgentStep =
   | { kind: "note"; key: string; note: DrAgentNote }
   /**
-   * `progress` holds coded lines, worded when shown; runs before 2026-10-27 recorded plain text.
-   * `callId` names the call its progress reports on; runs before 2026-11-01 name none.
+   * `progress` holds coded lines, worded when shown. `callId` names the call its progress reports on.
    */
   | {
       kind: "tool";
@@ -24,7 +23,7 @@ export type AgentStep =
       tool: string;
       callId: string | null;
       detail: string | null;
-      progress: Array<ProgressLine | string>;
+      progress: ProgressLine[];
     }
   | { kind: "todo"; key: string; data: Record<string, unknown> }
   | { kind: "draft"; key: string; title: string; text: string };
@@ -79,9 +78,6 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
   const latestRun = new Map<string, AgentRun>();
   const runCount = new Map<string, number>();
   let round: number | null = null;
-  let decomposed = false;
-  /** The evaluator's latest todo list: each dimension's output carries its conflicts. */
-  let evaluatorTodos: unknown[] = [];
 
   const openRun = (agentId: string): AgentRun => {
     const index = runCount.get(agentId) ?? 0;
@@ -144,26 +140,14 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
     }
 
     if (event.type === "dr_decomposed") {
-      // A second split is the plan redone from the user's changes at the plan checkpoint. Runs
-      // recorded before 2026-10-26 carry no flag; there the orchestrator re-emitted only in that case.
-      const revisedByUser = typeof data.revisedByUser === "boolean" ? data.revisedByUser : decomposed;
-      decomposed = true;
-      const flagged = { ...event, data: { ...data, revisedByUser } };
-      blocks.push({ kind: "milestone", key: `event-${event.seq}`, event: flagged });
+      blocks.push({ kind: "milestone", key: `event-${event.seq}`, event });
       continue;
     }
 
     if (event.type === "dr_evaluation") {
-      // Runs recorded before 2026-10-26 sent only the count; the conflicts are the ones the
-      // evaluator wrote into its todo outputs, which is what the verdict was aggregated from.
-      const conflicts = Array.isArray(data.conflicts)
-        ? readConflicts(data.conflicts)
-        : evaluatorTodos.flatMap((item) => readConflicts(asRecord(asRecord(item).output).conflicts));
+      const conflicts = readConflicts(data.conflicts);
       blocks.push({ kind: "milestone", key: `event-${event.seq}`, event: { ...event, data: { ...data, conflicts } } });
       continue;
-    }
-    if (event.type === "dr_todo_update" && data.agentId === "evaluator" && Array.isArray(data.snapshot)) {
-      evaluatorTodos = data.snapshot;
     }
 
     if (AGENT_EVENT_TYPES.has(event.type) && typeof data.agentId === "string") {
@@ -210,21 +194,14 @@ function applyAgentEvent(
   const detail = typeof data.detail === "string" ? data.detail : null;
   const callId = typeof data.callId === "string" ? data.callId : null;
   // ingest_papers reports progress ("Ingested 3/10") as further events under the same tool name, as a
-  // coded line in `progress`. Runs before 2026-10-27 put it in `detail` beside the calls' JSON
-  // arguments, so there the only tell is that it is not JSON.
+  // coded line in `progress`.
   const line = progressLineSchema.safeParse(data.progress);
-  const progress = line.success
-    ? line.data
-    : tool === "ingest_papers" && detail != null && !detail.trimStart().startsWith("{")
-      ? detail
-      : null;
-  if (progress != null) {
+  if (line.success) {
+    const progress = line.data;
     // A step's calls, and a batch_execute's, run together, so the call reporting is not always the
     // latest step: it is the one its callId names (the latest such, as providers may reuse ids from
-    // step to step), or in runs that name no call the latest call of that tool.
-    const owner = run.steps.findLast(
-      (step) => step.kind === "tool" && step.tool === tool && (callId == null || step.callId === callId),
-    );
+    // step to step).
+    const owner = run.steps.findLast((step) => step.kind === "tool" && step.tool === tool && step.callId === callId);
     if (owner?.kind === "tool") owner.progress.push(progress);
     else run.steps.push({ kind: "tool", key, tool, callId, detail: null, progress: [progress] });
     return;
