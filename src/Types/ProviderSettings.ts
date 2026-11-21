@@ -1,7 +1,9 @@
 /** Settings schemas for the OCR, search, download, PDF-source, full-text and reference providers, online search and journal quality. */
 
 import { z } from "zod";
-import { httpUrlSchema } from "@/Types/Settings";
+
+/** A service address: http(s) only — `new URL` also parses "localhost:8000" (scheme "localhost:") and ftp://. */
+export const httpUrlSchema = z.url({ protocol: /^https?$/, error: "Use an http:// or https:// address" });
 
 // --- OCR Provider (each provider is independently configured) ---
 export const paddleOcrProviderSchema = z.object({

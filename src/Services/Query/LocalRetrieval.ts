@@ -14,9 +14,7 @@ import { getSettings } from "@/Services/Settings";
 import {
   getEmbeddingCompatibility,
   captureEmbeddingRead,
-  assertEmbeddingReadUnchanged,
   hasIndexedText,
-  type EmbeddingReadSnapshot,
 } from "@/Services/Ingestion/EmbeddingProvenance";
 import { log } from "@/Lib/Logger";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
@@ -26,7 +24,7 @@ import { type Tracer } from "@/Lib/Pipeline/Tracer";
 import type { LibraryScope } from "@/Types/Library";
 import { annScopeFilter } from "@/Services/Query/RetrievalScope";
 import { ftsSearchMulti, ftsSearch, ftsEntitySearch } from "@/Services/Query/FtsSearch";
-import { annSearchWithVectors, annSearch } from "@/Services/Query/AnnSearch";
+import { annSearchWithVectors, annSearch, verifyEmbeddingRead } from "@/Services/Query/AnnSearch";
 import { applyFiltersWithRelaxation } from "@/Services/Query/RetrievalFilters";
 
 export interface LocalRetrievalOptions {
@@ -170,12 +168,6 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   if (opts.rerank === true) results = await rerank(plan.originalQuestion.trim(), results, signal, opts.tracer);
   signal?.throwIfAborted();
   return opts.allCandidates === true ? results : results.slice(0, outputK);
-}
-
-/** Checked once after each ANN read: a reindex cutover between query embedding and the read would mix models. */
-export function verifyEmbeddingRead(snapshot: EmbeddingReadSnapshot): void {
-  const current = getSettings();
-  assertEmbeddingReadUnchanged(snapshot, current.embedding, current.retrieval.skipImages);
 }
 
 // --- Exported building blocks for overlapped pipeline ---

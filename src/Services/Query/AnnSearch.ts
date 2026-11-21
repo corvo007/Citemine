@@ -4,14 +4,17 @@ import { z } from "zod";
 import { getLanceDb } from "@/DB/Client";
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings } from "@/Services/Settings";
-import { captureEmbeddingRead } from "@/Services/Ingestion/EmbeddingProvenance";
+import {
+  captureEmbeddingRead,
+  assertEmbeddingReadUnchanged,
+  type EmbeddingReadSnapshot,
+} from "@/Services/Ingestion/EmbeddingProvenance";
 import { getReadTableName } from "@/Lib/Vector/EmbeddingTableRouter";
 import type { CandidateEvidence } from "@/Types/Query";
 import { nullTracer, PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { objectTypeSchema, viewTypeSchema, sourceModeSchema } from "@/Types/Retrieval";
 import type { LibraryScope } from "@/Types/Library";
 import { annScopeFilter } from "@/Services/Query/RetrievalScope";
-import { verifyEmbeddingRead } from "@/Services/Query/LocalRetrieval";
 
 // --- ANN (LanceDB) ---
 
@@ -129,4 +132,10 @@ export async function annSearchWithVectors(
   }
 
   return allResults;
+}
+
+/** Checked once after each ANN read: a reindex cutover between query embedding and the read would mix models. */
+export function verifyEmbeddingRead(snapshot: EmbeddingReadSnapshot): void {
+  const current = getSettings();
+  assertEmbeddingReadUnchanged(snapshot, current.embedding, current.retrieval.skipImages);
 }

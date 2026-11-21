@@ -13,12 +13,10 @@ import {
   journalQualityConfigSchema,
   ocrConfigSchema,
   onlineSearchConfigSchema,
+  httpUrlSchema,
 } from "@/Types/ProviderSettings";
 
 export type { ZoteroConfig } from "@/Types/Zotero";
-
-/** A service address: http(s) only — `new URL` also parses "localhost:8000" (scheme "localhost:") and ftp://. */
-export const httpUrlSchema = z.url({ protocol: /^https?$/, error: "Use an http:// or https:// address" });
 
 // ── LLM Provider Config (Cherry Studio style: connection + models in one entity) ──
 
