@@ -34,7 +34,8 @@ import type {
   SettingsResponse,
   StoredSettings,
 } from "@/Lib/Api/Types";
-import { EmbeddingSection, ProvidersSection, RerankerSection, RolesSection } from "./Settings/SectionsModels";
+import { EmbeddingSection, RerankerSection } from "./Settings/SectionsEmbeddingReranker";
+import { ProvidersSection, RolesSection } from "./Settings/SectionsModels";
 import { IngestionSection, SearchSection } from "./Settings/SectionsSources";
 import { keepOfferedModels } from "./Settings/Factories";
 import { DeepResearchSection } from "./Settings/SectionsDeepResearch";
