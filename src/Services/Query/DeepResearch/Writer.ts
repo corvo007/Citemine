@@ -147,7 +147,7 @@ function formatSectionRoleMap(sections: WrittenSection[], outlineSections?: Outl
         outlineSections?.[index]?.table != null ? ` | planned table: ${outlineSections[index]!.table}` : "";
       const plannedBox = outlineSections?.[index]?.box != null ? ` | planned box: ${outlineSections[index]!.box}` : "";
       const teaches = outlineSections?.[index]?.teaches ?? [];
-      const plannedTeaching = teaches.length > 0 ? ` | planned concepts to explain: ${teaches.join(" / ")}` : "";
+      const plannedTeaching = teaches.length > 0 ? ` | planned teaching questions: ${teaches.join(" / ")}` : "";
       return `${index + 1}. ${section.title}: role=${role}${terminal}${plannedTable}${plannedBox}${plannedTeaching}`;
     })
     .join("\n");
@@ -1368,7 +1368,7 @@ async function writeSectionWithAgentLoop(
         : []),
     ...(plannedTeaching.length > 0
       ? [
-          `Concepts this section explains: the outline planned that a reader new to the field understands the items below after reading this section. Explain them in the order listed, as ordinary textbook exposition: each gets its own paragraph of plain words with one concrete example or everyday comparison, placed before the section's evidence relies on it, and each paragraph opens with a declarative sentence about the concept itself. The list is planning material. These paragraphs draw on textbook-level knowledge of the field and need no citation. Specialist detail, measurements, and named studies come after these explanations.\n${plannedTeaching.map((item) => `- ${item}`).join("\n")}`,
+          `Concepts this section teaches: the outline planned that a reader new to the field can answer the questions below after reading this section. Answer them in this order, each in its own paragraph of plain words with one concrete example or everyday comparison, before the section's evidence relies on them. These paragraphs draw on textbook-level knowledge of the field and need no citation. Specialist detail, measurements, and named studies wait until the questions are answered.\n${plannedTeaching.map((item, i) => `${i + 1}. ${item}`).join("\n")}`,
         ]
       : []),
     ...buildRoleTaskInstructions(inferredRole, handoff.unresolvedSourceClaims),
