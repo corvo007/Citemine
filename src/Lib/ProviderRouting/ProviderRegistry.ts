@@ -49,7 +49,7 @@ import { adapter as fetchDownload } from "@/Providers/Download/FetchDownload";
 import { adapter as paddleOcr } from "@/Providers/OCR/PaddleOCR";
 import { adapter as mineru } from "@/Providers/OCR/MinerU";
 import { adapter as glmOcr } from "@/Providers/OCR/GlmOcr";
-import { adapter as localDocling } from "@/Providers/OCR/LocalExtractorThread";
+import { adapter as localDocling, extractPdfLocally } from "@/Providers/OCR/LocalExtractorThread";
 import { extractFromApi } from "@/Providers/FullText/ApiExtractor";
 import { adapter as scihub } from "@/Providers/PdfSource/SciHub";
 import { adapter as unpaywall } from "@/Providers/PdfSource/Unpaywall";
@@ -124,7 +124,15 @@ type DatabaseAdapter = {
 // Static registration is also available to CLI/isolated readers without daemon startup.
 const databaseRegistry: Record<DatabaseSource, DatabaseAdapter> = {
   jrct: { search: searchJrct, read: (p, s) => readJrct(p.id, s) },
-  pmda: { search: searchPmda, read: (p, s) => readPmda(p.id, s) },
+  pmda: {
+    search: searchPmda,
+    read: (p, s) =>
+      readPmda(
+        p.id,
+        (path, signal) => extractPdfLocally(path, { skipImages: true, enableTableRecognition: false, signal }),
+        s,
+      ),
+  },
   uniprot: { search: searchUniprot, read: (p, s) => readUniprot(p.id, s) },
   hpa: { search: searchHpa, read: (p, s) => readHpa(p.id, s) },
   pubchem: { search: searchPubchem, read: (p, s) => readPubchem(p.id, s) },
