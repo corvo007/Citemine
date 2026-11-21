@@ -1,0 +1,527 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion */
+/** Writer phases 5–6: the independent reviewer and the targeted revision of flagged sections. */
+
+import { runAgentLoop, type ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
+import { WRITER_TOOLS, REVIEWER_TOOLS, executeTool, resolveTools } from "@/Services/Query/DeepResearch/Tools";
+import type {
+  DeepResearchConfig,
+  DrEvidenceItem,
+  OutlineSection,
+  RevisionDisposition,
+  WriterHandoff,
+  WriterReviewFeedback,
+  NumberedReviewIssue,
+} from "@/Types/DeepResearch";
+import type { LlmProvider } from "@/Types/Settings";
+import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
+import {
+  buildRevisionPrompt,
+  buildReviewerPrompt,
+  buildRevisionProsePrompt,
+  REVIEWER_SUMMARY_PROMPT,
+} from "@/Services/Query/DeepResearch/ReviewPrompts";
+import { TodoState } from "@/Services/Query/DeepResearch/TodoState";
+import {
+  figuresDroppedByRevision,
+  formatFigureSources,
+  inlineTableNumberIssue,
+  MAX_FIGURES_PER_SECTION,
+  sectionsWithFigureIssues,
+  sectionsWithTableIssues,
+  tablesDroppedByRevision,
+  validateFigures,
+} from "@/Lib/Report/Figures";
+import {
+  boxRuleIssue,
+  boxesDroppedByRevision,
+  extractBoxes,
+  formatBoxSources,
+  inlineBoxNumberIssue,
+  MAX_BOXES_PER_SECTION,
+  sectionsWithBoxIssues,
+} from "@/Lib/Report/CalloutBoxes";
+import {
+  collectReviewIssues,
+  DISPOSITIONS_ITEM_ID,
+  formatAntithesisCounts,
+  formatPunctuationCounts,
+  formatRepeatedEndings,
+  formatReviewIssues,
+  formatUncitedEvidence,
+  parseReviewDimensionOutput,
+  REVIEW_DIMENSIONS,
+  issuesWithoutDisposition,
+  readDispositions,
+} from "@/Services/Query/DeepResearch/ReviewIssues";
+import { remapShortCitations } from "@/Lib/Report/CitationRepair";
+import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
+import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
+import { log } from "@/Lib/Logger";
+import {
+  stripKnownRevisionTransportResidue,
+  validateRevisionProse,
+  revisionHeadingTitles,
+  MAX_REVISION_SECTIONS,
+  sectionProseIsComplete,
+  sectionHasSingleExpectedH2,
+  normalizeSectionHeading,
+} from "@/Lib/Report/SectionProse";
+import type { WrittenSection, RevisionProseValidation } from "@/Lib/Report/SectionProse";
+import { formatUnresolvedSourceClaims, sourceTargetLabel } from "@/Lib/Report/SourceClaims";
+import type { SourceClaim } from "@/Lib/Report/SourceClaims";
+import {
+  formatEvidenceUnitMap,
+  convertCanonicalCitationsToRevisionTags,
+  remapShortCitationsStrict,
+  WriterCitationInvariantError,
+} from "@/Lib/Report/CitationMapping";
+import {
+  sourceActivitySection,
+  formatRunSourceActivity,
+  formatSectionRoleMap,
+} from "@/Services/Query/DeepResearch/WriterMaterials";
+import { WRITER_SEARCH_LIBRARY_POLICY } from "@/Services/Query/DeepResearch/WriterSections";
+
+/** Revision passes in total. Each returns at most four sections, so three passes cover a twelve-section report. */
+export const REVISION_MAX_PASSES = 3;
+
+// ── Phase 5: Independent Reviewer ───────────────────────────
+
+export async function runReviewer(
+  question: string,
+  sections: WrittenSection[],
+  abstract: string,
+  availability: WrittenSection,
+  handoff: WriterHandoff,
+  resolvedSourceClaims: SourceClaim[],
+  config: LlmProvider,
+  ctx: ToolContext,
+  drConfig: DeepResearchConfig,
+  domainSources: boolean,
+  signal?: AbortSignal,
+  outlineSections?: OutlineSection[],
+): Promise<WriterReviewFeedback> {
+  const fullReport = [`## Abstract\n\n${abstract}`, ...sections.map((s) => s.text), availability.text].join("\n\n");
+  const repeatedEndings = formatRepeatedEndings(sections);
+  const punctuationCounts = formatPunctuationCounts([{ title: "Abstract", text: abstract }, ...sections, availability]);
+  const antithesisCounts = formatAntithesisCounts([{ title: "Abstract", text: abstract }, ...sections]);
+  const uncitedEvidence = formatUncitedEvidence(sections);
+  const figureSources = formatFigureSources(sections);
+  const boxSources = formatBoxSources(sections);
+
+  const userMessage = [
+    `# Research Question`,
+    question,
+    ``,
+    `# Unresolved Source Limitations`,
+    formatUnresolvedSourceClaims(handoff),
+    ``,
+    `# Source Targets Resolved by Cite-Ready Evidence During Writing`,
+    resolvedSourceClaims.length > 0
+      ? resolvedSourceClaims
+          .map(
+            (claim) =>
+              `- ${sourceTargetLabel(claim) || claim.claim}: evidence is present. Any statement that this source is unavailable is stale`,
+          )
+          .join("\n")
+      : "(None.)",
+    ``,
+    `# Evidence Unit Map`,
+    formatEvidenceUnitMap(ctx.evidenceRegistry ?? new Map<string, DrEvidenceItem>()),
+    ``,
+    ...sourceActivitySection(
+      "# Source Activity Recorded by Code",
+      formatRunSourceActivity(question, ctx, fullReport),
+      "A source described as searched that shows no query, or described as yielding nothing while its records are cited, is a D4 factual error.",
+    ),
+    ...(punctuationCounts.length > 0
+      ? [
+          `# Banned Punctuation Found by Code`,
+          punctuationCounts,
+          `Every mark counted here violates the D5 punctuation rule. The count is exact, so do not re-check it. File one required minor issue per listed section (validationMode direct, maxEditScope sentence) that quotes these sentences and asks for every such mark in the section to be removed.`,
+          ``,
+        ]
+      : []),
+    ...(repeatedEndings.length > 0
+      ? [
+          `# Repeated Section Endings Found by Code`,
+          repeatedEndings,
+          `Several sections ending on the same opening is usually a closing formula, a D5 template issue. Read those endings. If they repeat one move, file one required minor issue that lists the sections and asks each to end in its own way.`,
+          ``,
+        ]
+      : []),
+    ...(uncitedEvidence.length > 0
+      ? [
+          `# Papers Shown to Each Section Writer but Not Cited, by Code`,
+          uncitedEvidence,
+          `These papers were in the writer's search results and were left out. Many are rightly left out. For the D4 single-source check, read the section's claims against this list: a claim presented as established or replicated, cited to one source while a listed paper reports the same result, is a required issue that names the paper to add.`,
+          ``,
+        ]
+      : []),
+    ...(figureSources.length > 0
+      ? [
+          `# Figures in the Report, by Code`,
+          figureSources,
+          `Syntax, type, size and caption citations were already checked by code. For D1, judge each figure's reason to exist: it earns its place only when it carries a structure the prose would otherwise need a paragraph for (a time order, a taxonomy, two independent variables, a flow). A figure that redraws the paragraph beside it or duplicates a table is a required minor issue naming the figure. Nodes that contradict the section's text or its evidence are MAJOR.`,
+          ``,
+        ]
+      : []),
+    ...(boxSources.length > 0
+      ? [
+          `# Callout Boxes in the Report, by Code`,
+          boxSources,
+          `Length, citation presence, and literal box-number avoidance were already checked by code. For D1 and D4, verify that each box genuinely offloads a local conceptual primer, measurement/estimand boundary, or compact criteria scaffold rather than repeating surrounding prose or a table, and check that every factual claim inside it matches its cited evidence.`,
+          ``,
+        ]
+      : []),
+    ...(antithesisCounts.length > 0
+      ? [
+          `# Repetitive Binary Epigrams Found by Code`,
+          antithesisCounts,
+          `At most one "not X, but Y" / "不是…而是…" contrast per section is acceptable for a genuine misconception. File one required minor issue (validationMode direct, maxEditScope paragraph) that quotes these sentences and asks each to express the relationship in direct causal prose.`,
+          ``,
+        ]
+      : []),
+    `# Section Role Map`,
+    formatSectionRoleMap(sections, outlineSections),
+    `The final role=discussion section is the report's only terminal synthesis, regardless of its translated or argumentative title.`,
+    ``,
+    `# Full Report to Review (${sections.length} sections)`,
+    fullReport,
+    ``,
+    `# Reminder`,
+    `Review this report using the 5-dimension rubric (D1-D5) in your system prompt.`,
+    `Use get_corpus_overview to check library coverage. Cite specific sections and paragraphs for every issue.`,
+    `Treat a conclusion that silently rests on weaker substitute evidence for an unresolved blocking gap as a CRITICAL evidence error. Do not claim a blocking gap is resolved unless cite-ready evidence for that exact source is present. Do not ask for limitations to be repeated where they do not qualify a conclusion.`,
+    `Treat all chunks/workIds sharing sourceUnit as one paper, and records sharing studyUnit as one study. They never count as independent corroboration.`,
+    `Check citation adjacency sentence by sentence: a study's result carries that study's tag in the same sentence.`,
+    `Read the prose as a researcher would: flag process narration, number-dense description and repeated closing formulas under D5.`,
+    `Submit each dimension D1 to D5 with manage_todo(check), giving its score and its issues in the structured format of your system prompt.`,
+  ].join("\n");
+
+  const reviewerTodoState = new TodoState();
+  reviewerTodoState.initializeFixedPlan([...REVIEW_DIMENSIONS]);
+  const reviewerCtx: ToolContext = {
+    ...ctx,
+    todoState: reviewerTodoState,
+    todoOutputValidator: (_itemId, output) => parseReviewDimensionOutput(output),
+    agentId: "reviewer",
+    signal,
+  };
+
+  const result = await runAgentLoop({
+    systemPrompt: buildReviewerPrompt(domainSources),
+    userMessage,
+    tools: resolveTools(REVIEWER_TOOLS),
+    config,
+    ctx: reviewerCtx,
+    maxSteps: drConfig.maxReviewerSteps,
+    terminalTools: [],
+    executeTool,
+    summaryPrompt: REVIEWER_SUMMARY_PROMPT,
+  });
+
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_done", { agentId: reviewerCtx.agentId, stats: result.stats });
+
+  const review = collectReviewIssues(reviewerTodoState.snapshot());
+  if (review.missingDimensions.length > 0) {
+    log.warn(
+      { module: "Writer" },
+      `Reviewer did not submit ${review.missingDimensions.join(", ")}; those dimensions raise no issues`,
+    );
+  }
+  const criticalCount = review.issues.filter(
+    (issue) => issue.obligation === "required" && issue.impact === "critical",
+  ).length;
+  return { feedbackText: result.lastResponse?.text ?? "", scores: review.scores, issues: review.issues, criticalCount };
+}
+
+// ── Phase 6: Targeted Revision ──────────────────────────────
+
+interface RevisionOutcome {
+  sections: WrittenSection[];
+  dispositions: RevisionDisposition[];
+  changedTitles: string[];
+}
+
+/** Scan newest-first and accept only an assistant message that satisfies the complete contract. */
+function extractValidatedRevisionFromMessages(
+  messages: Array<{ role: string; content: unknown; toolCalls?: unknown }>,
+  expectedTitles: string[],
+  requireChanges: boolean,
+): RevisionProseValidation {
+  let lastIssue = "revision produced no prose response";
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message?.role !== "assistant" || typeof message.content !== "string" || message.toolCalls != null) continue;
+    const content = stripKnownRevisionTransportResidue(message.content, expectedTitles);
+    const validation = validateRevisionProse(content, expectedTitles, requireChanges);
+    if (validation.issue == null) return validation;
+    if (lastIssue === "revision produced no prose response") lastIssue = validation.issue;
+  }
+  return { text: null, issue: lastIssue, completedSections: 0, noRevisions: false };
+}
+
+export async function runTargetedRevision(
+  question: string,
+  sections: WrittenSection[],
+  requiredIssues: NumberedReviewIssue[],
+  codeIssues: string[],
+  handoff: WriterHandoff,
+  config: LlmProvider,
+  ctx: ToolContext,
+  drConfig: DeepResearchConfig,
+  domainSources: boolean,
+  signal?: AbortSignal,
+): Promise<RevisionOutcome> {
+  const evidenceRegistry = ctx.evidenceRegistry;
+  if (evidenceRegistry == null) throw new Error("Revision requires the shared evidence registry");
+  const revisionShortTags = new ShortTagRegistry();
+  const fullDraft = convertCanonicalCitationsToRevisionTags(
+    sections.map((s) => s.text).join("\n\n"),
+    revisionShortTags,
+    evidenceRegistry,
+  );
+  const taggedReviewerIssues = convertCanonicalCitationsToRevisionTags(
+    formatReviewIssues(requiredIssues),
+    revisionShortTags,
+    evidenceRegistry,
+  );
+  // Code-level findings must be fixed; a reviewer issue makes an edit mandatory only once its
+  // disposition says so, so a rejected allegation never forces a rewrite.
+  let dispositions: RevisionDisposition[] = [];
+  const requireChanges = (): boolean => codeIssues.length > 0 || dispositions.some((d) => d.requiresEdit);
+  const revisionTodo = new TodoState();
+  if (requiredIssues.length > 0) {
+    revisionTodo.initializeFixedPlan([
+      {
+        id: DISPOSITIONS_ITEM_ID,
+        description: `One disposition for each required issue: ${requiredIssues.map((issue) => issue.id).join(", ")}`,
+      },
+    ]);
+  }
+  const taggedCodeIssues = codeIssues.map((issue) =>
+    convertCanonicalCitationsToRevisionTags(issue, revisionShortTags, evidenceRegistry),
+  );
+  const expectedTitles = revisionHeadingTitles(sections);
+
+  const userMessage = [
+    `# Task: Revise Report Based on Reviewer Feedback`,
+    ``,
+    `## Research Question`,
+    question,
+    ``,
+    `## Full Report Draft`,
+    fullDraft,
+    ``,
+    `## Section Role Map`,
+    formatSectionRoleMap(sections),
+    `The final role=discussion section is the only terminal synthesis. Preserve that role under its existing heading. Do not create a separate Conclusion.`,
+    ``,
+    `## Required Reviewer Issues`,
+    taggedReviewerIssues,
+    ``,
+    `## Code-Level Blocking Findings`,
+    taggedCodeIssues.length > 0 ? taggedCodeIssues.map((issue) => `- ${issue}`).join("\n") : "(None.)",
+    ``,
+    `## Unresolved Source Limitations`,
+    formatUnresolvedSourceClaims(handoff),
+    ``,
+    `## Frozen Evidence Unit Map`,
+    formatEvidenceUnitMap(evidenceRegistry),
+    ``,
+    ...sourceActivitySection(
+      "## Source Activity Recorded by Code",
+      formatRunSourceActivity(question, ctx, sections.map((s) => s.text).join("\n\n")),
+      "A source you query during this revision is recorded for the final abstract.",
+    ),
+    `## Instructions`,
+    `1. Verify first. For each validate_before_edit issue, check the claim with search_library / read_paper, or with the record's own tool for a registry, regulator or database claim. Look up any replacement evidence you will need now.`,
+    ...(requiredIssues.length > 0
+      ? [
+          `2. Then call manage_todo(check) on item "${DISPOSITIONS_ITEM_ID}" with {"dispositions": [{"issueId": "R1", "status": "accepted" | "rejected" | "unresolved", "rationale": "...", "requiresEdit": true, "targetSections": ["exact section title"]}]}, one entry for every issue above. Submitting it ends the tool phase and starts the writing step.`,
+        ]
+      : []),
+    `3. Fix code-level blocking findings, then the issues you accepted in order of impact, each within its max scope. Return at most ${MAX_REVISION_SECTIONS} changed sections.`,
+    `4. Output ONLY the sections that you actually changed. Omit unchanged sections. The code will preserve them verbatim.`,
+    `- If a code-level finding exists or any disposition requires an edit, at least one complete revised section is mandatory. Otherwise output exactly NO_REVISIONS.`,
+    `- Keep every confidence downgrade that an unresolved blocking gap requires. Weaker evidence cannot stand in for the missing source. Phrase the limitation as a fact about the evidence, inside the sentence it qualifies`,
+    `- Never output limitation headings, bold labels, bullet inventories, or one template paragraph per claim`,
+    `- A claim without a structured target is an evidence or design gap, not a missing source. State the absent evidence directly`,
+    `- Remove any source-unavailable statement identified as stale by the code-level findings. Cite-ready evidence in the shared registry supersedes an older ledger entry`,
+    `- A study's exact result is never cited to a different study, a review or a cohort as though it were that study's report`,
+    `- Keep each citation tag attached to the exact sentence it supports, and do not move or merge tags while revising`,
+    `- Every sentence you write follows the writing rules in your system prompt. A revision must not add banned punctuation or words, process narration, or number-dense sentences`,
+    `- When the reviewer flags cross-section redundancy, delete repeated data blocks and recap paragraphs. Keep each complete endpoint tuple in its best-fitting detailed owner. Reframe or narrow the non-owner under its existing heading. The terminal Discussion may use a qualitative callback or minimum field for a new inference but must not replay the evidence map`,
+    `- For an OUTLINE-LEVEL CONFLICT, revise only the named affected sections so their argumentative jobs become distinct. Do not invent a new heading, extra Conclusion, or whole-report structure`,
+    `- If a reviewer allegation is false after source verification, do not rewrite that section merely to satisfy the allegation`,
+    `- Preserve only the short [E#] citation tags shown in this draft or returned by evidence tools. Never type any canonical ctx-/meta-/nct-/fda- ID yourself`,
+    `- Every returned section must start with the exact original ## heading and end with ${REVISION_SECTION_END} on its own line`,
+    `- Keep the same language as the original`,
+  ].join("\n");
+
+  const revisionCtx: ToolContext = {
+    ...ctx,
+    todoState: revisionTodo,
+    todoOutputValidator: (itemId, output) => {
+      if (itemId !== DISPOSITIONS_ITEM_ID) return output;
+      dispositions = readDispositions(output);
+      return { dispositions };
+    },
+    agentId: "revision",
+    shortTagRegistry: revisionShortTags,
+    searchLibraryPolicy: WRITER_SEARCH_LIBRARY_POLICY,
+    signal,
+  };
+
+  const result = await runAgentLoop({
+    systemPrompt: buildRevisionPrompt(domainSources),
+    userMessage,
+    tools: resolveTools(WRITER_TOOLS),
+    config,
+    ctx: revisionCtx,
+    maxSteps: drConfig.maxWriterSteps,
+    terminalTools: [],
+    executeTool,
+    preSummaryPrompt: buildRevisionProsePrompt(),
+    preSummaryValidator: async (text) => {
+      const revision = validateRevisionProse(text, expectedTitles, requireChanges());
+      if (revision.issue != null || revision.text == null || revision.noRevisions) return revision.issue;
+      const droppedTables = tablesDroppedByRevision(sections, revision.text, sectionsWithTableIssues(requiredIssues));
+      if (droppedTables.length > 0) {
+        return `the revised section "${droppedTables[0]}" lost the Markdown table the original carried and no review issue asked for that. Keep the table and its caption, and edit the prose around it`;
+      }
+      const tableIssue = inlineTableNumberIssue(revision.text);
+      if (tableIssue != null) return tableIssue;
+      const droppedBoxes = boxesDroppedByRevision(sections, revision.text, sectionsWithBoxIssues(requiredIssues));
+      if (droppedBoxes.length > 0) {
+        return `the revised section "${droppedBoxes[0]}" lost the callout box the original carried and no review issue asked for that. Keep the callout box, and edit the prose around it`;
+      }
+      const boxInlineIssue = inlineBoxNumberIssue(revision.text);
+      if (boxInlineIssue != null) return boxInlineIssue;
+      const boxIssue = boxRuleIssue(extractBoxes(revision.text), revision.completedSections * MAX_BOXES_PER_SECTION);
+      if (boxIssue != null) return boxIssue;
+      const dropped = figuresDroppedByRevision(sections, revision.text, sectionsWithFigureIssues(requiredIssues));
+      if (dropped.length > 0) {
+        return `the revised section "${dropped[0]}" lost the figure the original carried and no review issue asked for that. Keep the figure and its caption, and edit the prose around it`;
+      }
+      return validateFigures(revision.text, revision.completedSections * MAX_FIGURES_PER_SECTION);
+    },
+    summaryPrompt: false,
+  });
+
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  emit("dr_agent_done", { agentId: revisionCtx.agentId, stats: result.stats });
+  // A rationale cites passages by this revision's own [E#]; past this agent they are canonical ids.
+  const revisionTags = revisionShortTags.toCanonicalMap();
+  dispositions = dispositions.map((d) => ({ ...d, rationale: remapShortCitations(d.rationale, revisionTags) }));
+  emit("dr_progress", { phase: "revision_dispositions", dispositions });
+  const undisposed = issuesWithoutDisposition(requiredIssues, dispositions);
+  if (undisposed.length > 0) {
+    log.warn({ module: "Writer" }, `Revision recorded no disposition for ${undisposed.join(", ")}`);
+  }
+
+  const validated = extractValidatedRevisionFromMessages(result.messages, expectedTitles, requireChanges());
+  if (validated.issue != null || validated.text == null) {
+    // The prose step already had one correction attempt. A malformed revision is discarded, not fatal:
+    // the sections stand as reviewed, and the deferred-issue pass that follows runs a fresh revision
+    // agent. The 10-24 E2E lost a finished 10-section report to one missing end marker here.
+    const reason = validated.issue ?? "no revision text";
+    log.error({ module: "Writer" }, `Revision output discarded, sections kept as written: ${reason}`);
+    emit("dr_progress", { phase: "revision_discarded", reason });
+    return { sections, dispositions, changedTitles: [] };
+  }
+  if (validated.noRevisions) {
+    log.info({ module: "Writer" }, `Revision verified that no targeted section change is required`);
+    return { sections, dispositions, changedTitles: [] };
+  }
+  const revisedText = validated.text;
+
+  const sectionRegex = /^## .+$/gm;
+  const matches: Array<{ title: string; index: number }> = [];
+  let m;
+  while ((m = sectionRegex.exec(revisedText)) != null) {
+    matches.push({ title: m[0].slice(3).trim(), index: m.index });
+  }
+
+  // Parse changed sections atomically. A section is accepted only when its explicit terminal marker
+  // arrived; an output-capped final section therefore cannot replace a complete original.
+  const revisedParsed: Array<{
+    title: string;
+    text: string;
+    terminalMarker: boolean;
+    citationError: string | null;
+  }> = [];
+  for (let i = 0; i < matches.length; i++) {
+    const start = matches[i]!.index;
+    const end = i + 1 < matches.length ? matches[i + 1]!.index : revisedText.length;
+    const segment = revisedText.slice(start, end).trim();
+    const markerMatch = new RegExp(`^${REVISION_SECTION_END}\\s*$`, "m").exec(segment);
+    const withoutMarker = markerMatch != null ? segment.slice(0, markerMatch.index).trim() : segment;
+    let remapped = withoutMarker;
+    let citationError: string | null = null;
+    try {
+      remapped = remapShortCitationsStrict(
+        withoutMarker,
+        revisionShortTags,
+        evidenceRegistry,
+        `Revised section "${matches[i]!.title}"`,
+      );
+    } catch (err) {
+      citationError = err instanceof Error ? err.message : String(err);
+    }
+    revisedParsed.push({
+      title: matches[i]!.title,
+      text: remapped,
+      terminalMarker: markerMatch != null,
+      citationError,
+    });
+  }
+
+  const invalidReturned = revisedParsed.filter(
+    (section) =>
+      !section.terminalMarker ||
+      section.citationError != null ||
+      !sectionProseIsComplete(section.text) ||
+      !expectedTitles.includes(section.title),
+  );
+  if (invalidReturned.length > 0) {
+    throw new WriterCitationInvariantError(
+      `Revision returned invalid section(s): ${invalidReturned
+        .map((section) => `${section.title} (${section.citationError ?? "invalid completion envelope"})`)
+        .join("; ")}`,
+    );
+  }
+
+  // Per-section matching: apply only complete returned sections. Unreturned sections are unchanged.
+  const revisedByTitle = new Map(revisedParsed.map((s) => [normalizedSectionTitle(s.title), s]));
+  let matched = 0;
+  const changedTitles: string[] = [];
+  const merged = sections.map((orig, index) => {
+    const key = normalizedSectionTitle(orig.title);
+    const exact = revisedByTitle.get(key);
+    if (exact != null) {
+      revisedByTitle.delete(key);
+      if (!sectionHasSingleExpectedH2(exact.text, orig.title)) {
+        throw new WriterCitationInvariantError(`Revised section "${exact.title}" no longer matches its outline title`);
+      }
+      matched++;
+      changedTitles.push(orig.title);
+      return { ...orig, text: normalizeSectionHeading(exact.text, index, orig.title) };
+    }
+    return { ...orig, text: normalizeSectionHeading(orig.text, index, orig.title) };
+  });
+
+  if (revisedByTitle.size > 0 || (requireChanges() && matched === 0)) {
+    throw new WriterCitationInvariantError(
+      `Revision applied ${matched} complete section(s), but ${revisedByTitle.size} returned section(s) did not map to the draft`,
+    );
+  }
+
+  log.info(
+    { module: "Writer" },
+    `Revision: ${matched} targeted section(s) revised, ${sections.length - matched} kept original (${result.stats.toolCalls} tool calls)`,
+  );
+  return { sections: merged, dispositions, changedTitles };
+}

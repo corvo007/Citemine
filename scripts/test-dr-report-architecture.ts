@@ -54,16 +54,11 @@ import {
   buildRevisionProsePrompt,
   REVIEWER_SUMMARY_PROMPT,
 } from "@/Services/Query/DeepResearch/ReviewPrompts";
-import {
-  buildRoleTaskInstructions,
-  findBracketedSectionCrossReferences,
-  hasMainConclusionSourceGap,
-  remapShortCitationsStrict,
-  sectionHasSingleExpectedH2,
-  stripKnownRevisionTransportResidue,
-  validateRevisionProse,
-  validateWriterSectionProse,
-} from "@/Services/Query/DeepResearch/Writer";
+import { buildRoleTaskInstructions } from "@/Services/Query/DeepResearch/WriterMaterials";
+import { findBracketedSectionCrossReferences } from "@/Services/Query/DeepResearch/WriterHardChecks";
+import { hasMainConclusionSourceGap } from "@/Lib/Report/SourceClaims";
+import { remapShortCitationsStrict } from "@/Lib/Report/CitationMapping";
+import { sectionHasSingleExpectedH2, stripKnownRevisionTransportResidue, validateRevisionProse, validateWriterSectionProse } from "@/Lib/Report/SectionProse";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmToolArgs";

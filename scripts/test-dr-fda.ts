@@ -28,7 +28,8 @@ import {
   REVIEWER_TOOLS,
   WRITER_TOOLS,
 } from "@/Services/Query/DeepResearch/Tools";
-import { assembleReport, formatEvidenceUnitMap } from "@/Services/Query/DeepResearch/Writer";
+import { assembleReport } from "@/Lib/Report/Assembly";
+import { formatEvidenceUnitMap } from "@/Lib/Report/CitationMapping";
 import { getDrReportSource, insertQuery, updateQueryAnswer } from "@/Services/Query/QueryRepository";
 import { getDrugSafetyBodySchema } from "@/Types/Domain";
 import type {

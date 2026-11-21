@@ -14,7 +14,7 @@ import {
   executeTool,
 } from "@/Services/Query/DeepResearch/Tools";
 import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoop";
-import { assembleReport } from "@/Services/Query/DeepResearch/Writer";
+import { assembleReport } from "@/Lib/Report/Assembly";
 import { dropUnmappedCitations, extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { nullReporter } from "@/Lib/Pipeline/ProgressReporter";
