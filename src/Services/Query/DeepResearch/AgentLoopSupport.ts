@@ -9,8 +9,6 @@ import { log } from "@/Lib/Logger";
 import { isRetryable } from "@/Lib/Errors/ApiError";
 import type { AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 
-// ── Agent Loop ──────────────────────────────────────────────
-
 const LLM_GATE_RETRIES = 2;
 const LLM_GATE_RETRY_DELAY_MS = 30_000;
 // chatWithTools makes three attempts about 10-15 s apart. A provider outage longer than that ended
