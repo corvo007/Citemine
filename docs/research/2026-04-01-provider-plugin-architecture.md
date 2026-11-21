@@ -1,6 +1,6 @@
 # Provider 插件化架构调研
 
-> 2026-04-01 | 调研完成，已搁置；11-21 起重启条件改为等开源决定，分路线做法见 `docs/plans/shelved.md`「Provider 插件化」
+> 2026-04-01 | 调研完成；11-21 用户决定不做插件化（`docs/plans/abandoned.md`），本文第 1、2、4 步并入 `docs/plans/2026-11-21-self-contained-providers.md`，loader 不做
 
 ## 背景
 
