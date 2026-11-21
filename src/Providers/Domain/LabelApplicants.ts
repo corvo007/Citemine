@@ -1,7 +1,7 @@
 import { log } from "@/Lib/Logger";
 import type { FdaDrugLabel, FdaDrugLabelCandidate } from "@/Types/Domain";
 import { dailymedLabelUrl, labelerMatchesApplicant, listDailyMedSpls } from "./DailyMed";
-import { getApplicationSponsors } from "./DrugsFda";
+import { getApplicationSponsors } from "@/Providers/Clients/DrugsFda";
 
 const APPLICATION_NUMBER = /^(?:NDA|ANDA|BLA)\d{6}$/u;
 /** DailyMed is paced at one request a second; a generic with many ANDAs must not stall the search. */
