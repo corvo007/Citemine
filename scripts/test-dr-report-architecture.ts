@@ -1174,7 +1174,7 @@ check(
     outlineWithTable.data?.sections[1]?.table === "Comparison of 3 generations of boron carriers",
 );
 
-const historicalCheckpointWithMindmap = drCheckpointSchema.safeParse({
+const checkpointWithMindmap = drCheckpointSchema.safeParse({
   stage: "writing",
   libraryId: "lib-test",
   round: 1,
@@ -1195,18 +1195,13 @@ const historicalCheckpointWithMindmap = drCheckpointSchema.safeParse({
   },
   outline: {
     sections: validSections.map((section, index) =>
-      index === 1 ? { ...section, figure: { type: "mindmap", shows: "legacy taxonomy" } } : section,
+      index === 1 ? { ...section, figure: { type: "mindmap", shows: "taxonomy" } } : section,
     ),
   },
   sections: [],
   paperEvidence: [],
 });
-check(
-  "drCheckpointSchema backward-compatible parsing drops legacy mindmap without throwing",
-  historicalCheckpointWithMindmap.success === true &&
-    historicalCheckpointWithMindmap.data?.stage === "writing" &&
-    historicalCheckpointWithMindmap.data.outline.sections[1]?.figure === undefined,
-);
+check("drCheckpointSchema rejects a mindmap figure, as the outline does", checkpointWithMindmap.success === false);
 
 const sampleMarkdownTable = [
   "| Platform | Target | Stage |",

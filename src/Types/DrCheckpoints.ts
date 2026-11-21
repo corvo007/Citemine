@@ -10,7 +10,7 @@ import {
   unverifiedClaimSchema,
   outlineSectionSchema,
   evaluationResultSchema,
-  checkpointOutlineSchema,
+  writerOutlineSchema,
 } from "@/Types/DeepResearch";
 import { reviewIssueSchema, revisionDispositionSchema } from "@/Types/DrTools";
 
@@ -146,7 +146,7 @@ export const drCheckpointSchema = z.discriminatedUnion("stage", [
       stage: z.literal("writing"),
       ...checkpointBase,
       evaluation: evaluationResultSchema,
-      outline: checkpointOutlineSchema,
+      outline: writerOutlineSchema,
       sections: z.array(writerDraftSectionSchema),
       paperEvidence: z.array(retrieveResultSchema),
       progress: writerProgressCheckpointSchema.optional(),
