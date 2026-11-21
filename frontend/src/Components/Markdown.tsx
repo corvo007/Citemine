@@ -163,29 +163,11 @@ function renderNumberedCitations(text: string, references: ReportReferences): Re
   return parts;
 }
 
-/**
- * Reference-list entries in a paragraph ("[12] Author…"), or null for any other paragraph. Reports
- * assembled before 2026-10-25 joined entries with single newlines, so one paragraph may hold them
- * all; Markdown keeps those newlines inside text runs, and the entries are split back apart there.
- */
-function referenceEntries(children: ReactNode): Array<{ refNum: number; nodes: ReactNode[] }> | null {
-  const nodes = Children.toArray(children);
-  const first = nodes[0];
-  if (typeof first !== "string" || !REFERENCE_ENTRY.test(first)) return null;
-  const entries: Array<{ refNum: number; nodes: ReactNode[] }> = [];
-  for (const node of nodes) {
-    if (typeof node !== "string") {
-      entries[entries.length - 1]?.nodes.push(node);
-      continue;
-    }
-    node.split(/\n(?=\[\d+\]\s)/u).forEach((piece, index) => {
-      const match = REFERENCE_ENTRY.exec(piece);
-      if (match != null && (index > 0 || entries.length === 0))
-        entries.push({ refNum: Number(match[1]), nodes: [piece] });
-      else entries[entries.length - 1]?.nodes.push(piece);
-    });
-  }
-  return entries;
+/** The reference number of a reference-list paragraph ("[12] Author…"), or null for any other paragraph. */
+function referenceNumber(children: ReactNode): number | null {
+  const first = Children.toArray(children)[0];
+  const match = typeof first === "string" ? REFERENCE_ENTRY.exec(first) : null;
+  return match == null ? null : Number(match[1]);
 }
 
 /** Split a text run on [ctx-…]/[meta-…]/record markers and render each marker as a citation chip. */
@@ -408,13 +390,13 @@ export const Markdown = memo(function Markdown({
         ? {}
         : {
             p: ({ children, className }) => {
-              const entries = references == null ? null : referenceEntries(children);
-              if (references == null || entries == null) return <p className={className}>{inline(children)}</p>;
-              return entries.map((entry) => (
-                <ReferenceEntry key={entry.refNum} refNum={entry.refNum} onOpen={references.onOpen}>
-                  {entry.nodes}
+              const refNum = references == null ? null : referenceNumber(children);
+              if (references == null || refNum == null) return <p className={className}>{inline(children)}</p>;
+              return (
+                <ReferenceEntry refNum={refNum} onOpen={references.onOpen}>
+                  {children}
                 </ReferenceEntry>
-              ));
+              );
             },
             li: ({ children }) => <li>{inline(children)}</li>,
           }),

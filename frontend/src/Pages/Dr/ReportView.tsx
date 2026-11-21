@@ -25,7 +25,6 @@ import {
   followUpParts,
   isReferencesHeading,
   titleFromQuestion,
-  withoutReferenceQuartiles,
 } from "@/Features/Export/Document";
 import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
 import { SelectionBar, SelectionToggle, usePaperSelection, type PaperSelection } from "@/Features/Papers/Selection";
@@ -62,7 +61,7 @@ import { useFindSurface } from "@/Features/Find/Context";
 export function ReportView({
   question,
   title,
-  report: rawReport,
+  report,
   timeline,
   scrollRef,
   followUps,
@@ -97,7 +96,6 @@ export function ReportView({
   const { t } = useTranslation();
   // Page find searches the report DOM directly (closed callout <details> stay mounted and auto-open on match).
   useFindSurface({ id: "dr-report", order: 0, root: scrollRef });
-  const report = useMemo(() => withoutReferenceQuartiles(rawReport), [rawReport]);
   const reportTitle = title ?? titleFromQuestion(question);
   // The copy is what the page shows: the title, then the report with its references.
   const copyReport = () => {

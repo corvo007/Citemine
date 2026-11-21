@@ -322,8 +322,8 @@ describe("DR route replay", () => {
             "",
             '[1] Shinji Kawabata et al. "Convection enhanced delivery." 2010.',
             "",
-            // Entries 2 and 3 share a paragraph, as reports assembled before 2026-10-25 did.
             '[2] R. Barth et al. "Boron carriers." 2015.',
+            "",
             '[3] A. Wittig et al. "Third." 2008.',
           ].join("\n"),
         },
