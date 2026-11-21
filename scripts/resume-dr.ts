@@ -11,23 +11,10 @@ import { sectionHasSingleExpectedH2 } from "@/Lib/Report/SectionProse";
 import { extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
-import type {
-  DrCheckpoint,
-  DrEvidenceItem,
-  EvaluationResult,
-  ResearchStatus,
-  ResearchTask,
-  UnverifiedClaim,
-  WriterDraftSection,
-  WriterHandoff,
-} from "@/Types/DeepResearch";
-import {
-  canonicalizeHistoricalMandatoryDisclosureSections,
-  canonicalizeMandatoryDisclosureSections,
-  drCheckpointSchema,
-  unverifiedClaimSchema,
-  writerOutlineSchema,
-} from "@/Types/DeepResearch";
+import type { DrCheckpoint, WriterDraftSection } from "@/Types/DrCheckpoints";
+import type { DrEvidenceItem, EvaluationResult, ResearchStatus, ResearchTask, UnverifiedClaim, WriterHandoff } from "@/Types/DeepResearch";
+import { canonicalizeHistoricalMandatoryDisclosureSections, canonicalizeMandatoryDisclosureSections, unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
+import { drCheckpointSchema } from "@/Types/DrCheckpoints";
 import type { RetrieveResult } from "@/Types/Library";
 import { getCorpusOverview } from "@/Services/Library/PaperRepository";
 import { getSettings } from "@/Services/Settings";

@@ -16,7 +16,7 @@ import {
   askUserParamsSchema,
   batchExecuteParamsSchema,
   manageTodoParamsSchema,
-} from "@/Types/DeepResearch";
+} from "@/Types/DrTools";
 import {
   searchTrialsBodySchema,
   getTrialBodySchema,

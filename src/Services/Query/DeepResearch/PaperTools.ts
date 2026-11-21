@@ -14,7 +14,7 @@ import type {
   getPaperDetailsParamsSchema,
   addToLibraryParamsSchema,
   removePaperParamsSchema,
-} from "@/Types/DeepResearch";
+} from "@/Types/DrTools";
 import { type SearchCandidate } from "@/Types/DeepResearch";
 import type { PaperMetadata, RetrieveResult, CorpusOverview, LibraryScope } from "@/Types/Library";
 import {

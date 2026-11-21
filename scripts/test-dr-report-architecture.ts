@@ -23,14 +23,9 @@ import {
 import { collapseRepeatedPaste } from "@/Lib/Query/InputNormalize";
 import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
-import {
-  batchExecuteParamsSchema,
-  drCheckpointSchema,
-  canonicalizeHistoricalMandatoryDisclosureSections,
-  canonicalizeMandatoryDisclosureSections,
-  unverifiedClaimSchema,
-  writerOutlineSchema,
-} from "@/Types/DeepResearch";
+import { batchExecuteParamsSchema } from "@/Types/DrTools";
+import { drCheckpointSchema } from "@/Types/DrCheckpoints";
+import { canonicalizeHistoricalMandatoryDisclosureSections, canonicalizeMandatoryDisclosureSections, unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
 import {
   buildCoordinatorPrompt,
   buildEvaluatorPrompt,
@@ -86,12 +81,8 @@ import {
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import { runToolCallGroup, scheduleToolCalls } from "@/Services/Query/DeepResearch/ToolCallSchedule";
 import type { ToolCall } from "@/Providers/LLM";
-import {
-  coordinatorTodoOutputSchema,
-  evaluatorTodoOutputSchema,
-  searchLibraryParamsSchema,
-  searchOnlineParamsSchema,
-} from "@/Types/DeepResearch";
+import { coordinatorTodoOutputSchema, evaluatorTodoOutputSchema } from "@/Types/DeepResearch";
+import { searchLibraryParamsSchema, searchOnlineParamsSchema } from "@/Types/DrTools";
 
 let passed = 0;
 let failed = 0;

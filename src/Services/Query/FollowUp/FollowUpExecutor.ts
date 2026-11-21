@@ -26,7 +26,8 @@ import { RESEARCH_AGENT_TOOLS, resolveTools } from "@/Services/Query/DeepResearc
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
-import { ingestPapersParamsSchema, type DrEvidenceItem } from "@/Types/DeepResearch";
+import { ingestPapersParamsSchema } from "@/Types/DrTools";
+import { type DrEvidenceItem } from "@/Types/DeepResearch";
 import { domainReferenceSchema, type DomainReference } from "@/Types/DomainReference";
 import type { FollowUpEvidence, FollowUpRecord } from "@/Types/FollowUp";
 import { finishFollowUp, getFollowUp, listFollowUps, type FollowUpRow } from "./FollowUpRepository";

@@ -15,7 +15,7 @@ import { discourseModel } from "@/Providers/Discourse/DiscourseModel";
 import { queryBodySchema, searchModeSchema, type QueryPlan } from "@/Types/Query";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { queryHistoryRoute } from "@/Routes/QueryHistory";
-import { respondBodySchema } from "@/Types/DeepResearch";
+import { respondBodySchema } from "@/Types/DrTools";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
 import {
   startBackgroundTask,

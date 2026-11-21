@@ -8,10 +8,8 @@ import type {
   DrReportReference,
   WriterHandoff,
   WriterOutline,
-  WriterProgressCheckpoint,
-  SectionEvidenceCoverage,
-  WriterDraftSection,
 } from "@/Types/DeepResearch";
+import type { WriterProgressCheckpoint, SectionEvidenceCoverage, WriterDraftSection } from "@/Types/DrCheckpoints";
 import type { LlmProvider } from "@/Types/Settings";
 import { pairStraightQuotes } from "@/Lib/Report/CjkTypography";
 import { deferredIssues, formatRegeneratedSectionIssues, revisionIssues } from "./ReviewIssues";

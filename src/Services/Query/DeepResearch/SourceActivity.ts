@@ -1,7 +1,8 @@
 import type { z } from "zod";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
-import type { DrEvidenceItem, paperSearchEntrySchema, sourceActivityEntrySchema } from "@/Types/DeepResearch";
+import type { DrEvidenceItem } from "@/Types/DeepResearch";
+import type { paperSearchEntrySchema, sourceActivityEntrySchema } from "@/Types/DrCheckpoints";
 import { extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import { detectRequestedDomainEvidence, type RequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import type { ProviderSearchOutcome } from "@/Services/Online/CandidateSearch";

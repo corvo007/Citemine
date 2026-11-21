@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /** Checks on the prose a DR writer, abstract or revision pass returns: heading shape, completeness, residue. Pure. */
 
-import type { WriterDraftSection } from "@/Types/DeepResearch";
+import type { WriterDraftSection } from "@/Types/DrCheckpoints";
 import { HANDOFF_START, REVISION_SECTION_END, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/Report/WriterFences";
 import { extractMarkdownH2s } from "@/Lib/Report/MarkdownHeadings";
 import { CANONICAL_CITATION_ID_SOURCE, canonicalCitationRegex } from "@/Lib/Report/CitationRepair";

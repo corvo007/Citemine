@@ -7,7 +7,8 @@ import { type SearchLibraryPolicy, type ToolContext } from "@/Services/Query/Dee
 import { WRITER_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { searchedLibraries } from "@/Services/Query/DeepResearch/PaperTools";
-import type { DeepResearchConfig, OutlineSection, WriterHandoff, SectionEvidenceCoverage } from "@/Types/DeepResearch";
+import type { DeepResearchConfig, OutlineSection, WriterHandoff } from "@/Types/DeepResearch";
+import type { SectionEvidenceCoverage } from "@/Types/DrCheckpoints";
 import { writerOutlineSchema } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import {

@@ -5,15 +5,9 @@ import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
 import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { WRITER_TOOLS, REVIEWER_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
-import type {
-  DeepResearchConfig,
-  DrEvidenceItem,
-  OutlineSection,
-  RevisionDisposition,
-  WriterHandoff,
-  WriterReviewFeedback,
-  NumberedReviewIssue,
-} from "@/Types/DeepResearch";
+import type { DeepResearchConfig, DrEvidenceItem, OutlineSection, WriterHandoff } from "@/Types/DeepResearch";
+import type { RevisionDisposition } from "@/Types/DrTools";
+import type { WriterReviewFeedback, NumberedReviewIssue } from "@/Types/DrCheckpoints";
 import type { LlmProvider } from "@/Types/Settings";
 import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
 import {

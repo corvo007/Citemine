@@ -1,4 +1,4 @@
-import type { AskUserResponse } from "@/Types/DeepResearch";
+import type { AskUserResponse } from "@/Types/DrTools";
 
 interface PendingInteraction {
   resolve: (response: AskUserResponse) => void;

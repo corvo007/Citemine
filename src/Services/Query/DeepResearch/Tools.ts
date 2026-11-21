@@ -18,14 +18,14 @@ import {
   batchEnvelopeSchema,
   manageTodoParamsSchema,
   type BatchResultItem,
-} from "@/Types/DeepResearch";
+} from "@/Types/DrTools";
 import { jsonrepair } from "jsonrepair";
 import { batchGetAbstracts } from "@/Services/Library/PaperRepository";
 import { sanitizeLlmArgs, parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { formatEvidenceBlocks, formatChunkLabel } from "@/Lib/Evidence/EvidenceBlocks";
 import { refreshPaperEvidence, registerPaperEvidence } from "@/Services/Query/DeepResearch/PaperEvidenceLedger";
 import { log } from "@/Lib/Logger";
-import type { AskUserResponse } from "@/Types/DeepResearch";
+import type { AskUserResponse } from "@/Types/DrTools";
 import {
   searchTrialsBodySchema,
   getTrialBodySchema,

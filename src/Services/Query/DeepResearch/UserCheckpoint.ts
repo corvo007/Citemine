@@ -2,7 +2,7 @@
 
 import type { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
 import { type DrEventEmitter } from "@/Services/Query/DeepResearch/DrEventRepository";
-import type { AskUserResponse } from "@/Types/DeepResearch";
+import type { AskUserResponse } from "@/Types/DrTools";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
 
 /** Expose the UserInteractionRegistry so the Route can submit responses. */

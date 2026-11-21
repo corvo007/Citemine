@@ -1,12 +1,10 @@
 import {
   reviewDimensionOutputSchema,
   revisionDispositionsOutputSchema,
-  type NumberedReviewIssue,
   type ReviewIssue,
-  type ReviewDimension,
   type RevisionDisposition,
-  type SectionEvidenceCoverage,
-} from "@/Types/DeepResearch";
+} from "@/Types/DrTools";
+import { type NumberedReviewIssue, type ReviewDimension, type SectionEvidenceCoverage } from "@/Types/DrCheckpoints";
 import { parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
 import type { TodoItem } from "./TodoState";

@@ -25,12 +25,10 @@ import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { runResearchAgent } from "./ResearchAgent";
 import { runEvaluator } from "./Evaluator";
 import { runWriter } from "./Writer";
+import { drCheckpointSchema, type DrCheckpoint, type DrCheckpointPayload } from "@/Types/DrCheckpoints";
 import {
-  drCheckpointSchema,
   type ResearchStatus,
   type ResearchTask,
-  type DrCheckpoint,
-  type DrCheckpointPayload,
   type DrEvidenceItem,
   type UnverifiedClaim,
 } from "@/Types/DeepResearch";
