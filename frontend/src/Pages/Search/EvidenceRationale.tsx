@@ -25,7 +25,7 @@ function tableCells(row: string): string[] {
 
 /**
  * A short AI relevance note, with its checked source span available to expand.
- * Older runs that hold only a quote keep showing that quote. The passage's tags sit on the card's own tag row.
+ * A note without an explanation still shows its quote. The passage's tags sit on the card's own tag row.
  */
 export function RationaleBlock({
   rationale,

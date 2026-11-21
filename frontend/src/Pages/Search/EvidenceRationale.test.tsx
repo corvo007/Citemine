@@ -68,6 +68,8 @@ describe("aspects nearly every passage gives", () => {
     relevance,
     quote: "q",
     quoteHeader: null,
+    explanation: null,
+    evidenceTags: [],
   });
 
   it("are those on at least 90% of the relevant passages, the unrelated ones not counted", () => {
@@ -95,7 +97,14 @@ describe("a passage's explanation", () => {
     const explanation = "给出了胶质瘤中 BPA 的肿瘤/血液比 3.5，可用于比较载体的分布。";
     const item = {
       ...passage,
-      rationale: { aspects: [], relevance: "direct" as const, explanation, quote: "ratio of 3.5", quoteHeader: null },
+      rationale: {
+        aspects: [],
+        relevance: "direct" as const,
+        explanation,
+        quote: "ratio of 3.5",
+        quoteHeader: null,
+        evidenceTags: [],
+      },
     };
     const onOpen = vi.fn();
     const toggle = vi.fn();
@@ -119,7 +128,14 @@ describe("a passage's explanation", () => {
     const explanation = "仅在参考文献中提到 BPA，本段没有提供输注剂量。";
     const item = {
       ...passage,
-      rationale: { aspects: [], relevance: "none" as const, explanation, quote: null, quoteHeader: null },
+      rationale: {
+        aspects: [],
+        relevance: "none" as const,
+        explanation,
+        quote: null,
+        quoteHeader: null,
+        evidenceTags: [],
+      },
     };
     render(<EvidenceCard item={item} highlighted={false} onOpen={vi.fn()} />);
     expect(screen.getByText(explanation)).toBeVisible();
@@ -129,7 +145,14 @@ describe("a passage's explanation", () => {
 
   it("lands on the passages its batch names and leaves the others", () => {
     const state = { ...initialQueryRunState, evidence: [passage, { ...passage, contextId: "ctx-2", rank: 2 }] };
-    const rationale = { aspects: ["T/B ratio"], relevance: "direct", quote: "ratio of 3.5", quoteHeader: null };
+    const rationale = {
+      aspects: ["T/B ratio"],
+      relevance: "direct",
+      quote: "ratio of 3.5",
+      quoteHeader: null,
+      explanation: null,
+      evidenceTags: [],
+    };
     const next = reduceQueryEvent(state, {
       type: "evidence_rationale",
       data: { items: [{ contextId: "ctx-1", rationale }] },
@@ -146,6 +169,8 @@ describe("a passage's explanation", () => {
         relevance: "direct" as const,
         quote: "BPA reached a tumour to blood ratio of 3.5",
         quoteHeader: null,
+        explanation: null,
+        evidenceTags: [],
       },
     };
     const { container } = render(
@@ -160,7 +185,14 @@ describe("a passage's explanation", () => {
   it("puts a table row under its header", () => {
     const item = {
       ...passage,
-      rationale: { aspects: [], relevance: "direct" as const, quote: "| BPA | 3.5 |", quoteHeader: "| Agent | T:Bl |" },
+      rationale: {
+        aspects: [],
+        relevance: "direct" as const,
+        quote: "| BPA | 3.5 |",
+        quoteHeader: "| Agent | T:Bl |",
+        explanation: null,
+        evidenceTags: [],
+      },
     };
     render(<EvidenceCard item={item} highlighted={false} onOpen={vi.fn()} />);
     expect(screen.getByRole("columnheader", { name: "T:Bl" })).toBeInTheDocument();
@@ -170,14 +202,28 @@ describe("a passage's explanation", () => {
   it("dims a passage the model found unrelated, and shows nothing for a span the passage lacks", () => {
     const unrelated = {
       ...passage,
-      rationale: { aspects: [], relevance: "none" as const, quote: null, quoteHeader: null },
+      rationale: {
+        aspects: [],
+        relevance: "none" as const,
+        quote: null,
+        quoteHeader: null,
+        explanation: null,
+        evidenceTags: [],
+      },
     };
     const { container, rerender } = render(<EvidenceCard item={unrelated} highlighted={false} onOpen={vi.fn()} />);
     expect(screen.getByText("可能无关")).toBeInTheDocument();
     expect(container.querySelector("article")).toHaveClass("opacity-60");
     const unverified = {
       ...passage,
-      rationale: { aspects: ["T/B ratio"], relevance: "direct" as const, quote: null, quoteHeader: null },
+      rationale: {
+        aspects: ["T/B ratio"],
+        relevance: "direct" as const,
+        quote: null,
+        quoteHeader: null,
+        explanation: null,
+        evidenceTags: [],
+      },
     };
     rerender(<EvidenceCard item={unverified} highlighted={false} onOpen={vi.fn()} />);
     expect(screen.queryByLabelText("为什么相关")).not.toBeInTheDocument();

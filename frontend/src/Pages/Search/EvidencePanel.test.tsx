@@ -127,6 +127,8 @@ it("names an aspect nearly every relevant passage gives once above the list, and
       relevance: i === 10 ? ("none" as const) : ("direct" as const),
       quote: i === 10 ? null : `Complete source ${i}`,
       quoteHeader: null,
+      explanation: null,
+      evidenceTags: [],
     },
   }));
   render(

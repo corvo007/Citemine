@@ -4,7 +4,6 @@ import { db } from "@/DB/Client";
 import { followUps } from "@/DB/Schema";
 import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
-import { sseEvidenceEventSchema } from "@/Types/Query";
 import { paperMentionsSchema, type PaperMention } from "@/Types/Library";
 import {
   followUpEvidenceSchema,
@@ -14,13 +13,7 @@ import {
   type FollowUpStatus,
 } from "@/Types/FollowUp";
 
-/** Turns stored before 2026-10-31 cited only passages, stored without a kind. */
-const storedEvidenceSchema = z.array(
-  z.union([
-    followUpEvidenceSchema,
-    sseEvidenceEventSchema.transform((passage) => ({ ...passage, kind: "passage" as const })),
-  ]),
-);
+const storedEvidenceSchema = z.array(followUpEvidenceSchema);
 
 export type FollowUpRow = Omit<FollowUp, "isRunning">;
 

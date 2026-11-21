@@ -28,14 +28,14 @@ export const evidenceRationaleSchema = z.object({
   aspects: z.array(z.string()),
   /** The model's call; the interface dims "none" and shows no other grade. */
   relevance: z.enum(["direct", "partial", "none"]),
-  /** AI relevance note; absent on older runs, null when missing or its supporting span was rejected. */
-  explanation: z.string().nullable().optional(),
+  /** AI relevance note; null when missing or its supporting span was rejected. */
+  explanation: z.string().nullable(),
   /** The passage's own text for the span the model picked; null when the passage does not hold it. */
   quote: z.string().nullable(),
   /** For a quote from a table's data row, that table's header row. */
   quoteHeader: z.string().nullable(),
-  /** The design and the population of this passage's evidence; absent on runs saved before tags had a kind. */
-  evidenceTags: z.array(evidenceTagSchema).optional(),
+  /** The design and the population of this passage's evidence. */
+  evidenceTags: z.array(evidenceTagSchema),
 });
 export type EvidenceRationale = z.infer<typeof evidenceRationaleSchema>;
 
