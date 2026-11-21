@@ -90,7 +90,6 @@
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
-- **Provider 自包含（下一步）** — `docs/plans/2026-11-21-self-contained-providers.md`。不做插件化（11-21 用户决定），改为仓库内自包含：provider 之间不互相 import（现有 8 处，多为外部服务客户端写在别的 provider 里），核心代码不按 provider 名字特判（设置密钥合并 13 处、S2 配置 5 处等）；下一步（级联统一 11-21 已完成）。
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；11-16 修了 docext 在 Windows 非 ASCII 路径下加载 ORT 动态库与 TATR 的问题，中文 Windows 虚拟机上修复前后实测、CircleCI 的 Windows 构建与冒烟测试都已通过（GitHub Actions 因账单问题起不来，§8.3）；剩余：Windows / Linux 与下载隔离标记的首次安装实测（Windows 含中文路径一项）、阶段 3 自动更新。
 
@@ -141,13 +140,14 @@
 
 - 严禁反向；native addon 只经 `Lib/Native/Docext.ts` 加载、只在 `Providers/OCR/` 内使用
 - provider 一律经 `Lib/ProviderRouting/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）
+- **provider 自包含**（11-21 用户决定，不做插件化）：provider 之间不互相 import，共用的外部服务客户端放 `Providers/Clients/`，跨类别的能力由注册表传入；provider 的默认值、凭证（`.meta({ secret })`）、必填项（`.meta({ required })`）和名字（`.meta({ title })`）只写在它的 schema 上（`Types/ProviderSettings.ts`），核心代码经 `Lib/ProviderRouting/ProviderFields.ts` 读取，不按 provider 名字分支（例外：`browser_extension`，见 `docs/plans/2026-11-21-self-contained-providers.md` §6.4）
 - 动态 import 只用于启动入口分流、SEA 下加载 ESM 原生包和不在核心路径上的懒加载（清单见 `docs/architecture.md`）
 
 ### 改什么去哪找
 
 目录结构自己看；下面只列不好猜的入口。
 
-- 文献搜索源 / 领域数据库：`Providers/Search/`、`Providers/Domain/`，注册在 `Lib/ProviderRouting/ProviderRegistry.ts`；出版商正文抽取：`Providers/FullText/`
+- 文献搜索源 / 领域数据库：`Providers/Search/`、`Providers/Domain/`，注册在 `Lib/ProviderRouting/ProviderRegistry.ts`；出版商正文抽取：`Providers/FullText/`；几个 provider 共用的外部服务客户端（Europe PMC、Crossref、OpenAlex、S2、Drugs@FDA）：`Providers/Clients/`
 - 快搜 / 追问 / DR 的 prompt：`Services/Query/`（`PlannerPrompt.ts`、`AnswerPrompt.ts`、`FollowUp/`、`DeepResearch/`）
 - 加设置项：`Types/Settings.ts`（各 provider 的配置在 `Types/ProviderSettings.ts`）→ `Lib/DefaultSettings.ts` → `Routes/Settings.ts` → `frontend/src/Pages/Settings/`
 - 加 HTTP 端点：`Routes/`，schema 放 `Types/`，挂载在 `App.ts`，同步 `docs/api-endpoints.md`

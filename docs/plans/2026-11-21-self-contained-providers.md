@@ -1,7 +1,7 @@
 # Provider 自包含 — 计划
 
 **日期：** 2026-11-21
-**状态：** 待办，未排期，未动手
+**状态：** 已完成（11-21，`d5cef73e`…`2fe51379` 共 10 个提交）。结果、验收统计和保留的例外见文末 §6
 **决定（用户 11-21）：** 不做插件化（运行时加载 / 卸载，见 `docs/plans/abandoned.md`）。改为在仓库内让 provider 容易扩展，并且自包含：一个 provider 不依赖另一个 provider；加一个 provider 只碰它自己的文件，核心代码里没有按名字写的特判。
 **相关：** `docs/research/2026-04-01-provider-plugin-architecture.md`（04-01 方案，其中第 1、2、4 步与本计划重合，loader 部分不做）；`docs/plans/2026-11-21-provider-cascade-unification.md`（级联统一，与本计划的 PdfSource 特判有重叠，先做那份）。
 
@@ -80,3 +80,68 @@ LLM / Embedding / Reranker 三个 factory 按类型穷举，是 CLAUDE.md 允许
 - 先做级联统一（`2026-11-21-provider-cascade-unification.md`），PdfSource 的 unpaywall 分支在那边处理掉，避免两份计划同时改同一个文件。
 - `Lib/` 正在按领域分子目录（11-21），开工前 `git log` 看最新路径。
 - 设置结构变了会让本机库里的设置解析失败。正式发布前不写迁移，按 CLAUDE.md「DB 规范」处理；改前备份。
+
+## 6. 结果（11-21）
+
+### 6.1 provider 之间不再互相 import
+
+外部服务客户端拆进新目录 `src/Providers/Clients/`，provider 文件只留适配器。
+
+| 客户端                                                                | 来自                                 | 用它的 provider                                    |
+| --------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------- |
+| `EuropePmc.ts`                                                        | `Search/PubMed.ts`                   | PubMed、bioRxiv、OA 直链、全文 PMC 补救            |
+| `CrossRef.ts`                                                         | `Search/CrossRef.ts`                 | Crossref 搜索与参考文献、OpenCitations、本地元数据 |
+| `OpenAlex.ts`                                                         | `Search/OpenAlexClient.ts`           | OpenAlex 搜索、OpenAlex 元数据源                   |
+| `SemanticScholar.ts`                                                  | `Search/SemanticScholar.ts`          | S2 搜索与参考文献、S2 网页两个 provider            |
+| `SemanticScholarWeb.ts`（另有 `BrowserProfile`、`Waf`、`WebResults`） | `Search/SemanticScholarInternal*.ts` | S2 网页搜索、S2 网页参考文献                       |
+| `DrugsFda.ts`                                                         | `Domain/DrugsFda.ts` 的查询          | Drugs@FDA 数据库、FDA 标签申请人查询               |
+
+PMDA 读审评 PDF 用的本地提取，改由注册表作为参数传入（`readPmda(id, extractPdf, signal)`），领域数据库不再 import OCR provider。
+
+DailyMed、RxNorm 没有动：它们没有注册成 provider，本来就是 FDA 标签那一族（`OpenFda`、`LabelApplicants`）自己的客户端。
+
+改后 `src/Providers/` 下跨 provider 的 import 为零。剩下的都在同一个 provider 的实现内部：OCR 本地提取的几个文件、语篇模型的线程与推理、openFDA 调用 RxNorm。
+
+### 6.2 provider 的 schema 就是它的完整描述
+
+- 字段 `.meta({ secret, required })`、对象 `.meta({ title })`，每个字段都有默认值。`src/Lib/ProviderRouting/ProviderFields.ts` 统一读取。
+- 删掉了 `requiredCredentials` 表（LLM 的 `apiKey` 标在 `llmProviderConfigSchema` 上）。
+- 删掉了 `copyCredentials` 的 13 个按名字分支，以及前端按名字写的默认值 `switch` 和标签列表。
+- 前端新建条目改成 `schema.parse({ provider })`；选项按 schema 的 `title` 生成，浏览器连接器的名字经 `titleKey` 走 i18n。
+- 原来前端与 schema 的默认值有三处分叉，已经统一到 schema 一侧：Sci-Hub 的 `mirror`、Unpaywall 的 `email`、S2 / CORE / OpenAlex 的 `apiKey`。
+- Unpaywall 邮箱留空时保存仍被拒绝。Zod 的 `.default()` 只在字段缺省时跳过校验。
+- 新建 OpenAlex 条目现在会显示 API key 输入框。
+
+### 6.3 其余按名字的特判
+
+- PDF 来源：适配器改为返回按偏好排序的候选地址列表，dispatch 里的 unpaywall 分支与直接 import 都去掉了。所有来源走同一段逐个尝试的逻辑。
+- S2 配置：5 处各自 `find` 加 `"apiKey" in` 收窄，换成 `searchProviderConfig(name)`。这些调用方用的是 S2 独有的功能，点名 S2 是功能本身，不算特判。
+
+### 6.4 保留的例外
+
+- `browser_extension`：配置在下载来源列表里，但吃的是文章页地址、由 `Services/BrowserConnector` 驱动浏览器、排在普通下载之后，不是注册表里的下载适配器（`DownloadStep`、`BrowserConnector/Imports`）。要去掉这个名字，得把它拆成单独的设置项，会改设置结构和设置页。没有做，需要时另议。
+- Embedding / Reranker / LLM 按类型的判断（`Lib/Models/EmbeddingIdentity.ts` 等），属于 CLAUDE.md 允许的例外。
+
+### 6.5 验收：再加一个 PdfSource provider 要碰哪些地方
+
+1. `src/Providers/PdfSource/<名字>.ts`：适配器，返回候选地址列表。
+2. `src/Types/ProviderSettings.ts`：它的 schema（默认值、`secret` / `required`、`title`），加进 union。
+3. `src/Lib/ProviderRouting/ProviderRegistry.ts`：import 加一行注册。
+
+前端不用改：默认值、名字、凭证保留、缺凭证停用都读 schema。例外是新 provider 带了设置页还没有输入框的新字段：PDF 来源一组目前只渲染 `email`、`token`、`mirror`、超时和 HEAD 校验。这时要在 `SectionsSources.tsx` 加输入框和 i18n 文案。按 schema 自动渲染字段没有做。
+
+改前同样的事要另外改 `requiredCredentials`、`copyCredentials`、前端 `Factories.ts` 的 `switch` 和选项列表，有密钥时还要改 PdfSourceDispatch。
+
+### 6.6 验证（免费本地检查）
+
+- `yarn typecheck`、相关文件 eslint、前端设置相关 26 个测试、`yarn build` 通过。
+- 复制一份库，改前改后两份代码各跑一遍：
+  - 已存设置照常解析通过；
+  - 带 `keepCredentials` 应用预设、凭证清空后应用预设，两种结果完全一致；
+  - 新建条目默认值与旧前端一致，只多了 OpenAlex 的 `apiKey`。
+- 四处级联对 4 个 DOI 直跑，胜出来源与结果和改前一致。
+- 在复制库上开临时守护进程与前端看设置页：
+  - 选项名字正确；
+  - 删掉 Sci-Hub / Unpaywall 再从下拉框加回，默认值正确；
+  - Unpaywall 空邮箱保存返回 422。
+- 没有跑在线快搜。
