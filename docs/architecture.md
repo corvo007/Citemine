@@ -1,6 +1,6 @@
 # 架构现状
 
-从 CLAUDE.md「架构约束」移出的展开（11-21）：OCR 管线、数据模型、检索管线、配置分层、性能实测、桌面壳的细节与出处。CLAUDE.md 只留硬约束与指针；改架构时两处同步，检索管线的细节另见 `docs/retrieval-pipeline.md`。
+从 CLAUDE.md「架构约束」移出的展开（11-21）：数据模型、检索管线、配置分层、性能实测的细节与出处；只属于一个目录的（OCR 管线、桌面壳）在该目录的 `CLAUDE.md`。CLAUDE.md 只留硬约束与指针；改架构时两处同步，检索管线的细节另见 `docs/retrieval-pipeline.md`。
 
 ## 技术栈
 
@@ -10,16 +10,9 @@
 - 本地 OCR：`@citemine/docext`（C++ native addon：MuPDF + ORT 版面检测 + NCNN 表格）
 - 图片 embedding：`provider.supportsVisual` 自动检测，纯文本模型只 embed 图注。图片存 `data/media/`；结构化全文路径不提取、不保存图片（10-23），图注表注以文本入索引
 
-## 本地 OCR 管线（`@citemine/docext` npm 包）
+## 本地 OCR 管线
 
-```
-PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
-    → PP-DocLayoutV3（ORT：DML / CoreML ML Program / CPU，25 类版面）
-    → TATR（NCNN：Vulkan / Metal / CPU，表格结构；11-11 起默认 PubTables-v2 微调版，表头框按重叠去重）+ MuPDF 文字匹配 → Markdown 表格
-    → PostProcessor → ParaSplit → TextAssembler → ContentRegion[]
-```
-
-包在 `packages/docext/`，GitHub Actions 四平台预编译；模型在 `resources/models/`（Git LFS）。有 GPU 用 GPU，否则 CPU，`CITEMINE_FORCE_CPU=1` 强制 CPU。macOS arm64 / Linux 用 ORT 1.31，Windows / Intel Mac 留在 1.22（`docs/reports/2026-10-22-coreml-layout-performance.md`）。
+见 `packages/docext/CLAUDE.md`；TS 后处理（PostProcessor → ParaSplit → TextAssembler）在 `src/Providers/OCR/`。
 
 ## Library 数据模型（Tag 模型）
 
@@ -109,6 +102,6 @@ Provider 模式（Cherry Studio 风格）：一个 Provider = 连接配置 + 内
 | 本地 PDF 提取 | 126 ms/页（Apple Silicon 热态，`docs/reports/2026-11-08-local-extraction-speedup-candidates.md` §7、§10） | —      | 版面检测，其余阶段已藏在页间流水后；未做的是 TATR 上 GPU。分阶段计时见 `docs/reports/2026-11-08-local-extraction-stage-timings.md`（`TRACE=1`） |
 | Deep Research | 40 min（10-26 BNCT 完整运行）                                                                             | 未定义 | 调查与评估约 24 min + 写作与审稿约 16 min                                                                                                       |
 
-## Electron 运行时约束
+## 守护进程与桌面壳
 
-守护进程侧：SSE 用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 1.19.10`；绑定 `127.0.0.1`。桌面壳（10-26，`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`）：Electron 只做窗口，不加载任何原生模块、不跑后端；执行自带 SEA 的 `citemine serve --daemon` 复用 `ensureDaemon`，SEA 文件夹放 `extraResources`（不进 asar，无需 `@electron/rebuild`）；数据目录交给 SEA，不用 `app.getPath("userData")`；`requestSingleInstanceLock()`，`contextIsolation: true` + `sandbox: true`，非本源链接交给系统浏览器；退出壳不杀守护进程。
+守护进程侧：SSE 用 `streamSSE()` 或 `RESPONSE_ALREADY_SENT`；`@hono/node-server >= 1.19.10`；绑定 `127.0.0.1`。桌面壳的约束见 `desktop/CLAUDE.md`。
