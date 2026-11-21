@@ -11,8 +11,6 @@ import { canonicalizeMandatoryDisclosureSections } from "@/Types/DeepResearch";
 import { log } from "@/Lib/Logger";
 import { normalizeEvidenceDoi, normalizeEvidencePmid } from "@/Lib/Evidence/EvidenceIdentity";
 
-// ── Phase 1: Light Outline ──────────────────────────────────
-
 export function formatUnresolvedSourceClaims(handoff: WriterHandoff): string {
   const claims = handoff.unresolvedSourceClaims ?? [];
   if (claims.length === 0) return "(None.)";

@@ -96,7 +96,7 @@ export function validateWriterSectionProse(content: string, expectedTitle: strin
   return { text: sectionText, issue: null };
 }
 
-// ── Phase 3: Abstract ───────────────────────────────────────
+// ── Abstract checks ───────────────────────────────────────
 
 export function abstractProseIsComplete(text: string): boolean {
   const prose = text.trim();
