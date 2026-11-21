@@ -30,7 +30,7 @@ describe("settings payload builders", () => {
       pdfSourceProviders: [{ provider: "oa_direct", enabled: true, skipHeadValidation: false }],
       downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 30000 }],
       fullTextProviders: [
-        { provider: "html_scraper", enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },
+        { provider: "html_scraper", enabled: true, timeoutMs: 30000 },
       ],
       fullText: { enabled: true, fallbackToPdf: true },
       referenceProviders: [{ provider: "openalex", enabled: true }],

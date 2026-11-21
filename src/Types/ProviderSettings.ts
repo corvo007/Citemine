@@ -264,16 +264,6 @@ export const htmlScraperFullTextProviderSchema = z
     provider: z.literal("html_scraper"),
     enabled: z.boolean().default(true),
     timeoutMs: z.number().int().positive().default(30000),
-    /** @deprecated Retained for old presets; the retired browser renderer no longer uses this key. */
-    capsolverApiKey: z
-      .string()
-      .default("")
-      .meta({ description: "Deprecated; ignored by full-text acquisition.", secret: true }),
-    /** @deprecated Retained for old presets; ignored even when true. Use the browser connector for PDF fallback. */
-    browserFallback: z
-      .boolean()
-      .default(false)
-      .describe("Deprecated; ignored. Patchright full-text fallback is retired."),
   })
   .meta({ title: "HTML Scraper" });
 
@@ -339,7 +329,7 @@ export const onlineSearchConfigSchema = z.object({
   fullTextProviders: z.array(fullTextProviderSchema).default([
     { provider: "elsevier_api" as const, enabled: true, apiKey: "", insttoken: "", timeoutMs: 30000 },
     { provider: "springer_api" as const, enabled: true, apiKey: "", timeoutMs: 30000 },
-    { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000, capsolverApiKey: "", browserFallback: false },
+    { provider: "html_scraper" as const, enabled: true, timeoutMs: 30000 },
   ]),
   fullText: fullTextGlobalConfigSchema.default({ enabled: true, fallbackToPdf: true }),
   referenceProviders: z.array(referenceProviderSchema).default(DEFAULT_REFERENCE_PROVIDERS),

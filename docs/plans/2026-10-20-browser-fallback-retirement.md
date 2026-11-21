@@ -8,7 +8,7 @@ The user previously retired the slow built-in browser renderer and requested an 
 
 - Remove both rendering branches from the full-text orchestrator and their private helper functions.
 - Remove the Settings Browser Fallback checkbox and its CapSolver credential input; display a deprecated/disabled notice.
-- Retain `browserFallback` and `capsolverApiKey` as documented, ignored legacy fields so old presets remain readable. Even `browserFallback: true` cannot activate rendering through the acquisition pipeline.
+- Retain `browserFallback` and `capsolverApiKey` as documented, ignored legacy fields so old presets remain readable. Even `browserFallback: true` cannot activate rendering through the acquisition pipeline. (11-21: both fields removed from the schema; settings objects are not strict, so a stored preset that still carries them parses and drops them.)
 - Preserve publisher HTTP extraction, Europe PMC full-text XML, lightweight PMC HTML, ordinary PDF acquisition and the separately paired CiteMine Connector.
 
 ## Current state and validation

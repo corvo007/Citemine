@@ -5,7 +5,7 @@
 | 计划 | 文档 | 原因 |
 | --- | --- | --- |
 | Elasticsearch 检索后端 | `docs/plans/2026-10-20-elasticsearch-retirement.md` | 10-20 用户确认：精确率与原后端持平，延迟 +51%/+57%，另加独立服务与同步；代码已删 |
-| Patchright 内置浏览器渲染回退 | `docs/plans/2026-10-20-browser-fallback-retirement.md` | 10-20 退役：慢且绕过 Connector；`browserFallback` / `capsolverApiKey` 是被忽略的旧字段 |
+| Patchright 内置浏览器渲染回退 | `docs/plans/2026-10-20-browser-fallback-retirement.md` | 10-20 退役：慢且绕过 Connector；`browserFallback` / `capsolverApiKey` 两个旧字段 11-21 已从 schema 删除 |
 | Benchmark 评测（LitQA2 等） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 类目错配（单问单答 vs 多段叙事 + 溯源）；改用自用信号 + 盲评 + 固定回归集（盲评由 LLM 判官完成，规则见 `docs/plans/2026-11-07-second-stage-evidence-selection.md`「评测方法」） |
 | Google Scholar / 浏览器搜索与下载 | `docs/research/2026-04-15-google-scholar-investigation.md` | 10-23 代码已删：自动化不可靠且与现有源重叠；patchright / playwright 移出依赖 |
 | `serve --config` 支持 .env | — | dev-only，自己转 JSON 即可 |

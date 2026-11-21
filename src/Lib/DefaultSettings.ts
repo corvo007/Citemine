@@ -95,7 +95,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 20000 }],
     fullTextProviders: [
       // Per publisher HTML fetch (was a fixed 15 s that ignored this value); 51 successes took at most 5.9 s
-      { provider: "html_scraper", enabled: true, timeoutMs: 15000, capsolverApiKey: "", browserFallback: false },
+      { provider: "html_scraper", enabled: true, timeoutMs: 15000 },
     ],
     fullText: { enabled: true, fallbackToPdf: true },
     referenceProviders: DEFAULT_REFERENCE_PROVIDERS,
