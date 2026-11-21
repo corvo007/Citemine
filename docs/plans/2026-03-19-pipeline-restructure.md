@@ -2,7 +2,7 @@
 
 **作者：** Claude + Oscar
 **日期：** 2026-03-19
-**状态：** 已实施（2026-03-20），待端到端验证
+**状态：** 已实施（2026-03-20）。11-21 回看：流式获取→入库、单一获取入口（`acquirePapers`）、编排层不碰 db 三项沿用至今；第一层 `runWithFallback` 未被采用，3-26 作为死代码删除，级联统一另立待办 `docs/plans/2026-11-21-provider-cascade-unification.md`；§8.3「新增环节 = 新 BaseStep」后来没用上，至今仍是这 4 个 Step
 **前置：** 论文元数据完善（`2026-03-19-paper-metadata-enhancement.md`）已部分实施
 **后续：** 11-21 文件整理又拆了一次同类腐化（`Services/Library/Operations.ts` 混了搜索、排序、入库），以及本文分层哪些留下、哪些被换掉，见 [`2026-11-17-large-file-cleanup.md`](2026-11-17-large-file-cleanup.md) §6.6
 
