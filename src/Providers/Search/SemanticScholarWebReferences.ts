@@ -5,7 +5,7 @@ import { log } from "@/Lib/Logger";
 import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { parseEach } from "@/Lib/ParseEach";
 import { batchLookupS2, normalizeS2Paper, type S2Paper } from "@/Providers/Clients/SemanticScholar";
-import { mapInternalResultToS2Paper, s2InternalResultSchema } from "@/Providers/Search/SemanticScholarInternalShared";
+import { mapInternalResultToS2Paper, s2InternalResultSchema } from "@/Providers/Clients/SemanticScholarWebResults";
 import {
   S2_ORIGIN,
   s2WebGet,
@@ -13,7 +13,7 @@ import {
   withS2WebSession,
   type InternalSearchOptions,
   type S2WebSession,
-} from "@/Providers/Search/SemanticScholarInternal";
+} from "@/Providers/Clients/SemanticScholarWeb";
 import type { ReferenceAdapter, ReferenceLookupIds, ReferenceSourceConfig } from "@/Providers/References/Types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 
