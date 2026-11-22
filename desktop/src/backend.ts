@@ -41,7 +41,8 @@ export async function connectBackend(): Promise<Backend> {
       cwd: directory,
       env,
       windowsHide: true,
-      timeout: 45_000,
+      // Longer than the launcher's own wait for the daemon (60 s, DaemonClient.ts) plus its own start (~7 s seen).
+      timeout: 90_000,
       maxBuffer: 1024 * 1024,
     });
     result = bootstrapSchema.parse(JSON.parse(stdout));

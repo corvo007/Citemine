@@ -36,6 +36,9 @@ export class DaemonError extends Error {
   }
 }
 
+/** How long a started daemon may take to answer before START_TIMEOUT: about twice the slowest first start seen. */
+export const DAEMON_START_TIMEOUT_MS = 60_000;
+
 // ─── Port discovery ───
 
 function readPortFile(): number | undefined {
@@ -218,8 +221,10 @@ export async function connectDaemon(
   });
   child.unref();
 
-  // Poll health (max 10s); a daemon that exits first is reported with the reason it left.
-  const deadline = Date.now() + 10_000;
+  // Poll health; a daemon that exits first is reported at once with the reason it left, so the limit only
+  // bounds one that neither starts nor exits. A first start took 21 s and 28 s (11-22/23, Windows on Arm
+  // translating x64 for the first time, Defender scanning the new native modules; later starts ~1 s).
+  const deadline = Date.now() + DAEMON_START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 300));
     if (spawnError != null) throw spawnError;
