@@ -1,3 +1,4 @@
+import { BackendRestart } from "@/Features/Backend/BackendRestart";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -492,6 +493,7 @@ export function DrPage() {
                 ) : (
                   connectionError != null && (
                     <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
+                      <BackendRestart message={connectionError} />
                       {routeQueryId != null ? (
                         <Button variant="soft" icon={RefreshCw} onClick={recoverRun}>
                           {t("errors.reconnect")}

@@ -24,6 +24,7 @@ import { useLibraryStore } from "@/Stores/LibraryStore";
 import { useSettingsStore } from "@/Stores/SettingsStore";
 import { LogoMark, Wordmark } from "@/Components/Brand";
 import { IconButton, cn } from "@/Components/Ui";
+import { BackendRestart, isBackendUnreachable } from "@/Features/Backend/BackendRestart";
 import { FindProvider } from "@/Features/Find/FindProvider";
 import { ErrorBoundary } from "@/Components/ErrorBoundary";
 import { DOCK_MIN_PAGE_WIDTH, MIN_PAGE_BESIDE_PANEL, SourcePanel } from "@/Components/SourcePanel";
@@ -296,10 +297,15 @@ export function Layout() {
             <span className="font-medium">{banner.title}</span>
             <span className="min-w-0 truncate">{banner.detail}</span>
             {(libraryError != null || recentError != null) && (
+              <span className="ml-auto shrink-0">
+                <BackendRestart message={libraryError ?? recentError} size="xs" />
+              </span>
+            )}
+            {(libraryError != null || recentError != null) && (
               <button
                 type="button"
                 onClick={() => setRetries((count) => count + 1)}
-                className="ml-auto shrink-0 rounded px-2 py-0.5 text-xs font-medium underline-offset-2 hover:underline"
+                className="shrink-0 rounded px-2 py-0.5 text-xs font-medium underline-offset-2 hover:underline"
               >
                 {t("common.retry")}
               </button>
@@ -432,7 +438,7 @@ function readBanner({
   }
   if (libraryError != null || recentError != null) {
     return {
-      title: t("shell.apiTitle"),
+      title: t(isBackendUnreachable(libraryError ?? recentError) ? "shell.backendLostTitle" : "shell.apiTitle"),
       detail: messageText(libraryError ?? recentError ?? ""),
       className: "border-danger/20 bg-danger-soft text-danger",
     };

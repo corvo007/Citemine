@@ -1,3 +1,4 @@
+import { BackendRestart } from "@/Features/Backend/BackendRestart";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -607,6 +608,7 @@ export function SearchPage() {
                 </ErrorNotice>
               ) : connectionError != null ? (
                 <ErrorNotice title={t("errors.runStateTitle")} message={connectionError}>
+                  <BackendRestart message={connectionError} />
                   <Button icon={RefreshCw} onClick={routeQueryId != null ? recoverRun : runSearch}>
                     {routeQueryId != null ? t("errors.reconnect") : t("common.retry")}
                   </Button>
