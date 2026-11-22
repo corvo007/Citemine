@@ -1,6 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import { resources } from "@/Lib/I18n/Resources";
+import { notifyDesktopLanguage } from "@/Lib/Platform";
 
 export const LANG_STORAGE_KEY = "citemine.lang";
 
@@ -24,6 +25,7 @@ void i18n.use(initReactI18next).init({
 export function setLanguage(lang: "zh" | "en"): void {
   void i18n.changeLanguage(lang);
   if (typeof localStorage !== "undefined") localStorage.setItem(LANG_STORAGE_KEY, lang);
+  notifyDesktopLanguage(lang);
 }
 
 export { i18n };

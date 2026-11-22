@@ -1,8 +1,10 @@
-import { app, BrowserWindow, dialog, Menu, powerMonitor, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, session, shell } from "electron";
 import { connectBackend, BackendStartupError } from "./backend.js";
 import { guardNavigation } from "./navigation.js";
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
+import { applicationMenu, PAGE_LANGUAGE_KEY, shellLanguage } from "./menu.js";
 
 app.setName("CiteMine");
 const profile = app.commandLine.getSwitchValue("user-data-dir");
@@ -104,7 +106,13 @@ async function createWindow(): Promise<void> {
     show: false,
     title: "CiteMine",
     backgroundColor: "#fafaf9",
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false },
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      preload: join(import.meta.dirname, "preload.cjs"),
+    },
   });
   window = next;
   guardNavigation(next.webContents, origin);
@@ -112,6 +120,13 @@ async function createWindow(): Promise<void> {
     if (window === next) window = null;
   });
   next.once("ready-to-show", () => next.show());
+  // Menus in the page's language: what it saved at each load, and each switch it reports (preload.cts).
+  next.webContents.on("did-finish-load", () => {
+    next.webContents
+      .executeJavaScript(`localStorage.getItem(${JSON.stringify(PAGE_LANGUAGE_KEY)})`)
+      .then((saved: unknown) => Menu.setApplicationMenu(applicationMenu(shellLanguage(saved))))
+      .catch((error: unknown) => console.warn("CiteMine could not read the page language", error));
+  });
   next.webContents.on("render-process-gone", (_event, details) => {
     console.error("CiteMine renderer exited", details);
     if (details.reason !== "clean-exit") {
@@ -145,26 +160,12 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(async () => {
-      Menu.setApplicationMenu(
-        Menu.buildFromTemplate([
-          ...(process.platform === "darwin" ? [{ role: "appMenu" as const }] : []),
-          { role: "fileMenu" },
-          { role: "editMenu" },
-          {
-            label: "View",
-            submenu: [
-              { role: "reload" },
-              { role: "toggleDevTools" },
-              { type: "separator" },
-              { role: "resetZoom" },
-              { role: "zoomIn" },
-              { role: "zoomOut" },
-              { role: "togglefullscreen" },
-            ],
-          },
-          { role: "windowMenu" },
-        ]),
-      );
+      Menu.setApplicationMenu(applicationMenu(shellLanguage(null)));
+      ipcMain.on("citemine:language-changed", (event, language: unknown) => {
+        const fromPage = window != null && event.sender === window.webContents;
+        if (!fromPage || URL.parse(event.senderFrame?.url ?? "")?.origin !== windowOrigin) return;
+        Menu.setApplicationMenu(applicationMenu(shellLanguage(language)));
+      });
       powerMonitor.on("resume", () => {
         if (window != null && !window.isDestroyed()) void recover(window, window.webContents.getURL(), false);
       });
