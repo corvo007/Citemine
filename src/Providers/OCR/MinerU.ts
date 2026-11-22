@@ -12,6 +12,7 @@ import { mkdirSync, existsSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { z } from "zod";
 import { log } from "@/Lib/Logger";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 export const adapter: OcrAdapter<"mineru"> = {
   parse(config, pdfPath, options) {
@@ -145,7 +146,7 @@ async function requestUploadUrl(
   });
 
   if (!response.ok) {
-    throw new Error(`[MinerU] Upload URL request failed: ${response.status} ${await response.text()}`);
+    throw await responseError("[MinerU] Upload URL request failed", response);
   }
 
   const data = batchUploadResponseSchema.parse(await response.json());

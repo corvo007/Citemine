@@ -13,6 +13,7 @@ import { DATA_DIR } from "@/DB/Client";
 import { mkdirSync, existsSync } from "node:fs";
 import { z } from "zod";
 import { log } from "@/Lib/Logger";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 export const adapter: OcrAdapter<"glm_ocr"> = {
   parse(config, pdfPath, options) {
@@ -167,7 +168,7 @@ async function callGlmOcr(
   });
 
   if (!response.ok) {
-    throw new Error(`GLM-OCR parse failed: ${response.status} ${await response.text()}`);
+    throw await responseError("GLM-OCR parse failed", response);
   }
 
   const data = glmOcrResponseSchema.parse(await response.json());

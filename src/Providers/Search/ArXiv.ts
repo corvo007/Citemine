@@ -9,6 +9,7 @@ import { cascadeSearch } from "@/Providers/Search/CascadeSearch";
 import type { SearchAdapter } from "./Types";
 import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 /** arXiv Atom entry (parsed from XML response) */
 export interface ArxivEntry {
@@ -63,7 +64,7 @@ export async function searchArxiv(query: string, limit: number, signal?: AbortSi
 
       const response = await http.fetch(`${ARXIV_API}?${params.toString()}`, { timeout: 15_000, signal });
       if (!response.ok) {
-        throw new Error(`arXiv API error: ${response.status} ${await response.text()}`);
+        throw await responseError("arXiv API error", response);
       }
 
       const xml = await response.text();

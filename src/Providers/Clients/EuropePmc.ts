@@ -12,6 +12,7 @@ import { isArticlePdfCandidate } from "@/Lib/Acquisition/ArticlePdfUrl";
 import { plainMetadataText } from "@/Lib/Paper/MetadataText";
 import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 const optionalStringSchema = z
   .string()
@@ -240,7 +241,7 @@ export async function searchEuropePmc(
       });
 
       if (!response.ok) {
-        throw new Error(`Europe PMC API error: ${response.status} ${await response.text()}`);
+        throw await responseError("Europe PMC API error", response);
       }
 
       const data = parseEuropePmcResponse(await response.json());

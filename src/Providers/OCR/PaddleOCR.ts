@@ -17,6 +17,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { DATA_DIR } from "@/DB/Client";
 import { log } from "@/Lib/Logger";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 export const adapter: OcrAdapter<"paddleocr"> = {
   parse(config, pdfPath, options) {
@@ -131,7 +132,7 @@ async function submitJob(token: string, pdfPath: string, signal?: AbortSignal): 
     timeout: TRANSFER_TIMEOUT_MS,
     signal,
   });
-  if (!response.ok) throw new Error(`[PaddleOCR] submit failed: ${response.status} ${await response.text()}`);
+  if (!response.ok) throw await responseError("[PaddleOCR] submit failed", response);
   const body = jobSubmitResponseSchema.parse(await response.json());
   if (body.data?.jobId == null) throw new Error(`[PaddleOCR] submit refused: ${body.code} ${body.msg}`);
   return body.data.jobId;
@@ -153,7 +154,7 @@ async function waitForJob(
           timeout: REQUEST_TIMEOUT_MS,
           signal,
         });
-        if (!response.ok) throw new Error(`[PaddleOCR] poll failed: ${response.status} ${await response.text()}`);
+        if (!response.ok) throw await responseError("[PaddleOCR] poll failed", response);
         return jobStatusResponseSchema.parse(await response.json());
       },
       retryOptions("PaddleOCR poll", signal),
