@@ -1,5 +1,5 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
-import { BadRequestError, ConflictError, ProviderError } from "@/Lib/Errors/ApiError";
+import { apiErrorCode, BadRequestError, ConflictError, ProviderError } from "@/Lib/Errors/ApiError";
 import { withErrorContext } from "@/Lib/Errors/ErrorContext";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
@@ -866,7 +866,7 @@ export async function executeQuery(
         return; // don't re-throw — SSE handler will close cleanly
       }
       const failure = withErrorContext(err, `QuickSearch/${progress.step}`);
-      setQueryError(queryId, failure.message);
+      setQueryError(queryId, failure.message, apiErrorCode(failure));
       progress.status = "error";
       throw failure; // Persist and broadcast the same contextual message.
     } finally {

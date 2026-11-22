@@ -123,6 +123,11 @@ export class TimeoutError extends ApiError {
 }
 
 /** Check if error is an ApiError */
+/** The machine-readable code of an ApiError (AUTH_ERROR for a rejected key), null for any other error. */
+export function apiErrorCode(err: unknown): string | null {
+  return isApiError(err) ? err.code : null;
+}
+
 export function isApiError(err: unknown): err is ApiError {
   return err instanceof ApiError;
 }

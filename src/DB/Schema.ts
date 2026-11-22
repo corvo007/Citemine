@@ -216,6 +216,8 @@ export const queries = sqliteTable(
     createdAt: text("created_at").default(sql`(datetime('now'))`),
     completedAt: text("completed_at"),
     errorMessage: text("error_message"),
+    /** The ApiError code of the failure (AUTH_ERROR: the provider rejected the key), so a reopened run says what to fix. */
+    errorCode: text("error_code"),
   },
   (table) => [
     index("idx_queries_status").on(table.status),

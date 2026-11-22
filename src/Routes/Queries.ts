@@ -244,7 +244,11 @@ queriesRoute.get(
           if (queryStatus.status === "error") {
             replay.events.push({
               type: "error",
-              data: { ...(queryStatus.errorMessage != null ? { message: queryStatus.errorMessage } : {}), resumable },
+              data: {
+                ...(queryStatus.errorMessage != null ? { message: queryStatus.errorMessage } : {}),
+                ...(queryStatus.errorCode != null ? { code: queryStatus.errorCode } : {}),
+                resumable,
+              },
             });
           } else if (queryStatus.status === "cancelled") {
             replay.events.push({
