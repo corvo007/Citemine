@@ -2,12 +2,16 @@ import { Menu, type MenuItemConstructorOptions } from "electron";
 
 export type ShellLanguage = "zh" | "en";
 
-/** The page keeps its language under this key (frontend/src/Lib/I18n/index.ts). */
-export const PAGE_LANGUAGE_KEY = "citemine.lang";
-
-/** The page's saved language, else its default (Chinese), so menus and page read the same. */
-export function shellLanguage(saved: unknown): ShellLanguage {
-  return saved === "en" ? "en" : "zh";
+/**
+ * The first Chinese or English tag, English for any other language — the page's own rule for its default
+ * (frontend/src/Lib/I18n), applied to the system's languages before the page loads and to the page's after.
+ */
+export function shellLanguage(tags: readonly unknown[]): ShellLanguage {
+  const first = tags
+    .filter((tag): tag is string => typeof tag === "string")
+    .map((tag) => tag.toLowerCase())
+    .find((tag) => tag.startsWith("zh") || tag.startsWith("en"));
+  return first?.startsWith("zh") === true ? "zh" : "en";
 }
 
 const LABELS = {

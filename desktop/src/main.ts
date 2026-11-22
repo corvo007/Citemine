@@ -4,7 +4,7 @@ import { guardNavigation } from "./navigation.js";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { applicationMenu, PAGE_LANGUAGE_KEY, shellLanguage } from "./menu.js";
+import { applicationMenu, shellLanguage } from "./menu.js";
 
 app.setName("CiteMine");
 const profile = app.commandLine.getSwitchValue("user-data-dir");
@@ -120,11 +120,11 @@ async function createWindow(): Promise<void> {
     if (window === next) window = null;
   });
   next.once("ready-to-show", () => next.show());
-  // Menus in the page's language: what it saved at each load, and each switch it reports (preload.cts).
+  // Menus in the page's language: the one it shows at each load (<html lang>), and each switch it reports (preload.cts).
   next.webContents.on("did-finish-load", () => {
     next.webContents
-      .executeJavaScript(`localStorage.getItem(${JSON.stringify(PAGE_LANGUAGE_KEY)})`)
-      .then((saved: unknown) => Menu.setApplicationMenu(applicationMenu(shellLanguage(saved))))
+      .executeJavaScript("document.documentElement.lang")
+      .then((language: unknown) => Menu.setApplicationMenu(applicationMenu(shellLanguage([language]))))
       .catch((error: unknown) => console.warn("CiteMine could not read the page language", error));
   });
   next.webContents.on("render-process-gone", (_event, details) => {
@@ -160,11 +160,11 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(async () => {
-      Menu.setApplicationMenu(applicationMenu(shellLanguage(null)));
+      Menu.setApplicationMenu(applicationMenu(shellLanguage(app.getPreferredSystemLanguages())));
       ipcMain.on("citemine:language-changed", (event, language: unknown) => {
         const fromPage = window != null && event.sender === window.webContents;
         if (!fromPage || URL.parse(event.senderFrame?.url ?? "")?.origin !== windowOrigin) return;
-        Menu.setApplicationMenu(applicationMenu(shellLanguage(language)));
+        Menu.setApplicationMenu(applicationMenu(shellLanguage([language])));
       });
       powerMonitor.on("resume", () => {
         if (window != null && !window.isDestroyed()) void recover(window, window.webContents.getURL(), false);
