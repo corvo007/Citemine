@@ -22,7 +22,8 @@ export interface SplitTransportOptions {
 export function createSplitStream(opts: SplitTransportOptions = {}): DestinationStream {
   const pretty = PinoPretty({
     destination: 2, // stderr
-    colorize: true,
+    // Colours only for a terminal: a file or pipe (the daemon's stderr log, redirected CLI output) keeps plain text.
+    colorize: process.stderr.isTTY === true,
     translateTime: "SYS:HH:MM:ss.l",
     ignore: "pid,hostname,citemineOut,module,queryId,libraryId,requestId,taskId,method,path,status,durationMs,mode,err",
     messageFormat: (log: Record<string, unknown>, messageKey: string) => {
