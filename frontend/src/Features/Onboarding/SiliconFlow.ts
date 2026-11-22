@@ -7,6 +7,8 @@ import type {
 } from "@/Lib/Api/Types";
 
 export const SILICONFLOW_HOST = "https://api.siliconflow.cn/v1";
+/** Where a SiliconFlow account creates its API keys. */
+export const SILICONFLOW_KEY_PAGE = "https://cloud.siliconflow.cn/account/ak";
 export const SILICONFLOW_PROVIDER_ID = "prov_siliconflow";
 export const SILICONFLOW_MODEL_ID = "sf_deepseek_v41_flash";
 /** Planner sits on the quick-search critical path, so its entry turns thinking off. */

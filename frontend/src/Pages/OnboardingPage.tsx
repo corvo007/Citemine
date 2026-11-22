@@ -4,12 +4,17 @@ import { useTranslation } from "react-i18next";
 import { ArrowLeft, Check, KeyRound, Settings, Sparkles } from "lucide-react";
 import { LogoMark, Wordmark } from "@/Components/Brand";
 import { Button } from "@/Components/Ui";
-import { api } from "@/Lib/Api/Client";
+import { api, ApiError } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
 import { SECRET_INPUT_PROPS } from "@/Pages/Settings/Fields";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { buildSiliconFlowConfig, SILICONFLOW_HOST, type SiliconFlowConfig } from "@/Features/Onboarding/SiliconFlow";
+import {
+  buildSiliconFlowConfig,
+  SILICONFLOW_HOST,
+  SILICONFLOW_KEY_PAGE,
+  type SiliconFlowConfig,
+} from "@/Features/Onboarding/SiliconFlow";
 import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
 import type { LlmProviderConfig, LlmRoleAssignments, SettingsResponse } from "@/Lib/Api/Types";
 
@@ -32,7 +37,10 @@ export function OnboardingPage() {
     rerankerModel: "Qwen/Qwen3-Reranker-8B",
   });
   const [saving, setSaving] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<UiMessage | null>(null);
+  /** Verification failed for a reason other than the key (network, timeout): saving without it stays open. */
+  const [canSaveUnverified, setCanSaveUnverified] = useState(false);
 
   useEffect(() => {
     if (settings == null && !loading) void load();
@@ -43,9 +51,10 @@ export function OnboardingPage() {
     if (mode !== "done" && settings != null && !needsOnboarding(settings)) navigate("/search", { replace: true });
   }, [mode, navigate, settings]);
 
-  const applySiliconFlow = () => persistConfig((current) => buildSiliconFlowConfig(apiKey.trim(), current));
+  const applySiliconFlow = (verify = true) =>
+    persistConfig((current) => buildSiliconFlowConfig(apiKey.trim(), current), verify);
 
-  const applyCustom = async () => {
+  const applyCustom = async (verify = true) => {
     if (!isHttpUrl(custom.apiHost)) {
       setError({ key: "onboarding.invalidHost" });
       return;
@@ -99,16 +108,28 @@ export function OnboardingPage() {
           model: custom.rerankerModel.trim(),
         },
       };
-    });
+    }, verify);
   };
 
   // Reading the current settings is inside the try too, so a backend that cannot be reached is reported here.
-  const persistConfig = async (build: (current: SettingsResponse) => SiliconFlowConfig) => {
+  // A key that does not work is caught here, before it is saved, not at the first search.
+  const persistConfig = async (build: (current: SettingsResponse) => SiliconFlowConfig, verify: boolean) => {
     setSaving(true);
     setError(null);
+    setCanSaveUnverified(false);
     try {
       const current = settings ?? (await api.getSettings());
-      const { provider, roleAssignments, embedding, reranker } = build(current);
+      const config = build(current);
+      if (verify) {
+        setVerifying(true);
+        const failure = await verifyConnection(config).finally(() => setVerifying(false));
+        if (failure != null) {
+          setError(failure.message);
+          setCanSaveUnverified(failure.canSaveUnverified);
+          return;
+        }
+      }
+      const { provider, roleAssignments, embedding, reranker } = config;
       await api.saveLlmProviders([...current.llmProviders.filter((entry) => entry.id !== provider.id), provider]);
       await api.saveEmbedding(embedding);
       await api.saveReranker(reranker);
@@ -185,11 +206,21 @@ export function OnboardingPage() {
             title="SiliconFlow"
             disabled={saving || apiKey.trim().length === 0}
             error={error}
-            onSubmit={applySiliconFlow}
+            onSubmit={() => applySiliconFlow()}
             saving={saving}
+            verifying={verifying}
+            onSaveUnverified={canSaveUnverified ? () => void applySiliconFlow(false) : null}
           >
             <Field label="API Host" value={SILICONFLOW_HOST} readOnly />
             <Field label="API Key" value={apiKey} onChange={setApiKey} type="password" autoFocus />
+            <a
+              href={SILICONFLOW_KEY_PAGE}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block text-xs text-accent-ink underline-offset-2 hover:underline"
+            >
+              {t("onboarding.getSiliconFlowKey")}
+            </a>
           </OnboardingForm>
         )}
 
@@ -203,8 +234,10 @@ export function OnboardingPage() {
               custom.model.trim().length === 0
             }
             error={error}
-            onSubmit={applyCustom}
+            onSubmit={() => applyCustom()}
             saving={saving}
+            verifying={verifying}
+            onSaveUnverified={canSaveUnverified ? () => void applyCustom(false) : null}
           >
             <Field
               label={t("onboarding.name")}
@@ -258,6 +291,26 @@ export function OnboardingPage() {
   );
 }
 
+/**
+ * One short generation with the model the planner will use, from the form's values (nothing saved):
+ * a rejected key blocks saving; any other failure (network, timeout) is shown with the choice to save anyway.
+ */
+async function verifyConnection(
+  config: SiliconFlowConfig,
+): Promise<{ message: UiMessage; canSaveUnverified: boolean } | null> {
+  const planner = config.provider.models.find((entry) => entry.id === config.roleAssignments.planner);
+  if (planner == null) throw new Error(`Onboarding: the planner model ${config.roleAssignments.planner} is not in the provider`);
+  try {
+    await api.testModel({ provider: config.provider, model: planner });
+    return null;
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      return { message: { key: "onboarding.keyRejected" }, canSaveUnverified: false };
+    }
+    return { message: { key: "onboarding.verifyFailed", values: { detail: readError(err) } }, canSaveUnverified: true };
+  }
+}
+
 function OnboardingChoice({
   icon: Icon,
   title,
@@ -293,6 +346,8 @@ function OnboardingForm({
   error,
   onSubmit,
   saving,
+  verifying,
+  onSaveUnverified,
 }: {
   title: string;
   children: ReactNode;
@@ -300,6 +355,9 @@ function OnboardingForm({
   error: UiMessage | null;
   onSubmit: () => Promise<void>;
   saving: boolean;
+  verifying: boolean;
+  /** Shown when verification failed for a reason other than the key. */
+  onSaveUnverified: (() => void) | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -319,9 +377,14 @@ function OnboardingForm({
           {messageText(error)}
         </div>
       )}
-      <div className="mt-5 flex justify-end">
+      <div className="mt-5 flex justify-end gap-2">
+        {onSaveUnverified != null && !saving && (
+          <Button type="button" variant="secondary" size="md" onClick={onSaveUnverified}>
+            {t("onboarding.saveUnverified")}
+          </Button>
+        )}
         <Button type="submit" variant="primary" size="md" disabled={disabled} loading={saving}>
-          {saving ? t("onboarding.saving") : t("onboarding.saveConfig")}
+          {verifying ? t("onboarding.verifying") : saving ? t("onboarding.saving") : t("onboarding.saveConfig")}
         </Button>
       </div>
     </form>
