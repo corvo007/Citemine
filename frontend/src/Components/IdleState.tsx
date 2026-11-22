@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { isApplePlatform } from "@/Lib/Platform";
 import { Kbd } from "@/Components/Ui";
 
 /**
@@ -19,7 +20,7 @@ export function IdleState({
   /** Sample questions; picking one puts it in the box. */
   samples: readonly string[];
   setQuestion: (question: string) => void;
-  /** A keyboard shortcut that reaches this box from anywhere (⌘K), when there is one. */
+  /** A keyboard shortcut that reaches this box from anywhere (⌘K, Ctrl+K off Apple systems), when there is one. */
   shortcutHint?: string;
 }) {
   return (
@@ -43,7 +44,7 @@ export function IdleState({
       </div>
       {shortcutHint != null && (
         <p className="mt-8 flex items-center gap-1.5 text-[11px] text-faint">
-          <Kbd>⌘</Kbd>
+          <Kbd>{isApplePlatform() ? "⌘" : "Ctrl"}</Kbd>
           <Kbd>K</Kbd>
           {shortcutHint}
         </p>

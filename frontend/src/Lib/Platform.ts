@@ -13,3 +13,8 @@ export function isDesktopApp(): boolean {
 export function isImeKey(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229;
 }
+
+/** Apple systems, where shortcuts use ⌘ rather than Ctrl. */
+export function isApplePlatform(): boolean {
+  return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+}
