@@ -1,3 +1,4 @@
+import { runErrorMessage } from "@/Lib/Errors";
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/Lib/Sse/Events";
 import type { UiMessage } from "@/Lib/I18n/Message";
@@ -225,7 +226,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
     return { ...base, ...ENDED };
   }
   if (envelope.type === "error") {
-    return { ...base, ...ENDED, error: readError(data), resumable: data.resumable === true };
+    return { ...base, ...ENDED, error: runErrorMessage(data, readError(data)), resumable: data.resumable === true };
   }
   return base;
 }

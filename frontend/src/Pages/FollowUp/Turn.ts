@@ -1,3 +1,4 @@
+import { runErrorMessage } from "@/Lib/Errors";
 import type { SseEnvelope } from "@/Lib/Sse/Events";
 import type { FollowUp, FollowUpEvidence, FollowUpStatus } from "@/Lib/Api/Types";
 import type { UiMessage } from "@/Lib/I18n/Message";
@@ -109,7 +110,12 @@ export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): Foll
     case "answer":
       return settle({ ...turn, status: "done", activity: null }, text(data.text) || turn.answer);
     case "error":
-      return { ...turn, status: "error", error: text(data.message) || { key: "errors.unknown" }, activity: null };
+      return {
+        ...turn,
+        status: "error",
+        error: runErrorMessage(data, text(data.message) || { key: "errors.unknown" }),
+        activity: null,
+      };
     // A turn that finished sent its answer first; one still running here was stopped.
     case "done":
       return { ...turn, status: turn.status === "running" ? "cancelled" : turn.status, activity: null };

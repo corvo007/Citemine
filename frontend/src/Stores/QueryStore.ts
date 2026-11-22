@@ -1,3 +1,4 @@
+import { runErrorMessage } from "@/Lib/Errors";
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/Lib/Sse/Events";
 import type { UiMessage } from "@/Lib/I18n/Message";
@@ -121,7 +122,7 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
     case "answer":
       return { ...state, answer: readText(data) || state.answer, done: true };
     case "error":
-      return { ...state, error: readError(data), done: true };
+      return { ...state, error: runErrorMessage(data, readError(data)), done: true };
     case "done":
       return { ...state, done: true };
     default:

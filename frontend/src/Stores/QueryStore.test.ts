@@ -2,6 +2,14 @@ import { describe, expect, it } from "vitest";
 import { initialQueryRunState, reduceQueryEvent } from "@/Stores/QueryStore";
 
 describe("query reducer", () => {
+  it("turns a rejected API key into guidance and keeps the provider's reply as detail", () => {
+    const message = "[QuickSearch/planning] [LLM · SiliconFlow] 401 status code (no body)";
+    const rejected = reduceQueryEvent(initialQueryRunState, { type: "error", data: { message, code: "AUTH_ERROR" } });
+    expect(rejected.error).toEqual({ key: "errors.providerAuth", values: { detail: message } });
+    const other = reduceQueryEvent(initialQueryRunState, { type: "error", data: { message: "boom", code: "PROVIDER_ERROR" } });
+    expect(other.error).toBe("boom");
+  });
+
   it("tracks status queryId and appends answer deltas", () => {
     const withStatus = reduceQueryEvent(initialQueryRunState, {
       type: "status",

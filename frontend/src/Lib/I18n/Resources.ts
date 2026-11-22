@@ -53,6 +53,7 @@ export const resources = {
       errors: {
         unreachable: "CiteMine 后端没有响应，它的进程可能已经退出。",
         restartBackend: "重启后端",
+        providerAuth: "模型服务拒绝了 API key。请到「设置 → LLM 服务」检查 key 是否复制完整、有没有过期或欠费，改好后重新生成。（{{detail}}）",
         startBackendHint: "在终端运行 citemine serve 启动后端，然后重试。",
         runStateTitle: "没能取得这次运行的最新状态",
         reconnect: "重新连接",
@@ -291,6 +292,7 @@ export const resources = {
       errors: {
         unreachable: "The CiteMine backend isn't answering: its process may have stopped.",
         restartBackend: "Restart backend",
+        providerAuth: "The model service rejected the API key. Check it in Settings → LLM services (copied whole, not expired, account in credit), then regenerate. ({{detail}})",
         startBackendHint: "Start it with citemine serve in a terminal, then retry.",
         runStateTitle: "Couldn't load this run's latest state",
         reconnect: "Reconnect",

@@ -11,3 +11,11 @@ export function readError(err: unknown): UiMessage {
   if (err instanceof Error) return err.message;
   return String(err);
 }
+
+/**
+ * A run's `error` event: a provider that rejected the API key (code AUTH_ERROR, a 401/403 from it) says
+ * where to fix it, keeping the provider's reply as detail; any other failure keeps its message.
+ */
+export function runErrorMessage(data: Record<string, unknown>, message: UiMessage): UiMessage {
+  return data["code"] === "AUTH_ERROR" ? { key: "errors.providerAuth", values: { detail: message } } : message;
+}
