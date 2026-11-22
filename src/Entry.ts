@@ -3,7 +3,8 @@
  *
  * One `citemine.js` (ESM) / embedded SEA script (CJS) serves every role,
  * dispatched at startup:
- *   - daemon: CITEMINE_ROLE=daemon  (set by ensureDaemon when it forks the server)
+ *   - supervisor: CITEMINE_ROLE=supervisor  (detached by ensureDaemon; starts and watches the daemon)
+ *   - daemon: CITEMINE_ROLE=daemon  (set by the supervisor when it starts the server)
  *   - MCP:    `citemine mcp` / `citemine --mcp`  (stdio server for IDE agents)
  *   - CLI:    everything else  (commander)
  *
@@ -14,6 +15,7 @@
  */
 
 function dispatch(): Promise<unknown> {
+  if (process.env["CITEMINE_ROLE"] === "supervisor") return import("@/Supervisor");
   if (process.env["CITEMINE_ROLE"] === "daemon") return import("@/Daemon");
   if (process.argv[2] === "mcp" || process.argv.includes("--mcp")) return import("@/MCP");
   return import("@/CLI");

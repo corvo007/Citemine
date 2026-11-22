@@ -13,6 +13,7 @@ const apiMock = vi.hoisted(() => ({
   listLibraries: vi.fn(),
   listQueries: vi.fn(),
   listQueryGroups: vi.fn(),
+  lastDaemonExit: vi.fn(),
 }));
 
 function render(node: ReactNode) {
@@ -54,6 +55,7 @@ describe("Layout recent queries", () => {
     apiMock.listLibraries.mockResolvedValue(librariesResponse());
     apiMock.listQueries.mockResolvedValue([]);
     apiMock.listQueryGroups.mockResolvedValue([]);
+    apiMock.lastDaemonExit.mockResolvedValue(null);
     useLibraryStore.setState({ libraries: [], loading: false, error: null });
     useSettingsStore.setState({ settings: null, loading: false, error: null });
   });

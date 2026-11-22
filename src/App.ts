@@ -14,6 +14,7 @@ import { mediaRoute } from "@/Routes/Media";
 import { librariesRoute } from "@/Routes/Libraries";
 import { zoteroRoute } from "@/Routes/Zotero";
 import { reindexRoute } from "@/Routes/Reindex";
+import { daemonRoute } from "@/Routes/Daemon";
 import { domainRoute } from "@/Routes/Domain";
 import { discourseRoute } from "@/Routes/Discourse";
 import {
@@ -155,6 +156,7 @@ app.route("/api/media", mediaRoute);
 app.route("/api/libraries", librariesRoute);
 app.route("/api/zotero", zoteroRoute);
 app.route("/api/reindex", reindexRoute);
+app.route("/api/daemon", daemonRoute);
 app.route("/api/domain", domainRoute);
 app.route("/api/discourse", discourseRoute);
 
