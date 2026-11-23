@@ -2,7 +2,7 @@
  * Domain-aware provider routing.
  *
  * Filters search providers based on query domain relevance.
- * Universal providers (S2, OpenAlex, CrossRef, CORE, Google Scholar) are always included.
+ * Every search provider in the settings schema is included unless its weight below gates it out.
  * Domain-specific providers (PubMed, arXiv, bioRxiv) are gated by a relevance threshold.
  *
  * The weight matrix is based on actual provider coverage verified 2026-04-09:
@@ -12,6 +12,7 @@
  */
 
 import type { QueryDomain } from "@/Types/Query";
+import { searchProviderSchema, type SearchProviderConfig } from "@/Types/ProviderSettings";
 
 const DOMAIN_GATE_THRESHOLD = 0.3;
 
@@ -19,7 +20,7 @@ const DOMAIN_GATE_THRESHOLD = 0.3;
  * Relevance weights for domain-specific providers.
  * Providers NOT listed here default to 1.0 (always included).
  */
-const DOMAIN_WEIGHTS: Record<QueryDomain, Record<string, number>> = {
+const DOMAIN_WEIGHTS: Record<QueryDomain, Partial<Record<SearchProviderConfig["provider"], number>>> = {
   biomedical: { pubmed: 1.0, biorxiv: 0.5, arxiv: 0.1 },
   life_sciences: { pubmed: 0.8, biorxiv: 1.0, arxiv: 0.2 },
   chemistry: { pubmed: 0.7, biorxiv: 0.3, arxiv: 0.1 },
@@ -34,15 +35,7 @@ const DOMAIN_WEIGHTS: Record<QueryDomain, Record<string, number>> = {
 export function domainToSources(domain: QueryDomain | undefined): string[] | undefined {
   if (domain == null) return undefined;
   const weights = DOMAIN_WEIGHTS[domain];
-  const allProviders = [
-    "semantic_scholar",
-    "semantic_scholar_internal",
-    "crossref",
-    "openalex",
-    "arxiv",
-    "pubmed",
-    "biorxiv",
-    "core",
-  ];
-  return allProviders.filter((p) => (weights[p] ?? 1.0) >= DOMAIN_GATE_THRESHOLD);
+  return searchProviderSchema.options
+    .map((option) => option.shape.provider.value)
+    .filter((p) => (weights[p] ?? 1.0) >= DOMAIN_GATE_THRESHOLD);
 }

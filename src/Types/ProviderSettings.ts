@@ -220,7 +220,7 @@ export const wileyTdmPdfSourceSchema = z
     /** Skip HEAD: signed/temporary URLs, HEAD would consume the one-time signature */
     skipHeadValidation: z.boolean().default(true),
   })
-  .meta({ title: "Wiley TDM" });
+  .meta({ title: "Wiley TDM", publishers: ["wiley"] });
 
 export const oaDirectPdfSourceSchema = z
   .object({

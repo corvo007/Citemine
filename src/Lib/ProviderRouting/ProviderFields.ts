@@ -4,6 +4,7 @@
  *   field `.meta({ secret: true })`   a credential — kept from the current settings when a preset is applied
  *   field `.meta({ required: true })` the provider is switched off while this field is empty
  *   object `.meta({ title })`         the provider's display name
+ *   object `.meta({ publishers })`    the only DOI publishers it can serve (PDF sources; absent = any)
  * Adding a provider means describing these on its schema; nothing here or in its callers changes.
  */
 
@@ -28,6 +29,15 @@ export function providerSchema(union: ProviderUnion, value: string, discriminato
 export function flaggedFields(schema: z.ZodObject<z.ZodRawShape>, flag: ProviderFieldFlag): string[] {
   const shape: z.ZodRawShape = schema.shape;
   return Object.entries(shape).flatMap(([name, field]) => (z.globalRegistry.get(field)?.[flag] === true ? [name] : []));
+}
+
+/**
+ * The publishers this provider is limited to (object `.meta({ publishers })`), or null when it serves
+ * any DOI.
+ */
+export function servedPublishers(schema: z.ZodObject): string[] | null {
+  const publishers = z.array(z.string()).optional().parse(schema.meta()?.publishers);
+  return publishers ?? null;
 }
 
 /** Required fields the config leaves empty. */

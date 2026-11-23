@@ -334,18 +334,7 @@ export function registerAllProviders(): void {
   referenceRegistry.set("semantic_scholar", s2References);
   referenceRegistry.set("semantic_scholar_internal", s2WebReferences);
   referenceRegistry.set("crossref", crossrefReferences);
-  // Validate scope vs registry: every scope-referenced publisher must exist
-  // in the prefix table, and every dispatch-relevant provider (download / pdf
-  // source / fulltext API) must declare a scope. Search/OCR are excluded —
-  // they don't dispatch by DOI publisher.
-  const dispatchProviders = new Set<string>([
-    ...downloadRegistry.keys(),
-    ...pdfSourceRegistry.keys(),
-    "elsevier_api",
-    "springer_api",
-    "html_scraper",
-  ]);
-  validateProviderScope(listKnownPublishers(), dispatchProviders);
+  validateProviderScope(listKnownPublishers());
 }
 
 // ── Search providers ──
