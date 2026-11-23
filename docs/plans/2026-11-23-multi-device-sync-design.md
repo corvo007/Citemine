@@ -356,7 +356,9 @@ s3://<bucket>/<prefix>/
 - **替换前确认没有别的连接**：现状只有守护进程打开 `app.db`（MCP 与 CLI 经 `DaemonClient` 走 HTTP，11-23 用 `lsof` 核对只有一个进程），但 `scripts/` 里的开发脚本（如 `resume-dr`）会直接打开它。macOS 上 `rename` 照样成功，开着旧文件的进程会继续写已被替换的旧 inode，写入静默丢失；Windows 上 `rename` 直接失败。替换前守护进程关闭自己的连接，再以独占锁（`PRAGMA locking_mode=EXCLUSIVE` + `BEGIN EXCLUSIVE`）打开旧库确认无人持有，失败就中止并提示关掉其他进程。
 - **版本不一致**：manifest 的 `schemaVersion` 高于本机能识别的版本时拒绝拉取并提示先升级 CiteMine；本机更新时，推送前先跑迁移。不硬导入。
 - **换 embedding 模型**：一台机器换模型重建后要全量重传约 2.5 GB 向量，另一台拉取前也必须换成同一模型（manifest `embeddingIdentity` 拦截）。换模型的确认框里提前写明这个同步代价。
-- **同步口令丢失**：端到端加密下无人能重置。设置口令时生成一份恢复密钥让用户保存，并写明「口令和恢复密钥都丢了，桶里的数据就作废，只能从某台机器重新全量推送」。
+- **密钥：默认随机密钥，口令可选（11-24 定，参照思源）**。开启同步时生成一把 256 位随机主密钥，以「恢复密钥」形式展示（base64 或分组字符），让用户保存或打印；新设备贴入恢复密钥即可解开桶。随机密钥不可能被暴力猜中，scrypt 与口令强度都不再是安全前提。想用口令的用户可另设同步口令：口令经 scrypt（随机盐，参数取思源同款 N=32768、r=8、p=1，约 32 MiB）派生出包装密钥，把主密钥加密后存进 `repo.json`；之后口令和恢复密钥都能解开。改口令只重新包装主密钥，不重加密任何对象。设口令时提示「口令越短越容易被离线破解」（攻击者可下载 `repo.json` 离线猜，没有限速可言）。
+  - 对照思源（`siyuan/kernel/model/repository.go`、`siyuan-note/encryption` 的 `kdf.go` / `aes.go`，11-24 读源码）：同样默认随机密钥、AES-256-GCM 随机 nonce、scrypt 同参数；不学的两点：口令路径的盐是 `sha256(口令)[:16]`，口令相同的用户密钥相同、可预先算表，我们用随机盐；索引文件只压缩不加密，我们的 manifest 加密，明文只有 `repo.json`（盐与包装后的主密钥）和 `head.pointer`（序号、时间、设备 ID）。
+  - 丢失：端到端加密下无人能重置。界面写明「恢复密钥丢了、也没设口令或口令也忘了，桶里的数据就作废，只能从某台机器重新全量推送」。
 - **API key 默认不同步**：共享设置段里的 API key 改为可选、默认关；两台机器各填一次即可，少一类泄露面。
 
 **真正会损失的情况**是下班前推送没完成就断电：远端停在上一版，B 机在家拉到的是旧库；B 机接着干活并推送后，A 机第二天开机会同时发现「远端前进了」和「本机有没推送的改动」，进入显式选边。数据不会丢（选边前自动备份），但两边的工作不能合并，只能保留一边、另一边手动重做。缓解办法是不要攒到下班才推：**每个 DR、入库任务完成后、守护进程空闲时自动推一次**（Anki 在打开和关闭时自动同步也是这个思路），下班前那次推送就只剩最后一点增量，断电最多丢最后一个任务。自动推送同样受「运行中任务拒绝推送」约束，可在设置里关掉。
@@ -374,7 +376,7 @@ s3://<bucket>/<prefix>/
 
 #### 4.2.1 S3 桶对象布局与加密格式（按论文打包版，不排期）
 
-全部对象在客户端先经 `zstd` 压缩，再用 `node:crypto` 的 `AES-256-GCM`（每对象随机 96-bit IV + AAD 绑定对象完整 Key + 128-bit AuthTag；主密钥由用户同步口令经 `scrypt` + `repo.json` 随机盐派生）加密上传。
+全部对象在客户端先经 `zstd` 压缩，再用 `node:crypto` 的 `AES-256-GCM`（每对象随机 96-bit IV + AAD 绑定对象完整 Key + 128-bit AuthTag；主密钥默认随机生成；设了同步口令时由口令经 `scrypt` + `repo.json` 随机盐派生出包装密钥来解开主密钥，见 §4.2「其他本机规则」）加密上传。
 
 **全部对象一律加密，包括 LanceDB 文件与 PDF（11-24 复核）**：曾考虑为性能不加密 Lance 与 PDF，否决。加密不占时间：AES-256-GCM 实测约 2.4 GB/s（258 MB 108 ms，Node 单线程，Apple Silicon 与近十年 x86 都有 AES 硬件指令），Lance 2.5 GB + PDF 2.3 GB 合计约 2 s，而同样数据在 30 Mbps 下要约 12 min。不加密的代价：Lance 表除 `vector` 外还有 `caption`（图表标题原文）、`workId`、`objectType`、`pageNum` 等列，且 4096 维向量可被近似反演回原文（Vec2Text 等公开研究），等于正文片段明文；PDF 多为用校园网权限取得的付费论文，明文存进官方桶会让服务方成为版权内容的存储方，也与「不会也不能审查」（商业化文档 §5）矛盾；自备桶误设公开时会整批泄露；加密与不加密两套规则多一种出错方式。
 
@@ -383,7 +385,7 @@ s3://<bucket>/<prefix>/
 ```text
 s3://<bucket>/<prefix>/
 ├── meta/
-│   ├── repo.json               # 明文元信息：formatVersion, minSchemaVersion, embeddingFingerprint, kdfSalt, passphraseVerifier
+│   ├── repo.json               # 明文元信息：formatVersion, minSchemaVersion, embeddingFingerprint, kdfSalt, wrappedMasterKey（口令包装后的主密钥，未设口令时为空）
 │   └── head.pointer            # 加速指针：{ seq, updatedAt, deviceId }（非安全真源，丢了可从 manifests/ 恢复）
 ├── manifests/                  # 唯一真源：单调递增、不可变、Create-Only 条件写
 │   ├── 00000001.enc            # ManifestPayload：全库存活目录 + 全部小可变表完整快照
