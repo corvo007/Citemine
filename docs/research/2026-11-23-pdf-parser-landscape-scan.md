@@ -121,11 +121,67 @@ docext（PP-DocLayoutV3 + TATR + MuPDF 文字层）属于第二档，不属于�
   - 这和 04-06 Docling 评估的结论一致：TableFormer 的表格质量更好。我们后来选了 TATR，原因之一是 TableFormer 的社区 ONNX 模型只是占位，不可用。
   - 所以表格结构是 docext 最可能输给同档对手（Docling）的维度。要比就得配对比；2026-11-11 换上 PubTables-v2 微调的 TATR 之后，还没有和 TableFormer 比过。
 
-**这一轮没有收获的方向**
+中文生态方面，2026 年的横评文章只把 MinerU、Docling、LiteParse、Marker 来回比较，没有发现新的同档项目。
 
-- CERMINE、PDFFigures2、papermage、nlm-ingestor、open-parse、deepdoctection：没找到 2026 年的评测，也没找到仍在维护的迹象。
-- MinerU-Popo（「从读懂一页到读懂一篇」，文档级解析）、AdaParse（arXiv 2505.01435，科研 PDF 自适应并行解析）、ChunkNorris（arXiv 2602.00010，低能耗解析加分块）：正文都没读到（页面打不开，或 PDF 解析不出文字），只记下名字。
-- 中文生态：2026 年的横评文章只把 MinerU、Docling、LiteParse、Marker 来回比较，没有发现新的同档项目。
+## 3d. 第四轮：补查第三轮没读到的项目（用户要求逐个调查）
+
+**老牌学术解析器的维护状态**（GitHub API，11-23 查）
+
+| 项目 | 最后提交 | 最新发布 | 结论 |
+| --- | --- | --- | --- |
+| CERMINE | 2018-02 | 1.13（2017-04） | 已停止维护 |
+| PDFFigures2 | 2023-11 | 无 | 基本停止 |
+| papermage（AllenAI） | 2024-11（只改了 README） | v0.18.0（2024-03） | 已休眠 |
+| deepdoctection | 2026-10 | v1.4.0（2026-09） | **仍在维护**。它是编排框架，本身不是模型：用 Detectron2 / Transformers 做版面和表格，OCR 用 Tesseract、DocTR、Textract，原生 PDF 用 pdfplumber。README 不写默认用哪些权重，也没有基准；发布说明几乎都只有一句「Version X」 |
+
+结论：这一档里没有能占住独占格的项目。deepdoctection 能做的事，我们已经直接调模型做了。
+
+**MinerU-Popo**（OpenDataLab；arXiv 2605.24973，v2 2026-07-30；MIT 许可）
+
+- **它是什么：** 不是 OCR 解析器，而是文档级的后处理模型。输入是页级 OCR 的结果（MinerU、PaddleOCR、GLM-OCR、Dolphin、MonkeyOCR 都可以），它负责做四件事：跨页表格续接与逐列合并、跨页段落续接、标题层级、图注与图表及章节的关联，最后组装成一棵文档树。
+- **模型：** 由 Qwen3-VL-4B 微调而来，用 3 万条训练数据，在 8 张 H200 上训练了 6 小时。推理走 transformers 或 vLLM，需要 GPU；仓库没有提 CPU。
+- **结果**（自建的 PostDocBench，每个子任务 165 条）：
+  - 接在 MinerU 后面时，标题层级 TEDS 从 53.7 升到 90.6；直接提示 Qwen3-VL-32B 只有 78.0。
+  - 段落续接：精确率 87.8%，召回率 93.8%。
+  - 图文关联：精确率 87.0%，召回率 79.5%。
+  - 表格合并方式判对率 92.7%。
+  - 下游 RAG 在 ViDoRe V3 的药学子集上，准确率 71.6，原始 OCR 是 64.4。
+- **和我们的关系：** 我们已经用规则做了跨页表合并（`src/Providers/OCR/TableContinuation.ts`）、段落续接（`ParaSplit.ts`）和图注匹配，标题层级则已经放弃（「引用段落的章节编号与完整标题路径」在放弃清单里）。所以 Popo 解决的是我们已经用代码解决了的问题，而它要 GPU 跑一个 4B VLM，违反桌面版的约束。可借鉴的只有它的任务拆分和 PostDocBench：如果以后要量化我们规则版跨页续接的准确率，这四个子任务的定义可以直接拿来用。不跟进。
+
+**AdaParse**（芝加哥大学 + Argonne；MLSys 2025；arXiv 2505.01435；仓库 7shoe/AdaParse，MIT，最后提交 2025-12）
+
+- **做法：** 先用 PyMuPDF 抽一遍文字，再由三级分类器（特征统计 → 元数据 → SciBERT + DPO）决定哪些文档值得改用 Nougat 重做。Nougat 最多只分配给 5% 的文档。DPO 偏好数据来自 23 位科学家对 642 页的 2,794 条判断。
+- **结果**（以 HTML 全文为标准答案，born-digital，测试集 1,000 篇）：
+
+  | 方法 | BLEU | ROUGE |
+  | --- | ---: | ---: |
+  | AdaParse | 52.1 | 67.6 |
+  | PyMuPDF | 51.9 | 67.3 |
+  | Nougat | 48.1 | 66.5 |
+  | Marker | 47.5 | 64.2 |
+  | GROBID | 26.5 | 52.4 |
+
+  吞吐比 Nougat 高 17 倍。
+- **对我们的意义：** 有两点佐证。
+  - 在 born-digital 科研 PDF 上，原生文字层的 BLEU 高于 Nougat 和 Marker。这和 11-10 的方向 1 一致：信任文字层，只对坏区域做 OCR。
+  - 它自己承认 BLEU 和人的偏好只有中等相关（ρ = 0.47）。
+
+  它的架构绑定在 HPC（Parsl、Polaris 超算）上，没有可借鉴的代码。不跟进。
+
+**ChunkNorris**（法国 Wikit；arXiv 2602.00010，2025-11 提交；MIT；30 star，最近发布 v1.3.1，2026-06）
+
+- **做法：** 基于 PyMuPDF 的纯规则解析加分块：
+  - 页眉页脚：同一位置在超过 33% 的页面上重复出现就删掉。
+  - 章节：依次尝试 PDF 目录元数据、正则识别的目录、编号或缩进、字号。
+  - 表格：只处理有框线的。
+- **评测：** 用的是下游检索效果，而不是文本相似度。PIRE 数据集有 100 个 PDF（一半来自 DocLayNet），共 332 个问题，看 Recall@10。
+  - 单块问题（Snowflake 305M）：ChunkNorris 0.86，PyPDF 0.83，Docling 0.81，Marker 0.79。
+  - 每页耗时：ChunkNorris 105 ms，Docling 533 ms，Marker 717 ms。
+  - 100 个 PDF 的能耗：ChunkNorris 0.47 Wh，Docling 28 Wh（CPU + GPU）。
+- **对我们的意义：**
+  - 语料不是科研论文，问题也大多一个块就能答，所以它证明的是「通用文档上的检索召回」，测不出表格和阅读顺序。
+  - 「用检索召回评解析器」这个方法我们已经有了（`yarn test:retrieval`）。
+  - 不跟进。
 
 ## 4. 判断
 
@@ -154,3 +210,7 @@ docext（PP-DocLayoutV3 + TATR + MuPDF 文字层）属于第二档，不属于�
 - PP-StructureV3：http://www.paddleocr.ai/main/en/version3.x/algorithm/PP-StructureV3/PP-StructureV3.html ，https://arxiv.org/html/2507.05595v1
 - 表格基准（规则库落后于学习方法）：https://arxiv.org/html/2603.18652v1
 - Soric 等，KDD 2026：https://arxiv.org/html/2511.16134 ，https://github.com/soricm/table-extraction-benchmark
+- MinerU-Popo：https://github.com/opendatalab/MinerU-Popo ，https://arxiv.org/abs/2605.24973
+- AdaParse：https://arxiv.org/abs/2505.01435 ，https://github.com/7shoe/AdaParse
+- ChunkNorris：https://arxiv.org/abs/2602.00010 ，https://github.com/wikit-ai/chunknorris
+- deepdoctection：https://github.com/deepdoctection/deepdoctection
