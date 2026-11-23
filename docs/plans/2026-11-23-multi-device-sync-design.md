@@ -2,7 +2,7 @@
 
 > 日期：2026-11-23
 > 状态：设计完成，**已搁置（11-23 用户决定开源发布后再做；已登记至 `docs/plans/shelved.md`）**。11-23 复审修订：阶段 1 鉴权改按 Host 区分本机与远程；阶段 2 定为「快照 + 二进制差分」，按论文打包版不排期（§3.6）；补运行中任务的交接规则；`dr_events` 体积以 DR 事件去重落地后为准
-> 依赖：`docs/plans/2026-11-23-dr-event-storage-dedup.md`（证据每运行只存一份、done 运行检查点 7 天清理），阶段 2 在它之后实施
+> 依赖：`docs/plans/2026-11-23-dr-event-storage-dedup.md`（证据每运行只存一份、done 运行检查点 7 天清理），阶段 2 在它之后实施。**11-23 已实施**（`ec793137`、`cce049b2`），去重后快照实测见 §3.6
 > 研究类型：Directional（方向探索型）
 > 前置：`docs/plans/2026-11-23-open-source-release.md`（完全开源、不做商业化运营、无官方中心服务器）、`docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`（单用户托管、Host 白名单与无鉴权边界）、`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`（单守护进程 + Electron 薄壳）、`docs/research/2026-04-30-lancedb-storage-compression.md`（Float16 向量无损验证）、`docs/research/2026-11-18-agentero-coolpapers-competitor-scan.md` §3.3 #8（反面教材：客户端手搓 WebDAV/Git 同步）
 
@@ -321,6 +321,15 @@ s3://<bucket>/<prefix>/
 
 **交接前置检查（两版共用）**：`TaskRegistry` 有运行中的 DR / 入库任务时拒绝推送（§3.6）。
 
+**本机状态不进快照**：快照里带着整张 `settings` 表和 `libraries` 的本机列，直接替换会把 A 机的 Zotero 路径、`applied_env`、`active_embedding_table`、本地代理等覆盖到 B 机。生成快照时在副本上 `DELETE FROM settings`（共享字段经 manifest 的 `sharedSettings` 走），并把 `libraries` 的 `zotero_sync_version` / `zotero_server_id` / `zotero_collection_key` / `zotero_synced_at` / `last_accessed_at` 置空。拉取替换后，先把 B 机原来的 `settings` 行和这些列按 `libraries.id` 写回，再按白名单合并 `sharedSettings` 并过 Zod parse。`embedding_provenance` 照常随快照走，由 manifest 的 `embeddingIdentity` 校验两机一致。
+
+**本地改动检测**：每次推送或拉取成功后，记下本机的「同步内容哈希」：对同步范围内的表（去掉 FTS5、`journal_quality_cache`、`settings` 与上面那几列本机列）按 rowid 顺序做逻辑导出并取哈希。拉取前重算一次，和记下的不同，说明 B 机在上次同步后自己写过；这时若远端也前进了就进入显式选边（§4.2.3 护栏 3），远端没前进就提示先推送。推送前也算一次，没变化就不推。不需要在写路径上打脏标记。启动时清孤儿会改库，所以推送前先清孤儿再打快照（§4.3），拉取方启动时的清理就什么都不会做，也就不会误报。
+
+11-23 实测（3,424 篇，DR 事件去重后）：
+- 模拟 B 机：从快照还原、重建两张 FTS 与触发器、切 WAL，再对它做同样的去派生快照，和原快照只差文件头 3 个字节（偏移 24–27 修改计数、40–43 schema cookie、92–95 version-valid-for），跳过前 100 字节的哈希相同；
+- 对 18 张同步表做 `.dump` 取哈希，B 机库（带 FTS）和原快照一致，全库 3.6 s；生成去派生快照要 15 s，所以检测用逻辑哈希，不用再打一份快照；
+- 去重后的去派生快照 1.26 GB，zstd `-3` 238 MB（去重前 258 MB），`dr_*` 表合计 241 MB。重复证据本来就好压，所以压缩后只少了 20 MB。
+
 #### 4.2.1 S3 桶对象布局与加密格式（按论文打包版，不排期）
 
 全部对象在客户端先经 `zstd` 压缩，再用 `node:crypto` 的 `AES-256-GCM`（每对象随机 96-bit IV + AAD 绑定对象完整 Key + 128-bit AuthTag；主密钥由用户同步口令经 `scrypt` + `repo.json` 随机盐派生）加密上传：
@@ -435,15 +444,15 @@ sequenceDiagram
 | 阶段 | 范围 | 估算规模 | 验收标准 |
 | --- | --- | --- | --- |
 | **阶段 1：单点远程真源** | SSE 20s 心跳 + `X-Accel-Buffering: no`；`Tailscale-User-Login` 可信头鉴权（按 Host 区分本机 / 远程）；非本机 Host 禁 `/shutdown`；扩展放开 HTTPS + `Bridge` 多连接器；可选 `CITEMINE_URL`；补一份 Tailscale Serve 部署文档 | **小（2–4 天）** | B 机浏览器经 Tailscale Serve 完整跑通 40 min DR 不掉线；经 `<node>.ts.net` 不带身份头的请求读不到 `/api/settings`，本机 `localhost` 访问不受影响；A/B 两端扩展同时配对不互踢、均可正常导入论文；手机/iPad 浏览器可正常查看 DR 与发起快搜 |
-| **阶段 2 前置** | DR 事件去重落地（`2026-11-23-dr-event-storage-dedup.md`）；启用 `Migrations.ts` 与 `user_version`；`settings` 共享段/本机段白名单拆分 | **中（约 1 周，不含去重本身）** | 新旧版 DB 迁移自检通过；模拟合并远端 `sharedSettings` 后本机 Zotero 路径与 `browser-connector.json` 不变 |
-| **阶段 2A：快照版接力与异地备份** | 最小 S3 客户端（关 `aws-chunked` checksum + R2/OSS/COS Create-Only 适配 + Preflight 探针）；`zstd` + `AES-256-GCM` E2EE；`VACUUM INTO` 快照推拉 + 相对基准的 zstd 二进制差分（差分超过全量一半时换新基准）+ 拉取端重建 FTS5；LanceDB 按文件增量 + 本地重建索引；递增 manifest 状态机；运行中任务拒绝推送；按需 PDF；写前提醒横幅；`412/409` 显式选边 + 冷备份；>20% 删库熔断；手动 GC | **中到大（约 1.5–2 周，实测 `VACUUM INTO` 后细估）** | 用真实 **Cloudflare R2 + 阿里云 OSS（或腾讯云 COS）** 两套桶实测：探针拦截开启版本控制的 OSS 桶；空目录从桶恢复后快搜 / DR / 追问 / 向量检索与源库一致（也即备份恢复验收）；记录一次日常交接的推送与拉取耗时，日常交接只传差分；落后几次推送的机器只下一个差分即可还原，还原后内容哈希与推送端一致；有 DR 在跑时推送被拒；B 机无本地 PDF 时点开 DR 报告里的 PDF 链接能透明加载；制造双写触发 `412/409` 且冷备份可恢复；模拟空库推送触发熔断；桶内任意对象无明文标题或 API Key |
+| **阶段 2 前置** | ~~DR 事件去重落地~~（11-23 已实施）；启用 `Migrations.ts` 与 `user_version`；`settings` 共享段/本机段白名单拆分 | **中（约 1 周，不含去重本身）** | 新旧版 DB 迁移自检通过；模拟合并远端 `sharedSettings` 后本机 Zotero 路径与 `browser-connector.json` 不变 |
+| **阶段 2A：快照版接力与异地备份** | 最小 S3 客户端（关 `aws-chunked` checksum + R2/OSS/COS Create-Only 适配 + Preflight 探针）；`zstd` + `AES-256-GCM` E2EE；`VACUUM INTO` 快照推拉 + 相对基准的 zstd 二进制差分（差分超过全量一半时换新基准）+ 拉取端重建 FTS5；LanceDB 按文件增量 + 本地重建索引；递增 manifest 状态机；运行中任务拒绝推送；本机状态不进快照、拉取后写回；本地改动检测（逻辑哈希）；按需 PDF；写前提醒横幅；`412/409` 显式选边 + 冷备份；>20% 删库熔断；手动 GC | **中到大（约 1.5–2 周，实测 `VACUUM INTO` 后细估）** | 用真实 **Cloudflare R2 + 阿里云 OSS（或腾讯云 COS）** 两套桶实测：探针拦截开启版本控制的 OSS 桶；空目录从桶恢复后快搜 / DR / 追问 / 向量检索与源库一致（也即备份恢复验收）；记录一次日常交接的推送与拉取耗时，日常交接只传差分；落后几次推送的机器只下一个差分即可还原，还原后内容哈希与推送端一致；有 DR 在跑时推送被拒；B 机拉取后本机 Zotero 路径、`applied_env` 与库的 Zotero 游标不变；B 机拉取后只浏览不写时检测不报改动，入库一篇后检测报改动；B 机无本地 PDF 时点开 DR 报告里的 PDF 链接能透明加载；制造双写触发 `412/409` 且冷备份可恢复；模拟空库推送触发熔断；桶内任意对象无明文标题或 API Key |
 | **按论文打包版（不排期）** | 只在 Lance 的 f32 流量成为瓶颈时才考虑（§3.6）：`works`/`queries` Bundle 打包导入（f16↔f32 向量 + 语篇）、rev 计算（脏标记或内容哈希）、修超 8k 字符向量导入键；manifest 协议不变 | **大（约 1.5 周）** | 新增 50 篇增量推送/拉取 <10s；与 2A 快照恢复出的库逐表比对一致 |
 
 ---
 
 ## 6. 开放问题
 
-1. **去重后复测快照体积**：`dr_events` 的裁剪边界已由 `2026-11-23-dr-event-storage-dedup.md` 定下；交接耗时按 30 Mbps 算过、二进制差分实测过（§3.6），按论文打包版不排期。去重落地后复测一次快照体积，确认落在 195–258 MB 区间。
+1. ~~**去重后复测快照体积**~~：11-23 去重已实施，复测 238 MB（§4.2「本地改动检测」下的实测），关闭。
 2. **真实网络与国内云实机验收**：阶段 1 启动前需在用户实际实验室与家庭网络跑一次 `tailscale netcheck` 确认 P2P 直连率；阶段 2A 启动前需用真实阿里云 OSS / 腾讯云 COS 账号实机验证 `@aws-sdk/client-s3` 注入 `x-oss/cos-forbid-overwrite: true` 的签名兼容性、409 响应码及开启版本控制时的探针检出率。
 3. **Node 内能否做 `--patch-from` 差分**：实测用的是 zstd 命令行；桌面版不依赖外部命令行工具。Node 24 内置 zstd 有长距离匹配与 `windowLog` 参数，能否拿 1.4 GB 文件当参照、内存是否和命令行一样，2A 启动前先验证；不行就用 npm 上的 zstd 绑定，或在 docext 原生模块里加一个差分接口。
 
