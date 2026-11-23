@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { applicationMenu, shellLanguage } from "./menu.js";
+import { loadingPage } from "./loading.js";
 
 app.setName("CiteMine");
 const profile = app.commandLine.getSwitchValue("user-data-dir");
@@ -88,16 +89,6 @@ function recover(target: BrowserWindow, url: string, failed: boolean): Promise<v
 }
 
 async function createWindow(): Promise<void> {
-  const { origin } = await connectBackend();
-  windowOrigin = origin;
-  const canWriteClipboard = (permission: string, url: string): boolean =>
-    permission === "clipboard-sanitized-write" && URL.parse(url)?.origin === origin;
-  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    callback(details.isMainFrame && canWriteClipboard(permission, details.requestingUrl));
-  });
-  session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
-    canWriteClipboard(permission, requestingOrigin),
-  );
   const next = new BrowserWindow({
     width: 1280,
     height: 860,
@@ -115,7 +106,6 @@ async function createWindow(): Promise<void> {
     },
   });
   window = next;
-  guardNavigation(next.webContents, origin);
   next.on("closed", () => {
     if (window === next) window = null;
   });
@@ -127,6 +117,23 @@ async function createWindow(): Promise<void> {
       .then((language: unknown) => Menu.setApplicationMenu(applicationMenu(shellLanguage([language]))))
       .catch((error: unknown) => console.warn("CiteMine could not read the page language", error));
   });
+  // The window answers the click at once: the service takes seconds to start, about 20 s on a first launch.
+  await next.loadURL(loadingPage(shellLanguage(app.getPreferredSystemLanguages())));
+  const { origin } = await connectBackend().catch((error: unknown) => {
+    next.destroy();
+    throw error;
+  });
+  if (next.isDestroyed()) return;
+  windowOrigin = origin;
+  const canWriteClipboard = (permission: string, url: string): boolean =>
+    permission === "clipboard-sanitized-write" && URL.parse(url)?.origin === origin;
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    callback(details.isMainFrame && canWriteClipboard(permission, details.requestingUrl));
+  });
+  session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
+    canWriteClipboard(permission, requestingOrigin),
+  );
+  guardNavigation(next.webContents, origin);
   next.webContents.on("render-process-gone", (_event, details) => {
     console.error("CiteMine renderer exited", details);
     if (details.reason !== "clean-exit") {
