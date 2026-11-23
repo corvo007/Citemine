@@ -53,3 +53,7 @@ export async function readReactome(id: string, signal?: AbortSignal): Promise<Da
     raw,
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const reactomeGuide =
+  "reactome: curated biological pathways and participating events. Search by UniProt accession; omit taxonId and check species in returned records. Read stable pathway ID R-HSA-352230. Discovery is accession-to-pathway mapping, not arbitrary topic search; pathway membership alone does not establish intervention effects.";

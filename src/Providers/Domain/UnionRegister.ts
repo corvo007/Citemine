@@ -81,3 +81,7 @@ export async function readUnionRegister(id: string, signal?: AbortSignal): Promi
     record,
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const unionRegisterGuide =
+  "eu_union: European Commission human-product decisions by name/substance/indication/EU number; read returned h-number. Orphan designations are excluded. These EU sources do not cover every national authorisation. Official datasets are cached in memory for up to 10 minutes; cold reads may take about a minute.";

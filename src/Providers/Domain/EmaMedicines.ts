@@ -69,3 +69,7 @@ export async function readEmaMedicines(id: string, signal?: AbortSignal): Promis
     record,
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const emaGuide =
+  "ema: EMA centralised-procedure human medicine metadata, name/substance/indication/EMA ID text search; read exact EMA product number. Status may be authorised, refused, withdrawn or pending; inspect dates and status.";

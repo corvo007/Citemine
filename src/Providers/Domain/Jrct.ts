@@ -121,3 +121,7 @@ export async function readJrct(id: string, signal?: AbortSignal): Promise<Databa
     ],
   });
 }
+
+/** Coverage and query inputs for the database guide. */
+export const jrctGuide =
+  "jrct: Japanese clinical research registration, study design, interventions and recruitment status. Free-text official registry search, then exact jRCT ID. Public HTML, all recruitment statuses; registration alone does not establish efficacy.";

@@ -162,3 +162,11 @@ export async function readPubchem(id: string, signal?: AbortSignal): Promise<Dat
     raw,
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const pubchemGuide =
+  "pubchem: chemical identity, synonyms, structure and properties. Compound name lookup, then numeric CID. Useful first for resolving salts, stereochemistry and isotopes; chemical identity alone does not establish biological activity.";
+
+/** Coverage and query inputs for the database guide. */
+export const chemblGuide =
+  "chembl: bioactivity, tested targets, molecules, assays and source documents. resource target (default), molecule, activity, assay or document. Target search accepts UniProt accession or text. Activity query requires target CHEMBL ID. Read typed IDs (target:CHEMBL4459). Inspect assay type, target/organism, endpoint, units and relation before comparing potency.";

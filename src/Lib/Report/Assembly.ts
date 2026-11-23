@@ -3,7 +3,7 @@
 
 import { domainReference } from "@/Lib/Report/DomainReference";
 import type { DrEvidenceItem, DrReportReference } from "@/Types/DeepResearch";
-import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
+import { DATABASE_SOURCES } from "@/Types/Database";
 import { renumberFigureCaptions, renumberTableCaptions } from "@/Lib/Report/Figures";
 import { renumberBoxTitles } from "@/Lib/Report/CalloutBoxes";
 import { canonicalCitationRegex, extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
@@ -151,7 +151,7 @@ function formatDomainReference(refNum: number, evidence: Exclude<DrEvidenceItem,
   switch (evidence.kind) {
     case "database_record": {
       const version = evidence.snapshot.version != null ? ` Version ${evidence.snapshot.version}.` : "";
-      return `[${refNum}] ${DATABASE_SOURCE_NAMES[evidence.snapshot.source]}. "${formatReferenceTitle(evidence.snapshot.title)}" [${evidence.snapshot.id}](${evidence.url}).${version} Accessed ${evidence.accessDate}.`;
+      return `[${refNum}] ${DATABASE_SOURCES[evidence.snapshot.source].displayName}. "${formatReferenceTitle(evidence.snapshot.title)}" [${evidence.snapshot.id}](${evidence.url}).${version} Accessed ${evidence.accessDate}.`;
     }
     case "clinical_trial": {
       const trialMeta = [evidence.snapshot.phase, evidence.snapshot.status].filter(

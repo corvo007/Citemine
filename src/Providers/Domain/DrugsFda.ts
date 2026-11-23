@@ -64,3 +64,7 @@ export async function readDrugsFda(id: string, signal?: AbortSignal): Promise<Da
     record,
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const drugsFdaGuide =
+  "drugsfda: U.S. approval/application records by drug, ingredient, sponsor or exact NDA/ANDA/BLA number; read returned application ID. Distinguish original approval, supplements and current product marketing status. FDA SPL and NDC listing alone do not establish approval.";

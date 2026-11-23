@@ -123,3 +123,7 @@ export async function readPmda(id: string, extractPdf: ExtractPdfText, signal?: 
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+/** Coverage and query inputs for the database guide. */
+export const pmdaGuide =
+  "pmda: Japanese product review/approval documents. A targeted official product landing URL (https://www.pmda.go.jp/drugs/.../navi.html) discovers PDFs; read returned PDF URL or landing page. No general drug-name search. Obtain the official landing URL from an available web search/browser tool or a supplied source; do not fabricate it. Inspect indication, population, dates and document type.";

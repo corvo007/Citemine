@@ -5,7 +5,7 @@ import type { DomainReference } from "@/Types/DomainReference";
 import type { EvidenceRationale } from "@/Types/EvidenceRationale";
 import type { CitedPaper } from "@/Types/Library";
 import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
-import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
+import { DATABASE_SOURCES } from "@/Types/Database";
 import type { FollowUpPassage, FollowUpRecord } from "@/Types/FollowUp";
 import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
@@ -166,7 +166,7 @@ function recordHeadline(reference: DomainReference): string {
       return `FAERS report counts for ${reference.drugName}, reports ${startDate ?? "from the earliest"} to ${endDate ?? "the latest"}`;
     }
     case "database_record":
-      return `${DATABASE_SOURCE_NAMES[reference.snapshot.source]} ${reference.snapshot.id}: ${reference.snapshot.title}`;
+      return `${DATABASE_SOURCES[reference.snapshot.source].displayName} ${reference.snapshot.id}: ${reference.snapshot.title}`;
   }
 }
 

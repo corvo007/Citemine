@@ -1,7 +1,7 @@
 /** Writer phase 4: code-level checks on the drafted report before review. */
 
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
-import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
+import { DATABASE_SOURCES } from "@/Types/Database";
 import { canonicalCitationRegex, extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
@@ -144,7 +144,7 @@ export function runHardChecks(
     if (queriedSources.has(source)) continue;
     stopFlags.push(`requested_database_not_queried: ${source}`);
     issues.push(
-      `The user explicitly requested ${DATABASE_SOURCE_NAMES[source]}, but this run never queried it. Call search_database with source="${source}" and get_database_record for a relevant hit, then cite the record where it bears on a claim. The data-availability section reports what the search returned. Never describe this source as searched or checked before it has been queried.`,
+      `The user explicitly requested ${DATABASE_SOURCES[source].displayName}, but this run never queried it. Call search_database with source="${source}" and get_database_record for a relevant hit, then cite the record where it bears on a claim. The data-availability section reports what the search returned. Never describe this source as searched or checked before it has been queried.`,
     );
   }
 

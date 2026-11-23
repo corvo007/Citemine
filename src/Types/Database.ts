@@ -18,24 +18,86 @@ export const databaseSourceSchema = z.enum([
   "eu_union",
 ]);
 export type DatabaseSource = z.infer<typeof databaseSourceSchema>;
-/** Reader-facing database names for reference lists and evidence cards. */
-export const DATABASE_SOURCE_NAMES: Record<DatabaseSource, string> = {
-  jrct: "Japan Registry of Clinical Trials (jRCT)",
-  pmda: "Pharmaceuticals and Medical Devices Agency (PMDA)",
-  uniprot: "UniProt",
-  hpa: "Human Protein Atlas",
-  pubchem: "PubChem",
-  chembl: "ChEMBL",
-  reactome: "Reactome",
-  geo: "Gene Expression Omnibus (GEO)",
-  opentargets: "Open Targets Platform",
-  ctis: "EU Clinical Trials Information System (CTIS)",
-  euctr: "EU Clinical Trials Register",
-  drugsfda: "Drugs@FDA",
-  ema: "European Medicines Agency",
-  eu_union: "European Commission Union Register of medicinal products",
-};
 export const databaseResourceSchema = z.enum(["target", "molecule", "activity", "assay", "document", "disease"]);
+export type DatabaseResource = z.infer<typeof databaseResourceSchema>;
+
+/**
+ * What one database is, as the rest of the system needs to know it. Its query guide, search, read
+ * and record formatting live with its provider (src/Providers/Domain) and are registered in
+ * ProviderRegistry; adding a database means one entry here and one there.
+ */
+export interface DatabaseSourceInfo {
+  /** Reader-facing name for reference lists and evidence cards. */
+  displayName: string;
+  /** The source as users write it in a question; DR must then query it at least once. */
+  mentionPattern: RegExp;
+  /** Which of the shared optional search/read parameters this source accepts. */
+  taxonId: boolean;
+  resources: readonly DatabaseResource[];
+  /** Records whose id starts with this prefix page their underlying evidence with dataCursor. */
+  dataCursorIdPrefix: string | null;
+}
+const plain = { taxonId: false, resources: [], dataCursorIdPrefix: null } as const;
+// Mention patterns: acronyms that are also common words or other abbreviations (HPA axis, GEO alone)
+// require the full name or a database-specific context.
+export const DATABASE_SOURCES: Record<DatabaseSource, DatabaseSourceInfo> = {
+  jrct: {
+    displayName: "Japan Registry of Clinical Trials (jRCT)",
+    mentionPattern: /\bjRCT\b|Japan Registry of Clinical Trials/iu,
+    ...plain,
+  },
+  pmda: {
+    displayName: "Pharmaceuticals and Medical Devices Agency (PMDA)",
+    mentionPattern: /\bPMDA\b|Pharmaceuticals and Medical Devices Agency/u,
+    ...plain,
+  },
+  uniprot: { displayName: "UniProt", mentionPattern: /\bUniProt(?:KB)?\b/iu, ...plain, taxonId: true },
+  hpa: { displayName: "Human Protein Atlas", mentionPattern: /Human Protein Atlas|proteinatlas\.org/iu, ...plain },
+  pubchem: { displayName: "PubChem", mentionPattern: /\bPubChem\b/iu, ...plain },
+  chembl: {
+    displayName: "ChEMBL",
+    mentionPattern: /\bChEMBL\b/iu,
+    ...plain,
+    taxonId: true,
+    resources: ["target", "molecule", "activity", "assay", "document"],
+  },
+  reactome: { displayName: "Reactome", mentionPattern: /\bReactome\b/iu, ...plain },
+  geo: {
+    displayName: "Gene Expression Omnibus (GEO)",
+    mentionPattern:
+      /Gene Expression Omnibus|\bGEO\s*(?:database|datasets?|series|accessions?|数据库|数据集)|\bGSE\d{3,}\b/iu,
+    ...plain,
+    taxonId: true,
+  },
+  opentargets: {
+    displayName: "Open Targets Platform",
+    mentionPattern: /\bOpen\s?Targets\b/iu,
+    ...plain,
+    resources: ["target", "disease"],
+    dataCursorIdPrefix: "association:",
+  },
+  ctis: {
+    displayName: "EU Clinical Trials Information System (CTIS)",
+    mentionPattern: /\bCTIS\b|Clinical Trials Information System/u,
+    ...plain,
+  },
+  euctr: {
+    displayName: "EU Clinical Trials Register",
+    mentionPattern: /\bEUCTR\b|EU Clinical Trials Register|clinicaltrialsregister\.eu|\bEudraCT\b/iu,
+    ...plain,
+  },
+  drugsfda: { displayName: "Drugs@FDA", mentionPattern: /Drugs@FDA|Drugs at FDA/iu, ...plain },
+  ema: {
+    displayName: "European Medicines Agency",
+    mentionPattern: /\bEMA\b|European Medicines Agency|\bEPAR\b/u,
+    ...plain,
+  },
+  eu_union: {
+    displayName: "European Commission Union Register of medicinal products",
+    mentionPattern: /Union Register|Community Register|欧盟上市(?:登记|注册)/iu,
+    ...plain,
+  },
+};
 export const databaseSearchSchema = z.object({
   source: databaseSourceSchema.describe(
     "One database per call. Choose it from the research question; use separate calls for complementary sources and synthesize their records. See the database guide for capabilities and suggested order.",

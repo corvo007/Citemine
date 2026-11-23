@@ -88,3 +88,7 @@ export async function readCtis(id: string, signal?: AbortSignal): Promise<Databa
     raw,
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const ctisGuide =
+  "ctis: EU/EEA CTIS public free-text search, then exact EU CT number. Full published JSON includes results/documents metadata and cross-registration IDs when available.";

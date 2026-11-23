@@ -7,7 +7,7 @@ import { Button } from "@/Components/Ui";
 import type { ExportDocument } from "@/Features/Export/Document";
 import { copyExportDocument } from "@/Features/Export/Clipboard";
 import { CopyButton } from "@/Features/Export/CopyButton";
-import { DATABASE_SOURCE_NAMES, databaseSourceSchema } from "@/Types/Database";
+import { DATABASE_SOURCES, databaseSourceSchema } from "@/Types/Database";
 import type { FollowUpActivity, FollowUpTurn } from "./Turn";
 
 interface TurnActions {
@@ -188,5 +188,5 @@ function activityLabel(activity: FollowUpActivity | null, t: TFunction): string 
   if (key == null) return t("followUp.thinking");
   if (activity.query == null) return t("followUp.database");
   const source = databaseSourceSchema.safeParse(activity.source);
-  return t(key, { query: activity.query, source: source.success ? DATABASE_SOURCE_NAMES[source.data] : activity.source });
+  return t(key, { query: activity.query, source: source.success ? DATABASE_SOURCES[source.data].displayName : activity.source });
 }

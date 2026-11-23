@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
-import { DATABASE_SOURCE_NAMES } from "@/Types/Database";
+import { DATABASE_SOURCES, databaseSourceSchema, type DatabaseSource } from "@/Types/Database";
 import type { DrEvidenceItem } from "@/Types/DeepResearch";
 import type { paperSearchEntrySchema, sourceActivityEntrySchema } from "@/Types/DrCheckpoints";
 import { extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
@@ -23,12 +23,17 @@ const PAPER_PROVIDER_NAMES: Record<string, string> = {
   core: "CORE",
 };
 
-const SOURCE_NAMES: Record<ActivitySource, string> = {
-  ...DATABASE_SOURCE_NAMES,
+const DEDICATED_SOURCE_NAMES: Record<Exclude<ActivitySource, DatabaseSource>, string> = {
   clinicaltrials_gov: "ClinicalTrials.gov",
   fda_label: "FDA drug labels (openFDA and DailyMed SPL)",
   faers: "FAERS (openFDA)",
 };
+function isDatabaseSource(source: ActivitySource): source is DatabaseSource {
+  return databaseSourceSchema.safeParse(source).success;
+}
+function sourceName(source: ActivitySource): string {
+  return isDatabaseSource(source) ? DATABASE_SOURCES[source].displayName : DEDICATED_SOURCE_NAMES[source];
+}
 
 /**
  * Live upstream requests made by one DR run, recorded where the requests are issued.
@@ -211,11 +216,11 @@ export function formatSourceActivity(
         citedCount > 0
           ? `no live query in this process, ${plural(citedCount, "cited record")} restored from a frozen run snapshot`
           : "not queried in this run, 0 cited";
-      return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${state}`;
+      return `- ${sourceName(source)} [${source}]: ${requested}${state}`;
     }
     const searches = `${plural(entry.searches, "search")} (${entry.emptySearches} empty, ${entry.failedSearches} failed)`;
     const reads = `${plural(entry.reads, "record read")} (${entry.emptyReads} not found, ${entry.failedReads} failed)`;
-    return `- ${SOURCE_NAMES[source]} [${source}]: ${requested}${searches}, ${reads}, ${citedCount} cited`;
+    return `- ${sourceName(source)} [${source}]: ${requested}${searches}, ${reads}, ${citedCount} cited`;
   });
   return [...paperLines, ...sourceLines].join("\n");
 }

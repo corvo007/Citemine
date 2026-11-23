@@ -149,3 +149,7 @@ export async function readOpenTargets(id: string, signal?: AbortSignal, dataCurs
     { query, variables, response: first },
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const openTargetsGuide =
+  "opentargets: target annotations, target-disease associations and underlying evidence. Start with target text search; resource=disease with query=ENSG ID pages through that target's associated diseases, not disease-name search. Read returned target/association ID. Association records expose nextDataCursor for the next 50 underlying evidence rows; pass dataCursor and omit text cursor. Aggregate association score and evidence-row resourceScore are different quantities; association does not itself establish causality or drug efficacy.";

@@ -105,3 +105,11 @@ export async function readHpa(id: string, signal?: AbortSignal): Promise<Databas
     raw,
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const uniprotGuide =
+  "uniprot: protein identity, gene names, organism, sequence and functional annotations. Use UniProt query syntax (e.g. gene:SLC7A5), optional taxonId; then read accession Q01650. Useful first for resolving protein identity and cross-references before pathway/activity queries.";
+
+/** Coverage and query inputs for the database guide. */
+export const hpaGuide =
+  "hpa: Human Protein Atlas tissue/cell expression and localization annotations; gene-symbol search (e.g. SLC7A5), then human ENSG ID. Human only. Distinguish RNA expression from protein evidence and inspect the measured tissue/cell context.";

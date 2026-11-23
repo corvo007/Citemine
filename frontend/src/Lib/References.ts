@@ -3,7 +3,7 @@ import { paperChipLabel } from "@/Lib/PaperLabel";
 import { asRecord } from "@/Lib/Records";
 import type { EvidenceEvent } from "@/Stores/QueryStore";
 import { splitContextPrefix } from "@backend/Lib/Evidence/ContextPrefix";
-import { DATABASE_SOURCE_NAMES, databaseSourceSchema } from "@/Types/Database";
+import { DATABASE_SOURCES, databaseSourceSchema } from "@/Types/Database";
 
 /** One frozen reference of a report or a follow-up record, with what the side panel shows for it. */
 export interface ReportReferenceDetail extends ReportReference {
@@ -143,7 +143,7 @@ function readReportReference(
     detail.title = `${detail.label} · openFDA FAERS`;
   } else if (ref.kind === "database_record") {
     const source = databaseSourceSchema.safeParse(snapshot.source);
-    detail.label = source.success ? DATABASE_SOURCE_NAMES[source.data] : (text(snapshot.source) ?? fallback);
+    detail.label = source.success ? DATABASE_SOURCES[source.data].displayName : (text(snapshot.source) ?? fallback);
   }
   return detail;
 }

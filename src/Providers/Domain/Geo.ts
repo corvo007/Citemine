@@ -64,3 +64,7 @@ export async function readGeo(id: string, signal?: AbortSignal): Promise<Databas
     { accession: id, softMetadata: text },
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const geoGuide =
+  "geo: discover gene-expression/functional-genomics datasets and their study/sample metadata. Entrez GDS query, optional taxonId; read GEO accession for SOFT metadata. Useful for finding data matching an organism, tissue, condition or intervention. Does not download/analyze expression matrices or calculate differential expression.";

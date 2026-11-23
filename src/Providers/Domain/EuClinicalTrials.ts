@@ -133,3 +133,7 @@ export async function readEuTrial(id: string, signal?: AbortSignal): Promise<Dat
     raw,
   );
 }
+
+/** Coverage and query inputs for the database guide. */
+export const euctrGuide =
+  "euctr: legacy EU trial register free-text search, then returned trial/country ID or trial/results. Native pages contain up to 20 trials, so pageSize above 20 can return fewer items with nextCursor. Search both ctis and euctr; match cross-registration IDs before counting independent trials.";

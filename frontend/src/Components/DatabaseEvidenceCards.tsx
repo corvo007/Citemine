@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
-import { DATABASE_SOURCE_NAMES, databaseReferenceSchema } from "@/Types/Database";
+import { DATABASE_SOURCES, databaseReferenceSchema } from "@/Types/Database";
 import { DatabaseRecordView } from "./DatabaseRecordView";
 
 /** The title a database record's card shows, as page find searches it; null for anything else. */
@@ -37,7 +37,7 @@ export function DatabaseEvidenceCards({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="break-words text-xs font-semibold text-struct">
-                [{refNum}] {DATABASE_SOURCE_NAMES[snapshot.source]} · {snapshot.id}
+                [{refNum}] {DATABASE_SOURCES[snapshot.source].displayName} · {snapshot.id}
               </div>
               <h3 data-find-key={findKey} className="mt-1 text-sm font-medium text-ink">
                 {snapshot.title}
