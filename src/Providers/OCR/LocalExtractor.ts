@@ -26,7 +26,8 @@ import type { NativeDetection, NativePageData, NativeBlock } from "@citemine/doc
 import { loadDocext, docext } from "@/Lib/Native/Docext";
 import { postProcessLocalRegions } from "./PostProcessor";
 import { boundsOfLines, findMarginLineNumbers, isMarginLineNumber, type PageDimensions } from "./PdfTextGeometry";
-import { TableReconstructionError } from "./TableStructure";
+import { TableReconstructionError, tableTitleInBox } from "./TableStructure";
+import { TABLE_TITLE } from "./TableTitle";
 import { isOutsideMarginalLine, splitIndependentTableBoxes } from "./TableBandRepair";
 import {
   composeSpacingAccents,
@@ -611,6 +612,13 @@ export async function extractWithLocalDocling(
             y2: line.bbox.y2 / zoom,
           },
         }));
+        // A title printed inside the table box stays out of the grid. It is the table's caption unless a detected
+        // caption already reads as one; a matched block that does not (a running head, a body line) gives way to it.
+        const matchedCaption = captionMap.get(det) ?? null;
+        const caption =
+          matchedCaption != null && TABLE_TITLE.test(matchedCaption)
+            ? matchedCaption
+            : (tableTitleInBox(structureIndex, structureBox, zoom) ?? matchedCaption);
         const detBbox = boundsOfLines([{ text: "", bbox: detBoxToPdfBbox(det.box) }, ...sourceLines]);
         let imagePath: string | null = null;
         // An unverified or image-only table needs its source image for checking and later OCR.
@@ -640,7 +648,7 @@ export async function extractWithLocalDocling(
           type: "table",
           pageNum: pageNum + 1,
           content: tableMarkdown,
-          caption: captionMap.get(det) ?? null,
+          caption,
           imagePath,
           bbox: detBbox,
           layoutLabel: det.label,

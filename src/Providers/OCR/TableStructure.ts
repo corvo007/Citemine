@@ -17,6 +17,7 @@ import {
   trimBodySpan,
 } from "./TableBandRepair";
 import { hasInk, runFromChars, splitAtColumnEdge, splitNumbersAcrossColumns } from "./TableRunSplit";
+import { TABLE_TITLE, tableTitleLines } from "./TableTitle";
 
 const tableAttemptSchema = z.object({
   strategy: z.enum(["model", "repaired-model", "aligned-columns", "aligned-grid"]),
@@ -40,6 +41,29 @@ function createCell(row: number, column: number) {
 }
 type Cell = ReturnType<typeof createCell>;
 
+/** A table box's text without orthogonal margin text or a title line whose middle lies above the box. */
+function tableTextLines(textIndex: { linesInPdfBox(box: BBox): NativeTextLine[] }, pdfBox: BBox) {
+  return textIndex
+    .linesInPdfBox(pdfBox)
+    .filter(
+      (line) =>
+        line.text.trim().length > 0 &&
+        !isOutsideMarginalLine(line, pdfBox) &&
+        !(TABLE_TITLE.test(line.text) && line.y + line.h / 2 < pdfBox.y1),
+    );
+}
+
+/** The table's own title printed inside its layout box, which the grid leaves out; null when there is none. */
+export function tableTitleInBox(
+  textIndex: { linesInPdfBox(box: BBox): NativeTextLine[] },
+  layoutBox: BBox,
+  zoom: number,
+): string | null {
+  const pdfBox = { x1: layoutBox.x1 / zoom, y1: layoutBox.y1 / zoom, x2: layoutBox.x2 / zoom, y2: layoutBox.y2 / zoom };
+  const title = tableTitleLines(tableTextLines(textIndex, pdfBox));
+  return title.length > 0 ? title.map((line) => line.text.trim()).join(" ") : null;
+}
+
 /** Reconstruct the grid and assign complete native text runs to single cell owners. */
 function parseCandidate(
   sourceRows: BBox[],
@@ -58,14 +82,9 @@ function parseCandidate(
     x2: layoutBox.x2 / zoom,
     y2: layoutBox.y2 / zoom,
   };
-  let lines = textIndex
-    .linesInPdfBox(pdfBox)
-    .filter(
-      (line) =>
-        line.text.trim().length > 0 &&
-        !isOutsideMarginalLine(line, pdfBox) &&
-        !(/^Table\s+\d+[.:]/i.test(line.text.trim()) && line.y + line.h / 2 < pdfBox.y1),
-    );
+  let lines = tableTextLines(textIndex, pdfBox);
+  const title = tableTitleLines(lines);
+  lines = lines.filter((line) => !title.includes(line));
   if (lines.length === 0) throw new Error("Table has no readable PDF text; OCR is required to reconstruct it.");
   headers = keepTightestHeaders(headers);
   const validBands = (bands: BBox[], start: "x1" | "y1", end: "x2" | "y2") =>
