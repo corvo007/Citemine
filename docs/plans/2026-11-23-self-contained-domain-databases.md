@@ -1,7 +1,7 @@
 # 领域数据库自包含与记录格式化 — 计划
 
 **日期：** 2026-11-23
-**状态：** §2.3 三步已实施并过了 MCP 黑盒（11-23，`076d759b`…`11477312`），结果与偏离见 §7。剩余：其余 8 个库读过真实记录再决定要不要写 `format`；等真实 DR 运行统计工具报错比率
+**状态：** §2.3 三步已实施，14 个库都有了自己的格式化，两轮 MCP 黑盒已过（11-23，`076d759b`…`40e93af3`），结果与偏离见 §7。剩余：等真实 DR 运行统计工具报错比率
 **决定（用户 11-23）：**
 - 领域数据库也按 11-21 的做法自包含；每个库自带记录格式化，与自包含一起做。
 - 记录的默认读法是「核心节原文 + 目录」，核心节由各库的 provider 决定（§6.3 决策 1）。
@@ -136,7 +136,6 @@ provider 文件（`src/Providers/Domain/<名字>.ts`）导出：
 
 ## 5. 下一步
 
-- 其余 8 个库（jRCT、CTIS、EUCTR、EMA、EU Union、HPA、GEO、PMDA）读过真实记录再决定要不要写 `format`。
 - 等 `dr_agent_tool_result` 积累了真实 DR 运行，统计数据库工具的报错与选错库比率（§2.4、§4 的分层触发条件）。
 
 ---
@@ -265,7 +264,7 @@ provider 文件（`src/Providers/Domain/<名字>.ts`）导出：
 - `category`、`summary` 没有写：§4 的分层目录还没做，字段写了没有读者（「不写当前不需要的抽象」）。分层时再加。
 - 核心节的取舍按第一页（默认 8,000 字符）定：UniProt 的动力学参数（BIOPHYSICOCHEMICAL PROPERTIES）单列一节不进核心；Drugs@FDA 的补充申请不进核心（大申请上 2.5 万字符）；目录放在核心节之前，第一页被截断时仍能看到有哪些节。
 - PubChem 的长字符串（IUPAC 名、InChI、SMILES、指纹，单行超过 120 字符）另成一节 `names_and_notations`，司美格鲁肽的核心节从 12k 降到 600 字符（`11477312`，§7.5）。
-- 渲染不做二次截断；没写 `format` 的 8 个库仍用 `recordFromJson`，默认读法仍是 `all`。
+- 渲染不做二次截断。其余 8 个库也已写了格式化（§7.6），`recordFromJson` 已删；只有 11-23 之前冻结的快照没有 `coreSections`，默认仍读 `all`。
 - 没有跑 DR 配对（有花费，按计划交用户定）。
 
 ### 7.5 MCP 黑盒（Haiku，空文件夹，只用 `mcp__citemine__*`）
@@ -276,4 +275,29 @@ provider 文件（`src/Providers/Domain/<名字>.ts`）导出：
 - **第二轮（新进程）：** 默认读取返回 `Section: core`，目录与核心节如设计；4 题答案与原始记录一致。PubChem 一题只用默认读取；LAT1 的 Km 与 Ozempic 的疗效补充按目录读 `kinetics`、`supplements` 一次找到；GLP1R 的跨膜区段要读 `features`，agent 说是猜到的。
 - **据反馈修了三处（`11477312`）：** UniProt `features` 的标题列出该条目有的特征类型（Transmembrane 等）；PubChem 长字符串另成一节，核心节回到一页内；PubChem 的 coverage 写明分子量与质量单位为 g/mol。
 - **反馈里没改的：** 核心节超过一页时（UniProt Q01650 核心 8.8k）agent 没有跟 cursor，页尾已有 `complete: false` 与续读提示；Drugs@FDA 搜索结果的 description 把各产品的上市状态用斜杠连成一串，看不出对应哪个产品，这是改动前就有的写法，留待 Drugs@FDA 搜索结果改版时一起处理。
+
+### 7.6 其余 8 个库（`810a0b9d`、`40e93af3`）
+
+用户 11-23 要求其余 8 个库也做格式化，改完同样让 agent 自测。
+
+| 库 | 做法 | 核心节 | 体积（样例） |
+|---|---|---|---|
+| CTIS | 所有 `*Translations` 字段连同路径挪到「译文」一节 | 状态与成员国、标题与编号、设计 / 目标 / 终点 / 人群 | 282k → 196k，核心 5.8k |
+| EMA、EU Union | 按顶层键分节（`recordFromKeys`） | 总览；EU Union 另加适应症、持有人、ATC | 1.8k、4.0k |
+| HPA | 136 个扁平字段按证据类型分组 | 身份、人体 RNA、蛋白与抗体、亚细胞定位 | 8.6k，核心 2.9k |
+| jRCT | 抽取时记下每个字段所在的 h2 / h3 标题，按标题分组 | 登记信息、管理的事項、名称、目的及び内容、進捗状況（按最后一级标题匹配，两种 jRCT 都验证） | 11.9k，核心 6.6k |
+| EUCTR | 协议表格按行输出、单元格以「 \| 」分隔（原来标签与值连在一起），嵌套表的行不重复；有结果页时 coverage 写明结果页 ID | 摘要与 A、E、P 节；结果页不设核心，整页读 | 协议 14k；结果 67k → 44k |
+| GEO | SOFT 行原样保留，按属性分组；样本节标题带样本数 | 总览、摘要、设计 | 3.3k，核心 2.1k |
+| PMDA | 审评 PDF 的文本块按页合并；落地页的 PDF 链接按表格行与列命名 | 前两页；落地页整页 | 57k |
+
+冒烟检查改为多行值逐行核对，节 ID 与标题也算作读者看得到的内容；14 个库 23 条样例全部通过。
+
+**MCP 黑盒（Haiku，8 题各对一个库）：** 原始反馈 `docs/reports/assets/2026-11-23-domain-record-format-pairs/mcp-blackbox-3-eight-sources.md`。8 题答案逐项对过原始记录，都对（EUCTR 结果的置信下限记录写 −16，agent 写 −16.0）。默认读取在 jRCT、EMA、EU Union、HPA、PMDA 五题够用；CTIS 的排除标准、GEO 的样本数、EUCTR 的结果按目录读具名节一次找到。据反馈修了四处（`40e93af3`）：
+
+- jRCT 按登记号搜索返回无关试验（官方检索不匹配登记号）：登记号改为直接读出那条记录作为唯一结果；
+- EUCTR 协议记录不指向结果页，agent 是从链接拼出 ID 的：coverage 写明「Posted results exist: read id …/results」；
+- PMDA 落地页的 PDF 标题只有「表示1」：按表格行的产品名与所在列命名；
+- GEO 样本节标题带样本数。
+
+没改的：GEO 检索的相关性来自 NCBI Entrez，命中里有标题不含 SLC7A5 的数据集；cursor 按记录与节绑定，报错已写明改法。
 
