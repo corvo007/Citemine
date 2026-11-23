@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { db } from "@/DB/Client";
 import { drEvents } from "@/DB/Schema";
-import { eq, gt, gte, and, desc, inArray, max, ne, or, sql } from "drizzle-orm";
+import { eq, gt, gte, and, desc, inArray, max, or, sql } from "drizzle-orm";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import type { SseEventType } from "@/Types/Query";
@@ -70,35 +70,6 @@ export function insertDrEvent(queryId: string, eventType: string, data: unknown)
 }
 
 /**
- * Store a run's stage checkpoint, replacing its earlier ones: resume reads only the latest, and
- * each holds the run's whole evidence registry (up to a few megabytes, written after every section).
- */
-export function replaceDrCheckpoint(queryId: string, data: unknown): number {
-  const seq = nextSeq(queryId);
-  db.transaction((tx) => {
-    tx.delete(drEvents)
-      .where(and(eq(drEvents.queryId, queryId), eq(drEvents.eventType, "dr_checkpoint")))
-      .run();
-    tx.insert(drEvents)
-      .values({ queryId, seq, eventType: "dr_checkpoint", data: JSON.stringify(data) })
-      .run();
-  });
-  return seq;
-}
-
-/** Whether the run has saved a stage to resume from, without reading the checkpoint itself. */
-export function hasDrCheckpoint(queryId: string): boolean {
-  return (
-    db
-      .select({ seq: drEvents.seq })
-      .from(drEvents)
-      .where(and(eq(drEvents.queryId, queryId), eq(drEvents.eventType, "dr_checkpoint")))
-      .limit(1)
-      .get() != null
-  );
-}
-
-/**
  * Fetch events for a query, optionally after a given seq (for incremental polling). With `allBuffered`,
  * the buffered rows (agents' text and reasoning, the report delta) come back whatever their seq: the
  * live stream sent them as unnumbered chunks, so a page that has every event up to `afterSeq` cannot
@@ -109,17 +80,14 @@ export function getDrEvents(
   afterSeq?: number,
   options: { allBuffered?: boolean } = {},
 ): Array<{ seq: number; eventType: string; data: string; createdAt: string | null }> {
-  // Stage checkpoints are internal resume state, large, and never shown to the client.
-  const visible = ne(drEvents.eventType, "dr_checkpoint");
   const later = gt(drEvents.seq, afterSeq ?? 0);
   const where =
     afterSeq != null
       ? and(
           eq(drEvents.queryId, queryId),
           options.allBuffered === true ? or(later, inArray(drEvents.eventType, [...BUFFERED_TYPES])) : later,
-          visible,
         )
-      : and(eq(drEvents.queryId, queryId), visible);
+      : eq(drEvents.queryId, queryId);
 
   return db
     .select({
@@ -201,8 +169,11 @@ export function sumAgentCost(queryId: string): number | null {
 const BUFFERED_TYPES = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta"]);
 
 export interface DrEventEmitter {
-  /** Emit an event: SSE push plus DB insert, immediate or buffered. */
-  (eventType: SseEventType, data: unknown): void;
+  /**
+   * Emit an event: SSE push plus DB insert, immediate or buffered. `stored` is what the row keeps when
+   * it differs from what the page is sent (the report's facts keep passage ids; replay reads them back).
+   */
+  (eventType: SseEventType, data: unknown, stored?: unknown): void;
   /** Persist one agent's buffered text and thinking, or every buffer when no agent is given. */
   flush(agentId?: string): void;
 }
@@ -220,12 +191,12 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
   // per agent so each persisted row is one agent's text and says whose it is.
   const buffers = new Map<string, BufferedText>();
 
-  const emitPersisted = (eventType: SseEventType, data: unknown): void => {
-    const seq = insertDrEvent(queryId, eventType, data);
+  const emitPersisted = (eventType: SseEventType, data: unknown, stored: unknown = data): void => {
+    const seq = insertDrEvent(queryId, eventType, stored);
     write(eventType, attachSeqAndTime(data, seq));
   };
 
-  const emitter: DrEventEmitter = (eventType: SseEventType, data: unknown) => {
+  const emitter: DrEventEmitter = (eventType: SseEventType, data: unknown, stored?: unknown) => {
     if (BUFFERED_TYPES.has(eventType)) {
       write(eventType, data);
       const record = getRecord(data);
@@ -239,7 +210,7 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
       return;
     }
 
-    emitPersisted(eventType, data);
+    emitPersisted(eventType, data, stored);
 
     const status = deriveAgentStatus(eventType, data);
     if (status != null) emitPersisted("dr_agent_status", status);

@@ -38,14 +38,8 @@ import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import type { QueryFilters } from "@/Types/Query";
 import { CandidateCache } from "./CandidateCache";
 import { UserInteractionRegistry } from "./UserInteraction";
-import {
-  createDrEventEmitter,
-  getLastDrEvent,
-  hasDrCheckpoint,
-  releaseDrRunCounters,
-  replaceDrCheckpoint,
-  sumAgentCost,
-} from "./DrEventRepository";
+import { createDrEventEmitter, releaseDrRunCounters, sumAgentCost } from "./DrEventRepository";
+import { hasDrCheckpoint, loadDrCheckpoint, saveDrCheckpoint } from "./RunEvidenceRepository";
 import type { LlmProvider } from "@/Types/Settings";
 import { RESEARCH_PLAN_OPTIONS } from "@/Types/ResearchPlan";
 import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
@@ -237,8 +231,8 @@ export async function deepResearchExecute(
           sourceActivity: domainEvidenceStore.activity.list(),
           paperSearches: domainEvidenceStore.activity.listPaperSearches(),
         };
-        // Database only: the checkpoint can exceed a megabyte and the client never needs it.
-        replaceDrCheckpoint(queryId, drCheckpointSchema.parse({ ...base, ...payload }));
+        // Database only: the client never needs it.
+        saveDrCheckpoint(queryId, drCheckpointSchema.parse({ ...base, ...payload }));
       };
 
       for (let round = resumeFrom?.round ?? 0; round < drConfig.maxRounds; round++) {
@@ -512,9 +506,8 @@ export async function deepResearchExecute(
 export async function resumeDeepResearch(queryId: string, write: SseWriter, signal?: AbortSignal): Promise<void> {
   const source = getQueryStatus(queryId);
   if (source == null) throw new NotFoundError(`Query ${queryId} not found`);
-  const row = getLastDrEvent(queryId, "dr_checkpoint");
-  if (row == null) throw new BadRequestError("This run has no completed stage to resume from");
-  const checkpoint = drCheckpointSchema.parse(JSON.parse(row.data));
+  const checkpoint = loadDrCheckpoint(queryId);
+  if (checkpoint == null) throw new BadRequestError("This run has no completed stage to resume from");
   clearQueryError(queryId);
   return deepResearchExecute(
     queryId,

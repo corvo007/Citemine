@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { SseEventType } from "@/Types/Query";
 
 // ── Todo Item Schema ──────────────────────────────────────
 
@@ -15,6 +16,18 @@ export const todoItemSchema = z.object({
   stepsSpent: z.number(),
 });
 export type TodoItem = z.infer<typeof todoItemSchema>;
+
+/**
+ * The agent's whole list, as a plan event: the page shows it, and a crash replay rebuilds the list from
+ * it and the check / skip events after it (each carries only the item it changed).
+ */
+export function emitTodoPlan(
+  emit: (eventType: SseEventType, data: unknown) => void,
+  agentId: string,
+  todo: TodoState,
+): void {
+  emit("dr_todo_update", { agentId, action: "plan", items: todo.copy() });
+}
 
 // ── TodoState ─────────────────────────────────────────────
 
@@ -94,6 +107,16 @@ export class TodoState {
   /** Get current snapshot (for system message injection). */
   snapshot(): TodoItem[] {
     return this.items;
+  }
+
+  /** A copy of one item as it is now: an event carries it, and the live item keeps changing. */
+  item(itemId: string): TodoItem {
+    return structuredClone(this.findItem(itemId));
+  }
+
+  /** A copy of the whole list as it is now, for the plan event. */
+  copy(): TodoItem[] {
+    return structuredClone(this.items);
   }
 
   /** Whether all items are done or skipped. */

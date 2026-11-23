@@ -14,7 +14,6 @@ import type { SseEventType } from "@/Types/Query";
 import type { DrCheckpoint, WriterDraftSection } from "@/Types/DrCheckpoints";
 import type { DrEvidenceItem, EvaluationResult, ResearchStatus, ResearchTask, UnverifiedClaim, WriterHandoff } from "@/Types/DeepResearch";
 import { uniqueMandatorySections, unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
-import { drCheckpointSchema } from "@/Types/DrCheckpoints";
 import type { RetrieveResult } from "@/Types/Library";
 import { getCorpusOverview } from "@/Services/Library/CorpusStats";
 import { getSettings } from "@/Services/Settings";
@@ -22,7 +21,8 @@ import { CandidateCache } from "@/Services/Query/DeepResearch/CandidateCache";
 import { UserInteractionRegistry } from "@/Services/Query/DeepResearch/UserInteraction";
 import { registerUserInteraction } from "@/Services/Query/DeepResearch/UserCheckpoint";
 import { updateUnresolvedClaimLedger } from "@/Services/Query/DeepResearch/VerificationLedger";
-import { createDrEventEmitter, getLastDrEvent, sumAgentCost } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { createDrEventEmitter, sumAgentCost } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { loadDrCheckpoint, readRunEvidence } from "@/Services/Query/DeepResearch/RunEvidenceRepository";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { createTracer, nullTracer, isTracingEnabled } from "@/Lib/Pipeline/Tracer";
@@ -91,6 +91,7 @@ Source metadata:
   --reference-source-query-id <id>
                                   Optional completed query whose frozen domain references are restored.
   --draft-events <path>           Resume canonical Writer state; repeat to combine section and abstract checkpoints.
+                                  Needs --query-id: the cited evidence is read from that run's evidence store.
   --draft-report <path>           Overlay a completed numbered report onto --draft-events using the selected
                                   reference-source query's canonical citation map; the abstract is regenerated.
 
@@ -272,9 +273,8 @@ function oneDistinct(label: string, values: Array<string | undefined>): string |
 }
 
 function loadStageCheckpoint(queryId: string, libraryId: string | undefined): DrCheckpoint | null {
-  const row = getLastDrEvent(queryId, "dr_checkpoint");
-  if (row == null) return null;
-  const checkpoint = drCheckpointSchema.parse(JSON.parse(row.data));
+  const checkpoint = loadDrCheckpoint(queryId);
+  if (checkpoint == null) return null;
   // A mid-round checkpoint holds a partial round; this script rebuilds such state from events instead.
   if (checkpoint.stage === "research_in_progress") return null;
   if (libraryId != null && checkpoint.libraryId !== libraryId) {
@@ -300,31 +300,24 @@ function loadCrashEvents(path: string): LoadedCrashEvents {
   };
 }
 
+/**
+ * The canonical draft the event files hold: outline, sections and abstract, and the ids of the evidence
+ * the sections cite. The evidence itself is in the original run's evidence store (`--query-id`).
+ */
 function recoverCanonicalWriterDraft(paths: string[]): {
   state: WriterResumeState;
-  evidence: DrEvidenceItem[];
+  evidenceIds: string[];
 } {
   const loadedFiles = paths.map(loadCrashEvents);
   const completed = new Map<number, WriterDraftSection>();
   const finalCompleted = new Set<number>();
-  const evidence = new Map<string, DrEvidenceItem>();
+  const evidenceIds = new Set<string>();
   let outline: WriterResumeState["outline"] | null = null;
   let finalOutline = false;
   let abstract: string | undefined;
   let finalAbstract = false;
 
   for (const event of loadedFiles.flatMap((loaded) => loaded.events)) {
-    if (event.event === "dr_writing_facts") {
-      const facts = asRecord(event.data);
-      if (Array.isArray(facts?.["evidenceChunks"])) {
-        for (const rawResult of facts["evidenceChunks"]) {
-          const result = asRecord(rawResult) as RetrieveResult | null;
-          if (result == null || typeof result.objectId !== "string") continue;
-          evidence.set(result.objectId, { kind: "paper_chunk", canonicalId: result.objectId, result });
-        }
-      }
-      continue;
-    }
     if (event.event === "dr_progress") {
       const progress = asRecord(event.data);
       if (progress?.["phase"] === "writing_abstract_done") {
@@ -388,11 +381,8 @@ function recoverCanonicalWriterDraft(paths: string[]): {
     }
     if (isFinal || !existingIsFinal) completed.set(sectionIndex, recoveredSection);
     if (isFinal) finalCompleted.add(sectionIndex);
-    if (Array.isArray(data["evidence"])) {
-      for (const rawEvidence of data["evidence"]) {
-        const item = asRecord(rawEvidence) as DrEvidenceItem | null;
-        if (item != null && typeof item.canonicalId === "string") evidence.set(item.canonicalId, item);
-      }
+    if (Array.isArray(data["evidenceIds"])) {
+      for (const id of data["evidenceIds"]) if (typeof id === "string") evidenceIds.add(id);
     }
   }
 
@@ -413,14 +403,28 @@ function recoverCanonicalWriterDraft(paths: string[]): {
     );
   }
   const missingEvidence = [...new Set(sections.flatMap((section) => extractCanonicalCitationIds(section.text)))].filter(
-    (canonicalId) => !evidence.has(canonicalId),
+    (canonicalId) => !evidenceIds.has(canonicalId),
   );
   if (missingEvidence.length > 0) {
     throw new Error(
       `Draft persistence is incomplete: ${missingEvidence.length} cited canonical evidence item(s) are missing (${missingEvidence.slice(0, 5).join(", ")})`,
     );
   }
-  return { state: { outline, sections, ...(abstract != null ? { abstract } : {}) }, evidence: [...evidence.values()] };
+  return {
+    state: { outline, sections, ...(abstract != null ? { abstract } : {}) },
+    evidenceIds: [...evidenceIds],
+  };
+}
+
+/** The draft's cited evidence from the original run's evidence store; a missing or passage-only item is an error. */
+function loadDraftEvidence(queryId: string, ids: readonly string[]): DrEvidenceItem[] {
+  const stored = readRunEvidence(queryId, ids);
+  return ids.map((id) => {
+    const item = stored.get(id);
+    if (item == null) throw new Error(`Run ${queryId} has no stored evidence ${id} that the draft cites`);
+    if (item.kind === "paper_passage") throw new Error(`Run ${queryId} keeps only the report's passage text for ${id}`);
+    return item;
+  });
 }
 
 function overlayAssembledReportDraft(
@@ -537,6 +541,18 @@ function researchAgentOrder(agentId: string): [number, number] {
   return match == null ? [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER] : [Number(match[1]), Number(match[2])];
 }
 
+/**
+ * An agent's todo list after one more todo event: a plan event replaces it, a check or skip event
+ * replaces the one item it carries.
+ */
+function applyTodoUpdate(list: unknown[] | undefined, data: Record<string, unknown> | null): unknown[] | undefined {
+  if (data?.["action"] === "plan") return Array.isArray(data["items"]) ? [...data["items"]] : list;
+  const item = asRecord(data?.["item"]);
+  const id = item?.["id"];
+  if (list == null || typeof id !== "string") return list;
+  return list.map((existing) => (asRecord(existing)?.["id"] === id ? item : existing));
+}
+
 function formatTodoFallback(snapshot: unknown[] | undefined): string {
   if (snapshot == null) return "";
   const sections: string[] = [];
@@ -614,7 +630,7 @@ function reconstructResearchStatuses(crashEvents: CrashEvent[]): {
         }
         break;
       case "dr_todo_update":
-        if (Array.isArray(data?.["snapshot"])) state.todoSnapshot = data["snapshot"];
+        state.todoSnapshot = applyTodoUpdate(state.todoSnapshot, data);
         break;
       case "dr_agent_done":
         state.done = true;
@@ -732,9 +748,9 @@ function recoverEvaluatorHandoff(crashEvents: CrashEvent[]): RecoveredEvaluatorH
   let evaluationEvent: Record<string, unknown> | null = null;
   for (const event of crashEvents) {
     const data = asRecord(event.data);
-    if (event.event === "dr_todo_update" && data?.["agentId"] === "evaluator" && Array.isArray(data["snapshot"])) {
-      latestSnapshot = data["snapshot"];
-      evaluatorSnapshots.push(data["snapshot"]);
+    if (event.event === "dr_todo_update" && data?.["agentId"] === "evaluator") {
+      latestSnapshot = applyTodoUpdate(latestSnapshot, data);
+      if (latestSnapshot != null) evaluatorSnapshots.push(latestSnapshot);
     }
     if (event.event === "dr_evaluation") evaluationEvent = data;
   }
@@ -933,6 +949,11 @@ if (options.draftReportPath != null) {
     state: overlayAssembledReportDraft(options.draftReportPath, recoveredDraft.state, referenceSource.references),
   };
 }
+if (recoveredDraft != null && originalQueryId == null) {
+  throw new Error("--draft-events requires --query-id: the draft's evidence is read from that run's evidence store");
+}
+const draftEvidence =
+  recoveredDraft != null && originalQueryId != null ? loadDraftEvidence(originalQueryId, recoveredDraft.evidenceIds) : [];
 
 // Runs recorded since 2026-10-24 carry typed stage checkpoints: the Evaluator's own free-text
 // assessment, frozen domain records and the source ledger. Prefer the latest one to rebuilding
@@ -981,7 +1002,7 @@ console.log(`${BOLD}Evaluation dimensions:${RESET} ${evaluationDimensions.length
 console.log(`${BOLD}Recovered unresolved source claims:${RESET} ${recoveredEvaluator.unresolvedSourceClaims.length}`);
 if (recoveredDraft != null) {
   console.log(
-    `${BOLD}Recovered Writer draft:${RESET} ${recoveredDraft.state.sections.length}/${recoveredDraft.state.outline.sections.length} canonical sections, ${recoveredDraft.evidence.length} evidence items`,
+    `${BOLD}Recovered Writer draft:${RESET} ${recoveredDraft.state.sections.length}/${recoveredDraft.state.outline.sections.length} canonical sections, ${draftEvidence.length} evidence items`,
   );
 }
 for (const warning of recovered.warnings) console.log(`${YELLOW}Warning:${RESET} ${warning}`);
@@ -1236,7 +1257,7 @@ try {
   const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
   registerUserInteraction(queryId, userInteraction);
   const evidenceRegistry = new Map<string, DrEvidenceItem>();
-  for (const evidence of recoveredDraft?.evidence ?? []) evidenceRegistry.set(evidence.canonicalId, evidence);
+  for (const evidence of draftEvidence) evidenceRegistry.set(evidence.canonicalId, evidence);
   const searchLibraryCache = new Map<string, RetrieveResult[]>();
   const domainEvidenceStore = new DomainEvidenceStore();
   const restoredDomainEvidence = domainEvidenceStore.restoreReportReferences(referenceSource?.references);

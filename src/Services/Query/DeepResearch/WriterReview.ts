@@ -16,7 +16,7 @@ import {
   buildRevisionProsePrompt,
   REVIEWER_SUMMARY_PROMPT,
 } from "@/Services/Query/DeepResearch/ReviewPrompts";
-import { TodoState } from "@/Services/Query/DeepResearch/TodoState";
+import { TodoState, emitTodoPlan } from "@/Services/Query/DeepResearch/TodoState";
 import {
   figuresDroppedByRevision,
   formatFigureSources,
@@ -204,6 +204,7 @@ export async function runReviewer(
     agentId: "reviewer",
     signal,
   };
+  emitTodoPlan(ctx.emitDrEvent ?? ctx.write, reviewerCtx.agentId, reviewerTodoState);
 
   const result = await runAgentLoop({
     systemPrompt: buildReviewerPrompt(domainSources),
@@ -370,6 +371,7 @@ export async function runTargetedRevision(
     searchLibraryPolicy: WRITER_SEARCH_LIBRARY_POLICY,
     signal,
   };
+  if (requiredIssues.length > 0) emitTodoPlan(ctx.emitDrEvent ?? ctx.write, revisionCtx.agentId, revisionTodo);
 
   const result = await runAgentLoop({
     systemPrompt: buildRevisionPrompt(domainSources),

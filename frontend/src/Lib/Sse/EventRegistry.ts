@@ -66,8 +66,6 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   reindex_result: [],
   // Tool-call outcomes persisted for run diagnostics (wrong-source and invalid-parameter rates).
   dr_agent_tool_result: [],
-  // Persisted stage checkpoint used by DR resume; the backend filters it out of the replay stream.
-  dr_checkpoint: [],
 };
 
 /** True when the backend event has at least one frontend consumer. */

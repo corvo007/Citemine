@@ -2,7 +2,7 @@
 /** Final DR report assembly: citations to numbered references, the reference list, and the evidence audit (Writer phase 7). Pure. */
 
 import { domainReference } from "@/Lib/Report/DomainReference";
-import type { DrEvidenceItem, DrReportReference } from "@/Types/DeepResearch";
+import type { DrEvidenceItem, DrEvidencePassage, DrReportReference } from "@/Types/DeepResearch";
 import { DATABASE_SOURCES } from "@/Types/Database";
 import { renumberFigureCaptions, renumberTableCaptions } from "@/Lib/Report/Figures";
 import { renumberBoxTitles } from "@/Lib/Report/CalloutBoxes";
@@ -16,36 +16,23 @@ type PaperEvidenceResult = Extract<DrEvidenceItem, { kind: "paper_chunk" }>["res
 
 // ── Evidence extraction ─────────────────────────────────────
 
-interface EvidenceChunk {
-  objectId: string;
-  paperId: string;
-  paperTitle: string;
-  authors: string[];
-  journal: string;
-  doi: string | null;
-  quartile: string | null;
-  year: number;
-  content: string;
+/** A paper chunk as the report's facts show it. */
+export function evidencePassage(r: PaperEvidenceResult): DrEvidencePassage {
+  return {
+    objectId: r.objectId,
+    paperId: r.paperId,
+    paperTitle: r.paperTitle,
+    authors: r.authors,
+    journal: r.journal,
+    doi: r.doi,
+    quartile: r.quartile,
+    year: r.year,
+    content: r.content,
+  };
 }
 
-export function evidenceRegistryToChunks(registry: Map<string, DrEvidenceItem>): EvidenceChunk[] {
-  const chunks: EvidenceChunk[] = [];
-  for (const item of registry.values()) {
-    if (item.kind !== "paper_chunk") continue;
-    const r = item.result;
-    chunks.push({
-      objectId: r.objectId,
-      paperId: r.paperId,
-      paperTitle: r.paperTitle,
-      authors: r.authors,
-      journal: r.journal,
-      doi: r.doi,
-      quartile: r.quartile,
-      year: r.year,
-      content: r.content,
-    });
-  }
-  return chunks;
+export function evidenceRegistryToChunks(registry: Map<string, DrEvidenceItem>): DrEvidencePassage[] {
+  return [...registry.values()].flatMap((item) => (item.kind === "paper_chunk" ? [evidencePassage(item.result)] : []));
 }
 
 // ── Phase 7: Assembly ───────────────────────────────────────
@@ -380,7 +367,7 @@ interface EvidenceAudit {
 }
 
 export function auditEvidenceCoverage(
-  allEvidence: EvidenceChunk[],
+  allEvidence: DrEvidencePassage[],
   references: DrReportReference[],
   preAssemblyText: string,
   evidenceRegistry: Map<string, DrEvidenceItem>,

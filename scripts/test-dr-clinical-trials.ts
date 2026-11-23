@@ -260,7 +260,7 @@ try {
   updateQueryAnswer(decoyQueryId, "Decoy report", []);
   insertDrEvent(persistenceQueryId, "dr_writing_facts", {
     references: assembly.references,
-    evidenceChunks: [],
+    evidenceChunkIds: [],
   });
 
   const persisted = getDrReportSource(persistenceQueryId);

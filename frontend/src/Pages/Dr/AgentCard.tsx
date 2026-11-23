@@ -262,17 +262,24 @@ interface TodoItemView {
   output: Record<string, unknown> | null;
 }
 
+function readTodoItem(value: unknown): TodoItemView {
+  const record = asRecord(value);
+  return {
+    id: typeof record.id === "string" ? record.id : "",
+    description: typeof record.description === "string" ? record.description : "",
+    status: typeof record.status === "string" ? record.status : "",
+    output: record.output != null && typeof record.output === "object" ? asRecord(record.output) : null,
+  };
+}
+
+/** A plan event's whole list. */
 function readTodoItems(value: unknown): TodoItemView[] {
-  if (!Array.isArray(value)) return [];
-  return value.map((item) => {
-    const record = asRecord(item);
-    return {
-      id: typeof record.id === "string" ? record.id : "",
-      description: typeof record.description === "string" ? record.description : "",
-      status: typeof record.status === "string" ? record.status : "",
-      output: record.output != null && typeof record.output === "object" ? asRecord(record.output) : null,
-    };
-  });
+  return Array.isArray(value) ? value.map(readTodoItem) : [];
+}
+
+/** The item a check or skip event changed; null when the event carries none. */
+function readChangedItem(data: Record<string, unknown>): TodoItemView | null {
+  return data.item != null ? readTodoItem(data.item) : null;
 }
 
 /** What a checked-off item found: coordinators write one `finding`, researchers a `keyFindings` list. */
@@ -298,8 +305,8 @@ function todoVerb(data: Record<string, unknown>, t: TFunction): string {
 function TodoView({ data, compact }: { data: Record<string, unknown>; compact: boolean }) {
   const { t } = useTranslation();
   const path = useExpansionPath();
-  const items = readTodoItems(data.snapshot);
   if (data.action === "plan") {
+    const items = readTodoItems(data.items);
     return (
       <div className="text-xs">
         <div className="flex items-center gap-1.5 text-ink">
@@ -318,7 +325,7 @@ function TodoView({ data, compact }: { data: Record<string, unknown>; compact: b
       </div>
     );
   }
-  const item = items.find((candidate) => candidate.id === data.itemId);
+  const item = readChangedItem(data);
   const skipped = data.action === "skip";
   const Icon = skipped ? SkipForward : data.action === "check" ? Check : Plus;
   const verb = todoVerb(data, t);
@@ -331,7 +338,7 @@ function TodoView({ data, compact }: { data: Record<string, unknown>; compact: b
           data-find-key={compact ? undefined : `${path}/item`}
           className={cn("min-w-0 break-words", compact && "line-clamp-1")}
         >
-          <span className="font-medium">{verb}</span> {item?.description ?? String(data.itemId ?? "")}
+          <span className="font-medium">{verb}</span> {item?.description}
         </span>
       </div>
       {!compact && findings.length === 1 && (
@@ -465,12 +472,13 @@ export function agentFindSegments(run: AgentRun, t: TFunction): FindSegment[] {
           ...(args != null ? [at("arguments", JSON.stringify(args, null, 2))] : []),
         ];
       }
-      const items = readTodoItems(step.data.snapshot);
-      if (step.data.action === "plan") return [at("plan", blocks(...items.map((item) => item.description)))];
-      const item = items.find((candidate) => candidate.id === step.data.itemId);
+      if (step.data.action === "plan") {
+        return [at("plan", blocks(...readTodoItems(step.data.items).map((item) => item.description)))];
+      }
+      const item = readChangedItem(step.data);
       const findings = readFindings(item?.output ?? null);
       return [
-        at("item", `${todoVerb(step.data, t)} ${item?.description ?? String(step.data.itemId ?? "")}`),
+        at("item", `${todoVerb(step.data, t)} ${item?.description ?? ""}`),
         ...(findings.length === 1
           ? [at("text", findings[0] ?? "")]
           : findings.map((finding, index) => at(`finding-${index}`, finding))),

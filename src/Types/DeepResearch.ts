@@ -1,7 +1,12 @@
 import { z } from "zod";
-import { type RetrieveResult } from "@/Types/Library";
-import type { ClinicalTrialDetail, DrugIdentity, FdaAdverseEventSummary, FdaDrugLabel } from "@/Types/Domain";
-import { type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
+import { retrieveResultSchema, type RetrieveResult } from "@/Types/Library";
+import {
+  clinicalTrialDetailSchema,
+  drugIdentitySchema,
+  fdaAdverseEventSummarySchema,
+  fdaDrugLabelSchema,
+} from "@/Types/Domain";
+import { databaseEvidenceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
 import type { DomainReference } from "@/Types/DomainReference";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
 import { MAX_BOXES_PER_REPORT } from "@/Lib/Report/CalloutBoxes";
@@ -369,48 +374,80 @@ export interface WriterHandoff {
 
 /** Paper chunks and mutable domain-database snapshots share one citation namespace at the
  *  Writer boundary, without polluting the persistent works corpus. */
-export interface DrPaperEvidence {
-  kind: "paper_chunk";
-  canonicalId: string;
-  result: RetrieveResult;
-}
+export const drPaperEvidenceSchema = z.object({
+  kind: z.literal("paper_chunk"),
+  canonicalId: z.string(),
+  result: retrieveResultSchema,
+});
+export type DrPaperEvidence = z.infer<typeof drPaperEvidenceSchema>;
 
-export interface DrClinicalTrialEvidence {
-  kind: "clinical_trial";
-  canonicalId: string;
-  nctId: string;
-  snapshot: ClinicalTrialDetail;
+export const drClinicalTrialEvidenceSchema = z.object({
+  kind: z.literal("clinical_trial"),
+  canonicalId: z.string(),
+  nctId: z.string(),
+  snapshot: clinicalTrialDetailSchema,
   /** Bounded frozen representation; the tool substitutes the current section's citation label. */
-  formattedSnapshot: string;
-  accessDate: string;
-  url: string;
-}
+  formattedSnapshot: z.string(),
+  accessDate: z.string(),
+  url: z.string(),
+});
+export type DrClinicalTrialEvidence = z.infer<typeof drClinicalTrialEvidenceSchema>;
 
-export interface DrFdaLabelEvidence {
-  kind: "fda_label";
-  canonicalId: string;
-  setId: string;
+export const drFdaLabelEvidenceSchema = z.object({
+  kind: z.literal("fda_label"),
+  canonicalId: z.string(),
+  setId: z.string(),
   /** Present when the label was selected from a drug-name lookup in this run. */
-  identity: DrugIdentity | null;
-  snapshot: FdaDrugLabel;
-  accessDate: string;
+  identity: drugIdentitySchema.nullable(),
+  snapshot: fdaDrugLabelSchema,
+  accessDate: z.string(),
   /** Human-facing stable label view. */
-  url: string;
+  url: z.string(),
   /** Exact openFDA API query, without secret api_key. */
-  sourceUrl: string;
-}
+  sourceUrl: z.string(),
+});
+export type DrFdaLabelEvidence = z.infer<typeof drFdaLabelEvidenceSchema>;
 
-export interface DrFdaSafetyEvidence {
-  kind: "fda_safety";
-  canonicalId: string;
-  snapshot: FdaAdverseEventSummary;
-  accessDate: string;
+export const drFdaSafetyEvidenceSchema = z.object({
+  kind: z.literal("fda_safety"),
+  canonicalId: z.string(),
+  snapshot: fdaAdverseEventSummarySchema,
+  accessDate: z.string(),
   /** Exact reaction-count query, without secret api_key. */
-  url: string;
-}
+  url: z.string(),
+});
+export type DrFdaSafetyEvidence = z.infer<typeof drFdaSafetyEvidenceSchema>;
 
 export type DrDomainEvidence = DrClinicalTrialEvidence | DrFdaLabelEvidence | DrFdaSafetyEvidence | DatabaseEvidence;
 export type DrEvidenceItem = DrPaperEvidence | DrDomainEvidence;
+
+/** A paper passage as the report's facts show it: what the page reads of each passage the run used. */
+export const drEvidencePassageSchema = z.object({
+  objectId: z.string(),
+  paperId: z.string(),
+  paperTitle: z.string(),
+  authors: z.array(z.string()),
+  journal: z.string(),
+  doi: z.string().nullable(),
+  quartile: z.string().nullable(),
+  year: z.number(),
+  content: z.string(),
+});
+export type DrEvidencePassage = z.infer<typeof drEvidencePassageSchema>;
+
+/**
+ * One row of a run's evidence store (`dr_run_evidence`): an evidence item without the provider's raw
+ * payload, or, for runs recorded before 11-23, a passage known only from the report's facts.
+ */
+export const drStoredEvidenceSchema = z.discriminatedUnion("kind", [
+  drPaperEvidenceSchema,
+  drClinicalTrialEvidenceSchema,
+  drFdaLabelEvidenceSchema,
+  drFdaSafetyEvidenceSchema,
+  databaseEvidenceSchema,
+  z.object({ kind: z.literal("paper_passage"), canonicalId: z.string(), passage: drEvidencePassageSchema }),
+]);
+export type DrStoredEvidence = z.infer<typeof drStoredEvidenceSchema>;
 
 export interface DrPaperReportReference {
   kind: "paper";

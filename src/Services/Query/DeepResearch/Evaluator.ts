@@ -13,7 +13,7 @@ import {
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
 import { buildEvaluatorPrompt, EVALUATOR_SUMMARY_PROMPT } from "./Prompts";
-import { TodoState } from "./TodoState";
+import { TodoState, emitTodoPlan } from "./TodoState";
 import { log } from "@/Lib/Logger";
 import { parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { domainSourcesInPlay, formatSourceActivity } from "./SourceActivity";
@@ -60,6 +60,7 @@ export async function runEvaluator(
     todoState.initializeFixedPlan(
       stableDimensions.map((dimension, index) => ({ id: `D${index + 1}`, description: dimension.subQuestion })),
     );
+    emitTodoPlan(emit, ctx.agentId, todoState);
   }
   const evaluatorCtx: ToolContext = {
     ...ctx,

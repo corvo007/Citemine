@@ -28,7 +28,7 @@ describe("DR timeline grouping", () => {
       ["dr_agent_start", { agentId: "agent-r1-2", subQuestion: "Q2" }],
       ["dr_agent_tool", { agentId: "agent-r1-1", tool: "search_library", detail: '{"query":"a"}' }],
       ["dr_agent_tool", { agentId: "agent-r1-2", tool: "manage_todo", detail: '{"action":"plan"}' }],
-      ["dr_todo_update", { agentId: "agent-r1-2", action: "plan", snapshot: [] }],
+      ["dr_todo_update", { agentId: "agent-r1-2", action: "plan", items: [] }],
       ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", detail: '{"candidateIds":["c1","c2"]}' }],
       ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", progress: ingested(1) }],
       ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", progress: ingested(2) }],

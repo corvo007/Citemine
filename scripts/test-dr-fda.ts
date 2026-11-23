@@ -624,7 +624,7 @@ try {
   updateQueryAnswer(persistenceQueryId, assembly.text, assembly.references);
   insertDrEvent(persistenceQueryId, "dr_writing_facts", {
     references: assembly.references,
-    evidenceChunks: [],
+    evidenceChunkIds: [],
   });
 
   const persisted = getDrReportSource(persistenceQueryId);

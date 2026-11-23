@@ -1,6 +1,8 @@
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import type { getQueryStatus } from "@/Services/Query/QueryRepository";
+import { z } from "zod";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { readEvidencePassages } from "@/Services/Query/DeepResearch/RunEvidenceRepository";
 import { runningQueryStep } from "@/Services/Query/RunningProgress";
 import { sseEventTypeSchema } from "@/Types/Query";
 import type { QuerySnapshot } from "@/Types/QueryReplay";
@@ -87,8 +89,9 @@ export function buildQueryReplay(
       }
       const at = event.createdAt != null ? sqliteUtcMs(event.createdAt) : null;
       try {
+        const data: unknown = JSON.parse(event.data);
         write(type.data, {
-          ...JSON.parse(event.data),
+          ...(type.data === "dr_writing_facts" ? withEvidencePassages(queryId, data) : asEventData(data)),
           seq: event.seq,
           ...(at != null ? { at } : {}),
           replay: true,
@@ -99,4 +102,17 @@ export function buildQueryReplay(
     }
   }
   return { events };
+}
+
+const eventDataSchema = z.record(z.string(), z.unknown());
+const storedWritingFactsSchema = z.object({ evidenceChunkIds: z.array(z.string()) }).passthrough();
+
+function asEventData(data: unknown): Record<string, unknown> {
+  return eventDataSchema.parse(data);
+}
+
+/** The report's facts as the live stream sent them: the row keeps passage ids, the run's evidence store the passages. */
+function withEvidencePassages(queryId: string, data: unknown): Record<string, unknown> {
+  const { evidenceChunkIds, ...rest } = storedWritingFactsSchema.parse(data);
+  return { ...rest, evidenceChunks: readEvidencePassages(queryId, evidenceChunkIds) };
 }

@@ -420,6 +420,36 @@ export const drEvents = sqliteTable(
   (table) => [uniqueIndex("idx_dr_events_query_seq").on(table.queryId, table.seq)],
 );
 
+/**
+ * A DR run's evidence, one row per item: the events that show it (sections, the report's facts) and
+ * its checkpoint carry the ids. Latest write wins: the run refreshes an item as it learns more.
+ * A rowid table: large values overflow far worse in a WITHOUT ROWID one.
+ */
+export const drRunEvidence = sqliteTable(
+  "dr_run_evidence",
+  {
+    queryId: text("query_id")
+      .notNull()
+      .references(() => queries.id, { onDelete: "cascade" }),
+    canonicalId: text("canonical_id").notNull(),
+    kind: text("kind").notNull(),
+    data: text("data").notNull(), // JSON DrStoredEvidence
+  },
+  (table) => [uniqueIndex("idx_dr_run_evidence_item").on(table.queryId, table.canonicalId)],
+);
+
+/** A DR run's latest stage checkpoint (internal resume state, never sent to the page). */
+export const drCheckpoints = sqliteTable("dr_checkpoints", {
+  queryId: text("query_id")
+    .primaryKey()
+    .references(() => queries.id, { onDelete: "cascade" }),
+  stage: text("stage").notNull(),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`(datetime('now'))`),
+  data: text("data").notNull(), // JSON StoredDrCheckpoint
+});
+
 /** Follow-up questions asked on a finished run, in order. */
 export const followUps = sqliteTable(
   "followups",

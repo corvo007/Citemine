@@ -13,6 +13,7 @@ import { cleanupLanceDbForWorks } from "@/Services/Ingestion/EmbeddingWriter";
 import { lanceInFilter } from "@/Lib/Vector/LanceFilter";
 import { maintainWorksAtStartup } from "@/Services/Ingestion/WorkMaintenance";
 import { bringSchemaUpToDate } from "@/DB/MigrationRunner";
+import { pruneFinishedCheckpoints } from "@/Services/Query/DeepResearch/RunEvidenceRepository";
 
 /**
  * Initialize database: create or migrate tables, seed settings, ensure cross-store consistency.
@@ -44,8 +45,22 @@ export async function initializeDatabase(): Promise<void> {
   }, 5_000);
   consistencyTimer.unref();
   await maintainWorksAtStartup();
+  pruneDrCheckpoints();
 
   log.info({ module: "DB" }, "SQLite + LanceDB initialized");
+}
+
+/** Finished runs keep their checkpoint this long, for writing replays of recent runs (11-23, user). */
+const FINISHED_CHECKPOINT_DAYS = 7;
+
+function pruneDrCheckpoints(): void {
+  const removed = pruneFinishedCheckpoints(FINISHED_CHECKPOINT_DAYS);
+  if (removed > 0) {
+    log.info(
+      { module: "DB" },
+      `Removed ${removed} checkpoints of DR runs finished over ${FINISHED_CHECKPOINT_DAYS} days ago`,
+    );
+  }
 }
 
 // ─── Table creation ───

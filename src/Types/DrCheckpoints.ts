@@ -131,37 +131,58 @@ export type WriterProgressCheckpoint = z.infer<typeof writerProgressCheckpointSc
  * body/review/revision/finalization operation. `paperEvidence` retains the paper registry, including
  * sources found in review but not yet cited. `progress` selects the remaining work.
  */
+const researchInProgressCheckpointSchema = z.object({
+  stage: z.literal("research_in_progress"),
+  ...checkpointBase,
+  /** The briefing this round's researchers get, so the ones a resume runs get the same one. */
+  coordinatorHandoff: z.string(),
+  roundStatuses: z.array(z.object({ taskIndex: z.number().int().nonnegative(), status: researchStatusSchema })),
+});
+const researchDoneCheckpointSchema = z.object({ stage: z.literal("research_done"), ...checkpointBase });
+const evaluationDoneCheckpointSchema = z.object({
+  stage: z.literal("evaluation_done"),
+  ...checkpointBase,
+  evaluation: evaluationResultSchema,
+});
+const writingCheckpointShape = {
+  stage: z.literal("writing"),
+  ...checkpointBase,
+  evaluation: evaluationResultSchema,
+  outline: writerOutlineSchema,
+  sections: z.array(writerDraftSectionSchema),
+  progress: writerProgressCheckpointSchema.optional(),
+};
+const requireCompleteBody = (
+  checkpoint: { progress?: WriterProgressCheckpoint; sections: unknown[]; outline: { sections: unknown[] } },
+  ctx: z.RefinementCtx,
+): void => {
+  if (checkpoint.progress?.abstract != null && checkpoint.sections.length !== checkpoint.outline.sections.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["sections"],
+      message: "Post-body outputs require the complete canonical body",
+    });
+  }
+};
+
 export const drCheckpointSchema = z.discriminatedUnion("stage", [
-  z.object({
-    stage: z.literal("research_in_progress"),
-    ...checkpointBase,
-    /** The briefing this round's researchers get, so the ones a resume runs get the same one. */
-    coordinatorHandoff: z.string(),
-    roundStatuses: z.array(z.object({ taskIndex: z.number().int().nonnegative(), status: researchStatusSchema })),
-  }),
-  z.object({ stage: z.literal("research_done"), ...checkpointBase }),
-  z.object({ stage: z.literal("evaluation_done"), ...checkpointBase, evaluation: evaluationResultSchema }),
+  researchInProgressCheckpointSchema,
+  researchDoneCheckpointSchema,
+  evaluationDoneCheckpointSchema,
   z
-    .object({
-      stage: z.literal("writing"),
-      ...checkpointBase,
-      evaluation: evaluationResultSchema,
-      outline: writerOutlineSchema,
-      sections: z.array(writerDraftSectionSchema),
-      paperEvidence: z.array(retrieveResultSchema),
-      progress: writerProgressCheckpointSchema.optional(),
-    })
-    .superRefine((checkpoint, ctx) => {
-      if (checkpoint.progress?.abstract != null && checkpoint.sections.length !== checkpoint.outline.sections.length) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["sections"],
-          message: "Post-body outputs require the complete canonical body",
-        });
-      }
-    }),
+    .object({ ...writingCheckpointShape, paperEvidence: z.array(retrieveResultSchema) })
+    .superRefine(requireCompleteBody),
 ]);
 export type DrCheckpoint = z.infer<typeof drCheckpointSchema>;
+
+/** A checkpoint as `dr_checkpoints` stores it: a writing checkpoint names its paper registry by id (`dr_run_evidence`). */
+export const storedDrCheckpointSchema = z.discriminatedUnion("stage", [
+  researchInProgressCheckpointSchema,
+  researchDoneCheckpointSchema,
+  evaluationDoneCheckpointSchema,
+  z.object({ ...writingCheckpointShape, paperEvidenceIds: z.array(z.string()) }).superRefine(requireCompleteBody),
+]);
+export type StoredDrCheckpoint = z.infer<typeof storedDrCheckpointSchema>;
 /** The stage-specific part of a checkpoint, without the fields the orchestrator fills in itself. */
 export type DrCheckpointPayload = DrCheckpoint extends infer C
   ? C extends { stage: string }

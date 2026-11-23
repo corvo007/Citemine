@@ -24,6 +24,7 @@ import { batchGetAbstracts } from "@/Services/Library/PaperRepository";
 import { sanitizeLlmArgs, parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { formatEvidenceBlocks, formatChunkLabel } from "@/Lib/Evidence/EvidenceBlocks";
 import { refreshPaperEvidence, registerPaperEvidence } from "@/Services/Query/DeepResearch/PaperEvidenceLedger";
+import { emitTodoPlan } from "@/Services/Query/DeepResearch/TodoState";
 import { log } from "@/Lib/Logger";
 import type { AskUserResponse } from "@/Types/DrTools";
 import {
@@ -340,6 +341,7 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<{ result: stri
             throw new BadRequestError("manage_todo(plan) requires non-empty 'items' array");
           }
           ctx.todoState.plan(params.items);
+          emitTodoPlan(emit, ctx.agentId, ctx.todoState);
           break;
         }
         case "check": {
@@ -347,24 +349,20 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<{ result: stri
           const rawOutput = params.output ?? {};
           const validatedOutput = ctx.todoOutputValidator?.(params.itemId, rawOutput) ?? rawOutput;
           ctx.todoState.check(params.itemId, validatedOutput);
+          emit("dr_todo_update", { agentId: ctx.agentId, action: "check", item: ctx.todoState.item(params.itemId) });
           break;
         }
         case "skip": {
           if (params.itemId == null) throw new BadRequestError("manage_todo(skip) requires 'itemId'");
           if (params.reason == null) throw new BadRequestError("manage_todo(skip) requires 'reason'");
           ctx.todoState.skip(params.itemId, params.reason);
+          emit("dr_todo_update", { agentId: ctx.agentId, action: "skip", item: ctx.todoState.item(params.itemId) });
           break;
         }
       }
       const snapshot = ctx.todoState.snapshot();
       const doneCount = snapshot.filter((i) => i.status === "done").length;
       const skippedCount = snapshot.filter((i) => i.status === "skipped").length;
-      emit("dr_todo_update", {
-        agentId: ctx.agentId,
-        action: params.action,
-        itemId: params.itemId,
-        snapshot,
-      });
       return {
         result: `Todo updated. ${ctx.todoState.pendingCount()} pending, ${doneCount} done, ${skippedCount} skipped.`,
         isTerminal: false,

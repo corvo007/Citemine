@@ -26,6 +26,7 @@ import { generateAbstract, generateAvailabilitySection } from "@/Services/Query/
 import { formatRunSourceActivity } from "@/Services/Query/DeepResearch/WriterMaterials";
 import { runHardChecks } from "@/Services/Query/DeepResearch/WriterHardChecks";
 import { runReviewer, runTargetedRevision, REVISION_MAX_PASSES } from "@/Services/Query/DeepResearch/WriterReview";
+import { storeRunEvidence } from "@/Services/Query/DeepResearch/RunEvidenceRepository";
 
 export interface WriterResult {
   text: string;
@@ -67,6 +68,10 @@ export async function runWriter(
   }) => void,
 ): Promise<WriterResult> {
   const emit = ctx.emitDrEvent ?? ctx.write;
+  const emitWithStored = (eventType: "dr_writing_facts", data: unknown, stored: unknown): void => {
+    if (ctx.emitDrEvent != null) ctx.emitDrEvent(eventType, data, stored);
+    else void ctx.write(eventType, data);
+  };
   const progress: WriterProgressCheckpoint = structuredClone(resumeState?.progress ?? {});
   if (progress.reviewFeedback == null) emit("dr_progress", { phase: "writing" });
 
@@ -114,6 +119,15 @@ export async function runWriter(
       `Restored ${resumeState.sections.length}/${outline.sections.length} canonical sections`,
     );
   }
+
+  /** The evidence a section's text cites, stored in the run's evidence store: the section event names it by id. */
+  const storeCitedEvidence = (text: string): string[] => {
+    const cited = [...new Set(extractCanonicalCitationIds(text))]
+      .map((canonicalId) => evidenceRegistry.get(canonicalId))
+      .filter((item): item is DrEvidenceItem => item != null);
+    if (ctx.emitDrEvent != null) storeRunEvidence(ctx.queryId, cited);
+    return cited.map((item) => item.canonicalId);
+  };
 
   const saveCheckpoint = (sections: WrittenSection[] = writtenSections): void => {
     onCheckpoint?.({
@@ -175,16 +189,13 @@ export async function runWriter(
         prevSectionHandoff = result.handoffNote;
         progress.previousSectionHandoff = result.handoffNote;
         if (result.handoffNote.length > 0) sectionHandoffNotes.push(`### ${section.title}\n${result.handoffNote}`);
-        const citedEvidence = [...new Set(extractCanonicalCitationIds(result.text))]
-          .map((canonicalId) => evidenceRegistry.get(canonicalId))
-          .filter((item): item is DrEvidenceItem => item != null);
         emit("dr_writing_section", {
           sectionIndex: i,
           title: section.title,
           status: "done",
           role: section.role,
           text: result.text,
-          evidence: citedEvidence.map((item) => withoutRawRecord(item)),
+          evidenceIds: storeCitedEvidence(result.text),
           handoff: result.readerHandoff,
         });
         saveCheckpoint();
@@ -464,16 +475,13 @@ export async function runWriter(
     // versions or reconstruct canonical citations from the assembled numbered report.
     emit("dr_writing_outline", { sections: outline.sections, final: true });
     revisedSections.forEach((section, sectionIndex) => {
-      const citedEvidence = [...new Set(extractCanonicalCitationIds(section.text))]
-        .map((canonicalId) => evidenceRegistry.get(canonicalId))
-        .filter((item): item is DrEvidenceItem => item != null);
       emit("dr_writing_section", {
         sectionIndex,
         title: section.title,
         status: "done",
         role: section.role,
         text: section.text,
-        evidence: citedEvidence.map((item) => withoutRawRecord(item)),
+        evidenceIds: storeCitedEvidence(section.text),
         final: true,
       });
     });
@@ -540,10 +548,19 @@ export async function runWriter(
   const finalPaperEvidence = evidenceRegistryToChunks(evidenceRegistry);
 
   // The page's copy of the references; queries.references keeps the raw payloads for follow-ups.
-  emit("dr_writing_facts", {
-    references: assembly.references.map((reference) => withoutRawRecord(reference)),
-    evidenceChunks: finalPaperEvidence,
-  });
+  // The row keeps the passages' ids, the run's evidence store the passages: replay joins them back.
+  const references = assembly.references.map((reference) => withoutRawRecord(reference));
+  if (ctx.emitDrEvent != null) {
+    storeRunEvidence(
+      ctx.queryId,
+      [...evidenceRegistry.values()].filter((item) => item.kind === "paper_chunk"),
+    );
+  }
+  emitWithStored(
+    "dr_writing_facts",
+    { references, evidenceChunks: finalPaperEvidence },
+    { references, evidenceChunkIds: finalPaperEvidence.map((chunk) => chunk.objectId) },
+  );
 
   const audit = auditEvidenceCoverage(finalPaperEvidence, assembly.references, preAssemblyText, evidenceRegistry);
   emit("dr_evidence_audit", audit);
