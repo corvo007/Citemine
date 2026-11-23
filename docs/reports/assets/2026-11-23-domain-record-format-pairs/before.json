@@ -1,0 +1,228 @@
+[
+ {
+  "port": 3101,
+  "question": "GLP-1 受体（UniProt P43220）的亚细胞定位、组织分布和主要功能分别是什么？请查 UniProt 记录作答。",
+  "followUpId": "fu-1795420996637-aj2nd6",
+  "tools": [
+   [
+    "database_guide",
+    "{}"
+   ],
+   [
+    "search_database",
+    "{\"source\":\"uniprot\",\"query\":\"P43220\",\"taxonId\":9606}"
+   ],
+   [
+    "get_database_record",
+    "{\"source\":\"uniprot\",\"id\":\"P43220\",\"section\":\"index\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"id\":\"P43220\",\"section\":\"comments\",\"source\":\"uniprot\",\"maxChars\":16000}"
+   ],
+   [
+    "get_database_record",
+    "{\"cursor\":\"eyJoYXNoIjoiZThhYWRhYmQ3NDllZGZjODdiNTliZjM3ZDE5OTMwNWFkNTcxNmZmNTY1YmUzYzI3Zjk2YjEyZGE3ZjQ3MzBhZSIsIm9mZnNldCI6MTU5ODV9\",\"id\":\"P43220\",\"maxChars\":16000,\"section\":\"comments\",\"source\":\"uniprot\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"id\":\"P43220\",\"section\":\"keywords\",\"source\":\"uniprot\",\"maxChars\":3000}"
+   ],
+   [
+    "search_database",
+    "{\"query\":\"GLP1R\",\"source\":\"hpa\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"id\":\"ENSG00000112164\",\"source\":\"hpa\",\"section\":\"all\",\"maxChars\":12000}"
+   ]
+  ],
+  "answer": "## 结论\n\nUniProt 对 GLP1R（P43220，人，GLP1R 基因）的注释覆盖了题问三点中的两点：**亚细胞定位 = 细胞膜、多次跨膜蛋白**；**主要功能 = GLP-1 的 G 蛋白偶联受体，经腺苷酸环化酶升高胞内 cAMP，调节胰岛素分泌**。但**组织分布这一项，UniProt 的人 GLP1R 条目没有 TISSUE SPECIFICITY 注释**——该记录的全部注释类型只有功能、活性调节、亚基、相互作用（IntAct）、亚细胞定位、翻译后修饰、杂项、相似性与网页资源，没有任何组织或细胞类型表达条目 [db-uniprot-b283d078e2ea64d2a23e]。因此组织分布必须换用其他来源（下文用 HPA 补足，并说明其证据类型）。\n\n## 一、亚细胞定位（UniProt 原文）\n\n| 注释项 | 内容 |\n|---|---|\n| Subcellular Location | **Cell membrane**（SL-0039） |\n| Topology | **Multi-pass membrane protein**（SL-9909） |\n| 关键词（Cellular component） | Cell membrane、Membrane；另有 Domain 类关键词 Transmembrane、Transmembrane helix [db-uniprot-b283d078e2ea64d2a23e] |\n\n两点说明：\n\n- 定位的证据全部是实验性（ECO:0000269，多篇 PubMed 支持），但 UniProt 只给出“细胞膜 + 多次跨膜”这一层，**没有细分到膜微区、纤毛、内体循环或极性上皮的顶/基底侧**。要把“受体在肾小管上皮还是血管平滑肌”落到细胞层面，UniProt 无法回答 [db-uniprot-b283d078e2ea64d2a23e]。\n- 有一条相关的定位调控注释：N-糖基化促进细胞表面表达并通过阻止在内质网降解来延长受体半衰期 [db-uniprot-b283d078e2ea64d2a23e]——即膜表面丰度受糖基化调控，而不是一个恒定值。\n\n补充（非 UniProt）：HPA 的免疫荧光推断定位把 GLP1R 列为 plasma membrane，同时列出 nuclear bodies、centrosome（主要）与 Golgi apparatus（附加）[db-hpa-132604b6e4ad6974f28e]。这与 UniProt 的“细胞膜”并不冲突，但 HPA 该栏是抗体染色+推断定位（IF 可靠性 “Approved”，IHC 可靠性缺失），而 HPA 的组织/细胞 **蛋白** 层面结果是 “Not detected” [db-hpa-132604b6e4ad6974f28e]，所以这些额外位置属低权重信息，不应据以改写 UniProt 的定位注释。\n\n## 二、组织分布：UniProt 缺此项，HPA 只能给转录本层面的图景\n\n**UniProt：无注释。** 这是一个需要明说的空缺，而不是“UniProt 说广泛表达”或“UniProt 说仅胰腺”。检索该条目全部 comments，未出现组织特异性或细胞类型表达注释 [db-uniprot-b283d078e2ea64d2a23e]。\n\n**HPA（转录本与单细胞层面，均为 RNA 证据）** [db-hpa-132604b6e4ad6974f28e]：\n\n| 维度 | HPA 判定 | 最高值所处位置 |\n|---|---|---|\n| RNA 组织特异性 | Tissue enhanced；Detected in some | 胰腺 8.6 nTPM |\n| RNA 单细胞类型 | Cell type enhanced | 簇细胞（tuft cells）47.2 nCPM（归入“分泌腺支持”组） |\n| 脑单核（snRNA） | Group enriched；Detected in many | 兴奋性神经元 38.1 nCPM；神经分泌 25.6、特殊神经递质神经元 30.7 |\n| 脑区/脑域 | 低区域特异性；脑域 enhanced | 视上核下丘脑 8.3 nTPM |\n| 血细胞 | Not detected in immune cells | — |\n| 组织细胞类型富集 | 心肌细胞、汗腺细胞、早期/晚期精细胞 | — |\n| 蛋白层面（IHC） | 组织与细胞类型均 Not detected | — |\n\n由此可得三点，且必须带证据类型标注：\n\n1. **HPA 的整体数值很低**（组织最高仅 8.6 nTPM），与“GLP1R 表达量低、难以用抗体在组织切片上稳定检出”一致——这也解释了为什么蛋白层面是 Not detected [db-hpa-132604b6e4ad6974f28e]。\n2. **胰腺与簇细胞、下丘脑神经分泌核团**是最突出的位点，与 GLP-1 的经典生理角色（胰岛 β 细胞、中枢食欲调控）吻合，但 HPA 并未把**肾脏**列为富集位点或富集细胞类型 [db-hpa-132604b6e4ad6974f28e]。\n3. 组织分布这一命题本身在方法上分歧较大：报告第 6 节引用的验证过单克隆抗体研究把受体定位到动脉与小动脉平滑肌、肾小球与肾小管阴性 [35]，而小管染色与 NHE3 相关报道与之未调和 [36][37]。UniProt 与 HPA 都不能裁决这一分歧——前者未注释组织分布，后者蛋白层面未检出 [db-uniprot-b283d078e2ea64d2a23e][db-hpa-132604b6e4ad6974f28e]。\n\n## 三、主要功能（UniProt 原文要点）\n\n- **受体身份与信号通路**：GLP-1 的 G 蛋白偶联受体；配体结合触发信号级联，激活腺苷酸环化酶并升高胞内 cAMP [db-uniprot-b283d078e2ea64d2a23e]。\n- **生理角色**：在调节 GLP-1 刺激下的胰岛素分泌中起作用（该句标注为 By similarity，即由同源蛋白推断，不是人源直接实验）[db-uniprot-b283d078e2ea64d2a23e]。\n- **活性调节**：变构调节剂 NNC0640、PF-06372222、MK-0893 抑制 GLP-1 引起的胞内 cAMP 升高 [db-uniprot-b283d078e2ea64d2a23e]——即该受体除正位（GLP-1/司美格鲁肽）外还有变构位点。\n- **寡聚状态**：可形成同源二聚体，并与 GIPR 形成异源二聚体 [db-uniprot-b283d078e2ea64d2a23e]。\n- **受体选择性基础**：对 GLP-1 而非胰高血糖素的识别由配体 C 端残基决定（By similarity）[db-uniprot-b283d078e2ea64d2a23e]。\n- **分类**：G 蛋白偶联受体 2 家族（分泌素受体家族）[db-uniprot-b283d078e2ea64d2a23e]。\n\n值得注意的是 UniProt 的功能注释**止于 cAMP 这一层**：条目中没有 Gs/Gq 转换、β-arrestin 招募、内化与脱敏、或任何肾脏/心血管效应的注释 [db-uniprot-b283d078e2ea64d2a23e]。也就是说，“受体激活→cAMP”是数据库级别的事实，而“受体激活→肾小球滤过改变”不是。\n\n## 四、与前面报告的关系（一句话）\n\n报告第 6 节把“受体究竟在血管平滑肌还是肾小管”当作机制争议的核心，这一争议**无法由 UniProt 回答**：UniProt 的定位注释只有 cell membrane / multi-pass，且无组织分布条目 [db-uniprot-b283d078e2ea64d2a23e]；HPA 的组织蛋白层面为未检出、RNA 层面以胰腺与簇细胞、下丘脑核团为富集、未列肾脏 [db-hpa-132604b6e4ad6974f28e]。因此报告引用抗体定位研究 [35] 与功能实验 [37][40] 而非数据库，是必要的而非冗余的——数据库只能确认“这是膜上的七次跨膜 GPCR，经 cAMP 传导”，不能确认它在肾内的细胞归属。\n\n检索口径：UniProt（人，taxon 9606）以 P43220 检索并读取该条目 comments 与 keywords 全部内容（版本 222 / 2026-11-04）；HPA 以基因符号 GLP1R 检索，读取 ENSG00000112164 全记录。两者均为注释性数据库，不构成新的独立实验。",
+  "evidence": [
+   {
+    "kind": "record",
+    "contextId": "db-uniprot-b283d078e2ea64d2a23e",
+    "rank": 167
+   },
+   {
+    "kind": "record",
+    "contextId": "db-hpa-132604b6e4ad6974f28e",
+    "rank": 168
+   }
+  ],
+  "turn": null
+ },
+ {
+  "port": 3101,
+  "question": "司美格鲁肽在 PubChem（CID 56843331）里的分子式、分子量、XLogP 和氢键供体/受体数是多少？",
+  "followUpId": "fu-1795421033124-mbhsah",
+  "tools": [
+   [
+    "search_database",
+    "{\"source\":\"pubchem\",\"query\":\"56843331\"}"
+   ],
+   [
+    "database_guide",
+    "{}"
+   ],
+   [
+    "search_database",
+    "{\"query\":\"semaglutide\",\"source\":\"pubchem\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"source\":\"pubchem\",\"id\":\"56843331\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"source\":\"pubchem\",\"id\":\"56843331\",\"section\":\"index\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"source\":\"pubchem\",\"id\":\"56843331\",\"cursor\":\"eyJoYXNoIjoiY2QxZGIzOTU1ZDM2YzUyMTU0ODYwNDM0Mjg1YmVlMDM2YmUxYzIwNDMyYjJiMzQ5YzhlNzUzYTBhYzYxMTM4OCIsIm9mZnNldCI6Nzk5OX0\",\"maxChars\":16000}"
+   ],
+   [
+    "get_database_record",
+    "{\"cursor\":\"eyJoYXNoIjoiY2QxZGIzOTU1ZDM2YzUyMTU0ODYwNDM0Mjg1YmVlMDM2YmUxYzIwNDMyYjJiMzQ5YzhlNzUzYTBhYzYxMTM4OCIsIm9mZnNldCI6MjM5OTh9\",\"id\":\"56843331\",\"maxChars\":16000,\"source\":\"pubchem\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"cursor\":\"eyJoYXNoIjoiY2QxZGIzOTU1ZDM2YzUyMTU0ODYwNDM0Mjg1YmVlMDM2YmUxYzIwNDMyYjJiMzQ5YzhlNzUzYTBhYzYxMTM4OCIsIm9mZnNldCI6Mzk5ODR9\",\"id\":\"56843331\",\"maxChars\":16000,\"source\":\"pubchem\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"cursor\":\"eyJoYXNoIjoiY2QxZGIzOTU1ZDM2YzUyMTU0ODYwNDM0Mjg1YmVlMDM2YmUxYzIwNDMyYjJiMzQ5YzhlNzUzYTBhYzYxMTM4OCIsIm9mZnNldCI6NTU5NjV9\",\"id\":\"56843331\",\"maxChars\":16000,\"source\":\"pubchem\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"cursor\":\"eyJoYXNoIjoiY2QxZGIzOTU1ZDM2YzUyMTU0ODYwNDM0Mjg1YmVlMDM2YmUxYzIwNDMyYjJiMzQ5YzhlNzUzYTBhYzYxMTM4OCIsIm9mZnNldCI6NzE5NTd9\",\"id\":\"56843331\",\"maxChars\":16000,\"source\":\"pubchem\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"cursor\":\"eyJoYXNoIjoiY2QxZGIzOTU1ZDM2YzUyMTU0ODYwNDM0Mjg1YmVlMDM2YmUxYzIwNDMyYjJiMzQ5YzhlNzUzYTBhYzYxMTM4OCIsIm9mZnNldCI6ODY5ODd9\",\"id\":\"56843331\",\"maxChars\":16000,\"source\":\"pubchem\"}"
+   ]
+  ],
+  "answer": "## PubChem CID 56843331（semaglutide，中性游离形式）\n\n| 项 | 数值 | 记录中的方法/备注 |\n|---|---|---|\n| 分子式 | **C₁₈₇H₂₉₁N₄₅O₅₉** | PubChem 计算，版本 2.2 [db-pubchem-613418f3c2207987b06a] |\n| 分子量 | **4114**（记录原文） | 同源计算；为四舍五入值，按原子量加权约 4113.6 [db-pubchem-613418f3c2207987b06a] |\n| 精确质量 | 4112.1187318；单同位素质量 4111.1153770 | 两个字段并列，容易混用；相差约 1 Da，是因为氢的原子量与同位素质量不同造成的 [db-pubchem-613418f3c2207987b06a] |\n| XLogP | **−5.8** | XLogP3-AA，版本 3.0，来源 sioc-ccbg.ac.cn [db-pubchem-613418f3c2207987b06a] |\n| 氢键供体数 | **57** | Cactvs E_NHDONORS [db-pubchem-613418f3c2207987b06a] |\n| 氢键受体数 | **63** | Cactvs E_NHACCEPTORS [db-pubchem-613418f3c2207987b06a] |\n\n其余同一记录中的性质（便于交代这个分子的“体量”）：可旋转键 151、拓扑极性表面积 1650 Å²、Cactvs 复杂度 9590、重原子 291、已定义手性中心 30（未定义 0）、净电荷 0、单一共价单元，InChIKey `DLSWIYLPEUIQAV-CCUURXOWSA-N` [db-pubchem-613418f3c2207987b06a]。\n\n## 四点读法\n\n1. **分子量要区分三个数**。记录里的 “Molecular Weight 4114” 是四舍五入的平均分子量；文献和说明书常写 4113.58 g/mol，二者同源，“4114”只是取整。真正用于质谱的是单同位素质量 4111.1154，而 4112.1187 是精确质量字段的另一种表述，这二者相差一个中子量级，不宜互换 [db-pubchem-613418f3c2207987b06a]。\n2. **XLogP −5.8 是极端亲水值**，与其 57 个氢键供体、63 个氢键受体、1650 Å² 极性表面积一致——这是一条 31 个氨基酸的脂肪酸酰化肽，不是小分子。要注意 XLogP3-AA 是计算值（算法估算），并非实测 logD；它描述的是中性分子的分配趋势，不能直接换算成制剂在血浆中的分布行为 [db-pubchem-613418f3c2207987b06a]。\n3. **该记录是游离形式**（charge 0，分子式不含 Na⁺）。司美格鲁肽的盐型（如钠盐）在 PubChem 中是不同的 CID，分子式与分子量都随之改变；比较不同来源的分子量时必须先确认这一点 [db-pubchem-613418f3c2207987b06a]。\n4. **与前文药代讨论的衔接**：约 4.1 kDa 的肽、高氢键数、极低脂溶性，与其清除主要靠蛋白水解与脂肪酸侧链 β-氧化、仅约 3% 以原型经尿排出相吻合 [14]——这正是“肾功能下降不改变暴露”在分子层面的合理性来源。但结构参数本身不能证明药代动力学结论，仍需以标签的分层 PK 研究为准 [db-pubchem-613418f3c2207987b06a][14]。\n\n检索口径：PubChem 名称检索 semaglutide 返回唯一 CID 56843331，读取该记录全部内容（记录仅含 PC_Compounds 一个 section，逐页读至结束；2025.09.15 数据版本）。数据库的化学身份与计算性质不构成独立的生物学或临床研究证据。",
+  "evidence": [
+   {
+    "kind": "record",
+    "contextId": "db-pubchem-613418f3c2207987b06a",
+    "rank": 169
+   }
+  ],
+  "turn": null
+ },
+ {
+  "port": 3101,
+  "question": "Ozempic（Drugs@FDA NDA209637）的原始批准日期、批准类型，以及之后的疗效补充申请分别在什么时候获批？",
+  "followUpId": "fu-1795421071081-vpm88w",
+  "tools": [
+   [
+    "database_guide",
+    "{}"
+   ],
+   [
+    "search_database",
+    "{\"source\":\"drugsfda\",\"query\":\"NDA209637\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"source\":\"drugsfda\",\"id\":\"NDA209637\",\"section\":\"index\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"id\":\"NDA209637\",\"section\":\"submissions\",\"source\":\"drugsfda\",\"maxChars\":16000}"
+   ],
+   [
+    "get_database_record",
+    "{\"id\":\"NDA209637\",\"section\":\"products\",\"source\":\"drugsfda\"}"
+   ],
+   [
+    "get_database_record",
+    "{\"id\":\"NDA209637\",\"section\":\"raw\",\"source\":\"drugsfda\",\"maxChars\":16000}"
+   ],
+   [
+    "search_library",
+    "{\"query\":\"FDA approved semaglutide Ozempic chronic kidney disease indication January 2025\",\"topK\":8}"
+   ],
+   [
+    "search_library",
+    "{\"query\":\"Ozempic 2.0 mg dose approved 2022 FDA\",\"topK\":6}"
+   ]
+  ],
+  "answer": "## 结论\n\nOzempic（NDA209637，皮下注射剂）的原始批准是 **2017 年 12 月 5 日**，提交类别为 **ORIG / Type 1 – New Molecular Entity**，审评优先级为 **STANDARD**（标准审评，非优先审评）[db-drugsfda-3a4cb124c9a303c86493]。\n\n此后被标为 **EFFICACY（疗效补充申请）** 的只有 **3 项**，获批日期分别是 **2020-01-16、2022-03-28、2025-01-28**，全部为标准审评 [db-drugsfda-3a4cb124c9a303c86493]。\n\n| 补充申请 | 获批日期（action date） | 类别 / 优先级 | 对应内容（据年代与外部证据） |\n|---|---|---|---|\n| s003 | **2020-01-16** | EFFICACY / STANDARD | 心血管风险降低适应症（SUSTAIN-6）。文献表格记载 Ozempic 的“心血管风险降低”FDA 适应症获批于 2020 年 [ctx-c1073161b9c9] |\n| s009 | **2022-03-28** | EFFICACY / STANDARD | 2 mg 维持剂量。记录中已有 2MG/3ML（0.68 mg/mL）规格产品 [db-drugsfda-3a4cb124c9a303c86493]，而 Ozempic 的最大批准剂量为 2 mg 每周一次 [ctx-c1073161b9c9][ctx-5f9d4672e36e] |\n| s025 | **2025-01-28** | EFFICACY / STANDARD | 2 型糖尿病合并慢性肾病的肾脏适应症（基于 FLOW）。合成研究以“2025 年 1 月 FDA 标签批准”指称该事件 [ctx-cd71a35e6c84]，与现行标签肾脏适应症一致 [14] |\n\n说明：记录本身只提供提交类别与日期，未解析批准信/标签 PDF 的正文，因此上表的“对应内容”一项属于**归类**（依据年代、已有规格与外部文献），不是记录原文的适应症声明。其中 s025 的证据链最完整（[ctx-cd71a35e6c84] 的“January 2025”＋现行标签 [14]）。\n\n## 全部提交记录（按日期重排，共 16 项）\n\n| 提交号 | 日期 | 类型 | 类别 |\n|---|---|---|---|\n| ORIG 1 | 2017-12-05 | 原始申请 | Type 1 – NME，STANDARD |\n| s001 | 2019-04-09 | 补充 | LABELING |\n| s004 | 2019-11-27 | 补充 | LABELING |\n| **s003** | **2020-01-16** | 补充 | **EFFICACY** |\n| s008 | 2021-04-12 | 补充 | LABELING |\n| **s009** | **2022-03-28** | 补充 | **EFFICACY** |\n| s012 | 2022-10-06 | 补充 | LABELING |\n| s020、s021 | 2023-09-22 | 补充（同日、联署批准信） | LABELING |\n| s032 | 2024-11-01 | 补充 | LABELING（review priority 标为 “901 REQUIRED”） |\n| **s025** | **2025-01-28** | 补充 | **EFFICACY** |\n| s035、s037 | 2025-10-14 | 补充（同日、联署批准信） | LABELING |\n| s039 | 2026-05-05 | 补充 | MANUF (CMC) |\n| s038 | 2026-06-01 | 补充 | LABELING |\n| s044 | 2026-08-27 | 补充 | LABELING |\n\n（同批记录中的提交状态均为 AP＝已批准；无撤回或待审项。）[db-drugsfda-3a4cb124c9a303c86493]\n\n## 四点值得注意\n\n1. **“获批日期”用 action date，不是文件发布日**。例如 s025 的 action date 是 2025-01-28，而其标签文件日期为 2025-02-05、批准信为 2025-02-07；s038 的 action date 是 2026-06-01，标签文件 2026-06-10 [db-drugsfda-3a4cb124c9a303c86493]。引用日期时应写 action date。\n\n2. **现行标签（2026-06-01 生效的 v20，即报告引用的 [14]）来自一项 LABELING 补充申请 s038，而不是新的疗效申请**。也就是说，2026 年那次把肾脏适应症表述写定的更新，法律基础仍是 2025-01-28 的 s025 疗效批准；s038 属于标签编排/文字修订 [db-drugsfda-3a4cb124c9a303c86493][14]。\n\n3. **2025-01 之后到记录版本（2026-11-20）为止没有新的 EFFICACY 补充申请**。这一点有实际含义：报告第 9 节期待的新适应症（非糖尿病 CKD、透析人群等）在 Ozempic 的 NDA 上并未出现对应的疗效补充，与注册库“尚无此类试验”的结论方向一致 [db-drugsfda-3a4cb124c9a303c86493][nct-NCT06058585]。\n\n4. **本记录只覆盖皮下注射 Ozempic**。Wegovy（NDA215256）与口服 Rybelsus 是各自独立的申请，司美格鲁肽的肥胖、MASH、口服剂型适应症不会出现在 NDA209637 中；因此不能用这份记录回答“司美格鲁肽全部获批适应症”[db-drugsfda-3a4cb124c9a303c86493]。\n\n检索口径：Drugs@FDA（openFDA drugsfda 数据集，版本 2026-11-20）按申请号 NDA209637 检索并读取全部 products/submissions/raw 字段，记录完整（16 项提交）。需注意该数据集的 submissions 数组只包含带链接文档的提交，纯行政性补充（如无文件的变更）可能不在其中，所以“疗效补充仅 3 项”是这一记录口径内的结论 [db-drugsfda-3a4cb124c9a303c86493]。",
+  "evidence": [
+   {
+    "kind": "record",
+    "contextId": "db-drugsfda-3a4cb124c9a303c86493",
+    "rank": 170
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-452a4ff57a91",
+    "rank": 171
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-c1073161b9c9",
+    "rank": 172
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-6e3f6d47e2cf",
+    "rank": 173
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-a330f82d2620",
+    "rank": 174
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-eba9d8229061",
+    "rank": 175
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-0f64f0117c73",
+    "rank": 176
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-cd71a35e6c84",
+    "rank": 177
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-4bbef09a21d1",
+    "rank": 178
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-852773823282",
+    "rank": 179
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-bb4907e6b45c",
+    "rank": 180
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-874ed7837779",
+    "rank": 181
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-ebe71afc95af",
+    "rank": 182
+   },
+   {
+    "kind": "passage",
+    "contextId": "ctx-5f9d4672e36e",
+    "rank": 183
+   }
+  ],
+  "turn": null
+ }
+]

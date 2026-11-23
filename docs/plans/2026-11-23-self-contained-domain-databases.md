@@ -1,7 +1,7 @@
 # 领域数据库自包含与记录格式化 — 计划
 
 **日期：** 2026-11-23
-**状态：** 设计完成，未启动。11-23 第二轮调研后修订了 §2、§3、§4（见 §6），没有改代码
+**状态：** §2.3 三步已实施（11-23，`076d759b`…`80955136`），结果与偏离见 §7。剩余：MCP 黑盒（§7.4）；其余 8 个库读过真实记录再决定要不要写 `format`
 **决定（用户 11-23）：**
 - 领域数据库也按 11-21 的做法自包含；每个库自带记录格式化，与自包含一起做。
 - 记录的默认读法是「核心节原文 + 目录」，核心节由各库的 provider 决定（§6.3 决策 1）。
@@ -136,7 +136,9 @@ provider 文件（`src/Providers/Domain/<名字>.ts`）导出：
 
 ## 5. 下一步
 
-未排期。启动时从 §2.3 第 1 步开始。
+- MCP 黑盒：新开一个 MCP 进程（旧进程在客户端格式化记录，仍按 `all` 读），在不含 CiteMine 代码的项目里用较弱模型做一次数据库查证任务。
+- 其余 8 个库（jRCT、CTIS、EUCTR、EMA、EU Union、HPA、GEO、PMDA）读过真实记录再决定要不要写 `format`。
+- 等 `dr_agent_tool_result` 积累了真实 DR 运行，统计数据库工具的报错与选错库比率（§2.4、§4 的分层触发条件）。
 
 ---
 
@@ -221,3 +223,50 @@ provider 文件（`src/Providers/Domain/<名字>.ts`）导出：
 - 实践：[Speakeasy dynamic toolsets](https://www.speakeasy.com/blog/how-we-reduced-token-usage-by-100x-dynamic-toolsets-v2)
 - 本机：`data/app.db` 的 `dr_events` 与 `queries`（只读打开）
 - 用户领域知识：默认读法与核心节归属（决策 1）；「可以少给，不能改写」（11-10）
+
+---
+
+## 7. 实施结果（2026-11-23）
+
+### 7.1 三步
+
+| 步 | 提交 | 内容 | 核对 |
+|---|---|---|---|
+| 1 自包含 | `076d759b` | `Types/Database.ts` 每库一个 `DATABASE_SOURCES` 条目（显示名、点名正则、能力清单）；各 provider 导出自己的 `guide`，注册表带上；`database_guide` 由代码拼出；4 处按名字的参数判断换成按能力清单校验，报错写明改法 | 14 个库样例记录与改前逐字一致；说明 38 行内容相同，两行共享文本换了位置；6 种非法参数组合都被拦下，ChEMBL `resource=disease` 原来抛裸 ZodError，现在是正常的参数错误 |
+| 2 报错入事件 | `6311782c` | `executeTool` 每次调用后发 `dr_agent_tool_result`（`ok` 或报错，含返回 `ERROR:` 的情形，截 500 字符；中止不记），前端不消费 | 直接调 `executeTool`：成功、抛错、角色无权三种都发了事件 |
+| 3 格式化 | `2ce71db1`、`80955136` | `Lib/Evidence/DatabaseRecordText.ts` 共用渲染（缩进 `key: value`，叶子逐字、键名不改、短对象一行、同一列表形式一致）；UniProt、Drugs@FDA、PubChem、ChEMBL、Reactome、Open Targets 各写 `format` 与核心节；`section` 缺省时先给全部分节的目录（含字数），再给核心节 | 见 §7.2、§7.3 |
+| 样例 | `79a83b06` | 各 provider 导出 `examples`，`yarn test:domain`（`scripts/domain-smoke.ts`）连上游跑 | 14 个库、20 条样例全部通过 |
+
+### 7.2 体积与无损
+
+叶子值检查：6 个库的样例里，原始 JSON 的每个非空叶子值都出现在渲染后的文本中，唯一例外是 UniProt 默认的位置修饰 `EXACT`（声明为隐含值）。
+
+| 记录 | 改前 | 改后全文 | 核心节 |
+|---|---|---|---|
+| UniProt Q01650 | 165,202 | 76,147 | 7,974（总览、功能、定位与表达） |
+| PubChem CID 56843331 | 100,046 | 43,496 | 12,119（身份、计算性质，短值在前） |
+| Drugs@FDA NDA021436 | 39,909 | 29,242 | 3,119（申请、产品、原始批准） |
+| Reactome R-HSA-381676 | 21,357 | 17,321 | 3,676 |
+| ChEMBL target:CHEMBL1784 | 14,073 | 7,608 | 637 |
+
+### 7.3 配对追问（同一份司美格鲁肽 DR，改前 `6311782c` 与改后，各在克隆库上跑）
+
+输出与脚本：`docs/reports/assets/2026-11-23-domain-record-format-pairs/`。
+
+| 题 | 改前 | 改后 | 事实核对（对原始记录） |
+|---|---|---|---|
+| GLP1R 的亚细胞定位、组织分布、功能（UniProt P43220） | 先读 index，再读 `comments` 并翻页，再读 keywords | 默认读一次，再读 other_annotations、keywords、features | 两边都正确指出该条目没有 TISSUE SPECIFICITY、转向 HPA；改后多给的拓扑与残基位置（信号肽 1–23、7 段跨膜、N63/N82/N115 糖基化、C341/R348、121/128、352–355）逐个对上 |
+| 司美格鲁肽的分子式、分子量、XLogP、氢键供受体（PubChem） | 8 次读取，其中 6 页 cursor 翻原始 JSON | 默认读一次，再读 property_provenance | 两边数值都对；改前把「文献和说明书常写 4113.58」挂在 PubChem 记录的引用上，记录里没有这个数 |
+| Ozempic 原始批准与疗效补充（Drugs@FDA） | 读 index、submissions、products、raw | 默认读一次，再读 supplements | 两边日期与类别都对；改后误称记录「只包含 15 条」申报（实为 16，原始批准在另一节），已在 `80955136` 把条数写进两节标题；改前对 s009 的事由下了比证据更强的归类，改后标为未核实 |
+
+读法变化：改前 agent 要靠 index 和 cursor 才拿到内容，PubChem 那题翻了 6 页；改后 agent 读默认视图后按目录读具名节，三题都没有用 cursor。
+
+### 7.4 偏离计划与未做
+
+- `category`、`summary` 没有写：§4 的分层目录还没做，字段写了没有读者（「不写当前不需要的抽象」）。分层时再加。
+- 核心节的取舍按第一页（默认 8,000 字符）定：UniProt 的动力学参数（BIOPHYSICOCHEMICAL PROPERTIES）单列一节不进核心；Drugs@FDA 的补充申请不进核心（大申请上 2.5 万字符）；目录放在核心节之前，第一页被截断时仍能看到有哪些节。
+- PubChem 司美格鲁肽的核心节仍有 12k（6 个 IUPAC 名各约 1.5k），按长度排序后分子式、分子量、InChIKey 等都在第一页。
+- 渲染不做二次截断；没写 `format` 的 8 个库仍用 `recordFromJson`，默认读法仍是 `all`。
+- MCP 黑盒没做：本会话的 MCP 进程是旧代码，在客户端格式化记录，测不到新的默认读法。
+- 没有跑 DR 配对（有花费，按计划交用户定）。
+
