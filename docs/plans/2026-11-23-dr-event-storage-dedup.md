@@ -290,5 +290,5 @@ dr_checkpoints
 ### 8.4 下一步
 
 - 下一次真实 DR 运行：核对实时页面与刷新后的回放一致，记下新运行的 `dr_events` 与证据表体积（新运行的实测只来自回填，没有一次完整运行）。
-- 备份 `data/app.db.bak-20261123-pre-dr-dedup`（1.63 GB）确认无误后可删。
+- 回填前的备份 `data/app.db.bak-20261123-pre-dr-dedup`（1.63 GB）已按用户要求删除（11-23），回填前的状态不再可恢复。
 - §6 的 facts `references` 与 `queries.references` 重复（约 24 MB）仍未处理。
