@@ -90,10 +90,15 @@ function drugsFdaSections(raw: DatabaseRecord["raw"]): DatabaseRecord["sections"
       ),
     ),
     jsonSection("products", "Products", raw["products"] ?? null),
-    jsonSection("original_approval", "Original approval", submissions.filter(isOriginal)),
+    // Titles carry the counts: a reader of one section must not take it for the whole submission list.
+    jsonSection(
+      "original_approval",
+      `Original approval (${submissions.filter(isOriginal).length} of ${submissions.length} submissions)`,
+      submissions.filter(isOriginal),
+    ),
     jsonSection(
       "supplements",
-      "Supplements and other submissions",
+      `Supplements and other submissions (${submissions.filter((x) => !isOriginal(x)).length} of ${submissions.length}; the original approval is in original_approval)`,
       submissions.filter((x) => !isOriginal(x)),
     ),
     jsonSection("openfda", "openFDA identifiers", raw["openfda"] ?? null),
