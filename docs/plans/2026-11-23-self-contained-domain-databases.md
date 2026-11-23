@@ -1,9 +1,13 @@
 # 领域数据库自包含与记录格式化 — 计划
 
 **日期：** 2026-11-23
-**状态：** 未启动。只读代码与实测，没有改代码
-**决定（用户 11-23）：** 领域数据库也按 11-21 的做法自包含；每个库自带记录格式化，与自包含一起做。
-**相关：** `docs/plans/2026-11-21-self-contained-providers.md`（11-21 自包含，没有覆盖领域库）；`docs/plans/2026-07-20-domain-database-integration-design.md`、`2026-10-19-domain-expansion-implementation.md`（领域库接入）；`docs/research/2026-10-19-official-bioscience-plugin-review.md`（「完整快照、无损续读」原则的来源）。
+**状态：** 设计完成，未启动。11-23 第二轮调研后修订了 §2、§3、§4（见 §6），没有改代码
+**决定（用户 11-23）：**
+- 领域数据库也按 11-21 的做法自包含；每个库自带记录格式化，与自包含一起做。
+- 记录的默认读法是「核心节原文 + 目录」，核心节由各库的 provider 决定（§6.3 决策 1）。
+- 无损检查与冒烟样例、能力清单校验、工具报错入 DR 事件、按实测比率决定分层，四点按推荐采纳（§6.3 决策 2–5）。
+
+**相关：** `docs/plans/2026-11-21-self-contained-providers.md`（11-21 自包含，没有覆盖领域库）；`docs/plans/2026-07-20-domain-database-integration-design.md`、`2026-10-19-domain-expansion-implementation.md`（领域库接入）；`docs/research/2026-10-19-official-bioscience-plugin-review.md`（「完整快照、无损续读」原则的来源）；`docs/research/2026-10-19-domain-query-skills-and-open-source-review.md`（10-19 开源实现复核）。
 
 ## 1. Why：现状（11-23 读代码与实测）
 
@@ -29,24 +33,27 @@
 
 11-23 实测（`formatDatabaseRecord` 的输出，即 agent 拿到的文本）：
 
-| 记录 | 分节数 | 总字符 | 最大的几节 |
-|---|---|---|---|
-| UniProt Q01650 | 17 | 165,202 | `uniProtKBCrossReferences` 50,266、`comments` 42,206、`features` 36,203、`references` 31,055 |
-| Drugs@FDA NDA021436 | 5 | 39,909 | `submissions` 36,577 |
-| Reactome R-HSA-352230 | 24 | 30,481 | `hasEvent` 19,726、`orthologousEvent` 7,444 |
-| ChEMBL target:CHEMBL4459 | 8 | 14,973 | |
-| PubChem CID 2244 | 1 | 11,456 | |
+| 记录 | 分节数 | 总字符 | 压成单行 | 只算叶子值 | 最大的几节 |
+|---|---|---|---|---|---|
+| UniProt Q01650 | 17 | 165,202 | 101,922 | 43,921（3,716 个） | `uniProtKBCrossReferences` 50,266、`comments` 42,206、`features` 36,203、`references` 31,055 |
+| Drugs@FDA NDA021436 | 5 | 39,909 | 30,428 | 15,762（836 个） | `submissions` 36,577 |
+| PubChem CID 2244 | 1 | 11,456 | 5,529 | 2,375（377 个） | `PC_Compounds` 一节 |
+| Reactome R-HSA-352230 | 24 | 30,481 | | | `hasEvent` 19,726、`orthologousEvent` 7,444 |
+| ChEMBL target:CHEMBL4459 | 8 | 14,973 | | | |
 
-UniProt 读起来的问题：
-- 节名是 JSON 键（`uniProtKBCrossReferences`、`entryAudit`），看不出哪节是核心内容；
-- `comments` 里的功能描述前面先是 40 个 `{"evidenceCode", "source", "id"}` 对象，每个 5 行；
-- 顺序按上游 JSON：`entryType`、`annotationScore` 在前，交叉引用占最大的一节，`all` 按 16k 一页要翻十来页。
+UniProt 记录里 73% 的字符是键名、引号、缩进和括号。读起来的问题：节名是 JSON 键（`uniProtKBCrossReferences`、`entryAudit`）；`comments` 里的功能描述前面先是 40 个证据对象；顺序按上游 JSON，前 3,286 字符是 `entryType`、登录号、物种分类，功能描述从第 5,303 字符开始，亚细胞定位、组织分布、疾病在 4.5 万字符之后。
 
-根因：10-19 定的原则是「完整快照、无损续读」，对照的是 OpenAI 辅助函数把字符串截到 240 字符。原则针对的是截断，实现时变成了不处理。CT.gov / openFDA 先做的格式化（默认有边界的摘要，`section=all/raw` 无损）没有被后来的 11 个库沿用；扩展源也从未跑过 LLM DR 测试，读起来是否顺手没人验证过。
+### 1.3 agent 几乎只读第一页（11-23 本机 DR 日志）
 
-### 1.3 规模到 100 个库时
+`data/app.db` 的 `dr_events` 里共 71 次 `get_database_record`：只有 1 次用了 cursor 续读；`section` 缺省 22 次、`all` 37 次、`index` 6 次、具名节 6 次；多数请求 `maxChars` 9,000。5 次有效的司美格鲁肽 DR 每次引用 6–11 条数据库记录，其中一份报告写着「PubChem 仅确认化合物身份……其结构属性未读到可用形式，本处不以之作结构核验」。
 
-库都走同一对工具，工具数量不随库数增长；DR 的工具描述只放 `DATABASE_PRINCIPLES`（约 2,100 字符），各库细节在模型调 `database_guide` 时整份返回。14 个库的 `DATABASE_SOURCE_GUIDE` 约 8,250 字符，每库约 450 字符，100 个库会到 4–6 万字符。现在不用分层（§4）。
+所以默认第一页给什么，就是 agent 能看到的全部。局限：样本全是同一个题目，偏监管与药物；`dr_events` 不存工具返回结果，选错库、参数非法的比率量不出来（§2.4）。
+
+根因：10-19 定的原则是「完整快照、无损续读」，对照的是 OpenAI 辅助函数把字符串截到 240 字符。原则针对的是截断，实现时变成了不处理。CT.gov / openFDA 先做的格式化（默认有边界的摘要，`section=all/raw` 无损）没有被后来的 11 个库沿用；扩展源也从未跑过 LLM DR 测试。
+
+### 1.4 规模到 100 个库时
+
+库都走同一对工具，工具数量不随库数增长；DR 的工具描述只放 `DATABASE_PRINCIPLES`（约 2,100 字符），各库细节在模型调 `database_guide` 时整份返回。14 个库的 `DATABASE_SOURCE_GUIDE` 约 8,250 字符，每库约 450 字符，100 个库会到 4–6 万字符（约 1.2–1.8 万 token），越过 Anthropic 建议启用分层加载的 1 万 token 线（§6.1 维度 3）。
 
 ## 2. How
 
@@ -58,61 +65,159 @@ UniProt 读起来的问题：
 - `name`（enum 成员，持久化的快照与检查点用它解析，保持封闭的静态列表）
 - `displayName`（现 `DATABASE_SOURCE_NAMES`，引用列表、证据卡片、追问、DR 硬检查都在用）
 - `mentionPattern`（现 `RequestedDomainEvidence.ts` 里的正则）
-- `category`、`summary`（一句话；给 §4 的分层目录预留，这次就写上，因为写说明时顺手）
-- 它支持的共享可选参数：`taxonId` 是否支持、`resource` 的取值、是否有 `dataCursor`。核心按声明统一校验，去掉 `Databases.ts` 的 4 处按名字判断。
+- `category`、`summary`（一句话；给 §4 的分层目录用，这次就写上）
+- 能力清单：它支持哪些共享可选参数（`taxonId` 是否支持、`resource` 的取值、是否有 `dataCursor`）。核心按清单统一校验，去掉 `Databases.ts` 的 4 处按名字判断；不支持时报错写明这个库支持什么、该怎么改（§6.3 决策 3）
 
 provider 文件（`src/Providers/Domain/<名字>.ts`）导出：
 - `search`、`read`
-- `guide`：现 `DATABASE_SOURCE_GUIDE` 里属于它的那一段
-- `format(raw) → sections`：§2.2
+- `guide`：现 `DATABASE_SOURCE_GUIDE` 里属于它的那一段，只写「这个库怎么用」
+- `format(raw) → { sections, coreSections }`：§2.2
+- `examples`：1–2 条真实 ID 的冒烟样例（§3）
 
-`database_guide` 的文本由代码拼：各库的 `guide` 按注册顺序排，加上共享的「RELATED TOOLS」「SUGGESTED QUERY ORDER」「READING RECORDS」。跨库的建议查询顺序不属于任何一个库，留在共享文本里。
+「先查哪个库、怎么组合」不属于任何一个库：通用原则、跨库的建议查询顺序、相关工具说明、怎么读记录，继续作为一段手写的共享文本（同类系统都这样放，§6.1 维度 2）。`database_guide` 由代码拼：共享文本 + 各库的 `guide`。
 
-改完加一个库碰 3 处：实现文件、`Types/Database.ts` 一个条目、注册表一行。
+改完加一个库碰 3 处：实现文件、`Types/Database.ts` 一个条目、注册表一行。共用逻辑（请求重试、cursor、渲染辅助）留在 `DatabaseShared.ts`，不复制进各库文件。
 
-**不在这次做：** 新库独有的参数（例如社科库的国家、年份、指标）。两种做法：往共享 schema 加字段；或共享 schema 只留 `source`、`query`、分页，加一个 `params` 对象由该库自己的 Zod schema 校验、非法时报错说明怎么填（代价是模型调用前看不到参数约束，只能读说明）。等第一个真有独有参数的库出现时再定，不为假设的库预留。现有的 `taxonId` / `resource` / `dataCursor` 不搬，工具接口不变。
+**不在这次做：** 新库独有的参数（例如社科库的国家、年份、指标）。两种做法：往共享 schema 加字段；或共享 schema 只留 `source`、`query`、分页，加一个 `params` 对象由该库自己的 Zod schema 校验。选后者时，§4 的第二层说明必须返回该库的参数与 1–3 个调用示例，否则模型调用前看不到约束。等第一个真有独有参数的库出现时再定。现有的 `taxonId` / `resource` / `dataCursor` 不搬，工具接口不变。
 
-### 2.2 记录格式化
+### 2.2 记录格式化与默认读法
 
 输出契约不变：仍是 `DatabaseRecord.sections`，证据存储、引用编号、DR 交接、section 分页与 cursor、前端 `DatabaseRecordView` 都不改。
 
-各库的 `format` 只改写和重排，不删内容（教训 #81；CLAUDE.md「给 LLM 的内容不 `.slice()`」）：
-- 按含义分节、用可读节名（UniProt：功能 / 亚细胞定位 / 疾病与变异 / 结构域与位点 / 序列 / 文献 / 交叉引用）；
-- 紧凑渲染重复结构（证据写成句后的 `[PubMed 10049700, ECO:0000269]`，表格型列表一行一条）；
-- 核心节在前，交叉引用这类大块在后；
-- `raw` 照旧保存完整原始 JSON，`section=raw` 可核对。
+**`format` 的规则**（不违反 #81「给模型原文，可以少给，不能改写」的条件，§6.3 决策 1）：
+- 叶子文本逐字照抄，ID 原样保留（`ECO:0000269`、`PubMed 10049700`）；
+- 按含义分节，节名是映射出来的（UniProt：功能 / 亚细胞定位 / 疾病与变异 / 结构域与位点 / 序列 / 文献 / 交叉引用），能从节名找回原始键；
+- 重复结构紧凑渲染（证据跟在它支持的那句后面，表格型列表一行一条），收益来自更短、核心在前；不用 Markdown 以外的自造记法；
+- 不删内容；`raw` 照旧保存完整原始 JSON，`section=raw` 可核对。
 
-没写 `format` 的库继续用 `recordFromJson` 兜底。
+没写 `format` 的库继续用 `recordFromJson` 兜底，`coreSections` 为空时默认读法退回 `all`。
 
-默认读什么（`section` 缺省时给 `all` 还是有边界的摘要 + 目录，沿用 CT.gov 的做法），读了配对输出再定；这会改工具语义，要连同 MCP 黑盒一起验。
+**默认读法（`section` 缺省时）：** 返回 provider 声明的核心节（逐字渲染）+ 全部分节的目录与每节字数。哪几节算核心由各库自己定，例如 UniProt 可以是功能、亚细胞定位、疾病，Drugs@FDA 可以是产品与原始批准。其余读法不变：具名节、`all`（无损全文）、`raw`、`index`。这是 CT.gov 已有的做法，工具描述与 `database_guide` 里「怎么读记录」那段同步改写。
 
 旧快照：DR 报告和追问里冻结的记录保存的是当时的 `sections`，恢复时照旧，不回填（存量回填已放弃）。
 
 ### 2.3 顺序
 
-1. 自包含（§2.1）：搬描述、拼 guide、按声明校验参数。纯搬迁，不改模型看到的内容。
-2. 格式化（§2.2）按记录体量与使用频率先做：UniProt、Drugs@FDA、Reactome、Open Targets、ChEMBL；其余读过真实记录再决定要不要写 `format`。
+1. 自包含（§2.1）：搬描述、拼 guide、按能力清单校验参数、各库补冒烟样例。纯搬迁，不改模型看到的内容（报错文案除外）。
+2. 工具报错入 DR 事件（§2.4）：先上，让第 3 步的效果和以后的分层判断有基线。
+3. 格式化与默认读法（§2.2）按记录体量与使用频率先做：UniProt、Drugs@FDA、PubChem、Reactome、Open Targets、ChEMBL；其余读过真实记录再决定要不要写 `format`。
 
-两步分开提交：第 1 步应当是零行为变化，便于和第 2 步的效果分开看。
+三步分开提交。
+
+### 2.4 工具报错记进 DR 事件
+
+`dr_events` 现在只记调了什么工具（`dr_agent_tool`），不记结果。数据库工具返回后补记结果状态：成功 / 参数非法 / 查不到 / 上游不可用，加报错信息，不存记录全文。用途：统计选错库、参数非法的比率（§4 的分层触发条件），以及第 3 步改默认读法前后对比 `index` / 具名节 / cursor 的使用。走现有的事件通道，不另建统计脚本。
 
 ## 3. 验证
 
-**第 1 步（零行为变化）：**
+**每个库的冒烟样例**（`examples`，连上游真跑，可单独跑某个库）：
+- 原始 JSON 的每个叶子值都出现在渲染后的 `all` 里，有意不出现的逐条列出并写明原因（无损的客观指标，事先定线：100%）；
+- 核心节不为空；目录与实际分节一致；
+- 校验非法参数组合时报预期的错。
+
+**第 1 步（自包含，零行为变化）：**
 - `yarn typecheck`、相关文件 eslint、`yarn build`；
 - 拼出的 `DATABASE_GUIDE` 与改前逐字比对，除顺序外一致；
-- 14 个库各跑一次 search / read，改前改后的记录逐字一致；4 种按名字拦截的非法参数组合，改前改后报同样的错。
+- 14 个库各跑冒烟样例，改前改后的记录逐字一致；4 种按名字拦截的非法参数组合改前改后都被拦下（报错文案可以不同）。
 
-**第 2 步（改了给回答模型的材料）：**
-- 代码检查：raw 里每个标量叶子值都出现在格式化后的 sections 文本里（无损的客观指标，事先定线：100%，例外逐条列出并说明）；
-- 按 #86 读配对输出：追问接了领域工具（3a），比 DR 便宜。准备几道题，至少一个蛋白靶点（UniProt → Reactome / ChEMBL）、一个药的审批历史（Drugs@FDA），改前改后同题各跑，逐条核对引用的事实是否对得上原记录；
-- MCP 黑盒：在不含 CiteMine 代码的项目里用较弱模型做一次真实的数据库查证任务，看它是否能顺利找到并读对节；
+**第 2 步（报错入事件）：** 跑一次追问或 DR，确认成功与报错两种结果都写进了 `dr_events`。
+
+**第 3 步（改了给回答模型的材料）：**
+- 冒烟样例全部过线；
+- 按 #86 读配对输出：追问接了领域工具（3a），比 DR 便宜。至少一个蛋白靶点（UniProt → Reactome / ChEMBL）、一个药的审批历史（Drugs@FDA）、一个化合物身份与结构（PubChem），改前改后同题各跑，逐条核对引用的事实是否对得上原记录；看事件里 agent 是否开始按目录读具名节；
+- MCP 黑盒：在不含 CiteMine 代码的项目里用较弱模型做一次真实的数据库查证任务；
 - 是否另跑 DR 配对（每轮有花费）交用户定。
 
 ## 4. 不做 / 以后再说
 
-- `database_guide` 两层化（无参时返回按 `category` 分组、每库一行 `summary` 的目录，带 `sources` / `category` 时返回完整说明）：整份说明超过约 2 万字符，或读到模型选错库的输出时再做。到几百上千个库、目录也放不下时才需要按问题检索库描述，那一步用 embedding / reranker（原则 #11）。
+- **`database_guide` 两层化**：无参时返回按 `category` 分组、每库一行 `summary` 的目录；带 `sources` / `category` 时返回完整说明（若已有独有参数，附参数与 1–3 个示例）。触发条件：§2.4 上线后，实测选错库比率升高；整份说明的长度（约 2 万字符）只作辅助信号。第一层必须是目录，只给语义搜索时模型「看不到有哪些工具」。不用原生 tool search：DR 默认跑在 SiliconFlow 上，那是 Anthropic 模型专属功能。到几百上千个库、目录也放不下时才考虑按问题检索库描述，那一步用 embedding / reranker（原则 #11），并注意工具检索本身召回不高（ToolRet nDCG@10 ≤ 46）。
+- **MCP `structuredContent`**：规范允许文本与结构化数据并存；外部 agent 有需要时再加。
 - 社科等非生医数据库：产品定位是药学 / 生医，共享原则（物种、组织、化合物形态、适应症、辖区）也按生医写。要不要扩，先过原则 #0，不在本计划内。「拿数据集做分析」超出「读一条记录」的契约，也不在本计划内。
 
 ## 5. 下一步
 
 未排期。启动时从 §2.3 第 1 步开始。
+
+---
+
+## 6. 第二轮调研与讨论（2026-11-23）
+
+> 接 §1–§5 的初版，用户要求「再调研看看」。用 research-driven-design 走了一轮：回溯历史、三个子代理并行查外部实现与研究、本机日志实测（§1.3）、逐点讨论。本轮修订：§2.1 加能力清单报错、冒烟样例、共享文本的边界；§2.2 定默认读法；新增 §2.4；§3 加冒烟样例；§4 改分层触发条件。
+
+### 6.1 调研结论
+
+**维度 1：同类系统给模型的记录长什么样**（代码均已打开；来源质量：高）
+
+| 系统 | 给模型的是什么 | 丢不丢内容 |
+|---|---|---|
+| BioMCP | 模板渲染 markdown，按含义命名分节（「Function (UniProt)」），默认一张摘要卡，`json: true` 返回完整结构 | 丢：UniProt 只请求 9 个字段，功能只取第一段且去掉证据，列表截到 5–10 条 |
+| ToolUniverse | JSON；UniProt 拆成约 10 个窄工具；`compact` 默认分页，另有 LLM 改写长结果的 hook | 丢：代码注释记录过 compact 视图漏掉临床相关的 Fe(2+) 辅因子与 ECO 证据 |
+| OpenAI 生命科学插件 | 通用 REST 助手，字符串截到 240、列表 5 条、嵌套 3 层，SKILL 要求返回简短 markdown | 按设计丢，原始 JSON 只在 `save_raw` 时存文件 |
+| K-Dense database-lookup | 无格式化，agent 自己 curl 原始 JSON；要求不要默认展示原始 JSON | 不丢，也不整理 |
+
+没有一家「渲染了但不丢」：渲染的都丢，不丢的都没渲染。我们走中间这条路没有先例，ToolUniverse 的漏字段历史说明必须有机械检查（§3）。
+
+格式本身（来源质量：中）：Anthropic 工具指南要求返回高信号内容、用有意义的名字代替技术标识，但说格式「没有放之四海皆准的方案」。格式研究的结论随模型变、会反号（Sui et al. 里 Markdown 垫底，TQA-Bench 里第一）；长度影响更大（GPT-4o 读 Markdown 表格 8K 时 78.7%，64K 时 63.4%）；自造压缩记法（TOON / TRON）掉 9–14 个百分点。
+
+**维度 2：自描述注册表**（来源质量：高）
+- 「先查哪个库、怎么组合」三家都集中放一处（OpenAI 路由 skill、K-Dense 选库指南、BioMCP SKILL.md），各库只写怎么用；ToolUniverse 把路由提示散进各工具描述，彼此可能矛盾且无人校验。
+- BioMCP 每个来源声明能力清单，取数前校验，不支持就报错并附修正提示，区分「不支持 / 查不到 / 不可用」。
+- ToolUniverse 每个工具带 `test_examples`，`tu test` 连真实 API 跑并按 `return_schema` 校验；它自己的测试记录了占位样例掩盖 10 处 schema 不符、221 个字段类型仍为 null。
+- 风险：OpenAI 插件把同一个 REST 助手复制了 30 份，第 31 份已漂移（来源质量：中）。
+
+**维度 3：规模**（来源质量：高 / 中）
+- Anthropic tool search 解决的是独立工具定义过多：建议在 10 个以上工具或定义超过 1 万 token 时启用，少于 10 个不用；内部评测 Opus 4.5 79.5% → 88.1%。DR 默认跑在非 Anthropic 模型上，用不了。
+- 「一个调用工具 + 目录 + 按需说明」已有人在用（Speakeasy、ToolUniverse compact 模式、Agent Skills）；Speakeasy 只给语义搜索时模型「看不到有哪些工具」，调用次数多 2–3 倍、耗时多约 50%。
+- Anthropic 内部测试：给工具加调用示例，复杂参数正确率 72% → 90%。
+- 工具选择正确率随候选数下降（RAG-MCP：30 个以下 >90%，约 100 个以上大多失败；MCPVerse：Claude-4-Sonnet 220 个工具时持平，552 个时 62.3 → 44.2）。这些阈值是按完整定义测的；一行摘要更省，但不会让重叠的库更好区分。
+- 没有找到「enum 调度工具 vs 每库窄工具」的对照研究。
+
+### 6.2 证据台账
+
+| 论断 | 来源与类型 | 访问 | 实际支持 | 反证 | 适用性 | 质量 | 复查条件 |
+|---|---|---|---|---|---|---|---|
+| agent 几乎不续读数据库记录 | 本机 `dr_events`（直接测量） | 11-23 | 71 次读取 1 次用 cursor | 无 | 单一题目、偏监管 | 中 | 改默认读法后、换题目后 |
+| JSON 直出损害了报告 | 本机 DR 报告原文 | 11-23 | PubChem「结构属性未读到可用形式」 | 无 | 一例 | 中 | 第 3 步配对输出 |
+| 同类系统渲染即丢 | BioMCP、ToolUniverse、OpenAI 插件代码 | 11-23 | 直接 | K-Dense 不渲染不丢 | 高 | 高 | 同类加无损模式 |
+| 投影 / 压缩会悄悄丢字段 | ToolUniverse 代码注释 | 11-23 | 记录在案的回归 | 无 | 高 | 中 | — |
+| 格式效果随模型变、长度影响更大 | Sui et al.、TQA-Bench、Notation Matters | 11-23 | 表格 / 合成数据 | 两研究 Markdown 名次相反 | 中：都不是嵌套生医记录 | 中 | 出现嵌套记录阅读研究 |
+| 跨库路由集中放 | OpenAI、K-Dense、BioMCP | 11-23 | 三家一致 | ToolUniverse 分散 | 高 | 高 | 共享文本与各库说明漂移 |
+| 能力清单 + 先校验报错 | BioMCP 设计文档与代码 | 11-23 | 直接 | 无 | 高：对应 4 处按名字判断 | 高 | 共享参数增多 |
+| 样例要真跑真断言 | ToolUniverse cli.py 与测试 | 11-23 | 直接 | 无 | 高 | 高 | — |
+| tool search 的适用阈值 | Anthropic 文档与工程博客 | 11-23 | 官方建议与内部评测 | MCPVerse：Claude 到 220 个工具持平 | 只针对独立工具 | 高 / 中 | 新一代模型 |
+| 调用示例提升参数正确率 | Anthropic 工程博客 | 11-23 | 内部测试 72% → 90% | 无 | 有独有参数时 | 中 | — |
+| 只给搜索不给目录会失败 | Speakeasy 博客 | 11-23 | 实测观察 | — | 支持第一层是目录 | 中 | — |
+| enum 调度 vs 窄工具 | 未找到研究 | — | — | — | 核心未知 | 低 | §2.4 的实测比率 |
+
+### 6.3 讨论与决定
+
+**决策 1：默认读法。** 研究对「默认给多少」最关键：agent 只读第一页（§1.3），长度对正确率的影响又大于格式。我给了两个选项：A 核心节原文 + 目录（CT.gov 的做法）；B 默认仍给渲染后的全文、核心在前。我推荐 A，B 的问题是 UniProt 渲染后估计仍有 5–6 万字符，第一页之后照样看不到。A 的代价是要有人判断哪几节算核心。用户选 A，并定了由谁判断：「核心节原文+目录，由这个provider决定给什么核心节」。这和用户在 Sciverse 调研里说的「给模型原文：可以少给，不能改写」一致：默认少给，全文无损，逐字照抄不算改写。
+
+**决策 2：「不丢」怎么保证。** 同类系统渲染即丢，ToolUniverse 的占位样例掩盖过问题。推荐每个库带真实 ID 的冒烟样例，连上游跑并检查叶子值全覆盖。用户采纳。
+
+**决策 3：参数校验。** 推荐按 BioMCP 的能力清单统一校验，报错附修正提示；分层后第二层附参数与示例。用户采纳。
+
+**决策 4：工具报错入 DR 事件。** 调研里多处结论（何时分层、改默认读法是否有效）都需要选错库、参数非法的比率，本机日志量不出来。推荐只记结果状态与报错信息。用户采纳。
+
+**决策 5：分层的触发条件。** 原写「超过约 2 万字符或读到选错库」，推荐改为看决策 4 上线后的实测比率，长度只作辅助；第一层必须是目录；不用原生 tool search。用户采纳。
+
+**放弃的备选：**
+- 默认给全文（决策 1 的 B）：用户选了 A。
+- 像 BioMCP / OpenAI 那样渲染时删减字段：违反「不能改写」之外，还违反 CLAUDE.md「给 LLM 的内容不 `.slice()`」；我们的「少给」只发生在默认读法，全文仍无损。
+- 自造压缩记法：研究显示掉正确率。
+- 原生 tool search：DR 默认模型用不了，且我们只有 2 个工具。
+- 把跨库路由写进各库说明：同类系统多不这样做，ToolUniverse 的做法会自相矛盾。
+
+### 6.4 未决
+
+1. enum 调度工具与每库窄工具哪个更准，没有研究；等 §2.4 有了实测比率，如果比率高，再用较弱模型做配对对照。
+2. 各库核心节定得好不好，只能在第 3 步读配对输出时看：看 agent 是否开始按目录读具名节、引用的事实是否来自核心节之外。
+
+### 6.5 来源
+
+- 代码：[BioMCP protein.md.j2 @561d3fe0](https://github.com/genomoncology/biomcp/blob/561d3fe06d9dff5485f13a82a4108371f6fdfe88/templates/protein.md.j2)、[BioMCP source-integration.md](https://github.com/genomoncology/biomcp/blob/561d3fe06d9dff5485f13a82a4108371f6fdfe88/architecture/technical/source-integration.md)；[ToolUniverse uniprot_tool.py @df5ee941](https://github.com/mims-harvard/ToolUniverse/blob/df5ee941a89c6b5698c1cdd358a6c3069d004d31/src/tooluniverse/uniprot_tool.py)、[ToolUniverse chembl_tools.json](https://github.com/mims-harvard/ToolUniverse/blob/df5ee941a89c6b5698c1cdd358a6c3069d004d31/src/tooluniverse/data/chembl_tools.json)；[OpenAI life-science-research rest_request.py @981b02c0](https://github.com/openai/plugins/blob/981b02c0c44058b595f3b4180002c3ae3c806d40/plugins/life-science-research/skills/uniprot-skill/scripts/rest_request.py)；[K-Dense database-lookup @ec59a29a](https://github.com/K-Dense-AI/scientific-agent-skills/blob/ec59a29a03d5c40f73ab40878df04860bc00e876/skills/database-lookup/SKILL.md)
+- 官方文档：[Anthropic: Writing effective tools for agents](https://www.anthropic.com/engineering/writing-tools-for-agents)、[Anthropic: Advanced tool use](https://www.anthropic.com/engineering/advanced-tool-use)、[Tool search tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-search-tool)、[Agent Skills](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)、[OpenAI function calling](https://developers.openai.com/api/docs/guides/function-calling)、[MCP tools 规范 2025-06-18](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
+- 论文：[ToolUniverse](https://arxiv.org/abs/2509.23426)、[Sui et al. Table Meets LLM](https://arxiv.org/html/2305.13062v5)、[TQA-Bench](https://arxiv.org/html/2411.19504v1)、[Notation Matters](https://arxiv.org/abs/2605.29676)、[Sclar et al.](https://arxiv.org/abs/2310.11324)、[RAG-MCP](https://arxiv.org/html/2505.03275)、[MCPVerse](https://arxiv.org/html/2508.16260v2)、[MCP-Zero](https://arxiv.org/abs/2506.01056)、[ToolRet](https://arxiv.org/html/2503.01763)
+- 实践：[Speakeasy dynamic toolsets](https://www.speakeasy.com/blog/how-we-reduced-token-usage-by-100x-dynamic-toolsets-v2)
+- 本机：`data/app.db` 的 `dr_events` 与 `queries`（只读打开）
+- 用户领域知识：默认读法与核心节归属（决策 1）；「可以少给，不能改写」（11-10）
