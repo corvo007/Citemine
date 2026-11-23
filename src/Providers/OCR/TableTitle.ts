@@ -10,8 +10,8 @@ const sameBand = (a: NativeTextLine, b: NativeTextLine) => Math.abs(centerY(a) -
 /**
  * The table's own title when the layout model drew the table box around it: the topmost line opening with a
  * table number, the runs that continue it on the same height, and the lines that continue it as one paragraph.
- * A continuation stands alone at its height (a header row has several cells), in the title's size, at most half
- * a line below the previous one and not outdented. Nothing else on the title's height may lie left of it.
+ * A continuation stands alone at its height (a header row has several cells), in the previous line's font family
+ * and size, at most half a line below it and not outdented. Nothing else on the title's height may lie left of it.
  */
 export function tableTitleLines(lines: NativeTextLine[]): NativeTextLine[] {
   const horizontal = lines
@@ -34,7 +34,9 @@ export function tableTitleLines(lines: NativeTextLine[]): NativeTextLine[] {
   for (const next of horizontal.filter((line) => !top.includes(line)).slice(0, 8)) {
     const band = horizontal.filter((line) => sameBand(line, next));
     if (band.length !== 1) break;
-    if (Math.abs(size(next) - size(start)) > 0.15 * size(start)) break;
+    // Header labels can sit alone at their height right under the title, set a point larger in the table's face.
+    const previous = title.at(-1) ?? start;
+    if (Math.abs(size(next) - size(previous)) > 0.5 || next.font?.family !== previous.font?.family) break;
     if (next.y - bottom > 0.5 * size(start) || next.x < left - size(start)) break;
     title.push(next);
     bottom = next.y + next.h;
