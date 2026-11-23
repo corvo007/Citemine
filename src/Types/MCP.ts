@@ -2,6 +2,7 @@ import { z } from "zod";
 import { filterableDiscourseFunctionSchema } from "@/Types/Discourse";
 import { queryFiltersSchema } from "@/Types/Query";
 import { libraryNameSchema, libraryTargetSchema } from "@/Types/Library";
+import { searchProviderSchema } from "@/Types/ProviderSettings";
 
 // ── MCP Tool Input Schemas ─────────────────────────────────
 // Used by both MCP.ts (server.tool) and Routes (zValidator).
@@ -9,16 +10,7 @@ import { libraryNameSchema, libraryTargetSchema } from "@/Types/Library";
 
 // ── Discovery ──
 
-export const searchSourceSchema = z.enum([
-  "semantic_scholar",
-  "semantic_scholar_internal",
-  "crossref",
-  "openalex",
-  "arxiv",
-  "pubmed",
-  "biorxiv",
-  "core",
-]);
+export const searchSourceSchema = z.enum(searchProviderSchema.options.map((option) => option.shape.provider.value));
 
 /** search_online's `sources`, for the MCP and Deep Research tools alike (checked by checkRequestedSources). */
 export const SEARCH_SOURCES_DESCRIPTION =
