@@ -156,9 +156,33 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 
 ---
 
+## 7. 官网宣传页（2026-11-23 补记）
+
+用户认为 [`agentero.app`](https://agentero.app) 宣传页做得好，内置浏览器通读后记下可借鉴的写法（页面版本 v0.18.1）。
+
+### 7.1 做得好的地方
+
+1. **标题写关系，不写功能**：主标题「与 Agent 共建文献库」；副标题一句话答完目标用户的三个顾虑——用自己的 Agent、数据留本地 Vault、可从 Zotero 迁移并沿用 BibTeX。
+2. **先立观点，再列功能**：独立一屏大字「AI PDF 对话，在对话结束时终止。研究上下文不应该。」→「科研不是一次对话，而是一条持续积累的上下文」。先把竞品归为一类（一次性对话），再把自己放到对立面，后面的功能都在论证这一句。
+3. **功能按研究流程排，不按模块排**：01 发现 → 02 深度阅读 → 03 与 Agent 一起理解 → 04 把阅读变成知识 → 05 复用；每步左侧一句话，右侧一个用占位条画的精简窗口示意（不是真截图），读者按自己的一天去理解产品。
+4. **正面处理迁移成本**：单独一屏「保留你的 Zotero 肌肉记忆」，FAQ 第一条就是「它是 Zotero 的替代品吗？」。
+5. **信任背书用 logo 墙**：十余个本地 Agent（Claude Code、Codex、Gemini CLI 等）滚动展示，配「不绑定任何模型」。
+6. **转化路径完整**：首屏下载按钮；页尾按平台 / 架构列全安装包，另附 Homebrew 命令。
+7. **视觉克制**：深色底、衬线大标题、大留白、单色示意图，无渐变与插画堆砌。
+
+### 7.2 对 CiteMine 的判断（第一原则 #0）
+
+- **可借的是第 2、3 条的叙事结构**：CiteMine 的差异化（段落级溯源、论文 + 临床试验 + 监管库交叉验证）已在根 `CLAUDE.md` 写清，缺的是一句能被记住的对立观点（方向如「AI 帮你找到论文，却不告诉你证据在哪一段」），以及按「提问 → 证据 → 交叉核对 → 综述」的流程排功能。
+- **现在不做宣传页**：Agentero 已开源、2.6K★、全平台安装包，页面是在转化现成流量；CiteMine 处于 0 用户阶段且开源未定（根 `CLAUDE.md`「待你决定」），没有可转化的流量。等开源决定与桌面版发布后再做，届时回读本节。
+- **视觉不照搬**：用户偏好浅色底，只借结构与文案节奏。
+- **宣传口径不等于能力**：页面写「Agent 跨文献工作」，但 §2.1 源码核实其无检索引擎；写我们自己的页面时，每条宣传都要能对应到已实测的能力。
+
+---
+
 ## 来源
 
 - 仓库源码与文档：[`poco-ai/Agentero`](https://github.com/poco-ai/Agentero)（commit `c159bd2d`，核查路径：`AGENTS.md`、`docs/architecture.md`、`docs/backend/{search,academic-search-apis,paper-import,institution-proxy,connector,builtin-provider,mcp,context,citation-parsing,decision,agent}.md`、`docs/frontend/{pdf-layout-analysis,research-tables,writing}.md`、`docs/development/rfc-scholarly-data-resolution.md`、`crates/agentero-core/src/features/{markdown/search.rs,context/service.rs,paper/import/institution_proxy/*,paper/discovery/coolpapers.rs,paper/analyze/refs/citing.rs,paper/scholar_api/identifiers/fallback.rs}`、`src-tauri/src/features/jev/service.rs`、`templates/vault/.agents/skills/*`）
 - Agentero Issues / PRs：`#417`、`#515`、`#625`、`#652`、`#677`、`#681`、`#685`、`#719`、`#774`、`#788`、`#793`、`#814`、`#848`、`#973`、`#1018`、`#1048`、`#1053`、`#1054`、`#1056`、`#1058`、`#1071`、`#1096`（ROADMAP）、`#1123`、`#1147`、`#1151`、`#1152`、`#1153`、`#1165`、`#1166`、`#1168`、`#1169`、`#1170`、`#1171`
 - Cool Papers 线上与仓库：[`https://papers.cool`](https://papers.cool)（2026-11-18 内置浏览器实测首页、`/arxiv/search`、`/venue/search`、`/arxiv/2602.01203`、`/arxiv/2603.14337`）· [`bojone/papers.cool`](https://github.com/bojone/papers.cool)（`README.md` 及 Issues `#35`、`#75`、`#102`、`#104`、`#106`、`#108`）
+- 官网宣传页：[`https://agentero.app`](https://agentero.app)（2026-11-23 内置浏览器通读，v0.18.1）
 - 本项目对照文档：`docs/research/2026-10-20-competitor-recheck.md`、`docs/research/2026-04-02-scholaraio-competitive-analysis.md`、`docs/research/2026-06-06-liteparse-evaluation.md`、`docs/plans/2026-04-24-browser-download-design.md`、`docs/plans/abandoned.md`
