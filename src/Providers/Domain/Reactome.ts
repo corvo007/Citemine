@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { databaseJson, recordFromSections, pageOffset, searchCursor } from "./DatabaseShared";
 import { isJsonObject, renderJson, sectionsByKey } from "@/Lib/Evidence/DatabaseRecordText";
 const BASE = "https://reactome.org/ContentService/data/";
@@ -80,3 +80,6 @@ const REACTOME_ORDER = [
 /** Coverage and query inputs for the database guide. */
 export const reactomeGuide =
   "reactome: curated biological pathways and participating events. Search by UniProt accession; omit taxonId and check species in returned records. Read stable pathway ID R-HSA-352230. Discovery is accession-to-pathway mapping, not arbitrary topic search; pathway membership alone does not establish intervention effects.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const reactomeExamples: readonly DatabaseExample[] = [{ query: "P43220", id: "R-HSA-381676" }];

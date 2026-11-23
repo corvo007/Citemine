@@ -20,33 +20,55 @@ import type { ReferenceAdapter } from "@/Providers/References/Types";
 import type { SearchPlanOptions } from "@/Providers/Search/Types";
 import type { NormalizedPaper, ContentRegion } from "@/Types/Retrieval";
 import type { QueryPlan } from "@/Types/Query";
-import type { DatabaseSource, DatabaseSearch, DatabaseRead, DatabasePage, DatabaseRecord } from "@/Types/Database";
-import { searchJrct, readJrct, jrctGuide } from "@/Providers/Domain/Jrct";
-import { searchPmda, readPmda, pmdaGuide } from "@/Providers/Domain/Pmda";
+import type {
+  DatabaseSource,
+  DatabaseSearch,
+  DatabaseRead,
+  DatabasePage,
+  DatabaseRecord,
+  DatabaseExample,
+} from "@/Types/Database";
+import { databaseSourceSchema } from "@/Types/Database";
+import { searchJrct, readJrct, jrctGuide, jrctExamples } from "@/Providers/Domain/Jrct";
+import { searchPmda, readPmda, pmdaGuide, pmdaExamples } from "@/Providers/Domain/Pmda";
 import {
   searchUniprot,
   readUniprot,
   uniprotGuide,
+  uniprotExamples,
   searchHpa,
   readHpa,
   hpaGuide,
+  hpaExamples,
 } from "@/Providers/Domain/ProteinDatabases";
 import {
   searchPubchem,
   readPubchem,
   pubchemGuide,
+  pubchemExamples,
   searchChembl,
   readChembl,
   chemblGuide,
+  chemblExamples,
 } from "@/Providers/Domain/ChemistryDatabases";
-import { searchReactome, readReactome, reactomeGuide } from "@/Providers/Domain/Reactome";
-import { searchGeo, readGeo, geoGuide } from "@/Providers/Domain/Geo";
-import { searchOpenTargets, readOpenTargets, openTargetsGuide } from "@/Providers/Domain/OpenTargets";
-import { searchCtis, readCtis, ctisGuide } from "@/Providers/Domain/Ctis";
-import { searchEuTrials, readEuTrial, euctrGuide } from "@/Providers/Domain/EuClinicalTrials";
-import { searchDrugsFda, readDrugsFda, drugsFdaGuide } from "@/Providers/Domain/DrugsFda";
-import { searchEmaMedicines, readEmaMedicines, emaGuide } from "@/Providers/Domain/EmaMedicines";
-import { searchUnionRegister, readUnionRegister, unionRegisterGuide } from "@/Providers/Domain/UnionRegister";
+import { searchReactome, readReactome, reactomeGuide, reactomeExamples } from "@/Providers/Domain/Reactome";
+import { searchGeo, readGeo, geoGuide, geoExamples } from "@/Providers/Domain/Geo";
+import {
+  searchOpenTargets,
+  readOpenTargets,
+  openTargetsGuide,
+  openTargetsExamples,
+} from "@/Providers/Domain/OpenTargets";
+import { searchCtis, readCtis, ctisGuide, ctisExamples } from "@/Providers/Domain/Ctis";
+import { searchEuTrials, readEuTrial, euctrGuide, euctrExamples } from "@/Providers/Domain/EuClinicalTrials";
+import { searchDrugsFda, readDrugsFda, drugsFdaGuide, drugsFdaExamples } from "@/Providers/Domain/DrugsFda";
+import { searchEmaMedicines, readEmaMedicines, emaGuide, emaExamples } from "@/Providers/Domain/EmaMedicines";
+import {
+  searchUnionRegister,
+  readUnionRegister,
+  unionRegisterGuide,
+  unionRegisterExamples,
+} from "@/Providers/Domain/UnionRegister";
 import type { FullTextResult, ApiExtractionInput } from "@/Providers/FullText/Types";
 
 // Provider imports — each exports an `adapter` implementing SearchAdapter / OcrAdapter
@@ -136,26 +158,62 @@ type DatabaseAdapter = {
   read: (params: DatabaseRead, signal?: AbortSignal) => Promise<DatabaseRecord>;
   /** The source's own paragraph of the database guide. */
   guide: string;
+  /** Live samples for the smoke check (scripts/domain-smoke.ts). */
+  examples: readonly DatabaseExample[];
+  /** Raw leaf values its formatter writes implicitly instead of copying (UniProt's default EXACT). */
+  impliedValues?: readonly string[];
 };
 // Static registration is also available to CLI/isolated readers without daemon startup. Entry order
 // is the order of the per-source paragraphs in the database guide.
 const databaseRegistry: Record<DatabaseSource, DatabaseAdapter> = {
-  jrct: { search: searchJrct, read: (p, s) => readJrct(p.id, s), guide: jrctGuide },
-  ctis: { search: searchCtis, read: (p, s) => readCtis(p.id, s), guide: ctisGuide },
-  euctr: { search: searchEuTrials, read: (p, s) => readEuTrial(p.id, s), guide: euctrGuide },
-  drugsfda: { search: searchDrugsFda, read: (p, s) => readDrugsFda(p.id, s), guide: drugsFdaGuide },
-  ema: { search: searchEmaMedicines, read: (p, s) => readEmaMedicines(p.id, s), guide: emaGuide },
-  eu_union: { search: searchUnionRegister, read: (p, s) => readUnionRegister(p.id, s), guide: unionRegisterGuide },
-  uniprot: { search: searchUniprot, read: (p, s) => readUniprot(p.id, s), guide: uniprotGuide },
-  hpa: { search: searchHpa, read: (p, s) => readHpa(p.id, s), guide: hpaGuide },
-  pubchem: { search: searchPubchem, read: (p, s) => readPubchem(p.id, s), guide: pubchemGuide },
-  chembl: { search: searchChembl, read: (p, s) => readChembl(p.id, s), guide: chemblGuide },
-  reactome: { search: searchReactome, read: (p, s) => readReactome(p.id, s), guide: reactomeGuide },
-  geo: { search: searchGeo, read: (p, s) => readGeo(p.id, s), guide: geoGuide },
+  jrct: { search: searchJrct, read: (p, s) => readJrct(p.id, s), guide: jrctGuide, examples: jrctExamples },
+  ctis: { search: searchCtis, read: (p, s) => readCtis(p.id, s), guide: ctisGuide, examples: ctisExamples },
+  euctr: { search: searchEuTrials, read: (p, s) => readEuTrial(p.id, s), guide: euctrGuide, examples: euctrExamples },
+  drugsfda: {
+    search: searchDrugsFda,
+    read: (p, s) => readDrugsFda(p.id, s),
+    guide: drugsFdaGuide,
+    examples: drugsFdaExamples,
+  },
+  ema: {
+    search: searchEmaMedicines,
+    read: (p, s) => readEmaMedicines(p.id, s),
+    guide: emaGuide,
+    examples: emaExamples,
+  },
+  eu_union: {
+    search: searchUnionRegister,
+    read: (p, s) => readUnionRegister(p.id, s),
+    guide: unionRegisterGuide,
+    examples: unionRegisterExamples,
+  },
+  uniprot: {
+    search: searchUniprot,
+    read: (p, s) => readUniprot(p.id, s),
+    guide: uniprotGuide,
+    examples: uniprotExamples,
+    impliedValues: ["EXACT"],
+  },
+  hpa: { search: searchHpa, read: (p, s) => readHpa(p.id, s), guide: hpaGuide, examples: hpaExamples },
+  pubchem: {
+    search: searchPubchem,
+    read: (p, s) => readPubchem(p.id, s),
+    guide: pubchemGuide,
+    examples: pubchemExamples,
+  },
+  chembl: { search: searchChembl, read: (p, s) => readChembl(p.id, s), guide: chemblGuide, examples: chemblExamples },
+  reactome: {
+    search: searchReactome,
+    read: (p, s) => readReactome(p.id, s),
+    guide: reactomeGuide,
+    examples: reactomeExamples,
+  },
+  geo: { search: searchGeo, read: (p, s) => readGeo(p.id, s), guide: geoGuide, examples: geoExamples },
   opentargets: {
     search: searchOpenTargets,
     read: (p, s) => readOpenTargets(p.id, s, p.dataCursor),
     guide: openTargetsGuide,
+    examples: openTargetsExamples,
   },
   pmda: {
     search: searchPmda,
@@ -166,15 +224,19 @@ const databaseRegistry: Record<DatabaseSource, DatabaseAdapter> = {
         s,
       ),
     guide: pmdaGuide,
+    examples: pmdaExamples,
   },
 };
 export function getDatabaseProvider(source: DatabaseSource): DatabaseAdapter {
   return databaseRegistry[source];
 }
 /** Every registered database, in guide order. */
-export function listDatabaseProviders(): DatabaseAdapter[] {
-  return Object.values(databaseRegistry);
+export function listDatabaseProviders(): Array<DatabaseAdapter & { source: DatabaseSource }> {
+  return databaseSourceSchema.options
+    .map((source) => ({ ...databaseRegistry[source], source }))
+    .sort((a, b) => guideOrder.indexOf(a.source) - guideOrder.indexOf(b.source));
 }
+const guideOrder = Object.keys(databaseRegistry);
 
 let apiExtractor: ApiExtractorFactory | null = null;
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { NotFoundError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { recordFromJson } from "./DatabaseShared";
 import { regulatoryData, regulatoryOffset, regulatoryCursor, matchesRegulatoryQuery } from "./RegulatoryData";
 
@@ -73,3 +73,6 @@ export async function readEmaMedicines(id: string, signal?: AbortSignal): Promis
 /** Coverage and query inputs for the database guide. */
 export const emaGuide =
   "ema: EMA centralised-procedure human medicine metadata, name/substance/indication/EMA ID text search; read exact EMA product number. Status may be authorised, refused, withdrawn or pending; inspect dates and status.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const emaExamples: readonly DatabaseExample[] = [{ query: "semaglutide", id: "EMEA/H/C/004174" }];

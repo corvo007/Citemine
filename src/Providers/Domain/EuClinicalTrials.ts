@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseHTML } from "linkedom";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { databaseFetch, recordFromJson, searchToken, searchCursor } from "./DatabaseShared";
 
 const BASE = "https://www.clinicaltrialsregister.eu";
@@ -137,3 +137,6 @@ export async function readEuTrial(id: string, signal?: AbortSignal): Promise<Dat
 /** Coverage and query inputs for the database guide. */
 export const euctrGuide =
   "euctr: legacy EU trial register free-text search, then returned trial/country ID or trial/results. Native pages contain up to 20 trials, so pageSize above 20 can return fewer items with nextCursor. Search both ctis and euctr; match cross-registration IDs before counting independent trials.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const euctrExamples: readonly DatabaseExample[] = [{ query: "semaglutide", id: "2017-003473-34/SE" }];

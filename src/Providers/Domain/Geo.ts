@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { databaseFetch, databaseJson, recordFromJson, pageOffset, searchCursor } from "./DatabaseShared";
 const BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
 const CONTEXT =
@@ -68,3 +68,6 @@ export async function readGeo(id: string, signal?: AbortSignal): Promise<Databas
 /** Coverage and query inputs for the database guide. */
 export const geoGuide =
   "geo: discover gene-expression/functional-genomics datasets and their study/sample metadata. Entrez GDS query, optional taxonId; read GEO accession for SOFT metadata. Useful for finding data matching an organism, tissue, condition or intervention. Does not download/analyze expression matrices or calculate differential expression.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const geoExamples: readonly DatabaseExample[] = [{ query: "SLC7A5 human", id: "GSE309482" }];

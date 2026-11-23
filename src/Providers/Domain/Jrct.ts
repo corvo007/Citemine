@@ -4,7 +4,13 @@
 import { parseHTML } from "linkedom";
 import { z } from "zod";
 import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
-import { databaseRecordSchema, type DatabaseSearch, type DatabasePage, type DatabaseRecord } from "@/Types/Database";
+import {
+  databaseRecordSchema,
+  type DatabaseSearch,
+  type DatabasePage,
+  type DatabaseRecord,
+  type DatabaseExample,
+} from "@/Types/Database";
 import { databaseFetch, searchCursor, searchToken } from "./DatabaseShared";
 
 const BASE = "https://jrct.mhlw.go.jp";
@@ -125,3 +131,6 @@ export async function readJrct(id: string, signal?: AbortSignal): Promise<Databa
 /** Coverage and query inputs for the database guide. */
 export const jrctGuide =
   "jrct: Japanese clinical research registration, study design, interventions and recruitment status. Free-text official registry search, then exact jRCT ID. Public HTML, all recruitment statuses; registration alone does not establish efficacy.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const jrctExamples: readonly DatabaseExample[] = [{ query: "BNCT", id: "jRCT2051260030" }];

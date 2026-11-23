@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { databaseJson, pageOffset, recordFromJson, searchCursor } from "./DatabaseShared";
 
 const API = "https://euclinicaltrials.eu/ctis-public-api";
@@ -92,3 +92,6 @@ export async function readCtis(id: string, signal?: AbortSignal): Promise<Databa
 /** Coverage and query inputs for the database guide. */
 export const ctisGuide =
   "ctis: EU/EEA CTIS public free-text search, then exact EU CT number. Full published JSON includes results/documents metadata and cross-registration IDs when available.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const ctisExamples: readonly DatabaseExample[] = [{ query: "semaglutide", id: "2025-523772-22-00" }];

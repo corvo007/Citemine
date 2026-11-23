@@ -37,6 +37,13 @@ export interface DatabaseSourceInfo {
   /** Records whose id starts with this prefix page their underlying evidence with dataCursor. */
   dataCursorIdPrefix: string | null;
 }
+/** A live sample a source ships for its smoke check: a search expected to return hits, and a record to read. */
+export interface DatabaseExample {
+  query: string;
+  id: string;
+  taxonId?: number;
+  resource?: DatabaseResource;
+}
 const plain = { taxonId: false, resources: [], dataCursorIdPrefix: null } as const;
 // Mention patterns: acronyms that are also common words or other abbreviations (HPA axis, GEO alone)
 // require the full name or a database-specific context.

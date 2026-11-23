@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BadRequestError, ProviderError, NotFoundError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { databaseJson, recordFromSections, pageOffset, searchCursor, searchToken } from "./DatabaseShared";
 import { isJsonObject, jsonSection, sectionsByKey } from "@/Lib/Evidence/DatabaseRecordText";
 const ENDPOINT = "https://api.platform.opentargets.org/api/v4/graphql";
@@ -175,3 +175,9 @@ function openTargetsSections(
 /** Coverage and query inputs for the database guide. */
 export const openTargetsGuide =
   "opentargets: target annotations, target-disease associations and underlying evidence. Start with target text search; resource=disease with query=ENSG ID pages through that target's associated diseases, not disease-name search. Read returned target/association ID. Association records expose nextDataCursor for the next 50 underlying evidence rows; pass dataCursor and omit text cursor. Aggregate association score and evidence-row resourceScore are different quantities; association does not itself establish causality or drug efficacy.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const openTargetsExamples: readonly DatabaseExample[] = [
+  { query: "SLC7A5", id: "target:ENSG00000103257" },
+  { query: "ENSG00000103257", id: "association:ENSG00000103257:MONDO_0002081", resource: "disease" },
+];

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { recordFromJson } from "./DatabaseShared";
 import { regulatoryData, regulatoryOffset, regulatoryCursor, matchesRegulatoryQuery } from "./RegulatoryData";
 
@@ -85,3 +85,6 @@ export async function readUnionRegister(id: string, signal?: AbortSignal): Promi
 /** Coverage and query inputs for the database guide. */
 export const unionRegisterGuide =
   "eu_union: European Commission human-product decisions by name/substance/indication/EU number; read returned h-number. Orphan designations are excluded. These EU sources do not cover every national authorisation. Official datasets are cached in memory for up to 10 minutes; cold reads may take about a minute.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const unionRegisterExamples: readonly DatabaseExample[] = [{ query: "semaglutide", id: "h1251" }];

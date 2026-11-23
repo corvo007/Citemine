@@ -1,5 +1,5 @@
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { pageOffset, searchCursor, recordFromSections } from "./DatabaseShared";
 import {
   isJsonObject,
@@ -104,3 +104,9 @@ function drugsFdaSections(raw: DatabaseRecord["raw"]): DatabaseRecord["sections"
 /** Coverage and query inputs for the database guide. */
 export const drugsFdaGuide =
   "drugsfda: U.S. approval/application records by drug, ingredient, sponsor or exact NDA/ANDA/BLA number; read returned application ID. Distinguish original approval, supplements and current product marketing status. FDA SPL and NDC listing alone do not establish approval.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const drugsFdaExamples: readonly DatabaseExample[] = [
+  { query: "semaglutide", id: "NDA209637" },
+  { query: "aripiprazole", id: "NDA021436" },
+];

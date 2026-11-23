@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import {
   databaseFetch,
   databaseJson,
@@ -245,3 +245,12 @@ export const uniprotGuide =
 /** Coverage and query inputs for the database guide. */
 export const hpaGuide =
   "hpa: Human Protein Atlas tissue/cell expression and localization annotations; gene-symbol search (e.g. SLC7A5), then human ENSG ID. Human only. Distinguish RNA expression from protein evidence and inspect the measured tissue/cell context.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const uniprotExamples: readonly DatabaseExample[] = [
+  { query: "gene:SLC7A5", id: "Q01650", taxonId: 9606 },
+  { query: "gene:GLP1R", id: "P43220", taxonId: 9606 },
+];
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const hpaExamples: readonly DatabaseExample[] = [{ query: "SLC7A5", id: "ENSG00000103257" }];

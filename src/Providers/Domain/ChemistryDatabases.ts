@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
-import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
+import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
 import { databaseJson, recordFromSections, searchCursor, pageOffset } from "./DatabaseShared";
 import {
   isJsonObject,
@@ -261,3 +261,15 @@ export const pubchemGuide =
 /** Coverage and query inputs for the database guide. */
 export const chemblGuide =
   "chembl: bioactivity, tested targets, molecules, assays and source documents. resource target (default), molecule, activity, assay or document. Target search accepts UniProt accession or text. Activity query requires target CHEMBL ID. Read typed IDs (target:CHEMBL4459). Inspect assay type, target/organism, endpoint, units and relation before comparing potency.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const pubchemExamples: readonly DatabaseExample[] = [
+  { query: "semaglutide", id: "56843331" },
+  { query: "aspirin", id: "2244" },
+];
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const chemblExamples: readonly DatabaseExample[] = [
+  { query: "P43220", id: "target:CHEMBL1784" },
+  { query: "aspirin", id: "molecule:CHEMBL25", resource: "molecule" },
+];

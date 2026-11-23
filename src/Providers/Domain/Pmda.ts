@@ -4,7 +4,13 @@ import { join } from "node:path";
 import { parseHTML } from "linkedom";
 import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { ContentRegion } from "@/Types/Retrieval";
-import { databaseRecordSchema, type DatabaseSearch, type DatabasePage, type DatabaseRecord } from "@/Types/Database";
+import {
+  databaseRecordSchema,
+  type DatabaseSearch,
+  type DatabasePage,
+  type DatabaseRecord,
+  type DatabaseExample,
+} from "@/Types/Database";
 import { databaseFetch, pageOffset, searchCursor } from "./DatabaseShared";
 const CONTEXT =
   "PMDA official document. Confirm product, indication, approval date and document type. A regulatory review and its cited trials are overlapping evidence.";
@@ -127,3 +133,11 @@ export async function readPmda(id: string, extractPdf: ExtractPdfText, signal?: 
 /** Coverage and query inputs for the database guide. */
 export const pmdaGuide =
   "pmda: Japanese product review/approval documents. A targeted official product landing URL (https://www.pmda.go.jp/drugs/.../navi.html) discovers PDFs; read returned PDF URL or landing page. No general drug-name search. Obtain the official landing URL from an available web search/browser tool or a supplied source; do not fabricate it. Inspect indication, population, dates and document type.";
+
+/** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
+export const pmdaExamples: readonly DatabaseExample[] = [
+  {
+    query: "https://www.pmda.go.jp/drugs/2020/P20200410001/navi.html",
+    id: "https://www.pmda.go.jp/drugs/2020/P20200410001/navi.html",
+  },
+];

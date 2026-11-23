@@ -27,6 +27,7 @@
     "package:sea": "yarn build:frontend && node scripts/package-runtime.mjs sea --zip",
     "package:portable": "yarn build:frontend && node scripts/package-runtime.mjs portable --zip",
     "test:retrieval": "tsx scripts/retrieval-regression.ts all",
+    "test:domain": "tsx scripts/domain-smoke.ts",
     "test:frontend": "yarn --cwd frontend test",
     "test:docker": "node scripts/smoke-docker.mjs citemine:local",
     "test:desktop": "yarn --cwd desktop test",
