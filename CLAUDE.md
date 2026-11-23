@@ -90,7 +90,7 @@
 
 标注「下一步」的是用户已定优先事项，其余未排先后。
 
-- **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。自包含与各库记录格式化见 `2026-11-23-self-contained-domain-databases.md`（11-23 已实施三步，剩 MCP 黑盒与其余 8 个库的格式化）。
+- **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。自包含与各库记录格式化见 `2026-11-23-self-contained-domain-databases.md`（11-23 已实施并过了 MCP 黑盒，剩其余 8 个库的格式化）。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；11-16 修了 docext 在 Windows 非 ASCII 路径下加载 ORT 动态库与 TATR 的问题，中文 Windows 虚拟机上修复前后实测、CircleCI 的 Windows 构建与冒烟测试都已通过（GitHub Actions 因账单问题起不来，§8.3）；11-22 三平台首次安装实测与 11-23 修复见 `docs/reports/2026-11-22-desktop-first-install-oobe.md`：Windows SEA 首次本地提取崩溃（docext 缺延迟加载 hook）、首次启动超时、后端退出后无法恢复等已修并入 main，Windows 虚拟机复测通过；剩余：docext 发 0.5.1、真实 x64 Windows 对照、阶段 3 自动更新（其余见该报告「下一步」）。
 
 ### 持续

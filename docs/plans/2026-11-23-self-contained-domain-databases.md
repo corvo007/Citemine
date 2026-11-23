@@ -1,7 +1,7 @@
 # 领域数据库自包含与记录格式化 — 计划
 
 **日期：** 2026-11-23
-**状态：** §2.3 三步已实施（11-23，`076d759b`…`80955136`），结果与偏离见 §7。剩余：MCP 黑盒（§7.4）；其余 8 个库读过真实记录再决定要不要写 `format`
+**状态：** §2.3 三步已实施并过了 MCP 黑盒（11-23，`076d759b`…`11477312`），结果与偏离见 §7。剩余：其余 8 个库读过真实记录再决定要不要写 `format`；等真实 DR 运行统计工具报错比率
 **决定（用户 11-23）：**
 - 领域数据库也按 11-21 的做法自包含；每个库自带记录格式化，与自包含一起做。
 - 记录的默认读法是「核心节原文 + 目录」，核心节由各库的 provider 决定（§6.3 决策 1）。
@@ -136,7 +136,6 @@ provider 文件（`src/Providers/Domain/<名字>.ts`）导出：
 
 ## 5. 下一步
 
-- MCP 黑盒：新开一个 MCP 进程（旧进程在客户端格式化记录，仍按 `all` 读），在不含 CiteMine 代码的项目里用较弱模型做一次数据库查证任务。
 - 其余 8 个库（jRCT、CTIS、EUCTR、EMA、EU Union、HPA、GEO、PMDA）读过真实记录再决定要不要写 `format`。
 - 等 `dr_agent_tool_result` 积累了真实 DR 运行，统计数据库工具的报错与选错库比率（§2.4、§4 的分层触发条件）。
 
@@ -265,8 +264,16 @@ provider 文件（`src/Providers/Domain/<名字>.ts`）导出：
 
 - `category`、`summary` 没有写：§4 的分层目录还没做，字段写了没有读者（「不写当前不需要的抽象」）。分层时再加。
 - 核心节的取舍按第一页（默认 8,000 字符）定：UniProt 的动力学参数（BIOPHYSICOCHEMICAL PROPERTIES）单列一节不进核心；Drugs@FDA 的补充申请不进核心（大申请上 2.5 万字符）；目录放在核心节之前，第一页被截断时仍能看到有哪些节。
-- PubChem 司美格鲁肽的核心节仍有 12k（6 个 IUPAC 名各约 1.5k），按长度排序后分子式、分子量、InChIKey 等都在第一页。
+- PubChem 的长字符串（IUPAC 名、InChI、SMILES、指纹，单行超过 120 字符）另成一节 `names_and_notations`，司美格鲁肽的核心节从 12k 降到 600 字符（`11477312`，§7.5）。
 - 渲染不做二次截断；没写 `format` 的 8 个库仍用 `recordFromJson`，默认读法仍是 `all`。
-- MCP 黑盒没做：本会话的 MCP 进程是旧代码，在客户端格式化记录，测不到新的默认读法。
 - 没有跑 DR 配对（有花费，按计划交用户定）。
+
+### 7.5 MCP 黑盒（Haiku，空文件夹，只用 `mcp__citemine__*`）
+
+原始反馈：`docs/reports/assets/2026-11-23-domain-record-format-pairs/mcp-blackbox-1-stale-process.md`、`mcp-blackbox-2.md`。题目：GLP1R 定位与跨膜区段、LAT1 的 L-leucine Km（不在核心节）、司美格鲁肽 PubChem 性质、Ozempic 的批准与补充申请。
+
+- **第一轮测的是旧进程。** 默认读取一直返回 `Section: all`。监听 `:3000` 的连接查明，所有请求来自 Claude App 13:38 启动的 MCP 进程（重建 `dist/` 之前）；新会话自己拉起的 MCP 进程没被用上。守护进程是新的，所以分节是新的，MCP 一侧的旧格式化丢了 `coreSections`。App 重启后重测。记进了记忆：改 MCP 一侧的代码后要重启 App 里的 MCP，开新会话不够。
+- **第二轮（新进程）：** 默认读取返回 `Section: core`，目录与核心节如设计；4 题答案与原始记录一致。PubChem 一题只用默认读取；LAT1 的 Km 与 Ozempic 的疗效补充按目录读 `kinetics`、`supplements` 一次找到；GLP1R 的跨膜区段要读 `features`，agent 说是猜到的。
+- **据反馈修了三处（`11477312`）：** UniProt `features` 的标题列出该条目有的特征类型（Transmembrane 等）；PubChem 长字符串另成一节，核心节回到一页内；PubChem 的 coverage 写明分子量与质量单位为 g/mol。
+- **反馈里没改的：** 核心节超过一页时（UniProt Q01650 核心 8.8k）agent 没有跟 cursor，页尾已有 `complete: false` 与续读提示；Drugs@FDA 搜索结果的 description 把各产品的上市状态用斜杠连成一串，看不出对应哪个产品，这是改动前就有的写法，留待 Drugs@FDA 搜索结果改版时一起处理。
 
