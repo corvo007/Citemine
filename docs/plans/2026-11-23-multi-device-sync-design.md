@@ -196,7 +196,7 @@
 - **向量**：以 byte-shuffled `float16+zstd` 随论文包同步（全库 1.21 GB，每百篇 ~39 MB），拉取端升回 `float32` 写入 LanceDB 并本地重建 HNSW 索引（~33 秒，顺带清 98 段碎片），不走重调 API 也不传 805 MB `_indices/`；
 - **语篇标签**：随论文包同步（~45 MB 全库 / ~1.5 MB 每百篇），省去 6.25 小时本地 4 核重算；
 - **FTS5 与本机缓存**：纯本地维护/重建，绝不上传；
-- **PDF 原件（2.3 GB）**：默认按需懒拉取（`As Needed`），点击打开 PDF 或 Zotero 导出时由后端按 `blobs/pdf/<sha256>.enc` 拉取解密并本地缓存，提供「全量同步 PDF」选项；
+- **PDF 原件（2.3 GB）**：11-23 改为拉取的第三段、后台下载，按需打开时插队（§4.2 快照版「拉取分三段」）；原设计为默认按需懒拉取（`As Needed`），点击打开 PDF 或 Zotero 导出时由后端按 `blobs/pdf/<sha256>.enc` 拉取解密并本地缓存，提供「全量同步 PDF」选项；
 - **配置与 E2EE**：`settings` 拆出共享加密段与本机隔离段（Zotero、连接器、本地代理、`applied_env` 绝不覆盖），全部对象经客户端口令派生的 `AES-256-GCM` 加密上传。
 
 ### 3.5 被否决的方案
@@ -262,6 +262,8 @@
 
 基准规则：远端每份 manifest 记 `sqliteBase`（全量快照 key）和可选的 `sqliteDelta`（相对该基准的差分 key）。推送端比较差分与全量大小，差分超过全量的一半就改传新全量作基准（同时可丢掉旧差分链）；拉取端本地基准与 manifest 的 `sqliteBase` 一致就下差分，否则下全量。每份差分都相对同一个基准而不是上一份差分，所以落后几次的机器也只要下一个文件。
 
+**拉取分三段（11-23 用户定）**：用户提出参照 Anki——卡片和媒体分开同步，媒体没到之前卡片照样能复习，只是图片、音频不可用。对应到 CiteMine 按重要性递减为 SQLite → LanceDB → PDF：SQLite 到了就能看报告、追问、关键词检索，向量没到时这些论文只靠关键词检索，PDF 没到时按需插队下载。核对代码后确认缺向量不会出错也不会触发重新嵌入，但顺序不能反（向量先到会被孤儿清理删掉）。最大收益在新机器首次同步：从「下完 2.75 GB 约 12 min 才能用」变成「238 MB 约 1 min 能用」。细节见 §4.2 快照版。
+
 **运行中任务的交接规则（两版都适用）**：推送前检查 `TaskRegistry` 里还在运行的 DR / 入库任务，有就不推送，提示用户等它完成或取消后再推。快照会把运行中查询的半截行一起带走，拉取端看到的是一个永远不会结束的「运行中」DR，所以不做「推已完成部分」。DR 一跑 40 分钟，下班关机时还没跑完是最常见的情形。
 
 ---
@@ -317,7 +319,17 @@ s3://<bucket>/<prefix>/
 └── lance/<相对路径>.enc              # LanceDB data/ 下的 fragment、deletion 文件与版本清单，按文件名增量；不传 _indices/
 ```
 
-快照版 manifest 字段：`seq` / `parentSeq` / `schemaVersion` / `deviceId` / `embeddingIdentity` / `sharedSettings` 同按论文打包版；`sqliteBase`（全量快照 key + 解压后内容哈希）、`sqliteDelta`（可选，差分 key + 还原后内容哈希）；`lanceFiles`（该版本需要的全部文件路径 + 哈希，拉取端只下本地缺的）。删库熔断按快照里 `works` / `queries` 的行数对比本地计算。拉取：下载差分（本地基准哈希与 `sqliteBase` 一致时）或全量到临时文件 → 还原并核对内容哈希 → 保存为新的本地基准 → 停写后原子替换 `app.db` → 重建 FTS5 → 补齐 Lance 文件 → 本地重建索引。
+快照版 manifest 字段：`seq` / `parentSeq` / `schemaVersion` / `deviceId` / `embeddingIdentity` / `sharedSettings` 同按论文打包版；`sqliteBase`（全量快照 key + 解压后内容哈希）、`sqliteDelta`（可选，差分 key + 还原后内容哈希）；`lanceFiles`（该版本需要的全部文件路径 + 哈希，拉取端只下本地缺的）。删库熔断按快照里 `works` / `queries` 的行数对比本地计算。`pdfBlobs`（该版本存在的 `contentHash` 列表）。
+
+**拉取分三段，按重要性递减（11-23 用户定，参照 Anki 先卡片、后媒体）**：
+
+1. **SQLite（阻塞，完成即可用）**：下载差分（本地基准哈希与 `sqliteBase` 一致时）或全量到临时文件 → 还原并核对内容哈希 → 保存为新的本地基准 → 停写后原子替换 `app.db` → 写回本机状态 → 重建 FTS5。完成后报告、追问、关键词检索都能用；日常是几 MB 到几十 MB，新机器首次是 238 MB（30 Mbps 约 1 min）。
+2. **LanceDB（后台，可续传）**：按 `lanceFiles` 下载本地缺的数据文件和删除标记文件，全部到齐后最后写版本清单，再本地重建索引。清单写入前表停在旧版本，状态一致，只是缺新向量；中途断开时已下好的文件保留，下次只补缺的。这一段持 `lanceWriteLock`，期间本机入库排队等待。缺向量的论文 `embedding_status` 已是 `ready`，ANN 查不到它们、FTS 照常命中，检索自动退化为「这几篇只靠关键词」，不会触发重新嵌入；「找相似论文」对它们暂时返回空。界面显示「向量同步中，N 篇新论文暂时只能关键词检索」。
+3. **PDF（后台，最低优先级）**：按 `pdfBlobs` 下载本地缺的 PDF。用户打开某篇 PDF 或 Zotero 导出要用时，这一篇插到队首（§4.2.3 护栏 4）；磁盘小的机器可以在设置里关掉后台下载，只保留按需拉取。
+
+**顺序不能反**：启动维护会删除「论文已不存在的向量」（`EmbeddingWriter` 的孤儿向量清理），如果向量先到、论文行还没到，这些向量会被当成孤儿删掉。PDF 与 Lance 文件都按内容或唯一文件名寻址（`papers/<sha256>.pdf`、Lance 数据文件名唯一），不会出现 Anki 媒体那种同名冲突，不需要合并。
+
+推送顺序与拉取相反：先上传 Lance 文件、PDF 和 SQLite 快照或差分，最后 Create-Only 写 manifest 提交，保证远端任何时刻都是完整的一版。下班前推送要等全部传完再关机，界面显示进度。
 
 **交接前置检查（两版共用）**：`TaskRegistry` 有运行中的 DR / 入库任务时拒绝推送（§3.6）。
 
@@ -445,7 +457,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | **阶段 1：单点远程真源** | SSE 20s 心跳 + `X-Accel-Buffering: no`；`Tailscale-User-Login` 可信头鉴权（按 Host 区分本机 / 远程）；非本机 Host 禁 `/shutdown`；扩展放开 HTTPS + `Bridge` 多连接器；可选 `CITEMINE_URL`；补一份 Tailscale Serve 部署文档 | **小（2–4 天）** | B 机浏览器经 Tailscale Serve 完整跑通 40 min DR 不掉线；经 `<node>.ts.net` 不带身份头的请求读不到 `/api/settings`，本机 `localhost` 访问不受影响；A/B 两端扩展同时配对不互踢、均可正常导入论文；手机/iPad 浏览器可正常查看 DR 与发起快搜 |
 | **阶段 2 前置** | ~~DR 事件去重落地~~（11-23 已实施）；启用 `Migrations.ts` 与 `user_version`；`settings` 共享段/本机段白名单拆分 | **中（约 1 周，不含去重本身）** | 新旧版 DB 迁移自检通过；模拟合并远端 `sharedSettings` 后本机 Zotero 路径与 `browser-connector.json` 不变 |
-| **阶段 2A：快照版接力与异地备份** | 最小 S3 客户端（关 `aws-chunked` checksum + R2/OSS/COS Create-Only 适配 + Preflight 探针）；`zstd` + `AES-256-GCM` E2EE；`VACUUM INTO` 快照推拉 + 相对基准的 zstd 二进制差分（差分超过全量一半时换新基准）+ 拉取端重建 FTS5；LanceDB 按文件增量 + 本地重建索引；递增 manifest 状态机；运行中任务拒绝推送；本机状态不进快照、拉取后写回；本地改动检测（逻辑哈希）；按需 PDF；写前提醒横幅；`412/409` 显式选边 + 冷备份；>20% 删库熔断；手动 GC | **中到大（约 1.5–2 周，实测 `VACUUM INTO` 后细估）** | 用真实 **Cloudflare R2 + 阿里云 OSS（或腾讯云 COS）** 两套桶实测：探针拦截开启版本控制的 OSS 桶；空目录从桶恢复后快搜 / DR / 追问 / 向量检索与源库一致（也即备份恢复验收）；记录一次日常交接的推送与拉取耗时，日常交接只传差分；落后几次推送的机器只下一个差分即可还原，还原后内容哈希与推送端一致；有 DR 在跑时推送被拒；B 机拉取后本机 Zotero 路径、`applied_env` 与库的 Zotero 游标不变；B 机拉取后只浏览不写时检测不报改动，入库一篇后检测报改动；B 机无本地 PDF 时点开 DR 报告里的 PDF 链接能透明加载；制造双写触发 `412/409` 且冷备份可恢复；模拟空库推送触发熔断；桶内任意对象无明文标题或 API Key |
+| **阶段 2A：快照版接力与异地备份** | 最小 S3 客户端（关 `aws-chunked` checksum + R2/OSS/COS Create-Only 适配 + Preflight 探针）；`zstd` + `AES-256-GCM` E2EE；`VACUUM INTO` 快照推拉 + 相对基准的 zstd 二进制差分（差分超过全量一半时换新基准）+ 拉取端重建 FTS5；LanceDB 按文件增量 + 本地重建索引；递增 manifest 状态机；运行中任务拒绝推送；本机状态不进快照、拉取后写回；本地改动检测（逻辑哈希）；三段式拉取（SQLite → LanceDB → PDF，后两段后台可续传，打开 PDF 时插队）；写前提醒横幅；`412/409` 显式选边 + 冷备份；>20% 删库熔断；手动 GC | **中到大（约 1.5–2 周，实测 `VACUUM INTO` 后细估）** | 用真实 **Cloudflare R2 + 阿里云 OSS（或腾讯云 COS）** 两套桶实测：探针拦截开启版本控制的 OSS 桶；空目录从桶恢复后快搜 / DR / 追问 / 向量检索与源库一致（也即备份恢复验收）；记录一次日常交接的推送与拉取耗时，日常交接只传差分；落后几次推送的机器只下一个差分即可还原，还原后内容哈希与推送端一致；有 DR 在跑时推送被拒；B 机拉取后本机 Zotero 路径、`applied_env` 与库的 Zotero 游标不变；B 机拉取后只浏览不写时检测不报改动，入库一篇后检测报改动；新机器拉完 SQLite 即可看报告、追问、关键词检索，向量与 PDF 在后台补齐；向量下载中途断网后重启能续传、不重下已完成文件；向量未到齐时检索不报错、不触发重新嵌入；PDF 后台队列未到时点开 DR 报告里的 PDF 链接能插队加载；制造双写触发 `412/409` 且冷备份可恢复；模拟空库推送触发熔断；桶内任意对象无明文标题或 API Key |
 | **按论文打包版（不排期）** | 只在 Lance 的 f32 流量成为瓶颈时才考虑（§3.6）：`works`/`queries` Bundle 打包导入（f16↔f32 向量 + 语篇）、rev 计算（脏标记或内容哈希）、修超 8k 字符向量导入键；manifest 协议不变 | **大（约 1.5 周）** | 新增 50 篇增量推送/拉取 <10s；与 2A 快照恢复出的库逐表比对一致 |
 
 ---
@@ -464,7 +476,7 @@ sequenceDiagram
 - 思源笔记 / DejaVu：[README](https://raw.githubusercontent.com/siyuan-note/dejavu/main/README.md)、[repo.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/repo.go)、[store.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/store.go)、[cloud/s3.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/cloud/s3.go)、[sync_lock.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/sync_lock.go)、[sync_merge.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/sync_merge.go)、[siyuan#6513](https://github.com/siyuan-note/siyuan/issues/6513)、[#14053](https://github.com/siyuan-note/siyuan/issues/14053)、[#16199](https://github.com/siyuan-note/siyuan/issues/16199)、[#19109](https://github.com/siyuan-note/siyuan/issues/19109)、[#10205](https://github.com/siyuan-note/siyuan/issues/10205)、[#12883](https://github.com/siyuan-note/siyuan/issues/12883)、[#18556](https://github.com/siyuan-note/siyuan/issues/18556)
 - Joplin：[sync.md](https://raw.githubusercontent.com/laurent22/joplin/dev/readme/dev/spec/sync.md)、[s3.md](https://raw.githubusercontent.com/laurent22/joplin/dev/readme/apps/sync/s3.md)、[LockHandler.ts](https://raw.githubusercontent.com/laurent22/joplin/dev/packages/lib/services/synchronizer/LockHandler.ts)、[ResourceFetcher.ts](https://raw.githubusercontent.com/laurent22/joplin/dev/packages/lib/services/ResourceFetcher.ts)、[joplin#10407](https://github.com/laurent22/joplin/issues/10407)、[PR #11377](https://github.com/laurent22/joplin/pull/11377)、[joplin#7874](https://github.com/laurent22/joplin/issues/7874)
 - Zotero：[Sync](https://www.zotero.org/support/sync)、[Sync Preferences](https://www.zotero.org/support/preferences/sync)、[Data Directory in Cloud Storage](https://www.zotero.org/support/kb/data_directory_in_cloud_storage_folder)、[Transferring a Library](https://www.zotero.org/support/kb/transferring_a_library)、[Web API v3 Syncing](https://www.zotero.org/support/dev/web_api/v3/syncing)
-- Anki：[Syncing](https://docs.ankiweb.net/syncing.html)、[Sync Server](https://docs.ankiweb.net/sync-server.html)、[`ankitects/anki` sync/collection](https://raw.githubusercontent.com/ankitects/anki/main/rslib/src/sync/collection/meta.rs)
+- Anki：[Syncing](https://docs.ankiweb.net/syncing.html)、[Media](https://docs.ankiweb.net/media.html)、`rslib/src/sync/media/{mod,syncer,changes,upload,download}.rs`（卡片与媒体两套同步、媒体按批记进度可续传、同名冲突服务器优先；11-23 复查，用于三段式拉取）、[Sync Server](https://docs.ankiweb.net/sync-server.html)、[`ankitects/anki` sync/collection](https://raw.githubusercontent.com/ankitects/anki/main/rslib/src/sync/collection/meta.rs)
 - Calibre：[FAQ](https://manual.calibre-ebook.com/faq.html)、[Content Server](https://manual.calibre-ebook.com/server.html)
 - 自托管鉴权参考：[Open WebUI `env.py`](https://raw.githubusercontent.com/open-webui/open-webui/main/backend/open_webui/env.py)、[Paperless-ngx `configuration.md`](https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/configuration.md)、[Calibre-Web Reverse Proxy](https://raw.githubusercontent.com/wiki/janeczku/calibre-web/Setup-Reverse-Proxy.md)
 
