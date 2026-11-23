@@ -1,7 +1,7 @@
 # DR 事件存储去重 — 设计
 
 > 日期：2026-11-23
-> 状态：设计完成，待实施
+> 状态：已实施并回填本机库（11-23，`ec793137` 代码、`cce049b2` 回填脚本），结果与偏离见 §8；剩余：下一次真实 DR 运行后核对实时页面与刷新回放一致、记录新运行体积
 > 调研类型：方向型
 > 相关：`docs/reports/2026-11-01-backend-performance-audit.md`（#1 去 `rawRecord`、#16 残留检查点）；`docs/reports/2026-10-27-dr-finalization-checkpoints.md`（写作检查点）；`docs/plans/abandoned.md`「存量回填与重处理」（本文改变其中一项，见 §3.6）
 
@@ -208,6 +208,18 @@ dr_checkpoints
 
 都是按 JSON 长度估的，实施第 1 步先在副本库实测。
 
+**实测（11-23，副本库，SQL 模拟回填后 VACUUM）：**
+
+| | 回填前 | 回填后 |
+|---|---|---|
+| `dr_events` + `dr_run_evidence` + `dr_checkpoints` + 索引 | 371 MB | 243 MB（事件 116.5、证据 112.9、检查点 9.3、索引 4.7） |
+| 库文件 | 1.63 GB | 1.50 GB |
+| 11-01 后的 24 个运行 | 108 MB | 70 MB（事件 25.1、证据 39.8、检查点 4.8），−35% |
+
+新运行比预估的 55–60% 省得少：证据表存的是完整 `RetrieveResult`（平均 2.3 KB/段，其中正文 1.6 KB），比 facts 里缺字段的版本大；每个运行注册表约 1,200 段，大多没被引用，但续跑需要。证据表里 `paper_passage`（旧运行只在 facts 里的段落）占 39.8 MB。剩下最大的是 facts 的 `references`（24.2 MB，§6）和 `dr_agent_thinking`（18.6 MB）。
+
+模拟里证据表用的是带 rowid 的表加 `UNIQUE(query_id, canonical_id)`：`WITHOUT ROWID` 实测 159.5 MB，大值在 WITHOUT ROWID 表里溢出效率低，所以不用。
+
 ## 5. 实施步骤
 
 | 阶段 | 范围 | 改动量 | 验收 |
@@ -239,3 +251,44 @@ dr_checkpoints
 **本机数据**：`data/app.db` 只读查询（11-23）；副本库上的 VACUUM 与删除计时
 
 **用户决定（11-23）**：§3.1–3.6 各节
+
+## 8. 实施结果（11-23）
+
+### 8.1 与设计的偏离
+
+- **固定计划的 plan 事件只给新运行补发**，回填不补。§4.5 原写「旧运行评估者的计划从它第一条快照补出来」：要插行就得整体挪 seq，而页面的计划视图只读 plan 事件、要完整列表的 `resume-dr` 读的是事件文件而不是库里的行，补了没有读者。
+- **106 条旧证据不进证据表**：83 条 FDA 说明书早于 `applicant` 字段、23 条论文段早于 `chunkIndex`，按现在的 schema 解析不了，也没有代码能用它们续跑。章节事件照样只带 id；这些记录在报告的 `references` 里还在。脚本统计后跳过，不补造字段。
+- **回填顺带去掉 16 条旧 facts 里 `references` 的 `rawRecord`**（11-01 前写入，共 16 MB）。这是 11-02 列入放弃清单的那一项，由本次回填覆盖（§3.6）。
+- **证据表用带 rowid 的表加唯一索引**，不用 `WITHOUT ROWID`：模拟时后者 159.5 MB、前者 112.9 MB（§4.6）。
+- §4.3 的 `test-dr-e2e.ts` 不用改：它只读 `action`、`agentId`、`status`、`final`。
+
+### 8.2 验证
+
+| 项 | 结果 |
+|---|---|
+| typecheck（前后端）、lint、`db:sql --check` | 通过 |
+| 前端 Dr 页测试 | 8 个文件 32 项通过 |
+| `test-dr-report-architecture` / `test-dr-fda` / `test-dr-clinical-trials`（副本库） | 135 / 39 / 27 通过 |
+| 仓储往返（副本库临时脚本） | 13 项通过：检查点存 id、读回顺序与内容一致、后写覆盖、facts 行只存 id 且回放与实时同形、`paper_passage` 只供 facts、done 运行 8 天前的检查点被清、失败运行保留、删运行级联 |
+| 回放前后对比：7 个运行（最大的 4 个、新运行 3 个、一个失败运行），旧代码读原库 vs 新代码读回填库 | 每类事件归一化后逐条一致；快照帧 17.2 → 3.8 MB（`dr-writer-replay-20261024b`）、9.6 → 3.7、7.8 → 5.5 MB；构建用时 127 → 49 ms，新运行持平（77–88 ms） |
+| 续跑：5 份检查点（3 份写作、评估完成、研究中各 1） | 新存储读出与原检查点行 `JSON.stringify` 完全一致 |
+| `resume-dr --mode write`（`dr-test-1795070243873`） | 读到写作检查点与 20,573 字评估，进入写作阶段后停止 |
+| `resume-dr --draft-events`（11-19 崩溃文件，章节证据改成 id） | 从证据表恢复 4/10 节与 68 条证据，从第 5 节接着写；不给 `--query-id` 时报错 |
+| 回填 `--verify`（本机库，先 `VACUUM INTO data/app.db.bak-20261123-pre-dr-dedup`） | 108 个运行 5.4 s，0 处不一致；`integrity_check` ok，外键无违例 |
+
+### 8.3 体积（本机库，回填并 VACUUM 后）
+
+| | 前 | 后 |
+|---|---|---|
+| `dr_events` | 371 MB | 109.3 MB |
+| `dr_run_evidence` + `dr_checkpoints` + 索引 | — | 125.1 MB |
+| 合计 | 371 MB | 234 MB（−37%） |
+| `data/app.db` | 1.64 GB | 1.49 GB |
+
+13 份检查点里 11 份属于 done 运行；下次启动守护进程时，其中 8 份（早于 11-16）会被 7 天规则清掉（副本库上实测）。
+
+### 8.4 下一步
+
+- 下一次真实 DR 运行：核对实时页面与刷新后的回放一致，记下新运行的 `dr_events` 与证据表体积（新运行的实测只来自回填，没有一次完整运行）。
+- 备份 `data/app.db.bak-20261123-pre-dr-dedup`（1.63 GB）确认无误后可删。
+- §6 的 facts `references` 与 `queries.references` 重复（约 24 MB）仍未处理。

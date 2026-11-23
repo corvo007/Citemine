@@ -23,6 +23,13 @@
 - 没有全局「当前库」：读取默认全库，写入显式给出目标库（`docs/plans/2026-10-27-remove-global-active-library.md`）；`libraries.origin = deep_research` 的是 DR 隐藏库，选库处与 `list_libraries` 不列出，论文上只以标签显示（`docs/plans/2026-10-25-library-tags-ui.md`）
 - LanceDB ANN 用 workId BTree 标量索引预过滤；有新行时 `table.optimize()` 追加的增量索引永不合并、挡住碎片回收，只能 `createIndex(replace: true)` 重建；停在 0.26.2（升级与 float16 暂缓，见 `docs/plans/shelved.md`）
 
+## DR 运行的存储
+
+- `dr_events`：页面看到的每个事件一行（实时推送与回放同形）。大证据不进事件：章节事件带 `evidenceIds`，`dr_writing_facts` 行里是 `evidenceChunkIds`（实时推送仍是全量，回放时 `Replay.ts` 从证据表补回）；待办 plan 带 `items`，check / skip 只带改动的 `item`
+- `dr_run_evidence`：一个运行的证据每条一行（`query_id + canonical_id`，后写覆盖，不含 `rawRecord`）。冻结快照，不引用论文库；随运行级联删除。11-23 前的运行里只在 facts 出现过的段落是 `paper_passage`（只有页面要的字段，不能用于续跑）
+- `dr_checkpoints`：每个运行最新一份阶段检查点，写作检查点的论文注册表存 id。done 运行的检查点启动时 7 天后清掉，失败 / 取消的保留以便续跑
+- 读写都经 `Services/Query/DeepResearch/RunEvidenceRepository.ts`；设计与实测见 `docs/plans/2026-11-23-dr-event-storage-dedup.md`
+
 ## 检索管线
 
 ```

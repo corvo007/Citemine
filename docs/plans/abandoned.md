@@ -9,7 +9,7 @@
 | Benchmark 评测（LitQA2 等） | `docs/research/2026-03-29-academic-agent-benchmark-survey.md` | 类目错配（单问单答 vs 多段叙事 + 溯源）；改用自用信号 + 盲评 + 固定回归集（盲评由 LLM 判官完成，规则见 `docs/plans/2026-11-07-second-stage-evidence-selection.md`「评测方法」） |
 | Google Scholar / 浏览器搜索与下载 | `docs/research/2026-04-15-google-scholar-investigation.md` | 10-23 代码已删：自动化不可靠且与现有源重叠；patchright / playwright 移出依赖 |
 | `serve --config` 支持 .env | — | dev-only，自己转 JSON 即可 |
-| 存量回填与重处理：468 篇 PDF 重提取、网页全文存量重处理、166 条历史运行补标题、96 条 DR 运行补用时与费用；11-02 又加上 17 条 DR 事件去 `rawRecord`、115 篇页眉残留、旧 Markdown 转义段落（`docs/reports/2026-11-01-feature-acceptance-round2.md` 末节） | — | 10-26 用户决定：新入库的正确即可，存量不回填（作者、期刊已回填，见归档） |
+| 存量回填与重处理：468 篇 PDF 重提取、网页全文存量重处理、166 条历史运行补标题、96 条 DR 运行补用时与费用；11-02 又加上 115 篇页眉残留、旧 Markdown 转义段落（`docs/reports/2026-11-01-feature-acceptance-round2.md` 末节） | — | 10-26 用户决定：新入库的正确即可，存量不回填（作者、期刊已回填，见归档）。11-02 列入的「17 条 DR 事件去 `rawRecord`」由 11-23 DR 事件存储去重的一次性回填覆盖（用户 11-23 选回填，`docs/plans/2026-11-23-dr-event-storage-dedup.md` §3.6） |
 | 阅读页（论文全文阅读：PDF viewer、HTML 入库论文的 Markdown 渲染） | `docs/plans/2026-05-06-html-content-display-notes.md` | 10-27 用户决定：文献阅读器已经很多，没必要再做一个；论文在本产品里是存储介质（见产品定位）。原先以它为前提的：存量 chunk 清洗（随之放弃，见下行）、报告图表的 PDF 导出 |
 | 存量 chunk 清洗 | `docs/plans/2026-05-06-chunk-cleanup-design.md` | 10-27 用户决定：原定阅读页做完后再按高亮方案倒推，阅读页放弃后无从倒推；与 10-26「存量不回填」同类，新入库的正确即可 |
 | 旧向量库重建前入库回滚 | `docs/plans/2026-10-22-post-july-review-followups.md` | 10-29 用户决定放弃修复；保留旧向量库的重建保护，不再挂起此项 |
