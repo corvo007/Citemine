@@ -63,6 +63,39 @@ docext（PP-DocLayoutV3 + TATR + MuPDF 文字层）属于第二档，不属于�
 
 规则库在阅读顺序上和模型方案差距很小，差距主要在表格上。但这套语料不全是论文，在它上面拉开的差距不能直接搬到我们的场景。
 
+## 3b. 第二轮：同档其他项目（11-23 用户追问「还有其他的类似项目吗」）
+
+**GROBID + PP-DocLayout-L 版面遮罩**（arXiv 2609.26381，2026-09 预印本）
+
+这是最接近 docext 的一项，原因有三：只面向学术 PDF；用 PMC 的 JATS 当标准答案；版面模型和 PP-DocLayoutV3 同属一个系列；全程跑在 CPU 上。
+
+- **做法：** 先用 PP-DocLayout-L 找出图、表、图注、页眉、页脚、页码。图表区域的 token 交给 GROBID 的图表模型处理，页眉页脚和页码直接丢掉，其余部分照旧走 GROBID 的全文模型。
+- **语料：** PMC Bioinformatics 1,926 篇（八成是 2010–2011 年的）、PMC Materials Science 2,595 篇。
+
+| 正文（对 JATS） | NS（Bio / Mat） | CER（Bio / Mat） | 段落 P | 段落 R |
+| --- | --- | --- | --- | --- |
+| GROBID+PP | 0.935 / 0.939 | 0.069 / 0.061 | **0.885 / 0.901** | 0.903 / 0.917 |
+| MinerU 2.5（VLM，A100） | **0.942** / 0.869 | 0.066 / 0.165 | 0.849 / 0.797 | 0.970 / 0.885 |
+| Docling（GPU） | 0.903 / 0.771 | 0.102 / 0.320 | 0.685 / 0.633 | 0.932 / 0.874 |
+| dots.ocr（A100） | 0.910 / **0.950** | 0.101 / 0.057 | 0.658 / 0.760 | 0.959 / 0.972 |
+
+- **表格**（PubTables，TEDS）：GROBID+PP 0.715，Docling 0.858。表格结构是它的短板，表格模型只用 75 个样本训练。
+- **成本：** 在 CPU 上比最便宜的 GPU 方案（Docling）低 2.7–3.2 倍，比生成式方案低 10–14 倍。版面检测每页约 0.41–0.47 秒。
+- **对我们的意义：**
+  - 它是唯一一个和我们评测口径接近的公开数据点：PMC、JATS、CPU、版面模型。
+  - 但指标不同。它用 NS、段落 P/R；我们用 5-gram 召回、LIS 阅读顺序、邻接 F1。数字不能直接比。要比，就得在我们的 300 篇上补算 NS 和段落 P/R，或者把 GROBID+PP 跑进我们的评分器。
+  - GROBID 还会解析参考文献和元数据，但这两样我们已经从 API 拿到，不构成独占格。
+
+**其他同档项目**（数据少，只记一句）
+
+| 项目 | 情况 |
+| --- | --- |
+| PP-StructureV3（PaddleOCR 3） | 版面 + 表格 + 公式流水线，OmniDocBench 编辑距离 EN 0.145（厂商数据）；轻量版在 CPU 上每篇约 4.4 秒（厂商数据）。它和 docext 用的是同一家的版面模型 |
+| Unstructured `hi_res` | olmOCR 38.0（pdf-cpu-bench），每页 7.5 秒 |
+| Pix2Text | 版面 + 表格 + 公式 OCR，偏公式，没找到学术语料上的数据 |
+| RAGFlow DeepDoc、Kreuzberg、nv-ingest | 没找到公开基准；nv-ingest 用的 Nemotron-Parse 要 GPU |
+| pdf-craft | 基于 DeepSeek OCR，面向扫描书籍，赛道不同 |
+
 ## 4. 判断
 
 1. **对规则库，用户的判断成立。** pagesift、pymupdf4llm、liteparse 这一档，在表格和学术版式上普遍不如带版面模型的方案。unpdf、pdf-inspector 的自报分数在通用语料上逼近模型方案，但没有独立复核，也没有在论文语料上测过。
@@ -75,7 +108,7 @@ docext（PP-DocLayoutV3 + TATR + MuPDF 文字层）属于第二档，不属于�
 
 ## 5. 下一步（待用户决定）
 
-在现成的 300 篇 JATS 评测（`work/layout-eval/`）上加三个对照：MinerU 4 `basic`（CPU）、Docling 默认、Marker 2 `fast`。全部本地运行，不花钱。比较的指标沿用原有的：正文召回、阅读顺序、表格识别与结构 F1，外加每篇耗时。运行前要确认三点：脚本还在不在；MinerU 的许可证条款（「Apache-2.0 + terms」）；Marker 权重的 OpenRAIL-M 营收上限。后两点只影响能不能集成，不影响能不能评测。
+在现成的 300 篇 JATS 评测（`work/layout-eval/`）上加对照：MinerU 4 `basic`（CPU）、Docling 默认、Marker 2 `fast`，再加上 GROBID+PP（如果它的代码已经公开）。同时补算 NS 和段落 P/R，这样能和 2609.26381 的数字对上。全部本地运行，不花钱。比较的指标沿用原有的：正文召回、阅读顺序、表格识别与结构 F1，外加每篇耗时。运行前要确认三点：脚本还在不在；MinerU 的许可证条款（「Apache-2.0 + terms」）；Marker 权重的 OpenRAIL-M 营收上限。后两点只影响能不能集成，不影响能不能评测。
 
 ## 来源
 
@@ -86,3 +119,6 @@ docext（PP-DocLayoutV3 + TATR + MuPDF 文字层）属于第二档，不属于�
 - firecrawl pdf-inspector：https://github.com/firecrawl/pdf-inspector
 - unpdf：https://github.com/iyulab/unpdf （`docs/BENCHMARKS.md`）
 - olmOCR-bench：https://huggingface.co/datasets/allenai/olmOCR-bench
+- GROBID+PP：https://arxiv.org/abs/2609.26381 （HTML 版只读到了前 4 万字符，附录没有读）
+- PP-StructureV3：http://www.paddleocr.ai/main/en/version3.x/algorithm/PP-StructureV3/PP-StructureV3.html ，https://arxiv.org/html/2507.05595v1
+- 表格基准（规则库落后于学习方法）：https://arxiv.org/html/2603.18652v1
