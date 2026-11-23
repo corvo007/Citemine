@@ -342,7 +342,7 @@ s3://<bucket>/<prefix>/
 
 | 中断时刻 | 远端状态 | 本机状态 | 重启后怎么做 |
 | --- | --- | --- | --- |
-| 推送：打快照或上传途中 | 仍是上一版完整的 manifest，多出一些没被引用的对象 | 本机库没动；临时快照文件残留 | 删临时文件，重新推送。对象 key 按内容哈希命名（`sqlite/base-<sha256>`、`delta-<sha256>`、PDF 的 sha256、Lance 文件名本身唯一），已传上去的 `HeadObject` 存在就跳过，不重传；不同内容不会撞同一个 key，所以重推不会被 Create-Only 拦下。没被引用的对象由保守 GC 7 天后清理。大文件走分片上传时，桶上配「未完成分片上传 N 天后中止」的生命周期规则（R2 / S3 / OSS / COS 都支持），不然残留分片一直计费 |
+| 推送：打快照或上传途中 | 仍是上一版完整的 manifest，多出一些没被引用的对象 | 本机库没动；临时快照文件残留 | 删临时文件，重新推送。对象 key 按内容哈希命名（`sqlite/base-<sha256>`、`delta-<sha256>`、PDF 的 HMAC key、Lance 文件名本身唯一），已传上去的 `HeadObject` 存在就跳过，不重传；不同内容不会撞同一个 key，所以重推不会被 Create-Only 拦下。没被引用的对象由保守 GC 7 天后清理。大文件走分片上传时，桶上配「未完成分片上传 N 天后中止」的生命周期规则（R2 / S3 / OSS / COS 都支持），不然残留分片一直计费 |
 | 推送：manifest 已写入，`head.pointer` 或本机 `syncedSeq` 还没更新 | 已是新版本 | 不知道自己推送成功了 | 远端 manifest 的 `deviceId` 是自己、内容哈希等于本机当前哈希，就认作自己的推送并补记 `syncedSeq`。`head.pointer` 只是加速用的：拉取方读到旧 seq 后再探测 `manifests/<seq+1>` 是否存在，直到 404 |
 | 拉取第 1 段（SQLite）`rename` 之前 | 不变 | 旧 `app.db` 完整，临时文件残留 | 删临时文件，重新拉取。本机状态写回和 FTS 重建都在临时文件上做完再 `rename`，所以不会出现「库换了、本机设置还没写回」的中间态（快照里的 `settings` 表是空的，那个中间态启动会被当成首次安装写入默认设置） |
 | 拉取第 1 段 `rename` 之后、本地基准文件保存之前 | 不变 | 新库已就位 | 下次拉取时本地基准哈希对不上 `sqliteBase`，自动改下全量，只是多传一次 |
@@ -374,7 +374,11 @@ s3://<bucket>/<prefix>/
 
 #### 4.2.1 S3 桶对象布局与加密格式（按论文打包版，不排期）
 
-全部对象在客户端先经 `zstd` 压缩，再用 `node:crypto` 的 `AES-256-GCM`（每对象随机 96-bit IV + AAD 绑定对象完整 Key + 128-bit AuthTag；主密钥由用户同步口令经 `scrypt` + `repo.json` 随机盐派生）加密上传：
+全部对象在客户端先经 `zstd` 压缩，再用 `node:crypto` 的 `AES-256-GCM`（每对象随机 96-bit IV + AAD 绑定对象完整 Key + 128-bit AuthTag；主密钥由用户同步口令经 `scrypt` + `repo.json` 随机盐派生）加密上传。
+
+**全部对象一律加密，包括 LanceDB 文件与 PDF（11-24 复核）**：曾考虑为性能不加密 Lance 与 PDF，否决。加密不占时间：AES-256-GCM 实测约 2.4 GB/s（258 MB 108 ms，Node 单线程，Apple Silicon 与近十年 x86 都有 AES 硬件指令），Lance 2.5 GB + PDF 2.3 GB 合计约 2 s，而同样数据在 30 Mbps 下要约 12 min。不加密的代价：Lance 表除 `vector` 外还有 `caption`（图表标题原文）、`workId`、`objectType`、`pageNum` 等列，且 4096 维向量可被近似反演回原文（Vec2Text 等公开研究），等于正文片段明文；PDF 多为用校园网权限取得的付费论文，明文存进官方桶会让服务方成为版权内容的存储方，也与「不会也不能审查」（商业化文档 §5）矛盾；自备桶误设公开时会整批泄露；加密与不加密两套规则多一种出错方式。
+
+**PDF 对象 key 不用明文哈希**：`blobs/pdf/<sha256>.enc` 的文件名会暴露「这个用户存了哪篇论文」——任何持有同一份 PDF 的人算一下 sha256 就能对上。改为 `blobs/pdf/<HMAC-SHA256(子密钥, 明文 sha256)>.enc`，子密钥由主密钥派生；本地仍可按明文 sha256 去重，manifest（加密）里记明文 sha256 与对象 key 的对应。Lance 数据文件名本身随机；SQLite 快照 key 是该用户独有快照的明文哈希，别人没有同一份文件，对不上，不受影响。key 都按明文内容（或其 HMAC）而不是密文算，因为每次加密用随机 IV、密文每次不同，按密文算 key 会让重推无法跳过已上传的对象：
 
 ```text
 s3://<bucket>/<prefix>/
@@ -391,7 +395,7 @@ s3://<bucket>/<prefix>/
 ├── queries/                    # 不可变查询与 DR 数据包
 │   └── <queryId>_v<rev>.enc    # queries + query_filters + contexts + media + dr_events + followups
 └── blobs/                      # 可选按需大附件（内容寻址）
-    └── pdf/<sha256>.enc        # 对应 data/papers/<sha256>.pdf
+    └── pdf/<hmac>.enc          # 对应 data/papers/<sha256>.pdf，key 为 HMAC(子密钥, sha256)
 ```
 
 查询包名为「不可变」，实际上查询会持续变化：追问会追加、done 运行的检查点 7 天后清理，每变一次升 `rev`，整包（含该查询的全部 `dr_events`，每运行几 MB）重传。`rev` 可以在推送时按内容哈希计算，替代在每个写路径上打 `sync_dirty`；两种做法进入增量版前再比较（脏标记要覆盖全部写路径，漏一处即静默不同步，教训 #56）。
@@ -446,7 +450,7 @@ sequenceDiagram
 1. **写前提醒（事前拦截）**：启动时及发起入库/DR 前轻查 `head.pointer`，若远端领先立刻在界面顶部亮横幅提示「另一台设备有新提交，建议先拉取」。
 2. **异常删库熔断**：拉取远端 `manifest` 计算出将删除本地超过 **20%**（且 ≥ 5 篇）的 `works` 或 `queries` 时，自动暂停并要求用户二次确认，防空库或异常状态传爆两端。
 3. **意外分叉处置**：碰 `412/409` 时展示两机增删摘要，提供：(a) **以远端为准**（先自动将本机 `app.db` 备份至 `data/backups/pre-sync-<ts>.db` 再对齐远端）；(b) **以本机为准推进为 `seq+1`**（远端旧 `manifest` 仍作为不可变历史留在桶里随时可回滚）。
-4. **PDF 按需懒拉取**（默认行为）：`GET /api/papers/:id/pdf` 与 Zotero 导出检测到本地 `data/papers/<hash>.pdf` 缺失、但已配置 S3 且该 `contentHash` 在 manifest 的 `pdfBlobs` 里时，透明从 `blobs/pdf/<sha256>.enc` 下载解密写入 `data/papers/` 并流式返回（单 `contentHash` 做 in-flight 去重防并发重复下载）；不在 `pdfBlobs` 里（来源机器关了 PDF 上传）时返回「PDF 只在另一台设备上」的提示与落地页 / DOI 链接。
+4. **PDF 按需懒拉取**（默认行为）：`GET /api/papers/:id/pdf` 与 Zotero 导出检测到本地 `data/papers/<hash>.pdf` 缺失、但已配置 S3 且该 `contentHash` 在 manifest 的 `pdfBlobs` 里时，透明从 `blobs/pdf/<hmac>.enc` 下载解密写入 `data/papers/` 并流式返回（单 `contentHash` 做 in-flight 去重防并发重复下载）；不在 `pdfBlobs` 里（来源机器关了 PDF 上传）时返回「PDF 只在另一台设备上」的提示与落地页 / DOI 链接。
 
 #### 4.2.4 S3 跨云适配与保守 GC 策略
 
