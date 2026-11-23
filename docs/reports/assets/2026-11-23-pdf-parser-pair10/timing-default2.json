@@ -1,0 +1,79 @@
+{
+ "warmUpSeconds": 15.483427625000001,
+ "totalPages": 100,
+ "totalSeconds": 20.241971042000003,
+ "papers": [
+  {
+   "file": "PMC11031015.pdf",
+   "seconds": 1.6309989170000008,
+   "pages": 9,
+   "regions": 59
+  },
+  {
+   "file": "PMC11653024.pdf",
+   "seconds": 2.3718687500000013,
+   "pages": 9,
+   "regions": 75
+  },
+  {
+   "file": "PMC11880676.pdf",
+   "seconds": 2.625167291999998,
+   "pages": 8,
+   "regions": 32
+  },
+  {
+   "file": "PMC12151016.pdf",
+   "seconds": 1.4069412919999995,
+   "pages": 7,
+   "regions": 47
+  },
+  {
+   "file": "PMC12257379.pdf",
+   "seconds": 4.0304613750000025,
+   "pages": 22,
+   "regions": 91
+  },
+  {
+   "file": "PMC4058119.pdf",
+   "seconds": 1.0744988749999975,
+   "pages": 6,
+   "regions": 42
+  },
+  {
+   "file": "PMC6238888.pdf",
+   "seconds": 1.5184612500000003,
+   "pages": 9,
+   "regions": 101
+  },
+  {
+   "file": "PMC6547320.pdf",
+   "seconds": 2.341037333,
+   "pages": 12,
+   "regions": 70
+  },
+  {
+   "file": "PMC8107727.pdf",
+   "seconds": 2.3606749579999997,
+   "pages": 14,
+   "regions": 109
+  },
+  {
+   "file": "PMC8729299.pdf",
+   "seconds": 0.8818610000000044,
+   "pages": 4,
+   "regions": 35
+  }
+ ],
+ "msPerPageByStage": {
+  "ocr:warm_up": 9.5,
+  "ocr:page_text": 28.4,
+  "ocr:text_repair": 2.8,
+  "ocr:preflight": 21,
+  "ocr:layout": 152.7,
+  "ocr:page": 170.6,
+  "ocr:tatr": 53,
+  "ocr:table_build": 3.1,
+  "ocr:image_ops": 1.3,
+  "ocr:post_process": 1.1
+ }
+}
