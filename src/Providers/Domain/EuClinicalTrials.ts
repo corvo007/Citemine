@@ -128,7 +128,11 @@ export async function readEuTrial(id: string, signal?: AbortSignal): Promise<Dat
       taxonId: 9606,
       coverage:
         CONTEXT +
-        " All text in the selected public protocol sections or results panel, plus links. Other country records and linked attachments require separate reads; HTML text extraction does not preserve table layout.",
+        " All text in the selected public protocol sections or results panel, plus links. Other country records and linked attachments require separate reads; HTML text extraction does not preserve table layout." +
+        // A protocol page links its posted results; name the record to read for them.
+        (parts[2] !== "results" && links.some((link) => link.url.endsWith("/" + parts[1] + "/results"))
+          ? ` Posted results exist: read id ${parts[1]}/results.`
+          : ""),
     },
     raw,
     [

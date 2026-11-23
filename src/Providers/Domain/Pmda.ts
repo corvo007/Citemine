@@ -58,7 +58,7 @@ export async function searchPmda(p: DatabaseSearch, signal?: AbortSignal): Promi
     if (href.hostname !== "www.pmda.go.jp" || !href.pathname.startsWith("/drugs/") || !href.pathname.endsWith(".pdf"))
       continue;
     const text = link.textContent?.replace(/\s+/gu, " ").trim() ?? "";
-    const title = text.length > 0 ? text : (href.pathname.split("/").at(-1) ?? href.href);
+    const title = linkContext(link) ?? (text.length > 0 ? text : (href.pathname.split("/").at(-1) ?? href.href));
     byUrl.set(href.href, { id: href.href, title, url: href.href });
   }
   const hits = [...byUrl.values()],
@@ -158,3 +158,19 @@ export const pmdaExamples: readonly DatabaseExample[] = [
     id: "https://www.pmda.go.jp/drugs/2020/P20200410001/370738000_5130108021353_A100_2.pdf",
   },
 ];
+
+/**
+ * A landing-page link titled by its table: the row's product name and the column it sits in, e.g.
+ * "ステボロニン点滴静注バッグ9000mg/300mL — 審査報告書 (表示1)"; null outside a table row.
+ */
+function linkContext(link: Element): string | null {
+  const cell = link.closest("td"),
+    row = cell?.closest("tr"),
+    table = row?.closest("table");
+  if (cell == null || row == null || table == null) return null;
+  const clean = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/gu, " ").trim() ?? "";
+  const column = clean(table.querySelectorAll("th")[[...row.children].indexOf(cell)]);
+  const product = clean(row.querySelector("td"));
+  if (column.length === 0 || product.length === 0) return null;
+  return `${product} — ${column} (${clean(link)})`;
+}

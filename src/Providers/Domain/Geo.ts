@@ -97,11 +97,15 @@ function softSections(text: string): DatabaseRecord["sections"] {
   };
   return [...SOFT_GROUPS, { id: "other", title: "Other attributes" }]
     .sort((a, b) => (a.id === "overview" ? -1 : b.id === "overview" ? 1 : 0))
-    .map((group) => ({
-      id: group.id,
-      title: group.title,
-      text: lines.filter((line) => owner(line) === group.id).join("\n"),
-    }))
+    .map((group) => {
+      const own = lines.filter((line) => owner(line) === group.id);
+      // The index then shows how many samples there are without reading them.
+      return {
+        id: group.id,
+        title: group.id === "samples" ? `Samples (${own.length})` : group.title,
+        text: own.join("\n"),
+      };
+    })
     .filter((section) => section.text.length > 0);
 }
 

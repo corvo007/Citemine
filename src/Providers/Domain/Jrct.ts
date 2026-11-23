@@ -22,6 +22,19 @@ function clean(text: string | null): string {
 }
 
 export async function searchJrct(params: DatabaseSearch, signal?: AbortSignal): Promise<DatabasePage> {
+  // The registry's free-text search does not match registration IDs; an exact ID is looked up directly.
+  if (/^jRCT[a-z]?\d+$/u.test(params.query.trim())) {
+    const record = await readJrct(params.query.trim(), signal);
+    return {
+      source: "jrct",
+      query: params.query,
+      sourceUrl: record.url,
+      items: [{ id: record.id, title: record.title, url: record.url, taxonId: 9606 }],
+      total: 1,
+      nextCursor: null,
+      coverage: COVERAGE + " Exact registration ID: the record itself.",
+    };
+  }
   const token = searchToken(params);
   const position = token == null ? { page: 1, skip: 0 } : positionSchema.parse(JSON.parse(token));
   const url = new URL("/search", BASE);
