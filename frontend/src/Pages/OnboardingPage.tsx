@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Check, KeyRound, Settings, Sparkles } from "lucide-react";
 import { LogoMark, Wordmark } from "@/Components/Brand";
-import { Button, Segmented } from "@/Components/Ui";
+import { Button } from "@/Components/Ui";
 import { api, ApiError } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
 import { SECRET_INPUT_PROPS } from "@/Pages/Settings/Fields";
@@ -213,18 +213,18 @@ export function OnboardingPage() {
             verifying={verifying}
             onSaveUnverified={canSaveUnverified ? () => void applySiliconFlow(false) : null}
           >
-            <div>
-              <span className="block text-xs font-medium text-muted">{t("onboarding.siliconFlowSite")}</span>
-              <Segmented
-                className="mt-1 flex w-fit"
+            <label className="block">
+              <span className="text-xs font-medium text-muted">{t("onboarding.siliconFlowSite")}</span>
+              <select
                 value={region}
-                onChange={setRegion}
-                options={[
-                  { value: "cn", label: t("onboarding.siliconFlowCn") },
-                  { value: "global", label: t("onboarding.siliconFlowGlobal") },
-                ]}
-              />
-            </div>
+                onChange={(event) => setRegion(event.target.value === "global" ? "global" : "cn")}
+                className="mt-1 block h-9 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent-soft"
+              >
+                <option value="cn">{t("onboarding.siliconFlowCn")}</option>
+                <option value="global">{t("onboarding.siliconFlowGlobal")}</option>
+              </select>
+              <span className="mt-1 block text-xs text-muted">{t("onboarding.siliconFlowSiteHint")}</span>
+            </label>
             <Field label="API Host" value={SILICONFLOW_REGIONS[region].host} readOnly />
             <Field label="API Key" value={apiKey} onChange={setApiKey} type="password" autoFocus />
             <a

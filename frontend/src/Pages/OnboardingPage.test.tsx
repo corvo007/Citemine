@@ -76,7 +76,7 @@ describe("OnboardingPage key check", () => {
     );
     fireEvent.click(screen.getByText("onboarding.useSiliconFlow"));
     expect(screen.getByText("onboarding.getSiliconFlowKey")).toHaveAttribute("href", "https://cloud.siliconflow.cn/account/ak");
-    fireEvent.click(screen.getByRole("radio", { name: "onboarding.siliconFlowGlobal" }));
+    fireEvent.change(screen.getByLabelText(/onboarding.siliconFlowSite/), { target: { value: "global" } });
     expect(screen.getByText("onboarding.getSiliconFlowKey")).toHaveAttribute("href", "https://cloud.siliconflow.com/account/ak");
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "sk-intl" } });
     fireEvent.click(screen.getByRole("button", { name: "onboarding.saveConfig" }));
