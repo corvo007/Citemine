@@ -342,7 +342,8 @@ export function TextAreaField({
   );
 }
 
-export function SelectField({
+/** `onChange` gets the chosen option's own value, so a select over a union of literals stays typed. */
+export function SelectField<T extends string>({
   label,
   value,
   options,
@@ -350,15 +351,19 @@ export function SelectField({
   className = "",
 }: {
   label: string;
-  value: string;
-  options: Array<{ value: string; label: string }>;
-  onChange: (value: string) => void;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onChange: (value: T) => void;
   className?: string;
 }) {
+  const choose = (picked: string) => {
+    const option = options.find((candidate) => candidate.value === picked);
+    if (option != null) onChange(option.value);
+  };
   return (
     <label className={cn("block min-w-0", className)}>
       <FieldLabel>{label}</FieldLabel>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className={INPUT_CLASS}>
+      <select value={value} onChange={(event) => choose(event.target.value)} className={INPUT_CLASS}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

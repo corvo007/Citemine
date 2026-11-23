@@ -97,9 +97,7 @@ export function SearchSection({
               { value: "race", label: t("settings.modeRace") },
               { value: "fallback", label: t("settings.modeFallback") },
             ]}
-            onChange={(value) =>
-              setOnlineSearch({ ...onlineSearch, acquisitionMode: value as OnlineSearchConfig["acquisitionMode"] })
-            }
+            onChange={(acquisitionMode) => setOnlineSearch({ ...onlineSearch, acquisitionMode })}
           />
         </div>
 
@@ -153,12 +151,10 @@ function SearchProviderList({
 }) {
   const { t } = useTranslation();
   const providers = onlineSearch.searchProviders;
-  const update = (index: number, patch: Partial<SearchProviderConfig>) =>
+  const update = (index: number, next: SearchProviderConfig) =>
     setOnlineSearch({
       ...onlineSearch,
-      searchProviders: providers.map((provider, i) =>
-        i === index ? ({ ...provider, ...patch } as SearchProviderConfig) : provider,
-      ),
+      searchProviders: providers.map((provider, i) => (i === index ? next : provider)),
     });
   const remove = (index: number) =>
     setOnlineSearch({ ...onlineSearch, searchProviders: providers.filter((_, i) => i !== index) });
@@ -177,20 +173,20 @@ function SearchProviderList({
           key={`${provider.provider}-${index}`}
           title={labelFor(SEARCH_PROVIDER_OPTIONS, provider.provider)}
           enabled={provider.enabled !== false}
-          onEnabled={(enabled) => update(index, { enabled })}
+          onEnabled={(enabled) => update(index, { ...provider, enabled })}
           onRemove={() => remove(index)}
         >
           <NumberField
             label={t("settings.timeoutMs")}
             value={provider.timeoutMs}
-            onChange={(timeoutMs) => update(index, { timeoutMs })}
+            onChange={(timeoutMs) => update(index, { ...provider, timeoutMs })}
           />
           {"proxyUrl" in provider && (
             <Field
               label={t("settings.proxyUrl")}
               type="password"
               value={provider.proxyUrl}
-              onChange={(proxyUrl) => update(index, { proxyUrl } as Partial<SearchProviderConfig>)}
+              onChange={(proxyUrl) => update(index, { ...provider, proxyUrl })}
             />
           )}
           {"apiKey" in provider && (
@@ -198,7 +194,7 @@ function SearchProviderList({
               label="API Key"
               type="password"
               value={provider.apiKey ?? ""}
-              onChange={(apiKey) => update(index, { apiKey } as Partial<SearchProviderConfig>)}
+              onChange={(apiKey) => update(index, { ...provider, apiKey })}
             />
           )}
         </ProviderRow>
@@ -216,12 +212,10 @@ function PdfSourceProviderList({
 }) {
   const { t } = useTranslation();
   const providers = onlineSearch.pdfSourceProviders;
-  const update = (index: number, patch: Partial<PdfSourceProviderConfig>) =>
+  const update = (index: number, next: PdfSourceProviderConfig) =>
     setOnlineSearch({
       ...onlineSearch,
-      pdfSourceProviders: providers.map((provider, i) =>
-        i === index ? ({ ...provider, ...patch } as PdfSourceProviderConfig) : provider,
-      ),
+      pdfSourceProviders: providers.map((provider, i) => (i === index ? next : provider)),
     });
   const remove = (index: number) =>
     setOnlineSearch({ ...onlineSearch, pdfSourceProviders: providers.filter((_, i) => i !== index) });
@@ -240,21 +234,21 @@ function PdfSourceProviderList({
           key={`${provider.provider}-${index}`}
           title={labelFor(PDF_SOURCE_OPTIONS, provider.provider)}
           enabled={provider.enabled !== false}
-          onEnabled={(enabled) => update(index, { enabled })}
+          onEnabled={(enabled) => update(index, { ...provider, enabled })}
           onRemove={() => remove(index)}
         >
           {"mirror" in provider && (
             <Field
               label={t("settings.mirror")}
               value={provider.mirror}
-              onChange={(mirror) => update(index, { mirror } as Partial<PdfSourceProviderConfig>)}
+              onChange={(mirror) => update(index, { ...provider, mirror })}
             />
           )}
           {"email" in provider && (
             <Field
               label={t("settings.email")}
               value={provider.email}
-              onChange={(email) => update(index, { email } as Partial<PdfSourceProviderConfig>)}
+              onChange={(email) => update(index, { ...provider, email })}
             />
           )}
           {"token" in provider && (
@@ -262,14 +256,14 @@ function PdfSourceProviderList({
               label="Token"
               type="password"
               value={provider.token}
-              onChange={(token) => update(index, { token } as Partial<PdfSourceProviderConfig>)}
+              onChange={(token) => update(index, { ...provider, token })}
             />
           )}
           {"timeoutMs" in provider && (
             <NumberField
               label={t("settings.timeoutMs")}
               value={provider.timeoutMs}
-              onChange={(timeoutMs) => update(index, { timeoutMs })}
+              onChange={(timeoutMs) => update(index, { ...provider, timeoutMs })}
             />
           )}
           {"skipHeadValidation" in provider && (
@@ -278,7 +272,7 @@ function PdfSourceProviderList({
               className="sm:col-span-2 xl:col-span-3"
               checked={provider.skipHeadValidation}
               onChange={(skipHeadValidation) =>
-                update(index, { skipHeadValidation } as Partial<PdfSourceProviderConfig>)
+                update(index, { ...provider, skipHeadValidation })
               }
             />
           )}
@@ -298,12 +292,10 @@ function DownloadProviderList({
   const { t } = useTranslation();
   const providers = onlineSearch.downloadProviders;
   const options = downloadProviderOptions(t);
-  const update = (index: number, patch: Partial<DownloadProviderConfig>) =>
+  const update = (index: number, next: DownloadProviderConfig) =>
     setOnlineSearch({
       ...onlineSearch,
-      downloadProviders: providers.map((provider, i) =>
-        i === index ? ({ ...provider, ...patch } as DownloadProviderConfig) : provider,
-      ),
+      downloadProviders: providers.map((provider, i) => (i === index ? next : provider)),
     });
   const remove = (index: number) =>
     setOnlineSearch({ ...onlineSearch, downloadProviders: providers.filter((_, i) => i !== index) });
@@ -322,13 +314,13 @@ function DownloadProviderList({
           key={`${provider.provider}-${index}`}
           title={labelFor(options, provider.provider)}
           enabled={provider.enabled !== false}
-          onEnabled={(enabled) => update(index, { enabled })}
+          onEnabled={(enabled) => update(index, { ...provider, enabled })}
           onRemove={() => remove(index)}
         >
           <NumberField
             label={t("settings.timeoutMs")}
             value={provider.timeoutMs}
-            onChange={(timeoutMs) => update(index, { timeoutMs })}
+            onChange={(timeoutMs) => update(index, { ...provider, timeoutMs })}
           />
         </ProviderRow>
       ))}
@@ -345,12 +337,10 @@ function FullTextProviderList({
 }) {
   const { t } = useTranslation();
   const providers = onlineSearch.fullTextProviders;
-  const update = (index: number, patch: Partial<FullTextProviderConfig>) =>
+  const update = (index: number, next: FullTextProviderConfig) =>
     setOnlineSearch({
       ...onlineSearch,
-      fullTextProviders: providers.map((provider, i) =>
-        i === index ? ({ ...provider, ...patch } as FullTextProviderConfig) : provider,
-      ),
+      fullTextProviders: providers.map((provider, i) => (i === index ? next : provider)),
     });
   const remove = (index: number) =>
     setOnlineSearch({ ...onlineSearch, fullTextProviders: providers.filter((_, i) => i !== index) });
@@ -369,7 +359,7 @@ function FullTextProviderList({
           key={`${provider.provider}-${index}`}
           title={labelFor(FULLTEXT_PROVIDER_OPTIONS, provider.provider)}
           enabled={provider.enabled !== false}
-          onEnabled={(enabled) => update(index, { enabled })}
+          onEnabled={(enabled) => update(index, { ...provider, enabled })}
           onRemove={() => remove(index)}
         >
           {"apiKey" in provider && (
@@ -377,7 +367,7 @@ function FullTextProviderList({
               label="API Key"
               type="password"
               value={provider.apiKey}
-              onChange={(apiKey) => update(index, { apiKey } as Partial<FullTextProviderConfig>)}
+              onChange={(apiKey) => update(index, { ...provider, apiKey })}
             />
           )}
           {"insttoken" in provider && (
@@ -385,13 +375,13 @@ function FullTextProviderList({
               label={t("settings.instToken")}
               type="password"
               value={provider.insttoken}
-              onChange={(insttoken) => update(index, { insttoken } as Partial<FullTextProviderConfig>)}
+              onChange={(insttoken) => update(index, { ...provider, insttoken })}
             />
           )}
           <NumberField
             label={t("settings.timeoutMs")}
             value={provider.timeoutMs}
-            onChange={(timeoutMs) => update(index, { timeoutMs })}
+            onChange={(timeoutMs) => update(index, { ...provider, timeoutMs })}
           />
         </ProviderRow>
       ))}
@@ -451,12 +441,10 @@ export function IngestionSection({
 }) {
   const { t } = useTranslation();
   const providers = ocr.providers;
-  const update = (index: number, patch: Partial<OcrProviderConfig>) =>
+  const update = (index: number, next: OcrProviderConfig) =>
     setOcr({
       ...ocr,
-      providers: providers.map((provider, i) =>
-        i === index ? ({ ...provider, ...patch } as OcrProviderConfig) : provider,
-      ),
+      providers: providers.map((provider, i) => (i === index ? next : provider)),
     });
   const remove = (index: number) => setOcr({ ...ocr, providers: providers.filter((_, i) => i !== index) });
   const add = (provider: OcrProviderConfig["provider"]) =>
@@ -485,7 +473,7 @@ export function IngestionSection({
                 { value: "fallback", label: t("settings.modeFallback") },
                 { value: "race", label: t("settings.modeRace") },
               ]}
-              onChange={(ocrMode) => setOcr({ ...ocr, ocrMode: ocrMode as OcrConfig["ocrMode"] })}
+              onChange={(ocrMode) => setOcr({ ...ocr, ocrMode })}
             />
           </div>
           <div className="rounded-lg border border-line bg-paper/50 px-3.5 py-2">
@@ -508,7 +496,7 @@ export function IngestionSection({
               key={`${provider.provider}-${index}`}
               title={labelFor(OCR_PROVIDER_OPTIONS, provider.provider)}
               enabled={provider.enabled !== false}
-              onEnabled={(enabled) => update(index, { enabled })}
+              onEnabled={(enabled) => update(index, { ...provider, enabled })}
               onRemove={() => remove(index)}
             >
               {"token" in provider && (
@@ -516,7 +504,7 @@ export function IngestionSection({
                   label="Token"
                   type="password"
                   value={provider.token}
-                  onChange={(token) => update(index, { token } as Partial<OcrProviderConfig>)}
+                  onChange={(token) => update(index, { ...provider, token })}
                 />
               )}
               {"apiKey" in provider && (
@@ -524,7 +512,7 @@ export function IngestionSection({
                   label="API Key"
                   type="password"
                   value={provider.apiKey}
-                  onChange={(apiKey) => update(index, { apiKey } as Partial<OcrProviderConfig>)}
+                  onChange={(apiKey) => update(index, { ...provider, apiKey })}
                 />
               )}
               {"modelVersion" in provider && (
@@ -535,21 +523,21 @@ export function IngestionSection({
                     { value: "pipeline", label: "Pipeline" },
                     { value: "vlm", label: "VLM" },
                   ]}
-                  onChange={(modelVersion) => update(index, { modelVersion } as Partial<OcrProviderConfig>)}
+                  onChange={(modelVersion) => update(index, { ...provider, modelVersion })}
                 />
               )}
               {"apiUrl" in provider && (
                 <Field
                   label="API URL"
                   value={provider.apiUrl}
-                  onChange={(apiUrl) => update(index, { apiUrl } as Partial<OcrProviderConfig>)}
+                  onChange={(apiUrl) => update(index, { ...provider, apiUrl })}
                 />
               )}
               {"timeoutMs" in provider && (
                 <NumberField
                   label={t("settings.timeoutMs")}
                   value={provider.timeoutMs}
-                  onChange={(timeoutMs) => update(index, { timeoutMs })}
+                  onChange={(timeoutMs) => update(index, { ...provider, timeoutMs })}
                 />
               )}
               {"confidenceThreshold" in provider && (
@@ -558,7 +546,7 @@ export function IngestionSection({
                   value={provider.confidenceThreshold}
                   step="0.05"
                   onChange={(confidenceThreshold) =>
-                    update(index, { confidenceThreshold } as Partial<OcrProviderConfig>)
+                    update(index, { ...provider, confidenceThreshold })
                   }
                 />
               )}
@@ -568,7 +556,7 @@ export function IngestionSection({
                   className="sm:col-span-2 xl:col-span-3"
                   checked={provider.enableTableRecognition}
                   onChange={(enableTableRecognition) =>
-                    update(index, { enableTableRecognition } as Partial<OcrProviderConfig>)
+                    update(index, { ...provider, enableTableRecognition })
                   }
                 />
               )}
