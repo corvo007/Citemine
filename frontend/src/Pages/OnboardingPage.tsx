@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Check, KeyRound, Settings, Sparkles } from "lucide-react";
 import { LogoMark, Wordmark } from "@/Components/Brand";
-import { Button } from "@/Components/Ui";
+import { Button, Segmented } from "@/Components/Ui";
 import { api, ApiError } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
 import { SECRET_INPUT_PROPS } from "@/Pages/Settings/Fields";
@@ -11,9 +11,9 @@ import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import {
   buildSiliconFlowConfig,
-  SILICONFLOW_HOST,
-  SILICONFLOW_KEY_PAGE,
+  SILICONFLOW_REGIONS,
   type SiliconFlowConfig,
+  type SiliconFlowRegion,
 } from "@/Features/Onboarding/SiliconFlow";
 import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
 import type { LlmProviderConfig, LlmRoleAssignments, SettingsResponse } from "@/Lib/Api/Types";
@@ -24,10 +24,12 @@ const CUSTOM_MODEL_ID = "custom_model";
 
 export function OnboardingPage() {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { settings, loading, load } = useSettingsStore();
   const [mode, setMode] = useState<Mode>("choice");
   const [apiKey, setApiKey] = useState("");
+  // The mainland site for a Chinese interface, the international one otherwise; the user can switch.
+  const [region, setRegion] = useState<SiliconFlowRegion>(() => (i18n.language === "zh" ? "cn" : "global"));
   const [custom, setCustom] = useState({
     name: t("settings.typeOpenai"),
     apiHost: "",
@@ -52,7 +54,7 @@ export function OnboardingPage() {
   }, [mode, navigate, settings]);
 
   const applySiliconFlow = (verify = true) =>
-    persistConfig((current) => buildSiliconFlowConfig(apiKey.trim(), current), verify);
+    persistConfig((current) => buildSiliconFlowConfig(apiKey.trim(), region, current), verify);
 
   const applyCustom = async (verify = true) => {
     if (!isHttpUrl(custom.apiHost)) {
@@ -211,10 +213,22 @@ export function OnboardingPage() {
             verifying={verifying}
             onSaveUnverified={canSaveUnverified ? () => void applySiliconFlow(false) : null}
           >
-            <Field label="API Host" value={SILICONFLOW_HOST} readOnly />
+            <div>
+              <span className="text-xs font-medium text-muted">{t("onboarding.siliconFlowSite")}</span>
+              <Segmented
+                className="mt-1 flex w-fit"
+                value={region}
+                onChange={setRegion}
+                options={[
+                  { value: "cn", label: t("onboarding.siliconFlowCn") },
+                  { value: "global", label: t("onboarding.siliconFlowGlobal") },
+                ]}
+              />
+            </div>
+            <Field label="API Host" value={SILICONFLOW_REGIONS[region].host} readOnly />
             <Field label="API Key" value={apiKey} onChange={setApiKey} type="password" autoFocus />
             <a
-              href={SILICONFLOW_KEY_PAGE}
+              href={SILICONFLOW_REGIONS[region].keyPage}
               target="_blank"
               rel="noreferrer"
               className="inline-block text-xs text-accent-ink underline-offset-2 hover:underline"

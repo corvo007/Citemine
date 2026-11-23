@@ -4,7 +4,7 @@ import type { SettingsResponse } from "@/Lib/Api/Types";
 
 describe("SiliconFlow onboarding config", () => {
   it("builds one-key LLM, embedding, reranker, and an explicit model for every role", () => {
-    const config = buildSiliconFlowConfig("sk-test", {
+    const config = buildSiliconFlowConfig("sk-test", "cn", {
       embedding: { model: "Qwen/Qwen3-VL-Embedding-8B" },
       reranker: { model: "Qwen/Qwen3-Reranker-8B" },
     } as SettingsResponse);
@@ -41,5 +41,15 @@ describe("SiliconFlow onboarding config", () => {
         writer: "sf_deepseek_v41_flash",
       },
     });
+  });
+
+  it("points every service at the international host for a siliconflow.com key", () => {
+    const config = buildSiliconFlowConfig("sk-test", "global", {
+      embedding: { model: "Qwen/Qwen3-VL-Embedding-8B" },
+      reranker: { model: "Qwen/Qwen3-Reranker-8B" },
+    } as SettingsResponse);
+    expect(config.provider.apiHost).toBe("https://api.siliconflow.com/v1");
+    expect(config.embedding.baseUrl).toBe("https://api.siliconflow.com/v1");
+    expect(config.reranker.baseUrl).toBe("https://api.siliconflow.com/v1");
   });
 });

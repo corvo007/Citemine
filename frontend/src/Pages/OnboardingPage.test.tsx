@@ -34,7 +34,7 @@ vi.mock("@/Stores/SettingsStore", () => ({
   needsOnboarding: () => true,
 }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "zh" } }),
 }));
 
 function openSiliconFlow(key: string) {
@@ -65,6 +65,24 @@ describe("OnboardingPage key check", () => {
     const [body] = apiMock.testModel.mock.calls[0] ?? [];
     expect(body).toMatchObject({ provider: { apiKey: "sk-good" }, model: { thinking: "disabled" } });
     expect(apiMock.saveLlmProviders).toHaveBeenCalledOnce();
+  });
+
+  it("checks and saves an international key against siliconflow.com, with its own key page", async () => {
+    apiMock.testModel.mockResolvedValue({ model: "deepseek-ai/DeepSeek-V4.1-Flash", text: "OK" });
+    render(
+      <MemoryRouter>
+        <OnboardingPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText("onboarding.useSiliconFlow"));
+    expect(screen.getByText("onboarding.getSiliconFlowKey")).toHaveAttribute("href", "https://cloud.siliconflow.cn/account/ak");
+    fireEvent.click(screen.getByRole("radio", { name: "onboarding.siliconFlowGlobal" }));
+    expect(screen.getByText("onboarding.getSiliconFlowKey")).toHaveAttribute("href", "https://cloud.siliconflow.com/account/ak");
+    fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "sk-intl" } });
+    fireEvent.click(screen.getByRole("button", { name: "onboarding.saveConfig" }));
+    expect(await screen.findByText("onboarding.doneTitle")).toBeInTheDocument();
+    const [body] = apiMock.testModel.mock.calls[0] ?? [];
+    expect(body).toMatchObject({ provider: { apiHost: "https://api.siliconflow.com/v1", apiKey: "sk-intl" } });
   });
 
   it("keeps a rejected key unsaved and says so", async () => {
