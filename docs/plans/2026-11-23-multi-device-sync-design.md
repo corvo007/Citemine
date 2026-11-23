@@ -1,7 +1,7 @@
 # 双机接力与跨设备同步架构设计
 
 > 日期：2026-11-23
-> 状态：设计完成，**已搁置（11-23 用户决定开源发布后再做；已登记至 `docs/plans/shelved.md`）**。11-23 复审修订：阶段 1 鉴权改按 Host 区分本机与远程；阶段 2 拆成「快照版」先做、「按论文增量版」按需再做（§3.6）；补运行中任务的交接规则；`dr_events` 体积以 DR 事件去重落地后为准
+> 状态：设计完成，**已搁置（11-23 用户决定开源发布后再做；已登记至 `docs/plans/shelved.md`）**。11-23 复审修订：阶段 1 鉴权改按 Host 区分本机与远程；阶段 2 定为「快照 + 二进制差分」，按论文打包版不排期（§3.6）；补运行中任务的交接规则；`dr_events` 体积以 DR 事件去重落地后为准
 > 依赖：`docs/plans/2026-11-23-dr-event-storage-dedup.md`（证据每运行只存一份、done 运行检查点 7 天清理），阶段 2 在它之后实施
 > 研究类型：Directional（方向探索型）
 > 前置：`docs/plans/2026-11-23-open-source-release.md`（完全开源、不做商业化运营、无官方中心服务器）、`docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`（单用户托管、Host 白名单与无鉴权边界）、`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`（单守护进程 + Electron 薄壳）、`docs/research/2026-04-30-lancedb-storage-compression.md`（Float16 向量无损验证）、`docs/research/2026-11-18-agentero-coolpapers-competitor-scan.md` §3.3 #8（反面教材：客户端手搓 WebDAV/Git 同步）
@@ -50,7 +50,7 @@
 1. **使用前提（11-23）**：**接力模式**、**不支持离线访问**（原话：「不支持离线访问（毕竟依赖llm，除非自己部署）」）、**双端均有校园网权限**、可接受 **S3** 或 **内网穿透**。
 2. **既有红线（11-19）**：不做脆弱的客户端 WebDAV / Git 多副本同步（Agentero `#1048`/`#625` 与思源 WebDAV 教训）。
 3. **本轮拍板（11-23）**：确认**分阶段双路线设计**——阶段 1 为单点远程真源（Tailscale Serve + 5 处轻量补丁），阶段 2 为 S3-A 逻辑增量接力同步（递增不可变 Manifest + Create-Only 条件写 + 显式选边、不做多主行合并 + 五层资产分治）。
-4. **复审（11-23）**：用户确认 S3 有必要（异地备份、开源用户没有常开设备）；阶段 2 改为先做快照版，按论文增量版按需再做（§3.6）。
+4. **复审（11-23）**：用户确认 S3 有必要（异地备份、开源用户没有常开设备）；阶段 2 改为快照 + 二进制差分，按论文打包版不排期（§3.6）。
 
 **剩余不确定性（Remaining uncertainty）**
 - 真实校园网/家庭网络下 Tailscale UDP 打洞直连率（若被校园网封 UDP 走境外 DERP 会有延迟）；
@@ -222,7 +222,7 @@
 
 要定的是先做多大。原 S3-A 按论文 / 查询打包，要在全部写路径上打 `sync_dirty`，漏一处就静默不同步（教训 #56），并且要自己写向量导出导入（f16↔f32、超长分片同 `id`）。因此拆成两步，**桶布局、递增 manifest、Create-Only 探针、E2EE、显式选边、删库熔断、按需 PDF 两步共用**，只有传输粒度不同：
 - **快照版（先做）**：SQLite 推送时 `VACUUM INTO` 出一份一致快照，zstd + 加密后整份上传。只去掉几秒就能重建的部分：FTS5（重建 3–6 s）、`journal_quality_cache`。语篇标签 `paper_discourse_spans` **保留**（本地重算约 6.25 h）。LanceDB 按文件增量：传 `data/` 下新增的 fragment 和最新版本清单，不传 `_indices/`，拉取端本地重建索引。不需要脏标记、按论文打包、向量格式转换。DR 事件去重后，SQLite 快照预计一两百 MB 一次（待测）。
-- **按论文增量版（按需再做）**：即 §4.2 原设计。只有在快照版实测交接耗时让人不能接受时才做；manifest 协议不变，只换 SQLite 这一层的传输，不算返工。
+- **按论文打包版（不排期）**：即 §4.2.1–4.2.2 原设计。11-23 实测「快照 + 二进制差分」后，SQLite 这一层的增量已经和它差不多小（见下文），它剩下的优势只有 f16 向量省一半 Lance 流量，不值得为此在全部写路径上打脏标记；设计保留作参考。
 
 推送时要持 `lanceWriteLock`，保证 Lance 文件集合和版本清单一致。
 
@@ -237,19 +237,30 @@
 | 去重后体积下界（把 `dr_events` 386 MB 整表清空再压） | `-3` 195 MB；去重只删重复证据，实际落在 195–258 MB 之间 |
 | AES-256-GCM（`node:crypto`）258 MB | 加密 108 ms，解密 94 ms |
 | 拉取端：解压 + 重建两张 FTS5 | 解压 1.0 s；`rebuild` 两张表共 3.3 s，抽查 `MATCH 'pharmacokinetics'` 命中数与原库相同（2,364） |
-| LanceDB `data/`（66 个文件 2.9 GB，`_indices/` 204 个文件 769 MB 不传） | 全量 zstd `-3` 2.49 GB（f32 几乎压不动）；按文件日期对照入库数，11-19/20 入库 448 篇对应新增约 420 MB，**每 100 篇约 70–95 MB（压缩后约 60–80 MB）**，是增量版 f16 包（~39 MB）的两倍 |
+| LanceDB `data/`（66 个文件 2.9 GB，`_indices/` 204 个文件 769 MB 不传） | 全量 zstd `-3` 2.49 GB（f32 几乎压不动）；按文件日期对照入库数，11-19/20 入库 448 篇对应新增约 420 MB，**每 100 篇约 70–95 MB（压缩后约 60–80 MB）**，是按论文打包版 f16 包（~39 MB）的两倍 |
 | Lance compaction | 每次启动 `optimize`（`Seed.ts:164`），但 10-18 起的旧数据文件都还在，没有出现整表重写；整表重写只在切换 embedding 模型重建时发生（10-23 一次 1.4 GB），那时本来就要全量重传 |
 
-**结论**：一次推送在本机侧约 17 s（快照 + 去派生 + 压缩 + 加密），读写不受影响；可以换成 `.backup` + 去派生，约 10 s。代价在网络：**每次交接都要整份重传 SQLite（195–258 MB）**，再加 Lance 新增文件（每 100 篇 60–80 MB）。按上行 100 Mbps 约 25–35 s，20 Mbps 约 2–2.5 min（校园网和家庭网速度没测）。首次全量约 2.75 GB（增量版 ~1.56 GB）。R2 存储：每留一份 SQLite 快照多 ~250 MB，加上 Lance 2.5 GB 与 PDF 2.3 GB，保留 5 份快照约 6 GB，在 10 GB 免费额度内，所以 GC 保留份数要从默认 10 降到 5 左右。**按 30 Mbps 估算（11-23 用户定的典型带宽，上下行按同速算）**：
+**结论**：一次推送在本机侧约 17 s（快照 + 去派生 + 压缩 + 加密），读写不受影响；可以换成 `.backup` + 去派生，约 10 s。代价在网络：**每次交接都要整份重传 SQLite（195–258 MB）**，再加 Lance 新增文件（每 100 篇 60–80 MB）。按上行 100 Mbps 约 25–35 s，20 Mbps 约 2–2.5 min（校园网和家庭网速度没测）。首次全量约 2.75 GB（按论文打包版 ~1.56 GB）。R2 存储：每留一份 SQLite 快照多 ~250 MB，加上 Lance 2.5 GB 与 PDF 2.3 GB，保留 5 份快照约 6 GB，在 10 GB 免费额度内，所以 GC 保留份数要从默认 10 降到 5 左右。**按 30 Mbps 估算（11-23 用户定的典型带宽，上下行按同速算）**：
 
-| 场景 | 快照版（2A） | 增量版（2B） |
+| 场景 | 整份快照 | 按论文打包版 |
 | --- | --- | --- |
 | 没入库新论文，只有查询 / DR 变化 | 195–258 MB，约 50–70 s | 约 10 MB，几秒 |
 | 当天入库 100 篇（常见量） | 255–340 MB，约 70–90 s | 约 50 MB，约 13 s |
 | 当天入库 270 篇（实库单日最多，11-19） | 约 470 MB，约 2 min | 约 115 MB，约 30 s |
 | 新机首次全量 | 2.75 GB，约 12 min | 1.56 GB，约 7 min |
 
-推送和拉取各算一遍：下班前推送、到家后拉取，日常各 1–1.5 分钟，可以在后台进行，按钮上显示进度。比增量版每次多 1 分钟左右，但省掉的是全部写路径上的脏标记和向量格式转换，换来的是不会漏同步。**结论：先做快照版，2B 不排期**；重启条件是库扩到 1 万篇以上（快照随库线性变大，按现在的比例约 750 MB、30 Mbps 下约 3.5 min），或者用户实际觉得交接太慢。
+推送和拉取各算一遍：下班前推送、到家后拉取，日常各 1–1.5 分钟，可以在后台进行，按钮上显示进度。比按论文打包版每次多 1 分钟左右，但省掉的是全部写路径上的脏标记和向量格式转换，换来的是不会漏同步。这是整份快照的数字；加上下面的二进制差分后，日常交接降到 20–30 s。
+
+**快照 + 二进制差分（11-23 实测，用户定为 2A 的一部分）**：推送端和拉取端本地各留一份上次同步的去派生快照作基准，推送时用 zstd `--patch-from=<基准>` 只传新快照相对基准的差异，拉取端用同一份基准还原。不改表结构、不打脏标记；还原结果与整份快照逐字节相同，所以不会漏同步。用 `data/backups/` 两份旧库对当前库实测（去 FTS 与期刊缓存后，`--long=31`）：
+
+| 基准 → 当前 | 期间变化 | 差分包（`-3`） | 整份快照（`-3`） |
+| --- | --- | --- | --- |
+| 11-21 → 11-23（2 天） | 一次存量规范化，行数不变 | **4.9 MB**，3.9 s | 258 MB |
+| 11-15 → 11-23（8 天） | +448 篇、+18 查询、+17k 条 DR 事件 | **55 MB**，3.2 s（`-19` 40 MB / 53 s） | 258 MB |
+
+还原 1.3 s，`cmp` 逐字节一致；打差分时峰值内存约 1.8–2.0 GB（`-19` 3.2 GB），本地多占一份基准快照约 1.4 GB。折算 SQLite 每 100 篇约 12 MB，和按论文打包版的 ~10 MB 相当。按 30 Mbps，一天入库 100 篇的交接约 15–30 MB 差分 + 60–80 MB Lance 新文件，**约 20–30 s**；剩下的大头是 Lance 的 f32 向量。
+
+基准规则：远端每份 manifest 记 `sqliteBase`（全量快照 key）和可选的 `sqliteDelta`（相对该基准的差分 key）。推送端比较差分与全量大小，差分超过全量的一半就改传新全量作基准（同时可丢掉旧差分链）；拉取端本地基准与 manifest 的 `sqliteBase` 一致就下差分，否则下全量。每份差分都相对同一个基准而不是上一份差分，所以落后几次的机器也只要下一个文件。
 
 **运行中任务的交接规则（两版都适用）**：推送前检查 `TaskRegistry` 里还在运行的 DR / 入库任务，有就不推送，提示用户等它完成或取消后再推。快照会把运行中查询的半截行一起带走，拉取端看到的是一个永远不会结束的「运行中」DR，所以不做「推已完成部分」。DR 一跑 40 分钟，下班关机时还没跑完是最常见的情形。
 
@@ -296,20 +307,21 @@ flowchart LR
 
 ### 4.2 阶段 2：S3 接力同步与异地备份（双机均可彻底关机）
 
-阶段 2 分两步（§3.6）：**2A 快照版**先做，**2B 按论文增量版**按需再做。4.2.1–4.2.4 描述的是增量版的完整设计；其中 `meta/`、递增 `manifests/`、`blobs/pdf/`、加密格式、Create-Only 探针、安全护栏和 GC 两版共用，快照版只替换 `works/` / `queries/` 两个目录与对应的 manifest 字段：
+阶段 2 的实施版是 **2A 快照 + 二进制差分**（§3.6）；**按论文打包版**不排期，设计留在 4.2.1–4.2.2 作参考。4.2.1–4.2.4 原是按论文打包版的完整设计；其中 `meta/`、递增 `manifests/`、`blobs/pdf/`、加密格式、Create-Only 探针、安全护栏和 GC 两版共用，快照版只替换 `works/` / `queries/` 两个目录与对应的 manifest 字段：
 
 ```text
 s3://<bucket>/<prefix>/
-├── meta/ · manifests/ · blobs/pdf/   # 与增量版相同
-├── sqlite/<seq>.enc                  # VACUUM INTO 快照（去 FTS5 与 journal_quality_cache，保留语篇），zstd + 加密
+├── meta/ · manifests/ · blobs/pdf/   # 与按论文打包版相同
+├── sqlite/base-<seq>.enc             # VACUUM INTO 全量快照（去 FTS5 与 journal_quality_cache，保留语篇），zstd + 加密
+├── sqlite/delta-<seq>.enc            # 相对某个 base 的 zstd --patch-from 差分，加密
 └── lance/<相对路径>.enc              # LanceDB data/ 下的 fragment、deletion 文件与版本清单，按文件名增量；不传 _indices/
 ```
 
-快照版 manifest 字段：`seq` / `parentSeq` / `schemaVersion` / `deviceId` / `embeddingIdentity` / `sharedSettings` 同增量版；`sqliteSnapshot`（对象 key + 内容哈希）；`lanceFiles`（该版本需要的全部文件路径 + 哈希，拉取端只下本地缺的）。删库熔断按快照里 `works` / `queries` 的行数对比本地计算。拉取：下载快照到临时文件 → 校验 → 停写后原子替换 `app.db` → 重建 FTS5 → 补齐 Lance 文件 → 本地重建索引。
+快照版 manifest 字段：`seq` / `parentSeq` / `schemaVersion` / `deviceId` / `embeddingIdentity` / `sharedSettings` 同按论文打包版；`sqliteBase`（全量快照 key + 解压后内容哈希）、`sqliteDelta`（可选，差分 key + 还原后内容哈希）；`lanceFiles`（该版本需要的全部文件路径 + 哈希，拉取端只下本地缺的）。删库熔断按快照里 `works` / `queries` 的行数对比本地计算。拉取：下载差分（本地基准哈希与 `sqliteBase` 一致时）或全量到临时文件 → 还原并核对内容哈希 → 保存为新的本地基准 → 停写后原子替换 `app.db` → 重建 FTS5 → 补齐 Lance 文件 → 本地重建索引。
 
 **交接前置检查（两版共用）**：`TaskRegistry` 有运行中的 DR / 入库任务时拒绝推送（§3.6）。
 
-#### 4.2.1 S3 桶对象布局与加密格式（增量版）
+#### 4.2.1 S3 桶对象布局与加密格式（按论文打包版，不排期）
 
 全部对象在客户端先经 `zstd` 压缩，再用 `node:crypto` 的 `AES-256-GCM`（每对象随机 96-bit IV + AAD 绑定对象完整 Key + 128-bit AuthTag；主密钥由用户同步口令经 `scrypt` + `repo.json` 随机盐派生）加密上传：
 
@@ -333,7 +345,7 @@ s3://<bucket>/<prefix>/
 
 查询包名为「不可变」，实际上查询会持续变化：追问会追加、done 运行的检查点 7 天后清理，每变一次升 `rev`，整包（含该查询的全部 `dr_events`，每运行几 MB）重传。`rev` 可以在推送时按内容哈希计算，替代在每个写路径上打 `sync_dirty`；两种做法进入增量版前再比较（脏标记要覆盖全部写路径，漏一处即静默不同步，教训 #56）。
 
-#### 4.2.2 Manifest 内容与五层资产同步规则（增量版）
+#### 4.2.2 Manifest 内容与五层资产同步规则（按论文打包版，不排期）
 
 `manifests/{seq}.enc` 解密后为单一 Zod 校验的 JSON 对象（3,424 篇库压缩后约 ~80 KB）：
 - `seq`: 单调递增整数；`parentSeq`: 上一个已同步版本；`schemaVersion`: SQLite `user_version`；`deviceId` / `deviceName` / `createdAt`；
@@ -408,11 +420,11 @@ sequenceDiagram
 | `src/DB/Migrations.ts`、`docs/plans/shelved.md` | `MIGRATIONS = []`、`user_version = 0`（无外部用户暂不做迁移） | 【阶段 2 前置】启用带版本号的迁移与 `manifest.schemaVersion` 门禁 |
 | `src/Types/Settings.ts`、`src/Services/Settings.ts` | `settings.payload` 单一整包读写，含 Zotero 与本机代理 | 【阶段 2 前置】显式划分 `SHARED_SETTINGS_KEYS` 与本机保留字段，同步合并时走白名单 |
 | `src/DB/Schema.ts` | 无同步状态 | 【阶段 2A】新增本地表 `sync_state`（`syncedSeq`、已上传 Lance 文件集合） |
-| `src/DB/Schema.ts` + 各写 `Repository` | 无 `sync_rev` / 脏标记 | 【阶段 2B，按需】`sync_dirty` 与 `works.sync_rev` / `queries.sync_rev`，或推送时按内容哈希算 rev（§4.2.1） |
+| `src/DB/Schema.ts` + 各写 `Repository` | 无 `sync_rev` / 脏标记 | 【按论文打包版，不排期】`sync_dirty` 与 `works.sync_rev` / `queries.sync_rev`，或推送时按内容哈希算 rev（§4.2.1） |
 | `src/Lib/Pipeline/TaskRegistry.ts` | 不对外暴露「是否有运行中任务」给同步 | 【阶段 2A】推送前检查运行中的 DR / 入库任务，有则拒绝推送 |
 | `src/Services/Ingestion/EmbeddingWriter.ts`（`lanceWriteLock`） | 只防并发写损坏索引 | 【阶段 2A】快照推送期间持锁，保证 Lance 文件集合与版本清单一致 |
 | `docs/plans/2026-11-23-dr-event-storage-dedup.md` | `dr_events` 同一证据存 3–4 份 | 【阶段 2 前置】先落地去重，再测快照体积 |
-| `src/Services/Ingestion/EmbeddingWriter.ts` | 22 条超 8k 字符 chunk 共享 `viewId` | 【阶段 2B】向量导出/导入按 `(viewId, subChunkIdx)` 序列化与恢复，避免 `mergeInsert("id")` 覆写丢失 |
+| `src/Services/Ingestion/EmbeddingWriter.ts` | 22 条超 8k 字符 chunk 共享 `viewId` | 【按论文打包版，不排期】向量导出/导入按 `(viewId, subChunkIdx)` 序列化与恢复，避免 `mergeInsert("id")` 覆写丢失 |
 | `src/Routes/Papers.ts`（`GET /:id/pdf`）、`src/Services/Zotero/Export.ts` | 假设本地无 PDF 即 404 / 降级无附件 | 【阶段 2A】接入 `BlobLazyFetcher`：配置 S3 且本地缺 PDF 时透明拉取解密落盘 |
 | `src/Services/Ingestion/WorkMaintenance.ts` | 孤儿论文拖到下次启动才清理 | 【阶段 2A】推送 manifest 前先同步清理孤儿，避免把半删除孤儿推上远端 |
 
@@ -424,15 +436,16 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | **阶段 1：单点远程真源** | SSE 20s 心跳 + `X-Accel-Buffering: no`；`Tailscale-User-Login` 可信头鉴权（按 Host 区分本机 / 远程）；非本机 Host 禁 `/shutdown`；扩展放开 HTTPS + `Bridge` 多连接器；可选 `CITEMINE_URL`；补一份 Tailscale Serve 部署文档 | **小（2–4 天）** | B 机浏览器经 Tailscale Serve 完整跑通 40 min DR 不掉线；经 `<node>.ts.net` 不带身份头的请求读不到 `/api/settings`，本机 `localhost` 访问不受影响；A/B 两端扩展同时配对不互踢、均可正常导入论文；手机/iPad 浏览器可正常查看 DR 与发起快搜 |
 | **阶段 2 前置** | DR 事件去重落地（`2026-11-23-dr-event-storage-dedup.md`）；启用 `Migrations.ts` 与 `user_version`；`settings` 共享段/本机段白名单拆分 | **中（约 1 周，不含去重本身）** | 新旧版 DB 迁移自检通过；模拟合并远端 `sharedSettings` 后本机 Zotero 路径与 `browser-connector.json` 不变 |
-| **阶段 2A：快照版接力与异地备份** | 最小 S3 客户端（关 `aws-chunked` checksum + R2/OSS/COS Create-Only 适配 + Preflight 探针）；`zstd` + `AES-256-GCM` E2EE；`VACUUM INTO` 快照推拉 + 拉取端重建 FTS5；LanceDB 按文件增量 + 本地重建索引；递增 manifest 状态机；运行中任务拒绝推送；按需 PDF；写前提醒横幅；`412/409` 显式选边 + 冷备份；>20% 删库熔断；手动 GC | **中到大（约 1.5–2 周，实测 `VACUUM INTO` 后细估）** | 用真实 **Cloudflare R2 + 阿里云 OSS（或腾讯云 COS）** 两套桶实测：探针拦截开启版本控制的 OSS 桶；空目录从桶恢复后快搜 / DR / 追问 / 向量检索与源库一致（也即备份恢复验收）；记录一次日常交接的推送与拉取耗时；有 DR 在跑时推送被拒；B 机无本地 PDF 时点开 DR 报告里的 PDF 链接能透明加载；制造双写触发 `412/409` 且冷备份可恢复；模拟空库推送触发熔断；桶内任意对象无明文标题或 API Key |
-| **阶段 2B：按论文增量版（不排期）** | 库扩到 1 万篇以上或交接实际太慢时启动（§3.6 按 30 Mbps 估算）：`works`/`queries` Bundle 打包导入（f16↔f32 向量 + 语篇）、rev 计算（脏标记或内容哈希）、修超 8k 字符向量导入键；manifest 协议不变 | **大（约 1.5 周）** | 新增 50 篇增量推送/拉取 <10s；与 2A 快照恢复出的库逐表比对一致 |
+| **阶段 2A：快照版接力与异地备份** | 最小 S3 客户端（关 `aws-chunked` checksum + R2/OSS/COS Create-Only 适配 + Preflight 探针）；`zstd` + `AES-256-GCM` E2EE；`VACUUM INTO` 快照推拉 + 相对基准的 zstd 二进制差分（差分超过全量一半时换新基准）+ 拉取端重建 FTS5；LanceDB 按文件增量 + 本地重建索引；递增 manifest 状态机；运行中任务拒绝推送；按需 PDF；写前提醒横幅；`412/409` 显式选边 + 冷备份；>20% 删库熔断；手动 GC | **中到大（约 1.5–2 周，实测 `VACUUM INTO` 后细估）** | 用真实 **Cloudflare R2 + 阿里云 OSS（或腾讯云 COS）** 两套桶实测：探针拦截开启版本控制的 OSS 桶；空目录从桶恢复后快搜 / DR / 追问 / 向量检索与源库一致（也即备份恢复验收）；记录一次日常交接的推送与拉取耗时，日常交接只传差分；落后几次推送的机器只下一个差分即可还原，还原后内容哈希与推送端一致；有 DR 在跑时推送被拒；B 机无本地 PDF 时点开 DR 报告里的 PDF 链接能透明加载；制造双写触发 `412/409` 且冷备份可恢复；模拟空库推送触发熔断；桶内任意对象无明文标题或 API Key |
+| **按论文打包版（不排期）** | 只在 Lance 的 f32 流量成为瓶颈时才考虑（§3.6）：`works`/`queries` Bundle 打包导入（f16↔f32 向量 + 语篇）、rev 计算（脏标记或内容哈希）、修超 8k 字符向量导入键；manifest 协议不变 | **大（约 1.5 周）** | 新增 50 篇增量推送/拉取 <10s；与 2A 快照恢复出的库逐表比对一致 |
 
 ---
 
 ## 6. 开放问题
 
-1. **去重后复测快照体积**：`dr_events` 的裁剪边界已由 `2026-11-23-dr-event-storage-dedup.md` 定下；交接耗时按 30 Mbps 算过（§3.6），2B 不排期。去重落地后复测一次快照体积，确认落在 195–258 MB 区间。
+1. **去重后复测快照体积**：`dr_events` 的裁剪边界已由 `2026-11-23-dr-event-storage-dedup.md` 定下；交接耗时按 30 Mbps 算过、二进制差分实测过（§3.6），按论文打包版不排期。去重落地后复测一次快照体积，确认落在 195–258 MB 区间。
 2. **真实网络与国内云实机验收**：阶段 1 启动前需在用户实际实验室与家庭网络跑一次 `tailscale netcheck` 确认 P2P 直连率；阶段 2A 启动前需用真实阿里云 OSS / 腾讯云 COS 账号实机验证 `@aws-sdk/client-s3` 注入 `x-oss/cos-forbid-overwrite: true` 的签名兼容性、409 响应码及开启版本控制时的探针检出率。
+3. **Node 内能否做 `--patch-from` 差分**：实测用的是 zstd 命令行；桌面版不依赖外部命令行工具。Node 24 内置 zstd 有长距离匹配与 `windowLog` 参数，能否拿 1.4 GB 文件当参照、内存是否和命令行一样，2A 启动前先验证；不行就用 npm 上的 zstd 绑定，或在 docext 原生模块里加一个差分接口。
 
 ---
 
