@@ -1,0 +1,1334 @@
+{
+ "papers": {
+  "PMC8729299": {
+   "prefix": "10.4103",
+   "seconds": 2.8103966670460068,
+   "gtTokens": 2162,
+   "splitWords": 0,
+   "compounds": 46,
+   "wrongJoins": 0,
+   "extTokens": 3472,
+   "bodyRecall": 0.9697986577181208,
+   "bodyLanded": {
+    "section_header": 16,
+    "text": 2006,
+    "table": 1
+   },
+   "foreign": {
+    "section_header": 1,
+    "text": 87,
+    "table": 7,
+    "caption": 0,
+    "list_item": 28
+   },
+   "tokensByKind": {
+    "section_header": 23,
+    "text": 2378,
+    "table": 434,
+    "caption": 22,
+    "list_item": 615
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Nirmala Saravanan Narayanasamy, Arindam Das, Audinaraya Narayanasamy 1 , Ranjan Kumar Prusty 2"
+    ],
+    [
+     "text",
+     null,
+     "For reprints contact: WKHLRPMedknow_reprints@wolterskluwer.com"
+    ],
+    [
+     "text",
+     null,
+     "Received: 17-04-20; Accepted: 30-03-21; Published: 08-12-21"
+    ]
+   ],
+   "captions": 1,
+   "captionsFound": 1,
+   "anchors": 259,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 228,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.9952380952380953,
+     "adjPrecision": 1.0,
+     "gtDataRows": 31,
+     "extDataRows": 31,
+     "gtCols": 5,
+     "extCols": 6,
+     "gtCellsPerRow": 5,
+     "extCellsPerRow": 5,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 33,
+     "cols": 5
+    }
+   ],
+   "extTables": 1,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC11880676": {
+   "prefix": "10.5125",
+   "seconds": 5.67384437500732,
+   "gtTokens": 2122,
+   "splitWords": 0,
+   "compounds": 65,
+   "wrongJoins": 6,
+   "extTokens": 4915,
+   "bodyRecall": 0.9312169312169312,
+   "bodyLanded": {
+    "text": 1912,
+    "section_header": 24
+   },
+   "foreign": {
+    "section_header": 0,
+    "text": 145,
+    "footnote": 0,
+    "caption": 15,
+    "table": 737,
+    "list_item": 45
+   },
+   "tokensByKind": {
+    "section_header": 45,
+    "text": 2592,
+    "footnote": 9,
+    "caption": 231,
+    "table": 1071,
+    "list_item": 967
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Yong Sun Lee 1 , Sung Bin Youn 1 , Sul Gi Choi 1 , Kyung Lok Do 1 , Sultan Namis 1 , Byoung-Moo Seo 2"
+    ],
+    [
+     "text",
+     null,
+     "[paper submitted 2025. 1. 7 / revised 2025. 2. 11 / accepted 2025. 2. 18]"
+    ],
+    [
+     "caption",
+     null,
+     "Table 1. Continued"
+    ]
+   ],
+   "captions": 6,
+   "captionsFound": 6,
+   "anchors": 244,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 223,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0,
+      1
+     ],
+     "regions": 2,
+     "cellInTable": 0.9079754601226994,
+     "cellAnywhere": 0.9079754601226994,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 59,
+     "extDataRows": 13,
+     "gtCols": 8,
+     "extCols": 18,
+     "gtCellsPerRow": 7,
+     "extCellsPerRow": 13,
+     "captionInHeader": false,
+     "repeatedHeader": true,
+     "flag": null,
+     "headerRecall": 0.25,
+     "rows": 60,
+     "cols": 8
+    }
+   ],
+   "extTables": 2,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC6238888": {
+   "prefix": "10.2196",
+   "seconds": 2.991003625036683,
+   "gtTokens": 4080,
+   "splitWords": 0,
+   "compounds": 111,
+   "wrongJoins": 0,
+   "extTokens": 6762,
+   "bodyRecall": 0.9888154550076258,
+   "bodyLanded": {
+    "text": 3837,
+    "section_header": 52,
+    "table": 1
+   },
+   "foreign": {
+    "section_header": 16,
+    "text": 146,
+    "footnote": 14,
+    "table": 35,
+    "caption": 0,
+    "list_item": 378
+   },
+   "tokensByKind": {
+    "section_header": 85,
+    "text": 4528,
+    "footnote": 142,
+    "table": 355,
+    "caption": 56,
+    "list_item": 1596
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Mark A Berman 1 , MD; Nicole L Guthrie 1 , MSc; Katherine L Edwards 1 , MSN; Kevin J Appelbaum 1 , BSE; Valentine Y Njik"
+    ],
+    [
+     "text",
+     null,
+     "Phone: 1 617 877 0327"
+    ],
+    [
+     "text",
+     null,
+     "Email: mark@bettertherapeutics.io"
+    ],
+    [
+     "text",
+     null,
+     "(JMIR Diabetes 2018;3(1):e4) doi:10.2196/diabetes.9591"
+    ],
+    [
+     "section_header",
+     null,
+     "Hemoglobin A 1c and Medication Use"
+    ],
+    [
+     "section_header",
+     null,
+     "Hemoglobin A 1c"
+    ],
+    [
+     "text",
+     null,
+     "Edited by G Eysenbach; submitted 07.12.17; peer-reviewed by S Li, Y Wu; comments to author 08.01.18; revised version rec"
+    ],
+    [
+     "section_header",
+     null,
+     "Please cite as:"
+    ]
+   ],
+   "captions": 3,
+   "captionsFound": 3,
+   "anchors": 493,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 441,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.9166666666666666,
+     "cellAnywhere": 0.9166666666666666,
+     "rowIntegrity": 0.75,
+     "adjRecall": 0.9433962264150944,
+     "adjPrecision": 0.9433962264150944,
+     "gtDataRows": 7,
+     "extDataRows": 7,
+     "gtCols": 5,
+     "extCols": 5,
+     "gtCellsPerRow": 5,
+     "extCellsPerRow": 5,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.6,
+     "rows": 8,
+     "cols": 5
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 0.8,
+     "cellAnywhere": 0.8,
+     "rowIntegrity": 0.4,
+     "adjRecall": 0.7441860465116279,
+     "adjPrecision": 0.7619047619047619,
+     "gtDataRows": 9,
+     "extDataRows": 9,
+     "gtCols": 4,
+     "extCols": 4,
+     "gtCellsPerRow": 3,
+     "extCellsPerRow": 3,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.75,
+     "rows": 10,
+     "cols": 5
+    }
+   ],
+   "extTables": 2,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC8107727": {
+   "prefix": "10.21037",
+   "seconds": 2.6940933750011027,
+   "gtTokens": 5633,
+   "splitWords": 0,
+   "compounds": 274,
+   "wrongJoins": 21,
+   "extTokens": 9778,
+   "bodyRecall": 0.9580406987214118,
+   "bodyLanded": {
+    "text": 5258,
+    "section_header": 60,
+    "list_item": 2
+   },
+   "foreign": {
+    "section_header": 17,
+    "text": 130,
+    "footnote": 0,
+    "table": 202,
+    "caption": 0,
+    "list_item": 179
+   },
+   "tokensByKind": {
+    "section_header": 83,
+    "text": 6112,
+    "footnote": 26,
+    "table": 510,
+    "caption": 16,
+    "list_item": 3031
+   },
+   "foreignExamples": [
+    [
+     "section_header",
+     null,
+     "Ma\u0142gorzata \u0141azar-Poniatowska, Artur Bandura, Rafa\u0142 Dziadziuszko, Jacek Jassem"
+    ],
+    [
+     "text",
+     null,
+     "Submitted May 29, 2020. Accepted for publication Nov 05, 2020."
+    ],
+    [
+     "section_header",
+     null,
+     "18 F-FDG PET-CT"
+    ]
+   ],
+   "captions": 1,
+   "captionsFound": 1,
+   "anchors": 672,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 645,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.8181818181818182,
+     "cellAnywhere": 0.8181818181818182,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 11,
+     "extDataRows": 5,
+     "gtCols": 7,
+     "extCols": 15,
+     "gtCellsPerRow": 7,
+     "extCellsPerRow": 11,
+     "captionInHeader": false,
+     "repeatedHeader": true,
+     "flag": null,
+     "headerRecall": 0.14285714285714285,
+     "rows": 12,
+     "cols": 7
+    }
+   ],
+   "extTables": 1,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC11653024": {
+   "prefix": "10.2903",
+   "seconds": 5.101127417001408,
+   "gtTokens": 2324,
+   "splitWords": 0,
+   "compounds": 1,
+   "wrongJoins": 0,
+   "extTokens": 4407,
+   "bodyRecall": 0.979676674364896,
+   "bodyLanded": {
+    "table": 84,
+    "text": 1920,
+    "section_header": 80,
+    "list_item": 32,
+    "footnote": 5
+   },
+   "foreign": {
+    "section_header": 9,
+    "text": 27,
+    "footnote": 4,
+    "table": 139,
+    "list_item": 0,
+    "caption": 0
+   },
+   "tokensByKind": {
+    "section_header": 154,
+    "text": 2433,
+    "footnote": 338,
+    "table": 1003,
+    "list_item": 433,
+    "caption": 46
+   },
+   "foreignExamples": [
+    [
+     "section_header",
+     null,
+     "K E Y W O R D S"
+    ]
+   ],
+   "captions": 4,
+   "captionsFound": 4,
+   "anchors": 271,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 243,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.8125,
+     "adjPrecision": 1.0,
+     "gtDataRows": 6,
+     "extDataRows": 5,
+     "gtCols": 2,
+     "extCols": 2,
+     "gtCellsPerRow": 2.0,
+     "extCellsPerRow": 2,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": null,
+     "rows": 6,
+     "cols": 2
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      2
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.6,
+     "adjPrecision": 0.75,
+     "gtDataRows": 3,
+     "extDataRows": 3,
+     "gtCols": 3,
+     "extCols": 3,
+     "gtCellsPerRow": 3,
+     "extCellsPerRow": 3,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 4,
+     "cols": 3
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      3
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 3,
+     "extDataRows": 3,
+     "gtCols": 7,
+     "extCols": 7,
+     "gtCellsPerRow": 7,
+     "extCellsPerRow": 7,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 5,
+     "cols": 7
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      4
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.9090909090909091,
+     "adjPrecision": 1.0,
+     "gtDataRows": 11,
+     "extDataRows": 11,
+     "gtCols": 1,
+     "extCols": 2,
+     "gtCellsPerRow": 1,
+     "extCellsPerRow": 1,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 12,
+     "cols": 2
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      6
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 6,
+     "extDataRows": 6,
+     "gtCols": 3,
+     "extCols": 3,
+     "gtCellsPerRow": 3.0,
+     "extCellsPerRow": 3.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 7,
+     "cols": 3
+    }
+   ],
+   "extTables": 7,
+   "spuriousTables": [
+    {
+     "page": null,
+     "bodyShare": 0.1908713692946058,
+     "issue": null,
+     "text": "| Abstract\b\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd"
+    },
+    {
+     "page": null,
+     "bodyShare": 1.0,
+     "issue": null,
+     "text": "| bw     | body weight                                                                    |\n|-------"
+    }
+   ],
+   "tableIssues": {}
+  },
+  "PMC6547320": {
+   "prefix": "10.12998",
+   "seconds": 26.596399916976225,
+   "gtTokens": 4289,
+   "splitWords": 0,
+   "compounds": 124,
+   "wrongJoins": 6,
+   "extTokens": 7296,
+   "bodyRecall": 0.9801903781836893,
+   "bodyLanded": {
+    "text": 3737,
+    "section_header": 73
+   },
+   "foreign": {
+    "text": 263,
+    "section_header": 2,
+    "caption": 9,
+    "table": 36,
+    "footnote": 0,
+    "list_item": 83
+   },
+   "tokensByKind": {
+    "text": 4864,
+    "section_header": 95,
+    "caption": 149,
+    "table": 930,
+    "footnote": 49,
+    "list_item": 1209
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Submit a Manuscript: https://www.f6publishing.com"
+    ],
+    [
+     "text",
+     null,
+     "World J Clin Cases 2019 May 26; 7(10): 1122-1132"
+    ],
+    [
+     "text",
+     null,
+     "ISSN 2307-8960 (online)"
+    ],
+    [
+     "text",
+     null,
+     "Zhao-Cheng Jian, Jin-Feng Long, Yu-Jiang Liu, Xiang-Dong Hu, Ji-Bin Liu, Xian-Quan Shi, Wei-Sheng Li, Lin-Xue Qian"
+    ],
+    [
+     "text",
+     null,
+     "ORCID number: Zhao-Cheng Jian (0000-0003-0159-507X); Jin-Feng Long (0000-0001-7929-8433); YuJiang Liu (0000-0002-4007-44"
+    ],
+    [
+     "text",
+     null,
+     "(0000-0001-5496-6685); Ji-Bin Liu (0000-0003-2979-9162); Xian-Quan"
+    ],
+    [
+     "text",
+     null,
+     "Shi (0000-0002-7424-0360); WeiSheng Li (0000-0002-0961-1559); Lin-Xue Qian"
+    ],
+    [
+     "text",
+     null,
+     "(0000-0001-7116-0608)."
+    ]
+   ],
+   "captions": 5,
+   "captionsFound": 5,
+   "anchors": 502,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 459,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 5,
+     "extDataRows": 5,
+     "gtCols": 4,
+     "extCols": 4,
+     "gtCellsPerRow": 4,
+     "extCellsPerRow": 4,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 7,
+     "cols": 4
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 0.9855072463768116,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 0.4444444444444444,
+     "adjRecall": 0.7482517482517482,
+     "adjPrecision": 0.8699186991869918,
+     "gtDataRows": 8,
+     "extDataRows": 8,
+     "gtCols": 12,
+     "extCols": 12,
+     "gtCellsPerRow": 12.0,
+     "extCellsPerRow": 9.5,
+     "captionInHeader": false,
+     "repeatedHeader": true,
+     "flag": null,
+     "headerRecall": 0.8571428571428571,
+     "rows": 9,
+     "cols": 12
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      2
+     ],
+     "regions": 1,
+     "cellInTable": 0.9921875,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 0.16,
+     "adjRecall": 0.8338870431893688,
+     "adjPrecision": 0.9094202898550725,
+     "gtDataRows": 24,
+     "extDataRows": 23,
+     "gtCols": 8,
+     "extCols": 8,
+     "gtCellsPerRow": 8.0,
+     "extCellsPerRow": 7,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 25,
+     "cols": 8
+    }
+   ],
+   "extTables": 3,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC12257379": {
+   "prefix": "10.1021",
+   "seconds": 36.108641874976456,
+   "gtTokens": 6745,
+   "splitWords": 0,
+   "compounds": 154,
+   "wrongJoins": 15,
+   "extTokens": 15689,
+   "bodyRecall": 0.905975264491134,
+   "bodyLanded": {
+    "text": 6000,
+    "section_header": 65,
+    "caption": 5,
+    "table": 10
+   },
+   "foreign": {
+    "text": 316,
+    "section_header": 20,
+    "caption": 33,
+    "table": 876,
+    "list_item": 59
+   },
+   "tokensByKind": {
+    "text": 7246,
+    "section_header": 91,
+    "caption": 471,
+    "table": 4532,
+    "list_item": 3349
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Jaya Baranwal and Danila Merino*"
+    ],
+    [
+     "text",
+     null,
+     "Cite This: ACS Mater. Au 2025, 5, 610-631"
+    ],
+    [
+     "text",
+     null,
+     "Received: February 10, 2025"
+    ],
+    [
+     "text",
+     null,
+     "Revised: May 16, 2025"
+    ],
+    [
+     "text",
+     null,
+     "Accepted: May 16, 2025"
+    ],
+    [
+     "text",
+     null,
+     "Published: June 2, 2025"
+    ],
+    [
+     "section_header",
+     null,
+     "A. Structural units found in lignin"
+    ],
+    [
+     "caption",
+     null,
+     "Table 1. continued"
+    ]
+   ],
+   "captions": 18,
+   "captionsFound": 18,
+   "anchors": 767,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 749,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": false,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.4411764705882353,
+     "cellAnywhere": 0.5735294117647058,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 15,
+     "extDataRows": 6,
+     "gtCols": 6,
+     "extCols": 7,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 7.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.0,
+     "rows": 16,
+     "cols": 7
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      2
+     ],
+     "regions": 1,
+     "cellInTable": 0.5581395348837209,
+     "cellAnywhere": 0.5581395348837209,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 9,
+     "extDataRows": 7,
+     "gtCols": 6,
+     "extCols": 6,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 6,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.14285714285714285,
+     "rows": 10,
+     "cols": 7
+    },
+    {
+     "detected": false,
+     "pickedRegions": [
+      1,
+      3
+     ],
+     "regions": 2,
+     "cellInTable": 0.3939393939393939,
+     "cellAnywhere": 0.42424242424242425,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 7,
+     "extDataRows": 17,
+     "gtCols": 6,
+     "extCols": 6,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 5,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.14285714285714285,
+     "rows": 8,
+     "cols": 7
+    },
+    {
+     "detected": false,
+     "pickedRegions": [
+      4
+     ],
+     "regions": 1,
+     "cellInTable": 0.410958904109589,
+     "cellAnywhere": 0.4931506849315068,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 13,
+     "extDataRows": 5,
+     "gtCols": 6,
+     "extCols": 9,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 8,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.42857142857142855,
+     "rows": 14,
+     "cols": 7
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      6
+     ],
+     "regions": 1,
+     "cellInTable": 0.7391304347826086,
+     "cellAnywhere": 0.7391304347826086,
+     "rowIntegrity": 0.25,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 3,
+     "extDataRows": 0,
+     "gtCols": 6,
+     "extCols": 1,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 4,
+     "cols": 6
+    }
+   ],
+   "extTables": 7,
+   "spuriousTables": [
+    {
+     "page": null,
+     "bodyShare": 0.010899182561307902,
+     "issue": null,
+     "text": "| References        | 93                                                                            "
+    }
+   ],
+   "tableIssues": {}
+  },
+  "PMC4058119": {
+   "prefix": "10.5402",
+   "seconds": 7.452743207977619,
+   "gtTokens": 2902,
+   "splitWords": 0,
+   "compounds": 24,
+   "wrongJoins": 4,
+   "extTokens": 4690,
+   "bodyRecall": 0.9816254416961131,
+   "bodyLanded": {
+    "text": 2749,
+    "section_header": 28,
+    "caption": 1
+   },
+   "foreign": {
+    "section_header": 1,
+    "text": 53,
+    "list_item": 567,
+    "table": 26,
+    "caption": 0,
+    "footnote": 0
+   },
+   "tokensByKind": {
+    "section_header": 37,
+    "text": 3033,
+    "list_item": 1151,
+    "table": 302,
+    "caption": 165,
+    "footnote": 2
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Gerdt C. Riise, 1 Kjell Tor\u00b4en, 1, 2 and Anna-Carin Olin 2"
+    ],
+    [
+     "text",
+     null,
+     "Received 16 December 2010; Accepted 19 January 2011"
+    ],
+    [
+     "text",
+     null,
+     "and Critical Care Medicine, vol. 164, no. 11, pp. 2051-2056, 2001."
+    ],
+    [
+     "list_item",
+     null,
+     "G. Caramori and A. Papi, \"Oxidants and asthma,\" Thorax, vol. 59, no. 2, pp. 170-173, 2004."
+    ]
+   ],
+   "captions": 6,
+   "captionsFound": 6,
+   "anchors": 354,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 319,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 8,
+     "extDataRows": 8,
+     "gtCols": 3,
+     "extCols": 3,
+     "gtCellsPerRow": 3.0,
+     "extCellsPerRow": 3.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 9,
+     "cols": 3
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.7073170731707317,
+     "adjPrecision": 1.0,
+     "gtDataRows": 6,
+     "extDataRows": 4,
+     "gtCols": 9,
+     "extCols": 9,
+     "gtCellsPerRow": 9.0,
+     "extCellsPerRow": 9.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": null,
+     "rows": 6,
+     "cols": 9
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      2
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.673469387755102,
+     "adjPrecision": 1.0,
+     "gtDataRows": 3,
+     "extDataRows": 2,
+     "gtCols": 12,
+     "extCols": 13,
+     "gtCellsPerRow": 12,
+     "extCellsPerRow": 12.0,
+     "captionInHeader": false,
+     "repeatedHeader": true,
+     "flag": null,
+     "headerRecall": null,
+     "rows": 3,
+     "cols": 13
+    }
+   ],
+   "extTables": 3,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC11031015": {
+   "prefix": "10.1007",
+   "seconds": 163.49103987496346,
+   "gtTokens": 3305,
+   "splitWords": 0,
+   "compounds": 115,
+   "wrongJoins": 8,
+   "extTokens": 6307,
+   "bodyRecall": 0.8286508181537512,
+   "bodyLanded": {
+    "text": 2653,
+    "section_header": 31
+   },
+   "foreign": {
+    "section_header": 7,
+    "text": 276,
+    "caption": 46,
+    "table": 110,
+    "footnote": 4,
+    "list_item": 271
+   },
+   "tokensByKind": {
+    "section_header": 44,
+    "text": 3467,
+    "caption": 562,
+    "table": 198,
+    "footnote": 10,
+    "list_item": 2026
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Valeska Hofmeister-Mueller \u00b7 Claudia S. Vetter-Kauczok \u00b7 Ramona Ullrich \u00b7 Katharina Meder \u00b7 Eugene Lukanidin \u00b7 Eva-Betti"
+    ],
+    [
+     "text",
+     null,
+     "Received: 14 November 2007 / Accepted: 4 December 2008 / Published online: 13 January 2009"
+    ],
+    [
+     "text",
+     null,
+     "\u00a9 The Author(s) 2008. This article is published with open access at Springerlink.com"
+    ],
+    [
+     "section_header",
+     null,
+     "Cytotoxic activity of S100A4-speciWc T cells"
+    ],
+    [
+     "table",
+     null,
+     "| a MACPLEKALDVMVSTFHKYSGKEGD   |   25 | |-------------------------------|------| | KFKLNKSELKELLTRELPSFLGKRT     |   50"
+    ]
+   ],
+   "captions": 5,
+   "captionsFound": 5,
+   "anchors": 349,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 331,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.9375,
+     "cellAnywhere": 0.9375,
+     "rowIntegrity": 0.75,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 3,
+     "extDataRows": 3,
+     "gtCols": 4,
+     "extCols": 4,
+     "gtCellsPerRow": 4,
+     "extCellsPerRow": 4,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.75,
+     "rows": 4,
+     "cols": 4
+    }
+   ],
+   "extTables": 3,
+   "spuriousTables": [
+    {
+     "page": null,
+     "bodyShare": 0.0,
+     "issue": null,
+     "text": "| a MACPLEKALDVMVSTFHKYSGKEGD   |   25 |\n|-------------------------------|------|\n| KFKLNKSELKELLTRE"
+    },
+    {
+     "page": null,
+     "bodyShare": 0.046153846153846156,
+     "issue": null,
+     "text": "Fig. 4 Alignment of human S100 proteins. Comparison of S100A4 with other S100 family members to dete"
+    }
+   ],
+   "tableIssues": {}
+  },
+  "PMC12151016": {
+   "prefix": "10.1210",
+   "seconds": 4.566338624979835,
+   "gtTokens": 3469,
+   "splitWords": 0,
+   "compounds": 53,
+   "wrongJoins": 7,
+   "extTokens": 5926,
+   "bodyRecall": 0.8851908396946565,
+   "bodyLanded": {
+    "text": 2860,
+    "section_header": 39
+   },
+   "foreign": {
+    "section_header": 6,
+    "text": 199,
+    "table": 0,
+    "caption": 0,
+    "list_item": 44
+   },
+   "tokensByKind": {
+    "section_header": 55,
+    "text": 3977,
+    "table": 350,
+    "caption": 222,
+    "list_item": 1322
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Meghan E. Pauley, 1 Kimber M. Simmons, 1 Fran Dong, 1 Liping Yu, 1 Andrea K. Steck, 1 Cristy Geno Rasmussen, 1 Brigitte "
+    ],
+    [
+     "section_header",
+     null,
+     "Risk Ratios by Islet Autoantibody Status"
+    ]
+   ],
+   "captions": 4,
+   "captionsFound": 4,
+   "anchors": 389,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 356,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.7816091954022989,
+     "adjPrecision": 0.8717948717948718,
+     "gtDataRows": 10,
+     "extDataRows": 10,
+     "gtCols": 6,
+     "extCols": 6,
+     "gtCellsPerRow": 6.0,
+     "extCellsPerRow": 6.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 11,
+     "cols": 6
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 5,
+     "extDataRows": 5,
+     "gtCols": 6,
+     "extCols": 6,
+     "gtCellsPerRow": 5,
+     "extCellsPerRow": 5,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 6,
+     "cols": 6
+    }
+   ],
+   "extTables": 2,
+   "spuriousTables": [],
+   "tableIssues": {}
+  }
+ },
+ "fails": {}
+}

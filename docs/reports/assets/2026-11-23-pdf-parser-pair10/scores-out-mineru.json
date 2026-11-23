@@ -1,0 +1,1259 @@
+{
+ "papers": {
+  "PMC8729299": {
+   "prefix": "10.4103",
+   "seconds": 12.4,
+   "gtTokens": 2162,
+   "splitWords": 0,
+   "compounds": 46,
+   "wrongJoins": 0,
+   "extTokens": 3546,
+   "bodyRecall": 0.9578139980824545,
+   "bodyLanded": {
+    "text": 1979,
+    "section_header": 19
+   },
+   "foreign": {
+    "section_header": 8,
+    "text": 208,
+    "table": 0
+   },
+   "tokensByKind": {
+    "section_header": 32,
+    "text": 3123,
+    "table": 391
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "**Nirmala Saravanan Narayanasamy, Arindam Das, Audinaraya Narayanasamy**<strong><sup>1</sup></strong>**, Ranjan Kumar Pr"
+    ],
+    [
+     "section_header",
+     null,
+     "Access this article online"
+    ],
+    [
+     "section_header",
+     null,
+     "Quick Response Code:"
+    ],
+    [
+     "text",
+     null,
+     "**Website:** www.ijcm.org.in"
+    ],
+    [
+     "text",
+     null,
+     "**For reprints contact:** WKHLRPMedknow\\_reprints@wolterskluwer.com"
+    ]
+   ],
+   "captions": 1,
+   "captionsFound": 1,
+   "anchors": 256,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 225,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 0.96,
+     "adjRecall": 1.0,
+     "adjPrecision": 0.9767441860465116,
+     "gtDataRows": 31,
+     "extDataRows": 32,
+     "gtCols": 5,
+     "extCols": 5,
+     "gtCellsPerRow": 5,
+     "extCellsPerRow": 5.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.5,
+     "rows": 33,
+     "cols": 5
+    }
+   ],
+   "extTables": 1,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC11880676": {
+   "prefix": "10.5125",
+   "seconds": 20.9,
+   "gtTokens": 2122,
+   "splitWords": 0,
+   "compounds": 64,
+   "wrongJoins": 5,
+   "extTokens": 5220,
+   "bodyRecall": 0.924963924963925,
+   "bodyLanded": {
+    "text": 1899,
+    "section_header": 24
+   },
+   "foreign": {
+    "text": 278,
+    "section_header": 0,
+    "table": 159
+   },
+   "tokensByKind": {
+    "text": 4098,
+    "section_header": 41,
+    "table": 1081
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "<small><span class=\"docvortex-page-footnote\" data-block-type=\"page_footnote\" style=\"color:#6b7280\">By g M S oun - oo eo<"
+    ],
+    [
+     "text",
+     null,
+     "[paper submitted 2025. 1. 7 / revised 2025. 2. 11 / accepted 2025. 2. 18]"
+    ],
+    [
+     "text",
+     null,
+     "Table 1. Continued"
+    ]
+   ],
+   "captions": 6,
+   "captionsFound": 6,
+   "anchors": 243,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 222,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0,
+      1
+     ],
+     "regions": 2,
+     "cellInTable": 0.8282208588957055,
+     "cellAnywhere": 0.8282208588957055,
+     "rowIntegrity": 0.36666666666666664,
+     "adjRecall": 0.5133333333333333,
+     "adjPrecision": 0.5121951219512195,
+     "gtDataRows": 59,
+     "extDataRows": 73,
+     "gtCols": 8,
+     "extCols": 8,
+     "gtCellsPerRow": 7,
+     "extCellsPerRow": 7,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 60,
+     "cols": 8
+    }
+   ],
+   "extTables": 2,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC6238888": {
+   "prefix": "10.2196",
+   "seconds": 22.9,
+   "gtTokens": 4080,
+   "splitWords": 0,
+   "compounds": 121,
+   "wrongJoins": 0,
+   "extTokens": 8098,
+   "bodyRecall": 0.9290798169801728,
+   "bodyLanded": {
+    "text": 3605,
+    "section_header": 50
+   },
+   "foreign": {
+    "text": 1951,
+    "section_header": 17,
+    "table": 47
+   },
+   "tokensByKind": {
+    "text": 7776,
+    "section_header": 76,
+    "table": 246
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "<u>Original Paper</u>"
+    ],
+    [
+     "text",
+     null,
+     "Mark A Berman<sup>1</sup>, MD; Nicole L Guthrie<sup>1</sup>, MSc; Katherine L Edwards<sup>1</sup>, MSN; Kevin J Appelbau"
+    ],
+    [
+     "text",
+     null,
+     "**(JMIR Diabetes** $2 0 1 8 : 3 ( 1 ) : e 4 )$ doi:[10.2196/diabetes.9591](http://dx.doi.org/10.2196/diabetes.9591)"
+    ],
+    [
+     "section_header",
+     null,
+     "Hemoglobin $\\mathbf { A _ { 1 c } }$ and Medication Use"
+    ],
+    [
+     "section_header",
+     null,
+     "Hemoglobin $\\mathbf { A _ { 1 c } }$"
+    ],
+    [
+     "text",
+     null,
+     "**BMI:** body mass index HbA1 : hemoglobin $\\mathbf { A } _ { \\mathrm { 1 c } }$ **NPS:** Net Promoter Score"
+    ],
+    [
+     "text",
+     null,
+     "Edited by G Eysenbach; submitted 07.12.17; peer-reviewed by S Li, Y Wu; comments to author 08.01.18; revised version rec"
+    ],
+    [
+     "text",
+     null,
+     "<u>Please cite as:</u> Berman MA, Guthrie NL, Edwards KL, Appelbaum KJ, Njike VY, Eisenberg DM, Katz DL Change in Glycem"
+    ]
+   ],
+   "captions": 3,
+   "captionsFound": 3,
+   "anchors": 463,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 417,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.9722222222222222,
+     "cellAnywhere": 0.9722222222222222,
+     "rowIntegrity": 0.875,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 7,
+     "extDataRows": 7,
+     "gtCols": 5,
+     "extCols": 5,
+     "gtCellsPerRow": 5,
+     "extCellsPerRow": 5,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.8,
+     "rows": 8,
+     "cols": 5
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 0.7333333333333333,
+     "cellAnywhere": 0.7333333333333333,
+     "rowIntegrity": 0.2,
+     "adjRecall": 0.6046511627906976,
+     "adjPrecision": 0.6190476190476191,
+     "gtDataRows": 9,
+     "extDataRows": 9,
+     "gtCols": 4,
+     "extCols": 4,
+     "gtCellsPerRow": 3,
+     "extCellsPerRow": 3,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.75,
+     "rows": 10,
+     "cols": 5
+    }
+   ],
+   "extTables": 2,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC8107727": {
+   "prefix": "10.21037",
+   "seconds": 29.9,
+   "gtTokens": 5633,
+   "splitWords": 0,
+   "compounds": 268,
+   "wrongJoins": 16,
+   "extTokens": 9997,
+   "bodyRecall": 0.9580406987214118,
+   "bodyLanded": {
+    "text": 5261,
+    "section_header": 59
+   },
+   "foreign": {
+    "section_header": 11,
+    "text": 438,
+    "table": 3
+   },
+   "tokensByKind": {
+    "section_header": 77,
+    "text": 9416,
+    "table": 504
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "**Ma\u0142gorzata \u0141azar-Poniatowska, Artur Bandura, Rafa\u0142 Dziadziuszko, Jacek Jassem**"
+    ],
+    [
+     "section_header",
+     null,
+     "18<sub>F</sub>-<sub>F</sub>DG PET-CT"
+    ]
+   ],
+   "captions": 1,
+   "captionsFound": 1,
+   "anchors": 669,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 642,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.987012987012987,
+     "cellAnywhere": 0.987012987012987,
+     "rowIntegrity": 0.9166666666666666,
+     "adjRecall": 1.0,
+     "adjPrecision": 0.9090909090909091,
+     "gtDataRows": 11,
+     "extDataRows": 12,
+     "gtCols": 7,
+     "extCols": 7,
+     "gtCellsPerRow": 7,
+     "extCellsPerRow": 7.0,
+     "captionInHeader": true,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.0,
+     "rows": 12,
+     "cols": 7
+    }
+   ],
+   "extTables": 1,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC11653024": {
+   "prefix": "10.2903",
+   "seconds": 61.1,
+   "gtTokens": 2324,
+   "splitWords": 0,
+   "compounds": 36,
+   "wrongJoins": 0,
+   "extTokens": 4428,
+   "bodyRecall": 0.9630484988452656,
+   "bodyLanded": {
+    "text": 1960,
+    "section_header": 75,
+    "table": 50
+   },
+   "foreign": {
+    "text": 316,
+    "section_header": 17,
+    "table": 10
+   },
+   "tokensByKind": {
+    "text": 3694,
+    "section_header": 151,
+    "table": 583
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "**S C I E N T I F I C O P I N I O N**"
+    ],
+    [
+     "section_header",
+     null,
+     "K E Y W O R D S"
+    ],
+    [
+     "text",
+     null,
+     "<small><span class=\"docvortex-page-footnote\" data-block-type=\"page_footnote\" style=\"color:#6b7280\"><sup>7</sup>Technical"
+    ],
+    [
+     "section_header",
+     null,
+     "R E FE R E N CE S"
+    ]
+   ],
+   "captions": 4,
+   "captionsFound": 4,
+   "anchors": 268,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 240,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.8125,
+     "adjPrecision": 1.0,
+     "gtDataRows": 6,
+     "extDataRows": 5,
+     "gtCols": 2,
+     "extCols": 2,
+     "gtCellsPerRow": 2.0,
+     "extCellsPerRow": 2,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": null,
+     "rows": 6,
+     "cols": 2
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 0.9,
+     "cellAnywhere": 0.9,
+     "rowIntegrity": 0.75,
+     "adjRecall": 0.6,
+     "adjPrecision": 0.75,
+     "gtDataRows": 3,
+     "extDataRows": 3,
+     "gtCols": 3,
+     "extCols": 3,
+     "gtCellsPerRow": 3,
+     "extCellsPerRow": 3,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.6666666666666666,
+     "rows": 4,
+     "cols": 3
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      2
+     ],
+     "regions": 1,
+     "cellInTable": 0.8620689655172413,
+     "cellAnywhere": 0.896551724137931,
+     "rowIntegrity": 0.6,
+     "adjRecall": 0.75,
+     "adjPrecision": 0.5581395348837209,
+     "gtDataRows": 3,
+     "extDataRows": 4,
+     "gtCols": 7,
+     "extCols": 7,
+     "gtCellsPerRow": 7,
+     "extCellsPerRow": 7.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.25,
+     "rows": 5,
+     "cols": 7
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      3
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.9090909090909091,
+     "adjPrecision": 1.0,
+     "gtDataRows": 11,
+     "extDataRows": 11,
+     "gtCols": 1,
+     "extCols": 2,
+     "gtCellsPerRow": 1,
+     "extCellsPerRow": 1,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 12,
+     "cols": 2
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      5
+     ],
+     "regions": 1,
+     "cellInTable": 0.9523809523809523,
+     "cellAnywhere": 0.9523809523809523,
+     "rowIntegrity": 0.8571428571428571,
+     "adjRecall": 0.9259259259259259,
+     "adjPrecision": 0.9259259259259259,
+     "gtDataRows": 6,
+     "extDataRows": 6,
+     "gtCols": 3,
+     "extCols": 3,
+     "gtCellsPerRow": 3.0,
+     "extCellsPerRow": 3.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 7,
+     "cols": 3
+    }
+   ],
+   "extTables": 6,
+   "spuriousTables": [
+    {
+     "page": null,
+     "bodyShare": 1.0,
+     "issue": null,
+     "text": "|  |  |\n| --- | --- |\n| bw | body weight |\n| CAS | Chemical Abstracts Service |\n| CEF | EFSA Panel o"
+    }
+   ],
+   "tableIssues": {}
+  },
+  "PMC6547320": {
+   "prefix": "10.12998",
+   "seconds": 26.3,
+   "gtTokens": 4289,
+   "splitWords": 0,
+   "compounds": 133,
+   "wrongJoins": 2,
+   "extTokens": 7729,
+   "bodyRecall": 0.9601234885515822,
+   "bodyLanded": {
+    "text": 3659,
+    "section_header": 73
+   },
+   "foreign": {
+    "text": 761,
+    "section_header": 2,
+    "table": 77
+   },
+   "tokensByKind": {
+    "text": 6794,
+    "section_header": 83,
+    "table": 852
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "Zhao-Cheng Jian, Jin-Feng Long, Yu-Jiang Liu, Xiang-Dong Hu, Ji-Bin Liu, Xian-Quan Shi, Wei-Sheng Li, Lin-Xue Qian"
+    ],
+    [
+     "text",
+     null,
+     "**ORCID number:** Zhao-Cheng Jian ([0000-0003-0159-507X](http://orcid.org/0000-0003-0159-507X)); Jin-Feng Long ([0000-00"
+    ],
+    [
+     "text",
+     null,
+     "**Received:** February 2, 2019"
+    ],
+    [
+     "table",
+     null,
+     "|  | t | Correlation | ASM | Homogeneity | | --- | --- | --- | --- | --- | | 0 degree | 23 | 0.9895 | 0.0226 | 0.7184 | "
+    ],
+    [
+     "text",
+     null,
+     "Published By Baishideng Publishing Group Inc 7041 Koll Center Parkway, Suite 160, Pleasanton, CA 94566, USA Telephone: +"
+    ]
+   ],
+   "captions": 5,
+   "captionsFound": 5,
+   "anchors": 495,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 451,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 0.7619047619047619,
+     "cellAnywhere": 0.7619047619047619,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.6896551724137931,
+     "adjPrecision": 0.7407407407407407,
+     "gtDataRows": 5,
+     "extDataRows": 7,
+     "gtCols": 4,
+     "extCols": 4,
+     "gtCellsPerRow": 4,
+     "extCellsPerRow": 3,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.2,
+     "rows": 7,
+     "cols": 4
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      2
+     ],
+     "regions": 1,
+     "cellInTable": 0.9565217391304348,
+     "cellAnywhere": 0.9855072463768116,
+     "rowIntegrity": 0.1111111111111111,
+     "adjRecall": 0.6363636363636364,
+     "adjPrecision": 0.7711864406779662,
+     "gtDataRows": 8,
+     "extDataRows": 8,
+     "gtCols": 12,
+     "extCols": 12,
+     "gtCellsPerRow": 12.0,
+     "extCellsPerRow": 9.0,
+     "captionInHeader": false,
+     "repeatedHeader": true,
+     "flag": null,
+     "headerRecall": 0.8571428571428571,
+     "rows": 9,
+     "cols": 12
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      3
+     ],
+     "regions": 1,
+     "cellInTable": 0.984375,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 0.08,
+     "adjRecall": 0.8471760797342193,
+     "adjPrecision": 0.9205776173285198,
+     "gtDataRows": 24,
+     "extDataRows": 24,
+     "gtCols": 8,
+     "extCols": 8,
+     "gtCellsPerRow": 8.0,
+     "extCellsPerRow": 7.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 25,
+     "cols": 8
+    }
+   ],
+   "extTables": 4,
+   "spuriousTables": [
+    {
+     "page": null,
+     "bodyShare": 0.0,
+     "issue": null,
+     "text": "|  | t | Correlation | ASM | Homogeneity |\n| --- | --- | --- | --- | --- |\n| 0 degree | 23 | 0.9895 "
+    }
+   ],
+   "tableIssues": {}
+  },
+  "PMC12257379": {
+   "prefix": "10.1021",
+   "seconds": 59.6,
+   "gtTokens": 6745,
+   "splitWords": 1,
+   "compounds": 162,
+   "wrongJoins": 8,
+   "extTokens": 16479,
+   "bodyRecall": 0.8991208463716287,
+   "bodyLanded": {
+    "text": 5959,
+    "section_header": 65,
+    "table": 10
+   },
+   "foreign": {
+    "text": 1610,
+    "section_header": 19,
+    "table": 742
+   },
+   "tokensByKind": {
+    "text": 12354,
+    "section_header": 89,
+    "table": 4036
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "[Jaya Baranwal](https://pubs.acs.org/action/doSearch?field1=Contrib&text1=\"Jaya+Baranwal\"&field2=AllField&text2=&publica"
+    ],
+    [
+     "text",
+     null,
+     "**Cite This:** [ACS Mater. Au 2025, 5, 610\u2212631](https://pubs.acs.org/action/showCitFormats?doi=10.1021/acsmaterialsau.5c"
+    ],
+    [
+     "text",
+     null,
+     "[**Read Online**](https://pubs.acs.org/doi/10.1021/acsmaterialsau.5c00023?ref=pdf)"
+    ],
+    [
+     "text",
+     null,
+     "[Metrics & More](https://pubs.acs.org/doi/10.1021/acsmaterialsau.5c00023?goto=articleMetrics&ref=pdf)"
+    ],
+    [
+     "text",
+     null,
+     "[Article Recommendations](https://pubs.acs.org/doi/10.1021/acsmaterialsau.5c00023?goto=recommendations&?ref=pdf)"
+    ],
+    [
+     "text",
+     null,
+     "<small><span class=\"docvortex-page-footnote\" data-block-type=\"page_footnote\" style=\"color:#6b7280\">Received: February 10"
+    ],
+    [
+     "text",
+     null,
+     "<small><span class=\"docvortex-page-footnote\" data-block-type=\"page_footnote\" style=\"color:#6b7280\">Revised: May 16, 2025"
+    ],
+    [
+     "text",
+     null,
+     "<small><span class=\"docvortex-page-footnote\" data-block-type=\"page_footnote\" style=\"color:#6b7280\">Accepted: May 16, 202"
+    ]
+   ],
+   "captions": 18,
+   "captionsFound": 17,
+   "anchors": 761,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 746,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": false,
+     "pickedRegions": [],
+     "regions": 0,
+     "cellInTable": 0.0,
+     "cellAnywhere": 0.20588235294117646,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 15,
+     "extDataRows": 0,
+     "gtCols": 6,
+     "extCols": 0,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.0,
+     "rows": 16,
+     "cols": 7
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      2
+     ],
+     "regions": 1,
+     "cellInTable": 0.5813953488372093,
+     "cellAnywhere": 0.6046511627906976,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.15151515151515152,
+     "adjPrecision": 0.1694915254237288,
+     "gtDataRows": 9,
+     "extDataRows": 6,
+     "gtCols": 6,
+     "extCols": 7,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 6.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.8571428571428571,
+     "rows": 10,
+     "cols": 7
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1,
+      3,
+      4,
+      5
+     ],
+     "regions": 4,
+     "cellInTable": 0.7878787878787878,
+     "cellAnywhere": 0.8181818181818182,
+     "rowIntegrity": 0.375,
+     "adjRecall": 0.4897959183673469,
+     "adjPrecision": 0.09561752988047809,
+     "gtDataRows": 7,
+     "extDataRows": 59,
+     "gtCols": 6,
+     "extCols": 57,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 2,
+     "captionInHeader": true,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 8,
+     "cols": 7
+    },
+    {
+     "detected": false,
+     "pickedRegions": [],
+     "regions": 0,
+     "cellInTable": 0.0,
+     "cellAnywhere": 0.2328767123287671,
+     "rowIntegrity": 0.0,
+     "adjRecall": 0.0,
+     "adjPrecision": 0.0,
+     "gtDataRows": 13,
+     "extDataRows": 0,
+     "gtCols": 6,
+     "extCols": 0,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.0,
+     "rows": 14,
+     "cols": 7
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      6
+     ],
+     "regions": 1,
+     "cellInTable": 0.7391304347826086,
+     "cellAnywhere": 0.7391304347826086,
+     "rowIntegrity": 0.25,
+     "adjRecall": 0.34615384615384615,
+     "adjPrecision": 0.36,
+     "gtDataRows": 3,
+     "extDataRows": 3,
+     "gtCols": 6,
+     "extCols": 6,
+     "gtCellsPerRow": 6,
+     "extCellsPerRow": 6,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 4,
+     "cols": 6
+    }
+   ],
+   "extTables": 7,
+   "spuriousTables": [
+    {
+     "page": null,
+     "bodyShare": 0.0011976047904191617,
+     "issue": null,
+     "text": "| Table 1. Summary of the Latest Published Works Reporting on the Dissolution of Biomass in ILs for "
+    }
+   ],
+   "tableIssues": {}
+  },
+  "PMC4058119": {
+   "prefix": "10.5402",
+   "seconds": 31.5,
+   "gtTokens": 2902,
+   "splitWords": 1,
+   "compounds": 25,
+   "wrongJoins": 3,
+   "extTokens": 4745,
+   "bodyRecall": 0.9537102473498233,
+   "bodyLanded": {
+    "text": 2671,
+    "section_header": 28
+   },
+   "foreign": {
+    "text": 802,
+    "section_header": 1,
+    "table": 5
+   },
+   "tokensByKind": {
+    "text": 4472,
+    "section_header": 35,
+    "table": 238
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "**Gerdt C. Riise,**<strong><sup>1</sup></strong> **Kjell Toren, \u00b4 1, 2 and Anna-Carin Olin**<strong><sup>2</sup></strong"
+    ],
+    [
+     "text",
+     null,
+     "Received 16 December 2010; Accepted 19 January 2011"
+    ],
+    [
+     "text",
+     null,
+     "$$ { ^ { * * } } P < . 0 1 . $$"
+    ],
+    [
+     "text",
+     null,
+     "[29] G. Caramori and A. Papi, \u201cOxidants and asthma,\u201d Thorax, vol. 59, no. 2, pp. 170\u2013173, 2004."
+    ]
+   ],
+   "captions": 6,
+   "captionsFound": 6,
+   "anchors": 343,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 308,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.9615384615384616,
+     "cellAnywhere": 0.9615384615384616,
+     "rowIntegrity": 0.8888888888888888,
+     "adjRecall": 0.8918918918918919,
+     "adjPrecision": 0.868421052631579,
+     "gtDataRows": 8,
+     "extDataRows": 9,
+     "gtCols": 3,
+     "extCols": 3,
+     "gtCellsPerRow": 3.0,
+     "extCellsPerRow": 3,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 9,
+     "cols": 3
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 0.8333333333333334,
+     "adjRecall": 0.8292682926829268,
+     "adjPrecision": 1.0,
+     "gtDataRows": 6,
+     "extDataRows": 5,
+     "gtCols": 9,
+     "extCols": 9,
+     "gtCellsPerRow": 9.0,
+     "extCellsPerRow": 9,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": null,
+     "rows": 6,
+     "cols": 9
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      2
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 0.673469387755102,
+     "adjPrecision": 1.0,
+     "gtDataRows": 3,
+     "extDataRows": 2,
+     "gtCols": 12,
+     "extCols": 13,
+     "gtCellsPerRow": 12,
+     "extCellsPerRow": 12.0,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": null,
+     "rows": 3,
+     "cols": 13
+    }
+   ],
+   "extTables": 3,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC11031015": {
+   "prefix": "10.1007",
+   "seconds": 209.0,
+   "gtTokens": 3305,
+   "splitWords": 1,
+   "compounds": 110,
+   "wrongJoins": 6,
+   "extTokens": 6423,
+   "bodyRecall": 0.8465575794998457,
+   "bodyLanded": {
+    "text": 2682,
+    "section_header": 60
+   },
+   "foreign": {
+    "text": 778,
+    "section_header": 7,
+    "table": 8
+   },
+   "tokensByKind": {
+    "text": 6323,
+    "section_header": 71,
+    "table": 29
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "**Valeska Hofmeister-Mueller \u00b7 Claudia S. Vetter-Kauczok \u00b7 Ramona Ullrich \u00b7** Katharina Meder \u00b7 Eugene Lukanidin \u00b7 Eva-B"
+    ],
+    [
+     "text",
+     null,
+     "Received: 14 November 2007 / Accepted: 4 December 2008 / Published online: 13 January 2009"
+    ],
+    [
+     "text",
+     null,
+     "\u00a9 The Author(s) 2008. This article is published with open access at Springerlink.com"
+    ],
+    [
+     "section_header",
+     null,
+     "Cytotoxic activity of S100A4-speciWc T cells"
+    ]
+   ],
+   "captions": 5,
+   "captionsFound": 5,
+   "anchors": 356,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 337,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.9375,
+     "cellAnywhere": 0.9375,
+     "rowIntegrity": 0.75,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 3,
+     "extDataRows": 3,
+     "gtCols": 4,
+     "extCols": 4,
+     "gtCellsPerRow": 4,
+     "extCellsPerRow": 4,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 0.75,
+     "rows": 4,
+     "cols": 4
+    }
+   ],
+   "extTables": 1,
+   "spuriousTables": [],
+   "tableIssues": {}
+  },
+  "PMC12151016": {
+   "prefix": "10.1210",
+   "seconds": 23.7,
+   "gtTokens": 3469,
+   "splitWords": 3,
+   "compounds": 53,
+   "wrongJoins": 6,
+   "extTokens": 5943,
+   "bodyRecall": 0.9740458015267176,
+   "bodyLanded": {
+    "text": 3152,
+    "section_header": 38
+   },
+   "foreign": {
+    "section_header": 6,
+    "text": 125,
+    "table": 43
+   },
+   "tokensByKind": {
+    "section_header": 55,
+    "text": 5553,
+    "table": 335
+   },
+   "foreignExamples": [
+    [
+     "text",
+     null,
+     "**Meghan E. Pauley,**<strong><sup>1</sup></strong> **Kimber M. Simmons,**<strong><sup>1</sup></strong> **Fran Dong,**<st"
+    ],
+    [
+     "section_header",
+     null,
+     "Risk Ratios by Islet Autoantibody Status"
+    ]
+   ],
+   "captions": 4,
+   "captionsFound": 4,
+   "anchors": 418,
+   "inOrder": 1.0,
+   "backwardJumps": 0,
+   "displacedPages": {},
+   "bodyAnchors": 392,
+   "bodyInOrder": 1.0,
+   "bodyDisplacedPages": {},
+   "frontAfterBody": [],
+   "displacedKinds": {},
+   "orderExamples": [],
+   "tables": [
+    {
+     "detected": true,
+     "pickedRegions": [
+      0
+     ],
+     "regions": 1,
+     "cellInTable": 0.9,
+     "cellAnywhere": 0.9,
+     "rowIntegrity": 0.9090909090909091,
+     "adjRecall": 0.6551724137931034,
+     "adjPrecision": 0.6627906976744186,
+     "gtDataRows": 10,
+     "extDataRows": 9,
+     "gtCols": 6,
+     "extCols": 6,
+     "gtCellsPerRow": 6.0,
+     "extCellsPerRow": 6,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 11,
+     "cols": 6
+    },
+    {
+     "detected": true,
+     "pickedRegions": [
+      1
+     ],
+     "regions": 1,
+     "cellInTable": 1.0,
+     "cellAnywhere": 1.0,
+     "rowIntegrity": 1.0,
+     "adjRecall": 1.0,
+     "adjPrecision": 1.0,
+     "gtDataRows": 5,
+     "extDataRows": 5,
+     "gtCols": 6,
+     "extCols": 6,
+     "gtCellsPerRow": 5,
+     "extCellsPerRow": 5,
+     "captionInHeader": false,
+     "repeatedHeader": false,
+     "flag": null,
+     "headerRecall": 1.0,
+     "rows": 6,
+     "cols": 6
+    }
+   ],
+   "extTables": 2,
+   "spuriousTables": [],
+   "tableIssues": {}
+  }
+ },
+ "fails": {}
+}

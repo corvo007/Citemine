@@ -214,3 +214,10 @@ docext（PP-DocLayoutV3 + TATR + MuPDF 文字层）属于第二档，不属于�
 - AdaParse：https://arxiv.org/abs/2505.01435 ，https://github.com/7shoe/AdaParse
 - ChunkNorris：https://arxiv.org/abs/2602.00010 ，https://github.com/wikit-ai/chunknorris
 - deepdoctection：https://github.com/deepdoctection/deepdoctection
+
+## 7. 后续：10 篇配对粗比（11-23）
+
+见 `docs/reports/2026-11-23-pdf-parser-pair10.md`。
+- docext 正文召回 0.974，Docling 0.941，MinerU basic 0.937。两家对手输在 Springer 字体的连字错字和没合并的软连字符上。
+- 表格三家接近，各有强项：docext 识别率最高；Docling 常规表格的结构略好；MinerU 在横排旋转表上明显更好（0.95，docext 0.66，Docling 0）。
+- 每篇耗时中位数：docext 1.5 s，Docling 5.4 s，MinerU 28 s。
