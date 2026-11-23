@@ -214,7 +214,7 @@ export function OnboardingPage() {
             onSaveUnverified={canSaveUnverified ? () => void applySiliconFlow(false) : null}
           >
             <div>
-              <span className="text-xs font-medium text-muted">{t("onboarding.siliconFlowSite")}</span>
+              <span className="block text-xs font-medium text-muted">{t("onboarding.siliconFlowSite")}</span>
               <Segmented
                 className="mt-1 flex w-fit"
                 value={region}
