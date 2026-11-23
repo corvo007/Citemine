@@ -82,6 +82,7 @@ export interface ApiExtractionInput {
   providerConfig: FullTextProviderConfig;
   endpoint: string;
   timeoutMs: number;
+  signal?: AbortSignal;
 }
 
 // ── Conversion ──

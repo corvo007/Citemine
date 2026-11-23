@@ -17,13 +17,13 @@ import { sectionsToMarkdown } from "@/Providers/FullText/PublisherXml";
 
 /** Extract full text from publisher API */
 export async function extractFromApi(input: ApiExtractionInput): Promise<FullTextResult> {
-  const { doi, providerConfig, endpoint, timeoutMs } = input;
+  const { doi, providerConfig, endpoint, timeoutMs, signal } = input;
 
   switch (providerConfig.provider) {
     case "elsevier_api":
-      return extractFromElsevier(doi, endpoint, providerConfig.apiKey, providerConfig.insttoken, timeoutMs);
+      return extractFromElsevier(doi, endpoint, providerConfig.apiKey, providerConfig.insttoken, timeoutMs, signal);
     case "springer_api":
-      return extractFromSpringer(doi, endpoint, providerConfig.apiKey, timeoutMs);
+      return extractFromSpringer(doi, endpoint, providerConfig.apiKey, timeoutMs, signal);
     case "html_scraper":
       return { success: false, error: "html_scraper is not an API provider" };
   }
@@ -35,6 +35,7 @@ async function extractFromElsevier(
   apiKey: string,
   insttoken: string,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<FullTextResult> {
   if (apiKey.length === 0) return { success: false, error: "Elsevier API key not configured" };
 
@@ -43,10 +44,11 @@ async function extractFromElsevier(
     const headers: Record<string, string> = { "X-ELS-APIKey": apiKey, Accept: "text/xml" };
     if (insttoken.length > 0) headers["X-ELS-Insttoken"] = insttoken;
 
-    const response = await http.fetch(url, { headers, timeout: timeoutMs });
+    const response = await http.fetch(url, { headers, timeout: timeoutMs, signal });
     if (!response.ok) return { success: false, error: `Elsevier API: ${response.status}` };
     return { success: true, content: parseElsevierXml(await response.text(), url) };
   } catch (err) {
+    signal?.throwIfAborted();
     return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
@@ -58,12 +60,13 @@ async function extractFromSpringer(
   endpoint: string,
   apiKey: string,
   timeoutMs: number,
+  signal?: AbortSignal,
 ): Promise<FullTextResult> {
   if (apiKey.length === 0) return { success: false, error: "Springer API key not configured" };
 
   try {
     const url = `${endpoint}?q=doi:${doi}&api_key=${apiKey}`;
-    const response = await http.fetch(url, { timeout: timeoutMs });
+    const response = await http.fetch(url, { timeout: timeoutMs, signal });
     if (!response.ok) return { success: false, error: `Springer API: ${response.status}` };
 
     const xml = await response.text();
@@ -83,6 +86,7 @@ async function extractFromSpringer(
       },
     };
   } catch (err) {
+    signal?.throwIfAborted();
     return { success: false, error: err instanceof Error ? err.message : String(err) };
   }
 }

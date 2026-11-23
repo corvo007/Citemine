@@ -160,7 +160,7 @@ export async function tryExtractFullText(
           strategy.providerType,
           `ft:api:${strategy.providerType}`,
           { doi },
-          async () => accepted(await tryExtractFromApi(doi, strategy, config)),
+          async () => accepted(await tryExtractFromApi(doi, strategy, config, signal)),
         );
       } else if (strategy.type === "html" && landingUrl != null) {
         // Layer 1+2: HTTP + Defuddle (fast, no browser)
@@ -225,8 +225,15 @@ async function tryExtractFromApi(
   doi: string,
   strategy: ApiStrategy,
   providerConfig: FullTextProviderConfig,
+  signal?: AbortSignal,
 ): Promise<FullTextResult> {
-  return getApiExtractor()({ doi, providerConfig, endpoint: strategy.endpoint, timeoutMs: providerConfig.timeoutMs });
+  return getApiExtractor()({
+    doi,
+    providerConfig,
+    endpoint: strategy.endpoint,
+    timeoutMs: providerConfig.timeoutMs,
+    signal,
+  });
 }
 
 /** Extracted structured text counts as the article: long enough, and not a paywall preview page. */
