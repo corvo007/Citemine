@@ -173,7 +173,7 @@ const DATABASE_TOOLS: ToolSpec[] = [
   {
     name: "get_database_record",
     description:
-      "Read a selected scientific database record by source and exact returned ID. Freezes complete source response for this run. Use section=all/raw or a returned section ID, then cursor=nextCursor to continue without losing content. Cite only the returned evidence tag; inspect source-specific coverage limits.",
+      "Read a selected scientific database record by source and exact returned ID. Freezes complete source response for this run. Without section it returns core sections plus an index of every section; read other sections by returned ID, all or raw, then cursor=nextCursor to continue without losing content. Cite only the returned evidence tag; inspect source-specific coverage limits.",
     parameters: toParams(databaseReadSchema),
   },
   {

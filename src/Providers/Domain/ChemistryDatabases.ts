@@ -1,7 +1,16 @@
 import { z } from "zod";
 import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
-import { databaseJson, recordFromJson, searchCursor, pageOffset } from "./DatabaseShared";
+import { databaseJson, recordFromSections, searchCursor, pageOffset } from "./DatabaseShared";
+import {
+  isJsonObject,
+  jsonSection,
+  pickKeys,
+  remainingKeySections,
+  renderJson,
+  sectionsByKey,
+  type JsonObject,
+} from "@/Lib/Evidence/DatabaseRecordText";
 
 const CHEMBL = "https://www.ebi.ac.uk/chembl/api/data/";
 const CONTEXT =
@@ -94,7 +103,7 @@ export async function readChembl(id: string, signal?: AbortSignal): Promise<Data
     raw = await databaseJson(sourceUrl, signal),
     row = rowSchema.parse(raw);
   if (chemblId(row, resource) !== id) throw new ProviderError("ChEMBL identity mismatch.", "chembl", false);
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "chembl",
       id,
@@ -106,7 +115,37 @@ export async function readChembl(id: string, signal?: AbortSignal): Promise<Data
       coverage: CONTEXT,
     },
     raw,
+    chemblSections(raw, resource),
+    ["overview", ...CHEMBL_CORE[resource]],
   );
+}
+
+/** Beyond the overview of scalar fields, what each ChEMBL resource reads by default. */
+const CHEMBL_CORE: Record<z.infer<typeof resourceSchema>, string[]> = {
+  target: ["target_components", "cross_references"],
+  molecule: ["molecule_properties", "molecule_structures", "molecule_hierarchy"],
+  activity: ["activity_properties", "ligand_efficiency"],
+  assay: ["assay_parameters", "assay_classifications"],
+  document: [],
+};
+/** A target's components keep their identity in the core; their long cross-reference lists get a section of their own. */
+function chemblSections(
+  raw: DatabaseRecord["raw"],
+  resource: z.infer<typeof resourceSchema>,
+): DatabaseRecord["sections"] {
+  if (!isJsonObject(raw)) return [{ id: "record", title: "Record", text: renderJson(raw) }];
+  const components = (Array.isArray(raw["target_components"]) ? raw["target_components"] : []).filter(isJsonObject);
+  const record: JsonObject =
+    resource !== "target" || components.length === 0
+      ? raw
+      : {
+          ...raw,
+          target_components: components.map(({ target_component_xrefs: _xrefs, ...component }) => component),
+          component_cross_references: components.map((component) =>
+            pickKeys(component, ["accession", "component_id", "target_component_xrefs"]),
+          ),
+        };
+  return sectionsByKey(record, { order: CHEMBL_CORE[resource] });
 }
 const PUBCHEM = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/";
 const COMPOUND_CONTEXT =
@@ -148,7 +187,7 @@ export async function readPubchem(id: string, signal?: AbortSignal): Promise<Dat
   const name = z
     .object({ PropertyTable: z.object({ Properties: z.array(z.object({ Title: z.string().optional() })) }) })
     .parse(titleRaw).PropertyTable.Properties[0]?.Title;
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "pubchem",
       id,
@@ -160,7 +199,59 @@ export async function readPubchem(id: string, signal?: AbortSignal): Promise<Dat
       coverage: COMPOUND_CONTEXT,
     },
     raw,
+    pubchemSections(raw),
+    ["identity", "properties"],
   );
+}
+
+/** A property's name as PubChem labels it, e.g. "IUPAC Name (Preferred)". */
+function propertyName(urn: JsonObject): string {
+  return (
+    [urn["label"], urn["name"]]
+      .filter((part) => part != null)
+      .map(String)
+      .join(" (") + (urn["name"] != null && urn["label"] != null ? ")" : "")
+  );
+}
+/**
+ * Per compound: identity, one line per computed property, where each property was computed, and
+ * the atom/bond/coordinate tables.
+ */
+function pubchemSections(raw: DatabaseRecord["raw"]): DatabaseRecord["sections"] {
+  const compounds =
+    isJsonObject(raw) && Array.isArray(raw["PC_Compounds"]) ? raw["PC_Compounds"].filter(isJsonObject) : [];
+  if (!isJsonObject(raw) || compounds.length === 0) return [{ id: "record", title: "Record", text: renderJson(raw) }];
+  const sections = compounds.flatMap((compound, index) => {
+    const prefix = index === 0 ? "" : `compound_${index + 1}_`;
+    const props = (Array.isArray(compound["props"]) ? compound["props"] : []).filter(isJsonObject);
+    const urnOf = (prop: JsonObject): JsonObject => {
+      const urn = prop["urn"];
+      return urn !== undefined && isJsonObject(urn) ? urn : {};
+    };
+    // Short values (formula, weight, counts, InChIKey) first, so a cut page still shows them.
+    const properties = props
+      .map((prop) => `${propertyName(urnOf(prop))}: ${renderJson(prop["value"] ?? null).replace(/^\w+: /u, "")}`)
+      .sort((a, b) => a.length - b.length);
+    const provenance = props.map((prop) => {
+      const { label: _label, name: _name, ...detail } = urnOf(prop);
+      return { [propertyName(urnOf(prop))]: detail };
+    });
+    const placed = ["id", "charge", "count", "props", "atoms", "bonds", "stereo", "coords"];
+    return [
+      jsonSection(prefix + "identity", "Identity and counts", pickKeys(compound, ["id", "charge", "count"])),
+      properties.length === 0
+        ? null
+        : { id: prefix + "properties", title: "Computed properties", text: properties.join("\n") },
+      jsonSection(prefix + "property_provenance", "Property provenance (software, version, release)", provenance),
+      jsonSection(
+        prefix + "structure",
+        "Structure: atoms, bonds, stereo, coordinates",
+        pickKeys(compound, ["atoms", "bonds", "stereo", "coords"]),
+      ),
+      ...remainingKeySections(compound, placed).map((section) => ({ ...section, id: prefix + section.id })),
+    ];
+  });
+  return [...sections, ...remainingKeySections(raw, ["PC_Compounds"])].filter((section) => section != null);
 }
 
 /** Coverage and query inputs for the database guide. */

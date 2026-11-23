@@ -57,7 +57,7 @@ export function registerDatabaseTools(server: McpServer): void {
   );
   server.tool(
     "get_database_record",
-    "Read a scientific database record using the same source and exact ID returned from search_database. Read records before citing or using their identifiers for cross-source lookups. Verify entity, organism and relevant experimental/regulatory context before combining evidence; preserve source attribution and disagreements. For large records, start with section=index to choose relevant sections. all/raw can span multiple text pages: pass returned nextCursor as cursor, keeping source/id/section unchanged, until the needed content is read. A single page is not the complete record; changed content rejects stale cursors.",
+    "Read a scientific database record using the same source and exact ID returned from search_database. Read records before citing or using their identifiers for cross-source lookups. Verify entity, organism and relevant experimental/regulatory context before combining evidence; preserve source attribution and disagreements. Without section it returns the core sections and an index of every section; read the further sections the question needs by ID (all = every section, raw = upstream response). Any selection can span multiple text pages: pass returned nextCursor as cursor, keeping source/id/section unchanged, until the needed content is read. A single page is not the complete record; changed content rejects stale cursors.",
     databaseReadSchema.shape,
     async (params, extra) => {
       try {

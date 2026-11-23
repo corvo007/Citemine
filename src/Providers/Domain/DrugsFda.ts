@@ -1,6 +1,13 @@
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
-import { pageOffset, searchCursor, recordFromJson } from "./DatabaseShared";
+import { pageOffset, searchCursor, recordFromSections } from "./DatabaseShared";
+import {
+  isJsonObject,
+  jsonSection,
+  pickKeys,
+  remainingKeySections,
+  renderJson,
+} from "@/Lib/Evidence/DatabaseRecordText";
 import { queryDrugsFda } from "@/Providers/Clients/DrugsFda";
 
 const CONTEXT =
@@ -48,7 +55,7 @@ export async function readDrugsFda(id: string, signal?: AbortSignal): Promise<Da
   const record = response.results[0];
   if (response.results.length !== 1 || record?.application_number !== id)
     throw new ProviderError("Drugs@FDA application identity mismatch.", "drugsfda", false);
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "drugsfda",
       id,
@@ -62,7 +69,36 @@ export async function readDrugsFda(id: string, signal?: AbortSignal): Promise<Da
         " Full application JSON including submissions/products and linked document metadata; linked PDF text is not fetched.",
     },
     record,
+    drugsFdaSections(record),
+    ["application", "products", "original_approval"],
   );
+}
+
+const PLACED = ["products", "submissions", "openfda"];
+/** The original approval apart from the supplements that followed it, both in upstream order. */
+function drugsFdaSections(raw: DatabaseRecord["raw"]): DatabaseRecord["sections"] {
+  if (!isJsonObject(raw)) return [{ id: "record", title: "Record", text: renderJson(raw) }];
+  const submissions = (Array.isArray(raw["submissions"]) ? raw["submissions"] : []).filter(isJsonObject);
+  const isOriginal = (submission: (typeof submissions)[number]) => submission["submission_type"] === "ORIG";
+  return [
+    jsonSection(
+      "application",
+      "Application",
+      pickKeys(
+        raw,
+        Object.keys(raw).filter((key) => !PLACED.includes(key)),
+      ),
+    ),
+    jsonSection("products", "Products", raw["products"] ?? null),
+    jsonSection("original_approval", "Original approval", submissions.filter(isOriginal)),
+    jsonSection(
+      "supplements",
+      "Supplements and other submissions",
+      submissions.filter((x) => !isOriginal(x)),
+    ),
+    jsonSection("openfda", "openFDA identifiers", raw["openfda"] ?? null),
+    ...remainingKeySections(raw, [...Object.keys(raw).filter((key) => !PLACED.includes(key)), ...PLACED]),
+  ].filter((section) => section != null);
 }
 
 /** Coverage and query inputs for the database guide. */

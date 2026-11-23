@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
-import { databaseJson, recordFromJson, pageOffset, searchCursor } from "./DatabaseShared";
+import { databaseJson, recordFromSections, pageOffset, searchCursor } from "./DatabaseShared";
+import { isJsonObject, renderJson, sectionsByKey } from "@/Lib/Evidence/DatabaseRecordText";
 const BASE = "https://reactome.org/ContentService/data/";
 const CONTEXT =
   "Reactome curated pathway knowledge. Inspect species, inferred status and literature references; pathway membership is not a causal or treatment-effect estimate.";
@@ -39,7 +40,7 @@ export async function readReactome(id: string, signal?: AbortSignal): Promise<Da
   const sourceUrl = BASE + "query/" + id,
     raw = await databaseJson(sourceUrl, signal),
     row = pathwaySchema.parse(raw);
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "reactome",
       id: row.stId,
@@ -51,8 +52,30 @@ export async function readReactome(id: string, signal?: AbortSignal): Promise<Da
       coverage: CONTEXT,
     },
     raw,
+    isJsonObject(raw)
+      ? sectionsByKey(raw, { titles: REACTOME_TITLES, order: REACTOME_ORDER })
+      : [{ id: "record", title: "Record", text: renderJson(raw) }],
+    ["overview", "summation", "species", "goBiologicalProcess", "compartment"],
   );
 }
+
+const REACTOME_TITLES: Record<string, string> = {
+  summation: "Summary",
+  species: "Species",
+  goBiologicalProcess: "GO biological process",
+  compartment: "Compartments",
+  hasEvent: "Events in this pathway",
+  literatureReference: "Literature references",
+  orthologousEvent: "Orthologous events in other species",
+};
+const REACTOME_ORDER = [
+  "summation",
+  "species",
+  "goBiologicalProcess",
+  "compartment",
+  "hasEvent",
+  "literatureReference",
+];
 
 /** Coverage and query inputs for the database guide. */
 export const reactomeGuide =

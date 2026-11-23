@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { BadRequestError, ProviderError, NotFoundError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
-import { databaseJson, recordFromJson, pageOffset, searchCursor, searchToken } from "./DatabaseShared";
+import { databaseJson, recordFromSections, pageOffset, searchCursor, searchToken } from "./DatabaseShared";
+import { isJsonObject, jsonSection, sectionsByKey } from "@/Lib/Evidence/DatabaseRecordText";
 const ENDPOINT = "https://api.platform.opentargets.org/api/v4/graphql";
 const CONTEXT =
   "Open Targets aggregates heterogeneous evidence. Association scores are not causal effects or treatment efficacy; inspect datasource IDs and linked literature.";
@@ -128,7 +129,7 @@ export async function readOpenTargets(id: string, signal?: AbortSignal, dataCurs
       ? searchCursor(paging, JSON.stringify({ cursor: page.cursor, offset: end, count: page.count }))
       : null;
   const recordId = disease == null ? "target:" + target : id;
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "opentargets",
       id: recordId,
@@ -147,7 +148,28 @@ export async function readOpenTargets(id: string, signal?: AbortSignal, dataCurs
           : ` Evidence rows ${position.offset + (page?.rows.length === 0 ? 0 : 1)}–${end} of ${page?.count}. Continue upstream evidence with nextDataCursor, separately from text cursor. Selected fields retain IDs, source/type, literature and scores; datasource-specific fields remain at linked sources.`),
     },
     { query, variables, response: first },
+    openTargetsSections(first, query, variables),
+    ["overview", "synonyms", "evidences"],
   );
+}
+
+/** The target's fields (an association's evidence page included), then the GraphQL request that fetched them. */
+function openTargetsSections(
+  response: DatabaseRecord["raw"],
+  query: string,
+  variables: Record<string, string | null>,
+): DatabaseRecord["sections"] {
+  const target = isJsonObject(response) ? response["target"] : undefined;
+  const placed = isJsonObject(response) ? { ...response, target: null } : response;
+  return [
+    ...(target !== undefined && isJsonObject(target)
+      ? sectionsByKey(target, {
+          titles: { evidences: "Evidence rows", proteinIds: "Protein IDs", synonyms: "Synonyms" },
+        })
+      : []),
+    jsonSection("response_other", "Other response fields", placed),
+    jsonSection("request", "GraphQL request", { query, variables }),
+  ].filter((section) => section != null);
 }
 
 /** Coverage and query inputs for the database guide. */

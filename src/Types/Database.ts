@@ -153,7 +153,9 @@ export const databaseReadSchema = z.object({
     .min(1)
     .max(100)
     .optional()
-    .describe("all (default), raw, index (list section IDs), or an exact section ID from index"),
+    .describe(
+      "Omit for the core sections plus an index of every section (sources without core sections return all); all for every section; raw for the upstream response; index for section IDs and sizes; or an exact section ID from the index",
+    ),
   ...evidenceReadShape,
 });
 export type DatabaseRead = z.infer<typeof databaseReadSchema>;
@@ -185,6 +187,8 @@ export const databaseRecordSchema = z.object({
   taxonId: z.number().int().nullable(),
   coverage: z.string(),
   sections: z.array(z.object({ id: z.string(), title: z.string(), text: z.string() })).min(1),
+  /** Section IDs the source reads by default. Absent on records frozen before 2026-11-23 and on sources without a formatter. */
+  coreSections: z.array(z.string()).optional(),
   raw: z.json(),
   dataCursor: z.string().optional(),
   nextDataCursor: z.string().nullable().optional(),

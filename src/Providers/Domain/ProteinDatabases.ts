@@ -1,7 +1,24 @@
 import { z } from "zod";
 import { BadRequestError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord } from "@/Types/Database";
-import { databaseFetch, databaseJson, recordFromJson, searchCursor, searchToken, pageOffset } from "./DatabaseShared";
+import {
+  databaseFetch,
+  databaseJson,
+  recordFromJson,
+  recordFromSections,
+  searchCursor,
+  searchToken,
+  pageOffset,
+} from "./DatabaseShared";
+import {
+  isJsonObject,
+  jsonSection,
+  pickKeys,
+  remainingKeySections,
+  renderJson,
+  type InlineRule,
+  type JsonObject,
+} from "@/Lib/Evidence/DatabaseRecordText";
 
 const proteinSchema = z.object({
   primaryAccession: z.string(),
@@ -45,7 +62,7 @@ export async function readUniprot(id: string, signal?: AbortSignal): Promise<Dat
   const sourceUrl = UNIPROT + id + ".json",
     raw = await databaseJson(sourceUrl, signal),
     p = proteinSchema.parse(raw);
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "uniprot",
       id: p.primaryAccession,
@@ -57,8 +74,123 @@ export async function readUniprot(id: string, signal?: AbortSignal): Promise<Dat
       coverage: PROTEIN_CONTEXT,
     },
     raw,
+    uniprotSections(evidenceLast(raw)),
+    ["overview", "function", "location", "disease"],
   );
 }
+
+// ── UniProt record sections ──
+
+/** A feature end: UniProt's default modifier EXACT is implied; the others are written. */
+function featurePosition(end: JsonObject): string {
+  const value = end["value"] == null ? "?" : String(end["value"]);
+  const modifier = end["modifier"];
+  return modifier == null || modifier === "EXACT" ? value : `${value} (${String(modifier)})`;
+}
+/** UniProt's repeated small objects on one line: evidence, a feature's span, a key/value property. */
+const uniprotRule: InlineRule = (o) => {
+  const keys = Object.keys(o);
+  const { evidenceCode, start, end, key, value } = o;
+  if (typeof evidenceCode === "string" && keys.every((k) => ["evidenceCode", "source", "id"].includes(k)))
+    return [evidenceCode, [o["source"], o["id"]].filter((x) => x != null).join(":")].filter((x) => x !== "").join(" ");
+  if (keys.length === 2 && start !== undefined && end !== undefined && isJsonObject(start) && isJsonObject(end)) {
+    const [from, to] = [featurePosition(start), featurePosition(end)];
+    return from === to ? from : `${from}..${to}`;
+  }
+  if (
+    keys.length === 2 &&
+    typeof key === "string" &&
+    value !== undefined &&
+    (value == null || typeof value !== "object")
+  )
+    return `${key}: ${String(value)}`;
+  return null;
+};
+
+const COMMENT_GROUPS: ReadonlyArray<{ id: string; title: string; types: readonly string[] }> = [
+  {
+    id: "function",
+    title: "Function",
+    types: ["FUNCTION", "ACTIVITY REGULATION", "PATHWAY", "COFACTOR"],
+  },
+  { id: "kinetics", title: "Kinetics and biophysical properties", types: ["BIOPHYSICOCHEMICAL PROPERTIES"] },
+  { id: "catalytic_activity", title: "Catalytic activity", types: ["CATALYTIC ACTIVITY"] },
+  {
+    id: "location",
+    title: "Subcellular location and expression",
+    types: ["SUBCELLULAR LOCATION", "TISSUE SPECIFICITY", "INDUCTION", "DEVELOPMENTAL STAGE"],
+  },
+  {
+    id: "disease",
+    title: "Disease, variants and pharmaceutical use",
+    types: [
+      "DISEASE",
+      "POLYMORPHISM",
+      "DISRUPTION PHENOTYPE",
+      "PHARMACEUTICAL",
+      "ALLERGEN",
+      "TOXIC DOSE",
+      "BIOTECHNOLOGY",
+    ],
+  },
+  { id: "interaction", title: "Subunit and interactions", types: ["SUBUNIT", "INTERACTION"] },
+];
+const ENTRY_KEYS = [
+  "entryType",
+  "primaryAccession",
+  "secondaryAccessions",
+  "uniProtkbId",
+  "entryAudit",
+  "annotationScore",
+  "organism",
+  "proteinExistence",
+  "proteinDescription",
+  "genes",
+];
+const KEY_TITLES: Record<string, string> = {
+  features: "Sequence features",
+  keywords: "Keywords",
+  references: "References",
+  uniProtKBCrossReferences: "Cross-references",
+  sequence: "Sequence",
+  extraAttributes: "Annotation counts",
+};
+
+/** The same value with each object's `evidences` moved after the text it supports. */
+function evidenceLast(value: DatabaseRecord["raw"]): DatabaseRecord["raw"] {
+  if (Array.isArray(value)) return value.map(evidenceLast);
+  if (!isJsonObject(value)) return value;
+  const { evidences, ...rest } = value;
+  const moved = Object.fromEntries(Object.entries(rest).map(([key, item]) => [key, evidenceLast(item)]));
+  return evidences === undefined ? moved : { ...moved, evidences };
+}
+
+/** Comments grouped by type, each written with its type first; ungrouped types go to "Other annotations". */
+function uniprotSections(record: DatabaseRecord["raw"]): DatabaseRecord["sections"] {
+  if (!isJsonObject(record)) return [{ id: "record", title: "Record", text: renderJson(record) }];
+  const raw = record;
+  const comments = (Array.isArray(raw["comments"]) ? raw["comments"] : []).filter(isJsonObject).map((comment) => {
+    const { commentType, ...rest } = comment;
+    return { commentType: commentType ?? null, ...rest };
+  });
+  const grouped = new Set(COMMENT_GROUPS.flatMap((group) => group.types));
+  const ofTypes = (types: readonly string[]) =>
+    comments.filter((c) => typeof c.commentType === "string" && types.includes(c.commentType));
+  const sections = [
+    jsonSection("overview", "Entry, names and organism", pickKeys(raw, ENTRY_KEYS), uniprotRule),
+    ...COMMENT_GROUPS.map((group) => jsonSection(group.id, group.title, ofTypes(group.types), uniprotRule)),
+    jsonSection(
+      "other_annotations",
+      "Other annotations",
+      comments.filter((c) => typeof c.commentType !== "string" || !grouped.has(c.commentType)),
+      uniprotRule,
+    ),
+    ...Object.entries(KEY_TITLES).map(([key, title]) => jsonSection(key, title, raw[key] ?? null, uniprotRule)),
+    ...remainingKeySections(raw, [...ENTRY_KEYS, "comments", ...Object.keys(KEY_TITLES)], uniprotRule),
+  ];
+  return sections.filter((section) => section != null);
+}
+
 const HPA_CONTEXT =
   "Human Protein Atlas gene-level annotation. RNA abundance, antibody staining and inferred localization are distinct evidence; inspect tissue, cell type and reliability.";
 const hpaHitSchema = z.object({ Gene: z.string(), Ensembl: z.string(), "Gene description": z.string().optional() });

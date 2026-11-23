@@ -72,8 +72,39 @@ export function recordFromJson(
     sections: entries.map(([id, value]) => ({ id, title: id, text: JSON.stringify(value, null, 2) })),
   });
 }
+/** A record from a source's own sections; `coreSections` are what a read without section returns. */
+export function recordFromSections(
+  meta: Omit<DatabaseRecord, "sections" | "raw" | "accessedAt" | "coreSections">,
+  raw: DatabaseRecord["raw"],
+  sections: DatabaseRecord["sections"],
+  coreSections: string[],
+): DatabaseRecord {
+  return databaseRecordSchema.parse({
+    ...meta,
+    accessedAt: new Date().toISOString(),
+    raw,
+    sections,
+    coreSections: coreSections.filter((id) => sections.some((section) => section.id === id)),
+  });
+}
+function sectionText(sections: DatabaseRecord["sections"]): string {
+  return sections.map((s) => "### " + s.title + "\n" + s.text).join("\n\n");
+}
+/** Every section's ID, title and size first, so a reader cut off mid-page still sees what exists; then the core sections. */
+function coreText(record: DatabaseRecord, core: Set<string>): string {
+  const index = record.sections.map(
+    (s) => `- ${s.id}: ${s.title} (${s.text.length} characters${core.has(s.id) ? ", below" : ""})`,
+  );
+  return (
+    "### Sections of this record (read others with section=<ID>, all, or raw)\n" +
+    index.join("\n") +
+    "\n\n" +
+    sectionText(record.sections.filter((s) => core.has(s.id)))
+  );
+}
 export function formatDatabaseRecord(record: DatabaseRecord, options: Partial<DatabaseRead> = {}): string {
-  const section = options.section ?? "all";
+  const core = new Set(record.coreSections ?? []);
+  const section = options.section ?? (core.size > 0 ? "core" : "all");
   const selected =
     section === "index"
       ? JSON.stringify(
@@ -83,13 +114,12 @@ export function formatDatabaseRecord(record: DatabaseRecord, options: Partial<Da
         )
       : section === "raw"
         ? JSON.stringify(record.raw, null, 2)
-        : record.sections
-            .filter((s) => section === "all" || s.id === section)
-            .map((s) => "### " + s.title + "\n" + s.text)
-            .join("\n\n");
+        : section === "core" && core.size > 0
+          ? coreText(record, core)
+          : sectionText(record.sections.filter((s) => section === "all" || section === "core" || s.id === section));
   if (selected.length === 0)
     throw new BadRequestError(
-      "Unknown section. Available: all, raw, index, " + record.sections.map((s) => s.id).join(", "),
+      "Unknown section. Available: core, all, raw, index, " + record.sections.map((s) => s.id).join(", "),
     );
   // Acquisition time is displayed but excluded from cursor identity; unchanged live content can be continued.
   const header =
