@@ -50,7 +50,7 @@
 
 ## 项目概况
 
-**CiteMine** — 药学/生医研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。自用驱动，是否开源未定（见「待你决定」），专注 Deep Research + 快速搜索。TypeScript（Hono + Drizzle + SQLite + LanceDB），运行时 Node.js（tsx），包管理器 **yarn**。
+**CiteMine** — 药学/生医研究者的跨源证据检索引擎（论文 + 领域数据库交叉检索）。自用驱动，是否开源未定（见「待你决定」；11-23 已定完全开源，见 `docs/plans/2026-11-23-open-source-release.md`），专注 Deep Research + 快速搜索。TypeScript（Hono + Drizzle + SQLite + LanceDB），运行时 Node.js（tsx），包管理器 **yarn**。
 
 ### 产品定位
 
@@ -58,7 +58,7 @@
 
 **快搜 vs DR：** 快搜帮用户找到信息（证据列表 + 简短回答）；DR 帮用户理解一个领域（叙事综述，识别争论、裁决矛盾、加权证据）。DR 的价值不是"替你写综述"，而是"替你读文献"：用户拿到地图后去做只有自己能做的事（跨领域推论、精读关键论文、形成研究想法）。对标高年级博士生两周做的 journal club，不是 Nature Reviews 专家综述。
 
-**运营模式：** 是否开源未定（见「待你决定」）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化（`docs/research/2026-04-10-commercial-model-revision.md`）。
+**运营模式：** 是否开源未定（见「待你决定」；11-23 已定完全开源，不做商业化运营）；期刊数据闭源；SiliconFlow 为默认一键 provider；0 用户阶段不做商业化（`docs/research/2026-04-10-commercial-model-revision.md`）。
 
 **差异化壁垒：** PDF 提取质量（`@citemine/docext`）/ 跨源关联 / 检索引擎质量（entity-aware FTS + RRF + Reranker）/ 高级 Provider + 策展期刊数据。
 
@@ -83,6 +83,7 @@
 
 - 是否开源（完全开源 / 部分开源：获取层只在服务端 / 闭源），**要在获取层迁移开始前定**，完全开源不需要迁移；DR 放服务端还是本地。见 `docs/plans/2026-10-26-thin-client-server-acquisition.md` §4.8、§6
 - 是否把本地 OCR 后处理（`src/Providers/OCR` 约 3,500 行 TS）搬进 docext 原生模块闭源：只在部分开源 / 闭源路线下有意义，且等提取启发式收敛再搬；只搬页级处理，编排留 TS。见同文档 §4.9
+  - **11-23 已定（上面两条）**：完全开源，除开发文档外代码全部公开（含获取层与 prompt），瘦客户端迁移与 OCR 后处理闭源都不做，DR 留本地；`docs/`、私有版 CLAUDE.md 与 rdd skill 不公开。见 `docs/plans/2026-11-23-open-source-release.md`
 - 入库门槛方案 C + 摘要入库方案 B（连同 Zotero 无 PDF 条目仅元数据入库）（`docs/plans/2026-10-22-post-july-review-followups.md`）
 - ChatGPT 订阅登录评估（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`，待评估，未排期）
 
@@ -92,6 +93,7 @@
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。自包含与各库记录格式化见 `2026-11-23-self-contained-domain-databases.md`（11-23 已实施，14 个库都已格式化并过了 MCP 黑盒，剩等真实 DR 运行统计工具报错比率）。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；11-16 修了 docext 在 Windows 非 ASCII 路径下加载 ORT 动态库与 TATR 的问题，中文 Windows 虚拟机上修复前后实测、CircleCI 的 Windows 构建与冒烟测试都已通过（GitHub Actions 因账单问题起不来，§8.3）；11-22 三平台首次安装实测与 11-23 修复见 `docs/reports/2026-11-22-desktop-first-install-oobe.md`：Windows SEA 首次本地提取崩溃（docext 缺延迟加载 hook）、首次启动超时、后端退出后无法恢复等已修并入 main，Windows 虚拟机复测通过；剩余：docext 发 0.5.1、真实 x64 Windows 对照、阶段 3 自动更新（其余见该报告「下一步」）。
+- **开源发布** — `docs/plans/2026-11-23-open-source-release.md`。11-23 定完全开源：公开仓库存代码、私有仓库存 `docs/` 并以 submodule 引入，不双向同步；公开仓库从新的初始提交开始。桌面版发布时实施：写公开版 CLAUDE.md、清理代码里指向私有文档的引用、快照密钥扫描。
 
 ### 持续
 

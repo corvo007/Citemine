@@ -263,3 +263,7 @@ flowchart LR
 **代码库**：`src/Providers/FullText/`、`src/Providers/PdfSource/`、`src/Lib/{ArticleHtmlCleaning,HtmlTable,LinkedTables,EmbeddedTables,PaywallHosts,ArticlePdfUrl,EzProxy,DoiPrefix,ProviderScope,HtmlChallengeDetector,PreprintUrls,BodyPresence,UrlValidation}.ts`、`src/Services/Online/PdfSourceDispatch.ts`、`src/Services/Ingestion/{AcquisitionPipeline,DownloadDispatch}.ts`、`src/Services/BrowserConnector/`、`src/Routes/BrowserConnector.ts`、`extensions/citemine-connector/`、`LICENSE`
 
 **用户领域知识**：10-26 会话中用户关于 AGPL 执行、获取层可移植性、"完全不分发"、PDF 不上传、长连接与代码保护理由的判断（§3 原话）
+
+## 8. 11-23 决定：完全开源，本设计搁置
+
+用户 11-23 在 §4.8 三条路线中选定**完全开源**（除开发文档外代码全部公开，含获取层与 prompt）。本设计（客户端只取件、服务端掌握获取知识）在该路线下不需要：§5 的 B、C、D 阶段不做，§4.9 的 OCR 后处理闭源随之不做，§6 问题 1、2 不再需要回答。整体移入 `docs/plans/shelved.md`，若日后转向商业化再启用。理由、仓库拆分、公开历史与发布清单见 `docs/plans/2026-11-23-open-source-release.md`。
