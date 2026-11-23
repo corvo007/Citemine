@@ -96,6 +96,37 @@ docext（PP-DocLayoutV3 + TATR + MuPDF 文字层）属于第二档，不属于�
 | RAGFlow DeepDoc、Kreuzberg、nv-ingest | 没找到公开基准；nv-ingest 用的 Nemotron-Parse 要 GPU |
 | pdf-craft | 基于 DeepSeek OCR，面向扫描书籍，赛道不同 |
 
+## 3c. 第三轮：科研 PDF 表格专项基准（用户追问「再找找」）
+
+**Soric 等，KDD 2026**（arXiv 2511.16134，v2 2026-07-31）
+
+这篇只评测科研 PDF 上的端到端表格抽取，共 15 种方法、4 个数据集、8.6 万页。其中 PubTables 来自 PMC，和我们的语料最接近。
+
+| F1-TEDS（bbox） | PubTables | Table-arXiv | 参数量 | 硬件 |
+| --- | ---: | ---: | --- | --- |
+| Docling（TableFormer） | 0.86 | 0.69 | 130M | CPU |
+| MonkeyOCR | 0.87 | 0.78 | 3B | GPU |
+| Mathpix（商业 API） | 0.88 | 0.79 | — | API |
+| Gemini 2.5 Pro | 0.74 | 0.35 | — | API |
+| Qwen2.5-VL | 0.54 | 0.33 | 32B | GPU |
+| GROBID | 0.47 | 0.28 | 0.3M | CPU |
+| PyMuPDF | 0.27 | 0.17 | 0 | CPU |
+| Camelot | 0.20 | 0.13 | 0 | CPU |
+
+- TATR 系的结果只以 AP^TEDS 给出，口径和上表不同，只能互相比较。TATR 在 PubTables 上 0.80，Table-arXiv 上 0.52；XY+TATR 分别是 0.78、0.51；VGT+TATR 分别是 0.70、0.40。
+- 在 t3.large CPU 上每 1,000 页的耗时：TATR 1 小时 32 分，Docling 2 小时 11 分，GROBID 1 分钟。
+- 作者的结论：通用 VLM 在异构数据上会产生幻觉；规则和轻量方法只在特定版式上有竞争力；没有方法的 F1-TEDS 超过 0.90。
+- **对我们的意义：**
+  - 在科研 PDF 表格上，CPU 档的 Docling TableFormer 和 3B 参数的 MonkeyOCR、商业的 Mathpix 打平，明显强于通用 VLM 和规则库。
+  - 这和 04-06 Docling 评估的结论一致：TableFormer 的表格质量更好。我们后来选了 TATR，原因之一是 TableFormer 的社区 ONNX 模型只是占位，不可用。
+  - 所以表格结构是 docext 最可能输给同档对手（Docling）的维度。要比就得配对比；2026-11-11 换上 PubTables-v2 微调的 TATR 之后，还没有和 TableFormer 比过。
+
+**这一轮没有收获的方向**
+
+- CERMINE、PDFFigures2、papermage、nlm-ingestor、open-parse、deepdoctection：没找到 2026 年的评测，也没找到仍在维护的迹象。
+- MinerU-Popo（「从读懂一页到读懂一篇」，文档级解析）、AdaParse（arXiv 2505.01435，科研 PDF 自适应并行解析）、ChunkNorris（arXiv 2602.00010，低能耗解析加分块）：正文都没读到（页面打不开，或 PDF 解析不出文字），只记下名字。
+- 中文生态：2026 年的横评文章只把 MinerU、Docling、LiteParse、Marker 来回比较，没有发现新的同档项目。
+
 ## 4. 判断
 
 1. **对规则库，用户的判断成立。** pagesift、pymupdf4llm、liteparse 这一档，在表格和学术版式上普遍不如带版面模型的方案。unpdf、pdf-inspector 的自报分数在通用语料上逼近模型方案，但没有独立复核，也没有在论文语料上测过。
@@ -122,3 +153,4 @@ docext（PP-DocLayoutV3 + TATR + MuPDF 文字层）属于第二档，不属于�
 - GROBID+PP：https://arxiv.org/abs/2609.26381 （HTML 版只读到了前 4 万字符，附录没有读）
 - PP-StructureV3：http://www.paddleocr.ai/main/en/version3.x/algorithm/PP-StructureV3/PP-StructureV3.html ，https://arxiv.org/html/2507.05595v1
 - 表格基准（规则库落后于学习方法）：https://arxiv.org/html/2603.18652v1
+- Soric 等，KDD 2026：https://arxiv.org/html/2511.16134 ，https://github.com/soricm/table-extraction-benchmark
