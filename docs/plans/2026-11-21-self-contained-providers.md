@@ -145,3 +145,15 @@ DailyMed、RxNorm 没有动：它们没有注册成 provider，本来就是 FDA 
   - 删掉 Sci-Hub / Unpaywall 再从下拉框加回，默认值正确；
   - Unpaywall 空邮箱保存返回 422。
 - 没有跑在线快搜。
+
+### 6.7 补漏（11-23）
+
+写「加一个 provider」规则页（`src/Providers/CLAUDE.md`）时又查出三处 11-21 没覆盖、按名字手写的清单：
+
+- `Lib/ProviderRouting/DomainProviderMatrix.ts` 的 `domainToSources` 手写了 8 个搜索源：新加的搜索源在快搜里会被领域白名单悄悄排除。改为从 `searchProviderSchema` 读全部名字，权重表只管要按领域关掉的源（`98bda6a9`）。
+- `Types/MCP.ts` 的 `searchSourceSchema` 又是一份手写 enum：新源会被 MCP 与 DR 工具的 `sources` 参数拒绝。改为从 union 生成，推出的类型仍是字面量联合（`f02bd3f3`）。
+- `Lib/ProviderRouting/ProviderScope.ts` 的 `PROVIDER_SCOPE` 按名字写哪些来源只服务哪家出版社，且只有 PDF 来源在用；表里的 FullText / 下载条目和旧名 `browser` 都是死条目。改为 PDF 来源 schema 上的 `.meta({ publishers })`（目前只有 `wiley_tdm`），经 `ProviderFields.servedPublishers` 读取，启动校验只查声明的出版社是否在前缀表里（`98bda6a9`）。
+
+改前改后对比：四个领域的白名单与顺序一致；`wiley_tdm` 对 wiley / elsevier / 未知出版社的跳过判断一致；`sources` 的 JSON schema enum 一致。
+
+仍未收进适配器的：FullText 出版商 API（`ApiExtractor.ts` 的 `switch`、`PublisherStrategies.ts` 的 `providerType`），规则页里写明为已知例外；参考文献源的 `referenceProviderSchema` 是单独的 enum，加参考文献源时要改。
