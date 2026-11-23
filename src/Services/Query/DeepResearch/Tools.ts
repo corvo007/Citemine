@@ -52,7 +52,27 @@ import {
 
 // ── Tool Execution ──────────────────────────────────────────
 
+/**
+ * Run one tool call and record its outcome: `ok`, or the error it raised or returned as an
+ * `ERROR:` result. Aborts are not outcomes and pass through unrecorded.
+ */
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
+  const emit = ctx.emitDrEvent ?? ctx.write;
+  const recordOutcome = (error: string | null): void => {
+    emit("dr_agent_tool_result", { agentId: ctx.agentId, tool: call.name, callId: call.id, ok: error == null, error });
+  };
+  try {
+    const outcome = await runTool(call, ctx);
+    recordOutcome(outcome.result.startsWith("ERROR:") ? outcome.result.slice(0, 500) : null);
+    return outcome;
+  } catch (err) {
+    if (!(err instanceof Error && err.name === "AbortError"))
+      recordOutcome(err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 500) : String(err).slice(0, 500));
+    throw err;
+  }
+}
+
+async function runTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
   // Enforce role-based tool access — reject tools not in this role's tool set
   if (ctx.allowedTools != null && !ctx.allowedTools.has(call.name)) {
     log.warn({ module: "DR" }, `${ctx.agentId} tried to call "${call.name}" which is not in its tool set`);

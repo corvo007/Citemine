@@ -32,7 +32,7 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   evidence_aspects: ["quick-search"],
   evidence_rationale: ["quick-search"],
   evidence_rationale_notice: ["quick-search"],
-  answer:["quick-search", "deep-research", "follow-up"],
+  answer: ["quick-search", "deep-research", "follow-up"],
   answer_delta: ["quick-search", "deep-research", "follow-up"],
   // Papers ingestion
   upload_result: ["papers"],
@@ -64,6 +64,8 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   // Backend-only features with no frontend UI yet (CLI-driven). Recorded so a future UI knows
   // these events already exist and must be wired in.
   reindex_result: [],
+  // Tool-call outcomes persisted for run diagnostics (wrong-source and invalid-parameter rates).
+  dr_agent_tool_result: [],
   // Persisted stage checkpoint used by DR resume; the backend filters it out of the replay stream.
   dr_checkpoint: [],
 };
