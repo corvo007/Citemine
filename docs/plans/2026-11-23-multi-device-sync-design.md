@@ -1,0 +1,436 @@
+# 双机接力与跨设备同步架构设计
+
+> 日期：2026-11-23
+> 状态：设计完成，**已搁置（11-23 用户决定开源发布后再做；已登记至 `docs/plans/shelved.md`）**。11-23 复审修订：阶段 1 鉴权改按 Host 区分本机与远程；阶段 2 拆成「快照版」先做、「按论文增量版」按需再做（§3.6）；补运行中任务的交接规则；`dr_events` 体积以 DR 事件去重落地后为准
+> 依赖：`docs/plans/2026-11-23-dr-event-storage-dedup.md`（证据每运行只存一份、done 运行检查点 7 天清理），阶段 2 在它之后实施
+> 研究类型：Directional（方向探索型）
+> 前置：`docs/plans/2026-11-23-open-source-release.md`（完全开源、不做商业化运营、无官方中心服务器）、`docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md`（单用户托管、Host 白名单与无鉴权边界）、`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`（单守护进程 + Electron 薄壳）、`docs/research/2026-04-30-lancedb-storage-compression.md`（Float16 向量无损验证）、`docs/research/2026-11-18-agentero-coolpapers-competitor-scan.md` §3.3 #8（反面教材：客户端手搓 WebDAV/Git 同步）
+
+---
+
+## 1. 问题定义
+
+科研用户常见的日常工作流是**双机接力**：白天在实验室电脑检索、入库论文、运行 Deep Research，晚上回到家里电脑（或手机/iPad）继续阅读报告、追问和补充检索。CiteMine 已于 2026-11-23 确定**完全开源、不做商业化运营**，因此不存在官方托管的多端中心同步服务器；同时本地库体量庞大（3,424 篇实测约 7.5–7.7 GB 核心业务数据，含 SQLite WAL、LanceDB 向量库与 PDF 原件），无法通过网盘直接同步数据目录。
+
+本设计回答：**在完全开源、单人维护、无官方服务端且两台机器均在线（不支持离线）的前提下，如何为双机接力提供可靠、低维护成本、零数据损坏的跨设备方案？**
+
+**成功标准：**
+1. 两台电脑均能访问同一份论文库、检索索引与 DR 报告，切换机器的增量同步耗时在秒级（日常）至数分钟（全新冷启动），不引入数据库损坏或静默丢数据；
+2. 用户 API Key（`settings.payload`）绝不以明文暴露到公网或第三方存储；
+3. 本机环境配置（Zotero 路径、浏览器扩展配对、本地代理）在双机间严格隔离、互不踩踏；
+4. 只有一台电脑的用户也能用同一套 S3 设置得到异地备份（盘坏、误删后可恢复），`data/backups/` 与原库在同一块盘上，不算备份；
+5. 既覆盖「有一台常开主机/NAS」的零同步极简场景（顺带打通手机/iPad 访问），也给出「双机下班均彻底关机」的无服务端 S3 接力同步完整蓝图。
+
+---
+
+## 2. 调研发现
+
+### 2.1 决策上下文
+
+**硬约束（Hard constraints）**
+- **无官方中心同步服务器**：11-23 决定完全开源（AGPL-3.0）、不做商业化运营，单人维护，所有基础设施必须由用户自备（常开主机/Tailscale，或自带 S3 兼容对象存储）。
+- **既有本地存储栈**：SQLite（`better-sqlite3`，WAL 模式 + FTS5）+ LanceDB 0.26.2 + 本地文件，不引入 Postgres / Redis / Elasticsearch（`CLAUDE.md` 架构约束）。
+- **桌面端采集模型**：全文获取借用用户校园网权限与浏览器连接器会话；本地 PDF 提取依赖 `@citemine/docext`（C++ native addon）。
+
+**待检验与已推翻假设（Assumptions）**
+- ~~「浏览器扩展跨机连 Tailscale 会被 Chrome 142+ LNA / CORS 拦截」~~ → **已证伪**：Chrome 官方 LNA 指南明确豁免带 `host_permissions` 的扩展；真正拦截它的是 CiteMine 自身 `extensions/citemine-connector/background.js:20-21` 的 localhost 正则与 `Bridge.ts:24-44` 的单连接器单例。
+- ~~「所有 S3 兼容存储都支持标准 `If-None-Match` / `If-Match` 条件写」~~ → **已证伪**：阿里云 OSS 与腾讯云 COS 不支持标准条件写头，仅支持私有 `x-oss/cos-forbid-overwrite: true`（且**开启 Bucket 版本控制后静默失效**）；Backblaze B2 直接返回 `501 NotImplemented`。
+- ~~「Joplin 的 S3 同步锁（`SYNC`/`EXCLUSIVE`）是成熟范本」~~ → **已证伪**：Joplin 作者在 `#10407` 承认 `SYNC` 锁从未防止并发覆盖且制造大量卡死故障，已于 2024-11 PR `#11377` 彻底废除。
+- ~~「语篇标签像 FTS5 一样可低成本本地重建」~~ → **已证伪**：FTS5 全库重建仅 3–6 秒、HNSW 约 33 秒，但本地 4 核 ONNX 语篇分类 3,126 篇需要 **~6.25 小时**（每百篇 11–18 分钟），而压缩打包仅约 45 MB（每百篇 ~1.5 MB）。
+- ~~「重算 Embedding API 比同步向量省事」~~ → **已证伪**：全库重算（~51M tokens）在 SiliconFlow `Qwen3-Embedding-8B` 上约 `$2.04` + 20–45 分钟且受 API 超时、余弦抖动（`0.99992`）与模型退市影响；同步 byte-shuffled `float16+zstd` 到 R2 为 `$0/月`，每百篇（~39 MB）传 3 秒且向量空间位级一致。
+- ~~「`cr-sqlite` 与 `better-sqlite3` 不兼容」~~ → **已纠正但仍淘汰**：可通过 `db.loadExtension` 加载，但上游自 2024-01 (`v0.16.3`) 后实质停滞 2+ 年，且官方明文禁止检查外键（CiteMine 有 11 处级联外键）与非主键 `UNIQUE`（CiteMine 有 4 处唯一索引）。
+
+**已观测事实（Observed evidence — 2026-11-23 对本机 `data/` 实测，3,424 篇 / 178,776 视图 / 603 查询 / 124 DR）**
+- `app.db` 实测 `1,642.8 MB`（1.53 GiB，`user_version = 0`）：`dr_events` 388.8 MB（第一大表，含 78.4 MB `dr_checkpoint`、96.8 MB `dr_writing_facts`、88.8 MB `dr_writing_section`）、`evidence_objects` 390.9 MB、`retrieval_views` 304.6 MB、`contexts` 113.8 MB、`queries` 34.0 MB、`works` 仅 11.0 MB；纯派生表占 `386.4 MB`（23.6%：FTS5 200.3 MB、`paper_discourse_spans` 182.9 MB、`journal_quality_cache` 3.2 MB）。排除派生表后 gzip 压缩比 3.2×–4.95×，权威结构化数据压缩后仅 **~280–330 MB**。
+- `lancedb/` 实测 `3,885.5 MB`：其中 `_indices/` 占 **805.4 MB**（98 段未合并 HNSW-SQ 碎片，本地重建约 33 s），原始 `178,533 × 4096-d` float32 向量为 `2,925 MB`，转为 byte-shuffled `float16 + zstd` 后仅 **~1.21 GB**（每新增 100 篇均值 **~38.6 MB**，中位数 **~27.1 MB**）。另检出 22 条超 8,000 字符 chunk 分片共享同一 `viewId`。
+- `papers/` 实测 `2.30 GB`（1,131 份 PDF，已按 SHA-256 内容寻址，58.8% 论文原本为 `html_api` 无 PDF）；`media/` `155 MB` 当前被 **0 行** DB 引用；`cache/layout-model/` `2.6 GB`、`backups/` `2.8 GB`、`ocr-cache/` `47 MB` 均为本机缓存。
+- Schema 现状：5 种非确定性 `works.id` 格式、`media.id`/`dr_events.id` 为 `AUTOINCREMENT`、全硬删 `ON DELETE CASCADE` + 零墓碑 + 下次启动清孤儿、内部 ID（`ctx-*`/`paperId`）嵌入 `queries.answer`/`references`/`dr_events.data` 等无约束 JSON 文本、`Migrations.ts` 为空。
+
+**用户决策（User decisions）**
+1. **使用前提（11-23）**：**接力模式**、**不支持离线访问**（原话：「不支持离线访问（毕竟依赖llm，除非自己部署）」）、**双端均有校园网权限**、可接受 **S3** 或 **内网穿透**。
+2. **既有红线（11-19）**：不做脆弱的客户端 WebDAV / Git 多副本同步（Agentero `#1048`/`#625` 与思源 WebDAV 教训）。
+3. **本轮拍板（11-23）**：确认**分阶段双路线设计**——阶段 1 为单点远程真源（Tailscale Serve + 5 处轻量补丁），阶段 2 为 S3-A 逻辑增量接力同步（递增不可变 Manifest + Create-Only 条件写 + 显式选边、不做多主行合并 + 五层资产分治）。
+4. **复审（11-23）**：用户确认 S3 有必要（异地备份、开源用户没有常开设备）；阶段 2 改为先做快照版，按论文增量版按需再做（§3.6）。
+
+**剩余不确定性（Remaining uncertainty）**
+- 真实校园网/家庭网络下 Tailscale UDP 打洞直连率（若被校园网封 UDP 走境外 DERP 会有延迟）；
+- 家里电脑是否有直接从 Claude Code / Antigravity 调远程 CiteMine MCP 的刚需；
+- `HNSW-SQ` 直接建在原生 `float16` 列上的 JS 端召回率未测（本设计通过下载升回 `float32` 绕过此不确定性）。
+
+---
+
+### 2.2 证据账本
+
+| Claim | Source + type | Accessed | Actual support | Contradiction | Applicability | Quality | Freshness / revisit trigger |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 默认 Host 白名单拦截非 localhost；无应用层鉴权（`GET /api/settings` 裸露 Key，`/shutdown` 无鉴权）；守护进程 10 min 空闲退出；SSE 缺心跳与 `X-Accel-Buffering: no` | 仓库源码 `LocalServerSecurity.ts:12-59`、`Settings.ts:71-82`、`App.ts:188-208`、`Server.ts:99-110`、`SSE.ts:23-82`、`desktop/src/backend.ts:35-40`（一手源码） | 2026-11-23 | 逐行确认全部 4 处缺口，同时确认前端相对路径与 `useRunRecovery` 断流重连已具备 | `CITEMINE_ALLOWED_HOSTS` 已预留；`/settings/summary` 有脱敏但设置页未用 | 直接适用 | High | 改造安全中间件或守护进程生命周期时 |
+| 扩展被自身正则锁死 localhost 且服务端为单连接器单例；Chrome 142+ LNA 明确豁免带 `host_permissions` 的扩展 | 仓库源码 `extensions/citemine-connector/background.js:4,20-21,548-549`、`Bridge.ts:24,41-44,151-167` + [Chrome LNA Adoption Guide](https://docs.google.com/document/d/1QQkqehw8umtAgz5z0um7THx-aoU251p705FbIQjDuGs/export?format=txt)（源码+官方） | 2026-11-23 | 源码证实正则与单凭据互踢；Google 官方文档原文确认扩展豁免 LNA | Content script 不豁免；明文 HTTP/1.1 6 条长轮询会打满连接池 | 直接适用 | High | Chrome 变更扩展 LNA 政策时 |
+| Zotero 集成强绑定本机文件系统（`302 file://` 读盘 + `linkFromFile` 链盘）与单实例 `Zotero-Server-ID` 游标 | 仓库源码 `Zotero/Client.ts:179-193`、`Import.ts:321-332`、`Export.ts:115-125`、`Sync.ts:134-146`、`ZoteroItemScript.ts:104-106`（一手源码） | 2026-11-23 | 逐行核实本地文件 I/O 与失败回滚删除条目逻辑 | 有 `pathMappings` 适配同机容器挂载，但跨独立 PC 无效 | 直接适用 | High | 改走 Zotero Web API 字节流时 |
+| Tailscale Serve 自动尾网 HTTPS、保留原始 `Host` 头并剥离伪造头后注入 `Tailscale-User-Login`；但 Win11 S0 待机存在崩溃 bug、macOS 不支持无登录启动、官方 DERP 无大陆节点 | [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)、[`serve.go:989-1035`](https://raw.githubusercontent.com/tailscale/tailscale/main/ipn/ipnlocal/serve.go)、[Unattended](https://tailscale.com/docs/how-to/run-unattended)、[DERP](https://tailscale.com/docs/reference/derp-servers)、[`tailscale#22584`](https://github.com/tailscale/tailscale/issues/22584)、[`#20636`](https://github.com/tailscale/tailscale/issues/20636)、[`#987`](https://github.com/tailscale/tailscale/issues/987)（官方+源码+Issue） | 2026-11-23 | 源码直接确认头剥离与 `r.Out.Host`；Issue 证实 2026-11 仍活跃的休眠失联问题 | P2P 直连或自建国内 DERP 可绕过境外中继 | 直接适用（界定单点常开边界） | High | `#22584`/`#987` 关闭或换 Linux 宿主时 |
+| Cloudflare Tunnel 默认 125s 读超时、Free/Pro 100 MB 上传硬上限、中国大陆跨境高延迟（China Network 需 Enterprise + ICP） | [CF Error 524](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/)、[CF Error 413](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/)、[CF China Network](https://developers.cloudflare.com/china-network/)、[`cloudflared#1300`](https://github.com/cloudflare/cloudflared/issues/1300)（官方+Issue） | 2026-11-23 | 官方文档原文核实全部配额与限制 | SSE 心跳可绕过 125s 超时，但绕不开 100 MB 上传与大陆延迟 | 直接适用（排除 CF Tunnel 为首选） | High | CF 调整 Free/Pro 限制时 |
+| 实库 `app.db` 1.53 GiB → 去派生压缩 ~280–330 MB；LanceDB `_indices` 805.4 MB（33s 重建）+ shuffled f16+zstd 1.21 GB（每百篇 ~38.6 MB，100% top-50 召回）；FTS5 重建 ~3–6s；语篇重建 ~6.25h | 本机 `dbstat`、Node/Python 实测、`docs/research/2026-04-30-lancedb-storage-compression.md` §S2.1–S2.2、`docs/plans/2026-11-14-discourse-label-usage.md` §8.9（一手测量） | 2026-11-23 | 全量基于 3,424 篇真实数据库直接测量与跑分 | 语篇重算为 Apple Silicon 4 核实测，低配笔记本更慢；重嵌 Token 估算约 ±10% | 直接适用 | High | 更换嵌入/语篇模型或库扩至 10k+ 时 |
+| CiteMine 核心链路不依赖本地 `data/papers/`，仅 3 处受影响（UI 打开 PDF 含 DR 固化 `pdfUrl`、Zotero 附件链接、开发期重提取）；Schema 零墓碑 + 5 种随机 `works.id` + 2 表 `AUTOINCREMENT` + JSON 内嵌 ID | 仓库 `Schema.ts`、`IdGenerator.ts`、`ContentStore.ts`、`Writer.ts:533-536`、`Zotero/Export.ts:115-134`、`Routes/Papers.ts:206-240` 与实库查验（一手源码+实库） | 2026-11-23 | 逐行核实并查证 167 条回答内嵌 `ctx-*`、`dr-slope-replay-kv-v11` 冻结 `pdfUrl`、`media/` 0 引用 | 无 | 直接适用（否定多主行合并、支持按需 PDF） | High | 引入新表、修改 PK 或增加阅读页时 |
+| AWS S3 / R2 / MinIO（≥ 2025-09-07）支持 `If-None-Match: *`；阿里云 OSS / 腾讯云 COS 仅支持 `x-oss/cos-forbid-overwrite: true` 且开版本控制失效；B2 返回 `501` | [AWS Conditional Writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)、[R2 S3 API](https://developers.cloudflare.com/r2/api/s3/api/)、[MinIO `#21526`](https://github.com/minio/minio/issues/21526)、[Aliyun PutObject](https://help.aliyun.com/zh/oss/developer-reference/putobject)、[Tencent COS PutObject](https://www.tencentcloud.com/document/product/436/7749)、[OpenDAL OSS/COS](https://raw.githubusercontent.com/apache/opendal/main/core/services/oss/src/core.rs)、[`ClickHouse#127483`](https://github.com/ClickHouse/ClickHouse/issues/127483)（官方+源码+Issue） | 2026-11-23 | 多方一手文档与源码交叉印证条件写支持差异与版本控制陷阱 | 第三方博客常误称 OSS/COS 支持标准 `If-None-Match` 写 | 极高（决定递增 create-only 协议与探针） | High | 各云厂商新增标准条件写支持时 |
+| R2 免费 10 GB / 1M Class A / 10M Class B / `$0` 出口（单 key 限 1 w/s）；阿里云 OSS / 腾讯云 COS 标准存储约 ¥0.12/GB/月、下行约 ¥0.50/GB（国内直连） | [Cloudflare R2 Pricing & Limits](https://developers.cloudflare.com/r2/pricing/)、[Aliyun OSS Billing](https://help.aliyun.com/zh/oss/product-overview/storage-fees)、[Backblaze B2 Pricing](https://www.backblaze.com/cloud-storage/pricing)（官方定价） | 2026-11-23 | 原文核实 R2 与 OSS 单价及免费额度（3.9 GB 含 PDF 在 R2 为 `$0/月`，OSS/COS 增量约 ¥1.3–2/月） | COS 具体单价由官方计费索引核实，未展开各地域差异表 | 直接适用 | High (R2/OSS) / Medium (COS 细表) | 实施前核对实时刊例价 |
+| Litestream v0.5 单写者且移除 Age 加密；Restic 固定 1 MiB 块写放大 + 30 min 非原子锁；LanceDB 持久磁盘缓存限 Enterprise；`cr-sqlite` 停滞 2+ 年且禁外键/非 PK `UNIQUE` | [Litestream Restore/VFS](https://litestream.io/reference/restore/)、[Restic References](https://restic.readthedocs.io/en/stable/100_references.html)、[LanceDB Tiered Cache](https://docs.lancedb.com/oss/v0-41-0/enterprise/tiered-index-cache.md)、[`cr-sqlite#444`](https://github.com/vlcn-io/cr-sqlite/issues/444)、[cr-sqlite Constraints](https://vlcn.io/docs/cr-sqlite/constraints)（官方+源码） | 2026-11-23 | 官方原文逐条核验 | `cr-sqlite` 可加载于 `better-sqlite3`，但外键限制与停滞直接排除 | 直接适用（彻底排除 S3-B/C） | High | 上游重大发版时 |
+| 思源不同步 SQLite 且 S3 持续踩 OSS/COS checksum `400` / 空前缀 `404` 坑；Joplin 已废除同步锁且全桶 `ListObjectsV2` 日耗 5–6 GB；Zotero/Anki 靠中心版本服务实现合并与显式选边 | [`siyuan-note/dejavu`](https://raw.githubusercontent.com/siyuan-note/dejavu/main/cloud/s3.go)、[`siyuan#14053`](https://github.com/siyuan-note/siyuan/issues/14053)、[`#19109`](https://github.com/siyuan-note/siyuan/issues/19109)、[`#10205`](https://github.com/siyuan-note/siyuan/issues/10205)、[`joplin#11377`](https://github.com/laurent22/joplin/pull/11377)、[`#7874`](https://github.com/laurent22/joplin/issues/7874)、[Zotero Sync](https://www.zotero.org/support/sync)、[Anki Sync](https://docs.ankiweb.net/syncing.html)、[Calibre FAQ](https://manual.calibre-ebook.com/faq.html)（源码+官方+Issue） | 2026-11-23 | 一手源码、PR 与官方文档交叉证实全部行为与故障 | 思源部分 S3 兼容 bug 已打补丁，但证实长期维护税存在 | 极高（直接塑造 CiteMine 避坑红线） | High | 选定 Node S3 客户端并实测 R2/OSS/COS 时 |
+
+---
+
+### 2.3 维度 1：单点远程真源（不搬数据）的真实边界
+
+**推荐**：作为最低成本的立即可用路线，采用 **A 机常驻 `citemine serve`（仅绑 `127.0.0.1`）+ Tailscale Serve 尾网 HTTPS** `[Source quality: High]`。
+
+**对抗检查**：
+- **休眠与无人值守边界**：实验室台式机休眠会直接冻结 CiteMine 并断网；Windows 11 Modern Standby 下 `tailscaled` 存在活跃崩溃与唤醒断流 bug（[`#22584`](https://github.com/tailscale/tailscale/issues/22584)、[`#20636`](https://github.com/tailscale/tailscale/issues/20636)），macOS GUI 版无无登录启动能力（[`#987`](https://github.com/tailscale/tailscale/issues/987)），叠加 Electron 壳拉起的守护进程默认 10 分钟空闲自杀（`Server.ts:99-110`）。**缓解**：A 机必须禁休眠+市电常驻前台服务/Docker；若物理环境不允许任何主机常开，则必须走阶段 2（S3 接力）。
+- **为何排除 Cloudflare Tunnel**：默认 125s 读超时、Free/Pro **100 MB 单请求上传硬上限**（会拦死 CiteMine 单请求最多 50 篇 PDF 批量上传）、中国大陆跨境高延迟，且 Cloudflare Access 会 302 劫持浏览器扩展 JSON 请求。
+- **校园网 DERP 风险**：Tailscale 官方 DERP 无中国大陆节点（最近为香港/东京）；若校园网封 UDP 无法 P2P 打洞，回落境外 DERP 会拖慢 PDF 预览与上传，需走校园 VPN 内网反代或自建轻 DERP。
+
+**关键代码发现**：
+1. 前端已具备同源零配置基础（`frontend/src/Lib/Api/Base.ts` 返回 `""`），任务与 SSE 解耦且有 `useRunRecovery` 断点续传；仅需在 `SSE.ts` 补每 20s `: ping\n\n` 心跳与 `X-Accel-Buffering: no`（防 Nginx 60s 缓冲与代理超时）。
+2. 安全上保持监听 `127.0.0.1`，参考 Open WebUI / Paperless-ngx / Calibre-Web 增加单用户代理可信头校验（Tailscale Serve 剥离伪造头后注入 `Tailscale-User-Login`）或可选 `CITEMINE_AUTH_TOKEN`，封堵 `GET /api/settings` 明文 Key 与 `POST /shutdown`。
+3. 浏览器扩展放开 `https://` 远端地址（仅允许 HTTPS 避开 HTTP/1.1 6 连接池被长轮询打满及明文 token），`Bridge.ts` 升级为多连接器允许双端扩展共存不互踢；Zotero 锚定 A 机本地（跨机同步交由 Zotero 自身同步机制）。
+
+**设计含义**：只需约 2–4 天、5 处外科手术改动，即可零数据同步风险地打通跨电脑与手机/iPad 远程访问，前提是用户愿意维持一台机器常开。
+
+---
+
+### 2.4 维度 2：CiteMine 数据分层、Schema 审计与同步账本
+
+**推荐**：严格按五层资产分治——只同步权威结构化数据、压缩 `float16` 原始向量与慢 CPU 语篇标签；PDF 默认按需懒拉取；严禁同步 FTS5、LanceDB `_indices/`、本机缓存与本机配置 `[Source quality: High]`。
+
+| 资产层 | 实测大小（3,424 篇） | 同步体积 | 每新增 100 篇增量 | 同步与重建账本 |
+| --- | --- | --- | --- | --- |
+| **L1 权威结构化数据**（`works` / `evidence_objects` / `retrieval_views` / `paper_references` / `queries` / `contexts` / `dr_events` / `followups` / `libraries` / `library_works` 等） | `1.25 GB` (raw) | **~280–330 MB** (zstd，去重前) | ~8–12 MB | **必同步**（其中 `dr_events` 388.8 MB 是最大单项；DR 事件去重落地后需重测，见 `2026-11-23-dr-event-storage-dedup.md`） |
+| **L2 付费 API 衍生向量**（`178,533 × 4096-d`） | `2.93 GB` (f32) | **~1.21 GB** (shuffled f16+zstd) | **~38.6 MB**（均值） / **~27.1 MB**（中位） | **必同步**（重调 API 需 `~$2.04` + 20–45 min + 抖动；同步 100 篇仅 ~3s，导入本地升回 f32 零精度风险） |
+| **L3 慢 CPU 本地衍生**（`paper_discourse_spans` 1.24M 行） | `182.9 MB` | **~45 MB** | ~1.5 MB | **建议同步**（本地 4 核重建需 **6.25 小时**，每百篇 11–18 min） |
+| **L4 不可变大附件**（`papers/<sha256>.pdf` 1,131 份） | `2.30 GB` | `2.30 GB`（可选） | ~60–150 MB | **默认按需懒拉取**（检索/DR/追问/MCP 均不依赖本地 PDF） |
+| **L5 快重建索引 / 本机缓存 / 本机配置**（FTS5 200 MB、LanceDB `_indices` 805 MB、`cache/layout-model` 2.6 GB、`backups` 2.8 GB、`media/` 155 MB 无引用、`ocr-cache` 47 MB、`browser-connector.json`、`settings.zotero`、`applied_env`） | `>6.6 GB` | **0 MB** | **0 MB** | **严禁同步**（FTS5 3–6s 重建；HNSW 33s 重建顺带消灭 98 段碎片） |
+
+**对抗检查（代码与实库挖出的 4 个硬坑）**：
+1. **Schema 不可做多主行合并**：5 种随机 `works.id`、`UNIQUE(doi)` 大小写敏感、零墓碑硬删 + 下次启动清孤儿、`AUTOINCREMENT` 的 `media.id`/`dr_events.id`、以及焊死在 167 条回答和 DR 报告 JSON 里的 `ctx-*`/`paperId`。
+2. **DR 报告固化了本地 PDF 链接**：成稿时由 `src/Lib/Acquisition/StoredPdfUrl.ts`（本地有 PDF 才给链接）生成并把 `pdfUrl: "/api/papers/<id>/pdf"` 写进 `dr_events` 和 `queries.references`，在按需 PDF 机器上必须让 `GET /api/papers/:id/pdf` 拦截本地缺失并透传从 S3 拉取缓存，否则会 404。
+3. **LanceDB 超长文本分片同 ID**：13 条超 8,000 字符的 `retrieval_views` 在 LanceDB 拆出 22 条重复 `id` 行，向量导出/导入必须按 `(viewId, subChunkIdx)` 打包而非裸 `id`。
+4. **向量空间一致性与版本护栏缺失**：`EmbeddingProvenance.ts` 遇到模型指纹不一致直接 HTTP 409（当前代码默认 `Qwen3-VL-Embedding-8B` 与实库 `Qwen3-Embedding-8B` 不同）；`user_version = 0` 且 `Migrations.ts` 为空，同步前必须启用 schema 版本校验。
+
+**设计含义**：不含 PDF 全库仅 **~1.56 GB**（含 PDF 仅 **~3.86 GB**），都在 Cloudflare R2 10 GB 免费额度内（`$0/月`），国内阿里云 OSS / 腾讯云 COS 增量月成本仅 ¥1.3–2，也说明应走单写接力而非多主行合并。
+
+---
+
+### 2.5 维度 3：基于 S3 的无服务端同步架构路线对比
+
+**推荐**：选用 **路线 S3-A（不可变论文/查询 Bundle + 单调递增 `manifests/{seq}.enc` 仅创建条件写 + `node:crypto` AES-256-GCM 端到端加密）**，彻底排除 Litestream、Restic/Kopia、LanceDB-on-S3 与 `cr-sqlite` `[Source quality: High]`。（11-23 复审：S3-A 的协议部分保留，传输先用整份 SQLite 快照 + Lance 文件增量，见 §3.6；这与被排除的 Litestream / Restic 块级快照不同，是推送时生成的一份逻辑一致快照）
+
+| 对比维度 | **S3-A：逻辑增量 Bundle + 递增 Manifest（选定）** | **S3-B：Litestream / Restic 块级快照** | **S3-C：LanceDB 直连 S3 + `cr-sqlite`** |
+| --- | --- | --- | --- |
+| **资产覆盖** | 完整覆盖 SQLite + f16 向量 + 按需 PDF | Litestream 只管 SQLite；Restic 被 1 MiB 块 + HNSW 重建打爆写放大 | `cr-sqlite` 与 11 处级联外键 / 4 处 UNIQUE 正面冲突 |
+| **日常增量（+100 篇）** | **~50 MB**（不含 PDF，3–5 秒） | 数百 MB – 1.5+ GB（`VACUUM`/FTS merge/HNSW 重建归零） | 重启无本地磁盘缓存（Enterprise 专属），每次冷查公网 |
+| **防双写覆盖安全性** | **强**：`seq` 即 Kleppmann Fencing Token，原子 `412/409` 拦截 | 弱：Litestream 忘关机触发分叉重拉；Restic 30 min 非原子锁 | 弱：B2 报错、OSS 开版本控制静默丢数据 |
+| **客户端 E2EE** | 零依赖 `node:crypto` (`scrypt` + `AES-256-GCM`) | Litestream v0.5 已移除 Age 加密 | LanceDB 直连无零知识加密 |
+| **月费用（~3.9 GB 含 PDF）** | R2 **`$0/月`**；OSS/COS **¥1.3–2/月**（国内直连） | 写放大 + prune 烧流量与请求费 | 反复拉索引烧下行流量 |
+
+**对抗检查（S3 跨云兼容陷阱与防线）**：
+- **条件写跨云矩阵**：AWS S3 / Cloudflare R2 / MinIO（≥ `RELEASE.2025-09-07`）支持 `If-None-Match: *`；阿里云 OSS 与腾讯云 COS 不支持标准头，需用 `x-oss-forbid-overwrite: true` / `x-cos-forbid-overwrite: true` 且**开启 Bucket 版本控制后静默失效**；Backblaze B2 返回 `501 NotImplemented`；Garage 等部分轻量实现可能静默忽略。
+- **两道必建防线**：(1) **递增新 key 而非覆写单 key**——只依赖 create-only 语义，天然避开 R2 单 key `1 write/sec` (`429`) 限流并兼容国内云 `forbid-overwrite`；(2) **绑定 Bucket 时执行 Create-Only 自检探针**——连写两次 `_citemine_probe`，第二次必须返回 `412/409`，若返回 `200` 直接阻断并提示关闭 Bucket 版本控制。
+
+**设计含义**：无服务端下真正安全、低流量且跨海内外云商通用的协议，必须是应用层不可变 Bundle 叠加递增 key 的存储层原子 create-only 提交。
+
+---
+
+### 2.6 维度 4：同类本地重工具的同步架构与真实踩坑复盘
+
+**推荐**：组合复用 Zotero / Anki / 思源验证过的边界与 UX 模式，避开 Joplin 与思源已用事故验证过的 3 个反模式 `[Source quality: High]`。
+
+- **验证有效的模式（直接吸纳）**：
+  1. **Zotero 三分层 + `As Needed` 按需 PDF**（[zotero.org/support/sync](https://www.zotero.org/support/sync)）：结构化数据与 PDF 解耦，并明确提醒用户按需下载的机器不构成完整本地 PDF 备份。
+  2. **Anki 显式同步边界 + 诚实选边弹窗**（[docs.ankiweb.net/syncing.html](https://docs.ankiweb.net/syncing.html)）：显式入场/离场同步，不做鬼祟后台乱合；遇到不可自动合并的冲突时亮红灯让用户二选一，但传输层按 CiteMine 体量必须走增量而非 Anki 的整库重传。
+  3. **单清单指针 `O(1)` 判新**：直接回应 Joplin [`#7874`](https://github.com/laurent22/joplin/issues/7874) （8–10 GB 库靠全桶 `ListObjectsV2` 每天烧 5–6 GB AWS 出网流量）。
+  4. **异常删除比例熔断确认**：直接回应思源 [`#10205`](https://github.com/siyuan-note/siyuan/issues/10205) / [`#12883`](https://github.com/siyuan-note/siyuan/issues/12883)（单端异常扫描生成残缺快照导致同步删光数据）。
+- **已证伪的做法（不用）**：
+  1. **禁止应用层 JSON 锁文件**：Joplin 亲身证实 `SYNC` 锁防不住并发覆盖反致卡死并在 [`#11377`](https://github.com/laurent22/joplin/pull/11377) 废弃；思源 `lock-sync` 同样非原子。
+  2. **禁止假设 S3 协议零厂商怪癖**：思源 S3 驱动长期打补丁应付 AWS SDK `aws-chunked` checksum 致 OSS/COS `400`（[`#14053`](https://github.com/siyuan-note/siyuan/issues/14053)）、COS 空前缀 `404`（[`#19109`](https://github.com/siyuan-note/siyuan/issues/19109)）、代理篡改 `Accept-Encoding` 致 `403`（[`#16199`](https://github.com/siyuan-note/siyuan/issues/16199)）——必须收窄到最小 4 接口并关闭默认 checksum。
+  3. **禁止网盘直同步或靠人记忆的 `rsync --delete`**：Zotero、思源、Calibre 三家官方一致封杀网盘直同步活跃 SQLite 目录。
+
+**设计含义**：在无中心服务器条件下，可靠同步的关键不是更复杂的自动合并算法，而是更诚实的同步边界、更小的协议面和更硬的存储层熔断。
+
+---
+
+### 2.7 跨维度核对
+
+1. **维度 2 × 维度 3（修正意外分叉策略）**：维度 3 最初假设分叉后可对不可变 `works`/`queries` 做并集合并，但维度 2 审出相同 DOI 在两机独立入库会产生不同随机 `works.id` 与 `ctx-*` 并硬编码进报告 JSON 正文。两者交叉收敛为：**严格线性提交链 + 写前查 `head.pointer` 事前提醒 + 意外分叉按 Anki 式显式选边（保留本地冷备份）**，彻底不做脆弱的多主行合并。
+2. **维度 2 × 维度 3（Float16 传输 + Float32 落盘）**：维度 2 证实 exact `float16` 304 题 top-50 召回率 100.0%，但 `HNSW-SQ` 直建 `f16` 未测；交叉定为 S3 传 byte-shuffled `float16+zstd`（省 2.4× 流量与存储），下载导入本地 LanceDB 时升回 `float32` 建索引，兼得省流量与零精度风险。
+3. **维度 1 × 维度 3（两阶段正交互补）**：路线 1（2–4 天）和路线 2（2–4 周）彼此不冲突；路线 1 补齐的 SSE 心跳、单用户远端鉴权、多浏览器连接器对 Docker/自托管与移动端远程访问本身就有独立价值，先做无浪费。
+
+---
+
+## 3. 设计讨论
+
+> 保留决策推导链、用户原话与关键转折点。
+
+### 3.1 起点：从移动端延伸出的双机接力诉求与三大前提收敛
+
+讨论由上一话题「能否移植移动端」自然延伸而来：移动端的物理瓶颈（12 GB 库、后台杀进程、无连接器）本质上和「家里电脑 + 实验室电脑」跨设备使用是同一枚硬币的两面。用户在 FRAME 阶段给出了决定全局走向的三个场景前提（**User Insight**）：
+
+> 用户（11-23）：「接力模式 不支持离线访问（毕竟依赖llm，除非自己部署） 校园网的权限都有吧 考虑s3？ 内网穿透的现在也可以」
+
+其中**「不支持离线访问（毕竟依赖 llm，除非自己部署）」**决定了问题的形状。本地笔记软件的同步难，根源是「用户可能离线编辑两周，回来要自动合并两套并发修改」；而 CiteMine 的快搜和 DR 离开 LLM / Embedding / Reranker API 本就无法工作。去掉「离线并发双写」这个前提后，问题从「无中心服务器的多主合并」变成「在线单写接力」，简单得多。
+
+### 3.2 决策 1：路线 1（单点远程）与路线 2（S3 接力）的分阶段编排
+
+调研把两条可行路线的真实账面摊平：
+- **路线 1（单点常开 + Tailscale Serve）**：只需 2–4 天补齐 5 处改动，零数据冲突风险，且免费附赠手机/iPad 浏览器远程使用；唯一硬伤是要求一台主机常开不休眠（Win11 待机 bug 与 macOS 无登录限制）。
+- **路线 2（S3-A 逻辑增量接力同步）**：彻底解除常开主机依赖，海外 R2 免费、国内 OSS/COS 每月约 ¥1.5；但前置门槛实打实（必须先启用 `Migrations.ts`、拆分 `settings`、写路径脏标、S3 多云探针与 E2EE），约需 2–4 周开发与长期多云兼容维护。
+
+在用户追问「路线 2 具体说说」并通盘审阅其物理布局、接力流程与 5 项工程前置门槛后，双方达成共识：**采用两阶段设计**——阶段 1 以极低代价先把单点远程能力补齐（服务于有常开电脑/NAS/VPS 的自用与移动端场景），阶段 2 将 S3-A 完整设计定型归档，排在正式版启用 `Migrations.ts` 且确实遇到「实验室电脑下班必关、无常开设备」刚需时实施。用户确认：「可以 我觉得没问题 写报告吧」。
+
+### 3.3 决策 2：路线 2 的提交协议与冲突边界（为何不做多主自动合并）
+
+基于维度 2 的 Schema 审计与维度 3/4 的失败复盘，确认路线 2 放弃一切「应用层 JSON 锁文件」和「底层多主行合并」：
+- **提交原子性**：采用 `manifests/00000001.enc`、`00000002.enc` 递增不可变文件 + 存储层 Create-Only 条件写（`If-None-Match: *` 或 `x-oss/cos-forbid-overwrite: true`），把 `seq` 做成天然的 Fencing Token；既防止旧机覆盖新机，又避开 R2 单 key 1 write/s 限流并兼容国内 OSS/COS。
+- **小可变表与删库处理**：把 `libraries`、`library_works`、`query_groups`、`query_group_members`、共享 `settings` 与全部存活 `{workId: rev}` / `{queryId: rev}` 目录直接作为完整快照（~80 KB）打包进每次 `manifest`，从根源绕开当前全硬删 Schema 缺墓碑的问题，并在拉取删库比例 >20% 时触发熔断弹窗。
+- **意外分叉处置**：靠「在线写前查 `head.pointer` 事前提醒」拦截 95% 误操作；真发生双写碰 `412/409` 时，沿用 Anki 诚实选边策略（以远端为准前自动保留本地冷备份，或以本机为准推进为 `seq+1` 且保留旧 manifest 历史可回滚）。
+
+### 3.4 决策 3：五层资产同步粒度与配置隔离
+
+基于实库测量，确认路线 2 的资产分治规则：
+- **向量**：以 byte-shuffled `float16+zstd` 随论文包同步（全库 1.21 GB，每百篇 ~39 MB），拉取端升回 `float32` 写入 LanceDB 并本地重建 HNSW 索引（~33 秒，顺带清 98 段碎片），不走重调 API 也不传 805 MB `_indices/`；
+- **语篇标签**：随论文包同步（~45 MB 全库 / ~1.5 MB 每百篇），省去 6.25 小时本地 4 核重算；
+- **FTS5 与本机缓存**：纯本地维护/重建，绝不上传；
+- **PDF 原件（2.3 GB）**：默认按需懒拉取（`As Needed`），点击打开 PDF 或 Zotero 导出时由后端按 `blobs/pdf/<sha256>.enc` 拉取解密并本地缓存，提供「全量同步 PDF」选项；
+- **配置与 E2EE**：`settings` 拆出共享加密段与本机隔离段（Zotero、连接器、本地代理、`applied_env` 绝不覆盖），全部对象经客户端口令派生的 `AES-256-GCM` 加密上传。
+
+### 3.5 被否决的方案
+
+| 方案 | 否决原因 | 谁否决 |
+| --- | --- | --- |
+| 网盘直同步 `data/`（OneDrive / iCloud / Dropbox / Syncthing） | SQLite WAL 分批同步必致 `SQLITE_CORRUPT`，LanceDB manifest 与 fragment 乱序损坏，OneDrive 占位符卡死 | 调研 + 用户历史经验 |
+| 客户端 WebDAV / Git 同步 | 思源/Agentero 已证伪：坚果云限流与 409、IIS 拒绝无扩展名致全量重传、镜像回本地无限套娃 | 用户（11-19）+ 调研 |
+| Cloudflare Tunnel 作为远程主力 | Free/Pro 100 MB 单请求上传硬顶拦死批量 PDF 上传、125s 读超时、大陆跨境高延迟、CF Access 302 劫持扩展 JSON | 调研 |
+| Litestream v0.5 | 单写入者灾备工具（换机需全量恢复、忘关即分叉重置）、v0.5 移除 Age 加密、仅管 SQLite 不管 LanceDB/PDF、需捆绑外部 Go 进程 | 调研 |
+| Restic / Kopia 块级快照 | 固定 1 MiB 块 vs 4 KiB SQLite 页严重写放大、HNSW `replace: true` 重建使去重归零、热库需先 1.5 GB 离线拷贝、30 min 非原子锁 | 调研 |
+| LanceDB 直连 `s3://` | 持久磁盘缓存为 Enterprise 专属，开源 Embedded 每次重启冷查公网高延迟且烧下行流量，无客户端 E2EE | 调研 |
+| `cr-sqlite` 多主 CRDT | 上游停滞 2+ 年，官方禁检查外键与非主键 `UNIQUE`（冲突 CiteMine 11 处外键与 4 处唯一索引），且不解决向量与 PDF | 调研 |
+| 应用层 JSON 锁文件（Joplin / 思源式） | 非原子防不住并发覆盖，反致死锁与卡顿（Joplin `#11377` 已废除） | 调研 |
+| 意外分叉时多主自动行合并 | 5 种随机 `works.id` + `AUTOINCREMENT` + 内部 ID 焊死在回答/DR JSON 中，跨机同 DOI 重映射极易破坏引用溯源 | 调研 + 用户确认 |
+
+### 3.6 决策 4（11-23 复审）：S3 要做，先做快照版
+
+复审时先质疑过阶段 2 是否必要：如果有一台机器能常开，阶段 1 就够接力。用户反问「s3 同步还是有必要的吧」，重新核对后确认必要，理由是三格阶段 1 覆盖不了的场景：
+1. **异地备份**：`data/` 现在只有本机一份，`data/backups/` 在同一块盘上。只有一台电脑的用户也需要它，和有没有常开机器无关；
+2. **开源后的用户条件**（第一原则 #17）：多数研究生没有 NAS / VPS，也不会让实验室电脑一直开着；一个 S3 桶（R2 免费额度）比「一台机器常开」门槛低；
+3. **常开主机本身不稳**：Win11 待机时 tailscaled 崩溃、macOS 不登录无法启动（§2.3）。
+
+要定的是先做多大。原 S3-A 按论文 / 查询打包，要在全部写路径上打 `sync_dirty`，漏一处就静默不同步（教训 #56），并且要自己写向量导出导入（f16↔f32、超长分片同 `id`）。因此拆成两步，**桶布局、递增 manifest、Create-Only 探针、E2EE、显式选边、删库熔断、按需 PDF 两步共用**，只有传输粒度不同：
+- **快照版（先做）**：SQLite 推送时 `VACUUM INTO` 出一份一致快照，zstd + 加密后整份上传。只去掉几秒就能重建的部分：FTS5（重建 3–6 s）、`journal_quality_cache`。语篇标签 `paper_discourse_spans` **保留**（本地重算约 6.25 h）。LanceDB 按文件增量：传 `data/` 下新增的 fragment 和最新版本清单，不传 `_indices/`，拉取端本地重建索引。不需要脏标记、按论文打包、向量格式转换。DR 事件去重后，SQLite 快照预计一两百 MB 一次（待测）。
+- **按论文增量版（按需再做）**：即 §4.2 原设计。只有在快照版实测交接耗时让人不能接受时才做；manifest 协议不变，只换 SQLite 这一层的传输，不算返工。
+
+快照版要实测的前提：`VACUUM INTO` 在 1.6 GB 库上的耗时、是否阻塞读写；LanceDB fragment 文件在 compaction / 删除后的变化方式（compaction 会写新文件，增量按文件名比对，旧文件交给保守 GC）；推送时要持 `lanceWriteLock`，保证文件集合和版本清单一致。
+
+**运行中任务的交接规则（两版都适用）**：推送前检查 `TaskRegistry` 里还在运行的 DR / 入库任务，有就不推送，提示用户等它完成或取消后再推。快照会把运行中查询的半截行一起带走，拉取端看到的是一个永远不会结束的「运行中」DR，所以不做「推已完成部分」。DR 一跑 40 分钟，下班关机时还没跑完是最常见的情形。
+
+---
+
+## 4. 架构设计
+
+### 4.1 阶段 1：单点远程真源（不搬数据，Tailscale Serve 架构）
+
+```mermaid
+flowchart LR
+    subgraph A机["A 机（实验室常开台式机 / NAS / Docker）"]
+        D["citemine serve (127.0.0.1:3000, idleTimeout=0)"]
+        TS["Tailscale Serve (尾网 HTTPS + 注入 Tailscale-User-Login)"]
+        ZA["本地 Zotero (文件系统直连)"]
+        EA["A 机浏览器扩展 (主自动下载端)"]
+        TS --> D
+        D <--> ZA
+        EA -->|HTTPS| TS
+    end
+    subgraph B机["B 机（家里电脑 / 手机 / iPad）"]
+        WB["浏览器 / PWA (完整 Web UI + SSE 20s 心跳)"]
+        EB["B 机浏览器扩展 (HTTPS 手动保存/抓取)"]
+        MCP["B 机 CLI / MCP (可选 CITEMINE_URL)"]
+    end
+    WB -->|Tailnet HTTPS| TS
+    EB -->|Tailnet HTTPS| TS
+    MCP -.->|Tailnet HTTPS| TS
+```
+
+**5 处最小服务端与扩展改动：**
+1. **常驻与 SSE 保活**：明确远程托管使用前台 `citemine serve`（`CITEMINE_IDLE_TIMEOUT=0`）；在 `src/Lib/Pipeline/SSE.ts` 增加每 20s 发送 `: ping\n\n` 注释帧，并在响应头统一附带 `X-Accel-Buffering: no`。
+2. **单用户远端鉴权中间件**：后端仍只监听 `127.0.0.1`（不直曝公网），在 `src/Lib/Server/LocalServerSecurity.ts` 增加可信代理身份头校验：设置 `CITEMINE_TRUSTED_USER_HEADER=Tailscale-User-Login` + `CITEMINE_ALLOWED_USERS=<email>`，由 Tailscale Serve 剥离伪造头并注入。
+   - **本机与远程按 Host 头区分，不按来源地址**：Tailscale Serve 从本机转发到 `127.0.0.1:3000`，远程请求到达守护进程时来源地址也是回环，按地址放行等于所有尾网请求绕过鉴权。规则：Host 是 `localhost` / `127.0.0.1` / `[::1]` 视为本机直连，免校验；其他 Host（即 `CITEMINE_ALLOWED_HOSTS` 里的 `<node>.ts.net`）必须带允许的身份头。本机进程能伪造 Host，这与现有单用户信任边界一致（`2026-10-27-docker-distribution-and-runtime-settings.md`）。
+   - 非本机 Host 禁止调用 `POST /shutdown`。
+   - 静态令牌模式（`CITEMINE_AUTH_TOKEN` + 登录页换 Cookie）阶段 1 不做：要多写登录 UI，而尾网本身只有用户自己的设备；等有不走 Tailscale 的反代部署需求再加，届时与 SiliconFlow 一键配置的 `CITEMINE_API_KEY` 严格隔离。
+3. **Host 白名单**：沿用已有 `CITEMINE_ALLOWED_HOSTS=<node>.<tailnet>.ts.net`。
+4. **浏览器扩展支持远程 HTTPS 与多连接器**：
+   - `extensions/citemine-connector/background.js` 放开正则，允许 `https://<host>(:<port>)?` 与本机 `http://(127.0.0.1|localhost):\d+`（拒绝非本机明文 HTTP，避免 HTTP/1.1 6 连接池饥饿与 token 明文传输）；
+   - `src/Services/BrowserConnector/Bridge.ts` 从单凭据文件升级为多连接器注册表 `connectors[]`（按 `connectorId` 区分，支持「手动推入 `/request`」多端并存，自动后台抓取优先路由至当前在线的活跃/主连接器，避免 B 机配对踢掉 A 机）。
+5. **CLI / MCP 远端指针（可选）**：`src/Lib/Server/DaemonClient.ts` 支持 `CITEMINE_URL`，设置时跳过本地 `ensureDaemon()` 直接请求远端（经 Tailscale Serve 的请求同样会被注入身份头，不需要令牌）。
+
+---
+
+### 4.2 阶段 2：S3 接力同步与异地备份（双机均可彻底关机）
+
+阶段 2 分两步（§3.6）：**2A 快照版**先做，**2B 按论文增量版**按需再做。4.2.1–4.2.4 描述的是增量版的完整设计；其中 `meta/`、递增 `manifests/`、`blobs/pdf/`、加密格式、Create-Only 探针、安全护栏和 GC 两版共用，快照版只替换 `works/` / `queries/` 两个目录与对应的 manifest 字段：
+
+```text
+s3://<bucket>/<prefix>/
+├── meta/ · manifests/ · blobs/pdf/   # 与增量版相同
+├── sqlite/<seq>.enc                  # VACUUM INTO 快照（去 FTS5 与 journal_quality_cache，保留语篇），zstd + 加密
+└── lance/<相对路径>.enc              # LanceDB data/ 下的 fragment、deletion 文件与版本清单，按文件名增量；不传 _indices/
+```
+
+快照版 manifest 字段：`seq` / `parentSeq` / `schemaVersion` / `deviceId` / `embeddingIdentity` / `sharedSettings` 同增量版；`sqliteSnapshot`（对象 key + 内容哈希）；`lanceFiles`（该版本需要的全部文件路径 + 哈希，拉取端只下本地缺的）。删库熔断按快照里 `works` / `queries` 的行数对比本地计算。拉取：下载快照到临时文件 → 校验 → 停写后原子替换 `app.db` → 重建 FTS5 → 补齐 Lance 文件 → 本地重建索引。
+
+**交接前置检查（两版共用）**：`TaskRegistry` 有运行中的 DR / 入库任务时拒绝推送（§3.6）。
+
+#### 4.2.1 S3 桶对象布局与加密格式（增量版）
+
+全部对象在客户端先经 `zstd` 压缩，再用 `node:crypto` 的 `AES-256-GCM`（每对象随机 96-bit IV + AAD 绑定对象完整 Key + 128-bit AuthTag；主密钥由用户同步口令经 `scrypt` + `repo.json` 随机盐派生）加密上传：
+
+```text
+s3://<bucket>/<prefix>/
+├── meta/
+│   ├── repo.json               # 明文元信息：formatVersion, minSchemaVersion, embeddingFingerprint, kdfSalt, passphraseVerifier
+│   └── head.pointer            # 加速指针：{ seq, updatedAt, deviceId }（非安全真源，丢了可从 manifests/ 恢复）
+├── manifests/                  # 唯一真源：单调递增、不可变、Create-Only 条件写
+│   ├── 00000001.enc            # ManifestPayload：全库存活目录 + 全部小可变表完整快照
+│   ├── 00000002.enc
+│   └── ...
+├── works/                      # 不可变论文数据包（一次写入，永不覆写）
+│   └── <workId>_v<rev>.enc     # works + evidence_objects + retrieval_views + paper_references
+│                               # + paper_discourse_spans + byte-shuffled float16 原始向量（键：(viewId, subChunkIdx)）
+├── queries/                    # 不可变查询与 DR 数据包
+│   └── <queryId>_v<rev>.enc    # queries + query_filters + contexts + media + dr_events + followups
+└── blobs/                      # 可选按需大附件（内容寻址）
+    └── pdf/<sha256>.enc        # 对应 data/papers/<sha256>.pdf
+```
+
+查询包名为「不可变」，实际上查询会持续变化：追问会追加、done 运行的检查点 7 天后清理，每变一次升 `rev`，整包（含该查询的全部 `dr_events`，每运行几 MB）重传。`rev` 可以在推送时按内容哈希计算，替代在每个写路径上打 `sync_dirty`；两种做法进入增量版前再比较（脏标记要覆盖全部写路径，漏一处即静默不同步，教训 #56）。
+
+#### 4.2.2 Manifest 内容与五层资产同步规则（增量版）
+
+`manifests/{seq}.enc` 解密后为单一 Zod 校验的 JSON 对象（3,424 篇库压缩后约 ~80 KB）：
+- `seq`: 单调递增整数；`parentSeq`: 上一个已同步版本；`schemaVersion`: SQLite `user_version`；`deviceId` / `deviceName` / `createdAt`；
+- `embeddingIdentity`: 完整 `embedding_provenance` 身份指纹（强制双机一致，不匹配即拒绝导入并提示）；
+- `liveWorks`: `{ [workId]: { rev, contentHash?, hasPdfBlob, updatedAt } }`；
+- `liveQueries`: `{ [queryId]: { rev, updatedAt } }`；
+- `mutableTables`: `libraries`（剥离 `zotero_*` 四列）、`library_works`、`query_groups`、`query_group_members` 完整行集；
+- `sharedSettings`: 经剥离本机项后的 `settings.payload`（含加密后的 API Keys 与模型配置，可选开关控制是否同步）。
+
+**`settings` 共享段与本机隔离段清单：**
+
+| 归属 | 包含字段 / 文件 | 同步行为 |
+| --- | --- | --- |
+| **共享加密段** | `contactEmail`、`llmProviders`（云端主机与 Key）、`llmRoleAssignments`、`embedding`（强制一致）、`reranker`、`retrieval`、`ocr`（云端 Key 与策略）、`journalQuality`、`onlineSearch`（非本机代理字段）、`deepResearch` | 随 `manifest` 加密同步（可开关）；首次同步自动合并到新机 |
+| **本机隔离段（严禁覆盖）** | `zotero`（`baseUrl`、`bbtToken`、`pathMappings`、`timeoutMs`）、`libraries.zotero_*` 游标、`data/browser-connector.json`、`settings.applied_env` / `active_embedding_table` / `reindex_*`、本地 `proxyUrl` / `localhost` vLLM 地址、`ocr.providers.local_docling.enabled` | 永远保留本地值；拉取远端 `sharedSettings` 时仅按白名单字段 merge 后过 Zod parse |
+
+#### 4.2.3 接力提交与拉取状态机
+
+```mermaid
+sequenceDiagram
+    participant A as A 机（实验室）
+    participant S3 as S3 / R2 / OSS / COS
+    participant B as B 机（家里）
+
+    Note over A: 入库 30 篇论文 + 1 次 DR（本地 syncedSeq=42）
+    A->>S3: 并发 PutObject 新增 works/*_vN.enc, queries/*_vN.enc (+ 可选 blobs/pdf/*.enc)
+    A->>S3: PutObject manifests/00000043.enc [Create-Only: If-None-Match:* 或 forbid-overwrite]
+    alt 200 OK（无冲突）
+        S3-->>A: 200 OK
+        A->>S3: PutObject meta/head.pointer (seq=43)
+        Note over A: 更新本地 syncedSeq=43, 清空 sync_dirty
+    else 412 / 409（发生分叉）
+        S3-->>A: 412 PreconditionFailed / 409 Conflict
+        Note over A: 立即中止推送 → 拉取远端 43 算差异摘要 → 弹 Anki 式显式选边
+    end
+
+    Note over B: 晚上开机启动（本地 syncedSeq=42）
+    B->>S3: GET meta/head.pointer (O(1))
+    S3-->>B: seq=43 (> 42)
+    B->>S3: GET manifests/00000043.enc
+    Note over B: 校验 schemaVersion 与 embeddingIdentity；计算增删改 diff；检查删除比例 ≤20%（否则暂停确认）
+    B->>S3: 并发 GET 缺失/升版的 works/*.enc 与 queries/*.enc
+    Note over B: 单 SQLite 事务落盘（FTS5 触发器自动更新）+ f16 升 f32 写 LanceDB → syncedSeq=43
+```
+
+**关键安全护栏：**
+1. **写前提醒（事前拦截）**：启动时及发起入库/DR 前轻查 `head.pointer`，若远端领先立刻在界面顶部亮横幅提示「另一台设备有新提交，建议先拉取」。
+2. **异常删库熔断**：拉取远端 `manifest` 计算出将删除本地超过 **20%**（且 ≥ 5 篇）的 `works` 或 `queries` 时，自动暂停并要求用户二次确认，防空库或异常状态传爆两端。
+3. **意外分叉处置**：碰 `412/409` 时展示两机增删摘要，提供：(a) **以远端为准**（先自动将本机 `app.db` 备份至 `data/backups/pre-sync-<ts>.db` 再对齐远端）；(b) **以本机为准推进为 `seq+1`**（远端旧 `manifest` 仍作为不可变历史留在桶里随时可回滚）。
+4. **PDF 按需懒拉取**：`GET /api/papers/:id/pdf` 与 Zotero 导出检测到本地 `data/papers/<hash>.pdf` 缺失、但已配置 S3 且该 `work` 存在 `contentHash` 时，透明从 `blobs/pdf/<sha256>.enc` 下载解密写入 `data/papers/` 并流式返回（单 `contentHash` 做 in-flight 去重防并发重复下载）。
+
+#### 4.2.4 S3 跨云适配与保守 GC 策略
+
+- **最小协议子集**：日常同步仅调用 `HeadObject` / `GetObject` / `PutObject` / `DeleteObject`，**日常零 `ListObjectsV2`**（仅在 `head.pointer` 丢失恢复或手动 GC 时才列举）。
+- **屏蔽常见厂商坑**：配置 `@aws-sdk/client-s3` 显式设置 `requestChecksumCalculation: "WHEN_REQUIRED"` 与 `responseChecksumValidation: "WHEN_REQUIRED"`（消除阿里云 OSS / 腾讯云 COS 的 `aws-chunked` `400` 报错，思源 `#14053`）。
+- **Create-Only 适配与首次探针**：
+  - AWS S3 / Cloudflare R2 / MinIO 等默认使用 `If-None-Match: "*"`；
+  - 阿里云 OSS / 腾讯云 COS 预设模式注入 `x-oss-forbid-overwrite: "true"` / `x-cos-forbid-overwrite: "true"`；
+  - **绑定 Bucket 必跑 Preflight Probe**：对 `meta/_citemine_probe_<uuid>` 连续执行两次 Create-Only 写入——第 1 次必须 `200`，第 2 次**必须**返回 `412` 或 `409`（若第 2 次返回 `200` 如开了 Bucket 版本控制的 OSS/COS，或返回 `501` 如 Backblaze B2，立刻报错阻断配置并给出具体修复指引，如「请在 OSS 控制台关闭此 Bucket 的版本控制」），探针完成后删除临时对象。
+- **保守 GC（v1 手动触发）**：v1 不做后台自动删远端对象；仅提供手动「清理远端孤儿包」操作——读取最近 `K`（默认 10）个 `manifests/*.enc` 构建活跃引用集合，只删除既不在活跃集合中、且 `LastModified` 早于 **7 天**的 `works/` / `queries/` / `blobs/` 对象。
+
+---
+
+### 4.3 受影响的下游（第一原则 #20 核对清单）
+
+| 位置 | 当前前提 | 需要的改动（按所属阶段） |
+| --- | --- | --- |
+| `src/Lib/Pipeline/SSE.ts` | 假设本机直连，无代理超时与缓冲 | 【阶段 1】补 20s 心跳注释与 `X-Accel-Buffering: no` |
+| `src/Lib/Server/LocalServerSecurity.ts`、`src/App.ts` | 仅防本机 DNS rebinding，无鉴权，`/shutdown` 无来源限制 | 【阶段 1】加可信代理身份头校验，按 Host 区分本机与远程（不按来源地址）；非本机 Host 禁调 `/shutdown` |
+| `extensions/citemine-connector/background.js`、`src/Services/BrowserConnector/Bridge.ts` | 只连 localhost、单连接器单例 | 【阶段 1】扩展允许 HTTPS 远端；`Bridge` 支持多连接器共存 |
+| `src/Lib/Server/DaemonClient.ts` | 硬编码 `127.0.0.1` + 自动拉起本机守护进程 | 【阶段 1，可选】支持 `CITEMINE_URL` 指向远端 |
+| `src/DB/Migrations.ts`、`docs/plans/shelved.md` | `MIGRATIONS = []`、`user_version = 0`（无外部用户暂不做迁移） | 【阶段 2 前置】启用带版本号的迁移与 `manifest.schemaVersion` 门禁 |
+| `src/Types/Settings.ts`、`src/Services/Settings.ts` | `settings.payload` 单一整包读写，含 Zotero 与本机代理 | 【阶段 2 前置】显式划分 `SHARED_SETTINGS_KEYS` 与本机保留字段，同步合并时走白名单 |
+| `src/DB/Schema.ts` | 无同步状态 | 【阶段 2A】新增本地表 `sync_state`（`syncedSeq`、已上传 Lance 文件集合） |
+| `src/DB/Schema.ts` + 各写 `Repository` | 无 `sync_rev` / 脏标记 | 【阶段 2B，按需】`sync_dirty` 与 `works.sync_rev` / `queries.sync_rev`，或推送时按内容哈希算 rev（§4.2.1） |
+| `src/Lib/Pipeline/TaskRegistry.ts` | 不对外暴露「是否有运行中任务」给同步 | 【阶段 2A】推送前检查运行中的 DR / 入库任务，有则拒绝推送 |
+| `src/Services/Ingestion/EmbeddingWriter.ts`（`lanceWriteLock`） | 只防并发写损坏索引 | 【阶段 2A】快照推送期间持锁，保证 Lance 文件集合与版本清单一致 |
+| `docs/plans/2026-11-23-dr-event-storage-dedup.md` | `dr_events` 同一证据存 3–4 份 | 【阶段 2 前置】先落地去重，再测快照体积 |
+| `src/Services/Ingestion/EmbeddingWriter.ts` | 22 条超 8k 字符 chunk 共享 `viewId` | 【阶段 2B】向量导出/导入按 `(viewId, subChunkIdx)` 序列化与恢复，避免 `mergeInsert("id")` 覆写丢失 |
+| `src/Routes/Papers.ts`（`GET /:id/pdf`）、`src/Services/Zotero/Export.ts` | 假设本地无 PDF 即 404 / 降级无附件 | 【阶段 2A】接入 `BlobLazyFetcher`：配置 S3 且本地缺 PDF 时透明拉取解密落盘 |
+| `src/Services/Ingestion/WorkMaintenance.ts` | 孤儿论文拖到下次启动才清理 | 【阶段 2A】推送 manifest 前先同步清理孤儿，避免把半删除孤儿推上远端 |
+
+---
+
+## 5. 实施路线
+
+| 阶段 | 范围 | 估算规模 | 验收标准 |
+| --- | --- | --- | --- |
+| **阶段 1：单点远程真源** | SSE 20s 心跳 + `X-Accel-Buffering: no`；`Tailscale-User-Login` 可信头鉴权（按 Host 区分本机 / 远程）；非本机 Host 禁 `/shutdown`；扩展放开 HTTPS + `Bridge` 多连接器；可选 `CITEMINE_URL`；补一份 Tailscale Serve 部署文档 | **小（2–4 天）** | B 机浏览器经 Tailscale Serve 完整跑通 40 min DR 不掉线；经 `<node>.ts.net` 不带身份头的请求读不到 `/api/settings`，本机 `localhost` 访问不受影响；A/B 两端扩展同时配对不互踢、均可正常导入论文；手机/iPad 浏览器可正常查看 DR 与发起快搜 |
+| **阶段 2 前置** | DR 事件去重落地（`2026-11-23-dr-event-storage-dedup.md`）；启用 `Migrations.ts` 与 `user_version`；`settings` 共享段/本机段白名单拆分 | **中（约 1 周，不含去重本身）** | 新旧版 DB 迁移自检通过；模拟合并远端 `sharedSettings` 后本机 Zotero 路径与 `browser-connector.json` 不变 |
+| **阶段 2A：快照版接力与异地备份** | 最小 S3 客户端（关 `aws-chunked` checksum + R2/OSS/COS Create-Only 适配 + Preflight 探针）；`zstd` + `AES-256-GCM` E2EE；`VACUUM INTO` 快照推拉 + 拉取端重建 FTS5；LanceDB 按文件增量 + 本地重建索引；递增 manifest 状态机；运行中任务拒绝推送；按需 PDF；写前提醒横幅；`412/409` 显式选边 + 冷备份；>20% 删库熔断；手动 GC | **中到大（约 1.5–2 周，实测 `VACUUM INTO` 后细估）** | 用真实 **Cloudflare R2 + 阿里云 OSS（或腾讯云 COS）** 两套桶实测：探针拦截开启版本控制的 OSS 桶；空目录从桶恢复后快搜 / DR / 追问 / 向量检索与源库一致（也即备份恢复验收）；记录一次日常交接的推送与拉取耗时；有 DR 在跑时推送被拒；B 机无本地 PDF 时点开 DR 报告里的 PDF 链接能透明加载；制造双写触发 `412/409` 且冷备份可恢复；模拟空库推送触发熔断；桶内任意对象无明文标题或 API Key |
+| **阶段 2B：按论文增量版（按需）** | 只在 2A 的交接耗时实测不可接受时启动：`works`/`queries` Bundle 打包导入（f16↔f32 向量 + 语篇）、rev 计算（脏标记或内容哈希）、修超 8k 字符向量导入键；manifest 协议不变 | **大（约 1.5 周）** | 新增 50 篇增量推送/拉取 <10s；与 2A 快照恢复出的库逐表比对一致 |
+
+---
+
+## 6. 开放问题
+
+1. **快照体积与 `VACUUM INTO` 耗时**：`dr_events` 的裁剪边界已由 `2026-11-23-dr-event-storage-dedup.md` 定下（证据每运行一份、done 检查点 7 天清理），原「已完成 DR 能不能裁」的问题关闭。去重落地后要实测：快照压缩后多大、1.6 GB 库上 `VACUUM INTO` 多久、期间是否阻塞读写；据此决定交接时是否要前台等待，以及 2B 是否需要做。
+2. **真实网络与国内云实机验收**：阶段 1 启动前需在用户实际实验室与家庭网络跑一次 `tailscale netcheck` 确认 P2P 直连率；阶段 2A 启动前需用真实阿里云 OSS / 腾讯云 COS 账号实机验证 `@aws-sdk/client-s3` 注入 `x-oss/cos-forbid-overwrite: true` 的签名兼容性、409 响应码及开启版本控制时的探针检出率。
+
+---
+
+## 7. 来源
+
+**竞品与同类产品**
+- 思源笔记 / DejaVu：[README](https://raw.githubusercontent.com/siyuan-note/dejavu/main/README.md)、[repo.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/repo.go)、[store.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/store.go)、[cloud/s3.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/cloud/s3.go)、[sync_lock.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/sync_lock.go)、[sync_merge.go](https://raw.githubusercontent.com/siyuan-note/dejavu/main/sync_merge.go)、[siyuan#6513](https://github.com/siyuan-note/siyuan/issues/6513)、[#14053](https://github.com/siyuan-note/siyuan/issues/14053)、[#16199](https://github.com/siyuan-note/siyuan/issues/16199)、[#19109](https://github.com/siyuan-note/siyuan/issues/19109)、[#10205](https://github.com/siyuan-note/siyuan/issues/10205)、[#12883](https://github.com/siyuan-note/siyuan/issues/12883)、[#18556](https://github.com/siyuan-note/siyuan/issues/18556)
+- Joplin：[sync.md](https://raw.githubusercontent.com/laurent22/joplin/dev/readme/dev/spec/sync.md)、[s3.md](https://raw.githubusercontent.com/laurent22/joplin/dev/readme/apps/sync/s3.md)、[LockHandler.ts](https://raw.githubusercontent.com/laurent22/joplin/dev/packages/lib/services/synchronizer/LockHandler.ts)、[ResourceFetcher.ts](https://raw.githubusercontent.com/laurent22/joplin/dev/packages/lib/services/ResourceFetcher.ts)、[joplin#10407](https://github.com/laurent22/joplin/issues/10407)、[PR #11377](https://github.com/laurent22/joplin/pull/11377)、[joplin#7874](https://github.com/laurent22/joplin/issues/7874)
+- Zotero：[Sync](https://www.zotero.org/support/sync)、[Sync Preferences](https://www.zotero.org/support/preferences/sync)、[Data Directory in Cloud Storage](https://www.zotero.org/support/kb/data_directory_in_cloud_storage_folder)、[Transferring a Library](https://www.zotero.org/support/kb/transferring_a_library)、[Web API v3 Syncing](https://www.zotero.org/support/dev/web_api/v3/syncing)
+- Anki：[Syncing](https://docs.ankiweb.net/syncing.html)、[Sync Server](https://docs.ankiweb.net/sync-server.html)、[`ankitects/anki` sync/collection](https://raw.githubusercontent.com/ankitects/anki/main/rslib/src/sync/collection/meta.rs)
+- Calibre：[FAQ](https://manual.calibre-ebook.com/faq.html)、[Content Server](https://manual.calibre-ebook.com/server.html)
+- 自托管鉴权参考：[Open WebUI `env.py`](https://raw.githubusercontent.com/open-webui/open-webui/main/backend/open_webui/env.py)、[Paperless-ngx `configuration.md`](https://raw.githubusercontent.com/paperless-ngx/paperless-ngx/main/docs/configuration.md)、[Calibre-Web Reverse Proxy](https://raw.githubusercontent.com/wiki/janeczku/calibre-web/Setup-Reverse-Proxy.md)
+
+**技术文档与标准**
+- S3 条件写与云商定价：[AWS S3 Conditional Writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)、[Cloudflare R2 S3 API](https://developers.cloudflare.com/r2/api/s3/api/)、[R2 Limits](https://developers.cloudflare.com/r2/platform/limits/)、[R2 Pricing](https://developers.cloudflare.com/r2/pricing/)、[R2 Consistency](https://developers.cloudflare.com/r2/reference/consistency/)、[Aliyun OSS PutObject](https://help.aliyun.com/zh/oss/developer-reference/putobject)、[Aliyun OSS Fees](https://help.aliyun.com/zh/oss/product-overview/storage-fees)、[Tencent COS PutObject](https://www.tencentcloud.com/document/product/436/7749)、[Apache OpenDAL OSS/COS](https://raw.githubusercontent.com/apache/opendal/main/core/services/oss/src/core.rs)、[MinIO `#21526`](https://github.com/minio/minio/issues/21526)、[Backblaze B2 Pricing](https://www.backblaze.com/cloud-storage/pricing)、[`ClickHouse#127483`](https://github.com/ClickHouse/ClickHouse/issues/127483)
+- 分布式锁与加密：[Martin Kleppmann: How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)、[Node.js `node:crypto`](https://nodejs.org/api/crypto.html)
+- 被排除方案一手资料：[Litestream Docs](https://litestream.io/reference/restore/)、[Restic References](https://restic.readthedocs.io/en/stable/100_references.html)、[Kopia Architecture](https://kopia.io/docs/advanced/architecture/)、[LanceDB Tiered Index Cache](https://docs.lancedb.com/oss/v0-41-0/enterprise/tiered-index-cache.md)、[Lance Object Store](https://raw.githubusercontent.com/lancedb/lance/main/docs/src/guide/object_store.md)、[`vlcn-io/cr-sqlite#444`](https://github.com/vlcn-io/cr-sqlite/issues/444)、[cr-sqlite Constraints](https://vlcn.io/docs/cr-sqlite/constraints)
+- 远程访问与网络协议：[Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve)、[`tailscale/serve.go`](https://raw.githubusercontent.com/tailscale/tailscale/main/ipn/ipnlocal/serve.go)、[Tailscale Unattended](https://tailscale.com/docs/how-to/run-unattended)、[Tailscale DERP](https://tailscale.com/docs/reference/derp-servers)、[`tailscale#22584`](https://github.com/tailscale/tailscale/issues/22584)、[`#20636`](https://github.com/tailscale/tailscale/issues/20636)、[`#987`](https://github.com/tailscale/tailscale/issues/987)、[Nginx `ngx_http_proxy_module`](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)、[Cloudflare Error 524](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/)、[Error 413](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/4xx-client-error/error-413/)、[CF China Network](https://developers.cloudflare.com/china-network/)、[Chrome LNA Adoption Guide](https://docs.google.com/document/d/1QQkqehw8umtAgz5z0um7THx-aoU251p705FbIQjDuGs/export?format=txt)
+
+**代码库与实库测量**
+- `src/DB/Schema.ts`、`src/DB/Seed.ts`、`src/DB/Migrations.ts`、`src/DB/MigrationRunner.ts`、`src/Lib/IdGenerator.ts`、`src/Lib/Server/LocalServerSecurity.ts`、`src/Lib/Server/DaemonClient.ts`、`src/Lib/Pipeline/SSE.ts`、`src/Server.ts`、`src/App.ts`、`src/Routes/Settings.ts`、`src/Routes/Papers.ts`、`src/Routes/BrowserConnector.ts`、`src/Services/BrowserConnector/Bridge.ts`、`src/Services/Ingestion/{ContentStore,EmbeddingWriter,WorkMaintenance}.ts`、`src/Services/Query/DeepResearch/Writer.ts`、`src/Services/Zotero/*`、`src/Types/Settings.ts`、`extensions/citemine-connector/{manifest.json,background.js}`、`desktop/src/backend.ts`
+- 本机实测：`data/app.db`（`dbstat` + FTS5/gzip 压测）、`data/lancedb`（`@lancedb/lancedb@0.26.2` 结构与 f16+zstd 压测）、`data/papers` / `data/media` 文件统计
+
+**历史讨论与用户领域知识**
+- 2026-11-19 会话与 `docs/research/2026-11-18-agentero-coolpapers-competitor-scan.md` §3.3 #8（用户对 WebDAV / Git 客户端同步黑洞与思源转向 S3 的判断）
+- 2026-11-23 会话（用户明确：「接力模式 不支持离线访问（毕竟依赖llm，除非自己部署） 校园网的权限都有吧 考虑s3？ 内网穿透的现在也可以」，并确认分阶段设计及路线 2 核心取舍）
