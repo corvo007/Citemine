@@ -149,7 +149,9 @@ function chemblSections(
 }
 const PUBCHEM = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/";
 const COMPOUND_CONTEXT =
-  "PubChem compound identity and properties. Confirm stereochemistry, isotopes and salt form; chemical identity does not establish efficacy.";
+  "PubChem compound identity and properties. Molecular weight and masses are PubChem-computed, in g/mol (Da). Confirm stereochemistry, isotopes and salt form; chemical identity does not establish efficacy.";
+/** Property lines longer than this (names, InChI, SMILES, fingerprints) leave the core section. */
+const LONG_PROPERTY = 120;
 export async function searchPubchem(p: DatabaseSearch, signal?: AbortSignal): Promise<DatabasePage> {
   const sourceUrl = PUBCHEM + "name/" + encodeURIComponent(p.query) + "/cids/JSON";
   const data = z
@@ -228,10 +230,13 @@ function pubchemSections(raw: DatabaseRecord["raw"]): DatabaseRecord["sections"]
       const urn = prop["urn"];
       return urn !== undefined && isJsonObject(urn) ? urn : {};
     };
-    // Short values (formula, weight, counts, InChIKey) first, so a cut page still shows them.
-    const properties = props
+    // Short values (formula, weight, counts, InChIKey) in the core, shortest first; long strings
+    // (IUPAC names, InChI, SMILES, fingerprints) in a section of their own, so the core fits a page.
+    const lines = props
       .map((prop) => `${propertyName(urnOf(prop))}: ${renderJson(prop["value"] ?? null).replace(/^\w+: /u, "")}`)
       .sort((a, b) => a.length - b.length);
+    const properties = lines.filter((line) => line.length <= LONG_PROPERTY);
+    const longProperties = lines.filter((line) => line.length > LONG_PROPERTY);
     const provenance = props.map((prop) => {
       const { label: _label, name: _name, ...detail } = urnOf(prop);
       return { [propertyName(urnOf(prop))]: detail };
@@ -242,6 +247,13 @@ function pubchemSections(raw: DatabaseRecord["raw"]): DatabaseRecord["sections"]
       properties.length === 0
         ? null
         : { id: prefix + "properties", title: "Computed properties", text: properties.join("\n") },
+      longProperties.length === 0
+        ? null
+        : {
+            id: prefix + "names_and_notations",
+            title: "IUPAC names, InChI, SMILES and fingerprints",
+            text: longProperties.join("\n"),
+          },
       jsonSection(prefix + "property_provenance", "Property provenance (software, version, release)", provenance),
       jsonSection(
         prefix + "structure",

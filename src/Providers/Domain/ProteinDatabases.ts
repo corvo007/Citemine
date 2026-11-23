@@ -156,6 +156,16 @@ const KEY_TITLES: Record<string, string> = {
   extraAttributes: "Annotation counts",
 };
 
+/** "Sequence features" plus the feature types the entry has, so the index shows where transmembrane spans or sites are. */
+function featuresTitle(features: DatabaseRecord["raw"]): string {
+  const types = new Set(
+    (Array.isArray(features) ? features : []).flatMap((feature) =>
+      isJsonObject(feature) && typeof feature["type"] === "string" ? [feature["type"]] : [],
+    ),
+  );
+  return types.size === 0 ? "Sequence features" : `Sequence features: ${[...types].join(", ")}`;
+}
+
 /** The same value with each object's `evidences` moved after the text it supports. */
 function evidenceLast(value: DatabaseRecord["raw"]): DatabaseRecord["raw"] {
   if (Array.isArray(value)) return value.map(evidenceLast);
@@ -185,7 +195,9 @@ function uniprotSections(record: DatabaseRecord["raw"]): DatabaseRecord["section
       comments.filter((c) => typeof c.commentType !== "string" || !grouped.has(c.commentType)),
       uniprotRule,
     ),
-    ...Object.entries(KEY_TITLES).map(([key, title]) => jsonSection(key, title, raw[key] ?? null, uniprotRule)),
+    ...Object.entries(KEY_TITLES).map(([key, title]) =>
+      jsonSection(key, key === "features" ? featuresTitle(raw[key] ?? null) : title, raw[key] ?? null, uniprotRule),
+    ),
     ...remainingKeySections(raw, [...ENTRY_KEYS, "comments", ...Object.keys(KEY_TITLES)], uniprotRule),
   ];
   return sections.filter((section) => section != null);
