@@ -579,6 +579,7 @@ export function SearchPage() {
                   paperCount={paperCount}
                   elapsed={elapsedMs != null ? formatElapsed(elapsedMs) : null}
                   cancelled={cancelled}
+                  interrupted={statusStep === "interrupted"}
                   answer={answerBody}
                   citations={citationContext}
                   streaming={isRunning && statusStep === "answering"}

@@ -49,6 +49,7 @@ export const resources = {
       step: {
         degradation: "降级",
         cancelled: "已取消",
+        interrupted: "已中断",
       },
       errors: {
         unreachable: "CiteMine 后端没有响应，它的进程可能已经退出。",
@@ -207,6 +208,8 @@ export const resources = {
         failed: "追问失败：{{message}}",
         cancelled: "追问已取消",
         cancelledPartial: "追问已取消，上面是中断前生成的部分回答。",
+        interrupted: "追问没有跑完：后端在运行途中退出了，不是你取消的。",
+        interruptedPartial: "追问没有跑完：后端在运行途中退出了，不是你取消的。上面是中断前生成的部分回答。",
         copy: "复制",
         loadFailed: "追问记录读取失败：{{message}}",
         foundEvidence: "追问找到的证据",
@@ -288,6 +291,7 @@ export const resources = {
       step: {
         degradation: "Degraded",
         cancelled: "Cancelled",
+        interrupted: "Interrupted",
       },
       errors: {
         unreachable: "The CiteMine backend isn't answering: its process may have stopped.",
@@ -447,6 +451,8 @@ export const resources = {
         failed: "Follow-up failed: {{message}}",
         cancelled: "Follow-up cancelled",
         cancelledPartial: "Follow-up cancelled; the partial answer above was written before it stopped.",
+        interrupted: "The follow-up did not finish: the backend exited during it. You did not cancel it.",
+        interruptedPartial: "The follow-up did not finish: the backend exited during it. You did not cancel it; the partial answer above was written before it stopped.",
         copy: "Copy",
         loadFailed: "Could not load follow-ups: {{message}}",
         foundEvidence: "Found by follow-ups",

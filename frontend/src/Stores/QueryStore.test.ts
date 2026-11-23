@@ -10,6 +10,17 @@ describe("query reducer", () => {
     expect(other.error).toBe("boom");
   });
 
+  it("tells a backend stop (it restarted mid-run) from the user's cancel", () => {
+    const restarted = reduceQueryEvent(initialQueryRunState, {
+      type: "status",
+      data: { step: "cancelled", detail: "Server restarted", reason: "Server restarted" },
+    });
+    expect(restarted).toMatchObject({ cancelled: true, done: true, statusStep: "interrupted" });
+    expect(restarted.statusDetail).toEqual({ key: "search.interrupted" });
+    const byUser = reduceQueryEvent(initialQueryRunState, { type: "status", data: { step: "cancelled", detail: "", reason: null } });
+    expect(byUser).toMatchObject({ cancelled: true, statusStep: "cancelled" });
+  });
+
   it("tracks status queryId and appends answer deltas", () => {
     const withStatus = reduceQueryEvent(initialQueryRunState, {
       type: "status",
