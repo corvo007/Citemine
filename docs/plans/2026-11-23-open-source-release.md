@@ -87,3 +87,26 @@
 
 - 桌面版发布时按 §3 实施：拆仓库、写公开版 CLAUDE.md、清理 §3.4、新历史、快照扫描。
 - 宣传页与用户文档等开源与桌面版发布、实验室同学试用时再做，写法参考 Agentero 调研 §7–§8。
+
+## 6. 11-24 补充：开发脚本、数据集与结果也不公开
+
+用户 11-24：「开发脚本和数据集、结果也不要开源」。§1 表中把 `scripts/` 整个列为公开，以本节为准。
+
+### 6.1 `scripts/` 按用途拆（11-24 盘点，共 96 个跟踪文件）
+
+| 去向 | 文件 | 理由 |
+|---|---|---|
+| **公开**（构建与发布链，缺了公开仓库无法构建） | `build.mjs`、`build-sea.mjs`、`build-connector.mjs`、`dev.mjs`、`db-sql.mjs`、`native-copy.mjs`、`package.mjs`、`package-runtime.mjs`、`resource-filter.mjs`、`stage-docext.mjs`、`stage-frontend.mjs`、`smoke.mjs`、`smoke-docker.mjs` | 被 `package.json`（`build`、`dev:all`、`db:sql`、`typecheck:backend`、`package:*`、`test:docker`）、CI 与 Dockerfile 引用 |
+| **不公开**（开发、评测、实验、训练） | `discourse-*`、`glyph-*`、`experiment-*`、`judge-*`、`test-*`、`retrieval-regression.ts`、`domain-smoke.ts`、`evaluate-query-planning.ts`、`label-evidence.*`、`train-*`、`train_tatr_pubtables_v2_kaggle.py`、`backfill-*`、`reextract-works.ts`、`resume-dr.ts`、`analyze-provenance.ts`、`name-queries.ts`、`time-local-extraction.ts`、`validate-*`、`t6-search-library-check.ts`、`connector-test-worker.mjs`、`s2-waf-experiment/`、`scripts/CLAUDE.md` | 评测与训练方法、题集与通过线是领域知识的一部分 |
+
+公开仓库的 `package.json` 相应去掉指向私有脚本的条目（`test:retrieval`、`test:domain` 等）；公开版 `scripts/CLAUDE.md` 只写构建脚本的约束。`packages/docext/scripts/`、`desktop/scripts/` 发布时同样逐个按此分。
+
+### 6.2 数据集与结果
+
+- `docs/reports/assets/`（176 个文件：题集、标签、评分结果）随 `docs/` 已不公开。
+- `resources/models/discourse/tokenizer-fixture.jsonl` 是分词核对样本，属开发数据，不公开。
+- **训练得到的模型权重默认公开**（`resources/models/discourse/discourse.int8.onnx`、`glyph_cnn.onnx`、`tatr-structure/`、`resources/evidence-classifier.json`）：运行时必需，且随安装包分发、任何人都能从安装包里取出，不公开仓库也挡不住。不公开的是得到它们的训练脚本、标注数据与评测结果。若用户要连权重也不放进公开仓库，改为发布时从私有位置下载（构建链要相应改）。
+
+### 6.3 仓库拆分的影响
+
+私有仓库在 §3.1 的基础上再放：`scripts/` 中不公开的部分（私有仓库自己的 `scripts/`，运行时经 submodule 引用公开仓库的代码）与开发数据。这些评测脚本会 import `src/` 的代码，路径要改为指向 submodule。
