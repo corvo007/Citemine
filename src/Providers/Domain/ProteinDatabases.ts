@@ -4,7 +4,6 @@ import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } fr
 import {
   databaseFetch,
   databaseJson,
-  recordFromJson,
   recordFromSections,
   searchCursor,
   searchToken,
@@ -235,7 +234,7 @@ export async function readHpa(id: string, signal?: AbortSignal): Promise<Databas
     raw = await databaseJson(sourceUrl, signal);
   const p = hpaHitSchema.parse(raw);
   if (p.Ensembl !== id) throw new ProviderError("HPA identity mismatch.", "hpa", false);
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "hpa",
       id,
@@ -247,7 +246,65 @@ export async function readHpa(id: string, signal?: AbortSignal): Promise<Databas
       coverage: HPA_CONTEXT,
     },
     raw,
+    hpaSections(raw),
+    ["identity", "rna_expression", "protein_expression", "subcellular"],
   );
+}
+
+/** HPA's flat gene row grouped by evidence type; a key goes to the first group that claims it. */
+const HPA_GROUPS: ReadonlyArray<{ id: string; title: string; claims: (key: string) => boolean }> = [
+  {
+    id: "identity",
+    title: "Gene identity, protein class and evidence",
+    claims: (key) =>
+      !/^(RNA|Protein|Spatial|Antibody|Reliability|Subcellular|Secretome|CCD|Blood|Cancer)\b|expression cluster$/u.test(
+        key,
+      ),
+  },
+  {
+    id: "rna_animal_brain",
+    title: "RNA in macaque, mouse, pig and rat brain",
+    claims: (key) => /^RNA (macaque|mouse|pig|rat) /u.test(key),
+  },
+  {
+    id: "rna_expression",
+    title: "Human RNA expression (tissue, single cell, brain, blood, cell line, cancer)",
+    claims: (key) => key.startsWith("RNA "),
+  },
+  {
+    id: "protein_expression",
+    title: "Protein expression, antibodies and reliability",
+    claims: (key) => /^(Protein|Spatial|Antibody|Reliability)\b/u.test(key),
+  },
+  {
+    id: "subcellular",
+    title: "Subcellular location and secretome",
+    claims: (key) => /^(Subcellular|Secretome|CCD)\b/u.test(key),
+  },
+  {
+    id: "blood_and_clusters",
+    title: "Blood concentration and expression clusters",
+    claims: (key) => /^Blood\b|expression cluster$/u.test(key),
+  },
+  {
+    id: "cancer_prognostics",
+    title: "Cancer prognostics (TCGA and validation cohorts)",
+    claims: (key) => key.startsWith("Cancer prognostics"),
+  },
+];
+function hpaSections(raw: DatabaseRecord["raw"]): DatabaseRecord["sections"] {
+  if (!isJsonObject(raw)) return [{ id: "record", title: "Record", text: renderJson(raw) }];
+  const owner = (key: string) => HPA_GROUPS.find((group) => group.claims(key))?.id;
+  return HPA_GROUPS.map((group) =>
+    jsonSection(
+      group.id,
+      group.title,
+      pickKeys(
+        raw,
+        Object.keys(raw).filter((key) => owner(key) === group.id),
+      ),
+    ),
+  ).filter((section) => section != null);
 }
 
 /** Coverage and query inputs for the database guide. */

@@ -1,7 +1,16 @@
 import { z } from "zod";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
-import { databaseJson, pageOffset, recordFromJson, searchCursor } from "./DatabaseShared";
+import { databaseJson, pageOffset, recordFromSections, searchCursor } from "./DatabaseShared";
+import {
+  childObject,
+  isJsonObject,
+  jsonSection,
+  omitKeys,
+  pickKeys,
+  renderJson,
+  type JsonObject,
+} from "@/Lib/Evidence/DatabaseRecordText";
 
 const API = "https://euclinicaltrials.eu/ctis-public-api";
 const PORTAL = "https://euclinicaltrials.eu/ctis-public/view/";
@@ -72,7 +81,7 @@ export async function readCtis(id: string, signal?: AbortSignal): Promise<Databa
     })
     .parse(raw);
   if (record.ctNumber !== id) throw new ProviderError("CTIS trial identity mismatch.", "ctis", false);
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "ctis",
       id,
@@ -86,7 +95,108 @@ export async function readCtis(id: string, signal?: AbortSignal): Promise<Databa
         " Full public JSON, including translations, posted results and document metadata when present. Linked PDF content is not included; unpublished/redacted fields remain unavailable.",
     },
     raw,
+    ctisSections(raw),
+    ["overview", "identifiers", "trial_information"],
   );
+}
+
+type Json = DatabaseRecord["raw"];
+/** `value` with every `*Translations` field taken out and collected, with its path, into `out`. */
+function withoutTranslations(value: Json, path: string, out: JsonObject[]): Json {
+  if (Array.isArray(value)) return value.map((item, index) => withoutTranslations(item, `${path}[${index}]`, out));
+  if (!isJsonObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, item]) => {
+      if (/Translations$/u.test(key)) {
+        out.push({ field: path === "" ? key : `${path}.${key}`, translations: item });
+        return [];
+      }
+      return [[key, withoutTranslations(item, path === "" ? key : `${path}.${key}`, out)]];
+    }),
+  );
+}
+const TOP_OVERVIEW = [
+  "ctNumber",
+  "ctStatus",
+  "decisionDate",
+  "publishDate",
+  "ctPublicStatusCode",
+  "trialRegion",
+  "trialRegionCode",
+];
+/**
+ * The trial's identity, title and design first; eligibility, products, sponsors, national parts,
+ * documents and the translations of every text field (moved out of place, with their paths) after.
+ */
+function ctisSections(raw: Json): DatabaseRecord["sections"] {
+  const translations: JsonObject[] = [];
+  const record = withoutTranslations(raw, "", translations);
+  if (!isJsonObject(record)) return [{ id: "record", title: "Record", text: renderJson(raw) }];
+  const application = childObject(record, "authorizedApplication");
+  const partI = childObject(application, "authorizedPartI");
+  const details = childObject(partI, "trialDetails");
+  const information = childObject(details, "trialInformation");
+  const partIDesign = [
+    "rowSubjectCount",
+    "therapeuticAreas",
+    "medicalConditions",
+    "trialCategoryCode",
+    "isLowIntervention",
+    "partOneTherapeuticAreas",
+    "trialCategoryJustificationComment",
+  ];
+  const placed = {
+    top: [...TOP_OVERVIEW, "authorizedApplication", "events", "results", "documents", "correctiveMeasures"],
+    application: [
+      "eudraCt",
+      "memberStatesConcerned",
+      "authorizedPartI",
+      "authorizedPartsII",
+      "applicationInfo",
+      "trialGlobalEnd",
+    ],
+    partI: [...partIDesign, "trialDetails", "products", "productRoleGroupInfos", "sponsors"],
+    details: ["clinicalTrialIdentifiers", "trialInformation", "protocolInformation"],
+  };
+  return [
+    jsonSection("overview", "Trial status, dates and member states", {
+      ...pickKeys(record, TOP_OVERVIEW),
+      ...pickKeys(application, ["eudraCt", "memberStatesConcerned"]),
+    }),
+    jsonSection("identifiers", "Titles and identifiers", details["clinicalTrialIdentifiers"] ?? null),
+    jsonSection("trial_information", "Design, condition, objectives, endpoints and population", {
+      ...omitKeys(information, ["eligibilityCriteria"]),
+      ...pickKeys(details, ["protocolInformation"]),
+      ...pickKeys(partI, partIDesign),
+    }),
+    jsonSection("eligibility", "Inclusion and exclusion criteria", information["eligibilityCriteria"] ?? null),
+    jsonSection("products", "Products", pickKeys(partI, ["products", "productRoleGroupInfos"])),
+    jsonSection("sponsors", "Sponsors", partI["sponsors"] ?? null),
+    jsonSection(
+      "other_trial_details",
+      "Scientific advice, PIP, associated trials and references",
+      omitKeys(details, placed.details),
+    ),
+    jsonSection("other_part_i", "Other Part I fields", omitKeys(partI, placed.partI)),
+    jsonSection(
+      "national_parts",
+      "Part II per member state (sites, recruitment)",
+      application["authorizedPartsII"] ?? null,
+    ),
+    jsonSection("application", "Application information and global end", {
+      ...pickKeys(application, ["applicationInfo", "trialGlobalEnd"]),
+      ...omitKeys(application, placed.application),
+    }),
+    jsonSection(
+      "events",
+      "Trial events, halts and safety measures",
+      pickKeys(record, ["events", "correctiveMeasures"]),
+    ),
+    jsonSection("results", "Results", record["results"] ?? null),
+    jsonSection("documents", "Documents (metadata)", record["documents"] ?? null),
+    jsonSection("other", "Other fields", omitKeys(record, placed.top)),
+    jsonSection("translations", "Translations of text fields, with their paths", translations),
+  ].filter((section) => section != null);
 }
 
 /** Coverage and query inputs for the database guide. */

@@ -82,15 +82,22 @@ export async function readJrct(id: string, signal?: AbortSignal): Promise<Databa
   const url = BASE + "/latest-detail/" + id;
   const response = await databaseFetch(url, signal, { html: true });
   const { document } = parseHTML(await response.text());
-  const fields = Array.from(document.querySelectorAll("table tr")).flatMap((row) => {
-    const headers = Array.from(row.children)
-      .filter((el) => el.tagName === "TH")
-      .map((el) => clean(el.textContent));
-    const values = Array.from(row.children)
-      .filter((el) => el.tagName === "TD")
-      .map((el) => clean(el.textContent));
+  // Rows in page order, each under the h2 / h3 heading it appears beneath.
+  let part = "",
+    subpart = "";
+  const fields = Array.from(document.querySelectorAll("h2, h3, table tr")).flatMap((el) => {
+    if (el.tagName === "H2") [part, subpart] = [clean(el.textContent), ""];
+    if (el.tagName === "H3") subpart = clean(el.textContent);
+    if (el.tagName !== "TR") return [];
+    const headers = Array.from(el.children)
+      .filter((cell) => cell.tagName === "TH")
+      .map((cell) => clean(cell.textContent));
+    const values = Array.from(el.children)
+      .filter((cell) => cell.tagName === "TD")
+      .map((cell) => clean(cell.textContent));
     const name = headers.join(" / ");
-    return name.length > 0 && values.length > 0 ? [{ name, value: values.join(" | ") }] : [];
+    const heading = [part, subpart].filter((x) => x.length > 0).join(" / ");
+    return name.length > 0 && values.length > 0 ? [{ name, value: values.join(" | "), heading }] : [];
   });
   const title = fields.find((f) => f.name === "研究名称")?.value;
   if (title == null || title.length === 0 || !document.body.textContent.includes(id)) {
@@ -110,6 +117,7 @@ export async function readJrct(id: string, signal?: AbortSignal): Promise<Databa
     if (href == null || !/^https?:/u.test(new URL(href, url).protocol)) return [];
     return [{ title: clean(a.textContent), url: new URL(href, url).href }];
   });
+  const sections = jrctSections(fields, links);
   return databaseRecordSchema.parse({
     source: "jrct",
     id,
@@ -121,11 +129,43 @@ export async function readJrct(id: string, signal?: AbortSignal): Promise<Databa
     taxonId: 9606,
     coverage: COVERAGE,
     raw: { registrationId: id, fields, links },
-    sections: [
-      ...fields.map((f, index) => ({ id: "field-" + index, title: f.name, text: f.value || "(not reported)" })),
-      { id: "links", title: "Registered document and publication links", text: JSON.stringify(links, null, 2) },
-    ],
+    sections,
+    coreSections: sections
+      .filter((section) => JRCT_CORE.test(section.title.split(" / ").at(-1) ?? ""))
+      .map((section) => section.id),
   });
+}
+
+/**
+ * Read by default, matched on a section's own (last) heading: the registration rows above the first
+ * heading, administration, the trial's name, its purpose and content, and its progress.
+ */
+const JRCT_CORE = /^(Registration|管理的事項|（１）(試験等|研究)の名称|（１）.*の目的及び内容|（２）.*の進捗状況)$/u;
+/** One section per page heading, each field written as `label: value`, then the links. */
+function jrctSections(
+  fields: Array<{ name: string; value: string; heading: string }>,
+  links: Array<{ title: string; url: string }>,
+): DatabaseRecord["sections"] {
+  const headings = [...new Set(fields.map((f) => f.heading))];
+  return [
+    ...headings.map((heading, index) => ({
+      id: "part-" + (index + 1),
+      title: heading || "Registration",
+      text: fields
+        .filter((f) => f.heading === heading)
+        .map((f) => `${f.name}: ${f.value || "(not reported)"}`)
+        .join("\n"),
+    })),
+    ...(links.length === 0
+      ? []
+      : [
+          {
+            id: "links",
+            title: "Registered document and publication links",
+            text: links.map((link) => `${link.title}: ${link.url}`).join("\n"),
+          },
+        ]),
+  ];
 }
 
 /** Coverage and query inputs for the database guide. */
@@ -133,4 +173,7 @@ export const jrctGuide =
   "jrct: Japanese clinical research registration, study design, interventions and recruitment status. Free-text official registry search, then exact jRCT ID. Public HTML, all recruitment statuses; registration alone does not establish efficacy.";
 
 /** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
-export const jrctExamples: readonly DatabaseExample[] = [{ query: "BNCT", id: "jRCT2051260030" }];
+export const jrctExamples: readonly DatabaseExample[] = [
+  { query: "BNCT", id: "jRCT2051260030" },
+  { query: "BNCT", id: "jRCTs051220019" },
+];

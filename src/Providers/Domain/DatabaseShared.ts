@@ -5,6 +5,7 @@ import { http } from "@/Lib/HttpClient";
 import { parseRetryAfter, withRetry } from "@/Lib/Concurrency/Retry";
 import { BadRequestError, NotFoundError, ProviderError, RateLimitError } from "@/Lib/Errors/ApiError";
 import { readEvidencePage } from "@/Lib/Evidence/EvidenceRead";
+import { isJsonObject, renderJson, sectionsByKey, type KeySectionSpec } from "@/Lib/Evidence/DatabaseRecordText";
 import {
   databaseCursorSchema,
   databaseRecordSchema,
@@ -59,19 +60,6 @@ export async function databaseFetch(
     { label: new URL(url).hostname, attempts: 2, signal },
   );
 }
-export function recordFromJson(
-  meta: Omit<DatabaseRecord, "sections" | "raw" | "accessedAt">,
-  raw: DatabaseRecord["raw"],
-): DatabaseRecord {
-  const entries =
-    raw != null && typeof raw === "object" && !Array.isArray(raw) ? Object.entries(raw) : [["record", raw]];
-  return databaseRecordSchema.parse({
-    ...meta,
-    accessedAt: new Date().toISOString(),
-    raw,
-    sections: entries.map(([id, value]) => ({ id, title: id, text: JSON.stringify(value, null, 2) })),
-  });
-}
 /** A record from a source's own sections; `coreSections` are what a read without section returns. */
 export function recordFromSections(
   meta: Omit<DatabaseRecord, "sections" | "raw" | "accessedAt" | "coreSections">,
@@ -86,6 +74,18 @@ export function recordFromSections(
     sections,
     coreSections: coreSections.filter((id) => sections.some((section) => section.id === id)),
   });
+}
+/** A record whose sections are its top-level keys (after an overview of scalar fields); see sectionsByKey. */
+export function recordFromKeys(
+  meta: Omit<DatabaseRecord, "sections" | "raw" | "accessedAt" | "coreSections">,
+  raw: DatabaseRecord["raw"],
+  spec: KeySectionSpec,
+  coreSections: string[],
+): DatabaseRecord {
+  const sections = isJsonObject(raw)
+    ? sectionsByKey(raw, spec)
+    : [{ id: "record", title: "Record", text: renderJson(raw) }];
+  return recordFromSections(meta, raw, sections, coreSections);
 }
 function sectionText(sections: DatabaseRecord["sections"]): string {
   return sections.map((s) => "### " + s.title + "\n" + s.text).join("\n\n");

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parseHTML } from "linkedom";
 import { BadRequestError, NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
-import { databaseFetch, recordFromJson, searchToken, searchCursor } from "./DatabaseShared";
+import { databaseFetch, recordFromSections, searchToken, searchCursor } from "./DatabaseShared";
 
 const BASE = "https://www.clinicaltrialsregister.eu";
 const CONTEXT =
@@ -95,7 +95,7 @@ export async function readEuTrial(id: string, signal?: AbortSignal): Promise<Dat
   const sections = (result == null ? tables : [result]).map((el, index) => ({
     id: el.id || "section-" + index,
     title: el.querySelector("th,h1,h2")?.textContent.trim() ?? (el.id || "Summary"),
-    text: el.textContent.replace(/[\t ]+/gu, " ").trim(),
+    text: sectionText(el),
   }));
   if (sections.length === 0)
     throw new ProviderError("EU trial detail contained no protocol/results sections.", "euctr", false);
@@ -117,7 +117,7 @@ export async function readEuTrial(id: string, signal?: AbortSignal): Promise<Dat
     fullTitle != null && fullTitle.length > 0
       ? fullTitle
       : (doc.querySelector("title")?.textContent.replace(/\s+/gu, " ").trim() ?? id);
-  return recordFromJson(
+  return recordFromSections(
     {
       source: "euctr",
       id,
@@ -131,7 +131,36 @@ export async function readEuTrial(id: string, signal?: AbortSignal): Promise<Dat
         " All text in the selected public protocol sections or results panel, plus links. Other country records and linked attachments require separate reads; HTML text extraction does not preserve table layout.",
     },
     raw,
+    [
+      ...sections,
+      ...(links.length === 0
+        ? []
+        : [{ id: "links", title: "Links", text: links.map((link) => `${link.title}: ${link.url}`).join("\n") }]),
+    ],
+    sections.filter((section) => EUCTR_CORE.test(section.id)).map((section) => section.id),
   );
+}
+
+/** Read by default on a protocol page: the summary, protocol information (A), general information (E), end of trial (P). A results panel has no core: it is read whole. */
+const EUCTR_CORE = /^(section-0|section-a|section-e|section-p)$/u;
+/**
+ * A section's text. A protocol section is one table: one line per row, its cells joined by " | "
+ * (the register puts item number, label and value in separate cells); rows of nested tables are
+ * already in their outer row's last cell. Other panels: one line per non-empty text line.
+ */
+function sectionText(el: Element): string {
+  const rows =
+    el.tagName === "TABLE" ? [...el.querySelectorAll("tr")].filter((row) => row.closest("table") === el) : [];
+  const lines =
+    rows.length > 0
+      ? rows.map((row) =>
+          [...row.children]
+            .map((cell) => cell.textContent.replace(/\s+/gu, " ").trim())
+            .filter((cell) => cell.length > 0)
+            .join(" | "),
+        )
+      : el.textContent.split("\n").map((line) => line.replace(/[\t ]+/gu, " ").trim());
+  return lines.filter((line) => line.length > 0).join("\n");
 }
 
 /** Coverage and query inputs for the database guide. */
@@ -139,4 +168,7 @@ export const euctrGuide =
   "euctr: legacy EU trial register free-text search, then returned trial/country ID or trial/results. Native pages contain up to 20 trials, so pageSize above 20 can return fewer items with nextCursor. Search both ctis and euctr; match cross-registration IDs before counting independent trials.";
 
 /** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
-export const euctrExamples: readonly DatabaseExample[] = [{ query: "semaglutide", id: "2017-003473-34/SE" }];
+export const euctrExamples: readonly DatabaseExample[] = [
+  { query: "semaglutide", id: "2017-003473-34/SE" },
+  { query: "semaglutide", id: "2017-003473-34/results" },
+];

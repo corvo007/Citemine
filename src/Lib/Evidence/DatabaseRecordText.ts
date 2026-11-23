@@ -130,3 +130,14 @@ export function remainingKeySections(record: JsonObject, placed: readonly string
 export function pickKeys(record: JsonObject, keys: readonly string[]): JsonObject {
   return Object.fromEntries(Object.entries(record).filter(([key]) => keys.includes(key)));
 }
+
+/** `record` without the listed top-level keys. */
+export function omitKeys(record: JsonObject, keys: readonly string[]): JsonObject {
+  return Object.fromEntries(Object.entries(record).filter(([key]) => !keys.includes(key)));
+}
+
+/** The object at `key` of `record`, or an empty object. */
+export function childObject(record: JsonObject, key: string): JsonObject {
+  const value = record[key];
+  return value !== undefined && isJsonObject(value) ? value : {};
+}

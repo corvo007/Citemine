@@ -19,7 +19,14 @@ type Json = DatabaseRecord["raw"];
 function leafValues(value: Json, out: string[] = []): string[] {
   if (Array.isArray(value)) value.forEach((item) => leafValues(item, out));
   else if (value != null && typeof value === "object") Object.values(value).forEach((item) => leafValues(item, out));
-  else if (value != null) out.push(String(value));
+  // A multi-line leaf (SOFT text, extracted page text) is checked line by line: sections may split it.
+  else if (value != null)
+    out.push(
+      ...String(value)
+        .split(/\r?\n/u)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0),
+    );
   return out;
 }
 async function rejects(run: () => Promise<unknown>): Promise<boolean> {
@@ -65,7 +72,8 @@ for (const provider of listDatabaseProviders()) {
       if (page.items.length === 0) fail(`${source}: search "${example.query}" returned no hits`);
       const record = await readDatabase({ source, id: example.id });
       const core = record.coreSections ?? [];
-      const all = record.sections.map((section) => section.text).join("\n");
+      // IDs and titles are shown to the reader too (index, "### title"), so a value may sit in one.
+      const all = record.sections.map((s) => [s.id, s.title, s.text].join("\n")).join("\n");
       let note = `${record.sections.length} sections, ${all.length} characters`;
       if (core.length > 0) {
         const implied = new Set(provider.impliedValues ?? []);

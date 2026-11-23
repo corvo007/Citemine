@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { NotFoundError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
-import { recordFromJson } from "./DatabaseShared";
+import { recordFromKeys } from "./DatabaseShared";
 import { regulatoryData, regulatoryOffset, regulatoryCursor, matchesRegulatoryQuery } from "./RegulatoryData";
 
 const URL = "https://www.ema.europa.eu/en/documents/report/medicines-output-medicines_json-report_en.json";
@@ -53,7 +53,7 @@ export async function readEmaMedicines(id: string, signal?: AbortSignal): Promis
     record = snapshot.data.data.find((r) => r.ema_product_number === id && r.category === "Human");
   if (record == null)
     throw new NotFoundError("EMA human medicine record not found; use the exact EMA product number from search.");
-  return recordFromJson(
+  return recordFromKeys(
     {
       source: "ema",
       id,
@@ -67,6 +67,8 @@ export async function readEmaMedicines(id: string, signal?: AbortSignal): Promis
         " Full published medicine metadata row; dataset cache lifetime up to 10 minutes. EPAR and product-information PDF contents are not included.",
     },
     record,
+    {},
+    ["overview"],
   );
 }
 

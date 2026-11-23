@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
-import { databaseFetch, databaseJson, recordFromJson, pageOffset, searchCursor } from "./DatabaseShared";
+import { databaseFetch, databaseJson, recordFromSections, pageOffset, searchCursor } from "./DatabaseShared";
 const BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
 const CONTEXT =
   "GEO public study metadata and deposited series description. Study/subseries/sample records can overlap; metadata retrieval does not analyze raw expression data.";
@@ -59,10 +59,50 @@ export async function readGeo(id: string, signal?: AbortSignal): Promise<Databas
     throw new NotFoundError("GEO did not return a SOFT metadata record for " + id);
   const title = text.match(/^!(?:Series|Dataset|Sample|Platform)_title = (.+)$/mu)?.[1] ?? id;
   const version = text.match(/^!(?:Series|Dataset|Sample|Platform)_last_update_date = (.+)$/mu)?.[1] ?? null;
-  return recordFromJson(
+  return recordFromSections(
     { source: "geo", id, title, url, sourceUrl, version, taxonId: null, coverage: CONTEXT },
     { accession: id, softMetadata: text },
+    softSections(text),
+    ["overview", "summary", "design"],
   );
+}
+
+/** SOFT attribute names (after the `Series_` / `Sample_` … prefix) grouped into sections; the first group that claims a name wins. */
+const SOFT_GROUPS: ReadonlyArray<{ id: string; title: string; claims: (name: string) => boolean }> = [
+  { id: "summary", title: "Summary", claims: (name) => name === "summary" },
+  { id: "design", title: "Overall design", claims: (name) => name === "overall_design" },
+  { id: "samples", title: "Samples", claims: (name) => name === "sample_id" },
+  { id: "people", title: "Contributors and contact", claims: (name) => /^(contributor|contact_)/u.test(name) },
+  {
+    id: "files_and_relations",
+    title: "Supplementary files and relations",
+    claims: (name) => /^(supplementary_file|relation)/u.test(name),
+  },
+  {
+    id: "overview",
+    title: "Title, accession, status, dates, type and organism",
+    claims: (name) =>
+      /^(title|geo_accession|status|submission_date|last_update_date|type|pubmed_id|platform_id|platform_organism|platform_taxid|sample_organism|sample_taxid|web_link|organism|taxid)/u.test(
+        name,
+      ),
+  },
+];
+/** The SOFT text with every line kept as written, grouped by attribute; lines no group claims stay in "Other attributes". */
+function softSections(text: string): DatabaseRecord["sections"] {
+  const lines = text.split(/\r?\n/u).filter((line) => line.trim().length > 0);
+  const owner = (line: string): string => {
+    if (line.startsWith("^")) return "overview";
+    const name = line.match(/^!\w+?_(\w[\w/]*) =/u)?.[1] ?? "";
+    return SOFT_GROUPS.find((group) => group.claims(name))?.id ?? "other";
+  };
+  return [...SOFT_GROUPS, { id: "other", title: "Other attributes" }]
+    .sort((a, b) => (a.id === "overview" ? -1 : b.id === "overview" ? 1 : 0))
+    .map((group) => ({
+      id: group.id,
+      title: group.title,
+      text: lines.filter((line) => owner(line) === group.id).join("\n"),
+    }))
+    .filter((section) => section.text.length > 0);
 }
 
 /** Coverage and query inputs for the database guide. */

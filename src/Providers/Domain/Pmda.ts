@@ -94,6 +94,7 @@ export async function readPmda(id: string, extractPdf: ExtractPdfText, signal?: 
       coverage: CONTEXT + " Product landing-page text; follow PDF links for the review itself.",
       raw: { text },
       sections: [{ id: "page", title, text }],
+      coreSections: ["page"],
     });
   }
   const response = await databaseFetch(id, signal);
@@ -107,10 +108,21 @@ export async function readPmda(id: string, extractPdf: ExtractPdfText, signal?: 
     const path = join(dir, "document.pdf");
     await writeFile(path, bytes);
     const regions = await extractPdf(path, signal);
-    const sections = regions.flatMap((r, index) =>
+    const regionSections = regions.flatMap((r, index) =>
       r.content.trim() ? [{ id: "region-" + index, title: "Page " + (r.pageNum + 1), text: r.content }] : [],
     );
-    if (sections.length === 0) throw new ProviderError("PMDA PDF has no extracted text.", "pmda", false);
+    if (regionSections.length === 0) throw new ProviderError("PMDA PDF has no extracted text.", "pmda", false);
+    // One section per page, its regions in reading order; the first two pages (review result and
+    // approval conditions in a review report) are read by default.
+    const pages = [...new Set(regionSections.map((r) => r.title))];
+    const sections = pages.map((page) => ({
+      id: page.toLowerCase().replace(" ", "-"),
+      title: page,
+      text: regionSections
+        .filter((r) => r.title === page)
+        .map((r) => r.text)
+        .join("\n"),
+    }));
     return databaseRecordSchema.parse({
       source: "pmda",
       id,
@@ -123,7 +135,8 @@ export async function readPmda(id: string, extractPdf: ExtractPdfText, signal?: 
       coverage:
         CONTEXT + " PDF text extraction; inspect the linked PDF for figures/tables and layout-dependent claims.",
       sections,
-      raw: { sections },
+      coreSections: sections.slice(0, 2).map((section) => section.id),
+      raw: { regions: regions.flatMap((r) => (r.content.trim() ? [{ page: r.pageNum + 1, text: r.content }] : [])) },
     });
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -139,5 +152,9 @@ export const pmdaExamples: readonly DatabaseExample[] = [
   {
     query: "https://www.pmda.go.jp/drugs/2020/P20200410001/navi.html",
     id: "https://www.pmda.go.jp/drugs/2020/P20200410001/navi.html",
+  },
+  {
+    query: "https://www.pmda.go.jp/drugs/2020/P20200410001/navi.html",
+    id: "https://www.pmda.go.jp/drugs/2020/P20200410001/370738000_5130108021353_A100_2.pdf",
   },
 ];

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { NotFoundError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { DatabaseSearch, DatabasePage, DatabaseRecord, DatabaseExample } from "@/Types/Database";
-import { recordFromJson } from "./DatabaseShared";
+import { recordFromKeys } from "./DatabaseShared";
 import { regulatoryData, regulatoryOffset, regulatoryCursor, matchesRegulatoryQuery } from "./RegulatoryData";
 
 const URL = "https://ec.europa.eu/health/documents/community-register/ods/ods_products.json";
@@ -67,7 +67,7 @@ export async function readUnionRegister(id: string, signal?: AbortSignal): Promi
     throw new NotFoundError(
       "Union Register human-product record not found; search EU authorisation numbers to resolve the exact h-number.",
     );
-  return recordFromJson(
+  return recordFromKeys(
     {
       source: "eu_union",
       id,
@@ -79,6 +79,8 @@ export async function readUnionRegister(id: string, signal?: AbortSignal): Promi
       coverage: CONTEXT + " Full published product row; dataset cache lifetime up to 10 minutes.",
     },
     record,
+    { titles: UNION_TITLES, order: ["Name", "ActiveSubstance", "Indication", "MAH", "ATC"] },
+    ["overview", "Name", "ActiveSubstance", "Indication", "MAH", "ATC"],
   );
 }
 
@@ -88,3 +90,12 @@ export const unionRegisterGuide =
 
 /** Live samples for `yarn test:domain`: a search that returns hits and a record to read. */
 export const unionRegisterExamples: readonly DatabaseExample[] = [{ query: "semaglutide", id: "h1251" }];
+
+const UNION_TITLES: Record<string, string> = {
+  Name: "Names",
+  ActiveSubstance: "Active substances",
+  Indication: "Indication",
+  MAH: "Marketing authorisation holder",
+  ATC: "ATC codes",
+  CurrentAnnexLink: "Current annexes (product information documents)",
+};
