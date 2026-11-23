@@ -27,7 +27,7 @@
 - 带了设置页还没有输入框的新字段：`frontend/src/Pages/Settings/SectionsSources.tsx` 按 `"字段" in provider` 加输入框，加 `frontend/src/Lib/I18n/` 中英文案（键一致）。按 schema 自动渲染字段没有做。
 - 搜索源的摘要比别家可信（Search 类）：在 `Services/Online/SearchDispatch.ts` 的 `ABSTRACT_SOURCE_ORDER` 里排进去，并在注释里写依据；不写就排在最后，合并重复论文时只在没有别家摘要时用它的。
 - 还能给参考文献 / 共引路径用（Search 类）：再导出 `referenceAdapter`，`referenceProviderSchema` 的 enum 与 `DEFAULT_REFERENCE_PROVIDERS` 加上，注册表 `referenceRegistry.set` 一行。
-- FullText 的出版商 API（像 `elsevier_api`、`springer_api`）：除上面 3 处，还要在 `FullText/ApiExtractor.ts` 的 `switch` 加分支、在 `FullText/PublisherStrategies.ts` 给对应域名加 `providerType` 条目。这一类还没有收成适配器，是已知的例外。
+- FullText 的出版商 API（像 `elsevier_api`、`springer_api`）：除上面 3 处，还要在 `FullText/ApiExtractor.ts` 的 `switch` 加分支、在 `FullText/PublisherStrategies.ts` 给对应域名加 `providerType` 条目。这一类还没有收成适配器，是已知的例外：有全文 API 的出版社基本只有这两家，`switch` 穷举、漏写编译就报错。真要加第三个时再改成适配器（接口 `extract(config, doi, signal)`、接口地址进适配器、schema 上 `.meta({ publishers })` 代替按域名的 `providerType` 条目），并对照验证路由变化：按出版社路由后 BMC（10.1186 归 springer）会先走 Springer API。
 - 需要的外部服务已有客户端：用 `Clients/` 里的；没有且只有它用：先写在 provider 文件里，第二个用户出现时再搬。
 
 ## 写适配器时
