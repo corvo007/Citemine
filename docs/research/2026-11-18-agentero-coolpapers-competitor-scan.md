@@ -179,10 +179,35 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 
 ---
 
+## 8. 用户文档站（2026-11-23 补记）
+
+用户认为 [`docs.agentero.app`](https://docs.agentero.app) 也值得看。MkDocs Material 搭建，通读了首页、「开始使用」、「和 Agent 做研究」、「遇到问题」四页。
+
+### 8.1 做得好的地方
+
+1. **目录按用户要做的事命名，不按功能模块**：开始使用 / 发现与管理文献 / 阅读、标注与翻译 / 和 Agent 做研究 / 笔记、实验与写作 / 工作区与效率 / 资料、设备与外部工具 / 遇到问题。没有「设置项说明」「架构介绍」这类开发者视角的页。
+2. **首页是四个研究场景，不是功能清单**：「持续跟踪一条研究线」「看懂一张图或一条公式」「让一条笔记能回到证据」「从实验记录走到稿件」，每个场景一段话 + 一张截图 + 链到对应页。和宣传页「按研究流程讲功能」同一思路（§7.1 第 3 条）。
+3. **入门页只有一个可完成的目标**：标题就叫「读完第一篇论文」。开头说清前提（「有 PDF 就可以开始，无需 Zotero、Agent 或模型账号」），四步走完：安装 → 建知识库 → 导入并打开 → 留第一条高亮和笔记；还给了现成的试用输入（arXiv `1706.03762`）和一个示例问题。
+4. **每段操作以「确认结果」收尾**：「下载完成后，重新打开论文，确认能看到正文」「成功后，试存一篇公开论文，并在当前知识库确认条目出现」。用户知道什么时候算做完了。
+5. **排错页按症状写标题**：「论文已入库，但打不开 PDF」「PDF 能看，但选不中字」「Agent 安装了，仍显示未就绪」。每条给诊断顺序（先看后台任务 → 再看设置 → 问题诊断里的哪一项），并指向应用内的诊断面板，不让用户读日志。末条「提交一个可复现的问题」写明要附什么、提交前去掉密钥与私人路径。
+6. **讲清有后果的选项**：Agent 权限三档（受限 / 每次询问 / 自动批准）各自会发生什么；「载入磁盘版会舍弃本地草稿，保留草稿会覆盖磁盘上的新版」；「发送消息时，你的问题和选入的材料都会交给所用的 Agent」。
+7. **文风**：短句、第二人称、界面名词加粗对应真实按钮，没有营销词。
+
+### 8.2 对 CiteMine 的判断
+
+- **现状**：CiteMine 只有 `README.md` / `docs/README_en.md`，没有面向用户的指南；`docs/` 下全是开发文档。
+- **现在不单独立项**：和 §7.2 同理，0 用户阶段写全套用户文档没有读者；实验室同学试用时（用户画像第二阶段）再写，届时回读本节。
+- **有两条现在就值得留意，成本低**：
+  - **入门路径**：桌面版首次安装实测（`docs/reports/2026-11-22-desktop-first-install-oobe.md`）可以对照第 3 条，定一个「第一次搜到带出处的证据」的最短路径，写明前提（需要哪个 API key）。
+  - **排错按症状、指向应用内诊断**：首装报告里修过的几类问题（首次启动超时、后端退出无法恢复、首次本地提取崩溃）正好是这类条目的素材；写之前先看应用里有没有对应的状态 / 诊断入口，没有的话缺的是产品能力，不是文档。
+
+---
+
 ## 来源
 
 - 仓库源码与文档：[`poco-ai/Agentero`](https://github.com/poco-ai/Agentero)（commit `c159bd2d`，核查路径：`AGENTS.md`、`docs/architecture.md`、`docs/backend/{search,academic-search-apis,paper-import,institution-proxy,connector,builtin-provider,mcp,context,citation-parsing,decision,agent}.md`、`docs/frontend/{pdf-layout-analysis,research-tables,writing}.md`、`docs/development/rfc-scholarly-data-resolution.md`、`crates/agentero-core/src/features/{markdown/search.rs,context/service.rs,paper/import/institution_proxy/*,paper/discovery/coolpapers.rs,paper/analyze/refs/citing.rs,paper/scholar_api/identifiers/fallback.rs}`、`src-tauri/src/features/jev/service.rs`、`templates/vault/.agents/skills/*`）
 - Agentero Issues / PRs：`#417`、`#515`、`#625`、`#652`、`#677`、`#681`、`#685`、`#719`、`#774`、`#788`、`#793`、`#814`、`#848`、`#973`、`#1018`、`#1048`、`#1053`、`#1054`、`#1056`、`#1058`、`#1071`、`#1096`（ROADMAP）、`#1123`、`#1147`、`#1151`、`#1152`、`#1153`、`#1165`、`#1166`、`#1168`、`#1169`、`#1170`、`#1171`
 - Cool Papers 线上与仓库：[`https://papers.cool`](https://papers.cool)（2026-11-18 内置浏览器实测首页、`/arxiv/search`、`/venue/search`、`/arxiv/2602.01203`、`/arxiv/2603.14337`）· [`bojone/papers.cool`](https://github.com/bojone/papers.cool)（`README.md` 及 Issues `#35`、`#75`、`#102`、`#104`、`#106`、`#108`）
 - 官网宣传页：[`https://agentero.app`](https://agentero.app)（2026-11-23 内置浏览器通读，v0.18.1）
+- 用户文档站：[`https://docs.agentero.app`](https://docs.agentero.app)（2026-11-23 通读首页、`usage/getting-started`、`usage/agents`、`usage/help`）
 - 本项目对照文档：`docs/research/2026-10-20-competitor-recheck.md`、`docs/research/2026-04-02-scholaraio-competitive-analysis.md`、`docs/research/2026-06-06-liteparse-evaluation.md`、`docs/plans/2026-04-24-browser-download-design.md`、`docs/plans/abandoned.md`
