@@ -256,3 +256,22 @@
 - 只算 MinerU 自己报告的推理耗时（`model_list infer`）：第一篇在下载模型，去掉之后，中位数每篇 **18.9 s**，合计 **2.4 s/页**。
 - 对比：docext 每篇 1.5 s，约 0.2 s/页，差距在 10 倍左右，不是前面说的约 19 倍。
 - 批量模式（一个进程处理多篇）能省掉启动开销，但省不掉推理部分。
+
+**按源码补充（MinerU 4.2.3，`cba4f4d`，只读、没有运行）**
+
+- `basic` 档对应内部的 `effort="medium"`（`mineru/parser/tier.py`）。原生数字版论文走 `parse_mode="txt"`。
+- 每个窗口（默认 64 页一窗）依次执行（`mineru/backend/analysis/pdf/window.py`）：
+  1. `pdf.render`：渲染页面；
+  2. `pdf.layout`：版面检测；
+  3. `pdf.table_orientation`：检测表格方向；
+  4. `pdf.native_tables`：在 txt 模式下，先用原生文字和矢量几何尝试直接建表；
+  5. `pdf.formulas`：公式识别（MFR），medium 档必开。公式框直接取自版面结果，没有单独的公式检测模型；
+  6. `pdf.table_recognition`：表格三模型；
+  7. `pdf.formula_numbers`：用 OCR 识别公式编号；
+  8. `pdf.ocr_detection`：OCR 检测；
+  9. `pdf.text_fill`：回填正文。
+- **txt 模式也跑 OCR 检测，原因：** medium 档把 OCR 检测当作「行切分器」用（`PIPELINE_DET_TYPE` 覆盖正文、标题、图注等块）。检测出的行框用来把原生字符组成行，并找出原生字符不足、需要后补 OCR 的片段。OCR 识别只在 `parse_mode="ocr"` 时才跑。
+- **对照日志时间线（PMC12257379）：**
+  - 那约 22 秒落在第 2 步版面检测之后、第 6 步建表格模型会话之前，按代码顺序是第 3–5 步：表格方向、原生建表（逐页取文字几何和矢量几何，由 `docvortex` 完成）、公式识别（日志显示 1.5 s）。
+  - OCR 检测之后到收尾的约 10 秒，主要是第 9 步 `text_fill`：在 Python 里按行框给原生字符组行，再回填块内容。
+- **精确分段：** MinerU 自带分段计时，开 `MINERU_PROFILE_STAGES=1` 就会按上面的阶段名逐段打印。这次没开，所以这里的分配是按代码顺序推断的，不是测出来的。
