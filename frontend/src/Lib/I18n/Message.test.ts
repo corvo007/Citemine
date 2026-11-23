@@ -12,9 +12,9 @@ it("retranslates nested failures and keeps source error details verbatim", async
   await i18n.changeLanguage("zh");
   const error = readError(new LocalizedError({ key: "errors.unreachable" }));
   const notice = { key: "export.failed", values: { message: error } };
-  expect(messageText(notice)).toContain("导出失败：连不上 CiteMine");
+  expect(messageText(notice)).toContain("导出失败：CiteMine 后端没有响应");
   await i18n.changeLanguage("en");
-  expect(messageText(notice)).toBe("Export failed: Can't reach the CiteMine backend; it may be restarting.");
+  expect(messageText(notice)).toBe("Export failed: The CiteMine backend isn't answering: its process may have stopped.");
   expect(messageText(readError(new Error("Provider diagnostic: HTTP 403")))).toBe("Provider diagnostic: HTTP 403");
 });
 

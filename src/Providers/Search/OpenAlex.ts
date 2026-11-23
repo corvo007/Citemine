@@ -13,6 +13,7 @@ import { MOST_CITED_PER_PHRASE, MOST_CITED_PHRASES, type SearchAdapter } from ".
 import { apiKeyOf, doisOf, type ReferenceAdapter } from "@/Providers/References/Types";
 import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 const OpenAlexWorkSchema = z
   .object({
@@ -200,7 +201,7 @@ export async function searchOpenAlex(
       const response = await openAlexFetch(`${OA_BASE}?${params.toString()}`, { apiKey, timeoutMs: 15_000, signal });
 
       if (!response.ok) {
-        throw new Error(`OpenAlex API error: ${response.status} ${await response.text()}`);
+        throw await responseError("OpenAlex API error", response);
       }
 
       return parseOpenAlexWorks(await response.json(), "OpenAlex search");

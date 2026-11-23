@@ -17,7 +17,7 @@ import {
   setQueryError,
   finalizeQueryAbort,
 } from "@/Services/Query/QueryRepository";
-import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { apiErrorCode, BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { getLibraryWorkCount } from "@/Services/Library/CorpusStats";
 import type { PaperMention, RetrieveResult } from "@/Types/Library";
 import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
@@ -480,7 +480,7 @@ export async function deepResearchExecute(
       if (err instanceof ServiceDownError) {
         const paperCount = getLibraryWorkCount(libraryId);
         const msg = `Critical service unavailable (${err.service}). Research aborted. ${paperCount} papers preserved in research library.`;
-        setQueryError(queryId, msg);
+        setQueryError(queryId, msg, null);
         emitDrEvent("dr_critical_error", { service: err.service, message: msg, papersPreserved: paperCount });
         write("error", { message: msg, resumable });
         log.error({ module: "DR" }, msg);
@@ -488,8 +488,9 @@ export async function deepResearchExecute(
       }
       // An AggregateError has an empty message. The row must still say what happened.
       const message = (err as Error).message || (err as Error).name || "Deep Research failed";
-      setQueryError(queryId, message);
-      write("error", { message, resumable });
+      const code = apiErrorCode(err);
+      setQueryError(queryId, message, code);
+      write("error", { message, resumable, ...(code != null ? { code } : {}) });
       throw err;
     } finally {
       // Done, failed or cancelled, this stretch counts; a resume adds its own.

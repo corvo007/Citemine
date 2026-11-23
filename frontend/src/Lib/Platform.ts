@@ -13,3 +13,20 @@ export function isDesktopApp(): boolean {
 export function isImeKey(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229;
 }
+
+/** Apple systems, where shortcuts use ⌘ rather than Ctrl. */
+export function isApplePlatform(): boolean {
+  return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+}
+
+declare global {
+  interface Window {
+    /** The desktop shell's bridge (desktop/src/preload.cts); absent in a browser. */
+    citemineDesktop?: { languageChanged: (language: string) => void };
+  }
+}
+
+/** Tells the desktop shell the page's language, so its native menus follow; a browser has none. */
+export function notifyDesktopLanguage(language: string): void {
+  window.citemineDesktop?.languageChanged(language);
+}

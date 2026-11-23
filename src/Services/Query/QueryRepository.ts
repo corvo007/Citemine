@@ -218,17 +218,20 @@ export function finalizeQueryAbort(queryId: string): void {
     .run();
 }
 
-/** Mark query as errored with a message. */
-export function setQueryError(queryId: string, message: string): void {
+/** Mark query as errored with a message and, for an ApiError, its code (see queries.errorCode). */
+export function setQueryError(queryId: string, message: string, code: string | null): void {
   db.update(queries)
-    .set({ status: "error", errorMessage: message, completedAt: new Date().toISOString() })
+    .set({ status: "error", errorMessage: message, errorCode: code, completedAt: new Date().toISOString() })
     .where(eq(queries.id, queryId))
     .run();
 }
 
 /** Clear a failed run's error before it resumes, so a finished resume is not shown as failed. */
 export function clearQueryError(queryId: string): void {
-  db.update(queries).set({ errorMessage: null, completedAt: null }).where(eq(queries.id, queryId)).run();
+  db.update(queries)
+    .set({ errorMessage: null, errorCode: null, completedAt: null })
+    .where(eq(queries.id, queryId))
+    .run();
 }
 
 /** Empty a quick search's results so it can run again in place: filters, evidence, media and answer. */
@@ -251,6 +254,7 @@ export function clearQueryResults(queryId: string): void {
         candidateTrace: null,
         completedAt: null,
         errorMessage: null,
+        errorCode: null,
       })
       .where(eq(queries.id, queryId))
       .run();
@@ -298,6 +302,7 @@ export function getQueryStatus(queryId: string) {
       preference: queries.preference,
       mentions: queries.mentions,
       errorMessage: queries.errorMessage,
+      errorCode: queries.errorCode,
     })
     .from(queries)
     .where(eq(queries.id, queryId))
@@ -343,7 +348,12 @@ export function cleanupOrphanQueriesOnStartup(): number {
   for (const { id } of orphanedResearch) addQueryDuration(id, lastStretchSeconds(id));
   const result = db
     .update(queries)
-    .set({ status: "cancelled", errorMessage: "Server restarted", completedAt: new Date().toISOString() })
+    .set({
+      status: "cancelled",
+      errorMessage: "Server restarted",
+      errorCode: null,
+      completedAt: new Date().toISOString(),
+    })
     .where(inArray(queries.status, ACTIVE_STATUSES))
     .run();
   return result.changes;
@@ -384,6 +394,7 @@ export function cleanupStaleQueries(runningTaskIds: Set<string>): number {
         .set({
           status: "cancelled",
           errorMessage: `Orphan cleanup: stale for ${Math.round(ageMin)} min (threshold: ${thresholdMin} min)`,
+          errorCode: null,
           completedAt: new Date().toISOString(),
         })
         .where(eq(queries.id, q.id))

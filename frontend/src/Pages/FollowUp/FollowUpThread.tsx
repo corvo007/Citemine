@@ -90,7 +90,10 @@ function TurnView({
       )}
       {turn.status === "cancelled" && (
         <div className="mt-3 rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
-          {turn.answer.length > 0 ? t("followUp.cancelledPartial") : t("followUp.cancelled")}
+          {/* A cancel with a reason is the backend's (it restarted mid-turn), not the user's. */}
+          {turn.error != null
+            ? t(turn.answer.length > 0 ? "followUp.interruptedPartial" : "followUp.interrupted")
+            : t(turn.answer.length > 0 ? "followUp.cancelledPartial" : "followUp.cancelled")}
         </div>
       )}
       {!running && (

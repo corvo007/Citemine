@@ -3,6 +3,7 @@ import { http } from "@/Lib/HttpClient";
 import { z } from "zod";
 import { isArticlePdfCandidate } from "@/Lib/Acquisition/ArticlePdfUrl";
 import type { PdfSourceAdapter } from "./Types";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 export const adapter: PdfSourceAdapter<"unpaywall"> = {
   resolve(config, doi, signal) {
@@ -49,7 +50,7 @@ export async function getAllPdfUrls(
 
       if (response.status === 404) return [];
       if (!response.ok) {
-        throw new Error(`Unpaywall API error: ${response.status} ${await response.text()}`);
+        throw await responseError("Unpaywall API error", response);
       }
 
       const data = unpaywallResponseSchema.parse(await response.json());

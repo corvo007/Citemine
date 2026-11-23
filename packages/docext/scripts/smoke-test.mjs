@@ -152,7 +152,11 @@ try {
       encoding: "utf8",
     });
     const message = child.stdout.trim();
-    if (!message.startsWith("ORT init failed")) throw new Error(`ORT library: ${message || child.stderr}`);
+    if (!message.startsWith("ORT init failed")) {
+      // A native crash leaves both streams empty; its exit code (e.g. 0xC06D007E) says why.
+      const exit = child.status == null ? `signal ${child.signal}` : `exit 0x${(child.status >>> 0).toString(16)}`;
+      throw new Error(`ORT library (${exit}): ${message || child.stderr}`);
+    }
   }
   console.log("OK: PDF, ncnn network and (Windows) ORT library open from a non-ASCII path");
 } catch (e) {

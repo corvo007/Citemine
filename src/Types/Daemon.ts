@@ -12,6 +12,21 @@ export const daemonHealthSchema = z.object({
 });
 export type DaemonHealth = z.infer<typeof daemonHealthSchema>;
 
+/**
+ * The supervisor's record of a daemon that ended other than by a clean exit (idle shutdown, `stop`):
+ * a native crash leaves no log of its own, so this is the only trace of why it went.
+ */
+export const daemonExitSchema = z.object({
+  /** The process exit code (Windows exception codes as unsigned, e.g. 0xC06D007E); null when a signal ended it. */
+  exitCode: z.number().int().nullable(),
+  signal: z.string().nullable(),
+  startedAt: z.iso.datetime(),
+  exitedAt: z.iso.datetime(),
+  /** The end of what the daemon wrote to stderr: warnings, errors and a native library's last words. */
+  stderrTail: z.string(),
+});
+export type DaemonExit = z.infer<typeof daemonExitSchema>;
+
 /** Shared startup protocol. Messages use English until a client localizes the stable code. */
 export const startupErrorSchema = z.object({
   code: z.enum([
@@ -27,3 +42,5 @@ export const startupErrorSchema = z.object({
   details: z.string().optional(),
 });
 export type StartupFailure = z.infer<typeof startupErrorSchema>;
+
+export const daemonExitActionSchema = z.object({ action: z.literal("dismiss") });

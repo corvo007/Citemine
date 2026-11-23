@@ -112,6 +112,9 @@ export function statusDetailMessage(data: Record<string, unknown>): UiMessage | 
   if (data.step === "init") return { key: "progress.started" };
   if (data.step === "reconnected") return { key: "progress.reconnected" };
   if (data.step === "cancelled" && data.cancelledByUser === true) return { key: "search.cancelledByUser" };
+  if (data.step === "cancelled" && typeof data.reason === "string" && data.reason.length > 0) {
+    return { key: "search.interrupted" };
+  }
   return typeof data.detail === "string" ? data.detail : null;
 }
 

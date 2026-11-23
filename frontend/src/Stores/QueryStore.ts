@@ -1,3 +1,4 @@
+import { runErrorMessage } from "@/Lib/Errors";
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/Lib/Sse/Events";
 import type { UiMessage } from "@/Lib/I18n/Message";
@@ -60,10 +61,12 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
   switch (envelope.type) {
     case "status": {
       const step = typeof data.step === "string" ? data.step : state.statusStep;
+      // A cancel that carries a reason is one the backend made (it restarted mid-run), not the user's.
+      const interrupted = step === "cancelled" && typeof data.reason === "string" && data.reason.length > 0;
       return {
         ...state,
         queryId: typeof data.queryId === "string" ? data.queryId : state.queryId,
-        statusStep: step,
+        statusStep: interrupted ? "interrupted" : step,
         statusDetail: statusDetailMessage(data) ?? state.statusDetail,
         done: step === "cancelled" ? true : state.done,
         cancelled: step === "cancelled" ? true : state.cancelled,
@@ -121,7 +124,7 @@ export function reduceQueryEvent(state: QueryRunState, envelope: SseEnvelope): Q
     case "answer":
       return { ...state, answer: readText(data) || state.answer, done: true };
     case "error":
-      return { ...state, error: readError(data), done: true };
+      return { ...state, error: runErrorMessage(data, readError(data)), done: true };
     case "done":
       return { ...state, done: true };
     default:

@@ -22,6 +22,7 @@ import { resolveDataDir } from "@/Lib/Paths";
 import { daemonHealthSchema, startupErrorSchema, type DaemonHealth } from "@/Types/Daemon";
 import { StartupError } from "@/Lib/Errors/StartupError";
 import { formatIdentity, planDaemonReuse, type DaemonIdentity } from "@/Lib/Server/Version";
+import { selfInvocation } from "@/Lib/Server/DaemonSpawn";
 
 // ─── Error class ───
 
@@ -34,6 +35,9 @@ export class DaemonError extends Error {
     this.name = "DaemonError";
   }
 }
+
+/** How long a started daemon may take to answer before START_TIMEOUT: about twice the slowest first start seen. */
+export const DAEMON_START_TIMEOUT_MS = 60_000;
 
 // ─── Port discovery ───
 
@@ -189,28 +193,20 @@ export async function connectDaemon(
   process.stderr.write("Starting CiteMine daemon...\n");
   const startErrorPath = join(resolveDataDir(), `daemon.start-error.${randomUUID()}`);
   const { spawn } = await import("node:child_process");
-  // Single-entry dispatch: re-enter citemine.js (packaged) / Entry.ts (dev) with
-  // CITEMINE_ROLE=daemon, which routes to the daemon branch. Already the
-  // SEA-friendly shape — for a future single exe, process.execPath IS the entry.
-  const spawnArgs =
-    typeof __CITEMINE_SEA__ !== "undefined" && __CITEMINE_SEA__
-      ? [] // SEA: process.execPath IS the citemine exe — re-run it (role via env)
-      : typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__
-        ? [join(import.meta.dirname, "citemine.js")]
-        : ["--import", import.meta.resolve("tsx/esm"), join(import.meta.dirname, "..", "..", "Entry.ts")];
-  const child = spawn(process.execPath, spawnArgs, {
+  // The detached process is the supervisor (Supervisor.ts), which starts the daemon and records how it
+  // ended; it exits with the daemon's code, so the wait below still sees a daemon that could not start.
+  const self = selfInvocation();
+  const child = spawn(self.command, self.args, {
     detached: true,
     stdio: "ignore",
     windowsHide: true,
     env: {
       ...process.env,
-      CITEMINE_ROLE: "daemon",
+      ...self.env,
+      CITEMINE_ROLE: "supervisor",
       CITEMINE_DATA_DIR: resolveDataDir(),
       CITEMINE_START_ERROR_PATH: startErrorPath,
       PORT: String(port),
-      ...(typeof __CITEMINE_PACKAGED__ === "undefined" || !__CITEMINE_PACKAGED__
-        ? { TSX_TSCONFIG_PATH: join(import.meta.dirname, "..", "..", "..", "tsconfig.json") }
-        : {}),
       ...(trace === true ? { TRACE: "1" } : {}),
       ...(debug === true ? { LOG_LEVEL: "debug" } : {}),
     },
@@ -225,8 +221,10 @@ export async function connectDaemon(
   });
   child.unref();
 
-  // Poll health (max 10s); a daemon that exits first is reported with the reason it left.
-  const deadline = Date.now() + 10_000;
+  // Poll health; a daemon that exits first is reported at once with the reason it left, so the limit only
+  // bounds one that neither starts nor exits. A first start took 21 s and 28 s (11-22/23, Windows on Arm
+  // translating x64 for the first time, Defender scanning the new native modules; later starts ~1 s).
+  const deadline = Date.now() + DAEMON_START_TIMEOUT_MS;
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 300));
     if (spawnError != null) throw spawnError;

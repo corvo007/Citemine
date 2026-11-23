@@ -12,6 +12,7 @@ import { plainMetadataText } from "@/Lib/Paper/MetadataText";
 import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
 import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 export const s2PaperSchema = z
   .object({
@@ -94,7 +95,7 @@ export async function searchSemanticScholar(
         signal,
       });
       if (!response.ok) {
-        throw new Error(`S2 relevance search error: ${response.status} ${await response.text()}`);
+        throw await responseError("S2 relevance search error", response);
       }
 
       return parseEach(s2PaperSchema, S2SearchResponseSchema.parse(await response.json()).data, "S2 search");
@@ -141,7 +142,7 @@ export async function searchS2Bulk(
         signal,
       });
       if (!response.ok) {
-        throw new Error(`S2 bulk search error: ${response.status} ${await response.text()}`);
+        throw await responseError("S2 bulk search error", response);
       }
 
       return parseEach(s2PaperSchema, S2BulkResponseSchema.parse(await response.json()).data, "S2 bulk search").slice(
@@ -179,7 +180,7 @@ export async function batchLookupS2(
         signal,
       });
       if (!response.ok) {
-        throw new Error(`S2 batch lookup error: ${response.status} ${await response.text()}`);
+        throw await responseError("S2 batch lookup error", response);
       }
 
       const raw = parseEach(
@@ -292,9 +293,10 @@ export async function batchS2ReferenceIds(
       });
       if (!response.ok)
         throw new ProviderError(
-          `S2 batch references error: ${response.status} ${await response.text()}`,
+          `S2 batch references error: ${response.status}`,
           "semantic_scholar",
           response.status === 429 || response.status >= 500,
+          { body: await response.text() },
         );
       const rows = parseEach(
         s2ReferenceListSchema.nullable(),
@@ -421,10 +423,9 @@ export async function getS2Recommendations(
         );
       }
       if (!response.ok) {
-        throw new ProviderError(
-          `S2 recommendations error: ${response.status} ${await response.text()}`,
-          "semantic_scholar",
-        );
+        throw new ProviderError(`S2 recommendations error: ${response.status}`, "semantic_scholar", undefined, {
+          body: await response.text(),
+        });
       }
 
       return parseEach(

@@ -56,6 +56,9 @@ add_library(${PROJECT_NAME} SHARED
   src/glyph_shape.cpp
   src/glyph_model.cpp
   src/stb_impl.cpp
+  # Binds the delay-loaded NODE.EXE to the host process, so the addon also loads in a renamed Node
+  # such as the SEA (empty outside MSVC). Instead of cmake-js's ${CMAKE_JS_SRC} hook: see the file.
+  src/win_delay_load_hook.cpp
 )
 set_target_properties(${PROJECT_NAME} PROPERTIES
   PREFIX ""

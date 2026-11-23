@@ -83,6 +83,7 @@ export function Stepper({
       })}
       {statusStep === "degradation" && <Badge tone="warn">{t("step.degradation")}</Badge>}
       {statusStep === "cancelled" && <Badge tone="neutral">{t("step.cancelled")}</Badge>}
+      {statusStep === "interrupted" && <Badge tone="warn">{t("step.interrupted")}</Badge>}
     </ol>
   );
 }

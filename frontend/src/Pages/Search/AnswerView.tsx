@@ -19,6 +19,7 @@ export function AnswerView({
   paperCount,
   elapsed,
   cancelled,
+  interrupted,
   answer,
   citations,
   streaming,
@@ -38,6 +39,8 @@ export function AnswerView({
   /** Shown once the run has finished. */
   elapsed: string | null;
   cancelled: boolean;
+  /** The backend stopped the run (it restarted mid-run); the user did not cancel it. */
+  interrupted: boolean;
   answer: string;
   citations: CitationContext;
   streaming: boolean;
@@ -66,7 +69,7 @@ export function AnswerView({
       </header>
       {cancelled && (
         <div className="mb-4 rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-warn">
-          {t("search.cancelledPartial")}
+          {t(interrupted ? "search.interruptedPartial" : "search.cancelledPartial")}
         </div>
       )}
       {listOnly ? (

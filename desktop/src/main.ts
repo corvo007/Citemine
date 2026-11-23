@@ -1,8 +1,11 @@
-import { app, BrowserWindow, dialog, Menu, powerMonitor, session, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, powerMonitor, session, shell } from "electron";
 import { connectBackend, BackendStartupError } from "./backend.js";
 import { guardNavigation } from "./navigation.js";
 import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { z } from "zod";
+import { applicationMenu, shellLanguage } from "./menu.js";
+import { loadingPage } from "./loading.js";
 
 app.setName("CiteMine");
 const profile = app.commandLine.getSwitchValue("user-data-dir");
@@ -86,7 +89,41 @@ function recover(target: BrowserWindow, url: string, failed: boolean): Promise<v
 }
 
 async function createWindow(): Promise<void> {
-  const { origin } = await connectBackend();
+  const next = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 900,
+    minHeight: 600,
+    show: false,
+    title: "CiteMine",
+    backgroundColor: "#fafaf9",
+    webPreferences: {
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webviewTag: false,
+      preload: join(import.meta.dirname, "preload.cjs"),
+    },
+  });
+  window = next;
+  next.on("closed", () => {
+    if (window === next) window = null;
+  });
+  next.once("ready-to-show", () => next.show());
+  // Menus in the page's language: the one it shows at each load (<html lang>), and each switch it reports (preload.cts).
+  next.webContents.on("did-finish-load", () => {
+    next.webContents
+      .executeJavaScript("document.documentElement.lang")
+      .then((language: unknown) => Menu.setApplicationMenu(applicationMenu(shellLanguage([language]))))
+      .catch((error: unknown) => console.warn("CiteMine could not read the page language", error));
+  });
+  // The window answers the click at once: the service takes seconds to start, about 20 s on a first launch.
+  await next.loadURL(loadingPage(shellLanguage(app.getPreferredSystemLanguages())));
+  const { origin } = await connectBackend().catch((error: unknown) => {
+    next.destroy();
+    throw error;
+  });
+  if (next.isDestroyed()) return;
   windowOrigin = origin;
   const canWriteClipboard = (permission: string, url: string): boolean =>
     permission === "clipboard-sanitized-write" && URL.parse(url)?.origin === origin;
@@ -96,22 +133,7 @@ async function createWindow(): Promise<void> {
   session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) =>
     canWriteClipboard(permission, requestingOrigin),
   );
-  const next = new BrowserWindow({
-    width: 1280,
-    height: 860,
-    minWidth: 900,
-    minHeight: 600,
-    show: false,
-    title: "CiteMine",
-    backgroundColor: "#fafaf9",
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false },
-  });
-  window = next;
   guardNavigation(next.webContents, origin);
-  next.on("closed", () => {
-    if (window === next) window = null;
-  });
-  next.once("ready-to-show", () => next.show());
   next.webContents.on("render-process-gone", (_event, details) => {
     console.error("CiteMine renderer exited", details);
     if (details.reason !== "clean-exit") {
@@ -145,26 +167,12 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(async () => {
-      Menu.setApplicationMenu(
-        Menu.buildFromTemplate([
-          ...(process.platform === "darwin" ? [{ role: "appMenu" as const }] : []),
-          { role: "fileMenu" },
-          { role: "editMenu" },
-          {
-            label: "View",
-            submenu: [
-              { role: "reload" },
-              { role: "toggleDevTools" },
-              { type: "separator" },
-              { role: "resetZoom" },
-              { role: "zoomIn" },
-              { role: "zoomOut" },
-              { role: "togglefullscreen" },
-            ],
-          },
-          { role: "windowMenu" },
-        ]),
-      );
+      Menu.setApplicationMenu(applicationMenu(shellLanguage(app.getPreferredSystemLanguages())));
+      ipcMain.on("citemine:language-changed", (event, language: unknown) => {
+        const fromPage = window != null && event.sender === window.webContents;
+        if (!fromPage || URL.parse(event.senderFrame?.url ?? "")?.origin !== windowOrigin) return;
+        Menu.setApplicationMenu(applicationMenu(shellLanguage([language])));
+      });
       powerMonitor.on("resume", () => {
         if (window != null && !window.isDestroyed()) void recover(window, window.webContents.getURL(), false);
       });

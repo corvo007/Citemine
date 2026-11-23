@@ -6,7 +6,15 @@ import type {
   SettingsResponse,
 } from "@/Lib/Api/Types";
 
-export const SILICONFLOW_HOST = "https://api.siliconflow.cn/v1";
+/**
+ * SiliconFlow runs two separate platforms: siliconflow.cn (mainland China) and siliconflow.com (international).
+ * Accounts and keys are per platform, so a key only works on the API host of the site that issued it.
+ */
+export const SILICONFLOW_REGIONS = {
+  cn: { host: "https://api.siliconflow.cn/v1", keyPage: "https://cloud.siliconflow.cn/account/ak" },
+  global: { host: "https://api.siliconflow.com/v1", keyPage: "https://cloud.siliconflow.com/account/ak" },
+} as const;
+export type SiliconFlowRegion = keyof typeof SILICONFLOW_REGIONS;
 export const SILICONFLOW_PROVIDER_ID = "prov_siliconflow";
 export const SILICONFLOW_MODEL_ID = "sf_deepseek_v41_flash";
 /** Planner sits on the quick-search critical path, so its entry turns thinking off. */
@@ -19,12 +27,17 @@ export interface SiliconFlowConfig {
   roleAssignments: LlmRoleAssignments;
 }
 
-export function buildSiliconFlowConfig(apiKey: string, current: SettingsResponse): SiliconFlowConfig {
+export function buildSiliconFlowConfig(
+  apiKey: string,
+  region: SiliconFlowRegion,
+  current: SettingsResponse,
+): SiliconFlowConfig {
+  const { host } = SILICONFLOW_REGIONS[region];
   const provider: LlmProviderConfig = {
     id: SILICONFLOW_PROVIDER_ID,
     name: "SiliconFlow",
     type: "openai",
-    apiHost: SILICONFLOW_HOST,
+    apiHost: host,
     apiKey,
     enabled: true,
     models: [
@@ -51,13 +64,13 @@ export function buildSiliconFlowConfig(apiKey: string, current: SettingsResponse
     embedding: {
       ...current.embedding,
       provider: "siliconflow",
-      baseUrl: SILICONFLOW_HOST,
+      baseUrl: host,
       apiKey,
     },
     reranker: {
       ...current.reranker,
       provider: "siliconflow",
-      baseUrl: SILICONFLOW_HOST,
+      baseUrl: host,
       apiKey,
     },
     // Every role is chosen explicitly (nothing falls back to a default model); the planner takes the no-thinking entry.

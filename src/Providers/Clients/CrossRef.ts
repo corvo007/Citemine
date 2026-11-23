@@ -13,6 +13,7 @@ import { normalizePaperType } from "@/Lib/Paper/PaperTypeNormalize";
 import { parseEach } from "@/Lib/ParseEach";
 import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
+import { responseError } from "@/Lib/Errors/ResponseError";
 
 const CrossRefWorkSchema = z
   .object({
@@ -162,7 +163,7 @@ export async function searchCrossRef(query: string, limit: number = 20, signal?:
       });
 
       if (!response.ok) {
-        throw new Error(`CrossRef API error: ${response.status} ${await response.text()}`);
+        throw await responseError("CrossRef API error", response);
       }
 
       const data = CrossRefSearchResponseSchema.parse(await response.json());
