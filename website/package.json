@@ -6,7 +6,8 @@
     "build": "next build",
     "dev": "next dev",
     "start": "next start",
-    "types:check": "next typegen && tsc --noEmit",
+    "fonts": "node scripts/subset-display-font.mjs",
+    "types:check": "node scripts/subset-display-font.mjs --check && next typegen && tsc --noEmit",
     "lint": "eslint"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
     "eslint": "^9.39.4",
     "eslint-config-next": "16.4.6",
     "postcss": "^8.5.32",
+    "subset-font": "2.9.0",
     "tailwindcss": "^4.3.5",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   }

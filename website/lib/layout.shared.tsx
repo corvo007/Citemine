@@ -19,7 +19,13 @@ export function baseOptions(_locale: string): BaseLayoutProps {
     nav: {
       title: (
         <>
-          <Image src="/logo.svg" alt="" width={24} height={24} />
+          <Image
+            src="/logo.svg"
+            alt=""
+            width={24}
+            height={24}
+            className="rounded-[5px] dark:ring-1 dark:ring-white/25"
+          />
           {appName}
         </>
       ),

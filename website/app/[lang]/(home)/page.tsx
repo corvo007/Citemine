@@ -1,56 +1,59 @@
-import Image from "next/image";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { AbstractVersusBody } from "@/components/Home/AbstractVersusBody";
+import { Accuracy } from "@/components/Home/Accuracy";
+import { getCopy } from "@/components/Home/Copy";
+import { Faq, Sources } from "@/components/Home/Faq";
+import { GetStarted } from "@/components/Home/GetStarted";
+import { Hero } from "@/components/Home/Hero";
+import { Reports } from "@/components/Home/Reports";
+import { Session } from "@/components/Home/Session";
+import { Tools } from "@/components/Home/Tools";
 import { i18n } from "@/lib/i18n";
-import { releasesUrl } from "@/lib/shared";
-
-const copy = {
-  zh: {
-    title: "替你读文献，每句话都回得到原文",
-    subtitle:
-      "面向药学与生物医药研究者的开源证据检索引擎。读论文全文与表格，对照临床试验登记和 FDA / EMA 监管数据，答案和综述里的每个事实都标着出处。",
-    download: "下载",
-    docs: "阅读文档",
-    screenshotAlt: "CiteMine 快搜",
-  },
-  en: {
-    title: "It reads the papers for you, and every sentence leads back to the source",
-    subtitle:
-      "An open-source evidence retrieval engine for pharmacy and biomedical researchers. It reads the body text and the tables, cross-checks trial registries and FDA / EMA records, and marks every fact with where it came from.",
-    download: "Download",
-    docs: "Read the docs",
-    screenshotAlt: "CiteMine Quick Search",
-  },
-};
+import { githubUrl } from "@/lib/shared";
 
 export function generateStaticParams() {
   return i18n.languages.map((lang) => ({ lang }));
 }
 
+export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
+  const { lang } = await params;
+  const { meta } = getCopy(lang);
+  return {
+    title: { absolute: meta.title },
+    description: meta.description,
+    openGraph: { title: meta.title, description: meta.description, type: "website" },
+  };
+}
+
 export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
-  const t = lang === "en" ? copy.en : copy.zh;
-  const docsHref = `/${lang}/docs`;
+  const copy = getCopy(lang);
 
   return (
-    <main className="flex flex-1 flex-col items-center gap-8 px-4 py-16 text-center">
-      <h1 className="max-w-3xl text-3xl font-bold md:text-4xl">{t.title}</h1>
-      <p className="max-w-2xl text-fd-muted-foreground">{t.subtitle}</p>
-      <div className="flex gap-3">
-        <a href={releasesUrl} className="rounded-lg bg-fd-primary px-5 py-2 font-medium text-fd-primary-foreground">
-          {t.download}
-        </a>
-        <Link href={docsHref} className="rounded-lg border px-5 py-2 font-medium">
-          {t.docs}
-        </Link>
-      </div>
-      <Image
-        src="/screenshots/quick-search.png"
-        alt={t.screenshotAlt}
-        width={2000}
-        height={1250}
-        className="max-w-5xl rounded-xl border shadow-lg"
-        priority
-      />
-    </main>
+    <>
+      <Hero copy={copy} />
+      <AbstractVersusBody copy={copy.why} />
+      <Session copy={copy.how} />
+      <Reports copy={copy.reports} downloadLabel={copy.download.label} />
+      <Accuracy copy={copy.accuracy} />
+      <Tools copy={copy.tools} />
+      <Faq copy={copy.faq} />
+      <GetStarted copy={copy.start} downloadLabel={copy.download.label} />
+      <Sources copy={copy.sources} />
+      <footer className="border-t border-fd-border px-5 py-8 md:px-8">
+        <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-center justify-between gap-x-8 gap-y-3 text-sm text-fd-muted-foreground">
+          <p>CiteMine · {copy.footer.license}</p>
+          <p className="flex gap-6">
+            <Link href={`/${lang}/docs`} className="hover:text-fd-foreground">
+              {copy.footer.docs}
+            </Link>
+            <a href={githubUrl} className="hover:text-fd-foreground">
+              {copy.footer.source}
+            </a>
+          </p>
+        </div>
+      </footer>
+    </>
   );
 }
