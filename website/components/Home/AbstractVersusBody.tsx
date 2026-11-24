@@ -2,10 +2,10 @@ import { abstractVersusBody } from "./Copy/Demo";
 import type { HomeCopy } from "./Copy/Types";
 import { Band, Rich, SectionTitle } from "./Text";
 
-/** The page's argument: the same paper's abstract beside the body paragraph that holds the numbers. */
+/** The page's argument: the same paper's abstract beside the body paragraph, closed by local parsing proofs. */
 export function AbstractVersusBody({ copy }: { copy: HomeCopy["why"] }) {
   return (
-    <Band labelledBy="why-title" className="border-y border-fd-border bg-fd-card">
+    <Band id="why" labelledBy="why-title" className="border-y border-fd-border bg-fd-card">
       <SectionTitle id="why-title" parts={copy.title} className="max-w-[760px]" />
       <p className="mt-6 max-w-[680px] text-base leading-[1.8] text-fd-muted-foreground">{copy.body}</p>
       <p className="mt-10 text-sm text-fd-muted-foreground">
@@ -51,6 +51,30 @@ export function AbstractVersusBody({ copy }: { copy: HomeCopy["why"] }) {
       <p className="mt-8 max-w-[760px] text-sm leading-[1.8] text-fd-muted-foreground">
         <Rich text={copy.stat} />
       </p>
+
+      <div className="mt-14 border-t border-fd-border pt-12">
+        <p className="text-sm font-semibold tracking-tight text-fd-foreground">{copy.parsing.eyebrow}</p>
+        <dl className="mt-8 grid gap-x-10 gap-y-10 md:grid-cols-3">
+          {copy.parsing.rows.map((row) => (
+            <div key={row.label} className="flex flex-col border-t border-fd-border pt-5">
+              <dd className="flex min-h-[4.25rem] flex-col justify-end">
+                {row.before != null && (
+                  <span className="mb-1 block text-sm text-fd-muted-foreground line-through decoration-fd-muted-foreground/60 tabular-nums">
+                    {row.before}
+                  </span>
+                )}
+                <span className="font-display text-[2rem] leading-tight font-semibold tabular-nums md:text-[2.25rem]">
+                  {row.figure}
+                  {row.figureSup != null && <sup className="text-[0.55em]">{row.figureSup}</sup>}
+                </span>
+              </dd>
+              <dt className="mt-3 text-[15px] font-semibold leading-snug">{row.label}</dt>
+              <dd className="mt-2 text-sm leading-[1.75] text-fd-muted-foreground">{row.body}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-8 max-w-[760px] text-[13px] leading-relaxed text-fd-muted-foreground">{copy.parsing.note}</p>
+      </div>
     </Band>
   );
 }

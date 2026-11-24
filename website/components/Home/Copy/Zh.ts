@@ -6,7 +6,17 @@ export const zh: HomeCopy = {
     description:
       "面向药学与生物医药研究者的开源证据检索引擎。读论文正文与表格，对照临床试验登记和 FDA、EMA 监管数据，答案里每个数字都能点回原文那一段。文献库存在你自己的电脑上。",
   },
-  nav: { docs: "文档", download: "下载" },
+  nav: {
+    workflow: "流程",
+    reports: "报告",
+    tools: "生态",
+    faq: "问答",
+    docs: "文档",
+    download: "下载",
+    switchLang: "EN",
+    menu: "打开导航菜单",
+    closeMenu: "关闭导航菜单",
+  },
   download: {
     label: "下载桌面版",
     platforms: "macOS（Apple Silicon）、Windows 10 / 11、Linux x64",
@@ -15,6 +25,7 @@ export const zh: HomeCopy = {
     title: ["替你读文献，", "每句话都回得到原文"],
     deck: "面向药学与生物医药研究者的证据检索引擎。它读论文的正文和表格，对照临床试验登记和 FDA、EMA 的监管记录。答案里的每个数字都标着出处，点一下就回到原文那一段。",
     secondary: "先看两份真实报告",
+    setupLink: "安装要求与首次打开说明",
     note: "免费开源，AGPL-3.0。文献库存在你自己的电脑上，用你自己的模型 API Key。",
   },
   demo: {
@@ -53,11 +64,36 @@ export const zh: HomeCopy = {
     passageLabel: "正文",
     passageNote: "回答里的「55 个里有 20 个 F≤5%」「可高达 89%」「20–40% 区间」都出自这一段。",
     stat: "在 TREC 2007 基因组学评测上，以正文段落为检索单元，比只检索摘要的平均准确率（MAP）高 47%（bm25，p < 0.01）。[^1]",
+    parsing: {
+      eyebrow: "把正文和表格读对，全程在你的电脑上",
+      rows: [
+        {
+          figure: "0.970",
+          label: "表格单元格 F1 中位数",
+          body: "剂量、终点与不良事件多半在表格里。在 600 篇新论文、1,443 张表上实测，表头与数据行保持对齐。",
+        },
+        {
+          before: "25 mg ml21",
+          figure: "25 μg ml",
+          figureSup: "−1",
+          label: "乱码 PDF 里的单位读回来",
+          body: "还原乱码字体里的符号与上标——mg 与 μg 差一千倍，拿不准的字宁可不认，数字绝不猜。",
+        },
+        {
+          figure: "0.88–0.91",
+          label: "研究空白 / 局限 / 未来工作精确率",
+          body: "本机模型给每句话标功能，检索后在证据栏一键筛出这三类句子。",
+        },
+      ],
+      note: "PDF 解析全程在本机完成，不上传文件。以上数字来自固定题集与留出集实测，做法见源码。",
+    },
   },
   how: {
     title: ["从一个问题，", "到读懂一个领域"],
     intro: "侧边栏只有快搜、Deep Research、论文库三项。下面按一次研究的顺序走一遍。",
+    scrollHint: "向下滚动，或点左侧进度条切换步骤",
     ask: {
+      windowLabel: "CiteMine — 快搜",
       title: ["提一个问题，", "先拿到证据"],
       body: [
         "在快搜里直接问。只搜本库约 20 秒，联网检索约 1 分钟。证据先列出来，回答随后流式写出，答案里每个上标对应右侧一段原文。",
@@ -66,6 +102,7 @@ export const zh: HomeCopy = {
       shotAlt: "CiteMine 快搜：左边是带上标的回答，右边是 55 段证据",
     },
     evidence: {
+      windowLabel: "CiteMine — 只列证据",
       title: ["不想要 AI 的结论，", "就只列证据"],
       body: [
         "切到「只列证据」，证据按问题的几个方面分组，每条附一句它为什么相关，判断留给你。证据本身是表格时，相关数据行连表头一起显示。",
@@ -74,6 +111,7 @@ export const zh: HomeCopy = {
       shotAlt: "CiteMine 只列证据：按问题的三个方面分组的 63 段证据",
     },
     records: {
+      windowLabel: "临床试验登记与监管记录",
       title: ["论文之外，", "对照试验登记", "和监管数据"],
       body: [
         "论文说的，和试验登记、说明书、不良事件报告说的，不一定一致。CiteMine 把 ClinicalTrials.gov、欧盟 CTIS、FDA 说明书、FAERS、EMA 等 18 个数据库和论文写进同一份回答里对照。",
@@ -103,6 +141,9 @@ export const zh: HomeCopy = {
       ],
     },
     research: {
+      windowLabel: "CiteMine — Deep Research",
+      reportTab: "成稿报告",
+      timelineTab: "研究时间线",
       title: ["读懂一个领域：", "Deep Research"],
       body: [
         "写一个课题，语言、侧重点、要不要比较表都直接写在问题里。多个 Agent 分头检索、入库、审核上千条证据后成稿。一次 40 分钟到 2 小时，在后台运行，不用守着。",
@@ -113,6 +154,7 @@ export const zh: HomeCopy = {
       timelineAlt: "CiteMine Deep Research 时间线：每个研究员的问题、工具调用、耗时与花费",
     },
     followUp: {
+      windowLabel: "CiteMine — 追问与 @ 引用",
       title: ["接着问，", "或者带走"],
       body: [
         "在任何回答、报告或证据卡片上接着问。本地证据不够时，它会联网检索、下载新文献、入库补上。",
@@ -129,15 +171,18 @@ export const zh: HomeCopy = {
   reports: {
     title: ["两份真实的报告，", "原样输出"],
     intro: "没有人工修改。一份药学，一份材料学，用的是同一套流程。",
+    scrollHint: "向下滚动，或点标签切换两份报告",
+    zoomShot: "点击放大完整报告界面截图",
     items: [
       {
         field: "药学",
         date: "2026-11-20",
+        shortTitle: "PROTAC 口服成药性",
         title: ["PROTAC 口服成药性", "优化策略的", "发展路径与展望"],
         stats: [
           { value: "65", label: "条引用" },
           { value: "1,242", label: "条证据经审核" },
-          { value: "48 分钟", label: "29 个 Agent" },
+          { value: "48", unit: "分钟", label: "29 个 Agent" },
           { value: "$1.57", label: "API 费用" },
         ],
         composition: "8 个章节。63 篇论文，加 1 条 ClinicalTrials.gov 试验和 1 条 FDA 说明书，取自 177 篇候选论文。",
@@ -145,15 +190,18 @@ export const zh: HomeCopy = {
         excerptLead: "ETR 为何在两家公司符号相反。",
         excerpt:
           "ETR（EPSA 与 TPSA 之比）读作极性被屏蔽了多少，比值越低表示屏蔽越强。来源公司给出的是分层指南，极性越大，达到吸收所需的 ETR 越低……独立检验的结果方向相反：在约 1,500 个内部与工具降解剂上未见低 ETR 对应高吸收，若说有趋势则 ETR 偏高反而占优，而所有 ETR 偏低的化合物吸收都差 [6]。……双方对分歧的归因一致指向数据集构成，来源公司的样本以高极性分子为主，而多年遵循自身指南的公司几乎不再合成 TPSA 超过 180 Å² 的化合物 [6]。这一解释能说明方向为何反转，也说明任何 ETR 阈值都是特定极性区间内的条件结论，换一个化合物库就可能失效。",
+        shot: "deep-research",
+        shotAlt: "CiteMine Deep Research 药学报告界面：PROTAC 口服成药性，65 条引用，1,242 条证据经审核",
       },
       {
         field: "材料学",
         date: "2026-11-19",
+        shortTitle: "固态锂金属电池",
         title: ["固态锂金属电池", "固体电解质与", "界面稳定化体系的", "发展路径与展望"],
         stats: [
           { value: "95", label: "条引用" },
           { value: "1,437", label: "条证据经审核" },
-          { value: "45 分钟", label: "24 个 Agent" },
+          { value: "45", unit: "分钟", label: "24 个 Agent" },
           { value: "$1.06", label: "API 费用" },
         ],
         composition:
@@ -163,33 +211,11 @@ export const zh: HomeCopy = {
           "致密化的保护作用同样分区成立。81.8% 至 95.3% 的相对密度区间内，致密化实际缩短短路时间，因为孔隙由贯通网络退化为孤立孔，而贯通区内更小的孔可填充体积更小而失效更快，超过 95.3% 后短路才让位于锂耗尽 [66]。放电等离子烧结把 Li₆PS₅Cl 做到 99%，临界电流提高一个数量级、9 mA cm⁻² 下未见枝晶裂纹 [67]，但同一建模显示致密化同时压窄裂纹、增大孔间距，这两项对阈值是负贡献，仅被更短的裂纹与更小的孔抵消 [67]。两个叙事在约 95% 以上才收敛。",
         limit:
           "它也交代自己的边界。摘要最后一句是「这些定量结论多数来自单一课题组的连续推进，缺少跨实验室复现，应读作存在性证明」，报告末尾另有一节写明哪些库没搜到。",
+        shot: "deep-research-materials",
+        shotAlt: "CiteMine Deep Research 材料学报告界面：固态锂金属电池，95 条引用，1,437 条证据经审核",
       },
     ],
     cost: "费用是你自己的模型 API 用量，随模型和课题大小变化。软件本身不收费，也不限次数。",
-  },
-  accuracy: {
-    title: ["它把表格里的数字", "读对了多少"],
-    intro: "剂量、不良事件率这类数字多半在表格里，所以表格和单位要先读对。PDF 解析全程在你的电脑上。",
-    rows: [
-      {
-        figure: "0.970",
-        label: "表格单元格 F1 中位数",
-        body: "在 600 篇新论文、1,443 张表上的实测。",
-      },
-      {
-        before: "25 mg ml21",
-        figure: "25 μg ml",
-        figureSup: "−1",
-        label: "乱码 PDF 里的单位读回来",
-        body: "拿不准的字宁可不认，数字不猜。",
-      },
-      {
-        figure: "0.88–0.91",
-        label: "「研究空白」「局限」「未来工作」三类句子的抽样精确率",
-        body: "本机模型给每个句子标功能，证据栏可以一键筛出这三类。",
-      },
-    ],
-    note: "数字来自固定题集与留出集上的实测，做法见源码。",
   },
   tools: {
     title: ["接上你已经", "在用的工具"],

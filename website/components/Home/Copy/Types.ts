@@ -6,19 +6,31 @@ export type AnswerPart = string | { claim: string; cite: DemoSourceId };
 export interface StepCopy {
   title: string[];
   body: string[];
+  windowLabel?: string;
 }
 
 export interface ReportCopy {
   field: string;
   date: string;
+  shortTitle: string;
   title: string[];
-  stats: { value: string; label: string }[];
+  stats: { value: string; unit?: string; label: string }[];
   composition: string;
   point: string;
   /** The bold run-in heading the excerpt opens with in the report, when it has one. */
   excerptLead?: string;
   excerpt: string;
   limit?: string;
+  shot: "deep-research" | "deep-research-materials";
+  shotAlt: string;
+}
+
+export interface ParsingProofRow {
+  figure: string;
+  figureSup?: string;
+  before?: string;
+  label: string;
+  body: string;
 }
 
 export interface RecordCopy {
@@ -38,9 +50,19 @@ export interface RecordCopy {
  */
 export interface HomeCopy {
   meta: { title: string; description: string };
-  nav: { docs: string; download: string };
+  nav: {
+    workflow: string;
+    reports: string;
+    tools: string;
+    faq: string;
+    docs: string;
+    download: string;
+    switchLang: string;
+    menu: string;
+    closeMenu: string;
+  };
   download: { label: string; platforms: string };
-  hero: { title: string[]; deck: string; secondary: string; note: string };
+  hero: { title: string[]; deck: string; secondary: string; setupLink: string; note: string };
   demo: {
     hint: string;
     question: string;
@@ -63,24 +85,24 @@ export interface HomeCopy {
     passageLabel: string;
     passageNote: string;
     stat: string;
+    parsing: {
+      eyebrow: string;
+      rows: ParsingProofRow[];
+      note: string;
+    };
   };
   how: {
     title: string[];
     intro: string;
+    scrollHint: string;
     ask: StepCopy & { shotAlt: string };
     evidence: StepCopy & { shotAlt: string };
     records: StepCopy & { note: string; items: RecordCopy[] };
-    research: StepCopy & { reportAlt: string; timelineAlt: string };
+    research: StepCopy & { reportAlt: string; timelineAlt: string; reportTab: string; timelineTab: string };
     followUp: StepCopy & { shotAlt: string };
     controls: { title: string[]; body: string };
   };
-  reports: { title: string[]; intro: string; items: ReportCopy[]; cost: string };
-  accuracy: {
-    title: string[];
-    intro: string;
-    rows: { figure: string; figureSup?: string; before?: string; label: string; body: string }[];
-    note: string;
-  };
+  reports: { title: string[]; intro: string; scrollHint: string; zoomShot: string; items: ReportCopy[]; cost: string };
   tools: {
     title: string[];
     items: { name: string; body: string }[];

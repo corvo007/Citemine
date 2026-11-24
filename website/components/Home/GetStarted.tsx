@@ -30,7 +30,7 @@ export function GetStarted({ copy, downloadLabel }: { copy: HomeCopy["start"]; d
         ))}
       </ol>
 
-      <div className="mt-14 grid gap-x-12 gap-y-10 md:grid-cols-12">
+      <div className="mt-14 grid gap-x-12 gap-y-10 rounded-2xl border border-cm-line-strong bg-fd-background p-6 md:grid-cols-12 md:p-8">
         <div className="md:col-span-5">
           <DownloadButton label={downloadLabel} />
           <p className="mt-5 text-sm leading-[1.8] text-fd-muted-foreground">{copy.firstLaunch}</p>

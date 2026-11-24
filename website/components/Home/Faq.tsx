@@ -22,11 +22,11 @@ function Question({ question, children }: { question: string; children: ReactNod
 function Comparison({ copy }: { copy: HomeCopy["faq"]["compare"] }) {
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded-xl border border-fd-border bg-fd-card">
         <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-fd-border">
-              <th scope="col" className="py-3 pr-4 font-medium">
+              <th scope="col" className="sticky left-0 z-10 bg-fd-card py-3 pr-4 pl-4 font-medium">
                 {copy.feature}
               </th>
               {copy.columns.map((column, index) => (
@@ -42,8 +42,8 @@ function Comparison({ copy }: { copy: HomeCopy["faq"]["compare"] }) {
           </thead>
           <tbody>
             {copy.rows.map((row) => (
-              <tr key={row.feature} className="border-b border-fd-border">
-                <th scope="row" className="py-3 pr-4 font-normal text-fd-foreground">
+              <tr key={row.feature} className="border-b border-fd-border last:border-b-0">
+                <th scope="row" className="sticky left-0 z-10 bg-fd-card py-3 pr-4 pl-4 font-normal text-fd-foreground">
                   {row.feature}
                 </th>
                 {row.has.map((has, index) => (

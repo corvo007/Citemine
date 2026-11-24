@@ -91,7 +91,7 @@ export function EvidenceDemo({ copy }: { copy: HomeCopy["demo"] }) {
             {copy.passage}
             {active.page != null && <span> · {copy.page.replace("{page}", String(active.page))}</span>}
           </p>
-          <div key={active.id} className="mt-2 rounded-lg border border-fd-border bg-fd-card p-4">
+          <div key={active.id} className="cm-passage-enter mt-2 rounded-lg border border-fd-border bg-fd-card p-4">
             {active.section != null && (
               <p lang="en" className="mb-2 text-[13px] font-semibold">
                 {active.section}

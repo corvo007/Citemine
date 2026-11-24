@@ -4,7 +4,7 @@ import { Band, Phrases, SectionTitle } from "./Text";
 /** What it connects to, and the sources it searches. */
 export function Tools({ copy }: { copy: HomeCopy["tools"] }) {
   return (
-    <Band labelledBy="tools-title" className="border-t border-fd-border bg-fd-card">
+    <Band id="tools" labelledBy="tools-title" className="border-t border-fd-border bg-fd-card">
       <SectionTitle id="tools-title" parts={copy.title} />
       <div className="mt-12 grid gap-x-12 gap-y-10 md:grid-cols-3">
         {copy.items.map((item) => (

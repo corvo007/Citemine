@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AbstractVersusBody } from "@/components/Home/AbstractVersusBody";
-import { Accuracy } from "@/components/Home/Accuracy";
 import { getCopy } from "@/components/Home/Copy";
 import { Faq, Sources } from "@/components/Home/Faq";
 import { GetStarted } from "@/components/Home/GetStarted";
@@ -36,7 +35,6 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
       <AbstractVersusBody copy={copy.why} />
       <Session copy={copy.how} />
       <Reports copy={copy.reports} downloadLabel={copy.download.label} />
-      <Accuracy copy={copy.accuracy} />
       <Tools copy={copy.tools} />
       <Faq copy={copy.faq} />
       <GetStarted copy={copy.start} downloadLabel={copy.download.label} />

@@ -6,7 +6,17 @@ export const en: HomeCopy = {
     description:
       "An open-source evidence retrieval engine for pharmacy and biomedical researchers. It reads body text and tables, cross-checks trial registries and FDA and EMA records, and every number in an answer links back to its passage. Your library stays on your own machine.",
   },
-  nav: { docs: "Docs", download: "Download" },
+  nav: {
+    workflow: "Workflow",
+    reports: "Reports",
+    tools: "Ecosystem",
+    faq: "FAQ",
+    docs: "Docs",
+    download: "Download",
+    switchLang: "中文",
+    menu: "Open navigation menu",
+    closeMenu: "Close navigation menu",
+  },
   download: {
     label: "Download the desktop app",
     platforms: "macOS (Apple Silicon), Windows 10 / 11, Linux x64",
@@ -15,6 +25,7 @@ export const en: HomeCopy = {
     title: ["It reads the papers for you,", "and every sentence leads back to the source"],
     deck: "An evidence retrieval engine for pharmacy and biomedical researchers. It reads the body text and the tables of papers, and cross-checks trial registries and FDA and EMA regulatory records. Every number in an answer is marked with where it came from, and one click returns you to that passage.",
     secondary: "See two real reports first",
+    setupLink: "Install & first-launch guide",
     note: "Free and open source under AGPL-3.0. Your library stays on your own machine, and you bring your own model API key.",
   },
   demo: {
@@ -57,12 +68,37 @@ export const en: HomeCopy = {
     passageNote:
       "“20 of 55 had F ≤ 5%”, “as high as 89%” and “the 20–40% range” in the answer all come from this paragraph.",
     stat: "On the TREC 2007 genomics track, retrieving paragraph-sized passages instead of abstracts raised mean average precision by 47% (bm25, p < 0.01).[^1]",
+    parsing: {
+      eyebrow: "Reading body text and tables right — locally on your machine",
+      rows: [
+        {
+          figure: "0.970",
+          label: "Median cell F1 on tables",
+          body: "Doses, endpoints and adverse-event rates live in tables. Measured across 1,443 tables in 600 fresh papers.",
+        },
+        {
+          before: "25 mg ml21",
+          figure: "25 μg ml",
+          figureSup: "−1",
+          label: "Units restored from mojibake PDFs",
+          body: "Recovers broken symbols and superscripts — mg and μg are a thousandfold apart. Unsure characters are declined; digits are never guessed.",
+        },
+        {
+          figure: "0.88–0.91",
+          label: "Gap, limitation & future-work precision",
+          body: "A local model labels every sentence by function so the evidence pane filters for these three in one click.",
+        },
+      ],
+      note: "PDF parsing runs entirely on your own machine. Figures come from fixed question sets and held-out sets; the implementation is in the source.",
+    },
   },
   how: {
     title: ["From one question to understanding a field"],
     intro:
       "The sidebar has three entries: Quick Search, Deep Research and Library. Here is one research session, in order.",
+    scrollHint: "Scroll to step through, or click a step bar on the left",
     ask: {
+      windowLabel: "CiteMine — Quick Search",
       title: ["Ask a question and get the evidence first"],
       body: [
         "Ask directly in Quick Search. Your library alone takes about 20 seconds, online retrieval about a minute. The evidence is listed first, then the answer streams in, and every superscript in it points at a passage on the right.",
@@ -71,6 +107,7 @@ export const en: HomeCopy = {
       shotAlt: "CiteMine Quick Search: an answer with superscripts on the left, 55 passages of evidence on the right",
     },
     evidence: {
+      windowLabel: "CiteMine — Evidence Only",
       title: ["When you don't want the AI's conclusion, list the evidence only"],
       body: [
         "Switch to evidence only. Passages are grouped by the facets of your question, each with one line on why it is relevant, and the judgement is left to you. When the evidence is a table, the relevant rows are shown together with the table's header.",
@@ -79,6 +116,7 @@ export const en: HomeCopy = {
       shotAlt: "CiteMine evidence-only search: 63 passages grouped by three facets of the question",
     },
     records: {
+      windowLabel: "Trial registry & regulatory records",
       title: ["Beyond papers, check the registries and the regulators"],
       body: [
         "What a paper reports and what the registry, the label and the adverse-event reports say do not always agree. CiteMine puts ClinicalTrials.gov, EU CTIS, FDA labels, FAERS, EMA and 18 databases in all alongside the papers in one answer.",
@@ -108,6 +146,9 @@ export const en: HomeCopy = {
       ],
     },
     research: {
+      windowLabel: "CiteMine — Deep Research",
+      reportTab: "Report",
+      timelineTab: "Timeline",
       title: ["Understand a field: Deep Research"],
       body: [
         "Give it a topic, and write the language, the emphasis and whether you want comparison tables straight into the question. Several agents search, ingest and review thousands of passages before writing. A run takes 40 minutes to 2 hours and works in the background.",
@@ -118,6 +159,7 @@ export const en: HomeCopy = {
       timelineAlt: "CiteMine Deep Research timeline: each researcher's question, tool calls, time and cost",
     },
     followUp: {
+      windowLabel: "CiteMine — Follow-up & @ Cite",
       title: ["Keep asking, or take it with you"],
       body: [
         "Ask on top of any answer, report or evidence card. When local evidence runs short it searches online, downloads new papers and ingests them.",
@@ -135,15 +177,18 @@ export const en: HomeCopy = {
     title: ["Two real reports, exactly as produced"],
     intro:
       "No human editing. One in pharmacy, one in materials science, from the same pipeline. Both topics were asked in Chinese, so the excerpts are translated.",
+    scrollHint: "Scroll or pick a tab to switch between the two reports",
+    zoomShot: "Click to zoom full report UI",
     items: [
       {
         field: "Pharmacy",
         date: "20 Nov 2026",
+        shortTitle: "Oral PROTAC druggability",
         title: ["Development path and outlook for strategies to optimize the oral druggability of PROTACs"],
         stats: [
           { value: "65", label: "citations" },
           { value: "1,242", label: "passages reviewed" },
-          { value: "48 min", label: "29 agents" },
+          { value: "48", unit: "min", label: "29 agents" },
           { value: "$1.57", label: "API spend" },
         ],
         composition:
@@ -152,17 +197,20 @@ export const en: HomeCopy = {
         excerptLead: "Why ETR carries opposite signs at two companies.",
         excerpt:
           "ETR (the ratio of EPSA to TPSA) reads as how much polarity is shielded; the lower the ratio, the stronger the shielding. The originating company published a tiered guideline: the more polar the compound, the lower the ETR needed for absorption… An independent test points the other way: across roughly 1,500 internal and tool degraders, low ETR did not correspond to high absorption, and if anything a higher ETR did better, while every compound with a low ETR absorbed poorly [6]. … Both sides attribute the disagreement to dataset composition: the originating company's sample is dominated by highly polar molecules, while a company that has followed its own guideline for years rarely synthesizes anything above a TPSA of 180 Å² any more [6]. That explains the reversal, and it also means any ETR threshold is a conditional result inside a particular polarity range, and may not survive a change of compound library.",
+        shot: "deep-research",
+        shotAlt: "CiteMine Deep Research pharmacy report UI: oral druggability of PROTACs, 65 citations, 1,242 passages reviewed",
       },
       {
         field: "Materials science",
         date: "19 Nov 2026",
+        shortTitle: "Solid-state Li-metal batteries",
         title: [
           "Development path and outlook for solid electrolytes and interface stabilization in solid-state lithium-metal batteries",
         ],
         stats: [
           { value: "95", label: "citations" },
           { value: "1,437", label: "passages reviewed" },
-          { value: "45 min", label: "24 agents" },
+          { value: "45", unit: "min", label: "24 agents" },
           { value: "$1.06", label: "API spend" },
         ],
         composition:
@@ -172,34 +220,11 @@ export const en: HomeCopy = {
           "The protective effect of densification likewise holds only within zones. Between 81.8% and 95.3% relative density, densification actually shortens the time to short circuit, because the porosity degrades from a connected network into isolated pores, and within the connected regime smaller pores take less volume to fill and so fail sooner; only above 95.3% does short circuiting give way to lithium depletion [66]. Spark plasma sintering took Li₆PS₅Cl to 99%, raising the critical current by an order of magnitude with no dendrite cracking at 9 mA cm⁻² [67], yet the same model shows densification simultaneously narrows the cracks and widens the pore spacing, both of which push the threshold down, offset only by the shorter cracks and smaller pores [67]. The two narratives converge only above about 95%.",
         limit:
           "It also states its own limits. The last sentence of its abstract reads “Most of these quantitative conclusions come from a single group's successive work and lack cross-laboratory replication; they should be read as existence proofs”, and a section at the end of the report lists the databases it failed to reach.",
+        shot: "deep-research-materials",
+        shotAlt: "CiteMine Deep Research materials science report UI: solid-state lithium-metal batteries, 95 citations, 1,437 passages reviewed",
       },
     ],
     cost: "The cost is your own model API usage and varies with the models you pick and the size of the topic. The software is free, with no limit on runs.",
-  },
-  accuracy: {
-    title: ["How many of the numbers in tables it reads correctly"],
-    intro:
-      "Doses and adverse-event rates mostly live in tables, so tables and units have to be read correctly first. PDFs are parsed entirely on your machine.",
-    rows: [
-      {
-        figure: "0.970",
-        label: "Median cell F1 on tables",
-        body: "Measured on 1,443 tables in 600 fresh papers.",
-      },
-      {
-        before: "25 mg ml21",
-        figure: "25 μg ml",
-        figureSup: "−1",
-        label: "Units read back from a mojibake PDF",
-        body: "When it is unsure of a character it declines, and it never guesses a digit.",
-      },
-      {
-        figure: "0.88–0.91",
-        label: "Sampled precision for research gap, limitation and future work sentences",
-        body: "A local model labels every sentence by function, so the evidence pane can filter for these three.",
-      },
-    ],
-    note: "The numbers come from fixed question sets and held-out sets; the implementation is in the source.",
   },
   tools: {
     title: ["Works with what you already use"],
