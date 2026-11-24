@@ -36,7 +36,7 @@ export function RationaleBlock({
   findKey?: string;
   /**
    * The checked span under the note. An answer run leaves it out: its citations already open the passage
-   * itself. Only runs before 11-24 have one.
+   * itself. Since 11-24 only a table passage has one: the matching data row with its header.
    */
   showQuote?: boolean;
 }) {
