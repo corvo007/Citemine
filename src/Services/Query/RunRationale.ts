@@ -105,7 +105,6 @@ export function startRunRationale(input: {
         });
         span.setAttr("passages", outcome.passages);
         span.setAttr("explained", outcome.explained);
-        span.setAttr("quoted", outcome.quoted);
         span.setAttr("failed", outcome.failed);
         if (outcome.failed > 0) {
           span.setStatus("degraded");

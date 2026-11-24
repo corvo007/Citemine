@@ -36,7 +36,7 @@ export function RationaleBlock({
   findKey?: string;
   /**
    * The checked span under the note. An answer run leaves it out: its citations already open the passage
-   * itself. The span still vets the note either way (a note whose span is not in the passage is dropped).
+   * itself. Only runs before 11-24 have one.
    */
   showQuote?: boolean;
 }) {

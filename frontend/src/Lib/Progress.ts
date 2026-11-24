@@ -99,7 +99,7 @@ export function progressMessage(data: Record<string, unknown>): UiMessage {
       (entry): entry is [string, string | number] => typeof entry[1] === "string" || typeof entry[1] === "number",
     ));
     const error = typeof data.error === "string" ? data.error : "";
-    // Passages whose notes could not be checked against the text come with no error to show.
+    // Passages the model left without a note come with no error to show.
     const key =
       code.data === "evidence_rationale_failed" && error === ""
         ? "progress.evidenceRationalePartial"
