@@ -118,6 +118,9 @@ it("says above the list why passages carry no explanation, with the way to the m
   const failed = screen.getByTestId("evidence-rationale-notice");
   expect(failed).toHaveTextContent("5 条证据未能说明相关性：AuthError: bad key");
   expect(within(failed).queryByRole("link")).toBeNull();
+
+  page.rerender(view({ code: "evidence_rationale_failed", message: "Could not explain 1 of 67", count: 1, error: null }));
+  expect(screen.getByTestId("evidence-rationale-notice")).toHaveTextContent("1 条证据没有能在原文里核对的相关性说明，未显示");
 });
 
 it("names an aspect nearly every relevant passage gives once above the list, and marks the cards that lack it", () => {

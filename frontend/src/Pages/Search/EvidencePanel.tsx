@@ -392,7 +392,8 @@ export function EvidencePanel({
 
 /**
  * Why the passages below carry no explanation (no judge model, with the way to choose one) or
- * not all of them (how many failed, and the first error). The run keeps it, so a reopened run shows it too.
+ * not all of them (how many, and a failed call's error; notes that could not be checked against the
+ * passage carry none). The run keeps it, so a reopened run shows it too.
  */
 function RationaleNotice({ notice }: { notice: EvidenceRationaleNotice }) {
   const { t } = useTranslation();
@@ -406,7 +407,9 @@ function RationaleNotice({ notice }: { notice: EvidenceRationaleNotice }) {
       <p className="min-w-0 flex-1 break-words">
         {notice.code === "evidence_rationale_unavailable"
           ? t("progress.evidenceRationaleUnavailable")
-          : t("progress.evidenceRationaleFailed", { count: notice.count, error: notice.error ?? "" })}
+          : notice.error != null
+            ? t("progress.evidenceRationaleFailed", { count: notice.count, error: notice.error })
+            : t("progress.evidenceRationalePartial", { count: notice.count })}
       </p>
       {notice.code === "evidence_rationale_unavailable" && <SettingsLink section="roles" variant="inline" />}
     </div>

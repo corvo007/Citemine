@@ -98,7 +98,13 @@ export function progressMessage(data: Record<string, unknown>): UiMessage {
     const metrics = Object.fromEntries(Object.entries(asRecord(data.metrics)).filter(
       (entry): entry is [string, string | number] => typeof entry[1] === "string" || typeof entry[1] === "number",
     ));
-    return { key: PROGRESS_KEYS[code.data], values: { ...metrics, error: typeof data.error === "string" ? data.error : "" } };
+    const error = typeof data.error === "string" ? data.error : "";
+    // Passages whose notes could not be checked against the text come with no error to show.
+    const key =
+      code.data === "evidence_rationale_failed" && error === ""
+        ? "progress.evidenceRationalePartial"
+        : PROGRESS_KEYS[code.data];
+    return { key, values: { ...metrics, error } };
   }
   return typeof data.message === "string" ? data.message : "";
 }

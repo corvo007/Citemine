@@ -399,6 +399,7 @@ export interface ExplainOutcome {
   quoted: number;
   /** Passages without usable prose: failed calls, omitted items, empty notes or rejected source spans. */
   failed: number;
+  /** The first failed call's error; null when every call worked and only notes went missing or unchecked. */
   error: string | null;
 }
 
@@ -465,8 +466,9 @@ export async function explainEvidence(input: {
       outcome.quoted += result.value.filter((item) => item.rationale.quote != null).length;
       const missing = (batches[index]?.length ?? 0) - explained;
       outcome.failed += missing;
+      // No error for these: the call worked, and the notice names them as notes that could not be checked
+      // against the passage, apart from a failed call whose error the user may need to act on.
       if (missing > 0) {
-        outcome.error ??= "The model omitted an explanation or its supporting span was not found in the passage";
         log.warn({ module: "EvidenceRationale" }, `${missing} passages have no usable relevance explanation`);
       }
     } else {
