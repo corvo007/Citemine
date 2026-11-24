@@ -122,3 +122,5 @@
 **顺带解决的前提冲突**：README 原来链了 8 篇 `docs/plans|reports|research`，而 §1 决定 `docs/` 不公开，开源后这些链接全是死链。现已全部删除。**以后往 README 加链接前先问它是否在公开仓库里**；`CLAUDE.md`（公开精简版，§3.2）、`packages/docext`、`extensions/citemine-connector` 可以链。
 
 **边界**：完全开源下代码本身公开，实现细节挡不住源码阅读；README 省略它们，保护的是 `docs/` 里的推导与实测，以及读者的注意力。致谢里的上游项目（MuPDF、PaddleOCR、Table Transformer 等）保留，属于上游署名。
+
+**待处理（11-24 发现）**：README 的截图在 `docs/assets/`，英文版是 `docs/README_en.md`，按 §1「`docs/` 整个不公开」会让公开仓库的 README 图片全断、语言切换 404。建议开源时把这两者移出 `docs/`（仓库根的 `assets/` 与 `README.en.md`），不给 `docs/` 开例外。详见 `docs/reports/2026-11-24-readme-restructure.md` §7。
