@@ -1,0 +1,12 @@
+{
+  "title": "Docs",
+  "pages": [
+    "index",
+    "getting-started",
+    "quick-search",
+    "deep-research",
+    "library",
+    "integrations",
+    "troubleshooting"
+  ]
+}
