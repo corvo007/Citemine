@@ -93,7 +93,7 @@
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。自包含与各库记录格式化见 `2026-11-23-self-contained-domain-databases.md`（11-23 已实施，14 个库都已格式化并过了 MCP 黑盒，剩等真实 DR 运行统计工具报错比率）。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；11-16 修了 docext 在 Windows 非 ASCII 路径下加载 ORT 动态库与 TATR 的问题，中文 Windows 虚拟机上修复前后实测、CircleCI 的 Windows 构建与冒烟测试都已通过（GitHub Actions 因账单问题起不来，§8.3）；11-22 三平台首次安装实测与 11-23 修复见 `docs/reports/2026-11-22-desktop-first-install-oobe.md`：Windows SEA 首次本地提取崩溃（docext 缺延迟加载 hook）、首次启动超时、后端退出后无法恢复等已修并入 main，Windows 虚拟机复测通过；剩余：docext 发 0.5.1、真实 x64 Windows 对照、阶段 3 自动更新（其余见该报告「下一步」）。
-- **开源发布** — `docs/plans/2026-11-23-open-source-release.md`。11-23 定完全开源：公开仓库存代码、私有仓库存 `docs/` 并以 submodule 引入，不双向同步；公开仓库从新的初始提交开始。桌面版发布时实施：写公开版 CLAUDE.md、清理代码里指向私有文档的引用、快照密钥扫描。
+- **开源发布** — `docs/plans/2026-11-23-open-source-release.md`。11-23 定完全开源：公开仓库存代码、私有仓库存 `docs/` 并以 submodule 引入，不双向同步；公开仓库从新的初始提交开始。桌面版发布时实施：写公开版 CLAUDE.md、清理代码里指向私有文档的引用、快照密钥扫描。公开文档目录 `website/`（宣传页 + 用户文档站，Fumadocs）11-24 已搭骨架、README 截图与英文版已移出 `docs/`，剩写页面内容与部署，见 `docs/plans/2026-11-24-public-docs-website.md`。
 
 ### 持续
 
@@ -116,7 +116,7 @@
 
 ## 架构约束
 
-现状展开（数据模型细节、配置分层、性能实测）见 `docs/architecture.md`，检索管线细节见 `docs/retrieval-pipeline.md`；只属于一个目录的约束写在该目录的 `CLAUDE.md`（`packages/docext/`、`desktop/`、`src/Services/Query/`、`src/Providers/`、`src/Providers/Domain/`、`scripts/`、`docs/research/`），读到该目录的文件时自动加载。这里只列跨目录的硬约束。
+现状展开（数据模型细节、配置分层、性能实测）见 `docs/architecture.md`，检索管线细节见 `docs/retrieval-pipeline.md`；只属于一个目录的约束写在该目录的 `CLAUDE.md`（`packages/docext/`、`desktop/`、`website/`、`src/Services/Query/`、`src/Providers/`、`src/Providers/Domain/`、`scripts/`、`docs/research/`），读到该目录的文件时自动加载。这里只列跨目录的硬约束。
 
 ### 技术栈
 

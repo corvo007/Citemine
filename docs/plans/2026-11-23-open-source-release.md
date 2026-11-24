@@ -124,3 +124,5 @@
 **边界**：完全开源下代码本身公开，实现细节挡不住源码阅读；README 省略它们，保护的是 `docs/` 里的推导与实测，以及读者的注意力。致谢里的上游项目（MuPDF、PaddleOCR、Table Transformer 等）保留，属于上游署名。
 
 **待处理（11-24 发现）**：README 的截图在 `docs/assets/`，英文版是 `docs/README_en.md`，按 §1「`docs/` 整个不公开」会让公开仓库的 README 图片全断、语言切换 404。建议开源时把这两者移出 `docs/`（仓库根的 `assets/` 与 `README.en.md`），不给 `docs/` 开例外。详见 `docs/reports/2026-11-24-readme-restructure.md` §7。
+
+**11-24 已处理**（`32b46380`）：英文版移到仓库根 `README.en.md`，logo 与截图移到公开目录 `website/public/`，README 直接引用。`website/` 同时是宣传页与用户文档站，见 `docs/plans/2026-11-24-public-docs-website.md`。§1 表的「公开」一列相应加上 `website/`、`README.en.md`。

@@ -85,6 +85,8 @@
 
 照现在的规则，公开仓库的 README 会图片全断、语言切换链接 404。**建议开源时把 `docs/assets/` 与 `docs/README_en.md` 移出 `docs/`**（例如仓库根的 `assets/` 与 `README.en.md`），而不是给 `docs/` 开例外——例外会让「`docs/` 不公开」这条规则失去二值性，以后每加一个文件都要判断一次。移动时要同步改两版 README 的图片路径与互链。
 
+**11-24 已处理**：英文版移到 `README.en.md`，logo 与截图移到 `website/public/`（`logo.svg`、`screenshots/*.png`），上面第 3 节表中的 `docs/assets/` 路径现在对应 `website/public/screenshots/`。见 `docs/plans/2026-11-24-public-docs-website.md`。
+
 ## 8. 下一步
 
 - 开源仓库建立时执行 §7 的移动，并复核 README 里不再有指向私有内容的链接。
