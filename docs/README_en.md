@@ -3,295 +3,148 @@
 
   <h1>CiteMine</h1>
 
-  <p><strong>Evidence-First Literature Retrieval &amp; Deep Research for Biomedical Science</strong></p>
-  <p>Stop settling for abstract-only AI and hallucinated citations. Ask any research question — CiteMine reads full-text papers, parses complex tables, cross-checks clinical trials and FDA labels, and delivers a rigorous report where <strong>every fact and figure links directly to its source paragraph</strong>.</p>
+  <p><strong>It reads the papers for you, and every sentence leads back to the source</strong></p>
+  <p>An open-source evidence retrieval engine for pharmacy and biomedical researchers. It reads the body text and the tables,<br>cross-checks trial registries and FDA / EMA regulatory records, and marks every fact and number in an answer or a review<br>with where it came from — one click returns you to that passage. Your library stays on your own machine, and you pick the models.</p>
 
   <p>
-    📚 <b>100+</b> Traceable Citations / Report ·
-    🧪 <b>18</b> Trial &amp; Regulatory Databases ·
-    ⚡ <b>126 ms</b>/page Native Local PDF Parser ·
-    🤖 <b>22</b> MCP Tools ·
-    🏠 <b>100%</b> Local-First &amp; Privacy
-  </p>
-
-  <p>
-    <a href="#quick-start">🚀 Quick Start</a> ·
-    <a href="#example-output">📄 Example Output</a> ·
-    <a href="#three-entry-points">✨ Three Entry Points</a> ·
-    <a href="#in-house-technology">🔬 In-House Tech</a> ·
-    <a href="https://github.com/corvo007/Citemine/releases">📥 Download Release</a> ·
-    <a href="https://github.com/corvo007/Citemine/issues">🐛 Issues</a> ·
+    <a href="https://github.com/corvo007/Citemine/releases"><b>📥 Download</b></a> ·
+    <a href="#quick-start">🚀 Quick start</a> ·
+    <a href="#see-it-in-action">📄 See it in action</a> ·
+    <a href="#faq">❓ FAQ</a> ·
     <a href="../README.md">🌐 中文</a>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Node.js-24-339933?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js">
-    <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
-    <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white" alt="React">
-    <img src="https://img.shields.io/badge/SQLite-FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite">
-    <img src="https://img.shields.io/badge/MCP-22_tools-8A2BE2?style=flat-square" alt="MCP">
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform">
+    <img src="https://img.shields.io/badge/MCP-22_tools-2F6FEB?style=flat-square" alt="MCP">
     <img src="https://img.shields.io/badge/license-AGPL--3.0-green?style=flat-square" alt="License">
   </p>
 </div>
 
 ---
 
-## Still downloading dozens of PDFs just to Ctrl+F for a single number?
+<div align="center">
+  <h3>General-purpose AI reads abstracts. The evidence is in the body text and the tables.</h3>
+  <p>Doses, adverse-event rates, subgroup results, secondary endpoints — almost none of it reaches the abstract.<br>An answer built from abstracts leaves you to re-check every claim; CiteMine reads the body and the tables, and hands you the source to check.</p>
+</div>
 
-Gathering evidence on a drug, mechanism, or clinical regimen is grueling manual labor:
-1. **Search PubMed**: Download dozens of PDFs and manually skim *Methods* and *Results* for dosing schedules and response rates.
-2. **Inspect Complex Tables**: Critical adverse event rates, subgroup analyses, and secondary endpoints are **almost never mentioned in abstracts** — you have to zoom into PDF tables one by one.
-3. **Verify Clinical Trials**: Visit ClinicalTrials.gov to confirm whether a study completed, was terminated early, or suffered from publication bias.
-4. **Check Regulatory Labels**: Search FDA / EMA databases for current package inserts (SPL) and black-box warnings to distinguish approved reality from exploratory claims.
-5. **Manually Stitch Fragments**: Reconcile contradictory findings across 20 browser tabs into a coherent, defensible summary.
-
-**Generic AI tools cut corners:** they rely on abstracts and web snippets, missing 90% of the critical evidence buried in tables and results sections — and all too often hallucinate fake citations or fabricated statistics. You end up having to manually fact-check every single claim.
-
-> **CiteMine automates the legwork while keeping the scientific verdict strictly in your hands.**  
-> Ask one question: an autonomous multi-agent pipeline searches the literature, parses full-text PDFs and tables, and cross-references 18 clinical trial and regulatory databases. **Every fact, number, and finding links straight back to the highlighted source paragraph or official database record.**
+Tracking down the evidence on a drug or a mechanism used to mean: pull dozens of PDFs from PubMed, hunt through Methods and Results for the dose, zoom into tables for adverse-event rates, check ClinicalTrials.gov to see whether the trial was terminated early, look up the label and boxed warnings at FDA / EMA, and finally stitch one trustworthy paragraph together across forty browser tabs. CiteMine takes over the reading. The judgement stays yours.
 
 ---
 
-## Why CiteMine?
+## One question, from finding the evidence to understanding the field
 
-| Core Feature | **CiteMine** | Elicit | Consensus | Undermind | ChatGPT Deep Research |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| 🔍 **Paragraph-Level Full-Text Retrieval** (Results, tables, figures — not just abstracts) | ✅ | ❌ | ✅ | ❌ | ❌ |
-| 🔐 **Institutional Paywall Access** (Securely download via your browser session) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 💊 **Cross-Source Grounding** (Papers × ClinicalTrials × FDA Labels / FAERS / EMA) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 🏠 **Local-First & Data Privacy** (Library, vectors, and sensitive queries stay on your machine) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 🔓 **100% Open Source & Self-Hostable** (AGPL-3.0, zero vendor lock-in) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 🧠 **Bring Your Own Model** (DeepSeek, Claude, GPT, local vLLM / Ollama) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| ♾️ **Unlimited Deep Research** (Direct API usage, transparent cost, no subscription paywalls) | ✅ | ❌ | ❌ | ❌ | ❌ |
+The sidebar has three entries — **Quick Search**, **Deep Research**, **Library** — plus settings. Here is one research session, in order.
 
-> 📈 **Why does paragraph-level retrieval matter?**  
-> Critical findings — adverse event incidence, secondary endpoints, subgroup cohorts, and dosing regimens — are almost exclusively reported in *Results* text and embedded tables, rarely in abstracts. Empirical research shows that searching full-text passages outperforms abstract-only retrieval by **+47% MAP**[¹](#ref-lin2009).
+### 01 Ask a question, get a sourced answer in seconds
 
-<sub id="ref-lin2009">¹ Lin J. [Is searching full text more effective than searching abstracts?](https://doi.org/10.1186/1471-2105-10-46) *BMC Bioinformatics* 2009;10:46. · Comparison based on public feature availability as of October 2026.</sub>
-
----
-
-## Three Entry Points
-
-The sidebar has three items, **Search** (quick search), **Deep Research** and **Papers**, plus Settings. We deliberately leave out paper feeds, author profiles, citation graphs and AI single-paper reading: CiteMine does one thing, finding the right evidence and reading it right.
-
-The options you see are the ones only you can judge:
-
-- **Quick Search**: where to search (Local / Hybrid / Online), output mode (With answer / Evidence only), search scope, and paper preference (Balanced / Classics first / Recent first).
-- **Deep Research**: one input box. Ask for a language, a focus or a comparison table in the question itself.
-- **Settings**: models, data sources and Zotero. Timeouts, proxies and the OCR mode are there for unusual networks or machines; the defaults need no changes.
-
-How many passages the answer reads, how many passages per paper, how many papers to download, the thresholds for sentence labels, how many judging calls run at once: none of these are left to you, because you would have nothing to set them by. We set them, and the reasoning is in this repository (for example the [threshold acceptance](plans/2026-11-14-discourse-classifier-retrain.md), the [latency tuning](reports/2026-11-08-quick-search-latency-tuning.md) and the [retrieval regression set](reports/2026-11-15-retrieval-regression-rebuild.md)).
-
-| What you see | What sits underneath |
-| :--- | :--- |
-| Click a superscript in the answer and land on the source paragraph, with the paper's abstract folded above it | The retrieval unit is a full-text paragraph, not a whole abstract; the local PDF engine reads PDFs into paragraphs with their sections; an evidence classifier keeps out references, copyright notices and funding acknowledgements |
-| Doses and adverse-event rates come out right | A table model fine-tuned on PubTables-v2 (median cell F1 0.970 on 600 new papers); glyph recovery turns "25 mg ml21" back into "25 μg ml⁻¹" |
-| One click in the evidence panel shows research gaps, limitations and future work | A local BiomedBERT model labels each sentence's function, with thresholds set on a sample from the library and accepted on a separate batch of papers (precision 0.88–0.91) |
-| One long paper can't crowd out the results, and both classics and recent work show up | At most two passages per paper; online candidates get download slots by rank, and classics cited by many of the candidates come in through a separate path |
-| Evidence appears first; the answer doesn't wait for the judging | The answer starts from the top 60 passages right away while passage-by-passage judging covers the whole list in the background |
-| One question returns a full review | Coordinator → Researcher → Evaluator → Writer → Reviewer agents work together and write after auditing over a thousand evidence items |
-
-Methods and measured numbers for each layer are in [In-House Technology](#in-house-technology).
-
-**Also there when you need it:**
-
-- 📋 **Evidence only**: when you don't want the AI's conclusion, passages and verbatim quotes are grouped by the aspects of your question, and the judgement stays with you.
-- 💬 **Follow-ups**: keep asking on any answer, report or evidence card; when local evidence falls short, CiteMine searches online, downloads new papers and adds them to your library.
-- 📌 **`@` mentions**: all three input boxes can `@` a paper in your library. Quick Search always includes its evidence; Deep Research reads it first.
-- 🧪 **Cross-source checks**: papers plus ClinicalTrials.gov, FDA labels (SPL), FAERS, EMA and 18 databases in all, compared within one report.
-- 🏠 **Local-first**: the library, the vector index and your search history stay on your machine; each paper is stored once and can belong to several libraries.
-- 🤖 **22 MCP tools**: Claude Code, Cursor and other agents can call them directly.
-- 📤 **Export**: reports to Word or Markdown, references to RIS / BibTeX, or sync with Zotero.
-
----
-
-## In-House Technology
-
-Good evidence depends on reading the literature right at every layer: a single glyph in a PDF, a single table cell, and which few dozen passages the model gets to read. CiteMine builds each of these for scientific papers. Every number below comes from a measurement report in this repository; follow the links for methods and limitations.
-
-### ⚡ docext: a native, local PDF engine
-
-[`@citemine/docext`](../packages/docext) is our C++ native addon. It turns a PDF into structured text with sections, tables and captions, entirely on your machine.
-
-- **Pipeline**: MuPDF rendering and text layer → PP-DocLayoutV3 layout detection (25 region classes, ONNX Runtime: CoreML / DirectML / CPU) → TATR table structure recognition (NCNN: Metal / Vulkan / CPU) → paragraph splitting and assembly.
-- **Speed**: 126 ms per page on an Apple M5 (6 papers, 156 pages, warm), 8.4 s for a 66-page paper. Pages are pipelined and the compiled layout model is cached. Measured before the fine-tuned table model shipped, which adds about 30 ms per table. [Report](reports/2026-11-08-local-extraction-speedup-candidates.md)
-
-### 📊 Table recovery: a table model fine-tuned on PubTables-v2
-
-Adverse-event rates and subgroup results live almost only in tables. CiteMine fine-tunes the TATR table structure model on PubTables-v2 and de-duplicates overlapping header boxes.
-
-- On 300 PMC papers with 556 tables scored against the JATS source: median cell-adjacency F1 **0.936 → 0.964**, tables with F1 ≥ 0.9 up from 55.4% to **61.4%**, header-row recall 89.6% → **98.0%**.
-- On 600 further papers (1,443 tables), median F1 0.950 → **0.970**. Known limitation: cells with line breaks are split into extra rows slightly more often. [Report](reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md)
-
-### 🔤 Glyph recovery: reading garbled text back into the right characters
-
-Some PDFs display correctly but carry a wrong text layer: the font puts symbols on ASCII code points with no mapping, so "≥1.0 × 10⁹/L" reads as "$1.0 3 10⁹/L" and "25 μg ml⁻¹" as "25 mg ml21". Once a dose or unit is wrong, the evidence can't be trusted.
-
-- **Two layers**: rules first (glyph outline fingerprints, glyph names, Symbol encodings); whatever the rules can't fix goes to a 1.2M-parameter CNN that reads the outline (2,482 classes). A glyph it isn't sure of stays unread rather than guessed.
-- **Results**: trained on 48,519 PMC papers with JATS and tested on held-out papers. In papers with no font mapping at all, 0 of 1,445 reviewed glyph outlines were misread; sporadic missing glyphs are misread 0.081% of the time; no digit was misread. [Report](reports/2026-11-10-glyph-classifier-comparison.md)
-
-### 🧹 Evidence classifier: which text counts as evidence
-
-References, copyright notices, author details and funding statements in search results push real evidence out. A local n-gram and structure classifier (about 0.7 MB, 0.2 ms per passage) decides whether each passage is evidence, replacing the old regex rules; text the layout model already marks as references or margin notes is dropped at extraction.
-
-- On a labelled set kept out of training: **0.79%** of evidence wrongly dropped, **91.7%** of non-evidence caught, against 4.97% and 47.4% for the regex rules. The set has 205 human labels; the rest are LLM labels. [Research](research/2026-11-10-evidence-classifier-research.md)
-
-### 🧭 Discourse classifier: research gaps and limitations at a glance
-
-A BiomedBERT model (INT8, about 110 MB) labels the function of every sentence on your CPU: background, research gap, objective, method, result, limitation, future work and more. It runs at about 55 sentences per second in the background and yields to quick search.
-
-- The evidence list can be filtered to research gaps, limitations and future work, and the source drawer highlights those sentences.
-- On a sample from other papers in the library, these three labels reach a precision of **0.91 / 0.91 / 0.88** (100 sentences each, LLM-labelled, not human-checked). [Design and acceptance](plans/2026-11-14-discourse-classifier-retrain.md)
-
-### 🔍 Retrieval and evidence orchestration
-
-- **Hybrid recall**: the planner extracts core entities and rewrites the question across languages; FTS5 keyword search (AND / OR / entity-only) and vector search run side by side, are fused with RRF, and the reranker scores every candidate.
-- **Breadth first**: at most 2 passages per paper and 100 in the list, so one long paper can't fill the results.
-- **The answer doesn't wait for the judge**: it starts from the top 60 passages (adjustable) right away while the evidence judge annotates the whole list in the background; passages the answer didn't read are folded away.
-- **Online slots go by rank**: candidates from all sources are de-duplicated and ranked together, and download and ingest slots follow that rank, so a paper that downloads first can't displace a higher-ranked one. Classics cited by many of the candidates come in through a separate path, and papers ranked past the download list that are still on topic are listed by their abstracts and read when the answer's budget has room.
-
-## Screenshots
+Ask directly in Quick Search, for example "How high is oral PROTAC bioavailability in general, and what oral exposure data exist for ARV-110 and ARV-471 preclinically and clinically?" Your library alone takes about 20 seconds, online retrieval about a minute: evidence is listed first, then the answer streams in, and every superscript in it points at a passage on the right. The hybrid search below took 1 m 23 s and pulled 55 passages from 36 papers.
 
 <div align="center">
   <img src="./assets/quick-search.png" alt="CiteMine Quick Search" width="800">
-  <p><em><b>Quick Search</b> — Every superscript number in the answer maps to a highlighted source passage on the right; each evidence card clearly displays study design, population, and relevance rationale.</em></p>
-  <br>
-  <img src="./assets/list-only.png" alt="CiteMine evidence-only search" width="800">
-  <p><em><b>Evidence-Only Mode</b> — No AI bias: breaks questions down into core dimensions and presents structured passages with verbatim quotes; click any item to trigger focused follow-ups.</em></p>
-  <br>
-  <img src="./assets/mention.png" alt="CiteMine @ paper citations" width="800">
-  <p><em><b>@ Paper Mentions</b> — Type @ to search your library by author, year, or keywords; named papers are pinned above the prompt and prioritized in the evidence list.</em></p>
-  <br>
-  <img src="./assets/deep-research.png" alt="CiteMine Deep Research report" width="800">
-  <p><em><b>Deep Research Report</b> — Autonomous multi-agent pipeline audits 1,000+ evidence items before finalizing a structured review with TOC, mechanistic diagrams, comparison tables, and Word export.</em></p>
-  <br>
-  <img src="./assets/deep-research-timeline.png" alt="CiteMine Deep Research timeline" width="800">
-  <p><em><b>Transparent Execution Timeline</b> — Full visibility into what each agent queried, which tools were invoked, how many papers were ingested, and token costs incurred.</em></p>
 </div>
 
----
+### 02 See which passage each claim came from
 
-## Example Output
+Click a superscript and you land on the passage, with the paper's abstract folded in above it. Each piece of evidence is tagged with its study design, its population and which part of the question it answers. When you don't want the AI's conclusions, switch to **evidence only**: passages grouped by the facets of your question, each with one line on why it is relevant, and the judgement left to you. When the evidence is a table, the relevant data rows are shown together with the table's header. The evidence pane also filters for "research gap / limitation / future work" sentences.
 
-Two unedited Deep Research reports, presented exactly as generated without human modification.
+The shot below is from another field — "How interface modification between a lithium-metal anode and a sulfide solid electrolyte affects critical current density", searched against the local library, 63 passages:
 
-### Example 1: Boron Delivery Systems for BNCT (2026-10-26)
+<div align="center">
+  <img src="./assets/list-only.png" alt="CiteMine evidence-only search" width="800">
+</div>
 
-> **Research Prompt**: *"Write a comprehensive review in Chinese on the developmental trajectory and future outlook of boron delivery agents for boron neutron capture therapy (BNCT). Trace the design logic and evolutionary drivers across carrier generations, compare tumor selectivity, tumor-to-normal tissue and tumor-to-blood boron ratios… include comparison tables."*
+### 03 Beyond papers: trial registries and regulatory records
 
-- **Comprehensive Structure**: 9 sections + data availability audit (Loading race to three variables → 1st-generation carriers → BPA pharmacokinetic ceiling → Quantification & imaging → Audit of 3rd-generation gains → Mechanism disputes → Failure taxonomy → Future directions → Rewriting generational narratives).
-- **Rigorous Citations**: **73 traceable references** (72 papers + 1 ClinicalTrials.gov record); audited 1,066 evidence items across 243 candidate papers.
-- **Cost & Speed**: 2 figures (dosimetry assumption chain, failure taxonomy) + 1 comparative audit table; 20 agents, 40 minutes, **total API cost $0.60**.
-- **Demonstrates Critical Scientific Judgment**: Refuses to parrot optimistic claims; explicitly articulates the boundaries of evidence:
+What a paper reports and what the registry, the label and the adverse-event reports say do not always agree. CiteMine puts ClinicalTrials.gov, EU CTIS, FDA labels (SPL), FAERS, EMA and 18 databases in all alongside the papers in one answer, and database citations carry a reproducible official query and a version date.
 
-> *"…BSH carries the highest boron content per molecule, yet its tumor-to-blood ratio in human glioblastoma is only 0.6±0.2 [1]. BPA's ratio remains stable at ~3.7:1 irrespective of dose escalation, driven by pan-cellular and intranuclear distribution [3][6][7]. Third-generation platforms achieve loading gains primarily through repeated injections or delayed sampling; the only system demonstrating simultaneous elevation of concentration and ratio after a single dose is PVA-BPA, and it plateaus at parity with BPA [8]. …It must be emphasized that BSH retention and cytotoxicity via mixed disulfide bonding remains a hypothesis [4], cross-carrier comparisons suffer from non-standardized dosing/timepoints, and BNCT currently lacks Phase III randomized controlled trials [11]. Confidence in these findings is strictly bounded by single-model and bespoke study designs."* (translated)
+### 04 Understand a field: Deep Research
 
-Standardized references cite journal quartiles (Q1/Q2) and DOIs; trial registrations include registry IDs, trial phases, recruitment status, and access dates:
+Give Deep Research a topic, and write the language, the emphasis and whether you want comparison tables straight into the question. Several agents search, ingest and review thousands of passages before writing; 40 minutes to 2 hours, running in the background with nothing to watch. Its value is not "writing the review for you" but "reading the literature for you": with that map in hand you go read the key papers closely, reason across fields, and form your own research ideas.
 
-```
-[1]  Katalin Hideghéty et al. "Tissue uptake of BSH in patients with glioblastoma in the
-     EORTC 11961 phase I BNCT trial." Journal of Neuro-Oncology (Q2), 2003.
-     DOI: 10.1007/bf02699941
-[53] ClinicalTrials.gov. "Boron Neutron Capture Therapy (BNCT) Combined With Cetuximab in the
-     Treatment of Locally Recurred Head and Neck Cancer." NCT00927147. Phase 1/2; Terminated.
-     No posted results. Accessed 2026-10-26.
-```
+<div align="center">
+  <img src="./assets/deep-research.png" alt="CiteMine Deep Research report" width="800">
+  <p><em>A pharmacy topic: oral druggability of PROTACs, written after reviewing 1,242 passages</em></p>
+  <br>
+  <img src="./assets/deep-research-materials.png" alt="CiteMine Deep Research report in materials science" width="800">
+  <p><em>The same pipeline in materials science: interface stabilization in solid-state lithium-metal batteries, 1,437 passages reviewed</em></p>
+  <br>
+  <img src="./assets/deep-research-timeline.png" alt="CiteMine Deep Research timeline" width="800">
+  <p><em>Which question each researcher was given, which tools it called, how many papers it ingested, how much time and money it spent — all in the timeline</em></p>
+</div>
 
----
+### 05 Keep going
 
-### Example 2: Semaglutide — Papers × Trial Registries × Regulatory Records (2026-10-24)
+- 💬 **Follow-ups**: ask on top of any answer, report or evidence card; when local evidence runs short it searches online, downloads new papers and ingests them.
+- 📌 **`@` a paper by name**: all three input boxes take `@` for papers in your library. Quick Search always includes its passages; Deep Research reads it first.
 
-> **Research Prompt**: *"Write a detailed, verifiable report on semaglutide in Chinese (cutoff date 2026-10-20), combining original full-text papers with official databases: molecular design and pharmacology, oral vs subcutaneous formulations, type 2 diabetes and obesity, cardiovascular and kidney outcomes, MASH…"*
+  <img src="./assets/mention.png" alt="CiteMine @ paper citations" width="800">
 
-- **Comprehensive Structure**: 12 sections + evidence landscape analysis (Framing → Molecular design → Formulation comparison → T2D → Obesity → CV & Renal → MASH → Indication extrapolation → Long-term maintenance → Safety analysis → Evidence landscape: duplicate registrations and label divergences → Conclusions).
-- **Cross-Source Triangulation**: **109 rigorous citations** (93 papers + 16 official database records: 4 FDA labels, FAERS, 3 ClinicalTrials.gov, 2 EMA, EU Union Register, Drugs@FDA, EU CTR, CTIS, UniProt, PubChem).
-- **Cost & Speed**: 6 structured evidence tables; 24 agents, 97 minutes, **total API cost ~$1.90**.
-- **Adjudicates Contradictions Across Evidence Tiers**: Rather than naively aggregating conflicting findings, it investigates the mechanistic reason for divergence:
+- 📤 **Export**: reports to Word / Markdown, references to RIS / BibTeX, or written back to Zotero.
 
-> *"The exact same clinical endpoint can yield conflicting conclusions across different evidence tiers — pancreatitis is a textbook example. Across 31 placebo-controlled trials encompassing 40,274 patients, 59 cases occurred in active arms vs 50 in placebo arms: fixed-effect OR 0.99 (95% CI: 0.67–1.45), semaglutide subgroup OR 0.94 [10]. Conversely, disproportionality analysis of the same drug in FAERS reveals a robust signal with ROR 20.27 [93]. This discrepancy stems not from contradictory biology, but from the denominator: spontaneous reporting lacks an exposure baseline and is susceptible to indication bias, media attention, and duplicate reporting. …The FDA label's boxed warning and contraindication against restarting post-pancreatitis [14] represents risk management, not an epidemiological incidence statement."* (translated)
+### You only decide what you are in a position to decide
 
-Database citations provide reproducible official queries and version snapshots:
-
-```
-[7]   John Wilding et al. "Once-Weekly Semaglutide in Adults with Overweight or Obesity."
-      New England Journal of Medicine (Q1), 2021. DOI: 10.1056/nejmoa2032183
-[28]  U.S. Food and Drug Administration labeling record. "OZEMPIC Structured Product Label."
-      SPL set 27f15fac-…  Application NDA213051. Effective 20260130. Version 14.
-[97]  openFDA FAERS. "Spontaneous adverse-event report summary for semaglutide."
-      Reproducible query: api.fda.gov/drug/event.json?search=...SEMAGLUTIDE...
-      Dataset last updated 2026-07-30. Accessed 2026-10-19.
-[101] EU Clinical Trials Information System (CTIS). "Efficacy and safety of once daily oral
-      semaglutide in adults with overweight or obesity." 2025-524626-18-00. Accessed 2026-10-24.
-```
+What is exposed: Quick Search's source (library / hybrid / online), output mode (generate an answer / evidence only), search scope, and literature preference (balanced / classics first / recent first); and in settings, your models, which sources are on, and the Zotero connection. How many passages the answer reads, how many passages per paper, how many papers to download, the thresholds for sentence labels, how many judging calls run at once — those are not yours to tune, because you have nothing to tune them against. They are set from measurements ([threshold acceptance](plans/2026-11-14-discourse-classifier-retrain.md), [latency tuning](reports/2026-11-08-quick-search-latency-tuning.md), [the retrieval regression set](reports/2026-11-15-retrieval-regression-rebuild.md)).
 
 ---
 
-## Two Modes: Tailored for Scientific Workflows
+## See it in action
 
-| Dimension | ⚡ Quick Search | 🧠 Deep Research |
-| :--- | :--- | :--- |
-| **Core Goal** | Rapidly **pinpoint** answers with traceable proof | Thoroughly **understand** a research landscape or drug target |
-| **Output** | Concise answer + passage cards (or evidence-only mode, with follow-ups) | Multi-section narrative review: surfaces debates, adjudicates conflicts, weighs evidence strength |
-| **Turnaround** | **~20s** local / **~1 min** online | **40 min – 2 hours** (runs asynchronously in the background) |
-| **Best For** | Fact-checking a number, verifying a mechanism, finding supporting papers | Grant preparation, thesis scoping, journal club prep, drafting review papers |
+Two real Deep Research reports, as produced, with no human editing. Both questions were asked in Chinese, so the reports are in Chinese; the excerpts below are translated.
 
-> 💡 **Deep Research is designed not to "write your paper", but to "read the literature for you":**  
-> It condenses a month of reading into an hour, clearing out noise to map the research terrain. You take that map and do what only a human scientist can: close-read key papers, cross-pollinate ideas across domains, and formulate novel hypotheses.
+### Example 1: oral druggability of PROTACs (pharmacy, 2026-11-20)
+
+> **Topic**: "Development path and outlook for strategies to optimize the oral druggability of PROTACs"
+
+- **Structure**: 8 sections + data and evidence availability (the demand and its contradiction → the bRo5 property budget → first-generation CRBN degraders and the truth about dose → second-generation local modification → third-generation conformational guidance → fourth-generation formulation and modality substitution → clinical validation → synthesis and outlook)
+- **Citations**: 65 (63 papers + 2 database records: one ClinicalTrials.gov trial, one FDA label), reviewing 1,242 passages drawn from 177 candidate papers
+- **Cost**: 29 agents, 48 minutes, $1.57 in API spend
+- **It adjudicates conflicting evidence and explains why the two sides disagree**:
+
+> **Why ETR carries opposite signs at two companies.** ETR (the ratio of EPSA to TPSA) reads as how much polarity is shielded; the lower the ratio, the stronger the shielding. The originating company published a tiered guideline: the more polar the compound, the lower the ETR needed for absorption… An independent test points the other way: across roughly 1,500 internal and tool degraders, low ETR did not correspond to high absorption, and if anything a higher ETR did better, while every compound with a low ETR absorbed poorly [6]. … Both sides attribute the disagreement to dataset composition: the originating company's sample is dominated by highly polar molecules, while a company that has followed its own guideline for years rarely synthesizes anything above a TPSA of 180 Å² any more [6]. That explains the reversal, and it also means any ETR threshold is a conditional result inside a particular polarity range, and may not survive a change of compound library.
+
+Paper citations carry a DOI; database records carry the registry number, phase, recruitment status, whether results were posted, and the access date; an FDA label adds its SPL set, application number, effective date and version:
+
+```
+[1]  Andy Pike et al. "Optimising proteolysis-targeting chimeras (PROTACs) for oral drug
+     delivery: a drug metabolism and pharmacokinetics perspective." Drug Discovery Today,
+     2020. DOI: 10.1016/j.drudis.2020.07.013
+[13] ClinicalTrials.gov. "A Study to Learn About a New Medicine Called Vepdegestrant
+     (ARV-471, PF-07850327) in People Who Have Advanced Metastatic Breast Cancer."
+     NCT05654623. Phase 3; Active, not recruiting. Results posted. Accessed 2026-11-21.
+[14] U.S. Food and Drug Administration labeling record. "VEPPANU Structured Product Label."
+     SPL set 484e21ba-…  Application NDA219835. Effective 20260612. Version 1.
+     Accessed 2026-11-21.
+```
+
+### Example 2: interface stabilization in solid-state lithium-metal batteries (materials science, 2026-11-19)
+
+> **Topic**: "Development path and outlook for solid electrolytes and interface stabilization in solid-state lithium-metal batteries"
+
+- **Structure**: 10 sections + data and evidence availability (the ceiling of liquid electrolytes → functional coordinates and family baselines → the structural origins of ion transport → the criterion for interface stability → anode interface failure modes → dendrite mechanics and the measurement problem → cathode interface and cell-level translation → intrinsic safety and experimental scatter → manufacturability → discussion and outlook)
+- **Citations**: 95, all of them papers — this topic has no regulatory database to cross-check against, so cross-source checking falls back to the literature itself
+- **Cost**: 24 agents, 45 minutes, $1.06 in API spend, reviewing 1,437 passages drawn from 180 candidate papers
+- **It does not flatten a non-monotonic result**:
+
+> The protective effect of densification likewise holds only within zones. Between 81.8% and 95.3% relative density, densification actually shortens the time to short circuit, because the porosity degrades from a connected network into isolated pores, and within the connected regime smaller pores take less volume to fill and so fail sooner; only above 95.3% does short circuiting give way to lithium depletion [66]. Spark plasma sintering took Li₆PS₅Cl to 99%, raising the critical current by an order of magnitude with no dendrite cracking at 9 mA cm⁻² [67], yet the same model shows densification simultaneously narrows the cracks and widens the pore spacing, both of which push the threshold down, offset only by the shorter cracks and smaller pores [67]. The two narratives converge only above about 95%.
+
+The "data and evidence availability" section at the end states which databases it failed to reach, instead of letting the reader assume full coverage:
+
+```
+- Database search gaps: most bioRxiv searches hit provider failures, a few returned no
+  matches. Most arXiv and PubMed queries also hit provider failures, with usable results
+  covering only a few queries, so these two sources contributed little to the conclusions.
+```
+
+It also states its own limits. The last sentence of its abstract reads: "Most of these quantitative conclusions come from a single group's successive work and lack cross-laboratory replication; they should be read as existence proofs."
 
 ---
 
-## Quick Start
+## Works with what you already use
 
-### System Requirements
-
-| Platform | Architecture | Acceleration |
-| :--- | :--- | :--- |
-| **macOS** | Apple Silicon (M1/M2/M3/M4) | Hardware CoreML & Metal acceleration (Intel not supported) |
-| **Windows** | Windows 10 / 11 (x64) | Hardware DirectML GPU acceleration |
-| **Linux** | Ubuntu / Debian / RHEL (x64) | Hardware Vulkan or CPU fallback |
-
----
-
-### Three Steps to Launch
-
-#### 1. Download
-Download the pre-packaged archive or installer for your OS from [Releases](https://github.com/corvo007/Citemine/releases).
-
-#### 2. Configure Models
-One [SiliconFlow](https://cloud.siliconflow.cn) API key automatically configures the LLM, embedding, and reranker models out of the box:
-```bash
-export CITEMINE_API_KEY=sk-...
-```
-*(You can also easily configure DeepSeek, OpenAI, Claude, Gemini, OpenRouter, or local vLLM / Ollama in the settings UI)*
-
-#### 3. Start & Explore
-Launch the background daemon and open the interactive Web UI:
-```bash
-./citemine serve --daemon
-```
-Open **`http://127.0.0.1:3000`** in your browser to start searching!
-
-Or query directly from your terminal:
-```bash
-# Instant Quick Search
-./citemine search "What BPA doses and infusion schedules are used clinically in BNCT?"
-
-# Autonomous Deep Research
-./citemine dr "Boron delivery agents for BNCT: how they developed and where they are heading"
-```
-
-> **Advanced Setup Tips**
-> - **Role-Based Model Assignment**: Assign different models to different roles (e.g. cost-effective models for initial filtering, flagship models for synthesis and review) to optimize cost and performance.
-> - **Native OpenAI GPT-5 / o-Series Support**: Automatically routes through the native OpenAI Responses API with structured chain-of-thought support.
-> - **Adaptive Parameters**: Reasoning effort, temperature, and max tokens dynamically adapt to server defaults when left unspecified.
-
----
-
-### Model Context Protocol (22 MCP Tools for Claude Code & Cursor)
-
-CiteMine features a native MCP server, giving your favorite AI coding and research assistants direct access to your local biomedical literature repository:
+- 📁 **Zotero**: import your existing library, and write ingested papers and references back to Zotero; you can also upload local PDFs. A paper is stored once and can belong to several libraries at the same time.
+- 🔐 **Your institutional access**: full text goes first through publisher HTML and Open Access PDFs. With an institutional subscription, install the [browser connector](../extensions/citemine-connector) and full text is downloaded using the session already signed in to your browser — cookies never leave it.
+- 🤖 **Claude Code, Cursor and other AI assistants**: a built-in MCP server with 22 tools lets your assistant search your local library, search academic sources online, and look up FDA labels and clinical trials:
 
 ```json
 {
@@ -304,13 +157,209 @@ CiteMine features a native MCP server, giving your favorite AI coding and resear
 }
 ```
 
-Once connected, Claude Code or Cursor can search your private library, ingest online papers, query passages, and look up ClinicalTrials.gov and FDA records directly.
+The MCP server is a thin client of the daemon and shares the same library as the interface; `command` points at the citemine executable, which ships in the [standalone CLI package](#other-ways-to-run-it).
+
+### Supported data sources
+
+| Category | Sources |
+| :--- | :--- |
+| 📚 **Academic literature** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
+| 🧪 **Trial registries** | ClinicalTrials.gov · EU CTIS · EU CTR · Japan jRCT |
+| ⚖️ **Drug regulation** | openFDA labels (SPL) + FAERS pharmacovigilance · Drugs@FDA · EMA · EU medicines register · PMDA · RxNorm |
+| 🧬 **Molecules and omics** | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
 
 ---
 
-### Docker Deployment (Linux amd64)
+## What happens underneath
 
-Ideal for lab servers, private NAS, or remote workstations:
+| What you see | What happens underneath |
+| :--- | :--- |
+| Click a superscript in the answer and land on that passage, with the paper's abstract folded above it | The retrieval unit is a body passage, not a whole abstract; the local PDF engine reads a PDF into passages that keep their sections; an evidence classifier keeps reference lists, copyright notices and funding acknowledgements out |
+| Doses and adverse-event rates come out right | A table model fine-tuned on PubTables-v2 (median cell F1 0.970 on 600 fresh papers); glyph recovery reads "25 mg ml21" back as "25 μg ml⁻¹" |
+| One click filters the evidence pane for research gaps, limitations and future work | A local BiomedBERT labels every sentence by function; thresholds set on in-library samples and accepted on a separate batch of papers (precision 0.88–0.91) |
+| One long paper never fills the results, and classics and recent work both appear | At most two passages per paper; online candidates get download slots by rank, and classics co-cited by many candidates come in through a separate path |
+| Evidence arrives first; the answer does not wait for the judging | The answer generates from the top 60 passages directly, while per-passage judging runs over the whole list in the background |
+| One question comes back as a review | Coordinator → Researcher → Evaluator → Writer → Reviewer, multiple agents reviewing thousands of passages before writing |
+
+How good the evidence is depends on whether every layer read the literature correctly: from a single glyph in a PDF, to one cell of a table, to which few dozen passages the model gets to read. The pieces below were built specifically for research literature. All numbers come from measurement reports in this repository; follow the links for method and limitations.
+
+<details>
+<summary><b>⚡ docext: a native local PDF engine</b></summary>
+
+[`@citemine/docext`](../packages/docext) is our own C++ native addon. It turns a PDF into structured text with sections, tables and captions, entirely on your machine — the file never leaves it.
+
+- **Pipeline**: MuPDF rendering and text layer → PP-DocLayoutV3 layout detection (25 region classes, ONNX Runtime: CoreML / DirectML / CPU) → TATR table structure recognition (NCNN: Metal / Vulkan / CPU) → paragraph splitting and assembly.
+- **Speed**: 126 ms per page on an Apple M5 (6 papers, 156 pages, warm), 8.4 s for a 66-page paper. Pages are pipelined and the compiled layout model is cached. Measured before the fine-tuned table model shipped; the new model adds about 30 ms per table. [Report](reports/2026-11-08-local-extraction-speedup-candidates.md)
+
+</details>
+
+<details>
+<summary><b>📊 Table recovery: a table model fine-tuned on PubTables-v2</b></summary>
+
+Adverse-event rates and subgroup results live almost exclusively in tables. CiteMine fine-tunes the TATR table structure model on PubTables-v2 and de-duplicates overlapping header boxes.
+
+- 300 PMC papers, 556 tables with the JATS source as ground truth: median cell adjacency F1 **0.936 → 0.964**, tables at F1 ≥ 0.9 rising from 55.4% to **61.4%**, header row recall 89.6% → **98.0%**.
+- On 600 further papers (1,443 tables), median F1 0.950 → **0.970**. Known limitation: cells with line breaks are split into extra rows slightly more often. [Report](reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md)
+
+</details>
+
+<details>
+<summary><b>🔤 Glyph recovery: reading mojibake back into real characters</b></summary>
+
+Some PDFs look fine while their text layer is wrong: the font puts symbols on ASCII code points and supplies no mapping, so "≥1.0 × 10⁹/L" is read as "$1.0 3 10⁹/L" and "25 μg ml⁻¹" as "25 mg ml21". Get a dose or a unit wrong and the evidence is worthless.
+
+- **Two layers of repair**: first rules over glyph outline fingerprints, glyph names and Symbol encoding tables; whatever the rules cannot fix goes to a 1.2M-parameter CNN that recognizes the character from its outline (2,482 classes). When it is unsure it declines rather than guesses.
+- **Results**: trained on 48,519 PMC papers with JATS and tested on a held-out set. In papers with no font mapping at all, 0 of 1,445 reviewed glyph outlines were misread; for scattered missing glyphs the error rate is 0.081%; no digit was misread. [Report](reports/2026-11-10-glyph-classifier-comparison.md)
+
+</details>
+
+<details>
+<summary><b>🧹 Evidence classifier: which text counts as evidence</b></summary>
+
+Reference lists, copyright notices, author details and funding acknowledgements crowd out real evidence when they reach the results. A local n-gram plus structural-feature classifier (about 0.7 MB, 0.2 ms per passage) decides whether a passage is evidence, replacing the earlier regex rules; text the layout model already tagged as references or marginalia during extraction is dropped outright.
+
+- On a labelled set kept out of training: **0.79%** of evidence wrongly dropped, **91.7%** of non-evidence caught, against 4.97% and 47.4% for the regex rules. The set holds 205 human labels, the rest from an LLM. [Study](research/2026-11-10-evidence-classifier-research.md)
+
+</details>
+
+<details>
+<summary><b>🧭 Discourse sentence classifier: find gaps and limitations at a glance</b></summary>
+
+A BiomedBERT model (INT8 quantized, about 110 MB) labels every sentence by function on your CPU — background, research gap, objective, method, result, limitation, future work and so on — at roughly 55 sentences a second, in the background, yielding to Quick Search.
+
+- The evidence pane filters by "research gap / limitation / future work", and the source drawer highlights those sentences.
+- Sampled precision for those three classes on a separate batch of in-library papers is **0.91 / 0.91 / 0.88** (100 sentences each, LLM-labelled, not hand-checked). [Design and acceptance](plans/2026-11-14-discourse-classifier-retrain.md)
+
+</details>
+
+<details>
+<summary><b>🔍 Retrieval and evidence orchestration</b></summary>
+
+```
+question → planner (core entities, cross-language and synonym rewriting)
+         → hybrid retrieval (FTS5 keywords: AND / OR / entity-only ‖ LanceDB vector search)
+         → RRF fusion → evidence classifier filtering, de-duplication → reranker scoring
+           (at most 2 passages per paper, top 100 listed)
+         → answer streams from the top 60 passages ‖ per-passage judging in the background
+           (study type, population, angle on the question, source row for a table)
+         → SSE pushes evidence cards, judgements filled in as they land
+```
+
+- **Breadth first**: at most 2 passages per paper and 100 in the list, so one long paper cannot fill the results.
+- **The answer does not wait for the judging**: it starts from the top 60 passages (configurable); evidence the answer did not read is folded in the interface.
+- **Online retrieval allocates slots by rank**: candidates from every source are de-duplicated and ranked together, and download and ingest slots are handed out by rank, so a paper that finishes downloading first cannot displace one ranked above it. Classics co-cited by many candidates come in through a separate path; papers below the download cut but still on topic are listed by abstract, and are read too when the answer's budget is not used up.
+- **Papers named with `@`**: recalled across libraries, always placed in the evidence list, always read by the answer.
+
+</details>
+
+---
+
+## Quick start
+
+The goal: **get your first sourced piece of evidence**. You need a machine from the table below and an API key for a model service (we suggest [SiliconFlow](https://cloud.siliconflow.cn) — one key covers the LLM, embeddings and reranking). You do not need an existing library, you do not need Zotero, and you never open a terminal.
+
+| System | Installer | Architecture | Acceleration |
+| :--- | :--- | :--- | :--- |
+| **macOS** | `.dmg` | Apple Silicon (Intel not supported yet) | CoreML / Metal |
+| **Windows** | `.exe` (installer) | Windows 10 / 11 x64 | DirectML |
+| **Linux** | `.AppImage` | x64 | CPU or Vulkan |
+
+**1. Install.** Download the installer for your system from [Releases](https://github.com/corvo007/Citemine/releases). The builds are not signed or notarized yet, so the first launch is blocked once:
+
+- **macOS**: drag it into Applications and double-click; after Gatekeeper blocks it, go to System Settings → Privacy & Security and click "Open Anyway".
+- **Windows**: SmartScreen shows "Windows protected your PC" — click "More info → Run anyway", then follow the installer.
+- **Linux**: tick "Allow executing file as program" in the file's properties. If double-clicking does nothing, `libfuse2` is usually missing; on Ubuntu 24.04 install `libfuse2t64`.
+
+**2. Enter a key.** The first launch opens the onboarding page: pick a provider, paste the key, save, and you are ready. You can switch later in settings to DeepSeek, OpenAI, Claude, Gemini, OpenRouter or a local Ollama / vLLM; planning, answering, reviewing and the other roles can each use a different model.
+
+> The first launch initializes the local PDF extraction models, which can take half a minute on a slower machine; after that it starts in a second or two.
+
+**3. Ask your first question.** In Quick Search pick "online" and ask a specific question in a field you know. Once the evidence is listed, click a superscript in the answer and **confirm that the right-hand pane jumps to that passage** — that means it works.
+
+---
+
+## FAQ
+
+<details>
+<summary><b>How is this different from Elicit, Consensus or ChatGPT Deep Research?</b></summary>
+
+| | **CiteMine** | Elicit | Consensus | Undermind | ChatGPT Deep Research |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Passage-level full-text retrieval (body, tables, captions, not just abstracts) | ✅ | ❌ | ✅ | ❌ | ❌ |
+| Uses your institutional subscription for paywalled full text | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Papers × clinical trials × FDA labels / FAERS / EMA cross-checking | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Library and indexes stay on your machine | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Open source and self-hostable (AGPL-3.0) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Bring your own models (DeepSeek / Claude / GPT / local vLLM / Ollama) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Unlimited Deep Research runs (you pay API usage, no monthly fee) | ✅ | ❌ | ❌ | ❌ | ❌ |
+
+Why passage-level retrieval matters: efficacy rates, adverse-reaction rates, secondary endpoints and subgroup data usually appear only in Results and in tables. Taking the body passage as the retrieval unit improves mean average precision by up to 47% over searching abstracts alone[¹](#ref-lin2009).
+
+<sub id="ref-lin2009">¹ Lin J. [Is searching full text more effective than searching abstracts?](https://doi.org/10.1186/1471-2105-10-46) *BMC Bioinformatics* 2009;10:46. · Comparison based on each product's publicly documented features as of October 2026.</sub>
+
+</details>
+
+<details>
+<summary><b>Does my data leave my machine?</b></summary>
+
+Your library, PDFs, vector indexes and search history stay local, and PDFs are parsed locally by default. What does go out:
+
+- **To the model service you configured**: your question and the passages selected for it (answers and reviews), and paper passages (embedded at ingest, reranked at search time). Nothing leaves the machine if you point all of it at a local Ollama / vLLM.
+- **To academic sources and databases**: search terms, and the requests that download papers.
+- **Only if you turn it on yourself**: cloud OCR (MinerU, PaddleOCR and so on, off by default) receives the PDF.
+
+Downloads that use your institutional subscription go through your own browser, and cookies never leave it.
+
+</details>
+
+<details>
+<summary><b>What does it cost?</b></summary>
+
+The software itself is free and open source. The spend is on the model API you configure: the two Deep Research reports above cost $1.57 and $1.06, and a single Quick Search is far below that. It varies with your choice of models and the size of the topic.
+
+</details>
+
+<details>
+<summary><b>Does it replace Zotero?</b></summary>
+
+No. CiteMine is not a PDF reader or a reference manager; it does retrieval and synthesis over your literature. Import your Zotero library, write ingested papers and references back to it, and keep managing citations in Zotero.
+
+</details>
+
+<details>
+<summary><b>Why no paper feed, author profiles, citation graphs or AI single-paper reading?</b></summary>
+
+Those are left out deliberately. CiteMine's job is to find the right evidence and read it correctly; other tools already do those things well.
+
+</details>
+
+---
+
+## Other ways to run it
+
+Beyond the desktop app, the same backend also runs like this.
+
+### Command line and MCP (no interface)
+
+The standalone CLI package (no Node install needed) suits lab servers, headless Linux, or simply wiring CiteMine into Claude Code / Cursor:
+
+```bash
+export CITEMINE_API_KEY=sk-...    # or fill it in later on the settings page
+./citemine serve --daemon         # start the service, then open http://127.0.0.1:3000
+```
+
+Queries work straight from the command line:
+
+```bash
+./citemine search "How high is oral PROTAC bioavailability, and what rat oral exposure data exist for ARV-471?"
+./citemine dr "Development path and outlook for solid electrolytes and interface stabilization in solid-state lithium-metal batteries"
+```
+
+The desktop app embeds the same backend; for the MCP setup see [Works with what you already use](#works-with-what-you-already-use) above.
+
+### Docker (Linux amd64)
+
+For a lab server, a NAS or a remote host:
 
 ```bash
 git clone https://github.com/corvo007/Citemine.git
@@ -319,65 +368,13 @@ git lfs pull
 docker compose up -d --build
 ```
 
-Access `http://127.0.0.1:3000` to complete the setup wizard. All data is persisted in Docker named volumes; stopping via `docker compose down` preserves your data.
+Open `http://127.0.0.1:3000` and enter the API key on the onboarding page. Library data lives in a Docker named volume and survives `docker compose down`.
 
-> ⚠️ **Security Warning**: When using `docker run` directly, always bind to localhost (`-p 127.0.0.1:3000:3000`) to prevent exposing unauthenticated configuration endpoints to the local network. See [Docker Distribution & Runtime Settings](plans/2026-10-27-docker-distribution-and-runtime-settings.md).
-
----
-
-## Supported Data Sources & Integrations
-
-| Domain | Integrated Sources |
-| :--- | :--- |
-| 📚 **Literature Discovery** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
-| 🧪 **Clinical Trials** | ClinicalTrials.gov · EU CTIS · EU CTR · Japan jRCT |
-| ⚖️ **Regulatory Databases** | openFDA Labels (SPL) + FAERS Pharmacovigilance · Drugs@FDA · EMA · EU Union Register · PMDA · RxNorm |
-| 🧬 **Molecular & Omics** | UniProt · Human Protein Atlas (HPA) · PubChem · ChEMBL · Reactome · GEO · Open Targets |
-| 📁 **Reference Managers** | Zotero bi-directional sync/import/write-back · Local PDF upload · RIS / BibTeX export · Multi-library tags |
-
-> 💡 **Accessing Paywalled Literature via Institutional Subscriptions**:  
-> Full-text acquisition prioritizes publisher HTML and Open Access PDFs. If you have institutional access through your university or research organization, install our lightweight [Browser Connector Extension](../extensions/citemine-connector). It routes requests through your existing browser session — **your cookies and credentials never leave your browser**.
+> ⚠️ This is a single-user design with no authentication. If you run it manually with `docker run`, bind it to the loopback interface with `-p 127.0.0.1:3000:3000` and do not expose it to the internet. See [distribution and runtime settings](plans/2026-10-27-docker-distribution-and-runtime-settings.md).
 
 ---
 
-## Retrieval & Synthesis Pipeline
-
-```
-User Question
-  │
-  ▼
-[1] Planner
-  ├─ Extract core biomedical entities
-  └─ Cross-lingual & synonym academic query rewriting
-  │
-  ▼
-[2] Hybrid Search
-  ├─ FTS5 Inverted Index (AND / OR / Entity-Only)
-  └─ LanceDB Dense ANN Vector Search
-  │
-  ▼
-[3] Refinement & Reranking
-  ├─ Reciprocal Rank Fusion (RRF)
-  ├─ Evidence classifier filters non-evidence text; passage deduplication
-  └─ Cross-Encoder Reranker (max 2 passages/paper, top 100 listed)
-  │
-  ▼
-[4] Answer and Judge in Parallel
-  ├─ The answer streams right away from the top 60 passages (adjustable); unread passages are folded in the UI
-  └─ Evidence Rationale annotates every passage in the background: study design, cohort, what it answers, verbatim quote
-  │
-  ▼
-[5] Streaming Evidence
-  └─ SSE streams structured evidence cards; judge results are added to the cards in batches
-```
-
-- **Rank-Gated Online Ingestion**: Candidates from all sources are ranked together and download slots follow that rank; classics cited by many candidates come in through a separate path; on-topic papers ranked past the download list are listed by their abstracts.
-- **Prioritized `@` Mentions**: Any `@`-mentioned paper is recalled across all libraries and guaranteed a spot in the evidence list.
-- **Local PDF Engine**: Powered by [`@citemine/docext`](../packages/docext) C++ native addon (MuPDF rendering + PP-DocLayoutV3 layout detection + fine-tuned TATR table recognition + glyph recovery) with hardware GPU acceleration; see [In-House Technology](#in-house-technology).
-
----
-
-## Local Development
+## Local development
 
 **Prerequisites**: Node.js 24, yarn 1, Git LFS
 
@@ -385,62 +382,61 @@ User Question
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
 git lfs pull
-yarn setup                        # Install all backend and frontend dependencies
+yarn setup                        # install frontend and backend dependencies
 
-yarn dev                          # Start both frontend and backend (http://localhost:5173)
-yarn dev:frontend                 # Start Vite frontend only
-yarn dev:backend                  # Start Hono backend API only (http://127.0.0.1:3000)
+yarn dev                          # run both (http://localhost:5173)
+yarn dev:frontend                 # Vite frontend only
+yarn dev:backend                  # Hono backend API only (http://127.0.0.1:3000)
 ```
 
-Desktop Shell Packaging:
+Desktop:
+
 ```bash
-yarn setup:desktop                # Install desktop dependencies
-yarn build:sea && yarn dev:desktop # Build and launch development desktop shell
-yarn build:desktop                # Package host installer (DMG / NSIS / AppImage)
+yarn setup:desktop                # install desktop shell dependencies
+yarn build:sea && yarn dev:desktop # build and launch the desktop debug shell
+yarn build:desktop                # package an installer for this platform (DMG / NSIS / AppImage)
 ```
 
-Build & Test Scripts:
+Build and checks:
+
 ```bash
-yarn build                        # Build production frontend and backend (dist/)
-yarn build:sea                    # SEA single-executable package (release-sea/)
-yarn build:portable               # Portable bundle with Node runtime (release/)
-yarn build:docker                 # Build Docker image
-yarn typecheck                    # Strict TypeScript type check
-yarn lint                         # Run ESLint
-yarn test:frontend                # Run frontend tests
+yarn build                        # build frontend and backend (into dist/)
+yarn build:sea                    # Node-free SEA release (into release-sea/)
+yarn build:portable               # portable release (into release/)
+yarn build:docker                 # build the Docker image
+yarn typecheck                    # strict TypeScript checking
+yarn lint                         # ESLint
+yarn test:frontend                # frontend unit tests
 ```
 
-See [`CLAUDE.md`](../CLAUDE.md) for architectural principles (including a "where to find what" table).
+See [`CLAUDE.md`](../CLAUDE.md) for coding conventions and the "where to find what" table.
 
 ---
 
-## Contributing & Community
+## Contributing
 
-- 🐛 [Open an Issue](https://github.com/corvo007/Citemine/issues) — Report bugs, suggest retrieval improvements, or request new data sources.
-- 💡 [Submit a Pull Request](https://github.com/corvo007/Citemine/pulls) — PRs and code contributions are very welcome!
-- ⭐ **Star the Repository** — If CiteMine helps your research, please give us a star on GitHub! It's the most effective way to help other scientists discover the project.
-
----
+- 🐛 [Open an issue](https://github.com/corvo007/Citemine/issues): bugs, retrieval quality problems, databases you want connected
+- 💡 [Open a pull request](https://github.com/corvo007/Citemine/pulls)
+- ⭐ If CiteMine helps your research, star it so more researchers find it
 
 ## Acknowledgements
 
-CiteMine builds upon excellent open-source projects:  
 [MuPDF](https://mupdf.com) · [PaddleOCR / PP-DocLayout](https://github.com/PaddlePaddle/PaddleOCR) · [Table Transformer](https://github.com/microsoft/table-transformer) · [ONNX Runtime](https://onnxruntime.ai) · [ncnn](https://github.com/Tencent/ncnn) · [LanceDB](https://lancedb.com) · [Hono](https://hono.dev) · [Zotero Connectors](https://github.com/zotero/zotero-connectors) · [Qwen3 Embedding / Reranker](https://github.com/QwenLM)
 
-Special thanks to all institutions providing open scientific APIs: NCBI / NLM, FDA, EMA, EMBL-EBI, Semantic Scholar, OpenAlex, CrossRef.
+With thanks to the institutions and public bodies that provide open data interfaces: NCBI / NLM, FDA, EMA, EMBL-EBI, Semantic Scholar, OpenAlex, CrossRef.
 
 ---
 
 Licensed under [AGPL-3.0](../LICENSE). Portions of the browser connector derive from Zotero Connectors (also AGPL-3.0) — see [`COPYING`](../extensions/citemine-connector/COPYING).
 
 <div align="center">
-  <sub>Made with ❤️ for researchers who demand proof, not just answers.</sub>
+  <sub>Made for researchers who demand proof, not just answers.</sub>
 </div>
 
 ---
 
 <details>
-<summary>🔍 Search Keywords</summary>
+<summary>🔍 Keywords</summary>
 
 **English**: `AI literature search` · `deep research` · `evidence retrieval` · `systematic review assistant` · `biomedical RAG` · `clinical trials search` · `openFDA` · `pharmacovigilance` · `full-text paper search` · `citation grounding` · `PDF table extraction` · `local-first` · `Zotero` · `MCP server` · `Elicit alternative` · `Undermind alternative`
 
