@@ -93,6 +93,7 @@ frontend/*.tsbuildinfo
 # Screenshots / design references
 *.png
 !docs/assets/*.png
+!website/public/**/*.png
 
 # TypeScript incremental build cache
 *.tsbuildinfo

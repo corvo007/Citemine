@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./assets/logo.svg" alt="CiteMine" width="96" height="96">
+  <img src="./website/public/logo.svg" alt="CiteMine" width="96" height="96">
 
   <h1>CiteMine</h1>
 
@@ -11,7 +11,7 @@
     <a href="#quick-start">🚀 Quick start</a> ·
     <a href="#see-it-in-action">📄 See it in action</a> ·
     <a href="#faq">❓ FAQ</a> ·
-    <a href="../README.md">🌐 中文</a>
+    <a href="./README.md">🌐 中文</a>
   </p>
 
   <p>
@@ -41,7 +41,7 @@ The sidebar has three entries — **Quick Search**, **Deep Research**, **Library
 Ask directly in Quick Search, for example "How high is oral PROTAC bioavailability in general, and what oral exposure data exist for ARV-110 and ARV-471 preclinically and clinically?" Your library alone takes about 20 seconds, online retrieval about a minute: evidence is listed first, then the answer streams in, and every superscript in it points at a passage on the right. The hybrid search below took 1 m 23 s and pulled 55 passages from 36 papers.
 
 <div align="center">
-  <img src="./assets/quick-search.png" alt="CiteMine Quick Search" width="800">
+  <img src="./website/public/screenshots/quick-search.png" alt="CiteMine Quick Search" width="800">
 </div>
 
 ### 02 See which passage each claim came from
@@ -51,7 +51,7 @@ Click a superscript and you land on the passage, with the paper's abstract folde
 The shot below is from another field — "How interface modification between a lithium-metal anode and a sulfide solid electrolyte affects critical current density", searched against the local library, 63 passages:
 
 <div align="center">
-  <img src="./assets/list-only.png" alt="CiteMine evidence-only search" width="800">
+  <img src="./website/public/screenshots/list-only.png" alt="CiteMine evidence-only search" width="800">
 </div>
 
 ### 03 Beyond papers: trial registries and regulatory records
@@ -63,13 +63,13 @@ What a paper reports and what the registry, the label and the adverse-event repo
 Give Deep Research a topic, and write the language, the emphasis and whether you want comparison tables straight into the question. Several agents search, ingest and review thousands of passages before writing; 40 minutes to 2 hours, running in the background with nothing to watch. Its value is not "writing the review for you" but "reading the literature for you": with that map in hand you go read the key papers closely, reason across fields, and form your own research ideas.
 
 <div align="center">
-  <img src="./assets/deep-research.png" alt="CiteMine Deep Research report" width="800">
+  <img src="./website/public/screenshots/deep-research.png" alt="CiteMine Deep Research report" width="800">
   <p><em>A pharmacy topic: oral druggability of PROTACs, written after reviewing 1,242 passages</em></p>
   <br>
-  <img src="./assets/deep-research-materials.png" alt="CiteMine Deep Research report in materials science" width="800">
+  <img src="./website/public/screenshots/deep-research-materials.png" alt="CiteMine Deep Research report in materials science" width="800">
   <p><em>The same pipeline in materials science: interface stabilization in solid-state lithium-metal batteries, 1,437 passages reviewed</em></p>
   <br>
-  <img src="./assets/deep-research-timeline.png" alt="CiteMine Deep Research timeline" width="800">
+  <img src="./website/public/screenshots/deep-research-timeline.png" alt="CiteMine Deep Research timeline" width="800">
   <p><em>Which question each researcher was given, which tools it called, how many papers it ingested, how much time and money it spent — all in the timeline</em></p>
 </div>
 
@@ -78,7 +78,7 @@ Give Deep Research a topic, and write the language, the emphasis and whether you
 - 💬 **Follow-ups**: ask on top of any answer, report or evidence card; when local evidence runs short it searches online, downloads new papers and ingests them.
 - 📌 **`@` a paper by name**: all three input boxes take `@` for papers in your library. Quick Search always includes its passages; Deep Research reads it first.
 
-  <img src="./assets/mention.png" alt="CiteMine @ paper citations" width="800">
+  <img src="./website/public/screenshots/mention.png" alt="CiteMine @ paper citations" width="800">
 
 - 📤 **Export**: reports to Word / Markdown, references to RIS / BibTeX, or written back to Zotero.
 
@@ -143,7 +143,7 @@ It also states its own limits. The last sentence of its abstract reads: "Most of
 ## Works with what you already use
 
 - 📁 **Zotero**: import your existing library, and write ingested papers and references back to Zotero; you can also upload local PDFs. A paper is stored once and can belong to several libraries at the same time.
-- 🔐 **Your institutional access**: full text goes first through publisher HTML and Open Access PDFs. With an institutional subscription, install the [browser connector](../extensions/citemine-connector) and full text is downloaded using the session already signed in to your browser — cookies never leave it.
+- 🔐 **Your institutional access**: full text goes first through publisher HTML and Open Access PDFs. With an institutional subscription, install the [browser connector](./extensions/citemine-connector) and full text is downloaded using the session already signed in to your browser — cookies never leave it.
 - 🤖 **Claude Code, Cursor and other AI assistants**: a built-in MCP server with 22 tools lets your assistant search your local library, search academic sources online, and look up FDA labels and clinical trials:
 
 ```json
@@ -341,7 +341,7 @@ yarn lint                         # ESLint
 yarn test:frontend                # frontend unit tests
 ```
 
-See [`CLAUDE.md`](../CLAUDE.md) for coding conventions and the "where to find what" table.
+See [`CLAUDE.md`](./CLAUDE.md) for coding conventions and the "where to find what" table.
 
 ---
 
@@ -359,7 +359,7 @@ With thanks to the institutions and public bodies that provide open data interfa
 
 ---
 
-Licensed under [AGPL-3.0](../LICENSE). Portions of the browser connector derive from Zotero Connectors (also AGPL-3.0) — see [`COPYING`](../extensions/citemine-connector/COPYING).
+Licensed under [AGPL-3.0](./LICENSE). Portions of the browser connector derive from Zotero Connectors (also AGPL-3.0) — see [`COPYING`](./extensions/citemine-connector/COPYING).
 
 <div align="center">
   <sub>Made for researchers who demand proof, not just answers.</sub>

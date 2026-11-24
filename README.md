@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./docs/assets/logo.svg" alt="CiteMine" width="96" height="96">
+  <img src="./website/public/logo.svg" alt="CiteMine" width="96" height="96">
 
   <h1>CiteMine</h1>
 
@@ -11,7 +11,7 @@
     <a href="#快速上手">🚀 快速上手</a> ·
     <a href="#效果展示">📄 效果展示</a> ·
     <a href="#常见问题">❓ 常见问题</a> ·
-    <a href="./docs/README_en.md">🌐 English</a>
+    <a href="./README.en.md">🌐 English</a>
   </p>
 
   <p>
@@ -41,7 +41,7 @@
 在快搜里直接问，比如「口服 PROTAC 的生物利用度一般有多高？ARV-110 和 ARV-471 在临床前和临床研究中的口服暴露数据如何？」。只搜本库约 20 秒，联网检索约 1 分钟：先列出证据，回答随后流式写出，答案里每个上标对应右侧一段原文。下图这次混合检索用了 1 分 23 秒，从 36 篇论文里取出 55 段证据。
 
 <div align="center">
-  <img src="./docs/assets/quick-search.png" alt="CiteMine 快搜" width="800">
+  <img src="./website/public/screenshots/quick-search.png" alt="CiteMine 快搜" width="800">
 </div>
 
 ### 02 看清每个结论来自哪一段
@@ -51,7 +51,7 @@
 下图换了个学科——「锂金属负极与硫化物固态电解质的界面改性对临界电流密度的影响」，本库检索，63 段证据：
 
 <div align="center">
-  <img src="./docs/assets/list-only.png" alt="CiteMine 只列证据" width="800">
+  <img src="./website/public/screenshots/list-only.png" alt="CiteMine 只列证据" width="800">
 </div>
 
 ### 03 论文之外，对照试验登记与监管数据
@@ -63,13 +63,13 @@
 在 Deep Research 里写一个课题，语言、侧重点、要不要比较表都直接写在问题里。多个 Agent 分头检索、入库、审核上千条证据后成稿，40 分钟到 2 小时，后台运行不用守着。它的价值不是「替你写综述」，而是「替你读文献」：拿着这张地图，你去精读关键论文、做跨领域推论、形成自己的研究想法。
 
 <div align="center">
-  <img src="./docs/assets/deep-research.png" alt="CiteMine Deep Research 报告" width="800">
+  <img src="./website/public/screenshots/deep-research.png" alt="CiteMine Deep Research 报告" width="800">
   <p><em>药学课题：PROTAC 口服成药性，审核 1242 条证据后成稿</em></p>
   <br>
-  <img src="./docs/assets/deep-research-materials.png" alt="CiteMine Deep Research 材料学报告" width="800">
+  <img src="./website/public/screenshots/deep-research-materials.png" alt="CiteMine Deep Research 材料学报告" width="800">
   <p><em>同一套流程换到材料学：固态锂金属电池的界面稳定化，审核 1437 条证据</em></p>
   <br>
-  <img src="./docs/assets/deep-research-timeline.png" alt="CiteMine Deep Research 时间线" width="800">
+  <img src="./website/public/screenshots/deep-research-timeline.png" alt="CiteMine Deep Research 时间线" width="800">
   <p><em>每个研究员领到什么问题、调了哪些工具、入库多少篇、花了多少时间和钱，都在时间线里</em></p>
 </div>
 
@@ -78,7 +78,7 @@
 - 💬 **追问**：在任何回答、报告或证据卡片上接着问；本地证据不够时，自动联网检索、下载新文献、入库补上。
 - 📌 **`@` 点名论文**：三个输入框都能 `@` 库里的论文。快搜一定纳入它的证据，Deep Research 先读它。
 
-  <img src="./docs/assets/mention.png" alt="CiteMine @ 引用论文" width="800">
+  <img src="./website/public/screenshots/mention.png" alt="CiteMine @ 引用论文" width="800">
 
 - 📤 **导出**：报告导出 Word / Markdown，参考文献导出 RIS / BibTeX，或写回 Zotero。
 
