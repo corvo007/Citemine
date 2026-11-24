@@ -157,6 +157,8 @@
 }
 ```
 
+MCP 服务只是守护进程的瘦客户端，和界面共用同一个文献库；`command` 指向 citemine 可执行文件，[独立 CLI 发布包](#其他运行方式)里就有。
+
 ### 支持的数据源
 
 | 类别 | 数据源 |
@@ -252,48 +254,25 @@
 
 ## 快速上手
 
-目标：**搜到第一条带出处的证据**。你需要一台下表里的电脑和一个模型服务的 API Key（推荐 [SiliconFlow](https://cloud.siliconflow.cn)，一个 Key 配齐大模型、向量和重排）。不需要先有文献库，也不需要 Zotero。
+目标：**搜到第一条带出处的证据**。你需要一台下表里的电脑，和一个模型服务的 API Key（推荐 [SiliconFlow](https://cloud.siliconflow.cn)，一个 Key 配齐大模型、向量和重排）。不需要先有文献库，不需要 Zotero，全程不用打开终端。
 
-| 系统 | 架构 | 加速 |
-| :--- | :--- | :--- |
-| **macOS** | Apple Silicon（暂不支持 Intel） | CoreML / Metal |
-| **Windows** | Windows 10 / 11 x64 | DirectML |
-| **Linux** | Ubuntu / Debian / RHEL 等 x64 | CPU 或 Vulkan |
+| 系统 | 安装包 | 架构 | 加速 |
+| :--- | :--- | :--- | :--- |
+| **macOS** | `.dmg` | Apple Silicon（暂不支持 Intel） | CoreML / Metal |
+| **Windows** | `.exe`（安装向导） | Windows 10 / 11 x64 | DirectML |
+| **Linux** | `.AppImage` | x64 | CPU 或 Vulkan |
 
-1. **下载**：在 [Releases](https://github.com/corvo007/Citemine/releases) 下载对应系统的安装包或解压包。
-2. **配置模型**：
-   ```bash
-   export CITEMINE_API_KEY=sk-...
-   ```
-   也可以之后在设置页里换成 DeepSeek、OpenAI、Claude、Gemini、OpenRouter 或本地 Ollama / vLLM；规划、回答、审稿等角色可以各用各的模型。
-3. **启动**：
-   ```bash
-   ./citemine serve --daemon
-   ```
-   打开 `http://127.0.0.1:3000`。
-4. **问第一个问题**：在快搜里选「在线」，问一个你熟悉领域的具体问题。等证据列出来后，点答案里的一个上标，**确认右侧跳到了原文段落**，就算跑通了。
+**1. 安装。** 在 [Releases](https://github.com/corvo007/Citemine/releases) 下载对应系统的安装包。安装包还没有做签名与公证，所以首次打开时系统会拦一下：
 
-命令行也能直接用：
+- **macOS**：拖进「应用程序」再双击，Gatekeeper 拦截后，到「系统设置 → 隐私与安全性」点「仍要打开」。
+- **Windows**：SmartScreen 弹出「已保护你的电脑」，点「更多信息 → 仍要运行」，再走安装向导。
+- **Linux**：在文件属性里勾上「允许作为程序运行」。双击没反应多半是缺 `libfuse2`，Ubuntu 24.04 装 `libfuse2t64` 即可。
 
-```bash
-./citemine search "口服 PROTAC 的生物利用度一般有多高？ARV-471 的大鼠口服暴露数据如何？"   # 快搜
-./citemine dr "固态锂金属电池固体电解质与界面稳定化体系的发展路径与展望"              # Deep Research
-```
+**2. 填 Key。** 首次启动会自动进入引导页：选服务商、粘贴 Key、保存，就能开始用。之后可以在设置里换成 DeepSeek、OpenAI、Claude、Gemini、OpenRouter 或本地 Ollama / vLLM；规划、回答、审稿等角色可以各用各的模型。
 
-### Docker 部署（Linux amd64）
+> 首次启动要初始化本地 PDF 提取模型，慢一点的机器上可能要半分钟；之后每次启动一两秒。
 
-适合实验室服务器、NAS 或远程主机：
-
-```bash
-git clone https://github.com/corvo007/Citemine.git
-cd Citemine
-git lfs pull
-docker compose up -d --build
-```
-
-打开 `http://127.0.0.1:3000`，在引导页填写 API Key。文献数据保存在 Docker 命名卷中，`docker compose down` 后数据保留。
-
-> ⚠️ 目前是单用户设计，没有鉴权。用 `docker run` 手动运行时请绑定本机网卡 `-p 127.0.0.1:3000:3000`，不要直接暴露到公网。详见[分发与运行设置](docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md)。
+**3. 问第一个问题。** 在快搜里选「在线」，问一个你熟悉领域的具体问题。等证据列出来后，点答案里的一个上标，**确认右侧跳到了原文段落**，就算跑通了。
 
 ---
 
@@ -351,6 +330,45 @@ docker compose up -d --build
 有意不做。CiteMine 只管把证据找对、读对；这些功能已经有很好的工具在做。
 
 </details>
+
+---
+
+## 其他运行方式
+
+桌面应用之外，同一个后端还能这样跑。
+
+### 命令行与 MCP（不带界面）
+
+独立 CLI 发布包（免装 Node）适合实验室服务器、无图形界面的 Linux，或者只想把 CiteMine 接进 Claude Code / Cursor 的场景：
+
+```bash
+export CITEMINE_API_KEY=sk-...    # 也可以之后在网页设置里填
+./citemine serve --daemon         # 后台起服务，浏览器打开 http://127.0.0.1:3000
+```
+
+查询也能直接在命令行里发：
+
+```bash
+./citemine search "口服 PROTAC 的生物利用度一般有多高？ARV-471 的大鼠口服暴露数据如何？"   # 快搜
+./citemine dr "固态锂金属电池固体电解质与界面稳定化体系的发展路径与展望"              # Deep Research
+```
+
+桌面应用内置的是同一个后端，MCP 接法见上面[接上你已经在用的工具](#接上你已经在用的工具)。
+
+### Docker（Linux amd64）
+
+适合实验室服务器、NAS 或远程主机：
+
+```bash
+git clone https://github.com/corvo007/Citemine.git
+cd Citemine
+git lfs pull
+docker compose up -d --build
+```
+
+打开 `http://127.0.0.1:3000`，在引导页填写 API Key。文献数据保存在 Docker 命名卷中，`docker compose down` 后数据保留。
+
+> ⚠️ 目前是单用户设计，没有鉴权。用 `docker run` 手动运行时请绑定本机网卡 `-p 127.0.0.1:3000:3000`，不要直接暴露到公网。详见[分发与运行设置](docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md)。
 
 ---
 
