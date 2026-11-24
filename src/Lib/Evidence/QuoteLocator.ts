@@ -2,7 +2,7 @@
  * Finds a span a model copied from a passage. Models drop the stored sub/superscript markup
  * (`^(10)B` → `10B` or `10 B`, `<sup>`) and the Markdown that web pages leave in passages (`*EGFR*`,
  * `**Importance**`, the escape in `\[95% CI`), join a word a PDF line broke with a hyphen (`re- ceived`),
- * change spacing and case, so both sides are folded
+ * leave out in-text citation markers (`^([) ^(2, 3) ^(])`, `[12]`), change spacing and case, so both sides are folded
  * before matching (whitespace and asterisks dropped: a span is long enough that its characters in
  * order still pin it, and whether an asterisk is emphasis or an allele's star never has to be
  * decided); what comes back is the passage's own text for that span, never the model's copy.
@@ -33,6 +33,12 @@ const SUPERSCRIPTS: Record<string, string> = {
   "₉": "9",
 };
 
+/**
+ * An in-text citation marker, which models leave out of a copied span (11-24: every copy of a sulfide
+ * electrolyte passage dropped `^([) ^(2, 3) ^(])` and was rejected): a superscript bracket pair around
+ * reference numbers, a Markdown reference link `[12]()`, or bracketed reference numbers `[2, 3]`, `[6–8]`, `[^26]`.
+ */
+const CITATION = [/^\^\(\[\)[\s\d,\-–−()[\]^]{0,100}?\^\(\]\)/u, /^\[\d+\]\(\)/u, /^\[\^?\d+(?:\s*[,\-–−]\s*\d+)*\]/u];
 const SCRIPT_TAG = /^<\/?su[bp]>/iu;
 const SCRIPT_GROUP = /^[_^]\(([^()]*)\)/u;
 /** A Markdown escape: a backslash before ASCII punctuation, which renders as the punctuation alone. */
@@ -61,7 +67,13 @@ function fold(source: string): Folded {
   };
   let i = 0;
   while (i < source.length) {
-    const rest = source.slice(i, i + 64);
+    const rest = source.slice(i, i + 128);
+    // Both sides drop it, so a span matches whether or not the model kept the reference numbers.
+    const citation = CITATION.map((pattern) => pattern.exec(rest)).find((match) => match != null);
+    if (citation != null) {
+      i += citation[0].length;
+      continue;
+    }
     const tag = SCRIPT_TAG.exec(rest);
     if (tag != null) {
       i += tag[0].length;
