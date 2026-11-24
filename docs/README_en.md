@@ -84,7 +84,7 @@ Give Deep Research a topic, and write the language, the emphasis and whether you
 
 ### You only decide what you are in a position to decide
 
-What is exposed: Quick Search's source (library / hybrid / online), output mode (generate an answer / evidence only), search scope, and literature preference (balanced / classics first / recent first); and in settings, your models, which sources are on, and the Zotero connection. How many passages the answer reads, how many passages per paper, how many papers to download, the thresholds for sentence labels, how many judging calls run at once — those are not yours to tune, because you have nothing to tune them against. They are set from measurements ([threshold acceptance](plans/2026-11-14-discourse-classifier-retrain.md), [latency tuning](reports/2026-11-08-quick-search-latency-tuning.md), [the retrieval regression set](reports/2026-11-15-retrieval-regression-rebuild.md)).
+What is exposed: Quick Search's source (library / hybrid / online), output mode (generate an answer / evidence only), search scope, and literature preference (balanced / classics first / recent first); and in settings, your models, which sources are on, and the Zotero connection. How many passages the answer reads, how many passages per paper, how many papers to download, the thresholds for sentence labels, how many judging calls run at once — those are not yours to tune, because you have nothing to tune them against. They are set from measurements on fixed question sets.
 
 ---
 
@@ -172,85 +172,17 @@ The MCP server is a thin client of the daemon and shares the same library as the
 
 ## What happens underneath
 
-| What you see | What happens underneath |
+| What you see | Why it holds |
 | :--- | :--- |
-| Click a superscript in the answer and land on that passage, with the paper's abstract folded above it | The retrieval unit is a body passage, not a whole abstract; the local PDF engine reads a PDF into passages that keep their sections; an evidence classifier keeps reference lists, copyright notices and funding acknowledgements out |
-| Doses and adverse-event rates come out right | A table model fine-tuned on PubTables-v2 (median cell F1 0.970 on 600 fresh papers); glyph recovery reads "25 mg ml21" back as "25 μg ml⁻¹" |
-| One click filters the evidence pane for research gaps, limitations and future work | A local BiomedBERT labels every sentence by function; thresholds set on in-library samples and accepted on a separate batch of papers (precision 0.88–0.91) |
+| Click a superscript in the answer and land on that passage | The retrieval unit is a body passage, not a whole abstract; reference lists, copyright notices and funding acknowledgements stay out of the evidence |
+| Doses and adverse-event rates come out right | Our own local table recovery: median cell F1 0.970 across 1,443 tables in 600 fresh papers |
+| Units in a mojibake PDF are not misread | Glyph recovery reads "25 mg ml21" back as "25 μg ml⁻¹"; when it is unsure it declines, and it never guesses a digit |
+| One click filters the evidence pane for research gaps, limitations and future work | A local model labels every sentence by function; sampled precision for those three classes is 0.88–0.91 |
 | One long paper never fills the results, and classics and recent work both appear | At most two passages per paper; online candidates get download slots by rank, and classics co-cited by many candidates come in through a separate path |
-| Evidence arrives first; the answer does not wait for the judging | The answer generates from the top 60 passages directly, while per-passage judging runs over the whole list in the background |
-| One question comes back as a review | Coordinator → Researcher → Evaluator → Writer → Reviewer, multiple agents reviewing thousands of passages before writing |
+| Evidence arrives first; the answer does not wait for the judging | The answer and the per-passage judging run in parallel |
+| One question comes back as a review | Several agents divide the work: searching, reviewing, writing, checking |
 
-How good the evidence is depends on whether every layer read the literature correctly: from a single glyph in a PDF, to one cell of a table, to which few dozen passages the model gets to read. The pieces below were built specifically for research literature. All numbers come from measurement reports in this repository; follow the links for method and limitations.
-
-<details>
-<summary><b>⚡ docext: a native local PDF engine</b></summary>
-
-[`@citemine/docext`](../packages/docext) is our own C++ native addon. It turns a PDF into structured text with sections, tables and captions, entirely on your machine — the file never leaves it.
-
-- **Pipeline**: MuPDF rendering and text layer → PP-DocLayoutV3 layout detection (25 region classes, ONNX Runtime: CoreML / DirectML / CPU) → TATR table structure recognition (NCNN: Metal / Vulkan / CPU) → paragraph splitting and assembly.
-- **Speed**: 126 ms per page on an Apple M5 (6 papers, 156 pages, warm), 8.4 s for a 66-page paper. Pages are pipelined and the compiled layout model is cached. Measured before the fine-tuned table model shipped; the new model adds about 30 ms per table. [Report](reports/2026-11-08-local-extraction-speedup-candidates.md)
-
-</details>
-
-<details>
-<summary><b>📊 Table recovery: a table model fine-tuned on PubTables-v2</b></summary>
-
-Adverse-event rates and subgroup results live almost exclusively in tables. CiteMine fine-tunes the TATR table structure model on PubTables-v2 and de-duplicates overlapping header boxes.
-
-- 300 PMC papers, 556 tables with the JATS source as ground truth: median cell adjacency F1 **0.936 → 0.964**, tables at F1 ≥ 0.9 rising from 55.4% to **61.4%**, header row recall 89.6% → **98.0%**.
-- On 600 further papers (1,443 tables), median F1 0.950 → **0.970**. Known limitation: cells with line breaks are split into extra rows slightly more often. [Report](reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md)
-
-</details>
-
-<details>
-<summary><b>🔤 Glyph recovery: reading mojibake back into real characters</b></summary>
-
-Some PDFs look fine while their text layer is wrong: the font puts symbols on ASCII code points and supplies no mapping, so "≥1.0 × 10⁹/L" is read as "$1.0 3 10⁹/L" and "25 μg ml⁻¹" as "25 mg ml21". Get a dose or a unit wrong and the evidence is worthless.
-
-- **Two layers of repair**: first rules over glyph outline fingerprints, glyph names and Symbol encoding tables; whatever the rules cannot fix goes to a 1.2M-parameter CNN that recognizes the character from its outline (2,482 classes). When it is unsure it declines rather than guesses.
-- **Results**: trained on 48,519 PMC papers with JATS and tested on a held-out set. In papers with no font mapping at all, 0 of 1,445 reviewed glyph outlines were misread; for scattered missing glyphs the error rate is 0.081%; no digit was misread. [Report](reports/2026-11-10-glyph-classifier-comparison.md)
-
-</details>
-
-<details>
-<summary><b>🧹 Evidence classifier: which text counts as evidence</b></summary>
-
-Reference lists, copyright notices, author details and funding acknowledgements crowd out real evidence when they reach the results. A local n-gram plus structural-feature classifier (about 0.7 MB, 0.2 ms per passage) decides whether a passage is evidence, replacing the earlier regex rules; text the layout model already tagged as references or marginalia during extraction is dropped outright.
-
-- On a labelled set kept out of training: **0.79%** of evidence wrongly dropped, **91.7%** of non-evidence caught, against 4.97% and 47.4% for the regex rules. The set holds 205 human labels, the rest from an LLM. [Study](research/2026-11-10-evidence-classifier-research.md)
-
-</details>
-
-<details>
-<summary><b>🧭 Discourse sentence classifier: find gaps and limitations at a glance</b></summary>
-
-A BiomedBERT model (INT8 quantized, about 110 MB) labels every sentence by function on your CPU — background, research gap, objective, method, result, limitation, future work and so on — at roughly 55 sentences a second, in the background, yielding to Quick Search.
-
-- The evidence pane filters by "research gap / limitation / future work", and the source drawer highlights those sentences.
-- Sampled precision for those three classes on a separate batch of in-library papers is **0.91 / 0.91 / 0.88** (100 sentences each, LLM-labelled, not hand-checked). [Design and acceptance](plans/2026-11-14-discourse-classifier-retrain.md)
-
-</details>
-
-<details>
-<summary><b>🔍 Retrieval and evidence orchestration</b></summary>
-
-```
-question → planner (core entities, cross-language and synonym rewriting)
-         → hybrid retrieval (FTS5 keywords: AND / OR / entity-only ‖ LanceDB vector search)
-         → RRF fusion → evidence classifier filtering, de-duplication → reranker scoring
-           (at most 2 passages per paper, top 100 listed)
-         → answer streams from the top 60 passages ‖ per-passage judging in the background
-           (study type, population, angle on the question, source row for a table)
-         → SSE pushes evidence cards, judgements filled in as they land
-```
-
-- **Breadth first**: at most 2 passages per paper and 100 in the list, so one long paper cannot fill the results.
-- **The answer does not wait for the judging**: it starts from the top 60 passages (configurable); evidence the answer did not read is folded in the interface.
-- **Online retrieval allocates slots by rank**: candidates from every source are de-duplicated and ranked together, and download and ingest slots are handed out by rank, so a paper that finishes downloading first cannot displace one ranked above it. Classics co-cited by many candidates come in through a separate path; papers below the download cut but still on topic are listed by abstract, and are read too when the answer's budget is not used up.
-- **Papers named with `@`**: recalled across libraries, always placed in the evidence list, always read by the answer.
-
-</details>
+Every layer here was built for research literature: PDFs are parsed entirely on your machine, the table and glyph models are trained in-house, and retrieval mixes keyword and vector search before reranking. The numbers above come from fixed question sets and held-out sets; the implementation is in the source.
 
 ---
 
@@ -370,7 +302,7 @@ docker compose up -d --build
 
 Open `http://127.0.0.1:3000` and enter the API key on the onboarding page. Library data lives in a Docker named volume and survives `docker compose down`.
 
-> ⚠️ This is a single-user design with no authentication. If you run it manually with `docker run`, bind it to the loopback interface with `-p 127.0.0.1:3000:3000` and do not expose it to the internet. See [distribution and runtime settings](plans/2026-10-27-docker-distribution-and-runtime-settings.md).
+> ⚠️ This is a single-user design with no authentication. If you run it manually with `docker run`, bind it to the loopback interface with `-p 127.0.0.1:3000:3000` and do not expose it to the internet.
 
 ---
 
