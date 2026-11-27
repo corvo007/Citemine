@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   BookOpen,
+  Bug,
   FlaskConical,
   History,
   Languages,
@@ -18,6 +19,7 @@ import {
 } from "lucide-react";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { setLanguage } from "@/Lib/I18n";
+import { settingsSectionPath } from "@/Lib/SettingsSections";
 import { useTheme, type ThemePreference } from "@/Lib/Theme";
 import { useDrStore } from "@/Stores/DrStore";
 import { useLibraryStore } from "@/Stores/LibraryStore";
@@ -58,6 +60,7 @@ export function Layout() {
   const { i18n, t } = useTranslation();
   const location = useLocation();
   const isSettingsPage = location.pathname === "/settings";
+  const isLogsSection = isSettingsPage && new URLSearchParams(location.search).get("section") === "logs";
   const navigate = useNavigate();
   const { settings, load: loadSettings } = useSettingsStore();
   const { error: libraryError, load } = useLibraryStore();
@@ -274,7 +277,20 @@ export function Layout() {
               {!collapsed && <span>{i18n.language === "zh" ? "English" : "中文"}</span>}
             </button>
           </div>
-          <ShellLink collapsed={collapsed} to="/settings" icon={Settings} label={t("nav.settings")} />
+          <ShellLink
+            collapsed={collapsed}
+            to={settingsSectionPath("logs")}
+            icon={Bug}
+            label={t("nav.feedback")}
+            active={isLogsSection}
+          />
+          <ShellLink
+            collapsed={collapsed}
+            to="/settings"
+            icon={Settings}
+            label={t("nav.settings")}
+            active={isSettingsPage && !isLogsSection}
+          />
         </div>
       </aside>
 
@@ -394,23 +410,26 @@ function ShellLink({
   to,
   icon: Icon,
   label,
+  active,
 }: {
   collapsed: boolean;
   to: string;
   icon: typeof Search;
   label: string;
+  active?: boolean;
 }) {
   return (
     <NavLink
       to={to}
       title={collapsed ? label : undefined}
-      className={({ isActive }) =>
-        cn(
+      className={({ isActive }) => {
+        const selected = active ?? isActive;
+        return cn(
           "relative flex h-8 items-center gap-2.5 rounded-md text-sm transition-colors",
-          isActive ? "bg-accent-soft font-medium text-accent-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+          selected ? "bg-accent-soft font-medium text-accent-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink",
           collapsed ? "justify-center px-0" : "px-2.5",
-        )
-      }
+        );
+      }}
     >
       <Icon size={16} />
       {!collapsed && <span>{label}</span>}

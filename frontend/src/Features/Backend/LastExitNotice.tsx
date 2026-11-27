@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { formatExitCode } from "@backend/Lib/Server/ExitCode";
 import { api } from "@/Lib/Api/Client";
+import { settingsSectionPath } from "@/Lib/SettingsSections";
 import type { DaemonExit } from "@/Types/Daemon";
 
 /**
@@ -45,10 +47,16 @@ export function LastExitNotice() {
       <div className="flex items-center gap-2">
         <span className="font-medium">{t("backendExit.title")}</span>
         <span className="min-w-0 truncate">{t("backendExit.detail", { how, when })}</span>
+        <Link
+          to={settingsSectionPath("logs", { source: "exit" })}
+          className="ml-auto shrink-0 rounded px-2 py-0.5 text-xs font-medium underline-offset-2 hover:underline"
+        >
+          {t("backendExit.openLogs")}
+        </Link>
         <button
           type="button"
           onClick={() => setDetailsOpen((open) => !open)}
-          className="ml-auto shrink-0 rounded px-2 py-0.5 text-xs font-medium underline-offset-2 hover:underline"
+          className="shrink-0 rounded px-2 py-0.5 text-xs font-medium underline-offset-2 hover:underline"
         >
           {detailsOpen ? t("backendExit.hideDetails") : t("backendExit.showDetails")}
         </button>

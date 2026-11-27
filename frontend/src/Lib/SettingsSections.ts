@@ -10,7 +10,9 @@ export type SettingsSection =
   | "ingestion"
   | "deepResearch"
   | "presets"
-  | "health";
+  | "health"
+  | "logs"
+  | "about";
 
 export const SECTION_LABEL_KEYS: Record<SettingsSection, string> = {
   zotero: "settings.navZotero",
@@ -24,12 +26,15 @@ export const SECTION_LABEL_KEYS: Record<SettingsSection, string> = {
   deepResearch: "settings.navDeepResearch",
   presets: "settings.navPresets",
   health: "settings.navHealth",
+  logs: "settings.navLogs",
+  about: "settings.navAbout",
 };
 
 export function isSettingsSection(value: unknown): value is SettingsSection {
   return typeof value === "string" && Object.hasOwn(SECTION_LABEL_KEYS, value);
 }
 
-export function settingsSectionPath(section: SettingsSection): string {
-  return `/settings?section=${section}`;
+export function settingsSectionPath(section: SettingsSection, params?: Record<string, string>): string {
+  const query = new URLSearchParams({ section, ...params });
+  return `/settings?${query.toString()}`;
 }

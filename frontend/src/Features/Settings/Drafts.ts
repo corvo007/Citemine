@@ -63,9 +63,11 @@ const SECTION_PARTS: Record<SettingsSection, SectionPart | null> = {
     written: (settings) => settings.zotero,
     takeBack: (drafts, saved) => ({ ...drafts, zotero: saved.zotero }),
   },
-  // Nothing to save: presets act on the saved settings, and the health check only reads them.
+  // Nothing to save: presets act on the saved settings, and health / logs / about only read state.
   presets: null,
   health: null,
+  logs: null,
+  about: null,
 };
 
 /** The stored part of the loaded settings: what the sections edit, and what a preset snapshots. */

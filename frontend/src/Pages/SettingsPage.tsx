@@ -10,8 +10,10 @@ import {
   Database,
   FileSearch,
   FlaskConical,
+  Info,
   LibraryBig,
   ScanText,
+  ScrollText,
   Search,
   SlidersHorizontal,
   X,
@@ -22,6 +24,7 @@ import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/Featu
 import { api } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
 import { ROLE_LABEL_KEYS, rolesWithoutUsableModel } from "@/Lib/ModelRoles";
+import { daemonLogSourceSchema } from "@/Types/Daemon";
 import { presetNameSchema } from "@/Types/Preset";
 import { isSettingsSection, SECTION_LABEL_KEYS, type SettingsSection } from "@/Lib/SettingsSections";
 import { readError } from "@/Lib/Errors";
@@ -38,8 +41,10 @@ import { EmbeddingSection, RerankerSection } from "./Settings/SectionsEmbeddingR
 import { ProvidersSection, RolesSection } from "./Settings/SectionsModels";
 import { IngestionSection, SearchSection } from "./Settings/SectionsSources";
 import { keepOfferedModels } from "./Settings/Factories";
+import { AboutSection } from "./Settings/SectionsAbout";
 import { DeepResearchSection } from "./Settings/SectionsDeepResearch";
 import { HealthSection } from "./Settings/SectionsHealth";
+import { LogsSection } from "./Settings/SectionsLogs";
 import { PresetsSection } from "./Settings/SectionsPresets";
 import { RetrievalSection } from "./Settings/SectionsRetrieval";
 import { ZoteroSection } from "./Settings/SectionsZotero";
@@ -58,13 +63,15 @@ const NAV_ICONS: Record<SettingsSection, typeof Database> = {
   deepResearch: FlaskConical,
   presets: BrainCircuit,
   health: Activity,
+  logs: ScrollText,
+  about: Info,
 };
 
 const NAV_GROUPS: Array<{ labelKey: string; items: SettingsSection[] }> = [
   { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
   { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion", "zotero"] },
   { labelKey: "settings.groupResearch", items: ["deepResearch"] },
-  { labelKey: "settings.groupSystem", items: ["presets", "health"] },
+  { labelKey: "settings.groupSystem", items: ["presets", "health", "logs", "about"] },
 ];
 
 export function SettingsPage() {
@@ -75,6 +82,8 @@ export function SettingsPage() {
   // setting), reloaded and shared; switching sections replaces it rather than adding history.
   const requestedSection = searchParams.get("section");
   const active: SettingsSection = isSettingsSection(requestedSection) ? requestedSection : "providers";
+  const parsedLogSource = daemonLogSourceSchema.safeParse(searchParams.get("source"));
+  const requestedLogSource = parsedLogSource.success ? parsedLogSource.data : undefined;
   const setActive = (section: SettingsSection) => setSearchParams({ section }, { replace: true });
   const [drafts, setDrafts] = useState<StoredSettings | null>(null);
   const [selectedProviderIndex, setSelectedProviderIndex] = useState(0);
@@ -520,6 +529,16 @@ export function SettingsPage() {
               />
             )}
             {active === "health" && <HealthSection busy={busy} results={healthResults} onRun={runHealthcheck} />}
+            {active === "logs" && (
+              <LogsSection initialSource={requestedLogSource} onSuccess={showSuccess} onError={showError} />
+            )}
+            {active === "about" && (
+              <AboutSection
+                onOpenLogs={() => setActive("logs")}
+                onSuccess={showSuccess}
+                onError={showError}
+              />
+            )}
           </UnsavedEdits.Provider>
         </div>
       </div>

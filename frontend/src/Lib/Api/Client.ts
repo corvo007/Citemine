@@ -4,7 +4,14 @@ import { LocalizedError } from "@/Lib/I18n/Message";
 import { runRefusalMessage } from "@/Lib/RunRefusal";
 import { validationMessage } from "@/Lib/ValidationMessage";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
-import { daemonExitSchema } from "@/Types/Daemon";
+import {
+  daemonAboutSchema,
+  daemonDiagnosticsExportSchema,
+  daemonExitSchema,
+  daemonLogsResponseSchema,
+  type DaemonLogLevelFilter,
+  type DaemonLogSource,
+} from "@/Types/Daemon";
 import { discourseSpansResponseSchema } from "@/Types/Discourse";
 import type { LibraryDeletionImpact, PaperMention } from "@/Types/Library";
 import { queryGroupSchema, type QueryGroupAction } from "@/Types/QueryHistory";
@@ -100,10 +107,26 @@ export const api = {
     apiFetch<ZoteroConfig>("/api/settings/zotero", { method: "POST", body: JSON.stringify(config) }),
   testZotero: (config: ZoteroConfig) =>
     apiFetch<ZoteroStatus>("/api/settings/zotero/test", { method: "POST", body: JSON.stringify(config) }),
+  /** Version, commit hash, build metadata, core dependency versions, and local paths. */
+  getDaemonAbout: async (signal?: AbortSignal) =>
+    daemonAboutSchema.parse(await apiFetch<unknown>("/api/daemon/about", { signal })),
   /** How the previous backend process ended when it did not exit cleanly (recorded by its supervisor), or null. */
   lastDaemonExit: async () => daemonExitSchema.nullable().parse(await apiFetch<unknown>("/api/daemon/last-exit")),
   dismissDaemonExit: () =>
     apiFetch<{ ok: true }>("/api/daemon/last-exit", { method: "POST", body: JSON.stringify({ action: "dismiss" }) }),
+  getDaemonLogs: async (
+    opts: { source: DaemonLogSource; level: DaemonLogLevelFilter; limit?: number },
+    signal?: AbortSignal,
+  ) => {
+    const params = new URLSearchParams({
+      source: opts.source,
+      level: opts.level,
+      limit: String(opts.limit ?? 200),
+    });
+    return daemonLogsResponseSchema.parse(await apiFetch<unknown>(`/api/daemon/logs?${params}`, { signal }));
+  },
+  exportDaemonDiagnostics: async () =>
+    daemonDiagnosticsExportSchema.parse(await apiFetch<unknown>("/api/daemon/logs/export")),
   /** The saved connection: is the local API answering, and the Debug Bridge (null: no token)? */
   zoteroStatus: async () =>
     zoteroStatusSchema.parse(
