@@ -29,7 +29,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
   const copy = getCopy(lang);
 
   return (
-    <>
+    <div>
       <HeroStage lang={lang} copy={copy.hero} downloadLabel={copy.download.label} />
       <WhyBetter copy={copy.whyBetter} />
       <CitationProof copy={copy.proof} />
@@ -54,6 +54,6 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
           <p className="mt-4 text-xs leading-relaxed text-fd-muted-foreground/80">{copy.footer.attribution}</p>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

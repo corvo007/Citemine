@@ -37,6 +37,7 @@ export default async function Layout({ params, children }: LayoutProps<"/[lang]"
   return (
     <html
       lang={lang}
+      data-scroll-behavior="smooth"
       className={`${inter.variable} ${sourceSerif.variable} ${displaySc.variable}`}
       suppressHydrationWarning
     >

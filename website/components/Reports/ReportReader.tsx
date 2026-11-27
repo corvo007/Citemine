@@ -7,9 +7,23 @@ import { cn } from "@/lib/cn";
 import { CitationPopover } from "./CitationPopover";
 import { parseReportBlocks, renderInlineWithCitations } from "./MarkdownBlocks";
 import { ReportDiagram } from "./ReportDiagram";
-import type { ReportReference, SampleReport } from "./Types";
+import type { ReportReference, ReportSlug, SampleReport } from "./Types";
 
-export function ReportReader({ lang, report }: { lang: string; report: SampleReport }) {
+export interface ReportSwitcherItem {
+  slug: ReportSlug;
+  field: string;
+  heading: string;
+}
+
+export function ReportReader({
+  lang,
+  report,
+  switcherItems,
+}: {
+  lang: string;
+  report: SampleReport;
+  switcherItems: ReportSwitcherItem[];
+}) {
   const isZh = lang === "zh";
   const bodyMarkdown = isZh ? report.bodyMarkdown : report.bodyMarkdownEn || report.bodyMarkdown;
   const blocks = useMemo(() => parseReportBlocks(bodyMarkdown), [bodyMarkdown]);
@@ -72,13 +86,68 @@ export function ReportReader({ lang, report }: { lang: string; report: SampleRep
   return (
     <div className="bg-fd-background px-5 pt-10 pb-24 md:px-8 md:pt-14">
       <div className="mx-auto w-full max-w-[1120px]">
-        <Link
-          href={`/${lang}`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-fd-muted-foreground transition-colors hover:text-fd-foreground"
-        >
-          <ArrowLeft aria-hidden className="size-4" />
-          <span>{isZh ? "返回首页" : "Back to home"}</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-5 text-sm font-medium text-fd-muted-foreground">
+          <Link
+            href={`/${lang}/reports`}
+            className="inline-flex items-center gap-1.5 transition-colors hover:text-fd-foreground"
+          >
+            <ArrowLeft aria-hidden className="size-4" />
+            <span>{isZh ? "全部综述样例" : "All sample reviews"}</span>
+          </Link>
+          <span aria-hidden className="text-fd-border">/</span>
+          <Link href={`/${lang}`} className="transition-colors hover:text-fd-foreground">
+            {isZh ? "返回首页" : "Home"}
+          </Link>
+        </div>
+
+        {/* Sample review switcher so readers can jump across disciplines from any report */}
+        {switcherItems.length > 1 && (
+          <nav
+            aria-label={isZh ? "切换综述样例" : "Switch sample review"}
+            className="mt-5 grid gap-3 sm:grid-cols-2"
+          >
+            {switcherItems.map((item) => {
+              const current = item.slug === report.slug;
+              return (
+                <Link
+                  key={item.slug}
+                  href={`/${lang}/reports/${item.slug}`}
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    "group flex flex-col justify-between rounded-xl border px-4 py-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fd-ring",
+                    current
+                      ? "border-fd-primary bg-cm-accent-soft/50"
+                      : "border-fd-border bg-fd-card/70 hover:border-cm-line-strong hover:bg-fd-card",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "text-[11px] font-medium",
+                        current ? "text-fd-primary" : "text-fd-muted-foreground group-hover:text-fd-primary",
+                      )}
+                    >
+                      {item.field}
+                    </span>
+                    {current && (
+                      <span className="rounded-full bg-fd-primary/12 px-2 py-0.5 text-[10px] font-medium text-fd-primary">
+                        {isZh ? "当前阅读" : "Viewing"}
+                      </span>
+                    )}
+                  </div>
+                  <p
+                    className={cn(
+                      "mt-1 text-sm leading-snug font-medium",
+                      current ? "text-fd-foreground" : "text-fd-foreground/80 group-hover:text-fd-foreground",
+                    )}
+                  >
+                    {item.heading}
+                  </p>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
 
         {/* Report header */}
         <header className="mt-6 border-b border-fd-border pb-8">
