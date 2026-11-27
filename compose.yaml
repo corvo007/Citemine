@@ -8,7 +8,7 @@ services:
       - CITEMINE_API_KEY
       # Enable Bearer token auth on all API endpoints when serving remotely.
       - CITEMINE_AUTH_TOKEN
-      # Comma-separated external Host names behind reverse proxy / Tailscale Serve (or *).
+      # Comma-separated external Host names behind reverse proxy / Tailscale Serve (* requires CITEMINE_AUTH_TOKEN).
       - CITEMINE_ALLOWED_HOSTS
       # Comma-separated frontend Origins when hosting the web UI separately (requires CITEMINE_AUTH_TOKEN for *).
       - CITEMINE_ALLOWED_ORIGINS

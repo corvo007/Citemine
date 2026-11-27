@@ -1,8 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
-
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+import { log } from "@/Lib/Logger";
 
 function parseAuthority(value: string): URL {
   const url = new URL(`http://${value}`);
@@ -56,18 +55,34 @@ export function verifyAuthToken(token: string | undefined): boolean {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
-export function isLoopbackHost(host: string): boolean {
-  try {
-    return LOOPBACK_HOSTS.has(parseAuthority(host).hostname);
-  } catch {
-    return false;
+/**
+ * Without token auth the Host and Origin allowlists are the only defence: they stop DNS rebinding and
+ * other websites from reading the API, saved API keys included. A wildcard turns both off, so it is
+ * refused; named remote hosts are allowed (a tailnet already authenticates devices) with a warning.
+ * Call once at startup, before listening.
+ */
+export function checkRemoteExposure(): void {
+  if (isAuthEnabled()) return;
+  if (allowAnyHost || allowAnyOrigin) {
+    const name = allowAnyHost ? "CITEMINE_ALLOWED_HOSTS" : "CITEMINE_ALLOWED_ORIGINS";
+    throw new Error(
+      `${name}=* requires CITEMINE_AUTH_TOKEN: without it any website opened in a browser that reaches this server could read the API, saved API keys included`,
+    );
+  }
+  const exposed = [...rawAllowedHosts, ...allowedOrigins];
+  if (exposed.length > 0) {
+    log.warn(
+      { module: "Security" },
+      `Serving ${exposed.join(", ")} without CITEMINE_AUTH_TOKEN: every device that reaches it can read and change the library and saved API keys`,
+    );
   }
 }
 
 export function isAllowedHost(host: string): boolean {
   try {
     const url = parseAuthority(host);
-    if (allowAnyHost) return true;
+    // checkRemoteExposure refuses a wildcard without a token at startup; re-checked so no caller can skip it.
+    if (allowAnyHost && isAuthEnabled()) return true;
     return allowedHosts.some((entry) => entry.hostname === url.hostname && (!entry.port || entry.port === url.port));
   } catch {
     return false;
@@ -85,8 +100,7 @@ export function isAllowedOrigin(origin: string): boolean {
 
 /**
  * Origins allowed to make cross-origin API calls (e.g. a separately hosted web frontend).
- * Wildcard (`CITEMINE_ALLOWED_ORIGINS=*`) is only honored when Bearer token auth is enabled,
- * so an unauthenticated local daemon can never be opened to arbitrary websites.
+ * A wildcard (`CITEMINE_ALLOWED_ORIGINS=*`) only counts with Bearer token auth (see checkRemoteExposure).
  */
 export function isAllowedCorsOrigin(origin: string): boolean {
   try {
@@ -144,10 +158,6 @@ export const localServerSecurity: MiddlewareHandler = async (c, next) => {
     if (!(isAuthEnabled() && corsOrigin)) {
       throw new HTTPException(403, { message: "Cross-site writes are not allowed" });
     }
-  }
-
-  if ((path === "/shutdown" || path === "/shutdown/idle") && !isLoopbackHost(host)) {
-    throw new HTTPException(403, { message: "Remote shutdown is not allowed" });
   }
 
   if (isAuthEnabled() && isProtectedPath(path)) {

@@ -24,6 +24,7 @@ import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/Follo
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { IdleClock } from "@/Lib/Server/IdleClock";
 import { citemineBuildId } from "@/Lib/Server/Version";
+import { checkRemoteExposure } from "@/Lib/Server/LocalServerSecurity";
 import {
   getSettings,
   saveLlmProviders,
@@ -121,6 +122,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   // ── Init sequence ──
 
   await initLogger({ mode: "api", level: logLevel, logDir: join(dataDir, "logs") });
+  checkRemoteExposure();
 
   process.on("unhandledRejection", (reason) => {
     log.error(

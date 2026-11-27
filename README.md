@@ -266,8 +266,8 @@ docker compose up -d --build
 
 **远程访问与前后端分离部署：**
 
-- **开启 Token 鉴权（远程必配）**：设置 `CITEMINE_AUTH_TOKEN=<高强度随机令牌>` 后，所有 `/api/*` 与关机接口强制要求 `Authorization: Bearer <token>`（非本机 Host 同时禁止调用 `/shutdown`）。页面首次打开会自动弹出令牌输入框；**不要**直接 `-p 3000:3000` 裸露到公网，始终只绑定 `-p 127.0.0.1:3000:3000` 并经 HTTPS 反向代理（Nginx / Caddy / Tailscale Serve）暴露。
-- **配置域名与跨域**：通过反代暴露时设置 `CITEMINE_ALLOWED_HOSTS=citemine.example.com`。如果把 `frontend/` 静态构建单独部署到另一域名（前后端分离），后端再加 `CITEMINE_ALLOWED_ORIGINS=https://web.example.com`，打开网页在连接弹窗填入后端地址与 Token 即可（也可编译期配 `VITE_API_BASE`）。
+- **开启 Token 鉴权（远程必配）**：设置 `CITEMINE_AUTH_TOKEN=<高强度随机令牌>` 后，所有 `/api/*` 与关机接口强制要求 `Authorization: Bearer <token>`。页面首次打开会自动弹出令牌输入框；**不要**直接 `-p 3000:3000` 裸露到公网，始终只绑定 `-p 127.0.0.1:3000:3000` 并经 HTTPS 反向代理（Nginx / Caddy / Tailscale Serve）暴露。
+- **配置域名与跨域**：通过反代暴露时设置 `CITEMINE_ALLOWED_HOSTS=citemine.example.com`；写 `*`（任意域名）必须同时配 `CITEMINE_AUTH_TOKEN`，否则服务拒绝启动，没配 Token 而列了远程域名时启动日志会警告。如果把 `frontend/` 静态构建单独部署到另一域名（前后端分离），后端再加 `CITEMINE_ALLOWED_ORIGINS=https://web.example.com`，打开网页在连接弹窗填入后端地址与 Token 即可（也可编译期配 `VITE_API_BASE`）。
 - **长连接保活**：SSE 响应已内置每 20 秒心跳帧与 `X-Accel-Buffering: no`，经 Nginx / Caddy / Tailscale Serve 跑长时间 Deep Research 不易被反代缓冲或掐断。
 - **多设备浏览器连接器**：扩展支持填写远程 `https://` 服务地址（拒绝远程明文 HTTP），多台电脑可同时配对同一个服务器而不互踢。
 - **适用边界**：面向单用户自托管（不含多租户账号隔离）；远程服务器无法直接读写另一台电脑上的本地 Zotero 附件路径。
