@@ -1,57 +1,131 @@
 ---
 title: 开始使用
-description: 安装桌面版、配置模型 API Key，搜到第一条带出处的原文证据。
+description: 安装桌面版、配置模型 API Key，跑通第一次带原文出处的检索。
 ---
 
-本页带你用桌面安装包跑通第一次检索，确认点击答案上标能跳回右侧原文段落。全程不需要先准备文献库，不需要安装 Zotero，也不用打开终端。
+本页带你用桌面安装包完成首次配置，并验证点击回答中的数字上标能够定位到右侧原文段落。全程不需要先准备文献库，不需要安装 Zotero，也不用打开终端。
 
 ## 前提条件
 
-1. **操作系统**：
-   - **macOS**：Apple Silicon（M 系列芯片），`.dmg` 安装包
-   - **Windows**：Windows 10 / 11 x64，`.exe` 安装向导
-   - **Linux**：x64（如 Ubuntu 22.04+），`.AppImage`
-2. **一个模型服务的 API Key**：推荐使用 [SiliconFlow](https://cloud.siliconflow.cn)，单个 Key 即可同时配齐大模型、向量（Embedding）和重排（Reranker）。
+| 平台 | 安装包 | 架构要求 | 本地加速 |
+| :--- | :--- | :--- | :--- |
+| **macOS** | `.dmg` | Apple Silicon（M 系列芯片，暂不支持 Intel） | CoreML / Metal |
+| **Windows** | `.exe`（安装向导） | Windows 10 / 11 x64 | DirectML |
+| **Linux** | `.AppImage` | x64（如 Ubuntu 22.04+） | CPU / Vulkan |
 
-## 三步跑通第一次检索
+此外，你只需要准备 **一个模型服务的 API Key**。新手推荐使用 [SiliconFlow](https://cloud.siliconflow.cn)（国内版）或 [SiliconFlow Global](https://cloud.siliconflow.com)（国际版），单个 Key 即可同时配齐大模型（LLM）、向量（Embedding）和重排（Reranker）。
 
-### 1. 下载并安装
+## 三步完成第一次检索
 
-前往 [GitHub Releases](https://github.com/corvo007/Citemine/releases) 下载对应系统的安装包并打开。
+<Steps>
+  <Step>
+    ### 下载并安装桌面版 [#download]
 
-首次启动时，应用会在本机初始化本地 PDF 解析与表格结构模型，视机器性能可能需要十余秒至半分钟；后续每次启动只需一两秒。
+    <PlatformDownload lang="zh" />
 
-### 2. 填写 API Key
+    由于开源构建暂未购买商业代码签名与公证，首次打开时系统会提示一次确认：
 
-首次打开会自动进入引导页：
+    <Tabs items={["macOS", "Windows", "Linux"]}>
+      <Tab value="macOS">
+        1. 打开 `.dmg`，将 `CiteMine.app` 拖入 **应用程序（Applications）** 文件夹。
+        2. 双击打开一次，若系统提示「无法打开，因为无法验证开发者」，点击取消。
+        3. 打开 **系统设置 → 隐私与安全性**，滑到底部点击 **仍要打开（Open Anyway）** 即可。
+      </Tab>
+      <Tab value="Windows">
+        1. 双击 `.exe` 安装向导。
+        2. 若 SmartScreen 弹出「Windows 已保护你的电脑」，点击 **更多信息（More info）**，再点击 **仍要运行（Run anyway）** 完成安装。
+        3. 安装完成后勾选 **运行 CiteMine** 即可启动。
+      </Tab>
+      <Tab value="Linux">
+        1. 为 `.AppImage` 添加可执行权限：右键属性勾选 **允许作为程序运行**，或在终端执行：
+           ```bash
+           chmod +x CiteMine-*.AppImage && ./CiteMine-*.AppImage
+           ```
+        2. 若双击无反应，通常是系统缺少 FUSE 运行库。Ubuntu 24.04 执行 `sudo apt install libfuse2t64`（Ubuntu 22.04 为 `sudo apt install libfuse2`）后重新打开。
+      </Tab>
+    </Tabs>
 
-1. 选择模型服务商（如 SiliconFlow）。
-2. 粘贴 API Key 并点击保存。
+    <Callout type="info" title="首次启动需要约 30 秒">
+      首次打开时，应用窗口会先显示「正在启动 CiteMine…」并在本机初始化 PDF 版面与表格识别组件，视硬件性能约需 15–40 秒；之后的每次启动通常只需 1–2 秒。
+    </Callout>
+  </Step>
 
-进入主界面后，随时可以在「设置」里切换为 DeepSeek、OpenAI、Claude、Gemini、OpenRouter，或接入本机运行的 Ollama / vLLM。
+  <Step>
+    ### 在引导页填写 API Key
 
-### 3. 问第一个问题并确认结果
+    首次启动会自动进入「配置研究引擎」引导页：
 
-1. 在左侧选择 **快搜**，将检索来源设为 **在线**。
-2. 输入一个你熟悉领域的具体问题（例如某个药物的临床剂量、某种材料的界面改性参数）。
-3. 等待右侧先列出证据、左侧流式生成回答后，**点击答案里的任意数字上标**——右侧证据栏高亮并定位到对应的原文段落，即代表全链路已跑通。
+    1. 选择 **使用 SiliconFlow**（最省事），或选择 **自定义 Provider** 接入 OpenAI 兼容 / 本机服务。
+    2. 如果使用 SiliconFlow，请确认 **站点** 下拉框与签发你密钥的平台一致（`siliconflow.cn` 与 `siliconflow.com` 的账号和 Key 互不通用）。
+    3. 粘贴 API Key 并点击 **保存配置**。CiteMine 会自动发送一次简短请求验证密钥有效性，通过后保存并进入主界面。
 
----
+    <Callout type="warn" title="验证失败怎么办？">
+      若提示「API Key 验证失败：服务拒绝了该密钥」，请检查密钥是否复制完整、前后有无多余空格、以及站点（国内版 / 国际版）是否选错。若仅因临时网络波动无法连通，引导页会提供 **跳过验证并保存** 选项，进入后可在 **设置 → 健康检查** 再次验证。
+    </Callout>
 
-## 常见问题排错
+    进入主界面后，随时可在 [模型与设置](/zh/docs/models-and-settings) 中切换为 DeepSeek、OpenAI、Anthropic、Gemini、OpenRouter 或本机 Ollama / vLLM。
+  </Step>
 
-### macOS 提示「无法打开，因为无法验证开发者」
+  <Step>
+    ### 提第一个问题并确认结果
 
-当前安装包尚未经过 Apple 公证（Notarization），首次打开需手动放行一次：
+    1. 在左侧栏选择 **快搜**，将 **检索来源** 切换为 **在线**（空库也能直接从公开学术源检索并自动入库）。
+    2. 输入一个你熟悉领域的具体问题，或直接点击输入框下方自带的示例问题之一（例如 `PROTAC 蛋白降解剂的临床试验` 或 `GLP-1 受体激动剂的心血管结局`）。
+    3. 等待右侧先列出证据卡片、左侧流式写出带 `[1]`、`[2]` 上标的回答。
+    4. **确认结果**：点击回答中的任意数字上标，右侧证据栏自动高亮并滚动到对应原文段落，点击卡片可展开完整原文、表格与页码——即说明检索、解析与溯源全链路已正常运行。
+  </Step>
+</Steps>
 
-1. 先将 `CiteMine.app` 拖入「应用程序（Applications）」文件夹，双击打开一次触发提示。
-2. 打开 **系统设置 → 隐私与安全性**，滑到底部点击 **仍要打开（Open Anyway）** 即可。
+## 其他运行方式（CLI / Docker）
 
-### Windows 弹出「Windows 已保护你的电脑」
+桌面应用之外，同一个后端也支持无图形界面的命令行、MCP 与 Docker 部署，适合实验室服务器、NAS 或终端工作流。
 
-SmartScreen 对新发布安装包的常规提示：点击弹窗上的 **更多信息（More info）**，再点击 **仍要运行（Run anyway）** 即可进入安装向导。
+<Tabs items={["命令行 / 独立发布包", "Docker（Linux amd64）"]}>
+  <Tab value="命令行 / 独立发布包">
+    从 Releases 下载独立 CLI 发布包（免安装 Node.js）：
 
-### Linux 双击 `.AppImage` 没有反应
+    ```bash
+    # 可选：通过环境变量一键配置 SiliconFlow 国内版 Key（也可启动后在网页设置中填写）
+    export CITEMINE_API_KEY=sk-...
 
-1. 右键文件属性 → 权限，勾选 **允许作为程序运行**（或执行 `chmod +x CiteMine-*.AppImage`）。
-2. 若仍无反应，通常是系统缺少 FUSE 运行库：在 Ubuntu 24.04 上执行 `sudo apt install libfuse2t64`（Ubuntu 22.04 为 `sudo apt install libfuse2`）后再启动。
+    # 后台启动守护进程，浏览器打开 http://127.0.0.1:3000
+    ./citemine serve --daemon
+    ```
+
+    也可以直接在终端发起查询：
+
+    ```bash
+    ./citemine search "口服 PROTAC 的生物利用度一般有多高？"
+    ./citemine dr "固态锂金属电池固体电解质与界面稳定化"
+    ```
+  </Tab>
+  <Tab value="Docker（Linux amd64）">
+    ```bash
+    git clone https://github.com/corvo007/Citemine.git
+    cd Citemine
+    git lfs pull
+    docker compose up -d --build
+    ```
+
+    启动后访问 `http://127.0.0.1:3000` 并在引导页填写 API Key。文献库与索引保存在 Docker 命名卷中，执行 `docker compose down` 不会丢失数据。
+
+    <Callout type="warn" title="请仅绑定本机网卡">
+      CiteMine 当前为单用户本地设计，不含登录鉴权。手动使用 `docker run` 时请务必绑定 `-p 127.0.0.1:3000:3000`，不要直接暴露到公网。
+    </Callout>
+  </Tab>
+</Tabs>
+
+## 下一步
+
+<Cards>
+  <Card
+    title="快搜与核对证据"
+    description="了解混合检索、只列证据、语篇筛选、追问与 @ 引用论文。"
+    href="/zh/docs/quick-search"
+  />
+  <Card
+    title="接入校园网与 Zotero"
+    description="导入现有文献库，或配对浏览器扩展自动获取付费全文。"
+    href="/zh/docs/integrations"
+  />
+</Cards>

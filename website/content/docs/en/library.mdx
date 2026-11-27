@@ -1,4 +1,57 @@
 ---
 title: Library and import
-description: Libraries are tags; import PDFs and Zotero; export references.
+description: Libraries are tags — upload local PDFs, import from Zotero, inspect extracted passages, and export references.
 ---
+
+The **Papers** page organizes every paper indexed by CiteMine, whether uploaded from local PDFs, synced from Zotero, saved through the browser connector, or ingested automatically during Quick Search and Deep Research.
+
+## Libraries work just like Zotero collections
+
+Just like Zotero collections, libraries in CiteMine act as tags: each paper is stored and indexed once globally and can belong to multiple libraries without duplicating PDFs. Quick Search can scope to one library or **All** libraries, while Deep Research searches across all libraries by default.
+
+<Callout type="warn" title="Removing from the last library or deleting a library">
+  - If a paper belongs **only to one library**, removing it leaves it unassigned and its PDF and indexed text are permanently deleted on next startup (papers in other libraries only lose the removed tag).
+  - Deleting a library cleans up papers and quick searches exclusive to that library while keeping shared papers and all-library runs; libraries with active tasks cannot be deleted until those tasks finish.
+</Callout>
+
+## Four ways papers enter your library
+
+All four paths share the same deduplication, full-text extraction, table recognition, and embedding pipeline:
+
+| Source | How to use | Notes |
+| :--- | :--- | :--- |
+| **Local PDF upload** | In **Papers**, pick a target under **Upload to**, then drop PDFs or click **Select PDF** | Supports batch uploads with a live per-file **File log** (ingested / duplicate skipped / abstract only / failed) and a **Stop** control. |
+| **Quick Search & Deep Research** | Run Quick Search in **Hybrid** or **Online** mode, or run **Deep Research** | Automatically discovers, downloads, and indexes qualifying full texts into your chosen target library. |
+| **Zotero import & sync** | Use **Import** or **Sync** in the Zotero panel on the **Papers** page | Imports PDF-bearing items from a chosen Zotero collection and supports incremental sync (see [Works with your tools](/en/docs/integrations)). |
+| **Campus browser connector** | Click the extension icon on an institutional journal article and save to a library | Uses your signed-in browser session to ingest article HTML or PDF directly (see [Works with your tools](/en/docs/integrations)). |
+
+### Uploading local PDFs and confirming ingestion
+
+<Steps>
+  <Step>
+    Open **Papers** in the sidebar and choose a library under **Upload to** (if you do not have a custom library yet, create one under **Filter → New library**).
+  </Step>
+  <Step>
+    Drop PDF files into the upload zone or click **Select PDF**. Live progress and the per-file log appear immediately.
+  </Step>
+  <Step>
+    **Confirm it worked**: once progress reports “Imported X / Y paper(s)”, click any newly added paper and open the **Chunks** tab in the detail drawer — seeing extracted paragraphs and tables confirms the paper is searchable in Quick Search and Deep Research.
+  </Step>
+</Steps>
+
+## Browsing, filtering, and inspecting papers
+
+- **Search & filter**: search by title, author, or DOI; filter by **library**; or filter by **All / Full text / Abstract**.
+- **Sort**: sort ascending or descending by **Date added**, **Year**, **Citations**, **IF**, or **Title**.
+- **Paper details drawer**: click any paper to inspect:
+  - **Chunks**: indexed body paragraphs and tables.
+  - **Refs / Cited / Similar**: citation graph and similar papers (requires a DOI or Semantic Scholar ID).
+  - **In libraries**: view or remove library tags.
+
+## Batch organization and export
+
+Click **Select papers** in the toolbar to enter selection mode (use **Select loaded** to select all visible rows):
+
+- **Add to library…**: tag selected papers into another library (papers already present are automatically counted and skipped).
+- **Export references**: export to **RIS** (Zotero, EndNote, Mendeley) or **BibTeX** (LaTeX).
+- **Write to Zotero…**: send selected papers directly into a Zotero collection via Debug Bridge, automatically linking existing items with the same DOI or title+year instead of duplicating them.

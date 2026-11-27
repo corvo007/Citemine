@@ -1,4 +1,63 @@
 ---
-title: CiteMine 文档
-description: 从安装到拿到第一份带出处的回答。
+title: CiteMine 用户指南
+description: 免费开源的本地科研检索引擎与 Deep Research——搜进正文与表格，每句话都可回溯原文。
 ---
+
+CiteMine 在本机把你的本地论文库、校园网机构订阅和公开学术源合在一起检索，填自己的 API Key 即可不限次使用；做药学与生物医药课题时，还会把临床试验登记、FDA / EMA 说明书与 FAERS 药物警戒纳入同一份回答交叉核对。
+
+<Cards>
+  <Card
+    title="三步开始使用"
+    description="安装桌面版、填入 API Key，1 分钟内验证第一条点回原文段落的引用。"
+    href="/zh/docs/getting-started"
+  />
+  <Card
+    title="遇到问题"
+    description="按实际症状排查启动、API Key、全文获取、索引重建与扩展连接。"
+    href="/zh/docs/troubleshooting"
+  />
+</Cards>
+
+## 四个典型研究场景
+
+<ScenarioGrid>
+  <ScenarioCard
+    index="01"
+    title="几十秒查清数据，点上标回原文与表格"
+    description="直接搜进正文 Methods / Results 与完整表格（本地约 20 秒、混合在线约 1 分钟）；点击回答里的数字上标，右侧立即定位原文段落、页码与表头。"
+    image="/screenshots/quick-search.png"
+    alt="CiteMine 快搜界面：左侧为带引用上标的回答，右侧为原文段落与表格"
+    links={[{ label: "快搜与核对证据", href: "/zh/docs/quick-search" }]}
+  />
+  <ScenarioCard
+    index="02"
+    title="跳过 AI 总结，直接筛表格与研究空白"
+    description="切换到「只列证据」，按问题维度浏览排序后的原文段落与表格数据行，一键筛出包含「研究空白」「研究局限」或「未来工作」的句子。"
+    image="/screenshots/list-only.png"
+    alt="CiteMine 只列证据界面，按问题维度与语篇标签筛选原文段落"
+    links={[{ label: "查看只列证据用法", href: "/zh/docs/quick-search#只列证据与研究空白筛选" }]}
+  />
+  <ScenarioCard
+    index="03"
+    title="半小时摸清方向，同屏核对临床与监管"
+    description="多 Agent 后台审核上千段全文证据并写出带对比表与示意图的长综述（约 $1–$1.6 / 篇），遇相反结论拆清实验条件，药学课题自动核对临床试验与 FDA 说明书。"
+    image="/screenshots/deep-research.png"
+    alt="CiteMine Deep Research 药学课题 PROTAC 口服成药性综述成稿界面"
+    links={[
+      { label: "Deep Research 指南", href: "/zh/docs/deep-research" },
+      { label: "PROTAC 样例", href: "/zh/reports/oral-protac" },
+      { label: "固态电池样例", href: "/zh/reports/solid-state-batteries" },
+    ]}
+  />
+  <ScenarioCard
+    index="04"
+    title="联通 Zotero、校园网订阅与外部 AI 助手"
+    description="和 Zotero 集合一样用标签管理论文并双向同步；配对浏览器连接器借用已登录机构权限获取付费全文，用 @ 锁定库内论文，或经 22 个 MCP 工具接入 Claude Code / Cursor。"
+    image="/screenshots/mention.png"
+    alt="在输入框中输入 @ 选择并锁定本地库中的论文"
+    links={[
+      { label: "论文库与导入", href: "/zh/docs/library" },
+      { label: "接入已有工具", href: "/zh/docs/integrations" },
+    ]}
+  />
+</ScenarioGrid>

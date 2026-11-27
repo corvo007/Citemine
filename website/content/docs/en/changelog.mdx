@@ -1,0 +1,28 @@
+---
+title: Changelog
+description: Release highlights, major additions, and bug fixes for CiteMine.
+---
+
+User-facing release notes and notable fixes. Download the latest installers from [GitHub Releases](https://github.com/corvo007/Citemine/releases).
+
+## November 2026 · Public Release Preparation
+
+### Desktop App & Onboarding
+
+- **Cross-platform desktop installers**: Native packages for macOS Apple Silicon (`.dmg`), Windows 10/11 x64 (`.exe` installer), and Linux x64 (`.AppImage`) with bundled local PDF layout and table recognition.
+- **Launch screen & localized native menus**: Shows an immediate system-themed loading window during first-launch initialization; native menus follow the UI language live, and shortcut hints adapt to `⌘K` or `Ctrl+K` per platform.
+- **Onboarding API key check & SiliconFlow site selector**: Choose between SiliconFlow China (`siliconflow.cn`) and International (`siliconflow.com`), validate keys before saving, and open the key-creation page directly.
+- **Backend crash recovery & diagnostics**: One-click **Restart backend** in the desktop app when the local service stops unexpectedly, with exit details shown after restart; runs interrupted by a backend restart are clearly marked **Interrupted** rather than **Cancelled**.
+- **UI copy polish**: Refined Chinese and English interface copy across errors, settings, search, Deep Research, library, and Zotero dialogs.
+
+### Retrieval, Evidence & Domain Databases
+
+- **Evidence-only mode & discourse filters**: Skip AI synthesis to browse ranked passages and tables directly, inspect question dimensions, and filter by **Research gap**, **Limitation**, and **Future work**.
+- **Expanded clinical, regulatory & molecular sources**: Built-in support for 18 domain databases including ClinicalTrials.gov, EU CTIS / EU CTR, Japan jRCT, FDA SPL labels, openFDA FAERS, EMA, PMDA, PubChem, ChEMBL, UniProt, and Open Targets, rendered as structured evidence snapshots.
+- **Full table context**: Evidence extracted from tables preserves complete headers alongside matching data rows for rapid verification.
+
+### Integrations & Stability Fixes
+
+- **Windows non-ASCII paths & first extraction**: Fixed local extraction initialization under non-ASCII Windows paths and resolved a first-PDF extraction crash in packaged Windows builds.
+- **Campus browser connector**: Configurable institutional EZproxy hostnames (including self-hosted ports), concurrent acquisition tasks, and background save feedback after the popup closes.
+- **Two-way Zotero sync**: Incremental collection sync, collection-change warnings, and one-click reference write-back via Debug Bridge.
