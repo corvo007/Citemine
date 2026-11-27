@@ -3,8 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import rootPackage from "@root/package.json" with { type: "json" };
 import { resolveDataDir, resolveResource } from "@/Lib/Paths";
-import { getDaemonEnvironment } from "@/Lib/Server/Diagnostics";
-import { CITEMINE_LICENSE } from "@/Lib/Server/Version";
+import { CITEMINE_LICENSE, getDaemonEnvironment } from "@/Lib/Server/Version";
 import { daemonAboutSchema, type DaemonAbout, type DaemonAboutDependency } from "@/Types/Daemon";
 
 const REPOSITORY_URL = "https://github.com/corvo007/Citemine";

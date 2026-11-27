@@ -8,6 +8,9 @@ import type { Context, Next } from "hono";
 import { isApiError } from "../Errors/ApiError";
 import { logContext, log, getBaseLogger } from "../Logger";
 
+/** High-frequency polling endpoints whose successful 2xx responses would flood app logs. */
+const QUIET_POLL_PATHS = new Set(["/health", "/api/daemon/logs", "/api/browser-connector/next"]);
+
 function generateRequestId(): string {
   return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -49,7 +52,7 @@ export async function requestLoggerMiddleware(c: Context, next: Next): Promise<R
         log.error({ status, durationMs }, "request failed");
       } else if (status >= 400) {
         log.warn({ status, durationMs }, "request error");
-      } else {
+      } else if (!QUIET_POLL_PATHS.has(c.req.path)) {
         log.info({ status, durationMs }, "request complete");
       }
     }

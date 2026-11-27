@@ -11,11 +11,17 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
+import os from "node:os";
 import { resolve } from "node:path";
 import { isSea } from "node:sea";
 import { z } from "zod";
 import rootPackage from "@root/package.json" with { type: "json" };
-import type { DaemonHealth, DaemonRuntimeMode } from "@/Types/Daemon";
+import {
+  daemonEnvironmentSchema,
+  type DaemonEnvironment,
+  type DaemonHealth,
+  type DaemonRuntimeMode,
+} from "@/Types/Daemon";
 
 export const CITEMINE_VERSION = z.string().min(1).parse(rootPackage.version);
 export const CITEMINE_LICENSE = z.string().min(1).parse(rootPackage.license);
@@ -104,4 +110,18 @@ export function planDaemonReuse(running: DaemonIdentity, wanted: DaemonIdentity)
 
 export function formatIdentity(identity: DaemonIdentity): string {
   return identity.build === null ? `${identity.version} (development build)` : `${identity.version}+${identity.build}`;
+}
+
+export async function getDaemonEnvironment(): Promise<DaemonEnvironment> {
+  return daemonEnvironmentSchema.parse({
+    version: CITEMINE_VERSION,
+    build: await citemineBuildId(),
+    commitHash: citemineCommitHash(),
+    builtAt: citemineBuildTime(),
+    runtimeMode: citemineRuntimeMode(),
+    platform: process.platform,
+    arch: process.arch,
+    osRelease: os.release(),
+    nodeVersion: process.version,
+  });
 }

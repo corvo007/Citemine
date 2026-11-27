@@ -1,25 +1,17 @@
 import { readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import os from "node:os";
 import { createRedactor, credentialRules, type Rules } from "@visulima/redact";
 import { z } from "zod";
 import { resolveDataDir } from "@/Lib/Paths";
+import { getDaemonAbout } from "@/Lib/Server/About";
 import { daemonExitLogPath, daemonStderrPath, readTailInfo } from "@/Lib/Server/DaemonExit";
 import { formatDaemonLogEntry } from "@/Lib/Server/LogFormat";
-import {
-  CITEMINE_VERSION,
-  citemineBuildId,
-  citemineBuildTime,
-  citemineCommitHash,
-  citemineRuntimeMode,
-} from "@/Lib/Server/Version";
+import { getDaemonEnvironment } from "@/Lib/Server/Version";
 import {
   daemonDiagnosticsExportSchema,
-  daemonEnvironmentSchema,
   daemonExitSchema,
   daemonLogsResponseSchema,
   type DaemonDiagnosticsExport,
-  type DaemonEnvironment,
   type DaemonLogEntry,
   type DaemonLogLevel,
   type DaemonLogLevelFilter,
@@ -27,10 +19,22 @@ import {
   type DaemonLogsResponse,
 } from "@/Types/Daemon";
 
+export { getDaemonEnvironment };
+
 const ANSI_ESCAPE = /\x1B\[[0-9;?]*[ -/]*[@-~]/g;
-const APP_LOG_READ_BYTES = 512 * 1024;
-const STDERR_READ_BYTES = 64 * 1024;
-const EXIT_READ_BYTES = 64 * 1024;
+const VIEWER_APP_LOG_READ_BYTES = 2 * 1024 * 1024;
+const EXPORT_APP_LOG_READ_BYTES = 8 * 1024 * 1024;
+const VIEWER_STDERR_READ_BYTES = 64 * 1024;
+const EXPORT_STDERR_READ_BYTES = 256 * 1024;
+const EXIT_READ_BYTES = 128 * 1024;
+
+const EXPORT_MAX_APP_FILES = 2;
+const EXPORT_WARN_ERROR_LIMIT = 500;
+const EXPORT_APP_LOG_LIMIT = 2000;
+const EXPORT_STDERR_LIMIT = 1000;
+const EXPORT_EXIT_LIMIT = 20;
+
+const QUIET_POLL_PATHS = new Set(["/health", "/api/daemon/logs", "/api/browser-connector/next"]);
 
 const pinoLineSchema = z
   .object({
@@ -46,54 +50,6 @@ const pinoLineSchema = z
     durationMs: z.number().optional(),
   })
   .passthrough();
-
-function escapeRegExp(literal: string): string {
-  return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function buildLocalHomePathRules(): Rules {
-  const rules: Rules = [];
-  try {
-    const home = os.homedir().replace(/[\\/]+$/, "");
-    if (home.length > 1) {
-      const normalized = home.replace(/\\/g, "/");
-      const segments = normalized.split("/");
-      const parent = segments.slice(0, -1).join("/");
-      const unixReplacement = parent.length > 0 ? `${parent}/<user>` : "/<user>";
-      const winReplacement = parent.length > 0 ? `${parent.replace(/\//g, "\\")}\\<user>` : "\\<user>";
-      const escapedUnix = escapeRegExp(normalized);
-      const escapedWinSingle = escapeRegExp(normalized.replace(/\//g, "\\"));
-      const escapedWinDouble = escapeRegExp(normalized.replace(/\//g, "\\\\"));
-
-      rules.push({
-        deep: true,
-        key: "local_home_unix",
-        pattern: new RegExp(escapedUnix, "gi"),
-        replacement: unixReplacement,
-      });
-      if (escapedWinSingle !== escapedUnix) {
-        rules.push({
-          deep: true,
-          key: "local_home_win",
-          pattern: new RegExp(escapedWinSingle, "gi"),
-          replacement: winReplacement,
-        });
-        rules.push({
-          deep: true,
-          key: "local_home_win_escaped",
-          pattern: new RegExp(escapedWinDouble, "gi"),
-          replacement: winReplacement.replace(/\\/g, "\\\\"),
-        });
-      }
-    }
-  } catch {
-    // os.homedir() can fail in stripped container environments without HOME; fall back to generic path rules.
-  }
-  return rules;
-}
-
-const KNOWN_HOME_SUBDIRS =
-  "(?:Library|Desktop|Documents|Downloads|AppData|Application Support|\\.citemine|\\.local|\\.config|\\.cache)";
 
 // Drop bare 32/40-char alnum/hex patterns that match S2 paper IDs, git SHAs, or paths,
 // and drop narrower Bearer/basic_auth patterns replaced by fuller rules below.
@@ -111,6 +67,8 @@ const BASE_CREDENTIAL_RULES: Rules = credentialRules.filter((rule) => {
 const REDACTION_RULES: Rules = [
   ...BASE_CREDENTIAL_RULES,
   // Sensitive object keys & URL query parameter names (handled structurally by @visulima/redact).
+  // Directory paths and local usernames are intentionally preserved because path characters
+  // (non-ASCII, spaces, OneDrive paths) are frequently the root cause of runtime issues.
   { key: "apikey", replacement: "<redacted>" },
   { key: "api_key", replacement: "<redacted>" },
   { key: "api-key", replacement: "<redacted>" },
@@ -166,45 +124,6 @@ const REDACTION_RULES: Rules = [
     pattern: /\b(token)\s*[:=]\s*(?=[A-Za-z0-9._~+/=-]*(?:\d|[+/=._-]{2}|[A-Za-z0-9]{20}))([^\s"',;&}\]]{10,})/i,
     replacement: (value) => String(value).replace(/([:=]\s*).+$/, "$1<redacted>"),
   },
-  // Exact current-machine home directory (handles usernames with spaces or Unicode accurately).
-  ...buildLocalHomePathRules(),
-  // Generic macOS / Linux / Windows home paths (including usernames with spaces before known subdirs
-  // and both single/double backslashes or forward slashes on Windows).
-  {
-    deep: true,
-    key: "macos_home_spaced",
-    pattern: new RegExp(`/Users/[^/\\r\\n"'` + "`" + `<>:;()\\[\\]{}]{1,64}(?=/${KNOWN_HOME_SUBDIRS}(?:/|$))`, "i"),
-    replacement: "/Users/<user>",
-  },
-  {
-    deep: true,
-    key: "macos_home",
-    pattern: /\/Users\/[^/\s"'`<>]+/,
-    replacement: "/Users/<user>",
-  },
-  {
-    deep: true,
-    key: "linux_home",
-    pattern: /\/home\/[^/\s"'`<>]+/,
-    replacement: "/home/<user>",
-  },
-  {
-    deep: true,
-    key: "windows_home_spaced",
-    pattern: new RegExp(
-      `[A-Za-z]:(?:\\\\\\\\|\\\\|/)Users(?:\\\\\\\\|\\\\|/)[^\\\\/\\r\\n"'` +
-        "`" +
-        `<>:;()\\[\\]{}]{1,64}(?=(?:\\\\\\\\|\\\\|/)${KNOWN_HOME_SUBDIRS}(?:\\\\\\\\|\\\\|/|$))`,
-      "i",
-    ),
-    replacement: "C:\\Users\\<user>",
-  },
-  {
-    deep: true,
-    key: "windows_home",
-    pattern: /[A-Za-z]:(?:\\\\|\\|\/)Users(?:\\\\|\\|\/)[^\\\s/"'`<>]+/i,
-    replacement: "C:\\Users\\<user>",
-  },
 ];
 
 const scrub = createRedactor(REDACTION_RULES);
@@ -226,8 +145,8 @@ function redactUrlQueryKeys(value: unknown): unknown {
 }
 
 /**
- * Redact secrets and personal path identifiers from arbitrary plain text before logs leave
- * local disk (viewer, exported diagnostic file, or prefilled GitHub issue).
+ * Redact secrets and hostnames from arbitrary plain text before logs leave local disk
+ * (viewer, exported diagnostic file, or prefilled GitHub issue). Directory paths are kept.
  */
 export function redactLogText(input: string): string {
   return scrub(stripAnsi(input)).replace(URL_QUERY_KEY_PARAM, "$1<redacted>");
@@ -259,17 +178,43 @@ function levelMatchesFilter(level: DaemonLogLevel, filter: DaemonLogLevelFilter)
   return level === "error" || level === "fatal";
 }
 
-const errorObjectSchema = z.object({ message: z.string() });
+const errorObjectSchema = z.object({
+  message: z.string().optional(),
+  stack: z.string().optional(),
+});
 
-function summarizeExtraError(parsed: z.infer<typeof pinoLineSchema>): string | null {
-  if (typeof parsed.error === "string" && parsed.error.trim().length > 0) return parsed.error.trim();
-  if (typeof parsed.err === "string" && parsed.err.trim().length > 0) return parsed.err.trim();
+function summarizeExtraError(parsed: z.infer<typeof pinoLineSchema>): { detail: string | null; stack: string | null } {
+  if (typeof parsed.error === "string" && parsed.error.trim().length > 0) {
+    return { detail: parsed.error.trim(), stack: null };
+  }
+  if (typeof parsed.err === "string" && parsed.err.trim().length > 0) {
+    return { detail: parsed.err.trim(), stack: null };
+  }
   const errObj = errorObjectSchema.safeParse(parsed.err);
-  if (errObj.success && errObj.data.message.trim().length > 0) return errObj.data.message.trim();
-  return null;
+  if (errObj.success) {
+    const detail = errObj.data.message?.trim() ?? "";
+    const stack = errObj.data.stack?.trim() ?? "";
+    return { detail: detail.length > 0 ? detail : null, stack: stack.length > 0 ? stack : null };
+  }
+  return { detail: null, stack: null };
 }
 
-function parseAppLogLine(line: string): DaemonLogEntry {
+interface ParsedAppLine {
+  entry: DaemonLogEntry;
+  stack: string | null;
+  isNoisyPoll: boolean;
+}
+
+function isNoisyPollRequest(data: z.infer<typeof pinoLineSchema>): boolean {
+  return (
+    data.msg === "request complete" &&
+    data.path != null &&
+    QUIET_POLL_PATHS.has(data.path) &&
+    (data.status == null || data.status < 400)
+  );
+}
+
+function parseAppLogLineDetailed(line: string): ParsedAppLine {
   const stripped = stripAnsi(line);
   try {
     const rawJson: unknown = JSON.parse(stripped);
@@ -299,14 +244,18 @@ function parseAppLogLine(line: string): DaemonLogEntry {
                 data.durationMs != null ? ` ${data.durationMs}ms` : ""
               }`
             : "";
-        const errDetail = summarizeExtraError(data);
+        const { detail: errDetail, stack } = summarizeExtraError(data);
         const errSuffix = errDetail != null && !baseMsg.includes(errDetail) ? ` — ${errDetail}` : "";
         return {
-          time,
-          level,
-          module: moduleName,
-          message: redactLogText(`${baseMsg}${reqSuffix}${errSuffix}`),
-          raw: cleanJson,
+          entry: {
+            time,
+            level,
+            module: moduleName,
+            message: redactLogText(`${baseMsg}${reqSuffix}${errSuffix}`),
+            raw: cleanJson,
+          },
+          stack: stack != null ? redactLogText(stack) : null,
+          isNoisyPoll: isNoisyPollRequest(data),
         };
       }
     }
@@ -315,11 +264,15 @@ function parseAppLogLine(line: string): DaemonLogEntry {
   }
   const clean = redactLogText(stripped);
   return {
-    time: null,
-    level: "raw",
-    module: null,
-    message: clean,
-    raw: clean,
+    entry: {
+      time: null,
+      level: "raw",
+      module: null,
+      message: clean,
+      raw: clean,
+    },
+    stack: null,
+    isNoisyPoll: false,
   };
 }
 
@@ -382,13 +335,13 @@ function isEnoent(err: unknown): boolean {
   return err instanceof Error && "code" in err && err.code === "ENOENT";
 }
 
-function findLatestAppLogPath(): string | null {
+function listRecentAppLogPaths(maxCount: number): string[] {
   const logDir = join(resolveDataDir(), "logs");
   let names: string[];
   try {
     names = readdirSync(logDir);
   } catch (err) {
-    if (isEnoent(err)) return null;
+    if (isEnoent(err)) return [];
     throw err;
   }
 
@@ -406,12 +359,12 @@ function findLatestAppLogPath(): string | null {
   }
 
   candidates.sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
-  return candidates[0]?.fullPath ?? null;
+  return candidates.slice(0, maxCount).map((entry) => entry.fullPath);
 }
 
 function resolveLogSourceFile(source: DaemonLogSource): { path: string | null; maxBytes: number } {
-  if (source === "app") return { path: findLatestAppLogPath(), maxBytes: APP_LOG_READ_BYTES };
-  if (source === "stderr") return { path: daemonStderrPath(), maxBytes: STDERR_READ_BYTES };
+  if (source === "app") return { path: listRecentAppLogPaths(1)[0] ?? null, maxBytes: VIEWER_APP_LOG_READ_BYTES };
+  if (source === "stderr") return { path: daemonStderrPath(), maxBytes: VIEWER_STDERR_READ_BYTES };
   return { path: daemonExitLogPath(), maxBytes: EXIT_READ_BYTES };
 }
 
@@ -423,20 +376,6 @@ function readLogLines(filePath: string, maxBytes: number): { exists: boolean; li
   if (truncated && split.length > 1) split.shift();
   const lines = split.filter((line) => line.trim().length > 0);
   return { exists: true, lines, truncated };
-}
-
-export async function getDaemonEnvironment(): Promise<DaemonEnvironment> {
-  return daemonEnvironmentSchema.parse({
-    version: CITEMINE_VERSION,
-    build: await citemineBuildId(),
-    commitHash: citemineCommitHash(),
-    builtAt: citemineBuildTime(),
-    runtimeMode: citemineRuntimeMode(),
-    platform: process.platform,
-    arch: process.arch,
-    osRelease: os.release(),
-    nodeVersion: process.version,
-  });
 }
 
 export async function readDaemonLogs(opts: {
@@ -469,46 +408,101 @@ export async function readDaemonLogs(opts: {
     });
   }
 
-  const parsed = lines.map((line) =>
-    opts.source === "app"
-      ? parseAppLogLine(line)
-      : opts.source === "exit"
-        ? parseExitLogLine(line)
-        : parseStderrLine(line),
-  );
-  const filtered =
-    opts.source === "app" ? parsed.filter((entry) => levelMatchesFilter(entry.level, opts.level)) : parsed;
-  const entries = filtered.slice(-opts.limit);
+  let entriesPool: DaemonLogEntry[];
+  if (opts.source === "app") {
+    entriesPool = lines
+      .map(parseAppLogLineDetailed)
+      .filter((item) => !item.isNoisyPoll && levelMatchesFilter(item.entry.level, opts.level))
+      .map((item) => item.entry);
+  } else if (opts.source === "exit") {
+    entriesPool = lines.map(parseExitLogLine);
+  } else {
+    entriesPool = lines.map(parseStderrLine);
+  }
+
+  const entries = entriesPool.slice(-opts.limit);
 
   return daemonLogsResponseSchema.parse({
     environment,
     source: opts.source,
     fileName: basename(filePath),
     entries,
-    totalLines: filtered.length,
-    truncated: byteTruncated || filtered.length > opts.limit,
+    totalLines: entriesPool.length,
+    truncated: byteTruncated || entriesPool.length > opts.limit,
   });
 }
 
+function formatExportEntryWithStack(item: ParsedAppLine): string {
+  const header = formatDaemonLogEntry(item.entry);
+  if (item.stack == null) return header;
+  const indented = item.stack
+    .split(/\r?\n/)
+    .map((line) => `    ${line}`)
+    .join("\n");
+  return `${header}\n${indented}`;
+}
+
 export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport> {
-  const environment = await getDaemonEnvironment();
+  const about = await getDaemonAbout();
+  const { environment, license, repositoryUrl, dependencies, paths } = about;
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, "0");
   const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
   const fileName = `citemine-diagnostics-${stamp}.txt`;
 
-  const [appLogs, stderrLogs, exitLogs] = await Promise.all([
-    readDaemonLogs({ source: "app", level: "all", limit: 400 }),
-    readDaemonLogs({ source: "stderr", level: "all", limit: 200 }),
-    readDaemonLogs({ source: "exit", level: "all", limit: 10 }),
-  ]);
+  // Read up to the 2 most recent app logs (chronological order: older -> newer) so diagnostics
+  // stay useful right after midnight rotation or a restart.
+  const appFilesNewestFirst = listRecentAppLogPaths(EXPORT_MAX_APP_FILES);
+  const appFiles = [...appFilesNewestFirst].reverse();
+  const appFileNames: string[] = [];
+  const allParsedApp: ParsedAppLine[] = [];
+  let remainingBytes = EXPORT_APP_LOG_READ_BYTES;
+
+  // Give priority budget to the newest file first, then use remaining budget for the previous file.
+  const perFileLines = new Map<string, string[]>();
+  for (const filePath of appFilesNewestFirst) {
+    if (remainingBytes <= 0) break;
+    const { exists, lines } = readLogLines(filePath, remainingBytes);
+    if (!exists) continue;
+    perFileLines.set(filePath, lines);
+    const approxBytes = lines.reduce((sum, line) => sum + Buffer.byteLength(line, "utf8") + 1, 0);
+    remainingBytes = Math.max(0, remainingBytes - approxBytes);
+  }
+  for (const filePath of appFiles) {
+    const lines = perFileLines.get(filePath);
+    if (lines == null) continue;
+    appFileNames.push(basename(filePath));
+    for (const line of lines) allParsedApp.push(parseAppLogLineDetailed(line));
+  }
+
+  let omittedPollCount = 0;
+  const signalAppEntries: ParsedAppLine[] = [];
+  const warnErrorEntries: ParsedAppLine[] = [];
+  for (const item of allParsedApp) {
+    if (item.isNoisyPoll) {
+      omittedPollCount += 1;
+      continue;
+    }
+    signalAppEntries.push(item);
+    if (item.entry.level === "warn" || item.entry.level === "error" || item.entry.level === "fatal") {
+      warnErrorEntries.push(item);
+    }
+  }
+
+  const exportedWarnErrors = warnErrorEntries.slice(-EXPORT_WARN_ERROR_LIMIT);
+  const exportedAppLogs = signalAppEntries.slice(-EXPORT_APP_LOG_LIMIT);
+
+  const stderrPath = daemonStderrPath();
+  const stderrRead = readLogLines(stderrPath, EXPORT_STDERR_READ_BYTES);
+  const stderrEntries = stderrRead.lines.map(parseStderrLine).slice(-EXPORT_STDERR_LIMIT);
+
+  const exitPath = daemonExitLogPath();
+  const exitRead = readLogLines(exitPath, EXIT_READ_BYTES);
+  const exitEntries = exitRead.lines.map(parseExitLogLine).slice(-EXPORT_EXIT_LIMIT);
 
   const recentErrors = [
-    ...exitLogs.entries.slice(-3).map(formatDaemonLogEntry),
-    ...appLogs.entries
-      .filter((entry) => entry.level === "error" || entry.level === "fatal" || entry.level === "warn")
-      .slice(-8)
-      .map(formatDaemonLogEntry),
+    ...exitEntries.slice(-3).map(formatDaemonLogEntry),
+    ...exportedWarnErrors.slice(-8).map((item) => formatDaemonLogEntry(item.entry)),
   ].slice(-8);
 
   const buildMetaParts = [
@@ -518,24 +512,49 @@ export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport>
   ];
   const versionSummary = `${environment.version} (${buildMetaParts.join(", ")})`;
 
+  const appHeaderNote = [
+    appFileNames.length > 0 ? appFileNames.join(" -> ") : "none",
+    `last ${exportedAppLogs.length} of ${signalAppEntries.length} events`,
+    ...(omittedPollCount > 0 ? [`${omittedPollCount} 2xx poll requests omitted`] : []),
+  ].join(", ");
+
   const sections: string[] = [
     "=== CiteMine Diagnostics Bundle (Redacted) ===",
-    `Exported at: ${now.toISOString()}`,
-    `Version:     ${versionSummary}`,
-    `Platform:    ${environment.platform} ${environment.arch} (OS ${environment.osRelease})`,
-    `Node:        ${environment.nodeVersion}`,
-    "Note:        API keys, tokens, hostnames, and local home usernames have been automatically redacted.",
+    `Exported at:  ${now.toISOString()}`,
+    `Version:      ${versionSummary}`,
+    `Commit:       ${environment.commitHash ?? "(unknown)"}`,
+    `Built at:     ${environment.builtAt ?? "(live dev)"}`,
+    `Runtime mode: ${environment.runtimeMode}`,
+    `Build ID:     ${environment.build ?? "(none)"}`,
+    `License:      ${license}`,
+    `Repository:   ${repositoryUrl}`,
+    `Platform:     ${environment.platform} ${environment.arch} (OS ${environment.osRelease})`,
+    `Node:         ${environment.nodeVersion}`,
+    "Note:         API keys, tokens, passwords, and hostnames have been automatically redacted.",
     "",
-    `=== Unclean Daemon Exits (${exitLogs.fileName ?? "none"}) ===`,
-    exitLogs.entries.length > 0
-      ? exitLogs.entries.map(formatDaemonLogEntry).join("\n")
-      : "(no unexpected exits recorded)",
+    "=== Core Dependencies ===",
+    ...dependencies.map((dep) => `- ${dep.name}: ${dep.version}`),
     "",
-    `=== Daemon Stderr (${stderrLogs.fileName ?? "none"}) ===`,
-    stderrLogs.entries.length > 0 ? stderrLogs.entries.map((entry) => entry.message).join("\n") : "(empty)",
+    "=== Local Paths ===",
+    `Data dir:     ${paths.dataDir}`,
+    `Database:     ${paths.databasePath}`,
+    `Log dir:      ${paths.logDir}`,
+    `Resources:    ${paths.resourcesDir}`,
+    `Executable:   ${paths.execPath}`,
     "",
-    `=== Application Logs (${appLogs.fileName ?? "none"}, last ${appLogs.entries.length} lines) ===`,
-    appLogs.entries.length > 0 ? appLogs.entries.map(formatDaemonLogEntry).join("\n") : "(empty)",
+    `=== Unclean Daemon Exits (${exitRead.exists ? basename(exitPath) : "none"}, ${exitEntries.length} entries) ===`,
+    exitEntries.length > 0 ? exitEntries.map(formatDaemonLogEntry).join("\n") : "(no unexpected exits recorded)",
+    "",
+    `=== Daemon Stderr (${stderrRead.exists ? basename(stderrPath) : "none"}, ${stderrEntries.length} lines) ===`,
+    stderrEntries.length > 0 ? stderrEntries.map((entry) => entry.message).join("\n") : "(empty)",
+    "",
+    `=== Warnings & Errors (${exportedWarnErrors.length} of ${warnErrorEntries.length}, with stack traces) ===`,
+    exportedWarnErrors.length > 0
+      ? exportedWarnErrors.map(formatExportEntryWithStack).join("\n")
+      : "(no warnings or errors recorded)",
+    "",
+    `=== Application Logs (${appHeaderNote}) ===`,
+    exportedAppLogs.length > 0 ? exportedAppLogs.map((item) => formatDaemonLogEntry(item.entry)).join("\n") : "(empty)",
     "",
   ];
 
