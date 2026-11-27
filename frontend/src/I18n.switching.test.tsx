@@ -48,15 +48,15 @@ it("switches the existing API banner and DR connection failure together without 
       </Routes>
     </MemoryRouter>,
   );
-  await screen.findByText("没能取得这次运行的最新状态");
-  expect(screen.getAllByText("CiteMine 后端没有响应，它的进程可能已经退出。")).toHaveLength(2);
+  await screen.findByText("无法获取本次运行的最新状态");
+  expect(screen.getAllByText("CiteMine 后端无响应，进程可能已退出。")).toHaveLength(2);
   expect(screen.getByRole("button", { name: /时间线/ })).toBeInTheDocument();
   const calls = vi.mocked(reconnectQuery).mock.calls.length;
 
   fireEvent.click(screen.getByTitle("切换语言"));
-  await screen.findByText("Couldn't load this run's latest state");
-  expect(screen.getAllByText("The CiteMine backend isn't answering: its process may have stopped.")).toHaveLength(2);
-  expect(screen.queryByText("CiteMine 后端没有响应，它的进程可能已经退出。")).not.toBeInTheDocument();
+  await screen.findByText("Unable to load the latest state for this run");
+  expect(screen.getAllByText("The CiteMine backend is not responding; its process may have exited.")).toHaveLength(2);
+  expect(screen.queryByText("CiteMine 后端无响应，进程可能已退出。")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /Timeline/ })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Research notes" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Reconnect" })).toBeInTheDocument();
@@ -73,5 +73,5 @@ it("keeps a pending API failure translatable when it completes after the languag
   setLanguage("en");
   rejectRequest?.(failure);
   await pending;
-  expect(messageText(useLibraryStore.getState().error ?? "")).toBe("The CiteMine backend isn't answering: its process may have stopped.");
+  expect(messageText(useLibraryStore.getState().error ?? "")).toBe("The CiteMine backend is not responding; its process may have exited.");
 });

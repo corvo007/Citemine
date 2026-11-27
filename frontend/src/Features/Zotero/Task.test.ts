@@ -143,7 +143,7 @@ describe("Zotero result summary", () => {
       "1 written before",
       "1 failed",
     ]);
-    expect(exported.notes.map(messageText)).toEqual(["1 of them have no local PDF: metadata and link only."]);
+    expect(exported.notes.map(messageText)).toEqual(["1 item(s) have no local PDF; wrote metadata and link only."]);
     setLanguage("zh");
   });
 });

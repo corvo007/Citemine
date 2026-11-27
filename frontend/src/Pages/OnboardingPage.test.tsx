@@ -88,7 +88,7 @@ describe("OnboardingPage key check", () => {
   it("keeps a rejected key unsaved and says so", async () => {
     apiMock.testModel.mockRejectedValue(new errors.ApiError(401, "401 status code (no body)"));
     openSiliconFlow("sk-wrong");
-    expect(await screen.findByText(/没有通过验证|was rejected/)).toBeInTheDocument();
+    expect(await screen.findByText(/验证失败|was rejected/)).toBeInTheDocument();
     expect(apiMock.saveLlmProviders).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "onboarding.saveUnverified" })).toBeNull();
   });

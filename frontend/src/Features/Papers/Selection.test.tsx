@@ -123,10 +123,10 @@ it("picks papers in the list instead of opening them, and exports or adds the pi
   expect(exported()).toEqual([["p2", "p1", "p3"]]);
   await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
   fireEvent.click(screen.getByRole("button", { name: "加入库…" }));
-  const dialog = await screen.findByRole("dialog", { name: "把 3 篇论文加入库" });
+  const dialog = await screen.findByRole("dialog", { name: "将 3 篇论文加入库" });
   fireEvent.click(within(dialog).getByRole("button", { name: "加入库…" }));
   expect(await within(dialog).findByText("已加入 2 篇")).toBeInTheDocument();
-  expect(within(dialog).getByText("1 篇已在这个库里")).toBeInTheDocument();
+  expect(within(dialog).getByText("1 篇已在该库中")).toBeInTheDocument();
   expect(tag.mock.calls).toEqual([
     ["p2", "lib-bnct"],
     ["p1", "lib-bnct"],

@@ -58,7 +58,7 @@ it("writes the papers the menu would export into a chosen Zotero collection and 
   expect(collect).toHaveBeenCalledTimes(1);
   const dialog = await screen.findByRole("dialog");
   expect(within(dialog).getByText(/将 2 篇论文写入 Zotero。/)).toHaveTextContent(
-    "另有 1 条试验、说明书等记录没有文献条目，不写入。",
+    "另有 1 条临床试验、药品说明书等非文献记录，已跳过。",
   );
   expect(await within(dialog).findByText("Debug Bridge 可用")).toBeInTheDocument();
   const collection = within(dialog).getByLabelText("Zotero 集合");
@@ -92,7 +92,7 @@ it("writes the papers the menu would export into a chosen Zotero collection and 
   expect(await within(dialog).findByText("写入完成")).toBeInTheDocument();
   expect(within(dialog).getByText("新建条目 1 条")).toBeInTheDocument();
   expect(within(dialog).getByText("关联已有条目 1 条")).toBeInTheDocument();
-  expect(within(dialog).getByText("其中 1 条没有本地 PDF，只写入元数据和链接。")).toBeInTheDocument();
+  expect(within(dialog).getByText("其中 1 条无本地 PDF，仅写入元数据与链接。")).toBeInTheDocument();
   fireEvent.keyDown(dialog, { key: "Escape" });
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
@@ -169,7 +169,7 @@ it("downloads the cited papers and says which it left out: other sources, and pa
   await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
   expect(
     await screen.findByText(
-      "已跳过 1 条非论文来源（试验、标签、数据库记录） 1 篇论文没有标题、DOI 或 PMID，未写入文件",
+      "已跳过 1 条非论文来源（试验、标签、数据库记录） 1 篇论文缺少标题、DOI 或 PMID，已跳过",
     ),
   ).toBeInTheDocument();
 });
@@ -179,6 +179,6 @@ it("opens nothing when the answer cites no papers", () => {
   renderMenu(() => ({ paperIds: [], skipped: 2 }));
   fireEvent.click(screen.getByRole("button", { name: /写入 Zotero…/ }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  expect(screen.getByText("没有引用的论文可导出")).toBeInTheDocument();
+  expect(screen.getByText("无可导出的引用论文")).toBeInTheDocument();
   expect(status).not.toHaveBeenCalled();
 });

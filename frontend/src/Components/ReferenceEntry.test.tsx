@@ -67,7 +67,7 @@ it("opens a reference from its entry, and while picking toggles its paper instea
   expect(references.onOpen).toHaveBeenCalledTimes(1);
   // A trial has no paper to pick: it says so and still opens.
   const trial = screen.getByRole("button", { name: /NCT01234567/u });
-  expect(trial.querySelector("[title]")).toHaveAttribute("title", "不是库里的论文，不能导出或加入库");
+  expect(trial.querySelector("[title]")).toHaveAttribute("title", "非本地库论文，无法导出或加入论文库");
   fireEvent.click(trial);
   expect(references.onOpen).toHaveBeenLastCalledWith(2);
   expect(document.getElementById("ref-3")).toHaveAttribute("role", "checkbox");

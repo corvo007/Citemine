@@ -118,8 +118,8 @@ it("imports a chosen collection into a chosen library, shows its progress, stops
   );
   expect(screen.getByText("正在从 Zotero 导入…")).toBeInTheDocument();
   expect(screen.getByText("Zotero 中有 6 条文献，5 条待导入")).toBeInTheDocument();
-  expect(screen.getByTitle("Paper without PDF: 没有 PDF 附件，已跳过")).toHaveTextContent(
-    "没有 PDF 附件，已跳过Paper without PDF",
+  expect(screen.getByTitle("Paper without PDF: 无 PDF 附件，已跳过")).toHaveTextContent(
+    "无 PDF 附件，已跳过Paper without PDF",
   );
   expect(localStorage.getItem(ZOTERO_TASK_KEY)).toBe("zotero-import-1");
 
@@ -227,20 +227,20 @@ it("shows where a library's sync stands and warns when it would follow another c
   await waitFor(() => expect(state).toHaveTextContent(/上次同步：.+，集合：领域核心/));
   const collection = within(dialog).getByLabelText("Zotero 集合");
   expect(collection).toHaveValue("COLA");
-  expect(state).not.toHaveTextContent("与上次同步的集合不同");
+  expect(state).not.toHaveTextContent("所选集合与上次同步不一致");
 
   fireEvent.change(collection, { target: { value: "COLB" } });
-  expect(state).toHaveTextContent("与上次同步的集合不同：这次会从头比对所选集合。");
+  expect(state).toHaveTextContent("所选集合与上次同步不一致，本次将执行全量比对。");
 
   // A collection the user picked stays when the library changes, to a never-synced one or back to one
   // whose cursor follows another collection (which the sync state then points out).
   const libraryPicker = within(dialog).getByLabelText("同步的库");
   fireEvent.change(libraryPicker, { target: { value: "lib-b" } });
-  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("这个库还没有与 Zotero 同步过。");
+  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("该论文库尚未与 Zotero 同步。");
   expect(collection).toHaveValue("COLB");
   fireEvent.change(libraryPicker, { target: { value: "lib-a" } });
   expect(collection).toHaveValue("COLB");
-  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("与上次同步的集合不同");
+  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("所选集合与上次同步不一致");
   fireEvent.change(libraryPicker, { target: { value: "lib-b" } });
   fireEvent.click(within(dialog).getByRole("button", { name: "开始同步" }));
   expect(streamZoteroTask).toHaveBeenCalledWith(
@@ -284,7 +284,7 @@ it("makes the user choose when a library's cursor does not say which collection 
 
   fireEvent.click(await screen.findByRole("button", { name: "同步" }));
   const dialog = await screen.findByRole("dialog");
-  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("没有记下同步时间和集合");
+  expect(within(dialog).getByTestId("zotero-sync-state")).toHaveTextContent("缺少同步时间与集合信息");
   const collection = within(dialog).getByLabelText("Zotero 集合");
   await within(dialog).findByRole("option", { name: /处方优化 · 2/ });
   expect(collection).toHaveValue("__unchosen__");
@@ -309,16 +309,16 @@ it("shows a followed collection that is gone from Zotero as gone, and syncs only
   fireEvent.click(await screen.findByRole("button", { name: "同步" }));
   const dialog = await screen.findByRole("dialog");
   expect(
-    await within(dialog).findByText("这个集合已不在 Zotero 中（已删除或移入回收站），请重新选择。"),
+    await within(dialog).findByText("该集合已不存在于 Zotero 中（可能已被删除或移入回收站），请重新选择。"),
   ).toBeInTheDocument();
   const collection = within(dialog).getByLabelText<HTMLSelectElement>("Zotero 集合");
   expect(collection).toHaveValue("TRASHED1");
-  expect(collection.selectedOptions[0]).toHaveTextContent("已删除或看不到的集合 TRASHED1");
+  expect(collection.selectedOptions[0]).toHaveTextContent("已删除或不可见的集合 TRASHED1");
   const start = within(dialog).getByRole("button", { name: "开始同步" });
   expect(start).toBeDisabled();
 
   fireEvent.change(collection, { target: { value: "COLA" } });
-  expect(within(dialog).queryByText(/这个集合已不在 Zotero 中/)).not.toBeInTheDocument();
+  expect(within(dialog).queryByText(/该集合已不存在于 Zotero 中/)).not.toBeInTheDocument();
   fireEvent.click(start);
   expect(streamZoteroTask).toHaveBeenCalledWith(
     { action: "sync", libraryId: "lib-t", collectionKey: "COLA" },
@@ -358,5 +358,5 @@ it("says when Zotero or the Debug Bridge is not available, with what to do and a
   status.mockResolvedValue({ available: true, error: null, bridgeAvailable: null, bridgeError: null });
   fireEvent.click(screen.getByRole("button", { name: "重新检查 Zotero" }));
   expect(await screen.findByText("未填写 Debug Bridge token")).toBeInTheDocument();
-  expect(screen.getByText(/extensions\.zotero\.debug-bridge\.token 设一个随机长串/)).toBeInTheDocument();
+  expect(screen.getByText(/extensions\.zotero\.debug-bridge\.token 设为随机长字符串/)).toBeInTheDocument();
 });

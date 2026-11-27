@@ -4,7 +4,7 @@ export const drNotesStrings = {
     intro:
       "各智能体完成时写给下一步的交接：协调者对领域的摸底判断、每个研究员就其子问题的发现、评估者的就绪评估和审稿人的总评。",
     emptyRunning: "研究笔记会在各智能体完成后出现",
-    emptyFinished: "这次运行没有记录研究笔记（2026-10-27 之后的运行才记录）",
+    emptyFinished: "本次运行未记录研究笔记（仅 2026-10-27 之后的运行支持记录）",
     notesRunningTitle: "研究笔记整理中",
     notesRunningDesc: "各智能体在完成子任务交接时，会将领域摸底、证据评估与交接笔记实时同步至此。",
     notesEmptyTitle: "未记录研究笔记",
@@ -32,15 +32,15 @@ export const drNotesStrings = {
     impactCritical: "严重",
     impactMajor: "重要",
     impactMinor: "次要",
-    unrecorded: "另有 {{count}} 条必改意见：这次运行没有记录修订的处理结果，未列出。",
+    unrecorded: "另有 {{count}} 条必改意见未记录修订结果，暂未列出。",
     back: "返回写作笔记",
-    notInReport: "报告没有引用这篇论文：这是研究过程中读到、最终没有采用的段落。",
+    notInReport: "报告未引用该论文：此段落仅在调研阶段参考，最终未采纳。",
   },
   en: {
     intro:
       "What each agent handed on when it finished: the coordinator's survey of the field, each researcher's findings on its sub-question, the evaluator's readiness assessment and the reviewer's verdict.",
     emptyRunning: "Research notes appear as the agents finish.",
-    emptyFinished: "This run recorded no research notes (only runs after 2026-10-27 do).",
+    emptyFinished: "No research notes were recorded for this run (supported for runs after 2026-10-27).",
     notesRunningTitle: "Research notes in progress",
     notesRunningDesc: "Agents sync their field surveys, evidence evaluations, and handoff notes here upon completing subtasks.",
     notesEmptyTitle: "No research notes recorded",
@@ -69,8 +69,8 @@ export const drNotesStrings = {
     impactMajor: "Major",
     impactMinor: "Minor",
     unrecorded:
-      "{{count}} more required findings are not listed: this run did not record how the revision handled them.",
+      "{{count}} additional required finding(s) are not listed because revision outcomes were not recorded.",
     back: "Back to the writing notes",
-    notInReport: "The report does not cite this paper: the run read this passage but did not use it.",
+    notInReport: "Not cited in the final report: this passage was reviewed during research but not included.",
   },
 } as const;

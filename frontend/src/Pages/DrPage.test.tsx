@@ -118,7 +118,7 @@ describe("DR route replay", () => {
   });
 
   it("offers to reconnect, not to resume, when only the stream failed", async () => {
-    reconnectQueryMock.mockRejectedValueOnce(new Error("CiteMine 后端没有响应，它的进程可能已经退出。"));
+    reconnectQueryMock.mockRejectedValueOnce(new Error("CiteMine 后端无响应，进程可能已退出。"));
     // Reconnecting asks for the run's snapshot, which replaces the page's state in one update.
     reconnectQueryMock.mockImplementationOnce(async (_queryId, _afterSeq, handlers) => {
       handlers.onReplay?.([{ type: "answer_delta", data: { text: "restored report" } }, { type: "done", data: {} }]);
@@ -135,7 +135,7 @@ describe("DR route replay", () => {
     );
 
     const notice = await screen.findByRole("alert");
-    expect(notice).toHaveTextContent("CiteMine 后端没有响应，它的进程可能已经退出。");
+    expect(notice).toHaveTextContent("CiteMine 后端无响应，进程可能已退出。");
     // The run did not fail: no "failed" status and no resume.
     expect(screen.queryByRole("button", { name: /从上次完成的阶段继续|Continue from/ })).not.toBeInTheDocument();
     expect(useDrStore.getState().error).toBeNull();

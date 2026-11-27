@@ -54,7 +54,7 @@ describe("apiFetch", () => {
     expect(error.status).toBe(400);
     expect(runRefusalSection(error.displayMessage)).toBe("roles");
     expect(error.message).toContain("查询规划、DR 写作");
-    expect(error.message).toContain("没有启用的搜索源");
+    expect(error.message).toContain("未启用任何搜索源");
   });
 
   it("points a refusal without roles at the section that fixes it, and keeps other errors as the backend wrote them", async () => {
@@ -70,7 +70,7 @@ describe("apiFetch", () => {
     const refusal: unknown = await apiFetch("/api/queries").catch((err: unknown) => err);
     if (!(refusal instanceof ApiError)) throw new Error("expected an ApiError");
     expect(runRefusalSection(refusal.displayMessage)).toBe("reranker");
-    expect(refusal.message).toContain("Reranker 没有填 Base URL");
+    expect(refusal.message).toContain("Reranker 未填写 Base URL");
 
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify({ error: "Query not found" }), {
@@ -116,8 +116,8 @@ describe("apiFetch", () => {
 
     const error: unknown = await apiFetch("/api/settings/retrieval").catch((err: unknown) => err);
     if (!(error instanceof ApiError)) throw new Error("expected an ApiError");
-    expect(error.message).toContain("FTS 权重：要大于 0");
-    expect(error.message).toContain("服务地址：要填 http:// 或 https:// 开头的地址");
+    expect(error.message).toContain("FTS 权重：须大于 0");
+    expect(error.message).toContain("服务地址：须以 http:// 或 https:// 开头");
     expect(error.message).not.toContain("Validation failed");
   });
 

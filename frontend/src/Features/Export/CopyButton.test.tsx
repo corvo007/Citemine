@@ -51,6 +51,6 @@ describe("writePlainText without the async clipboard", () => {
     await i18n.changeLanguage("zh");
     vi.stubGlobal("navigator", { ...navigator, clipboard: undefined });
     document.execCommand = vi.fn(() => false);
-    await expect(writePlainText("[Smith 2024] Title")).rejects.toThrow("浏览器没有允许写入剪贴板");
+    await expect(writePlainText("[Smith 2024] Title")).rejects.toThrow("浏览器拒绝访问剪贴板");
   });
 });

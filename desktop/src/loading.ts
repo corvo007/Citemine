@@ -1,8 +1,8 @@
 import type { ShellLanguage } from "./menu.js";
 
 const TEXT = {
-  zh: { title: "正在启动 CiteMine…", hint: "第一次打开要准备本地组件，可能要半分钟左右。" },
-  en: { title: "Starting CiteMine…", hint: "The first launch prepares local components and can take about half a minute." },
+  zh: { title: "正在启动 CiteMine…", hint: "首次启动需初始化本地组件，预计耗时约 30 秒。" },
+  en: { title: "Starting CiteMine…", hint: "First launch initializes local components and takes about 30 seconds." },
 } as const;
 
 /**

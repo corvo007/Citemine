@@ -98,11 +98,11 @@ it("says above the list why passages carry no explanation, with the way to the m
   );
   const page = render(view({ code: "evidence_rationale_unavailable", message: "No judge model configured" }));
   const notice = screen.getByTestId("evidence-rationale-notice");
-  expect(notice).toHaveTextContent("「证据判读」角色没有可用的模型");
+  expect(notice).toHaveTextContent("「证据判读」角色无可用模型");
   // It sits at the top of the panel, before any card.
   const panel = screen.getByTestId("search-evidence-panel");
   expect(panel.querySelector("[data-testid='evidence-rationale-notice'] ~ div article")).not.toBeNull();
-  expect(within(notice).getByRole("link", { name: "去「模型角色」设置" })).toHaveAttribute(
+  expect(within(notice).getByRole("link", { name: "前往「模型角色」" })).toHaveAttribute(
     "href",
     "/settings?section=roles",
   );
@@ -116,11 +116,11 @@ it("says above the list why passages carry no explanation, with the way to the m
     }),
   );
   const failed = screen.getByTestId("evidence-rationale-notice");
-  expect(failed).toHaveTextContent("5 条证据未能说明相关性：AuthError: bad key");
+  expect(failed).toHaveTextContent("5 条证据相关性分析失败：AuthError: bad key");
   expect(within(failed).queryByRole("link")).toBeNull();
 
   page.rerender(view({ code: "evidence_rationale_failed", message: "Could not explain 1 of 67", count: 1, error: null }));
-  expect(screen.getByTestId("evidence-rationale-notice")).toHaveTextContent("1 条证据模型没有给出相关性说明");
+  expect(screen.getByTestId("evidence-rationale-notice")).toHaveTextContent("模型未对 1 条证据返回相关性说明");
 });
 
 it("names an aspect nearly every relevant passage gives once above the list, and marks the cards that lack it", () => {
@@ -151,7 +151,7 @@ it("names an aspect nearly every relevant passage gives once above the list, and
       />
     </VirtuosoMockContext.Provider>,
   );
-  expect(screen.getByText("剂量 几乎每条都回答了，卡片上只标出未回答的")).toBeInTheDocument();
+  expect(screen.getByText("绝大多数证据已覆盖「剂量」，卡片仅标注未覆盖项")).toBeInTheDocument();
   const cards = screen.getAllByRole("button", { name: /Paper \d+/u });
   const card = (i: number) => cards.find((element) => element.textContent?.includes(`Paper ${i}`) === true);
   expect(within(card(0) ?? document.body).queryByText("剂量")).toBeNull();
