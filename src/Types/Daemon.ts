@@ -44,3 +44,87 @@ export const startupErrorSchema = z.object({
 export type StartupFailure = z.infer<typeof startupErrorSchema>;
 
 export const daemonExitActionSchema = z.object({ action: z.literal("dismiss") });
+
+export const daemonLogSourceSchema = z.enum(["app", "stderr", "exit"]);
+export type DaemonLogSource = z.infer<typeof daemonLogSourceSchema>;
+
+export const daemonLogLevelFilterSchema = z.enum(["all", "warn", "error"]);
+export type DaemonLogLevelFilter = z.infer<typeof daemonLogLevelFilterSchema>;
+
+export const daemonLogLevelSchema = z.enum(["debug", "info", "warn", "error", "fatal", "raw"]);
+export type DaemonLogLevel = z.infer<typeof daemonLogLevelSchema>;
+
+export const daemonLogEntrySchema = z.object({
+  time: z.string().nullable(),
+  level: daemonLogLevelSchema,
+  module: z.string().nullable(),
+  message: z.string(),
+  raw: z.string(),
+});
+export type DaemonLogEntry = z.infer<typeof daemonLogEntrySchema>;
+
+export const daemonRuntimeModeSchema = z.enum(["dev", "bundle", "release", "sea"]);
+export type DaemonRuntimeMode = z.infer<typeof daemonRuntimeModeSchema>;
+
+export const daemonEnvironmentSchema = z.object({
+  version: z.string().min(1),
+  build: z.string().min(1).nullable(),
+  commitHash: z.string().min(1).nullable(),
+  builtAt: z.string().min(1).nullable(),
+  runtimeMode: daemonRuntimeModeSchema,
+  platform: z.string().min(1),
+  arch: z.string().min(1),
+  osRelease: z.string().min(1),
+  nodeVersion: z.string().min(1),
+});
+export type DaemonEnvironment = z.infer<typeof daemonEnvironmentSchema>;
+
+export const daemonAboutDependencySchema = z.object({
+  name: z.string().min(1),
+  version: z.string().min(1),
+});
+export type DaemonAboutDependency = z.infer<typeof daemonAboutDependencySchema>;
+
+export const daemonAboutPathsSchema = z.object({
+  dataDir: z.string().min(1),
+  databasePath: z.string().min(1),
+  logDir: z.string().min(1),
+  resourcesDir: z.string().min(1),
+  execPath: z.string().min(1),
+});
+export type DaemonAboutPaths = z.infer<typeof daemonAboutPathsSchema>;
+
+export const daemonAboutSchema = z.object({
+  environment: daemonEnvironmentSchema,
+  license: z.string().min(1),
+  repositoryUrl: z.string().url(),
+  releasesUrl: z.string().url(),
+  dependencies: z.array(daemonAboutDependencySchema),
+  paths: daemonAboutPathsSchema,
+});
+export type DaemonAbout = z.infer<typeof daemonAboutSchema>;
+
+export const daemonLogsQuerySchema = z.object({
+  source: daemonLogSourceSchema.default("app"),
+  level: daemonLogLevelFilterSchema.default("all"),
+  limit: z.coerce.number().int().min(1).max(500).default(200),
+});
+export type DaemonLogsQuery = z.infer<typeof daemonLogsQuerySchema>;
+
+export const daemonLogsResponseSchema = z.object({
+  environment: daemonEnvironmentSchema,
+  source: daemonLogSourceSchema,
+  fileName: z.string().nullable(),
+  entries: z.array(daemonLogEntrySchema),
+  totalLines: z.number().int().min(0),
+  truncated: z.boolean(),
+});
+export type DaemonLogsResponse = z.infer<typeof daemonLogsResponseSchema>;
+
+export const daemonDiagnosticsExportSchema = z.object({
+  fileName: z.string().min(1),
+  content: z.string(),
+  environment: daemonEnvironmentSchema,
+  recentErrors: z.array(z.string()),
+});
+export type DaemonDiagnosticsExport = z.infer<typeof daemonDiagnosticsExportSchema>;

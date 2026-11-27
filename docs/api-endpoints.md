@@ -73,8 +73,11 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 GET  /health          → { status, service: "citemine", version, build, dataDir, frontend }；build 为 SEA 可执行文件哈希，开发构建为 null；frontend 为是否托管界面（tsx 开发版为 false，界面由 Vite 提供）
 POST /shutdown        → 优雅关闭（CLI `citemine stop`）
 POST /shutdown/idle   → 仅在没有运行中任务时关闭，否则 409；发行版客户端替换旧发行版守护进程时使用（`Lib/Server/DaemonClient.ts`）
+GET  /api/daemon/about → DaemonAbout：版本号、Git 提交哈希、SEA 构建哈希、构建时间、运行模式、核心依赖版本与本地数据/日志/资源/可执行文件路径
 GET  /api/daemon/last-exit → DaemonExit | null：上一个守护进程非正常退出（退出码非 0 或被信号终止）时 supervisor 记下的 { exitCode, signal, startedAt, exitedAt, stderrTail }；正常退出（空闲、stop）和启动失败（已由 start-error 报告）不记
 POST /api/daemon/last-exit { action: "dismiss" } → 用户看过后清掉提示；每次异常退出仍留在 logs/daemon-exit.log
+GET  /api/daemon/logs?source=app|stderr|exit&level=all|warn|error&limit=200 → DaemonLogsResponse：脱敏后的近期日志（最新 app.*.log / daemon-stderr.log / daemon-exit.log）与运行环境信息
+GET  /api/daemon/logs/export → DaemonDiagnosticsExport：{ fileName, content, environment, recentErrors }，打包脱敏后的完整诊断文本包（供导出保存与预填 GitHub Issue）
 ```
 
 守护进程由 supervisor 拉起（11-23，`src/Supervisor.ts`）：`ensureDaemon` 分离出 `CITEMINE_ROLE=supervisor` 进程，它再以 `CITEMINE_ROLE=daemon` 启动服务并等待，后端 stderr 写入 `logs/daemon-stderr.log`（每次启动清空，默认只含 warn 及以上），supervisor 以后端的退出码退出。

@@ -2,11 +2,11 @@ import {
   appendFileSync,
   closeSync,
   existsSync,
+  fstatSync,
   openSync,
   readFileSync,
   readSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -30,19 +30,35 @@ export function daemonStderrPath(): string {
 
 const STDERR_TAIL_BYTES = 8 * 1024;
 
-/** The last few KB of a file, decoded leniently: a cut can fall inside a UTF-8 sequence. */
-export function readTail(path: string, bytes = STDERR_TAIL_BYTES): string {
-  if (!existsSync(path)) return "";
-  const size = statSync(path).size;
-  const length = Math.min(size, bytes);
-  const buffer = Buffer.alloc(length);
-  const fd = openSync(path, "r");
+/** Read the tail of a file from a single fd to avoid TOCTOU races during log rotation. */
+export function readTailInfo(
+  path: string,
+  bytes = STDERR_TAIL_BYTES,
+): { exists: boolean; content: string; truncated: boolean } {
+  let fd: number;
   try {
-    readSync(fd, buffer, 0, length, size - length);
+    fd = openSync(path, "r");
+  } catch (err) {
+    if (err instanceof Error && "code" in err && err.code === "ENOENT") {
+      return { exists: false, content: "", truncated: false };
+    }
+    throw err;
+  }
+  try {
+    const size = fstatSync(fd).size;
+    if (size === 0) return { exists: true, content: "", truncated: false };
+    const length = Math.min(size, bytes);
+    const buffer = Buffer.alloc(length);
+    const bytesRead = readSync(fd, buffer, 0, length, size - length);
+    return { exists: true, content: buffer.subarray(0, bytesRead).toString("utf8"), truncated: size > bytes };
   } finally {
     closeSync(fd);
   }
-  return buffer.toString("utf8");
+}
+
+/** The last few KB of a file, decoded leniently: a cut can fall inside a UTF-8 sequence. */
+export function readTail(path: string, bytes = STDERR_TAIL_BYTES): string {
+  return readTailInfo(path, bytes).content;
 }
 
 export function recordDaemonExit(exit: DaemonExit): void {

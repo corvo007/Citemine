@@ -1,0 +1,79 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { z } from "zod";
+import rootPackage from "@root/package.json" with { type: "json" };
+import { resolveDataDir, resolveResource } from "@/Lib/Paths";
+import { getDaemonEnvironment } from "@/Lib/Server/Diagnostics";
+import { CITEMINE_LICENSE } from "@/Lib/Server/Version";
+import { daemonAboutSchema, type DaemonAbout, type DaemonAboutDependency } from "@/Types/Daemon";
+
+const REPOSITORY_URL = "https://github.com/corvo007/Citemine";
+const RELEASES_URL = `${REPOSITORY_URL}/releases`;
+
+const CORE_DEPENDENCIES = [
+  "@citemine/docext",
+  "@lancedb/lancedb",
+  "better-sqlite3",
+  "onnxruntime-node",
+  "hono",
+] as const;
+
+type CoreDependencyName = (typeof CORE_DEPENDENCIES)[number];
+
+const packageVersionSchema = z.object({ version: z.string().min(1) });
+
+function candidatePackageJsonPaths(name: CoreDependencyName): string[] {
+  const segments = name.split("/");
+  if (typeof __CITEMINE_SEA__ !== "undefined" && __CITEMINE_SEA__) {
+    return [join(dirname(process.execPath), "node_modules", ...segments, "package.json")];
+  }
+  if (typeof __CITEMINE_PACKAGED__ !== "undefined" && __CITEMINE_PACKAGED__) {
+    const here = import.meta.dirname;
+    return [
+      join(here, "node_modules", ...segments, "package.json"),
+      resolve(here, "..", "node_modules", ...segments, "package.json"),
+    ];
+  }
+  const repoRoot = resolve(import.meta.dirname, "..", "..", "..");
+  return [
+    ...(name === "@citemine/docext" ? [join(repoRoot, "packages", "docext", "package.json")] : []),
+    join(repoRoot, "node_modules", ...segments, "package.json"),
+  ];
+}
+
+function readInstalledVersion(name: CoreDependencyName): string {
+  for (const candidate of candidatePackageJsonPaths(name)) {
+    if (!existsSync(candidate)) continue;
+    const parsed = packageVersionSchema.safeParse(JSON.parse(readFileSync(candidate, "utf8")));
+    if (parsed.success) return parsed.data.version;
+  }
+  const declared = rootPackage.dependencies[name];
+  return declared.replace(/^[~^]/, "");
+}
+
+function collectCoreDependencies(): DaemonAboutDependency[] {
+  return CORE_DEPENDENCIES.map((name) => ({
+    name,
+    version: readInstalledVersion(name),
+  }));
+}
+
+/** Collects version, build metadata, core engine versions, and local paths for the About page. */
+export async function getDaemonAbout(): Promise<DaemonAbout> {
+  const environment = await getDaemonEnvironment();
+  const dataDir = resolveDataDir();
+  return daemonAboutSchema.parse({
+    environment,
+    license: CITEMINE_LICENSE,
+    repositoryUrl: REPOSITORY_URL,
+    releasesUrl: RELEASES_URL,
+    dependencies: collectCoreDependencies(),
+    paths: {
+      dataDir,
+      databasePath: join(dataDir, "app.db"),
+      logDir: join(dataDir, "logs"),
+      resourcesDir: resolveResource(),
+      execPath: process.execPath,
+    },
+  });
+}

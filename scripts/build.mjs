@@ -26,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { stageLocalDocext } from "./stage-docext.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
 import { shipsResource } from "./resource-filter.mjs";
+import { buildMetadataDefines } from "./build-meta.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const release = process.argv.includes("--release");
@@ -66,7 +67,7 @@ await build({
   format: "esm",
   target: "node22",
   tsconfig: join(root, "tsconfig.json"),
-  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: String(release) },
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: String(release), ...buildMetadataDefines() },
   // Fold the __CITEMINE_PACKAGED__ ternaries and drop the dead dev branches
   // (e.g. the tsx/esm daemon spawn) without mangling identifiers.
   minifySyntax: true,

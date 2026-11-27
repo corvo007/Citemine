@@ -1,10 +1,25 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Server/Validator";
+import { getDaemonAbout } from "@/Lib/Server/About";
 import { dismissDaemonExit, readDaemonExit } from "@/Lib/Server/DaemonExit";
-import { daemonExitActionSchema } from "@/Types/Daemon";
+import { buildDiagnosticsBundle, readDaemonLogs } from "@/Lib/Server/Diagnostics";
+import { daemonExitActionSchema, daemonLogsQuerySchema } from "@/Types/Daemon";
 
 export const daemonRoute = new Hono();
+
+/** GET /api/daemon/about — version, commit hash, build metadata, core dependency versions, and local paths. */
+daemonRoute.get(
+  "/about",
+  describeRoute({
+    tags: ["System"],
+    summary: "应用版本、构建信息与本地路径",
+    description:
+      "返回版本号、Git 提交哈希、构建标识与时间、核心引擎版本以及数据/日志/资源目录路径，用于设置中的「关于」页面。",
+    responses: { 200: { description: "DaemonAbout" } },
+  }),
+  async (c) => c.json(await getDaemonAbout()),
+);
 
 /** GET /api/daemon/last-exit — how the previous daemon ended when it did not exit cleanly, or null. */
 daemonRoute.get(
@@ -32,4 +47,33 @@ daemonRoute.post(
     dismissDaemonExit();
     return c.json({ ok: true });
   },
+);
+
+/** GET /api/daemon/logs — view recent redacted logs (app, stderr, or exit history). */
+daemonRoute.get(
+  "/logs",
+  describeRoute({
+    tags: ["System"],
+    summary: "查看脱敏后的近期运行日志",
+    description: "返回脱敏后的应用日志、stderr 或异常退出历史，用于界面内排查问题。",
+    responses: { 200: { description: "DaemonLogsResponse" } },
+  }),
+  zValidator("query", daemonLogsQuerySchema),
+  async (c) => {
+    const query = c.req.valid("query");
+    return c.json(await readDaemonLogs(query));
+  },
+);
+
+/** GET /api/daemon/logs/export — build a single redacted diagnostic text bundle ready for GitHub issues. */
+daemonRoute.get(
+  "/logs/export",
+  describeRoute({
+    tags: ["System"],
+    summary: "导出脱敏后的诊断日志包",
+    description:
+      "打包环境信息、异常退出记录、stderr 与近期应用日志（自动脱敏密钥与本机用户名），供本地保存或附到 GitHub Issue。",
+    responses: { 200: { description: "DaemonDiagnosticsExport" } },
+  }),
+  async (c) => c.json(await buildDiagnosticsBundle()),
 );

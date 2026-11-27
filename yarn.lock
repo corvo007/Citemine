@@ -1254,6 +1254,11 @@
     d3-selection "^3.0.0"
     d3-transition "^3.0.1"
 
+"@visulima/redact@^5.0.0":
+  version "5.0.0"
+  resolved "https://registry.yarnpkg.com/@visulima/redact/-/redact-5.0.0.tgz#2d5699c4b520f7b744202b2145909dc83695c717"
+  integrity sha512-gDofCBh9YdM7IFQk7m9GZzgVJXiIGhypto49RMwPjlPKxGE9kzL3bM2vwOYnzNX6ARjRUGgYZ7adG1vRmkGAmg==
+
 "@xmldom/xmldom@^0.8.10":
   version "0.8.12"
   resolved "https://registry.npmmirror.com/@xmldom/xmldom/-/xmldom-0.8.12.tgz"

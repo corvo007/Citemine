@@ -35,6 +35,9 @@ import { stageLocalDocext, verifyDocextRuntime } from "./stage-docext.mjs";
 import { shipsOnHost } from "./native-copy.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
 import { shipsResource } from "./resource-filter.mjs";
+import { buildMetadataDefines } from "./build-meta.mjs";
+
+const buildMeta = buildMetadataDefines();
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -108,7 +111,7 @@ await build({
   format: "cjs",
   target: "node22",
   tsconfig: join(root, "tsconfig.json"),
-  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true" },
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true", ...buildMeta },
   minifySyntax: true, // DCE the non-SEA branches (import.meta.dirname etc.)
   external,
   // SEA has no file-based require() — rebind to createRequire so external natives
@@ -135,7 +138,7 @@ await build({
   format: "cjs",
   target: "node22",
   tsconfig: join(root, "tsconfig.json"),
-  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true" },
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true", ...buildMeta },
   minifySyntax: true,
   external,
   banner: { js: "require=require('node:module').createRequire(process.execPath);" },
@@ -159,7 +162,7 @@ await build({
   format: "cjs",
   target: "node22",
   tsconfig: join(root, "tsconfig.json"),
-  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true" },
+  define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true", ...buildMeta },
   minifySyntax: true,
   external,
   banner: { js: "(()=>{require=require('node:module').createRequire(process.execPath);" },
