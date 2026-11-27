@@ -1,5 +1,5 @@
-import oralProtacRaw from "@/data/reports/oral-protac.json";
-import solidStateRaw from "@/data/reports/solid-state-batteries.json";
+import oralProtacRaw from "@/content/reports/oral-protac.json";
+import solidStateRaw from "@/content/reports/solid-state-batteries.json";
 import type { ReportReference, ReportSlug, SampleReport } from "./Types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
