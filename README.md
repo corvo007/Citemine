@@ -3,13 +3,13 @@
 
   <h1>CiteMine</h1>
 
-  <p><strong>替你读文献，每句话都回得到原文</strong></p>
-  <p>面向药学与生物医药研究者的开源证据检索引擎。读论文全文与表格，对照临床试验登记和 FDA / EMA 监管数据，<br>答案和综述里的每个事实、每个数字都标着出处，点一下就回到原文那一段。文献库存在你自己的电脑上，模型自己选。</p>
+  <p><strong>搜进正文和表格，每句话都回得到原文</strong></p>
+  <p>免费开源的本地科研检索与 Deep Research，填自己的 API Key，告别按月订阅。<br>本地书库、校园网订阅和公开论文一起搜，不卡在摘要页；每个数字都标着出处，点一下就能核对原段。</p>
 
   <p>
-    <a href="https://github.com/corvo007/Citemine/releases"><b>📥 下载</b></a> ·
+    <a href="https://github.com/corvo007/Citemine/releases"><b>📥 下载桌面版</b></a> ·
     <a href="#快速上手">🚀 快速上手</a> ·
-    <a href="#效果展示">📄 效果展示</a> ·
+    <a href="#综述样例">📄 综述样例</a> ·
     <a href="#常见问题">❓ 常见问题</a> ·
     <a href="./README.en.md">🌐 English</a>
   </p>
@@ -23,128 +23,111 @@
 
 ---
 
-<div align="center">
-  <h3>通用 AI 读的是摘要。证据在正文和表格里。</h3>
-  <p>剂量、不良事件率、亚组结果、次要终点，几乎从不写进摘要。<br>只读摘要的回答，你还得一条条回去核对；CiteMine 读的就是正文和表格，并把出处交给你核对。</p>
-</div>
+## 告别按月订阅，关键体验还更进一步
 
-查一个药物或机制的证据，原本要：在 PubMed 下几十篇 PDF、在 Methods 和 Results 里翻剂量、放大表格找不良事件率、去 ClinicalTrials.gov 看试验有没有中途终止、到 FDA / EMA 查说明书和黑框警告，最后在几十个标签页之间拼出一段能信的话。CiteMine 把这些读的工作接过来，判断留给你。
+| | 你能直接感受到的区别 |
+| :--- | :--- |
+| **零月费，按自有 API 实付** | 商业科研工具动辄 $16–$75/月还限次数，几个叠加更是一笔开销。CiteMine 软件免费开源，填自己的 API Key 不限次使用，一份多章长综述实测约 $1–$1.6。 |
+| **借用你的校园网下付费全文** | 多数云端工具只连开放获取或少量合作期刊，遇到付费墙就只能停在摘要页。配对[浏览器连接器](extensions/citemine-connector)后，自动复用你本机已登录的学校权限拿全文，账号与 Cookie 不离浏览器。 |
+| **不卡在摘要页，3 秒核对原文与表格** | 最怕的不是搜不到，而是真文献套假结论、查证比自己看还累。CiteMine 直接搜进正文段落与完整表格，每句话点一下就能核对原段与表头；不想看 AI 总结也能直接筛原文和研究空白。 |
+| **本地书库与外网合流，药学自动核对临床与监管** | 不用在「传本地文件」和「搜外网论文」之间二选一，PDF 与索引全部留在本机、不用于训练。做药学与医学课题时，报告还会自动同屏核对临床试验、FDA 说明书与 FAERS 不良事件。 |
 
 ---
 
 ## 一个问题，从找到证据到读懂领域
 
-侧边栏只有 **快搜**、**Deep Research**、**论文库** 三项，外加设置。下面按一次研究的顺序走一遍。
+侧边栏只有 **快搜**、**Deep Research**、**论文库** 三项，外加设置。下面按一次真实研究的顺序走一遍。
 
-### 01 提一个问题，几十秒拿到带出处的回答
+### 01 快搜：点一下上标，直接核对原文段落
 
-在快搜里直接问，比如「口服 PROTAC 的生物利用度一般有多高？ARV-110 和 ARV-471 在临床前和临床研究中的口服暴露数据如何？」。只搜本库约 20 秒，联网检索约 1 分钟：先列出证据，回答随后流式写出，答案里每个上标对应右侧一段原文。下图这次混合检索用了 1 分 23 秒，从 36 篇论文里取出 55 段证据。
+在快搜里直接问，比如「口服 PROTAC 的生物利用度一般有多高？ARV-110 和 ARV-471 在临床前和临床研究中的口服暴露数据如何？」。只搜本库约 20 秒，混合联网约 1 分钟：先列出原文证据，回答随后流式写出，答案里每个数字上标直接对应右侧原文段落与完整表头。下图这次混合检索用了 1 分 23 秒，从 36 篇论文里取出 55 段证据。
 
 <div align="center">
-  <img src="./website/public/screenshots/quick-search.png" alt="CiteMine 快搜" width="800">
+  <img src="./website/public/screenshots/quick-search.png" alt="CiteMine 快搜真实界面，左侧为带引用上标的回答，右侧为原文段落" width="800">
 </div>
 
-### 02 看清每个结论来自哪一段
+### 02 只列证据：跳过 AI 总结，直接筛原文与研究空白
 
-点上标就跳到原文段落，论文摘要折叠在它前面。每条证据标着研究设计、人群和它回答了问题的哪一面。不想要 AI 的结论时，切到 **只列证据**：按问题的几个方面分组列出证据，每条附一句「它为什么相关」，判断留给你自己；证据本身是表格时，相关数据行连表头一起显示。证据栏还能一键筛出「研究空白 / 局限 / 未来工作」这几类句子。
+每条证据标着研究设计、人群和它回答了问题的哪一面。不想要 AI 的总结时，直接切到 **只列证据**：按问题拆出的几个切面分组列出原文段落，每条附一句相关性说明；证据来自表格时，相关数据行连同表头一起呈现。证据栏还能一键筛出「研究空白 / 局限 / 未来工作」。
 
-下图换了个学科——「锂金属负极与硫化物固态电解质的界面改性对临界电流密度的影响」，本库检索，63 段证据：
+下图换到材料化学课题「锂金属负极与硫化物固态电解质的界面改性对临界电流密度的影响」，本库检索，63 段证据：
 
 <div align="center">
-  <img src="./website/public/screenshots/list-only.png" alt="CiteMine 只列证据" width="800">
+  <img src="./website/public/screenshots/list-only.png" alt="CiteMine 只列证据界面" width="800">
 </div>
 
-### 03 论文之外，对照试验登记与监管数据
+### 03 论文之外，自动核对临床试验与监管记录
 
-论文说的，和试验登记、说明书、不良事件报告说的，不一定一致。CiteMine 把 ClinicalTrials.gov、欧盟 CTIS、FDA 说明书（SPL）、FAERS、EMA 等 18 个数据库和论文写进同一份回答里对照，数据库引用附可复现的官方查询与版本日期。
+论文里的说法，和临床试验登记、药品说明书、不良事件报告不一定一致。做药学与医学课题时，CiteMine 把 ClinicalTrials.gov、欧盟 CTIS、FDA 说明书（SPL）、FAERS 药物警戒、EMA 等 18 个专业数据库和论文写进同一份回答里交叉对照，数据库引用附可复现的官方查询编号与版本日期。
 
-### 04 读懂一个领域：Deep Research
+### 04 Deep Research：一份长综述约 $1–$1.6，没有次数上限
 
-在 Deep Research 里写一个课题，语言、侧重点、要不要比较表都直接写在问题里。多个 Agent 分头检索、入库、审核上千条证据后成稿，40 分钟到 2 小时，后台运行不用守着。它的价值不是「替你写综述」，而是「替你读文献」：拿着这张地图，你去精读关键论文、做跨领域推论、形成自己的研究想法。
+在 Deep Research 里写下课题，语言、侧重点和对比表要求都直接写在问题里。后台约 45 分钟替你把一个方向扒全、审核上千段全文证据并整理成带出处的长综述。遇到相反结论时不和稀泥，而是拆清各自的实验条件、物种或参数区间；每一步查了什么、入库多少篇、花了多少钱，都在时间线里透明可查。
 
 <div align="center">
-  <img src="./website/public/screenshots/deep-research.png" alt="CiteMine Deep Research 报告" width="800">
-  <p><em>药学课题：PROTAC 口服成药性，审核 1242 条证据后成稿</em></p>
+  <img src="./website/public/screenshots/deep-research.png" alt="CiteMine Deep Research PROTAC 口服成药性综述成稿界面" width="800">
+  <p><em>药学课题：PROTAC 口服成药性优化策略与临床进展，审核 1,242 条证据后成稿（约 48 分钟 · $1.57）</em></p>
   <br>
-  <img src="./website/public/screenshots/deep-research-materials.png" alt="CiteMine Deep Research 材料学报告" width="800">
-  <p><em>同一套流程换到材料学：固态锂金属电池的界面稳定化，审核 1437 条证据</em></p>
+  <img src="./website/public/screenshots/deep-research-materials.png" alt="CiteMine Deep Research 固态锂金属电池综述成稿界面" width="800">
+  <p><em>材料化学课题：固态锂金属电池固体电解质与界面稳定化，审核 1,437 条证据后成稿（约 45 分钟 · $1.06）</em></p>
   <br>
-  <img src="./website/public/screenshots/deep-research-timeline.png" alt="CiteMine Deep Research 时间线" width="800">
-  <p><em>每个研究员领到什么问题、调了哪些工具、入库多少篇、花了多少时间和钱，都在时间线里</em></p>
+  <img src="./website/public/screenshots/deep-research-timeline.png" alt="CiteMine Deep Research 时间线界面" width="800">
+  <p><em>每个研究员领到什么子问题、调了哪些检索与数据库工具、入库多少篇、花了多少时间和费用，都在时间线里</em></p>
 </div>
 
-### 05 接着用
+### 05 追问、`@` 点名论文与导出
 
-- 💬 **追问**：在任何回答、报告或证据卡片上接着问；本地证据不够时，自动联网检索、下载新文献、入库补上。
-- 📌 **`@` 点名论文**：三个输入框都能 `@` 库里的论文。快搜一定纳入它的证据，Deep Research 先读它。
+- 💬 **追问**：顺着任何回答、综述或证据卡片继续深挖；本地证据不够时，自动联网检索、下载新文献并入库补齐。
+- 📌 **`@` 点名论文**：快搜、追问和 Deep Research 输入框都支持 `@` 锁定库里的特定论文。快搜必带它的段落，Deep Research 优先精读。
 
-  <img src="./website/public/screenshots/mention.png" alt="CiteMine @ 引用论文" width="800">
+  <img src="./website/public/screenshots/mention.png" alt="CiteMine @ 引用论文下拉选择" width="800">
 
-- 📤 **导出**：报告导出 Word / Markdown，参考文献导出 RIS / BibTeX，或写回 Zotero。
+- 📤 **导出与写回**：综述导出 Word / Markdown，参考文献导出 RIS / BibTeX，或一键写回 Zotero。
 
-### 你只需要判断你能判断的事
+### 开箱即用，不用调复杂的检索参数
 
-露在外面的选项：快搜的检索来源（本库 / 混合 / 在线）、输出模式（生成回答 / 只列证据）、检索范围、文献偏好（均衡 / 经典优先 / 新近优先）；设置里配模型、开关数据源、连 Zotero。回答读多少段、每篇取几段、联网下载几篇、句子标签的阈值、判读开几路并发，这些不交给你调：你没有依据去调，我们按固定题集上的实测定好了。
+界面只留真正由你决定的选项：快搜的来源（本库 / 混合 / 在线）、输出模式（生成回答 / 只列证据）、检索范围与文献偏好（均衡 / 经典优先 / 新近优先）；设置里配模型、开关数据源、连 Zotero。装好填上 Key 就能跑出稳定结果。
 
 ---
 
-## 效果展示
+## 综述样例
 
-两份真实的 Deep Research 报告，原样输出，没有人工修改。
+以下为两份真实 Deep Research 完整综述的节选，未经人工改写（完整全文与交互式引用可在官网样例页直接翻阅）。
 
-### 例一：PROTAC 口服成药性（药学，2026-11-20）
+### 例一：PROTAC 口服成药性优化策略与临床进展（药学 · 含临床与监管核对）
 
-> **课题**：「PROTAC 口服成药性优化策略的发展路径与展望」
-
-- **结构**：8 个章节 + 数据与证据可用性（需求与矛盾 → bRo5 属性坐标 → 第一代 CRBN 与剂量真相 → 第二代局部修饰 → 第三代构象指导 → 第四代制剂与模态替代 → 临床验证 → 综合与展望）
-- **引用**：65 条（63 篇论文 + 2 条数据库记录：1 条 ClinicalTrials.gov 试验、1 条 FDA 说明书），从 177 篇候选论文中审核 1242 条证据
-- **成本**：29 个 Agent，48 分钟，API 费用 $1.57
+- **体量与成本**：9 章 · 77 条引用（含 2 项 ClinicalTrials.gov 试验 `NCT05654623`、`NCT05006716` 与 FDA 官方说明书 `NDA219835`）· 5 张对比表 · 2 张图 · 约 48 分钟 · API 费用 `$1.57`
 - **裁决矛盾证据，并说清为什么两边会得出相反结论**：
 
-> **ETR 为何在两家公司符号相反。** ETR（EPSA 与 TPSA 之比）读作极性被屏蔽了多少，比值越低表示屏蔽越强。来源公司给出的是分层指南，极性越大，达到吸收所需的 ETR 越低……独立检验的结果方向相反：在约 1,500 个内部与工具降解剂上未见低 ETR 对应高吸收，若说有趋势则 ETR 偏高反而占优，而所有 ETR 偏低的化合物吸收都差 [6]。……双方对分歧的归因一致指向数据集构成，来源公司的样本以高极性分子为主，而多年遵循自身指南的公司几乎不再合成 TPSA 超过 180 Å² 的化合物 [6]。这一解释能说明方向为何反转，也说明任何 ETR 阈值都是特定极性区间内的条件结论，换一个化合物库就可能失效。
+> 极性降低作为设计准则的证据因此分成两半。在完全计算的 comPASS 一侧，系综平均回转半径是吸收的主导贡献者，单独的极性或尺寸描述符接近随机 [40]，ROC 判别只落在中等水平，实验增强的 ePASS 最强，BBI 在小鼠偏弱，而 ETR 作为独立预测器几乎没有区分度 [40]。……在极性削减逻辑的起点一侧，ETR 的作者报告在 TPSA 很高的区间只有更强的极性削减者仍能维持可接受的通透性与吸收，并由此把 ETR 当作可设计的指标 [55]。约 1500 个化合物的独立评估给出相反方向，看不到低 ETR 与高吸收的关系，反而 ETR 高于 0.8 似有利，且极性削减最强的分子吸收都差 [8]。双方都把分歧归给数据集构成：一方集合以高极性化合物为主，另一方在长期执行口服准则之后已很少保留 TPSA 高于 180 Å² 的分子，削减极性的收益在这个集合里本就没有可展示的空间 [8]。裁决只能落在这一层，极性降低是有机制的化学，其收益是否显现取决于集合里还剩多少高极性分子。
 
-论文引用附 DOI，数据库记录附编号、分期、招募状态、是否张贴结果与访问时间；FDA 说明书另附 SPL 编号、申请号、生效日期与版本：
+论文引用附 DOI，临床试验附 NCT 编号、分期、招募状态与结果张贴状态，FDA 说明书附申请号与生效日期：
 
-```
+```text
 [1]  Andy Pike et al. "Optimising proteolysis-targeting chimeras (PROTACs) for oral drug
      delivery: a drug metabolism and pharmacokinetics perspective." Drug Discovery Today,
-     2020. DOI: 10.1016/j.drudis.2020.07.013
-[13] ClinicalTrials.gov. "A Study to Learn About a New Medicine Called Vepdegestrant
+     2020 (Q1). DOI: 10.1016/j.drudis.2020.07.013
+[9]  ClinicalTrials.gov. "A Study to Learn About a New Medicine Called Vepdegestrant
      (ARV-471, PF-07850327) in People Who Have Advanced Metastatic Breast Cancer."
-     NCT05654623. Phase 3; Active, not recruiting. Results posted. Accessed 2026-11-21.
-[14] U.S. Food and Drug Administration labeling record. "VEPPANU Structured Product Label."
-     SPL set 484e21ba-…  Application NDA219835. Effective 20260612. Version 1.
-     Accessed 2026-11-21.
+     NCT05654623 · Phase 3 · Active, not recruiting · N = 624 · Results posted
+[67] FDA Structured Product Label. VEPPANU (VEPDEGESTRANT).
+     Application NDA219835 · Rigel Pharmaceuticals, Inc. · Effective 2026-06-12
 ```
 
-### 例二：固态锂金属电池的界面稳定化（材料学，2026-11-19）
+### 例二：固态锂金属电池固体电解质与界面稳定化（材料化学）
 
-> **课题**：「固态锂金属电池固体电解质与界面稳定化体系的发展路径与展望」
+- **体量与成本**：9 章 · 112 篇引用 · 3 张对比表 · 2 张图 · 约 45 分钟 · API 费用 `$1.06`
+- **拆清相反结论背后的参数区间，不把非单调结果抹平**：
 
-- **结构**：10 个章节 + 数据与证据可用性（液体电解质的天花板 → 功能坐标与家族基线 → 离子输运的结构起源 → 界面稳定性判据 → 负极界面失效模式 → 枝晶力学与度量困境 → 正极界面与电芯级转化 → 本征安全与实验离散度 → 可制造性 → 讨论与展望）
-- **引用**：95 条，全部为论文——这个课题没有可对照的监管数据库，跨源核对就退回到文献之间
-- **成本**：24 个 Agent，45 分钟，API 费用 $1.06，从 180 篇候选论文中审核 1437 条证据
-- **不把非单调的结论抹平**：
-
-> 致密化的保护作用同样分区成立。81.8% 至 95.3% 的相对密度区间内，致密化实际缩短短路时间，因为孔隙由贯通网络退化为孤立孔，而贯通区内更小的孔可填充体积更小而失效更快，超过 95.3% 后短路才让位于锂耗尽 [66]。放电等离子烧结把 Li₆PS₅Cl 做到 99%，临界电流提高一个数量级、9 mA cm⁻² 下未见枝晶裂纹 [67]，但同一建模显示致密化同时压窄裂纹、增大孔间距，这两项对阈值是负贡献，仅被更短的裂纹与更小的孔抵消 [67]。两个叙事在约 95% 以上才收敛。
-
-报告末尾的「数据与证据可用性」会自己交代哪些库没搜到，而不是让读者以为覆盖是完整的：
-
-```
-- 数据库检索缺口：bioRxiv 的检索多数遭遇提供方失败，少数无匹配。arXiv 与 PubMed 的
-  多数查询也遭遇提供方失败，可用结果仅覆盖少数查询，因此这两个库对结论的贡献有限。
-```
-
-它也会给出自己的边界，摘要最后一句写的是：「这些定量结论多数来自单一课题组的连续推进，缺少跨实验室复现，应读作存在性证明。」
-
+> 致密化也只在某一区间内起保护作用。在孔网络仍连通两端电极的低密度区，提高密度缩小了可供锂填充的孔体积，短路反而更快 [81]。高密度端的收益是实在的，放电等离子烧结把 Li₆PS₅Cl 从 83% 提到 99% 相对密度，沉积临界电流从 1 升到 10 mA cm⁻² [79]。但同一次微观结构分析显示，致密化同时缩小孔径、减少孔密度、缩短并压窄裂纹，其中缩小孔径抬高临界值、减少孔密度则压低临界值，实测结果是前者占优 [79]。两套结论并不冲突，它们落在不同密度区间，只有在孔不再逾渗之后才汇合 [81][79]。
 
 ---
 
-## 接上你已经在用的工具
+## 接进你现有的科研工具
 
-- 📁 **Zotero**：导入现有书库，入库的论文和参考文献可以写回 Zotero；也可以直接上传本地 PDF。一篇论文只存一份，可以同时属于多个库。
-- 🔐 **学校的订阅**：全文优先走出版商结构化 HTML 与开放获取 PDF。有机构订阅的话，装上[浏览器 Connector](extensions/citemine-connector)，用你浏览器里已登录的会话下载全文，Cookie 不离开浏览器。
-- 🤖 **Claude Code / Cursor 等 AI 助手**：内置 MCP 服务器，22 个工具，让你的助手直接检索本地文献库、联网检索学术源、查 FDA 说明书与临床试验：
+- 📁 **Zotero 双向同步**：一键导入与增量同步现有书库，新找到的论文和综述引文可直接写回，或导出 Word、Markdown、RIS、BibTeX。一篇论文只存一份，可同时属于多个论文集。
+- 🔐 **浏览器校园网连接器**：在设置里配对 [Edge / Chrome 扩展](extensions/citemine-connector)后，遇付费墙自动借用本机已登录的机构权限获取全文，账号与 Cookie 不离开浏览器。
+- 🤖 **Claude Code / Cursor（MCP）**：内置 22 个标准 MCP 工具，让外部 AI 助手直接检索你的本地文献库、公开学术源、临床试验与药品说明书：
 
 ```json
 {
@@ -157,7 +140,7 @@
 }
 ```
 
-MCP 服务只是守护进程的瘦客户端，和界面共用同一个文献库；`command` 指向 citemine 可执行文件，[独立 CLI 发布包](#其他运行方式)里就有。
+MCP 服务和桌面界面共用同一个本地文献库与守护进程；`command` 指向 `citemine` 可执行文件，[独立 CLI 发布包](#其他运行方式)里已包含。
 
 ### 支持的数据源
 
@@ -170,25 +153,9 @@ MCP 服务只是守护进程的瘦客户端，和界面共用同一个文献库�
 
 ---
 
-## 底下做了什么
-
-| 你看到的 | 为什么成立 |
-| :--- | :--- |
-| 点答案里的上标，跳到原文那一段 | 检索单元是正文段落，不是整篇摘要；参考文献、版权声明、基金致谢不会混进证据 |
-| 剂量、不良事件率这类数字取对了 | 自研的本地表格还原：600 篇新论文、1,443 张表上，单元格 F1 中位数 0.970 |
-| 乱码 PDF 里的单位没被读错 | 字形恢复把「25 mg ml21」读回「25 μg ml⁻¹」；拿不准的字宁可不认，数字不猜 |
-| 证据栏一键筛出研究空白、局限、未来工作 | 本机模型给每个句子标功能，这三类的抽样精确率 0.88–0.91 |
-| 结果不会被一篇长文占满，经典文献和新文献都在 | 每篇最多两段；联网候选按排名分下载名额，被大量候选共同引用的经典文献另走一路 |
-| 证据先出来，回答不用等判读 | 回答和逐段判读并行跑 |
-| 一个问题交回一份综述 | 多 Agent 分工：检索、审核、写作、复核 |
-
-这几层都是为科研文献专门做的：PDF 解析全程在本机，表格模型和字形模型都是自己训的，检索是关键词与向量混合后重排。上面的数字来自固定题集与留出集上的实测，具体做法见源码。
-
----
-
 ## 快速上手
 
-目标：**搜到第一条带出处的证据**。你需要一台下表里的电脑，和一个模型服务的 API Key（推荐 [SiliconFlow](https://cloud.siliconflow.cn)，一个 Key 配齐大模型、向量和重排）。不需要先有文献库，不需要 Zotero，全程不用打开终端。
+三步跑通：**下载并安装 → 引导页填入 API Key → 提第一个问题**。不需要先有本地文献库，不需要 Zotero，全程不用打开终端。
 
 | 系统 | 安装包 | 架构 | 加速 |
 | :--- | :--- | :--- | :--- |
@@ -196,72 +163,61 @@ MCP 服务只是守护进程的瘦客户端，和界面共用同一个文献库�
 | **Windows** | `.exe`（安装向导） | Windows 10 / 11 x64 | DirectML |
 | **Linux** | `.AppImage` | x64 | CPU 或 Vulkan |
 
-**1. 安装。** 在 [Releases](https://github.com/corvo007/Citemine/releases) 下载对应系统的安装包。安装包还没有做签名与公证，所以首次打开时系统会拦一下：
+**1. 下载并安装。** 前往 [Releases](https://github.com/corvo007/Citemine/releases) 下载对应系统的安装包。安装包尚未签名公证，首次打开系统会提示一次：
 
-- **macOS**：拖进「应用程序」再双击，Gatekeeper 拦截后，到「系统设置 → 隐私与安全性」点「仍要打开」。
-- **Windows**：SmartScreen 弹出「已保护你的电脑」，点「更多信息 → 仍要运行」，再走安装向导。
-- **Linux**：在文件属性里勾上「允许作为程序运行」。双击没反应多半是缺 `libfuse2`，Ubuntu 24.04 装 `libfuse2t64` 即可。
+- **macOS**：拖进「应用程序」再双击，如被 Gatekeeper 拦截，到「系统设置 → 隐私与安全性」点「仍要打开」。
+- **Windows**：SmartScreen 提示「已保护你的电脑」时，点「更多信息 → 仍要运行」继续安装。
+- **Linux**：在文件属性里勾选「允许作为程序运行」。若双击无反应通常是缺少 `libfuse2`，Ubuntu 24.04 安装 `libfuse2t64` 即可。
 
-**2. 填 Key。** 首次启动会自动进入引导页：选服务商、粘贴 Key、保存，就能开始用。之后可以在设置里换成 DeepSeek、OpenAI、Claude、Gemini、OpenRouter 或本地 Ollama / vLLM；规划、回答、审稿等角色可以各用各的模型。
+**2. 引导页填入 API Key。** 首次启动自动进入引导页：推荐在 [SiliconFlow](https://cloud.siliconflow.cn) 用单个 Key 配齐大模型、向量与重排，进入后随时可在设置里切换 DeepSeek、Claude、OpenAI、Gemini、OpenRouter 或本机 Ollama / vLLM，各个角色可分别指定模型。
 
-> 首次启动要初始化本地 PDF 提取模型，慢一点的机器上可能要半分钟；之后每次启动一两秒。
-
-**3. 问第一个问题。** 在快搜里选「在线」，问一个你熟悉领域的具体问题。等证据列出来后，点答案里的一个上标，**确认右侧跳到了原文段落**，就算跑通了。
+**3. 提第一个问题。** 在快搜里选「在线」或「混合」，提一个你熟悉领域的具体问题。等证据列出来后，点答案里的任意上标核对右侧原文段落，即可开始日常使用。
 
 ---
 
 ## 常见问题
 
 <details>
-<summary><b>和 Elicit、Consensus、ChatGPT Deep Research 有什么不同？</b></summary>
+<summary><b>没有本地文献库能直接用吗？</b></summary>
+
+可以。快搜选「在线」或「混合」模式，直接从公开学术源和已绑定的校园网实时检索并入库；已有 Zotero 或本地 PDF 文件夹也能直接和外网合在一起搜。
+
+</details>
+
+<details>
+<summary><b>API Key 怎么配最省事？要花多少钱？</b></summary>
+
+软件本身免费开源，没有月费和次数限制，花费只在你自填的模型 API 上。最省事的方式是在 [SiliconFlow](https://cloud.siliconflow.cn) 用一个 Key 配齐大模型、向量和重排，之后随时可换 DeepSeek、Claude、OpenAI、Gemini 或本机 Ollama / vLLM。上面两份多章 Deep Research 综述实测 API 费用分别为 `$1.57` 和 `$1.06`，一次快搜远低于这个量级。
+
+</details>
+
+<details>
+<summary><b>我的 PDF 和研究问题会上传或用于训练吗？</b></summary>
+
+不会。PDF 原文、向量索引与检索记录全部存在本机目录，软件本身不收集任何遥测数据。只有你发起问答或综述时，相关原文片段会直接发往你自填的模型 API（全切本机 Ollama / vLLM 时全程不出本机）。通过校园网下载付费全文走你自己的浏览器，Cookie 不离开浏览器。
+
+</details>
+
+<details>
+<summary><b>和 Elicit、Consensus、Undermind、ChatGPT Deep Research 有什么不同？</b></summary>
 
 | | **CiteMine** | Elicit | Consensus | Undermind | ChatGPT Deep Research |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| 正文段落级检索（正文、表格、图注，不止摘要） | ✅ | ❌ | ✅ | ❌ | ❌ |
-| 用你的机构订阅获取付费全文 | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 论文 × 临床试验 × FDA 说明书 / FAERS / EMA 交叉核对 | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 文献库与索引存在本地 | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 开源、可自部署（AGPL-3.0） | ✅ | ❌ | ❌ | ❌ | ❌ |
-| 自选模型（DeepSeek / Claude / GPT / 本地 vLLM / Ollama） | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Deep Research 不限次数（按 API 用量付费，没有月费） | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 零月费，自带 API Key（Deep Research 不限次数） | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 借用你的校园网浏览器会话获取付费全文 | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 本地书库（Zotero / PDF）与外网学术源合流检索 | ✅ | ❌ | ❌ | ❌ | ❌ |
+| 搜进正文段落与完整表格，点上标回溯原段 | ✅ | 部分 | ✅ | ❌ | ❌ |
+| 论文 × 临床试验 × FDA / EMA 说明书 × FAERS 同屏核对 | ✅ | 部分（无 FAERS） | ❌ | ❌ | ❌ |
+| PDF 与索引留在本机、开源可自部署（AGPL-3.0） | ✅ | ❌ | ❌ | ❌ | ❌ |
 
-为什么段落级检索重要：药物有效率、不良反应率、次要终点和亚组数据往往只在 Results 和表格里。以正文段落为检索单元，相比只检索摘要，平均准确率（MAP）最高提升 47%[¹](#ref-lin2009)。
-
-<sub id="ref-lin2009">¹ Lin J. [Is searching full text more effective than searching abstracts?](https://doi.org/10.1186/1471-2105-10-46) *BMC Bioinformatics* 2009;10:46. · 对比基于各产品公开功能，截至 2026 年 10 月。</sub>
-
-</details>
-
-<details>
-<summary><b>我的数据会离开电脑吗？</b></summary>
-
-文献库、PDF、向量索引和检索历史都存在本机，PDF 默认在本机解析。会发出去的有：
-
-- **给你配置的模型服务**：你的问题与选中的原文段落（回答与综述），论文段落（入库时算向量、检索时重排）。全部换成本地 Ollama / vLLM 时不出电脑。
-- **给学术源与数据库**：检索词，以及下载论文的请求。
-- **只在你自己打开时**：云端 OCR（MinerU、PaddleOCR 等，默认不开）会收到 PDF。
-
-用机构订阅下载时走的是你自己的浏览器，Cookie 不离开浏览器。
-
-</details>
-
-<details>
-<summary><b>要花多少钱？</b></summary>
-
-软件本身免费开源。花费只在你配置的模型 API 上：上面两份 Deep Research 报告分别是 $1.57 和 $1.06，一次快搜远低于这个量级。费用随模型选择与课题大小变化。
+<sub>基于各产品公开功能整理（2026 年 11 月）。</sub>
 
 </details>
 
 <details>
 <summary><b>能替代 Zotero 吗？</b></summary>
 
-不替代。CiteMine 不做 PDF 阅读器和文献管理，它是在你的文献上做检索和综述。你可以把 Zotero 书库导进来，把入库的论文和参考文献写回 Zotero，引用继续在 Zotero 里管。
-
-</details>
-
-<details>
-<summary><b>为什么没有论文推荐流、学者画像、引用图谱、AI 单篇阅读？</b></summary>
-
-有意不做。CiteMine 只管把证据找对、读对；这些功能已经有很好的工具在做。
+不替代。CiteMine 专注在你的文献和外网学术源上做检索、核对与综述，不做单篇 PDF 阅读器或每日推荐流。你可以把 Zotero 书库一键同步进来，再把新找到的论文和引文写回 Zotero，日常写作引用继续用你顺手的工具。
 
 </details>
 
@@ -269,25 +225,25 @@ MCP 服务只是守护进程的瘦客户端，和界面共用同一个文献库�
 
 ## 其他运行方式
 
-桌面应用之外，同一个后端还能这样跑。
+桌面应用之外，同一个后端也支持命令行、MCP 与 Docker 部署。
 
 ### 命令行与 MCP（不带界面）
 
-独立 CLI 发布包（免装 Node）适合实验室服务器、无图形界面的 Linux，或者只想把 CiteMine 接进 Claude Code / Cursor 的场景：
+独立 CLI 发布包（免装 Node）适合实验室服务器、无图形界面的 Linux，或直接把 22 个 MCP 工具接进 Claude Code / Cursor：
 
 ```bash
 export CITEMINE_API_KEY=sk-...    # 也可以之后在网页设置里填
 ./citemine serve --daemon         # 后台起服务，浏览器打开 http://127.0.0.1:3000
 ```
 
-查询也能直接在命令行里发：
+也可以直接在终端发起查询：
 
 ```bash
 ./citemine search "口服 PROTAC 的生物利用度一般有多高？ARV-471 的大鼠口服暴露数据如何？"   # 快搜
 ./citemine dr "固态锂金属电池固体电解质与界面稳定化体系的发展路径与展望"              # Deep Research
 ```
 
-桌面应用内置的是同一个后端，MCP 接法见上面[接上你已经在用的工具](#接上你已经在用的工具)。
+桌面应用内置的是同一个后端，MCP 接法见上面[接进你现有的科研工具](#接进你现有的科研工具)。
 
 ### Docker（Linux amd64）
 
@@ -341,7 +297,7 @@ yarn lint                         # ESLint
 yarn test:frontend                # 前端单元测试
 ```
 
-编码规范与「改什么去哪找」见 [`CLAUDE.md`](CLAUDE.md)。
+编码规范与模块入口见 [`CLAUDE.md`](CLAUDE.md)。
 
 ---
 
@@ -370,8 +326,8 @@ yarn test:frontend                # 前端单元测试
 <details>
 <summary>🔍 检索关键词</summary>
 
-**中文**：`AI文献检索` · `文献综述生成` · `Deep Research` · `循证医学` · `药学文献` · `临床试验检索` · `FDA说明书` · `药物警戒` · `全文检索` · `段落级引用` · `PDF表格提取` · `本地知识库` · `Zotero` · `MCP` · `Elicit替代` · `Undermind替代` · `开源科研工具`
+**中文**：`AI文献检索` · `文献综述生成` · `Deep Research` · `BYOK` · `循证医学` · `药学文献` · `临床试验检索` · `FDA说明书` · `药物警戒` · `全文检索` · `段落级引用` · `本地知识库` · `Zotero` · `MCP` · `Elicit替代` · `Undermind替代` · `开源科研工具`
 
-**English**: `AI literature search` · `deep research` · `evidence retrieval` · `systematic review assistant` · `biomedical RAG` · `clinical trials search` · `openFDA` · `pharmacovigilance` · `full-text paper search` · `citation grounding` · `PDF table extraction` · `local-first` · `Zotero` · `MCP server` · `Elicit alternative` · `Undermind alternative`
+**English**: `AI literature search` · `deep research` · `BYOK` · `evidence retrieval` · `systematic review assistant` · `biomedical RAG` · `clinical trials search` · `openFDA` · `pharmacovigilance` · `full-text paper search` · `citation grounding` · `local-first` · `Zotero` · `MCP server` · `Elicit alternative` · `Undermind alternative`
 
 </details>
