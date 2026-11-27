@@ -79,7 +79,6 @@ const REDACTION_RULES: Rules = [
   { key: "id_token", replacement: "<redacted>" },
   { key: "insttoken", replacement: "<redacted>" },
   { key: "easyscholarsecret", replacement: "<redacted>" },
-  { key: "hostname", replacement: "<redacted>" },
   // Bearer tokens (including trailing Base64 '=' padding) and Basic Auth headers.
   {
     deep: true,
@@ -145,8 +144,8 @@ function redactUrlQueryKeys(value: unknown): unknown {
 }
 
 /**
- * Redact secrets and hostnames from arbitrary plain text before logs leave local disk
- * (viewer, exported diagnostic file, or prefilled GitHub issue). Directory paths are kept.
+ * Redact API keys, tokens, and passwords from arbitrary plain text before logs leave local disk
+ * (viewer, exported diagnostic file, or prefilled GitHub issue).
  */
 export function redactLogText(input: string): string {
   return scrub(stripAnsi(input)).replace(URL_QUERY_KEY_PARAM, "$1<redacted>");
@@ -530,7 +529,7 @@ export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport>
     `Repository:   ${repositoryUrl}`,
     `Platform:     ${environment.platform} ${environment.arch} (OS ${environment.osRelease})`,
     `Node:         ${environment.nodeVersion}`,
-    "Note:         API keys, tokens, passwords, and hostnames have been automatically redacted.",
+    "Note:         API keys, tokens, and passwords have been automatically redacted.",
     "",
     "=== Core Dependencies ===",
     ...dependencies.map((dep) => `- ${dep.name}: ${dep.version}`),

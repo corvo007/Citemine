@@ -72,7 +72,7 @@ daemonRoute.get(
     tags: ["System"],
     summary: "导出脱敏后的诊断日志包",
     description:
-      "打包应用版本、依赖、本地路径、异常退出记录、stderr、近期告警错误与有效运行日志（自动脱敏密钥与主机名），供本地保存或附到 GitHub Issue。",
+      "打包应用版本、依赖、本地路径、异常退出记录、stderr、近期告警错误与有效运行日志（自动脱敏 API Key、Token 与密码），供本地保存或附到 GitHub Issue。",
     responses: { 200: { description: "DaemonDiagnosticsExport" } },
   }),
   async (c) => c.json(await buildDiagnosticsBundle()),
