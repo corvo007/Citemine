@@ -69,19 +69,21 @@ const receipt = {
   doi: "10.1234/test",
 };
 const target = { articleUrl: receipt.articleUrl, doi: receipt.doi };
+let primaryConnectorId = "";
 test("pairing and authenticated lease lifecycle", async () => {
   assert.equal(bridge.connectorStatus().connected, false);
   await assert.rejects(bridge.downloadUsingBrowser(target, join(dir, "offline.pdf")), /offline/);
   const pair = bridge.newPairingCode();
   assert.throws(() => bridge.pairConnector(pair.code, "https://evil.example"), /extension/);
-  const { token } = bridge.pairConnector(pair.code, origin);
-  assert.equal(bridge.authenticateConnector(token, origin), true);
-  assert.equal(bridge.authenticateConnector(token, "https://evil.example"), false);
-  assert.equal(bridge.authenticateConnector("wrong", origin), false);
+  const { token, connectorId } = bridge.pairConnector(pair.code, origin);
+  primaryConnectorId = connectorId;
+  assert.equal(bridge.authenticateConnector(token, origin), connectorId);
+  assert.equal(bridge.authenticateConnector(token, "https://evil.example"), null);
+  assert.equal(bridge.authenticateConnector("wrong", origin), null);
   assert.throws(() => bridge.pairConnector(pair.code, origin), /incorrect/);
   const path = join(dir, "accepted.pdf");
   const promise = bridge.downloadUsingBrowser(target, path, 2000);
-  const task = await bridge.nextBrowserTask();
+  const task = await bridge.nextBrowserTask(connectorId);
   assert.ok(task);
   assert.equal(bridge.browserTaskActive(task.id, "wrong"), false);
   await assert.rejects(bridge.acceptBrowserPdf(task.id, task.lease, Buffer.from("<html>log in"), receipt), /PDF/);
@@ -94,6 +96,28 @@ test("pairing and authenticated lease lifecycle", async () => {
   assert.equal(readFileSync(path, "utf8"), "%PDF-test");
   assert.equal(bridge.connectorStatus().pending, 0);
 });
+test("multiple paired connectors stay active without kicking each other and isolate tab-bound tasks", async () => {
+  const secondOrigin = "chrome-extension://" + "b".repeat(32);
+  const pair2 = bridge.newPairingCode();
+  const second = bridge.pairConnector(pair2.code, secondOrigin);
+  assert.equal(bridge.connectorStatus().pairedCount, 2);
+  assert.equal(bridge.connectorStatus().connectedCount, 2);
+  const pending = bridge.downloadUsingBrowser(
+    { ...target, tabId: 42 },
+    join(dir, "second-only.pdf"),
+    2000,
+    undefined,
+    false,
+    { preferredConnectorId: second.connectorId },
+  );
+  // First connector must not steal a tab-bound save initiated by the second connector.
+  const wrongPicker = await bridge.nextBrowserTask(primaryConnectorId, AbortSignal.timeout(50)).catch(() => null);
+  assert.equal(wrongPicker, null);
+  const rightPicker = await bridge.nextBrowserTask(second.connectorId);
+  assert.ok(rightPicker);
+  await bridge.acceptBrowserPdf(rightPicker.id, rightPicker.lease, Buffer.from("%PDF-second"), receipt);
+  await pending;
+});
 test("DOI is resolved to a publisher URL before the browser task is queued", async () => {
   const controller = new AbortController();
   const pending = bridge.downloadUsingBrowser(
@@ -102,7 +126,7 @@ test("DOI is resolved to a publisher URL before the browser task is queued", asy
     2000,
     controller.signal,
   );
-  const task = await bridge.nextBrowserTask();
+  const task = await bridge.nextBrowserTask(primaryConnectorId);
   assert.ok(task);
   assert.equal(task.articleUrl, receipt.articleUrl);
   assert.equal(doiResolver.mock.calls.at(-1)?.arguments[1], controller.signal);
@@ -111,7 +135,7 @@ test("DOI is resolved to a publisher URL before the browser task is queued", asy
 });
 test("an article read through an institutional proxy is kept under the publisher's URL", async () => {
   const pending = bridge.downloadUsingBrowser(target, join(dir, "proxied.pdf"), 2000);
-  const task = await bridge.nextBrowserTask();
+  const task = await bridge.nextBrowserTask(primaryConnectorId);
   assert.ok(task);
   await bridge.acceptBrowserPdf(task.id, task.lease, Buffer.from("%PDF-proxied"), {
     ...receipt,
@@ -123,14 +147,14 @@ test("an article read through an institutional proxy is kept under the publisher
 test("cancel and timeout release task and reject late uploads", async () => {
   const controller = new AbortController();
   const p = bridge.downloadUsingBrowser(target, join(dir, "cancelled.pdf"), 1000, controller.signal);
-  const task = await bridge.nextBrowserTask();
+  const task = await bridge.nextBrowserTask(primaryConnectorId);
   assert.ok(task);
   controller.abort();
   await assert.rejects(p, /cancelled/);
   await assert.rejects(bridge.acceptBrowserPdf(task.id, task.lease, Buffer.from("%PDF-test"), receipt), /expired/);
   // The run timeout starts when the extension leases the task; a queued task waits up to the queue limit.
   const timedOut = bridge.downloadUsingBrowser(target, join(dir, "timeout.pdf"), 10);
-  assert.ok(await bridge.nextBrowserTask());
+  assert.ok(await bridge.nextBrowserTask(primaryConnectorId));
   await assert.rejects(timedOut, /timed out/);
   assert.equal(bridge.connectorStatus().pending, 0);
 });
@@ -140,7 +164,7 @@ test("queued requests retain distinct identity and file destinations", async () 
   );
   const ids = new Set();
   for (let i = 0; i < 20; i++) {
-    const task = await bridge.nextBrowserTask();
+    const task = await bridge.nextBrowserTask(primaryConnectorId);
     assert.ok(task);
     ids.add(task.id);
     await bridge.acceptBrowserPdf(task.id, task.lease, Buffer.from("%PDF-" + i), receipt);
@@ -155,11 +179,17 @@ test("article matching rejects same-host different papers and recognizes institu
       sameArticleUrl: (a: string, b: string) => boolean;
       matchesArticle: (a: unknown, b: unknown) => boolean;
       validateRemoteUrl: (s: string) => unknown;
+      normalizeServerUrl: (s: string) => string;
     };
     URL: typeof URL;
   } = { URL };
   vm.runInNewContext(readFileSync("extensions/citemine-connector/connectorCore.js", "utf8"), sandbox);
   const core = sandbox.CiteMineCore!;
+  assert.equal(core.normalizeServerUrl("http://127.0.0.1:3000/"), "http://127.0.0.1:3000");
+  assert.equal(core.normalizeServerUrl("https://citemine.example.com/"), "https://citemine.example.com");
+  assert.equal(core.normalizeServerUrl("https://lab.tailnet.ts.net:8443"), "https://lab.tailnet.ts.net:8443");
+  assert.throws(() => core.normalizeServerUrl("http://citemine.example.com:3000"));
+  assert.throws(() => core.normalizeServerUrl("https://citemine.example.com/subpath"));
   assert.equal(
     core.sameArticleUrl("https://www-nature-com.example-u.idm.oclc.org/articles/a", "https://www.nature.com/articles/a"),
     true,

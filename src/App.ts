@@ -33,7 +33,12 @@ import {
 import { requestLoggerMiddleware } from "@/Lib/Server/RequestLogger";
 import { formatZodError } from "@/Lib/Server/Validator";
 import { log } from "@/Lib/Logger";
-import { localServerSecurity, isAllowedOrigin, isConnectorOrigin } from "@/Lib/Server/LocalServerSecurity";
+import {
+  localServerSecurity,
+  isAllowedCorsOrigin,
+  isConnectorOrigin,
+  isAuthEnabled,
+} from "@/Lib/Server/LocalServerSecurity";
 import { frontendMiddleware, frontendRoot } from "@/Lib/Server/Frontend";
 import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Server/Version";
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
@@ -50,14 +55,15 @@ const frontend = frontendRoot();
 
 // Request logging middleware
 app.use("*", requestLoggerMiddleware);
-app.use("*", localServerSecurity);
-
 app.use(
   "*",
   cors({
-    origin: (origin, c) => (isAllowedOrigin(origin) || isConnectorOrigin(c.req.path, origin) ? origin : null),
+    origin: (origin, c) => (isAllowedCorsOrigin(origin) || isConnectorOrigin(c.req.path, origin) ? origin : null),
+    allowHeaders: ["Authorization", "Content-Type", "X-CiteMine-Receipt"],
+    allowMethods: ["GET", "POST", "OPTIONS"],
   }),
 );
+app.use("*", localServerSecurity);
 
 // Global error handler
 app.onError((err, c) => {
@@ -175,6 +181,7 @@ app.get(
       build: await citemineBuildId(),
       dataDir: resolveDataDir(),
       frontend: frontend != null,
+      authRequired: isAuthEnabled(),
     }),
 );
 

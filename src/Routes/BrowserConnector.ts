@@ -22,24 +22,41 @@ import {
   startBrowserImport,
 } from "@/Services/BrowserConnector/Imports";
 import { listLibraries } from "@/Services/Library";
-import { isAllowedOrigin } from "@/Lib/Server/LocalServerSecurity";
+import {
+  extractBearerToken,
+  isAllowedCorsOrigin,
+  isAuthEnabled,
+  verifyAuthToken,
+} from "@/Lib/Server/LocalServerSecurity";
 
-export const browserConnectorRoute = new Hono();
+type ConnectorVariables = {
+  connectorId: string | null;
+};
+
+export const browserConnectorRoute = new Hono<{ Variables: ConnectorVariables }>();
+
 browserConnectorRoute.use("*", async (c, next) => {
   const origin = c.req.header("origin");
-  const local = origin == null || isAllowedOrigin(origin);
-  const extension = authenticateConnector(c.req.header("authorization")?.replace(/^Bearer /, ""), origin);
+  const bearer = extractBearerToken(c.req.header("authorization"));
+  const connectorId = authenticateConnector(bearer, origin);
+  const adminAuthed = isAuthEnabled() ? verifyAuthToken(bearer) : origin == null || isAllowedCorsOrigin(origin);
   const path = new URL(c.req.url).pathname;
+
+  c.set("connectorId", connectorId);
+
   if (path.endsWith("/pair")) {
     if (!origin?.match(/^chrome-extension:\/\/[a-p]{32}$/)) throw new HTTPException(403);
   } else if (["/next", "/heartbeat", "/upload", "/html", "/failure"].some((s) => path.endsWith(s))) {
-    if (!extension) throw new HTTPException(403);
+    if (connectorId == null) throw new HTTPException(403);
   } else if (path.endsWith("/pairing")) {
-    if (!local) throw new HTTPException(403);
-  } else if (!local && !extension) throw new HTTPException(403);
+    if (!adminAuthed) throw new HTTPException(isAuthEnabled() ? 401 : 403);
+  } else if (!adminAuthed && connectorId == null) {
+    throw new HTTPException(isAuthEnabled() && origin?.startsWith("chrome-extension://") !== true ? 401 : 403);
+  }
   await next();
 });
-browserConnectorRoute.get("/status", (c) => c.json(connectorStatus()));
+
+browserConnectorRoute.get("/status", (c) => c.json(connectorStatus(c.get("connectorId") ?? undefined)));
 browserConnectorRoute.post("/pairing", (c) => c.json(newPairingCode()));
 browserConnectorRoute.post("/pair", async (c) => {
   const { code } = z.object({ code: z.string().max(100) }).parse(await c.req.json());
@@ -49,20 +66,28 @@ browserConnectorRoute.post("/pair", async (c) => {
     throw new HTTPException(403, { message: "Pairing code incorrect or expired" });
   }
 });
+
 browserConnectorRoute.get("/next", async (c) => {
+  const connectorId = c.get("connectorId");
+  if (connectorId == null) throw new HTTPException(403);
   // End each long-poll connection so a daemon restart cannot leave the browser
   // indefinitely talking to a draining old process on a persistent socket.
   c.header("Connection", "close");
-  return c.json({ task: await nextBrowserTask(c.req.raw.signal) });
+  return c.json({ task: await nextBrowserTask(connectorId, c.req.raw.signal) });
 });
 // Chromium may omit Origin on extension GET fetches. POST sends the bound Origin
 // and preserves the same token + origin authentication used by pairing/uploads.
 browserConnectorRoute.post("/next", async (c) => {
+  const connectorId = c.get("connectorId");
+  if (connectorId == null) throw new HTTPException(403);
   c.header("Connection", "close");
-  return c.json({ task: await nextBrowserTask(c.req.raw.signal) });
+  return c.json({ task: await nextBrowserTask(connectorId, c.req.raw.signal) });
 });
+
 const leaseSchema = z.object({ id: z.string(), lease: z.string() });
 browserConnectorRoute.post("/heartbeat", async (c) => {
+  const connectorId = c.get("connectorId");
+  if (connectorId == null) throw new HTTPException(403);
   const { id, lease, phase } = leaseSchema
     .extend({
       phase: z
@@ -79,13 +104,15 @@ browserConnectorRoute.post("/heartbeat", async (c) => {
         .optional(),
     })
     .parse(await c.req.json());
-  return c.json({ active: heartbeat(id, lease, phase) });
+  return c.json({ active: heartbeat(connectorId, id, lease, phase) });
 });
+
 browserConnectorRoute.post("/failure", async (c) => {
   const { id, lease, error } = leaseSchema.extend({ error: z.string().max(1000) }).parse(await c.req.json());
   failBrowserTask(id, lease, error);
   return c.json({ ok: true });
 });
+
 browserConnectorRoute.on("POST", ["/upload", "/html"], async (c) => {
   const { id, lease } = leaseSchema.parse({ id: c.req.query("id"), lease: c.req.query("lease") });
   const isHtml = c.req.path.endsWith("/html");
@@ -121,6 +148,7 @@ browserConnectorRoute.on("POST", ["/upload", "/html"], async (c) => {
     throw new HTTPException(400, { message });
   }
 });
+
 // The popup picks a save target: Deep Research's libraries are hidden, as in every other picker.
 browserConnectorRoute.get("/libraries", (c) =>
   c.json({
@@ -130,7 +158,7 @@ browserConnectorRoute.get("/libraries", (c) =>
 browserConnectorRoute.post("/request", async (c) => {
   const parsed = browserRequestSchema.safeParse(await c.req.json());
   if (!parsed.success) throw new HTTPException(400, { message: parsed.error.message });
-  return c.json(startBrowserImport(parsed.data), 202);
+  return c.json(startBrowserImport(parsed.data, c.get("connectorId") ?? undefined), 202);
 });
 browserConnectorRoute.get("/jobs/:id", (c) => {
   const job = getBrowserJob(c.req.param("id"));

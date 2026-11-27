@@ -1,8 +1,9 @@
 import { fetchEventSource, type EventSourceMessage, type FetchEventSourceInit } from "@microsoft/fetch-event-source";
-import { apiUrl } from "@/Lib/Api/Base";
+import { apiUrl, authHeaders } from "@/Lib/Api/Base";
 import { ApiError, readPayload } from "@/Lib/Api/Client";
 import { normalizeSseMessage, type SseEnvelope } from "@/Lib/Sse/Events";
 import { SSE_EVENT_CONSUMERS } from "@/Lib/Sse/EventRegistry";
+import { useAuthStore } from "@/Stores/AuthStore";
 import type { FollowUpBody, QueryRequest } from "@/Lib/Api/Types";
 import { querySnapshotSchema } from "@/Types/QueryReplay";
 import type { ZoteroAction } from "@/Types/Zotero";
@@ -23,10 +24,15 @@ export interface SseHandlers {
 // original request (re-POSTing a query/upload). openWhenHidden keeps the stream open instead.
 const KEEP_OPEN = true;
 
+function streamHeaders(extra?: Record<string, string>): Record<string, string> | undefined {
+  const merged = { ...authHeaders(), ...extra };
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
 export function streamQuery(body: QueryRequest, handlers: SseHandlers): Promise<void> {
   return fetchEventSource(apiUrl("/api/queries"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: streamHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
     ...observe(handlers),
   });
@@ -41,7 +47,11 @@ export function reconnectQuery(queryId: string, afterSeq: number | undefined, ha
   if (afterSeq != null && afterSeq > 0) params.set("after", String(afterSeq));
   if (handlers.onReplay != null) params.set("snapshot", "1");
   const suffix = params.size > 0 ? `?${params}` : "";
-  return fetchEventSource(apiUrl(`/api/queries/${queryId}/stream${suffix}`), { method: "GET", ...observe(handlers) });
+  return fetchEventSource(apiUrl(`/api/queries/${queryId}/stream${suffix}`), {
+    method: "GET",
+    headers: streamHeaders(),
+    ...observe(handlers),
+  });
 }
 
 /** Run a finished quick search again in place (same id); its answer and follow-ups are replaced. */
@@ -63,7 +73,7 @@ export function regenerateFollowUp(queryId: string, followUpId: string, handlers
 function postStream(path: string, body: FollowUpBody | undefined, handlers: SseHandlers): Promise<void> {
   return fetchEventSource(apiUrl(path), {
     method: "POST",
-    headers: body != null ? { "Content-Type": "application/json" } : undefined,
+    headers: streamHeaders(body != null ? { "Content-Type": "application/json" } : undefined),
     body: body != null ? JSON.stringify(body) : undefined,
     ...observe(handlers),
   });
@@ -71,7 +81,7 @@ function postStream(path: string, body: FollowUpBody | undefined, handlers: SseH
 
 export function reconnectFollowUp(queryId: string, followUpId: string, handlers: SseHandlers): Promise<void> {
   const path = `/api/queries/${encodeURIComponent(queryId)}/followups/${encodeURIComponent(followUpId)}/stream`;
-  return fetchEventSource(apiUrl(path), { method: "GET", ...observe(handlers) });
+  return fetchEventSource(apiUrl(path), { method: "GET", headers: streamHeaders(), ...observe(handlers) });
 }
 
 export function streamPaperUpload(
@@ -84,12 +94,18 @@ export function streamPaperUpload(
   for (const file of files) body.append("file", file);
   body.append("libraryId", libraryId);
 
-  return fetchEventSource(apiUrl("/api/papers/upload"), { method: "POST", body, ...observe(handlers) });
+  return fetchEventSource(apiUrl("/api/papers/upload"), {
+    method: "POST",
+    headers: streamHeaders(),
+    body,
+    ...observe(handlers),
+  });
 }
 
 export function reconnectPaperUpload(taskId: string, handlers: SseHandlers): Promise<void> {
   return fetchEventSource(apiUrl(`/api/papers/tasks/${encodeURIComponent(taskId)}/stream`), {
     method: "GET",
+    headers: streamHeaders(),
     ...observe(handlers),
   });
 }
@@ -98,7 +114,7 @@ export function reconnectPaperUpload(taskId: string, handlers: SseHandlers): Pro
 export function streamZoteroTask(body: ZoteroTaskRequest, handlers: SseHandlers): Promise<void> {
   return fetchEventSource(apiUrl("/api/zotero"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: streamHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
     ...observe(handlers),
   });
@@ -107,6 +123,7 @@ export function streamZoteroTask(body: ZoteroTaskRequest, handlers: SseHandlers)
 export function reconnectZoteroTask(taskId: string, handlers: SseHandlers): Promise<void> {
   return fetchEventSource(apiUrl(`/api/zotero/tasks/${encodeURIComponent(taskId)}/stream`), {
     method: "GET",
+    headers: streamHeaders(),
     ...observe(handlers),
   });
 }
@@ -122,6 +139,7 @@ function observe(handlers: SseHandlers): Omit<FetchEventSourceInit, "method" | "
     signal: handlers.signal,
     openWhenHidden: KEEP_OPEN,
     onopen: async (response) => {
+      if (response.status === 401) useAuthStore.getState().requireAuth();
       const isStream = (response.headers.get("Content-Type") ?? "").startsWith("text/event-stream");
       if (!response.ok || !isStream) throw new ApiError(response.status, await readPayload(response));
     },

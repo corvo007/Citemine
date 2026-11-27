@@ -13,10 +13,14 @@ import {
   PanelLeft,
   PanelLeftClose,
   Search,
+  Server,
   Settings,
   Sun,
   X,
 } from "lucide-react";
+import { hasCustomConnection } from "@/Lib/Api/Base";
+import { isDesktopApp } from "@/Lib/Platform";
+import { useAuthStore } from "@/Stores/AuthStore";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { setLanguage } from "@/Lib/I18n";
 import { settingsSectionPath } from "@/Lib/SettingsSections";
@@ -277,6 +281,20 @@ export function Layout() {
               {!collapsed && <span>{i18n.language === "zh" ? "English" : "中文"}</span>}
             </button>
           </div>
+          {!isDesktopApp() && (hasCustomConnection() || Boolean(import.meta.env.VITE_API_BASE)) && (
+            <button
+              type="button"
+              onClick={() => useAuthStore.getState().openDialog()}
+              title={collapsed ? t("auth.connectionButton") : undefined}
+              className={cn(
+                "flex h-8 w-full items-center gap-2.5 rounded-md text-sm text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink",
+                collapsed ? "justify-center px-0" : "px-2.5",
+              )}
+            >
+              <Server size={16} />
+              {!collapsed && <span className="truncate">{t("auth.connectionButton")}</span>}
+            </button>
+          )}
           <ShellLink
             collapsed={collapsed}
             to={settingsSectionPath("logs")}

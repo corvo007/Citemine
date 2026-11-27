@@ -233,21 +233,27 @@ MCP 服务和桌面界面共用同一个本地文献库与守护进程；`comman
 
 ```bash
 export CITEMINE_API_KEY=sk-...    # 也可以之后在网页设置里填
-./citemine serve --daemon         # 后台起服务，浏览器打开 http://127.0.0.1:3000
+./citemine serve                  # 前台常驻（不自动空闲退出，适合服务器 / systemd）
+./citemine serve --daemon         # 后台起服务（默认空闲 10 分钟退出，CITEMINE_IDLE_TIMEOUT=0 可禁用）
 ```
 
-也可以直接在终端发起查询：
+也可以直接在终端发起查询，或通过环境变量直连远程单服务器实例（同样适用于 MCP）：
 
 ```bash
 ./citemine search "口服 PROTAC 的生物利用度一般有多高？ARV-471 的大鼠口服暴露数据如何？"   # 快搜
 ./citemine dr "固态锂金属电池固体电解质与界面稳定化体系的发展路径与展望"              # Deep Research
+
+# 连接远程单服务器实例（跳过本机拉起守护进程）
+export CITEMINE_URL=https://citemine.example.com
+export CITEMINE_AUTH_TOKEN=your-strong-secret-token
+./citemine search "PROTAC oral bioavailability"
 ```
 
-桌面应用内置的是同一个后端，MCP 接法见上面[接进你现有的科研工具](#接进你现有的科研工具)。
+桌面应用内置的是同一个后端，MCP 接法见上面[接进你现有的科研工具](#接进你现有的科研工具)（在 MCP 配置的 `env` 里传入 `CITEMINE_URL` 和 `CITEMINE_AUTH_TOKEN` 即可连远程库）。
 
-### Docker（Linux amd64）
+### Docker 与单服务器部署（Linux amd64）
 
-适合实验室服务器、NAS 或远程主机：
+适合实验室常开主机、NAS 或个人 VPS（容器默认前台常驻，不会空闲退出）：
 
 ```bash
 git clone https://github.com/corvo007/Citemine.git
@@ -258,7 +264,13 @@ docker compose up -d --build
 
 打开 `http://127.0.0.1:3000`，在引导页填写 API Key。文献数据保存在 Docker 命名卷中，`docker compose down` 后数据保留。
 
-> ⚠️ 目前是单用户设计，没有鉴权。用 `docker run` 手动运行时请绑定本机网卡 `-p 127.0.0.1:3000:3000`，不要直接暴露到公网。
+**远程访问与前后端分离部署：**
+
+- **开启 Token 鉴权（远程必配）**：设置 `CITEMINE_AUTH_TOKEN=<高强度随机令牌>` 后，所有 `/api/*` 与关机接口强制要求 `Authorization: Bearer <token>`（非本机 Host 同时禁止调用 `/shutdown`）。页面首次打开会自动弹出令牌输入框；**不要**直接 `-p 3000:3000` 裸露到公网，始终只绑定 `-p 127.0.0.1:3000:3000` 并经 HTTPS 反向代理（Nginx / Caddy / Tailscale Serve）暴露。
+- **配置域名与跨域**：通过反代暴露时设置 `CITEMINE_ALLOWED_HOSTS=citemine.example.com`。如果把 `frontend/` 静态构建单独部署到另一域名（前后端分离），后端再加 `CITEMINE_ALLOWED_ORIGINS=https://web.example.com`，打开网页在连接弹窗填入后端地址与 Token 即可（也可编译期配 `VITE_API_BASE`）。
+- **长连接保活**：SSE 响应已内置每 20 秒心跳帧与 `X-Accel-Buffering: no`，经 Nginx / Caddy / Tailscale Serve 跑长时间 Deep Research 不易被反代缓冲或掐断。
+- **多设备浏览器连接器**：扩展支持填写远程 `https://` 服务地址（拒绝远程明文 HTTP），多台电脑可同时配对同一个服务器而不互踢。
+- **适用边界**：面向单用户自托管（不含多租户账号隔离）；远程服务器无法直接读写另一台电脑上的本地 Zotero 附件路径。
 
 ---
 

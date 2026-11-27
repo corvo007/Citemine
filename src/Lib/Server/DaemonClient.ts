@@ -65,8 +65,34 @@ function resolvePort(): number {
   return 3000;
 }
 
+export function getRemoteDaemonUrl(): string | null {
+  const raw = process.env["CITEMINE_URL"]?.trim();
+  if (raw == null || raw.length === 0) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(`Invalid CITEMINE_URL: ${raw}`);
+  }
+  if (
+    !["http:", "https:"].includes(parsed.protocol) ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error(`Invalid CITEMINE_URL (use http:// or https:// without credentials or query): ${raw}`);
+  }
+  return raw.replace(/\/+$/, "");
+}
+
+function getAuthHeaders(): Record<string, string> {
+  const token = process.env["CITEMINE_AUTH_TOKEN"]?.trim();
+  return token != null && token.length > 0 ? { Authorization: `Bearer ${token}` } : {};
+}
+
 export function getDaemonUrl(): string {
-  return `http://127.0.0.1:${resolvePort()}`;
+  return getRemoteDaemonUrl() ?? `http://127.0.0.1:${resolvePort()}`;
 }
 
 /**
@@ -79,10 +105,10 @@ export function daemonStartErrorPath(): string {
 
 // ─── ensureDaemon ───
 
-async function readDaemonHealth(url: string): Promise<DaemonHealth | null> {
+async function readDaemonHealth(url: string, timeoutMs = 2000): Promise<DaemonHealth | null> {
   let res: Response;
   try {
-    res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
+    res = await fetch(`${url}/health`, { headers: getAuthHeaders(), signal: AbortSignal.timeout(timeoutMs) });
   } catch {
     return null; // No listener or a timed-out listener: try starting the daemon.
   }
@@ -140,6 +166,20 @@ export async function connectDaemon(
   trace?: boolean,
   debug?: boolean,
 ): Promise<{ port: number; started: boolean; frontend: boolean }> {
+  const remoteUrl = getRemoteDaemonUrl();
+  if (remoteUrl != null) {
+    const health = await readDaemonHealth(remoteUrl, 5000);
+    if (health == null) {
+      throw new StartupError(
+        "START_FAILED",
+        `Cannot reach remote CiteMine server at ${remoteUrl}. Check CITEMINE_URL and ensure the server is running.`,
+      );
+    }
+    const parsed = new URL(remoteUrl);
+    const port = parsed.port ? Number(parsed.port) : parsed.protocol === "https:" ? 443 : 80;
+    return { port, started: false, frontend: health.frontend };
+  }
+
   const recordedPort = readPortFile();
   let port = recordedPort ?? opts?.port ?? resolvePort();
   const url = `http://127.0.0.1:${port}`;
@@ -163,7 +203,11 @@ export async function connectDaemon(
         { cause: new Error(mismatch) },
       );
     }
-    const stopped = await fetch(`${url}/shutdown/idle`, { method: "POST", signal: AbortSignal.timeout(5000) });
+    const stopped = await fetch(`${url}/shutdown/idle`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      signal: AbortSignal.timeout(5000),
+    });
     if (!stopped.ok) {
       throw new StartupError(
         "SERVICE_BUSY",
@@ -273,10 +317,14 @@ export async function daemonFetch<T = unknown>(
 ): Promise<T> {
   const url = getDaemonUrl();
   const method = opts?.method ?? (opts?.body != null ? "POST" : "GET");
+  const headers: Record<string, string> = {
+    ...getAuthHeaders(),
+    ...(opts?.body != null ? { "Content-Type": "application/json" } : {}),
+  };
 
   const res = await fetch(`${url}${path}`, {
     method,
-    headers: opts?.body != null ? { "Content-Type": "application/json" } : undefined,
+    headers: Object.keys(headers).length > 0 ? headers : undefined,
     body: opts?.body != null ? JSON.stringify(opts.body) : undefined,
     signal: opts?.signal,
   });
@@ -350,14 +398,19 @@ export async function consumeSseStream(
     for (const block of parts) {
       let event = "message";
       let data = "";
+      let hasData = false;
 
       for (const line of block.split("\n")) {
         if (line.startsWith("event:")) {
           event = line.slice(6).trim();
         } else if (line.startsWith("data:")) {
+          hasData = true;
           data += (data.length > 0 ? "\n" : "") + line.slice(5).trim();
         }
       }
+
+      // Skip comment-only blocks (e.g. `: ping` keepalive frames).
+      if (!hasData && event === "message") continue;
 
       if (event === "done") {
         handlers["done"]?.(data ? tryParseJson(data) : {});
@@ -388,7 +441,11 @@ function tryParseJson(text: string): unknown {
  */
 export async function daemonGetSSE(path: string, handlers: SseHandlers, signal?: AbortSignal): Promise<void> {
   const url = getDaemonUrl();
-  const res = await fetch(`${url}${path}`, { signal });
+  const auth = getAuthHeaders();
+  const res = await fetch(`${url}${path}`, {
+    headers: Object.keys(auth).length > 0 ? auth : undefined,
+    signal,
+  });
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
@@ -412,7 +469,7 @@ export async function daemonSSE(
   const url = getDaemonUrl();
   const res = await fetch(`${url}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...getAuthHeaders() },
     body: JSON.stringify(body),
     signal,
   });
@@ -437,8 +494,10 @@ export async function daemonUploadSSE(
   signal?: AbortSignal,
 ): Promise<void> {
   const url = getDaemonUrl();
+  const auth = getAuthHeaders();
   const res = await fetch(`${url}${path}`, {
     method: "POST",
+    headers: Object.keys(auth).length > 0 ? auth : undefined,
     body: formData,
     signal,
   });

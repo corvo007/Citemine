@@ -1,0 +1,116 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { authHeaders, getStoredAuthToken } from "@/Lib/Api/Base";
+import { useAuthStore } from "@/Stores/AuthStore";
+
+/**
+ * Open a PDF served by the backend. Without a Bearer token (local same-origin mode), standard links
+ * work directly; with a token (remote / separated frontend), fetch with Authorization and open a blob
+ * URL so the token never appears in URLs, logs, or cookies.
+ */
+export async function openAuthenticatedPdf(href: string, pageNum?: number | null): Promise<void> {
+  const hash = pageNum != null ? `#page=${pageNum}` : "";
+  if (getStoredAuthToken().length === 0) {
+    window.open(`${href}${hash}`, "_blank", "noopener,noreferrer");
+    return;
+  }
+  const popup = window.open("", "_blank");
+  try {
+    const response = await fetch(href, { headers: authHeaders() });
+    if (response.status === 401) {
+      popup?.close();
+      useAuthStore.getState().requireAuth();
+      return;
+    }
+    if (!response.ok) {
+      popup?.close();
+      return;
+    }
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    const target = `${blobUrl}${hash}`;
+    if (popup != null) popup.location.href = target;
+    else window.open(target, "_blank", "noopener,noreferrer");
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  } catch {
+    popup?.close();
+  }
+}
+
+export function AuthenticatedPdfLink({
+  href,
+  pageNum,
+  className,
+  children,
+}: {
+  href: string;
+  pageNum?: number | null;
+  className?: string;
+  children: ReactNode;
+}) {
+  const fullHref = `${href}${pageNum != null ? `#page=${pageNum}` : ""}`;
+  return (
+    <a
+      href={fullHref}
+      target="_blank"
+      rel="noreferrer"
+      className={className}
+      onClick={(event) => {
+        if (getStoredAuthToken().length === 0) return;
+        event.preventDefault();
+        void openAuthenticatedPdf(href, pageNum);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/**
+ * Render an image from the backend. Direct `src` when no Bearer token is configured; authenticated
+ * fetch → object URL when a token is active.
+ */
+export function AuthenticatedImage({
+  src,
+  alt,
+  className,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  const token = getStoredAuthToken();
+  const [resolvedSrc, setResolvedSrc] = useState<string>(() => (token.length > 0 ? "" : src));
+
+  useEffect(() => {
+    if (token.length === 0 || src.length === 0) {
+      setResolvedSrc(src);
+      return;
+    }
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
+    void fetch(src, { headers: authHeaders(token), signal: controller.signal })
+      .then((response) => {
+        if (response.status === 401) {
+          useAuthStore.getState().requireAuth();
+          return null;
+        }
+        if (!response.ok) return null;
+        return response.blob();
+      })
+      .then((blob) => {
+        if (blob == null || controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setResolvedSrc(objectUrl);
+      })
+      .catch(() => {
+        /* aborted or offline */
+      });
+    return () => {
+      controller.abort();
+      if (objectUrl != null) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, token]);
+
+  if (resolvedSrc.length === 0) return null;
+  return <img src={resolvedSrc} alt={alt} className={className} />;
+}

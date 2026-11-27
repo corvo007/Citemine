@@ -67,6 +67,7 @@ const SECTION_PARTS: Record<SettingsSection, SectionPart | null> = {
   presets: null,
   health: null,
   logs: null,
+  server: null,
   about: null,
 };
 

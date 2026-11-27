@@ -44,7 +44,7 @@ export function getBrowserJob(id: string) {
 export function cancelBrowserJob(id: string) {
   jobs.get(id)?.controller.abort();
 }
-export function startBrowserImport(request: BrowserRequest) {
+export function startBrowserImport(request: BrowserRequest, preferredConnectorId?: string) {
   const libraryId = getLibrary(request.libraryId).id;
   for (const [id, job] of jobs)
     if (Date.now() - job.createdAt > 86400000 && !["downloading", "ingesting"].includes(job.state)) jobs.delete(id);
@@ -81,7 +81,9 @@ export function startBrowserImport(request: BrowserRequest) {
       const provider = getSettings().onlineSearch.downloadProviders.find((p) => p.provider === "browser_extension");
       const timeoutMs =
         provider?.timeoutMs ?? extensionDownloadProviderSchema.parse({ provider: "browser_extension" }).timeoutMs;
-      const receipt = await downloadUsingBrowser(request, staged, timeoutMs, controller.signal, true);
+      const receipt = await downloadUsingBrowser(request, staged, timeoutMs, controller.signal, true, {
+        preferredConnectorId,
+      });
       if (!receipt.fullText) job.file = staged;
       job.acquisitionFormat = receipt.fullText ? "html" : "pdf";
       job.doi = receipt.doi ?? request.doi;

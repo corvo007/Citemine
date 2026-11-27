@@ -6,7 +6,12 @@ services:
     init: true
     environment:
       - CITEMINE_API_KEY
+      # Enable Bearer token auth on all API endpoints when serving remotely.
+      - CITEMINE_AUTH_TOKEN
+      # Comma-separated external Host names behind reverse proxy / Tailscale Serve (or *).
       - CITEMINE_ALLOWED_HOSTS
+      # Comma-separated frontend Origins when hosting the web UI separately (requires CITEMINE_AUTH_TOKEN for *).
+      - CITEMINE_ALLOWED_ORIGINS
       # Seed Settings → Zotero only when the value changes between starts; empty = unset.
       - CITEMINE_ZOTERO_URL
       - CITEMINE_BBT_TOKEN

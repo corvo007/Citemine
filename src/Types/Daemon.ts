@@ -9,6 +9,8 @@ export const daemonHealthSchema = z.object({
   dataDir: z.string().min(1),
   /** Whether it serves the web pages (a development daemon does not; Vite does). */
   frontend: z.boolean(),
+  /** Whether API endpoints require a Bearer token (CITEMINE_AUTH_TOKEN). */
+  authRequired: z.boolean().optional(),
 });
 export type DaemonHealth = z.infer<typeof daemonHealthSchema>;
 

@@ -1,4 +1,5 @@
-import { apiUrl } from "@/Lib/Api/Base";
+import { apiUrl, authHeaders } from "@/Lib/Api/Base";
+import { useAuthStore } from "@/Stores/AuthStore";
 import { isAbortLike } from "@/Lib/Errors";
 import { LocalizedError } from "@/Lib/I18n/Message";
 import { runRefusalMessage } from "@/Lib/RunRefusal";
@@ -81,6 +82,9 @@ export class ApiError extends LocalizedError {
 
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
+  if (!headers.has("Authorization")) {
+    for (const [key, value] of Object.entries(authHeaders())) headers.set(key, value);
+  }
   if (init.body != null && !headers.has("Content-Type") && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
@@ -94,6 +98,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     throw new ApiError(0, null);
   }
   if (!response.ok) {
+    if (response.status === 401) useAuthStore.getState().requireAuth();
     const payload = await readPayload(response);
     throw new ApiError(response.status, payload);
   }
@@ -244,7 +249,7 @@ export const api = {
   startQuery: (body: QueryRequest, signal?: AbortSignal) =>
     fetch(apiUrl("/api/queries"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify(body),
       signal,
     }),

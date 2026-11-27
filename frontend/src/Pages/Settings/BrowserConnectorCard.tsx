@@ -9,16 +9,19 @@ type ConnectorState = "checking" | "connected" | "paired" | "unpaired" | "error"
 export function BrowserConnectorCard() {
   const { t } = useTranslation();
   const [state, setState] = useState<ConnectorState>("checking");
+  const [connectedCount, setConnectedCount] = useState(0);
   const [detail, setDetail] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const refresh = () =>
-    apiFetch<{ connected: boolean; paired: boolean }>("/api/browser-connector/status")
+    apiFetch<{ connected: boolean; paired: boolean; connectedCount?: number }>("/api/browser-connector/status")
       .then((s) => {
         setState(s.connected ? "connected" : s.paired ? "paired" : "unpaired");
+        setConnectedCount(s.connectedCount ?? (s.connected ? 1 : 0));
         setDetail(null);
       })
       .catch((e) => {
         setState("error");
+        setConnectedCount(0);
         setDetail(String(e));
       });
   useEffect(() => {
@@ -28,7 +31,9 @@ export function BrowserConnectorCard() {
   }, []);
   const label =
     state === "connected"
-      ? t("settings.connectorConnected")
+      ? connectedCount > 1
+        ? t("settings.connectorConnectedCount", { count: connectedCount })
+        : t("settings.connectorConnected")
       : state === "paired"
         ? t("settings.connectorPaired")
         : state === "unpaired"

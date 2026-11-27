@@ -59,7 +59,7 @@ async function status() {
     const auth = e.status === 401 || e.status === 403;
     connection(auth ? "需重新配对" : "服务不可用", "error", auth
       ? "配对验证失败，请在连接设置中重新配对。"
-      : "无法连接本机 CiteMine。请启动服务，再点右上角重试。");
+      : "无法连接 CiteMine 服务。请检查服务是否启动及地址是否正确，再点右上角重试。");
     if (auth) $("pairing").open = true;
   } finally { checking = false; }
 }
@@ -101,7 +101,8 @@ $("pair").onclick = async () => {
   $("pair").disabled = true;
   $("pair-error").hidden = true;
   try {
-    await send({ type: "pair", server: $("server").value, code: $("code").value });
+    const paired = await send({ type: "pair", server: $("server").value, code: $("code").value });
+    if (paired?.server) $("server").value = paired.server;
     $("code").value = "";
     $("pairing").open = false;
     librariesLoaded = false;

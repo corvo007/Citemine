@@ -10,6 +10,7 @@ import { PassageWithFunctions } from "@/Features/Discourse/PassageWithFunctions"
 import { SECTION_KIND_KEY } from "@/Lib/SectionKind";
 import type { SectionKind } from "@/Types/Retrieval";
 import { apiUrl } from "@/Lib/Api/Base";
+import { AuthenticatedImage, AuthenticatedPdfLink } from "@/Lib/Api/AuthenticatedMedia";
 import { api } from "@/Lib/Api/Client";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
@@ -204,9 +205,13 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
             <SourceLink href={`https://pubmed.ncbi.nlm.nih.gov/${source.pmid}/`}>PubMed</SourceLink>
           )}
           {source.pdfUrl != null && (
-            <SourceLink href={`${apiUrl(source.pdfUrl)}${source.pageNum != null ? `#page=${source.pageNum}` : ""}`}>
+            <AuthenticatedPdfLink
+              href={apiUrl(source.pdfUrl)}
+              pageNum={source.pageNum}
+              className="inline-flex h-5 items-center gap-1 rounded bg-accent-soft px-1.5 text-[11px] font-medium text-accent-ink hover:brightness-95"
+            >
               PDF{page != null ? ` · ${page}` : ""}
-            </SourceLink>
+            </AuthenticatedPdfLink>
           )}
           {source.url != null && source.url !== doiUrl && (
             <SourceLink href={source.url}>
@@ -271,7 +276,7 @@ export function SourceInspector({ source, children }: { source: SourceView; chil
 
       {images.map((media, index) => (
         <figure key={`img-${index}`} className="rounded-lg border border-line bg-surface-2 p-2">
-          <img
+          <AuthenticatedImage
             src={apiUrl(media.url ?? "")}
             alt={media.description ?? t("search.figure")}
             className="mx-auto max-h-[60vh] max-w-full rounded"

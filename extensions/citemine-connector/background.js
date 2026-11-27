@@ -17,9 +17,8 @@ async function proxySettings() {
 }
 async function api(path, init = {}) {
   const { server = "http://127.0.0.1:3000", token } = await config();
-  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(server))
-    throw new Error("Only a local CiteMine server is supported");
-  const response = await fetch(server + "/api/browser-connector" + path, {
+  const baseUrl = CiteMineCore.normalizeServerUrl(server);
+  const response = await fetch(baseUrl + "/api/browser-connector" + path, {
     ...init,
     headers: { ...init.headers, Authorization: "Bearer " + (token || "") },
   });
@@ -545,13 +544,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       case "proxy-settings":
         return proxySettings();
       case "pair": {
-        if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(message.server))
-          throw new Error("Use a localhost server URL");
-        await chrome.storage.local.set({ server: message.server });
+        const server = CiteMineCore.normalizeServerUrl(message.server);
+        await chrome.storage.local.set({ server });
         const paired = await post("/pair", { code: message.code.trim() });
         await chrome.storage.local.set({ token: paired.token });
         void poll();
-        return { ok: true };
+        return { ok: true, server };
       }
       case "status":
         if (!(await config()).token) return { paired: false, connected: false };

@@ -74,7 +74,25 @@
     if (task.doi && article.doi) return normalizeDoi(task.doi) === normalizeDoi(article.doi);
     return sameArticleUrl(task.articleUrl, article.articleUrl, task.proxyHost);
   }
-  const api = { validateRemoteUrl, parseProxyHost, normalizeProxyHost, unproxyHostname, normalizePdfUrl, sameArticleUrl, matchesArticle };
+  // Accept local loopback HTTP (http://127.0.0.1:<port> or http://localhost:<port>) or any remote HTTPS origin.
+  // Remote plain HTTP is rejected to avoid cleartext tokens and HTTP/1.1 6-connection pool starvation.
+  function normalizeServerUrl(value) {
+    const raw = String(value ?? "").trim().replace(/\/+$/, "");
+    let u;
+    try {
+      u = new URL(raw);
+    } catch {
+      throw new Error("请输入有效的服务地址，例如 http://127.0.0.1:3000 或 https://citemine.example.com");
+    }
+    if (u.username || u.password || u.pathname !== "/" || u.search || u.hash) {
+      throw new Error("服务地址只需填写协议和主机名（可带端口），不要包含路径或参数");
+    }
+    const localHttp =
+      u.protocol === "http:" && (u.hostname === "127.0.0.1" || u.hostname === "localhost") && u.port !== "";
+    if (localHttp || u.protocol === "https:") return u.origin;
+    throw new Error("远程服务必须使用 HTTPS；仅本机允许 http://127.0.0.1:端口 或 http://localhost:端口");
+  }
+  const api = { validateRemoteUrl, normalizeServerUrl, parseProxyHost, normalizeProxyHost, unproxyHostname, normalizePdfUrl, sameArticleUrl, matchesArticle };
   root.CiteMineCore = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

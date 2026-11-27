@@ -3,6 +3,7 @@ import { BookOpen, ChevronLeft, ChevronRight, ExternalLink, Loader2, RefreshCw, 
 import { useTranslation } from "react-i18next";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { apiUrl } from "@/Lib/Api/Base";
+import { AuthenticatedPdfLink } from "@/Lib/Api/AuthenticatedMedia";
 import { ApiError } from "@/Lib/Api/Client";
 import { readError } from "@/Lib/Errors";
 import { asRecord } from "@/Lib/Records";
@@ -128,15 +129,13 @@ export function PaperDetail({
               </a>
             )}
             {paper.hasLocalPdf && (
-              <a
+              <AuthenticatedPdfLink
                 href={pdfHref}
-                target="_blank"
-                rel="noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-surface-2"
               >
                 <ExternalLink size={13} />
                 PDF
-              </a>
+              </AuthenticatedPdfLink>
             )}
           </div>
           {libraryIds.length > 0 && (

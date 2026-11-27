@@ -233,21 +233,27 @@ The standalone CLI package (no Node install needed) suits lab servers, headless 
 
 ```bash
 export CITEMINE_API_KEY=sk-...    # or fill it in later on the settings page
-./citemine serve --daemon         # start the daemon, then open http://127.0.0.1:3000
+./citemine serve                  # foreground always-on server (no idle exit; recommended for servers / systemd)
+./citemine serve --daemon         # background daemon (exits after 10 min idle unless CITEMINE_IDLE_TIMEOUT=0)
 ```
 
-Queries also run straight from the terminal:
+Queries also run straight from the terminal, or against a remote single-server instance (works for MCP too):
 
 ```bash
 ./citemine search "How high is oral PROTAC bioavailability, and what rat oral exposure data exist for ARV-471?"
 ./citemine dr "Solid Electrolytes and Interface Stabilization in Solid-State Lithium Metal Batteries"
+
+# Connect CLI / MCP directly to a remote CiteMine server (skips spawning a local daemon)
+export CITEMINE_URL=https://citemine.example.com
+export CITEMINE_AUTH_TOKEN=your-strong-secret-token
+./citemine search "PROTAC oral bioavailability"
 ```
 
-The desktop app embeds the same backend; for the MCP setup see [Fits right into your existing research tools](#fits-right-into-your-existing-research-tools) above.
+The desktop app embeds the same backend; for the MCP setup see [Fits right into your existing research tools](#fits-right-into-your-existing-research-tools) above (pass `CITEMINE_URL` and `CITEMINE_AUTH_TOKEN` in the MCP `env` block to target a remote server).
 
-### Docker (Linux amd64)
+### Docker and single-server deployment (Linux amd64)
 
-For a lab server, NAS, or remote host:
+For a lab server, NAS, or personal VPS (the container runs `serve` in the foreground with idle shutdown disabled):
 
 ```bash
 git clone https://github.com/corvo007/Citemine.git
@@ -258,7 +264,13 @@ docker compose up -d --build
 
 Open `http://127.0.0.1:3000` and enter your API key during onboarding. Library data persists in a Docker named volume across `docker compose down`.
 
-> ⚠️ Single-user design with no built-in authentication. When running manually with `docker run`, bind to loopback (`-p 127.0.0.1:3000:3000`) and do not expose it directly to the public internet.
+**Remote access and separated frontend/backend deployment:**
+
+- **Enable token auth (required for remote access)**: set `CITEMINE_AUTH_TOKEN=<strong-random-token>` so all `/api/*` and shutdown routes require `Authorization: Bearer <token>` (remote hosts are also blocked from calling `/shutdown`). The web UI prompts for the token automatically. Never bind `-p 3000:3000` directly to the public internet — always bind `-p 127.0.0.1:3000:3000` behind an HTTPS reverse proxy (Nginx / Caddy / Tailscale Serve).
+- **Host allowlist and CORS**: set `CITEMINE_ALLOWED_HOSTS=citemine.example.com` for your reverse proxy hostname. If you host `frontend/` statically on a separate origin, also set `CITEMINE_ALLOWED_ORIGINS=https://web.example.com` on the backend and enter the backend URL + token in the web UI connection dialog (or configure `VITE_API_BASE` at build time).
+- **Reverse-proxy SSE keepalive**: SSE streams emit a `: ping` comment every 20 seconds and send `X-Accel-Buffering: no`, preventing reverse proxies from buffering or dropping long Deep Research runs.
+- **Multi-device browser connector**: the extension accepts remote `https://` server URLs (rejecting remote plain HTTP), and multiple browsers can pair with the same server simultaneously without kicking each other off.
+- **Scope**: single-user self-hosting (no multi-tenant user accounts); a remote server cannot directly read local Zotero attachment paths on another computer.
 
 ---
 

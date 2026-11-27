@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Server } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Layout } from "./Layout";
 import { DrPage } from "./Pages/DrPage";
@@ -11,10 +11,16 @@ import { SettingsPage } from "./Pages/SettingsPage";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import { Button } from "@/Components/Ui";
 import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
-import { apiUrl } from "@/Lib/Api/Base";
+import { useAuthStore } from "@/Stores/AuthStore";
+import { ConnectionGate } from "@/Features/Auth/ConnectionGate";
+import { apiUrl, hasCustomConnection } from "@/Lib/Api/Base";
+import { isDesktopApp } from "@/Lib/Platform";
+import { daemonHealthSchema } from "@/Types/Daemon";
 
 export default function App() {
+  const { authRequired, sessionGeneration } = useAuthStore();
   useEffect(() => {
+    if (authRequired) return;
     const controller = new AbortController();
     const timer = window.setInterval(() => {
       void fetch(apiUrl("/health"), {
@@ -28,9 +34,11 @@ export default function App() {
       window.clearInterval(timer);
       controller.abort();
     };
-  }, []);
+  }, [authRequired, sessionGeneration]);
   return (
-    <Routes>
+    <>
+      <ConnectionGate />
+      <Routes key={sessionGeneration}>
       <Route path="/onboarding" element={<OnboardingPage />} />
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/search" replace />} />
@@ -77,6 +85,7 @@ export default function App() {
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
     </Routes>
+    </>
   );
 }
 
@@ -90,12 +99,44 @@ function RequireConfigured({ children }: { children: ReactNode }) {
     if (settings == null && !loading && error == null) void load();
   }, [error, load, loading, settings]);
 
+  // On a separately hosted static frontend with no backend at the current origin, `/api/settings`
+  // fails with 404 or non-JSON rather than 401; detect that `/health` is not CiteMine and open the
+  // server connection dialog automatically so users can enter their backend URL and token.
+  useEffect(() => {
+    if (settings != null || error == null || isDesktopApp() || hasCustomConnection()) return;
+    if (useAuthStore.getState().authRequired || useAuthStore.getState().dialogOpen) return;
+    const controller = new AbortController();
+    void fetch(apiUrl("/health"), { cache: "no-store", signal: controller.signal })
+      .then(async (response) => {
+        if (controller.signal.aborted) return;
+        if (response.status === 404) {
+          useAuthStore.getState().openDialog();
+          return;
+        }
+        if (response.ok) {
+          const parsed = daemonHealthSchema.safeParse(await response.json().catch(() => null));
+          if (!parsed.success) useAuthStore.getState().openDialog();
+        }
+      })
+      .catch(() => {
+        /* backend offline — keep normal error notice with manual "Configure server" button */
+      });
+    return () => controller.abort();
+  }, [error, settings]);
+
   if (settings == null && error != null) {
     return (
       <ErrorNotice className="m-6 max-w-2xl" title={t("errors.settingsTitle")} message={error}>
-        <Button variant="soft" icon={RefreshCw} onClick={() => void load()}>
-          {t("common.retry")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="soft" icon={RefreshCw} onClick={() => void load()}>
+            {t("common.retry")}
+          </Button>
+          {!isDesktopApp() && (
+            <Button variant="primary" icon={Server} onClick={() => useAuthStore.getState().openDialog()}>
+              {t("auth.configureServer")}
+            </Button>
+          )}
+        </div>
       </ErrorNotice>
     );
   }

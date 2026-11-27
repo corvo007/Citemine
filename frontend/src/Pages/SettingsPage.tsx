@@ -15,6 +15,7 @@ import {
   ScanText,
   ScrollText,
   Search,
+  Server,
   SlidersHorizontal,
   X,
 } from "lucide-react";
@@ -23,12 +24,14 @@ import { hasUnsavedEdits, storedSettingsOf, takeSavedSection } from "@/Features/
 import { buildIngestionBody, buildRetrievalBody, buildSearchBody } from "@/Features/Settings/Payloads";
 import { api } from "@/Lib/Api/Client";
 import { isHttpUrl } from "@/Lib/HttpUrl";
+import { isDesktopApp } from "@/Lib/Platform";
 import { ROLE_LABEL_KEYS, rolesWithoutUsableModel } from "@/Lib/ModelRoles";
 import { daemonLogSourceSchema } from "@/Types/Daemon";
 import { presetNameSchema } from "@/Types/Preset";
 import { isSettingsSection, SECTION_LABEL_KEYS, type SettingsSection } from "@/Lib/SettingsSections";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
+import { useAuthStore } from "@/Stores/AuthStore";
 import { useSettingsStore } from "@/Stores/SettingsStore";
 import type {
   DiscoveredModel,
@@ -47,6 +50,7 @@ import { HealthSection } from "./Settings/SectionsHealth";
 import { LogsSection } from "./Settings/SectionsLogs";
 import { PresetsSection } from "./Settings/SectionsPresets";
 import { RetrievalSection } from "./Settings/SectionsRetrieval";
+import { ServerSection } from "./Settings/SectionsServer";
 import { ZoteroSection } from "./Settings/SectionsZotero";
 import { UnsavedEdits } from "./Settings/Fields";
 import { LeaveGuard } from "./Settings/LeaveGuard";
@@ -62,17 +66,23 @@ const NAV_ICONS: Record<SettingsSection, typeof Database> = {
   ingestion: ScanText,
   deepResearch: FlaskConical,
   presets: BrainCircuit,
+  server: Server,
   health: Activity,
   logs: ScrollText,
   about: Info,
 };
 
-const NAV_GROUPS: Array<{ labelKey: string; items: SettingsSection[] }> = [
-  { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
-  { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion", "zotero"] },
-  { labelKey: "settings.groupResearch", items: ["deepResearch"] },
-  { labelKey: "settings.groupSystem", items: ["presets", "health", "logs", "about"] },
-];
+function settingsNavGroups(): Array<{ labelKey: string; items: SettingsSection[] }> {
+  const systemItems: SettingsSection[] = isDesktopApp()
+    ? ["presets", "health", "logs", "about"]
+    : ["presets", "server", "health", "logs", "about"];
+  return [
+    { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
+    { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion", "zotero"] },
+    { labelKey: "settings.groupResearch", items: ["deepResearch"] },
+    { labelKey: "settings.groupSystem", items: systemItems },
+  ];
+}
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -170,20 +180,42 @@ export function SettingsPage() {
   );
 
   if (loading && settings == null) return <div className="p-6 text-sm text-muted">{t("common.loadingSettings")}</div>;
-  if (error != null) return <div className="p-6 text-sm text-danger">{messageText(error)}</div>;
+  if (error != null) {
+    return (
+      <div className="space-y-3 p-6">
+        <div className="text-sm text-danger">{messageText(error)}</div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="soft" onClick={() => void load()}>
+            {t("common.retry")}
+          </Button>
+          {!isDesktopApp() && (
+            <Button variant="primary" icon={Server} onClick={() => useAuthStore.getState().openDialog()}>
+              {t("auth.configureServer")}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (settings == null || drafts == null) {
     return (
-      <div className="p-6">
+      <div className="flex flex-wrap gap-2 p-6">
         <Button variant="primary" onClick={() => void load()}>
           {t("common.reload")}
         </Button>
+        {!isDesktopApp() && (
+          <Button variant="soft" icon={Server} onClick={() => useAuthStore.getState().openDialog()}>
+            {t("auth.configureServer")}
+          </Button>
+        )}
       </div>
     );
   }
   const { llmRoleAssignments: roles, embedding, reranker, onlineSearch, retrieval, journalQuality } = drafts;
   const { contactEmail, zotero, ocr, deepResearch } = drafts;
+  const navGroups = settingsNavGroups();
   // The sections whose Save would change the saved settings, in the order the navigation lists them.
-  const unsaved = NAV_GROUPS.flatMap((group) => group.items).filter((section) =>
+  const unsaved = navGroups.flatMap((group) => group.items).filter((section) =>
     hasUnsavedEdits(section, drafts, settings),
   );
 
@@ -372,7 +404,7 @@ export function SettingsPage() {
     <div className="relative flex h-full min-h-0 flex-col bg-paper lg:flex-row">
       <nav className="shrink-0 border-b border-line bg-paper px-2 py-2 lg:w-56 lg:border-b-0 lg:px-3 lg:py-4">
         <div className="flex gap-1 overflow-x-auto lg:block lg:overflow-visible">
-          {NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.labelKey} className="flex shrink-0 gap-1 lg:mb-4 lg:block">
               <div className="hidden px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted lg:block">
                 {t(group.labelKey)}
@@ -528,6 +560,7 @@ export function SettingsPage() {
                 onDelete={deletePreset}
               />
             )}
+            {active === "server" && !isDesktopApp() && <ServerSection onSuccess={showSuccess} />}
             {active === "health" && <HealthSection busy={busy} results={healthResults} onRun={runHealthcheck} />}
             {active === "logs" && (
               <LogsSection initialSource={requestedLogSource} onSuccess={showSuccess} onError={showError} />

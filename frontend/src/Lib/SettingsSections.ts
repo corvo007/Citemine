@@ -10,6 +10,7 @@ export type SettingsSection =
   | "ingestion"
   | "deepResearch"
   | "presets"
+  | "server"
   | "health"
   | "logs"
   | "about";
@@ -25,6 +26,7 @@ export const SECTION_LABEL_KEYS: Record<SettingsSection, string> = {
   ingestion: "settings.navIngestion",
   deepResearch: "settings.navDeepResearch",
   presets: "settings.navPresets",
+  server: "settings.navServer",
   health: "settings.navHealth",
   logs: "settings.navLogs",
   about: "settings.navAbout",

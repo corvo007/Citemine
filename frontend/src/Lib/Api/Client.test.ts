@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api, apiFetch } from "@/Lib/Api/Client";
+import { clearConnectionConfig, saveConnectionConfig } from "@/Lib/Api/Base";
+import { useAuthStore } from "@/Stores/AuthStore";
 import { runRefusalSection } from "@/Lib/RunRefusal";
 import type { SearchBody, StoredSettings } from "@/Lib/Api/Types";
 
 describe("apiFetch", () => {
   afterEach(() => {
+    clearConnectionConfig();
+    useAuthStore.setState({ authRequired: false, dialogOpen: false });
     vi.restoreAllMocks();
   });
 
@@ -193,5 +197,21 @@ describe("apiFetch", () => {
         body: JSON.stringify({ action: "apply", name: "bench", data, keepCredentials: true }),
       }),
     );
+  });
+
+  it("attaches stored Bearer token and flags authRequired on 401", async () => {
+    saveConnectionConfig({ serverUrl: "", authToken: "tok-123" });
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ error: "Authentication required" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(apiFetch("/api/settings")).rejects.toMatchObject({ status: 401 });
+    const sentInit = fetchSpy.mock.calls[0]?.[1];
+    const sentHeaders = new Headers(sentInit?.headers);
+    expect(sentHeaders.get("Authorization")).toBe("Bearer tok-123");
+    expect(useAuthStore.getState().authRequired).toBe(true);
   });
 });

@@ -6,6 +6,9 @@ import { log } from "@/Lib/Logger";
 /** Writer function passed to query pipeline. Live callers may fire-and-forget; replay callers can await backpressure. */
 export type SseWriter = (event: SseEventType, data: unknown) => void | Promise<void>;
 
+/** Comment heartbeat interval to keep SSE streams alive across reverse proxies (Nginx/Caddy/Tailscale). */
+const SSE_HEARTBEAT_MS = 20_000;
+
 /**
  * Create an SSE response that acts as an observer of a background task.
  *
@@ -25,6 +28,10 @@ export function createObserverSseResponse(
   setup: (write: SseWriter) => void | Promise<void>,
   onDisconnect: () => void,
 ): Response {
+  // Disable reverse-proxy response buffering and compression transforms so events stream immediately.
+  c.header("X-Accel-Buffering", "no");
+  c.header("Cache-Control", "no-cache, no-transform");
+
   return streamSSE(c, async (stream) => {
     let writeQueue: Promise<void> = Promise.resolve();
     let disconnected = false;
@@ -37,20 +44,20 @@ export function createObserverSseResponse(
       releaseKeepAlive = resolve;
     });
 
-    stream.onAbort(() => {
+    const disconnect = () => {
       if (disconnected) return;
       disconnected = true;
       onDisconnect();
       releaseKeepAlive();
-    });
+    };
+
+    stream.onAbort(disconnect);
 
     const write: SseWriter = (event, data) => {
       if (disconnected) return Promise.resolve();
       if (queuedEvents >= MAX_QUEUED_EVENTS) {
         log.warn({ module: "SSE" }, "Observer backpressure limit reached, detaching");
-        disconnected = true;
-        onDisconnect();
-        releaseKeepAlive();
+        disconnect();
         return Promise.resolve();
       }
       queuedEvents++;
@@ -61,22 +68,31 @@ export function createObserverSseResponse(
           // "done" event signals stream should close
           if (event === "done") releaseKeepAlive();
         })
-        .catch(() => {
-          if (disconnected) return;
-          disconnected = true;
-          onDisconnect();
-          releaseKeepAlive();
-        });
+        .catch(disconnect);
       return writeQueue;
     };
 
-    // Setup: replay events + attach to live task
-    await setup(write);
+    const heartbeat = setInterval(() => {
+      if (disconnected) return;
+      writeQueue = writeQueue
+        .then(async () => {
+          await stream.write(": ping\n\n");
+        })
+        .catch(disconnect);
+    }, SSE_HEARTBEAT_MS);
+    heartbeat.unref();
 
-    // Keep alive until task completes or client disconnects
-    await keepAlive;
+    try {
+      // Setup: replay events + attach to live task
+      await setup(write);
 
-    // Drain any remaining writes
-    await writeQueue.catch(() => {});
+      // Keep alive until task completes or client disconnects
+      await keepAlive;
+
+      // Drain any remaining writes
+      await writeQueue.catch(() => {});
+    } finally {
+      clearInterval(heartbeat);
+    }
   });
 }

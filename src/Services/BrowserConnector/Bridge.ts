@@ -21,7 +21,22 @@ export const targetSchema = z.object({
   tabId: z.number().int().optional(),
 });
 export type BrowserTarget = z.infer<typeof targetSchema>;
-const credentialsSchema = z.object({ token: z.string(), origin: z.string() });
+
+const legacyCredentialsSchema = z.object({ token: z.string().min(1), origin: z.string().min(1) });
+const connectorEntrySchema = z.object({
+  id: z.string().min(1),
+  token: z.string().min(1),
+  origin: z.string().min(1),
+  pairedAt: z.number().nonnegative(),
+});
+type ConnectorEntry = z.infer<typeof connectorEntrySchema>;
+const connectorStoreSchema = z.union([
+  z.object({ connectors: z.array(connectorEntrySchema) }),
+  legacyCredentialsSchema.transform((legacy) => ({
+    connectors: [{ id: "legacy", token: legacy.token, origin: legacy.origin, pairedAt: 0 }],
+  })),
+]);
+
 export const receiptSchema = z.object({
   finalUrl: z.string().url(),
   articleUrl: z.string().url(),
@@ -38,13 +53,16 @@ export const receiptSchema = z.object({
 export type BrowserReceipt = z.infer<typeof receiptSchema>;
 /** A receipt as the backend keeps it: `articleUrl` is the publisher's URL, not the proxy the browser went through. */
 export type BrowserAcquisition = BrowserReceipt & { fullText?: ExtractedFullText };
+
 const credentialsPath = join(DATA_DIR, "browser-connector.json");
-let credentials = existsSync(credentialsPath)
-  ? credentialsSchema.parse(JSON.parse(readFileSync(credentialsPath, "utf8")))
-  : null;
+const connectors: ConnectorEntry[] = existsSync(credentialsPath)
+  ? connectorStoreSchema.parse(JSON.parse(readFileSync(credentialsPath, "utf8"))).connectors
+  : [];
 let pairing: { code: string; expires: number } | null = null;
-let lastSeen = 0;
+const lastSeenByConnector = new Map<string, number>();
 const connectionWaiters = new Set<() => void>();
+
+const CONNECTOR_ONLINE_WINDOW_MS = 45_000;
 
 /**
  * A task waits this long for the extension to pick it up; its run time starts from the pick-up. Wide
@@ -52,10 +70,11 @@ const connectionWaiters = new Set<() => void>();
  */
 const QUEUE_TIMEOUT_MS = 180_000;
 /**
- * How many tasks the extension works on at once. A task counts toward MAX_ACTIVE until it stalls: its
- * phase has not changed for STALL_MS, or it waits on a person. A stalled task makes room for the next
- * one (as the download stall detector does), up to MAX_RUNNING in all. One publisher host never gets
- * more than one task at a time, stalled or not, so a hung page is not retried against the same site.
+ * How many tasks one extension instance works on at once. A task counts toward MAX_ACTIVE until it
+ * stalls: its phase has not changed for STALL_MS, or it waits on a person. A stalled task makes room
+ * for the next one (as the download stall detector does), up to MAX_RUNNING per connector. One
+ * publisher host never gets more than one task at a time across all connectors, stalled or not, so
+ * a hung page is not retried against the same site.
  */
 const MAX_ACTIVE = 3;
 const MAX_RUNNING = 6;
@@ -69,6 +88,9 @@ type Task = {
   /** Until the first pick-up this is the queue limit; after it, the end of the run. */
   deadline: number;
   lease: string | null;
+  leasedByConnectorId: string | null;
+  /** Popup saves carry a browser-local tabId and must only be picked up by the originating connector. */
+  preferredConnectorId: string | undefined;
   leaseUntil: number;
   writing: boolean;
   acceptHtml: boolean;
@@ -92,6 +114,15 @@ type Task = {
   tid: number;
 };
 const tasks = new Map<string, Task>();
+
+function isConnectorOnline(connectorId: string, now: number): boolean {
+  const seen = lastSeenByConnector.get(connectorId);
+  return seen != null && now - seen < CONNECTOR_ONLINE_WINDOW_MS;
+}
+
+function saveConnectors(): void {
+  writeFileSync(credentialsPath, JSON.stringify({ connectors }), { mode: 0o600 });
+}
 
 function taskFields(task: Task) {
   return {
@@ -141,32 +172,65 @@ function recordTaskEnd(task: Task, error: Error | undefined, receipt: BrowserAcq
   mark(task, "connector:done", summary);
 }
 
-export function connectorStatus() {
-  return { paired: credentials != null, connected: Date.now() - lastSeen < 45_000, pending: tasks.size };
+export function connectorStatus(connectorId?: string) {
+  const now = Date.now();
+  const pairedCount = connectors.length;
+  const connectedCount = connectors.filter((entry) => isConnectorOnline(entry.id, now)).length;
+  if (connectorId != null) {
+    return {
+      paired: connectors.some((entry) => entry.id === connectorId),
+      connected: isConnectorOnline(connectorId, now),
+      pending: tasks.size,
+      pairedCount,
+      connectedCount,
+    };
+  }
+  return {
+    paired: pairedCount > 0,
+    connected: connectedCount > 0,
+    pending: tasks.size,
+    pairedCount,
+    connectedCount,
+  };
 }
+
 export function newPairingCode() {
   pairing = { code: randomBytes(6).toString("hex"), expires: Date.now() + 300_000 };
   return { code: pairing.code, expiresAt: pairing.expires };
 }
+
 export function pairConnector(code: string, origin: string) {
   if (!/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) throw new Error("Use the CiteMine extension to pair");
   if (!pairing || Date.now() > pairing.expires || code !== pairing.code)
     throw new Error("Pairing code expired or incorrect");
-  for (const task of tasks.values()) task.finish(new Error("Browser connector was paired again"));
-  credentials = { token: randomBytes(32).toString("hex"), origin };
-  writeFileSync(credentialsPath, JSON.stringify(credentials), { mode: 0o600 });
+  const now = Date.now();
+  const entry: ConnectorEntry = {
+    id: randomUUID(),
+    token: randomBytes(32).toString("hex"),
+    origin,
+    pairedAt: now,
+  };
+  connectors.push(entry);
+  saveConnectors();
   pairing = null;
-  lastSeen = Date.now();
-  return { token: credentials.token };
+  lastSeenByConnector.set(entry.id, now);
+  return { token: entry.token, connectorId: entry.id };
 }
-export function authenticateConnector(token: string | undefined, origin: string | undefined): boolean {
-  if (credentials == null || token == null || token === "" || origin !== credentials.origin) return false;
-  const expected = Buffer.from(credentials.token),
-    actual = Buffer.from(token);
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+
+/** Authenticate an extension request and return its connector ID, or null if invalid. */
+export function authenticateConnector(token: string | undefined, origin: string | undefined): string | null {
+  if (token == null || token === "" || origin == null) return null;
+  const actual = Buffer.from(token);
+  for (const entry of connectors) {
+    if (origin !== entry.origin) continue;
+    const expected = Buffer.from(entry.token);
+    if (actual.length === expected.length && timingSafeEqual(actual, expected)) return entry.id;
+  }
+  return null;
 }
-export function heartbeat(id?: string, lease?: string, phase?: string): boolean {
-  lastSeen = Date.now();
+
+export function heartbeat(connectorId: string, id?: string, lease?: string, phase?: string): boolean {
+  lastSeenByConnector.set(connectorId, Date.now());
   if (id == null || id === "") return true;
   const task = tasks.get(id);
   if (!task || task.lease !== lease || task.deadline <= Date.now()) return false;
@@ -180,6 +244,7 @@ export function heartbeat(id?: string, lease?: string, phase?: string): boolean 
   }
   return true;
 }
+
 /** The extension picked the task up: the queue limit ends and the run's own clock starts. */
 function startRun(task: Task, load: { active: number; running: number }) {
   const now = Date.now();
@@ -198,16 +263,18 @@ function startRun(task: Task, load: { active: number; running: number }) {
 function isRunning(task: Task, now: number) {
   return task.lease != null && task.leaseUntil >= now;
 }
+
 function isStalled(task: Task, now: number) {
   return (task.phase != null && WAITING_ON_PERSON.has(task.phase)) || now - task.phaseAt >= STALL_MS;
 }
 
-/** The next queued task the limits allow, or null when none may start yet. */
-function takeTask() {
+/** The next queued task the limits allow for this connector, or null when none may start yet. */
+function takeTask(connectorId: string) {
   const now = Date.now();
   const running = [...tasks.values()].filter((task) => isRunning(task, now));
+  const runningHere = running.filter((task) => task.leasedByConnectorId === connectorId);
   let active = 0;
-  for (const task of running) {
+  for (const task of runningHere) {
     if (!isStalled(task, now)) active++;
     else if (task.stalledAt == null) {
       task.stalledAt = now;
@@ -215,30 +282,32 @@ function takeTask() {
       mark(task, "connector:stalled", { phase: task.phase });
     }
   }
-  const full = running.length >= MAX_RUNNING || active >= MAX_ACTIVE;
+  const full = runningHere.length >= MAX_RUNNING || active >= MAX_ACTIVE;
   const busyHosts = new Set(running.map((task) => task.host));
   for (const task of tasks.values()) {
     if (task.writing || isRunning(task, now)) continue;
+    if (task.preferredConnectorId != null && task.preferredConnectorId !== connectorId) continue;
     if (full || busyHosts.has(task.host)) {
       task.blockedBy = full ? "capacity" : "host";
       continue;
     }
     task.lease = randomUUID();
+    task.leasedByConnectorId = connectorId;
     task.leaseUntil = now + 30_000;
     task.leases++;
     task.phase = null;
     task.phaseAt = now;
-    if (task.leasedAt == null) startRun(task, { active, running: running.length });
+    if (task.leasedAt == null) startRun(task, { active, running: runningHere.length });
     return { id: task.id, lease: task.lease, deadline: task.deadline, acceptHtml: task.acceptHtml, ...task.target };
   }
   return null;
 }
 
 /** Long-poll for the next task; gated tasks are looked at again every second until one may start. */
-export async function nextBrowserTask(signal?: AbortSignal) {
-  heartbeat();
+export async function nextBrowserTask(connectorId: string, signal?: AbortSignal) {
+  heartbeat(connectorId);
   const until = Date.now() + 15_000;
-  let task = takeTask();
+  let task = takeTask(connectorId);
   while (!task && signal?.aborted !== true && Date.now() < until) {
     await new Promise<void>((resolve) => {
       const done = () => {
@@ -252,10 +321,11 @@ export async function nextBrowserTask(signal?: AbortSignal) {
       signal?.addEventListener("abort", done, { once: true });
     });
     signal?.throwIfAborted();
-    task = takeTask();
+    task = takeTask(connectorId);
   }
   return task;
 }
+
 /**
  * The extension only accepts HTTPS article URLs. A DOI can still resolve to an `http://` address
  * (doi.org redirects to http://doi.wiley.com/… and http://www.bioone.org/… for some journals), and
@@ -269,19 +339,21 @@ function httpsTarget(target: BrowserTarget): BrowserTarget {
     ...(target.pdfUrl != null ? { pdfUrl: upgrade(target.pdfUrl) } : {}),
   };
 }
+
 export async function downloadUsingBrowser(
   target: BrowserTarget,
   savePath: string,
   timeoutMs = 120_000,
   signal?: AbortSignal,
   acceptHtml = false,
-  context: { paperId?: string; tracer?: Tracer } = {},
+  context: { paperId?: string; tracer?: Tracer; preferredConnectorId?: string } = {},
 ): Promise<BrowserAcquisition> {
   target = httpsTarget(targetSchema.parse(target));
   validateDownloadUrl(target.articleUrl);
   if (target.pdfUrl != null) validateDownloadUrl(target.pdfUrl);
-  if (!connectorStatus().connected)
-    return Promise.reject(new Error("Browser connector is offline; open Edge and pair the extension"));
+  const status = connectorStatus(context.preferredConnectorId);
+  if (!status.connected)
+    return Promise.reject(new Error("Browser connector is offline; open your browser and pair the extension"));
   if (tasks.size >= 64) return Promise.reject(new Error("Browser download queue is full"));
   signal?.throwIfAborted();
   // Resolve DOI redirects server-side first. Browser fetch may reject a publisher
@@ -298,7 +370,7 @@ export async function downloadUsingBrowser(
     const id = randomUUID();
     const now = Date.now();
     const host = new URL(target.articleUrl).hostname;
-    const { paperId, tracer } = context;
+    const { paperId, tracer, preferredConnectorId } = context;
     const abort = () => {
       task.endReason = "cancelled";
       task.finish(new DOMException("Browser download cancelled", "AbortError"));
@@ -309,6 +381,8 @@ export async function downloadUsingBrowser(
       savePath,
       deadline: now + QUEUE_TIMEOUT_MS,
       lease: null,
+      leasedByConnectorId: null,
+      preferredConnectorId,
       leaseUntil: 0,
       writing: false,
       acceptHtml,
@@ -353,14 +427,17 @@ export async function downloadUsingBrowser(
     for (const wake of connectionWaiters) wake();
   });
 }
+
 export function browserTaskActive(id: string, lease: string) {
   const task = tasks.get(id);
   return !!task && task.lease === lease && task.deadline > Date.now() && !task.writing;
 }
+
 export function failBrowserTask(id: string, lease: string, message: string) {
   const task = tasks.get(id);
   if (task?.lease === lease) task.finish(new Error(message.slice(0, 500)));
 }
+
 export async function acceptBrowserHtml(id: string, lease: string, bytes: Uint8Array, receipt: BrowserReceipt) {
   const task = tasks.get(id);
   if (!task || !browserTaskActive(id, lease)) throw new Error("Article task expired or already completed");
@@ -387,6 +464,7 @@ export async function acceptBrowserHtml(id: string, lease: string, bytes: Uint8A
     task.writing = false;
   }
 }
+
 export async function acceptBrowserPdf(id: string, lease: string, bytes: Uint8Array, receipt: BrowserReceipt) {
   const task = tasks.get(id);
   if (!task || !browserTaskActive(id, lease)) throw new Error("Download task expired or already completed");

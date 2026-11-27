@@ -17,8 +17,7 @@ import "dotenv/config";
  */
 
 import { Command } from "commander";
-import { daemonFetch, DaemonError } from "@/Lib/Server/DaemonClient";
-import { connectDaemon } from "@/Lib/Server/DaemonClient";
+import { daemonFetch, DaemonError, connectDaemon, getRemoteDaemonUrl } from "@/Lib/Server/DaemonClient";
 import { registerDomainCommands } from "@/CLI/Domain";
 import { globalAbort, installSigintCancel } from "@/CLI/Abort";
 import { resolveDataDir } from "@/Lib/Paths";
@@ -118,6 +117,10 @@ program
   .command("stop")
   .description("Stop the daemon")
   .action(async () => {
+    const remoteUrl = getRemoteDaemonUrl();
+    if (remoteUrl != null) {
+      die(`Cannot stop remote CiteMine server (${remoteUrl}) via CLI; stop it on the server host.`);
+    }
     try {
       await daemonFetch("/shutdown", { method: "POST", body: {} });
       out("Daemon stopped.");
