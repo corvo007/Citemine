@@ -14,9 +14,13 @@ export const translations = i18n
     en: { displayName: "English" },
   });
 
-export function baseOptions(_locale: string): BaseLayoutProps {
+export function baseOptions(locale: string): BaseLayoutProps {
+  const isZh = locale === "zh";
+  const prefix = isZh ? "/zh" : "/en";
+
   return {
     nav: {
+      url: prefix,
       title: (
         <>
           <Image
@@ -30,6 +34,21 @@ export function baseOptions(_locale: string): BaseLayoutProps {
         </>
       ),
     },
+    links: [
+      {
+        text: isZh ? "首页" : "Home",
+        url: prefix,
+      },
+      {
+        text: isZh ? "综述样例" : "Sample reviews",
+        url: `${prefix}/reports`,
+      },
+      {
+        text: isZh ? "下载" : "Download",
+        url: `${prefix}/docs/getting-started#download`,
+        active: "none",
+      },
+    ],
     githubUrl,
   };
 }

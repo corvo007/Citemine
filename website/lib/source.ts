@@ -9,6 +9,9 @@ const docs = defineDocs({
   dir: "content/docs",
   docs: {
     schema: pageSchema,
+    postprocess: {
+      includeProcessedMarkdown: true,
+    },
   },
   meta: {
     schema: metaSchema,
@@ -21,3 +24,11 @@ export const source = loader({
   source: docs.toFumadocsSource(),
   plugins: [lucideIconsPlugin()],
 });
+
+export type DocPage = NonNullable<ReturnType<typeof source.getPage>>;
+
+export async function getLLMText(page: DocPage): Promise<string> {
+  const processed = await page.data.getText("processed");
+  const description = page.data.description ? `\n> ${page.data.description}\n` : "";
+  return `# ${page.data.title} (${page.url})${description}\n${processed}`;
+}
