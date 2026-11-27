@@ -92,6 +92,25 @@
 - **Cool Papers**（`papers.cool`）：仅索引 arXiv + 23 个 CS 会议的标题与摘要（BM25）并提供单篇 Kimi FAQ，2025-06 已下架 bioRxiv，属 CS 每日刷选工具。
 - **Agentero**（`poco-ai/Agentero`，Tauri 桌面端）：定位阅读/翻译/双链笔记/LaTeX/ACP 本地 Agent 宿主；源码核实无 FTS5、无正文向量库、无重排器（`vault_search` 磁盘扫 `.md` 且跳过 TeX `source/`，本地默认 `liteparse` 无表格结构），其应用内重写高校 WebVPN URL 的付费文献下载链正陷于 C9 缺口（`#848`）与误抓附件/Wiley 失败（`#1147`），与 CiteMine 属上下游互补（其挂载的 Coding Agent 可直接接入 CiteMine MCP）。
 
+## 7. 2026-11-25 补充：Elicit Research Agent 接入 FDA / EMA / NICE 与生物库（前提漂移预警）
+
+第三轮社媒调研在小红书 10 月工具盘点轮播图（`6ae...`）截获 Elicit 新版 `Research Agent` 落地页，并经 `elicit.com` 官方定价与数据源页交叉核实：
+- **已失效的前提**：§1 表中「Elicit 未见 FDA/监管数据库」及 README / `website/` 对比表中「论文、临床试验、FDA 说明书、FAERS、EMA 交叉核对 → Elicit `false`」**需要收紧措辞**。Elicit Research Agent 现已整合：
+  - **Regulatory databases**：FDA（药品批准、说明书与指南）、EMA、NICE；
+  - **Structured bio databases**：Open Targets、ChEMBL、DepMap；
+  - **Clinical trials**：ClinicalTrials.gov（54.5 万+）；
+  - **BYOData**：支持上传 PDF / BibTeX / Zotero 及企业级订阅接入。
+- **仍成立的硬边界（修改对比表时的准确口径）**：
+  1. **付费与隐私门槛**：Elicit Pro 为 **\$49–\$75/月**；**「默认不将用户数据用于模型训练」仅在 Enterprise（企业定制报价）承诺**；个人版/Pro 版不具备本地离线索引与自选模型。
+  2. **付费墙全文获取方式**：个人研究者无浏览器会话借用通道（企业订阅整合属 Enterprise B2B 能力），非 OA 论文仍需手动上传 PDF。
+  3. **药物警戒与多国注册覆盖**：Elicit 未见 **FAERS 不良事件自发呈报库**、**PMDA / jRCT** 等数据源。对比表若列「论文 + 临床试验 + FDA / EMA 监管记录」，应给 Elicit 标部分支持或明确写出「含 FAERS 药物警戒」，避免失实。
+
+## 8. 2026-11-25 补充：Consensus 图表与空白矩阵更新、第三轮社媒新竞品与 `nature-skills`
+
+详见 [`2026-11-25-round3-social-competitor-scan.md`](./2026-11-25-round3-social-competitor-scan.md)：
+- **Consensus（2026-09 更新）**：新增 **Research Gap Matrix**（按人群/暴露/干预/结局组合展示证据空白）并在检索结果内直接展示合作出版商/开放获取论文的原始图表，另与 ACS 达成全文索引合作；仍不支持用户自有高校订阅会话、本地建库与自选模型。
+- **开源与平台新玩家（`Yuan1z0825/nature-skills` 54.9K★、`Rimagination/scansci-harness`、`yilewang/llm-for-zotero` 3.6K★、`ZotSeek`、`zoteus`、`玻尔+SciMaster`、`深度原理 Mira`、`WisPaper`、`AnswerThis`）**：对 §4.3 护城河组合无削弱；其中 `scansci-harness` 的 5 数据集公开实测显示 `OpenScholar_Reranker` 单题耗时 2.3–12.5s 且在 SciFact/NFCorpus/SciDocs 上弱于轻量重排器，可关闭 §4.3 / `2026-10-20-openscholar-component-integration.md` 中「默认替换 OpenScholar 重排器」的待测假设。
+
 ## 来源
 
 - [Elicit Pricing](https://elicit.com/pricing) · [Introducing Clinical Trials – Elicit](https://elicit.com/blog/clinical-trials)

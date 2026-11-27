@@ -1,8 +1,8 @@
 # 社媒痛点调研：学术文献检索需求分析
 
 > 创建日期：2026-04-14
-> 最后更新：2026-05-08（第二轮 Playwright 全程采集，扩展至 50 帖）
-> 状态：第二轮完成（50/50 帖）
+> 最后更新：2026-11-25（第三轮前端宣传页上线前复测 + 理工科全方向横扫：Edge 登录态拟人采集小红书去重 37 篇笔记/298 条评论/114 张轮播图 + X 去重 95 条主推文/43 条跟帖回复 + Reddit 去重 26 串/259 条评论）
+> 状态：第三轮完成（第一二轮 50 帖 + 第三轮 158 条独立主帖/推文，含评论共 758 条语料）
 > 目的：从社交媒体（小红书、知乎、B站、Reddit 等）收集真实用户痛点，指导 CiteMine 的开发优先级和产品定位
 
 ## 为什么做这个调研
@@ -1033,3 +1033,74 @@ CS/AI → "搜全"（arXiv 基本公开）
 | r/bioinformatics | 1 | 生信研究者 | AI agent 使用实况、代码 vs 文献 |
 | r/pharmacy | 2 | 执业药剂师/药学生 | 临床证据需求、专业数据库依赖 |
 | r/biotech | 1 | 药企 R&D | hype fatigue 极端版 |
+
+
+---
+
+## 第三轮补充（2026-11-25：前端宣传页上线前复测、软广拆解与文案校准）
+
+> **背景与方法**：桌面端与 `website/` 宣传页完成首轮搭建后，按 `CLAUDE.md`「每次功能上线前一轮社媒痛点调研」执行。使用用户已登录的真实 Edge 浏览器，以三波自适应短词检索（Wave 1 基础切面 + Wave 2 深度追踪 + Wave 3 理工科全方向横扫：材料/电池/催化、化学/化工、物理/半导体、机械/电气/工科、环境/能源、生信）+ 小红书浮层逐页翻图读图（共 114 张轮播图）+ X 爆款推文原帖评论区顺藤摸瓜 + Reddit 学科子版块深读，去重采集 **158 条独立主帖/推文（含评论回复共 758 条）**。严格剥离软广与野生用户发言，分别提取「宣传钩子」与「真实槽点」。
+
+### 1. 半年演进（2026-05 → 2026-11）的五个新变化
+
+1. **「Deep Research」与「AI 读几十篇论文」从新鲜感滑向信任透支与组会社死梗**
+   - **官方 DR 质量下滑抱怨增多**：`r/ChatGPT`（[1we6zo6](https://www.reddit.com/r/ChatGPT/comments/1we6zo6/what_happened_to_deep_research/)，2026-09）吐槽被静默降级到 lightweight 版、漏数据且偏题；X `@AulasInteligent`（[2125014814384595355](https://x.com/AulasInteligent/status/2125014814384595355)，2026-11-23）直言主流大模型的官方 Deep Research「已经坏了一阵子，深度明显退步」。
+   - **「读了 40 篇却答不出真问题」成高赞讽刺梗**：X `@Fred834567`（[2124039609285812556](https://x.com/Fred834567/status/2124039609285812556)，2026-11-21，463 赞 / 664 书签）：*Student A: "I used Claude to read 40 papers this week." PI: "Cool. So what's the actual gap?" Ten seconds of silence. A: "Uh… Claude says more research is needed."*；X `@hayounggjung`（[2122776633866350711](https://x.com/hayounggjung/status/2122776633866350711)，2026-11-17，1,414 赞 / 22 万浏览）引发 74 条关于「只看 AI 摘要总结导致丧失深读品味与实验细节判断力」的讨论（评论 `@ErwinWu000`：*"many people rely only on AI to read the abstracts of papers, then slot them into someone else's template"*）。
+   - **顶会幻觉直接拒稿成现实威慑**：小红书量子位报道 ICLR 在审 300 篇抓出 50+ 篇 AI 幻觉引用（210 赞）；齐勇刚发帖 `#neurips26`「NeurIPS 幻觉文献直接 reject，很好的工作被拒太可惜」；X `@xiaobai8Si`（2026-11-24）引述 2026-09 医学引用测试「300 条医学引用 55% 有错、28.3% 凭空捏造，让另一个 AI 复查一样会幻觉」。
+
+2. **「本地知识库」与「外网文献搜索」二选一割裂，野生用户明确呼唤两者合流**
+   - 小红书「玻尔 / 北大科学导航」校园推广帖（[68397f7c](https://www.xiaohongshu.com/explore/68397f7c000000000f03a06b)，294 赞 / 435 收藏）评论区中，真实深度用户 `Tom Smith` 一针见血对比了秘塔、玻尔与 SciMaster：
+     > **「我自己用下来觉得秘塔搜出来的很多都不深入全面，给的决策和信息片面；玻尔这个只要你上传文件，它就不搜文献分析了……有知识库，可以同时基于知识库和文献库、外网期刊网站去分析（才好），不过目前也只会搜十几个来源，有点少了。」**
+   - 同一帖评论 `不爱吃香菇` 追问：**「你好，请问点哪里才能看到原文」**。
+   - Zotero 生态侧（小红书 `LLM-for-Zotero` 1,508 收藏、`r/zotero` [1wohwo8](https://www.reddit.com/r/zotero/comments/1wohwo8/18_years_of_zotero_10000_items_and_an_ai_agent/) 107 赞「18 年 Zotero 10,000+ 条目本地 Agent」）：
+     - 小红书用户吐槽插件：**「为什么我的不能一次性读取文件夹所有文献啊，需要的是（跨文献）总结」**，高赞评论被迫手搓三件套：**「llm for zotero + codex + minerU 是真好用」**。
+     - `r/zotero` 高赞技术评论 `u/macromind`（9 赞）点破万篇规模下的核心矛盾：**「For a 10,000-item library, retrieval quality will matter more than simply giving the agent a huge context window. A useful pattern is hybrid search over Zotero metadata, abstracts, notes, and extracted full text, followed by reranking and citation-level provenance.」**——几乎逐字描述了 CiteMine 的架构。
+
+3. **正文表格/数值抽错一个数量级、漏掉实验物种/人群条件，是生医与工程研究者的核心恐惧**
+   - `r/ArtificialInteligence`（[1x8alm0](https://www.reddit.com/r/ArtificialInteligence/comments/1x8alm0/why_i_stopped_using_chatgpt_for_serious_research/)，2026-10-17）评论 `u/Moist-Delivery7995`：
+     > **「I always thought the hallucination thing was overblown until I tried to pull a specific thermal coefficient from a 40-page spec sheet and the bot spit out a number that sounded perfect but was off by factor of ten. That's when I realized these things are basically overconfident interns who never admit they don't know.」**
+   - `r/physicianassistant` 热帖 *Stop using Open Evidence*（[1swxgie](https://www.reddit.com/r/physicianassistant/comments/1swxgie/stop_using_open_evidence/)，317 赞 / 89 评）：临床人员集中吐槽 AI 漏掉人群与研究设计限定（`u/VeraMar` 83 赞：*"make sure you understand which population(s) the studies used... understand the kind of study"*；`u/xViagra` 57 赞：核对药物相互作用发现全错，质问后 AI 只回 *"whoopsie, my bad"*）。
+   - 小红书 `THU Digitizer`（789 收藏）与 `OXR` 文档解析帖的高共鸣点：**「让 AI 读懂论文，和把论文准确提取成可用的数据，不是一回事」**、**「有证据地提取，而不是自动猜值；看不清明确标为 `not_extracted`」**。
+
+4. **软广爆款钩子 vs. 评论区真实反弹（极具参考价值的宣传正反教材）**
+   - **案例 A：X 爆款工具串烧软文** `@Fred834567`（[2124313413400797525](https://x.com/Fred834567/status/2124313413400797525)，4,356 赞 / 4,579 书签）与 `@betanxm`（[2123956620829016553](https://x.com/betanxm/status/2123956620829016553)，3,568 赞 / 5,537 书签）：
+     - **为什么高收藏（可借鉴的痛点画面）**：开头用具体场景立靶子——「手动下两百篇 PDF、建大 Excel 一行行手敲文献到凌晨三点」「别人搜关键词，你按问题把关键词漏掉的交叉论文捞出来」。
+     - **为什么评论区翻车（我们文案必须避开的雷）**：
+       1. 吹「不用读论文几天速成」遭高赞群嘲：`@0xm0reyu`（31 赞）「AI 扒出来的论文他自己读过几篇，报告里可看不出来」、`@kobayashi_251`（34 赞）「随便做个 pre 就露馅了」——**再次验证 CiteMine「替你把证据找全读准，判断和综述留给你」的克制姿态是对的**。
+       2. 评论 `@XiaoFei88024` 写出了全网最打动真研究者的一句话：**「有点替学长的 Excel 惋惜。手敲引用确实费时间，可要是他在某一行写过“这两篇结论相反，因为一篇测的是鼠，另一篇测的是人”，这一格我会留着。这已经是综述里可以用的一句话了。」**（这恰恰是 CiteMine 标实验对象 + 解释矛盾来源的杀手锏！）
+       3. 评论 `@gadtmf20444` 吐槽「Undermind + SciSpace + Scite + Elicit 五个全订一个月要花不少钱」，`@zhipan11`（34 赞）吐槽「5 个工具来回倒腾最后还是手动逐条核对」。
+   - **案例 B：小红书开源工具爆帖 `ScanSci PDF`**（[6a9d2ac0](https://www.xiaohongshu.com/explore/6a9d2ac00000000011036240)，776 赞 / 1,291 收藏）：
+     - **可学的短句节奏**：轮播图首屏一句话极脆——*「付费墙，走你的学校 —— 登录在你自己的浏览器完成，密码不经过工具」*。
+     - **评论区暴露的痛点**：用户 `okk` 反映「自带隔离浏览器后端在学校认证界面卡住无法认证」——反证 CiteMine 直接借用用户日常已登录浏览器插件会话的稳健性。
+   - **案例 C：X 研究生课程复盘帖 `@DrRabbitAI`**（[2117952642593017862](https://x.com/DrRabbitAI/status/2117952642593017862)，725 赞 / 1,061 书签）：
+     - **高共鸣开头**：「用 AI 搜文献，只搜出来十几篇，你就以为这个方向没人做？很可能不是没人做，是你的工具只连了几个免费来源。」
+   - **案例 D：小红书 Deep Research 方法帖轮播图金句**（`AI猫` / `嘎嘎米`）：
+     - *「科研里用 AI，最怕的不是它没帮上忙。是它写得太顺，让你忘了检查证据。」*
+     - *「做文献调研最痛苦的，不是搜不到论文，而是搜完一堆后依然形成不了判断。」*
+
+5. **竞品前提更新（已同步写入 `2026-10-20-competitor-recheck.md` §7）**
+   - Elicit Research Agent 已整合 FDA / EMA / NICE 监管库与 Open Targets / ChEMBL（Pro \$49–\$75/月，不用于训练承诺仅限 Enterprise，仍无 FAERS / PMDA 与个人机构浏览器会话下载付费全文）。
+
+6. **理工科全方向横扫（Wave 3：材料/电池/催化、化学/化工、物理/半导体、机械/电气/工科、环境/能源、生信）——跨学科结构性分化**
+   - **第一条分界线：「arXiv 开源学科（CS / 理论物理 / 数学）」vs.「商业出版商付费墙学科（化学 / 材料 / 工科 / 药学 / 生医）」**
+     - `r/ResearchML`（[1vm868l](https://www.reddit.com/r/ResearchML/comments/1vm868l/free_source_to_download_paid_research_paper/)）把两类学科的温差写得极直白：ML 研究者轻描淡写 *"In ML every paper worth its salt has a pre-print available on ArXiv"*，而工科学生苦求 *"We have to choose titles from IEEE only"*。同理，化学（ACS / Wiley / RSC）、材料与催化（Elsevier / Wiley / Springer）、机械电气（IEEE / ASME / Elsevier）与生医药学一样，核心增量文献全锁在付费墙后。
+     - **实证 1（化学方向高收藏求助帖 + 封校 IP 恐惧）**：小红书化学检索热帖（[6a7fb64c](https://www.xiaohongshu.com/explore/6a7fb64c00000000050288d6)，536 赞 / **763 收藏**）封面大字直接问：**「有什么办法可以把学校订阅的数据库权限接入 codex 啊」**（正文：*「想从文章的参考文献里面扒文献有点太麻烦了，想用 ai 来提效一下，但是只能下到开源的，无法下载数据库内的内容」*）。高赞评论揭示两大痛点：① 野生脚本猛爬导致**学校 IP 被出版社封禁并遭学校通报批评**（完美印证第一原则 #17：借用真实浏览器日常登录会话 + 温和人类节流，绝不能做暴力爬虫）；② 隔离浏览器方案常卡在学校统一身份认证或人工验证（小红书材料帖 [6a86587c](https://www.xiaohongshu.com/explore/6a86587c000000001600b17b) 评论 `海昇`：*「总会卡在人工验证，只能让 AI 停在验证界面我去点完再下」*）。
+     - **实证 2（连 \$200/月的旗舰通用 Deep Research 也只读了付费论文的 `/abs/` 摘要页）**：小红书工科爆帖「GPT｜让它思考 47 分钟搜索 1726 个文献网页」（[6a5cc88a](https://www.xiaohongshu.com/explore/6a5cc88a000000001102ce53)，**1,816 赞 / 2,354 收藏**）翻到第 2 张实机截图可见，GPT Pro 访问的链接全是 `sciencedirect.com/science/article/abs/...` 与 `karger.com/Article/Abstract/...`，提问者自己在 prompt 里被迫写下：**「我后续将根据你提供的列表逐一 download 后核实」**。这为宣传页 `#why`（「通用 AI 读的是摘要，证据在正文和表格里」）提供了跨整个理工科的铁证。
+     - `ScanSci PDF`（[6a9d2ac0](https://www.xiaohongshu.com/explore/6a9d2ac00000000011036240)，1,291 收藏）在小红书「材料」「化学」「工科」三个独立搜索词下全部排第一，说明**「走学校订阅拿非 OA 全文」是整个非 CS 理工科的第一刚需入口**。
+   - **第二条共性：材料 / 催化 / 化学 / 电池研究者的核心数据全在「双栏 PDF 表格、制备/反应条件与非单调区间」里**
+     - 材料检索帖评论直言：**「AI 找来的文献靠不靠谱得人判断，双栏 pdf 表格抄数这种跑腿的破事让科研 agent 去磨呗」**；催化综述软广（`Mira` [6a62f5c6](https://www.xiaohongshu.com/explore/6a62f5c6000000000101f66f)）主打把「反应体系、预测目标、数据来源和实验验证」拆进多维证据表，评论区第一反应问**「可以导入自己的参考文献让它分析吗？烧积分快不？」**。
+     - `r/chemistry`（[1vvp0vu](https://www.reddit.com/r/chemistry/comments/1vvp0vu/peerreviewed_papers_being_fed_by_a_publisher_into/)，32 赞，讨论 ACS 与 Consensus 合作）：高赞评论 `u/DasBoots`（34 赞）肯定化学文献量太大、急需全文语义检索，但其他评论反感出版商把 AI 锁进高价订阅层级与次数配额。
+     - `r/academia`（[1xntgxx](https://www.reddit.com/r/academia/comments/1xntgxx/best_ai_tool_for_organizing_and_finding_sources/)）求助帖特意加粗免责：**"Please note: I am *NOT* asking for a tool to write the research paper"**，明确只要管理自己的文献、按主题在自有文献里定位出处与页码、填证据表且没依据的格子留空。
+   - **第三条共性：物理 / 数学 / 生信 / 药物化学对「AI 自主推理结论」高度警惕，只认「可复核的原文与定量边界」**
+     - `r/Physics`（[1wzgqwn](https://www.reddit.com/r/Physics/comments/1wzgqwn/openai_drops_722_math_papers_written_by_internal/) 1,673 赞群嘲 AI 物理推导设出荒谬物理量级；[1s2l3kf](https://www.reddit.com/r/Physics/comments/1s2l3kf/matthew_schwartzs_detailed_retrospective_on/) 114 赞评论 `u/xrelaht`：*"Every time I've tried to have AI do a literature search, I get some hallucinated results and some totally irrelevant ones"*）。
+     - `r/bioinformatics`（[1u242tk](https://www.reddit.com/r/bioinformatics/comments/1u242tk/how_much_are_you_actually_relying_on_ai_for/)，98 赞）与小红书生信帖（[6ad5978d](https://www.xiaohongshu.com/explore/6ad5978d00000000280387b5)，352 赞，评论 `有点冷呀` 59 赞：*「最怕的是结果看起来合理，实际参数、分组或统计逻辑有问题」*）：生信人高频用 AI 写代码，但对未核实实验分组与统计口径的结论零容忍。
+     - X 化学方向热议 `MedChemBench`（117 篇论文与专利、761 个分子）：前沿模型从文献重建结构的准确率达 95%，但定量决策点仅约 50%——再次印证**「把分散在论文正文和表里的定量事实捞全、对齐、标清条件」才是工具该做的事，科学推论留给人**。
+
+### 2. 对宣传页 Slogan、学科定位与文案的直接指导
+
+| 维度 | 社媒真实验证结论 | 文案策略 |
+| --- | --- | --- |
+| **学科定位：全学科还是生医？** | 横扫理工科后结论极清楚：① 化学、材料、电池、催化、电气机械、环境、生信与药学生医**共享完全一致的三大刚需**——Zotero 本地库检索、走学校订阅拿 Elsevier/Wiley/ACS/IEEE 付费全文（且不封校 IP）、双栏表格与单位/实验条件精确还原；② 若首屏只写「面向药学与生物医药」，材料/化学/工科/CS 研究者会在 3 秒内划走（错失最大开源传播人群），而宣传页本身就放了固态锂金属电池报告与固态电解质快搜图；③ 若泛称「全学科」，文科/法学用户会立刻追问知网（CNKI）与中文社科书刊而失望 | 采用**「广谱理工医实证学科入口 + 生医临床监管深水区王牌」**：首屏面向所有**实验与定量学科（材料、化学、生医、工科、计算机）**，紧接着把 **18 个临床试验与 FDA/EMA/FAERS 监管库交叉核对**作为生医/药学方向的独家深水区能力亮出来 |
+| **主 Slogan 该押什么？** | ① 押 `Deep Research` 会撞上「AI slop / 静默缩水 / 组会露馅」逆风；② 纯技术词「本地库 + Web 全文搜索」太干，但**「自己的库 + 学校订阅的付费全文一起搜进正文和表格，每句话点回原文那一段」**是化学/材料/工科/生医评论区野生用户共同呼唤却没人做穿的空白格 | 主标题打**「搜进正文和表格 / 读穿本库与付费全文 × 每句话（每个数字）回得到原文」**，副标题自然接住「本地书库 + 机构订阅全文 +（生医）临床与监管库对照」 |
+| **怎么打动理工医研究者？** | 他们最怕三件事：通用 AI 只看 `/abs/` 摘要页漏掉付费墙后的近 5 年全文、双栏表抄数单位看错数量级（`mg` vs `μg` / 热系数差 10 倍）、把不同测试条件（鼠 vs 人、不同极性区间、不同相对密度区间）混为一谈 | 具象化写出「不卡在摘要页」「双栏表格与上下标单位原样对齐」「两篇结论相反时拆清各自实验条件」，少用抽象形容词 |
+| **怎么写 DR 才不招反感？** | 吹「几分钟代写综述」会被物理/化学/生医真学者一致鄙视（`r/academia` 特意加粗 *NOT asking for a tool to write the paper*）；写清「把相反结论拆到实验条件上，综述和判断留给你」则会让人眼前一亮 | 坚持「替你把文献读透、把分歧拆到实验条件上，综述留给你自己写」，并提供「只列证据」模式消除对 AI 总结的戒心 |
