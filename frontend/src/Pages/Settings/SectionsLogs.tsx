@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bug, Check, Copy, Download, ExternalLink, RefreshCw, ScrollText, ShieldCheck } from "lucide-react";
-import { formatDaemonLogEntry } from "@backend/Lib/Server/LogFormat";
+import { formatDaemonLogEntry, formatLocalLogTime } from "@backend/Lib/Server/LogFormat";
 import { Button, EmptyState, cn } from "@/Components/Ui";
 import { buildGitHubIssueUrl } from "@/Features/Backend/Feedback";
 import { writePlainText } from "@/Features/Export/Clipboard";
@@ -344,8 +344,8 @@ export function LogsSection({
               className="flex items-start gap-2 rounded px-2 py-1 hover:bg-surface"
             >
               {entry.time != null && (
-                <span className="shrink-0 text-[11px] text-faint">
-                  {entry.time.replace("T", " ").replace("Z", "").slice(0, 19)}
+                <span className="shrink-0 text-[11px] text-faint" title={entry.time}>
+                  {formatLocalLogTime(entry.time)}
                 </span>
               )}
               <span

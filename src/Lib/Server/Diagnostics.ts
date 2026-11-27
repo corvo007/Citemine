@@ -5,7 +5,7 @@ import { z } from "zod";
 import { resolveDataDir } from "@/Lib/Paths";
 import { getDaemonAbout } from "@/Lib/Server/About";
 import { daemonExitLogPath, daemonStderrPath, readTailInfo } from "@/Lib/Server/DaemonExit";
-import { formatDaemonLogEntry } from "@/Lib/Server/LogFormat";
+import { formatDaemonLogEntry, formatLocalIsoTimestamp } from "@/Lib/Server/LogFormat";
 import { getDaemonEnvironment } from "@/Lib/Server/Version";
 import {
   daemonDiagnosticsExportSchema,
@@ -519,7 +519,7 @@ export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport>
 
   const sections: string[] = [
     "=== CiteMine Diagnostics Bundle (Redacted) ===",
-    `Exported at:  ${now.toISOString()}`,
+    `Exported at:  ${formatLocalIsoTimestamp(now, false)}`,
     `Version:      ${versionSummary}`,
     `Commit:       ${environment.commitHash ?? "(unknown)"}`,
     `Built at:     ${environment.builtAt ?? "(live dev)"}`,
