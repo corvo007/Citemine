@@ -1,4 +1,57 @@
 ---
 title: Getting started
-description: Install the desktop app, set up models, and get your first piece of evidence with a source.
+description: Install the desktop app, configure a model API key, and verify your first passage-linked answer.
 ---
+
+This guide walks you from downloading the desktop installer to verifying your first citation jump back to a source passage. You do not need an existing paper library, Zotero, or a terminal.
+
+## Prerequisites
+
+1. **Supported system**:
+   - **macOS**: Apple Silicon (M-series), `.dmg`
+   - **Windows**: Windows 10 / 11 x64, `.exe` installer
+   - **Linux**: x64 (Ubuntu 22.04+ or equivalent), `.AppImage`
+2. **One model provider API key**: We recommend [SiliconFlow](https://cloud.siliconflow.com), where a single key covers the LLM, embeddings, and reranker out of the box.
+
+## Three steps to your first sourced answer
+
+### 1. Install and open
+
+Download the installer for your platform from [GitHub Releases](https://github.com/corvo007/Citemine/releases) and launch it.
+
+On the very first launch, CiteMine initializes its local PDF layout and table extraction models on your machine, which can take up to half a minute depending on hardware. Subsequent launches take one to two seconds.
+
+### 2. Enter your API key
+
+First launch opens the setup screen automatically:
+
+1. Pick your provider (for example, SiliconFlow).
+2. Paste your API key and save.
+
+You can switch at any time in **Settings** to DeepSeek, OpenAI, Claude, Gemini, OpenRouter, or a local Ollama / vLLM instance.
+
+### 3. Ask a question and verify citation jump
+
+1. Open **Quick Search** in the sidebar and set the source to **Online**.
+2. Ask a concrete question in a field you know well.
+3. Once evidence cards appear on the right and the answer streams in on the left, **click any citation badge in the answer** — confirming that the right-hand pane jumps to the exact source passage means everything is working.
+
+---
+
+## Troubleshooting
+
+### macOS says CiteMine “cannot be opened because the developer cannot be verified”
+
+Release builds are not notarized with Apple yet, so Gatekeeper asks for a one-time confirmation:
+
+1. Drag `CiteMine.app` into **Applications** and double-click it once.
+2. Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.
+
+### Windows shows “Windows protected your PC”
+
+Click **More info** in the SmartScreen dialog, then click **Run anyway** to continue with the installer.
+
+### Double-clicking the `.AppImage` on Linux does nothing
+
+1. Enable **Allow executing file as program** in file properties (or run `chmod +x CiteMine-*.AppImage`).
+2. If it still does not open, `libfuse2` is likely missing — install `libfuse2t64` on Ubuntu 24.04 (`sudo apt install libfuse2t64`) or `libfuse2` on Ubuntu 22.04.
