@@ -47,7 +47,7 @@
   --cm-accent-soft: #ebf1fd;
   --cm-accent-ink: #1640a3;
   --cm-line-strong: #cbc7bc;
-  --cm-shadow-window: 0 24px 60px -28px rgb(24 24 23 / 0.28), 0 2px 6px rgb(24 24 23 / 0.05);
+  --cm-shadow-window: 0 24px 60px -28px rgb(24 24 23 / 0.24), 0 2px 6px rgb(24 24 23 / 0.05);
 }
 
 .dark {
@@ -77,39 +77,12 @@
 
 html {
   scrollbar-gutter: stable;
-  scroll-padding-top: 5.5rem;
+  scroll-padding-top: 4.5rem;
 }
 
 html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
-}
-
-@keyframes cm-fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.cm-hero-enter {
-  animation: cm-fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: var(--cm-delay, 0ms);
-}
-
-.cm-passage-enter {
-  animation: cm-fade-up 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cm-hero-enter,
-  .cm-passage-enter {
-    animation: none;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
