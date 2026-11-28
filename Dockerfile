@@ -22,6 +22,9 @@ RUN node -e 'const fs=require("node:fs"); for(const p of ["resources/models/pp_d
 RUN yarn --cwd frontend install --frozen-lockfile && yarn --cwd frontend build
 # .git is not in the build context: the commit Settings → About shows comes in as a build argument.
 ARG CITEMINE_COMMIT_HASH=""
+# Telemetry keys for official images only (scripts/build-meta.mjs); a self-built image sends nothing.
+ARG CITEMINE_SENTRY_DSN=""
+ARG CITEMINE_MIXPANEL_TOKEN=""
 RUN node scripts/package.mjs
 
 FROM base AS runtime

@@ -101,6 +101,10 @@ jobs:
           yarn --cwd frontend build
 
       - name: Build single-exe (SEA)
+        # Telemetry keys only in tag (release) builds; branch builds and forks without the secrets send nothing.
+        env:
+          CITEMINE_SENTRY_DSN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.CITEMINE_SENTRY_DSN || '' }}
+          CITEMINE_MIXPANEL_TOKEN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.CITEMINE_MIXPANEL_TOKEN || '' }}
         # Tag builds include models; branch/dispatch builds are core-only (--no-models).
         # Note: the non-empty value must sit in the `&&` slot — `cond && '' || '--no-models'`
         # would wrongly yield '--no-models' on tags because '' is falsy in GHA's `||`.
