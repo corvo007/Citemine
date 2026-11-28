@@ -194,7 +194,7 @@ CiteMine itself is free and open source with no monthly subscription or run caps
 <details>
 <summary><b>Are my PDFs or questions uploaded or used for training?</b></summary>
 
-No. Your PDFs, vector indices, and notes remain in your local directory, and the app collects zero telemetry. Only relevant passages are sent directly to your configured model API when you run a query (or nothing leaves your machine at all when using local Ollama / vLLM). Institutional full-text downloads run through your own browser session; cookies never leave your browser.
+No. Your PDFs, vector indices, and notes remain in your local directory. Only relevant passages are sent directly to your configured model API when you run a query (or nothing leaves your machine at all when using local Ollama / vLLM). Institutional full-text downloads run through your own browser session; cookies never leave your browser. Official builds send anonymous usage statistics and crash reports that contain none of your content, and you can turn them off at any time; see [Anonymous usage statistics and crash reports](#telemetry).
 
 </details>
 
@@ -271,6 +271,31 @@ Open `http://127.0.0.1:3000` and enter your API key during onboarding. Library d
 - **Reverse-proxy SSE keepalive**: SSE streams emit a `: ping` comment every 20 seconds and send `X-Accel-Buffering: no`, preventing reverse proxies from buffering or dropping long Deep Research runs.
 - **Multi-device browser connector**: the extension accepts remote `https://` server URLs (rejecting remote plain HTTP), and multiple browsers can pair with the same server simultaneously without kicking each other off.
 - **Scope**: single-user self-hosting (no multi-tenant user accounts); a remote server cannot directly read local Zotero attachment paths on another computer.
+
+---
+
+<a id="telemetry"></a>
+
+## Anonymous usage statistics and crash reports
+
+Official builds (the desktop app and the release CLI) send anonymous usage statistics and crash reports, so problems on other people's machines get found and fixed. Nothing is sent before the first-run notice has been shown (a banner in the app; one line on stderr for the CLI and MCP).
+
+**Never sent**: your questions, Deep Research topics, follow-ups, answers and prompts; paper titles, DOIs, file names, paths and library names; API keys, service addresses, user names and host names.
+
+**Sent**: a random installation ID (created when the notice is shown), the version, operating system and architecture, and these events, whose properties are only fixed choices, counts and durations:
+
+| Event | When | What it carries |
+| --- | --- | --- |
+| `app_started` / `daemon_stopped` | The service starts / stops | Library count, paper count range, which kinds of LLM, embedding, OCR and search services are enabled, whether Zotero or remote access is set up, system language; uptime and how many reports failed to send |
+| `query_completed` | A quick search or Deep Research run ends | Mode, finished / failed / cancelled, error code, duration, evidence count, Deep Research cost |
+| `follow_up_completed`, `papers_ingested` | A follow-up / an upload or Zotero import ends | Outcome, error code, duration, paper counts |
+| `provider_attempts` | Batched about once a minute | Per data source: successes, failures, failure kinds, total time |
+| `api_requests` | Batched about once a minute | Per client (web, desktop, CLI, MCP) and route pattern such as `/api/queries/:id`: request and error counts |
+| `export_completed` | You copy or export to Word | Format and whether it was an answer, report or follow-up |
+
+Crash reports (unexpected errors and the previous backend crash) carry the error type, message and stack trace, cleaned first: home directories become `~`, web addresses keep only the host, and keys are redacted. Errors caused by input, configuration or an upstream service are not reported.
+
+**Turn it off**: Settings → About, `citemine telemetry disable`, or the environment variable `DO_NOT_TRACK=1` (also `CITEMINE_TELEMETRY_DISABLED=1`). It is always off when `CI` is set. `CITEMINE_TELEMETRY_DEBUG=1` prints everything that would be sent to stderr instead of sending it. A copy built from source carries no keys and sends nothing. The full list is in [`src/Types/Telemetry.ts`](src/Types/Telemetry.ts).
 
 ---
 

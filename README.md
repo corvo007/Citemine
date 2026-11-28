@@ -194,7 +194,7 @@ MCP 服务和桌面界面共用同一个本地文献库与守护进程；`comman
 <details>
 <summary><b>我的 PDF 和研究问题会上传或用于训练吗？</b></summary>
 
-不会。PDF 原文、向量索引与检索记录全部存在本机目录，软件本身不收集任何遥测数据。只有你发起问答或综述时，相关原文片段会直接发往你自填的模型 API（全切本机 Ollama / vLLM 时全程不出本机）。通过校园网下载付费全文走你自己的浏览器，Cookie 不离开浏览器。
+不会。PDF 原文、向量索引与检索记录全部存在本机目录。只有你发起问答或综述时，相关原文片段会直接发往你自填的模型 API（全切本机 Ollama / vLLM 时全程不出本机）。通过校园网下载付费全文走你自己的浏览器，Cookie 不离开浏览器。官方安装包会发送不含内容的匿名使用统计与崩溃报告，可随时关闭，见下方[匿名使用统计与崩溃报告](#telemetry)。
 
 </details>
 
@@ -271,6 +271,31 @@ CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 - **长连接保活**：SSE 响应已内置每 20 秒心跳帧与 `X-Accel-Buffering: no`，经 Nginx / Caddy / Tailscale Serve 跑长时间 Deep Research 不易被反代缓冲或掐断。
 - **多设备浏览器连接器**：扩展支持填写远程 `https://` 服务地址（拒绝远程明文 HTTP），多台电脑可同时配对同一个服务器而不互踢。
 - **适用边界**：面向单用户自托管（不含多租户账号隔离）；远程服务器无法直接读写另一台电脑上的本地 Zotero 附件路径。
+
+---
+
+<a id="telemetry"></a>
+
+## 匿名使用统计与崩溃报告
+
+官方安装包（桌面应用与 CLI 发布包）会发送匿名使用统计与崩溃报告，用来发现和修复别人电脑上出的问题。首次提示展示之前不发送任何数据（应用里是顶部横条，CLI 与 MCP 在 stderr 打印一行）。
+
+**绝不发送**：你的检索问题、Deep Research 题目、追问、回答与 prompt；论文标题、DOI、文件名、路径与库名；API Key、服务地址、用户名与主机名。
+
+**会发送**：一个随机安装 ID（展示提示时生成）、版本号、操作系统与架构，以及下列事件。事件属性只有固定选项、计数和耗时：
+
+| 事件 | 时机 | 内容 |
+| --- | --- | --- |
+| `app_started` / `daemon_stopped` | 服务启动 / 停止 | 库数量、论文数量区间、启用了哪类大模型 / 向量 / OCR / 检索服务、是否配置 Zotero 或远程访问、系统语言；运行时长与发送失败次数 |
+| `query_completed` | 快搜或 Deep Research 结束 | 模式、完成 / 失败 / 取消、错误码、耗时、证据数、DR 花费 |
+| `follow_up_completed`、`papers_ingested` | 追问 / 上传或 Zotero 导入结束 | 结果、错误码、耗时、论文数 |
+| `provider_attempts` | 约每分钟汇总一次 | 每个数据源的成功、失败次数、失败类别与总耗时 |
+| `api_requests` | 约每分钟汇总一次 | 按客户端（网页、桌面、CLI、MCP）与路由模式（如 `/api/queries/:id`）的请求数与错误数 |
+| `export_completed` | 复制或导出 Word | 格式，以及是回答、综述还是追问 |
+
+崩溃报告（意外错误与上次后端崩溃）包含错误类型、信息与调用栈，发送前清洗：家目录换成 `~`，网址只留域名，密钥脱敏。由输入、配置或上游服务引起的错误不上报。
+
+**关闭方式**：设置 → 关于；`citemine telemetry disable`；或环境变量 `DO_NOT_TRACK=1`（`CITEMINE_TELEMETRY_DISABLED=1` 亦可）。设置了 `CI` 时始终关闭。`CITEMINE_TELEMETRY_DEBUG=1` 会把将要发送的内容打印到 stderr 而不发送。自行从源码构建的版本不含密钥，不发送任何数据。完整清单见 [`src/Types/Telemetry.ts`](src/Types/Telemetry.ts)。
 
 ---
 

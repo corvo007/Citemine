@@ -150,7 +150,7 @@ export const en: HomeCopy = {
       },
       {
         q: "Are my PDFs or questions uploaded or used for training?",
-        a: "No. Your PDFs, indices, and notes remain in your local directory, and the app collects zero telemetry. Only relevant passages are sent directly to your configured model API when you run a query.",
+        a: "No. Your PDFs, indices, and notes remain in your local directory. Only relevant passages are sent directly to your configured model API when you run a query. Official builds send anonymous usage statistics and crash reports with none of your content, and you can turn them off.",
       },
     ],
     installTitle: "Get started",
