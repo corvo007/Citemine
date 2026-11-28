@@ -42,6 +42,7 @@ export async function downloadPdf(
     const result = await attemptProvider(
       {
         provider: config.provider,
+        stage: "download",
         span: `dl:${config.provider}`,
         module: "Download",
         traceOpts,

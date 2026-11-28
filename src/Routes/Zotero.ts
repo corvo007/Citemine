@@ -13,6 +13,7 @@ import { getLibrary } from "@/Services/Library";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { ingestSettled } from "@/Services/Telemetry";
 import {
   startBackgroundTask,
   attachObserver,
@@ -67,7 +68,21 @@ zoteroRoute.post(
     // Long actions — run as background task with SSE progress
     const taskId = `zotero-${body.action}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
-    startBackgroundTask(taskId, async (write, signal) => {
+    // Import and sync add papers; an export only writes to Zotero, so it is not counted as ingestion.
+    const counts = { total: 0, ingested: 0, failed: 0 };
+    const count = (r: { total: number; imported: number; failed: number }) => {
+      counts.total = r.total;
+      counts.ingested = r.imported;
+      counts.failed = r.failed;
+    };
+    const onSettled =
+      body.action === "import"
+        ? ingestSettled("zotero_import", counts)
+        : body.action === "sync"
+          ? ingestSettled("zotero_sync", counts)
+          : undefined;
+
+    const run = async (write: SseWriter, signal: AbortSignal) => {
       write("status", { step: body.action, detail: `Starting Zotero ${body.action}`, taskId });
       // Stage lines (items found) and per-paper lines (ingested, no PDF, exported), as uploads report them
       const progress = createProgressReporter({ sseWriter: write, sseLevel: "stage" });
@@ -80,6 +95,7 @@ zoteroRoute.post(
             signal,
             progress,
           });
+          count(r);
           write("zotero_result", r);
           break;
         }
@@ -102,11 +118,13 @@ zoteroRoute.post(
             signal,
             progress,
           });
+          count(r);
           write("zotero_result", r);
           break;
         }
       }
-    });
+    };
+    startBackgroundTask(taskId, run, { onSettled });
 
     // Return SSE as first observer
     let observerWrite: SseWriter | undefined;

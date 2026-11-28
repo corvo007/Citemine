@@ -8,6 +8,7 @@ import type { Result } from "@/Lib/Result";
 import type { SpanHandle, SpanOpts, Tracer } from "@/Lib/Pipeline/Tracer";
 import { classifyError, shortErrorDetail } from "@/Lib/Errors/ErrorClassifier";
 import { log } from "@/Lib/Logger";
+import { recordProviderAttempt } from "@/Lib/Telemetry/Telemetry";
 
 export interface ProviderAttempt {
   provider: string;
@@ -26,6 +27,8 @@ export interface TraceOpts {
 
 export interface AttemptOptions {
   provider: string;
+  /** Which cascade this is, for the provider success counts telemetry sends. */
+  stage: "pdf_source" | "download" | "full_text";
   /** Span name, e.g. `dl:fetch`, `resolve:unpaywall`. */
   span: string;
   /** Log module for the failure warning. */
@@ -70,6 +73,7 @@ export async function attemptProvider<T>(
     span?.setAttr("error.category", category);
     opts.attempts?.push({ provider: opts.provider, success: false, error: detail, category, durationMs });
     opts.record?.(false, durationMs);
+    recordProviderAttempt(opts.stage, opts.provider, { ok: false, durationMs, error: err });
   };
   try {
     const result = await run(span);
@@ -78,6 +82,7 @@ export async function attemptProvider<T>(
       span?.setAttr("success", true);
       opts.attempts?.push({ provider: opts.provider, success: true, durationMs });
       opts.record?.(true, durationMs);
+      recordProviderAttempt(opts.stage, opts.provider, { ok: true, durationMs });
     } else {
       fail(result.error);
       if (opts.quiet !== true) log.warn({ module: opts.module }, `${opts.provider} failed: ${result.error.message}`);

@@ -11,6 +11,7 @@ import type { QueryFilters, QueryPlan } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import { normalizedPaperSchema, type NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
+import { recordProviderAttempt } from "@/Lib/Telemetry/Telemetry";
 import { journalQualityKey } from "@/Lib/Paper/MetadataText";
 import { prefersVersion, sameFirstAuthor, workTitleKey } from "@/Lib/Paper/WorkIdentity";
 
@@ -69,10 +70,12 @@ export function streamSearchProviders(
     try {
       const { papers, error } = await searchProvider(config, plan, fetchLimit, signal, planOptions);
       annotateProvenance(papers, config.provider);
+      recordProviderAttempt("search", config.provider, { ok: error == null, durationMs: Date.now() - reqStart, error });
       onBatch(papers, config.provider, reqStart, Date.now() - reqStart, error);
       log.debug({ module: "Search" }, `${config.provider}: ${papers.length} results (${Date.now() - startTime}ms)`);
     } catch (err) {
       if (err instanceof Error && err.name === "AbortError") return;
+      recordProviderAttempt("search", config.provider, { ok: false, durationMs: Date.now() - reqStart, error: err });
       onError?.(config.provider, err, reqStart, Date.now() - reqStart);
       log.warn({ module: "Search" }, `${config.provider} failed: ${err}`);
     } finally {

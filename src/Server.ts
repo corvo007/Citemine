@@ -34,7 +34,11 @@ import {
   isReindexRequired,
   saveZotero,
   applyStartupEnv,
+  configuredSecrets,
 } from "@/Services/Settings";
+import { captureError, flushTelemetry, shutdownTelemetry, startTelemetry } from "@/Lib/Telemetry/Telemetry";
+import { setScrubSecrets } from "@/Lib/Telemetry/Scrub";
+import { reportPreviousCrash, reportStartup } from "@/Services/Telemetry";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
 import { startDiscourseLabelling, stopDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
@@ -124,18 +128,24 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   await initLogger({ mode: "api", level: logLevel, logDir: join(dataDir, "logs") });
   checkRemoteExposure();
 
+  // Before anything else can fail: a crash during startup is the one users can least describe.
+  await startTelemetry();
+
   process.on("unhandledRejection", (reason) => {
     log.error(
       { module: "Process" },
       `Unhandled rejection: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`,
     );
+    captureError(reason, { area: "unhandled_rejection" });
   });
   process.on("uncaughtException", (err) => {
     log.error({ module: "Process" }, `Uncaught exception: ${err.stack ?? err.message}`);
-    process.exit(1);
+    captureError(err, { area: "uncaught_exception", level: "fatal" });
+    void flushTelemetry().finally(() => process.exit(1));
   });
 
   await initializeDatabase();
+  setScrubSecrets(configuredSecrets);
   const appliedEnv = applyStartupEnv(process.env);
   if (appliedEnv.length > 0) {
     log.info({ module: "Config" }, `${appliedEnv.join(", ")} changed since the last start → Zotero settings updated`);
@@ -330,6 +340,8 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   }
   port = z.object({ port: z.number().int().positive() }).parse(server.address()).port;
   log.info(`Server running on http://${hostname}:${port}`);
+  reportStartup();
+  reportPreviousCrash();
 
   // ── Port file ──
 
@@ -387,8 +399,8 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     if ("closeAllConnections" in server) server.closeAllConnections();
     await closed;
 
-    // Cleanup singleton resources (browser, render workers, ONNX sessions)
-    await Promise.allSettled([stopLocalExtractor(), stopDiscourseLabelling()]);
+    // Cleanup singleton resources (browser, render workers, ONNX sessions); telemetry sends what is left
+    await Promise.allSettled([stopLocalExtractor(), stopDiscourseLabelling(), shutdownTelemetry()]);
 
     // Flush logger
     flushLogger();

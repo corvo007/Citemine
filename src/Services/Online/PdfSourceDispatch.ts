@@ -97,6 +97,7 @@ export async function resolvePdfUrl(
     const result = await attemptProvider(
       {
         provider: cfg.provider,
+        stage: "pdf_source",
         span: `resolve:${cfg.provider}`,
         module: "PdfSource",
         traceOpts,
@@ -188,6 +189,7 @@ export async function resolvePdfUrlRace(
       const result = await attemptProvider(
         {
           provider: cfg.provider,
+          stage: "pdf_source",
           span: `resolve:${cfg.provider}`,
           module: "PdfSource",
           traceOpts,

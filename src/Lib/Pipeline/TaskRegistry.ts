@@ -13,6 +13,7 @@ import type { SseWriter } from "./SSE";
 import { AbortError } from "./PipelineContext";
 import type { SseEventType } from "@/Types/Query";
 import { isApiError } from "@/Lib/Errors/ApiError";
+import { log } from "@/Lib/Logger";
 
 interface RunningTask {
   queryId: string;
@@ -33,6 +34,11 @@ export interface TaskOptions {
    * shows as it goes and its stream route replays that, so it keeps none.
    */
   buffer?: boolean;
+  /**
+   * Called once when the task ends, with what it threw (undefined when it finished, an AbortError when
+   * cancelled) and its run time. For reporting only: it cannot change the outcome.
+   */
+  onSettled?: (error: unknown, durationMs: number) => void;
 }
 
 const tasks = new Map<string, RunningTask>();
@@ -93,8 +99,12 @@ export function startBackgroundTask(
   };
 
   // Run in background — never blocks the caller
+  const startedAt = Date.now();
+  // A task stopped by cancelTask may return normally (it records the cancellation itself).
+  let thrown: unknown;
   executor(write, ac.signal)
     .catch((err) => {
+      thrown = err;
       if (err instanceof AbortError || (err instanceof Error && err.name === "AbortError") || errorSent) return;
       // Broadcast error to connected observers. The code (e.g. AUTH_ERROR for a rejected API key) lets
       // the page say what to do instead of showing the provider's raw reply.
@@ -105,6 +115,14 @@ export function startBackgroundTask(
     })
     .finally(() => {
       task.completed = true;
+      if (options.onSettled != null) {
+        const outcome = thrown ?? (ac.signal.aborted ? new AbortError() : undefined);
+        try {
+          options.onSettled(outcome, Date.now() - startedAt);
+        } catch (err) {
+          log.warn({ module: "TaskRegistry", taskId: queryId, err }, "Task outcome reporting failed");
+        }
+      }
       // Notify all observers that the task is done
       for (const observer of task.observers) {
         try {

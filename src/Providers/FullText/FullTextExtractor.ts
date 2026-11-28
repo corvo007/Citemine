@@ -109,7 +109,11 @@ export async function tryExtractFullText(
     span: string,
     attrs: AttemptOptions["attrs"],
     run: Parameters<typeof attemptProvider<T>>[1],
-  ) => attemptProvider<T>({ provider, span, module: "FullText", traceOpts, attrs, attempts, quiet: true }, run);
+  ) =>
+    attemptProvider<T>(
+      { provider, stage: "full_text", span, module: "FullText", traceOpts, attrs, attempts, quiet: true },
+      run,
+    );
 
   // Shared by HTML and API-only/no-strategy paths. Never repeat the same PMC attempt.
   let pmcAttempted = false;

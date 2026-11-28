@@ -30,7 +30,9 @@ import {
   ConflictError,
   ValidationError,
 } from "@/Lib/Errors/ApiError";
-import { requestLoggerMiddleware } from "@/Lib/Server/RequestLogger";
+import { requestLoggerMiddleware, routeLabel } from "@/Lib/Server/RequestLogger";
+import { captureError } from "@/Lib/Telemetry/Telemetry";
+import { telemetryRoute } from "@/Routes/Telemetry";
 import { formatZodError } from "@/Lib/Server/Validator";
 import { log } from "@/Lib/Logger";
 import {
@@ -59,7 +61,7 @@ app.use(
   "*",
   cors({
     origin: (origin, c) => (isAllowedCorsOrigin(origin) || isConnectorOrigin(c.req.path, origin) ? origin : null),
-    allowHeaders: ["Authorization", "Content-Type", "X-CiteMine-Receipt"],
+    allowHeaders: ["Authorization", "Content-Type", "X-CiteMine-Receipt", "X-CiteMine-Client"],
     allowMethods: ["GET", "POST", "OPTIONS"],
   }),
 );
@@ -148,6 +150,7 @@ app.onError((err, c) => {
 
   // 6. Catch-all — unknown errors surface as 500
   log.error({ module: "App", errName: err.name, stack: err.stack }, err.message);
+  captureError(err, { area: `http:${routeLabel(c)}` });
   const internalErr = new InternalError("Internal server error");
   return c.json(internalErr.toJSON(requestId), internalErr.status);
 });
@@ -165,6 +168,7 @@ app.route("/api/reindex", reindexRoute);
 app.route("/api/daemon", daemonRoute);
 app.route("/api/domain", domainRoute);
 app.route("/api/discourse", discourseRoute);
+app.route("/api/telemetry", telemetryRoute);
 
 app.get(
   "/health",

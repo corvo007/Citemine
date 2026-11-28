@@ -21,6 +21,7 @@ import {
 } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { executeFollowUp } from "@/Services/Query/FollowUp/FollowUpExecutor";
 import { preflightFollowUp } from "@/Services/Preflight";
+import { followUpSettled } from "@/Services/Telemetry";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { followUpBodySchema, type FollowUp } from "@/Types/FollowUp";
 
@@ -54,7 +55,9 @@ function assertCanAnswer(queryId: string): void {
 
 /** Answer a turn in the background; the response is its first SSE observer. */
 function answerTurn(c: Context, turn: FollowUpRow): Response {
-  startBackgroundTask(turn.id, (write, signal) => executeFollowUp(turn.id, write, signal));
+  startBackgroundTask(turn.id, (write, signal) => executeFollowUp(turn.id, write, signal), {
+    onSettled: followUpSettled(turn.id),
+  });
   let observerWrite: SseWriter | undefined;
   return createObserverSseResponse(
     c,

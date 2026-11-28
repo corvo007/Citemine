@@ -29,6 +29,7 @@ import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { fromStoredLocation, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { logOperation } from "@/Lib/Server/RequestLogger";
+import { ingestSettled } from "@/Services/Telemetry";
 import { fileResponse } from "@/Lib/Server/FileResponse";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
@@ -503,7 +504,8 @@ papersRoute.post(
     logOperation("Ingestion", "start", { taskId, fileCount: files.length, libraryId });
 
     // Run ingestion in background
-    startBackgroundTask(taskId, async (write, signal) =>
+    const counts = { total: items.length, ingested: 0, failed: 0 };
+    const ingest = async (write: SseWriter, signal: AbortSignal) =>
       runWithLogContext({ taskId, libraryId }, async () => {
         write("status", { step: "ingesting", detail: `Processing ${items.length} PDF(s)`, taskId });
 
@@ -529,10 +531,13 @@ papersRoute.post(
           logOperation("Ingestion", "success", summary);
         }
 
+        counts.ingested = summary.ingested + summary.abstractOnly;
+        counts.failed = summary.failed;
+
         const payload: UploadResultEvent = { ...summary, results };
         write("upload_result", payload);
-      }),
-    );
+      });
+    startBackgroundTask(taskId, ingest, { onSettled: ingestSettled("upload", counts) });
 
     // Return SSE as first observer
     let observerWrite: SseWriter | undefined;

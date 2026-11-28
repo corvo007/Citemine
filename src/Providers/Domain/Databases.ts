@@ -7,10 +7,12 @@ import {
   type DatabaseRead,
   type DatabasePage,
   type DatabaseRecord,
+  type DatabaseSource,
   type DatabaseSourceInfo,
   DATABASE_SOURCES,
 } from "@/Types/Database";
 import { getDatabaseProvider, listDatabaseProviders } from "@/Lib/ProviderRouting/ProviderRegistry";
+import { recordProviderAttempt } from "@/Lib/Telemetry/Telemetry";
 
 /** Selection and synthesis principles; agents that keep them in context read per-source details on demand. */
 export const DATABASE_PRINCIPLES = [
@@ -90,13 +92,28 @@ function checkReadCapabilities(p: DatabaseRead): void {
     );
 }
 
+/** One call to a database, counted for telemetry; an abort is the caller's, not the database's. */
+async function counted<T>(source: DatabaseSource, call: () => Promise<T>): Promise<T> {
+  const started = Date.now();
+  try {
+    const result = await call();
+    recordProviderAttempt("database", source, { ok: true, durationMs: Date.now() - started });
+    return result;
+  } catch (err) {
+    if (!(err instanceof Error && err.name === "AbortError")) {
+      recordProviderAttempt("database", source, { ok: false, durationMs: Date.now() - started, error: err });
+    }
+    throw err;
+  }
+}
+
 export async function searchDatabase(input: DatabaseSearch, signal?: AbortSignal): Promise<DatabasePage> {
   const p = databaseSearchSchema.parse(input);
   checkSearchCapabilities(p);
-  return databasePageSchema.parse(await getDatabaseProvider(p.source).search(p, signal));
+  return databasePageSchema.parse(await counted(p.source, () => getDatabaseProvider(p.source).search(p, signal)));
 }
 export async function readDatabase(input: DatabaseRead, signal?: AbortSignal): Promise<DatabaseRecord> {
   const p = databaseReadSchema.parse(input);
   checkReadCapabilities(p);
-  return getDatabaseProvider(p.source).read(p, signal);
+  return counted(p.source, () => getDatabaseProvider(p.source).read(p, signal));
 }

@@ -5,6 +5,7 @@ import { zValidator } from "@/Lib/Server/Validator";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { preflightRun } from "@/Services/Preflight";
 import { runNamed } from "@/Services/Query/QueryTitle";
+import { queryRunSettled } from "@/Services/Telemetry";
 import { clearQueryResults, insertQuery, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
 import { deleteFollowUpsAfter, listFollowUps } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { deepResearchExecute, drResumeRefusal, resumeDeepResearch } from "@/Services/Query/DeepResearch/Orchestrator";
@@ -159,7 +160,19 @@ queriesRoute.post(
       (observer) => {
         observerWrite = observer;
         observer("status", { step: "init", detail: "Query started", queryId });
-        startBackgroundTask(queryId, run, { observer, buffer: false });
+        startBackgroundTask(queryId, run, {
+          observer,
+          buffer: false,
+          onSettled: queryRunSettled({
+            queryId,
+            mode: body.searchMode,
+            trigger: "new",
+            listOnly,
+            scopeAll,
+            preference: body.preference,
+            mentionCount: body.mentions.length,
+          }),
+        });
       },
       () => {
         if (observerWrite != null) detachObserver(queryId, observerWrite);
@@ -326,7 +339,18 @@ queriesRoute.post(
     const refusal = drResumeRefusal(queryId, status);
     if (refusal != null) throw new BadRequestError(refusal);
     preflightRun("deep_research", { listOnly: false });
-    startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal), { buffer: false });
+    startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal), {
+      buffer: false,
+      onSettled: queryRunSettled({
+        queryId,
+        mode: "deep_research",
+        trigger: "resume",
+        listOnly: false,
+        scopeAll: true,
+        preference: status.preference,
+        mentionCount: status.mentions.length,
+      }),
+    });
     return c.json({ queryId }, 202);
   },
 );
@@ -395,7 +419,19 @@ queriesRoute.post(
       (observer) => {
         observerWrite = observer;
         observer("status", { step: "init", detail: "Query started", queryId });
-        startBackgroundTask(queryId, regenerate, { observer, buffer: false });
+        startBackgroundTask(queryId, regenerate, {
+          observer,
+          buffer: false,
+          onSettled: queryRunSettled({
+            queryId,
+            mode: searchMode,
+            trigger: "regenerate",
+            listOnly: query.listOnly,
+            scopeAll: query.libraryScope === "all",
+            preference: query.preference,
+            mentionCount: query.mentions.length,
+          }),
+        });
       },
       () => {
         if (observerWrite != null) detachObserver(queryId, observerWrite);

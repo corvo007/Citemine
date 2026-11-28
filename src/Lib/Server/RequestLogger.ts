@@ -5,8 +5,32 @@
  */
 
 import type { Context, Next } from "hono";
+import { matchedRoutes } from "hono/route";
 import { isApiError } from "../Errors/ApiError";
 import { logContext, log, getBaseLogger } from "../Logger";
+import { recordApiRequest } from "@/Lib/Telemetry/Telemetry";
+import { clientKindSchema, type ClientKind } from "@/Types/Telemetry";
+
+/** The client a request came from: CLI and MCP name themselves; a page is told apart by the desktop shell's user agent. */
+function clientKind(c: Context): ClientKind {
+  const declared = clientKindSchema.safeParse(c.req.header("x-citemine-client"));
+  if (declared.success) return declared.data;
+  const agent = c.req.header("user-agent") ?? "";
+  if (agent.includes("Electron/")) return "desktop";
+  return agent.includes("Mozilla/") ? "web" : "other";
+}
+
+/**
+ * The pattern of the route that answered (`/api/queries/:id`), never the concrete path, which can carry
+ * IDs and names. The middleware mounted on `*` match every request; the handler is the last other match.
+ */
+export function routeLabel(c: Context): string {
+  const handler = matchedRoutes(c)
+    .filter((route) => route.path !== "/*" && route.path !== "*")
+    .at(-1);
+  const method = c.req.method === "POST" ? "POST" : "GET";
+  return `${method} ${handler?.path ?? "/*"}`;
+}
 
 /** High-frequency polling endpoints whose successful 2xx responses would flood app logs. */
 export const QUIET_POLL_PATHS = new Set(["/health", "/api/daemon/logs", "/api/browser-connector/next"]);
@@ -48,6 +72,9 @@ export async function requestLoggerMiddleware(c: Context, next: Next): Promise<R
       throw err;
     } finally {
       const durationMs = Math.round(performance.now() - start);
+      if (c.req.path.startsWith("/api/") && !c.req.path.startsWith("/api/telemetry") && c.req.method !== "OPTIONS") {
+        recordApiRequest(clientKind(c), routeLabel(c), status);
+      }
       if (status >= 500) {
         log.error({ status, durationMs }, "request failed");
       } else if (status >= 400) {

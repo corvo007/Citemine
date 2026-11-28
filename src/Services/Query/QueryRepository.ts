@@ -310,6 +310,19 @@ export function getQueryStatus(queryId: string) {
   return row != null ? { ...row, mentions: paperMentionsSchema.parse(JSON.parse(row.mentions)) } : null;
 }
 
+/** How a run ended as stored: its status, error code and Deep Research cost. */
+export function getQueryOutcome(
+  queryId: string,
+): { status: string; errorCode: string | null; cost: number | null } | null {
+  return (
+    db
+      .select({ status: queries.status, errorCode: queries.errorCode, cost: queries.cost })
+      .from(queries)
+      .where(eq(queries.id, queryId))
+      .get() ?? null
+  );
+}
+
 /** How many passages a run lists (its numbered evidence). */
 export function countRankedContexts(queryId: string): number {
   const row = db
