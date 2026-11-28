@@ -1,0 +1,229 @@
+# 遥测与故障上报设计
+
+> 日期：2026-11-29
+> 状态：已实施（分支 `feat/telemetry`，未合并 main），待用户审阅；正式发版前需建 Sentry / Mixpanel 项目并配 CI secrets（§5.2）
+> 调研类型：Directional（有目标「排障 + 了解用户习惯」，要选路径）
+> 上游：`docs/plans/2026-06-30-backlog-design-notes.md`「遥测 + 用户反馈收集」（三层：Sentry / Mixpanel / 自建 Tracer）、`docs/plans/shelved.md`「遥测与日志埋点」、`docs/plans/2026-03-30-go-to-market-strategy.md` §二、`docs/research/2026-05-21-miosub-architecture-lessons-case-study.md` §3
+> 参考实现：MioSub（`~/Documents/codelab/miosub`：`electron/main.ts` Sentry.init + `beforeSend`、`electron/services/analyticsService.ts` Amplitude + Mixpanel、`docs/analytics-events.md`）
+
+## 1. 问题定义
+
+CiteMine 目前零遥测：用户那边崩了什么、哪个 provider 在失败、快搜 / DR / 入库各用多少、配置成什么样，全都看不到。开源后用户在别人机器上跑，只能靠用户主动导出日志贴 Issue。目标：
+
+1. **故障上报**：未捕获异常、500、任务失败、守护进程原生崩溃，自动带版本 / 平台 / 错误码上报，能按 release 聚合。
+2. **使用统计**：功能使用（快搜四种模式、DR、追问、入库、导出）、耗时、结果、provider 成功率、配置分布、客户端形态（Web / 桌面 / CLI / MCP）。
+3. **不泄露科研内容**：检索词、论文标题、文件名、路径、密钥一律不出本机。
+
+成功标准：官方发行版默认上报、可关、可审计（事件清单公开）；自编译 / 开发版不上报；遥测失败绝不影响应用。
+
+**值不值得做**：值得。MioSub 的经验（`docs/research/2026-03-31-miosub-gtm-methodology.md` §2.8：2.x 没接 Sentry 等于盲飞，3.0 接上后一个月发 20 个版本修 bug）直接适用；11-23 定了完全开源、桌面版即将发布，这是第一批非自己用户出现之前最后的窗口。已有的本地日志 / 诊断导出（`Lib/Server/Diagnostics.ts`）解决「用户愿意报」的情况，遥测解决「用户不会报」的情况，不重叠。
+
+## 2. 调研发现
+
+### 2.1 决策上下文
+
+**硬约束**
+- 运行形态：Node 守护进程（esbuild 单文件 ESM `dist/citemine.js` / CJS SEA）、CLI、MCP stdio（stdout 是 JSON-RPC，任何提示只能走 stderr）、Docker、Electron 壳（只开窗口，`desktop/CLAUDE.md`）。前端由守护进程在 127.0.0.1 提供。
+- 代码完全开源（AGPL，11-23）：密钥写进代码 = 公开；fork 自编译的版本不能往官方项目发数据。
+- 依赖方向 `Lib ← Providers ← Services ← Routes`；Zod 唯一类型来源；禁止空 catch / `catch { return default }`，降级必须 warn（CLAUDE.md）。
+- 大量用户在中国大陆。
+- 存储只用 SQLite + LanceDB，不加队列服务。
+
+**假设（待检验）**
+- 「照搬 MioSub：Amplitude + Mixpanel 双平台 + Sentry」——**被质疑**：双平台加倍网络请求与被拦截的域名，两份口径；Amplitude 免费版每请求 ≤10 事件、去 IP 要找客服（§2.2）。
+- 「默认开启、关于页放开关」（用户 03-30 / 04-23 的表态）——成立，但要配 DO_NOT_TRACK、CI 自动关、首次提示先于第一条事件（§2.4）。
+- 「中国用户的代理拦了 Mixpanel / Amplitude」（MioSub 3A 的观察）——**部分成立**：原因多半是代理客户端规则表（ACL4SSR BanAD、Loyalsoldier reject）把分析域名列为 REJECT，不是 GFW；GreatFire 测得 `api.mixpanel.com` 直连可达。守护进程用 Node `fetch`，默认不走 `HTTP(S)_PROXY`，只有 TUN / 全局模式会撞规则表（§2.3）。
+
+**已观察的证据**（详见 §2.2 账本）
+- `@sentry/node` 11.20.0 打进 esbuild 单文件、在真 SEA 里能捕获 handled / unhandled rejection / uncaught exception（子 agent 本机实测）；`defaultIntegrations: false` 时 init 3 ms，包体 +~500 KB。
+- Sentry v11 去掉了 `sendDefaultPii`，改成 `dataCollection`，**默认收集**用户信息、请求体、MCP / GenAI 输入输出、局部变量、源码上下文；实测事件里有主机名、`/Users/<name>/` 绝对路径、原样错误信息（含 `?api_key=`）。
+- Sentry 官方：不支持从中国大陆提交数据，连通性不保证；GreatFire：`*.ingest.us.sentry.io` 间歇，`*.ingest.de.sentry.io` 一次测试未被墙。
+- Mixpanel `/track` 用项目 token（官方明说不是秘密）、每请求 2000 条；IP 仅用于地理解析后丢弃。
+
+**用户决定**：「参考 MioSub」「调研完直接按最佳推荐方案实施」（11-29，睡前）。本文所有选择都是 agent 推荐，用户早上审阅。
+
+**剩余不确定**
+- 中国大陆用户的实际送达率：设计里埋了 `delivery_failures` 计数，上线后看数据再决定要不要自建中转。
+- corvo007 Sentry org 的区域（US / DE）未知，只影响 DSN 主机；项目无法跨区迁移。
+- Windows SEA 下 Sentry 未实测（只测了 macOS arm64）。
+
+### 2.2 证据账本
+
+| 结论 | 来源 + 类型 | 访问 | 实际支持 | 反证 | 适用性 | 质量 | 复核触发 |
+|---|---|---|---|---|---|---|---|
+| `@sentry/node` 最新 11.20.0，Node ≥ 20.19 / 22.12 | registry.npmjs.org/@sentry/node（registry）+ 本机 `npm view` | 11-29 | 版本与 engines | 无 | 本项目 Node 22 / 24 | High | 升级 SDK 时 |
+| v11：node-core 并回 node、默认不建 OTel、无 import-in-the-middle、`sendDefaultPii` → `dataCollection`（默认宽松） | github.com/getsentry/sentry-javascript MIGRATION.md（官方） | 11-29 | 架构与默认值 | 无 | 决定了必须显式关每一类收集 | High | 升级 SDK 时 |
+| 打包进 SEA 后错误捕获可用；init 3 ms；+500 KB | 子 agent 本机实验（`$TMPDIR/opencode/sentrytest`，一手） | 11-29 | 可行性与开销 | 官方 SEA 文档要求 deferred bootstrap（只对 tracing 必要） | 只测了 macOS arm64、无原生模块 | High（限平台） | Windows 冒烟 |
+| `@sentry/server-runtime-injection` 应 external；打进包里只是 hook 不生效 | 包 README + `node/build/esm/sdk/client.js`（源码） | 11-29 | 可用 `enableRuntimeChannelInjection: false` 关掉 | — | 我们不要自动插桩 | High | — |
+| `dataCollection` 各键与默认值 | `@sentry/core/build/types/types/datacollection.d.ts`（源码）+ docs.sentry.io configuration/options（官方） | 11-29 | 键名与类型 | 无 | init 里逐项关 | High | 升级 SDK 时 |
+| 隧道：只转发自己的 DSN，`/api/{id}/envelope/` | docs.sentry.io …/tunneling（官方）+ `@sentry/core/utils/tunnelForward.js`（源码：精确匹配 DSN 否则 403、30 s 超时） | 11-29 | `handleTunnelRequest(request, { allowedDsns })` 直接接 Fetch Request，适配 Hono | 无 | 浏览器事件经守护进程出网 | High | — |
+| Sentry 不官方支持中国大陆；建议 Relay | sentry.help 13965163（官方） | 11-29 | 政策 | — | 直接影响中国用户送达 | High | — |
+| ingest.us 间歇、ingest.de 未被墙 | en.greatfire.org/domain/sentry.io（第三方测量） | 11-29 | 单点测试 | 样本 1–3 次 | 选 DSN 区域时参考 | Medium | 上线后看送达率 |
+| Mixpanel 免费 1M 事件 / 月；`/track` 每请求 2000；token 非秘密 | mixpanel.com/pricing、developer.mixpanel.com/reference/track-event、docs.mixpanel.com/reference/project-token（官方，已打开） | 11-29 | 额度、接口、可公开 | 无 | 用户已有账号 | High | 量级超 1M 时 |
+| Mixpanel IP 只用于地理解析、入库前丢弃 | docs.mixpanel.com/docs/tracking-best-practices/geolocation（官方，已打开） | 11-29 | 六步流程 | 城市 / 省份仍保留 | 可接受：要国家分布 | High | — |
+| Amplitude 免费版每请求 ≤10 事件；去 IP 要找客服 | amplitude.com/docs/apis/analytics/http-v2（官方） | 11-29 | 限制 | 无 | 不选 Amplitude 的理由 | High | — |
+| PostHog 有逐事件 `$geoip_disable`、项目级丢 IP、匿名事件 | posthog.com/docs/privacy/data-collection（官方） | 11-29 | 隐私控件更细 | `i.posthog.com` 在 blackmatrix7 Privacy 规则表里 | 备选 | High | 若换后端 |
+| 中国代理规则表拦截分析域名 | ACL4SSR BanAD.list、Loyalsoldier reject.txt、blackmatrix7 Privacy/Advertising（一手数据，curl 拉取） | 11-29 | `mixpanel.com`、`api2.amplitude.com`、`i.posthog.com` 都在某张表里 | 用户是否启用这些表因人而异 | 三家都避不开；只有自有域名中转能绕 | High | 送达率差时 |
+| Next.js / Prisma / Homebrew / Nuxt / Turborepo 的默认开、首次提示、DO_NOT_TRACK、debug 模式 | nextjs.org/telemetry + 源码 storage.ts、prisma.io/docs/cli/v8/telemetry、docs.brew.sh/Analytics、github.com/nuxt/telemetry、turborepo.com/docs/telemetry（官方，已打开） | 11-29 | 行业做法 | Nuxt 首次询问；Go 改 opt-in | 默认开有先例，需配套缓解 | High | — |
+| DO_NOT_TRACK 约定现在在 donottrack.sh | donottrack.sh（社区规范） | 11-29 | 约定内容 | consoledonottrack.com 已沦为垃圾站 | 照做 | High | — |
+| Go 2023 改为 opt-in；Audacity 2021 撤回遥测 | research.swtch.com/telemetry-opt-in（一手）、ghacks 2021-05-16（媒体） | 11-29 | 反面案例 | — | 我们的缓解：开源可审计 + 不收内容 + 先提示后发送 | High / Medium | — |
+| 持久随机 ID 在 GDPR 下算假名化个人数据；PIPL 下去标识化仍是个人信息 | gdpr-info.eu Recital 30、PIPL 第 73 条（法规原文，片段） | 11-29 | 定义 | 是否「个人数据」看上下文 | 不发 IP 以外的身份字段、不建用户档案 | Medium | 有法务需求时 |
+
+### 2.3 维度一：上报后端
+
+**推荐**：Sentry（错误）+ **Mixpanel 单平台**（使用统计），都用 HTTP 直连、Mixpanel 不引 SDK。[Source quality: High]
+
+- 双平台（MioSub 现状）否决：两倍请求、两倍被拦截面、口径分叉（第一原则 #5）。
+- Mixpanel vs PostHog：PostHog 隐私控件更细，但用户已有 Mixpanel 账号与看板习惯（MioSub 的 `user-behavior-report` skill、Mixpanel MCP 都在用），1M / 月免费额度与 2 年保留都够；IP 处理（解析后丢弃）满足需求。按第一原则 #17「用用户已有条件」选 Mixpanel。
+- 不用 `mixpanel` npm 包：只用 `/track` 一个接口，`fetch` 二十行，少一个依赖、无 people profile（不建用户档案）。
+- **对抗检查**：「Mixpanel blocked China」→ `mixpanel.com` 在 ACL4SSR BanAD 默认表里，开 TUN 模式的用户会被拦。缓解：守护进程直连（Node fetch 不读代理环境变量）；`daemon_stopped` 带 `delivery_failures` 量化丢失率；数据差再考虑自有域名中转。
+
+### 2.4 维度二：同意与默认值
+
+**推荐**：官方发行版默认开；首次提示先于第一条事件；三种关法；自编译版天然不发。[Source quality: High]
+
+- 默认开：用户 03-30 明确要求（「只要默认开启，关掉的用户总是少数」）；Next.js / Prisma / Homebrew / VS Code 都是默认开。
+- **提示先于发送**（Homebrew 做法）：`installId` 在提示展示后才生成，之前一条事件都不发。Web / 桌面在顶部横条提示；CLI / MCP 首次连接守护进程时在 stderr 打一行（MCP 的 stdout 是协议）。
+- 关闭：设置 → 关于页开关；`citemine telemetry disable`；环境变量 `DO_NOT_TRACK=1` / `CITEMINE_TELEMETRY_DISABLED=1`；`CI` 环境自动关。
+- `CITEMINE_TELEMETRY_DEBUG=1`：事件与崩溃报告打到 stderr，不发送（Next.js 做法），方便审计。
+- **密钥只在官方构建注入**（esbuild `define`，来自 CI secrets `CITEMINE_SENTRY_DSN` / `CITEMINE_MIXPANEL_TOKEN`）：源码里没有任何 token，fork 自编译、`yarn dev`、Docker 自建都不发——这同时解决「开源泄露 token」和「开发时污染数据」。
+- **对抗检查**：Go / Audacity 案例说明总有人反对默认开。缓解：代码开源可审计、事件清单公开（用户文档 `telemetry.mdx`）、不收内容、DO_NOT_TRACK、debug 模式。CiteMine 用户是研究者，检索词可能暴露未发表工作——所以「不收什么」比「默认开不开」更要紧，靠 §2.5 的结构性约束保证。
+
+### 2.5 维度三：收什么、不收什么
+
+**推荐**：事件属性全部是枚举 / 数字 / 布尔，由 Zod `.strict()` schema 定义（`src/Types/Telemetry.ts`），自由文本没有字段可放。[Source quality: High（设计约束，非外部证据）]
+
+不收：检索词、DR 主题、追问、prompt / 回答、论文标题 / DOI / 文件名 / 路径、库名、Zotero 数据、API key、base URL、主机名、用户名；分析事件里不放错误信息与堆栈（只放 ApiError code 或 ErrorClassifier 类别）。
+
+Sentry 侧（错误信息难免带文本）四层防御：
+1. `dataCollection` 逐项关（userInfo / cookies / headers / bodies / query params / GenAI / MCP / 局部变量 / 上下文行）；`includeServerName: false`；`defaultIntegrations: false` 只开 uncaught / unhandled / linkedErrors / dedupe；不开 tracing、不收 breadcrumb。
+2. `beforeSend` 统一清洗（`Lib/Telemetry/Scrub.ts`）：路径里的家目录换成 `~`、栈帧路径改成相对 `app:///`、复用 `LogRedaction.ts` 的密钥规则 + 本机已配置密钥按值替换；删除 `request` / `user` / `extra` / `server_name` / `contexts.device|culture`。
+3. 抛错点不把用户文本写进错误信息（代码不变量，靠 review）；已知会带文本的错误（`withErrorContext` 只加 `[QuickSearch/step]` 前缀）不受影响。
+4. Sentry 项目设置里的服务端数据清洗（默认开）。
+
+不上报的错误（MioSub `beforeSend` 过滤的同类）：AbortError、4xx 的 ApiError（用户输入 / 配置问题）、AUTH_ERROR / RATE_LIMITED / TIMEOUT / PROVIDER_ERROR（上游问题，进 provider 统计而非 Sentry）。
+
+## 3. 设计讨论
+
+> 本次用户授权「直接按最佳推荐实施」，以下是 agent 的取舍记录，供用户审阅时逐条确认或推翻。
+
+### 3.1 照搬 MioSub 双平台，还是单平台
+
+MioSub 同时发 Amplitude 和 Mixpanel，原因是当时在比较两家看板。CiteMine 不需要比较：一条事件只该有一个真源。选 Mixpanel 是因为账号、MCP 工具和 `user-behavior-report` skill 都现成；PostHog 的隐私控件更好，若将来要更严格的匿名（不留城市），换后端只改 `Lib/Telemetry/Mixpanel.ts` 一个文件。
+
+### 3.2 埋点放哪：每个调用点 vs 少数汇聚点
+
+MioSub 有 46 个事件、散在 main / renderer 几十处，`scripts/extract-analytics.ts` 专门生成文档来追踪。CiteMine 的所有长任务都经 `TaskRegistry`，所有 provider 尝试都经 `attemptProvider`（下载 / PDF 源 / 全文）和 `streamSearchProviders`，所有 HTTP 请求都经 Hono 中间件——在这几个汇聚点埋，事件少（9 个）、覆盖全、新功能自动带上。路由按 Hono `matchedRoutes(c)` 里最后一个非 `*` 的匹配记模式（`/api/queries/:id`），不记具体路径（`routePath(c)` 在 `app.use("*")` 中间件里返回的是中间件自己的 `/*`，实测不可用）。
+
+### 3.3 provider 统计：逐次事件 vs 聚合
+
+一次在线搜索要试几十次 provider。逐次发会把 1M 免费额度很快用完，且 MioSub 也没逐次发。改为内存聚合（每阶段 × provider：成功数、失败数、失败类别、总耗时），随批次一起发；API 请求同理按（客户端 × 路由）聚合。
+
+### 3.4 浏览器端错误：前端直连 Sentry vs 经守护进程隧道
+
+前端直连会被广告拦截插件和代理规则拦、还要在前端知道 DSN 何时可用。改为前端 `@sentry/browser` 的 `tunnel` 指向 `/api/telemetry/sentry`，守护进程用 Sentry 官方 `handleTunnelRequest` 只转发自己的 DSN；前端的 DSN / release 由 `GET /api/telemetry` 下发，只在遥测启用时才初始化。这样「开关」只有守护进程一处。
+
+实测发现官方隧道原样转发页面写的内容（页面里的 `/Users/<name>/` 路径照样出去），于是隧道改为：解析 envelope → 只留 error 事件 → 按 Zod 白名单（`pageEventSchema`）重建 → 走守护进程同一个 `scrubEvent` → 重新序列化再交给 `handleTunnelRequest`。页面自己也做一遍清洗（`frontend/src/Features/Telemetry/Scrub.ts`），但不依赖它。
+
+### 3.5 原生崩溃
+
+守护进程被原生库搞崩时 Node 来不及发任何东西。supervisor 已经把退出码和 stderr 尾巴写进 `daemon.last-exit.json`（`Lib/Server/DaemonExit.ts`）。下一个守护进程启动时把这条记录作为 Sentry 事件补报一次（`reportedExitAt` 防重），stderr 尾巴同样过清洗。不在 supervisor 里加 Sentry：supervisor 要保持最小。
+
+### 3.6 不做的
+
+- 不做 tracing / 性能监控（本地 `Tracer` 已有，且 p50/p95 由 `query_completed.duration_ms` 足以看分布）。
+- 不做用户档案（Mixpanel people）、不做会话回放。
+- 不做离线持久队列：失败的批次丢弃并计数，量化后再决定（第一原则 #0、#19）。
+- 不上传 source map：本期 release 用 `sourcemap` 未开的 minifySyntax 构建，栈帧可读（未压缩标识符）；需要时再接 `@sentry/esbuild-plugin`。
+
+## 4. 设计
+
+### 4.1 模块
+
+| 文件 | 职责 |
+|---|---|
+| `src/Types/Telemetry.ts` | 状态文件、API、全部事件的 Zod schema（事件清单的唯一真源） |
+| `src/Lib/Telemetry/Config.ts` | 构建注入的 DSN / token、环境变量禁用判断、debug 判断 |
+| `src/Lib/Telemetry/State.ts` | `<dataDir>/telemetry.json` 读写（installId、提示时间、开关、已报崩溃） |
+| `src/Lib/Telemetry/Scrub.ts` | 文本与 Sentry 事件清洗（纯函数） |
+| `src/Lib/Telemetry/Mixpanel.ts` | 事件队列、批量发送、聚合计数、失败计数 |
+| `src/Lib/Telemetry/Sentry.ts` | Sentry init / capture / flush / 隧道转发 |
+| `src/Lib/Telemetry/index.ts` | 对外门面：`initTelemetry` / `track` / `recordProviderAttempt` / `recordApiRequest` / `captureError` / `shutdownTelemetry` |
+| `src/Services/Telemetry.ts` | 启动事件（读配置与库统计）、上次崩溃补报、任务结果事件 |
+| `src/Routes/Telemetry.ts` | `GET /api/telemetry`、`POST /api/telemetry`（set / acknowledge / track）、`POST /api/telemetry/sentry`（隧道） |
+| `src/CLI/Telemetry.ts` | `citemine telemetry status|enable|disable` |
+| `frontend/src/Features/Telemetry/` | 首次提示横条、关于页开关、浏览器 Sentry、导出事件 |
+
+### 4.2 事件（9 个）
+
+| 事件 | 触发 | 属性 |
+|---|---|---|
+| `app_started` | 守护进程启动 | 库数、论文数分档、LLM 服务类型、embedding / reranker / OCR / 搜索源类型、Zotero 是否配置、是否远程访问、系统语言 |
+| `daemon_stopped` | 优雅关闭 | 运行秒数、发送失败数 |
+| `query_completed` | 快搜 / DR 结束（含重新生成、DR 续跑） | 模式、触发方式、结果、错误码、耗时、仅列证据、全库范围、文献偏好、@ 论文数、证据数、DR 费用 |
+| `follow_up_completed` | 追问结束 | 结果、错误码、耗时 |
+| `papers_ingested` | 上传 / Zotero 导入 / 同步结束 | 来源、结果、错误码、耗时、总数、成功、失败 |
+| `provider_attempts` | 批量上报时汇总 | 阶段、provider、成功、失败、失败类别、总耗时 |
+| `api_requests` | 批量上报时汇总 | 客户端、路由模式、次数、5xx 次数 |
+| `export_completed` | 前端复制 / 导出 Word | 格式、位置、客户端 |
+
+每条事件自动带：`distinct_id`（installId）、`$insert_id`、`time`、`app_version`、`build`、`commit`、`runtime_mode`、`os`、`os_release`、`arch`、`node_version`、`session_id`（每进程随机）。
+
+### 4.3 数据流
+
+```
+Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
+   └─► Lib/Telemetry.track() / record*()        ← 同步、不 await、不抛
+         └─► 内存队列（上限 500，满了丢最旧）+ 聚合表
+               └─► 每 60 s 或满 50 条 POST api.mixpanel.com/track（5 s 超时，失败丢弃并计数）
+未捕获异常 / 500 / 任务失败 / 上次原生崩溃
+   └─► Lib/Telemetry.captureError() → beforeSend 清洗 → Sentry
+浏览器 @sentry/browser → POST /api/telemetry/sentry → handleTunnelRequest → Sentry
+```
+
+### 4.4 开关与优先级
+
+`active = configured（构建带密钥）∧ ¬envDisabled（DO_NOT_TRACK / CITEMINE_TELEMETRY_DISABLED / CI）∧ enabled（用户选择，默认 true）∧ noticeShown`。用户在关于页关掉立即生效（队列清空、Sentry close）。`CITEMINE_TELEMETRY_DEBUG=1` 时 `configured` 视为真但只打印不发送，便于审计与本机验证。
+
+## 5. 实施路线
+
+### 5.1 本次已做（`feat/telemetry`）
+
+按提交拆分：类型与 Lib → 后端接线（启动 / 关闭 / 路由 / 任务 / provider / 中间件）→ CLI / MCP → 前端（提示、开关、浏览器 Sentry、导出事件）→ 隧道清洗 → 构建注入（GitHub Actions 只在 tag 构建读 secrets；Dockerfile 加 build arg）→ 文档（README 新增 `#telemetry` 一节即公开事件清单；网站首页 FAQ 与「模型与设置」页删掉「零遥测」并加关闭步骤；`api-endpoints.md`）。公开事件清单放 README 而非单独的 `telemetry.mdx`，因为 CLI / 页面提示都要链一个稳定地址，而网站尚未部署。
+
+验证（11-29，临时数据目录 + 端口 3917，未碰仓库 `data/`）：
+
+- 后端 `tsc` / ESLint / Prettier 通过；前端 `tsc -b`、Vitest 79 个文件 317 条全过（新增 `Features/Telemetry/Telemetry.test.tsx` 7 条）、`vite build` 通过；网站 `types:check` 通过。
+- `CITEMINE_TELEMETRY_DEBUG=1` 启动 `dist/citemine.js`：提示前 `active:false`、一条不发；acknowledge 后才生成 installId；`app_started` / `daemon_stopped` / `api_requests`（按 web / desktop / cli / mcp 区分，路由为 `GET /api/queries/:id` 这类模式）/ `export_completed` 均按 schema 输出；带多余字段 `query` 的页面事件被 422 拒绝；关掉开关后队列丢弃、不再发。
+- 快搜（故意配一个连不上的 LLM）：`query_completed` 报 `outcome:error, error_kind:PROVIDER_ERROR`，问题文本 `KRAS G12C` 与假 key 在所有遥测输出里出现 0 次；PROVIDER_ERROR 属预期错误，没进 Sentry。
+- 伪造一条 supervisor 崩溃记录（含家目录路径、`sk-` key、带 `?api_key=` 的出版商 URL）：下次启动补报一次 `DaemonCrash`，路径变 `~`、key 与 URL 路径脱敏，`reportedExitAt` 防重。
+- 用本机假 Sentry（`CITEMINE_SENTRY_DSN=http://publickey123@127.0.0.1:3918/42` 构建）走真实传输：守护进程事件与浏览器页面错误（经应用内浏览器触发）都到达假服务器，页面事件里的路径 / key / URL 路径已清洗、`page` 标签为 `/search/:id`；隧道对非 envelope 回 400、对别的 DSN 回 403。
+- CLI：首次命令后在 stderr 打印中英提示一次，第二次不再打印；`citemine telemetry disable` 生效；客户端自己带 `DO_NOT_TRACK=1` 时不打印提示。
+
+未做：Windows SEA 冒烟、真实 Sentry / Mixpanel 项目接收（需用户建项目，§5.2）。
+
+### 5.2 需要用户做
+
+1. 在 Sentry（org `corvo007`）建项目 `citemine`（Platform: Node），拿 DSN；建议选 DE 区域（中国可达性略好，§2.2），若 org 已是 US 区就用 US。
+2. 在 Mixpanel 建项目 `citemine`，拿 Project Token；项目设置里时区设为 UTC。
+3. GitHub / CircleCI 加 secrets：`CITEMINE_SENTRY_DSN`、`CITEMINE_MIXPANEL_TOKEN`（工作流已读取，没配就构建出不发数据的版本）。
+
+### 5.3 下一步（未排期）
+
+- 上线两周后看 `daemon_stopped.delivery_failures` 与 Sentry 事件量，中国用户送达差再评估自有域名中转（Cloudflare Worker / 国内节点）。
+- Windows SEA 冒烟时核对 Sentry 不影响原生模块加载。
+- 需要时接 source map 上传（`@sentry/esbuild-plugin`，只在有 `SENTRY_AUTH_TOKEN` 时启用）。
+- 参照 MioSub 建 Sentry 调查目录与 skill（`docs/sentry-investigations/`），等有真实 issue 再建。
+
+## 6. 开放问题
+
+1. 中国大陆用户对 Sentry / Mixpanel 的实际送达率：只能上线后测（§5.3）。
+2. 法务：持久随机 ID + 跨境传输在 GDPR / PIPL 下的定性，本文按「不收身份信息、可关、先提示」处理，未经法务审阅。
+
+## 7. 来源
+
+**技术文档**：docs.sentry.io（options、tunneling、Node install / bundler / SEA、data-collected）、github.com/getsentry/sentry-javascript MIGRATION.md、sentry.help/en/articles/13965163、developer.mixpanel.com/reference/track-event、docs.mixpanel.com（geolocation、project-token、pricing）、amplitude.com/docs/apis/analytics/http-v2、posthog.com/docs/privacy/data-collection
+**同类做法**：nextjs.org/telemetry（及源码 storage.ts）、prisma.io/docs/cli/v8/telemetry、docs.brew.sh/Analytics、github.com/nuxt/telemetry、turborepo.com/docs/telemetry、code.visualstudio.com/docs/configure/telemetry、storybook.js.org/docs/configure/telemetry、gatsbyjs.com/docs/telemetry、go.dev/doc/telemetry、research.swtch.com/telemetry-opt-in、donottrack.sh
+**可达性**：en.greatfire.org（sentry.io、mixpanel、amplitude、posthog 各域名）、ACL4SSR BanAD.list、Loyalsoldier reject.txt、blackmatrix7 Privacy / Advertising 规则表
+**代码**：MioSub `electron/main.ts`、`electron/services/analyticsService.ts`、`src/index.tsx`、`docs/analytics-events.md`；`@sentry/node` / `@sentry/core` 11.20.0 源码
+**用户领域知识**：「默认 opt-in 用户体验计划，不想遥测自己关，说明白了就行」（03-30）；「sentry 做错误上报，其他系统（比如 mixpanel）做遥测」（04-23）；「先收集，后面真有人提再加 opt-out」（04-23）；「参考 miosub」（11-29）

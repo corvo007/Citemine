@@ -80,6 +80,16 @@ GET  /api/daemon/logs?source=app|stderr|exit&level=all|warn|error&limit=200 → 
 GET  /api/daemon/logs/export → DaemonDiagnosticsExport：{ fileName, content, environment }，打包脱敏后的诊断文本（异常退出、stderr、告警错误与请求记录，不含其他应用事件），供导出保存后由用户附到 GitHub Issue；预填的 Issue 链接只带版本与系统。脱敏先按本机配置的密钥值替换（`Services/Settings.ts` 的 `configuredSecrets`），再按常见格式兜底（`Lib/Server/LogRedaction.ts`）
 ```
 
+遥测（11-29，`Routes/Telemetry.ts`，设计见 `docs/plans/2026-11-29-telemetry-and-crash-reporting.md`）：
+
+```
+GET  /api/telemetry → TelemetryStatus：{ enabled, disabledByEnv, noticeShown, configured, active, sentry }；sentry 是页面崩溃报告要的 { dsn, release, environment }，未启用时为 null
+POST /api/telemetry { action: "set", enabled } | { action: "acknowledge" } | { action: "track", payload } → TelemetryStatus；acknowledge 表示客户端已展示首次提示（之前一条都不发），track 只收 clientEventSchema 里的页面事件（复制 / 导出 Word）
+POST /api/telemetry/sentry → 页面的 Sentry envelope 隧道：只转发本构建 DSN 的 error 事件，按 Zod 白名单重建并经守护进程清洗；未启用时 503，非 envelope 400，别的 DSN 403
+```
+
+所有客户端带 `X-CiteMine-Client: web|desktop|cli|mcp`（CLI / MCP 显式设置；页面靠 UA 区分桌面与网页），用于 `api_requests` 按客户端计数；`/api/telemetry*` 本身不计数。
+
 守护进程由 supervisor 拉起（11-23，`src/Supervisor.ts`）：`ensureDaemon` 分离出 `CITEMINE_ROLE=supervisor` 进程，它再以 `CITEMINE_ROLE=daemon` 启动服务并等待，后端 stderr 写入 `logs/daemon-stderr.log`（每次启动清空，默认只含 warn 及以上），supervisor 以后端的退出码退出。
 
 ## 浏览器连接器（`Routes/BrowserConnector.ts`，自带鉴权，不走全局 token 检查）
