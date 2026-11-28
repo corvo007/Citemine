@@ -9,7 +9,7 @@ import { isApiError } from "../Errors/ApiError";
 import { logContext, log, getBaseLogger } from "../Logger";
 
 /** High-frequency polling endpoints whose successful 2xx responses would flood app logs. */
-const QUIET_POLL_PATHS = new Set(["/health", "/api/daemon/logs", "/api/browser-connector/next"]);
+export const QUIET_POLL_PATHS = new Set(["/health", "/api/daemon/logs", "/api/browser-connector/next"]);
 
 function generateRequestId(): string {
   return `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

@@ -31,14 +31,12 @@ describe("LogsSection", () => {
           level: "info",
           module: "Server",
           message: "Daemon listening on 127.0.0.1:3000",
-          raw: "raw-info",
         },
         {
           time: "2026-11-27T01:05:00.000Z",
           level: "error",
           module: "OCR",
           message: "Failed to parse PDF at /Users/<user>/paper.pdf",
-          raw: "raw-error",
         },
       ],
       totalLines: 2,
@@ -48,7 +46,6 @@ describe("LogsSection", () => {
       fileName: "citemine-diagnostics-2026-11-27_10-15-30.txt",
       content: "=== CiteMine Diagnostics Bundle ===\n[ERROR] [OCR] Failed to parse PDF",
       environment: ENV,
-      recentErrors: ["[2026-11-27T01:05:00.000Z] [ERROR] [OCR] Failed to parse PDF"],
     });
   });
 
@@ -126,39 +123,21 @@ describe("LogsSection", () => {
     expect(parsedUrl.origin + parsedUrl.pathname).toBe("https://github.com/corvo007/Citemine/issues/new");
     expect(issueBody).toContain("citemine-diagnostics-2026-11-27_10-15-30.txt");
     expect(issueBody).toContain("0.5.1");
-    expect(issueBody).toContain("Failed to parse PDF");
+    expect(issueBody).not.toContain("Failed to parse PDF");
     expect(onSuccess).toHaveBeenCalledWith({
       key: "settings.logsReported",
       values: { file: "citemine-diagnostics-2026-11-27_10-15-30.txt" },
     });
   });
 
-  it("uses a longer fence when error snippets contain triple backticks and caps encoded URL length", () => {
+  it("keeps log text out of the GitHub issue URL", () => {
     const url = buildGitHubIssueUrl(
-      {
-        fileName: "citemine-diagnostics-2026-11-27_10-15-30.txt",
-        content: "",
-        environment: ENV,
-        recentErrors: [
-          "```json\n{\"bad\": true}\n```",
-          ...Array.from({ length: 40 }, (_, i) => `错误行 ${i}：${"中文报错内容🧪".repeat(20)}`),
-        ],
-      },
-      "zh",
-    );
-    expect(url.length).toBeLessThanOrEqual(5500);
-
-    const fencedUrl = buildGitHubIssueUrl(
-      {
-        fileName: "citemine-diagnostics-2026-11-27_10-15-30.txt",
-        content: "",
-        environment: ENV,
-        recentErrors: ["Raw output:\n```json\n{}\n```"],
-      },
+      { fileName: "citemine-diagnostics-2026-11-27_10-15-30.txt", environment: ENV },
       "en",
     );
-    const body = new URL(fencedUrl).searchParams.get("body") ?? "";
-    expect(body).toContain("````text");
-    expect(body).toContain("````\n</details>");
+    const body = new URL(url).searchParams.get("body") ?? "";
+    expect(body).toContain("0.5.1");
+    expect(body).toContain("citemine-diagnostics-2026-11-27_10-15-30.txt");
+    expect(body).not.toContain("```");
   });
 });

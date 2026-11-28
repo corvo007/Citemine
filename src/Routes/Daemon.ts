@@ -4,6 +4,7 @@ import { zValidator } from "@/Lib/Server/Validator";
 import { getDaemonAbout } from "@/Lib/Server/About";
 import { dismissDaemonExit, readDaemonExit } from "@/Lib/Server/DaemonExit";
 import { buildDiagnosticsBundle, readDaemonLogs } from "@/Lib/Server/Diagnostics";
+import { configuredSecrets } from "@/Services/Settings";
 import { daemonExitActionSchema, daemonLogsQuerySchema } from "@/Types/Daemon";
 
 export const daemonRoute = new Hono();
@@ -61,7 +62,7 @@ daemonRoute.get(
   zValidator("query", daemonLogsQuerySchema),
   async (c) => {
     const query = c.req.valid("query");
-    return c.json(await readDaemonLogs(query));
+    return c.json(await readDaemonLogs({ ...query, secrets: configuredSecrets() }));
   },
 );
 
@@ -72,8 +73,8 @@ daemonRoute.get(
     tags: ["System"],
     summary: "导出脱敏后的诊断日志包",
     description:
-      "打包应用版本、依赖、本地路径、异常退出记录、stderr、近期告警错误与有效运行日志（自动脱敏 API Key、Token 与密码），供本地保存或附到 GitHub Issue。",
+      "打包应用版本、依赖、本地路径、异常退出记录、stderr、告警错误与请求记录（按本机配置的密钥值及常见格式脱敏 API Key、Token 与密码），供本地保存或附到 GitHub Issue。",
     responses: { 200: { description: "DaemonDiagnosticsExport" } },
   }),
-  async (c) => c.json(await buildDiagnosticsBundle()),
+  async (c) => c.json(await buildDiagnosticsBundle(configuredSecrets())),
 );

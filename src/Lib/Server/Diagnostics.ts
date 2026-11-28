@@ -1,11 +1,13 @@
 import { readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { createRedactor, credentialRules, type Rules } from "@visulima/redact";
 import { z } from "zod";
 import { resolveDataDir } from "@/Lib/Paths";
 import { getDaemonAbout } from "@/Lib/Server/About";
 import { daemonExitLogPath, daemonStderrPath, readTailInfo } from "@/Lib/Server/DaemonExit";
+import { formatExitCode } from "@/Lib/Server/ExitCode";
 import { formatDaemonLogEntry, formatLocalIsoTimestamp } from "@/Lib/Server/LogFormat";
+import { createLogRedactor, stripAnsi, type LogRedactor } from "@/Lib/Server/LogRedaction";
+import { QUIET_POLL_PATHS } from "@/Lib/Server/RequestLogger";
 import { getDaemonEnvironment } from "@/Lib/Server/Version";
 import {
   daemonDiagnosticsExportSchema,
@@ -19,9 +21,6 @@ import {
   type DaemonLogsResponse,
 } from "@/Types/Daemon";
 
-export { getDaemonEnvironment };
-
-const ANSI_ESCAPE = /\x1B\[[0-9;?]*[ -/]*[@-~]/g;
 const VIEWER_APP_LOG_READ_BYTES = 2 * 1024 * 1024;
 const EXPORT_APP_LOG_READ_BYTES = 8 * 1024 * 1024;
 const VIEWER_STDERR_READ_BYTES = 64 * 1024;
@@ -30,11 +29,12 @@ const EXIT_READ_BYTES = 128 * 1024;
 
 const EXPORT_MAX_APP_FILES = 2;
 const EXPORT_WARN_ERROR_LIMIT = 500;
-const EXPORT_APP_LOG_LIMIT = 2000;
+const EXPORT_REQUEST_LIMIT = 2000;
 const EXPORT_STDERR_LIMIT = 1000;
 const EXPORT_EXIT_LIMIT = 20;
 
-const QUIET_POLL_PATHS = new Set(["/health", "/api/daemon/logs", "/api/browser-connector/next"]);
+/** The summary lines RequestLogger writes once per request. */
+const REQUEST_SUMMARY_MESSAGES = new Set(["request complete", "request error", "request failed"]);
 
 const pinoLineSchema = z
   .object({
@@ -51,109 +51,14 @@ const pinoLineSchema = z
   })
   .passthrough();
 
-// Drop bare 32/40-char alnum/hex patterns that match S2 paper IDs, git SHAs, or paths,
-// and drop narrower Bearer/basic_auth patterns replaced by fuller rules below.
-const BASE_CREDENTIAL_RULES: Rules = credentialRules.filter((rule) => {
-  if (typeof rule !== "object" || rule == null) return true;
-  if (rule.key === "apikey" || rule.key === "awskey" || rule.key === "crypto" || rule.key === "basic_auth") {
-    return false;
+/** JSON.parse for a log line: null when the line is not JSON (a sliced first line, raw output). */
+function parseJsonLine(line: string): unknown {
+  try {
+    return JSON.parse(line);
+  } catch (err) {
+    if (err instanceof SyntaxError) return null;
+    throw err;
   }
-  if (rule.key === "token" && rule.pattern != null && String(rule.pattern).includes("Bearer")) {
-    return false;
-  }
-  return true;
-});
-
-const REDACTION_RULES: Rules = [
-  ...BASE_CREDENTIAL_RULES,
-  // Sensitive object keys & URL query parameter names (handled structurally by @visulima/redact).
-  // Directory paths and local usernames are intentionally preserved because path characters
-  // (non-ASCII, spaces, OneDrive paths) are frequently the root cause of runtime issues.
-  { key: "apikey", replacement: "<redacted>" },
-  { key: "api_key", replacement: "<redacted>" },
-  { key: "api-key", replacement: "<redacted>" },
-  { key: "x-api-key", replacement: "<redacted>" },
-  { key: "authorization", replacement: "<redacted>" },
-  { key: "access_token", replacement: "<redacted>" },
-  { key: "refresh_token", replacement: "<redacted>" },
-  { key: "id_token", replacement: "<redacted>" },
-  { key: "insttoken", replacement: "<redacted>" },
-  { key: "easyscholarsecret", replacement: "<redacted>" },
-  // Bearer tokens (including trailing Base64 '=' padding) and Basic Auth headers.
-  {
-    deep: true,
-    key: "bearer_header",
-    pattern: /Bearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
-    replacement: "Bearer <redacted>",
-  },
-  {
-    deep: true,
-    key: "basic_header",
-    pattern: /Basic\s+[A-Za-z0-9+/=]{8,}/i,
-    replacement: "Basic <redacted>",
-  },
-  // URL embedded credentials: https://user:pass@host
-  {
-    deep: true,
-    key: "url_userinfo",
-    pattern: /https?:\/\/[^\s/@"'`<>]+:[^\s/@"'`<>]+@/i,
-    replacement: (value) => String(value).replace(/^(https?:\/\/)[^@]+@$/i, "$1<redacted>@"),
-  },
-  // Known API key prefixes (OpenAI/SiliconFlow/Anthropic, Google, GitHub, HuggingFace, GitLab, Slack).
-  {
-    deep: true,
-    key: "prefixed_api_key",
-    pattern:
-      /\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|glpat-[A-Za-z0-9_-]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/,
-    replacement: "<redacted-key>",
-  },
-  // Inline key=value / key: value in raw text (excludes booleans/null/numbers to avoid mangling benign logs).
-  {
-    deep: true,
-    key: "inline_secret_kv",
-    pattern:
-      /\b(api[_-]?key|x-api-key|authorization|access[_-]?token|refresh[_-]?token|instToken|easyScholarSecret|password|secret)\s*[:=]\s*(?!(?:true|false|null|undefined|none|empty|\d+(?:\.\d+)?)\b)([^\s"',;&}\]]{8,})/i,
-    replacement: (value) => String(value).replace(/([:=]\s*).+$/, "$1<redacted>"),
-  },
-  // Inline token=... only when the value looks credential-like (has digits/symbols or >= 20 chars),
-  // avoiding false positives on prose like "token: unexpected_eof".
-  {
-    deep: true,
-    key: "inline_token_kv",
-    pattern: /\b(token)\s*[:=]\s*(?=[A-Za-z0-9._~+/=-]*(?:\d|[+/=._-]{2}|[A-Za-z0-9]{20}))([^\s"',;&}\]]{10,})/i,
-    replacement: (value) => String(value).replace(/([:=]\s*).+$/, "$1<redacted>"),
-  },
-];
-
-const scrub = createRedactor(REDACTION_RULES);
-
-const URL_QUERY_KEY_PARAM = /([?&]key=)([^&#\s"'`<>\\]+)/gi;
-
-/** Strip ANSI escape sequences before parsing or redacting. */
-function stripAnsi(input: string): string {
-  return input.replace(ANSI_ESCAPE, "");
-}
-
-function redactUrlQueryKeys(value: unknown): unknown {
-  if (typeof value === "string") return value.replace(URL_QUERY_KEY_PARAM, "$1<redacted>");
-  if (Array.isArray(value)) return value.map(redactUrlQueryKeys);
-  if (value != null && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redactUrlQueryKeys(v)]));
-  }
-  return value;
-}
-
-/**
- * Redact API keys, tokens, and passwords from arbitrary plain text before logs leave local disk
- * (viewer, exported diagnostic file, or prefilled GitHub issue).
- */
-export function redactLogText(input: string): string {
-  return scrub(stripAnsi(input)).replace(URL_QUERY_KEY_PARAM, "$1<redacted>");
-}
-
-function redactStructuredValue(value: unknown): unknown {
-  if (typeof value === "string") return redactLogText(value);
-  return redactUrlQueryKeys(scrub(value));
 }
 
 function mapPinoLevel(raw: number | string | undefined): DaemonLogLevel {
@@ -198,136 +103,87 @@ function summarizeExtraError(parsed: z.infer<typeof pinoLineSchema>): { detail: 
   return { detail: null, stack: null };
 }
 
+/** A log line parsed without redaction: only the lines a caller keeps are redacted (redactAppLine). */
 interface ParsedAppLine {
   entry: DaemonLogEntry;
   stack: string | null;
+  /** A RequestLogger summary line ("request complete" and the like). */
+  isRequest: boolean;
   isNoisyPoll: boolean;
 }
 
-function isNoisyPollRequest(data: z.infer<typeof pinoLineSchema>): boolean {
-  return (
-    data.msg === "request complete" &&
-    data.path != null &&
-    QUIET_POLL_PATHS.has(data.path) &&
-    (data.status == null || data.status < 400)
-  );
-}
-
-function parseAppLogLineDetailed(line: string): ParsedAppLine {
+function parseAppLogLine(line: string): ParsedAppLine {
   const stripped = stripAnsi(line);
-  try {
-    const rawJson: unknown = JSON.parse(stripped);
-    if (rawJson != null && typeof rawJson === "object" && !Array.isArray(rawJson)) {
-      const redactedJson = redactStructuredValue(rawJson);
-      const parsed = pinoLineSchema.safeParse(redactedJson);
-      if (parsed.success) {
-        const data = parsed.data;
-        const cleanJson = JSON.stringify(redactedJson);
-        const level = mapPinoLevel(data.level);
-        const time =
-          typeof data.time === "string"
-            ? data.time
-            : typeof data.time === "number"
-              ? new Date(data.time).toISOString()
-              : null;
-        const moduleName = data.module ?? null;
-        const baseMsg =
-          data.msg != null && data.msg.length > 0
-            ? data.msg
-            : data.method != null && data.path != null
-              ? `${data.method} ${data.path}`
-              : cleanJson;
-        const reqSuffix =
-          data.method != null && data.path != null && data.msg === "request complete"
-            ? ` — ${data.method} ${data.path}${data.status != null ? ` (${data.status})` : ""}${
-                data.durationMs != null ? ` ${data.durationMs}ms` : ""
-              }`
-            : "";
-        const { detail: errDetail, stack } = summarizeExtraError(data);
-        const errSuffix = errDetail != null && !baseMsg.includes(errDetail) ? ` — ${errDetail}` : "";
-        return {
-          entry: {
-            time,
-            level,
-            module: moduleName,
-            message: redactLogText(`${baseMsg}${reqSuffix}${errSuffix}`),
-            raw: cleanJson,
-          },
-          stack: stack != null ? redactLogText(stack) : null,
-          isNoisyPoll: isNoisyPollRequest(data),
-        };
-      }
-    }
-  } catch {
-    // Non-JSON line (e.g., partial head after tail read or raw output): fall through to raw display.
+  const parsed = pinoLineSchema.safeParse(parseJsonLine(stripped));
+  if (!parsed.success) {
+    const entry: DaemonLogEntry = { time: null, level: "raw", module: null, message: stripped };
+    return { entry, stack: null, isRequest: false, isNoisyPoll: false };
   }
-  const clean = redactLogText(stripped);
+  const data = parsed.data;
+  const time =
+    typeof data.time === "string"
+      ? data.time
+      : typeof data.time === "number"
+        ? new Date(data.time).toISOString()
+        : null;
+  const { method, path, status } = data;
+  const isRequest = data.msg != null && REQUEST_SUMMARY_MESSAGES.has(data.msg) && method != null && path != null;
+  const baseMsg =
+    data.msg != null && data.msg.length > 0
+      ? data.msg
+      : method != null && path != null
+        ? `${method} ${path}`
+        : stripped;
+  const reqSuffix = isRequest
+    ? ` — ${method} ${path}${status != null ? ` (${status})` : ""}${data.durationMs != null ? ` ${data.durationMs}ms` : ""}`
+    : "";
+  const { detail: errDetail, stack } = summarizeExtraError(data);
+  const errSuffix = errDetail != null && !baseMsg.includes(errDetail) ? ` — ${errDetail}` : "";
   return {
     entry: {
-      time: null,
-      level: "raw",
-      module: null,
-      message: clean,
-      raw: clean,
+      time,
+      level: mapPinoLevel(data.level),
+      module: data.module ?? null,
+      message: `${baseMsg}${reqSuffix}${errSuffix}`,
     },
-    stack: null,
-    isNoisyPoll: false,
+    stack,
+    isRequest,
+    isNoisyPoll: isRequest && path != null && QUIET_POLL_PATHS.has(path) && (status == null || status < 400),
   };
+}
+
+function redactEntry(entry: DaemonLogEntry, redact: LogRedactor): DaemonLogEntry {
+  return { ...entry, message: redact(entry.message) };
+}
+
+function redactAppLine(item: ParsedAppLine, redact: LogRedactor): ParsedAppLine {
+  return { ...item, entry: redactEntry(item.entry, redact), stack: item.stack != null ? redact(item.stack) : null };
 }
 
 function parseExitLogLine(line: string): DaemonLogEntry {
   const stripped = stripAnsi(line);
-  try {
-    const rawJson: unknown = JSON.parse(stripped);
-    if (rawJson != null && typeof rawJson === "object" && !Array.isArray(rawJson)) {
-      const redactedJson = redactStructuredValue(rawJson);
-      const parsed = daemonExitSchema.safeParse(redactedJson);
-      if (parsed.success) {
-        const exit = parsed.data;
-        const cause =
-          exit.exitCode != null
-            ? `exit code ${exit.exitCode}`
-            : exit.signal != null
-              ? `signal ${exit.signal}`
-              : "failed to start";
-        const tailSnippet = exit.stderrTail.trim().split(/\r?\n/).slice(-3).join(" | ");
-        const message = tailSnippet.length > 0 ? `${cause} — ${tailSnippet}` : cause;
-        return {
-          time: exit.exitedAt,
-          level: "error",
-          module: "Supervisor",
-          message: redactLogText(message),
-          raw: JSON.stringify(redactedJson),
-        };
-      }
-    }
-  } catch {
-    // Fall through to raw display when an exit line cannot be parsed.
-  }
-  const clean = redactLogText(stripped);
-  return {
-    time: null,
-    level: "raw",
-    module: "Supervisor",
-    message: clean,
-    raw: clean,
-  };
+  const parsed = daemonExitSchema.safeParse(parseJsonLine(stripped));
+  if (!parsed.success) return { time: null, level: "raw", module: "Supervisor", message: stripped };
+  const exit = parsed.data;
+  const cause =
+    exit.exitCode != null
+      ? `exit code ${formatExitCode(exit.exitCode)}`
+      : exit.signal != null
+        ? `signal ${exit.signal}`
+        : "failed to start";
+  const tailSnippet = exit.stderrTail.trim().split(/\r?\n/).slice(-3).join(" | ");
+  const message = tailSnippet.length > 0 ? `${cause} — ${tailSnippet}` : cause;
+  return { time: exit.exitedAt, level: "error", module: "Supervisor", message };
 }
 
 function parseStderrLine(line: string): DaemonLogEntry {
-  const clean = redactLogText(line);
-  const level: DaemonLogLevel = /\b(FATAL|ERROR)\b|Error:/i.test(clean)
+  const message = stripAnsi(line);
+  const level: DaemonLogLevel = /\b(FATAL|ERROR)\b|Error:/i.test(message)
     ? "error"
-    : /\bWARN\b/i.test(clean)
+    : /\bWARN\b/i.test(message)
       ? "warn"
       : "raw";
-  return {
-    time: null,
-    level,
-    module: "stderr",
-    message: clean,
-    raw: clean,
-  };
+  return { time: null, level, module: "stderr", message };
 }
 
 function isEnoent(err: unknown): boolean {
@@ -377,10 +233,12 @@ function readLogLines(filePath: string, maxBytes: number): { exists: boolean; li
   return { exists: true, lines, truncated };
 }
 
+/** `secrets`: the credential values configured on this machine, redacted by value. */
 export async function readDaemonLogs(opts: {
   source: DaemonLogSource;
   level: DaemonLogLevelFilter;
   limit: number;
+  secrets: readonly string[];
 }): Promise<DaemonLogsResponse> {
   const environment = await getDaemonEnvironment();
   const { path: filePath, maxBytes } = resolveLogSourceFile(opts.source);
@@ -410,7 +268,7 @@ export async function readDaemonLogs(opts: {
   let entriesPool: DaemonLogEntry[];
   if (opts.source === "app") {
     entriesPool = lines
-      .map(parseAppLogLineDetailed)
+      .map(parseAppLogLine)
       .filter((item) => !item.isNoisyPoll && levelMatchesFilter(item.entry.level, opts.level))
       .map((item) => item.entry);
   } else if (opts.source === "exit") {
@@ -419,7 +277,9 @@ export async function readDaemonLogs(opts: {
     entriesPool = lines.map(parseStderrLine);
   }
 
-  const entries = entriesPool.slice(-opts.limit);
+  // Redact only what is returned: redaction costs far more than parsing.
+  const redact = createLogRedactor(opts.secrets);
+  const entries = entriesPool.slice(-opts.limit).map((entry) => redactEntry(entry, redact));
 
   return daemonLogsResponseSchema.parse({
     environment,
@@ -441,7 +301,11 @@ function formatExportEntryWithStack(item: ParsedAppLine): string {
   return `${header}\n${indented}`;
 }
 
-export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport> {
+/**
+ * The file a user attaches to a bug report: environment, unclean exits, stderr, warnings and errors, and
+ * request records. Other events (paper titles, queries, evidence) stay out. `secrets` as for readDaemonLogs.
+ */
+export async function buildDiagnosticsBundle(secrets: readonly string[]): Promise<DaemonDiagnosticsExport> {
   const about = await getDaemonAbout();
   const { environment, license, repositoryUrl, dependencies, paths } = about;
   const now = new Date();
@@ -471,38 +335,41 @@ export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport>
     const lines = perFileLines.get(filePath);
     if (lines == null) continue;
     appFileNames.push(basename(filePath));
-    for (const line of lines) allParsedApp.push(parseAppLogLineDetailed(line));
+    for (const line of lines) allParsedApp.push(parseAppLogLine(line));
   }
 
   let omittedPollCount = 0;
-  const signalAppEntries: ParsedAppLine[] = [];
+  const requestEntries: ParsedAppLine[] = [];
   const warnErrorEntries: ParsedAppLine[] = [];
   for (const item of allParsedApp) {
     if (item.isNoisyPoll) {
       omittedPollCount += 1;
       continue;
     }
-    signalAppEntries.push(item);
+    if (item.isRequest) requestEntries.push(item);
     if (item.entry.level === "warn" || item.entry.level === "error" || item.entry.level === "fatal") {
       warnErrorEntries.push(item);
     }
   }
 
-  const exportedWarnErrors = warnErrorEntries.slice(-EXPORT_WARN_ERROR_LIMIT);
-  const exportedAppLogs = signalAppEntries.slice(-EXPORT_APP_LOG_LIMIT);
+  // Redact only what goes into the file: redaction costs far more than parsing.
+  const redact = createLogRedactor(secrets);
+  const exportedWarnErrors = warnErrorEntries
+    .slice(-EXPORT_WARN_ERROR_LIMIT)
+    .map((item) => redactAppLine(item, redact));
+  const exportedRequests = requestEntries.slice(-EXPORT_REQUEST_LIMIT).map((item) => redactAppLine(item, redact));
 
   const stderrPath = daemonStderrPath();
   const stderrRead = readLogLines(stderrPath, EXPORT_STDERR_READ_BYTES);
-  const stderrEntries = stderrRead.lines.map(parseStderrLine).slice(-EXPORT_STDERR_LIMIT);
+  const stderrEntries = stderrRead.lines
+    .slice(-EXPORT_STDERR_LIMIT)
+    .map((line) => redactEntry(parseStderrLine(line), redact));
 
   const exitPath = daemonExitLogPath();
   const exitRead = readLogLines(exitPath, EXIT_READ_BYTES);
-  const exitEntries = exitRead.lines.map(parseExitLogLine).slice(-EXPORT_EXIT_LIMIT);
-
-  const recentErrors = [
-    ...exitEntries.slice(-3).map(formatDaemonLogEntry),
-    ...exportedWarnErrors.slice(-8).map((item) => formatDaemonLogEntry(item.entry)),
-  ].slice(-8);
+  const exitEntries = exitRead.lines
+    .slice(-EXPORT_EXIT_LIMIT)
+    .map((line) => redactEntry(parseExitLogLine(line), redact));
 
   const buildMetaParts = [
     ...(environment.commitHash != null ? [environment.commitHash] : []),
@@ -513,7 +380,7 @@ export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport>
 
   const appHeaderNote = [
     appFileNames.length > 0 ? appFileNames.join(" -> ") : "none",
-    `last ${exportedAppLogs.length} of ${signalAppEntries.length} events`,
+    `last ${exportedRequests.length} of ${requestEntries.length} requests`,
     ...(omittedPollCount > 0 ? [`${omittedPollCount} 2xx poll requests omitted`] : []),
   ].join(", ");
 
@@ -530,6 +397,7 @@ export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport>
     `Platform:     ${environment.platform} ${environment.arch} (OS ${environment.osRelease})`,
     `Node:         ${environment.nodeVersion}`,
     "Note:         API keys, tokens, and passwords have been automatically redacted.",
+    "              Only warnings, errors and request records are included.",
     "",
     "=== Core Dependencies ===",
     ...dependencies.map((dep) => `- ${dep.name}: ${dep.version}`),
@@ -552,8 +420,10 @@ export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport>
       ? exportedWarnErrors.map(formatExportEntryWithStack).join("\n")
       : "(no warnings or errors recorded)",
     "",
-    `=== Application Logs (${appHeaderNote}) ===`,
-    exportedAppLogs.length > 0 ? exportedAppLogs.map((item) => formatDaemonLogEntry(item.entry)).join("\n") : "(empty)",
+    `=== Requests (${appHeaderNote}) ===`,
+    exportedRequests.length > 0
+      ? exportedRequests.map((item) => formatDaemonLogEntry(item.entry)).join("\n")
+      : "(empty)",
     "",
   ];
 
@@ -561,6 +431,5 @@ export async function buildDiagnosticsBundle(): Promise<DaemonDiagnosticsExport>
     fileName,
     content: sections.join("\n"),
     environment,
-    recentErrors,
   });
 }

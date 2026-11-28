@@ -33,7 +33,7 @@ import {
   pdfSourceProviderSchema,
   searchProviderSchema,
 } from "@/Types/ProviderSettings";
-import { keepSecrets, missingRequired, providerSchema } from "@/Lib/ProviderRouting/ProviderFields";
+import { flaggedFields, keepSecrets, missingRequired, providerSchema } from "@/Lib/ProviderRouting/ProviderFields";
 import { z } from "zod";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, renameSync } from "node:fs";
@@ -411,6 +411,43 @@ function copyCredentials(current: StoredSettings, target: StoredSettings): Store
     secretKey: current.journalQuality.easyScholar?.secretKey ?? presetEasyScholar.secretKey,
   };
   return storedSettingsSchema.parse(updated);
+}
+
+/** The values of the fields a provider's schema marks secret. */
+function providerSecrets(
+  union: Parameters<typeof providerSchema>[0],
+  configs: ReadonlyArray<{ provider: string }>,
+): string[] {
+  return configs.flatMap((config) => {
+    const schema = providerSchema(union, config.provider);
+    if (schema == null) return [];
+    const secret = new Set(flaggedFields(schema, "secret"));
+    return Object.entries(config).flatMap(([name, value]) =>
+      secret.has(name) && typeof value === "string" ? [value] : [],
+    );
+  });
+}
+
+/**
+ * Every credential configured on this machine, for diagnostics to redact by value: the settings
+ * fields copyCredentials carries over (keep the two in step) and the credential environment variables.
+ */
+export function configuredSecrets(): string[] {
+  const { stored } = getStoredWithVersion();
+  const os = stored.onlineSearch;
+  return [
+    ...stored.llmProviders.map((p) => p.apiKey),
+    stored.embedding.apiKey,
+    stored.reranker.apiKey,
+    stored.zotero.bbtToken,
+    stored.journalQuality.easyScholar?.secretKey ?? "",
+    ...providerSecrets(ocrProviderSchema, stored.ocr.providers),
+    ...providerSecrets(searchProviderSchema, os.searchProviders),
+    ...providerSecrets(pdfSourceProviderSchema, os.pdfSourceProviders),
+    ...providerSecrets(downloadProviderSchema, os.downloadProviders),
+    ...providerSecrets(fullTextProviderSchema, os.fullTextProviders),
+    ...["CITEMINE_AUTH_TOKEN", "CITEMINE_API_KEY", "CITEMINE_BBT_TOKEN"].map((name) => process.env[name] ?? ""),
+  ].filter((value) => value.length > 0);
 }
 
 /** Apply preset = replace ENTIRE settings with the preset snapshot. */

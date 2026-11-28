@@ -61,7 +61,6 @@ export const daemonLogEntrySchema = z.object({
   level: daemonLogLevelSchema,
   module: z.string().nullable(),
   message: z.string(),
-  raw: z.string(),
 });
 export type DaemonLogEntry = z.infer<typeof daemonLogEntrySchema>;
 
@@ -127,6 +126,5 @@ export const daemonDiagnosticsExportSchema = z.object({
   fileName: z.string().min(1),
   content: z.string(),
   environment: daemonEnvironmentSchema,
-  recentErrors: z.array(z.string()),
 });
 export type DaemonDiagnosticsExport = z.infer<typeof daemonDiagnosticsExportSchema>;

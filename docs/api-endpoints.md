@@ -77,7 +77,7 @@ GET  /api/daemon/about → DaemonAbout：版本号、Git 提交哈希、SEA 构�
 GET  /api/daemon/last-exit → DaemonExit | null：上一个守护进程非正常退出（退出码非 0 或被信号终止）时 supervisor 记下的 { exitCode, signal, startedAt, exitedAt, stderrTail }；正常退出（空闲、stop）和启动失败（已由 start-error 报告）不记
 POST /api/daemon/last-exit { action: "dismiss" } → 用户看过后清掉提示；每次异常退出仍留在 logs/daemon-exit.log
 GET  /api/daemon/logs?source=app|stderr|exit&level=all|warn|error&limit=200 → DaemonLogsResponse：脱敏后的近期日志（最新 app.*.log / daemon-stderr.log / daemon-exit.log）与运行环境信息
-GET  /api/daemon/logs/export → DaemonDiagnosticsExport：{ fileName, content, environment, recentErrors }，打包脱敏后的完整诊断文本包（供导出保存与预填 GitHub Issue）
+GET  /api/daemon/logs/export → DaemonDiagnosticsExport：{ fileName, content, environment }，打包脱敏后的诊断文本（异常退出、stderr、告警错误与请求记录，不含其他应用事件），供导出保存后由用户附到 GitHub Issue；预填的 Issue 链接只带版本与系统。脱敏先按本机配置的密钥值替换（`Services/Settings.ts` 的 `configuredSecrets`），再按常见格式兜底（`Lib/Server/LogRedaction.ts`）
 ```
 
 守护进程由 supervisor 拉起（11-23，`src/Supervisor.ts`）：`ensureDaemon` 分离出 `CITEMINE_ROLE=supervisor` 进程，它再以 `CITEMINE_ROLE=daemon` 启动服务并等待，后端 stderr 写入 `logs/daemon-stderr.log`（每次启动清空，默认只含 warn 及以上），supervisor 以后端的退出码退出。
