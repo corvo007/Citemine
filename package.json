@@ -68,6 +68,7 @@
     "@huggingface/tokenizers": "0.2.0",
     "@lancedb/lancedb": "^0.26.2",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@sentry/core": "11.20.0",
     "@sentry/node": "11.20.0",
     "@standard-community/standard-json": "^0.3.5",
     "@standard-community/standard-openapi": "^0.2.9",

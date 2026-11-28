@@ -4,6 +4,7 @@ import { api } from "@/Lib/Api/Client";
 import { apiUrl, authHeaders } from "@/Lib/Api/Base";
 import { isDesktopApp } from "@/Lib/Platform";
 import type { ClientEvent, TelemetryAction, TelemetryStatus } from "@/Types/Telemetry";
+import { scrubPageEvent } from "./Scrub";
 
 /**
  * The page's side of telemetry. The daemon owns the switch and the sending: the page shows the notice,
@@ -53,8 +54,8 @@ function applyCrashReporting(status: TelemetryStatus): void {
       beforeBreadcrumb: () => null,
       // The page's address names the run or paper open in it; only the route's shape is kept.
       beforeSend: (event) => {
-        const { request: _request, user: _user, extra: _extra, breadcrumbs: _breadcrumbs, ...rest } = event;
-        return { ...rest, tags: { ...rest.tags, client: isDesktopApp() ? "desktop" : "web", page: pageShape() } };
+        const clean = scrubPageEvent(event);
+        return { ...clean, tags: { ...clean.tags, client: clientKind(), page: pageShape() } };
       },
     });
     crashReportingOn = true;

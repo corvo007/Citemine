@@ -6,6 +6,7 @@ import type { TelemetryStatus } from "@/Types/Telemetry";
 import { trackClientEvent, useTelemetryStore } from "./Telemetry";
 import { TelemetryNotice } from "./TelemetryNotice";
 import { TelemetrySetting } from "./TelemetrySetting";
+import { scrubPageText } from "./Scrub";
 
 const FRESH: TelemetryStatus = {
   enabled: true,
@@ -29,9 +30,7 @@ afterEach(() => {
 describe("TelemetryNotice", () => {
   it("asks once, and OK acknowledges so sending can start", async () => {
     vi.spyOn(api, "telemetryStatus").mockResolvedValue(FRESH);
-    const action = vi
-      .spyOn(api, "telemetryAction")
-      .mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
+    const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
     render(<TelemetryNotice />);
 
     fireEvent.click(await screen.findByRole("button", { name: "知道了" }));
@@ -75,9 +74,7 @@ describe("TelemetryNotice", () => {
 describe("TelemetrySetting", () => {
   it("turns telemetry off from the About page", async () => {
     vi.spyOn(api, "telemetryStatus").mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
-    const action = vi
-      .spyOn(api, "telemetryAction")
-      .mockResolvedValue({ ...FRESH, enabled: false, noticeShown: true });
+    const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...FRESH, enabled: false, noticeShown: true });
     render(<TelemetrySetting onError={vi.fn()} />);
 
     const box = await screen.findByRole("checkbox", { name: /发送匿名使用统计与崩溃报告/u });
@@ -92,6 +89,14 @@ describe("TelemetrySetting", () => {
     render(<TelemetrySetting onError={vi.fn()} />);
     expect(await screen.findByText("已被环境变量 DO_NOT_TRACK 关闭。")).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).toBeDisabled();
+  });
+});
+
+describe("scrubPageText", () => {
+  it("removes home directories, keys and URL paths", () => {
+    expect(
+      scrubPageText("at /Users/alice/x.pdf C:\\Users\\Bob\\y sk-abcdefghijklmnopqrstu https://www.nature.com/articles/s41586"),
+    ).toBe("at ~/x.pdf ~\\y <redacted> https://www.nature.com/…");
   });
 });
 
