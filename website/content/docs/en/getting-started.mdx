@@ -104,7 +104,7 @@ Beyond the desktop app, the same backend runs headlessly from the command line, 
     git clone https://github.com/corvo007/Citemine.git
     cd Citemine
     git lfs pull
-    docker compose up -d --build
+    CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
     ```
 
     Open `http://127.0.0.1:3000` and enter your API key during onboarding. Your library and indices live in a named Docker volume and persist across `docker compose down`.

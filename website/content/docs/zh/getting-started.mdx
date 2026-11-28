@@ -104,7 +104,7 @@ description: 安装桌面版、配置模型 API Key，跑通第一次带原文�
     git clone https://github.com/corvo007/Citemine.git
     cd Citemine
     git lfs pull
-    docker compose up -d --build
+    CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
     ```
 
     启动后访问 `http://127.0.0.1:3000` 并在引导页填写 API Key。文献库与索引保存在 Docker 命名卷中，执行 `docker compose down` 不会丢失数据。

@@ -259,7 +259,7 @@ export CITEMINE_AUTH_TOKEN=your-strong-secret-token
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
 git lfs pull
-docker compose up -d --build
+CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
 打开 `http://127.0.0.1:3000`，在引导页填写 API Key。文献数据保存在 Docker 命名卷中，`docker compose down` 后数据保留。

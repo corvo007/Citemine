@@ -1,6 +1,10 @@
 services:
   citemine:
-    build: .
+    build:
+      context: .
+      args:
+        # Commit shown in Settings → About; pass CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD).
+        - CITEMINE_COMMIT_HASH
     image: citemine:local
     platform: linux/amd64
     init: true

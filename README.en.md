@@ -259,7 +259,7 @@ For a lab server, NAS, or personal VPS (the container runs `serve` in the foregr
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
 git lfs pull
-docker compose up -d --build
+CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
 Open `http://127.0.0.1:3000` and enter your API key during onboarding. Library data persists in a Docker named volume across `docker compose down`.
