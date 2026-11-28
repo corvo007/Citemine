@@ -18,6 +18,7 @@ packages/docext/native/build
 packages/docext/native/lib
 docs
 website
+video
 .env
 .env.*
 *.db

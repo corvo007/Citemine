@@ -84,6 +84,9 @@ packages/docext/dist/
 bench-ncnn/
 bench-layout/
 
+# Promo video renders (rebuilt from video/src)
+video/out/
+
 # Frontend build artifacts
 frontend/node_modules/
 frontend/dist/
