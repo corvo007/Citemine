@@ -1,7 +1,7 @@
 # 公开文档目录：仓库文档、用户文档站与宣传页
 
 > 日期：2026-11-24
-> 状态：目录、迁移与站点骨架已完成；页面内容未写，未部署
+> 状态：目录、迁移与站点骨架已完成；11-25–11-27 写了双语宣传页（按 `docs/plans/2026-11-25-landing-page-design-brief.md` 重做）、用户文档、DR 样例报告页与 llms.txt，未部署。11-27 的文案有多处与代码不符：健康检查、重建索引、Docker 鉴权、数据库个数 11-28 已改，其余待讨论，见 `docs/reports/2026-11-28-gemini-11-27-work-review.md` §4
 > 上游：`docs/plans/2026-11-23-open-source-release.md`（`docs/` 整个不公开，§7 待处理项）；写法参考 `docs/research/2026-11-18-agentero-coolpapers-competitor-scan.md` §7–§8
 
 ## 1. 为什么
