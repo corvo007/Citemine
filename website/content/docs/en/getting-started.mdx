@@ -109,8 +109,8 @@ Beyond the desktop app, the same backend runs headlessly from the command line, 
 
     Open `http://127.0.0.1:3000` and enter your API key during onboarding. Your library and indices live in a named Docker volume and persist across `docker compose down`.
 
-    <Callout type="warn" title="Bind to localhost only">
-      CiteMine is currently single-user with no authentication layer. When running `docker run` manually, always bind to loopback (`-p 127.0.0.1:3000:3000`) and do not expose it directly to the public internet.
+    <Callout type="warn" title="Set a token before remote access">
+      CiteMine is single-user and does not authenticate by default. When running `docker run` manually, bind to loopback (`-p 127.0.0.1:3000:3000`) and do not expose it directly to the public internet. To reach it from other devices, first set `CITEMINE_AUTH_TOKEN=<strong-random-token>` to turn on token auth, then expose it through an HTTPS reverse proxy (Nginx / Caddy / Tailscale Serve) and list the public host name in `CITEMINE_ALLOWED_HOSTS`; the web UI asks for the token when you open it.
     </Callout>
   </Tab>
 </Tabs>

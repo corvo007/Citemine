@@ -109,8 +109,8 @@ description: 安装桌面版、配置模型 API Key，跑通第一次带原文�
 
     启动后访问 `http://127.0.0.1:3000` 并在引导页填写 API Key。文献库与索引保存在 Docker 命名卷中，执行 `docker compose down` 不会丢失数据。
 
-    <Callout type="warn" title="请仅绑定本机网卡">
-      CiteMine 当前为单用户本地设计，不含登录鉴权。手动使用 `docker run` 时请务必绑定 `-p 127.0.0.1:3000:3000`，不要直接暴露到公网。
+    <Callout type="warn" title="远程访问先配 Token">
+      CiteMine 是单用户设计，默认不鉴权。手动使用 `docker run` 时请绑定 `-p 127.0.0.1:3000:3000`，不要直接暴露到公网。要从别的设备访问，先设置 `CITEMINE_AUTH_TOKEN=<高强度随机令牌>` 开启 Token 鉴权，再经 HTTPS 反向代理（Nginx / Caddy / Tailscale Serve）暴露，并把对外域名写进 `CITEMINE_ALLOWED_HOSTS`；打开网页时会提示输入 Token。
     </Callout>
   </Tab>
 </Tabs>

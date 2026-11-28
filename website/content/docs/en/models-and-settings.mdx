@@ -50,10 +50,6 @@ In **Settings → Model Roles**, each step of the pipeline picks its own model e
 - **Embedding (Settings → Embedding)**: converts passages and queries into vectors for semantic search.
 - **Reranker (Settings → Reranker)**: rescores candidate passages by relevance to decide which become final evidence.
 
-<Callout type="warn" title="Changing the Embedding model requires reindexing">
-  Vector spaces differ across embedding models. After changing your Embedding model, the top banner warns “Vector index needs rebuilding. Search may use FTS fallback.” Rebuild the vector index to restore full hybrid semantic retrieval.
-</Callout>
-
 ## Online Search, Local Retrieval, and Ingestion
 
 Default settings work reliably out of the box; adjust these sections only when needed:

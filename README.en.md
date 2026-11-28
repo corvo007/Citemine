@@ -58,7 +58,7 @@ The screenshot below is from materials chemistry — "How much do artificial int
 
 ### 03 Beyond papers: trial registries and regulatory records
 
-What a paper reports and what the trial registry, drug label, and adverse-event reports say do not always agree. On biomedical and pharmacology queries, CiteMine cross-checks ClinicalTrials.gov, EU CTIS, FDA labels (SPL), FAERS pharmacovigilance, EMA, and 18 databases in all alongside the papers in one answer, with reproducible official identifiers and effective dates.
+What a paper reports and what the trial registry, drug label, and adverse-event reports say do not always agree. On biomedical and pharmacology queries, CiteMine cross-checks ClinicalTrials.gov, EU CTIS, FDA labels (SPL), FAERS pharmacovigilance, EMA, and 17 databases in all alongside the papers in one answer, with reproducible official identifiers and effective dates.
 
 ### 04 Deep Research: full reviews for ~$1–$1.6, with no monthly cap
 
