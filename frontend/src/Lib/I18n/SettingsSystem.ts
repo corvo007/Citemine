@@ -56,6 +56,12 @@ export const settingsSystemStrings = {
     aboutPrivacyTitle: "数据与隐私",
     aboutPrivacyDesc:
       "论文 PDF、正文索引、向量库与配置均保存在本机数据目录中，不会上传到第三方服务器或用于模型训练。检索与生成请求直接发往你自行配置的模型与文献服务商。",
+    aboutTelemetryLabel: "发送匿名使用统计与崩溃报告",
+    aboutTelemetryHint:
+      "用了哪些功能、耗时、各数据源成功率、版本与错误，用于发现和修复问题。不含你的检索问题、论文、文件名、路径与 API Key。设置环境变量 DO_NOT_TRACK=1 也可关闭。",
+    aboutTelemetryDetails: "发送了什么",
+    aboutTelemetryEnvOff: "已被环境变量 {{name}} 关闭。",
+    aboutTelemetryUnconfigured: "当前版本不含遥测密钥（自行从源码构建），不会发送任何数据。",
   },
   en: {
     logsDesc: "Inspect recent redacted logs, export a diagnostic file, or export and open a pre-filled GitHub issue.",
@@ -113,5 +119,11 @@ export const settingsSystemStrings = {
     aboutPrivacyTitle: "Data & Privacy",
     aboutPrivacyDesc:
       "Your PDFs, full-text indices, vector store, and settings stay locally in the data directory and are never sent to third-party servers for training. Search and generation requests go directly to the providers you configure.",
+    aboutTelemetryLabel: "Send anonymous usage statistics and crash reports",
+    aboutTelemetryHint:
+      "Features used, durations, data-source success rates, versions and errors, so problems get found and fixed. Never your questions, papers, file names, paths or API keys. Also off with DO_NOT_TRACK=1.",
+    aboutTelemetryDetails: "What is sent",
+    aboutTelemetryEnvOff: "Turned off by the environment variable {{name}}.",
+    aboutTelemetryUnconfigured: "This build carries no telemetry keys (built from source), so nothing is sent.",
   },
 } as const;

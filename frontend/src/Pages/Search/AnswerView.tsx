@@ -83,6 +83,7 @@ export function AnswerView({
           {!listOnly && (
             <CopyButton
               key={runKey}
+              surface="answer"
               label={t("search.copyAnswer")}
               write={() => copyExportDocument(answerDocument(answer), { references: t("search.references") })}
             />

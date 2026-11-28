@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { RefreshCw, RotateCcw } from "lucide-react";
 import { ErrorNotice } from "@/Components/ErrorNotice";
 import { Button } from "@/Components/Ui";
+import { reportRenderError } from "@/Features/Telemetry/Telemetry";
 
 interface Props {
   children: ReactNode;
@@ -24,6 +25,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error("CiteMine failed to render", error, info.componentStack);
+    reportRenderError(error);
   }
 
   componentDidUpdate(previous: Props): void {

@@ -100,6 +100,7 @@ function TurnView({
         <div className="mt-3 flex flex-wrap items-center gap-1">
           {turn.answer.length > 0 && (
             <CopyButton
+              surface="follow_up"
               label={t("followUp.copy")}
               write={() => copyExportDocument(copyDocument(turn), { references: t("search.references") })}
             />

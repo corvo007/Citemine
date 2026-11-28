@@ -28,6 +28,7 @@ beforeEach(async () => {
   vi.spyOn(api, "listQueryGroups").mockRejectedValue(new ApiError(0, null));
   vi.spyOn(api, "getQuery").mockRejectedValue(new ApiError(0, null));
   vi.spyOn(api, "listFollowUps").mockRejectedValue(new ApiError(0, null));
+  vi.spyOn(api, "telemetryStatus").mockRejectedValue(new ApiError(0, null));
 });
 
 afterEach(async () => {

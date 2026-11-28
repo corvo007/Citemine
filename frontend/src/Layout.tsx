@@ -32,6 +32,7 @@ import { LogoMark, Wordmark } from "@/Components/Brand";
 import { IconButton, cn } from "@/Components/Ui";
 import { BackendRestart, isBackendUnreachable } from "@/Features/Backend/BackendRestart";
 import { LastExitNotice } from "@/Features/Backend/LastExitNotice";
+import { TelemetryNotice } from "@/Features/Telemetry/TelemetryNotice";
 import { FindProvider } from "@/Features/Find/FindProvider";
 import { ErrorBoundary } from "@/Components/ErrorBoundary";
 import { DOCK_MIN_PAGE_WIDTH, MIN_PAGE_BESIDE_PANEL, SourcePanel } from "@/Components/SourcePanel";
@@ -348,6 +349,7 @@ export function Layout() {
           </div>
         )}
         <LastExitNotice />
+        <TelemetryNotice />
         <div ref={pageRowRef} className="flex min-h-0 flex-1">
           <FindProvider>
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">

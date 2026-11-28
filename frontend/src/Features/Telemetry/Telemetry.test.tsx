@@ -1,0 +1,105 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@/Lib/I18n";
+import { api } from "@/Lib/Api/Client";
+import type { TelemetryStatus } from "@/Types/Telemetry";
+import { trackClientEvent, useTelemetryStore } from "./Telemetry";
+import { TelemetryNotice } from "./TelemetryNotice";
+import { TelemetrySetting } from "./TelemetrySetting";
+
+const FRESH: TelemetryStatus = {
+  enabled: true,
+  disabledByEnv: null,
+  noticeShown: false,
+  configured: true,
+  active: false,
+  sentry: null,
+};
+
+beforeEach(async () => {
+  await i18n.changeLanguage("zh");
+  useTelemetryStore.setState({ status: null });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("TelemetryNotice", () => {
+  it("asks once, and OK acknowledges so sending can start", async () => {
+    vi.spyOn(api, "telemetryStatus").mockResolvedValue(FRESH);
+    const action = vi
+      .spyOn(api, "telemetryAction")
+      .mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
+    render(<TelemetryNotice />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "知道了" }));
+    await waitFor(() => expect(action).toHaveBeenCalledWith({ action: "acknowledge" }));
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
+  });
+
+  it("turns telemetry off before acknowledging when declined", async () => {
+    vi.spyOn(api, "telemetryStatus").mockResolvedValue(FRESH);
+    const action = vi
+      .spyOn(api, "telemetryAction")
+      .mockResolvedValueOnce({ ...FRESH, enabled: false })
+      .mockResolvedValueOnce({ ...FRESH, enabled: false, noticeShown: true });
+    render(<TelemetryNotice />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "关闭" }));
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    expect(action.mock.calls.map(([body]) => body)).toEqual([
+      { action: "set", enabled: false },
+      { action: "acknowledge" },
+    ]);
+  });
+
+  it("stays hidden for a build without keys or with DO_NOT_TRACK", async () => {
+    const status = vi
+      .spyOn(api, "telemetryStatus")
+      .mockResolvedValueOnce({ ...FRESH, configured: false })
+      .mockResolvedValueOnce({ ...FRESH, disabledByEnv: "DO_NOT_TRACK" });
+    const { unmount } = render(<TelemetryNotice />);
+    await waitFor(() => expect(status).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    unmount();
+
+    useTelemetryStore.setState({ status: null });
+    render(<TelemetryNotice />);
+    await waitFor(() => expect(status).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("TelemetrySetting", () => {
+  it("turns telemetry off from the About page", async () => {
+    vi.spyOn(api, "telemetryStatus").mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
+    const action = vi
+      .spyOn(api, "telemetryAction")
+      .mockResolvedValue({ ...FRESH, enabled: false, noticeShown: true });
+    render(<TelemetrySetting onError={vi.fn()} />);
+
+    const box = await screen.findByRole("checkbox", { name: /发送匿名使用统计与崩溃报告/u });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() => expect(action).toHaveBeenCalledWith({ action: "set", enabled: false }));
+    await waitFor(() => expect(box).not.toBeChecked());
+  });
+
+  it("says which environment variable turned it off and locks the switch", async () => {
+    vi.spyOn(api, "telemetryStatus").mockResolvedValue({ ...FRESH, disabledByEnv: "DO_NOT_TRACK" });
+    render(<TelemetrySetting onError={vi.fn()} />);
+    expect(await screen.findByText("已被环境变量 DO_NOT_TRACK 关闭。")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeDisabled();
+  });
+});
+
+describe("trackClientEvent", () => {
+  it("sends nothing while telemetry is not active", () => {
+    const action = vi.spyOn(api, "telemetryAction");
+    useTelemetryStore.setState({ status: FRESH });
+    trackClientEvent({ event: "export_completed", properties: { format: "word", surface: "report", client: "web" } });
+    expect(action).not.toHaveBeenCalled();
+  });
+});

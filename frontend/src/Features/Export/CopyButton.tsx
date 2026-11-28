@@ -4,6 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { Button } from "@/Components/Ui";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
+import { clientKind, trackClientEvent, type ExportSurface } from "@/Features/Telemetry/Telemetry";
 import type { CopyResult } from "./Clipboard";
 
 type CopyWrite = () => Promise<CopyResult | void>;
@@ -13,7 +14,7 @@ type CopyWrite = () => Promise<CopyResult | void>;
  * it is not (the browser refused, the page lost focus) until the next try. `notice` is what a copy
  * that succeeded still reports, such as a figure copied as its source.
  */
-export function useCopy(): {
+export function useCopy(onCopied?: () => void): {
   copied: boolean;
   error: UiMessage | null;
   notice: UiMessage | null;
@@ -31,6 +32,7 @@ export function useCopy(): {
         .then((result) => {
           setNotice(result?.notice ?? null);
           setCopied(true);
+          onCopied?.();
           window.setTimeout(() => setCopied(false), 1600);
         })
         .catch((err: unknown) => setError(readError(err)));
@@ -41,10 +43,15 @@ export function useCopy(): {
   return { copied, error, notice, copy };
 }
 
-/** Copy an answer, a report or a turn; `write` builds the copy on click, from the page as it is then. */
-export function CopyButton({ label, write }: { label: string; write: CopyWrite }) {
+/**
+ * Copy an answer, a report or a turn; `write` builds the copy on click, from the page as it is then.
+ * `surface` names what was copied in the usage statistics (only that a copy happened, never its text).
+ */
+export function CopyButton({ label, write, surface }: { label: string; write: CopyWrite; surface: ExportSurface }) {
   const { t } = useTranslation();
-  const { copied, error, notice, copy } = useCopy();
+  const { copied, error, notice, copy } = useCopy(() =>
+    trackClientEvent({ event: "export_completed", properties: { format: "copy", surface, client: clientKind() } }),
+  );
   return (
     <>
       {error != null && (

@@ -7,6 +7,7 @@ import { Layout } from "@/Layout";
 import { useLibraryStore } from "@/Stores/LibraryStore";
 import { useSettingsStore } from "@/Stores/SettingsStore";
 import type { LibraryListResponse, RecentQuery, SettingsResponse } from "@/Lib/Api/Types";
+import type { TelemetryStatus } from "@/Types/Telemetry";
 
 const apiMock = vi.hoisted(() => ({
   getSettings: vi.fn(),
@@ -14,7 +15,17 @@ const apiMock = vi.hoisted(() => ({
   listQueries: vi.fn(),
   listQueryGroups: vi.fn(),
   lastDaemonExit: vi.fn(),
+  telemetryStatus: vi.fn(),
 }));
+
+const TELEMETRY_OFF: TelemetryStatus = {
+  enabled: true,
+  disabledByEnv: null,
+  noticeShown: false,
+  configured: false,
+  active: false,
+  sentry: null,
+};
 
 function render(node: ReactNode) {
   return renderUi(<VirtuosoMockContext.Provider value={{ viewportHeight: 5000, itemHeight: 36 }}>{node}</VirtuosoMockContext.Provider>);
@@ -56,6 +67,7 @@ describe("Layout recent queries", () => {
     apiMock.listQueries.mockResolvedValue([]);
     apiMock.listQueryGroups.mockResolvedValue([]);
     apiMock.lastDaemonExit.mockResolvedValue(null);
+    apiMock.telemetryStatus.mockResolvedValue(TELEMETRY_OFF);
     useLibraryStore.setState({ libraries: [], loading: false, error: null });
     useSettingsStore.setState({ settings: null, loading: false, error: null });
   });

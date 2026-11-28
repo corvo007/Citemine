@@ -279,8 +279,9 @@ export function ReportView({
                 {reportTitle}
               </h1>
               <div className="flex shrink-0 items-center gap-1 pt-1">
-                <CopyButton label={t("dr.copyReport")} write={copyReport} />
+                <CopyButton surface="report" label={t("dr.copyReport")} write={copyReport} />
                 <WordExportButton
+                  surface="report"
                   size="xs"
                   disabled={followUpBusy}
                   build={() =>

@@ -10,7 +10,7 @@ describe("CopyButton", () => {
 
   it("says the copy landed", async () => {
     await i18n.changeLanguage("zh");
-    render(<CopyButton label="复制答案" write={() => Promise.resolve()} />);
+    render(<CopyButton surface="answer" label="复制答案" write={() => Promise.resolve()} />);
     await userEvent.click(screen.getByRole("button", { name: "复制答案" }));
     expect(await screen.findByRole("button", { name: "已复制" })).toBeInTheDocument();
   });
@@ -21,7 +21,7 @@ describe("CopyButton", () => {
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error("Document is not focused."))
       .mockResolvedValueOnce(undefined);
-    render(<CopyButton label="复制答案" write={write} />);
+    render(<CopyButton surface="answer" label="复制答案" write={write} />);
     await userEvent.click(screen.getByRole("button", { name: "复制答案" }));
     expect(await screen.findByText("复制失败：Document is not focused.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "复制答案" }));
@@ -33,6 +33,7 @@ describe("CopyButton", () => {
     await i18n.changeLanguage("zh");
     render(
       <CopyButton
+        surface="report"
         label="复制报告"
         write={() => {
           throw new Error("bad report");

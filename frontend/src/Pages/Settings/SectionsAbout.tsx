@@ -21,6 +21,7 @@ import { isAbortLike, readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { isDesktopApp } from "@/Lib/Platform";
 import type { DaemonAbout, DaemonRuntimeMode } from "@/Types/Daemon";
+import { TelemetrySetting } from "@/Features/Telemetry/TelemetrySetting";
 
 const MODE_LABEL_KEYS: Record<DaemonRuntimeMode, string> = {
   dev: "settings.aboutModeDev",
@@ -381,9 +382,10 @@ export function AboutSection({
       </div>
 
       {/* Data & Privacy */}
-      <div className="space-y-2 border-t border-line pt-5">
+      <div className="space-y-3 border-t border-line pt-5">
         <SectionTitle icon={Shield}>{t("settings.aboutPrivacyTitle")}</SectionTitle>
         <p className="max-w-2xl text-sm leading-relaxed text-muted">{t("settings.aboutPrivacyDesc")}</p>
+        <TelemetrySetting onError={onError} />
       </div>
     </section>
   );

@@ -20,6 +20,7 @@
     "@radix-ui/react-switch": "^1.2.6",
     "@radix-ui/react-tabs": "^1.1.13",
     "@radix-ui/react-tooltip": "^1.2.8",
+    "@sentry/browser": "11.20.0",
     "@tailwindcss/typography": "^0.5.19",
     "docx": "^9.14.0",
     "framer-motion": "^12.40.0",

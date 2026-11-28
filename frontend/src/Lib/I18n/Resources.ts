@@ -78,6 +78,13 @@ export const resources = {
         noOutput: "后端退出前未产生错误输出。",
         logHint: "异常退出记录保存在数据目录的 logs/daemon-exit.log，错误输出位于 logs/daemon-stderr.log。",
       },
+      telemetry: {
+        notice:
+          "CiteMine 会发送匿名使用统计与崩溃报告，用于发现和修复问题：用了哪些功能、耗时、各数据源成功率。不含你的检索问题、论文、文件名与 API Key。",
+        details: "发送了什么",
+        accept: "知道了",
+        decline: "关闭",
+      },
       common: {
         loadingConfig: "正在加载配置...",
         loadingSettings: "正在加载设置...",
@@ -345,6 +352,13 @@ export const resources = {
         dismiss: "Dismiss",
         noOutput: "No error output was recorded before the backend exited.",
         logHint: "Unexpected exits are recorded in logs/daemon-exit.log in the data directory; backend error output is in logs/daemon-stderr.log.",
+      },
+      telemetry: {
+        notice:
+          "CiteMine sends anonymous usage statistics and crash reports so problems get fixed: features used, durations and data-source success rates. Never your questions, papers, file names or API keys.",
+        details: "What is sent",
+        accept: "OK",
+        decline: "Turn off",
       },
       common: {
         loadingConfig: "Loading configuration...",

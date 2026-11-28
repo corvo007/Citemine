@@ -73,7 +73,7 @@ export function SearchRunHeader({
           </Button>
         ) : (
           <>
-            <WordExportButton build={buildExport} disabled={exportDisabled} compact />
+            <WordExportButton surface="answer" build={buildExport} disabled={exportDisabled} compact />
             <Button variant="soft" icon={Plus} compact onClick={onNewSearch}>
               {t("search.newSearch")}
             </Button>

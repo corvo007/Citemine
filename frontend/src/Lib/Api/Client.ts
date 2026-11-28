@@ -14,6 +14,7 @@ import {
   type DaemonLogSource,
 } from "@/Types/Daemon";
 import { discourseSpansResponseSchema } from "@/Types/Discourse";
+import { telemetryStatusSchema, type TelemetryAction } from "@/Types/Telemetry";
 import type { LibraryDeletionImpact, PaperMention } from "@/Types/Library";
 import { queryGroupSchema, type QueryGroupAction } from "@/Types/QueryHistory";
 import type {
@@ -132,6 +133,11 @@ export const api = {
   },
   exportDaemonDiagnostics: async () =>
     daemonDiagnosticsExportSchema.parse(await apiFetch<unknown>("/api/daemon/logs/export")),
+  /** Anonymous usage statistics and crash reports: the switch, the notice and the page's events. */
+  telemetryStatus: async (signal?: AbortSignal) =>
+    telemetryStatusSchema.parse(await apiFetch<unknown>("/api/telemetry", { signal })),
+  telemetryAction: async (body: TelemetryAction) =>
+    telemetryStatusSchema.parse(await apiFetch<unknown>("/api/telemetry", { method: "POST", body: JSON.stringify(body) })),
   /** The saved connection: is the local API answering, and the Debug Bridge (null: no token)? */
   zoteroStatus: async () =>
     zoteroStatusSchema.parse(
