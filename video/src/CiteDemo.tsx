@@ -16,7 +16,9 @@ import { MONO, SANS, SERIF, T } from "./Tokens";
 // Real content: quick search q-1795498187820-7moa3i (2026-11-24), answer sentence citing evidence 5,
 // and evidence 5's stored passage (Schade et al. 2024, J Med Chem, page 1).
 // Differs from the app: the yellow sentence mark and the flying numbers are added emphasis (the app shows
-// the whole passage unmarked), and the panel leaves out the paper abstract the app shows above the passage.
+// the whole passage unmarked); the panel leaves out the paper abstract the app shows above the passage; the
+// hover card leaves out the year and quartile badge on its right (CitationChip.tsx); and text is drawn about
+// 1.6x the app's size so it reads at video size.
 
 const EASE = Easing.bezier(0.65, 0, 0.35, 1);
 const OUT = Easing.bezier(0.16, 1, 0.3, 1);
