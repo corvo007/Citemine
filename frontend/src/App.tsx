@@ -12,9 +12,10 @@ import { ErrorNotice } from "@/Components/ErrorNotice";
 import { Button } from "@/Components/Ui";
 import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
 import { useAuthStore } from "@/Stores/AuthStore";
-import { ConnectionGate } from "@/Features/Auth/ConnectionGate";
+import { ConnectionGate, isJsonResponse } from "@/Features/Auth/ConnectionGate";
 import { apiUrl, hasCustomConnection } from "@/Lib/Api/Base";
 import { isDesktopApp } from "@/Lib/Platform";
+import { isAbortLike } from "@/Lib/Errors";
 import { daemonHealthSchema } from "@/Types/Daemon";
 
 export default function App() {
@@ -114,12 +115,13 @@ function RequireConfigured({ children }: { children: ReactNode }) {
           return;
         }
         if (response.ok) {
-          const parsed = daemonHealthSchema.safeParse(await response.json().catch(() => null));
-          if (!parsed.success) useAuthStore.getState().openDialog();
+          const parsed = isJsonResponse(response) ? daemonHealthSchema.safeParse(await response.json()) : null;
+          if (parsed?.success !== true) useAuthStore.getState().openDialog();
         }
       })
-      .catch(() => {
-        /* backend offline — keep normal error notice with manual "Configure server" button */
+      .catch((err: unknown) => {
+        // Backend offline: the error notice stays, with its "Configure server" button.
+        if (!isAbortLike(err)) console.warn("CiteMine /health check failed", err);
       });
     return () => controller.abort();
   }, [error, settings]);

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { z } from "zod";
 import rootPackage from "@root/package.json" with { type: "json" };
+import { log } from "@/Lib/Logger";
 import { resolveDataDir, resolveResource } from "@/Lib/Paths";
 import { CITEMINE_LICENSE, getDaemonEnvironment } from "@/Lib/Server/Version";
 import { daemonAboutSchema, type DaemonAbout, type DaemonAboutDependency } from "@/Types/Daemon";
@@ -40,6 +41,13 @@ function candidatePackageJsonPaths(name: CoreDependencyName): string[] {
   ];
 }
 
+const warnedDeclaredOnly = new Set<CoreDependencyName>();
+
+/**
+ * The installed version, or the range package.json declares when no installed package.json is found
+ * (a dependency the bundle inlines, such as hono): shown as a range, with a warning, so About never
+ * presents the range's minimum as the shipped version.
+ */
 function readInstalledVersion(name: CoreDependencyName): string {
   for (const candidate of candidatePackageJsonPaths(name)) {
     if (!existsSync(candidate)) continue;
@@ -47,7 +55,11 @@ function readInstalledVersion(name: CoreDependencyName): string {
     if (parsed.success) return parsed.data.version;
   }
   const declared = rootPackage.dependencies[name];
-  return declared.replace(/^[~^]/, "");
+  if (!warnedDeclaredOnly.has(name)) {
+    warnedDeclaredOnly.add(name);
+    log.warn({ module: "About" }, `No installed package.json for ${name}; showing the declared range ${declared}`);
+  }
+  return `${declared} (declared)`;
 }
 
 function collectCoreDependencies(): DaemonAboutDependency[] {

@@ -22,6 +22,10 @@ export function defaultEnvServerUrl(): string {
   return typeof explicit === "string" ? explicit.replace(/\/$/, "") : "";
 }
 
+export function isJsonResponse(response: Response): boolean {
+  return (response.headers.get("content-type") ?? "").includes("application/json");
+}
+
 export type ConnectionVerifyOutcome =
   | { ok: true }
   | { ok: false; errorKey: string; errorValues?: Record<string, string | number> };
@@ -48,7 +52,9 @@ export async function verifyAndSaveConnection(input: {
   try {
     const healthResponse = await fetch(`${base}/health`, { cache: "no-store" });
     if (!healthResponse.ok) return { ok: false, errorKey: "auth.serverUnreachable" };
-    const health = daemonHealthSchema.safeParse(await healthResponse.json().catch(() => null));
+    // A static host answers /health with its index page: not JSON, so not a CiteMine backend.
+    if (!isJsonResponse(healthResponse)) return { ok: false, errorKey: "auth.notCiteMine" };
+    const health = daemonHealthSchema.safeParse(await healthResponse.json());
     if (!health.success) return { ok: false, errorKey: "auth.notCiteMine" };
 
     const verifyResponse = await fetch(`${base}/api/settings`, {
@@ -61,15 +67,21 @@ export async function verifyAndSaveConnection(input: {
     if (!verifyResponse.ok) {
       return { ok: false, errorKey: "errors.requestFailed", errorValues: { status: verifyResponse.status } };
     }
-
-    saveConnectionConfig({ serverUrl: normalizedBase, authToken: trimmedToken });
-    useSettingsStore.setState({ settings: null, error: null, loading: false });
-    useLibraryStore.setState({ libraries: [], error: null, loading: false });
-    useAuthStore.getState().markAuthenticated();
-    return { ok: true };
-  } catch {
+  } catch (err) {
+    console.warn(`Could not reach a CiteMine server at ${base || "this origin"}:`, err);
     return { ok: false, errorKey: "auth.serverUnreachable" };
   }
+
+  try {
+    saveConnectionConfig({ serverUrl: normalizedBase, authToken: trimmedToken });
+  } catch (err) {
+    if (!(err instanceof DOMException)) throw err;
+    return { ok: false, errorKey: "auth.storageUnavailable" };
+  }
+  useSettingsStore.setState({ settings: null, error: null, loading: false });
+  useLibraryStore.setState({ libraries: [], error: null, loading: false });
+  useAuthStore.getState().markAuthenticated();
+  return { ok: true };
 }
 
 export function resetConnectionConfig(): void {

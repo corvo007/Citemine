@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { authHeaders, getStoredAuthToken } from "@/Lib/Api/Base";
+import { isAbortLike } from "@/Lib/Errors";
 import { useAuthStore } from "@/Stores/AuthStore";
 
 /**
@@ -23,6 +24,7 @@ export async function openAuthenticatedPdf(href: string, pageNum?: number | null
     }
     if (!response.ok) {
       popup?.close();
+      console.warn(`Could not open the PDF: HTTP ${response.status}`, href);
       return;
     }
     const blob = await response.blob();
@@ -31,8 +33,9 @@ export async function openAuthenticatedPdf(href: string, pageNum?: number | null
     if (popup != null) popup.location.href = target;
     else window.open(target, "_blank", "noopener,noreferrer");
     window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
-  } catch {
+  } catch (err) {
     popup?.close();
+    console.warn("Could not open the PDF", href, err);
   }
 }
 
@@ -94,7 +97,10 @@ export function AuthenticatedImage({
           useAuthStore.getState().requireAuth();
           return null;
         }
-        if (!response.ok) return null;
+        if (!response.ok) {
+          console.warn(`Could not load the image: HTTP ${response.status}`, src);
+          return null;
+        }
         return response.blob();
       })
       .then((blob) => {
@@ -102,8 +108,8 @@ export function AuthenticatedImage({
         objectUrl = URL.createObjectURL(blob);
         setResolvedSrc(objectUrl);
       })
-      .catch(() => {
-        /* aborted or offline */
+      .catch((err: unknown) => {
+        if (!isAbortLike(err)) console.warn("Could not load the image", src, err);
       });
     return () => {
       controller.abort();

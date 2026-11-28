@@ -103,15 +103,12 @@ export function isAllowedOrigin(origin: string): boolean {
  * A wildcard (`CITEMINE_ALLOWED_ORIGINS=*`) only counts with Bearer token auth (see checkRemoteExposure).
  */
 export function isAllowedCorsOrigin(origin: string): boolean {
-  try {
-    const url = new URL(origin);
-    if (!["http:", "https:"].includes(url.protocol) || url.origin !== origin) return false;
-    if (isAllowedOrigin(origin)) return true;
-    if (allowedOrigins.has(origin)) return true;
-    return allowAnyOrigin && isAuthEnabled();
-  } catch {
-    return false;
-  }
+  if (!URL.canParse(origin)) return false;
+  const url = new URL(origin);
+  if (!["http:", "https:"].includes(url.protocol) || url.origin !== origin) return false;
+  if (isAllowedOrigin(origin)) return true;
+  if (allowedOrigins.has(origin)) return true;
+  return allowAnyOrigin && isAuthEnabled();
 }
 
 export function isConnectorOrigin(path: string, origin?: string): boolean {

@@ -1,23 +1,26 @@
 const SERVER_URL_STORAGE_KEY = "citemine.serverUrl";
 const AUTH_TOKEN_STORAGE_KEY = "citemine.authToken";
 
+/**
+ * A browser that blocks site storage throws on every access: the page then talks to its own origin
+ * without a token, as if nothing was saved, and says why in the console.
+ */
 function readStorage(key: string): string {
   if (typeof window === "undefined") return "";
   try {
     return window.localStorage.getItem(key)?.trim() ?? "";
-  } catch {
+  } catch (err) {
+    if (!(err instanceof DOMException)) throw err;
+    console.warn(`Site storage is unavailable, so the saved server connection cannot be read: ${err.message}`);
     return "";
   }
 }
 
+/** Throws when the browser blocks site storage: the connection form reports it instead of losing the token. */
 function writeStorage(key: string, value: string): void {
   if (typeof window === "undefined") return;
-  try {
-    if (value.length > 0) window.localStorage.setItem(key, value);
-    else window.localStorage.removeItem(key);
-  } catch {
-    /* ignore storage quota / private mode failures */
-  }
+  if (value.length > 0) window.localStorage.setItem(key, value);
+  else window.localStorage.removeItem(key);
 }
 
 export function normalizeServerBase(raw: string): string {
