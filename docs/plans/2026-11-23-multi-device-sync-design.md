@@ -1,7 +1,7 @@
 # 双机接力与跨设备同步架构设计
 
 > 日期：2026-11-23
-> 状态：设计完成；**阶段 1（单服务器远程部署）已于 2026-11-27 实施**（按用户 11-27 指示改用前后端可分离 + `CITEMINE_AUTH_TOKEN` Bearer 鉴权、`CITEMINE_ALLOWED_ORIGINS` CORS、SSE 20s 心跳与 `X-Accel-Buffering: no`、浏览器扩展远程 HTTPS + 多连接器、`CITEMINE_URL` 远程 CLI/MCP 与文档说明）；**阶段 2（S3 接力同步）仍搁置**（开源发布后再做，见 `docs/plans/shelved.md`）。11-23 复审修订：阶段 2 定为「快照 + 二进制差分」，按论文打包版不排期（§3.6）；补运行中任务的交接规则；`dr_events` 体积以 DR 事件去重落地后为准
+> 状态：设计完成；**阶段 1（单服务器远程部署）已于 2026-11-27 实施**（按用户 11-27 指示改用前后端可分离 + `CITEMINE_AUTH_TOKEN` Bearer 鉴权、`CITEMINE_ALLOWED_ORIGINS` CORS、SSE 20s 心跳与 `X-Accel-Buffering: no`、浏览器扩展远程 HTTPS + 多连接器、`CITEMINE_URL` 远程 CLI/MCP 与文档说明；11-28 审查后改为 `*` 主机 / 来源不配 token 拒绝启动、删去按 Host 拦远程关机、重新配对替换旧配对，见 `docs/reports/2026-11-28-gemini-11-27-work-review.md`；下文 §4.1 的可信代理头方案已被 token 取代，验收项未跑）；**阶段 2（S3 接力同步）仍搁置**（开源发布后再做，见 `docs/plans/shelved.md`）。11-23 复审修订：阶段 2 定为「快照 + 二进制差分」，按论文打包版不排期（§3.6）；补运行中任务的交接规则；`dr_events` 体积以 DR 事件去重落地后为准
 > 商业化（官方托管版）：`docs/plans/2026-11-23-hosted-sync-commercial.md`
 > 依赖：`docs/plans/2026-11-23-dr-event-storage-dedup.md`（证据每运行只存一份、done 运行检查点 7 天清理），阶段 2 在它之后实施。**11-23 已实施**（`ec793137`、`cce049b2`），去重后快照实测见 §3.6
 > 研究类型：Directional（方向探索型）
