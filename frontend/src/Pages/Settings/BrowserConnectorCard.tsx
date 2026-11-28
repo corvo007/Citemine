@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Unlink } from "lucide-react";
 import { apiFetch } from "@/Lib/Api/Client";
 import { Button, cn } from "@/Components/Ui";
 
@@ -10,13 +10,18 @@ export function BrowserConnectorCard() {
   const { t } = useTranslation();
   const [state, setState] = useState<ConnectorState>("checking");
   const [connectedCount, setConnectedCount] = useState(0);
+  const [pairedCount, setPairedCount] = useState(0);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const refresh = () =>
-    apiFetch<{ connected: boolean; paired: boolean; connectedCount?: number }>("/api/browser-connector/status")
+    apiFetch<{ connected: boolean; paired: boolean; connectedCount?: number; pairedCount?: number }>(
+      "/api/browser-connector/status",
+    )
       .then((s) => {
         setState(s.connected ? "connected" : s.paired ? "paired" : "unpaired");
         setConnectedCount(s.connectedCount ?? (s.connected ? 1 : 0));
+        setPairedCount(s.pairedCount ?? (s.paired ? 1 : 0));
         setDetail(null);
       })
       .catch((e) => {
@@ -69,6 +74,35 @@ export function BrowserConnectorCard() {
         >
           {t("settings.connectorPair")}
         </Button>
+        {pairedCount > 0 &&
+          (confirmClear ? (
+            <>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setConfirmClear(false);
+                  void apiFetch("/api/browser-connector/pairings", {
+                    method: "POST",
+                    body: JSON.stringify({ action: "clear" }),
+                  })
+                    .then(() => refresh())
+                    .catch((e) => {
+                      setState("error");
+                      setDetail(String(e));
+                    });
+                }}
+              >
+                {t("settings.connectorClearConfirm", { count: pairedCount })}
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirmClear(false)}>
+                {t("common.cancel")}
+              </Button>
+            </>
+          ) : (
+            <Button variant="secondary" icon={Unlink} onClick={() => setConfirmClear(true)}>
+              {t("settings.connectorClear")}
+            </Button>
+          ))}
         {code && (
           <span className="font-mono text-sm text-ink">
             {code} <span className="text-xs text-faint">· {t("settings.connectorCodeTtl")}</span>

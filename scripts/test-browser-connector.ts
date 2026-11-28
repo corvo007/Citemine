@@ -367,3 +367,34 @@ test("import outcomes preserve body qualification, failures and cancellation", a
     assert.equal((await job.read()).state, "cancelled");
   });
 });
+test("pairing again replaces the old pairing, and clearing revokes every pairing", async () => {
+  const call = await connectorApp();
+  const pairOnce = async (authorization?: string) => {
+    const response = await call("/pair", {
+      method: "POST",
+      headers: { origin, "content-type": "application/json", ...(authorization ? { authorization } : {}) },
+      body: JSON.stringify({ code: bridge.newPairingCode().code }),
+    });
+    return ((await response.json()) as { token: string }).token;
+  };
+  const first = await pairOnce();
+  const before = bridge.connectorStatus().pairedCount;
+  const second = await pairOnce(`Bearer ${first}`);
+  assert.equal(bridge.connectorStatus().pairedCount, before, "pairing again must not add a pairing");
+  assert.equal(bridge.authenticateConnector(first, origin), null, "the replaced token is revoked");
+  assert.ok(bridge.authenticateConnector(second, origin));
+
+  const clear = (headers: Record<string, string>) =>
+    call("/pairings", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ action: "clear" }),
+    });
+  // A paired extension may not revoke pairings; the local settings page may.
+  assert.equal((await clear({ origin, authorization: `Bearer ${second}` })).status, 403);
+  const cleared = await clear({});
+  assert.equal(cleared.status, 200);
+  assert.ok(((await cleared.json()) as { removed: number }).removed >= 1);
+  assert.equal(bridge.connectorStatus().pairedCount, 0);
+  assert.equal(bridge.authenticateConnector(second, origin), null);
+});

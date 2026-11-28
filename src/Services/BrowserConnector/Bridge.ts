@@ -199,10 +199,27 @@ export function newPairingCode() {
   return { code: pairing.code, expiresAt: pairing.expires };
 }
 
-export function pairConnector(code: string, origin: string) {
+/** Drop a pairing and end the tasks it holds or was picked for: no other connector can finish them. */
+function removeConnector(connectorId: string, reason: string) {
+  const index = connectors.findIndex((entry) => entry.id === connectorId);
+  if (index >= 0) connectors.splice(index, 1);
+  lastSeenByConnector.delete(connectorId);
+  for (const task of tasks.values()) {
+    if (task.leasedByConnectorId === connectorId || task.preferredConnectorId === connectorId) {
+      task.finish(new Error(reason));
+    }
+  }
+}
+
+/**
+ * `replacing`: the pairing the extension authenticated with when it asked to pair again. The new
+ * pairing takes its place, so one browser keeps one token and pairing again revokes the old one.
+ */
+export function pairConnector(code: string, origin: string, replacing: string | null = null) {
   if (!/^chrome-extension:\/\/[a-p]{32}$/.test(origin)) throw new Error("Use the CiteMine extension to pair");
   if (!pairing || Date.now() > pairing.expires || code !== pairing.code)
     throw new Error("Pairing code expired or incorrect");
+  if (replacing != null) removeConnector(replacing, "Browser connector was paired again");
   const now = Date.now();
   const entry: ConnectorEntry = {
     id: randomUUID(),
@@ -215,6 +232,14 @@ export function pairConnector(code: string, origin: string) {
   pairing = null;
   lastSeenByConnector.set(entry.id, now);
   return { token: entry.token, connectorId: entry.id };
+}
+
+/** Revoke every pairing (a lost device, or a reset); each browser pairs again with a new code. */
+export function clearConnectorPairings() {
+  const removed = connectors.length;
+  for (const entry of [...connectors]) removeConnector(entry.id, "Browser connector pairings were cleared");
+  saveConnectors();
+  return { removed };
 }
 
 /** Authenticate an extension request and return its connector ID, or null if invalid. */

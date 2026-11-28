@@ -5,6 +5,7 @@ import {
   acceptBrowserPdf,
   acceptBrowserHtml,
   authenticateConnector,
+  clearConnectorPairings,
   connectorStatus,
   failBrowserTask,
   heartbeat,
@@ -22,6 +23,8 @@ import {
   startBrowserImport,
 } from "@/Services/BrowserConnector/Imports";
 import { listLibraries } from "@/Services/Library";
+import { zValidator } from "@/Lib/Server/Validator";
+import { connectorPairingsActionSchema } from "@/Types/BrowserConnector";
 import {
   extractBearerToken,
   isAllowedCorsOrigin,
@@ -48,7 +51,8 @@ browserConnectorRoute.use("*", async (c, next) => {
     if (!origin?.match(/^chrome-extension:\/\/[a-p]{32}$/)) throw new HTTPException(403);
   } else if (["/next", "/heartbeat", "/upload", "/html", "/failure"].some((s) => path.endsWith(s))) {
     if (connectorId == null) throw new HTTPException(403);
-  } else if (path.endsWith("/pairing")) {
+  } else if (path.endsWith("/pairing") || path.endsWith("/pairings")) {
+    // Issuing a pairing code or revoking pairings is the user's call, never a paired extension's.
     if (!adminAuthed) throw new HTTPException(isAuthEnabled() ? 401 : 403);
   } else if (!adminAuthed && connectorId == null) {
     throw new HTTPException(isAuthEnabled() && origin?.startsWith("chrome-extension://") !== true ? 401 : 403);
@@ -58,10 +62,15 @@ browserConnectorRoute.use("*", async (c, next) => {
 
 browserConnectorRoute.get("/status", (c) => c.json(connectorStatus(c.get("connectorId") ?? undefined)));
 browserConnectorRoute.post("/pairing", (c) => c.json(newPairingCode()));
+browserConnectorRoute.post("/pairings", zValidator("json", connectorPairingsActionSchema), (c) => {
+  c.req.valid("json");
+  return c.json(clearConnectorPairings());
+});
 browserConnectorRoute.post("/pair", async (c) => {
   const { code } = z.object({ code: z.string().max(100) }).parse(await c.req.json());
   try {
-    return c.json(pairConnector(code, c.req.header("origin") ?? ""));
+    // An extension pairing again still sends its current token: that pairing is the one replaced.
+    return c.json(pairConnector(code, c.req.header("origin") ?? "", c.get("connectorId")));
   } catch {
     throw new HTTPException(403, { message: "Pairing code incorrect or expired" });
   }

@@ -82,6 +82,17 @@ GET  /api/daemon/logs/export → DaemonDiagnosticsExport：{ fileName, content, 
 
 守护进程由 supervisor 拉起（11-23，`src/Supervisor.ts`）：`ensureDaemon` 分离出 `CITEMINE_ROLE=supervisor` 进程，它再以 `CITEMINE_ROLE=daemon` 启动服务并等待，后端 stderr 写入 `logs/daemon-stderr.log`（每次启动清空，默认只含 warn 及以上），supervisor 以后端的退出码退出。
 
+## 浏览器连接器（`Routes/BrowserConnector.ts`，自带鉴权，不走全局 token 检查）
+
+```
+GET  /api/browser-connector/status   → { paired, connected, pending, pairedCount, connectedCount }；扩展带自己的 token 调用时只报它自己的配对
+POST /api/browser-connector/pairing  → { code, expiresAt }：新配对码，5 分钟有效；仅设置页（本机来源，或配了 CITEMINE_AUTH_TOKEN 时带 token）
+POST /api/browser-connector/pairings { action: "clear" } → { removed }：撤销全部配对，各浏览器需重新配对；权限同上，已配对的扩展不能调用
+POST /api/browser-connector/pair { code } → { token, connectorId }：仅扩展来源；扩展重新配对时带着旧 token，旧配对被替换（吊销），不新增一条
+GET|POST /api/browser-connector/next、POST /heartbeat、/failure、/upload、/html → 扩展取任务与回传，须带配对 token
+GET  /api/browser-connector/libraries、POST /request、GET /jobs/:id → 扩展弹窗存论文（配对 token 或设置页权限）
+```
+
 ## 库与范围（2026-10-31 起没有当前库）
 
 ```
