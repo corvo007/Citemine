@@ -2,7 +2,7 @@
  * scripts/build-meta.mjs — shared build-time metadata for esbuild bundles (build.mjs, build-sea.mjs).
  *
  * Captures the short Git commit hash (honoring CITEMINE_COMMIT_HASH / COMMIT_HASH env overrides for
- * CI or archive builds without a .git directory) and the UTC build timestamp.
+ * CI or archive builds without a .git directory), the UTC build timestamp and the telemetry keys.
  */
 
 import { spawnSync } from "node:child_process";
@@ -31,5 +31,8 @@ export function buildMetadataDefines() {
   return {
     __CITEMINE_COMMIT_HASH__: JSON.stringify(resolveCommitHash()),
     __CITEMINE_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    // Telemetry keys only in builds whose environment has them (release CI secrets); see src/Lib/Telemetry/Config.ts.
+    __CITEMINE_SENTRY_DSN__: JSON.stringify((process.env.CITEMINE_SENTRY_DSN ?? "").trim()),
+    __CITEMINE_MIXPANEL_TOKEN__: JSON.stringify((process.env.CITEMINE_MIXPANEL_TOKEN ?? "").trim()),
   };
 }

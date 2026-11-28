@@ -41,6 +41,11 @@ export function isAuthEnabled(): boolean {
   return configuredAuthToken.length > 0;
 }
 
+/** Other devices may reach this server: hosts or origins beyond this machine are allowed. */
+export function isRemoteAccessConfigured(): boolean {
+  return rawAllowedHosts.length > 0 || rawAllowedOrigins.length > 0;
+}
+
 export function extractBearerToken(authorization: string | undefined): string | undefined {
   if (authorization == null) return undefined;
   const match = /^Bearer\s+(.+)$/i.exec(authorization.trim());

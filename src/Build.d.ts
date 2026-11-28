@@ -13,9 +13,13 @@
  *   embedded; resources + node_modules sit next to process.execPath).
  * - `__CITEMINE_COMMIT_HASH__`: short Git commit SHA injected at build time (empty string when unavailable).
  * - `__CITEMINE_BUILD_TIME__`: ISO-8601 UTC build timestamp injected at build time.
+ * - `__CITEMINE_SENTRY_DSN__` / `__CITEMINE_MIXPANEL_TOKEN__`: telemetry keys, injected only when the build
+ *   environment has CITEMINE_SENTRY_DSN / CITEMINE_MIXPANEL_TOKEN (official release CI); empty otherwise.
  */
 declare const __CITEMINE_PACKAGED__: boolean | undefined;
 declare const __CITEMINE_RELEASE__: boolean | undefined;
 declare const __CITEMINE_SEA__: boolean | undefined;
 declare const __CITEMINE_COMMIT_HASH__: string | undefined;
 declare const __CITEMINE_BUILD_TIME__: string | undefined;
+declare const __CITEMINE_SENTRY_DSN__: string | undefined;
+declare const __CITEMINE_MIXPANEL_TOKEN__: string | undefined;

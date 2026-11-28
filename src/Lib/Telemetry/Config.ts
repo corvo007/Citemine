@@ -1,0 +1,53 @@
+/**
+ * Where telemetry goes and what turns it off. The Sentry DSN and Mixpanel token are injected only into
+ * official release builds (esbuild `define`, from CI secrets), so a copy built from source, `yarn dev` and
+ * a self-built Docker image send nothing. Both values are public by design (Sentry: a DSN only accepts
+ * events; Mixpanel: the project token "is not a secret"), but keeping them out of the source keeps
+ * forks from reporting into this project.
+ */
+
+export interface TelemetryKeys {
+  sentryDsn: string;
+  mixpanelToken: string;
+}
+
+function injected(value: string | undefined): string {
+  return value?.trim() ?? "";
+}
+
+export function telemetryKeys(): TelemetryKeys {
+  return {
+    sentryDsn: injected(typeof __CITEMINE_SENTRY_DSN__ !== "undefined" ? __CITEMINE_SENTRY_DSN__ : undefined),
+    mixpanelToken: injected(
+      typeof __CITEMINE_MIXPANEL_TOKEN__ !== "undefined" ? __CITEMINE_MIXPANEL_TOKEN__ : undefined,
+    ),
+  };
+}
+
+/** `CITEMINE_TELEMETRY_DEBUG=1`: print every event and report to stderr instead of sending it. */
+export function isTelemetryDebug(): boolean {
+  return process.env["CITEMINE_TELEMETRY_DEBUG"] === "1";
+}
+
+/** This build sends somewhere: it carries keys, or debug mode prints what it would send. */
+export function isTelemetryConfigured(): boolean {
+  const keys = telemetryKeys();
+  return isTelemetryDebug() || keys.sentryDsn.length > 0 || keys.mixpanelToken.length > 0;
+}
+
+function truthy(value: string | undefined): boolean {
+  if (value == null) return false;
+  const v = value.trim().toLowerCase();
+  return v.length > 0 && v !== "0" && v !== "false";
+}
+
+/**
+ * The environment variable that turns telemetry off whatever the user chose, or null. DO_NOT_TRACK is the
+ * cross-tool convention (donottrack.sh); CI runs are never a user.
+ */
+export function telemetryDisabledByEnv(env: NodeJS.ProcessEnv = process.env): string | null {
+  if (truthy(env["DO_NOT_TRACK"])) return "DO_NOT_TRACK";
+  if (truthy(env["CITEMINE_TELEMETRY_DISABLED"])) return "CITEMINE_TELEMETRY_DISABLED";
+  if (truthy(env["CI"])) return "CI";
+  return null;
+}

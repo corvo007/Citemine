@@ -1,0 +1,128 @@
+import { randomUUID } from "node:crypto";
+import { log } from "@/Lib/Logger";
+import { serverEventSchema, type ServerEvent } from "@/Types/Telemetry";
+
+/**
+ * Usage events to Mixpanel's /track, batched: a call only queues (never awaits, never throws), a timer
+ * or a full batch sends. A failed batch is dropped and counted, not retried: telemetry must never slow
+ * or break the app, and the count (sent with `daemon_stopped`) says how much is lost before anyone
+ * builds a relay for it. Direct `fetch`, not the Mixpanel SDK: one endpoint, no person profiles.
+ */
+
+const ENDPOINT = "https://api.mixpanel.com/track";
+const FLUSH_INTERVAL_MS = 60_000;
+const BATCH_SIZE = 50;
+/** Events held while the network is down; the oldest go first. */
+const MAX_QUEUE = 500;
+const REQUEST_TIMEOUT_MS = 5_000;
+
+interface MixpanelEvent {
+  event: string;
+  properties: Record<string, unknown>;
+}
+
+export interface MixpanelSinkOptions {
+  token: string;
+  distinctId: string;
+  /** Sent with every event: version, platform, session. */
+  common: Record<string, string | number | boolean | null>;
+  /** Print instead of sending (CITEMINE_TELEMETRY_DEBUG). */
+  debug: boolean;
+  /** Called before each send, so aggregated counters join the batch. */
+  beforeFlush?: () => void;
+}
+
+export class MixpanelSink {
+  private queue: MixpanelEvent[] = [];
+  private timer: NodeJS.Timeout | null = null;
+  private sending: Promise<void> | null = null;
+  private failures = 0;
+
+  constructor(private readonly options: MixpanelSinkOptions) {
+    this.timer = setInterval(() => void this.flush(), FLUSH_INTERVAL_MS);
+    this.timer.unref();
+  }
+
+  /** Batches that could not be delivered since this process started. */
+  get deliveryFailures(): number {
+    return this.failures;
+  }
+
+  enqueue(event: ServerEvent): void {
+    const parsed = serverEventSchema.safeParse(event);
+    if (!parsed.success) {
+      // A schema mismatch is a bug in the caller; the event is dropped rather than sent unchecked.
+      log.warn(
+        { module: "Telemetry", event: event.event, issues: parsed.error.issues.length },
+        "Invalid telemetry event dropped",
+      );
+      return;
+    }
+    this.queue.push({
+      event: parsed.data.event,
+      properties: {
+        ...this.options.common,
+        ...parsed.data.properties,
+        token: this.options.token,
+        distinct_id: this.options.distinctId,
+        time: Date.now(),
+        $insert_id: randomUUID(),
+      },
+    });
+    if (this.queue.length > MAX_QUEUE) this.queue.splice(0, this.queue.length - MAX_QUEUE);
+    if (this.queue.length >= BATCH_SIZE) void this.flush();
+  }
+
+  /** Send what is queued; resolves when sent or dropped, never rejects. */
+  async flush(): Promise<void> {
+    if (this.sending != null) return this.sending;
+    this.options.beforeFlush?.();
+    if (this.queue.length === 0) return;
+    const batch = this.queue.splice(0, this.queue.length);
+    this.sending = this.send(batch).finally(() => {
+      this.sending = null;
+    });
+    return this.sending;
+  }
+
+  private async send(batch: MixpanelEvent[]): Promise<void> {
+    if (this.options.debug) {
+      for (const event of batch) process.stderr.write(`[telemetry] event ${JSON.stringify(event)}\n`);
+      return;
+    }
+    for (let i = 0; i < batch.length; i += 2000) {
+      const chunk = batch.slice(i, i + 2000);
+      try {
+        const response = await fetch(ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "text/plain" },
+          body: JSON.stringify(chunk),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      } catch (err) {
+        this.failures++;
+        // Warned once per process: offline, every minute would repeat it.
+        const level = this.failures === 1 ? "warn" : "debug";
+        log[level](
+          { module: "Telemetry", events: chunk.length, failures: this.failures },
+          `Usage events not delivered, dropped: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+  }
+
+  /** Stop the timer and send what is left, waiting at most `timeoutMs`. */
+  async close(timeoutMs: number): Promise<void> {
+    if (this.timer != null) clearInterval(this.timer);
+    this.timer = null;
+    await Promise.race([this.flush(), new Promise<void>((resolve) => setTimeout(resolve, timeoutMs).unref())]);
+  }
+
+  /** Telemetry was turned off: what is queued is never sent. */
+  discard(): void {
+    if (this.timer != null) clearInterval(this.timer);
+    this.timer = null;
+    this.queue = [];
+  }
+}
