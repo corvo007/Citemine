@@ -1,5 +1,5 @@
 import { daemonFetch } from "@/Lib/Server/DaemonClient";
-import { isTelemetryDebug } from "@/Lib/Telemetry/Config";
+import { isTelemetryDebug, telemetryDisabledByEnv } from "@/Lib/Telemetry/Config";
 import { telemetryStatusSchema } from "@/Types/Telemetry";
 
 /**
@@ -17,6 +17,8 @@ const NOTICE = [
 export async function showTelemetryNoticeOnce(): Promise<void> {
   try {
     const status = telemetryStatusSchema.parse(await daemonFetch("/api/telemetry"));
+    // DO_NOT_TRACK in this client's own environment counts too: the daemon may have been started without it.
+    if (telemetryDisabledByEnv() != null) return;
     if (status.noticeShown || !status.configured || !status.enabled || status.disabledByEnv != null) return;
     process.stderr.write(`${NOTICE}\n`);
     await daemonFetch("/api/telemetry", { body: { action: "acknowledge" } });
