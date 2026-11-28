@@ -241,7 +241,7 @@ export type SettingsResponse = RuntimeSettings & {
 export type HealthStatus = "ok" | "error" | "skipped";
 
 /** Why a service was not probed or could not be, for the client to word; `error` keeps the English. */
-export type HealthReason = "no_probe" | "missing_base_url" | "not_probed" | "no_match";
+export type HealthReason = "missing_base_url" | "no_match";
 
 export interface HealthResult {
   service: string;

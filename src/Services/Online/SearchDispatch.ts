@@ -204,6 +204,31 @@ async function searchProvider(
 
 type QueryOutcome = { papers: NormalizedPaper[] } | { error: Error; retryable: boolean };
 
+const PROBE_QUERY = "protein";
+
+/**
+ * One single-result search through the provider's own code and timeout, for the settings health
+ * check: it resolves when the source answered (even with no hits) and throws why it did not.
+ */
+export async function probeSearchProvider(config: SearchProviderConfig, signal?: AbortSignal): Promise<void> {
+  const plan: QueryPlan = {
+    originalQuestion: PROBE_QUERY,
+    cleanedQuestion: PROBE_QUERY,
+    rewrites: [PROBE_QUERY],
+    keyphrases: [PROBE_QUERY],
+    keywords: [PROBE_QUERY],
+    queryIntent: "factual",
+  };
+  const provider = getSearchProvider(config.provider);
+  const outcome = await searchOneQuery(
+    config,
+    "health check",
+    (probeSignal) => provider.search(config, plan, PROBE_QUERY, 1, probeSignal),
+    signal,
+  );
+  if ("error" in outcome) throw outcome.error;
+}
+
 /** One query against one provider, within the provider's timeout. A stop is thrown, a failure returned. */
 async function searchOneQuery(
   config: SearchProviderConfig,

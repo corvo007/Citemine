@@ -41,6 +41,7 @@ import type { HealthResult, ModelDiscoveryResponse, SettingsHealthcheckResponse,
 import { discoverLlmModels } from "@/Providers/LLM/Discovery";
 import { testLlmModel } from "@/Services/LlmDiagnostics";
 import { getZoteroStatus } from "@/Services/Zotero";
+import { probeSearchProvider } from "@/Services/Online/SearchDispatch";
 
 export const settingsRoute = new Hono();
 
@@ -365,15 +366,19 @@ settingsRoute.post(
     }
 
     if (wantsTarget(targets, "search")) {
-      // Search sources have no probe; report them as enabled, never as verified.
       for (const provider of s.onlineSearch.searchProviders.filter((p) => p.enabled !== false)) {
+        const start = Date.now();
+        const service = `search:${provider.provider}`;
         tasks.push(
-          Promise.resolve({
-            service: `search:${provider.provider}`,
-            status: "skipped",
-            error: "Enabled, not probed",
-            reason: "not_probed",
-          }),
+          probeSearchProvider(provider, c.req.raw.signal).then(
+            (): HealthResult => ({ service, status: "ok", latencyMs: Date.now() - start }),
+            (err: unknown): HealthResult => ({
+              service,
+              status: "error",
+              latencyMs: Date.now() - start,
+              error: err instanceof Error ? err.message : String(err),
+            }),
+          ),
         );
       }
     }

@@ -11,9 +11,7 @@ const HEALTH_STATUS_KEYS: Record<HealthResult["status"], string> = {
 };
 
 const HEALTH_REASON_KEYS: Record<HealthReason, string> = {
-  no_probe: "settings.healthNoProbe",
   missing_base_url: "settings.healthMissingBaseUrl",
-  not_probed: "settings.healthNotProbed",
   no_match: "settings.healthNoMatch",
 };
 
