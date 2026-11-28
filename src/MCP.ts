@@ -14,7 +14,8 @@ import "dotenv/config";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { ensureDaemon, daemonFetch, daemonListPapersPage } from "@/Lib/Server/DaemonClient";
+import { ensureDaemon, daemonFetch, daemonListPapersPage, setDaemonClientKind } from "@/Lib/Server/DaemonClient";
+import { showTelemetryNoticeOnce } from "@/Lib/Server/TelemetryNotice";
 import { CITEMINE_VERSION } from "@/Lib/Server/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import { libraryNameSchema } from "@/Types/Library";
@@ -586,7 +587,9 @@ registerPrompts(server);
 // ── Start server ───────────────────────────────────────────────
 
 async function main(): Promise<void> {
+  setDaemonClientKind("mcp");
   await ensureDaemon();
+  await showTelemetryNoticeOnce();
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

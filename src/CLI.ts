@@ -33,6 +33,8 @@ import { registerZoteroCommands } from "@/CLI/Zotero";
 import { registerReindexCommands } from "@/CLI/Reindex";
 import { registerSettingsCommands } from "@/CLI/Settings";
 import { registerBrowserCommands } from "@/CLI/Browser";
+import { registerTelemetryCommands } from "@/CLI/Telemetry";
+import { showTelemetryNoticeOnce } from "@/Lib/Server/TelemetryNotice";
 
 // ─── Global abort ───
 
@@ -146,6 +148,17 @@ registerReindexCommands(program);
 registerSettingsCommands(program);
 
 registerBrowserCommands(program);
+
+registerTelemetryCommands(program);
+
+// The first-run telemetry notice, after a command that used the daemon: not for `serve` / `stop` (no
+// client session) or `telemetry` (which is how to turn it off, so it states the choice itself).
+program.hook("postAction", async (_program, action) => {
+  let top = action;
+  while (top.parent != null && top.parent !== program) top = top.parent;
+  if (["serve", "stop", "telemetry"].includes(top.name())) return;
+  await showTelemetryNoticeOnce();
+});
 
 // ─── Parse and execute ───
 

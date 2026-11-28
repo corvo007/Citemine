@@ -86,9 +86,19 @@ export function getRemoteDaemonUrl(): string | null {
   return raw.replace(/\/+$/, "");
 }
 
+/** Which client this process is (set once by the CLI or MCP entry), sent with every request for usage counts. */
+let clientKind: "cli" | "mcp" = "cli";
+
+export function setDaemonClientKind(kind: "cli" | "mcp"): void {
+  clientKind = kind;
+}
+
 function getAuthHeaders(): Record<string, string> {
   const token = process.env["CITEMINE_AUTH_TOKEN"]?.trim();
-  return token != null && token.length > 0 ? { Authorization: `Bearer ${token}` } : {};
+  return {
+    "X-CiteMine-Client": clientKind,
+    ...(token != null && token.length > 0 ? { Authorization: `Bearer ${token}` } : {}),
+  };
 }
 
 export function getDaemonUrl(): string {
