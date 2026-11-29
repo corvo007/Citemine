@@ -22,10 +22,7 @@ export function TelemetryNotice() {
 
   const answer = (enabled: boolean) => {
     setBusy(true);
-    const steps = enabled
-      ? act({ action: "acknowledge" })
-      : act({ action: "set", enabled: false }).then(() => act({ action: "acknowledge" }));
-    steps
+    act(enabled ? { action: "acknowledge" } : { action: "set", enabled: false })
       .catch((err: unknown) => console.warn("Could not save the telemetry choice", err))
       .finally(() => setBusy(false));
   };

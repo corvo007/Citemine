@@ -15,12 +15,7 @@ import {
   sentryCapture,
   type CaptureContext,
 } from "@/Lib/Telemetry/Sentry";
-import {
-  acknowledgeTelemetryNotice,
-  ensureInstallId,
-  readTelemetryState,
-  updateTelemetryState,
-} from "@/Lib/Telemetry/State";
+import { ensureInstallId, readTelemetryState, updateTelemetryState } from "@/Lib/Telemetry/State";
 import type { ClientKind, EventProperties, TelemetryStatus } from "@/Types/Telemetry";
 
 /**
@@ -67,7 +62,6 @@ interface RequestTally {
 let mixpanel: MixpanelSink | null = null;
 let startedAt = Date.now();
 let sessionId = randomUUID();
-let installId: string | null = null;
 const providerTallies = new Map<string, ProviderTally>();
 const requestTallies = new Map<string, RequestTally>();
 
@@ -88,11 +82,6 @@ export function isTelemetryActive(): boolean {
   return started;
 }
 
-/** This installation's ID while telemetry is active (run files are keyed by it). */
-export function activeInstallId(): string | null {
-  return isTelemetryActive() ? installId : null;
-}
-
 export function activeSessionId(): string {
   return sessionId;
 }
@@ -111,8 +100,8 @@ export function telemetryStatus(): TelemetryStatus {
     configured,
     active,
     sentry:
-      active && dsn.length > 0 && state.installId != null
-        ? { dsn, release: releaseName(), environment: environmentName(), installId: state.installId }
+      active && dsn.length > 0
+        ? { dsn, release: releaseName(), environment: environmentName(), installId: ensureInstallId() }
         : null,
   };
 }
@@ -139,7 +128,6 @@ function notify(on: boolean): void {
 export async function startTelemetry(): Promise<void> {
   if (isTelemetryActive() || !telemetryStatus().active) return;
   const id = ensureInstallId();
-  installId = id;
   sessionId = randomUUID();
   const keys = telemetryKeys();
   const debug = isTelemetryDebug();
@@ -194,9 +182,12 @@ export async function startTelemetry(): Promise<void> {
   );
 }
 
-/** The user (About page, CLI) turned telemetry on or off; off stops at once and drops what is queued. */
+/**
+ * The user (About page, banner, CLI) turned telemetry on or off; off stops at once and drops what is
+ * queued. Choosing is also having seen the notice.
+ */
 export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetryStatus> {
-  updateTelemetryState({ enabled });
+  updateTelemetryState({ enabled, noticeShownAt: readTelemetryState().noticeShownAt ?? new Date().toISOString() });
   if (enabled) {
     await startTelemetry();
   } else {
@@ -213,7 +204,7 @@ export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetrySt
 
 /** A client showed the notice (page banner, CLI or MCP stderr): it is not shown again. */
 export function acknowledgeNotice(): TelemetryStatus {
-  acknowledgeTelemetryNotice();
+  if (!telemetryStatus().noticeShown) updateTelemetryState({ noticeShownAt: new Date().toISOString() });
   return telemetryStatus();
 }
 

@@ -39,20 +39,17 @@ describe("TelemetryNotice", () => {
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
   });
 
-  it("turns telemetry off before acknowledging when declined", async () => {
+  it("turns telemetry off when declined, which also dismisses the notice", async () => {
     vi.spyOn(api, "telemetryStatus").mockResolvedValue(FRESH);
     const action = vi
       .spyOn(api, "telemetryAction")
-      .mockResolvedValueOnce({ ...FRESH, enabled: false })
-      .mockResolvedValueOnce({ ...FRESH, enabled: false, noticeShown: true });
+      .mockResolvedValue({ ...FRESH, enabled: false, active: false, noticeShown: true });
     render(<TelemetryNotice />);
 
     fireEvent.click(await screen.findByRole("button", { name: "关闭" }));
-    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
-    expect(action.mock.calls.map(([body]) => body)).toEqual([
-      { action: "set", enabled: false },
-      { action: "acknowledge" },
-    ]);
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action).toHaveBeenCalledWith({ action: "set", enabled: false });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "关闭" })).not.toBeInTheDocument());
   });
 
   it("stays hidden for a build without keys or with DO_NOT_TRACK", async () => {

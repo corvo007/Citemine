@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { queueRunFile } from "@/Lib/Telemetry/RunUpload";
-import { ensureInstallId } from "@/Lib/Telemetry/State";
 import { track } from "@/Lib/Telemetry/Telemetry";
 import { getQueryStatus } from "@/Services/Query/QueryRepository";
 import { getFollowUp } from "@/Services/Query/FollowUp/FollowUpRepository";
@@ -28,13 +27,11 @@ export function submitFeedback(body: FeedbackBody): Feedback {
     if (turn.queryId !== body.queryId) throw new BadRequestError("The follow-up belongs to another run");
   }
 
-  const installId = ensureInstallId();
   const target = body.followUpId != null ? "follow_up" : query.searchMode === "deep_research" ? "report" : "answer";
   const fileKey = queueRunFile({
     kind: "feedback",
     id: `${body.followUpId ?? body.queryId}-${randomUUID().slice(0, 8)}`,
     mode: "feedback",
-    installId,
     body: {
       feedback: {
         queryId: body.queryId,

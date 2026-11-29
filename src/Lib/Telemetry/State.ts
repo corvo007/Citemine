@@ -31,21 +31,11 @@ export function updateTelemetryState(patch: Partial<TelemetryState>): TelemetryS
   return writeTelemetryState({ ...readTelemetryState(), ...patch });
 }
 
-/**
- * This installation's ID, created on first use: telemetry starts with it (on by default), and feedback,
- * sent whatever the switch says, is filed under it.
- */
+/** This installation's ID, created on first use; every event, report and file is filed under it. */
 export function ensureInstallId(): string {
   const state = readTelemetryState();
   if (state.installId != null) return state.installId;
   const installId = randomUUID();
   writeTelemetryState({ ...state, installId });
   return installId;
-}
-
-/** A client showed the notice: it is not shown again. It does not start or stop anything. */
-export function acknowledgeTelemetryNotice(): TelemetryState {
-  const state = readTelemetryState();
-  if (state.noticeShownAt != null) return state;
-  return writeTelemetryState({ ...state, noticeShownAt: new Date().toISOString() });
 }

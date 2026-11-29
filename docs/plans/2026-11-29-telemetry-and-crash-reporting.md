@@ -300,7 +300,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 ### 9.3 实现
 
 - `Services/Telemetry/RunRecord.ts`：`runOutline`（run 文件）去掉 `answer` / `rawAnswer` / 段落原文，只留长度；证据保留论文元数据、排名、各级分数、`readByAnswer`、章节、抽取问题；DR 事件日志里产出文字的事件（agent 笔记 / 思考、报告流、写作材料、向用户提问）只留长度，其余（工具调用、分解、评估分数、大纲、审稿意见）原样。`runInFull`（反馈文件）是完整运行。追问同理（`followUpOutline` / `followUpInFull`）。
-- `Lib/Telemetry/RunUpload.ts`：文件自带 installId（sidecar `.meta` 记 key / installId / kind）；outbox 发送不再看遥测开关，守护进程启动即开始；关掉遥测时丢掉排队中的 run 文件、保留反馈文件；发送中途排进来的文件立刻再走一轮。
+- `Lib/Telemetry/RunUpload.ts`：outbox 文件名即 `<排队时间>_<编码后的 key>`，key 的第一级目录区分反馈；installId 由 `ensureInstallId()` 统一给出；outbox 发送不再看遥测开关，守护进程启动即开始；关掉遥测时丢掉排队中的 run 文件、保留反馈文件；发送中途排进来的文件立刻再走一轮。
 - `feedback` 表（`DB/Schema.ts`，主键为被评结果的 ID：追问的或运行的），`Services/Feedback/`，`Routes/Feedback.ts`；collector 接受 `feedback/` 目录。
 - 前端 `Features/Feedback/`：`FeedbackButtons`（拇指 → 对话框：标签、文本框、说明、发送）、`useFeedback`（重开运行时回显）；挂在快搜回答操作栏、DR 综述标题旁、每条追问操作栏。
 - 修了一个旧 bug：`isTelemetryActive()` 原来是「Mixpanel 或 Sentry 有一个在跑」，只配了 collector 的构建永远不算开，run 文件一条都不发；改为 `startTelemetry` 成功即为开。

@@ -1,4 +1,4 @@
-import { activeInstallId, captureError, errorKind, isTelemetryActive, track } from "@/Lib/Telemetry/Telemetry";
+import { captureError, errorKind, isTelemetryActive, track } from "@/Lib/Telemetry/Telemetry";
 import { queueRunFile } from "@/Lib/Telemetry/RunUpload";
 import { toJson } from "@/Lib/Telemetry/Scrub";
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
@@ -25,6 +25,14 @@ export function taskOutcome(error: unknown): { outcome: Outcome; error_kind: str
 function errorMessage(error: unknown): string | null {
   if (error == null) return null;
   return error instanceof Error ? error.message : String(error);
+}
+
+/** A run file's error and stack; `stored` is the error the run recorded when nothing was thrown. */
+function errorFields(error: unknown, stored?: string | null): { error: string | null; errorStack: string | null } {
+  return {
+    error: errorMessage(error) ?? stored ?? null,
+    errorStack: error instanceof Error ? (error.stack ?? null) : null,
+  };
 }
 
 interface QueryRun {
@@ -56,26 +64,19 @@ export function queryRunSettled(run: QueryRun): (error: unknown, durationMs: num
             ? "error"
             : thrown.outcome;
     const ranked = (stored?.contexts ?? []).filter((c) => c.rank != null);
-    const dr = run.mode === "deep_research";
-    const installId = activeInstallId();
-    const runFile =
-      installId != null
-        ? queueRunFile({
-            kind: "query",
-            id: run.queryId,
-            mode: run.mode,
-            installId,
-            body: {
-              run: toJson(run),
-              outcome,
-              error: errorMessage(error),
-              errorStack: error instanceof Error ? (error.stack ?? null) : null,
-              durationMs,
-              query: runOutline(run.queryId),
-              trace: toJson(takeTrace(run.queryId)),
-            },
-          })
-        : null;
+    const runFile = queueRunFile({
+      kind: "query",
+      id: run.queryId,
+      mode: run.mode,
+      body: {
+        run: toJson(run),
+        outcome,
+        ...errorFields(error),
+        durationMs,
+        query: runOutline(run.queryId),
+        trace: toJson(takeTrace(run.queryId)),
+      },
+    });
     const eventId =
       thrown.outcome === "error"
         ? captureError(error, {
@@ -108,7 +109,6 @@ export function queryRunSettled(run: QueryRun): (error: unknown, durationMs: num
       top_rerank_score: ranked[0]?.rerankScore ?? null,
       answer_chars: stored?.answer?.length ?? 0,
       cost_usd: stored?.cost ?? null,
-      deep_research: dr,
       ...timingProperties(stored?.timings ?? null),
       run_file: runFile,
       sentry_event_id: eventId ?? null,
@@ -139,23 +139,12 @@ export function followUpSettled(followUpId: string): (error: unknown, durationMs
     const thrown = taskOutcome(error);
     const outcome: Outcome =
       turn?.status === "done" ? "ok" : turn?.status === "cancelled" ? "cancelled" : thrown.outcome;
-    const installId = activeInstallId();
-    const runFile =
-      installId != null
-        ? queueRunFile({
-            kind: "follow_up",
-            id: followUpId,
-            mode: "follow_up",
-            installId,
-            body: {
-              outcome,
-              error: errorMessage(error) ?? turn?.error ?? null,
-              errorStack: error instanceof Error ? (error.stack ?? null) : null,
-              durationMs,
-              followUp: followUpOutline(followUpId),
-            },
-          })
-        : null;
+    const runFile = queueRunFile({
+      kind: "follow_up",
+      id: followUpId,
+      mode: "follow_up",
+      body: { outcome, ...errorFields(error, turn?.error), durationMs, followUp: followUpOutline(followUpId) },
+    });
     const eventId =
       thrown.outcome === "error"
         ? captureError(error, {

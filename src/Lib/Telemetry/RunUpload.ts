@@ -1,12 +1,12 @@
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { z } from "zod";
 import { log } from "@/Lib/Logger";
 import { resolveDataDir } from "@/Lib/Paths";
 import { isTelemetryDebug, telemetryKeys } from "@/Lib/Telemetry/Config";
 import { redactor, scrubJson, type Json } from "@/Lib/Telemetry/Scrub";
 import { releaseName } from "@/Lib/Telemetry/Telemetry";
+import { ensureInstallId } from "@/Lib/Telemetry/State";
 import type { RunKind } from "@/Types/Telemetry";
 
 /**
@@ -31,9 +31,6 @@ const MAX_OUTBOX_BYTES = 200 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 60_000;
 const RETRY_INTERVAL_MS = 10 * 60_000;
 
-/** Beside each queued file: the key it is stored under and the installation it is filed for. */
-const sidecarSchema = z.object({ key: z.string(), installId: z.string(), kind: z.string() });
-
 function outboxDir(): string {
   return join(resolveDataDir(), OUTBOX);
 }
@@ -49,30 +46,36 @@ export interface RunFile {
   id: string;
   /** The search mode, "follow_up" or "feedback": a folder in the bucket. */
   mode: string;
-  installId: string;
   body: Json;
 }
 
-/** Whether this build sends files anywhere (a collector address, or debug printing). */
-export function hasRunCollector(): boolean {
-  return telemetryKeys().runCollectorUrl.length > 0 || isTelemetryDebug();
+/**
+ * The queued files, oldest first. Each is named `<queued at>_<key, URI-encoded>`: the order of arrival
+ * and the key the collector stores it under, whose first folder says whether it is feedback.
+ */
+function queued(): Array<{ path: string; key: string }> {
+  const dir = outboxDir();
+  let names: string[];
+  try {
+    names = readdirSync(dir);
+  } catch (err) {
+    if (err instanceof Error && "code" in err && err.code === "ENOENT") return [];
+    throw err;
+  }
+  return names
+    .filter((name) => name.endsWith(".json.gz"))
+    .sort()
+    .map((name) => ({ path: join(dir, name), key: decodeURIComponent(name.slice(name.indexOf("_") + 1)) }));
 }
 
 /** Queue a file and send what is queued; never awaited by the run, never throws. Returns its key. */
 export function queueRunFile(file: RunFile): string | null {
-  if (!hasRunCollector()) return null;
+  if (telemetryKeys().runCollectorUrl.length === 0 && !isTelemetryDebug()) return null;
   try {
-    const key = `${file.mode}/${new Date().toISOString().slice(0, 10)}/${file.installId}/${file.id}.json.gz`;
+    const installId = ensureInstallId();
+    const key = `${file.mode}/${new Date().toISOString().slice(0, 10)}/${installId}/${file.id}.json.gz`;
     const body = scrubJson(
-      {
-        schema: 1,
-        release: releaseName(),
-        installId: file.installId,
-        kind: file.kind,
-        id: file.id,
-        key,
-        run: file.body,
-      },
+      { schema: 1, release: releaseName(), installId, kind: file.kind, id: file.id, key, run: file.body },
       redactor(),
     );
     const gz = gzipSync(Buffer.from(JSON.stringify(body), "utf8"));
@@ -86,12 +89,10 @@ export function queueRunFile(file: RunFile): string | null {
     }
     const dir = outboxDir();
     mkdirSync(dir, { recursive: true });
-    const name = `${Date.now()}-${file.id.replace(/[^A-Za-z0-9_-]/g, "_")}.json.gz`;
-    // The file name keeps the order of arrival; the sidecar holds what the collector's headers carry.
-    writeFileSync(join(dir, `${name}.tmp`), gz);
-    writeFileSync(join(dir, `${name}.meta`), JSON.stringify({ key, installId: file.installId, kind: file.kind }));
-    renameSync(join(dir, `${name}.tmp`), join(dir, name));
-    trimOutbox(dir);
+    const path = join(dir, `${Date.now()}_${encodeURIComponent(key)}`);
+    writeFileSync(`${path}.tmp`, gz);
+    renameSync(`${path}.tmp`, path);
+    trimOutbox();
     void flushRunFiles();
     return key;
   } catch (err) {
@@ -100,21 +101,14 @@ export function queueRunFile(file: RunFile): string | null {
   }
 }
 
-function removeQueued(path: string): void {
-  rmSync(path, { force: true });
-  rmSync(`${path}.meta`, { force: true });
-}
-
-function trimOutbox(dir: string): void {
-  const files = readdirSync(dir)
-    .filter((name) => name.endsWith(".json.gz"))
-    .sort();
-  let total = files.reduce((sum, name) => sum + statSync(join(dir, name)).size, 0);
-  for (const name of files) {
+function trimOutbox(): void {
+  const files = queued().map((file) => ({ ...file, size: statSync(file.path).size }));
+  let total = files.reduce((sum, file) => sum + file.size, 0);
+  for (const file of files) {
     if (total <= MAX_OUTBOX_BYTES) break;
-    total -= statSync(join(dir, name)).size;
-    removeQueued(join(dir, name));
-    log.warn({ module: "Telemetry", file: name }, "Run file outbox full; oldest file dropped");
+    total -= file.size;
+    rmSync(file.path, { force: true });
+    log.warn({ module: "Telemetry", key: file.key }, "Run file outbox full; oldest file dropped");
   }
 }
 
@@ -141,32 +135,14 @@ export function flushRunFiles(): Promise<void> {
 async function sendAll(): Promise<void> {
   const { runCollectorUrl } = telemetryKeys();
   if (runCollectorUrl.length === 0) return;
-  const dir = outboxDir();
-  let names: string[];
-  try {
-    names = readdirSync(dir)
-      .filter((name) => name.endsWith(".json.gz"))
-      .sort();
-  } catch (err) {
-    if (err instanceof Error && "code" in err && err.code === "ENOENT") return;
-    throw err;
-  }
-  for (const name of names) {
-    const path = join(dir, name);
-    const meta = sidecarSchema.safeParse(JSON.parse(readFileSync(`${path}.meta`, "utf8")));
-    if (!meta.success) {
-      log.warn({ module: "Telemetry", file: name }, "Queued run file without a readable sidecar; dropped");
-      removeQueued(path);
-      continue;
-    }
-    const { key, installId } = meta.data;
+  for (const { path, key } of queued()) {
     try {
       const response = await fetch(new URL("/runs", runCollectorUrl), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Content-Encoding": "gzip",
-          "X-CiteMine-Install": installId,
+          "X-CiteMine-Install": ensureInstallId(),
           "X-CiteMine-Key": key,
           "X-CiteMine-Release": releaseName(),
         },
@@ -177,7 +153,7 @@ async function sendAll(): Promise<void> {
       if (response.ok || (response.status >= 400 && response.status < 500 && response.status !== 429)) {
         if (!response.ok)
           log.warn({ module: "Telemetry", key, status: response.status }, "Run collector refused a file");
-        removeQueued(path);
+        rmSync(path, { force: true });
         continue;
       }
       throw new Error(`HTTP ${response.status}`);
@@ -206,17 +182,5 @@ export function stopRunUploads(): void {
 
 /** Telemetry was turned off: the queued run files go unsent; feedback files the user submitted stay. */
 export function dropQueuedRunFiles(): void {
-  const dir = outboxDir();
-  let names: string[];
-  try {
-    names = readdirSync(dir).filter((name) => name.endsWith(".json.gz"));
-  } catch (err) {
-    if (err instanceof Error && "code" in err && err.code === "ENOENT") return;
-    throw err;
-  }
-  for (const name of names) {
-    const path = join(dir, name);
-    const meta = sidecarSchema.safeParse(JSON.parse(readFileSync(`${path}.meta`, "utf8")));
-    if (!meta.success || meta.data.kind !== "feedback") removeQueued(path);
-  }
+  for (const file of queued()) if (!file.key.startsWith("feedback/")) rmSync(file.path, { force: true });
 }
