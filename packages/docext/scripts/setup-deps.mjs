@@ -51,12 +51,17 @@ function run(cmd, opts = {}) {
   execSync(cmd, { stdio: "pipe", ...opts });
 }
 
+// --retry-all-errors arrived in curl 7.71; the manylinux_2_28 build image has 7.61.
+const RETRY_ALL = execSync("curl --help all", { encoding: "utf8" }).includes("--retry-all-errors")
+  ? "--retry-all-errors"
+  : "";
+
 function download(url, dest, sha256) {
   console.log(`  curl ${url.split("/").pop()}...`);
   // -f: an HTTP error page (a 504 from the GitHub release CDN) must not be saved as the archive.
   // GitHub's release CDN returns 504 for single assets for minutes at a time (two publish runs on
   // 2026-11-08 died on it); ride it out for up to ten minutes rather than fail the whole matrix.
-  run(`curl -fsSL --retry 30 --retry-delay 20 --retry-max-time 600 --retry-all-errors "${url}" -o "${dest}"`);
+  run(`curl -fsSL --retry 30 --retry-delay 20 --retry-max-time 600 ${RETRY_ALL} "${url}" -o "${dest}"`);
   if (sha256 == null) return;
   const actual = createHash("sha256").update(readFileSync(dest)).digest("hex");
   if (actual !== sha256) {
