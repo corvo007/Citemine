@@ -13,7 +13,6 @@ function describe(status: TelemetryStatus): string {
   if (status.disabledByEnv != null) lines.push(`  ${Y}turned off by ${status.disabledByEnv}${X}`);
   if (!status.configured)
     lines.push(`  ${D}this build carries no telemetry keys (built from source), so it sends nothing${X}`);
-  else if (!status.noticeShown) lines.push(`  ${D}nothing is sent until the first-run notice has been shown${X}`);
   lines.push(`  ${D}what is sent: https://github.com/corvo007/Citemine#telemetry${X}`);
   return lines.join("\n");
 }

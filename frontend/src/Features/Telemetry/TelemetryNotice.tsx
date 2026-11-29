@@ -5,8 +5,9 @@ import { needsTelemetryNotice, useTelemetryStore } from "@/Features/Telemetry/Te
 export const TELEMETRY_DOCS_URL = "https://github.com/corvo007/Citemine#telemetry";
 
 /**
- * The first-run notice, shown once per installation before anything is sent: "OK" lets sending start,
- * "Turn off" turns it off. Either answer is the acknowledgement; the daemon sends nothing without one.
+ * The first-run notice, shown once per installation. Diagnostic data is on from the first start; the
+ * notice says so and offers to turn it off: "OK" dismisses it, "Turn off" turns it off. Either answer
+ * marks the notice as shown.
  */
 export function TelemetryNotice() {
   const { t } = useTranslation();

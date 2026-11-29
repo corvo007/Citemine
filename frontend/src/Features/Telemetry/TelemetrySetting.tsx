@@ -21,7 +21,7 @@ export function TelemetrySetting({ onError }: { onError: (msg: UiMessage) => voi
 
   const change = (enabled: boolean) => {
     setSaving(true);
-    // Choosing here is also seeing the notice: the banner would only ask again.
+    // Choosing here is also seeing the notice: the banner would only say it again.
     act({ action: "set", enabled })
       .then(() => (status.noticeShown ? undefined : act({ action: "acknowledge" })))
       .catch((err: unknown) => onError(readError(err)))

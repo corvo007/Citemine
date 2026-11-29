@@ -232,7 +232,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - 回答与 DR 报告作为**文件**进自建对象存储（Cloudflare Worker + R2，自定义域名，因 workers.dev 在大陆被污染）；每次快搜 / DR / 追问上传一份完整运行文件。
 - 原生崩溃：sentry-native + crashpad 直接编进 docext。
 - 环境变量：白名单，其余在 crashpad 启动前删除，别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）不进 minidump。
-- 同意方式不变（默认开、首次提示、关于页 / CLI / `DO_NOT_TRACK` 可关，`CI` 下恒关），但提示文案必须照实说内容会发出（已改，见 §8.4）。
+- 同意方式：默认开、首次提示、关于页 / CLI / `DO_NOT_TRACK` 可关，`CI` 下恒关（提示的作用与文案后来改了，见 §9.1）。
 
 ### 8.2 设计
 
@@ -290,6 +290,8 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - **标签**：👎 引用不支持论断 / 漏了关键论文 / 答非所问 / 事实或数字错误 / 太长或啰嗦 / 语言不对 / 其他；👍 准确 / 引用可靠 / 省了时间 / 其他。
 - **文案**：所有对外文案统一为「本应用会收集匿名诊断数据及错误报告，以帮助我们持续改进产品稳定性。」（首次提示、关于页、CLI / MCP 提示、README、网站）。反馈面板另写明「发送后，本次的问题、证据与回答会随反馈一起发给 CiteMine 开发者」。
 - **未定、暂不动**：检索问题是否默认收（现状：收）；首次提示的形式（现状：顶部横条）。
+
+- **默认开启，不等提示**（用户随后补充）：「遥测默认开启，不需要等到 tooltip；tooltip 只是告知会收集数据、可以关闭」。§2.4 的「提示先于发送」作废：`active` 不再要求 `noticeShownAt`，installId 在服务首次启动时生成（`ensureInstallId`），提示被点「知道了」或「关闭」后只记 `noticeShownAt`，不再展示；`acknowledge` 不启动也不停止任何东西。
 
 ### 9.2 VS Code 先例的更正
 

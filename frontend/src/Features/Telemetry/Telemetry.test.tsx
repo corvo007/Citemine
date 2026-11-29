@@ -13,7 +13,8 @@ const FRESH: TelemetryStatus = {
   disabledByEnv: null,
   noticeShown: false,
   configured: true,
-  active: false,
+  // On from the first start: the notice only tells the user.
+  active: true,
   sentry: null,
 };
 
@@ -28,7 +29,7 @@ afterEach(() => {
 });
 
 describe("TelemetryNotice", () => {
-  it("asks once, and OK acknowledges so sending can start", async () => {
+  it("tells once, and OK marks the notice as shown", async () => {
     vi.spyOn(api, "telemetryStatus").mockResolvedValue(FRESH);
     const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
     render(<TelemetryNotice />);
@@ -107,7 +108,7 @@ describe("scrubPageText", () => {
 describe("trackClientEvent", () => {
   it("sends nothing while telemetry is not active", () => {
     const action = vi.spyOn(api, "telemetryAction");
-    useTelemetryStore.setState({ status: FRESH });
+    useTelemetryStore.setState({ status: { ...FRESH, enabled: false, active: false } });
     trackClientEvent("export_completed", { format: "word", surface: "report" });
     flushClientEvents();
     expect(action).not.toHaveBeenCalled();

@@ -15,7 +15,12 @@ import {
   sentryCapture,
   type CaptureContext,
 } from "@/Lib/Telemetry/Sentry";
-import { acknowledgeTelemetryNotice, readTelemetryState, updateTelemetryState } from "@/Lib/Telemetry/State";
+import {
+  acknowledgeTelemetryNotice,
+  ensureInstallId,
+  readTelemetryState,
+  updateTelemetryState,
+} from "@/Lib/Telemetry/State";
 import type { ClientKind, EventProperties, TelemetryStatus } from "@/Types/Telemetry";
 
 /**
@@ -96,7 +101,8 @@ export function telemetryStatus(): TelemetryStatus {
   const state = readTelemetryState();
   const disabledByEnv = telemetryDisabledByEnv();
   const configured = isTelemetryConfigured();
-  const active = configured && disabledByEnv == null && state.enabled && state.noticeShownAt != null;
+  // On by default from the first start; the notice only tells the user and offers to turn it off.
+  const active = configured && disabledByEnv == null && state.enabled;
   const dsn = telemetryKeys().sentryDsn;
   return {
     enabled: state.enabled,
@@ -132,9 +138,8 @@ function notify(on: boolean): void {
 /** Start sending, when the state allows it; a second call while running does nothing. */
 export async function startTelemetry(): Promise<void> {
   if (isTelemetryActive() || !telemetryStatus().active) return;
-  const state = readTelemetryState();
-  if (state.installId == null) return;
-  installId = state.installId;
+  const id = ensureInstallId();
+  installId = id;
   sessionId = randomUUID();
   const keys = telemetryKeys();
   const debug = isTelemetryDebug();
@@ -156,7 +161,7 @@ export async function startTelemetry(): Promise<void> {
   if (keys.mixpanelToken.length > 0 || debug) {
     mixpanel = new MixpanelSink({
       token: keys.mixpanelToken,
-      distinctId: state.installId,
+      distinctId: id,
       common,
       debug,
       beforeFlush: drainTallies,
@@ -168,7 +173,7 @@ export async function startTelemetry(): Promise<void> {
       release: releaseName(),
       environment: environmentName(),
       debug,
-      user: { id: state.installId },
+      user: { id },
       tags: {
         runtime_mode: common.runtime_mode,
         os: common.os,
@@ -206,10 +211,9 @@ export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetrySt
   return telemetryStatus();
 }
 
-/** A client showed the notice (page banner, CLI or MCP stderr); sending may start. */
-export async function acknowledgeNotice(): Promise<TelemetryStatus> {
+/** A client showed the notice (page banner, CLI or MCP stderr): it is not shown again. */
+export function acknowledgeNotice(): TelemetryStatus {
   acknowledgeTelemetryNotice();
-  await startTelemetry();
   return telemetryStatus();
 }
 

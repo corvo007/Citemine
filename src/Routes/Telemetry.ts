@@ -39,7 +39,7 @@ telemetryRoute.post(
       case "set":
         return c.json(await setTelemetryEnabled(body.enabled));
       case "acknowledge":
-        return c.json(await acknowledgeNotice());
+        return c.json(acknowledgeNotice());
       case "track":
         for (const event of body.events) track(event.event, event.properties);
         return c.json(telemetryStatus());

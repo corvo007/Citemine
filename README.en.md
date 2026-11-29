@@ -278,7 +278,7 @@ Open `http://127.0.0.1:3000` and enter your API key during onboarding. Library d
 
 ## Diagnostic data and error reports
 
-This app collects anonymous diagnostic data and error reports to help us keep improving its stability. Official builds (the desktop app and the release CLI) start only after the first-run notice has been shown (a banner in the app; one line on stderr for the CLI and MCP); API keys, tokens and other credentials are removed before anything is sent.
+This app collects anonymous diagnostic data and error reports to help us keep improving its stability. It is on by default in official builds (the desktop app and the release CLI); the first start says so once (a banner in the app; one line on stderr for the CLI and MCP), and it can be turned off at any time. API keys, tokens and other credentials are removed before anything is sent.
 
 Answers, reports and evidence passages are sent only when you rate a result with 👍 / 👎 and submit the feedback, together with that feedback; feedback does not depend on the switch below.
 
