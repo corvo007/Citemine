@@ -3,7 +3,7 @@ import { daemonFetch } from "@/Lib/Server/DaemonClient";
 
 /**
  * Each MCP tool call as an `mcp_tool_called` event: the tool, its arguments, how long it took, whether
- * it failed and the start of what it returned. The MCP server is its own process; it sends the events
+ * it failed (with the error), and how long its reply was. The MCP server is its own process; it sends the events
  * to the daemon (POST /api/telemetry, batched), which sends them only while telemetry is on.
  */
 
@@ -81,7 +81,8 @@ export function instrumentMcpTools(server: McpServer): void {
           outcome: isError ? "error" : "ok",
           duration_ms: Date.now() - started,
           result_chars: text.length,
-          result: text,
+          // A successful reply holds passages and answers, which go only with feedback; an error's text is kept.
+          ...(isError && { error_message: text }),
           ...argumentProperties(callArgs[0]),
         });
         return result;
