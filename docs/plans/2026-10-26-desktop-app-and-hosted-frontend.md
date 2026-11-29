@@ -366,3 +366,11 @@ Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任
    - Windows：docext 停在 1.22 DirectML 版（onnxruntime.dll 16 MB + DirectML.dll 18 MB），`onnxruntime-node` 是 1.31（onnxruntime.dll 30 MB + DirectML.dll 18 MB + dxcompiler.dll 17 MB）。1.22 是有意留的：1.24 起 DirectML 的 FusedMatMulActivation 回归让版面模型出错（`setup-deps.mjs` 注释）。前提：先验证 1.31 的 DirectML 跑 PP-DocLayoutV3 与 CPU 逐框一致（教训 #71），通过才合并，约 -35 MB 外加去掉重复的 DirectML.dll 18 MB。
 2. 模型首次使用时从 Hugging Face 下载（安装包约 -300 MB）：已定权重放 Hugging Face；代价是第一次本地提取先下载，离线环境要另出带模型的版本。
 3. 查 lancedb 的 150 MB 里有没有调试符号，strip 后再量。
+4. 不打包运行时用不到的文件（约 -25 MB，下载约 -10 MB）：打进 SEA 旁 `node_modules` 的 122 个包里，better-sqlite3 的 SQLite C 源码 `deps/` 9.7 MB、`.map` 8.0 MB、`.d.ts` 6.6 MB（`@types/node` 也被依赖链带进来）、README / CHANGELOG 1.3 MB。在 `scripts/native-copy.mjs` 的 `shipsOnHost` 过滤与 `build-sea.mjs` 的复制里排除；改后跑一次 SEA 冒烟（`scripts/smoke.mjs`）确认没有包在运行时读这些文件。
+5. 两套 Node.js（约 -100 MB）：后端 SEA 一份、Electron 自带一份。合并要让后端跑在 Electron 的 `utilityProcess` 里，代价是后端跟着 Electron 的 Node 版本走、better-sqlite3 / lancedb / docext 都要按 Electron ABI 重编、CLI 与 MCP 仍要自己的 Node；与 §4.4「Electron 薄壳 + 独立后端」的取舍相反。**记录在案，不建议做。**
+
+其余查过、没有重复：五个模型各用一次（分词器测试样本 7 MB 已不打包）；`onnxruntime-node` 的多平台二进制（约 290 MB）打包时只留本平台；macOS 两份同名 libonnxruntime 已去掉一份；Electron 220 种语言包合计约 9 MB，裁剪收益小；Electron 自带的 SwiftShader（macOS 约 16 MB）与 docext 的 Vulkan 不算重复（本机 Mac 版 docext 未链 Vulkan）。
+
+**下载大小估算**（按各部分大小与常见压缩比，未实际打包）：Windows `.exe` 约 500–600 MB、macOS `.dmg` 约 450–550 MB、Linux `.AppImage` 约 500–600 MB；模型改为首次下载后约 250 MB。
+
+**分开发布**（待用户定）：构建本就两步（`build-sea.mjs` 打后端单文件，`desktop/` 再包 Electron），可把 SEA 的 zip 作为「命令行 / 服务版」单独上传到 Release（不含 Electron，少约 110–150 MB），与桌面版、Docker 镜像并列。
