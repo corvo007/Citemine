@@ -354,3 +354,13 @@ Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任
 - Windows 上加载过 ORT 的进程，在退出之前都删不掉那个 DLL（报 `EPERM`），所以冒烟测试改成在子进程里加载 ORT。
 
 还要做的：这份 CircleCI 配置只在这个分支上触发。合并进 main 之后，要不要改成在 main 上也跑，等 GitHub Actions 能用了再定。
+
+### 8.4 2026-11-29 待办：Windows 运行库与安装体积（未排期，用户定「先加待办、先不做」）
+
+**VC++ 运行库随包带上。** docext.node 依赖 `MSVCP140` / `VCRUNTIME140` / `VCRUNTIME140_1` / `VCOMP140`（OpenMP），onnxruntime.dll 依赖前三个；Electron 45 的 Windows 包和 Node 都不带这几个 DLL。没装过 VC++ Redistributable 的 Windows 上本地提取多半加载失败；11-22 的虚拟机首装测试没暴露，大概是那台系统里本来就有（System32 里有 `vcomp140.dll`）。做法：docext 发布流程把这四个 DLL 从 CI 编译机的 `VC\Redist\MSVC\<版本>\x64\` 复制进 Windows 平台包，与 `docext.node` 同目录（微软允许随应用分发），合计约 0.9 MB（gzip 后约 0.37 MB）。验证：在没装过 VC++ 运行库的干净 Windows 上跑一次本地提取。
+
+**安装体积。** Windows 装好后约 1.1 GB（NSIS「所需空间」，不是下载大小；下载大小待 CI 打一次安装包量）。按组成估算：Electron 外壳约 260 MB、本地模型约 300 MB、lancedb 原生模块约 150 MB、两份 ONNX Runtime + DirectML 约 130 MB（docext 一份、语篇标签用的 `onnxruntime-node` 一份）、docext 约 50 MB、Node SEA 约 100 MB。可减的，按收益排：
+
+1. 合并两份 ORT（约 -65 MB）：语篇标签改用 docext 的 ORT 或反之；Windows 上 docext 是 ORT 1.22、`onnxruntime-node` 是 1.31，先对齐版本。
+2. 模型首次使用时从 Hugging Face 下载（安装包约 -300 MB）：已定权重放 Hugging Face；代价是第一次本地提取先下载，离线环境要另出带模型的版本。
+3. 查 lancedb 的 150 MB 里有没有调试符号，strip 后再量。
