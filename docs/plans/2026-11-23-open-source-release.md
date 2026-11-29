@@ -126,3 +126,58 @@
 **待处理（11-24 发现）**：README 的截图在 `docs/assets/`，英文版是 `docs/README_en.md`，按 §1「`docs/` 整个不公开」会让公开仓库的 README 图片全断、语言切换 404。建议开源时把这两者移出 `docs/`（仓库根的 `assets/` 与 `README.en.md`），不给 `docs/` 开例外。详见 `docs/reports/2026-11-24-readme-restructure.md` §7。
 
 **11-24 已处理**（`32b46380`）：英文版移到仓库根 `README.en.md`，logo 与截图移到公开目录 `website/public/`，README 直接引用。`website/` 同时是宣传页与用户文档站，见 `docs/plans/2026-11-24-public-docs-website.md`。§1 表的「公开」一列相应加上 `website/`、`README.en.md`。
+
+## 8. 11-29 补充：全新 clone 的构建门槛
+
+用户 11-29：「要自构建其实挺费劲的，一堆原生依赖」。核查结果：按设计，只有改 docext 原生代码的人才要编 C++；但现在有两处让全新 clone 也变难——docext 预编译包落后于仓库要求的原生 API（§8.1），模型权重在 Git LFS、下载流量算仓库所有者的额度（§8.2）。
+
+| 谁 | 需要什么 |
+|---|---|
+| 用户 | 安装包，不构建 |
+| 改 TS / 前端 / prompt / provider 的贡献者 | Node + yarn；原生依赖全走 npm 预编译包（better-sqlite3、LanceDB、onnxruntime-node、`@citemine/docext-{darwin-arm64,darwin-x64,linux-x64,win32-x64}`） |
+| 改 `packages/docext/native` 的贡献者 | 另需 cmake、C++ 编译器与 `packages/docext/scripts/setup-deps.mjs`（下载 ORT / NCNN、从源码编 MuPDF） |
+
+公开版 CLAUDE.md（§3.2）与 README 的开发段按这张表写。linux-arm64、win32-arm64 没有预编译包，只能源码编，有人要再补。
+
+### 8.1 docext 预编译包与仓库不对齐
+
+- 根 `package.json` 依赖 `@citemine/docext@0.4.2`，其平台包原生 API 是 4（11-29 在本机已装的 `docext-darwin-arm64@0.4.2` 上调 `getApiVersion()` 得到）；`scripts/stage-docext.mjs` 要求 API 5，先找 `packages/docext/native/build/` 的本地编译产物，没有才用 npm 平台包。
+- 所以全新 clone 不编原生库时，`yarn build` 会报 `Incompatible docext runtime … (API v5)`，等于逼每个贡献者编 C++（按代码推断，未在全新 clone 上实跑）。CircleCI 的 `desktop-linux-x64` 作业已经在绕：curl 取 `docext-linux-x64@0.5.0` 放进本地编译路径。
+- npm 上平台包有 0.5.0，主包只到 0.4.2；`docext-win32-x64@0.5.0` 又缺延迟加载 hook（`docs/reports/2026-11-22-desktop-first-install-oobe.md`），所以要对齐到 0.5.1。
+
+做法：
+1. 发 docext 0.5.1（主包 + 四个平台包）时，根依赖同一提交升到 0.5.1，删掉 CircleCI 的绕行步骤。
+2. CI（现在能跑的是 CircleCI）加一个作业：全新 checkout、不跑 `setup-deps.mjs`、不编原生库，跑 `yarn setup && yarn build`（§8.2 落地后先取模型）。它守的是「原生 API 升了，npm 包和根依赖没跟上」，由代码报错，不靠记得。
+
+### 8.2 模型权重：从 Git LFS 挪到 GitHub Release
+
+**现状**：`resources/models/` 下 4 个权重走 LFS，共约 304 MB（`pp_doclayoutv3.onnx` 130 MB、`discourse/discourse.int8.onnx` 111 MB、`tatr-structure/model_merged.ncnn.bin` 58 MB、`glyph_cnn.onnx` 5 MB）；tokenizer、`manifest.json`、`.param`、`glyph_classes.json` 等小文件普通跟踪。
+
+**问题**：GitHub Free / Pro 每月含 10 GiB LFS 存储与 10 GiB 下载流量，谁下载都算仓库所有者的；没绑付款方式或预算为 $0 时，超额后当月 LFS 停用，所有人拉不到模型、CI 失败（GitHub 账单文档，11-29 查）。一次完整拉取约 0.3 GB，10 GiB 约 33 次/月。已有的消耗：CircleCI 两个桌面作业每次 `git lfs pull`；`docker.yml` 在每个改到 `src/**` 等路径的 PR 上 `lfs: true`，开源后外部 PR 每推一次就是 0.3 GB。贡献者还得先装 git-lfs。实际用量要到 GitHub 账单页看（11-29 的 gh 令牌缺 `user` 权限，查不到）。
+
+**候选**（第一原则 #18）：
+
+| 场景 | Git LFS（现状） | GitHub Release 附件 | Hugging Face Hub |
+|---|---|---|---|
+| 下载流量不占所有者额度 | ✗ | ✓ 文档写明 release 不限总大小与流量（单文件 < 2 GiB） | ✓ 公开仓库免费（best-effort）；按 IP 限速，4 个文件够不着 |
+| 国内直连 | 同 GitHub | 同 GitHub，不新增可达性要求 | ✗ 要代理，或设 `HF_ENDPOINT` 走社区镜像 hf-mirror.com |
+| 模型与代码版本对齐 | 自动（跟提交） | 仓库内清单记 tag + sha256 | 仓库内清单记 revision + sha256 |
+| 贡献者免装 git-lfs | ✗ | ✓ | ✓ |
+| CDN 稳定 | — | 11-08 两次 docext 发布作业死于 release CDN 504，靠 curl 重试 10 分钟扛过（`setup-deps.mjs`） | 未实测 |
+| 模型可被发现 / 复用（model card） | ✗ | ✗ | ✓ |
+| 不随代码仓库可见性失效 | ✗ | ✗ 仓库转私有即 404（ONNX Runtime 的 GitHub 仓库与 release 链接 11-29 实测都是 404） | ✓ |
+
+**建议用 GitHub Release，HF 现在不做**（待用户确认）：
+- Release 解决了全部痛点且不新增依赖：贡献者本来就要访问 GitHub，`package.yml` 的 tag 构建也已把单文件版发在 Release。
+- HF 独占的两格：「可被发现」在 0 用户阶段是伪需求（#19）；「不随仓库可见性失效」只在仓库转私有时有用，与完全开源相悖。HF 还在国内直连这一格输，而目标用户与实验室同学都在国内。
+- 以后若要把语篇分类器等单独给别人用，再加发到 HF（用户已有 HF 账号），取模型的脚本仍只认 Release。
+
+**做法**（拆仓库时做：公开仓库从新的初始提交开始（§3.3），一开始就不带 LFS；私有仓库的旧历史不动）：
+1. 公开仓库建一个只放模型的 release（如 `models-1`），4 个权重作附件；换模型发新 tag，旧 tag 永不删，旧提交仍能构建。
+2. `resources/models/` 加清单（路径、字节数、sha256、所在 tag）；新增 `scripts/fetch-models.mjs`：缺失或 sha256 不符就下载（curl 重试同 `setup-deps.mjs`）并校验，列入 §6.1 的公开脚本。权重进 `.gitignore`，`.gitattributes` 删 LFS 规则。
+3. `yarn setup` 末尾调用它；`Dockerfile` 的 LFS 指针检查改为校验 sha256；CircleCI、`docker.yml`、`package.yml` 的 `git lfs pull` / `lfs: true` 换成它，按清单哈希缓存。
+4. 这推翻 11-24「构建链不改」（§6.3）：那次定的是权重公开与否，没考虑 LFS 流量。
+
+**拆仓库之前**：先到账单页看 Git LFS 用量，接近额度就给 CircleCI 加 LFS 缓存，或绑付款方式并设小额预算（超额按量计费，按 2024 年公布价一次完整拉取约 3 美分），避免当月被停。
+
+**状态（11-29）**：§8.1 随 docext 0.5.1 发布做；§8.2 方案待用户确认，拆仓库时实施。
