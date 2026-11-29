@@ -316,7 +316,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 ### 10.1 为什么
 
-minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于是有了环境变量原生清零、Sentry 里关「Store Native Crash Reports」两道补丁。按第一原则 #14 追溯：第一个决策是「把原始内存发出去」。改为用户本机回溯、只发调用栈，内存不出本机，后端是谁也无所谓（自建 GlitchTip / Bugsink 的 minidump 处理都还粗糙，见对话里的后端比较）。用户 11-29 提出「先统一提交到 Worker 再分发」，本机回溯后崩溃就是一条普通事件，和其他通道走同一个 Worker。
+minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于是有了环境变量原生清零、Sentry 里关「Store Native Crash Reports」两道补丁。按第一原则 #14 追溯：第一个决策是「把原始内存发出去」。改为用户本机回溯、只发调用栈，内存不出本机，后端是谁也无所谓（自建 GlitchTip / Bugsink 的 minidump 处理都还粗糙，见 §11.1）。用户 11-29 提出「先统一提交到 Worker 再分发」，本机回溯后崩溃就是一条普通事件，和其他通道走同一个 Worker。
 
 ### 10.2 验证（11-29，macOS arm64，`$TMPDIR/opencode/minidump-poc`）
 
@@ -335,8 +335,7 @@ minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于�
 - **MuPDF 加 `-g` 实测**（`make XCFLAGS=-g`，70 s；docext 重建到临时目录）：`.sym` FUNC 2,509 → 12,891、源文件 159 → 782，三次崩溃的 MuPDF 帧全部带行号（`draw-scale-simple.c:1091 / 1861`、`draw-device.c:1715 / 1927`、`list-device.c:2013`、`util.c:135`），与源码逐行核对一致；第三次崩溃落在 `fz_scale_pixmap_cached` 的 1865 行（输出行缩放）而非 1861 行（输入行缩放），只有行号分得出。代价：`__text` 大小不变（10,583,644 vs 10,583,688 字节，`-g` 不改代码），strip 后的发布二进制大小相同；dSYM 11 → 38 MB、`.sym` 3.3 → 5.2 MB，只在 CI 产物与符号存储里。
 - ONNX Runtime：本机旧的 GitHub 发布包带 dSYM（52 MB，FUNC 4,669），但 **`microsoft/onnxruntime` 自 11-17 起 404**（微软在供应链事件调查中把仓库设为私有），发布包下载全挂，CI 一重建依赖就失败。11-29 改为全平台从 NuGet 取、按 sha256 钉住（`2ab510ce`）：NuGet 的 macOS arm64 1.31.0 dylib 去掉代码签名后与 GitHub 包逐字节相同；macOS arm64 与 Linux x64（Docker）跑通，用它编的 docext 在 CPU / CoreML 上版面检测结果相同、冒烟测试通过。NuGet 不带 dSYM / PDB，发布工作流改为上传 ORT 库本身（导出名 65,346 个 + CFI 37,601 条），ORT 帧有函数名、无行号。
 - **崩溃面包屑**（`32e8bf3f`）：每次推理 / 渲染前记一条 sentry-native 面包屑（crashpad 落盘，进程死后随报告走）：版面模型 + ORT 后端与版本 + 页尺寸、TATR + Vulkan/CPU + 裁图尺寸、glyph CNN + 批大小、MuPDF 页码 + 缩放；不含路径与内容。实测：CoreML 跑完一页后由测试 addon 真实解引用 0x8，minidump 的面包屑有「MuPDF page 0 at zoom 2」「PP-DocLayoutV3 on CoreML, ORT 1.31.0, page 1190x1684」，无路径。另：加载 CoreML 后外部 `kill -SEGV` 不再产生 dump（进程也不退出），真实段错误照常捕获——外部信号测试在 CoreML 下不可靠。
-- 11-29 已改（`f135f163`）：`setup-deps.mjs` 给 MuPDF（`XCFLAGS` 加 `-g`）与 NCNN（`CMAKE_C/CXX_FLAGS=-g`）加调试信息，三个工作流的依赖缓存 key 升到 v3；本机按新命令编 MuPDF 得 412 个带 DWARF 的编译单元。原计划如下：
-- 要做：`setup-deps.mjs` 给 MuPDF（macOS / Linux `XCFLAGS=-g`）与 NCNN（`CMAKE_C/CXX_FLAGS=-g`，不改 `-O`）加调试信息；CI 依赖缓存 key 要升版本，否则沿用旧的无 `-g` 库。Windows 的 MuPDF 工程 Release|x64 已是 `/Zi`，但编译期 PDB 在临时目录里随源码删除，链接时大概率报 LNK4099 而丢行号，要看 CI 日志确认。
+- 11-29 已改（`f135f163`）：`setup-deps.mjs` 给 MuPDF（`XCFLAGS` 加 `-g`）与 NCNN（`CMAKE_C/CXX_FLAGS=-g`，不改 `-O`）加调试信息，三个工作流的依赖缓存 key 升到 v3；本机按新命令编 MuPDF 得 412 个带 DWARF 的编译单元。Windows 的 MuPDF 工程 Release|x64 本就是 `/Zi`，但编译期 PDB 在临时目录里随源码删除，链接时可能报 LNK4099 而丢行号，见 §11.3。
 - MuPDF 自己的帧：本机回溯后第 0 帧名字两次不同（`scale_row_from_temp` / `scale_row_to_temp1`），是两次崩溃在不同的指令上，不是错。
 
 ### 10.4 方案（待用户定）
@@ -345,6 +344,36 @@ minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于�
 2. 守护进程下次启动（§3.5 的 DaemonCrash 补报处）：`--json --use-local-debuginfo` 回溯 → 抽成只有栈的事件，合并 `__sentry-event` 与 `daemon.last-exit.json` → 走 Worker；原 dump 删除。用户可在反馈表单里勾选附带原始 dump。
 3. CI：`dump_syms` 把 dSYM / PDB / `.debug` 转成 `.sym` 上传到 R2 或服务器；Worker / 服务器按 debug ID 符号化后交给 GlitchTip（或任何后端）。
 4. 未验证：Windows x64（`.pdata` unwind 应同样可读）、Linux（`eh_frame`）、Node 自身无符号帧的价值、栈溢出类崩溃。
+
+## 11. 11-29 讨论的后续方向（未实施，待用户定）
+
+### 11.1 收集端：Worker 统一入口 + 自建后端
+
+用户 11-29：「开个便宜的服务器放数据，先统一提交到 Worker 再分发」。
+
+- **官方自建 Sentry 不划算**：最低 4 核 / 16 GB + 16 GB swap / 20 GB（推荐 32 GB），x86 需 AVX2，十几个容器（Kafka / ClickHouse / Snuba…），官方定位低流量与概念验证；无 Seer 与反馈 AI 汇总；FSL 许可（develop.sentry.dev/self-hosted）。机器钱已接近 SaaS Team（$26/月）。
+- **兼容 Sentry SDK 的轻量实现**（换 DSN 即可）：GlitchTip（MIT，Postgres + 一个应用，约 300–512 MB；6.0.5 起收 `feedback` 条目，6.0.8 起收 minidump 但 7.0 自称「仍然基础」）、Bugsink（单容器 + SQLite；源码可见非开源；只做错误，无 Logs；minidump 2.6.2 起要手动开、只完整测过 Linux x64）。倾向 GlitchTip。
+- **待实测**（本机 Docker，买服务器前）：守护进程错误、页面经隧道、Sentry Logs、User Feedback、source map 能否进 GlitchTip / Bugsink。§10 的本机回溯落地后 minidump 不再发，后端的 minidump 能力不再是选型条件。
+- **架构**：DSN 主机写 Worker 域名（`https://<key>@collect.<域名>/<projectId>`），Node SDK / 页面隧道 / 本机回溯后的崩溃事件都经 Worker；Worker 把原始 envelope 存一份 R2（换后端可重放），再经 Cloudflare Tunnel 转给服务器（服务器不开公网端口）；Mixpanel 也可经 Worker 转发（绕过代理规则表拦截 `mixpanel.com`，§2.3）。服务器放香港 / 日本 / 新加坡（大陆要备案、回源差）。Worker 免费额度每天 10 万请求。
+- **Sentry SaaS 价格**（11-29，sentry.io/pricing）：Developer 免费（1 人、5k 错误 / 月、1 GB 附件、30 天、仅邮件告警）；Team $26/月（年付；不限人、50k 错误、90 天、Slack 等集成）；Business $80/月。免费版 5k 错误按 §8.2「上游失败也报」会很快用满。
+
+### 11.2 用户反馈
+
+现有：👍/👎 + 标签 + 评论 → `feedback` 表 + R2 反馈文件（完整运行）+ Mixpanel `feedback_submitted`（§9）；「反馈问题」按钮跳 GitHub New Issue（`frontend/src/Features/Backend/Feedback.ts`）。缺的是看与处理的地方。按投入从小到大：
+
+1. Mixpanel 看板：`feedback_submitted` 按模式 / 标签 / 版本拆差评率。
+2. 读 R2 反馈文件的 skill（参照 MioSub `user-behavior-report`）：S3 接口拉新反馈 → agent 逐条判原因、核对原文 → 写进 `docs/plans/2026-10-24-dr-fix-tracker.md`。
+3. collector Worker 写 `feedback/` 时发 webhook（飞书 / Telegram / 邮件）。不自动在公开仓库建 Issue（反馈带问题原文）。
+4. Langfuse 等 LLM 评测平台：等反馈多到读不过来再接，由 Worker 服务端转发。
+5. **「反馈问题」按钮换成应用内表单**（Sentry User Feedback 协议）：留言 + 选填邮箱 + 选填截图 + 默认勾选附带诊断文件，经守护进程新端点用 `@sentry/node` `captureFeedback` 发出（不受遥测开关限制，清洗只在守护进程一处，无 4 MB 隧道上限），表单底部保留「在 GitHub 公开提交」；`LastExitNotice` 上挂崩溃反馈，关联那次崩溃事件。注意：`forwardSentryEnvelope` 现只清洗 `type === "event"`，走隧道的 `feedback` 条目会原样发出；截图无法清洗，表单上提示。
+
+### 11.3 下一步（按依赖排序）
+
+- **CI 首跑核对**（v3 缓存 + NuGet 版 ORT + `-g`）：四平台 `setup-deps.mjs` 跑通；Windows DirectML 两个 nupkg 的 sha256 校验通过（未在 Windows 上实跑）；Windows MuPDF 链接有无 LNK4099、docext PDB 里 MuPDF 帧是否有行号；Linux 产物 `.debug` 里是否有 MuPDF / NCNN 的 DWARF。
+- **docext 发 0.5.1**：面包屑（`32e8bf3f`）、crashpad、`-g` 依赖都要随新版才到用户手里。
+- 用户定 §10.4（本机回溯）是否实施；定了先在 Windows 虚拟机用真实段错误（不是外部信号，见 §10.3）复测 x64 回溯。
+- 用户定 §11.1 后端：本机 Docker 实测 GlitchTip / Bugsink 后再买服务器。
+- 用户定 §11.2 先做哪几项（建议 1 + 2 + 3，再做 5）。
 
 ## 7. 来源
 
