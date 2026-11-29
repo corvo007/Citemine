@@ -74,9 +74,9 @@ jobs:
         uses: actions/cache@v5
         with:
           path: packages/docext/native/lib
-          key: docext-deps-v2-${{ matrix.platform }}-${{ matrix.arch }}-ort1.22.0-ncnn20260113-mupdf1.27.0
+          key: docext-deps-v3-${{ matrix.platform }}-${{ matrix.arch }}-ort1.22.0-ncnn20260113-mupdf1.27.0
           restore-keys: |
-            docext-deps-v2-${{ matrix.platform }}-${{ matrix.arch }}-
+            docext-deps-v3-${{ matrix.platform }}-${{ matrix.arch }}-
 
       # ── Root dependencies and independent native build tools ──
       - name: Install dependencies

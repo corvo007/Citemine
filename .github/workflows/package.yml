@@ -82,7 +82,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: packages/docext/native/lib
-          key: docext-deps-v2-${{ matrix.target }}-ort1.22.0-ncnn20260113-mupdf1.27.0
+          key: docext-deps-v3-${{ matrix.target }}-ort1.22.0-ncnn20260113-mupdf1.27.0
 
       - name: Build matching docext native runtime
         working-directory: packages/docext

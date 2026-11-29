@@ -198,6 +198,10 @@ if (existsSync(join(ncnnDir, "include"))) {
   console.log(`[build] NCNN ${NCNN_VERSION} with Vulkan via cmake -j${nproc} (~5 min)...`);
   const cmakeArgs = [
     `-DCMAKE_BUILD_TYPE=Release`,
+    // Debug information for native crash reports (line numbers); optimization stays Release and the
+    // packaged addon is stripped, so only the uploaded debug files grow.
+    `-DCMAKE_C_FLAGS=-g`,
+    `-DCMAKE_CXX_FLAGS=-g`,
     `-DNCNN_VULKAN=ON`,
     // NCNN's own OpenMP runtime: Apple Clang has no libomp, and without it NCNN silently builds
     // its operators single-threaded (opt.num_threads is then a no-op; the 0.4.1 macOS binary
@@ -290,12 +294,16 @@ if (existsSync(join(mupdfDir, "include"))) {
       ? execSync("sysctl -n hw.ncpu", { encoding: "utf8" }).trim()
       : execSync("nproc", { encoding: "utf8" }).trim();
     console.log(`[build] MuPDF ${MUPDF_VERSION} via make -j${nproc} (~2-5 min)...`);
+    // -g: debug information for native crash reports, as for NCNN above.
+    const xcflags = ["-g"];
     const extraFlags = [];
-    if (isLinux) extraFlags.push('XCFLAGS=-fPIC');
+    if (isLinux) xcflags.push("-fPIC");
     if (isMac && arch !== process.arch) {
       const macArch = arch === "x64" ? "x86_64" : "arm64";
-      extraFlags.push(`XCFLAGS="-arch ${macArch}"`, `XLDFLAGS="-arch ${macArch}"`);
+      xcflags.push(`-arch ${macArch}`);
+      extraFlags.push(`XLDFLAGS="-arch ${macArch}"`);
     }
+    extraFlags.push(`XCFLAGS="${xcflags.join(" ")}"`);
     execSync(
       `make -j${nproc} HAVE_X11=no HAVE_GLFW=no HAVE_GLUT=no HAVE_LIBCRYPTO=no HAVE_CURL=no ${extraFlags.join(" ")}`,
       { cwd: mupdfSrc, stdio: "inherit" },
