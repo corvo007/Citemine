@@ -48,6 +48,8 @@ jobs:
       # macOS 14 runners retired on 2026-11-02; building on macOS 15 keeps the same floor the
       # 0.4.1 binaries had (LC_BUILD_VERSION minos 14.0) instead of inheriting the host's 15.0.
       MACOSX_DEPLOYMENT_TARGET: "14.0"
+      # Native debug files for crash symbolication; the upload step is skipped without it.
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
     steps:
       - uses: actions/checkout@v6
@@ -134,6 +136,12 @@ jobs:
           if [ -f packages/docext/native/lib/onnxruntime/lib/onnxruntime_providers_shared.dll ]; then
             cp packages/docext/native/lib/onnxruntime/lib/onnxruntime_providers_shared.dll "$PKG_DIR/"
           fi
+          # Native crash reporting: the handler process and its WER module (the PDBs stay out of the package).
+          cp packages/docext/native/build/Release/crashpad_handler.exe "$PKG_DIR/"
+          cp packages/docext/native/build/Release/crashpad_wer.dll "$PKG_DIR/"
+          mkdir -p debug-files
+          find packages/docext/native/build -name "*.pdb" -exec cp {} debug-files/ \;
+          cp "$PKG_DIR"/docext.node "$PKG_DIR"/crashpad_handler.exe "$PKG_DIR"/crashpad_wer.dll debug-files/
 
           cat > "$PKG_DIR/package.json" << EOF
           {
@@ -157,12 +165,25 @@ jobs:
         if: matrix.platform != 'win32'
         run: |
           PKG_DIR="dist-pkg"
-          mkdir -p "$PKG_DIR"
+          mkdir -p "$PKG_DIR" debug-files
 
           cp packages/docext/native/build/Release/docext.node "$PKG_DIR/" || \
             cp packages/docext/native/build/docext.node "$PKG_DIR/"
+          cp packages/docext/native/build/Release/crashpad_handler "$PKG_DIR/"
+
+          # Debug information goes to Sentry (next step), not into the package.
+          if [ "${{ matrix.platform }}" = "darwin" ]; then
+            for f in docext.node crashpad_handler; do dsymutil "$PKG_DIR/$f" -o "debug-files/$f.dSYM"; strip -x "$PKG_DIR/$f"; done
+          else
+            for f in docext.node crashpad_handler; do
+              objcopy --only-keep-debug "$PKG_DIR/$f" "debug-files/$f.debug"
+              strip --strip-debug "$PKG_DIR/$f"
+              objcopy --add-gnu-debuglink="debug-files/$f.debug" "$PKG_DIR/$f"
+            done
+          fi
 
           if [ "${{ matrix.platform }}" = "darwin" ]; then
+            codesign --force --sign - "$PKG_DIR/crashpad_handler"
             cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.dylib "$PKG_DIR/"
             # Use the bundled library, not the build runner's RPATH/SONAME.
             ORT_DEP=$(otool -L "$PKG_DIR/docext.node" | awk '/libonnxruntime.*dylib/ {print $1}')
@@ -192,6 +213,16 @@ jobs:
           }
           EOF
           ls -lh "$PKG_DIR/"
+
+      # Native crash reports are symbolicated from these (Sentry project corvo007/citemine). The
+      # binaries themselves are included on Windows so the PDBs are matched by their debug IDs.
+      - name: Upload debug files to Sentry
+        if: ${{ github.event.inputs.dry_run != 'true' && env.SENTRY_AUTH_TOKEN != '' }}
+        shell: bash
+        env:
+          SENTRY_ORG: corvo007
+          SENTRY_PROJECT: citemine
+        run: npx --yes @sentry/cli@3.8.2 debug-files upload --include-sources debug-files
 
       - name: Publish platform package
         if: ${{ github.event.inputs.dry_run != 'true' }}
