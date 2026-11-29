@@ -8,6 +8,8 @@ import type { ExportDocument } from "@/Features/Export/Document";
 import { copyExportDocument } from "@/Features/Export/Clipboard";
 import { CopyButton } from "@/Features/Export/CopyButton";
 import { DATABASE_SOURCES, databaseSourceSchema } from "@/Types/Database";
+import { RunFeedback } from "@/Features/Feedback/RunFeedback";
+import type { FeedbackState } from "@/Features/Feedback/useFeedback";
 import type { FollowUpActivity, FollowUpTurn } from "./Turn";
 
 interface TurnActions {
@@ -19,6 +21,8 @@ interface TurnActions {
   onDeepResearch?: (turn: FollowUpTurn) => void;
   /** A turn is running; only one runs at a time, so no other can be regenerated. */
   busy: boolean;
+  /** The run's ratings; each finished turn can be rated. */
+  feedback: FeedbackState;
 }
 
 /**
@@ -59,6 +63,7 @@ function TurnView({
   onRegenerate,
   onDeepResearch,
   busy,
+  feedback,
   dropsTurns,
   ref,
 }: TurnActions & { turn: FollowUpTurn; dropsTurns: number; ref?: React.Ref<HTMLElement> }) {
@@ -114,6 +119,11 @@ function TurnView({
             <Button size="xs" variant="ghost" icon={FlaskConical} onClick={() => onDeepResearch(turn)}>
               {t("search.toDeepResearch")}
             </Button>
+          )}
+          {turn.id != null && turn.answer.length > 0 && (
+            <span className="ml-auto flex items-center gap-0.5">
+              <RunFeedback feedback={feedback} followUpId={turn.id} />
+            </span>
           )}
         </div>
       )}

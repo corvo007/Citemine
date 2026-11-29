@@ -19,6 +19,7 @@ vi.mock("@/Lib/Api/Client", async (importOriginal) => ({
     listLibraries: vi.fn().mockResolvedValue({ libraries: [] }),
     getQuery: vi.fn(),
     listFollowUps: vi.fn().mockResolvedValue([]),
+    listFeedback: vi.fn().mockResolvedValue([]),
   },
 }));
 

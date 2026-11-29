@@ -22,6 +22,7 @@ vi.mock("@/Lib/Api/Client", async (importOriginal) => ({
     cancelQuery: vi.fn(),
     getQuery: vi.fn().mockResolvedValue({ question: "restored question", searchMode: "deep_research", status: "done" }),
     listFollowUps: vi.fn().mockResolvedValue([]),
+    listFeedback: vi.fn().mockResolvedValue([]),
     respondToDr: vi.fn(),
   },
 }));

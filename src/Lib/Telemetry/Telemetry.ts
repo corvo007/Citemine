@@ -75,9 +75,12 @@ function environmentName(): string {
   return mode === "dev" || mode === "bundle" ? "development" : "production";
 }
 
-/** Whether events and reports are sent now. */
+/** Started (and not turned off since): events, reports and run files are sent, through whichever channel this build has. */
+let started = false;
+
+/** Whether events, reports and run files are sent now. */
 export function isTelemetryActive(): boolean {
-  return mixpanel != null || isSentryActive();
+  return started;
 }
 
 /** This installation's ID while telemetry is active (run files are keyed by it). */
@@ -176,12 +179,13 @@ export async function startTelemetry(): Promise<void> {
       },
     });
   }
+  started = true;
   notify(true);
   log.info(
     { module: "Telemetry", debug },
     debug
       ? "Telemetry debug: events and crash reports are printed to stderr, not sent"
-      : "Usage statistics and crash reports on",
+      : "Diagnostic data and error reports on",
   );
 }
 
@@ -196,6 +200,7 @@ export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetrySt
     providerTallies.clear();
     requestTallies.clear();
     await closeSentry(1_000);
+    started = false;
     notify(false);
   }
   return telemetryStatus();
@@ -352,5 +357,6 @@ export async function shutdownTelemetry(): Promise<void> {
   }
   await Promise.allSettled([mixpanel?.close(SHUTDOWN_FLUSH_MS), closeSentry(SHUTDOWN_FLUSH_MS)]);
   mixpanel = null;
+  started = false;
   notify(false);
 }

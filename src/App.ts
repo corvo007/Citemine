@@ -33,6 +33,7 @@ import {
 import { requestLoggerMiddleware, routeLabel } from "@/Lib/Server/RequestLogger";
 import { captureError } from "@/Lib/Telemetry/Telemetry";
 import { telemetryRoute } from "@/Routes/Telemetry";
+import { feedbackRoute } from "@/Routes/Feedback";
 import { formatZodError } from "@/Lib/Server/Validator";
 import { log } from "@/Lib/Logger";
 import {
@@ -169,6 +170,7 @@ app.route("/api/daemon", daemonRoute);
 app.route("/api/domain", domainRoute);
 app.route("/api/discourse", discourseRoute);
 app.route("/api/telemetry", telemetryRoute);
+app.route("/api/feedback", feedbackRoute);
 
 app.get(
   "/health",

@@ -32,6 +32,7 @@ import { AnswerView } from "./Search/AnswerView";
 import { EvidencePanel, type EvidenceFilter } from "./Search/EvidencePanel";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./FollowUp/Composer";
 import { useFollowUps } from "./FollowUp/useFollowUps";
+import { useFeedback } from "@/Features/Feedback/useFeedback";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
@@ -89,6 +90,7 @@ export function SearchPage() {
   const mention = usePaperMentions(textareaRef, question, setQuestion);
 
   const followUps = useFollowUps(routeQueryId ?? null);
+  const feedback = useFeedback(routeQueryId ?? null);
   const [quote, setQuote] = useState<string | null>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
   const articleRef = useRef<HTMLElement>(null);
@@ -587,6 +589,7 @@ export function SearchPage() {
                   runKey={queryId ?? ""}
                   answerDocument={answerDocument}
                   followUps={followUps}
+                  feedback={feedback}
                   onRegenerate={regenerateAnswer}
                   onDeepResearch={(asked) => navigate("/dr", { state: { question: asked } })}
                   listOnly={listThread}

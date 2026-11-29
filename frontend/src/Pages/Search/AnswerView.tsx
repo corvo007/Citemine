@@ -7,6 +7,8 @@ import { copyExportDocument } from "@/Features/Export/Clipboard";
 import { CopyButton } from "@/Features/Export/CopyButton";
 import type { ExportDocument } from "@/Features/Export/Document";
 import { messageText } from "@/Lib/I18n/Message";
+import { RunFeedback } from "@/Features/Feedback/RunFeedback";
+import type { FeedbackState } from "@/Features/Feedback/useFeedback";
 import { FollowUpThread, RegenerateButton } from "../FollowUp/FollowUpThread";
 import type { useFollowUps } from "../FollowUp/useFollowUps";
 
@@ -29,6 +31,7 @@ export function AnswerView({
   followUps,
   onRegenerate,
   onDeepResearch,
+  feedback,
   listOnly = false,
 }: {
   question: string;
@@ -51,6 +54,8 @@ export function AnswerView({
   followUps: ReturnType<typeof useFollowUps>;
   onRegenerate: () => void;
   onDeepResearch: (question: string) => void;
+  /** The run's ratings: the answer and each follow-up turn can be rated. */
+  feedback: FeedbackState;
   /** A list-only search followed up on: no answer, only a note pointing at the evidence column. */
   listOnly?: boolean;
 }) {
@@ -97,7 +102,12 @@ export function AnswerView({
           <Button size="xs" variant="ghost" icon={FlaskConical} onClick={() => onDeepResearch(question)}>
             {t("search.toDeepResearch")}
           </Button>
-          {!listOnly && <SourceCheckNote className="ml-auto pl-2" />}
+          {!listOnly && (
+            <span className="ml-auto flex items-center gap-2 pl-2">
+              <SourceCheckNote />
+              <RunFeedback feedback={feedback} />
+            </span>
+          )}
         </div>
       )}
       <FollowUpThread
@@ -106,6 +116,7 @@ export function AnswerView({
         copyDocument={(turn) => answerDocument(turn.answer)}
         onRegenerate={followUps.regenerate}
         busy={followUps.running}
+        feedback={feedback}
         onDeepResearch={(turn) => onDeepResearch(`${turn.question}\n\n${t("followUp.drContext", { question })}`)}
       />
       {followUps.loadError != null && (

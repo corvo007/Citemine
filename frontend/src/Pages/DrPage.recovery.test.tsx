@@ -13,6 +13,7 @@ vi.mock("@/Lib/Api/Client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()), api: {
   getQuery: vi.fn().mockResolvedValue({ question: "Recovery test", searchMode: "deep_research" }),
   listFollowUps: vi.fn().mockResolvedValue([]),
+  listFeedback: vi.fn().mockResolvedValue([]),
 } }));
 
 beforeEach(() => {
@@ -22,6 +23,7 @@ beforeEach(() => {
     question: "Recovery test", searchMode: "deep_research", status: "running", libraryId: "default", libraryScope: "library", listOnly: false, preference: "balanced", mentions: [],
   });
   vi.mocked(api.listFollowUps).mockResolvedValue([]);
+  vi.mocked(api.listFeedback).mockResolvedValue([]);
   useDrStore.setState(initialDrRunState);
   Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: vi.fn() });
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");

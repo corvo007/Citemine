@@ -88,6 +88,13 @@ POST /api/telemetry { action: "set", enabled } | { action: "acknowledge" } | { a
 POST /api/telemetry/sentry → 页面的 Sentry envelope 隧道：只转发本构建 DSN 的 envelope，event 项经守护进程再清洗凭证；未启用时 503，非 envelope 400，别的 DSN 403
 ```
 
+反馈（11-29，`Routes/Feedback.ts`，`Services/Feedback/`）：
+
+```
+GET  /api/feedback/:queryId → Feedback[]：该运行的回答 / 综述（followUpId: null）与各条追问的评价 { queryId, followUpId, rating, tags, comment, sent, updatedAt }
+POST /api/feedback { queryId, followUpId?, rating: "up"|"down", tags: FeedbackTag[], comment? } → Feedback；同一结果再评覆盖旧评价；标签须属于该评价（👍 / 👎 各一组，Types/Feedback.ts），否则 422；运行或追问不存在 404。随反馈把完整运行（回答 / 综述、证据段落、DR 事件日志、追问线程）作为 feedback 文件送 collector，与遥测开关无关，总带安装 ID
+```
+
 所有客户端带 `X-CiteMine-Client: web|desktop|cli|mcp`（CLI / MCP 显式设置；页面靠 UA 区分桌面与网页），用于 `api_requests` 按客户端计数；`/api/telemetry*` 本身不计数。
 
 守护进程由 supervisor 拉起（11-23，`src/Supervisor.ts`）：`ensureDaemon` 分离出 `CITEMINE_ROLE=supervisor` 进程，它再以 `CITEMINE_ROLE=daemon` 启动服务并等待，后端 stderr 写入 `logs/daemon-stderr.log`（每次启动清空，默认只含 warn 及以上），supervisor 以后端的退出码退出。

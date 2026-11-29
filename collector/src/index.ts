@@ -20,7 +20,7 @@ export interface Env {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** `<mode>/<date>/<installId>/<runId>.json.gz`, as RunUpload.ts names it. */
 const KEY =
-  /^(?:local|online|hybrid|deep_research|follow_up)\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\/[A-Za-z0-9_.-]{1,120}\.json\.gz$/;
+  /^(?:local|online|hybrid|deep_research|follow_up|feedback)\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\/[A-Za-z0-9_.-]{1,120}\.json\.gz$/;
 const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 
 function reply(status: number, body: string): Response {

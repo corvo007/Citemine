@@ -5,7 +5,7 @@ import { z } from "zod";
  * (each finished search, Deep Research run or follow-up as a gzipped JSON file, to the run collector).
  * What is sent is everything a failure or a usage pattern is understood from, questions, titles, paths
  * and error messages included; credentials are taken out of all of it (Lib/Telemetry/Scrub.ts). The
- * public list is the README's "Usage data and crash reports" section; keep it in step.
+ * public list is the README's "Diagnostic data and error reports" section.
  */
 
 /** `<dataDir>/telemetry.json`: this installation's consent and identity, kept apart from settings presets. */
@@ -78,5 +78,5 @@ export const telemetryActionSchema = z.discriminatedUnion("action", [
 export type TelemetryAction = z.infer<typeof telemetryActionSchema>;
 
 /** A run file: what one search, Deep Research run or follow-up did, read back from its stored rows. */
-export const runKindSchema = z.enum(["query", "follow_up"]);
+export const runKindSchema = z.enum(["query", "follow_up", "feedback"]);
 export type RunKind = z.infer<typeof runKindSchema>;

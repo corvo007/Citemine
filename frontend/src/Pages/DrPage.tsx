@@ -24,6 +24,7 @@ import { ResearchNotesView } from "./Dr/ResearchNotes";
 import { RunActions, RunEndNotice, DrTabButton, runPhase } from "./Dr/RunControls";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./FollowUp/Composer";
 import { useFollowUps } from "./FollowUp/useFollowUps";
+import { useFeedback } from "@/Features/Feedback/useFeedback";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
@@ -108,6 +109,7 @@ export function DrPage() {
   // Agent runs, as the timeline shows them: an agent that runs twice (a second revision) is two cards.
   const agentRuns = useMemo(() => blocks.filter((block) => block.kind === "agent").length, [blocks]);
   const followUps = useFollowUps(routeQueryId ?? null);
+  const feedback = useFeedback(routeQueryId ?? null);
   const [quote, setQuote] = useState<string | null>(null);
   const followUpInputRef = useRef<HTMLTextAreaElement>(null);
   const reportRef = useRef<HTMLDivElement>(null);
@@ -555,6 +557,7 @@ export function DrPage() {
                 followUps={followUps.turns}
                 followUpEvidence={followUps.evidence}
                 onRegenerateFollowUp={followUps.regenerate}
+                feedback={feedback}
                 followUpBusy={followUps.running}
                 running={isRunning}
                 onViewTimeline={() => setTab("timeline")}

@@ -194,7 +194,7 @@ CiteMine itself is free and open source with no monthly subscription or run caps
 <details>
 <summary><b>Are my PDFs or questions uploaded or used for training?</b></summary>
 
-Your PDF files, vector indices and database stay in your local directory and are not used for training. Relevant passages are sent directly to your configured model API when you run a query (or nothing leaves your machine at all when using local Ollama / vLLM). Institutional full-text downloads run through your own browser session; cookies never leave your browser. **Official builds upload usage data by default**, including your questions, answers and reports, evidence passages, paper titles and file names (never your keys), to debug problems; you can turn it off at any time, see [Usage data and crash reports](#telemetry).
+Your PDF files, vector indices and database stay in your local directory and are not used for training. Relevant passages are sent directly to your configured model API when you run a query (or nothing leaves your machine at all when using local Ollama / vLLM). Institutional full-text downloads run through your own browser session; cookies never leave your browser. Official builds collect anonymous diagnostic data and error reports to help us keep improving stability; you can turn this off at any time, see [Diagnostic data and error reports](#telemetry).
 
 </details>
 
@@ -276,25 +276,13 @@ Open `http://127.0.0.1:3000` and enter your API key during onboarding. Library d
 
 <a id="telemetry"></a>
 
-## Usage data and crash reports
+## Diagnostic data and error reports
 
-Official builds (the desktop app and the release CLI) send usage data and crash reports, to debug problems on other people's machines and to see how features are used. Nothing is sent before the first-run notice has been shown (a banner in the app; one line on stderr for the CLI and MCP).
+This app collects anonymous diagnostic data and error reports to help us keep improving its stability. Official builds (the desktop app and the release CLI) start only after the first-run notice has been shown (a banner in the app; one line on stderr for the CLI and MCP); API keys, tokens and other credentials are removed before anything is sent.
 
-**Your content is sent**: questions, Deep Research topics and follow-ups; plans, evidence passages, full answers and reports; paper titles, DOIs, file names, paths and library names; error messages, stack traces and the log leading up to an error; settings changes; clicks and page changes; MCP tool arguments and results.
+Answers, reports and evidence passages are sent only when you rate a result with 👍 / 👎 and submit the feedback, together with that feedback; feedback does not depend on the switch below.
 
-**Only credentials are removed**: your configured API keys and tokens, the Zotero / Better BibTeX token, `CITEMINE_AUTH_TOKEN`, user names and passwords in URLs and parameters such as `?api_key=` become `<redacted>` before anything leaves your machine. At start the service also cuts its environment to an allowlist of variables CiteMine uses and wipes the others' values natively, so keys your shell holds for other programs (`OPENAI_API_KEY`, `AWS_*`) do not end up in a native crash dump either.
-
-It goes to three places:
-
-| Where | What |
-| --- | --- |
-| Sentry | Unexpected errors and crashes: message, source lines and local variables, the preceding log (breadcrumbs), warning and error logs, page crashes; native crashes (ONNX Runtime, NCNN, MuPDF and so on) as minidumps |
-| Mixpanel | Events: the startup configuration, each quick search, DR run, follow-up and ingest with its outcome and stage timings, each LLM / embedding / rerank / OCR call with model, tokens and time, each DR event, per-source success rates, settings changes, page clicks, MCP tool calls |
-| CiteMine's own storage (Cloudflare R2) | A complete run file (gzipped JSON) after each quick search, DR run and follow-up: question, plan, evidence with passages, answer or report, pipeline trace, DR event log |
-
-A random installation ID (created when the notice is shown) links the three.
-
-**Turn it off**: Settings → About, `citemine telemetry disable`, or the environment variable `DO_NOT_TRACK=1` (also `CITEMINE_TELEMETRY_DISABLED=1`). It is always off when `CI` is set. Turning it off stops sending at once and drops the queue; the native crash handler cannot be removed from a running process, and stops uploading. `CITEMINE_TELEMETRY_DEBUG=1` prints everything that would be sent to stderr instead of sending it. A copy built from source carries no keys and sends nothing. The implementation is in [`src/Lib/Telemetry/`](src/Lib/Telemetry/).
+**Turn it off**: Settings → About, `citemine telemetry disable`, or the environment variable `DO_NOT_TRACK=1` (also `CITEMINE_TELEMETRY_DISABLED=1`). It is always off when `CI` is set. `CITEMINE_TELEMETRY_DEBUG=1` prints everything that would be sent to stderr instead of sending it. A copy built from source carries no keys and sends nothing. The implementation is in [`src/Lib/Telemetry/`](src/Lib/Telemetry/).
 
 ---
 

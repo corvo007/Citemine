@@ -280,6 +280,36 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - 法务（§6.2）在内容全收后更重要：问题原文与论文标题跨境传到 Sentry / Mixpanel / R2，PIPL / GDPR 下需要更明确的告知，发版前请用户定。
 - 送达率（§5.3）照旧上线后看；run collector 走自有域名，Sentry / Mixpanel 仍直连。
 
+## 9. 11-29 夜第二次修正：回答随反馈走，文案弱化
+
+### 9.1 用户的决定
+
+- **回答、综述、证据段落原文不默认上传**：「收集问题就可以了（用户是如何提问的）」；看回答靠反馈。证据段落原文「单独上传也没用」，也只随反馈走（另有付费全文版权风险）。
+- **反馈**：拇指 + 原因标签或自定义文本框；只有点了提交才上传；**与遥测开关独立**（关了遥测也能反馈）；**总带安装 ID**（没有就生成一个，不算展示了提示）。
+- **trace 用 run ID 关联**：trace 仍在运行结束时进 run 文件，反馈文件带 `runId`，两者在 collector 里按同一 run ID 对上；不在反馈时重建 trace。
+- **标签**：👎 引用不支持论断 / 漏了关键论文 / 答非所问 / 事实或数字错误 / 太长或啰嗦 / 语言不对 / 其他；👍 准确 / 引用可靠 / 省了时间 / 其他。
+- **文案**：所有对外文案统一为「本应用会收集匿名诊断数据及错误报告，以帮助我们持续改进产品稳定性。」（首次提示、关于页、CLI / MCP 提示、README、网站）。反馈面板另写明「发送后，本次的问题、证据与回答会随反馈一起发给 CiteMine 开发者」。
+- **未定、暂不动**：检索问题是否默认收（现状：收）；首次提示的形式（现状：顶部横条）。
+
+### 9.2 VS Code 先例的更正
+
+§2.4 把 VS Code 与 Next.js / Homebrew 并列为「默认开」，这是对的（`telemetry.telemetryLevel` 默认 `all`），但不能当「默认收用户输入」的先例：VS Code 文档写明不收代码、文件内容与项目名，栈去掉用户路径；首次提示只是欢迎页页脚一行「VS Code collects usage data. Read our privacy statement and learn how to opt out.」（`gettingStarted.ts` `buildTelemetryFooter`），官网只在下载按钮下一句「By using VS Code, you agree to its license and privacy statement」。2018 年 GDPR 前后曾弹通知（microsoft/vscode#47284），社区长期批评默认开 + 弱提示。
+
+### 9.3 实现
+
+- `Services/Telemetry/RunRecord.ts`：`runOutline`（run 文件）去掉 `answer` / `rawAnswer` / 段落原文，只留长度；证据保留论文元数据、排名、各级分数、`readByAnswer`、章节、抽取问题；DR 事件日志里产出文字的事件（agent 笔记 / 思考、报告流、写作材料、向用户提问）只留长度，其余（工具调用、分解、评估分数、大纲、审稿意见）原样。`runInFull`（反馈文件）是完整运行。追问同理（`followUpOutline` / `followUpInFull`）。
+- `Lib/Telemetry/RunUpload.ts`：文件自带 installId（sidecar `.meta` 记 key / installId / kind）；outbox 发送不再看遥测开关，守护进程启动即开始；关掉遥测时丢掉排队中的 run 文件、保留反馈文件；发送中途排进来的文件立刻再走一轮。
+- `feedback` 表（`DB/Schema.ts`，主键为被评结果的 ID：追问的或运行的），`Services/Feedback/`，`Routes/Feedback.ts`；collector 接受 `feedback/` 目录。
+- 前端 `Features/Feedback/`：`FeedbackButtons`（拇指 → 对话框：标签、文本框、说明、发送）、`useFeedback`（重开运行时回显）；挂在快搜回答操作栏、DR 综述标题旁、每条追问操作栏。
+- 修了一个旧 bug：`isTelemetryActive()` 原来是「Mixpanel 或 Sentry 有一个在跑」，只配了 collector 的构建永远不算开，run 文件一条都不发；改为 `startTelemetry` 成功即为开。
+
+### 9.4 验证（11-29，临时数据目录，本地 wrangler + 假 LLM）
+
+- 遥测未开（未展示提示）时提交反馈：生成 installId（`noticeShownAt` 仍为 null），反馈文件到达 collector（201），内含评价、`runId`、完整运行（回答 92 字）；评论里夹的 `sk-…` key 变成 `<redacted-key>`；标签与评价不符 422；不存在的运行 404；再评覆盖旧评价、GET 只回最新一条。
+- 遥测开启后一次快搜：run 文件进 `local/…`，`query` 里无 `answer` / `rawAnswer` 字段，有 `answerChars`，trace 15 个 span；同一运行的反馈文件 `runId` 与之相同。
+- 关掉遥测：outbox 里排队的 run 文件被删、反馈文件保留；关着时再提交反馈照样入队。
+- 后端 tsc / ESLint、前端 tsc / Vitest 80 文件 321 条（新增 `FeedbackButtons.test.tsx` 2 条）通过。
+
 ## 7. 来源
 
 **技术文档**：docs.sentry.io（options、tunneling、Node install / bundler / SEA、data-collected）、github.com/getsentry/sentry-javascript MIGRATION.md、sentry.help/en/articles/13965163、developer.mixpanel.com/reference/track-event、docs.mixpanel.com（geolocation、project-token、pricing）、amplitude.com/docs/apis/analytics/http-v2、posthog.com/docs/privacy/data-collection

@@ -15,7 +15,7 @@ import type * as ApiClient from "@/Lib/Api/Client";
 vi.mock("@/Lib/Sse/Stream", () => ({ reconnectQuery: vi.fn(), streamQuery: vi.fn(), regenerateQuery: vi.fn() }));
 vi.mock("@/Lib/Api/Client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
-  api: { getQuery: vi.fn(), listFollowUps: vi.fn(), cancelQuery: vi.fn(), resumeDr: vi.fn() },
+  api: { getQuery: vi.fn(), listFollowUps: vi.fn(), listFeedback: vi.fn().mockResolvedValue([]), cancelQuery: vi.fn(), resumeDr: vi.fn() },
 }));
 
 function deferred() {
@@ -44,6 +44,7 @@ beforeEach(() => {
   vi.mocked(reconnectQuery).mockReset();
   vi.mocked(streamQuery).mockReset();
   vi.mocked(api.listFollowUps).mockResolvedValue([]);
+  vi.mocked(api.listFeedback).mockResolvedValue([]);
   vi.mocked(api.getQuery).mockImplementation(async (id) => ({
     question: id === "q-history" ? "Cancelled historical question" : "Live question",
     searchMode: "hybrid", status: id === "q-history" ? "cancelled" : "running",

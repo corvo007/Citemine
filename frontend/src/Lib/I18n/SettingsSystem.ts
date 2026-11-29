@@ -56,10 +56,10 @@ export const settingsSystemStrings = {
     aboutPrivacyTitle: "数据与隐私",
     aboutPrivacyDesc:
       "论文 PDF、正文索引、向量库与配置均保存在本机数据目录中，不会上传到第三方服务器或用于模型训练。检索与生成请求直接发往你自行配置的模型与文献服务商。",
-    aboutTelemetryLabel: "发送使用数据与崩溃报告",
+    aboutTelemetryLabel: "发送匿名诊断数据及错误报告",
     aboutTelemetryHint:
-      "包括检索问题、回答与综述、证据段落、论文标题与文件名、各步骤耗时与错误信息、页面操作与设置，用于排查问题和改进产品。API Key、Token 等密钥不会发送。设置环境变量 DO_NOT_TRACK=1 也可关闭。",
-    aboutTelemetryDetails: "发送了什么",
+      "本应用会收集匿名诊断数据及错误报告，以帮助我们持续改进产品稳定性。设置环境变量 DO_NOT_TRACK=1 也可关闭。",
+    aboutTelemetryDetails: "了解更多",
     aboutTelemetryEnvOff: "已被环境变量 {{name}} 关闭。",
     aboutTelemetryUnconfigured: "当前版本不含遥测密钥（自行从源码构建），不会发送任何数据。",
   },
@@ -119,10 +119,10 @@ export const settingsSystemStrings = {
     aboutPrivacyTitle: "Data & Privacy",
     aboutPrivacyDesc:
       "Your PDFs, full-text indices, vector store, and settings stay locally in the data directory and are never sent to third-party servers for training. Search and generation requests go directly to the providers you configure.",
-    aboutTelemetryLabel: "Send usage data and crash reports",
+    aboutTelemetryLabel: "Send anonymous diagnostic data and error reports",
     aboutTelemetryHint:
-      "Includes your questions, answers and reports, evidence passages, paper titles and file names, step timings and errors, page interactions and settings, to find problems and improve the app. API keys and tokens are never sent. Also off with DO_NOT_TRACK=1.",
-    aboutTelemetryDetails: "What is sent",
+      "This app collects anonymous diagnostic data and error reports to help us keep improving its stability. Also off with DO_NOT_TRACK=1.",
+    aboutTelemetryDetails: "Learn more",
     aboutTelemetryEnvOff: "Turned off by the environment variable {{name}}.",
     aboutTelemetryUnconfigured: "This build carries no telemetry keys (built from source), so nothing is sent.",
   },

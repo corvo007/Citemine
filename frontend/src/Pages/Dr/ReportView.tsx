@@ -31,6 +31,8 @@ import { SelectionBar, SelectionToggle, usePaperSelection, type PaperSelection }
 import { copyExportDocument } from "@/Features/Export/Clipboard";
 import { CopyButton } from "@/Features/Export/CopyButton";
 import { WordExportButton } from "@/Features/Export/WordExportButton";
+import { RunFeedback } from "@/Features/Feedback/RunFeedback";
+import type { FeedbackState } from "@/Features/Feedback/useFeedback";
 import { readOutline } from "@/Lib/Outline";
 import type { DrTimelineEvent } from "@/Stores/DrStore";
 import { FollowUpThread } from "@/Pages/FollowUp/FollowUpThread";
@@ -68,6 +70,7 @@ export function ReportView({
   followUpEvidence,
   onRegenerateFollowUp,
   followUpBusy,
+  feedback,
   running = false,
   onViewTimeline,
   floatingBoxBelow = false,
@@ -86,6 +89,8 @@ export function ReportView({
   onRegenerateFollowUp: (turn: FollowUpTurn) => void;
   /** A follow-up is running; only one runs at a time. */
   followUpBusy: boolean;
+  /** The run's ratings: the report and each follow-up turn can be rated. */
+  feedback: FeedbackState;
   running?: boolean;
   onViewTimeline?: () => void;
   /** The follow-up box floats over the bottom of the report: it ends with room to scroll past the box. */
@@ -296,6 +301,7 @@ export function ReportView({
                     })
                   }
                 />
+                {!running && <RunFeedback feedback={feedback} />}
               </div>
             </header>
           )}
@@ -343,6 +349,7 @@ export function ReportView({
                 }
                 onRegenerate={onRegenerateFollowUp}
                 busy={followUpBusy}
+                feedback={feedback}
               />
             </>
           ) : (

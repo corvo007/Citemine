@@ -77,7 +77,7 @@ describe("TelemetrySetting", () => {
     const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...FRESH, enabled: false, noticeShown: true });
     render(<TelemetrySetting onError={vi.fn()} />);
 
-    const box = await screen.findByRole("checkbox", { name: /发送使用数据与崩溃报告/u });
+    const box = await screen.findByRole("checkbox", { name: /发送匿名诊断数据及错误报告/u });
     expect(box).toBeChecked();
     fireEvent.click(box);
     await waitFor(() => expect(action).toHaveBeenCalledWith({ action: "set", enabled: false }));

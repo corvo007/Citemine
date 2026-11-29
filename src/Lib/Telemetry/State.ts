@@ -31,6 +31,19 @@ export function updateTelemetryState(patch: Partial<TelemetryState>): TelemetryS
   return writeTelemetryState({ ...readTelemetryState(), ...patch });
 }
 
+/**
+ * The install ID a feedback file is filed under. Feedback is sent whether telemetry is on or off (the
+ * user chose to send it), always with this installation's ID; one is created here if the notice has not
+ * been shown yet, without counting as the notice.
+ */
+export function installIdForFeedback(): string {
+  const state = readTelemetryState();
+  if (state.installId != null) return state.installId;
+  const installId = randomUUID();
+  writeTelemetryState({ ...state, installId });
+  return installId;
+}
+
 /** The notice has been shown: the install ID exists from now on, never before. */
 export function acknowledgeTelemetryNotice(): TelemetryState {
   const state = readTelemetryState();

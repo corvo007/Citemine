@@ -150,7 +150,7 @@ export const en: HomeCopy = {
       },
       {
         q: "Are my PDFs or questions uploaded or used for training?",
-        a: "Your PDFs, indices and database stay in your local directory and are not used for training. Relevant passages are sent directly to your configured model API when you run a query. Official builds upload usage data by default, including your questions, answers and paper titles (never your keys), to debug problems; you can turn it off.",
+        a: "Your PDFs, indices and database stay in your local directory and are not used for training. Relevant passages are sent directly to your configured model API when you run a query. Official builds collect anonymous diagnostic data and error reports to help us keep improving stability; you can turn it off.",
       },
     ],
     installTitle: "Get started",

@@ -194,7 +194,7 @@ MCP 服务和桌面界面共用同一个本地文献库与守护进程；`comman
 <details>
 <summary><b>我的 PDF 和研究问题会上传或用于训练吗？</b></summary>
 
-PDF 文件、向量索引与数据库存在本机目录，不用于训练。发起问答或综述时，相关原文片段会直接发往你自填的模型 API（全切本机 Ollama / vLLM 时全程不出本机）。通过校园网下载付费全文走你自己的浏览器，Cookie 不离开浏览器。**官方安装包默认会上传使用数据**：你的研究问题、回答与综述、证据段落、论文标题与文件名都包括在内（密钥除外），用于排查问题；可随时关闭，见下方[使用数据与崩溃报告](#telemetry)。
+PDF 文件、向量索引与数据库存在本机目录，不用于训练。发起问答或综述时，相关原文片段会直接发往你自填的模型 API（全切本机 Ollama / vLLM 时全程不出本机）。通过校园网下载付费全文走你自己的浏览器，Cookie 不离开浏览器。官方安装包会收集匿名诊断数据及错误报告，以帮助我们持续改进产品稳定性，可随时关闭，见下方[诊断数据与错误报告](#telemetry)。
 
 </details>
 
@@ -276,25 +276,13 @@ CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 
 <a id="telemetry"></a>
 
-## 使用数据与崩溃报告
+## 诊断数据与错误报告
 
-官方安装包（桌面应用与 CLI 发布包）会发送使用数据与崩溃报告，用来排查别人电脑上出的问题、了解功能怎么被用。首次提示展示之前不发送任何数据（应用里是顶部横条，CLI 与 MCP 在 stderr 打印一行）。
+本应用会收集匿名诊断数据及错误报告，以帮助我们持续改进产品稳定性。官方安装包（桌面应用与 CLI 发布包）首次提示展示之后才开始收集（应用里是顶部横条，CLI 与 MCP 在 stderr 打印一行）；API Key、Token 等凭证在发送前去掉。
 
-**会发送内容本身**：检索问题、Deep Research 题目与追问；规划、证据段落原文、回答与综述全文；论文标题、DOI、文件名、路径与库名；错误信息、调用栈与出错时的日志；设置的改动；页面上的点击与跳转；MCP 工具调用的参数与返回。
+回答、综述与证据原文只在你点了 👍 / 👎 并提交反馈时，随那条反馈一起发送；反馈与这里的开关无关。
 
-**唯一去掉的是凭证**：你配置的 API Key、Token、Zotero / Better BibTeX 令牌、`CITEMINE_AUTH_TOKEN`、网址里的用户名密码和 `?api_key=` 这类参数，在离开本机前替换成 `<redacted>`。服务启动时还会把环境变量裁到 CiteMine 用得到的白名单，并在原生层抹掉其余变量的值，所以 shell 里给别的程序设的密钥（`OPENAI_API_KEY`、`AWS_*` 等）也不会出现在原生崩溃转储里。
-
-发往三处：
-
-| 去处 | 内容 |
-| --- | --- |
-| Sentry | 意外错误与崩溃：错误信息、源码行与局部变量、之前的日志（面包屑）、警告与错误日志、页面崩溃；原生崩溃（ONNX Runtime、NCNN、MuPDF 等）以 minidump 上报 |
-| Mixpanel | 事件：启动配置、每次快搜 / DR / 追问 / 入库的结果与各阶段耗时、每次大模型 / 向量 / 重排 / OCR 调用的模型、token 与耗时、每条 DR 事件、各数据源成功率、设置改动、页面点击、MCP 工具调用 |
-| CiteMine 自己的存储（Cloudflare R2） | 每次快搜、DR 与追问结束后的完整运行文件（gzip JSON）：问题、规划、证据与段落、回答或综述、流水线追踪、DR 事件日志 |
-
-一个随机安装 ID（展示提示时生成）把三处关联起来。
-
-**关闭方式**：设置 → 关于；`citemine telemetry disable`；或环境变量 `DO_NOT_TRACK=1`（`CITEMINE_TELEMETRY_DISABLED=1` 亦可）。设置了 `CI` 时始终关闭。关闭后立即停止发送并丢弃队列；原生崩溃处理器无法从运行中的进程卸载，关闭后它不再上传。`CITEMINE_TELEMETRY_DEBUG=1` 会把将要发送的内容打印到 stderr 而不发送。自行从源码构建的版本不含密钥，不发送任何数据。实现见 [`src/Lib/Telemetry/`](src/Lib/Telemetry/)。
+**关闭方式**：设置 → 关于；`citemine telemetry disable`；或环境变量 `DO_NOT_TRACK=1`（`CITEMINE_TELEMETRY_DISABLED=1` 亦可）。设置了 `CI` 时始终关闭。`CITEMINE_TELEMETRY_DEBUG=1` 会把将要发送的内容打印到 stderr 而不发送。自行从源码构建的版本不含密钥，不发送任何数据。实现见 [`src/Lib/Telemetry/`](src/Lib/Telemetry/)。
 
 ---
 

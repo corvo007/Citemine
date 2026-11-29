@@ -470,3 +470,30 @@ export const followUps = sqliteTable(
   },
   (table) => [uniqueIndex("idx_followups_query_seq").on(table.queryId, table.seq)],
 );
+
+/**
+ * The user's rating of a quick-search answer, a Deep Research report or a follow-up turn: one row per
+ * rated result, replaced when the user rates it again. Submitting it also sends a feedback file with
+ * the run to the run collector (Services/Feedback/Feedback.ts).
+ */
+export const feedback = sqliteTable(
+  "feedback",
+  {
+    /** The rated result's own ID (the follow-up's, else the query's): one row per result. */
+    id: text("id").primaryKey(),
+    queryId: text("query_id")
+      .notNull()
+      .references(() => queries.id, { onDelete: "cascade" }),
+    /** The rated follow-up turn; null when the run's own answer or report is rated. */
+    followUpId: text("followup_id").references(() => followUps.id, { onDelete: "cascade" }),
+    rating: text("rating", { enum: ["up", "down"] }).notNull(),
+    /** JSON FeedbackTag[]. */
+    tags: text("tags").notNull().default("[]"),
+    comment: text("comment"),
+    /** The feedback file's key in the run collector; null when this build has no collector. */
+    fileKey: text("file_key"),
+    createdAt: text("created_at").default(sql`(datetime('now'))`),
+    updatedAt: text("updated_at").default(sql`(datetime('now'))`),
+  },
+  (table) => [index("idx_feedback_query").on(table.queryId)],
+);

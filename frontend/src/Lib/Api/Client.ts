@@ -15,6 +15,7 @@ import {
 } from "@/Types/Daemon";
 import { discourseSpansResponseSchema } from "@/Types/Discourse";
 import { telemetryStatusSchema, type TelemetryAction } from "@/Types/Telemetry";
+import { feedbackSchema, type FeedbackBody } from "@/Types/Feedback";
 import type { LibraryDeletionImpact, PaperMention } from "@/Types/Library";
 import { queryGroupSchema, type QueryGroupAction } from "@/Types/QueryHistory";
 import type {
@@ -133,11 +134,16 @@ export const api = {
   },
   exportDaemonDiagnostics: async () =>
     daemonDiagnosticsExportSchema.parse(await apiFetch<unknown>("/api/daemon/logs/export")),
-  /** Usage data and crash reports: the switch, the notice and the page's events. */
+  /** Diagnostic data and error reports: the switch, the notice and the page's events. */
   telemetryStatus: async (signal?: AbortSignal) =>
     telemetryStatusSchema.parse(await apiFetch<unknown>("/api/telemetry", { signal })),
   telemetryAction: async (body: TelemetryAction) =>
     telemetryStatusSchema.parse(await apiFetch<unknown>("/api/telemetry", { method: "POST", body: JSON.stringify(body) })),
+  /** Ratings of a run's answer or report and of its follow-up turns. */
+  listFeedback: async (queryId: string, signal?: AbortSignal) =>
+    feedbackSchema.array().parse(await apiFetch<unknown>(`/api/feedback/${encodeURIComponent(queryId)}`, { signal })),
+  submitFeedback: async (body: FeedbackBody) =>
+    feedbackSchema.parse(await apiFetch<unknown>("/api/feedback", { method: "POST", body: JSON.stringify(body) })),
   /** The saved connection: is the local API answering, and the Debug Bridge (null: no token)? */
   zoteroStatus: async () =>
     zoteroStatusSchema.parse(

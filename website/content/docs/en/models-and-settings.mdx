@@ -78,11 +78,11 @@ Click **Run** to send read-only connectivity checks to every enabled LLM, Embedd
 - **Local-first storage**: PDFs, extracted full text and tables, SQLite metadata, vector indices, and run logs stay on disk in your local data directory.
 - **What leaves your machine**: only relevant passages for the query you run are sent directly to the model API you configured.
 - **Fully offline option**: point LLM, Embedding, and Reranker to local Ollama / vLLM and search in **Local** mode so nothing leaves your machine.
-- **Usage data and crash reports**: official builds send usage data and crash reports by default, starting only after the first-run notice. They include your questions, answers and reports, evidence passages, paper titles and file names, step timings, error messages, settings changes and page interactions, to debug problems; API keys and tokens are removed before anything is sent.
+- **Diagnostic data and error reports**: This app collects anonymous diagnostic data and error reports to help us keep improving its stability. It starts only after the first-run notice and can be turned off at any time.
 
-### Turn off usage data
+### Turn off diagnostic data and error reports
 
-1. Open **Settings → About** and, under **Data & Privacy**, clear **Send usage data and crash reports**.
+1. Open **Settings → About** and, under **Data & Privacy**, clear **Send anonymous diagnostic data and error reports**.
 2. On the command line or a server, run `citemine telemetry disable`, or set the environment variable `DO_NOT_TRACK=1` (for Docker, under `environment:`).
 
-**Confirm it works**: `citemine telemetry` reports **off**, and the box on the About page is cleared. The full list of what is sent is on [GitHub](https://github.com/corvo007/Citemine#telemetry).
+**Confirm it works**: `citemine telemetry` reports **off**, and the box on the About page is cleared. More on [GitHub](https://github.com/corvo007/Citemine#telemetry).

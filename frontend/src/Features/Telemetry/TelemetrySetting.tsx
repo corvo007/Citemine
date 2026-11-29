@@ -7,7 +7,7 @@ import type { UiMessage } from "@/Lib/I18n/Message";
 import { useTelemetryStore } from "@/Features/Telemetry/Telemetry";
 import { TELEMETRY_DOCS_URL } from "@/Features/Telemetry/TelemetryNotice";
 
-/** The About page's switch for usage data and crash reports, with why it is off when it is. */
+/** The About page's switch for diagnostic data and error reports, with why it is off when it is. */
 export function TelemetrySetting({ onError }: { onError: (msg: UiMessage) => void }) {
   const { t } = useTranslation();
   const { status, load, act } = useTelemetryStore();
