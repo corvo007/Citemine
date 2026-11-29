@@ -133,7 +133,7 @@ export const api = {
   },
   exportDaemonDiagnostics: async () =>
     daemonDiagnosticsExportSchema.parse(await apiFetch<unknown>("/api/daemon/logs/export")),
-  /** Anonymous usage statistics and crash reports: the switch, the notice and the page's events. */
+  /** Usage data and crash reports: the switch, the notice and the page's events. */
   telemetryStatus: async (signal?: AbortSignal) =>
     telemetryStatusSchema.parse(await apiFetch<unknown>("/api/telemetry", { signal })),
   telemetryAction: async (body: TelemetryAction) =>

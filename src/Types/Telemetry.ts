@@ -5,7 +5,7 @@ import { z } from "zod";
  * (each finished search, Deep Research run or follow-up as a gzipped JSON file, to the run collector).
  * What is sent is everything a failure or a usage pattern is understood from, questions, titles, paths
  * and error messages included; credentials are taken out of all of it (Lib/Telemetry/Scrub.ts). The
- * public list is the README's "Anonymous usage statistics and crash reports" section; keep it in step.
+ * public list is the README's "Usage data and crash reports" section; keep it in step.
  */
 
 /** `<dataDir>/telemetry.json`: this installation's consent and identity, kept apart from settings presets. */

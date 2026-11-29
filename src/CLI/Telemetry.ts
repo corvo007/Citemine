@@ -1,4 +1,4 @@
-/** `citemine telemetry`: show, enable or disable anonymous usage statistics and crash reports. */
+/** `citemine telemetry`: show, enable or disable usage data and crash reports. */
 
 import type { Command } from "commander";
 import { ensureDaemon, daemonFetch } from "@/Lib/Server/DaemonClient";
@@ -7,7 +7,7 @@ import { out, G, R, Y, D, X } from "@/CLI/Output";
 
 function describe(status: TelemetryStatus): string {
   const lines = [
-    `Anonymous usage statistics and crash reports: ${status.active ? `${G}on${X}` : `${R}off${X}`}`,
+    `Usage data and crash reports: ${status.active ? `${G}on${X}` : `${R}off${X}`}`,
     `  your choice: ${status.enabled ? "enabled" : "disabled"}`,
   ];
   if (status.disabledByEnv != null) lines.push(`  ${Y}turned off by ${status.disabledByEnv}${X}`);
@@ -27,14 +27,14 @@ async function run(body?: { action: "set"; enabled: boolean }): Promise<void> {
 export function registerTelemetryCommands(program: Command): void {
   const telemetry = program
     .command("telemetry")
-    .description("Anonymous usage statistics and crash reports (status | enable | disable)");
+    .description("Usage data and crash reports (status | enable | disable)");
   telemetry
     .command("status", { isDefault: true })
     .description("Show whether anything is sent and why")
     .action(() => run());
   telemetry
     .command("enable")
-    .description("Send anonymous usage statistics and crash reports")
+    .description("Send usage data and crash reports")
     .action(() => run({ action: "set", enabled: true }));
   telemetry
     .command("disable")

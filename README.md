@@ -194,7 +194,7 @@ MCP 服务和桌面界面共用同一个本地文献库与守护进程；`comman
 <details>
 <summary><b>我的 PDF 和研究问题会上传或用于训练吗？</b></summary>
 
-不会。PDF 原文、向量索引与检索记录全部存在本机目录。只有你发起问答或综述时，相关原文片段会直接发往你自填的模型 API（全切本机 Ollama / vLLM 时全程不出本机）。通过校园网下载付费全文走你自己的浏览器，Cookie 不离开浏览器。官方安装包会发送不含内容的匿名使用统计与崩溃报告，可随时关闭，见下方[匿名使用统计与崩溃报告](#telemetry)。
+PDF 文件、向量索引与数据库存在本机目录，不用于训练。发起问答或综述时，相关原文片段会直接发往你自填的模型 API（全切本机 Ollama / vLLM 时全程不出本机）。通过校园网下载付费全文走你自己的浏览器，Cookie 不离开浏览器。**官方安装包默认会上传使用数据**：你的研究问题、回答与综述、证据段落、论文标题与文件名都包括在内（密钥除外），用于排查问题；可随时关闭，见下方[使用数据与崩溃报告](#telemetry)。
 
 </details>
 
@@ -276,26 +276,25 @@ CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 
 <a id="telemetry"></a>
 
-## 匿名使用统计与崩溃报告
+## 使用数据与崩溃报告
 
-官方安装包（桌面应用与 CLI 发布包）会发送匿名使用统计与崩溃报告，用来发现和修复别人电脑上出的问题。首次提示展示之前不发送任何数据（应用里是顶部横条，CLI 与 MCP 在 stderr 打印一行）。
+官方安装包（桌面应用与 CLI 发布包）会发送使用数据与崩溃报告，用来排查别人电脑上出的问题、了解功能怎么被用。首次提示展示之前不发送任何数据（应用里是顶部横条，CLI 与 MCP 在 stderr 打印一行）。
 
-**绝不发送**：你的检索问题、Deep Research 题目、追问、回答与 prompt；论文标题、DOI、文件名、路径与库名；API Key、服务地址、用户名与主机名。
+**会发送内容本身**：检索问题、Deep Research 题目与追问；规划、证据段落原文、回答与综述全文；论文标题、DOI、文件名、路径与库名；错误信息、调用栈与出错时的日志；设置的改动；页面上的点击与跳转；MCP 工具调用的参数与返回。
 
-**会发送**：一个随机安装 ID（展示提示时生成）、版本号、操作系统与架构，以及下列事件。事件属性只有固定选项、计数和耗时：
+**唯一去掉的是凭证**：你配置的 API Key、Token、Zotero / Better BibTeX 令牌、`CITEMINE_AUTH_TOKEN`、网址里的用户名密码和 `?api_key=` 这类参数，在离开本机前替换成 `<redacted>`。服务启动时还会把环境变量裁到 CiteMine 用得到的白名单，并在原生层抹掉其余变量的值，所以 shell 里给别的程序设的密钥（`OPENAI_API_KEY`、`AWS_*` 等）也不会出现在原生崩溃转储里。
 
-| 事件 | 时机 | 内容 |
-| --- | --- | --- |
-| `app_started` / `daemon_stopped` | 服务启动 / 停止 | 库数量、论文数量区间、启用了哪类大模型 / 向量 / OCR / 检索服务、是否配置 Zotero 或远程访问、系统语言；运行时长与发送失败次数 |
-| `query_completed` | 快搜或 Deep Research 结束 | 模式、完成 / 失败 / 取消、错误码、耗时、证据数、DR 花费 |
-| `follow_up_completed`、`papers_ingested` | 追问 / 上传或 Zotero 导入结束 | 结果、错误码、耗时、论文数 |
-| `provider_attempts` | 约每分钟汇总一次 | 每个数据源的成功、失败次数、失败类别与总耗时 |
-| `api_requests` | 约每分钟汇总一次 | 按客户端（网页、桌面、CLI、MCP）与路由模式（如 `/api/queries/:id`）的请求数与错误数 |
-| `export_completed` | 复制或导出 Word | 格式，以及是回答、综述还是追问 |
+发往三处：
 
-崩溃报告（意外错误与上次后端崩溃）包含错误类型、信息与调用栈，发送前清洗：家目录换成 `~`，网址只留域名，密钥脱敏。由输入、配置或上游服务引起的错误不上报。
+| 去处 | 内容 |
+| --- | --- |
+| Sentry | 意外错误与崩溃：错误信息、源码行与局部变量、之前的日志（面包屑）、警告与错误日志、页面崩溃；原生崩溃（ONNX Runtime、NCNN、MuPDF 等）以 minidump 上报 |
+| Mixpanel | 事件：启动配置、每次快搜 / DR / 追问 / 入库的结果与各阶段耗时、每次大模型 / 向量 / 重排 / OCR 调用的模型、token 与耗时、每条 DR 事件、各数据源成功率、设置改动、页面点击、MCP 工具调用 |
+| CiteMine 自己的存储（Cloudflare R2） | 每次快搜、DR 与追问结束后的完整运行文件（gzip JSON）：问题、规划、证据与段落、回答或综述、流水线追踪、DR 事件日志 |
 
-**关闭方式**：设置 → 关于；`citemine telemetry disable`；或环境变量 `DO_NOT_TRACK=1`（`CITEMINE_TELEMETRY_DISABLED=1` 亦可）。设置了 `CI` 时始终关闭。`CITEMINE_TELEMETRY_DEBUG=1` 会把将要发送的内容打印到 stderr 而不发送。自行从源码构建的版本不含密钥，不发送任何数据。完整清单见 [`src/Types/Telemetry.ts`](src/Types/Telemetry.ts)。
+一个随机安装 ID（展示提示时生成）把三处关联起来。
+
+**关闭方式**：设置 → 关于；`citemine telemetry disable`；或环境变量 `DO_NOT_TRACK=1`（`CITEMINE_TELEMETRY_DISABLED=1` 亦可）。设置了 `CI` 时始终关闭。关闭后立即停止发送并丢弃队列；原生崩溃处理器无法从运行中的进程卸载，关闭后它不再上传。`CITEMINE_TELEMETRY_DEBUG=1` 会把将要发送的内容打印到 stderr 而不发送。自行从源码构建的版本不含密钥，不发送任何数据。实现见 [`src/Lib/Telemetry/`](src/Lib/Telemetry/)。
 
 ---
 

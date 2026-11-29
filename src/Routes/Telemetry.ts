@@ -7,7 +7,7 @@ import { acknowledgeNotice, setTelemetryEnabled, telemetryStatus, track } from "
 import { ServiceUnavailableError } from "@/Lib/Errors/ApiError";
 import { telemetryActionSchema } from "@/Types/Telemetry";
 
-/** Anonymous usage statistics and crash reports: the user's switch, the first-run notice and the page's events. */
+/** Usage data and crash reports: the user's switch, the first-run notice and the page's events. */
 export const telemetryRoute = new Hono();
 
 /** GET /api/telemetry — whether telemetry is on, why not, and what the page's crash reporter needs. */
@@ -15,7 +15,7 @@ telemetryRoute.get(
   "/",
   describeRoute({
     tags: ["System"],
-    summary: "匿名使用统计与崩溃报告的状态",
+    summary: "使用数据与崩溃报告的状态",
     responses: { 200: { description: "TelemetryStatus" } },
   }),
   (c) => c.json(telemetryStatus()),
