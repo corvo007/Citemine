@@ -85,7 +85,8 @@
 - 是否把本地 OCR 后处理（`src/Providers/OCR` 约 3,500 行 TS）搬进 docext 原生模块闭源：只在部分开源 / 闭源路线下有意义，且等提取启发式收敛再搬；只搬页级处理，编排留 TS。见同文档 §4.9
   - **11-23 已定（上面两条）**：完全开源，除开发文档外代码全部公开（含获取层与 prompt），瘦客户端迁移与 OCR 后处理闭源都不做，DR 留本地；`docs/`、私有版 CLAUDE.md 与 rdd skill 不公开。见 `docs/plans/2026-11-23-open-source-release.md`
 - 入库门槛方案 C + 摘要入库方案 B（连同 Zotero 无 PDF 条目仅元数据入库）（`docs/plans/2026-10-22-post-july-review-followups.md`）
-- ChatGPT 订阅登录评估（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`，待评估，未排期）
+- ChatGPT 订阅登录评估（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`，待评估，未排期）。11-25 第三轮竞品扫描补了一手对照：`llm-for-zotero` 已从私调 `~/.codex/auth.json` 改走官方 `codex app-server`，该通道不提供 Embedding（`docs/research/2026-11-25-round3-social-competitor-scan.md` §4.1），评估时先看这条路
+- 个人博客（miosub + CiteMine，不放进 `website/`，正文用户自己写）：定头三篇（建议 A1、B1、C1）与中文先行，定了再搭站（Astro / Hugo 模板 + 自有域名）、写 A1 初稿。见 `docs/plans/2026-11-28-personal-blog-topics.md`
 
 ### 进行中
 
@@ -93,15 +94,16 @@
 
 - **领域数据库** — `docs/plans/2026-07-20-domain-database-integration-design.md`（扩展：`2026-10-19-domain-expansion-implementation.md`、`2026-10-20-regional-regulatory-databases.md`）。Phase 0–2 与 3a（追问接领域工具）已验收并归档；扩展源未跑 LLM DR 测试；3b（快搜管线接领域）等自用信号再启动；不做论文 / 数据库模式开关。自包含与各库记录格式化见 `2026-11-23-self-contained-domain-databases.md`（11-23 已实施，14 个库都已格式化并过了 MCP 黑盒，剩等真实 DR 运行统计工具报错比率）。
 - **桌面版** — `docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md`。macOS arm64 的 SEA 与 DMG 已实测；11-16 修了 docext 在 Windows 非 ASCII 路径下加载 ORT 动态库与 TATR 的问题，中文 Windows 虚拟机上修复前后实测、CircleCI 的 Windows 构建与冒烟测试都已通过（GitHub Actions 因账单问题起不来，§8.3）；11-22 三平台首次安装实测与 11-23 修复见 `docs/reports/2026-11-22-desktop-first-install-oobe.md`：Windows SEA 首次本地提取崩溃（docext 缺延迟加载 hook）、首次启动超时、后端退出后无法恢复等已修并入 main，Windows 虚拟机复测通过；剩余：docext 发 0.5.1、真实 x64 Windows 对照、阶段 3 自动更新（其余见该报告「下一步」）。11-29 记入待办（§8.4，未排期）：VC++ 运行库四个 DLL 随 docext Windows 包带上（干净 Windows 上多半加载失败）；安装体积（Windows 装好约 1.1 GB、下载估 500–600 MB）可减项：模型首次使用时下载（-300 MB）、合并 docext 与 onnxruntime-node 两套 ORT（-40～50 MB，Windows 先验 1.31 DirectML）、不打包 C 源码 / map / d.ts / 文档（-25 MB）、裁剪 lancedb（11-29 用户定进待办：自编 Node 绑定去掉默认编进的 AWS / GCS / Azure 等云存储特性并开 LTO，先在 macOS 上编一次量体积；已确认无调试符号可 strip，§8.4 第 3 条）；两套 Node（SEA + Electron）记录在案不建议合并；待用户定：命令行 / 服务版是否单独发布、模型是否改为首次下载。Linux 降 glibc 门槛（11-29 用户定要做）：docext 改在 manylinux_2_28 里编（`packages/docext/scripts/build-linux-manylinux.sh`，尚未跑通：一次卡在容器 curl 太旧、已修，一次磁盘写满），跑通后接进 `docext-publish.yml`，全应用门槛从 glibc 2.38 降到 impit 的 2.34（Ubuntu 22.04 / Debian 12 / RHEL 9）；实测 docext 在只有 SSE2 的 CPU 上能跑，CPU 无门槛；macOS 需 14+。
-- **开源发布** — `docs/plans/2026-11-23-open-source-release.md`。11-23 定完全开源：公开仓库存代码、私有仓库存 `docs/` 并以 submodule 引入，不双向同步；公开仓库从新的初始提交开始。桌面版发布时实施：写公开版 CLAUDE.md、清理代码里指向私有文档的引用、快照密钥扫描。公开文档目录 `website/`（宣传页 + 用户文档站，Fumadocs）11-24 已搭骨架、README 截图与英文版已移出 `docs/`，剩写页面内容与部署，见 `docs/plans/2026-11-24-public-docs-website.md`；11-27 Gemini 写的网站与 README 文案有多处与代码不符、截图待核，待与用户讨论后改，见 `docs/reports/2026-11-28-gemini-11-27-work-review.md` §4。11-29 查出全新 clone 的两处构建门槛（§8）：docext 预编译包落后于仓库要求的原生 API，随 0.5.1 对齐并加「不编原生库也能构建」的 CI 作业；模型权重在 LFS、流量算所有者额度，11-29 定拆仓库时改放 Hugging Face。
+- **开源发布** — `docs/plans/2026-11-23-open-source-release.md`。11-23 定完全开源：公开仓库存代码、私有仓库存 `docs/` 并以 submodule 引入，不双向同步；公开仓库从新的初始提交开始。桌面版发布时实施：写公开版 CLAUDE.md、清理代码里指向私有文档的引用、快照密钥扫描。公开文档目录 `website/`（宣传页 + 用户文档站，Fumadocs）11-24 已搭骨架、README 截图与英文版已移出 `docs/`，剩写页面内容与部署，见 `docs/plans/2026-11-24-public-docs-website.md`；11-27 Gemini 写的网站与 README 文案有多处与代码不符、截图待核，待与用户讨论后改，见 `docs/reports/2026-11-28-gemini-11-27-work-review.md` §4。11-29 查出全新 clone 的两处构建门槛（§8）：docext 预编译包落后于仓库要求的原生 API，随 0.5.1 对齐并加「不编原生库也能构建」的 CI 作业；模型权重在 LFS、流量算所有者额度，11-29 定拆仓库时改放 Hugging Face；拆仓前先到账单页看 LFS 用量，接近额度就给 CircleCI 加 LFS 缓存或设小额预算（§8.2）。README 里的数字（表格 F1、语篇精确率、样例报告的成本与引用数）会随模型与管线过期，改检索或提取后按 `docs/reports/2026-11-24-readme-restructure.md` §3 逐条核对。
+- **远程部署（双机接力阶段 1）** — `docs/plans/2026-11-23-multi-device-sync-design.md`。11-27 实施单服务器远程部署（前后端可分离、`CITEMINE_AUTH_TOKEN` 鉴权与 `CITEMINE_ALLOWED_ORIGINS`、SSE 心跳、扩展多连接器、`CITEMINE_URL` 远程 CLI / MCP），11-28 审查后修过（`docs/reports/2026-11-28-gemini-11-27-work-review.md` §2）。剩：§5 阶段 1 验收没跑（经 Tailscale 跑 40 分钟 DR 不掉线、不带 token 的远程请求读不到 `/api/settings`、两端扩展同时配对都能导入、手机 / iPad 看 DR 与发快搜）；§4.1 正文仍是可信代理头方案，要按 token 方案改写。阶段 2（S3 接力同步）仍搁置，见 `docs/plans/shelved.md`。
 - **遥测与故障上报** — `docs/plans/2026-11-29-telemetry-and-crash-reporting.md`。11-29 实施（分支 `feat/telemetry`）：Sentry（守护进程 / 页面 / docext 内 crashpad 原生崩溃）+ Mixpanel 事件 + 每次运行的概要文件（问题、规划、论文与分数、耗时、trace）进自建 R2（`collector/`）；一个开关，默认开启（首次提示只告知、可关），官方构建才注入密钥；回答 / 综述 / 证据原文只随用户反馈上传（§9）。除回答 / 综述 / 证据原文外只去凭证（`Lib/Telemetry/Scrub.ts`），环境变量白名单且值先原生清零（§8）。剩：用户建 Sentry / Mixpanel / R2 并配 CI secrets（§8.5）、docext 发 0.5.1、Windows / Linux crashpad 实测（Linux 需 `--disable-wasm-trap-handler`）、跨境告知的法务口径、上线两周看中国送达率。11-29 加了 MuPDF / NCNN 调试信息与原生崩溃面包屑，ORT 因 GitHub 仓库 404 改从 NuGet 取（§10.3）；待用户定：原生崩溃改本机回溯只发调用栈（§10.4）、Worker 统一入口 + 自建 GlitchTip（§11.1）、反馈处理与应用内反馈表单（§11.2）；下一步清单见 §11.3。
 
 ### 持续
 
 每条一个入口文档，相关文档、做法与挂着的事都在入口里。
 
-- **社媒痛点调研** — `docs/research/2026-04-14-social-media-pain-point-research.md`；每次功能上线前一轮，下一轮在前端上线前
-- **竞品复查** — `docs/research/2026-10-20-competitor-recheck.md`；最近一轮 10-20
+- **社媒痛点调研** — `docs/research/2026-04-14-social-media-pain-point-research.md`；每次功能上线前一轮，最近一轮 11-25（第三轮，宣传页上线前）
+- **竞品复查** — `docs/research/2026-10-20-competitor-recheck.md`；最近一轮 11-25（§7–§8，详见 `2026-11-25-round3-social-competitor-scan.md`）。挂着的事（该文 §5，先核对现有实现是否已覆盖）：Crossref `license` 只认 CC 链接、排除出版商 TDM 假 OA；浏览器下载三条边界（Wiley `pdfdirect` 直取、登录墙只按 SSO 的 URL host 判断、已登录但无订阅不重试）；Springer 报错去掉 URL 里的 `api_key`；HTML 正文结构门禁，防预览页当全文入库
 - **DR 写作质量** — `docs/plans/2026-10-24-dr-fix-tracker.md`；每次完整 DR 运行后对照优秀人类综述通读复查
 - **全文提取质量** — `docs/reports/2026-10-23-fulltext-path-audit.md`；发现问题或抽检时按出版社 / 版式修
 - **检索质量** — `docs/plans/2026-11-07-second-stage-evidence-selection.md`；改检索 / 重排后跑 `yarn test:retrieval` 配对比前后两版，不设绝对过线。11-29 记入「挂着的事」：段落 FTS（`unicode61`）切不开连写中文，中文论文只靠 ANN 召回，候选做法 trigram 或入库前 `Intl.Segmenter` 切词，先数中文段落占比再定
