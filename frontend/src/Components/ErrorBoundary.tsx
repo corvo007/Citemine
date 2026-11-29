@@ -25,7 +25,7 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error("CiteMine failed to render", error, info.componentStack);
-    reportRenderError(error);
+    reportRenderError(error, info.componentStack);
   }
 
   componentDidUpdate(previous: Props): void {

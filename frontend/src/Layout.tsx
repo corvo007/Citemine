@@ -33,6 +33,7 @@ import { IconButton, cn } from "@/Components/Ui";
 import { BackendRestart, isBackendUnreachable } from "@/Features/Backend/BackendRestart";
 import { LastExitNotice } from "@/Features/Backend/LastExitNotice";
 import { TelemetryNotice } from "@/Features/Telemetry/TelemetryNotice";
+import { usePageTelemetry } from "@/Features/Telemetry/usePageTelemetry";
 import { FindProvider } from "@/Features/Find/FindProvider";
 import { ErrorBoundary } from "@/Components/ErrorBoundary";
 import { DOCK_MIN_PAGE_WIDTH, MIN_PAGE_BESIDE_PANEL, SourcePanel } from "@/Components/SourcePanel";
@@ -70,6 +71,7 @@ export function Layout() {
   const { settings, load: loadSettings } = useSettingsStore();
   const { error: libraryError, load } = useLibraryStore();
   const deepResearchTitle = useDrStore((state) => state.title);
+  usePageTelemetry();
   useEffect(() => {
     void load();
     void loadSettings();

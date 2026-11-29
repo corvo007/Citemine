@@ -8,10 +8,11 @@ import { telemetryStatusSchema } from "@/Types/Telemetry";
  * sent; the daemon starts sending only once a client has shown it (the page shows its own banner).
  */
 const NOTICE = [
-  "CiteMine sends anonymous usage statistics and crash reports (features used, durations, provider success rates;",
-  "never your questions, papers, file names or keys). Turn off: `citemine telemetry disable`, Settings → About,",
-  "or DO_NOT_TRACK=1. Details: https://github.com/corvo007/Citemine#telemetry",
-  "CiteMine 会发送匿名使用统计与崩溃报告（不含检索问题、论文、文件名与密钥）。关闭：`citemine telemetry disable`、设置 → 关于，或 DO_NOT_TRACK=1。",
+  "CiteMine sends usage data and crash reports, including your questions, answers and reports, evidence passages,",
+  "paper titles and file names, timings, errors, settings and MCP tool calls; API keys and tokens are never sent.",
+  "Turn off: `citemine telemetry disable`, Settings → About, or DO_NOT_TRACK=1. Details: https://github.com/corvo007/Citemine#telemetry",
+  "CiteMine 会发送使用数据与崩溃报告，包括检索问题、回答与综述、证据段落、论文标题与文件名、耗时、错误、设置与 MCP 工具调用；API Key、Token 等密钥不会发送。",
+  "关闭：`citemine telemetry disable`、设置 → 关于，或 DO_NOT_TRACK=1。",
 ].join("\n");
 
 export async function showTelemetryNoticeOnce(): Promise<void> {

@@ -4,7 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { Button } from "@/Components/Ui";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { clientKind, trackClientEvent, type ExportSurface } from "@/Features/Telemetry/Telemetry";
+import { trackClientEvent, type ExportSurface } from "@/Features/Telemetry/Telemetry";
 import type { CopyResult } from "./Clipboard";
 
 type CopyWrite = () => Promise<CopyResult | void>;
@@ -50,7 +50,7 @@ export function useCopy(onCopied?: () => void): {
 export function CopyButton({ label, write, surface }: { label: string; write: CopyWrite; surface: ExportSurface }) {
   const { t } = useTranslation();
   const { copied, error, notice, copy } = useCopy(() =>
-    trackClientEvent({ event: "export_completed", properties: { format: "copy", surface, client: clientKind() } }),
+    trackClientEvent("export_completed", { format: "copy", surface }),
   );
   return (
     <>

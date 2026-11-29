@@ -80,7 +80,7 @@ export const resources = {
       },
       telemetry: {
         notice:
-          "CiteMine 会发送匿名使用统计与崩溃报告，用于发现和修复问题：用了哪些功能、耗时、各数据源成功率。不含你的检索问题、论文、文件名与 API Key。",
+          "CiteMine 会发送使用数据与崩溃报告，用于排查问题和改进产品，包括：你的检索问题、回答与综述、证据段落、论文标题与文件名、各步骤耗时、错误信息和设置。API Key、Token 等密钥不会发送。",
         details: "发送了什么",
         accept: "知道了",
         decline: "关闭",
@@ -355,7 +355,7 @@ export const resources = {
       },
       telemetry: {
         notice:
-          "CiteMine sends anonymous usage statistics and crash reports so problems get fixed: features used, durations and data-source success rates. Never your questions, papers, file names or API keys.",
+          "CiteMine sends usage data and crash reports to find problems and improve the app, including your questions, answers and reports, evidence passages, paper titles and file names, step timings, error messages and settings. API keys and tokens are never sent.",
         details: "What is sent",
         accept: "OK",
         decline: "Turn off",

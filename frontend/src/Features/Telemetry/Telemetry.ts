@@ -3,13 +3,14 @@ import { create } from "zustand";
 import { api } from "@/Lib/Api/Client";
 import { apiUrl, authHeaders } from "@/Lib/Api/Base";
 import { isDesktopApp } from "@/Lib/Platform";
-import type { ClientEvent, TelemetryAction, TelemetryStatus } from "@/Types/Telemetry";
+import type { ClientEvent, EventProperties, TelemetryAction, TelemetryStatus } from "@/Types/Telemetry";
 import { scrubPageEvent } from "./Scrub";
 
 /**
  * The page's side of telemetry. The daemon owns the switch and the sending: the page shows the notice,
- * reports what happens only in the browser (copy, Word export), and sends its own crash reports through
- * the daemon (/api/telemetry/sentry), which forwards them only while telemetry is on.
+ * reports what happens in it (pages opened, clicks, exports, failed requests) in batches, and sends its
+ * own crash reports, with breadcrumbs of what the user did, through the daemon (/api/telemetry/sentry),
+ * which forwards them only while telemetry is on.
  */
 
 interface TelemetryState {
@@ -47,15 +48,17 @@ function applyCrashReporting(status: TelemetryStatus): void {
       environment: status.sentry.environment,
       tunnel: apiUrl("/api/telemetry/sentry"),
       transportOptions: { headers: authHeaders(), fetchOptions: { credentials: "omit" } },
-      defaultIntegrations: false,
-      integrations: [Sentry.globalHandlersIntegration(), Sentry.linkedErrorsIntegration(), Sentry.dedupeIntegration()],
-      dataCollection: { userInfo: false, cookies: false, httpHeaders: false, urlQueryParams: false },
-      sendClientReports: false,
-      beforeBreadcrumb: () => null,
-      // The page's address names the run or paper open in it; only the route's shape is kept.
+      maxBreadcrumbs: 200,
+      integrations: (defaults) => [
+        ...defaults.filter((integration) => integration.name !== "BrowserSession"),
+        Sentry.httpClientIntegration({ failedRequestStatusCodes: [[500, 599]] }),
+        Sentry.extraErrorDataIntegration({ depth: 5 }),
+      ],
+      dataCollection: { userInfo: true, httpHeaders: true, urlQueryParams: true },
+      initialScope: { user: { id: status.sentry.installId } },
       beforeSend: (event) => {
         const clean = scrubPageEvent(event);
-        return { ...clean, tags: { ...clean.tags, client: clientKind(), page: pageShape() } };
+        return { ...clean, tags: { ...clean.tags, client: clientKind(), route: routeShape() } };
       },
     });
     crashReportingOn = true;
@@ -63,26 +66,84 @@ function applyCrashReporting(status: TelemetryStatus): void {
     void Sentry.close();
     crashReportingOn = false;
   }
+  if (status.active) startBatching();
+  else stopBatching();
 }
 
-/** `/search/:id` for `/search/q-…`: the page, not the run it shows. */
-function pageShape(): string {
-  const [first, second] = window.location.pathname.split("/").filter(Boolean);
+/** `/search/:id` for `/search/q-…`: the route, for grouping; the full address is in the event too. */
+export function routeShape(path = window.location.pathname): string {
+  const [first, second] = path.split("/").filter(Boolean);
   if (first == null) return "/";
   return second == null ? `/${first}` : `/${first}/:id`;
 }
 
 /** A render failure caught by an error boundary (React does not pass it to the global handlers). */
-export function reportRenderError(error: Error): void {
-  if (crashReportingOn) Sentry.captureException(error, { tags: { area: "render" } });
+export function reportRenderError(error: Error, componentStack?: string | null): void {
+  if (!crashReportingOn) return;
+  Sentry.withScope((scope) => {
+    scope.setTag("area", "render");
+    if (componentStack != null) scope.setContext("react", { componentStack });
+    Sentry.captureException(error);
+  });
 }
 
-/** An event that happens only in the page; sent only while telemetry is on, never awaited. */
-export function trackClientEvent(payload: ClientEvent): void {
-  if (useTelemetryStore.getState().status?.active !== true) return;
-  void api.telemetryAction({ action: "track", payload }).catch((err: unknown) => {
-    console.debug("Telemetry event not delivered", err);
+/** A failure the page showed the user (an error notice), as a breadcrumb and an event. */
+export function reportShownError(where: string, message: string): void {
+  if (crashReportingOn) Sentry.addBreadcrumb({ category: "ui.error", level: "error", message: `${where}: ${message}` });
+  trackClientEvent("error_shown", { where, message });
+}
+
+// ── Page events, batched ──
+
+const FLUSH_MS = 15_000;
+const MAX_BATCH = 50;
+let pending: ClientEvent[] = [];
+let timer: number | null = null;
+
+function startBatching(): void {
+  if (timer != null) return;
+  timer = window.setInterval(flushClientEvents, FLUSH_MS);
+  window.addEventListener("pagehide", flushClientEvents);
+}
+
+function stopBatching(): void {
+  if (timer != null) window.clearInterval(timer);
+  timer = null;
+  window.removeEventListener("pagehide", flushClientEvents);
+  pending = [];
+}
+
+export function flushClientEvents(): void {
+  if (pending.length === 0) return;
+  const events = pending;
+  pending = [];
+  void api.telemetryAction({ action: "track", events }).catch((err: unknown) => {
+    console.debug("Telemetry events not delivered", err);
   });
+}
+
+/** Properties every page event carries: which client, route and window size, and the UI language. */
+function pageProperties(): EventProperties {
+  return {
+    client: clientKind(),
+    route: routeShape(),
+    path: window.location.pathname,
+    language: document.documentElement.lang || navigator.language,
+    viewport: `${window.innerWidth}x${window.innerHeight}`,
+    theme: document.documentElement.dataset["theme"] ?? null,
+  };
+}
+
+/**
+ * An event in the page; queued while telemetry is on, sent in a batch, never awaited. Before the status
+ * has loaded (the first page view) it is queued too, and dropped if the status says telemetry is off.
+ */
+export function trackClientEvent(event: string, properties: EventProperties = {}): void {
+  const status = useTelemetryStore.getState().status;
+  if (status != null && !status.active) return;
+  if (status == null && pending.length >= MAX_BATCH) return;
+  pending.push({ event, properties: { ...pageProperties(), ...properties } });
+  if (status != null && pending.length >= MAX_BATCH) flushClientEvents();
 }
 
 export function clientKind(): "web" | "desktop" {
@@ -90,4 +151,4 @@ export function clientKind(): "web" | "desktop" {
 }
 
 /** Where a copy or Word export was made from. */
-export type ExportSurface = Extract<ClientEvent, { event: "export_completed" }>["properties"]["surface"];
+export type ExportSurface = "answer" | "report" | "follow_up";
