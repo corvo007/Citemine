@@ -27,6 +27,7 @@ import {
 import { log } from "@/Lib/Logger";
 import { addStageSpans } from "@/Lib/Pipeline/StageTimings";
 import { disableOnnxRuntimeTelemetry } from "@/Lib/Native/OnnxRuntime";
+import { reportLocalExtractionSystem } from "@/Lib/Telemetry/SystemInfo";
 
 /** The SEA embeds the thread's bundle under this asset name (scripts/build-sea.mjs). */
 const SEA_WORKER_ASSET = "local-extractor-worker.cjs";
@@ -43,7 +44,7 @@ const LEVEL_BY_NUMBER: Record<number, string> = {
   60: "fatal",
 };
 
-type JobResponse = Exclude<ExtractorResponse, { kind: "log" }>;
+type JobResponse = Exclude<ExtractorResponse, { kind: "log" } | { kind: "system" }>;
 type JobRequest = Exclude<ExtractorRequest, { kind: "stop" }>;
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -170,6 +171,7 @@ function startThread(): Worker {
     try {
       const message = extractorResponseSchema.parse(value);
       if (message.kind === "log") writeThreadLog(message.line);
+      else if (message.kind === "system") reportLocalExtractionSystem(message.info);
       else pending.get(message.id)?.settle(message);
     } catch (error) {
       broken(error);

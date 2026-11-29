@@ -32,7 +32,12 @@ export async function connectBackend(): Promise<Backend> {
       `The development shell needs a built CiteMine service. Run yarn build:sea in the repository root, then reopen.\n\nExpected\n${binary}`,
     );
   }
-  const env: NodeJS.ProcessEnv = { ...process.env, CITEMINE_HOST: "127.0.0.1" };
+  // The shell's Electron version, for the service's diagnostics (Lib/Telemetry/SystemInfo).
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    CITEMINE_HOST: "127.0.0.1",
+    CITEMINE_ELECTRON_VERSION: process.versions.electron,
+  };
   if (app.isPackaged) env.CITEMINE_RESOURCES_DIR = join(directory, "assets");
   delete env.CITEMINE_ROLE;
   let result: z.infer<typeof bootstrapSchema>;

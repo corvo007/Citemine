@@ -13,6 +13,8 @@ Napi::Value InitTatr(const Napi::CallbackInfo& info);
 Napi::Value DetectTableFromPage(const Napi::CallbackInfo& info);
 Napi::Value GetGpuInfo(const Napi::CallbackInfo& info);
 void release_tatr();
+void describe_cpu_and_gpus(Napi::Object& out);
+void describe_layout_backend(Napi::Object& out);
 
 // image_ops.cpp — RGB crops
 Napi::Value CropAndSavePng(const Napi::CallbackInfo& info);
@@ -36,4 +38,5 @@ void release_mupdf();
 // crash_reporting.cpp — sentry-native (crashpad) for native crashes
 Napi::Value InitCrashReporting(const Napi::CallbackInfo& info);
 Napi::Value SetCrashConsent(const Napi::CallbackInfo& info);
+Napi::Value SetCrashTags(const Napi::CallbackInfo& info);
 Napi::Value ScrubEnvironmentValues(const Napi::CallbackInfo& info);

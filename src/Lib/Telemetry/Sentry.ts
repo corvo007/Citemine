@@ -106,6 +106,13 @@ export function sentryCapture(error: unknown, context: CaptureContext = {}): str
   });
 }
 
+/** Tags and a context every later report carries (the machine and what it runs on). */
+export function sentrySetScope(tags: Record<string, string>, contexts: Record<string, Record<string, unknown>>): void {
+  if (!active) return;
+  Sentry.setTags(tags);
+  for (const [name, value] of Object.entries(contexts)) Sentry.setContext(name, value);
+}
+
 export function sentryBreadcrumb(crumb: Sentry.Breadcrumb): void {
   if (active) Sentry.addBreadcrumb(crumb);
 }

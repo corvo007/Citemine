@@ -170,7 +170,26 @@ void prune_model_cache(const std::string& cacheDir) {
         for (const char* name : {"Data", "tmp"}) fs::remove_all(package / name, ec);
 }
 
+#if defined(__APPLE__)
+constexpr const char* GPU_PROVIDER = "CoreML";
+#else
+constexpr const char* GPU_PROVIDER = "DML";
+#endif
+
+/** The execution provider the current session runs on ("" before initLayout), and why the GPU one was refused. */
+std::string g_layout_backend;
+std::string g_layout_fallback_reason;
+
 }  // namespace
+
+void describe_layout_backend(Napi::Object& out) {
+    std::lock_guard<std::mutex> lock(g_layout_mutex);
+    Napi::Env env = out.Env();
+    out.Set("layoutBackend", g_layout_backend.empty() ? env.Null() : Napi::String::New(env, g_layout_backend));
+    out.Set("layoutFallbackReason",
+            g_layout_fallback_reason.empty() ? env.Null() : Napi::String::New(env, g_layout_fallback_reason));
+    out.Set("ortVersion", g_ort_dll ? Napi::String::New(env, Ort::GetVersionString()) : env.Null());
+}
 
 Napi::Value InitLayout(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
@@ -246,15 +265,21 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
 #endif
         };
         Ort::Session* newSession = nullptr;
+        g_layout_fallback_reason.clear();
         if (useGpu) {
             // A GPU provider that cannot be appended, or a model it cannot compile, leaves the CPU.
             try {
                 newSession = makeSession(true);
+                g_layout_backend = GPU_PROVIDER;
             } catch (const std::exception& error) {
                 std::fprintf(stderr, "Layout GPU provider unavailable; using CPU: %s\n", error.what());
+                g_layout_fallback_reason = error.what();
             }
         }
-        if (!newSession) newSession = makeSession(false);
+        if (!newSession) {
+            newSession = makeSession(false);
+            g_layout_backend = "CPU";
+        }
         delete g_layout_session;
         g_layout_session = newSession;
         ++g_layout_generation;

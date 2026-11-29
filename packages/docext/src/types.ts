@@ -199,7 +199,31 @@ export interface NativeAddon {
   /** Absent in runtimes before 0.5.1. */
   initCrashReporting?(options: CrashReportingOptions): boolean;
   setCrashConsent?(enabled: boolean): void;
+  setCrashTags?(tags: Record<string, string>): void;
   scrubEnvironmentValues?(names: string[]): number;
+  getSystemInfo?(): NativeSystemInfo;
+}
+
+/** What the addon sees of this machine and what it runs on (getSystemInfo). */
+export interface NativeSystemInfo {
+  /** CPU features this process can use: x86 (avx, fma, f16c, avx2, avxVnni, avx512, avx512Vnni) or ARM ones. */
+  cpu: { count: number; bigCount: number } & Record<string, number | boolean>;
+  /** Vulkan devices; `type` 0 discrete, 1 integrated, 2 virtual, 3 software. */
+  gpus: Array<{
+    name: string;
+    vendorId: number;
+    deviceId: number;
+    driverVersion: number;
+    apiVersion: number;
+    type: number;
+  }>;
+  /** "CoreML", "DML" or "CPU" once the layout model is loaded. */
+  layoutBackend: string | null;
+  /** Why the GPU provider was refused, when the layout model fell back to the CPU. */
+  layoutFallbackReason: string | null;
+  ortVersion: string | null;
+  /** "Vulkan" or "CPU" once the table model is loaded. */
+  tableBackend: string | null;
 }
 
 /** Native crash reporting (sentry-native, crashpad backend): where minidumps go and what they carry. */

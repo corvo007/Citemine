@@ -8,6 +8,7 @@
 
 import { parentPort } from "node:worker_threads";
 import { extractWithLocalDocling, warmUpLocalExtraction } from "@/Providers/OCR/LocalExtractor";
+import { docext } from "@/Lib/Native/Docext";
 import { extractLeadingText } from "@/Providers/OCR/LeadingText";
 import {
   extractorRequestSchema,
@@ -23,6 +24,16 @@ const send = (response: ExtractorResponse): void => port.postMessage(response);
 initWorkerLogger({ write: (line: string) => send({ kind: "log", line }) });
 
 const running = new Map<number, AbortController>();
+
+let systemSent = false;
+/** Load the models (once), then tell the main thread once what they run on. */
+async function warmUp(): Promise<void> {
+  await warmUpLocalExtraction();
+  if (systemSent) return;
+  systemSent = true;
+  const info = docext().getSystemInfo();
+  if (info != null) send({ kind: "system", info });
+}
 
 port.on("message", (value: unknown) => {
   const request = extractorRequestSchema.parse(value);
@@ -46,10 +57,11 @@ async function run(
   signal: AbortSignal,
 ): Promise<ExtractorResponse> {
   if (request.kind === "warm") {
-    await warmUpLocalExtraction();
+    await warmUp();
     return { kind: "ready", id: request.id };
   }
   if (request.kind === "extract") {
+    await warmUp();
     const { regions, timings } = await extractWithLocalDocling(request.pdfPath, { ...request.options, signal });
     return { kind: "regions", id: request.id, regions, timings };
   }

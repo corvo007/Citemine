@@ -55,9 +55,24 @@ export async function startNativeCrashReporting(options: NativeCrashOptions): Pr
     }
     if (!started) log.info({ module: "CrashReporting", databasePath }, "Native crash reporting on");
     started = true;
+    for (const tags of pendingTags.splice(0)) docext.setCrashTags(tags);
   } catch (err) {
     log.warn({ module: "CrashReporting", err }, "Native crash reporting could not start");
   }
+}
+
+const pendingTags: Array<Record<string, string>> = [];
+
+/** Tags for later native crash reports (machine, backends); held until crashpad has started. */
+export function setNativeCrashTags(tags: Record<string, string>): void {
+  if (!started) {
+    pendingTags.push(tags);
+    return;
+  }
+  void loadDocext().then(
+    (docext) => docext.setCrashTags(tags),
+    (err: unknown) => log.debug({ module: "CrashReporting", err }, "Crash tags not set"),
+  );
 }
 
 /** Uploads off: crashpad stays installed (it cannot be removed from a running process), sends nothing. */

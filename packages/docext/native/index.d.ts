@@ -108,5 +108,14 @@ export function initCrashReporting(options: {
   tags?: Record<string, string>;
 }): boolean;
 export function setCrashConsent(enabled: boolean): void;
+export function setCrashTags(tags: Record<string, string>): void;
 export function scrubEnvironmentValues(names: string[]): number;
+export function getSystemInfo(): {
+  cpu: { count: number; bigCount: number } & Record<string, number | boolean>;
+  gpus: Array<{ name: string; vendorId: number; deviceId: number; driverVersion: number; apiVersion: number; type: number }>;
+  layoutBackend: string | null;
+  layoutFallbackReason: string | null;
+  ortVersion: string | null;
+  tableBackend: string | null;
+};
 export function getGpuInfo(): GpuInfo;

@@ -18,6 +18,7 @@ import type {
   GlyphRules,
   ReferenceGlyph,
   CrashReportingOptions,
+  NativeSystemInfo,
 } from "./types.js";
 import { FONT_ENCODINGS, GLYPH_NAMES, SCOPED_GLYPH_NAMES, SUSPECT_FONTS } from "./glyph-encodings.js";
 import { GLYPH_MAP } from "./glyph-map.js";
@@ -38,6 +39,7 @@ export type {
   GlyphRules,
   ReferenceGlyph,
   CrashReportingOptions,
+  NativeSystemInfo,
 };
 
 let addon: NativeAddon | null = null;
@@ -168,6 +170,11 @@ export function setCrashConsent(enabled: boolean): void {
   crashAddon?.setCrashConsent?.(enabled);
 }
 
+/** Tags later native crash reports carry (backends, GPU). A no-op before startCrashReporting. */
+export function setCrashTags(tags: Record<string, string>): void {
+  crashAddon?.setCrashTags?.(tags);
+}
+
 /**
  * Overwrite the named environment variables' values where the process received them (macOS, Linux:
  * the main thread's stack, which a minidump captures; deleting from process.env leaves those bytes).
@@ -177,6 +184,16 @@ export function setCrashConsent(enabled: boolean): void {
 export function scrubEnvironmentValues(names: string[]): number | null {
   crashAddon ??= addon ?? loadAddon();
   return crashAddon.scrubEnvironmentValues?.(names) ?? null;
+}
+
+/**
+ * The CPU features, Vulkan devices and the backends the layout and table models run on, for
+ * diagnostics; null when this runtime cannot say (before 0.5.1). Needs no init(); before it the
+ * backends are null.
+ */
+export function getSystemInfo(): NativeSystemInfo | null {
+  const loaded = addon ?? (crashAddon ??= loadAddon());
+  return loaded.getSystemInfo?.() ?? null;
 }
 
 export function getGpuInfo(): GpuInfo {

@@ -54,6 +54,7 @@ import {
   stopNativeCrashReporting,
 } from "@/Lib/Native/CrashReporting";
 import { reportPreviousCrash, reportStartup } from "@/Services/Telemetry/Startup";
+import { reportMachine } from "@/Lib/Telemetry/SystemInfo";
 import { dropQueuedRunFiles, startRunUploads, stopRunUploads } from "@/Lib/Telemetry/RunUpload";
 import { setTracingForTelemetry } from "@/Lib/Pipeline/Tracer";
 import { setContactEmail } from "@/Lib/HttpClient";
@@ -387,6 +388,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   port = z.object({ port: z.number().int().positive() }).parse(server.address()).port;
   log.info(`Server running on http://${hostname}:${port}`);
   reportStartup();
+  reportMachine();
   reportPreviousCrash();
 
   // ── Port file ──

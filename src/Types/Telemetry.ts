@@ -80,3 +80,23 @@ export type TelemetryAction = z.infer<typeof telemetryActionSchema>;
 /** A run file: what one search, Deep Research run or follow-up did, read back from its stored rows. */
 export const runKindSchema = z.enum(["query", "follow_up", "feedback"]);
 export type RunKind = z.infer<typeof runKindSchema>;
+
+/** docext's getSystemInfo, as the extraction thread sends it to the main thread. */
+export const localSystemInfoSchema = z.object({
+  cpu: z.record(z.string(), z.union([z.number(), z.boolean()])),
+  gpus: z.array(
+    z.object({
+      name: z.string(),
+      vendorId: z.number(),
+      deviceId: z.number(),
+      driverVersion: z.number(),
+      apiVersion: z.number(),
+      type: z.number(),
+    }),
+  ),
+  layoutBackend: z.string().nullable(),
+  layoutFallbackReason: z.string().nullable(),
+  ortVersion: z.string().nullable(),
+  tableBackend: z.string().nullable(),
+});
+export type LocalSystemInfo = z.infer<typeof localSystemInfoSchema>;

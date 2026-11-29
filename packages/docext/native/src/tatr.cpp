@@ -3,6 +3,7 @@
 #include <ncnn/net.h>
 #include <ncnn/mat.h>
 #include <ncnn/gpu.h>
+#include <ncnn/cpu.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -250,6 +251,54 @@ Napi::Value DetectTableFromPage(const Napi::CallbackInfo& info) {
     auto promise = worker->GetPromise();
     worker->Queue();
     return promise;
+}
+
+/**
+ * The CPU features this process can use and the Vulkan devices NCNN sees: name, vendor and device
+ * IDs, driver and API versions, kind; and the backend the table model runs on (null before initTatr).
+ */
+void describe_cpu_and_gpus(Napi::Object& out) {
+    Napi::Env env = out.Env();
+    Napi::Object cpu = Napi::Object::New(env);
+    cpu.Set("count", ncnn::get_cpu_count());
+    cpu.Set("bigCount", ncnn::get_big_cpu_count());
+#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
+    cpu.Set("avx", ncnn::cpu_support_x86_avx() != 0);
+    cpu.Set("fma", ncnn::cpu_support_x86_fma() != 0);
+    cpu.Set("f16c", ncnn::cpu_support_x86_f16c() != 0);
+    cpu.Set("avx2", ncnn::cpu_support_x86_avx2() != 0);
+    cpu.Set("avxVnni", ncnn::cpu_support_x86_avx_vnni() != 0);
+    cpu.Set("avx512", ncnn::cpu_support_x86_avx512() != 0);
+    cpu.Set("avx512Vnni", ncnn::cpu_support_x86_avx512_vnni() != 0);
+#else
+    cpu.Set("neon", ncnn::cpu_support_arm_neon() != 0);
+    cpu.Set("asimdhp", ncnn::cpu_support_arm_asimdhp() != 0);
+    cpu.Set("asimddp", ncnn::cpu_support_arm_asimddp() != 0);
+    cpu.Set("i8mm", ncnn::cpu_support_arm_i8mm() != 0);
+    cpu.Set("bf16", ncnn::cpu_support_arm_bf16() != 0);
+#endif
+    out.Set("cpu", cpu);
+
+    std::lock_guard<std::mutex> lock(g_tatr_mutex);
+    g_gpu_instance_created = true;
+    const int count = ncnn::get_gpu_count();
+    Napi::Array gpus = Napi::Array::New(env, count);
+    for (int i = 0; i < count; ++i) {
+        const ncnn::GpuInfo& gpu = ncnn::get_gpu_info(i);
+        Napi::Object item = Napi::Object::New(env);
+        item.Set("name", gpu.device_name());
+        item.Set("vendorId", gpu.vendor_id());
+        item.Set("deviceId", gpu.device_id());
+        item.Set("driverVersion", gpu.driver_version());
+        item.Set("apiVersion", gpu.api_version());
+        // ncnn: 0 discrete, 1 integrated, 2 virtual, 3 cpu (software).
+        item.Set("type", gpu.type());
+        gpus.Set(i, item);
+    }
+    out.Set("gpus", gpus);
+    out.Set("tableBackend",
+            g_tatr_net == nullptr ? env.Null()
+                                  : Napi::String::New(env, g_tatr_net->opt.use_vulkan_compute ? "Vulkan" : "CPU"));
 }
 
 Napi::Value GetGpuInfo(const Napi::CallbackInfo& info) {

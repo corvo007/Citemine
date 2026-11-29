@@ -141,6 +141,23 @@ Napi::Value ScrubEnvironmentValues(const Napi::CallbackInfo& info) {
     return Napi::Number::New(info.Env(), zeroed);
 }
 
+// setCrashTags({ name: value }): tags every later native crash report carries (the layout backend,
+// the GPU), learnt after crashpad started. A no-op before initCrashReporting.
+Napi::Value SetCrashTags(const Napi::CallbackInfo& info) {
+    if (info.Length() < 1 || !info[0].IsObject()) throw std::invalid_argument("setCrashTags expects an object");
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_started.load()) return info.Env().Undefined();
+    Napi::Object map = info[0].As<Napi::Object>();
+    Napi::Array keys = map.GetPropertyNames();
+    for (uint32_t i = 0; i < keys.Length(); ++i) {
+        Napi::Value key = keys.Get(i);
+        Napi::Value value = map.Get(key);
+        if (key.IsString() && value.IsString())
+            sentry_set_tag(key.As<Napi::String>().Utf8Value().c_str(), value.As<Napi::String>().Utf8Value().c_str());
+    }
+    return info.Env().Undefined();
+}
+
 // setCrashConsent(enabled): uploads on or off. Crashpad stays installed; with consent revoked a crash
 // is still written to the local database but not uploaded, then or later.
 Napi::Value SetCrashConsent(const Napi::CallbackInfo& info) {

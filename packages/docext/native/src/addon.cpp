@@ -26,6 +26,15 @@ static Napi::Value GetApiVersion(const Napi::CallbackInfo& info) {
 
 static void cleanup_hook(void*) { release_all(); }
 
+// What this machine gives the addon (CPU features, Vulkan devices) and what it runs on now (the layout
+// and table backends, the ORT version), for diagnostics and crash reports.
+static Napi::Value GetSystemInfo(const Napi::CallbackInfo& info) {
+    Napi::Object out = Napi::Object::New(info.Env());
+    describe_cpu_and_gpus(out);
+    describe_layout_backend(out);
+    return out;
+}
+
 template <Napi::Value (*Callback)(const Napi::CallbackInfo&)>
 static void define(Napi::Env env, Napi::Object exports, const char* name) {
     exports.Set(name, Napi::Function::New(env, checked_callback<Callback>, name));
@@ -53,7 +62,9 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     // Optional exports (absent before 0.5.1); the wrapper checks for them, so the API version stays.
     define<InitCrashReporting>(env, exports, "initCrashReporting");
     define<SetCrashConsent>(env, exports, "setCrashConsent");
+    define<SetCrashTags>(env, exports, "setCrashTags");
     define<ScrubEnvironmentValues>(env, exports, "scrubEnvironmentValues");
+    define<GetSystemInfo>(env, exports, "getSystemInfo");
     return exports;
 }
 

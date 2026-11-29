@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { contentRegionSchema } from "@/Types/Retrieval";
 import { stageTimingSchema } from "@/Lib/Pipeline/StageTimings";
+import { localSystemInfoSchema } from "@/Types/Telemetry";
 
 /**
  * Messages between the main thread (LocalExtractorThread.ts) and the local extraction thread
@@ -43,6 +44,8 @@ export const extractorResponseSchema = z.discriminatedUnion("kind", [
   }),
   /** One pino JSON line written on the extraction thread. */
   z.object({ kind: z.literal("log"), line: z.string() }),
+  /** Once the models are loaded: the CPU features, GPUs and backends the addon runs on (diagnostics). */
+  z.object({ kind: z.literal("system"), info: localSystemInfoSchema }),
 ]);
 export type ExtractorResponse = z.infer<typeof extractorResponseSchema>;
 
