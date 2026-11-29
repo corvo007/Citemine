@@ -53,6 +53,18 @@ function copyRuntime(runtime, target) {
   mkdirSync(target, { recursive: true });
   const binary = join(target, "docext.node");
   copyFileSync(runtime.binary, binary);
+  // Native crash reporting's handler process (and its Windows Error Reporting module), beside the
+  // addon where the wrapper looks; a runtime older than 0.5.1 has neither and reports no native crashes.
+  for (const name of process.platform === "win32"
+    ? ["crashpad_handler.exe", "crashpad_wer.dll"]
+    : ["crashpad_handler"]) {
+    const from = join(dirname(runtime.binary), name);
+    if (existsSync(from)) {
+      copyFileSync(from, join(target, name));
+      if (process.platform === "darwin")
+        execFileSync("codesign", ["--force", "--sign", "-", join(target, name)], { stdio: "pipe" });
+    }
+  }
   if (process.platform === "darwin") {
     copyFileSync(join(runtime.libraries, "libonnxruntime.dylib"), join(target, "libonnxruntime.dylib"));
     const dependency = execFileSync("otool", ["-L", binary], { encoding: "utf8" })

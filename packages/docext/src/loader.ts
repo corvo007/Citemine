@@ -32,6 +32,21 @@ export function loadAddon(): NativeAddon {
   }
 }
 
+/** crashpad_handler, copied beside docext.node by the native build and the platform package. */
+export function resolveCrashHandlerPath(): string {
+  const filename = process.platform === "win32" ? "crashpad_handler.exe" : "crashpad_handler";
+  const devPath = join(__dirname, "..", "native", "build", "Release", filename);
+  if (existsSync(devPath)) return devPath;
+  const pkg = `@citemine/docext-${process.platform}-${process.arch}`;
+  try {
+    return join(dirname(nodeRequire.resolve(pkg)), filename);
+  } catch (cause) {
+    throw new Error(`@citemine/docext: cannot resolve crashpad_handler for ${process.platform}-${process.arch}`, {
+      cause,
+    });
+  }
+}
+
 export function resolveOrtDllPath(): string {
   const ext = process.platform === "darwin" ? "dylib" : process.platform === "win32" ? "dll" : "so";
   const prefix = process.platform === "win32" ? "" : "lib";

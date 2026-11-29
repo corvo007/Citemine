@@ -39,12 +39,20 @@ import {
 import {
   captureError,
   flushTelemetry,
+  activeSessionId,
   onTelemetryChange,
   shutdownTelemetry,
   startTelemetry,
+  telemetryStatus,
 } from "@/Lib/Telemetry/Telemetry";
+import { isTelemetryDebug } from "@/Lib/Telemetry/Config";
 import { setScrubSecrets } from "@/Lib/Telemetry/Scrub";
-import { envSecret, trimEnvironment } from "@/Lib/Telemetry/Environment";
+import { envSecret, environmentToTrim, trimEnvironment } from "@/Lib/Telemetry/Environment";
+import {
+  scrubNativeEnvironment,
+  startNativeCrashReporting,
+  stopNativeCrashReporting,
+} from "@/Lib/Native/CrashReporting";
 import { reportPreviousCrash, reportStartup } from "@/Services/Telemetry/Startup";
 import { startRunUploads, stopRunUploads } from "@/Lib/Telemetry/RunUpload";
 import { setTracingForTelemetry } from "@/Lib/Pipeline/Tracer";
@@ -139,8 +147,11 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // The environment is cut to what the daemon uses before crash reporting starts: a native crash
   // report carries the whole environment, and a shell's keys for other programs must not travel with it.
+  // Values first, natively: deleting from process.env leaves the bytes a minidump would capture.
+  const toTrim = environmentToTrim();
+  const scrubbed = await scrubNativeEnvironment(toTrim);
   const trimmed = trimEnvironment();
-  if (trimmed.length > 0) log.debug({ module: "Telemetry", removed: trimmed }, "Environment trimmed");
+  if (trimmed.length > 0) log.debug({ module: "Telemetry", removed: trimmed, scrubbed }, "Environment trimmed");
 
   // Before anything else can fail: a crash during startup is the one users can least describe.
   onTelemetryChange((on) => {
@@ -148,6 +159,18 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     setTracingForTelemetry(on);
     if (on) startRunUploads();
     else stopRunUploads();
+    const sentry = telemetryStatus().sentry;
+    if (on && sentry != null && !isTelemetryDebug()) {
+      void startNativeCrashReporting({
+        dsn: sentry.dsn,
+        release: sentry.release,
+        environment: sentry.environment,
+        userId: sentry.installId,
+        tags: { area: "native", os: process.platform, arch: process.arch, session_id: activeSessionId() },
+      });
+    } else if (!on) {
+      void stopNativeCrashReporting();
+    }
   });
   await startTelemetry();
 

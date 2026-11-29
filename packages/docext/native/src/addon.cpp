@@ -50,6 +50,10 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     define<Dispose>(env, exports, "dispose");
     define<GetGpuInfo>(env, exports, "getGpuInfo");
     define<GetApiVersion>(env, exports, "getApiVersion");
+    // Optional exports (absent before 0.5.1); the wrapper checks for them, so the API version stays.
+    define<InitCrashReporting>(env, exports, "initCrashReporting");
+    define<SetCrashConsent>(env, exports, "setCrashConsent");
+    define<ScrubEnvironmentValues>(env, exports, "scrubEnvironmentValues");
     return exports;
 }
 

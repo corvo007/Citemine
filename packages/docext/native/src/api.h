@@ -32,3 +32,8 @@ Napi::Value FontFingerprints(const Napi::CallbackInfo& info);
 
 // mupdf_context.cpp
 void release_mupdf();
+
+// crash_reporting.cpp — sentry-native (crashpad) for native crashes
+Napi::Value InitCrashReporting(const Napi::CallbackInfo& info);
+Napi::Value SetCrashConsent(const Napi::CallbackInfo& info);
+Napi::Value ScrubEnvironmentValues(const Napi::CallbackInfo& info);

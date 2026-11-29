@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
-import { loadAddon, resolveOrtDllPath } from "./loader.js";
+import { loadAddon, resolveCrashHandlerPath, resolveOrtDllPath } from "./loader.js";
 import type {
   NativeAddon,
   NativeDetection,
@@ -17,6 +17,7 @@ import type {
   GlyphBitmap,
   GlyphRules,
   ReferenceGlyph,
+  CrashReportingOptions,
 } from "./types.js";
 import { FONT_ENCODINGS, GLYPH_NAMES, SCOPED_GLYPH_NAMES, SUSPECT_FONTS } from "./glyph-encodings.js";
 import { GLYPH_MAP } from "./glyph-map.js";
@@ -36,6 +37,7 @@ export type {
   GlyphBitmap,
   GlyphRules,
   ReferenceGlyph,
+  CrashReportingOptions,
 };
 
 let addon: NativeAddon | null = null;
@@ -143,6 +145,38 @@ export function dispose(): void {
     addon = null;
     initPromise = null;
   }
+}
+
+// ── Native crash reporting (sentry-native, crashpad) ──
+
+let crashAddon: NativeAddon | null = null;
+
+/**
+ * Install crashpad for this process: a native crash anywhere in it is written as a minidump by
+ * crashpad_handler and uploaded to `options.dsn`. Needs no models and no init(); once per process,
+ * later calls only give consent again. False when this runtime has no crash reporting (before 0.5.1)
+ * or crashpad could not start; sentry-native writes the reason to stderr.
+ */
+export function startCrashReporting(options: Omit<CrashReportingOptions, "handlerPath">): boolean {
+  crashAddon ??= addon ?? loadAddon();
+  if (crashAddon.initCrashReporting == null) return false;
+  return crashAddon.initCrashReporting({ ...options, handlerPath: resolveCrashHandlerPath() });
+}
+
+/** Uploads on or off; crashpad stays installed. A no-op before startCrashReporting. */
+export function setCrashConsent(enabled: boolean): void {
+  crashAddon?.setCrashConsent?.(enabled);
+}
+
+/**
+ * Overwrite the named environment variables' values where the process received them (macOS, Linux:
+ * the main thread's stack, which a minidump captures; deleting from process.env leaves those bytes).
+ * Call before removing or replacing the variables. Returns how many values were zeroed; null when
+ * this runtime cannot (before 0.5.1).
+ */
+export function scrubEnvironmentValues(names: string[]): number | null {
+  crashAddon ??= addon ?? loadAddon();
+  return crashAddon.scrubEnvironmentValues?.(names) ?? null;
 }
 
 export function getGpuInfo(): GpuInfo {

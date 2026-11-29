@@ -196,4 +196,21 @@ export interface NativeAddon {
   fontFingerprints(source: string, codePoints: number[]): string[];
   dispose(): void;
   getGpuInfo(): GpuInfo;
+  /** Absent in runtimes before 0.5.1. */
+  initCrashReporting?(options: CrashReportingOptions): boolean;
+  setCrashConsent?(enabled: boolean): void;
+  scrubEnvironmentValues?(names: string[]): number;
+}
+
+/** Native crash reporting (sentry-native, crashpad backend): where minidumps go and what they carry. */
+export interface CrashReportingOptions {
+  dsn: string;
+  /** Crashpad's database: pending reports, consent and the run's scope. */
+  databasePath: string;
+  /** crashpad_handler(.exe); resolveCrashHandlerPath() finds the one shipped beside the addon. */
+  handlerPath: string;
+  release: string;
+  environment?: string;
+  userId?: string;
+  tags?: Record<string, string>;
 }

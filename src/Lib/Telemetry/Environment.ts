@@ -100,13 +100,27 @@ function withoutCredentials(url: string): string {
   return url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]+@/i, "$1");
 }
 
+/**
+ * The variables trimEnvironment removes or rewrites. Deleting a variable from process.env drops the
+ * pointer but leaves the bytes where the process received them, which a minidump captures: these
+ * values are overwritten natively first (Lib/Native/CrashReporting scrubNativeEnvironment).
+ */
+export function environmentToTrim(env: NodeJS.ProcessEnv = process.env): string[] {
+  return Object.keys(env).filter((name) => {
+    const value = env[name];
+    if (PROXY.includes(name)) return value != null && withoutCredentials(value) !== value;
+    if (SECRET.has(name)) return true;
+    return !KEEP.has(name) && !KEEP_PREFIX.some((prefix) => name.startsWith(prefix));
+  });
+}
+
 /** Trim the process environment in place; returns the names removed (for the startup log, never values). */
 export function trimEnvironment(env: NodeJS.ProcessEnv = process.env): string[] {
   const removed: string[] = [];
   for (const name of Object.keys(env)) {
     const value = env[name];
     if (PROXY.includes(name)) {
-      if (value != null) env[name] = withoutCredentials(value);
+      if (value != null && withoutCredentials(value) !== value) env[name] = withoutCredentials(value);
       continue;
     }
     if (SECRET.has(name)) {

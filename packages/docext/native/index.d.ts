@@ -98,4 +98,15 @@ export function renderFontGlyph(source: string, codePoint: number, size: number)
 export function fontFingerprints(source: string, codePoints: number[]): string[];
 
 export function dispose(): void;
+export function initCrashReporting(options: {
+  dsn: string;
+  databasePath: string;
+  handlerPath: string;
+  release: string;
+  environment?: string;
+  userId?: string;
+  tags?: Record<string, string>;
+}): boolean;
+export function setCrashConsent(enabled: boolean): void;
+export function scrubEnvironmentValues(names: string[]): number;
 export function getGpuInfo(): GpuInfo;

@@ -1,12 +1,41 @@
 cmake_minimum_required(VERSION 3.15)
 cmake_policy(SET CMP0091 NEW)  # MSVC runtime library flags
 
-project(docext LANGUAGES CXX)
+project(docext LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # NCNN prebuilt libs use /MD (dynamic CRT) — must match
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL" CACHE STRING "" FORCE)
+
+# Debug information for native crash reports: Sentry symbolicates a minidump with the debug files the
+# publish workflow uploads (dSYM / split ELF debug file / PDB) before it strips the shipped binary.
+if(MSVC)
+  add_compile_options(/Zi)
+  add_link_options(/DEBUG /OPT:REF /OPT:ICF)
+else()
+  add_compile_options(-g)
+endif()
+
+# ── Native crash reporting: sentry-native with the crashpad backend ──
+# Statically linked; crashpad_handler, the out-of-process program that writes and uploads the
+# minidump, is copied beside docext.node (below). Pinned to the release archive by hash.
+include(FetchContent)
+set(SENTRY_BACKEND "crashpad" CACHE STRING "" FORCE)
+set(SENTRY_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(SENTRY_BUILD_RUNTIMESTATIC OFF CACHE BOOL "" FORCE)
+# Only crashes are reported, and crashpad_handler uploads those itself: the SDK's own transport (curl)
+# would make the addon depend on libcurl for nothing.
+set(SENTRY_TRANSPORT "none" CACHE STRING "" FORCE)
+set(SENTRY_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(SENTRY_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(SENTRY_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(sentry
+  URL https://github.com/getsentry/sentry-native/releases/download/0.17.7/sentry-native.zip
+  URL_HASH SHA256=abd241373670bcdc35d8ecf8e557dd1555eb38e1e65e3925fdbe36265b9438bf
+  DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+FetchContent_MakeAvailable(sentry)
 
 # ── cmake-js integration ──
 include_directories(${CMAKE_JS_INC})
@@ -56,6 +85,7 @@ add_library(${PROJECT_NAME} SHARED
   src/glyph_shape.cpp
   src/glyph_model.cpp
   src/stb_impl.cpp
+  src/crash_reporting.cpp
   # Binds the delay-loaded NODE.EXE to the host process, so the addon also loads in a renamed Node
   # such as the SEA (empty outside MSVC). Instead of cmake-js's ${CMAKE_JS_SRC} hook: see the file.
   src/win_delay_load_hook.cpp
@@ -86,7 +116,16 @@ elseif(UNIX)
 endif()
 
 # Link libraries — platform-specific
-target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_JS_LIB})
+target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_JS_LIB} sentry::sentry)
+
+# crashpad_handler (and on Windows crashpad_wer.dll, which catches fast-fail crashes) beside the addon,
+# where the wrapper looks for it (src/loader.ts resolveCrashHandlerPath).
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:crashpad_handler> $<TARGET_FILE_DIR:${PROJECT_NAME}>)
+if(WIN32 AND TARGET crashpad_wer)
+  add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:crashpad_wer> $<TARGET_FILE_DIR:${PROJECT_NAME}>)
+endif()
 
 if(WIN32)
   target_link_options(${PROJECT_NAME} PRIVATE "/DELAYLOAD:onnxruntime.dll")
