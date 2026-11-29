@@ -26,11 +26,11 @@
  *   - MuPDF has no prebuilt C static lib; compiled from source on all platforms.
  */
 
-import { existsSync, mkdirSync, cpSync, rmSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, cpSync, rmSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { execSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 const ROOT = resolve(dirname(new URL(import.meta.url).pathname).replace(/^\/([A-Z]:)/i, "$1"));
 const LIB = join(ROOT, "..", "native", "lib");
@@ -51,12 +51,40 @@ function run(cmd, opts = {}) {
   execSync(cmd, { stdio: "pipe", ...opts });
 }
 
-function download(url, dest) {
+function download(url, dest, sha256) {
   console.log(`  curl ${url.split("/").pop()}...`);
   // -f: an HTTP error page (a 504 from the GitHub release CDN) must not be saved as the archive.
   // GitHub's release CDN returns 504 for single assets for minutes at a time (two publish runs on
   // 2026-11-08 died on it); ride it out for up to ten minutes rather than fail the whole matrix.
   run(`curl -fsSL --retry 30 --retry-delay 20 --retry-max-time 600 --retry-all-errors "${url}" -o "${dest}"`);
+  if (sha256 == null) return;
+  const actual = createHash("sha256").update(readFileSync(dest)).digest("hex");
+  if (actual !== sha256) {
+    console.error(`[error] ${url}: sha256 ${actual}, expected ${sha256}`);
+    process.exit(1);
+  }
+}
+
+/**
+ * NuGet packages by "id/version", pinned (sha256 of the .nupkg, taken 2026-11-29). ONNX Runtime comes
+ * from NuGet on every platform: Microsoft made its GitHub repositories private on 2026-11-17 during a
+ * supply-chain investigation, and the release archives 404 since. The NuGet macOS arm64 1.31.0 dylib
+ * is byte-identical, code signature aside, to the GitHub archive's this build used before.
+ */
+const NUGET = {
+  "Microsoft.ML.OnnxRuntime/1.31.0": "7e35fdb4f5adb62f01e60798e2e5ed05108f5fbbe1cca03fbcc37903cf7c5e3b",
+  "Microsoft.ML.OnnxRuntime/1.22.0": "d571e63a2329baacb713f441e65ad75284de354db6e1ac435fe4bebbb417986a",
+  "Microsoft.ML.OnnxRuntime.DirectML/1.22.0": "29f9872d786236b79aa83f94482f3a17c14297e4833768d6d0ed4883ee732e60",
+  "Microsoft.AI.DirectML/1.15.4": "4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9",
+};
+
+function downloadNuget(id, version, dest) {
+  const sha256 = NUGET[`${id}/${version}`];
+  if (sha256 == null) {
+    console.error(`[error] ${id} ${version} has no pinned sha256 in NUGET`);
+    process.exit(1);
+  }
+  download(`https://www.nuget.org/api/v2/package/${id}/${version}`, dest, sha256);
 }
 
 function extractZip(src, dest) {
@@ -90,10 +118,10 @@ if (existsSync(join(ortDir, "include"))) {
   console.log(`[download] ONNX Runtime DirectML ${ORT_VERSION} + DirectML ${DML_VERSION}...`);
   const tmp = tmpDir();
 
-  download(`https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime.DirectML/${ORT_VERSION}`, join(tmp, "ort.nupkg"));
+  downloadNuget("Microsoft.ML.OnnxRuntime.DirectML", ORT_VERSION, join(tmp, "ort.nupkg"));
   extractZip(join(tmp, "ort.nupkg"), join(tmp, "ort"));
 
-  download(`https://www.nuget.org/api/v2/package/Microsoft.AI.DirectML/${DML_VERSION}`, join(tmp, "dml.nupkg"));
+  downloadNuget("Microsoft.AI.DirectML", DML_VERSION, join(tmp, "dml.nupkg"));
   extractZip(join(tmp, "dml.nupkg"), join(tmp, "dml"));
 
   mkdirSync(join(ortDir, "include"), { recursive: true });
@@ -115,21 +143,25 @@ if (existsSync(join(ortDir, "include"))) {
   rmSync(tmp, { recursive: true, force: true });
   console.log(`[done] onnxruntime-directml ${ORT_VERSION} + DirectML ${DML_VERSION}`);
 } else {
-  const plat = isMac ? "osx" : "linux";
-  // ORT uses different arch naming: linux=x64, macOS=x86_64/arm64
-  const ortArch = arch === "arm64" ? "arm64" : (isMac ? "x86_64" : "x64");
-  const pkg = `onnxruntime-${plat}-${ortArch}-${ORT_VERSION}`;
-  const url = `https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/${pkg}.tgz`;
+  const rid = `${isMac ? "osx" : "linux"}-${arch === "arm64" ? "arm64" : "x64"}`;
 
-  console.log(`[download] ONNX Runtime ${ORT_VERSION} (${plat}-${ortArch})...`);
+  console.log(`[download] ONNX Runtime ${ORT_VERSION} (NuGet, ${rid})...`);
   const tmp = tmpDir();
-  download(url, join(tmp, "ort.tgz"));
-  extractTarGz(join(tmp, "ort.tgz"), tmp);
+  downloadNuget("Microsoft.ML.OnnxRuntime", ORT_VERSION, join(tmp, "ort.nupkg"));
+  extractZip(join(tmp, "ort.nupkg"), join(tmp, "ort"));
 
-  // Use shell cp for reliable symlink handling (cpSync has edge cases)
-  mkdirSync(ortDir, { recursive: true });
-  run(`cp -RL "${join(tmp, pkg, "include")}" "${join(ortDir, "include")}"`);
-  run(`cp -RL "${join(tmp, pkg, "lib")}" "${join(ortDir, "lib")}"`);
+  mkdirSync(join(ortDir, "lib"), { recursive: true });
+  cpSync(join(tmp, "ort", "build", "native", "include"), join(ortDir, "include"), { recursive: true });
+  // NuGet ships one file per platform; the names the addon links (libonnxruntime.dylib / .so), its
+  // install name / SONAME (libonnxruntime.1.dylib / .so.1) and the versioned file are the layout of
+  // the release archives this replaced, which the build and the publish workflow expect.
+  const [file, soname, linkName] = isMac
+    ? [`libonnxruntime.${ORT_VERSION}.dylib`, "libonnxruntime.1.dylib", "libonnxruntime.dylib"]
+    : [`libonnxruntime.so.${ORT_VERSION}`, "libonnxruntime.so.1", "libonnxruntime.so"];
+  const nativeDir = join(tmp, "ort", "runtimes", rid, "native");
+  cpSync(join(nativeDir, isMac ? "libonnxruntime.dylib" : "libonnxruntime.so"), join(ortDir, "lib", file));
+  symlinkSync(file, join(ortDir, "lib", soname));
+  symlinkSync(soname, join(ortDir, "lib", linkName));
 
   // Verify expected library exists
   const libFiles = readdirSync(join(ortDir, "lib"));
@@ -141,7 +173,7 @@ if (existsSync(join(ortDir, "include"))) {
   }
 
   rmSync(tmp, { recursive: true, force: true });
-  console.log(`[done] onnxruntime ${ORT_VERSION} (${plat}-${ortArch})`);
+  console.log(`[done] onnxruntime ${ORT_VERSION} (${rid})`);
 }
 
 // ═══════════════════════════════════════════════════════════════

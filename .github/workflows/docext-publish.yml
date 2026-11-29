@@ -141,7 +141,8 @@ jobs:
           cp packages/docext/native/build/Release/crashpad_wer.dll "$PKG_DIR/"
           mkdir -p debug-files
           find packages/docext/native/build -name "*.pdb" -exec cp {} debug-files/ \;
-          cp "$PKG_DIR"/docext.node "$PKG_DIR"/crashpad_handler.exe "$PKG_DIR"/crashpad_wer.dll debug-files/
+          # ONNX Runtime ships no PDB on NuGet; its DLL gives exported names and unwind information.
+          cp "$PKG_DIR"/docext.node "$PKG_DIR"/crashpad_handler.exe "$PKG_DIR"/crashpad_wer.dll "$PKG_DIR"/onnxruntime.dll debug-files/
 
           cat > "$PKG_DIR/package.json" << EOF
           {
@@ -185,6 +186,8 @@ jobs:
           if [ "${{ matrix.platform }}" = "darwin" ]; then
             codesign --force --sign - "$PKG_DIR/crashpad_handler"
             cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.dylib "$PKG_DIR/"
+            # ONNX Runtime's own symbols and unwind tables (NuGet ships no dSYM), for its frames in crashes.
+            cp "$PKG_DIR/libonnxruntime.dylib" debug-files/
             # Use the bundled library, not the build runner's RPATH/SONAME.
             ORT_DEP=$(otool -L "$PKG_DIR/docext.node" | awk '/libonnxruntime.*dylib/ {print $1}')
             test -n "$ORT_DEP"
@@ -194,6 +197,8 @@ jobs:
           else
             # npm excludes symbolic links, so ship real files for every ELF SONAME.
             cp -L packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so* "$PKG_DIR/"
+            # ONNX Runtime's exported names and unwind tables, for its frames in crashes.
+            cp -L packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so.1 debug-files/
           fi
 
           cat > "$PKG_DIR/package.json" << EOF
