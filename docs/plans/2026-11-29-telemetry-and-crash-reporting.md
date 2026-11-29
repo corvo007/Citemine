@@ -331,7 +331,9 @@ minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于�
 ### 10.3 踩到的坑
 
 - `dump_syms` 要指向 dSYM 里的 DWARF 文件（`Contents/Resources/DWARF/docext.node`），指向 `.dSYM` 目录时模块名成了 `docext.node.dSYM`、与 dump 对不上（内容相同）。
-- dSYM 的 `.sym` 只有 2,509 个 FUNC（带行号）、159 个源文件，其中 MuPDF 只有 2 个：`-g` 只作用于 docext 自己的源文件，MuPDF / ORT 等依赖按 Release 无调试信息编入，这些帧只有 PUBLIC 名、无行号。直接读 Mach-O 的 `.sym` 则 FUNC 为 0、PUBLIC 18,693、CFI 14,045。CI 构建的情况要另核；要依赖的行号就得给 MuPDF 也加 `-g`。
+- dSYM 的 `.sym` 只有 2,509 个 FUNC（带行号）、159 个源文件，其中 MuPDF 只有 2 个：`-g` 只作用于 docext 自己的源文件，MuPDF / ORT 等依赖按 Release 无调试信息编入，这些帧只有 PUBLIC 名、无行号。直接读 Mach-O 的 `.sym` 则 FUNC 为 0、PUBLIC 18,693、CFI 14,045。CI 构建同样如此（`setup-deps.mjs` 的 MuPDF `make` 与 NCNN `-DCMAKE_BUILD_TYPE=Release` 都不带 `-g`）。
+- **MuPDF 加 `-g` 实测**（`make XCFLAGS=-g`，70 s；docext 重建到临时目录）：`.sym` FUNC 2,509 → 12,891、源文件 159 → 782，三次崩溃的 MuPDF 帧全部带行号（`draw-scale-simple.c:1091 / 1861`、`draw-device.c:1715 / 1927`、`list-device.c:2013`、`util.c:135`），与源码逐行核对一致；第三次崩溃落在 `fz_scale_pixmap_cached` 的 1865 行（输出行缩放）而非 1861 行（输入行缩放），只有行号分得出。代价：`__text` 大小不变（10,583,644 vs 10,583,688 字节，`-g` 不改代码），strip 后的发布二进制大小相同；dSYM 11 → 38 MB、`.sym` 3.3 → 5.2 MB，只在 CI 产物与符号存储里。
+- 要做：`setup-deps.mjs` 给 MuPDF（macOS / Linux `XCFLAGS=-g`）与 NCNN（`CMAKE_C/CXX_FLAGS=-g`，不改 `-O`）加调试信息；CI 依赖缓存 key 要升版本，否则沿用旧的无 `-g` 库。Windows 的 MuPDF 工程 Release|x64 已是 `/Zi`，但编译期 PDB 在临时目录里随源码删除，链接时大概率报 LNK4099 而丢行号，要看 CI 日志确认。
 - MuPDF 自己的帧：本机回溯后第 0 帧名字两次不同（`scale_row_from_temp` / `scale_row_to_temp1`），是两次崩溃在不同的指令上，不是错。
 
 ### 10.4 方案（待用户定）
