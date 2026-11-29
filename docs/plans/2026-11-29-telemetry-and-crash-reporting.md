@@ -1,7 +1,8 @@
 # 遥测与故障上报设计
 
 > 日期：2026-11-29
-> 状态：已实施（分支 `feat/telemetry`，未合并 main），待用户审阅；正式发版前需建 Sentry / Mixpanel 项目并配 CI secrets（§5.2）
+> 状态：已实施（分支 `feat/telemetry`，未合并 main），待用户审阅；正式发版前需建 Sentry / Mixpanel 项目、R2 + collector 并配 CI secrets（§8.5）
+> **11-29 晚用户修正：§1 目标 3「不泄露科研内容」与 §2.5、§4.2 的收集范围已作废，现行设计见 §8**（只去掉凭证，内容全收）
 > 调研类型：Directional（有目标「排障 + 了解用户习惯」，要选路径）
 > 上游：`docs/plans/2026-06-30-backlog-design-notes.md`「遥测 + 用户反馈收集」（三层：Sentry / Mixpanel / 自建 Tracer）、`docs/plans/shelved.md`「遥测与日志埋点」、`docs/plans/2026-03-30-go-to-market-strategy.md` §二、`docs/research/2026-05-21-miosub-architecture-lessons-case-study.md` §3
 > 参考实现：MioSub（`~/Documents/codelab/miosub`：`electron/main.ts` Sentry.init + `beforeSend`、`electron/services/analyticsService.ts` Amplitude + Mixpanel、`docs/analytics-events.md`）
@@ -219,6 +220,65 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 1. 中国大陆用户对 Sentry / Mixpanel 的实际送达率：只能上线后测（§5.3）。
 2. 法务：持久随机 ID + 跨境传输在 GDPR / PIPL 下的定性，本文按「不收身份信息、可关、先提示」处理，未经法务审阅。
+
+## 8. 11-29 晚修正：内容全收，只去凭证
+
+### 8.1 为什么
+
+用户审阅第一版：「太少了，怎么分析……盲人摸象」。只有枚举与计数时，`query_completed outcome:error` 说不出是哪个问题、哪篇论文、哪一步错的；DR 写作质量、检索质量这类本项目持续在做的事（CLAUDE.md「持续」）恰恰要读原文才能判断。规则改为（用户原话的要点，memory `m_df01b3e311b9`）：
+
+- **只去掉真正会伤到用户的凭证**：配置的 API Key、Bearer / auth token、Zotero BBT token、`CITEMINE_AUTH_TOKEN`、URL 里的用户名密码与 `api_key=` 类参数。
+- **其余全收**：问题、DR 题目、追问、论文标题 / DOI / 文件名 / 路径、库名、Zotero 数据、原始错误信息与调用栈、面包屑、source map、原生崩溃。
+- 回答与 DR 报告作为**文件**进自建对象存储（Cloudflare Worker + R2，自定义域名，因 workers.dev 在大陆被污染）；每次快搜 / DR / 追问上传一份完整运行文件。
+- 原生崩溃：sentry-native + crashpad 直接编进 docext。
+- 环境变量：白名单，其余在 crashpad 启动前删除，别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）不进 minidump。
+- 同意方式不变（默认开、首次提示、关于页 / CLI / `DO_NOT_TRACK` 可关，`CI` 下恒关），但提示文案必须照实说内容会发出（已改，见 §8.4）。
+
+### 8.2 设计
+
+| 通道 | 内容 | 实现 |
+| --- | --- | --- |
+| Sentry（守护进程） | 错误 + 源码行（7 行上下文）+ 局部变量 + 200 条面包屑（pino 第三路流 `LogBridge.ts`）+ warn/error 作 Sentry Logs；上游失败（`PROVIDER_ERROR` / `TIMEOUT` / 限流）也报；只有输入 / 配置类预期错误与 AbortError 不报 | `Lib/Telemetry/Sentry.ts` |
+| Sentry（页面） | 错误、React 组件栈、点击 / 跳转 / fetch 面包屑、5xx 请求；经 `/api/telemetry/sentry` 隧道，守护进程再清洗 | `frontend/src/Features/Telemetry/` |
+| Sentry（原生） | crashpad minidump，release / user / session 与 JS SDK 相同 | docext `crash_reporting.cpp`、`Lib/Native/CrashReporting.ts` |
+| Mixpanel | `app_started`（provider / 模型 / 库）、`query_completed`（问题、阶段耗时、证据数、`run_file`）、`pipeline_step`、`llm_call`（模型、token、首 token 与总耗时、finish_reason）、`embedding_call`、`rerank_call`、`ocr_call`、每条持久化 DR 事件 `dr_event`、`settings_changed`（旧 → 新，凭证只记 set/changed/cleared）、`mcp_tool_called`（参数与返回）、`page_viewed`、`ui_clicked`、`error_shown`、`provider_attempts` / `api_requests` 聚合 | `fetch` 直连 `api.mixpanel.com/track`，属性扁平、字符串截 255 字节 |
+| Run collector（R2） | 每次快搜 / DR / 追问结束一份 gzip JSON：存储的 query 行、证据与段落、回答 / 报告、内存里的 trace（`takeTrace`）、DR 事件日志与参考文献 | `Lib/Telemetry/RunUpload.ts`（磁盘 outbox，单文件 ≤8 MB、outbox ≤200 MB、10 分钟重试）→ `collector/`（Worker 校验 install ID、key 路径、大小、gzip JSON 与头一致，按安装限流 60/分钟） |
+
+凭证清洗在一处（`Lib/Telemetry/Scrub.ts`）：已配置的 key 原文、key 形状正则、凭证字段名、URL 凭证；作用于事件消息 / 异常值 / 面包屑 / 上下文 / 源码行（含 pre/post context）/ Sentry Log 属性 / Mixpanel 属性 / 运行文件。
+
+**环境变量（实测发现的坑）**：`delete process.env.X` 只调 `unsetenv`，去掉指针，值的字节仍留在主线程栈顶的初始环境区，minidump 会采到（11-29 实测：删除后崩溃的 dump 里仍有 `MARKER_SECRET=shouldNotTravel`）。docext 新增 `scrubEnvironmentValues(names)` 在删除前原地清零；守护进程启动顺序为 `environmentToTrim()` → 原生清零 → `trimEnvironment()`（CiteMine 自己的密钥先移到内存，经 `envSecret()` 读）→ crashpad。Windows 的 PEB 环境块由 `SetEnvironmentVariable` 自己改写，无需此步（未在 Windows 上验证 dump）。
+
+**source map**：`scripts/sourcemaps.mjs`，只在有 `SENTRY_AUTH_TOKEN`（tag 构建）时产出 map，`sentry-cli sourcemaps inject` 写 debug ID、上传、删除 map；SEA 在打 blob 之前做。没用 `@sentry/esbuild-plugin`：同一件事三处构建（daemon、SEA 三个入口、vite）共用一个脚本更简单。
+
+**原生调试符号**：docext 带 `-g` / `/Zi` 编译；发布工作流拆出 dSYM / `.debug` / PDB 上传 Sentry（`--include-sources`），发出的二进制 strip。sentry-native 用 `SENTRY_TRANSPORT=none`（崩溃由 crashpad_handler 自己上传，SDK 传输用不到，省掉 libcurl 依赖）。
+
+### 8.3 验证（11-29，临时数据目录，未碰仓库 `data/`）
+
+- 快搜运行文件经本机 `wrangler dev`（本地 R2）入库 201，读回内容含问题、状态、回答、阶段耗时、15 个 trace span；假 provider key 出现 0 次。
+- Sentry 探针：异常值、面包屑里的问题与路径保留；`zoteroBBT` token 原文（在源码行里）与 Sentry Log 属性里的 `api_key=` 第一轮漏了，已修（源码行与 Log 属性也过清洗），复测 0 次。
+- 页面：应用内浏览器触发页面错误，经隧道到假 Sentry，`sk-` key 脱敏、路径保留、user 为 installId、7 条 fetch 面包屑、无 Authorization 头；`ui_clicked`（按钮文字、所在 section）与 `page_viewed`（来源路由、上页停留毫秒）批量到达守护进程。
+- 原生：真实 `dist/citemine.js serve` 启动 crashpad，`kill -SEGV` 后假 Sentry 收到 minidump（multipart，gzip 后 60 KB / 解压 0.98 MB），含 release、installId、session_id；shell 里的 `OPENAI_API_KEY` / `AWS_SECRET_ACCESS_KEY` 只剩变量名、值为 0 次。关闭同意后崩溃只写本地 `completed/`、不上传。
+- 构建：`tsc`、ESLint、前端 `tsc -b` 与 Vitest 79 文件 319 条、docext smoke test 通过；带假 token 构建时 debug ID 注入成功、上传失败即构建失败；无 token 时不产 map。
+
+### 8.4 文案
+
+首次提示、关于页、CLI / MCP stderr 提示、README（中英 `#telemetry` 与隐私 FAQ）、网站「模型与设置」与首页 FAQ 都改为照实列出会发送的内容，并删掉「匿名」：持久安装 ID + 问题原文不是匿名。
+
+### 8.5 剩下的
+
+需要用户做：
+
+1. Sentry（org `corvo007`，建议 DE 区）建项目 `citemine`，拿 DSN；项目设置里关掉 **Store Native Crash Reports**（minidump 里有内存原文，只用于符号化即可，不必长期存）。建 auth token（`project:releases`、`project:write`）。
+2. Mixpanel 建项目，拿 token。
+3. Cloudflare：R2 建桶 `citemine-runs`，域名接入，按 `collector/README.md` 改路由并 `yarn deploy`；建 R2 生命周期规则（如 180 天）。
+4. GitHub secrets：`CITEMINE_SENTRY_DSN`、`CITEMINE_MIXPANEL_TOKEN`、`CITEMINE_RUN_COLLECTOR_URL`、`SENTRY_AUTH_TOKEN`。
+
+未做 / 未验证：
+
+- Windows 与 Linux 上的 crashpad：未构建未实测。Linux 上 crashpad 与 Node 的 WebAssembly trap handler 冲突（electron#56047），需要 SEA 以 `--disable-wasm-trap-handler` 启动（Node SEA 配置的 `execArgv`，要求 Node ≥ 25 / 24.x 的支持情况待查），或在 Linux 上先不启用原生崩溃上报。macOS 上实测 crashpad 后 WASM 越界仍正常抛错。
+- docext 要发 0.5.1 才带 crashpad；CircleCI 用的已发布 0.5.0 运行时没有这些导出，守护进程会记一条 warn 并跳过。
+- 法务（§6.2）在内容全收后更重要：问题原文与论文标题跨境传到 Sentry / Mixpanel / R2，PIPL / GDPR 下需要更明确的告知，发版前请用户定。
+- 送达率（§5.3）照旧上线后看；run collector 走自有域名，Sentry / Mixpanel 仍直连。
 
 ## 7. 来源
 
