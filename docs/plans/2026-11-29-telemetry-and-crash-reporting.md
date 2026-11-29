@@ -312,6 +312,35 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - 关掉遥测：outbox 里排队的 run 文件被删、反馈文件保留；关着时再提交反馈照样入队。
 - 后端 tsc / ESLint、前端 tsc / Vitest 80 文件 321 条（新增 `FeedbackButtons.test.tsx` 2 条）通过。
 
+## 10. 11-29 原生崩溃改为本机回溯（可行性验证，未实施）
+
+### 10.1 为什么
+
+minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于是有了环境变量原生清零、Sentry 里关「Store Native Crash Reports」两道补丁。按第一原则 #14 追溯：第一个决策是「把原始内存发出去」。改为用户本机回溯、只发调用栈，内存不出本机，后端是谁也无所谓（自建 GlitchTip / Bugsink 的 minidump 处理都还粗糙，见对话里的后端比较）。用户 11-29 提出「先统一提交到 Worker 再分发」，本机回溯后崩溃就是一条普通事件，和其他通道走同一个 Worker。
+
+### 10.2 验证（11-29，macOS arm64，`$TMPDIR/opencode/minidump-poc`）
+
+工具：rust-minidump `minidump-stackwalk` 0.27.0、mozilla `dump_syms` 2.3.9（MIT / Apache，官方预编译四平台）。做法：本机 `docext.node` 起 crashpad、`setCrashConsent(false)`，主线程循环 MuPDF `extractPage`，堆上放问题与 `sk-` 标记串，外部 `kill -SEGV`。
+
+- 关掉同意后 dump 照写 `crash-reports/completed/*.dmp`（376 KB），不上传；同目录 `attachments/<id>/__sentry-event` 有 release / user / tags，可原样并入本机生成的事件。
+- **原始 dump 里**：堆上的问题与 key 标记 0 次（栈内存只采崩溃附近），但有完整初始环境：`HOME`、`USER`、`PATH`、`OLDPWD`（用户名与工作目录）——即 §8.2 清零的那块，只清了密钥值。
+- **发布形态（`strip -x` 后的 docext.node）本机回溯**：`--use-local-debuginfo` 读本机模块的 unwind 信息，崩溃线程 47 帧中 46 帧为 CFI（其余为上下文帧）、无扫栈；docext 帧只有 `fun_<偏移>`，Node 帧带导出名（`v8impl::FunctionCallbackWrapper::Invoke`、`Builtins_JSEntry`…）。不带本机 debuginfo 时靠帧指针也有 45/48 帧，链相同。
+- **只发调用栈**：从回溯 JSON 抽出崩溃原因、系统、9 个线程的「模块 + debug ID + 偏移」、引用到的 6 个模块，18 KB（gzip 2 KB，原始 dump gzip 42 KB）；问题、key、用户名、`HOME=`、`PATH=` 全部 0 次。
+- **服务端符号化（不需要 dump）**：用未 strip 二进制的 `.sym`（`dump_syms` 直接读 Mach-O：PUBLIC 18,693、CFI 14,045，3.3 MB）把上面的帧还原为 `scale_row_to_temp1 ← fz_scale_pixmap_cached ← fz_transform_pixmap ← … ← ExtractPage ← checked_callback`；用 dSYM 的 `.sym` 另有行号（`pdf_page.cpp:223`、`mupdf_context.h:45`、`napi-inl.h:170`），与 `atos` 一致。符号化脚本 60 行 Python（按 debug ID 找 `.sym`、二分查函数、返回地址减一）。
+
+### 10.3 踩到的坑
+
+- `dump_syms` 要指向 dSYM 里的 DWARF 文件（`Contents/Resources/DWARF/docext.node`），指向 `.dSYM` 目录时模块名成了 `docext.node.dSYM`、与 dump 对不上（内容相同）。
+- dSYM 的 `.sym` 只有 2,509 个 FUNC（带行号）、159 个源文件，其中 MuPDF 只有 2 个：`-g` 只作用于 docext 自己的源文件，MuPDF / ORT 等依赖按 Release 无调试信息编入，这些帧只有 PUBLIC 名、无行号。直接读 Mach-O 的 `.sym` 则 FUNC 为 0、PUBLIC 18,693、CFI 14,045。CI 构建的情况要另核；要依赖的行号就得给 MuPDF 也加 `-g`。
+- MuPDF 自己的帧：本机回溯后第 0 帧名字两次不同（`scale_row_from_temp` / `scale_row_to_temp1`），是两次崩溃在不同的指令上，不是错。
+
+### 10.4 方案（待用户定）
+
+1. `crashpad` 不变，上传同意固定关；`minidump-stackwalk` 作第三个随包可执行文件（预编译约 11 MB，xz 后 3.2 MB；要更小可用 `minidump-processor` crate 编进 docext 或单独的小工具）。
+2. 守护进程下次启动（§3.5 的 DaemonCrash 补报处）：`--json --use-local-debuginfo` 回溯 → 抽成只有栈的事件，合并 `__sentry-event` 与 `daemon.last-exit.json` → 走 Worker；原 dump 删除。用户可在反馈表单里勾选附带原始 dump。
+3. CI：`dump_syms` 把 dSYM / PDB / `.debug` 转成 `.sym` 上传到 R2 或服务器；Worker / 服务器按 debug ID 符号化后交给 GlitchTip（或任何后端）。
+4. 未验证：Windows x64（`.pdata` unwind 应同样可读）、Linux（`eh_frame`）、Node 自身无符号帧的价值、栈溢出类崩溃。
+
 ## 7. 来源
 
 **技术文档**：docs.sentry.io（options、tunneling、Node install / bundler / SEA、data-collected）、github.com/getsentry/sentry-javascript MIGRATION.md、sentry.help/en/articles/13965163、developer.mixpanel.com/reference/track-event、docs.mixpanel.com（geolocation、project-token、pricing）、amplitude.com/docs/apis/analytics/http-v2、posthog.com/docs/privacy/data-collection
