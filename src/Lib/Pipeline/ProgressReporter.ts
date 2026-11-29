@@ -9,7 +9,46 @@
  */
 
 import type { SseWriter } from "./SSE";
-import { log } from "@/Lib/Logger";
+import { currentLogBindings, log } from "@/Lib/Logger";
+import { track } from "@/Lib/Telemetry/Telemetry";
+
+/**
+ * Every finished or failed step (stage, paper, tool, provider) as a `pipeline_step` event: which step,
+ * how long, its counts and its error, with the run or task it belongs to. Started steps are left out
+ * (each ends with done or failed, which carries the same names and the duration).
+ */
+function trackProgress(event: ProgressEvent): void {
+  if (event.status === "start" || event.status === "progress") return;
+  const scope = currentLogBindings();
+  const metrics: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(event.metrics ?? {})) {
+    if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") {
+      metrics[
+        `m_${key
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "_")
+          .slice(0, 40)}`
+      ] = value;
+    }
+  }
+  track("pipeline_step", {
+    level: event.level,
+    status: event.status,
+    code: event.code ?? null,
+    stage: event.stage ?? null,
+    step: event.paperStep ?? event.toolName ?? null,
+    provider: event.provider ?? null,
+    attempt: event.attempt ?? null,
+    message: event.message,
+    error: event.error ?? null,
+    paper_title: event.paperTitle ?? null,
+    work_id: event.workId ?? null,
+    elapsed_ms: event.elapsedMs ?? null,
+    query_id: typeof scope["queryId"] === "string" ? scope["queryId"] : null,
+    task_id: typeof scope["taskId"] === "string" ? scope["taskId"] : null,
+    ...metrics,
+  });
+}
 import type { ProgressLevel, ProgressLine, ProgressStatus, ProgressEvent } from "@/Types/Progress";
 
 // ─── Reporter Configuration ──────────────────────────────────────────────────
@@ -113,6 +152,7 @@ export function createProgressReporter(config: ReporterConfig = {}): ProgressRep
 
     // 1. Always log
     logProgress({ ...event, elapsedMs });
+    trackProgress({ ...event, elapsedMs });
 
     // 2. Optionally push to SSE
     if (config.sseWriter && shouldReport(event.level, sseLevel)) {

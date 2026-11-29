@@ -13,6 +13,7 @@ import { ProviderError, TimeoutError } from "@/Lib/Errors/ApiError";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { LlmProvider } from "@/Types/Settings";
 import { wrapLlmError } from "./Errors";
+import { promptChars, startLlmCall } from "./CallTelemetry";
 
 // Global concurrency gate for LLM requests.
 // Prevents 429 storms when multiple DR agents call chatWithTools simultaneously.
@@ -122,12 +123,26 @@ export async function* streamChat(
 ): AsyncGenerator<string, void, undefined> {
   const timeoutSignal = AbortSignal.timeout(600_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  const call = startLlmCall("stream", config, systemPrompt.length + userMessage.length);
   try {
-    yield* getAdapter(config.provider).stream(systemPrompt, userMessage, config, combined, onUsage, onFinish);
+    for await (const chunk of getAdapter(config.provider).stream(
+      systemPrompt,
+      userMessage,
+      config,
+      combined,
+      call.onUsage(onUsage),
+      call.onFinish(onFinish),
+    )) {
+      call.chunk(chunk);
+      yield chunk;
+    }
   } catch (err) {
-    throw cutShort(signal, timeoutSignal, config) ?? wrapLlmError(err, config);
+    const failure = cutShort(signal, timeoutSignal, config) ?? wrapLlmError(err, config);
+    call.end(failure);
+    throw failure;
   }
   const cut = cutShort(signal, timeoutSignal, config);
+  call.end(cut);
   if (cut != null) throw cut;
 }
 
@@ -142,12 +157,25 @@ export async function* streamChatWithHistory(
 ): AsyncGenerator<string, void, undefined> {
   const timeoutSignal = AbortSignal.timeout(600_000);
   const combined = signal != null ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+  const call = startLlmCall("stream_history", config, promptChars(messages), messages.length);
   try {
-    yield* getAdapter(config.provider).streamHistory(messages, config, combined, onUsage, onFinish);
+    for await (const chunk of getAdapter(config.provider).streamHistory(
+      messages,
+      config,
+      combined,
+      call.onUsage(onUsage),
+      call.onFinish(onFinish),
+    )) {
+      call.chunk(chunk);
+      yield chunk;
+    }
   } catch (err) {
-    throw cutShort(signal, timeoutSignal, config) ?? wrapLlmError(err, config);
+    const failure = cutShort(signal, timeoutSignal, config) ?? wrapLlmError(err, config);
+    call.end(failure);
+    throw failure;
   }
   const cut = cutShort(signal, timeoutSignal, config);
+  call.end(cut);
   if (cut != null) throw cut;
 }
 
@@ -175,6 +203,7 @@ export async function chatWithTools(
       async () => {
         const attemptTimeout = AbortSignal.timeout(CHAT_ATTEMPT_TIMEOUT_MS);
         const attemptSignal = signal != null ? AbortSignal.any([signal, attemptTimeout]) : attemptTimeout;
+        const call = startLlmCall("tools", config, promptChars(messages), messages.length);
         let resp: LlmToolResponse;
         try {
           resp = await getAdapter(config.provider).chatWithTools(
@@ -182,12 +211,19 @@ export async function chatWithTools(
             tools,
             config,
             attemptSignal,
-            onTextChunk,
+            (text) => {
+              call.chunk(text);
+              onTextChunk?.(text);
+            },
             onReasoningChunk,
           );
         } catch (err) {
-          throw cutShort(signal, attemptTimeout, config) ?? wrapLlmError(err, config);
+          const failure = cutShort(signal, attemptTimeout, config) ?? wrapLlmError(err, config);
+          call.end(failure);
+          throw failure;
         }
+        if (resp.usage != null) call.onUsage()(resp.usage);
+        const shape = { toolCalls: resp.toolCalls.length, outputChars: resp.text.length, stopReason: resp.stopReason };
         // A response returned after the cancel or the attempt's timeout is partial, even if it already
         // holds text or tool-call fragments: a cut-off reply is not an answer and is not acted on.
         const cut = cutShort(signal, attemptTimeout, config, {
@@ -195,12 +231,23 @@ export async function chatWithTools(
           partialToolCalls: resp.toolCalls.length,
           stopReason: resp.stopReason,
         });
-        if (cut != null) throw cut;
-        if (resp.text.trim().length === 0 && resp.toolCalls.length === 0) {
-          throw new ProviderError(`${config.model}: LLM returned no text or tool calls`, config.provider, true, {
-            stopReason: resp.stopReason,
-          });
+        if (cut != null) {
+          call.end(cut, shape);
+          throw cut;
         }
+        if (resp.text.trim().length === 0 && resp.toolCalls.length === 0) {
+          const empty = new ProviderError(
+            `${config.model}: LLM returned no text or tool calls`,
+            config.provider,
+            true,
+            {
+              stopReason: resp.stopReason,
+            },
+          );
+          call.end(empty, shape);
+          throw empty;
+        }
+        call.end(null, shape);
         return resp;
       },
       {

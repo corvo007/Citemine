@@ -29,7 +29,7 @@ import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { fromStoredLocation, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { logOperation } from "@/Lib/Server/RequestLogger";
-import { ingestSettled } from "@/Services/Telemetry";
+import { ingestSettled, type IngestCounts } from "@/Services/Telemetry/Runs";
 import { fileResponse } from "@/Lib/Server/FileResponse";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
@@ -504,7 +504,7 @@ papersRoute.post(
     logOperation("Ingestion", "start", { taskId, fileCount: files.length, libraryId });
 
     // Run ingestion in background
-    const counts = { total: items.length, ingested: 0, failed: 0 };
+    const counts: IngestCounts = { total: items.length, ingested: 0, failed: 0, papers: [], libraryId };
     const ingest = async (write: SseWriter, signal: AbortSignal) =>
       runWithLogContext({ taskId, libraryId }, async () => {
         write("status", { step: "ingesting", detail: `Processing ${items.length} PDF(s)`, taskId });
@@ -533,6 +533,12 @@ papersRoute.post(
 
         counts.ingested = summary.ingested + summary.abstractOnly;
         counts.failed = summary.failed;
+        counts.papers = results.map((r, i) => ({
+          file: items[i]?.label,
+          title: r.title,
+          status: r.status,
+          ...(r.error != null && { error: r.error }),
+        }));
 
         const payload: UploadResultEvent = { ...summary, results };
         write("upload_result", payload);

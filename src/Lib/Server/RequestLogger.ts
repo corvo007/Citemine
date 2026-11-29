@@ -73,7 +73,7 @@ export async function requestLoggerMiddleware(c: Context, next: Next): Promise<R
     } finally {
       const durationMs = Math.round(performance.now() - start);
       if (c.req.path.startsWith("/api/") && !c.req.path.startsWith("/api/telemetry") && c.req.method !== "OPTIONS") {
-        recordApiRequest(clientKind(c), routeLabel(c), status);
+        recordApiRequest(clientKind(c), routeLabel(c), status, durationMs);
       }
       if (status >= 500) {
         log.error({ status, durationMs }, "request failed");

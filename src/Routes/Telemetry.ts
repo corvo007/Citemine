@@ -41,7 +41,7 @@ telemetryRoute.post(
       case "acknowledge":
         return c.json(await acknowledgeNotice());
       case "track":
-        track(body.payload);
+        for (const event of body.events) track(event.event, event.properties);
         return c.json(telemetryStatus());
     }
   },

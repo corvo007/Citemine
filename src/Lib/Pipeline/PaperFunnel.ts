@@ -9,7 +9,7 @@ import type { NormalizedPaper } from "@/Types/Retrieval";
  * recording where it died and why. Consumed by `provenance:funnel` trace event and
  * `scripts/analyze-provenance.ts`.
  *
- * Lifetime = single Online query. Created alongside Tracer (gated by `isTracingEnabled()`).
+ * Lifetime = single Online query. Created alongside Tracer (gated by `isTracingRecorded()`: TRACE=1 or telemetry).
  * `null` when tracing is off — all writers MUST use `?.recordXxx(...)` to no-op.
  */
 

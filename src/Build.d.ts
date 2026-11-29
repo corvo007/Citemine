@@ -23,3 +23,4 @@ declare const __CITEMINE_COMMIT_HASH__: string | undefined;
 declare const __CITEMINE_BUILD_TIME__: string | undefined;
 declare const __CITEMINE_SENTRY_DSN__: string | undefined;
 declare const __CITEMINE_MIXPANEL_TOKEN__: string | undefined;
+declare const __CITEMINE_RUN_COLLECTOR_URL__: string | undefined;

@@ -3,6 +3,7 @@ import type { EmbeddingProvider } from "./Types";
 import { OpenAICompatibleEmbedding } from "./OpenAICompatible";
 import { VLLMMessagesEmbedding } from "./VLLMMessages";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
+import { countedEmbedding } from "./Counted";
 
 export function createEmbeddingProvider(config: EmbeddingConfig): EmbeddingProvider {
   const url = URL.parse(config.baseUrl.trim());
@@ -13,6 +14,10 @@ export function createEmbeddingProvider(config: EmbeddingConfig): EmbeddingProvi
     );
   }
   config = { ...config, baseUrl: config.baseUrl.trim().replace(/\/+$/, "") };
+  return countedEmbedding(createProvider(config), config);
+}
+
+function createProvider(config: EmbeddingConfig): EmbeddingProvider {
   switch (config.provider) {
     case "vllm":
       return new VLLMMessagesEmbedding(config);

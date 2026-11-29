@@ -101,3 +101,6 @@ frontend/*.tsbuildinfo
 # TypeScript incremental build cache
 *.tsbuildinfo
 *.log
+
+# Cloudflare Workers local state (collector/)
+.wrangler/

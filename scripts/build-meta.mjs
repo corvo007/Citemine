@@ -34,5 +34,6 @@ export function buildMetadataDefines() {
     // Telemetry keys only in builds whose environment has them (release CI secrets); see src/Lib/Telemetry/Config.ts.
     __CITEMINE_SENTRY_DSN__: JSON.stringify((process.env.CITEMINE_SENTRY_DSN ?? "").trim()),
     __CITEMINE_MIXPANEL_TOKEN__: JSON.stringify((process.env.CITEMINE_MIXPANEL_TOKEN ?? "").trim()),
+    __CITEMINE_RUN_COLLECTOR_URL__: JSON.stringify((process.env.CITEMINE_RUN_COLLECTOR_URL ?? "").trim()),
   };
 }

@@ -48,7 +48,7 @@ import { getSettings, isReindexRequired } from "@/Services/Settings";
 import { holdDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 import { preflightCheck } from "@/Services/Preflight";
 import { prewarmOcr } from "@/Services/Ingestion/OCR";
-import { writeTraceFiles, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
+import { finishTrace, PID, type SpanHandle } from "@/Lib/Pipeline/Tracer";
 import type {
   CandidateEvidence,
   LiteraturePreference,
@@ -486,7 +486,7 @@ export async function executeQuery(
         const finalTimings = pipeline.getTimings();
         finalTimings["total"] = Date.now() - startedAt;
         finalizeQuery(queryId, { status: "done", timings: finalTimings, candidateTrace: [] });
-        writeTraceFiles(queryId, pipeline.tracer);
+        finishTrace(queryId, pipeline.tracer);
       };
 
       // Provenance: record recalled chunk counts per paper
@@ -844,7 +844,7 @@ export async function executeQuery(
         })),
       });
       progress.timings = finalTimings;
-      writeTraceFiles(queryId, ctx.tracer);
+      finishTrace(queryId, ctx.tracer);
 
       progress.status = "done";
     } catch (err) {
@@ -854,7 +854,7 @@ export async function executeQuery(
         if (err instanceof AbortError || (signal != null && signal.aborted)) {
           ctx.tracer.event("abort", { attrs: { elapsedMs: Date.now() - startedAt } });
         }
-        writeTraceFiles(queryId, ctx.tracer);
+        finishTrace(queryId, ctx.tracer);
       }
       if (err instanceof AbortError || (signal != null && signal.aborted)) {
         finalizeQueryAbort(queryId);

@@ -5,7 +5,7 @@ import { zValidator } from "@/Lib/Server/Validator";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { preflightRun } from "@/Services/Preflight";
 import { runNamed } from "@/Services/Query/QueryTitle";
-import { queryRunSettled } from "@/Services/Telemetry";
+import { queryRunSettled } from "@/Services/Telemetry/Runs";
 import { clearQueryResults, insertQuery, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
 import { deleteFollowUpsAfter, listFollowUps } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { deepResearchExecute, drResumeRefusal, resumeDeepResearch } from "@/Services/Query/DeepResearch/Orchestrator";

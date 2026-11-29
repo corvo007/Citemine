@@ -4,7 +4,7 @@ import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { runWithLogContext } from "@/Lib/Logger";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
-import { isTracingEnabled, createTracer, nullTracer, PID, inferPipelineKind } from "@/Lib/Pipeline/Tracer";
+import { isTracingRecorded, createTracer, nullTracer, PID, inferPipelineKind } from "@/Lib/Pipeline/Tracer";
 import { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 
 /** Thrown when the pipeline detects an abort signal. */
@@ -27,9 +27,9 @@ export interface PipelineContext {
   write: SseWriter;
   /** Unified progress reporter for logging and SSE */
   progress: ProgressReporter;
-  /** Pipeline tracer (real when TRACE=1, no-op otherwise) */
+  /** Pipeline tracer (real when TRACE=1 or telemetry is on, no-op otherwise) */
   readonly tracer: Tracer;
-  /** Per-paper provenance funnel (Online search only). undefined when TRACE != "1". */
+  /** Per-paper provenance funnel (Online search only). undefined unless spans are recorded (TRACE=1 or telemetry). */
   readonly funnel?: PaperFunnel;
 
   checkAbort(): void;
@@ -54,7 +54,7 @@ export function createPipelineContext(opts: {
   const startedAt = Date.now();
   const timings: Record<string, number> = {};
   const timerStarts: Record<string, number> = {};
-  const tracingOn = isTracingEnabled();
+  const tracingOn = isTracingRecorded();
   const tracer = tracingOn ? createTracer(opts.queryId) : nullTracer;
   const funnel = tracingOn ? new PaperFunnel() : undefined;
 

@@ -13,6 +13,7 @@ import pino from "pino";
 import type { Logger, DestinationStream } from "pino";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createSplitStream } from "./SplitTransport";
+import { sentryLogStream } from "@/Lib/Telemetry/LogBridge";
 import { resolveDataDir } from "@/Lib/Paths";
 
 // ─── AsyncLocalStorage ─────────────────────────────────────────────────────────
@@ -60,9 +61,11 @@ export async function initLogger(opts: {
   // Multistream: both terminal and file receive all messages.
   // baseLogger level is 'debug' so the file captures everything;
   // terminal stream filtering is handled by SplitTransport + pino-pretty.
+  // The third stream feeds crash reports (breadcrumbs, Sentry Logs); it does nothing while telemetry is off.
   const streams = pino.multistream([
     { stream: terminalStream, level: level as pino.Level },
     { stream: fileStream, level: "debug" as pino.Level },
+    { stream: sentryLogStream(), level: "info" as pino.Level },
   ]);
 
   baseLogger = pino(
@@ -142,6 +145,12 @@ export function out(text: string): void {
   process.stdout.write(text + "\n");
   // Only write to log file after initLogger() — before that there's no file stream
   if (initialized) outputLogger.info({ citemineOut: true }, text);
+}
+
+/** The context bound to the current request or task (requestId, queryId, taskId…), for telemetry events. */
+export function currentLogBindings(): Record<string, unknown> {
+  const logger = logContext.getStore()?.get("logger") as Logger | undefined;
+  return logger?.bindings() ?? {};
 }
 
 /** Flush pino's async buffers. Call before process.exit() in CLI. */

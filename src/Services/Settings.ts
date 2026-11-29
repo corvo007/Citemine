@@ -24,6 +24,8 @@ import { BadRequestError, NotFoundError, ConflictError, InternalError } from "@/
 import { presetNameSchema } from "@/Types/Preset";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
+import { envSecret } from "@/Lib/Telemetry/Environment";
+import { track } from "@/Lib/Telemetry/Telemetry";
 import { zoteroConfigSchema } from "@/Types/Zotero";
 import {
   type SearchProviderConfig,
@@ -123,6 +125,7 @@ function getStoredWithVersion(): { stored: StoredSettings; version: number } {
 }
 
 function replaceSettings(validated: StoredSettings, expectedVersion?: number): StoredSettings {
+  const before = readRawSettings();
   const needsReindex =
     hasIndexedText() && !getEmbeddingCompatibility(validated.embedding, validated.retrieval.skipImages).compatible;
 
@@ -152,8 +155,46 @@ function replaceSettings(validated: StoredSettings, expectedVersion?: number): S
       .run();
   }
 
+  trackSettingsChange(before, validated, needsReindex);
   return validated;
 }
+
+/**
+ * `settings_changed`: each changed setting by its path with its old and new value (`llmProviders.0.apiHost:
+ * a → b`). A credential field shows only that it changed; the values never leave.
+ */
+function trackSettingsChange(before: unknown, after: StoredSettings, needsReindex: boolean): void {
+  const changes: string[] = [];
+  const walk = (a: unknown, b: unknown, path: string) => {
+    if (JSON.stringify(a) === JSON.stringify(b)) return;
+    const objA = a != null && typeof a === "object" ? Object.entries(a) : null;
+    const objB = b != null && typeof b === "object" ? Object.entries(b) : null;
+    if (objA != null && objB != null) {
+      const keys = new Set([...objA.map(([k]) => k), ...objB.map(([k]) => k)]);
+      const mapA = new Map(objA);
+      const mapB = new Map(objB);
+      for (const key of keys) walk(mapA.get(key), mapB.get(key), path.length > 0 ? `${path}.${key}` : key);
+      return;
+    }
+    const field = path.slice(path.lastIndexOf(".") + 1);
+    changes.push(
+      CREDENTIAL_FIELD.test(field)
+        ? `${path}: <credential ${a == null || a === "" ? "set" : b == null || b === "" ? "cleared" : "changed"}>`
+        : `${path}: ${JSON.stringify(a) ?? "∅"} → ${JSON.stringify(b) ?? "∅"}`,
+    );
+  };
+  walk(before, after, "");
+  if (changes.length === 0) return;
+  track("settings_changed", {
+    count: changes.length,
+    sections: [...new Set(changes.map((c) => c.slice(0, c.search(/[.:]/))))],
+    changes: changes.slice(0, 100),
+    needs_reindex: needsReindex,
+  });
+}
+
+/** The fields provider schemas mark secret (`.meta({ secret })`) plus the Zotero and easyScholar keys. */
+const CREDENTIAL_FIELD = /^(?:apiKey|token|insttoken|proxyUrl|bbtToken|secretKey|password|authToken)$/i;
 
 /**
  * Auto-disable providers missing required credentials. Mutates `settings` in place.
@@ -446,7 +487,9 @@ export function configuredSecrets(): string[] {
     ...providerSecrets(pdfSourceProviderSchema, os.pdfSourceProviders),
     ...providerSecrets(downloadProviderSchema, os.downloadProviders),
     ...providerSecrets(fullTextProviderSchema, os.fullTextProviders),
-    ...["CITEMINE_AUTH_TOKEN", "CITEMINE_API_KEY", "CITEMINE_BBT_TOKEN"].map((name) => process.env[name] ?? ""),
+    ...["CITEMINE_AUTH_TOKEN", "CITEMINE_API_KEY", "CITEMINE_BBT_TOKEN", "CITEMINE_OPENFDA_API_KEY"].map(
+      (name) => envSecret(name) ?? "",
+    ),
   ].filter((value) => value.length > 0);
 }
 

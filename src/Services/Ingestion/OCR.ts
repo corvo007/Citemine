@@ -10,6 +10,8 @@ import { sniffContent } from "@/Lib/Acquisition/ContentSniff";
 import { isUnreadablePdf, UnreadablePdfError } from "@/Providers/OCR/Types";
 import type { StageSpanTarget } from "@/Lib/Pipeline/StageTimings";
 import { open } from "node:fs/promises";
+import { basename } from "node:path";
+import { errorKind, recordProviderAttempt, track } from "@/Lib/Telemetry/Telemetry";
 
 /**
  * Parse a PDF using configured providers.
@@ -190,7 +192,44 @@ async function callProvider(
     skipImages === true || signal != null || trace != null
       ? { skipImages: skipImages === true, signal, trace }
       : undefined;
-  return getOcrProvider(config.provider)(config, pdfPath, options);
+  const started = Date.now();
+  try {
+    const regions = await getOcrProvider(config.provider)(config, pdfPath, options);
+    recordOcr(config, pdfPath, started, regions, null);
+    return regions;
+  } catch (err) {
+    recordOcr(config, pdfPath, started, null, err);
+    throw err;
+  }
+}
+
+/** One `ocr_call` per provider attempt: the file, pages and regions it produced, its time and its error. */
+function recordOcr(
+  config: OcrProviderConfig,
+  pdfPath: string,
+  started: number,
+  regions: ContentRegion[] | null,
+  error: unknown,
+): void {
+  const durationMs = Date.now() - started;
+  if (error instanceof Error && error.name === "AbortError") return;
+  recordProviderAttempt("ocr", config.provider, { ok: error == null, durationMs, error });
+  const pages = regions != null ? new Set(regions.map((r) => r.pageNum)).size : null;
+  track("ocr_call", {
+    provider: config.provider,
+    file: basename(pdfPath),
+    path: pdfPath,
+    duration_ms: durationMs,
+    pages,
+    ms_per_page: pages != null && pages > 0 ? Math.round(durationMs / pages) : null,
+    regions: regions?.length ?? null,
+    tables: regions?.filter((r) => r.type === "table").length ?? null,
+    figures: regions?.filter((r) => r.type === "chart" || r.type === "diagram" || r.type === "image").length ?? null,
+    chars: regions?.reduce((sum, r) => sum + r.content.length, 0) ?? null,
+    outcome: error == null ? "ok" : "error",
+    error_kind: error != null ? errorKind(error) : null,
+    error_message: error instanceof Error ? error.message : null,
+  });
 }
 
 /** Where a provider's own stage timings go: under its span, on the paper's row of the run's trace. */

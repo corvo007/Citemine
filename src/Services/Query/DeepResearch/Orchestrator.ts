@@ -42,7 +42,7 @@ import { createDrEventEmitter, releaseDrRunCounters, sumAgentCost } from "./DrEv
 import { hasDrCheckpoint, loadDrCheckpoint, saveDrCheckpoint } from "./RunEvidenceRepository";
 import type { LlmProvider } from "@/Types/Settings";
 import { RESEARCH_PLAN_OPTIONS } from "@/Types/ResearchPlan";
-import { isTracingEnabled, createTracer, nullTracer, writeTraceFiles, PID } from "@/Lib/Pipeline/Tracer";
+import { isTracingRecorded, createTracer, nullTracer, finishTrace, PID } from "@/Lib/Pipeline/Tracer";
 import { DomainEvidenceStore } from "./DomainEvidenceStore";
 import { domainSourcesInPlay } from "./SourceActivity";
 import {
@@ -102,7 +102,7 @@ export async function deepResearchExecute(
     const userInteraction = new UserInteractionRegistry();
     const emitDrEvent = createDrEventEmitter(queryId, write);
     const progress = createProgressReporter({ sseWriter: write, sseLevel: "paper" });
-    const tracer = isTracingEnabled() ? createTracer(queryId) : nullTracer;
+    const tracer = isTracingRecorded() ? createTracer(queryId) : nullTracer;
     registerUserInteraction(queryId, userInteraction);
     const evidenceRegistry = new Map<string, DrEvidenceItem>();
     const searchLibraryCache = new Map<string, RetrieveResult[]>();
@@ -489,7 +489,7 @@ export async function deepResearchExecute(
     } finally {
       // Done, failed or cancelled, this stretch counts; a resume adds its own.
       addQueryDuration(queryId, (Date.now() - startedAt) / 1000);
-      writeTraceFiles(queryId, tracer);
+      finishTrace(queryId, tracer);
       userInteraction.clear();
       unregisterUserInteraction(queryId);
       releaseDrRunCounters(queryId);

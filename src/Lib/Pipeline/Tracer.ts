@@ -547,8 +547,48 @@ function filterInternal(attrs: Record<string, unknown>): Record<string, unknown>
 
 // ─── Helpers ──────────────────────────────────────────────────
 
+/** Trace files on disk (`TRACE=1`, `serve --trace`). */
 export function isTracingEnabled(): boolean {
   return process.env["TRACE"] === "1";
+}
+
+/**
+ * Whether a run records spans: for trace files, or for telemetry, which sends each run's trace in its run
+ * file (Lib/Telemetry/RunUpload.ts) without writing it to disk. Set by the telemetry lifecycle.
+ */
+let tracingForTelemetry = false;
+
+export function setTracingForTelemetry(on: boolean): void {
+  tracingForTelemetry = on;
+}
+
+export function isTracingRecorded(): boolean {
+  return isTracingEnabled() || tracingForTelemetry;
+}
+
+/** The traces of runs still in memory, by run ID, until telemetry takes them for the run file. */
+const recentTraces = new Map<string, Tracer>();
+const MAX_RECENT_TRACES = 20;
+
+/** Keep a finished run's tracer for its run file (and write trace files when `TRACE=1`). */
+export function finishTrace(queryId: string, tracer: Tracer): void {
+  if (tracingForTelemetry && tracer.getSpans().length > 0) {
+    recentTraces.set(queryId, tracer);
+    while (recentTraces.size > MAX_RECENT_TRACES) {
+      const oldest = recentTraces.keys().next().value;
+      if (oldest == null) break;
+      recentTraces.delete(oldest);
+    }
+  }
+  if (isTracingEnabled()) writeTraceFiles(queryId, tracer);
+}
+
+/** A finished run's trace, once: its analysis and Perfetto events. */
+export function takeTrace(queryId: string): { analysis: TraceAnalysis; perfetto: { traceEvents: unknown[] } } | null {
+  const tracer = recentTraces.get(queryId);
+  if (tracer == null) return null;
+  recentTraces.delete(queryId);
+  return { analysis: tracer.exportAnalysis(), perfetto: tracer.exportPerfetto() };
 }
 
 export function inferPipelineKind(name: string): SpanKind {

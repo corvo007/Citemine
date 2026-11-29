@@ -9,6 +9,8 @@
 export interface TelemetryKeys {
   sentryDsn: string;
   mixpanelToken: string;
+  /** The run collector (collector/, a Cloudflare Worker writing to R2) that receives run files. */
+  runCollectorUrl: string;
 }
 
 function injected(value: string | undefined): string {
@@ -21,6 +23,9 @@ export function telemetryKeys(): TelemetryKeys {
     mixpanelToken: injected(
       typeof __CITEMINE_MIXPANEL_TOKEN__ !== "undefined" ? __CITEMINE_MIXPANEL_TOKEN__ : undefined,
     ),
+    runCollectorUrl: injected(
+      typeof __CITEMINE_RUN_COLLECTOR_URL__ !== "undefined" ? __CITEMINE_RUN_COLLECTOR_URL__ : undefined,
+    ),
   };
 }
 
@@ -32,7 +37,9 @@ export function isTelemetryDebug(): boolean {
 /** This build sends somewhere: it carries keys, or debug mode prints what it would send. */
 export function isTelemetryConfigured(): boolean {
   const keys = telemetryKeys();
-  return isTelemetryDebug() || keys.sentryDsn.length > 0 || keys.mixpanelToken.length > 0;
+  return (
+    isTelemetryDebug() || keys.sentryDsn.length > 0 || keys.mixpanelToken.length > 0 || keys.runCollectorUrl.length > 0
+  );
 }
 
 function truthy(value: string | undefined): boolean {

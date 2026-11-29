@@ -13,7 +13,7 @@ import { getLibrary } from "@/Services/Library";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
-import { ingestSettled } from "@/Services/Telemetry";
+import { ingestSettled, type IngestCounts } from "@/Services/Telemetry/Runs";
 import {
   startBackgroundTask,
   attachObserver,
@@ -69,7 +69,7 @@ zoteroRoute.post(
     const taskId = `zotero-${body.action}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
     // Import and sync add papers; an export only writes to Zotero, so it is not counted as ingestion.
-    const counts = { total: 0, ingested: 0, failed: 0 };
+    const counts: IngestCounts = { total: 0, ingested: 0, failed: 0, papers: [], libraryId: libraryId ?? undefined };
     const count = (r: { total: number; imported: number; failed: number }) => {
       counts.total = r.total;
       counts.ingested = r.imported;
@@ -84,8 +84,23 @@ zoteroRoute.post(
 
     const run = async (write: SseWriter, signal: AbortSignal) => {
       write("status", { step: body.action, detail: `Starting Zotero ${body.action}`, taskId });
-      // Stage lines (items found) and per-paper lines (ingested, no PDF, exported), as uploads report them
-      const progress = createProgressReporter({ sseWriter: write, sseLevel: "stage" });
+      // Stage lines (items found) and per-paper lines (ingested, no PDF, exported), as uploads report them;
+      // each paper's last line is also kept for the usage statistics.
+      const reporter = createProgressReporter({ sseWriter: write, sseLevel: "stage" });
+      const progress: typeof reporter = {
+        ...reporter,
+        paper(workId, step, status, message, title) {
+          if (status === "done" || status === "failed") {
+            const text = typeof message === "string" ? message : message?.message;
+            counts.papers.push({
+              title: title ?? workId,
+              status: `${step}:${status}`,
+              ...(text != null && { error: text }),
+            });
+          }
+          reporter.paper(workId, step, status, message, title);
+        },
+      };
 
       switch (body.action) {
         case "import": {

@@ -1,6 +1,33 @@
 import { randomUUID } from "node:crypto";
 import { log } from "@/Lib/Logger";
-import { serverEventSchema, type ServerEvent } from "@/Types/Telemetry";
+import { redactor } from "@/Lib/Telemetry/Scrub";
+import { eventNameSchema, eventPropertiesSchema, type EventProperties } from "@/Types/Telemetry";
+
+/** Mixpanel keeps 255 bytes of a string property; a longer one is cut at a character boundary, marked. */
+const MAX_STRING_BYTES = 255;
+/** And 8 KB of a list. */
+const MAX_LIST_ITEMS = 100;
+
+function fitString(value: string): string {
+  const bytes = Buffer.from(value, "utf8");
+  if (bytes.byteLength <= MAX_STRING_BYTES) return value;
+  let cut = MAX_STRING_BYTES - 3;
+  while (cut > 0 && ((bytes[cut] ?? 0) & 0xc0) === 0x80) cut--;
+  return `${bytes.subarray(0, cut).toString("utf8")}…`;
+}
+
+/** Credentials out, strings fitted to Mixpanel's limits. */
+function fitProperties(properties: EventProperties): EventProperties {
+  const redact = redactor();
+  const fit = (value: string | number | boolean | null) =>
+    typeof value === "string" ? fitString(redact(value)) : value;
+  return Object.fromEntries(
+    Object.entries(properties).map(([key, value]) => [
+      key,
+      Array.isArray(value) ? value.slice(0, MAX_LIST_ITEMS).map(fit) : fit(value),
+    ]),
+  );
+}
 
 /**
  * Usage events to Mixpanel's /track, batched: a call only queues (never awaits, never throws), a timer
@@ -48,21 +75,19 @@ export class MixpanelSink {
     return this.failures;
   }
 
-  enqueue(event: ServerEvent): void {
-    const parsed = serverEventSchema.safeParse(event);
-    if (!parsed.success) {
-      // A schema mismatch is a bug in the caller; the event is dropped rather than sent unchecked.
-      log.warn(
-        { module: "Telemetry", event: event.event, issues: parsed.error.issues.length },
-        "Invalid telemetry event dropped",
-      );
+  enqueue(event: string, properties: EventProperties): void {
+    const name = eventNameSchema.safeParse(event);
+    const props = eventPropertiesSchema.safeParse(properties);
+    if (!name.success || !props.success) {
+      // A malformed name or property is a bug in the caller; the event is dropped rather than sent unchecked.
+      log.warn({ module: "Telemetry", event }, "Invalid telemetry event dropped");
       return;
     }
     this.queue.push({
-      event: parsed.data.event,
+      event: name.data,
       properties: {
         ...this.options.common,
-        ...parsed.data.properties,
+        ...fitProperties(props.data),
         token: this.options.token,
         distinct_id: this.options.distinctId,
         time: Date.now(),

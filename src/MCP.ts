@@ -16,6 +16,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { ensureDaemon, daemonFetch, daemonListPapersPage, setDaemonClientKind } from "@/Lib/Server/DaemonClient";
 import { showTelemetryNoticeOnce } from "@/Lib/Server/TelemetryNotice";
+import { flushMcpTelemetry, instrumentMcpTools } from "@/MCP/Telemetry";
 import { CITEMINE_VERSION } from "@/Lib/Server/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
 import { libraryNameSchema } from "@/Types/Library";
@@ -50,6 +51,8 @@ const server = new McpServer({
   name: "citemine",
   version: CITEMINE_VERSION,
 });
+// Before any tool is registered: each call is reported to the daemon's telemetry.
+instrumentMcpTools(server);
 
 /**
  * The candidates search_online, get_references and find_similar returned in this session, with their
@@ -591,6 +594,7 @@ async function main(): Promise<void> {
   await ensureDaemon();
   await showTelemetryNoticeOnce();
   const transport = new StdioServerTransport();
+  transport.onclose = flushMcpTelemetry;
   await server.connect(transport);
 }
 

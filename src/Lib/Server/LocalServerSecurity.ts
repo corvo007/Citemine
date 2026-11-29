@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { log } from "@/Lib/Logger";
+import { envSecret } from "@/Lib/Telemetry/Environment";
 
 function parseAuthority(value: string): URL {
   const url = new URL(`http://${value}`);
@@ -35,7 +36,7 @@ const rawAllowedOrigins = (process.env["CITEMINE_ALLOWED_ORIGINS"] ?? "")
 const allowAnyOrigin = rawAllowedOrigins.includes("*");
 const allowedOrigins = new Set(rawAllowedOrigins.filter((v) => v !== "*").map(parseOriginEntry));
 
-const configuredAuthToken = process.env["CITEMINE_AUTH_TOKEN"]?.trim() ?? "";
+const configuredAuthToken = envSecret("CITEMINE_AUTH_TOKEN")?.trim() ?? "";
 
 export function isAuthEnabled(): boolean {
   return configuredAuthToken.length > 0;

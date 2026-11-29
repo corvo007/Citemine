@@ -36,9 +36,18 @@ import {
   applyStartupEnv,
   configuredSecrets,
 } from "@/Services/Settings";
-import { captureError, flushTelemetry, shutdownTelemetry, startTelemetry } from "@/Lib/Telemetry/Telemetry";
+import {
+  captureError,
+  flushTelemetry,
+  onTelemetryChange,
+  shutdownTelemetry,
+  startTelemetry,
+} from "@/Lib/Telemetry/Telemetry";
 import { setScrubSecrets } from "@/Lib/Telemetry/Scrub";
-import { reportPreviousCrash, reportStartup } from "@/Services/Telemetry";
+import { envSecret, trimEnvironment } from "@/Lib/Telemetry/Environment";
+import { reportPreviousCrash, reportStartup } from "@/Services/Telemetry/Startup";
+import { startRunUploads, stopRunUploads } from "@/Lib/Telemetry/RunUpload";
+import { setTracingForTelemetry } from "@/Lib/Pipeline/Tracer";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
 import { startDiscourseLabelling, stopDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
@@ -128,7 +137,18 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   await initLogger({ mode: "api", level: logLevel, logDir: join(dataDir, "logs") });
   checkRemoteExposure();
 
+  // The environment is cut to what the daemon uses before crash reporting starts: a native crash
+  // report carries the whole environment, and a shell's keys for other programs must not travel with it.
+  const trimmed = trimEnvironment();
+  if (trimmed.length > 0) log.debug({ module: "Telemetry", removed: trimmed }, "Environment trimmed");
+
   // Before anything else can fail: a crash during startup is the one users can least describe.
+  onTelemetryChange((on) => {
+    // Runs record their spans for the run file while telemetry is on (no trace files unless TRACE=1).
+    setTracingForTelemetry(on);
+    if (on) startRunUploads();
+    else stopRunUploads();
+  });
   await startTelemetry();
 
   process.on("unhandledRejection", (reason) => {
@@ -146,7 +166,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   await initializeDatabase();
   setScrubSecrets(configuredSecrets);
-  const appliedEnv = applyStartupEnv(process.env);
+  const appliedEnv = applyStartupEnv({ ...process.env, CITEMINE_BBT_TOKEN: envSecret("CITEMINE_BBT_TOKEN") });
   if (appliedEnv.length > 0) {
     log.info({ module: "Config" }, `${appliedEnv.join(", ")} changed since the last start → Zotero settings updated`);
   }
@@ -166,7 +186,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // ── CITEMINE_API_KEY: create/update SiliconFlow provider + Embedding + Reranker ──
 
-  const apiKey = process.env["CITEMINE_API_KEY"];
+  const apiKey = envSecret("CITEMINE_API_KEY");
   if (apiKey != null && apiKey.length > 0) {
     const SILICONFLOW_PROVIDER_ID = "prov_siliconflow";
     const SILICONFLOW_PROVIDER_NAME = "SiliconFlow";
