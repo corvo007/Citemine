@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 #include "ort_runtime.h"
+#include "api.h"
 
 namespace glyph {
 namespace {
@@ -230,6 +231,7 @@ std::vector<ModelPrediction> predict_glyph_batch(fz_context* ctx, const std::vec
     };
     const char* inputNames[] = {"em", "shape", "geo"};
     const char* outputNames[] = {"logits"};
+    crash_breadcrumb("docext.glyph", "glyph CNN on CPU, " + std::to_string(count) + " glyphs");
     // A failed run throws; the page fails with the reason instead of passing as "nothing recognised".
     auto outputs = g_session->Run(Ort::RunOptions{nullptr}, inputNames, inputs.data(), inputs.size(), outputNames, 1);
     const std::vector<int64_t> outShape = outputs.at(0).GetTensorTypeAndShapeInfo().GetShape();

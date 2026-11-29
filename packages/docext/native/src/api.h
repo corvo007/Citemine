@@ -38,5 +38,9 @@ void release_mupdf();
 // crash_reporting.cpp — sentry-native (crashpad) for native crashes
 Napi::Value InitCrashReporting(const Napi::CallbackInfo& info);
 Napi::Value SetCrashConsent(const Napi::CallbackInfo& info);
+// The step about to run, for the next native crash report (sentry-native breadcrumbs, which crashpad
+// keeps on disk, so they survive the crash): the model, the backend and the input it is given, never
+// the document's content. Any thread; a no-op before initCrashReporting.
+void crash_breadcrumb(const char* category, const std::string& message);
 Napi::Value SetCrashTags(const Napi::CallbackInfo& info);
 Napi::Value ScrubEnvironmentValues(const Napi::CallbackInfo& info);

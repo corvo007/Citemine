@@ -220,6 +220,8 @@ Napi::Value ExtractPage(const Napi::CallbackInfo& info) {
     fz_var(pageLinks);
     Napi::Object result = Napi::Object::New(env);
 
+    // The page number and zoom only: the file path is the user's.
+    crash_breadcrumb("docext.render", "MuPDF page " + std::to_string(pageNum) + " at zoom " + std::to_string(zoom));
     mupdf::guarded(ctx, "MuPDF error", [&] {
         page = fz_load_page(ctx, mupdf::document(ctx, pdfPath), pageNum);
         fz_rect pageBounds = fz_bound_page(ctx, page);

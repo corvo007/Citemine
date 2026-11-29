@@ -158,6 +158,13 @@ Napi::Value SetCrashTags(const Napi::CallbackInfo& info) {
     return info.Env().Undefined();
 }
 
+void crash_breadcrumb(const char* category, const std::string& message) {
+    if (!g_started.load()) return;
+    sentry_value_t crumb = sentry_value_new_breadcrumb("default", message.c_str());
+    sentry_value_set_by_key(crumb, "category", sentry_value_new_string(category));
+    sentry_add_breadcrumb(crumb);
+}
+
 // setCrashConsent(enabled): uploads on or off. Crashpad stays installed; with consent revoked a crash
 // is still written to the local database but not uploaded, then or later.
 Napi::Value SetCrashConsent(const Napi::CallbackInfo& info) {

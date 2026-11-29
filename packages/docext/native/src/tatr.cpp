@@ -99,6 +99,8 @@ public:
                 throw std::runtime_error("TATR model not initialized, replaced or disposed");
             net = g_tatr_net;
         }
+        crash_breadcrumb("docext.table", std::string("TATR on ") + (net->opt.use_vulkan_compute ? "Vulkan" : "CPU") +
+                                             ", crop " + std::to_string(width_) + "x" + std::to_string(height_));
         const int MODEL_SIZE = 800;
 
         // NCNN SIMD-optimized resize + pixel conversion in one step

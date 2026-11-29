@@ -311,6 +311,9 @@ public:
             if (!g_layout_session || generation_ != g_layout_generation)
                 throw std::runtime_error("Layout model not initialized, replaced or disposed");
             session = g_layout_session;
+            crash_breadcrumb("docext.layout", "PP-DocLayoutV3 on " + g_layout_backend + ", ORT " +
+                                                  Ort::GetVersionString() + ", page " + std::to_string(width_) + "x" +
+                                                  std::to_string(height_));
         }
         detections_ = run_layout(*session, pixels_, width_, height_, threshold_);
     } catch (const std::exception& error) {
