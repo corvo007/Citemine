@@ -27,6 +27,7 @@ import { stageLocalDocext } from "./stage-docext.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
 import { shipsResource } from "./resource-filter.mjs";
 import { buildMetadataDefines } from "./build-meta.mjs";
+import { sourceMapsWanted, uploadSourceMaps } from "./sourcemaps.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const release = process.argv.includes("--release");
@@ -71,12 +72,16 @@ await build({
   // Fold the __CITEMINE_PACKAGED__ ternaries and drop the dead dev branches
   // (e.g. the tsx/esm daemon spawn) without mangling identifiers.
   minifySyntax: true,
+  // Maps for crash reports, uploaded to Sentry and deleted below (release CI only).
+  sourcemap: sourceMapsWanted() ? "external" : false,
   external,
   // Shim require() for any dynamic CJS require left in bundled deps.
   banner: { js: "import{createRequire as __cr}from'node:module';const require=__cr(import.meta.url);" },
   legalComments: "none",
   logLevel: "info",
 });
+
+uploadSourceMaps([outdir]);
 
 // Bundle resources beside the entries so resolveResource() finds them in packaged mode.
 cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true, filter: (src) => shipsResource(src) });

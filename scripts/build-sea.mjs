@@ -36,6 +36,7 @@ import { shipsOnHost } from "./native-copy.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
 import { shipsResource } from "./resource-filter.mjs";
 import { buildMetadataDefines } from "./build-meta.mjs";
+import { sourceMapsWanted, uploadSourceMaps } from "./sourcemaps.mjs";
 
 const buildMeta = buildMetadataDefines();
 
@@ -102,6 +103,8 @@ function dirSizeMB(p) {
 verifyDocextRuntime();
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
+// Maps for crash reports, uploaded to Sentry and deleted before the blob (release CI only).
+const sourceMaps = sourceMapsWanted() ? "external" : false;
 console.log("→ esbuild CJS bundle…");
 await build({
   entryPoints: { citemine: join(root, "src/Entry.ts") },
@@ -113,6 +116,7 @@ await build({
   tsconfig: join(root, "tsconfig.json"),
   define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true", ...buildMeta },
   minifySyntax: true, // DCE the non-SEA branches (import.meta.dirname etc.)
+  sourcemap: sourceMaps,
   external,
   // SEA has no file-based require() — rebind to createRequire so external natives
   // resolve from node_modules next to the exe (__filename === process.execPath).
@@ -140,6 +144,7 @@ await build({
   tsconfig: join(root, "tsconfig.json"),
   define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true", ...buildMeta },
   minifySyntax: true,
+  sourcemap: sourceMaps,
   external,
   banner: { js: "require=require('node:module').createRequire(process.execPath);" },
   legalComments: "none",
@@ -164,6 +169,7 @@ await build({
   tsconfig: join(root, "tsconfig.json"),
   define: { __CITEMINE_PACKAGED__: "true", __CITEMINE_RELEASE__: "true", __CITEMINE_SEA__: "true", ...buildMeta },
   minifySyntax: true,
+  sourcemap: sourceMaps,
   external,
   banner: { js: "(()=>{require=require('node:module').createRequire(process.execPath);" },
   footer: { js: "})();" },
@@ -171,6 +177,9 @@ await build({
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "info",
 });
+
+// Before the blob embeds the bundles: the debug IDs are written into them.
+uploadSourceMaps([work]);
 
 // ── 2. blob ──────────────────────────────────────────────────────────────────
 const seaConfig = {

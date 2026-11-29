@@ -96,6 +96,9 @@ jobs:
       # build-sea.mjs. The folder build (scripts/package.mjs) is kept in-repo for
       # local use but is no longer built or released here.
       - name: Build frontend
+        # Tag builds upload the page's source maps to Sentry and delete them (scripts/sourcemaps.mjs).
+        env:
+          SENTRY_AUTH_TOKEN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.SENTRY_AUTH_TOKEN || '' }}
         run: |
           yarn --cwd frontend install --frozen-lockfile
           yarn --cwd frontend build
@@ -105,6 +108,9 @@ jobs:
         env:
           CITEMINE_SENTRY_DSN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.CITEMINE_SENTRY_DSN || '' }}
           CITEMINE_MIXPANEL_TOKEN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.CITEMINE_MIXPANEL_TOKEN || '' }}
+          CITEMINE_RUN_COLLECTOR_URL: ${{ startsWith(github.ref, 'refs/tags/') && secrets.CITEMINE_RUN_COLLECTOR_URL || '' }}
+          # The bundles' source maps, uploaded and deleted before the blob embeds them.
+          SENTRY_AUTH_TOKEN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.SENTRY_AUTH_TOKEN || '' }}
         # Tag builds include models; branch/dispatch builds are core-only (--no-models).
         # Note: the non-empty value must sit in the `&&` slot — `cond && '' || '--no-models'`
         # would wrongly yield '--no-models' on tags because '' is falsy in GHA's `||`.

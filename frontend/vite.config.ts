@@ -27,6 +27,9 @@ const toDaemon: ProxyOptions = {
 
 export default defineConfig({
   plugins: [tailwindcss(), react()],
+  // Maps for crash reports only in release CI (SENTRY_AUTH_TOKEN): not referenced from the bundles, and
+  // uploaded then deleted by the build's last step (scripts/sourcemaps.mjs).
+  build: { sourcemap: (process.env.SENTRY_AUTH_TOKEN ?? "").trim() !== "" ? "hidden" : false },
   css: {
     // Tailwind's dev CSS nests @media inside a class's rule, and WebKit (iOS Safari) does not restyle when
     // such a class is added later: a toggled `max-md:` class never applied on a phone opening the dev
