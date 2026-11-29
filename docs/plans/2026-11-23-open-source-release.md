@@ -149,7 +149,7 @@
 1. 发 docext 0.5.1（主包 + 四个平台包）时，根依赖同一提交升到 0.5.1，删掉 CircleCI 的绕行步骤。
 2. CI（现在能跑的是 CircleCI）加一个作业：全新 checkout、不跑 `setup-deps.mjs`、不编原生库，跑 `yarn setup && yarn build`（§8.2 落地后先取模型）。它守的是「原生 API 升了，npm 包和根依赖没跟上」，由代码报错，不靠记得。
 
-### 8.2 模型权重：从 Git LFS 挪到 GitHub Release
+### 8.2 模型权重：从 Git LFS 挪到 Hugging Face
 
 **现状**：`resources/models/` 下 4 个权重走 LFS，共约 304 MB（`pp_doclayoutv3.onnx` 130 MB、`discourse/discourse.int8.onnx` 111 MB、`tatr-structure/model_merged.ncnn.bin` 58 MB、`glyph_cnn.onnx` 5 MB）；tokenizer、`manifest.json`、`.param`、`glyph_classes.json` 等小文件普通跟踪。
 
@@ -167,17 +167,18 @@
 | 模型可被发现 / 复用（model card） | ✗ | ✗ | ✓ |
 | 不随代码仓库可见性失效 | ✗ | ✗ 仓库转私有即 404（ONNX Runtime 的 GitHub 仓库与 release 链接 11-29 实测都是 404） | ✓ |
 
-**建议用 GitHub Release，HF 现在不做**（待用户确认）：
-- Release 解决了全部痛点且不新增依赖：贡献者本来就要访问 GitHub，`package.yml` 的 tag 构建也已把单文件版发在 Release。
-- HF 独占的两格：「可被发现」在 0 用户阶段是伪需求（#19）；「不随仓库可见性失效」只在仓库转私有时有用，与完全开源相悖。HF 还在国内直连这一格输，而目标用户与实验室同学都在国内。
-- 以后若要把语篇分类器等单独给别人用，再加发到 HF（用户已有 HF 账号），取模型的脚本仍只认 Release。
+原建议是 GitHub Release、HF 暂不做：Release 不新增可达性要求（贡献者本来就要访问 GitHub），HF 独占的两格在 0 用户阶段用不上，且国内直连输。
+
+**11-29 用户定：只用 Hugging Face**（「只做hf吧」），不发 Release 附件。
+- 得到：权重有 model card，能被单独发现与复用；取模型不依赖代码仓库的可见性。
+- 接受的代价：国内贡献者取模型要代理，或设 `HF_ENDPOINT=https://hf-mirror.com` 走社区镜像（路径格式相同）。CI 在境外、用户拿安装包，都不受影响。
 
 **做法**（拆仓库时做：公开仓库从新的初始提交开始（§3.3），一开始就不带 LFS；私有仓库的旧历史不动）：
-1. 公开仓库建一个只放模型的 release（如 `models-1`），4 个权重作附件；换模型发新 tag，旧 tag 永不删，旧提交仍能构建。
-2. `resources/models/` 加清单（路径、字节数、sha256、所在 tag）；新增 `scripts/fetch-models.mjs`：缺失或 sha256 不符就下载（curl 重试同 `setup-deps.mjs`）并校验，列入 §6.1 的公开脚本。权重进 `.gitignore`，`.gitattributes` 删 LFS 规则。
+1. 在 HF 建公开模型仓库（如 `Corvo007/citemine-models`），上传 4 个权重；model card 写清每个权重的来源与许可证（上游署名同 README 致谢）。换模型就推新提交，旧 revision 一直可取；这个仓库不做 super-squash、不强推，否则旧提交无法构建。
+2. `resources/models/` 加清单（路径、字节数、sha256、HF revision）；新增 `scripts/fetch-models.mjs`：按 `${HF_ENDPOINT:-https://huggingface.co}/<仓库>/resolve/<revision>/<路径>` 直接 HTTP 下载（不引 `huggingface_hub`），缺失或 sha256 不符才下，curl 重试同 `setup-deps.mjs`，下完校验 sha256（走镜像时也靠它防篡改）；列入 §6.1 的公开脚本。权重进 `.gitignore`，`.gitattributes` 删 LFS 规则。
 3. `yarn setup` 末尾调用它；`Dockerfile` 的 LFS 指针检查改为校验 sha256；CircleCI、`docker.yml`、`package.yml` 的 `git lfs pull` / `lfs: true` 换成它，按清单哈希缓存。
 4. 这推翻 11-24「构建链不改」（§6.3）：那次定的是权重公开与否，没考虑 LFS 流量。
 
 **拆仓库之前**：先到账单页看 Git LFS 用量，接近额度就给 CircleCI 加 LFS 缓存，或绑付款方式并设小额预算（超额按量计费，按 2024 年公布价一次完整拉取约 3 美分），避免当月被停。
 
-**状态（11-29）**：§8.1 随 docext 0.5.1 发布做；§8.2 方案待用户确认，拆仓库时实施。
+**状态（11-29）**：§8.1 随 docext 0.5.1 发布做；§8.2 11-29 定用 HF，拆仓库时实施。
