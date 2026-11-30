@@ -68,6 +68,14 @@ function displayUrl(url: string): boolean {
   );
 }
 
+/**
+ * Dot leaders join a label to its page number or value ("Introduction . . . . . 4", "Mean ........ 47.9"): a run of
+ * five or more of one leader glyph, spaced or not, is layout. Shorter runs stay, being text: across the library's
+ * passages three are almost all ellipses ("Corey, L., ..., &"), four quoted ellipses (". . . ."), and three middle
+ * dots also hydrogen bonds ("C−H···C"). liteparse strips from three (`strip_leader_runs`).
+ */
+const LEADER_RUN = /([.·…•_∙])(?: ?\1){4,}/gu;
+
 /** Keep readable evidence and retain addresses for provenance/resource access. */
 export function cleanEvidenceText(input: string): { text: string; links: SourceLink[] } {
   const links: SourceLink[] = [];
@@ -130,7 +138,8 @@ export function cleanEvidenceText(input: string): { text: string; links: SourceL
   text = text
     .replace(/(^|\n)[ \t]*\[\d+:(?:h[1-6]|p|div|figcaption)\][ \t]*/gi, "$1")
     .replace(/^--- PDF PAGE \d+ ---[ \t]*$/gm, "")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "");
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+    .replace(LEADER_RUN, " ");
   return { text: text === input ? input : text.replace(/[\t ]{2,}/g, " ").trim(), links };
 }
 
