@@ -39,7 +39,7 @@ import {
   restoreDegreeSigns,
 } from "./PdfNativeText";
 import { tableTextInReadingOrder } from "./TableTextFallback";
-import { completeFigureRegions } from "./PdfFigureRegions";
+import { completeFigureRegions, coversPage } from "./PdfFigureRegions";
 import { matchCaptions } from "./CaptionMatching";
 import { orderByLayout } from "./ReadingOrder";
 import { UnreadablePdfError } from "./Types";
@@ -48,7 +48,7 @@ import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConst
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
 import { resolveDataDir, resolveResource } from "@/Lib/Paths";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { log } from "@/Lib/Logger";
 import { isNonEvidenceLayoutLabel } from "./LayoutLabels";
 import {
@@ -640,9 +640,12 @@ export async function extractWithLocalDocling(
     if (!skipImages) {
       const mediaDir = join(resolveDataDir(), "media", contentHash, `v${OCR_CACHE_VERSION}`);
       mkdirSync(mediaDir, { recursive: true });
-      const images = stages.time("ocr:image_ops", () =>
+      const extracted = stages.time("ocr:image_ops", () =>
         docext().extractImages(absPath, pageNum, mediaDir, contentHash, MIN_IMAGE_DIM, 85),
       );
+      // A page-sized image is the page, not a figure: it neither groups panels nor becomes an image region.
+      const images = extracted.filter((img) => !coversPage(img, pageData.width / zoom, pageData.height / zoom));
+      for (const img of extracted) if (!images.includes(img)) rmSync(img.filePath, { force: true });
       const exportedFigureBoxes: BBox[] = [];
       for (const figure of completeFigureRegions(imageDets, images, captionMap, zoom)) {
         const [x1, y1, x2, y2] = figure.box;
