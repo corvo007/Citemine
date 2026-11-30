@@ -1,9 +1,9 @@
 ---
 title: 开始使用
-description: 安装桌面版、配置模型 API Key，跑通第一次带原文出处的检索。
+description: 安装桌面版、配置模型 API Key，完成首次可溯源至原文的文献检索。
 ---
 
-本页带你用桌面安装包完成首次配置，并验证点击回答中的数字上标能够定位到右侧原文段落。全程不需要先准备文献库，不需要安装 Zotero，也不用打开终端。
+本指南介绍如何通过桌面安装包完成初始配置，并验证点击回答中的数字上标定位至右侧原文段落。
 
 ## 前提条件
 
@@ -13,7 +13,7 @@ description: 安装桌面版、配置模型 API Key，跑通第一次带原文�
 | **Windows** | `.exe`（安装向导） | Windows 10 / 11 x64 | DirectML |
 | **Linux** | `.AppImage` | x64（如 Ubuntu 22.04+） | CPU / Vulkan |
 
-此外，你只需要准备 **一个模型服务的 API Key**。新手推荐使用 [SiliconFlow](https://cloud.siliconflow.cn)（国内版）或 [SiliconFlow Global](https://cloud.siliconflow.com)（国际版），单个 Key 即可同时配齐大模型（LLM）、向量（Embedding）和重排（Reranker）。
+此外，您仅需准备 **一个模型服务的 API Key**。推荐使用 [SiliconFlow](https://cloud.siliconflow.cn)（国内版）或 [SiliconFlow Global](https://cloud.siliconflow.com)（国际版），单个密钥即可同时配置大模型（LLM）、向量（Embedding）与重排（Reranker）服务。
 
 ## 三步完成第一次检索
 
@@ -51,28 +51,28 @@ description: 安装桌面版、配置模型 API Key，跑通第一次带原文�
   </Step>
 
   <Step>
-    ### 在引导页填写 API Key
+    ### 在引导页配置 API Key
 
-    首次启动会自动进入「配置研究引擎」引导页：
+    首次启动将自动进入「配置研究引擎」引导页：
 
-    1. 选择 **使用 SiliconFlow**（最省事），或选择 **自定义 Provider** 接入 OpenAI 兼容 / 本机服务。
-    2. 如果使用 SiliconFlow，请确认 **站点** 下拉框与签发你密钥的平台一致（`siliconflow.cn` 与 `siliconflow.com` 的账号和 Key 互不通用）。
-    3. 粘贴 API Key 并点击 **保存配置**。CiteMine 会自动发送一次简短请求验证密钥有效性，通过后保存并进入主界面。
+    1. 选择 **使用 SiliconFlow**（推荐，单密钥覆盖全部服务），或选择 **自定义 Provider** 接入 OpenAI 兼容或本机服务。
+    2. 若使用 SiliconFlow，请确认 **站点** 下拉选项与签发密钥的平台一致（`siliconflow.cn` 与 `siliconflow.com` 的账号及密钥互不通用）。
+    3. 粘贴 API Key 并点击 **保存配置**。CiteMine 将发送一次简短请求验证密钥有效性，验证通过后保存并进入主界面。
 
     <Callout type="warn" title="验证失败怎么办？">
-      若提示「API Key 验证失败：服务拒绝了该密钥」，请检查密钥是否复制完整、前后有无多余空格、以及站点（国内版 / 国际版）是否选错。若仅因临时网络波动无法连通，引导页会提供 **跳过验证并保存** 选项，进入后可在 **设置 → 健康检查** 再次验证。
+      若提示「API Key 验证失败：服务拒绝了该密钥」，请检查密钥是否复制完整、首尾是否含多余空格，以及站点（国内版 / 国际版）是否选择正确。若仅因临时网络波动无法连通，引导页提供 **跳过验证并保存** 选项，进入主界面后可在 **设置 → 健康检查** 再次验证。
     </Callout>
 
     进入主界面后，随时可在 [模型与设置](/zh/docs/models-and-settings) 中切换为 DeepSeek、OpenAI、Anthropic、Gemini、OpenRouter 或本机 Ollama / vLLM。
   </Step>
 
   <Step>
-    ### 提第一个问题并确认结果
+    ### 提出第一个问题并确认结果
 
-    1. 在左侧栏选择 **快搜**，将 **检索来源** 切换为 **在线**（空库也能直接从公开学术源检索并自动入库）。
-    2. 输入一个你熟悉领域的具体问题，或直接点击输入框下方自带的示例问题之一（例如 `PROTAC 蛋白降解剂的临床试验` 或 `GLP-1 受体激动剂的心血管结局`）。
-    3. 等待右侧先列出证据卡片、左侧流式写出带 `[1]`、`[2]` 上标的回答。
-    4. **确认结果**：点击回答中的任意数字上标，右侧证据栏自动高亮并滚动到对应原文段落，点击卡片可展开完整原文、表格与页码——即说明检索、解析与溯源全链路已正常运行。
+    1. 在左侧栏选择 **快搜**，将 **检索来源** 切换为 **在线**（空库亦可直接从公开学术源检索并自动入库）。
+    2. 输入一个您熟悉领域的具体问题，或直接点击输入框下方的示例问题（例如 `PROTAC 蛋白降解剂的临床试验` 或 `GLP-1 受体激动剂的心血管结局`）。
+    3. 等待右侧列出证据卡片，随后左侧流式生成带 `[1]`、`[2]` 上标的回答。
+    4. **确认结果**：点击回答中的任意数字上标，右侧证据栏自动高亮并滚动至对应原文段落，点击卡片可展开完整原文、表格与页码，即表明检索、解析与溯源流程均已正常运行。
   </Step>
 </Steps>
 
@@ -109,8 +109,8 @@ description: 安装桌面版、配置模型 API Key，跑通第一次带原文�
 
     启动后访问 `http://127.0.0.1:3000` 并在引导页填写 API Key。文献库与索引保存在 Docker 命名卷中，执行 `docker compose down` 不会丢失数据。
 
-    <Callout type="warn" title="远程访问先配 Token">
-      CiteMine 是单用户设计，默认不鉴权。手动使用 `docker run` 时请绑定 `-p 127.0.0.1:3000:3000`，不要直接暴露到公网。要从别的设备访问，先设置 `CITEMINE_AUTH_TOKEN=<高强度随机令牌>` 开启 Token 鉴权，再经 HTTPS 反向代理（Nginx / Caddy / Tailscale Serve）暴露，并把对外域名写进 `CITEMINE_ALLOWED_HOSTS`；打开网页时会提示输入 Token。
+    <Callout type="warn" title="远程访问请先配置 Token">
+      CiteMine 面向单用户场景，默认不开启鉴权。手动使用 `docker run` 时请绑定 `-p 127.0.0.1:3000:3000`，切勿直接暴露至公网。如需从其他设备访问，请先设置 `CITEMINE_AUTH_TOKEN=<高强度随机令牌>` 开启 Token 鉴权，再经由 HTTPS 反向代理（Nginx / Caddy / Tailscale Serve）暴露，并将对外域名写入 `CITEMINE_ALLOWED_HOSTS`；打开网页时将提示输入 Token。
     </Callout>
   </Tab>
 </Tabs>

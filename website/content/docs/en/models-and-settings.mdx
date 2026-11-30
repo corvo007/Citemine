@@ -73,16 +73,7 @@ Click **Run** to send read-only connectivity checks to every enabled LLM, Embedd
 
 **Confirm it works**: after changing providers or roles, run **Health Check** and confirm your active services report **OK** before starting a search or Deep Research run.
 
-## Local data and privacy
+## Data directory and offline mode
 
-- **Local-first storage**: PDFs, extracted full text and tables, SQLite metadata, vector indices, and run logs stay on disk in your local data directory.
-- **What leaves your machine**: only relevant passages for the query you run are sent directly to the model API you configured.
-- **Fully offline option**: point LLM, Embedding, and Reranker to local Ollama / vLLM and search in **Local** mode so nothing leaves your machine.
-- **Diagnostic data and error reports**: This app collects anonymous diagnostic data and error reports to help us keep improving its stability. It is on by default; the first start says so once, and it can be turned off at any time.
-
-### Turn off diagnostic data and error reports
-
-1. Open **Settings → About** and, under **Data & Privacy**, clear **Send anonymous diagnostic data and error reports**.
-2. On the command line or a server, run `citemine telemetry disable`, or set the environment variable `DO_NOT_TRACK=1` (for Docker, under `environment:`).
-
-**Confirm it works**: `citemine telemetry` reports **off**, and the box on the About page is cleared. More on [GitHub](https://github.com/corvo007/Citemine#telemetry).
+- **Local data directory**: PDFs, extracted full text and tables, SQLite metadata, and vector indices are stored in your local data directory for straightforward backup and migration (view paths under **Settings → About**).
+- **Offline mode**: point LLM, Embedding, and Reranker to local Ollama / vLLM and run Quick Search in **Local** mode to work completely offline.

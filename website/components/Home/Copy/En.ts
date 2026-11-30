@@ -4,7 +4,7 @@ export const en: HomeCopy = {
   meta: {
     pageTitle: "CiteMine | Search into body text and tables. Trace every sentence to its source.",
     description:
-      "Free, open-source local literature search and Deep Research. Bring your own API key, skip monthly subscriptions, and search your local library, campus access, and open papers together.",
+      "Open-source local literature search and Deep Research engine. Unify local libraries, institutional subscriptions, and open academic indices with passage-level citations.",
   },
   nav: {
     docs: "Docs",
@@ -17,8 +17,8 @@ export const en: HomeCopy = {
   hero: {
     title: ["Search into body text and tables.", "Trace every sentence to its source."],
     deck: [
-      "Free, open-source local literature search and Deep Research. Bring your own API key and skip monthly subscriptions.",
-      "Search your local library, campus access, and open papers together without getting stuck on abstract pages.",
+      "Open-source local literature search and Deep Research engine.",
+      "Unify your local library, institutional subscriptions, and open academic indices, with every figure linked to its source passage.",
     ],
     docsLink: "Read docs",
     metaLine: "AGPL-3.0 Open Source · Local-first · macOS / Windows / Linux",
@@ -28,75 +28,79 @@ export const en: HomeCopy = {
         id: "quick",
         label: "Quick Search",
         caption:
-          "Every figure links directly to its source passage and full table header (~20s local, ~1 min hybrid), or skip synthesis to filter passages and research gaps directly.",
+          "Click any citation number to verify the exact source passage and table header, or switch to Evidence only to filter tables and research gaps directly.",
         image: "/screenshots/en/quick-search.png",
         alt: "CiteMine Quick Search showing cited answer on the left and source passages on the right",
       },
       {
         id: "dr",
         label: "Deep Research",
-        caption: "Splits questions in the background, audits over a thousand full-text passages, and writes a multi-chapter review. Pay only your own API cost with no monthly cap.",
+        caption:
+          "Multiple agents decompose your topic, audit over a thousand full-text passages, and produce a cited multi-chapter review with a complete execution timeline.",
         image: "/screenshots/en/deep-research.png",
         alt: "CiteMine Deep Research review on oral PROTAC bioavailability",
       },
     ],
   },
   whyBetter: {
-    eyebrow: "Beyond Paid Subscriptions",
-    title: "Skip monthly subscriptions, and get deeper research",
+    eyebrow: "Core capabilities",
+    title: "Full-text retrieval built for rigorous research",
     points: [
       {
-        heading: "No subscription, pay only your own API",
+        heading: "Body-text and table retrieval",
         detail:
-          "Commercial research tools charge $16–$75/mo with strict caps, and stacking several adds up fast. CiteMine is free and open source: bring your own API key for uncapped runs at ~$1–$1.6 per 10-chapter review.",
+          "Search directly across Methods, Results, and complete data tables. Every inline citation opens its exact passage, page number, and table header, or switch to Evidence only to filter limitations and research gaps.",
       },
       {
-        heading: "Fetch paywalled PDFs through your campus access",
+        heading: "Institutional full-text access",
         detail:
-          "Most cloud tools only reach open access or select publisher deals, stopping at abstract pages behind paywalls. Pair the browser connector to fetch full text locally through your signed-in university session.",
+          "Pair the browser connector to retrieve paywalled articles locally through your signed-in institutional session, extending retrieval well beyond open-access abstracts.",
       },
       {
-        heading: "Beyond abstracts, verify claims in seconds",
+        heading: "Literature and regulatory cross-checks",
         detail:
-          "Real citations paired with misattributed claims waste more time verifying than reading yourself. CiteMine searches body text and tables directly so every number opens its exact passage, or skip summaries to filter gaps.",
+          "Unify your local library with 24 academic and domain data sources. Biomedical queries automatically cross-check ClinicalTrials.gov, FDA / EMA drug labels, and FAERS records.",
       },
       {
-        heading: "Local library and web search together, plus regulatory checks",
+        heading: "Bring your own key, uncapped",
         detail:
-          "No choosing between searching uploaded files or searching the web: your local library and online indices run together while PDFs stay on disk. Biomedical queries automatically cross-check clinical trials, FDA labels, and FAERS.",
+          "Open source and model-agnostic: pay only your own API usage with no run caps. Switch freely between SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM.",
       },
     ],
   },
   proof: {
-    eyebrow: "Quick Search",
-    title: "Click any citation number to inspect the exact passage",
-    deck: "Harder to spot than fake citations are real papers with misattributed figures. Below is a real Quick Search excerpt: click any number to verify the exact page and passage in seconds.",
+    eyebrow: "Instant verification",
+    title: "Inspect every citation against its source",
+    deck: "Below is an excerpt from a Quick Search result. Select any inline citation number to verify the exact page and verbatim passage on the right.",
     question: "How high is oral PROTAC bioavailability in general?",
     answer: [
       "Oral PROTAC bioavailability is generally low and strongly structure-dependent: ",
       { claim: "only 15% of 1,806 rat-tested PROTACs reached F ≥ 25%", cite: "schade" },
       "; ",
       {
-        claim: "among 55 reported compounds, 20 had rodent F ≤ 5%, while CRBN PROTACs reached up to 89% with many in the 20–40% bin",
+        claim:
+          "among 55 reported compounds, 20 had rodent F ≤ 5%, while CRBN PROTACs reached up to 89% with many in the 20–40% bin",
         cite: "apprato",
       },
       "; ",
       {
-        claim: "about one third of AstraZeneca projects achieved mouse F > 30%, versus two thirds for conventional small molecules",
+        claim:
+          "about one third of AstraZeneca projects achieved mouse F > 30%, versus two thirds for conventional small molecules",
         cite: "pike",
       },
       ".",
     ],
-    hint: "Select [5], [16], or [11] above to switch the matching source passage.",
-    moreActions: "Follow up on any answer, pin a specific paper in your library with @, or skip AI summaries to filter research gaps and tables directly.",
+    hint: "Select [5], [16], or [11] above to switch the corresponding source passage.",
+    moreActions:
+      "Follow up on any result, pin a specific library paper with @, or switch to Evidence only to filter tables and research gaps by dimension.",
     passageLabel: "Source passage",
     pageTemplate: "Page {page}",
     citeAriaTemplate: "Inspect citation [{rank}] {name}",
   },
   reports: {
     eyebrow: "Deep Research",
-    title: "Full reviews for ~$1–$1.6, with no monthly cap",
-    deck: "Maps a field in ~45 minutes, auditing over a thousand full-text passages into a cited multi-chapter review. When papers disagree, it separates their experimental conditions instead of smoothing them over, with every step and dollar traced in the timeline.",
+    title: "Comprehensive reviews that resolve disagreement",
+    deck: "Runs in the background for ~45 minutes, auditing over a thousand full-text passages into a cited multi-chapter review. Conflicting findings are separated by experimental condition and parameter regime (~$1–$1.6 in measured API cost).",
     readFullLabel: "Read full review & citations",
     items: [
       {
@@ -104,7 +108,8 @@ export const en: HomeCopy = {
         field: "Materials Chemistry",
         heading: "Solid Electrolytes and Interface Stabilization in Solid-State Lithium Batteries",
         metrics: "9 sections · 112 citations · 3 tables · 2 diagrams · ~45 min · $1.06",
-        highlight: "Moves from bulk Li⁺ transport to electronic blocking at interfaces and lithium filament fracture mechanics, separating trade-offs across electrolyte families.",
+        highlight:
+          "Traces from bulk Li⁺ transport to electronic blocking at interfaces and lithium filament fracture mechanics, separating trade-offs across electrolyte families.",
         image: "/screenshots/en/deep-research-materials.png",
         alt: "CiteMine Deep Research review screenshot on solid-state lithium metal batteries",
       },
@@ -113,56 +118,62 @@ export const en: HomeCopy = {
         field: "Pharmacology · Clinical & Regulatory",
         heading: "Oral Bioavailability Optimization Strategies for PROTAC Degraders",
         metrics: "9 sections · 77 citations (incl. 2 clinical trials & FDA label) · 5 tables · ~48 min · $1.57",
-        highlight: "Cross-checks ClinicalTrials.gov (NCT05654623, NCT05006716) and FDA labeling (NDA219835) alongside CRBN/VHL design trade-offs and clinical exposure data.",
+        highlight:
+          "Cross-checks ClinicalTrials.gov (NCT05654623, NCT05006716) and FDA labeling (NDA219835) alongside CRBN/VHL design trade-offs and clinical exposure data.",
         image: "/screenshots/en/deep-research.png",
         alt: "CiteMine Deep Research review screenshot on oral PROTAC bioavailability",
       },
     ],
   },
   closing: {
-    integrationsTitle: "Fits right into your existing research tools",
+    integrationsTitle: "Integrates with your research stack",
     integrations: [
       {
         heading: "Two-way Zotero sync",
-        detail: "Import or incrementally sync your library in one click, write newly discovered citations back, or export to Word, Markdown, RIS, and BibTeX.",
+        detail:
+          "Import and incrementally sync your existing library, write newly discovered citations back, or export to Word, Markdown, RIS, and BibTeX.",
       },
       {
-        heading: "Campus browser connector",
-        detail: "Pair the Edge/Chrome extension in Settings to fetch paywalled PDFs through your signed-in university session without credentials leaving your browser.",
+        heading: "Institutional browser connector",
+        detail:
+          "Pair the Edge/Chrome extension in Settings to retrieve paywalled PDFs through your signed-in institutional browser session.",
       },
       {
         heading: "Claude Code / Cursor (MCP)",
-        detail: "22 built-in MCP tools let your external AI assistants query your local library, open indices, clinical trials, and drug labels directly.",
+        detail:
+          "22 built-in MCP tools allow external AI assistants to query your local library, open indices, clinical trials, and drug labels directly.",
       },
     ],
     docsLinkLabel: "Read full documentation",
     faqTitle: "FAQ",
     faqs: [
       {
-        q: "Can I use CiteMine without a local library yet?",
-        a: "Yes. Choose Online or Hybrid mode in Quick Search to retrieve and index papers live from open sources and your campus access, or combine them directly with your Zotero library and local PDFs.",
+        q: "Can I use CiteMine without an existing local library?",
+        a: "Yes. Choose Online or Hybrid mode in Quick Search to retrieve and index papers live from open sources and your institutional access, or combine them directly with your Zotero library and local PDFs.",
       },
       {
-        q: "What is the easiest way to set up an API key?",
-        a: "Paste a single API key during onboarding (",
+        q: "How do I configure models and API keys?",
+        a: "Enter a single API key during onboarding (",
         link: { label: "SiliconFlow", href: "https://cloud.siliconflow.com" },
-        aAfter: " covers LLM, embedding, and reranking with one key), or switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM.",
+        aAfter:
+          " covers LLM, embedding, and reranking with one key), or switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM.",
       },
       {
-        q: "Are my PDFs or questions uploaded or used for training?",
-        a: "Your PDFs, indices and database stay in your local directory and are not used for training. Relevant passages are sent directly to your configured model API when you run a query. Official builds collect anonymous diagnostic data and error reports to help us keep improving stability; you can turn it off.",
+        q: "Which research disciplines are supported?",
+        a: "CiteMine works across STEM and biomedical disciplines for full-text literature retrieval and synthesis, including materials chemistry, life sciences, clinical medicine, and engineering. For pharmacology and clinical topics, it automatically cross-checks clinical trial registries, FDA / EMA labels, and FAERS records.",
       },
     ],
     installTitle: "Get started",
-    desktopHeading: "Desktop App (Recommended)",
-    desktopPlatforms: "Native installers for macOS Apple Silicon (.dmg), Windows 10/11 x64 (.exe), and Linux x64 (.AppImage).",
-    steps: ["Install the app", "Paste an API key", "Ask your first question"],
+    desktopHeading: "Desktop App",
+    desktopPlatforms:
+      "Native installers for macOS Apple Silicon (.dmg), Windows 10/11 x64 (.exe), and Linux x64 (.AppImage).",
+    steps: ["Install the app", "Configure an API key", "Run your first search"],
     cliHeading: "CLI, Docker & MCP",
-    cliHint: "Run the standalone local daemon from terminal or connect all 22 MCP tools to Claude Code and Cursor.",
+    cliHint: "Run as a standalone daemon or Docker container, or connect all 22 MCP tools to Claude Code and Cursor.",
     cliCommand: "./citemine serve --daemon",
     copyLabel: "Copy command",
     copiedLabel: "Copied",
-    docsInstallLabel: "Installation and onboarding guide",
+    docsInstallLabel: "Installation & setup guide",
   },
   footer: {
     license: "AGPL-3.0 Open Source",

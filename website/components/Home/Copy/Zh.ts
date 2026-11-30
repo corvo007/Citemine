@@ -4,7 +4,7 @@ export const zh: HomeCopy = {
   meta: {
     pageTitle: "CiteMine｜搜进正文和表格，每句话都回得到原文",
     description:
-      "开源免费的本地科研检索与 Deep Research，自填 API Key、告别按月订阅。把本地书库、校园网订阅和公开论文放在一起搜，每个数字都能点回原文段落。",
+      "开源本地科研检索与 Deep Research 引擎。打通本地文献库、机构订阅与公开学术源，直达正文与表格，每项结论皆可溯源。",
   },
   nav: {
     docs: "文档",
@@ -17,8 +17,8 @@ export const zh: HomeCopy = {
   hero: {
     title: ["搜进正文和表格，", "每句话都回得到原文"],
     deck: [
-      "免费开源的本地科研检索与 Deep Research，填自己的 API Key，告别按月订阅。",
-      "本地书库、校园网订阅和公开论文一起搜，不卡在摘要页。",
+      "开源本地科研检索与 Deep Research 引擎。",
+      "打通本地文献库、机构订阅与公开学术源，每项数据均可回溯原文段落。",
     ],
     docsLink: "阅读文档",
     metaLine: "AGPL-3.0 开源 · 本地运行 · macOS / Windows / Linux",
@@ -27,50 +27,49 @@ export const zh: HomeCopy = {
       {
         id: "quick",
         label: "快搜",
-        caption:
-          "回答里的每个数字都能点回原文与完整表头（本地约 20 秒，混合在线约 1 分钟），也可跳过总结直接筛原文与研究空白。",
+        caption: "点击引用上标即可核对原文段落与完整表头，亦支持跳过总结直接按研究空白与表格筛选。",
         image: "/screenshots/quick-search.png",
         alt: "CiteMine 快搜真实界面，左侧为带引用上标的回答，右侧为原文段落",
       },
       {
         id: "dr",
         label: "Deep Research",
-        caption: "后台拆解子问题、审核上千段全文证据并写出多章综述；只付自有模型 API 费用，没有次数上限。",
+        caption: "多智能体后台拆解课题、审核上千段全文证据并生成多章节综述，调研路径与开销清晰记录。",
         image: "/screenshots/deep-research.png",
         alt: "CiteMine Deep Research PROTAC 口服成药性长综述成稿界面",
       },
     ],
   },
   whyBetter: {
-    eyebrow: "替代商业订阅",
-    title: "告别按月订阅，关键体验还更进一步",
+    eyebrow: "核心能力",
+    title: "面向严肃科研的全文检索与综合",
     points: [
       {
-        heading: "零月费，按自有 API 实付",
+        heading: "正文与表格级检索",
         detail:
-          "商业科研工具动辄 $16–$75/月还限次数，几个叠加更是一笔开销。CiteMine 软件免费开源，填自己的 API Key 不限次使用，一份 10 章长综述实测约 $1–$1.6。",
+          "深入检索 Methods、Results 与完整数据表，点击引用上标即定位对应段落、页码与表头。支持切至「只列证据」，按研究空白与局限直接筛选原文。",
       },
       {
-        heading: "借用你的校园网下付费全文",
+        heading: "复用机构订阅获取全文",
         detail:
-          "多数云端工具只连开放获取或少量合作期刊，遇到付费墙就只能看摘要页。配对浏览器扩展后，CiteMine 自动复用你本机已登录的学校权限拿全文，账号与 Cookie 不离浏览器。",
+          "配对浏览器连接器，通过本机已登录的机构会话获取期刊付费全文，突破公开摘要页的覆盖边界。",
       },
       {
-        heading: "不卡在摘要页，3 秒核对原文与表格",
+        heading: "文献与临床监管交叉核对",
         detail:
-          "最怕的不是搜不到，而是真文献套假结论、查证比自己看还累。CiteMine 直接搜进正文段落与完整表格，每句话点一下就能核对原段；不想看 AI 总结也能直接筛原文和研究空白。",
+          "整合本地书库与 24 个学术及专业数据源。面对药学与医学课题，自动关联 ClinicalTrials.gov、FDA / EMA 说明书与 FAERS 记录。",
       },
       {
-        heading: "本地书库与外网合流，药学自动核对临床与监管",
+        heading: "自有密钥，自由配置模型",
         detail:
-          "不用在「传本地文件」和「搜外网论文」之间二选一，PDF 与索引全部留在本机、不用于训练。做药学与医学课题时，报告还会自动同屏核对临床试验、FDA 说明书与 FAERS 不良事件。",
+          "采用 BYOK 模式，按实际模型 API 消耗计费且无运行次数上限。自由切换 SiliconFlow、DeepSeek、Claude、OpenAI、Gemini 或本机 Ollama / vLLM。",
       },
     ],
   },
   proof: {
-    eyebrow: "快搜体验",
-    title: "点一下上标，直接核对原文段落",
-    deck: "最坑的不是编假文献，而是文献存在、数字却张冠李戴。下面节选自一次真实快搜结果，点一下上标就能核对具体页码与原文。",
+    eyebrow: "即时溯源",
+    title: "点击引用上标，核对原文段落",
+    deck: "以下节选自真实快搜结果。点击正文中的任意引用上标，即可在右侧对照具体页码与原文出处。",
     question: "口服 PROTAC 的生物利用度一般有多高？",
     answer: [
       "口服 PROTAC 的生物利用度总体偏低且依赖结构：",
@@ -87,24 +86,24 @@ export const zh: HomeCopy = {
       },
       "。",
     ],
-    hint: "点上面任意上标 [5] [16] [11]，切换对应的原文段落。",
-    moreActions: "顺着回答还能继续追问、用 @ 点名锁定库里某篇论文，或跳过 AI 总结直接按切面筛研究空白与表格。",
+    hint: "点击上方上标 [5] [16] [11]，切换对应的原文段落。",
+    moreActions: "基于结果可继续追问、使用 @ 指定库内特定论文，或切换至「只列证据」直接按维度筛选表格与研究空白。",
     passageLabel: "原文段落",
     pageTemplate: "第 {page} 页",
     citeAriaTemplate: "查看证据 [{rank}] {name}",
   },
   reports: {
     eyebrow: "Deep Research",
-    title: "一份长综述约 $1–$1.6，没有次数上限",
-    deck: "后台约 45 分钟替你把一个方向扒全、审核上千段全文证据并整理成带出处的长综述。遇到相反结论时不和稀泥，而是拆清各自的实验条件，每一步查了什么、花了多少钱都在时间线里透明可查。",
-    readFullLabel: "阅读完整综述与引用",
+    title: "深度文献综述，直面研究分歧",
+    deck: "后台运行约 45 分钟，系统拆解子问题、审核上千段全文证据并输出多章节综述。遇到相反结论时区分实验条件与参数区间，实测单篇 API 成本约 $1–$1.6。",
+    readFullLabel: "阅览完整综述与引用",
     items: [
       {
         slug: "solid-state-batteries",
         field: "材料化学",
         heading: "固态锂金属电池固体电解质与界面稳定化",
         metrics: "9 章 · 112 篇引用 · 3 张对比表 · 2 张图 · 约 45 分钟 · $1.06",
-        highlight: "从体相输运讲到界面电子阻断与锂丝穿透力学，拆清不同电解质家族的结构权衡与可比性边界。",
+        highlight: "从体相离子输运延伸至界面电子阻断与锂丝穿透力学，厘清不同电解质体系的结构权衡与可比边界。",
         image: "/screenshots/deep-research-materials.png",
         alt: "CiteMine Deep Research 固态锂金属电池综述真实截图",
       },
@@ -113,56 +112,57 @@ export const zh: HomeCopy = {
         field: "药学 · 含临床与监管核对",
         heading: "PROTAC 口服成药性优化策略与临床进展",
         metrics: "9 章 · 77 篇引用（含 2 项临床试验与 FDA 说明书）· 5 张表 · 约 48 分钟 · $1.57",
-        highlight: "结合 ClinicalTrials.gov（NCT05654623、NCT05006716）与 FDA 官方说明书（NDA219835），梳理 CRBN/VHL 结构权衡与临床暴露证据。",
+        highlight:
+          "结合 ClinicalTrials.gov（NCT05654623、NCT05006716）与 FDA 官方说明书（NDA219835），梳理 CRBN / VHL 体系的结构权衡与临床暴露证据。",
         image: "/screenshots/deep-research.png",
         alt: "CiteMine Deep Research PROTAC 口服成药性综述真实截图",
       },
     ],
   },
   closing: {
-    integrationsTitle: "接进你现有的科研工具",
+    integrationsTitle: "融入现有科研工作流",
     integrations: [
       {
         heading: "Zotero 双向同步",
-        detail: "一键导入与增量同步现有书库，新找到的论文和综述引文可直接写回，或导出 Word、Markdown、RIS、BibTeX。",
+        detail: "一键导入并增量同步现有书库，新发现的论文与综述引文可直接写回，亦可导出为 Word、Markdown、RIS 与 BibTeX。",
       },
       {
-        heading: "浏览器校园网连接器",
-        detail: "在设置里配对 Edge / Chrome 扩展后，遇付费墙自动借用本机已登录的机构权限获取全文，登录态不离开浏览器。",
+        heading: "机构订阅浏览器连接器",
+        detail: "在设置中配对 Edge / Chrome 扩展，遇期刊付费墙时自动通过本机已登录的机构会话获取全文。",
       },
       {
         heading: "Claude Code / Cursor（MCP）",
-        detail: "内置 22 个标准 MCP 工具，让外部 AI 助手直接检索你的本地文献库、公开学术源、临床试验与药品说明书。",
+        detail: "内置 22 个标准 MCP 工具，便于外部 AI 助手直接检索本地文献库、公开学术源、临床试验与药品说明书。",
       },
     ],
     docsLinkLabel: "查看完整文档",
     faqTitle: "常见问题",
     faqs: [
       {
-        q: "没有本地文献库能直接用吗？",
-        a: "可以。快搜选「在线」或「混合」模式，直接从公开学术源和已绑定的校园网实时检索并入库；已有 Zotero 或本地文件夹也能直接和外网合在一起搜。",
+        q: "没有本地文献库可以直接使用吗？",
+        a: "可以。在快搜中选择「在线」或「混合」模式，系统将直接从公开学术源与已配对的机构订阅实时检索并入库；已有 Zotero 书库或本地 PDF 文件夹亦可合并检索。",
       },
       {
-        q: "API Key 怎么配最省事？支持哪些模型？",
-        a: "首次打开按引导贴入一个 API Key 就能开始用（推荐在 ",
+        q: "如何配置模型与 API Key？",
+        a: "首次启动在引导页填入一个 API Key 即可使用（推荐在 ",
         link: { label: "SiliconFlow", href: "https://cloud.siliconflow.cn" },
-        aAfter: " 用单个 Key 配齐大模型、向量和重排），进入后随时可换 DeepSeek、Claude、OpenAI、Gemini 或本机 Ollama / vLLM。",
+        aAfter: " 以单个密钥覆盖大模型、向量与重排服务），后续可随时切换至 DeepSeek、Claude、OpenAI、Gemini 或本机 Ollama / vLLM。",
       },
       {
-        q: "我的 PDF 和研究问题会上传或用于训练吗？",
-        a: "PDF 原文、索引与数据库存在本机目录，不用于训练；发起问答或综述时，相关原文片段会直接发往你自填的模型 API。官方安装包会收集匿名诊断数据及错误报告，以帮助我们持续改进产品稳定性，可随时关闭。",
+        q: "支持哪些学科领域？",
+        a: "CiteMine 适用于泛 STEM 与生物医药各学科的全文检索与综述，包括材料化学、生命科学、临床医学与工程领域；面对药学与医学课题，系统将自动启用临床试验、FDA / EMA 说明书与 FAERS 交叉核对。",
       },
     ],
     installTitle: "开始使用",
-    desktopHeading: "桌面版（推荐）",
-    desktopPlatforms: "提供 macOS Apple Silicon (.dmg)、Windows 10 / 11 x64 (.exe) 与 Linux x64 (.AppImage)。",
-    steps: ["下载并安装", "引导页填入 API Key", "提第一个问题"],
+    desktopHeading: "桌面应用",
+    desktopPlatforms: "提供 macOS Apple Silicon (.dmg)、Windows 10 / 11 x64 (.exe) 与 Linux x64 (.AppImage) 原生安装包。",
+    steps: ["下载并安装", "配置 API Key", "发起首次检索"],
     cliHeading: "命令行、Docker 与 MCP",
-    cliHint: "也可在终端运行独立守护进程，或将 22 个 MCP 工具接入 Claude Code、Cursor 等客户端。",
+    cliHint: "支持以独立守护进程或 Docker 容器运行，并将 22 个 MCP 工具接入 Claude Code、Cursor 等客户端。",
     cliCommand: "./citemine serve --daemon",
     copyLabel: "复制命令",
     copiedLabel: "已复制",
-    docsInstallLabel: "安装与首次启动说明",
+    docsInstallLabel: "安装与配置指南",
   },
   footer: {
     license: "AGPL-3.0 开源许可",

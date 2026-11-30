@@ -3,11 +3,11 @@ title: 接入已有工具
 description: 配置 Zotero 双向同步、校园网浏览器连接器，以及在 Claude Code / Cursor 中使用 22 个 MCP 工具。
 ---
 
-CiteMine 不是为了替代你现有的文献管理器或写作环境，而是把高质量的全文检索与跨源核对能力接入你熟悉的工具链。
+CiteMine 可直接接入您现有的文献管理与 AI 写作工具链，将全文检索与跨源核对能力融入日常科研流程。
 
 ## Zotero 双向同步
 
-通过 Zotero 本地接口，你可以把现有书库一键导入并增量同步进 CiteMine，也可以把 CiteMine 新发现的论文和综述参考文献一键写回 Zotero。
+通过 Zotero 本地接口，您可将现有书库一键导入并增量同步至 CiteMine，亦可将 CiteMine 新发现的论文与综述参考文献一键写回 Zotero。
 
 ### 前提条件
 
@@ -34,7 +34,7 @@ CiteMine 不是为了替代你现有的文献管理器或写作环境，而是�
 
 ## 浏览器校园网连接器（获取付费全文）
 
-多数云端工具遇到期刊付费墙就只能停在摘要页。CiteMine 提供 **Edge / Chrome 浏览器扩展**，复用你本机浏览器里已经登录的学校/机构权限获取付费全文——**你的账号、密码与 Cookie 始终留在浏览器本地，绝不上传或导出给 CiteMine**。
+多数云端工具遇到期刊付费墙便止步于摘要页。CiteMine 提供 **Edge / Chrome 浏览器扩展**，直接通过本机浏览器中已登录的机构订阅会话获取付费全文。
 
 ### 安装与配对
 
@@ -92,7 +92,7 @@ CiteMine 内置 **22 个标准 MCP 工具**，让外部 AI 编程/写作助手�
 | **浏览器校园网连接** | `browser_download`、`browser_download_status` | 通过已配对的浏览器扩展获取付费全文并查询入库进度 |
 | **临床、监管与专业数据库** | `search_clinical_trials`、`get_trial_details`、`get_drug_label`、`get_drug_safety`、`database_guide`、`search_database`、`get_database_record` | 查询 ClinicalTrials.gov、FDA 说明书、FAERS 不良事件及 14+ 个生物医药/监管数据库 |
 
-**确认结果**：在 Claude Code 或 Cursor 中提问「列出我 CiteMine 里的论文库」，如果助手成功调用 `list_libraries` 并返回你本机已有的库名，说明 MCP 连接已打通。
+**确认结果**：在 Claude Code 或 Cursor 中提问「列出我 CiteMine 里的论文库」，若助手成功调用 `list_libraries` 并返回您本机已有的库名，即说明 MCP 连接已正常建立。
 
 ## 内置学术与专业数据源总览
 

@@ -4,7 +4,7 @@
   <h1>CiteMine</h1>
 
   <p><strong>Search into body text and tables. Trace every sentence to its source.</strong></p>
-  <p>Free, open-source local literature search and Deep Research. Bring your own API key and skip monthly subscriptions.<br>Search your local library, campus access, and open papers together without getting stuck on abstract pages.</p>
+  <p>Open-source local literature search and Deep Research engine.<br>Unify your local library, institutional subscriptions, and open academic indices, with every figure linked to its source passage and table header.</p>
 
   <p>
     <a href="https://github.com/corvo007/Citemine/releases"><b>📥 Download Desktop</b></a> ·
@@ -23,81 +23,75 @@
 
 ---
 
-## Skip monthly subscriptions, and get deeper research
+## Core capabilities
 
-| | What changes in practice |
+| | |
 | :--- | :--- |
-| **No subscription, pay only your own API** | Commercial research tools charge $16–$75/mo with strict caps, and stacking several adds up fast. CiteMine is free and open source: bring your own API key for uncapped runs at ~$1–$1.6 per multi-chapter review. |
-| **Fetch paywalled PDFs through your campus access** | Most cloud tools only reach open access or select publisher deals, stopping at abstract pages behind paywalls. Pair the [browser connector](./extensions/citemine-connector) to fetch full text locally through your signed-in university session — credentials and cookies never leave your browser. |
-| **Beyond abstracts, verify claims in seconds** | Real citations paired with misattributed claims waste more time verifying than reading yourself. CiteMine searches body text and tables directly so every number opens its exact passage and table header, or skip summaries to filter passages and research gaps directly. |
-| **Local library and web search together, plus regulatory checks** | No choosing between searching uploaded files or searching the web: your local library and online indices run together while PDFs stay on disk and are never used for training. Biomedical queries automatically cross-check clinical trials, FDA labels, and FAERS. |
+| **Body-text and table retrieval** | Search directly across Methods, Results, and complete data tables. Click any citation superscript to inspect its exact passage, page number, and table header, or switch to Evidence only to filter limitations and research gaps directly. |
+| **Institutional full-text access** | Pair the [browser connector](./extensions/citemine-connector) to retrieve paywalled articles locally through your signed-in institutional session, extending retrieval well beyond open-access abstracts. |
+| **Literature and regulatory cross-checks** | Unify your local library with 24 academic and domain data sources. Biomedical queries automatically cross-check ClinicalTrials.gov, FDA / EMA drug labels, and FAERS records. |
+| **Bring your own key, uncapped** | Open source and model-agnostic: pay only your own API usage with no run caps. Switch freely between SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM. |
 
 ---
 
-## One question, from finding the evidence to understanding the field
+## Workflow overview
 
-The sidebar has three entries — **Search**, **Deep Research**, **Papers** — plus settings. Here is one research session, in order.
+### 01 Quick Search: click any citation to inspect the source passage
 
-### 01 Quick Search: click any citation number to inspect the exact passage
-
-Ask directly in Quick Search, for example "How high is oral PROTAC bioavailability in general, and what are the preclinical and clinical oral exposure data for ARV-110 and ARV-471?" Your local library alone takes about 20 seconds, hybrid online retrieval about a minute: source passages are listed first, the answer streams in next, and every superscript opens the exact passage and full table header on the right. The hybrid search below took 1m 23s and pulled 55 passages from 36 papers.
+Ask a concrete question — for example, "How high is oral PROTAC bioavailability in general, and what are the preclinical and clinical oral exposure data for ARV-110 and ARV-471?" Local library search completes in ~20 seconds and hybrid online search in ~1 minute: ranked passages appear on the right first, the cited answer streams in on the left, and every superscript opens its exact passage and full table header. The hybrid run below took 1m 23s and retrieved 55 passages from 36 papers:
 
 <div align="center">
   <img src="./website/public/screenshots/en/quick-search.png" alt="CiteMine Quick Search showing cited answer on the left and source passages on the right" width="800">
 </div>
 
-### 02 Evidence only: skip AI summaries, filter passages and research gaps directly
+### 02 Evidence only: filter passages, tables, and research gaps directly
 
-Each passage is tagged with its study design, population, and which facet of your question it addresses. When you want to skip AI synthesis, switch to **evidence only**: passages grouped by facets of your question, each with a concise relevance note, and table rows shown together with their headers. One click also filters for **research gaps, limitations, and future work**.
+Each passage is annotated with its study design, population, and question dimension. Switch to **Evidence only** to browse ranked passages and relevance notes grouped by dimension without AI synthesis. Table matches retain their full headers, and discourse filters isolate **Research gap**, **Limitation**, and **Future work** sentences in one click.
 
-The screenshot below is from materials chemistry — "How much do artificial interlayers or alloying improve critical current density between Li metal anodes and sulfide solid electrolytes?" — searched against the local library, 63 passages:
+The screenshot below shows a local-library query in materials chemistry — "How much do artificial interlayers or alloying improve critical current density between Li metal anodes and sulfide solid electrolytes?" (63 passages):
 
 <div align="center">
   <img src="./website/public/screenshots/en/list-only.png" alt="CiteMine evidence-only search view" width="800">
 </div>
 
-### 03 Beyond papers: trial registries and regulatory records
+### 03 Clinical trial and regulatory cross-checks
 
-What a paper reports and what the trial registry, drug label, and adverse-event reports say do not always agree. On biomedical and pharmacology queries, CiteMine cross-checks ClinicalTrials.gov, EU CTIS, FDA labels (SPL), FAERS pharmacovigilance, EMA, and 17 databases in all alongside the papers in one answer, with reproducible official identifiers and effective dates.
+For pharmaceutical and biomedical topics, CiteMine cross-checks 17 domain databases — including ClinicalTrials.gov, EU CTIS, FDA labels (SPL), openFDA FAERS, and EMA — alongside journal articles in a single synthesis, citing official identifiers and effective dates.
 
-### 04 Deep Research: full reviews for ~$1–$1.6, with no monthly cap
+### 04 Deep Research: comprehensive reviews that resolve disagreement
 
-Describe your topic in Deep Research — language, focus, and comparison tables go straight into your prompt. It maps a field in ~45 minutes in the background, auditing over a thousand full-text passages into a cited multi-chapter review. When papers disagree, it separates their experimental conditions, species, or parameter regimes instead of smoothing them over, with every step, ingested paper, and dollar traced in the timeline.
+State your topic in Deep Research (output language, scope, and comparison tables can be included directly in the prompt). Multiple agents run in the background for ~45 minutes, auditing over a thousand full-text passages into a cited multi-chapter review. When studies conflict, experimental conditions, species, and parameter regimes are explicitly separated; every step, ingested paper, and measured API cost (~`$1–$1.6` per review) is logged in the timeline:
 
 <div align="center">
   <img src="./website/public/screenshots/en/deep-research.png" alt="CiteMine Deep Research review on oral PROTAC bioavailability" width="800">
-  <p><em>Pharmacology: Oral Bioavailability Optimization Strategies for PROTAC Degraders, written after auditing 1,242 passages (~48 min · $1.57)</em></p>
+  <p><em>Pharmacology: Oral Bioavailability Optimization Strategies for PROTAC Degraders · 1,242 audited passages · ~48 min · $1.57</em></p>
   <br>
   <img src="./website/public/screenshots/en/deep-research-materials.png" alt="CiteMine Deep Research review on solid-state lithium metal batteries" width="800">
-  <p><em>Materials chemistry: Solid Electrolytes and Interface Stabilization in Solid-State Batteries, written after auditing 1,437 passages (~45 min · $1.06)</em></p>
+  <p><em>Materials chemistry: Solid Electrolytes and Interface Stabilization in Solid-State Batteries · 1,437 audited passages · ~45 min · $1.06</em></p>
   <br>
   <img src="./website/public/screenshots/en/deep-research-timeline.png" alt="CiteMine Deep Research timeline showing researchers, tool calls, and spend" width="800">
-  <p><em>Every sub-question, tool call, ingested paper count, duration, and API cost is traced transparently in the timeline</em></p>
+  <p><em>Timeline records every sub-question, tool call, ingested paper count, duration, and API cost</em></p>
 </div>
 
-### 05 Follow-ups, `@` a paper by name, and export
+### 05 Follow-ups, `@` paper pinning, and export
 
-- 💬 **Follow-ups**: ask on top of any answer, review, or evidence card; when local passages run short, CiteMine searches online, downloads new papers, and ingests them automatically.
-- 📌 **`@` a paper by name**: pin a specific paper in your library from Quick Search, follow-ups, or Deep Research. Quick Search always includes its passages; Deep Research reads it first.
+- 💬 **Follow-ups**: drill down from any answer, review, or evidence card; when local passages are insufficient, CiteMine searches online and ingests additional papers automatically.
+- 📌 **`@` paper pinning**: pin specific papers from your library in Quick Search, follow-ups, or Deep Research — Quick Search guarantees their passages in context, and Deep Research prioritizes reading them in full.
 
   <img src="./website/public/screenshots/en/mention.png" alt="CiteMine @ paper citation dropdown" width="800">
 
-- 📤 **Export & sync back**: export reviews to Word / Markdown, references to RIS / BibTeX, or write newly discovered citations straight back to Zotero.
-
-### Ready out of the box, with zero retrieval tuning
-
-The interface keeps only the choices that reflect your intent: Quick Search source (library / hybrid / online), output mode (with answer / evidence only), scope, and recency preference (balanced / classics first / recent first); and in settings, your models, data sources, and Zotero sync. Install, paste an API key, and run.
+- 📤 **Export & sync**: export reviews to Word / Markdown, export references to RIS / BibTeX, or write newly discovered citations directly back to Zotero.
 
 ---
 
 ## Sample reviews
 
-Excerpts from two real, unedited Deep Research reviews (full interactive reviews with clickable citation popovers are available on the documentation site).
+Excerpts from two unedited Deep Research reviews (full interactive reviews with clickable citations are available on the documentation site).
 
 ### Example 1: Oral Bioavailability Optimization Strategies for PROTAC Degraders (Pharmacology · Clinical & Regulatory)
 
-- **Scope & cost**: 9 sections · 77 citations (incl. 2 ClinicalTrials.gov trials `NCT05654623`, `NCT05006716` & FDA label `NDA219835`) · 5 tables · 2 diagrams · ~48 min · `$1.57` API spend
-- **Adjudicates conflicting evidence and explains why two labs disagree**:
+- **Scope & measured cost**: 9 sections · 77 citations (incl. ClinicalTrials.gov `NCT05654623`, `NCT05006716` & FDA label `NDA219835`) · 5 tables · 2 diagrams · ~48 min · `$1.57`
+- **Adjudicating conflicting evidence by isolating dataset composition**:
 
 > Evidence for polarity reduction as a design principle is therefore split down the middle. On the purely computational comPASS side, ensemble-averaged radius of gyration is the dominant contributor to absorption, while standalone polarity or size descriptors perform close to random [40]; ROC discrimination remains only moderate, experimentally augmented ePASS is strongest, BBI is weak in mice, and ETR exhibits virtually no discriminative power as a standalone predictor [40]. … At the origin of the polarity-reduction rationale, the authors of ETR reported that in the high-TPSA regime only compounds achieving stronger polarity reduction retain acceptable permeability and absorption, leading them to position ETR as an actionable design metric [55]. An independent evaluation of ~1,500 compounds yielded the opposite direction: no relationship between low ETR and high absorption emerged; instead, ETR values >0.8 appeared favourable, and molecules exhibiting the strongest polarity reduction were uniformly poorly absorbed [8]. Both groups attribute the divergence to dataset composition: one collection is dominated by highly polar compounds, whereas the other, following sustained enforcement of oral design criteria, retains very few molecules with TPSA >180 Å², leaving no space for the payoff of polarity reduction to manifest [8]. The verdict therefore rests at this level: polarity reduction is mechanistically grounded chemistry, and whether its benefit becomes visible depends on how many highly polar molecules remain in the collection.
 
@@ -116,18 +110,18 @@ Paper citations carry DOIs, trial records carry NCT IDs, phases, status, enrollm
 
 ### Example 2: Solid Electrolytes and Interface Stabilization in Solid-State Lithium Metal Batteries (Materials Chemistry)
 
-- **Scope & cost**: 9 sections · 112 citations · 3 tables · 2 diagrams · ~45 min · `$1.06` API spend
-- **Separates opposing conclusions by physical regime instead of flattening non-monotonic results**:
+- **Scope & measured cost**: 9 sections · 112 citations · 3 tables · 2 diagrams · ~45 min · `$1.06`
+- **Separating opposing conclusions by physical regime**:
 
 > Densification, too, is protective only within a specific regime. In the low-density regime where the pore network still percolates between both electrodes, increasing relative density shrinks the pore volume available to accommodate lithium, causing short-circuiting to occur faster [81]. At the high-density end, however, the benefit is substantial: raising the relative density of Li₆PS₅Cl from 83% to 99% via spark plasma sintering increases the critical plating current from 1 to 10 mA cm⁻² [79]. Yet the same microstructural analysis reveals that densification simultaneously decreases pore size, lowers pore number density, and shortens and narrows microcracks; whereas smaller pores raise the critical threshold, fewer pores lower it, with the former effect dominating experimentally [79]. These two findings do not contradict each other: they occupy distinct density regimes and converge only once the pore network ceases to percolate [81][79].
 
 ---
 
-## Fits right into your existing research tools
+## Integrates with your research stack
 
-- 📁 **Two-way Zotero sync**: import or incrementally sync your existing library in one click, write newly discovered citations back, or export to Word, Markdown, RIS, and BibTeX. Each paper is stored once and can belong to multiple libraries.
-- 🔐 **Campus browser connector**: pair the [Edge / Chrome extension](./extensions/citemine-connector) in Settings to fetch paywalled PDFs through your signed-in university session without credentials or cookies leaving your browser.
-- 🤖 **Claude Code / Cursor (MCP)**: 22 built-in MCP tools let your external AI assistants query your local library, open academic indices, clinical trials, and FDA drug labels directly:
+- 📁 **Two-way Zotero sync**: import and incrementally sync your existing library, write newly discovered citations back, or export to Word, Markdown, RIS, and BibTeX. Each paper is stored once globally and can belong to multiple libraries.
+- 🔐 **Institutional browser connector**: pair the [Edge / Chrome extension](./extensions/citemine-connector) in Settings to retrieve paywalled PDFs through your signed-in institutional browser session.
+- 🤖 **Claude Code / Cursor (MCP)**: 22 built-in MCP tools allow external AI assistants to query your local library, open academic indices, clinical trials, and drug labels directly:
 
 ```json
 {
@@ -140,9 +134,9 @@ Paper citations carry DOIs, trial records carry NCT IDs, phases, status, enrollm
 }
 ```
 
-The MCP server shares the same local library and daemon as the desktop app; `command` points at the `citemine` executable shipped in the [standalone CLI package](#other-ways-to-run-it).
+The MCP server shares the same local library and daemon as the desktop app; `command` points to the `citemine` executable shipped in the [standalone CLI package](#other-ways-to-run-it).
 
-### Supported data sources
+### Built-in data sources (24)
 
 | Category | Sources |
 | :--- | :--- |
@@ -155,46 +149,39 @@ The MCP server shares the same local library and daemon as the desktop app; `com
 
 ## Quick start
 
-Three steps: **Install the app → Paste an API key → Ask your first question**. You do not need an existing local library, you do not need Zotero, and you never have to open a terminal.
+Three steps to your first sourced answer: **Install the app → Configure an API key → Run your first search**.
 
-| System | Installer | Architecture | Acceleration |
+| System | Installer | Architecture | Local acceleration |
 | :--- | :--- | :--- | :--- |
 | **macOS** | `.dmg` | Apple Silicon (Intel not supported yet) | CoreML / Metal |
 | **Windows** | `.exe` (installer) | Windows 10 / 11 x64 | DirectML |
 | **Linux** | `.AppImage` | x64 | CPU or Vulkan |
 
-**1. Install the app.** Download the installer for your OS from [Releases](https://github.com/corvo007/Citemine/releases). Builds are not code-signed or notarized yet, so your OS will prompt once on first launch:
+**1. Install the app.** Download the installer for your OS from [Releases](https://github.com/corvo007/Citemine/releases). Open-source release builds are not commercially signed or notarized yet, so your OS prompts once on first launch:
 
 - **macOS**: drag into Applications and double-click; if Gatekeeper blocks it, open System Settings → Privacy & Security and click "Open Anyway".
 - **Windows**: when SmartScreen shows "Windows protected your PC", click "More info → Run anyway" to run the installer.
 - **Linux**: tick "Allow executing file as program" in file properties. If double-clicking does nothing, `libfuse2` is usually missing; on Ubuntu 24.04 install `libfuse2t64`.
 
-**2. Paste an API key.** First launch opens onboarding: paste a single API key ([SiliconFlow](https://cloud.siliconflow.com) covers LLM, embedding, and reranking with one key), or switch anytime in Settings to DeepSeek, Claude, OpenAI, Gemini, OpenRouter, or local Ollama / vLLM. Each role can use its own model.
+**2. Configure an API key.** First launch opens onboarding: [SiliconFlow](https://cloud.siliconflow.com) covers LLM, embedding, and reranking with a single key, and you can switch anytime in Settings to DeepSeek, Claude, OpenAI, Gemini, OpenRouter, or local Ollama / vLLM. Each pipeline role can use its own model.
 
-**3. Ask your first question.** Pick **Online** or **Hybrid** in Quick Search and ask a concrete question in your field. Click any citation superscript in the answer to inspect the matching source passage on the right.
+**3. Run your first search.** Choose **Online** or **Hybrid** in Quick Search and enter a concrete question in your field. Click any citation superscript in the answer to inspect its matching source passage on the right.
 
 ---
 
 ## FAQ
 
 <details>
-<summary><b>Can I use CiteMine without a local library yet?</b></summary>
+<summary><b>Can I use CiteMine without an existing local library?</b></summary>
 
-Yes. Choose **Online** or **Hybrid** mode in Quick Search to retrieve and index papers live from open sources and your campus access, or combine them directly with your Zotero library and local PDFs.
-
-</details>
-
-<details>
-<summary><b>What is the easiest way to set up an API key, and what does it cost?</b></summary>
-
-CiteMine itself is free and open source with no monthly subscription or run caps — you pay only your own model API usage. The simplest setup is a single [SiliconFlow](https://cloud.siliconflow.com) API key covering LLM, embedding, and reranking, and you can switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM. The two multi-chapter Deep Research reviews above cost `$1.57` and `$1.06` in API spend, and a Quick Search costs far less.
+Yes. Choose **Online** or **Hybrid** mode in Quick Search to retrieve and index papers live from open sources and your institutional access, or combine them directly with your Zotero library and local PDFs.
 
 </details>
 
 <details>
-<summary><b>Are my PDFs or questions uploaded or used for training?</b></summary>
+<summary><b>How do I configure models and API keys, and what does it cost?</b></summary>
 
-Your PDF files, vector indices and database stay in your local directory and are not used for training. Relevant passages are sent directly to your configured model API when you run a query (or nothing leaves your machine at all when using local Ollama / vLLM). Institutional full-text downloads run through your own browser session; cookies never leave your browser. Official builds collect anonymous diagnostic data and error reports to help us keep improving stability; you can turn this off at any time, see [Diagnostic data and error reports](#telemetry).
+CiteMine is BYOK with no monthly subscription or run caps — you pay only your own model API usage. A single [SiliconFlow](https://cloud.siliconflow.com) API key covers LLM, embedding, and reranking, and you can switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM. The two multi-chapter Deep Research reviews above cost `$1.57` and `$1.06` in measured API spend, and Quick Search costs far less.
 
 </details>
 
@@ -203,21 +190,21 @@ Your PDF files, vector indices and database stay in your local directory and are
 
 | | **CiteMine** | Elicit | Consensus | Undermind | ChatGPT Deep Research |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| No monthly fee, BYOK (uncapped Deep Research) | ✅ | ❌ | ❌ | ❌ | ❌ |
-| Fetch paywalled full text through your campus browser session | ✅ | ❌ | ❌ | ❌ | ❌ |
+| BYOK, no monthly fee or run caps | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Institutional browser session for paywalled full text | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Unified search across local library (Zotero / PDFs) and web indices | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Body-text and full-table passage retrieval with click-to-verify citations | ✅ | Partial | ✅ | ❌ | ❌ |
 | Papers × clinical trials × FDA / EMA labels × FAERS cross-check | ✅ | Partial (no FAERS) | ❌ | ❌ | ❌ |
-| PDFs and indices stay local, open source and self-hostable (AGPL-3.0) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Open source (AGPL-3.0), local-first and self-hostable | ✅ | ❌ | ❌ | ❌ | ❌ |
 
 <sub>Based on publicly documented features as of November 2026.</sub>
 
 </details>
 
 <details>
-<summary><b>Does it replace Zotero?</b></summary>
+<summary><b>How does CiteMine work with Zotero?</b></summary>
 
-No. CiteMine focuses on retrieval, verification, and synthesis across your library and open indices rather than acting as a single-paper PDF reader or daily feed. Sync your Zotero library in, write newly discovered papers and references back out, and keep managing citations in Zotero.
+CiteMine complements Zotero by focusing on full-text retrieval, claim verification, and deep synthesis. Import and incrementally sync your Zotero library in one click, then write newly discovered papers and references back out while keeping your existing citation workflow in Zotero.
 
 </details>
 
@@ -227,29 +214,29 @@ No. CiteMine focuses on retrieval, verification, and synthesis across your libra
 
 Beyond the desktop app, the same backend runs as a standalone CLI, MCP server, or Docker container.
 
-### Command line and MCP (headless)
+### Command line and MCP
 
-The standalone CLI package (no Node install needed) suits lab servers, headless Linux, or wiring all 22 MCP tools directly into Claude Code / Cursor:
+The standalone CLI package fits lab servers, headless Linux environments, or wiring all 22 MCP tools into Claude Code / Cursor:
 
 ```bash
-export CITEMINE_API_KEY=sk-...    # or fill it in later on the settings page
-./citemine serve                  # foreground always-on server (no idle exit; recommended for servers / systemd)
+export CITEMINE_API_KEY=sk-...    # or configure later in the web UI
+./citemine serve                  # foreground always-on server (recommended for servers / systemd)
 ./citemine serve --daemon         # background daemon (exits after 10 min idle unless CITEMINE_IDLE_TIMEOUT=0)
 ```
 
-Queries also run straight from the terminal, or against a remote single-server instance (works for MCP too):
+Run queries directly from the terminal, or target a remote single-server instance (works for MCP as well):
 
 ```bash
 ./citemine search "How high is oral PROTAC bioavailability, and what rat oral exposure data exist for ARV-471?"
 ./citemine dr "Solid Electrolytes and Interface Stabilization in Solid-State Lithium Metal Batteries"
 
-# Connect CLI / MCP directly to a remote CiteMine server (skips spawning a local daemon)
+# Connect CLI / MCP directly to a remote CiteMine server
 export CITEMINE_URL=https://citemine.example.com
 export CITEMINE_AUTH_TOKEN=your-strong-secret-token
 ./citemine search "PROTAC oral bioavailability"
 ```
 
-The desktop app embeds the same backend; for the MCP setup see [Fits right into your existing research tools](#fits-right-into-your-existing-research-tools) above (pass `CITEMINE_URL` and `CITEMINE_AUTH_TOKEN` in the MCP `env` block to target a remote server).
+The desktop app embeds the same backend; see [Integrates with your research stack](#integrates-with-your-research-stack) for MCP configuration (pass `CITEMINE_URL` and `CITEMINE_AUTH_TOKEN` in the MCP `env` block to connect to a remote server).
 
 ### Docker and single-server deployment (Linux amd64)
 
@@ -262,27 +249,15 @@ git lfs pull
 CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-Open `http://127.0.0.1:3000` and enter your API key during onboarding. Library data persists in a Docker named volume across `docker compose down`.
+Open `http://127.0.0.1:3000` and configure your API key during onboarding. Library data persists in a named Docker volume across `docker compose down`.
 
 **Remote access and separated frontend/backend deployment:**
 
-- **Enable token auth (required for remote access)**: set `CITEMINE_AUTH_TOKEN=<strong-random-token>` so all `/api/*` and shutdown routes require `Authorization: Bearer <token>`. The web UI prompts for the token automatically. Never bind `-p 3000:3000` directly to the public internet — always bind `-p 127.0.0.1:3000:3000` behind an HTTPS reverse proxy (Nginx / Caddy / Tailscale Serve).
-- **Host allowlist and CORS**: set `CITEMINE_ALLOWED_HOSTS=citemine.example.com` for your reverse proxy hostname. `*` (any host) requires `CITEMINE_AUTH_TOKEN`, or the server refuses to start; naming remote hosts without a token logs a warning at startup. If you host `frontend/` statically on a separate origin, also set `CITEMINE_ALLOWED_ORIGINS=https://web.example.com` on the backend and enter the backend URL + token in the web UI connection dialog (or configure `VITE_API_BASE` at build time).
-- **Reverse-proxy SSE keepalive**: SSE streams emit a `: ping` comment every 20 seconds and send `X-Accel-Buffering: no`, preventing reverse proxies from buffering or dropping long Deep Research runs.
-- **Multi-device browser connector**: the extension accepts remote `https://` server URLs (rejecting remote plain HTTP), and multiple browsers can pair with the same server simultaneously without kicking each other off.
+- **Token auth (required for remote access)**: set `CITEMINE_AUTH_TOKEN=<strong-random-token>` so all `/api/*` and shutdown routes require `Authorization: Bearer <token>`. The web UI prompts for the token automatically. Bind `-p 127.0.0.1:3000:3000` behind an HTTPS reverse proxy (Nginx / Caddy / Tailscale Serve) rather than exposing port 3000 directly.
+- **Host allowlist and CORS**: set `CITEMINE_ALLOWED_HOSTS=citemine.example.com` for your reverse proxy hostname. Setting `*` requires `CITEMINE_AUTH_TOKEN`, or the server refuses to start. For a separately hosted static `frontend/`, also set `CITEMINE_ALLOWED_ORIGINS=https://web.example.com` on the backend and enter the backend URL + token in the connection dialog (or set `VITE_API_BASE` at build time).
+- **Reverse-proxy SSE keepalive**: SSE streams emit a `: ping` heartbeat every 20 seconds and send `X-Accel-Buffering: no`, keeping long Deep Research runs stable behind reverse proxies.
+- **Multi-device browser connector**: the extension accepts remote `https://` server URLs (rejecting remote plain HTTP), allowing multiple browsers to pair with the same server simultaneously.
 - **Scope**: single-user self-hosting (no multi-tenant user accounts); a remote server cannot directly read local Zotero attachment paths on another computer.
-
----
-
-<a id="telemetry"></a>
-
-## Diagnostic data and error reports
-
-This app collects anonymous diagnostic data and error reports to help us keep improving its stability. It is on by default in official builds (the desktop app and the release CLI); the first start says so once (a banner in the app; one line on stderr for the CLI and MCP), and it can be turned off at any time. API keys, tokens and other credentials are removed before anything is sent.
-
-Answers, reports and evidence passages are sent only when you rate a result with 👍 / 👎 and submit the feedback, together with that feedback; feedback does not depend on the switch below.
-
-**Turn it off**: Settings → About, `citemine telemetry disable`, or the environment variable `DO_NOT_TRACK=1` (also `CITEMINE_TELEMETRY_DISABLED=1`). It is always off when `CI` is set. `CITEMINE_TELEMETRY_DEBUG=1` prints everything that would be sent to stderr instead of sending it. A copy built from source carries no keys and sends nothing. The implementation is in [`src/Lib/Telemetry/`](src/Lib/Telemetry/).
 
 ---
 
@@ -327,9 +302,9 @@ See [`CLAUDE.md`](./CLAUDE.md) for coding conventions and module entry points.
 
 ## Contributing
 
-- 🐛 [Open an issue](https://github.com/corvo007/Citemine/issues): bugs, retrieval quality problems, databases you want connected
+- 🐛 [Open an issue](https://github.com/corvo007/Citemine/issues): bugs, retrieval quality suggestions, or new data sources
 - 💡 [Open a pull request](https://github.com/corvo007/Citemine/pulls)
-- ⭐ If CiteMine helps your research, star it so more researchers find it
+- ⭐ If CiteMine helps your research, star the repository
 
 ## Acknowledgements
 
