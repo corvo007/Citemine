@@ -4,9 +4,11 @@
  * under these labels is dropped where it is read: reference lists, margin text ("Downloaded from …" watermarks,
  * journal sidebars), and footnotes on the first page (correspondence, affiliations, ORCID, article history).
  * Footnotes on later pages stay, being mostly table notes. On 18 local PDFs every sampled box under these labels
- * was non-evidence (docs/research/2026-11-10-evidence-classifier-research.md §2.3).
+ * was non-evidence (docs/research/2026-11-10-evidence-classifier-research.md §2.3). Tables of contents
+ * (`content`) too: across 824 pages of 46 PDFs all 11 such boxes were contents lists, and the evidence classifier
+ * kept most of them (same document §10, 11-30).
  */
-const NON_EVIDENCE_LABELS = new Set(["reference", "reference_content", "aside_text"]);
+const NON_EVIDENCE_LABELS = new Set(["reference", "reference_content", "aside_text", "content"]);
 
 /** `pageIndex` counts from 0. */
 export function isNonEvidenceLayoutLabel(label: string, pageIndex: number): boolean {
