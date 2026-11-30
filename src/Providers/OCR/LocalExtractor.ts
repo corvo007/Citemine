@@ -40,6 +40,7 @@ import {
 } from "./PdfNativeText";
 import { tableTextInReadingOrder } from "./TableTextFallback";
 import { completeFigureRegions } from "./PdfFigureRegions";
+import { matchCaptions } from "./CaptionMatching";
 import { orderByLayout } from "./ReadingOrder";
 import { UnreadablePdfError } from "./Types";
 import { createStageRecorder, type StageSpanTarget, type StageTiming } from "@/Lib/Pipeline/StageTimings";
@@ -350,38 +351,15 @@ export async function extractWithLocalDocling(
     }
 
     // ── Phase 3: Caption matching ──
-    const captionMap = new Map<NativeDetection, string>();
-    const tableCaptionDets = new Set<NativeDetection>();
-    for (const capDet of captionDets) {
-      const capText = matchTextInBox(textIndex, {
-        x1: capDet.box[0],
-        y1: capDet.box[1],
-        x2: capDet.box[2],
-        y2: capDet.box[3],
-      });
-      if (capText.trim().length === 0) continue;
-
-      let bestDist = Infinity;
-      let bestTarget: NativeDetection | null = null;
-      const tableCaption = /^\s*(?:Table|Tab\.|表)\s*\w/i.test(capText);
-      const figureCaption = /^\s*(?:Fig(?:ure)?\.?|Scheme|图)\s*\w/i.test(capText);
-      const targets = tableCaption ? tableDets : figureCaption ? imageDets : [...tableDets, ...imageDets];
-      for (const target of targets) {
-        const hOverlap = Math.min(capDet.box[2], target.box[2]) - Math.max(capDet.box[0], target.box[0]);
-        const minWidth = Math.min(capDet.box[2] - capDet.box[0], target.box[2] - target.box[0]);
-        if (minWidth <= 0 || hOverlap / minWidth < 0.3) continue;
-        const dist = Math.max(0, capDet.box[1] - target.box[3], target.box[1] - capDet.box[3]);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestTarget = target;
-        }
-      }
-      if (bestTarget != null && bestDist < PDF_RENDER_ZOOM * 80) {
-        const existing = captionMap.get(bestTarget);
-        captionMap.set(bestTarget, existing != null ? existing + " " + capText.trim() : capText.trim());
-        if (tableDets.includes(bestTarget)) tableCaptionDets.add(capDet);
-      }
-    }
+    const { captionMap, tableCaptionDets } = matchCaptions(
+      captionDets.flatMap((det) => {
+        const text = matchTextInBox(textIndex, { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] });
+        return text.trim().length === 0 ? [] : [{ det, text: text.trim() }];
+      }),
+      tableDets,
+      imageDets,
+      PDF_RENDER_ZOOM * 80,
+    );
 
     // ── Phase 4: Pre-scale detections to PDF coords + exclude MuPDF blocks ──
     const zoom = PDF_RENDER_ZOOM;
