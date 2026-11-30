@@ -30,7 +30,7 @@
 | **正文与表格级检索** | 深入检索 Methods、Results 与完整数据表，点击引用上标即可定位对应段落、页码与表头；支持切至「只列证据」，按研究空白与局限直接筛选原文。 |
 | **复用机构订阅获取全文** | 配对[浏览器连接器](extensions/citemine-connector)后，通过本机已登录的机构会话获取期刊付费全文，突破公开摘要页的覆盖边界。 |
 | **文献与临床监管交叉核对** | 整合本地书库与 24 个学术及专业数据源；面对药学与医学课题，自动关联 ClinicalTrials.gov、FDA / EMA 说明书与 FAERS 记录。 |
-| **自有密钥，自由配置模型** | 采用 BYOK 模式，按实际模型 API 消耗计费且无运行次数上限；支持 SiliconFlow、DeepSeek、Claude、OpenAI、Gemini 及本机 Ollama / vLLM。 |
+| **自有密钥，自由配置模型** | 采用 BYOK 模式，按实际模型 API 消耗计费且无运行次数上限；支持 SiliconFlow、DeepSeek、Claude、OpenAI、Gemini 及本机 vLLM 等兼容服务。 |
 
 ---
 
@@ -76,11 +76,11 @@
 ### 05 追问、`@` 指定论文与导出
 
 - 💬 **追问**：基于任意回答、综述或证据卡片继续深入提问；本地证据不足时自动在线检索并入库补充。
-- 📌 **`@` 指定论文**：快搜、追问与 Deep Research 输入框均支持 `@` 指定库内文献——快搜必将其段落纳入上下文，Deep Research 优先精读。
+- 📌 **`@` 指定论文**：快搜、追问与 Deep Research 输入框均支持 `@` 指定库内文献：快搜必将其段落纳入上下文，Deep Research 优先精读。
 
   <img src="./website/public/screenshots/mention.png" alt="CiteMine @ 引用论文下拉选择" width="800">
 
-- 📤 **导出与写回**：支持导出 Word / Markdown、导出 RIS / BibTeX 参考文献，或一键写回 Zotero。
+- 📤 **导出与写回**：支持复制、导出 Word（`.docx`）、导出 RIS / BibTeX 参考文献，或一键写回 Zotero。
 
 ---
 
@@ -119,7 +119,7 @@
 
 ## 融入现有科研工作流
 
-- 📁 **Zotero 双向同步**：一键导入并增量同步现有书库，新发现的论文与综述引文可直接写回，亦可导出 Word、Markdown、RIS 与 BibTeX。每篇论文全局仅存一份，可同时归属多个论文库。
+- 📁 **Zotero 导入与写回**：一键导入并增量同步现有书库，新发现的论文与综述引文可直接写回，亦可复制或导出 Word（`.docx`）、RIS 与 BibTeX。每篇论文全局仅存一份，可同时归属多个论文库。
 - 🔐 **机构订阅浏览器连接器**：在设置中配对 [Edge / Chrome 扩展](extensions/citemine-connector)，遇期刊付费墙时自动通过本机已登录的机构浏览器会话获取全文。
 - 🤖 **Claude Code / Cursor（MCP）**：内置 22 个标准 MCP 工具，便于外部 AI 助手直接检索本地文献库、公开学术源、临床试验与药品说明书：
 
@@ -163,7 +163,7 @@ MCP 服务与桌面应用共用同一本地文献库与后台守护进程；`com
 - **Windows**：SmartScreen 提示「已保护你的电脑」时，点击「更多信息 → 仍要运行」继续安装。
 - **Linux**：在文件属性中勾选「允许作为程序运行」。若双击无响应，通常为缺少 `libfuse2`，Ubuntu 24.04 安装 `libfuse2t64` 即可。
 
-**2. 配置 API Key。** 首次启动自动进入引导页：推荐通过 [SiliconFlow](https://cloud.siliconflow.cn) 以单个 API Key 同时配置大模型、向量与重排服务；进入主界面后可在设置中自由切换为 DeepSeek、Claude、OpenAI、Gemini、OpenRouter 或本机 Ollama / vLLM，各模型角色支持独立指定。
+**2. 配置 API Key。** 首次启动自动进入引导页：推荐通过 [SiliconFlow](https://cloud.siliconflow.cn) 以单个 API Key 同时配置大模型、向量与重排服务；进入主界面后可在设置中自由切换为 DeepSeek、Claude、OpenAI、Gemini、OpenRouter 或本机 vLLM 等兼容服务，各模型角色支持独立指定。
 
 **3. 发起首次检索。** 在快搜中选择「在线」或「混合」模式，提出一个具体研究问题。待证据列表生成后，点击回答中的任意引用上标即可在右侧核对原文段落。
 
@@ -181,7 +181,7 @@ MCP 服务与桌面应用共用同一本地文献库与后台守护进程；`com
 <details>
 <summary><b>如何配置模型与 API Key？成本如何？</b></summary>
 
-CiteMine 采用自带密钥（BYOK）模式，无月费与次数上限，仅产生所配置模型 API 的实际调用费用。推荐在 [SiliconFlow](https://cloud.siliconflow.cn) 以单个密钥覆盖大模型、向量与重排服务，后续可随时切换至 DeepSeek、Claude、OpenAI、Gemini 或本机 Ollama / vLLM。上方两份多章 Deep Research 综述实测 API 费用分别为 `$1.57` 与 `$1.06`，单次快搜成本远低于此。
+CiteMine 采用自带密钥（BYOK）模式，无月费与次数上限，仅产生所配置模型 API 的实际调用费用。推荐在 [SiliconFlow](https://cloud.siliconflow.cn) 以单个密钥覆盖大模型、向量与重排服务，后续可随时切换至 DeepSeek、Claude、OpenAI、Gemini 或本机 vLLM 等兼容服务。上方两份多章 Deep Research 综述实测 API 费用分别为 `$1.57` 与 `$1.06`，单次快搜成本远低于此。
 
 </details>
 

@@ -162,7 +162,7 @@ export const resources = {
         bibtex: "BibTeX",
         bibtexHint: "LaTeX",
         noPapers: "无可导出的引用论文",
-        skipped: "已跳过 {{count}} 条非论文来源（试验、标签、数据库记录）",
+        skipped: "已跳过 {{count}} 条非论文来源（临床试验、药品说明书、数据库记录）",
         untitled: "{{count}} 篇论文缺少标题、DOI 或 PMID，已跳过",
       },
       source: {

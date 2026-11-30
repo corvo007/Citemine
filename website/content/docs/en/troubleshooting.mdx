@@ -61,7 +61,7 @@ Check in this order:
 The pre-flight check lists every missing item with direct section links:
 
 - Missing role model or disabled service → click **Go to Model Roles** or **Go to LLM Services** from the notice.
-- Missing Base URL or unreachable Embedding / Reranker → open the matching section and verify the URL, key, and that any local server (Ollama / vLLM) is running.
+- Missing Base URL or unreachable Embedding / Reranker → open the matching section and verify the URL, key, and that any local server (such as vLLM) is running.
 
 ### 429 rate limits, timeouts, or third-party relay errors
 
@@ -72,6 +72,10 @@ The pre-flight check lists every missing item with direct section links:
 ---
 
 ## Search, evidence, and indexing
+
+### Banner shows “Vector index needs rebuilding. Search may use FTS fallback.”
+
+After changing the **Embedding model** or vector dimensions, existing vector indices no longer match the active configuration and retrieval temporarily falls back to keyword (FTS) search. Run `citemine reindex` from the CLI (`--status` to view progress, `--cancel` to pause and resume later) to rebuild the vector index; semantic and hybrid retrieval resume automatically once complete.
 
 ### Evidence cards do not show “AI relevance note”
 

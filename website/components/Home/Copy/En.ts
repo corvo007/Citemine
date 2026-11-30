@@ -64,7 +64,7 @@ export const en: HomeCopy = {
       {
         heading: "Bring your own key, uncapped",
         detail:
-          "Open source and model-agnostic: pay only your own API usage with no run caps. Switch freely between SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM.",
+          "Open source and model-agnostic: pay only your own API usage with no run caps. Switch freely between SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM / OpenAI-compatible servers.",
       },
     ],
   },
@@ -129,9 +129,9 @@ export const en: HomeCopy = {
     integrationsTitle: "Integrates with your research stack",
     integrations: [
       {
-        heading: "Two-way Zotero sync",
+        heading: "Zotero sync & write-back",
         detail:
-          "Import and incrementally sync your existing library, write newly discovered citations back, or export to Word, Markdown, RIS, and BibTeX.",
+          "Import and incrementally sync your existing library, write newly discovered citations back, or copy and export to Word (.docx), RIS, and BibTeX.",
       },
       {
         heading: "Institutional browser connector",
@@ -156,7 +156,7 @@ export const en: HomeCopy = {
         a: "Enter a single API key during onboarding (",
         link: { label: "SiliconFlow", href: "https://cloud.siliconflow.com" },
         aAfter:
-          " covers LLM, embedding, and reranking with one key), or switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM.",
+          " covers LLM, embedding, and reranking with one key), or switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local vLLM / OpenAI-compatible servers.",
       },
       {
         q: "Which research disciplines are supported?",

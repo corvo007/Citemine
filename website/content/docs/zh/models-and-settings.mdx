@@ -11,7 +11,7 @@ CiteMine 采用自带密钥（BYOK）模式，支持自由接入多家模型服�
 
 - **SiliconFlow**：单个 API Key 同时提供大模型、Embedding 和 Reranker，最适合开箱即用。
 - **主流官方服务**：OpenAI、Anthropic（Claude）、Gemini、DeepSeek、OpenRouter 等 OpenAI 兼容接口。
-- **本机模型服务**：Ollama、vLLM、LM Studio 等本地 OpenAI 兼容端点（填写本机地址如 `http://localhost:11434/v1` 或 `http://localhost:8000/v1`）。
+- **本机模型服务**：vLLM 等本地 OpenAI 兼容端点（填写本机地址如 `http://localhost:8000/v1`）；Ollama、LM Studio 亦可用于 LLM 与 Embedding，但 Reranker 需支持 `/rerank` 或 vLLM `/score` 接口。
 
 <Callout type="warn" title="SiliconFlow 国内版与国际版账号互不通用">
   `siliconflow.cn`（国内版）与 `siliconflow.com`（国际版）是两个独立平台，账号、余额和 API Key 互不通用。如果遇到 `401` 认证拒绝，请先确认填写的 API Host 与签发密钥的站点是否一致。
@@ -50,6 +50,10 @@ CiteMine 采用自带密钥（BYOK）模式，支持自由接入多家模型服�
 - **Embedding（设置 → Embedding）**：将论文段落与查询转为向量，用于语义检索。
 - **Reranker（设置 → Reranker）**：按与问题的语义相关度对候选段落重新评分，决定哪些段落进入最终证据。
 
+<Callout type="warn" title="更换 Embedding 模型后需重建索引">
+  不同 Embedding 模型的向量空间与维度互不兼容。更换 Embedding 模型或调整向量维度后，页面顶部将提示「索引需要重建，检索会暂时降级为 FTS」，期间关键词检索（FTS）仍可正常使用。在命令行执行 `citemine reindex` 重建向量索引（支持 `citemine reindex --status` 查看进度、`citemine reindex --cancel` 断点暂停）后，语义与混合检索将自动恢复。
+</Callout>
+
 ## 在线检索、本地召回与入库提取
 
 大多数情况下保持默认配置即可获得稳定效果；按需可以在以下分区微调：
@@ -65,7 +69,7 @@ CiteMine 采用自带密钥（BYOK）模式，支持自由接入多家模型服�
 预设为当前**已保存配置**的完整快照（含各服务商配置与 API Key），适用于在「实验室配置」「本机离线模型」「低成本快搜配置」之间一键切换：
 
 - **保存当前**：仅保存各分区已提交保存的配置，不包含未保存的表单草稿。
-- **应用**：覆盖全部现有设置；勾选 **应用时保留 Credentials** 可在切换模型组合时保留当前已填写的密钥。
+- **应用**：覆盖全部现有设置；勾选 **应用时保留密钥** 可在切换模型组合时保留当前已填写的密钥。
 
 ### 健康检查（设置 → 健康检查）
 
@@ -76,4 +80,4 @@ CiteMine 采用自带密钥（BYOK）模式，支持自由接入多家模型服�
 ## 本地数据目录与离线运行
 
 - **本地数据目录**：文献 PDF、提取后的正文与表格、SQLite 数据库及向量索引均存放于本机数据目录，便于备份与迁移（具体路径可在 **设置 → 关于** 查看）。
-- **全离线运行**：将 LLM、Embedding 与 Reranker 全部指向本机 Ollama / vLLM，并在快搜中选择 **本库** 模式，即可在无外网环境下完成检索与问答。
+- **全离线运行**：将 LLM、Embedding 与 Reranker 全部指向本机 vLLM（或兼容 `/rerank` 的本机重排服务），并在快搜中选择 **本库** 模式，即可在无外网环境下完成检索与问答。

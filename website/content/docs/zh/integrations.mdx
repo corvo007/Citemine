@@ -1,13 +1,13 @@
 ---
 title: 接入已有工具
-description: 配置 Zotero 双向同步、校园网浏览器连接器，以及在 Claude Code / Cursor 中使用 22 个 MCP 工具。
+description: 配置 Zotero 导入与写回、校园网浏览器连接器，以及在 Claude Code / Cursor 中使用 22 个 MCP 工具。
 ---
 
-CiteMine 可直接接入您现有的文献管理与 AI 写作工具链，将全文检索与跨源核对能力融入日常科研流程。
+CiteMine 可直接接入现有的文献管理与 AI 写作工具链，将全文检索与跨源核对能力融入日常科研流程。
 
-## Zotero 双向同步
+## Zotero 导入与写回
 
-通过 Zotero 本地接口，您可将现有书库一键导入并增量同步至 CiteMine，亦可将 CiteMine 新发现的论文与综述参考文献一键写回 Zotero。
+通过 Zotero 本地接口，可将现有书库一键导入并增量同步至 CiteMine，亦可将 CiteMine 新发现的论文与综述参考文献一键写回 Zotero。
 
 ### 前提条件
 
@@ -49,13 +49,13 @@ CiteMine 可直接接入您现有的文献管理与 AI 写作工具链，将全�
     点击浏览器右上角的 CiteMine Connector 扩展图标，展开 **连接设置**，输入配对码完成配对。状态变为 **已连接** 即成功。
   </Step>
   <Step>
-    **（可选）配置机构 EZproxy**：如果你的学校使用 EZproxy 校外访问，在扩展弹窗中打开 **机构访问**，填写机构代理域名（如 `example-u.idm.oclc.org` 或带端口的自建代理 `ezproxy.example.edu:2443`）并点击 **保存**。直连失败时扩展会自动通过机构代理重试；留空则关闭自动代理回退。
+    **（可选）配置机构 EZproxy**：若所在机构使用 EZproxy 校外访问，在扩展弹窗中打开 **机构访问**，填写机构代理域名（如 `example-u.idm.oclc.org` 或带端口的自建代理 `ezproxy.example.edu:2443`）并点击 **保存**。直连失败时扩展会自动通过机构代理重试；留空则关闭自动代理回退。
   </Step>
   <Step>
     **在在线检索中启用自动回退**：返回 CiteMine **设置 → 在线检索 → 下载器**，启用 **Edge / Chrome 连接器** 并保存。此后，常规开放获取途径失败时，在线检索与 Deep Research 会自动通过浏览器重试获取全文。
   </Step>
   <Step>
-    **确认结果**：在浏览器打开一篇你所在机构有全文权限的期刊文章页面，点击扩展图标选择目标论文库并点击 **保存到文献库**；完成后前往 CiteMine **论文库**，确认该论文出现且详情中有正文段落。
+    **确认结果**：在浏览器中打开一篇所在机构有全文权限的期刊文章页面，点击扩展图标选择目标论文库并点击 **保存到文献库**；完成后前往 CiteMine **论文库**，确认该论文出现且详情中有正文段落。
   </Step>
 </Steps>
 
@@ -65,11 +65,11 @@ CiteMine 可直接接入您现有的文献管理与 AI 写作工具链，将全�
 
 ## 接入 Claude Code / Cursor（MCP）
 
-CiteMine 内置 **22 个标准 MCP 工具**，让外部 AI 编程/写作助手直接检索你的本地文献库、搜索在线学术源、调用浏览器连接器入库，以及查询临床试验与监管数据库。MCP 服务与桌面端共用同一个本地数据库和后台守护进程。
+CiteMine 内置 **22 个标准 MCP 工具**，使外部 AI 编程与写作助手可直接检索本地文献库、搜索在线学术源、调用浏览器连接器入库，以及查询临床试验与监管数据库。MCP 服务与桌面端共用同一个本地数据库和后台守护进程。
 
 ### 配置示例
 
-将以下配置添加到 Claude Code、Cursor 或其他支持 stdio MCP 的客户端配置中（将 `command` 替换为你的 `citemine` 可执行文件绝对路径，独立 CLI 发布包中已包含）：
+将以下配置添加到 Claude Code、Cursor 或其他支持 stdio MCP 的客户端配置中（将 `command` 替换为本机 `citemine` 可执行文件的绝对路径，独立 CLI 发布包中已包含）：
 
 ```json
 {
@@ -92,7 +92,7 @@ CiteMine 内置 **22 个标准 MCP 工具**，让外部 AI 编程/写作助手�
 | **浏览器校园网连接** | `browser_download`、`browser_download_status` | 通过已配对的浏览器扩展获取付费全文并查询入库进度 |
 | **临床、监管与专业数据库** | `search_clinical_trials`、`get_trial_details`、`get_drug_label`、`get_drug_safety`、`database_guide`、`search_database`、`get_database_record` | 查询 ClinicalTrials.gov、FDA 说明书、FAERS 不良事件及 14+ 个生物医药/监管数据库 |
 
-**确认结果**：在 Claude Code 或 Cursor 中提问「列出我 CiteMine 里的论文库」，若助手成功调用 `list_libraries` 并返回您本机已有的库名，即说明 MCP 连接已正常建立。
+**确认结果**：在 Claude Code 或 Cursor 中提问「列出我 CiteMine 里的论文库」，若助手成功调用 `list_libraries` 并返回本机已有的库名，即说明 MCP 连接已正常建立。
 
 ## 内置学术与专业数据源总览
 

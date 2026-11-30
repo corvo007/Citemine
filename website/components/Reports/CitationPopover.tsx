@@ -182,7 +182,7 @@ export function CitationPopover({
               onClick={() => onJumpToReferences(reference.refNum)}
               className="cursor-pointer text-fd-muted-foreground hover:text-fd-foreground hover:underline"
             >
-              {isZh ? "跳到参考文献" : "View in list"}
+              {isZh ? "定位至参考文献" : "View in list"}
             </button>
           </div>
         </div>
@@ -220,7 +220,7 @@ export function CitationPopover({
               onClick={() => onJumpToReferences(reference.refNum)}
               className="cursor-pointer text-fd-muted-foreground hover:text-fd-foreground hover:underline"
             >
-              {isZh ? "跳到参考文献" : "View in list"}
+              {isZh ? "定位至参考文献" : "View in list"}
             </button>
           </div>
         </div>
@@ -256,7 +256,7 @@ export function CitationPopover({
               onClick={() => onJumpToReferences(reference.refNum)}
               className="cursor-pointer text-fd-muted-foreground hover:text-fd-foreground hover:underline"
             >
-              {isZh ? "跳到参考文献" : "View in list"}
+              {isZh ? "定位至参考文献" : "View in list"}
             </button>
           </div>
         </div>

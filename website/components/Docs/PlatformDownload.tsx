@@ -25,20 +25,20 @@ const getServerSnapshot = (): Platform => "unknown";
 
 const LABELS = {
   zh: {
-    mac: "前往下载 macOS 版 (.dmg · 最新版)",
-    win: "前往下载 Windows 版 (.exe · 最新版)",
-    linux: "前往下载 Linux 版 (.AppImage · 最新版)",
-    unknown: "前往 GitHub Releases 下载最新版",
+    mac: "下载 macOS 版 (.dmg)",
+    win: "下载 Windows 版 (.exe)",
+    linux: "下载 Linux 版 (.AppImage)",
+    unknown: "前往 GitHub Releases 下载",
     allReleases: "查看全部平台安装包与历史版本",
     mobileTitle: "请在桌面端打开下载",
     mobileDesc: "CiteMine 目前提供 macOS、Windows 与 Linux 桌面版，请在电脑浏览器中打开此页面下载安装。",
     mobileLink: "查看 GitHub Releases",
   },
   en: {
-    mac: "Get macOS (.dmg · Latest Release)",
-    win: "Get Windows (.exe · Latest Release)",
-    linux: "Get Linux (.AppImage · Latest Release)",
-    unknown: "Get Latest Release on GitHub",
+    mac: "Download for macOS (.dmg)",
+    win: "Download for Windows (.exe)",
+    linux: "Download for Linux (.AppImage)",
+    unknown: "Download from GitHub Releases",
     allReleases: "View all platform installers & history",
     mobileTitle: "Open on desktop to download",
     mobileDesc: "CiteMine is a desktop app for macOS, Windows, and Linux. Open this page on your computer to download and install.",

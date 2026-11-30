@@ -131,7 +131,7 @@ export const settingsStrings = {
     existingPreset: "已有预设",
     selectPreset: "选择预设",
     presetName: "预设名称",
-    keepCredentials: "应用时保留 Credentials",
+    keepCredentials: "应用时保留密钥",
     saveCurrent: "保存当前",
     apply: "应用",
     delete: "删除",

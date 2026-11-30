@@ -46,7 +46,7 @@ installSigintCancel();
 // ══════════════════════════════════════════════════════════════
 
 export const program = new Command();
-program.name("citemine").description("Pharma-focused cross-source evidence retrieval engine").version(CITEMINE_VERSION);
+program.name("citemine").description("Local literature search and Deep Research engine").version(CITEMINE_VERSION);
 registerDomainCommands(program, globalAbort.signal);
 
 // ─── serve / stop ───

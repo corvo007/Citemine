@@ -59,7 +59,7 @@ async function status() {
     const auth = e.status === 401 || e.status === 403;
     connection(auth ? "需重新配对" : "服务不可用", "error", auth
       ? "配对验证失败，请在连接设置中重新配对。"
-      : "无法连接 CiteMine 服务。请检查服务是否启动及地址是否正确，再点右上角重试。");
+      : "无法连接 CiteMine 服务。请检查服务是否启动及地址是否正确，再点击右上角重新检查。");
     if (auth) $("pairing").open = true;
   } finally { checking = false; }
 }
@@ -182,7 +182,7 @@ async function page() {
       : article.pdfUrl ? "已识别 PDF 链接" : "未识别到论文元数据，保存时将尝试获取全文。";
   } catch (e) {
     eligible = false;
-    $("article-note").textContent = "无法读取此页面。请检查 Edge 是否暂停了此网站的扩展，并刷新论文页。";
+    $("article-note").textContent = "无法读取此页面。请检查浏览器是否暂停了此网站的扩展权限，并刷新论文页。";
     $("article-note").title = e.message;
   }
   controls();

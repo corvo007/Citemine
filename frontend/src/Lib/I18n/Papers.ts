@@ -48,7 +48,7 @@ export const papersStrings = {
     tabSimilar: "相似",
     prevGroup: "上一组",
     nextGroup: "下一组",
-    noChunks: "暂无可读 chunk",
+    noChunks: "暂无可读段落",
     cites: "次引用",
     relationUnavailable: "引文数据来自 Semantic Scholar 等外部源，暂时不可用时稍后重试。",
     statTotal: "总数",

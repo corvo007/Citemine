@@ -30,7 +30,7 @@
 | **Body-text and table retrieval** | Search directly across Methods, Results, and complete data tables. Click any citation superscript to inspect its exact passage, page number, and table header, or switch to Evidence only to filter limitations and research gaps directly. |
 | **Institutional full-text access** | Pair the [browser connector](./extensions/citemine-connector) to retrieve paywalled articles locally through your signed-in institutional session, extending retrieval well beyond open-access abstracts. |
 | **Literature and regulatory cross-checks** | Unify your local library with 24 academic and domain data sources. Biomedical queries automatically cross-check ClinicalTrials.gov, FDA / EMA drug labels, and FAERS records. |
-| **Bring your own key, uncapped** | Open source and model-agnostic: pay only your own API usage with no run caps. Switch freely between SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM. |
+| **Bring your own key, uncapped** | Open source and model-agnostic: pay only your own API usage with no run caps. Switch freely between SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM / OpenAI-compatible servers. |
 
 ---
 
@@ -80,7 +80,7 @@ State your topic in Deep Research (output language, scope, and comparison tables
 
   <img src="./website/public/screenshots/en/mention.png" alt="CiteMine @ paper citation dropdown" width="800">
 
-- 📤 **Export & sync**: export reviews to Word / Markdown, export references to RIS / BibTeX, or write newly discovered citations directly back to Zotero.
+- 📤 **Export & sync**: copy or export reviews to Word (`.docx`), export references to RIS / BibTeX, or write newly discovered citations directly back to Zotero.
 
 ---
 
@@ -119,7 +119,7 @@ Paper citations carry DOIs, trial records carry NCT IDs, phases, status, enrollm
 
 ## Integrates with your research stack
 
-- 📁 **Two-way Zotero sync**: import and incrementally sync your existing library, write newly discovered citations back, or export to Word, Markdown, RIS, and BibTeX. Each paper is stored once globally and can belong to multiple libraries.
+- 📁 **Zotero sync & write-back**: import and incrementally sync your existing library, write newly discovered citations back, or copy and export to Word (`.docx`), RIS, and BibTeX. Each paper is stored once globally and can belong to multiple libraries.
 - 🔐 **Institutional browser connector**: pair the [Edge / Chrome extension](./extensions/citemine-connector) in Settings to retrieve paywalled PDFs through your signed-in institutional browser session.
 - 🤖 **Claude Code / Cursor (MCP)**: 22 built-in MCP tools allow external AI assistants to query your local library, open academic indices, clinical trials, and drug labels directly:
 
@@ -163,7 +163,7 @@ Three steps to your first sourced answer: **Install the app → Configure an API
 - **Windows**: when SmartScreen shows "Windows protected your PC", click "More info → Run anyway" to run the installer.
 - **Linux**: tick "Allow executing file as program" in file properties. If double-clicking does nothing, `libfuse2` is usually missing; on Ubuntu 24.04 install `libfuse2t64`.
 
-**2. Configure an API key.** First launch opens onboarding: [SiliconFlow](https://cloud.siliconflow.com) covers LLM, embedding, and reranking with a single key, and you can switch anytime in Settings to DeepSeek, Claude, OpenAI, Gemini, OpenRouter, or local Ollama / vLLM. Each pipeline role can use its own model.
+**2. Configure an API key.** First launch opens onboarding: [SiliconFlow](https://cloud.siliconflow.com) covers LLM, embedding, and reranking with a single key, and you can switch anytime in Settings to DeepSeek, Claude, OpenAI, Gemini, OpenRouter, or local vLLM / OpenAI-compatible servers. Each pipeline role can use its own model.
 
 **3. Run your first search.** Choose **Online** or **Hybrid** in Quick Search and enter a concrete question in your field. Click any citation superscript in the answer to inspect its matching source passage on the right.
 
@@ -181,7 +181,7 @@ Yes. Choose **Online** or **Hybrid** mode in Quick Search to retrieve and index 
 <details>
 <summary><b>How do I configure models and API keys, and what does it cost?</b></summary>
 
-CiteMine is BYOK with no monthly subscription or run caps — you pay only your own model API usage. A single [SiliconFlow](https://cloud.siliconflow.com) API key covers LLM, embedding, and reranking, and you can switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local Ollama / vLLM. The two multi-chapter Deep Research reviews above cost `$1.57` and `$1.06` in measured API spend, and Quick Search costs far less.
+CiteMine is BYOK with no monthly subscription or run caps — you pay only your own model API usage. A single [SiliconFlow](https://cloud.siliconflow.com) API key covers LLM, embedding, and reranking, and you can switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local vLLM / OpenAI-compatible servers. The two multi-chapter Deep Research reviews above cost `$1.57` and `$1.06` in measured API spend, and Quick Search costs far less.
 
 </details>
 

@@ -62,7 +62,7 @@ export const zh: HomeCopy = {
       {
         heading: "自有密钥，自由配置模型",
         detail:
-          "采用 BYOK 模式，按实际模型 API 消耗计费且无运行次数上限。自由切换 SiliconFlow、DeepSeek、Claude、OpenAI、Gemini 或本机 Ollama / vLLM。",
+          "采用 BYOK 模式，按实际模型 API 消耗计费且无运行次数上限。自由切换 SiliconFlow、DeepSeek、Claude、OpenAI、Gemini 或本机 vLLM 等兼容服务。",
       },
     ],
   },
@@ -123,8 +123,8 @@ export const zh: HomeCopy = {
     integrationsTitle: "融入现有科研工作流",
     integrations: [
       {
-        heading: "Zotero 双向同步",
-        detail: "一键导入并增量同步现有书库，新发现的论文与综述引文可直接写回，亦可导出为 Word、Markdown、RIS 与 BibTeX。",
+        heading: "Zotero 导入与写回",
+        detail: "一键导入并增量同步现有书库，新发现的论文与综述引文可直接写回，亦可复制或导出为 Word（.docx）、RIS 与 BibTeX。",
       },
       {
         heading: "机构订阅浏览器连接器",
@@ -146,7 +146,7 @@ export const zh: HomeCopy = {
         q: "如何配置模型与 API Key？",
         a: "首次启动在引导页填入一个 API Key 即可使用（推荐在 ",
         link: { label: "SiliconFlow", href: "https://cloud.siliconflow.cn" },
-        aAfter: " 以单个密钥覆盖大模型、向量与重排服务），后续可随时切换至 DeepSeek、Claude、OpenAI、Gemini 或本机 Ollama / vLLM。",
+        aAfter: " 以单个密钥覆盖大模型、向量与重排服务），后续可随时切换至 DeepSeek、Claude、OpenAI、Gemini 或本机 vLLM 等兼容服务。",
       },
       {
         q: "支持哪些学科领域？",

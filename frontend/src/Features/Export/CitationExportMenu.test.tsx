@@ -169,7 +169,7 @@ it("downloads the cited papers and says which it left out: other sources, and pa
   await waitFor(() => expect(saveFile).toHaveBeenCalledTimes(1));
   expect(
     await screen.findByText(
-      "已跳过 1 条非论文来源（试验、标签、数据库记录） 1 篇论文缺少标题、DOI 或 PMID，已跳过",
+      "已跳过 1 条非论文来源（临床试验、药品说明书、数据库记录） 1 篇论文缺少标题、DOI 或 PMID，已跳过",
     ),
   ).toBeInTheDocument();
 });
