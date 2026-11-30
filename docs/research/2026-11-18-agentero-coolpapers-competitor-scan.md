@@ -223,6 +223,14 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 
 **docext 自己暴露的问题（11-30 已修，`4ee3d74b`，OCR 缓存 v23）**：p3 的 Figure 2（被切成 3 个图片区域）与 Figure 3 上下相邻，Figure 2 的图注夹在两图之间（距上图约 9–11 pt、距下图约 8 pt）。结果 Figure 2 的三个区域都没有图注，Figure 3 的区域挂了两条。图注文本另有 Caption 区域，检索不受影响，影响图卡展示与图注归属。根因是图注只按垂直距离挑最近的对象、不看方向；改为同页同类图注（figure / scheme / table）按只有一侧有对象的图注投票定方向，夹在两个对象之间的跟随多数（`src/Providers/OCR/CaptionMatching.ts`）。库里按固定种子抽的 40 篇加这篇：4 篇 8 个区域的图注改变，全部是从邻居挪回自己的图表，逐页对照原页核过。同批发现的另一类问题（页面大小的嵌入图被当成插图）记在 `docs/reports/2026-10-23-fulltext-path-audit.md`「挂着的问题」。
 
+**源码核实（11-30，Agentero `v0.19.2` 标签 + crates.io 上的 liteparse 2.21.3）**：
+
+- 调用链：`ParseBody` → `parse_paper_body_inner`（有 TeX 源码就不解析 PDF；已有 `PAPER.md` 且非强制时跳过）→ `parse_body_with_engine`，`parserBackend` 默认 `local`（`src/lib/pdf/layout/settings.ts`），用户这台也是 `local` → 子进程跑 `run_liteparse_markdown_direct`（`crates/agentero-core/src/features/paper/analyze/parse/mod.rs`）。给 liteparse 的配置只有：开 OCR、OCR 失败不报错、Markdown 输出、不出图、最多 500 页、保留链接，其余默认。
+- 质量标签不是质量评估：先跑 liteparse 的 `is_complex`，任一页 `needs_ocr` 就标 `ocr` / `low`，否则 `pdf` / `medium`；云端 MinerU、Paddle 标 `high`，VLM 标 `vlm` / `medium`。
+- liteparse 不是「简单文字提取」，而是约 6.1 万行 Rust 的规则引擎：PDFium 取文字与矢量图元 → 判定哪些页要 OCR（未被原生文字覆盖的深色矢量面积 ≥ 400 pt²、嵌入图等）→ 整页渲染、涂掉原生文字后交 Tesseract，OCR 结果并回文字 → 投影到字符网格并做 XY-cut 分栏，障碍物只有矢量图元聚出的图框和带线表格（嵌入位图不参与）→ 页眉页脚按重复去除 → 按字号直方图认标题、规则认列表与表格 → Markdown。它自带一个学习型表格模型 TableNet（小型 transformer），但只在配置模型路径或装了 `ocria-nano` 时加载；Agentero 在 Cargo.toml 里关掉了 `ocria-nano`、也没配 `table_model`，所以表格全走规则。占页面 ≥ 90% 的单张图被当成整页背景跳过（`MAX_IMAGE_PAGE_COVERAGE`），和我们 `coversPage` 的门槛相同。
+- 版面模型 PP-DocLayoutV3 只在 WebView 里服务阅读器（`LAYOUT_BACKENDS` 的 `local`），正文链路里没有。0.19 新增内置云端解析 `agentero`：经自建网关 `api.qiyuanchen.top` 逐页调 `PaddleOCR-VL-1.5`，凭证编译进发行版，需用户在设置里切换，默认不开。
+- 对上 JACS 的错误：图内乱码（"CNT! (1991)"、"Low strain ener"、"Q27 £02 224"）来自 Tesseract 读位图（p2 Figure 1、p3 Figure 3、p4 Figure 4 都是嵌入位图），liteparse 的设计就是在有文字层的页上「OCR 补充图内容」并输出，只把这些行排除出标题候选；矢量图（p2 Scheme 1、p3 Figure 2）里的原生文字（"R R R"、"Bpin"）同样作为正文行输出。分栏交错没有逐页复现原因，候选是 XY-cut 的障碍物不含嵌入位图、首页摘要框与首字下沉打乱了切分。
+
 **判断**：不改变 §5 能力矩阵的结论。差距集中在非规整版面，即有无版面模型参与正文组装的差别。
 
 ---
