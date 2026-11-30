@@ -1,0 +1,3921 @@
+{
+ "41cdc4b6fa2ff0e73a9da90f61e956a3eefcd7ea180a7d81ad6c9140290bcf61.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    379,
+    295,
+    558,
+    434
+   ],
+   "caption": null
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    152,
+    69,
+    474,
+    194
+   ],
+   "caption": "Figure 1. (a) Crystal structures of Li₆PS₅X with X = Cl, Br, I. In the ordered structure, X⁻anions form a cubic close-packed lattice with PS₄ 3− tetrahedra in the octahedral sites and the free S²⁻(Wyckoff 4c) in half of the tetrahedral holes. (b) The free S²⁻anions and the corner of the PS₄ 3− tetrahedra form Frank−Kasper polyhedra, which enclose two different Li positions. The Li positions form localized cages in which multiple jump processes are possible. Jumps between the lithium positions (48h−24g−48h, doublet jump), intracage jumps (48h−48h), and intercage jumps can occur. The intercage jumps are suggested to dominate long-range transport, and site disorder between the 4a and 4c sites is known to affect the conductivity significantly.⁶⁴"
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    132,
+    68,
+    495,
+    212
+   ],
+   "caption": "Figure 2. (a) Neutron powder diffraction data and results of the Rietveld refinement for Li₆PS₅I as a representative refinement. Small fractions of the impurity phases Li₃PO₄ and LiI can be seen and correspond to 1.5 and 1.6 wt %, respectively. (b) Pair distribution function [G(r)] of Li₆PS₅I, showing the goodness-of-fit of the structural refinement. An additional distance contribution around 3.4 Å can be seen that cannot be explained by the structural motif and appears to be decreasing from Cl to I."
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    117,
+    272,
+    506,
+    563
+   ],
+   "caption": "Figure 3. Structural data of Li₆PS₅X obtained from the Rietveld refinements of neutron powder diffraction data and X-ray pair distribution function analysis. (a) Increasing lattice parameters due to the increasing ionic radii of the halide anions. (b) With increasing unit cell volume, the Li occupancies change and a higher volume stabilizes Li in the transition state Wyckoff position 24g. (c) Observed site disorder between the halides and sulfur anions on the 4c site, which decreases with increasing anion radius. (d) Surface area of the triangle site for the 48h−24g−48h jump. The area increases, which stabilizes the occupancy of Li on the transition state site."
+  },
+  {
+   "page": 5,
+   "type": "chart",
+   "box": [
+    333,
+    224,
+    555,
+    394
+   ],
+   "caption": "Figure 4. Li⁺−Li⁺ jump distances in Li₆PS₅X obtained from the Rietveld refinements of neutron powder Bragg data. With increasing unit cell volume, the intra- and intercage jump distances increase, while the doublet distance decreases, possibly due to being a measure of the Li⁺ disorder."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    100,
+    68,
+    525,
+    239
+   ],
+   "caption": "Figure 5. (a) Representative Arrhenius plots of Li₆PS₅X, in 0.5 steps for clarity, obtained via temperature-dependent impedance spectroscopy. (b) Selected Nyquist plot of Li₆PS₅Br₀.₅I₀.₅ showing the quality of the impedance data and the fit with the shown equivalent circuit. The apex frequency corresponds to 1.1 × 10⁶ Hz and is shown as a red data point."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    60,
+    69,
+    301,
+    566
+   ],
+   "caption": "Figure 6. (a) Measured speeds of sound for Li₆PS₅X using the sound- response echo method (PE) and resonant ultrasound spectroscopy (RUS). With increasing polarizability of the halide anion, the speed of sound decreases and then slightly increases for Li₆PS₅I. (b) With decreasing lattice stiffness (i.e., decreasing speed of sound), the activation energy and the prefactor σ₀ decrease. The increase in the iodine-containing samples can be attributed to the lack of anion disorder. The concurrent decrease of EA and σ₀ leads to an overall decrease of the (c) conductivity with increasing softness of the anion lattice. The decrease of EA, as well as σ₀, due to a softening of the lattice suggests an optimal lattice softness in ionic conductors for maximum conductivity. The literature values are shown for comparison.⁶⁶ All error bars represent standard deviations obtained from measurements on three samples per composition."
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    106,
+    69,
+    518,
+    212
+   ],
+   "caption": "Figure 7. (a) Debye frequencies in the series of Li₆PS₅X solid solutions. With increasing polarizability of the halide anion, the Debye frequency decreases. (b) Jump frequencies as obtained from the measured activation barriers and crystallographic jump distances against the obtained Debye frequencies. A correlation exists (dashed line as a guide-to-the-eye), linking the lattice softness and Debye frequency to the jump frequency of a moving ion."
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    58,
+    434,
+    303,
+    554
+   ],
+   "caption": "Figure 8. Schematic of the effect of lattice softening on the ion jump. With increasing lattice softness, i.e., changing bond strength, the local jump oscillators broaden, thereby altering the vibrational frequency, as well as the activation barrier for a jump."
+  }
+ ],
+ "1b57f3d3618b65cac89237a4de36139a6ec4264204fb45d6c80cf53e101154a2.pdf": [
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    51,
+    62,
+    434,
+    211
+   ],
+   "caption": "Figure 1. Measuring intergenerational educational mobility. Note: The figure should not be read as an exhaustive representation of all possible approaches to gauging mobility. It displays our analytic choices in this particular context, leading to five different ways of modeling mobility. Figure 1. Measuring intergenerational educational mobility."
+  },
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    75,
+    35,
+    434,
+    652
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    52,
+    65,
+    434,
+    361
+   ],
+   "caption": "Figure 2. Stylized picture of education systems in Denmark, Norway, Sweden, and the United States (as of 2020)."
+  },
+  {
+   "page": 8,
+   "type": "table",
+   "box": [
+    51,
+    81,
+    436,
+    294
+   ],
+   "caption": "Table 2. Data Sets."
+  },
+  {
+   "page": 11,
+   "type": "image",
+   "box": [
+    68,
+    69,
+    417,
+    501
+   ],
+   "caption": "Figure 3. Educational expansion in Denmark, Norway, Sweden, and the United States; completed edu- cation for individuals born 1958 to 1987."
+  },
+  {
+   "page": 12,
+   "type": "image",
+   "box": [
+    56,
+    67,
+    435,
+    312
+   ],
+   "caption": "Figure 4. The association between educational origin and destination for Denmark, Norway, Sweden, and the United States; beta coefficients from ordinary least squares regression models. and the United States; beta coefficients from ordinary least squares regression models. Note: Education is coded from the highest grade attended in the right graph. The dominant parent’s education is shown; see S11 in the online supplement for estimates using the mean of parents’ education. For readability, confidence inter- vals are shown for the pooled survey data only. Weighted U.S. data. Ninety-five percent confidence intervals."
+  },
+  {
+   "page": 13,
+   "type": "image",
+   "box": [
+    52,
+    67,
+    433,
+    315
+   ],
+   "caption": "Figure 5. The association between educational origin and destination for Denmark, Norway, Sweden, and the United States; spearman rank correlations."
+  },
+  {
+   "page": 14,
+   "type": "image",
+   "box": [
+    70,
+    69,
+    418,
+    513
+   ],
+   "caption": "Figure 6. UniDiff parameters for different categorizations of education, Denmark, Sweden, Norway, and the United States; first and latest cohorts shown."
+  },
+  {
+   "page": 16,
+   "type": "chart",
+   "box": [
+    52,
+    62,
+    235,
+    199
+   ],
+   "caption": "Figure 7. Intrinsic association coefficient esti- mates for Denmark, Sweden, Norway, and the United States; five-level educational classification. Note: The intrinsic association coefficient (IAC) is nor- malized and calculated using average-marginal weighting (Bouchet-Valat 2022) from full three-way tables. This means that differences in IAC between cohorts are inde- pendent of their margins. Confidence intervals are not shown as they are not implemented in the logmult R package used to calculate the IACs."
+  },
+  {
+   "page": 17,
+   "type": "table",
+   "box": [
+    49,
+    82,
+    433,
+    271
+   ],
+   "caption": "Table 3. Summary of Estimates: Latest Cohorts (1982–1987)."
+  },
+  {
+   "page": 18,
+   "type": "image",
+   "box": [
+    93,
+    68,
+    395,
+    478
+   ],
+   "caption": "Figure 8. Multiverse analysis. Note: 260 models run for each continuous measure, 480 for the UniDiff, and 240 for the intrinsic association coefficient."
+  }
+ ],
+ "9b166c84796db7faadaee2c38944c0295ed750d2bf89aab971b815344e472029.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    493,
+    666,
+    549,
+    722
+   ],
+   "caption": null
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    54,
+    673,
+    203,
+    721
+   ],
+   "caption": null
+  }
+ ],
+ "a38e5b0797f3d5c3cc463f80e7f4357cbc7db67bb7426a3c1a8c1612d0f69f76.pdf": [
+  {
+   "page": 15,
+   "type": "image",
+   "box": [
+    120,
+    72,
+    476,
+    586
+   ],
+   "caption": "Fig 1. Operando XCT virtual cross-sections during plating of a Li/Li₆PS₅Cl/Li cell showing the development of a dendrite crack from initiation through propagation to complete short-circuit. Combined FIB-SEM with SIMS as well as mass spectrometry provide evidence supporting the presence of Li in sub-surface regions of the solid electrolyte. a. Voltage versus time for a Li/Li₆PS₅Cl/Li cell, plated at a current density of 3 mA/cm² to a capacity of 3 mAh/cm² under 7 MPa stack pressure. The points indicate times at which XCT scans, shown in b(i)–(ix), terminated. b. Virtual cross-sectional image slices reveal the growth of a crack through an initially pristine electrolyte. A dendrite initiates at the lithium-plating (top)"
+  },
+  {
+   "page": 16,
+   "type": "image",
+   "box": [
+    130,
+    322,
+    466,
+    806
+   ],
+   "caption": "Fig 2. Schematics and implications of the dendritic crack initiation process. Higher current density leads to greater pressure in the pore, with cracking occurring when the pressure"
+  },
+  {
+   "page": 17,
+   "type": "image",
+   "box": [
+    139,
+    493,
+    458,
+    714
+   ],
+   "caption": "Figure 3. Dendrite crack propagation. Longer Li dendrites, higher currents and greater"
+  },
+  {
+   "page": 17,
+   "type": "image",
+   "box": [
+    136,
+    385,
+    460,
+    853
+   ],
+   "caption": "Figure 3. Dendrite crack propagation. Longer Li dendrites, higher currents and greater"
+  },
+  {
+   "page": 18,
+   "type": "image",
+   "box": [
+    136,
+    367,
+    460,
+    835
+   ],
+   "caption": "Fig 4. Propagation of a Li dendrite under various stack pressures. Larger stack pressures reduce the number of cycles to short circuit. Removal of applied stack pressure can enable prolonged cycling. a. The net change in Li dendrite length within the crack on one charge–"
+  }
+ ],
+ "8bdf11776969f0d046aa40ac95a075bc7930e5370e65b47db786854020fc8260.pdf": [
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    55,
+    435,
+    540,
+    633
+   ],
+   "caption": "Fig. 1 Thermal behaviors of different electrolytes with delithiated NCM: (a) four oxide SEs + NCM, LE + NCM, and NCM, (b) four sulfide SEs + NCM, LE + NCM, and NCM; (c) Comparison of the thermal stability of sulfide SEs and LE with delithiated NCM based on total heat generation (ΔH) and the onset temperature (Tonset) of the first exothermic reactions, (d)–(g) Combustion phenomenon in rapid heating tests of composite cathode pellets with LPS7, LPS3, LGPS, and LPSC, respectively. According to the DSC results, four sulfide SEs all reacted with the fully charged NCM cathode and exhibited much higher heat generation than the liquid electrolyte upon reaction with the fully charged NCM cathode. The glassy-ceramic (LPS3 and LPS7) SEs were less thermally stable than the argyrodite (LPSC) or LGPS-type (LGPS) SEs with the delithiated NCM. In rapid heating tests, four sulfide SEs showed combustion at different ignition temperatures, following the order of LPS7 < LPS3 < LGPS < LPSC. The violent combustion of the composite cathode pellets with the sulfide SEs indicates that sulfide-based ASSBs must not be assumed safe."
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    120,
+    50,
+    476,
+    449
+   ],
+   "caption": "Fig. 2 Gas evolution and their comparison of different sulfide SEs with NCM during DSC-MS measurements. (a) LPS3, (b) LPS7, (c) LGPS, and (d) LPSC with fully charged NCM; (e) and (f) Comparison of the amounts of SO₂ and O₂. LPS3 and LPS7 generated much more gaseous SO₂ than LGPS and LPSC at approximately 200 °C along with the O₂ generation from NCM phase transformation. Furthermore, an obvious decrease in O₂ was found for the LPS3 and LPS7 SEs with the NCM cathode, indicating the direct redox reactions between the glassy-ceramic SEs and O₂. The differences in the heat and gas evolution of various sulfide SEs with the NCM cathode demonstrate their distinct failure mechanisms."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    70,
+    50,
+    265,
+    357
+   ],
+   "caption": "Fig. 3 Experiments validation for the two distinct thermal failure routes. (a) DSC-MS results of sulfide SEs under O₂ atmosphere, (b)–(e) exothermic behaviors of sulfide SEs with NiO at elevated temperatures. All four sulfide SEs reacted with pure O₂ at high temperatures and generated gaseous SO₂. Moreover, LPS3 and LPS7 were oxidized at 250 °C–300 °C, much lower than that of LPSC and LGPS. The redox reactions between sulfide SEs and the decomposition products of NCM were confirmed by exother- mic peaks in the DSC results of sulfide SEs with NiO. Above well-designed investigations prove the proposed two failure routes: GSR for LPS3/LPS7, and SSR for LPSC/LGPS."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    75,
+    50,
+    518,
+    380
+   ],
+   "caption": "Fig. 4 Ex situ SEM and corresponding EDS mapping of LPS3 + NCM ((a)–(c)) and LPSC ((d)–(f)). In the EDS images, dashed circles with red color represent the selected positions of sulfide SEs, and the other white ones are the selected NCM particles. According to the element distribution of O, Ni, P, and S in these emphasized positions, O diffuses into the LPS3 more distinctly than that of LPSC cases at 250 °C. Furthermore, obvious mutual exchanges of S and O occurred at 400 °C, generating substantial P–O and Ni–S groups with the increasing heating temperature."
+  },
+  {
+   "page": 8,
+   "type": "chart",
+   "box": [
+    101,
+    50,
+    495,
+    300
+   ],
+   "caption": "Fig. 5 Ex situ characterizations of LPS3 + NCM samples after heating to different temperatures. (a) XRD patterns of LPS3 with NCM. (b)–(c) XPS spectra: (b) S 2p; (c) P 2p. The detailed XRD and XPS analyses of post-mortem samples further verified the EDS results in Fig. 4. At 250 °C, the XPS spectra showed large amounts of phosphates due to GSR between O₂ and LPS3. When the temperature reached 400 °C, the reaction products included NiO, NiS, Li₃PO₄, P₄O₈, Co₃S₄, S, and CoPS₃. Finally, Li₃PO₄, NiS, NiO, and Ni₉S₈ were generated as the temperature increased to 550 °C."
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    101,
+    392,
+    495,
+    643
+   ],
+   "caption": "Fig. 6 Ex situ characterizations of LPSC + NCM samples after heating to different temperatures. (a) XRD patterns of LPSC with NCM. (b) and (c) XPS spectra: (b) S 2p; (c) P 2p. LPSC has the same argyrodite crystalline structure with the Li₇PS₆ (PDF#00-034-0688),⁶⁹ in which S atom is substituted with a Cl atom on a tetrahedral atom lattice. Compared to LPS3, LPSC with NCM thermally failed through the SSR pathway, so the redox products of LPSC were mainly P₂Sx instead of PO₄ ³⁻at 250 °C based on the XPS analysis. When the temperature increased to 400 °C, the reaction products involved NiO, Mn₂O₃, NiS, LiCl, and P₂Sx. With further reactions due to the temperature increase to 550 °C, the remaining products became complex and encompassed NiO, NiS, CoPS₃, P₄O₈, Li₃PO₄, Co₃S₄, and Li₂SO₄. In contrast, CoPS₃, P₄O₈, and Co₃S₄ were found at 400 °C in the LPS3 + NCM mixture, much earlier than the LPSC cases. Thus, the thermal stability of LPSC was higher than that of LPS3."
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    38,
+    61,
+    553,
+    149
+   ],
+   "caption": "Table 1 Key products for GSR (LPS3 and LPS7) and SSR (LPSC and LGPS) failure routes at three different temperature stages"
+  },
+  {
+   "page": 9,
+   "type": "image",
+   "box": [
+    83,
+    420,
+    510,
+    663
+   ],
+   "caption": "Fig. 7 Schematic diagram of the two distinct failure routes of different sulfide SEs with NCM. LPS3 and LPS7 run into thermal failure with delithiated NCM materials through the GSR route, in which the sulfide SEs are directly oxidized by O₂ from NCM phase transformation at approximately 200 °C, releasing SO₂ and substantial heat. By contrast, LPSC and LGPS react with the decomposition products of NCM at around 300 °C, a higher temperature than that of LPS3 and LPS7. Under this scenario, O₂ from the NCM cathode fully escapes and does not react with LPSC and LGPS. The mutual exchanges of S in sulfide SEs and O in NCM decomposition products trigger the failure process through SSR, generating transition-mental sulfides and phosphates."
+  }
+ ],
+ "2abfc7991519be2b8ce30215905516fdb593218b7bf59e50ece0d8a088a7c4d5.pdf": [
+  {
+   "page": 4,
+   "type": "table",
+   "box": [
+    307,
+    63,
+    526,
+    133
+   ],
+   "caption": "Table 1: Number of questions in each QA dataset. The two columns of Train denote the original training ex- amples in the dataset and the actual questions used for training DPR after filtering. See text for more details."
+  },
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    78,
+    63,
+    518,
+    156
+   ],
+   "caption": "Table 2: Top-20 & Top-100 retrieval accuracy on test sets, measured as the percentage of top 20/100 retrieved passages that contain the answer. Single and Multi denote that our Dense Passage Retriever (DPR) was trained using individial or combined training datasets (all the datasets excluding SQuAD). See text for more details."
+  },
+  {
+   "page": 5,
+   "type": "chart",
+   "box": [
+    313,
+    223,
+    517,
+    380
+   ],
+   "caption": "Figure 1: Retriever top-k accuracy with different num- bers of training examples used in our dense passage re- triever vs BM25. The results are measured on the de- velopment set of Natural Questions. Our DPR trained using 1,000 examples already outperforms BM25."
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    307,
+    63,
+    523,
+    188
+   ],
+   "caption": "Table 3: Comparison of different training schemes, measured as top-k retrieval accuracy on Natural Ques- tions (development set). #N: number of negative G.+BM25⁽¹⁾ and examples, IB: in-batch training. G.+BM25⁽²⁾ denote in-batch training with 1 or 2 ad- ditional BM25 negatives, which serve as negative pas- sages for all questions in the batch."
+  },
+  {
+   "page": 8,
+   "type": "table",
+   "box": [
+    91,
+    63,
+    506,
+    260
+   ],
+   "caption": "Table 4: End-to-end QA (Exact Match) Accuracy. The first block of results are copied from their cited papers. REALMWiki and REALMNews are the same model but pretrained on Wikipedia and CC-News, respectively. Single and Multi denote that our Dense Passage Retriever (DPR) is trained using individual or combined training datasets (all except SQuAD). For WQ and TREC in the Multi setting, we fine-tune the reader trained on NQ."
+  },
+  {
+   "page": 12,
+   "type": "table",
+   "box": [
+    307,
+    64,
+    525,
+    114
+   ],
+   "caption": "Table 5: Retrieval accuracy on the development set of Natural Questions, trained on passages that match the gold context (Gold) or the top BM25 passage that con- tains the answer (Dist. Sup.)."
+  },
+  {
+   "page": 12,
+   "type": "table",
+   "box": [
+    308,
+    186,
+    524,
+    284
+   ],
+   "caption": "Table 6: Retrieval Top-k accuracy on the development set of Natural Questions using different similarity and loss functions."
+  },
+  {
+   "page": 13,
+   "type": "table",
+   "box": [
+    71,
+    62,
+    532,
+    232
+   ],
+   "caption": "Table 7: Examples of passages returned from BM25 and DPR. Correct answers are written in blue and the content words in the question are written in bold."
+  }
+ ],
+ "5109acd49dce67c702e88edd8405fa1b3181669697cc17397c5425e264761a2a.pdf": [],
+ "900dcb8803b4aa002e10bfd53e678a1a44d2c927112494fb2aeffd4fef023a72.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    407,
+    286,
+    555,
+    420
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    516,
+    677,
+    553,
+    735
+   ],
+   "caption": null
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    151,
+    58,
+    454,
+    348
+   ],
+   "caption": "Figure 1. Research concept of macropinocytosis-inducible extracellular vesicle (EV)-based intracellular delivery of boron compounds for boron neutron capture therapy (BNCT). Fluorescently labeled dodecaborate (FITC-BSH) is encapsulated in EVs by electroporation. Modification of hexadeca oligoarginines (R16) on EVs enhances accumulation on the plasma membrane of targeted cells via proteoglycans. Signal transduction for induction of lamellipodia formation efficiently induces macropinocytotic cellular uptake of EVs, resulting in enhanced BNCT biological activity of cancer cells-killing by thermal neutron irradiation."
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    126,
+    61,
+    470,
+    396
+   ],
+   "caption": "Figure 2. Preparation of FITC-BSH-encapsulated EVs with modification of R16 peptides. (A) Encapsulation of FITC-BSH into EVs by electroporation. (B) Synthesis of the R16 peptide with sulfo EMCS linker (EMCS-R16). The R16 peptide was prepared by Fmoc-solid-phase peptide synthesis methods. The sulfhydryl group of Cys in the R16 peptide sequence was conjugated with sulfo EMCS, and the linker-conjugated R16 peptides reacted with FITC-BSH-encapsulated EVs (FITC-BSH-EV), leading to the attainment of R16 peptide-modified-EVs [FITC-BSH- EV(R16)]."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    313,
+    259,
+    555,
+    617
+   ],
+   "caption": "Figure 3. Modification of R16 peptides on FITC-BSH-encapsulated EVs significantly enhances cellular uptake. (A) Confocal laser microscopic observation of C6 glioma cells treated with FITC-BSH (3.8 μM) or FITC-BSH-encapsulated EVs with or without modification of R16 peptides [FITC-BSH-EV or FITC-BSH-EV- (R16)] (each 230 nM) in the cell culture medium containing 10% FBS for 24 h at 37 °C. Green: FITC, blue: Hoechst 33342. Scale bar: 50 μm. (B) Relative cellular uptake of FITC-BSH after treatment with FITC-BSH (3.8 μM or 230 nM), FITC-BSH-EV, or FITC-BSH- EV(R16) (each 230 nM) in the cell culture medium containing 10% FBS for 24 h at 37 °C prior to flow cytometry analysis. Data are expressed as the mean (±SD) of three experiments. ***P < 0.001."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    156,
+    72,
+    457,
+    378
+   ],
+   "caption": "Figure 4. Macropinocytosis induction by the treatment of FITC-BSH-encapsulated EVs with the modification of R16 peptides. (A) Cellular uptake of the macropinocytosis marker of FITC-dextran (70 kDa, 0.5 mg/mL) in the cotreatment of EVs (40 μg/mL) with or without modification of R16 peptides (20 μM) for 24 h at 37 °C analyzed using flow cytometer. (B) Relative cellular uptake of FITC-BSH after treatment of FITC-BSH (230 nM)-encapsulated EVs (15 μg/mL) with or without modification of R16 peptides (20 μM) [FITC-BSH-EV or FITC-BSH-EV(R16)] in the presence or absence of 5-(N-ethyl-N-isopropyl)amiloride (EIPA) (100 μM) in the cell culture medium containing 10% FBS for 1 h at 37 °C prior to flow cytometer analysis. Data are expressed as the mean (±SD) of three experiments. ***P < 0.001. (C) Visualization of actin reorganization after treatment of FITC-BSH-EV or FITC-BSH-EV(R16) (FITC-BSH: 230 nM, EVs: 10 μg/mL, R16: 20 μM) in the cell culture medium containing 10% FBS for 30 min at 37 °C, prior to cellular staining with rhodamine-phalloidin (300 units, 2.5 μL) and confocal laser microscopic observation. Scale bar: 50 μm. Arrows show representative lamellipodia formations."
+  },
+  {
+   "page": 8,
+   "type": "chart",
+   "box": [
+    49,
+    290,
+    291,
+    459
+   ],
+   "caption": "Figure 5. BNCT biological activity of FITC-BSH-encapsulated EVs with modification of R16 peptides. Surviving fraction of the C6 glioma cells treated with or without FITC-BSH-encapsulated EVs with or without modification of R16 peptides (FITC-BSH-EV or FITC-BSH- EV(R16)) (FITC-BSH: 230 nM, EVs: 40 μg/mL, R16: 20 μM) in the cell culture medium containing 10% FBS for 24 h at 37 °C, prior to thermal neutron irradiation (90 min), and a colony assay, as described in the Material and Methods section. Data are expressed as the mean (±SD) of three experiments."
+  }
+ ],
+ "01ac6954935d93aacd47d03315845b8cba282b389d7676715778a0c7b8234da8.pdf": [
+  {
+   "page": 7,
+   "type": "table",
+   "box": [
+    195,
+    249,
+    400,
+    315
+   ],
+   "caption": "Table 1. Composite reliability (CR), average variance extracted (AVE) and maximum shared variance (MSV) of the measured variables of this study."
+  },
+  {
+   "page": 7,
+   "type": "table",
+   "box": [
+    86,
+    427,
+    508,
+    504
+   ],
+   "caption": "Table 2. Descriptive statistics, Cronbach’s alphas and correlations between variables."
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    86,
+    121,
+    512,
+    289
+   ],
+   "caption": "Figure 1. Tested model with significant relationships."
+  },
+  {
+   "page": 8,
+   "type": "chart",
+   "box": [
+    77,
+    404,
+    535,
+    703
+   ],
+   "caption": "Figure 2. Moderation effect of COVID-19 concern on the relationship between social isolation and remote work satisfaction."
+  },
+  {
+   "page": 9,
+   "type": "chart",
+   "box": [
+    77,
+    168,
+    531,
+    463
+   ],
+   "caption": "Figure 3. Moderation effect of COVID-19 concern on the relationship between perceived remote work productivity and remote work satisfaction."
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    96,
+    628,
+    498,
+    760
+   ],
+   "caption": "Table 3. Indirect effects of the model, with the moderator tested at its 16th, 50th and 84th percentiles."
+  },
+  {
+   "page": 14,
+   "type": "image",
+   "box": [
+    78,
+    505,
+    161,
+    534
+   ],
+   "caption": null
+  }
+ ],
+ "6187670a1c2410af2e0f547b52d0011e6e494a9f65579ef6d2166d081c7abe49.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    176,
+    177,
+    576,
+    501
+   ],
+   "caption": null
+  }
+ ],
+ "2e519cb2dc6a60a57f47bf01a506ef17995744bcf9fe862d71b4b120e8e85a3f.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    57,
+    42,
+    284,
+    104
+   ],
+   "caption": null
+  },
+  {
+   "page": 37,
+   "type": "chart",
+   "box": [
+    77,
+    163,
+    507,
+    471
+   ],
+   "caption": "Figure 1: UK student numbers by level, 1960 – 2013"
+  },
+  {
+   "page": 38,
+   "type": "chart",
+   "box": [
+    73,
+    115,
+    468,
+    379
+   ],
+   "caption": "Figure 2: Proportion of working-age population holding a first degree by gender and birth year"
+  },
+  {
+   "page": 39,
+   "type": "chart",
+   "box": [
+    73,
+    115,
+    470,
+    380
+   ],
+   "caption": "Figure 3: Proportion of working-age population holding a first degree by social class origin and birth year"
+  },
+  {
+   "page": 40,
+   "type": "chart",
+   "box": [
+    69,
+    113,
+    468,
+    379
+   ],
+   "caption": "Figure 4: Proportion of working-age population holding a postgraduate degree by gender and birth year"
+  },
+  {
+   "page": 41,
+   "type": "chart",
+   "box": [
+    73,
+    115,
+    468,
+    379
+   ],
+   "caption": "Figure 5: Proportion of working-age first-degree graduates holding a postgraduate degree by gender and birth year"
+  },
+  {
+   "page": 42,
+   "type": "chart",
+   "box": [
+    69,
+    115,
+    470,
+    380
+   ],
+   "caption": "Figure 6: Proportion of working-age population holding a postgraduate degree by social class of origin and birth year"
+  },
+  {
+   "page": 43,
+   "type": "chart",
+   "box": [
+    73,
+    120,
+    565,
+    404
+   ],
+   "caption": "Figure 7: Per cent of first-degree graduates holding a postgraduate degree by age group and social class origin"
+  },
+  {
+   "page": 44,
+   "type": "chart",
+   "box": [
+    72,
+    118,
+    524,
+    480
+   ],
+   "caption": "Figure 8: Average Marginal Effects of social class origin on probability of holding a postgraduate degree for five age cohorts"
+  },
+  {
+   "page": 45,
+   "type": "table",
+   "box": [
+    70,
+    89,
+    524,
+    229
+   ],
+   "caption": "Table 1: pseudo-cohorts created for LFS July – September 2014 respondents"
+  },
+  {
+   "page": 45,
+   "type": "table",
+   "box": [
+    78,
+    377,
+    482,
+    641
+   ],
+   "caption": "Table 2: Percent of working-age population with first degree or higher, by age cohort"
+  },
+  {
+   "page": 46,
+   "type": "table",
+   "box": [
+    61,
+    92,
+    568,
+    650
+   ],
+   "caption": "Table 3: Logistic Regression of whether or not obtained postgraduate degree, conditional on having a first degree, by age group"
+  },
+  {
+   "page": 47,
+   "type": "table",
+   "box": [
+    84,
+    105,
+    563,
+    730
+   ],
+   "caption": "Table 4: Logistic Regression of achieving occupation in NS-SEC 1, among those with first degree or postgraduate degree, by age group"
+  }
+ ],
+ "6ffbbb3809b7362c1ab2f91cb17797b30bef2bddc092797d80550400f281ef21.pdf": [
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    55,
+    36,
+    549,
+    308
+   ],
+   "caption": "Figure 1. Approaches to C-H bond fluorination."
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    54,
+    526,
+    295,
+    652
+   ],
+   "caption": "Figure 2. Benzylic C-H bond in aromatic carbonyl compounds suitable for functionalization."
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    343,
+    351,
+    532,
+    407
+   ],
+   "caption": "Entry F⁺ F⁺ eq. n(F⁺)/V(M time yield source eCN),"
+  },
+  {
+   "page": 3,
+   "type": "table",
+   "box": [
+    325,
+    449,
+    556,
+    663
+   ],
+   "caption": null
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    55,
+    36,
+    558,
+    294
+   ],
+   "caption": "Figure 3. Substrate scope: A – aromatic ketones; B – aromatic aldehydes. NMR yields are reported, isolated yields are given in brack- ets. A: a0.75 ml MeCN, 0.5 mmol substrate and 556 mg (0.75 mmol, 1.5 eq.) F-TEDA-TFSI, the reaction mixture was irradiated in a photoreactor for 2-3 hours. b0.188 mmol of substrate and 556 mg (0.75 mmol, 4 eq.) of F-TEDA-TFSI, the reaction mixture was irradiated in a photoreactor for 3 hours. сperformed analogously, 0.25 mmol of substrate (3 eq. of F-TEDA-TFSI); B: a0.75 ml MeCN, 0.625 mmol substrate and 556 mg (0.75 mmol, 1.2 eq.) F-TEDA-TFSI, the reaction mixture was irradiated in a photoreactor for 15- 60 min. b4 ml MeCN, 141.7 mg (0.4 mmol) SelectFluor (SF) and 0.33 mmol aldehyde, the reaction mixture was irradiated for 1 hour."
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    55,
+    36,
+    560,
+    367
+   ],
+   "caption": "Figure 4. Mechanism elucidation: A – competitive kinetics; B – Spin trapping experiments; C – presence of acid fluorides in crude rection mixture of compound 2 fluorination (C₆F₆ is an internal standard); D – proposed mechanism for aldehyde fluorination; E – proposed mechanism of benzylic fluorination."
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    59,
+    481,
+    291,
+    638
+   ],
+   "caption": null
+  }
+ ],
+ "a07f8a3e902757c9a2c13aa0fdef1ab7dcf1cd88ef6acb783c0c40b80c8f0754.pdf": [
+  {
+   "page": 3,
+   "type": "chart",
+   "box": [
+    88,
+    80,
+    355,
+    271
+   ],
+   "caption": "FIGURE 1 Funnel Plot, Union-Productivity Partial Correlations (r)."
+  },
+  {
+   "page": 4,
+   "type": "chart",
+   "box": [
+    77,
+    80,
+    343,
+    266
+   ],
+   "caption": "FIGURE 2 FIGURE 2 Trimmed Funnel Graph of Estimated Minimum-Wage Effects (n = 1,424)."
+  },
+  {
+   "page": 4,
+   "type": "chart",
+   "box": [
+    77,
+    333,
+    342,
+    555
+   ],
+   "caption": "FIGURE 3 FIGURE 3 Funnel Graph of Card and Krueger’s Estimated Minimum-Wage Elasticities."
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    46,
+    84,
+    372,
+    198
+   ],
+   "caption": "TABLE 1 MRA Tests for Publication Selection Using Card and Krueger’s Data (Dependent Variable, Y = t or ln|t|) TABLE 1"
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    122,
+    54,
+    260,
+    600
+   ],
+   "caption": null
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    265,
+    55,
+    342,
+    604
+   ],
+   "caption": null
+  },
+  {
+   "page": 10,
+   "type": "table",
+   "box": [
+    46,
+    84,
+    372,
+    224
+   ],
+   "caption": "TABLE 3 MRA Tests for Publication Selection Using our Expanded Research Data, All-Set (Dependent Variable: t-Value) TABLE 3"
+  },
+  {
+   "page": 12,
+   "type": "chart",
+   "box": [
+    77,
+    80,
+    344,
+    292
+   ],
+   "caption": "FIGURE 4 FIGURE 4 Time Trend of Employment Elasticities for Minimum-Wage Raises (n = 1,492)."
+  },
+  {
+   "page": 13,
+   "type": "table",
+   "box": [
+    56,
+    75,
+    382,
+    369
+   ],
+   "caption": "TABLE 4 Potential Explanatory Variables for Meta-Regression Analysis TABLE 4"
+  },
+  {
+   "page": 14,
+   "type": "table",
+   "box": [
+    45,
+    338,
+    371,
+    543
+   ],
+   "caption": "TABLE 5 TABLE 5 Multivariate, General-to-Specific, MRA Model Using Our All-Set (Dependent Variable: t-Value)"
+  }
+ ],
+ "b1dd9eaeda046003d5421d8011515153242d8a95ec753a9c83a9a9d8141d5617.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    107,
+    369,
+    123,
+    386
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    107,
+    412,
+    124,
+    425
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    274,
+    417,
+    287,
+    426
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    107,
+    454,
+    127,
+    470
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    107,
+    497,
+    122,
+    516
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    218,
+    503,
+    231,
+    512
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    107,
+    540,
+    124,
+    558
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    279,
+    546,
+    292,
+    555
+   ],
+   "caption": null
+  },
+  {
+   "page": 3,
+   "type": "table",
+   "box": [
+    173,
+    598,
+    417,
+    688
+   ],
+   "caption": "Table 1. Elemental Composition of the Human Body in Percentage of Atoms"
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    222,
+    126,
+    396,
+    297
+   ],
+   "caption": "Figure 1. Freeze-dried cryosection of rat hepatocytes cultured on Petriperm, exposed to 1 μM DBTC for 4 h. C = cytoplasm, ER = endoplasmic reticulum, M = mitochondrium, N = nucleus. The cells show no morphological differences as compared to control conditions (not shown)."
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    236,
+    124,
+    392,
+    634
+   ],
+   "caption": null
+  },
+  {
+   "page": 8,
+   "type": "table",
+   "box": [
+    279,
+    124,
+    356,
+    616
+   ],
+   "caption": null
+  },
+  {
+   "page": 9,
+   "type": "image",
+   "box": [
+    214,
+    123,
+    391,
+    299
+   ],
+   "caption": "Figure 2. Freeze-dried cryosection of rat hepatocytes cultured on Petriperm, exposed to 3 μM DBTC for 2 h. C = cytoplasm, E = extracellular space, ER = endoplasmic reticulum, M = mitochondrium, N = nucleus, V = vacuole. Numerous vacuoles are found in the cytoplasm."
+  },
+  {
+   "page": 9,
+   "type": "image",
+   "box": [
+    210,
+    372,
+    393,
+    554
+   ],
+   "caption": "Figure 3. Freeze-dried cryosection of an inner medullary collecting duct (IMCD) cell of rat kidney, cultured on Petriperm. C = cytoplasm, ER = endoplasmic reticulum, M = mitochondrium, N = nucleus."
+  },
+  {
+   "page": 10,
+   "type": "table",
+   "box": [
+    136,
+    157,
+    498,
+    266
+   ],
+   "caption": "Table 4. Calcium Contents in Intracellular Compartments of Inner Medullary Collecting Duct (IMCD) Cells of Rat Kidney Under Normosmotic and Hyposmotic Conditions Measured by Electron Probe X-Ray Microanalysis of Freeze-Dried Cryosections"
+  },
+  {
+   "page": 10,
+   "type": "table",
+   "box": [
+    192,
+    348,
+    441,
+    429
+   ],
+   "caption": "Table 5. Estimated Mass Loss (Etch Depth) in Ice Irradiated at 140 K by an Electron Beam of 100 kV, 1 nA According to (23)"
+  },
+  {
+   "page": 12,
+   "type": "image",
+   "box": [
+    232,
+    126,
+    412,
+    298
+   ],
+   "caption": "Figure 4. Scheme of X-ray collection by EDX in a present (scanning) transmission electron microscope."
+  },
+  {
+   "page": 13,
+   "type": "image",
+   "box": [
+    184,
+    123,
+    429,
+    404
+   ],
+   "caption": "Figure 5. Scheme of the X-ray excitation volume in cryosections: a) section placed on a uniform support film evaporated with carbon. The support film contributes to the X-ray spectrum of the specimen. Dashed lines symbolize the excitation volume in a thick specimen. b) Section placed on a holey support film. The holey support film does not contribute to X-ray spectrum of the specimen."
+  },
+  {
+   "page": 13,
+   "type": "image",
+   "box": [
+    208,
+    479,
+    389,
+    661
+   ],
+   "caption": "Figure 6. Freeze-dried cryosection of hepatocytes on a holey support film. C = cytoplasm, M = mitochondrium, N = nucleus, S = holey support film."
+  },
+  {
+   "page": 14,
+   "type": "image",
+   "box": [
+    200,
+    390,
+    438,
+    661
+   ],
+   "caption": "Figure 7. Proposed scheme of X-ray collection by an annular detector in an analytical electron microscope optimised for biological X-ray microanalysis."
+  }
+ ],
+ "7ec0b54300a4203a23cf37c273ae762b1eb7708533e4b8b54151224372a18f25.pdf": [
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    99,
+    192,
+    519,
+    484
+   ],
+   "caption": "Fig. 1 Lipid nanoparticles for RNA delivery"
+  },
+  {
+   "page": 3,
+   "type": "table",
+   "box": [
+    66,
+    624,
+    552,
+    732
+   ],
+   "caption": "Table 1 Milestones of RNA Therapeutics"
+  },
+  {
+   "page": 4,
+   "type": "table",
+   "box": [
+    67,
+    73,
+    553,
+    199
+   ],
+   "caption": "Table 1 Milestones of RNA Therapeutics (Continue)"
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    133,
+    457,
+    487,
+    710
+   ],
+   "caption": "Fig. 2 Structure and types of therapeutic RNA"
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    63,
+    309,
+    556,
+    596
+   ],
+   "caption": "Table 2 Comparison of RNA Architectures"
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    101,
+    57,
+    518,
+    243
+   ],
+   "caption": "Fig. 3 Components of lipid nanoparticles"
+  },
+  {
+   "page": 8,
+   "type": "table",
+   "box": [
+    62,
+    493,
+    554,
+    707
+   ],
+   "caption": "Table 3 LNP-RNA Medicines and Development Status"
+  }
+ ],
+ "212a73782ad5fa7c73513ffd142b94a9764f1613daac6da5101a85ac2c78d7e6.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    264,
+    336,
+    354,
+    381
+   ],
+   "caption": null
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    46,
+    66,
+    288,
+    219
+   ],
+   "caption": "Fig. 1. A model of phase changes in the rigidity of children’s gender stereotypes as a function of age."
+  }
+ ],
+ "ee720f9021fb95861442e77a14bfb3a6adeb8554bdd421361a64ff47f283c8e6.pdf": [
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    58,
+    67,
+    302,
+    153
+   ],
+   "caption": "Figure 1. Phase evolution of the Li−Ge−P−S system as a function of Li chemical potential μLi at (a) 0 eV, (b) −1.8 eV, and (c) −2.5 eV. μLi = 0 eV corresponds to metallic Li. Labeled dots denote stable phases at each μLi. For all other compositions, the equilibrium state is formed by a combination of the stable phases in the triangle surrounding that composition. The LGPS composition is marked with a blue cross. For example, the equilibrium state of the LGPS composition is given by a combination of GeS₂, S, and P₂S₅ at μLi = −2.5 eV."
+  },
+  {
+   "page": 2,
+   "type": "chart",
+   "box": [
+    106,
+    537,
+    257,
+    653
+   ],
+   "caption": "Figure 2. DOS of LGPS calculated with the HSE06 functional."
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    322,
+    244,
+    566,
+    434
+   ],
+   "caption": "Figure 3. Trajectories (white) of Li atoms (Green) in ab initio MD simulations at 900 K. The 1D diffusion pathway along the c direction (a) and diffusion in the ab plane (b and c). PS₄ (GeS₄) tetrahedra in light (dark) purple. S atoms in yellow. The initial positions of nondiffusing atoms and all Li sites are shown for ease of visualization."
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    58,
+    68,
+    301,
+    166
+   ],
+   "caption": "Figure 4. Arrhenius plot of (a) overall diffusion coefficient and the diffusion coefficient in the c direction Dc and in the ab plane Dab (b). The error bar corresponds to statistical uncertainty in the fitting of the mean square displacement to time curve."
+  }
+ ],
+ "0d03b3ab4304c2e2876c625535799abbc606b3373b849efb31d311a7232a9438.pdf": [
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    70,
+    47,
+    527,
+    284
+   ],
+   "caption": "F I G U R E 1 Cell membrane-coated nanoparticles can be produced using different combinations of nanoparticle cores and cell membrane coatings. Each type of membrane coating offers unique properties and functionalities that are characteristic of the source cell. The material of the nanoparticle core can be chosen based on the desired application. Created with BioRender."
+  }
+ ],
+ "20d82dc8ba8e93534a4759139129fc5df90a99aaec4cb8f3e588e9facd001bbb.pdf": [
+  {
+   "page": 4,
+   "type": "chart",
+   "box": [
+    46,
+    52,
+    401,
+    283
+   ],
+   "caption": null
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    71,
+    49,
+    523,
+    707
+   ],
+   "caption": "FIGURE 2 Legend on next page."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    82,
+    52,
+    514,
+    705
+   ],
+   "caption": "FIGURE 3 Legend on next page."
+  },
+  {
+   "page": 8,
+   "type": "chart",
+   "box": [
+    43,
+    356,
+    415,
+    670
+   ],
+   "caption": "FIGURE 3 Of participants that reached TtT thresholds, the proportion that achieved goal for at least 3, 4, and all cardiometabolic risk parameters. No statistical comparisons were performed between the study groups. Table S4 presents data for participants reaching BMI <27 kg/ m². BMI, body mass index; MTD, maximum tolerated dose; TtT, treat-to-target; WHtR, waist to height ratio."
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    45,
+    64,
+    550,
+    304
+   ],
+   "caption": "TABLE 1 Logistic regression associations for TtT thresholds and 72-week outcomes."
+  }
+ ],
+ "5fc4ab146f0538494a506521585d764bd129f93c2aff334759c9d3052cb9d53a.pdf": [
+  {
+   "page": 16,
+   "type": "image",
+   "box": [
+    140,
+    126,
+    442,
+    409
+   ],
+   "caption": "Figure 1: (a) Schematic view of CVD synthesis of monolayer MoS2 in a furnace. (b) Optical micrograph of single crystalline monolayer CVD MoS2. Scale bar is 10 μm. (c) AFM image of a synthesized MoS2 crystal showing good single layer thickness uniformity. Scale bar is 2 μm."
+  },
+  {
+   "page": 17,
+   "type": "image",
+   "box": [
+    122,
+    130,
+    484,
+    397
+   ],
+   "caption": "Figure 2: (a) Schematic view of a dual-gate field-effect transistor based on monolayer CVD MoS2. Heavily doped Si and 285 nm SiO2 are used as back-gate and dielectric; Ni/Au and 16 nm Al2O3 are used as top gate and dielectric. Ti/Au are the contacts for both source and drain. (b) Output curves for a 100 nm channel length device under different back-gate bias showing maximum drain current to be over 60 mA/mm. (c) Output curves of a 1 μm channel length device under top-gate bias."
+  },
+  {
+   "page": 18,
+   "type": "image",
+   "box": [
+    117,
+    119,
+    476,
+    420
+   ],
+   "caption": "Figure 3: Maximum drain current distributions of (a) 100 nm, (b) 200 nm, (c) 500 nm and (d) 1 μm devices extracted from back-gate modulation. Average values of 36.7±14.2, 27.1±12.2, 22.3±10.0 and 12.9±5.0 mA/mm for 100, 200, 500 nm and 1μm channel lengths are acquired, respectively."
+  },
+  {
+   "page": 19,
+   "type": "chart",
+   "box": [
+    102,
+    135,
+    452,
+    415
+   ],
+   "caption": "Figure 4: Averaged values of maximum drain current at all channel lengths. Maximum values in measurement are also plotted. Red dashed line shows Square Law Model prediction of channel length dependent drain current which fits long channel device performance. The deviation at short channel regions is due to contact resistance and velocity saturation."
+  },
+  {
+   "page": 20,
+   "type": "chart",
+   "box": [
+    112,
+    126,
+    453,
+    409
+   ],
+   "caption": "Figure 5: Intrinsic contact resistance distributions in all top-gated devices. An expectation of 350 Ω·mm is predicted by normal distribution. Inset: Typical transfer curves from a top-gated device showing early current saturation."
+  },
+  {
+   "page": 21,
+   "type": "image",
+   "box": [
+    107,
+    120,
+    469,
+    419
+   ],
+   "caption": "Figure 6: Extrinsic field-effect mobility distributions of (a) 100 nm, (b) 200 nm, (c) 500 nm and (d) 1 μm devices from back-gate modulation. Carrier mobilities are extracted from transconductance at low drain bias (Vds=0.05V). Average values of 2.67±0.91, 4.58±1.71, 8.52±2.97 and 10.52±3.41 cm²/V∙s for 100, 200, 500 nm and 1 μm channel length are calculated."
+  },
+  {
+   "page": 22,
+   "type": "chart",
+   "box": [
+    118,
+    132,
+    450,
+    407
+   ],
+   "caption": "Figure 7: Average and maximum values of intrinsic carrier mobility at all channel lengths. The impact of contact resistance is subtracted from the data. The maximum values are 8.8, 14.8, 21.4 and 20.6 cm²/V∙s for 100, 200, 500 nm and 1 μm channel length devices."
+  },
+  {
+   "page": 23,
+   "type": "chart",
+   "box": [
+    96,
+    232,
+    453,
+    523
+   ],
+   "caption": null
+  },
+  {
+   "page": 25,
+   "type": "image",
+   "box": [
+    90,
+    136,
+    512,
+    352
+   ],
+   "caption": "Figure S1"
+  },
+  {
+   "page": 26,
+   "type": "chart",
+   "box": [
+    102,
+    423,
+    285,
+    566
+   ],
+   "caption": null
+  },
+  {
+   "page": 26,
+   "type": "chart",
+   "box": [
+    288,
+    421,
+    495,
+    567
+   ],
+   "caption": null
+  },
+  {
+   "page": 26,
+   "type": "image",
+   "box": [
+    90,
+    392,
+    504,
+    506
+   ],
+   "caption": null
+  },
+  {
+   "page": 26,
+   "type": "image",
+   "box": [
+    90,
+    506,
+    504,
+    621
+   ],
+   "caption": null
+  },
+  {
+   "page": 26,
+   "type": "chart",
+   "box": [
+    100,
+    583,
+    286,
+    731
+   ],
+   "caption": null
+  },
+  {
+   "page": 26,
+   "type": "chart",
+   "box": [
+    289,
+    585,
+    495,
+    732
+   ],
+   "caption": null
+  },
+  {
+   "page": 26,
+   "type": "image",
+   "box": [
+    90,
+    621,
+    504,
+    735
+   ],
+   "caption": null
+  },
+  {
+   "page": 28,
+   "type": "chart",
+   "box": [
+    127,
+    89,
+    461,
+    370
+   ],
+   "caption": "In order to extract intrinsic contact resistance, i.e. contact resistance without gate bias, we compare the total resistance at on-state of 500 nm and 1 μm channel length transistors. The ratios between maximum drain currents at 2 V drain bias from back-gate modulation over top-gate modulation are plotted in Figure S3. Both the average and median values are around 10, i.e. R = 10 × R . As we have stated in tot tg , tot bg , the main text, the total resistance is composed by contact resistance, 2Rc, and the channel resistance, Rch, if we assume the channel resistance is similar from top- and back-gate modulation, this can be written as:"
+  },
+  {
+   "page": 29,
+   "type": "chart",
+   "box": [
+    90,
+    391,
+    506,
+    704
+   ],
+   "caption": "The contact resistance under gate bias is calculated by comparing the expectations of total resistance at low drain bias. We have the expectation of total channel resistance Figure S4 The Estimation of Intrinsic Carrier Mobility"
+  },
+  {
+   "page": 30,
+   "type": "image",
+   "box": [
+    90,
+    359,
+    501,
+    540
+   ],
+   "caption": "Figure S5"
+  },
+  {
+   "page": 30,
+   "type": "chart",
+   "box": [
+    185,
+    545,
+    397,
+    715
+   ],
+   "caption": "We retrieve the median values of 100 and 200 nm channel length via the same method"
+  },
+  {
+   "page": 30,
+   "type": "image",
+   "box": [
+    90,
+    540,
+    501,
+    721
+   ],
+   "caption": "We retrieve the median values of 100 and 200 nm channel length via the same method"
+  }
+ ],
+ "bbcc864f22c7b3282b469e9e29bdc96cbf6f37d954be4c58f7190c6590c974af.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    0,
+    58,
+    105,
+    161
+   ],
+   "caption": null
+  },
+  {
+   "page": 2,
+   "type": "table",
+   "box": [
+    39,
+    465,
+    440,
+    628
+   ],
+   "caption": "Table 1 Framework of social cognitive developmental changes affecting gender identity shifts"
+  }
+ ],
+ "98d9ca754d9dc529e36db1e7042b8deb020a3eca20ea014574f4fff67245ba9e.pdf": [
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    30,
+    275,
+    333,
+    715
+   ],
+   "caption": "During the trial, 14 (1·4%) of 1005 participants in the semaglutide 7·2 mg group, three (1·5%) of 201 in the semaglutide 2·4 mg group, and 18 (9·0%) of 201 in the placebo group initiated another obesity medication or had bariatric surgery, or both. Figure 1: Trial profile"
+  },
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    265,
+    199,
+    568,
+    698
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    67,
+    142,
+    303,
+    209
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    46,
+    202,
+    312,
+    337
+   ],
+   "caption": "Number of participants Semaglutide 7·2 mg Semaglutide 2·4 mg Placebo"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    53,
+    395,
+    302,
+    592
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    319,
+    143,
+    558,
+    208
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    319,
+    207,
+    560,
+    340
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    316,
+    345,
+    544,
+    389
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    320,
+    401,
+    545,
+    592
+   ],
+   "caption": "D"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    53,
+    599,
+    300,
+    752
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    318,
+    599,
+    555,
+    753
+   ],
+   "caption": null
+  },
+  {
+   "page": 8,
+   "type": "table",
+   "box": [
+    121,
+    142,
+    559,
+    740
+   ],
+   "caption": null
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    39,
+    130,
+    475,
+    290
+   ],
+   "caption": null
+  },
+  {
+   "page": 10,
+   "type": "chart",
+   "box": [
+    34,
+    134,
+    296,
+    328
+   ],
+   "caption": "Number of Time since randomisation (weeks) participants Semaglutide 1005 999 993 990 987 979 974         959          947        953          947          937          950  903 7·2 mg Semaglutide 201 199 196 194 194 194  193          191           187         189         186          187          189  173 2·4 mg Placebo 201 200 200 199 195 194  185           178          170         163          163          158           171 158"
+  },
+  {
+   "page": 10,
+   "type": "chart",
+   "box": [
+    300,
+    133,
+    558,
+    372
+   ],
+   "caption": null
+  },
+  {
+   "page": 10,
+   "type": "chart",
+   "box": [
+    37,
+    388,
+    294,
+    584
+   ],
+   "caption": "Figure 3: Change in waist circumference and glycaemia from baseline to week 72 C"
+  },
+  {
+   "page": 11,
+   "type": "table",
+   "box": [
+    39,
+    130,
+    567,
+    707
+   ],
+   "caption": null
+  }
+ ],
+ "606b4a3419b20ae8950897d7e92212f8bfb32ac307a1a7beeebeba23af66817f.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    50,
+    80,
+    201,
+    230
+   ],
+   "caption": null
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    318,
+    82,
+    500,
+    168
+   ],
+   "caption": "E. REFRIGERATION"
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    100,
+    189,
+    298,
+    315
+   ],
+   "caption": null
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    333,
+    225,
+    480,
+    334
+   ],
+   "caption": "G. ETCHING"
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    125,
+    363,
+    276,
+    443
+   ],
+   "caption": "C. TISSUE STAINING"
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    57,
+    68,
+    276,
+    285
+   ],
+   "caption": "FIG. 2. Two-micrometer-thick high-resolution autoradiograph of a murine brain tumor section after administration of 40 pg of 10B/g body weight of racemic p-boronophenylalanine (BPA)."
+  },
+  {
+   "page": 5,
+   "type": "chart",
+   "box": [
+    311,
+    478,
+    561,
+    682
+   ],
+   "caption": "FIG. 3. Calibration curve for the absolute determination of 10B."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    40,
+    63,
+    292,
+    238
+   ],
+   "caption": "FIG. 4. Schematic representation of the Fourier transform image of a real image plane."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    306,
+    62,
+    560,
+    221
+   ],
+   "caption": "FIG. 6. Pseudo 3D representation of the lowpass filtered Fourier spectrum of the image in Fig. 2. The remaining spectrum contains 80% of the image power of the unfiltered Fourier spectrum."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    40,
+    520,
+    294,
+    682
+   ],
+   "caption": "FIG. 5. Pseudo 3D representation of the Fourier spectrum of the image in Fig. 2."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    43,
+    69,
+    290,
+    192
+   ],
+   "caption": "FIG. 7. Left panel: Original image after lowpass filtering; the corre- sponding Fourier spectrum is shown in Fig. 5. Right panel: Particle track image, obtained by subtracting the image in Fig. 7 from the original image in Fig. 2."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    42,
+    526,
+    293,
+    650
+   ],
+   "caption": "FIG. 8. Left panel: Original image, same as Fig. 2. Right panel: Superimposition of image in Fig. 7 and the fully extracted and enhanced particle track image."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    310,
+    68,
+    559,
+    313
+   ],
+   "caption": "FIG. 9. Effect of applying segmentation algorithms to original HRQAR image shown in Fig. 2. Upper left panel: Original HRQAR autoradiogram. Lower left panel: Segmentation of the artifacts and extracellular spaces in the image. Upper right panel: Segmentation of the cell nuclei. Black contours have automatically been drawn around all extracted regions. Lower right panel: Residual image of cell cytoplasm after \"removal\" of the nuclei and artifacts/extracellular spaces."
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    310,
+    71,
+    560,
+    317
+   ],
+   "caption": "FIG. 11. Panel a: HRQAR autoradiogram of a 1-2-pm histological section through a GL/261 murine glioma; see explanation in text. Extracted and enhanced a particles and 7Li recoil ion tracks appear as numerous small black dots. Panel b: The same image as in panel a show- ing only the extracted and enhanced particle tracks. Panel c: Segmenta- tion of autoradiogram shown in panel a showing cell nuclei as gray areas, cell cytoplasm as white areas and artifacts as black areas. Panel d: Mag- nified image of the 30 x 30-pm region shown in panel c. The circle repre- sents the average range of an ot particle (7-8 pm) produced in the informa- '0B(n,a)7Li reaction."
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    41,
+    80,
+    291,
+    359
+   ],
+   "caption": "FIG. 10. Schematic representation of the principle of the 2D vs. 3D reciprocity principle. See text for explanation. Equivalent two-dimensional sections Matrix of cells (i.e. tissue) Three-dimensional cell"
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    39,
+    97,
+    299,
+    139
+   ],
+   "caption": "TABLE I Absorbed Energy Factors for Two Different Distributions TABLE I"
+  }
+ ],
+ "5a31ba2c4f9a2079ecc9eca07321022220ff170a2bfc81a4f6fd5276ab7f2940.pdf": [
+  {
+   "page": 2,
+   "type": "table",
+   "box": [
+    77,
+    634,
+    288,
+    706
+   ],
+   "caption": "Table 1. Data of the patient from whom tumor tissue was inves- tigated in this study"
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    126,
+    123,
+    479,
+    384
+   ],
+   "caption": "Figure 1. Electron microscopic photograph of a tissue section of patient HO. Black structures are stained for BSH whereas the tissue is visible as light gray. Insets are shown with a three times higher magnification. Staining of cell and nuclear membrane is prominent. Most BSH is located intercellular space near the cell membranes."
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    317,
+    442,
+    530,
+    592
+   ],
+   "caption": "Figure 2. Tissue section from patient HO contrasted by uranium acetateandleadcitrate.Noticeableisthewide,stronglycontrasted intercellular space with bubble like inclusions."
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    75,
+    124,
+    293,
+    300
+   ],
+   "caption": "Figure 3. Patient FJ: photograph of a nuclear region. BSH visu- alized with gold particle labeled antibodies and enhanced with silver. BSH is located in clusters and only in regions with electron dense structures."
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    75,
+    370,
+    293,
+    538
+   ],
+   "caption": "Figure 4. Patient HO: Unstained nucleus. Two areas of the hete- rochromatin are marked for further experiments with EELS/ESI."
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    91,
+    124,
+    518,
+    345
+   ],
+   "caption": "Figure 5. Left: electron spectroscopic image of boron obtained by EELS. Same nucleus as in Figure 4. Panels: (a) control image; (b) element-specific baseline or background image; panel; (c) element-specific peak image and (d) ‘net’ element-specific image which was obtained by subtraction of image (b) from image (c). Right: corresponding spectra for the regions marked in panel d."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    79,
+    121,
+    531,
+    524
+   ],
+   "caption": "Figure 6. Patient HO: Electron spectroscopic image and EELS of boron and sulfur of a perinuclear region. The distribution of sulfur is similar but not equal to boron. Especially the nuclear membrane contains different regions with deposits of sulfur and boron."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    92,
+    124,
+    517,
+    314
+   ],
+   "caption": "Figure 7. Electron spectroscopic image and EELS of boron from a nuclear region (patient FJ)."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    92,
+    341,
+    517,
+    528
+   ],
+   "caption": "Figure 8. Electron spectroscopic image and EELS of boron from an electron dense non-nuclear region from the same grid as in Figure 7."
+  }
+ ],
+ "1e4f1fba5bba16108f4c83cc2a3610ac20253e4417084b220371d917355451f9.pdf": [
+  {
+   "page": 1,
+   "type": "table",
+   "box": [
+    307,
+    578,
+    501,
+    709
+   ],
+   "caption": "Table 1: Most LCLMs evaluate on synthetic (Syn.) tasks. ♭: base models. ∞: ∞BENCH."
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    111,
+    81,
+    496,
+    153
+   ],
+   "caption": "Figure 1: Long-context benchmark results of frontier LCLMs (Llama-3.1 8B/70B, GPT-4o-mini, GPT-4o-08-06, and Gemini-1.5 Flash/Pro) at 128K input length. NIAH is saturated for almost all models; RULER (Hsieh et al., 2024) and ∞BENCH (Zhang et al., 2024b) show unexpected trends for Llama-3.1 (Dubey et al., 2024). In contrast, HELMET demonstrates more consistent rankings of these frontier models."
+  },
+  {
+   "page": 3,
+   "type": "table",
+   "box": [
+    115,
+    146,
+    493,
+    259
+   ],
+   "caption": "Table 2: Comparison of long-context benchmarks: ZeroSCROLLS (Shaham et al., 2023), Long- Bench (Bai et al., 2024), L-Eval (An et al., 2024), RULER (Hsieh et al., 2024), ∞BENCH (Zhang et al., 2024b), and our HELMET. L: input tokens. †: All datasets have L < 128K except one dataset. ‡: L-Eval uses LLMs to compute reference-free, pairwise win-rates; we design reference- based model evaluation for specific tasks."
+  },
+  {
+   "page": 4,
+   "type": "table",
+   "box": [
+    111,
+    108,
+    498,
+    339
+   ],
+   "caption": "Table 3: Overview of evaluation datasets. We select datasets that cover various important long- context capabilities. SubEM: substring exact match."
+  },
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    397,
+    164,
+    500,
+    307
+   ],
+   "caption": "Table 4: Dataset lengths."
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    115,
+    83,
+    497,
+    188
+   ],
+   "caption": null
+  },
+  {
+   "page": 7,
+   "type": "chart",
+   "box": [
+    347,
+    333,
+    501,
+    485
+   ],
+   "caption": "Figure 3: Spearman’s rank correlation at 128K input length, calculated across 35 instruction-tuned models."
+  },
+  {
+   "page": 8,
+   "type": "chart",
+   "box": [
+    127,
+    84,
+    481,
+    198
+   ],
+   "caption": "Figure 4: Distribution of instruction-tuned models’ performance on ∞BENCH QA with respect to NIAH, RULER MK, and HotpotQA."
+  },
+  {
+   "page": 8,
+   "type": "chart",
+   "box": [
+    327,
+    351,
+    501,
+    521
+   ],
+   "caption": "Figure 5: Spearman rank correlation between different categories at L =128K."
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    109,
+    80,
+    498,
+    501
+   ],
+   "caption": null
+  },
+  {
+   "page": 10,
+   "type": "image",
+   "box": [
+    112,
+    81,
+    498,
+    163
+   ],
+   "caption": "Figure 7: Results of selected instruct models on various lengths and increasing complexity of tasks. Notably, Qwen2 relies on position extrapolation, while other open-models are trained at or greater than 128K context window."
+  },
+  {
+   "page": 29,
+   "type": "table",
+   "box": [
+    134,
+    518,
+    475,
+    608
+   ],
+   "caption": "Table 5: Results with 128k input length across different benchmarks."
+  },
+  {
+   "page": 30,
+   "type": "table",
+   "box": [
+    109,
+    160,
+    495,
+    326
+   ],
+   "caption": "Table 6: Results on ∞BENCH(Zhang et al., 2024b). We report numbers from running the original authors repo: https://github.com/OpenBMB/InfiniteBench. The original code did not support evaluation of the Gemini and Llama 3 models at the time of access, so we evaluate them by following the script and template for GPT-4 and open-source models, respectively. We exclude coding tasks from the evaluation suite since it is out of the scope for general long-context language modeling tasks."
+  },
+  {
+   "page": 30,
+   "type": "table",
+   "box": [
+    172,
+    423,
+    439,
+    572
+   ],
+   "caption": "Table 7: We compare the results on ∞BENCH multiple-choice (MC) and question answering (QA) tasks between the original authors and HELMET. In our implementation, we leverage refined prompts and carefully crafted parsing scripts to ensure robust and fair evaluation. For example, we find that Llama-3.2 models are actually much better long-context language models than ∞BENCH would suggest."
+  },
+  {
+   "page": 31,
+   "type": "table",
+   "box": [
+    111,
+    172,
+    497,
+    300
+   ],
+   "caption": "Table 8: We evaluate the performance of models on a subset of HELMET tasks with 0-shot and 2-shot demonstrations at 128k input length to understand the impact of ICL on model performance, averaged across three random seeds. The standard deviation across three runs are shown in the subscript. We observe that the performance is generally higher for 2-shot demonstrations compared to 0-shot demonstrations. Crucially, the 2-shot examples enable base models to achieve higher results that reflect the model’s long-context capabilities in realistic settings, such as for MSMARCO and JSON KV. ♭denotes base models."
+  },
+  {
+   "page": 31,
+   "type": "table",
+   "box": [
+    170,
+    336,
+    441,
+    469
+   ],
+   "caption": "Table 9: Comparison of model rankings on HELMET and ∞BENCH."
+  },
+  {
+   "page": 37,
+   "type": "chart",
+   "box": [
+    212,
+    87,
+    402,
+    571
+   ],
+   "caption": "Figure 8: Spearman’s correlation at 128K input length, calculated across 30 instruction-tuned mod- els, between all synthetic and RAG tasks and other downstream tasks."
+  },
+  {
+   "page": 38,
+   "type": "chart",
+   "box": [
+    115,
+    81,
+    500,
+    468
+   ],
+   "caption": "Figure 9: Spearman’s correlation at 128K input length, calculated across 35 instruction-tuned mod- els, between all HELMET datasets and category averages."
+  },
+  {
+   "page": 42,
+   "type": "table",
+   "box": [
+    139,
+    330,
+    469,
+    538
+   ],
+   "caption": "Table 14: Comparison between ROUGE-L F1 scores, which is commonly used in previous works but cannot identify errors in generations, and our GPT-4o-based evaluation metric, which better reflects user experience and achieves better separability. We use model-based evaluation for NarrativeQA (NQA) and ∞BENCHSummarization (∞BENCHSum), and Multi-LexSum(MLS)."
+  },
+  {
+   "page": 43,
+   "type": "table",
+   "box": [
+    127,
+    136,
+    483,
+    739
+   ],
+   "caption": "Table 15: Length denotes the training length of the model or, if not known, the claimed context window. For MoE models, we denote number of active/total parameters. We change the RoPE (Su et al., 2021) θ during inference for some models and is denoted with -θ. Most models uses RoPE (Su et al., 2021), PI (Chen et al., 2023), LongRoPE (Ding et al., 2024), or YaRN (Peng et al., 2024)."
+  },
+  {
+   "page": 44,
+   "type": "image",
+   "box": [
+    119,
+    81,
+    494,
+    706
+   ],
+   "caption": "Figure 10: Results of instruction-tuned and base models on HELMET categories at various lengths. The vertical dashed lines denote the training or claimed length of the model."
+  },
+  {
+   "page": 45,
+   "type": "chart",
+   "box": [
+    112,
+    111,
+    499,
+    660
+   ],
+   "caption": "Figure 11: Performance of models on JSON KV (Liu et al., 2023) at different depths. Depth is the position of the gold KV pair, and its values are [0.0, 0.2, 0.4, 0.6, 0.8, 1.0], where 0.0 is the beginning of the context (the top of each heatmap) and 1.0 is the end (the bottom of each heatmap)."
+  },
+  {
+   "page": 46,
+   "type": "image",
+   "box": [
+    111,
+    105,
+    499,
+    655
+   ],
+   "caption": "Figure 12: Performance of models on Natural Questions (Kwiatkowski et al., 2019) at different depths. Depth is the position of the gold passage, and its values are [0.0, 0.2, 0.4, 0.6, 0.8, 1.0], where 0.0 is the beginning of the context (the top of each heatmap) and 1.0 is the end (the bottom of each heatmap)."
+  },
+  {
+   "page": 47,
+   "type": "image",
+   "box": [
+    111,
+    110,
+    499,
+    660
+   ],
+   "caption": "Figure 13: Performance of models on PopQA (Mallen et al., 2023) at different depths. Depth is the position of the gold passage, and its values are [0.0, 0.2, 0.4, 0.6, 0.8, 1.0], where 0.0 is the beginning of the context (the top of each heatmap) and 1.0 is the end (the bottom of each heatmap)."
+  },
+  {
+   "page": 48,
+   "type": "image",
+   "box": [
+    111,
+    110,
+    499,
+    660
+   ],
+   "caption": "Figure 14: Performance of models on TriviaQA (Joshi et al., 2017) at different depths. Depth is the position of the gold passage, and its values are [0.0, 0.2, 0.4, 0.6, 0.8, 1.0], where 0.0 is the beginning of the context (the top of each heatmap) and 1.0 is the end (the bottom of each heatmap)."
+  }
+ ],
+ "666ed1bb172a29c9f476cc673d5a790c6a5c6388c86b93337d00cc386cc15495.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    36,
+    631,
+    110,
+    657
+   ],
+   "caption": null
+  },
+  {
+   "page": 10,
+   "type": "table",
+   "box": [
+    165,
+    375,
+    558,
+    470
+   ],
+   "caption": "Table 1. Core Themes, Conceptual Roles, and Impact Summary"
+  }
+ ],
+ "5ee13a834f52f9e7c6957057f2ae8cb10c8ea6ee246f4cc2167c27c2dadea2a5.pdf": [
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    37,
+    103,
+    287,
+    171
+   ],
+   "caption": "TABLE 1 Boron Concentration (mean ± SD) (ppm) for the Different Administration Protocols TABLE 1"
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    51,
+    83,
+    572,
+    348
+   ],
+   "caption": "Tumor Response: BNCT Protocols TABLE 4"
+  },
+  {
+   "page": 7,
+   "type": "table",
+   "box": [
+    34,
+    83,
+    559,
+    349
+   ],
+   "caption": "Tumor Response: Beam-Only Protocols TABLE 5"
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    38,
+    503,
+    558,
+    698
+   ],
+   "caption": "FIG. 1. Characteristic light microscopy images of carcinomas that persisted 28 days after treatment. Panel A: Single application of (BPA+GB-10)-BNCT. The tumor is very aggressive and undifferentiated and exhibits infiltrating cords, multiple features of atypia and scarce stroma. Panel B: ‘‘Sequential’’ BNCT (Seq-24h-BNCT). The tumor is differentiated and exhibits loosely packed cords with abundant stroma. Hematoxylin-eosin stain."
+  },
+  {
+   "page": 8,
+   "type": "chart",
+   "box": [
+    113,
+    72,
+    516,
+    265
+   ],
+   "caption": "FIG. 2. Incidence of animals with Grade 3/4 mucositis in precancerous tissue as a function of time post- treatment. Error bars are ± SE."
+  }
+ ],
+ "a29f74a421d550bd097d8556bc7e90cd32aa741a2fe70fe6ffd14063133a03f9.pdf": [
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    117,
+    588,
+    486,
+    677
+   ],
+   "caption": "Table 1. Characteristics of four charged-particle reactions considered for accelerator-based boron neutron capture therapies"
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    313,
+    125,
+    531,
+    395
+   ],
+   "caption": "Figure 1. Moderator assembly with a Fluental moderator, which is 30 cm thick axially and 31 cm in diameter and is surrounded by an annular PbF₂ reflector, which is radially 31 cm thick. A 25 cm diameter lithium-7 target and a MIRD head phantom, irradiated from the superior aspect are included in the figure."
+  },
+  {
+   "page": 9,
+   "type": "chart",
+   "box": [
+    79,
+    126,
+    286,
+    292
+   ],
+   "caption": "Figure 2. A comparison of Htumor versus depth inside the skull for ABNS neutron field with Fluental/PbF₂ moderator/reflector assembly and for the ISRNF irradiating the same phantom. The value of Htumor at 6 cm is significantly larger (4100 vs. 3400 RBE cGy) for the ABNS than for the ISRNF. The treatment time, which is the time for which the RBE-dose to normal tis- sue equals 12.5 Gy, is calculated to be 31 min for irradiation in a single fraction for a 10 mA proton beam current."
+  },
+  {
+   "page": 10,
+   "type": "image",
+   "box": [
+    75,
+    123,
+    292,
+    247
+   ],
+   "caption": "Figure 3. Schematic of MCNP geometry used to compare reflec- tor and moderator materials. The dimensions shown here cor- respond to the existing LABA assembly. The target material, the moderator diameter, length, and material, and the reflector material were varied in the simulations."
+  },
+  {
+   "page": 10,
+   "type": "table",
+   "box": [
+    315,
+    189,
+    525,
+    374
+   ],
+   "caption": "Table 2. Figures of merit using 18-cm thick lead or graphite reflectors with the hardest and softest neutron spectra. Mod- eration was by a 20-cm diameter cylinder of D₂O of varying lengths. The uncertainties in the figures of merit were calcu- lated by propagating the dose rate uncertainties from the sim- ulations."
+  }
+ ],
+ "2b4076aac9351aa2eaa141f2e3e351753ace5ff397655cff9b8359ef8b78dffc.pdf": [],
+ "7bfaa85bd954fb316bebe07d43d9103ece2f6d427f7b1b7ed1096caa1217f155.pdf": [
+  {
+   "page": 3,
+   "type": "table",
+   "box": [
+    29,
+    87,
+    491,
+    656
+   ],
+   "caption": "Table 1. Summary of patient’s profile, histological diagnosis, route of infusion, classification of study (pharmacokinetics or boron uptake) and boron concentration in tumor and blood"
+  },
+  {
+   "page": 4,
+   "type": "table",
+   "box": [
+    37,
+    76,
+    497,
+    656
+   ],
+   "caption": "Table 1. Continued."
+  },
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    29,
+    76,
+    492,
+    483
+   ],
+   "caption": "Table 1. Continued."
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    279,
+    382,
+    500,
+    554
+   ],
+   "caption": "Table 2. Histological classification on boron uptake study Intra-arterial infusion group (IA) 61 patients (77 samples)"
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    279,
+    589,
+    500,
+    658
+   ],
+   "caption": null
+  },
+  {
+   "page": 7,
+   "type": "table",
+   "box": [
+    31,
+    73,
+    491,
+    222
+   ],
+   "caption": "Table 3. Fit to the standard expression of boron concentration in blood"
+  },
+  {
+   "page": 8,
+   "type": "table",
+   "box": [
+    37,
+    74,
+    498,
+    190
+   ],
+   "caption": "Table 4. Comparison of BSH pharmacokinetics between intra-arterial and intra-venous infusion group"
+  },
+  {
+   "page": 8,
+   "type": "table",
+   "box": [
+    36,
+    396,
+    499,
+    537
+   ],
+   "caption": "Table 5. Comparison of boron uptake in malignant glioma after intra-arterial infusion or intra-venous infusion"
+  },
+  {
+   "page": 10,
+   "type": "chart",
+   "box": [
+    46,
+    57,
+    250,
+    209
+   ],
+   "caption": "Figure 1. Correlation between logarithmic values of boron con- centration in tumor and time interval from the start of BSH in- fusion to tumor tissue sampling."
+  },
+  {
+   "page": 10,
+   "type": "chart",
+   "box": [
+    283,
+    57,
+    499,
+    224
+   ],
+   "caption": "Figure 2. Correlation between logarithmic values of T/B ratio and time interval from the start of BSH infusion to tumor tissue sampling."
+  }
+ ],
+ "8fff05e7d5b60b83400f5337494dda5855ccda1e2b30deaeb932b8eabed591e2.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    324,
+    238,
+    559,
+    366
+   ],
+   "caption": null
+  },
+  {
+   "page": 2,
+   "type": "table",
+   "box": [
+    51,
+    537,
+    290,
+    715
+   ],
+   "caption": "Table 1. Screening of Amides for C H Fluorination − a"
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    318,
+    316,
+    558,
+    400
+   ],
+   "caption": null
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    52,
+    169,
+    293,
+    313
+   ],
+   "caption": "Figure 1. Possible reaction pathways."
+  },
+  {
+   "page": 3,
+   "type": "table",
+   "box": [
+    52,
+    450,
+    556,
+    730
+   ],
+   "caption": "Table 2. Optimization of Reaction Conditionsa"
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    52,
+    219,
+    291,
+    460
+   ],
+   "caption": "aReactions were conducted on a 0.1 mmol scale. Isolated yields are shown unless otherwise noted. b3d was used. c3c was used. dAg₂O was used instead of AgOCOPh. eA 2.5 equiv amount of CsF was used. fOn a 1.0 mmol scale. Reaction time 42 h."
+  }
+ ],
+ "8220566d707e1e5de12fd1f217eed9fde16dc93c2ef985df463d3b43e1809ddc.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    34,
+    446,
+    418,
+    673
+   ],
+   "caption": "A genome-wide association study (GWAS) of same-sex sexual behavior reveals five loci and high polygenicity. Follow-up analyses show potential biological pathways; show genetic correlations with various traits; and indicate that sexual preference is a complex, heterogeneous phenotype."
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    82,
+    317,
+    335,
+    648
+   ],
+   "caption": "Fig. 1. Descriptive statistics regarding same-sex sexual behavior in the UK Biobank. (A) The percentage of participants in the UK Biobank who reported having had at least one same-sex sexual partner (y axis) increased with participants’ year of birth (x axis). (B) Among participants reporting at least one same-sex partner, those with a greater proportion of same-sex partners (x axis) have a larger reproductive disadvantage (lower birth-year adjusted number of children) (y axis). Vertical bars represent 95% CIs."
+  },
+  {
+   "page": 4,
+   "type": "chart",
+   "box": [
+    39,
+    48,
+    557,
+    286
+   ],
+   "caption": "Fig. 2. Manhattan plot for a GWAS of same-sex sexual behavior. Diamonds (red) represent genome-wide significant signals from analysis of males and females combined, and triangles represent genome-wide significant signals that are female (pointing up, blue) or male (pointing down, green) specific."
+  },
+  {
+   "page": 4,
+   "type": "chart",
+   "box": [
+    260,
+    329,
+    513,
+    540
+   ],
+   "caption": "Fig. 3. SNP-based versus family-based heritability estimates for same-sex sexual behavior compared with a variety of other traits. Heritability, h²; same-sex sexual behavior, red dot; other traits, gray dots. The estimates for all traits are provided in table S23. Horizontal bars represent 95% CIs for the SNP-based estimate, and vertical bars represent 95% CIs for the family-based estimate. Dashed and solid lines represent the observed (obtained by linear regression) and expected relationship between family-based and SNP-based heritability, respectively."
+  },
+  {
+   "page": 5,
+   "type": "chart",
+   "box": [
+    82,
+    50,
+    335,
+    446
+   ],
+   "caption": "Fig. 4. Genetic correlations of same-sex sexual behavior with various preselected traits and disorders, separately for males and females. Males, green; females, blue. Yellow asterisks denote the genetic correlations that were experiment-wise significant (P < 8.9 × 10⁻⁴; references, definitions, and full results can be found in table S19). Wald test P values for the genetic correlations are reported above each dot. Horizontal bars represent 95% CIs."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    39,
+    50,
+    554,
+    571
+   ],
+   "caption": "Fig. 5. Complexity and heterogeneity of genetic influences. (A) Genetic correlations between the main phenotype (same-sex sexual behavior; heterosexuals versus nonheterosexuals) and proportion of same-sex to total sexual partners among nonheterosexuals, in the UK Biobank and 23andMe samples. (B) Scatterplot showing genetic correlations of the main phenotype (x axis) and the proportion of same-sex to total partners among nonheterosexuals (y axis) with various other traits (table S21). (C) Genetic correlations among different sexual preference items in the 23andMe sample."
+  },
+  {
+   "page": 10,
+   "type": "table",
+   "box": [
+    76,
+    352,
+    504,
+    531
+   ],
+   "caption": null
+  }
+ ],
+ "3e26049fb291bba3bbbca9fe5772837e0d0b6b02ae3365d4f25352e73c3eae28.pdf": [
+  {
+   "page": 2,
+   "type": "table",
+   "box": [
+    303,
+    69,
+    545,
+    168
+   ],
+   "caption": "Table 1   Main design parameters of the BNCT02"
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    181,
+    495,
+    545,
+    742
+   ],
+   "caption": null
+  },
+  {
+   "page": 4,
+   "type": "chart",
+   "box": [
+    181,
+    58,
+    535,
+    329
+   ],
+   "caption": null
+  },
+  {
+   "page": 5,
+   "type": "chart",
+   "box": [
+    54,
+    58,
+    542,
+    405
+   ],
+   "caption": "Fig. 3   Beam current and power at target during the operation of BNCT02"
+  },
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    49,
+    470,
+    291,
+    667
+   ],
+   "caption": "Table 2   Main design parameters of the RFQ"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    184,
+    444,
+    545,
+    716
+   ],
+   "caption": null
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    51,
+    383,
+    544,
+    682
+   ],
+   "caption": "Fig. 5   Initial beam envelope and dispersion of the HEBT horizontal treatment room beam transport line. Red line: beam envelope in y-direction. Blue line: beam envelope in x-direction"
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    54,
+    58,
+    192,
+    216
+   ],
+   "caption": "Fig. 6   Beam measurement system"
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    201,
+    58,
+    378,
+    217
+   ],
+   "caption": null
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    387,
+    57,
+    543,
+    217
+   ],
+   "caption": null
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    51,
+    383,
+    543,
+    683
+   ],
+   "caption": "Fig. 7   Final beam envelope and dispersion of the HEBT horizontal treatment room beam transport line. Red line: beam envelope in y-direction. Blue line: beam envelope in x-direction"
+  },
+  {
+   "page": 9,
+   "type": "chart",
+   "box": [
+    49,
+    360,
+    544,
+    684
+   ],
+   "caption": "Fig. 8   Physical beam spot changes on the target during accelerator and lithium target co-commissioning process (changes in order from left to right, top to bottom)"
+  },
+  {
+   "page": 10,
+   "type": "chart",
+   "box": [
+    49,
+    330,
+    542,
+    692
+   ],
+   "caption": "Fig. 9   Beam density profile of the physical design and commissioning process"
+  }
+ ],
+ "1f0cb4eee4457aa817b13178bc280423f25f67a0bc130e53c41b677c245252f1.pdf": [
+  {
+   "page": 1,
+   "type": "chart",
+   "box": [
+    314,
+    268,
+    556,
+    402
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    516,
+    677,
+    553,
+    735
+   ],
+   "caption": null
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    119,
+    60,
+    485,
+    349
+   ],
+   "caption": "Figure 1. (a) Structures of archetypal ligands for the most commonly recruited E3 ligases: CRBN (cereblon), VHL (von Hippel-Lindau), and IAP (inhibitor of apoptosis). CRBN ligands consistently require only a single HBD and have low MW, while VHL and IAP ligands require >1 HBD and generally possess significantly higher MW. (b) Structures of clinical-phase oral PROTACs ARV-110 and ARV-471."
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    122,
+    396,
+    485,
+    506
+   ],
+   "caption": "Figure 2. Workflow for curation of the Low HBD set. HAC = heavy atom count. MPO score = multiparameter optimization score."
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    123,
+    60,
+    484,
+    351
+   ],
+   "caption": "Figure 3. Physicochemical comparison between the Low HBD set and the Biophysics set. (A) Pie charts show the distribution of fragment HBD count. (B) Box plots for AZlogD₇.₄, HBA count, and PSA values demonstrate a similar property distribution between the sets, particularly for their respective median values."
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    91,
+    58,
+    521,
+    503
+   ],
+   "caption": "Figure 4. (A) Chemical space coverage of the 3 fragment sets illustrated as ChemCharts Hexbin plots.²⁶ Each hexagon in chemical space (2D coordinates obtained via a UMAP dimensionality reduction using ECFP fingerprints) visualizes chemically similar subregions. A green-colored gradient from light green to dark green shows low to high population density, which is calculated as relative value for each hexbin relative to the highest population hexbin count in each plot. The plots highlight the significant overlap in chemical space coverage between the Biophysics and Low HBD sets. Some small variations in hexbin plot population density between the two sets may originate from the substantially lower amount of compounds in the Low HBD set compared to the general Biophysics set. (B) Hexbin plot with mean HBD count visualization for each hexagon. A gradient from dark green to dark red highlights an increasing mean number of HBDs. (C) Examples of similar fragments from several, diverse hexagons are shown. The corresponding hexagons are highlighted in the plots with the respective box color."
+  },
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    52,
+    76,
+    554,
+    301
+   ],
+   "caption": "Table 1. Data from Fragment Screens against 5 Different Targetsa,b"
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    88,
+    56,
+    517,
+    181
+   ],
+   "caption": "Figure 5. Comparison of structurally related hits from different screening sets across targets, where the Low HBD set provided a related fragment hit with reduced HBD count."
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    150,
+    212,
+    456,
+    439
+   ],
+   "caption": "Figure 6. Comparison of low HBD thiazole CHK1 hinge motif 7 (PDB code 3U9N) with AZD7762 CHK1 inhibitor (PDB code 2YD1). The 0 HBD thiazole motif engages the hinge through sigma−hole interactions and a nonclassical hydrogen bond mediated by a polarized C−H proton. Visualization was done in Flare.⁴³"
+  }
+ ],
+ "81f5cb559430c637e634d157650af3fc95d11c18a1f07ea7ae4adac07c602090.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    152,
+    249,
+    456,
+    384
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    516,
+    677,
+    553,
+    735
+   ],
+   "caption": null
+  },
+  {
+   "page": 2,
+   "type": "chart",
+   "box": [
+    345,
+    377,
+    525,
+    545
+   ],
+   "caption": "Figure 1. Capacity retention after floating test and the increasing ratio of the real part at 1 Hz impedance of each potential condition.⁵,⁶"
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    141,
+    59,
+    466,
+    267
+   ],
+   "caption": "Figure 2. TEM/EDS mapping images before (a−e) and after the floating test at 4.55 V vs Li/Li⁺ (f−j), secondary electron, Ni L, Nb K, S K, and O K images from left to right. The dotted lines indicate the boundaries of active material region. In the mapping image of O K (j), the presence of O was observed even in the region of sulfide SE."
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    80,
+    59,
+    264,
+    497
+   ],
+   "caption": "Figure 3. (a) K-edge XAS spectra of the reference materials of Nb metal, NbO₂, Nb₂O₃, Nb₂O₅, LiNb₃O₈, LiNbO₃, and Li₃NbO₄. The dotted line indicates the absorption edge of samples. (b) The edge positions are plotted as a function of the formal valence number. (c) K-edge XAS spectra of the cathode samples before and after floating tests at 4.25−4.55 V vs Li/Li⁺."
+  },
+  {
+   "page": 4,
+   "type": "chart",
+   "box": [
+    352,
+    60,
+    519,
+    258
+   ],
+   "caption": "Figure 4. L₃-edge XAS spectra of the reference materials of Nb(5+). The dotted lines of peaks C and D correspond to the peak positions of LiNbO₃. The dotted line of peak E indicates each peak position of reference materials."
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    134,
+    60,
+    473,
+    204
+   ],
+   "caption": "Figure 5. L₃-edge XAS spectra of the cathode samples before and after floating tests at 4.25−4.55 V vs Li/Li⁺: (a) whole spectra, (b) the region of peaks C and D, and (c) the region of peak E."
+  }
+ ],
+ "d34f6f5dfa8467fd99bbe4a93e54c45975f96bdf331de6f595282cb7685a7bef.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    342,
+    259,
+    564,
+    390
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    525,
+    686,
+    562,
+    744
+   ],
+   "caption": null
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    136,
+    69,
+    486,
+    430
+   ],
+   "caption": "Figure 1. Unit cell of the Li₆PS₅X (X = Cl, Br, I) cubic polymorph. In the ordered configuration, (a) X⁻anions form a face-centered cubic structure with S²⁻ions in half of the tetrahedral voids and (b) PS₄ ³⁻units in the octahedral interstices. Within such an anionic framework, (c) Li⁺ sites form cagelike structures around the free sulfide positions. (d) Five different types of tetrahedral voids for potential lithium-ion occupations with their Wyckoff positions. The only possible T5(48h)−T5(48h) jump is the doublet process (e), while long-range intra- and intercage jumps (f) require lithium migration through T2(48h) sites. In addition to T2(48h) sites, (g) alterative pathways may involve T4(16e) sites for the intercage jump. Reproduced from ref 45. Copyright 2020 American Chemical Society."
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    137,
+    68,
+    488,
+    445
+   ],
+   "caption": "Figure 2. (a) Ionic conductivity as a function of the degree of X⁻/S²⁻site disorder in Li₆PS₅X (X = Cl, Br, I) and related solid solutions. Reproduced from ref 3. Copyright 2017 American Chemical Society. Ordered structures, such as Li₆PS₅I, show poor ionic conductivity, while the anion-disordered Li₆PS₅Br and Li₆PS₅Cl possess high ionic conductivities. The faster transport associated with higher degrees of anion site disorder is due to (b, c) more delocalized lithium density, as recently shown by MEM analysis of Li₆PS₅Br. The spatial lithium delocalization can be expressed in terms of the distance of the average lithium distribution from the center of the cage (rmean). This quantity correlates well with the conductivity and site disorder (d) and is schematically shown in (e). From ref 47. CC BY-NC 4.0."
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    149,
+    69,
+    475,
+    462
+   ],
+   "caption": "Figure 3. (a) Li⁺ content of each site per unit cell vs the nominal Si⁴⁺ content of Li₆₊xSixSb₁₋xS₅I (xN). The T3(4c) site is not shown because of low site occupation), (b) BVSE models of migration barriers with Li₆₊xSixSb₁₋xS₅I (x = 0, 0.7) show significantly lower activation energy for Li-ion diffusion with increasing Li-ion carrier concentration. The site energies in each case are relative values, not absolute values, and do not imply the absolute site energy difference between different cases. Reproduced from ref 1. Copyright 2019 American Chemical Society. (c) Activation energies and (d) ionic conductivities of Li₆₊x(Si/Ge)x(Sb/P)₁₋xS₅I as functions of nominal Si⁴⁺ or Ge⁴⁺ content (increasing Li⁺ carrier density). The data were digitized from refs 1, 4, and 29. The data point for Li₆.₁Si₀.₁Sb₀.₉S₅I has been excluded from the plot to better illustrate the overall trend. (e) Schematic illustration of single-ion migration and multi-ion concerted migration with different migration energy barriers."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    141,
+    69,
+    485,
+    360
+   ],
+   "caption": "Figure 4. Low-temperature Nyquist plots for (a) Li₆.₇Si₀.₇Sb₀.₃S₅I at −78 °C and (b) Li₆PS₅Cl at −100 °C show two semicircles, corresponding to bulk and grain boundary contributions, and were fit (shown by the line) with an equivalent circuit. Reproduced from refs 1 and 63. Copyright 2019 and 2020, respectively, American Chemical Society. (c) Conductivity of Li₆PS₅Cl as a function of the stack pressure using titanium plungers or pressed carbon powder as electrodes. Reproduced with permission from ref 55. Copyright 2020 Royal Society of Chemistry. (d) Schematic illustration of a typical EIS setup for ionic conductivity measurements, showing the importance of high pressure to enable good contact between the current collector and solid electrolyte and achieve high solid electrolyte pellet density to lower the grain boundary resistance."
+  },
+  {
+   "page": 8,
+   "type": "image",
+   "box": [
+    58,
+    68,
+    301,
+    484
+   ],
+   "caption": "Figure 5. Decomposition of an argyrodite material (e.g., Li₆PS₅Cl) follows two routes (a): electrochemical decomposition due to the application of a potential larger than the electrochemical stability window (b, d) and chemical decomposition due to the contact with the cathode active material (c, e). Reproduced from ref 72. Copyright 2019 American Chemical Society."
+  },
+  {
+   "page": 9,
+   "type": "image",
+   "box": [
+    87,
+    69,
+    536,
+    363
+   ],
+   "caption": "Figure 6. (a) Mechanism of Li₆PS₅Cl decomposition during electrochemical lithiation and when in direct contact with Li metal. (b) SEI resistance increase for Li₆PS₅Cl, Li₆PS₅Br, and Li₆PS₅I after direct contact with Li metal. Reproduced with permission from ref 74. Copyright 2017 Elsevier. (c) Voltage profiles of Li plating/stripping in a Li/Li₆.₇Si₀.₇Sb₀.₃S₅I/Li symmetric cell cycled at different current densities. Reproduced from ref 1. Copyright 2019 American Chemical Society."
+  }
+ ],
+ "f882edc348ae472265266cdd5313c6388283b929a19b02f5b6a1843ecd82ed58.pdf": [
+  {
+   "page": 1,
+   "type": "chart",
+   "box": [
+    295,
+    203,
+    411,
+    289
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "chart",
+   "box": [
+    412,
+    203,
+    524,
+    289
+   ],
+   "caption": null
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    304,
+    316,
+    421,
+    423
+   ],
+   "caption": "(a) KV cache compression methods on long-context and arithmetic benchmarks."
+  },
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    411,
+    318,
+    528,
+    423
+   ],
+   "caption": "Figure 1. KV cache compression methods on long-context and arithmetic benchmarks. (a) Arithmetic benchmark shows more performance degradation than long-context benchmark. (b) Long- Context benchmark shows more sparsity in attention heatmap. (b) Attention heatmap."
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    314,
+    71,
+    536,
+    318
+   ],
+   "caption": "Figure 2. Attention heatmap on different tasks."
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    306,
+    67,
+    540,
+    399
+   ],
+   "caption": "Figure 3. Cumulative attention score distribution for Long-Context and Arithmetic. (a) Overall distribution including initial sink to- kens, showing high initial concentration. (b) Distribution without sink tokens (first 4 tokens removed), revealing that Arithmetic’s non-sink attention is more diffuse compared to Long-Context’s. (a) Attention Distribution with Sink Tokens Attention Distribution without Sink Tokens (b) Attention Distribution without Sink Tokens"
+  },
+  {
+   "page": 5,
+   "type": "image",
+   "box": [
+    47,
+    66,
+    253,
+    340
+   ],
+   "caption": "Figure 4. Sensitivity Analysis of Different Benchmark Categories to KV Cache Compression. The benchmark categories include WK (World Knowledge), CSR (CommonSense Reasoning), AR (Arithmetic Reasoning), CG (Code Generation), and SA (Safety). The performance delta lines are calculated by Equation (1). (a) Sensitivity Analysis of Different Benchmark Categories to KV Cache Compression (b) Performance Delta Lines with Baseline"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    77,
+    67,
+    226,
+    170
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    227,
+    65,
+    364,
+    169
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    366,
+    73,
+    504,
+    169
+   ],
+   "caption": "(c) AR"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    77,
+    177,
+    226,
+    285
+   ],
+   "caption": "(d) CG"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    227,
+    182,
+    364,
+    286
+   ],
+   "caption": "(e) SA"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    366,
+    178,
+    504,
+    286
+   ],
+   "caption": "Compression Ratio (%) Compression Ratio (%) Compression Ratio (%) Figure 5. Performance Comparison of KV Cache Compression Methods on KVFundaBench. Results for R1-AR (f) were obtained using the DeepSeek-R1-Distill-Llama-8B model. ShotKV is our proposed method; details can be found in Section 5. Different Training Dynamics (f) R1-AR"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    65,
+    314,
+    272,
+    426
+   ],
+   "caption": "Compression Ratio (%) Figure 6. Performance Comparison of KV Cache Compression Methods on different training dynamics on Arithmetic Reasoning Different Shot Numbers"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    64,
+    454,
+    272,
+    567
+   ],
+   "caption": "complex long-context arithmetic reasoning tasks, chunk- level retention is more effective at preserving semantic in- formation. This highlights the effectiveness of chunk-level compression for long-context structured reasoning tasks. Compression Ratio (%) Figure 7. Average Performance Across Different Shot Numbers"
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    309,
+    325,
+    537,
+    367
+   ],
+   "caption": "Table 1. Zero-shot vs Few-shot Performance Comparison"
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    307,
+    396,
+    540,
+    468
+   ],
+   "caption": "Table 2. KV cache compression methods’ performance on LG- GSM8K. Comp. % indicates the compression ratio. strates a much more modest gain of 6.20%."
+  },
+  {
+   "page": 7,
+   "type": "image",
+   "box": [
+    48,
+    67,
+    253,
+    329
+   ],
+   "caption": "(b) Many-shot Arithmetic Reasoning on DeepSeek-R1-Distill- Llama-8B Figure 8. Many-shot scenario on KV cache compression (a) Many-shot Arithmetic Reasoning on LLaMA3.1-8B-Instruct"
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    56,
+    91,
+    538,
+    139
+   ],
+   "caption": "Table 3. LLaMA-3-8B-Instruct on HotpotQA under 10% and 30% compression. ShotKV adapts to this non-ICL document-QA setting by treating each sentence as a semantic unit."
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    57,
+    168,
+    288,
+    273
+   ],
+   "caption": "Table 4. KV cache compression methods’ performance on Many- shot Arithmetic Reasoning"
+  },
+  {
+   "page": 9,
+   "type": "table",
+   "box": [
+    57,
+    322,
+    288,
+    410
+   ],
+   "caption": "Table 5. Latency and throughput comparison among ShotKV, FullKV, and representative compression baselines under different input-output configurations. Tested on the A40 server with batch size 1. Percentages show the relative gain over FullKV."
+  },
+  {
+   "page": 20,
+   "type": "table",
+   "box": [
+    53,
+    68,
+    541,
+    327
+   ],
+   "caption": "Table 6. Performance Comparison of Different KV Cache Compression Methods on Instruction-Tuning Model and Multi-Step Reasoning Model"
+  },
+  {
+   "page": 22,
+   "type": "table",
+   "box": [
+    54,
+    60,
+    538,
+    389
+   ],
+   "caption": "Semantic Integrity Matters: Benchmarking and Preserving High-Density Reasoning in KV Cache Compression"
+  },
+  {
+   "page": 23,
+   "type": "image",
+   "box": [
+    57,
+    68,
+    539,
+    388
+   ],
+   "caption": "Figure 9. Performance Comparison of KV Cache Compression Methods Across Tasks with Mistral-7B-Instruct. (c) AR (d) SA"
+  },
+  {
+   "page": 27,
+   "type": "table",
+   "box": [
+    54,
+    89,
+    539,
+    329
+   ],
+   "caption": "Table 10. Performance Comparison of Different KV Cache Compression Methods on Many-shot GSM8K"
+  },
+  {
+   "page": 27,
+   "type": "table",
+   "box": [
+    67,
+    382,
+    528,
+    490
+   ],
+   "caption": "Table 11. Matched-setting comparison on LLaMA-3.1-8B-Instruct. Same model, methods, and compression ratios applied to retrieval- oriented (LongBench) vs. high-density reasoning (many-shot GSM8K). ∆is absolute drop from FullKV."
+  },
+  {
+   "page": 27,
+   "type": "table",
+   "box": [
+    154,
+    530,
+    443,
+    599
+   ],
+   "caption": "Table 12. LLaMA-3.1-8B-Instruct on LG-GSM8K: ShotKV vs. Prefill-only."
+  },
+  {
+   "page": 27,
+   "type": "table",
+   "box": [
+    153,
+    641,
+    444,
+    709
+   ],
+   "caption": "Table 13. LLaMA-3.1-8B-Instruct on many-shot GSM8K: ShotKV vs. Prefill-only."
+  },
+  {
+   "page": 28,
+   "type": "table",
+   "box": [
+    129,
+    103,
+    468,
+    211
+   ],
+   "caption": "Table 14. Shot-ordering and exemplar-choice robustness of ShotKV on many-shot GSM8K (LLaMA-3.1-8B-Instruct)."
+  },
+  {
+   "page": 28,
+   "type": "table",
+   "box": [
+    130,
+    272,
+    469,
+    379
+   ],
+   "caption": "Table 15. Extended efficiency comparison on A40, batch size 1, input/output 4096/4096. Percentages denote relative gain over FullKV."
+  },
+  {
+   "page": 28,
+   "type": "table",
+   "box": [
+    92,
+    441,
+    504,
+    533
+   ],
+   "caption": "Table 16. Qwen3-4B-Base on KVFundaBench: AR (Arithmetic Reasoning) and WK (World Knowledge) at 10% and 30% compression."
+  },
+  {
+   "page": 28,
+   "type": "table",
+   "box": [
+    58,
+    592,
+    539,
+    685
+   ],
+   "caption": "Table 17. The statistics of the datasets used in this paper. # TEST denote the number of training data and test data, respectively."
+  },
+  {
+   "page": 29,
+   "type": "table",
+   "box": [
+    56,
+    331,
+    540,
+    467
+   ],
+   "caption": "Table 18. Hyperparameters for Different Observations"
+  }
+ ],
+ "969e7c64c7a0831c98b8144c7ae196a057ccdf6d67629c8f66096ea2fcf40f12.pdf": [
+  {
+   "page": 18,
+   "type": "image",
+   "box": [
+    90,
+    57,
+    580,
+    553
+   ],
+   "caption": "Figure 1. Diagram for Osteoarthritis Policy Model Weight-Loss Treatments."
+  },
+  {
+   "page": 20,
+   "type": "image",
+   "box": [
+    89,
+    62,
+    581,
+    357
+   ],
+   "caption": "Figure 2. Variation in Tirzepatide’s ICER Due to Changes in Individual Analysis Parameters (Healthcare Perspective)."
+  },
+  {
+   "page": 21,
+   "type": "image",
+   "box": [
+    89,
+    61,
+    581,
+    354
+   ],
+   "caption": "Figure 3. Variation in Tirzepatide’s ICER due to Simultaneous Changes in Influential Model Parameters (Healthcare Perspective)"
+  },
+  {
+   "page": 22,
+   "type": "image",
+   "box": [
+    90,
+    62,
+    581,
+    285
+   ],
+   "caption": "Figure 4. Cost-effectiveness Acceptability Curves for Weight-loss Regimens (Healthcare Perspective)."
+  },
+  {
+   "page": 23,
+   "type": "table",
+   "box": [
+    77,
+    110,
+    522,
+    534
+   ],
+   "caption": "Key Cohort and Intervention Characteristics for Base Case Cost-effectiveness Analysis Table 1."
+  },
+  {
+   "page": 25,
+   "type": "table",
+   "box": [
+    77,
+    126,
+    358,
+    342
+   ],
+   "caption": "Lifetime Costs, Clinical Benefits, and Incremental Cost-effectiveness Ratios for Weight-loss Strategies in OA Patients with Obesity from the Healthcare Perspective Table 2."
+  }
+ ],
+ "3c712a25cc9ec509b3083c6ac578cd8d748ee49bde39556305a1af5b28a37cb3.pdf": [
+  {
+   "page": 2,
+   "type": "table",
+   "box": [
+    42,
+    55,
+    553,
+    699
+   ],
+   "caption": "Table 1 | Comparison of battery composition of cell type 1 and cell type 2 with that of previously reported ASSB cells"
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    77,
+    60,
+    517,
+    361
+   ],
+   "caption": "Fig. 1 | Ragone plots for cells cycled at different temperatures. a,b, Ambient (20–30 °C) (a) and elevated (50–100 °C) (b) temperature. Dashed lines indicate targets for specific energy and C-rate. The area in blue depicts the target region where both energy and rate performance excel. The specific energy shown here is the energy delivered by the cell during discharge, normalized to the cell mass. The specific power is the average power delivered by the cell during discharge, normalized to the cell mass. For ASSBs, the weight of the cell casing and current collectors is omitted here. Literature data for the performance comparison of cells were obtained as indicated in Table 1. ASSBs with thiophosphate solid electrolyte, intercalation-type CAM and lithium metal (orange); ASSBs with thiophosphate solid electrolyte, intercalation-type CAM and graphite (blue); ASSBs with thiophosphate solid electrolyte, conversion-type CAM and lithium metal (grey); ASSBs with polymer electrolyte (light green); ASSBs with inorganic and polymer electrolyte (dark green); and ASSBs with oxide/phosphate electrolyte (violet) and a commercial lithium-ion battery (black) are compared. Our own data for the Ragone plot were obtained from the discharge curves of cell type 1 and cell type 2 cycled at 25 °C (red). Large symbols indicate conditions under which prolonged cycling was demonstrated and correspond to data detailed in Table 1. Small symbols indicate data points of the corresponding rate test if available. Filled symbols indicate data of cells that were charged and discharged at equal current density. Empty symbols indicate cycling data in which the rate test was only applied to discharge, whereas charging was carried out at lower current."
+  },
+  {
+   "page": 5,
+   "type": "chart",
+   "box": [
+    42,
+    64,
+    555,
+    353
+   ],
+   "caption": "Fig. 2 | Relationship between layer thicknesses and specific energies of analysed ASSBs. a,b, Representation of layer thicknesses of ASSBs (a) and the corresponding cell-specific energies as histograms (b). Corresponding data are available in Supplementary Tables 2 and 4."
+  },
+  {
+   "page": 6,
+   "type": "table",
+   "box": [
+    43,
+    77,
+    553,
+    600
+   ],
+   "caption": "Table 2 | Comparison of battery performance of cell type 1 and cell type 2 with previously reported ASSB cells"
+  },
+  {
+   "page": 7,
+   "type": "chart",
+   "box": [
+    57,
+    59,
+    534,
+    360
+   ],
+   "caption": "Fig. 3 | Cycling results of analysed ASSBs. a,b, Specific energy per cycle versus cycle number (a) and specific energy per cycle versus the sum of cell area- normalized energies (b) delivered by the cell during all discharges up to the respective cycle number. The applied current densities and obtained specific energies of the first discharge are detailed in Table 2. Because data for the development of the overpotential during cycling are mostly not available, we solely applied the capacity loss proportionally to the initial specific energy of the respective cell. This means assuming that the overpotential remains constant during cycling, which is acceptable here, as energy retention is usually dominated by capacity retention. To ensure clarity of the images, the cycling results extending beyond the x axis scale were truncated at 250 cycles or 1.6 Wh cm⁻², respectively. Each line is composed of as many data points as numbers of cycles available for each cell. Individual points were omitted for clarity. Symbol meanings are the same as in Fig. 1. The sole purpose of the symbol at the end of each line is as a cell identifier."
+  },
+  {
+   "page": 8,
+   "type": "table",
+   "box": [
+    42,
+    59,
+    552,
+    388
+   ],
+   "caption": "Table 3 | A set of parameters necessary for an overall characterization of battery performance"
+  },
+  {
+   "page": 9,
+   "type": "chart",
+   "box": [
+    86,
+    57,
+    507,
+    482
+   ],
+   "caption": "Fig. 4 | The maximum allowed internal resistance and achievable specific energy for intercalation- and conversion-type cell systems. These are calculated by varying the area capacity using Supplementary Data 3. NCM, LNMO and Li₂S cathode materials and solid electrolytes PEO–LiTFSI (density of 1.2 g cm⁻³), Li₆PS₅Cl (LPSCl, density of 1.87 g cm⁻³) and Li₇La₃Zr₂O₁₂ (LLZO, density of 5.14 g cm⁻³) are compared. Theoretical specific capacity of each CAM is assumed. Each point (area capacity) indicates the achievable specific energy and the internal resistance requirement for 90% energy efficiency at a rate of 1C. A thickness of 20 µm of lithium foil is used for this calculation. Comparison is carried out at equal current density, that is, equal area capacity. Hence, variation of the cathode composite thickness is required to set cell capacity to 1.0, 1.3, 1.8, 2.7, 4.0, 6.0 or 10.0 mAh cm⁻² (low to high specific energy). Values of 200, 50 or 20 µm solid electrolyte, 25 vol%, 50 vol% or 75 vol% volume fraction φCAM of CAM in the cathode composite and the addition of aluminium and copper foil current collectors (each 15 µm thick) are compared by modifying the input parameters in Supplementary Data 3."
+  },
+  {
+   "page": 10,
+   "type": "table",
+   "box": [
+    42,
+    59,
+    552,
+    436
+   ],
+   "caption": "Table 4 | Research targets to achieve high energy and power ASSBs"
+  }
+ ],
+ "866a371e6ed30c87a7e4fffe26d7433cc4ae65a5ac5206575171dfda6921e0bb.pdf": [
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    77,
+    86,
+    537,
+    381
+   ],
+   "caption": "Figure 1. Conceptual Diagram of the Primary Predictors and Outcomes of Interest"
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    75,
+    83,
+    417,
+    210
+   ],
+   "caption": "Figure 2. Thrive Model"
+  },
+  {
+   "page": 5,
+   "type": "table",
+   "box": [
+    71,
+    69,
+    539,
+    311
+   ],
+   "caption": null
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    77,
+    129,
+    293,
+    283
+   ],
+   "caption": "A Year 3 Bayley cognitive scores"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    77,
+    305,
+    293,
+    460
+   ],
+   "caption": "B Year 3 Bayley language scores"
+  },
+  {
+   "page": 6,
+   "type": "chart",
+   "box": [
+    77,
+    485,
+    294,
+    638
+   ],
+   "caption": "C Year 2 ITSEA internalizing scores"
+  },
+  {
+   "page": 6,
+   "type": "image",
+   "box": [
+    316,
+    123,
+    536,
+    339
+   ],
+   "caption": "Figure 4. Thrive Factor as a Mediator of the Association Between Prenatal Social Disadvantage and Year 3 Bayley Cognitive Composite and Total Gray Matter Volume A Year 3 Bayley cognitive composite B Total gray matter volume (relative to intracranial volume)"
+  }
+ ],
+ "10_1021_jacs_6c05318.pdf": [
+  {
+   "page": 1,
+   "type": "image",
+   "box": [
+    516,
+    677,
+    553,
+    735
+   ],
+   "caption": null
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    124,
+    58,
+    483,
+    317
+   ],
+   "caption": "Figure 1. (a) Carbon nanotube first discovered in 1991. (b) Nonalternant carbon nanotube (Haeckelite tube) proposed in 2000. (c) Representative CPPs and cyclonaphthylenes. (d) Fully nonalternant cyclo-para-azulene (CPAs) synthesized in this work."
+  },
+  {
+   "page": 2,
+   "type": "image",
+   "box": [
+    143,
+    372,
+    462,
+    596
+   ],
+   "caption": "Scheme 1. Synthetic Route towards [8]CPA and [10]CPAa"
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    128,
+    60,
+    479,
+    259
+   ],
+   "caption": "Figure 2. (a) ¹H NMR spectra of [8]CPA and [10]CPA. MALDI-TOF MS spectra of (b) [8]CPA and (c) [10]CPA, respectively. The inset indicates the observed signal values (black) and simulated signal values (red)."
+  },
+  {
+   "page": 3,
+   "type": "image",
+   "box": [
+    128,
+    295,
+    480,
+    505
+   ],
+   "caption": "Figure 3. Single-crystal analysis of [8]CPA. (a, b) Top and side views of [8]CPA. (c) Repeating unit of [8]CPA in one unit cell from the top view. (d, e) Side and top views of the packing structure of [8]CPA."
+  },
+  {
+   "page": 4,
+   "type": "image",
+   "box": [
+    125,
+    59,
+    478,
+    526
+   ],
+   "caption": "Figure 4. (a) Normalized UV−vis absorption spectra of [8]CPA and [10]CPA in DCM. The inset shows the enlarged absorption in the range of 535−1000 nm. (b) Normalized fluorescence spectra of [8]CPA and [10]CPA in DCM. (c) Calculated HOMO−LUMO gap of [8]CPA, [10]CPA and [n]CPPs (n = 4−13). (d) Comparison of DFT-calculated frontier molecular orbitals of [8]CPA and [10]CPA, their corresponding linear counterparts and benzenoid [8]CaNAP and [10]CaNAP at B3LYP/6-31g(d) level."
+  }
+ ]
+}

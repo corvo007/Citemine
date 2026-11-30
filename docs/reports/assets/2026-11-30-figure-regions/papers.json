@@ -1,0 +1,252 @@
+{
+ "selection": "random.sample(sorted(data/papers/*.pdf), 40) with random.seed(20261130), Python 3, over the 1,135 PDFs in the library on 2026-11-30",
+ "external": [
+  {
+   "file": "10_1021_jacs_6c05318.pdf",
+   "doi": "10.1021/jacs.6c05318",
+   "note": "not in the library; the paper the caption fix started from, passed to snapshot as an extra path"
+  }
+ ],
+ "papers": [
+  {
+   "hash": "41cdc4b6fa2ff0e73a9da90f61e956a3eefcd7ea180a7d81ad6c9140290bcf61",
+   "doi": "10.1021/jacs.7b06327",
+   "year": 2017,
+   "title": "Influence of Lattice Polarizability on the Ionic Conductivity in the Lithium Superionic Argyrodites Li 6 PS 5 X (X = Cl, Br, I)"
+  },
+  {
+   "hash": "1b57f3d3618b65cac89237a4de36139a6ec4264204fb45d6c80cf53e101154a2",
+   "doi": "10.1177/00380407261424502",
+   "year": 2026,
+   "title": "Intergenerational Educational Mobility in Scandinavia and the United States"
+  },
+  {
+   "hash": "9b166c84796db7faadaee2c38944c0295ed750d2bf89aab971b815344e472029",
+   "doi": "10.4103/0019-5545.94636",
+   "year": 2012,
+   "title": "Homosexuality and India"
+  },
+  {
+   "hash": "a38e5b0797f3d5c3cc463f80e7f4357cbc7db67bb7426a3c1a8c1612d0f69f76",
+   "doi": "10.1038/s41586-023-05970-4",
+   "year": 2023,
+   "title": "Dendrite initiation and propagation in lithium metal solid-state batteries"
+  },
+  {
+   "hash": "8bdf11776969f0d046aa40ac95a075bc7930e5370e65b47db786854020fc8260",
+   "doi": "10.1039/d3ee00084b",
+   "year": 2023,
+   "title": "Distinct thermal runaway mechanisms of sulfide-based all-solid-state batteries"
+  },
+  {
+   "hash": "2abfc7991519be2b8ce30215905516fdb593218b7bf59e50ece0d8a088a7c4d5",
+   "doi": "10.48550/arXiv.2004.04906",
+   "year": 2020,
+   "title": "Dense Passage Retrieval for Open-Domain Question Answering"
+  },
+  {
+   "hash": "5109acd49dce67c702e88edd8405fa1b3181669697cc17397c5425e264761a2a",
+   "doi": "10.1023/a:1023253309343",
+   "year": 2003,
+   "title": "A Critical Assessment of Boron Target Compounds for Boron Neutron Capture Therapy"
+  },
+  {
+   "hash": "900dcb8803b4aa002e10bfd53e678a1a44d2c927112494fb2aeffd4fef023a72",
+   "doi": "10.1021/acs.molpharmaceut.1c00882",
+   "year": 2022,
+   "title": "Dodecaborate-Encapsulated Extracellular Vesicles with Modification of Cell-Penetrating Peptides for Enhancing Macropinocytotic Cellular Uptake and Biological Activity in Boron Neutron Capture Therapy"
+  },
+  {
+   "hash": "01ac6954935d93aacd47d03315845b8cba282b389d7676715778a0c7b8234da8",
+   "doi": "10.3390/su12239804",
+   "year": 2020,
+   "title": "Social Isolation and Stress as Predictors of Productivity Perception and Remote Work Satisfaction during the COVID-19 Pandemic: The Role of Concern about the Virus in a Moderated Double Mediation"
+  },
+  {
+   "hash": "6187670a1c2410af2e0f547b52d0011e6e494a9f65579ef6d2166d081c7abe49",
+   "doi": "10.1055/s-0037-1612112",
+   "year": 2019,
+   "title": "Copper-Catalyzed ortho-Radiofluorination of Aromatic C–H Bonds"
+  },
+  {
+   "hash": "2e519cb2dc6a60a57f47bf01a506ef17995744bcf9fe862d71b4b120e8e85a3f",
+   "doi": "10.1111/1468-4446.12277",
+   "year": 2017,
+   "title": "Are postgraduate qualifications the ‘new frontier of social mobility’?"
+  },
+  {
+   "hash": "6ffbbb3809b7362c1ab2f91cb17797b30bef2bddc092797d80550400f281ef21",
+   "doi": "10.26434/chemrxiv-2024-r4bzn",
+   "year": 2024,
+   "title": "Catalyst-free photochemical fluorination of C-H bonds of aromatic carbonyl compounds"
+  },
+  {
+   "hash": "a07f8a3e902757c9a2c13aa0fdef1ab7dcf1cd88ef6acb783c0c40b80c8f0754",
+   "doi": "10.1111/j.1467-8543.2009.00723.x",
+   "year": 2009,
+   "title": "Publication Selection Bias in Minimum‐Wage Research? A Meta‐Regression Analysis"
+  },
+  {
+   "hash": "b1dd9eaeda046003d5421d8011515153242d8a95ec753a9c83a9a9d8141d5617",
+   "doi": "10.1081/tma-120003723",
+   "year": 2002,
+   "title": "LIMITATIONS AND PROSPECTS OF BIOLOGICAL ELECTRON PROBE X-RAY MICROANALYSIS"
+  },
+  {
+   "hash": "7ec0b54300a4203a23cf37c273ae762b1eb7708533e4b8b54151224372a18f25",
+   "doi": "10.55674/cs.v18i2.265802",
+   "year": 2026,
+   "title": "Lipid nanoparticles for mR delivery: from rational design and manufacturing to clinical translation"
+  },
+  {
+   "hash": "212a73782ad5fa7c73513ffd142b94a9764f1613daac6da5101a85ac2c78d7e6",
+   "doi": "10.1111/j.0963-7214.2004.00276.x",
+   "year": 2004,
+   "title": "Children's Search for Gender Cues"
+  },
+  {
+   "hash": "ee720f9021fb95861442e77a14bfb3a6adeb8554bdd421361a64ff47f283c8e6",
+   "doi": "10.1021/cm203303y",
+   "year": 2011,
+   "title": "First Principles Study of the Li 10 GeP 2 S 12 Lithium Super Ionic Conductor Material"
+  },
+  {
+   "hash": "0d03b3ab4304c2e2876c625535799abbc606b3373b849efb31d311a7232a9438",
+   "doi": "10.1002/ctm2.1285",
+   "year": 2023,
+   "title": "Cell membrane‐coated nanoparticles for the treatment of cancer"
+  },
+  {
+   "hash": "20d82dc8ba8e93534a4759139129fc5df90a99aaec4cb8f3e588e9facd001bbb",
+   "doi": "10.1111/dom.70531",
+   "year": 2026,
+   "title": "A treat-to-target approach for obesity management: A post hoc analysis of the SURMOUNT-5 trial."
+  },
+  {
+   "hash": "5fc4ab146f0538494a506521585d764bd129f93c2aff334759c9d3052cb9d53a",
+   "doi": "10.1021/nl400778q",
+   "year": 2013,
+   "title": "Statistical Study of Deep Sub-Micron Dual-Gated Field-Effect Transistors on Monolayer CVD Molybdenum Disulfide Films"
+  },
+  {
+   "hash": "bbcc864f22c7b3282b469e9e29bdc96cbf6f37d954be4c58f7190c6590c974af",
+   "doi": "10.1111/J.1751-9004.2011.00399.X",
+   "year": 2011,
+   "title": "From Pink Frilly Dresses to ‘One of the Boys’: A Social-Cognitive Analysis of Gender Identity Development and Gender Bias"
+  },
+  {
+   "hash": "98d9ca754d9dc529e36db1e7042b8deb020a3eca20ea014574f4fff67245ba9e",
+   "doi": "10.1016/s2213-8587(25)00226-8",
+   "year": 2025,
+   "title": "Once-weekly semaglutide 7·2 mg in adults with obesity (STEP UP): a randomised, controlled, phase 3b trial."
+  },
+  {
+   "hash": "606b4a3419b20ae8950897d7e92212f8bfb32ac307a1a7beeebeba23af66817f",
+   "doi": "10.2307/3579235",
+   "year": 1995,
+   "title": "A Novel Approach to the Microdosimetry of Neutron Capture Therapy. Part I. High-Resolution Quantitative Autoradiography Applied to Microdosimetry in Neutron Capture Therapy"
+  },
+  {
+   "hash": "5a31ba2c4f9a2079ecc9eca07321022220ff170a2bfc81a4f6fd5276ab7f2940",
+   "doi": "10.1023/a:1015737010621",
+   "year": 2002,
+   "title": "Determination of the Subcellular Distribution of Mercaptoundecahydro-closo-dodecaborate (BSH) in Human Glioblastoma Multiforme by Electron Microscopy"
+  },
+  {
+   "hash": "1e4f1fba5bba16108f4c83cc2a3610ac20253e4417084b220371d917355451f9",
+   "doi": "10.48550/arxiv.2410.02694",
+   "year": 2024,
+   "title": "HELMET: How to Evaluate Long-Context Language Models Effectively and Thoroughly"
+  },
+  {
+   "hash": "666ed1bb172a29c9f476cc673d5a790c6a5c6388c86b93337d00cc386cc15495",
+   "doi": "10.55606/bijmt.v5i2.4724",
+   "year": 2025,
+   "title": "The Future of Work : Exploring the Impact of Remote and Hybrid Work Models on Employee Productivity and Well-Being"
+  },
+  {
+   "hash": "5ee13a834f52f9e7c6957057f2ae8cb10c8ea6ee246f4cc2167c27c2dadea2a5",
+   "doi": "10.1667/RR2148.1",
+   "year": 2011,
+   "title": "“Sequential” Boron Neutron Capture Therapy (BNCT): A Novel Approach to BNCT for the Treatment of Oral Cancer in the Hamster Cheek Pouch Model"
+  },
+  {
+   "hash": "a29f74a421d550bd097d8556bc7e90cd32aa741a2fe70fe6ffd14063133a03f9",
+   "doi": "10.1007/BF02699931",
+   "year": 2003,
+   "title": "Accelerator-based epithermal neutron sources for boron neutron capture therapy of brain tumors"
+  },
+  {
+   "hash": "2b4076aac9351aa2eaa141f2e3e351753ace5ff397655cff9b8359ef8b78dffc",
+   "doi": "10.1145/3406865.3418370",
+   "year": 2020,
+   "title": "Examining the Class Ceiling of Large Technology Companies"
+  },
+  {
+   "hash": "7bfaa85bd954fb316bebe07d43d9103ece2f6d427f7b1b7ed1096caa1217f155",
+   "doi": "10.1023/a:1005785718533",
+   "year": 1997,
+   "title": "Pharmacokinetics and boron uptake of BSH (Na2B12H11SH) in patients with intracranial tumors"
+  },
+  {
+   "hash": "8fff05e7d5b60b83400f5337494dda5855ccda1e2b30deaeb932b8eabed591e2",
+   "doi": "10.1021/acs.joc.2c02575",
+   "year": 2023,
+   "title": "Amide-Ligand-Promoted Silver-Catalyzed C-H Fluorination via Radical/Polar Crossover."
+  },
+  {
+   "hash": "8220566d707e1e5de12fd1f217eed9fde16dc93c2ef985df463d3b43e1809ddc",
+   "doi": "10.1126/science.aat7693",
+   "year": 2019,
+   "title": "Large-scale GWAS reveals insights into the genetic architecture of same-sex sexual behavior"
+  },
+  {
+   "hash": "3e26049fb291bba3bbbca9fe5772837e0d0b6b02ae3365d4f25352e73c3eae28",
+   "doi": "10.1007/s41605-025-00553-5",
+   "year": 2025,
+   "title": "BNCT02 accelerator beam commissioning"
+  },
+  {
+   "hash": "1f0cb4eee4457aa817b13178bc280423f25f67a0bc130e53c41b677c245252f1",
+   "doi": "10.1021/acs.jmedchem.3c00493",
+   "year": 2023,
+   "title": "Design and Evaluation of a Low Hydrogen Bond Donor Count Fragment Screening Set to Aid Hit Generation of PROTACs Intended for Oral Delivery"
+  },
+  {
+   "hash": "81f5cb559430c637e634d157650af3fc95d11c18a1f07ea7ae4adac07c602090",
+   "doi": "10.1021/acsami.2c19414",
+   "year": 2023,
+   "title": "Degradation Analysis by X-ray Absorption Spectroscopy for LiNbO3 Coating of Sulfide-Based All-Solid-State Battery Cathode"
+  },
+  {
+   "hash": "d34f6f5dfa8467fd99bbe4a93e54c45975f96bdf331de6f595282cb7685a7bef",
+   "doi": "10.1021/acs.accounts.0c00874",
+   "year": 2021,
+   "title": "Innovative Approaches to Li-Argyrodite Solid Electrolytes for All-Solid-State Lithium Batteries."
+  },
+  {
+   "hash": "f882edc348ae472265266cdd5313c6388283b929a19b02f5b6a1843ecd82ed58",
+   "doi": null,
+   "year": 2025,
+   "title": "Semantic Integrity Matters: Benchmarking and Preserving High-Density Reasoning in KV Cache Compression"
+  },
+  {
+   "hash": "969e7c64c7a0831c98b8144c7ae196a057ccdf6d67629c8f66096ea2fcf40f12",
+   "doi": "10.7326/annals-24-03609",
+   "year": 2025,
+   "title": "The Cost-Effectiveness of Semaglutide and Tirzepatide for Patients With Knee Osteoarthritis and Obesity."
+  },
+  {
+   "hash": "3c712a25cc9ec509b3083c6ac578cd8d748ee49bde39556305a1af5b28a37cb3",
+   "doi": "10.1038/s41560-020-0565-1",
+   "year": 2020,
+   "title": "Benchmarking the performance of all-solid-state lithium batteries"
+  },
+  {
+   "hash": "866a371e6ed30c87a7e4fffe26d7433cc4ae65a5ac5206575171dfda6921e0bb",
+   "doi": "10.1001/jamapediatrics.2024.0143",
+   "year": 2024,
+   "title": "Basic Environmental Supports for Positive Brain and Cognitive Development in the First Year of Life."
+  }
+ ]
+}
