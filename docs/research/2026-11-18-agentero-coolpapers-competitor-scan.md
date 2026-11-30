@@ -251,7 +251,13 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 | `cli` | 无头 CLI `agentero`（`vault` / `sync` / `mcp serve` 等），与桌面、MCP 共用 core 的数据操作 | 4,255 |
 | `src/` | React 19 前端：Dockview 7.0.4 多面板、EmbedPDF（PDFium WASM）阅读器、Plate 编辑器、CodeMirror、onnxruntime-web | 27.6 万（`components/` 15.4 万，其中阅读器 `viewer/` 4.6 万；`lib/` 11.6 万，其中 `lib/pdf/` 3.7 万） |
 
-IPC 类型由 specta 从 Rust 导出到 `src/lib/core/bindings.ts`。前端行数约为全部 Rust 的 1.4 倍：PDF 阅读、版面分析、翻译叠层仍在 WebView 里（§3.3 第 2 条）。测试：Rust 有 290 个文件带 `#[cfg(test)]`，前端 441 个测试文件放在根目录 `test/`。
+IPC 类型由 specta 从 Rust 导出到 `src/lib/core/bindings.ts`。
+
+前端跑在系统 WebView 里（macOS 是 WKWebView），和宿主同属一个应用进程组，没有网络端口，四条通道都由 Tauri 注入的 JS 桥接到宿主：命令（`invoke`，308 个）、事件（宿主推给前端，`events_contract.rs` 登记 52 种，如 `job:offer`、`agent:*`）、流式通道（`ipc::Channel`，翻译与 Zotero 同步 3 处）、5 个自定义 URI scheme（`agentero-web` / `-html` / `-model` / `-arxiv` / `-pwc`，供嵌入网页、加载模型文件）。「前端直接写盘」也是 IPC：`@tauri-apps/plugin-fs` 的 `writeTextFile` 等是 fs 插件暴露的通用命令，真正落盘的是宿主，但写什么、写到哪由前端代码决定。授权在 `src-tauri/capabilities/default.json`：主窗口及各子窗口有读、写、删除、改名、建目录权限，范围是 `$HOME/**`、`$DOCUMENT/**`、`$DESKTOP/**`、`$DOWNLOAD/**`，打开家目录外的库时再由 `vault_session/fs_scope.rs` 追加；`tauri.conf.json` 的 `csp` 为 `null`。也就是说前端一旦被注入脚本，影响面是整个家目录；嵌入的外部论文页能否调到 IPC 没有核实。CiteMine 对照：前端是普通网页，经 HTTP 与 SSE 访问 `127.0.0.1:3000` 的守护进程，碰不到磁盘；Electron 壳开了 `contextIsolation`、`sandbox`、关了 `nodeIntegration`，`preload.cts` 只暴露一个函数（界面语言变化通知外壳）。所以我们的前端能单独托管、能放进 Docker，它的不能（§10.3）。
+
+**前端写盘和磁盘监听怎么不打架**（用户问，12-01）：宿主每个窗口开一个递归监听（`features/vault/watcher/`，`notify-debouncer-full`，防抖 300 ms），把改动以 `vault:file-changed` 发回该窗口；监听本身不分辨是谁写的，分辨全在前端，而且各模块各写一套：批注记「3 秒内我写过这个路径」（`pdf/selection/marks-io.ts` `markSelfWrite`），双链记「4 秒内我写过、写的是这段内容」（`wiki/store.ts` `trackSelfWrittenPath`），另记应用内改名事务涉及的路径；窗口失焦时事件先缓存，回到前台再处理（`vault/file-change-gate.ts`）。编辑器存盘是「先读盘、比对、再写」两次 IPC（`workspace/persistence.ts` `persistTextLike`）：盘上内容既不是上次存的、也不是本窗口刚写的，就不写并弹「已被外部修改：载入磁盘版 / 保留草稿」。读和写之间没有锁，Agent 恰好在这个间隙写入会被覆盖；而 Agent 与 CLI 经 core 写文件时用的是 `if_revision` 版本比较（§10.3），同一份文件有两套并发规则。按时间窗口判回声，慢盘或网盘同步目录上回声晚于 3–4 秒就会被当成外部修改。这一块出过的事：`#278`（批注回声抑制）、`#276`（自动保存触发全量双链重建）、`#842`（导入触发多轮全库重扫，OneDrive 库卡顿）、`#965`（同一笔记分屏保存静默覆盖另一面板）、`#1169`（点双链覆盖已写内容），均已关闭。CiteMine 没有这层问题：写入都在守护进程里，前端不写盘，也没有监听库目录。
+
+对照 VS Code（`src/vs/platform/files/common/fileService.ts`，12-01 读 main）：打开文件时记下 mtime 与 etag（mtime + 大小），存盘时由唯一的文件服务先 `stat`，mtime 前进且 etag 不同就再比一次内容，不同则报 `FILE_MODIFIED_SINCE`，界面给「比较 / 覆盖」；同一文件的写入在服务里排队；自己写入的回声按存盘后的 stat 认，不按时间窗口；临时文件加改名的原子写是可选项，由文件系统提供方决定。它的检查和写入之间同样没有锁，外部进程照样能挤进来，差别是只在一处做、窗口小、不靠计时。Agentero 其实已有对的零件：core 的 `fs/store.rs` `atomic_write`（临时文件 + 改名，19 个文件在用，另有 `research_table` 与 `wiki/edit_txn.rs` 各一份自己的实现）和 CLI / MCP 的 `if_revision`；编辑器存盘没用它们，走 `plugin-fs` 原地覆盖。监听还反过来妨碍原子写：临时文件加改名会被报成「未核实的改名」提示，于是 `citing.rs:234` 的缓存索性原地写，`edit_txn.rs` 则给临时文件起 `.agentero-rename-` 前缀让监听认出来。要补的是把编辑器存盘收进宿主的一个命令（按路径排队、比版本、原子写），回声按写后版本认。但在「文件夹即本体」的设计下，外部编辑器、网盘同步和 Agent 自带的文件工具（Claude Code 的 Edit 直接改 `NOTES.md`）都绕过应用，丢失更新只能事后发现，不能防住。前端行数约为全部 Rust 的 1.4 倍：PDF 阅读、版面分析、翻译叠层仍在 WebView 里（§3.3 第 2 条）。测试：Rust 有 290 个文件带 `#[cfg(test)]`，前端 441 个测试文件放在根目录 `test/`。
 
 core 按领域分目录：`paper/` 4.6 万（`import/` 1.7 万，含机构代理、下载、元数据识别、Zotero / 网页 / OpenReview 导入；`analyze/` 8.6k，含正文解析、引用解析、反向引用扫描；`catalog/` 6.4k；`scholar_api/` 5.7k；`discovery/` 5.3k，含 arXiv RSS、Cool Papers、PwC），`markdown/` 1.1 万，`pdf/` 9.7k，`sync/` 8.5k，`vault/` 5.7k，`translate/` 4.3k，`research_table/` 2.6k，`evidence/` 1.9k，`context/` 1.4k，`decision/` 1.9k（jEV / Clef 决策层，模块注释写明目前没有宿主模块注册使用）。
 
@@ -305,6 +311,8 @@ core 按领域分目录：`paper/` 4.6 万（`import/` 1.7 万，含机构代理
 
 另有一项看着像第 4 层、其实是迁移没做完：**云端正文引擎 CLI 用不了**。引擎框架（trait、按后端名查找的运行时注册表、本地 liteparse）在 core；MinerU、Paddle、OpenAI 兼容 VLM 和内置云端四个引擎的实现留在 `src-tauri/src/features/paper/analyze/body_engines/`，只在桌面启动和每次改设置时由 `register_body_engines()` 与 `configure_parser()` 登记。CLI 只依赖 `agentero-core`，不链接这几个文件，也不调登记；`paper extract` 调同一个 `parse_paper_body`，进程里配置为空，`engine_for("")` 查不到就回退 liteparse，不报错也不 warn，且 `extract` 没有 `--provider` 参数。这几个文件已不碰 Tauri：它们依赖的 `crate::core::*`、`layout::hosted::*` 都只是 core 的再导出，共用的凭证池 `layout.providerConfigs` 也已能由 core 的 `layout_analyze/settings.rs` 无头读取。来由是 `#1123`（11-14 提、11-18 关，commit `97d0c8fb7`）只要求无头版面分析，作者把 Paddle / MinerU 的云端任务执行器从宿主迁到 core；正文引擎正是这两个执行器上的薄层（同一个云端任务，读结果的方式不同），却没跟着搬。说得通的例外只有内置云端：它的 API key 在编译时注入桌面版，注释写明 key 不出宿主进程。对照第一原则 #3（迁移要完整）与我们「降级必须 warn」的规则。
 
+**能不能进 Docker**（用户问，12-01）：仓库里没有 Dockerfile 或官方镜像；0.19.2 的发行包有 Linux x86_64 / aarch64 的无头 CLI。能装进容器的只是「库目录 + CLI + MCP」这一半：DOI 导入、`paper extract`（liteparse）、`paper analyze`（云端版面）、搜索与读取、同步都能跑，但导入后不会自动处理（没有任务队列），第 4 层那些也都没有。界面进不去：前端靠 308 个 Tauri IPC 命令和 `plugin-fs` 直接读写磁盘，没有 HTTP API，换成网页版等于重写这一层；它的「服务器」方案是 SSH 远程库加 SSH 工作区派任务（`delegate`）。另一个硬限制：MCP 的 HTTP 只允许绑定回环地址（`agentero-mcp/src/server.rs` `parse_loopback_listen` 拒绝 `0.0.0.0`），容器的端口映射到不了容器内的回环，只能 `docker exec -i … agentero mcp serve` 走 stdio，或在容器里另加转发。CiteMine 这边已有 `Dockerfile` 与 `compose.yaml`（守护进程、网页界面与 MCP 同一个进程，`CITEMINE_HOST=0.0.0.0`，远程访问用 `CITEMINE_AUTH_TOKEN`），按 `docs/plans/2026-10-27-docker-distribution-and-runtime-settings.md` 已在 Colima 容器里验证；镜像目前只出 amd64，Docker Desktop 与原生 Linux Docker 未测。
+
 前三层是设计选择：MCP 面向外部 Agent，按最小权限给、按稳定性分级，说得通。第四层才是真缺口，和 §3.3 第 2 条（`#1123`：无头 CLI / MCP 生成不了 `layout.json`）是同一个根因。CiteMine 的提取与检索都在守护进程里，前端只做界面，没有这种「只有界面能做」的功能。
 
 ### 10.4 任务与集成
@@ -347,6 +355,9 @@ core `features/markdown/wiki/`（约 9,700 行）管语法、索引、解析与�
 - **改名**：在应用里移动文件或目录走 `wiki_move`：按移动前的索引只改已解析链接的目标字节区间，连同 `::research-table` 的 `path` 属性，多文件原子写、失败回滚（`edit_txn.rs`）。在 Finder 里改名由文件监听发现，先出修复预览，`autoUpdateInternalLinks` 默认 `ask`。标题改名是单独的显式操作，普通保存不触发跨文件改写。`doctor` 生成坏链修复计划，Agent 给的修复建议也走同一条校验路径。
 - **界面**：`[[` 触发补全（`completion.ts`，PDF 锚点另有 `pdf-anchor-completion.ts`），链接是 Plate 内联节点；嵌入用只读子渲染器显示，按目标文件路径订阅刷新；反向链接只在编辑器底栏列出（`editor-status-info.tsx`）。依赖里没有图可视化库，没找到关系图谱视图。§3.3 第 7 条记的 `#1169`（点双链重复建同名笔记、清空内容）已于 11-20 关闭。
 
+- **双链拖出来的功能做到哪**（用户问，12-01）：正向与反向链接有，都不走数据库查询：反向是内存反查表的一次查找，正向是这篇的出边列表。每次有文件变化，先重读这几个文件，再在内存里把全部链接重新解析一遍（`apply_known_paths`），没建出来的页面一旦建好，指向它的链接下一轮就变成已解析；反查表按已解析的目标路径建，未建页面在表里查不到「谁链向我」。点不存在的链接会新建笔记，`#1169` 正是这里出的事：新建路径由链接文字 slug 化（`[[foo bar]]` → `notes/foo-bar.md`），解析器不把空格与 `-` 视为等价，建完仍解析不到，每次点击都重新创建、截断覆盖；这次写入又绕过了编辑器的自写登记，监听把它当外部修改，打开的笔记被原地重载成空白。没有未链接提及（源码与界面文案都搜不到）：这要对每个页面的标题和别名全库做文本匹配，并排除已链接的位置，在按空格切词、无索引的检索上做，中文标题既慢又不准。
+- **内存索引的代价与循环风险**（用户问，12-01）：笔记类产品把链接图放内存是常规做法，问题不在这里。§10.7 实测 3,000 篇加 300 篇概念笔记、约 2.3 万条链接全量重建 0.46 s、CLI 峰值内存 77 MB（含约 15 MB 进程底数）；线性外推 3 万篇约 5 s、六七百 MB，属外推。真正的成本是每次文件变化都把全部链接重解析一遍，以及监听触发的重建风暴（`#276` 自动保存触发全量重建、`#842` 导入触发多轮全库重扫）。循环风险分三处：嵌入互相包含有防护（`lib/wiki/embed.ts` 按祖先链判环，最深 4 层）；链接解析只查表、不顺着链接走，不会循环；风险在「写盘 → 监听 → 处理 → 又写盘」的反馈环，防线只有按时间窗口认回声和各功能自己的标记，不是结构上的不变量，历史上出的是重建风暴而非死循环。另一类是任务状态机的重试循环：`#1059` 把 arXiv 源码包的 404 / 410 记成可重试，每次准备都重放同一个 404，正文解析一直被挡住，11-10 改成终态。CiteMine 没有监听库目录，检索索引由守护进程这一个写入者在事务里写，不存在文件事件引起的反馈环。
+
 对 CiteMine 无可借用之处：我们不做笔记。
 
 ### 10.7 性能实测（2026-12-01）
@@ -384,6 +395,8 @@ core `features/markdown/wiki/`（约 9,700 行）管语法、索引、解析与�
 ### 10.9 判断
 
 不改变 §5、§6 的结论。Agentero 的结构是「本地文件夹 + 元数据 SQLite + 桌面壳 + 外接 Agent」，正文与检索是给 Agent 读文件的辅助层；CiteMine 是「守护进程 + 证据库（段落、FTS、向量）」，论文文件只是来源。数据本体不同，是 §3.3 各条差异的源头。11-18 记的问题修了两条（TeX 进了 evidence 检索、WebView 任务改为单窗口认领），其余未变：无索引、按空格切词、元数据两处落点、重活在前端。§10.5 还能看到同一规则在 TS 与 Rust 各写一份（翻译 prompt、科研表格格式、frontmatter 解析），是第一原则 #5 的反例：前端能直接写盘，Agent / CLI 又要走 core，同一份文件就有了两个写入者。
+
+用户的经验判断（12-01）：全家桶很少做得好，大而全、处处缺一点、稳定性差，不如小而精；笔记软件几百款都学双链，做好 all in one 的只有 Notion。本节给这条经验一个结构上的解释：all in one 做得好，是因为「全」都是同一个原语上的不同视图（Notion 的块与数据库，同步与权限只做一次）；做不好，是因为「全」是几个各有数据格式和写入者的子系统拼在一起。Agentero 属于后者：阅读器、翻译、编辑器、表格、LaTeX、Agent 宿主各有格式，同一个文件夹有三类写入者（前端、core、外部工具），§10.1 的监听回声、§10.3 的迁移残留、§10.8 的双份实现都出在接缝上。对 CiteMine 的含义不是「永远不扩」，而是只沿同一个原语扩：论文段落、临床试验记录、监管与领域库记录都是带出处的证据对象，走同一条检索与引用链；需要新原语的（笔记、阅读页、LaTeX）照旧不做。
 
 ---
 
