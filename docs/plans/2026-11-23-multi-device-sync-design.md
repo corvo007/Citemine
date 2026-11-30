@@ -1,7 +1,7 @@
 # 双机接力与跨设备同步架构设计
 
 > 日期：2026-11-23
-> 状态：设计完成；**阶段 1（单服务器远程部署）已于 2026-11-27 实施**（按用户 11-27 指示改用前后端可分离 + `CITEMINE_AUTH_TOKEN` Bearer 鉴权、`CITEMINE_ALLOWED_ORIGINS` CORS、SSE 20s 心跳与 `X-Accel-Buffering: no`、浏览器扩展远程 HTTPS + 多连接器、`CITEMINE_URL` 远程 CLI/MCP 与文档说明；11-28 审查后改为 `*` 主机 / 来源不配 token 拒绝启动、删去按 Host 拦远程关机、重新配对替换旧配对，见 `docs/reports/2026-11-28-gemini-11-27-work-review.md`；下文 §4.1 的可信代理头方案已被 token 取代，验收项未跑）；**阶段 2（S3 接力同步）仍搁置**（开源发布后再做，见 `docs/plans/shelved.md`）。11-23 复审修订：阶段 2 定为「快照 + 二进制差分」，按论文打包版不排期（§3.6）；补运行中任务的交接规则；`dr_events` 体积以 DR 事件去重落地后为准
+> 状态：设计完成；**阶段 1（单服务器远程部署）已于 2026-11-27 实施**（按用户 11-27 指示改用前后端可分离 + `CITEMINE_AUTH_TOKEN` Bearer 鉴权、`CITEMINE_ALLOWED_ORIGINS` CORS、SSE 20s 心跳与 `X-Accel-Buffering: no`、浏览器扩展远程 HTTPS + 多连接器、`CITEMINE_URL` 远程 CLI/MCP 与文档说明；11-28 审查后改为 `*` 主机 / 来源不配 token 拒绝启动、删去按 Host 拦远程关机、重新配对替换旧配对，见 `docs/reports/2026-11-28-gemini-11-27-work-review.md`；下文 §4.1 的可信代理头方案已被 token 取代，验收项未跑；12-01 记入手机 / iPad 用 PWA 的待办，见 §4.1.1）；**阶段 2（S3 接力同步）仍搁置**（开源发布后再做，见 `docs/plans/shelved.md`）。11-23 复审修订：阶段 2 定为「快照 + 二进制差分」，按论文打包版不排期（§3.6）；补运行中任务的交接规则；`dr_events` 体积以 DR 事件去重落地后为准
 > 商业化（官方托管版）：`docs/plans/2026-11-23-hosted-sync-commercial.md`
 > 依赖：`docs/plans/2026-11-23-dr-event-storage-dedup.md`（证据每运行只存一份、done 运行检查点 7 天清理），阶段 2 在它之后实施。**11-23 已实施**（`ec793137`、`cce049b2`），去重后快照实测见 §3.6
 > 研究类型：Directional（方向探索型）
@@ -305,6 +305,31 @@ flowchart LR
    - `extensions/citemine-connector/background.js` 放开正则，允许 `https://<host>(:<port>)?` 与本机 `http://(127.0.0.1|localhost):\d+`（拒绝非本机明文 HTTP，避免 HTTP/1.1 6 连接池饥饿与 token 明文传输）；
    - `src/Services/BrowserConnector/Bridge.ts` 从单凭据文件升级为多连接器注册表 `connectors[]`（按 `connectorId` 区分，支持「手动推入 `/request`」多端并存，自动后台抓取优先路由至当前在线的活跃/主连接器，避免 B 机配对踢掉 A 机）。
 5. **CLI / MCP 远端指针（可选）**：`src/Lib/Server/DaemonClient.ts` 支持 `CITEMINE_URL`，设置时跳过本地 `ensureDaemon()` 直接请求远端（经 Tailscale Serve 的请求同样会被注入身份头，不需要令牌）。
+
+#### 4.1.1 手机 / iPad：PWA（12-01 记入待办，未排期）
+
+**为什么是 PWA，不套原生 WebView 壳**（12-01 讨论，用户：「哦，pwa是吧，可以，加个代办」）：手机上跑不了后端（Node 守护进程、SQLite + LanceDB、docext 原生模块、7.5 GB 库），所以不管哪种形态，手机端都只是连常开主机的前端；阶段 1 已经让手机浏览器能连上。原生壳（Capacitor 等）在此之上独有的只是推送和上架分发，自用都用不上，反而多出这些事：
+- iOS 壳的页面来源是 `capacitor://localhost`，`CITEMINE_ALLOWED_ORIGINS` 只收 http/https（`LocalServerSecurity.ts` 的 `parseOriginEntry`），只能配 `*`（要求 token），或让壳直接加载服务器地址（等于浏览器）；
+- 打开 PDF 走 `window.open` + blob URL（`frontend/src/Lib/Api/AuthenticatedMedia.tsx`），WKWebView 默认不开新窗口，要写原生处理；
+- iOS 免费账号侧载 7 天过期，长期用要开发者账号；纯网页套壳上架有被拒风险。
+
+PWA 比浏览器标签页多的是：主屏幕图标、全屏无地址栏、在任务切换里单独一项。
+
+**要做的**：
+1. `frontend/public/` 加 `manifest.webmanifest`（`name` / `short_name` 为 CiteMine、`start_url: "/"`、`display: "standalone"`、`background_color` / `theme_color` 取浅色主题的 `--paper`）和 PNG 图标：192² 与 512² 从 `desktop/build/icon.png`（1024²）缩出，iOS 另要 180² 的 `apple-touch-icon`（不认 SVG）；
+2. `frontend/index.html` 加 `<link rel="manifest">`、`apple-touch-icon` 与 `theme-color`；
+3. 不写 service worker：没有离线场景（§3.1，用户 11-23：「不支持离线访问」）。Android Chrome 的安装条件实施时按当时文档核对。
+
+静态文件不经 token：`localServerSecurity` 只保护 `/api/*` 与 `/shutdown`，manifest 与图标由 `src/Lib/Server/Frontend.ts` 照常下发，只受 Host 白名单约束（`<node>.ts.net` 本来就要配）。
+
+**实施时实测**：
+- iOS 主屏幕 Web App 与 Safari 不共享 localStorage（WebKit 的行为，待实测）：装好后要在 PWA 里重新填一次服务器地址和 token；
+- 独立窗口模式下 `openAuthenticatedPdf` 用 blob 新窗口能否打开 PDF；
+- 切到后台再回来，SSE 断开后 `useRunRecovery` 能否接上正在跑的 DR。
+
+**前提**：先跑 §5 阶段 1 验收的「手机 / iPad 浏览器可正常查看 DR 与发起快搜」，手机布局先在浏览器里过关；PWA 只加安装能力，不修布局。
+
+**以后**：如果要做「DR 跑完通知」，iOS 16.4+ 的 Web Push 只对主屏幕 Web App 开放，同样走 PWA，不需要原生壳。
 
 ---
 
