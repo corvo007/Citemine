@@ -235,6 +235,158 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 
 ---
 
+## 10. 代码结构（2026-11-30 补记）
+
+用户想看整体结构。读的是 `main` `30002d32`（11-30，`package.json` 0.19.2，3,001★），另看了本机 0.19.2 建的测试库 `~/Documents/test`。11-18 读过的 `docs/architecture.md` 与 `docs/backend/*.md` 已从公开仓库移除，`docs/` 只剩用户文档站（`docs/usage/` 9 页），开发约定只剩 38 行的 `AGENTS.md`。
+
+### 10.1 包与分层
+
+一个 Cargo workspace 四个成员，加一个 React 前端（pnpm）。行数只数 `.rs` / `.ts` / `.tsx`：
+
+| 目录 | 作用 | 行数 |
+| --- | --- | --- |
+| `crates/agentero-core` | 不依赖 Tauri 的业务核心：论文导入 / 元数据 / 发现、Markdown 与双链、PDF 文字与版面索引、同步引擎、翻译、科研表格、证据层、`ops/` 操作清单 | 10.3 万 |
+| `src-tauri` | 桌面宿主：308 个 IPC 命令、任务队列、ACP Agent 宿主、窗口与 Vault 会话、各类集成 | 9.1 万 |
+| `crates/agentero-mcp` | MCP 服务的工具与资源 | 1,691 |
+| `cli` | 无头 CLI `agentero`（`vault` / `sync` / `mcp serve` 等），与桌面、MCP 共用 core 的数据操作 | 4,255 |
+| `src/` | React 19 前端：Dockview 7.0.4 多面板、EmbedPDF（PDFium WASM）阅读器、Plate 编辑器、CodeMirror、onnxruntime-web | 27.6 万（`components/` 15.4 万，其中阅读器 `viewer/` 4.6 万；`lib/` 11.6 万，其中 `lib/pdf/` 3.7 万） |
+
+IPC 类型由 specta 从 Rust 导出到 `src/lib/core/bindings.ts`。前端行数约为全部 Rust 的 1.4 倍：PDF 阅读、版面分析、翻译叠层仍在 WebView 里（§3.3 第 2 条）。测试：Rust 有 290 个文件带 `#[cfg(test)]`，前端 441 个测试文件放在根目录 `test/`。
+
+core 按领域分目录：`paper/` 4.6 万（`import/` 1.7 万，含机构代理、下载、元数据识别、Zotero / 网页 / OpenReview 导入；`analyze/` 8.6k，含正文解析、引用解析、反向引用扫描；`catalog/` 6.4k；`scholar_api/` 5.7k；`discovery/` 5.3k，含 arXiv RSS、Cool Papers、PwC），`markdown/` 1.1 万，`pdf/` 9.7k，`sync/` 8.5k，`vault/` 5.7k，`translate/` 4.3k，`research_table/` 2.6k，`evidence/` 1.9k，`context/` 1.4k，`decision/` 1.9k（jEV / Clef 决策层，模块注释写明目前没有宿主模块注册使用）。
+
+宿主里最大的一块是 `src-tauri/src/features/agent/`（2.8 万行）：`registry/` 6.7k（内置与自动发现的 Agent 清单、安装、版本检查）、`session/` 5.8k、`acp/` 5.1k（ACP 客户端、权限询问、终端）。注册表能认的 Agent 有 Claude Code、Codex、DeepSeek Harness（`dsh`）、Qoder（国际 / 国内）、Pi、ZCode、OpenCode、Kimi Code、Cursor Agent、Grok、Antigravity（`agy`）、Gemini。
+
+### 10.2 Vault：文件是本体，SQLite 存元数据
+
+本机测试库导入一篇 JACS 并跑过一次 Agent 对话后的样子：
+
+```
+<vault>/
+├── AGENTS.md                      给 Agent 的库说明
+├── .agents/skills/                随库下发 7 个 Skill（.claude/skills 另放一份）
+├── .agentero/
+│   ├── catalog.sqlite             论文元数据（schema_version 13）
+│   └── context-sessions/          每轮 Agent 对话的来源授权指纹
+├── papers/10_1021_jacs_6c05318/   一篇论文一个目录，目录名由 DOI 生成
+│   ├── 10_1021_jacs_6c05318.pdf
+│   ├── PAPER.md                   正文（liteparse，见 §9）
+│   ├── NOTES.md                   笔记，frontmatter 存别名
+│   ├── Related Work.md            Agent 对话写出的产物
+│   ├── metadata.json              catalog 中这一行的文件副本
+│   └── source/                    layout.json、layout-index.json、layout-translate.json、agentero-cite.json；arXiv 论文还放 TeX 源码
+│   （另有 marks/ 批注、translations/ 整篇译文，用到才建）
+└── notes/  thesis/main.tex  data/
+```
+
+- `catalog.sqlite` 共 8 张表：`papers`（44 列，含 Zotero 条目字段，作者与标签存 JSON 列）、`embed_cache`、`arxiv_rec_state`、`discovery_runs`、`custom_properties`、`pdf_page_counts`、`pending_sidecars`（catalog 已改、`metadata.json` 还没写回的队列）、`schema_meta`。**没有正文、段落或 FTS 表**。
+- Vault 之外：`~/.config/agentero/`（`settings.json`、`agents.json`，开启 MCP 后有 `mcp.token`）与 `~/.local/share/agentero/`（RSS 的 `feeds.sqlite`、用量 `usage.sqlite`、ACP 会话记录）。
+- `AGENTS.md` 定的是「Markdown 与源文件以文件为准，论文结构化元数据以 catalog 为准」；`metadata.json` 是同一份元数据的第二个落点，靠 `pending_sidecars` 补写保持一致。
+
+### 10.3 对外接口：一份操作清单生成 CLI 与 MCP
+
+`crates/agentero-core/src/ops/` 用 `cli.json` 与 `mcp.json` 声明操作，CLI 帮助和 MCP 工具发现都从清单生成，执行层共用；读全文、写入、联网三项权限在执行层检查（MCP 默认都关）。MCP 现有 30 个工具：`evidence_search` / `evidence_read`，`paper_*` 13 个（列表、详情、更新、发现、导入、版面区域、关系、标签 4 个、笔记追加 / 替换），`file_*` 4 个，`trash_*` 2 个，`annotation_*` 5 个，`table_*` 3 个，`vault_list`。连接方式两种：桌面内的 HTTP（Bearer token，可经 ChatGPT 隧道），或 `agentero mcp serve --vault` 走 stdio。
+
+11-18 之后新增的 `features/evidence/`（模块注释：CLI 与 MCP 共用的带版本研究来源）修了 §2.1 第 2 条的 TeX 漏检：有 TeX 源码的论文按 `.tex` 文件带真实行号检索，有 `layout.json` 的按版面框检索，没有 `PAPER.md` 时现场抽 PDF 文字按页检索。打分仍是每次查询实时 `WalkDir` 遍历加词频计数（每词封顶 10，默认所有词都要出现，`limit` 1–50），按空格切词，没有索引、没有向量。应用内的 `markdown/search.rs`（`vault_search`）仍跳过 `source/`（`search.rs:255`）。
+
+**工具为什么比我们多**（用户问；CiteMine MCP 22 个：核心 15、领域库 7）。数量差的来源是 Agent 被允许做的事不同，不是拆得碎：
+
+- **它的 Agent 要改用户的东西**：30 个里 16 个是写入（题录、标签、笔记、批注、科研表格、任意文件、回收站），而且按动词拆（标签 `list / add / remove / set` 四个，批注五个），每个都带 `if_revision` 或 `request_id` 防并发覆盖与重复提交，因为用户在桌面里同时编辑同一批文件。我们的 Agent 只找证据、读原文、入库和管库归属，写入只有 5 个（`ingest_papers`、`create_library`、`add_to_library`、`remove_paper`、`browser_download`）；笔记和批注不是我们的产品范围。
+- **我们靠合并省数量**：14 个领域库合成 `search_database` / `get_database_record` 两个、用 `source` 区分；`get_references` 用 `direction` 合正反向；`get_paper_details` 同时收 `paperId` 与 `candidateId`。单个工具更重，`search_library` 一个 `filters` 就有 10 个字段，所以上下文体积并不小多少；它的输入 schema 约 2.9 万字符，另有每个工具的 `outputSchema` 约 2.1 万字符，我们不发 `outputSchema`。
+- **它按读写拆，配合工具注解**：每个工具都标了 `readOnlyHint` / `destructiveHint` / `openWorldHint`（13 个只读，11 个破坏性），客户端可以按工具决定是否逐次确认。我们 22 个工具都没标注解。
+- **代价**：`file_write` 能直接覆盖 `NOTES.md` 与 `*.table.json`（`reject_managed` 不拦这两类），「改笔记和表格请用专用工具」只写在描述里，同一个文件有两条写入路径。
+
+**CLI 与 MCP 的覆盖面**（用户问是不是阉割版）。`cli.json` 有 72 个叶子操作，按 `stability` 分：19 个 `stable` 与 11 个 `internal` 是 MCP 工具，另 42 个 `internal` 只在 CLI。缺口有四层，性质不同：
+
+1. **有意收窄的权限**：MCP 的三项授权（`write` / `online` / `full-text`）默认全关，`desktop` 与 `sync` 类操作在执行层写死不给 MCP（`ops/execute/registry.rs` `authorize`）。默认只能搜索、看题录与笔记；`evidence_read` 读正文要 `full-text`，导入与发现要 `online`，任何写入要 `write`。`evidence_search` 不受 `full-text` 约束，命中仍带 260 字的正文摘录。
+2. **只在 CLI 的维护命令**：PDF / BibTeX 批量导入、导出、补下载、`paper extract`、`paper analyze`、回收站清空、库的创建 / 检查 / 修复、`feed`、`sync`、操纵桌面窗口的 `app *`、向 SSH 工作区派任务的 `delegate *`。
+3. **无头运行再降一级**（`agentero mcp serve`，或 CLI 时桌面没开）：`McpHost` 的默认实现不进任务队列，导入后的正文解析与版面分析只记一行日志就跳过（`agentero-mcp/src/host.rs`），所以经无头 MCP 导入的论文没有 `PAPER.md`，检索时只能现场抽 PDF 文字层；没有实时 wiki 索引；`app *` 与 Agent 回合内的授权命令要求桌面进程在线。
+4. **实现锁在前端或宿主，CLI 做不到**：本地版面分析（模型在 WebView 里跑，`paper analyze` 只能调云端或自建服务，注释写明「提供方可能收到整个 PDF」）、整篇 PDF 翻译与双语 PDF（前端 `lib/pdf/reflow/`，CLI 的 `translate` 只译一段文字）、Agent 对话宿主、Zotero 双向同步、Connector、Word 引文、LaTeX 编译与预览。
+
+另有一项看着像第 4 层、其实是迁移没做完：**云端正文引擎 CLI 用不了**。引擎框架（trait、按后端名查找的运行时注册表、本地 liteparse）在 core；MinerU、Paddle、OpenAI 兼容 VLM 和内置云端四个引擎的实现留在 `src-tauri/src/features/paper/analyze/body_engines/`，只在桌面启动和每次改设置时由 `register_body_engines()` 与 `configure_parser()` 登记。CLI 只依赖 `agentero-core`，不链接这几个文件，也不调登记；`paper extract` 调同一个 `parse_paper_body`，进程里配置为空，`engine_for("")` 查不到就回退 liteparse，不报错也不 warn，且 `extract` 没有 `--provider` 参数。这几个文件已不碰 Tauri：它们依赖的 `crate::core::*`、`layout::hosted::*` 都只是 core 的再导出，共用的凭证池 `layout.providerConfigs` 也已能由 core 的 `layout_analyze/settings.rs` 无头读取。来由是 `#1123`（11-14 提、11-18 关，commit `97d0c8fb7`）只要求无头版面分析，作者把 Paddle / MinerU 的云端任务执行器从宿主迁到 core；正文引擎正是这两个执行器上的薄层（同一个云端任务，读结果的方式不同），却没跟着搬。说得通的例外只有内置云端：它的 API key 在编译时注入桌面版，注释写明 key 不出宿主进程。对照第一原则 #3（迁移要完整）与我们「降级必须 warn」的规则。
+
+前三层是设计选择：MCP 面向外部 Agent，按最小权限给、按稳定性分级，说得通。第四层才是真缺口，和 §3.3 第 2 条（`#1123`：无头 CLI / MCP 生成不了 `layout.json`）是同一个根因。CiteMine 的提取与检索都在守护进程里，前端只做界面，没有这种「只有界面能做」的功能。
+
+### 10.4 任务与集成
+
+- **任务队列**（`src-tauri/src/features/jobs/`）：16 种任务（`ParseBody`、`ParseRefs`、`LayoutAnalyze`、`LayoutTranslate`、`DownloadAssets`、`Import`、`ConnectorSync`、`CitingScan`、`LatexCompile`、`JevSmartHighlights`、`ModelDownload` 等），分宿主执行与 WebView 执行两类。后者（版面分析、版面翻译）经 `job:offer` 发给窗口，由一个窗口认领执行，超时 15 分钟；§3.3 第 2 条引的 `#1153`（多窗口重复执行）现在有「只在一个窗口执行」的测试。
+
+  `JobCenter` 共约 3,800 行业务代码（`mod.rs` 前 2,140 行 + `commands.rs` 1,474 行 + `layout_readiness.rs` 206 行；`mod.rs` 后 1,640 行是 52 个测试），只在内存里，不落盘，重启后靠「补跑探测」（`register_backfill_probe`）找出缺产物的论文重新入队。它管的事：三条优先级通道（`Focus` / `Normal` / `Idle`，用户打开论文时 `promote_paper` 把这篇的任务提到 `Focus`，后台任务面板可拖动排序）；按「种类 + 库 + 论文 + 参数指纹」去重；任务间依赖（翻译等版面分析，`AllSettled` / `AllSucceeded` 两种策略）；按种类限并发（正文解析 1、本地版面分析 1、云端版面按服务放开、下载 3、编译 1 等）；按任务、论文或整库取消；交给窗口执行的认领与超时。复杂度的来源：一篇论文入库后拆成五六个独立的补充产物（参考文献、正文、版面、附件、元数据识别、翻译），每个都可能从导入、Connector、目录监听、打开论文、改设置等多处触发，又各有资源上限和先后关系；其中两种还要在前端窗口里跑。
+
+  CiteMine 没有这一层，因为对应的事不存在或另有归处：入库是一条流式管线（`Services/Ingestion/IngestionPipeline.ts`：下载 → OCR → 分块 → 嵌入，信号量控并发、有界队列做背压，第一原则 #7），一篇论文出管线就是完整的，没有事后补的独立产物；同一篇论文并发入库在 `Ingestion.ts` 按在途去重；查询、DR、入库这类长任务走 `Lib/Pipeline/TaskRegistry.ts`（204 行，任务独立于 SSE、只能显式取消）；没有前端计算、翻译、LaTeX 编译；存量补跑已明确放弃（`docs/plans/abandoned.md`）。
+- **集成**（`src-tauri/src/integration/`）：`connector`（兼容 Zotero Connector 的 `:23119`）、`mcp`、`sync`（S3 / WebDAV / Git，三方合并、CAS、冲突副本；引擎在 core，CLI 也能跑）、`remote`（经 SSH / SFTP 打开服务器上的库，并在远端跑 Agent）、`bridge`（手机 / iPad 经 WebSocket 中继与桌面配对）、`word`（借 Zotero Word 插件插引文，原型）。
+- **机构代理**（`paper/import/institution_proxy/`：`detect`、`probe`、`rewrite`、`session`、`registry` 与 `presets.json`）：预设 8 个（7 个 `wengine`、1 个 `subdomain`），`subscriptionVerified` 仍全为 `false`。预设字段为 `id`、`kind`、`prefix`、`loginPath`、`campusProbe`、`protocolVerifiedAt`、`subscriptionVerified`，即 `docs/plans/2026-11-30-institution-proxy-presets.md` 要照抄的格式。
+
+### 10.5 四部分按子系统的分工
+
+总的分法：core 放不依赖 Tauri 的领域逻辑，宿主只做外壳（IPC 命令、任务调度、进程与窗口、需要桌面权限的集成），CLI 与 MCP 是 core 的两个无头出口，前端除了全部界面，还承担只能在浏览器里跑的重计算。宿主模块注释里反复出现「已整体迁到 core」「搬到 core 让无头 CLI 也能跑」「旧路径保留再导出」，说明这是一次仍在进行的从宿主往 core 的迁移。
+
+| 子系统 | core | 宿主（`src-tauri`） | CLI / MCP | 前端 |
+| --- | --- | --- | --- | --- |
+| 导入与元数据 | 导入管线（标识符查询、Translator、Zotero 迁移、本地 PDF）、`scholar_api`（S2 / Crossref / arXiv / OpenAlex / Unpaywall / EasyScholar）、`catalog.sqlite` | IPC 与任务执行、Zotero 双向同步（4.6k）、`:23119` Connector 服务、`papers/` 目录监听自动入库 | `import`；MCP `paper_import` 等 | 库表格、导入对话框 |
+| 正文 `PAPER.md` | liteparse 引擎：每篇 PDF 由当前进程（桌面主程序或 CLI）用**自己的可执行文件**加内部参数 `--agentero-internal-pdf-parse-worker` 起一个子进程解析（`main()` 第一行先认这个参数，命中就不启动界面），结果写进临时目录的 `response.json`；超时 120 s、任务取消或崩溃时只杀子进程。元数据识别、页面渲染、引文定位也走同一机制 | `ParseBody` 任务；云端引擎（MinerU、Paddle、OpenAI 兼容 VLM）只在桌面注册 | `paper extract` 调同一解析入口，但云端引擎只在桌面登记，静默回退 liteparse（见 §10.3） | 无 |
+| 版面分析与阅读器 | 版面框索引、引文定位（引文 → 页面矩形）、阅读标记；云端版面服务 | 模型文件下载与管理、`LayoutAnalyze` 发给窗口；`agentero-web://` 代理嵌入 HTML 论文（去掉 `X-Frame-Options` / CSP、注入划词脚本） | `layout` 只能走云端或自建服务 | PDFium WASM 阅读器；PP-DocLayoutV3 在 Web Worker 里用 onnxruntime-web 推理，结果由前端直接写 `source/layout.json` |
+| 翻译 | 免费机翻与 BYOK 大模型后端、术语表 / 词典 | IPC 外壳 | `translate` | 划词翻译、版面覆盖翻译（`LayoutTranslate` 在窗口执行）；整篇译文 PDF 的重排与写出（pdf-lib + 字体子集）也在前端；翻译 prompt 在 TS 与 Rust 各写一份，注释要求「两边同步」 |
+| 笔记、双链、科研表格 | frontmatter、笔记追加、wiki 索引 / 解析 / 改名、`vault_search`；表格行操作（给 Agent 与 CLI，带版本比较） | Vault 文件监听 | 笔记与表格的 MCP 工具 | Plate 所见即所得编辑与 Markdown 往返，经 `plugin-fs` 直接写盘；表格网格直接改 `*.table.json`（与 core 同一格式两套实现） |
+| 证据检索 | `evidence/`（CLI 与 MCP 用）、`context/`（每轮对话的来源授权与预算） | 无 | `evidence_search` / `evidence_read` | 无 |
+| Agent 对话 | 生成本轮上下文计划与授权指纹 | ACP 宿主（2.8 万行）：拉起外部 Agent、权限询问、会话恢复、Agent 安装与版本检查；内置知乎 Agent 直连开放平台 | Agent 进程里的 `agentero` 带 `AGENTERO_CONTEXT_GRANT`，只放行 `evidence_read` / `evidence_search` / `paper_relations`，经文件信箱转交运行中的桌面进程执行 | 对话面板（`components/agent` 2.3 万 + `lib/agent` 1.2 万）、`@` 选来源、引用跳转 |
+| MCP 本身 | `ops/` 清单生成工具列表与参数校验 | 设置、状态事件、ChatGPT 隧道；经 `McpHost` 补上任务队列、实时 wiki 索引、正文开关 | `agentero-mcp` 持有工具与监听；CLI `mcp serve` 支持 stdio / HTTP，无头时不进任务队列、默认不给正文 | 设置页 |
+| LaTeX 写作 | 无 | `latexmk` 编译任务（日志流、取消）；LuaLaTeX 实时预览（`rtex`，Lua 脚本常驻引擎）；写作项目同步 | 无 | CodeMirror LaTeX 编辑器、TeX 与 PDF 同一面板、历史快照存应用数据目录 |
+| 同步、远程、移动端 | 同步引擎：官方云 / S3 / WebDAV（内容寻址 blob + 不可变 manifest + CAS `HEAD`）、Git 另走整库工作树；凭证在 XDG `sync.json` | 自动同步调度与运行租约；SSH / SFTP 远程库（目录镜像、远端跑 Agent）；`bridge` 手机配对（WebSocket 中继，宿主持有身份与配对表） | `sync` | 同一套 React 与 Tauri 也打 iOS / Android 包（`components/mobile`），与桌面共用命令注册表；远程库的写入在前端按路径转给 SFTP |
+| 发现（广场） | arXiv RSS、Cool Papers、PwC 等源，订阅存 `feeds.sqlite` | 推荐排序；广场站点代理（arXiv、PwC、ModelScope 各一个私有 URI scheme，让嵌入页与面板同源） | `feed` | 广场页 |
+
+前端与宿主之间：321 处 `commands.*` 调用走 specta 生成的类型化 IPC，另有 25 个文件直接 `import @tauri-apps/plugin-fs` 读写 Vault，`isTauri()` 判断 388 处（11-18 是 507 处）。
+
+### 10.6 双链笔记
+
+core `features/markdown/wiki/`（约 9,700 行）管语法、索引、解析与改名，前端 `lib/wiki/` 与 Plate 编辑器管输入、渲染与跳转。
+
+- **语法**：Obsidian 风格的 `[[目标|显示文字]]` 与 `![[目标]]` 嵌入，也认标准 Markdown 链接 `[文字](路径)`。锚点三类：标题（完整标题路径 `#外层#内层`）、块（`#^id`）、PDF 批注（`#@id`，糖写法 `NOTES@<id>`）。目标是 PDF、`PAPER.md` 或 TeX 时还可写 `#page=3`、`#figure=1`、`#table=2`、`#formula=3`、`#region=figure-1`、`#section=2.3`，由 `pdf/citation.rs` 按 `layout.json` 换算成页码与框；Agent 回答里的引用跳转用的是同一个解析器。
+- **解析**：目标依次按精确路径 → 不分大小写的路径 → 路径后缀 → 文件名 → frontmatter `aliases` 查找；结果只有四种状态（已解析、缺失、歧义、锚点无效），注释写明不许退成「尽力跳转」。论文 `NOTES.md` 在导入时写入别名（论文 ID、短别名、标题），所以 `[[论文标题]]` 能链到论文；改标题时把新标题追加进别名，旧链接不断。前端序列化要去掉 mdast 自动加的 `\_` 转义，否则 `papers/10_1021…/NOTES` 会退成按文件名 `NOTES` 匹配，全库歧义（`wikilink-model.ts`）。
+- **索引**：`WikiIndex` 是内存里的图（全部出边、目标 → 入链的反查表、每篇的标题与块锚点），可从 Markdown 全量重建。磁盘缓存在 Vault 外的 `~/.cache/agentero/wiki/<库路径 SHA-256>.sqlite`，只存每个文件的解析产物（锚点与链接出现的字节位置），按 size + mtime 指纹只重读改过的文件；链接指向谁在加载时对全量文档重算，所以无关文件的变化不会让缓存行失效。桌面进程持有实时索引，MCP 经 `McpHost` 借用，无头时临时建快照。
+- **改名**：在应用里移动文件或目录走 `wiki_move`：按移动前的索引只改已解析链接的目标字节区间，连同 `::research-table` 的 `path` 属性，多文件原子写、失败回滚（`edit_txn.rs`）。在 Finder 里改名由文件监听发现，先出修复预览，`autoUpdateInternalLinks` 默认 `ask`。标题改名是单独的显式操作，普通保存不触发跨文件改写。`doctor` 生成坏链修复计划，Agent 给的修复建议也走同一条校验路径。
+- **界面**：`[[` 触发补全（`completion.ts`，PDF 锚点另有 `pdf-anchor-completion.ts`），链接是 Plate 内联节点；嵌入用只读子渲染器显示，按目标文件路径订阅刷新；反向链接只在编辑器底栏列出（`editor-status-info.tsx`）。依赖里没有图可视化库，没找到关系图谱视图。§3.3 第 7 条记的 `#1169`（点双链重复建同名笔记、清空内容）已于 11-20 关闭。
+
+对 CiteMine 无可借用之处：我们不做笔记。
+
+### 10.7 性能实测（2026-12-01）
+
+用本机安装的 CLI 0.19.2，`XDG_*` 指向临时目录、不碰用户配置；合成库每篇 `PAPER.md` 约 52 KB（Zipf 分布的词，1% 的论文注入罕见词）、`NOTES.md` 约 0.9 KB（7 条双链），另有篇数 1/10 的概念笔记；catalog 行从一次真实的无头导入复制。取 3 次中位，文件刚写入、在页缓存里（首次列在括号里）。脚本在 `docs/reports/assets/2026-12-01-agentero-cli-perf/`，合成库测完已删。
+
+| 库 | 全库搜索 | 链接检查（双链索引重建） |
+| --- | --- | --- |
+| 300 篇 | 0.09 s（首次 0.20 s） | 0.06 s，334 个文件 2,346 条链接，22 MB |
+| 1,000 篇 | 0.20 s（0.42 s） | 0.15 s，37 MB |
+| 3,000 篇 | 0.55–0.67 s（1.2 s） | 0.46 s，77 MB |
+| 50 篇只有 PDF（8 页） | 2.54 s | — |
+
+- **纯文本扫描是线性的**：约 0.18 ms / 篇（约 280 MB/s），常见词比罕见词只多 0.1 s（排序更多命中）。翻页不省事：`list_page` 每次都先算完全部命中再切片，每翻一页都是一次全库扫描。
+- **没有正文的论文是性能悬崖**：每次搜索都现场抽 PDF 文字、不缓存，约 50 ms / 篇（8 页）。经无头 MCP / CLI 导入的论文都没有 `PAPER.md`（§10.3 第 3 层），按此外推 1,000 篇约 50 s 一次搜索。
+- **双链索引**：CLI 的检查走只读重建、不用磁盘缓存（冷热一样），3,000 篇加 300 篇概念笔记 0.46 s；`PAPER.md` 不进双链索引。桌面端的增量缓存没测。
+- **正文提取**：`paper extract` 对这篇 8 页 JACS 约 0.93 s（含 Tesseract），峰值内存约 365 MB；与 docext 热态 126 ms / 页（`docs/architecture.md`）同一量级，差别在质量（§9）。
+- **副发现（正确性）**：路径写错的 `[[papers/zzz/NOTES]]` 被判为「歧义」而不是「缺失」，候选列出全部 300 篇的 `NOTES.md`：按文件名那一级时所有论文笔记同名。候选列表随库线性变长。
+- **对照 CiteMine**：我们本地召回 1.3–1.6 s，只列证据 p50 15.6 s（含规划与重排 API，`docs/architecture.md`）。3,000 篇以内它比我们快，因为只数子串、不调模型；差距在质量：按空格切词、同一行全词出现才算命中、无语义召回、无重排。
+- **没测**：桌面界面的卡顿（`#174`、`#777`、`#784` 记的多窗口与长笔记卡顿）、真实冷盘、大 PDF 阅读。
+- **快从哪来**：GitHub 提交搜索「perf」共 153 条，前 100 条里 89 条是 `perf(...)` 前缀，按范围分：`pdf` 31、`editor` 11、`agent` 9、`workspace` 6，多是阅读器位图内存、渲染、编辑器热路径与界面重渲染。双链索引有 7–8 月的 5 条（磁盘缓存、stat 指纹、增量重建、哈希查找替代 O(E×D) 线性扫描、自动保存不再触发全量重建 `#276`），上面 0.46 s 的重建速度有这部分功劳。检索（`evidence`）0 条，代码里也没有 `perf` 计时点：搜索快是因为 Rust 逐文件数子串、数据量小，不是优化出来的；每次全扫、翻页重扫、PDF 不缓存都还在。
+
+### 10.8 代码组织（用户觉得乱）
+
+顶层不乱：按「能否脱离 Tauri 运行」分 core 与宿主，CLI 与 MCP 共用 core，一份清单生成两种接口，IPC 类型自动生成并有契约测试，几乎每个模块开头都有写明职责与边界的注释。约 48 万行（`src/`、`src-tauri/src`、`crates`、`cli/src`，Rust 文件含内联测试）主要来自范围：光 PDF 阅读器就有 8.3 万（`lib/pdf` 3.7 万 + `components/viewer` 4.6 万），这是第一原则 #0 的广度问题，不是组织问题。乱在接缝处：
+
+- **同一领域按运行位置切成三四份**：翻译 core 4.3k / 宿主 0.3k / 前端逻辑 8.5k / 组件 8.7k；PDF core 9.7k / 宿主 1.1k / 前端 3.7 万 / 组件 4.6 万；论文 core 4.6 万 / 宿主 1.3 万 / 前端 1.6 万。改一个功能要跨四个目录、两种语言。
+- **迁移的过渡层**：宿主里 53 处 `pub use agentero_core::` 再导出，9 个文件注释写明保留旧路径；云端正文引擎没迁完（§10.3）。对应我们禁止的 backward-compat shim 与第一原则 #3。
+- **同一规则两份实现**：翻译 prompt、科研表格格式、frontmatter 在 TS 与 Rust 各一份；两套搜索，`vault_search` 跳过 `source/`、`evidence_search` 不跳过。
+- **命名漂移与空框架**：正文引擎的凭证叫 `layout.providerConfigs`（注释称名字是历史原因）；`decision/` 1,900 行，注释写明目前没有宿主模块注册使用。
+- **大文件**：1,924 个文件里 190 个超过 600 行、12 个超过 2,000 行，最大的是任务队列 `jobs/mod.rs` 3,783 行、`pdf-viewer.tsx` 3,442 行。
+
+根因按第一原则 #14 追到第一个决策：重活先放进 WebView，后来要无头运行，再一块块往 core 搬，每搬一块留一层再导出和一份 TS 副本。领域逻辑落在第一个需要它的运行环境里，是第一原则 #4（按领域归属放置，不按第一个调用者）的反例；4.5 个月 4,100 多次提交、大量 AI 辅助的速度放大了这一点。
+
+### 10.9 判断
+
+不改变 §5、§6 的结论。Agentero 的结构是「本地文件夹 + 元数据 SQLite + 桌面壳 + 外接 Agent」，正文与检索是给 Agent 读文件的辅助层；CiteMine 是「守护进程 + 证据库（段落、FTS、向量）」，论文文件只是来源。数据本体不同，是 §3.3 各条差异的源头。11-18 记的问题修了两条（TeX 进了 evidence 检索、WebView 任务改为单窗口认领），其余未变：无索引、按空格切词、元数据两处落点、重活在前端。§10.5 还能看到同一规则在 TS 与 Rust 各写一份（翻译 prompt、科研表格格式、frontmatter 解析），是第一原则 #5 的反例：前端能直接写盘，Agent / CLI 又要走 core，同一份文件就有了两个写入者。
+
+---
+
 ## 来源
 
 - 仓库源码与文档：[`poco-ai/Agentero`](https://github.com/poco-ai/Agentero)（commit `c159bd2d`，核查路径：`AGENTS.md`、`docs/architecture.md`、`docs/backend/{search,academic-search-apis,paper-import,institution-proxy,connector,builtin-provider,mcp,context,citation-parsing,decision,agent}.md`、`docs/frontend/{pdf-layout-analysis,research-tables,writing}.md`、`docs/development/rfc-scholarly-data-resolution.md`、`crates/agentero-core/src/features/{markdown/search.rs,context/service.rs,paper/import/institution_proxy/*,paper/discovery/coolpapers.rs,paper/analyze/refs/citing.rs,paper/scholar_api/identifiers/fallback.rs}`、`src-tauri/src/features/jev/service.rs`、`templates/vault/.agents/skills/*`）
@@ -242,4 +394,5 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 - Cool Papers 线上与仓库：[`https://papers.cool`](https://papers.cool)（2026-11-18 内置浏览器实测首页、`/arxiv/search`、`/venue/search`、`/arxiv/2602.01203`、`/arxiv/2603.14337`）· [`bojone/papers.cool`](https://github.com/bojone/papers.cool)（`README.md` 及 Issues `#35`、`#75`、`#102`、`#104`、`#106`、`#108`）
 - 官网宣传页：[`https://agentero.app`](https://agentero.app)（2026-11-23 内置浏览器通读，v0.18.1）
 - 用户文档站：[`https://docs.agentero.app`](https://docs.agentero.app)（2026-11-23 通读首页、`usage/getting-started`、`usage/agents`、`usage/help`）
+- 代码结构（§10）：`main` `30002d32`（2026-11-30）源码包，核查 `Cargo.toml`、`package.json`、`AGENTS.md`、`docs/usage/vault.md`、`crates/agentero-core/src/{ops,evidence,decision,context}`、`src-tauri/src/{features/agent,features/jobs,integration}`、`paper/import/institution_proxy/presets.json`；本机 0.19.2 测试库 `~/Documents/test` 的目录与 `catalog.sqlite` 表结构（副本只读）
 - 本项目对照文档：`docs/research/2026-10-20-competitor-recheck.md`、`docs/research/2026-04-02-scholaraio-competitive-analysis.md`、`docs/research/2026-06-06-liteparse-evaluation.md`、`docs/plans/2026-04-24-browser-download-design.md`、`docs/plans/abandoned.md`
