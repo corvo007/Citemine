@@ -1,0 +1,63 @@
+{"id":"ctx-9fd0846b1f47","label":"not_evidence","confidence":"high","note":"Contents list of headings with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-97a504961d5c","label":"evidence","confidence":"high","note":"Methods describing statistical analysis","annotator":"claude-haiku (blind)"}
+{"id":"ctx-ae6204d3873f","label":"not_evidence","confidence":"high","note":"Contents list with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-ae6204d3873f#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-ae6204d3873f"}
+{"id":"ctx-9049bb98235a","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-9049bb98235a#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-9049bb98235a"}
+{"id":"ctx-21ab15e9b10f","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-21ab15e9b10f#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-21ab15e9b10f"}
+{"id":"ctx-0881d0800165","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-0881d0800165#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-0881d0800165"}
+{"id":"ctx-2765e9d45ce8","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-2765e9d45ce8#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-2765e9d45ce8"}
+{"id":"ctx-b4f4aded02eb","label":"not_evidence","confidence":"low","note":"Bare supplementary table label, no content","annotator":"claude-haiku (blind)"}
+{"id":"ctx-5dc5c582c3a6","label":"evidence","confidence":"high","note":"Results prose with statistical tests","annotator":"claude-haiku (blind)"}
+{"id":"ctx-5dc5c582c3a6#cleaned","label":"evidence","confidence":"high","note":"Results prose with statistical tests","annotator":"claude-haiku (blind)","copiedFrom":"ctx-5dc5c582c3a6"}
+{"id":"ctx-26c0632b8609","label":"not_evidence","confidence":"low","note":"Bare supplementary table label, no content","annotator":"claude-haiku (blind)"}
+{"id":"ctx-a8b2cabc8cb6","label":"not_evidence","confidence":"low","note":"Bare table label with no content","annotator":"claude-haiku (blind)"}
+{"id":"ctx-94e845abdff7","label":"not_evidence","confidence":"high","note":"ACM copyright and permission notice","annotator":"claude-haiku (blind)"}
+{"id":"ctx-94e845abdff7#cleaned","label":"not_evidence","confidence":"high","note":"ACM copyright and permission notice","annotator":"claude-haiku (blind)","copiedFrom":"ctx-94e845abdff7"}
+{"id":"ctx-a2ba72d66c67","label":"not_evidence","confidence":"high","note":"Publication history dates and funding pointer","annotator":"claude-haiku (blind)"}
+{"id":"ctx-4ea70ae0cf89","label":"not_evidence","confidence":"high","note":"Funding statement","annotator":"claude-haiku (blind)"}
+{"id":"ctx-6b4b8074cbf4","label":"evidence","confidence":"low","note":"Equation fragment from a methods or theory section","annotator":"claude-haiku (blind)"}
+{"id":"ctx-e4d9b0d53693","label":"evidence","confidence":"high","note":"Figure caption describing a configuration","annotator":"claude-haiku (blind)"}
+{"id":"ctx-e4d9b0d53693#cleaned","label":"evidence","confidence":"high","note":"Figure caption describing a configuration","annotator":"claude-haiku (blind)","copiedFrom":"ctx-e4d9b0d53693"}
+{"id":"ctx-3fcf68345fdc","label":"not_evidence","confidence":"high","note":"Reference list entries","annotator":"claude-haiku (blind)"}
+{"id":"ctx-957cdfe7c3dd","label":"not_evidence","confidence":"high","note":"Reference list entries","annotator":"claude-haiku (blind)"}
+{"id":"ctx-506ae161a5e7","label":"evidence","confidence":"high","note":"Figure caption with experimental conditions","annotator":"claude-haiku (blind)"}
+{"id":"ctx-506ae161a5e7#cleaned","label":"evidence","confidence":"high","note":"Figure caption with experimental conditions","annotator":"claude-haiku (blind)","copiedFrom":"ctx-506ae161a5e7"}
+{"id":"ctx-d403b6d52fb0","label":"evidence","confidence":"high","note":"Review body prose with quantitative values and citations","annotator":"claude-haiku (blind)"}
+{"id":"ctx-5e36576061ef","label":"evidence","confidence":"high","note":"Review body prose with quantitative values","annotator":"claude-haiku (blind)"}
+{"id":"ctx-a6bfad6fc0e4","label":"evidence","confidence":"high","note":"Body prose discussing measured caloric performance","annotator":"claude-haiku (blind)"}
+{"id":"ctx-bbe549173942","label":"evidence","confidence":"high","note":"Abstract with quantitative findings","annotator":"claude-haiku (blind)"}
+{"id":"ctx-5a1203f9ccf7","label":"evidence","confidence":"high","note":"Results prose with quantitative estimates","annotator":"claude-haiku (blind)"}
+{"id":"ctx-3d3fd1452064","label":"evidence","confidence":"high","note":"Methods procedure for computing energies","annotator":"claude-haiku (blind)"}
+{"id":"ctx-c10903c2e651","label":"evidence","confidence":"high","note":"Methods text defining formation energy terms","annotator":"claude-haiku (blind)"}
+{"id":"ctx-42da8de0b5a5","label":"evidence","confidence":"high","note":"Results prose with measurements and specific energy values","annotator":"claude-haiku (blind)"}
+{"id":"ctx-bd8c6fcf5cbc","label":"evidence","confidence":"high","note":"Methods on synthesis and characterization","annotator":"claude-haiku (blind)"}
+{"id":"ctx-6d986d754bc0","label":"evidence","confidence":"high","note":"Results prose on stack pressure and Li extrusion","annotator":"claude-haiku (blind)"}
+{"id":"ctx-c515beddf14a","label":"evidence","confidence":"high","note":"Results prose on impedance and cycling at stack pressure","annotator":"claude-haiku (blind)"}
+{"id":"ctx-da8cb056e4ef","label":"evidence","confidence":"high","note":"Figure 4 caption describing cycling experiments","annotator":"claude-haiku (blind)"}
+{"id":"ctx-e336da5fa90e","label":"evidence","confidence":"high","note":"Experimental section on pellet and cell preparation","annotator":"claude-haiku (blind)"}
+{"id":"ctx-247a52587ada","label":"evidence","confidence":"high","note":"Methods on coin cell and cathode composite preparation","annotator":"claude-haiku (blind)"}
+{"id":"ctx-c15a845769c8","label":"not_evidence","confidence":"high","note":"Bare Contents heading only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-25550bf0d475","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-92eda419996f","label":"evidence","confidence":"low","note":"Relative position matrix fragment from methods section","annotator":"claude-haiku (blind)"}
+{"id":"ctx-92eda419996f#cleaned","label":"evidence","confidence":"low","note":"Relative position matrix fragment from methods section","annotator":"claude-haiku (blind)","copiedFrom":"ctx-92eda419996f"}
+{"id":"ctx-544957dbdc34","label":"evidence","confidence":"high","note":"Pseudocode for position matrix manipulation method","annotator":"claude-haiku (blind)"}
+{"id":"ctx-d1dfa970998f","label":"evidence","confidence":"high","note":"Pseudocode for merging attention outputs","annotator":"claude-haiku (blind)"}
+{"id":"ctx-61f484b6db68","label":"evidence","confidence":"low","note":"RoPE rotation matrix fragment from appendix equation","annotator":"claude-haiku (blind)"}
+{"id":"ctx-61f484b6db68#cleaned","label":"evidence","confidence":"low","note":"RoPE rotation matrix fragment from appendix equation","annotator":"claude-haiku (blind)","copiedFrom":"ctx-61f484b6db68"}
+{"id":"ctx-39afd84f999a","label":"evidence","confidence":"high","note":"Results on I/O engines, request sizes, and bandwidth","annotator":"claude-haiku (blind)"}
+{"id":"ctx-ab9ef3a043e7","label":"evidence","confidence":"high","note":"Appendix implementation details and algorithm description","annotator":"claude-haiku (blind)"}
+{"id":"ctx-336541021a8a","label":"evidence","confidence":"high","note":"Appendix figure caption on Llama-2-70B attention","annotator":"claude-haiku (blind)"}
+{"id":"ctx-87071585ccba","label":"not_evidence","confidence":"high","note":"Appendix Contents heading only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-773f5dd0e123","label":"not_evidence","confidence":"high","note":"Appendix table of contents with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-773f5dd0e123#cleaned","label":"not_evidence","confidence":"high","note":"Appendix table of contents with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-773f5dd0e123"}
+{"id":"ctx-f3a78b3466e1","label":"not_evidence","confidence":"high","note":"Bare Contents heading only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-c2b126916d85","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-c2b126916d85#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-c2b126916d85"}
+{"id":"ctx-c1f14bc44bf1","label":"not_evidence","confidence":"high","note":"Table of contents continuation with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-c1f14bc44bf1#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents continuation with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-c1f14bc44bf1"}
+{"id":"ctx-20a4f16548e5","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-bf01ce31b08b","label":"not_evidence","confidence":"high","note":"Graphic placeholder label only","annotator":"claude-haiku (blind)"}

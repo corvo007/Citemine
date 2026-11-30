@@ -1,0 +1,77 @@
+{"id":"ctx-89be5c2ffb79","label":"evidence","confidence":"low","note":"Journal table-of-contents teaser blurb, not a result or method","annotator":"claude-haiku (blind)","revision":"main session 11-30: an ACS table-of-contents graphic summary is the authors' summary of the paper, like an abstract"}
+{"id":"ctx-5c608ceb1c81","label":"evidence","confidence":"high","note":"Figure caption with experimental conditions and statistics","annotator":"claude-haiku (blind)"}
+{"id":"ctx-a8f4279d1f37","label":"not_evidence","confidence":"high","note":"Contents list with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-a8f4279d1f37#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-a8f4279d1f37"}
+{"id":"ctx-4eba174cef7e","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-4eba174cef7e#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-4eba174cef7e"}
+{"id":"ctx-a049901f4d54","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-a049901f4d54#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-a049901f4d54"}
+{"id":"ctx-f6ea5e861bf1","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-f6ea5e861bf1#cleaned","label":"not_evidence","confidence":"high","note":"Contents list with dot leaders and page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-f6ea5e861bf1"}
+{"id":"ctx-4410750bdfe9","label":"evidence","confidence":"high","note":"Data rows with values and table note","annotator":"claude-haiku (blind)"}
+{"id":"ctx-ceed3f9d8d0f","label":"not_evidence","confidence":"high","note":"Contents line with section numbers and pages","annotator":"claude-haiku (blind)"}
+{"id":"ctx-0b0483ab230a","label":"not_evidence","confidence":"high","note":"Author affiliations","annotator":"claude-haiku (blind)"}
+{"id":"ctx-30c3aa6eb620","label":"not_evidence","confidence":"low","note":"Dot leaders only, no content","annotator":"claude-haiku (blind)"}
+{"id":"ctx-936cb0c8ebeb","label":"not_evidence","confidence":"low","note":"Dot leaders only, no content","annotator":"claude-haiku (blind)"}
+{"id":"ctx-0866911d5c10","label":"evidence","confidence":"low","note":"Table header row with column labels and dot leaders","annotator":"claude-haiku (blind)"}
+{"id":"ctx-0866911d5c10#cleaned","label":"evidence","confidence":"low","note":"Table header row with column labels and dot leaders","annotator":"claude-haiku (blind)","copiedFrom":"ctx-0866911d5c10"}
+{"id":"ctx-c22ae2d40a27","label":"not_evidence","confidence":"high","note":"Bare Contents heading","annotator":"claude-haiku (blind)"}
+{"id":"ctx-9f574e77e747","label":"not_evidence","confidence":"high","note":"Reference list entries","annotator":"claude-haiku (blind)"}
+{"id":"ctx-5052f32fb97a","label":"not_evidence","confidence":"high","note":"Bare Contents heading","annotator":"claude-haiku (blind)"}
+{"id":"ctx-9f25068d7150","label":"not_evidence","confidence":"high","note":"Table of contents with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-9f25068d7150#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-9f25068d7150"}
+{"id":"ctx-495a0c2d0c26","label":"not_evidence","confidence":"high","note":"Bare Contents heading","annotator":"claude-haiku (blind)"}
+{"id":"ctx-b3168a27876b","label":"not_evidence","confidence":"high","note":"Table of contents with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-b50f6b29fd53","label":"evidence","confidence":"high","note":"Review body prose with conductivity values","annotator":"claude-haiku (blind)"}
+{"id":"ctx-6058af53354b","label":"not_evidence","confidence":"high","note":"Bare Table of Contents heading","annotator":"claude-haiku (blind)"}
+{"id":"ctx-05555faee2bf","label":"not_evidence","confidence":"high","note":"Table of contents with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-05555faee2bf#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-05555faee2bf"}
+{"id":"ctx-21582e040f18","label":"not_evidence","confidence":"high","note":"Table of Contents Graphic label only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-1ed8aeefa9ef","label":"not_evidence","confidence":"high","note":"Bare CONTENTS heading","annotator":"claude-haiku (blind)"}
+{"id":"ctx-1a6486b7e057","label":"not_evidence","confidence":"high","note":"Contents list with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-b19ba5584e9d","label":"not_evidence","confidence":"high","note":"Contents list of headings with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-07d156a6a6f7","label":"evidence","confidence":"high","note":"Methods describing symmetric cell assembly and testing","annotator":"claude-haiku (blind)"}
+{"id":"ctx-46f734063ede","label":"evidence","confidence":"high","note":"Introduction prose on all-solid-state batteries","annotator":"claude-haiku (blind)"}
+{"id":"ctx-f5790365d8ed","label":"evidence","confidence":"high","note":"Introduction prose on amorphous halide electrolytes","annotator":"claude-haiku (blind)"}
+{"id":"ctx-22382863a78e","label":"evidence","confidence":"high","note":"Results prose on conductivity and ASSB rate performance","annotator":"claude-haiku (blind)"}
+{"id":"ctx-d82232089f0e","label":"not_evidence","confidence":"high","note":"Author affiliation, contributions, notes, acknowledgments","annotator":"claude-haiku (blind)"}
+{"id":"ctx-315c8a271c25","label":"evidence","confidence":"high","note":"Results on SSB capacity, Coulombic efficiency, rate tests","annotator":"claude-haiku (blind)"}
+{"id":"ctx-6df09efccbb2","label":"evidence","confidence":"low","note":"Training matrix fragment from methods; no prose","annotator":"claude-haiku (blind)"}
+{"id":"ctx-6df09efccbb2#cleaned","label":"evidence","confidence":"low","note":"Training matrix fragment from methods; no prose","annotator":"claude-haiku (blind)","copiedFrom":"ctx-6df09efccbb2"}
+{"id":"ctx-a7308162faa7","label":"not_evidence","confidence":"high","note":"Bare Contents heading only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-f14fdf7cd80e","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-f14fdf7cd80e#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-f14fdf7cd80e"}
+{"id":"ctx-08f8897f877a","label":"not_evidence","confidence":"high","note":"Table of contents with appendix page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-08f8897f877a#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with appendix page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-08f8897f877a"}
+{"id":"ctx-0ad66d786b2a","label":"not_evidence","confidence":"high","note":"Table of Contents heading only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-18d662d055bd","label":"not_evidence","confidence":"high","note":"Table of contents with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-18d662d055bd#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-18d662d055bd"}
+{"id":"ctx-70e343cf94a0","label":"not_evidence","confidence":"high","note":"Table of contents continuation with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-70e343cf94a0#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents continuation with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-70e343cf94a0"}
+{"id":"ctx-e550bfb6aa9d","label":"not_evidence","confidence":"high","note":"Bare Contents heading only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-257cc97c1d97","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-257cc97c1d97#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-257cc97c1d97"}
+{"id":"ctx-834249cea847","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-834249cea847#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-834249cea847"}
+{"id":"ctx-245edfcf109d","label":"not_evidence","confidence":"high","note":"Appendix table of contents with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-245edfcf109d#cleaned","label":"not_evidence","confidence":"high","note":"Appendix table of contents with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-245edfcf109d"}
+{"id":"ctx-fbb9be2e0d1c","label":"evidence","confidence":"high","note":"Per-token KV byte calculations with model values","annotator":"claude-haiku (blind)"}
+{"id":"ctx-2abc0236e5d0","label":"evidence","confidence":"high","note":"Abstract describing InfiniGen method and results","annotator":"claude-haiku (blind)"}
+{"id":"ctx-34071607f77b","label":"not_evidence","confidence":"high","note":"Bare Contents heading only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-3d932c9b5fed","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-3d932c9b5fed#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-3d932c9b5fed"}
+{"id":"ctx-9b63e01d0aab","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-9b63e01d0aab#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-9b63e01d0aab"}
+{"id":"ctx-45cd67312377","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-45cd67312377#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-45cd67312377"}
+{"id":"ctx-5eb73e3dac96","label":"not_evidence","confidence":"high","note":"Table of contents continuation with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-5eb73e3dac96#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents continuation with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-5eb73e3dac96"}
+{"id":"ctx-109771b62132","label":"not_evidence","confidence":"high","note":"Bare Contents heading only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-22b41d084fe3","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-22b41d084fe3#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with section page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-22b41d084fe3"}
+{"id":"ctx-9732e39f3077","label":"not_evidence","confidence":"high","note":"Table of contents continuation with page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-9732e39f3077#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents continuation with page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-9732e39f3077"}
+{"id":"ctx-8dc5ab5dfe2b","label":"not_evidence","confidence":"high","note":"Table of contents with appendix page numbers","annotator":"claude-haiku (blind)"}
+{"id":"ctx-8dc5ab5dfe2b#cleaned","label":"not_evidence","confidence":"high","note":"Table of contents with appendix page numbers","annotator":"claude-haiku (blind)","copiedFrom":"ctx-8dc5ab5dfe2b"}
+{"id":"ctx-7406143e315b","label":"not_evidence","confidence":"low","note":"Graphic placeholder label only","annotator":"claude-haiku (blind)"}
+{"id":"ctx-07117400010b","label":"evidence","confidence":"high","note":"Clinical trial results with enrollment and patient data","annotator":"claude-haiku (blind)"}
