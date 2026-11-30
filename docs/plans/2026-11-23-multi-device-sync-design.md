@@ -331,6 +331,31 @@ PWA 比浏览器标签页多的是：主屏幕图标、全屏无地址栏、在�
 
 **以后**：如果要做「DR 跑完通知」，iOS 16.4+ 的 Web Push 只对主屏幕 Web App 开放，同样走 PWA，不需要原生壳。
 
+#### 4.1.2 文案：数据目录勿放网络文件夹 / 网盘 / 同步盘（12-01 记入待办，未排期）
+
+**来由**（12-01，用户：「更新一下文案 提示用户切勿将数据目录放置在网络文件夹、网盘、同步盘等远端目录 不然会损坏数据」）：想双机共用一份库的用户，最顺手的做法就是把数据目录放进网盘，这正是 §3.5 否决的第一条。
+
+**为什么会坏**：SQLite 跑在 WAL 模式（`src/DB/Client.ts`），SQLite 官方说明 WAL 不能用在网络文件系统上，网络文件系统上的文件锁也不可靠；同步盘按文件分批上传、回写，主库与 `-wal` / `-shm`、LanceDB 的 manifest 与 fragment 会被拆开同步（§3.5）；OneDrive、iCloud 的按需下载还会把不常用的文件换成占位符。
+
+**默认位置本身安全**：发布版用系统应用数据目录（`src/Lib/Paths.ts`，macOS `~/Library/Application Support/citemine`，Windows 在 `%LOCALAPPDATA%` 下，Linux `~/.local/share`），都不在同步范围内。出问题的是：`CITEMINE_DATA_DIR` 指到同步盘或网络盘、手动把目录搬过去或做软链、以后的引导或设置里若加了选目录。
+
+**要改的地方**：
+1. `website/content/docs/{zh,en}/models-and-settings.mdx`「本地数据目录」一条：加这条提示；同句的「便于备份与迁移」顺带写明先退出 CiteMine 再复制整个目录（运行中复制 WAL 库可能拿到不一致的副本）；
+2. `website/content/docs/{zh,en}/troubleshooting.mdx`：加一条「数据库损坏 / `database disk image is malformed`」，第一项先查数据目录是否在同步盘或网络盘；
+3. `desktop/README.md`「可通过 `CITEMINE_DATA_DIR` 覆盖」后加一句；网站上提到 `CITEMINE_DATA_DIR` 的地方同样加（12-01 网站正文里还没有）；
+4. 设置 → 关于的数据目录一行（`frontend/src/Pages/Settings/SectionsAbout.tsx`）下加一行说明，文案进 `frontend/src/Lib/I18n/SettingsSystem.ts`，中英键一致；
+5. 新手引导重设计（`2026-11-30-onboarding-redesign.md`）若加选数据目录的一步，提示放在选目录处。
+
+**文案草稿**（实施时用 product-copywriting 定稿）：
+- 中：请将数据目录保留在本机磁盘上，切勿放在网络文件夹（NAS、SMB / NFS 共享）、网盘或同步盘（iCloud 云盘、OneDrive、Dropbox、坚果云等）中。同步与网络文件系统会打断数据库和向量索引的写入，导致资料库损坏。如需在多台设备上使用，请参阅远程访问。
+- 英：Keep the data directory on a local disk. Do not place it in a network folder (NAS, SMB or NFS share) or a cloud-synced folder (iCloud Drive, OneDrive, Dropbox, and similar). Syncing and network file systems interrupt database and vector-index writes and can corrupt your library. To use CiteMine on several devices, see Remote access.
+
+「远程访问」链到 `getting-started.mdx` 的远程访问一节。
+
+**实施时注意**：12-01 `website/` 下这几页有别的会话未提交的改动，等那批提交后再改，免得混进同一个提交。
+
+**不在本条**：启动时由代码检测并警告（第一原则 #12）。网络盘能按文件系统类型认出（macOS `statfs` 的 smbfs / nfs / afpfs / webdav，Windows `GetDriveType` 的 `DRIVE_REMOTE`），走 File Provider 的同步盘都在 `~/Library/CloudStorage` 或 `~/Library/Mobile Documents` 下，但坚果云、百度网盘的同步目录可以是任意文件夹，认不全。用户这次只要文案，要做另行决定。
+
 ---
 
 ### 4.2 阶段 2：S3 接力同步与异地备份（双机均可彻底关机）
