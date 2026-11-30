@@ -39,7 +39,7 @@ import {
   restoreDegreeSigns,
 } from "./PdfNativeText";
 import { tableTextInReadingOrder } from "./TableTextFallback";
-import { completeFigureRegions, coversPage } from "./PdfFigureRegions";
+import { completeFigureRegions, coversPage, panelGroups } from "./PdfFigureRegions";
 import { matchCaptions } from "./CaptionMatching";
 import { orderByLayout } from "./ReadingOrder";
 import { UnreadablePdfError } from "./Types";
@@ -351,7 +351,7 @@ export async function extractWithLocalDocling(
     }
 
     // ── Phase 3: Caption matching ──
-    const { captionMap, tableCaptionDets } = matchCaptions(
+    const { captionMap, tableCaptionDets, figureAnchors, labelledCaptions } = matchCaptions(
       captionDets.flatMap((det) => {
         const text = matchTextInBox(textIndex, { x1: det.box[0], y1: det.box[1], x2: det.box[2], y2: det.box[3] });
         return text.trim().length === 0 ? [] : [{ det, text: text.trim() }];
@@ -647,7 +647,8 @@ export async function extractWithLocalDocling(
       const images = extracted.filter((img) => !coversPage(img, pageData.width / zoom, pageData.height / zoom));
       for (const img of extracted) if (!images.includes(img)) rmSync(img.filePath, { force: true });
       const exportedFigureBoxes: BBox[] = [];
-      for (const figure of completeFigureRegions(imageDets, images, captionMap, zoom)) {
+      const groups = panelGroups(figureAnchors, detections, imageDets, labelledCaptions);
+      for (const figure of completeFigureRegions(imageDets, images, captionMap, zoom, groups)) {
         const [x1, y1, x2, y2] = figure.box;
         const box = {
           x1: Math.max(0, Math.floor(x1)),

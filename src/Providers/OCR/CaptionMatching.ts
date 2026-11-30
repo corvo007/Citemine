@@ -7,6 +7,7 @@ const FIGURE_HEAD = /^\s*(Fig(?:ure)?\.?|Scheme|图)\s*\w/i;
 type Label = "table" | "figure" | "scheme";
 /** `order` is the target's position in detection order. */
 type Candidate = { target: NativeDetection; gap: number; order: number };
+export type FigureAnchor = { caption: NativeDetection; target: NativeDetection; above: boolean };
 type Placed = {
   det: NativeDetection;
   text: string;
@@ -62,7 +63,14 @@ export function matchCaptions(
   tableDets: readonly NativeDetection[],
   imageDets: readonly NativeDetection[],
   maxGap: number,
-): { captionMap: Map<NativeDetection, string>; tableCaptionDets: Set<NativeDetection> } {
+): {
+  captionMap: Map<NativeDetection, string>;
+  tableCaptionDets: Set<NativeDetection>;
+  /** Each labelled figure or scheme caption, the image it was given, and whether that image is above it. */
+  figureAnchors: FigureAnchor[];
+  /** Captions that open with a figure, scheme or table label. */
+  labelledCaptions: Set<NativeDetection>;
+} {
   const placed: Placed[] = captions.map(({ det, text }) => {
     const label = captionLabel(text);
     const targets = label === "table" ? tableDets : label != null ? imageDets : [...tableDets, ...imageDets];
@@ -79,6 +87,7 @@ export function matchCaptions(
 
   const captionMap = new Map<NativeDetection, string>();
   const tableCaptionDets = new Set<NativeDetection>();
+  const figureAnchors: FigureAnchor[] = [];
   for (const p of placed) {
     let pick = nearer(p.above, p.below);
     const tally = p.label == null ? undefined : votes.get(p.label);
@@ -89,6 +98,9 @@ export function matchCaptions(
     const existing = captionMap.get(pick.target);
     captionMap.set(pick.target, existing != null ? `${existing} ${p.text}` : p.text);
     if (tableDets.includes(pick.target)) tableCaptionDets.add(p.det);
+    if (p.label === "figure" || p.label === "scheme")
+      figureAnchors.push({ caption: p.det, target: pick.target, above: pick === p.above });
   }
-  return { captionMap, tableCaptionDets };
+  const labelledCaptions = new Set(placed.flatMap((p) => (p.label == null ? [] : [p.det])));
+  return { captionMap, tableCaptionDets, figureAnchors, labelledCaptions };
 }
