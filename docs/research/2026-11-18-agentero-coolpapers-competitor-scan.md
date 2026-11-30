@@ -221,7 +221,7 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 
 两边共同：首字下沉 "A" 与 "s representative" 断开；"HOMO and LUMO energies are − 5.32 and 3.04 eV" 的 LUMO 缺负号是原文如此，不是提取错误。
 
-**docext 自己暴露的问题（未排查根因）**：p3 的 Figure 2（被切成 3 个图片区域）与 Figure 3 上下相邻，Figure 2 的图注夹在两图之间（距上图约 9–11 pt、距下图约 8 pt）。结果 Figure 2 的三个区域都没有图注，Figure 3 的区域挂了两条。图注文本另有 Caption 区域，检索不受影响，影响图卡展示与图注归属。
+**docext 自己暴露的问题（11-30 已修，`4ee3d74b`，OCR 缓存 v23）**：p3 的 Figure 2（被切成 3 个图片区域）与 Figure 3 上下相邻，Figure 2 的图注夹在两图之间（距上图约 9–11 pt、距下图约 8 pt）。结果 Figure 2 的三个区域都没有图注，Figure 3 的区域挂了两条。图注文本另有 Caption 区域，检索不受影响，影响图卡展示与图注归属。根因是图注只按垂直距离挑最近的对象、不看方向；改为同页同类图注（figure / scheme / table）按只有一侧有对象的图注投票定方向，夹在两个对象之间的跟随多数（`src/Providers/OCR/CaptionMatching.ts`）。库里按固定种子抽的 40 篇加这篇：4 篇 8 个区域的图注改变，全部是从邻居挪回自己的图表，逐页对照原页核过。同批发现的另一类问题（页面大小的嵌入图被当成插图）记在 `docs/reports/2026-10-23-fulltext-path-audit.md`「挂着的问题」。
 
 **判断**：不改变 §5 能力矩阵的结论。差距集中在非规整版面，即有无版面模型参与正文组装的差别。
 
