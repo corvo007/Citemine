@@ -29,7 +29,17 @@
 
 ## 边界与风险
 
-- **覆盖不了的系统**（Agentero `#848`）：清华 eproxy（OpenURL）、北大 WPN / ArrayVPN、南大与哈工大 aTrust、上交深信服。这些学校仍靠手动打开代理页面保存，不追着逐个适配（第一原则 #14）。webvpn-converter 里列了清华、北大，导入时要核对它们的 host 是否真是 wengine。
+- **预设覆盖不了的系统**（Agentero `#848` 正文与 11-09 补充的未登录入口指纹，均未用账号实测）：
+
+  | 学校 / 系统 | 是什么 | 对 CiteMine 意味着什么 |
+  | --- | --- | --- |
+  | 清华 Eproxy（`eproxy.lib.tsinghua.edu.cn`） | 图书馆自建的 OpenURL 网关：前端 `/reader/`，接口 `/openurl`、`/openurl2/3/5`、`/openurlCheck`、`/sso`。按 DOI / 刊名卷期查馆藏再给访问路径，不是按公式改写 URL，名字像 EZproxy 但协议无关 | 没有可套用的改写公式；要支持只能另写「先查 OpenURL 再跳转」的适配 |
+  | 北大 iSecSP（`arrayvpn.pku.edu.cn`，Array Networks） | 官方用法是客户端「全网模式」：全部流量走校园网 IP。另有网页路径式 `/prx/000/http/{明文 host}/{path}`，cookie 为 `ANbookmark`，能否下出版社 PDF 未知 | 连上客户端后扩展现有的直连就带校园网 IP，不需要预设；`/prx/` 是明文路径改写，登录实测可用的话可作为第四种类型 |
+  | 南大 `vpn.nju.edu.cn`、哈工大 `ivpn.hit.edu.cn`（深信服 aTrust） | 零信任，以客户端隧道为主；网页方式只开放管理员逐个发布的资源。深信服社区 2021 年帖子说 aTrust 不支持全网 WebVPN，替代办法是学校为每个站点配泛域名、泛域名证书并把 DNS 指到网关 | 没有通用改写公式；连客户端后能否直连取决于学校是否把出版社域名放进隧道 |
+  | 上交 `sslvpn.sjtu.edu.cn`（深信服 SSL VPN，`Server: Sangine`） | 官方给专用客户端和系统 IKEv2，属于网络隧道；网页门户只有管理员发布的资源 | 同上，连上 VPN 后走现有直连 |
+
+  隧道类（北大 iSecSP、aTrust 客户端、上交 VPN）不需要预设：连上客户端后浏览器出口就是校园网 IP，扩展现有的直连路径照常工作，弹窗里写一句「先连学校 VPN 客户端」即可。真正没路的只有清华 Eproxy 这类查询式网关，不追着逐个适配（第一原则 #14）。
+- **清单里的两所要核对**：webvpn-converter 列了清华 `webvpn.tsinghua.edu.cn` 与北大 `wpn.pku.edu.cn`。清华 WebVPN 的协议确是 wengine，但图书馆说它只覆盖校内服务器上的资源；北大 WPN 11-09 校外 TLS 握手失败、官方定位是校内业务（Agentero 后来把它列为 wengine 预设并加了校内探测 `campusProbe`）。两所导入时标注「出版社资源可能不可用」。
 - **清单没有经过订阅验证**：Agentero 8 所的 `subscriptionVerified` 全为 `false`，webvpn-converter 只保证 URL 能转换。弹窗文案只说「按该校代理格式自动改写」，不说「已支持」。能实测的只有中国药科大学一所。
 - **出版社封 WebVPN 出口不在这里解决**：04-24 实测药大 WebVPN 下 ScienceDirect 返回 403（IP 封禁，设计文档 §3.2）。
 - **相关的挂着的事**：竞品复查 §5 的「登录墙只按 SSO 的 URL host 判断」，改回退逻辑时一起看。
