@@ -33,7 +33,7 @@
    - **前提漂移 bug**：入库管线（`docs/backend/paper-import.md` L84）规定 arXiv 论文解压了 `source/`（TeX 源码）就视为已有可读正文，**「优先 TeX；不强制 `PAPER.md`」**；但 `vault_search`（`search.rs:255`）硬编码跳过 `source` 目录（`if name == "source" { continue; }`）。结果：**占其主力场景绝大多数的 arXiv TeX 论文，只要用户还没跑过单篇精读生成 `NOTES.md`，在 `vault_search` 里全文完全不可搜**。
 3. **会话内检索 `context_search` 只扫已点名文件，且硬截断前 64 KB**：
    - 实现见 `crates/agentero-core/src/features/context/service.rs`：只检索当前轮已被用户显式 `@` 授权进 `grant.json` 的来源（不能跨全库发现未知文献）；扫 `NOTES.md` / `PAPER.md` 时调用 `fs_read_capped(&path, 64 * 1024)`（`service.rs:641`），**超过 64 KB 的后半篇论文（常见于 Experiments / Discussion / Appendix）直接读不到**；`layout.json` 分支每篇论文只取 `best_region` **最多 1 个框**。
-4. **本地 PDF 正文提取默认是 `liteparse`（无原生表格结构）**：
+4. **本地 PDF 正文提取默认是 `liteparse`（无原生表格结构）**（11-30 实测 0.19.2 已升到 2.21.3 并会猜表格，更正与配对结果见 §9）：
    - 本地默认用 `liteparse 2.17` + PDFium 子进程转 `PAPER.md`（`body_quality = medium/low`），EmbedPDF 侧 `tableStructure: false`。CiteMine 在 `2026-06-06-liteparse-evaluation.md` 已实测过 `liteparse`：存在致命词合并 bug（破坏 FTS），且不做语义表格结构重建。Agentero 要拿高质量表格与公式，必须把整份 PDF 上传到云端 **MinerU / Paddle AI Studio / 多模态 VLM OCR**（`PaddleOCR-VL-1.5`、`DeepSeek-OCR`）。
    - 版面检测（`src/lib/pdf/layout/`）用 `onnxruntime-web` 在 WebView 内跑 `PP-DocLayoutV3`（无本地表格识别模型），手写 21 条几何规则做联图/图注/公式编号框合并，服务于阅读器右栏「Figures 导航」与整页覆盖翻译，而非检索切块。
 5. **实验性「智能高亮」`jEV` 按句打云端 API，成本高且丢章节语境**：
@@ -200,6 +200,30 @@ Agentero 随新 Vault 打包了 6 个 Skill：
 - **有两条现在就值得留意，成本低**：
   - **入门路径**：桌面版首次安装实测（`docs/reports/2026-11-22-desktop-first-install-oobe.md`）可以对照第 3 条，定一个「第一次搜到带出处的证据」的最短路径，写明前提（需要哪个 API key）。
   - **排错按症状、指向应用内诊断**：首装报告里修过的几类问题（首次启动超时、后端退出无法恢复、首次本地提取崩溃）正好是这类条目的素材；写之前先看应用里有没有对应的状态 / 诊断入口，没有的话缺的是产品能力，不是文档。
+
+---
+
+## 9. 本地正文提取配对实测（2026-11-30 补记）
+
+用户在 Agentero 0.19.2（macOS）导入一篇 JACS Communication（`10.1021/jacs.6c05318`，8 页双栏，含 Scheme 与多张图），觉得 `PAPER.md` 效果不好。同一 PDF 用 docext 跑配对，疑点对照 PDFKit 渲染的原页核过。
+
+**更正 §2.1 第 4 条**：本地正文现在是 Rust crate `liteparse-2.21.3`（打进主二进制，附 `libpdfium` 与 `tesseract-rs`），已带 `markdown_layout/tables.rs` 与 `table_model/`，会猜表格。`PAPER.md` 由 Rust 侧 `ParseBody` 任务在导入后约 8 s 写出；WebView 里的 PP-DocLayoutV3（`layout.json`，28.6 s）在其后才完成，只供阅读器侧栏与翻译用，不回写正文。该篇 `metadata.json` 自评 `body_source: ocr`、`body_quality: low`。云端可选 MinerU、Paddle（`PaddleOCR-VL-1.6`）与 SiliconFlow 上的 `deepseek-ocr` / `paddleocr`。
+
+| | Agentero（liteparse） | docext |
+|---|---|---|
+| 整栏连续的正文 | 基本正确 | 正确 |
+| 首页与图 / Scheme 穿插的页 | 左右栏逐行交错（"attracted significant" 插进右栏句子，"incorpo…rating" 中间插入右栏词） | 顺序正确 |
+| 伪表格 | 双栏正文被识别成两列表格 | 无 |
+| Scheme 1 反应条件 | 与正文串在一起 | 独立成段、完整 |
+| 图内文字 | 坐标轴与 OCR 乱码进正文（"mz He He"、"Q27 £02 224"） | 图作为图片区域，不进正文 |
+| 页眉页码 | 页眉三次成 `###` 标题，页码 "21242" 夹进句中 | p1 漏过一次 "Communication pubs.acs.org/JACS" |
+| 参考文献 | 保留（带链接） | 按版面标签丢弃（设计如此） |
+
+两边共同：首字下沉 "A" 与 "s representative" 断开；"HOMO and LUMO energies are − 5.32 and 3.04 eV" 的 LUMO 缺负号是原文如此，不是提取错误。
+
+**docext 自己暴露的问题（未排查根因）**：p3 的 Figure 2（被切成 3 个图片区域）与 Figure 3 上下相邻，Figure 2 的图注夹在两图之间（距上图约 9–11 pt、距下图约 8 pt）。结果 Figure 2 的三个区域都没有图注，Figure 3 的区域挂了两条。图注文本另有 Caption 区域，检索不受影响，影响图卡展示与图注归属。
+
+**判断**：不改变 §5 能力矩阵的结论。差距集中在非规整版面，即有无版面模型参与正文组装的差别。
 
 ---
 
