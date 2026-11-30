@@ -273,7 +273,7 @@ it("picks the papers behind a finished list-only run's cards and exports only th
   page.rerender(view("fulltext", run));
   await waitFor(() => expect(card(3)).toBeNull());
   expect(screen.getByText("已选 0 篇")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "全选列出的" }));
+  fireEvent.click(screen.getByRole("button", { name: "全选当前列表" }));
   expect(screen.getByText("已选 2 篇")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /RIS/u }));
   expect(vi.mocked(api.exportCitations).mock.calls.map(([body]) => body.paperIds)).toEqual([["p-a", "p-b"]]);

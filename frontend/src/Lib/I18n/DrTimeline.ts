@@ -64,8 +64,7 @@ export const drTimelineStrings = {
     writingFacts: "参考文献冻结 · {{count}} 条",
     evidenceAudit: "证据审计 · 引用 {{cited}}/{{total}} 篇论文",
     criticalError: "运行中断：{{message}}",
-    unattributed:
-      "这次运行记录于各智能体的叙述按 agent 分开保存之前：{{count}} 段叙述与思考混合了并行智能体的输出，无法归属，未显示。",
+    unattributed: "该历史运行包含 {{count}} 条未区分智能体的并行输出记录，暂未显示。",
   },
   en: {
     roleCoordinator: "Coordinator",
@@ -131,7 +130,6 @@ export const drTimelineStrings = {
     writingFacts: "References frozen · {{count}}",
     evidenceAudit: "Evidence audit · {{cited}} of {{total}} papers cited",
     criticalError: "Run stopped: {{message}}",
-    unattributed:
-      "This run was recorded before each agent's narration was stored separately: {{count}} passages of text and reasoning mix the output of parallel agents, cannot be attributed, and are not shown.",
+    unattributed: "This historical run contains {{count}} unattributed parallel agent output(s), which are not shown.",
   },
 } as const;

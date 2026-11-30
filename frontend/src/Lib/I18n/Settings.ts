@@ -68,7 +68,7 @@ export const settingsStrings = {
     rerankerDesc: "按与问题的相关度对候选段落重新评分，筛选最终证据。",
     searchDesc: "配置在线文献检索与全文获取来源，以及并发与超时参数。",
     deepResearchDesc: "Deep Research 的研究轮数、各角色步数上限与并行 Agent 数。",
-    healthDesc: "逐项验证已启用的服务能否连通，并给出延迟；只读，不改设置。",
+    healthDesc: "逐项检测已启用服务的连通性与响应延迟（只读操作，不修改配置）。",
     healthEmptyDesc: "点击「运行」开始逐项检查。",
     roleNoModel: "未选择模型",
     roleNotConfigured: "不配置",
@@ -112,7 +112,7 @@ export const settingsStrings = {
     fullTextTitle: "全文 Provider",
     referenceTitle: "参考文献来源",
     referenceHint:
-      "按顺序尝试：论文的参考文献，以及在线检索里按被引排序的第二条路径。用搜索源里同一服务的设置（Key、代理、超时）。",
+      "按顺序尝试获取论文参考文献及在线检索中的高被引扩展路径，复用对应搜索源的服务配置（密钥、代理、超时）。",
     ocrProviderTitle: "OCR Provider",
     enableFullTextApi: "启用全文 API/HTML",
     fullTextFallbackPdf: "全文失败回退 PDF",
@@ -182,7 +182,7 @@ export const settingsStrings = {
     connectorUnpaired: "未配对",
     connectorError: "状态读取失败",
     connectorDesc:
-      "通过你已登录的浏览器把论文存入 CiteMine 库。安装 extensions/citemine-connector 并配对，在「下载器」里启用连接器，常规全文获取失败后会使用浏览器重试。机构 EZproxy 域名在扩展弹窗的「机构访问」中设置，留空可关闭自动代理。",
+      "通过本机已登录的浏览器保存论文至 CiteMine 论文库。安装并配对 extensions/citemine-connector 后，在「下载器」中启用连接器，常规全文获取失败时将自动通过浏览器重试。机构 EZproxy 域名可在扩展弹窗的「机构访问」中配置，留空即关闭自动代理。",
     connectorPair: "生成配对码",
     connectorCodeTtl: "5 分钟内有效",
     connectorClear: "清除全部配对",
@@ -203,7 +203,7 @@ export const settingsStrings = {
     temperature: "温度",
     generationDefaults: "最大 Token 和温度可留空，留空时使用服务端默认值。",
     anthropicGenerationDefaults:
-      "Anthropic 最大 Token 留空时使用本地模型表的上限，中转限制不同时可手填覆盖；温度留空时使用服务端默认值。",
+      "Anthropic 最大 Token 留空时默认采用本地模型表上限，若中转服务限制不同可手动覆盖；温度留空时使用服务端默认值。",
     rolePlanner: "查询规划",
     roleAnswer: "回答",
     roleJudge: "证据判读",

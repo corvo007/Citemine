@@ -72,8 +72,8 @@ export const papersStrings = {
     listFailed: "论文列表加载失败",
     removeLastTitle: "移出最后一个库？",
     removeLastBody:
-      "该论文仅属于「{{name}}」。移出后将不再归属任何论文库，CiteMine 下次启动时会一并清理其 PDF 与正文索引，且无法恢复。",
-    removeLastConfirm: "移出，下次启动时删除",
+      "该论文仅归属于「{{name}}」。移出后将不再归属任何论文库，其 PDF 与正文索引将被永久删除且无法恢复。",
+    removeLastConfirm: "确认移出并删除",
     countDuplicates: "已在库中 {{count}} 篇",
     countAbstractOnly: "仅摘要 {{count}} 篇",
     countFailed: "失败 {{count}} 篇",
@@ -93,7 +93,7 @@ export const papersStrings = {
     deleteCounting: "正在统计该库的论文与运行记录…",
     deleteNoPapers: "该库暂无论文。",
     deleteOrphans:
-      "{{count}} 篇论文仅属于该库：删除后将不再归属任何论文库，CiteMine 下次启动时会一并清理其 PDF，且无法恢复。",
+      "{{count}} 篇论文仅归属于该库：删除后将不再归属任何论文库，其 PDF 与正文索引将被永久清理且无法恢复。",
     deleteShared: "{{count}} 篇论文同时属于其他库，仅移除该库标签。",
     deleteRuns: "仅限该库的 {{count}} 条快搜记录将随库删除。",
     keepRuns: "另有 {{count}} 条运行记录（全库快搜、Deep Research）将保留，仅解除与该库的关联。",
@@ -181,8 +181,8 @@ export const papersStrings = {
     listFailed: "Failed to load paper list",
     removeLastTitle: "Remove from last library?",
     removeLastBody:
-      "This paper belongs only to {{name}}. Removing it will leave it unassigned, and its PDF and indexed text will be permanently deleted on next startup.",
-    removeLastConfirm: "Remove, delete at next start",
+      "This paper belongs only to {{name}}. Removing it leaves it unassigned and permanently deletes its PDF and indexed text.",
+    removeLastConfirm: "Remove and delete",
     countDuplicates: "{{count}} already in the library",
     countAbstractOnly: "{{count}} abstract only",
     countFailed: "{{count}} failed",
@@ -202,7 +202,7 @@ export const papersStrings = {
     deleteCounting: "Counting this library's papers and runs…",
     deleteNoPapers: "The library holds no papers.",
     deleteOrphans:
-      "{{count}} paper(s) belong only to this library and will be left unassigned; their PDFs will be permanently deleted on next startup.",
+      "{{count}} paper(s) belong only to this library and will be left unassigned; their PDFs and indexed text will be permanently deleted.",
     deleteShared: "{{count}} paper(s) also belong to other libraries and will only lose this library's tag.",
     deleteRuns: "{{count}} quick search(es) scoped exclusively to this library will be deleted.",
     keepRuns:

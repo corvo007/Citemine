@@ -312,6 +312,14 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - 关掉遥测：outbox 里排队的 run 文件被删、反馈文件保留；关着时再提交反馈照样入队。
 - 后端 tsc / ESLint、前端 tsc / Vitest 80 文件 321 条（新增 `FeedbackButtons.test.tsx` 2 条）通过。
 
+### 9.5 11-30 第三次修正：极简静默与去口语化
+
+用户决定对外与界面隐私文案向大厂标准收口、不再直白展开，并去除全站口语化表达（保留原主口号）：
+
+- **移除首次提示**：删除应用内顶部横条（`TelemetryNotice.tsx`）与 CLI/MCP 首次 stderr 提示（`Lib/Server/TelemetryNotice.ts`），清理后端 `noticeShown` / `acknowledge` 字段与路由分支；页面级遥测与浏览器 Sentry 初始化迁至 `usePageTelemetry` 挂载时执行。
+- **对外文档不提遥测**：删除中英文 README 的 `#telemetry` 章节、首页与 README 中防御性「隐私 / 不用于模型训练」FAQ 及官网「模型与设置」文档里的遥测与关闭小节；文档仅客观说明本地数据目录位置与离线模型配置。
+- **应用内柔和收口**：关于页开关改为「协助改进 CiteMine」（Help improve CiteMine）及柔和说明，移除外链；👍/👎 反馈弹窗披露改为「提交反馈将附带本次会话内容，仅用于排查问题与持续优化回答质量」，标签同步书面化；`citemine telemetry` 帮助与状态输出去掉死链与内部密钥字眼。
+
 ## 10. 11-29 原生崩溃改为本机回溯（可行性验证，未实施）
 
 ### 10.1 为什么

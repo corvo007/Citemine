@@ -1,15 +1,20 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { flushClientEvents, routeShape, trackClientEvent } from "./Telemetry";
+import { flushClientEvents, routeShape, trackClientEvent, useTelemetryStore } from "./Telemetry";
 
 /**
- * Page usage for the shell (Layout): `page_viewed` on each route change with how long the previous page
- * was open, and `ui_clicked` for each button, link, tab or menu item clicked, named by its visible label
- * or aria-label. One listener on the document, so new controls are counted without code of their own.
+ * Page usage for the shell (Layout): loads telemetry status on mount (starting browser crash reporting
+ * and event batching when active), tracks `page_viewed` on each route change, and tracks `ui_clicked`
+ * for each button, link, tab or menu item clicked, named by its visible label or aria-label.
  */
 export function usePageTelemetry(): void {
   const location = useLocation();
+  const loadTelemetry = useTelemetryStore((state) => state.load);
   const opened = useRef<{ path: string; at: number } | null>(null);
+
+  useEffect(() => {
+    loadTelemetry().catch((err: unknown) => console.warn("Could not read the telemetry status", err));
+  }, [loadTelemetry]);
 
   useEffect(() => {
     const now = Date.now();

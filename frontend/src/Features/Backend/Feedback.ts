@@ -22,7 +22,7 @@ function buildBody(bundle: Pick<DaemonDiagnosticsExport, "environment" | "fileNa
         `- Node：\`${environment.nodeVersion}\``,
         "",
         "### 诊断日志",
-        `> 请先打开刚才导出的诊断文件 \`${fileName}\` 看一遍，确认没有不想公开的内容，再把它拖入此输入框作为附件上传。`,
+        `> 提交前请先查阅刚才导出的诊断文件 \`${fileName}\`，确认不含敏感或不宜公开的信息，随后拖入此输入框作为附件上传。`,
       ]
     : [
         "### Problem description",
@@ -34,7 +34,7 @@ function buildBody(bundle: Pick<DaemonDiagnosticsExport, "environment" | "fileNa
         `- Node: \`${environment.nodeVersion}\``,
         "",
         "### Diagnostic logs",
-        `> Please open the exported diagnostic file \`${fileName}\`, check that it holds nothing you would not post publicly, then drag it into this box to attach it.`,
+        `> Please review the exported diagnostic file \`${fileName}\` before attaching it to ensure it contains no sensitive information, then drag it into this box to upload.`,
       ];
 
   return lines.join("\n");

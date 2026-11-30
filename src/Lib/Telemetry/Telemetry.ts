@@ -20,9 +20,9 @@ import type { ClientKind, EventProperties, TelemetryStatus } from "@/Types/Telem
 
 /**
  * The daemon's telemetry: one switch for usage events (Mixpanel), crash reports (Sentry) and run files
- * (RunUpload.ts). Nothing is sent before the notice was shown, while an environment variable or the user
- * turned it off, or from a build without keys. Every call here is synchronous for its caller and never
- * throws: a failure in telemetry must not reach the code it observes.
+ * (RunUpload.ts). Nothing is sent while an environment variable or the user turned it off, or from a
+ * build without keys. Every call here is synchronous for its caller and never throws: a failure in
+ * telemetry must not reach the code it observes.
  */
 
 const SHUTDOWN_FLUSH_MS = 3_000;
@@ -90,13 +90,11 @@ export function telemetryStatus(): TelemetryStatus {
   const state = readTelemetryState();
   const disabledByEnv = telemetryDisabledByEnv();
   const configured = isTelemetryConfigured();
-  // On by default from the first start; the notice only tells the user and offers to turn it off.
   const active = configured && disabledByEnv == null && state.enabled;
   const dsn = telemetryKeys().sentryDsn;
   return {
     enabled: state.enabled,
     disabledByEnv,
-    noticeShown: state.noticeShownAt != null,
     configured,
     active,
     sentry:
@@ -183,11 +181,10 @@ export async function startTelemetry(): Promise<void> {
 }
 
 /**
- * The user (About page, banner, CLI) turned telemetry on or off; off stops at once and drops what is
- * queued. Choosing is also having seen the notice.
+ * The user (About page, CLI) turned telemetry on or off; off stops at once and drops what is queued.
  */
 export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetryStatus> {
-  updateTelemetryState({ enabled, noticeShownAt: readTelemetryState().noticeShownAt ?? new Date().toISOString() });
+  updateTelemetryState({ enabled });
   if (enabled) {
     await startTelemetry();
   } else {
@@ -199,12 +196,6 @@ export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetrySt
     started = false;
     notify(false);
   }
-  return telemetryStatus();
-}
-
-/** A client showed the notice (page banner, CLI or MCP stderr): it is not shown again. */
-export function acknowledgeNotice(): TelemetryStatus {
-  if (!telemetryStatus().noticeShown) updateTelemetryState({ noticeShownAt: new Date().toISOString() });
   return telemetryStatus();
 }
 

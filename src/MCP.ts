@@ -15,7 +15,6 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { ensureDaemon, daemonFetch, daemonListPapersPage, setDaemonClientKind } from "@/Lib/Server/DaemonClient";
-import { showTelemetryNoticeOnce } from "@/Lib/Server/TelemetryNotice";
 import { flushMcpTelemetry, instrumentMcpTools } from "@/MCP/Telemetry";
 import { CITEMINE_VERSION } from "@/Lib/Server/Version";
 import type { PaperMetadata, RetrieveResult, CorpusOverview } from "@/Types/Library";
@@ -592,7 +591,6 @@ registerPrompts(server);
 async function main(): Promise<void> {
   setDaemonClientKind("mcp");
   await ensureDaemon();
-  await showTelemetryNoticeOnce();
   const transport = new StdioServerTransport();
   transport.onclose = flushMcpTelemetry;
   await server.connect(transport);

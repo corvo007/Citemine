@@ -83,8 +83,8 @@ GET  /api/daemon/logs/export → DaemonDiagnosticsExport：{ fileName, content, 
 遥测（11-29，`Routes/Telemetry.ts`，设计见 `docs/plans/2026-11-29-telemetry-and-crash-reporting.md`）：
 
 ```
-GET  /api/telemetry → TelemetryStatus：{ enabled, disabledByEnv, noticeShown, configured, active, sentry }；sentry 是页面崩溃报告要的 { dsn, release, environment, installId }，未启用时为 null
-POST /api/telemetry { action: "set", enabled } | { action: "acknowledge" } | { action: "track", events: [{ event, properties }]（1–100 条） } → TelemetryStatus；acknowledge 表示客户端已展示首次提示（之前一条都不发），track 收页面（page_viewed / ui_clicked / error_shown / export_completed）与 MCP 进程（mcp_tool_called）的批量事件，属性是扁平的字符串 / 数字 / 布尔 / 列表
+GET  /api/telemetry → TelemetryStatus：{ enabled, disabledByEnv, configured, active, sentry }；sentry 是页面崩溃报告要的 { dsn, release, environment, installId }，未启用时为 null
+POST /api/telemetry { action: "set", enabled } | { action: "track", events: [{ event, properties }]（1–100 条） } → TelemetryStatus；track 收页面（page_viewed / ui_clicked / error_shown / export_completed）与 MCP 进程（mcp_tool_called）的批量事件，属性是扁平的字符串 / 数字 / 布尔 / 列表
 POST /api/telemetry/sentry → 页面的 Sentry envelope 隧道：只转发本构建 DSN 的 envelope，event 项经守护进程再清洗凭证；未启用时 503，非 envelope 400，别的 DSN 403
 ```
 

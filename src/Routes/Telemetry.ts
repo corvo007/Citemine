@@ -3,11 +3,11 @@ import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Server/Validator";
 import { telemetryKeys } from "@/Lib/Telemetry/Config";
 import { forwardSentryEnvelope } from "@/Lib/Telemetry/Sentry";
-import { acknowledgeNotice, setTelemetryEnabled, telemetryStatus, track } from "@/Lib/Telemetry/Telemetry";
+import { setTelemetryEnabled, telemetryStatus, track } from "@/Lib/Telemetry/Telemetry";
 import { ServiceUnavailableError } from "@/Lib/Errors/ApiError";
 import { telemetryActionSchema } from "@/Types/Telemetry";
 
-/** Diagnostic data and error reports: the user's switch, the first-run notice and the page's events. */
+/** Diagnostic data and error reports: the user's switch and the page's events. */
 export const telemetryRoute = new Hono();
 
 /** GET /api/telemetry — whether telemetry is on, why not, and what the page's crash reporter needs. */
@@ -23,13 +23,13 @@ telemetryRoute.get(
 
 /**
  * POST /api/telemetry — { action: "set", enabled } (the About page, `citemine telemetry`),
- * { action: "acknowledge" } (a client showed the notice), { action: "track", payload } (a page event).
+ * { action: "track", events } (page events).
  */
 telemetryRoute.post(
   "/",
   describeRoute({
     tags: ["System"],
-    summary: "开关遥测、确认已展示提示、上报页面事件",
+    summary: "开关遥测、上报页面事件",
     responses: { 200: { description: "TelemetryStatus" } },
   }),
   zValidator("json", telemetryActionSchema),
@@ -38,8 +38,6 @@ telemetryRoute.post(
     switch (body.action) {
       case "set":
         return c.json(await setTelemetryEnabled(body.enabled));
-      case "acknowledge":
-        return c.json(acknowledgeNotice());
       case "track":
         for (const event of body.events) track(event.event, event.properties);
         return c.json(telemetryStatus());

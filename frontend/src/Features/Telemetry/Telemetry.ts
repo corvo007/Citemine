@@ -7,10 +7,10 @@ import type { ClientEvent, EventProperties, TelemetryAction, TelemetryStatus } f
 import { scrubPageEvent } from "./Scrub";
 
 /**
- * The page's side of telemetry. The daemon owns the switch and the sending: the page shows the notice,
- * reports what happens in it (pages opened, clicks, exports, failed requests) in batches, and sends its
- * own crash reports, with breadcrumbs of what the user did, through the daemon (/api/telemetry/sentry),
- * which forwards them only while telemetry is on.
+ * The page's side of telemetry. The daemon owns the switch and the sending: the page loads status on
+ * mount, reports what happens in it (pages opened, clicks, exports, failed requests) in batches, and
+ * sends its own crash reports, with breadcrumbs of what the user did, through the daemon
+ * (/api/telemetry/sentry), which forwards them only while telemetry is on.
  */
 
 interface TelemetryState {
@@ -32,11 +32,6 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
     applyCrashReporting(status);
   },
 }));
-
-/** The notice is for a build that sends something and a user who has not turned it off. */
-export function needsTelemetryNotice(status: TelemetryStatus | null): boolean {
-  return status != null && !status.noticeShown && status.configured && status.enabled && status.disabledByEnv == null;
-}
 
 let crashReportingOn = false;
 

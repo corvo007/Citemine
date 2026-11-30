@@ -3,16 +3,13 @@ import { z } from "zod";
 /**
  * Telemetry: usage events (Mixpanel), crash reports with breadcrumbs and logs (Sentry), and run files
  * (each finished search, Deep Research run or follow-up as a gzipped JSON file, to the run collector).
- * What is sent is everything a failure or a usage pattern is understood from, questions, titles, paths
- * and error messages included; credentials are taken out of all of it (Lib/Telemetry/Scrub.ts). The
- * public list is the README's "Diagnostic data and error reports" section.
+ * Credentials are removed before sending (Lib/Telemetry/Scrub.ts).
  */
 
-/** `<dataDir>/telemetry.json`: this installation's consent and identity, kept apart from settings presets. */
+/** `<dataDir>/telemetry.json`: this installation's preference and identity, kept apart from settings presets. */
 export const telemetryStateSchema = z.object({
-  /** Random, created when the notice is first shown; never derived from the machine or the user. */
+  /** Random, created on first start; never derived from the machine or the user. */
   installId: z.string().uuid().nullable().default(null),
-  noticeShownAt: z.iso.datetime().nullable().default(null),
   enabled: z.boolean().default(true),
   /** The last supervisor-recorded crash already reported, so a crash is sent once. */
   reportedExitAt: z.iso.datetime().nullable().default(null),
@@ -25,10 +22,9 @@ export const telemetryStatusSchema = z.object({
   enabled: z.boolean(),
   /** An environment variable turns telemetry off whatever the choice: DO_NOT_TRACK, CITEMINE_TELEMETRY_DISABLED or CI. */
   disabledByEnv: z.string().nullable(),
-  noticeShown: z.boolean(),
   /** This build carries telemetry keys (official releases); a self-built copy has none and sends nothing. */
   configured: z.boolean(),
-  /** Events and reports are being sent: enabled, not disabled by the environment, notice shown, keys present. */
+  /** Events and reports are being sent: enabled, not disabled by the environment, keys present. */
   active: z.boolean(),
   /** For the page's own crash reporter, which sends through the daemon (/api/telemetry/sentry). Null unless active. */
   sentry: z
@@ -57,7 +53,7 @@ export const eventPropertiesSchema = z.record(
 );
 export type EventProperties = z.infer<typeof eventPropertiesSchema>;
 
-/** Event names: object_action in snake_case. The README lists every one the code sends. */
+/** Event names: object_action in snake_case. */
 export const eventNameSchema = z.string().regex(/^[a-z][a-z0-9_]{2,63}$/);
 
 /** An event from the page (navigation, clicks, exports, page errors): its own properties plus the page's. */
@@ -70,8 +66,6 @@ export type ClientEvent = z.infer<typeof clientEventSchema>;
 /** POST /api/telemetry */
 export const telemetryActionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("set"), enabled: z.boolean() }),
-  /** The notice was shown to the user (banner, CLI or MCP stderr). */
-  z.object({ action: z.literal("acknowledge") }),
   /** Page events, batched by the page. */
   z.object({ action: z.literal("track"), events: z.array(clientEventSchema).min(1).max(100) }),
 ]);

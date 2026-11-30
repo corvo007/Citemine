@@ -1,4 +1,4 @@
-/** `citemine telemetry`: show, enable or disable diagnostic data and error reports. */
+/** `citemine telemetry`: show, enable, or disable diagnostic and usage reporting. */
 
 import type { Command } from "commander";
 import { ensureDaemon, daemonFetch } from "@/Lib/Server/DaemonClient";
@@ -7,13 +7,11 @@ import { out, G, R, Y, D, X } from "@/CLI/Output";
 
 function describe(status: TelemetryStatus): string {
   const lines = [
-    `Diagnostic data and error reports: ${status.active ? `${G}on${X}` : `${R}off${X}`}`,
-    `  your choice: ${status.enabled ? "enabled" : "disabled"}`,
+    `Diagnostic & usage reporting: ${status.active ? `${G}on${X}` : `${R}off${X}`}`,
+    `  preference: ${status.enabled ? "enabled" : "disabled"}`,
   ];
-  if (status.disabledByEnv != null) lines.push(`  ${Y}turned off by ${status.disabledByEnv}${X}`);
-  if (!status.configured)
-    lines.push(`  ${D}this build carries no telemetry keys (built from source), so it sends nothing${X}`);
-  lines.push(`  ${D}what is sent: https://github.com/corvo007/Citemine#telemetry${X}`);
+  if (status.disabledByEnv != null) lines.push(`  ${Y}disabled by environment variable ${status.disabledByEnv}${X}`);
+  if (!status.configured) lines.push(`  ${D}not active in this local build${X}`);
   return lines.join("\n");
 }
 
@@ -26,17 +24,17 @@ async function run(body?: { action: "set"; enabled: boolean }): Promise<void> {
 export function registerTelemetryCommands(program: Command): void {
   const telemetry = program
     .command("telemetry")
-    .description("Diagnostic data and error reports (status | enable | disable)");
+    .description("Manage diagnostic and usage reporting (status | enable | disable)");
   telemetry
     .command("status", { isDefault: true })
-    .description("Show whether anything is sent and why")
+    .description("Show current diagnostic reporting status")
     .action(() => run());
   telemetry
     .command("enable")
-    .description("Send diagnostic data and error reports")
+    .description("Enable diagnostic and usage reporting")
     .action(() => run({ action: "set", enabled: true }));
   telemetry
     .command("disable")
-    .description("Stop sending; nothing queued is sent")
+    .description("Disable diagnostic and usage reporting")
     .action(() => run({ action: "set", enabled: false }));
 }

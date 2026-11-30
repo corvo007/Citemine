@@ -21,7 +21,6 @@ const apiMock = vi.hoisted(() => ({
 const TELEMETRY_OFF: TelemetryStatus = {
   enabled: true,
   disabledByEnv: null,
-  noticeShown: false,
   configured: false,
   active: false,
   sentry: null,

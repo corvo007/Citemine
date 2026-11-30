@@ -29,11 +29,11 @@ describe("FeedbackButtons", () => {
     const onSaved = vi.fn();
     render(<FeedbackButtons queryId="q-1" followUpId="fu-1" current={null} onSaved={onSaved} />);
 
-    await user.click(screen.getByRole("button", { name: "没帮助" }));
-    expect(screen.getByText(/本次的问题、证据与回答会随反馈一起发给/u)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "漏了关键论文" }));
+    await user.click(screen.getByRole("button", { name: "无帮助" }));
+    expect(screen.getByText(/提交反馈将附带本次会话内容/u)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "遗漏关键文献" }));
     await user.type(screen.getByRole("textbox", { name: "补充说明" }), "No sotorasib trials");
-    await user.click(screen.getByRole("button", { name: "发送反馈" }));
+    await user.click(screen.getByRole("button", { name: "提交反馈" }));
 
     expect(submit).toHaveBeenCalledWith({
       queryId: "q-1",
@@ -43,7 +43,7 @@ describe("FeedbackButtons", () => {
       comment: "No sotorasib trials",
     });
     expect(onSaved).toHaveBeenCalledWith(saved);
-    expect(screen.queryByRole("button", { name: "发送反馈" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "提交反馈" })).not.toBeInTheDocument();
   });
 
   it("offers only the reasons of the chosen rating and shows the stored rating pressed", async () => {
@@ -65,7 +65,7 @@ describe("FeedbackButtons", () => {
     );
     expect(screen.getByRole("button", { name: "有帮助" })).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: "有帮助" }));
-    expect(screen.getByRole("button", { name: "省了时间" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "漏了关键论文" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "显著节省时间" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "遗漏关键文献" })).not.toBeInTheDocument();
   });
 });

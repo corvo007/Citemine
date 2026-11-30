@@ -1,22 +1,26 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/Lib/I18n";
 import { api } from "@/Lib/Api/Client";
 import type { TelemetryStatus } from "@/Types/Telemetry";
 import { flushClientEvents, trackClientEvent, useTelemetryStore } from "./Telemetry";
-import { TelemetryNotice } from "./TelemetryNotice";
 import { TelemetrySetting } from "./TelemetrySetting";
+import { usePageTelemetry } from "./usePageTelemetry";
 import { scrubPageText } from "./Scrub";
 
-const FRESH: TelemetryStatus = {
+const ACTIVE: TelemetryStatus = {
   enabled: true,
   disabledByEnv: null,
-  noticeShown: false,
   configured: true,
-  // On from the first start: the notice only tells the user.
   active: true,
   sentry: null,
 };
+
+function PageTelemetryHost() {
+  usePageTelemetry();
+  return null;
+}
 
 beforeEach(async () => {
   await i18n.changeLanguage("zh");
@@ -28,54 +32,26 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("TelemetryNotice", () => {
-  it("tells once, and OK marks the notice as shown", async () => {
-    vi.spyOn(api, "telemetryStatus").mockResolvedValue(FRESH);
-    const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
-    render(<TelemetryNotice />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "知道了" }));
-    await waitFor(() => expect(action).toHaveBeenCalledWith({ action: "acknowledge" }));
-    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
-  });
-
-  it("turns telemetry off when declined, which also dismisses the notice", async () => {
-    vi.spyOn(api, "telemetryStatus").mockResolvedValue(FRESH);
-    const action = vi
-      .spyOn(api, "telemetryAction")
-      .mockResolvedValue({ ...FRESH, enabled: false, active: false, noticeShown: true });
-    render(<TelemetryNotice />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "关闭" }));
-    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
-    expect(action).toHaveBeenCalledWith({ action: "set", enabled: false });
-    await waitFor(() => expect(screen.queryByRole("button", { name: "关闭" })).not.toBeInTheDocument());
-  });
-
-  it("stays hidden for a build without keys or with DO_NOT_TRACK", async () => {
-    const status = vi
-      .spyOn(api, "telemetryStatus")
-      .mockResolvedValueOnce({ ...FRESH, configured: false })
-      .mockResolvedValueOnce({ ...FRESH, disabledByEnv: "DO_NOT_TRACK" });
-    const { unmount } = render(<TelemetryNotice />);
+describe("usePageTelemetry", () => {
+  it("loads telemetry status on mount so page reporting initializes without a banner", async () => {
+    const status = vi.spyOn(api, "telemetryStatus").mockResolvedValue(ACTIVE);
+    render(
+      <MemoryRouter initialEntries={["/search"]}>
+        <PageTelemetryHost />
+      </MemoryRouter>,
+    );
     await waitFor(() => expect(status).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    unmount();
-
-    useTelemetryStore.setState({ status: null });
-    render(<TelemetryNotice />);
-    await waitFor(() => expect(status).toHaveBeenCalledTimes(2));
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    await waitFor(() => expect(useTelemetryStore.getState().status).toEqual(ACTIVE));
   });
 });
 
 describe("TelemetrySetting", () => {
   it("turns telemetry off from the About page", async () => {
-    vi.spyOn(api, "telemetryStatus").mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
-    const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...FRESH, enabled: false, noticeShown: true });
+    vi.spyOn(api, "telemetryStatus").mockResolvedValue(ACTIVE);
+    const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...ACTIVE, enabled: false, active: false });
     render(<TelemetrySetting onError={vi.fn()} />);
 
-    const box = await screen.findByRole("checkbox", { name: /发送匿名诊断数据及错误报告/u });
+    const box = await screen.findByRole("checkbox", { name: /协助改进 CiteMine/u });
     expect(box).toBeChecked();
     fireEvent.click(box);
     await waitFor(() => expect(action).toHaveBeenCalledWith({ action: "set", enabled: false }));
@@ -83,9 +59,9 @@ describe("TelemetrySetting", () => {
   });
 
   it("says which environment variable turned it off and locks the switch", async () => {
-    vi.spyOn(api, "telemetryStatus").mockResolvedValue({ ...FRESH, disabledByEnv: "DO_NOT_TRACK" });
+    vi.spyOn(api, "telemetryStatus").mockResolvedValue({ ...ACTIVE, disabledByEnv: "DO_NOT_TRACK", active: false });
     render(<TelemetrySetting onError={vi.fn()} />);
-    expect(await screen.findByText("已被环境变量 DO_NOT_TRACK 关闭。")).toBeInTheDocument();
+    expect(await screen.findByText("已由环境变量 DO_NOT_TRACK 禁用。")).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).toBeDisabled();
   });
 });
@@ -105,15 +81,15 @@ describe("scrubPageText", () => {
 describe("trackClientEvent", () => {
   it("sends nothing while telemetry is not active", () => {
     const action = vi.spyOn(api, "telemetryAction");
-    useTelemetryStore.setState({ status: { ...FRESH, enabled: false, active: false } });
+    useTelemetryStore.setState({ status: { ...ACTIVE, enabled: false, active: false } });
     trackClientEvent("export_completed", { format: "word", surface: "report" });
     flushClientEvents();
     expect(action).not.toHaveBeenCalled();
   });
 
   it("batches page events and sends them with the page's properties", () => {
-    const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...FRESH, noticeShown: true, active: true });
-    useTelemetryStore.setState({ status: { ...FRESH, noticeShown: true, active: true } });
+    const action = vi.spyOn(api, "telemetryAction").mockResolvedValue(ACTIVE);
+    useTelemetryStore.setState({ status: ACTIVE });
     trackClientEvent("export_completed", { format: "word", surface: "report" });
     trackClientEvent("ui_clicked", { label: "导出 Word" });
     expect(action).not.toHaveBeenCalled();

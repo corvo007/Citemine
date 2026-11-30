@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ExternalLink } from "lucide-react";
 import { CheckboxField } from "@/Pages/Settings/Fields";
 import { readError } from "@/Lib/Errors";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { useTelemetryStore } from "@/Features/Telemetry/Telemetry";
-import { TELEMETRY_DOCS_URL } from "@/Features/Telemetry/TelemetryNotice";
 
 /** The About page's switch for diagnostic data and error reports, with why it is off when it is. */
 export function TelemetrySetting({ onError }: { onError: (msg: UiMessage) => void }) {
@@ -44,15 +42,6 @@ export function TelemetrySetting({ onError }: { onError: (msg: UiMessage) => voi
         />
       </fieldset>
       {note != null && <p className="mt-1 pl-6 text-xs text-warn">{note}</p>}
-      <a
-        href={TELEMETRY_DOCS_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-1 inline-flex items-center gap-1 pl-6 text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
-      >
-        {t("settings.aboutTelemetryDetails")}
-        <ExternalLink size={11} />
-      </a>
     </div>
   );
 }
