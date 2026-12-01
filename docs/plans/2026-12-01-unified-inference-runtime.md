@@ -61,6 +61,21 @@
 | 确有融合回归 | 仍用 1.31，对版面会话禁用该融合（ORT 可按名字禁用图优化器），或 Windows 版面改走 WebGPU |
 | DirectML 整体不行 | Windows 上版面与 TATR 走 WebGPU 或 CPU |
 
+**租用真 GPU 的 Windows（12-01 查价，按量、未含存储与流量，以官网为准）**：
+
+| 类别 | 选项 | 价格 | 适合 |
+|---|---|---|---|
+| 云电脑（消费级显卡、Windows 10/11） | 青椒云 3060 / 4060Ti 计时机 | 3.1 / 3.4 元/时 | 真实用户环境下的速度与首装体验 |
+| | ToDesk 4070 | 约 2.5 元/时（第三方转载，未核实；有 2025-10「疑似跑路」传闻） | |
+| 国内云（数据中心卡、Windows Server） | 阿里云 gn6i T4 | 约 3.55 元/时，抢占式约 1.42 | DirectML 逐框对错 |
+| | 腾讯云 GN7 T4 8 核 32G | 约 1.7 元/时（2024 年价，或已变） | |
+| 海外云 | AWS g4dn.xlarge（T4，Windows） | 0.71 美元/时（美东） | 同上 |
+| | AWS g4ad.xlarge（AMD Radeon Pro V520） | Linux 0.379 美元/时，Windows 约 0.56（按 vCPU 许可费估） | **AMD 显卡的 DirectML** |
+| | Azure NV4ads V710 v5（1/6 张 AMD V710，Windows） | 0.517 美元/时（美东） | 同上 |
+| CI | CircleCI `windows.gpu.nvidia.medium`（T4） | 500 credits/分 ≈ 18 美元/时 | **只在 Scale 套餐提供**，免费 / Performance 用不了 |
+
+一次验证约 1–2 小时：用一台云电脑测速度与首装，再用一台 AMD 云机测厂商差异，合计约 10 元加 1 美元。Intel 核显云上租不到。
+
 三种结果都不再保留第二个 ORT 版本。验证后改正 `setup-deps.mjs:17` 的注释和 10-22 报告里的那句（第一原则 #20）。
 
 ## 5. 实施步骤
