@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtempSync, rmSync, statSync, existsSync } from "node:fs";
+import { mkdtempSync, rmSync, statSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer, connect } from "node:net";
@@ -36,6 +36,14 @@ const args = [`--user-data-dir=${join(work, "profile")}`];
 let application;
 const origin = `http://127.0.0.1:${port}`;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** The last lines of the daemon's own logs, for a failure that leaves no other trace. */
+function daemonLogTail() {
+  const logs = join(dataDir, "logs");
+  if (!existsSync(logs)) return "(no logs directory)";
+  return readdirSync(logs)
+    .map((name) => `--- ${name}\n${readFileSync(join(logs, name), "utf8").split("\n").slice(-25).join("\n")}`)
+    .join("\n");
+}
 async function health() {
   const result = await fetch(`${origin}/health`);
   assert.equal(result.status, 200);
@@ -69,15 +77,20 @@ try {
   assert.equal(statSync(join(dataDir, "daemon.port")).mtimeMs, started);
   console.log("PASS: packaged app starts its SEA; CLI reuses it; renderer is isolated and sandboxed");
 
-  const second = spawn(executable, args, { env, stdio: "ignore" });
+  const second = spawn(executable, args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  let secondOutput = "";
+  second.stdout.on("data", (chunk) => (secondOutput += chunk));
+  second.stderr.on("data", (chunk) => (secondOutput += chunk));
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       second.kill();
-      reject(new Error("Second instance did not exit"));
+      reject(new Error(`Second instance did not exit\n${secondOutput}`));
     }, 10_000);
-    second.on("exit", (code) => {
+    second.on("exit", (code, signal) => {
       clearTimeout(timer);
-      code === 0 ? resolve() : reject(new Error(`Second instance exit ${code}`));
+      code === 0
+        ? resolve()
+        : reject(new Error(`Second instance exit ${code ?? `signal ${signal}`}\n${secondOutput.slice(-4000)}`));
     });
     second.on("error", reject);
   });
@@ -148,7 +161,12 @@ try {
   }
   await application.close();
   application = undefined;
-  assert.equal((await health()).service, "citemine");
+  try {
+    assert.equal((await health()).service, "citemine");
+  } catch (error) {
+    console.log(`Daemon log after the shell quit:\n${daemonLogTail()}`);
+    throw error;
+  }
   const cli = await run(sea, ["library", "list"], { env });
   assert.match(cli.stdout, /Default/);
   console.log("PASS: quitting Electron leaves the daemon usable by CLI");
