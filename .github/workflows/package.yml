@@ -119,12 +119,15 @@ jobs:
           yarn --cwd desktop install --frozen-lockfile
           yarn --cwd desktop package
 
+      # A shell that never quits held a macOS runner for an hour (12-02): bound the step.
       - name: Smoke desktop (Linux)
         if: runner.os == 'Linux'
+        timeout-minutes: 15
         run: xvfb-run -a yarn test:desktop
 
       - name: Smoke desktop (macOS / Windows)
         if: runner.os != 'Linux'
+        timeout-minutes: 15
         run: yarn test:desktop
 
       # Branch/dispatch builds stop here — smoke is the validation, nothing to ship.

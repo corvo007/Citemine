@@ -159,7 +159,14 @@ try {
     assert.equal(statSync(join(dataDir, "daemon.port")).mtimeMs, started);
     console.log("PASS: macOS window closes without quitting; Dock activation reuses the warm daemon");
   }
-  await application.close();
+  // Playwright's close() asks Electron to quit and waits without a limit; a shell that does not quit
+  // must fail the smoke, not hold the runner.
+  await Promise.race([
+    application.close(),
+    delay(30_000).then(() => {
+      throw new Error(`Electron did not quit within 30 s\n${daemonLogTail()}`);
+    }),
+  ]);
   application = undefined;
   try {
     assert.equal((await health()).service, "citemine");
