@@ -1,6 +1,6 @@
 # 统一推理运行时：一份 ONNX Runtime，去掉 NCNN
 
-状态：12-01 在分支 `feat/unified-ort` 实施完，macOS arm64 本机验证通过；**Windows、Linux 未验证，未推送**（用户定：全部做完、上 Windows / Linux 验证后再推送调 CI）。用户 12-01 定：Intel Mac 停发 docext 的 darwin-x64；去掉 `onnxruntime-node` 依赖，四个模型都走 docext；ORT 库取自 `onnxruntime-node` 的 npm 包（不是 NuGet，见 §2）。本文取代桌面版计划 §8.4 第 1 条「合并两份 ORT」（`2026-10-26-desktop-app-and-hosted-frontend.md`），那一条只留指针。
+状态：**12-02 已发布 docext 0.5.1**（npm：`@citemine/docext` 与三个平台包），根目录改用 0.5.1；分支 `feat/unified-ort` 已推送，未合并 main。macOS 本机与阿里云 Linux / Windows A10 实机验证通过，docext-build 与 docext-publish 在 GitHub 三平台全绿。用户 12-01 定：Intel Mac 停发 docext 的 darwin-x64；去掉 `onnxruntime-node` 依赖，四个模型都走 docext；ORT 库取自 `onnxruntime-node` 的 npm 包（不是 NuGet，见 §2）。本文取代桌面版计划 §8.4 第 1 条「合并两份 ORT」（`2026-10-26-desktop-app-and-hosted-frontend.md`），那一条只留指针。
 
 ## 1. 为什么
 
@@ -132,12 +132,17 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 
 **顺带修的**：`extractImages` 在只有 alpha 的图像遮罩上让进程崩溃（MuPDF 1.27 `fast_gray_to_rgb` 越界读，`5f8866da` 第 2 页可复现，0.4.2 与本分支改动前同样崩），改为跳过没有颜色空间的像素图。
 
+**发布（12-02）**：
+
+- 本地先用 act 在阿里云 Linux 机上跑了 `docext-build`（Linux 任务各步都过，只有 upload-artifact 因不在 GitHub 而失败）、`docext-publish` dry run（Linux 平台包内容正确：`docext.node`、`libonnxruntime.so.1`、`crashpad_handler`，50.5 MB）、`package`（到 SEA 冒烟都过）。
+- GitHub：`docext-build` 三平台过（Windows 一次因 GitHub 下载 sentry-native 返回 618 失败，重跑过）；`docext-publish` dry run 三平台过；正式发布 run 46696028045 三平台 + 主包全过。npm 上 `@citemine/docext@0.5.1`（optionalDependencies 三个平台包）、`docext-darwin-arm64` 89 MB、`docext-linux-x64` 94 MB、`docext-win32-x64` 111 MB（解包）。macOS 上从 npm 全新安装后 `init()`、版面、会话都跑通（CoreML）。
+- `package` 工作流的桌面冒烟（`desktop/scripts/smoke.mjs`）自 10-28 加入以来在 GitHub 上没有成功过：先修了「起始页也含 CiteMine，测试没等服务页就查 /health」（`442c9c78`，macOS 本机八项全过）；GitHub 上 Linux 仍在「第二个实例退出码 null」、Windows 在「退出 Electron 后守护进程可用」处失败，与 docext 无关，单独排查（§7）。
+
 **未做 / 待验证**：
 
-- Windows（§4）：构建、冒烟、`compare-backends.mjs --ep dml --ep webgpu`、桌面安装包首装。
-- ~~Linux：构建与冒烟、CPU 上的提取~~（12-01 / 12-02 在阿里云测过，见上）；manylinux 脚本还没跑。
-- CI：所有工作流的改动都没跑过（GitHub Actions、CircleCI）。推送前本机能验的已验完。
-- docext 版本号（0.5.1）与发布；发布后根目录 `package.json` 的 `@citemine/docext` 才能升到新版（现在打包走本地构建）。
+- 桌面冒烟在 GitHub Linux / Windows 上的两处失败（见上）。
+- manylinux_2_28 构建脚本还没跑。
+- Intel / AMD 消费级显卡上的 Linux WebGPU 与 Windows DirectML。
 
 ## 6. 影响到的其他计划
 
@@ -150,4 +155,4 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 
 ## 7. 下一步
 
-用户在 Windows（云电脑 + AMD 云机）与 Linux 上验证（§5「未做」），通过后推送 `feat/unified-ort`、调 CI、发 docext 0.5.1。
+修桌面冒烟在 GitHub Linux / Windows 上的失败，`package` 三平台全绿后把 `feat/unified-ort` 合进 main。
