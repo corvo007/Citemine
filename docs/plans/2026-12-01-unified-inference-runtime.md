@@ -1,6 +1,6 @@
 # 统一推理运行时：一份 ONNX Runtime，去掉 NCNN
 
-状态：**12-02 已发布 docext 0.5.1**（npm：`@citemine/docext` 与三个平台包），根目录改用 0.5.1；分支 `feat/unified-ort` 已推送，未合并 main。macOS 本机与阿里云 Linux / Windows A10 实机验证通过，docext-build 与 docext-publish 在 GitHub 三平台全绿。用户 12-01 定：Intel Mac 停发 docext 的 darwin-x64；去掉 `onnxruntime-node` 依赖，四个模型都走 docext；ORT 库取自 `onnxruntime-node` 的 npm 包（不是 NuGet，见 §2）。本文取代桌面版计划 §8.4 第 1 条「合并两份 ORT」（`2026-10-26-desktop-app-and-hosted-frontend.md`），那一条只留指针。
+状态：**12-02 已发布 docext 0.5.1**（npm：`@citemine/docext` 与三个平台包），根目录改用 0.5.1；分支 `feat/unified-ort` 已推送，未合并 main。macOS 本机与阿里云 Linux / Windows A10 实机验证通过，docext-build 与 docext-publish 在 GitHub 三平台全绿。用户定：Intel Mac 停发 docext 的 darwin-x64；去掉 `onnxruntime-node` 依赖，四个模型都走 docext；ORT 库取自 `onnxruntime-node` 的 npm 包（不是 NuGet，见 §2）；Linux 有 GPU 时默认试 WebGPU（12-02）。
 
 ## 1. 为什么
 
@@ -131,6 +131,12 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 - 默认路径（`init()` 不加参数）：版面与表格都落在 DML，没有回退原因；`getSystemInfo` 报 GPU「NVIDIA A10-8Q」、AVX-512 等 CPU 特性；一篇 33 页 PDF 走完版面 + 表格后 `dispose()` 正常。
 
 **顺带修的**：`extractImages` 在只有 alpha 的图像遮罩上让进程崩溃（MuPDF 1.27 `fast_gray_to_rgb` 越界读，`5f8866da` 第 2 页可复现，0.4.2 与本分支改动前同样崩），改为跳过没有颜色空间的像素图。
+
+**发布（12-02）**：
+
+- 本地先用 act 在阿里云 Linux 机上跑了 `docext-build`（Linux 任务各步都过，只有 upload-artifact 因不在 GitHub 而失败）、`docext-publish` dry run（Linux 平台包内容正确：`docext.node`、`libonnxruntime.so.1`、`crashpad_handler`，50.5 MB）、`package`（到 SEA 冒烟都过）。
+- GitHub：`docext-build` 三平台过（Windows 一次因 GitHub 下载 sentry-native 返回 618 失败，重跑过）；`docext-publish` dry run 三平台过；正式发布 run 46696028045 三平台 + 主包全过。npm 上 `@citemine/docext@0.5.1`（optionalDependencies 三个平台包）、`docext-darwin-arm64` 89 MB、`docext-linux-x64` 94 MB、`docext-win32-x64` 111 MB（解包）。macOS 上从 npm 全新安装后 `init()`、版面、会话都跑通（CoreML）。
+- `package` 工作流的桌面冒烟（`desktop/scripts/smoke.mjs`）自 10-28 加入以来在 GitHub 上没有成功过：先修了「起始页也含 CiteMine，测试没等服务页就查 /health」（`442c9c78`，macOS 本机八项全过）；GitHub 上 Linux 仍在「第二个实例退出码 null」、Windows 在「退出 Electron 后守护进程可用」处失败，与 docext 无关，单独排查（§7）。
 
 **发布（12-02）**：
 
