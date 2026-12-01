@@ -7,6 +7,9 @@
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
+#include <algorithm>
+#include <cstdlib>
+#include <filesystem>
 #include <chrono>
 #include <cstdio>
 #include <memory>
@@ -67,18 +70,64 @@ std::string ort_version() {
 
 namespace {
 
-// A GPU of a vendor whose Vulkan drivers WebGPU can use. ORT lists PCI devices, so a CPU-only machine
-// shows only its virtual display (Cirrus 0x1013 on Alibaba Cloud) and Mesa's software Vulkan is not a
-// device at all.
+#if !defined(__APPLE__) && !defined(_WIN32)
+// The Vulkan loader's manifests (VK_ICD_FILENAMES / VK_DRIVER_FILES when set, else the standard
+// directories), whose file names say the driver: nvidia_icd.json, radeon_icd.x86_64.json,
+// intel_icd.x86_64.json, nouveau_icd.x86_64.json, lvp_icd.x86_64.json (Mesa's software llvmpipe)...
+std::vector<std::string> vulkan_driver_manifests() {
+    std::vector<std::string> names;
+    for (const char* var : {"VK_DRIVER_FILES", "VK_ICD_FILENAMES"}) {
+        const char* value = std::getenv(var);
+        if (!value || !*value) continue;
+        std::string list = value;
+        for (size_t start = 0; start <= list.size();) {
+            const size_t end = std::min(list.find(':', start), list.size());
+            const std::string path = list.substr(start, end - start);
+            if (!path.empty() && std::filesystem::exists(path)) names.push_back(std::filesystem::path(path).filename().string());
+            start = end + 1;
+        }
+        return names;  // set: the loader reads only these
+    }
+    std::vector<std::string> dirs = {"/etc/vulkan/icd.d", "/usr/share/vulkan/icd.d", "/usr/local/share/vulkan/icd.d"};
+    if (const char* data = std::getenv("XDG_DATA_HOME")) dirs.push_back(std::string(data) + "/vulkan/icd.d");
+    if (const char* home = std::getenv("HOME")) dirs.push_back(std::string(home) + "/.local/share/vulkan/icd.d");
+    std::error_code ec;
+    for (const std::string& dir : dirs)
+        for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+            names.push_back(it->path().filename().string());
+    return names;
+}
+
+// The manifest name prefixes of each vendor's own (hardware) Vulkan drivers.
+bool has_driver_for(uint32_t vendor, const std::vector<std::string>& manifests) {
+    std::vector<std::string> prefixes;
+    if (vendor == 0x10de) prefixes = {"nvidia", "nouveau"};
+    else if (vendor == 0x1002) prefixes = {"radeon", "amd"};
+    else if (vendor == 0x8086) prefixes = {"intel"};
+    for (const std::string& name : manifests)
+        for (const std::string& prefix : prefixes)
+            if (name.rfind(prefix, 0) == 0) return true;
+    return false;
+}
+#endif
+
+// A GPU of a vendor whose Vulkan drivers WebGPU can use, with that vendor's Vulkan driver installed.
+// ORT lists PCI devices, so a CPU-only machine shows only its virtual display (Cirrus 0x1013 on
+// Alibaba Cloud). A GPU without its own Vulkan driver would get Mesa's llvmpipe instead, which is
+// 12-16 times slower than the CPU and takes about 20 s of warm-up to find out (Ubuntu 24.04, 12-02).
 bool has_vendor_gpu() {
+#if defined(__APPLE__) || defined(_WIN32)
+    return false;
+#else
     Ort::Env* env = shared_ort_env();
     if (!env) return false;
+    const std::vector<std::string> manifests = vulkan_driver_manifests();
     for (const Ort::ConstHardwareDevice& device : env->GetHardwareDevices()) {
         const uint32_t vendor = device.VendorId();
-        if (device.Type() == OrtHardwareDeviceType_GPU && (vendor == 0x10de || vendor == 0x1002 || vendor == 0x8086))
-            return true;
+        if (device.Type() == OrtHardwareDeviceType_GPU && has_driver_for(vendor, manifests)) return true;
     }
     return false;
+#endif
 }
 
 double timed_ms(const std::function<void(Ort::Session&)>& run, Ort::Session& session) {
@@ -95,7 +144,8 @@ const char* gpu_provider() {
 #elif defined(_WIN32)
     return "dml";
 #else
-    // WebGPU over Vulkan, only where a vendor GPU is present (open_preferring_gpu also times it).
+    // WebGPU over Vulkan, only where a vendor GPU and its Vulkan driver are present (open_preferring_gpu
+    // also times it, for a driver that is installed but falls back to software or is broken).
     return has_vendor_gpu() ? "webgpu" : "cpu";
 #endif
 }
