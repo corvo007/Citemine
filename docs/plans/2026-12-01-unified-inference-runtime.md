@@ -121,6 +121,21 @@ WebGPU 在 Mac 上结果与 CPU 完全一致，速度与 docext 现在的 CoreML
 
 ### 步骤 2：TATR 搬到 ORT，去掉 NCNN
 
+**12-01 可行性对比（进行中）**。模型：Kaggle `oscarlong/tatr-pubtables-finetune` 第 4 版输出的 `tatr_structure_800.onnx`（113 MB fp32，静态 `[1,3,800,800]`，`in0` → `out0` [1,125,7] / `out1` [1,125,4]）；同一版输出的 `model_merged.ncnn.bin` 与仓库现行权重 MD5 相同（`5e54ef59…`），所以就是线上模型的 ONNX 原件。第 5、6 版是 11-13 重训，只有 NCNN 文件。脚本 `scripts/compare-table-backends.mjs`：用版面模型找表、docext 跑 NCNN 作基准，ORT 吃同一裁图，逐类比 IoU 与行列数。
+
+8 篇 PDF、20 张表，macOS arm64，`onnxruntime-node` 1.31.1：
+
+| 模型 / 后端 | ms/表 | 行×列与 NCNN 相同 | 框 IoU ≥ 0.9 | 说明 |
+|---|---|---|---|---|
+| NCNN fp16（现行，CPU 4 线程） | 82–93 | — | — | 基准 |
+| ORT fp32 CPU（4 线程） | 98 | 19/20 | 538/538 | |
+| ORT fp32 CoreML（NeuralNetwork） | 53 | 19/20 | 536/538 | 加载 4.2 s |
+| ORT fp32 WebGPU（Metal） | 51 | 19/20 | 538/538 | 加载 0.4 s |
+| ORT INT8 动态量化（MatMul/Gemm）CPU / WebGPU | 99 / 91 | 16/20 / 18/20 | 292/538 / 283/538 | **不可用**，框回归明显漂移，也不更快 |
+
+- 三个 fp32 后端唯一的差异都是同一张表（`8f545c28` 第 11 页第 2 张，NCNN 8×3 → ORT 8×4）：ORT 多出一个列框，概率 0.504，刚过 0.5 线。这是 NCNN 的 fp16 权重与 fp32 原件之差，不是后端之差；哪个更对要看原表。
+- fp32 113 MB 比 NCNN fp16 的 55 MB 大 58 MB，与去掉一份 ORT（45 MB）、NCNN 与 Vulkan 静态库大致相抵。fp16 ONNX 正在试（keep_io_types，位置编码留 fp32）。
+
 - 模型：用训练脚本导出的静态 ONNX（`[1,3,800,800]`，输出 `out0` logits [125,7]、`out1` boxes [125,4]）；fp32 113 MB，另试 INT8 动态量化（约 30 MB）。
 - 可行性对比（独立脚本，不动主代码）：同 6 篇，对比现行 NCNN 4 线程（74 ms/表）与 ORT 的 CPU（fp32、INT8）、CoreML ML Program、WebGPU 四组。每组看节点覆盖率与分区数、逐表行列数与框 IoU、耗时。
 - 主要风险是 fp16：TATR 在 NCNN Vulkan 上开 fp16 会把 125 个 query 全判为背景；CoreML GPU 默认 fp16，要测 `MLComputeUnits` 取值，不行就 CPU。INT8 要逐表比对坐标（DETR 框回归对量化敏感），上线前按教训 #87 全量比对。
