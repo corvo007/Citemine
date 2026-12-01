@@ -5,8 +5,8 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { InferenceSession, Tensor } from "onnxruntime-node";
 import { Tokenizer } from "@huggingface/tokenizers";
+import type { NativeTensor } from "@citemine/docext";
 import { z } from "zod";
 import { assembleModelInput, type ModelInput } from "@/Lib/Discourse/ModelInput";
 import {
@@ -15,6 +15,7 @@ import {
   type DiscourseRow,
 } from "@/Providers/Discourse/DiscourseProtocol";
 import type { DiscourseManifest } from "@/Types/Discourse";
+import { loadDocext } from "@/Lib/Native/Docext";
 
 /** Sentences per inference call; they are sorted by length first, so a batch pads little. */
 const BATCH = 32;
@@ -27,7 +28,7 @@ export interface DiscourseEncoder {
 }
 
 export interface LoadedDiscourseModel extends DiscourseEncoder {
-  session: InferenceSession;
+  run: (inputs: Record<string, NativeTensor>) => Promise<Record<string, NativeTensor>>;
   takesTokenTypes: boolean;
 }
 
@@ -60,23 +61,23 @@ export async function loadDiscourseModel(
   threads: number,
 ): Promise<LoadedDiscourseModel> {
   const encoder = loadDiscourseEncoder(dir, manifest);
-  const session = await InferenceSession.create(join(dir, DISCOURSE_MODEL_FILE), {
-    executionProviders: ["cpu"],
-    graphOptimizationLevel: "all",
-    executionMode: "sequential",
-    intraOpNumThreads: threads,
-  });
-  return { ...encoder, session, takesTokenTypes: session.inputNames.includes("token_type_ids") };
+  const docext = await loadDocext();
+  const session = docext.createSession(join(dir, DISCOURSE_MODEL_FILE), { provider: "cpu", threads });
+  return {
+    ...encoder,
+    run: (inputs) => docext.runSession(session.id, inputs, ["logits"]),
+    takesTokenTypes: session.inputNames.includes("token_type_ids"),
+  };
 }
 
 export function modelInputOf(encoder: DiscourseEncoder, row: DiscourseRow): ModelInput {
   return assembleModelInput(row, encoder.encode, encoder.manifest, encoder.special);
 }
 
-function int64Tensor(rows: number[][], width: number): Tensor {
+function int64Tensor(rows: number[][], width: number): NativeTensor {
   const data = new BigInt64Array(rows.length * width);
   rows.forEach((row, r) => row.forEach((value, c) => (data[r * width + c] = BigInt(value))));
-  return new Tensor("int64", data, [rows.length, width]);
+  return { type: "int64", data, dims: [rows.length, width] };
 }
 
 /** One label per sentence, in the order given, with the probability of that label after temperature scaling. */
@@ -97,7 +98,7 @@ export async function labelSentences(
       return input == null ? [] : [input];
     });
     const width = Math.max(...batch.map((input) => input.inputIds.length));
-    const feeds: Record<string, Tensor> = {
+    const feeds: Record<string, NativeTensor> = {
       input_ids: int64Tensor(
         batch.map((input) => input.inputIds),
         width,
@@ -113,7 +114,7 @@ export async function labelSentences(
         width,
       );
     }
-    const logits = (await model.session.run(feeds))["logits"]?.data;
+    const logits = (await model.run(feeds))["logits"]?.data;
     if (!(logits instanceof Float32Array) || logits.length !== batch.length * classes) {
       throw new Error(`The discourse model did not return ${classes} scores per sentence`);
     }

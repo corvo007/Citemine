@@ -1,5 +1,5 @@
 /**
- * ONNX Runtime builds from 1.31 on (the one inside docext and onnxruntime-node alike) queue usage events with
+ * ONNX Runtime builds from 1.31 on (the one docext ships) queue usage events with
  * a device id under ~/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime (or the platform's
  * equivalent) and upload them to Microsoft. CiteMine runs models locally and sends nothing about that
  * anywhere, so the runtime's own switch turns it off.

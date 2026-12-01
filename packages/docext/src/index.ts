@@ -1,13 +1,12 @@
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
-import { loadAddon, resolveCrashHandlerPath, resolveOrtDllPath } from "./loader.js";
+import { loadAddon, resolveCrashHandlerPath, resolveOrtLibraryPath } from "./loader.js";
 import type {
   NativeAddon,
   NativeDetection,
   NativeBBox,
   TableStructureResult,
   DecodedImage,
-  GpuInfo,
   NativePageData,
   NativeTextLine,
   NativeBlock,
@@ -19,6 +18,10 @@ import type {
   ReferenceGlyph,
   CrashReportingOptions,
   NativeSystemInfo,
+  ExecutionProvider,
+  TensorType,
+  NativeTensor,
+  SessionInfo,
 } from "./types.js";
 import { FONT_ENCODINGS, GLYPH_NAMES, SCOPED_GLYPH_NAMES, SUSPECT_FONTS } from "./glyph-encodings.js";
 import { GLYPH_MAP } from "./glyph-map.js";
@@ -28,7 +31,6 @@ export type {
   NativeBBox,
   TableStructureResult,
   DecodedImage,
-  GpuInfo,
   NativePageData,
   NativeTextLine,
   NativeBlock,
@@ -40,11 +42,15 @@ export type {
   ReferenceGlyph,
   CrashReportingOptions,
   NativeSystemInfo,
+  ExecutionProvider,
+  TensorType,
+  NativeTensor,
+  SessionInfo,
 };
 
 let addon: NativeAddon | null = null;
 let initPromise: Promise<void> | null = null;
-export const NATIVE_API_VERSION = 5;
+export const NATIVE_API_VERSION = 6;
 
 /** glyph_classes.json: the model's class strings, its acceptance threshold and softmax temperature. */
 function parseGlyphClasses(
@@ -77,29 +83,31 @@ function ensureInit(): NativeAddon {
   return addon;
 }
 
+/** The addon with ONNX Runtime loaded; every thread that runs a model calls this (once per thread). */
+let runtimeAddon: NativeAddon | null = null;
+function withRuntime(): NativeAddon {
+  if (runtimeAddon != null) return runtimeAddon;
+  const loaded = addon ?? crashAddon ?? loadAddon();
+  if (typeof loaded.getApiVersion !== "function" || loaded.getApiVersion() !== NATIVE_API_VERSION) {
+    throw new Error(
+      `@citemine/docext requires native API v${NATIVE_API_VERSION}. Rebuild or install matching platform binaries.`,
+    );
+  }
+  loaded.initOnnxRuntime(resolveOrtLibraryPath());
+  runtimeAddon = loaded;
+  return loaded;
+}
+
 export async function init(options: InitOptions): Promise<void> {
   if (initPromise != null) return initPromise;
 
   const p = (async () => {
-    const loaded = loadAddon();
-    if (typeof loaded.getApiVersion !== "function" || loaded.getApiVersion() !== NATIVE_API_VERSION) {
-      throw new Error(
-        `@citemine/docext requires native API v${NATIVE_API_VERSION}. Rebuild or install matching platform binaries.`,
-      );
-    }
-
+    const loaded = withRuntime();
     const { modelDir, forceCpu = false, cacheDir } = options;
-    const useVulkan = !forceCpu && loaded.getGpuInfo().vulkanGpuCount > 0;
 
-    // TATR before PPV3 — TATR triggers Vulkan instance creation in NCNN
     try {
-      loaded.initTatr(
-        join(modelDir, "tatr-structure", "model_merged.ncnn.param"),
-        join(modelDir, "tatr-structure", "model_merged.ncnn.bin"),
-        useVulkan,
-      );
-
-      loaded.initLayout(join(modelDir, "pp_doclayoutv3.onnx"), resolveOrtDllPath(), !forceCpu, cacheDir);
+      loaded.initLayout(join(modelDir, "pp_doclayoutv3.onnx"), !forceCpu, cacheDir?.layout);
+      loaded.initTatr(join(modelDir, "tatr_structure.onnx"), !forceCpu, cacheDir?.table);
       loaded.configureGlyphs({
         fingerprints: GLYPH_MAP.map((entry) => [
           entry.fingerprint,
@@ -141,12 +149,41 @@ export async function init(options: InitOptions): Promise<void> {
   return p;
 }
 
+/** Release this thread's models, sessions and (when no other thread uses it) ONNX Runtime. */
 export function dispose(): void {
-  if (addon != null) {
-    addon.dispose();
+  const loaded = addon ?? runtimeAddon;
+  if (loaded != null) {
+    loaded.dispose();
     addon = null;
+    runtimeAddon = null;
     initPromise = null;
   }
+}
+
+// ── ONNX sessions the host owns (sentence classifier and the like) ──
+
+/**
+ * Open an ONNX model on this thread. Needs no init(); ONNX Runtime is loaded on first use. Close it
+ * with releaseSession; a session left open is released when the thread ends.
+ */
+export function createSession(
+  modelPath: string,
+  options: { provider: ExecutionProvider; threads: number; freeDimensions?: Record<string, number> },
+): SessionInfo {
+  return withRuntime().createSession(modelPath, options);
+}
+
+/** Run a session with named inputs; resolves with the named outputs. Runs off the calling thread. */
+export function runSession(
+  id: number,
+  inputs: Record<string, NativeTensor>,
+  outputNames: string[],
+): Promise<Record<string, NativeTensor>> {
+  return withRuntime().runSession(id, inputs, outputNames);
+}
+
+export function releaseSession(id: number): void {
+  withRuntime().releaseSession(id);
 }
 
 // ── Native crash reporting (sentry-native, crashpad) ──
@@ -187,17 +224,13 @@ export function scrubEnvironmentValues(names: string[]): number | null {
 }
 
 /**
- * The CPU features, Vulkan devices and the backends the layout and table models run on, for
- * diagnostics; null when this runtime cannot say (before 0.5.1). Needs no init(); before it the
- * backends are null.
+ * The CPU features, the GPUs ONNX Runtime sees and the backends the layout and table models run on,
+ * for diagnostics. Needs no init(); before it the backends are null and, before ONNX Runtime is
+ * loaded, the GPU list is empty.
  */
-export function getSystemInfo(): NativeSystemInfo | null {
+export function getSystemInfo(): NativeSystemInfo {
   const loaded = addon ?? (crashAddon ??= loadAddon());
-  return loaded.getSystemInfo?.() ?? null;
-}
-
-export function getGpuInfo(): GpuInfo {
-  return ensureInit().getGpuInfo();
+  return loaded.getSystemInfo();
 }
 
 // ── PDF operations (MuPDF, sync) ──
@@ -250,7 +283,7 @@ export async function detectLayout(
   return ensureInit().detectLayout(rgbBuffer, width, height, threshold);
 }
 
-// ── Table structure (TATR NCNN+Vulkan, async) ──
+// ── Table structure (TATR on ONNX Runtime, async) ──
 
 export async function detectTableFromPage(
   rgbBuffer: Buffer,

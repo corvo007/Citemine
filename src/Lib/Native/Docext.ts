@@ -8,8 +8,9 @@
  *
  * loadDocext() must be awaited once (at the OCR entry point) before the
  * synchronous docext() accessor is used by downstream (possibly sync) helpers.
- * docext is loaded only on the local extraction thread (Providers/OCR/LocalExtractorThread.ts):
- * its calls are synchronous, and the addon's models and MuPDF context are one per process.
+ * The extraction models and MuPDF live on the local extraction thread (Providers/OCR/LocalExtractorThread.ts):
+ * its calls are synchronous, and those are one per process. The sentence-labelling thread uses only
+ * docext's ONNX sessions (Providers/Discourse/DiscourseInference.ts).
  */
 
 import { readFileSync } from "node:fs";

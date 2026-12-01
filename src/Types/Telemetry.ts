@@ -81,16 +81,16 @@ export const localSystemInfoSchema = z.object({
   gpus: z.array(
     z.object({
       name: z.string(),
+      vendor: z.string(),
       vendorId: z.number(),
       deviceId: z.number(),
-      driverVersion: z.number(),
-      apiVersion: z.number(),
-      type: z.number(),
+      type: z.enum(["gpu", "npu"]),
     }),
   ),
   layoutBackend: z.string().nullable(),
   layoutFallbackReason: z.string().nullable(),
-  ortVersion: z.string().nullable(),
   tableBackend: z.string().nullable(),
+  tableFallbackReason: z.string().nullable(),
+  ortVersion: z.string().nullable(),
 });
 export type LocalSystemInfo = z.infer<typeof localSystemInfoSchema>;

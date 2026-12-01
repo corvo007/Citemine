@@ -1,10 +1,28 @@
 /**
- * CiteMine native addon — PPV3 (ORT+DML) + TATR (NCNN+Vulkan) + MuPDF + image ops.
+ * CiteMine native addon — ONNX Runtime (PP-DocLayoutV3, TATR, glyph classifier, host sessions) + MuPDF + image ops.
  * All image APIs use raw RGB buffers (no PNG round-trip).
  */
 
-import type { NativeDetection, NativeBBox, TableStructureResult, DecodedImage, GpuInfo } from "../dist/types.js";
-export type { NativeDetection, NativeBBox, TableStructureResult, DecodedImage, GpuInfo } from "../dist/types.js";
+import type {
+  NativeDetection,
+  NativeBBox,
+  TableStructureResult,
+  DecodedImage,
+  ExecutionProvider,
+  NativeTensor,
+  SessionInfo,
+  NativeSystemInfo,
+} from "../dist/types.js";
+export type {
+  NativeDetection,
+  NativeBBox,
+  TableStructureResult,
+  DecodedImage,
+  ExecutionProvider,
+  NativeTensor,
+  SessionInfo,
+  NativeSystemInfo,
+} from "../dist/types.js";
 
 import type { NativePageData, GlyphInfo, GlyphRules, ReferenceGlyph } from "../dist/types.js";
 export type {
@@ -20,8 +38,20 @@ export type {
 
 export function getApiVersion(): number;
 
-export function initLayout(modelPath: string, ortDllPath: string, useGpu?: boolean, cacheDir?: string): void;
-export function initTatr(paramPath: string, binPath: string, useVulkan: boolean): void;
+/** Open the ONNX Runtime library (shipped beside the addon) and create the process's environment. */
+export function initOnnxRuntime(libraryPath: string): void;
+export function createSession(
+  modelPath: string,
+  options: { provider: ExecutionProvider; threads: number; freeDimensions?: Record<string, number> },
+): SessionInfo;
+export function runSession(
+  id: number,
+  inputs: Record<string, NativeTensor>,
+  outputNames: string[],
+): Promise<Record<string, NativeTensor>>;
+export function releaseSession(id: number): void;
+export function initLayout(modelPath: string, useGpu: boolean, cacheDir?: string): void;
+export function initTatr(modelPath: string, useGpu: boolean, cacheDir?: string): void;
 export function initGlyphModel(modelPath: string, classes: string[], threshold: number, temperature: number): void;
 
 /** Run PPV3 layout detection on raw RGB pixels. */
@@ -110,12 +140,4 @@ export function initCrashReporting(options: {
 export function setCrashConsent(enabled: boolean): void;
 export function setCrashTags(tags: Record<string, string>): void;
 export function scrubEnvironmentValues(names: string[]): number;
-export function getSystemInfo(): {
-  cpu: { count: number; bigCount: number } & Record<string, number | boolean>;
-  gpus: Array<{ name: string; vendorId: number; deviceId: number; driverVersion: number; apiVersion: number; type: number }>;
-  layoutBackend: string | null;
-  layoutFallbackReason: string | null;
-  ortVersion: string | null;
-  tableBackend: string | null;
-};
-export function getGpuInfo(): GpuInfo;
+export function getSystemInfo(): NativeSystemInfo;

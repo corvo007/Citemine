@@ -1,10 +1,10 @@
 # 统一推理运行时：一份 ONNX Runtime，去掉 NCNN
 
-状态：12-01 与用户讨论后定方向，未实施。用户定：Intel Mac 停发 docext 的 darwin-x64；Windows 先验证 1.31 再定（见 §4）。本文取代桌面版计划 §8.4 第 1 条「合并两份 ORT」（`2026-10-26-desktop-app-and-hosted-frontend.md`），那一条只留指针。
+状态：12-01 在分支 `feat/unified-ort` 实施完，macOS arm64 本机验证通过；**Windows、Linux 未验证，未推送**（用户定：全部做完、上 Windows / Linux 验证后再推送调 CI）。用户 12-01 定：Intel Mac 停发 docext 的 darwin-x64；去掉 `onnxruntime-node` 依赖，四个模型都走 docext；ORT 库取自 `onnxruntime-node` 的 npm 包（不是 NuGet，见 §2）。本文取代桌面版计划 §8.4 第 1 条「合并两份 ORT」（`2026-10-26-desktop-app-and-hosted-frontend.md`），那一条只留指针。
 
 ## 1. 为什么
 
-进程里现在有三套推理运行时：
+12-01 之前进程里有三套推理运行时：
 
 | 运行时 | 跑什么 | 来源 |
 |---|---|---|
@@ -19,23 +19,22 @@
   - Rust `ort` crate 加载 CUDA DLL 卡住；早已改为 C++ 直接调 ORT C API，不再相关。
   - 反方向（版面模型转 NCNN）仍是死路：RT-DETR 的 TopK 在 NCNN 没有实现。所以只能统一到 ORT。
 
-## 2. 目标形态
+## 2. 形态（12-01 实施）
 
-整个进程只加载一份 ORT：`onnxruntime-node` 包里那份（`bin/napi-v6/<平台>/<架构>/`）。docext 不再带 ORT、不再链 NCNN；版面、字形、TATR、语篇四个模型都在这一份 ORT 上，共用同一套后端选择。
+整个进程只有一份 ORT 1.31.1，由 docext 加载；版面、表格、字形三个模型在 docext 里，语篇分类器经 docext 的会话接口（`createSession` / `runSession`）跑，`onnxruntime-node` 不再是依赖，NCNN 与 Vulkan SDK 都去掉了。
 
-`onnxruntime-node` 1.31.1 各平台可用的后端（12-01 用 `strings` 查 binding 认的后端名，macOS 上用字形模型实建会话核实）：
-
-| 平台 | 后端 | 备注 |
-|---|---|---|
-| macOS arm64 | cpu、coreml、webgpu | 本机实测 coreml、webgpu 都能建会话；字形模型 33/34 节点落 CoreML |
-| Windows x64 | cpu、dml、webgpu | 自带 DirectML.dll **1.15.4**（读文件版本），与 docext 现用的同版 |
-| Linux x64 | cpu、webgpu、tensorrt | tensorrt 要用户自装 NVIDIA 库，不算；WebGPU（Dawn，Linux 上走 Vulkan）跨厂商，DETR 类模型上未测 |
+- **库从哪来**：头文件取 NuGet `Microsoft.ML.OnnxRuntime` 1.31.1；**库取 `onnxruntime-node` 1.31.1 的 npm 包**（`setup-deps.mjs` 下载 tgz、sha256 钉住、只解出本平台的文件，放进 `native/lib/onnxruntime/lib/`，CMake 构建后拷到 `docext.node` 旁，平台包带上）。不用 NuGet 的库：NuGet 的 Windows / Linux 版是纯 CPU 构建（`strings` 查：DirectML、WebGPU 各只有一处名字），而 npm 版 Windows 编进了 DirectML（109 处）、三平台都编进了 WebGPU；DirectML 的 NuGet 包只到 1.24.4。用户 12-01 选的这条。
+- **各平台带的文件**：Windows `onnxruntime.dll` + `DirectML.dll`（1.15.4）+ `dxcompiler.dll`；macOS `libonnxruntime.1.dylib`；Linux `libonnxruntime.so.1`（只依赖 libc / libstdc++，最高 GLIBC_2.28，无 libvulkan）。
+- **addon 结构**：`ort_runtime.cpp` 管库的加载（`dlopen` / `LoadLibraryW` 后按名字取 `OrtGetApiBase`，运行库低于头文件版本时报错）、进程唯一的 `Ort::Env`、每种后端的会话选项（CoreML ML Program 与编译缓存、DirectML 关内存模式与并行、WebGPU）、「要 GPU 时先试、不行退 CPU 并记原因」，以及给宿主用的会话导出。`layout.cpp`、`tatr.cpp`、`glyph_model.cpp` 只管各自模型的前后处理。原来用 NCNN 的三处都换掉了：版面与表格的缩放改为 `model_input.cpp`（照抄 NCNN `from_pixels_resize` 的定点双线性，结果逐字节相同）；CPU 特性改为 `cpu_info.cpp`（x86 cpuid、macOS sysctl、Linux hwcap）；GPU 列表改为 ORT 的 `GetHardwareDevices`。
+- **多线程加载**：守护进程里抽取线程、语篇线程、主线程（崩溃上报）各自加载 addon（各是一个 Node 环境），native 状态是进程级的。抽取模型与 MuPDF 归调用 `initLayout` 的环境，别的环境退出不碰它们；宿主会话按环境记账、随环境释放；ORT 环境与库在最后一个用过它的环境退出后才释放。以前 `release_all` 不分环境，语篇线程若加载过 addon，退出时会把抽取线程的模型删掉。
+- **表格模型文件**：`resources/models/tatr_structure.onnx`（58 MB，LFS），取代 `tatr-structure/model_merged.ncnn.{param,bin}`。来源：Kaggle `oscarlong/tatr-pubtables-finetune` 第 4 版的 `tatr_structure_800.onnx`（同版输出的 NCNN 权重与仓库现行 MD5 相同 `5e54ef59…`，即线上模型的原件），大于 1024 元素的权重改存 fp16、加 Cast 转回 fp32（计算仍是 fp32）。训练脚本 `scripts/train_tatr_pubtables_v2_kaggle.py` 改为直接导出这种文件，不再经 pnnx。
+- **native API v6**（原 v5）：`initOnnxRuntime(libraryPath)`、`createSession` / `runSession` / `releaseSession` 新增；`initLayout(modelPath, useGpu, cacheDir?)`、`initTatr(modelPath, useGpu, cacheDir?)` 改签名；`getGpuInfo` 去掉；`getSystemInfo` 必有，`gpus` 改为 ORT 看到的设备，新增 `tableFallbackReason`。`InitOptions.cacheDir` 改为 `{ layout, table }`，表格模型的 CoreML 编译缓存在数据目录 `cache/table-model/<hash>/`。
 
 ## 3. 各平台版本
 
 | 平台 | 现在 | 之后 |
 |---|---|---|
-| macOS arm64 | 1.31.0 | `onnxruntime-node` 的 1.31.1 |
+| macOS arm64 | 1.31.0 | 1.31.1（npm 包里的库，见 §2） |
 | Linux x64 | 1.31.0 | 同上 |
 | Windows x64 | 1.22.0 DirectML（NuGet）+ DirectML.dll 1.15.4 | 同上，前提是 §4 验证通过 |
 | Intel Mac | 1.22.0 | **停发**（用户 12-01 定） |
@@ -53,32 +52,31 @@
 
 修好问题的是补 DirectML.dll，不是降到 1.22；1.24 在补齐 DirectML.dll 之后从没重测。「`Microsoft.ML.OnnxRuntime.DirectML` 只到 1.24.4」也不再是障碍：`onnxruntime-node` 的 `onnxruntime.dll` 自己编进了 DirectML 后端，不需要那个 NuGet 包。
 
-**验证**：用 `onnxruntime-node` 1.31.1 的 DirectML 跑版面模型，与 CPU 逐框比对（教训 #71：先看节点覆盖率与分区数，再看 IoU，最后看毫秒）。可在中文 Windows 虚拟机或 CircleCI Windows 任务上跑；两处都没有真 GPU（DirectML 可能落到 WARP 软件实现），测得出对错、测不出速度，速度并入桌面版「真实 x64 Windows 对照」。
+**验证**：用 docext 带的 1.31.1（npm 包里的那份 DirectML 构建）跑版面与表格模型，与 CPU 逐框比对（教训 #71：先看节点覆盖率与分区数，再看 IoU，最后看毫秒）。可在中文 Windows 虚拟机或 CircleCI Windows 任务上跑；两处都没有真 GPU（DirectML 可能落到 WARP 软件实现），测得出对错、测不出速度，速度并入桌面版「真实 x64 Windows 对照」。
 
 | 结果 | 做法 |
 |---|---|
-| 与 CPU 一致 | 三平台全用 `onnxruntime-node` 那份 |
+| 与 CPU 一致 | Windows 用 DirectML，不改 |
 | 确有融合回归 | 仍用 1.31，对版面会话禁用该融合（ORT 可按名字禁用图优化器），或 Windows 版面改走 WebGPU |
 | DirectML 整体不行 | Windows 上版面与 TATR 走 WebGPU 或 CPU |
 
-**比对脚本**：`scripts/compare-layout-backends.mjs`。只用 `onnxruntime-node` 跑版面模型（页面由 docext 的 MuPDF 渲染，不加载 docext 的 ORT），各后端吃同一份输入，与 CPU 逐框比 IoU。Windows 上：
+**比对脚本**：`scripts/compare-backends.mjs`。用 docext 的会话接口（即发布的那份运行时）在每个后端上跑版面与表格两个模型，与 CPU 逐框比：版面比高置信度框，表格用 CPU 跑出的表格框裁图，比行列数与各类框的 IoU。Windows 上：
 
 ```
-git lfs pull
-yarn install
-node scripts/compare-layout-backends.mjs --ep dml --ep webgpu --pages 8 --out dml.json <几篇 PDF>
+git switch feat/unified-ort && git lfs pull && yarn install
+cd packages/docext && npm install --ignore-scripts --omit=optional --package-lock=false
+node scripts/setup-deps.mjs && npx cmake-js build -d native -O native/build && node scripts/smoke-test.mjs && npx tsc
+cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --out win.json <几篇带表格的 PDF>
 ```
 
-加 `--verbose` 看节点落在哪个后端。
+**12-01 macOS arm64 实测**（8 篇 PDF、86 页、20 张表；CPU 基准版面 381 ms/页、表格 121 ms/表）：
 
-**12-01 macOS arm64 实测**（`onnxruntime-node` 1.31.1，3 篇 PDF 共 12 页，CPU 基准 324 ms/页）：
+| 后端 | 加载两个模型 | 版面 ms/页 | 版面框 IoU ≥ 0.9 | 表格 ms/表 | 表格行×列相同 | 表格框 IoU ≥ 0.9 |
+|---|---|---|---|---|---|---|
+| CoreML（ML Program） | 35 s（首次编译；有缓存约 12 s） | **125** | 1992/1992 | **25** | 20/20 | 540/540 |
+| WebGPU（Metal） | 0.5 s | 203 | 1992/1992 | 67 | 20/20 | 540/540 |
 
-| 后端 | 加载 | 首次推理 | ms/页 | 高置信度框 IoU ≥ 0.9 | 说明 |
-|---|---|---|---|---|---|
-| WebGPU（Metal） | 0.5 s | 1.4 s | **178** | **176/176**，分数差 0.0000 | 1,103/1,290 节点在 WebGPU，其余 187 个是 CPU 上的形状运算 |
-| CoreML（`onnxruntime-node` 只能用旧的 NeuralNetwork 格式） | 3.5 s | 1.2 s | 555 | 138/176（0.7 下 176） | fp16 漂移，与 10-22 报告一致；docext 走 C API 用 ML Program，不受此限 |
-
-WebGPU 在 Mac 上结果与 CPU 完全一致，速度与 docext 现在的 CoreML ML Program（10-22 报告 140–201 ms/页）相当，加载还快得多（CoreML 编译约 12 s）。如果它在 Windows 上同样可靠，**WebGPU 可能成为三个平台共用的 GPU 后端**，DirectML 与 CoreML 都不再需要。Windows 上 `--ep dml --ep webgpu` 一起跑。
+两个后端在 Mac 上都与 CPU 完全一致。Windows 上 `--ep dml --ep webgpu` 一起跑；DirectML 不行时 WebGPU 是同一份库里的现成替代。
 
 **租用真 GPU 的 Windows（12-01 查价，按量、未含存储与流量，以官网为准）**：
 
@@ -95,67 +93,40 @@ WebGPU 在 Mac 上结果与 CPU 完全一致，速度与 docext 现在的 CoreML
 
 一次验证约 1–2 小时：用一台云电脑测速度与首装，再用一台 AMD 云机测厂商差异，合计约 10 元加 1 美元。Intel 核显云上租不到。
 
-三种结果都不再保留第二个 ORT 版本。验证后改正 `setup-deps.mjs:17` 的注释和 10-22 报告里的那句（第一原则 #20）。
+三种结果都不再保留第二个 ORT 版本。`setup-deps.mjs` 里那句注释已随 1.22 一起删掉；10-22 报告里那句验证后改正（第一原则 #20）。
 
-## 5. 实施步骤
+## 5. 实施记录（12-01）
 
-### 步骤 1：合并 ORT（macOS arm64 / Linux，不动 TATR）
+提交顺序：先把 docext 改为加载 `onnxruntime-node` 的库（中间态，`547917b0`），再按用户要求去掉 `onnxruntime-node`、TATR 搬到 ORT、去掉 NCNN（本节）。
 
-**12-01 已在分支 `feat/unified-ort` 实施，macOS arm64 本机验证通过**（Linux、Windows 待 CI / 实机）：
+**验证（macOS arm64，本机）**：
 
-- `docext.node` 不再链接 ORT（`otool -L` 无 libonnxruntime），`initLayout` `dlopen` / `LoadLibraryW` 后 `dlsym` / `GetProcAddress` 取 `OrtGetApiBase`；运行库低于头文件版本时报错并卸载。版本串从该 base 取。Windows 去掉 `/DELAYLOAD:onnxruntime.dll` 与 import lib。
-- `resolveOrtDllPath` 指向 `onnxruntime-node/bin/napi-v6/<平台>/<架构>/`；`onnxruntime-node` 成为 peerDependency。
-- `setup-deps.mjs` 只取 1.31.1 头文件（版本从 `yarn.lock` 读，NuGet 包 sha256 钉住），不再下载 DirectML / 1.22；`layout.cpp` 删去 1.22 的旧 CoreML 分支。
-- 发布与打包：`stage-docext.mjs`、`docext-publish.yml`、`docext-build.yml`、CircleCI 不再拷 ORT；发布前检查 `docext.node` 不依赖 ORT；Sentry 调试文件改传 `onnxruntime-node` 那份库。docext-build / publish 去掉 darwin-x64 矩阵。CircleCI Linux 桌面任务改为从源码编 docext（0.5.0 预编译包仍链接自带 ORT，与新打包不兼容）。
-- 验证（4 篇 23 页）：新旧两版版面框逐框完全一致（CoreML、CPU 各 532/532 @IoU 0.9，分数差 0），CoreML 118–131 ms/页、CPU 约 330 ms/页不变；docext 与 `onnxruntime-node`（语篇模型）同进程两种加载顺序都能跑，`vmmap` 只有一份 libonnxruntime，`docext.dispose()` 后 `onnxruntime-node` 照常；`dist/` 构建里的守护进程本地提取走 CoreML 成功（上传失败只因临时数据目录没配 Embedding）；SEA 包少 45 MB（749 → 704 MB）。
-- 未做：SEA 的守护进程实跑（本机 Homebrew Node 没有 SEA fuse，换官方 Node 22 能构建，但其原生模块是按 Node 24 装的，需在 CI 上跑）；docext 版本号与 `NATIVE_API_VERSION` 未动，发版时一起定（0.5.1）。
+- 版面：4 篇 23 页，新旧版逐框完全一致（CoreML、CPU 各 532/532 @IoU 0.9，分数差 0）；CoreML 约 125–133 ms/页、CPU 约 330–380 ms/页（随机器负载）。
+- 表格：8 篇 20 张表，与 NCNN 版比 19/20 张行列数相同、538/538 框 IoU ≥ 0.9；唯一不同的是 `8f545c28` 第 11 页第 2 张，ORT 多一个列框（概率 0.504，刚过线），是 NCNN fp16 权重与原件之差，CPU / CoreML / WebGPU 三个后端在这张上一致。CoreML 与 CPU 20/20、540/540 完全一致。`ocr:tatr` 从 74 ms 降到约 20 ms（CoreML），CPU 约 120 ms（NCNN 4 线程 74–130 ms，同机负载下）。
+- 试过不用的：INT8 动态量化（框明显漂移：292/538，也不更快）；整图 fp16（`onnxconverter-common` 出的图加载失败，ORT 自带的转换能加载但 CPU 上 150 ms/表、537/538）。
+- 语篇模型：3,000 句标签与 `onnxruntime-node` 版逐条相同、置信度差 0；同批 32 句 × 128 token 两边交替跑 3 轮，每批 814–1058 对 873–904 ms，持平。
+- 同进程：抽取线程（版面 + 表格 + 字形）与语篇线程同时跑一篇 11 页 PDF 和 200 句，都完成，两线程都能正常停。
+- 冒烟：`smoke-test.mjs` 新增加载 ORT 库并跑一个单节点模型（`test/add.onnx`，86 字节），非 ASCII 路径改为从中文目录加载 ORT 库与模型。
+- 打包：`dist/` 与 SEA 都能构建，SEA 旁 `node_modules` 少 54 MB（299 → 245 MB，106 个包），整包 749 → 698 MB；SEA 目录里的 docext 能加载 ORT、跑版面与语篇会话。SEA 守护进程本身没在本机跑（Homebrew Node 没有 SEA fuse）。
 
-原计划：
+**顺带修的**：`extractImages` 在只有 alpha 的图像遮罩上让进程崩溃（MuPDF 1.27 `fast_gray_to_rgb` 越界读，`5f8866da` 第 2 页可复现，0.4.2 与本分支改动前同样崩），改为跳过没有颜色空间的像素图。
 
-- **docext 改为运行时取符号，不再链接期依赖 ORT**。现状：macOS / Linux 的 `docext.node` 在链接期依赖 ORT（`otool -L` 显示 `@loader_path/libonnxruntime.dylib`，Linux 是 `NEEDED libonnxruntime.so`），`resolveOrtDllPath` 传进来的路径只是又 `dlopen` 一次；`Ort::InitApi()` 与 `Ort::GetVersionString()` 里的 `OrtGetApiBase()` 绑定的是链接的那份。只改路径会变成同进程两份 ORT 且仍用旧的那份。改法：`dlopen` 后 `dlsym("OrtGetApiBase")`，`Ort::InitApi(base->GetApi(ORT_API_VERSION))`，版本串也从该 base 取；CMake 去掉 macOS / Linux 的 ORT 链接。Windows 本来就是 `/DELAYLOAD` + `LoadLibraryW`，可同样改成 `GetProcAddress`，去掉 delay-load。
-- **`resolveOrtDllPath`**（`packages/docext/src/loader.ts`）改为解析 `onnxruntime-node/bin/napi-v6/<平台>/<架构>/` 下的库：macOS `libonnxruntime.1.dylib`（`scripts/native-copy.mjs` 发布时只留这一份）、Linux `libonnxruntime.so.1`、Windows `onnxruntime.dll`（同目录有 DirectML.dll，现有 `SetDllDirectoryW` 照用）。`onnxruntime-node` 成为 docext 的 peerDependency。
-- **头文件**：`setup-deps.mjs` 只取 ORT 头文件，版本从根目录 `package.json` 的 `onnxruntime-node` 读，不手写；docext 的头文件版本不能高于运行时（C API 只向后兼容）。NuGet 有 1.31.1（12-01 查过）。
-- **发布**：`docext-publish.yml` 不再把 ORT 拷进平台包（:134–137、:188–194、:199–201），调试文件里也去掉 ORT。
-- **共用 OrtEnv**：同一份库里 ORT 的环境是进程单例，docext 与 `onnxruntime-node` 谁先建谁定日志级别。线程数是会话级设置（`SetIntraOpNumThreads`），不受影响；要实测确认版面会话仍是 4 线程、语篇线程照常。
-- **验证**：同 6 篇 PDF 两轮，版面框与合并前逐框一致、`ortVersion` 报 1.31.1、`otool -L` / `objdump -p` 不再有 ORT 依赖、进程里只映射一份 libonnxruntime（`vmmap` / `/proc/<pid>/maps`）；语篇标注跑一批；SEA 冒烟（`scripts/smoke.mjs`）。
+**未做 / 待验证**：
 
-### 步骤 2：TATR 搬到 ORT，去掉 NCNN
-
-**12-01 可行性对比（进行中）**。模型：Kaggle `oscarlong/tatr-pubtables-finetune` 第 4 版输出的 `tatr_structure_800.onnx`（113 MB fp32，静态 `[1,3,800,800]`，`in0` → `out0` [1,125,7] / `out1` [1,125,4]）；同一版输出的 `model_merged.ncnn.bin` 与仓库现行权重 MD5 相同（`5e54ef59…`），所以就是线上模型的 ONNX 原件。第 5、6 版是 11-13 重训，只有 NCNN 文件。脚本 `scripts/compare-table-backends.mjs`：用版面模型找表、docext 跑 NCNN 作基准，ORT 吃同一裁图，逐类比 IoU 与行列数。
-
-8 篇 PDF、20 张表，macOS arm64，`onnxruntime-node` 1.31.1：
-
-| 模型 / 后端 | ms/表 | 行×列与 NCNN 相同 | 框 IoU ≥ 0.9 | 说明 |
-|---|---|---|---|---|
-| NCNN fp16（现行，CPU 4 线程） | 82–93 | — | — | 基准 |
-| ORT fp32 CPU（4 线程） | 98 | 19/20 | 538/538 | |
-| ORT fp32 CoreML（NeuralNetwork） | 53 | 19/20 | 536/538 | 加载 4.2 s |
-| ORT fp32 WebGPU（Metal） | 51 | 19/20 | 538/538 | 加载 0.4 s |
-| ORT INT8 动态量化（MatMul/Gemm）CPU / WebGPU | 99 / 91 | 16/20 / 18/20 | 292/538 / 283/538 | **不可用**，框回归明显漂移，也不更快 |
-
-- 三个 fp32 后端唯一的差异都是同一张表（`8f545c28` 第 11 页第 2 张，NCNN 8×3 → ORT 8×4）：ORT 多出一个列框，概率 0.504，刚过 0.5 线。这是 NCNN 的 fp16 权重与 fp32 原件之差，不是后端之差；哪个更对要看原表。
-- fp32 113 MB 比 NCNN fp16 的 55 MB 大 58 MB，与去掉一份 ORT（45 MB）、NCNN 与 Vulkan 静态库大致相抵。fp16 ONNX 正在试（keep_io_types，位置编码留 fp32）。
-
-- 模型：用训练脚本导出的静态 ONNX（`[1,3,800,800]`，输出 `out0` logits [125,7]、`out1` boxes [125,4]）；fp32 113 MB，另试 INT8 动态量化（约 30 MB）。
-- 可行性对比（独立脚本，不动主代码）：同 6 篇，对比现行 NCNN 4 线程（74 ms/表）与 ORT 的 CPU（fp32、INT8）、CoreML ML Program、WebGPU 四组。每组看节点覆盖率与分区数、逐表行列数与框 IoU、耗时。
-- 主要风险是 fp16：TATR 在 NCNN Vulkan 上开 fp16 会把 125 个 query 全判为背景；CoreML GPU 默认 fp16，要测 `MLComputeUnits` 取值，不行就 CPU。INT8 要逐表比对坐标（DETR 框回归对量化敏感），上线前按教训 #87 全量比对。
-- 通过后：`tatr.cpp` 改用 ORT 会话；`layout.cpp` 的前处理换掉 `ncnn::Mat::from_pixels_resize`（用 stb 或已有 `image_ops`）；`getCpuInfo` / `getGpuInfo` 里的 NCNN 调用另行实现或删去；`index.ts:94` 的初始化顺序注释、`setup-deps.mjs` 的 NCNN 段、`CMakeLists.txt` 的 NCNN 与 Vulkan 段、CI 里的 Vulkan SDK 一并删；模型目录 `tatr-structure/` 换文件，LFS 与 Hugging Face 上传清单同步。
-
-### 步骤 3：Windows
-
-按 §4 验证版面与 TATR 在 1.31 DirectML 上的对错，按结果定 Windows 的后端选项。
-
-### 步骤 4：停发 Intel Mac
-
-`docext-publish.yml` 去掉 darwin-x64 矩阵与 :304 的版本条目，`package.json` 的 optionalDependencies 去掉 `@citemine/docext-darwin-x64`，`setup-deps.mjs` 与 `layout.cpp:252` 去掉 1.22 / NeuralNetwork 分支。npm 上已发的 darwin-x64 旧版不撤。
+- Windows（§4）：构建、冒烟、`compare-backends.mjs --ep dml --ep webgpu`、桌面安装包首装。
+- Linux：构建与冒烟（含 manylinux 脚本，已去掉 Vulkan / glslang 依赖），CPU 上的提取。
+- CI：所有工作流的改动都没跑过（GitHub Actions、CircleCI）。推送前本机能验的已验完。
+- docext 版本号（0.5.1）与发布；发布后根目录 `package.json` 的 `@citemine/docext` 才能升到新版（现在打包走本地构建）。
 
 ## 6. 影响到的其他计划
 
 - 桌面版 §8.4 第 1 条（合并 ORT）：并入本文。
 - 开源发布 §8：docext 预编译包随 0.5.1 对齐、「不编原生库也能构建」的 CI 作业。本文会改 docext 的原生接口与依赖，0.5.1 的范围要和这里一起定。
-- Linux 降 glibc 门槛：manylinux 构建去掉 NCNN 后只剩 MuPDF 要编；`onnxruntime-node` 1.31.1 的 `libonnxruntime.so.1` 最高要 GLIBC_2.28（12-01 用 `objdump -T` 查），低于 impit 的 2.34，不抬高门槛。
-- 安装体积：去一份 ORT 与 NCNN，TATR 权重 56 MB（NCNN fp16）→ 113 MB（fp32）或约 30 MB（INT8）。
+- Linux 降 glibc 门槛：manylinux 构建去掉 NCNN 后只剩 MuPDF 要编；带的 `libonnxruntime.so.1` 最高要 GLIBC_2.28（12-01 用 `objdump -T` 查），低于 impit 的 2.34，不抬高门槛。
+- 安装体积：SEA 整包 749 → 698 MB（macOS）；TATR 权重 55 MB（NCNN）→ 58 MB（ONNX，fp16 存）。
+- Docker 镜像：不再装 libvulkan1、libgomp1。
+- 公开文档：README 与网站「本地加速」表里 Linux 的 Vulkan 去掉（Linux 现在是 CPU），致谢里去掉 ncnn。
 
 ## 7. 下一步
 
-步骤 1 在本机（macOS arm64）开始。
+用户在 Windows（云电脑 + AMD 云机）与 Linux 上验证（§5「未做」），通过后推送 `feat/unified-ort`、调 CI、发 docext 0.5.1。

@@ -195,7 +195,7 @@ MCP 服务与桌面应用共用同一本地文献库与后台守护进程；`com
 | :--- | :--- | :--- | :--- |
 | **macOS** | `.dmg` | Apple Silicon（暂不支持 Intel） | CoreML / Metal |
 | **Windows** | `.exe`（安装向导） | Windows 10 / 11 x64 | DirectML |
-| **Linux** | `.AppImage` | x64 | CPU 或 Vulkan |
+| **Linux** | `.AppImage` | x64 | CPU |
 
 **1. 下载并安装。** 前往 [Releases](https://github.com/corvo007/Citemine/releases) 下载对应系统的安装包。开源构建暂未进行商业签名与公证，首次启动时系统将提示一次确认：
 
@@ -350,7 +350,7 @@ yarn test:frontend                # 前端单元测试
 
 ## 致谢
 
-[MuPDF](https://mupdf.com) · [PaddleOCR / PP-DocLayout](https://github.com/PaddlePaddle/PaddleOCR) · [Table Transformer](https://github.com/microsoft/table-transformer) · [ONNX Runtime](https://onnxruntime.ai) · [ncnn](https://github.com/Tencent/ncnn) · [LanceDB](https://lancedb.com) · [Hono](https://hono.dev) · [Zotero Connectors](https://github.com/zotero/zotero-connectors) · [Qwen3 Embedding / Reranker](https://github.com/QwenLM)
+[MuPDF](https://mupdf.com) · [PaddleOCR / PP-DocLayout](https://github.com/PaddlePaddle/PaddleOCR) · [Table Transformer](https://github.com/microsoft/table-transformer) · [ONNX Runtime](https://onnxruntime.ai) · [LanceDB](https://lancedb.com) · [Hono](https://hono.dev) · [Zotero Connectors](https://github.com/zotero/zotero-connectors) · [Qwen3 Embedding / Reranker](https://github.com/QwenLM)
 
 感谢提供开放数据接口的学术机构与公共组织：NCBI / NLM、FDA、EMA、EMBL-EBI、Semantic Scholar、OpenAlex、CrossRef。
 

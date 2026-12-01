@@ -1,6 +1,6 @@
 #pragma once
 // Paths arrive from JS as UTF-8. On Windows a narrow file API (fopen, LoadLibraryA, SetDllDirectoryA,
-// the const char* overloads of ncnn and ORT) reads its string in the system code page (CP936 on
+// the const char* overloads of ORT) reads its string in the system code page (CP936 on
 // Chinese Windows), so a path with non-ASCII characters, such as a Chinese user name in the
 // per-user install directory, fails to open. Every path handed to the OS goes through the wide form.
 #ifdef _WIN32

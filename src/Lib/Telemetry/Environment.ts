@@ -49,7 +49,6 @@ const KEEP = new Set([
   "XDG_RUNTIME_DIR",
   "DISPLAY",
   "WAYLAND_DISPLAY",
-  "VULKAN_SDK",
   "VK_ICD_FILENAMES",
   "LD_LIBRARY_PATH",
   "DYLD_LIBRARY_PATH",
@@ -69,7 +68,7 @@ const KEEP = new Set([
 ]);
 
 /** Prefixes kept: CiteMine's own settings (secrets among them removed below) and locale categories. */
-const KEEP_PREFIX = ["CITEMINE_", "LC_", "ORT_", "OMP_", "MKL_", "NCNN_"];
+const KEEP_PREFIX = ["CITEMINE_", "LC_", "ORT_", "OMP_", "MKL_"];
 
 /** CiteMine variables that hold a credential: moved out of the environment, read through `envSecret`. */
 const SECRET = new Set(["CITEMINE_API_KEY", "CITEMINE_AUTH_TOKEN", "CITEMINE_BBT_TOKEN", "CITEMINE_OPENFDA_API_KEY"]);

@@ -36,7 +36,7 @@ const outdir = join(root, outName);
 
 // Native addons (node-gyp + napi-rs) plus their per-platform subpackages.
 // Kept external; resolved from dist/node_modules at runtime (copied in L2).
-const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext", "onnxruntime-node"];
+const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
 
 // Pure JS that reads its own files at load time by path, which a bundle cannot keep:
 // jsdom loads browser/default-stylesheet.css via __dirname (Lib/Report/Mermaid's DOM shim).

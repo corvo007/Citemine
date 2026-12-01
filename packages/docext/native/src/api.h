@@ -1,20 +1,23 @@
 #pragma once
 // Functions exported to JavaScript (registered in addon.cpp, declared for TypeScript in
 // native/index.d.ts) and the per-module release run by dispose() and at environment teardown.
+// ONNX Runtime itself and the generic session exports are in ort_runtime.h.
 #include <napi.h>
 
 // layout.cpp — PP-DocLayoutV3 on ONNX Runtime
 Napi::Value InitLayout(const Napi::CallbackInfo& info);
 Napi::Value DetectLayout(const Napi::CallbackInfo& info);
 void release_layout();
+void describe_layout_backend(Napi::Object& out);
 
-// tatr.cpp — Table Transformer on NCNN
+// tatr.cpp — Table Transformer on ONNX Runtime
 Napi::Value InitTatr(const Napi::CallbackInfo& info);
 Napi::Value DetectTableFromPage(const Napi::CallbackInfo& info);
-Napi::Value GetGpuInfo(const Napi::CallbackInfo& info);
 void release_tatr();
-void describe_cpu_and_gpus(Napi::Object& out);
-void describe_layout_backend(Napi::Object& out);
+void describe_table_backend(Napi::Object& out);
+
+// cpu_info.cpp
+void describe_cpu(Napi::Object& out);
 
 // image_ops.cpp — RGB crops
 Napi::Value CropAndSavePng(const Napi::CallbackInfo& info);

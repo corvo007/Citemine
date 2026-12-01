@@ -49,29 +49,21 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
 
-      # ── Vulkan SDK ──
-      - name: Install Vulkan SDK
-        uses: jakoch/install-vulkan-sdk-action@v1
-        with:
-          vulkan_version: 1.3.296.0
-          install_runtime: true
-          cache: true
-
       # ── Platform tools ──
       - name: Install build tools (Linux)
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake build-essential pkg-config glslang-dev
+          sudo apt-get install -y cmake build-essential pkg-config
 
       # ── Cache native deps ──
       - name: Cache native dependencies
         uses: actions/cache@v5
         with:
           path: packages/docext/native/lib
-          key: docext-deps-v4-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('yarn.lock') }}-ncnn20260113-mupdf1.27.0
+          key: docext-deps-v5-${{ matrix.platform }}-${{ matrix.arch }}-ort1.31.1-mupdf1.27.0
           restore-keys: |
-            docext-deps-v4-${{ matrix.platform }}-${{ matrix.arch }}-
+            docext-deps-v5-${{ matrix.platform }}-${{ matrix.arch }}-
 
       # ── Root dependencies and independent native build tools ──
       - name: Install dependencies
@@ -92,10 +84,8 @@ jobs:
         working-directory: packages/docext
         shell: bash
         run: |
-          echo "=== ORT headers ==="
-          cat native/lib/onnxruntime/VERSION || echo "ORT headers missing!"
-          echo "=== NCNN ==="
-          ls native/lib/ncnn/lib/ || echo "NCNN lib dir missing!"
+          echo "=== ORT ==="
+          cat native/lib/onnxruntime/VERSION && ls native/lib/onnxruntime/lib/ || echo "ORT missing!"
           echo "=== MuPDF ==="
           ls native/lib/mupdf/lib/ || echo "MuPDF lib dir missing!"
 
@@ -111,12 +101,14 @@ jobs:
         working-directory: packages/docext
         run: node scripts/smoke-test.mjs
 
-      # ── Collect artifacts ── (no ONNX Runtime: the addon loads onnxruntime-node's)
+      # ── Collect artifacts ── (the addon with the ONNX Runtime files the build copies beside it)
       - name: Collect build artifacts
         shell: bash
         run: |
           mkdir -p artifacts
           cp packages/docext/native/build/Release/docext.node artifacts/
+          cp packages/docext/native/build/Release/*onnxruntime* artifacts/
+          cp packages/docext/native/build/Release/DirectML.dll packages/docext/native/build/Release/dxcompiler.dll artifacts/ 2>/dev/null || true
           if [ "${{ matrix.platform }}" = "darwin" ]; then codesign --force --sign - artifacts/docext.node; fi
           ls -lh artifacts/
 

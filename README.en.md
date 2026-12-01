@@ -195,7 +195,7 @@ Three steps to your first sourced answer: **Install the app → Configure an API
 | :--- | :--- | :--- | :--- |
 | **macOS** | `.dmg` | Apple Silicon (Intel not supported yet) | CoreML / Metal |
 | **Windows** | `.exe` (installer) | Windows 10 / 11 x64 | DirectML |
-| **Linux** | `.AppImage` | x64 | CPU or Vulkan |
+| **Linux** | `.AppImage` | x64 | CPU |
 
 **1. Install the app.** Download the installer for your OS from [Releases](https://github.com/corvo007/Citemine/releases). Open-source release builds are not commercially signed or notarized yet, so your OS prompts once on first launch:
 
@@ -350,7 +350,7 @@ See [`CLAUDE.md`](./CLAUDE.md) for coding conventions and module entry points.
 
 ## Acknowledgements
 
-[MuPDF](https://mupdf.com) · [PaddleOCR / PP-DocLayout](https://github.com/PaddlePaddle/PaddleOCR) · [Table Transformer](https://github.com/microsoft/table-transformer) · [ONNX Runtime](https://onnxruntime.ai) · [ncnn](https://github.com/Tencent/ncnn) · [LanceDB](https://lancedb.com) · [Hono](https://hono.dev) · [Zotero Connectors](https://github.com/zotero/zotero-connectors) · [Qwen3 Embedding / Reranker](https://github.com/QwenLM)
+[MuPDF](https://mupdf.com) · [PaddleOCR / PP-DocLayout](https://github.com/PaddlePaddle/PaddleOCR) · [Table Transformer](https://github.com/microsoft/table-transformer) · [ONNX Runtime](https://onnxruntime.ai) · [LanceDB](https://lancedb.com) · [Hono](https://hono.dev) · [Zotero Connectors](https://github.com/zotero/zotero-connectors) · [Qwen3 Embedding / Reranker](https://github.com/QwenLM)
 
 With thanks to the institutions and public bodies that provide open data interfaces: NCBI / NLM, FDA, EMA, EMBL-EBI, Semantic Scholar, OpenAlex, CrossRef.
 

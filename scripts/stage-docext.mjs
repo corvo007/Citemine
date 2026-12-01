@@ -12,7 +12,13 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(join(root, "package.json"));
 const source = join(root, "packages", "docext");
 const platformName = `@citemine/docext-${process.platform}-${process.arch}`;
-const requiredApi = 5;
+const requiredApi = 6;
+/** The ONNX Runtime files the addon loads (packages/docext/src/loader.ts), by platform. */
+const ORT_FILES = {
+  win32: ["onnxruntime.dll", "DirectML.dll", "dxcompiler.dll"],
+  darwin: ["libonnxruntime.1.dylib"],
+  linux: ["libonnxruntime.so.1"],
+};
 
 function resolveRuntime() {
   const local = [
@@ -62,7 +68,15 @@ function copyRuntime(runtime, target) {
         execFileSync("codesign", ["--force", "--sign", "-", join(target, name)], { stdio: "pipe" });
     }
   }
-  // No ONNX Runtime beside the addon: it loads onnxruntime-node's, which the release ships anyway.
+  // ONNX Runtime beside the addon, where the wrapper loads it (and DirectML.dll, dxcompiler.dll on Windows).
+  for (const name of ORT_FILES[process.platform] ?? ORT_FILES.linux) {
+    const from = join(dirname(runtime.binary), name);
+    if (!existsSync(from))
+      throw new Error(
+        `No ${name} beside ${runtime.binary}: rerun packages/docext/scripts/setup-deps.mjs and the native build`,
+      );
+    copyFileSync(from, join(target, name));
+  }
   if (process.platform === "darwin") execFileSync("codesign", ["--force", "--sign", "-", binary], { stdio: "pipe" });
   execFileSync(
     process.execPath,

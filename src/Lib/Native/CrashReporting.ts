@@ -1,6 +1,6 @@
 /**
  * Native crash reporting, through the docext addon's sentry-native (crashpad backend). A crash that
- * takes the whole process down (ONNX Runtime, NCNN, MuPDF, another native module, Node itself) gets
+ * takes the whole process down (ONNX Runtime, MuPDF, another native module, Node itself) gets
  * no JavaScript handler; crashpad_handler, a separate process, writes it as a minidump and uploads it
  * to the same Sentry project, release and user as the daemon's own reports.
  *

@@ -65,24 +65,17 @@ jobs:
           # Build from source before the matching platform version is published.
           npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
 
-      - name: Install Vulkan SDK
-        uses: jakoch/install-vulkan-sdk-action@v1
-        with:
-          vulkan_version: 1.3.296.0
-          install_runtime: true
-          cache: true
-
       - name: Install native build tools (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake build-essential pkg-config glslang-dev
+          sudo apt-get install -y cmake build-essential pkg-config
 
       - name: Cache native dependencies
         uses: actions/cache@v5
         with:
           path: packages/docext/native/lib
-          key: docext-deps-v3-${{ matrix.target }}-ort1.22.0-ncnn20260113-mupdf1.27.0
+          key: docext-deps-v5-${{ matrix.target }}-ort1.31.1-mupdf1.27.0
 
       - name: Build matching docext native runtime
         working-directory: packages/docext

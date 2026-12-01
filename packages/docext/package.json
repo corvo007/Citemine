@@ -21,9 +21,6 @@
     "@citemine/docext-darwin-arm64": "0.5.0",
     "@citemine/docext-linux-x64": "0.5.0"
   },
-  "peerDependencies": {
-    "onnxruntime-node": "^1.31.1"
-  },
   "devDependencies": {
     "cmake-js": "^8.0.0",
     "node-addon-api": "^8.7.0",

@@ -31,8 +31,7 @@ async function warmUp(): Promise<void> {
   await warmUpLocalExtraction();
   if (systemSent) return;
   systemSent = true;
-  const info = docext().getSystemInfo();
-  if (info != null) send({ kind: "system", info });
+  send({ kind: "system", info: docext().getSystemInfo() });
 }
 
 port.on("message", (value: unknown) => {

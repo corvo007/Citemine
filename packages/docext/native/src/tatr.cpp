@@ -1,76 +1,51 @@
-// Table Transformer (TATR) structure recognition on NCNN, with Vulkan when a GPU is present.
-#include <napi.h>
-#include <ncnn/net.h>
-#include <ncnn/mat.h>
-#include <ncnn/gpu.h>
-#include <ncnn/cpu.h>
+// Table Transformer (TATR) structure recognition on ONNX Runtime (CoreML on macOS, DirectML on Windows).
+#include "ort_runtime.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
-#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 #include "api.h"
 #include "image_ops.h"
+#include "model_input.h"
 #include "native_validation.h"
-#include "utf8_path.h"
 
 static const float IMAGENET_MEAN[] = {0.485f, 0.456f, 0.406f};
 static const float IMAGENET_STD[]  = {0.229f, 0.224f, 0.225f};
+static const int   TATR_SIZE = 800;
 static const int   TATR_NUM_QUERIES = 125;
 static const int   TATR_NUM_CLASSES = 7;
 
 // Raw pointer — no static destructor; released by release_tatr().
-static ncnn::Net* g_tatr_net = nullptr;
-static bool g_gpu_instance_created = false;
-// g_tatr_mutex guards the net pointer and generation (held briefly, also on the JS thread);
+static Ort::Session* g_tatr_session = nullptr;
+static std::string g_tatr_backend;
+static std::string g_tatr_fallback_reason;
+// g_tatr_mutex guards the session pointer and generation (held briefly, also on the JS thread);
 // g_tatr_run_mutex is held for a whole inference. Lock order: run, then state.
 static std::mutex g_tatr_mutex;
 static std::mutex g_tatr_run_mutex;
 static uint64_t g_tatr_generation = 0;
 
+// initTatr(modelPath, useGpu, cacheDir?): after initOnnxRuntime.
 Napi::Value InitTatr(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
-    std::string paramPath = string_arg(info, 0);
-    std::string binPath = string_arg(info, 1);
-    bool useVulkan = bool_arg(info, 2, false);
+    std::string modelPath = string_arg(info, 0);
+    bool useGpu = bool_arg(info, 1, true);
+    std::string cacheDir = info.Length() > 2 && info[2].IsString() ? string_arg(info, 2) : "";
     std::lock_guard<std::mutex> run(g_tatr_run_mutex);
     std::lock_guard<std::mutex> lock(g_tatr_mutex);
-    auto newNet = std::make_unique<ncnn::Net>();
-
-    if (useVulkan) g_gpu_instance_created = true;
-    if (useVulkan && ncnn::get_gpu_count() > 0) {
-        newNet->opt.use_vulkan_compute = true;
-        newNet->opt.use_fp16_packed = false;
-        newNet->opt.use_fp16_storage = false;
-        newNet->opt.use_fp16_arithmetic = false;
-    } else {
-        newNet->opt.use_vulkan_compute = false;
+    try {
+        OpenedSession opened = open_preferring_gpu(modelPath, useGpu, 4, cacheDir, {});
+        delete g_tatr_session;
+        g_tatr_session = opened.session;
+        g_tatr_backend = provider_title(opened.provider);
+        g_tatr_fallback_reason = opened.fallbackReason;
+        ++g_tatr_generation;
+    } catch (const Ort::Exception& e) {
+        Napi::Error::New(env, std::string("TATR init failed: ") + e.what()).ThrowAsJavaScriptException();
     }
-    newNet->opt.num_threads = 4;
-
-#ifdef _WIN32
-    // ncnn's const char* overloads open with fopen, which reads the path in the system code page.
-    const std::wstring paramFile = utf8_to_wstring(paramPath), binFile = utf8_to_wstring(binPath);
-#else
-    const std::string &paramFile = paramPath, &binFile = binPath;
-#endif
-    int ret = newNet->load_param(paramFile.c_str());
-    if (ret != 0) {
-        Napi::Error::New(env, "Failed to load TATR param: " + paramPath).ThrowAsJavaScriptException();
-        return env.Undefined();
-    }
-    ret = newNet->load_model(binFile.c_str());
-    if (ret != 0) {
-        Napi::Error::New(env, "Failed to load TATR model: " + binPath).ThrowAsJavaScriptException();
-        return env.Undefined();
-    }
-
-    delete g_tatr_net;
-    g_tatr_net = newNet.release();
-    ++g_tatr_generation;
-
     return env.Undefined();
 }
 
@@ -92,43 +67,40 @@ public:
 
     void Execute() override try {
         std::lock_guard<std::mutex> run(g_tatr_run_mutex);
-        ncnn::Net* net = nullptr;
+        Ort::Session* session = nullptr;
         {
             std::lock_guard<std::mutex> state(g_tatr_mutex);
-            if (!g_tatr_net || generation_ != g_tatr_generation)
+            if (!g_tatr_session || generation_ != g_tatr_generation)
                 throw std::runtime_error("TATR model not initialized, replaced or disposed");
-            net = g_tatr_net;
+            session = g_tatr_session;
+            crash_breadcrumb("docext.table", "TATR on " + g_tatr_backend + ", crop " + std::to_string(width_) + "x" +
+                                                 std::to_string(height_));
         }
-        crash_breadcrumb("docext.table", std::string("TATR on ") + (net->opt.use_vulkan_compute ? "Vulkan" : "CPU") +
-                                             ", crop " + std::to_string(width_) + "x" + std::to_string(height_));
-        const int MODEL_SIZE = 800;
 
-        // NCNN SIMD-optimized resize + pixel conversion in one step
-        ncnn::Mat in = ncnn::Mat::from_pixels_resize(
-            pixels_.data(), ncnn::Mat::PIXEL_RGB, width_, height_, MODEL_SIZE, MODEL_SIZE);
-        if (in.empty()) throw std::runtime_error("TATR image resize failed");
-        const float mean_vals[] = {IMAGENET_MEAN[0] * 255.0f, IMAGENET_MEAN[1] * 255.0f, IMAGENET_MEAN[2] * 255.0f};
-        const float norm_vals[] = {1.0f / (IMAGENET_STD[0] * 255.0f), 1.0f / (IMAGENET_STD[1] * 255.0f), 1.0f / (IMAGENET_STD[2] * 255.0f)};
-        in.substract_mean_normalize(mean_vals, norm_vals);
-
-        ncnn::Mat logits_mat, boxes_mat;
-        ncnn::Extractor ex = net->create_extractor();
-        if (ex.input("in0", in) != 0 || ex.extract("out0", logits_mat) != 0 ||
-            ex.extract("out1", boxes_mat) != 0)
-            throw std::runtime_error("TATR input or output extraction failed");
-        if (logits_mat.empty() || boxes_mat.empty() ||
-            logits_mat.dims != 2 || boxes_mat.dims != 2 ||
-            logits_mat.w != TATR_NUM_CLASSES || logits_mat.h != TATR_NUM_QUERIES ||
-            boxes_mat.w != 4 || boxes_mat.h != TATR_NUM_QUERIES ||
-            logits_mat.elempack != 1 || boxes_mat.elempack != 1 ||
-            logits_mat.elemsize != sizeof(float) || boxes_mat.elemsize != sizeof(float))
+        float scale[3], bias[3];
+        for (int c = 0; c < 3; ++c) {
+            scale[c] = 1.0f / (IMAGENET_STD[c] * 255.0f);
+            bias[c] = -IMAGENET_MEAN[c] / IMAGENET_STD[c];
+        }
+        std::vector<float> image = rgb_to_chw(pixels_.data(), width_, height_, TATR_SIZE, scale, bias);
+        Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+        const std::array<int64_t, 4> dims = {1, 3, TATR_SIZE, TATR_SIZE};
+        Ort::Value input = Ort::Value::CreateTensor<float>(memory, image.data(), image.size(), dims.data(), dims.size());
+        const char* inputNames[] = {"in0"};
+        const char* outputNames[] = {"out0", "out1"};
+        auto outputs = session->Run(Ort::RunOptions{nullptr}, inputNames, &input, 1, outputNames, 2);
+        if (outputs.size() != 2 ||
+            outputs[0].GetTensorTypeAndShapeInfo().GetElementCount() != TATR_NUM_QUERIES * TATR_NUM_CLASSES ||
+            outputs[1].GetTensorTypeAndShapeInfo().GetElementCount() != TATR_NUM_QUERIES * 4 ||
+            outputs[0].GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+            outputs[1].GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)
             throw std::runtime_error("TATR output shape or dtype is invalid");
 
-        // Parse: logits [125, 7], boxes [125, 4]
-        int nq = logits_mat.h;
-        int nc = logits_mat.w;
-        const float* ld = (const float*)logits_mat.data;
-        const float* bd = (const float*)boxes_mat.data;
+        // logits [125, 7], boxes [125, 4]
+        const int nq = TATR_NUM_QUERIES;
+        const int nc = TATR_NUM_CLASSES;
+        const float* ld = outputs[0].GetTensorData<float>();
+        const float* bd = outputs[1].GetTensorData<float>();
 
         for (int i = 0; i < nq; i++) {
             for (int c = 0; c < nc; ++c)
@@ -255,70 +227,19 @@ Napi::Value DetectTableFromPage(const Napi::CallbackInfo& info) {
     return promise;
 }
 
-/**
- * The CPU features this process can use and the Vulkan devices NCNN sees: name, vendor and device
- * IDs, driver and API versions, kind; and the backend the table model runs on (null before initTatr).
- */
-void describe_cpu_and_gpus(Napi::Object& out) {
+void describe_table_backend(Napi::Object& out) {
+    std::lock_guard<std::mutex> lock(g_tatr_mutex);
     Napi::Env env = out.Env();
-    Napi::Object cpu = Napi::Object::New(env);
-    cpu.Set("count", ncnn::get_cpu_count());
-    cpu.Set("bigCount", ncnn::get_big_cpu_count());
-#if defined(__x86_64__) || defined(_M_X64) || defined(__i386__) || defined(_M_IX86)
-    cpu.Set("avx", ncnn::cpu_support_x86_avx() != 0);
-    cpu.Set("fma", ncnn::cpu_support_x86_fma() != 0);
-    cpu.Set("f16c", ncnn::cpu_support_x86_f16c() != 0);
-    cpu.Set("avx2", ncnn::cpu_support_x86_avx2() != 0);
-    cpu.Set("avxVnni", ncnn::cpu_support_x86_avx_vnni() != 0);
-    cpu.Set("avx512", ncnn::cpu_support_x86_avx512() != 0);
-    cpu.Set("avx512Vnni", ncnn::cpu_support_x86_avx512_vnni() != 0);
-#else
-    cpu.Set("neon", ncnn::cpu_support_arm_neon() != 0);
-    cpu.Set("asimdhp", ncnn::cpu_support_arm_asimdhp() != 0);
-    cpu.Set("asimddp", ncnn::cpu_support_arm_asimddp() != 0);
-    cpu.Set("i8mm", ncnn::cpu_support_arm_i8mm() != 0);
-    cpu.Set("bf16", ncnn::cpu_support_arm_bf16() != 0);
-#endif
-    out.Set("cpu", cpu);
-
-    std::lock_guard<std::mutex> lock(g_tatr_mutex);
-    g_gpu_instance_created = true;
-    const int count = ncnn::get_gpu_count();
-    Napi::Array gpus = Napi::Array::New(env, count);
-    for (int i = 0; i < count; ++i) {
-        const ncnn::GpuInfo& gpu = ncnn::get_gpu_info(i);
-        Napi::Object item = Napi::Object::New(env);
-        item.Set("name", gpu.device_name());
-        item.Set("vendorId", gpu.vendor_id());
-        item.Set("deviceId", gpu.device_id());
-        item.Set("driverVersion", gpu.driver_version());
-        item.Set("apiVersion", gpu.api_version());
-        // ncnn: 0 discrete, 1 integrated, 2 virtual, 3 cpu (software).
-        item.Set("type", gpu.type());
-        gpus.Set(i, item);
-    }
-    out.Set("gpus", gpus);
-    out.Set("tableBackend",
-            g_tatr_net == nullptr ? env.Null()
-                                  : Napi::String::New(env, g_tatr_net->opt.use_vulkan_compute ? "Vulkan" : "CPU"));
-}
-
-Napi::Value GetGpuInfo(const Napi::CallbackInfo& info) {
-    Napi::Env env = info.Env();
-    std::lock_guard<std::mutex> lock(g_tatr_mutex);
-    Napi::Object result = Napi::Object::New(env);
-    g_gpu_instance_created = true;
-    result.Set("vulkanGpuCount", ncnn::get_gpu_count());
-    return result;
+    out.Set("tableBackend", g_tatr_backend.empty() ? env.Null() : Napi::String::New(env, g_tatr_backend));
+    out.Set("tableFallbackReason",
+            g_tatr_fallback_reason.empty() ? env.Null() : Napi::String::New(env, g_tatr_fallback_reason));
 }
 
 void release_tatr() {
     std::lock_guard<std::mutex> run(g_tatr_run_mutex);
     std::lock_guard<std::mutex> lock(g_tatr_mutex);
     ++g_tatr_generation;
-    delete g_tatr_net; g_tatr_net = nullptr;
-    if (g_gpu_instance_created) {
-        ncnn::destroy_gpu_instance();
-        g_gpu_instance_created = false;
-    }
+    delete g_tatr_session; g_tatr_session = nullptr;
+    g_tatr_backend.clear();
+    g_tatr_fallback_reason.clear();
 }

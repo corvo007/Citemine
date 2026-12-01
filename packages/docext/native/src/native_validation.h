@@ -40,7 +40,7 @@ inline bool bool_arg(const Napi::CallbackInfo& info, size_t index, bool fallback
 }
 
 inline size_t rgb_size(int width, int height) {
-    // stb and NCNN use signed integer strides and pixel indices internally.
+    // stb and the model input resize use signed integer strides and pixel indices internally.
     if (width <= 0 || height <= 0 || static_cast<uint64_t>(width) * height > INT_MAX / 3)
         throw std::invalid_argument("RGB dimensions must be positive and fit native pixel indexing");
     return static_cast<size_t>(width) * height * 3;

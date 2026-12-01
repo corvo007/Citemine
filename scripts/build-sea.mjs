@@ -32,7 +32,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { stageLocalDocext, verifyDocextRuntime } from "./stage-docext.mjs";
-import { shipsOnHost } from "./native-copy.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
 import { shipsResource } from "./resource-filter.mjs";
 import { buildMetadataDefines } from "./build-meta.mjs";
@@ -51,7 +50,7 @@ const outRoot = join(root, "release-sea");
 const stage = join(outRoot, "citemine");
 const work = join(root, "dist-sea"); // bundle + blob scratch
 
-const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext", "onnxruntime-node"];
+const NATIVE = ["better-sqlite3", "@lancedb/lancedb", "impit", "@citemine/docext"];
 // External because it reads its own files at load time (see build.mjs); shipped with the natives.
 const READS_OWN_FILES = ["jsdom"];
 const OPTIONAL = [];
@@ -155,7 +154,7 @@ await build({
 // The sentence-labelling thread (src/Providers/Discourse/DiscourseThread.ts), carried the same way. Eval code
 // runs as a script, where a top-level declaration becomes a global: this bundle has a function named
 // `process` (zod's) and nothing of its own that mentions the global, so esbuild leaves the name alone and
-// it would replace the global `process` that onnxruntime-node reads its platform from. The bundle is
+// it would replace the global `process` that docext's loader reads its platform from. The bundle is
 // therefore wrapped in a function.
 console.log("→ esbuild CJS bundle of the sentence-labelling thread…");
 await build({
@@ -235,7 +234,6 @@ for (const name of deps)
   cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), {
     recursive: true,
     verbatimSymlinks: true,
-    filter: shipsOnHost,
   });
 // SEA does not run build.mjs; stage the same wrapper/binary contract here too.
 stageLocalDocext(join(stage, "node_modules"));

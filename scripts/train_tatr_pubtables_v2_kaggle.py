@@ -5,7 +5,8 @@ Protocol: docs/reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md §10.
 Samples are drawn at random within three groups read from the annotations (multi-line cells, complex headers,
 the rest), tables of the 300 benchmark papers are left out, and long tables with wrapped cells are cropped to
 their first rows, so that the small tables the model learns from are the kind the extractor meets.
-Writes /kaggle/working/<candidate>/model_merged.ncnn.{param,bin} for ft, ft-e2 and wise50.
+Writes /kaggle/working/<candidate>/tatr_structure.onnx (static [1,3,800,800], weights stored as float16 and
+cast to float32 at load, as resources/models/ ships it) for ft, ft-e2 and wise50.
 """
 import glob
 import json
@@ -13,7 +14,6 @@ import os
 import random
 import re
 import shutil
-import subprocess
 import sys
 import tarfile
 import time
@@ -64,16 +64,29 @@ def log(message):
 
 def install():
     os.system("pip install -q 'transformers>=4.40.0' onnx onnxscript pillow")
-    if shutil.which("pnnx"):
-        return
-    os.system("wget -q -O /tmp/pnnx.zip https://github.com/pnnx/pnnx/releases/download/20261020/pnnx-20261020-linux.zip")
-    os.system("rm -rf /tmp/pnnx && mkdir -p /tmp/pnnx && unzip -q -o /tmp/pnnx.zip -d /tmp/pnnx")
-    for path in glob.glob("/tmp/pnnx/**/pnnx", recursive=True):
-        if os.path.isfile(path):
-            os.system(f"chmod +x {path} && cp {path} /usr/local/bin/pnnx")
-            break
-    if not shutil.which("pnnx"):
-        raise RuntimeError("pnnx is not on PATH after install")
+
+
+def store_weights_fp16(path):
+    """Keep large float32 initializers as float16 plus a Cast: half the file, float32 arithmetic (the fp16
+    graph conversions of 12-01 lost one box in 538 or did not load)."""
+    import numpy as np
+    import onnx
+    from onnx import TensorProto, helper, numpy_helper
+
+    model = onnx.load(path)
+    graph = model.graph
+    halves, casts = [], []
+    for init in list(graph.initializer):
+        if init.data_type == TensorProto.FLOAT and int(np.prod(init.dims)) >= 1024:
+            half = numpy_helper.from_array(numpy_helper.to_array(init).astype(np.float16), init.name + "_fp16")
+            halves.append(half)
+            casts.append(helper.make_node("Cast", [half.name], [init.name], to=TensorProto.FLOAT, name=init.name + "_cast"))
+            graph.initializer.remove(init)
+    graph.initializer.extend(halves)
+    for cast in reversed(casts):
+        graph.node.insert(0, cast)
+    onnx.checker.check_model(model)
+    onnx.save(model, path)
 
 
 def download(data_dir, split):
@@ -345,16 +358,11 @@ def main():
             torch.onnx.export(Export(model).eval(), torch.randn(1, 3, size, size), f"{work}/tatr.onnx", dynamo=False, **export)
         except TypeError:  # older torch has no dynamo switch and exports the same graph
             torch.onnx.export(Export(model).eval(), torch.randn(1, 3, size, size), f"{work}/tatr.onnx", **export)
-        result = subprocess.run(f"pnnx tatr.onnx inputshape=[1,3,{size},{size}]", shell=True, cwd=work, capture_output=True, text=True)
-        param, weights = f"{work}/tatr.ncnn.param", f"{work}/tatr.ncnn.bin"
-        if result.returncode != 0 or not os.path.exists(param) or not os.path.exists(weights):
-            log(f"pnnx failed for {name} (exit {result.returncode}): {result.stderr[-800:]}")
-            raise RuntimeError(f"NCNN export failed for {name}")
+        store_weights_fp16(f"{work}/tatr.onnx")
         target = os.path.join(CONFIG["output_dir"], name)
         os.makedirs(target, exist_ok=True)
-        shutil.copyfile(param, f"{target}/model_merged.ncnn.param")
-        shutil.copyfile(weights, f"{target}/model_merged.ncnn.bin")
-        log(f"exported {name}: {os.path.getsize(weights) / 2**20:.2f} MB")
+        shutil.copyfile(f"{work}/tatr.onnx", f"{target}/tatr_structure.onnx")
+        log(f"exported {name}: {os.path.getsize(f'{target}/tatr_structure.onnx') / 2**20:.2f} MB")
     log("all candidates exported")
 
 

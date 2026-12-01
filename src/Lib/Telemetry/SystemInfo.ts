@@ -132,34 +132,18 @@ export function reportMachine(): void {
   setNativeCrashTags({ os_product: machine.os_product, cpu_model: machine.cpu_model ?? "unknown" });
 }
 
-const GPU_TYPE = ["discrete", "integrated", "virtual", "software"];
-const GPU_VENDOR: Record<number, string> = {
-  0x1002: "AMD",
-  0x10de: "NVIDIA",
-  0x8086: "Intel",
-  0x106b: "Apple",
-  0x5143: "Qualcomm",
-  0x13b5: "Arm",
-};
-
-/** Vulkan's packed version: major.minor.patch. */
-function vulkanVersion(value: number): string {
-  return `${value >>> 22}.${(value >>> 12) & 0x3ff}.${value & 0xfff}`;
-}
-
 /**
  * What local extraction runs on, from the extraction thread once its models are loaded: the CPU
- * features docext can use, the Vulkan devices, and the layout / table backends (with why the GPU was
- * refused, when it was). An event, Sentry tags and native crash tags, so a slow or crashing extraction
+ * features docext can use, the GPUs and NPUs ONNX Runtime sees, and the layout / table backends (with
+ * why the GPU was refused, when it was). An event, Sentry tags and native crash tags, so a slow or crashing extraction
  * is read against the hardware it ran on.
  */
 export function reportLocalExtractionSystem(info: LocalSystemInfo): void {
   const features = Object.entries(info.cpu)
-    .filter(([name, value]) => value === true && name !== "count" && name !== "bigCount")
+    .filter(([name, value]) => value === true && name !== "count")
     .map(([name]) => name);
   const gpus = info.gpus.map(
-    (gpu) =>
-      `${gpu.name} [${GPU_VENDOR[gpu.vendorId] ?? `0x${gpu.vendorId.toString(16)}`} ${GPU_TYPE[gpu.type] ?? gpu.type}] driver ${gpu.driverVersion} vulkan ${vulkanVersion(gpu.apiVersion)}`,
+    (gpu) => `${gpu.name} [${gpu.vendor} ${gpu.type} 0x${gpu.vendorId.toString(16)}:0x${gpu.deviceId.toString(16)}]`,
   );
   log.info(
     { module: "LocalExtractor", layout: info.layoutBackend, table: info.tableBackend, features, gpus },
@@ -170,6 +154,7 @@ export function reportLocalExtractionSystem(info: LocalSystemInfo): void {
     layout_backend: info.layoutBackend,
     layout_fallback_reason: info.layoutFallbackReason,
     table_backend: info.tableBackend,
+    table_fallback_reason: info.tableFallbackReason,
     ort_version: info.ortVersion,
     cpu_features: features,
     gpu_count: info.gpus.length,

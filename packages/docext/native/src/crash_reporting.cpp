@@ -1,5 +1,5 @@
 // Native crash reporting: sentry-native with the crashpad backend. A crash anywhere in the process
-// (this addon, ONNX Runtime, NCNN, MuPDF, another addon, Node itself) is written as a minidump by
+// (this addon, ONNX Runtime, MuPDF, another addon, Node itself) is written as a minidump by
 // crashpad_handler, a separate process, and uploaded to the DSN with the release, user and tags the
 // JavaScript side reports under. Started once per process; uploads follow the user's consent, which
 // the JavaScript side sets whenever telemetry is turned on or off.

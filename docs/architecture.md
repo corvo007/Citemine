@@ -7,7 +7,7 @@
 - 运行时 Node.js（tsx），**不使用 Bun**；包管理器 **yarn**
 - 存储：SQLite（better-sqlite3，元数据 + FTS5）+ LanceDB（向量）；**不引入 Redis / Postgres / 消息队列 / Elasticsearch**
 - ML：Embedding（默认 Qwen3-VL-Embedding-8B，日常用 Qwen3-Embedding-8B 文本模型）+ Reranker（Qwen3-Reranker-8B）+ LLM，都走 API（SiliconFlow 默认，本地 vLLM 可选）
-- 本地 OCR：`@citemine/docext`（C++ native addon：MuPDF + ORT 版面检测 + NCNN 表格）
+- 本地 OCR：`@citemine/docext`（C++ native addon：MuPDF + ONNX Runtime 跑版面、表格、字形三个模型，语篇分类器也经它的会话接口跑；12-01 起不再用 NCNN 与 `onnxruntime-node`）
 - 图片 embedding：`provider.supportsVisual` 自动检测，纯文本模型只 embed 图注。图片存 `data/media/`；结构化全文路径不提取、不保存图片（10-23），图注表注以文本入索引
 
 ## 本地 OCR 管线
@@ -48,7 +48,7 @@
 @citemine/docext (npm) ← Lib/ ← Providers/ ← Services/ ← Routes/
 ```
 
-严禁反向。Native addon 只经 `Lib/Native/Docext.ts` 加载（由 `Providers/OCR/LocalExtractor.ts` 触发），只在 `Providers/OCR/` 内使用。所有 provider 经 `Lib/ProviderRouting/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）；provider 分发不用动态 import。动态 import 只用于启动入口分流（`Entry.ts`、`CLI.ts`、`Lib/Server/ServerStartup.ts`）、SEA 下加载 ESM 原生包（`Lib/Native/Docext.ts`）和不在核心路径上的懒加载（pino-roll、defuddle、`Lib/Server/DaemonClient.ts`）。
+严禁反向。Native addon 只经 `Lib/Native/Docext.ts` 加载（由 `Providers/OCR/LocalExtractor.ts` 与 `Providers/Discourse/DiscourseInference.ts` 触发），只在 `Providers/OCR/`（抽取）与 `Providers/Discourse/`（语篇模型的 ONNX 会话）内使用。所有 provider 经 `Lib/ProviderRouting/ProviderRegistry.ts` 注册，禁止 switch/case dispatch（例外：LLM / Embedding / Reranker 三个 factory 按类型穷举，未知类型 throw）；provider 分发不用动态 import。动态 import 只用于启动入口分流（`Entry.ts`、`CLI.ts`、`Lib/Server/ServerStartup.ts`）、SEA 下加载 ESM 原生包（`Lib/Native/Docext.ts`）和不在核心路径上的懒加载（pino-roll、defuddle、`Lib/Server/DaemonClient.ts`）。
 
 ## 改什么去哪找
 

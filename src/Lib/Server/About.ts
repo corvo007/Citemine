@@ -10,13 +10,7 @@ import { daemonAboutSchema, type DaemonAbout, type DaemonAboutDependency } from 
 const REPOSITORY_URL = "https://github.com/corvo007/Citemine";
 const RELEASES_URL = `${REPOSITORY_URL}/releases`;
 
-const CORE_DEPENDENCIES = [
-  "@citemine/docext",
-  "@lancedb/lancedb",
-  "better-sqlite3",
-  "onnxruntime-node",
-  "hono",
-] as const;
+const CORE_DEPENDENCIES = ["@citemine/docext", "@lancedb/lancedb", "better-sqlite3", "hono"] as const;
 
 type CoreDependencyName = (typeof CORE_DEPENDENCIES)[number];
 

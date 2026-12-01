@@ -3,12 +3,13 @@
  * Smoke test — verify the built .node addon can load and perform basic operations.
  * Runs after cmake-js build in CI. Does NOT require model files (no layout/table detection).
  *
- * Tests: API version, glyph rule validation, getPageCount, extractPage and character/link contracts.
+ * Tests: API version, ONNX Runtime load and a session, glyph rule validation, getPageCount, extractPage and
+ * character/link contracts, non-ASCII paths.
  */
 
 import { createRequire } from "node:module";
 import { resolve, dirname, join } from "node:path";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -16,12 +17,14 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/i, "$1"));
 const require = createRequire(import.meta.url);
 
-// Child process for the Windows ORT check: the library stays loaded until its process exits, and
-// Windows cannot delete a loaded DLL. Prints the error initLayout throws, or "no error".
+// Child process for the non-ASCII ORT check: the library stays loaded until its process exits, and
+// Windows cannot delete a loaded DLL. Prints the error createSession throws, or "no error".
 if (process.argv[2] === "--load-ort") {
-  const [addonFile, dir] = process.argv.slice(3);
+  const [addonFile, dir, library] = process.argv.slice(3);
   try {
-    require(addonFile).initLayout(join(dir, "缺失.onnx"), join(dir, "onnxruntime.dll"), false);
+    const addon = require(addonFile);
+    addon.initOnnxRuntime(join(dir, library));
+    addon.createSession(join(dir, "缺失.onnx"), { provider: "cpu", threads: 1 });
     console.log("no error");
   } catch (e) {
     console.log(e.message);
@@ -43,10 +46,25 @@ if (!addonPath) {
 let addon;
 try {
   addon = require(addonPath);
-  if (addon.getApiVersion?.() !== 5) throw new Error("Expected native API v5");
+  if (addon.getApiVersion?.() !== 6) throw new Error("Expected native API v6");
   console.log(`OK: addon loaded from ${addonPath}`);
 } catch (e) {
   console.error(`FAIL: cannot load addon: ${e.message}`);
+  process.exit(1);
+}
+
+// ONNX Runtime: the library beside the addon loads, and a one-node model runs on the CPU.
+const ORT_LIBRARY = { win32: "onnxruntime.dll", darwin: "libonnxruntime.1.dylib" }[process.platform] ?? "libonnxruntime.so.1";
+try {
+  addon.initOnnxRuntime(join(dirname(addonPath), ORT_LIBRARY));
+  const session = addon.createSession(resolve(__dirname, "..", "test", "add.onnx"), { provider: "cpu", threads: 1 });
+  const x = { type: "float32", data: Float32Array.from([1, 2, 3]), dims: [3] };
+  const out = await addon.runSession(session.id, { a: x, b: x }, ["sum"]);
+  if (Array.from(out.sum.data).join(",") !== "2,4,6") throw new Error(`a + b gave ${Array.from(out.sum.data)}`);
+  addon.releaseSession(session.id);
+  console.log(`OK: ONNX Runtime ${addon.getSystemInfo().ortVersion} loads and runs a session`);
+} catch (e) {
+  console.error(`FAIL: ONNX Runtime → ${e.message}`);
   process.exit(1);
 }
 
@@ -136,29 +154,26 @@ try {
   const pdfCopy = join(unicodeDir, "样例.pdf");
   copyFileSync(pdfPath, pdfCopy);
   if (addon.getPageCount(pdfCopy) === 0) throw new Error("getPageCount returned 0");
-  // The smallest ncnn network: one input layer and no weights.
-  const param = join(unicodeDir, "网络.param");
-  const bin = join(unicodeDir, "网络.bin");
-  writeFileSync(param, "7767517\n1 1\nInput in0 0 1 in0\n");
-  writeFileSync(bin, "");
-  addon.initTatr(param, bin, false);
-  if (process.platform === "win32") {
-    const ortLib = join(dirname(require.resolve("onnxruntime-node/package.json")), "bin", "napi-v6", "win32", process.arch);
-    for (const name of readdirSync(ortLib).filter((file) => file.endsWith(".dll"))) {
-      copyFileSync(join(ortLib, name), join(unicodeDir, name));
-    }
-    // The model is missing on purpose: an error from loading it means the library itself loaded.
-    const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), "--load-ort", addonPath, unicodeDir], {
-      encoding: "utf8",
-    });
-    const message = child.stdout.trim();
-    if (!message.startsWith("ORT init failed")) {
-      // A native crash leaves both streams empty; its exit code (e.g. 0xC06D007E) says why.
-      const exit = child.status == null ? `signal ${child.signal}` : `exit 0x${(child.status >>> 0).toString(16)}`;
-      throw new Error(`ORT library (${exit}): ${message || child.stderr}`);
-    }
+  const modelCopy = join(unicodeDir, "模型.onnx");
+  copyFileSync(resolve(__dirname, "..", "test", "add.onnx"), modelCopy);
+  addon.releaseSession(addon.createSession(modelCopy, { provider: "cpu", threads: 1 }).id);
+  // The library itself from a non-ASCII directory, in a child process (see --load-ort above). The
+  // model is missing on purpose: an error from loading it means the library itself loaded.
+  for (const name of readdirSync(dirname(addonPath)).filter((file) => /onnxruntime|DirectML|dxcompiler/.test(file))) {
+    copyFileSync(join(dirname(addonPath), name), join(unicodeDir, name));
   }
-  console.log("OK: PDF, ncnn network and (Windows) ORT library open from a non-ASCII path");
+  const child = spawnSync(
+    process.execPath,
+    [fileURLToPath(import.meta.url), "--load-ort", addonPath, unicodeDir, ORT_LIBRARY],
+    { encoding: "utf8" },
+  );
+  const message = child.stdout.trim();
+  if (!/缺失\.onnx|No such file|doesn't exist|does not exist|NO_SUCHFILE/i.test(message)) {
+    // A native crash leaves both streams empty; its exit code (e.g. 0xC06D007E) says why.
+    const exit = child.status == null ? `signal ${child.signal}` : `exit 0x${(child.status >>> 0).toString(16)}`;
+    throw new Error(`ORT library (${exit}): ${message || child.stderr}`);
+  }
+  console.log("OK: PDF, ONNX model and ORT library open from a non-ASCII path");
 } catch (e) {
   console.error(`FAIL: non-ASCII path → ${e.message}`);
   process.exit(1);

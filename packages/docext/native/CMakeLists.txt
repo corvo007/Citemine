@@ -5,7 +5,7 @@ project(docext LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# NCNN prebuilt libs use /MD (dynamic CRT) — must match
+# Dynamic CRT (/MD), as sentry-native and MuPDF are built here
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL" CACHE STRING "" FORCE)
 
 # Debug information for native crash reports: Sentry symbolicates a minidump with the debug files the
@@ -52,27 +52,18 @@ include_directories(${NAPI_INCLUDE_DIR})
 add_definitions(-DNAPI_VERSION=8 -DNAPI_DISABLE_CPP_EXCEPTIONS)
 
 # ── Third-party libs (all under native/lib/) ──
-set(ORT_ROOT "${CMAKE_SOURCE_DIR}/lib/onnxruntime" CACHE PATH "ONNX Runtime root")
-set(NCNN_ROOT "${CMAKE_SOURCE_DIR}/lib/ncnn" CACHE PATH "NCNN root")
+set(ORT_ROOT "${CMAKE_SOURCE_DIR}/lib/onnxruntime" CACHE PATH "ONNX Runtime headers")
 set(MUPDF_ROOT "${CMAKE_SOURCE_DIR}/lib/mupdf" CACHE PATH "MuPDF root")
 
 include_directories("${ORT_ROOT}/include")
-include_directories("${NCNN_ROOT}/include")
 include_directories("${MUPDF_ROOT}/include")
-
-# ── Vulkan SDK (cross-platform) ──
-if(DEFINED ENV{VULKAN_SDK})
-  set(VULKAN_SDK $ENV{VULKAN_SDK})
-  if(WIN32)
-    include_directories("${VULKAN_SDK}/Include")
-  else()
-    include_directories("${VULKAN_SDK}/include")
-  endif()
-endif()
 
 # ── Source ──
 add_library(${PROJECT_NAME} SHARED
   src/addon.cpp
+  src/ort_runtime.cpp
+  src/model_input.cpp
+  src/cpu_info.cpp
   src/layout.cpp
   src/tatr.cpp
   src/image_ops.cpp
@@ -120,57 +111,32 @@ if(WIN32 AND TARGET crashpad_wer)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:crashpad_wer> $<TARGET_FILE_DIR:${PROJECT_NAME}>)
 endif()
 
-# ONNX Runtime is not linked: initLayout opens onnxruntime-node's library at run time (layout.cpp).
+# The ONNX Runtime library (and on Windows DirectML.dll, dxcompiler.dll) beside the addon too, where
+# the wrapper loads it from (src/loader.ts resolveOrtLibraryPath); setup-deps.mjs puts it in lib/.
+file(GLOB ORT_LIBRARIES "${ORT_ROOT}/lib/*")
+if(NOT ORT_LIBRARIES)
+  message(FATAL_ERROR "No ONNX Runtime library in ${ORT_ROOT}/lib: run scripts/setup-deps.mjs")
+endif()
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different ${ORT_LIBRARIES} $<TARGET_FILE_DIR:${PROJECT_NAME}>)
+
+# ONNX Runtime is not linked: initOnnxRuntime opens the library shipped beside the addon (ort_runtime.cpp).
 if(WIN32)
-  target_link_libraries(${PROJECT_NAME} PRIVATE
-    delayimp.lib
-    "${NCNN_ROOT}/lib/ncnn.lib"
-    "${NCNN_ROOT}/lib/glslang.lib"
-    "${NCNN_ROOT}/lib/GenericCodeGen.lib"
-    "${NCNN_ROOT}/lib/MachineIndependent.lib"
-    "${NCNN_ROOT}/lib/OSDependent.lib"
-    "${NCNN_ROOT}/lib/SPIRV.lib"
-    "${NCNN_ROOT}/lib/glslang-default-resource-limits.lib"
-  )
+  target_link_libraries(${PROJECT_NAME} PRIVATE delayimp.lib)
   target_link_libraries(${PROJECT_NAME} PRIVATE
     "${MUPDF_ROOT}/lib/libmupdf.lib"
     "${MUPDF_ROOT}/lib/libthirdparty.lib"
     "${MUPDF_ROOT}/lib/libresources.lib"
   )
 elseif(APPLE)
-  # macOS: NCNN built from source — link static libs directly
-  # (find_package(ncnn) references simplevk.tbd from build tree which gets deleted)
   target_link_libraries(${PROJECT_NAME} PRIVATE
-    "${NCNN_ROOT}/lib/libncnn.a"
     "${MUPDF_ROOT}/lib/libmupdf.a"
     "${MUPDF_ROOT}/lib/libmupdf-third.a"
-    "-framework Accelerate" "-framework Metal" "-framework MetalPerformanceShaders"
   )
-  # NCNN Vulkan deps (glslang/SPIRV from source build)
-  foreach(LIB_NAME glslang SPIRV GenericCodeGen MachineIndependent OSDependent)
-    if(EXISTS "${NCNN_ROOT}/lib/lib${LIB_NAME}.a")
-      target_link_libraries(${PROJECT_NAME} PRIVATE "${NCNN_ROOT}/lib/lib${LIB_NAME}.a")
-    endif()
-  endforeach()
 else()
-  # Linux: NCNN built from source — use cmake config for transitive deps
-  set(ncnn_DIR "${NCNN_ROOT}/lib/cmake/ncnn" CACHE PATH "ncnn cmake config")
-  find_package(ncnn REQUIRED)
   target_link_libraries(${PROJECT_NAME} PRIVATE
-    ncnn
     "${MUPDF_ROOT}/lib/libmupdf.a"
     "${MUPDF_ROOT}/lib/libmupdf-third.a"
     pthread dl
   )
-endif()
-
-# ── Vulkan linking (cross-platform) ──
-if(DEFINED VULKAN_SDK)
-  if(WIN32)
-    target_link_libraries(${PROJECT_NAME} PRIVATE "${VULKAN_SDK}/Lib/vulkan-1.lib")
-  elseif(APPLE)
-    target_link_libraries(${PROJECT_NAME} PRIVATE "${VULKAN_SDK}/lib/libvulkan.dylib")
-  else()
-    target_link_libraries(${PROJECT_NAME} PRIVATE "${VULKAN_SDK}/lib/libvulkan.so")
-  endif()
 endif()

@@ -56,24 +56,17 @@ jobs:
           node-version: 22
           registry-url: "https://registry.npmjs.org"
 
-      - name: Install Vulkan SDK
-        uses: jakoch/install-vulkan-sdk-action@v1
-        with:
-          vulkan_version: 1.3.296.0
-          install_runtime: true
-          cache: true
-
       - name: Install build tools (Linux)
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake build-essential pkg-config glslang-dev
+          sudo apt-get install -y cmake build-essential pkg-config
 
       - name: Cache native dependencies
         uses: actions/cache@v5
         with:
           path: packages/docext/native/lib
-          key: docext-deps-v4-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('yarn.lock') }}-ncnn20260113-mupdf1.27.0
+          key: docext-deps-v5-${{ matrix.platform }}-${{ matrix.arch }}-ort1.31.1-mupdf1.27.0
 
       - name: Install dependencies
         run: |
@@ -117,16 +110,15 @@ jobs:
           PKG_DIR="dist-pkg"
           mkdir -p "$PKG_DIR"
 
-          # No ONNX Runtime in the package: the addon loads onnxruntime-node's (a peer dependency).
-          cp packages/docext/native/build/Release/docext.node "$PKG_DIR/"
+          # The addon, and beside it the ONNX Runtime it loads (with DirectML and its shader compiler).
+          for f in docext.node onnxruntime.dll DirectML.dll dxcompiler.dll; do cp "packages/docext/native/build/Release/$f" "$PKG_DIR/"; done
           # Native crash reporting: the handler process and its WER module (the PDBs stay out of the package).
           cp packages/docext/native/build/Release/crashpad_handler.exe "$PKG_DIR/"
           cp packages/docext/native/build/Release/crashpad_wer.dll "$PKG_DIR/"
           mkdir -p debug-files
           find packages/docext/native/build -name "*.pdb" -exec cp {} debug-files/ \;
-          # onnxruntime-node's DLL gives ONNX Runtime's exported names and unwind information (no PDB).
-          cp "$PKG_DIR"/docext.node "$PKG_DIR"/crashpad_handler.exe "$PKG_DIR"/crashpad_wer.dll debug-files/
-          cp node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll debug-files/
+          # ONNX Runtime ships no PDB; its DLL gives exported names and unwind information.
+          cp "$PKG_DIR"/docext.node "$PKG_DIR"/crashpad_handler.exe "$PKG_DIR"/crashpad_wer.dll "$PKG_DIR"/onnxruntime.dll debug-files/
 
           cat > "$PKG_DIR/package.json" << EOF
           {
@@ -167,18 +159,18 @@ jobs:
             done
           fi
 
-          # No ONNX Runtime in the package: the addon loads onnxruntime-node's (a peer dependency).
-          # Its library still goes to Sentry, for ONNX Runtime's exported names and unwind tables in crashes.
-          ORT_BIN=node_modules/onnxruntime-node/bin/napi-v6/${{ matrix.platform }}/${{ matrix.arch }}
+          # The ONNX Runtime the addon loads, beside it (npm keeps no symbolic links: one real file, the
+          # name the wrapper opens). Also to Sentry, for ONNX Runtime's exported names and unwind tables.
+          if [ "${{ matrix.platform }}" = "darwin" ]; then ORT_LIB=libonnxruntime.1.dylib; else ORT_LIB=libonnxruntime.so.1; fi
+          cp "packages/docext/native/build/Release/$ORT_LIB" "$PKG_DIR/"
+          cp "$PKG_DIR/$ORT_LIB" debug-files/
           if [ "${{ matrix.platform }}" = "darwin" ]; then
             codesign --force --sign - "$PKG_DIR/crashpad_handler"
             codesign --force --sign - "$PKG_DIR/docext.node"
             if otool -L "$PKG_DIR/docext.node" | grep -q onnxruntime; then echo "docext.node links ONNX Runtime"; exit 1; fi
             node -e "require('./dist-pkg/docext.node')"
-            cp "$ORT_BIN/libonnxruntime.1.dylib" debug-files/
           else
             if readelf -d "$PKG_DIR/docext.node" | grep -q onnxruntime; then echo "docext.node links ONNX Runtime"; exit 1; fi
-            cp "$ORT_BIN/libonnxruntime.so.1" debug-files/
           fi
 
           cat > "$PKG_DIR/package.json" << EOF

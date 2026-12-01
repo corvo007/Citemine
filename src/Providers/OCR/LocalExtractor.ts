@@ -1,8 +1,8 @@
 /**
  * Hybrid PDF extraction — MuPDF text + native addon layout/table detection.
  *
- * Layout: PP-DocLayoutV3 (25 classes, ORT+DML) via native addon
- * Table:  TATR (NCNN+Vulkan) via native addon
+ * Layout: PP-DocLayoutV3 (25 classes) via native addon, ONNX Runtime (CoreML / DirectML / CPU)
+ * Table:  TATR via native addon, same runtime
  * Text:   MuPDF structured text (correct dual-column reading order)
  *
  * Pipeline per page:
@@ -12,7 +12,7 @@
  *   4. Exclude MuPDF blocks overlapping with table/figure/header/footer, and with text the layout model labels as
  *      never evidence (reference lists, margin text, first-page footnotes; LayoutLabels)
  *   5. Assign PPV3 labels to surviving MuPDF blocks
- *   6. Table regions → TATR (NCNN) → row/col grid → Markdown (~50ms Vulkan)
+ *   6. Table regions → TATR → row/col grid → Markdown (~20 ms CoreML, ~120 ms CPU)
  *   7. Caption association + image extraction
  *   8. PostProcessor (ParaSplit + TextAssembler)
  *
@@ -104,8 +104,9 @@ export function resolveModelDir(): string {
 }
 
 /**
- * Load the addon and its models, once per thread: TATR and the layout model (CoreML compiles it here,
- * about 12 s on Apple Silicon). Every extraction starts with it; later calls return at once.
+ * Load the addon and its models, once per thread: the layout and table models (CoreML compiles them
+ * here, about 12 s on Apple Silicon once cached, 35 s the first time). Every extraction starts with
+ * it; later calls return at once.
  */
 export async function warmUpLocalExtraction(): Promise<void> {
   await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
@@ -113,18 +114,21 @@ export async function warmUpLocalExtraction(): Promise<void> {
   await docext().init({
     modelDir,
     forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1",
-    cacheDir: compiledModelCacheDir(join(modelDir, "pp_doclayoutv3.onnx")),
+    cacheDir: {
+      layout: compiledModelCacheDir("layout-model", join(modelDir, "pp_doclayoutv3.onnx")),
+      table: compiledModelCacheDir("table-model", join(modelDir, "tatr_structure.onnx")),
+    },
   });
 }
 
 /**
- * The compiled layout model lives under the data directory, in a folder named after the model
- * file's content, so a changed model file compiles afresh instead of loading a stale build.
- * Reading the 130 MB file costs about 0.1 s once per process.
+ * A compiled model lives under the data directory, in a folder named after the model file's
+ * content, so a changed model file compiles afresh instead of loading a stale build. Reading the
+ * 130 MB layout model costs about 0.1 s once per process.
  */
-function compiledModelCacheDir(modelPath: string): string {
+function compiledModelCacheDir(kind: string, modelPath: string): string {
   const hash = createHash("sha256").update(readFileSync(modelPath)).digest("hex").slice(0, 16);
-  const dir = join(resolveDataDir(), "cache", "layout-model", hash);
+  const dir = join(resolveDataDir(), "cache", kind, hash);
   mkdirSync(dir, { recursive: true });
   return dir;
 }

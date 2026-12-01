@@ -312,6 +312,14 @@ Napi::Value ExtractImages(const Napi::CallbackInfo& info) {
             // Decode to a pixmap (handles all formats: flate, jpeg, jbig2, etc.)
             pix = fz_get_pixmap_from_image(ctx, img, nullptr, nullptr, nullptr, nullptr);
             if (!pix) continue;
+            // An alpha-only mask (a soft mask or stencil drawn as an image) has no colours to save, and
+            // fz_convert_pixmap reads past its samples: MuPDF 1.27 falls back to fast_gray_to_rgb with
+            // a source of one alpha channel, which crashed the process on real papers.
+            if (!pix->colorspace) {
+                fz_drop_pixmap(ctx, pix);
+                pix = nullptr;
+                continue;
+            }
             int w = fz_pixmap_width(ctx, pix);
             int h = fz_pixmap_height(ctx, pix);
             if (w <= 0 || h <= 0 || static_cast<uint64_t>(w) * h > INT_MAX / 3)

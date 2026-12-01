@@ -1,6 +1,4 @@
-#include "utf8_path.h"
-#define ORT_API_MANUAL_INIT
-#include <onnxruntime_cxx_api.h>
+#include "ort_runtime.h"
 
 #include "glyph_model.h"
 #include <algorithm>
@@ -11,7 +9,6 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "ort_runtime.h"
 #include "api.h"
 
 namespace glyph {
@@ -161,17 +158,8 @@ void init_glyph_model(const std::string& modelPath, const std::vector<std::strin
     if (classes.empty()) throw std::invalid_argument("initGlyphModel: the class list is empty");
     if (!(threshold > 0.0f && threshold <= 1.0f) || !(temperature > 0.0f))
         throw std::invalid_argument("initGlyphModel: threshold must be in (0, 1] and temperature positive");
-    Ort::Env* env = shared_ort_env();
-    if (!env) throw std::runtime_error("initGlyphModel: call initLayout first, it loads ONNX Runtime");
-
-    Ort::SessionOptions opts;
-    opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
-    opts.SetIntraOpNumThreads(2);
-#ifdef _WIN32
-    auto session = std::make_unique<Ort::Session>(*env, utf8_to_wstring(modelPath).c_str(), opts);
-#else
-    auto session = std::make_unique<Ort::Session>(*env, modelPath.c_str(), opts);
-#endif
+    if (!shared_ort_env()) throw std::runtime_error("initGlyphModel: call initOnnxRuntime first");
+    auto session = std::unique_ptr<Ort::Session>(open_session(modelPath, session_options("cpu", 2, "", {})));
     // The logits are read as one row of classes.size() per glyph: a class list from another model
     // would read past the row.
     const std::vector<int64_t> shape = session->GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();

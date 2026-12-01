@@ -21,8 +21,8 @@ struct ModelPrediction {
     float runnerUpConfidence = 0.0f;
 };
 
-// Loads the model into the ONNX Runtime environment initLayout created. Throws when that has not
-// run, when the model cannot be loaded, or when its output is not one logit per class.
+// Loads the model on the CPU into the process's ONNX Runtime environment. Throws when initOnnxRuntime
+// has not run, when the model cannot be loaded, or when its output is not one logit per class.
 void init_glyph_model(const std::string& modelPath, const std::vector<std::string>& classes, float threshold, float temperature);
 
 // Releases the GlyphNet session.

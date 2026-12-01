@@ -6,16 +6,15 @@
  * Run once after clone:  node scripts/setup-deps.mjs
  *
  * Downloads:
- *   - ONNX Runtime headers only, at the version of the root package.json's onnxruntime-node: the addon
- *     loads the library onnxruntime-node ships at run time (src/loader.ts), and its headers must not
- *     be newer than that library (the C API is backward compatible only).
- *   - NCNN 20260113 (GitHub prebuilt, Vulkan-enabled)
+ *   - ONNX Runtime 1.31.1: headers from NuGet, the library from the onnxruntime-node npm package (only
+ *     the target platform's files; the npm package is not a dependency). NuGet's Windows and Linux
+ *     builds are CPU-only, while onnxruntime-node's carry DirectML (Windows) and WebGPU (all three).
+ *     The library goes beside the addon in native/build/Release/ and into the platform package.
  *   - MuPDF 1.27.0 (compiled from source)
  *
  * Pitfalls:
- *   - ORT_API_MANUAL_INIT: the addon takes OrtGetApiBase from the library it opens.
- *   - NCNN prebuilt libs use /MD (dynamic CRT) on Windows. CMakeLists must match.
- *   - NCNN Vulkan must disable FP16 for TATR inference.
+ *   - ORT_API_MANUAL_INIT: the addon takes OrtGetApiBase from the library it opens, and its headers
+ *     must not be newer than that library (the C API is backward compatible only).
  *   - MuPDF has no prebuilt C static lib; compiled from source on all platforms.
  */
 
@@ -66,10 +65,15 @@ function download(url, dest, sha256) {
 /**
  * NuGet packages by "id/version", pinned (sha256 of the .nupkg). The headers come from NuGet: Microsoft
  * made its GitHub repositories private on 2026-11-17 during a supply-chain investigation, and the
- * release archives 404 since. Add the hash when the root package.json moves onnxruntime-node.
+ * release archives 404 since.
  */
 const NUGET = {
   "Microsoft.ML.OnnxRuntime/1.31.1": "6871ccbc97f3d5bdb4095a1dcec33aa78d56f6ed8de5980ef5fa1d9f2e7c679a",
+};
+
+/** The onnxruntime-node npm tarball the library comes from, pinned (sha256 of the .tgz, 2026-12-01). */
+const ORT_NODE_SHA256 = {
+  "1.31.1": "d7a3de2b1bba92614abc74af909cc0ba4f4dd5347735418794edeb58cfef2d22",
 };
 
 function downloadNuget(id, version, dest) {
@@ -96,19 +100,16 @@ function extractTarGz(src, dest) {
 }
 
 // ── Versions ──
-/** The onnxruntime-node the root package.json installs, as yarn.lock resolves it. */
-function onnxRuntimeNodeVersion() {
-  const lock = readFileSync(join(ROOT, "..", "..", "..", "yarn.lock"), "utf8");
-  const version = /^"?onnxruntime-node@[^\n]*:\n\s+version "([^"]+)"/m.exec(lock)?.[1];
-  if (version == null) {
-    console.error("[error] yarn.lock has no onnxruntime-node entry");
-    process.exit(1);
-  }
-  return version;
-}
-const ORT_VERSION = onnxRuntimeNodeVersion();
-const NCNN_VERSION = "20260113";
+const ORT_VERSION = "1.31.1";
 const MUPDF_VERSION = "1.27.0";
+
+/** The ONNX Runtime files the addon loads on this platform (src/loader.ts names the library). */
+const ORT_FILES = isWin
+  ? ["onnxruntime.dll", "DirectML.dll", "dxcompiler.dll"]
+  : isMac
+    ? ["libonnxruntime.1.dylib"]
+    : ["libonnxruntime.so.1"];
+const nodePlatform = isWin ? "win32" : isMac ? "darwin" : "linux";
 
 // ═══════════════════════════════════════════════════════════════
 //  ONNX Runtime
@@ -116,96 +117,30 @@ const MUPDF_VERSION = "1.27.0";
 
 const ortDir = join(LIB, "onnxruntime");
 const ortStamp = join(ortDir, "VERSION");
-if (existsSync(ortStamp) && readFileSync(ortStamp, "utf8").trim() === ORT_VERSION) {
-  console.log(`[skip] onnxruntime headers ${ORT_VERSION}`);
+const ortStampValue = `${ORT_VERSION} ${nodePlatform}-${arch}`;
+if (existsSync(ortStamp) && readFileSync(ortStamp, "utf8").trim() === ortStampValue) {
+  console.log(`[skip] onnxruntime ${ortStampValue}`);
 } else {
-  // Headers only; the library is onnxruntime-node's.
-  console.log(`[download] ONNX Runtime ${ORT_VERSION} headers (NuGet)...`);
+  console.log(`[download] ONNX Runtime ${ORT_VERSION} headers (NuGet) and ${nodePlatform}-${arch} library (npm)...`);
   const tmp = tmpDir();
   downloadNuget("Microsoft.ML.OnnxRuntime", ORT_VERSION, join(tmp, "ort.nupkg"));
   extractZip(join(tmp, "ort.nupkg"), join(tmp, "ort"));
   rmSync(ortDir, { recursive: true, force: true });
   cpSync(join(tmp, "ort", "build", "native", "include"), join(ortDir, "include"), { recursive: true });
-  writeFileSync(ortStamp, `${ORT_VERSION}\n`);
-  rmSync(tmp, { recursive: true, force: true });
-  console.log(`[done] onnxruntime headers ${ORT_VERSION}`);
-}
 
-// ═══════════════════════════════════════════════════════════════
-//  NCNN
-//  Windows: prebuilt ncnn-VERSION-windows-vs2022.zip (static libs with Vulkan)
-//  macOS/Linux: build from source with NCNN_VULKAN=ON
-//    (macOS prebuilt ships .framework bundles, not .a; Linux has no Vulkan prebuilt)
-// ═══════════════════════════════════════════════════════════════
-
-const ncnnDir = join(LIB, "ncnn");
-if (existsSync(join(ncnnDir, "include"))) {
-  console.log(`[skip] ncnn ${NCNN_VERSION}`);
-} else if (isWin) {
-  // Windows: use prebuilt (static libs with Vulkan)
-  const ncnnPkg = `ncnn-${NCNN_VERSION}-windows-vs2022`;
-  console.log(`[download] NCNN ${NCNN_VERSION} (${ncnnPkg})...`);
-  const tmp = tmpDir();
   download(
-    `https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/${ncnnPkg}.zip`,
-    join(tmp, "ncnn.zip"),
+    `https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-${ORT_VERSION}.tgz`,
+    join(tmp, "ort-node.tgz"),
+    ORT_NODE_SHA256[ORT_VERSION],
   );
-  const extractDir = join(tmp, "extracted");
-  extractZip(join(tmp, "ncnn.zip"), extractDir);
+  const binDir = `package/bin/napi-v6/${nodePlatform}/${arch}`;
+  run(`tar xzf "${join(tmp, "ort-node.tgz")}" -C "${tmp}" ${ORT_FILES.map((f) => `"${binDir}/${f}"`).join(" ")}`);
+  mkdirSync(join(ortDir, "lib"), { recursive: true });
+  for (const f of ORT_FILES) cpSync(join(tmp, binDir, f), join(ortDir, "lib", f));
 
-  const entries = readdirSync(extractDir);
-  const extracted = entries.length === 1 ? join(extractDir, entries[0]) : extractDir;
-  const x64Dir = join(extracted, "x64");
-  cpSync(existsSync(x64Dir) ? x64Dir : extracted, ncnnDir, { recursive: true });
-
+  writeFileSync(ortStamp, `${ortStampValue}\n`);
   rmSync(tmp, { recursive: true, force: true });
-  console.log(`[done] ncnn ${NCNN_VERSION}`);
-} else {
-  // macOS / Linux: build from source with Vulkan
-  console.log(`[download] NCNN ${NCNN_VERSION} source...`);
-  const tmp = tmpDir();
-  download(
-    `https://github.com/Tencent/ncnn/releases/download/${NCNN_VERSION}/ncnn-${NCNN_VERSION}-full-source.zip`,
-    join(tmp, "ncnn-src.zip"),
-  );
-  const extractDir = join(tmp, "extracted");
-  extractZip(join(tmp, "ncnn-src.zip"), extractDir);
-
-  let ncnnSrc = extractDir;
-  const entries = readdirSync(extractDir);
-  if (entries.length === 1) ncnnSrc = join(extractDir, entries[0]);
-  if (!existsSync(join(ncnnSrc, "CMakeLists.txt"))) {
-    console.error(`[error] CMakeLists.txt not found in ${ncnnSrc}. Contents: ${readdirSync(ncnnSrc).join(", ")}`);
-    process.exit(1);
-  }
-
-  const nproc = isMac
-    ? execSync("sysctl -n hw.ncpu", { encoding: "utf8" }).trim()
-    : execSync("nproc", { encoding: "utf8" }).trim();
-  console.log(`[build] NCNN ${NCNN_VERSION} with Vulkan via cmake -j${nproc} (~5 min)...`);
-  const cmakeArgs = [
-    `-DCMAKE_BUILD_TYPE=Release`,
-    // Debug information for native crash reports (line numbers); optimization stays Release and the
-    // packaged addon is stripped, so only the uploaded debug files grow.
-    `-DCMAKE_C_FLAGS=-g`,
-    `-DCMAKE_CXX_FLAGS=-g`,
-    `-DNCNN_VULKAN=ON`,
-    // NCNN's own OpenMP runtime: Apple Clang has no libomp, and without it NCNN silently builds
-    // its operators single-threaded (opt.num_threads is then a no-op; the 0.4.1 macOS binary
-    // shipped that way). Static, no runtime dependency, same on Linux.
-    `-DNCNN_SIMPLEOMP=ON`,
-    `-DNCNN_BUILD_EXAMPLES=OFF`,
-    `-DNCNN_BUILD_TOOLS=OFF`,
-    `-DNCNN_BUILD_BENCHMARK=OFF`,
-    `-DCMAKE_INSTALL_PREFIX=${ncnnDir}`,
-    ...(isMac ? [`-DCMAKE_OSX_ARCHITECTURES=${arch === "x64" ? "x86_64" : "arm64"}`] : []),
-  ].join(" ");
-  execSync(`cmake -B build ${cmakeArgs}`, { cwd: ncnnSrc, stdio: "inherit" });
-  execSync(`cmake --build build -j${nproc}`, { cwd: ncnnSrc, stdio: "inherit" });
-  execSync(`cmake --install build`, { cwd: ncnnSrc, stdio: "inherit" });
-
-  rmSync(tmp, { recursive: true, force: true });
-  console.log(`[done] ncnn ${NCNN_VERSION} (built from source with Vulkan)`);
+  console.log(`[done] onnxruntime ${ortStampValue}: ${ORT_FILES.join(", ")}`);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -281,7 +216,7 @@ if (existsSync(join(mupdfDir, "include"))) {
       ? execSync("sysctl -n hw.ncpu", { encoding: "utf8" }).trim()
       : execSync("nproc", { encoding: "utf8" }).trim();
     console.log(`[build] MuPDF ${MUPDF_VERSION} via make -j${nproc} (~2-5 min)...`);
-    // -g: debug information for native crash reports, as for NCNN above.
+    // -g: debug information for native crash reports.
     const xcflags = ["-g"];
     const extraFlags = [];
     if (isLinux) xcflags.push("-fPIC");
