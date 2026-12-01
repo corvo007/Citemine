@@ -34,10 +34,6 @@ jobs:
           - os: macos-15
             platform: darwin
             arch: arm64
-          - os: macos-15
-            platform: darwin
-            arch: x64
-            rosetta: true
           - os: ubuntu-24.04
             platform: linux
             arch: x64
@@ -77,7 +73,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: packages/docext/native/lib
-          key: docext-deps-v3-${{ matrix.platform }}-${{ matrix.arch }}-ort1.31.0-1.22.0-ncnn20260113-mupdf1.27.0
+          key: docext-deps-v4-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('yarn.lock') }}-ncnn20260113-mupdf1.27.0
 
       - name: Install dependencies
         run: |
@@ -96,20 +92,11 @@ jobs:
         shell: bash
         run: |
           CMAKE_JS="$(yarn bin cmake-js)"
-          if [ "${{ matrix.rosetta }}" = "true" ]; then
-            arch -x86_64 "$CMAKE_JS" build -d native -O native/build --arch x64
-          else
-            "$CMAKE_JS" build -d native -O native/build
-          fi
+          "$CMAKE_JS" build -d native -O native/build
 
       - name: Smoke test native API and PDF extraction
-        if: matrix.rosetta != true
         working-directory: packages/docext
         run: node scripts/smoke-test.mjs
-
-      - name: Report cross-architecture smoke limitation
-        if: matrix.rosetta == true
-        run: echo "Runtime smoke skipped; this arm64 Node cannot load the cross-compiled x64 addon."
 
       # ── Package per-platform npm package ──
       - name: Determine version
@@ -130,19 +117,16 @@ jobs:
           PKG_DIR="dist-pkg"
           mkdir -p "$PKG_DIR"
 
+          # No ONNX Runtime in the package: the addon loads onnxruntime-node's (a peer dependency).
           cp packages/docext/native/build/Release/docext.node "$PKG_DIR/"
-          cp packages/docext/native/lib/onnxruntime/lib/onnxruntime.dll "$PKG_DIR/"
-          cp packages/docext/native/lib/onnxruntime/lib/DirectML.dll "$PKG_DIR/"
-          if [ -f packages/docext/native/lib/onnxruntime/lib/onnxruntime_providers_shared.dll ]; then
-            cp packages/docext/native/lib/onnxruntime/lib/onnxruntime_providers_shared.dll "$PKG_DIR/"
-          fi
           # Native crash reporting: the handler process and its WER module (the PDBs stay out of the package).
           cp packages/docext/native/build/Release/crashpad_handler.exe "$PKG_DIR/"
           cp packages/docext/native/build/Release/crashpad_wer.dll "$PKG_DIR/"
           mkdir -p debug-files
           find packages/docext/native/build -name "*.pdb" -exec cp {} debug-files/ \;
-          # ONNX Runtime ships no PDB on NuGet; its DLL gives exported names and unwind information.
-          cp "$PKG_DIR"/docext.node "$PKG_DIR"/crashpad_handler.exe "$PKG_DIR"/crashpad_wer.dll "$PKG_DIR"/onnxruntime.dll debug-files/
+          # onnxruntime-node's DLL gives ONNX Runtime's exported names and unwind information (no PDB).
+          cp "$PKG_DIR"/docext.node "$PKG_DIR"/crashpad_handler.exe "$PKG_DIR"/crashpad_wer.dll debug-files/
+          cp node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll debug-files/
 
           cat > "$PKG_DIR/package.json" << EOF
           {
@@ -183,22 +167,18 @@ jobs:
             done
           fi
 
+          # No ONNX Runtime in the package: the addon loads onnxruntime-node's (a peer dependency).
+          # Its library still goes to Sentry, for ONNX Runtime's exported names and unwind tables in crashes.
+          ORT_BIN=node_modules/onnxruntime-node/bin/napi-v6/${{ matrix.platform }}/${{ matrix.arch }}
           if [ "${{ matrix.platform }}" = "darwin" ]; then
             codesign --force --sign - "$PKG_DIR/crashpad_handler"
-            cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.dylib "$PKG_DIR/"
-            # ONNX Runtime's own symbols and unwind tables (NuGet ships no dSYM), for its frames in crashes.
-            cp "$PKG_DIR/libonnxruntime.dylib" debug-files/
-            # Use the bundled library, not the build runner's RPATH/SONAME.
-            ORT_DEP=$(otool -L "$PKG_DIR/docext.node" | awk '/libonnxruntime.*dylib/ {print $1}')
-            test -n "$ORT_DEP"
-            install_name_tool -change "$ORT_DEP" '@loader_path/libonnxruntime.dylib' "$PKG_DIR/docext.node"
             codesign --force --sign - "$PKG_DIR/docext.node"
-            node -e "if (process.arch === '${{ matrix.arch }}') require('./dist-pkg/docext.node')"
+            if otool -L "$PKG_DIR/docext.node" | grep -q onnxruntime; then echo "docext.node links ONNX Runtime"; exit 1; fi
+            node -e "require('./dist-pkg/docext.node')"
+            cp "$ORT_BIN/libonnxruntime.1.dylib" debug-files/
           else
-            # npm excludes symbolic links, so ship real files for every ELF SONAME.
-            cp -L packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so* "$PKG_DIR/"
-            # ONNX Runtime's exported names and unwind tables, for its frames in crashes.
-            cp -L packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so.1 debug-files/
+            if readelf -d "$PKG_DIR/docext.node" | grep -q onnxruntime; then echo "docext.node links ONNX Runtime"; exit 1; fi
+            cp "$ORT_BIN/libonnxruntime.so.1" debug-files/
           fi
 
           cat > "$PKG_DIR/package.json" << EOF
@@ -301,7 +281,6 @@ jobs:
             pkg.optionalDependencies = {
               '@citemine/docext-win32-x64': '$VERSION',
               '@citemine/docext-darwin-arm64': '$VERSION',
-              '@citemine/docext-darwin-x64': '$VERSION',
               '@citemine/docext-linux-x64': '$VERSION',
             };
             fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');

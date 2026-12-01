@@ -13,7 +13,7 @@ PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
 
 最后一行的 TS 后处理在 `src/Providers/OCR/`，不在本包；native addon 只经 `src/Lib/Docext.ts` 加载。
 
-包在 `packages/docext/`，GitHub Actions 四平台预编译；模型在 `resources/models/`（Git LFS）。有 GPU 用 GPU，否则 CPU，`CITEMINE_FORCE_CPU=1` 强制 CPU。macOS arm64 / Linux 用 ORT 1.31，Windows / Intel Mac 留在 1.22（`docs/reports/2026-10-22-coreml-layout-performance.md`）。
+包在 `packages/docext/`，GitHub Actions 三平台预编译（win32-x64、darwin-arm64、linux-x64；12-01 起不发 Intel Mac）；模型在 `resources/models/`（Git LFS）。有 GPU 用 GPU，否则 CPU，`CITEMINE_FORCE_CPU=1` 强制 CPU。**docext 不带也不链接 ORT**：`initLayout` 按路径打开 `onnxruntime-node`（peerDependency）自带的那份库、按名字取 `OrtGetApiBase`，整个进程只有一份 ORT；头文件版本由 `setup-deps.mjs` 从 `yarn.lock` 读，不能高于运行库（`docs/plans/2026-12-01-unified-inference-runtime.md`）。
 
 ## 教训（全文见 `docs/architecture-lessons.md`）
 

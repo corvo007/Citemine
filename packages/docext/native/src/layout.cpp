@@ -29,6 +29,9 @@ static const char* PPV3_LABELS[] = {
 static const int PPV3_NUM_LABELS = 25;
 
 // Raw pointers — no static destructors; released by release_layout().
+// The addon does not link ONNX Runtime: initLayout opens the library at the path it is given (the one
+// onnxruntime-node ships, so the process holds a single runtime) and takes its entry point by name.
+static const OrtApiBase* g_ort_base = nullptr;
 static Ort::Env* g_ort_env = nullptr;
 static Ort::Session* g_layout_session = nullptr;
 #ifdef _WIN32
@@ -176,6 +179,8 @@ constexpr const char* GPU_PROVIDER = "CoreML";
 constexpr const char* GPU_PROVIDER = "DML";
 #endif
 
+std::string ort_version() { return g_ort_base ? g_ort_base->GetVersionString() : ""; }
+
 /** The execution provider the current session runs on ("" before initLayout), and why the GPU one was refused. */
 std::string g_layout_backend;
 std::string g_layout_fallback_reason;
@@ -188,7 +193,7 @@ void describe_layout_backend(Napi::Object& out) {
     out.Set("layoutBackend", g_layout_backend.empty() ? env.Null() : Napi::String::New(env, g_layout_backend));
     out.Set("layoutFallbackReason",
             g_layout_fallback_reason.empty() ? env.Null() : Napi::String::New(env, g_layout_fallback_reason));
-    out.Set("ortVersion", g_ort_dll ? Napi::String::New(env, Ort::GetVersionString()) : env.Null());
+    out.Set("ortVersion", g_ort_base ? Napi::String::New(env, ort_version()) : env.Null());
 }
 
 Napi::Value InitLayout(const Napi::CallbackInfo& info) {
@@ -202,23 +207,42 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
     std::lock_guard<std::mutex> lock(g_layout_mutex);
 
     try {
-        // Pre-load the correct onnxruntime.dll before any ORT API call.
-        // ORT_API_MANUAL_INIT prevents the static initializer from firing at .node load time.
-        // After LoadLibraryW, the delay-load stub finds the already-loaded module.
+        // ORT_API_MANUAL_INIT: the C++ API calls nothing until InitApi is given the library's table.
         if (!g_ort_dll) {
+            using GetApiBase = const OrtApiBase* (ORT_API_CALL*)();
+            GetApiBase getApiBase = nullptr;
 #ifdef _WIN32
+            // DirectML.dll sits beside onnxruntime.dll and is loaded from there.
             std::string dllDir = ortDllPath.substr(0, ortDllPath.find_last_of("/\\"));
             SetDllDirectoryW(utf8_to_wstring(dllDir).c_str());
             g_ort_dll = LoadLibraryW(utf8_to_wstring(ortDllPath).c_str());
             SetDllDirectoryW(nullptr);
+            if (g_ort_dll) getApiBase = reinterpret_cast<GetApiBase>(GetProcAddress(g_ort_dll, "OrtGetApiBase"));
 #else
             g_ort_dll = dlopen(ortDllPath.c_str(), RTLD_NOW | RTLD_GLOBAL);
+            if (g_ort_dll) getApiBase = reinterpret_cast<GetApiBase>(dlsym(g_ort_dll, "OrtGetApiBase"));
 #endif
-            if (!g_ort_dll) {
+            if (!g_ort_dll || !getApiBase) {
                 Napi::Error::New(env, "Failed to load ORT library: " + ortDllPath).ThrowAsJavaScriptException();
                 return env.Undefined();
             }
-            Ort::InitApi();
+            const OrtApiBase* base = getApiBase();
+            // A runtime older than the headers the addon was built with returns no table.
+            const OrtApi* api = base->GetApi(ORT_API_VERSION);
+            if (!api) {
+                std::string message = std::string("ONNX Runtime ") + base->GetVersionString() + " at " + ortDllPath +
+                                      " does not provide API version " + std::to_string(ORT_API_VERSION);
+#ifdef _WIN32
+                FreeLibrary(g_ort_dll);
+#else
+                dlclose(g_ort_dll);
+#endif
+                g_ort_dll = nullptr;
+                Napi::Error::New(env, message).ThrowAsJavaScriptException();
+                return env.Undefined();
+            }
+            g_ort_base = base;
+            Ort::InitApi(api);
         }
 
         if (!g_ort_env) {
@@ -230,18 +254,16 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
             opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
             opts.SetIntraOpNumThreads(4);
             if (!gpu) return opts;
-#if defined(__APPLE__) && ORT_API_VERSION >= 24
+#if defined(__APPLE__)
             // ML Program is the CoreML format that takes the decoder's matmuls; the older NeuralNetwork
             // format keeps them on the CPU (770 of 1,400 nodes on CoreML in 144 partitions, against
             // 1,097 of 1,215 in 17) and runs in fp16, which shifts boxes. All compute units: the
-            // Neural Engine alone is slower than with the GPU (343 against 191 ms/page). ORT 1.22's
-            // converter cannot compile this model as an ML Program, so the Intel-Mac build, which
-            // has no newer ORT, keeps the NeuralNetwork default.
+            // Neural Engine alone is slower than with the GPU (343 against 191 ms/page).
             std::unordered_map<std::string, std::string> coreml{{"ModelFormat", "MLProgram"}, {"MLComputeUnits", "ALL"}};
             // The compiled partitions are reused across processes (about 7 s of the 12 s load). ORT
             // keys the cache by model path and does not notice a changed model or runtime, so the
             // caller's directory carries the model's hash and this appends the runtime's version.
-            if (!cacheDir.empty()) coreml["ModelCacheDirectory"] = cacheDir + "/ort-" + Ort::GetVersionString();
+            if (!cacheDir.empty()) coreml["ModelCacheDirectory"] = cacheDir + "/ort-" + ort_version();
             opts.AppendExecutionProvider("CoreML", coreml);
             // The model's batch dimensions are symbolic. Fixing them here lets ORT fold the shape
             // arithmetic at load, so every shape is static and the converter takes the decoder; the
@@ -249,8 +271,6 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
             // NeuralNetwork path, where 299.96 rounds to 300 and GatherND fails.
             for (const char* dim : {"DynamicDimension.0", "DynamicDimension.1", "DynamicDimension.2"})
                 opts.AddFreeDimensionOverrideByName(dim, 1);
-#elif defined(__APPLE__)
-            opts.AppendExecutionProvider("CoreML", {});
 #else
             opts.AppendExecutionProvider("DML", {});
 #endif
@@ -312,7 +332,7 @@ public:
                 throw std::runtime_error("Layout model not initialized, replaced or disposed");
             session = g_layout_session;
             crash_breadcrumb("docext.layout", "PP-DocLayoutV3 on " + g_layout_backend + ", ORT " +
-                                                  Ort::GetVersionString() + ", page " + std::to_string(width_) + "x" +
+                                                  ort_version() + ", page " + std::to_string(width_) + "x" +
                                                   std::to_string(height_));
         }
         detections_ = run_layout(*session, pixels_, width_, height_, threshold_);
@@ -386,6 +406,7 @@ void release_layout() {
     ++g_layout_generation;
     delete g_layout_session; g_layout_session = nullptr;
     delete g_ort_env; g_ort_env = nullptr;
+    g_ort_base = nullptr;
 #ifdef _WIN32
     if (g_ort_dll) { FreeLibrary(g_ort_dll); g_ort_dll = nullptr; }
 #else

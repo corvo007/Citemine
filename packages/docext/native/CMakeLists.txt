@@ -94,13 +94,6 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
   PREFIX ""
   SUFFIX ".node"
 )
-if(UNIX AND NOT APPLE)
-  # Packaged ONNX Runtime lives beside the addon; prefer it to the build tree.
-  set_target_properties(${PROJECT_NAME} PROPERTIES
-    BUILD_RPATH "$ORIGIN"
-    INSTALL_RPATH "$ORIGIN"
-  )
-endif()
 
 # Export only the Node-API entry points. Node's executable carries its own C++ library code, built
 # without exceptions (its std::regex compiler aborts on a syntax error), and bundled C libraries.
@@ -127,10 +120,9 @@ if(WIN32 AND TARGET crashpad_wer)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:crashpad_wer> $<TARGET_FILE_DIR:${PROJECT_NAME}>)
 endif()
 
+# ONNX Runtime is not linked: initLayout opens onnxruntime-node's library at run time (layout.cpp).
 if(WIN32)
-  target_link_options(${PROJECT_NAME} PRIVATE "/DELAYLOAD:onnxruntime.dll")
   target_link_libraries(${PROJECT_NAME} PRIVATE
-    "${ORT_ROOT}/lib/onnxruntime.lib"
     delayimp.lib
     "${NCNN_ROOT}/lib/ncnn.lib"
     "${NCNN_ROOT}/lib/glslang.lib"
@@ -149,7 +141,6 @@ elseif(APPLE)
   # macOS: NCNN built from source — link static libs directly
   # (find_package(ncnn) references simplevk.tbd from build tree which gets deleted)
   target_link_libraries(${PROJECT_NAME} PRIVATE
-    "${ORT_ROOT}/lib/libonnxruntime.dylib"
     "${NCNN_ROOT}/lib/libncnn.a"
     "${MUPDF_ROOT}/lib/libmupdf.a"
     "${MUPDF_ROOT}/lib/libmupdf-third.a"
@@ -166,7 +157,6 @@ else()
   set(ncnn_DIR "${NCNN_ROOT}/lib/cmake/ncnn" CACHE PATH "ncnn cmake config")
   find_package(ncnn REQUIRED)
   target_link_libraries(${PROJECT_NAME} PRIVATE
-    "${ORT_ROOT}/lib/libonnxruntime.so"
     ncnn
     "${MUPDF_ROOT}/lib/libmupdf.a"
     "${MUPDF_ROOT}/lib/libmupdf-third.a"

@@ -19,9 +19,11 @@ jobs:
             nvm use 22.23.5
       - run:
           name: Install docext build tools
+          # onnxruntime-node: the addon loads its ONNX Runtime library (the smoke test opens it).
           command: |
             node --version
             npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
+            npm install --prefix packages/docext --ignore-scripts --no-save onnxruntime-node@1.31.1
       - run:
           name: Download & build native dependencies
           working_directory: packages/docext
@@ -54,7 +56,6 @@ jobs:
           command: |
             New-Item -ItemType Directory -Force artifacts | Out-Null
             Copy-Item -ErrorAction Stop packages/docext/native/build/Release/docext.node artifacts/
-            Copy-Item -ErrorAction Stop packages/docext/native/lib/onnxruntime/lib/*.dll artifacts/
             Get-ChildItem artifacts
       - store_artifacts:
           path: artifacts
@@ -77,16 +78,14 @@ jobs:
             node --version
       - run: yarn install --frozen-lockfile
       - run:
-          # The published 0.5.0 runtime has no change since its release that touches Linux; staged
-          # where scripts/stage-docext.mjs looks for a local build.
-          name: Stage published docext runtime
+          # Built from source: published runtimes up to 0.5.0 link their own ONNX Runtime, which the
+          # release no longer ships beside them (they load onnxruntime-node's from 0.5.1 on).
+          name: Build docext runtime
           command: |
-            mkdir -p /tmp/docext packages/docext/native/build/Release packages/docext/native/lib/onnxruntime/lib
-            curl -fsSL https://registry.npmjs.org/@citemine/docext-linux-x64/-/docext-linux-x64-0.5.0.tgz | tar -xz -C /tmp/docext
-            ls -la /tmp/docext/package
-            cp /tmp/docext/package/docext.node packages/docext/native/build/Release/
-            cp -P /tmp/docext/package/libonnxruntime.so* packages/docext/native/lib/onnxruntime/lib/
-            cp -P /tmp/docext/package/libonnxruntime.so* packages/docext/native/build/Release/
+            sudo apt-get update && sudo apt-get install -y cmake build-essential pkg-config glslang-dev
+            npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
+            cd packages/docext && node scripts/setup-deps.mjs && npx cmake-js build -d native -O native/build
+            node scripts/smoke-test.mjs
       - run: yarn --cwd frontend install --frozen-lockfile && yarn --cwd frontend build
       - run: node scripts/build-sea.mjs --zip
       - run: node scripts/smoke.mjs "$(ls release-sea/citemine-*.* | head -1)"

@@ -47,23 +47,30 @@ export function resolveCrashHandlerPath(): string {
   }
 }
 
+/**
+ * The ONNX Runtime library onnxruntime-node ships for this platform, which the addon loads, so that
+ * docext and the host's own onnxruntime-node models share one runtime in the process. The file names are
+ * the ones onnxruntime-node's binding links (on macOS npm does not keep the symlink, and the host's
+ * release copies only libonnxruntime.1.dylib: scripts/native-copy.mjs).
+ */
 export function resolveOrtDllPath(): string {
-  const ext = process.platform === "darwin" ? "dylib" : process.platform === "win32" ? "dll" : "so";
-  const prefix = process.platform === "win32" ? "" : "lib";
-  const filename = `${prefix}onnxruntime.${ext}`;
-
-  // Dev mode: native/lib/
-  const devPath = join(__dirname, "..", "native", "lib", "onnxruntime", "lib", filename);
-  if (existsSync(devPath)) return devPath;
-
-  // Production: co-located with .node in per-platform package
-  const platform = process.platform;
-  const arch = process.arch;
-  const pkg = `@citemine/docext-${platform}-${arch}`;
+  const filename =
+    process.platform === "win32"
+      ? "onnxruntime.dll"
+      : process.platform === "darwin"
+        ? "libonnxruntime.1.dylib"
+        : "libonnxruntime.so.1";
+  let pkgDir: string;
   try {
-    const pkgMain = nodeRequire.resolve(pkg);
-    return join(dirname(pkgMain), filename);
+    pkgDir = dirname(nodeRequire.resolve("onnxruntime-node/package.json"));
   } catch (cause) {
-    throw new Error(`@citemine/docext: cannot resolve ORT library for ${platform}-${arch}`, { cause });
+    throw new Error("@citemine/docext: onnxruntime-node is not installed; it provides the ONNX Runtime library", {
+      cause,
+    });
   }
+  const path = join(pkgDir, "bin", "napi-v6", process.platform, process.arch, filename);
+  if (!existsSync(path)) {
+    throw new Error(`@citemine/docext: onnxruntime-node has no ONNX Runtime library for this platform at ${path}`);
+  }
+  return path;
 }

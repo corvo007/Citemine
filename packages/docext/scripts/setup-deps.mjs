@@ -6,27 +6,20 @@
  * Run once after clone:  node scripts/setup-deps.mjs
  *
  * Downloads:
- *   - ONNX Runtime 1.31.0 (macOS arm64, Linux) / 1.22.0 (Windows, macOS x64)
- *       Windows: DirectML (NuGet) + DirectML runtime DLL
- *       macOS:   GitHub release (CoreML EP)
- *       Linux:   GitHub release (CPU)
+ *   - ONNX Runtime headers only, at the version of the root package.json's onnxruntime-node: the addon
+ *     loads the library onnxruntime-node ships at run time (src/loader.ts), and its headers must not
+ *     be newer than that library (the C API is backward compatible only).
  *   - NCNN 20260113 (GitHub prebuilt, Vulkan-enabled)
  *   - MuPDF 1.27.0 (compiled from source)
  *
  * Pitfalls:
- *   - ORT 1.24 DML has a FusedMatMulActivation regression with PP-DocLayoutV3, and the DirectML
- *     package ends at 1.24: Windows stays on 1.22. ORT ships no Intel-Mac build after 1.22 either.
- *   - ORT 1.22's CoreML converter cannot compile PP-DocLayoutV3 as an ML Program (MaxPool, matmul
- *     shapes, an empty partition); 1.31 can, which puts the decoder on CoreML and is also faster on
- *     the CPU. The addon selects the CoreML format by ORT_API_VERSION.
- *   - ORT NuGet DML does NOT include DirectML.dll — separate download required.
- *   - ORT_API_MANUAL_INIT + LoadLibraryA to control DLL load order on Windows.
+ *   - ORT_API_MANUAL_INIT: the addon takes OrtGetApiBase from the library it opens.
  *   - NCNN prebuilt libs use /MD (dynamic CRT) on Windows. CMakeLists must match.
  *   - NCNN Vulkan must disable FP16 for TATR inference.
  *   - MuPDF has no prebuilt C static lib; compiled from source on all platforms.
  */
 
-import { existsSync, mkdirSync, cpSync, rmSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, cpSync, rmSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { execSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -71,16 +64,12 @@ function download(url, dest, sha256) {
 }
 
 /**
- * NuGet packages by "id/version", pinned (sha256 of the .nupkg, taken 2026-11-29). ONNX Runtime comes
- * from NuGet on every platform: Microsoft made its GitHub repositories private on 2026-11-17 during a
- * supply-chain investigation, and the release archives 404 since. The NuGet macOS arm64 1.31.0 dylib
- * is byte-identical, code signature aside, to the GitHub archive's this build used before.
+ * NuGet packages by "id/version", pinned (sha256 of the .nupkg). The headers come from NuGet: Microsoft
+ * made its GitHub repositories private on 2026-11-17 during a supply-chain investigation, and the
+ * release archives 404 since. Add the hash when the root package.json moves onnxruntime-node.
  */
 const NUGET = {
-  "Microsoft.ML.OnnxRuntime/1.31.0": "7e35fdb4f5adb62f01e60798e2e5ed05108f5fbbe1cca03fbcc37903cf7c5e3b",
-  "Microsoft.ML.OnnxRuntime/1.22.0": "d571e63a2329baacb713f441e65ad75284de354db6e1ac435fe4bebbb417986a",
-  "Microsoft.ML.OnnxRuntime.DirectML/1.22.0": "29f9872d786236b79aa83f94482f3a17c14297e4833768d6d0ed4883ee732e60",
-  "Microsoft.AI.DirectML/1.15.4": "4e7cb7ddce8cf837a7a75dc029209b520ca0101470fcdf275c1f49736a3615b9",
+  "Microsoft.ML.OnnxRuntime/1.31.1": "6871ccbc97f3d5bdb4095a1dcec33aa78d56f6ed8de5980ef5fa1d9f2e7c679a",
 };
 
 function downloadNuget(id, version, dest) {
@@ -107,8 +96,17 @@ function extractTarGz(src, dest) {
 }
 
 // ── Versions ──
-const ORT_VERSION = isWin || (isMac && arch !== "arm64") ? "1.22.0" : "1.31.0";
-const DML_VERSION = "1.15.4";
+/** The onnxruntime-node the root package.json installs, as yarn.lock resolves it. */
+function onnxRuntimeNodeVersion() {
+  const lock = readFileSync(join(ROOT, "..", "..", "..", "yarn.lock"), "utf8");
+  const version = /^"?onnxruntime-node@[^\n]*:\n\s+version "([^"]+)"/m.exec(lock)?.[1];
+  if (version == null) {
+    console.error("[error] yarn.lock has no onnxruntime-node entry");
+    process.exit(1);
+  }
+  return version;
+}
+const ORT_VERSION = onnxRuntimeNodeVersion();
 const NCNN_VERSION = "20260113";
 const MUPDF_VERSION = "1.27.0";
 
@@ -117,68 +115,20 @@ const MUPDF_VERSION = "1.27.0";
 // ═══════════════════════════════════════════════════════════════
 
 const ortDir = join(LIB, "onnxruntime");
-if (existsSync(join(ortDir, "include"))) {
-  console.log(`[skip] onnxruntime ${ORT_VERSION}`);
-} else if (isWin) {
-  console.log(`[download] ONNX Runtime DirectML ${ORT_VERSION} + DirectML ${DML_VERSION}...`);
-  const tmp = tmpDir();
-
-  downloadNuget("Microsoft.ML.OnnxRuntime.DirectML", ORT_VERSION, join(tmp, "ort.nupkg"));
-  extractZip(join(tmp, "ort.nupkg"), join(tmp, "ort"));
-
-  downloadNuget("Microsoft.AI.DirectML", DML_VERSION, join(tmp, "dml.nupkg"));
-  extractZip(join(tmp, "dml.nupkg"), join(tmp, "dml"));
-
-  mkdirSync(join(ortDir, "include"), { recursive: true });
-  mkdirSync(join(ortDir, "lib"), { recursive: true });
-
-  const srcInclude = join(tmp, "ort", "build", "native", "include");
-  for (const f of readdirSync(srcInclude).filter(n => n.endsWith(".h"))) {
-    cpSync(join(srcInclude, f), join(ortDir, "include", f));
-  }
-
-  const rtDir = join(tmp, "ort", "runtimes", "win-x64", "native");
-  cpSync(join(rtDir, "onnxruntime.lib"), join(ortDir, "lib", "onnxruntime.lib"));
-  cpSync(join(rtDir, "onnxruntime.dll"), join(ortDir, "lib", "onnxruntime.dll"));
-  if (existsSync(join(rtDir, "onnxruntime_providers_shared.dll")))
-    cpSync(join(rtDir, "onnxruntime_providers_shared.dll"), join(ortDir, "lib", "onnxruntime_providers_shared.dll"));
-
-  cpSync(join(tmp, "dml", "bin", "x64-win", "DirectML.dll"), join(ortDir, "lib", "DirectML.dll"));
-
-  rmSync(tmp, { recursive: true, force: true });
-  console.log(`[done] onnxruntime-directml ${ORT_VERSION} + DirectML ${DML_VERSION}`);
+const ortStamp = join(ortDir, "VERSION");
+if (existsSync(ortStamp) && readFileSync(ortStamp, "utf8").trim() === ORT_VERSION) {
+  console.log(`[skip] onnxruntime headers ${ORT_VERSION}`);
 } else {
-  const rid = `${isMac ? "osx" : "linux"}-${arch === "arm64" ? "arm64" : "x64"}`;
-
-  console.log(`[download] ONNX Runtime ${ORT_VERSION} (NuGet, ${rid})...`);
+  // Headers only; the library is onnxruntime-node's.
+  console.log(`[download] ONNX Runtime ${ORT_VERSION} headers (NuGet)...`);
   const tmp = tmpDir();
   downloadNuget("Microsoft.ML.OnnxRuntime", ORT_VERSION, join(tmp, "ort.nupkg"));
   extractZip(join(tmp, "ort.nupkg"), join(tmp, "ort"));
-
-  mkdirSync(join(ortDir, "lib"), { recursive: true });
+  rmSync(ortDir, { recursive: true, force: true });
   cpSync(join(tmp, "ort", "build", "native", "include"), join(ortDir, "include"), { recursive: true });
-  // NuGet ships one file per platform; the names the addon links (libonnxruntime.dylib / .so), its
-  // install name / SONAME (libonnxruntime.1.dylib / .so.1) and the versioned file are the layout of
-  // the release archives this replaced, which the build and the publish workflow expect.
-  const [file, soname, linkName] = isMac
-    ? [`libonnxruntime.${ORT_VERSION}.dylib`, "libonnxruntime.1.dylib", "libonnxruntime.dylib"]
-    : [`libonnxruntime.so.${ORT_VERSION}`, "libonnxruntime.so.1", "libonnxruntime.so"];
-  const nativeDir = join(tmp, "ort", "runtimes", rid, "native");
-  cpSync(join(nativeDir, isMac ? "libonnxruntime.dylib" : "libonnxruntime.so"), join(ortDir, "lib", file));
-  symlinkSync(file, join(ortDir, "lib", soname));
-  symlinkSync(soname, join(ortDir, "lib", linkName));
-
-  // Verify expected library exists
-  const libFiles = readdirSync(join(ortDir, "lib"));
-  console.log(`  lib contents: ${libFiles.join(", ")}`);
-  const expectedLib = isMac ? "libonnxruntime.dylib" : "libonnxruntime.so";
-  if (!existsSync(join(ortDir, "lib", expectedLib))) {
-    console.error(`[error] ${expectedLib} not found after copy!`);
-    process.exit(1);
-  }
-
+  writeFileSync(ortStamp, `${ORT_VERSION}\n`);
   rmSync(tmp, { recursive: true, force: true });
-  console.log(`[done] onnxruntime ${ORT_VERSION} (${rid})`);
+  console.log(`[done] onnxruntime headers ${ORT_VERSION}`);
 }
 
 // ═══════════════════════════════════════════════════════════════

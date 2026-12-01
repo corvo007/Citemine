@@ -29,11 +29,6 @@ jobs:
             platform: darwin
             arch: arm64
             node: 22
-          - os: macos-15
-            platform: darwin
-            arch: x64
-            node: 22
-            rosetta: true
           - os: ubuntu-24.04
             platform: linux
             arch: x64
@@ -74,9 +69,9 @@ jobs:
         uses: actions/cache@v5
         with:
           path: packages/docext/native/lib
-          key: docext-deps-v3-${{ matrix.platform }}-${{ matrix.arch }}-ort1.22.0-ncnn20260113-mupdf1.27.0
+          key: docext-deps-v4-${{ matrix.platform }}-${{ matrix.arch }}-${{ hashFiles('yarn.lock') }}-ncnn20260113-mupdf1.27.0
           restore-keys: |
-            docext-deps-v3-${{ matrix.platform }}-${{ matrix.arch }}-
+            docext-deps-v4-${{ matrix.platform }}-${{ matrix.arch }}-
 
       # ── Root dependencies and independent native build tools ──
       - name: Install dependencies
@@ -97,8 +92,8 @@ jobs:
         working-directory: packages/docext
         shell: bash
         run: |
-          echo "=== ORT lib ==="
-          ls -la native/lib/onnxruntime/lib/ || echo "ORT lib dir missing!"
+          echo "=== ORT headers ==="
+          cat native/lib/onnxruntime/VERSION || echo "ORT headers missing!"
           echo "=== NCNN ==="
           ls native/lib/ncnn/lib/ || echo "NCNN lib dir missing!"
           echo "=== MuPDF ==="
@@ -110,52 +105,19 @@ jobs:
         shell: bash
         run: |
           CMAKE_JS="$(yarn bin cmake-js)"
-          if [ "${{ matrix.rosetta }}" = "true" ]; then
-            arch -x86_64 "$CMAKE_JS" build -d native -O native/build --arch x64
-          else
-            "$CMAKE_JS" build -d native -O native/build
-          fi
+          "$CMAKE_JS" build -d native -O native/build
 
-      # ── Smoke test (skip on Rosetta cross-compile — can't run x64 .node in arm64 Node) ──
       - name: Smoke test
-        if: matrix.rosetta != true
         working-directory: packages/docext
         run: node scripts/smoke-test.mjs
 
-      # ── Collect artifacts ──
-      - name: Collect build artifacts (Windows)
-        if: matrix.platform == 'win32'
+      # ── Collect artifacts ── (no ONNX Runtime: the addon loads onnxruntime-node's)
+      - name: Collect build artifacts
         shell: bash
         run: |
           mkdir -p artifacts
           cp packages/docext/native/build/Release/docext.node artifacts/
-          cp packages/docext/native/lib/onnxruntime/lib/onnxruntime.dll artifacts/
-          cp packages/docext/native/lib/onnxruntime/lib/DirectML.dll artifacts/
-          if [ -f packages/docext/native/lib/onnxruntime/lib/onnxruntime_providers_shared.dll ]; then
-            cp packages/docext/native/lib/onnxruntime/lib/onnxruntime_providers_shared.dll artifacts/
-          fi
-          ls -lh artifacts/
-
-      - name: Collect build artifacts (macOS)
-        if: matrix.platform == 'darwin'
-        run: |
-          mkdir -p artifacts
-          cp packages/docext/native/build/Release/docext.node artifacts/ || \
-            cp packages/docext/native/build/docext.node artifacts/
-          cp packages/docext/native/lib/onnxruntime/lib/libonnxruntime.dylib artifacts/
-          ORT_DEP=$(otool -L artifacts/docext.node | awk '/libonnxruntime.*dylib/ {print $1}')
-          test -n "$ORT_DEP"
-          install_name_tool -change "$ORT_DEP" '@loader_path/libonnxruntime.dylib' artifacts/docext.node
-          codesign --force --sign - artifacts/docext.node
-          ls -lh artifacts/
-
-      - name: Collect build artifacts (Linux)
-        if: matrix.platform == 'linux'
-        run: |
-          mkdir -p artifacts
-          cp packages/docext/native/build/Release/docext.node artifacts/ || \
-            cp packages/docext/native/build/docext.node artifacts/
-          cp -L packages/docext/native/lib/onnxruntime/lib/libonnxruntime.so* artifacts/
+          if [ "${{ matrix.platform }}" = "darwin" ]; then codesign --force --sign - artifacts/docext.node; fi
           ls -lh artifacts/
 
       # ── Upload ──

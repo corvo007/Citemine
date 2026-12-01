@@ -2,7 +2,7 @@
  * Stage the repository's docext wrapper with a compatible native runtime.
  * Shared by the JS bundle, portable package and SEA package.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,10 +43,7 @@ function resolveRuntime() {
       { cause },
     );
   }
-  return {
-    binary,
-    libraries: local ? join(source, "native", "lib", "onnxruntime", "lib") : dirname(binary),
-  };
+  return { binary };
 }
 
 function copyRuntime(runtime, target) {
@@ -65,29 +62,8 @@ function copyRuntime(runtime, target) {
         execFileSync("codesign", ["--force", "--sign", "-", join(target, name)], { stdio: "pipe" });
     }
   }
-  if (process.platform === "darwin") {
-    copyFileSync(join(runtime.libraries, "libonnxruntime.dylib"), join(target, "libonnxruntime.dylib"));
-    const dependency = execFileSync("otool", ["-L", binary], { encoding: "utf8" })
-      .split("\n")
-      .find((line) => /libonnxruntime.*\.dylib/.test(line))
-      ?.trim()
-      .split(/\s+/)[0];
-    if (!dependency) throw new Error("Cannot locate docext's ONNX Runtime dynamic dependency");
-    execFileSync("install_name_tool", ["-change", dependency, "@loader_path/libonnxruntime.dylib", binary]);
-    execFileSync("codesign", ["--force", "--sign", "-", binary], { stdio: "pipe" });
-  } else if (process.platform === "win32") {
-    for (const name of ["onnxruntime.dll", "DirectML.dll", "onnxruntime_providers_shared.dll"]) {
-      const path = join(runtime.libraries, name);
-      if (name !== "onnxruntime_providers_shared.dll" || existsSync(path)) copyFileSync(path, join(target, name));
-    }
-  } else {
-    copyFileSync(join(runtime.libraries, "libonnxruntime.so"), join(target, "libonnxruntime.so"));
-    // Preserve ELF SONAME aliases without duplicating the large shared library.
-    for (const name of readdirSync(runtime.libraries).filter((name) => /^libonnxruntime\.so\.\d/.test(name))) {
-      const alias = join(target, name);
-      if (!existsSync(alias)) symlinkSync("libonnxruntime.so", alias);
-    }
-  }
+  // No ONNX Runtime beside the addon: it loads onnxruntime-node's, which the release ships anyway.
+  if (process.platform === "darwin") execFileSync("codesign", ["--force", "--sign", "-", binary], { stdio: "pipe" });
   execFileSync(
     process.execPath,
     [
@@ -135,6 +111,8 @@ export function stageLocalDocext(targetNodeModules) {
   );
   mkdirSync(join(wrapper, "native"), { recursive: true });
   copyFileSync(join(source, "native", "index.d.ts"), join(wrapper, "native", "index.d.ts"));
+  // The release may already hold the installed platform package; none of its files may stay.
+  rmSync(platform, { recursive: true, force: true });
   copyRuntime(runtime, platform);
   writeFileSync(
     join(platform, "package.json"),

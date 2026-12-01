@@ -143,7 +143,7 @@ try {
   writeFileSync(bin, "");
   addon.initTatr(param, bin, false);
   if (process.platform === "win32") {
-    const ortLib = resolve(__dirname, "..", "native", "lib", "onnxruntime", "lib");
+    const ortLib = join(dirname(require.resolve("onnxruntime-node/package.json")), "bin", "napi-v6", "win32", process.arch);
     for (const name of readdirSync(ortLib).filter((file) => file.endsWith(".dll"))) {
       copyFileSync(join(ortLib, name), join(unicodeDir, name));
     }
