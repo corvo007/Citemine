@@ -101,7 +101,16 @@ WebGPU 在 Mac 上结果与 CPU 完全一致，速度与 docext 现在的 CoreML
 
 ### 步骤 1：合并 ORT（macOS arm64 / Linux，不动 TATR）
 
-两边都是 1.31，本机可验。
+**12-01 已在分支 `feat/unified-ort` 实施，macOS arm64 本机验证通过**（Linux、Windows 待 CI / 实机）：
+
+- `docext.node` 不再链接 ORT（`otool -L` 无 libonnxruntime），`initLayout` `dlopen` / `LoadLibraryW` 后 `dlsym` / `GetProcAddress` 取 `OrtGetApiBase`；运行库低于头文件版本时报错并卸载。版本串从该 base 取。Windows 去掉 `/DELAYLOAD:onnxruntime.dll` 与 import lib。
+- `resolveOrtDllPath` 指向 `onnxruntime-node/bin/napi-v6/<平台>/<架构>/`；`onnxruntime-node` 成为 peerDependency。
+- `setup-deps.mjs` 只取 1.31.1 头文件（版本从 `yarn.lock` 读，NuGet 包 sha256 钉住），不再下载 DirectML / 1.22；`layout.cpp` 删去 1.22 的旧 CoreML 分支。
+- 发布与打包：`stage-docext.mjs`、`docext-publish.yml`、`docext-build.yml`、CircleCI 不再拷 ORT；发布前检查 `docext.node` 不依赖 ORT；Sentry 调试文件改传 `onnxruntime-node` 那份库。docext-build / publish 去掉 darwin-x64 矩阵。CircleCI Linux 桌面任务改为从源码编 docext（0.5.0 预编译包仍链接自带 ORT，与新打包不兼容）。
+- 验证（4 篇 23 页）：新旧两版版面框逐框完全一致（CoreML、CPU 各 532/532 @IoU 0.9，分数差 0），CoreML 118–131 ms/页、CPU 约 330 ms/页不变；docext 与 `onnxruntime-node`（语篇模型）同进程两种加载顺序都能跑，`vmmap` 只有一份 libonnxruntime，`docext.dispose()` 后 `onnxruntime-node` 照常；`dist/` 构建里的守护进程本地提取走 CoreML 成功（上传失败只因临时数据目录没配 Embedding）；SEA 包少 45 MB（749 → 704 MB）。
+- 未做：SEA 的守护进程实跑（本机 Homebrew Node 没有 SEA fuse，换官方 Node 22 能构建，但其原生模块是按 Node 24 装的，需在 CI 上跑）；docext 版本号与 `NATIVE_API_VERSION` 未动，发版时一起定（0.5.1）。
+
+原计划：
 
 - **docext 改为运行时取符号，不再链接期依赖 ORT**。现状：macOS / Linux 的 `docext.node` 在链接期依赖 ORT（`otool -L` 显示 `@loader_path/libonnxruntime.dylib`，Linux 是 `NEEDED libonnxruntime.so`），`resolveOrtDllPath` 传进来的路径只是又 `dlopen` 一次；`Ort::InitApi()` 与 `Ort::GetVersionString()` 里的 `OrtGetApiBase()` 绑定的是链接的那份。只改路径会变成同进程两份 ORT 且仍用旧的那份。改法：`dlopen` 后 `dlsym("OrtGetApiBase")`，`Ort::InitApi(base->GetApi(ORT_API_VERSION))`，版本串也从该 base 取；CMake 去掉 macOS / Linux 的 ORT 链接。Windows 本来就是 `/DELAYLOAD` + `LoadLibraryW`，可同样改成 `GetProcAddress`，去掉 delay-load。
 - **`resolveOrtDllPath`**（`packages/docext/src/loader.ts`）改为解析 `onnxruntime-node/bin/napi-v6/<平台>/<架构>/` 下的库：macOS `libonnxruntime.1.dylib`（`scripts/native-copy.mjs` 发布时只留这一份）、Linux `libonnxruntime.so.1`、Windows `onnxruntime.dll`（同目录有 DirectML.dll，现有 `SetDllDirectoryW` 照用）。`onnxruntime-node` 成为 docext 的 peerDependency。
