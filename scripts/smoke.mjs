@@ -13,7 +13,7 @@
  *      (default: newest release/citemine-*.{zip,tar.gz})
  */
 
-import { existsSync, readdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { execSync, spawnSync, spawn } from "node:child_process";
@@ -137,6 +137,13 @@ function mcpCheck() {
 
 const fail = (msg) => {
   console.error(`\nSMOKE FAIL: ${msg}`);
+  // The daemon's own logs are the only record of why it did not start; the work dir is removed below.
+  const logs = join(env.CITEMINE_DATA_DIR, "logs");
+  if (existsSync(logs)) {
+    for (const name of readdirSync(logs)) {
+      console.error(`--- ${name}\n${readFileSync(join(logs, name), "utf8").split("\n").slice(-40).join("\n")}`);
+    }
+  }
   try {
     runLauncher(["stop"]);
   } catch {

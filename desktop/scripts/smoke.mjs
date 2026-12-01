@@ -160,11 +160,15 @@ try {
     assert.equal(statSync(join(dataDir, "daemon.port")).mtimeMs, started);
     console.log("PASS: macOS window closes without quitting; Dock activation reuses the warm daemon");
   }
-  // Playwright's close() asks Electron to quit and waits without a limit; a shell that does not quit
-  // must fail the smoke, not hold the runner.
+  // Quit from inside and wait for Electron's own exit. Playwright's close() waits until its pipes close,
+  // and the daemon the shell started keeps a copy of them (Linux): close() returned only when the daemon
+  // reached its idle timeout, after which there was no daemon left to check (27 s, 12-02).
   const quitStarted = Date.now();
+  const electronProcess = application.process();
+  const exited = new Promise((resolve) => electronProcess.once("exit", resolve));
+  await application.evaluate(({ app }) => setTimeout(() => app.quit(), 0));
   await Promise.race([
-    application.close(),
+    exited,
     delay(30_000).then(() => {
       throw new Error(`Electron did not quit within 30 s\n${daemonLogTail()}`);
     }),
@@ -197,7 +201,8 @@ try {
   assert.ok(!existsSync(join(dataDir, "daemon.port")), "Daemon did not exit after idle timeout");
   console.log("PASS: backend exits after the configured idle timeout once the shell is closed");
 } finally {
-  if (application) await application.close();
+  // After a failed check: close() can wait on the daemon's copy of its pipes, so end Electron directly.
+  if (application) application.process().kill();
   try {
     await fetch(`${origin}/shutdown`, {
       method: "POST",
