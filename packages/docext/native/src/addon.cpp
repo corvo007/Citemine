@@ -13,10 +13,15 @@ static constexpr int kApiVersion = 6;
 
 // The addon is loaded by several threads (extraction, sentence labelling, the main thread for crash
 // reporting), each its own JavaScript environment over one process-wide native state. The extraction
-// models and MuPDF belong to the environment that loaded the layout model; another environment's
-// teardown leaves them alone.
+// models and MuPDF belong to the first environment that uses either; another environment's teardown
+// leaves them alone. (Windows cannot delete a PDF MuPDF still has open, so dispose() must close it.)
 static std::mutex g_owner_mutex;
 static napi_env g_model_owner = nullptr;
+
+static void claim_models(napi_env env) {
+    std::lock_guard<std::mutex> lock(g_owner_mutex);
+    if (!g_model_owner) g_model_owner = env;
+}
 
 static void release_models() {
     release_mupdf();
@@ -42,12 +47,11 @@ static Napi::Value Dispose(const Napi::CallbackInfo& info) {
     return info.Env().Undefined();
 }
 
-static Napi::Value InitLayoutOwned(const Napi::CallbackInfo& info) {
-    {
-        std::lock_guard<std::mutex> lock(g_owner_mutex);
-        g_model_owner = info.Env();
-    }
-    return InitLayout(info);
+// An export that loads a model or opens a document with MuPDF: the calling environment owns them.
+template <Napi::Value (*Callback)(const Napi::CallbackInfo&)>
+static Napi::Value owning(const Napi::CallbackInfo& info) {
+    claim_models(info.Env());
+    return Callback(info);
 }
 
 static Napi::Value GetApiVersion(const Napi::CallbackInfo& info) {
@@ -82,20 +86,20 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     define<CreateSession>(env, exports, "createSession");
     define<RunSession>(env, exports, "runSession");
     define<ReleaseSession>(env, exports, "releaseSession");
-    define<InitLayoutOwned>(env, exports, "initLayout");
+    define<owning<InitLayout>>(env, exports, "initLayout");
     define<DetectLayout>(env, exports, "detectLayout");
-    define<InitTatr>(env, exports, "initTatr");
+    define<owning<InitTatr>>(env, exports, "initTatr");
     define<DetectTableFromPage>(env, exports, "detectTableFromPage");
     define<CropAndSavePng>(env, exports, "cropAndSavePng");
     define<CropRotateRgb>(env, exports, "cropRotateRgb");
-    define<GetPageCount>(env, exports, "getPageCount");
-    define<ExtractPage>(env, exports, "extractPage");
-    define<ExtractImages>(env, exports, "extractImages");
+    define<owning<GetPageCount>>(env, exports, "getPageCount");
+    define<owning<ExtractPage>>(env, exports, "extractPage");
+    define<owning<ExtractImages>>(env, exports, "extractImages");
     define<ConfigureGlyphs>(env, exports, "configureGlyphs");
-    define<InitGlyphModel>(env, exports, "initGlyphModel");
-    define<InspectGlyphs>(env, exports, "inspectGlyphs");
-    define<RenderFontGlyph>(env, exports, "renderFontGlyph");
-    define<FontFingerprints>(env, exports, "fontFingerprints");
+    define<owning<InitGlyphModel>>(env, exports, "initGlyphModel");
+    define<owning<InspectGlyphs>>(env, exports, "inspectGlyphs");
+    define<owning<RenderFontGlyph>>(env, exports, "renderFontGlyph");
+    define<owning<FontFingerprints>>(env, exports, "fontFingerprints");
     define<Dispose>(env, exports, "dispose");
     define<GetApiVersion>(env, exports, "getApiVersion");
     define<InitCrashReporting>(env, exports, "initCrashReporting");
