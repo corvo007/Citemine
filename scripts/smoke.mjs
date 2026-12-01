@@ -122,7 +122,12 @@ function mcpCheck() {
           toolCount = (msg.result.tools ?? []).length;
           send({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_libraries", arguments: {} } });
         } else if (msg.id === 3) {
-          done({ ok: msg.result != null && msg.result.isError !== true, toolCount, stderr, payload: msg.result ?? msg.error });
+          done({
+            ok: msg.result != null && msg.result.isError !== true,
+            toolCount,
+            stderr,
+            payload: msg.result ?? msg.error,
+          });
         }
       }
     });
@@ -184,7 +189,8 @@ try {
 
   // 4. MCP stdio
   const mcp = await mcpCheck();
-  if (!mcp.ok) fail(`MCP: ${mcp.reason ?? "tools/call list_libraries errored"} (tools=${mcp.toolCount})\n${mcp.stderr ?? ""}`);
+  if (!mcp.ok)
+    fail(`MCP: ${mcp.reason ?? "tools/call list_libraries errored"} (tools=${mcp.toolCount})\n${mcp.stderr ?? ""}`);
   if (mcp.toolCount < 1) fail("MCP: tools/list returned no tools");
   console.log(`smoke: [3/3] MCP OK (${mcp.toolCount} tools, list_libraries round-trip via daemon)`);
 
