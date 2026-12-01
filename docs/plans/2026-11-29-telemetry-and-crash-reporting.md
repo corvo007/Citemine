@@ -215,6 +215,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - Windows SEA 冒烟时核对 Sentry 不影响原生模块加载。
 - 需要时接 source map 上传（`@sentry/esbuild-plugin`，只在有 `SENTRY_AUTH_TOKEN` 时启用）。
 - 参照 MioSub 建 Sentry 调查目录与 skill（`docs/sentry-investigations/`），等有真实 issue 再建。
+- 12-01 用户定：数据目录允许用户更改，遥测目录（`telemetry.json`、`telemetry-outbox/`、`crash-reports/`）固定在系统应用数据目录下、不能改、卸载不删；现在这三样都在数据目录里，要搬出来。做法见 `docs/plans/2026-11-30-onboarding-redesign.md`「数据目录可改，遥测目录固定」。安装 ID 卸载后仍保留，法务定性一并按 §6 第 2 条问。
 
 ## 6. 开放问题
 
