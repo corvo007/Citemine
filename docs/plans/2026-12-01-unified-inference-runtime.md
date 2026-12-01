@@ -61,6 +61,25 @@
 | 确有融合回归 | 仍用 1.31，对版面会话禁用该融合（ORT 可按名字禁用图优化器），或 Windows 版面改走 WebGPU |
 | DirectML 整体不行 | Windows 上版面与 TATR 走 WebGPU 或 CPU |
 
+**比对脚本**：`scripts/compare-layout-backends.mjs`。只用 `onnxruntime-node` 跑版面模型（页面由 docext 的 MuPDF 渲染，不加载 docext 的 ORT），各后端吃同一份输入，与 CPU 逐框比 IoU。Windows 上：
+
+```
+git lfs pull
+yarn install
+node scripts/compare-layout-backends.mjs --ep dml --ep webgpu --pages 8 --out dml.json <几篇 PDF>
+```
+
+加 `--verbose` 看节点落在哪个后端。
+
+**12-01 macOS arm64 实测**（`onnxruntime-node` 1.31.1，3 篇 PDF 共 12 页，CPU 基准 324 ms/页）：
+
+| 后端 | 加载 | 首次推理 | ms/页 | 高置信度框 IoU ≥ 0.9 | 说明 |
+|---|---|---|---|---|---|
+| WebGPU（Metal） | 0.5 s | 1.4 s | **178** | **176/176**，分数差 0.0000 | 1,103/1,290 节点在 WebGPU，其余 187 个是 CPU 上的形状运算 |
+| CoreML（`onnxruntime-node` 只能用旧的 NeuralNetwork 格式） | 3.5 s | 1.2 s | 555 | 138/176（0.7 下 176） | fp16 漂移，与 10-22 报告一致；docext 走 C API 用 ML Program，不受此限 |
+
+WebGPU 在 Mac 上结果与 CPU 完全一致，速度与 docext 现在的 CoreML ML Program（10-22 报告 140–201 ms/页）相当，加载还快得多（CoreML 编译约 12 s）。如果它在 Windows 上同样可靠，**WebGPU 可能成为三个平台共用的 GPU 后端**，DirectML 与 CoreML 都不再需要。Windows 上 `--ep dml --ep webgpu` 一起跑。
+
 **租用真 GPU 的 Windows（12-01 查价，按量、未含存储与流量，以官网为准）**：
 
 | 类别 | 选项 | 价格 | 适合 |
