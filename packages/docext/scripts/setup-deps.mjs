@@ -199,11 +199,20 @@ if (existsSync(join(mupdfDir, "include"))) {
       console.error("[error] MSBuild not found. Install VS Build Tools 2022+.");
       process.exit(1);
     }
-    console.log(`[build] MuPDF ${MUPDF_VERSION} via MSBuild (~2-3 min)...`);
+    // MuPDF's projects name the VS 2019 toolset (v142). A machine with only a newer Build Tools has
+    // not got it: build with the newest toolset this MSBuild carries instead.
+    const toolsets = join(dirname(msbuild), "..", "..", "Microsoft", "VC");
+    const toolset = ["v180", "v170", "v160"]
+      .map((dir) => join(toolsets, dir, "Platforms", "x64", "PlatformToolsets"))
+      .flatMap((dir) => (existsSync(dir) ? readdirSync(dir) : []))
+      .sort()
+      .reverse();
+    const platformToolset = toolset.includes("v142") ? "" : toolset[0] ? `-p:PlatformToolset=${toolset[0]}` : "";
+    console.log(`[build] MuPDF ${MUPDF_VERSION} via MSBuild ${platformToolset || "(v142)"} (~2-3 min)...`);
     execSync(
       `"${msbuild}" "${join(mupdfSrc, "platform", "win32", "mupdf.sln")}" ` +
       `-t:libmupdf -t:libthirdparty -t:libresources ` +
-      `-p:Configuration=Release -p:Platform=x64 -maxCpuCount -verbosity:minimal -nologo`,
+      `-p:Configuration=Release -p:Platform=x64 ${platformToolset} -maxCpuCount -verbosity:minimal -nologo`,
       { stdio: "inherit" },
     );
 
