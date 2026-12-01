@@ -361,7 +361,7 @@ Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任
 
 **安装体积。** Windows 装好后约 1.1 GB（NSIS「所需空间」，不是下载大小；下载大小待 CI 打一次安装包量）。按组成估算：Electron 外壳约 260 MB、本地模型约 300 MB、lancedb 原生模块约 150 MB、两份 ONNX Runtime + DirectML 约 130 MB（docext 一份、语篇标签用的 `onnxruntime-node` 一份）、docext 约 50 MB、Node SEA 约 100 MB。可减的，按收益排：
 
-1. 合并两份 ORT。两份的来历：docext（C++）按路径 `dlopen` 自带的 `libonnxruntime`，跑版面模型和字形 CNN；语篇标签（`Providers/Discourse/DiscourseInference.ts`）用 npm 的 `onnxruntime-node`。两份分别在提取线程和语篇线程里加载进同一个进程，至今没出事，但同进程两份不同版本的 ORT 有符号冲突的隐患，合并后也一并消除。做法：docext 改为加载 `onnxruntime-node` 包里那份库（`resolveOrtDllPath` 已是按路径加载），自己不再带。
+1. 合并两份 ORT。**12-01 并入 `2026-12-01-unified-inference-runtime.md`**（连同 TATR 从 NCNN 搬到 ORT、Intel Mac 停发）；下面 Windows 一条「1.24 回归」的说法查回原始记录很可能记错了原因，见该文 §4。两份的来历：docext（C++）按路径 `dlopen` 自带的 `libonnxruntime`，跑版面模型和字形 CNN；语篇标签（`Providers/Discourse/DiscourseInference.ts`）用 npm 的 `onnxruntime-node`。两份分别在提取线程和语篇线程里加载进同一个进程，至今没出事，但同进程两份不同版本的 ORT 有符号冲突的隐患，合并后也一并消除。做法：docext 改为加载 `onnxruntime-node` 包里那份库（`resolveOrtDllPath` 已是按路径加载），自己不再带。
    - macOS arm64、Linux x64：两边都是 1.31，可直接合并，约 -30 至 -45 MB。
    - Windows：docext 停在 1.22 DirectML 版（onnxruntime.dll 16 MB + DirectML.dll 18 MB），`onnxruntime-node` 是 1.31（onnxruntime.dll 30 MB + DirectML.dll 18 MB + dxcompiler.dll 17 MB）。1.22 是有意留的：1.24 起 DirectML 的 FusedMatMulActivation 回归让版面模型出错（`setup-deps.mjs` 注释）。前提：先验证 1.31 的 DirectML 跑 PP-DocLayoutV3 与 CPU 逐框一致（教训 #71），通过才合并，约 -35 MB 外加去掉重复的 DirectML.dll 18 MB。
 2. 模型首次使用时从 Hugging Face 下载（安装包约 -300 MB）：已定权重放 Hugging Face；代价是第一次本地提取先下载，离线环境要另出带模型的版本。
