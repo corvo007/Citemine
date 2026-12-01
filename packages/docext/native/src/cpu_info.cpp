@@ -3,7 +3,10 @@
 #include <thread>
 #if defined(_MSC_VER)
 #include <intrin.h>
-#elif defined(__APPLE__)
+#elif defined(__x86_64__)
+#include <cpuid.h>
+#endif
+#if defined(__APPLE__)
 #include <sys/sysctl.h>
 #elif defined(__linux__) && defined(__aarch64__)
 #include <asm/hwcap.h>
@@ -18,37 +21,49 @@ struct X86 {
     bool avx = false, fma = false, f16c = false, avx2 = false, avxVnni = false, avx512 = false, avx512Vnni = false;
 };
 
+// cpuid leaf / subleaf → eax, ebx, ecx, edx. Read directly rather than through
+// __builtin_cpu_supports, whose feature names older GCC (9 on Ubuntu 20.04) does not all know.
+void cpuid(unsigned leaf, unsigned subleaf, unsigned r[4]) {
+#if defined(_MSC_VER)
+    int out[4];
+    __cpuidex(out, static_cast<int>(leaf), static_cast<int>(subleaf));
+    for (int i = 0; i < 4; ++i) r[i] = static_cast<unsigned>(out[i]);
+#else
+    __cpuid_count(leaf, subleaf, r[0], r[1], r[2], r[3]);
+#endif
+}
+
+unsigned long long xgetbv0() {
+#if defined(_MSC_VER)
+    return _xgetbv(0);
+#else
+    unsigned eax, edx;
+    __asm__ volatile("xgetbv" : "=a"(eax), "=d"(edx) : "c"(0));
+    return (static_cast<unsigned long long>(edx) << 32) | eax;
+#endif
+}
+
 X86 x86_features() {
     X86 f;
-#if defined(_MSC_VER)
-    int r[4];
-    __cpuid(r, 0);
-    const int maxLeaf = r[0];
-    __cpuid(r, 1);
+    unsigned r[4];
+    cpuid(0, 0, r);
+    const unsigned maxLeaf = r[0];
+    cpuid(1, 0, r);
+    // The OS saves the wider registers only when it says so (OSXSAVE, then XCR0).
     const bool osxsave = (r[2] >> 27) & 1;
-    const unsigned long long xcr0 = osxsave ? _xgetbv(0) : 0;
+    const unsigned long long xcr0 = osxsave ? xgetbv0() : 0;
     const bool ymm = (xcr0 & 0x6) == 0x6, zmm = (xcr0 & 0xe6) == 0xe6;
     f.avx = ymm && ((r[2] >> 28) & 1);
     f.fma = ymm && ((r[2] >> 12) & 1);
     f.f16c = ymm && ((r[2] >> 29) & 1);
     if (maxLeaf >= 7) {
-        __cpuidex(r, 7, 0);
+        cpuid(7, 0, r);
         f.avx2 = ymm && ((r[1] >> 5) & 1);
         f.avx512 = zmm && ((r[1] >> 16) & 1);
         f.avx512Vnni = zmm && ((r[2] >> 11) & 1);
-        __cpuidex(r, 7, 1);
+        cpuid(7, 1, r);
         f.avxVnni = ymm && ((r[0] >> 4) & 1);
     }
-#else
-    __builtin_cpu_init();
-    f.avx = __builtin_cpu_supports("avx");
-    f.fma = __builtin_cpu_supports("fma");
-    f.f16c = __builtin_cpu_supports("f16c");
-    f.avx2 = __builtin_cpu_supports("avx2");
-    f.avx512 = __builtin_cpu_supports("avx512f");
-    f.avx512Vnni = __builtin_cpu_supports("avx512vnni");
-    f.avxVnni = __builtin_cpu_supports("avxvnni");
-#endif
     return f;
 }
 #endif

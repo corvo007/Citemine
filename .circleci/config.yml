@@ -79,7 +79,7 @@ jobs:
           # Built from source: published runtimes up to 0.5.0 have native API v5 (NCNN for tables).
           name: Build docext runtime
           command: |
-            sudo apt-get update && sudo apt-get install -y cmake build-essential pkg-config
+            sudo apt-get update && sudo apt-get install -y cmake build-essential pkg-config libcurl4-openssl-dev
             npm install --prefix packages/docext --ignore-scripts --omit=optional --package-lock=false
             cd packages/docext && node scripts/setup-deps.mjs && npx cmake-js build -d native -O native/build
             node scripts/smoke-test.mjs

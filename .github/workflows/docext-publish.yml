@@ -60,7 +60,7 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake build-essential pkg-config
+          sudo apt-get install -y cmake build-essential pkg-config libcurl4-openssl-dev
 
       - name: Cache native dependencies
         uses: actions/cache@v5

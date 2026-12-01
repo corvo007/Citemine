@@ -20,7 +20,7 @@ set -eu
 
 NODE_VERSION=v22.22.0
 
-dnf install -y -q zlib-devel
+dnf install -y -q zlib-devel libcurl-devel
 # AlmaLinux 8's own nodejs is too old for the build scripts: take the official build (glibc 2.28 too).
 curl -fsSL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz" | tar -xJ -C /opt
 export PATH="/opt/node-${NODE_VERSION}-linux-x64/bin:$PATH"
