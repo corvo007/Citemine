@@ -120,10 +120,16 @@ jobs:
           yarn --cwd desktop package
 
       # A shell that never quits held a macOS runner for an hour (12-02): bound the step.
+      # Ubuntu 24.04 restricts unprivileged user namespaces, so Chromium uses the setuid sandbox, whose
+      # helper must be root-owned 4755; electron-builder leaves the unpacked copy owned by the runner
+      # user and a second launch aborts. (An installed AppImage sets this up itself.)
       - name: Smoke desktop (Linux)
         if: runner.os == 'Linux'
         timeout-minutes: 15
-        run: xvfb-run -a yarn test:desktop
+        run: |
+          sudo chown root:root release-desktop/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 release-desktop/linux-unpacked/chrome-sandbox
+          xvfb-run -a yarn test:desktop
 
       - name: Smoke desktop (macOS / Windows)
         if: runner.os != 'Linux'
