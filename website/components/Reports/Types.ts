@@ -44,6 +44,30 @@ export interface FdaLabelReference {
 
 export type ReportReference = PaperReference | ClinicalTrialReference | FdaLabelReference;
 
+export type ResearchNoteRole = "coordinator" | "researcher" | "evaluator" | "reviewer";
+
+export interface SampleResearchNote {
+  id: string;
+  role: ResearchNoteRole;
+  round: number | null;
+  title: string;
+  charCount: number;
+  bodyMarkdown: string;
+}
+
+export type ReviewIssueImpact = "critical" | "major" | "minor";
+export type ReviewIssueStatus = "revised" | "accepted" | "deferred" | "rejected" | "advisory";
+
+export interface SampleReviewIssue {
+  id: string;
+  impact: ReviewIssueImpact;
+  section: string;
+  paragraphAnchor?: string | null;
+  problem: string;
+  status: ReviewIssueStatus;
+  rationale: string;
+}
+
 export interface SampleReport {
   slug: ReportSlug;
   titleZh: string;
@@ -63,4 +87,6 @@ export interface SampleReport {
   bodyMarkdown: string;
   bodyMarkdownEn: string;
   references: ReportReference[];
+  researchNotes?: SampleResearchNote[];
+  reviewIssues?: SampleReviewIssue[];
 }

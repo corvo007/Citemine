@@ -1,6 +1,6 @@
 ---
 title: 接入已有工具
-description: 配置 Zotero 导入与写回、校园网浏览器连接器，以及在 Claude Code / Cursor 中使用 22 个 MCP 工具。
+description: 配置 Zotero 导入与写回、校园网浏览器连接器，以及在 Claude Code / Cursor / Codex 中使用 22 个 MCP 工具。
 ---
 
 CiteMine 可直接接入现有的文献管理与 AI 写作工具链，将全文检索与跨源核对能力融入日常科研流程。
@@ -63,13 +63,13 @@ CiteMine 可直接接入现有的文献管理与 AI 写作工具链，将全文�
   自动机构代理回退覆盖 Nature、Wiley、ScienceDirect、Springer、ACS、RSC、Taylor & Francis、Science、PNAS、Cell、Oxford、Cambridge、BMJ、JAMA、NEJM、LWW、SAGE、Karger、Thieme、Frontiers、MDPI、PLOS、eLife、IEEE、IOP、AIP 与 APS 等主流学术平台；手动点击「保存到文献库」支持任意公开 HTTPS 论文页面。
 </Callout>
 
-## 接入 Claude Code / Cursor（MCP）
+## 接入 Claude Code / Cursor / Codex（MCP）
 
-CiteMine 内置 **22 个标准 MCP 工具**，使外部 AI 编程与写作助手可直接检索本地文献库、搜索在线学术源、调用浏览器连接器入库，以及查询临床试验与监管数据库。MCP 服务与桌面端共用同一个本地数据库和后台守护进程。
+CiteMine 内置 **22 个标准 MCP 工具**，为外部 AI 编程与科研助手补齐本地正文表格检索、在线发现、浏览器机构全文入库，以及临床试验与监管数据库查询能力。MCP 服务与桌面端共用同一本地数据库与后台守护进程。
 
 ### 配置示例
 
-将以下配置添加到 Claude Code、Cursor 或其他支持 stdio MCP 的客户端配置中（将 `command` 替换为本机 `citemine` 可执行文件的绝对路径，独立 CLI 发布包中已包含）：
+将以下配置添加到 Claude Code、Cursor、Codex 或其他支持 stdio MCP 的客户端配置中（将 `command` 替换为本机 `citemine` 可执行文件的绝对路径，独立 CLI 发布包中已包含；若需连接远程自托管 CiteMine 实例，可在 `env` 中追加 `CITEMINE_URL` 与 `CITEMINE_AUTH_TOKEN`）：
 
 ```json
 {
@@ -82,7 +82,13 @@ CiteMine 内置 **22 个标准 MCP 工具**，使外部 AI 编程与写作助手
 }
 ```
 
-配置完成后重启或重连 MCP 客户端，即可在客户端的工具列表中看到 CiteMine 提供的 22 个工具：
+配置完成后重启或重连 MCP 客户端，即可直接下达跨文献与监管核对指令，例如：
+
+- 「用 CiteMine 检索我本地论文库里关于口服 PROTAC 生物利用度的正文段落与表格数据，并标出页码与出处。」
+- 「核对 Vepdegestrant 在 ClinicalTrials.gov 的 3 期试验详情与 FDA 官方说明书关键信息。」
+- 「在线搜索近三年 Li₆PS₅Cl 致密化临界电流密度的论文，通过已配对浏览器扩展获取全文入库后整理对比表。」
+
+全部 22 个工具分组如下：
 
 | 类别 | 工具列表 | 用途 |
 | :--- | :--- | :--- |
@@ -90,15 +96,15 @@ CiteMine 内置 **22 个标准 MCP 工具**，使外部 AI 编程与写作助手
 | **论文库管理** | `list_libraries`、`create_library`、`add_to_library`、`remove_paper` | 创建论文库标签、归类或移除论文 |
 | **在线发现与入库** | `search_online`、`get_references`、`find_similar`、`ingest_papers` | 搜索外部学术源、追查参考文献/相似研究并下载解析入库 |
 | **浏览器校园网连接** | `browser_download`、`browser_download_status` | 通过已配对的浏览器扩展获取付费全文并查询入库进度 |
-| **临床、监管与专业数据库** | `search_clinical_trials`、`get_trial_details`、`get_drug_label`、`get_drug_safety`、`database_guide`、`search_database`、`get_database_record` | 查询 ClinicalTrials.gov、FDA 说明书、FAERS 不良事件及 14+ 个生物医药/监管数据库 |
+| **临床、监管与专业数据库** | `search_clinical_trials`、`get_trial_details`、`get_drug_label`、`get_drug_safety`、`database_guide`、`search_database`、`get_database_record` | 查询 ClinicalTrials.gov、FDA 说明书、FAERS 不良事件及全部 17 个专业数据库 |
 
-**确认结果**：在 Claude Code 或 Cursor 中提问「列出我 CiteMine 里的论文库」，若助手成功调用 `list_libraries` 并返回本机已有的库名，即说明 MCP 连接已正常建立。
+**确认结果**：在 Claude Code、Cursor 或 Codex 中提问「列出我 CiteMine 里的论文库」，若助手成功调用 `list_libraries` 并返回本机已有的库名，即说明 MCP 连接已正常建立。
 
-## 内置学术与专业数据源总览
+## 内置学术与专业数据源总览（24 个）
 
 | 类别 | 支持的数据源 |
 | :--- | :--- |
-| **学术文献** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
-| **临床试验登记** | ClinicalTrials.gov · 欧盟 CTIS · EU CTR · 日本 jRCT |
-| **药品监管** | openFDA 说明书（SPL）+ FAERS 药物警戒 · Drugs@FDA · EMA · 欧盟上市登记 · PMDA · RxNorm |
-| **分子与组学** | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
+| **学术文献（7）** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
+| **临床试验登记（4）** | ClinicalTrials.gov · 欧盟 CTIS · EU CTR · 日本 jRCT |
+| **药品监管（6）** | openFDA（药品说明书 SPL 与 FAERS）· Drugs@FDA · EMA · 欧盟上市登记 · PMDA · RxNorm |
+| **分子与组学（7）** | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |

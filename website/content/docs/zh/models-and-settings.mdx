@@ -9,7 +9,7 @@ CiteMine 采用自带密钥（BYOK）模式，支持自由接入多家模型服�
 
 前往 **设置 → LLM 服务**，点击 **添加服务** 可以接入任意数量的服务商：
 
-- **SiliconFlow**：单个 API Key 同时提供大模型、Embedding 和 Reranker，最适合开箱即用。
+- **SiliconFlow**：单个 API Key 同时提供大模型、Embedding 和 Reranker，适合快速上手。
 - **主流官方服务**：OpenAI、Anthropic（Claude）、Gemini、DeepSeek、OpenRouter 等 OpenAI 兼容接口。
 - **本机模型服务**：vLLM 等本地 OpenAI 兼容端点（填写本机地址如 `http://localhost:8000/v1`）；Ollama、LM Studio 亦可用于 LLM 与 Embedding，但 Reranker 需支持 `/rerank` 或 vLLM `/score` 接口。
 
@@ -19,7 +19,7 @@ CiteMine 采用自带密钥（BYOK）模式，支持自由接入多家模型服�
 
 ### 发现与测试模型
 
-配置好 API Host 与 API Key 后，可以无需先保存就直接验证：
+配置好 API Host 与 API Key 后，无需先保存即可直接验证：
 
 1. 点击 **发现** 拉取该服务商支持的模型列表，勾选需要添加的模型。
 2. 点击 **测试模型** 向所选模型发送一次简短生成请求，确认延迟与返回正常。

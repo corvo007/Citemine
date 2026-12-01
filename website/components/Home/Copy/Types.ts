@@ -4,7 +4,7 @@ export type DemoSourceId = "schade" | "apprato" | "pike";
 
 export type AnswerSegment = string | { claim: string; cite: DemoSourceId };
 
-export type StageTabId = "quick" | "dr";
+export type StageTabId = "quick" | "dr" | "notes";
 
 export interface InlineLink {
   label: string;

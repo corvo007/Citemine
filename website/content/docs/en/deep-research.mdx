@@ -5,7 +5,7 @@ description: Frame a research topic, adjust the research plan at the checkpoint,
 
 Use **Deep Research** when you need to map an unfamiliar field, reconcile conflicting findings across studies, or synthesize papers alongside clinical trial and regulatory records into a structured multi-chapter review.
 
-A full run typically takes **30–90 minutes**. Multiple agents decompose your topic, search across sources, ingest full texts, audit over a thousand passages, and write a cited review with comparison tables and diagrams. Running on your own API key, a 9-section review costs about **`$1–$1.6`** in measured API usage with no monthly cap.
+A full run typically takes **30–90 minutes**. Multiple agents decompose your topic, search across sources, ingest full texts, audit over a thousand passages, and produce a cited review with diagrams, cross-study tables, and methodology Boxes — alongside full stage research notes and peer-review revisions. Running on your own API key, a 9-section review costs about **`$1–$1.6`** in measured API usage with no monthly cap.
 
 <Callout type="info" title="Runs in the background">
   Deep Research executes inside the local background daemon. Closing the tab or switching to your paper library will not cancel the run — reopen it anytime from **Recent answers** to follow live progress.
@@ -30,27 +30,37 @@ After an initial field survey, the coordinator splits your topic into sub-questi
 
 During and after a run, switch between **Report**, **Timeline**, and **Research notes** at the top of the page:
 
-### 1. Report
+### 1. Report: diagrams, evidence tables, and methodology Boxes
 
-Presents the interactive table of contents, narrative chapters, comparison tables, and diagrams:
+Rather than walls of plain prose, finished reviews adopt a publication-grade layout combining narrative chapters, vector diagrams, cross-study comparison tables, and collapsible methodology Boxes:
 
-- **Sentence-level verification**: click any `[n]` citation in prose, tables, or callout boxes to inspect the exact passage, page number, and journal metadata in the right-hand pane.
+- **Mechanism, quadrant, and timeline diagrams**: renders vector flowcharts, four-quadrant regime plots, and field timelines complete with cited figure captions.
+- **Cross-study comparison tables**: aligns methods, species, experimental conditions, and trade-off boundaries side by side; every `[n]` citation inside table cells and footnotes opens the verbatim source passage.
+- **Methodology Boxes**: collapsible callout cards (e.g., *Box 1: comparability boundaries for conductivity and activation energy*) isolate measurement conventions and unit conversions so cross-paper comparisons stay apples-to-apples.
 - **Clinical and regulatory snapshots**: for pharmaceutical and clinical topics, ClinicalTrials.gov records (phase, enrollment, primary outcomes, adverse events), frozen FDA product labels (boxed warning status, effective date), and openFDA FAERS signal snapshots appear as structured evidence cards with reproducible source links.
 - **Explicit conflict resolution & evidence availability**: when papers disagree, the review separates their datasets, species, or parameter regimes instead of glossing over the disagreement, and closes with a transparent “Data and evidence availability” section noting any unobtained full texts or source limits.
 
 <Screenshot
-  src="/screenshots/en/deep-research.png"
-  alt="Deep Research pharmacology review on oral PROTAC bioavailability"
-  caption="Pharmacology sample: 9 sections · 77 citations (incl. clinical trials & FDA label) · ~48 min · $1.57"
-  href="/en/reports/oral-protac"
+  src="/screenshots/en/deep-research-diagram.png"
+  alt="Deep Research quadrant diagram of stack pressure versus current density failure regimes"
+  caption="Embedded vector diagrams: stack-pressure vs. current-density failure regimes (9 sections · 112 citations · 2 diagrams · 3 tables · 2 Boxes · $1.06)"
+  href="/en/reports/solid-state-batteries"
   linkLabel="Read full interactive sample"
 />
 
 <Screenshot
-  src="/screenshots/en/deep-research-materials.png"
-  alt="Deep Research materials chemistry review on solid-state lithium batteries"
-  caption="Materials chemistry sample: 9 sections · 112 citations · 3 tables · 2 diagrams · ~45 min · $1.06"
+  src="/screenshots/en/deep-research-callout.png"
+  alt="Deep Research methodology callout Box and section Writing notes button"
+  caption="Methodology Boxes & section Writing notes: collapsible Box clarifying cross-study comparability, paired with each chapter's Writing notes drawer"
   href="/en/reports/solid-state-batteries"
+  linkLabel="Read full interactive sample"
+/>
+
+<Screenshot
+  src="/screenshots/en/deep-research-table.png"
+  alt="Deep Research six-column comparison table of Ro5, bRo5, and clinical PROTAC oral property envelopes"
+  caption="Cross-study evidence tables: six-column comparison of Ro5/Veber, bRo5, PROTAC-DB, and pharma envelopes (9 sections · 77 citations · 2 diagrams · 5 tables · 2 Boxes · $1.57)"
+  href="/en/reports/oral-protac"
   linkLabel="Read full interactive sample"
 />
 
@@ -64,20 +74,30 @@ The Timeline records every phase end to end: field survey → parallel researche
   caption="Timeline view: records every query, database lookup, ingested paper, duration, and API cost"
 />
 
-### 3. Research notes
+### 3. Research notes and section writing notes
 
-Research notes collect the handoff assessments written between agents:
+Unlike black-box reviews that return only finished prose, **Research notes** preserve every intermediate handoff written between agents. Source badges inside notes open the underlying passage — even for papers reviewed during research that were excluded from the final report:
 
 - The coordinator's **Field survey and decomposition**
-- Each researcher's **Sub-question** findings
-- Each round's **Evidence evaluation** (sufficiency, gaps, and source conflicts)
-- The **Reviewer's verdict** and per-section writing notes showing how each review comment was resolved (**Revised**, **Accepted**, **Rejected**, etc.)
+- Each researcher's **Sub-question** findings, contradictions, and acquisition gaps
+- Each round's **Evidence evaluation** (sufficiency, gaps triggering follow-up rounds, and source conflicts)
+- The **Reviewer's verdict** alongside each chapter's **Writing notes** button (intent, handoff summary, and every independent review finding with its verified disposition: **Revised**, **Accepted**, or **Rejected**)
+
+<Screenshot
+  src="/screenshots/en/deep-research-notes.png"
+  alt="Deep Research notes view showing coordinator field survey, researcher handoffs, and clickable source badges"
+  caption="Research notes view: inspect every agent handoff, evidence-gap evaluation, and peer-review revision"
+  href="/en/reports/oral-protac"
+  linkLabel="Explore sample research notes & peer review online"
+/>
+
+While reading the finished review, switch to Research notes or open any chapter's Writing notes to audit how each conclusion was weighed and revised.
 
 ## Stopping, resuming, follow-ups, and export
 
 - **Pause and resume from completed stages**: if you click **Stop**, or if a run is interrupted by a network failure, rate limit, or unexpected backend exit, all completed stages remain saved. Reopen the run and click **Continue from the last completed stage** to resume without redoing finished work.
 - **Follow-up in context**: ask follow-up questions at the bottom of the report or highlight any sentence to quote it into a follow-up.
-- **Export**: copy the report, export to **Word** (`.docx`, preserving tables and diagrams), export **RIS / BibTeX**, or click **Write to Zotero…**.
+- **Export**: copy the report, export to **Word** (`.docx`, preserving tables, diagrams, and Boxes), export **RIS / BibTeX**, or click **Write to Zotero…**.
 
 <Callout type="warn" title="Interpreting openFDA FAERS snapshots">
   FAERS is a spontaneous-report signal database. Report counts represent **matching report records**, not exposed patient counts or incidence rates, and cannot by themselves establish causality or compare drug safety directly.

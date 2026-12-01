@@ -1,6 +1,6 @@
 ---
 title: Works with your tools
-description: Set up Zotero sync and write-back, the campus browser connector for paywalled full text, and 22 MCP tools for Claude Code and Cursor.
+description: Set up Zotero sync and write-back, the campus browser connector for paywalled full text, and 22 MCP tools for Claude Code, Cursor, and Codex.
 ---
 
 CiteMine integrates directly into your existing reference management and AI writing workflows.
@@ -63,13 +63,13 @@ Cloud tools stop at abstract pages behind publisher paywalls. CiteMine pairs wit
   Automatic institutional proxy fallback covers Nature, Wiley, ScienceDirect, Springer, ACS, RSC, Taylor & Francis, Science, PNAS, Cell, Oxford, Cambridge, BMJ, JAMA, NEJM, LWW, SAGE, Karger, Thieme, Frontiers, MDPI, PLOS, eLife, IEEE, IOP, AIP, and APS. Manual saves from the popup work on any public HTTPS article page.
 </Callout>
 
-## Claude Code / Cursor (MCP)
+## Claude Code / Cursor / Codex (MCP)
 
-CiteMine ships **22 standard MCP tools** so external AI coding and writing assistants can query your local library, search online sources, fetch paywalled papers via the browser connector, and cross-check clinical trials and FDA labels. The MCP server shares the exact same local library and daemon as the desktop app.
+CiteMine ships **22 standard MCP tools** that equip external AI coding and research assistants with local body-text and table retrieval, online discovery, institutional browser ingestion, and clinical trial or regulatory database queries. The MCP server shares the exact same local library and daemon as the desktop app.
 
 ### Configuration
 
-Add CiteMine to Claude Code, Cursor, or any stdio MCP client (replace `command` with the absolute path to your `citemine` binary, included in the standalone CLI release):
+Add CiteMine to Claude Code, Cursor, Codex, or any stdio MCP client (replace `command` with the absolute path to your `citemine` binary, included in the standalone CLI release; to target a remote self-hosted CiteMine instance, add `CITEMINE_URL` and `CITEMINE_AUTH_TOKEN` in an `env` block):
 
 ```json
 {
@@ -82,7 +82,13 @@ Add CiteMine to Claude Code, Cursor, or any stdio MCP client (replace `command` 
 }
 ```
 
-Restart or reconnect your MCP client to load all 22 tools:
+Restart or reconnect your MCP client, then try concrete cross-paper and regulatory prompts directly:
+
+- "Search my CiteMine library for body-text passages and table figures on oral PROTAC bioavailability, citing page numbers."
+- "Cross-check Phase 3 ClinicalTrials.gov details and the FDA prescribing label for vepdegestrant."
+- "Find recent papers on Li₆PS₅Cl densification and critical current density, ingest full texts via the paired browser connector, and build a cited comparison table."
+
+All 22 tools are grouped below:
 
 | Category | Tools | Purpose |
 | :--- | :--- | :--- |
@@ -90,15 +96,15 @@ Restart or reconnect your MCP client to load all 22 tools:
 | **Library management** | `list_libraries`, `create_library`, `add_to_library`, `remove_paper` | Create library tags and organize papers |
 | **Online discovery & ingestion** | `search_online`, `get_references`, `find_similar`, `ingest_papers` | Search external indices, traverse citations/similar works, and ingest full texts |
 | **Campus browser connector** | `browser_download`, `browser_download_status` | Trigger paywalled full-text ingestion through your paired browser and check job progress |
-| **Clinical, regulatory & domain databases** | `search_clinical_trials`, `get_trial_details`, `get_drug_label`, `get_drug_safety`, `database_guide`, `search_database`, `get_database_record` | Query ClinicalTrials.gov, FDA labels, openFDA FAERS, and 14+ biomedical/regulatory databases |
+| **Clinical, regulatory & domain databases** | `search_clinical_trials`, `get_trial_details`, `get_drug_label`, `get_drug_safety`, `database_guide`, `search_database`, `get_database_record` | Query ClinicalTrials.gov, FDA labels, openFDA FAERS, and all 17 built-in domain databases |
 
-**Confirm it works**: ask Claude Code or Cursor to “list my CiteMine libraries” — seeing it call `list_libraries` and return your local library names confirms the integration is live.
+**Confirm it works**: ask Claude Code, Cursor, or Codex to “list my CiteMine libraries” — seeing it call `list_libraries` and return your local library names confirms the integration is live.
 
-## Built-in academic and domain sources
+## Built-in academic and domain sources (24 total)
 
 | Category | Supported sources |
 | :--- | :--- |
-| **Academic literature** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
-| **Clinical trial registries** | ClinicalTrials.gov · EU CTIS · EU CTR · Japan jRCT |
-| **Drug regulatory** | openFDA labels (SPL) + FAERS · Drugs@FDA · EMA · EU Union Register · PMDA · RxNorm |
-| **Molecular & omics** | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |
+| **Academic literature (7)** | Semantic Scholar · PubMed · OpenAlex · CrossRef · arXiv · bioRxiv · CORE |
+| **Clinical trial registries (4)** | ClinicalTrials.gov · EU CTIS · EU CTR · Japan jRCT |
+| **Drug regulatory (6)** | openFDA (SPL labels & FAERS) · Drugs@FDA · EMA · EU Union Register · PMDA · RxNorm |
+| **Molecular & omics (7)** | UniProt · Human Protein Atlas · PubChem · ChEMBL · Reactome · GEO · Open Targets |

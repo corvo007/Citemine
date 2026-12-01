@@ -1,6 +1,15 @@
 import oralProtacRaw from "@/content/reports/oral-protac.json";
 import solidStateRaw from "@/content/reports/solid-state-batteries.json";
-import type { ReportReference, ReportSlug, SampleReport } from "./Types";
+import type {
+  ReportReference,
+  ReportSlug,
+  ResearchNoteRole,
+  ReviewIssueImpact,
+  ReviewIssueStatus,
+  SampleReport,
+  SampleResearchNote,
+  SampleReviewIssue,
+} from "./Types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value);
@@ -73,6 +82,46 @@ function parseReference(raw: unknown): ReportReference | null {
   };
 }
 
+const NOTE_ROLES = new Set<ResearchNoteRole>(["coordinator", "researcher", "evaluator", "reviewer"]);
+const ISSUE_IMPACTS = new Set<ReviewIssueImpact>(["critical", "major", "minor"]);
+const ISSUE_STATUSES = new Set<ReviewIssueStatus>(["revised", "accepted", "deferred", "rejected", "advisory"]);
+
+function parseResearchNote(raw: unknown): SampleResearchNote | null {
+  if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.role !== "string") return null;
+  if (!NOTE_ROLES.has(raw.role as ResearchNoteRole)) return null;
+  const bodyMarkdown = asString(raw.bodyMarkdown);
+  if (!bodyMarkdown) return null;
+  return {
+    id: raw.id,
+    role: raw.role as ResearchNoteRole,
+    round: asNullableNumber(raw.round),
+    title: asString(raw.title),
+    charCount: asNullableNumber(raw.charCount) ?? bodyMarkdown.length,
+    bodyMarkdown,
+  };
+}
+
+function parseReviewIssue(raw: unknown): SampleReviewIssue | null {
+  if (!isRecord(raw) || typeof raw.id !== "string") return null;
+  const impact = typeof raw.impact === "string" && ISSUE_IMPACTS.has(raw.impact as ReviewIssueImpact)
+    ? (raw.impact as ReviewIssueImpact)
+    : "major";
+  const status = typeof raw.status === "string" && ISSUE_STATUSES.has(raw.status as ReviewIssueStatus)
+    ? (raw.status as ReviewIssueStatus)
+    : "advisory";
+  const problem = asString(raw.problem);
+  if (!problem) return null;
+  return {
+    id: raw.id,
+    impact,
+    section: asString(raw.section),
+    paragraphAnchor: asNullableString(raw.paragraphAnchor),
+    problem,
+    status,
+    rationale: asString(raw.rationale),
+  };
+}
+
 function parseReport(raw: unknown, expectedSlug: ReportSlug): SampleReport {
   if (!isRecord(raw) || !isRecord(raw.stats) || !Array.isArray(raw.references)) {
     throw new Error(`Invalid sample report data for ${expectedSlug}`);
@@ -80,6 +129,12 @@ function parseReport(raw: unknown, expectedSlug: ReportSlug): SampleReport {
   const references = raw.references
     .map(parseReference)
     .filter((item): item is ReportReference => item != null);
+  const researchNotes = Array.isArray(raw.researchNotes)
+    ? raw.researchNotes.map(parseResearchNote).filter((item): item is SampleResearchNote => item != null)
+    : [];
+  const reviewIssues = Array.isArray(raw.reviewIssues)
+    ? raw.reviewIssues.map(parseReviewIssue).filter((item): item is SampleReviewIssue => item != null)
+    : [];
 
   return {
     slug: expectedSlug,
@@ -100,6 +155,8 @@ function parseReport(raw: unknown, expectedSlug: ReportSlug): SampleReport {
     bodyMarkdown: asString(raw.bodyMarkdown),
     bodyMarkdownEn: asString(raw.bodyMarkdownEn),
     references,
+    researchNotes,
+    reviewIssues,
   };
 }
 

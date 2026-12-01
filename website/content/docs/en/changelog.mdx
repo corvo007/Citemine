@@ -15,13 +15,16 @@ User-facing release notes and notable fixes. Download the latest installers from
 - **Backend crash recovery & diagnostics**: One-click **Restart backend** in the desktop app when the local service stops unexpectedly, with exit details shown after restart; runs interrupted by a backend restart are clearly marked **Interrupted** rather than **Cancelled**.
 - **UI copy polish**: Refined Chinese and English interface copy across errors, settings, search, Deep Research, library, and Zotero dialogs.
 
-### Retrieval, Evidence & Domain Databases
+### Retrieval, Deep Research & Domain Databases
 
+- **Deep Research diagrams, methodology Boxes & research notes**: Reviews now embed mechanism and quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes alongside full stage research notes, section Writing notes, and per-item peer-review revision trails.
 - **Evidence-only mode & discourse filters**: Skip AI synthesis to browse ranked passages and tables directly, inspect question dimensions, and filter by **Research gap**, **Limitation**, and **Future work**.
 - **Expanded clinical, regulatory & molecular sources**: Built-in support for 17 domain databases including ClinicalTrials.gov, EU CTIS / EU CTR, Japan jRCT, FDA SPL labels, openFDA FAERS, EMA, PMDA, PubChem, ChEMBL, UniProt, and Open Targets, rendered as structured evidence snapshots.
 - **Full table context**: Evidence extracted from tables preserves complete headers alongside matching data rows for rapid verification.
 
 ### Integrations & Stability Fixes
+
+- **22 standard MCP tools**: Exposes local body-text and table retrieval, online discovery, institutional browser ingestion, and 17 clinical/regulatory/molecular databases directly to Claude Code, Cursor, and Codex.
 
 - **Windows non-ASCII paths & first extraction**: Fixed local extraction initialization under non-ASCII Windows paths and resolved a first-PDF extraction crash in packaged Windows builds.
 - **Campus browser connector**: Configurable institutional EZproxy hostnames (including self-hosted ports), concurrent acquisition tasks, and background save feedback after the popup closes.

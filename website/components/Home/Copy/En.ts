@@ -17,8 +17,8 @@ export const en: HomeCopy = {
   hero: {
     title: ["Search into body text and tables.", "Trace every sentence to its source."],
     deck: [
-      "Open-source local literature search and Deep Research engine.",
-      "Unify your local library, institutional subscriptions, and open academic indices, with every figure linked to its source passage.",
+      "Abstracts rarely carry doses, conditions, or result tables.",
+      "CiteMine searches your local library, institutional subscriptions, and 24 academic and domain sources, linking every figure to its exact passage and table header.",
     ],
     docsLink: "Read docs",
     metaLine: "AGPL-3.0 Open Source · Local-first · macOS / Windows / Linux",
@@ -28,7 +28,7 @@ export const en: HomeCopy = {
         id: "quick",
         label: "Quick Search",
         caption:
-          "Click any citation number to verify the exact source passage and table header, or switch to Evidence only to filter tables and research gaps directly.",
+          "Hybrid search in 1m 23s, retrieving 55 passages from 36 papers. Click any citation number to inspect its exact page and table header, or switch to Evidence only to filter research gaps directly.",
         image: "/screenshots/en/quick-search.png",
         alt: "CiteMine Quick Search showing cited answer on the left and source passages on the right",
       },
@@ -36,42 +36,50 @@ export const en: HomeCopy = {
         id: "dr",
         label: "Deep Research",
         caption:
-          "Multiple agents decompose your topic, audit over a thousand full-text passages, and produce a cited multi-chapter review with a complete execution timeline.",
+          "Audits 1,242 full-text passages in 48 minutes into a 9-section review with diagrams, evidence tables, and methodology Boxes, cross-checking clinical trials and FDA labels ($1.57 measured API spend).",
         image: "/screenshots/en/deep-research.png",
         alt: "CiteMine Deep Research review on oral PROTAC bioavailability",
+      },
+      {
+        id: "notes",
+        label: "Research notes",
+        caption:
+          "Inspect the coordinator's field survey, each researcher's sub-question handoff, round-by-round evidence gap audits, and the reviewer's verdict — even passages reviewed but left uncited open directly to their source.",
+        image: "/screenshots/en/deep-research-notes.png",
+        alt: "CiteMine Deep Research notes showing coordinator field survey, researcher handoffs, and clickable source badges",
       },
     ],
   },
   whyBetter: {
-    eyebrow: "Core capabilities",
-    title: "Full-text retrieval built for rigorous research",
+    eyebrow: "Why CiteMine",
+    title: "Evidence buried in tables, with an auditable trail",
     points: [
       {
-        heading: "Body-text and table retrieval",
+        heading: "Body-text and table-level retrieval",
         detail:
-          "Search directly across Methods, Results, and complete data tables. Every inline citation opens its exact passage, page number, and table header, or switch to Evidence only to filter limitations and research gaps.",
+          "Paragraph retrieval beats abstract-only search by 47% MAP (Lin 2009). A local offline parser recovers multi-column tables at 0.970 cell F1 across 1,443 real paper tables and repairs broken glyphs such as 25 mg ml21 to 25 μg ml⁻¹.",
       },
       {
-        heading: "Institutional full-text access",
+        heading: "Institutional full text and 24 cross-domain sources",
         detail:
-          "Pair the browser connector to retrieve paywalled articles locally through your signed-in institutional session, extending retrieval well beyond open-access abstracts.",
+          "Pair the browser connector to fetch paywalled PDFs through your signed-in institutional session, and unify local libraries with 24 sources including ClinicalTrials.gov, EU CTIS, FDA / EMA labels, and FAERS.",
       },
       {
-        heading: "Literature and regulatory cross-checks",
+        heading: "Publication-grade layout and research notes",
         detail:
-          "Unify your local library with 24 academic and domain data sources. Biomedical queries automatically cross-check ClinicalTrials.gov, FDA / EMA drug labels, and FAERS records.",
+          "Produces structured reviews complete with mechanism and quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes — backed by every agent's stage research notes and peer-review revision log.",
       },
       {
-        heading: "Bring your own key, uncapped",
+        heading: "Uncapped BYOK and 22 standard MCP tools",
         detail:
-          "Open source and model-agnostic: pay only your own API usage with no run caps. Switch freely between SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM / OpenAI-compatible servers.",
+          "Bring your own key with no run caps across SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM, and connect all 22 standard MCP tools directly into Claude Code, Cursor, and Codex.",
       },
     ],
   },
   proof: {
     eyebrow: "Instant verification",
-    title: "Inspect every citation against its source",
-    deck: "Below is an excerpt from a Quick Search result. Select any inline citation number to verify the exact page and verbatim passage on the right.",
+    title: "Zero figures in the abstract. 55 compounds in the body.",
+    deck: "Below is the opening sentence of a real Quick Search answer. Apprato 2024's 94-word abstract contains zero bioavailability figures; CiteMine retrieves all 55 compounds directly from the body text. Select any superscript to inspect the verbatim passage.",
     question: "How high is oral PROTAC bioavailability in general?",
     answer: [
       "Oral PROTAC bioavailability is generally low and strongly structure-dependent: ",
@@ -98,30 +106,30 @@ export const en: HomeCopy = {
     citeAriaTemplate: "Inspect citation [{rank}] {name}",
   },
   reports: {
-    eyebrow: "Deep Research",
-    title: "Comprehensive reviews that resolve disagreement",
-    deck: "Runs in the background for ~45 minutes, auditing over a thousand full-text passages into a cited multi-chapter review. Conflicting findings are separated by experimental condition and parameter regime (~$1–$1.6 in measured API cost).",
-    readFullLabel: "Read full review & citations",
+    eyebrow: "Deep Research · Diagrams, Boxes & research notes",
+    title: "Not a black-box essay. Inspect the research notes.",
+    deck: "Each ~45-minute run delivers a multi-chapter review complete with mechanism and quadrant diagrams, cross-study comparison tables, and methodology Boxes (~$1–$1.6 in measured API cost) — alongside full stage research notes and peer-review revision logs.",
+    readFullLabel: "Read review, diagrams, notes & peer review",
     items: [
       {
         slug: "solid-state-batteries",
         field: "Materials Chemistry",
         heading: "Solid Electrolytes and Interface Stabilization in Solid-State Lithium Batteries",
-        metrics: "9 sections · 112 citations · 3 tables · 2 diagrams · ~45 min · $1.06",
+        metrics: "9 sections · 112 citations · 2 diagrams · 3 tables · 2 Boxes · 10 notes · $1.06",
         highlight:
-          "Traces from bulk Li⁺ transport to electronic blocking at interfaces and lithium filament fracture mechanics, separating trade-offs across electrolyte families.",
-        image: "/screenshots/en/deep-research-materials.png",
-        alt: "CiteMine Deep Research review screenshot on solid-state lithium metal batteries",
+          "Includes a mechanics flowchart, failure-regime quadrant diagram, cross-family conductivity tables, and 2 methodology Boxes; reconciles opposing densification findings across pore regimes (Li₆PS₅Cl 83% → 99% lifts CCD from 1 to 10 mA cm⁻²).",
+        image: "/screenshots/en/deep-research-diagram.png",
+        alt: "CiteMine Deep Research quadrant diagram of stack pressure versus current density failure regimes",
       },
       {
         slug: "oral-protac",
         field: "Pharmacology · Clinical & Regulatory",
         heading: "Oral Bioavailability Optimization Strategies for PROTAC Degraders",
-        metrics: "9 sections · 77 citations (incl. 2 clinical trials & FDA label) · 5 tables · ~48 min · $1.57",
+        metrics: "9 sections · 77 citations · 2 diagrams · 5 tables · 2 Boxes · 19 notes · $1.57",
         highlight:
-          "Cross-checks ClinicalTrials.gov (NCT05654623, NCT05006716) and FDA labeling (NDA219835) alongside CRBN/VHL design trade-offs and clinical exposure data.",
-        image: "/screenshots/en/deep-research.png",
-        alt: "CiteMine Deep Research review screenshot on oral PROTAC bioavailability",
+          "Includes 5 cross-study comparison tables, quadrant and timeline diagrams, and 2 methodology Boxes; traces opposing pharma verdicts on ETR to TPSA > 180 Å² composition while cross-checking Phase 3 trials (NCT05654623) and FDA labeling (NDA219835).",
+        image: "/screenshots/en/deep-research-table.png",
+        alt: "CiteMine Deep Research six-column comparison table of Ro5, bRo5, and clinical PROTAC oral property envelopes",
       },
     ],
   },
@@ -139,9 +147,9 @@ export const en: HomeCopy = {
           "Pair the Edge/Chrome extension in Settings to retrieve paywalled PDFs through your signed-in institutional browser session.",
       },
       {
-        heading: "Claude Code / Cursor (MCP)",
+        heading: "Claude Code / Cursor / Codex (MCP)",
         detail:
-          "22 built-in MCP tools allow external AI assistants to query your local library, open indices, clinical trials, and drug labels directly.",
+          "22 built-in MCP tools equip external AI assistants with local body-text and table retrieval, institutional full-text ingestion, and clinical or regulatory database queries over the same local library.",
       },
     ],
     docsLinkLabel: "Read full documentation",
@@ -169,7 +177,7 @@ export const en: HomeCopy = {
       "Native installers for macOS Apple Silicon (.dmg), Windows 10/11 x64 (.exe), and Linux x64 (.AppImage).",
     steps: ["Install the app", "Configure an API key", "Run your first search"],
     cliHeading: "CLI, Docker & MCP",
-    cliHint: "Run as a standalone daemon or Docker container, or connect all 22 MCP tools to Claude Code and Cursor.",
+    cliHint: "Run as a standalone daemon or Docker container, or connect all 22 MCP tools to Claude Code, Cursor, and Codex.",
     cliCommand: "./citemine serve --daemon",
     copyLabel: "Copy command",
     copiedLabel: "Copied",

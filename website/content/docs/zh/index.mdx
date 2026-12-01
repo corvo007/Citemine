@@ -3,13 +3,18 @@ title: CiteMine 用户指南
 description: 开源本地科研检索与 Deep Research 引擎，深入检索正文与表格，每句结论均可溯源原文。
 ---
 
-CiteMine 统一检索本地论文库、机构订阅与公开学术源，采用自带密钥（BYOK）模式无次数上限；面对药学与生物医药课题，自动关联临床试验登记、FDA / EMA 说明书与 FAERS 药物警戒数据交叉核对。
+摘要几乎不写剂量、工艺条件与实验表格。CiteMine 统一检索本地论文库、机构订阅与 24 个学术及专业数据源，采用自带密钥（BYOK）模式无次数上限；面对药学与生物医药课题，自动关联临床试验登记、FDA / EMA 说明书与 FAERS 药物警戒数据交叉核对。
 
 <Cards>
   <Card
     title="三步开始使用"
-    description="安装桌面版、配置 API Key，快速验证第一条可回溯至原文段落的引用。"
+    description="安装桌面版、配置 API Key，用示例问题完成首次可溯源至原文段落的检索。"
     href="/zh/docs/getting-started"
+  />
+  <Card
+    title="浏览真实综述样例"
+    description="在线阅读药学与材料学 Deep Research 样例，查看示意图、方法学专栏、研究笔记与审稿修订记录。"
+    href="/zh/reports"
   />
   <Card
     title="遇到问题"
@@ -39,10 +44,10 @@ CiteMine 统一检索本地论文库、机构订阅与公开学术源，采用�
   />
   <ScenarioCard
     index="03"
-    title="深度文献综述，交叉核对临床与监管"
-    description="多智能体后台审核上千段全文证据并生成带对比表与示意图的长综述（实测约 $1–$1.6 / 篇），直面分歧结论并区分实验条件，药学课题自动核对临床试验与 FDA 说明书。"
-    image="/screenshots/deep-research.png"
-    alt="CiteMine Deep Research 药学课题 PROTAC 口服成药性综述成稿界面"
+    title="可审计的深度综述：图表专栏与研究笔记"
+    description="多智能体后台审核上千段全文证据，生成带机制与象限示意图、跨文献对照表及方法学专栏的长综述（实测约 $1–$1.6），同步公开阶段研究笔记与每章审稿修订记录。"
+    image="/screenshots/deep-research-notes.png"
+    alt="CiteMine Deep Research 研究笔记界面，展示协调者领域摸底、研究员子问题发现与可点击文献引用"
     links={[
       { label: "Deep Research 指南", href: "/zh/docs/deep-research" },
       { label: "PROTAC 样例", href: "/zh/reports/oral-protac" },
@@ -52,7 +57,7 @@ CiteMine 统一检索本地论文库、机构订阅与公开学术源，采用�
   <ScenarioCard
     index="04"
     title="融入 Zotero、机构订阅与 MCP 工作流"
-    description="采用标签式论文库管理并支持 Zotero 导入与写回；配对浏览器连接器获取机构付费全文，支持 @ 指定库内文献，或经 22 个 MCP 工具接入 Claude Code / Cursor。"
+    description="采用标签式论文库管理并支持 Zotero 导入与写回；配对浏览器连接器获取机构付费全文，支持 @ 指定库内文献，或经 22 个 MCP 工具接入 Claude Code、Cursor 与 Codex。"
     image="/screenshots/mention.png"
     alt="在输入框中输入 @ 选择并锁定本地库中的论文"
     links={[

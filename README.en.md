@@ -4,22 +4,45 @@
   <h1>CiteMine</h1>
 
   <p><strong>Search into body text and tables. Trace every sentence to its source.</strong></p>
-  <p>Open-source local literature search and Deep Research engine.<br>Unify your local library, institutional subscriptions, and open academic indices, with every figure linked to its source passage and table header.</p>
+  <p>Abstracts rarely carry doses, conditions, or result tables.<br>CiteMine is an open-source local literature search and Deep Research engine uniting your library, institutional subscriptions, and 24 academic and domain sources, with every figure linked to its exact passage and table header.</p>
 
   <p>
     <a href="https://github.com/corvo007/Citemine/releases"><b>📥 Download Desktop</b></a> ·
     <a href="#quick-start">🚀 Quick start</a> ·
     <a href="#sample-reviews">📄 Sample reviews</a> ·
+    <a href="#integrates-with-your-research-stack">🤖 MCP server</a> ·
     <a href="#faq">❓ FAQ</a> ·
     <a href="./README.md">🌐 中文</a>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform">
-    <img src="https://img.shields.io/badge/MCP-22_tools-2F6FEB?style=flat-square" alt="MCP">
-    <img src="https://img.shields.io/badge/license-AGPL--3.0-green?style=flat-square" alt="License">
+    <a href="https://github.com/corvo007/Citemine/stargazers"><img src="https://img.shields.io/github/stars/corvo007/Citemine?style=for-the-badge&logo=github&color=E3B341&labelColor=181817" alt="GitHub Stars"></a>
+    <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-5F5D57?style=for-the-badge&labelColor=181817" alt="Platform">
+    <img src="https://img.shields.io/badge/Data_Sources-24-1D56D8?style=for-the-badge&labelColor=181817" alt="24 Data Sources">
+    <img src="https://img.shields.io/badge/MCP-22_Tools-1D56D8?style=for-the-badge&labelColor=181817" alt="MCP 22 Tools">
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-2E7D32?style=for-the-badge&labelColor=181817" alt="License AGPL-3.0"></a>
   </p>
+
+  <br>
+
+  <img src="./website/public/screenshots/en/quick-search.png" alt="CiteMine Quick Search showing cited answer on the left and source passages with table headers on the right" width="880">
+  <p><sub>Quick Search: click any inline citation on the left to inspect the exact source passage, page number, and table header on the right (hybrid search in 1m 23s, 55 passages from 36 papers)</sub></p>
+
+  <p>If CiteMine helps your literature verification or review work, consider starring the repository above.</p>
 </div>
+
+---
+
+## Why body text and tables matter
+
+Quantitative outcomes, experimental parameters, and subgroup results live primarily in Methods, Results, and tables. Searching abstracts misses decisive numbers, while generic PDF extractors routinely corrupt multi-column tables and scientific symbols.
+
+| Dimension | Measured evidence |
+| :--- | :--- |
+| **Passage-level retrieval precision** | In the TREC Genomics benchmark, paragraph-level retrieval achieved **47% higher MAP** than searching abstracts alone (Lin, *BMC Bioinformatics* 2009). In the PROTAC query below, the 94-word abstract of Apprato 2024 (*Drug Discov Today*) contains zero bioavailability figures; all 55 measured compounds appear only in the body text and results. |
+| **Local offline table recovery** | A built-in offline PDF engine recovers structured tables at **0.970 cell F1** across 1,443 real paper tables (600 papers), displaying matched data rows together with their full headers. |
+| **Scientific glyph repair** | Extraction repairs corrupted Greek letters, superscripts, and negative exponents on-device — restoring common misparses such as `25 mg ml21` back to `25 μg ml⁻¹` to prevent 1,000× dose errors. |
+| **Discourse-level tagging** | Ingestion tags **Research gap**, **Limitation**, and **Future work** sentences (**0.88–0.91** measured precision) for one-click filtering in Evidence-only mode. |
 
 ---
 
@@ -27,22 +50,24 @@
 
 | | |
 | :--- | :--- |
-| **Body-text and table retrieval** | Search directly across Methods, Results, and complete data tables. Click any citation superscript to inspect its exact passage, page number, and table header, or switch to Evidence only to filter limitations and research gaps directly. |
-| **Institutional full-text access** | Pair the [browser connector](./extensions/citemine-connector) to retrieve paywalled articles locally through your signed-in institutional session, extending retrieval well beyond open-access abstracts. |
-| **Literature and regulatory cross-checks** | Unify your local library with 24 academic and domain data sources. Biomedical queries automatically cross-check ClinicalTrials.gov, FDA / EMA drug labels, and FAERS records. |
-| **Bring your own key, uncapped** | Open source and model-agnostic: pay only your own API usage with no run caps. Switch freely between SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM / OpenAI-compatible servers. |
+| **Body-text and table retrieval** | Search directly across Methods, Results, and complete data tables. Click any citation superscript to inspect its exact passage, page number, and table header, or switch to Evidence only to filter research gaps and limitations directly. |
+| **Institutional full text & 24 sources** | Pair the [browser connector](./extensions/citemine-connector) to retrieve paywalled articles locally through your signed-in institutional session, and cross-check biomedical queries against ClinicalTrials.gov, EU CTIS, FDA / EMA drug labels, and FAERS records. |
+| **Publication-grade layout & research notes** | Deep Research produces structured reviews with mechanism/quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes — alongside every agent's stage research notes and per-section peer-review revisions, including uncited candidates. |
+| **Uncapped BYOK & 22 MCP tools** | Pay only your own API usage with no run caps across hosted or local vLLM servers; 22 built-in MCP tools plug body-text, table, and regulatory retrieval directly into Claude Code, Cursor, and Codex. |
 
 ---
 
 ## Workflow overview
 
-### 01 Quick Search: click any citation to inspect the source passage
+### 01 Quick Search: recover numbers missing from abstracts, verified to the paragraph
 
-Ask a concrete question — for example, "How high is oral PROTAC bioavailability in general, and what are the preclinical and clinical oral exposure data for ARV-110 and ARV-471?" Local library search completes in ~20 seconds and hybrid online search in ~1 minute: ranked passages appear on the right first, the cited answer streams in on the left, and every superscript opens its exact passage and full table header. The hybrid run below took 1m 23s and retrieved 55 passages from 36 papers:
+Ask a concrete question — for example, "How high is oral PROTAC bioavailability in general, and what are the preclinical and clinical oral exposure data for ARV-110 and ARV-471?" Local library search finishes in ~20 seconds and hybrid online search in ~1 minute. Ranked passages appear on the right first, followed by a cited answer on the left.
 
-<div align="center">
-  <img src="./website/public/screenshots/en/quick-search.png" alt="CiteMine Quick Search showing cited answer on the left and source passages on the right" width="800">
-</div>
+In the opening sentence from the Quick Search screenshot above, every figure links directly to its verbatim passage:
+
+- `[5]` **Schade 2024** (*J Med Chem*): among 1,806 rat-tested PROTACs, only **15%** reached oral bioavailability F ≥ 25%.
+- `[16]` **Apprato 2024** (*Drug Discov Today*): the 94-word abstract reports zero bioavailability numbers; the body text details 55 compounds (20 with rodent F ≤ 5%, CRBN degraders reaching up to **89%**, many in the 20–40% bin).
+- `[11]` **Pike 2020** (*Drug Discov Today*): roughly one third of AstraZeneca projects achieved mouse F > 30%, compared with two thirds for conventional small molecules.
 
 ### 02 Evidence only: filter passages, tables, and research gaps directly
 
@@ -58,19 +83,29 @@ The screenshot below shows a local-library query in materials chemistry — "How
 
 For pharmaceutical and biomedical topics, CiteMine cross-checks 17 domain databases — including ClinicalTrials.gov, EU CTIS, FDA labels (SPL), openFDA FAERS, and EMA — alongside journal articles in a single synthesis, citing official identifiers and effective dates.
 
-### 04 Deep Research: comprehensive reviews that resolve disagreement
+### 04 Deep Research: publication-grade figures & Boxes plus full research notes
 
-State your topic in Deep Research (output language, scope, and comparison tables can be included directly in the prompt). Multiple agents run in the background for ~45 minutes, auditing over a thousand full-text passages into a cited multi-chapter review. When studies conflict, experimental conditions, species, and parameter regimes are explicitly separated; every step, ingested paper, and measured API cost (~`$1–$1.6` per review) is logged in the timeline:
+State your topic in Deep Research (output language, scope, and comparison tables can be included directly in the prompt). Multiple agents run in the background for ~45 minutes, auditing over a thousand full-text passages into a cited multi-chapter review that separates conflicting experimental conditions and parameter regimes (~`$1–$1.6` per review).
+
+Unlike black-box Deep Research tools that return walls of plain prose, CiteMine pairs **publication-grade review anatomy** with a **complete intermediate audit trail**:
+
+- **Diagrams, structured evidence tables, and methodology Boxes**: reviews embed mechanism flowcharts, failure-regime quadrant charts, evolution timelines, multi-column cross-study comparison tables, and collapsible methodology Boxes (`Box 1` / `专栏 1`) clarifying metric comparability and conversion boundaries. Every `[n]` superscript inside tables and Boxes links back to the source, and `.docx` export preserves layout.
+- **Stage research notes**: read the coordinator's field survey and decomposition, every researcher's sub-question handoff, round-by-round evidence-gap evaluations, and the independent reviewer's verdict. Source badges inside notes open the underlying passage — including **papers reviewed during research but excluded from the final report**.
+- **Section writing notes & peer-review revisions**: open any chapter's **Writing notes** to inspect its intent, handoff summary, and every independent review finding alongside its verified disposition (`Revised` / `Accepted` / `Rejected`). In the PROTAC sample, the reviewer caught a premature QTc class-effect claim and a rat-vs-human conflation on Veber's rule, prompting source-verified revisions.
+- **Complete execution timeline**: logs every query, database lookup, newly ingested paper count, duration, and live API spend.
 
 <div align="center">
-  <img src="./website/public/screenshots/en/deep-research.png" alt="CiteMine Deep Research review on oral PROTAC bioavailability" width="800">
-  <p><em>Pharmacology: Oral Bioavailability Optimization Strategies for PROTAC Degraders · 1,242 audited passages · ~48 min · $1.57</em></p>
+  <img src="./website/public/screenshots/en/deep-research-diagram.png" alt="CiteMine Deep Research quadrant diagram of stack pressure versus current density failure regimes" width="800">
+  <p><em>Embedded diagrams: quadrant chart of stack-pressure vs. current-density failure regimes with cited figure caption (Solid-State Battery sample · $1.06)</em></p>
   <br>
-  <img src="./website/public/screenshots/en/deep-research-materials.png" alt="CiteMine Deep Research review on solid-state lithium metal batteries" width="800">
-  <p><em>Materials chemistry: Solid Electrolytes and Interface Stabilization in Solid-State Batteries · 1,437 audited passages · ~45 min · $1.06</em></p>
+  <img src="./website/public/screenshots/en/deep-research-callout.png" alt="CiteMine Deep Research methodology callout Box and section Writing notes button" width="800">
+  <p><em>Methodology Boxes & section Writing notes: collapsible Box clarifying cross-study comparability, paired with each section's Writing notes drawer</em></p>
   <br>
-  <img src="./website/public/screenshots/en/deep-research-timeline.png" alt="CiteMine Deep Research timeline showing researchers, tool calls, and spend" width="800">
-  <p><em>Timeline records every sub-question, tool call, ingested paper count, duration, and API cost</em></p>
+  <img src="./website/public/screenshots/en/deep-research-table.png" alt="CiteMine Deep Research six-column comparison table of Ro5, bRo5, and clinical PROTAC oral property envelopes" width="800">
+  <p><em>Cross-study evidence tables: six-column comparison of Ro5/Veber, bRo5, PROTAC-DB, and pharma oral envelopes with cited notes (PROTAC sample · $1.57)</em></p>
+  <br>
+  <img src="./website/public/screenshots/en/deep-research-notes.png" alt="CiteMine Deep Research notes showing coordinator survey, researcher handoffs, and clickable source badges" width="800">
+  <p><em>Research notes view: 19 auditable stage handoff notes with clickable source verification, including uncited candidates</em></p>
 </div>
 
 ### 05 Follow-ups, `@` paper pinning, and export
@@ -90,7 +125,7 @@ Excerpts from two unedited Deep Research reviews (full interactive reviews with 
 
 ### Example 1: Oral Bioavailability Optimization Strategies for PROTAC Degraders (Pharmacology · Clinical & Regulatory)
 
-- **Scope & measured cost**: 9 sections · 77 citations (incl. ClinicalTrials.gov `NCT05654623`, `NCT05006716` & FDA label `NDA219835`) · 5 tables · 2 diagrams · ~48 min · `$1.57`
+- **Scope & measured cost**: 9 sections · 77 citations (incl. ClinicalTrials.gov `NCT05654623`, `NCT05006716` & FDA label `NDA219835`) · 5 tables · 2 diagrams · 2 methodology Boxes · 19 research notes · 13 review revisions · ~48 min · `$1.57`
 - **Adjudicating conflicting evidence by isolating dataset composition**:
 
 > Evidence for polarity reduction as a design principle is therefore split down the middle. On the purely computational comPASS side, ensemble-averaged radius of gyration is the dominant contributor to absorption, while standalone polarity or size descriptors perform close to random [40]; ROC discrimination remains only moderate, experimentally augmented ePASS is strongest, BBI is weak in mice, and ETR exhibits virtually no discriminative power as a standalone predictor [40]. … At the origin of the polarity-reduction rationale, the authors of ETR reported that in the high-TPSA regime only compounds achieving stronger polarity reduction retain acceptable permeability and absorption, leading them to position ETR as an actionable design metric [55]. An independent evaluation of ~1,500 compounds yielded the opposite direction: no relationship between low ETR and high absorption emerged; instead, ETR values >0.8 appeared favourable, and molecules exhibiting the strongest polarity reduction were uniformly poorly absorbed [8]. Both groups attribute the divergence to dataset composition: one collection is dominated by highly polar compounds, whereas the other, following sustained enforcement of oral design criteria, retains very few molecules with TPSA >180 Å², leaving no space for the payoff of polarity reduction to manifest [8]. The verdict therefore rests at this level: polarity reduction is mechanistically grounded chemistry, and whether its benefit becomes visible depends on how many highly polar molecules remain in the collection.
@@ -110,7 +145,7 @@ Paper citations carry DOIs, trial records carry NCT IDs, phases, status, enrollm
 
 ### Example 2: Solid Electrolytes and Interface Stabilization in Solid-State Lithium Metal Batteries (Materials Chemistry)
 
-- **Scope & measured cost**: 9 sections · 112 citations · 3 tables · 2 diagrams · ~45 min · `$1.06`
+- **Scope & measured cost**: 9 sections · 112 citations · 3 tables · 2 diagrams · 2 methodology Boxes · 10 research notes · 15 review revisions · ~45 min · `$1.06`
 - **Separating opposing conclusions by physical regime**:
 
 > Densification, too, is protective only within a specific regime. In the low-density regime where the pore network still percolates between both electrodes, increasing relative density shrinks the pore volume available to accommodate lithium, causing short-circuiting to occur faster [81]. At the high-density end, however, the benefit is substantial: raising the relative density of Li₆PS₅Cl from 83% to 99% via spark plasma sintering increases the critical plating current from 1 to 10 mA cm⁻² [79]. Yet the same microstructural analysis reveals that densification simultaneously decreases pore size, lowers pore number density, and shortens and narrows microcracks; whereas smaller pores raise the critical threshold, fewer pores lower it, with the former effect dominating experimentally [79]. These two findings do not contradict each other: they occupy distinct density regimes and converge only once the pore network ceases to percolate [81][79].
@@ -121,7 +156,7 @@ Paper citations carry DOIs, trial records carry NCT IDs, phases, status, enrollm
 
 - 📁 **Zotero sync & write-back**: import and incrementally sync your existing library, write newly discovered citations back, or copy and export to Word (`.docx`), RIS, and BibTeX. Each paper is stored once globally and can belong to multiple libraries.
 - 🔐 **Institutional browser connector**: pair the [Edge / Chrome extension](./extensions/citemine-connector) in Settings to retrieve paywalled PDFs through your signed-in institutional browser session.
-- 🤖 **Claude Code / Cursor (MCP)**: 22 built-in MCP tools allow external AI assistants to query your local library, open academic indices, clinical trials, and drug labels directly:
+- 🤖 **Claude Code / Cursor / Codex (MCP)**: **22 built-in MCP tools** equip external AI coding and research assistants with local body-text and table retrieval, institutional full-text ingestion, and clinical/regulatory database queries:
 
 ```json
 {
@@ -133,6 +168,11 @@ Paper citations carry DOIs, trial records carry NCT IDs, phases, status, enrollm
   }
 }
 ```
+
+Once connected, try asking your assistant directly:
+- "Search my CiteMine library for body-text passages and table figures on oral PROTAC bioavailability, citing page numbers."
+- "Cross-check Phase 3 ClinicalTrials.gov records and the FDA prescribing label for vepdegestrant."
+- "Find recent papers on Li₆PS₅Cl densification and critical current density, ingest full texts via the paired browser connector, and build a cited comparison table."
 
 The MCP server shares the same local library and daemon as the desktop app; `command` points to the `citemine` executable shipped in the [standalone CLI package](#other-ways-to-run-it).
 
@@ -165,7 +205,7 @@ Three steps to your first sourced answer: **Install the app → Configure an API
 
 **2. Configure an API key.** First launch opens onboarding: [SiliconFlow](https://cloud.siliconflow.com) covers LLM, embedding, and reranking with a single key, and you can switch anytime in Settings to DeepSeek, Claude, OpenAI, Gemini, OpenRouter, or local vLLM / OpenAI-compatible servers. Each pipeline role can use its own model.
 
-**3. Run your first search.** Choose **Online** or **Hybrid** in Quick Search and enter a concrete question in your field. Click any citation superscript in the answer to inspect its matching source passage on the right.
+**3. Run your first search and confirm citation jump.** Choose **Online** or **Hybrid** in Quick Search and enter a question in your field, or paste a sample query (for example: `How high is oral PROTAC bioavailability in general, and what exposure data exist for ARV-110 and ARV-471?`). Click any inline superscript in the answer to inspect its exact source passage and full table header on the right.
 
 ---
 
@@ -194,6 +234,8 @@ CiteMine is BYOK with no monthly subscription or run caps — you pay only your 
 | Institutional browser session for paywalled full text | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Unified search across local library (Zotero / PDFs) and web indices | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Body-text and full-table passage retrieval with click-to-verify citations | ✅ | Partial | ✅ | ❌ | ❌ |
+| Embedded mechanism/quadrant diagrams, cross-study tables & methodology Boxes | ✅ | Basic tables | ❌ | ❌ | Prose / basic tables |
+| Auditable intermediate research notes, peer review & revision trail (incl. uncited candidates) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Papers × clinical trials × FDA / EMA labels × FAERS cross-check | ✅ | Partial (no FAERS) | ❌ | ❌ | ❌ |
 | Open source (AGPL-3.0), local-first and self-hostable | ✅ | ❌ | ❌ | ❌ | ❌ |
 

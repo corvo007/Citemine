@@ -129,7 +129,7 @@ export function renderInlineWithCitations(
   onSelectCitation: (refNum: number, anchor: HTMLButtonElement) => void,
   keyPrefix: string,
 ): ReactNode[] {
-  const tokenRegex = /(\[\d+\]|\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g;
+  const tokenRegex = /(\[\d+\]|\*\*[^*]+\*\*|`[^`]+`|<sub>[^<]+<\/sub>|<sup>[^<]+<\/sup>|\*[^*\s][^*]*\*)/g;
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null = tokenRegex.exec(text);
@@ -179,6 +179,10 @@ export function renderInlineWithCitations(
           {token.slice(1, -1)}
         </code>,
       );
+    } else if (token.startsWith("<sub>") && token.endsWith("</sub>")) {
+      nodes.push(<sub key={key}>{token.slice(5, -6)}</sub>);
+    } else if (token.startsWith("<sup>") && token.endsWith("</sup>")) {
+      nodes.push(<sup key={key}>{token.slice(5, -6)}</sup>);
     } else if (token.startsWith("*") && token.endsWith("*")) {
       nodes.push(
         <em key={key} className="italic">
