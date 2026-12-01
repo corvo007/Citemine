@@ -114,7 +114,12 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 - 从源码构建通过、`smoke-test.mjs` 全过。两处要改才编得过，都已提交：GCC 9 的 `__builtin_cpu_supports` 不认 `f16c` / `avxvnni`，`cpu_info.cpp` 改为直接读 cpuid；sentry-native 的 crashpad 在 Linux 上要 libcurl 头文件，CI 与 manylinux 脚本加装 `libcurl4-openssl-dev` / `libcurl-devel`（原来用 NCNN 时 glslang 等包顺带装上了，所以没暴露）。cmake 3.16 不认 `FetchContent` 的 `DOWNLOAD_EXTRACT_TIMESTAMP`，要 3.24+（CI 的 ubuntu-24.04 是 3.28，不受影响）。
 - `docext.node` 在 Ubuntu 20.04 上编出来最高要 GLIBC_2.29（`log` / `pow` / `log2`），ORT 库 2.28；manylinux_2_28 构建照计划另做。
 - `compare-backends.mjs`（同 8 篇 86 页、20 张表）：CPU 版面 453 ms/页、表格 123 ms/表。WebGPU 需要先装 GRID 驱动（470.256，云助手 `grid_driver_install` 插件）和 `libvulkan1`，之后 Dawn 走 Vulkan：版面 **166 ms/页、1992/1992**，表格 **60 ms/表、20/20、540/540**，与 CPU 完全一致。没装驱动时 WebGPU 报「No supported adapters」，会话创建失败，退 CPU 即可。
-- 结论：Linux 默认仍是 CPU（`gpu_provider()` 返回 cpu），WebGPU 在有驱动的 Linux 上可用且结果一致，是否默认开留待决定（要先处理「没 Vulkan 时干净退 CPU」与首包体积，ORT 的 WebGPU 后端已在库里）。
+- **12-02 改为 Linux 默认试 WebGPU**（用户定，`7d97dde1`），三层兜底：
+  1. 只在 ORT 列出 NVIDIA / AMD / Intel 的 GPU 时才试（`GetHardwareDevices` 按 PCI 列；阿里云无 GPU 机只有虚拟显卡 Cirrus 0x1013，Mesa 的软件 Vulkan 不算设备），无 GPU 的机器不付任何代价。
+  2. GPU 会话建好后先跑一次空白输入，抛错就关掉、用 CPU，并记原因（`8c266953`；Windows WebGPU 那种「会话能建、推理报错」也接住，同时保护 Windows 的 DirectML）。
+  3. WebGPU 再跑一次（着色器已编译）与 CPU 比时间，慢就用 CPU：有 GPU 但没装它的 Vulkan 驱动时，Dawn 会拿到 Mesa 的 llvmpipe（软件实现），结果对、但比 CPU 慢 12–16 倍。
+- 实测（阿里云东京，12-02）：A10 + GRID 驱动 → 版面与表格都在 WebGPU，版面 231–243 ms/页（同机 CPU 约 500）；同机只留 lavapipe（Ubuntu 20.04 的 Mesa 21）→ Dawn 拒绝该适配器，退 CPU；同机无 Vulkan ICD → 退 CPU；Ubuntu 24.04（Mesa 25，Dawn 接受 llvmpipe）→ 第 3 层生效，版面 6,445 对 542 ms、表格 1,694 对 130 ms，退 CPU，代价是初始化多 20 s 左右（只在「有 GPU 没驱动」这种机器上）；8 核 `ecs.g8a.2xlarge`（无 GPU，Ubuntu 24.04 + Mesa）→ 第 1 层直接走 CPU。另在该机上手动跑 WebGPU（llvmpipe）验了对错：72/72、85/85，版面 8,285 ms/页、表格 3,039 ms/表，即软件实现确实不能用。
+- 没测的：Intel / AMD 消费级显卡（阿里云东京没有这类实例，AMD 的 ga1 在已查的 9 个地域都无货）。第 2、3 层对它们同样成立，驱动不对时最坏是退 CPU。
 
 **Windows 实测（12-01，同规格 `ecs.sgn7i-vws-m8.4xlarge` 抢占式，Windows Server 2022、GRID 475.14（A10-8Q）、只装 VS 2022 Build Tools）**：
 
@@ -130,7 +135,7 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 **未做 / 待验证**：
 
 - Windows（§4）：构建、冒烟、`compare-backends.mjs --ep dml --ep webgpu`、桌面安装包首装。
-- Linux：构建与冒烟（含 manylinux 脚本，已去掉 Vulkan / glslang 依赖），CPU 上的提取。
+- ~~Linux：构建与冒烟、CPU 上的提取~~（12-01 / 12-02 在阿里云测过，见上）；manylinux 脚本还没跑。
 - CI：所有工作流的改动都没跑过（GitHub Actions、CircleCI）。推送前本机能验的已验完。
 - docext 版本号（0.5.1）与发布；发布后根目录 `package.json` 的 `@citemine/docext` 才能升到新版（现在打包走本地构建）。
 
@@ -141,7 +146,7 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 - Linux 降 glibc 门槛：manylinux 构建去掉 NCNN 后只剩 MuPDF 要编；带的 `libonnxruntime.so.1` 最高要 GLIBC_2.28（12-01 用 `objdump -T` 查），低于 impit 的 2.34，不抬高门槛。
 - 安装体积：SEA 整包 749 → 698 MB（macOS）；TATR 权重 55 MB（NCNN）→ 58 MB（ONNX，fp16 存）。
 - Docker 镜像：不再装 libvulkan1、libgomp1。
-- 公开文档：README 与网站「本地加速」表里 Linux 的 Vulkan 去掉（Linux 现在是 CPU），致谢里去掉 ncnn。
+- 公开文档：README 与网站「本地加速」表里 Linux 改为「WebGPU（需显卡的 Vulkan 驱动）或 CPU」，致谢里去掉 ncnn。
 
 ## 7. 下一步
 

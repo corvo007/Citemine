@@ -6,14 +6,14 @@
 
 ```
 PDF → MuPDF（渲染 / 结构化文字 / 嵌入图片）
-    → PP-DocLayoutV3（ORT：DML / CoreML ML Program / CPU，25 类版面）
+    → PP-DocLayoutV3（ORT：DML / CoreML ML Program / Linux 有 GPU 时 WebGPU / CPU，25 类版面）
     → TATR（ORT，同上；`tatr_structure.onnx`，权重以 fp16 存、加载时转 fp32；11-11 起默认 PubTables-v2 微调版，表头框按重叠去重）+ MuPDF 文字匹配 → Markdown 表格
     → PostProcessor → ParaSplit → TextAssembler → ContentRegion[]
 ```
 
 最后一行的 TS 后处理在 `src/Providers/OCR/`，不在本包；native addon 只经 `src/Lib/Docext.ts` 加载。
 
-包在 `packages/docext/`，GitHub Actions 三平台预编译（win32-x64、darwin-arm64、linux-x64；12-01 起不发 Intel Mac）；模型在 `resources/models/`（Git LFS）。有 GPU 用 GPU，否则 CPU，`CITEMINE_FORCE_CPU=1` 强制 CPU。**进程里唯一的推理运行时**：ORT 1.31.1 随平台包放在 `docext.node` 旁（库取自 `onnxruntime-node` 的 npm 包、头文件取自 NuGet，见 `setup-deps.mjs`；NuGet 的 Windows / Linux 版只有 CPU），addon 不链接它，`initOnnxRuntime` 按路径打开、按名字取 `OrtGetApiBase`；头文件版本不能高于运行库。会话选项（CoreML ML Program 与编译缓存、DirectML、WebGPU）只在 `ort_runtime.cpp` 一处；宿主自己的模型（语篇分类器）用 `createSession` / `runSession`。addon 被几个线程各自加载：抽取模型与 MuPDF 归调用 `initLayout` 的那个线程，别的线程退出不碰它们；ORT 环境在最后一个线程退出后才释放（`docs/plans/2026-12-01-unified-inference-runtime.md`）。
+包在 `packages/docext/`，GitHub Actions 三平台预编译（win32-x64、darwin-arm64、linux-x64；12-01 起不发 Intel Mac）；模型在 `resources/models/`（Git LFS）。有 GPU 用 GPU，否则 CPU，`CITEMINE_FORCE_CPU=1` 强制 CPU。**进程里唯一的推理运行时**：ORT 1.31.1 随平台包放在 `docext.node` 旁（库取自 `onnxruntime-node` 的 npm 包、头文件取自 NuGet，见 `setup-deps.mjs`；NuGet 的 Windows / Linux 版只有 CPU），addon 不链接它，`initOnnxRuntime` 按路径打开、按名字取 `OrtGetApiBase`；头文件版本不能高于运行库。会话选项（CoreML ML Program 与编译缓存、DirectML、WebGPU）与「要 GPU 时先试、空白输入跑不通或（WebGPU）比 CPU 慢就退 CPU」只在 `ort_runtime.cpp` 一处；宿主自己的模型（语篇分类器）用 `createSession` / `runSession`。addon 被几个线程各自加载：抽取模型与 MuPDF 归调用 `initLayout` 的那个线程，别的线程退出不碰它们；ORT 环境在最后一个线程退出后才释放（`docs/plans/2026-12-01-unified-inference-runtime.md`）。
 
 ## 教训（全文见 `docs/architecture-lessons.md`）
 

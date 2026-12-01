@@ -195,7 +195,7 @@ MCP 服务与桌面应用共用同一本地文献库与后台守护进程；`com
 | :--- | :--- | :--- | :--- |
 | **macOS** | `.dmg` | Apple Silicon（暂不支持 Intel） | CoreML / Metal |
 | **Windows** | `.exe`（安装向导） | Windows 10 / 11 x64 | DirectML |
-| **Linux** | `.AppImage` | x64 | CPU |
+| **Linux** | `.AppImage` | x64 | WebGPU（需显卡的 Vulkan 驱动）或 CPU |
 
 **1. 下载并安装。** 前往 [Releases](https://github.com/corvo007/Citemine/releases) 下载对应系统的安装包。开源构建暂未进行商业签名与公证，首次启动时系统将提示一次确认：
 

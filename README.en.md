@@ -195,7 +195,7 @@ Three steps to your first sourced answer: **Install the app → Configure an API
 | :--- | :--- | :--- | :--- |
 | **macOS** | `.dmg` | Apple Silicon (Intel not supported yet) | CoreML / Metal |
 | **Windows** | `.exe` (installer) | Windows 10 / 11 x64 | DirectML |
-| **Linux** | `.AppImage` | x64 | CPU |
+| **Linux** | `.AppImage` | x64 | WebGPU (needs the GPU's Vulkan driver) or CPU |
 
 **1. Install the app.** Download the installer for your OS from [Releases](https://github.com/corvo007/Citemine/releases). Open-source release builds are not commercially signed or notarized yet, so your OS prompts once on first launch:
 
