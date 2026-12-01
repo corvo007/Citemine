@@ -45,6 +45,9 @@ async function health() {
 try {
   application = await electron.launch({ executablePath: executable, args, env, timeout: 45_000 });
   let page = await application.firstWindow();
+  // The window opens on a starting page (a data: URL that also says CiteMine) while the service starts;
+  // wait for the service's page itself.
+  await page.waitForURL(`${origin}/**`, { timeout: 120_000 });
   await page.waitForLoadState("domcontentloaded");
   await page.getByText("CiteMine", { exact: false }).first().waitFor();
   assert.equal((await health()).dataDir, dataDir);
