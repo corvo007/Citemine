@@ -5,6 +5,7 @@
 #include <napi.h>
 #define ORT_API_MANUAL_INIT
 #include <onnxruntime_cxx_api.h>
+#include <functional>
 #include <map>
 #include <string>
 
@@ -28,14 +29,17 @@ Ort::Session* open_session(const std::string& modelPath, const Ort::SessionOptio
 
 // A model on the GPU provider when wanted and it takes the model, else on the CPU; `provider` is
 // the one it runs on and `fallbackReason` why the GPU one was refused. coremlFreeDimensions applies
-// to the CoreML attempt only.
+// to the CoreML attempt only. `warmUp` runs one inference on the session before it is kept: a GPU
+// session that loads but cannot run the model (Windows WebGPU on the layout model: GatherND out of
+// range) falls back to the CPU here instead of failing the first page.
 struct OpenedSession {
     Ort::Session* session;
     std::string provider;
     std::string fallbackReason;
 };
 OpenedSession open_preferring_gpu(const std::string& modelPath, bool wantGpu, int threads, const std::string& cacheDir,
-                                  const std::map<std::string, int64_t>& coremlFreeDimensions);
+                                  const std::map<std::string, int64_t>& coremlFreeDimensions,
+                                  const std::function<void(Ort::Session&)>& warmUp);
 
 // ORT's view of the machine's GPUs and NPUs (name, vendor and device IDs, kind), for diagnostics.
 void describe_ort_devices(Napi::Object& out);

@@ -123,21 +123,26 @@ Ort::Session* open_session(const std::string& modelPath, const Ort::SessionOptio
 }
 
 OpenedSession open_preferring_gpu(const std::string& modelPath, bool wantGpu, int threads, const std::string& cacheDir,
-                                  const std::map<std::string, int64_t>& coremlFreeDimensions) {
+                                  const std::map<std::string, int64_t>& coremlFreeDimensions,
+                                  const std::function<void(Ort::Session&)>& warmUp) {
     const std::string gpu = gpu_provider();
     std::string reason;
     if (wantGpu && gpu != "cpu") {
+        std::unique_ptr<Ort::Session> session;
         try {
-            Ort::Session* session = open_session(
+            session.reset(open_session(
                 modelPath, session_options(gpu, threads, cacheDir, gpu == "coreml" ? coremlFreeDimensions
-                                                                                   : std::map<std::string, int64_t>{}));
-            return {session, gpu, ""};
+                                                                                   : std::map<std::string, int64_t>{})));
+            if (warmUp) warmUp(*session);
+            return {session.release(), gpu, ""};
         } catch (const std::exception& error) {
-            std::fprintf(stderr, "GPU provider unavailable for %s; using CPU: %s\n", modelPath.c_str(), error.what());
+            std::fprintf(stderr, "GPU provider unusable for %s; using CPU: %s\n", modelPath.c_str(), error.what());
             reason = error.what();
         }
     }
-    return {open_session(modelPath, session_options("cpu", threads, "", {})), "cpu", reason};
+    std::unique_ptr<Ort::Session> cpu(open_session(modelPath, session_options("cpu", threads, "", {})));
+    if (warmUp) warmUp(*cpu);
+    return {cpu.release(), "cpu", reason};
 }
 
 void describe_ort_devices(Napi::Object& out) {

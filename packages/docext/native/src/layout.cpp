@@ -178,15 +178,16 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
         // NeuralNetwork path, where 299.96 rounds to 300 and GatherND fails.
         const std::map<std::string, int64_t> batchOfOne = {
             {"DynamicDimension.0", 1}, {"DynamicDimension.1", 1}, {"DynamicDimension.2", 1}};
-        OpenedSession opened = open_preferring_gpu(modelPath, useGpu, 4, cacheDir, batchOfOne);
+        // The first prediction specializes the compiled model for this device (about 0.8 s on
+        // CoreML); a blank page pays it here, during warm-up, instead of the first real page.
+        const std::vector<uint8_t> blank(800 * 800 * 3, 255);
+        OpenedSession opened = open_preferring_gpu(modelPath, useGpu, 4, cacheDir, batchOfOne,
+                                                   [&](Ort::Session& s) { run_layout(s, blank, 800, 800, 1.0f); });
         delete g_layout_session;
         g_layout_session = opened.session;
         g_layout_backend = provider_title(opened.provider);
         g_layout_fallback_reason = opened.fallbackReason;
         ++g_layout_generation;
-        // The first prediction specializes the compiled model for this device (about 0.8 s on
-        // CoreML); a blank page pays it here, during warm-up, instead of the first real page.
-        run_layout(*g_layout_session, std::vector<uint8_t>(800 * 800 * 3, 255), 800, 800, 1.0f);
         if (!cacheDir.empty()) prune_model_cache(cacheDir);
     } catch (const Ort::Exception& e) {
         Napi::Error::New(env, std::string("ORT init failed: ") + e.what()).ThrowAsJavaScriptException();

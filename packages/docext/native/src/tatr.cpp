@@ -28,6 +28,33 @@ static std::mutex g_tatr_mutex;
 static std::mutex g_tatr_run_mutex;
 static uint64_t g_tatr_generation = 0;
 
+namespace {
+
+// One inference on a crop of packed RGB: logits [125, 7] and boxes [125, 4], checked.
+std::vector<Ort::Value> run_tatr(Ort::Session& session, const std::vector<uint8_t>& pixels, int width, int height) {
+    float scale[3], bias[3];
+    for (int c = 0; c < 3; ++c) {
+        scale[c] = 1.0f / (IMAGENET_STD[c] * 255.0f);
+        bias[c] = -IMAGENET_MEAN[c] / IMAGENET_STD[c];
+    }
+    std::vector<float> image = rgb_to_chw(pixels.data(), width, height, TATR_SIZE, scale, bias);
+    Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+    const std::array<int64_t, 4> dims = {1, 3, TATR_SIZE, TATR_SIZE};
+    Ort::Value input = Ort::Value::CreateTensor<float>(memory, image.data(), image.size(), dims.data(), dims.size());
+    const char* inputNames[] = {"in0"};
+    const char* outputNames[] = {"out0", "out1"};
+    auto outputs = session.Run(Ort::RunOptions{nullptr}, inputNames, &input, 1, outputNames, 2);
+    if (outputs.size() != 2 ||
+        outputs[0].GetTensorTypeAndShapeInfo().GetElementCount() != TATR_NUM_QUERIES * TATR_NUM_CLASSES ||
+        outputs[1].GetTensorTypeAndShapeInfo().GetElementCount() != TATR_NUM_QUERIES * 4 ||
+        outputs[0].GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
+        outputs[1].GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)
+        throw std::runtime_error("TATR output shape or dtype is invalid");
+    return outputs;
+}
+
+}  // namespace
+
 // initTatr(modelPath, useGpu, cacheDir?): after initOnnxRuntime.
 Napi::Value InitTatr(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
@@ -37,7 +64,10 @@ Napi::Value InitTatr(const Napi::CallbackInfo& info) {
     std::lock_guard<std::mutex> run(g_tatr_run_mutex);
     std::lock_guard<std::mutex> lock(g_tatr_mutex);
     try {
-        OpenedSession opened = open_preferring_gpu(modelPath, useGpu, 4, cacheDir, {});
+        // A blank crop, so a GPU provider that loads the model but cannot run it is refused here.
+        const std::vector<uint8_t> blank(TATR_SIZE * TATR_SIZE * 3, 255);
+        OpenedSession opened = open_preferring_gpu(modelPath, useGpu, 4, cacheDir, {},
+                                                   [&](Ort::Session& s) { run_tatr(s, blank, TATR_SIZE, TATR_SIZE); });
         delete g_tatr_session;
         g_tatr_session = opened.session;
         g_tatr_backend = provider_title(opened.provider);
@@ -77,24 +107,7 @@ public:
                                                  std::to_string(height_));
         }
 
-        float scale[3], bias[3];
-        for (int c = 0; c < 3; ++c) {
-            scale[c] = 1.0f / (IMAGENET_STD[c] * 255.0f);
-            bias[c] = -IMAGENET_MEAN[c] / IMAGENET_STD[c];
-        }
-        std::vector<float> image = rgb_to_chw(pixels_.data(), width_, height_, TATR_SIZE, scale, bias);
-        Ort::MemoryInfo memory = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-        const std::array<int64_t, 4> dims = {1, 3, TATR_SIZE, TATR_SIZE};
-        Ort::Value input = Ort::Value::CreateTensor<float>(memory, image.data(), image.size(), dims.data(), dims.size());
-        const char* inputNames[] = {"in0"};
-        const char* outputNames[] = {"out0", "out1"};
-        auto outputs = session->Run(Ort::RunOptions{nullptr}, inputNames, &input, 1, outputNames, 2);
-        if (outputs.size() != 2 ||
-            outputs[0].GetTensorTypeAndShapeInfo().GetElementCount() != TATR_NUM_QUERIES * TATR_NUM_CLASSES ||
-            outputs[1].GetTensorTypeAndShapeInfo().GetElementCount() != TATR_NUM_QUERIES * 4 ||
-            outputs[0].GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
-            outputs[1].GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)
-            throw std::runtime_error("TATR output shape or dtype is invalid");
+        auto outputs = run_tatr(*session, pixels_, width_, height_);
 
         // logits [125, 7], boxes [125, 4]
         const int nq = TATR_NUM_QUERIES;
