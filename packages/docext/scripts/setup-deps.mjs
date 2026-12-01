@@ -172,7 +172,8 @@ if (existsSync(join(mupdfDir, "include"))) {
     if (existsSync(vswhere)) {
       try {
         const result = execSync(
-          `"${vswhere}" -latest -requires Microsoft.Component.MSBuild -find "MSBuild\\**\\Bin\\MSBuild.exe"`,
+          // -products *: without it vswhere skips a standalone Build Tools install.
+          `"${vswhere}" -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\\**\\Bin\\MSBuild.exe"`,
           { encoding: "utf8" },
         ).trim();
         if (result) msbuild = result.split("\n")[0].trim();
@@ -185,7 +186,8 @@ if (existsSync(join(mupdfDir, "include"))) {
         "C:/Program Files (x86)/Microsoft Visual Studio",
       ];
       outer: for (const vs of vsRoots) {
-        for (const ver of [18, 17, 16]) {
+        // VS 2022 and later install under the year; older layouts under the major version.
+        for (const ver of ["2026", "2022", 18, 17, 16]) {
           for (const ed of ["BuildTools", "Enterprise", "Professional", "Community"]) {
             const candidate = join(vs, String(ver), ed, "MSBuild", "Current", "Bin", "MSBuild.exe");
             if (existsSync(candidate)) { msbuild = candidate; break outer; }
