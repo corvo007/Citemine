@@ -109,6 +109,22 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 - 冒烟：`smoke-test.mjs` 新增加载 ORT 库并跑一个单节点模型（`test/add.onnx`，86 字节），非 ASCII 路径改为从中文目录加载 ORT 库与模型。
 - 打包：`dist/` 与 SEA 都能构建，SEA 旁 `node_modules` 少 54 MB（299 → 245 MB，106 个包），整包 749 → 698 MB；SEA 目录里的 docext 能加载 ORT、跑版面与语篇会话。SEA 守护进程本身没在本机跑（Homebrew Node 没有 SEA fuse）。
 
+**Linux 实测（12-01，阿里云东京 `ecs.sgn7i-vws-m8.4xlarge` 抢占式：16 vCPU、1/3 张 A10（A10-8Q）、Ubuntu 20.04、GCC 9、glibc 2.31）**：
+
+- 从源码构建通过、`smoke-test.mjs` 全过。两处要改才编得过，都已提交：GCC 9 的 `__builtin_cpu_supports` 不认 `f16c` / `avxvnni`，`cpu_info.cpp` 改为直接读 cpuid；sentry-native 的 crashpad 在 Linux 上要 libcurl 头文件，CI 与 manylinux 脚本加装 `libcurl4-openssl-dev` / `libcurl-devel`（原来用 NCNN 时 glslang 等包顺带装上了，所以没暴露）。cmake 3.16 不认 `FetchContent` 的 `DOWNLOAD_EXTRACT_TIMESTAMP`，要 3.24+（CI 的 ubuntu-24.04 是 3.28，不受影响）。
+- `docext.node` 在 Ubuntu 20.04 上编出来最高要 GLIBC_2.29（`log` / `pow` / `log2`），ORT 库 2.28；manylinux_2_28 构建照计划另做。
+- `compare-backends.mjs`（同 8 篇 86 页、20 张表）：CPU 版面 453 ms/页、表格 123 ms/表。WebGPU 需要先装 GRID 驱动（470.256，云助手 `grid_driver_install` 插件）和 `libvulkan1`，之后 Dawn 走 Vulkan：版面 **166 ms/页、1992/1992**，表格 **60 ms/表、20/20、540/540**，与 CPU 完全一致。没装驱动时 WebGPU 报「No supported adapters」，会话创建失败，退 CPU 即可。
+- 结论：Linux 默认仍是 CPU（`gpu_provider()` 返回 cpu），WebGPU 在有驱动的 Linux 上可用且结果一致，是否默认开留待决定（要先处理「没 Vulkan 时干净退 CPU」与首包体积，ORT 的 WebGPU 后端已在库里）。
+
+**Windows 实测（12-01，同规格 `ecs.sgn7i-vws-m8.4xlarge` 抢占式，Windows Server 2022、GRID 475.14（A10-8Q）、只装 VS 2022 Build Tools）**：
+
+- 干净机器上从源码构建要改两处，都已提交：`setup-deps.mjs` 找不到单独安装的 Build Tools 的 MSBuild（vswhere 少 `-products *`，回退路径按 `17/` 而 VS 2022 装在 `2022/`）；MuPDF 1.27 的工程写死 v142 工具集，只有 v143 时 MSBuild 报 MSB8020，改为没有 v142 就用 MSBuild 带的最新工具集（CircleCI 镜像两个都有，所以没暴露过）。
+- `smoke-test.mjs` 一开始在最后删临时目录时报 EBUSY：只读 PDF、没加载模型的线程 `dispose()` 不关 MuPDF 的文档（抽取模型与 MuPDF 归调用 `initLayout` 的线程），Windows 删不掉打开着的文件。改为归第一个加载模型或打开文档的线程，已提交。之后冒烟全过，改名的 node.exe（模拟 SEA）也全过。
+- `compare-backends.mjs`（同 8 篇 86 页、20 张表），CPU 版面 469 ms/页、表格 130 ms/表：
+  - **DirectML（1.31.1，即 §4 要验的）：版面 100 ms/页、1992/1992；表格 44 ms/表、20/20、540/540，与 CPU 完全一致。** 「1.24 起 DirectML 回归」在 1.31.1 上不存在，§4 的推断成立；Windows 默认后端保持 DirectML。
+  - WebGPU：版面模型推理失败（`GatherND.2 invalid index 797`），Windows 上不能用作版面后端。
+- 默认路径（`init()` 不加参数）：版面与表格都落在 DML，没有回退原因；`getSystemInfo` 报 GPU「NVIDIA A10-8Q」、AVX-512 等 CPU 特性；一篇 33 页 PDF 走完版面 + 表格后 `dispose()` 正常。
+
 **顺带修的**：`extractImages` 在只有 alpha 的图像遮罩上让进程崩溃（MuPDF 1.27 `fast_gray_to_rgb` 越界读，`5f8866da` 第 2 页可复现，0.4.2 与本分支改动前同样崩），改为跳过没有颜色空间的像素图。
 
 **未做 / 待验证**：
