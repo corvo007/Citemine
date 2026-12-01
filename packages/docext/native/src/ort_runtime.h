@@ -14,7 +14,8 @@ Ort::Env* shared_ort_env();
 std::string ort_version();
 
 // Execution providers: "cpu", "coreml", "dml", "webgpu". gpu_provider() is the one each model uses
-// when a GPU is wanted: CoreML on macOS, DirectML on Windows, none ("cpu") on Linux.
+// when a GPU is wanted: CoreML on macOS, DirectML on Windows, WebGPU on Linux when an NVIDIA, AMD or
+// Intel GPU is present (else "cpu"). Call after initOnnxRuntime.
 const char* gpu_provider();
 // The name diagnostics report for a provider: "CoreML", "DML", "WebGPU", "CPU".
 const char* provider_title(const std::string& provider);

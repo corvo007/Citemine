@@ -7,6 +7,7 @@
 #ifndef _WIN32
 #include <dlfcn.h>
 #endif
+#include <chrono>
 #include <cstdio>
 #include <memory>
 #include <mutex>
@@ -64,13 +65,38 @@ std::string ort_version() {
     return g_base ? g_base->GetVersionString() : "";
 }
 
+namespace {
+
+// A GPU of a vendor whose Vulkan drivers WebGPU can use. ORT lists PCI devices, so a CPU-only machine
+// shows only its virtual display (Cirrus 0x1013 on Alibaba Cloud) and Mesa's software Vulkan is not a
+// device at all.
+bool has_vendor_gpu() {
+    Ort::Env* env = shared_ort_env();
+    if (!env) return false;
+    for (const Ort::ConstHardwareDevice& device : env->GetHardwareDevices()) {
+        const uint32_t vendor = device.VendorId();
+        if (device.Type() == OrtHardwareDeviceType_GPU && (vendor == 0x10de || vendor == 0x1002 || vendor == 0x8086))
+            return true;
+    }
+    return false;
+}
+
+double timed_ms(const std::function<void(Ort::Session&)>& run, Ort::Session& session) {
+    const auto started = std::chrono::steady_clock::now();
+    run(session);
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+}
+
+}  // namespace
+
 const char* gpu_provider() {
 #if defined(__APPLE__)
     return "coreml";
 #elif defined(_WIN32)
     return "dml";
 #else
-    return "cpu";
+    // WebGPU over Vulkan, only where a vendor GPU is present (open_preferring_gpu also times it).
+    return has_vendor_gpu() ? "webgpu" : "cpu";
 #endif
 }
 
@@ -134,6 +160,22 @@ OpenedSession open_preferring_gpu(const std::string& modelPath, bool wantGpu, in
                 modelPath, session_options(gpu, threads, cacheDir, gpu == "coreml" ? coremlFreeDimensions
                                                                                    : std::map<std::string, int64_t>{})));
             if (warmUp) warmUp(*session);
+            // WebGPU can land on a software adapter: a machine with a GPU but without its Vulkan driver
+            // gets Mesa's llvmpipe, which gives the right answers 16-20 times slower than the CPU
+            // provider (Alibaba Cloud, 12-01). Keep the GPU session only if its second run (shaders
+            // compiled) beats the CPU's.
+            if (gpu == "webgpu" && warmUp) {
+                const double gpuMs = timed_ms(warmUp, *session);
+                std::unique_ptr<Ort::Session> cpu(open_session(modelPath, session_options("cpu", threads, "", {})));
+                const double cpuMs = timed_ms(warmUp, *cpu);
+                if (gpuMs >= cpuMs) {
+                    reason = "WebGPU took " + std::to_string(static_cast<int>(gpuMs)) + " ms against the CPU's " +
+                             std::to_string(static_cast<int>(cpuMs)) + " ms (a software adapter?)";
+                    std::fprintf(stderr, "GPU provider slower than the CPU for %s; using CPU: %s\n", modelPath.c_str(),
+                                 reason.c_str());
+                    return {cpu.release(), "cpu", reason};
+                }
+            }
             return {session.release(), gpu, ""};
         } catch (const std::exception& error) {
             std::fprintf(stderr, "GPU provider unusable for %s; using CPU: %s\n", modelPath.c_str(), error.what());
