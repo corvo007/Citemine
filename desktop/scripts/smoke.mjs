@@ -165,14 +165,21 @@ try {
   // reached its idle timeout, after which there was no daemon left to check (27 s, 12-02).
   const quitStarted = Date.now();
   const electronProcess = application.process();
-  const exited = new Promise((resolve) => electronProcess.once("exit", resolve));
+  const exited = new Promise((resolve) => electronProcess.once("exit", (code, signal) => resolve({ code, signal })));
   await application.evaluate(({ app }) => setTimeout(() => app.quit(), 0));
-  await Promise.race([
+  let quitTimer;
+  const exit = await Promise.race([
     exited,
-    delay(30_000).then(() => {
-      throw new Error(`Electron did not quit within 30 s\n${daemonLogTail()}`);
+    new Promise((_, reject) => {
+      quitTimer = setTimeout(
+        () => reject(new Error(`Electron did not quit within 30 s\n${daemonLogTail()}`)),
+        30_000,
+      );
     }),
-  ]);
+  ]).finally(() => clearTimeout(quitTimer));
+  // A crash while quitting would pass the checks below: the daemon runs on without the shell.
+  if (exit.code !== 0 || exit.signal != null)
+    throw new Error(`Electron quit with code ${exit.code}, signal ${exit.signal}\n${daemonLogTail()}`);
   application = undefined;
   console.log(`Electron quit in ${Date.now() - quitStarted} ms`);
   try {
