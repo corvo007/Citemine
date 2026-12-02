@@ -128,6 +128,10 @@ if (existsSync(ortStamp) && readFileSync(ortStamp, "utf8").trim() === ortStampVa
   rmSync(ortDir, { recursive: true, force: true });
   cpSync(join(tmp, "ort", "build", "native", "include"), join(ortDir, "include"), { recursive: true });
 
+  if (ORT_NODE_SHA256[ORT_VERSION] == null) {
+    console.error(`[error] onnxruntime-node ${ORT_VERSION} has no pinned sha256 in ORT_NODE_SHA256`);
+    process.exit(1);
+  }
   download(
     `https://registry.npmjs.org/onnxruntime-node/-/onnxruntime-node-${ORT_VERSION}.tgz`,
     join(tmp, "ort-node.tgz"),
@@ -172,12 +176,15 @@ if (existsSync(join(mupdfDir, "include"))) {
     if (existsSync(vswhere)) {
       try {
         const result = execSync(
-          // -products *: without it vswhere skips a standalone Build Tools install.
-          `"${vswhere}" -latest -products * -requires Microsoft.Component.MSBuild -find "MSBuild\\**\\Bin\\MSBuild.exe"`,
+          // -products *: without it vswhere skips a standalone Build Tools install. The C++ tools too: a
+          // Build Tools install with MSBuild but no compiler (CircleCI's VS 2026) must not win as -latest.
+          `"${vswhere}" -latest -products * -requires Microsoft.Component.MSBuild Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "MSBuild\\**\\Bin\\MSBuild.exe"`,
           { encoding: "utf8" },
         ).trim();
         if (result) msbuild = result.split("\n")[0].trim();
-      } catch {}
+      } catch (error) {
+        console.warn(`[warn] vswhere found no MSBuild with the C++ tools: ${error.message}`);
+      }
     }
     if (!msbuild) {
       // Fallback: scan known paths (local dev machines)
@@ -190,13 +197,14 @@ if (existsSync(join(mupdfDir, "include"))) {
         for (const ver of ["2026", "2022", 18, 17, 16]) {
           for (const ed of ["BuildTools", "Enterprise", "Professional", "Community"]) {
             const candidate = join(vs, String(ver), ed, "MSBuild", "Current", "Bin", "MSBuild.exe");
-            if (existsSync(candidate)) { msbuild = candidate; break outer; }
+            const compiler = join(vs, String(ver), ed, "VC", "Tools", "MSVC");
+            if (existsSync(candidate) && existsSync(compiler)) { msbuild = candidate; break outer; }
           }
         }
       }
     }
     if (!msbuild) {
-      console.error("[error] MSBuild not found. Install VS Build Tools 2022+.");
+      console.error("[error] MSBuild with the C++ tools not found. Install VS Build Tools 2022+ with the C++ workload.");
       process.exit(1);
     }
     // MuPDF's projects name the VS 2019 toolset (v142). A machine with only a newer Build Tools has

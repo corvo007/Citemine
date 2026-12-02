@@ -108,7 +108,7 @@ jobs:
           mkdir -p artifacts
           cp packages/docext/native/build/Release/docext.node artifacts/
           cp packages/docext/native/build/Release/*onnxruntime* artifacts/
-          cp packages/docext/native/build/Release/DirectML.dll packages/docext/native/build/Release/dxcompiler.dll artifacts/ 2>/dev/null || true
+          if [ "${{ matrix.platform }}" = "win32" ]; then cp packages/docext/native/build/Release/DirectML.dll packages/docext/native/build/Release/dxcompiler.dll artifacts/; fi
           if [ "${{ matrix.platform }}" = "darwin" ]; then codesign --force --sign - artifacts/docext.node; fi
           ls -lh artifacts/
 
