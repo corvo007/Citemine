@@ -136,17 +136,24 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 
 - 本地先用 act 在阿里云 Linux 机上跑了 `docext-build`（Linux 任务各步都过，只有 upload-artifact 因不在 GitHub 而失败）、`docext-publish` dry run（Linux 平台包内容正确：`docext.node`、`libonnxruntime.so.1`、`crashpad_handler`，50.5 MB）、`package`（到 SEA 冒烟都过）。
 - GitHub：`docext-build` 三平台过（Windows 一次因 GitHub 下载 sentry-native 返回 618 失败，重跑过）；`docext-publish` dry run 三平台过；正式发布 run 46696028045 三平台 + 主包全过。npm 上 `@citemine/docext@0.5.1`（optionalDependencies 三个平台包）、`docext-darwin-arm64` 89 MB、`docext-linux-x64` 94 MB、`docext-win32-x64` 111 MB（解包）。macOS 上从 npm 全新安装后 `init()`、版面、会话都跑通（CoreML）。
-- `package` 工作流的桌面冒烟（`desktop/scripts/smoke.mjs`）自 10-28 加入以来在 GitHub 上没有成功过：先修了「起始页也含 CiteMine，测试没等服务页就查 /health」（`442c9c78`，macOS 本机八项全过）；GitHub 上 Linux 仍在「第二个实例退出码 null」、Windows 在「退出 Electron 后守护进程可用」处失败，与 docext 无关，单独排查（§7）。
+- `package` 工作流（SEA + 桌面安装包 + 两种冒烟）12-02 **首次三平台全绿**（run 46711631748）。桌面冒烟自 10-28 加入以来在 GitHub 上没有成功过，修的都是测试与 CI，不是应用：
+  - 窗口先显示 data: 起始页（也含「CiteMine」），测试没等服务页就查 `/health`；macOS 在 Dock 重开后同样要等服务页（`442c9c78`、`f839ec50`）。
+  - Linux：Ubuntu 24.04 限制非特权用户命名空间，Chromium 退回 setuid 沙箱，解包出的 `chrome-sandbox` 不是 root 4755，第二个实例被 SIGTRAP 终止；CI 在冒烟前 `chown root` + `chmod 4755`（装好的 AppImage 自己处理）。
+  - 退出 Electron：Playwright 的 `close()` 要等它的管道关闭，而壳启动的守护进程继承了这些管道，`close()` 直到守护进程空闲超时退出才返回（Linux 27 s），之后已无守护进程可查；改为在壳里 `app.quit()` 并等 Electron 进程本身退出（macOS 132 ms）。另给 `close()` 加 30 s 上限、冒烟步骤 15 分钟超时，免得一次卡住占满一小时。
+  - SEA 冒烟失败时打出守护进程日志（Windows 有一次只报「Unable to start the CiteMine service」，前后两次同步骤都过，像偶发）。
 
 **发布（12-02）**：
 
 - 本地先用 act 在阿里云 Linux 机上跑了 `docext-build`（Linux 任务各步都过，只有 upload-artifact 因不在 GitHub 而失败）、`docext-publish` dry run（Linux 平台包内容正确：`docext.node`、`libonnxruntime.so.1`、`crashpad_handler`，50.5 MB）、`package`（到 SEA 冒烟都过）。
 - GitHub：`docext-build` 三平台过（Windows 一次因 GitHub 下载 sentry-native 返回 618 失败，重跑过）；`docext-publish` dry run 三平台过；正式发布 run 46696028045 三平台 + 主包全过。npm 上 `@citemine/docext@0.5.1`（optionalDependencies 三个平台包）、`docext-darwin-arm64` 89 MB、`docext-linux-x64` 94 MB、`docext-win32-x64` 111 MB（解包）。macOS 上从 npm 全新安装后 `init()`、版面、会话都跑通（CoreML）。
-- `package` 工作流的桌面冒烟（`desktop/scripts/smoke.mjs`）自 10-28 加入以来在 GitHub 上没有成功过：先修了「起始页也含 CiteMine，测试没等服务页就查 /health」（`442c9c78`，macOS 本机八项全过）；GitHub 上 Linux 仍在「第二个实例退出码 null」、Windows 在「退出 Electron 后守护进程可用」处失败，与 docext 无关，单独排查（§7）。
+- `package` 工作流（SEA + 桌面安装包 + 两种冒烟）12-02 **首次三平台全绿**（run 46711631748）。桌面冒烟自 10-28 加入以来在 GitHub 上没有成功过，修的都是测试与 CI，不是应用：
+  - 窗口先显示 data: 起始页（也含「CiteMine」），测试没等服务页就查 `/health`；macOS 在 Dock 重开后同样要等服务页（`442c9c78`、`f839ec50`）。
+  - Linux：Ubuntu 24.04 限制非特权用户命名空间，Chromium 退回 setuid 沙箱，解包出的 `chrome-sandbox` 不是 root 4755，第二个实例被 SIGTRAP 终止；CI 在冒烟前 `chown root` + `chmod 4755`（装好的 AppImage 自己处理）。
+  - 退出 Electron：Playwright 的 `close()` 要等它的管道关闭，而壳启动的守护进程继承了这些管道，`close()` 直到守护进程空闲超时退出才返回（Linux 27 s），之后已无守护进程可查；改为在壳里 `app.quit()` 并等 Electron 进程本身退出（macOS 132 ms）。另给 `close()` 加 30 s 上限、冒烟步骤 15 分钟超时，免得一次卡住占满一小时。
+  - SEA 冒烟失败时打出守护进程日志（Windows 有一次只报「Unable to start the CiteMine service」，前后两次同步骤都过，像偶发）。
 
 **未做 / 待验证**：
 
-- 桌面冒烟在 GitHub Linux / Windows 上的两处失败（见上）。
 - manylinux_2_28 构建脚本还没跑。
 - Intel / AMD 消费级显卡上的 Linux WebGPU 与 Windows DirectML。
 
@@ -161,4 +168,4 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 
 ## 7. 下一步
 
-修桌面冒烟在 GitHub Linux / Windows 上的失败，`package` 三平台全绿后把 `feat/unified-ort` 合进 main。
+GitHub 上 `docext-build`、`docext-publish`、`package` 三平台全绿。用户 12-02 定暂不合并 main：`feat/unified-ort` 基于 `feat/telemetry`（74 个提交未进 main），等遥测那边也定了再一起合。
