@@ -20,81 +20,147 @@
 #include <vector>
 #include "native_validation.h"
 
+// The library and the environment created from it. Every session holds this, so neither goes away
+// while a session (or an inference running on one) still calls into it: the environment is released,
+// then the library closed, when the last holder lets go.
+struct OrtRuntime {
+#ifdef _WIN32
+    HMODULE library = nullptr;
+#else
+    void* library = nullptr;
+#endif
+    const OrtApiBase* base = nullptr;
+    std::unique_ptr<Ort::Env> env;
+
+    OrtRuntime() = default;
+    OrtRuntime(const OrtRuntime&) = delete;
+    OrtRuntime& operator=(const OrtRuntime&) = delete;
+    ~OrtRuntime() {
+        env.reset();
+#ifdef _WIN32
+        if (library) FreeLibrary(library);
+#else
+        if (library) dlclose(library);
+#endif
+    }
+};
+
 namespace {
 
-const OrtApiBase* g_base = nullptr;
-Ort::Env* g_env = nullptr;
-#ifdef _WIN32
-HMODULE g_library = nullptr;
-#else
-void* g_library = nullptr;
-#endif
-// JavaScript environments that called initOnnxRuntime; the runtime stays loaded while any remains.
+// The process's hold on the runtime while any JavaScript environment that called initOnnxRuntime
+// remains; g_loaded also sees a runtime that only open sessions still hold, so a later
+// initOnnxRuntime takes it up again instead of loading a second one. Never destroyed: whatever is
+// still held at exit stays loaded rather than unloading under threads that may still run.
+std::shared_ptr<OrtRuntime>& g_runtime = *new std::shared_ptr<OrtRuntime>();
+std::weak_ptr<OrtRuntime> g_loaded;
 std::set<napi_env> g_users;
 std::mutex g_mutex;
 
 struct OwnedSession {
-    std::shared_ptr<Ort::Session> session;
+    std::shared_ptr<ModelSession> session;
     napi_env owner;
 };
-std::unordered_map<uint32_t, OwnedSession> g_sessions;
+std::unordered_map<uint32_t, OwnedSession>& g_sessions = *new std::unordered_map<uint32_t, OwnedSession>();
 uint32_t g_next_session = 1;
 
-std::shared_ptr<Ort::Session> find_session(uint32_t id) {
+std::shared_ptr<ModelSession> find_session(uint32_t id) {
     std::lock_guard<std::mutex> lock(g_mutex);
     auto found = g_sessions.find(id);
     if (found == g_sessions.end()) throw std::invalid_argument("No session " + std::to_string(id));
     return found->second.session;
 }
 
-void close_library() {
+std::shared_ptr<OrtRuntime> loaded_runtime() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_loaded.lock();
+}
+
+// Open the library and create the environment; nothing is published until both succeed, and a
+// failure closes what this call opened.
+std::shared_ptr<OrtRuntime> load_runtime(const std::string& path) {
+    auto runtime = std::make_shared<OrtRuntime>();
+    using GetApiBase = const OrtApiBase*(ORT_API_CALL*)();
+    GetApiBase getApiBase = nullptr;
 #ifdef _WIN32
-    if (g_library) FreeLibrary(g_library);
+    // DirectML.dll and dxcompiler.dll sit beside onnxruntime.dll and are loaded from there.
+    std::string dir = path.substr(0, path.find_last_of("/\\"));
+    SetDllDirectoryW(utf8_to_wstring(dir).c_str());
+    runtime->library = LoadLibraryW(utf8_to_wstring(path).c_str());
+    SetDllDirectoryW(nullptr);
+    if (runtime->library) getApiBase = reinterpret_cast<GetApiBase>(GetProcAddress(runtime->library, "OrtGetApiBase"));
 #else
-    if (g_library) dlclose(g_library);
+    runtime->library = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (runtime->library) getApiBase = reinterpret_cast<GetApiBase>(dlsym(runtime->library, "OrtGetApiBase"));
 #endif
-    g_library = nullptr;
+    if (!getApiBase) throw std::runtime_error("Failed to load ORT library: " + path);
+    runtime->base = getApiBase();
+    // A runtime older than the headers the addon was built with returns no table.
+    const OrtApi* api = runtime->base->GetApi(ORT_API_VERSION);
+    if (!api)
+        throw std::runtime_error(std::string("ONNX Runtime ") + runtime->base->GetVersionString() + " at " + path +
+                                 " does not provide API version " + std::to_string(ORT_API_VERSION));
+    Ort::InitApi(api);
+    runtime->env = std::make_unique<Ort::Env>(ORT_LOGGING_LEVEL_WARNING, "citemine");
+    return runtime;
 }
 
 }  // namespace
 
-Ort::Env* shared_ort_env() {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_env;
-}
-
 std::string ort_version() {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_base ? g_base->GetVersionString() : "";
+    std::shared_ptr<OrtRuntime> runtime = loaded_runtime();
+    return runtime ? runtime->base->GetVersionString() : "";
 }
 
 namespace {
 
 #if !defined(__APPLE__) && !defined(_WIN32)
-// The Vulkan loader's manifests (VK_ICD_FILENAMES / VK_DRIVER_FILES when set, else the standard
-// directories), whose file names say the driver: nvidia_icd.json, radeon_icd.x86_64.json,
-// intel_icd.x86_64.json, nouveau_icd.x86_64.json, lvp_icd.x86_64.json (Mesa's software llvmpipe)...
+// The file names of the Vulkan loader's driver manifests, which say the driver: nvidia_icd.json,
+// radeon_icd.x86_64.json, intel_icd.x86_64.json, nouveau_icd.x86_64.json, lvp_icd.x86_64.json (Mesa's
+// software llvmpipe)... Searched as the loader does: VK_DRIVER_FILES (or the older VK_ICD_FILENAMES)
+// replaces the standard directories, VK_ADD_DRIVER_FILES adds to them; each entry is a manifest or a
+// directory of them. Unreadable paths are skipped.
+void add_manifests(const std::string& path, std::vector<std::string>& names) {
+    std::error_code ec;
+    if (std::filesystem::is_directory(path, ec)) {
+        for (std::filesystem::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec))
+            names.push_back(it->path().filename().string());
+    } else if (std::filesystem::exists(path, ec)) {
+        names.push_back(std::filesystem::path(path).filename().string());
+    }
+}
+
+void add_path_list(const char* value, const std::string& suffix, std::vector<std::string>& names) {
+    const std::string list = value;
+    for (size_t start = 0; start <= list.size();) {
+        const size_t end = std::min(list.find(':', start), list.size());
+        const std::string entry = list.substr(start, end - start);
+        if (!entry.empty()) add_manifests(entry + suffix, names);
+        start = end + 1;
+    }
+}
+
 std::vector<std::string> vulkan_driver_manifests() {
     std::vector<std::string> names;
+    if (const char* added = std::getenv("VK_ADD_DRIVER_FILES"); added && *added) add_path_list(added, "", names);
     for (const char* var : {"VK_DRIVER_FILES", "VK_ICD_FILENAMES"}) {
         const char* value = std::getenv(var);
         if (!value || !*value) continue;
-        std::string list = value;
-        for (size_t start = 0; start <= list.size();) {
-            const size_t end = std::min(list.find(':', start), list.size());
-            const std::string path = list.substr(start, end - start);
-            if (!path.empty() && std::filesystem::exists(path)) names.push_back(std::filesystem::path(path).filename().string());
-            start = end + 1;
-        }
+        add_path_list(value, "", names);
         return names;  // set: the loader reads only these
     }
-    std::vector<std::string> dirs = {"/etc/vulkan/icd.d", "/usr/share/vulkan/icd.d", "/usr/local/share/vulkan/icd.d"};
-    if (const char* data = std::getenv("XDG_DATA_HOME")) dirs.push_back(std::string(data) + "/vulkan/icd.d");
-    if (const char* home = std::getenv("HOME")) dirs.push_back(std::string(home) + "/.local/share/vulkan/icd.d");
-    std::error_code ec;
-    for (const std::string& dir : dirs)
-        for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
-            names.push_back(it->path().filename().string());
+    const std::string icd = "/vulkan/icd.d";
+    const char* home = std::getenv("HOME");
+    const char* configHome = std::getenv("XDG_CONFIG_HOME");
+    if (configHome && *configHome) add_manifests(configHome + icd, names);
+    else if (home) add_manifests(std::string(home) + "/.config" + icd, names);
+    const char* configDirs = std::getenv("XDG_CONFIG_DIRS");
+    add_path_list(configDirs && *configDirs ? configDirs : "/etc/xdg", icd, names);
+    add_manifests("/etc" + icd, names);
+    const char* dataHome = std::getenv("XDG_DATA_HOME");
+    if (dataHome && *dataHome) add_manifests(dataHome + icd, names);
+    else if (home) add_manifests(std::string(home) + "/.local/share" + icd, names);
+    const char* dataDirs = std::getenv("XDG_DATA_DIRS");
+    add_path_list(dataDirs && *dataDirs ? dataDirs : "/usr/local/share:/usr/share", icd, names);
     return names;
 }
 
@@ -109,56 +175,38 @@ bool has_driver_for(uint32_t vendor, const std::vector<std::string>& manifests) 
             if (name.rfind(prefix, 0) == 0) return true;
     return false;
 }
-#endif
 
 // A GPU of a vendor whose Vulkan drivers WebGPU can use, with that vendor's Vulkan driver installed.
 // ORT lists PCI devices, so a CPU-only machine shows only its virtual display (Cirrus 0x1013 on
 // Alibaba Cloud). A GPU without its own Vulkan driver would get Mesa's llvmpipe instead, which is
 // 12-16 times slower than the CPU and takes about 20 s of warm-up to find out (Ubuntu 24.04, 12-02).
-bool has_vendor_gpu() {
-#if defined(__APPLE__) || defined(_WIN32)
-    return false;
-#else
-    Ort::Env* env = shared_ort_env();
-    if (!env) return false;
+bool has_vendor_gpu(OrtRuntime& runtime) {
     const std::vector<std::string> manifests = vulkan_driver_manifests();
-    for (const Ort::ConstHardwareDevice& device : env->GetHardwareDevices()) {
+    for (const Ort::ConstHardwareDevice& device : runtime.env->GetHardwareDevices()) {
         const uint32_t vendor = device.VendorId();
         if (device.Type() == OrtHardwareDeviceType_GPU && has_driver_for(vendor, manifests)) return true;
     }
     return false;
+}
 #endif
-}
 
-double timed_ms(const std::function<void(Ort::Session&)>& run, Ort::Session& session) {
-    const auto started = std::chrono::steady_clock::now();
-    run(session);
-    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-}
-
-}  // namespace
-
-const char* gpu_provider() {
+// The provider a model tries when a GPU is wanted: CoreML on macOS, DirectML on Windows, WebGPU over
+// Vulkan on Linux only where a vendor GPU and its Vulkan driver are present (open_preferring_gpu also
+// times it, for a driver that is installed but falls back to software or is broken), else "cpu".
+std::string gpu_provider(OrtRuntime& runtime) {
 #if defined(__APPLE__)
+    (void)runtime;
     return "coreml";
 #elif defined(_WIN32)
+    (void)runtime;
     return "dml";
 #else
-    // WebGPU over Vulkan, only where a vendor GPU and its Vulkan driver are present (open_preferring_gpu
-    // also times it, for a driver that is installed but falls back to software or is broken).
-    return has_vendor_gpu() ? "webgpu" : "cpu";
+    return has_vendor_gpu(runtime) ? "webgpu" : "cpu";
 #endif
 }
 
-const char* provider_title(const std::string& provider) {
-    if (provider == "coreml") return "CoreML";
-    if (provider == "dml") return "DML";
-    if (provider == "webgpu") return "WebGPU";
-    return "CPU";
-}
-
-Ort::SessionOptions session_options(const std::string& provider, int threads, const std::string& cacheDir,
-                                    const std::map<std::string, int64_t>& freeDimensions) {
+Ort::SessionOptions session_options(const OrtRuntime& runtime, const std::string& provider, int threads,
+                                    const std::string& cacheDir, const std::map<std::string, int64_t>& freeDimensions) {
     Ort::SessionOptions opts;
     opts.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
     opts.SetIntraOpNumThreads(threads);
@@ -173,7 +221,8 @@ Ort::SessionOptions session_options(const std::string& provider, int threads, co
         // Compiled partitions are reused across processes (about 7 s of the layout model's 12 s load).
         // ORT keys the cache by model path and does not notice a changed model or runtime, so the
         // caller's directory carries the model's hash and this appends the runtime's version.
-        if (!cacheDir.empty()) coreml["ModelCacheDirectory"] = cacheDir + "/ort-" + ort_version();
+        if (!cacheDir.empty())
+            coreml["ModelCacheDirectory"] = cacheDir + "/ort-" + runtime.base->GetVersionString();
         opts.AppendExecutionProvider("CoreML", coreml);
     } else if (provider == "dml") {
         // DirectML supports neither memory patterns nor parallel execution.
@@ -188,62 +237,90 @@ Ort::SessionOptions session_options(const std::string& provider, int threads, co
     return opts;
 }
 
-Ort::Session* open_session(const std::string& modelPath, const Ort::SessionOptions& options) {
-    Ort::Env* env = shared_ort_env();
-    if (!env) throw std::runtime_error("ONNX Runtime is not loaded: call initOnnxRuntime first");
+double timed_ms(const std::function<void(Ort::Session&)>& run, Ort::Session& session) {
+    const auto started = std::chrono::steady_clock::now();
+    run(session);
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+}
+
+}  // namespace
+
+const char* provider_title(const std::string& provider) {
+    if (provider == "coreml") return "CoreML";
+    if (provider == "dml") return "DML";
+    if (provider == "webgpu") return "WebGPU";
+    return "CPU";
+}
+
+std::unique_ptr<ModelSession> open_session(const std::string& modelPath, const std::string& provider, int threads,
+                                           const std::string& cacheDir,
+                                           const std::map<std::string, int64_t>& freeDimensions) {
+    // The runtime first: building the options already calls into the library.
+    std::shared_ptr<OrtRuntime> runtime = loaded_runtime();
+    if (!runtime) throw std::runtime_error("ONNX Runtime is not loaded: call initOnnxRuntime first");
+    Ort::SessionOptions options = session_options(*runtime, provider, threads, cacheDir, freeDimensions);
+    auto opened = std::make_unique<ModelSession>();
 #ifdef _WIN32
-    return new Ort::Session(*env, utf8_to_wstring(modelPath).c_str(), options);
+    opened->session = std::make_unique<Ort::Session>(*runtime->env, utf8_to_wstring(modelPath).c_str(), options);
 #else
-    return new Ort::Session(*env, modelPath.c_str(), options);
+    opened->session = std::make_unique<Ort::Session>(*runtime->env, modelPath.c_str(), options);
 #endif
+    opened->runtime = std::move(runtime);
+    return opened;
 }
 
 OpenedSession open_preferring_gpu(const std::string& modelPath, bool wantGpu, int threads, const std::string& cacheDir,
                                   const std::map<std::string, int64_t>& coremlFreeDimensions,
                                   const std::function<void(Ort::Session&)>& warmUp) {
-    const std::string gpu = gpu_provider();
     std::string reason;
-    if (wantGpu && gpu != "cpu") {
-        std::unique_ptr<Ort::Session> session;
+    if (wantGpu) {
+        // Finding the GPU provider is part of the attempt: a probe that fails (an unreadable Vulkan
+        // manifest path, ORT's device list) leaves the model on the CPU, with the reason.
         try {
-            session.reset(open_session(
-                modelPath, session_options(gpu, threads, cacheDir, gpu == "coreml" ? coremlFreeDimensions
-                                                                                   : std::map<std::string, int64_t>{})));
-            if (warmUp) warmUp(*session);
-            // WebGPU can land on a software adapter: a machine with a GPU but without its Vulkan driver
-            // gets Mesa's llvmpipe, which gives the right answers 16-20 times slower than the CPU
-            // provider (Alibaba Cloud, 12-01). Keep the GPU session only if its second run (shaders
-            // compiled) beats the CPU's.
-            if (gpu == "webgpu" && warmUp) {
-                const double gpuMs = timed_ms(warmUp, *session);
-                std::unique_ptr<Ort::Session> cpu(open_session(modelPath, session_options("cpu", threads, "", {})));
-                const double cpuMs = timed_ms(warmUp, *cpu);
-                if (gpuMs >= cpuMs) {
-                    reason = "WebGPU took " + std::to_string(static_cast<int>(gpuMs)) + " ms against the CPU's " +
-                             std::to_string(static_cast<int>(cpuMs)) + " ms (a software adapter?)";
-                    std::fprintf(stderr, "GPU provider slower than the CPU for %s; using CPU: %s\n", modelPath.c_str(),
-                                 reason.c_str());
-                    return {cpu.release(), "cpu", reason};
+            std::shared_ptr<OrtRuntime> runtime = loaded_runtime();
+            if (!runtime) throw std::runtime_error("ONNX Runtime is not loaded: call initOnnxRuntime first");
+            const std::string gpu = gpu_provider(*runtime);
+            if (gpu != "cpu") {
+                std::unique_ptr<ModelSession> session = open_session(
+                    modelPath, gpu, threads, cacheDir,
+                    gpu == "coreml" ? coremlFreeDimensions : std::map<std::string, int64_t>{});
+                if (warmUp) warmUp(*session->session);
+                // WebGPU can land on a software adapter: a machine with a GPU but without its Vulkan
+                // driver gets Mesa's llvmpipe, which gives the right answers 16-20 times slower than the
+                // CPU provider (Alibaba Cloud, 12-01). Keep the GPU session only if its second run
+                // (shaders compiled) beats the CPU's.
+                if (gpu == "webgpu" && warmUp) {
+                    const double gpuMs = timed_ms(warmUp, *session->session);
+                    std::unique_ptr<ModelSession> cpu = open_session(modelPath, "cpu", threads, "", {});
+                    const double cpuMs = timed_ms(warmUp, *cpu->session);
+                    if (gpuMs >= cpuMs) {
+                        reason = "WebGPU took " + std::to_string(static_cast<int>(gpuMs)) + " ms against the CPU's " +
+                                 std::to_string(static_cast<int>(cpuMs)) + " ms (a software adapter?)";
+                        std::fprintf(stderr, "GPU provider slower than the CPU for %s; using CPU: %s\n",
+                                     modelPath.c_str(), reason.c_str());
+                        return {std::move(cpu), "cpu", reason};
+                    }
                 }
+                return {std::move(session), gpu, ""};
             }
-            return {session.release(), gpu, ""};
         } catch (const std::exception& error) {
             std::fprintf(stderr, "GPU provider unusable for %s; using CPU: %s\n", modelPath.c_str(), error.what());
             reason = error.what();
         }
     }
-    std::unique_ptr<Ort::Session> cpu(open_session(modelPath, session_options("cpu", threads, "", {})));
-    if (warmUp) warmUp(*cpu);
-    return {cpu.release(), "cpu", reason};
+    std::unique_ptr<ModelSession> cpu = open_session(modelPath, "cpu", threads, "", {});
+    if (warmUp) warmUp(*cpu->session);
+    return {std::move(cpu), "cpu", reason};
 }
 
 void describe_ort_devices(Napi::Object& out) {
     Napi::Env env = out.Env();
     Napi::Array devices = Napi::Array::New(env);
-    Ort::Env* ort = shared_ort_env();
-    if (ort) {
+    // Held for the whole listing: the devices are valid only while the environment lives.
+    std::shared_ptr<OrtRuntime> runtime = loaded_runtime();
+    if (runtime) {
         uint32_t i = 0;
-        for (const Ort::ConstHardwareDevice& device : ort->GetHardwareDevices()) {
+        for (const Ort::ConstHardwareDevice& device : runtime->env->GetHardwareDevices()) {
             const OrtHardwareDeviceType type = device.Type();
             if (type == OrtHardwareDeviceType_CPU) continue;
             Napi::Object item = Napi::Object::New(env);
@@ -265,36 +342,12 @@ Napi::Value InitOnnxRuntime(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
     std::string path = string_arg(info, 0);
     std::lock_guard<std::mutex> lock(g_mutex);
-    if (!g_base) {
-        using GetApiBase = const OrtApiBase*(ORT_API_CALL*)();
-        GetApiBase getApiBase = nullptr;
-#ifdef _WIN32
-        // DirectML.dll and dxcompiler.dll sit beside onnxruntime.dll and are loaded from there.
-        std::string dir = path.substr(0, path.find_last_of("/\\"));
-        SetDllDirectoryW(utf8_to_wstring(dir).c_str());
-        g_library = LoadLibraryW(utf8_to_wstring(path).c_str());
-        SetDllDirectoryW(nullptr);
-        if (g_library) getApiBase = reinterpret_cast<GetApiBase>(GetProcAddress(g_library, "OrtGetApiBase"));
-#else
-        g_library = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
-        if (g_library) getApiBase = reinterpret_cast<GetApiBase>(dlsym(g_library, "OrtGetApiBase"));
-#endif
-        if (!getApiBase) {
-            close_library();
-            throw std::runtime_error("Failed to load ORT library: " + path);
+    if (!g_runtime) {
+        g_runtime = g_loaded.lock();
+        if (!g_runtime) {
+            g_runtime = load_runtime(path);
+            g_loaded = g_runtime;
         }
-        const OrtApiBase* base = getApiBase();
-        // A runtime older than the headers the addon was built with returns no table.
-        const OrtApi* api = base->GetApi(ORT_API_VERSION);
-        if (!api) {
-            std::string message = std::string("ONNX Runtime ") + base->GetVersionString() + " at " + path +
-                                  " does not provide API version " + std::to_string(ORT_API_VERSION);
-            close_library();
-            throw std::runtime_error(message);
-        }
-        Ort::InitApi(api);
-        g_base = base;
-        g_env = new Ort::Env(ORT_LOGGING_LEVEL_WARNING, "citemine");
     }
     g_users.insert(env);
     return env.Undefined();
@@ -318,13 +371,13 @@ Napi::Value CreateSession(const Napi::CallbackInfo& info) {
             freeDimensions[name] = dims.Get(name).As<Napi::Number>().Int64Value();
         }
     }
-    auto session = std::shared_ptr<Ort::Session>(open_session(modelPath, session_options(provider, threads, "", freeDimensions)));
+    std::shared_ptr<ModelSession> session = open_session(modelPath, provider, threads, "", freeDimensions);
     Ort::AllocatorWithDefaultOptions allocator;
     Napi::Array inputs = Napi::Array::New(env), outputs = Napi::Array::New(env);
-    for (size_t i = 0; i < session->GetInputCount(); ++i)
-        inputs.Set(static_cast<uint32_t>(i), session->GetInputNameAllocated(i, allocator).get());
-    for (size_t i = 0; i < session->GetOutputCount(); ++i)
-        outputs.Set(static_cast<uint32_t>(i), session->GetOutputNameAllocated(i, allocator).get());
+    for (size_t i = 0; i < session->session->GetInputCount(); ++i)
+        inputs.Set(static_cast<uint32_t>(i), session->session->GetInputNameAllocated(i, allocator).get());
+    for (size_t i = 0; i < session->session->GetOutputCount(); ++i)
+        outputs.Set(static_cast<uint32_t>(i), session->session->GetOutputNameAllocated(i, allocator).get());
     uint32_t id;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -356,9 +409,11 @@ size_t element_size(ONNXTensorElementDataType type) {
     }
 }
 
+// Holds the session, and through it the runtime, until the worker is destroyed: a releaseSession or
+// a thread's teardown during the run leaves the library loaded until then.
 class RunWorker : public Napi::AsyncWorker {
 public:
-    RunWorker(Napi::Env env, std::shared_ptr<Ort::Session> session, std::vector<Tensor> inputs,
+    RunWorker(Napi::Env env, std::shared_ptr<ModelSession> session, std::vector<Tensor> inputs,
               std::vector<std::string> outputNames)
         : Napi::AsyncWorker(env), deferred_(Napi::Promise::Deferred::New(env)), session_(std::move(session)),
           inputs_(std::move(inputs)), outputNames_(std::move(outputNames)) {}
@@ -373,8 +428,8 @@ public:
             inputNames.push_back(t.name.c_str());
         }
         for (const std::string& name : outputNames_) outputNames.push_back(name.c_str());
-        auto outputs = session_->Run(Ort::RunOptions{nullptr}, inputNames.data(), values.data(), values.size(),
-                                     outputNames.data(), outputNames.size());
+        auto outputs = session_->session->Run(Ort::RunOptions{nullptr}, inputNames.data(), values.data(),
+                                              values.size(), outputNames.data(), outputNames.size());
         for (size_t i = 0; i < outputs.size(); ++i) {
             auto shape = outputs[i].GetTensorTypeAndShapeInfo();
             Tensor t{outputNames_[i], shape.GetElementType(), shape.GetShape(), {}};
@@ -418,7 +473,7 @@ public:
 
 private:
     Napi::Promise::Deferred deferred_;
-    std::shared_ptr<Ort::Session> session_;
+    std::shared_ptr<ModelSession> session_;
     std::vector<Tensor> inputs_;
     std::vector<std::string> outputNames_;
     std::vector<Tensor> results_;
@@ -471,23 +526,39 @@ Napi::Value RunSession(const Napi::CallbackInfo& info) {
 // releaseSession(id): a running inference keeps the session until it finishes.
 Napi::Value ReleaseSession(const Napi::CallbackInfo& info) {
     uint32_t id = static_cast<uint32_t>(integer_arg(info, 0, 1));
-    std::lock_guard<std::mutex> lock(g_mutex);
-    g_sessions.erase(id);
+    std::shared_ptr<ModelSession> released;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        auto found = g_sessions.find(id);
+        if (found == g_sessions.end()) return info.Env().Undefined();
+        released = std::move(found->second.session);
+        g_sessions.erase(found);
+    }
+    // Destroyed here, outside the lock: the last session may close the runtime.
     return info.Env().Undefined();
 }
 
 void release_sessions(napi_env env) {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    for (auto it = g_sessions.begin(); it != g_sessions.end();)
-        it = it->second.owner == env ? g_sessions.erase(it) : std::next(it);
-    g_users.erase(env);
+    std::vector<std::shared_ptr<ModelSession>> released;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        for (auto it = g_sessions.begin(); it != g_sessions.end();) {
+            if (it->second.owner == env) {
+                released.push_back(std::move(it->second.session));
+                it = g_sessions.erase(it);
+            } else {
+                ++it;
+            }
+        }
+        g_users.erase(env);
+    }
 }
 
 void release_ort() {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    if (!g_users.empty() || !g_sessions.empty()) return;
-    delete g_env;
-    g_env = nullptr;
-    g_base = nullptr;
-    close_library();
+    std::shared_ptr<OrtRuntime> released;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (!g_users.empty()) return;
+        released = std::move(g_runtime);
+    }
 }

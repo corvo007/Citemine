@@ -20,7 +20,7 @@ constexpr int kX0 = -6;
 constexpr int kY0 = -36;
 constexpr int kGrid = 32;       // 32x32 bbox-normalized shape
 
-static std::unique_ptr<Ort::Session> g_session;
+static std::unique_ptr<ModelSession> g_session;
 static std::vector<std::string> g_classes;
 static float g_threshold = 1.0f;  // both come with the model's class file (initGlyphModel)
 static float g_temperature = 1.0f;
@@ -158,11 +158,10 @@ void init_glyph_model(const std::string& modelPath, const std::vector<std::strin
     if (classes.empty()) throw std::invalid_argument("initGlyphModel: the class list is empty");
     if (!(threshold > 0.0f && threshold <= 1.0f) || !(temperature > 0.0f))
         throw std::invalid_argument("initGlyphModel: threshold must be in (0, 1] and temperature positive");
-    if (!shared_ort_env()) throw std::runtime_error("initGlyphModel: call initOnnxRuntime first");
-    auto session = std::unique_ptr<Ort::Session>(open_session(modelPath, session_options("cpu", 2, "", {})));
+    std::unique_ptr<ModelSession> session = open_session(modelPath, "cpu", 2, "", {});
     // The logits are read as one row of classes.size() per glyph: a class list from another model
     // would read past the row.
-    const std::vector<int64_t> shape = session->GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
+    const std::vector<int64_t> shape = session->session->GetOutputTypeInfo(0).GetTensorTypeAndShapeInfo().GetShape();
     if (shape.size() != 2 || shape[1] != static_cast<int64_t>(classes.size()))
         throw std::invalid_argument("initGlyphModel: the model's output does not match " + std::to_string(classes.size()) + " classes");
 
@@ -221,7 +220,7 @@ std::vector<ModelPrediction> predict_glyph_batch(fz_context* ctx, const std::vec
     const char* outputNames[] = {"logits"};
     crash_breadcrumb("docext.glyph", "glyph CNN on CPU, " + std::to_string(count) + " glyphs");
     // A failed run throws; the page fails with the reason instead of passing as "nothing recognised".
-    auto outputs = g_session->Run(Ort::RunOptions{nullptr}, inputNames, inputs.data(), inputs.size(), outputNames, 1);
+    auto outputs = g_session->session->Run(Ort::RunOptions{nullptr}, inputNames, inputs.data(), inputs.size(), outputNames, 1);
     const std::vector<int64_t> outShape = outputs.at(0).GetTensorTypeAndShapeInfo().GetShape();
     if (outShape.size() != 2 || outShape[0] != count || outShape[1] != static_cast<int64_t>(numClasses))
         throw std::runtime_error("glyph model returned logits of an unexpected shape");

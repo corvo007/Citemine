@@ -20,7 +20,7 @@ static const char* PPV3_LABELS[] = {
 static const int PPV3_NUM_LABELS = 25;
 
 // Raw pointer — no static destructor; released by release_layout().
-static Ort::Session* g_layout_session = nullptr;
+static ModelSession* g_layout_session = nullptr;
 // g_layout_mutex guards the session pointer and generation (held briefly, also on the JS thread);
 // g_layout_run_mutex is held for a whole inference, so release and re-init wait for it instead of
 // a submitting call waiting for a running inference. Lock order: run, then state.
@@ -184,7 +184,7 @@ Napi::Value InitLayout(const Napi::CallbackInfo& info) {
         OpenedSession opened = open_preferring_gpu(modelPath, useGpu, 4, cacheDir, batchOfOne,
                                                    [&](Ort::Session& s) { run_layout(s, blank, 800, 800, 1.0f); });
         delete g_layout_session;
-        g_layout_session = opened.session;
+        g_layout_session = opened.session.release();
         g_layout_backend = provider_title(opened.provider);
         g_layout_fallback_reason = opened.fallbackReason;
         ++g_layout_generation;
@@ -207,7 +207,7 @@ public:
 
     void Execute() override try {
         std::lock_guard<std::mutex> run(g_layout_run_mutex);
-        Ort::Session* session = nullptr;
+        ModelSession* session = nullptr;
         {
             std::lock_guard<std::mutex> state(g_layout_mutex);
             if (!g_layout_session || generation_ != g_layout_generation)
@@ -217,7 +217,7 @@ public:
                                                   ort_version() + ", page " + std::to_string(width_) + "x" +
                                                   std::to_string(height_));
         }
-        detections_ = run_layout(*session, pixels_, width_, height_, threshold_);
+        detections_ = run_layout(*session->session, pixels_, width_, height_, threshold_);
     } catch (const std::exception& error) {
         SetError(std::string("Layout inference failed: ") + error.what());
     } catch (...) {

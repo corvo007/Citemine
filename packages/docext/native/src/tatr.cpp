@@ -19,7 +19,7 @@ static const int   TATR_NUM_QUERIES = 125;
 static const int   TATR_NUM_CLASSES = 7;
 
 // Raw pointer — no static destructor; released by release_tatr().
-static Ort::Session* g_tatr_session = nullptr;
+static ModelSession* g_tatr_session = nullptr;
 static std::string g_tatr_backend;
 static std::string g_tatr_fallback_reason;
 // g_tatr_mutex guards the session pointer and generation (held briefly, also on the JS thread);
@@ -50,6 +50,13 @@ std::vector<Ort::Value> run_tatr(Ort::Session& session, const std::vector<uint8_
         outputs[0].GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT ||
         outputs[1].GetTensorTypeAndShapeInfo().GetElementType() != ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT)
         throw std::runtime_error("TATR output shape or dtype is invalid");
+    // Checked here, so the warm-up refuses a provider that runs but returns NaN.
+    for (int o = 0; o < 2; ++o) {
+        const float* values = outputs[o].GetTensorData<float>();
+        const size_t count = outputs[o].GetTensorTypeAndShapeInfo().GetElementCount();
+        if (!std::all_of(values, values + count, [](float v) { return std::isfinite(v); }))
+            throw std::runtime_error(o == 0 ? "TATR returned non-finite logits" : "TATR returned non-finite boxes");
+    }
     return outputs;
 }
 
@@ -69,7 +76,7 @@ Napi::Value InitTatr(const Napi::CallbackInfo& info) {
         OpenedSession opened = open_preferring_gpu(modelPath, useGpu, 4, cacheDir, {},
                                                    [&](Ort::Session& s) { run_tatr(s, blank, TATR_SIZE, TATR_SIZE); });
         delete g_tatr_session;
-        g_tatr_session = opened.session;
+        g_tatr_session = opened.session.release();
         g_tatr_backend = provider_title(opened.provider);
         g_tatr_fallback_reason = opened.fallbackReason;
         ++g_tatr_generation;
@@ -97,7 +104,7 @@ public:
 
     void Execute() override try {
         std::lock_guard<std::mutex> run(g_tatr_run_mutex);
-        Ort::Session* session = nullptr;
+        ModelSession* session = nullptr;
         {
             std::lock_guard<std::mutex> state(g_tatr_mutex);
             if (!g_tatr_session || generation_ != g_tatr_generation)
@@ -107,7 +114,7 @@ public:
                                                  std::to_string(height_));
         }
 
-        auto outputs = run_tatr(*session, pixels_, width_, height_);
+        auto outputs = run_tatr(*session->session, pixels_, width_, height_);
 
         // logits [125, 7], boxes [125, 4]
         const int nq = TATR_NUM_QUERIES;
@@ -116,12 +123,6 @@ public:
         const float* bd = outputs[1].GetTensorData<float>();
 
         for (int i = 0; i < nq; i++) {
-            for (int c = 0; c < nc; ++c)
-                if (!std::isfinite(ld[i * nc + c]))
-                    throw std::runtime_error("TATR returned non-finite logits");
-            for (int c = 0; c < 4; ++c)
-                if (!std::isfinite(bd[i * 4 + c]))
-                    throw std::runtime_error("TATR returned non-finite boxes");
             // Softmax — heap-free: find best class without allocating probs vector
             float maxL = std::numeric_limits<float>::lowest();
             for (int c = 0; c < nc; c++) {
