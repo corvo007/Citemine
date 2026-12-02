@@ -43,6 +43,25 @@
 - Linux 桌面实际以 `--no-sandbox` 运行（Playwright 与 AppImage 的 AppRun 都会加），CI 却报沙箱通过：桌面壳原有问题，不属本次改动，AppRun 行为未核实，记入桌面版计划
 - #5 重跑比对：要 Windows / Linux GPU 机，未排
 
-## 5. 修复记录
+## 5. 修复记录（12-02）
 
-（修复提交后补）
+native 改动在仓库里，**要发 docext 0.5.2 才进应用**（根目录仍用 npm 的 0.5.1）；版本号与发布未做，待用户定。
+
+| 条目 | 修法 | 验证 |
+|---|---|---|
+| §2 #1 | 新增 `OrtRuntime`（库句柄 + `Ort::Env`，析构时先删 Env 再关库）；每个会话是 `ModelSession { runtime, session }`，成员逆序析构，会话先于运行时释放。`RunWorker`、版面 / 表格 / 字形会话、宿主会话都持有它；`release_ort()` 只放掉进程的那份引用，在跑的推理与没关的会话撑着库直到结束。`initOnnxRuntime` 先用局部对象加载，成功才发布（顺带修了 §4 的 Env 创建失败不回滚）；仍被会话持有的运行时再 init 时复用，不加载第二份。`getSystemInfo` 的设备枚举全程持有运行时（顺带修了 §4 的竞态） | 宿主会话上排 3 个版面推理后立即 `dispose()`（最后一个用户）：修前 0.5.1 段错误（exit 139），修后 3/3 次都完成 |
+| §2 #2 | `init()` 失败路径里 `dispose()` 后清空 `runtimeAddon` | `init({ modelDir: 不存在 })` 失败后 `createSession` + `runSession` 正常，再 `init` 成功（CoreML / CoreML） |
+| §2 #3 | `warmUpLocalExtraction` 缓存整个 Promise，失败时清空以便重试；注释改为两份模型、每线程一次 | `yarn typecheck` |
+| §2 #4 | 桌面版计划 §8.4 按 PE 导入表重列为五个 DLL（去掉已无的 `VCOMP140`，补 `MSVCP140_1`、`MSVCP140_ATOMIC_WAIT`） | 0.5.1 平台包 `objdump -p` |
+| §2 #6 | `stage-docext.mjs` 暂存后在子进程里用暂存的 addon 打开暂存的 ORT 库、跑 `test/add.onnx` 断言 `[2,4,6]`。`build.mjs`、`build-sea.mjs`、`package.mjs` 都经这里 | 正常暂存通过；把 ORT 库换成假文件后暂存报「Failed to load ORT library」 |
+| §3 GPU 探测 | `gpu_provider()` 挪进 `wantGpu` 分支的 try 内，探测失败记为 `fallbackReason` 走 CPU | 冒烟 |
+| §3 Vulkan | 白名单加 `VK_DRIVER_FILES`、`VK_ADD_DRIVER_FILES`、`XDG_CONFIG_DIRS`、`XDG_DATA_DIRS`；清单搜索按 Khronos loader 规则：条目可为文件或目录，`VK_ADD_DRIVER_FILES` 追加，默认目录含 `XDG_CONFIG_*` / `XDG_DATA_*`，所有文件系统调用带 `error_code` | 仅 macOS 编译；Linux 未实测 |
+| §3 1 像素 | 长度为 1 的轴权重 (1, 0)、两个邻点都取索引 0；宽高 ≥ 2 时与原实现逐字节相同 | 1×50、50×1、1×1 裁剪跑 TATR 正常 |
+| §3 TATR NaN | 有限值检查挪进 `run_tatr()`，预热与真实推理共用 | 冒烟 |
+| §3 NPU | `gpu_count` 与 `gpu` 标签只取 `type === "gpu"`，`gpus` 列表照旧全报 | `yarn typecheck` |
+| §3 npm 哈希 | 缺 `ORT_NODE_SHA256[版本]` 时报错退出 | — |
+| §3 `|| true` | 只在 win32 矩阵项复制两个 DLL，失败即失败 | 待 CI |
+| §3 冒烟退出码 | 断言 Electron `code === 0 && signal === null`，退出后清掉 30 s 计时器 | 待 CI（三平台正常退出码是否为 0 未实测） |
+| §3 vswhere | 要求 `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`；手动回退也要求 `VC\Tools\MSVC` 存在；vswhere 失败时 warn 原因，不再空 catch | 待 Windows 构建 |
+
+剩：发 docext 0.5.2；CI 三平台跑一轮（docext-build、package）；#5 重跑比对与 §8.4 VC++ DLL 打包仍未排。

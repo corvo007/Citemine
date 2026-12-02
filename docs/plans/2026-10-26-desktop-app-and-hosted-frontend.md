@@ -357,7 +357,19 @@ Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任
 
 ### 8.4 2026-11-29 待办：Windows 运行库与安装体积（未排期，用户定「先加待办、先不做」）
 
-**VC++ 运行库随包带上。** docext.node 依赖 `MSVCP140` / `VCRUNTIME140` / `VCRUNTIME140_1` / `VCOMP140`（OpenMP），onnxruntime.dll 依赖前三个；Electron 45 的 Windows 包和 Node 都不带这几个 DLL。没装过 VC++ Redistributable 的 Windows 上本地提取多半加载失败；11-22 的虚拟机首装测试没暴露，大概是那台系统里本来就有（System32 里有 `vcomp140.dll`）。做法：docext 发布流程把这四个 DLL 从 CI 编译机的 `VC\Redist\MSVC\<版本>\x64\` 复制进 Windows 平台包，与 `docext.node` 同目录（微软允许随应用分发），合计约 0.9 MB（gzip 后约 0.37 MB）。验证：在没装过 VC++ 运行库的干净 Windows 上跑一次本地提取。
+**VC++ 运行库随包带上。** Electron 45 的 Windows 包和 Node 都不带 VC++ 运行库。没装过 VC++ Redistributable 的 Windows 上本地提取多半加载失败；11-22 的虚拟机首装测试没暴露，大概是那台系统里本来就有。**12-02 按 docext 0.5.1 Windows 平台包的 PE 导入表（`objdump -p`）重列**（统一运行时之后已无 NCNN 与 OpenMP，`VCOMP140` 不再需要）：
+
+| 文件 | 依赖的 VC++ 运行库 |
+|---|---|
+| `docext.node` | `MSVCP140`、`VCRUNTIME140`、`VCRUNTIME140_1` |
+| `onnxruntime.dll`（1.31.1） | `MSVCP140`、`MSVCP140_1`、`MSVCP140_ATOMIC_WAIT`、`VCRUNTIME140`、`VCRUNTIME140_1` |
+| `crashpad_handler.exe` | `MSVCP140`、`VCRUNTIME140`、`VCRUNTIME140_1` |
+| `crashpad_wer.dll` | `VCRUNTIME140` |
+| `DirectML.dll`、`dxcompiler.dll` | 无 |
+
+合计五个：`msvcp140.dll`、`msvcp140_1.dll`、`msvcp140_atomic_wait.dll`、`vcruntime140.dll`、`vcruntime140_1.dll`。其中 `MSVCP140_ATOMIC_WAIT` 是 ORT 1.31 新增的（11-29 列清单时未查 ORT），缺它时 `LoadLibraryW` 在选后端之前就失败，强制 CPU 也跑不了（`docs/reports/2026-12-02-unified-ort-review.md` §2 第 4 条）。做法：docext 发布流程把这五个 DLL 从 CI 编译机的 `VC\Redist\MSVC\<版本>\x64\Microsoft.VC14x.CRT\` 复制进 Windows 平台包，与 `docext.node` 同目录（微软允许随应用分发），清单按发布二进制的导入表核对，不手写。验证：在没装过 VC++ 运行库的干净 Windows 上用最终安装包跑一次本地提取。
+
+**Linux 沙箱（12-02 另记，未核实、未排期）。**Linux 上桌面壳可能以 `--no-sandbox` 运行而 CI 报沙箱通过。Playwright 1.64 在 Linux 自动加 `--no-sandbox`，electron-builder 26.18 的 AppImage `AppRun` 在 `unshare -Ur true` 失败时也加；冒烟只读 `webPreferences.sandbox`。核实做法：普通用户从 AppImage 启动，看实际启动参数与 Chromium 沙箱状态；见 `docs/reports/2026-12-02-unified-ort-review.md` §4。
 
 **安装体积。** Windows 装好后约 1.1 GB（NSIS「所需空间」，不是下载大小；下载大小待 CI 打一次安装包量）。按组成估算：Electron 外壳约 260 MB、本地模型约 300 MB、lancedb 原生模块约 150 MB、两份 ONNX Runtime + DirectML 约 130 MB（docext 一份、语篇标签用的 `onnxruntime-node` 一份）、docext 约 50 MB、Node SEA 约 100 MB。可减的，按收益排：
 
