@@ -142,6 +142,8 @@ export function reportLocalExtractionSystem(info: LocalSystemInfo): void {
   const features = Object.entries(info.cpu)
     .filter(([name, value]) => value === true && name !== "count")
     .map(([name]) => name);
+  // ORT lists NPUs with the GPUs: all of them are reported, only GPUs are counted and tagged.
+  const graphics = info.gpus.filter((device) => device.type === "gpu");
   const gpus = info.gpus.map(
     (gpu) => `${gpu.name} [${gpu.vendor} ${gpu.type} 0x${gpu.vendorId.toString(16)}:0x${gpu.deviceId.toString(16)}]`,
   );
@@ -157,14 +159,14 @@ export function reportLocalExtractionSystem(info: LocalSystemInfo): void {
     table_fallback_reason: info.tableFallbackReason,
     ort_version: info.ortVersion,
     cpu_features: features,
-    gpu_count: info.gpus.length,
+    gpu_count: graphics.length,
     gpus,
   };
   track("local_extraction_system", properties);
   const tags = {
     layout_backend: info.layoutBackend ?? "none",
     table_backend: info.tableBackend ?? "none",
-    gpu: info.gpus[0]?.name ?? "none",
+    gpu: graphics[0]?.name ?? "none",
     cpu_avx2: String(info.cpu["avx2"] ?? "n/a"),
   };
   sentrySetScope(tags, { local_extraction: { ...properties } });
