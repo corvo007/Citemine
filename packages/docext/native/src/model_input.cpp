@@ -25,7 +25,10 @@ void axis_weights(int srcSize, int dstSize, std::vector<int>& index, std::vector
             s = 0;
             f = 0.f;
         }
-        if (s >= srcSize - 1) {
+        if (srcSize == 1) {
+            s = 0;
+            f = 0.f;
+        } else if (s >= srcSize - 1) {
             s = srcSize - 2;
             f = 1.f;
         }
@@ -51,20 +54,22 @@ void resize_rgb_bilinear(const uint8_t* src, int sw, int sh, uint8_t* dst, int d
         const uint8_t* s = src + static_cast<size_t>(sw) * 3 * sy;
         for (int dx = 0; dx < dw; ++dx) {
             const uint8_t* p = s + xs[dx] * 3;
+            const int next = sw > 1 ? 3 : 0;  // a one-pixel row has no right neighbour; its weight is 0
             const short a0 = alpha[dx * 2], a1 = alpha[dx * 2 + 1];
-            for (int c = 0; c < 3; ++c) row[dx * 3 + c] = static_cast<short>((p[c] * a0 + p[c + 3] * a1) >> 4);
+            for (int c = 0; c < 3; ++c) row[dx * 3 + c] = static_cast<short>((p[c] * a0 + p[c + next] * a1) >> 4);
         }
     };
     std::vector<short> row0(static_cast<size_t>(dw) * 3), row1(static_cast<size_t>(dw) * 3);
     int loaded = -2;
     for (int dy = 0; dy < dh; ++dy) {
         const int sy = ys[dy];
+        const int below = std::min(sy + 1, sh - 1);  // a one-pixel column has no row below; its weight is 0
         if (sy == loaded + 1) {
             std::swap(row0, row1);
-            horizontal(sy + 1, row1);
+            horizontal(below, row1);
         } else if (sy != loaded) {
             horizontal(sy, row0);
-            horizontal(sy + 1, row1);
+            horizontal(below, row1);
         }
         loaded = sy;
         const short b0 = beta[dy * 2], b1 = beta[dy * 2 + 1];
