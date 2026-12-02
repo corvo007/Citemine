@@ -64,4 +64,6 @@ native 改动在仓库里，**要发 docext 0.5.2 才进应用**（根目录仍�
 | §3 冒烟退出码 | 断言 Electron `code === 0 && signal === null`，退出后清掉 30 s 计时器 | 待 CI（三平台正常退出码是否为 0 未实测） |
 | §3 vswhere | 要求 `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`；手动回退也要求 `VC\Tools\MSVC` 存在；vswhere 失败时 warn 原因，不再空 catch | 待 Windows 构建 |
 
-剩：发 docext 0.5.2；CI 三平台跑一轮（docext-build、package）；#5 重跑比对与 §8.4 VC++ DLL 打包仍未排。
+CI：`package`（run 46795503185）三平台从源码构建 docext 并通过全部冒烟，含暂存 ORT 推理检查与 Electron 退出码（71–259 ms 正常退出）；docext-build 与 0.5.2 dry run 为省分钟数取消。Windows 构件只复制两个 DLL 的那一行与 Linux 的 Vulkan 清单搜索未跑到；vswhere 只在没有 VS 2026 的 GitHub 镜像上过了。
+
+剩：发 docext 0.5.2（GitHub Actions 当月额度用完，步骤见统一运行时计划 §7）；#5 重跑比对与 §8.4 VC++ DLL 打包仍未排。

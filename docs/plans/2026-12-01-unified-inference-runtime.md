@@ -169,3 +169,11 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 ## 7. 下一步
 
 GitHub 上 `docext-build`、`docext-publish`、`package` 三平台全绿。用户 12-02 定：`feat/unified-ort` 快进合入 `feat/telemetry`，之后在遥测分支上继续调整遥测；暂不合并 main，等遥测定了再一起合。
+
+**待办：发 docext 0.5.2（12-02 记入，GitHub Actions 当月额度用完，等额度重置或仓库公开后再做）。** 内容是 GPT-6.2-Astra 审查后的 native 修复（`docs/reports/2026-12-02-unified-ort-review.md` §5）：会话与在跑的推理持有 ORT（0.5.1 上最后一个用户 `dispose()` 时段错误）、GPU 探测失败退 CPU、Vulkan 清单按 loader 规则搜索、1 像素输入越界读、TATR 预热查 NaN、`init()` 失败后可重试。已在 `package` 工作流（run 46795503185）三平台从源码构建并通过全部冒烟；docext-build 与 docext-publish dry run 为省分钟数取消，未跑。步骤：
+
+1. `docext-publish` 以 `version=0.5.2`、`dry_run=false` 跑一次（三平台各编一遍，macOS 约 10 分钟按 10 倍计；npm 版本号发布后不能重用）。不再单跑 dry run：正式发布本身逐件复制平台包，缺件即失败。
+2. 根目录 `package.json` 改 `@citemine/docext` 0.5.2，`yarn install` 更新 lockfile 后提交。
+3. 本机全新安装 0.5.2 后跑 `node scripts/test-docext-lifecycle.mjs`（默认测 `node_modules` 里装的版本）：宿主会话上排 3 个版面推理后立即 `dispose()`、`init()` 失败后重试、1 像素裁剪。12-02 本地构建全过，npm 0.5.1 在第一项段错误（exit 139）。
+
+**12-02 本机端到端实测**（`scripts/time-local-extraction.ts --rounds 2`，11-09 同 6 篇 156 页，第二轮作数，npm 0.5.1，负载 2.3–3.4）：每页墙钟 124 ms（11-09 为 125），`ocr:layout` 124 ms/页（121），`ocr:tatr` 每次 41 ms（92），66 页论文 8.3 s（8.4）。版面本来就在 ORT CoreML 上，整页仍由它决定；TATR 快一倍多，但已藏在下一页版面推理后面（「页 − 叶子」−20 ms/页），只在表格密集的文档上体现。TATR 调用数 33 对 11-09 的 68：此后表格代码改过数次，调用数与 region 数不可比，每次耗时可比。
