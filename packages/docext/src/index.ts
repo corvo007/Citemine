@@ -83,7 +83,10 @@ function ensureInit(): NativeAddon {
   return addon;
 }
 
-/** The addon with ONNX Runtime loaded; every thread that runs a model calls this (once per thread). */
+/**
+ * The addon with ONNX Runtime loaded for this thread; every thread that runs a model calls this (once
+ * per thread). Cleared wherever the addon's dispose() unregisters the thread.
+ */
 let runtimeAddon: NativeAddon | null = null;
 function withRuntime(): NativeAddon {
   if (runtimeAddon != null) return runtimeAddon;
@@ -136,6 +139,9 @@ export async function init(options: InitOptions): Promise<void> {
         loaded.dispose();
       } catch (cleanupError) {
         throw new AggregateError([error, cleanupError], "Native initialization and cleanup failed");
+      } finally {
+        // dispose() unregistered this thread from ONNX Runtime: a retry loads it again.
+        runtimeAddon = null;
       }
       throw error;
     }
