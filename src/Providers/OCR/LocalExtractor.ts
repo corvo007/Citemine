@@ -103,12 +103,22 @@ export function resolveModelDir(): string {
   return resolveResource("models");
 }
 
+let warmUp: Promise<void> | null = null;
+
 /**
  * Load the addon and its models, once per thread: the layout and table models (CoreML compiles them
  * here, about 12 s on Apple Silicon once cached, 35 s the first time). Every extraction starts with
- * it; later calls return at once.
+ * it; later calls share the first one, and a failed one is tried again by the next call.
  */
-export async function warmUpLocalExtraction(): Promise<void> {
+export function warmUpLocalExtraction(): Promise<void> {
+  warmUp ??= loadLocalExtraction().catch((error: unknown) => {
+    warmUp = null;
+    throw error;
+  });
+  return warmUp;
+}
+
+async function loadLocalExtraction(): Promise<void> {
   await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
   const modelDir = resolveModelDir();
   await docext().init({
@@ -124,7 +134,7 @@ export async function warmUpLocalExtraction(): Promise<void> {
 /**
  * A compiled model lives under the data directory, in a folder named after the model file's
  * content, so a changed model file compiles afresh instead of loading a stale build. Reading the
- * 130 MB layout model costs about 0.1 s once per process.
+ * layout and table models (130 + 58 MB) costs a few tenths of a second once per thread.
  */
 function compiledModelCacheDir(kind: string, modelPath: string): string {
   const hash = createHash("sha256").update(readFileSync(modelPath)).digest("hex").slice(0, 16);
