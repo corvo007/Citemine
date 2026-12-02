@@ -78,12 +78,28 @@ function copyRuntime(runtime, target) {
     copyFileSync(from, join(target, name));
   }
   if (process.platform === "darwin") execFileSync("codesign", ["--force", "--sign", "-", binary], { stdio: "pipe" });
+  // The staged addon opens the staged ONNX Runtime and runs a one-node model: ORT loads only on first
+  // use, so the API version alone says nothing about the library beside it. In a child process:
+  // Windows cannot replace a DLL a live process has loaded.
+  const ortLibrary = join(target, (ORT_FILES[process.platform] ?? ORT_FILES.linux)[0]);
   execFileSync(
     process.execPath,
     [
       "-e",
-      `const a=require(process.argv[1]);if(a.getApiVersion?.()!==${requiredApi})throw new Error("Staged native API mismatch");`,
+      `const [binary, ort, model] = process.argv.slice(1);
+const a = require(binary);
+if (a.getApiVersion?.() !== ${requiredApi}) throw new Error("Staged native API mismatch");
+a.initOnnxRuntime(ort);
+const s = a.createSession(model, { provider: "cpu", threads: 1 });
+const x = { type: "float32", data: Float32Array.from([1, 2, 3]), dims: [3] };
+a.runSession(s.id, { a: x, b: x }, ["sum"]).then((out) => {
+  if (Array.from(out.sum.data).join(",") !== "2,4,6") throw new Error("Staged ONNX Runtime gave " + Array.from(out.sum.data));
+  a.releaseSession(s.id);
+  a.dispose();
+});`,
       binary,
+      ortLibrary,
+      join(source, "test", "add.onnx"),
     ],
     { stdio: "pipe" },
   );
