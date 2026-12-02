@@ -168,4 +168,4 @@ cd ../.. && node scripts/compare-backends.mjs --ep dml --ep webgpu --pages 8 --o
 
 ## 7. 下一步
 
-GitHub 上 `docext-build`、`docext-publish`、`package` 三平台全绿。用户 12-02 定暂不合并 main：`feat/unified-ort` 基于 `feat/telemetry`（74 个提交未进 main），等遥测那边也定了再一起合。
+GitHub 上 `docext-build`、`docext-publish`、`package` 三平台全绿。用户 12-02 定：`feat/unified-ort` 快进合入 `feat/telemetry`，之后在遥测分支上继续调整遥测；暂不合并 main，等遥测定了再一起合。
