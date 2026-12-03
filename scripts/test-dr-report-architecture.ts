@@ -438,7 +438,7 @@ check(
     },
     {
       title: "Discussion",
-      text: "## 3. Discussion\n\nSee the registry [NCT03574597], not a section pseudo-citation.",
+      text: "## 3. Discussion\n\nSee the registry [NCT03574597], not a section pseudo-citation.\n\n```mermaid\nflowchart LR\n  A[Safety interpretation] --> B[Outcome]\n```",
       role: "discussion",
     },
   ]).length === 1,

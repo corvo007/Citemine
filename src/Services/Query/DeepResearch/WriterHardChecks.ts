@@ -35,7 +35,9 @@ export function findBracketedSectionCrossReferences(sections: WrittenSection[]):
   const issues: string[] = [];
 
   for (const section of sections) {
-    for (const match of section.text.matchAll(/\[([^\]\r\n]{3,120})\]/gu)) {
+    // Strip fenced code blocks (e.g. Mermaid node labels like `D[外排与再合成]`) and inline code before scanning prose.
+    const proseOnly = section.text.replace(/```[\s\S]*?```/gu, "").replace(/`[^`\r\n]+`/gu, "");
+    for (const match of proseOnly.matchAll(/\[([^\]\r\n]{3,120})\]/gu)) {
       const rawLabel = match[1]?.trim();
       if (rawLabel == null || rawLabel.length === 0) continue;
       if (
