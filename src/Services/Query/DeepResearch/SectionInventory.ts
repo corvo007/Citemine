@@ -1,26 +1,41 @@
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
-import type { OutlineSection } from "@/Types/DeepResearch";
+import type { PaperSummary, LibraryScope } from "@/Types/Library";
 import type { QueryPlan } from "@/Types/Query";
-import type { LibraryScope } from "@/Types/Library";
 
 /** Distinct papers listed for one section. Thirty is a page the writer can scan in one read. */
 const INVENTORY_PAPERS = 30;
 const TITLE_CHARS = 140;
 
+export interface SectionInventoryTarget {
+  title: string;
+  direction: string;
+  anchorPaperIds?: readonly string[];
+}
+
+function formatInventoryLine(paperId: string, paper: PaperSummary): string {
+  const title = paper.title.length > TITLE_CHARS ? `${paper.title.slice(0, TITLE_CHARS)}…` : paper.title;
+  const journal = paper.journal.length > 0 ? ` | ${paper.journal}` : "";
+  return `- ${paperId} | ${paper.year}${journal} | ${title}`;
+}
+
 /**
  * The library papers whose text matches a section's thesis, as metadata only: paperId, year, journal,
- * title. The section writer otherwise sees just the chunks its own two or three queries surface, and
- * in the BNCT run 62% of the 189 ingested papers were never cited
- * (docs/research/2026-10-24-dr-citation-breadth-review.md §4). The list carries no passages, so it
- * cannot be cited or copied into prose (lesson #69); the writer reads a paper with search_library
- * before citing it.
+ * title. Planned anchorPaperIds are pinned at the top so the writer reads them first; the remaining
+ * papers fill in retrieval order. Carries no passages, so it cannot be cited directly.
  */
 export async function buildSectionPaperInventory(
-  section: OutlineSection,
+  section: SectionInventoryTarget,
   scope: LibraryScope,
   signal?: AbortSignal,
 ): Promise<string> {
+  const pinnedIds: string[] = [];
+  for (const id of section.anchorPaperIds ?? []) {
+    const trimmed = id.trim();
+    if (trimmed.length > 0 && !pinnedIds.includes(trimmed)) pinnedIds.push(trimmed);
+  }
+  const pinnedSet = new Set(pinnedIds);
+
   const query = `${section.title}. ${section.direction}`;
   const plan: QueryPlan = {
     originalQuestion: query,
@@ -33,21 +48,31 @@ export async function buildSectionPaperInventory(
   const candidates = await localRetrieval(plan, { scope, signal, allCandidates: true });
   signal?.throwIfAborted();
 
-  const paperIds: string[] = [];
+  const retrievedIds: string[] = [];
   for (const candidate of candidates) {
-    if (paperIds.includes(candidate.workId)) continue;
-    paperIds.push(candidate.workId);
-    if (paperIds.length >= INVENTORY_PAPERS) break;
+    if (pinnedSet.has(candidate.workId) || retrievedIds.includes(candidate.workId)) continue;
+    retrievedIds.push(candidate.workId);
+    if (retrievedIds.length >= INVENTORY_PAPERS) break;
   }
-  if (paperIds.length === 0) return "";
+  if (pinnedIds.length === 0 && retrievedIds.length === 0) return "";
 
-  const metadata = batchGetPaperSummaries(paperIds);
-  const lines = paperIds.flatMap((paperId) => {
-    const paper = metadata.get(paperId);
-    if (paper == null) return [];
-    const title = paper.title.length > TITLE_CHARS ? `${paper.title.slice(0, TITLE_CHARS)}…` : paper.title;
-    const journal = paper.journal.length > 0 ? ` | ${paper.journal}` : "";
-    return [`- ${paperId} | ${paper.year}${journal} | ${title}`];
+  const metadata = batchGetPaperSummaries([...pinnedIds, ...retrievedIds]);
+  const pinnedLines = pinnedIds.flatMap((id) => {
+    const paper = metadata.get(id);
+    return paper != null ? [formatInventoryLine(id, paper)] : [];
   });
-  return lines.join("\n");
+  const retrievedLines = retrievedIds.flatMap((id) => {
+    const paper = metadata.get(id);
+    return paper != null ? [formatInventoryLine(id, paper)] : [];
+  });
+
+  if (pinnedLines.length === 0) return retrievedLines.join("\n");
+  const blocks = [
+    `Pinned anchor papers to read in depth (use read_paper / search_library with paperIds):`,
+    ...pinnedLines,
+  ];
+  if (retrievedLines.length > 0) {
+    blocks.push(``, `Additional matching library papers:`, ...retrievedLines);
+  }
+  return blocks.join("\n");
 }

@@ -1,7 +1,8 @@
 import { extractMarkdownH2s } from "@/Lib/Report/MarkdownHeadings";
 import { stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
+import { canonicalCitationRegex } from "@/Lib/Report/CitationRepair";
 
-export const MAX_BOXES_PER_REPORT = 2;
+export const MAX_BOXES_PER_REPORT = 3;
 export const MAX_BOXES_PER_SECTION = 1;
 const MAX_BOX_CJK_CHARS = 500;
 const MAX_BOX_WORDS = 320;
@@ -70,14 +71,6 @@ export function countBoxes(texts: string[]): number {
   return texts.reduce((sum, text) => sum + extractBoxes(text).length, 0);
 }
 
-/** The planned box's ordinal in the report (1, 2), from the outline sections that carry one. */
-export function plannedBoxNumber<T extends { box?: string }>(sections: readonly T[], section: T): number | null {
-  if (section.box == null) return null;
-  const idx = sections.indexOf(section);
-  if (idx < 0) return null;
-  return sections.slice(0, idx + 1).filter((candidate) => candidate.box != null).length;
-}
-
 function comparableTitle(title: string): string {
   return stripSectionNumber(title.trim().replace(/^#+\s*/u, ""))
     .normalize("NFKC")
@@ -85,10 +78,15 @@ function comparableTitle(title: string): string {
 }
 
 /** First binary invariant a callout box breaks, worded without semicolons or em-dashes for correction turns. */
-export function boxRuleIssue(boxes: CalloutBox[], maxBoxes = MAX_BOXES_PER_SECTION): string | null {
+export function boxRuleIssue(
+  boxes: CalloutBox[],
+  maxBoxes = MAX_BOXES_PER_SECTION,
+  options?: { allowCanonicalCitations?: boolean },
+): string | null {
   if (boxes.length > maxBoxes) {
     return `the text has ${boxes.length} callout boxes, at most ${maxBoxes} allowed here (${MAX_BOXES_PER_SECTION} per section)`;
   }
+  const allowCanonical = options?.allowCanonicalCitations === true;
   for (const box of boxes) {
     if (box.body.length < 20) {
       return `the callout box "${box.title}" has no substantive body after its header line`;
@@ -96,10 +94,12 @@ export function boxRuleIssue(boxes: CalloutBox[], maxBoxes = MAX_BOXES_PER_SECTI
     if (/^\s*#{1,6}\s+/mu.test(box.body)) {
       return `the callout box "${box.title}" contains a Markdown # heading. Keep only concise prose, bold labels, or 3-5 bullet items inside the box`;
     }
-    if (!SHORT_TAG.test(box.body)) {
+    const hasCitation = SHORT_TAG.test(box.body) || (allowCanonical && canonicalCitationRegex().test(box.body));
+    if (!hasCitation) {
       return `the callout box "${box.title}" carries no [E#] citation. Cite the sources of factual definitions, boundaries, or criteria inside the box`;
     }
-    const stripped = box.body.replace(/\[E\d+\]/gu, " ");
+    let stripped = box.body.replace(/\[E\d+\]/gu, " ");
+    if (allowCanonical) stripped = stripped.replace(canonicalCitationRegex(), " ");
     const cjkCount = stripped.match(CJK_CHAR)?.length ?? 0;
     const wordCount = stripped
       .replace(CJK_CHAR, " ")
@@ -248,4 +248,126 @@ export function renumberBoxTitles(text: string): string {
     parts[p] = out.join("\n");
   }
   return parts.join("");
+}
+
+export interface PlannedCalloutBox {
+  sectionTitle: string;
+  afterParagraphAnchor: string;
+  boxMarkdown: string;
+}
+
+function normalizeAnchorText(text: string): string {
+  return text
+    .replace(/\[(?:E\d+|(?:ctx|meta|fda|db)-[A-Za-z0-9-]+|nct-NCT\d{8})\]/gu, "")
+    .replace(/[“”]/gu, '"')
+    .replace(/[‘’]/gu, "'")
+    .normalize("NFKC")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function splitMarkdownBlocks(text: string): string[] {
+  const blocks: string[] = [];
+  const lines = text.split("\n");
+  let current: string[] = [];
+  let inFence = false;
+  for (const line of lines) {
+    if (/^\s*```/u.test(line)) {
+      inFence = !inFence;
+      current.push(line);
+      continue;
+    }
+    if (!inFence && line.trim().length === 0) {
+      if (current.length > 0) {
+        blocks.push(current.join("\n"));
+        current = [];
+      }
+      continue;
+    }
+    current.push(line);
+  }
+  if (current.length > 0) blocks.push(current.join("\n"));
+  return blocks;
+}
+
+function isSpliceableProseParagraph(block: string): boolean {
+  const trimmed = block.trim();
+  if (trimmed.length === 0) return false;
+  if (trimmed.startsWith("#") || trimmed.startsWith("|") || trimmed.startsWith(">") || trimmed.startsWith("```")) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Splice validated post-body callout boxes after their matched paragraph anchors.
+ * Enforces: never in sections[0], at most MAX_BOXES_PER_SECTION per section, and at most MAX_BOXES_PER_REPORT total.
+ */
+export function insertCalloutBoxes<T extends { title: string; text: string }>(
+  sections: readonly T[],
+  plannedBoxes: readonly PlannedCalloutBox[],
+  options?: { allowCanonicalCitations?: boolean },
+): { sections: T[]; insertedCount: number; skippedReasons: string[] } {
+  const updated = sections.map((section) => ({ ...section }));
+  const skippedReasons: string[] = [];
+  let totalBoxes = countBoxes(updated.map((s) => s.text));
+  let insertedCount = 0;
+
+  for (const candidate of plannedBoxes) {
+    if (totalBoxes >= MAX_BOXES_PER_REPORT) {
+      skippedReasons.push(`report ceiling (${MAX_BOXES_PER_REPORT}) reached before "${candidate.sectionTitle}"`);
+      break;
+    }
+    const targetTitle = comparableTitle(candidate.sectionTitle);
+    const sectionIndex = updated.findIndex((s) => comparableTitle(s.title) === targetTitle);
+    if (sectionIndex < 0) {
+      skippedReasons.push(`section "${candidate.sectionTitle}" not found`);
+      continue;
+    }
+    if (sectionIndex === 0) {
+      skippedReasons.push(`opening section "${candidate.sectionTitle}" cannot carry a callout box`);
+      continue;
+    }
+    const targetSection = updated[sectionIndex];
+    if (targetSection == null) continue;
+    if (extractBoxes(targetSection.text).length >= MAX_BOXES_PER_SECTION) {
+      skippedReasons.push(`section "${targetSection.title}" already carries a callout box`);
+      continue;
+    }
+    const cleanBox = candidate.boxMarkdown.trim();
+    const extracted = extractBoxes(cleanBox);
+    if (extracted.length !== 1) {
+      skippedReasons.push(`candidate for "${targetSection.title}" did not parse as a single callout box`);
+      continue;
+    }
+    const ruleError = boxRuleIssue(extracted, MAX_BOXES_PER_SECTION, options) ?? inlineBoxNumberIssue(cleanBox);
+    if (ruleError != null) {
+      skippedReasons.push(`candidate for "${targetSection.title}" violated box rule: ${ruleError}`);
+      continue;
+    }
+    const anchor = normalizeAnchorText(candidate.afterParagraphAnchor);
+    if (anchor.length < 4) {
+      skippedReasons.push(`anchor too short for "${targetSection.title}"`);
+      continue;
+    }
+    const blocks = splitMarkdownBlocks(targetSection.text);
+    const matchIndex = blocks.findIndex((block) => {
+      if (!isSpliceableProseParagraph(block)) return false;
+      const norm = normalizeAnchorText(block);
+      return norm.startsWith(anchor) || (anchor.length >= 12 && norm.includes(anchor));
+    });
+    if (matchIndex < 0) {
+      skippedReasons.push(
+        `anchor "${candidate.afterParagraphAnchor.slice(0, 40)}" not found in "${targetSection.title}"`,
+      );
+      continue;
+    }
+    blocks.splice(matchIndex + 1, 0, cleanBox);
+    targetSection.text = blocks.join("\n\n");
+    totalBoxes++;
+    insertedCount++;
+  }
+
+  return { sections: updated, insertedCount, skippedReasons };
 }

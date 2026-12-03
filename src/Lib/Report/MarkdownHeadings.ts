@@ -1,3 +1,11 @@
+export interface MarkdownHeading {
+  level: number;
+  title: string;
+  start: number;
+  end: number;
+  style: "atx" | "setext";
+}
+
 export interface MarkdownH2 {
   title: string;
   start: number;
@@ -23,10 +31,14 @@ function markdownLines(markdown: string): MarkdownLine[] {
   return lines;
 }
 
-function atxH2Title(line: string): string | null {
-  const match = /^ {0,3}##(?:[ \t]+(.*?))?[ \t]*$/u.exec(line);
+function atxHeading(line: string): { level: number; title: string } | null {
+  const match = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*$/u.exec(line);
   if (match == null) return null;
-  return (match[1] ?? "").replace(/[ \t]+#+[ \t]*$/u, "").trim();
+  const hashes = match[1] ?? "";
+  return {
+    level: hashes.length,
+    title: (match[2] ?? "").replace(/[ \t]+#+[ \t]*$/u, "").trim(),
+  };
 }
 
 function setextTitleCandidate(line: string): string | null {
@@ -39,13 +51,11 @@ function setextTitleCandidate(line: string): string | null {
 }
 
 /**
- * Scan CommonMark H2 forms relevant to generated reports without treating headings inside fenced
- * code blocks as report structure. Supports ATX H2 (0-3 leading spaces, spaces/tabs, closing hashes)
- * and Setext H2 underlines.
+ * Scan CommonMark headings (levels 1-6) outside fenced code blocks and 4-space indented code.
  */
-export function extractMarkdownH2s(markdown: string): MarkdownH2[] {
+export function extractMarkdownHeadings(markdown: string): MarkdownHeading[] {
   const lines = markdownLines(markdown);
-  const headings: MarkdownH2[] = [];
+  const headings: MarkdownHeading[] = [];
   let fence: { marker: "`" | "~"; length: number } | null = null;
 
   for (const [index, line] of lines.entries()) {
@@ -62,19 +72,32 @@ export function extractMarkdownH2s(markdown: string): MarkdownH2[] {
       continue;
     }
 
-    const atxTitle = atxH2Title(line.text);
-    if (atxTitle != null) {
-      headings.push({ title: atxTitle, start: line.start, end: line.end, style: "atx" });
+    const atx = atxHeading(line.text);
+    if (atx != null) {
+      headings.push({ level: atx.level, title: atx.title, start: line.start, end: line.end, style: "atx" });
       continue;
     }
 
-    if (!/^ {0,3}-+[ \t]*$/u.test(line.text) || index === 0) continue;
+    const isSetextH1 = /^ {0,3}=+[ \t]*$/u.test(line.text);
+    const isSetextH2 = /^ {0,3}-+[ \t]*$/u.test(line.text);
+    if ((!isSetextH1 && !isSetextH2) || index === 0) continue;
     const previous = lines[index - 1];
     if (previous == null) continue;
     const title = setextTitleCandidate(previous.text);
     if (title == null) continue;
-    headings.push({ title, start: previous.start, end: line.end, style: "setext" });
+    headings.push({ level: isSetextH1 ? 1 : 2, title, start: previous.start, end: line.end, style: "setext" });
   }
 
   return headings;
+}
+
+/**
+ * Scan CommonMark H2 forms relevant to generated reports without treating headings inside fenced
+ * code blocks as report structure. Supports ATX H2 (0-3 leading spaces, spaces/tabs, closing hashes)
+ * and Setext H2 underlines.
+ */
+export function extractMarkdownH2s(markdown: string): MarkdownH2[] {
+  return extractMarkdownHeadings(markdown)
+    .filter((heading) => heading.level === 2)
+    .map(({ title, start, end, style }) => ({ title, start, end, style }));
 }

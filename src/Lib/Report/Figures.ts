@@ -1,5 +1,5 @@
 import { validateMermaidSyntax } from "@/Lib/Report/Mermaid";
-import { FIGURE_PLAN_TYPES, MAX_FIGURES_PER_REPORT, type OutlineSection } from "@/Types/DeepResearch";
+import { FIGURE_PLAN_TYPES, MAX_FIGURES_PER_REPORT } from "@/Types/DeepResearch";
 import { extractMarkdownH2s } from "@/Lib/Report/MarkdownHeadings";
 import { stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
 
@@ -174,10 +174,25 @@ export async function validateFigures(text: string, maxFigures = MAX_FIGURES_PER
   return null;
 }
 
-/** The planned figure's ordinal in the report (Figure 1, 2, 3), from the sections that carry one. */
-export function plannedFigureNumber(sections: OutlineSection[], section: OutlineSection): number | null {
+/** The planned figure's ordinal in the report (Figure 1, 2, 3), across top-level sections and subsections. */
+export function plannedFigureNumber<T extends { figure?: unknown; subsections?: ReadonlyArray<{ figure?: unknown }> }>(
+  sections: readonly T[],
+  section: T,
+): number | null {
   if (section.figure == null) return null;
-  return sections.slice(0, sections.indexOf(section) + 1).filter((candidate) => candidate.figure != null).length;
+  const targetIdx = sections.indexOf(section);
+  if (targetIdx < 0) return null;
+  let ordinal = 0;
+  for (let i = 0; i <= targetIdx; i++) {
+    const candidate = sections[i];
+    if (candidate == null) continue;
+    if (candidate.subsections != null && candidate.subsections.length > 0) {
+      for (const sub of candidate.subsections) if (sub.figure != null) ordinal++;
+    } else if (candidate.figure != null) {
+      ordinal++;
+    }
+  }
+  return ordinal;
 }
 
 /** Section titles compared without their assembly number, so "4. 微分布" and "微分布" are one section. */

@@ -130,7 +130,7 @@ export function formatRegeneratedSectionIssues(issues: NumberedReviewIssue[], se
 
 /**
  * Accepted issues that still need an edit after a revision pass: the agent accepted them, but the
- * four-section budget left their sections unreturned.
+ * six-section per-pass budget left their sections unreturned.
  */
 export function deferredIssues(
   required: NumberedReviewIssue[],
@@ -146,40 +146,7 @@ export function deferredIssues(
   });
 }
 
-const BANNED_MARKS: Array<{ label: string; pattern: RegExp }> = [
-  { label: "semicolon", pattern: /[;；]/gu },
-  { label: "em dash", pattern: /—/gu },
-  { label: "straight double quote in Chinese prose", pattern: /"/gu },
-];
-
 const EXAMPLES_PER_SECTION = 3;
-
-/**
- * Punctuation the writing rules ban, found by code per section with up to three of the offending
- * sentences, for the reviewer to file and the revision to fix. Tables are skipped.
- */
-export function formatPunctuationCounts(sections: Array<{ title: string; text: string }>): string {
-  const lines: string[] = [];
-  for (const section of sections) {
-    const prose = section.text
-      .replace(/```[\s\S]*?```/gu, "")
-      .split("\n")
-      .filter((line) => !line.trimStart().startsWith("|") && !line.trimStart().startsWith("#"))
-      .join("\n");
-    const marks = BANNED_MARKS.filter((mark) => /[\u3400-\u9fff]/u.test(prose) || !mark.label.includes("Chinese"));
-    const counts = marks
-      .map((mark) => ({ label: mark.label, count: prose.match(mark.pattern)?.length ?? 0 }))
-      .filter((mark) => mark.count > 0);
-    if (counts.length === 0) continue;
-    const examples = prose
-      .split(/(?<=[。！？.!?])\s*/u)
-      .filter((sentence) => marks.some((mark) => new RegExp(mark.pattern.source, "u").test(sentence)))
-      .slice(0, EXAMPLES_PER_SECTION)
-      .map((sentence) => `  > ${sentence.trim().slice(0, 160)}`);
-    lines.push(`- ${section.title}: ${counts.map((c) => `${c.count} ${c.label}`).join(", ")}`, ...examples);
-  }
-  return lines.join("\n");
-}
 
 const ANTITHESIS_PATTERNS = [
   /(?:不是|并非)[^。！？\n]{1,40}(?:而是|才是)/u,
@@ -271,51 +238,4 @@ export function formatUncitedEvidence(
     }
   }
   return lines.join("\n");
-}
-
-/** Sections sharing an ending opening before the reviewer is told about it. */
-const REPEATED_ENDING_MIN_SECTIONS = 3;
-
-function sentenceOpening(sentence: string): string | null {
-  const cleaned = sentence.replace(/^[\s\p{P}]+/u, "");
-  const chinese = cleaned.match(/^[\u3400-\u9fff]{4}/u)?.[0];
-  if (chinese != null) return chinese;
-  const words = cleaned
-    .toLowerCase()
-    .match(/[a-z]+/gu)
-    ?.slice(0, 3);
-  return words != null && words.length === 3 ? words.join(" ") : null;
-}
-
-/**
- * Openings that the last sentences of three or more sections share, such as "可操作的", found by
- * code from the final two sentences of each section. Whether it is a formula is the reviewer's call.
- */
-export function formatRepeatedEndings(sections: Array<{ title: string; text: string }>): string {
-  const byOpening = new Map<string, Set<string>>();
-  for (const section of sections) {
-    const paragraphs = section.text
-      .split(/\n\s*\n/u)
-      .map((paragraph) => paragraph.trim())
-      .filter(
-        (paragraph) =>
-          paragraph.length > 0 &&
-          !paragraph.startsWith("#") &&
-          !paragraph.startsWith("|") &&
-          !paragraph.startsWith(">"),
-      );
-    const sentences = (paragraphs.at(-1) ?? "")
-      .split(/(?<=[。！？.!?])\s*/u)
-      .map((sentence) => sentence.trim())
-      .filter((sentence) => sentence.length > 0)
-      .slice(-2);
-    for (const sentence of sentences) {
-      const opening = sentenceOpening(sentence);
-      if (opening != null) byOpening.set(opening, (byOpening.get(opening) ?? new Set()).add(section.title));
-    }
-  }
-  return [...byOpening]
-    .filter(([, titles]) => titles.size >= REPEATED_ENDING_MIN_SECTIONS)
-    .map(([opening, titles]) => `- "${opening}…" closes ${titles.size} sections: ${[...titles].join(", ")}`)
-    .join("\n");
 }

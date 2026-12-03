@@ -8,9 +8,9 @@ import {
   researchTaskSchema,
   researchStatusSchema,
   unverifiedClaimSchema,
-  outlineSectionSchema,
+  legacyOutlineRoleSchema,
   evaluationResultSchema,
-  writerOutlineSchema,
+  persistedWriterOutlineSchema,
 } from "@/Types/DeepResearch";
 import { reviewIssueSchema, revisionDispositionSchema } from "@/Types/DrTools";
 
@@ -48,6 +48,8 @@ const checkpointBase = {
   domainEvidence: z.array(z.unknown()),
   sourceActivity: z.array(sourceActivityEntrySchema),
   paperSearches: z.array(paperSearchEntrySchema),
+  /** Preserved Coordinator landscape scouting across rounds and resume stages (optional for historical checkpoints). */
+  coordinatorHandoff: z.string().optional(),
 };
 
 /** Papers a section writer was shown versus cited, for the reviewer's single-source check. */
@@ -61,7 +63,7 @@ export type SectionEvidenceCoverage = z.infer<typeof sectionEvidenceCoverageSche
 export const writerDraftSectionSchema = z.object({
   title: z.string(),
   text: z.string(),
-  role: outlineSectionSchema.shape.role.optional(),
+  role: legacyOutlineRoleSchema.optional(),
   evidenceCoverage: sectionEvidenceCoverageSchema.optional(),
 });
 export type WriterDraftSection = z.infer<typeof writerDraftSectionSchema>;
@@ -87,6 +89,7 @@ export const writerProgressCheckpointSchema = z
   .object({
     abstract: z.string().optional(),
     draftAvailability: writerDraftSectionSchema.optional(),
+    boxesInserted: z.literal(true).optional(),
     reviewFeedback: writerReviewFeedbackSchema.optional(),
     revisionState: z
       .object({
@@ -104,14 +107,10 @@ export const writerProgressCheckpointSchema = z
   .superRefine((progress, ctx) => {
     const invalid = [
       ["draftAvailability", progress.draftAvailability != null && progress.abstract == null],
-      [
-        "reviewFeedback",
-        progress.reviewFeedback != null && (progress.abstract == null || progress.draftAvailability == null),
-      ],
       ["revisionState", progress.revisionState != null && progress.reviewFeedback == null],
       ["revisionComplete", progress.revisionComplete === true && progress.reviewFeedback == null],
       ["availability", progress.availability != null && progress.revisionComplete !== true],
-      ["finalAbstract", progress.finalAbstract != null && progress.availability == null],
+      ["finalAbstract", progress.finalAbstract != null && progress.revisionComplete !== true],
     ] as const;
     for (const [field, missingDependency] of invalid) {
       if (missingDependency)
@@ -128,14 +127,14 @@ export type WriterProgressCheckpoint = z.infer<typeof writerProgressCheckpointSc
  * Stage checkpoints, newest wins. `research_in_progress` is written when a round's researchers start
  * (the plan or re-decomposition is settled) and after each of them finishes (`statuses` holds the
  * earlier rounds, `roundStatuses` this round so far), `writing` after each completed
- * body/review/revision/finalization operation. `paperEvidence` retains the paper registry, including
+ * body/box/review/revision/finalization operation. `paperEvidence` retains the paper registry, including
  * sources found in review but not yet cited. `progress` selects the remaining work.
  */
 const researchInProgressCheckpointSchema = z.object({
   stage: z.literal("research_in_progress"),
   ...checkpointBase,
-  /** The briefing this round's researchers get, so the ones a resume runs get the same one. */
-  coordinatorHandoff: z.string(),
+  /** Round 2+ researcher context when distinct from the initial coordinatorHandoff. */
+  roundContext: z.string().optional(),
   roundStatuses: z.array(z.object({ taskIndex: z.number().int().nonnegative(), status: researchStatusSchema })),
 });
 const researchDoneCheckpointSchema = z.object({ stage: z.literal("research_done"), ...checkpointBase });
@@ -148,7 +147,7 @@ const writingCheckpointShape = {
   stage: z.literal("writing"),
   ...checkpointBase,
   evaluation: evaluationResultSchema,
-  outline: writerOutlineSchema,
+  outline: persistedWriterOutlineSchema,
   sections: z.array(writerDraftSectionSchema),
   progress: writerProgressCheckpointSchema.optional(),
 };
@@ -156,7 +155,17 @@ const requireCompleteBody = (
   checkpoint: { progress?: WriterProgressCheckpoint; sections: unknown[]; outline: { sections: unknown[] } },
   ctx: z.RefinementCtx,
 ): void => {
-  if (checkpoint.progress?.abstract != null && checkpoint.sections.length !== checkpoint.outline.sections.length) {
+  const progress = checkpoint.progress;
+  const hasPostBodyProgress =
+    progress != null &&
+    (progress.boxesInserted === true ||
+      progress.abstract != null ||
+      progress.reviewFeedback != null ||
+      progress.revisionState != null ||
+      progress.revisionComplete === true ||
+      progress.availability != null ||
+      progress.finalAbstract != null);
+  if (hasPostBodyProgress && checkpoint.sections.length !== checkpoint.outline.sections.length) {
     ctx.addIssue({
       code: "custom",
       path: ["sections"],

@@ -83,7 +83,8 @@ function askUserWording(
   ask: { header: string | null; question: string; checkpoint: string | null; subQuestions: readonly string[] },
   t: TFunction,
 ): { header: string; question: string } {
-  if (ask.checkpoint !== RESEARCH_PLAN_CHECKPOINT) return { header: ask.header ?? t("dr.decisionPoint"), question: ask.question };
+  if (ask.checkpoint !== RESEARCH_PLAN_CHECKPOINT)
+    return { header: ask.header ?? t("dr.decisionPoint"), question: ask.question };
   const list = ask.subQuestions.map((item, index) => `${index + 1}. ${item}`);
   return {
     header: t("dr.planCheckpointTitle"),
@@ -162,10 +163,16 @@ function milestoneBodyText(event: DrTimelineEvent, t: TFunction): string | null 
   }
   if (event.type === "dr_ask_user") return askUserEventWording(data, t).question;
   if (event.type === "dr_writing_outline") {
+    const thesis = typeof data.thesis === "string" ? [data.thesis] : [];
     return textBlocks(
+      ...thesis,
       ...listOf(data.sections).flatMap((item) => {
         const section = asRecord(item);
-        return [String(section.title ?? ""), String(section.direction ?? "")];
+        const subs = listOf(section.subsections).flatMap((subItem) => {
+          const sub = asRecord(subItem);
+          return [String(sub.title ?? ""), String(sub.direction ?? "")];
+        });
+        return [String(section.title ?? ""), String(section.direction ?? ""), ...subs];
       }),
     );
   }
@@ -322,22 +329,44 @@ function describeMilestone(event: DrTimelineEvent, t: TFunction): { title: strin
       };
     }
     case "dr_writing_outline": {
+      const thesis = typeof data.thesis === "string" && data.thesis.trim().length > 0 ? data.thesis.trim() : null;
       const sections = listOf(data.sections).map((item) => {
         const section = asRecord(item);
-        return { title: String(section.title ?? ""), direction: String(section.direction ?? "") };
+        const subsections = listOf(section.subsections).map((subItem) => {
+          const sub = asRecord(subItem);
+          return { title: String(sub.title ?? ""), direction: String(sub.direction ?? "") };
+        });
+        return {
+          title: String(section.title ?? ""),
+          direction: String(section.direction ?? ""),
+          subsections,
+        };
       });
       return {
         title: t(data.final === true ? "drTimeline.finalOutline" : "drTimeline.outline", { count: sections.length }),
         tone: data.final === true ? "ok" : "neutral",
         body: (
-          <ol className="list-decimal space-y-1.5 pl-5 leading-relaxed">
-            {sections.map((section, index) => (
-              <li key={index} className="break-words">
-                <span className="font-medium text-ink">{section.title}</span>
-                {section.direction.length > 0 && <span className="block text-muted">{section.direction}</span>}
-              </li>
-            ))}
-          </ol>
+          <div className="space-y-2">
+            {thesis != null && <p className="leading-relaxed text-ink-2">{thesis}</p>}
+            <ol className="list-decimal space-y-1.5 pl-5 leading-relaxed">
+              {sections.map((section, index) => (
+                <li key={index} className="break-words">
+                  <span className="font-medium text-ink">{section.title}</span>
+                  {section.direction.length > 0 && <span className="block text-muted">{section.direction}</span>}
+                  {section.subsections.length > 0 && (
+                    <ul className="mt-1 list-disc space-y-1 pl-4">
+                      {section.subsections.map((sub, subIndex) => (
+                        <li key={subIndex} className="break-words">
+                          <span className="font-medium text-ink-2">{sub.title}</span>
+                          {sub.direction.length > 0 && <span className="block text-muted">{sub.direction}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
         ),
       };
     }

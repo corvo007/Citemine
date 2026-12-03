@@ -56,7 +56,14 @@ const STAGE_PHASES = new Set([
   "resumed",
 ]);
 /** Phases and events the stage dividers and agent cards already say. */
-const SILENT_PHASES = new Set(["stats", "writing_outline", "writing_sections", "writing_abstract"]);
+const SILENT_PHASES = new Set([
+  "stats",
+  "writing_outline",
+  "writing_sections",
+  "writing_boxes",
+  "writing_boxes_done",
+  "writing_abstract",
+]);
 const SILENT_TYPES = new Set(["dr_agent_status", "dr_role_handoff", "dr_review_start", "dr_revision_start"]);
 const AGENT_EVENT_TYPES = new Set(["dr_agent_start", "dr_agent_tool", "dr_todo_update", "dr_agent_done"]);
 /** The todo snapshot in dr_todo_update carries what a manage_todo call changed. */
@@ -127,8 +134,9 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
 
     if (event.type === "dr_writing_section") {
       // The post-revision copies of every section are the report itself, shown in the report tab.
-      if (data.final === true || typeof data.sectionIndex !== "number") continue;
-      const agentId = `writer-section-${data.sectionIndex + 1}`;
+      // Assembled multi-subsection chapter summaries do not correspond to their own agent loop.
+      if (data.final === true || data.assembled === true || typeof data.sectionIndex !== "number") continue;
+      const agentId = typeof data.agentId === "string" ? data.agentId : `writer-section-${data.sectionIndex + 1}`;
       const title = typeof data.title === "string" ? data.title : "";
       if (data.status === "writing") {
         runForWork(agentId).sectionTitle = title;

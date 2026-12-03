@@ -40,7 +40,12 @@ describe("section writing notes", () => {
     const notes = buildSectionNotes(
       events([
         outline,
-        ["dr_writing_section", { sectionIndex: 0, status: "done", text: "Draft", handoff: "(1) connect PK" }],
+        ["dr_writing_section", { sectionIndex: 0, subIndex: -1, status: "done", text: "Lead" }],
+        ["dr_writing_section", { sectionIndex: 0, subIndex: 0, status: "done", text: "Sub" }],
+        [
+          "dr_writing_section",
+          { sectionIndex: 0, status: "done", text: "Draft", assembled: true, handoff: "(1) connect PK" },
+        ],
         ["dr_writing_section", { sectionIndex: 1, status: "done", text: "Draft", handoff: "" }],
         [
           "dr_review_feedback",

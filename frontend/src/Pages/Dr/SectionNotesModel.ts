@@ -39,6 +39,7 @@ export function buildSectionNotes(timeline: readonly DrTimelineEvent[]): Map<str
   for (const event of timeline) {
     const data = event.data;
     if (event.type !== "dr_writing_section" || data.status !== "done" || data.final === true) continue;
+    if (typeof data.subIndex === "number") continue;
     if (typeof data.sectionIndex === "number" && typeof data.handoff === "string" && data.handoff.trim().length > 0) {
       handoffs.set(data.sectionIndex, data.handoff.trim());
     }

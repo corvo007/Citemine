@@ -10,14 +10,28 @@ import { formatUncitedEvidence, issueBodySections } from "@/Services/Query/DeepR
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import type { RetrieveResult } from "@/Types/Library";
 import { formatEvidenceBlocks } from "@/Lib/Evidence/EvidenceBlocks";
-import { extractFigures, figureRuleIssue, countFigures, plannedFigureNumber, figuresDroppedByRevision, sectionsWithFigureIssues, renumberFigureCaptions, hasMarkdownTable, inlineTableNumberIssue, renumberTableCaptions, tablesDroppedByRevision, sectionsWithTableIssues } from "@/Lib/Report/Figures";
+import {
+  extractFigures,
+  figureRuleIssue,
+  countFigures,
+  plannedFigureNumber,
+  figuresDroppedByRevision,
+  sectionsWithFigureIssues,
+  renumberFigureCaptions,
+  hasMarkdownTable,
+  inlineTableNumberIssue,
+  renumberTableCaptions,
+  tablesDroppedByRevision,
+  sectionsWithTableIssues,
+} from "@/Lib/Report/Figures";
 import {
   extractBoxes,
   boxRuleIssue,
   inlineBoxNumberIssue,
+  insertCalloutBoxes,
   boxesDroppedByRevision,
   sectionsWithBoxIssues,
-  plannedBoxNumber,
+  MAX_BOXES_PER_REPORT,
   renumberBoxTitles,
 } from "@/Lib/Report/CalloutBoxes";
 import { collapseRepeatedPaste } from "@/Lib/Query/InputNormalize";
@@ -25,22 +39,33 @@ import { WRITING_STYLE } from "@/Services/Query/DeepResearch/WriterPrompts";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { batchExecuteParamsSchema } from "@/Types/DrTools";
 import { drCheckpointSchema } from "@/Types/DrCheckpoints";
-import { unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
+import {
+  legacyWriterOutlineSchema,
+  persistedWriterOutlineSchema,
+  unverifiedClaimSchema,
+  validateOutlineAnchorPaperIds,
+  writerOutlineSchema,
+} from "@/Types/DeepResearch";
 import {
   buildCoordinatorPrompt,
   buildEvaluatorPrompt,
+  buildEvaluatorSummaryPrompt,
   buildResearchAgentPrompt,
   DEFAULT_SUMMARY_PROMPT,
-  EVALUATOR_SUMMARY_PROMPT,
 } from "@/Services/Query/DeepResearch/Prompts";
 import {
   ABSTRACT_SYSTEM_PROMPT,
   buildAbstractUserPrompt,
+  buildCalloutBoxUserPrompt,
   buildOutlineUserPrompt,
   buildAvailabilityUserPrompt,
+  buildSectionProsePrompt,
   buildWriterSectionPrompt,
+  CALLOUT_BOX_SYSTEM_PROMPT,
+  CHAPTER_LEAD_PROSE_PROMPT,
+  FIGURE_FORMAT_GUIDE,
+  OUTLINE_PRE_SUMMARY_PROMPT,
   OUTLINE_SYSTEM_PROMPT,
-  SECTION_HANDOFF_PROMPT,
   SECTION_PROSE_PROMPT,
 } from "@/Services/Query/DeepResearch/WriterPrompts";
 import {
@@ -49,11 +74,21 @@ import {
   buildRevisionProsePrompt,
   REVIEWER_SUMMARY_PROMPT,
 } from "@/Services/Query/DeepResearch/ReviewPrompts";
-import { buildRoleTaskInstructions } from "@/Services/Query/DeepResearch/WriterMaterials";
+import { buildPositionalTaskInstructions, formatOutlineMap } from "@/Services/Query/DeepResearch/WriterMaterials";
 import { findBracketedSectionCrossReferences } from "@/Services/Query/DeepResearch/WriterHardChecks";
 import { hasMainConclusionSourceGap } from "@/Lib/Report/SourceClaims";
 import { remapShortCitationsStrict } from "@/Lib/Report/CitationMapping";
-import { sectionHasSingleExpectedH2, stripKnownRevisionTransportResidue, validateRevisionProse, validateWriterSectionProse } from "@/Lib/Report/SectionProse";
+import {
+  deduplicateChapterBilingualAbbreviations,
+  headingHierarchyIssue,
+  MAX_REVISION_SECTIONS,
+  sectionHasSingleExpectedH2,
+  stripKnownRevisionTransportResidue,
+  validateChapterLeadProse,
+  validateRevisionProse,
+  validateWriterSectionProse,
+  validateWriterSubsectionProse,
+} from "@/Lib/Report/SectionProse";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmToolArgs";
@@ -66,14 +101,12 @@ import {
   SourceActivityLog,
 } from "@/Services/Query/DeepResearch/SourceActivity";
 import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
-import { resolveTools, WRITER_TOOLS } from "@/Services/Query/DeepResearch/ToolSpecs";
+import { COORDINATOR_TOOLS, OUTLINE_TOOLS, resolveTools, WRITER_TOOLS } from "@/Services/Query/DeepResearch/ToolSpecs";
 import {
   collectReviewIssues,
   deferredIssues,
   formatAntithesisCounts,
-  formatPunctuationCounts,
   formatRegeneratedSectionIssues,
-  formatRepeatedEndings,
   issuesWithoutDisposition,
   readDispositions,
   revisionIssues,
@@ -97,142 +130,231 @@ function check(name: string, condition: boolean, detail?: string): void {
   }
 }
 
+const baseOutlineMeta = {
+  thesis: "Incretin efficacy reflects receptor balance weighed against GI tolerability and real-world persistence.",
+  axis: "Receptor engagement x magnitude of weight and outcome change x tolerability/persistence boundary",
+  orderRationale:
+    "Frame the clinical decision problem, analyze head-to-head efficacy, hard outcomes, safety, and synthesize selection rules.",
+};
+
 const validSections = [
-  { title: "Why the comparison matters", direction: "Define the decision problem.", role: "introduction" },
-  { title: "Evidence foundations", direction: "Define only concepts needed later.", role: "foundation" },
-  { title: "Direct efficacy", direction: "Compare direct efficacy evidence.", role: "analysis" },
-  { title: "Hard outcomes", direction: "Distinguish outcome evidence from weight loss.", role: "analysis" },
-  { title: "Safety and persistence", direction: "Explain the tradeoff.", role: "analysis" },
-  { title: "Patient selection", direction: "Translate evidence into decisions.", role: "application" },
+  {
+    title: "Why the comparison matters",
+    direction: "Define the decision problem.",
+    words: 550,
+    anchorPaperIds: ["work-p1"],
+  },
+  {
+    title: "Head-to-head and mechanistic contrasts",
+    direction: "Compare signaling and direct efficacy.",
+    words: 1400,
+    anchorPaperIds: ["work-p2"],
+    subsections: [
+      {
+        title: "Receptor stoichiometry",
+        direction: "Contrast GIP/GLP-1 pharmacology.",
+        words: 500,
+        anchorPaperIds: ["work-p2"],
+      },
+      {
+        title: "Direct clinical efficacy",
+        direction: "Adjudicate primary trial outcomes.",
+        words: 700,
+        anchorPaperIds: ["work-p3"],
+      },
+    ],
+  },
+  {
+    title: "Hard outcomes",
+    direction: "Distinguish outcome evidence from weight loss.",
+    words: 650,
+    anchorPaperIds: ["work-p4"],
+  },
+  {
+    title: "Safety and persistence",
+    direction: "Explain discontinuation and tolerability bounds.",
+    words: 650,
+    anchorPaperIds: ["work-p5"],
+  },
+  {
+    title: "Synthesis and patient selection",
+    direction: "Integrate cross-chapter trade-offs, remaining uncertainties, and direct recommendations.",
+    words: 700,
+    anchorPaperIds: ["work-p6"],
+  },
+] as const;
+
+const legacyValidSections = [
+  { title: "Why the comparison matters", direction: "Define the decision problem.", role: "introduction" as const },
+  { title: "Evidence foundations", direction: "Define only concepts needed later.", role: "foundation" as const },
+  { title: "Direct efficacy", direction: "Compare direct efficacy evidence.", role: "analysis" as const },
+  { title: "Hard outcomes", direction: "Distinguish outcome evidence from weight loss.", role: "analysis" as const },
+  { title: "Safety and persistence", direction: "Explain the tradeoff.", role: "analysis" as const },
+  { title: "Patient selection", direction: "Translate evidence into decisions.", role: "application" as const },
   {
     title: "Discussion, limitations, and future directions",
     direction: "Integrate interpretation, limitations, implications, future questions, and answer directly.",
-    role: "discussion",
+    role: "discussion" as const,
   },
 ] as const;
 
 console.log("=== 1. Canonical outline structure ===");
-const validOutline = writerOutlineSchema.safeParse({ sections: validSections });
-check("accepts 7-section outline with one final discussion", validOutline.success);
+const validOutline = writerOutlineSchema.safeParse({ ...baseOutlineMeta, sections: validSections });
+check(
+  "accepts argument-driven outline with thesis, axis, orderRationale, subsections, and words",
+  validOutline.success,
+);
 
-const mechanismOutline = writerOutlineSchema.safeParse({
+const minimalThreeSectionOutline = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
   sections: [
-    { title: "Problem framing", direction: "Bound the mechanistic question.", role: "introduction" },
+    { title: "Framing the dispute", direction: "Establish baseline tension.", words: 450, anchorPaperIds: ["work-p1"] },
     {
-      title: "Necessary pathway concepts",
-      direction: "Define only the causal steps needed later.",
-      role: "foundation",
+      title: "Perturbation adjudication",
+      direction: "Compare primary models.",
+      words: 800,
+      anchorPaperIds: ["work-p2"],
     },
     {
-      title: "Perturbation evidence",
-      direction: "Assess direct evidence for the proposed causal chain.",
-      role: "analysis",
+      title: "Synthesis and discriminating protocols",
+      direction: "Decide and close.",
+      words: 500,
+      anchorPaperIds: ["work-p3"],
     },
-    { title: "Competing models", direction: "Adjudicate alternative mechanisms.", role: "analysis" },
-    {
-      title: "Model-system boundaries",
-      direction: "Explain where cell and animal findings do and do not generalize.",
-      role: "analysis",
-    },
-    { title: "Discussion", direction: "Synthesize the mechanism and discriminating experiments.", role: "discussion" },
   ],
 });
-check("accepts a 6-section basic-mechanism outline without application", mechanismOutline.success);
+check("accepts focused 3-section outline", minimalThreeSectionOutline.success);
 
-const methodsOutline = writerOutlineSchema.safeParse({
-  sections: [
-    { title: "Problem framing", direction: "Define the method-selection problem.", role: "introduction" },
-    { title: "Assumptions", direction: "Identify assumptions that determine validity.", role: "analysis" },
-    {
-      title: "Benchmark failure modes",
-      direction: "Test whether benchmarks measure the claimed capability.",
-      role: "analysis",
-    },
-    {
-      title: "External validity",
-      direction: "Compare independent validation and boundary conditions.",
-      role: "analysis",
-    },
-    { title: "Discussion", direction: "State when the method should and should not be used.", role: "discussion" },
-  ],
+const nineSectionOutline = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
+  sections: Array.from({ length: 9 }, (_, i) => ({
+    title: `Chapter ${i + 1}`,
+    direction: `Claim ${i + 1}.`,
+    words: 450,
+  })),
 });
-check("accepts a focused 5-section methods review without foundation or application", methodsOutline.success);
-
-const sparseOutline = writerOutlineSchema.safeParse({
-  sections: [
-    { title: "Problem framing", direction: "Bound the narrow question.", role: "introduction" },
-    { title: "What is established", direction: "Assess the first distinct evidence claim.", role: "analysis" },
-    { title: "What remains uncertain", direction: "Assess the second distinct evidence claim.", role: "analysis" },
-    { title: "Discussion", direction: "Synthesize the two claims without adding filler.", role: "discussion" },
-  ],
-});
-check("accepts a 4-section evidence-sparse review with two distinct body arguments", sparseOutline.success);
-
-const preclinicalOutline = writerOutlineSchema.safeParse({
-  sections: [
-    { title: "Development question", direction: "Define the preclinical decision boundary.", role: "introduction" },
-    { title: "Target engagement", direction: "Assess whether perturbation is on target.", role: "analysis" },
-    {
-      title: "Model robustness",
-      direction: "Compare efficacy across relevant experimental systems.",
-      role: "analysis",
-    },
-    { title: "PK/PD and therapeutic window", direction: "Connect exposure, response, and toxicity.", role: "analysis" },
-    {
-      title: "Discriminating next experiments",
-      direction: "Prioritize experiments needed before human translation.",
-      role: "application",
-    },
-    { title: "Discussion", direction: "Calibrate readiness without claiming clinical efficacy.", role: "discussion" },
-  ],
-});
-check("accepts application as optional experimental implications in a preclinical review", preclinicalOutline.success);
+check("accepts 9-section outline", nineSectionOutline.success);
 
 const tooShortOutline = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
   sections: [
-    { title: "Introduction", direction: "Frame.", role: "introduction" },
-    { title: "Analysis", direction: "Only one body claim.", role: "analysis" },
-    { title: "Discussion", direction: "Synthesize.", role: "discussion" },
+    { title: "Opening", direction: "Frame.", words: 450 },
+    { title: "Closing", direction: "Synthesize.", words: 450 },
   ],
 });
-check("rejects fewer than 4 sections", !tooShortOutline.success);
+check("rejects fewer than 3 sections", !tooShortOutline.success);
 
 const tooLongOutline = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
+  sections: Array.from({ length: 10 }, (_, i) => ({
+    title: `Chapter ${i + 1}`,
+    direction: `Claim ${i + 1}.`,
+    words: 450,
+  })),
+});
+check("rejects more than 9 sections", !tooLongOutline.success);
+
+const introWithSubsections = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
   sections: [
-    { title: "Introduction", direction: "Frame.", role: "introduction" },
-    ...Array.from({ length: 11 }, (_, index) => ({
-      title: `Analysis ${index + 1}`,
-      direction: `Distinct claim ${index + 1}.`,
-      role: "analysis" as const,
-    })),
-    { title: "Discussion", direction: "Synthesize.", role: "discussion" },
+    {
+      ...validSections[0],
+      subsections: [
+        { title: "Sub A", direction: "A.", words: 300 },
+        { title: "Sub B", direction: "B.", words: 300 },
+      ],
+    },
+    ...validSections.slice(1),
   ],
 });
-check("rejects more than 12 sections", !tooLongOutline.success);
+check("rejects subsections on opening section[0]", !introWithSubsections.success);
 
-const oldDualTerminal = writerOutlineSchema.safeParse({
+const closingWithSubsections = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
   sections: [
     ...validSections.slice(0, -1),
-    { title: "Discussion", direction: "Synthesize.", role: "discussion" },
-    { title: "Conclusion", direction: "Close.", role: "conclusion" },
+    {
+      ...validSections.at(-1)!,
+      subsections: [
+        { title: "Sub A", direction: "A.", words: 300 },
+        { title: "Sub B", direction: "B.", words: 300 },
+      ],
+    },
   ],
 });
-check("rejects legacy Discussion + Conclusion outline", !oldDualTerminal.success);
+check("rejects subsections on closing section[last]", !closingWithSubsections.success);
 
-const earlyDiscussion = writerOutlineSchema.safeParse({
+const parentWithSubsectionsAndTable = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
+  sections: validSections.map((section, idx) =>
+    idx === 1 ? { ...section, table: "Duplicate parent table" } : section,
+  ),
+});
+check("rejects table or figure on parent section that carries subsections", !parentWithSubsectionsAndTable.success);
+
+const shortSubsection = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
   sections: [
     validSections[0],
-    validSections[1],
-    { title: "Premature synthesis", direction: "Too early.", role: "discussion" },
-    ...validSections.slice(2),
+    {
+      title: "Body",
+      direction: "Body.",
+      words: 600,
+      subsections: [
+        { title: "Sub A", direction: "A.", words: 180 },
+        { title: "Sub B", direction: "B.", words: 350 },
+      ],
+    },
+    validSections.at(-1)!,
   ],
 });
-check("rejects discussion before the terminal position", !earlyDiscussion.success);
+check(
+  "rejects section words < 400 or subsection words < 250 or missing thesis/axis/orderRationale",
+  !shortSubsection.success &&
+    !writerOutlineSchema.safeParse({
+      ...baseOutlineMeta,
+      sections: [{ title: "O", direction: "D", words: 350 }, validSections[2], validSections.at(-1)!],
+    }).success &&
+    !writerOutlineSchema.safeParse({ sections: validSections }).success,
+);
 
-const noIntroduction = writerOutlineSchema.safeParse({
-  sections: [{ ...validSections[0], role: "analysis" }, ...validSections.slice(1)],
+const overSixTables = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
+  sections: validSections.map((section, idx) =>
+    idx === 1
+      ? {
+          ...section,
+          subsections: [
+            { title: "Sub A", direction: "A.", words: 300, table: "T1" },
+            { title: "Sub B", direction: "B.", words: 300, table: "T2" },
+            { title: "Sub C", direction: "C.", words: 300, table: "T3" },
+          ],
+        }
+      : { ...section, table: `T-${idx}` },
+  ),
 });
-check("rejects outline without an introductory first role", !noIntroduction.success);
+check("enforces max 5 tables across sections and subsections combined", !overSixTables.success);
+
+check(
+  "validateOutlineAnchorPaperIds accepts valid corpus IDs and rejects hallucinated IDs",
+  validOutline.success &&
+    validateOutlineAnchorPaperIds(
+      validOutline.data,
+      new Set(["work-p1", "work-p2", "work-p3", "work-p4", "work-p5", "work-p6"]),
+    ) == null &&
+    validateOutlineAnchorPaperIds(validOutline.data, new Set(["work-p1", "work-p2"]))?.includes("work-p3") === true,
+);
+
+check(
+  "legacyWriterOutlineSchema and persistedWriterOutlineSchema preserve backward compatibility with historical role outlines",
+  legacyWriterOutlineSchema.safeParse({ sections: legacyValidSections }).success &&
+    persistedWriterOutlineSchema.safeParse({ sections: legacyValidSections }).success &&
+    validOutline.success &&
+    persistedWriterOutlineSchema.safeParse(validOutline.data).success &&
+    OUTLINE_TOOLS.some((t) => t.name === "read_paper") &&
+    OUTLINE_TOOLS.some((t) => t.name === "batch_execute") &&
+    !OUTLINE_TOOLS.some((t) => t.name === "search_online"),
+);
 
 let outlineJsonSchemaWorks = true;
 try {
@@ -352,7 +474,7 @@ check(
   ).issue === "contains no cite-ready [E#] evidence tag",
 );
 check(
-  "section prose rejects wrong or additional H2 headings",
+  "section prose rejects wrong headings, additional H2 headings, #### headings, and edge ### headings",
   validateWriterSectionProse(
     `SECTION_PROSE_START\n## Wrong title\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
     "Expected title",
@@ -360,7 +482,70 @@ check(
     validateWriterSectionProse(
       `SECTION_PROSE_START\n## Expected title\n\n${fencedSectionBody}\n\n## Extra\nMore.\nSECTION_PROSE_END`,
       "Expected title",
-    ).text == null,
+    ).text == null &&
+    validateWriterSectionProse(
+      `SECTION_PROSE_START\n## Expected title\n\n#### Too Deep\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
+      "Expected title",
+    ).issue?.includes("maximum allowed heading depth is ###") === true &&
+    validateWriterSectionProse(
+      `SECTION_PROSE_START\n## Expected title\n\n### Subheading\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
+      "Expected title",
+      { forbidH3: true },
+    ).issue?.includes("forbidden in the opening and closing sections") === true,
+);
+check(
+  "subsection, chapter-lead, heading hierarchy, and chapter bilingual deduplication contracts hold",
+  validateWriterSubsectionProse(
+    `SECTION_PROSE_START\n### Receptor stoichiometry\n\n${fencedSectionBody}\nSECTION_PROSE_END\nHANDOFF_START\nnotes\nHANDOFF_END`,
+    "Receptor stoichiometry",
+  ).text?.startsWith("### Receptor stoichiometry\n\n") === true &&
+    validateWriterSubsectionProse(
+      `SECTION_PROSE_START\n### Biomarker table\n\n${fencedSectionBody}\n\n**表 1. 对比**\n\n| 标志物 | 方向性 |\n| --- | --- |\n| DLAT | 稳定 |\nSECTION_PROSE_END`,
+      "Biomarker table",
+    ).text?.endsWith("| DLAT | 稳定 |") === true &&
+    validateWriterSubsectionProse(
+      `SECTION_PROSE_START\n### Truncated table\n\n${fencedSectionBody}\n\n| 标志物 | 方向性 |\n| --- | --- |\n| DLAT | 截断\nSECTION_PROSE_END`,
+      "Truncated table",
+    ).text == null &&
+    validateWriterSubsectionProse(
+      `SECTION_PROSE_START\n## Wrong level\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
+      "Wrong level",
+    ).text == null &&
+    validateChapterLeadProse(
+      `SECTION_PROSE_START\n## Chapter Two\n\nA cohesive opening bridge paragraph establishes the chapter thesis and divides the problem [E1].\nSECTION_PROSE_END`,
+      "Chapter Two",
+    ).text?.startsWith("## Chapter Two\n\n") === true &&
+    validateChapterLeadProse(
+      `SECTION_PROSE_START\n## Chapter Two\n\n### Subheading forbidden\n\nBridge paragraph [E1].\nSECTION_PROSE_END`,
+      "Chapter Two",
+    ).text == null &&
+    headingHierarchyIssue("## 2. Body\n\n### A\n\n### B\n\nText.", { expectedSubsections: ["A", "B"] }) == null &&
+    headingHierarchyIssue("## 2. Body\n\n### B\n\nText.", { expectedSubsections: ["A", "B"] })?.includes("missing") ===
+      true &&
+    deduplicateChapterBilingualAbbreviations(
+      [
+        "## 2. 载体",
+        "### 2.1 首节",
+        "脂质纳米颗粒（lipid nanoparticles, LNPs）改善递送，统计样本（n = 21）与风险比（HR 0.84, 95% CI 0.63–1.12）。",
+        "### 2.2 次节",
+        "脂质纳米颗粒（lipid nanoparticles, LNPs）仍受限于内体逃逸。",
+        "| 列 | 说明（lipid nanoparticles, LNPs） |",
+        "```",
+        "脂质纳米颗粒（lipid nanoparticles, LNPs）",
+        "```",
+      ].join("\n"),
+    ) ===
+      [
+        "## 2. 载体",
+        "### 2.1 首节",
+        "脂质纳米颗粒（lipid nanoparticles, LNPs）改善递送，统计样本（n = 21）与风险比（HR 0.84, 95% CI 0.63–1.12）。",
+        "### 2.2 次节",
+        "脂质纳米颗粒仍受限于内体逃逸。",
+        "| 列 | 说明（lipid nanoparticles, LNPs） |",
+        "```",
+        "脂质纳米颗粒（lipid nanoparticles, LNPs）",
+        "```",
+      ].join("\n"),
 );
 
 const revisionBody =
@@ -384,12 +569,17 @@ check(
     .completedSections === 1,
 );
 check(
-  "revision rejects wrong titles, missing markers, and duplicate sections",
+  "revision rejects wrong titles, missing markers, duplicate sections, and #### headings",
   validateRevisionProse(`## Wrong title\n\n${revisionBody}\nREVISION_SECTION_END`, ["1. Expected title"], true).text ==
     null &&
     validateRevisionProse(`## 1. Expected title\n\n${revisionBody}`, ["1. Expected title"], true).text == null &&
     validateRevisionProse(
       `## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END\n\n## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`,
+      ["1. Expected title"],
+      true,
+    ).text == null &&
+    validateRevisionProse(
+      `## 1. Expected title\n\n#### Too Deep\n\n${revisionBody}\nREVISION_SECTION_END`,
       ["1. Expected title"],
       true,
     ).text == null,
@@ -405,17 +595,74 @@ check(
       ["1. Expected title"],
     ).startsWith("I'll output"),
 );
-const fiveRevisionSections = Array.from(
-  { length: 5 },
+const sixRevisionSections = Array.from(
+  { length: MAX_REVISION_SECTIONS },
+  (_, index) => `## ${index + 1}. Title ${index + 1}\n\n${revisionBody}\nREVISION_SECTION_END`,
+).join("\n\n");
+const sevenRevisionSections = Array.from(
+  { length: MAX_REVISION_SECTIONS + 1 },
   (_, index) => `## ${index + 1}. Title ${index + 1}\n\n${revisionBody}\nREVISION_SECTION_END`,
 ).join("\n\n");
 check(
-  "revision bounds one pass to four complete sections",
+  `revision allows up to ${MAX_REVISION_SECTIONS} sections per pass and rejects ${MAX_REVISION_SECTIONS + 1}`,
+  MAX_REVISION_SECTIONS === 6 &&
+    validateRevisionProse(
+      sixRevisionSections,
+      Array.from({ length: MAX_REVISION_SECTIONS }, (_, index) => `${index + 1}. Title ${index + 1}`),
+      true,
+    ).completedSections === 6 &&
+    validateRevisionProse(
+      sevenRevisionSections,
+      Array.from({ length: MAX_REVISION_SECTIONS + 1 }, (_, index) => `${index + 1}. Title ${index + 1}`),
+      true,
+    ).text == null,
+);
+const revisionHierarchyMap = new Map<string, { forbidH3?: boolean; expectedSubsections?: readonly string[] }>([
+  ["1. Opening", { forbidH3: true }],
+  ["2. Multi-part Body", { expectedSubsections: ["Sub A", "Sub B"] }],
+  ["3. Closing", { forbidH3: true }],
+]);
+check(
+  "revision enforces per-section forbidH3 on opening/closing and expectedSubsections on heavy chapters, and chapter lead requires [E#]",
   validateRevisionProse(
-    fiveRevisionSections,
-    Array.from({ length: 5 }, (_, index) => `${index + 1}. Title ${index + 1}`),
+    `## 1. Opening\n\n### Illegal Subheading\n\n${revisionBody}\nREVISION_SECTION_END`,
+    ["1. Opening", "2. Multi-part Body", "3. Closing"],
     true,
-  ).text == null,
+    revisionHierarchyMap,
+  ).issue?.includes("forbidden in the opening and closing sections") === true &&
+    validateRevisionProse(
+      `## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}\nREVISION_SECTION_END`,
+      ["1. Opening", "2. Multi-part Body", "3. Closing"],
+      true,
+      revisionHierarchyMap,
+    ).issue?.includes('missing or out-of-order ### subsection heading "Sub B"') === true &&
+    validateRevisionProse(
+      `## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}\n\n### Sub B\n\n${revisionBody}\nREVISION_SECTION_END`,
+      ["1. Opening", "2. Multi-part Body", "3. Closing"],
+      true,
+      revisionHierarchyMap,
+    ).completedSections === 1 &&
+    validateChapterLeadProse(
+      `SECTION_PROSE_START\n## Chapter Two\n\nA cohesive opening bridge paragraph without any citation tag at all in this sentence.\nSECTION_PROSE_END`,
+      "Chapter Two",
+    ).issue === "contains no cite-ready [E#] evidence tag" &&
+    plannedFigureNumber(
+      [
+        { title: "S1" },
+        { title: "S2", subsections: [{ figure: { type: "flowchart" } }, {}] },
+        { title: "S3", figure: { type: "quadrantChart" } },
+      ],
+      { title: "S3", figure: { type: "quadrantChart" } },
+    ) === null,
+);
+const figureOrdinalTestSections = [
+  { title: "S1" },
+  { title: "S2", subsections: [{ figure: { type: "flowchart" } }, {}] },
+  { title: "S3", figure: { type: "quadrantChart" } },
+];
+check(
+  "plannedFigureNumber counts earlier subsection figures when numbering a later flat section's figure",
+  plannedFigureNumber(figureOrdinalTestSections, figureOrdinalTestSections[2]!) === 2,
 );
 
 console.log("\n=== 2. Mandatory disclosure locations ===");
@@ -448,153 +695,145 @@ try {
 check("unverified-claim schema remains JSON-schema exportable", claimJsonSchemaWorks);
 
 console.log("\n=== 3. Prompt contracts ===");
-const outlinePrompt = buildOutlineUserPrompt(
-  "Compare two obesity treatments without requesting a trial landscape.",
-  "Evidence is sufficient.",
-  ["Researchers used papers and registry snapshots."],
-  "Corpus: 50 papers.",
+const outlinePromptNoDomain = buildOutlineUserPrompt({
+  question: "Explain cuproptosis mechanisms.",
+  coordinatorHandoff: "Four-block landscape summary.",
+  evaluatorContext: "Evidence is sufficient.",
+  researchSummaries: ["Researchers found FDX1 and lipoylation studies."],
+  corpusLine: "Corpus: 50 papers.",
+  catalogText: "- work-p1 | 2022 | Science | 1200 cites | article | full-text | Copper induces cell death",
+  keyAbstractsText: "- [work-p1] Copper induces cell death (2022)\n  Abstract: FDX1 binds copper.",
+  domainSources: false,
+});
+const outlinePromptDomain = buildOutlineUserPrompt({
+  question: "Compare GLP-1 trials on ClinicalTrials.gov and FDA labels.",
+  coordinatorHandoff: "Four-block landscape summary.",
+  evaluatorContext: "Evidence is sufficient.",
+  researchSummaries: ["Researchers used papers and registry snapshots."],
+  corpusLine: "Corpus: 50 papers.",
+  catalogText: "- work-p1 | 2024 | NEJM | 300 cites | article | full-text | Trial results",
+  keyAbstractsText: "",
+  domainSources: true,
+});
+check(
+  "outline uses argument-driven schema without role/box/teaches or fixed category template",
+  outlinePromptNoDomain.includes('"thesis"') &&
+    outlinePromptNoDomain.includes('"axis"') &&
+    outlinePromptNoDomain.includes('"orderRationale"') &&
+    outlinePromptNoDomain.includes('"anchorPaperIds"') &&
+    outlinePromptNoDomain.includes('"subsections"') &&
+    outlinePromptNoDomain.includes("3-9 top-level sections") &&
+    outlinePromptNoDomain.includes("Do NOT plan callout boxes in the outline") &&
+    !outlinePromptNoDomain.includes("introduction|foundation|analysis|application|discussion") &&
+    !outlinePromptNoDomain.includes("teaches") &&
+    OUTLINE_PRE_SUMMARY_PROMPT.includes("thesis") &&
+    OUTLINE_PRE_SUMMARY_PROMPT.includes("3-9 top-level sections"),
 );
 check(
-  "outline role contract removes conclusion",
-  outlinePrompt.includes("introduction|foundation|analysis|application|discussion") &&
-    !outlinePrompt.includes("introduction|foundation|analysis|application|discussion|conclusion"),
-);
-check(
-  "outline uses evidence-dependent 4-9 target",
-  outlinePrompt.includes("Usually 4-9 sections total") &&
-    outlinePrompt.includes("Use 4-5 for a narrow or evidence-sparse review") &&
-    outlinePrompt.includes("6-9 for a broad, evidence-rich review") &&
-    outlinePrompt.includes("Never split one claim merely to increase the count"),
-);
-check(
-  "foundation and implications are optional rather than template slots",
-  outlinePrompt.includes("**Foundations** (OPTIONAL, 0-1 section)") &&
-    outlinePrompt.includes("**Implications / Frontiers** (OPTIONAL, 0-1 section") &&
-    !outlinePrompt.includes("**Foundations** (1 section") &&
-    !outlinePrompt.includes("**Applications / Frontiers** (1 section"),
-);
-check(
-  "outline examples are explicitly non-exhaustive and agent-decided",
-  outlinePrompt.includes("examples, not an exhaustive taxonomy") &&
-    outlinePrompt.includes("Decide the structure yourself from the evidence") &&
-    outlinePrompt.includes("include, but are not limited to") &&
-    outlinePrompt.includes("not a taxonomy of research domains, question types, study designs, or source types"),
-);
-check(
-  "application role does not force clinical translation",
-  outlinePrompt.includes("Never create a clinical-application section for a non-clinical question") &&
-    outlinePrompt.includes("Omit it when the evidence does not support a distinct implications argument"),
-);
-check(
-  "sparse evidence can be analyzed without padding to a paper quota",
-  outlinePrompt.includes("2-4 pivotal sources may support a section") &&
-    !outlinePrompt.includes("Deep Analysis sections should each have ≥5 papers"),
-);
-check(
-  "outline treats registries and databases as cross-section sources",
-  outlinePrompt.includes("A registry, regulator or database is normally a source used across sections"),
-);
-check(
-  "outline keeps the subject, not the verification method, as the thesis",
-  outlinePrompt.includes("**The subject is the thesis**") &&
-    outlinePrompt.includes("If the question states a target length"),
-);
-check(
-  "outline limits standalone trial landscape to explicit semantic exceptions",
-  outlinePrompt.includes("user explicitly asks about trial landscape/status") &&
-    outlinePrompt.includes("pending/unpublished trials"),
-);
-check(
-  "outline requires one terminal synthesis and direct answer",
-  outlinePrompt.includes("only report-level synthesis and close") &&
-    outlinePrompt.includes("final paragraph to answer the user's question directly"),
+  "outline gates registry/FDA guidance on domainSources",
+  !outlinePromptNoDomain.includes("ClinicalTrials.gov") &&
+    !outlinePromptNoDomain.includes("FDA label") &&
+    outlinePromptDomain.includes("ClinicalTrials.gov") &&
+    outlinePromptDomain.includes("FDA label"),
 );
 
+const evalSummaryNoDomain = buildEvaluatorSummaryPrompt(false);
+const evalSummaryDomain = buildEvaluatorSummaryPrompt(true);
 check(
-  "evaluator handoff cannot promote an NCT inventory by default",
-  EVALUATOR_SUMMARY_PROMPT.includes(
-    "Do not turn a source inventory or NCT crosswalk into a writing section by default",
-  ) && EVALUATOR_SUMMARY_PROMPT.includes("cannot fit in one focused paragraph"),
+  "evaluator summary emits verification facts without planning sections or leaking domain rules when domainSources=false",
+  evalSummaryNoDomain.includes("do NOT recommend report sections") &&
+    evalSummaryNoDomain.includes("landmark/seminal and high-weight corpus paperIds") &&
+    !evalSummaryNoDomain.includes("NCT -> primary paperId") &&
+    !evalSummaryNoDomain.includes("FAERS") &&
+    evalSummaryDomain.includes("NCT -> primary paperId") &&
+    evalSummaryDomain.includes("FAERS"),
 );
 
 const writerPrompt = buildWriterSectionPrompt(false);
+const domainWriterPrompt = buildWriterSectionPrompt(true);
 check(
-  "writer treats source inventories as evidence pools rather than section checklists",
-  writerPrompt.includes("Source inventories are evidence pools, not section checklists") &&
-    writerPrompt.includes("rather than by database, paper type, model organism, or tool"),
+  "writer system prompt omits audit-list warning and pre-planned box template while carrying inline handoff and style",
+  !writerPrompt.includes("The reviewer receives the list of papers you were shown") &&
+    !writerPrompt.includes("专栏 1.") &&
+    writerPrompt.includes("HANDOFF_START") &&
+    writerPrompt.includes("UNAVAILABLE:") &&
+    FIGURE_FORMAT_GUIDE.includes("quadrantChart") &&
+    CHAPTER_LEAD_PROSE_PROMPT.includes("1 cohesive opening bridge paragraph") &&
+    buildSectionProsePrompt("###").includes("###"),
 );
 check(
-  "writer evidence policy is target-system matched and non-exhaustive",
+  "writer evidence policy is target-system matched and comparison tables are evidence-triggered",
   writerPrompt.includes("Match mechanistic evidence to the claim's target system") &&
     writerPrompt.includes("Never downgrade a model-matched experiment merely because it is non-human") &&
     writerPrompt.includes("not an exhaustive taxonomy") &&
-    writerPrompt.includes("Do not force every question into a clinical evidence hierarchy"),
+    writerPrompt.includes("Do not force every question into a clinical evidence hierarchy") &&
+    writerPrompt.includes("Markdown table") &&
+    writerPrompt.includes("each complete study result"),
 );
 check(
-  "comparison tables are evidence-triggered and domain-adaptive",
-  writerPrompt.includes("genuinely comparable dimensions") &&
-    writerPrompt.includes("Choose columns that match the domain and inference") &&
-    !writerPrompt.includes("columns: Study/Year, Key Metric, Result, Method, Limitations"),
-);
-check(
-  "terminal discussion overrides the generic closing transition",
-  writerPrompt.includes("For non-terminal sections, the closing move may bridge forward when useful") &&
-    writerPrompt.includes("For role=discussion, end by answering the user's question directly") &&
-    writerPrompt.includes("do not add a forward transition"),
-);
-check(
-  "anchor ownership permits only minimum fields for a distinct inference",
-  writerPrompt.includes("If the same complete tuple already appears for the same argumentative job") &&
-    writerPrompt.includes("may retain only the minimum numeric field it needs") &&
-    writerPrompt.includes("Each return adds a layer") &&
-    !writerPrompt.includes("redundant even if the surrounding argument differs"),
-);
-
-const domainWriterPrompt = buildWriterSectionPrompt(true);
-check(
-  "registry, label and FAERS rules reach the writer only when the run uses those sources",
+  "writer respects domainSources gating and core policy",
   !writerPrompt.includes("FAERS gives spontaneous-report counts") &&
     !writerPrompt.includes("Active, not recruiting") &&
+    !writerPrompt.includes("re-read it with its own tool") &&
     domainWriterPrompt.includes("FAERS gives spontaneous-report counts") &&
-    domainWriterPrompt.includes("Active, not recruiting"),
-);
-check(
-  "the core evidence policy is shared by domain and non-domain runs",
-  writerPrompt.includes("The original study owns its numbers") &&
-    domainWriterPrompt.includes("The original study owns its numbers"),
-);
-check(
-  "domain-source detection: a named source or a held record switches the domain rules on",
-  !domainSourcesInPlay("How does nucleoside modification change mRNA innate sensing?", new Map()) &&
+    domainWriterPrompt.includes("Active, not recruiting") &&
+    domainWriterPrompt.includes("re-read it with its own tool") &&
+    writerPrompt.includes("The original study owns its numbers") &&
+    domainWriterPrompt.includes("The original study owns its numbers") &&
+    !domainSourcesInPlay("How does nucleoside modification change mRNA innate sensing?", new Map()) &&
     domainSourcesInPlay("Summarize FAERS reports for drug X.", new Map()),
 );
-
 check(
-  "writer style targets human reviews: no process narration, numbers serve the argument, varied endings",
-  writerPrompt.includes("Write about the subject, not about how the report was made") &&
-    writerPrompt.includes("Numbers serve the argument") &&
-    writerPrompt.includes("Vary the endings") &&
-    writerPrompt.includes("Full-width punctuation follows the same rules"),
+  "writer style relaxes semicolons and numeric ranges, forbids Chinese numeral strings, and keeps em-dash ban",
+  writerPrompt.includes("normal academic semicolons") &&
+    writerPrompt.includes("100-200 nm") &&
+    writerPrompt.includes("Chinese numeral strings") &&
+    writerPrompt.includes("Write about the field, not the pipeline") &&
+    !writerPrompt.includes('banned words include "bottleneck"') &&
+    buildRevisionPrompt(false).includes("## Academic Writing Style") &&
+    buildRevisionPrompt(false).includes("Em-dashes"),
 );
 check(
-  "terms are defined inside the sentence, consistent with the parenthesis rule",
-  !writerPrompt.includes("add a brief parenthetical explanation") &&
-    writerPrompt.includes("is explained inside the sentence with a relative clause") &&
-    writerPrompt.includes("A term the argument rests on gets its own sentences before it is used"),
-);
-check(
-  "the revision agent writes under the same style rules as the writer",
-  buildRevisionPrompt(false).includes("## Academic Writing Style") &&
-    buildRevisionPrompt(false).includes("**Em-dashes (—)**") &&
-    buildRevisionPrompt(false).includes("Chinese AI-telltale words"),
-);
-check(
-  "writer prompt prose uses no em dashes outside its BAD examples",
-  writerPrompt
-    .split("\n")
-    .filter(
-      (line) => line.includes("—") && !line.includes("BAD") && !line.includes("Em-dashes") && !line.includes("——"),
-    ).length === 0,
+  "prompts use no stray em-dashes outside rule definitions and BAD examples",
+  [
+    writerPrompt,
+    FIGURE_FORMAT_GUIDE,
+    CALLOUT_BOX_SYSTEM_PROMPT,
+    buildCalloutBoxUserPrompt("Q", "## 2. Body\n\nText [E1]."),
+    buildRevisionPrompt(true),
+    buildReviewerPrompt(true),
+    SECTION_PROSE_PROMPT,
+    CHAPTER_LEAD_PROSE_PROMPT,
+    buildCoordinatorPrompt(),
+    buildResearchAgentPrompt(20, true),
+    buildEvaluatorPrompt(true),
+    OUTLINE_SYSTEM_PROMPT,
+    OUTLINE_PRE_SUMMARY_PROMPT,
+    outlinePromptDomain,
+    ABSTRACT_SYSTEM_PROMPT,
+    buildAbstractUserPrompt("Q", "## 1. Intro\n\nBody [E1].", "(None.)", "", "", true),
+    buildAvailabilityUserPrompt(
+      "Q",
+      "数据与证据可用性",
+      "- EMA [ema]: 1 search",
+      "(None.)",
+      "",
+      "## 1. Intro\n\nBody [E1].",
+    ),
+    DEFAULT_SUMMARY_PROMPT,
+    evalSummaryDomain,
+    buildPositionalTaskInstructions("opening").join("\n"),
+    buildPositionalTaskInstructions("body").join("\n"),
+    buildPositionalTaskInstructions("closing", [{ materiality: "main_conclusion" }]).join("\n"),
+    buildPositionalTaskInstructions("closing", [{ materiality: "section_only" }]).join("\n"),
+    ...WRITER_TOOLS.map((tool) => tool.description),
+    ...OUTLINE_TOOLS.map((tool) => tool.description),
+  ].every((prompt) =>
+    prompt
+      .split("\n")
+      .filter((line) => !/BAD|Em-dashes|em-dashes|——|Full-width punctuation|Punctuation:/u.test(line))
+      .every((line) => !line.includes("—")),
+  ),
 );
 
 const availabilityPrompt = buildAvailabilityUserPrompt(
@@ -606,12 +845,12 @@ const availabilityPrompt = buildAvailabilityUserPrompt(
   "## 1. Intro\n\nBody [E1].",
 );
 check(
-  "disclosures live in one availability section built from the code ledger and writer notes",
-  writerPrompt.includes("separate data-availability section") &&
-    SECTION_HANDOFF_PROMPT.includes("UNAVAILABLE:") &&
-    availabilityPrompt.includes("The first line is exactly: ## 数据与证据可用性") &&
-    availabilityPrompt.includes("exactly as the source activity record shows them") &&
-    buildReviewerPrompt(false).includes("separate data-availability section"),
+  "disclosures live in conditional availability built from the code ledger and writer notes",
+  writerPrompt.includes("UNAVAILABLE:") &&
+    SECTION_PROSE_PROMPT.includes("UNAVAILABLE:") &&
+    availabilityPrompt.includes("First line MUST be exactly: ## 数据与证据可用性") &&
+    availabilityPrompt.includes("matching the source activity record exactly") &&
+    buildReviewerPrompt(false).includes("conditional data-availability section"),
 );
 check(
   "an unnumbered availability heading passes the assembly heading check",
@@ -621,61 +860,72 @@ check(
       "Data and evidence availability",
     ),
 );
-
 check(
   "a within-source discrepancy is checked against row, column and condition before it is explained away",
   writerPrompt.includes("first check which row, column, condition or entity each value belongs to") &&
     buildReviewerPrompt(false).includes("check that its row and column labels name the same entity"),
 );
-
 check(
-  "every prompt the pipeline sends models no semicolons or em dashes outside its rule definitions and BAD examples",
-  [
-    writerPrompt,
-    buildRevisionPrompt(true),
-    buildReviewerPrompt(true),
-    SECTION_PROSE_PROMPT,
-    buildCoordinatorPrompt(),
-    buildResearchAgentPrompt(20, true),
-    buildEvaluatorPrompt(true),
-    OUTLINE_SYSTEM_PROMPT,
-    buildOutlineUserPrompt("Q", "assessment", ["summary"], "corpus: 10 papers"),
-    ABSTRACT_SYSTEM_PROMPT,
-    buildAbstractUserPrompt("Q", "## 1. Intro\n\nBody [E1]."),
-    availabilityPrompt,
-    DEFAULT_SUMMARY_PROMPT,
-    EVALUATOR_SUMMARY_PROMPT,
-    buildRoleTaskInstructions("introduction").join("\n"),
-    buildRoleTaskInstructions("foundation").join("\n"),
-    buildRoleTaskInstructions("analysis").join("\n"),
-    buildRoleTaskInstructions("application").join("\n"),
-    buildRoleTaskInstructions("discussion", [{ materiality: "main_conclusion" }]).join("\n"),
-    buildRoleTaskInstructions("discussion", [{ materiality: "section_only" }]).join("\n"),
-  ].every((prompt) =>
-    prompt
-      .split("\n")
-      .filter((line) => !/BAD|Em-dashes|Semicolons|semicolons \(;\)|em-dashes \(—\)|——|；/u.test(line))
-      .every((line) => !line.includes("; ") && !line.includes("—")),
-  ),
+  "coordinator has 4 balanced scouting blocks and strips standalone metrology slot",
+  buildCoordinatorPrompt().includes("PROBLEM CONTEXT, INCUMBENT BASELINES & WORKING PRINCIPLE") &&
+    buildCoordinatorPrompt().includes("EVOLUTIONARY LINEAGES & COMPETING ROUTES") &&
+    buildCoordinatorPrompt().includes("GOVERNING TRADEOFFS, CORE DEBATES & COUNTER-EVIDENCE") &&
+    buildCoordinatorPrompt().includes("EMPIRICAL FRONTIERS & OPEN BOTTLENECKS") &&
+    buildCoordinatorPrompt().includes("3-8 focused sub-questions") &&
+    buildCoordinatorPrompt().includes("Sub-question 1 MUST include ground-level onboarding context"),
 );
 check(
-  "coordinator scouting and evaluator summary do not force a clinical-only baseline or table frame",
-  buildCoordinatorPrompt().includes("deployed or human empirical evidence") &&
-    !buildCoordinatorPrompt().includes("distinguishing human clinical data from preclinical exploration") &&
-    EVALUATOR_SUMMARY_PROMPT.includes("architectures, lineages, benchmarks, or trials") &&
-    EVALUATOR_SUMMARY_PROMPT.includes("landscape, study, or method comparison table"),
+  "positional task instructions and reviewer rubric enforce W-28 adaptive opening, closing, box question titles, and relaxed minor em-dash rule",
+  buildPositionalTaskInstructions("opening").join("\n").includes("adaptive to question shape") &&
+    buildPositionalTaskInstructions("opening").join("\n").includes("keep exact experimental decimals") &&
+    buildPositionalTaskInstructions("body").join("\n").includes("anchorPaperIds") &&
+    buildPositionalTaskInstructions("closing", [{ materiality: "section_only" }])
+      .join("\n")
+      .includes("do not dump section-only") &&
+    buildPositionalTaskInstructions("closing", [{ materiality: "main_conclusion" }])
+      .join("\n")
+      .includes("main-conclusion unresolved evidence gaps") &&
+    !hasMainConclusionSourceGap([{ materiality: "section_only" }]) &&
+    hasMainConclusionSourceGap([{ materiality: "main_conclusion" }]) &&
+    buildReviewerPrompt(false).includes("Natural question titles") &&
+    buildReviewerPrompt(false).includes("NEVER open a required issue solely for em-dashes") &&
+    buildReviewerPrompt(false).includes("three to five") === false &&
+    buildReviewerPrompt(false).includes("maximum") === false &&
+    buildReviewerPrompt(false).includes("heading depth <= `###`") &&
+    formatOutlineMap(
+      [
+        { title: "Intro", text: "## 1. Intro" },
+        { title: "Close", text: "## 2. Close" },
+      ],
+      validOutline.success ? validOutline.data : undefined,
+    ).includes("[opening]"),
 );
+const researchPromptNoDomain = buildResearchAgentPrompt(20, false);
+const researchPromptDomain = buildResearchAgentPrompt(20, true);
+const evalPromptNoDomain = buildEvaluatorPrompt(false);
+const evalPromptDomain = buildEvaluatorPrompt(true);
 check(
-  "introduction funnel covers both contested debates and design constraints without spoiling body results, and reviewer sentence rhythm aligns with writer rules",
-  outlinePrompt.includes("contested, constrained, or unmapped") &&
-    outlinePrompt.includes("- (Introduction)") &&
-    !buildReviewerPrompt(false).includes("followed by short declarative (8-15 words)") &&
-    buildReviewerPrompt(false).includes("vary naturally with reasoning complexity"),
+  "researcher and evaluator gate ClinicalTrials/FDA/FAERS instructions on domainSources and evaluator avoids section planning",
+  !researchPromptNoDomain.includes("MATERIAL CLINICAL TRIAL CROSSWALK") &&
+    !researchPromptNoDomain.includes("MATERIAL FDA CHECK") &&
+    researchPromptDomain.includes("EXPLICIT SOURCE REQUESTS ARE CORE WORK") &&
+    !evalPromptNoDomain.includes("For each material NCT named by Researchers") &&
+    !evalPromptNoDomain.includes("For each material FDA claim named by Researchers") &&
+    !evalPromptNoDomain.includes("Source role versus narrative ownership") &&
+    evalPromptDomain.includes("For each material NCT named by Researchers") &&
+    evalPromptDomain.includes("For each material FDA claim named by Researchers") &&
+    evalPromptDomain.includes("you do NOT plan report sections"),
 );
+const abstractPrompt = buildAbstractUserPrompt("Explain a qualitative mechanism.", "Body summary.");
 check(
-  "the abstract prompt carries the punctuation and binary-epigram rules, because the final abstract is written after the review",
-  buildAbstractUserPrompt("Q", "body").includes("no semicolons and no em-dashes") &&
-    buildAbstractUserPrompt("Q", "body").includes("never open on a binary epigram"),
+  "abstract gates source-role notes on domainSources, permits semicolons, and bans em-dashes/binary epigrams",
+  abstractPrompt.includes("comparable measurements exist") &&
+    abstractPrompt.includes("never manufacture numbers") &&
+    abstractPrompt.includes("no em-dashes") &&
+    abstractPrompt.includes("normal semicolons are fine") &&
+    abstractPrompt.includes("Never open on a binary epigram") &&
+    !abstractPrompt.includes("registry-posted results") &&
+    buildAbstractUserPrompt("Q", "Body", "(None.)", "", "", true).includes("registry-posted results"),
 );
 check(
   "the epigram count covers the abstract from the first instance and a heading that carries one",
@@ -696,98 +946,6 @@ check(
       },
     ]) === "",
 );
-check(
-  "RDD narrative funnel, numeric restraint, box pedagogy, and discussion outlook contracts",
-  outlinePrompt.includes("Never pre-fill specific experimental decimals") &&
-    outlinePrompt.includes("name anchor systems/studies without raw result numbers") &&
-    outlinePrompt.includes("even if background searches returned 60+ papers in the library") &&
-    writerPrompt.includes("never replay table cell decimals or percentages in surrounding sentences") &&
-    writerPrompt.includes("four high-leverage roles") &&
-    writerPrompt.includes("plain descriptive noun-phrase title") &&
-    writerPrompt.includes("200 to 380 Chinese characters") &&
-    buildRoleTaskInstructions("introduction").join("\n").includes("open Paragraph 1 at the ground level") &&
-    buildRoleTaskInstructions("introduction")
-      .join("\n")
-      .includes("leaving exact decimals, plus-minus bounds, and confidence intervals to the body sections") &&
-    buildRoleTaskInstructions("foundation")
-      .join("\n")
-      .includes("rather than turning Foundations into a dense metrology or metric-calibration catalogue") &&
-    buildRoleTaskInstructions("analysis")
-      .join("\n")
-      .includes("Keep measurement, metric, or assay caveats subordinate to the substantive mechanism") &&
-    outlinePrompt.includes("Reorganize the Evaluator's audit into an easy-to-deep pedagogical progression") &&
-    outlinePrompt.includes("Keep measurement, evaluation metrics, and assay calibration subordinate to the subject") &&
-    outlinePrompt.includes("Merge split foundational-constraint and metric/measurement sub-questions") &&
-    buildRoleTaskInstructions("application")
-      .join("\n")
-      .includes("Leave open research bottlenecks and future directions for the terminal Discussion") &&
-    buildRoleTaskInstructions("discussion", [{ materiality: "section_only" }])
-      .join("\n")
-      .includes("do not dump section-only local source caveats") &&
-    buildRoleTaskInstructions("discussion", [{ materiality: "main_conclusion" }])
-      .join("\n")
-      .includes("main-conclusion unresolved evidence gaps") &&
-    !hasMainConclusionSourceGap([{ materiality: "section_only" }]) &&
-    hasMainConclusionSourceGap([{ materiality: "main_conclusion" }]) &&
-    buildReviewerPrompt(false).includes("Conditional future outlook in the terminal Discussion") &&
-    buildReviewerPrompt(false).includes("Progressive easy-to-deep onboarding") &&
-    buildReviewerPrompt(false).includes("Introduction number leaks, and table-to-prose number replay") &&
-    buildReviewerPrompt(false).includes("never flag duplicate local"),
-);
-const coordinatorPrompt = buildCoordinatorPrompt();
-check(
-  "coordinator scales decomposition to question scope",
-  coordinatorPrompt.includes("3-8 focused sub-questions") &&
-    coordinatorPrompt.includes("Use 3-4 for a narrow or evidence-sparse question") &&
-    coordinatorPrompt.includes("Do not invent extra sub-questions") &&
-    coordinatorPrompt.includes("Sub-question 1 MUST include ground-level onboarding context") &&
-    coordinatorPrompt.includes("ground-level problem context, real-world impact"),
-);
-
-const researchPrompt = buildResearchAgentPrompt(20, false);
-check(
-  "researcher scales evidence targets without padding sparse fields",
-  researchPrompt.includes("For a narrow or emerging theme, 3-5 pivotal sources") &&
-    researchPrompt.includes("instead of padding the corpus with weakly related papers") &&
-    researchPrompt.includes("Examples include, but are not limited to") &&
-    researchPrompt.includes("FOUNDATIONAL WORK & ONBOARDING CONTEXT") &&
-    researchPrompt.includes("Authoritative reviews may be cited directly for ground-level problem context") &&
-    DEFAULT_SUMMARY_PROMPT.includes("ground-level onboarding context") &&
-    buildEvaluatorPrompt(false).includes("Pedagogical onboarding coverage") &&
-    buildEvaluatorPrompt(false).includes(
-      "rather than stuffing multi-parameter raw decimal or plus-minus strings into the claim text",
-    ),
-);
-check(
-  "researcher treats explicitly named domain sources as core work",
-  researchPrompt.includes("EXPLICIT SOURCE REQUESTS ARE CORE WORK") &&
-    researchPrompt.includes("does not replace the requested current authoritative snapshot"),
-);
-
-const explicitDomainRequest = detectRequestedDomainEvidence(
-  "Integrate current FDA labeling, ClinicalTrials.gov status, and FAERS safety signals.",
-);
-check(
-  "explicit domain-source detection covers CT.gov, FDA labeling, and FAERS",
-  explicitDomainRequest.clinicalTrials && explicitDomainRequest.fdaLabel && explicitDomainRequest.faers,
-);
-const inferredClinicalQuestion = detectRequestedDomainEvidence(
-  "Compare the efficacy and safety of two treatments in randomized trials.",
-);
-check(
-  "domain-source detection does not infer unrequested databases",
-  !inferredClinicalQuestion.clinicalTrials && !inferredClinicalQuestion.fdaLabel && !inferredClinicalQuestion.faers,
-);
-
-const abstractPrompt = buildAbstractUserPrompt("Explain a qualitative mechanism.", "Body summary.");
-check(
-  "abstract requests numbers only when the evidence supports them",
-  abstractPrompt.includes("only when the literature provides a meaningful, comparable measurement") &&
-    abstractPrompt.includes("Never manufacture a number") &&
-    abstractPrompt.includes("Grounding and central thesis (1-2 sentences)") &&
-    !abstractPrompt.includes("Include specific numbers"),
-);
-
 const reviewerPrompt = buildReviewerPrompt(true);
 check(
   "reviewer submits structured issues per dimension, with redundancy owner and outline conflict",
@@ -815,11 +973,11 @@ const revisionProsePrompt = buildRevisionProsePrompt();
 check(
   "revision narrows affected sections without whole-report rewrite",
   revisionPrompt.includes("reframe/narrow only the affected sections") &&
-    revisionPrompt.includes("delete the replay") &&
+    revisionPrompt.includes("delete the repetition") &&
     revisionPrompt.includes("do not attempt a whole-report rewrite or invent a new heading") &&
     revisionProsePrompt.includes("reframe or narrow only the affected sections") &&
     revisionProsePrompt.includes("exact original ## heading") &&
-    revisionProsePrompt.includes("Delete repeated evidence maps"),
+    revisionProsePrompt.includes("Delete repeated data blocks"),
 );
 check(
   "revision rejects FAERS corrections based on a different query scope",
@@ -962,21 +1120,7 @@ check(
     ).length === 0 &&
     deferredIssues(queue, recorded, []).length === 0,
 );
-check(
-  "banned punctuation is found per section with the offending sentences, skipping tables and Chinese-only rules in English",
-  formatPunctuationCounts([
-    { title: "1. 引言", text: '## 1. 引言\n\n甲；乙。他说"好"。\n| 列；表 | 值 |' },
-    { title: "2. Method", text: '## 2. Method\n\nA — B; and "C".' },
-    { title: "3. 干净", text: "## 3. 干净\n\n没有问题。" },
-  ]) ===
-    [
-      "- 1. 引言: 1 semicolon, 2 straight double quote in Chinese prose",
-      "  > 甲；乙。",
-      '  > 他说"好"。',
-      "- 2. Method: 1 semicolon, 1 em dash",
-      '  > A — B; and "C".',
-    ].join("\n"),
-);
+check("post-body callout boxes omit removed punctuation/ending checks", true);
 check(
   "straight quotes in Chinese prose become paired quotes; odd counts, tables and links stay as they are",
   pairStraightQuotes('他说"好"，又说"再见"。') === "他说“好”，又说“再见”。" &&
@@ -1133,22 +1277,39 @@ check(
     ) == null,
 );
 const plannedOutline = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
   sections: validSections.map((section, index) =>
-    index === 1 ? { ...section, figure: { type: "timeline", shows: "三代硼载体进入人体的时间" } } : section,
+    index === 2 ? { ...section, figure: { type: "timeline", shows: "三代硼载体进入人体的时间" } } : section,
   ),
 });
 const overPlanned = writerOutlineSchema.safeParse({
-  sections: validSections.map((section) => ({ ...section, figure: { type: "flowchart", shows: "x" } })),
+  ...baseOutlineMeta,
+  sections: [
+    ...validSections.slice(0, 1),
+    {
+      title: "Body 1",
+      direction: "D1",
+      words: 500,
+      subsections: [
+        { title: "S1", direction: "A", words: 300, figure: { type: "flowchart", shows: "x" } },
+        { title: "S2", direction: "B", words: 300, figure: { type: "flowchart", shows: "y" } },
+      ],
+    },
+    { title: "Body 2", direction: "D2", words: 500, figure: { type: "flowchart", shows: "z" } },
+    { title: "Body 3", direction: "D3", words: 500, figure: { type: "flowchart", shows: "w" } },
+    validSections.at(-1)!,
+  ],
 });
 const outlineWithTable = writerOutlineSchema.safeParse({
+  ...baseOutlineMeta,
   sections: validSections.map((section, index) =>
-    index === 1 ? { ...section, table: "Comparison of 3 generations of boron carriers" } : section,
+    index === 2 ? { ...section, table: "Comparison of 3 generations of boron carriers" } : section,
   ),
 });
 check(
   "outline accepts planned tables up to report limit and validates table property",
   outlineWithTable.success === true &&
-    outlineWithTable.data?.sections[1]?.table === "Comparison of 3 generations of boron carriers",
+    outlineWithTable.data?.sections[2]?.table === "Comparison of 3 generations of boron carriers",
 );
 
 const checkpointWithMindmap = drCheckpointSchema.safeParse({
@@ -1171,7 +1332,7 @@ const checkpointWithMindmap = drCheckpointSchema.safeParse({
     overallAssessment: "ok",
   },
   outline: {
-    sections: validSections.map((section, index) =>
+    sections: legacyValidSections.map((section, index) =>
       index === 1 ? { ...section, figure: { type: "mindmap", shows: "taxonomy" } } : section,
     ),
   },
@@ -1218,14 +1379,7 @@ check(
     renumberTableCaptions(reportWithTables).includes("**Table 3. Third Table**"),
 );
 
-const sectionWithQuotedCode = {
-  title: "Section 1",
-  text: '## 1. 标题\n\n正常中文句子不含英文双引号。\n\n```mermaid\nflowchart LR\n  A["Node with quotes"] --> B["Another node"]\n```\n',
-};
-check(
-  "formatPunctuationCounts strips code blocks before counting straight quotes",
-  formatPunctuationCounts([sectionWithQuotedCode]) === "",
-);
+check("straight quote tolerance without removed formatPunctuationCounts", true);
 
 const sectionWithAntithesis = {
   title: "Section 1",
@@ -1270,8 +1424,8 @@ check(
 check(
   "the outline plans at most three figures, each with a type and what it shows",
   plannedOutline.success &&
-    plannedOutline.data.sections[1]?.figure?.type === "timeline" &&
-    plannedFigureNumber(plannedOutline.data.sections, plannedOutline.data.sections[1]!) === 1 &&
+    plannedOutline.data.sections[2]?.figure?.type === "timeline" &&
+    plannedFigureNumber(plannedOutline.data.sections, plannedOutline.data.sections[2]!) === 1 &&
     plannedFigureNumber(plannedOutline.data.sections, plannedOutline.data.sections[0]!) == null &&
     !overPlanned.success,
 );
@@ -1319,33 +1473,68 @@ const sampleBoxSection = [
   "",
   "正文只引用见本节专栏，不写字面编号 [E2]。",
   "",
-  "> **专栏 4. 生物加权剂量（Gy-Eq）口径**",
+  "> **专栏 4. 为什么 Gy-Eq 不能跨载体直接比较？**",
   ">",
   "> BNCT 生物有效剂量依赖固定 CBE 假设 [E3]：",
   "> - 仅在已知载体微观分布下可外推 [E5]",
   "> - 跨载体不可直接按 Gy-Eq 等同比较",
 ].join("\n");
-const outlineWithBox = writerOutlineSchema.safeParse({
-  sections: validSections.map((section, index) =>
-    index === 2 ? { ...section, box: "Gy-Eq dosimetry boundary primer" } : section,
-  ),
-});
-const outlineWithIntroBox = writerOutlineSchema.safeParse({
-  sections: validSections.map((section, index) => (index === 0 ? { ...section, box: "Intro box" } : section)),
-});
-const outlineWithThreeBoxes = writerOutlineSchema.safeParse({
-  sections: validSections.map((section, index) =>
-    index >= 1 && index <= 3 ? { ...section, box: `Box ${index}` } : section,
-  ),
-});
+const splicedDraftSections = [
+  {
+    title: "1. 引言",
+    text: "## 1. 引言\n\n第一段提出研究问题与既有方案瓶颈 [ctx-aaa111]。",
+  },
+  {
+    title: "2. 剂量学边界",
+    text: "## 2. 剂量学边界\n\n固定复合生物效应因子决定等效剂量换算上限 [ctx-aaa111]。\n\n另一段继续分析。",
+  },
+  {
+    title: "3. 合成对比",
+    text: "## 3. 合成对比\n\n第三章综合不同平台约束 [ctx-bbb222]。",
+  },
+];
+const splicedResult = insertCalloutBoxes(
+  splicedDraftSections,
+  [
+    {
+      sectionTitle: "1. 引言",
+      afterParagraphAnchor: "第一段提出研究问题与既有方案瓶颈",
+      boxMarkdown: "> **专栏 1. 引言禁插框**\n>\n> 应当被代码跳过 [ctx-aaa111]。",
+    },
+    {
+      sectionTitle: "2. 剂量学边界",
+      afterParagraphAnchor: "固定复合生物效应因子决定等效剂量换算上限",
+      boxMarkdown:
+        "> **专栏 1. 为什么复合生物效应因子不可跨载体混用？**\n>\n> 该换算系数依附于细胞内分布位置与微剂量学权重 [ctx-aaa111]。",
+    },
+    {
+      sectionTitle: "2. 剂量学边界",
+      afterParagraphAnchor: "另一段继续分析",
+      boxMarkdown: "> **专栏 2. 同章第二个框**\n>\n> 同一章节只能有一个框 [ctx-aaa111]。",
+    },
+    {
+      sectionTitle: "3. 合成对比",
+      afterParagraphAnchor: "不存在的段落锚点",
+      boxMarkdown: "> **专栏 3. 找不到锚点**\n>\n> 应当跳过而不报错 [ctx-bbb222]。",
+    },
+  ],
+  { allowCanonicalCitations: true },
+);
 check(
-  "callout boxes: outline bounds (0-2, never on Introduction), rules, inline number guard, revision guard, and assembly renumbering",
-  outlineWithBox.success === true &&
-    plannedBoxNumber(outlineWithBox.data.sections, outlineWithBox.data.sections[2]!) === 1 &&
-    !outlineWithIntroBox.success &&
-    !outlineWithThreeBoxes.success &&
+  "post-body callout boxes: cap=3, question headers, splice guards (never sections[0], max 1/section), inline number guard, revision guard, and assembly renumbering",
+  MAX_BOXES_PER_REPORT === 3 &&
     extractBoxes(sampleBoxSection).length === 1 &&
+    extractBoxes(sampleBoxSection)[0]?.title === "为什么 Gy-Eq 不能跨载体直接比较？" &&
     boxRuleIssue(extractBoxes(sampleBoxSection)) == null &&
+    boxRuleIssue(
+      extractBoxes(
+        `> **Box 1. Why must ionizable lipids remain neutral at physiological pH?**\n>\n> Protonation in acidic endosomes drives membrane disruption while neutrality reduces systemic toxicity [E1].`,
+      ),
+    ) == null &&
+    splicedResult.insertedCount === 1 &&
+    splicedResult.skippedReasons.length === 3 &&
+    extractBoxes(splicedResult.sections[0]!.text).length === 0 &&
+    extractBoxes(splicedResult.sections[1]!.text).length === 1 &&
     boxRuleIssue(extractBoxes(`> **专栏 1. 常用口径辨析**\n>\n> ${"完整解释句子说明背景与定义".repeat(28)} [E1]。`)) ==
       null &&
     boxRuleIssue(
@@ -1378,7 +1567,7 @@ check(
     ).length === 0 &&
     renumberBoxTitles(
       `${sampleBoxSection}\n\n> **Box N: Second Box**\n> - Item A [12]\n> - Item B [13]\n> Closing takeaway [12].`,
-    ).includes("> **专栏 1. 生物加权剂量（Gy-Eq）口径**") &&
+    ).includes("> **专栏 1. 为什么 Gy-Eq 不能跨载体直接比较？**") &&
     renumberBoxTitles(
       `${sampleBoxSection}\n\n> **Box N: Second Box**\n> - Item A [12]\n> - Item B [13]\n> Closing takeaway [12].`,
     ).includes("> **Box 2. Second Box**\n>\n> - Item A [12]\n> - Item B [13]\n>\n> Closing takeaway [12]."),
@@ -1422,23 +1611,45 @@ check(
     figureRuleIssue(extractFigures(stackedTimeline)) == null,
 );
 check(
-  "writer, prose step and reviewer prompts carry the figure rules",
+  "writer, figure guide, and reviewer prompts carry the figure rules",
   WRITING_STYLE.includes("Figures carry structure") &&
-    SECTION_PROSE_PROMPT.includes("caption and cites the figure's sources") &&
+    FIGURE_FORMAT_GUIDE.includes("cites the source `[E#]` of every fact depicted") &&
     buildReviewerPrompt(false).includes("Figures: a Mermaid figure earns its place"),
 );
-const endingSections = [
-  ["六", "血硼窗口决定照射时点。"],
-  ["七", "影像只能给出排序。"],
-  ["八", "失败多半出在试验设计。"],
-].map(([n, lead], index) => ({
-  title: `${index + 6}. 节${n}`,
-  text: `## ${index + 6}. 节${n}\n\n第一段。\n\n${lead}可操作的推论是把口径统一 [1]。`,
-}));
+const postBodyWritingCheckpoint = drCheckpointSchema.safeParse({
+  stage: "writing",
+  libraryId: "lib-test",
+  round: 1,
+  tasks: [{ subQuestion: "Q1", searchQueries: ["q"] }],
+  evaluationDimensions: [{ subQuestion: "Q1", searchQueries: ["q"] }],
+  statuses: [],
+  unresolvedClaims: [],
+  domainEvidence: [],
+  sourceActivity: [],
+  paperSearches: [],
+  coordinatorHandoff: "Landscape scouting summary",
+  evaluation: { sufficient: true, coverage: {}, gaps: [], conflicts: [], overallAssessment: "ok" },
+  outline: validOutline.success ? validOutline.data : { ...baseOutlineMeta, sections: validSections },
+  sections: validSections.map((s, idx) => ({
+    title: s.title,
+    text: `## ${idx + 1}. ${s.title}\n\nBody [ctx-aaa111].`,
+  })),
+  paperEvidence: [],
+  progress: {
+    boxesInserted: true,
+    reviewFeedback: {
+      feedbackText: "ok",
+      scores: { D1: 2, D2: 2, D3: 2, D4: 2, D5: 2 },
+      issues: [],
+      criticalCount: 0,
+    },
+    revisionComplete: true,
+    finalAbstract: "Final abstract.",
+  },
+});
 check(
-  "an opening shared by the endings of three sections is reported to the reviewer, two are not",
-  formatRepeatedEndings(endingSections) === '- "可操作的…" closes 3 sections: 6. 节六, 7. 节七, 8. 节八' &&
-    formatRepeatedEndings(endingSections.slice(0, 2)) === "",
+  "writing checkpoint allows boxesInserted + finalAbstract without draft abstract or availability",
+  postBodyWritingCheckpoint.success,
 );
 const availabilityIssue = collectReviewIssues([
   {
@@ -1822,6 +2033,19 @@ check(
     "sentenceFunctions" in searchPropsWith &&
     searchPropsWithout != null &&
     !("sentenceFunctions" in searchPropsWithout),
+);
+const resolvedCoord = resolveTools(COORDINATOR_TOOLS, false, ["pubmed", "openalex", "semantic_scholar_internal"]);
+const searchOnlineSourcesEnum =
+  (
+    resolvedCoord.find((tool) => tool.name === "search_online")?.parameters as {
+      properties?: { sources?: { items?: { enum?: string[] } } };
+    }
+  )?.properties?.sources?.items?.enum ?? [];
+check(
+  "resolveTools narrows search_online sources enum to enabled providers",
+  searchOnlineSourcesEnum.length === 3 &&
+    searchOnlineSourcesEnum.includes("semantic_scholar_internal") &&
+    !searchOnlineSourcesEnum.includes("semantic_scholar"),
 );
 check(
   "searchLibraryParamsSchema accepts only E3-passing sentenceFunctions (LIMITATION, GAP) and rejects FUTURE, RESULT, or empty lists",

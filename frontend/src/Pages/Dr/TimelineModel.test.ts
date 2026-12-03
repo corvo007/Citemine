@@ -29,7 +29,10 @@ describe("DR timeline grouping", () => {
       ["dr_agent_tool", { agentId: "agent-r1-1", tool: "search_library", detail: '{"query":"a"}' }],
       ["dr_agent_tool", { agentId: "agent-r1-2", tool: "manage_todo", detail: '{"action":"plan"}' }],
       ["dr_todo_update", { agentId: "agent-r1-2", action: "plan", items: [] }],
-      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", detail: '{"candidateIds":["c1","c2"]}' }],
+      [
+        "dr_agent_tool",
+        { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", detail: '{"candidateIds":["c1","c2"]}' },
+      ],
       ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", progress: ingested(1) }],
       ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", progress: ingested(2) }],
       ["dr_agent_done", { agentId: "agent-r1-1", stats: { steps: 3 } }],
@@ -81,6 +84,79 @@ describe("DR timeline grouping", () => {
 
     expect(outline(blocks)).toEqual(["agent:writer-section-1#0:tool,draft", "milestone:dr_writing_outline"]);
     expect(blocks[0]?.kind === "agent" && blocks[0].run.sectionTitle).toBe("Intro");
+  });
+
+  it("groups chapter lead and concurrent subsections onto separate cards and ignores assembled chapter events", () => {
+    const timeline = events([
+      [
+        "dr_writing_section",
+        {
+          sectionIndex: 1,
+          subIndex: -1,
+          agentId: "writer-section-2-lead",
+          title: "Mechanisms (Lead)",
+          status: "writing",
+        },
+      ],
+      ["dr_agent_tool", { agentId: "writer-section-2-lead", tool: "read_paper", detail: '{"paperId":"p1"}' }],
+      ["dr_agent_done", { agentId: "writer-section-2-lead", stats: {} }],
+      [
+        "dr_writing_section",
+        {
+          sectionIndex: 1,
+          subIndex: -1,
+          agentId: "writer-section-2-lead",
+          title: "Mechanisms (Lead)",
+          status: "done",
+          text: "Lead.",
+        },
+      ],
+      [
+        "dr_writing_section",
+        { sectionIndex: 1, subIndex: 0, agentId: "writer-section-2-1", title: "Pathway A", status: "writing" },
+      ],
+      [
+        "dr_writing_section",
+        { sectionIndex: 1, subIndex: 1, agentId: "writer-section-2-2", title: "Pathway B", status: "writing" },
+      ],
+      ["dr_agent_done", { agentId: "writer-section-2-1", stats: {} }],
+      [
+        "dr_writing_section",
+        {
+          sectionIndex: 1,
+          subIndex: 0,
+          agentId: "writer-section-2-1",
+          title: "Pathway A",
+          status: "done",
+          text: "Sub A.",
+        },
+      ],
+      ["dr_agent_done", { agentId: "writer-section-2-2", stats: {} }],
+      [
+        "dr_writing_section",
+        {
+          sectionIndex: 1,
+          subIndex: 1,
+          agentId: "writer-section-2-2",
+          title: "Pathway B",
+          status: "done",
+          text: "Sub B.",
+        },
+      ],
+      [
+        "dr_writing_section",
+        { sectionIndex: 1, title: "Mechanisms", status: "done", assembled: true, text: "Assembled." },
+      ],
+      ["dr_progress", { phase: "writing_boxes" }],
+      ["dr_progress", { phase: "writing_boxes_done", insertedCount: 1 }],
+    ]);
+    const blocks = buildTimeline(timeline, []);
+
+    expect(outline(blocks)).toEqual([
+      "agent:writer-section-2-lead#0:tool,draft",
+      "agent:writer-section-2-1#0:draft",
+      "agent:writer-section-2-2#0:draft",
+    ]);
   });
 
   it("ends the runs a stop cut off at the resume, and gives their resumed work new cards", () => {
@@ -152,7 +228,10 @@ describe("DR timeline grouping", () => {
     const blocks = buildTimeline(
       events([
         ["dr_agent_start", { agentId: "agent-r1-1", subQuestion: "Q1" }],
-        ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", detail: '{"candidateIds":["c1","c2"]}' }],
+        [
+          "dr_agent_tool",
+          { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", detail: '{"candidateIds":["c1","c2"]}' },
+        ],
         ["dr_agent_tool", { agentId: "agent-r1-1", tool: "ingest_papers", callId: "c-1", progress: line }],
       ]),
       [],

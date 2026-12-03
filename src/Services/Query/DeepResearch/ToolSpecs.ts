@@ -26,6 +26,7 @@ import {
 import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
 import { DATABASE_PRINCIPLES } from "@/Providers/Domain/Databases";
 import { discourseModel } from "@/Providers/Discourse/DiscourseModel";
+import { getSettings } from "@/Services/Settings";
 
 // ── Helper: Zod v4 → JSON Schema for tool parameters ──────────
 
@@ -74,7 +75,7 @@ function sanitizeForGemini(obj: Record<string, unknown>): Record<string, unknown
 const TOOL_SEARCH_ONLINE: ToolSpec = {
   name: "search_online",
   description:
-    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested — review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds — you cannot use them with get_paper_details or read_paper. Each call targets ONE search topic — multiple queries should be reformulations of the same topic (synonyms, multilingual variants), NOT independent topics. For independent topics, use batch_execute with separate search_online calls. Use optional filters to narrow results (e.g. minYear: 2022, excludePaperTypes: ['preprint']).",
+    "Search academic databases and return candidate papers ranked by relevance + quality. Papers are NOT ingested: review candidates and use ingest_papers to selectively add the most relevant ones. Candidates have candidateIds (e.g. 'cand-1') which are NOT paperIds, so you cannot use them with get_paper_details or read_paper. Each call targets ONE search topic; multiple queries should be reformulations of the same topic (synonyms, multilingual variants), NOT independent topics. For independent topics, use batch_execute with separate search_online calls. Use optional filters to narrow results (e.g. minYear: 2022, excludePaperTypes: ['preprint']).",
   parameters: toParams(searchOnlineParamsSchema),
 };
 
@@ -88,14 +89,14 @@ const TOOL_INGEST_PAPERS: ToolSpec = {
 const TOOL_GET_REFERENCES: ToolSpec = {
   name: "get_references",
   description:
-    "Get the reference list (backward citations) or citing papers (forward citations) of a paper. Returns candidate metadata — use ingest_papers to selectively add relevant ones.",
+    "Get the reference list (backward citations) or citing papers (forward citations) of a paper. Returns candidate metadata; use ingest_papers to selectively add relevant ones.",
   parameters: toParams(getReferencesParamsSchema),
 };
 
 const TOOL_FIND_SIMILAR: ToolSpec = {
   name: "find_similar",
   description:
-    "Find semantically similar papers via recommendation API (not citation links). Returns candidate metadata — use ingest_papers to selectively add relevant ones.",
+    "Find semantically similar papers via recommendation API (not citation links). Returns candidate metadata; use ingest_papers to selectively add relevant ones.",
   parameters: toParams(findSimilarParamsSchema),
 };
 
@@ -117,7 +118,7 @@ const TOOL_SEARCH_LIBRARY_WITH_DISCOURSE: ToolSpec = {
 const TOOL_READ_PAPER: ToolSpec = {
   name: "read_paper",
   description:
-    "Read chunks from a single paper by zero-based chunk number range. Pass one paperId and an inclusive start/end range. Evidence results include 'chunk N' — use that number with start/end to read surrounding context. Example: if evidence shows 'chunk 45', use start=43, end=47 to read chunks around it. Max 5 chunks per call (end - start + 1 ≤ 5). For multiple papers, use batch_execute.",
+    "Read chunks from a single paper by zero-based chunk number range. Pass one paperId and an inclusive start/end range. Evidence results include 'chunk N'; use that number with start/end to read surrounding context. Example: if evidence shows 'chunk 45', use start=43, end=47 to read chunks around it. Max 5 chunks per call (end - start + 1 ≤ 5). For multiple papers, use batch_execute.",
   parameters: toParams(readPaperParamsSchema),
 };
 
@@ -186,7 +187,7 @@ const DATABASE_TOOLS: ToolSpec[] = [
 
 const TOOL_ADD_TO_LIBRARY: ToolSpec = {
   name: "add_to_library",
-  description: "Tag a paper from another library into the research library. Instant operation — no data is copied.",
+  description: "Tag a paper from another library into the research library. Instant operation; no data is copied.",
   parameters: toParams(addToLibraryParamsSchema),
 };
 
@@ -207,14 +208,14 @@ const TOOL_ASK_USER: ToolSpec = {
 const TOOL_BATCH_EXECUTE: ToolSpec = {
   name: "batch_execute",
   description:
-    "Execute multiple independent data/evidence tool calls in parallel. Each call runs independently — no data passing between calls. Every call needs its own `tool` and `arguments` object, also when the same tool repeats. Never include batch_execute or manage_todo inside calls; put manage_todo next to batch_execute in the same reply. Max 20 calls total. Local-only tools (get_paper_details, read_paper, search_library, get_corpus_overview) can fill all 20 slots; network tools (search_online, ingest_papers, get_references) limited to 10.",
+    "Execute multiple independent data/evidence tool calls in parallel. Each call runs independently, with no data passing between calls. Every call needs its own `tool` and `arguments` object, also when the same tool repeats. Never include batch_execute or manage_todo inside calls; put manage_todo next to batch_execute in the same reply. Max 20 calls total. Local-only tools (get_paper_details, read_paper, search_library, get_corpus_overview) can fill all 20 slots; network tools (search_online, ingest_papers, get_references) limited to 10.",
   parameters: toParams(batchExecuteParamsSchema),
 };
 
 const TOOL_MANAGE_TODO: ToolSpec = {
   name: "manage_todo",
   description:
-    "Manage your task plan. Actions: 'plan' (create/replace full task list), 'check' (mark done with structured output), 'skip' (mark skipped with reason). You MUST create a plan before taking any other action. Check items as you complete them — when all items are done, you finish automatically.",
+    "Manage your task plan. Actions: 'plan' (create/replace full task list), 'check' (mark done with structured output), 'skip' (mark skipped with reason). You MUST create a plan before taking any other action. Check items as you complete them; when all items are done, you finish automatically.",
   parameters: toParams(manageTodoParamsSchema),
 };
 
@@ -265,6 +266,13 @@ export const EVALUATOR_TOOLS: ToolSpec[] = [
   TOOL_MANAGE_TODO,
 ];
 
+export const OUTLINE_TOOLS: ToolSpec[] = [
+  TOOL_SEARCH_LIBRARY,
+  TOOL_READ_PAPER,
+  TOOL_GET_PAPER_DETAILS,
+  TOOL_BATCH_EXECUTE,
+];
+
 export const WRITER_TOOLS: ToolSpec[] = [
   ...DATABASE_TOOLS,
   TOOL_SEARCH_LIBRARY,
@@ -294,12 +302,53 @@ export const REVIEWER_TOOLS: ToolSpec[] = [
   TOOL_MANAGE_TODO,
 ];
 
+function enabledSearchSourceNames(): string[] | null {
+  try {
+    const enabled = getSettings()
+      .onlineSearch.searchProviders.filter((p) => p.enabled)
+      .map((p) => p.provider);
+    return enabled.length > 0 ? enabled : null;
+  } catch {
+    return null;
+  }
+}
+
+function withEnabledSearchSources(tool: ToolSpec, enabledSources: readonly string[] | null): ToolSpec {
+  if (enabledSources == null || enabledSources.length === 0) return tool;
+  const props = tool.parameters["properties"] as Record<string, unknown> | undefined;
+  const sourcesProp = props?.["sources"] as Record<string, unknown> | undefined;
+  const itemsProp = sourcesProp?.["items"] as Record<string, unknown> | undefined;
+  if (props == null || sourcesProp == null || itemsProp == null) return tool;
+  return {
+    ...tool,
+    parameters: {
+      ...tool.parameters,
+      properties: {
+        ...props,
+        sources: {
+          ...sourcesProp,
+          description: `Only search these enabled sources (default: all enabled sources: ${enabledSources.join(", ")}). Leave sources out to search all enabled sources.`,
+          items: { ...itemsProp, enum: [...enabledSources] },
+        },
+      },
+    },
+  };
+}
+
 /**
  * Resolve role tool specs against runtime capabilities. Exposes `sentenceFunctions` on
- * `search_library` only when a local discourse classifier is installed so agents never see a
- * parameter that would fail on every call.
+ * `search_library` only when a local discourse classifier is installed, and narrows `search_online`
+ * `sources` to enabled providers so agents never see options that would fail on every call.
  */
-export function resolveTools(tools: readonly ToolSpec[], discourseAvailable = discourseModel() != null): ToolSpec[] {
+export function resolveTools(
+  tools: readonly ToolSpec[],
+  discourseAvailable = discourseModel() != null,
+  enabledSearchSources: readonly string[] | null = enabledSearchSourceNames(),
+): ToolSpec[] {
   const searchTool = discourseAvailable ? TOOL_SEARCH_LIBRARY_WITH_DISCOURSE : TOOL_SEARCH_LIBRARY;
-  return tools.map((tool) => (tool.name === "search_library" ? searchTool : tool));
+  return tools.map((tool) => {
+    if (tool.name === "search_library") return searchTool;
+    if (tool.name === "search_online") return withEnabledSearchSources(tool, enabledSearchSources);
+    return tool;
+  });
 }

@@ -258,16 +258,24 @@ const write: SseWriter = (event, data) => {
       break;
     }
     case "dr_writing_outline": {
-      const d = data as { sections: Array<{ title: string; role?: string }> };
+      const d = data as {
+        thesis?: string;
+        sections: Array<{ title: string; role?: string; subsections?: Array<{ title: string }> }>;
+      };
       console.log(`${DIM}[${t}]${RESET} ${GREEN}📝 Outline: ${d.sections.length} sections${RESET}`);
-      for (const s of d.sections) console.log(`  ${CYAN}→${RESET} ${s.title}${s.role != null ? ` [${s.role}]` : ""}`);
+      if (d.thesis != null && d.thesis.length > 0) console.log(`  ${DIM}Thesis: ${d.thesis}${RESET}`);
+      for (const s of d.sections) {
+        console.log(`  ${CYAN}→${RESET} ${s.title}${s.role != null ? ` [${s.role}]` : ""}`);
+        for (const sub of s.subsections ?? []) console.log(`    ${DIM}· ${sub.title}${RESET}`);
+      }
       break;
     }
     case "dr_writing_section": {
-      const d = data as { sectionIndex: number; title: string; status: string };
+      const d = data as { sectionIndex: number; subIndex?: number; title: string; status: string };
       const icon = d.status === "searching" ? "🔍" : d.status === "writing" ? "✍️" : "✅";
+      const subLabel = d.subIndex != null ? (d.subIndex === -1 ? " (Lead)" : `.${d.subIndex + 1}`) : "";
       console.log(
-        `${DIM}[${t}]${RESET} ${GREEN}${icon} Section ${d.sectionIndex + 1}: ${d.title} [${d.status}]${RESET}`,
+        `${DIM}[${t}]${RESET} ${GREEN}${icon} Section ${d.sectionIndex + 1}${subLabel}: ${d.title} [${d.status}]${RESET}`,
       );
       break;
     }
@@ -739,14 +747,29 @@ try {
   const outlineData =
     outlineEvents.length > 0
       ? (outlineEvents.at(-1)!.data as {
-          sections: Array<{ title: string; role?: string; direction?: string }>;
+          thesis?: string;
+          axis?: string;
+          orderRationale?: string;
+          sections: Array<{
+            title: string;
+            role?: string;
+            direction?: string;
+            subsections?: Array<{ title: string; direction?: string }>;
+          }>;
         })
       : null;
   const outlineSections = outlineData?.sections ?? [];
-  const outlineRoles = outlineSections.map((section) => section.role ?? "missing");
-  const terminalOutlineSection = outlineSections.at(-1);
-  const discussionRoleCount = outlineRoles.filter((role) => role === "discussion").length;
-  const conclusionRoleCount = outlineRoles.filter((role) => role === "conclusion").length;
+  const outlineHasThesisAxis =
+    typeof outlineData?.thesis === "string" &&
+    outlineData.thesis.trim().length > 0 &&
+    typeof outlineData?.axis === "string" &&
+    outlineData.axis.trim().length > 0 &&
+    typeof outlineData?.orderRationale === "string" &&
+    outlineData.orderRationale.trim().length > 0;
+  const edgeSectionsWithoutSubsections =
+    outlineSections.length >= 3 &&
+    (outlineSections[0]?.subsections?.length ?? 0) === 0 &&
+    (outlineSections.at(-1)?.subsections?.length ?? 0) === 0;
   const explicitlyRequestsTrialLandscape =
     /(?:clinicaltrials\.gov|ct\.gov|registry|trial)\s+(?:landscape|status|pipeline|map|inventory)/iu.test(question);
   const requestedDomainEvidence = detectRequestedDomainEvidence(question);
@@ -758,10 +781,10 @@ try {
   const sourceOrientedRegistrySections = outlineSections.filter((section) =>
     registryAxisPattern.test(`${section.title} ${section.direction ?? ""}`),
   );
-  // The Writer re-emits every section with final=true as its post-revision checkpoint; count drafts once.
+  // The Writer re-emits every section with final=true as its post-revision checkpoint; skip subsection events and final repeats.
   const completedSectionEvents = sectionWriteEvents.filter((event) => {
-    const data = event.data as { status?: string; final?: boolean };
-    return data.status === "done" && data.final !== true;
+    const data = event.data as { status?: string; final?: boolean; subIndex?: number };
+    return data.status === "done" && data.final !== true && data.subIndex == null;
   });
 
   // Stage 5: Evidence audit
@@ -782,10 +805,13 @@ try {
   // This catches an extra Conclusion/Summary H2 even when it is nested inside a generated section.
   const reportH2Sections = extractH2Sections(answerText);
   const reportH2Titles = reportH2Sections.map((section) => section.title);
+  const hasAvailabilitySection = reportH2Titles.some(
+    (title) => normalizeSectionTitle(title) === normalizeSectionTitle(availabilityHeading(question)),
+  );
   const expectedReportH2Titles = [
     "Abstract",
     ...outlineSections.map((section) => section.title),
-    availabilityHeading(question),
+    ...(hasAvailabilitySection ? [availabilityHeading(question)] : []),
     "References",
   ];
   const reportH2SequenceMatches =
@@ -793,8 +819,10 @@ try {
     reportH2Titles.every(
       (title, index) => normalizeSectionTitle(title) === normalizeSectionTitle(expectedReportH2Titles[index] ?? ""),
     );
-  const discussionText =
-    terminalOutlineSection?.role === "discussion" ? (reportH2Sections[outlineSections.length]?.text ?? "") : "";
+  const noSeparateConclusionHeading = !reportH2Titles.some((title) =>
+    /^(?:conclusion|summary|结论|总结)$/iu.test(normalizeSectionTitle(title)),
+  );
+  const discussionText = outlineSections.length > 0 ? (reportH2Sections[outlineSections.length]?.text ?? "") : "";
   const contradictionKeywords = [
     "矛盾",
     "争议",
@@ -966,30 +994,30 @@ try {
     },
     {
       category: "Writer",
-      name: "Outline has 4-12 evidence-dependent sections",
-      pass: outlineSections.length >= 4 && outlineSections.length <= 12,
+      name: "Outline has 3-9 top-level sections",
+      pass: outlineSections.length >= 3 && outlineSections.length <= 9,
       detail: `${outlineSections.length}`,
       hard: true,
     },
     {
       category: "Writer",
-      name: "Outline starts with introduction",
-      pass: outlineRoles[0] === "introduction",
-      detail: outlineRoles[0] ?? "missing",
+      name: "Outline carries thesis, axis, and orderRationale",
+      pass: outlineHasThesisAxis,
+      detail: outlineHasThesisAxis ? "present" : "missing",
       hard: true,
     },
     {
       category: "Writer",
-      name: "Outline ends with one terminal discussion",
-      pass: outlineRoles.at(-1) === "discussion" && discussionRoleCount === 1,
-      detail: `last=${outlineRoles.at(-1) ?? "missing"}, discussion=${discussionRoleCount}`,
+      name: "Opening and closing sections have no subsections",
+      pass: edgeSectionsWithoutSubsections,
+      detail: edgeSectionsWithoutSubsections ? "none" : "invalid subsections on edge chapter",
       hard: true,
     },
     {
       category: "Writer",
-      name: "Outline has no conclusion role",
-      pass: conclusionRoleCount === 0,
-      detail: `${conclusionRoleCount}`,
+      name: "No separate Conclusion H2",
+      pass: noSeparateConclusionHeading,
+      detail: noSeparateConclusionHeading ? "none" : "extra conclusion heading",
       hard: true,
     },
     {
@@ -1114,14 +1142,14 @@ try {
     },
     {
       category: "Quality",
-      name: "Final H2 sequence matches Abstract + outline + availability + References",
+      name: "Final H2 sequence matches Abstract + outline + optional availability + References",
       pass: reportH2SequenceMatches,
       detail: `${reportH2Titles.length}/${expectedReportH2Titles.length}`,
       hard: true,
     },
     {
       category: "Quality",
-      name: "Terminal synthesis was located by role",
+      name: "Terminal synthesis section was located",
       pass: discussionText.length > 0,
       detail: discussionText.length > 0 ? `${discussionText.length} chars` : "missing",
       hard: true,

@@ -122,13 +122,17 @@ export async function deepResearchExecute(
       const allLibraryIds = listLibraries().map((l) => l.id);
       let tasks: ResearchTask[];
       let coordinatorHandoff: string;
+      let roundContext: string;
       let evaluationDimensions: ResearchTask[];
       let allStatuses: ResearchStatus[] = [];
       let unresolvedClaimLedger: UnverifiedClaim[] = [];
       if (resumeFrom != null) {
         tasks = [...resumeFrom.tasks];
-        // Any other stage rebuilds the briefing before a researcher runs again.
-        coordinatorHandoff = resumeFrom.stage === "research_in_progress" ? resumeFrom.coordinatorHandoff : "";
+        coordinatorHandoff = resumeFrom.coordinatorHandoff ?? "";
+        roundContext =
+          resumeFrom.stage === "research_in_progress"
+            ? (resumeFrom.roundContext ?? resumeFrom.coordinatorHandoff ?? "")
+            : "";
         evaluationDimensions = resumeFrom.evaluationDimensions;
         allStatuses = resumeFrom.statuses;
         unresolvedClaimLedger = resumeFrom.unresolvedClaims;
@@ -148,10 +152,10 @@ export async function deepResearchExecute(
             : writerProgress?.availability != null
               ? "final_abstract"
               : writerProgress?.revisionComplete === true
-                ? "final_availability"
+                ? "final_abstract"
                 : writerProgress?.reviewFeedback != null
                   ? "revising"
-                  : writerProgress?.draftAvailability != null
+                  : writerProgress?.boxesInserted === true || writerProgress?.draftAvailability != null
                     ? "reviewing"
                     : resumeFrom.stage;
         emitDrEvent("dr_progress", { phase: "resumed", stage, round: resumeFrom.round + 1 });
@@ -176,6 +180,7 @@ export async function deepResearchExecute(
           searchLibraryCache,
           domainEvidenceStore,
         ));
+        roundContext = coordinatorHandoff;
         emitDrEvent("dr_decomposed", { subQuestions: tasks.map((t) => t.subQuestion), revisedByUser: false });
 
         // ② Checkpoint: let user review decomposition before committing resources
@@ -230,6 +235,7 @@ export async function deepResearchExecute(
           domainEvidence: domainEvidenceStore.list(),
           sourceActivity: domainEvidenceStore.activity.list(),
           paperSearches: domainEvidenceStore.activity.listPaperSearches(),
+          ...(coordinatorHandoff.length > 0 ? { coordinatorHandoff } : {}),
         };
         // Database only: the client never needs it.
         saveDrCheckpoint(queryId, drCheckpointSchema.parse({ ...base, ...payload }));
@@ -257,7 +263,7 @@ export async function deepResearchExecute(
           const saveRoundProgress = (): void =>
             emitCheckpoint(round, {
               stage: "research_in_progress",
-              coordinatorHandoff,
+              ...(roundContext !== coordinatorHandoff ? { roundContext } : {}),
               roundStatuses: [...completedByIndex].map(([taskIndex, s]) => ({ taskIndex, status: s })),
             });
           const recordRoundStatus = (index: number, status: ResearchStatus): ResearchStatus => {
@@ -323,7 +329,7 @@ export async function deepResearchExecute(
                     },
                     drConfig,
                     researchDomainSources,
-                    coordinatorHandoff,
+                    roundContext,
                     citedPapers,
                   );
                   return recordRoundStatus(i, status);
@@ -408,6 +414,7 @@ export async function deepResearchExecute(
             libraryId,
             domainEvidenceStore,
             unresolvedClaimLedger,
+            coordinatorHandoff,
           );
           const writerResult = await runWriter(
             question,
@@ -460,7 +467,8 @@ export async function deepResearchExecute(
         tasks.push(...mergeNextRoundTasks(gapTasks, unresolvedWork));
 
         // Update context for Round 2+ researchers: carry forward all findings + evaluator assessment
-        coordinatorHandoff = buildRoundContext(allStatuses, evaluation, unresolvedClaimLedger);
+        // while preserving initial coordinatorHandoff for the Writer.
+        roundContext = buildRoundContext(allStatuses, evaluation, unresolvedClaimLedger);
       }
     } catch (err) {
       // Every page learns how the run ended as the reconnect replay says it, with whether a saved

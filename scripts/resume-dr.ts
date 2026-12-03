@@ -12,8 +12,15 @@ import { extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { SseEventType } from "@/Types/Query";
 import type { DrCheckpoint, WriterDraftSection } from "@/Types/DrCheckpoints";
-import type { DrEvidenceItem, EvaluationResult, ResearchStatus, ResearchTask, UnverifiedClaim, WriterHandoff } from "@/Types/DeepResearch";
-import { uniqueMandatorySections, unverifiedClaimSchema, writerOutlineSchema } from "@/Types/DeepResearch";
+import type {
+  DrEvidenceItem,
+  EvaluationResult,
+  ResearchStatus,
+  ResearchTask,
+  UnverifiedClaim,
+  WriterHandoff,
+} from "@/Types/DeepResearch";
+import { uniqueMandatorySections, unverifiedClaimSchema, persistedWriterOutlineSchema } from "@/Types/DeepResearch";
 import type { RetrieveResult } from "@/Types/Library";
 import { getCorpusOverview } from "@/Services/Library/CorpusStats";
 import { getSettings } from "@/Services/Settings";
@@ -339,7 +346,13 @@ function recoverCanonicalWriterDraft(paths: string[]): {
     if (event.event === "dr_writing_outline") {
       const outlineData = asRecord(event.data);
       if (Array.isArray(outlineData?.["sections"])) {
-        const parsed = writerOutlineSchema.parse({ sections: outlineData["sections"] });
+        const candidate: Record<string, unknown> = { sections: outlineData["sections"] };
+        if (typeof outlineData["thesis"] === "string") candidate["thesis"] = outlineData["thesis"];
+        if (typeof outlineData["axis"] === "string") candidate["axis"] = outlineData["axis"];
+        if (typeof outlineData["orderRationale"] === "string") {
+          candidate["orderRationale"] = outlineData["orderRationale"];
+        }
+        const parsed = persistedWriterOutlineSchema.parse(candidate);
         const isFinal = outlineData["final"] === true;
         if (
           outline != null &&
@@ -356,6 +369,7 @@ function recoverCanonicalWriterDraft(paths: string[]): {
     if (event.event !== "dr_writing_section") continue;
     const data = asRecord(event.data);
     if (data?.["status"] !== "done") continue;
+    if (typeof data["subIndex"] === "number") continue;
     const sectionIndex = data["sectionIndex"];
     const title = nonEmptyString(data["title"]);
     const text = nonEmptyString(data["text"]);
@@ -450,7 +464,13 @@ function overlayAssembledReportDraft(
     title: match[1]!.trim(),
     start: match.index!,
   }));
-  const bodyHeadings = headings.filter((heading) => heading.title !== "Abstract" && heading.title !== "References");
+  const bodyHeadings = headings.filter(
+    (heading) =>
+      heading.title !== "Abstract" &&
+      heading.title !== "References" &&
+      heading.title !== "数据与证据可用性" &&
+      heading.title !== "Data and evidence availability",
+  );
   if (bodyHeadings.length !== base.outline.sections.length) {
     throw new Error(
       `Draft report has ${bodyHeadings.length} body sections, expected ${base.outline.sections.length} from the canonical outline`,
@@ -472,14 +492,14 @@ function overlayAssembledReportDraft(
     });
     const expected = base.outline.sections[index]!;
     if (!sectionHasSingleExpectedH2(canonicalText, expected.title)) {
-      throw new Error(
-        `Draft report section ${index + 1} does not match canonical outline title "${expected.title}"`,
-      );
+      throw new Error(`Draft report section ${index + 1} does not match canonical outline title "${expected.title}"`);
     }
+    const expectedRole = "role" in expected ? expected.role : undefined;
+    const restoredRole = base.sections[index]?.role ?? expectedRole;
     return {
       title: expected.title,
       text: canonicalText,
-      role: base.sections[index]?.role ?? expected.role,
+      ...(restoredRole != null ? { role: restoredRole } : {}),
     };
   });
 
@@ -953,7 +973,9 @@ if (recoveredDraft != null && originalQueryId == null) {
   throw new Error("--draft-events requires --query-id: the draft's evidence is read from that run's evidence store");
 }
 const draftEvidence =
-  recoveredDraft != null && originalQueryId != null ? loadDraftEvidence(originalQueryId, recoveredDraft.evidenceIds) : [];
+  recoveredDraft != null && originalQueryId != null
+    ? loadDraftEvidence(originalQueryId, recoveredDraft.evidenceIds)
+    : [];
 
 // Runs recorded since 2026-10-24 carry typed stage checkpoints: the Evaluator's own free-text
 // assessment, frozen domain records and the source ledger. Prefer the latest one to rebuilding
@@ -966,7 +988,9 @@ const recovered =
 const evaluationDimensions =
   stageCheckpoint?.evaluationDimensions ?? reconstructEvaluationDimensions(loadedCrashEvents.events);
 const checkpointEvaluation =
-  stageCheckpoint?.stage === "evaluation_done" || stageCheckpoint?.stage === "writing" ? stageCheckpoint.evaluation : null;
+  stageCheckpoint?.stage === "evaluation_done" || stageCheckpoint?.stage === "writing"
+    ? stageCheckpoint.evaluation
+    : null;
 const recoveredEvaluator =
   stageCheckpoint != null
     ? {
@@ -1154,9 +1178,16 @@ const writeSse: SseWriter = (event, data) => {
       break;
     }
     case "dr_writing_outline": {
-      const d = data as { sections: Array<{ title: string }> };
+      const d = data as {
+        thesis?: string;
+        sections: Array<{ title: string; subsections?: Array<{ title: string }> }>;
+      };
       console.log(`${DIM}[${t}]${RESET} ${GREEN}📝 Outline: ${d.sections.length} sections${RESET}`);
-      for (const s of d.sections) console.log(`  ${CYAN}→${RESET} ${s.title}`);
+      if (d.thesis != null && d.thesis.length > 0) console.log(`  ${DIM}Thesis: ${d.thesis}${RESET}`);
+      for (const s of d.sections) {
+        console.log(`  ${CYAN}→${RESET} ${s.title}`);
+        for (const sub of s.subsections ?? []) console.log(`    ${DIM}· ${sub.title}${RESET}`);
+      }
       break;
     }
     case "dr_writing_section": {
@@ -1356,6 +1387,9 @@ try {
 
   const handoff: WriterHandoff = {
     question: QUESTION,
+    ...(stageCheckpoint?.coordinatorHandoff != null && stageCheckpoint.coordinatorHandoff.length > 0
+      ? { coordinatorHandoff: stageCheckpoint.coordinatorHandoff }
+      : {}),
     researchSummaries: recovered.statuses.map((s) => s.summary).filter((s) => s.length > 0),
     evaluatorAssessment: evalAssessment,
     corpusOverview: {

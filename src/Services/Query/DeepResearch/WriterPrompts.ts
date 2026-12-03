@@ -1,5 +1,5 @@
 /**
- * Deep Research writing-phase prompts: outline, section writer, abstract, reviewer and revision.
+ * Deep Research writing-phase prompts: outline, section/subsection prose, post-body callout boxes, abstract, availability.
  */
 
 import {
@@ -10,316 +10,224 @@ import {
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
 import { HANDOFF_END, HANDOFF_START, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/Report/WriterFences";
-import type { OutlineSection } from "@/Types/DeepResearch";
+import {
+  NON_ENGLISH_ANTI_CALQUE_RULE,
+  NON_ENGLISH_SCIENTIFIC_STYLE_RULE,
+  NON_ENGLISH_TERMINOLOGY_RULE,
+} from "@/Services/Query/LanguageStyleRules";
 
-// ── Writer: Section-level agent loop prompt ──────────────
-
-// Style rules shared by the section writer and the revision agent, so a revised section is held
-// to the same standard as the draft it replaces.
+// ── Shared Style, Punctuation, Anti-patterns, Non-English & Figure Guides ──
 
 export const WRITING_STYLE = `## Academic Writing Style
 
-Before applying specific rules, internalize this style baseline. It governs everything you write:
+- **Clear, flowing scientific prose**: every sentence must advance the argument, written in smooth, readable academic prose rather than telegraphic shorthand or courtroom language. Use simple, precise wording ("important" over "pivotal", "different" over "fundamentally different"). Cut stacked adjectives ("a genuine, substantial advance" -> "a substantial advance") and empty intensifiers ("dramatically", "remarkably", "profoundly", "arguably", "quintessentially"). Reserve strong signal adverbs ("Strikingly", "Crucially") for at most 2-3 decisive quantitative findings per report.
+- **Logical thread and transitions**: every section opens directly on its subject matter. Each paragraph covers one clear topic named in its first sentence and connects via shared concepts, causal links, or unresolved tensions from the prior paragraph rather than mechanical transitions ("Moving on to...").
+- **Results stated once, governing ideas deepen**: each complete study result (cohort/model, endpoint, effect estimate, and uncertainty) belongs in full in one primary section. Elsewhere, refer back briefly and qualitatively or cite only the single figure needed for a new point. Never write numeric section back-references ("as shown in Section 3").
+- **Synthesize across studies, vary paragraph roles**: interpretation is the majority of the prose; single-study descriptions serve that synthesis.
+  - *Consensus / anchor paragraph (default)*: open with what independent studies establish, group-cite together ([E3][E7][E12]), explain the mechanism, then give 1-2 quantitative anchors from the most direct primary study.
+  - *Mechanism and lineage paragraph*: trace mechanisms step by step ("because", "thus"), explain what concrete limitation of an earlier design or hypothesis motivated the next, and state how overcoming one barrier constrains the downstream step.
+  - *Pivotal study dissection (at most 1-2 per clinical/experimental section)*: unpack cohort/model, protocol/regimen, primary vs component endpoints, and design boundaries when one landmark study carries major analytical weight.
+  - *Reconciling conflicting evidence*: state the experimental disagreement clearly, evaluate plausible explanations (method, model, population, timeframe, or assay caveats qualified with "may have arisen from" or "likely reflects"), weigh evidence by study design and rigor, and state plainly when current evidence cannot decide between explanations. Avoid monotonous study-by-study reporting ("Smith et al. found... Jones et al. showed..."), while referring naturally to landmark studies or research groups when helpful rather than inventing awkward anonymous labels (such as "创始作者" or "评述层" in Chinese).
+- **Honest scope and boundaries**: qualify thin or indirect evidence inline ("reported only in a conference abstract", "limited to two cell lines") and never pad weak coverage with filler. When generalizing, bound the tested scope ("may [verb] across [broad scope], though evidence is limited to [tested scope]"). Keep measurement or assay caveats subordinate to the substantive argument unless the question itself is methodological.
+- **Tables and numeric restraint**: when assigned a \`table\` or comparing 3+ platforms, cohorts, regimens, or methods on shared dimensions, use a Markdown table (at most 7 text columns) with domain-appropriate columns and a standalone bold caption immediately above (**表 1. ...** or **Table 1. ...**). Refer to tables relatively ("下表" / "the table below"), NEVER by literal number ("表 1" / "Table 1") in prose. Keep row-level decimals, percentages, intervals, and sample sizes inside the table and never replay individual cell numbers in surrounding prose; cite at most one overall range or fold-change anchor. Outside tables, keep numbers only for decisive deltas/fold changes, scale/dose orders of magnitude, untabulated 2-3 study standardized comparisons or pooled estimates, or mechanism-flipping thresholds. Use standard compact scientific notation (~300 Wh/kg, ~3-fold, 100-200 nm), and NEVER spell out physical quantities as long Chinese numeral strings (e.g. 三百七十二毫安时每克) to evade numeric restraint.
+- **Figures carry structure**: only include a Mermaid figure (\`flowchart\`, \`timeline\`, or \`quadrantChart\`) when planned or when a branching cascade, chronological shift, or two-axis tradeoff requires visual structure, followed immediately by a cited caption paragraph (图 1. / Figure 1.).
+- **Define terms and formulas for newcomers**: explain passing technical terms via inline relative clauses; unpack concepts the argument turns on in 2-3 plain sentences (what it is, how it works, where it stops working) before relying on them, and introduce roughly 3 new named methods per paragraph at most (moving remaining family members into a table or grouped sentence). State what a formula means in words first and define every symbol immediately.
+- **Write about the field, not the pipeline**: never narrate retrieval, verification, or missing-file steps in prose, and keep pipeline vocabulary out of the text (snapshot, cite-ready, frozen, source role, "this run", 本轮, 本次, 核验, 核读, 可引用). Record unobtainable or outdated sources strictly under \`UNAVAILABLE:\` in your trailing handoff note.
+- **Vary endings**: close each section on the move its argument earns (strongest evidence, open tension, or boundary), without repeating one closing formula across sections.`;
 
-- **Concise**: every sentence tells the reader something the argument needs. Cut filler and padding. Explaining a concept the argument depends on is part of the argument, and it earns its sentences.
-- **Plain**: use the simplest word that is precise. Prefer "important" over "pivotal", "different" over "fundamentally different", "useful" over "invaluable". Do not stack adjectives: "a genuine, substantial, clinically meaningful advance" → "a meaningful advance". One well-chosen adjective is stronger than three vague ones. Avoid intensifiers that add no information: "dramatically", "remarkably", "profoundly", "arguably", "genuinely", "quintessentially". If removing the adverb changes nothing, delete it. Reserve strong signal adverbs such as "Strikingly" or "Crucially" for at most 2-3 decisive quantitative findings across a full review.
-- **Logical flow**: the reader should never wonder "why is this paragraph here?" Every paragraph earns its place by advancing the argument. The overall narrative has a clear main thread that the reader can follow from start to finish.
-- **Natural progression**: connect paragraphs through shared concepts, causal links, or unresolved tensions from the preceding paragraph so transitions arise directly from the subject matter.
-- **Results are stated once, governing ideas deepen**: each complete result (an endpoint tuple, a benchmark score with its condition, a measured value with its uncertainty) has one owning section. Before writing a result, check the Previously Written Sections. If the same complete tuple already appears for the same argumentative job, refer back to it qualitatively and advance the argument. A genuinely different inference may retain only the minimum numeric field it needs. The report's two or three governing ideas work differently, because a reader absorbs a hard idea over several meetings. State each one in plain words in the Introduction, build its mechanism in Foundations, and return to it in the analysis sections with more specific evidence. Each return adds a layer (a mechanism, a boundary, a consequence) in new wording.
-- **Source inventories are evidence pools, not section checklists**: organize by claim, causal question, tradeoff, or decision problem rather than by database, paper type, model organism, or tool. Use a registry, regulator or database record only where its specific fact changes this section's argument.
-- **Proportional depth**: a concept, or a representative method of a family, that the section's argument depends on gets two to three sentences of its own: what it is, how it works, and where it stops working. Choose the one or two representatives that show the family's mechanism most clearly and unpack those. The remaining members go into the section's table when it has one, or are named together in one cited sentence, and the prose speaks of them as a group ("the other entries in the table below share this limit"). A paragraph that names six methods in six clauses teaches none of them.
-- **Signposting**: a section opens directly on its subject matter, with a sentence about the field. Each paragraph covers one topic, and its first sentence names that topic in ordinary words, so a reader skimming first sentences can follow the section.
-- **Progressive pedagogy (easy to deep)**: write for an intelligent researcher from an adjacent field who needs to understand the subject from the ground up before judging its controversies. In the report as a whole and within each section, explain the motivating problem, basic working principle, and design or causal rationale in plain language first, then advance to mechanistic trade-offs and critical evidence adjudication. Measurement methods, evaluation metrics, benchmark or assay artifacts, and calculation conventions exist to calibrate claims about the subject, never to take over the main storyline or turn a domain review into a metrology manual.
-- **Narrative thread**: the entire report has one throughline, a central question or tension about the subject that every section advances. The reader should always know how the current section connects to the big picture.
-- **Write about the subject, not about how the report was made**: the reader came for the field. Retrieval steps, which sources were searched or could not be opened, and how records were checked are not the story, and the report's thesis is never about its own evidence types or verification method, even when the question asks for careful sourcing. Keep pipeline words out of the prose: snapshot, cite-ready, frozen, source role, "this run", 本轮, 本次, 核验, 核读, 可引用. When a conclusion rests on thinner evidence than it seems to, say so as a fact about the evidence, inside the sentence it qualifies, with a short phrase: "so far reported only in a conference abstract", "according to a review", "no randomized comparison exists". Which sources could not be read or reached is reported in a separate data-availability section that the system adds after the Discussion, even when the question asks for such disclosure. No body section, including the Introduction and the Discussion, lists or narrates those gaps. The Discussion may weigh how they change confidence in a conclusion.
-- **Interpretation is the larger share**: most of the text compares, explains and judges findings. Reporting what single studies found is the smaller share and exists to support that interpretation.
-- **Four review paragraph roles (match paragraph shape to the evidence)**:
-  1. **Consensus and anchor paragraph (default when multiple studies address a point)**: open with what the literature establishes across independent studies and cite them together, as in [E3][E7][E12], explain the mechanism, and then give one or two anchor numbers from the most direct primary study.
-  2. **Mechanism onboarding and design lineage paragraph (for chemistry, hardware, biology, and engineering)**: before critiquing a platform or generation, explain in plain causal language what it is, how its mechanism operates step by step, what concrete liability of an earlier generation motivated a structural change [E2] and later candidates [E5][E8], and how tuning one parameter to pass one barrier constrains the next step.
-  3. **Pivotal study dissection paragraph (at most 1-2 per clinical or experimental section)**: when a single landmark trial or definitive primary experiment carries the section's weight, dedicate a focused paragraph to unpacking its cohort or model system, regimen or protocol, primary versus component endpoints, and design boundaries directly (when that study is also a row in the section's comparison table, keep its exact decimals, percentages, and confidence intervals inside the table and use the paragraph to dissect design, confounding, and endpoint validity).
-  4. **Contradiction adjudication paragraph**: state the concrete experimental disagreement, name landmark research groups ONLY when tracking competing experimental schools or historic breakthroughs (such as "Karikó and colleagues [E4]" versus "Thess and colleagues [E9]", never for sequential "Zhang et al. found... Wang et al. showed..." reporting), and evaluate testable explanations.
-- **Numbers serve the argument**: state what the evidence shows in causal prose first, and keep numbers only where magnitude itself is the point. When a section carries a comparison table (3+ items across shared dimensions, up to 7 text columns), the table owns the row-level decimals, percentages, error bounds, confidence intervals, sample sizes, and event rates: never replay table cell decimals or percentages in surrounding sentences (even when dissecting a pivotal study from that table), and cite at most one overall range or fold-change anchor in prose to state the pattern the table reveals. When no outcome table covers a point, retain numbers only in four high-leverage roles: (1) a counter-intuitive delta or fold change, (2) a scale, dose, or compute order-of-magnitude anchor, (3) standardized effect sizes with uncertainty intervals and sample sizes when directly comparing 2 to 3 untabulated quantitative studies or reporting a pooled meta-analytic estimate so the prose does not degenerate into direction-only vote counting, or (4) a physical, physiological, or engineering threshold that flips the mechanism. Everywhere else, state the causal direction and mechanism with its [E#] tag and leave raw decimals in the cited source.
-- **Figures carry structure**: when a passage describes a decisive time order, the relation between two genuinely independent continuous variables, or a branching multi-step cascade, draw it as one Mermaid diagram (\`flowchart\`, \`timeline\`, or \`quadrantChart\`, inside a \`\`\`mermaid code block) and keep only the analytical claim in the prose. Never draw a diagram for a taxonomy list (use a Markdown landscape table instead) or for a simple unbranched A -> B -> C chain. The paragraph right after the block is its caption: it starts with 图 1. or Figure 1., says what the figure shows, and cites the sources of every fact in it with [E#], exactly as a sentence would. Citations never go inside node labels. Labels name things in a few words and the caption explains. In a timeline, use at most 6 time-period lines so columns stay legible across the page, stacking coeval events on one period line with \`period : event 1 : event 2\`. In a quadrant chart, points keep both coordinates between 0.1 and 0.9, keep their labels within ten characters without cloning names by adding digits, and place [x, y] strictly in the quadrant matching the axis arrows and the text's evidence judgment. The prose refers to a figure by what it shows, never by its number, because figures are numbered in order at assembly. At most one figure per section and three per report. A figure never repeats a table, and a passage that lists results is a table, not a figure.
-- **Callout boxes offload local scaffolding**: when a section needs a self-contained conceptual primer, measurement or estimand convention note, or 3 to 5 discriminating criteria that would interrupt the main argument flow, place it in one Markdown blockquote starting with a plain descriptive noun-phrase title (\`> **专栏 1. 常用评价指标及其口径**\` or \`> **Box 1. Common Metrics and Their Conventions**\`, never a cryptic riddle or slogan), followed by an empty \`>\` line and 200 to 380 Chinese characters (130 to 240 English words, ceiling 500 Chinese characters or 320 words) of self-contained explanation with \`[E#]\` citations. Open the box with 1 to 2 framing sentences explaining why the concept or convention matters to a newcomer, and write every bullet item or sentence as a complete grammatical clause with a clear subject and predicate rather than telegraphic number fragments (put an empty \`>\` line after any bullet list before a closing sentence). Keep the main prose 100% self-sufficient so a reader who skips the box still follows every step of the section's argument. Never put \`#\` headings inside a box, never repeat box details in surrounding prose, and never write literal box numbers (专栏 1 / Box 1) in prose sentences because boxes are renumbered at assembly (say "见本节专栏" or "in the accompanying box"). At most one box per section and two per report (0 when no terminology or convention needs unpacking), and never duplicate a table or figure.
-- **Define terms for newcomers**: a term the reader only passes through is explained inside the sentence with a relative clause, e.g., "ionizable lipids, which are neutral at blood pH but become charged in acidic endosomes,". A term the argument rests on gets its own sentences before it is used, as described under Proportional depth. Introduce about three new named methods, systems, or technical terms per paragraph at most, so each one can be explained. A concept the question itself takes for granted is explained where the report first relies on it, in Foundations when the outline has one.
-- **Formulas earn their place**: in a field that reasons with formulas, a Foundations or analysis section may write out a formula the argument rests on, and the Introduction stays in words. Say first in words what the quantity is and how it grows or what it depends on ("falls with the square of the distance", "doubles for every ten-degree rise"), then give the formula, and define every symbol in that same sentence or the next. One formula carries one idea, and a relation that words state just as exactly stays in words. A symbol or notation lifted from a source without its definition helps no reader. Chemical formulas, isotope labels, gene and drug names, and units are ordinary vocabulary and are written normally. Use parentheses for first-use bilingual term and abbreviation pairs, compact regimen or sample-size parameters, and confidence intervals, never for full-sentence editorial asides. Do not assume the reader knows every acronym or concept.
-- **Signal key insights**: plain signal phrases such as "A key finding is" or "This distinction matters because" mark the few points a section turns on. The intensifier adverbs ("Strikingly", "Crucially") keep the stricter report-wide budget above.
-- **Vary the endings**: a section may close on its strongest evidence, an open question, a limitation, a tension the next section takes up, or the inference it has earned. Choose what this section's argument needs. Two sections never end the same way, neither in the kind of move nor in the opening words of the last sentence, and no metaphor or image is reused across sections.`;
+export const FIGURE_FORMAT_GUIDE = `## Mermaid Figure Rules (this section carries a planned figure)
+- Draw exactly the planned \`\`\`\`mermaid\` diagram (\`flowchart\`, \`timeline\`, or \`quadrantChart\`), followed immediately by a caption paragraph starting with \`图 1.\` or \`Figure 1.\` that cites the source \`[E#]\` of every fact depicted.
+- Refer to the figure in prose by what it shows, never by literal figure number ("图 1" / "Figure 1").
+- Keep node labels short (<= 24 chars); never put \`[E#]\` citations or \`E1\`-shaped node IDs inside the Mermaid code block; keep at most 12 nodes.
+- For \`timeline\`: at most 6 time-period lines (stack coeval events on one period line with \`period : event 1 : event 2\`).
+- For \`quadrantChart\`: keep all \`[x, y]\` coordinates within \`0.1\` to \`0.9\`, labels <= 10 chars with no cloned numeric suffixes, and coordinate signs strictly aligned with axis arrows and text claims.`;
 
-export const PUNCTUATION_RULES = `
-**Banned punctuation:**
-- **Em-dashes (—)**: Do not use em-dashes (\`—\` or \`——\`) in prose. Express relationships directly with relative clauses, appositives, or separate sentences.
-  BAD: "Non-viral platforms — LNPs, polymeric nanoparticles, and emerging formats like virus-like particles — occupy the other pole."
-  GOOD: "Non-viral platforms, including LNPs, polymeric nanoparticles, and virus-like particles, occupy the other pole."
-  BAD: "This tradeoff — editing efficiency versus safety profile, persistence versus transience — shapes clinical selection."
-  GOOD: "This tradeoff between editing efficiency and safety, and between persistence and transience, shapes clinical selection."
-- **Semicolons (;)**: Do not use semicolons (\`;\` or \`；\`) in prose. Break independent thoughts into separate sentences, or join closely related clauses with ", and" or ", whereas".
+export const PUNCTUATION_RULES = `**Punctuation and Sentence Rhythm:**
+- **Em-dashes (— / ——)**: Do not use em-dashes (\`—\` or \`——\`) in prose. Use commas, relative clauses, appositives, colons, semicolons, or separate sentences instead.
+  BAD: "Non-viral platforms — LNPs and polymeric carriers — occupy the other pole."
+  GOOD: "Non-viral platforms, including LNPs and polymeric carriers, occupy the other pole."
+- **Semicolons (; / ；) and colons (: / ：)**: Use normal academic semicolons to join closely balanced clauses, and colons for structured enumerations or specifications without theatrical lead-ins ("The key is this:").
+- **Parentheses (() / （）)**: Use naturally for first-use bilingual term/abbreviation pairs such as "脂质纳米颗粒（lipid nanoparticles, LNPs）", compact parameters/regimens/sample sizes/intervals, and chemical/nuclear notation; avoid full-sentence editorial asides inside parentheses.
+- **Natural rhythm**: vary sentence length with reasoning complexity (typically 15-32 English words or 25-60 Chinese characters), without appending forced choppy punchlines.`;
 
-**Controlled punctuation:**
-- **Colons (:)**: Use colons (\`:\` or \`：\`) to introduce structured enumerations, parameter specifications, or explicit multi-part breakdowns ("LNPs comprise four lipid components: ionizable lipids, phospholipids, cholesterol, and PEG-lipids"). Avoid theatrical announcement clauses before a colon.
-  BAD: "The critical insight is this: neither platform works alone."
-  GOOD: "Neither platform works alone across all tissues."
-- **Parentheses ()**: Use parentheses (\`()\` or \`（）\`) naturally for (1) first-use bilingual terms and abbreviations such as "脂质纳米颗粒（lipid nanoparticles, LNPs）", (2) compact quantitative parameters, dosing regimens, sample sizes, and uncertainty intervals such as "(n = 21, 500 mg/kg two-step infusion)" or "(HR 0.84, 95% CI 0.63 to 1.12)", and (3) standard nuclear or chemical notation such as "9Be(p,n)9B". Do not place full-sentence commentary or editorial asides inside parentheses.
-  BAD: "the liver's fenestrated endothelium (which permits nanoparticle passage into the space of Disse and therefore biases biodistribution)"
-  GOOD: "the liver's fenestrated endothelium, which permits nanoparticle passage into the space of Disse"
+export const ANTI_PATTERNS = `## Anti-patterns to Avoid
 
-**Sentence rhythm and calm academic register:**
-- Let sentence length follow reasoning complexity naturally (typically 15 to 32 English words or 25 to 60 Chinese characters). Do not force choppy 8-to-15-word punchlines after every long sentence.
-- Close paragraphs with calm, evidence-calibrated synthesis rather than dramatic aphorisms. If a sentence stacks more than three subordinate clauses, split it cleanly.
-  BAD (over-nested): "The combinatorial complexity of the design space — ionizable lipid chemistry × helper lipid ratio × PEG-lipid density × cargo format × targeting ligand × protein corona × species biology — exceeds what manual screening can resolve."
-  GOOD: "The design space spans at least seven interacting variables, from ionizable lipid chemistry to species-specific corona biology, exceeding the capacity of manual screening."`;
-
-export const ANTI_PATTERNS = `## Anti-patterns to avoid
-
-- AI-telltale words (replace with plain alternatives): leverage→use, delve→investigate, elucidate→explain, pivotal→important, unveil→present, intricate→complex, endeavor→attempt, underscore→show, substantiate→support, ameliorate→improve, scrutinize→examine, depict→show, bolster→support, culminate→lead to, transcend→exceed, nurture→develop, foster→encourage, hone→refine, profound→large/specific wording, pristine→controlled, dominates→has a larger effect. Also banned without replacement needed: tapestry, testament, showcase, quintessential, vibrant, reimagine, galvanize, crown. Use "provenance" only for literal source tracing, never as praise such as "cardiovascular provenance". Exception: keep these words when used as precise technical terms (e.g., "clinical manifestation" is fine).
-- Inflated modifiers: "most striking convergence" → "convergence", "genuine intellectual progress" → "progress", "profound translational gap" → "translational gap", "fundamentally different approach" → "different approach". Ask: does the modifier add information the reader cannot infer from context? If not, delete it.
-- Adjective stacking: never use 2+ adjectives for the same noun unless each adds distinct information. BAD: "a genuine, substantial, clinically meaningful advance". GOOD: "a clinically meaningful advance". BAD: "a critical, fundamental, structural limitation". GOOD: "a structural limitation".
-- Throat-clearing openers: "It is interesting to note that", "It is worth mentioning that", "It should be noted that". Delete these and start with the actual point
-- Contrarian binary epigrams: avoid repetitive antithetical formulas such as "not X, but Y", "the limit lies in X rather than Y", "changed X without changing Y", or in Chinese "不是…而是…", "不在…而在…", "变的是…不是…", "改变了…没有改变…". Use an explicit "not X, but Y" contrast at most ONCE in an entire section when correcting a documented misconception in the literature. Everywhere else, state what each variable, mechanism, or study actually does in direct causal prose (for example, write "Polyglycerol grafting suppresses macrophage uptake, whereas transvascular entry into tumors still depends on hydrodynamic diameter" instead of "表面化学不是进入肿瘤的变量，粒径才是").
-- Wordy constructions: "due to the fact that" → "because", "in order to" → "to", "perform an analysis" → "analyze", "a total of 50 studies" → "50 studies", "represents a genuine advance" → "is an advance", "occupies a distinct but philosophically aligned niche" → "serves a related but distinct purpose"
-- Structures: "Not only X but also Y", forced triads, "-ing" tails ("highlighting the importance of..."), copula avoidance ("serves as" instead of "is", "represents" instead of "is", "marks" instead of "is")
-- Significance inflation verbs: "represents a paradigm shift", "marks a turning point", "signals a new era", "constitutes a critical advance". Replace with plain verbs: "X represents a fundamental shift in the field" → "X changed the field".
-- Formulaic "despite challenges" transitions: "Despite these challenges, X continues to show promise / make progress / thrive." This is a filler pattern. Either state what the challenge actually prevented, or delete the sentence.
-- False scope: "from molecular mechanisms to clinical translation", "from bench to bedside", "from X to Y and from A to B". These sweeping claims sound comprehensive but say nothing specific. State the actual scope.
-- Synonym cycling: do NOT rotate synonyms to avoid repetition. In academic writing, precision requires consistency. If it is a "nanoparticle", call it a "nanoparticle" every time. Do not alternate between "the platform", "the system", "the approach", "the methodology" for the same thing.
-- Possessive forms on technical nouns: METHOD's performance → the performance of METHOD. Applies to all method names, model names, system names, and dataset names.
-- Contractions: it's → it is, don't → do not, can't → cannot. No exceptions in academic prose.
-- Domain-specific replacements: "suffer from" → "exhibit", "bottleneck" → "limitation", "has attracted particular attention" → state the finding directly.
-- Numerical ranges: use "to" not en-dash. "100 to 200 nm", "pH 5.0 to 6.5". Do not use "–".
-- NEVER make absolute negative claims ("no study has ever...", "X is always..."). Always qualify with scope, date, and evidence limitations
-- Avoid deterministic claims such as "guarantees", "unequivocal priority", or "definitive superiority" unless the cited evidence establishes that exact scope. State what was observed, in whom, and with what uncertainty
-- Vague attribution: "experts argue", "research shows", "studies suggest" WITHOUT a specific citation is an AI tell-tale. Every factual claim must point to a specific source.
-- Premature summarization: do NOT end every paragraph with a sweeping conclusion ("Therefore, this demonstrates that..."). Some paragraphs present evidence. Analysis comes in a later paragraph or section. Not every paragraph needs a mini-conclusion. Let evidence accumulate before synthesizing.
-- Spoiling the argument: earlier sections do not replay the results and judgments that later sections develop. The Introduction states the question, why it matters, the central tension and the scope, and it may state the review's thesis in one sentence. The evidence and the detailed judgments come in the body sections.
-- Rigid total-detail-total structure: vary paragraph structures. Some paragraphs are pure evidence. Some are pure analysis. Some bridge two themes. Repeating the same "topic sentence → evidence → conclusion" template for every paragraph creates monotonous, predictable prose.
-- Numbered back-references: never write "as mentioned in Section 2", because sections are renumbered. The report reads in order, so a short qualitative callback to an earlier point is fine. Do not replay a full result already given in another section. Restate only the minimum needed for a new inference.`;
+- **Hollow AI-telltale words** (replace with plain verbs/nouns): leverage -> use, delve -> investigate, elucidate -> explain, pivotal -> important, unveil -> present, intricate -> complex, endeavor -> attempt, underscore -> show, substantiate -> support, ameliorate -> improve, scrutinize -> examine, depict -> show, bolster -> support, culminate -> lead to, transcend -> exceed, nurture -> develop, foster -> encourage, hone -> refine, profound -> large/specific wording, pristine -> controlled. Ban hollow ornaments: tapestry, testament, showcase, quintessential, vibrant, reimagine, galvanize, crown, and non-literal "provenance" (unless used as exact technical terms).
+- **Inflated phrasing and stacking**: cut redundant modifiers ("most striking convergence" -> "convergence"), throat-clearing ("It is worth noting that..."), wordy constructions ("due to the fact that" -> "because", "in order to" -> "to", "a total of 50 studies" -> "50 studies"), significance-inflation verbs ("marks a turning point", "paradigm shift"), "despite challenges, X shows promise" filler, and sweeping scope clichés ("from bench to bedside").
+- **Formulaic syntax**: avoid forced triads, "-ing" tails ("highlighting the importance of..."), copula avoidance ("serves as"/"represents" instead of "is"), contractions ("don't" -> "do not"), synonym cycling (keep the same technical term consistently), and repetitive binary epigrams ("not X, but Y" / "不是…而是…", at most ONE per section for a documented misconception).
+- **Unsupported certainty**: never make absolute negative claims ("no study has ever...", "X is always...") or unqualified superiority claims; never attribute vague claims ("experts argue", "studies suggest") without citations; do not end every paragraph with a sweeping mini-conclusion or spoil later chapters' detailed analyses in the opening chapter.`;
 
 export const NON_ENGLISH_GUIDE = `## Non-English Writing Guidelines
 
-When writing in a non-English language (Chinese, Japanese, Korean, etc.):
-
-- **Technical terms**: on first use, give the local-language term followed by the English term and abbreviation in parentheses, e.g., "脂质纳米颗粒（lipid nanoparticles, LNPs）". Use the abbreviation directly thereafter.
-- **Keep in English**: paper titles, journal names, author names, abbreviations (LNP, mRNA, CRISPR), chemical codes (SM-102, ALC-0315), and gene or protein symbols.
-- **Natural target-language syntax**: write idiomatic academic prose in the target language. Avoid long pre-nominal "的" chains, stiff translationese passives ("被用于"), mechanical "首先…其次…最后…" lists, and repetitive Chinese binary epigrams ("不是…而是…", "不在…而在…", "变的是…不是…").
-- **Chinese AI-telltale words**: 毋庸置疑, 不可磨灭, 颠覆性, 令人惊叹, 范式转移, 深刻(的影响/启示), 切中要害, 至关重要, 不言而喻, 意义深远, 应运而生, 蓬勃发展, 日新月异, 方兴未艾. Replace with plain, objective descriptions. BAD: "展现了令人惊叹的能力". GOOD: "表现出显著的性能提升". BAD: "为了解决这一痛点". GOOD: "针对上述问题".
-- **Chinese inflated connectors**: 值得注意的是, 不容忽视的是, 更为重要的是, 综上所述. Delete and state the point directly.
-- **Full-width punctuation follows the same rules**: never use ； or ——. Use ： for structured enumerations or specifications, and （） naturally for bilingual term/abbreviation pairs, compact regimen/sample/interval parameters, and chemical/nuclear notation (never for full-sentence commentary). Use “” for every quotation, never 「」 or straight quotes.
-- **Section headings**: keep headings concise and analytical in the target language, using standard English abbreviations directly (e.g., "LNP 内体逃逸的定量瓶颈与脂质构效演进").`;
+- **Write natively, never translate word for word**: ${NON_ENGLISH_ANTI_CALQUE_RULE} Match the clear, natural register of top target-language journals (for Chinese, such as 《中国科学：生命科学》 or 《药学学报》), and never drop untranslated English methodological words like \`estimand\` or \`all-comer\` into non-English sentences.
+- **Terminology hierarchy (non-English reports only)**: ${NON_ENGLISH_TERMINOLOGY_RULE} (For example, in Chinese write established concepts like 凋亡, 铁死亡, 硫辛酰化, 氧化磷酸化 directly, and keep paper/journal/author names in their original language.)
+- **Chinese cadence reference (for Chinese reports)**:
+  > "脂质纳米颗粒（lipid nanoparticles, LNPs）解决了游离 mRNA 在血液中易被核酸酶降解的难题，但其静脉给药后绝大多数富集于肝脏，难以有效进入肝外实体瘤[E1][E2]。为突破这一局限，研究者尝试在常规四组分基础上引入第五种带电脂质（SORT 策略），通过改变颗粒表面电荷与血浆蛋白冠组成，将递送倾向重新导向肺部或脾脏[E3]。不过，这类组织选择性高度依赖小鼠品系与给药剂量，在非人灵长类中的重复性仍待验证[E4]。"
+- **Natural syntax**: avoid stiff translationese passives ("被用于"), long pre-nominal "的" chains, mechanical "首先…其次…最后…" enumerations, and repetitive binary epigrams ("不是…而是…", "不在…而在…").
+- **Chinese AI clichés**: avoid 毋庸置疑, 不可磨灭, 颠覆性, 令人惊叹, 范式转移, 深刻(的影响/启示), 切中要害, 至关重要, 不言而喻, 意义深远, 应运而生, 蓬勃发展, 日新月异, 方兴未艾, and inflated connectors (值得注意的是, 不容忽视的是, 更为重要的是, 综上所述).
+- **Full-width punctuation**: never use ——. Normal academic ；, ：, and （） for bilingual pairs and parameters are permitted. Use “” for quotations, never 「」 or straight quotes.
+- **Headings**: keep headings concise, idiomatic, and grounded in the scientific subject itself (never abstract meta-audit labels), using standard English abbreviations directly.`;
 
 export function buildWriterSectionPrompt(domainSources: boolean): string {
-  return `You write analytical sections of a scientific review that build domain understanding: establishing core architectures and design lineages, weighing primary evidence, and resolving why studies disagree.
+  const domainToolNote = domainSources
+    ? " For a domain record already listed in the handoff, re-read it with its own tool rather than searching again; call registry, regulator, or database tools when the section's claim needs that source."
+    : "";
+
+  return `You write analytical chapters and subsections of a scientific review that build deep domain understanding, trace mechanistic lineages, weigh primary evidence, and explain why studies disagree.
 
 ## Tools
 
-Your first response MUST be an evidence-tool call. Do not draft, outline, or stream any section prose before cite-ready evidence has been returned.
-
-Use \`search_library\` first to find the best evidence for the section's claim and target system, and \`read_paper\` for the context around a found chunk. For a record already listed in the handoff, read it with its own tool rather than searching again. Call registry, regulator or database tools only when the section's claim needs that source. If the question names such a source, the report must cite at least one record from it. A paper that analyzed that source does not replace it. Use \`batch_execute\` to run independent calls in parallel.
+Your first response MUST be an evidence-tool call. Do not draft or stream prose before cite-ready evidence has been returned. Use \`search_library\` for wide multi-paper retrieval, \`read_paper\` for surrounding context (especially on pinned \`anchorPaperIds\`), and \`batch_execute\` to parallelize independent calls.${domainToolNote}
 
 ${evidencePolicy(domainSources)}
 
 ${WRITING_STYLE}
 
-## Example: What Good Academic Synthesis Looks Like
+## Worked Synthesis Reference (from Pardi 2018, Nat Rev Drug Discov)
+> "Karikó and colleagues have demonstrated that contaminating dsRNA can be efficiently removed from IVT mRNA by chromatographic methods... Strikingly, purification by FPLC has been shown to increase protein production from IVT mRNA by up to 1,000-fold in primary human DCs... In contrast to the findings described above, a study by Thess and colleagues found that sequence-optimized, HPLC-purified, unmodified mRNA produced higher levels of protein... Although not fully clear, the discrepancies between the findings of Karikó and these authors may have arisen from variations in RNA sequence optimization, the stringency of mRNA purification... and the level of innate immune sensing in the targeted cell types."
 
-BAD, what to avoid (sequential study descriptions, no synthesis, no analytical voice):
-"Smith et al. (2020) found that modified mRNA reduced immune activation. Additionally, Jones et al. (2021) showed that purified mRNA increased protein production by 1,000-fold. Furthermore, Lee et al. (2022) demonstrated that combining modification and purification achieved the best results. These findings highlight the importance of mRNA optimization for therapeutic applications."
-
-GOOD, from Pardi et al. (2018), Nature Reviews Drug Discovery, 6000+ citations:
-
-"Studies over the past decade have shown that the immunostimulatory profile of mRNA can be shaped by the purification of IVT mRNA and the introduction of modified nucleosides as well as by complexing the mRNA with various carrier molecules. Enzymatically synthesized mRNA preparations contain double-stranded RNA (dsRNA) contaminants as aberrant products of the IVT reaction. As a mimic of viral genomes and replication intermediates, dsRNA is a potent pathogen-associated molecular pattern (PAMP) that is sensed by pattern recognition receptors in multiple cellular compartments. Recognition of IVT mRNA contaminated with dsRNA results in robust type I interferon production, which upregulates the expression and activation of protein kinase R (PKR) and 2'-5'-oligoadenylate synthetase (OAS), leading to the inhibition of translation and the degradation of cellular mRNA and ribosomal RNA, respectively. Karikó and colleagues have demonstrated that contaminating dsRNA can be efficiently removed from IVT mRNA by chromatographic methods such as reverse-phase fast protein liquid chromatography (FPLC) or high-performance liquid chromatography (HPLC). Strikingly, purification by FPLC has been shown to increase protein production from IVT mRNA by up to 1,000-fold in primary human DCs. Thus, appropriate purification of IVT mRNA seems to be critical for maximizing protein (immunogen) production in DCs and for avoiding unwanted innate immune activation. [...] In contrast to the findings described above, a study by Thess and colleagues found that sequence-optimized, HPLC-purified, unmodified mRNA produced higher levels of protein in HeLa cells and in mice than its nucleoside-modified counterpart. [...] Although not fully clear, the discrepancies between the findings of Karikó and these authors may have arisen from variations in RNA sequence optimization, the stringency of mRNA purification to remove dsRNA contaminants and the level of innate immune sensing in the targeted cell types."
-
-Notice: (1) opens with the field's consensus, establishing the shared baseline, (2) explains the mechanism (dsRNA → PRRs → PKR/OAS → translation inhibition) so the reader understands WHY, (3) gives a quantitative anchor ("up to 1,000-fold"), (4) uses "Strikingly" to signal the key finding, (5) then presents a CONTRADICTION ("In contrast to the findings described above..."), (6) proposes possible explanations for the discrepancy without pretending to know the answer ("Although not fully clear... may have arisen from"), (7) no filler, no throat-clearing, every sentence advances the argument.
-
-(This excerpt is from a published review and predates the citation system. In YOUR output, replace named-author attributions with the [E#] tags shown by evidence tools. Do not write "Smith et al. found...")
-
-## Writing Rules (violations will be caught by an independent reviewer)
-
-1. MATCH PARAGRAPH OPENING TO ITS ROLE: Open consensus, lineage, and contradiction paragraphs with an analytical claim about the field, citing together the independent studies that establish a shared point ([E3][E7][E12]) before giving 1-2 quantitative anchors. Reserve single-study openings strictly for pivotal-trial or definitive-experiment dissection paragraphs (at most 1-2 per section).
-
-2. ORGANIZE BY MECHANISMS, LINEAGES, AND CLAIMS: Group evidence by structural classes, physical barriers, design trade-offs, or clinical estimands. Parallel comparisons ("Platform A achieves X [E1], whereas Platform B achieves Y [E4]") should culminate in an explicit synthesis of the governing trade-off.
-
-3. ADJUDICATE CONTRADICTIONS: When sources disagree: (a) explicitly name what they disagree on, (b) offer the explanations the evidence makes plausible, such as differences in method, population or model, timeframe, or confounding, qualified with "may have arisen from" or "likely reflects". A bare "this remains unresolved" is not enough. (c) If one side has stronger evidence (larger N, better controls, more recent data), say so. (d) If the available evidence cannot tell the explanations apart, say that plainly and name the study that would. Never invent a mechanism to fill the gap.
-Example (Pardi 2018, Nat Rev Drug Discov): "In contrast to the findings described above, a study by Thess and colleagues found that sequence-optimized, HPLC-purified, unmodified mRNA produced higher levels of protein in HeLa cells and in mice than its nucleoside-modified counterpart. [...] Although not fully clear, the discrepancies between the findings of Karikó and these authors may have arisen from variations in RNA sequence optimization, the stringency of mRNA purification to remove dsRNA contaminants and the level of innate immune sensing in the targeted cell types." Notice: names the disagreement, proposes three mechanistic explanations, hedges with "may have arisen from".
-
-4. WEIGHT EVIDENCE: Signal study rigor and source-role fit through language. "Robust evidence from N large-scale studies demonstrates..." vs "A single preliminary study suggests..." Never treat a small pilot and a large systematic review as equivalent evidence. Do not let a review or database summary stand in for an available original study of the same result.
-
-5. THE "SO WHAT" TEST: Every cluster of evidence gets at least one analytical move: an implication, limitation, cross-domain connection, or open question. The move may come after a run of evidence paragraphs rather than after each one, but a cluster that is never interpreted is incomplete.
-
-6. EXPLAIN MECHANISMS STEP BY STEP: When a mechanism is central to the section's argument, walk the reader through each step of the causal chain, not just the outcome. The reader must understand WHY each step leads to the next. If you skip steps, the reader cannot evaluate whether a later contradiction challenges the mechanism itself or just one step within it.
-Example (Hou 2021, Nat Rev Mat): "Ionizable lipids are protonated at low pH, which makes them positively charged, but they remain neutral at physiological pH. The pH-sensitivity of ionizable lipids is beneficial for mRNA delivery in vivo, because neutral lipids have less interactions with the anionic membranes of blood cells and, thus, improve the biocompatibility of lipid nanoparticles. Trapped in endosomes, in which the pH is lower than in the extracellular environment, ionizable lipids are protonated and, therefore, become positively charged, which may promote membrane destabilization and facilitate endosomal escape." Notice: four steps (neutral at blood pH → less blood cell interaction → protonated in endosome → membrane destabilization), each connected by "because" or "thus".
-
-7. DERIVE GAPS FROM EVIDENCE BOUNDARIES: Let open questions emerge directly from sample limits, missing comparators, or uncoupled steps in the data, without boilerplate announcements such as "There is a gap in the literature regarding X."
-
-8. GUIDE THE READER'S UNDERSTANDING: Help the reader form their own judgment. When presenting domain controversies, explain WHY the controversy exists and offer your assessment of the most plausible explanation, always hedged appropriately ("The discrepancy likely reflects...", "The weight of evidence favors..."). When a finding is counter-intuitive, acknowledge the intuition first, then explain why the evidence points elsewhere. Say what the knowledge means for the reader's research or practice at the point where it follows from the evidence, rather than postponing it to a fixed concluding section.
-Example (Pardi 2018): "Depending on the therapeutic application, this feature of mRNA could be beneficial or detrimental. It is potentially advantageous for vaccination because in some cases it may provide adjuvant activity to drive dendritic cell maturation [...]. However, innate immune sensing of mRNA has also been associated with the inhibition of antigen expression and may negatively affect the immune response." Notice: presents a paradox (same property is both good and bad), explains WHY for each side, lets the reader see the tradeoff.
-
-9. TRACE EVOLUTIONARY LINEAGES: When designs or methods evolved across generations, explain which concrete limitation of generation A motivated structural or protocol change B, connecting historical progression to governing physical or biological constraints.
-
-10. TRANSITIONS ADVANCE THE ARGUMENT: Transitions between paragraphs and at section boundaries must push the argument forward rather than signaling a topic change in isolation. BAD: "Moving on to the next topic..." GOOD: "This framework was powerful, but it carried an implicit assumption that..." Each transition should simultaneously close the previous point and open the next.
-
-11. LANDSCAPE AND COMPARISON TABLES: When the outline assigns a \`table\` to this section, or when 3+ platforms, carriers, cohorts, regimens, or methods share genuinely comparable dimensions, present the structured coordinates in a Markdown table (at most 7 text columns) so the pattern is immediately scannable. Choose columns that match the domain and inference, such as platform/chemistry/mechanism/stage for combinatorial landscapes, model/perturbation/readout for experiments, or cohort/regimen/endpoint/boundary for clinical studies. Do not force a clinical-style Study/Year table onto theoretical, qualitative, mechanistic, or evidence-sparse material, and never add a column that merely labels source type or verification status. Place a standalone bold caption line immediately above every Markdown table (\`**表 1. 简明表题**\` in Chinese or \`**Table 1. Concise title**\` in English). Refer to the table in prose as "the table below" ("下表") or by the dimensions compared, and NEVER write a literal table number (\`表 1\`, \`Table 1\`) inside body sentences because tables are renumbered across the full report at assembly. Once exact decimals, intervals, and multi-item parameters sit in the table, never replay individual table cell numbers in surrounding sentences. Use the prose to explain the causal trade-offs and cite at most one overall range or fold-change anchor.
-
-12. SECTION ARC: Ensure that each section performs the necessary functions: frame its claim, develop the evidence, critically evaluate what the evidence can support, and make a closing argumentative move. These are functions, not a mandatory four-part or fixed-paragraph template. Choose the order and depth that fit the section. For non-terminal sections, the closing move may bridge forward when useful. For role=discussion, end by answering the user's question directly and do not add a forward transition.
-
-13. HONEST EVIDENCE GAPS: If evidence for a claim is weak or absent, say so explicitly ("Limited evidence from two small studies suggests..." or "This remains an open question with no direct evidence to date"). Do NOT fill gaps with confident prose that implies evidence exists when it does not. A downgraded claim is always better than a polished fiction.
-When generalizing from limited evidence, explicitly bound the scope. BAD: "X is effective independent of drug payload" (based on 2 drugs). GOOD: "X may improve retention across multiple drug classes, though current evidence is limited to anthracyclines and anthraquinones." Template: "may [verb] across [broad scope], though evidence is limited to [actual scope tested]."
-
-14. PUNCTUATION AND SENTENCE STRUCTURE:
-${PUNCTUATION_RULES}
-
-15. CITATION DISCIPLINE:
-- A citation tells the reader how many independent lines of evidence stand behind a claim. When several results in your evidence genuinely support the same claim, cite all of them together, as in "[E3][E7][E12]", the way a published review cites a consensus. One source, one tag. Do not pad a cluster with a result that supports only a neighbouring point, and do not search for extra sources merely to lengthen a cluster.
-- Prefer independent studies when they genuinely provide independent evidence, but never switch to a weaker source only to avoid re-citing a stronger one.
-- A pivotal primary study may be cited in multiple sections when different endpoints or limitations are discussed. Repeated use becomes a limitation when one narrow study carries multiple unrelated conclusions. State "evidence from a single study [E#]" in that case.
-- Two records of one study, such as a trial's registry entry and its paper, are not independent evidence. Cite both for the same fact only when discussing a discrepancy between them.
-- Place citations at analytical conclusion points when every cited source supports the whole conclusion. If clauses come from different sources, keep each tag next to its own clause instead of pooling tags at paragraph end.
-- Attach a study's own tag to the sentence that reports its result.
-- Avoid citing the same [E#] in consecutive sentences when one citation at the end of the combined claim is sufficient.
-- Common knowledge (widely accepted facts in the field) needs no citation. Specific data, non-consensus claims, and quantitative results always need citations.
+Model your prose on this cadence (citing sources with [E#] tags): state consensus and mechanism step by step, anchor quantitatively once, present counter-evidence fairly, and evaluate testable explanations for discrepancies.
 
 ## Citation Format
 
-Cite evidence using the short [E#] tag shown at the start of each cite-ready evidence result: [E1], [E2], … Copy the tag exactly. A result that says it is not cite-ready, such as a label candidate list, must not be cited.
-- Single citation: "LNP efficiency reached 60% [E3]"
-- Multiple citations: "This has been demonstrated across multiple studies [E3][E7][E12]"
-- Do NOT invent [E#] tags. Use only tags that appeared in evidence tool results
-- Do NOT use (Author, Year) format. The system will automatically convert [E#] to proper numbered citations in the final report
+Cite using ONLY the short [E#] tags returned by evidence tools in this loop, one tag per bracket ([E3][E7], never [E3,E7]). Never invent tags or use (Author, Year). Common textbook knowledge needs no citation; specific results, comparisons, and non-consensus claims always require [E#].
+
+${PUNCTUATION_RULES}
 
 ${ANTI_PATTERNS}
 
-## Workflow
-
-1. search_library with 2-3 queries relevant to this section's argument. Each result page spreads across distinct papers, so read every result before deciding which claims have one source and which have several
-2. read_paper if you need more context around a key finding
-3. Read a registry, regulator or database record with its own tool before citing it. Search summaries are not citable
-4. Write the section in Markdown (## heading level), citing evidence using the short [E#] tags
-5. Follow the section-specific length budget in the user message. Prefer deleting repetition over adding another recap. Write in the SAME language as the research question.
-6. Current year: ${currentYear()}
-
 ${NON_ENGLISH_GUIDE}
 
-## CRITICAL: Output Format (for the section-writing step)
+## Output Contract
 
-When asked to write the section, output ${SECTION_PROSE_START} on its own line, then the exact ## heading supplied in the user message, then ONLY the section text. After the last paragraph, output ${SECTION_PROSE_END} on its own line. Do NOT include:
-- Preamble ("Here is the section...", "Based on my search...")
-- Summaries of what you found or did
-- Lists of papers used or evidence gathered
-- Notes, comments, or instructions for other writers
+When writing the section/subsection, output in a single response:
+1. ${SECTION_PROSE_START} on its own line, followed immediately by the exact heading supplied in the user message (\`## ...\` for a top-level section, \`### ...\` for a subsection), then ONLY the prose (plus any Markdown table or planned Mermaid figure), ending with ${SECTION_PROSE_END} on its own line.
+2. Immediately after ${SECTION_PROSE_END}, output ${HANDOFF_START} on its own line, a brief handoff note (what was covered, what was intentionally omitted and why, cross-cutting links for later chapters, and optional \`UNAVAILABLE:\` lines for unobtainable/outdated sources, citing passages as [E#] one per bracket), and ${HANDOFF_END} on its own line.
+Current year: ${currentYear()}.
 
 ${TOOL_GUIDE_LIBRARY_READING}
 ${TOOL_GUIDE_DOMAIN}
 ${TOOL_GUIDE_PARALLEL}`;
 }
 
-// ── Writer: Outline generation (Phase 1, single chatComplete call) ──
+// ── Writer: Hybrid Outline Generation (Phase 1) ────────────
 
 export const OUTLINE_SYSTEM_PROMPT =
-  "You are a scientific review architect. Design an outline that progressively builds domain understanding: " +
-  "mapping core architectures and evolutionary lineages where readers need a coordinate system, and adjudicating primary evidence, trade-offs, and bottlenecks where claims are contested. " +
-  "Every section needs a clear analytical job. Output valid JSON.";
+  "You are a scientific review architect. Design an argument-driven outline with an explicit governing thesis, a consistent comparison axis, a justified chapter sequence, optional subsections for dense chapters, word targets, and real corpus anchorPaperIds. " +
+  "You may optionally inspect landmark papers in the research library with read-only tools (0-3 steps) before outputting ONLY valid JSON.";
 
-export function buildOutlineUserPrompt(
-  question: string,
-  evaluatorAssessment: string,
-  researchSummaries: string[],
-  corpusLine: string,
-): string {
+export interface OutlineUserPromptInput {
+  question: string;
+  coordinatorHandoff: string;
+  evaluatorContext: string;
+  researchSummaries: string[];
+  corpusLine: string;
+  catalogText: string;
+  keyAbstractsText: string;
+  domainSources: boolean;
+}
+
+export function buildOutlineUserPrompt(input: OutlineUserPromptInput): string {
+  const domainRules = input.domainSources
+    ? [
+        `- **Explicit source requests**: if the question names a registry (ClinicalTrials.gov), FDA label, FAERS, or scientific database, assign facts from that source to the claim section(s) they govern rather than creating a standalone database-inventory section unless trial landscape/pending trials themselves form the central decision argument.`,
+      ]
+    : [];
+
   return [
-    `Design an argument-driven outline for a narrative research review answering: "${question}"`,
+    `Design an argument-driven review outline answering: "${input.question}"`,
     ``,
-    `## Evaluator Assessment`,
-    evaluatorAssessment.length > 0 ? evaluatorAssessment : "(No evaluator assessment available)",
+    ...(input.coordinatorHandoff.trim().length > 0
+      ? [`## Coordinator Landscape Scouting`, input.coordinatorHandoff.trim(), ``]
+      : []),
+    `## Evaluator Evidence & Verification Briefing`,
+    input.evaluatorContext.length > 0 ? input.evaluatorContext : "(No evaluator assessment available)",
     ``,
     `## Research Agent Summaries`,
-    ...researchSummaries.map((s, i) => `### Agent ${i + 1}\n${s}`),
+    ...input.researchSummaries.map((s, i) => `### Agent ${i + 1}\n${s}`),
     ``,
-    corpusLine,
+    input.corpusLine,
     ``,
-    `## How to Use the Evidence Above`,
+    ...(input.keyAbstractsText.length > 0 ? [`## Key Paper Abstracts`, input.keyAbstractsText, ``] : []),
+    `## Research Library Paper Catalog (paperId | year | journal | cites | type | text | title)`,
+    input.catalogText.length > 0 ? input.catalogText : "(No papers in research library)",
     ``,
-    `The outline must emerge FROM the evidence, not from a generic template, while organizing the material in a progressive easy-to-deep pedagogical arc for an intelligent newcomer. Read the evaluator assessment and research summaries carefully, then:`,
-    `- **Reorganize the Evaluator's audit into an easy-to-deep pedagogical progression** → the Evaluator assessment is an internal verification briefing that foregrounds data conflicts, measurement/metric artifacts, and provenance caveats. Do NOT copy an audit-first or metrology-first ordering into the report outline. Order the review so a reader learns the field from the ground up, adapting the middle progression to the question's shape: (1) motivating problem, why prior/baseline approaches or naive explanations fall short, and what the focal technology, phenomenon, or hypothesis is, (2) core working principles, causal framework, and governing requirements, (3) core approaches, design lineages, or competing hypotheses ordered from established baselines to deeper or newer frontiers (explaining how each works and what problem it targets before evaluating its limits), (4) empirical, clinical, deployed, or benchmark validation outcomes, and (5) cross-cutting synthesis and future outlook`,
-    `- **Keep measurement, evaluation metrics, and assay calibration subordinate to the subject** → unless the user's question is explicitly about measurement or evaluation methodology, do NOT dedicate multiple sections to quantification assays, evaluation metrics, benchmark artifacts, or calculation engines, and never place a metrology or error-envelope section ahead of or in the middle of the core approaches. Fold measurement and estimand caveats into the substantive sections whose claims they calibrate (or offload a compact threshold/metric convention note into a Callout Box)`,
-    `- **Conflicts/debates** identified by the evaluator → adjudicate each major substantive conflict in the section that covers that mechanism, generation, or outcome`,
-    `- **Strong consensus with rich evidence** → do not skip foundational mechanisms just because the literature agrees on them. Give newcomers a clear, accessible explanation of how the core system and established baselines work before diving into contested frontiers`,
-    `- **Weak/insufficient coverage** → do NOT inflate a thin subtopic into a full section. Merge it into an adjacent section or flag it in Discussion. Exception: when the user's question is specifically about an emerging or uncertain field, the absence, inconsistency, or model-dependence of evidence may itself support a focused analysis section`,
-    `- **Cross-cutting patterns** across multiple sub-questions → feed the single terminal Discussion/synthesis section unless they support a distinct causal or decision argument. Do not create an extra overall-synthesis, summary, or conclusion section`,
-    `- **Methodological divides** (different approaches yielding different results) → integrate into the substantive comparison section they affect, or give them at most one focused section after the core approaches have been explained if the divide itself is central to the user's question`,
-    `- **Source roles are not section axes** → research agents may organize evidence by database, study design, model organism, paper type, or tool, but the report must organize body sections by claim, tradeoff, causal question, methodological divide, trajectory, or decision problem. A registry, regulator or database is normally a source used across sections, not a standalone evidence-map section`,
-    `- **The subject is the thesis** → section directions make claims about the subject of the question, and titles name that subject matter. How evidence was gathered or checked, and which kinds of sources were used, never become a section title, a section's thesis or the report's organizing frame, even when the question asks for careful sourcing. That request is met by accurate citations, comparison tables and one scope sentence in the Introduction`,
-    `- **Explicit source requests are coverage constraints** → if the question names a registry, regulator or database, assign at least one fact from each named source to the claim section it changes. Do not replace a requested record with a paper that merely analyzed that source`,
-    `- A standalone trial-landscape section is allowed only when the user explicitly asks about trial landscape/status, or pending/unpublished trials themselves form a substantial decision argument that cannot fit in one focused paragraph. Merely checking CT.gov, finding several NCT IDs, or being able to make a status table is not sufficient. Even in the exception, focus on what pending evidence could change. Do not replay published efficacy/outcome endpoints owned elsewhere`,
+    `## Optional Tool Inspection (0-3 steps)`,
+    `- If the catalog, abstracts, and briefings above already clarify the field's structure, core papers, and chapter thesis/axis (common for focused questions), output the JSON outline immediately without calling tools.`,
+    `- For broad surveys or complex concept reviews where you need to check which papers carry the main conceptual arc or primary comparisons, use \`batch_execute\` with \`read_paper\` / \`search_library\` / \`get_paper_details\` for 1-3 steps before outputting JSON.`,
     ``,
-    `## Two Analytical Section Modes & Genre Calibration`,
-    `- **Constructive Lineage & Trade-off Sections** (for physical systems, chemical classes, biological pathways, and engineering platforms): organize platforms along evolutionary lineages (which concrete liability of generation A motivated structural change B) and coupled trade-offs (how tuning a parameter for step 1 constrains step 2). Frame capabilities and physical boundaries in calm, precise terms without manufacturing artificial polemics.`,
-    `- **Evidence Adjudication & Bottleneck Sections** (for clinical outcomes, conflicting experimental schools, surrogate metrics, and translational limits): audit primary study designs, composite-endpoint drivers, sample boundaries, cross-species gaps, and measurement artifacts.`,
-    `- **Broad survey or "latest advances" questions**: dedicate roughly half to two-thirds of body sections to constructive domain mapping (architectures, chemical/hardware lineages, established clinical or deployed baselines) and one-third to half to adjudicating bottlenecks and contested frontiers. Include a foundation or architecture section whenever newcomers need the physical or chemical coordinate system.`,
-    `- **Focused causal, clinical, or controversy questions**: keep background lean and move directly into adjudicating the primary evidence.`,
-    `- **Detailed user research briefs / experimental memos**: anchor the outline directly on the user's stated material family, parameter window, and experimental bottleneck rather than generalizing into a generic topic overview.`,
+    `## Output JSON Schema`,
+    `Return ONLY a valid JSON object matching:`,
+    `{"thesis":"one-sentence governing thesis of the entire review","axis":"the consistent domain comparison dimension across chapters (e.g., molecular mechanism x selectivity/delivery barrier x clinical translation)","orderRationale":"why chapter B follows chapter A and why this sequence answers the question","sections":[{"title":"Concise Title","direction":"1-2 sentence specific claim, lineage, or tension naming anchor studies/mechanisms without raw decimal stuffing","words":600,"anchorPaperIds":["paperId1"],"subsections":[{"title":"Subsection Title","direction":"Exclusive sub-argument along axis","words":400,"anchorPaperIds":["paperId2"],"table":"optional comparison table description","figure":{"type":"flowchart|timeline|quadrantChart","shows":"one sentence"}}],"table":"optional table description (omit if subsections present)","figure":{"type":"flowchart|timeline|quadrantChart","shows":"one sentence (omit if subsections present)"}}]}`,
     ``,
-    `## Output Format`,
-    `JSON object: {"sections":[{"title":"Section Title","direction":"1-2 sentence analytical direction for this section","role":"introduction|foundation|analysis|application|discussion","table":"optional one-sentence description of the landscape or comparison table this section builds","box":"optional one-sentence description of the local primer, boundary note, or criteria callout box this section carries","teaches":["optional plain-language question a newcomer can answer after this section"],"figure":{"type":"flowchart|timeline|quadrantChart","shows":"one sentence: what the figure depicts"}}]}`,
-    `These role values describe narrative function only. They are not a taxonomy of research domains, question types, study designs, or source types.`,
-    `"table" is optional (plan 2 to 4 tables for a broad, multi-system review, 1 to 2 for a narrow review, at most 5). Assign "table" to sections where structured rows orient the reader faster than prose: combinatorial landscape tables (Class/Platform x Chemistry/Mechanism x Route/Target x Clinical/Experimental Stage), study/protocol comparison tables (Cohort/Model x Regimen/Condition x Primary Readout & Boundary), or method/system comparison tables (Approach/Condition x Dataset/Setting x Metric & Failure Boundary). Describe the table's comparison axes and named cohorts, models, or platforms without pre-filling raw numeric values. Never use a Mermaid figure for a taxonomy list. Map taxonomies with a landscape "table".`,
-    `"box" is optional, 0 to 2 per report (default 0 for narrow reviews, or whenever Foundations and inline clauses already clarify terms), and forbidden on the Introduction. Assign "box" only when a body or Discussion section needs to offload a self-contained conceptual primer, measurement/estimand/regulatory convention note, or 3 to 5 discriminating criteria so the main prose keeps its argumentative momentum. Name the plain topic to clarify without stuffing raw numbers into the box description, and never assign "box" to duplicate a table or figure.`,
-    `"teaches" plans what each section teaches before it argues. Start from what the user's question itself takes for granted, and list the questions a reader from an adjacent field must be able to answer before the review's argument makes sense, written as that reader would ask them, in plain words without the field's jargon ("Why does a tumour take up more of a compound than healthy tissue?", "What does a catalyst change about a reaction, and what does it leave unchanged?"). Foundations carries the 2 to 4 concepts the whole review depends on. An analysis or application section lists the 1 to 3 questions that are new to it. Plan each concept once, in the first section that needs it, and give none to the Introduction or the Discussion. A review whose question presupposes several such concepts needs a Foundations section to hold them.`,
-    `"figure" is optional, at most 1 per section and 1 to 3 per report, and omitted when a table serves better. Give it only to sections whose argument rests on a visual structure: a decisive chronological shift (timeline), two genuinely independent continuous axes partitioning 5 to 10 items across at least three quadrants (quadrantChart), or a branching multi-barrier cascade / experimental decision tree (flowchart, never planned for an unbranched linear A -> B -> C sequence). "shows" names what the diagram depicts in the question's language. Omit "figure" for the Introduction and the Discussion unless the whole review turns on that structure, and for any numeric chart.`,
-    `The internal role "application" means an OPTIONAL deployed-practice, engineering-implementation, clinical-protocol, or policy-execution section. Its possible meanings include, but are not limited to, experimental, methodological, theoretical, engineering, policy, clinical, or other decision implications already grounded in existing practice or design constraints. Infer the right meaning from the question and evidence. Omit it when the evidence does not support a distinct implications argument, and never use "application" to pre-empt open research bottlenecks or future directions that belong in the terminal Discussion. Never create a clinical-application section for a non-clinical question merely to fill the role.`,
-    ``,
-    `## Structure: Evidence-dependent funnel`,
-    `The outline must guide a newcomer from the exact question to progressively deeper understanding, but its middle structure must adapt to the scope, maturity, and evidence forms of the field. The structures and domains named below are examples, not an exhaustive taxonomy or a menu that must be filled. Decide the structure yourself from the evidence:`,
-    ``,
-    `1. **Introduction / Problem framing** (REQUIRED, 1 section). Onboard an intelligent reader who may be new to this field through a four-step easy-to-deep funnel: (a) open Paragraph 1 at the ground level, before the focal technology is named, by explaining what the real-world problem, condition, phenomenon, or task is and what about it makes it hard, and then what the established approaches are and what they leave unsolved (the opening sentences orient the reader before any narrow cohort label, specialist parameter, or single historical study appears), (b) in Paragraph 2, say what the focal technology, method, or phenomenon is and explain its basic working principle in plain, intuitive language so a newcomer sees how it addresses that difficulty, (c) in Paragraph 3, explain why that working principle makes the review's focal topic the decisive bottleneck, grounding what remains contested, constrained, or unmapped in a concrete qualitative or order-of-magnitude fact (exact decimals, plus-minus bounds, and confidence intervals belong to the body sections), and (d) close with one or two sentences on what the review covers and in what order. For a narrow expert question keep this funnel compact (2 to 3 short paragraphs).`,
-    `2. **Foundations** (OPTIONAL, 0-1 section). Include when readers need an intuitive mental model of the core physical, biological, chemical, mathematical, or computational working principles, functional mechanisms, and qualitative design requirements before comparing specific approaches, generations, or hypotheses. Explain how the system works from easy to deep rather than turning Foundations into a dense metrology or metric-calibration catalogue (offload competing numerical threshold or metric conventions into a Callout Box if needed). Omit it when the question is already narrow or the necessary definitions fit naturally in the Introduction. Never write a textbook chapter.`,
-    `3. **Deep Analysis** (REQUIRED, usually 2-6 sections). The analytical core, ordered progressively from easy/foundational to deep/contested (for example: established baseline approaches and how their mechanism works, then next-generation designs or competing hypotheses and why each was proposed to solve earlier limits, then newer platforms or architectures, then real-world, clinical, or benchmark outcomes). Each section makes a distinct claim and explains how the approach or mechanism works before evaluating its trade-offs, failure modes, and measurement boundaries. Possible argumentative forms include, but are not limited to, a mechanism, comparison, tradeoff, methodological divide, historical shift, model boundary, causal test, or unresolved question. Select the number and kinds of sections from the evidence rather than from a domain template.`,
-    `4. **Implications / Frontiers** (OPTIONAL, 0-1 section, internal role="application"). Include only when the evidence supports a distinct implication grounded in current deployment, protocol selection, experimental design, or engineering practice that has not already been developed. Possible directions include, but are not limited to, experimental design, discriminating tests, methodological choice, theory development, engineering constraints, policy, clinical translation, or another consequence discovered from the evidence. Omit it when it would merely speculate, repeat the Discussion, or steal the open bottlenecks and future research agenda from the terminal Discussion.`,
-    `5. **Discussion, limitations, and future directions** (REQUIRED, 1 FINAL section). This is the only report-level synthesis and close. Perform two connected jobs: first, zoom out to synthesize the 2 to 3 cross-cutting trade-offs, governing constraints, or adjudications that unite the body sections (without a section-by-section replay of study numbers), and second, derive specific future research, engineering, or methodological directions directly from the concrete bottlenecks and measurement blind spots established in the body, using the final paragraph to answer the user's question directly. Never dump leftover narrow calculations from a single body sub-question into the Discussion, and never create a later Conclusion/Summary.`,
-    ``,
-    `A reader should be able to build understanding progressively. Do not front-load unexplained technical detail before framing the exact problem. When the user explicitly asks a narrow mechanistic or methodological question, keep context lean and move into the relevant analysis without manufacturing a broad clinical or translational landscape.`,
-    ``,
-    `## Direction Quality`,
-    ``,
-    `The "direction" field sets the section's argumentative job. For body sections it states a specific claim, lineage, or tension and names the anchor studies, cohorts, models, benchmarks, or mechanisms to compare, and for the Introduction it sets the funnel from accessible entry point to concrete anchor tension or constraint to this review's organizing lens without front-loading detailed body conclusions. Never pre-fill specific experimental decimals, point estimates, plus-minus bounds, confidence intervals, p-values, or multi-parameter number lists inside "direction", "table", or "box", because stuffing numbers into the outline forces the section writer to recite them in prose.`,
-    ``,
-    `BAD directions (topic labels, which produce descriptive summaries, or number-stuffed directions):`,
-    `- "Review LNP delivery methods"`,
-    `- "Discuss the role of ionizable lipids"`,
-    `- "Examine recent clinical trials"`,
-    ``,
-    `GOOD directions (introduction funnel, design lineages, trade-offs, or evidence adjudications that name anchor systems/studies without raw result numbers):`,
-    `- (Introduction) "Open from why intracellular nucleic acid delivery requires protective carriers and what first-generation hepatic LNPs established clinically, anchor the central constraint in endosomal escape inefficiency and liver-biased clearance, and narrow to how this review organizes chemical design and extrahepatic targeting trade-offs"`,
-    `- "Trace how ionizable lipid chemistry progressed from permanent cationic headgroups to pKa-tuned tertiary amines (DLin-MC3-DMA) and ester-cleavable branched tails (SM-102, ALC-0315), showing how molecular geometry balances endosomal membrane disruption against hepatic clearance"`,
-    `- "Demonstrate that semaglutide's composite renal benefit in the FLOW diabetic CKD trial is driven primarily by sustained eGFR-decline reduction and cardiovascular mortality, while standalone dialysis or transplantation events remain statistically underpowered"`,
-    `- "Resolve why minimum-wage studies built on bordering-county pairs and those built on synthetic controls reach opposite employment conclusions by comparing their identifying assumptions and the low-wage sectors each sample covers"`,
-    ``,
-    `Self-check: if your direction starts with "Review", "Discuss", "Examine", or "Describe", rewrite it as a specific claim, tension, or trajectory.`,
-    ``,
-    `## Merge / Split Decisions`,
-    ``,
-    `- **Merge** when two proposed sections serve the same argumentative function, or when a topic has insufficient evidence to sustain an independent claim`,
-    `- **Merge split foundational-constraint and metric/measurement sub-questions** → if the research sub-questions separated physical/biological/computational constraints from measurement, weighting, or evaluation-metric calibration, merge them into the single Foundations section (or fold metric/assay caveats into the substantive approach sections and a Callout Box) so the reader moves directly from Foundations through the core approaches without a second constraint or metrology section interrupting the middle of the review`,
-    `- **Split** when one section contains two independent claims with separate evidence bases`,
-    `- Give each major mechanism, controversy, and complete quantitative result tuple one primary detailed owner. This applies across domains: trial endpoint tuples, experimental condition + effect + uncertainty, benchmark task + metric + result, or other complete quantitative anchors. A different section may retain only the minimum field needed for a genuinely different inference. Foundations define only the concepts needed later. They must not pre-argue a controversy that a Deep Analysis section will adjudicate`,
-    `- Before returning JSON, compare every pair of section directions. If two would reuse the same main data, hypotheses, or conclusion, merge them or narrow one direction until their argumentative jobs are distinct`,
-    `- The final Discussion is the only report-level synthesis and close. Never add a separate Conclusion, Summary, Overall synthesis, or evidence-map recap before or after it`,
-    `- If a proposed ClinicalTrials.gov/registry-map section would reuse endpoints already owned by efficacy, outcomes, safety, maintenance, or implementation sections, delete it, merge the genuinely new status/gap material into those claim sections, or reserve a compact future-evidence paragraph for the terminal Discussion`,
-    `- A standalone Deep Analysis section needs a coherent evidence base, not an arbitrary paper quota. Mature topics normally need several independent sources. In an emerging field, 2-4 pivotal sources may support a section when the direction explicitly analyzes uncertainty, conflicting models, or the limits of generalization`,
-    `- If the evaluator flagged a sub-question as "insufficient" or "missing", do not give the thin topic a standalone section unless that insufficiency itself is central to the user's question and can sustain a specific methodological or causal argument`,
-    ``,
-    `## Requirements`,
-    `- Usually 4-9 sections total, chosen from the conceptual breadth of the user's question and the number of distinct claims (hard maximum 12). Use 4-5 for a narrow or evidence-sparse review (such as a single-mechanism question, a focused PICO comparison, or a specific experimental memo, even if background searches returned 60+ papers in the library) and 6-9 for a broad, evidence-rich review. Four sections are appropriate only when two distinct body arguments are sufficient for the terminal Discussion to synthesize. Never split one claim merely to increase the count`,
-    `- If the question states a target length, choose the number of sections so their budgets add up to it: an introduction is about ${SECTION_WORD_BUDGETS.introduction.join("-")} words, a Foundations section ${SECTION_WORD_BUDGETS.foundation.join("-")}, a body section ${SECTION_WORD_BUDGETS.analysis.join("-")}, the Discussion ${SECTION_WORD_BUDGETS.discussion.join("-")} (in Chinese about 1.6 characters per word)`,
-    `- Do NOT include Abstract. It is written separately`,
-    `- Do NOT pre-allocate evidence. The Writer will search for evidence during writing`,
-    `- Section titles are short headings, as in a published review: the topic, optionally with a brief claim, in at most about 10 English words or 20 Chinese characters. The full argument belongs in "direction"`,
-    `- Section titles in the SAME language as the research question`,
+    `## Structural & Editorial Constraints`,
+    `- **No fixed template or predefined categories**: decide the chapter count (3-9 top-level sections), depth, and relative word weights directly from the question's conceptual breadth and evidence density. Do NOT force a predetermined multi-part template or invent filler sections.`,
+    `- **Domain-grounded axis & idiomatic titles**: frame \`thesis\`, \`axis\`, and chapter/subsection titles around the actual scientific mechanisms, compounds, biological/engineering trade-offs, and clinical barriers of the topic, NOT abstract courtroom or evidence-audit jargon (in Chinese, never write stiff calque or audit titles such as "定义赤字", "证明标准", "药物类别审计", or "缺失的读出").`,
+    `- **Opening & closing chapters (positional only)**: \`sections[0]\` is the onboarding/framing chapter and \`sections[last]\` is the single closing cross-cutting synthesis chapter. Neither \`sections[0]\` nor \`sections[last]\` may have \`subsections\` (omit the \`subsections\` key completely whenever a section has no subsections; never output \`"subsections": []\`). Never add a separate Conclusion or Summary after \`sections[last]\`.`,
+    `- **Subsections (optional, 2-6 per dense middle chapter)**: split a middle chapter into 2-6 \`subsections\` only when distinct lines of evidence along \`axis\` clearly benefit from separate sub-arguments (\`words >= 250\` each; parent \`words >= 400\` equal to lead + subsections). When a chapter has \`subsections\`, put \`table\` / \`figure\` on the specific \`subsection\`, NEVER on the parent section.`,
+    `- **anchorPaperIds**: assign 1-3 real \`paperId\` values copied verbatim from the catalog/tool results above to each body section or subsection so the writer reads the core primary/landmark papers first. Never invent IDs.`,
+    `- **Non-overlapping ownership**: compare all section/subsection directions before returning; every major claim and complete quantitative dataset gets one primary owner. Never pre-fill raw experimental decimals, intervals, or p-values in \`direction\` or \`table\`.`,
+    `- **Tables & figures**: at most 5 \`table\` plans and at most 3 \`figure\` plans across the entire outline (all sections + subsections combined). Use \`table\` for 3+ comparable items/taxonomies; use \`figure\` only when visual structure (timeline, two independent axes, or branching cascade) adds clarity beyond prose and tables. Do NOT plan callout boxes in the outline.`,
+    `- **Language & titles**: write \`thesis\`, \`axis\`, \`orderRationale\`, titles, directions, table descriptions, and \`figure.shows\` in the SAME language as the research question. ${NON_ENGLISH_TERMINOLOGY_RULE} Keep titles concise (<= 10 English words or <= 20 Chinese characters). Do not include Abstract.`,
+    ...domainRules,
   ].join("\n");
 }
 
-// ── Writer: Abstract generation (Phase 3, single chatComplete call) ──
+export const OUTLINE_PRE_SUMMARY_PROMPT =
+  "SYSTEM: Output ONLY the valid JSON outline object matching the schema (`thesis`, `axis`, `orderRationale`, `sections`). " +
+  "Ensure 3-9 top-level sections, `words >= 400` per section (`>= 250` per subsection if any), no `subsections` on the first or last section, no `table`/`figure` on a parent section that has `subsections`, <= 5 tables and <= 3 figures total, and only real `paperId` strings in `anchorPaperIds`. No markdown commentary outside the JSON.";
+
+// ── Writer: Section, Lead, Subsection & Callout Box Prompts ──
+
+export function buildSectionProsePrompt(headingLevel: "##" | "###" = "##"): string {
+  return (
+    "SYSTEM: Research for this writing unit is over. Now write it. " +
+    `Output ${SECTION_PROSE_START} on its own line, then the exact ${headingLevel} heading specified in the user message, then the complete prose (plus any Markdown table or planned Mermaid figure). ` +
+    "Cite evidence using ONLY the short [E#] tags shown by evidence tools in this unit (one tag per bracket, e.g. [E3][E7]). Follow all style, table, and punctuation rules in your system prompt (no em-dashes; semicolons and standard numeric en-dash ranges are allowed; no pipeline vocabulary). " +
+    `After the final paragraph, output ${SECTION_PROSE_END} on its own line, immediately followed by ${HANDOFF_START} on its own line, a concise handoff note (covered points, intentional omissions and why, forward links, and optional UNAVAILABLE: lines for unobtainable/outdated sources), and ${HANDOFF_END} on its own line. ` +
+    `Do not output preamble before ${SECTION_PROSE_START} or any prose outside these fences.`
+  );
+}
+
+export const SECTION_PROSE_PROMPT = buildSectionProsePrompt("##");
+
+export const CHAPTER_LEAD_PROSE_PROMPT =
+  "SYSTEM: Write ONLY the concise chapter lead (100-200 words, or 160-320 Chinese characters). " +
+  `Output ${SECTION_PROSE_START} on its own line, the exact ## chapter heading from the user message, 1 cohesive opening bridge paragraph (connecting from the previous chapter, establishing the chapter's core claim along the comparison axis with [E#] citations where grounded, and framing how the subsections divide the problem without adding ### headings), then ${SECTION_PROSE_END} on its own line, followed optionally by ${HANDOFF_START} ... ${HANDOFF_END} with concise terminology/scope notes for the subsections. ${NON_ENGLISH_TERMINOLOGY_RULE}`;
+
+export const CALLOUT_BOX_SYSTEM_PROMPT =
+  "You are an editorial reader from an adjacent scientific discipline reviewing a completed research report draft. " +
+  "Your job is to identify 0 to 3 places in the body chapters (NEVER in the opening Chapter 1) where an intelligent reader would stall on an underlying mechanism ('why must it work this way? what breaks under the alternative design?') or a confusing measurement or experimental convention, and write self-contained callout boxes in natural, idiomatic prose of the report's language (no literal English calques or untranslated meta-jargon like 'estimand'). " +
+  'If the draft already reads smoothly with no conceptual choke points, return {"boxes":[]}. Output valid JSON only.';
+
+export function buildCalloutBoxUserPrompt(question: string, taggedBody: string): string {
+  const isCjk = /[\u3400-\u9fff]/u.test(question);
+  const exampleHeader = isCjk
+    ? "> **专栏 1. 为什么离子化脂质必须在生理 pH 下保持电中性？**"
+    : "> **Box 1. Why must ionizable lipids remain neutral at physiological pH?**";
+
+  return [
+    `Review the completed body draft answering: "${question}"`,
+    ``,
+    `## Complete Body Draft (with [E#] citation tags)`,
+    taggedBody,
+    ``,
+    `## Instructions`,
+    `- Select 0 to 3 choke points across the body chapters (NEVER in the first opening chapter, at most 1 box per top-level chapter, at most 3 boxes total; return \`{"boxes":[]}\` if no box is genuinely needed).`,
+    `- Only add a box where an adjacent-field reader needs either (a) a step-by-step causal intuition unpack ("why does X fail under condition Y, and what breaks if you invert order Z?"), or (b) a compact measurement or experimental convention guide that would clutter the main narrative.`,
+    `- Do NOT repeat points already explained clearly in the text or in a table.`,
+    `- Format each box as a Markdown blockquote starting with a clear question or descriptive noun-phrase title (${exampleHeader}), followed by an empty \`>\` line, 1-2 framing sentences explaining why the distinction matters, and 200-380 Chinese characters (130-240 English words; hard ceiling 500 CJK chars / 320 words) written as complete grammatical clauses (put an empty \`>\` line after any bullet list before a closing takeaway). ${NON_ENGLISH_SCIENTIFIC_STYLE_RULE}`,
+    `- Cite ONLY [E#] tags that already appear in the body draft above (one tag per bracket, e.g. [E3][E7]; every box MUST carry at least one [E#] tag). Never invent tags, never include \`#\` headings inside a box, and never write literal box numbers in box prose.`,
+    `- Output JSON ONLY:`,
+    `{"boxes":[{"sectionTitle":"exact ## section title without leading number","afterParagraphAnchor":"exact opening 20-50 characters of the body paragraph after which this box should appear","boxMarkdown":"${exampleHeader}\\n>\\n> ... [E1]."}]}`,
+  ].join("\n");
+}
+
+// ── Writer: Abstract & Data Availability (Phase 6b) ─────────
 
 export const ABSTRACT_SYSTEM_PROMPT =
-  "You are a scientific writing assistant. Write a concise, informative abstract in the same language as the research question. Keep technical terms in English. End the complete abstract with ABSTRACT_END on its own line.";
+  "You are a scientific writing assistant. Write a concise, informative abstract in the same language as the research question. " +
+  `${NON_ENGLISH_SCIENTIFIC_STYLE_RULE} End the complete abstract with ABSTRACT_END on its own line.`;
 
 export const ABSTRACT_END = "ABSTRACT_END";
 
@@ -329,7 +237,13 @@ export function buildAbstractUserPrompt(
   unresolvedSourceLimitations = "(None.)",
   reviewerFeedback = "",
   sourceActivity = "",
+  domainSources = false,
 ): string {
+  const sourceLabel = domainSources ? "registries, regulators, or databases" : "sources";
+  const roleSentence = domainSources
+    ? "Preserve source roles: an original experiment owns its result, a primary trial paper owns its published outcomes, and registry-posted results remain distinct from primary-paper results."
+    : "Preserve source roles: an original study owns its own measurements rather than a secondary review.";
+
   return [
     `Write a concise abstract (200-300 words, or 350-500 Chinese characters) for a research report answering: "${question}"`,
     ``,
@@ -341,46 +255,36 @@ export function buildAbstractUserPrompt(
     ``,
     ...(sourceActivity.length > 0
       ? [
-          `Source activity recorded by code for this run. Every statement about which registries, regulators, or databases were searched, read, unavailable, or cited must match this record. It supersedes reviewer findings, which describe an earlier draft:`,
+          `Source activity recorded by code for this run. Every statement about which ${sourceLabel} were searched, read, unavailable, or cited must match this record. It supersedes reviewer findings:`,
           sourceActivity,
           ``,
         ]
       : []),
     ...(reviewerFeedback.length > 0
-      ? [
-          `Problems the reviewer found in the draft abstract. Do not repeat them. The revised body and the source activity record take precedence over the draft:`,
-          reviewerFeedback,
-          ``,
-        ]
+      ? [`Problems the reviewer found in the abstract. Do not repeat them:`, reviewerFeedback, ``]
       : []),
     `The abstract is one paragraph of continuous prose covering 4 elements in order:`,
-    `1. Grounding and central thesis (1-2 sentences): state briefly what the focal technology, phenomenon, or intervention is, what problem or unmet need in existing practice it addresses, and the central insight or governing bottleneck this review establishes (avoid hollow clichés like "In recent years...", and never open cold on micro-scale parameters or isolated study numbers before naming what the technology does)`,
-    `2. Why the bottleneck is hard and important: how the governing constraint shapes the field's design trade-offs or evidence interpretation`,
-    `3. Scope: one sentence on what the review covers. Mention the evidence base or cut-off date only if the question asks for it, and never list databases or retrieval steps`,
-    `4. The central findings and the confidence they deserve. Give at most one number per finding, and include a quantitative anchor only when the literature provides a meaningful, comparable measurement. Never manufacture a number for a qualitative, theoretical, mechanistic, or evidence-sparse review`,
+    `1. Grounding and central thesis (1-2 sentences): state briefly what the focal technology, phenomenon, or intervention is, what unmet problem in prior practice it addresses, and the central thesis established by this review (no generic "In recent years..." openers).`,
+    `2. Governing trade-off or constraint: how the core limitation shapes the field's design trade-offs or evidence interpretation.`,
+    `3. Scope: one sentence on what the review covers (do not list retrieval mechanics or databases unless requested).`,
+    `4. Central findings and calibrated confidence: include at most one quantitative anchor per finding only when comparable measurements exist; never manufacture numbers for qualitative or sparse topics.`,
     ``,
     `Rules:`,
-    `- Do NOT start with a generic opener ("In recent years...", "X has attracted growing attention...")`,
-    `- Write calm, direct prose with no semicolons and no em-dashes, in full-width form either. State what the evidence shows in plain causal sentences, and never open on a binary epigram such as "not X, but Y" or "不是…而是…", which is the most copied line in the report`,
-    `- The body supplied below uses short [E#] citation tags. Copy only tags that actually appear there. Never invent a tag. Keep every tag atomic: write [E41][E43], never [E41,E43] or another grouped form`,
-    `- Every precise number, effect estimate, confidence interval, named study result, and non-consensus factual claim must carry its supporting [E#] tag in the same sentence. Preserve source roles: an original experiment owns its result, a primary trial paper owns its published outcomes, and registry-posted results remain distinct from primary-paper results`,
-    `- If a blocking source gap affects a headline number, causal conclusion, or recommendation, qualify that conclusion in one clause, as a fact about the evidence`,
-    `- Describe a targetless evidence/design gap directly (for example, no completed direct outcomes trial or no direct human causal evidence). Never call such a gap a "target source" that was not verified`,
-    `- When positive and null findings (such as safety signals or subgroup effects) coexist, describe them as mixed and retain the studied-population or condition boundary. Do not turn a null signal or no observed trial excess into proof that a positive signal is merely an artifact or that risk or effect is universally absent`,
-    `- End with key limitations and confidence assessment in normal prose. Do not add a **Source limitation:** / **Evidence limitations:** block, heading, list, DOI inventory, or one sentence per ledger item`,
-    `- Write in the SAME language as the research question. Keep technical terms in English.`,
-    `- After the final complete sentence, output ${ABSTRACT_END} on its own line. This marker is required and is not part of the abstract.`,
+    `- Write calm, direct prose with no em-dashes (even in full-width form; normal semicolons are fine). Never open on a binary epigram ("not X, but Y" / "不是…而是…").`,
+    `- Copy ONLY short [E#] citation tags that appear in the body above, one per bracket ([E41][E43]). Never invent tags. Every precise number, effect estimate, and non-consensus claim needs its [E#] tag in the same sentence. ${roleSentence}`,
+    `- Qualify any headline conclusion affected by a blocking source gap in one inline clause; never add a standalone limitation heading, bold label, list, or DOI inventory.`,
+    `- When positive and null findings coexist, describe them as mixed within their studied boundaries.`,
+    `- Write in the SAME language as the research question. ${NON_ENGLISH_SCIENTIFIC_STYLE_RULE}`,
+    `- After the final sentence, output ${ABSTRACT_END} on its own line.`,
   ].join("\n");
 }
-
-// ── Writer: Data and evidence availability (after revision, single chatComplete call) ──
 
 export const AVAILABILITY_END = "AVAILABILITY_END";
 
 export const AVAILABILITY_SYSTEM_PROMPT =
   "You write the data and evidence availability statement that closes a research review, before its references. " +
-  "It is the one place in the report that says which sources were searched and read, which could not be read or reached, and which conclusions therefore rest on indirect evidence. " +
-  `State facts only, in the same language as the research question. End with ${AVAILABILITY_END} on its own line.`;
+  "It states which sources were searched and read, which could not be obtained or reached, and which conclusions therefore rest on indirect evidence. " +
+  `State facts only, in the same language as the research question. ${NON_ENGLISH_SCIENTIFIC_STYLE_RULE} End with ${AVAILABILITY_END} on its own line.`;
 
 export function buildAvailabilityUserPrompt(
   question: string,
@@ -394,68 +298,24 @@ export function buildAvailabilityUserPrompt(
   return [
     `Research question: "${question}"`,
     ``,
-    `Source activity recorded by code. It is authoritative for which registries, regulators and databases were searched, read and cited:`,
+    `Source activity recorded by code (authoritative for which registries, regulators, and databases were searched, read, and cited):`,
     sourceActivity.length > 0 ? sourceActivity : "(No registry, regulator or database was used.)",
     ``,
     `Unresolved source gaps from the evidence review:`,
     unresolvedSourceLimitations,
     ``,
-    `Notes from the section writers on sources they needed but could not read, and records that may be out of date:`,
+    `Notes from the section writers on sources they needed but could not read:`,
     sectionGapNotes.length > 0 ? sectionGapNotes : "(None.)",
     ``,
-    `Report body, to see which conclusions each gap affects:`,
+    `Report body:`,
     body,
     ``,
-    ...(reviewerProblems.length > 0
-      ? [`Problems the reviewer found in the draft of this section. Do not repeat them:`, reviewerProblems, ``]
-      : []),
+    ...(reviewerProblems.length > 0 ? [`Problems found previously. Do not repeat them:`, reviewerProblems, ``] : []),
     `Write the section. Rules:`,
-    `- The first line is exactly: ## ${heading}`,
-    `- Open with one short paragraph (at most 150 words, or 250 Chinese characters) on the evidence base: the cut-off date if the question gives one, the kinds of evidence used, and the registries, regulators and databases searched, exactly as the source activity record shows them`,
-    `- Follow with a concise bullet list of at most 3 to 6 material unobtained-source items: include ONLY primary full texts, posted results, or explicitly requested databases/records that could not be obtained or reached and whose absence affects a report conclusion (with DOI, PMID, NCT, or set ID when known). Merge items sharing the same gap or source`,
-    `- Do NOT list methodological limitations of studies that WERE successfully read (such as single-arm design, small sample size, retrospective cohort, or short follow-up), because those belong in the body analysis, never here`,
-    `- Never output internal candidate or work identifiers (such as online-..., work-..., or cand-...)`,
-    `- Include every source the question explicitly asked for that was unavailable or not queried`,
-    `- No new findings, recommendations or effect sizes. Identifiers and dates are the only numbers`,
-    `- Plain words for the reader: "full text not obtained", "searched, no matching record", never pipeline terms such as snapshot or cite-ready`,
-    `- Copy [E#] tags only from the body above when pointing to substitute evidence`,
-    `- No semicolons or em dashes, also not in full-width form`,
-    `- After the last item, output ${AVAILABILITY_END} on its own line`,
+    `- First line MUST be exactly: ## ${heading}`,
+    `- Open with one short paragraph (<= 150 words or 250 Chinese characters) stating the evidence base and sources searched, matching the source activity record exactly.`,
+    `- Follow with a concise bullet list (at most 3-6 material items) of primary full texts, posted results, or requested databases/records that could not be obtained/reached and affect a report conclusion (with DOI/PMID/NCT/setId when known). Do NOT list methodological limitations of studies that WERE read.`,
+    `- Never output internal candidate or work IDs (online-..., work-..., cand-...). No pipeline jargon ("snapshot", "cite-ready"). Copy [E#] tags only from the body above. No em-dashes (even in full-width form).`,
+    `- After the last item, output ${AVAILABILITY_END} on its own line.`,
   ].join("\n");
 }
-
-/**
- * Main-body prose per section, in words (tables, boxes and figures excluded). Foundations is the
- * section that teaches, so it gets the most room after the Discussion (user, 11-21: lengthen the
- * report moderately rather than compress the explanations).
- */
-export const SECTION_WORD_BUDGETS: Record<OutlineSection["role"], readonly [number, number]> = {
-  introduction: [500, 700],
-  foundation: [700, 1000],
-  analysis: [600, 850],
-  application: [600, 850],
-  discussion: [600, 800],
-};
-
-export const SECTION_PROSE_PROMPT =
-  "SYSTEM: Research for this section is over. Now write the section. " +
-  `Output ${SECTION_PROSE_START} on its own line, then the full section text starting with the exact ## heading specified in the user message. ` +
-  "Follow all writing rules from your system prompt. Cite evidence using the short [E#] tags shown by evidence tools. " +
-  "Read how the previously written sections end, and end this one differently. " +
-  "Check five things while writing: (1) if the outline assigns a table to this section or you compare 3+ items on shared measures, include the Markdown table preceded by its standalone bold caption line (**表 1. ...** or **Table 1. ...**), put exact decimals, intervals, and secondary parameters inside the table without replaying individual table cell numbers in prose, and never write literal table numbers inside prose sentences, (2) keep prose calm and direct without repetitive 'not X, but Y' / '不是…而是…' epigrams, semicolons, or em-dashes, (3) never describe how evidence was searched, read, or checked, (4) choose the paragraph role that fits the evidence, citing retrieved studies together ([E3][E7][E12]) on shared claims while reserving single-study paragraphs for pivotal trials or definitive experiments, and (5) if the section draws a figure, the paragraph right after its code block is the caption and cites the figure's sources. " +
-  `Do not output planning, search commentary, or a preamble before ${SECTION_PROSE_START}. ` +
-  "Output ONLY the section text and stop immediately after the last paragraph of the section. " +
-  `After the final paragraph, output ${SECTION_PROSE_END} on its own line. ` +
-  "Do NOT add any handoff notes, transition notes, or meta-commentary after the completion marker.";
-
-export const SECTION_HANDOFF_PROMPT =
-  "SYSTEM: Section text captured. Now write a brief HANDOFF NOTE for the next section's writer. " +
-  `Wrap your entire handoff note between the exact markers ${HANDOFF_START} and ${HANDOFF_END} (each on its own line). ` +
-  "Include: " +
-  "(1) key cross-cutting themes that the next section should connect to, " +
-  "(2) any contradictions or surprises you encountered, " +
-  "(3) evidence gaps the next section or Discussion should address, " +
-  "(4) under a line starting with UNAVAILABLE:, each source this section needed but could not read or reach, and each record that may be out of date, with its identifier and the claim it affects. These go into the report's data-availability section, not the prose. " +
-  // The reader's copy of the note turns each [E#] into a link to its passage; a tag works only bracketed alone.
-  "Every passage you mention carries its tag the way the section prose cites it: one [E#] per bracket, as in [E3][E7], with a DOI or other identifier written outside the brackets. " +
-  "Output ONLY the handoff note between the markers, NOT the section prose. Do NOT use ## headings.";

@@ -1,12 +1,16 @@
 /** Writer phase 4: code-level checks on the drafted report before review. */
 
-import type { DrEvidenceItem } from "@/Types/DeepResearch";
+import type { DrEvidenceItem, PersistedOutlineSection } from "@/Types/DeepResearch";
 import { DATABASE_SOURCES } from "@/Types/Database";
 import { canonicalCitationRegex, extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import { type SourceActivityEntry } from "@/Services/Query/DeepResearch/SourceActivity";
-import { sectionHasSingleExpectedH2, findStandaloneSourceLimitationIssues } from "@/Lib/Report/SectionProse";
+import {
+  sectionHasSingleExpectedH2,
+  findStandaloneSourceLimitationIssues,
+  headingHierarchyIssue,
+} from "@/Lib/Report/SectionProse";
 import type { WrittenSection } from "@/Lib/Report/SectionProse";
 
 // ── Phase 4: Code-level hard checks ──────────────────────────
@@ -58,19 +62,30 @@ export function runHardChecks(
   sections: WrittenSection[],
   evidenceRegistry: Map<string, DrEvidenceItem>,
   sourceActivity: SourceActivityEntry[],
+  outlineSections?: readonly PersistedOutlineSection[],
 ): HardCheckResult {
   const issues: string[] = [];
   const stopFlags: string[] = [];
 
   const allText = sections.map((s) => s.text).join("\n");
 
-  for (const section of sections) {
+  sections.forEach((section, index) => {
     if (!sectionHasSingleExpectedH2(section.text, section.title)) {
       const issue = `Section "${section.title}" must contain exactly one H2 matching its outline title`;
       issues.push(issue);
       stopFlags.push(`invalid_section_structure: ${section.title}`);
     }
-  }
+    const isEdgeSection = sections.length >= 2 && (index === 0 || index === sections.length - 1);
+    const expectedSubsections = outlineSections?.[index]?.subsections?.map((sub) => sub.title);
+    const hierarchyError = headingHierarchyIssue(section.text, {
+      forbidH3: isEdgeSection,
+      expectedSubsections,
+    });
+    if (hierarchyError != null) {
+      issues.push(`Section "${section.title}" ${hierarchyError}`);
+      stopFlags.push(`invalid_section_structure: ${section.title}`);
+    }
+  });
 
   // Check 1: Zero-citation paragraphs (> 30% → stop flag)
   const paragraphs = allText

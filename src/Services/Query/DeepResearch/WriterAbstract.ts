@@ -38,6 +38,7 @@ export async function generateAbstract(
   config: LlmProvider,
   signal?: AbortSignal,
   reviewerFeedback = "",
+  domainSources = false,
 ): Promise<string> {
   const abstractShortTags = new ShortTagRegistry();
   const bodySummary = convertCanonicalCitationsToRevisionTags(
@@ -61,6 +62,7 @@ export async function generateAbstract(
         formatUnresolvedSourceClaims(handoff),
         [taggedReviewerFeedback, rejectionReason].filter(Boolean).join("\n"),
         sourceActivity,
+        domainSources,
       ),
       config,
       signal,

@@ -124,6 +124,7 @@ export function buildWriterHandoff(
   libraryId: string,
   domainEvidenceStore: DomainEvidenceStore,
   unresolvedClaims: UnverifiedClaim[],
+  coordinatorHandoff?: string,
 ): WriterHandoff {
   const corpus = getCorpusOverview(libraryId);
   const years = Object.keys(corpus.byYear)
@@ -133,6 +134,7 @@ export function buildWriterHandoff(
 
   return {
     question,
+    ...(coordinatorHandoff != null && coordinatorHandoff.length > 0 ? { coordinatorHandoff } : {}),
     researchSummaries: allStatuses.map((s) => s.summary).filter((s) => s.length > 0),
     evaluatorAssessment: evaluation.overallAssessment ?? "",
     corpusOverview: {

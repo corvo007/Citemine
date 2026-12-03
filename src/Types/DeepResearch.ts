@@ -216,29 +216,139 @@ export const outlineFigureSchema = z.object({
   shows: z.string().min(1),
 });
 
+export const outlineSubsectionSchema = z.object({
+  title: z.string().trim().min(1),
+  direction: z.string().trim().min(1),
+  words: z.number().int().min(250),
+  anchorPaperIds: z.array(z.string().trim().min(1)).max(3).optional(),
+  table: z.string().trim().min(1).optional(),
+  figure: outlineFigureSchema.optional(),
+});
+export type OutlineSubsection = z.infer<typeof outlineSubsectionSchema>;
+
 export const outlineSectionSchema = z.object({
-  title: z.string(),
-  direction: z.string(),
-  /**
-   * Stable narrative role. `application` is the legacy-compatible internal name for an
-   * optional implications/frontiers section; it does not require clinical application.
-   * The one terminal synthesis uses discussion.
-   */
-  role: z.enum(["introduction", "foundation", "analysis", "application", "discussion"]),
+  title: z.string().trim().min(1),
+  direction: z.string().trim().min(1),
+  words: z.number().int().min(400),
+  anchorPaperIds: z.array(z.string().trim().min(1)).max(3).optional(),
+  subsections: z.array(outlineSubsectionSchema).min(2).max(6).optional(),
   /** Optional one-sentence description of the landscape or comparison table this section builds. */
   table: z.string().trim().min(1).optional(),
-  /** Optional one-sentence description of the local conceptual primer, boundary note, or criteria box this section carries. */
-  box: z.string().trim().min(1).optional(),
-  /** Plain-language questions a newcomer can answer after this section, planned so its argument does not presuppose them. */
-  teaches: z.array(z.string().trim().min(1)).optional(),
   /** Planned at outline time, where the report's structure is decided; the section writer draws it. */
   figure: outlineFigureSchema.optional(),
 });
 
 export const writerOutlineSchema = z
   .object({
-    /** Four to nine is the evidence-dependent editorial target; twelve remains the ceiling for broad reviews. */
-    sections: z.array(outlineSectionSchema).min(4).max(12),
+    thesis: z.string().trim().min(1),
+    axis: z.string().trim().min(1),
+    orderRationale: z.string().trim().min(1),
+    sections: z.array(outlineSectionSchema).min(3).max(9),
+  })
+  .superRefine((outline, ctx) => {
+    const last = outline.sections.length - 1;
+    if ((outline.sections[0]?.subsections?.length ?? 0) > 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections", 0, "subsections"],
+        message: "The opening section (sections[0]) must not have subsections",
+      });
+    }
+    if ((outline.sections[last]?.subsections?.length ?? 0) > 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections", last, "subsections"],
+        message: "The closing section (sections[last]) must not have subsections",
+      });
+    }
+
+    let plannedTables = 0;
+    let plannedFigures = 0;
+    outline.sections.forEach((section, index) => {
+      const hasSubsections = section.subsections != null && section.subsections.length > 0;
+      if (hasSubsections) {
+        if (section.table != null) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["sections", index, "table"],
+            message: `Section "${section.title}" has subsections; assign planned tables to a specific subsection instead of the parent section`,
+          });
+        }
+        if (section.figure != null) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["sections", index, "figure"],
+            message: `Section "${section.title}" has subsections; assign planned figures to a specific subsection instead of the parent section`,
+          });
+        }
+        for (const sub of section.subsections ?? []) {
+          if (sub.table != null) plannedTables++;
+          if (sub.figure != null) plannedFigures++;
+        }
+      } else {
+        if (section.table != null) plannedTables++;
+        if (section.figure != null) plannedFigures++;
+      }
+    });
+
+    if (plannedTables > MAX_TABLES_PER_REPORT) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections"],
+        message: `At most ${MAX_TABLES_PER_REPORT} tables may be planned across all sections and subsections; ${plannedTables} were planned`,
+      });
+    }
+    if (plannedFigures > MAX_FIGURES_PER_REPORT) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sections"],
+        message: `At most ${MAX_FIGURES_PER_REPORT} figures may be planned across all sections and subsections; ${plannedFigures} were planned`,
+      });
+    }
+  });
+export type WriterOutline = z.infer<typeof writerOutlineSchema>;
+export type OutlineSection = z.infer<typeof outlineSectionSchema>;
+
+/** Reject hallucinated anchorPaperIds that do not exist in the run's available corpus. */
+export function validateOutlineAnchorPaperIds(
+  outline: Pick<WriterOutline, "sections">,
+  validPaperIds: ReadonlySet<string>,
+): string | null {
+  const invalid: string[] = [];
+  for (const section of outline.sections) {
+    for (const id of section.anchorPaperIds ?? []) {
+      if (!validPaperIds.has(id)) invalid.push(`${section.title}: ${id}`);
+    }
+    for (const sub of section.subsections ?? []) {
+      for (const id of sub.anchorPaperIds ?? []) {
+        if (!validPaperIds.has(id)) invalid.push(`${section.title} > ${sub.title}: ${id}`);
+      }
+    }
+  }
+  if (invalid.length === 0) return null;
+  return `Invalid anchorPaperIds not found in corpus: ${invalid.slice(0, 6).join(", ")}`;
+}
+
+// ── Legacy Writer Outline Schema (historical checkpoints & crash-event replay only) ──
+
+export const legacyOutlineRoleSchema = z.enum(["introduction", "foundation", "analysis", "application", "discussion"]);
+
+export const legacyOutlineSectionSchema = z.object({
+  title: z.string(),
+  direction: z.string(),
+  role: legacyOutlineRoleSchema,
+  words: z.number().int().positive().optional(),
+  anchorPaperIds: z.array(z.string().trim().min(1)).max(3).optional(),
+  subsections: z.array(outlineSubsectionSchema).min(2).max(6).optional(),
+  table: z.string().trim().min(1).optional(),
+  box: z.string().trim().min(1).optional(),
+  teaches: z.array(z.string().trim().min(1)).optional(),
+  figure: outlineFigureSchema.optional(),
+});
+
+export const legacyWriterOutlineSchema = z
+  .object({
+    sections: z.array(legacyOutlineSectionSchema).min(4).max(12),
   })
   .superRefine((outline, ctx) => {
     const planned = outline.sections.filter((section) => section.figure != null).length;
@@ -284,8 +394,7 @@ export const writerOutlineSchema = z
       });
     }
     for (let index = 0; index < last; index++) {
-      const role = outline.sections[index]?.role;
-      if (role === "discussion") {
+      if (outline.sections[index]?.role === "discussion") {
         ctx.addIssue({
           code: "custom",
           path: ["sections", index, "role"],
@@ -294,8 +403,11 @@ export const writerOutlineSchema = z
       }
     }
   });
-export type WriterOutline = z.infer<typeof writerOutlineSchema>;
-export type OutlineSection = z.infer<typeof outlineSectionSchema>;
+export type LegacyWriterOutline = z.infer<typeof legacyWriterOutlineSchema>;
+
+export const persistedWriterOutlineSchema = z.union([writerOutlineSchema, legacyWriterOutlineSchema]);
+export type PersistedWriterOutline = z.infer<typeof persistedWriterOutlineSchema>;
+export type PersistedOutlineSection = PersistedWriterOutline["sections"][number];
 
 // ── Writer Handoff (Evaluator → Writer) ────────────────────
 // Principle: structured for code control flow, free-text for LLM-to-LLM communication.
@@ -346,6 +458,8 @@ export type DomainEvidenceHandoffItem =
 
 export interface WriterHandoff {
   question: string;
+  /** Coordinator's landscape scouting summary, passed into Outline planning. */
+  coordinatorHandoff?: string;
   /** Raw free-text summaries from each research agent — passed directly, no parsing. */
   researchSummaries: string[];
   /** Raw free-text assessment from the evaluator — narrative structure, conflicts, coverage. */
