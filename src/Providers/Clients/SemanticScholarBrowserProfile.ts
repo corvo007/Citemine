@@ -1,5 +1,6 @@
 import { Impit } from "impit";
 import { z } from "zod";
+import { hasCustomNodeCaBundle, http } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 
 const CHROME_RELEASES = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json";
@@ -43,8 +44,11 @@ async function refreshProfile(options: ProfileOptions): Promise<S2BrowserProfile
   try {
     // The feed contains public release metadata only. Share this bounded lookup
     // across searches without tying its lifetime to any one caller's cancellation.
-    const client = new Impit({ proxyUrl: options.proxyUrl, timeout: Math.min(options.timeoutMs, 3000) });
-    const response = await client.fetch(CHROME_RELEASES);
+    const timeout = Math.min(options.timeoutMs, 3000);
+    const response =
+      hasCustomNodeCaBundle() && options.proxyUrl == null
+        ? await http.fetch(CHROME_RELEASES, { timeout })
+        : await new Impit({ proxyUrl: options.proxyUrl, timeout }).fetch(CHROME_RELEASES);
     if (!response.ok) {
       await response.body?.cancel();
       throw new Error(`Chrome release feed: HTTP ${response.status}`);

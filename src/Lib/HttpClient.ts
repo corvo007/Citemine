@@ -62,10 +62,96 @@ export function selectUserAgent(url: string): string {
 
 // ─── Impit wrapper ───
 
+const DEFAULT_TIMEOUT_MS = 15_000;
+
 const _impit = new Impit({
-  timeout: 15_000,
+  timeout: DEFAULT_TIMEOUT_MS,
   cookieJar: jar,
 });
+
+export function hasCustomNodeCaBundle(): boolean {
+  const extraCa = process.env["NODE_EXTRA_CA_CERTS"];
+  return extraCa != null && extraCa.trim().length > 0;
+}
+
+const MAX_REDIRECTS = 10;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+async function fetchWithNodeTls(
+  url: string,
+  opts: FetchOpts,
+  headers: Record<string, string>,
+  cookieJar: CookieJar = jar,
+  defaultTimeoutMs: number = DEFAULT_TIMEOUT_MS,
+): Promise<ImpitResponse> {
+  const timeoutSignal = AbortSignal.timeout(opts.timeout ?? defaultTimeoutMs);
+  const combinedSignal = opts.signal != null ? AbortSignal.any([opts.signal, timeoutSignal]) : timeoutSignal;
+  const followRedirects = (opts.redirect ?? "follow") === "follow";
+  let currentUrl = url;
+  let currentMethod = opts.method ?? "GET";
+  let currentBody = opts.body as BodyInit | undefined;
+  const currentHeaders: Record<string, string> = { ...headers };
+
+  try {
+    for (let hop = 0; ; hop++) {
+      const cookieHeader = await cookieJar.getCookieString(currentUrl);
+      const mergedHeaders: Record<string, string> =
+        cookieHeader.length > 0 && currentHeaders["Cookie"] == null && currentHeaders["cookie"] == null
+          ? { ...currentHeaders, Cookie: cookieHeader }
+          : currentHeaders;
+      const res = await globalThis.fetch(currentUrl, {
+        method: currentMethod,
+        headers: mergedHeaders,
+        body: currentBody,
+        redirect: followRedirects ? "manual" : (opts.redirect ?? "manual"),
+        signal: combinedSignal,
+      });
+      for (const setCookie of res.headers.getSetCookie()) {
+        await cookieJar.setCookie(setCookie, currentUrl).catch(() => undefined);
+      }
+      const location = res.headers.get("location");
+      if (followRedirects && REDIRECT_STATUSES.has(res.status) && location != null && hop < MAX_REDIRECTS) {
+        const nextUrl = new URL(location, currentUrl).toString();
+        if (new URL(nextUrl).origin !== new URL(currentUrl).origin) {
+          delete currentHeaders["Authorization"];
+          delete currentHeaders["authorization"];
+          delete currentHeaders["Cookie"];
+          delete currentHeaders["cookie"];
+        }
+        if (
+          res.status === 303 ||
+          ((res.status === 301 || res.status === 302) && currentMethod.toUpperCase() === "POST")
+        ) {
+          currentMethod = "GET";
+          currentBody = undefined;
+          delete currentHeaders["Content-Length"];
+          delete currentHeaders["content-length"];
+          delete currentHeaders["Content-Type"];
+          delete currentHeaders["content-type"];
+        }
+        await res.body?.cancel().catch(() => undefined);
+        currentUrl = nextUrl;
+        continue;
+      }
+      const compatible = res as unknown as ImpitResponse;
+      return opts.signal != null ? abortAwareBody(compatible, opts.signal) : compatible;
+    }
+  } catch (err) {
+    opts.signal?.throwIfAborted();
+    throw err;
+  }
+}
+
+/** Per-session fetch client backed by Node's TLS stack (honors NODE_EXTRA_CA_CERTS) with an isolated cookie jar. */
+export function createNodeTlsClient(cookieJar: CookieJar, defaultTimeoutMs = DEFAULT_TIMEOUT_MS): Pick<Impit, "fetch"> {
+  return {
+    async fetch(resource, init = {}): Promise<ImpitResponse> {
+      const url =
+        typeof resource === "string" ? resource : resource instanceof URL ? resource.toString() : resource.url;
+      return fetchWithNodeTls(url, init, toHeaderRecord(init.headers), cookieJar, defaultTimeoutMs);
+    },
+  };
+}
 
 type FetchOpts = NonNullable<Parameters<Impit["fetch"]>[1]>;
 
@@ -110,6 +196,9 @@ export const http = {
       "User-Agent": selectUserAgent(url),
       ...userHeaders,
     };
+    if (hasCustomNodeCaBundle()) {
+      return fetchWithNodeTls(url, opts, headers);
+    }
     const res = await _impit.fetch(url, { ...opts, headers });
     return opts.signal != null ? abortAwareBody(res, opts.signal) : res;
   },

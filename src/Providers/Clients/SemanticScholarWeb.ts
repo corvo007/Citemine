@@ -3,6 +3,7 @@ import { Impit, type ImpitResponse } from "impit";
 import { CookieJar } from "tough-cookie";
 import { z } from "zod";
 import { ProviderError } from "@/Lib/Errors/ApiError";
+import { createNodeTlsClient, hasCustomNodeCaBundle } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 import { getS2BrowserProfile, type S2BrowserProfile } from "@/Providers/Clients/SemanticScholarBrowserProfile";
 import {
@@ -40,9 +41,11 @@ interface SessionOptions extends InternalSearchOptions {
   profile: S2BrowserProfile;
 }
 
+type S2HttpClient = Pick<Impit, "fetch">;
+
 /** A browser session on the S2 website: the WAF token (in the client's cookie jar) and the UI version its API calls need. */
 export interface S2WebSession {
-  client: Impit;
+  client: S2HttpClient;
   uiVersion: string;
   /** The page the session loaded, sent as the referer of its API calls. */
   pageUrl: string;
@@ -75,12 +78,15 @@ async function openSession(pageUrl: string, options: SessionOptions): Promise<S2
   options.signal?.throwIfAborted();
   log.debug({ module: "S2Internal" }, `Starting fresh WAF session with Chrome/${options.profile.major}`);
   const jar = new CookieJar();
-  const client = new Impit({
-    browser: "chrome142",
-    cookieJar: jar,
-    timeout: options.timeoutMs,
-    proxyUrl: options.proxyUrl,
-  });
+  const client: S2HttpClient =
+    hasCustomNodeCaBundle() && options.proxyUrl == null
+      ? createNodeTlsClient(jar, options.timeoutMs)
+      : new Impit({
+          browser: "chrome142",
+          cookieJar: jar,
+          timeout: options.timeoutMs,
+          proxyUrl: options.proxyUrl,
+        });
 
   let bootstrap = await loadPageBootstrap(client, pageUrl, options);
   if (bootstrap.challengeUrl != null) {
@@ -126,7 +132,11 @@ export async function s2WebGet(session: S2WebSession, path: string, stage: strin
   return parseJson(text, stage);
 }
 
-async function loadPageBootstrap(client: Impit, pageUrl: string, options: SessionOptions): Promise<PageBootstrap> {
+async function loadPageBootstrap(
+  client: S2HttpClient,
+  pageUrl: string,
+  options: SessionOptions,
+): Promise<PageBootstrap> {
   const response = await client.fetch(pageUrl, {
     headers: pageHeaders(options.profile),
     timeout: options.timeoutMs,
@@ -148,7 +158,7 @@ async function loadPageBootstrap(client: Impit, pageUrl: string, options: Sessio
   return { challengeUrl, uiVersion };
 }
 
-async function solveWafToken(client: Impit, challengeUrl: string, options: SessionOptions): Promise<string> {
+async function solveWafToken(client: S2HttpClient, challengeUrl: string, options: SessionOptions): Promise<string> {
   const challengeResponse = await client.fetch(challengeUrl, {
     headers: wafHeaders(options.profile),
     timeout: options.timeoutMs,
