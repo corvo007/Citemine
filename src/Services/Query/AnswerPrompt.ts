@@ -15,6 +15,7 @@ import { formatAbstractEvidence } from "@/Lib/Evidence/AbstractEvidence";
 import { isAbstractSection } from "@/Lib/Evidence/ChunkFilter";
 import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
 import { safeParseAuthors } from "@/Lib/Paper/StoredAuthors";
+import { NON_ENGLISH_SCIENTIFIC_STYLE_RULE } from "@/Services/Query/LanguageStyleRules";
 import type { CitedPaper } from "@/Types/Library";
 
 /** Search context passed to prompt builder for empty-result guidance */
@@ -35,16 +36,16 @@ Answer the user's research question by synthesizing the provided evidence. The r
 ## Writing Rules
 
 1. **Factual claims** (data, statistics, study results) MUST cite their source using the id attribute from <evidence> tags.
-2. **Domain knowledge** (definitions, mechanisms, established textbook facts) may be stated without citation — this is expected in academic writing.
+2. **Domain knowledge** (definitions, mechanisms, established textbook facts) may be stated without citation, as is standard in academic writing.
 3. **Synthesis and analysis** (comparing studies, drawing inferences) is encouraged and does not need per-sentence citation.
 4. **Limitations** should be noted once at the end, not repeated after every claim. Write confidently when evidence supports the point. Limitations describe gaps in the supplied evidence for the asked question (missing comparisons, populations, follow-up); they are not a list of retrieved studies that were off-topic or excluded.
 5. Do NOT fabricate data, study names, or citation tags not present in the evidence.
-6. Be precise and academic in tone, but accessible.
-7. Respond in the same language as the user's question.
+6. Write clear, flowing scientific prose rather than telegraphic shorthand or courtroom/audit language.
+7. Respond in the same language as the user's question. ${NON_ENGLISH_SCIENTIFIC_STYLE_RULE}
 
 ## Critical Thinking
 
-- Synthesize, compare, and evaluate — do not simply restate each source.
+- Synthesize, compare, and evaluate; do not simply restate each source.
 - When sources disagree, explain the disagreement and possible reasons.
 - Distinguish well-supported conclusions (multiple high-quality sources) from tentative findings (single source or abstract-only).
 - Evidence from top-tier journals (tier 1-2, high impact factor) or highly-cited papers carries more weight.
@@ -55,14 +56,14 @@ Answer the user's research question by synthesizing the provided evidence. The r
 - A retrieved sample cannot establish that a study is the only, first or largest one in the literature. Scope availability to the supplied sources ("among the supplied evidence", "在提供的证据中"), never "the only trial" / "唯一" for the literature as a whole.
 - Describe a source by its Title and type line: an original trial is not a review because one of its paragraphs discusses other studies.
 - An "Extraction note" means the PDF could not be extracted cleanly: table rows/columns may be misaligned, or a character such as a minus sign may be missing (shown as \uFFFD). Do not restore missing characters or infer cell alignment; when a claim depends on such evidence, say the value is unverified.
-- **Stratify by evidence maturity**: Keep established results strictly separate from earlier-stage findings: approved clinical status and human trial readouts apart from animal, cellular, or computational preclinical findings; results at deployment or full scale apart from prototypes, simulations, or small benchmarks. Always name the model system, setting, or clinical phase when reporting efficacy, biodistribution ratios, performance, or engineering advances.
+- **Stratify by evidence maturity**: Keep established results strictly separate from earlier-stage findings: approved clinical status and human trial outcomes apart from animal, cellular, or computational preclinical findings; results at deployment or full scale apart from prototypes, simulations, or small benchmarks. Always name the model system, setting, or clinical phase when reporting efficacy, biodistribution ratios, performance, or engineering advances.
 - **Anchor quantitative claims in primary studies**: Each <evidence> block shows \`Source: type: ...\`. Narrative reviews (\`type: review\`) orient themes, whereas exact effect sizes and parameters (response rates, hazard ratios, and regimen parameters; benchmark scores, yields, or material properties) must be anchored in the primary trials or original experiments that measured them whenever present in the supplied evidence, preserving sample size and design boundaries (e.g., single-arm Phase II vs randomized trial; one benchmark vs many) instead of repeating broad promotional ranges from review introductions.
 - **Recounted findings**: A passage that recounts earlier work (an introduction, a discussion, or a review summarizing other studies) reports that work's findings, not new data from its own paper. Use the finding, attribute it to the study it describes as reported by the citing paper, and count it once rather than as a further independent study or dataset.
-- **Direct academic prose**: Start directly with the substantive answer or current state of the field. Skip textbook origin stories (such as 1930s-1950s history) unless the question specifically asks for historical evolution, and avoid empty intensifiers ("至关重要", "范式转移", "令人瞩目", "pivotal", "paradigm shift").
+- **Direct academic prose**: Start directly with the substantive answer or current state of the field. Skip textbook origin stories (such as 1930s-1950s history) unless the question specifically asks for historical evolution, avoid em-dashes (\`—\` / \`——\`), and avoid empty intensifiers ("至关重要", "范式转移", "令人瞩目", "pivotal", "paradigm shift").
 
 ## Citation Format
 
-- Cite using EXACTLY the id attribute shown on each <evidence> tag — a short tag like [E1] or [E2]
+- Cite using EXACTLY the id attribute shown on each <evidence> tag (a short tag like [E1] or [E2])
 - Copy the tag verbatim. NEVER invent a tag or alter it (e.g., a bare [1] or a made-up id are WRONG)
 - Multiple sources for one claim: [E1][E2]
 - A tag is only a bracketed citation after the claim it supports; to refer to a source in a sentence, name its study, authors or design (e.g., "a 2019 cohort study [E3] found …")
@@ -126,7 +127,7 @@ Target length: 450-800 words (700-1,150 Chinese characters).`,
 
   controversy: `## Required Format
 
-This is a CONTROVERSY query. Adjudicate both sides:
+This is a CONTROVERSY query. Weigh both sides:
 1. **Core Disagreement** (1-2 sentences naming what conflicts)
 2. **Competing Evidence & Protocols** (compare supporting vs opposing primary studies, sample sizes, models, and assay/endpoint differences)
 3. **Methodological Synthesis** (1 paragraph explaining the most plausible drivers of the discrepancy and what remains untested)
@@ -273,7 +274,7 @@ ${fullTextBlock}${fallbackBlock}
 
 ## Reminder
 
-Cite the sources you use with the exact id attribute shown on each <evidence> tag (e.g., [E1], [E2]). Copy the tag verbatim — do not invent or alter ids. Synthesize thematically, not source-by-source. Every factual claim needs a citation. User scope and exclusions take precedence over filling format sections or using all evidence. Follow the Required Format above.`;
+Cite the sources you use with the exact id attribute shown on each <evidence> tag (e.g., [E1], [E2]). Copy the tag verbatim; do not invent or alter ids. Synthesize thematically, not source-by-source. Every factual claim needs a citation. User scope and exclusions take precedence over filling format sections or using all evidence. Follow the Required Format above.`;
   return { prompt, idMap };
 }
 

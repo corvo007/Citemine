@@ -14,7 +14,7 @@ const TITLE_SYSTEM_PROMPT = `You name a literature search or a literature review
 Write one title for the request the user sends.
 - Title the topic the way a review article or report is titled: the subject and the aspect asked about. Leave out instructions about the deliverable, such as writing a review, the output language, tables, length or the sections to cover.
 - Write it in the language the answer is written in: the one the request asks for, otherwise the request's own language.
-- About 20 characters in Chinese or Japanese, at most 12 words otherwise. Keep established abbreviations (BNCT, GLP-1, CRISPR) and drug, gene and product names as written.
+- About 20 characters in Chinese or Japanese, at most 12 words otherwise. Keep established abbreviations (BNCT, GLP-1, CRISPR) and drug, gene and product names as written; for non-English titles, use established local translations for scientific concepts rather than bare English words.
 - In English, use sentence case: capitalize the first word and proper nouns only.
 - Do not answer the question or add a claim the request does not make.
 - Output the title alone: no quotation marks, no label, no Markdown, no final punctuation.`;

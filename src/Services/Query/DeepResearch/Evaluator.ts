@@ -12,7 +12,7 @@ import {
 } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
-import { buildEvaluatorPrompt, EVALUATOR_SUMMARY_PROMPT } from "./Prompts";
+import { buildEvaluatorPrompt, buildEvaluatorSummaryPrompt } from "./Prompts";
 import { TodoState, emitTodoPlan } from "./TodoState";
 import { log } from "@/Lib/Logger";
 import { parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
@@ -69,8 +69,9 @@ export async function runEvaluator(
       parseLlmArgs(evaluatorTodoOutputSchema, sanitizeEvaluatorTodoOutput(output, itemId)),
   };
 
+  const domainSources = domainSourcesInPlay(question, ctx.evidenceRegistry ?? new Map());
   const result = await runAgentLoop({
-    systemPrompt: buildEvaluatorPrompt(domainSourcesInPlay(question, ctx.evidenceRegistry ?? new Map())),
+    systemPrompt: buildEvaluatorPrompt(domainSources),
     userMessage: formatEvaluatorTask(
       question,
       agentStatuses,
@@ -90,7 +91,7 @@ export async function runEvaluator(
     maxSteps: drConfig.maxEvaluatorSteps,
     terminalTools: [],
     executeTool,
-    summaryPrompt: EVALUATOR_SUMMARY_PROMPT,
+    summaryPrompt: buildEvaluatorSummaryPrompt(domainSources),
   });
 
   // Primary: extract evaluation from todo completedOutputs + free-text assessment

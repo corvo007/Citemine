@@ -298,11 +298,11 @@ export async function compactMessages(messages: ChatMessage[], opts: CompactOpti
       initialUserTurn != null ? messages.slice(initialUserTurn.startIdx, initialUserTurn.endIdx) : messages.slice(1, 2);
     const summaryAssistant: ChatMessage = {
       role: "assistant",
-      content: `[Context compacted — earlier tool calls summarized]\n\n${summary}`,
+      content: `[Context compacted: earlier tool calls summarized]\n\n${summary}`,
     };
     const continueText =
       "SYSTEM: Earlier tool-call history has been compacted into the summary above. " +
-      "All IDs and citation tags (paperId, candidateId, objectId, NCT ID, [E#]) are exact — preserve and use them directly. " +
+      "All IDs and citation tags (paperId, candidateId, objectId, NCT ID, [E#]) are exact; preserve and use them directly. " +
       "Do NOT re-execute searches or ingestions listed as completed. Check your todo plan and continue.";
 
     messages.length = 0;

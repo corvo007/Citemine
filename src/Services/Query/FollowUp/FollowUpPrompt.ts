@@ -11,6 +11,7 @@ import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
 import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { ctxId } from "@/Lib/Evidence/ContextIds";
 import { domainReference } from "@/Lib/Report/DomainReference";
+import { NON_ENGLISH_SCIENTIFIC_STYLE_RULE } from "@/Services/Query/LanguageStyleRules";
 
 /** A passage already on the reader's page, shown to the model under its thread number. */
 export interface ThreadPassage {
@@ -58,7 +59,8 @@ export function buildFollowUpSystemPrompt(kind: FollowUpPromptInput["kind"]): st
 
 ## How to answer
 
-- Answer the follow-up itself, in the same language as the follow-up question. Be direct; add what the question asks rather than restating the result. Use a table or headings only when the question calls for them.
+- Answer the follow-up itself, in the same language as the follow-up question. Be direct and write clear, flowing scientific prose without em-dashes; add what the question asks rather than restating the result. Use a table or headings only when the question calls for them.
+- ${NON_ENGLISH_SCIENTIFIC_STYLE_RULE}
 - When the user quoted part of the result, the question is about that passage first.
 - When the question cites papers with @ (listed under "Papers the user cited"), read each of them first: read_paper with its paperId, or search_library with its paperIds for the passages the question needs. Then investigate further as the question requires.
 - Investigate sufficiently before answering. Check whether the evidence covers the question's key aspects, requested scope and recency. Use the evidence already shown, search_library for additional passages and read_paper for source context; follow important gaps with online literature or relevant database searches.
