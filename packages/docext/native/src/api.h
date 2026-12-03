@@ -42,7 +42,8 @@ void release_mupdf();
 Napi::Value InitCrashReporting(const Napi::CallbackInfo& info);
 Napi::Value SetCrashConsent(const Napi::CallbackInfo& info);
 // A spare stack for crash signals on the calling thread (so a stack overflow is still reported), and
-// its release when the thread's environment ends. No-ops on Windows.
+// its release when the thread's environment ends. On Windows a stack guarantee instead, released with
+// the thread.
 void install_signal_stack();
 void release_signal_stack();
 // The step about to run, for the next native crash report (sentry-native breadcrumbs, which it keeps

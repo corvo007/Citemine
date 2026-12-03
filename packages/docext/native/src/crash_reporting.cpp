@@ -180,6 +180,7 @@ void crash_breadcrumb(const char* category, const std::string& message) {
 // overflow the thread's stack is used up, and sentry's signal handler, which sentry-native gives a
 // spare stack on the thread that calls initCrashReporting only, could not run. Kept when the thread
 // already has one (Node's main thread); a thread's spare stack is freed when its environment ends.
+// (Windows has no signal stacks; see the other branch.)
 #ifndef _WIN32
 namespace {
 thread_local void* t_signal_stack = nullptr;
@@ -214,7 +215,27 @@ void release_signal_stack() {
     t_signal_stack = nullptr;
 }
 #else
-void install_signal_stack() {}
+// Windows runs the exception handler on the faulting thread's own stack: after a stack overflow it
+// only has what SetThreadStackGuarantee keeps back. sentry-native keeps that on the thread that calls
+// initCrashReporting; the others get the same 64 KB here. Left alone when a guarantee is already set,
+// or when the stack is too small to spare it (sentry-native's own rule: at least ten times as large).
+// A guarantee belongs to its thread and ends with it, so there is nothing to release.
+void install_signal_stack() {
+    constexpr ULONG kGuarantee = 64 * 1024;
+    ULONG current = 0;
+    if (!SetThreadStackGuarantee(&current) || current != 0) return;
+    // Looked up, as sentry-native does: the header declares it only for _WIN32_WINNT >= 0x0602, and
+    // node.h, when included first, sets 0x0600.
+    using StackLimits = VOID(WINAPI*)(PULONG_PTR, PULONG_PTR);
+    const auto stack_limits =
+        reinterpret_cast<StackLimits>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "GetCurrentThreadStackLimits"));
+    if (stack_limits == nullptr) return;
+    ULONG_PTR low = 0, high = 0;
+    stack_limits(&low, &high);
+    if (high - low < static_cast<ULONG_PTR>(kGuarantee) * 10) return;
+    ULONG guarantee = kGuarantee;
+    SetThreadStackGuarantee(&guarantee);
+}
 void release_signal_stack() {}
 #endif
 
