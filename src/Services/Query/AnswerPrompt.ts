@@ -14,6 +14,7 @@ import { TIER_LABELS } from "@/Lib/Evidence/EvidenceScore";
 import { formatAbstractEvidence } from "@/Lib/Evidence/AbstractEvidence";
 import { isAbstractSection } from "@/Lib/Evidence/ChunkFilter";
 import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
+import { safeParseAuthors } from "@/Lib/Paper/StoredAuthors";
 import type { CitedPaper } from "@/Types/Library";
 
 /** Search context passed to prompt builder for empty-result guidance */
@@ -280,6 +281,9 @@ function formatSourceLine(doc: DocMeta | undefined): string {
   if (doc === undefined) return "";
   const parts: string[] = [];
   if (doc.paperType !== null) parts.push(`type: ${doc.paperType}`);
+  // The prompt lets the answer name a study by its authors: without them here it could only guess.
+  const authors = safeParseAuthors(doc.authors) ?? [];
+  if (authors.length > 0) parts.push(`${authors[0]}${authors.length > 1 ? " et al." : ""}`);
   if (doc.journal !== null) parts.push(doc.journal);
   if (doc.year !== null) parts.push(String(doc.year));
   if (doc.sourceQuality !== null) parts.push(`quality: ${TIER_LABELS[doc.sourceQuality] ?? doc.sourceQuality}`);
