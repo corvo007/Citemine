@@ -1,7 +1,7 @@
 # 原生崩溃改为本机回溯、只发调用栈
 
 > 日期：2026-12-03
-> 状态：计划，待用户定（§6）。未动代码
+> 状态：12-03 用户定先验证 B（native 后端）。macOS 验证见 §4.1：5 项中第 4 项（WASM 越界）不过，加 `--disable-wasm-trap-handler` 后过；待用户定是否接受这个参数（§6）。未动产品代码
 > 上游：`docs/plans/2026-11-29-telemetry-and-crash-reporting.md` §10（11-29 可行性验证）、§8.2「环境变量（12-03 起不处理）」
 > 依据：sentry-native 0.17.7 源码（`packages/docext/native/build/_deps/sentry-src`，即 CMake 拉下来的那一份）、docs.sentry.io「Backend Tradeoffs」与「Native backend」两页
 
@@ -83,6 +83,31 @@ DSN 指向本机的假 Sentry（11-29 用过的那种，`http://publickey123@127
 
 记录但不卡：守护进程启动多花的时间；裁剪后 docext 的帧有没有函数名（本机符号化只看 Mach-O 自带的符号表，名字主要靠 Sentry 服务端补）。
 
+### 4.1 macOS 验证结果（12-03）
+
+做法与偏差：没有改 docext，也没有动仓库里的构建目录。用的是从仓库构建目录复制出来的同一份 sentry-native 0.17.7 源码，另编成 `native` 后端加 curl 传输（`$TMPDIR/opencode/native-probe/`）。测试 addon 是一个约 150 行的 C 文件：按 docext 的方式初始化，留一条面包屑和堆上的标记串，再分别在主线程、工作线程、栈溢出三种情况下崩溃。宿主是本机 Node 24.22.0，不是 SEA。
+
+| 项 | 结果 | 依据 |
+|---|---|---|
+| 1. 崩溃当时就发 | 过 | 崩溃后约 0.8 s 收到一个 envelope（96 KB，只有 event 一项），重启后没有重复发送。主线程崩溃的调用栈有 24 帧：第 0 帧取自崩溃时的寄存器，其余 23 帧靠帧指针展开，从 `compare_and_crash` 一直连到 `Builtins_JSEntry`、`node::Start`。工作线程崩溃 7 帧，连到 `libsystem_pthread`。所有线程都附有调用栈和线程名（`V8Worker`、`sentry-http` 等），共 414 个模块，带 UUID。release、user、tags、面包屑都在 |
+| 2. 不带内存内容 | 过 | `HOME=`、`PATH=`、`USER=`、环境变量里的标记密钥、堆上的标记串、用户名，各 0 次。没有 minidump 附件，运行目录里也没有 `.dmp`。带出去的只有寄存器值（33 个，每个 8 字节） |
+| 3. 关掉后不发 | 过 | `sentry-crash` 的日志写着 `discarding envelope due to missing user consent`，什么也没收到；之后再打开，也不会补发 |
+| 4. WASM 越界 | **不过** | 装了处理函数后，WASM 越界访问不再抛 `RuntimeError`，而是被当成崩溃：进程退出（138 / 0），并发出一条 SIGBUS 事件。不装处理函数时照常抛错。用 `--disable-wasm-trap-handler` 启动后照常抛错、进程不退出，原生崩溃也照常上报 |
+| 5. 工作线程栈溢出 | 补一块备用栈后过 | 不补时，进程以 132（SIGILL）退出，什么也没发。工作线程补一块 64 KB 的备用信号栈后，能收到 SIGBUS 事件，崩溃线程只有第 0 帧（`recurse`），其余线程完整 |
+
+另外量到的数字：
+- 裁剪后的 `sentry-crash` 为 479 KB（`crashpad_handler` 为 1.3 MB），只链接系统库。
+- 崩溃后进程退出所需时间：Sentry 可达时 0.4 s，端口拒绝连接时 0.4 s，主机不通时 2.7 s。也就是说，崩溃的进程要等上传结束才退出。
+- 测试 addon 链接了系统的 `/usr/lib/libcurl.4.dylib`。在 docext 里，它会出现在 `docext.node` 的依赖里，macOS 上没有影响，Linux 上就是 §2 担心的那个依赖，要在 CMake 里改成 `SENTRY_LINK_CURL=OFF`（运行时加载）再核对。
+
+**第 4 项为什么没过**：V8 在 macOS 上靠捕获 SIGBUS / SIGSEGV 来实现 WASM 的越界检查。sentry 的处理函数装在 V8 之后，先拿到信号，就把它当成崩溃。`CHAIN_AT_START`（先交给原来的处理函数）只在 Linux 上编进去，macOS 上没有这个选项。crashpad 在 macOS 上接的是 Mach 异常，V8 的信号处理照常先运行，所以 11-29 测 crashpad 时没有这个问题（遥测计划 §8.5）。
+
+**影响**：我们的代码不跑 WASM，但依赖里有（`node_modules` 里有 `oxc-parser`、`sentry` 两个包带 `.wasm`），以后用不用 WASM 也说不准。一旦用了，越界访问本来只是一个可以接住的异常，现在会让整个守护进程退出。按通过线，这一项不过。
+
+**出路**：在 SEA 的配置里加 `execArgv: ["--disable-wasm-trap-handler"]`（`scripts/build-sea.mjs`，Node 24 的 SEA 支持 `execArgv`）。V8 改为显式检查边界，WASM 越界照常抛错；代价是 WASM 代码稍慢，我们的代码不用 WASM，影响可以忽略。Linux 本来就因为 crashpad 计划这么做（§8.5），所以三个平台可以统一。开发模式（`tsx` 启动）和 `dist/citemine.js` 也要在 `selfInvocation` 里带上这个参数。我已在本机验证：带上这个参数后第 4 项通过。
+
+### 4.2 Linux 与 Windows
+
 Linux（Docker 或阿里云）与 Windows（阿里云 A10 / 虚拟机）的第 1–4 项，Linux 另加「没装 libcurl 时守护进程照常启动，只是发不出崩溃」，放到实施后的 CI 首跑时做。Linux 第 4 项不过时，先试 `CHAIN_AT_START`，还不过就沿用 `--disable-wasm-trap-handler`。
 
 ## 5. B 的实施
@@ -94,6 +119,9 @@ Linux（Docker 或阿里云）与 Windows（阿里云 A10 / 虚拟机）的第 1
   - `SENTRY_TRANSPORT` 从 `none` 改为平台默认（macOS / Linux 用 curl，Windows 用 winhttp）。
   - 拷贝目标从 `crashpad_handler` / `crashpad_wer` 改为 `sentry-crash` / `sentry-wer`。
 - `crash_reporting.cpp`：`initCrashReporting` 的参数与 `setCrashConsent` 都不变，加一行 `sentry_options_set_crash_reporting_mode(SENTRY_CRASH_REPORTING_MODE_NATIVE)`。父进程的 SDK 现在也有了传输，但 docext 不调 `sentry_capture_*`，所以实际只有 `sentry-crash` 会发东西。
+- `SENTRY_LINK_CURL=OFF`，让 libcurl 在运行时加载（§4.1：默认的 `AUTO` 会把 libcurl 链进 `docext.node`）。
+- docext 的抽取线程启动时配一块 64 KB 备用信号栈（§4.1 第 5 项），线程退出时释放。
+- 守护进程一律以 `--disable-wasm-trap-handler` 启动：SEA 写进 `scripts/build-sea.mjs` 的 `execArgv`，另外两种启动方式在 `Lib/Server/DaemonSpawn.ts` 的 `selfInvocation` 里加参数。
 - 发版前用 `nm` / `otool -L` / `ldd` 核对：`docext.node` 不直接链接 libcurl，`sentry-crash` 在 Linux 上也不直接链接（教训 #79）。
 - `src/loader.ts` `resolveCrashHandlerPath`、`src/types.ts`、`scripts/stage-docext.mjs`、`docext-publish.yml`（拷贝、`dsymutil` / `objcopy`、签名、调试文件上传）里的文件名一起改。改完后 grep `crashpad`，确认没有漏掉的引用。
 - 这些改动和 Gemini 删掉的 `scrubEnvironmentValues` 导出（工作区里未提交）一样，都要随一次 docext 发版才能到用户手里，见 §6 第 2 条。
@@ -112,5 +140,6 @@ Linux（Docker 或阿里云）与 Windows（阿里云 A10 / 虚拟机）的第 1
 
 ## 6. 待用户定
 
-1. 按推荐先验证 B、不过再做 A，还是直接做 A。
-2. 发版时机：随 docext 0.5.2 一起发（0.5.2 在等 GitHub Actions 额度，统一推理运行时计划 §7），还是之后单独发 0.5.3。验证可以现在在本机做，不占 CI 分钟。
+1. ~~先验证 B 还是直接做 A~~：12-03 定先验证 B，macOS 结果见 §4.1。
+2. 是否接受守护进程一律以 `--disable-wasm-trap-handler` 启动（§4.1「出路」）。接受就继续 B；不接受就退回 A。
+3. 发版时机：随 docext 0.5.2 一起发（0.5.2 在等 GitHub Actions 额度，统一推理运行时计划 §7），还是之后单独发 0.5.3。验证可以现在在本机做，不占 CI 分钟。
