@@ -62,6 +62,8 @@ export async function requestLoggerMiddleware(c: Context, next: Next): Promise<R
       if (isApiError(err)) {
         status = err.status;
         log.warn({ status, code: err.code }, `${err.name}: ${err.message}`);
+      } else if ((err instanceof Error && err.name === "AbortError") || c.req.raw.signal.aborted) {
+        status = 499;
       } else if (err instanceof Error) {
         status = 500;
         log.error({ err }, `Unhandled: ${err.message}`);
@@ -77,6 +79,8 @@ export async function requestLoggerMiddleware(c: Context, next: Next): Promise<R
       }
       if (status >= 500) {
         log.error({ status, durationMs }, "request failed");
+      } else if (status === 499) {
+        log.debug({ status, durationMs }, "client closed request");
       } else if (status >= 400) {
         log.warn({ status, durationMs }, "request error");
       } else if (!QUIET_POLL_PATHS.has(c.req.path)) {

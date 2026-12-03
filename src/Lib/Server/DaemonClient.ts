@@ -279,40 +279,41 @@ export async function connectDaemon(
   // bounds one that neither starts nor exits. A first start took 21 s and 28 s (11-22/23, Windows on Arm
   // translating x64 for the first time, Defender scanning the new native modules; later starts ~1 s).
   const deadline = Date.now() + DAEMON_START_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 300));
-    if (spawnError != null) throw spawnError;
-    const actualPort = readPortFile();
-    const ready = actualPort != null ? await probeDaemon(actualPort) : null;
-    if (ready != null && usesDataDirectory(ready)) {
-      if (expected != null && planDaemonReuse(ready, expected) !== "reuse") {
-        throw new StartupError(
-          "SERVICE_INCOMPATIBLE",
-          "The service for this data directory does not match the current CiteMine version. Close that service and try again.",
-        );
+  try {
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 300));
+      if (spawnError != null) throw spawnError;
+      const actualPort = readPortFile();
+      const ready = actualPort != null ? await probeDaemon(actualPort) : null;
+      if (ready != null && usesDataDirectory(ready)) {
+        if (expected != null && planDaemonReuse(ready, expected) !== "reuse") {
+          throw new StartupError(
+            "SERVICE_INCOMPATIBLE",
+            "The service for this data directory does not match the current CiteMine version. Close that service and try again.",
+          );
+        }
+        process.stderr.write("Daemon ready.\n");
+        return { port: actualPort ?? port, started: exitCode === undefined, frontend: ready.frontend };
       }
-      rmSync(startErrorPath, { force: true });
-      process.stderr.write("Daemon ready.\n");
-      return { port: actualPort ?? port, started: exitCode === undefined, frontend: ready.frontend };
+      if (exitCode !== undefined && existsSync(startErrorPath)) {
+        const failure = startupErrorSchema.parse(JSON.parse(readFileSync(startErrorPath, "utf8")));
+        // Another simultaneous client may be starting the owner; wait for its port file.
+        if (failure.code === "DATA_DIRECTORY_IN_USE") continue;
+        throw new StartupError(failure.code, failure.message, { cause: new Error(failure.details) });
+      }
     }
-    if (exitCode !== undefined && existsSync(startErrorPath)) {
+
+    if (existsSync(startErrorPath)) {
       const failure = startupErrorSchema.parse(JSON.parse(readFileSync(startErrorPath, "utf8")));
-      // Another simultaneous client may be starting the owner; wait for its port file.
-      if (failure.code === "DATA_DIRECTORY_IN_USE") continue;
-      rmSync(startErrorPath, { force: true });
       throw new StartupError(failure.code, failure.message, { cause: new Error(failure.details) });
     }
-  }
-
-  if (existsSync(startErrorPath)) {
-    const failure = startupErrorSchema.parse(JSON.parse(readFileSync(startErrorPath, "utf8")));
+    throw new StartupError(
+      "START_TIMEOUT",
+      "The CiteMine service did not start in time. Try again, or open the logs for details.",
+    );
+  } finally {
     rmSync(startErrorPath, { force: true });
-    throw new StartupError(failure.code, failure.message, { cause: new Error(failure.details) });
   }
-  throw new StartupError(
-    "START_TIMEOUT",
-    "The CiteMine service did not start in time. Try again, or open the logs for details.",
-  );
 }
 
 // ─── daemonFetch ───

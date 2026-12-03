@@ -340,7 +340,7 @@ export async function extractWithLocalDocling(
       } else if (CAPTION_LABELS.has(det.label)) {
         captionDets.push(det);
       } else {
-        if (PPV3_TO_LAYOUT_LABEL[det.label] == null) {
+        if (det.label !== TABLE_LABEL && PPV3_TO_LAYOUT_LABEL[det.label] == null) {
           log.warn({ module: "LocalExtractor" }, `Unknown PPV3 label: ${det.label}`);
         }
         textDets.push(det);

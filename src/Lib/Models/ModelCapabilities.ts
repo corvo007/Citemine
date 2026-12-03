@@ -160,7 +160,13 @@ export async function refreshModelCapabilities(): Promise<void> {
       log.info({ module: "ModelCapabilities" }, `Updated ${CACHE_PATH} (${newIndex.size} models from OpenRouter)`);
     } else throw new Error(`Model list has too few usable entries (${newIndex.size})`);
   } catch (err) {
-    log.warn({ module: "ModelCapabilities" }, `OpenRouter refresh failed: ${err instanceof Error ? err.message : err}`);
+    const detail =
+      err instanceof Error
+        ? err.cause instanceof Error
+          ? `${err.message} (${err.cause.message})`
+          : err.message
+        : String(err);
+    log.warn({ module: "ModelCapabilities" }, `OpenRouter refresh failed: ${detail}`);
   } finally {
     refreshInFlight = false;
   }

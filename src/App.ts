@@ -144,8 +144,8 @@ app.onError((err, c) => {
     return c.json(e.toJSON(requestId), e.status);
   }
 
-  // 5. AbortError (client cancelled request)
-  if (err.name === "AbortError") {
+  // 5. AbortError / client disconnect (@hono/node-server aborts with a plain Error)
+  if (err.name === "AbortError" || c.req.raw.signal.aborted) {
     return new Response(null, { status: 499 }); // Client Closed Request
   }
 
