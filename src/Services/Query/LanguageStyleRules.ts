@@ -5,7 +5,7 @@
 
 /** Three-tier terminology rule for non-English scientific output (does not apply to English). */
 export const NON_ENGLISH_TERMINOLOGY_RULE =
-  'For non-English output, use established local translations for scientific concepts directly (never bare English concept words), introduce unsettled terms once as "local term (English)", and keep only standard acronyms and gene/protein/drug/chemical symbols in English.';
+  'For non-English output (in both headings and prose), use established local translations for scientific concepts and ordinary words directly (never bare English words such as wins, frustration, or readout), introduce unsettled technical terms once as "local term (English)", and keep only standard acronyms and gene/protein/drug/chemical symbols in English.';
 
 /** Native scientific register & anti-calque rule for non-English output. */
 export const NON_ENGLISH_ANTI_CALQUE_RULE =
