@@ -349,6 +349,8 @@ minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于�
 
 ### 10.4 方案（待用户定）
 
+> 12-03：实施计划见 `docs/plans/2026-12-03-native-crash-local-unwind.md`。它另提了一条路：把 sentry-native 换成 `native` 后端，崩溃时在本机展开调用栈、不写 minidump。推荐先验证这条，不过再按下面的原方案做。
+
 1. `crashpad` 不变，上传同意固定关；`minidump-stackwalk` 作第三个随包可执行文件（预编译约 11 MB，xz 后 3.2 MB；要更小可用 `minidump-processor` crate 编进 docext 或单独的小工具）。
 2. 守护进程下次启动（§3.5 的 DaemonCrash 补报处）：`--json --use-local-debuginfo` 回溯 → 抽成只有栈的事件，合并 `__sentry-event` 与 `daemon.last-exit.json` → 走 Worker；原 dump 删除。用户可在反馈表单里勾选附带原始 dump。
 3. CI：`dump_syms` 把 dSYM / PDB / `.debug` 转成 `.sym` 上传到 R2 或服务器；Worker / 服务器按 debug ID 符号化后交给 GlitchTip（或任何后端）。
