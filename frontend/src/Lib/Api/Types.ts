@@ -49,6 +49,7 @@ export type {
   ProgressEvent,
   RelatedPaper,
   RemovePaperResponse,
+  QueryKind,
   QueryRequest,
   QueryStatus,
   RerankerConfig,

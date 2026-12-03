@@ -38,7 +38,7 @@ API 端点模式：
 
 ```
 POST /api/queries              → 创建查询 + 返回 SSE 观察流（`mentions: [{paperId, label}]` 是问题里 @ 引用的论文，最多 10 篇，存进运行、重新生成与 DR 续跑沿用，引用不存在的论文时 400；`preference: balanced | classic | recent` 是文献偏好，默认 balanced，存进运行、重新生成沿用，只影响在线 / 混合检索的候选与回答开头一句；listOnly 时不生成回答，改发 evidence_concepts / evidence_aspects / evidence_rationale，说明跳过或部分失败时发 evidence_rationale_notice）；设置不全时 400 且不创建运行，details.problems 逐项列出缺的设置（`Types/Preflight.ts`：角色没有模型、角色的服务缺地址或 key、服务未配置或连不上、某类来源全部关闭），前端据此逐条说明并链接到对应设置分区（regenerate / resume / 追问同样在开始前检查）
-GET  /api/queries              → 回答历史一页，按创建时间和 ID 倒序：`?limit=`（1–200，默认 50）、`?libraryId=`；`?search=` 搜标题 / 问题 / 回答正文的字面子串，`?groupId=` 手动分组 ID 或 ungrouped；默认返回含 groupId 的轻量元数据。`?preview=true` 另带至多 240 字符的命中片段。翻页成对传 beforeId / beforeCreatedAt（时间 null 用空串），游标记录被删仍可继续；offset 保留，禁止非零 offset 与游标混用（11-03）
+GET  /api/queries              → 回答历史一页，按创建时间和 ID 倒序：`?limit=`（1–200，默认 50）、`?libraryId=`；`?search=` 搜标题 / 问题 / 回答正文的字面子串，`?groupId=` 手动分组 ID 或 ungrouped，`?kind=quick | deep_research` 只看快搜或 Deep Research（12-03）；默认返回含 groupId 的轻量元数据。`?preview=true` 另带至多 240 字符的命中片段。翻页成对传 beforeId / beforeCreatedAt（时间 null 用空串），游标记录被删仍可继续；offset 保留，禁止非零 offset 与游标混用（11-03）
 GET  /api/queries/groups       → 手动回答分组列表
 POST /api/queries/groups       → {action: create, name} / {action: rename, id, name} / {action: delete, id}；删组保留回答和论文
 POST /api/queries/:id/group    → {groupId: 分组 ID 或 null} 移动回答 / 回到未分组

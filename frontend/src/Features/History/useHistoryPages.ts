@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api } from "@/Lib/Api/Client";
-import type { RecentQuery } from "@/Lib/Api/Types";
+import type { QueryKind, RecentQuery } from "@/Lib/Api/Types";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { useQueryStore } from "@/Stores/QueryStore";
@@ -18,7 +18,7 @@ export const EMPTY_HISTORY_PAGE: HistoryPage = {
 
 /** One cache/request per visible section. Collapsed groups are not fetched or retained. */
 export function useHistoryPages(scopes: readonly string[], search: string, retry: number, revision: number,
-  { preview = false, live = true }: { preview?: boolean; live?: boolean } = {}) {
+  { preview = false, live = true, kind }: { preview?: boolean; live?: boolean; kind?: QueryKind } = {}) {
   const { pathname } = useLocation();
   const quickDone = useQueryStore((state) => state.done);
   const drDone = useDrStore((state) => state.done);
@@ -29,7 +29,7 @@ export function useHistoryPages(scopes: readonly string[], search: string, retry
   const requests = useRef(new Map<string, AbortController>());
   const lastRefresh = useRef("");
   const [poll, setPoll] = useState(0);
-  const key = JSON.stringify([search, preview, revision]);
+  const key = JSON.stringify([search, preview, kind, revision]);
   const refresh = JSON.stringify([key, retry, poll, ...(live ? [pathname, quickDone, drDone, quickTitle, drTitle] : [])]);
 
   const publish = useCallback((scope: string, page: HistoryPage) => {
@@ -50,6 +50,7 @@ export function useHistoryPages(scopes: readonly string[], search: string, retry
       limit: PAGE + 1,
       ...(scope ? { groupId: scope } : {}),
       ...(search ? { search } : {}),
+      ...(kind != null ? { kind } : {}),
       ...(preview ? { preview: true } : {}),
       ...(last != null ? { beforeId: last.id, beforeCreatedAt: last.createdAt ?? "" } : {}),
     }, controller.signal)
@@ -73,7 +74,7 @@ export function useHistoryPages(scopes: readonly string[], search: string, retry
       .finally(() => {
         if (requests.current.get(scope) === controller) requests.current.delete(scope);
       });
-  }, [key, search, preview, publish]);
+  }, [key, search, preview, kind, publish]);
 
   useEffect(() => {
     const refreshing = lastRefresh.current !== refresh;

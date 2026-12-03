@@ -13,7 +13,7 @@ import {
   type EvidenceRationale,
   type EvidenceRationaleNotice,
 } from "@/Types/EvidenceRationale";
-import { and, eq, desc, asc, getTableColumns, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, desc, asc, getTableColumns, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { log } from "@/Lib/Logger";
 import { storedPdfUrl } from "@/Lib/Acquisition/StoredPdfUrl";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
@@ -425,7 +425,16 @@ export function cleanupStaleQueries(runningTaskIds: Set<string>): number {
 }
 
 /** One page of the run history (of one library, or all), newest first. */
-export function listQueries({ libraryId, limit, offset, search, groupId, beforeId, beforeCreatedAt }: QueryListParams) {
+export function listQueries({
+  libraryId,
+  limit,
+  offset,
+  search,
+  groupId,
+  kind,
+  beforeId,
+  beforeCreatedAt,
+}: QueryListParams) {
   const text = search?.trim() ?? "";
   // Trigrams index literal substrings (Chinese included). One or two characters cannot form a
   // trigram; SQLite checks those directly, still projecting/paging only the small history rows.
@@ -462,6 +471,11 @@ export function listQueries({ libraryId, limit, offset, search, groupId, beforeI
             ? isNull(queryGroupMembers.queryId)
             : groupId != null
               ? eq(queryGroupMembers.groupId, groupId)
+              : undefined,
+          kind === "deep_research"
+            ? eq(queries.searchMode, "deep_research")
+            : kind === "quick"
+              ? ne(queries.searchMode, "deep_research")
               : undefined,
           match,
           beforeId != null && beforeCreatedAt != null

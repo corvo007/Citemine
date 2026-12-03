@@ -51,7 +51,7 @@ queryHistoryRoute.get(
     tags: ["Queries"],
     summary: "Search and page through answer history",
     description:
-      "?search= literal substring of title, question or answer; ?groupId= folder ID or ungrouped; ?libraryId= paper library; ?limit=1–200 (50); ?offset=0. For stable paging use both beforeId and beforeCreatedAt (empty for null) instead of offset. ?preview=true adds up to 240 matching characters per row.",
+      "?search= literal substring of title, question or answer; ?groupId= folder ID or ungrouped; ?kind= quick or deep_research; ?libraryId= paper library; ?limit=1–200 (50); ?offset=0. For stable paging use both beforeId and beforeCreatedAt (empty for null) instead of offset. ?preview=true adds up to 240 matching characters per row.",
     responses: {
       200: {
         description:

@@ -40,6 +40,7 @@ import type {
   PaperReadResponse,
   PaperRelationResponse,
   PaperStatsResponse,
+  QueryKind,
   QueryRequest,
   RerankerConfig,
   RecentQuery,
@@ -214,6 +215,7 @@ export const api = {
       offset?: number;
       search?: string;
       groupId?: string;
+      kind?: QueryKind;
       beforeId?: string;
       beforeCreatedAt?: string;
       preview?: boolean;
@@ -223,6 +225,7 @@ export const api = {
     const params = new URLSearchParams({ limit: String(page.limit), offset: String(page.offset ?? 0) });
     if (page.search != null && page.search !== "") params.set("search", page.search);
     if (page.groupId != null && page.groupId !== "") params.set("groupId", page.groupId);
+    if (page.kind != null) params.set("kind", page.kind);
     if (page.beforeId != null && page.beforeCreatedAt != null) {
       params.set("beforeId", page.beforeId);
       params.set("beforeCreatedAt", page.beforeCreatedAt);

@@ -3,10 +3,10 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Virtuoso } from "react-virtuoso";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, ChevronRight, Folder, Plus, Pencil, Trash2 } from "lucide-react";
-import { cn } from "@/Components/Ui";
+import { ChevronDown, ChevronRight, FlaskConical, Folder, Plus, Pencil, Search, Trash2 } from "lucide-react";
+import { Segmented, cn } from "@/Components/Ui";
 import { api } from "@/Lib/Api/Client";
-import type { RecentQuery } from "@/Lib/Api/Types";
+import type { QueryKind, RecentQuery } from "@/Lib/Api/Types";
 import { isAbortLike, readError } from "@/Lib/Errors";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import type { QueryGroup } from "@/Types/QueryHistory";
@@ -26,6 +26,13 @@ type SidebarRow =
   | { kind: "more" | "empty" | "loading"; key: string; scope: string };
 const rowKey = (_index: number, row: SidebarRow) => row.key;
 
+type KindFilter = QueryKind | "all";
+const KIND_FILTER_KEY = "citemine.historyKind";
+function readKindFilter(): KindFilter {
+  const saved = localStorage.getItem(KIND_FILTER_KEY);
+  return saved === "quick" || saved === "deep_research" ? saved : "all";
+}
+
 export const RecentAnswers = memo(function RecentAnswers({ hidden, retry, onError, searchOpen, onSearchClose, searchTrigger }: {
   hidden: boolean; retry: number; onError: (error: UiMessage | null) => void;
   searchOpen: boolean; onSearchClose: () => void; searchTrigger: RefObject<HTMLButtonElement | null>;
@@ -40,8 +47,14 @@ export const RecentAnswers = memo(function RecentAnswers({ hidden, retry, onErro
   const [groupError, setGroupError] = useState<UiMessage | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [action, setAction] = useState<HistoryAction | null>(null);
+  const [kind, setKind] = useState<KindFilter>(readKindFilter);
+  const chooseKind = useCallback((next: KindFilter) => {
+    setKind(next);
+    if (next === "all") localStorage.removeItem(KIND_FILTER_KEY);
+    else localStorage.setItem(KIND_FILTER_KEY, next);
+  }, []);
   const scopes = useMemo(() => ["ungrouped", ...groups.filter((group) => expanded.has(group.id)).map((group) => group.id)], [groups, expanded]);
-  const { pages, loadMore } = useHistoryPages(scopes, "", retry, revision);
+  const { pages, loadMore } = useHistoryPages(scopes, "", retry, revision, kind === "all" ? {} : { kind });
   const pageError = Object.values(pages).find((page) => page.error != null)?.error ?? null;
 
   useEffect(() => {
@@ -153,8 +166,16 @@ export const RecentAnswers = memo(function RecentAnswers({ hidden, retry, onErro
   return <>
     <div ref={sidebar} tabIndex={-1} aria-label={t("history.recent")}
       className={hidden ? "hidden" : "flex min-h-0 flex-1 flex-col px-2 pt-3 outline-none"}>
-      <Virtuoso data={rows} fixedItemHeight={36} computeItemKey={rowKey} itemContent={render}
-        increaseViewportBy={120} style={{ height: "100%" }} />
+      <Segmented size="xs" label={t("history.kindFilter")} value={kind} onChange={chooseKind} className="mx-1 mb-1 self-start"
+        options={[
+          { value: "all", label: t("history.kindAll") },
+          { value: "quick", label: t("nav.search"), icon: Search },
+          { value: "deep_research", label: t("nav.deepResearch"), icon: FlaskConical },
+        ]} />
+      <div className="min-h-0 flex-1">
+        <Virtuoso data={rows} fixedItemHeight={36} computeItemKey={rowKey} itemContent={render}
+          increaseViewportBy={120} style={{ height: "100%" }} />
+      </div>
     </div>
     {action && <HistoryActions key={action.kind} action={action} groups={groups}
       onClose={close} onChanged={changed} onGroupCreated={created} restoreFocus={restoreFocus} />}

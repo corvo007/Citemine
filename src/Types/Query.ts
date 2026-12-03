@@ -21,6 +21,10 @@ export type SearchMode = z.infer<typeof searchModeSchema>;
 export const queryStatusSchema = z.enum(["queued", "searching", "answering", "done", "error", "cancelled"]);
 export type QueryStatus = z.infer<typeof queryStatusSchema>;
 
+/** What the user sees as one kind of run: a quick search (local, online or hybrid) or a Deep Research. */
+export const queryKindSchema = z.enum(["quick", "deep_research"]);
+export type QueryKind = z.infer<typeof queryKindSchema>;
+
 /** GET /api/queries: one page of the run history, newest first; without parameters the latest 50. */
 export const queryListParamsSchema = z
   .object({
@@ -28,6 +32,8 @@ export const queryListParamsSchema = z
     search: z.string().trim().max(500).optional(),
     /** Omitted: every group; "ungrouped": runs without a manual group. */
     groupId: z.string().min(1).optional(),
+    /** Omitted: both kinds. */
+    kind: queryKindSchema.optional(),
     /** Optional keyset cursor, carrying both fields so deleting the cursor row cannot break paging. */
     beforeId: z.string().min(1).optional(),
     beforeCreatedAt: z.string().optional(),
