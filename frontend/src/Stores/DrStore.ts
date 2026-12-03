@@ -1,9 +1,15 @@
 import { runErrorMessage } from "@/Lib/Errors";
 import { create } from "zustand";
 import { readTitle, type SseEnvelope } from "@/Lib/Sse/Events";
+import { eventsFor } from "@/Lib/Sse/EventRegistry";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
 
+/**
+ * Events the registry routes to Deep Research. The rest (dr_agent_tool_result, kept for run
+ * diagnostics) are persisted with a seq too, and would otherwise show as rows named by their code.
+ */
+const DR_EVENTS = new Set<string>(eventsFor("deep-research"));
 /** Event types consumed into report/agent state, never shown as timeline rows. */
 const TIMELINE_EXCLUDED = new Set(["dr_agent_text", "dr_agent_thinking", "answer_delta", "answer", "title"]);
 
@@ -152,7 +158,7 @@ export function reduceDrEvent(state: DrRunState, envelope: SseEnvelope): DrRunSt
   // fallback would otherwise clobber the last persisted event); on reconnect they replay as
   // aggregate rows WITH a seq. The timeline shows only structured, seq-bearing events; report
   // text is consumed below into `report`.
-  const structured = hasSeq && seq > 0 && !TIMELINE_EXCLUDED.has(envelope.type);
+  const structured = hasSeq && seq > 0 && DR_EVENTS.has(envelope.type) && !TIMELINE_EXCLUDED.has(envelope.type);
   const nextTimeline = structured ? upsertTimeline(state.timeline, { seq, type: envelope.type, data }) : state.timeline;
   const base: DrRunState = {
     ...state,

@@ -112,6 +112,21 @@ describe("DR reducer", () => {
     expect(withThinking.lastSeq).toBe(1);
   });
 
+  it("keeps events the registry routes to no Deep Research view out of the timeline", () => {
+    const withTool = reduceDrEvent(initialDrRunState, {
+      type: "dr_agent_tool",
+      data: { seq: 1, agentId: "coordinator", tool: "search_library" },
+    });
+    const withResult = reduceDrEvent(withTool, {
+      type: "dr_agent_tool_result",
+      data: { seq: 2, agentId: "coordinator", tool: "search_library", ok: true },
+    });
+
+    expect(withResult.timeline.map((event) => event.type)).toEqual(["dr_agent_tool"]);
+    // Still counted as seen, so a reconnect asks only for the events after it.
+    expect(withResult.lastSeq).toBe(2);
+  });
+
   it("keeps each parallel agent's live chunks in its own note, after its latest event", () => {
     const events = [
       { type: "dr_agent_tool", data: { seq: 1, agentId: "agent-r1-1", tool: "search_library" } },
