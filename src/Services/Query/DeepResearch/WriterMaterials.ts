@@ -45,7 +45,7 @@ export function buildPositionalTaskInstructions(
   switch (position) {
     case "opening":
       return [
-        `Opening chapter onboarding (adaptive to question shape): step at most one ring up to the parent problem (what real-world condition, task, or phenomenon is at stake and why it is hard), and keep exact experimental decimals, plus-minus bounds, and confidence intervals out of prose (use only qualitative or order-of-magnitude anchors; detailed measurements belong in body chapters).`,
+        `Opening chapter onboarding (adaptive to question shape): step at most one ring up to the parent problem (what real-world condition, task, or phenomenon is at stake and why it is hard); keep exact experimental decimals, plus-minus bounds, and confidence intervals for body chapters, while writing any high-level framing figures naturally in standard Arabic numerals (e.g. ~75%, 550-1600 Da, ~2.5-fold).`,
         `Adapt the narrative arc to the subject and evidence: (a) when the topic is an evolving concept, technology, or hypothesis supported by evidence, walk smoothly from what the field looked like before and what remained unsolved, to the focal emergence AND its inherent limitations in the same paragraph, to key subsequent improvements, and finally to current state and this review's roadmap along the comparison axis; (b) when the question is a static intervention comparison or a first-principles methodological dispute, cut straight to the governing tension, competing positions, and the review's roadmap without fabricating an origin story.`,
         `Keep terminology accessible for an intelligent adjacent-field researcher (introduce necessary terms plainly without spoiling body analyses), and do NOT add ### subheadings.`,
       ];
