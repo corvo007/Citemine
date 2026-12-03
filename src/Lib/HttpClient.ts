@@ -19,6 +19,7 @@
  */
 
 import { Impit } from "impit";
+import { compactImpitError } from "@/Lib/Errors/ImpitError";
 import { CookieJar } from "tough-cookie";
 
 const jar = new CookieJar();
@@ -199,7 +200,9 @@ export const http = {
     if (hasCustomNodeCaBundle()) {
       return fetchWithNodeTls(url, opts, headers);
     }
-    const res = await _impit.fetch(url, { ...opts, headers });
+    const res = await _impit.fetch(url, { ...opts, headers }).catch((err: unknown) => {
+      throw compactImpitError(err);
+    });
     return opts.signal != null ? abortAwareBody(res, opts.signal) : res;
   },
 };
