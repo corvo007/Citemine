@@ -5,7 +5,7 @@ import { lookupOpenAlexSource, type OpenAlexSourceStats } from "@/Providers/Meta
 import type { JournalQuality } from "@/Types/Retrieval";
 import type { JournalQualityConfig } from "@/Types/ProviderSettings";
 import { journalQualitySourceSchema } from "@/Types/Retrieval";
-import { journalQualityKey } from "@/Lib/Paper/MetadataText";
+import { journalQualityKey, journalGroupKey } from "@/Lib/Paper/MetadataText";
 import { log } from "@/Lib/Logger";
 import { openAlexApiKey } from "@/Services/Settings";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
@@ -256,7 +256,7 @@ function fromEasyScholar(
   tierThresholds: JournalQualityConfig["tierThresholds"],
 ): JournalQuality {
   const impactFactor = rank.sciif !== undefined ? parseFloat(rank.sciif) : null;
-  const sciQuartile = rank.sci ?? rank.ssci ?? null;
+  const sciQuartile = rank.sci ?? rank.ssci ?? rank.esci ?? null;
   const sciUpZone = rank.sciUp ?? null;
   const isWarned = rank.sciwarn !== undefined;
 
@@ -324,7 +324,16 @@ async function resolveJournalSerial(
   signal?: AbortSignal,
 ): Promise<JournalQuality> {
   try {
-    const rank = await lookupEasyScholarPaced(name, secretKey, signal);
+    let rank = await lookupEasyScholarPaced(name, secretKey, signal);
+    if (rank === null) {
+      const normalized = journalGroupKey(name);
+      if (normalized.length > 0 && normalized !== name) {
+        rank = await lookupEasyScholarPaced(normalized, secretKey, signal);
+        if (rank !== null) {
+          log.debug({ module: "JournalQuality" }, `easyScholar hit via normalized "${normalized}" for "${name}"`);
+        }
+      }
+    }
     if (rank !== null) {
       const quality = fromEasyScholar(rank, tierThresholds);
       writeCache(name, quality, rank);

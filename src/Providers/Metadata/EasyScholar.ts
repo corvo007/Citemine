@@ -23,6 +23,8 @@ export const easyScholarRankSchema = z.object({
   sciwarn: z.string().optional(),
   /** SSCI quartile */
   ssci: z.string().optional(),
+  /** ESCI quartile (Clarivate unified JCR Q1-Q4 since 2024) */
+  esci: z.string().optional(),
 });
 export type EasyScholarRank = z.infer<typeof easyScholarRankSchema>;
 

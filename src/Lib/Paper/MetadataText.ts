@@ -52,6 +52,9 @@ export function journalGroupKey(name: string): string {
     .replace(/^the\s+/u, "")
     .replace(/\s+:\s.*$/u, "")
     .replace(/\s*\([^()]*\)$/u, "")
+    .replace(/\.+$/u, "")
+    .replace(/\.\s+/gu, " ")
     .replace(/\s*&\s*/gu, " and ")
+    .replace(/\s+/gu, " ")
     .trim();
 }
