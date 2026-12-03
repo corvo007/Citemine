@@ -1,4 +1,5 @@
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
+import { progressStrings } from "@/Lib/I18n/Progress";
 import { asRecord } from "@/Lib/Records";
 import { progressCodeSchema, type ProgressCode } from "@/Types/Progress";
 
@@ -38,12 +39,14 @@ const PROGRESS_KEYS: Record<ProgressCode, string> = {
   papers_ingested: "progress.papersIngested",
   embedding_done: "progress.embeddingDone",
   embedding_failed: "progress.embeddingFailed",
+  vectors_withdrawn: "progress.vectorsWithdrawn",
   keyword_only_index_mismatch: "progress.keywordOnlyIndexMismatch",
   query_embedding_failed: "progress.queryEmbeddingFailed",
   vector_search_failed: "progress.vectorSearchFailed",
   keyword_search_failed: "progress.keywordSearchFailed",
   expanded_vector_search_skipped: "progress.expandedVectorSearchSkipped",
   reranker_unavailable: "progress.rerankerUnavailable",
+  online_reranker_failed: "progress.onlineRerankerFailed",
   quality_filter_relaxed: "progress.qualityFilterRelaxed",
   quality_filter_removed: "progress.qualityFilterRemoved",
   no_results_after_relaxation: "progress.noResultsAfterRelaxation",
@@ -91,22 +94,37 @@ export function withPaperLine(
   return [...lines.filter((line) => line.key !== key), { key, title, event: data }];
 }
 
-/** The event's own words: from its code when the client knows it, else the server's message. */
+/** Lines whose wording has a place for the error; any other line with one gets it after its words. */
+const KEYS_WITH_ERROR = new Set(
+  Object.entries(progressStrings.en)
+    .filter(([, text]) => text.includes("{{error}}"))
+    .map(([name]) => `progress.${name}`),
+);
+
+/**
+ * The event's own words: from its code when the client knows it, else the server's message. An error
+ * the event carries is always shown: a fallback that hides why it was taken sends the user to the log.
+ */
 export function progressMessage(data: Record<string, unknown>): UiMessage {
   const code = progressCodeSchema.safeParse(data.code);
+  const error = typeof data.error === "string" ? data.error : "";
   if (code.success) {
     const metrics = Object.fromEntries(Object.entries(asRecord(data.metrics)).filter(
       (entry): entry is [string, string | number] => typeof entry[1] === "string" || typeof entry[1] === "number",
     ));
-    const error = typeof data.error === "string" ? data.error : "";
     // Passages the model left without a note come with no error to show.
     const key =
       code.data === "evidence_rationale_failed" && error === ""
         ? "progress.evidenceRationalePartial"
         : PROGRESS_KEYS[code.data];
-    return { key, values: { ...metrics, error } };
+    const message: UiMessage = { key, values: { ...metrics, error } };
+    return error === "" || KEYS_WITH_ERROR.has(key)
+      ? message
+      : { key: "progress.withReason", values: { message, error } };
   }
-  return typeof data.message === "string" ? data.message : "";
+  const message = typeof data.message === "string" ? data.message : "";
+  if (error === "" || message.includes(error)) return message;
+  return message === "" ? error : { key: "progress.withReason", values: { message, error } };
 }
 
 /**

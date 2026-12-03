@@ -2,6 +2,7 @@ import { type NormalizedPaper } from "@/Services/Online/SearchDispatch";
 import type { LiteraturePreference } from "@/Types/Query";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { InternalError } from "@/Lib/Errors/ApiError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import { log } from "@/Lib/Logger";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
 import pMap from "p-map";
@@ -95,8 +96,9 @@ export async function rankPapers(
       level: "stage",
       stage: "reranker",
       status: "failed",
+      code: "online_reranker_failed",
       message: `Reranker failed, quality-only fallback`,
-      error: err instanceof Error ? err.message : String(err),
+      error: errorText(err),
     });
   }
 

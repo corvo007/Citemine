@@ -195,7 +195,13 @@ export async function onlineSearch(
     for (const workId of withdrawn) {
       const paper = attempted.get(workId);
       if (paper != null) collectFallback(metadataFallbacks, paper, rankOf(paper));
-      progress.paper(workId, "embedding", "failed", "Its vectors were not all written; withdrawn", paper?.title);
+      progress.paper(
+        workId,
+        "embedding",
+        "failed",
+        { code: "vectors_withdrawn", message: "Its vectors were not all written; withdrawn" },
+        paper?.title,
+      );
     }
   }
   if (embed.ok) {

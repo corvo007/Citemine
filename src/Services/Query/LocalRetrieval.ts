@@ -17,6 +17,7 @@ import {
   hasIndexedText,
 } from "@/Services/Ingestion/EmbeddingProvenance";
 import { log } from "@/Lib/Logger";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import type { CandidateEvidence, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import type { RetrievalConfig } from "@/Types/Settings";
@@ -97,8 +98,13 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
     } catch (err) {
       signal?.throwIfAborted();
       if (err instanceof Error && err.name === "AbortError") throw err;
-      log.warn({ module: "Retrieval" }, `Query embedding failed, degrading to FTS-only: ${(err as Error).message}`);
-      onDegradation?.({ code: "query_embedding_failed", message: "Query embedding failed, using FTS-only results" });
+      const reason = errorText(err);
+      log.warn({ module: "Retrieval" }, `Query embedding failed, degrading to FTS-only: ${reason}`);
+      onDegradation?.({
+        code: "query_embedding_failed",
+        message: "Query embedding failed, using FTS-only results",
+        error: reason,
+      });
     }
   }
 
@@ -136,8 +142,13 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   if (annResult.status === "fulfilled") {
     allAnn.push(...annResult.value.map(uniqueRouteCandidates));
   } else {
-    log.warn({ module: "Retrieval" }, `ANN search failed, degrading to FTS-only: ${annResult.reason}`);
-    onDegradation?.({ code: "vector_search_failed", message: "ANN search failed, using FTS-only results" });
+    const reason = errorText(annResult.reason);
+    log.warn({ module: "Retrieval" }, `ANN search failed, degrading to FTS-only: ${reason}`);
+    onDegradation?.({
+      code: "vector_search_failed",
+      message: "ANN search failed, using FTS-only results",
+      error: reason,
+    });
   }
   const searched = scope === "all" ? "every library" : `${scope.length} libs`;
   log.debug({ module: "Retrieval" }, `FTS+ANN across ${searched}: ${Date.now() - searchStart}ms`);

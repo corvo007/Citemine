@@ -37,6 +37,8 @@ export const progressCodeSchema = z.enum([
   "papers_ingested",
   "embedding_done",
   "embedding_failed",
+  // Ingested but not all its vectors written: withdrawn, the run cites its abstract.
+  "vectors_withdrawn",
   // Degradations: a fallback the run took, said once in the log beside the stage it hit.
   "keyword_only_index_mismatch",
   "query_embedding_failed",
@@ -44,6 +46,8 @@ export const progressCodeSchema = z.enum([
   "keyword_search_failed",
   "expanded_vector_search_skipped",
   "reranker_unavailable",
+  // Online candidates: no relevance scores, so ranked on journal quality and citations alone.
+  "online_reranker_failed",
   "quality_filter_relaxed",
   "quality_filter_removed",
   "no_results_after_relaxation",

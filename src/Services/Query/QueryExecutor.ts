@@ -1,6 +1,6 @@
 import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { apiErrorCode, BadRequestError, ConflictError, ProviderError } from "@/Lib/Errors/ApiError";
-import { withErrorContext } from "@/Lib/Errors/ErrorContext";
+import { errorText, withErrorContext } from "@/Lib/Errors/ErrorContext";
 import { runWithLogContext, log } from "@/Lib/Logger";
 import {
   updateQueryStatus,
@@ -187,11 +187,13 @@ export async function executeQuery(
               earlyAnnFailure = err;
               return [];
             }
-            log.warn({ module: "Retrieval" }, `Early ANN failed: ${(err as Error).message}`);
+            const reason = errorText(err);
+            log.warn({ module: "Retrieval" }, `Early ANN failed: ${reason}`);
             earlyAnnSpan?.setStatus("degraded");
             notifyDegradation({
               code: "vector_search_failed",
               message: "Early ANN search failed, using FTS-only results",
+              error: reason,
             });
             return [] as CandidateEvidence[];
           });
@@ -204,10 +206,12 @@ export async function executeQuery(
           } catch (err) {
             efSpan.setStatus("error");
             if (signal?.aborted === true) throw err;
-            log.warn({ module: "Retrieval" }, `Early FTS failed: ${(err as Error).message}`);
+            const reason = errorText(err);
+            log.warn({ module: "Retrieval" }, `Early FTS failed: ${reason}`);
             notifyDegradation({
               code: "keyword_search_failed",
               message: "Early FTS search failed, using ANN-only results",
+              error: reason,
             });
           } finally {
             efSpan.end();
@@ -530,14 +534,15 @@ export async function executeQuery(
       } catch (err) {
         // Reranker is optional — degrade to RRF-only ranking when unavailable
         if (err instanceof Error && err.name === "AbortError") throw err;
-        const msg = err instanceof Error ? err.message : String(err);
-        const cause =
-          err instanceof Error && err.cause != null ? ` (${(err.cause as Error).message ?? err.cause})` : "";
+        // The page gets the message alone: a cause's system text names the host (12-03).
+        const msg = errorText(err);
+        const cause = err instanceof Error && err.cause != null ? ` (${errorText(err.cause)})` : "";
         log.warn({ module: "Reranker" }, `Reranker unavailable, using RRF-only ranking: ${msg}${cause}`);
         ctx.tracer.event("reranker_degradation", { attrs: { reason: msg } });
         notifyDegradation({
           code: "reranker_unavailable",
           message: "Reranker unavailable, results ranked by retrieval score only",
+          error: msg,
         });
         reranked = rerankCandidates;
       }

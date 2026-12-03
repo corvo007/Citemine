@@ -4,6 +4,7 @@ import type { OcrProviderConfig } from "@/Types/ProviderSettings";
 import { getSettings } from "@/Services/Settings";
 import { getOcrPrewarm, getOcrProvider } from "@/Lib/ProviderRouting/ProviderRegistry";
 import { ServiceUnavailableError } from "@/Lib/Errors/ApiError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { sniffContent } from "@/Lib/Acquisition/ContentSniff";
@@ -111,8 +112,12 @@ async function race(
       throw e;
     }
     if (err instanceof AggregateError) {
-      const messages = err.errors.map((e: unknown) => (e instanceof Error ? e.message : String(e)));
-      onDegradation?.({ code: "ocr_all_failed", message: "OCR: all providers failed in race mode" });
+      const messages = err.errors.map(errorText);
+      onDegradation?.({
+        code: "ocr_all_failed",
+        message: "OCR: all providers failed in race mode",
+        error: messages.join("; "),
+      });
       throw new ServiceUnavailableError(`All OCR providers failed:\n${messages.join("\n")}`, "ocr");
     }
     throw err;
@@ -173,6 +178,7 @@ async function fallback(
         code: "ocr_provider_failed",
         message: `OCR: ${config.provider} failed, trying next provider`,
         metrics: { provider: config.provider },
+        error: lastError.message,
       });
     }
   }

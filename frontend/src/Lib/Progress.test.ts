@@ -23,6 +23,23 @@ describe("formatProgressDetail", () => {
     expect(formatProgressDetail({ code: "something_new", message: "Something new" })).toBe("Something new");
   });
 
+  it("shows an event's error after its words when the wording has no place for it", async () => {
+    await i18n.changeLanguage("zh");
+    expect(
+      formatProgressDetail({ code: "reranker_unavailable", message: "Reranker unavailable", error: "402 余额不足" }),
+    ).toBe("重排服务不可用，按检索分数排序（402 余额不足）");
+    expect(formatProgressDetail({ code: "embedding_failed", message: "Embedding failed", error: "HTTP 401" })).toBe(
+      "向量化失败：HTTP 401",
+    );
+    await i18n.changeLanguage("en");
+    expect(formatProgressDetail({ message: "Reranker failed, quality-only fallback", error: "402 Insufficient" })).toBe(
+      "Reranker failed, quality-only fallback (402 Insufficient)",
+    );
+    expect(formatProgressDetail({ message: "Search failed: timeout", error: "timeout" })).toBe(
+      "Search failed: timeout",
+    );
+  });
+
   it("words a degradation with its numbers", async () => {
     await i18n.changeLanguage("zh");
     expect(

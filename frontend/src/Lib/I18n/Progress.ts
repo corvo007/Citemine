@@ -2,6 +2,7 @@
 export const progressStrings = {
   zh: {
     withSource: "{{source}}: {{message}}",
+    withReason: "{{message}}（{{error}}）",
     planning: "分析问题",
     localSearch: "检索本库",
     onlineSearch: "在线检索文献",
@@ -31,6 +32,7 @@ export const progressStrings = {
     papersIngested: "已入库 {{ingested}}/{{total}} 篇",
     embeddingDone: "向量化完成：{{vectors}} 个向量，{{batches}} 批",
     embeddingFailed: "向量化失败：{{error}}",
+    vectorsWithdrawn: "向量未能全部写入，已从库中撤出，本次改引其摘要",
     started: "开始检索",
     reconnected: "已重新连接",
     keywordOnlyIndexMismatch: "向量索引与当前 Embedding 配置不匹配，本次仅使用关键词检索（需重建索引）",
@@ -39,6 +41,7 @@ export const progressStrings = {
     keywordSearchFailed: "关键词检索失败，已降级为仅向量检索",
     expandedVectorSearchSkipped: "已跳过扩展向量检索，结果来自其余检索路径",
     rerankerUnavailable: "重排服务不可用，按检索分数排序",
+    onlineRerankerFailed: "重排服务不可用，在线文献仅按期刊质量与引用排序",
     qualityFilterRelaxed: "质量筛选从第 {{fromTier}} 档放宽到第 {{toTier}} 档（{{count}} 条）",
     qualityFilterRemoved: "已取消质量筛选（{{count}} 条）",
     noResultsAfterRelaxation: "放宽筛选条件后仍无结果",
@@ -61,6 +64,7 @@ export const progressStrings = {
   },
   en: {
     withSource: "{{source}}: {{message}}",
+    withReason: "{{message}} ({{error}})",
     planning: "Analyzing the question",
     localSearch: "Searching the library",
     onlineSearch: "Searching online databases",
@@ -85,6 +89,7 @@ export const progressStrings = {
     papersIngested: "Ingested {{ingested}}/{{total}}",
     embeddingDone: "Embedded: {{vectors}} vectors in {{batches}} batches",
     embeddingFailed: "Embedding failed: {{error}}",
+    vectorsWithdrawn: "Not all its vectors were written; withdrawn from the library, its abstract is cited instead",
     started: "Search started",
     reconnected: "Reconnected",
     keywordOnlyIndexMismatch: "Vector index does not match current embedding settings; falling back to keyword search until rebuilt",
@@ -93,6 +98,7 @@ export const progressStrings = {
     keywordSearchFailed: "Keyword search failed; falling back to vector search",
     expandedVectorSearchSkipped: "Skipped the expanded vector search; results come from the other routes",
     rerankerUnavailable: "Reranker unavailable; ranked by retrieval score only",
+    onlineRerankerFailed: "Reranker unavailable; online papers ranked by journal quality and citations only",
     qualityFilterRelaxed: "Quality filter relaxed from tier {{fromTier}} to tier {{toTier}} ({{count}} results)",
     qualityFilterRemoved: "Quality filter removed ({{count}} results)",
     noResultsAfterRelaxation: "No results found after relaxing filters",
