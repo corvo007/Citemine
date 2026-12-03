@@ -466,6 +466,8 @@ export const followUps = sqliteTable(
     evidence: text("evidence").notNull().default("[]"), // JSON FollowUpEvidence[] — cited passages and records this turn found
     status: text("status").notNull().default("running"), // running | done | error | cancelled
     error: text("error"),
+    /** The ApiError code of the failure, as queries.errorCode: a reopened turn says what to fix. */
+    errorCode: text("error_code"),
     createdAt: text("created_at").default(sql`(datetime('now'))`),
   },
   (table) => [uniqueIndex("idx_followups_query_seq").on(table.queryId, table.seq)],

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { jsonrepair } from "jsonrepair";
-import { ProviderError } from "@/Lib/Errors/ApiError";
+import { apiErrorCode, ProviderError } from "@/Lib/Errors/ApiError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { log } from "@/Lib/Logger";
@@ -103,7 +104,7 @@ export async function executeFollowUp(followUpId: string, write: SseWriter, sign
     else write("status", { step: "cancelled", answer: outcome.answer });
   } catch (err) {
     if (signal.aborted) finishFollowUp(turn.id, { status: "cancelled" });
-    else finishFollowUp(turn.id, { status: "error", error: err instanceof Error ? err.message : String(err) });
+    else finishFollowUp(turn.id, { status: "error", error: errorText(err), errorCode: apiErrorCode(err) });
     throw err;
   }
 }

@@ -59,6 +59,8 @@ export const followUpSchema = z.object({
   evidence: z.array(followUpEvidenceSchema),
   status: followUpStatusSchema,
   error: z.string().nullable(),
+  /** The failure's ApiError code (AUTH_ERROR: the provider rejected the key). */
+  errorCode: z.string().nullable(),
   createdAt: z.string().nullable(),
   isRunning: z.boolean(),
 });

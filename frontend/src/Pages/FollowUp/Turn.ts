@@ -46,7 +46,8 @@ export function turnFromFollowUp(followUp: FollowUp): FollowUpTurn {
     answer: followUp.answer,
     evidence: followUp.evidence.flatMap((item) => citedEvidence(item) ?? []),
     status: followUp.status,
-    error: followUp.error,
+    // The stored code says what to fix when the turn failed on the provider's key, as the live error does.
+    error: followUp.error == null ? null : runErrorMessage({ code: followUp.errorCode }, followUp.error),
     activity: null,
   };
 }

@@ -92,7 +92,7 @@ export function deleteFollowUpsAfter(queryId: string, seq: number): void {
 /** Clear a turn's answer and evidence and mark it running, to answer the same question again. */
 export function restartFollowUp(id: string): void {
   db.update(followUps)
-    .set({ status: "running", answer: "", evidence: "[]", error: null })
+    .set({ status: "running", answer: "", evidence: "[]", error: null, errorCode: null })
     .where(eq(followUps.id, id))
     .run();
 }
@@ -105,6 +105,7 @@ export function finishFollowUp(
     answer?: string;
     evidence?: FollowUpEvidence[];
     error?: string;
+    errorCode?: string | null;
   },
 ): void {
   db.update(followUps)
@@ -113,6 +114,7 @@ export function finishFollowUp(
       ...(outcome.answer != null && { answer: outcome.answer }),
       ...(outcome.evidence != null && { evidence: JSON.stringify(outcome.evidence) }),
       error: outcome.error ?? null,
+      errorCode: outcome.errorCode ?? null,
     })
     .where(eq(followUps.id, id))
     .run();

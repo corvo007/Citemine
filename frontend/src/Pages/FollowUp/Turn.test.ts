@@ -16,7 +16,8 @@ it("keeps an abstract citation, its locator and evidence level through completio
   live = reduceFollowUpTurn(live, { type: "answer", data: { text } });
   const stored: FollowUp = { id: "fu-abstract", queryId: "q", seq: 1, question: "Q", quote: null,
       mentions: [],
-    answer: text, evidence: [abstract], status: "done", error: null, createdAt: null, isRunning: false };
+    answer: text, evidence: [abstract], status: "done", error: null, errorCode: null, createdAt: null,
+    isRunning: false };
   const replayed = turnFromFollowUp(stored);
   expect(live.evidence).toEqual(replayed.evidence);
   expect(live.evidence[0]).toMatchObject({ fullTextAvailable: false, fulltextSource: "abstract_only",
@@ -106,6 +107,7 @@ describe("a follow-up turn that cites a database record", () => {
       evidence: [trialRecord(5), followUpPassage(6)],
       status: "done",
       error: null,
+      errorCode: null,
       createdAt: null,
       isRunning: false,
     };
@@ -162,6 +164,7 @@ describe("a follow-up cancelled while its answer streams", () => {
       evidence: [trialRecord(5)],
       status: "cancelled",
       error: null,
+      errorCode: null,
       createdAt: null,
       isRunning: false,
     };
@@ -169,5 +172,32 @@ describe("a follow-up cancelled while its answer streams", () => {
     const live = cancelledLive();
     expect(replayed).toMatchObject({ status: live.status, answer: live.answer });
     expect(replayed.evidence).toEqual(live.evidence);
+  });
+});
+
+describe("a reopened follow-up that failed", () => {
+  const stored = (errorCode: string | null): FollowUp => ({
+    id: "fu",
+    queryId: "q",
+    seq: 1,
+    question: "Q",
+    quote: null,
+    mentions: [],
+    answer: "",
+    evidence: [],
+    status: "error",
+    error: "[LLM · relay · m] 403 quota",
+    errorCode,
+    createdAt: null,
+    isRunning: false,
+  });
+
+  it("says to check the key when reopened, as the live error does", () => {
+    const live = reduceFollowUpTurn(pendingTurn("local", "Q", null), {
+      type: "error",
+      data: { message: "[LLM · relay · m] 403 quota", code: "AUTH_ERROR" },
+    });
+    expect(turnFromFollowUp(stored("AUTH_ERROR")).error).toEqual(live.error);
+    expect(turnFromFollowUp(stored(null)).error).toBe("[LLM · relay · m] 403 quota");
   });
 });
