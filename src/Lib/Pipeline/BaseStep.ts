@@ -1,6 +1,7 @@
 import type { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 
 /** Context passed to every step execution */
 export interface StepContext {
@@ -19,6 +20,8 @@ export interface StepContext {
 export interface StepResult<T> {
   output: T;
   status: "success" | "failed";
+  /** What the error said when a step fell back, so the caller's record keeps it. */
+  error?: string;
   durationMs: number;
 }
 
@@ -111,11 +114,13 @@ export abstract class BaseStep<TInput, TOutput> {
     } catch (err) {
       if (ctx.signal?.aborted === true) throw new StepCancelledError(this.name);
 
-      const fallback = this.getFallback(input, err as Error);
+      const error = err instanceof Error ? err : new Error(String(err));
+      const fallback = this.getFallback(input, error);
       if (fallback !== undefined) {
-        log.warn({ module: this.name }, `Fallback: ${(err as Error).message}`);
+        const reason = errorText(error);
+        log.warn({ module: this.name }, `Fallback: ${reason}`);
         ctx.onProgress?.(this.name, "failed");
-        return { output: fallback, status: "failed", durationMs: Date.now() - start };
+        return { output: fallback, status: "failed", error: reason, durationMs: Date.now() - start };
       }
       throw err;
     } finally {

@@ -294,7 +294,13 @@ async function processPaper(
         return;
       }
       for (const a of ftAttempts) if (!a.success) trace.push({ ...a, provider: `fulltext:${a.provider}` });
-      trace.push({ provider: "fulltext", success: false, durationMs: ftMs, category: "no_fulltext" });
+      trace.push({
+        provider: "fulltext",
+        success: false,
+        durationMs: ftMs,
+        category: "no_fulltext",
+        ...(ftResult.error != null ? { error: ftResult.error } : {}),
+      });
       tracer
         ?.addCompletedSpan("fulltext", ftStart, ftMs, {
           kind: "tool",
@@ -390,11 +396,12 @@ async function processPaper(
       stats.acquired++;
       return;
     }
+    // A step that threw fell back to null: its error is the record, not "every provider failed".
     trace.push({
       provider: "download",
       success: false,
       durationMs: dlMs,
-      error: "all_providers_failed",
+      error: dlResult.error ?? "all_providers_failed",
       category: "all_providers_failed",
     });
     tracer
