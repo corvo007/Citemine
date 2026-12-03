@@ -1,6 +1,7 @@
 import type { SseEnvelope } from "@/Lib/Sse/Events";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
+import { runErrorMessage } from "@/Lib/Errors";
 import { withPaperLine, type PaperProgressLine } from "@/Lib/Progress";
 import {
   zoteroExportResultSchema,
@@ -85,7 +86,7 @@ export function reduceZoteroTaskEvent(state: ZoteroTaskState, envelope: SseEnvel
     case "zotero_result":
       return { ...state, ...readResult(state.action, envelope.data) };
     case "error":
-      return { ...state, running: false, done: true, failed: true, error: readMessage(data) };
+      return { ...state, running: false, done: true, failed: true, error: runErrorMessage(data, readMessage(data)) };
     case "done":
       return { ...state, running: false, done: true, resumed: false };
     default:

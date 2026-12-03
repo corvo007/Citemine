@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { authHeaders, getStoredAuthToken } from "@/Lib/Api/Base";
-import { isAbortLike } from "@/Lib/Errors";
+import { ApiError, readPayload } from "@/Lib/Api/Client";
+import { isAbortLike, readError } from "@/Lib/Errors";
+import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { useAuthStore } from "@/Stores/AuthStore";
 
 /**
@@ -8,6 +10,15 @@ import { useAuthStore } from "@/Stores/AuthStore";
  * work directly; with a token (remote / separated frontend), fetch with Authorization and open a blob
  * URL so the token never appears in URLs, logs, or cookies.
  */
+/** The opened tab says why the PDF did not come: closed silently, the click seemed to do nothing. */
+function showPdfFailure(popup: Window | null, detail: UiMessage): void {
+  const text = messageText({ key: "papers.pdfOpenFailed", values: { detail } });
+  console.warn(text);
+  if (popup == null || popup.closed) return;
+  popup.document.title = text;
+  popup.document.body.textContent = text;
+}
+
 export async function openAuthenticatedPdf(href: string, pageNum?: number | null): Promise<void> {
   const hash = pageNum != null ? `#page=${pageNum}` : "";
   if (getStoredAuthToken().length === 0) {
@@ -23,8 +34,7 @@ export async function openAuthenticatedPdf(href: string, pageNum?: number | null
       return;
     }
     if (!response.ok) {
-      popup?.close();
-      console.warn(`Could not open the PDF: HTTP ${response.status}`, href);
+      showPdfFailure(popup, new ApiError(response.status, await readPayload(response)).displayMessage);
       return;
     }
     const blob = await response.blob();
@@ -34,8 +44,7 @@ export async function openAuthenticatedPdf(href: string, pageNum?: number | null
     else window.open(target, "_blank", "noopener,noreferrer");
     window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
   } catch (err) {
-    popup?.close();
-    console.warn("Could not open the PDF", href, err);
+    showPdfFailure(popup, readError(err));
   }
 }
 

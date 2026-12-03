@@ -56,7 +56,8 @@ export const resources = {
         unreachable: "CiteMine 后端无响应，进程可能已退出。",
         restartBackend: "重启后端",
         providerWaiting: "模型服务暂时不可用，{{seconds}} 秒后重试（第 {{attempt}}/{{attempts}} 次等待）：{{error}}",
-        providerAuth: "模型服务拒绝了当前 API Key。请前往「设置 → LLM 服务」检查密钥是否完整、有效且余额充足，修改后重试。（{{detail}}）",
+        providerAuth:
+          "服务商拒绝了当前 API Key。请按括号内的服务名，在「设置」的「LLM 服务」「Embedding」或「Reranker」页检查密钥是否完整、有效且余额充足，修改后重试。（{{detail}}）",
         startBackendHint: "请在终端运行 citemine serve 启动后端后重试。",
         runStateTitle: "无法获取本次运行的最新状态",
         reconnect: "重新连接",
@@ -349,7 +350,8 @@ export const resources = {
         restartBackend: "Restart backend",
         providerWaiting:
           "The model service is unavailable; retrying in {{seconds}} s (wait {{attempt}} of {{attempts}}): {{error}}",
-        providerAuth: "The model service rejected the API key. Verify it in Settings → LLM Services (complete, valid, and with sufficient balance), then retry. ({{detail}})",
+        providerAuth:
+          "The provider rejected the API key. In Settings, open the page for the service named in parentheses (LLM Services, Embedding or Reranker), check that the key is complete, valid and has sufficient balance, then retry. ({{detail}})",
         startBackendHint: "Run citemine serve in a terminal to start the backend, then retry.",
         runStateTitle: "Unable to load the latest state for this run",
         reconnect: "Reconnect",

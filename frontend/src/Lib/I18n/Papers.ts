@@ -68,6 +68,7 @@ export const papersStrings = {
     sortBy: "排序",
     fulltextHtml: "网页全文",
     fulltextPdf: "PDF 全文",
+    pdfOpenFailed: "无法打开 PDF：{{detail}}",
     fulltextReused: "复用已存 PDF",
     fulltextAbstractOnly: "仅摘要",
     noLookupIdentifier: "该论文缺少 DOI 或 Semantic Scholar ID，无法查询参考文献、被引与相似论文。",
@@ -180,6 +181,7 @@ export const papersStrings = {
     sortBy: "Sort by",
     fulltextHtml: "Web full text",
     fulltextPdf: "PDF full text",
+    pdfOpenFailed: "Could not open the PDF: {{detail}}",
     fulltextReused: "Stored PDF reused",
     fulltextAbstractOnly: "Abstract only",
     noLookupIdentifier:

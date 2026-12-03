@@ -2,6 +2,7 @@ import type { SseEnvelope } from "@/Lib/Sse/Events";
 import { progressDetailMessage, withPaperLine, type PaperProgressLine } from "@/Lib/Progress";
 import type { UiMessage } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
+import { runErrorMessage } from "@/Lib/Errors";
 import type { BadgeTone } from "@/Components/Ui";
 import { uploadResultEventSchema, type UploadResultEvent } from "@/Types/Api";
 
@@ -75,7 +76,9 @@ export function reducePaperUploadEvent(state: PaperUploadState, envelope: SseEnv
     return { ...state, running: false, done: true };
   }
   if (envelope.type === "error") {
-    return { ...state, running: false, done: true, failed: true, error: readError(data) };
+    const message = readError(data);
+    const error = message == null ? null : runErrorMessage(data, message);
+    return { ...state, running: false, done: true, failed: true, error };
   }
   return state;
 }
