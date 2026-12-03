@@ -18,9 +18,8 @@ import type { LlmProvider } from "@/Types/Settings";
  *   - "AbortError" (from user AbortController) → preserved as-is, NOT retryable
  */
 export function wrapLlmError(err: unknown, config: LlmProvider): Error {
-  // Only the host is diagnostic: URLs may carry credentials in userinfo, paths or query strings.
-  const host = URL.parse(config.baseUrl)?.host;
-  const source = ["LLM", config.providerName ?? config.provider, host, config.model].filter(Boolean).join(" · ");
+  // The service is named as the user configured it, never by its address (user, 12-03).
+  const source = ["LLM", config.providerName ?? config.provider, config.model].filter(Boolean).join(" · ");
   return withErrorContext(classifyLlmError(err, config.provider), source);
 }
 
