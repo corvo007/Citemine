@@ -113,12 +113,12 @@ jobs:
           # The addon, and beside it the ONNX Runtime it loads (with DirectML and its shader compiler).
           for f in docext.node onnxruntime.dll DirectML.dll dxcompiler.dll; do cp "packages/docext/native/build/Release/$f" "$PKG_DIR/"; done
           # Native crash reporting: the handler process and its WER module (the PDBs stay out of the package).
-          cp packages/docext/native/build/Release/crashpad_handler.exe "$PKG_DIR/"
-          cp packages/docext/native/build/Release/crashpad_wer.dll "$PKG_DIR/"
+          cp packages/docext/native/build/Release/sentry-crash.exe "$PKG_DIR/"
+          cp packages/docext/native/build/Release/sentry-wer.dll "$PKG_DIR/"
           mkdir -p debug-files
           find packages/docext/native/build -name "*.pdb" -exec cp {} debug-files/ \;
           # ONNX Runtime ships no PDB; its DLL gives exported names and unwind information.
-          cp "$PKG_DIR"/docext.node "$PKG_DIR"/crashpad_handler.exe "$PKG_DIR"/crashpad_wer.dll "$PKG_DIR"/onnxruntime.dll debug-files/
+          cp "$PKG_DIR"/docext.node "$PKG_DIR"/sentry-crash.exe "$PKG_DIR"/sentry-wer.dll "$PKG_DIR"/onnxruntime.dll debug-files/
 
           cat > "$PKG_DIR/package.json" << EOF
           {
@@ -146,13 +146,13 @@ jobs:
 
           cp packages/docext/native/build/Release/docext.node "$PKG_DIR/" || \
             cp packages/docext/native/build/docext.node "$PKG_DIR/"
-          cp packages/docext/native/build/Release/crashpad_handler "$PKG_DIR/"
+          cp packages/docext/native/build/Release/sentry-crash "$PKG_DIR/"
 
           # Debug information goes to Sentry (next step), not into the package.
           if [ "${{ matrix.platform }}" = "darwin" ]; then
-            for f in docext.node crashpad_handler; do dsymutil "$PKG_DIR/$f" -o "debug-files/$f.dSYM"; strip -x "$PKG_DIR/$f"; done
+            for f in docext.node sentry-crash; do dsymutil "$PKG_DIR/$f" -o "debug-files/$f.dSYM"; strip -x "$PKG_DIR/$f"; done
           else
-            for f in docext.node crashpad_handler; do
+            for f in docext.node sentry-crash; do
               objcopy --only-keep-debug "$PKG_DIR/$f" "debug-files/$f.debug"
               strip --strip-debug "$PKG_DIR/$f"
               objcopy --add-gnu-debuglink="debug-files/$f.debug" "$PKG_DIR/$f"
@@ -165,12 +165,14 @@ jobs:
           cp "packages/docext/native/build/Release/$ORT_LIB" "$PKG_DIR/"
           cp "$PKG_DIR/$ORT_LIB" debug-files/
           if [ "${{ matrix.platform }}" = "darwin" ]; then
-            codesign --force --sign - "$PKG_DIR/crashpad_handler"
+            codesign --force --sign - "$PKG_DIR/sentry-crash"
             codesign --force --sign - "$PKG_DIR/docext.node"
             if otool -L "$PKG_DIR/docext.node" | grep -q onnxruntime; then echo "docext.node links ONNX Runtime"; exit 1; fi
+            if otool -L "$PKG_DIR/docext.node" "$PKG_DIR/sentry-crash" | grep -q libcurl; then echo "links libcurl"; exit 1; fi
             node -e "require('./dist-pkg/docext.node')"
           else
             if readelf -d "$PKG_DIR/docext.node" | grep -q onnxruntime; then echo "docext.node links ONNX Runtime"; exit 1; fi
+            if readelf -d "$PKG_DIR/docext.node" "$PKG_DIR/sentry-crash" | grep -q libcurl; then echo "links libcurl"; exit 1; fi
           fi
 
           cat > "$PKG_DIR/package.json" << EOF

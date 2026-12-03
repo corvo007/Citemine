@@ -1,10 +1,15 @@
 /**
- * Native crash reporting, through the docext addon's sentry-native (crashpad backend). A crash that
+ * Native crash reporting, through the docext addon's sentry-native (native backend). A crash that
  * takes the whole process down (ONNX Runtime, MuPDF, another native module, Node itself) gets
- * no JavaScript handler; crashpad_handler, a separate process, writes it as a minidump and uploads it
- * to the same Sentry project, release and user as the daemon's own reports.
+ * no JavaScript handler; sentry-crash, a separate process, walks its stacks and uploads the event at
+ * once to the same Sentry project, release and user as the daemon's own reports. No minidump is
+ * written, so no process memory leaves the machine.
  *
- * Only the main thread calls this: it installs crashpad for the process and touches none of the
+ * Its signal handler sits in front of V8's, which on macOS turns WebAssembly out-of-bounds accesses
+ * into exceptions through the same signals: the daemon is started with --disable-wasm-trap-handler
+ * (Lib/Server/DaemonSpawn.ts, scripts/build-sea.mjs) so those stay exceptions.
+ *
+ * Only the main thread calls this: it starts sentry-crash for the process and touches none of the
  * addon's models or MuPDF context, which stay on the extraction thread. The addon is loaded here once,
  * which takes a few milliseconds; a runtime without these exports (docext before 0.5.1) is reported
  * and skipped.
@@ -42,7 +47,7 @@ export async function scrubNativeEnvironment(names: string[]): Promise<boolean> 
   }
 }
 
-/** Install crashpad (once per process) or give consent again. */
+/** Start sentry-crash (once per process) or give consent again. */
 export async function startNativeCrashReporting(options: NativeCrashOptions): Promise<void> {
   try {
     const docext = await loadDocext();
@@ -63,7 +68,7 @@ export async function startNativeCrashReporting(options: NativeCrashOptions): Pr
 
 const pendingTags: Array<Record<string, string>> = [];
 
-/** Tags for later native crash reports (machine, backends); held until crashpad has started. */
+/** Tags for later native crash reports (machine, backends); held until crash reporting has started. */
 export function setNativeCrashTags(tags: Record<string, string>): void {
   if (!started) {
     pendingTags.push(tags);
@@ -75,7 +80,7 @@ export function setNativeCrashTags(tags: Record<string, string>): void {
   );
 }
 
-/** Uploads off: crashpad stays installed (it cannot be removed from a running process), sends nothing. */
+/** Uploads off: sentry-crash keeps running (it cannot be removed from a running process), sends nothing. */
 export async function stopNativeCrashReporting(): Promise<void> {
   if (!started) return;
   const docext = await loadDocext();

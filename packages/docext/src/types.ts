@@ -243,12 +243,12 @@ export interface NativeSystemInfo {
   ortVersion: string | null;
 }
 
-/** Native crash reporting (sentry-native, crashpad backend): where minidumps go and what they carry. */
+/** Native crash reporting (sentry-native, native backend): where crash reports go and what they carry. */
 export interface CrashReportingOptions {
   dsn: string;
-  /** Crashpad's database: pending reports, consent and the run's scope. */
+  /** sentry-native's database: consent, the run's scope and breadcrumbs, the stacks of a crash. */
   databasePath: string;
-  /** crashpad_handler(.exe); resolveCrashHandlerPath() finds the one shipped beside the addon. */
+  /** sentry-crash(.exe); resolveCrashHandlerPath() finds the one shipped beside the addon. */
   handlerPath: string;
   release: string;
   environment?: string;

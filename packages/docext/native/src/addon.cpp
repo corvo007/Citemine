@@ -12,7 +12,8 @@
 static constexpr int kApiVersion = 6;
 
 // The addon is loaded by several threads (extraction, sentence labelling, the main thread for crash
-// reporting), each its own JavaScript environment over one process-wide native state. The extraction
+// reporting), each its own JavaScript environment over one process-wide native state; each also gets a
+// spare signal stack (crash_reporting.cpp) for as long as its environment lives. The extraction
 // models and MuPDF belong to the first environment that uses either; another environment's teardown
 // leaves them alone. (Windows cannot delete a PDF MuPDF still has open, so dispose() must close it.)
 static std::mutex g_owner_mutex;
@@ -58,7 +59,10 @@ static Napi::Value GetApiVersion(const Napi::CallbackInfo& info) {
     return Napi::Number::New(info.Env(), kApiVersion);
 }
 
-static void cleanup_hook(void* env) { release_environment(static_cast<napi_env>(env)); }
+static void cleanup_hook(void* env) {
+    release_environment(static_cast<napi_env>(env));
+    release_signal_stack();
+}
 
 // What this machine gives the addon (CPU features, the GPUs ONNX Runtime sees) and what it runs on now
 // (the layout and table backends, the ORT version), for diagnostics and crash reports.
@@ -81,6 +85,7 @@ static void define(Napi::Env env, Napi::Object exports, const char* name) {
 
 static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     napi_env raw = env;
+    install_signal_stack();
     napi_add_env_cleanup_hook(env, cleanup_hook, raw);
     define<InitOnnxRuntime>(env, exports, "initOnnxRuntime");
     define<CreateSession>(env, exports, "createSession");

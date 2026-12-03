@@ -192,15 +192,15 @@ export function releaseSession(id: number): void {
   withRuntime().releaseSession(id);
 }
 
-// ── Native crash reporting (sentry-native, crashpad) ──
+// ── Native crash reporting (sentry-native, native backend) ──
 
 let crashAddon: NativeAddon | null = null;
 
 /**
- * Install crashpad for this process: a native crash anywhere in it is written as a minidump by
- * crashpad_handler and uploaded to `options.dsn`. Needs no models and no init(); once per process,
- * later calls only give consent again. False when this runtime has no crash reporting (before 0.5.1)
- * or crashpad could not start; sentry-native writes the reason to stderr.
+ * Start native crash reporting for this process: on a native crash anywhere in it, sentry-crash walks
+ * the stacks and uploads the event to `options.dsn` right then (no minidump). Needs no models and no
+ * init(); once per process, later calls only give consent again. False when this runtime has no crash
+ * reporting (before 0.5.1) or sentry-crash could not start; sentry-native writes the reason to stderr.
  */
 export function startCrashReporting(options: Omit<CrashReportingOptions, "handlerPath">): boolean {
   crashAddon ??= addon ?? loadAddon();
@@ -208,7 +208,7 @@ export function startCrashReporting(options: Omit<CrashReportingOptions, "handle
   return crashAddon.initCrashReporting({ ...options, handlerPath: resolveCrashHandlerPath() });
 }
 
-/** Uploads on or off; crashpad stays installed. A no-op before startCrashReporting. */
+/** Uploads on or off; sentry-crash keeps running. A no-op before startCrashReporting. */
 export function setCrashConsent(enabled: boolean): void {
   crashAddon?.setCrashConsent?.(enabled);
 }

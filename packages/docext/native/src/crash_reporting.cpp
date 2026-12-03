@@ -1,15 +1,21 @@
-// Native crash reporting: sentry-native with the crashpad backend. A crash anywhere in the process
-// (this addon, ONNX Runtime, MuPDF, another addon, Node itself) is written as a minidump by
-// crashpad_handler, a separate process, and uploaded to the DSN with the release, user and tags the
-// JavaScript side reports under. Started once per process; uploads follow the user's consent, which
-// the JavaScript side sets whenever telemetry is turned on or off.
+// Native crash reporting: sentry-native with its native backend. On a crash anywhere in the process
+// (this addon, ONNX Runtime, MuPDF, another addon, Node itself) sentry-crash, a separate process, walks
+// the stacks and uploads an event right then: frames, registers, loaded modules and breadcrumbs, with the
+// release, user and tags the JavaScript side reports under. No minidump is written, so no process memory
+// leaves the machine. Started once per process; uploads follow the user's consent, which the JavaScript
+// side sets whenever telemetry is turned on or off.
 #define SENTRY_BUILD_STATIC 1
 #include <sentry.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <mutex>
 #include <string>
+
+#ifndef _WIN32
+#include <signal.h>
+#endif
 
 #include "api.h"
 #include "native_validation.h"
@@ -52,8 +58,8 @@ std::string string_field(const Napi::Object& options, const char* name, bool req
 }  // namespace
 
 // initCrashReporting({ dsn, databasePath, handlerPath, release, environment, userId, tags }) → boolean:
-// true when crashpad started (or had started earlier in this process), false when it could not start
-// (sentry-native logs the reason to stderr). Uploads start enabled; setCrashConsent turns them off.
+// true when sentry-crash started (or had started earlier in this process), false when it could not
+// start (sentry-native logs the reason to stderr). Uploads start enabled; setCrashConsent turns them off.
 Napi::Value InitCrashReporting(const Napi::CallbackInfo& info) {
     Napi::Env env = info.Env();
     if (info.Length() < 1 || !info[0].IsObject()) throw std::invalid_argument("initCrashReporting expects an options object");
@@ -84,6 +90,11 @@ Napi::Value InitCrashReporting(const Napi::CallbackInfo& info) {
     if (!environment.empty()) sentry_options_set_environment(sentry, environment.c_str());
     // Sessions and release health come from the JavaScript SDK; this reports crashes only.
     sentry_options_set_auto_session_tracking(sentry, 0);
+    // Stack frames walked in sentry-crash, no minidump attached.
+    sentry_options_set_crash_reporting_mode(sentry, SENTRY_CRASH_REPORTING_MODE_NATIVE);
+    // This process sends nothing; sentry-crash brings its own transport. Without one here the daemon
+    // never opens libcurl, and a machine without it still starts crash reporting.
+    sentry_options_set_transport(sentry, nullptr);
     // Consent is stored in the database directory, so a crash before setCrashConsent(false) reaches
     // the process again is not uploaded either.
     sentry_options_set_require_user_consent(sentry, 1);
@@ -165,8 +176,50 @@ void crash_breadcrumb(const char* category, const std::string& message) {
     sentry_add_breadcrumb(crumb);
 }
 
-// setCrashConsent(enabled): uploads on or off. Crashpad stays installed; with consent revoked a crash
-// is still written to the local database but not uploaded, then or later.
+// Each thread that loads the addon handles the crash signals on a stack of its own: on a stack
+// overflow the thread's stack is used up, and sentry's signal handler, which sentry-native gives a
+// spare stack on the thread that calls initCrashReporting only, could not run. Kept when the thread
+// already has one (Node's main thread); a thread's spare stack is freed when its environment ends.
+#ifndef _WIN32
+namespace {
+thread_local void* t_signal_stack = nullptr;
+constexpr size_t kSignalStackSize = 64 * 1024;
+}  // namespace
+
+void install_signal_stack() {
+    stack_t current{};
+    if (sigaltstack(nullptr, &current) == 0 && !(current.ss_flags & SS_DISABLE)) return;
+    void* memory = std::malloc(kSignalStackSize);
+    if (memory == nullptr) return;
+    stack_t stack{};
+    stack.ss_sp = memory;
+    stack.ss_size = kSignalStackSize;
+    if (sigaltstack(&stack, nullptr) != 0) {
+        std::free(memory);
+        return;
+    }
+    t_signal_stack = memory;
+}
+
+void release_signal_stack() {
+    if (t_signal_stack == nullptr) return;
+    // sentry-native replaces it with its own on the thread that starts crash reporting; leave that one.
+    stack_t current{};
+    if (sigaltstack(nullptr, &current) == 0 && current.ss_sp == t_signal_stack) {
+        stack_t disable{};
+        disable.ss_flags = SS_DISABLE;
+        sigaltstack(&disable, nullptr);
+    }
+    std::free(t_signal_stack);
+    t_signal_stack = nullptr;
+}
+#else
+void install_signal_stack() {}
+void release_signal_stack() {}
+#endif
+
+// setCrashConsent(enabled): uploads on or off. sentry-crash stays running; with consent revoked a crash
+// is discarded, not uploaded then or later.
 Napi::Value SetCrashConsent(const Napi::CallbackInfo& info) {
     const bool enabled = bool_arg(info, 0, false);
     std::lock_guard<std::mutex> lock(g_mutex);

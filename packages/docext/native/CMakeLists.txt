@@ -8,8 +8,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # Dynamic CRT (/MD), as sentry-native and MuPDF are built here
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL" CACHE STRING "" FORCE)
 
-# Debug information for native crash reports: Sentry symbolicates a minidump with the debug files the
-# publish workflow uploads (dSYM / split ELF debug file / PDB) before it strips the shipped binary.
+# Debug information for native crash reports: Sentry symbolicates their stack frames with the debug files
+# the publish workflow uploads (dSYM / split ELF debug file / PDB) before it strips the shipped binary.
 if(MSVC)
   add_compile_options(/Zi)
   add_link_options(/DEBUG /OPT:REF /OPT:ICF)
@@ -17,16 +17,18 @@ else()
   add_compile_options(-g)
 endif()
 
-# ── Native crash reporting: sentry-native with the crashpad backend ──
-# Statically linked; crashpad_handler, the out-of-process program that writes and uploads the
-# minidump, is copied beside docext.node (below). Pinned to the release archive by hash.
+# ── Native crash reporting: sentry-native with its native backend ──
+# Statically linked. sentry-crash, the out-of-process program that walks the crashed process's stacks
+# and uploads the event at crash time (no minidump: no memory leaves the machine), is copied beside
+# docext.node (below). Pinned to the release archive by hash.
 include(FetchContent)
-set(SENTRY_BACKEND "crashpad" CACHE STRING "" FORCE)
+set(SENTRY_BACKEND "native" CACHE STRING "" FORCE)
 set(SENTRY_BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(SENTRY_BUILD_RUNTIMESTATIC OFF CACHE BOOL "" FORCE)
-# Only crashes are reported, and crashpad_handler uploads those itself: the SDK's own transport (curl)
-# would make the addon depend on libcurl for nothing.
-set(SENTRY_TRANSPORT "none" CACHE STRING "" FORCE)
+# sentry-crash uploads with the platform's HTTP transport (WinHTTP, curl). curl is opened at run time
+# rather than linked: neither the addon nor sentry-crash needs libcurl to load, and without it only the
+# crash upload fails.
+set(SENTRY_LINK_CURL "OFF" CACHE STRING "" FORCE)
 set(SENTRY_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(SENTRY_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SENTRY_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
@@ -102,13 +104,15 @@ endif()
 # Link libraries — platform-specific
 target_link_libraries(${PROJECT_NAME} PRIVATE ${CMAKE_JS_LIB} sentry::sentry)
 
-# crashpad_handler (and on Windows crashpad_wer.dll, which catches fast-fail crashes) beside the addon,
-# where the wrapper looks for it (src/loader.ts resolveCrashHandlerPath).
+# sentry-crash (and on Windows sentry-wer.dll, which catches fast-fail crashes) beside the addon, where
+# the wrapper looks for it (src/loader.ts resolveCrashHandlerPath).
+add_dependencies(${PROJECT_NAME} sentry-crash)
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:crashpad_handler> $<TARGET_FILE_DIR:${PROJECT_NAME}>)
-if(WIN32 AND TARGET crashpad_wer)
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:sentry-crash> $<TARGET_FILE_DIR:${PROJECT_NAME}>)
+if(WIN32 AND TARGET sentry-wer)
+  add_dependencies(${PROJECT_NAME} sentry-wer)
   add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:crashpad_wer> $<TARGET_FILE_DIR:${PROJECT_NAME}>)
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different $<TARGET_FILE:sentry-wer> $<TARGET_FILE_DIR:${PROJECT_NAME}>)
 endif()
 
 # The ONNX Runtime library (and on Windows DirectML.dll, dxcompiler.dll) beside the addon too, where

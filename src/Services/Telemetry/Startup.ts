@@ -66,7 +66,7 @@ export function reportStartup(): void {
 /**
  * A daemon killed by a native library (exit code, signal) sends nothing itself; the supervisor recorded
  * how it ended. Reported once, by the next daemon, with its stderr tail. The native addon's own crash
- * reporter (crashpad) sends the C++ stack separately when it caught the crash.
+ * reporter (sentry-crash) sent the C++ stack separately, at the time of the crash.
  */
 export function reportPreviousCrash(): void {
   if (!isTelemetryActive()) return;

@@ -35,5 +35,5 @@ USER citemine
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
     CMD ["/app/node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(h=>{if(h.service!=='citemine')process.exit(1)}).catch(()=>process.exit(1))"]
-ENTRYPOINT ["/app/node", "/app/citemine.js"]
+ENTRYPOINT ["/app/node", "--disable-wasm-trap-handler", "/app/citemine.js"]
 CMD ["serve"]

@@ -185,6 +185,9 @@ const seaConfig = {
   main: join(work, "citemine.js"),
   output: join(work, "sea-prep.blob"),
   disableExperimentalSEAWarning: true,
+  // Native crash reporting's signal handler would otherwise take V8's WebAssembly bounds traps for
+  // crashes (src/Lib/Native/CrashReporting.ts); bounds are then checked in code instead.
+  execArgv: ["--disable-wasm-trap-handler"],
   useCodeCache: false, // cross-platform safety (code cache is platform-specific)
   useSnapshot: false,
   // Names read by LocalExtractorThread.ts and DiscourseThread.ts (SEA_WORKER_ASSET).
