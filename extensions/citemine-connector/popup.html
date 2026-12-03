@@ -40,9 +40,9 @@
     <details id="pairing">
       <summary>连接设置 <span id="version"></span></summary>
       <div class="settings">
-        <label for="server">服务地址（本机 HTTP 或远程 HTTPS）</label><input id="server" value="http://127.0.0.1:3000" placeholder="http://127.0.0.1:3000 或 https://..." spellcheck="false" />
-        <label for="code">配对码</label><div class="pair-row"><input id="code" placeholder="输入配对码" autocomplete="off" /><button id="pair" class="secondary">配对</button></div>
-        <p class="muted">在 CiteMine 设置中生成配对码。已配对的设备重启后会自动重连。</p>
+        <label for="server">服务地址（默认本机，支持远程 HTTPS）</label><input id="server" value="http://127.0.0.1:3000" placeholder="http://127.0.0.1:3000 或 https://..." spellcheck="false" />
+        <label for="code">配对码（本机留空即可，远程连接时填写）</label><div class="pair-row"><input id="code" placeholder="远程连接时输入配对码" autocomplete="off" /><button id="pair" class="secondary">连接</button></div>
+        <p class="muted">本机服务默认自动连接，无需配对；连接远程服务（或开启令牌鉴权）时在 CiteMine 设置中生成配对码。</p>
         <p id="pair-error" class="error" role="alert" hidden></p>
       </div>
     </details>

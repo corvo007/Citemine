@@ -92,7 +92,15 @@
     if (localHttp || u.protocol === "https:") return u.origin;
     throw new Error("远程服务必须使用 HTTPS；仅本机允许 http://127.0.0.1:端口 或 http://localhost:端口");
   }
-  const api = { validateRemoteUrl, normalizeServerUrl, parseProxyHost, normalizeProxyHost, unproxyHostname, normalizePdfUrl, sameArticleUrl, matchesArticle };
+  function isLocalServerUrl(value) {
+    try {
+      const u = new URL(String(value ?? "").trim());
+      return (u.protocol === "http:" || u.protocol === "https:") && (u.hostname === "127.0.0.1" || u.hostname === "localhost");
+    } catch {
+      return false;
+    }
+  }
+  const api = { validateRemoteUrl, normalizeServerUrl, isLocalServerUrl, parseProxyHost, normalizeProxyHost, unproxyHostname, normalizePdfUrl, sameArticleUrl, matchesArticle };
   root.CiteMineCore = api;
   if (typeof module !== "undefined") module.exports = api;
 })(globalThis);

@@ -180,9 +180,10 @@ export const settingsStrings = {
     connectorConnectedCount: "浏览器已连接（{{count}} 台）",
     connectorPaired: "已配对 · 打开浏览器即可连接",
     connectorUnpaired: "未配对",
+    connectorDisconnected: "未连接 · 打开浏览器扩展即可自动连接",
     connectorError: "状态读取失败",
     connectorDesc:
-      "通过本机已登录的浏览器保存论文至 CiteMine 论文库。安装并配对 extensions/citemine-connector 后，在「下载器」中启用连接器，常规全文获取失败时将自动通过浏览器重试。机构 EZproxy 域名可在扩展弹窗的「机构访问」中配置，留空即关闭自动代理。",
+      "通过已登录的浏览器保存论文至 CiteMine 论文库。安装 extensions/citemine-connector 后本机默认自动连接，无需配对；远程连接时在此生成配对码。在「下载器」中启用连接器后，常规全文获取失败时将自动通过浏览器重试。机构 EZproxy 域名可在扩展弹窗的「机构访问」中配置，留空即关闭自动代理。",
     connectorPair: "生成配对码",
     connectorCodeTtl: "5 分钟内有效",
     connectorClear: "清除全部配对",
@@ -447,9 +448,10 @@ export const settingsStrings = {
     connectorConnectedCount: "Browser connected ({{count}})",
     connectorPaired: "Paired · open the browser to connect",
     connectorUnpaired: "Not paired",
+    connectorDisconnected: "Not connected · install the extension to connect automatically",
     connectorError: "Status unavailable",
     connectorDesc:
-      "Save papers through your signed-in browser. Install and pair extensions/citemine-connector, then enable it in Downloaders to retry after ordinary full-text acquisition fails. Set your institution's EZproxy host under Institutional access (机构访问) in the extension popup; leave it empty to disable automatic proxy fallback.",
+      "Save papers through your signed-in browser. Install extensions/citemine-connector to connect automatically on localhost without pairing, or generate a pairing code for remote connections. Enable it in Downloaders to retry after ordinary full-text acquisition fails. Set your institution's EZproxy host under Institutional access (机构访问) in the extension popup; leave it empty to disable automatic proxy fallback.",
     connectorPair: "Generate pairing code",
     connectorCodeTtl: "valid for 5 minutes",
     connectorClear: "Clear all pairings",

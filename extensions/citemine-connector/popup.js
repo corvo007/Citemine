@@ -34,12 +34,12 @@ async function status() {
     const r = await send({ type: "status" });
     connected = r.connected && r.paired;
     if (!r.paired) {
-      connection("未配对", "neutral", "请在下方连接设置中输入配对码。");
+      connection("需要配对", "neutral", "连接远程服务请在下方连接设置中输入配对码。");
       $("pairing").open = true;
       return;
     }
     if (!connected) {
-      connection("重连中", "neutral", "配对已保留，正在等待浏览器连接。");
+      connection("连接中", "neutral", "正在等待与 CiteMine 建立连接…");
       return;
     }
     if (!librariesLoaded) {

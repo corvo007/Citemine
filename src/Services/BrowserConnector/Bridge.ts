@@ -172,25 +172,43 @@ function recordTaskEnd(task: Task, error: Error | undefined, receipt: BrowserAcq
   mark(task, "connector:done", summary);
 }
 
-export function connectorStatus(connectorId?: string) {
+const EXTENSION_ORIGIN = /^chrome-extension:\/\/[a-p]{32}$/;
+
+/** Stable ID for an unpaired extension talking to a local daemon (no CITEMINE_AUTH_TOKEN). */
+export function localConnectorId(origin: string | undefined): string | null {
+  return origin != null && EXTENSION_ORIGIN.test(origin) ? `local:${origin}` : null;
+}
+
+export function connectorStatus(connectorId?: string, opts?: { authRequired?: boolean }) {
   const now = Date.now();
   const pairedCount = connectors.length;
-  const connectedCount = connectors.filter((entry) => isConnectorOnline(entry.id, now)).length;
+  const onlineIds = new Set<string>();
+  for (const entry of connectors) {
+    if (isConnectorOnline(entry.id, now)) onlineIds.add(entry.id);
+  }
+  for (const id of lastSeenByConnector.keys()) {
+    if (id.startsWith("local:") && isConnectorOnline(id, now)) onlineIds.add(id);
+  }
+  const connectedCount = onlineIds.size;
+  const authRequired = opts?.authRequired ?? false;
   if (connectorId != null) {
+    const isLocal = connectorId.startsWith("local:");
     return {
-      paired: connectors.some((entry) => entry.id === connectorId),
+      paired: isLocal || connectors.some((entry) => entry.id === connectorId),
       connected: isConnectorOnline(connectorId, now),
       pending: tasks.size,
       pairedCount,
       connectedCount,
+      authRequired,
     };
   }
   return {
-    paired: pairedCount > 0,
+    paired: pairedCount > 0 || connectedCount > 0,
     connected: connectedCount > 0,
     pending: tasks.size,
     pairedCount,
     connectedCount,
+    authRequired,
   };
 }
 
@@ -334,18 +352,20 @@ export async function nextBrowserTask(connectorId: string, signal?: AbortSignal)
   const until = Date.now() + 15_000;
   let task = takeTask(connectorId);
   while (!task && signal?.aborted !== true && Date.now() < until) {
-    await new Promise<void>((resolve) => {
-      const done = () => {
+    const aborted = await new Promise<boolean>((resolve) => {
+      const done = (didAbort: boolean) => {
         clearTimeout(timer);
-        connectionWaiters.delete(done);
-        signal?.removeEventListener("abort", done);
-        resolve();
+        connectionWaiters.delete(onWake);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(didAbort);
       };
-      const timer = setTimeout(done, Math.min(1000, until - Date.now()));
-      connectionWaiters.add(done);
-      signal?.addEventListener("abort", done, { once: true });
+      const onWake = () => done(false);
+      const onAbort = () => done(true);
+      const timer = setTimeout(onWake, Math.min(1000, until - Date.now()));
+      connectionWaiters.add(onWake);
+      signal?.addEventListener("abort", onAbort, { once: true });
     });
-    signal?.throwIfAborted();
+    if (aborted) return null;
     task = takeTask(connectorId);
   }
   return task;

@@ -226,15 +226,19 @@ test("extension and backend decode EZproxy hostnames identically", async () => {
   assert.equal(bridge.receiptSchema.parse({ ...receipt, proxyHost: "ezproxy.example.edu:2443" }).proxyHost, "ezproxy.example.edu:2443");
   assert.throws(() => bridge.receiptSchema.parse({ ...receipt, proxyHost: "ezproxy.example.edu/login" }));
 });
-test("HTTP route rejects hostile origins and unauthenticated extension uploads", async () => {
+test("HTTP route rejects hostile origins and bad extension tokens", async () => {
   const request = await connectorApp();
   assert.equal((await request("/status")).status, 200);
   assert.equal(
     (await request("/pairing", { method: "POST", headers: { origin: "https://evil.example" } })).status,
     403,
   );
-  assert.equal((await request("/next", { headers: { origin } })).status, 403);
-  assert.equal((await request("/next", { method: "POST", headers: { origin } })).status, 403);
+  assert.equal((await request("/next", { headers: { origin, authorization: "Bearer invalid" } })).status, 403);
+  assert.equal(
+    (await request("/next", { method: "POST", headers: { origin, authorization: "Bearer invalid" } })).status,
+    403,
+  );
+  assert.equal((await request("/next", { method: "POST" })).status, 403);
   assert.equal((await request("/status", { headers: { host: "attacker.example" } })).status, 403);
   assert.equal((await request("/status", { headers: { origin: "https://evil.example" } })).status, 403);
 });
@@ -397,4 +401,36 @@ test("pairing again replaces the old pairing, and clearing revokes every pairing
   assert.ok(((await cleared.json()) as { removed: number }).removed >= 1);
   assert.equal(bridge.connectorStatus().pairedCount, 0);
   assert.equal(bridge.authenticateConnector(second, origin), null);
+});
+
+test("local extension connects without pairing when CITEMINE_AUTH_TOKEN is not set", async () => {
+  const call = await connectorApp();
+  const localOrigin = "chrome-extension://" + "c".repeat(32);
+  // Extension heartbeats/polls without an Authorization header.
+  const hb = await call("/heartbeat", {
+    method: "POST",
+    headers: { origin: localOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ id: "none", lease: "none" }),
+  });
+  assert.equal(hb.status, 200);
+  const st = await call("/status", { headers: { origin: localOrigin } });
+  assert.equal(st.status, 200);
+  const body = (await st.json()) as { paired: boolean; connected: boolean; authRequired: boolean };
+  assert.equal(body.paired, true);
+  assert.equal(body.connected, true);
+  assert.equal(body.authRequired, false);
+  // A bogus Bearer token is still rejected rather than silently falling back to local mode.
+  const badToken = await call("/heartbeat", {
+    method: "POST",
+    headers: { origin: localOrigin, authorization: "Bearer wrong-token", "content-type": "application/json" },
+    body: JSON.stringify({ id: "none", lease: "none" }),
+  });
+  assert.equal(badToken.status, 403);
+  // An unpaired local extension still cannot revoke pairings.
+  const clear = await call("/pairings", {
+    method: "POST",
+    headers: { origin: localOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ action: "clear" }),
+  });
+  assert.equal(clear.status, 403);
 });

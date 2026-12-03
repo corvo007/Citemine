@@ -11,17 +11,23 @@ export function BrowserConnectorCard() {
   const [state, setState] = useState<ConnectorState>("checking");
   const [connectedCount, setConnectedCount] = useState(0);
   const [pairedCount, setPairedCount] = useState(0);
+  const [authRequired, setAuthRequired] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const refresh = () =>
-    apiFetch<{ connected: boolean; paired: boolean; connectedCount?: number; pairedCount?: number }>(
-      "/api/browser-connector/status",
-    )
+    apiFetch<{
+      connected: boolean;
+      paired: boolean;
+      connectedCount?: number;
+      pairedCount?: number;
+      authRequired?: boolean;
+    }>("/api/browser-connector/status")
       .then((s) => {
         setState(s.connected ? "connected" : s.paired ? "paired" : "unpaired");
         setConnectedCount(s.connectedCount ?? (s.connected ? 1 : 0));
         setPairedCount(s.pairedCount ?? (s.paired ? 1 : 0));
+        setAuthRequired(s.authRequired ?? false);
         setDetail(null);
       })
       .catch((e) => {
@@ -42,7 +48,9 @@ export function BrowserConnectorCard() {
       : state === "paired"
         ? t("settings.connectorPaired")
         : state === "unpaired"
-          ? t("settings.connectorUnpaired")
+          ? authRequired
+            ? t("settings.connectorUnpaired")
+            : t("settings.connectorDisconnected")
           : state === "error"
             ? t("settings.connectorError")
             : t("settings.connectorChecking");

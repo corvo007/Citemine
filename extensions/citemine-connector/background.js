@@ -4,8 +4,12 @@ importScripts("connectorCore.js", "htmlParser.js", "publisherSession.js", "saveF
 const MAX_WORKERS = 6;
 let workers = 0;
 let runningTasks = 0;
+const DEFAULT_SERVER = "http://127.0.0.1:3000";
 async function config() {
   return chrome.storage.local.get(["server", "token"]);
+}
+function canConnect(cfg) {
+  return Boolean(cfg.token) || CiteMineCore.isLocalServerUrl(cfg.server || DEFAULT_SERVER);
 }
 // A saved value the extension cannot use leaves proxy fallback off and is reported in the popup,
 // never thrown from an acquisition.
@@ -16,11 +20,13 @@ async function proxySettings() {
   return proxyHost == null ? { proxyHost: "", invalid: value } : { proxyHost };
 }
 async function api(path, init = {}) {
-  const { server = "http://127.0.0.1:3000", token } = await config();
+  const { server = DEFAULT_SERVER, token } = await config();
   const baseUrl = CiteMineCore.normalizeServerUrl(server);
+  const headers = { ...init.headers };
+  if (token) headers.Authorization = "Bearer " + token;
   const response = await fetch(baseUrl + "/api/browser-connector" + path, {
     ...init,
-    headers: { ...init.headers, Authorization: "Bearer " + (token || "") },
+    headers,
   });
   const value = await response.json();
   if (!response.ok) {
@@ -511,7 +517,7 @@ async function processTask(task) {
 }
 async function worker() {
   try {
-    while ((await config()).token) {
+    while (canConnect(await config())) {
       const { task } = await post("/next", {});
       if (task) await processTask(task);
     }
@@ -522,7 +528,7 @@ async function worker() {
   }
 }
 async function poll() {
-  if (!(await config()).token) return;
+  if (!canConnect(await config())) return;
   while (workers < MAX_WORKERS) {
     workers++;
     void worker();
@@ -545,14 +551,26 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
         return proxySettings();
       case "pair": {
         const server = CiteMineCore.normalizeServerUrl(message.server);
+        const code = String(message.code ?? "").trim();
+        const prev = await config();
+        if (!code) {
+          if (!CiteMineCore.isLocalServerUrl(server)) {
+            throw new Error("连接远程服务需要填写配对码");
+          }
+          await chrome.storage.local.set({ server });
+          await chrome.storage.local.remove("token");
+          void poll();
+          return { ok: true, server };
+        }
         await chrome.storage.local.set({ server });
-        const paired = await post("/pair", { code: message.code.trim() });
+        if (prev.server !== server) await chrome.storage.local.remove("token");
+        const paired = await post("/pair", { code });
         await chrome.storage.local.set({ token: paired.token });
         void poll();
         return { ok: true, server };
       }
       case "status":
-        if (!(await config()).token) return { paired: false, connected: false };
+        if (!canConnect(await config())) return { paired: false, connected: false };
         void poll();
         return api("/status");
       case "preview":

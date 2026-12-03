@@ -9,6 +9,7 @@ import {
   connectorStatus,
   failBrowserTask,
   heartbeat,
+  localConnectorId,
   MAX_PDF_BYTES,
   newPairingCode,
   nextBrowserTask,
@@ -41,7 +42,10 @@ export const browserConnectorRoute = new Hono<{ Variables: ConnectorVariables }>
 browserConnectorRoute.use("*", async (c, next) => {
   const origin = c.req.header("origin");
   const bearer = extractBearerToken(c.req.header("authorization"));
-  const connectorId = authenticateConnector(bearer, origin);
+  const pairedId = authenticateConnector(bearer, origin);
+  // Default local mode (no CITEMINE_AUTH_TOKEN): allow an unpaired browser extension to connect directly,
+  // including when a previously paired token was revoked locally. Remote mode still requires pairing.
+  const connectorId = pairedId ?? (!isAuthEnabled() ? localConnectorId(origin) : null);
   const adminAuthed = isAuthEnabled() ? verifyAuthToken(bearer) : origin == null || isAllowedCorsOrigin(origin);
   const path = new URL(c.req.url).pathname;
 
@@ -60,7 +64,9 @@ browserConnectorRoute.use("*", async (c, next) => {
   await next();
 });
 
-browserConnectorRoute.get("/status", (c) => c.json(connectorStatus(c.get("connectorId") ?? undefined)));
+browserConnectorRoute.get("/status", (c) =>
+  c.json(connectorStatus(c.get("connectorId") ?? undefined, { authRequired: isAuthEnabled() })),
+);
 browserConnectorRoute.post("/pairing", (c) => c.json(newPairingCode()));
 browserConnectorRoute.post("/pairings", zValidator("json", connectorPairingsActionSchema), (c) => {
   c.req.valid("json");
