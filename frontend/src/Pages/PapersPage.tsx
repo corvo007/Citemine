@@ -23,14 +23,16 @@ import { SelectionBar, SelectionToggle, usePaperSelection } from "@/Features/Pap
 import { ZoteroPanel } from "./Papers/ZoteroPanel";
 import { LibraryPicker } from "@/Components/LibraryPicker";
 import { isDeepResearchLibrary, libraryNameMap, validTargetLibrary, writePreferredLibraryId } from "@/Lib/Libraries";
-import { LibraryActions } from "./Papers/LibraryActions";
+import { LibrarySection } from "./Papers/LibrarySection";
 import { Segmented } from "./Papers/LibraryFilter";
 import { CHUNK_WINDOW } from "./Papers/Detail";
-import { IconButton } from "@/Components/Ui";
+import { IconButton, PanelHeading } from "@/Components/Ui";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 
 const PAGE_SIZE = 100;
+// A visible name above each sidebar filter, so the controls read as filters rather than loose widgets.
+const FIELD_LABEL = "mb-1 block text-xs text-muted";
 
 const SORT_OPTIONS: Array<{ value: PaperSortBy; labelKey: string }> = [
   { value: "addedAt", labelKey: "papers.sortAddedAt" },
@@ -262,41 +264,38 @@ export function PapersPage() {
       {/* A Zotero import or sync ends with new papers, counts and the libraries' sync cursors. */}
       <ZoteroPanel libraries={libraries} libraryFilter={libraryFilter} onSettled={refresh} />
 
+      <LibrarySection
+        current={libraries.find((library) => library.id === libraryFilter && !isDeepResearchLibrary(library)) ?? null}
+        // The filter change reloads the list and stats; the pickers need the libraries again.
+        onCreated={(id) => {
+          setLibraryFilter(id);
+          setMobileFilterOpen(false);
+          void loadLibraries();
+        }}
+        onChanged={() => void loadLibraries()}
+        onDeleted={() => {
+          setLibraryFilter(null);
+          void loadLibraries();
+        }}
+      >
+        <LibraryPicker
+          libraries={libraries}
+          value={libraryFilter}
+          onChange={(id) => {
+            setLibraryFilter(id);
+            setMobileFilterOpen(false);
+          }}
+          allowAll
+          ariaLabel={t("papers.filterLibrary")}
+          icon={Library}
+          className="w-full max-w-none"
+        />
+      </LibrarySection>
+
       <div className="space-y-3 border-t border-line p-4">
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
-          <Filter size={12} />
-          {t("papers.filter")}
-        </div>
-        <div className="space-y-1.5">
-          <LibraryPicker
-            libraries={libraries}
-            value={libraryFilter}
-            onChange={(id) => {
-              setLibraryFilter(id);
-              setMobileFilterOpen(false);
-            }}
-            allowAll
-            ariaLabel={t("papers.filterLibrary")}
-            icon={Library}
-            className="w-full max-w-none"
-          />
-          <LibraryActions
-            current={libraries.find((library) => library.id === libraryFilter && !isDeepResearchLibrary(library)) ?? null}
-            // The filter change reloads the list and stats; the pickers need the libraries again.
-            onCreated={(id) => {
-              setLibraryFilter(id);
-              setMobileFilterOpen(false);
-              void loadLibraries();
-            }}
-            onChanged={() => void loadLibraries()}
-            onDeleted={() => {
-              setLibraryFilter(null);
-              void loadLibraries();
-            }}
-          />
-        </div>
+        <PanelHeading>{t("papers.filterAndSort")}</PanelHeading>
         <label className="block">
-          <span className="sr-only">{t("papers.searchPapers")}</span>
+          <span className={FIELD_LABEL}>{t("papers.keyword")}</span>
           <div className="flex h-9 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft">
             <Search size={14} className="text-faint" />
             <input
@@ -307,35 +306,41 @@ export function PapersPage() {
             />
           </div>
         </label>
-        <Segmented
-          value={fullText}
-          options={[
-            ["all", t("papers.fullTextAll")],
-            ["true", t("papers.fullTextTrue")],
-            ["false", t("papers.fullTextFalse")],
-          ]}
-          onChange={(value) => setFullText(value as PaperFullTextFilter)}
-        />
-        <div className="grid grid-cols-[1fr_auto] gap-2">
-          <select
-            value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as PaperSortBy)}
-            aria-label={t("papers.sortBy")}
-            className="h-8 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-accent"
-          >
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {t(option.labelKey)}
-              </option>
-            ))}
-          </select>
-          <IconButton
-            label={sortDir === "desc" ? t("papers.descending") : t("papers.ascending")}
-            icon={sortDir === "desc" ? SortDesc : SortAsc}
-            onClick={() => setSortDir((current) => (current === "desc" ? "asc" : "desc"))}
-            className="border border-line bg-surface"
+        <fieldset className="min-w-0">
+          <legend className={FIELD_LABEL}>{t("papers.contentFilter")}</legend>
+          <Segmented
+            value={fullText}
+            options={[
+              ["all", t("papers.fullTextAll")],
+              ["true", t("papers.fullTextTrue")],
+              ["false", t("papers.fullTextFalse")],
+            ]}
+            onChange={(value) => setFullText(value as PaperFullTextFilter)}
           />
-        </div>
+        </fieldset>
+        <fieldset className="min-w-0">
+          <legend className={FIELD_LABEL}>{t("papers.sortBy")}</legend>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <select
+              value={sortBy}
+              onChange={(event) => setSortBy(event.target.value as PaperSortBy)}
+              aria-label={t("papers.sortBy")}
+              className="h-8 rounded-md border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-accent"
+            >
+              {SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {t(option.labelKey)}
+                </option>
+              ))}
+            </select>
+            <IconButton
+              label={sortDir === "desc" ? t("papers.descending") : t("papers.ascending")}
+              icon={sortDir === "desc" ? SortDesc : SortAsc}
+              onClick={() => setSortDir((current) => (current === "desc" ? "asc" : "desc"))}
+              className="border border-line bg-surface"
+            />
+          </div>
+        </fieldset>
       </div>
     </>
   );

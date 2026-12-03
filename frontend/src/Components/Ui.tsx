@@ -253,7 +253,7 @@ export function StatTile({
   );
 }
 
-/** Section heading inside a panel: small caps label + optional trailing content. */
+/** Section heading inside a panel, above any field labels in it: small caps label + optional trailing content. */
 export function PanelHeading({
   children,
   trailing,
@@ -265,7 +265,7 @@ export function PanelHeading({
 }) {
   return (
     <div className={cn("flex items-center justify-between gap-2", className)}>
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{children}</span>
+      <span className="text-xs font-semibold uppercase tracking-wider text-ink-2">{children}</span>
       {trailing}
     </div>
   );

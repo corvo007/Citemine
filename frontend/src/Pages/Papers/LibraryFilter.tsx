@@ -15,7 +15,7 @@ export function Segmented({
       value={value}
       options={options.map(([key, label]) => ({ value: key, label }))}
       onChange={onChange}
-      className="grid w-full grid-cols-3"
+      className="w-full [&>*]:flex-1"
     />
   );
 }

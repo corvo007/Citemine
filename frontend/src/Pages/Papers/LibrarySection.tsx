@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderPlus, Loader2, Pencil, Trash2 } from "lucide-react";
 import { Dialog } from "@/Components/Dialog";
-import { Button } from "@/Components/Ui";
+import { Button, PanelHeading } from "@/Components/Ui";
 import { api } from "@/Lib/Api/Client";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
@@ -15,18 +15,20 @@ type Open =
   | { kind: "delete"; library: LibrarySummary };
 
 /**
- * Create, rename and delete the user's own libraries, under the library filter where they are chosen.
- * Rename and delete act on the filtered library; a Deep Research run's library is not managed here, and
- * the default library cannot be deleted.
+ * The sidebar section that chooses which library the list shows (the picker, passed as children) and
+ * creates, renames and deletes the user's own libraries. Rename and delete act on the chosen library;
+ * a Deep Research run's library is not managed here, and the default library cannot be deleted.
  */
-export function LibraryActions({
+export function LibrarySection({
   current,
+  children,
   onCreated,
   onChanged,
   onDeleted,
 }: {
-  /** The filtered library when it is one of the user's; null for every library or a run's. */
+  /** The chosen library when it is one of the user's; null for every library or a run's. */
   current: LibrarySummary | null;
+  children: ReactNode;
   onCreated: (id: string) => void;
   onChanged: () => void;
   onDeleted: (id: string) => void;
@@ -35,25 +37,33 @@ export function LibraryActions({
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      <Button size="xs" variant="ghost" icon={FolderPlus} onClick={() => setOpen({ kind: "create" })}>
-        {t("papers.newLibrary")}
-      </Button>
+    <div className="space-y-2.5 border-t border-line p-4">
+      <PanelHeading
+        trailing={
+          <Button size="xs" icon={FolderPlus} onClick={() => setOpen({ kind: "create" })}>
+            {t("papers.newLibrary")}
+          </Button>
+        }
+      >
+        {t("papers.librarySection")}
+      </PanelHeading>
+      {children}
       {current != null && (
-        <Button size="xs" variant="ghost" icon={Pencil} onClick={() => setOpen({ kind: "rename", library: current })}>
-          {t("papers.renameLibrary")}
-        </Button>
-      )}
-      {current != null && current.id !== "default" && (
-        <Button
-          size="xs"
-          variant="ghost"
-          icon={Trash2}
-          onClick={() => setOpen({ kind: "delete", library: current })}
-          className="text-danger"
-        >
-          {t("papers.deleteLibrary")}
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button size="xs" icon={Pencil} onClick={() => setOpen({ kind: "rename", library: current })}>
+            {t("papers.renameLibrary")}
+          </Button>
+          {current.id !== "default" && (
+            <Button
+              size="xs"
+              variant="danger"
+              icon={Trash2}
+              onClick={() => setOpen({ kind: "delete", library: current })}
+            >
+              {t("papers.deleteLibrary")}
+            </Button>
+          )}
+        </div>
       )}
       {open?.kind === "create" && (
         <NameDialog
