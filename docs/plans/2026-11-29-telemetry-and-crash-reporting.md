@@ -124,7 +124,7 @@ MioSub 有 46 个事件、散在 main / renderer 几十处，`scripts/extract-an
 
 前端直连会被广告拦截插件和代理规则拦、还要在前端知道 DSN 何时可用。改为前端 `@sentry/browser` 的 `tunnel` 指向 `/api/telemetry/sentry`，守护进程用 Sentry 官方 `handleTunnelRequest` 只转发自己的 DSN；前端的 DSN / release 由 `GET /api/telemetry` 下发，只在遥测启用时才初始化。这样「开关」只有守护进程一处。
 
-实测发现官方隧道原样转发页面写的内容（页面里的 `/Users/<name>/` 路径照样出去），于是隧道改为：解析 envelope → 只留 error 事件 → 按 Zod 白名单（`pageEventSchema`）重建 → 走守护进程同一个 `scrubEvent` → 重新序列化再交给 `handleTunnelRequest`。页面自己也做一遍清洗（`frontend/src/Features/Telemetry/Scrub.ts`），但不依赖它。
+实测发现官方隧道原样转发页面写的内容（页面里的 `/Users/<name>/` 路径照样出去），于是隧道改为：解析 envelope → 只留 error 事件 → 按 Zod 白名单（`pageEventSchema`）重建 → 走守护进程同一个 `scrubEvent` → 重新序列化再交给 `handleTunnelRequest`。页面原先自己也清洗一遍（`frontend/src/Features/Telemetry/Scrub.ts`），与隧道重复，12-03 删了。
 
 ### 3.5 原生崩溃
 
@@ -232,7 +232,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - **其余全收**：问题、DR 题目、追问、论文标题 / DOI / 文件名 / 路径、库名、Zotero 数据、原始错误信息与调用栈、面包屑、source map、原生崩溃。
 - 回答与 DR 报告作为**文件**进自建对象存储（Cloudflare Worker + R2，自定义域名，因 workers.dev 在大陆被污染）；每次快搜 / DR / 追问上传一份完整运行文件。
 - 原生崩溃：sentry-native + crashpad 直接编进 docext。
-- 环境变量：白名单，其余在 crashpad 启动前删除，别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）不进 minidump。
+- 环境变量：白名单，其余在 crashpad 启动前删除，别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）不进 minidump（12-03 删，见 §8.2）。
 - 同意方式：默认开、首次提示、关于页 / CLI / `DO_NOT_TRACK` 可关，`CI` 下恒关（提示的作用与文案后来改了，见 §9.1）。
 
 ### 8.2 设计
@@ -240,14 +240,14 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 | 通道 | 内容 | 实现 |
 | --- | --- | --- |
 | Sentry（守护进程） | 错误 + 源码行（7 行上下文）+ 局部变量 + 200 条面包屑（pino 第三路流 `LogBridge.ts`）+ warn/error 作 Sentry Logs；上游失败（`PROVIDER_ERROR` / `TIMEOUT` / 限流）也报；只有输入 / 配置类预期错误与 AbortError 不报 | `Lib/Telemetry/Sentry.ts` |
-| Sentry（页面） | 错误、React 组件栈、点击 / 跳转 / fetch 面包屑、5xx 请求；经 `/api/telemetry/sentry` 隧道，守护进程再清洗 | `frontend/src/Features/Telemetry/` |
+| Sentry（页面） | 错误、React 组件栈、点击 / 跳转 / fetch 面包屑、5xx 请求；经 `/api/telemetry/sentry` 隧道，由守护进程清洗 | `frontend/src/Features/Telemetry/` |
 | Sentry（原生） | crashpad minidump，release / user / session 与 JS SDK 相同 | docext `crash_reporting.cpp`、`Lib/Native/CrashReporting.ts` |
 | Mixpanel | `app_started`（provider / 模型 / 库）、`query_completed`（问题、阶段耗时、证据数、`run_file`）、`pipeline_step`、`llm_call`（模型、token、首 token 与总耗时、finish_reason）、`embedding_call`、`rerank_call`、`ocr_call`、每条持久化 DR 事件 `dr_event`、`settings_changed`（旧 → 新，凭证只记 set/changed/cleared）、`mcp_tool_called`（参数与返回）、`page_viewed`、`ui_clicked`、`error_shown`、`provider_attempts` / `api_requests` 聚合 | `fetch` 直连 `api.mixpanel.com/track`，属性扁平、字符串截 255 字节 |
 | Run collector（R2） | 每次快搜 / DR / 追问结束一份 gzip JSON：存储的 query 行、证据与段落、回答 / 报告、内存里的 trace（`takeTrace`）、DR 事件日志与参考文献 | `Lib/Telemetry/RunUpload.ts`（磁盘 outbox，单文件 ≤8 MB、outbox ≤200 MB、10 分钟重试）→ `collector/`（Worker 校验 install ID、key 路径、大小、gzip JSON 与头一致，按安装限流 60/分钟） |
 
-凭证清洗在一处（`Lib/Telemetry/Scrub.ts`）：已配置的 key 原文、key 形状正则、凭证字段名、URL 凭证；作用于事件消息 / 异常值 / 面包屑 / 上下文 / 源码行（含 pre/post context）/ Sentry Log 属性 / Mixpanel 属性 / 运行文件。
+凭证清洗在一处（`Lib/Telemetry/Scrub.ts`）：已配置的 key 原文、key 形状正则、凭证字段名、URL 凭证；作用于事件消息 / 异常值 / 面包屑 / 上下文 / 局部变量 / Sentry Log 属性 / Mixpanel 属性 / 运行文件（源码行与 pre/post context 12-03 起不再清洗）。
 
-**环境变量（实测发现的坑）**：`delete process.env.X` 只调 `unsetenv`，去掉指针，值的字节仍留在主线程栈顶的初始环境区，minidump 会采到（11-29 实测：删除后崩溃的 dump 里仍有 `MARKER_SECRET=shouldNotTravel`）。docext 新增 `scrubEnvironmentValues(names)` 在删除前原地清零；守护进程启动顺序为 `environmentToTrim()` → 原生清零 → `trimEnvironment()`（CiteMine 自己的密钥先移到内存，经 `envSecret()` 读）→ crashpad。Windows 的 PEB 环境块由 `SetEnvironmentVariable` 自己改写，无需此步（未在 Windows 上验证 dump）。
+**环境变量（12-03 起不处理）**：11-29 实测 minidump 会采到环境变量的值，`delete process.env.X` 只调 `unsetenv`、值的字节仍留在主线程栈顶的初始环境区（删除后崩溃的 dump 里仍有 `MARKER_SECRET=shouldNotTravel`）。当时加了白名单裁剪 + docext `scrubEnvironmentValues` 原地清零 + `envSecret()` 间接读取；12-03 用户判定为过度防御，全部删除（`Lib/Telemetry/Environment.ts`、docext 导出、启动时的裁剪步骤）。现状：从命令行启动守护进程时，shell 里别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）会随原生崩溃的 minidump 上传；macOS 桌面版由 Finder 启动，拿不到 shell 里 export 的变量，Windows 写进用户环境变量的密钥照样在（Windows dump 是否带环境块未验证）。根治是 §10.4（本机回溯、内存不出本机），不再加补丁。
 
 **source map**：`scripts/sourcemaps.mjs`，只在有 `SENTRY_AUTH_TOKEN`（tag 构建）时产出 map，`sentry-cli sourcemaps inject` 写 debug ID、上传、删除 map；SEA 在打 blob 之前做。没用 `@sentry/esbuild-plugin`：同一件事三处构建（daemon、SEA 三个入口、vite）共用一个脚本更简单。
 
@@ -256,9 +256,9 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 ### 8.3 验证（11-29，临时数据目录，未碰仓库 `data/`）
 
 - 快搜运行文件经本机 `wrangler dev`（本地 R2）入库 201，读回内容含问题、状态、回答、阶段耗时、15 个 trace span；假 provider key 出现 0 次。
-- Sentry 探针：异常值、面包屑里的问题与路径保留；`zoteroBBT` token 原文（在源码行里）与 Sentry Log 属性里的 `api_key=` 第一轮漏了，已修（源码行与 Log 属性也过清洗），复测 0 次。
+- Sentry 探针：异常值、面包屑里的问题与路径保留；`zoteroBBT` token 原文（在源码行里）与 Sentry Log 属性里的 `api_key=` 第一轮漏了，已修（源码行与 Log 属性也过清洗），复测 0 次（源码行清洗 12-03 已删）。
 - 页面：应用内浏览器触发页面错误，经隧道到假 Sentry，`sk-` key 脱敏、路径保留、user 为 installId、7 条 fetch 面包屑、无 Authorization 头；`ui_clicked`（按钮文字、所在 section）与 `page_viewed`（来源路由、上页停留毫秒）批量到达守护进程。
-- 原生：真实 `dist/citemine.js serve` 启动 crashpad，`kill -SEGV` 后假 Sentry 收到 minidump（multipart，gzip 后 60 KB / 解压 0.98 MB），含 release、installId、session_id；shell 里的 `OPENAI_API_KEY` / `AWS_SECRET_ACCESS_KEY` 只剩变量名、值为 0 次。关闭同意后崩溃只写本地 `completed/`、不上传。
+- 原生：真实 `dist/citemine.js serve` 启动 crashpad，`kill -SEGV` 后假 Sentry 收到 minidump（multipart，gzip 后 60 KB / 解压 0.98 MB），含 release、installId、session_id；shell 里的 `OPENAI_API_KEY` / `AWS_SECRET_ACCESS_KEY` 只剩变量名、值为 0 次（12-03 删掉环境变量处理后不再成立，见 §8.2）。关闭同意后崩溃只写本地 `completed/`、不上传。
 - 构建：`tsc`、ESLint、前端 `tsc -b` 与 Vitest 79 文件 319 条、docext smoke test 通过；带假 token 构建时 debug ID 注入成功、上传失败即构建失败；无 token 时不产 map。
 
 ### 8.4 文案
@@ -325,7 +325,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 ### 10.1 为什么
 
-minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于是有了环境变量原生清零、Sentry 里关「Store Native Crash Reports」两道补丁。按第一原则 #14 追溯：第一个决策是「把原始内存发出去」。改为用户本机回溯、只发调用栈，内存不出本机，后端是谁也无所谓（自建 GlitchTip / Bugsink 的 minidump 处理都还粗糙，见 §11.1）。用户 11-29 提出「先统一提交到 Worker 再分发」，本机回溯后崩溃就是一条普通事件，和其他通道走同一个 Worker。
+minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于是 11-29 打了环境变量原生清零（12-03 已删）、Sentry 里关「Store Native Crash Reports」两道补丁。按第一原则 #14 追溯：第一个决策是「把原始内存发出去」。改为用户本机回溯、只发调用栈，内存不出本机，后端是谁也无所谓（自建 GlitchTip / Bugsink 的 minidump 处理都还粗糙，见 §11.1）。用户 11-29 提出「先统一提交到 Worker 再分发」，本机回溯后崩溃就是一条普通事件，和其他通道走同一个 Worker。
 
 ### 10.2 验证（11-29，macOS arm64，`$TMPDIR/opencode/minidump-poc`）
 
