@@ -1,7 +1,7 @@
 # 原生崩溃改为本机回溯、只发调用栈
 
 > 日期：2026-12-03
-> 状态：12-03 用户定先验证 B（native 后端），macOS 验证见 §4.1；同日用户接受 `--disable-wasm-trap-handler`，按 §5 实施（提交 `6d0de3b6`），真实 docext 构建上的复测见 §5.1。剩：随下一次 docext 发版到用户手里（§6 第 3 条）、Linux 与 Windows 复测（§4.2）、真实 Sentry 项目上的符号化
+> 状态：12-03 用户定先验证 B（native 后端），macOS 验证见 §4.1；同日用户接受 `--disable-wasm-trap-handler`，按 §5 实施（提交 `6d0de3b6`），真实 docext 构建上的复测见 §5.1。同日在阿里云 Linux 与 Windows 上复测（§4.2）：Linux 全过；Windows 除工作线程栈溢出外都过（栈溢出漏报，修法已记）。剩：随下一次 docext 发版到用户手里（§6 第 3 条）、Windows 工作线程栈溢出、真实 Sentry 项目上的符号化
 > 上游：`docs/plans/2026-11-29-telemetry-and-crash-reporting.md` §10（11-29 可行性验证）、§8.2「环境变量（12-03 起不处理）」
 > 依据：sentry-native 0.17.7 源码（`packages/docext/native/build/_deps/sentry-src`，即 CMake 拉下来的那一份）、docs.sentry.io「Backend Tradeoffs」与「Native backend」两页
 
@@ -109,6 +109,33 @@ DSN 指向本机的假 Sentry（11-29 用过的那种，`http://publickey123@127
 ### 4.2 Linux 与 Windows
 
 Linux（Docker 或阿里云）与 Windows（阿里云 A10 / 虚拟机）的第 1–4 项，Linux 另加「没装 libcurl 时守护进程照常启动，只是发不出崩溃」，放到实施后的 CI 首跑时做。Linux 第 4 项不过时，先试 `CHAIN_AT_START`，还不过就沿用 `--disable-wasm-trap-handler`。
+
+**Linux 实测（12-03，阿里云东京 `ecs.e-c1m2.xlarge` 抢占式，4 vCPU / 8 GB，Ubuntu 24.04、glibc 2.39、Node 24.22.0）**：在机器上用提交 `6d0de3b6` 的源码按发布工作流的做法从头构建 docext，用法与 §5.1 相同（真实 `docext.node` 在工作线程上用 MuPDF 渲染一页后崩溃），假 Sentry 跑在同一台机器上。
+
+| 项 | 结果 |
+|---|---|
+| 链接 | `docext.node` 与 `sentry-crash` 都不链接 libcurl；`sentry-crash` 3.6 MB（带调试信息，未裁剪） |
+| 1. 崩溃当时就发 | 过：崩溃线程 41 帧，40 帧靠 CFI（libunwind 远程读 DWARF）展开，比 macOS 的帧指针更可靠；面包屑、release、user、tags 都对 |
+| 2. 不带内存内容 | 过：各个标记都是 0 次，没有 `.dmp` |
+| 3. 关掉后不发 | 过 |
+| 4. WASM 越界 | 带参数时过。不带参数时，Linux 上同样被当成崩溃（SIGSEGV，进程退出并发出事件），所以三个平台都要这个参数 |
+| 5. 工作线程栈溢出 | 过：收到事件，崩溃线程 128 帧都展开了（macOS 上只有第 0 帧） |
+| 没有 libcurl | 过：把系统里的 libcurl 都移走后，崩溃报告照常开启，WASM 与提取照常；崩溃时发不出去，envelope 留在运行目录里，不影响进程本身 |
+
+`CHAIN_AT_START` 没有试：带参数后第 4 项已过，三个平台用同一个做法更简单。
+
+**Windows 实测（12-03，阿里云东京 `ecs.u1-c1m2.2xlarge` 抢占式，8 vCPU / 16 GB，Windows Server 2022、VS 2022 Build Tools、Node 24.22.0）**：同一份源码按发布工作流的做法构建，做法同上，崩溃用的小 addon 用 MSVC 编。
+
+| 项 | 结果 |
+|---|---|
+| 构建与链接 | 一次通过；`sentry-crash.exe` 217 KB、`sentry-wer.dll` 14 KB 都在 `docext.node` 旁边。两者都链接系统自带的 `WINHTTP.dll`，不需要 libcurl。MuPDF 照旧报 LNK4099（PDB 找不到），是遥测计划 §11.3 记过的老问题 |
+| 1. 崩溃当时就发 | 过：访问冲突（0xC0000005）后收到事件；崩溃线程前 4 帧（`compare_and_crash ← qsort ← CrashHere ← node.exe`）由 StackWalk64 按 PE 展开信息给出，之后 7 帧没有模块，是 V8 JIT 代码，Windows 上 StackWalk64 走不过去。release、user、tags、面包屑都对；13 个线程、41 个模块带 PDB 的 debug ID |
+| 2. 不带内存内容 | 过：各个标记都是 0 次，没有 `.dmp` |
+| 3. 关掉后不发 | 过 |
+| 4. WASM 越界 | 过，**不带参数也过**：Windows 上 V8 用向量化异常处理，排在 sentry 前面，所以不冲突。参数在 Windows 上不必要，但也不碍事，三个平台照旧统一带上 |
+| 5. 工作线程栈溢出 | **不过**：进程以 0xC0000005 退出，没有事件。Windows 上备用信号栈的函数什么也不做；栈溢出时 sentry 的异常处理程序也没有栈可用。sentry-native 0.17.7 在调用初始化的线程上用 `SetThreadStackGuarantee` 保留了一段栈，但工作线程没有。修法是在 `install_signal_stack()` 的 Windows 分支里对当前线程调用 `SetThreadStackGuarantee`（约 64 KB），与 POSIX 分支对称；未实施，记为已知漏报，supervisor 照样会记下退出码 |
+
+V8 JIT 帧之后断链也只影响 Windows 上「崩溃发生在 JS 调用进原生代码」这一种情形的后半截：出事的原生帧都在，最关心的那几帧能看到。
 
 ## 5. B 的实施
 
