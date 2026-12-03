@@ -59,3 +59,30 @@ shows a modest component gain; actual-route quality/diversity acceptance and the
 
 Artifacts: `work/es-experiment/source-parent-corpus-v1/text-embedding-corpus-v1/`
 contains controls, clone manifests, request/progress logs and raw MCP feedback.
+
+## 2026-12-03 update: the prefix follows the model
+
+The instruction is now recorded and applied whenever an OpenAI-compatible
+endpoint serves Qwen3-Embedding-8B, matched by model name without organisation
+or gateway prefix and case (`embeddingModelKey`, shared with `sameVectorSpace`).
+The vLLM messages format still sends no prefix. Before this change, the same
+model behind another endpoint embedded queries without the prefix while its
+identity still matched the existing index.
+
+The check used OpenCode Go's `qwen3-embedding-8b` through the local gateway,
+against SiliconFlow on texts sampled from the 3,628-work library, through the
+production provider:
+
+- 64 documents in one request return 4,096 dimensions and correct indices
+  (reversed order reproduces each vector with cosine 1.000000; 19,708 tokens).
+- Against SiliconFlow, documents reach cosine 0.9933 to 0.9978 (median 0.9972)
+  and prefixed queries 0.9962 to 0.9969: close, but not the 0.9999 of repeated
+  SiliconFlow calls, so the two services do not run identical inference.
+- Ranking 80 full-text candidates per query from SiliconFlow document vectors,
+  OpenCode Go query vectors keep the top 20 unchanged for all eight queries and
+  the top 10 at 0.9 to 1.0 overlap. Without the prefix, overlap falls to 0.5 to
+  0.9 (top 10) and 0.35 to 0.9 (top 20).
+
+Switching the daily library's embedding endpoint to OpenCode Go therefore needs
+no reindex. Its embedding models are charged at list price against the shared
+Go allowance, and it offers no reranker.
