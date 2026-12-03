@@ -92,7 +92,7 @@
 - **开源发布**（`docs/plans/2026-11-23-open-source-release.md`、`2026-11-24-public-docs-website.md`）：已定完全开源与双仓分离方案，`website/` 骨架已建，docext 0.5.1 已对齐原生 API；剩余编写公开版 `CLAUDE.md`、清理代码内私有文档引用、密钥扫描、完善文档站内容与部署、补充免编译原生库 CI 及拆仓时模型迁至 Hugging Face。
 - **远程部署（双机接力阶段 1）**（`docs/plans/2026-11-23-multi-device-sync-design.md`）：单服务器远程部署与鉴权已实施并修订；剩余执行 §5 阶段 1 验收、按 token 方案更新 §4.1 文档，以及未排期的移动端 PWA 与同步盘数据目录风险提示（阶段 2 S3 同步搁置）。
 - **统一推理运行时**（`docs/plans/2026-12-01-unified-inference-runtime.md`、`docs/reports/2026-12-02-unified-ort-review.md`）：四个本地模型已统一收口至 docext 内置 ORT 1.31.1，docext 0.5.1 三平台构建与冒烟全绿并已合入 `feat/telemetry`；剩余待 GitHub Actions 额度恢复后发布含生命周期修复的 docext 0.5.2，并与遥测分支一同合入 main。
-- **遥测与故障上报**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md`、`2026-12-03-native-crash-local-unwind.md`）：极简静默方案（Sentry + Mixpanel + R2）已在 `feat/telemetry` 实施并精简脱敏边界；剩余配置三方服务与 CI secrets（§8.5）、Windows/Linux crashpad 实测、跨境告知口径，以及本机调用栈回溯等 §11 待定项。
+- **遥测与故障上报**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md`、`2026-12-03-native-crash-local-unwind.md`）：极简静默方案（Sentry + Mixpanel + R2）已在 `feat/telemetry` 实施并精简脱敏边界；原生崩溃 12-03 改用 sentry-native `native` 后端，在本机展开调用栈、崩溃当时发、不带 minidump，守护进程以 `--disable-wasm-trap-handler` 启动（macOS 已验证，待随 docext 发版）。剩余配置三方服务与 CI secrets（§8.5）、Windows/Linux 原生崩溃复测、跨境告知口径及 §11 待定项。
 - **机构代理预设**（`docs/plans/2026-11-30-institution-proxy-presets.md`）：未排期；拟参考 MIT 开源实现扩展高校 WebVPN 与多类型代理选校及双向还原。
 - **新手引导重设计**（`docs/plans/2026-11-30-onboarding-redesign.md`）：未排期；拟重构为分步首启并与模型后台下载协同，同步将遥测目录由数据目录迁出并固定于系统应用数据目录。
 

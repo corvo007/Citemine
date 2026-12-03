@@ -1,7 +1,7 @@
 # 原生崩溃改为本机回溯、只发调用栈
 
 > 日期：2026-12-03
-> 状态：12-03 用户定先验证 B（native 后端）。macOS 验证见 §4.1：5 项中第 4 项（WASM 越界）不过，加 `--disable-wasm-trap-handler` 后过；待用户定是否接受这个参数（§6）。未动产品代码
+> 状态：12-03 用户定先验证 B（native 后端），macOS 验证见 §4.1；同日用户接受 `--disable-wasm-trap-handler`，按 §5 实施（提交 `6d0de3b6`），真实 docext 构建上的复测见 §5.1。剩：随下一次 docext 发版到用户手里（§6 第 3 条）、Linux 与 Windows 复测（§4.2）、真实 Sentry 项目上的符号化
 > 上游：`docs/plans/2026-11-29-telemetry-and-crash-reporting.md` §10（11-29 可行性验证）、§8.2「环境变量（12-03 起不处理）」
 > 依据：sentry-native 0.17.7 源码（`packages/docext/native/build/_deps/sentry-src`，即 CMake 拉下来的那一份）、docs.sentry.io「Backend Tradeoffs」与「Native backend」两页
 
@@ -133,6 +133,29 @@ Linux（Docker 或阿里云）与 Windows（阿里云 A10 / 虚拟机）的第 1
 
 **文档**：完成后更新遥测计划的 §3.5、§8.2（环境变量一段）、§8.5（「Store Native Crash Reports」这条不再需要；crashpad 实测那条改成 native 后端）和 §10.4，以及 CLAUDE.md 的遥测条目。
 
+### 5.1 实施记录（12-03）
+
+与上面的清单相比，有三处改动：
+
+- **父进程不配传输**：`crash_reporting.cpp` 调了 `sentry_options_set_transport(nullptr)`，所以守护进程这边不会去加载 libcurl，`sentry-crash` 用自己的传输发送。`SENTRY_TRANSPORT` 沿用平台默认，不在 CMake 里写。
+- **备用信号栈**：不只给抽取线程配，加载 addon 的每个线程（抽取、语篇、主线程）都配一块，在 addon 初始化时装上，环境结束时释放。线程原本已有备用栈的（Node 的主线程），就保留原来那块。sentry-native 在调用初始化的线程上会换成它自己的栈，这种情况下释放时不去动它。Windows 上这两个函数什么也不做。
+- **Docker**：`ENTRYPOINT` 也带上 `--disable-wasm-trap-handler`。
+
+**和 Gemini 未提交改动的关系**：`crash_reporting.cpp`、`addon.cpp`、`api.h`、`index.ts`、`types.ts`、`Lib/Native/CrashReporting.ts` 六个文件里，工作区还有 Gemini 删掉 `scrubEnvironmentValues` 的改动，没有提交。这次只提交了我自己改的部分，Gemini 的改动原样留在工作区，提交后的版本单独做过语法检查。
+
+**在真实 docext 构建上复测**（macOS arm64，Node 24.22.0，带 `--disable-wasm-trap-handler`；构建在 `$TMPDIR/opencode/native-probe/docext-build`，没有动仓库里的构建目录和 :3000 上的服务）：做法与 §4.1 相同，只是用的是真的 `docext.node`。它在工作线程上加载，先用 MuPDF 渲染一页，再让同一线程崩溃。
+
+| 项 | 结果 |
+|---|---|
+| 链接 | `docext.node` 与 `sentry-crash` 都只链接系统库，没有 libcurl；`sentry-crash` 614 KB（未裁剪）；`docext.node` 里只剩两个 crashpad 字样的空选项函数 |
+| 1. 崩溃当时就发 | 过：工作线程崩溃 38 帧，从崩溃函数经 `node::worker::Worker::Run` 一直连到 `libsystem_pthread`；面包屑是「MuPDF page 0 at zoom 2.000000」，release、user、tags 都对；`docext.node` 的 debug ID 与 `dwarfdump --uuid` 一致，Sentry 可以按它找符号 |
+| 2. 不带内存内容 | 过：各个标记都是 0 次，没有 `.dmp` |
+| 3. 关掉后不发 | 过 |
+| 4. WASM 越界 | 过：照常抛 `RuntimeError`，进程不退出，没有事件 |
+| 5. 工作线程栈溢出 | 过：靠 addon 自动配的备用栈收到 SIGBUS 事件，崩溃线程只有第 0 帧 |
+
+开发启动方式（`selfInvocation` 经 tsx）带上新参数后运行 `--version` 正常。类型检查、lint、格式检查都通过。
+
 **这次不做**：
 
 - `dump_syms` → `.sym` → R2 的自建符号化：Sentry SaaS 用现有的调试文件上传就能符号化，换后端时随 §11.1 一起定。
@@ -141,5 +164,5 @@ Linux（Docker 或阿里云）与 Windows（阿里云 A10 / 虚拟机）的第 1
 ## 6. 待用户定
 
 1. ~~先验证 B 还是直接做 A~~：12-03 定先验证 B，macOS 结果见 §4.1。
-2. 是否接受守护进程一律以 `--disable-wasm-trap-handler` 启动（§4.1「出路」）。接受就继续 B；不接受就退回 A。
+2. ~~是否接受守护进程一律以 `--disable-wasm-trap-handler` 启动~~：12-03 接受，已实施（§5.1）。
 3. 发版时机：随 docext 0.5.2 一起发（0.5.2 在等 GitHub Actions 额度，统一推理运行时计划 §7），还是之后单独发 0.5.3。验证可以现在在本机做，不占 CI 分钟。

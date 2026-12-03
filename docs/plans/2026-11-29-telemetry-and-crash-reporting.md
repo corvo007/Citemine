@@ -128,7 +128,7 @@ MioSub 有 46 个事件、散在 main / renderer 几十处，`scripts/extract-an
 
 ### 3.5 原生崩溃
 
-守护进程被原生库搞崩时 Node 来不及发任何东西。supervisor 已经把退出码和 stderr 尾巴写进 `daemon.last-exit.json`（`Lib/Server/DaemonExit.ts`）。下一个守护进程启动时把这条记录作为 Sentry 事件补报一次（`reportedExitAt` 防重），stderr 尾巴同样过清洗。不在 supervisor 里加 Sentry：supervisor 要保持最小。
+守护进程被原生库搞崩时 Node 来不及发任何东西。supervisor 已经把退出码和 stderr 尾巴写进 `daemon.last-exit.json`（`Lib/Server/DaemonExit.ts`）。下一个守护进程启动时把这条记录作为 Sentry 事件补报一次（`reportedExitAt` 防重），stderr 尾巴同样过清洗。不在 supervisor 里加 Sentry：supervisor 要保持最小。带调用栈的原生事件不经过这里，崩溃当时就由 docext 的 `sentry-crash` 发出（12-03，§10.4）。
 
 ### 3.6 不做的
 
@@ -241,17 +241,17 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 | --- | --- | --- |
 | Sentry（守护进程） | 错误 + 源码行（7 行上下文）+ 局部变量 + 200 条面包屑（pino 第三路流 `LogBridge.ts`）+ warn/error 作 Sentry Logs；上游失败（`PROVIDER_ERROR` / `TIMEOUT` / 限流）也报；只有输入 / 配置类预期错误与 AbortError 不报 | `Lib/Telemetry/Sentry.ts` |
 | Sentry（页面） | 错误、React 组件栈、点击 / 跳转 / fetch 面包屑、5xx 请求；经 `/api/telemetry/sentry` 隧道，由守护进程清洗 | `frontend/src/Features/Telemetry/` |
-| Sentry（原生） | crashpad minidump，release / user / session 与 JS SDK 相同 | docext `crash_reporting.cpp`、`Lib/Native/CrashReporting.ts` |
+| Sentry（原生） | 12-03 起：sentry-native `native` 后端在本机展开调用栈，崩溃当时由 `sentry-crash` 发出事件（帧、寄存器、模块、面包屑），不带 minidump；release / user / session 与 JS SDK 相同（`docs/plans/2026-12-03-native-crash-local-unwind.md`） | docext `crash_reporting.cpp`、`Lib/Native/CrashReporting.ts` |
 | Mixpanel | `app_started`（provider / 模型 / 库）、`query_completed`（问题、阶段耗时、证据数、`run_file`）、`pipeline_step`、`llm_call`（模型、token、首 token 与总耗时、finish_reason）、`embedding_call`、`rerank_call`、`ocr_call`、每条持久化 DR 事件 `dr_event`、`settings_changed`（旧 → 新，凭证只记 set/changed/cleared）、`mcp_tool_called`（参数与返回）、`page_viewed`、`ui_clicked`、`error_shown`、`provider_attempts` / `api_requests` 聚合 | `fetch` 直连 `api.mixpanel.com/track`，属性扁平、字符串截 255 字节 |
 | Run collector（R2） | 每次快搜 / DR / 追问结束一份 gzip JSON：存储的 query 行、证据与段落、回答 / 报告、内存里的 trace（`takeTrace`）、DR 事件日志与参考文献 | `Lib/Telemetry/RunUpload.ts`（磁盘 outbox，单文件 ≤8 MB、outbox ≤200 MB、10 分钟重试）→ `collector/`（Worker 校验 install ID、key 路径、大小、gzip JSON 与头一致，按安装限流 60/分钟） |
 
 凭证清洗在一处（`Lib/Telemetry/Scrub.ts`）：已配置的 key 原文、key 形状正则、凭证字段名、URL 凭证；作用于事件消息 / 异常值 / 面包屑 / 上下文 / 局部变量 / Sentry Log 属性 / Mixpanel 属性 / 运行文件（源码行与 pre/post context 12-03 起不再清洗）。
 
-**环境变量（12-03 起不处理）**：11-29 实测 minidump 会采到环境变量的值，`delete process.env.X` 只调 `unsetenv`、值的字节仍留在主线程栈顶的初始环境区（删除后崩溃的 dump 里仍有 `MARKER_SECRET=shouldNotTravel`）。当时加了白名单裁剪 + docext `scrubEnvironmentValues` 原地清零 + `envSecret()` 间接读取；12-03 用户判定为过度防御，全部删除（`Lib/Telemetry/Environment.ts`、docext 导出、启动时的裁剪步骤）。现状：从命令行启动守护进程时，shell 里别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）会随原生崩溃的 minidump 上传；macOS 桌面版由 Finder 启动，拿不到 shell 里 export 的变量，Windows 写进用户环境变量的密钥照样在（Windows dump 是否带环境块未验证）。根治是 §10.4（本机回溯、内存不出本机），不再加补丁。
+**环境变量（12-03 起不处理）**：11-29 实测 minidump 会采到环境变量的值，`delete process.env.X` 只调 `unsetenv`、值的字节仍留在主线程栈顶的初始环境区（删除后崩溃的 dump 里仍有 `MARKER_SECRET=shouldNotTravel`）。当时加了白名单裁剪 + docext `scrubEnvironmentValues` 原地清零 + `envSecret()` 间接读取；12-03 用户判定为过度防御，全部删除（`Lib/Telemetry/Environment.ts`、docext 导出、启动时的裁剪步骤）。现状：从命令行启动守护进程时，shell 里别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）会随原生崩溃的 minidump 上传；macOS 桌面版由 Finder 启动，拿不到 shell 里 export 的变量，Windows 写进用户环境变量的密钥照样在（Windows dump 是否带环境块未验证）。根治是 §10.4（本机回溯、内存不出本机），不再加补丁。12-03 已实施（`native` 后端，不写 minidump，提交 `6d0de3b6`）：实测各标记 0 次，随下一次 docext 发版到用户手里；在那之前，用户装的 0.5.1 仍是 crashpad。
 
 **source map**：`scripts/sourcemaps.mjs`，只在有 `SENTRY_AUTH_TOKEN`（tag 构建）时产出 map，`sentry-cli sourcemaps inject` 写 debug ID、上传、删除 map；SEA 在打 blob 之前做。没用 `@sentry/esbuild-plugin`：同一件事三处构建（daemon、SEA 三个入口、vite）共用一个脚本更简单。
 
-**原生调试符号**：docext 带 `-g` / `/Zi` 编译；发布工作流拆出 dSYM / `.debug` / PDB 上传 Sentry（`--include-sources`），发出的二进制 strip。sentry-native 用 `SENTRY_TRANSPORT=none`（崩溃由 crashpad_handler 自己上传，SDK 传输用不到，省掉 libcurl 依赖）。
+**原生调试符号**：docext 带 `-g` / `/Zi` 编译；发布工作流拆出 dSYM / `.debug` / PDB 上传 Sentry（`--include-sources`），发出的二进制 strip。sentry-native 用 `SENTRY_TRANSPORT=none`（崩溃由 crashpad_handler 自己上传，SDK 传输用不到，省掉 libcurl 依赖）。12-03 换成 `native` 后端后，`sentry-crash` 用平台默认传输，libcurl 运行时才加载，`docext.node` 与 `sentry-crash` 都不链接它。
 
 ### 8.3 验证（11-29，临时数据目录，未碰仓库 `data/`）
 
@@ -269,14 +269,14 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 需要用户做：
 
-1. Sentry（org `corvo007`，建议 DE 区）建项目 `citemine`，拿 DSN；项目设置里关掉 **Store Native Crash Reports**（minidump 里有内存原文，只用于符号化即可，不必长期存）。建 auth token（`project:releases`、`project:write`）。
+1. Sentry（org `corvo007`，建议 DE 区）建项目 `citemine`，拿 DSN；项目设置里关掉 **Store Native Crash Reports**（minidump 里有内存原文，只用于符号化即可，不必长期存；12-03 改用 `native` 后端后不再发 minidump，这条只对仍装着 docext 0.5.1 的用户有用）。建 auth token（`project:releases`、`project:write`）。
 2. Mixpanel 建项目，拿 token。
 3. Cloudflare：R2 建桶 `citemine-runs`，域名接入，按 `collector/README.md` 改路由并 `yarn deploy`；建 R2 生命周期规则（如 180 天）。
 4. GitHub secrets：`CITEMINE_SENTRY_DSN`、`CITEMINE_MIXPANEL_TOKEN`、`CITEMINE_RUN_COLLECTOR_URL`、`SENTRY_AUTH_TOKEN`。
 
 未做 / 未验证：
 
-- Windows 与 Linux 上的 crashpad：未构建未实测。Linux 上 crashpad 与 Node 的 WebAssembly trap handler 冲突（electron#56047），需要 SEA 以 `--disable-wasm-trap-handler` 启动（Node SEA 配置的 `execArgv`，要求 Node ≥ 25 / 24.x 的支持情况待查），或在 Linux 上先不启用原生崩溃上报。macOS 上实测 crashpad 后 WASM 越界仍正常抛错。
+- （12-03 起换成 `native` 后端，守护进程三个平台都以 `--disable-wasm-trap-handler` 启动；Windows 与 Linux 复测见 `docs/plans/2026-12-03-native-crash-local-unwind.md` §4.2。下面是 crashpad 时的记录。）Windows 与 Linux 上的 crashpad：未构建未实测。Linux 上 crashpad 与 Node 的 WebAssembly trap handler 冲突（electron#56047），需要 SEA 以 `--disable-wasm-trap-handler` 启动（Node SEA 配置的 `execArgv`，要求 Node ≥ 25 / 24.x 的支持情况待查），或在 Linux 上先不启用原生崩溃上报。macOS 上实测 crashpad 后 WASM 越界仍正常抛错。
 - docext 要发 0.5.1 才带 crashpad；CircleCI 用的已发布 0.5.0 运行时没有这些导出，守护进程会记一条 warn 并跳过。
 - 法务（§6.2）在内容全收后更重要：问题原文与论文标题跨境传到 Sentry / Mixpanel / R2，PIPL / GDPR 下需要更明确的告知，发版前请用户定。
 - 送达率（§5.3）照旧上线后看；run collector 走自有域名，Sentry / Mixpanel 仍直连。
@@ -349,7 +349,7 @@ minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于�
 
 ### 10.4 方案（待用户定）
 
-> 12-03：实施计划见 `docs/plans/2026-12-03-native-crash-local-unwind.md`。它另提了一条路：把 sentry-native 换成 `native` 后端，崩溃时在本机展开调用栈、不写 minidump。推荐先验证这条，不过再按下面的原方案做。
+> 12-03：没有采用下面的原方案，改为把 sentry-native 换成 `native` 后端：崩溃时在本机展开调用栈、当时就发、不写 minidump。macOS 上验证通过后已实施（提交 `6d0de3b6`），见 `docs/plans/2026-12-03-native-crash-local-unwind.md`。下面的原方案留作退路。
 
 1. `crashpad` 不变，上传同意固定关；`minidump-stackwalk` 作第三个随包可执行文件（预编译约 11 MB，xz 后 3.2 MB；要更小可用 `minidump-processor` crate 编进 docext 或单独的小工具）。
 2. 守护进程下次启动（§3.5 的 DaemonCrash 补报处）：`--json --use-local-debuginfo` 回溯 → 抽成只有栈的事件，合并 `__sentry-event` 与 `daemon.last-exit.json` → 走 Worker；原 dump 删除。用户可在反馈表单里勾选附带原始 dump。
