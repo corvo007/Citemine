@@ -176,6 +176,7 @@ async function writeSingleSection(
     (content) => validateWriterSectionProse(content, currentSection.title, { forbidH3: position !== "body" }),
     `Section "${currentSection.title}"`,
     500,
+    result.proseError,
   );
 
   const emit = ctx.emitDrEvent ?? ctx.write;
@@ -288,6 +289,7 @@ async function writeChapterLead(
     (content) => validateChapterLeadProse(content, currentSection.title),
     `Chapter lead "${currentSection.title}"`,
     80,
+    result.proseError,
   );
 
   const emit = ctx.emitDrEvent ?? ctx.write;
@@ -426,6 +428,7 @@ async function writeSubsectionWithAgentLoop(
     (content) => validateWriterSubsectionProse(content, sub.title),
     `Subsection "${sub.title}"`,
     200,
+    result.proseError,
   );
 
   const emit = ctx.emitDrEvent ?? ctx.write;

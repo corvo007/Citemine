@@ -26,6 +26,7 @@ export const sseEventTypeSchema = z.enum([
   "dr_agent_text",
   "dr_agent_thinking",
   "dr_agent_done",
+  "dr_agent_failed", // An agent that stopped on an error while the run went on, with the error
   "dr_agent_status",
   "dr_evaluation",
   "dr_progress",

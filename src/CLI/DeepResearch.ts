@@ -214,6 +214,10 @@ export function registerDrCommands(program: Command): void {
               out(`${D}[${elapsed()}]${X} ${d.agentId} done`);
             }
           },
+          dr_agent_failed: (data) => {
+            const d = data as { agentId: string; error: string };
+            out(`${D}[${elapsed()}]${X} ${R}${d.agentId} failed:${X} ${d.error}`);
+          },
           dr_evaluation: (data) => {
             const d = data as { sufficient?: boolean; gaps?: unknown[] };
             out(

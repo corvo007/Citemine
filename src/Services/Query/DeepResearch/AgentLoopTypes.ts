@@ -103,4 +103,6 @@ export interface AgentLoopResult {
   stats: AgentLoopStats;
   /** Present when todo-based termination occurred — Orchestrator reads completedOutputs() */
   todoState?: TodoState;
+  /** The error of the prose step's last call, when it ended on one: why a caller finds no prose. */
+  proseError?: string;
 }

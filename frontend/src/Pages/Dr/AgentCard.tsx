@@ -27,7 +27,7 @@ const ROLE_KEYS = {
   revision: "drTimeline.roleRevision",
 } as const;
 
-type RunStatus = "running" | "done" | "stopped";
+type RunStatus = "running" | "done" | "failed" | "stopped";
 
 /** One agent's run: who it is, what it was asked, how it ended, and every step it took. */
 export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean }) {
@@ -50,7 +50,8 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
     while (parent != null && !/auto|scroll/u.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
     setScrollParent(parent ?? undefined);
   }, []);
-  const status: RunStatus = run.done != null ? "done" : finished || run.interrupted ? "stopped" : "running";
+  const status: RunStatus =
+    run.done != null ? "done" : run.failure != null ? "failed" : finished || run.interrupted ? "stopped" : "running";
   const { role, ordinal } = agentRole(run.agentId);
   const label = role === "other" ? run.agentId : t(ROLE_KEYS[role], { n: ordinal });
   const subtitle = run.subQuestion ?? run.sectionTitle;
@@ -79,6 +80,11 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
                 className="mt-1 block break-words text-xs leading-relaxed text-ink-2"
               >
                 {subtitle}
+              </span>
+            )}
+            {run.failure != null && run.failure.length > 0 && (
+              <span className="mt-1 block whitespace-pre-line break-words text-xs leading-relaxed text-danger">
+                {run.failure}
               </span>
             )}
             {run.toolCounts.length > 0 && (
@@ -129,6 +135,7 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
 function StatusBadge({ status }: { status: RunStatus }) {
   const { t } = useTranslation();
   if (status === "done") return <Badge tone="ok">{t("drTimeline.statusDone")}</Badge>;
+  if (status === "failed") return <Badge tone="danger">{t("drTimeline.statusFailed")}</Badge>;
   if (status === "stopped") return <Badge tone="neutral">{t("drTimeline.statusStopped")}</Badge>;
   return (
     <Badge tone="accent">

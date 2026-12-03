@@ -250,6 +250,10 @@ export async function runAgentLoop(opts: {
     return resp;
   }
 
+  /** Set when the prose step's last call failed. The run goes on (a malformed revision is discarded,
+   *  not fatal), but a caller that then finds no prose names this error instead of only its own check. */
+  let proseError: string | undefined;
+
   async function runOptionalPreSummaryStep(
     context: string,
     initialResponse?: LlmToolResponse,
@@ -263,6 +267,7 @@ export async function runAgentLoop(opts: {
     for (; proseAttempt < 2; proseAttempt++) {
       try {
         response ??= await runTextStep(prompt, "prose");
+        proseError = undefined;
         const validationIssue =
           response.text.length < 100
             ? `response is only ${response.text.length} characters`
@@ -281,9 +286,10 @@ export async function runAgentLoop(opts: {
       } catch (err) {
         if (isAborted()) throw err;
         if (err instanceof ServiceDownError) throw err;
+        proseError = err instanceof Error ? err.message : String(err);
         log.warn(
           { module: "AgentLoop" },
-          `${ctx.agentId} ${context}prose step failed (attempt ${proseAttempt + 1}/2): ${err instanceof Error ? err.message : String(err)}`,
+          `${ctx.agentId} ${context}prose step failed (attempt ${proseAttempt + 1}/2): ${proseError}`,
         );
         response = undefined;
       }
@@ -554,6 +560,7 @@ export async function runAgentLoop(opts: {
         reason: "no_tools",
         stats,
         todoState: ctx.todoState,
+        ...(proseError != null ? { proseError } : {}),
       };
     }
     consecutiveTextSteps = 0; // Reset on tool usage
@@ -741,7 +748,14 @@ export async function runAgentLoop(opts: {
       stats.totalDurationMs = Date.now() - loopStart;
       finalizeStats(stats, modelCaps);
       logStats(ctx.agentId, stats, ctx.tracer, agentTid);
-      return { messages, lastResponse: summaryResp, reason: "todo_complete", stats, todoState: ctx.todoState };
+      return {
+        messages,
+        lastResponse: summaryResp,
+        reason: "todo_complete",
+        stats,
+        todoState: ctx.todoState,
+        ...(proseError != null ? { proseError } : {}),
+      };
     }
 
     stats.stepTimings.push({
@@ -763,5 +777,12 @@ export async function runAgentLoop(opts: {
   stats.totalDurationMs = Date.now() - loopStart;
   finalizeStats(stats, modelCaps);
   logStats(ctx.agentId, stats, ctx.tracer, agentTid);
-  return { messages, lastResponse: maxStepsLastResp, reason: "max_steps", stats, todoState: ctx.todoState };
+  return {
+    messages,
+    lastResponse: maxStepsLastResp,
+    reason: "max_steps",
+    stats,
+    todoState: ctx.todoState,
+    ...(proseError != null ? { proseError } : {}),
+  };
 }

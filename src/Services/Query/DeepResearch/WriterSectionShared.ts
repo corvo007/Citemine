@@ -169,6 +169,8 @@ export function extractMatchedUnitFromMessages(
   validator: (content: string) => { text: string | null; issue: string | null },
   unitLabel: string,
   minChars: number,
+  /** The agent loop's proseError: a prose call that failed is the reason, not a check that never ran. */
+  proseError?: string,
 ): { proseText: string; handoffNote: string } {
   const rejectionReasons: string[] = [];
   for (let i = messages.length - 1; i > firstEvidenceIdx; i--) {
@@ -188,7 +190,12 @@ export function extractMatchedUnitFromMessages(
       handoffNote: extractHandoffFromText(msg.content),
     };
   }
-  const details = [...new Set(rejectionReasons)].slice(0, 4).join("; ");
+  const details = [
+    ...(proseError != null ? [`the last prose call failed: ${proseError}`] : []),
+    ...new Set(rejectionReasons),
+  ]
+    .slice(0, 4)
+    .join("; ");
   throw new WriterCitationInvariantError(
     `${unitLabel} produced no valid post-evidence prose${details.length > 0 ? `: ${details}` : ""}`,
   );

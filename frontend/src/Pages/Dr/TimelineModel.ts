@@ -38,6 +38,8 @@ export interface AgentRun {
   toolCounts: Array<[string, number]>;
   /** dr_agent_done payload once the agent has finished. */
   done: Record<string, unknown> | null;
+  /** The error an agent stopped on while the run went on (dr_agent_failed). */
+  failure: string | null;
   /** The run stopped before it finished, and a resume started the run again after it. */
   interrupted: boolean;
 }
@@ -65,7 +67,13 @@ const SILENT_PHASES = new Set([
   "writing_abstract",
 ]);
 const SILENT_TYPES = new Set(["dr_agent_status", "dr_role_handoff", "dr_review_start", "dr_revision_start"]);
-const AGENT_EVENT_TYPES = new Set(["dr_agent_start", "dr_agent_tool", "dr_todo_update", "dr_agent_done"]);
+const AGENT_EVENT_TYPES = new Set([
+  "dr_agent_start",
+  "dr_agent_tool",
+  "dr_todo_update",
+  "dr_agent_done",
+  "dr_agent_failed",
+]);
 /** The todo snapshot in dr_todo_update carries what a manage_todo call changed. */
 const UNCOUNTED_TOOLS = new Set(["manage_todo", "batch_execute"]);
 
@@ -97,17 +105,18 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
       steps: [],
       toolCounts: [],
       done: null,
+      failure: null,
       interrupted: false,
     };
     latestRun.set(agentId, run);
     blocks.push({ kind: "agent", key: run.key, run });
     return run;
   };
-  // A finished or interrupted run takes no more work: the evaluator of round 2, or a writer's section
-  // written again after a resume, is a new card.
+  // A finished, failed or interrupted run takes no more work: the evaluator of round 2, or a writer's
+  // section written again after a resume, is a new card.
   const runForWork = (agentId: string): AgentRun => {
     const current = latestRun.get(agentId);
-    return current == null || current.done != null || current.interrupted ? openRun(agentId) : current;
+    return current == null || isEnded(current) ? openRun(agentId) : current;
   };
 
   for (const item of items) {
@@ -125,7 +134,7 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
       if (phase === "researching" && typeof data.round === "number") round = data.round;
       // Whatever had not finished when the run stopped was cut off there; the resume starts it anew.
       if (phase === "resumed") {
-        for (const run of latestRun.values()) if (run.done == null) run.interrupted = true;
+        for (const run of latestRun.values()) if (!isEnded(run)) run.interrupted = true;
       }
       if (STAGE_PHASES.has(phase)) blocks.push({ kind: "stage", key: `stage-${event.seq}`, phase, data, round });
       else blocks.push({ kind: "milestone", key: `event-${event.seq}`, event });
@@ -183,13 +192,17 @@ function applyAgentEvent(
   if (event.type === "dr_agent_start") {
     // A start after earlier work (a resumed run restarts its agents) opens a fresh card.
     const current = runs.latestRun.get(agentId);
-    const fresh = current != null && current.done == null && !current.interrupted && current.steps.length === 0;
+    const fresh = current != null && !isEnded(current) && current.steps.length === 0;
     const run = fresh ? current : runs.openRun(agentId);
     run.subQuestion = typeof data.subQuestion === "string" ? data.subQuestion : null;
     return;
   }
   if (event.type === "dr_agent_done") {
     (runs.latestRun.get(agentId) ?? runs.openRun(agentId)).done = data;
+    return;
+  }
+  if (event.type === "dr_agent_failed") {
+    (runs.latestRun.get(agentId) ?? runs.openRun(agentId)).failure = typeof data.error === "string" ? data.error : "";
     return;
   }
   const run = runs.runForWork(agentId);
@@ -215,6 +228,11 @@ function applyAgentEvent(
     return;
   }
   run.steps.push({ kind: "tool", key, tool, callId, detail, progress: [] });
+}
+
+/** The run takes no more work: it finished, failed, or a resume cut it off. */
+function isEnded(run: AgentRun): boolean {
+  return run.done != null || run.failure != null || run.interrupted;
 }
 
 function runsOf(blocks: TimelineBlock[]): AgentRun[] {

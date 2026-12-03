@@ -306,6 +306,7 @@ export async function deepResearchExecute(
                   if (!roundAbort.signal.aborted) throw err;
                 }
                 if (roundAbort.signal.aborted) return failedStatus(task, "round aborted before start");
+                const agentId = `agent-r${round + 1}-${i + 1}`;
                 try {
                   const status = await runResearchAgent(
                     task,
@@ -313,7 +314,7 @@ export async function deepResearchExecute(
                     {
                       libraryId,
                       queryId,
-                      agentId: `agent-r${round + 1}-${i + 1}`,
+                      agentId,
                       write,
                       progress,
                       signal: roundSignal,
@@ -341,11 +342,12 @@ export async function deepResearchExecute(
                     roundAbort.abort(err);
                     throw err;
                   }
-                  log.warn(
-                    { module: "DR" },
-                    `Agent r${round + 1}-${i + 1} failed: ${err instanceof Error ? err.message : String(err)}`,
-                  );
-                  return recordRoundStatus(i, failedStatus(task, err instanceof Error ? err.message : "unknown error"));
+                  const reason = err instanceof Error ? err.message || err.name : String(err);
+                  log.warn({ module: "DR" }, `Agent ${agentId} failed: ${reason}`);
+                  // Its card says why it stopped. One stopped by a sibling's round abort is explained
+                  // by the run's own error.
+                  if (!roundAbort.signal.aborted) emitDrEvent("dr_agent_failed", { agentId, error: reason });
+                  return recordRoundStatus(i, failedStatus(task, reason));
                 }
               },
               { concurrency: drConfig.maxParallelAgents, stopOnError: false },

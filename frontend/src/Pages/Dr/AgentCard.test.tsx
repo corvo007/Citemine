@@ -14,6 +14,7 @@ it("windows expanded steps using the parent scroller and preserves disclosure st
     sectionTitle: null,
     toolCounts: [],
     done: {},
+    failure: null,
     interrupted: false,
     steps: Array.from({ length: 100 }, (_, i) => ({
       key: `step-${i}`,
@@ -64,6 +65,7 @@ it("shows a writer's prose and handoff without the fences its parser reads them 
     sectionTitle: "Intro",
     toolCounts: [],
     done: {},
+    failure: null,
     interrupted: false,
     steps: [
       note(1, "SECTION_PROSE_START\n## Intro\n\nThe body.\nSECTION_PROSE_ENDHANDOFF_START", false),
@@ -91,6 +93,7 @@ it("keeps an ingest's count on its line when the embedding line comes after it",
     sectionTitle: null,
     toolCounts: [],
     done: {},
+    failure: null,
     interrupted: false,
     steps: [{
       key: "event-1",
@@ -115,4 +118,22 @@ it("keeps an ingest's count on its line when the embedding line comes after it",
   fireEvent.click(screen.getByRole("button", { name: /agent-r1-1/u }));
   const step = await screen.findByTestId("agent-step");
   expect(step).toHaveTextContent(/2\/2.*·.*40/u);
+});
+
+it("says a researcher failed and shows the provider's error it stopped on", () => {
+  const error = "[LLM · relay · m] 403 relay: insufficient_user_quota";
+  const run: AgentRun = {
+    key: "agent-r1-1#0",
+    agentId: "agent-r1-1",
+    subQuestion: "Q1",
+    sectionTitle: null,
+    toolCounts: [],
+    done: null,
+    failure: error,
+    interrupted: false,
+    steps: [],
+  };
+  render(<AgentCard run={run} finished={false} />);
+  expect(screen.getByText("失败")).toBeInTheDocument();
+  expect(screen.getByText(error)).toBeInTheDocument();
 });

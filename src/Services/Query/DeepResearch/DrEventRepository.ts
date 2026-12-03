@@ -331,6 +331,7 @@ function deriveAgentStatus(eventType: SseEventType, data: unknown): Record<strin
       ...(record["stats"] != null ? { stats: record["stats"] } : {}),
     };
   }
+  if (eventType === "dr_agent_failed") return { agentId, status: "failed" };
   return null;
 }
 

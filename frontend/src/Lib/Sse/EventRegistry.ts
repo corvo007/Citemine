@@ -44,6 +44,7 @@ export const SSE_EVENT_CONSUMERS: Record<SseEventType, readonly SseConsumer[]> =
   dr_agent_text: ["deep-research"],
   dr_agent_thinking: ["deep-research"],
   dr_agent_done: ["deep-research"],
+  dr_agent_failed: ["deep-research"],
   dr_agent_status: ["deep-research"],
   dr_evaluation: ["deep-research"],
   dr_progress: ["deep-research"],

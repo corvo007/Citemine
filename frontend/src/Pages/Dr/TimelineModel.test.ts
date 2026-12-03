@@ -180,6 +180,23 @@ describe("DR timeline grouping", () => {
     ]);
   });
 
+  it("keeps the error a researcher failed on, which a later resume does not turn into an interruption", () => {
+    const error = "[LLM · relay · m] 403 insufficient_user_quota";
+    const timeline = events([
+      ["dr_agent_start", { agentId: "agent-r1-1", subQuestion: "Q1" }],
+      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "search_library", detail: '{"query":"a"}' }],
+      ["dr_agent_failed", { agentId: "agent-r1-1", error }],
+      ["dr_progress", { phase: "resumed", stage: "research_in_progress", round: 1 }],
+      ["dr_agent_start", { agentId: "agent-r1-1", subQuestion: "Q1" }],
+    ]);
+    const runs = buildTimeline(timeline, []).flatMap((block) => (block.kind === "agent" ? [block.run] : []));
+
+    expect(runs.map((run) => [run.key, run.failure, run.interrupted])).toEqual([
+      ["agent-r1-1#0", error, false],
+      ["agent-r1-1#1", null, false],
+    ]);
+  });
+
   it("marks the split redone from the user's plan changes", () => {
     const revised = (rows: Array<[string, Record<string, unknown>]>) =>
       buildTimeline(events(rows), []).flatMap((block) =>
