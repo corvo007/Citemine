@@ -37,6 +37,8 @@ import { FindProvider } from "@/Features/Find/FindProvider";
 import { ErrorBoundary } from "@/Components/ErrorBoundary";
 import { DOCK_MIN_PAGE_WIDTH, MIN_PAGE_BESIDE_PANEL, SourcePanel } from "@/Components/SourcePanel";
 import { RecentAnswers } from "@/Features/History/RecentAnswers";
+import { HistoryKindMenu } from "@/Features/History/HistoryKindMenu";
+import { useHistoryKind } from "@/Features/History/useHistoryKind";
 
 export interface DrawerState {
   open: boolean;
@@ -61,6 +63,7 @@ export function Layout() {
   const [historySearchOpen, setHistorySearchOpen] = useState(false);
   const historySearchTrigger = useRef<HTMLButtonElement>(null);
   const closeHistorySearch = useCallback(() => setHistorySearchOpen(false), []);
+  const [historyKind, setHistoryKind] = useHistoryKind();
   const [online, setOnline] = useState(() => navigator.onLine);
   const { i18n, t } = useTranslation();
   const location = useLocation();
@@ -227,6 +230,7 @@ export function Layout() {
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted hover:bg-surface-2 hover:text-ink">
               <Search size={16} />
             </button>}
+            {!collapsed && <HistoryKindMenu value={historyKind} onChange={setHistoryKind} />}
             {/* A wrapper hides it below lg: on the IconButton, "hidden" loses to its own inline-flex. */}
             <span className="hidden lg:contents">
               <IconButton
@@ -262,7 +266,7 @@ export function Layout() {
           )}
         </nav>
 
-        <RecentAnswers hidden={collapsed} retry={retries} onError={setRecentError}
+        <RecentAnswers hidden={collapsed} kind={historyKind} retry={retries} onError={setRecentError}
           searchOpen={historySearchOpen} onSearchClose={closeHistorySearch} searchTrigger={historySearchTrigger} />
 
         <div

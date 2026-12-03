@@ -162,7 +162,6 @@ export function Segmented<T extends string>({
   disabled = false,
   className,
   size = "sm",
-  label,
 }: {
   value: T;
   options: Array<{ value: T; label: string; icon?: LucideIcon; title?: string }>;
@@ -170,11 +169,9 @@ export function Segmented<T extends string>({
   disabled?: boolean;
   className?: string;
   size?: "xs" | "sm";
-  /** Names the group for screen readers when no visible heading does. */
-  label?: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("inline-flex rounded-md border border-line bg-surface-2 p-0.5", className)}>
+    <div role="radiogroup" className={cn("inline-flex rounded-md border border-line bg-surface-2 p-0.5", className)}>
       {options.map((option) => {
         const active = option.value === value;
         return (

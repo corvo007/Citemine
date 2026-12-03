@@ -27,7 +27,7 @@ function Shell() {
   const trigger = useRef<HTMLButtonElement>(null);
   return <>
     <button ref={trigger} onClick={() => setOpen(true)}>搜索回答</button>
-    <RecentAnswers hidden={false} retry={0} onError={onError} searchOpen={open}
+    <RecentAnswers hidden={false} kind="all" retry={0} onError={onError} searchOpen={open}
       onSearchClose={() => setOpen(false)} searchTrigger={trigger} />
     <output data-testid="route">{useLocation().pathname}</output>
   </>;
