@@ -139,7 +139,7 @@ Check for:
 - Process narration: prose about retrieval/verification steps, pipeline vocabulary (snapshot, cite-ready, frozen, source role, "this run", 本轮, 核验, 可引用), or listing unavailable sources in body prose (a conditional data-availability section is generated after revision)
 - Translationese & stiff audit jargon (for non-English reports only): enforce the non-English prose and terminology standard (${NON_ENGLISH_SCIENTIFIC_STYLE_RULE}) in both headings and paragraphs. Group pervasive translationese or bare English concept words across sections into one required minor/major issue with natural rewrites
 - Description outweighing interpretation and table-to-prose number replay: flag paragraphs that mostly list study-by-study results, cram raw \`±\`/CI dumps into the opening section, replay individual table cell values in surrounding prose, or spell out quantitative values/percentages/thresholds as Chinese numeral strings (e.g. 九成七, 一千, 三百七十二毫安时每克) instead of standard Arabic-numeral scientific notation; do NOT penalize normal Arabic-numeral percentages, thresholds, doses, or ranges that carry a clear scientific point
-- Reused metaphors across sections
+- Rhetorical metaphors or figurative extensions of technical terms (state mechanisms and facts directly; fixed discipline terms are fine without figurative extension)
   0 = pervasive AI patterns throughout, 1 = scattered issues, 2 = natural academic prose
 
 Report style problems as concrete issues. When a pattern runs through several sections, file one required issue that lists every affected section and quotes 2-3 example sentences with rewrites, so the revision can fix all of them.
