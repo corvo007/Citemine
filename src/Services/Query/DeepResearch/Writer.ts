@@ -410,15 +410,28 @@ export async function runWriter(
   sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
   activeHandoff = sourceReconciliation.handoff;
 
+  const extractFatalFinalFlags = (flags: readonly string[]): string[] =>
+    flags.filter(
+      (flag) =>
+        flag.startsWith("hallucinated_citations:") ||
+        flag.startsWith("invalid_section_structure:") ||
+        flag.startsWith("requested_domain_source_missing:") ||
+        flag.startsWith("section_cross_reference_labels:"),
+    );
+
   revisedSections = revisedSections.map((section) => ({ ...section, text: typeset(section.text) }));
-  const finalChecks = checkHardInvariants(revisedSections);
-  const fatalFinalFlags = finalChecks.stopFlags.filter(
-    (flag) =>
-      flag.startsWith("hallucinated_citations:") ||
-      flag.startsWith("invalid_section_structure:") ||
-      flag.startsWith("requested_domain_source_missing:") ||
-      flag.startsWith("section_cross_reference_labels:"),
-  );
+  let finalChecks = checkHardInvariants(revisedSections);
+  let fatalFinalFlags = extractFatalFinalFlags(finalChecks.stopFlags);
+  if (fatalFinalFlags.length > 0) {
+    log.warn(
+      { module: "Writer" },
+      `Final hard checks found ${fatalFinalFlags.length} fatal invariant(s) (${fatalFinalFlags.join("; ")}); running targeted repair pass`,
+    );
+    const repairOutcome = await runRevisionPass(revisedSections, [], finalChecks.issues);
+    revisedSections = repairOutcome.sections.map((section) => ({ ...section, text: typeset(section.text) }));
+    finalChecks = checkHardInvariants(revisedSections);
+    fatalFinalFlags = extractFatalFinalFlags(finalChecks.stopFlags);
+  }
   if (fatalFinalFlags.length > 0) {
     // Later passes carry no code-level issues, so a resume that kept the pass state would restore
     // these sections and fail the same way. Drop it: the resume's first pass then revises the kept

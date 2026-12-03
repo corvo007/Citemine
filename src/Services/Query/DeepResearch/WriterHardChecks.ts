@@ -30,8 +30,11 @@ function citedEvidenceKinds(text: string, evidenceRegistry: Map<string, DrEviden
   return kinds;
 }
 
-export function findBracketedSectionCrossReferences(sections: WrittenSection[]): string[] {
-  const normalizedTitles = sections.map((section) => normalizedSectionTitle(section.title));
+export function findBracketedSectionCrossReferences(
+  sections: WrittenSection[],
+  allSectionTitles?: readonly string[],
+): string[] {
+  const normalizedTitles = (allSectionTitles ?? sections.map((section) => section.title)).map(normalizedSectionTitle);
   const issues: string[] = [];
 
   for (const section of sections) {

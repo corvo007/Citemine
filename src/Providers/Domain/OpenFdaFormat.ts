@@ -134,7 +134,11 @@ export function formatDrugLabel(
         : JSON.stringify(label.rawRecord, null, 2)
       : lines.join("\n");
   const header = `[FDA SPL ${label.setId}] ${name}\n${label.dailymedUrl}\nVersion: ${label.version ?? "unknown"}; sections: ${options.raw === true ? "raw" : sections.join(",")}\nRegulatory context: ${labelRegulatoryContext(label)}. This SPL is not independent trial replication.`;
-  return `Accessed: ${accessDate ?? "unknown"}\n` + readEvidencePage(content, header, options);
+  const continueHint =
+    options.raw === true
+      ? `Continue with setId="${label.setId}", raw=true, and cursor=nextCursor (omit cursor if switching parameters).`
+      : `Continue with setId="${label.setId}", sections=${JSON.stringify(sections)}, and cursor=nextCursor (keep the exact same sections array; omit cursor to read different sections).`;
+  return `Accessed: ${accessDate ?? "unknown"}\n` + readEvidencePage(content, header, options, continueHint);
 }
 
 export function formatDrugLabelLookup(

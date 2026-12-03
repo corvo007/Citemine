@@ -27,7 +27,12 @@ function pageEnd(content: string, offset: number, limit: number): number {
 }
 
 /** Lossless text pages. Cursors bind to the exact selected content, including its record identity. */
-export function readEvidencePage(content: string, header: string, options: EvidenceRead = {}): string {
+export function readEvidencePage(
+  content: string,
+  header: string,
+  options: EvidenceRead = {},
+  continueHint = "Continue with the same record/section and cursor=nextCursor.",
+): string {
   const params = evidenceReadSchema.parse(options);
   const hash = createHash("sha256")
     .update(header + "\n" + content)
@@ -53,6 +58,6 @@ export function readEvidencePage(content: string, header: string, options: Evide
     header,
     content.slice(offset, end),
     JSON.stringify({ characters: content.length, offset, end, complete: nextCursor == null, nextCursor }),
-    nextCursor == null ? "End of selected content." : "Continue with the same record/section and cursor=nextCursor.",
+    nextCursor == null ? "End of selected content." : continueHint,
   ].join("\n\n");
 }

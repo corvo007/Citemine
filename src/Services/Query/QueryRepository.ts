@@ -188,7 +188,8 @@ export function finalizeQuery(
       duration: totalMs / 1000,
       candidateTrace: opts.candidateTrace != null ? JSON.stringify(opts.candidateTrace) : undefined,
       completedAt: new Date().toISOString(),
-      errorMessage: opts.errorMessage,
+      errorMessage: opts.errorMessage ?? null,
+      errorCode: opts.errorMessage != null ? undefined : null,
     })
     .where(eq(queries.id, queryId))
     .run();
@@ -197,7 +198,7 @@ export function finalizeQuery(
 /** Mark a Deep Research run done (its report is already saved) with its estimated LLM cost in USD. */
 export function completeDrQuery(queryId: string, cost: number | null): void {
   db.update(queries)
-    .set({ status: "done", cost, completedAt: new Date().toISOString() })
+    .set({ status: "done", cost, errorMessage: null, errorCode: null, completedAt: new Date().toISOString() })
     .where(eq(queries.id, queryId))
     .run();
 }

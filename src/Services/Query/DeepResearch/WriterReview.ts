@@ -76,6 +76,7 @@ import {
   formatOutlineMap,
 } from "@/Services/Query/DeepResearch/WriterMaterials";
 import { WRITER_SEARCH_LIBRARY_POLICY } from "@/Services/Query/DeepResearch/WriterSectionShared";
+import { findBracketedSectionCrossReferences } from "@/Services/Query/DeepResearch/WriterHardChecks";
 
 /** Revision passes in total. Each returns at most six sections. */
 export const REVISION_MAX_PASSES = 3;
@@ -429,7 +430,16 @@ export async function runTargetedRevision(
       if (dropped.length > 0) {
         return `the revised section "${dropped[0]}" lost the figure the original carried and no review issue asked for that. Keep the figure and its caption, and edit the prose around it`;
       }
-      return validateFigures(revision.text, revision.completedSections * MAX_FIGURES_PER_SECTION);
+      const figureIssue = validateFigures(revision.text, revision.completedSections * MAX_FIGURES_PER_SECTION);
+      if (figureIssue != null) return figureIssue;
+      const bracketedRefs = findBracketedSectionCrossReferences(
+        [{ title: "revision", text: revision.text }],
+        sections.map((s) => s.title),
+      );
+      if (bracketedRefs.length > 0) {
+        return `bracketed section-name pseudo-citations are forbidden (${bracketedRefs.join(" | ")}). Replace each with direct prose and an evidence citation [E#] where needed`;
+      }
+      return null;
     },
     summaryPrompt: false,
   });
