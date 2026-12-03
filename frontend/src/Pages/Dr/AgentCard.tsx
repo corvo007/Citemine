@@ -12,6 +12,8 @@ import { useFindReveal, type FindSegment } from "@/Features/Find/Context";
 import { BLOCK_BREAK, blocks, markdownPlainText } from "@/Features/Find/Match";
 import { scrollRowIntoView } from "@/Features/Find/Virtual";
 import { formatProgressDetail } from "@/Lib/Progress";
+import { providerWaitingMessage } from "@/Lib/Errors";
+import { messageText } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
 import type { DrAgentNote } from "@/Stores/DrStore";
 import { agentRole, parseToolArgs, summarizeToolCall, type AgentRun, type AgentStep } from "./TimelineModel";
@@ -163,7 +165,19 @@ function StepView({ step, compact }: { step: AgentStep; compact: boolean }) {
   if (step.kind === "note") return <NoteView note={step.note} compact={compact} />;
   if (step.kind === "tool") return <ToolView step={step} compact={compact} />;
   if (step.kind === "todo") return <TodoView data={step.data} compact={compact} />;
+  if (step.kind === "waiting") return <WaitingView data={step.data} />;
   return <DraftView title={step.title} text={step.text} compact={compact} />;
+}
+
+/** The agent waited for its model service: why, and when it tried again. */
+function WaitingView({ data }: { data: Record<string, unknown> }) {
+  useTranslation(); // worded again when the language changes
+  const path = useExpansionPath();
+  return (
+    <div data-find-key={`${path}/waiting`} className="break-words text-xs text-warn">
+      {messageText(providerWaitingMessage(data))}
+    </div>
+  );
 }
 
 function NoteView({ note, compact }: { note: DrAgentNote; compact: boolean }) {
@@ -472,6 +486,7 @@ export function agentFindSegments(run: AgentRun, t: TFunction): FindSegment[] {
         return [step.note.kind === "thinking" ? at("thinking", text) : at("text", markdownPlainText(text))];
       }
       if (step.kind === "draft") return [at("draft", step.text)];
+      if (step.kind === "waiting") return [at("waiting", messageText(providerWaitingMessage(step.data)))];
       if (step.kind === "tool") {
         const { args, text, progress } = describeToolCall(step, t);
         return [

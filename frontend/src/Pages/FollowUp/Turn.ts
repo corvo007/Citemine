@@ -1,4 +1,4 @@
-import { runErrorMessage } from "@/Lib/Errors";
+import { providerWaitingMessage, runErrorMessage } from "@/Lib/Errors";
 import type { SseEnvelope } from "@/Lib/Sse/Events";
 import type { FollowUp, FollowUpEvidence, FollowUpStatus } from "@/Lib/Api/Types";
 import type { UiMessage } from "@/Lib/I18n/Message";
@@ -78,6 +78,12 @@ export function reduceFollowUpTurn(turn: FollowUpTurn, event: SseEnvelope): Foll
     case "dr_agent_tool": {
       if (turn.status !== "running" || turn.activity == null || data.progress == null) return turn;
       return { ...turn, activity: { ...turn.activity, message: progressMessage(asRecord(data.progress)) } };
+    }
+    // The next call's tool step or answer text replaces it.
+    case "dr_agent_waiting": {
+      if (turn.status !== "running") return turn;
+      const activity = turn.activity ?? { tool: "", query: null, source: null, papers: null };
+      return { ...turn, activity: { ...activity, message: providerWaitingMessage(data) } };
     }
     case "status":
       if (data.step === "init") return { ...turn, id: text(data.followUpId) || turn.id };

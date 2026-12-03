@@ -136,6 +136,7 @@ export async function runAgentLoop(opts: {
         () => chatWithTools(messages, toolSpecs, config, ctx.signal, onChunk, onReasoning),
         ctx.signal,
         ctx.agentId,
+        (wait) => emit("dr_agent_waiting", { agentId: ctx.agentId, ...wait }),
       );
     } finally {
       ctx.emitDrEvent?.flush(ctx.agentId);

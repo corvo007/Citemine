@@ -218,6 +218,12 @@ export function registerDrCommands(program: Command): void {
             const d = data as { agentId: string; error: string };
             out(`${D}[${elapsed()}]${X} ${R}${d.agentId} failed:${X} ${d.error}`);
           },
+          dr_agent_waiting: (data) => {
+            const d = data as { agentId: string; attempt: number; attempts: number; seconds: number; error: string };
+            out(
+              `${D}[${elapsed()}]${X} ${Y}${d.agentId} waiting ${d.seconds}s for the provider (${d.attempt}/${d.attempts}):${X} ${d.error}`,
+            );
+          },
           dr_evaluation: (data) => {
             const d = data as { sufficient?: boolean; gaps?: unknown[] };
             out(

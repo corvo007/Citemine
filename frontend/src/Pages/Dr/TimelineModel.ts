@@ -26,7 +26,9 @@ export type AgentStep =
       progress: ProgressLine[];
     }
   | { kind: "todo"; key: string; data: Record<string, unknown> }
-  | { kind: "draft"; key: string; title: string; text: string };
+  | { kind: "draft"; key: string; title: string; text: string }
+  /** The agent waited for its model service to recover (dr_agent_waiting): attempt, seconds, error. */
+  | { kind: "waiting"; key: string; data: Record<string, unknown> };
 
 export interface AgentRun {
   key: string;
@@ -73,6 +75,7 @@ const AGENT_EVENT_TYPES = new Set([
   "dr_todo_update",
   "dr_agent_done",
   "dr_agent_failed",
+  "dr_agent_waiting",
 ]);
 /** The todo snapshot in dr_todo_update carries what a manage_todo call changed. */
 const UNCOUNTED_TOOLS = new Set(["manage_todo", "batch_execute"]);
@@ -208,6 +211,10 @@ function applyAgentEvent(
   const run = runs.runForWork(agentId);
   if (event.type === "dr_todo_update") {
     run.steps.push({ kind: "todo", key, data });
+    return;
+  }
+  if (event.type === "dr_agent_waiting") {
+    run.steps.push({ kind: "waiting", key, data });
     return;
   }
   const tool = typeof data.tool === "string" ? data.tool : "tool";

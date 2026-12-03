@@ -201,3 +201,18 @@ describe("a reopened follow-up that failed", () => {
     expect(turnFromFollowUp(stored(null)).error).toBe("[LLM · relay · m] 403 quota");
   });
 });
+
+describe("a follow-up waiting for its model service", () => {
+  it("shows the wait in place of its activity until the next step", () => {
+    let turn = reduceFollowUpTurn(pendingTurn("local", "Q", null), {
+      type: "dr_agent_waiting",
+      data: { agentId: "follow-up", attempt: 1, attempts: 2, seconds: 60, error: "503" },
+    });
+    expect(turn.activity?.message).toEqual({
+      key: "errors.providerWaiting",
+      values: { seconds: 60, attempt: 1, attempts: 2, error: "503" },
+    });
+    turn = reduceFollowUpTurn(turn, { type: "status", data: { step: "tool", tool: "search_library", query: "q" } });
+    expect(turn.activity?.message).toBeUndefined();
+  });
+});

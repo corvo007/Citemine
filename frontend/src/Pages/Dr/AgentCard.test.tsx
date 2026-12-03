@@ -137,3 +137,25 @@ it("says a researcher failed and shows the provider's error it stopped on", () =
   expect(screen.getByText("失败")).toBeInTheDocument();
   expect(screen.getByText(error)).toBeInTheDocument();
 });
+
+it("says a running agent is waiting for its model service, and why", () => {
+  const run: AgentRun = {
+    key: "agent-r1-1#0",
+    agentId: "agent-r1-1",
+    subQuestion: "Q1",
+    sectionTitle: null,
+    toolCounts: [],
+    done: null,
+    failure: null,
+    interrupted: false,
+    steps: [
+      {
+        kind: "waiting",
+        key: "event-3",
+        data: { agentId: "agent-r1-1", attempt: 1, attempts: 2, seconds: 60, error: "503 overloaded" },
+      },
+    ],
+  };
+  render(<AgentCard run={run} finished={false} />);
+  expect(screen.getByText("模型服务暂时不可用，60 秒后重试（第 1/2 次等待）：503 overloaded")).toBeInTheDocument();
+});

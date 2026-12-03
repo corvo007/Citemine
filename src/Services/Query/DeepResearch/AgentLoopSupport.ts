@@ -7,6 +7,7 @@ import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
 import { isRetryable } from "@/Lib/Errors/ApiError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import type { AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 
 const LLM_GATE_RETRIES = 2;
@@ -16,14 +17,24 @@ const LLM_GATE_RETRY_DELAY_MS = 30_000;
 // memory, so it waits the outage out instead, without holding an LLM slot.
 const LLM_OUTAGE_WAITS_MS = [60_000, 120_000];
 
+/** An outage wait as the page shows it: which wait of how many, how long, and the provider's error. */
+export interface OutageWait {
+  attempt: number;
+  attempts: number;
+  seconds: number;
+  error: string;
+}
+
 /** Call chatWithTools with step-level waits. If the LLM semaphore can't be acquired within
  *  5 minutes (gate timeout), wait 30s and retry — releasing the queue slot so other agents can
  *  proceed. If the provider still fails with a retryable error after chatWithTools' own retries,
- *  wait for an outage to pass. Distinguishes both from user abort. */
+ *  wait for an outage to pass, telling `onOutageWait` (minutes with no word left the agent looking
+ *  stuck). Distinguishes both from user abort. */
 export async function callWithGateRetry(
   fn: () => Promise<LlmToolResponse>,
   signal: AbortSignal | undefined,
   agentId: string,
+  onOutageWait?: (wait: OutageWait) => void,
 ): Promise<LlmToolResponse> {
   let gateAttempt = 0;
   let outageAttempt = 0;
@@ -42,12 +53,21 @@ export async function callWithGateRetry(
         outageAttempt++;
       }
       if (delayMs == null) throw err;
+      const reason = errorText(err);
       log.warn(
         { module: "AgentLoop" },
         isGateTimeout
           ? `${agentId} LLM gate timeout (attempt ${gateAttempt}/${LLM_GATE_RETRIES}), retrying in ${delayMs / 1000}s`
-          : `${agentId} LLM provider still failing after retries (wait ${outageAttempt}/${LLM_OUTAGE_WAITS_MS.length}), retrying in ${delayMs / 1000}s: ${err instanceof Error ? err.message : String(err)}`,
+          : `${agentId} LLM provider still failing after retries (wait ${outageAttempt}/${LLM_OUTAGE_WAITS_MS.length}), retrying in ${delayMs / 1000}s: ${reason}`,
       );
+      if (!isGateTimeout) {
+        onOutageWait?.({
+          attempt: outageAttempt,
+          attempts: LLM_OUTAGE_WAITS_MS.length,
+          seconds: delayMs / 1000,
+          error: reason,
+        });
+      }
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(resolve, delayMs);
         signal?.addEventListener(

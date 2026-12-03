@@ -197,6 +197,21 @@ describe("DR timeline grouping", () => {
     ]);
   });
 
+  it("keeps a wait for the model service as a step of the agent's card, in order", () => {
+    const wait = { agentId: "agent-r1-1", attempt: 1, attempts: 2, seconds: 60, error: "503 overloaded" };
+    const timeline = events([
+      ["dr_agent_start", { agentId: "agent-r1-1", subQuestion: "Q1" }],
+      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "search_library", detail: '{"query":"a"}' }],
+      ["dr_agent_waiting", wait],
+      ["dr_agent_tool", { agentId: "agent-r1-1", tool: "read_paper", detail: '{"paperIds":["p"]}' }],
+    ]);
+    const blocks = buildTimeline(timeline, []);
+
+    expect(outline(blocks)).toEqual(["agent:agent-r1-1#0:tool,waiting,tool"]);
+    const run = blocks.flatMap((block) => (block.kind === "agent" ? [block.run] : []))[0];
+    expect(run?.steps[1]).toMatchObject({ kind: "waiting", data: wait });
+  });
+
   it("marks the split redone from the user's plan changes", () => {
     const revised = (rows: Array<[string, Record<string, unknown>]>) =>
       buildTimeline(events(rows), []).flatMap((block) =>

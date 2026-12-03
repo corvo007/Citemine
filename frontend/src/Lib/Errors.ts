@@ -12,6 +12,20 @@ export function readError(err: unknown): UiMessage {
   return String(err);
 }
 
+/** A dr_agent_waiting event: the agent waits for its model service to recover, and says why. */
+export function providerWaitingMessage(data: Record<string, unknown>): UiMessage {
+  const number = (value: unknown): number => (typeof value === "number" ? value : 0);
+  return {
+    key: "errors.providerWaiting",
+    values: {
+      seconds: number(data.seconds),
+      attempt: number(data.attempt),
+      attempts: number(data.attempts),
+      error: typeof data.error === "string" ? data.error : "",
+    },
+  };
+}
+
 /**
  * A run's `error` event: a provider that rejected the API key (code AUTH_ERROR, a 401/403 from it) says
  * where to fix it, keeping the provider's reply as detail; any other failure keeps its message.
