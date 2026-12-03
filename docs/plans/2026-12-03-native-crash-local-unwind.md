@@ -1,7 +1,7 @@
 # 原生崩溃改为本机回溯、只发调用栈
 
 > 日期：2026-12-03
-> 状态：12-03 用户定先验证 B（native 后端），macOS 验证见 §4.1；同日用户接受 `--disable-wasm-trap-handler`，按 §5 实施（提交 `6d0de3b6`），真实 docext 构建上的复测见 §5.1。同日在阿里云 Linux 与 Windows 上复测（§4.2）：Linux 全过；Windows 除工作线程栈溢出外都过（栈溢出漏报，修法已记）。剩：随下一次 docext 发版到用户手里（§6 第 3 条）、Windows 工作线程栈溢出、真实 Sentry 项目上的符号化
+> 状态：12-03 用户定先验证 B（native 后端），macOS 验证见 §4.1；同日用户接受 `--disable-wasm-trap-handler`，按 §5 实施（提交 `6d0de3b6`），真实 docext 构建上的复测见 §5.1。同日在阿里云 Linux 与 Windows 上复测（§4.2）：Linux 全过；Windows 除工作线程栈溢出外都过，栈溢出已修（`0f39e62d`）但未在 Windows 上测。剩：随下一次 docext 发版到用户手里（§6 第 3 条）、Windows 栈溢出复测、真实 Sentry 项目上的符号化
 > 上游：`docs/plans/2026-11-29-telemetry-and-crash-reporting.md` §10（11-29 可行性验证）、§8.2「环境变量（12-03 起不处理）」
 > 依据：sentry-native 0.17.7 源码（`packages/docext/native/build/_deps/sentry-src`，即 CMake 拉下来的那一份）、docs.sentry.io「Backend Tradeoffs」与「Native backend」两页
 
@@ -133,7 +133,7 @@ Linux（Docker 或阿里云）与 Windows（阿里云 A10 / 虚拟机）的第 1
 | 2. 不带内存内容 | 过：各个标记都是 0 次，没有 `.dmp` |
 | 3. 关掉后不发 | 过 |
 | 4. WASM 越界 | 过，**不带参数也过**：Windows 上 V8 用向量化异常处理，排在 sentry 前面，所以不冲突。参数在 Windows 上不必要，但也不碍事，三个平台照旧统一带上 |
-| 5. 工作线程栈溢出 | **不过**：进程以 0xC0000005 退出，没有事件。Windows 上备用信号栈的函数什么也不做；栈溢出时 sentry 的异常处理程序也没有栈可用。sentry-native 0.17.7 在调用初始化的线程上用 `SetThreadStackGuarantee` 保留了一段栈，但工作线程没有。修法是在 `install_signal_stack()` 的 Windows 分支里对当前线程调用 `SetThreadStackGuarantee`（约 64 KB），与 POSIX 分支对称；未实施，记为已知漏报，supervisor 照样会记下退出码 |
+| 5. 工作线程栈溢出 | **不过**：进程以 0xC0000005 退出，没有事件。Windows 上备用信号栈的函数什么也不做；栈溢出时 sentry 的异常处理程序也没有栈可用。sentry-native 0.17.7 在调用初始化的线程上用 `SetThreadStackGuarantee` 保留了一段栈，但工作线程没有。修法是在 `install_signal_stack()` 的 Windows 分支里对当前线程调用 `SetThreadStackGuarantee`（约 64 KB），与 POSIX 分支对称。12-03 已实施（提交 `0f39e62d`）：线程已有保留就不动，线程栈不到保留的十倍也不动（照 sentry-native 的规则）；`GetCurrentThreadStackLimits` 用 `GetProcAddress` 取，因为 node.h 把 `_WIN32_WINNT` 设成 0x0600，头文件不声明它。按用户要求**没有在 Windows 上测**，只在 Mac 上对这段代码做了语法检查；下一次 Windows 构建或 CI 时补测第 5 项 |
 
 V8 JIT 帧之后断链也只影响 Windows 上「崩溃发生在 JS 调用进原生代码」这一种情形的后半截：出事的原生帧都在，最关心的那几帧能看到。
 
