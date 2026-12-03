@@ -4,7 +4,6 @@ import { api } from "@/Lib/Api/Client";
 import { apiUrl, authHeaders } from "@/Lib/Api/Base";
 import { isDesktopApp } from "@/Lib/Platform";
 import type { ClientEvent, EventProperties, TelemetryAction, TelemetryStatus } from "@/Types/Telemetry";
-import { scrubPageEvent } from "./Scrub";
 
 /**
  * The page's side of telemetry. The daemon owns the switch and the sending: the page loads status on
@@ -51,10 +50,10 @@ function applyCrashReporting(status: TelemetryStatus): void {
       ],
       dataCollection: { userInfo: true, httpHeaders: true, urlQueryParams: true },
       initialScope: { user: { id: status.sentry.installId } },
-      beforeSend: (event) => {
-        const clean = scrubPageEvent(event);
-        return { ...clean, tags: { ...clean.tags, client: clientKind(), route: routeShape() } };
-      },
+      beforeSend: (event) => ({
+        ...event,
+        tags: { ...event.tags, client: clientKind(), route: routeShape() },
+      }),
     });
     crashReportingOn = true;
   } else if (status.sentry == null && crashReportingOn) {

@@ -5,7 +5,6 @@ import { http } from "@/Lib/HttpClient";
 import { BadRequestError, NotFoundError, ProviderError, RateLimitError } from "@/Lib/Errors/ApiError";
 import { withRetry } from "@/Lib/Concurrency/Retry";
 import { resolveDrugIdentity } from "@/Providers/Domain/RxNorm";
-import { envSecret } from "@/Lib/Telemetry/Environment";
 import {
   FDA_FAERS_REACTION_COUNT_FIELD,
   FDA_FAERS_TOP_N,
@@ -124,7 +123,7 @@ const openFdaErrorSchema = z.object({
 type OpenFdaFetchResult = { found: true; data: unknown } | { found: false };
 
 function openFdaApiUrl(publicUrl: string): string {
-  const apiKey = envSecret("CITEMINE_OPENFDA_API_KEY")?.trim();
+  const apiKey = process.env["CITEMINE_OPENFDA_API_KEY"]?.trim();
   if (apiKey == null || apiKey.length === 0) return publicUrl;
   const url = new URL(publicUrl);
   url.searchParams.set("api_key", apiKey);

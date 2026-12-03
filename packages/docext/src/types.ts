@@ -224,7 +224,6 @@ export interface NativeAddon {
   initCrashReporting?(options: CrashReportingOptions): boolean;
   setCrashConsent?(enabled: boolean): void;
   setCrashTags?(tags: Record<string, string>): void;
-  scrubEnvironmentValues?(names: string[]): number;
 }
 
 /** What the addon sees of this machine and what it runs on (getSystemInfo). */

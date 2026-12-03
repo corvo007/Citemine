@@ -219,17 +219,6 @@ export function setCrashTags(tags: Record<string, string>): void {
 }
 
 /**
- * Overwrite the named environment variables' values where the process received them (macOS, Linux:
- * the main thread's stack, which a minidump captures; deleting from process.env leaves those bytes).
- * Call before removing or replacing the variables. Returns how many values were zeroed; null when
- * this runtime cannot (before 0.5.1).
- */
-export function scrubEnvironmentValues(names: string[]): number | null {
-  crashAddon ??= addon ?? loadAddon();
-  return crashAddon.scrubEnvironmentValues?.(names) ?? null;
-}
-
-/**
  * The CPU features, the GPUs ONNX Runtime sees and the backends the layout and table models run on,
  * for diagnostics. Needs no init(); before it the backends are null and, before ONNX Runtime is
  * loaded, the GPU list is empty.

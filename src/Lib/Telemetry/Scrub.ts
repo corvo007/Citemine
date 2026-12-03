@@ -94,10 +94,6 @@ function scrubFrame(frame: StackFrame, redact: LogRedactor): StackFrame {
   return {
     ...frame,
     ...(frame.vars != null && { vars: scrubRecord(frame.vars, redact) }),
-    // Source lines can hold a literal key (a test, a hard-coded token in a fork).
-    ...(frame.context_line != null && { context_line: redact(frame.context_line) }),
-    ...(frame.pre_context != null && { pre_context: frame.pre_context.map(redact) }),
-    ...(frame.post_context != null && { post_context: frame.post_context.map(redact) }),
   };
 }
 

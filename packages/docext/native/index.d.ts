@@ -139,5 +139,4 @@ export function initCrashReporting(options: {
 }): boolean;
 export function setCrashConsent(enabled: boolean): void;
 export function setCrashTags(tags: Record<string, string>): void;
-export function scrubEnvironmentValues(names: string[]): number;
 export function getSystemInfo(): NativeSystemInfo;

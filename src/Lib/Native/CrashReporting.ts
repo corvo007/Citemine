@@ -31,22 +31,6 @@ export interface NativeCrashOptions {
 
 let started = false;
 
-/**
- * Zero the named variables' values where the process received them, so a minidump of this process
- * does not carry them; the caller deletes them from process.env afterwards. False when the runtime
- * cannot (it then still deletes them, which is all a JavaScript program can do).
- */
-export async function scrubNativeEnvironment(names: string[]): Promise<boolean> {
-  if (names.length === 0) return true;
-  try {
-    const docext = await loadDocext();
-    return docext.scrubEnvironmentValues(names) != null;
-  } catch (err) {
-    log.warn({ module: "CrashReporting", err }, "Cannot load docext to clear environment values");
-    return false;
-  }
-}
-
 /** Start sentry-crash (once per process) or give consent again. */
 export async function startNativeCrashReporting(options: NativeCrashOptions): Promise<void> {
   try {

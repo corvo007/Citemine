@@ -110,7 +110,6 @@ static Napi::Object Init(Napi::Env env, Napi::Object exports) {
     define<InitCrashReporting>(env, exports, "initCrashReporting");
     define<SetCrashConsent>(env, exports, "setCrashConsent");
     define<SetCrashTags>(env, exports, "setCrashTags");
-    define<ScrubEnvironmentValues>(env, exports, "scrubEnvironmentValues");
     define<GetSystemInfo>(env, exports, "getSystemInfo");
     return exports;
 }

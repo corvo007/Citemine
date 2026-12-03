@@ -51,4 +51,3 @@ void release_signal_stack();
 // document's content. Any thread; a no-op before initCrashReporting.
 void crash_breadcrumb(const char* category, const std::string& message);
 Napi::Value SetCrashTags(const Napi::CallbackInfo& info);
-Napi::Value ScrubEnvironmentValues(const Napi::CallbackInfo& info);

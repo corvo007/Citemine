@@ -74,7 +74,6 @@
     "@standard-community/standard-openapi": "^0.2.9",
     "@standard-schema/spec": "^1.1.0",
     "@types/json-schema": "^7.0.15",
-    "@visulima/redact": "^5.0.0",
     "apache-arrow": "^18.1.0",
     "better-sqlite3": "^12.6.2",
     "commander": "^14.0.3",

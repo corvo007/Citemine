@@ -7,7 +7,6 @@ import type { TelemetryStatus } from "@/Types/Telemetry";
 import { flushClientEvents, trackClientEvent, useTelemetryStore } from "./Telemetry";
 import { TelemetrySetting } from "./TelemetrySetting";
 import { usePageTelemetry } from "./usePageTelemetry";
-import { scrubPageText } from "./Scrub";
 
 const ACTIVE: TelemetryStatus = {
   enabled: true,
@@ -63,18 +62,6 @@ describe("TelemetrySetting", () => {
     render(<TelemetrySetting onError={vi.fn()} />);
     expect(await screen.findByText("已由环境变量 DO_NOT_TRACK 禁用。")).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).toBeDisabled();
-  });
-});
-
-describe("scrubPageText", () => {
-  it("removes credentials and keeps paths, URLs and text", () => {
-    expect(
-      scrubPageText(
-        "at /Users/alice/x.pdf sk-abcdefghijklmnopqrstu https://www.nature.com/articles/s41586?api_key=abc123 https://u:p@proxy.example.com/",
-      ),
-    ).toBe(
-      "at /Users/alice/x.pdf <redacted> https://www.nature.com/articles/s41586?api_key=<redacted> https://<redacted>proxy.example.com/",
-    );
   });
 });
 

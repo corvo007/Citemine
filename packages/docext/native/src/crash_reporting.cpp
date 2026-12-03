@@ -9,7 +9,6 @@
 
 #include <atomic>
 #include <cstdlib>
-#include <cstring>
 #include <mutex>
 #include <string>
 
@@ -21,23 +20,7 @@
 #include "native_validation.h"
 #include "utf8_path.h"
 
-#if defined(__APPLE__)
-#include <crt_externs.h>
-#elif !defined(_WIN32)
-extern char** environ;
-#endif
-
 namespace {
-
-#ifndef _WIN32
-char** process_environment() {
-#if defined(__APPLE__)
-    return *_NSGetEnviron();
-#else
-    return environ;
-#endif
-}
-#endif
 
 std::atomic<bool> g_started{false};
 std::mutex g_mutex;
@@ -120,36 +103,6 @@ Napi::Value InitCrashReporting(const Napi::CallbackInfo& info) {
     }
     g_started.store(true);
     return Napi::Boolean::New(env, true);
-}
-
-// scrubEnvironmentValues(names) → number of values zeroed. On macOS and Linux the environment the
-// process started with lives at the top of the main thread's stack, which a minidump captures (and
-// which /proc/<pid>/environ and KERN_PROCARGS2 read); unsetenv, which `delete process.env[name]`
-// calls, drops only the pointer and leaves the bytes there. This overwrites each named variable's
-// value in place; the caller removes or replaces the variable afterwards. On Windows the environment
-// block in the PEB is rewritten by SetEnvironmentVariable itself, so there is nothing to do here.
-Napi::Value ScrubEnvironmentValues(const Napi::CallbackInfo& info) {
-    if (info.Length() < 1 || !info[0].IsArray()) throw std::invalid_argument("scrubEnvironmentValues expects an array of names");
-    Napi::Array names = info[0].As<Napi::Array>();
-    int zeroed = 0;
-#ifndef _WIN32
-    for (uint32_t i = 0; i < names.Length(); ++i) {
-        Napi::Value value = names.Get(i);
-        if (!value.IsString()) continue;
-        const std::string name = value.As<Napi::String>().Utf8Value();
-        if (name.empty() || name.find('=') != std::string::npos) continue;
-        for (char** entry = process_environment(); entry != nullptr && *entry != nullptr; ++entry) {
-            if (std::strncmp(*entry, name.c_str(), name.size()) == 0 && (*entry)[name.size()] == '=') {
-                char* text = *entry + name.size() + 1;
-                std::memset(text, 0, std::strlen(text));
-                ++zeroed;
-            }
-        }
-    }
-#else
-    (void)names;
-#endif
-    return Napi::Number::New(info.Env(), zeroed);
 }
 
 // setCrashTags({ name: value }): tags every later native crash report carries (the layout backend,

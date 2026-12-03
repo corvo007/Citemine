@@ -24,7 +24,6 @@ import { BadRequestError, NotFoundError, ConflictError, InternalError } from "@/
 import { presetNameSchema } from "@/Types/Preset";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
-import { envSecret } from "@/Lib/Telemetry/Environment";
 import { track } from "@/Lib/Telemetry/Telemetry";
 import { zoteroConfigSchema } from "@/Types/Zotero";
 import {
@@ -488,7 +487,7 @@ export function configuredSecrets(): string[] {
     ...providerSecrets(downloadProviderSchema, os.downloadProviders),
     ...providerSecrets(fullTextProviderSchema, os.fullTextProviders),
     ...["CITEMINE_AUTH_TOKEN", "CITEMINE_API_KEY", "CITEMINE_BBT_TOKEN", "CITEMINE_OPENFDA_API_KEY"].map(
-      (name) => envSecret(name) ?? "",
+      (name) => process.env[name] ?? "",
     ),
   ].filter((value) => value.length > 0);
 }
