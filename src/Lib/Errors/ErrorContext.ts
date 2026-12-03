@@ -10,3 +10,16 @@ export function withErrorContext(err: unknown, source: string): Error {
   contextual.cause = error;
   return contextual;
 }
+
+/**
+ * The system error code under a client's own wording ("Connection error." → "fetch failed" →
+ * ECONNREFUSED, ENOTFOUND, a TLS code), which is what says why a request never reached the service.
+ * Only the code: the system message names the host, and errors never show it (user, 12-03).
+ */
+export function systemErrorCode(err: Error): string | null {
+  let cause = err.cause;
+  for (let depth = 0; cause instanceof Error && depth < 5; depth++, cause = cause.cause) {
+    if ("code" in cause && typeof cause.code === "string") return cause.code;
+  }
+  return null;
+}

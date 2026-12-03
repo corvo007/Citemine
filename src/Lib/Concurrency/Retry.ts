@@ -1,6 +1,7 @@
 import { isApiError, ProviderError, ServiceUnavailableError, TimeoutError } from "@/Lib/Errors/ApiError";
 import { log } from "@/Lib/Logger";
 import { checkHealth, recordFailure, recordSuccess } from "@/Lib/Errors/ServiceHealth";
+import { systemErrorCode } from "@/Lib/Errors/ErrorContext";
 
 function defaultShouldRetry(err: Error): boolean {
   // User-initiated abort (AbortController.abort) → never retry
@@ -127,16 +128,15 @@ function wrapFinalError(err: unknown, label: string): Error {
   }
 
   const message = err instanceof Error ? err.message : String(err);
+  // Node's fetch says only "fetch failed"; the reason is the system code under it.
+  const systemCode = err instanceof Error ? systemErrorCode(err) : null;
 
-  // Connection refused / DNS resolution / stream terminated → 503 Service Unavailable
-  if (
-    message.includes("ECONNREFUSED") ||
-    message.includes("ENOTFOUND") ||
-    message.includes("ECONNRESET") ||
-    message === "terminated" ||
-    message.includes("other side closed")
-  ) {
-    return new ServiceUnavailableError(`${label}: service unreachable`, label, { originalError: message });
+  // Connection refused / DNS resolution / reset / stream terminated → 503, saying which of them.
+  const dropped =
+    ["ECONNREFUSED", "ENOTFOUND", "ECONNRESET"].find((code) => code === systemCode || message.includes(code)) ??
+    (message === "terminated" || message.includes("other side closed") ? message : undefined);
+  if (dropped != null) {
+    return new ServiceUnavailableError(`${label}: connection failed (${dropped})`, label, { originalError: message });
   }
 
   // Timeout → 504 Gateway Timeout
@@ -149,7 +149,11 @@ function wrapFinalError(err: unknown, label: string): Error {
     return err;
   }
 
-  // Other errors — re-throw as-is (will be caught by App.ts catch-all as 500)
-  if (err instanceof Error) return err;
+  // Other errors — re-throw as-is (will be caught by App.ts catch-all as 500), with the system code
+  // that says why (a TLS certificate code under "fetch failed").
+  if (err instanceof Error) {
+    if (systemCode != null && !message.includes(systemCode)) err.message = `${message} (${systemCode})`;
+    return err;
+  }
   return new Error(message);
 }

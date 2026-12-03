@@ -6,7 +6,7 @@ import {
   TimeoutError,
   isApiError,
 } from "@/Lib/Errors/ApiError";
-import { withErrorContext } from "@/Lib/Errors/ErrorContext";
+import { systemErrorCode, withErrorContext } from "@/Lib/Errors/ErrorContext";
 import type { LlmProvider } from "@/Types/Settings";
 
 /**
@@ -56,11 +56,16 @@ function classifyLlmError(err: unknown, provider: string): Error {
     return new ProviderError(err.message, provider, status >= 500);
   }
 
-  if (err.message.includes("ECONNREFUSED") || err.message.includes("ENOTFOUND")) {
-    return new ServiceUnavailableError(`${provider}: service unreachable`, provider, { originalError: err.message });
+  // The SDKs say only "Connection error."; the reason is the system code under it.
+  const systemCode = systemErrorCode(err);
+  const unreachable = ["ECONNREFUSED", "ENOTFOUND"].find((code) => code === systemCode || err.message.includes(code));
+  if (unreachable != null) {
+    return new ServiceUnavailableError(`${provider}: service unreachable (${unreachable})`, provider, {
+      originalError: err.message,
+    });
   }
 
   if ("code" in err && typeof (err as { code: unknown }).code === "string") return err;
 
-  return new ProviderError(err.message, provider);
+  return new ProviderError(systemCode != null ? `${err.message} (${systemCode})` : err.message, provider);
 }
