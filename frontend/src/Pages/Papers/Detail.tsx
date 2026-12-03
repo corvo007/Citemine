@@ -89,10 +89,11 @@ export function PaperDetail({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="border-b border-line px-4 py-4">
+        {/* Keyed per paper so the author list and abstract open folded for each paper. One key here,
+            not one on each: siblings sharing a key leave the last paper's rows behind. */}
+        <div key={paper.paperId} className="border-b border-line px-4 py-4">
           <h2 className="text-base font-semibold leading-snug text-ink">{paper.title}</h2>
           <AuthorList
-            key={paper.paperId}
             authors={paper.authors}
             unknown={t("papers.unknownAuthors")}
             className="mt-2 text-xs leading-relaxed text-muted"
@@ -108,7 +109,6 @@ export function PaperDetail({
           </div>
           {paper.abstract != null && (
             <ClampedAbstract
-              key={paper.paperId}
               text={paper.abstract}
               lines={5}
               className="mt-3"
