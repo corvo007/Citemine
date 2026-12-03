@@ -2,6 +2,8 @@
 
 > 37 个 shallow clone，按使用场景分类。详细调研见 `docs/research/INDEX.md`。
 > 知识蒸馏见 `docs/research/2026-04-05-domain-knowledge-distillation.md`（使用前请查阅原始文件确认）。
+>
+> **注意**：本文件只索引参考仓库。同目录下的 `hou-2021-*.md`、`pardi-2018-*.md`、`mitchell-2021-*.md`、`lazebnik-2002-*.md` 是 4 篇综述写作参考范文，不在本索引内，说明见 `docs/research/INDEX.md` 的「综述写作参考范文」一节。它们是 PDF 转换稿，标题层级不可信（已知：Mitchell 的参考文献被挂成 `###`、同一标题出现两次；Hou 的结论节混入参考文献），要判断层级须回到 PMC JATS 或出版商 PDF，见 `docs/plans/2026-12-02-dr-report-structure-contract.md` §2.2。
 
 ---
 

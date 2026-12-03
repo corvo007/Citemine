@@ -111,6 +111,14 @@
 - **Consensus（2026-09 更新）**：新增 **Research Gap Matrix**（按人群/暴露/干预/结局组合展示证据空白）并在检索结果内直接展示合作出版商/开放获取论文的原始图表，另与 ACS 达成全文索引合作；仍不支持用户自有高校订阅会话、本地建库与自选模型。
 - **开源与平台新玩家（`Yuan1z0825/nature-skills` 54.9K★、`Rimagination/scansci-harness`、`yilewang/llm-for-zotero` 3.6K★、`ZotSeek`、`zoteus`、`玻尔+SciMaster`、`深度原理 Mira`、`WisPaper`、`AnswerThis`）**：对 §4.3 护城河组合无削弱；其中 `scansci-harness` 的 5 数据集公开实测显示 `OpenScholar_Reranker` 单题耗时 2.3–12.5s 且在 SciFact/NFCorpus/SciDocs 上弱于轻量重排器，可关闭 §4.3 / `2026-10-20-openscholar-component-integration.md` 中「默认替换 OpenScholar 重排器」的待测假设。
 
+## 9. 2026-12-02 补充：ClawsGO Science 与单 agent 基线
+
+详见 [`2026-12-02-clawsgo-science-and-single-agent-baseline.md`](./2026-12-02-clawsgo-science-and-single-agent-baseline.md)。对本文 §4.3 护城河组合**无削弱**：
+- **ClawsGO Science**（BitMiracle AI，2026-11-01 上线）是 Claude Science 的云端、多模型、国内可用版：每队一台云主机、单次最长 24 小时、可切 Claude / GPT / 自研 ClawsGO 1.5。壁垒在环境与渠道，不在检索深度，也不在模型；属 07-01 能力矩阵第 ① 格，非 CiteMine 战场。
+- **同题对比（单题单次）**：「PG–B₄C 在肿瘤组织中的细胞与亚细胞分布」。ClawsGO（10 分钟，52 篇）与干净环境的 Codex 基线（8 分钟，16 篇）引用全部真实；Codex 比 ClawsGO 更克制，ClawsGO 把溶酶体写成「默认归宿」、依据是 DOX 衍生物。两者都没有我们 10-28 稿（69 篇）里的细胞摄取量（28 ± 1 pg/cell）、「颗粒聚在瘤周基质」与反例。
+- **口径**：不能再说「竞品写不出像样的综述」；该说单 agent 能写出可用综述，CiteMine 的差异在原文正文级数字、同批实验里的矛盾发现、广度与可回溯到原文段落。
+- 用户判断：中文期刊对 STEM 意义不大，不为单篇漏引加中文源（与放弃清单「跨语言论文搜索」「中文注册 / 监管源」一致）。
+
 ## 来源
 
 - [Elicit Pricing](https://elicit.com/pricing) · [Introducing Clinical Trials – Elicit](https://elicit.com/blog/clinical-trials)
