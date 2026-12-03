@@ -481,10 +481,11 @@ export async function deepResearchExecute(
       }
       if (err instanceof ServiceDownError) {
         const paperCount = getLibraryWorkCount(libraryId);
-        const msg = `Critical service unavailable (${err.service}). Research aborted. ${paperCount} papers preserved in research library.`;
-        setQueryError(queryId, msg, null);
+        // The provider's own reply stays in the message: it is what tells the user what to fix.
+        const msg = `${err.message}. Research aborted; ${paperCount} papers preserved in the research library.`;
+        setQueryError(queryId, msg, err.code);
         emitDrEvent("dr_critical_error", { service: err.service, message: msg, papersPreserved: paperCount });
-        write("error", { message: msg, resumable });
+        write("error", { message: msg, resumable, code: err.code });
         log.error({ module: "DR" }, msg);
         return;
       }

@@ -44,10 +44,13 @@ export class BadRequestError extends ApiError {
   }
 }
 
-/** 401 Unauthorized */
+/**
+ * A provider rejected its credential (its 401/403). Answered as 502, the upstream's failure: a 401
+ * from the daemon makes the page ask for the daemon's own token (App.ts answers that one itself).
+ */
 export class AuthError extends ApiError {
   constructor(message: string = "Authentication required", provider?: string, details?: Record<string, unknown>) {
-    super(401, message, "AUTH_ERROR", false, provider, details);
+    super(502, message, "AUTH_ERROR", false, provider, details);
     this.name = "AuthError";
   }
 }
