@@ -18,6 +18,7 @@ import { PID } from "@/Lib/Pipeline/Tracer";
 import type { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 import { isUnreadablePdf } from "@/Providers/OCR/Types";
 import { log } from "@/Lib/Logger";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 
 const STALL_CHECK_MS = 5_000;
 
@@ -542,6 +543,6 @@ function ingestFailedText(err: unknown): ProgressText {
   return {
     code: isUnreadablePdf(err) ? "pdf_unreadable" : "ingest_failed",
     message: "Ingestion failed",
-    error: err instanceof Error ? err.message : String(err),
+    error: errorText(err),
   };
 }

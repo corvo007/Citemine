@@ -22,6 +22,7 @@ import {
   resetSettings,
 } from "@/Services/Settings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import { resetHealth } from "@/Lib/Errors/ServiceHealth";
 import {
   llmProvidersBodySchema,
@@ -324,7 +325,7 @@ settingsRoute.post(
               service: `llm:${provider.name}`,
               status: "error",
               latencyMs: Date.now() - start,
-              error: err instanceof Error ? err.message : String(err),
+              error: errorText(err),
             }),
           ),
         );
@@ -376,7 +377,7 @@ settingsRoute.post(
               service,
               status: "error",
               latencyMs: Date.now() - start,
-              error: err instanceof Error ? err.message : String(err),
+              error: errorText(err),
             }),
           ),
         );

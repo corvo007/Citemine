@@ -1,5 +1,6 @@
 import { runWithLogContext, log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import pMap from "p-map";
 import { setTimeout as delay } from "node:timers/promises";
 import { listLibraries } from "@/Services/Library";
@@ -492,7 +493,7 @@ export async function deepResearchExecute(
         return;
       }
       // An AggregateError has an empty message. The row must still say what happened.
-      const message = (err as Error).message || (err as Error).name || "Deep Research failed";
+      const message = errorText(err) || "Deep Research failed";
       const code = apiErrorCode(err);
       setQueryError(queryId, message, code);
       write("error", { message, resumable, ...(code != null ? { code } : {}) });

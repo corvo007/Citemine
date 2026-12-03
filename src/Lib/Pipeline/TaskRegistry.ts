@@ -13,6 +13,7 @@ import type { SseWriter } from "./SSE";
 import { AbortError } from "./PipelineContext";
 import type { SseEventType } from "@/Types/Query";
 import { isApiError } from "@/Lib/Errors/ApiError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import { log } from "@/Lib/Logger";
 
 interface RunningTask {
@@ -109,7 +110,7 @@ export function startBackgroundTask(
       // Broadcast error to connected observers. The code (e.g. AUTH_ERROR for a rejected API key) lets
       // the page say what to do instead of showing the provider's raw reply.
       write("error", {
-        message: err instanceof Error ? err.message : String(err),
+        message: errorText(err),
         ...(isApiError(err) ? { code: err.code } : {}),
       });
     })

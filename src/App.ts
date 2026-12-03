@@ -30,6 +30,7 @@ import {
   ConflictError,
   ValidationError,
 } from "@/Lib/Errors/ApiError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import { requestLoggerMiddleware, routeLabel } from "@/Lib/Server/RequestLogger";
 import { captureError } from "@/Lib/Telemetry/Telemetry";
 import { telemetryRoute } from "@/Routes/Telemetry";
@@ -149,10 +150,11 @@ app.onError((err, c) => {
     return new Response(null, { status: 499 }); // Client Closed Request
   }
 
-  // 6. Catch-all — unknown errors surface as 500
+  // 6. Catch-all — unknown errors surface as 500, with what they say: the page shows it, and a bare
+  //    "Internal server error" sent the user to the log for every one.
   log.error({ module: "App", errName: err.name, stack: err.stack }, err.message);
   captureError(err, { area: `http:${routeLabel(c)}` });
-  const internalErr = new InternalError("Internal server error");
+  const internalErr = new InternalError(errorText(err) || "Internal server error");
   return c.json(internalErr.toJSON(requestId), internalErr.status);
 });
 

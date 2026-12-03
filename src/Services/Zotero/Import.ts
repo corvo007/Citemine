@@ -5,6 +5,7 @@ import { pMapIterable, pMapSkip } from "p-map";
 import { db } from "@/DB/Client";
 import { libraryWorks, works } from "@/DB/Schema";
 import { NotFoundError } from "@/Lib/Errors/ApiError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import { generateId } from "@/Lib/IdGenerator";
 import { log } from "@/Lib/Logger";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
@@ -117,7 +118,7 @@ const NO_PDF_TEXT: ProgressText = { code: "zotero_no_pdf", message: "No PDF atta
 const unreadablePdfText = (err: unknown): ProgressText => ({
   code: "ingest_failed",
   message: "Cannot read the PDF",
-  error: err instanceof Error ? err.message : String(err),
+  error: errorText(err),
 });
 
 export interface ZoteroImportCounts {

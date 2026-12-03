@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { db } from "@/DB/Client";
 import { libraryWorks, works } from "@/DB/Schema";
 import { BadRequestError, ServiceUnavailableError } from "@/Lib/Errors/ApiError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import { log } from "@/Lib/Logger";
 import type { ProgressReporter, ProgressText } from "@/Lib/Pipeline/ProgressReporter";
 import { buildItemScript, buildLiveItemsScript } from "@/Lib/Zotero/ZoteroItemScript";
@@ -24,7 +25,7 @@ const MATCHED_TEXT: ProgressText = { code: "zotero_matched", message: "Matched a
 const exportFailedText = (err: unknown): ProgressText => ({
   code: "zotero_export_failed",
   message: "Export failed",
-  error: err instanceof Error ? err.message : String(err),
+  error: errorText(err),
 });
 
 export interface ZoteroExportOptions {

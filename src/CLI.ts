@@ -23,6 +23,7 @@ import { globalAbort, installSigintCancel } from "@/CLI/Abort";
 import { resolveDataDir } from "@/Lib/Paths";
 import { CITEMINE_VERSION, citemineBuildId } from "@/Lib/Server/Version";
 import { describeStartupError } from "@/Lib/Errors/StartupError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 import { die, out } from "@/CLI/Output";
 import { registerLibraryCommands } from "@/CLI/Library";
 import { registerPapersCommands } from "@/CLI/Papers";
@@ -166,5 +167,5 @@ program.parseAsync(process.argv).catch((err) => {
       die(err.message);
     }
   }
-  die(err instanceof Error ? err.message : String(err));
+  die(errorText(err));
 });

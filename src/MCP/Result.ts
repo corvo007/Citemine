@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DaemonError } from "@/Lib/Server/DaemonClient";
 import { StartupError } from "@/Lib/Errors/StartupError";
+import { errorText } from "@/Lib/Errors/ErrorContext";
 
 /** What every MCP tool returns: one text block, flagged when the call failed. */
 export type McpResult = { content: [{ type: "text"; text: string }]; isError?: boolean };
@@ -43,7 +44,7 @@ export function fail(err: unknown): McpResult {
     };
   }
   return {
-    content: [{ type: "text" as const, text: `Error: ${err instanceof Error ? err.message : String(err)}` }],
+    content: [{ type: "text" as const, text: `Error: ${errorText(err)}` }],
     isError: true,
   };
 }

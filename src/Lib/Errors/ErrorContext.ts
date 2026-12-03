@@ -12,6 +12,20 @@ export function withErrorContext(err: unknown, source: string): Error {
 }
 
 /**
+ * What an error says, for the page, the run record or a tool result. An AggregateError (p-map,
+ * Promise.any, a connection tried over IPv4 and IPv6) has an empty message: its inner errors say it.
+ */
+export function errorText(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  if (err.message) return err.message;
+  if (err instanceof AggregateError) {
+    const inner = [...new Set(err.errors.map(errorText).filter((text) => text !== ""))];
+    if (inner.length > 0) return inner.join("; ");
+  }
+  return err.name;
+}
+
+/**
  * The system error code under a client's own wording ("Connection error." → "fetch failed" →
  * ECONNREFUSED, ENOTFOUND, a TLS code), which is what says why a request never reached the service.
  * Only the code: the system message names the host, and errors never show it (user, 12-03).
