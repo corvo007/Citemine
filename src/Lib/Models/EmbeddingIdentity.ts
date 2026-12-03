@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { EmbeddingConfig } from "@/Types/Settings";
-import { embeddingQueryInstruction, embeddingQueryInstructionSchema } from "@/Lib/Models/EmbeddingInput";
+import {
+  embeddingModelKey,
+  embeddingQueryInstruction,
+  embeddingQueryInstructionSchema,
+} from "@/Lib/Models/EmbeddingInput";
 
 export const embeddingIdentitySchema = z.object({
   version: z.literal(1),
@@ -44,11 +48,7 @@ function publicEndpoint(baseUrl: string): string {
  * (documentInstruction is fixed today) belongs here.
  */
 export function sameVectorSpace(a: EmbeddingIdentity, b: EmbeddingIdentity): boolean {
-  return modelKey(a.model) === modelKey(b.model) && a.dimensions === b.dimensions;
-}
-
-function modelKey(model: string): string {
-  return (model.split("/").at(-1) ?? model).trim().toLowerCase();
+  return embeddingModelKey(a.model) === embeddingModelKey(b.model) && a.dimensions === b.dimensions;
 }
 
 export function embeddingIdentityFingerprint(identity: EmbeddingIdentity): string {
