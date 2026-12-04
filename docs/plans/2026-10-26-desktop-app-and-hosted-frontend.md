@@ -396,3 +396,5 @@ Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任
 **下载大小估算**（按各部分大小与常见压缩比，未实际打包）：Windows `.exe` 约 500–600 MB、macOS `.dmg` 约 450–550 MB、Linux `.AppImage` 约 500–600 MB；模型改为首次下载后约 250 MB。
 
 **分开发布**（待用户定）：构建本就两步（`build-sea.mjs` 打后端单文件，`desktop/` 再包 Electron），可把 SEA 的 zip 作为「命令行 / 服务版」单独上传到 Release（不含 Electron，少约 110–150 MB），与桌面版、Docker 镜像并列。
+
+**12-05 第 2 条已实施**：模型改为首次使用时下载，见 `docs/plans/2026-12-05-local-models-first-use-download.md`。本机 macOS arm64 实测 dmg 从 506 MB 降到 252 MB，SEA 压缩包从 393 MB 降到 138 MB。12-04 还调研了把壳换成 Tauri（新文档 §6 记了结论与下一步），用户定先做这一条。

@@ -182,3 +182,8 @@
 **拆仓库之前**：先到账单页看 Git LFS 用量，接近额度就给 CircleCI 加 LFS 缓存，或绑付款方式并设小额预算（超额按量计费，按 2024 年公布价一次完整拉取约 3 美分），避免当月被停。
 
 **状态（11-29）**：§8.1 随 docext 0.5.1 发布做；§8.2 11-29 定用 HF，拆仓库时实施。
+
+**12-05 进展**：模型仓库已建，并且安装包改为首次使用时下载模型，见 `docs/plans/2026-12-05-local-models-first-use-download.md`。
+- 已做第 1 步：`Corvo007/citemine-models`（公开，revision `4afb17b3…`）放了 8 个运行时文件（4 个权重加 tokenizer、`manifest.json`、`glyph_classes.json`），model card 与 `LICENSE.md` 写明来源与许可证。用户 12-05 定：自己训练或微调的权重（表格、字形、语篇）用 Apache-2.0。上传后逐个核对了 HF 返回的 sha256。
+- 第 2 步改了做法：清单是 `resources/local-models.json`，下载由应用自己在运行时做（`src/Lib/LocalModels/`），不另写构建期的 `fetch-models.mjs`。开发与 CI 仍用 LFS 里的 `resources/models/`，所以第 3、4 步（`.gitattributes` 去 LFS、`yarn setup` 取模型、Docker 与 CI 改校验）留到拆仓库时做。
+- 打包与 CI 已不再拉 LFS：`package.yml` 与 CircleCI 两个桌面作业去掉了 `lfs` / `git lfs pull`，因为安装包不再带模型。`docker.yml` 与 `Dockerfile` 仍要 LFS（镜像带模型，见新文档 §4.4）。
