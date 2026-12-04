@@ -24,12 +24,19 @@ export default function App() {
     if (authRequired) return;
     const controller = new AbortController();
     const timer = window.setInterval(() => {
-      void fetch(apiUrl("/health"), {
-        cache: "no-store",
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
-      }).catch((error: unknown) => {
-        if (!controller.signal.aborted) console.debug("CiteMine heartbeat failed", error);
-      });
+      // Not AbortSignal.any: it needs Safari 17.4, and the build targets Safari 16.4.
+      const request = new AbortController();
+      const stop = () => request.abort();
+      const timeout = window.setTimeout(stop, 10_000);
+      controller.signal.addEventListener("abort", stop);
+      void fetch(apiUrl("/health"), { cache: "no-store", signal: request.signal })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) console.debug("CiteMine heartbeat failed", error);
+        })
+        .finally(() => {
+          window.clearTimeout(timeout);
+          controller.signal.removeEventListener("abort", stop);
+        });
     }, 120_000);
     return () => {
       window.clearInterval(timer);

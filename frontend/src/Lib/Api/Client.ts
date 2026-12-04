@@ -283,8 +283,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ interactionId, response }),
     }),
-  listPapers: (params: URLSearchParams = new URLSearchParams()) =>
-    apiFetch<PaperListResponse>(`/api/papers${params.size > 0 ? `?${params.toString()}` : ""}`),
+  listPapers: (params: URLSearchParams = new URLSearchParams()) => {
+    // Not params.size: Safari before 17 has none, and the query would be dropped.
+    const query = params.toString();
+    return apiFetch<PaperListResponse>(`/api/papers${query !== "" ? `?${query}` : ""}`);
+  },
   getPaperStats: (libraryId?: string) =>
     apiFetch<PaperStatsResponse>(
       libraryId == null ? "/api/papers/stats" : `/api/papers/stats?libraryId=${encodeURIComponent(libraryId)}`,

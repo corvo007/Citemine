@@ -46,7 +46,9 @@ export function reconnectQuery(queryId: string, afterSeq: number | undefined, ha
   const params = new URLSearchParams();
   if (afterSeq != null && afterSeq > 0) params.set("after", String(afterSeq));
   if (handlers.onReplay != null) params.set("snapshot", "1");
-  const suffix = params.size > 0 ? `?${params}` : "";
+  // Not params.size: Safari before 17 has none, and the query would be dropped.
+  const query = params.toString();
+  const suffix = query !== "" ? `?${query}` : "";
   return fetchEventSource(apiUrl(`/api/queries/${queryId}/stream${suffix}`), {
     method: "GET",
     headers: streamHeaders(),
