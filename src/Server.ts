@@ -55,6 +55,7 @@ import { setTracingForTelemetry } from "@/Lib/Pipeline/Tracer";
 import { setContactEmail } from "@/Lib/HttpClient";
 import { stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
 import { startDiscourseLabelling, stopDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
+import { onModelsDownloaded, resumeLocalModelDownload } from "@/Lib/LocalModels/Download";
 import app, { setShutdownCallback } from "@/App";
 import { StartupError } from "@/Lib/Errors/StartupError";
 
@@ -188,6 +189,12 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // Sentence labelling picks up the works that are still waiting; a no-op without an installed model.
   startDiscourseLabelling();
+  // A build without bundled models continues a download an earlier process began; labelling starts again
+  // when its model arrives.
+  onModelsDownloaded((group) => {
+    if (group === "discourse") startDiscourseLabelling();
+  });
+  resumeLocalModelDownload();
 
   const orphaned = cleanupOrphanQueriesOnStartup();
   if (orphaned > 0) log.info({ module: "Startup" }, `Cancelled ${orphaned} orphan query(s) from previous session`);

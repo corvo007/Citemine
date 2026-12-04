@@ -47,7 +47,8 @@ import { createStageRecorder, type StageSpanTarget, type StageTiming } from "@/L
 import { OCR_CACHE_VERSION, PDF_RENDER_ZOOM } from "@/Lib/Pipeline/PipelineConstants";
 import { createHash } from "node:crypto";
 import { join, resolve, basename } from "node:path";
-import { resolveDataDir, resolveResource } from "@/Lib/Paths";
+import { resolveDataDir } from "@/Lib/Paths";
+import { localModelsLocation } from "@/Lib/LocalModels/Manifest";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { log } from "@/Lib/Logger";
 import { isNonEvidenceLayoutLabel } from "./LayoutLabels";
@@ -98,11 +99,6 @@ const MAX_DAMAGED_WORD_SHARE = 0.1;
 const OCR_BASE_BUDGET_MS = 30_000;
 const OCR_PAGE_BUDGET_MS = 5_000;
 
-export function resolveModelDir(): string {
-  if (process.env["CITEMINE_MODELS_DIR"] != null) return process.env["CITEMINE_MODELS_DIR"];
-  return resolveResource("models");
-}
-
 let warmUp: Promise<void> | null = null;
 
 /**
@@ -120,7 +116,7 @@ export function warmUpLocalExtraction(): Promise<void> {
 
 async function loadLocalExtraction(): Promise<void> {
   await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
-  const modelDir = resolveModelDir();
+  const modelDir = localModelsLocation().dir;
   await docext().init({
     modelDir,
     forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1",

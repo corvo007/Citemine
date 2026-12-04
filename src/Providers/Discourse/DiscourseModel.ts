@@ -4,8 +4,9 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveResource } from "@/Lib/Paths";
+import { localModelsLocation } from "@/Lib/LocalModels/Manifest";
 import { log } from "@/Lib/Logger";
+import { localModelsInstalled } from "@/Lib/LocalModels/Download";
 import { DISCOURSE_MODEL_FILE, DISCOURSE_TOKENIZER_FILE } from "@/Providers/Discourse/DiscourseProtocol";
 import {
   DISCOURSE_FUNCTIONS,
@@ -21,9 +22,9 @@ export interface DiscourseModel {
 
 let cached: DiscourseModel | null | undefined;
 
-/** The directory a model is read from: `discourse/` under CITEMINE_MODELS_DIR or the bundled models. */
+/** The directory a model is read from: `discourse/` where every local model is (Lib/LocalModels/Manifest). */
 export function discourseModelDir(): string {
-  return join(process.env["CITEMINE_MODELS_DIR"] ?? resolveResource("models"), "discourse");
+  return join(localModelsLocation().dir, "discourse");
 }
 
 /** The model in a directory when it meets the contract, else null with the reason logged. */
@@ -62,8 +63,12 @@ export function readDiscourseModel(dir: string): DiscourseModel | null {
   return { dir, manifest: parsed.data };
 }
 
-/** The model this process labels with, or null when none is usable. Read once; a new model takes a restart. */
+/**
+ * The model this process labels with, or null when none is usable. Read once, except while a download into the
+ * data directory has not delivered it yet: that is read again until it arrives.
+ */
 export function discourseModel(): DiscourseModel | null {
+  if (cached === undefined && !localModelsInstalled("discourse")) return null;
   cached ??= readDiscourseModel(discourseModelDir());
   return cached;
 }

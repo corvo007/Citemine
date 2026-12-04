@@ -110,6 +110,17 @@ GET|POST /api/browser-connector/next、POST /heartbeat、/failure、/upload、/h
 GET  /api/browser-connector/libraries、POST /request、GET /jobs/:id → 扩展弹窗存论文（配对 token 或设置页权限）
 ```
 
+## 本地模型（12-05，`Routes/LocalModels.ts`）
+
+```
+GET  /api/local-models                      → LocalModelsStatus（Types/LocalModels.ts）
+POST /api/local-models { action: "download" } → 开始或重试下载，返回同上；模型不在数据目录或已齐全时不做任何事
+```
+
+- `source`：`bundled`（构建自带 `resources/models`，开发与离线包）、`downloaded`（发布版，下载到 `<数据目录>/models`）、`override`（`CITEMINE_MODELS_DIR`）。只有 `downloaded` 会下载。
+- `state`：`missing` / `downloading` / `ready` / `failed`；`extractionReady` 是本地 PDF 提取要的四个文件已齐（版面、表格、字形模型与类别表），`discourseReady` 是句子标注模型已齐；`receivedBytes` / `totalBytes` 是进度；`error` 是上次失败的原因。
+- 下载不是 TaskRegistry 任务，没有 SSE，前端每秒 GET 一次。先 huggingface.co、失败再 hf-mirror.com，`HF_ENDPOINT` 设了就只用它；每个文件按 `resources/local-models.json` 的 sha256 校验，中断后从 `.part` 续传。引导页挂载时 POST 一次；发布版守护进程启动时只续传已开始的下载；本地提取遇到 PDF 时等模型下完（必要时先开始下载）。
+
 ## 库与范围（2026-10-31 起没有当前库）
 
 ```

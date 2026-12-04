@@ -17,6 +17,7 @@ import { reindexRoute } from "@/Routes/Reindex";
 import { daemonRoute } from "@/Routes/Daemon";
 import { domainRoute } from "@/Routes/Domain";
 import { discourseRoute } from "@/Routes/Discourse";
+import { localModelsRoute } from "@/Routes/LocalModels";
 import {
   isApiError,
   NotFoundError as ApiNotFoundError,
@@ -171,6 +172,7 @@ app.route("/api/reindex", reindexRoute);
 app.route("/api/daemon", daemonRoute);
 app.route("/api/domain", domainRoute);
 app.route("/api/discourse", discourseRoute);
+app.route("/api/local-models", localModelsRoute);
 app.route("/api/telemetry", telemetryRoute);
 app.route("/api/feedback", feedbackRoute);
 

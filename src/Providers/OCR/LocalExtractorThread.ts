@@ -28,6 +28,7 @@ import { log } from "@/Lib/Logger";
 import { addStageSpans } from "@/Lib/Pipeline/StageTimings";
 import { disableOnnxRuntimeTelemetry } from "@/Lib/Native/OnnxRuntime";
 import { reportLocalExtractionSystem } from "@/Lib/Telemetry/SystemInfo";
+import { extractionModelsReady, localModelsInstalled, startLocalModelDownload } from "@/Lib/LocalModels/Download";
 
 /** The SEA embeds the thread's bundle under this asset name (scripts/build-sea.mjs). */
 const SEA_WORKER_ASSET = "local-extractor-worker.cjs";
@@ -81,6 +82,11 @@ export const adapter: OcrAdapter<"local_docling"> = {
  */
 export function prewarmLocalExtractor(): void {
   if (thread != null && warmedThread === thread) return;
+  // Not downloaded yet: fetch them now; the first PDF waits for the files and loads them then.
+  if (!localModelsInstalled("extraction")) {
+    startLocalModelDownload();
+    return;
+  }
   const started = performance.now();
   runJob({ kind: "warm" }).then(
     () =>
@@ -103,6 +109,7 @@ export function prewarmLocalExtractor(): void {
  */
 export async function extractPdfLocally(pdfPath: string, config: LocalDoclingConfig): Promise<ContentRegion[]> {
   const { signal, trace, ...options } = config;
+  await waitForModels(signal);
   const response = await runJob({ kind: "extract", pdfPath, options }, signal);
   if (response.kind !== "regions") throw new Error(`Local extraction answered ${response.kind} to a PDF extraction`);
   if (trace != null) addStageSpans(response.timings, trace);
@@ -111,9 +118,17 @@ export async function extractPdfLocally(pdfPath: string, config: LocalDoclingCon
 
 /** The first pages' raw text layer, running heads included (LeadingText.extractLeadingText). */
 export async function readLeadingText(pdfPath: string, pageCount = 2): Promise<string> {
+  await waitForModels();
   const response = await runJob({ kind: "leading_text", pdfPath, pageCount });
   if (response.kind !== "text") throw new Error(`Local extraction answered ${response.kind} to a text read`);
   return response.text;
+}
+
+/** A first PDF that arrives while the models are still downloading waits for them, logged once per wait. */
+async function waitForModels(signal?: AbortSignal): Promise<void> {
+  if (localModelsInstalled("extraction")) return;
+  log.info({ module: "LocalExtractor" }, "Waiting for the local PDF extraction models to finish downloading");
+  await extractionModelsReady(signal);
 }
 
 /** Stop the extraction thread at shutdown; its exit releases the native models. */
