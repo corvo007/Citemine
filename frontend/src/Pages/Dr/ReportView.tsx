@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
@@ -73,7 +74,7 @@ export function ReportView({
   feedback,
   running = false,
   onViewTimeline,
-  floatingBoxBelow = false,
+  followUpBox,
   mentionedPapers = [],
 }: {
   question: string;
@@ -93,8 +94,11 @@ export function ReportView({
   feedback: FeedbackState;
   running?: boolean;
   onViewTimeline?: () => void;
-  /** The follow-up box floats over the bottom of the report: it ends with room to scroll past the box. */
-  floatingBoxBelow?: boolean;
+  /**
+   * The follow-up box, floating over the bottom of the report, which ends with room to scroll past it.
+   * It gives the bottom to the selection bar while papers are picked, and stays mounted to keep its draft.
+   */
+  followUpBox?: ReactNode;
   /** The papers the question cites with @: their references are badged. */
   mentionedPapers?: readonly string[];
 }) {
@@ -160,6 +164,7 @@ export function ReportView({
   // Picking the report's papers (its reference list) to export them or add them to a library; another run drops them.
   const { id: runId } = useParams();
   const selection = usePaperSelection(runId ?? "");
+  const boxShown = followUpBox != null && !selection.active;
   const mentionedRefs = useMemo(
     () =>
       new Set(
@@ -270,202 +275,210 @@ export function ReportView({
     [followUpEvidence, openCited],
   );
   return (
-    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
-      {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
-      <div
-        ref={columnRef}
-        className={cn("mx-auto flex max-w-4xl gap-8 pt-6", floatingBoxBelow ? "pb-28" : "pb-6 max-sm:pb-16")}
-      >
-        <div className={cn("min-w-0 flex-1", report.length > 0 && outline.length > 1 && "max-w-[76ch]")}>
-          {report.length > 0 && (
-            <header className="mb-5 flex items-start gap-3 border-b border-line pb-4">
-              {/* Above the report's own h2 sections (prose-base, 1.5em). */}
-              <h1 className="min-w-0 flex-1 font-serif text-[1.75rem] font-semibold leading-tight tracking-tight text-ink">
-                {reportTitle}
-              </h1>
-              <div className="flex shrink-0 items-center gap-1 pt-1">
-                <CopyButton surface="report" label={t("dr.copyReport")} write={copyReport} />
-                <WordExportButton
-                  surface="report"
-                  size="xs"
-                  disabled={followUpBusy}
-                  build={() =>
-                    buildReportExport({
-                      question,
-                      title,
-                      report,
-                      timeline,
-                      followUps,
-                      followUpEvidence,
-                      followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
+    <>
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 sm:px-6">
+        {/* The same column as the run header, tabs and timeline, so the report lines up under them. */}
+        <div
+          ref={columnRef}
+          className={cn("mx-auto flex max-w-4xl gap-8 pt-6", boxShown ? "pb-28" : "pb-6 max-sm:pb-16")}
+        >
+          <div className={cn("min-w-0 flex-1", report.length > 0 && outline.length > 1 && "max-w-[76ch]")}>
+            {report.length > 0 && (
+              <header className="mb-5 flex items-start gap-3 border-b border-line pb-4">
+                {/* Above the report's own h2 sections (prose-base, 1.5em). */}
+                <h1 className="min-w-0 flex-1 font-serif text-[1.75rem] font-semibold leading-tight tracking-tight text-ink">
+                  {reportTitle}
+                </h1>
+                <div className="flex shrink-0 items-center gap-1 pt-1">
+                  <CopyButton surface="report" label={t("dr.copyReport")} write={copyReport} />
+                  <WordExportButton
+                    surface="report"
+                    size="xs"
+                    disabled={followUpBusy}
+                    build={() =>
+                      buildReportExport({
+                        question,
+                        title,
+                        report,
+                        timeline,
+                        followUps,
+                        followUpEvidence,
+                        followUpHeading: (asked) => t("export.followUpHeading", { question: asked }),
+                      })
+                    }
+                  />
+                  {!running && <RunFeedback feedback={feedback} />}
+                </div>
+              </header>
+            )}
+            {evidenceChunks > 0 && (
+              <div className="mb-4 inline-flex items-center gap-2 rounded-md border border-ok/30 bg-ok-soft px-3 py-1.5 text-xs text-ok">
+                {t("dr.evidenceAudited", { count: evidenceChunks })}
+              </div>
+            )}
+            {/* At the top: the report ends in its reference list, where a note would go unseen. */}
+            {report.length > 0 && <SourceCheckNote className="mb-4" />}
+            {report.length > 0 ? (
+              <>
+                <ReportSelectionContext.Provider value={reportPapers.length > 0 ? selection : null}>
+                  <ReferencePickContext.Provider value={picking}>
+                    <MentionedReferencesContext.Provider value={mentionedRefs}>
+                      <Markdown
+                        content={report}
+                        size="base"
+                        references={reportReferences}
+                        headingAction={headingAction}
+                      />
+                    </MentionedReferencesContext.Provider>
+                  </ReferencePickContext.Provider>
+                </ReportSelectionContext.Provider>
+                {clinicalTrials.length > 0 && (
+                  <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
+                )}
+                {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} onOpen={reportReferences.onOpen} />}
+                {fdaSafetySnapshots.length > 0 && (
+                  <FdaSafetyCards snapshots={fdaSafetySnapshots} onOpen={reportReferences.onOpen} />
+                )}
+                <DatabaseEvidenceCards references={facts?.references} onOpen={reportReferences.onOpen} />
+                <FollowUpThread
+                  turns={followUps}
+                  renderAnswer={(turn) => (
+                    <Markdown content={turn.answer} citations={followUpCitations} references={reportReferences} />
+                  )}
+                  copyDocument={(turn) =>
+                    buildReportDocument({
+                      report: null,
+                      parts: [{ heading: null, quote: null, text: turn.answer }],
+                      reportReferences: referencesByNumber,
+                      evidence: followUpEvidence,
                     })
                   }
+                  onRegenerate={onRegenerateFollowUp}
+                  busy={followUpBusy}
+                  feedback={feedback}
                 />
-                {!running && <RunFeedback feedback={feedback} />}
-              </div>
-            </header>
-          )}
-          {evidenceChunks > 0 && (
-            <div className="mb-4 inline-flex items-center gap-2 rounded-md border border-ok/30 bg-ok-soft px-3 py-1.5 text-xs text-ok">
-              {t("dr.evidenceAudited", { count: evidenceChunks })}
-            </div>
-          )}
-          {/* At the top: the report ends in its reference list, where a note would go unseen. */}
-          {report.length > 0 && <SourceCheckNote className="mb-4" />}
-          {report.length > 0 ? (
-            <>
-              <ReportSelectionContext.Provider value={reportPapers.length > 0 ? selection : null}>
-                <ReferencePickContext.Provider value={picking}>
-                  <MentionedReferencesContext.Provider value={mentionedRefs}>
-                    <Markdown
-                      content={report}
-                      size="base"
-                      references={reportReferences}
-                      headingAction={headingAction}
-                    />
-                  </MentionedReferencesContext.Provider>
-                </ReferencePickContext.Provider>
-              </ReportSelectionContext.Provider>
-              {clinicalTrials.length > 0 && (
-                <ClinicalTrialCards trials={clinicalTrials} onOpen={reportReferences.onOpen} />
-              )}
-              {fdaLabels.length > 0 && <FdaLabelCards labels={fdaLabels} onOpen={reportReferences.onOpen} />}
-              {fdaSafetySnapshots.length > 0 && (
-                <FdaSafetyCards snapshots={fdaSafetySnapshots} onOpen={reportReferences.onOpen} />
-              )}
-              <DatabaseEvidenceCards references={facts?.references} onOpen={reportReferences.onOpen} />
-              <FollowUpThread
-                turns={followUps}
-                renderAnswer={(turn) => (
-                  <Markdown content={turn.answer} citations={followUpCitations} references={reportReferences} />
-                )}
-                copyDocument={(turn) =>
-                  buildReportDocument({
-                    report: null,
-                    parts: [{ heading: null, quote: null, text: turn.answer }],
-                    reportReferences: referencesByNumber,
-                    evidence: followUpEvidence,
-                  })
-                }
-                onRegenerate={onRegenerateFollowUp}
-                busy={followUpBusy}
-                feedback={feedback}
-              />
-            </>
-          ) : (
-            <div className="rounded-2xl border border-line bg-surface/60 p-10 text-center shadow-card">
-              <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-muted">
-                {running ? <FileText size={22} className="text-accent animate-pulse" /> : <FileText size={22} />}
-              </div>
-              <h3 className="text-sm font-semibold text-ink">
-                {t(running ? "dr.reportRunningTitle" : "dr.reportEmptyTitle")}
-              </h3>
-              <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
-                {t(running ? "dr.reportRunningDesc" : "dr.reportEmptyDesc")}
-              </p>
-              {onViewTimeline != null && (
-                <div className="mt-5">
-                  <Button variant="secondary" size="xs" icon={Clock} onClick={onViewTimeline}>
-                    {t("dr.viewTimeline", "查看时间线")}
-                  </Button>
+              </>
+            ) : (
+              <div className="rounded-2xl border border-line bg-surface/60 p-10 text-center shadow-card">
+                <div className="mx-auto mb-3.5 flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-muted">
+                  {running ? <FileText size={22} className="text-accent animate-pulse" /> : <FileText size={22} />}
                 </div>
-              )}
-            </div>
+                <h3 className="text-sm font-semibold text-ink">
+                  {t(running ? "dr.reportRunningTitle" : "dr.reportEmptyTitle")}
+                </h3>
+                <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">
+                  {t(running ? "dr.reportRunningDesc" : "dr.reportEmptyDesc")}
+                </p>
+                {onViewTimeline != null && (
+                  <div className="mt-5">
+                    <Button variant="secondary" size="xs" icon={Clock} onClick={onViewTimeline}>
+                      {t("dr.viewTimeline", "查看时间线")}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          {outline.length > 1 && outlineFits && (
+            <nav className="sticky top-6 w-48 shrink-0 self-start" aria-label={t("dr.outline")}>
+              <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                {t("dr.outline")}
+              </div>
+              <ol className="space-y-0.5 border-l border-line">
+                {outline.map((entry) => {
+                  const active = entry.id === activeHeadingId;
+                  return (
+                    <li key={entry.id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" })
+                        }
+                        className={cn(
+                          "-ml-px block w-full truncate border-l-2 py-1 text-left text-xs transition-colors",
+                          entry.level === 1 ? "pl-3" : "pl-5",
+                          active
+                            ? "border-accent font-semibold text-accent-ink"
+                            : "border-transparent text-muted hover:border-line-strong hover:text-ink",
+                        )}
+                        title={entry.text}
+                      >
+                        {entry.text}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
           )}
         </div>
-        {outline.length > 1 && outlineFits && (
-          <nav className="sticky top-6 w-48 shrink-0 self-start" aria-label={t("dr.outline")}>
-            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{t("dr.outline")}</div>
-            <ol className="space-y-0.5 border-l border-line">
-              {outline.map((entry) => {
-                const active = entry.id === activeHeadingId;
-                return (
-                  <li key={entry.id}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" })
-                      }
-                      className={cn(
-                        "-ml-px block w-full truncate border-l-2 py-1 text-left text-xs transition-colors",
-                        entry.level === 1 ? "pl-3" : "pl-5",
-                        active
-                          ? "border-accent font-semibold text-accent-ink"
-                          : "border-transparent text-muted hover:border-line-strong hover:text-ink",
-                      )}
-                      title={entry.text}
-                    >
-                      {entry.text}
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
+
+        {outline.length > 1 && !outlineFits && (
+          // Above the floating follow-up box (or its pill on a phone) or the selection bar, which take the
+          // bottom. It stays in the report's own corner, so a source panel docked beside the report never covers it.
+          <div className={cn("absolute right-6 z-20", boxShown || selection.active ? "bottom-24" : "bottom-6")}>
+            {mobileTocOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setMobileTocOpen(false)} />
+                <div className="relative z-20 mb-2 max-h-[60vh] w-64 overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-float animate-rise">
+                  <div className="mb-2 border-b border-line pb-1.5 text-xs font-semibold text-ink">
+                    {t("dr.outline")}
+                  </div>
+                  <ol className="space-y-1">
+                    {outline.map((entry) => {
+                      const active = entry.id === activeHeadingId;
+                      return (
+                        <li key={entry.id}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMobileTocOpen(false);
+                              document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" });
+                            }}
+                            className={cn(
+                              "block w-full truncate rounded px-2 py-1 text-left text-xs transition-colors",
+                              entry.level === 1 ? "font-medium" : "pl-4",
+                              active
+                                ? "bg-accent-soft font-semibold text-accent-ink"
+                                : "text-muted hover:bg-surface-2 hover:text-ink",
+                            )}
+                          >
+                            {entry.text}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileTocOpen((v) => !v)}
+              aria-label={t("dr.outline")}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-float transition-transform active:scale-95 hover:bg-surface-2"
+            >
+              <List size={18} />
+            </button>
+          </div>
+        )}
+        {/* Pinned to the bottom while picking, over the report's own column, so it stays at hand through the list. */}
+        {selection.active && (
+          <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface-2 px-4 sm:-mx-6 sm:px-6">
+            <SelectionBar
+              selection={selection}
+              listed={reportPapers}
+              selectAllLabel={t("search.selectListed")}
+              listName={reportTitle}
+              menuPlacement="up"
+              className="mx-auto max-w-4xl"
+            />
+          </div>
         )}
       </div>
-
-      {outline.length > 1 && !outlineFits && (
-        // Above the floating follow-up box (or its pill on a phone), which takes the bottom corner. It
-        // stays in the report's own corner, so a source panel docked beside the report never covers it.
-        <div className={cn("absolute right-6 z-20", floatingBoxBelow ? "bottom-24" : "bottom-6")}>
-          {mobileTocOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMobileTocOpen(false)} />
-              <div className="relative z-20 mb-2 max-h-[60vh] w-64 overflow-y-auto rounded-xl border border-line bg-surface p-3 shadow-float animate-rise">
-                <div className="mb-2 border-b border-line pb-1.5 text-xs font-semibold text-ink">{t("dr.outline")}</div>
-                <ol className="space-y-1">
-                  {outline.map((entry) => {
-                    const active = entry.id === activeHeadingId;
-                    return (
-                      <li key={entry.id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileTocOpen(false);
-                            document.getElementById(entry.id)?.scrollIntoView({ block: "start", behavior: "smooth" });
-                          }}
-                          className={cn(
-                            "block w-full truncate rounded px-2 py-1 text-left text-xs transition-colors",
-                            entry.level === 1 ? "font-medium" : "pl-4",
-                            active
-                              ? "bg-accent-soft font-semibold text-accent-ink"
-                              : "text-muted hover:bg-surface-2 hover:text-ink",
-                          )}
-                        >
-                          {entry.text}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={() => setMobileTocOpen((v) => !v)}
-            aria-label={t("dr.outline")}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink shadow-float transition-transform active:scale-95 hover:bg-surface-2"
-          >
-            <List size={18} />
-          </button>
-        </div>
-      )}
-      {/* Pinned to the bottom while picking, over the report's own column, so it stays at hand through the list. */}
-      {selection.active && (
-        <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-surface-2 px-4 sm:-mx-6 sm:px-6">
-          <SelectionBar
-            selection={selection}
-            listed={reportPapers}
-            selectAllLabel={t("search.selectListed")}
-            listName={reportTitle}
-            menuPlacement="up"
-            className="mx-auto max-w-4xl"
-          />
-        </div>
-      )}
-    </div>
+      {/* Beside the scroll container, not in it: selecting text in the draft is not a quote of the report. */}
+      {followUpBox != null && <div hidden={!boxShown}>{followUpBox}</div>}
+    </>
   );
 }
 

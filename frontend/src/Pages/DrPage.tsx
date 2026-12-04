@@ -561,29 +561,30 @@ export function DrPage() {
                 followUpBusy={followUps.running}
                 running={isRunning}
                 onViewTimeline={() => setTab("timeline")}
-                floatingBoxBelow={canFollowUp}
                 mentionedPapers={runMentions}
+                followUpBox={
+                  canFollowUp ? (
+                    // Floats over the bottom of the report, as on quick search.
+                    <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 px-4 sm:bottom-6 sm:px-6">
+                      <div className="pointer-events-auto mx-auto max-w-4xl">
+                        <FollowUpComposer
+                          floating
+                          className="max-w-[76ch]"
+                          textareaRef={followUpInputRef}
+                          quote={quote}
+                          onClearQuote={() => setQuote(null)}
+                          onAsk={followUps.ask}
+                          running={followUps.running}
+                          onCancel={() => {
+                            const turn = followUps.turns.findLast((item) => item.status === "running");
+                            if (turn != null) followUps.cancel(turn);
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ) : null
+                }
               />
-              {canFollowUp && (
-                // Floats over the bottom of the report, as on quick search.
-                <div className="pointer-events-none absolute inset-x-0 bottom-4 z-20 px-4 sm:bottom-6 sm:px-6">
-                  <div className="pointer-events-auto mx-auto max-w-4xl">
-                    <FollowUpComposer
-                      floating
-                      className="max-w-[76ch]"
-                      textareaRef={followUpInputRef}
-                      quote={quote}
-                      onClearQuote={() => setQuote(null)}
-                      onAsk={followUps.ask}
-                      running={followUps.running}
-                      onCancel={() => {
-                        const turn = followUps.turns.findLast((item) => item.status === "running");
-                        if (turn != null) followUps.cancel(turn);
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
             </div>
           )}
           <QuoteSelectionButton
