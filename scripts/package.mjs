@@ -16,7 +16,7 @@
  * we copy the installed runtime dep tree rather than just the four packages.
  *
  * Flags:
- *   --no-models   omit resources/models (130MB OCR model → core-only zip)
+ *   --no-models   omit resources/models: the app downloads them on first use (resources/local-models.json)
  *   --zip         also produce release/citemine-win32-x64.zip (PowerShell)
  *   --out <dir>   staging root (default: release)
  *
@@ -180,7 +180,7 @@ writeFileSync(
     "",
     `Web UI: ${isWin ? launcher : "./" + launcher} serve, then open http://127.0.0.1:3000`,
     "Data uses CITEMINE_DATA_DIR or the system application-data directory.",
-    withModels ? "" : "NOTE: local OCR models omitted (--no-models). Local PDF layout extraction unavailable.",
+    withModels ? "" : "Local PDF extraction models are downloaded on first use (about 300 MB).",
   ].join("\n"),
 );
 

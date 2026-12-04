@@ -9,10 +9,10 @@
 #   win32-x64 · darwin-arm64 · linux-x64
 #
 # Triggers:
-#   - branch push (codex/core-frontend, packaging paths) → fast --no-models build,
-#     no Git LFS (cheap CI debugging; the model copy is trivial and platform-agnostic)
-#   - tag v* → full build WITH the 130MB OCR model (Git LFS fetched) — release artifacts
-#   - workflow_dispatch → manual (no models)
+#   - branch push (codex/core-frontend, packaging paths) → build + smoke, nothing published
+#   - tag v* → the same build, published as release artifacts
+#   - workflow_dispatch → manual
+# No build ships the local models: the app downloads them on first use (resources/local-models.json).
 
 name: package
 
@@ -49,11 +49,9 @@ jobs:
     permissions:
       contents: write # create/upload GitHub Release assets on tag builds
     steps:
+      # The local models (Git LFS) are not packaged: the app downloads them on first use
+      # (src/Lib/LocalModels, resources/local-models.json), so no build fetches LFS.
       - uses: actions/checkout@v6
-        with:
-          # OCR models (resources/models/*.onnx, **/*.bin) are Git LFS — only
-          # fetch them for tag (release) builds that actually include models.
-          lfs: ${{ startsWith(github.ref, 'refs/tags/') }}
 
       - uses: actions/setup-node@v6
         with:
@@ -104,10 +102,7 @@ jobs:
           CITEMINE_RUN_COLLECTOR_URL: ${{ startsWith(github.ref, 'refs/tags/') && secrets.CITEMINE_RUN_COLLECTOR_URL || '' }}
           # The bundles' source maps, uploaded and deleted before the blob embeds them.
           SENTRY_AUTH_TOKEN: ${{ startsWith(github.ref, 'refs/tags/') && secrets.SENTRY_AUTH_TOKEN || '' }}
-        # Tag builds include models; branch/dispatch builds are core-only (--no-models).
-        # Note: the non-empty value must sit in the `&&` slot — `cond && '' || '--no-models'`
-        # would wrongly yield '--no-models' on tags because '' is falsy in GHA's `||`.
-        run: node scripts/build-sea.mjs --zip ${{ !startsWith(github.ref, 'refs/tags/') && '--no-models' || '' }}
+        run: node scripts/build-sea.mjs --zip
 
       - name: Smoke test (CLI + server + MCP on the single exe)
         shell: bash
@@ -147,7 +142,7 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" \
             --title "CiteMine ${GITHUB_REF_NAME}" \
-            --notes "Single-executable builds — one \`citemine.exe\` (Windows) / \`./citemine\` (macOS/Linux) + sidecar native addons (resources/ + node_modules/). No Node/Python required. Includes local OCR models." \
+            --notes "Single-executable builds — one \`citemine.exe\` (Windows) / \`./citemine\` (macOS/Linux) + sidecar native addons (resources/ + node_modules/). No Node/Python required. Local PDF extraction models download on first use." \
             --prerelease 2>/dev/null || true
           gh release upload "${GITHUB_REF_NAME}" release-sea/citemine-${{ matrix.target }}.* --clobber
           gh release upload "${GITHUB_REF_NAME}" release-desktop/CiteMine-* --clobber
