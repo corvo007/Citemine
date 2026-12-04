@@ -7,6 +7,7 @@ import type { LibrarySummary } from "@/Lib/Api/Types";
 import { Badge, Button, IconButton, cn } from "@/Components/Ui";
 import { LibraryPicker } from "@/Components/LibraryPicker";
 import { PaperProgressLines } from "@/Components/PaperProgressLines";
+import { LocalModelsProgress } from "@/Features/LocalModels/LocalModelsProgress";
 
 /**
  * Upload PDFs into a chosen library: drop or pick files, follow progress in a compact block below,
@@ -100,6 +101,7 @@ export function UploadPanel({
           <span className="text-[11px] text-faint">{t("papers.dropHint")}</span>
         </button>
       </div>
+      <LocalModelsProgress className="mt-2.5" />
 
       {state.running && (
         <div className="mt-2.5 space-y-1.5" role="status">

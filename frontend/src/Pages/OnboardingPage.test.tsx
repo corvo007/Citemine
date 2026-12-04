@@ -5,6 +5,7 @@ import { OnboardingPage } from "@/Pages/OnboardingPage";
 
 const apiMock = vi.hoisted(() => ({
   getSettings: vi.fn(),
+  downloadLocalModels: vi.fn(),
   testModel: vi.fn(),
   saveLlmProviders: vi.fn(),
   saveEmbedding: vi.fn(),
@@ -50,6 +51,18 @@ function openSiliconFlow(key: string) {
 
 beforeEach(() => {
   for (const fn of Object.values(apiMock)) fn.mockResolvedValue(undefined);
+  // Models the build ships: the download line shows nothing.
+  apiMock.downloadLocalModels.mockResolvedValue({
+    source: "bundled",
+    dir: "resources/models",
+    state: "ready",
+    extractionReady: true,
+    discourseReady: true,
+    totalBytes: 1,
+    receivedBytes: 1,
+    endpoint: null,
+    error: null,
+  });
 });
 
 afterEach(() => {

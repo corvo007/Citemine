@@ -14,6 +14,7 @@ import type {
 } from "@/Lib/Api/Types";
 import { CheckboxField, Field, Header, NumberField, ProviderGroup, ProviderRow, SelectField } from "./Fields";
 import { JournalQualityBlock } from "./JournalQualityBlock";
+import { LocalModelsProgress } from "@/Features/LocalModels/LocalModelsProgress";
 import {
   FULLTEXT_PROVIDER_OPTIONS,
   OCR_PROVIDER_OPTIONS,
@@ -485,6 +486,7 @@ export function IngestionSection({
             />
           </div>
         </div>
+        {providers.some((p) => p.provider === "local_docling" && p.enabled !== false) && <LocalModelsProgress showReady />}
         <ProviderGroup
           title={t("settings.ocrProviderTitle")}
           options={OCR_PROVIDER_OPTIONS}

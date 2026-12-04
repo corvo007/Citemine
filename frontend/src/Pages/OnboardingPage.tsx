@@ -16,6 +16,7 @@ import {
   type SiliconFlowRegion,
 } from "@/Features/Onboarding/SiliconFlow";
 import { needsOnboarding, useSettingsStore } from "@/Stores/SettingsStore";
+import { LocalModelsProgress } from "@/Features/LocalModels/LocalModelsProgress";
 import type { LlmProviderConfig, LlmRoleAssignments, SettingsResponse } from "@/Lib/Api/Types";
 
 type Mode = "choice" | "siliconflow" | "custom" | "done";
@@ -202,6 +203,9 @@ export function OnboardingPage() {
             </button>
           </>
         )}
+
+        {/* The models download while the user sets up the rest; the line stays through every step. */}
+        <LocalModelsProgress start className="mt-5 border-t border-line pt-4" />
 
         {mode === "siliconflow" && (
           <OnboardingForm

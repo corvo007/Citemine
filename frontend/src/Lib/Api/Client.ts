@@ -14,6 +14,7 @@ import {
   type DaemonLogSource,
 } from "@/Types/Daemon";
 import { discourseSpansResponseSchema } from "@/Types/Discourse";
+import { localModelsStatusSchema } from "@/Types/LocalModels";
 import { telemetryStatusSchema, type TelemetryAction } from "@/Types/Telemetry";
 import { feedbackSchema, type FeedbackBody } from "@/Types/Feedback";
 import type { LibraryDeletionImpact, PaperMention } from "@/Types/Library";
@@ -291,6 +292,14 @@ export const api = {
   getPaperStats: (libraryId?: string) =>
     apiFetch<PaperStatsResponse>(
       libraryId == null ? "/api/papers/stats" : `/api/papers/stats?libraryId=${encodeURIComponent(libraryId)}`,
+    ),
+  /** Where the local models are and how their download is going. */
+  localModels: async (signal?: AbortSignal) =>
+    localModelsStatusSchema.parse(await apiFetch<unknown>("/api/local-models", { signal })),
+  /** Start the local-model download, or retry it after a failure. */
+  downloadLocalModels: async () =>
+    localModelsStatusSchema.parse(
+      await apiFetch<unknown>("/api/local-models", { method: "POST", body: JSON.stringify({ action: "download" }) }),
     ),
   /** The labelled sentences of an evidence passage (empty when it has none). */
   discourseSpans: async (contextId: string) =>
