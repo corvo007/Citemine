@@ -13,7 +13,8 @@ import { Backdrop } from "../Kit/Type";
 // typical figure is about 45 minutes.
 
 export const RESEARCH_FRAMES = 230;
-const LAPSE_FRAMES = 281;
+// The last shot (280) was taken after the run stopped on a revision error; the scene ends on 279.
+const LAPSE_FRAMES = 280;
 const W = 1440;
 const H = 900;
 

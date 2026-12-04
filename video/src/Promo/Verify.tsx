@@ -58,7 +58,8 @@ export function Verify() {
     { f: VERIFY_FRAMES, x: sc.x + 2, y: sc.y - 6, z: 2.55 },
   ]);
   const ansMark = kf(frame, [22, 40], [0, 1]);
-  const ansFade = kf(frame, [196, 214], [1, 0]);
+  // Gone before the preview card opens: the card is part of the recording and the marks would sit on it.
+  const ansFade = kf(frame, [86, 98], [1, 0]);
   const sweep = kf(frame, [386, 414], [0, 1]);
   const srcMark = kf(frame, [414, 426], [0, 1]);
   const ring = kf(frame, [292, 326], [0, 1], OUT);

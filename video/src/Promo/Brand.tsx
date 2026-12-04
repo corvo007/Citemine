@@ -16,8 +16,8 @@ export function LogoMark({ size }: { size: number }) {
 
 /**
  * Closing: the site's and README's tagline ("Trace every sentence to its source."), then the lockup with
- * what it is and where to get it. The last seconds stay calm and
- * leave the right half free for YouTube end-screen elements.
+ * what it is and where to get it. The last seconds stay calm, with the lower third free for YouTube
+ * end-screen elements.
  */
 export function Brand({ frames }: { frames: number }) {
   const frame = useCurrentFrame();
