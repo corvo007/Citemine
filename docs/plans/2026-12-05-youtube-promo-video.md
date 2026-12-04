@@ -1,0 +1,122 @@
+# YouTube 宣传片设计文档
+
+> 日期：2026-12-05
+> 状态：第一版成片已完成（`video/src/Promo/`，72 秒），待用户审看
+> 调研类型：方向型（已知目标，寻找可行做法）
+> 前置：11-28 会话的五个维度调研（同类宣传片、产品动效做法、平台规格、AI 素材边界、声音），本次复核后沿用；本次新增镜头级拆片与配乐取材两个维度
+
+## 1. 问题定义
+
+为 CiteMine 制作一支发布在 YouTube 上的英文宣传片，目标是让药学与生物医学研究者看完就想下载。用户 12-05 的要求是「质感好、抓人眼球、想让人马上下载」，并要求参考拆解别人的视频，边做边看边改。成功标准：画面全部来自真实界面与真实运行，前 6 秒内出现问题与产品，核心卖点（点引用看原文段落与页码）在 30 秒内完整演示，结尾给出下载入口；时长 60 至 90 秒，静音观看时仅靠画面文字也能看懂。
+
+## 2. 调研结论
+
+### 2.1 决策背景
+
+- **硬约束**：演示画面须基于真实界面与真实结果，后期标注不得虚构功能（`video/CLAUDE.md`）；配色对齐前端浅色令牌；Mixkit 音乐不得进入公开仓库；本机磁盘仅剩约 2 GB 可用，录屏原始帧须随用随删。
+- **沿用的用户决定**（11-28）：受众两边都要、中文先做；用户本人不出镜、不配音；只放录屏或截图不吸引人，要做产品动效。
+- **本次的取舍**：用户 12-05 点名 YouTube，因此先做英文版；中文 B 站版沿用同一套场景，换文案与真实中文运行即可（见 §5）。这一点由代理按用户的平台指定推断，待用户确认。
+- **被推翻的假设**：11-28 设想的「AI 剧情开头」与「在 Remotion 里重画界面」。前者被国内 AI 标识规定与 NIQ、Getty 的受众研究反驳，后者被代码核对发现已悄悄偏离真实界面（悬停卡少画了年份与分区徽章）。本次改为直接录制真实应用。
+- **剩余不确定**：配乐的 Content ID 状态（Mixkit 未声明）；YouTube 观众对无旁白版本的接受度没有数据。
+
+### 2.2 证据台账
+
+| 论断 | 来源与类型 | 访问日期 | 实际支持 | 反证 | 适用性 | 来源质量 | 复核时机 |
+|---|---|---|---|---|---|---|---|
+| 顶级发布片 37 至 64 秒，平均镜头 2.4 至 4.6 秒，以真实界面为主、不出真人 | 8 支官方片 YouTube 分镜图逐秒查看（Linear、Raycast、Arc、Cursor 2.0、Perplexity、Elicit、NotebookLM、Notion 3.0）；Cutsheet、Launchscene 逐镜拆解 | 12-05 | 自看与第三方逐镜数据一致 | OpenAI、Gemini 的讲解片用真人，时长 2 分钟 | 英文 YouTube 版直接适用 | 中 | 下一批发布片 |
+| 发布片约 80% 的转场为硬切，至多一种标志性连续运镜 | Cutsheet 53 支片 1,432 个转场统计 | 12-05 | 硬切 79%，溶解 6%，模糊 4% | 无 | 剪辑语法 | 中 | 无 |
+| Elicit 已用「悬停引用 → 右栏高亮原文」演示同类卖点，且示例同为药学问题 | Elicit Research Agent 片 0:13 至 0:18 帧 | 12-05 | 自看 | 无 | 差异化须落在页码、正文与摘要的对比、表格、跨源 | 中 | Elicit 出新片时 |
+| 科研工具官方短片播放量远低于第三方教程 | YouTube 元数据（Elicit 官方 4.5K，对比第三方教程 11.8 万） | 12-05 | 自看 | 发布时间与投放不同 | 宣传片之外还需教程与测评 | 中 | 发布后看后台数据 |
+| Playwright `recordVideo` 码率写死约 1 Mbps，不适合界面文字 | Playwright issue #31424、#17217 | 11-28 | issue 引源码 | 无 | 录屏改用 CDP screencast | 高 | Playwright 新版本 |
+| CDP screencast 在上下文级 `deviceScaleFactor` 下仍出 1x 帧，浏览器级 `--force-device-scale-factor=2` 才出 2x 帧 | 本机实测（1272×716 对比 2560×1600） | 12-05 | 直接测量 | 无 | 录制脚本 | 高 | Edge 或 Chromium 升级 |
+| 「New Bass 01」126 BPM，主鼓点在 22.91 s，第二次抬升在 53.39 s，83.85 s 进入尾声 | 解码后能量曲线与起音检测（配乐子代理） | 12-05 | 直接测量 | 节拍线为 4/4 假设 | 剪辑节拍网格 | 中 | 换曲时 |
+| Mixkit 授权允许 YouTube 使用，但禁止二次分发原文件 | Mixkit License 与 User Terms 原文 | 12-05 | 原文 | 未声明 Content ID 状态 | 音乐不进仓库 | 中 | 条款更新 |
+| 片中引用的 Schade 2024 摘要 150 词，不含「1806」与「15%」，两数字在正文第 1 页 | 本机 `works.abstract` 与证据 [3] 段落 | 12-05 | 直接核对 | 无 | 开场与核验镜头的说法 | 高 | 无 |
+
+### 2.3 拆片维度
+
+**推荐**：沿用 Cursor、Elicit、Linear 的语法，即真实界面加机位推拉、短句文字卡、每张卡一个强调词；节奏约 3 秒一镜，流式生成类镜头可延长到 6 至 8 秒，但每秒都要有新内容出现。[来源质量：中]
+
+**反向检查**：搜索「unreadable wide shots」「dead holds」后，拆片中最弱的镜头都是整窗缩小导致字看不清（Raycast 6 至 8 秒，Cursor 45 至 51 秒）和超过 4 秒画面无变化（Linear 30 至 35 秒）。对策是所有界面镜头都推近到正文至少约 4% 画高，长镜头内必须有流式内容或运镜。
+
+### 2.4 动效与录制维度
+
+**推荐**：用无头 Edge 驱动真实应用，经 CDP screencast 采 2x 帧，按时间戳重建为 30 fps H.264；鼠标轨迹单独记录，由 Remotion 绘制；录制时测量关键文字的页面坐标，使后期划线精确落在真实文字上。Remotion 中只做运镜、变速与标注。[来源质量：高，直接实测]
+
+**反向检查**：screencast 只在页面重绘时出帧，动画结束帧可能丢失。对策是页面角落放一个每帧切换的 1 像素点保持出帧。录制结果抽帧核对，无丢帧。
+
+### 2.5 声音维度
+
+**推荐**：无旁白，只用大字屏幕文字、授权配乐与 CC0 界面音效（11-28 结论沿用）。配乐选「New Bass 01」（Mixkit 免费授权，91.5 秒自然结束，开头安静，有明确鼓点进入）；音效来自 Kenney（CC0）与 Freesound CC0。[来源质量：中]
+
+**反向检查**：incompetech 的 Deep Haze 已预注册 Content ID，上传必被认领，因此弃用；Pixabay 拒绝脚本访问，无法核对盾牌标记，因此未选。
+
+## 3. 设计讨论
+
+### 3.1 开场钩子：用摘要里缺失的数字
+
+拆片得出三类有效钩子：微距输入问题后直接出结果（Linear、Notion）、一张短句卡加强调词（Perplexity、Elicit）、一个真实数字（Arc、Cursor）。CiteMine 的 README 已核对过一个可以直接上屏的反差：Schade 2024 的摘要里没有「1806 个 PROTAC 中仅 15% 的大鼠口服 F ≥ 25%」，这句话在正文第 1 页。开场因此采用「The number you need is rarely in the abstract.」，并把这篇论文摘要的原句与被划掉的两个数字放在同一屏。这个钩子和后面的核验镜头讲的是同一篇论文的同一句话，观众在第 30 秒会看到答案，属于开放式悬念。
+
+### 3.2 差异化：页码、正文与摘要对比、表格、跨源
+
+Elicit 已演示悬停引用看原文，单靠这一点不够。录屏里的真实来源面板恰好先显示摘要、再显示被引段落，于是核验镜头依次打出「The abstract doesn't have the number.」与「The body text does. Page 1.」，让真实界面本身完成对比，后期只加黄色划线、数字标记和页码徽章上的圆环。之后接表格镜头（同一回答的证据 [1]，Table 5，保留表头），再用 24 个来源的点名镜头讲跨源，最后用深度研究的真实延时收尾。
+
+### 3.3 片中数字的边界
+
+文案只使用本次真实运行可核对的数字：53 段证据、33 篇论文、31 秒、第 1 页、24 个来源。README 中的 0.970 单元格 F1 原本拟放在表格镜头，但该表格来自出版社 HTML 而非本地 PDF 解析，放在这里会误导，因此删去。深度研究镜头不写时长，因为这次英文运行用了约 3 小时 50 分钟（GLM-5.3、两轮研究，中途在修订阶段因引用格式校验失败一次，从检查点续跑），与 README 的约 45 分钟不一致。标语沿用官网与 README 已定的「Trace every sentence to its source.」，未采用 11-28 样片中可能说过头的「每个数字都能点回原文」。
+
+### 3.4 被否决的做法
+
+- **AI 剧情开头、AI 空镜**：国内发布须标识 AI 内容，B 站会在画面左下角打标签，正好压在主打可信的演示旁边；NIQ 与 Getty 的研究显示 AI 人物会降低品牌好感（11-28 调研）。
+- **在 Remotion 里手写重建界面**：会悄悄偏离真实界面，界面一改就要手工同步。
+- **在 Remotion 里渲染前端真实组件**：能做到忠实，但悬停卡用了定时器和 portal，需要改前端约 40 行，并模拟两处接口。直接录制真实应用同样忠实，且不改产品代码，因此本次不采用。
+- **Playwright `recordVideo`**：码率不足。
+
+## 4. 设计
+
+### 4.1 结构（72.3 秒，30 fps，126 BPM 节拍网格）
+
+| 时间 | 场景 | 画面 | 文字 |
+|---|---|---|---|
+| 0.0–5.7 s | Hook | 文字卡与 Schade 2024 摘要原句，两个数字被划掉 | The number you need is rarely in the abstract. |
+| 5.7–22.9 s | Ask | 真实录屏：输入问题 → 规划 → 证据流入（第 15.2 s 鼓点进入）→ 回答流式生成 | It searches full text, passage by passage. / 53 passages from 33 papers · 31 s |
+| 22.9–38.1 s | Verify | 真实录屏：悬停 [3] → 预览卡 → 证据卡 → 来源面板（摘要在上，段落在下）→ 推近被引句 | Click any citation. / The abstract doesn't have the number. / The body text does. Page 1. |
+| 38.1–40.1 s | 文字卡 | — | Numbers live in tables. |
+| 40.1–45.9 s | Tables | 真实录屏：证据 [1] Table 5 带表头 | Tables keep their headers. |
+| 45.9–53.6 s | Sources | 16 个来源名称逐个点名，随后 24 个来源按四组排开 | Cross-checks 24 sources |
+| 53.6–61.3 s | Research | 真实延时：深度研究时间线从调研、检索、写作到审稿 | Deep Research works in the background. |
+| 61.3–72.3 s | Brand | 标语 → 标志、一句定位、开源许可、平台、GitHub 地址 | Trace every sentence to its source. |
+
+### 4.2 管线
+
+1. `video/capture/Scenarios.mjs` 定义每段录制的操作（搜索、核验、表格、报告）；`Record.mjs` 启动无头 Edge，采 2x screencast 帧、鼠标轨迹与文字坐标。
+2. `Encode.mjs` 按时间戳重建为 30 fps H.264，输出 `assets/clips/<name>.mp4` 与同名 JSON（标记点、逐帧鼠标、文字坐标）。
+3. `src/Promo/*.tsx` 每个场景一个文件，用 `remapAt` 把成片帧映射到录屏帧（变速、停顿），用 `camAt` 做运镜，用 `Kit/Marks.tsx` 在测得的坐标上画标注。
+4. `src/Promo/Promo.tsx` 按节拍网格排场景与音效；配乐从曲目第 4 小节进入，使鼓点落在第一条证据出现的时刻。
+
+### 4.3 与真实界面的差异（均已写入各场景文件头注释）
+
+- 后期添加：数字的蓝色标记、被引句的黄色划线、页码徽章与表格标题的圆环、底部字幕条、右上角「Real run, sped up」标签、窗口标题栏（应用本身是系统窗口，录制为无边框页面）。
+- 鼠标由记录的轨迹绘制，无头浏览器本身不画鼠标。
+- 录屏经过变速：输入约 1.1 倍，证据流约 5.6 倍，回答约 1.6 倍，延时为每 45 秒一张截图；画面标签已注明加速。
+
+## 5. 实施路线
+
+1. **已完成**：英文 YouTube 版第一版（本文档 §4）。
+2. **下一步，用户审看后**：按反馈调整节奏与文案；深度研究英文运行结束后，补一个报告成品镜头（表格、示意图、带试验编号与 FDA 申请号的参考文献），替换或接在延时之后。
+3. **中文 B 站版**：同一套场景换中文文案，重新录制中文真实运行（应用切中文界面）；B 站版可放宽到 90 至 120 秒，并加入快速搜索的「只列证据」与语篇标签筛选。
+4. **衍生版本**：README 用 6 至 10 秒 GIF（核验镜头），官网用 6 秒静音循环，竖版须按 9:16 重新排版而不是裁切（11-28 平台调研）。
+5. **发布前**：上传 YouTube 后查看是否有 Content ID 认领；缩略图用核验镜头的微距截图加 2 至 3 个词。
+
+## 6. 待定问题
+
+1. 是否需要旁白：没有数据，建议发布前给 3 至 5 位实验室同学看有无旁白两版。
+2. 深度研究镜头要不要显示单次花费：本次英文运行花费偏高，README 的样例报告为 $0.75 至 $2.13。
+
+## 7. 来源
+
+- **同类宣传片**：Linear Agent https://www.youtube.com/watch?v=mRql2VJ99gM ；Raycast https://www.youtube.com/watch?v=Mi173xGb0ZA ；Arc for Windows https://www.youtube.com/watch?v=LJQsAOon6og ；Cursor 2.0 https://www.youtube.com/watch?v=An8IM-kPyms ；Perplexity Deep Research https://www.youtube.com/watch?v=Z1_M2XtsUwY ；Elicit Research Agent https://www.youtube.com/watch?v=gHtxaBhA1IA ；NotebookLM https://www.youtube.com/watch?v=KA_pExdDSUo ；Notion 3.0 https://www.youtube.com/watch?v=R1cF4T4lgI4
+- **拆片数据**：Cutsheet https://cutsheet.studio/insights/benchmarks 、https://cutsheet.studio/launch-videos/cursor-2-0-composer-launch-video-2025 ；Launchscene https://launchscene.app/answers 、https://launchscene.app/v/linear-agent
+- **技术文档**：Remotion https://www.remotion.dev/docs/scaling 、https://www.remotion.dev/docs/troubleshooting/css-animations ；Playwright issue https://github.com/microsoft/playwright/issues/31424 ；YouTube 片尾画面 https://support.google.com/youtube/answer/6388789
+- **授权**：Mixkit https://mixkit.co/license/#musicFree ；Kenney https://kenney.nl/assets/ui-audio ；Inter 与 Source Serif 4（OFL，`video/assets/fonts/`）；全部音频来源见 `video/assets/audio/SOURCES.md`
+- **11-28 调研**：同类宣传片、产品动效做法、平台规格、AI 素材边界、声音五个维度（会话 `2f95070d`，结论摘要见本文 §2.1 与 §3.4）

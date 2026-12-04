@@ -12,6 +12,7 @@ export const T = {
   accent: "#1d56d8",
   accentSoft: "#ebf1fd",
   accentInk: "#1640a3",
+  danger: "#c0362c",
   shadowCard: "0 1px 2px rgb(24 24 23 / 0.05), 0 1px 3px rgb(24 24 23 / 0.04)",
   shadowFloat: "0 12px 32px rgb(24 24 23 / 0.14), 0 2px 6px rgb(24 24 23 / 0.06)",
   shadowStage: "0 40px 90px rgb(24 24 23 / 0.16), 0 8px 24px rgb(24 24 23 / 0.08)",

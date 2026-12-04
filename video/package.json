@@ -3,17 +3,20 @@
   "private": true,
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts CiteDemo out/cite-demo.mp4",
-    "types:check": "tsc -p ."
+    "render": "remotion render src/index.ts Promo out/promo.mp4",
+    "types:check": "tsc -p .",
+    "render:demo": "remotion render src/index.ts CiteDemo out/cite-demo.mp4"
   },
   "dependencies": {
     "@remotion/cli": "4.0.547",
-    "remotion": "4.0.547",
     "react": "19.2.0",
-    "react-dom": "19.2.0"
+    "react-dom": "19.2.0",
+    "remotion": "4.0.547",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/react": "19.2.2",
+    "playwright-core": "1.57.0",
     "typescript": "5.9.3"
   }
 }

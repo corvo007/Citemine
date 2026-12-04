@@ -2,9 +2,11 @@
 
 本目录专属规范在读取本目录文件时自动加载；跨目录规范见仓库根目录 `CLAUDE.md`。
 
-本目录为独立 Remotion 工程：`src/Root.tsx` 负责注册视频片段，每个片段对应单一源码文件（现有 `CiteDemo` 演示点击引用跳转至原文段落）。图标与截图直接复用 `website/public/`（经由 `remotion.config.ts` 指定 public 目录），不另行复制静态资源。
+本目录为独立 Remotion 工程：`src/Root.tsx` 负责注册视频片段。`Promo` 为 YouTube 宣传片（设计见 `docs/plans/2026-12-05-youtube-promo-video.md`），每个场景对应 `src/Promo/` 下单一源码文件，共用部件在 `src/Kit/`；`CiteDemo` 为 11-28 的手写样片。图标与截图直接复用 `website/public/`（经由 `remotion.config.ts` 指定 public 目录），不另行复制静态资源。
 
-- **演示画面须基于真实界面与真实结果**：所有回答、证据、论文与段落均须取自真实运行记录，并在片段文件顶部注释注明来源（运行标识与对应证据）；配色与字体严格对齐 `frontend/src/index.css` 的浅色设计令牌（定义于 `src/Tokens.ts`），前端令牌变更时须同步更新。
-- **后期标注边界**：允许添加划线、推镜、飞入数字等视觉强调效果，严禁虚构产品尚不存在的功能、按钮或界面状态；凡与真实界面存在差异之处，均须在片段文件注释中明确说明。
-- 渲染输出位于 `out/`（已由根目录 `.gitignore` 忽略），可随时由源码重新渲染。
-- 常用命令：`yarn studio` 预览、`yarn render` 导出成片、`yarn types:check` 类型检查。
+- **演示画面须基于真实界面与真实结果**：产品镜头一律为真实应用录屏（`capture/`），不在 Remotion 中重画界面；所用运行标识与证据须在场景文件顶部注释注明。配色与字体对齐 `frontend/src/index.css` 的浅色设计令牌（定义于 `src/Tokens.ts`），前端令牌变更时须同步更新。
+- **后期标注边界**：允许添加划线、圆环、推镜、变速与字幕条，严禁虚构产品尚不存在的功能、按钮或界面状态；凡与真实界面存在差异之处（含变速倍数），均须在场景文件注释中明确说明，画面上的加速须有标签注明。
+- **片中数字只用可核对的值**：取自本次真实运行或 README 已核对的结果；数字与镜头内容不对应时不放（例如表格镜头的来源为出版社 HTML 时不写本地解析指标）。
+- **录制流程**：守护进程运行于 `127.0.0.1:3000` 时，执行 `node capture/Record.mjs <场景> <临时目录>` 录制（场景定义在 `capture/Scenarios.mjs`），再执行 `node capture/Encode.mjs <临时目录> assets/clips/<名称>` 生成 30 fps 片段与同名 JSON（标记点、逐帧鼠标、文字坐标），`node capture/Sheet.mjs` 生成审片用的缩略图拼版。原始帧每段约 1 GB，编码后立即删除。
+- **不入库的文件**：`out/` 渲染输出、`assets/clips/*.mp4` 录屏（可由 `capture/` 重录）与 `assets/audio/music/`（Mixkit 授权禁止再分发，来源与下载地址见 `assets/audio/SOURCES.md`）。
+- 常用命令：`yarn studio` 预览、`yarn render` 导出宣传片、`yarn render:demo` 导出样片、`yarn types:check` 类型检查。

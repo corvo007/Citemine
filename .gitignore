@@ -86,6 +86,9 @@ bench-layout/
 
 # Promo video renders (rebuilt from video/src)
 video/out/
+# Screen recordings (rebuilt with video/capture) and the Mixkit music, whose license forbids redistribution
+video/assets/clips/*.mp4
+video/assets/audio/music/
 
 # Frontend build artifacts
 frontend/node_modules/
