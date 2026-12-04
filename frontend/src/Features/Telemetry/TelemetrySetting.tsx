@@ -32,7 +32,7 @@ export function TelemetrySetting({ onError }: { onError: (msg: UiMessage) => voi
         : null;
 
   return (
-    <div className="max-w-2xl rounded-lg border border-line bg-paper px-3.5 py-2.5">
+    <div className="rounded-lg border border-line bg-paper px-3.5 py-1">
       <fieldset disabled={saving || status.disabledByEnv != null || !status.configured}>
         <CheckboxField
           label={t("settings.aboutTelemetryLabel")}
@@ -41,7 +41,7 @@ export function TelemetrySetting({ onError }: { onError: (msg: UiMessage) => voi
           onChange={change}
         />
       </fieldset>
-      {note != null && <p className="mt-1 pl-6 text-xs text-warn">{note}</p>}
+      {note != null && <p className="-mt-0.5 pb-1.5 pl-6 text-xs leading-5 text-warn">{note}</p>}
     </div>
   );
 }
