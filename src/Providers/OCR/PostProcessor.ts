@@ -1,15 +1,20 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 /**
  * Post-processing for locally extracted ContentRegion[].
- * Pipeline (PPV3 era): empty removal → watermark → section-header collapse →
+ * Pipeline (PPV3 era): empty removal → watermark → abstract merge →
  *                       para_split → text assembly → short filter → empty tables → dedup.
  *
  * Removed steps (now handled by PPV3 25-class detection in LocalExtractor):
  * - removeLineNumbers — geometry-validated margin sequences filtered upstream
  * - detectAbstract — PPV3 `abstract` class assigns layoutLabel directly
+ * - collapseSpuriousSectionHeaders — relabelled runs of 3+ short headings as body text, against bold body lines
+ *   the font rule took for headings (05-07). Headings now come from the layout model, and the runs it hit were
+ *   real stacked headings ("2 材料和方法 / 2.1 实验材料 / 2.1.1 实验试剂"; 15 runs in 300 PMC papers, 11 in 36
+ *   Chinese papers, 12-05).
  */
 
 import type { ContentRegion } from "@/Types/Retrieval";
+import { bboxOverlapRatio } from "./BlockLabels";
 import { paraSplit } from "./ParaSplit";
 import { assembleAllRegionTexts, filterEmptyTables, filterShortRegions } from "./TextAssembler";
 import { withTextLines, type PageDimensions } from "./PdfTextGeometry";
@@ -28,7 +33,6 @@ export function postProcessLocalRegions(
   let result = regions;
   result = removeEmptyRegions(result);
   result = removeWatermarks(result, pageCount, pageDimensions);
-  result = collapseSpuriousSectionHeaders(result);
   result = mergeAbstractRegions(result);
   result = paraSplit(result, defaultPageWidth);
   result = assembleAllRegionTexts(result);
@@ -59,42 +63,6 @@ function removeEmptyRegions(regions: ContentRegion[]): ContentRegion[] {
     if (r.type === "image" || r.imagePath != null) return true;
     return r.content.trim().length > 0;
   });
-}
-
-// ── 1b. Collapse spurious Section-header runs ────────────────
-
-/**
- * CJK PDFs via MuPDF often produce one block per line, and bold lines at body-size
- * get misclassified as Section-header. This creates runs of 3+ consecutive short
- * Section-headers on the same page (e.g., abstract lines). Re-label them as Text
- * so ParaSplit can merge them into paragraphs.
- */
-function collapseSpuriousSectionHeaders(regions: ContentRegion[]): ContentRegion[] {
-  const MAX_CHARS = 150;
-  const MIN_RUN = 3;
-  let i = 0;
-  while (i < regions.length) {
-    if (regions[i]!.layoutLabel !== "Section-header" || regions[i]!.content.length >= MAX_CHARS) {
-      i++;
-      continue;
-    }
-    let j = i + 1;
-    while (
-      j < regions.length &&
-      regions[j]!.layoutLabel === "Section-header" &&
-      regions[j]!.pageNum === regions[i]!.pageNum &&
-      regions[j]!.content.length < MAX_CHARS
-    ) {
-      j++;
-    }
-    if (j - i >= MIN_RUN) {
-      for (let k = i; k < j; k++) {
-        regions[k] = { ...regions[k]!, layoutLabel: "Text", caption: null };
-      }
-    }
-    i = j;
-  }
-  return regions;
 }
 
 // ── 1d. Merge consecutive Abstract regions on the same page ──
@@ -201,7 +169,17 @@ export function removeWatermarks(
 
 // ── 3. Duplicate region removal ─────────────────────────────
 
+/**
+ * Text read twice at one place on a page: the same text, or most of one region's text inside another's (a
+ * caption also read as prose). The same text elsewhere on the page is not a duplicate: a paper title inside a
+ * section heading ("膜分离技术在制药工业中的应用" in "3 膜分离技术在制药工业中的应用"), or one heading per
+ * abstract on a page of conference abstracts ("Background", "Methods"), once headings were cut out of the
+ * blocks they shared (12-05). Regions without a box (online OCR Markdown) are compared by text alone.
+ */
 function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
+  const hasBox = (r: ContentRegion) => r.bbox.x2 > r.bbox.x1 && r.bbox.y2 > r.bbox.y1;
+  const samePlace = (a: ContentRegion, b: ContentRegion) =>
+    !hasBox(a) || !hasBox(b) || bboxOverlapRatio(a.bbox, b.bbox) > 0;
   const byPage = new Map<number, Array<{ region: ContentRegion; index: number }>>();
   for (let i = 0; i < regions.length; i++) {
     const r = regions[i]!;
@@ -216,23 +194,25 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
   const toRemove = new Set<number>();
 
   for (const pageRegions of byPage.values()) {
-    const seenContent = new Map<string, number>();
+    const seenContent = new Map<string, number[]>();
     for (const { region, index } of pageRegions) {
       if (region.type !== "text") continue;
       const key = region.content.trim();
       if (key.length < 5) continue;
-      const existing = seenContent.get(key);
+      const seen = seenContent.get(key) ?? [];
+      const existing = seen.find((i) => !toRemove.has(i) && samePlace(regions[i]!, region));
       if (existing != null) {
         const existingRegion = regions[existing]!;
         if (region.caption != null && existingRegion.caption == null) {
           toRemove.add(existing);
-          seenContent.set(key, index);
+          seen.push(index);
         } else {
           toRemove.add(index);
         }
       } else {
-        seenContent.set(key, index);
+        seen.push(index);
       }
+      seenContent.set(key, seen);
     }
 
     const textRegions = pageRegions.filter(
@@ -248,7 +228,8 @@ function removeDuplicateRegions(regions: ContentRegion[]): ContentRegion[] {
         const longer = a.region.content.length > b.region.content.length ? a : b;
         if (
           longer.region.content.includes(shorter.region.content) &&
-          shorter.region.content.length > longer.region.content.length * 0.5
+          shorter.region.content.length > longer.region.content.length * 0.5 &&
+          samePlace(shorter.region, longer.region)
         ) {
           if (shorter.region.caption != null && longer.region.caption == null) {
             toRemove.add(longer.index);

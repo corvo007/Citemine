@@ -64,6 +64,7 @@ import {
   findPpv3LabelForBlock,
   ppv3ToLayoutLabel,
   detectFontLayoutLabel,
+  splitBlockAtHeadings,
 } from "@/Providers/OCR/BlockLabels";
 import {
   removeOverlappingDetections,
@@ -395,7 +396,7 @@ export async function extractWithLocalDocling(
     });
 
     // ── Phase 5: Convert MuPDF blocks to text ContentRegions with PPV3 labels ──
-    for (const block of textBlocks) {
+    for (const { block, label } of textBlocks.flatMap((b) => splitBlockAtHeadings(b, scaledTextDets))) {
       const lines: TextLine[] = block.lines.map((l) => ({
         text: l.text,
         bbox: l.bbox,
@@ -403,7 +404,7 @@ export async function extractWithLocalDocling(
       }));
       const content = block.lines.map((l) => l.text).join("\n");
 
-      const ppv3Label = findPpv3LabelForBlock(block.bbox, scaledTextDets);
+      const ppv3Label = label ?? findPpv3LabelForBlock(block.bbox, scaledTextDets);
       const layoutLabel =
         ppv3Label != null ? ppv3ToLayoutLabel(ppv3Label) : detectFontLayoutLabel(block, medianBodySize);
 

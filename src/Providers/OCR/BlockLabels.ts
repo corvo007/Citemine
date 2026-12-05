@@ -2,6 +2,7 @@
 /** Layout labels for MuPDF text blocks: the PP-DocLayoutV3 detection a block falls in, or a font-size guess without one. */
 
 import type { NativeDetection, NativeBlock } from "@citemine/docext";
+import { boundsOfLines } from "./PdfTextGeometry";
 
 // ── PPV3 Label Classification ─────────────────────────────────
 
@@ -85,6 +86,63 @@ export function findPpv3LabelForBlock(
   }
 
   return bestOverlap > 0.3 ? bestLabel : null;
+}
+
+/** A heading's lines cut out of a MuPDF block, with the heading's label; null leaves the label to the block rule. */
+export interface BlockPart {
+  block: NativeBlock;
+  label: string | null;
+}
+
+const HEADING_LAYOUT_LABELS = new Set(["Title", "Section-header"]);
+
+/** Two lines side by side on one text line: their vertical centres closer than half the shorter one's height. */
+function sameBand(a: NativeBlock["bbox"], b: NativeBlock["bbox"]): boolean {
+  const centre = (box: NativeBlock["bbox"]) => (box.y1 + box.y2) / 2;
+  return Math.abs(centre(a) - centre(b)) < Math.min(a.y2 - a.y1, b.y2 - b.y1) / 2;
+}
+
+/**
+ * A MuPDF block cut where its lines enter or leave a heading the layout model detected. MuPDF groups a
+ * heading with the paragraph after it when they share a font and spacing (Chinese papers, 12-05: "…打下坚实
+ * 基础。1 仪器与试药BSA224S-CW 型…"), and the whole block then took the label covering most of it, so the
+ * heading read as body text. A line belongs to the detection covering most of it. Only headings are cut out:
+ * a heading takes the lines in its own detection and the lines in none beside them (a section number set in
+ * a taller font: "1. 1" before "试剂与仪器"); the other lines MuPDF grouped stay together, each part then
+ * labelled like a whole block.
+ */
+export function splitBlockAtHeadings(block: NativeBlock, scaledTextDets: ScaledDet[]): BlockPart[] {
+  const heading = (det: ScaledDet | null) => det != null && HEADING_LAYOUT_LABELS.has(ppv3ToLayoutLabel(det.label));
+  const beside = (line: NativeBlock["lines"][number], run: NativeBlock["lines"]) =>
+    run.every((other) => sameBand(line.bbox, other.bbox));
+  const runs: Array<{ lines: NativeBlock["lines"]; det: ScaledDet | null }> = [];
+  for (const line of block.lines) {
+    let det: ScaledDet | null = null;
+    let best = 0.5;
+    for (const candidate of scaledTextDets) {
+      const share = bboxOverlapRatio(line.bbox, candidate);
+      if (share > best) {
+        best = share;
+        det = candidate;
+      }
+    }
+    const run = runs.at(-1);
+    const joins =
+      run != null &&
+      (heading(run.det)
+        ? det === run.det || (det == null && beside(line, run.lines))
+        : !heading(det) || (run.det == null && beside(line, run.lines)));
+    if (run == null || !joins) runs.push({ lines: [line], det });
+    else {
+      run.lines.push(line);
+      if (heading(det)) run.det = det;
+    }
+  }
+  if (runs.length <= 1) return [{ block, label: null }];
+  return runs.map((run) => ({
+    block: { lines: run.lines, bbox: boundsOfLines(run.lines) },
+    label: heading(run.det) ? (run.det?.label ?? null) : null,
+  }));
 }
 
 // ── Helpers ──────────────────────────────────────────────────
