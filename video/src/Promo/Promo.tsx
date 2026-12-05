@@ -16,6 +16,7 @@ import { Verify, VERIFY_FRAMES } from "./Verify";
 import { Tables, TABLES_FRAMES } from "./Tables";
 import { Sources } from "./Sources";
 import { Research, RESEARCH_FRAMES } from "./Research";
+import { Report, REPORT_FRAMES } from "./Report";
 import { Brand } from "./Brand";
 
 // The YouTube promo, 16:9. Every product shot is the real app recorded by capture/Record.mjs (or the
@@ -46,6 +47,7 @@ const SOURCE_BEAT = Math.round(BAR / 8);
 const SOURCES_FRAMES = bar(28) - bar(24) + 4;
 const SOURCES_FROM = add("Sources", SOURCES_FRAMES, () => <Sources beat={SOURCE_BEAT} frames={SOURCES_FRAMES} />);
 const RESEARCH_FROM = add("Research", RESEARCH_FRAMES, () => <Research />);
+const REPORT_FROM = add("Report", REPORT_FRAMES, () => <Report />);
 const BRAND_FRAMES = 330;
 const BRAND_FROM = add("Brand", BRAND_FRAMES, () => <Brand frames={BRAND_FRAMES} />);
 
@@ -63,6 +65,7 @@ const SFX: Array<{ at: number; src: string; volume: number }> = [
   { at: TABLES_FROM + 30, src: clickSoft, volume: 0.5 },
   ...Array.from({ length: 16 }, (_, i) => ({ at: SOURCES_FROM + i * SOURCE_BEAT, src: tick, volume: 0.26 })),
   { at: RESEARCH_FROM - 10, src: whooshSoft, volume: 0.4 },
+  { at: REPORT_FROM - 8, src: whooshSwish, volume: 0.32 },
   { at: BRAND_FROM + 108 - 60, src: riser, volume: 0.35 },
   { at: BRAND_FROM + 108, src: impact, volume: 0.5 },
 ];

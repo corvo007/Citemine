@@ -114,11 +114,25 @@ export const scenarios = {
     // The report's own scroller (an outer overflow-y-auto wraps it without scrolling).
     const scroller = rec.page.locator("div.overflow-y-auto.px-4").first();
     const offsets = await scroller.evaluate((el) => {
-      const top = (sel) => {
-        const node = el.querySelector(sel);
-        return node == null ? null : node.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+      const base = el.getBoundingClientRect().top - el.scrollTop;
+      const top = (node) => (node == null ? null : node.getBoundingClientRect().top - base);
+      // The widest tables scroll sideways in their column, so the shot takes the first one that fits
+      // whole: here Table 3, the E3-ligand landscape with its documented oral evidence.
+      const tables = [...el.querySelectorAll("table")];
+      const fits = tables.find(
+        (table) => table.scrollWidth <= (table.parentElement?.clientWidth ?? 0) + 1 && table.querySelectorAll("thead th").length <= 4,
+      );
+      // The reference list opens with papers; the shot wants the run of trial and label records, so it
+      // aims at the Drugs@FDA entry that the ClinicalTrials.gov ones follow.
+      const refEntries = [...el.querySelectorAll("*")].filter((node) => {
+        const text = node.textContent ?? "";
+        return node.childElementCount <= 6 && text.length < 600 && /^\s*\[65\]\s*Drugs@FDA/u.test(text);
+      });
+      return {
+        table: top(fits ?? tables[0]),
+        figure: top(el.querySelector("svg[id^='mermaid'], figure, .mermaid")),
+        refs: top(refEntries[refEntries.length - 1] ?? el.querySelector("#references, [id*='reference']")),
       };
-      return { table: top("table"), figure: top("svg[id^='mermaid'], figure, .mermaid"), refs: top("#references, [id*='reference']") };
     });
     rec.mark(`offsets ${JSON.stringify(offsets)}`);
     await rec.start();
@@ -127,17 +141,20 @@ export const scenarios = {
     rec.mark("read");
     await rec.scroll(900, 5200);
     await rec.wait(400);
-    const jump = async (label, y) => {
+    const jump = async (label, y, pad = 90) => {
       if (y == null) return;
-      await scroller.evaluate((el, to) => el.scrollTo({ top: to - 90, behavior: "instant" }), y);
+      await scroller.evaluate((el, [to, top]) => el.scrollTo({ top: to - top, behavior: "instant" }), [y, pad]);
       await rec.wait(700);
       rec.mark(label);
       await rec.scroll(180, 2200);
       await rec.wait(900);
     };
     await jump("table", offsets.table);
+    await rec.measure("table", ["Table 3.", "CRBN glutarimide"]);
     await jump("figure", offsets.figure);
-    await jump("refs", offsets.refs);
+    await rec.measure("figure", ["Figure 1.", "The chameleonic equilibrium"]);
+    await jump("refs", offsets.refs, 220);
+    await rec.measure("refs", ["Drugs@FDA", "ClinicalTrials.gov", "NCT05067140"]);
     rec.mark("end");
     await rec.wait(600);
     await rec.stop();
