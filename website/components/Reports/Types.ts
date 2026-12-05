@@ -1,4 +1,4 @@
-export type ReportSlug = "solid-state-batteries" | "oral-protac";
+export type ReportSlug = "oral-protac" | "cuproptosis";
 
 export interface PaperReference {
   kind: "paper";

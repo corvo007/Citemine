@@ -8,7 +8,7 @@ import type { DemoSourceId, HomeCopy } from "./Copy/Types";
 
 /** S3: The page's ONE surgical micro-interaction — click [5]/[16]/[11] to verify exact verbatim passages. */
 export function CitationProof({ copy }: { copy: HomeCopy["proof"] }) {
-  const [selectedCite, setSelectedCite] = useState<DemoSourceId>("apprato");
+  const [selectedCite, setSelectedCite] = useState<DemoSourceId>("sattar");
 
   const activeSource = demoSources.find((src) => src.id === selectedCite) ?? demoSources[0];
   const locationLabel =
@@ -82,11 +82,14 @@ export function CitationProof({ copy }: { copy: HomeCopy["proof"] }) {
             <article className="flex min-h-[25.5rem] flex-col justify-between rounded-xl border border-cm-line-strong/80 bg-fd-card p-6 shadow-xs md:p-7 dark:border-white/12">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-fd-border pb-4">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center rounded bg-fd-primary px-2 py-0.5 font-mono text-xs font-semibold text-fd-primary-foreground">
                       [{activeSource.rank}]
                     </span>
                     <span className="text-sm font-semibold text-fd-foreground">{activeSource.short}</span>
+                    <span className="inline-flex items-center rounded border border-fd-border bg-fd-muted/70 px-1.5 py-0.5 font-mono text-[11px] font-medium text-fd-foreground">
+                      {activeSource.quartile}
+                    </span>
                     <span className="text-xs text-fd-muted-foreground">{activeSource.journal}</span>
                   </div>
                   <span className="text-xs text-fd-muted-foreground">

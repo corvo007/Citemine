@@ -1,5 +1,5 @@
 import oralProtacRaw from "@/content/reports/oral-protac.json";
-import solidStateRaw from "@/content/reports/solid-state-batteries.json";
+import cuproptosisRaw from "@/content/reports/cuproptosis.json";
 import type {
   ReportReference,
   ReportSlug,
@@ -161,11 +161,11 @@ function parseReport(raw: unknown, expectedSlug: ReportSlug): SampleReport {
 }
 
 const REPORTS: readonly SampleReport[] = [
-  parseReport(solidStateRaw, "solid-state-batteries"),
   parseReport(oralProtacRaw, "oral-protac"),
+  parseReport(cuproptosisRaw, "cuproptosis"),
 ];
 
-export const REPORT_SLUGS: readonly ReportSlug[] = ["solid-state-batteries", "oral-protac"];
+export const REPORT_SLUGS: readonly ReportSlug[] = ["oral-protac", "cuproptosis"];
 
 export function getSampleReport(slug: string): SampleReport | null {
   return REPORTS.find((item) => item.slug === slug) ?? null;

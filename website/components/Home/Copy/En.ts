@@ -4,7 +4,7 @@ export const en: HomeCopy = {
   meta: {
     pageTitle: "CiteMine | Search into body text and tables. Trace every sentence to its source.",
     description:
-      "Open-source local literature search and Deep Research engine. Unify local libraries, institutional subscriptions, and open academic indices with passage-level citations.",
+      "Open-source local literature search and Deep Research engine. Unify local libraries, institutional subscriptions, and 24 academic and domain sources with passage-level citations.",
   },
   nav: {
     docs: "Docs",
@@ -28,25 +28,25 @@ export const en: HomeCopy = {
         id: "quick",
         label: "Quick Search",
         caption:
-          "Hybrid search in 1m 23s, retrieving 55 passages from 36 papers. Click any citation number to inspect its exact page and table header, or switch to Evidence only to filter research gaps directly.",
+          "Hybrid search retrieving 105 passages across 66 papers with a 7-trial CVOT comparison table. Click any citation number to inspect its exact passage and JCR quartile, or filter by research gaps.",
         image: "/screenshots/en/quick-search.png",
-        alt: "CiteMine Quick Search showing cited answer on the left and source passages on the right",
+        alt: "CiteMine Quick Search showing cited cardiovascular outcomes synthesis on the left and source passages on the right",
       },
       {
         id: "dr",
         label: "Deep Research",
         caption:
-          "Audits 1,242 full-text passages in 48 minutes into a 9-section review with diagrams, evidence tables, and methodology Boxes, cross-checking clinical trials and FDA labels ($1.57 measured API spend).",
+          "Audits 1,868 full-text passages into a 7-chapter (21-subsection) PROTAC review with 99 citations, 3 diagrams, 5 tables, and 3 methodology Boxes, cross-checking clinical trials and FDA labeling.",
         image: "/screenshots/en/deep-research.png",
-        alt: "CiteMine Deep Research review on oral PROTAC bioavailability",
+        alt: "CiteMine Deep Research review on oral PROTAC bioavailability bottlenecks and clinical resistance",
       },
       {
         id: "notes",
         label: "Research notes",
         caption:
-          "Inspect the coordinator's field survey, each researcher's sub-question handoff, round-by-round evidence gap audits, and the reviewer's verdict — even passages reviewed but left uncited open directly to their source.",
+          "Inspect the coordinator's field survey, 12 round-by-round researcher handoffs, evidence gap audits, and the peer-review revision log — even passages read but left uncited open directly to their source.",
         image: "/screenshots/en/deep-research-notes.png",
-        alt: "CiteMine Deep Research notes showing coordinator field survey, researcher handoffs, and clickable source badges",
+        alt: "CiteMine Deep Research notes showing coordinator field survey and researcher handoffs",
       },
     ],
   },
@@ -62,7 +62,7 @@ export const en: HomeCopy = {
       {
         heading: "Institutional full text and 24 cross-domain sources",
         detail:
-          "Pair the browser connector to fetch paywalled PDFs through your signed-in institutional session, and unify local libraries with 24 sources including ClinicalTrials.gov, EU CTIS, FDA / EMA labels, and FAERS.",
+          "Connect the browser extension to fetch paywalled PDFs through your signed-in institutional session, and unify local libraries with 24 sources including ClinicalTrials.gov, EU CTIS, FDA / EMA labels, and FAERS.",
       },
       {
         heading: "Publication-grade layout and research notes",
@@ -70,35 +70,36 @@ export const en: HomeCopy = {
           "Produces structured reviews complete with mechanism and quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes — backed by every agent's stage research notes and peer-review revision log.",
       },
       {
-        heading: "Uncapped BYOK and 22 standard MCP tools",
+        heading: "BYOK models and 22 standard MCP tools",
         detail:
-          "Bring your own key with no run caps across SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM, and connect all 22 standard MCP tools directly into Claude Code, Cursor, and Codex.",
+          "Bring your own key across SiliconFlow, DeepSeek, Claude, OpenAI, Gemini, or local vLLM, and connect all 22 standard MCP tools directly into Claude Code, Cursor, and Codex.",
       },
     ],
   },
   proof: {
     eyebrow: "Instant verification",
-    title: "Zero figures in the abstract. 55 compounds in the body.",
-    deck: "Below is the opening sentence of a real Quick Search answer. Apprato 2024's 94-word abstract contains zero bioavailability figures; CiteMine retrieves all 55 compounds directly from the body text. Select any superscript to inspect the verbatim passage.",
-    question: "How high is oral PROTAC bioavailability in general?",
+    title: "Effect sizes and neutral trials, verified verbatim",
+    deck: "Below is the opening synthesis of a real Quick Search answer. CiteMine pulls meta-analysis hazard ratios alongside neutral trial contrasts directly from full text. Select any superscript to inspect the source passage.",
+    question: "Cardiovascular outcomes of GLP-1 receptor agonists",
     answer: [
-      "Oral PROTAC bioavailability is generally low and strongly structure-dependent: ",
-      { claim: "only 15% of 1,806 rat-tested PROTACs reached F ≥ 25%", cite: "schade" },
-      "; ",
+      "In patients with type 2 diabetes at high cardiovascular risk, ",
       {
-        claim:
-          "among 55 reported compounds, 20 had rodent F ≤ 5%, while CRBN PROTACs reached up to 89% with many in the 20–40% bin",
-        cite: "apprato",
+        claim: "an 8-trial CVOT meta-analysis (60,080 patients) shows a 14% reduction in 3-point MACE (HR 0.86, NNT 65)",
+        cite: "sattar",
       },
       "; ",
       {
-        claim:
-          "about one third of AstraZeneca projects achieved mouse F > 30%, versus two thirds for conventional small molecules",
-        cite: "pike",
+        claim: "a 2024 synthesis further confirms a 16% drop in kidney failure (HR 0.84) and 21% in worsening kidney function (HR 0.79)",
+        cite: "badve",
+      },
+      ". Benefits are not uniform across agents: ",
+      {
+        claim: "the EXSCEL trial (NCT01144338) found no significant MACE difference for once-weekly exenatide versus placebo",
+        cite: "holman",
       },
       ".",
     ],
-    hint: "Select [5], [16], or [11] above to switch the corresponding source passage.",
+    hint: "Select [1], [5], or [41] above to switch the corresponding source passage.",
     moreActions:
       "Follow up on any result, pin a specific library paper with @, or switch to Evidence only to filter tables and research gaps by dimension.",
     passageLabel: "Source passage",
@@ -108,28 +109,28 @@ export const en: HomeCopy = {
   reports: {
     eyebrow: "Deep Research · Diagrams, Boxes & research notes",
     title: "Not a black-box essay. Inspect the research notes.",
-    deck: "Each ~45-minute run delivers a multi-chapter review complete with mechanism and quadrant diagrams, cross-study comparison tables, and methodology Boxes (~$1–$1.6 in measured API cost) — alongside full stage research notes and peer-review revision logs.",
-    readFullLabel: "Read review, diagrams, notes & peer review",
+    deck: "Multi-agent runs audit over a thousand full-text passages to deliver multi-chapter reviews complete with mechanism and quadrant diagrams, cross-study comparison tables, and methodology Boxes — alongside full stage research notes and peer-review revision logs.",
+    readFullLabel: "Read full review",
     items: [
-      {
-        slug: "solid-state-batteries",
-        field: "Materials Chemistry",
-        heading: "Solid Electrolytes and Interface Stabilization in Solid-State Lithium Batteries",
-        metrics: "9 sections · 112 citations · 2 diagrams · 3 tables · 2 Boxes · 10 notes · $1.06",
-        highlight:
-          "Includes a mechanics flowchart, failure-regime quadrant diagram, cross-family conductivity tables, and 2 methodology Boxes; reconciles opposing densification findings across pore regimes (Li₆PS₅Cl 83% → 99% lifts CCD from 1 to 10 mA cm⁻²).",
-        image: "/screenshots/en/deep-research-diagram.png",
-        alt: "CiteMine Deep Research quadrant diagram of stack pressure versus current density failure regimes",
-      },
       {
         slug: "oral-protac",
         field: "Pharmacology · Clinical & Regulatory",
-        heading: "Oral Bioavailability Optimization Strategies for PROTAC Degraders",
-        metrics: "9 sections · 77 citations · 2 diagrams · 5 tables · 2 Boxes · 19 notes · $1.57",
+        heading: "Oral Bioavailability, Ternary Cooperativity, and Resistance in PROTACs",
+        metrics: "7 chapters · 99 citations · 5 tables · 3 diagrams · 3 Boxes · 15 notes · $2.13",
         highlight:
-          "Includes 5 cross-study comparison tables, quadrant and timeline diagrams, and 2 methodology Boxes; traces opposing pharma verdicts on ETR to TPSA > 180 Å² composition while cross-checking Phase 3 trials (NCT05654623) and FDA labeling (NDA219835).",
+          "Only ~15% of 1,806 industrial degraders reach acceptable rat absorption, with solvent-exposed HBD ≤ 2 as the hard ceiling; separates linker-driven efflux drops (ACBI2 F = 22%) and cooperativity vs. degradation depth, while cross-checking VERITAC-2 and FDA labeling (NDA219835).",
         image: "/screenshots/en/deep-research-table.png",
-        alt: "CiteMine Deep Research six-column comparison table of Ro5, bRo5, and clinical PROTAC oral property envelopes",
+        alt: "CiteMine Deep Research comparison table of Rule of 5, bRo5, and oral PROTAC property budgets",
+      },
+      {
+        slug: "cuproptosis",
+        field: "Cancer Pharmacology · Clinical Trials",
+        heading: "Cuproptosis Mechanisms, Tumor Selectivity, and Clinical Translation",
+        metrics: "7 chapters · 76 citations · 8 tables · 3 diagrams · 3 Boxes · 16 notes · $0.75",
+        highlight:
+          "Respiration-dependent vs. glycolytic cells differ by nearly three orders of magnitude in sensitivity, yet pathway essentiality vanishes at 1% O₂; maps cuproptosis, paraptosis, and ferroptosis across molar-ratio regimes alongside the terminated 651-patient Phase 3 elesclomol trial (NCT00522834).",
+        image: "/screenshots/en/deep-research-diagram.png",
+        alt: "CiteMine Deep Research quadrant diagram mapping ionophore concentration and copper molar ratio regimes in cuproptosis",
       },
     ],
   },
@@ -144,7 +145,7 @@ export const en: HomeCopy = {
       {
         heading: "Institutional browser connector",
         detail:
-          "Pair the Edge/Chrome extension in Settings to retrieve paywalled PDFs through your signed-in institutional browser session.",
+          "Connect the Edge/Chrome extension in Settings to retrieve paywalled PDFs through your signed-in institutional browser session.",
       },
       {
         heading: "Claude Code / Cursor / Codex (MCP)",
@@ -188,6 +189,6 @@ export const en: HomeCopy = {
     docs: "Documentation",
     source: "GitHub",
     attribution:
-      "Passages excerpted from Schade 2024 (J Med Chem), Apprato 2024 (Drug Discov Today, CC BY 4.0), and Pike 2020 (Drug Discov Today).",
+      "Demo excerpts from Sattar 2021 (Lancet Diabetes Endocrinol), Badve 2024 (Lancet Diabetes Endocrinol), and Holman 2017 (N Engl J Med).",
   },
 };

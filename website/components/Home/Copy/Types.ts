@@ -1,6 +1,6 @@
 import type { ReportSlug } from "@/components/Reports/Types";
 
-export type DemoSourceId = "schade" | "apprato" | "pike";
+export type DemoSourceId = "sattar" | "badve" | "holman";
 
 export type AnswerSegment = string | { claim: string; cite: DemoSourceId };
 
