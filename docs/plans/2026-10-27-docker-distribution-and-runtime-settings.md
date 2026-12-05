@@ -47,7 +47,6 @@ Zotero 需启用 `extensions.zotero.httpServer.localAPI.enabled`；导出仍通�
 ## Docker 使用
 
 ```sh
-git lfs pull
 docker compose up -d --build
 # 浏览器打开 http://127.0.0.1:3000，在引导页配置 provider
 docker compose logs -f
@@ -56,7 +55,9 @@ docker compose down
 
 命名卷 `citemine-data` 保存全部状态，重建容器保留；`down -v` 会删除数据，不作为常规停止命令。
 
-镜像复用已发布的 Linux 原生包（SQLite 的 Node 22 ABI 产物及 docext），并在打包时验证 API v4，保持本仓库 wrapper 与原生接口一致。构建使用 Ubuntu 24.04 匹配原生包的 glibc 基线，Node.js 来自官方 Node 22 镜像；运行阶段仅保留应用、Node、原生依赖与资源。Git LFS 模型未下载时立即报错。
+镜像复用已发布的 Linux 原生包（SQLite 的 Node 22 ABI 产物及 docext），并在打包时验证原生 API 版本（现为 v6），保持本仓库 wrapper 与原生接口一致。构建使用 Ubuntu 24.04 匹配原生包的 glibc 基线，Node.js 来自官方 Node 22 镜像；运行阶段仅保留应用、Node、原生依赖与资源。
+
+12-05 起镜像不带本地模型：首次打开引导页或第一次解析 PDF 时下载到 `/data/models`（与桌面版同一套代码，`docs/plans/2026-12-05-local-models-first-use-download.md`），存在数据卷里，重建容器不再下载。构建不再需要 `git lfs pull`，`.dockerignore` 排除 `resources/models`。服务器不能访问 Hugging Face 时，把模型目录挂进容器并设 `CITEMINE_MODELS_DIR`，或设 `HF_ENDPOINT` 指向镜像站。
 
 容器前台运行 `serve`，持续运行；默认 CPU / 非 root 用户（UID 10001）。内部监听 `0.0.0.0:3000`，Compose 仅映射宿主机 `127.0.0.1:3000`。
 

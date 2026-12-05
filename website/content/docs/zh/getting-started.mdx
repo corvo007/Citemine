@@ -105,11 +105,10 @@ description: 安装桌面版、配置模型 API Key，完成首次可溯源至�
     ```bash
     git clone https://github.com/corvo007/Citemine.git
     cd Citemine
-    git lfs pull
     CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
     ```
 
-    启动后访问 `http://127.0.0.1:3000` 并在引导页填写 API Key。文献库与索引保存在 Docker 命名卷中，执行 `docker compose down` 不会丢失数据。
+    启动后访问 `http://127.0.0.1:3000` 并在引导页填写 API Key，本地 PDF 解析模型（约 300 MB）同时在后台下载。文献库、索引与模型保存在 Docker 命名卷中，执行 `docker compose down` 不会丢失数据。
 
     <Callout type="warn" title="远程访问请先配置 Token">
       CiteMine 面向单用户场景，默认不开启鉴权。手动使用 `docker run` 时请绑定 `-p 127.0.0.1:3000:3000`，切勿直接暴露至公网。如需从其他设备访问，请先设置 `CITEMINE_AUTH_TOKEN=<高强度随机令牌>` 开启 Token 鉴权，再经由 HTTPS 反向代理（Nginx / Caddy / Tailscale Serve）暴露，并将对外域名写入 `CITEMINE_ALLOWED_HOSTS`；打开网页时将提示输入 Token。

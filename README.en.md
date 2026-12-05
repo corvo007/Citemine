@@ -287,11 +287,10 @@ For a lab server, NAS, or personal VPS (the container runs `serve` in the foregr
 ```bash
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
-git lfs pull
 CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-Open `http://127.0.0.1:3000` and configure your API key during onboarding. Library data persists in a named Docker volume across `docker compose down`.
+Open `http://127.0.0.1:3000` and configure your API key during onboarding; the local PDF models (about 300 MB) download in the background meanwhile. Library data and models persist in a named Docker volume across `docker compose down`.
 
 **Remote access and separated frontend/backend deployment:**
 

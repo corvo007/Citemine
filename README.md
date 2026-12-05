@@ -287,11 +287,10 @@ export CITEMINE_AUTH_TOKEN=your-strong-secret-token
 ```bash
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
-git lfs pull
 CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-打开 `http://127.0.0.1:3000`，在引导页配置 API Key。文献数据持久化于 Docker 命名卷，`docker compose down` 不会清除数据。
+打开 `http://127.0.0.1:3000`，在引导页配置 API Key；本地 PDF 解析模型（约 300 MB）同时在后台下载。文献数据与模型持久化于 Docker 命名卷，`docker compose down` 不会清除数据。
 
 **远程访问与前后端分离部署：**
 

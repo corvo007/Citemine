@@ -105,11 +105,10 @@ Beyond the desktop app, the same backend runs headlessly from the command line, 
     ```bash
     git clone https://github.com/corvo007/Citemine.git
     cd Citemine
-    git lfs pull
     CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
     ```
 
-    Open `http://127.0.0.1:3000` and enter your API key during onboarding. Your library and indices live in a named Docker volume and persist across `docker compose down`.
+    Open `http://127.0.0.1:3000` and enter your API key during onboarding; the local PDF models (about 300 MB) download in the background meanwhile. Your library, indices and models live in a named Docker volume and persist across `docker compose down`.
 
     <Callout type="warn" title="Set a token before remote access">
       CiteMine is single-user and does not authenticate by default. When running `docker run` manually, bind to loopback (`-p 127.0.0.1:3000:3000`) and do not expose it directly to the public internet. To reach it from other devices, first set `CITEMINE_AUTH_TOKEN=<strong-random-token>` to turn on token auth, then expose it through an HTTPS reverse proxy (Nginx / Caddy / Tailscale Serve) and list the public host name in `CITEMINE_ALLOWED_HOSTS`; the web UI asks for the token when you open it.

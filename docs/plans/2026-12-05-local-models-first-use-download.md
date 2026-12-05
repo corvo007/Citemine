@@ -109,7 +109,7 @@ macOS 安装包 506 MB，其中四个本地模型（版面、表格、字形、�
 - 预热（`prewarmLocalExtractor`）：模型不全时只开始下载，不预热。
 - 句子标注（`DiscourseModel`）：模型不在时返回 null、不缓存；语篇组下完时守护进程重新启动标注队列。
 - 检索、问答、在线检索、DR 的检索与写作都不需要这些模型。
-- Docker 镜像仍带模型（`Dockerfile` 走 `package.mjs`，默认带），`docker.yml` 仍要 LFS；容器多在服务器上，第一次就该能提取。
+- Docker 镜像同样不带模型（12-05 用户问「docker镜像就不能从hf上拉吗」后改）：下载到数据卷 `/data/models`，重建容器不再下载。原来认为「容器多在服务器上，第一次就该能提取」，不成立：服务器本来就要联网调模型 API，数据卷只下一次。这样构建镜像也不再需要 `git lfs pull`，外部用户自己构建不再消耗仓库所有者的 LFS 流量（`2026-11-23-open-source-release.md` §8.2 的问题）。不能访问 Hugging Face 的服务器挂模型目录并设 `CITEMINE_MODELS_DIR`。
 
 ### 4.5 接口与界面
 
@@ -119,7 +119,7 @@ macOS 安装包 506 MB，其中四个本地模型（版面、表格、字形、�
 ### 4.6 打包
 
 - `build-sea.mjs` 默认不带模型，`--with-models` 才带；`package.yml` 不再区分标签构建与分支构建，也不再拉 LFS；CircleCI 两个桌面作业去掉 `git lfs pull`。
-- `package.mjs`（便携包与 Docker）保持默认带模型，`--no-models` 时 README 写明首次使用下载。
+- `package.mjs`（便携包）保持默认带模型，`--no-models` 时 README 写明首次使用下载；`Dockerfile` 用 `--no-models`，`.dockerignore` 排除 `resources/models`，`docker.yml` 去掉 `lfs: true`；`smoke-docker.mjs` 断言模型位于 `/data/models`，并把原生 API 断言从 4 改为 6（12-01 升级后一直没跟上，CI 里这一项本来就会失败）。
 
 ## 5. 实施记录与验证（12-05，macOS 27.2.1 arm64）
 
