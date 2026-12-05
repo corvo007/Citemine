@@ -5,6 +5,8 @@ import { canonicalCitationRegex, extractCanonicalCitationIds, remapShortCitation
 import type { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { harmonizePaperEvidence, paperSourceUnit } from "@/Lib/Evidence/EvidenceIdentity";
 
+const MERMAID_BLOCK = /```mermaid[^\n]*\n[\s\S]*?\n```/gu;
+
 export class WriterCitationInvariantError extends Error {
   readonly retryable = true;
 
@@ -85,9 +87,14 @@ export function remapShortCitationsStrict(
   const remapped = remapShortCitations(text, registry.toCanonicalMap());
   // A model may compress adjacent tags into forms such as [E41,E43]. The ordinary remapper only
   // handles atomic [E#] tags, so reject every bracket expression that still contains a short tag
-  // after remapping rather than leaking it into the assembled report.
+  // after remapping rather than leaking it into the assembled report. Mermaid code is left out: a
+  // node label is bracketed too (BUD["E3 entry budget"]), and the figure rules check that code.
   const unresolved = [
-    ...new Set([...remapped.matchAll(/\[[^\]\r\n]*\b(E\d+)\b[^\]\r\n]*\]/gu)].map((match) => match[0])),
+    ...new Set(
+      [...remapped.replace(MERMAID_BLOCK, "\n").matchAll(/\[[^\]\r\n]*\b(E\d+)\b[^\]\r\n]*\]/gu)].map(
+        (match) => match[0],
+      ),
+    ),
   ];
   if (unresolved.length > 0) {
     throw new WriterCitationInvariantError(

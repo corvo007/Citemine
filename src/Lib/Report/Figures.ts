@@ -30,6 +30,11 @@ export interface ReportFigure {
 const FENCE = /```mermaid[^\n]*\n([\s\S]*?)\n```[ \t]*(?:\n|$)/gu;
 const CAPTION = /^[*_]*(?:图|Figure|Fig\.)(?:\s*(?:\d+|[Nn#])(?=[*_]*[.．:：\s]|$)|\s*(?=[*_]*[.．:：]))/u;
 const SHORT_TAG = /\[E\d+\]/u;
+/**
+ * A node id that is a short tag: "E1" standing outside any quoted label, at a line start or after an
+ * edge ("A --> E1", "E1 & E2"), followed by a node shape, an edge, "&" or the line end.
+ */
+const NODE_ID_SHAPED_LIKE_TAG = /(?:^\s*|[>|&-]\s*)E\d+\s*(?=[[({>]|--|==|-\.|&|$)/mu;
 
 export function extractFigures(text: string): ReportFigure[] {
   const figures: ReportFigure[] = [];
@@ -129,9 +134,10 @@ export function figureRuleIssue(figures: ReportFigure[], maxFigures = MAX_FIGURE
     if (!(FIGURE_TYPES as readonly string[]).includes(figure.keyword)) {
       return `figure type "${figure.keyword}" is not allowed, use one of ${FIGURE_TYPES.join(", ")}`;
     }
-    // Anything shaped like a short tag inside the code, even a node id "E1", would be read as a
-    // citation by the assembly step. The caption is the only place for citations.
-    if (SHORT_TAG.test(figure.code) || /\bE\d+\b/u.test(figure.code)) {
+    // A short tag in the code would be read as a citation, and so would a node whose id is one ("E1" or
+    // E1["…"]). Words in a label stay legal: "E3 ligase" is the field's own term (12-05: a revision
+    // looped between this rule and the label length limit until the run failed).
+    if (SHORT_TAG.test(figure.code) || NODE_ID_SHAPED_LIKE_TAG.test(figure.code)) {
       return "a citation tag, or a node id shaped like one (E1, E2…), appears inside the diagram code. Cite in the caption and name nodes otherwise";
     }
     if (figure.caption == null) {

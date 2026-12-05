@@ -68,7 +68,6 @@ import {
   formatEvidenceUnitMap,
   convertCanonicalCitationsToRevisionTags,
   remapShortCitationsStrict,
-  WriterCitationInvariantError,
 } from "@/Lib/Report/CitationMapping";
 import {
   sourceActivitySection,
@@ -518,46 +517,53 @@ export async function runTargetedRevision(
     });
   }
 
-  const invalidReturned = revisedParsed.filter(
-    (section) =>
-      !section.terminalMarker ||
-      section.citationError != null ||
-      !sectionProseIsComplete(section.text) ||
-      !expectedTitles.includes(section.title),
-  );
+  const isInvalid = (section: (typeof revisedParsed)[number]) =>
+    !section.terminalMarker ||
+    section.citationError != null ||
+    !sectionProseIsComplete(section.text) ||
+    !expectedTitles.includes(section.title);
+  const invalidReturned = revisedParsed.filter(isInvalid);
+  const validReturned = revisedParsed.filter((section) => !isInvalid(section));
   if (invalidReturned.length > 0) {
-    throw new WriterCitationInvariantError(
-      `Revision returned invalid section(s): ${invalidReturned
-        .map((section) => `${section.title} (${section.citationError ?? "invalid completion envelope"})`)
-        .join("; ")}`,
-    );
+    // Per section, as W-20 did for the whole output: a malformed returned section keeps its reviewed
+    // text and the valid ones still apply. 12-05 lost a reviewed 10-section report to one bad section.
+    const reason = `Revision returned invalid section(s), kept as written: ${invalidReturned
+      .map((section) => `${section.title} (${section.citationError ?? "invalid completion envelope"})`)
+      .join("; ")}`;
+    log.error({ module: "Writer" }, reason);
+    emit("dr_progress", { phase: "revision_discarded", reason });
+    if (validReturned.length === 0) return { sections, dispositions, changedTitles: [] };
   }
 
   // Per-section matching: apply only complete returned sections. Unreturned sections are unchanged.
-  const revisedByTitle = new Map(revisedParsed.map((s) => [normalizedSectionTitle(s.title), s]));
+  const revisedByTitle = new Map(validReturned.map((s) => [normalizedSectionTitle(s.title), s]));
   let matched = 0;
   const changedTitles: string[] = [];
+  const headingMismatch: string[] = [];
   const merged = sections.map((orig, index) => {
     const key = normalizedSectionTitle(orig.title);
     const exact = revisedByTitle.get(key);
     if (exact != null) {
       revisedByTitle.delete(key);
-      if (!sectionHasSingleExpectedH2(exact.text, orig.title)) {
-        throw new WriterCitationInvariantError(`Revised section "${exact.title}" no longer matches its outline title`);
+      if (sectionHasSingleExpectedH2(exact.text, orig.title)) {
+        matched++;
+        changedTitles.push(orig.title);
+        const normalized = normalizeSectionHeading(exact.text, index, orig.title);
+        const hasSubsections = (outline?.sections[index]?.subsections?.length ?? 0) > 0;
+        return { ...orig, text: hasSubsections ? deduplicateChapterBilingualAbbreviations(normalized) : normalized };
       }
-      matched++;
-      changedTitles.push(orig.title);
-      const normalized = normalizeSectionHeading(exact.text, index, orig.title);
-      const hasSubsections = (outline?.sections[index]?.subsections?.length ?? 0) > 0;
-      return { ...orig, text: hasSubsections ? deduplicateChapterBilingualAbbreviations(normalized) : normalized };
+      headingMismatch.push(exact.title);
     }
     return { ...orig, text: normalizeSectionHeading(orig.text, index, orig.title) };
   });
 
-  if (revisedByTitle.size > 0 || (requireChanges() && matched === 0)) {
-    throw new WriterCitationInvariantError(
-      `Revision applied ${matched} complete section(s), but ${revisedByTitle.size} returned section(s) did not map to the draft`,
-    );
+  // Returned sections that no longer match their outline title, or match no draft section, keep the
+  // draft as written, the same per-section fallback as the invalid ones above.
+  const unmapped = [...headingMismatch, ...[...revisedByTitle.values()].map((section) => section.title)];
+  if (unmapped.length > 0) {
+    const reason = `Revision returned section(s) that did not map to the draft, kept as written: ${unmapped.join("; ")}`;
+    log.error({ module: "Writer" }, reason);
+    emit("dr_progress", { phase: "revision_discarded", reason });
   }
 
   log.info(
