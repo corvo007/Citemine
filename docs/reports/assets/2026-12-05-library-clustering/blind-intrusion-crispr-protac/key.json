@@ -1,0 +1,418 @@
+[
+ {
+  "id": "I1-01",
+  "topic": "crispr",
+  "kind": "upper",
+  "group": "upper5",
+  "size": 23,
+  "answer": 5
+ },
+ {
+  "id": "I1-02",
+  "topic": "protac",
+  "kind": "upper",
+  "group": "upper8",
+  "size": 38,
+  "answer": 2
+ },
+ {
+  "id": "I1-03",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf16",
+  "size": 11,
+  "answer": 4
+ },
+ {
+  "id": "I1-04",
+  "topic": "crispr",
+  "kind": "upper",
+  "group": "upper7",
+  "size": 31,
+  "answer": 1
+ },
+ {
+  "id": "I1-05",
+  "topic": "crispr",
+  "kind": "upper",
+  "group": "upper1",
+  "size": 57,
+  "answer": 4
+ },
+ {
+  "id": "I1-06",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf8",
+  "size": 23,
+  "answer": 1
+ },
+ {
+  "id": "I1-07",
+  "topic": "protac",
+  "kind": "upper",
+  "group": "upper2",
+  "size": 17,
+  "answer": 3
+ },
+ {
+  "id": "I1-08",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf7",
+  "size": 15,
+  "answer": 1
+ },
+ {
+  "id": "I1-09",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf2",
+  "size": 19,
+  "answer": 3
+ },
+ {
+  "id": "I1-10",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf6",
+  "size": 16,
+  "answer": 5
+ },
+ {
+  "id": "I1-11",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf6",
+  "size": 11,
+  "answer": 5
+ },
+ {
+  "id": "I1-12",
+  "topic": "crispr",
+  "kind": "upper",
+  "group": "upper3",
+  "size": 75,
+  "answer": 2
+ },
+ {
+  "id": "I1-13",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf3",
+  "size": 15,
+  "answer": 4
+ },
+ {
+  "id": "I1-14",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf5",
+  "size": 19,
+  "answer": 4
+ },
+ {
+  "id": "I1-15",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf10",
+  "size": 8,
+  "answer": 5
+ },
+ {
+  "id": "I1-16",
+  "topic": "protac",
+  "kind": "upper",
+  "group": "upper5",
+  "size": 16,
+  "answer": 1
+ },
+ {
+  "id": "I1-17",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf20",
+  "size": 13,
+  "answer": 4
+ },
+ {
+  "id": "I1-18",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf13",
+  "size": 21,
+  "answer": 2
+ },
+ {
+  "id": "I2-01",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf13",
+  "size": 19,
+  "answer": 6
+ },
+ {
+  "id": "I2-02",
+  "topic": "crispr",
+  "kind": "upper",
+  "group": "upper2",
+  "size": 26,
+  "answer": 5
+ },
+ {
+  "id": "I2-03",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf9",
+  "size": 23,
+  "answer": 1
+ },
+ {
+  "id": "I2-04",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf5",
+  "size": 23,
+  "answer": 4
+ },
+ {
+  "id": "I2-05",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf15",
+  "size": 22,
+  "answer": 1
+ },
+ {
+  "id": "I2-06",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf4",
+  "size": 25,
+  "answer": 3
+ },
+ {
+  "id": "I2-07",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf9",
+  "size": 18,
+  "answer": 3
+ },
+ {
+  "id": "I2-08",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf4",
+  "size": 12,
+  "answer": 2
+ },
+ {
+  "id": "I2-09",
+  "topic": "crispr",
+  "kind": "upper",
+  "group": "upper4",
+  "size": 42,
+  "answer": 5
+ },
+ {
+  "id": "I2-10",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf14",
+  "size": 13,
+  "answer": 6
+ },
+ {
+  "id": "I2-11",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf12",
+  "size": 21,
+  "answer": 3
+ },
+ {
+  "id": "I2-12",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf17",
+  "size": 15,
+  "answer": 1
+ },
+ {
+  "id": "I2-13",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf19",
+  "size": 19,
+  "answer": 5
+ },
+ {
+  "id": "I2-14",
+  "topic": "crispr",
+  "kind": "upper",
+  "group": "upper8",
+  "size": 47,
+  "answer": 3
+ },
+ {
+  "id": "I2-15",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf15",
+  "size": 17,
+  "answer": 4
+ },
+ {
+  "id": "I2-16",
+  "topic": "crispr",
+  "kind": "upper",
+  "group": "upper6",
+  "size": 26,
+  "answer": 6
+ },
+ {
+  "id": "I2-17",
+  "topic": "protac",
+  "kind": "upper",
+  "group": "upper6",
+  "size": 23,
+  "answer": 2
+ },
+ {
+  "id": "I2-18",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf16",
+  "size": 21,
+  "answer": 5
+ },
+ {
+  "id": "I3-01",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf11",
+  "size": 10,
+  "answer": 1
+ },
+ {
+  "id": "I3-02",
+  "topic": "protac",
+  "kind": "upper",
+  "group": "upper1",
+  "size": 21,
+  "answer": 6
+ },
+ {
+  "id": "I3-03",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf7",
+  "size": 12,
+  "answer": 2
+ },
+ {
+  "id": "I3-04",
+  "topic": "protac",
+  "kind": "upper",
+  "group": "upper3",
+  "size": 89,
+  "answer": 6
+ },
+ {
+  "id": "I3-05",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf12",
+  "size": 19,
+  "answer": 2
+ },
+ {
+  "id": "I3-06",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf1",
+  "size": 8,
+  "answer": 4
+ },
+ {
+  "id": "I3-07",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf11",
+  "size": 11,
+  "answer": 4
+ },
+ {
+  "id": "I3-08",
+  "topic": "protac",
+  "kind": "upper",
+  "group": "upper7",
+  "size": 25,
+  "answer": 3
+ },
+ {
+  "id": "I3-09",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf1",
+  "size": 7,
+  "answer": 6
+ },
+ {
+  "id": "I3-10",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf2",
+  "size": 25,
+  "answer": 3
+ },
+ {
+  "id": "I3-11",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf18",
+  "size": 25,
+  "answer": 2
+ },
+ {
+  "id": "I3-12",
+  "topic": "crispr",
+  "kind": "leaf",
+  "group": "leaf14",
+  "size": 13,
+  "answer": 6
+ },
+ {
+  "id": "I3-13",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf10",
+  "size": 8,
+  "answer": 1
+ },
+ {
+  "id": "I3-14",
+  "topic": "protac",
+  "kind": "upper",
+  "group": "upper4",
+  "size": 32,
+  "answer": 6
+ },
+ {
+  "id": "I3-15",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf3",
+  "size": 11,
+  "answer": 2
+ },
+ {
+  "id": "I3-16",
+  "topic": "protac",
+  "kind": "leaf",
+  "group": "leaf8",
+  "size": 20,
+  "answer": 5
+ }
+]
