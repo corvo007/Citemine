@@ -1,3 +1,0 @@
-resources/models/*.onnx filter=lfs diff=lfs merge=lfs -text
-resources/models/**/*.onnx filter=lfs diff=lfs merge=lfs -text
-resources/models/**/*.bin filter=lfs diff=lfs merge=lfs -text
