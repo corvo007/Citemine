@@ -73,10 +73,15 @@ try {
     "const{createRequire}=await import('node:module');const a=createRequire(import.meta.url)('@citemine/docext-linux-x64');const p=a.extractPage('/tmp/smoke.pdf',0,1);console.log(JSON.stringify({api:a.getApiVersion(),pages:a.getPageCount('/tmp/smoke.pdf'),lines:p.textLines.length}));a.dispose()",
   );
   const extracted = JSON.parse(native);
-  assert.equal(extracted.api, 4);
+  // The native API scripts/stage-docext.mjs requires; the image must carry the same runtime.
+  assert.equal(extracted.api, 6);
   assert.ok(extracted.pages > 0 && extracted.lines > 0);
+  // The image ships no local models: they download into the data volume on first use.
+  const models = await (await fetch(`${url}/api/local-models`)).json();
+  assert.equal(models.source, "downloaded");
+  assert.equal(models.dir, "/data/models");
   console.log(
-    "PASS: container identity, frontend/SPA, API 404, origin guard, native PDF extraction and persistent settings after recreation",
+    "PASS: container identity, frontend/SPA, API 404, origin guard, native PDF extraction, models kept in the data volume and persistent settings after recreation",
   );
 } catch (error) {
   try {

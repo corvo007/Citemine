@@ -17,7 +17,6 @@ WORKDIR /app
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --ignore-scripts && npm rebuild better-sqlite3
 COPY . .
-RUN node -e 'const fs=require("node:fs"); for(const p of ["resources/models/pp_doclayoutv3.onnx","resources/models/tatr_structure.onnx","resources/models/discourse/discourse.int8.onnx"]) { if(fs.readFileSync(p).subarray(0,80).toString().startsWith("version https://git-lfs")) throw new Error("Run git lfs pull before building: "+p); }'
 # package.mjs stages the current wrapper and verifies the native API (scripts/stage-docext.mjs).
 RUN yarn --cwd frontend install --frozen-lockfile && yarn --cwd frontend build
 # .git is not in the build context: the commit Settings → About shows comes in as a build argument.
@@ -25,7 +24,9 @@ ARG CITEMINE_COMMIT_HASH=""
 # Telemetry keys for official images only (scripts/build-meta.mjs); a self-built image sends nothing.
 ARG CITEMINE_SENTRY_DSN=""
 ARG CITEMINE_MIXPANEL_TOKEN=""
-RUN node scripts/package.mjs
+# No local models in the image: the app downloads them into /data/models on first use
+# (resources/local-models.json); an offline host mounts them and sets CITEMINE_MODELS_DIR.
+RUN node scripts/package.mjs --no-models
 
 FROM base AS runtime
 WORKDIR /app
