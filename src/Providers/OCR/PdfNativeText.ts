@@ -133,6 +133,32 @@ export function repairControlGlyphs<T extends NativeTextLine | NativeBlockLine>(
   return { ...line, chars, text: repairText(line.text) };
 }
 
+const FULLWIDTH_ALNUM = /[\uff10-\uff19\uff21-\uff3a\uff41-\uff5a]/gu;
+/** A fullwidth hyphen, point or slash between two ASCII letters or digits: "ＧＣ－ＭＳ", "１２．３１", "１０．１１９３７／ｂｆｙｙ". */
+const FULLWIDTH_JOINER = /(?<=[A-Za-z0-9])[\uff0d\uff0e\uff0f](?=[A-Za-z0-9])/gu;
+const toAscii = (ch: string) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
+const narrowText = (text: string) => text.replace(FULLWIDTH_ALNUM, toAscii).replace(FULLWIDTH_JOINER, toAscii);
+
+/**
+ * Latin letters and digits set in fullwidth forms are those letters and digits: Chinese journals set a paper's
+ * Latin text so ("ＧＣ－ＭＳ", "１２．３１"), and full-text search indexes "ＧＣ" as a word of its own, so a search
+ * for GC never reaches it (12-05: 11 of 36 CNKI papers, 4,954 such characters in one). A fullwidth hyphen, point
+ * or slash between two of them joins them as in ASCII ("GC-MS", "12.31", a DOI). Chinese punctuation (，（）：；％)
+ * and the ideographic space stay as typeset. One character for one, so characters and line text stay aligned.
+ */
+export function narrowFullwidthAlphanumerics<T extends NativeTextLine | NativeBlockLine>(line: T): T {
+  const text = narrowText(line.text);
+  if (text === line.text) return line;
+  const narrowed = narrowText(line.chars.map((c) => c.text).join(""));
+  let offset = 0;
+  const chars = line.chars.map((c) => {
+    const narrow = narrowed.slice(offset, offset + c.text.length);
+    offset += c.text.length;
+    return narrow === c.text ? c : { ...c, text: narrow };
+  });
+  return { ...line, chars, text };
+}
+
 const RINGS = new Set(["◦", "∘", "○"]);
 
 /**

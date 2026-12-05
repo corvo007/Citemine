@@ -32,6 +32,7 @@ import { isOutsideMarginalLine, splitIndependentTableBoxes } from "./TableBandRe
 import {
   composeSpacingAccents,
   measureTextLayer,
+  narrowFullwidthAlphanumerics,
   flagSuspectGlyphs,
   flagUnrecognizedGlyphs,
   preserveNumericScripts,
@@ -183,7 +184,8 @@ export async function extractWithLocalDocling(
           .map(composeSpacingAccents)
           .map(restoreDegreeSigns)
           .filter(readable)
-          .map(preserveNumericScripts),
+          .map(preserveNumericScripts)
+          .map(narrowFullwidthAlphanumerics),
         blocks: raw.blocks
           .map((block) => ({
             ...block,
@@ -192,7 +194,8 @@ export async function extractWithLocalDocling(
               .map(composeSpacingAccents)
               .map(restoreDegreeSigns)
               .filter(readable)
-              .map(preserveNumericScripts),
+              .map(preserveNumericScripts)
+              .map(narrowFullwidthAlphanumerics),
           }))
           .filter((block) => block.lines.length > 0),
       };
