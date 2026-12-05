@@ -26,7 +26,7 @@
   <br>
 
   <img src="./website/public/screenshots/en/quick-search.png" alt="CiteMine Quick Search showing cited answer on the left and source passages with table headers on the right" width="880">
-  <p><sub>Quick Search: click any inline citation on the left to inspect the exact source passage, page number, and table header on the right (hybrid search in 1m 23s, 55 passages from 36 papers)</sub></p>
+  <p><sub>Quick Search: click any inline citation on the left to inspect the exact source passage, page number, and table header on the right (hybrid search in 4m 54s, 105 passages from 66 papers)</sub></p>
 
   <p>If CiteMine helps your literature verification or review work, consider starring the repository above.</p>
 </div>
@@ -85,27 +85,27 @@ For pharmaceutical and biomedical topics, CiteMine cross-checks 17 domain databa
 
 ### 04 Deep Research: publication-grade figures & Boxes plus full research notes
 
-State your topic in Deep Research (output language, scope, and comparison tables can be included directly in the prompt). Multiple agents run in the background for ~45 minutes, auditing over a thousand full-text passages into a cited multi-chapter review that separates conflicting experimental conditions and parameter regimes (~`$1–$1.6` per review).
+State your topic in Deep Research (output language, scope, and comparison tables can be included directly in the prompt). Multiple agents run in the background for 40–95 minutes, auditing over a thousand full-text passages into a cited multi-chapter review that separates conflicting experimental conditions and parameter regimes (`$0.75–$2.13` per review, measured).
 
 Unlike black-box Deep Research tools that return walls of plain prose, CiteMine pairs **publication-grade review anatomy** with a **complete intermediate audit trail**:
 
 - **Diagrams, structured evidence tables, and methodology Boxes**: reviews embed mechanism flowcharts, failure-regime quadrant charts, evolution timelines, multi-column cross-study comparison tables, and collapsible methodology Boxes (`Box 1` / `专栏 1`) clarifying metric comparability and conversion boundaries. Every `[n]` superscript inside tables and Boxes links back to the source, and `.docx` export preserves layout.
 - **Stage research notes**: read the coordinator's field survey and decomposition, every researcher's sub-question handoff, round-by-round evidence-gap evaluations, and the independent reviewer's verdict. Source badges inside notes open the underlying passage — including **papers reviewed during research but excluded from the final report**.
-- **Section writing notes & peer-review revisions**: open any chapter's **Writing notes** to inspect its intent, handoff summary, and every independent review finding alongside its verified disposition (`Revised` / `Accepted` / `Rejected`). In the PROTAC sample, the reviewer caught a premature QTc class-effect claim and a rat-vs-human conflation on Veber's rule, prompting source-verified revisions.
+- **Section writing notes & peer-review revisions**: open any chapter's **Writing notes** to inspect its intent, handoff summary, and every independent review finding alongside its verified disposition (`Revised` / `Accepted` / `Rejected`). In the PROTAC sample, the reviewer caught a sentence claiming eight of nine degraders depend on ABCC1 while naming three exceptions, prompting source-verified revisions.
 - **Complete execution timeline**: logs every query, database lookup, newly ingested paper count, duration, and live API spend.
 
 <div align="center">
-  <img src="./website/public/screenshots/en/deep-research-diagram.png" alt="CiteMine Deep Research quadrant diagram of stack pressure versus current density failure regimes" width="800">
-  <p><em>Embedded diagrams: quadrant chart of stack-pressure vs. current-density failure regimes with cited figure caption (Solid-State Battery sample · $1.06)</em></p>
+  <img src="./website/public/screenshots/en/deep-research-diagram.png" alt="CiteMine Deep Research quadrant diagram mapping ionophore concentration and copper molar ratio regimes in cuproptosis" width="800">
+  <p><em>Embedded diagrams: quadrant chart of ionophore concentration vs. copper molar ratio with cited figure caption (Cuproptosis sample · $0.75)</em></p>
   <br>
-  <img src="./website/public/screenshots/en/deep-research-callout.png" alt="CiteMine Deep Research methodology callout Box and section Writing notes button" width="800">
-  <p><em>Methodology Boxes & section Writing notes: collapsible Box clarifying cross-study comparability, paired with each section's Writing notes drawer</em></p>
+  <img src="./website/public/screenshots/en/deep-research-callout.png" alt="CiteMine Deep Research collapsible methodology Box in the cuproptosis review" width="800">
+  <p><em>Methodology Boxes: a collapsible Box isolates reading conventions and interpretation rules, leaving the narrative to carry only the conclusion (Cuproptosis sample)</em></p>
   <br>
-  <img src="./website/public/screenshots/en/deep-research-table.png" alt="CiteMine Deep Research six-column comparison table of Ro5, bRo5, and clinical PROTAC oral property envelopes" width="800">
-  <p><em>Cross-study evidence tables: six-column comparison of Ro5/Veber, bRo5, PROTAC-DB, and pharma oral envelopes with cited notes (PROTAC sample · $1.57)</em></p>
+  <img src="./website/public/screenshots/en/deep-research-table.png" alt="CiteMine Deep Research comparison table of Rule of 5, bRo5, and oral PROTAC property budgets" width="800">
+  <p><em>Cross-study evidence tables: Rule of 5, bRo5, and oral PROTAC property budgets with cited notes (PROTAC sample · $2.13)</em></p>
   <br>
   <img src="./website/public/screenshots/en/deep-research-notes.png" alt="CiteMine Deep Research notes showing coordinator survey, researcher handoffs, and clickable source badges" width="800">
-  <p><em>Research notes view: 19 auditable stage handoff notes with clickable source verification, including uncited candidates</em></p>
+  <p><em>Research notes view: 15 auditable stage handoff notes with clickable source verification, including uncited candidates</em></p>
 </div>
 
 ### 05 Follow-ups, `@` paper pinning, and export

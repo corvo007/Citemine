@@ -26,7 +26,7 @@
   <br>
 
   <img src="./website/public/screenshots/quick-search.png" alt="CiteMine 快搜界面：左侧为带引用上标的回答，右侧为原文段落与完整表头" width="880">
-  <p><sub>快搜实机界面：左侧回答中的每个数字上标均可点击，右侧即时定位对应原文段落、页码与完整表头（混合检索 1 分 23 秒，36 篇论文 55 段证据）</sub></p>
+  <p><sub>快搜实机界面：左侧回答中的每个数字上标均可点击，右侧即时定位对应原文段落、页码与完整表头（混合检索 4 分 54 秒，66 篇论文 105 段证据）</sub></p>
 
   <p>如果 CiteMine 对您的文献查证或综述写作有所助益，欢迎在右上角点亮 <b>⭐ Star</b>。</p>
 </div>
@@ -85,27 +85,27 @@
 
 ### 04 Deep Research：期刊级图表专栏 + 全程可见的研究笔记与审稿过程
 
-在 Deep Research 中描述研究课题（可在问题内一并指定输出语言、侧重点及对比表要求）。系统在后台运行约 45 分钟，拆解子问题、审核上千段全文证据并生成多章节综述；遇到相反结论时逐一区分实验条件、物种与参数区间（实测约 `$1–$1.6` / 篇）。
+在 Deep Research 中描述研究课题（可在问题内一并指定输出语言、侧重点及对比表要求）。系统在后台运行约 40 至 95 分钟，拆解子问题、审核上千段全文证据并生成多章节综述；遇到相反结论时逐一区分实验条件、物种与参数区间（实测约 `$0.75–$2.13` / 篇）。
 
 不同于只输出纯文本的黑盒综述，CiteMine 在**成稿结构**与**中间过程**两层均保持可审计：
 
 - **机制示意图、结构化证据表与方法学专栏**：成稿内置机制流程图、失效区象限图、演进时间线、多列跨文献对照表及可折叠方法学专栏（`专栏 1` / `Box 1`），用于交代读表口径与换算边界；表格与专栏内的每一个 `[n]` 上标均可点击溯源，导出 Word（`.docx`）时自动保留图表排版。
 - **阶段研究笔记**：按时间顺序保留协调者的领域摸底与问题拆解、各轮研究员的子问题发现、评估者的证据缺口裁决与独立审稿总评；笔记正文中的论文引用均可点击核对，连**调研阶段参考但最终未采纳进成稿的段落**也支持回溯原文。
-- **章节写作笔记与审稿修订**：点击每章标题旁的「写作笔记」，可查阅本节写作意图、交接笔记以及独立审稿人逐条指出的问题与修订处置（`已修改` / `已采纳` / `未采纳`）。例如在 PROTAC 样例中，审稿人揪出初稿将 QTc 信号过早归结为类效应、混用 Veber 规则大鼠与人体边界等问题，并在核回原论文后逐条改写。
+- **章节写作笔记与审稿修订**：点击每章标题旁的「写作笔记」，可查阅本节写作意图、交接笔记以及独立审稿人逐条指出的问题与修订处置（`已修改` / `已采纳` / `未采纳`）。例如在 PROTAC 样例中，审稿人指出初稿「九个受试降解剂中八个依赖 ABCC1」与同句列举的三个例外自相矛盾，核回原文后逐条改写。
 - **完整执行时间线**：记录每一步检索与数据库调用、新入库篇数、耗时与精确 API 开销。
 
 <div align="center">
-  <img src="./website/public/screenshots/deep-research-diagram.png" alt="CiteMine Deep Research 固态锂金属电池综述中的堆叠压力与电流密度四失效区象限示意图" width="800">
-  <p><em>内置示意图：堆叠压力与电流密度划分的四失效区象限图，附带图注与原文引用（固态电池样例 · $1.06）</em></p>
+  <img src="./website/public/screenshots/deep-research-diagram.png" alt="CiteMine Deep Research 铜死亡综述中的离子载体浓度与外加铜摩尔比四象限归属示意图" width="800">
+  <p><em>内置示意图：离子载体浓度与铜摩尔比划分的四象限归属图，附带图注与原文引用（铜死亡样例 · $0.75）</em></p>
   <br>
-  <img src="./website/public/screenshots/deep-research-callout.png" alt="CiteMine Deep Research 方法学专栏 Box 与章节写作笔记入口" width="800">
-  <p><em>方法学专栏与章节写作笔记：以可折叠「专栏 1」交代跨文献口径边界，每章标题旁附「写作笔记」与审稿修订入口</em></p>
+  <img src="./website/public/screenshots/deep-research-callout.png" alt="CiteMine Deep Research 铜死亡综述中的可折叠方法学专栏" width="800">
+  <p><em>方法学专栏：以可折叠「专栏 1」单列读表须知与判读规则，正文只留结论（铜死亡样例）</em></p>
   <br>
-  <img src="./website/public/screenshots/deep-research-table.png" alt="CiteMine Deep Research PROTAC 综述中的六列跨文献属性对照表" width="800">
-  <p><em>跨文献结构化证据对照表：汇总 Ro5/Veber、bRo5、PROTAC-DB 与药企包络边界并附表注溯源（PROTAC 样例 · $1.57）</em></p>
+  <img src="./website/public/screenshots/deep-research-table.png" alt="CiteMine Deep Research PROTAC 综述中的传统五规则、bRo5 与口服 PROTAC 性质预算对照表" width="800">
+  <p><em>跨文献结构化证据对照表：汇总传统五规则、bRo5 与口服 PROTAC 的预算维度并附表注溯源（PROTAC 样例 · $2.13）</em></p>
   <br>
   <img src="./website/public/screenshots/deep-research-notes.png" alt="CiteMine Deep Research 研究笔记界面，展示协调者摸底、研究员子问题发现与可点击文献引用" width="800">
-  <p><em>阶段研究笔记视图：公开 19 份智能体交接笔记与可点击文献引用，过程与取舍全程可审计</em></p>
+  <p><em>阶段研究笔记视图：公开 15 份智能体交接笔记与可点击文献引用，过程与取舍全程可审计</em></p>
 </div>
 
 ### 05 追问、`@` 指定论文与导出
