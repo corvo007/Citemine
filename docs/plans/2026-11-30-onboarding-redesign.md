@@ -42,7 +42,7 @@
 | 正文提取（本地 / 云端） | 默认本地 docext；云端有 MinerU、PaddleOCR、GLM-OCR | 候选。与「引导时后台下载版面等模型」放在一起设计（`docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md` §8.4 第 2 条） |
 | 文献库与 Zotero 导入 | 有建库与 Zotero 导入（`src/Routes/Zotero.ts`） | 候选：建第一个库，可选从 Zotero 导入 |
 | 浏览器连接器 / 机构访问 | 扩展配对；机构访问只能手填 EZproxy | 候选，也可以放到引导后的导览里；学校预设见 `docs/plans/2026-11-30-institution-proxy-presets.md` |
-| AI 助手 | Agentero 调用本机 agent；CiteMine 方向相反，是给 agent 提供 MCP / skill | 待定：可以探测本机已装的 Claude Code、Codex、Cursor，一键写入 CiteMine 的 MCP 配置。用本机 agent 当 LLM 取决于「ChatGPT 订阅登录评估」（CLAUDE.md「待你决定」） |
+| AI 助手 | Agentero 调用本机 agent；CiteMine 方向相反，是给 agent 提供 MCP / skill | 待定：可以探测本机已装的 Claude Code、Codex、Cursor，一键写入 CiteMine 的 MCP 配置。用本机 agent 当 LLM：12-05 评估建议不做，订阅只评估 ChatGPT 与 Copilot SDK（`docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`） |
 | 引导后导览 | 没有 | 候选：首次快搜时讲证据卡（出处段落怎么看、怎么回到原文）、首次 DR；给空库的建议问题 |
 | 主题色 | 浅色 / 深色两套 | 不做：只有两套，单独一步收益小 |
 | 翻译 | 不做单篇阅读（CLAUDE.md「不做」） | 不做 |

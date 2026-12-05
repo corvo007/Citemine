@@ -82,7 +82,7 @@
 ### 待决定
 
 - **入库门槛方案 C 与摘要入库方案 B**（含 Zotero 无 PDF 条目仅元数据入库）：见 `docs/plans/2026-10-22-post-july-review-followups.md`。
-- **ChatGPT 订阅登录评估**（未排期）：见 `docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`；优先对照官方 `codex app-server` 路径（`docs/research/2026-11-25-round3-social-competitor-scan.md` §4.1，无 Embedding）。
+- **订阅接入评估**（未排期）：见 `docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md`；12-05 核对各家条款后建议只评估 ChatGPT（SIWC 直连 Responses）与 GitHub Copilot（官方 SDK），其余订阅不接、不做 ACP 宿主。
 - **个人博客**（不纳入 `website/`）：确定首批三篇选题与中文先行后建站，见 `docs/plans/2026-11-28-personal-blog-topics.md`。
 
 ### 进行中
