@@ -95,6 +95,7 @@
 - **遥测与故障上报**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md`、`2026-12-03-native-crash-local-unwind.md`）：极简静默方案（Sentry + Mixpanel + R2）已在 `feat/telemetry` 实施并精简脱敏边界；原生崩溃 12-03 改用 sentry-native `native` 后端，在本机展开调用栈、崩溃当时发、不带 minidump，守护进程以 `--disable-wasm-trap-handler` 启动（macOS 已验证，待随 docext 发版）。剩余配置三方服务与 CI secrets（§8.5）、Windows/Linux 原生崩溃复测、跨境告知口径及 §11 待定项。
 - **机构代理预设**（`docs/plans/2026-11-30-institution-proxy-presets.md`）：未排期；拟参考 MIT 开源实现扩展高校 WebVPN 与多类型代理选校及双向还原。
 - **新手引导重设计**（`docs/plans/2026-11-30-onboarding-redesign.md`）：未排期；拟重构为分步首启并与模型后台下载协同，同步将遥测目录由数据目录迁出并固定于系统应用数据目录。
+- **一键配置 MCP**（`docs/plans/2026-12-05-one-click-mcp-setup.md`）：未排期；拟参照 Magpie，在桌面版与 CLI 中将 CiteMine 的 MCP 写入本机 Claude Code、Claude Desktop、Codex、OpenCode 等助手的配置。
 - **YouTube 宣传片**（`docs/plans/2026-12-05-youtube-promo-video.md`）：英文版已成片（`video/src/Promo/`，82 秒，全部为真实录屏，含深度研究成稿镜头）；剩余用户审看、中文 B 站版与 README / 官网衍生短片。
 
 ### 持续
