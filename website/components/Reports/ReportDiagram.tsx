@@ -183,212 +183,257 @@ function QuadrantFigure({ source }: { source: string }) {
     </figure>
   );
 }
+/** Layered SVG renderer for mermaid `flowchart` blocks (no external Mermaid bundle). */
+interface FlowNode {
+  id: string;
+  lines: string[];
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  terminal: boolean;
+}
 
-/** Crisp SVG renderer for the SSB lithium filament penetration causal flowchart (zero external Mermaid bundle). */
-function SsbFlowchartFigure({ isZh }: { isZh: boolean }) {
-  if (!isZh) {
+interface FlowEdge {
+  from: string;
+  to: string;
+  dashed: boolean;
+}
+
+interface FlowLayout {
+  width: number;
+  height: number;
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+}
+
+const FLOW_WIDTH = 680;
+const FLOW_PAD_X = 14;
+const FLOW_PAD_Y = 10;
+const FLOW_GAP_X = 20;
+const FLOW_GAP_Y = 34;
+const FLOW_LINE_H = 15;
+const FLOW_BOX_PAD_Y = 11;
+const FLOW_TOKEN = /(-\.->|-->|---|==>)|([A-Za-z_]\w*)(?:\[([^\]]*)\]|\(([^)]*)\)|\{([^}]*)\})?/g;
+const FLOW_WIDE_CHAR = /[　-鿿＀-￯]/;
+
+function flowTextWidth(text: string): number {
+  let width = 0;
+  for (const ch of text) width += FLOW_WIDE_CHAR.test(ch) ? 12.4 : 6.45;
+  return width;
+}
+
+function flowWrap(label: string, maxWidth: number): string[] {
+  const byWord = label.includes(" ");
+  const units = byWord ? label.split(/\s+/) : Array.from(label);
+  const joiner = byWord ? " " : "";
+  const out: string[] = [];
+  let current = "";
+  for (const unit of units) {
+    const next = current === "" ? unit : current + joiner + unit;
+    if (current !== "" && flowTextWidth(next) > maxWidth) {
+      out.push(current);
+      current = unit;
+    } else {
+      current = next;
+    }
+  }
+  if (current !== "") out.push(current);
+  return out.length > 0 ? out : [label];
+}
+
+function buildFlowLayout(source: string): FlowLayout | null {
+  const labels = new Map<string, string>();
+  const order: string[] = [];
+  const edges: FlowEdge[] = [];
+
+  const register = (id: string, label?: string) => {
+    if (!labels.has(id)) {
+      labels.set(id, label ?? id);
+      order.push(id);
+    } else if (label != null && labels.get(id) === id) {
+      labels.set(id, label);
+    }
+  };
+
+  for (const rawLine of source.split("\n")) {
+    const line = rawLine.trim();
+    if (line === "" || line.startsWith("%%") || /^(flowchart|graph)\b/.test(line)) continue;
+    const tokens: Array<{ arrow: true; dashed: boolean } | { arrow: false; id: string }> = [];
+    for (const match of line.replace(/\|[^|]*\|/g, " ").matchAll(FLOW_TOKEN)) {
+      if (match[1] != null) {
+        tokens.push({ arrow: true, dashed: match[1] === "-.->" });
+        continue;
+      }
+      const id = match[2];
+      if (id == null) continue;
+      const label = match[3] ?? match[4] ?? match[5];
+      register(id, label == null ? undefined : label.replace(/^["'“”]|["'“”]$/g, "").trim());
+      tokens.push({ arrow: false, id });
+    }
+    for (let i = 1; i + 1 < tokens.length; i += 1) {
+      const from = tokens[i - 1];
+      const arrow = tokens[i];
+      const to = tokens[i + 1];
+      if (!from.arrow && arrow.arrow && !to.arrow) {
+        edges.push({ from: from.id, to: to.id, dashed: arrow.dashed });
+      }
+    }
+  }
+
+  if (order.length === 0) return null;
+
+  const rank = new Map<string, number>(order.map((id) => [id, 0]));
+  for (let pass = 0; pass <= order.length; pass += 1) {
+    let moved = false;
+    for (const edge of edges) {
+      const want = (rank.get(edge.from) ?? 0) + 1;
+      if (want > (rank.get(edge.to) ?? 0)) {
+        rank.set(edge.to, want);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+
+  const rows: string[][] = [];
+  for (const id of order) {
+    const r = rank.get(id) ?? 0;
+    while (rows.length <= r) rows.push([]);
+    rows[r].push(id);
+  }
+
+  const hasOutgoing = new Set(edges.map((edge) => edge.from));
+  const nodes: FlowNode[] = [];
+  const available = FLOW_WIDTH - 2 * FLOW_PAD_X;
+  let y = FLOW_PAD_Y;
+
+  for (const row of rows) {
+    const boxW = (available - (row.length - 1) * FLOW_GAP_X) / row.length;
+    const wrapped = row.map((id) => flowWrap(labels.get(id) ?? id, boxW - 22));
+    const boxH = Math.max(...wrapped.map((ls) => ls.length)) * FLOW_LINE_H + 2 * FLOW_BOX_PAD_Y;
+    row.forEach((id, col) => {
+      nodes.push({
+        id,
+        lines: wrapped[col],
+        x: FLOW_PAD_X + col * (boxW + FLOW_GAP_X),
+        y,
+        w: boxW,
+        h: boxH,
+        terminal: !hasOutgoing.has(id),
+      });
+    });
+    y += boxH + FLOW_GAP_Y;
+  }
+
+  return { width: FLOW_WIDTH, height: y - FLOW_GAP_Y + FLOW_PAD_Y, nodes, edges };
+}
+
+function flowEdgePath(from: FlowNode, to: FlowNode): string {
+  const fromCx = from.x + from.w / 2;
+  const toCx = to.x + to.w / 2;
+  if (from.y === to.y) {
+    const left = from.x < to.x;
+    const startX = left ? from.x + from.w : from.x;
+    const endX = left ? to.x : to.x + to.w;
+    const cy = from.y + from.h / 2;
+    return `M ${startX} ${cy} L ${endX} ${cy}`;
+  }
+  const startY = from.y + from.h;
+  const midY = startY + FLOW_GAP_Y / 2;
+  if (Math.abs(fromCx - toCx) < 1) return `M ${fromCx} ${startY} L ${toCx} ${to.y}`;
+  return `M ${fromCx} ${startY} L ${fromCx} ${midY} L ${toCx} ${midY} L ${toCx} ${to.y}`;
+}
+
+function FlowchartFigure({ source }: { source: string }) {
+  const layout = buildFlowLayout(source);
+  if (layout == null) {
     return (
-      <figure className="my-7 rounded-xl border border-fd-border bg-fd-card p-5 md:p-6">
-        <figcaption className="mb-4 text-sm font-semibold text-fd-foreground">
-          Mechanically coupled pathway of lithium filament penetration and interfacial voiding
-        </figcaption>
-        <div className="overflow-x-auto">
-          <svg
-            viewBox="0 0 740 432"
-            className="mx-auto block h-auto w-full max-w-[740px]"
-            role="img"
-            aria-label="Lithium filament penetration mechanics flowchart"
-          >
-            <defs>
-              <marker id="cm-arrow-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" className="fill-fd-muted-foreground" />
-              </marker>
-              <marker id="cm-arrow-blue-en" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 1 L 10 5 L 0 9 z" className="fill-fd-primary" />
-              </marker>
-            </defs>
-
-            {/* Left branch: stripping void chain */}
-            <g className="text-[11.5px]">
-              <rect x="16" y="18" width="188" height="42" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-              <text x="110" y="36" textAnchor="middle" className="fill-fd-foreground">Stripping flux exceeds</text>
-              <text x="110" y="51" textAnchor="middle" className="fill-fd-foreground">creep replenishment</text>
-
-              <line x1="110" y1="60" x2="110" y2="92" className="stroke-fd-muted-foreground" strokeWidth="1.25" markerEnd="url(#cm-arrow-en)" />
-
-              <rect x="16" y="96" width="188" height="42" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-              <text x="110" y="114" textAnchor="middle" className="fill-fd-foreground">Interfacial voiding</text>
-              <text x="110" y="129" textAnchor="middle" className="fill-fd-foreground">&amp; contact loss</text>
-
-              <line x1="110" y1="138" x2="110" y2="170" className="stroke-fd-muted-foreground" strokeWidth="1.25" markerEnd="url(#cm-arrow-en)" />
-
-              <rect x="16" y="174" width="188" height="42" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-              <text x="110" y="192" textAnchor="middle" className="fill-fd-foreground">Elevated local</text>
-              <text x="110" y="207" textAnchor="middle" className="fill-fd-foreground">current density</text>
-
-              {/* Feeds into A */}
-              <path d="M 204 195 L 224 195 L 224 30 L 276 30" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.25" markerEnd="url(#cm-arrow-en)" />
-            </g>
-
-            {/* Main center fracture chain */}
-            <g className="text-[11.5px]">
-              <rect x="280" y="18" width="188" height="42" rx="8" className="fill-cm-accent-soft stroke-fd-primary/40" />
-              <text x="374" y="36" textAnchor="middle" className="fill-fd-foreground font-medium">Lithium filling of</text>
-              <text x="374" y="51" textAnchor="middle" className="fill-fd-foreground font-medium">subsurface pores</text>
-
-              <line x1="374" y1="60" x2="374" y2="96" className="stroke-fd-primary" strokeWidth="1.4" markerEnd="url(#cm-arrow-blue-en)" />
-
-              <rect x="270" y="100" width="208" height="48" rx="10" className="fill-fd-card stroke-fd-primary" strokeWidth="1.4" />
-              <text x="374" y="120" textAnchor="middle" className="fill-fd-foreground font-medium">Pore pressure &gt; local</text>
-              <text x="374" y="137" textAnchor="middle" className="fill-fd-foreground font-medium">grain-boundary strength?</text>
-
-              {/* Loop back if not exceeded */}
-              <path d="M 270 124 L 246 124 L 246 48 L 276 48" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.15" strokeDasharray="3 3" markerEnd="url(#cm-arrow-en)" />
-              <text x="242" y="88" textAnchor="end" className="fill-fd-muted-foreground text-[10.5px]">No</text>
-
-              <line x1="374" y1="148" x2="374" y2="188" className="stroke-fd-primary" strokeWidth="1.4" markerEnd="url(#cm-arrow-blue-en)" />
-              <text x="383" y="172" className="fill-fd-primary text-[11px] font-medium">Yes</text>
-
-              <rect x="302" y="192" width="144" height="38" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-              <text x="374" y="215" textAnchor="middle" className="fill-fd-foreground">Crack initiation</text>
-
-              <line x1="374" y1="230" x2="374" y2="268" className="stroke-fd-primary" strokeWidth="1.4" markerEnd="url(#cm-arrow-blue-en)" />
-
-              <rect x="276" y="272" width="196" height="42" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-              <text x="374" y="290" textAnchor="middle" className="fill-fd-foreground">Propagation driven by</text>
-              <text x="374" y="305" textAnchor="middle" className="fill-fd-foreground">rear-end wedging</text>
-
-              <line x1="374" y1="314" x2="374" y2="354" className="stroke-fd-primary" strokeWidth="1.4" markerEnd="url(#cm-arrow-blue-en)" />
-
-              <rect x="284" y="358" width="180" height="40" rx="8" className="fill-fd-foreground" />
-              <text x="374" y="382" textAnchor="middle" className="fill-fd-background font-semibold">Through-thickness short</text>
-            </g>
-
-            {/* Right control knobs: Relative density & Stack pressure */}
-            <g className="text-[11.5px]">
-              <rect x="564" y="128" width="160" height="42" rx="8" className="fill-fd-card stroke-fd-border" />
-              <text x="644" y="146" textAnchor="middle" className="fill-fd-foreground font-medium">Higher relative</text>
-              <text x="644" y="161" textAnchor="middle" className="fill-fd-foreground font-medium">density</text>
-
-              <path d="M 644 128 L 644 39 L 472 39" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.2" strokeDasharray="4 4" markerEnd="url(#cm-arrow-en)" />
-              <text x="558" y="29" textAnchor="middle" className="fill-fd-muted-foreground text-[10.5px]">Accelerates (percolating)</text>
-
-              <path d="M 616 170 L 616 282 L 476 282" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.2" strokeDasharray="4 4" markerEnd="url(#cm-arrow-en)" />
-              <text x="546" y="262" textAnchor="middle" className="fill-fd-muted-foreground text-[10.5px]">Suppresses</text>
-              <text x="546" y="275" textAnchor="middle" className="fill-fd-muted-foreground text-[10.5px]">(non-percolating)</text>
-
-              <rect x="564" y="312" width="160" height="42" rx="8" className="fill-fd-card stroke-fd-border" />
-              <text x="644" y="330" textAnchor="middle" className="fill-fd-foreground font-medium">Higher stack</text>
-              <text x="644" y="345" textAnchor="middle" className="fill-fd-foreground font-medium">pressure</text>
-
-              <path d="M 564 328 L 516 328 L 516 302 L 476 302" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.2" strokeDasharray="4 4" markerEnd="url(#cm-arrow-en)" />
-              <text x="554" y="344" textAnchor="end" className="fill-fd-muted-foreground text-[10.5px]">Suppresses growth</text>
-
-              <path d="M 644 354 L 644 378 L 468 378" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.2" strokeDasharray="4 4" markerEnd="url(#cm-arrow-en)" />
-              <text x="556" y="396" textAnchor="middle" className="fill-fd-muted-foreground text-[10.5px]">Worsens Li extrusion</text>
-            </g>
-          </svg>
-        </div>
-      </figure>
+      <pre className="my-6 overflow-x-auto rounded-xl border border-fd-border bg-fd-muted/40 p-4 font-mono text-xs text-fd-muted-foreground">
+        {source}
+      </pre>
     );
   }
+  const byId = new Map(layout.nodes.map((node) => [node.id, node]));
 
   return (
     <figure className="my-7 rounded-xl border border-fd-border bg-fd-card p-5 md:p-6">
-      <figcaption className="mb-4 text-sm font-semibold text-fd-foreground">锂丝穿透与界面孔洞的力学耦合路径</figcaption>
       <div className="overflow-x-auto">
-        <svg viewBox="0 0 680 420" className="mx-auto block h-auto w-full max-w-[680px]" role="img" aria-label="锂丝穿透力学流程图">
+        <svg
+          viewBox={`0 0 ${layout.width} ${layout.height}`}
+          className="mx-auto block h-auto w-full max-w-[680px]"
+          role="img"
+        >
           <defs>
-            <marker id="cm-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <marker
+              id="cm-flow-arrow"
+              viewBox="0 0 10 10"
+              refX="8"
+              refY="5"
+              markerWidth="6"
+              markerHeight="6"
+              orient="auto-start-reverse"
+            >
               <path d="M 0 1 L 10 5 L 0 9 z" className="fill-fd-muted-foreground" />
-            </marker>
-            <marker id="cm-arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1 L 10 5 L 0 9 z" className="fill-fd-primary" />
             </marker>
           </defs>
 
-          {/* Left branch: stripping void chain */}
-          <g className="text-[12px]">
-            <rect x="20" y="20" width="166" height="36" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-            <text x="103" y="42" textAnchor="middle" className="fill-fd-foreground">剥离通量大于蠕变补充</text>
+          {layout.edges.map((edge, index) => {
+            const from = byId.get(edge.from);
+            const to = byId.get(edge.to);
+            if (from == null || to == null) return null;
+            return (
+              <path
+                key={`${edge.from}-${edge.to}-${index}`}
+                d={flowEdgePath(from, to)}
+                fill="none"
+                className="stroke-fd-muted-foreground"
+                strokeWidth={edge.dashed ? 1 : 1.25}
+                strokeDasharray={edge.dashed ? "4 4" : undefined}
+                markerEnd="url(#cm-flow-arrow)"
+              />
+            );
+          })}
 
-            <line x1="103" y1="56" x2="103" y2="86" className="stroke-fd-muted-foreground" strokeWidth="1.25" markerEnd="url(#cm-arrow)" />
-
-            <rect x="20" y="90" width="166" height="36" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-            <text x="103" y="112" textAnchor="middle" className="fill-fd-foreground">界面空洞与接触损失</text>
-
-            <line x1="103" y1="126" x2="103" y2="156" className="stroke-fd-muted-foreground" strokeWidth="1.25" markerEnd="url(#cm-arrow)" />
-
-            <rect x="20" y="160" width="166" height="36" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-            <text x="103" y="182" textAnchor="middle" className="fill-fd-foreground">局部电流密度升高</text>
-
-            {/* Feeds into A */}
-            <path d="M 186 178 L 236 178 L 236 38 L 258 38" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.25" markerEnd="url(#cm-arrow)" />
-          </g>
-
-          {/* Main center fracture chain */}
-          <g className="text-[12px]">
-            <rect x="262" y="20" width="156" height="36" rx="8" className="fill-cm-accent-soft stroke-fd-primary/40" />
-            <text x="340" y="42" textAnchor="middle" className="fill-fd-foreground font-medium">亚表面孔洞充锂</text>
-
-            <line x1="340" y1="56" x2="340" y2="90" className="stroke-fd-primary" strokeWidth="1.4" markerEnd="url(#cm-arrow-blue)" />
-
-            <rect x="248" y="94" width="184" height="46" rx="10" className="fill-fd-card stroke-fd-primary" strokeWidth="1.4" />
-            <text x="340" y="114" textAnchor="middle" className="fill-fd-foreground font-medium">孔压是否超过</text>
-            <text x="340" y="131" textAnchor="middle" className="fill-fd-foreground font-medium">局部晶界断裂强度</text>
-
-            {/* Loop back if not exceeded */}
-            <path d="M 248 117 L 220 117 L 220 38 L 258 38" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.15" strokeDasharray="3 3" markerEnd="url(#cm-arrow)" />
-            <text x="206" y="82" textAnchor="end" className="fill-fd-muted-foreground text-[10.5px]">未超过</text>
-
-            <line x1="340" y1="140" x2="340" y2="180" className="stroke-fd-primary" strokeWidth="1.4" markerEnd="url(#cm-arrow-blue)" />
-            <text x="348" y="164" className="fill-fd-primary text-[11px] font-medium">超过</text>
-
-            <rect x="275" y="184" width="130" height="36" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-            <text x="340" y="206" textAnchor="middle" className="fill-fd-foreground">裂纹萌生</text>
-
-            <line x1="340" y1="220" x2="340" y2="258" className="stroke-fd-primary" strokeWidth="1.4" markerEnd="url(#cm-arrow-blue)" />
-
-            <rect x="262" y="262" width="156" height="36" rx="8" className="fill-fd-muted/60 stroke-fd-border" />
-            <text x="340" y="284" textAnchor="middle" className="fill-fd-foreground">后端楔开驱动扩展</text>
-
-            <line x1="340" y1="298" x2="340" y2="338" className="stroke-fd-primary" strokeWidth="1.4" markerEnd="url(#cm-arrow-blue)" />
-
-            <rect x="275" y="342" width="130" height="36" rx="8" className="fill-fd-foreground" />
-            <text x="340" y="364" textAnchor="middle" className="fill-fd-background font-semibold">贯穿短路</text>
-          </g>
-
-          {/* Right control knobs: Relative density & Stack pressure */}
-          <g className="text-[12px]">
-            <rect x="520" y="128" width="136" height="36" rx="8" className="fill-fd-card stroke-fd-border" />
-            <text x="588" y="150" textAnchor="middle" className="fill-fd-foreground font-medium">相对密度升高</text>
-
-            <path d="M 588 128 L 588 38 L 422 38" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.2" strokeDasharray="4 4" markerEnd="url(#cm-arrow)" />
-            <text x="504" y="31" textAnchor="middle" className="fill-fd-muted-foreground text-[10.5px]">逾渗孔区加速</text>
-
-            <path d="M 555 164 L 555 272 L 422 272" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.2" strokeDasharray="4 4" markerEnd="url(#cm-arrow)" />
-            <text x="488" y="265" textAnchor="middle" className="fill-fd-muted-foreground text-[10.5px]">非逾渗区抑制</text>
-
-            <rect x="520" y="302" width="136" height="36" rx="8" className="fill-fd-card stroke-fd-border" />
-            <text x="588" y="324" textAnchor="middle" className="fill-fd-foreground font-medium">堆压升高</text>
-
-            <path d="M 520 314 L 468 314 L 468 286 L 422 286" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.2" strokeDasharray="4 4" markerEnd="url(#cm-arrow)" />
-            <text x="492" y="306" textAnchor="middle" className="fill-fd-muted-foreground text-[10.5px]">抑制扩展</text>
-
-            <path d="M 588 338 L 588 360 L 409 360" fill="none" className="stroke-fd-muted-foreground" strokeWidth="1.2" strokeDasharray="4 4" markerEnd="url(#cm-arrow)" />
-            <text x="498" y="376" textAnchor="middle" className="fill-fd-muted-foreground text-[10.5px]">加剧锂挤出</text>
-          </g>
+          {layout.nodes.map((node) => (
+            <g key={node.id} className="text-[12px]">
+              <rect
+                x={node.x}
+                y={node.y}
+                width={node.w}
+                height={node.h}
+                rx="8"
+                className={
+                  node.terminal
+                    ? "fill-cm-accent-soft stroke-fd-primary/40"
+                    : "fill-fd-muted/55 stroke-fd-border"
+                }
+              />
+              <text
+                x={node.x + node.w / 2}
+                y={node.y + FLOW_BOX_PAD_Y + 11}
+                textAnchor="middle"
+                className={node.terminal ? "fill-fd-foreground font-medium" : "fill-fd-foreground"}
+              >
+                {node.lines.map((line, index) => (
+                  <tspan key={line} x={node.x + node.w / 2} dy={index === 0 ? 0 : FLOW_LINE_H}>
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+            </g>
+          ))}
         </svg>
       </div>
     </figure>
   );
 }
 
-export function ReportDiagram({ source, lang }: { source: string; lang: string }) {
+export function ReportDiagram({ source }: { source: string }) {
   const trimmed = source.trim();
   if (trimmed.startsWith("timeline")) return <TimelineFigure source={trimmed} />;
   if (trimmed.startsWith("quadrantChart")) return <QuadrantFigure source={trimmed} />;
-  if (trimmed.startsWith("flowchart")) return <SsbFlowchartFigure isZh={lang === "zh"} />;
+  if (/^(flowchart|graph)\b/.test(trimmed)) return <FlowchartFigure source={trimmed} />;
 
   return (
     <pre className="my-6 overflow-x-auto rounded-xl border border-fd-border bg-fd-muted/40 p-4 font-mono text-xs text-fd-muted-foreground">

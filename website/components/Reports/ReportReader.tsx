@@ -432,7 +432,7 @@ export function ReportReader({
                   );
                 }
 
-                return <ReportDiagram key={bKey} source={block.source} lang={lang} />;
+                return <ReportDiagram key={bKey} source={block.source} />;
               })}
 
               {/* Structured References list */}
