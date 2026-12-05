@@ -304,12 +304,11 @@ CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 
 ## 本地开发
 
-**前置依赖**：Node.js 24、yarn 1、Git LFS
+**前置依赖**：Node.js 24、yarn 1
 
 ```bash
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
-git lfs pull
 yarn setup                        # 安装前后端依赖
 
 yarn dev                          # 同时启动前后端（http://localhost:5173）

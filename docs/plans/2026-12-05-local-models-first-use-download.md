@@ -54,7 +54,7 @@ macOS 安装包 506 MB，其中四个本地模型（版面、表格、字形、�
 
 ### 3.3 决定 3：不发带模型的安装包
 
-用户选「只发不带模型的版本」。离线机器把模型目录拷过去、用 `CITEMINE_MODELS_DIR` 指向它；`build-sea.mjs --with-models` 保留，需要时再打。
+用户选「只发不带模型的版本」。离线机器把模型目录拷过去、用 `CITEMINE_MODELS_DIR` 指向它。原先保留的 `build-sea.mjs --with-models` 在 12-05 移除 LFS 时一并删除（§3.7）。
 
 ### 3.4 决定 4：HF 仓库与许可证
 
@@ -76,15 +76,28 @@ macOS 安装包 506 MB，其中四个本地模型（版面、表格、字形、�
 
 守护进程启动时只续传已经开始过的下载（模型目录已存在）。
 
+### 3.7 决定 7：仓库移除 Git LFS，开发环境也下载模型
+
+用户 12-05 要求「移除仓库的lfs文件，然后清理lfs依赖」，并问不装 git-lfs 以后拉代码是否有问题。原计划是拆仓库时再做（`2026-11-23-open-source-release.md` §8.2 第 3、4 步），现在提前做了：
+
+- `resources/models/` 从仓库删除。本机的 8 个文件按清单核对 sha256 后，移到开发数据目录 `data/models/` 并记为已校验，不用重新下载。
+- 「构建自带模型」这条路径整个删掉：`localModelsLocation()` 只剩 `CITEMINE_MODELS_DIR` 与数据目录两种来源，打包脚本的 `--with-models` / `--no-models` 开关也删了。开发与发布从此走同一条下载路径，新克隆的开发环境首次使用时下载。
+- 删除 `.gitattributes` 与四个 LFS git hook（`post-checkout`、`post-commit`、`post-merge`、`pre-push`，只剩 lint-staged 的 `pre-commit`），清掉本仓库 `.git/config` 的 LFS 段；用户的全局 git 配置不动。
+- `tokenizer-fixture.jsonl`（7 MB，语篇模型的分词核对样本，只用于验收）不放 HF，移到 `scripts/fixtures/discourse-tokenizer-fixture.jsonl`；`discourse-check-model.ts` 先找模型目录里的，没有再用它，重跑结果为 5,000 行、0 处不一致。
+- 读模型的开发脚本（5 个 `glyph-*.ts`、`test-docext-lifecycle.mjs`）改为从 `localModelsLocation()` 或 `data/models` 读。
+
+没有做：历史提交与 GitHub 的 LFS 存储里仍有这些文件。要清掉得改写历史、强制推送，并删除远端 LFS 对象；这些都不可逆，没有做。本机 `.git/lfs` 缓存（938 MB）在远端有副本，经用户同意后删除（§5）。
+
 ## 4. 设计
 
 ### 4.1 模型放在哪里
 
 `Lib/LocalModels/Manifest.ts` 的 `localModelsLocation()` 是唯一的入口，版面、表格、字形（docext）与语篇模型都从这里取目录：
 
-1. `CITEMINE_MODELS_DIR`（`override`）
-2. 构建自带的 `resources/models`（`bundled`）：开发环境、`--with-models` 的离线包
-3. `<数据目录>/models`（`downloaded`）：发布版默认
+1. `CITEMINE_MODELS_DIR`（`override`）：只读，不下载
+2. `<数据目录>/models`（`downloaded`）：发布版与开发环境都用它，开发时是仓库 `data/models/`
+
+12-05 移除 LFS 之前还有第三种来源：构建自带的 `resources/models`（`bundled`），开发环境与 `--with-models` 的离线包会用到。移除 LFS 时连同这条路径一起删了（§3.7）。
 
 原来 `LocalExtractor.resolveModelDir()` 与 `DiscourseModel.discourseModelDir()` 各读一遍 `CITEMINE_MODELS_DIR`，现在都改走它。
 
@@ -92,7 +105,7 @@ macOS 安装包 506 MB，其中四个本地模型（版面、表格、字形、�
 
 `resources/local-models.json`：HF 仓库、revision（40 位提交哈希，不用 `main`，旧版本的安装包永远取到它自己的那份）、每个文件的路径、字节数、sha256 与分组（`extraction` 四个文件给 PDF 提取，`discourse` 四个给句子标注）。`Types/LocalModels.ts` 的 Zod 模式校验，坏清单直接抛错。
 
-换模型的步骤：往 HF 仓库推新提交（不改写历史）→ 更新清单的 revision 与哈希 → 同时更新仓库里 LFS 的 `resources/models/`。
+换模型的步骤：往 HF 仓库推新提交（不改写历史）→ 更新清单的 revision 与哈希 → 开发环境的 `data/models/` 下次启动按新清单重新下载。测试未发布的模型时，用 `CITEMINE_MODELS_DIR` 指向它所在的目录。
 
 ### 4.3 下载（`Lib/LocalModels/Download.ts`）
 
@@ -118,8 +131,8 @@ macOS 安装包 506 MB，其中四个本地模型（版面、表格、字形、�
 
 ### 4.6 打包
 
-- `build-sea.mjs` 默认不带模型，`--with-models` 才带；`package.yml` 不再区分标签构建与分支构建，也不再拉 LFS；CircleCI 两个桌面作业去掉 `git lfs pull`。
-- `package.mjs`（便携包）保持默认带模型，`--no-models` 时 README 写明首次使用下载；`Dockerfile` 用 `--no-models`，`.dockerignore` 排除 `resources/models`，`docker.yml` 去掉 `lfs: true`；`smoke-docker.mjs` 断言模型位于 `/data/models`，并把原生 API 断言从 4 改为 6（12-01 升级后一直没跟上，CI 里这一项本来就会失败）。
+- 所有构建（`build.mjs`、`build-sea.mjs`、`package.mjs`、Docker）都不带模型，仓库里也已没有模型文件（§3.7）。`package.yml` 不再区分标签构建与分支构建；`package.yml`、CircleCI 两个桌面作业与 `docker.yml` 都不再拉 LFS。
+- `smoke-docker.mjs` 断言模型位于 `/data/models`，并把原生 API 断言从 4 改为 6（12-01 升级后一直没跟上，CI 里这一项本来就会失败）。
 
 ## 5. 实施记录与验证（12-05，macOS 27.2.1 arm64）
 

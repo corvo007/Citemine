@@ -185,5 +185,6 @@
 
 **12-05 进展**：模型仓库已建，并且安装包改为首次使用时下载模型，见 `docs/plans/2026-12-05-local-models-first-use-download.md`。
 - 已做第 1 步：`Corvo007/citemine-models`（公开，revision `4afb17b3…`）放了 8 个运行时文件（4 个权重加 tokenizer、`manifest.json`、`glyph_classes.json`），model card 与 `LICENSE.md` 写明来源与许可证。用户 12-05 定：自己训练或微调的权重（表格、字形、语篇）用 Apache-2.0。上传后逐个核对了 HF 返回的 sha256。
-- 第 2 步改了做法：清单是 `resources/local-models.json`，下载由应用自己在运行时做（`src/Lib/LocalModels/`），不另写构建期的 `fetch-models.mjs`。开发与 CI 仍用 LFS 里的 `resources/models/`，所以第 3、4 步（`.gitattributes` 去 LFS、`yarn setup` 取模型、Docker 与 CI 改校验）留到拆仓库时做。
-- 打包与 CI 已不再拉 LFS：`package.yml`、CircleCI 两个桌面作业与 `docker.yml` 都去掉了 `lfs` / `git lfs pull`，因为安装包与 Docker 镜像都不再带模型。外部用户自己构建镜像不再消耗 LFS 流量。还要 LFS 的只剩本地开发（`resources/models`）。
+- 第 2 步改了做法：清单是 `resources/local-models.json`，下载由应用自己在运行时做（`src/Lib/LocalModels/`），不另写构建期的 `fetch-models.mjs`。开发环境同样下载到仓库 `data/models/`，`yarn setup` 不用取模型。
+- 打包与 CI 已不再拉 LFS：`package.yml`、CircleCI 两个桌面作业与 `docker.yml` 都去掉了 `lfs` / `git lfs pull`，因为安装包与 Docker 镜像都不再带模型。
+- **12-05 第 3、4 步也已做，不等拆仓库**（用户：「移除仓库的lfs文件，然后清理lfs依赖」）：`resources/models/` 从仓库删除，`.gitattributes` 与四个 LFS git hook 一并删除，本仓库 `.git/config` 的 LFS 段已清。克隆与拉取不再需要 git-lfs。`tokenizer-fixture.jsonl`（验收用，不进安装包）移到 `scripts/fixtures/discourse-tokenizer-fixture.jsonl`。历史提交与 GitHub 上的 LFS 存储里仍有这些文件，只有改写历史并删除远端 LFS 对象才能清掉，没有做。

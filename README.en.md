@@ -304,12 +304,11 @@ Open `http://127.0.0.1:3000` and configure your API key during onboarding; the l
 
 ## Local development
 
-**Prerequisites**: Node.js 24, yarn 1, Git LFS
+**Prerequisites**: Node.js 24, yarn 1
 
 ```bash
 git clone https://github.com/corvo007/Citemine.git
 cd Citemine
-git lfs pull
 yarn setup                        # install frontend and backend dependencies
 
 yarn dev                          # run both (http://localhost:5173)
