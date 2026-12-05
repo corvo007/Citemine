@@ -136,7 +136,9 @@ export function ResearchNotesList({
         {notes.map((note) => {
           const isOpen = expanded.has(note.id);
           const meta = ROLE_META[note.role];
-          const blocks = isOpen ? parseReportBlocks(note.bodyMarkdown) : [];
+          const body = isZh ? note.bodyMarkdown : (note.bodyMarkdownEn ?? note.bodyMarkdown);
+          const charCount = body === note.bodyMarkdown ? note.charCount : body.length;
+          const blocks = isOpen ? parseReportBlocks(body) : [];
           return (
             <article
               key={note.id}
@@ -159,7 +161,7 @@ export function ResearchNotesList({
                       </span>
                     )}
                     <span className="font-mono text-[11px] text-fd-muted-foreground tabular-nums">
-                      {isZh ? `${note.charCount.toLocaleString()} 字` : `${note.charCount.toLocaleString()} chars`}
+                      {isZh ? `${charCount.toLocaleString()} 字` : `${charCount.toLocaleString()} chars`}
                     </span>
                   </div>
                   <h3 className="mt-2 text-[15px] leading-snug font-semibold text-fd-foreground">
@@ -179,7 +181,7 @@ export function ResearchNotesList({
 
               {!isOpen ? (
                 <p className="mt-3 text-sm leading-relaxed text-fd-muted-foreground">
-                  {previewLines(note.bodyMarkdown)}
+                  {previewLines(body)}
                 </p>
               ) : (
                 <div className="mt-4 space-y-3.5 border-t border-fd-border pt-4 text-sm leading-relaxed text-fd-foreground/90">
@@ -295,6 +297,10 @@ export function ReviewIssuesList({
         {issues.map((issue) => {
           const st = STATUS_META[issue.status];
           const imp = IMPACT_LABEL[issue.impact];
+          const section = isZh ? issue.section : (issue.sectionEn ?? issue.section);
+          const anchor = isZh ? issue.paragraphAnchor : (issue.paragraphAnchorEn ?? issue.paragraphAnchor);
+          const problem = isZh ? issue.problem : (issue.problemEn ?? issue.problem);
+          const rationale = isZh ? issue.rationale : (issue.rationaleEn ?? issue.rationale);
           return (
             <li key={issue.id} className="rounded-xl border border-fd-border bg-fd-card p-5">
               <div className="flex flex-wrap items-center gap-2">
@@ -310,29 +316,29 @@ export function ReviewIssuesList({
                 <span className="rounded-md border border-fd-border px-2 py-0.5 text-[11px] text-fd-muted-foreground">
                   {isZh ? imp.zh : imp.en}
                 </span>
-                {issue.section && (
-                  <span className="text-xs font-medium text-fd-foreground/80">{issue.section}</span>
+                {section && (
+                  <span className="text-xs font-medium text-fd-foreground/80">{section}</span>
                 )}
               </div>
 
-              {issue.paragraphAnchor && (
+              {anchor && (
                 <p className="mt-2 text-xs text-fd-muted-foreground">
-                  {isZh ? `定位段落：${issue.paragraphAnchor}` : `Paragraph anchor: ${issue.paragraphAnchor}`}
+                  {isZh ? `定位段落：${anchor}` : `Paragraph anchor: ${anchor}`}
                 </p>
               )}
 
               <p className="mt-2.5 text-sm leading-relaxed text-fd-foreground">
-                {renderInlineWithCitations(issue.problem, refMap, activeRefNum, onSelectCitation, `iss-${issue.id}`)}
+                {renderInlineWithCitations(problem, refMap, activeRefNum, onSelectCitation, `iss-${issue.id}`)}
               </p>
 
-              {issue.rationale && (
+              {rationale && (
                 <div className="mt-3 rounded-lg border-l-2 border-fd-primary/60 bg-fd-muted/45 px-4 py-3 text-xs leading-relaxed text-fd-foreground/85">
                   <p className="mb-1 font-semibold text-fd-foreground">
                     {isZh ? "核查与修订依据" : "Verification & revision rationale"}
                   </p>
                   <p>
                     {renderInlineWithCitations(
-                      issue.rationale,
+                      rationale,
                       refMap,
                       activeRefNum,
                       onSelectCitation,

@@ -186,7 +186,7 @@ export function ReportReader({
           <p className="mt-4 max-w-[74ch] rounded-lg border border-fd-border bg-fd-muted/55 px-4 py-3 text-xs leading-relaxed text-fd-muted-foreground">
             {isZh
               ? "以下为 CiteMine Deep Research 生成的完整综述原文与中间过程记录，未经人工改写。可切换查看阶段研究笔记与独立审稿修订记录，或点击任意 [数字] 上标核对原文、临床试验与 FDA 说明书出处。"
-              : "Below is the full review produced by CiteMine Deep Research, together with its intermediate record, with no human rewriting. The review text is translated from the original Chinese run, with every number, table, diagram and citation unchanged; the stage research notes and the independent review log are left in the Chinese of the run itself. Switch tabs to read them, or click any [number] superscript to check the source paper, clinical trial or FDA label."}
+              : "Below is the full review produced by CiteMine Deep Research, together with its intermediate record, with no human rewriting. The review text and the review log are translated from the original Chinese run, with every number, table, diagram and citation unchanged; the stage research notes stand as the agents wrote them. Switch tabs to read them, or click any [number] superscript to check the source paper, clinical trial or FDA label."}
           </p>
 
           {(researchNotes.length > 0 || reviewIssues.length > 0) && (

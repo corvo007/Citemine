@@ -98,6 +98,7 @@ function parseResearchNote(raw: unknown): SampleResearchNote | null {
     title: asString(raw.title),
     charCount: asNullableNumber(raw.charCount) ?? bodyMarkdown.length,
     bodyMarkdown,
+    bodyMarkdownEn: asNullableString(raw.bodyMarkdownEn) ?? undefined,
   };
 }
 
@@ -115,10 +116,14 @@ function parseReviewIssue(raw: unknown): SampleReviewIssue | null {
     id: raw.id,
     impact,
     section: asString(raw.section),
+    sectionEn: asNullableString(raw.sectionEn) ?? undefined,
     paragraphAnchor: asNullableString(raw.paragraphAnchor),
+    paragraphAnchorEn: asNullableString(raw.paragraphAnchorEn),
     problem,
+    problemEn: asNullableString(raw.problemEn) ?? undefined,
     status,
     rationale: asString(raw.rationale),
+    rationaleEn: asNullableString(raw.rationaleEn) ?? undefined,
   };
 }
 

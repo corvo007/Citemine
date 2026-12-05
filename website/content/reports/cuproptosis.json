@@ -1148,7 +1148,11 @@
       "paragraphAnchor": "第一层的证据强度止于细胞模型",
       "problem": "图 2 把四层画成串行必要条件链 s1→s2→s3→s4→s5，并在题注中写成“层间箭头表示逐层的必要条件关系”，但本节正文的论点是四层“不可互相替代”（并列机制），且缺氧这一层在正文中是对前三层的侵蚀（“第四层侵蚀来自氧张力和翻译后修饰，而它同时削弱前面三层”），并非排在转运缓冲之后的下一步。图的箭头语义因此与正文和本节末段矛盾，会把“缺氧修饰所有层”误读为“必须先过转运层才轮到缺氧”。此外该图是一条无分支的线性链加上五个属性注记，属性（可测性、复现程度）本质是表格内容。",
       "status": "revised",
-      "rationale": "Verified the internal contradiction: the section's own argument states the four layers are non-substitutable parallel mechanisms and that hypoxia/PTM erode the first three, while 图 2 draws a single serial necessary-condition chain s1→s2→s3→s4→s5 and the caption literally asserts 逐层必要条件关系. The figure's semantics therefore contradict both the section thesis and the 缺氧与翻译后修饰 subsection. Fix by redrawing the flowchart as three parallel layers converging on the shared execution endpoint with layer 4 as a modifier (dashed arrows onto layers 1-3), and rewriting the lead-in sentence and caption to state parallel-not-serial explicitly. Keeping a figure rather than converting to a table avoids introducing a second 表 1 label inside the same section."
+      "rationale": "Verified the internal contradiction: the section's own argument states the four layers are non-substitutable parallel mechanisms and that hypoxia/PTM erode the first three, while 图 2 draws a single serial necessary-condition chain s1→s2→s3→s4→s5 and the caption literally asserts 逐层必要条件关系. The figure's semantics therefore contradict both the section thesis and the 缺氧与翻译后修饰 subsection. Fix by redrawing the flowchart as three parallel layers converging on the shared execution endpoint with layer 4 as a modifier (dashed arrows onto layers 1-3), and rewriting the lead-in sentence and caption to state parallel-not-serial explicitly. Keeping a figure rather than converting to a table avoids introducing a second 表 1 label inside the same section.",
+      "sectionEn": "Tumor selectivity: respiration dependence, genotype and transport gate",
+      "paragraphAnchorEn": "The strength of the first-layer evidence stops at cell models.",
+      "problemEn": "Figure 2 draws the four layers as one serial chain of necessary conditions, s1→s2→s3→s4→s5, and its caption says \"the arrows between layers denote layer-by-layer necessary conditions\". The section argues that the layers \"cannot substitute for one another\", and that \"the erosion of the fourth layer comes from oxygen tension and post-translational modification, and it weakens the preceding three layers at the same time\". The arrows therefore contradict the main text and the closing paragraph of the section. A reader could take \"hypoxia modifies all layers\" to mean \"hypoxia comes only after the transport layer has been passed\". The figure is also an unbranched chain with five attribute annotations, and those attributes (measurability, degree of replication) are really table content.",
+      "rationaleEn": "Verified the internal contradiction: the section's own argument states the four layers are non-substitutable parallel mechanisms and that hypoxia/PTM erode the first three, while Figure 2 draws a single serial necessary-condition chain s1→s2→s3→s4→s5 and the caption literally asserts a layer-by-layer necessary-condition relation. The figure's semantics therefore contradict both the section thesis and the subsection on hypoxia and post-translational modification. Fix by redrawing the flowchart as three parallel layers converging on the shared execution endpoint with layer 4 as a modifier (dashed arrows onto layers 1-3), and rewriting the lead-in sentence and caption to state parallel-not-serial explicitly. Keeping a figure rather than converting to a table avoids introducing a second Table 1 label inside the same section."
     },
     {
       "id": "R2",
@@ -1157,7 +1161,11 @@
       "paragraphAnchor": "FDX1的处境相反",
       "problem": "AKT1 对 FDX1 S63 磷酸化致其无法结合 DLAT 并造成脂酰化与寡聚缺陷这一同一研究结果，在第四节（缺氧与翻译后修饰：“AKT1对FDX1 S63的磷酸化使该蛋白无法结合DLAT，造成脂酰化缺陷与寡聚障碍，并把代谢推向糖酵解[60]”）与第六节（“方向还会反转：AKT1对S63的磷酸化使该蛋白无法结合DLAT，造成脂酰化与寡聚缺陷并把代谢推向糖酵解[60]”）两处被完整复述，且两处所服务的论点不同（一处是选择规则被翻译后修饰侵蚀，一处是 FDX1 方向不稳定），属同一结果跨节重复。",
       "status": "revised",
-      "rationale": "第四节已完整给出 AKT1 S63 结果与机制，第六节该句属同一结果复述；第六节改为定性回指并保留 [60]。"
+      "rationale": "第四节已完整给出 AKT1 S63 结果与机制，第六节该句属同一结果复述；第六节改为定性回指并保留 [60]。",
+      "sectionEn": "No candidate biomarker has passed prospective validation",
+      "paragraphAnchorEn": "FDX1 is in the opposite position: it is currently the strongest single correlate, yet not a usable selection marker.",
+      "problemEn": "The same AKT1 result, in which AKT1 phosphorylation of FDX1 S63 leaves the protein unable to bind DLAT and causes lipoylation and oligomerization defects, is told in full in two places. Section 4 says \"AKT1 phosphorylation of FDX1 S63 leaves the protein unable to bind DLAT, causing a lipoylation defect and an oligomerization barrier and pushing metabolism toward glycolysis [60]\". Section 6 repeats it: \"The direction can also be reversed: AKT1 phosphorylation of S63 leaves the protein unable to bind DLAT, causing lipoylation and oligomerization defects and pushing metabolism toward glycolysis [60]\". The two passages serve different arguments, one about selection rules eroded by post-translational modification and one about how unstable the direction of FDX1 is, but the same result told twice should become a qualitative back-reference in the second place.",
+      "rationaleEn": "Section 4 already gives the full AKT1 S63 result and its mechanism; the Section 6 sentence repeats the same result. Section 6 now refers back to it qualitatively and keeps [60]."
     },
     {
       "id": "R3",
@@ -1166,7 +1174,11 @@
       "paragraphAnchor": "前面各部分各自给出了结论",
       "problem": "结尾综合段的前两段基本按正文顺序重放机制链与选择性证据的具体内容（D136/D139 电荷翻转、铜结合硫辛酸、DLAT 二硫键寡聚、FDX1 敲除只把 IC50 推高数倍、DLD 替代 FDXR、Gal/Glc 近三个数量级），带有与正文相同的一组引用，读起来接近第二次 Results 复述；真正的横向权衡（标签与化学条件错位、早期确定性与晚期共现的不对称、加载与耗竭可监测性倒置）直到第三段才出现。",
       "status": "revised",
-      "rationale": "第七节前两段按正文顺序重放机制链具体数值与位点，接近第二次 Results；压缩为方向性判断并把篇幅让给三段交叉权衡。"
+      "rationale": "第七节前两段按正文顺序重放机制链具体数值与位点，接近第二次 Results；压缩为方向性判断并把篇幅让给三段交叉权衡。",
+      "sectionEn": "The certainty gradient sets how far cuproptosis can go",
+      "paragraphAnchorEn": "The preceding sections each reached their own conclusions, and taken together they form a confidence gradient that decays monotonically along the causal direction.",
+      "problemEn": "The first two paragraphs of the closing synthesis replay the mechanism chain in main-text order, with the specific values and sites: charge reversal at D136 and D139, copper binding to lipoic acid, DLAT disulfide oligomerization, FDX1 knockout raising IC50 only several-fold, DLD replacing FDXR, and the Gal/Glc gap of nearly three orders of magnitude. They carry the same citations as the main text, so they read like a second Results section. The actual cross-cutting trade-offs, namely the mismatch between labels and chemical conditions, the asymmetry between early certainty and late co-occurrence, and the inversion in monitorability between loading and depletion, do not appear until the third paragraph.",
+      "rationaleEn": "The first two paragraphs of Section 7 replay the mechanism chain, with its specific values and sites, in main-text order, which is close to a second Results section. Compress them into directional judgments and give the space to the cross-cutting trade-offs across three paragraphs."
     },
     {
       "id": "R4",
@@ -1175,7 +1187,11 @@
       "paragraphAnchor": "更常被引述的是按基线乳酸脱氢酶划分的两半",
       "problem": "第六节段落与表 1 引用的 SYMMETRY 亚组数值与原始论文表 2 不一致，且不一致的方向恰好把阴性结果读成了阳性：报告写“高LDH层OS HR 1.37（1.01–1.84）”，而原始论文表 2 为高 LDH 层 OS HR 1.31（0.97–1.77）、P=.08，置信区间跨过 1；正常 LDH 层 OS 原始值为 1.00（0.79–1.27）、P=.99，报告写 1.01（0.80–1.28）；正常 LDH 层 PFS 原始值为 0.76（0.60–0.97）、P=.03，报告写 0.77（0.60–0.99）。由此得出的论断“其总生存却在最终分析中显著偏向对照”与“受损的一面落在总生存这一更硬的终点上”在同一节前面已引述“最终总生存分析并未复现这一不平衡”，而真正可支持的陈述只是高 LDH 层点估计指向不利但未达统计学意义。",
       "status": "revised",
-      "rationale": "原始论文 Table 2（E317 PFS 行、E315 OS 行）确为正常LDH层 PFS 0.76（0.60–0.97）,P=.03；正常层 OS 1.00（0.79–1.27）,P=.99；高值层 OS 1.31（0.97–1.77）,P=.08。据此原文“显著偏向对照”“受损落在更硬终点”需改写为点估计不利且置信区间跨 1。"
+      "rationale": "原始论文 Table 2（E317 PFS 行、E315 OS 行）确为正常LDH层 PFS 0.76（0.60–0.97）,P=.03；正常层 OS 1.00（0.79–1.27）,P=.99；高值层 OS 1.31（0.97–1.77）,P=.08。据此原文“显著偏向对照”“受损落在更硬终点”需改写为点估计不利且置信区间跨 1。",
+      "sectionEn": "Two opposing tests of the LDH hypothesis",
+      "paragraphAnchorEn": "LDH stratification is the one “metabolic selection” story about elesclomol that has found its way into textbooks, and it has been tested twice, in opposite directions.",
+      "problemEn": "The SYMMETRY subgroup figures in the text and in Table 1 do not match Table 2 of the original paper, and the mismatch turns a negative result into a positive one. The draft gives \"high-LDH-stratum OS HR 1.37 (1.01–1.84)\", whereas Table 2 of the original gives 1.31 (0.97–1.77), P=.08, an interval that crosses 1. The normal-LDH values are also off: overall survival is 1.00 (0.79–1.27), P=.99 in the original, against 1.01 (0.80–1.28) in the draft, and progression-free survival is 0.76 (0.60–0.97), P=.03, against 0.77 (0.60–0.99). The draft then says that \"in the final analysis, overall survival nevertheless significantly favored the control arm\" and that \"the impaired side falls on overall survival, the harder endpoint\". This conflicts with the earlier \"the final overall survival analysis did not reproduce this imbalance\". The data support only that the high-LDH point estimate leans toward harm, without statistical significance.",
+      "rationaleEn": "Original paper Table 2 (PFS row E317, OS row E315) does give normal-LDH-stratum PFS 0.76 (0.60–0.97), P=.03; normal-stratum OS 1.00 (0.79–1.27), P=.99; and high-LDH-stratum OS 1.31 (0.97–1.77), P=.08. On this basis the draft's wording \"significantly favored the control arm\" and \"the damage fell on the harder endpoint\" must be rewritten to say the point estimate leans unfavorably and the confidence interval crosses 1."
     },
     {
       "id": "R5",
@@ -1184,7 +1200,11 @@
       "paragraphAnchor": "第三章把归属争议收敛到铜化学计量与代谢背景这两处测量上",
       "problem": "同一节内对同一组细胞系数据的数量描述不一致：此处写“FDX1表达是近八百个细胞系中最强的敏感性相关特征”，而本章后文与第六、七节均写 724 个细胞系（PRISM 筛选用 724 株，相关性分析实际为 701 株）。",
       "status": "revised",
-      "rationale": "Verified against the primary source: Tsvetkov 2019 (10.1038/s41589-019-0291-9) measured elesclomol sensitivity in 724 barcoded cell lines by PRISM and ran the genomic correlation in 701 lines common to both datasets, with FDX1 the top correlated expression feature [22]. The '近八百个细胞系' phrasing in the section opening is an upwards drift and conflicts with 724 used in sections 4, 6 and 7. Fix by removing the number from the opening clause carried by and leaving the exact 724 figure in the clause already cited to the primary [22]."
+      "rationale": "Verified against the primary source: Tsvetkov 2019 (10.1038/s41589-019-0291-9) measured elesclomol sensitivity in 724 barcoded cell lines by PRISM and ran the genomic correlation in 701 lines common to both datasets, with FDX1 the top correlated expression feature [22]. The '近八百个细胞系' phrasing in the section opening is an upwards drift and conflicts with 724 used in sections 4, 6 and 7. Fix by removing the number from the opening clause carried by and leaving the exact 724 figure in the clause already cited to the primary [22].",
+      "sectionEn": "Tumor selectivity: respiration dependence, genotype and transport gate",
+      "paragraphAnchorEn": "Chapter 3 narrowed the attribution dispute to the two measurements of copper stoichiometry and metabolic background; once these two variables enter tumor biology they become the question of why the same compound differs in potency by orders of magnitude across tumors.",
+      "problemEn": "The opening of this section says \"FDX1 expression is the strongest sensitivity-correlated feature across nearly eight hundred cell lines\". Later in the chapter, and in Sections 6 and 7, the count is 724 cell lines, while the PRISM screen used 724 lines and the correlation analysis actually used 701. The same dataset is described with two different counts within the same section.",
+      "rationaleEn": "Verified against the primary source: Tsvetkov 2019 (10.1038/s41589-019-0291-9) measured elesclomol sensitivity in 724 barcoded cell lines by PRISM and ran the genomic correlation in 701 lines common to both datasets, with FDX1 the top correlated expression feature [22]. The \"nearly eight hundred cell lines\" phrasing in the section opening is an upwards drift and conflicts with 724 used in sections 4, 6 and 7. Fix by removing the number from the opening clause carried by and leaving the exact 724 figure in the clause already cited to the primary [22]."
     },
     {
       "id": "R6",
@@ -1193,7 +1213,11 @@
       "paragraphAnchor": "那项卵巢二期之所以比通常引用的更有分量",
       "problem": "同一项 GOG 260 研究的发表年份在报告内不一致：表 1 写“NCT00888615；Completed；结果2019年发布”，而图 3 时间轴与其题注将同一结果记为“2018 : 卵巢二期阴性”。两处指向同一篇论文的在线发表与卷期年份，但同一报告并列两种年份会让读者误以为是两项证据。",
       "status": "revised",
-      "rationale": "同一 GOG 260 结果在表 1 记为 2019 年、在图 3 记为 2018 年；统一按卷期年份 2019 并在首次出现处说明 2018 年在线发表。"
+      "rationale": "同一 GOG 260 结果在表 1 记为 2019 年、在图 3 记为 2018 年；统一按卷期年份 2019 并在首次出现处说明 2018 年在线发表。",
+      "sectionEn": "EO3001: a trial in design, and a gap in registration",
+      "paragraphAnchorEn": "That ovarian phase 2 study carries more weight than it is usually credited with, and the reason lies in its design and not in its result.",
+      "problemEn": "The same GOG 260 study is dated inconsistently. Table 1 gives \"NCT00888615; Completed; results published in 2019\", while the Figure 3 timeline and caption give the same result as \"2018 : ovarian phase 2 negative\". Both point to the same paper's online and issue years, but placing two years side by side makes readers think there are two pieces of evidence.",
+      "rationaleEn": "The same GOG 260 result was dated 2019 in Table 1 and 2018 in Figure 3. Use the journal-issue year, 2019, throughout, and state at first mention that the study was published online in 2018."
     },
     {
       "id": "R7",
@@ -1202,7 +1226,11 @@
       "paragraphAnchor": "更常被引述的是按基线乳酸脱氢酶划分的两半",
       "problem": "表 1 与正文把三项 SYMMETRY 亚组效应量（0.77、1.01、1.37）标为同一试验的结果并附引用，但这些数值与原始论文表 2 不符（原始值：正常 LDH PFS 0.76, 0.60–0.97；正常 LDH OS 1.00, 0.79–1.27；高 LDH OS 1.31, 0.97–1.77, P=.08）。不当之处有两层：一是精确效应量与其置信区间应属于原始试验自己的表格（该表已可引用），二是若这些数值实取自二手汇总，则是以二手源汇算替代一手试验数据，且其中“1.37（1.01–1.84）”把不显著的区间写成了显著。",
       "status": "revised",
-      "rationale": "部分驳回其前提：0.77/1.01/1.37 并非取自二手汇总，而是同一篇原始论文结果正文自己的数值（E252，含 P=.04），故“以二手源替代一手数据”的指控不成立。但同一论文表格与正文自相矛盾，且显著性依赖所引口径，故仍接受编辑：表 1 对齐 Table 2 并披露两处报告的差异。"
+      "rationale": "部分驳回其前提：0.77/1.01/1.37 并非取自二手汇总，而是同一篇原始论文结果正文自己的数值（E252，含 P=.04），故“以二手源替代一手数据”的指控不成立。但同一论文表格与正文自相矛盾，且显著性依赖所引口径，故仍接受编辑：表 1 对齐 Table 2 并披露两处报告的差异。",
+      "sectionEn": "Two opposing tests of the LDH hypothesis",
+      "paragraphAnchorEn": "LDH stratification is the one “metabolic selection” story about elesclomol that has found its way into textbooks, and it has been tested twice, in opposite directions.",
+      "problemEn": "Table 1 and the text give three SYMMETRY subgroup effects (0.77, 1.01 and 1.37) as results of the same trial and attach a citation to them. These values do not match Table 2 of the original paper, which gives normal-LDH PFS 0.76 (0.60–0.97), normal-LDH OS 1.00 (0.79–1.27) and high-LDH OS 1.31 (0.97–1.77), P=.08. There are two problems. First, exact effect sizes and intervals belong in the original trial's own table, which can be cited directly. Second, if the values came from a secondary summary, then a secondary source has stood in for primary data, and \"1.37 (1.01–1.84)\" presents as significant an interval that is not significant.",
+      "rationaleEn": "Partly rejects the premise. The values 0.77, 1.01 and 1.37 did not come from a secondary summary. They are figures from the results text of the same original paper (E252, which includes P=.04), so the charge that a secondary source replaced primary data does not hold. But the same paper's table and text contradict each other, and significance depends on which reporting basis is cited, so the edit is still accepted: Table 1 is aligned with Table 2 and discloses the two differences in reporting."
     },
     {
       "id": "R8",
@@ -1211,7 +1239,11 @@
       "paragraphAnchor": "前面各部分各自给出了结论",
       "problem": "结尾综合段把两个不同实验的结果合并到同一引用下：“其α螺旋3上D136与D139的电荷翻转突变同时废除铜死亡与细胞内的脂酰化，而同一蛋白在体外保留完整酶活”，紧接着“DLD可替代铁氧还蛋白还原酶供给电子”。这两项结果分别属于 2025 年 FDX1 深度突变扫描与同一论文的 DLD 替代供体实验，而本文第二节对该块（）的使用仅限“FDX1 把 Cu(II) 还原为 Cu(I)”与功能不可拆分，突变与 DLD 证据在第二节均引向另一组块。引用与所归属的实验不一致，使两个精确结果失去一手出处。",
       "status": "revised",
-      "rationale": "核实：D136/D139 电荷翻转属深度突变扫描（E32），DLD 替代 FDXR 属同一论文的供体实验（E34），原句两结果共用 。需分别改挂一手块，E26 仅保留 Cu(II)→Cu(I) 还原功能。"
+      "rationale": "核实：D136/D139 电荷翻转属深度突变扫描（E32），DLD 替代 FDXR 属同一论文的供体实验（E34），原句两结果共用 。需分别改挂一手块，E26 仅保留 Cu(II)→Cu(I) 还原功能。",
+      "sectionEn": "The certainty gradient sets how far cuproptosis can go",
+      "paragraphAnchorEn": "The preceding sections each reached their own conclusions, and taken together they form a confidence gradient that decays monotonically along the causal direction.",
+      "problemEn": "The closing synthesis places two different experiments under one citation. It says \"charge-reversal mutations at D136 and D139 on its α-helix 3 abolish both cuproptosis and intracellular lipoylation, while the same protein retains full enzymatic activity in vitro\", and immediately after, \"DLD can replace ferredoxin reductase in supplying electrons\". The first result comes from the 2025 FDX1 deep mutational scan, and the second from the donor experiments of the same paper. Section 2 uses the block only for \"FDX1 reduces Cu(II) to Cu(I)\" and says this function cannot be separated from the rest, while the mutation and DLD evidence point to other blocks there. The citation for the shared block is left blank in the draft, so neither precise result has its own primary source.",
+      "rationaleEn": "Checked: the D136/D139 charge reversal belongs to the deep mutational scan (E32), and DLD replacing FDXR belongs to the donor experiment in the same paper (E34). The original sentence attaches both results to one block. Each needs its own primary block, and E26 should keep only the Cu(II)→Cu(I) reduction function."
     },
     {
       "id": "R9",
@@ -1220,7 +1252,11 @@
       "paragraphAnchor": "该方案目前只能按设计陈述",
       "problem": "“把elesclomol列为干预措施的十项注册试验也无一按ARID1A分层”是一项对着册库全集的扫描式断言，却引向两篇文献（汇总表），而同一句后半又自述“历次汇总的试验清单同样只有分子、分期与LDH亚组，没有基因型入组的一栏”，等于承认所依赖的清单本身不含该字段；报告引用的两份汇总表实际列出的 elesclomol 试验为 9 项而非 10 项。",
       "status": "revised",
-      "rationale": "“十项注册试验无一按 ARID1A 分层”是对全集的扫描式断言，而所引汇总清单本身不含基因型字段；改为有界陈述并去掉不可核对的具体项数。"
+      "rationale": "“十项注册试验无一按 ARID1A 分层”是对全集的扫描式断言，而所引汇总清单本身不含基因型字段；改为有界陈述并去掉不可核对的具体项数。",
+      "sectionEn": "EO3001: a trial in design, and a gap in registration",
+      "paragraphAnchorEn": "This program can at present be stated only by its design, not by its results.",
+      "problemEn": "The claim that \"none of the ten registered trials that list elesclomol as an intervention is stratified by ARID1A\" is a sweeping statement about the full registry, yet it points to two summary tables. Its second half then admits that \"the trial lists from earlier summaries likewise record only molecule, phase and LDH subgroup, with no column for genotype-based enrollment\", so the list it relies on does not contain the field. The two summary tables in fact list 9 elesclomol trials, not 10.",
+      "rationaleEn": "The claim that none of the ten registered trials is stratified by ARID1A is a sweeping assertion about the full registry, while the cited summary list has no genotype field of its own. Rewritten as a bounded statement, with the unverifiable specific count removed."
     },
     {
       "id": "R10",
@@ -1229,7 +1265,11 @@
       "paragraphAnchor": "这一缺口在人体端的具体形态",
       "problem": "“readout”的生硬音译“读出/读数”贯穿全文，属于非英文写作中应避免的字面移植：“而这种状态至今没有可在人肿瘤组织中验证的读出”（第六节开头）；“其表达类读出本身不具判别力”（第三节二硫仑段）；“它天然属于药效学读数而非基线筛查指标”（第六节）；“宜作药效学读数”（第六节表 1）；“后端读出只能陈述伴随现象”（第七节）。同类的检索/审计腔还有“落点”：“能否在脂酰化DLAT寡聚这一终点上落点”“人体端则是零落点”。",
       "status": "revised",
-      "rationale": "“读出/读数”“落点”属生硬移植与审计腔，本轮先改第六、七节内的各处；第三、五节中的同类用词留待下一轮同范围处理。"
+      "rationale": "“读出/读数”“落点”属生硬移植与审计腔，本轮先改第六、七节内的各处；第三、五节中的同类用词留待下一轮同范围处理。",
+      "sectionEn": "Clinical translation: a drug that failed before its mechanism was known",
+      "paragraphAnchorEn": "Earlier sections treated “inducer” as a conditional label, because what actually decides killing is the state of the mitochondrial copper pool and of lipoylated substrates at the time of exposure, and no pharmacodynamic indicator of this state that can be verified in human tumor tissue exists to this day.",
+      "problemEn": "The stiff literal rendering 读出/读数 (readout) runs through the whole draft, and the English word \"readout\" is its calque. The lines the reviewer flags include: \"to this day this state has no 读出 (readout) that can be verified in human tumor tissue\"; \"its expression-type 读出 (readout) itself has no discriminating power\"; \"it naturally belongs to 药效学读数 (pharmacodynamic readout) rather than to baseline screening indicators\"; and \"宜作药效学读数 (suited to serve as a pharmacodynamic readout)\" in Table 1 of Section 6. The draft also says \"the 读出 (readout) at the back end can only describe accompanying phenomena\", uses 落点 (landing point) in \"whether it can 落点 (land) on the endpoint of lipoylated DLAT oligomerization\", and says that on the human side there is \"零落点 (zero landing point)\". These literal transfers should be fixed throughout the review.",
+      "rationaleEn": "\"读出/读数\" (readout) and \"落点\" (landing point) are stiff literal transfers with an audit-like register. This round fixes them in Sections 6 and 7 only; the same words in Sections 3 and 5 are left for the next round over the same scope."
     },
     {
       "id": "R11",
@@ -1238,7 +1278,11 @@
       "paragraphAnchor": "铜死亡归属的第一道分水岭不在死亡形态",
       "problem": "同一小节内出现三处“不在X，而在Y / 并非X，而是Y”式对比句：“铜死亡归属的第一道分水岭不在死亡形态，而在两个被频繁并置却互不等价的变量”；“它与低剂量1:1条件下的结论并非同一实验条件下的对立结果，而是不同象限的两次测量”；“两种写法的分歧点不在数据，而在是否允许以铜依赖与蛋白毒性应激两项共同特征替代定义性判据”。三句都服务于真实的区分，但排比式的对比堆例会削弱因果叙述。",
       "status": "revised",
-      "rationale": "Style finding verified by direct reading of the draft: the 剂量与铜化学计量 subsection contains two such constructions ('分水岭不在死亡形态，而在两个…变量' and '并非同一实验条件下的对立结果，而是不同象限的两次测量'), and a third appears in the 二硫仑-铜 subsection ('分歧点不在数据，而在是否允许…'). Both flagged sentences in the named subsection are converted to direct causal statements as suggested; the third, which carries the definitional misconception it corrects, is retained as the single permitted binary contrast in the section. No factual claims are touched, so no source re-verification is needed."
+      "rationale": "Style finding verified by direct reading of the draft: the 剂量与铜化学计量 subsection contains two such constructions ('分水岭不在死亡形态，而在两个…变量' and '并非同一实验条件下的对立结果，而是不同象限的两次测量'), and a third appears in the 二硫仑-铜 subsection ('分歧点不在数据，而在是否允许…'). Both flagged sentences in the named subsection are converted to direct causal statements as suggested; the third, which carries the definitional misconception it corrects, is retained as the single permitted binary contrast in the section. No factual claims are touched, so no source re-verification is needed.",
+      "sectionEn": "Dose and copper stoichiometry: the watershed for the criterion",
+      "paragraphAnchorEn": "The first watershed in assigning cuproptosis rests on two variables that are frequently juxtaposed yet not equivalent: the concentration of the ionophore itself, and the molar ratio of added copper to ionophore.",
+      "problemEn": "This subsection has three contrastive sentences of the form \"not X, but Y\". The first: \"the first watershed in attributing cuproptosis lies not in the form of death, but in two variables that are frequently juxtaposed yet not equivalent\". The second: \"it is not an opposing result under the same experimental conditions as the conclusion under low-dose 1:1 conditions, but two measurements in different quadrants\". The third: \"the disagreement between the two wordings lies not in the data, but in whether copper dependence and proteotoxic stress, two shared features, may stand in for the defining criterion\". Each marks a real distinction, but stacked contrasts weaken the causal account.",
+      "rationaleEn": "Style finding verified by direct reading of the draft: the subsection on dose and copper stoichiometry contains two such constructions (\"the watershed is not the form of death but two… variables\" and \"these are not opposing results under the same experimental conditions, they are two measurements in different quadrants\"), and a third appears in the subsection on disulfiram-copper (\"the point of disagreement is not the data but whether one allows…\"). Both flagged sentences in the named subsection are converted to direct causal statements as suggested; the third, which carries the definitional misconception it corrects, is retained as the single permitted binary contrast in the section. No factual claims are touched, so no source re-verification is needed."
     },
     {
       "id": "R12",
@@ -1247,7 +1291,11 @@
       "paragraphAnchor": "该方案目前只能按设计陈述",
       "problem": "正文里出现了检索过程的叙述，而非证据本身的叙述：“其设计论文的题录已出现，正文却无法获取，剂量水平、递增规则、最大耐受剂量与推荐II期剂量、药效学终点均无从核实；以EO3001为检索词在临床试验注册库中查不到任何记录”。这属于检索/核验步骤的过程叙述，应在最终版中转为条件式数据可得性说明。同节引用块内另有一处被禁的破折号：“差别在需求一侧，不在供给一侧——低氧本身已把呼吸压得很低”。",
       "status": "revised",
-      "rationale": "“正文却无法获取”“以检索词查不到记录”属检索过程叙述，改为证据状态陈述；专栏 2 的破折号留待下一轮修第四节时一并改。"
+      "rationale": "“正文却无法获取”“以检索词查不到记录”属检索过程叙述，改为证据状态陈述；专栏 2 的破折号留待下一轮修第四节时一并改。",
+      "sectionEn": "EO3001: a trial in design, and a gap in registration",
+      "paragraphAnchorEn": "This program can at present be stated only by its design, not by its results.",
+      "problemEn": "The passage narrates the search process rather than the evidence. It says \"its design paper's citation has appeared, but its text cannot be obtained, so dose level, escalation rules, maximum tolerated dose and recommended phase II dose, and pharmacodynamic endpoints cannot be verified; a search for EO3001 as a term in the clinical trial registry finds no record\". This should become a conditional statement about the availability of data. Elsewhere in the same section's quoted block, the sentence \"The difference lies on the demand side, not on the supply side; hypoxia itself has already pressed respiration very low\" joins its clauses with a dash, which the house style does not allow.",
+      "rationaleEn": "\"The text cannot be obtained\" and \"no record found by search term\" are narration of the search process. Rewritten as statements of the state of the evidence. The dash in Box 2 is left for the next round, when Section 4 is revised."
     }
   ]
 }

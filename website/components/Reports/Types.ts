@@ -53,6 +53,8 @@ export interface SampleResearchNote {
   title: string;
   charCount: number;
   bodyMarkdown: string;
+  /** Present only where the note was written in Chinese; elsewhere the note is already in English. */
+  bodyMarkdownEn?: string;
 }
 
 export type ReviewIssueImpact = "critical" | "major" | "minor";
@@ -62,10 +64,14 @@ export interface SampleReviewIssue {
   id: string;
   impact: ReviewIssueImpact;
   section: string;
+  sectionEn?: string;
   paragraphAnchor?: string | null;
+  paragraphAnchorEn?: string | null;
   problem: string;
+  problemEn?: string;
   status: ReviewIssueStatus;
   rationale: string;
+  rationaleEn?: string;
 }
 
 export interface SampleReport {
