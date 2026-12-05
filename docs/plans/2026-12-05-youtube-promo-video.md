@@ -1,7 +1,7 @@
 # YouTube 宣传片设计文档
 
 > 日期：2026-12-05
-> 状态：成片已完成（`video/src/Promo/`，82 秒，含深度研究报告镜头），待用户审看
+> 状态：成片已完成（`video/src/Promo/`，82 秒，含深度研究报告镜头与双语字幕），待用户审看
 > 调研类型：方向型（已知目标，寻找可行做法）
 > 前置：11-28 会话的五个维度调研（同类宣传片、产品动效做法、平台规格、AI 素材边界、声音），本次复核后沿用；本次新增镜头级拆片与配乐取材两个维度
 
@@ -74,19 +74,18 @@ Elicit 已演示悬停引用看原文，单靠这一点不够。录屏里的真�
 
 ## 4. 设计
 
-### 4.1 结构（82.3 秒，30 fps，126 BPM 节拍网格）
+### 4.1 结构（82.1 秒，30 fps，126 BPM 节拍网格）
 
 | 时间 | 场景 | 画面 | 文字 |
 |---|---|---|---|
 | 0.0–5.7 s | Hook | 文字卡与 Schade 2024 摘要原句，两个数字被划掉 | The number you need is rarely in the abstract. |
 | 5.7–22.9 s | Ask | 真实录屏：输入问题 → 规划 → 证据流入（第 15.2 s 鼓点进入）→ 回答流式生成 | It searches full text, passage by passage. / 53 passages from 33 papers · 31 s |
 | 22.9–38.1 s | Verify | 真实录屏：悬停 [3] → 预览卡 → 证据卡 → 来源面板（摘要在上，段落在下）→ 推近被引句 | Click any citation. / The abstract doesn't have the number. / The body text does. Page 1. |
-| 38.1–40.1 s | 文字卡 | — | Numbers live in tables. |
-| 40.1–45.9 s | Tables | 真实录屏：证据 [1] Table 5 带表头 | Tables keep their headers. |
-| 45.9–53.6 s | Sources | 16 个来源名称逐个点名，随后 24 个来源按四组排开 | Cross-checks 24 sources |
-| 53.6–61.3 s | Research | 真实延时：深度研究时间线从调研、检索、写作到审稿 | Deep Research works in the background. |
-| 61.3–71.3 s | Report | 真实成稿：Table 3（E3 配体格局）、Figure 1 与参考文献 [65] 的 Drugs@FDA 记录 | A review you can take apart. / Every source kept whole. |
-| 71.3–82.3 s | Brand | 标语 → 标志、一句定位、开源许可、平台、GitHub 地址 | Trace every sentence to its source. |
+| 38.1–45.7 s | Tables | 与上一镜同一条录屏继续：关闭段落面板、证据列表回到顶部、打开证据 [1] 的 Table 5 | Tables keep their headers. / 表格保留表头 |
+| 45.7–53.5 s | Sources | 6 个来源名称按四分音符逐个点名，随后 24 个来源按四组排开 | Cross-checks 24 sources |
+| 53.5–61.1 s | Research | 真实延时：深度研究时间线从调研、检索、写作到审稿 | Deep Research works in the background. |
+| 61.1–71.1 s | Report | 真实成稿：Table 3（E3 配体格局）、Figure 1 与参考文献 [65] 的 Drugs@FDA 记录 | A review you can take apart. / Every source kept whole. |
+| 71.1–82.1 s | Brand | 标语 → 标志、一句定位、开源许可、平台、GitHub 地址 | Trace every sentence to its source. |
 
 ### 4.2 管线
 
@@ -100,6 +99,16 @@ Elicit 已演示悬停引用看原文，单靠这一点不够。录屏里的真�
 - 后期添加：数字的蓝色标记、被引句的黄色划线、页码徽章与表格标题的圆环、底部字幕条、右上角「Real run, sped up」标签、窗口标题栏（应用本身是系统窗口，录制为无边框页面）。
 - 鼠标由记录的轨迹绘制，无头浏览器本身不画鼠标。
 - 录屏经过变速：输入约 1.1 倍，证据流约 5.6 倍，回答约 1.6 倍，延时为每 45 秒一张截图；画面标签已注明加速。
+
+### 4.4 12-05 按拆解结果做的三处修改
+
+依据 `docs/research/2026-12-05-auday-promo-teardown.md`（拆解 Auday 四条百万曝光宣传片）：
+
+1. **取消段落间的清空**：原本「Verify → 文字卡『Numbers live in tables.』→ Tables」中间要清屏一次，且两段取自两条独立录屏。改为把 `verify` 录制场景延长，一条录屏里连续完成「读被引段落 → 关闭面板 → 证据列表回到顶部 → 打开表格证据」，两个场景播同一条录屏的前后两段，摄像机从上一镜的机位接着走。拆解测得对照片子全程不清屏，中文那条 88.8 秒零硬切。
+2. **双语字幕**：字幕条在英文行下加一行中文小字（英文约占画面高 5.3%，中文约为其一半），固定在底部安全区。中文字体用 Noto Serif SC 按字幕实际用字裁剪（54 字，11.5 KB，`capture/SubsetFont.mjs` 生成，`yarn fonts` 重建，`yarn types:check` 校验与字幕是否同步）。
+3. **放慢来源点名**：由 16 个名字每 7 帧一个（八分音符）改为 6 个名字每 14 帧一个（四分音符）。拆解测得对照片子平均镜头 5.6 至 12.8 秒，原先的快切是本片唯一与整体节奏不符的一段。
+
+另外两处因此顺带调整：表格镜头的机位移到表格左侧五列（该表七列宽于面板，应用本身横向滚动），字幕在读表前退场，遵循拆解里「需要读屏时收掉设备外的字」这条。
 
 ## 5. 实施路线
 
