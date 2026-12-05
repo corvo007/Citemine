@@ -8,6 +8,12 @@ export type SseWriter = (event: SseEventType, data: unknown) => void | Promise<v
 
 /** Comment heartbeat interval to keep SSE streams alive across reverse proxies (Nginx/Caddy/Tailscale). */
 const SSE_HEARTBEAT_MS = 20_000;
+/**
+ * Safari 26–27 (WebKit bug 322545) holds back the last bytes of a large write from a streaming fetch
+ * until the server writes again: a 10 MB snapshot of a running run reached the page only with the
+ * next heartbeat, 16 s later in WKWebView. A comment shortly after the replay releases them.
+ */
+const SSE_REPLAY_NUDGE_MS = 100;
 
 /**
  * Create an SSE response that acts as an observer of a background task.
@@ -81,10 +87,25 @@ export function createObserverSseResponse(
         .catch(disconnect);
     }, SSE_HEARTBEAT_MS);
     heartbeat.unref();
+    let nudge: NodeJS.Timeout | undefined;
+    let ended = false;
 
     try {
       // Setup: replay events + attach to live task
       await setup(write);
+      // Timed from when the replay is written: a comment right behind it is read with it and releases nothing.
+      void writeQueue.then(() => {
+        if (ended || disconnected) return;
+        nudge = setTimeout(() => {
+          if (ended || disconnected) return;
+          writeQueue = writeQueue
+            .then(async () => {
+              await stream.write(": replayed\n\n");
+            })
+            .catch(disconnect);
+        }, SSE_REPLAY_NUDGE_MS);
+        nudge.unref();
+      });
 
       // Keep alive until task completes or client disconnects
       await keepAlive;
@@ -92,7 +113,9 @@ export function createObserverSseResponse(
       // Drain any remaining writes
       await writeQueue.catch(() => {});
     } finally {
+      ended = true;
       clearInterval(heartbeat);
+      clearTimeout(nudge);
     }
   });
 }
