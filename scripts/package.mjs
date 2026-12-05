@@ -41,7 +41,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { stageLocalDocext } from "./stage-docext.mjs";
-import { shipsResource } from "./resource-filter.mjs";
+import { shipsPackageFile, shipsResource } from "./resource-filter.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const nm = join(root, "node_modules");
@@ -151,6 +151,7 @@ for (const name of deps) {
   cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), {
     recursive: true,
     verbatimSymlinks: true,
+    filter: shipsPackageFile,
   });
 }
 // Override the installed wrapper/binary together after the dependency copy.

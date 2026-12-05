@@ -34,7 +34,7 @@ import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
 import { stageLocalDocext, verifyDocextRuntime } from "./stage-docext.mjs";
 import { stageFrontend } from "./stage-frontend.mjs";
-import { shipsResource } from "./resource-filter.mjs";
+import { shipsPackageFile, shipsResource } from "./resource-filter.mjs";
 import { buildMetadataDefines } from "./build-meta.mjs";
 import { sourceMapsWanted, uploadSourceMaps } from "./sourcemaps.mjs";
 
@@ -233,6 +233,7 @@ for (const name of deps)
   cpSync(pkgDir(name), join(stage, "node_modules", ...name.split("/")), {
     recursive: true,
     verbatimSymlinks: true,
+    filter: shipsPackageFile,
   });
 // SEA does not run build.mjs; stage the same wrapper/binary contract here too.
 stageLocalDocext(join(stage, "node_modules"));
