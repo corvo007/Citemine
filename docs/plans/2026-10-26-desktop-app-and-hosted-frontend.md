@@ -397,4 +397,20 @@ Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任
 
 **分开发布**（待用户定）：构建本就两步（`build-sea.mjs` 打后端单文件，`desktop/` 再包 Electron），可把 SEA 的 zip 作为「命令行 / 服务版」单独上传到 Release（不含 Electron，少约 110–150 MB），与桌面版、Docker 镜像并列。
 
+**12-05 安装包压缩格式**（用户问「能不能切换安装包的压缩方式」）。同一份 252 MB 的 UDZO dmg，本机 macOS arm64 实测：
+
+| 格式 | 大小 | 挂载并拷出 .app |
+| --- | --- | --- |
+| UDZO（electron-builder 默认，zlib） | 252 MB | 5 s |
+| ULFO（lzfse） | 246 MB | 4 s |
+| UDBZ（bzip2，顶层 `compression: maximum` 时的默认） | 229 MB | 31 s |
+| ULMO（lzma，需 macOS 10.15，应用本身要求 13.0） | 186 MB | 21 s |
+
+同一个 .app 打成 `tar.xz -9e` 是 163 MB，`tar.zst -19` 是 180 MB，只作压缩率上限的参照，dmg 用不了这两种。
+
+- **macOS dmg 改用 ULMO**：electron-builder 26.18 的 `dmg.format` 还不支持 ULMO（27 alpha 才有，查 `app-builder-lib/scheme.json`），所以用 `afterAllArtifactBuild` 钩子 `desktop/scripts/dmg-ulmo.mjs` 在打包后 `hdiutil convert`。转换不改动 dmg 里的 .app（转换后 `codesign --verify --deep --strict` 通过，SEA 能运行）；dmg 的 blockmap 是按原 UDZO 镜像算的，转换后对不上，钩子把它删掉（macOS 的更新读 zip，不读 dmg）。升到 electron-builder 27 后改为 `dmg.format: "ULMO"`，删掉钩子。
+- **macOS zip 不变**：Squirrel.Mac 只认 zip，阶段 3 自动更新要用它，保持 Deflate。
+- **Windows NSIS 未改**：electron-builder 把应用打成 7z（LZMA2、BCJ 过滤器）放进安装包；默认 `differentialPackage: true`，用 1 MB 字典、不做 solid 压缩，换来自动更新时的差分下载。改成 `false` 会更小，但阶段 3 的 Windows 自动更新每次都要下完整包。本机没有 Windows 构建，没有实测，待定。
+- **Linux AppImage 未改**：现用的旧版 toolset 默认 gzip；`appImage.compression: "xz"` 更小，但 AppImage 每次启动都从 squashfs 现读现解压，xz 解压最慢；新版 toolset（1.0.x，标为 beta）默认 zstd。本机没有 mksquashfs，没有实测，待定。
+
 **12-05 第 2 条已实施**：模型改为首次使用时下载，见 `docs/plans/2026-12-05-local-models-first-use-download.md`。本机 macOS arm64 实测 dmg 从 506 MB 降到 252 MB，SEA 压缩包从 393 MB 降到 138 MB。12-04 还调研了把壳换成 Tauri（新文档 §6 记了结论与下一步），用户定先做这一条。
