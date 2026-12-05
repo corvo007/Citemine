@@ -29,6 +29,7 @@
   },
   "build": {
     "appId": "org.citemine.desktop",
+    "afterAllArtifactBuild": "./scripts/dmg-ulmo.mjs",
     "directories": {
       "output": "../release-desktop"
     },
