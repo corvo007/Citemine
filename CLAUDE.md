@@ -110,7 +110,7 @@
 ### 搁置与放弃
 
 - **搁置**：待前提满足后重启的事项见 `docs/plans/shelved.md`，重启时移回「进行中」。
-- **放弃**：提出新方向前须先查阅 `docs/plans/abandoned.md`（涵盖 Elasticsearch、Patchright 浏览器回退、公开 benchmark、Google Scholar 抓取、单篇阅读页、独立聊天页、跨语言搜索、中文注册源、期刊推荐、Provider 运行时插件化等全部否决项及理由）。
+- **放弃**：提出新方向前须先查阅 `docs/plans/abandoned.md`（涵盖 Elasticsearch、Patchright 浏览器回退、公开 benchmark、Google Scholar 抓取、单篇阅读页、全文翻译、独立聊天页、跨语言搜索、中文注册源、期刊推荐、Provider 运行时插件化等全部否决项及理由）。
 
 ## 架构约束
 
