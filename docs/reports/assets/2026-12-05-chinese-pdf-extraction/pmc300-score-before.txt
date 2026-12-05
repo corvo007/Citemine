@@ -1,0 +1,31 @@
+papers scored 300, failed 0, median 4.5s/paper
+
+LAYOUT  body recall: mean 0.975, median 0.987, p10 0.955; papers < 0.80: 7
+  body text lands in: Text 92.3%, Abstract 6.0%, Section-header 0.8%, Caption 0.4%, Title 0.3%, Footnote 0.2%, table 0.1%, Formula 0.0%
+  extracted tokens with no JATS counterpart: 3.1% overall; by region kind:
+     Text              1351809 tokens, 1.9% foreign
+     table              135681 tokens, 14.5% foreign
+     Caption             84187 tokens, 1.4% foreign
+     Abstract            81838 tokens, 0.6% foreign
+     Footnote            26259 tokens, 4.7% foreign
+     Section-header      13122 tokens, 5.1% foreign
+     Title                5367 tokens, 4.8% foreign
+     Formula              3876 tokens, 70.2% foreign
+  compounds joined into one word (JATS keeps the hyphen): 98
+  words left split by a line-break hyphen: 418 (0.25 per 1000 tokens; papers with any 127); hyphenated compounds kept: 28881
+  captions found: 1723/1850
+
+READING ORDER (300 papers with >= 20 anchors)
+  anchors in order: mean 0.995, median 1.000, p10 0.989
+  papers with no backward jump 245, 1-2 jumps 47, 3+ jumps 8; papers < 0.95 in order: 8
+  body text alone (300 papers): in order mean 0.996, median 1.000; papers fully in order 259, >= 0.98 286, < 0.95 7
+  front matter placed after the start of the body: title in 0 papers, an abstract in 13 papers (of 300); on page 1: 4
+  displaced anchors: 788 of 160667; later pages 657, page 1 131; by region kind Text 549, Caption 89, Footnote 87, Abstract 43, Section-header 10, table 10
+
+TABLES  556 JATS tables in 183 papers; extracted table regions 717
+  detected as a table: 96.6%; cells anywhere 0.962, in table regions 0.945
+  of detected tables (537): row integrity 0.895; data-cell adjacency recall 0.875, precision 0.858; header cells in header 0.979
+  adjacency F1 per table: median 0.965; >= 0.9 331, 0.5-0.9 156, < 0.5 50 of 537
+  206 detected tables below F1 0.9; signs: rows split (multi-line cells become rows) 57; header text repeated across columns 40; flagged table_structure_unverified 24; cells merged within rows 17; rows merged 11
+  table regions matching no JATS table: 138 (mostly body text: 14)
+  flagged table regions: {'table_structure_unverified': 60, 'table_image_only': 32, 'unrecognized_glyphs': 1}

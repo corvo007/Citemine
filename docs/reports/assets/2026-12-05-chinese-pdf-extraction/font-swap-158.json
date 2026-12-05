@@ -1,0 +1,2165 @@
+[
+ {
+  "pdf": 1,
+  "pages": 235,
+  "sameText": true,
+  "pagesWithChangedBoxes": 220,
+  "changedBoxes": 644,
+  "labelChanges": [
+   "page 1: doc_title [105,586,1121,712] → paragraph_title [105,591,1119,712], edges moved ≤ 5 px",
+   "page 4: image [134,896,709,1190] → chart [134,896,710,1190], edges moved ≤ 1 px",
+   "page 17: text [64,718,696,754] → vision_footnote [63,718,699,754], edges moved ≤ 3 px",
+   "page 18: paragraph_title [63,1310,697,1345] → text [63,1310,696,1345], edges moved ≤ 1 px",
+   "page 19: text [62,584,203,609] → paragraph_title [63,584,203,609], edges moved ≤ 1 px",
+   "page 22: doc_title [63,208,765,254] → paragraph_title [62,208,765,254], edges moved ≤ 1 px",
+   "page 24: paragraph_title [61,1357,1137,1447] → doc_title [61,1357,1136,1447], edges moved ≤ 1 px",
+   "page 26: footer [62,1498,1150,1538] → text [62,1498,1150,1538], edges moved ≤ 0 px",
+   "page 31: text [62,1127,488,1154] → vision_footnote [62,1127,489,1154], edges moved ≤ 1 px",
+   "page 31: text [176,1496,830,1522] → footer [177,1496,830,1522], edges moved ≤ 1 px",
+   "page 31: image [62,727,770,1129] → chart [62,726,770,1130], edges moved ≤ 1 px",
+   "page 37: doc_title [140,255,641,293] → paragraph_title [140,255,642,293], edges moved ≤ 1 px",
+   "page 37: text [140,255,641,293] → paragraph_title [140,255,642,293], edges moved ≤ 1 px",
+   "page 41: text [224,77,692,751] → image [224,76,692,753], edges moved ≤ 2 px",
+   "page 44: chart [146,562,713,835] → table [146,562,713,834], edges moved ≤ 1 px",
+   "page 45: vision_footnote [641,905,702,929] → footer [641,905,703,929], edges moved ≤ 1 px",
+   "page 51: text [61,1423,1137,1514] → paragraph_title [61,1423,1137,1513], edges moved ≤ 1 px",
+   "page 52: footer [63,1424,697,1457] → text [63,1424,697,1457], edges moved ≤ 0 px",
+   "page 55: footnote [62,1488,1145,1513] → text [62,1488,1145,1513], edges moved ≤ 0 px",
+   "page 58: image [139,509,672,643] → chart [139,509,672,644], edges moved ≤ 1 px",
+   "page 61: text [189,213,354,246] → paragraph_title [143,106,402,147], edges moved ≤ 107 px",
+   "page 63: vision_footnote [63,1030,696,1065] → figure_title [63,1030,696,1066], edges moved ≤ 1 px",
+   "page 63: text [63,1030,696,1065] → figure_title [63,1030,696,1066], edges moved ≤ 1 px",
+   "page 65: paragraph_title [63,147,696,181] → text [63,147,696,181], edges moved ≤ 0 px",
+   "page 68: text [493,80,558,99] → header [493,79,558,99], edges moved ≤ 1 px",
+   "page 85: footer [63,1452,696,1488] → text [63,1452,696,1488], edges moved ≤ 0 px",
+   "page 91: paragraph_title [63,1407,660,1441] → text [63,1407,660,1441], edges moved ≤ 0 px",
+   "page 101: doc_title [66,1239,305,1283] → paragraph_title [65,1239,305,1283], edges moved ≤ 1 px",
+   "page 105: text [62,813,442,838] → paragraph_title [63,813,442,838], edges moved ≤ 1 px",
+   "page 112: doc_title [63,1023,861,1068] → paragraph_title [63,1022,861,1068], edges moved ≤ 1 px",
+   "page 112: text [63,282,676,317] → paragraph_title [63,281,676,317], edges moved ≤ 1 px",
+   "page 112: doc_title [63,966,674,1001] → text [63,966,674,1001], edges moved ≤ 0 px",
+   "page 115: chart [113,301,716,686] → image [113,302,716,686], edges moved ≤ 1 px",
+   "page 117: paragraph_title [64,330,674,365] → doc_title [63,330,675,365], edges moved ≤ 1 px",
+   "page 117: text [64,330,674,365] → doc_title [63,330,675,365], edges moved ≤ 1 px",
+   "page 121: footnote [62,1467,1143,1516] → text [61,1467,1142,1516], edges moved ≤ 1 px",
+   "page 124: paragraph_title [64,1409,792,1444] → text [64,1409,793,1444], edges moved ≤ 1 px",
+   "page 124: vision_footnote [64,1409,792,1444] → text [64,1409,793,1444], edges moved ≤ 1 px",
+   "page 127: figure_title [63,979,793,1012] → paragraph_title [63,978,793,1012], edges moved ≤ 1 px",
+   "page 127: text [63,979,793,1012] → paragraph_title [63,978,793,1012], edges moved ≤ 1 px",
+   "page 128: doc_title [62,867,622,911] → paragraph_title [63,867,622,911], edges moved ≤ 1 px",
+   "page 132: vision_footnote [64,677,1107,704] → text [63,677,1107,704], edges moved ≤ 1 px",
+   "page 132: paragraph_title [63,740,793,774] → figure_title [63,740,792,774], edges moved ≤ 1 px",
+   "page 136: paragraph_title [63,947,792,981] → text [63,947,791,981], edges moved ≤ 1 px",
+   "page 137: text [64,1193,792,1227] → paragraph_title [63,1193,792,1227], edges moved ≤ 1 px",
+   "page 138: doc_title [64,1323,703,1366] → paragraph_title [64,1323,703,1366], edges moved ≤ 0 px",
+   "page 139: paragraph_title [64,404,792,437] → text [63,404,792,437], edges moved ≤ 1 px",
+   "page 145: paragraph_title [62,1466,663,1511] → doc_title [63,1466,663,1511], edges moved ≤ 1 px",
+   "page 145: footer [62,1466,663,1511] → doc_title [63,1466,663,1511], edges moved ≤ 1 px",
+   "page 145: figure_title [62,1466,663,1511] → doc_title [63,1466,663,1511], edges moved ≤ 1 px",
+   "page 145: text [62,1466,663,1511] → doc_title [63,1466,663,1511], edges moved ≤ 1 px",
+   "page 148: text [63,777,792,810] → paragraph_title [63,776,792,810], edges moved ≤ 1 px",
+   "page 152: text [63,1417,473,1463] → paragraph_title [64,1417,472,1463], edges moved ≤ 1 px",
+   "page 157: paragraph_title [64,1415,792,1449] → text [64,1415,793,1449], edges moved ≤ 1 px",
+   "page 157: text [62,1471,621,1517] → paragraph_title [63,1471,621,1516], edges moved ≤ 1 px",
+   "page 159: figure_title [63,1039,792,1072] → paragraph_title [63,1039,791,1072], edges moved ≤ 1 px",
+   "page 159: figure_title [64,1095,661,1140] → paragraph_title [64,1095,663,1140], edges moved ≤ 2 px",
+   "page 164: algorithm [65,212,972,477] → text [63,307,964,334], edges moved ≤ 143 px",
+   "page 164: algorithm [62,635,736,791] → text [63,713,732,740], edges moved ≤ 78 px",
+   "page 168: paragraph_title [64,904,792,937] → text [64,903,792,937], edges moved ≤ 1 px",
+   "page 175: paragraph_title [64,85,792,118] → text [64,85,792,119], edges moved ≤ 1 px",
+   "page 175: text [64,822,792,855] → paragraph_title [64,822,792,856], edges moved ≤ 1 px",
+   "page 175: doc_title [68,142,642,186] → paragraph_title [68,142,642,186], edges moved ≤ 0 px",
+   "page 176: text [63,1260,673,1305] → paragraph_title [63,1261,673,1305], edges moved ≤ 1 px",
+   "page 178: figure_title [64,930,792,964] → paragraph_title [64,930,791,964], edges moved ≤ 1 px",
+   "page 178: figure_title [64,1239,792,1273] → paragraph_title [64,1239,792,1273], edges moved ≤ 0 px",
+   "page 181: text [64,1213,793,1247] → paragraph_title [64,1213,792,1247], edges moved ≤ 1 px",
+   "page 187: text [63,668,792,702] → paragraph_title [63,668,793,702], edges moved ≤ 1 px",
+   "page 187: doc_title [63,415,703,460] → paragraph_title [63,415,703,460], edges moved ≤ 0 px",
+   "page 189: paragraph_title [63,57,791,89] → header [63,57,791,90], edges moved ≤ 1 px",
+   "page 194: text [63,168,794,201] → paragraph_title [63,167,794,201], edges moved ≤ 1 px",
+   "page 194: header [63,56,307,80] → text [63,294,433,318], edges moved ≤ 238 px",
+   "page 196: paragraph_title [63,982,791,1018] → text [63,982,792,1018], edges moved ≤ 1 px",
+   "page 198: paragraph_title [64,1238,792,1273] → text [63,1238,792,1273], edges moved ≤ 1 px",
+   "page 199: doc_title [63,142,703,186] → paragraph_title [62,142,703,186], edges moved ≤ 1 px",
+   "page 208: paragraph_title [62,299,792,333] → text [63,299,792,333], edges moved ≤ 1 px",
+   "page 215: paragraph_title [64,602,434,628] → text [64,602,434,629], edges moved ≤ 1 px",
+   "page 215: algorithm [62,616,1150,1011] → text [62,745,1144,797], edges moved ≤ 214 px",
+   "page 215: paragraph_title [63,143,791,177] → text [63,143,792,177], edges moved ≤ 1 px",
+   "page 218: paragraph_title [64,863,606,910] → text [64,864,606,910], edges moved ≤ 1 px",
+   "page 222: text [63,1055,792,1089] → paragraph_title [64,1055,792,1089], edges moved ≤ 1 px",
+   "page 222: figure_title [63,1055,792,1089] → paragraph_title [64,1055,792,1089], edges moved ≤ 1 px",
+   "page 226: paragraph_title [63,538,792,573] → text [63,538,792,574], edges moved ≤ 1 px",
+   "page 228: text [63,112,699,158] → paragraph_title [64,112,698,158], edges moved ≤ 1 px",
+   "page 228: header [63,112,699,158] → paragraph_title [64,112,698,158], edges moved ≤ 1 px",
+   "page 231: figure_title [63,355,793,391] → paragraph_title [63,355,793,391], edges moved ≤ 0 px",
+   "page 232: paragraph_title [64,1261,792,1295] → text [64,1261,793,1295], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 2,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 18,
+  "labelChanges": [
+   "page 1: text [68,1628,632,1659] → footer [70,1631,483,1658], edges moved ≤ 149 px",
+   "page 3: text [124,83,614,113] → header [124,83,613,113], edges moved ≤ 1 px",
+   "page 5: text [482,116,705,148] → doc_title [482,117,705,148], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 3,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 4,
+  "pages": 18,
+  "sameText": true,
+  "pagesWithChangedBoxes": 18,
+  "changedBoxes": 142,
+  "labelChanges": [
+   "page 13: text [484,185,707,221] → paragraph_title [484,185,708,221], edges moved ≤ 1 px",
+   "page 15: header [167,150,455,182] → paragraph_title [167,150,455,182], edges moved ≤ 0 px",
+   "page 15: text [167,150,455,182] → paragraph_title [167,150,455,182], edges moved ≤ 0 px",
+   "page 18: text [167,1393,1024,1505] → vision_footnote [167,1393,1025,1506], edges moved ≤ 1 px",
+   "page 18: paragraph_title [168,146,248,170] → text [167,145,248,171], edges moved ≤ 1 px",
+   "page 18: seal [184,497,393,691] → doc_title [321,186,869,223], edges moved ≤ 476 px"
+  ]
+ },
+ {
+  "pdf": 5,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 6,
+  "pages": 9,
+  "sameText": true,
+  "pagesWithChangedBoxes": 9,
+  "changedBoxes": 131,
+  "labelChanges": [
+   "page 4: header [458,126,1075,149] → text [609,175,1074,238], edges moved ≤ 151 px"
+  ]
+ },
+ {
+  "pdf": 7,
+  "pages": 9,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 8,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 106,
+  "labelChanges": []
+ },
+ {
+  "pdf": 9,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 10,
+  "labelChanges": [
+   "page 1: footnote [96,1565,183,1589] → footer [96,1565,183,1590], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 10,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 10,
+  "labelChanges": [
+   "page 2: vision_footnote [96,1417,183,1440] → footer [96,1417,183,1441], edges moved ≤ 1 px",
+   "page 2: text [96,1417,183,1440] → footer [96,1417,183,1441], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 11,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 55,
+  "labelChanges": [
+   "page 3: text [134,489,539,516] → figure_title [123,461,548,516], edges moved ≤ 28 px",
+   "page 3: vision_footnote [134,489,539,516] → figure_title [123,461,548,516], edges moved ≤ 28 px"
+  ]
+ },
+ {
+  "pdf": 12,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 53,
+  "labelChanges": []
+ },
+ {
+  "pdf": 13,
+  "pages": 298,
+  "sameText": true,
+  "pagesWithChangedBoxes": 284,
+  "changedBoxes": 1024,
+  "labelChanges": [
+   "page 2: text [393,1526,827,1585] → footer [394,1527,827,1585], edges moved ≤ 1 px",
+   "page 3: text [393,1528,827,1584] → footer [393,1529,827,1584], edges moved ≤ 1 px",
+   "page 3: text [396,1560,826,1584] → footer [393,1529,827,1584], edges moved ≤ 31 px",
+   "page 8: text [473,1529,751,1556] → display_formula [473,1529,751,1557], edges moved ≤ 1 px",
+   "page 20: text [393,1559,827,1584] → footer [393,1559,828,1583], edges moved ≤ 1 px",
+   "page 22: footer [394,1558,827,1584] → figure_title [394,1559,827,1584], edges moved ≤ 1 px",
+   "page 22: text [394,1558,827,1584] → figure_title [394,1559,827,1584], edges moved ≤ 1 px",
+   "page 22: footnote [394,1558,827,1584] → figure_title [394,1559,827,1584], edges moved ≤ 1 px",
+   "page 22: text [49,1321,671,1351] → footnote [49,1321,671,1351], edges moved ≤ 0 px",
+   "page 23: text [6,211,1185,274] → reference_content [5,211,1184,274], edges moved ≤ 1 px",
+   "page 23: text [51,67,1090,97] → reference_content [51,66,1089,97], edges moved ≤ 1 px",
+   "page 24: figure_title [393,1558,829,1583] → footer [394,1559,829,1583], edges moved ≤ 1 px",
+   "page 29: paragraph_title [393,1558,828,1584] → footer [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 29: text [393,1558,828,1584] → footer [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 33: figure_title [392,1558,828,1584] → paragraph_title [392,1559,828,1584], edges moved ≤ 1 px",
+   "page 38: text [394,1558,827,1584] → figure_title [393,1558,826,1584], edges moved ≤ 1 px",
+   "page 38: text [474,1528,751,1557] → figure_title [473,1528,750,1557], edges moved ≤ 1 px",
+   "page 41: text [394,1558,826,1584] → footer [394,1559,826,1584], edges moved ≤ 1 px",
+   "page 41: footer [474,1529,751,1556] → text [474,1529,750,1556], edges moved ≤ 1 px",
+   "page 42: text [63,7,847,45] → reference_content [6,249,1192,312], edges moved ≤ 345 px",
+   "page 46: footer [396,1559,826,1584] → text [395,1559,826,1584], edges moved ≤ 1 px",
+   "page 49: text [475,1528,751,1556] → figure_title [474,1528,750,1557], edges moved ≤ 1 px",
+   "page 53: footer [393,1558,827,1584] → text [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 55: paragraph_title [393,1558,829,1584] → text [393,1558,828,1583], edges moved ≤ 1 px",
+   "page 56: text [475,1528,750,1556] → display_formula [474,1529,750,1557], edges moved ≤ 1 px",
+   "page 57: text [475,1528,751,1556] → figure_title [475,1528,750,1557], edges moved ≤ 1 px",
+   "page 57: display_formula [475,1528,751,1556] → figure_title [475,1528,750,1557], edges moved ≤ 1 px",
+   "page 60: text [474,1529,752,1556] → figure_title [473,1529,750,1557], edges moved ≤ 2 px",
+   "page 62: footer [392,1559,828,1584] → text [392,1559,827,1584], edges moved ≤ 1 px",
+   "page 64: paragraph_title [394,1559,828,1584] → footer [394,1559,828,1584], edges moved ≤ 0 px",
+   "page 67: paragraph_title [62,1270,897,1308] → text [62,1270,898,1308], edges moved ≤ 1 px",
+   "page 72: text [393,1558,828,1584] → paragraph_title [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 75: text [394,1558,826,1584] → footer [394,1559,826,1583], edges moved ≤ 1 px",
+   "page 77: text [394,1559,829,1584] → paragraph_title [394,1559,828,1584], edges moved ≤ 1 px",
+   "page 78: footer [394,1558,828,1584] → figure_title [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 78: text [394,1558,828,1584] → figure_title [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 83: paragraph_title [392,1559,829,1584] → text [393,1559,829,1584], edges moved ≤ 1 px",
+   "page 88: footer [395,1558,827,1584] → text [395,1559,826,1584], edges moved ≤ 1 px",
+   "page 91: paragraph_title [393,1558,827,1584] → text [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 92: reference_content [2,1245,1189,1392] → text [3,1245,1189,1392], edges moved ≤ 1 px",
+   "page 92: text [395,1558,826,1583] → footer [394,1559,826,1583], edges moved ≤ 1 px",
+   "page 94: text [395,1558,826,1584] → figure_title [394,1559,826,1584], edges moved ≤ 1 px",
+   "page 94: text [474,1528,751,1556] → figure_title [474,1529,750,1557], edges moved ≤ 1 px",
+   "page 96: paragraph_title [393,1558,828,1583] → text [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 96: footer [393,1558,828,1583] → text [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 100: text [394,1558,826,1584] → figure_title [395,1559,825,1584], edges moved ≤ 1 px",
+   "page 100: text [474,1528,750,1556] → figure_title [474,1529,750,1557], edges moved ≤ 1 px",
+   "page 103: text [393,1559,828,1584] → footer [394,1560,828,1584], edges moved ≤ 1 px",
+   "page 104: paragraph_title [2,1425,1144,1498] → text [2,1425,1144,1498], edges moved ≤ 0 px",
+   "page 105: text [474,1528,751,1556] → figure_title [474,1528,750,1557], edges moved ≤ 1 px",
+   "page 105: footer [394,1558,826,1584] → text [393,1559,826,1583], edges moved ≤ 1 px",
+   "page 107: paragraph_title [392,1558,828,1583] → text [392,1559,828,1584], edges moved ≤ 1 px",
+   "page 107: footer [392,1558,828,1583] → text [392,1559,828,1584], edges moved ≤ 1 px",
+   "page 110: paragraph_title [392,1558,830,1584] → text [392,1559,830,1584], edges moved ≤ 1 px",
+   "page 111: footer [393,1558,827,1583] → text [392,1559,827,1584], edges moved ≤ 1 px",
+   "page 111: paragraph_title [393,1558,827,1583] → text [392,1559,827,1584], edges moved ≤ 1 px",
+   "page 112: text [394,1559,826,1585] → figure_title [393,1559,826,1585], edges moved ≤ 1 px",
+   "page 112: text [475,1528,751,1556] → figure_title [474,1529,750,1557], edges moved ≤ 1 px",
+   "page 112: display_formula [475,1528,751,1556] → figure_title [474,1529,750,1557], edges moved ≤ 1 px",
+   "page 112: footer [394,1559,826,1585] → figure_title [393,1559,826,1585], edges moved ≤ 1 px",
+   "page 117: text [475,1529,751,1556] → figure_title [473,1529,750,1557], edges moved ≤ 2 px",
+   "page 117: footer [394,1558,826,1584] → text [393,1559,825,1584], edges moved ≤ 1 px",
+   "page 117: footer [394,1558,826,1584] → text [393,1559,825,1584], edges moved ≤ 1 px",
+   "page 126: footer [394,1558,827,1584] → text [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 126: paragraph_title [394,1558,827,1584] → text [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 127: text [394,1558,827,1584] → footer [394,1559,827,1583], edges moved ≤ 1 px",
+   "page 127: text [475,1529,752,1556] → footer [475,1529,750,1555], edges moved ≤ 2 px",
+   "page 128: number [476,1529,751,1556] → footer [395,1560,826,1584], edges moved ≤ 81 px",
+   "page 129: footnote [2,11,1200,71] → text [3,11,1200,71], edges moved ≤ 1 px",
+   "page 133: paragraph_title [393,1558,828,1583] → text [393,1558,827,1583], edges moved ≤ 1 px",
+   "page 135: text [393,1558,827,1583] → footer [392,1559,827,1583], edges moved ≤ 1 px",
+   "page 137: text [393,1558,827,1584] → footer [393,1558,826,1584], edges moved ≤ 1 px",
+   "page 137: paragraph_title [393,1558,827,1584] → footer [393,1558,826,1584], edges moved ≤ 1 px",
+   "page 140: footer [393,1558,829,1584] → figure_title [392,1558,829,1583], edges moved ≤ 1 px",
+   "page 140: text [393,1558,829,1584] → figure_title [392,1558,829,1583], edges moved ≤ 1 px",
+   "page 149: text [394,1558,828,1583] → figure_title [393,1558,828,1583], edges moved ≤ 1 px",
+   "page 149: footer [394,1558,828,1583] → figure_title [393,1558,828,1583], edges moved ≤ 1 px",
+   "page 151: text [474,1528,753,1556] → figure_title [474,1529,751,1557], edges moved ≤ 2 px",
+   "page 155: footer [393,1558,827,1584] → text [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 155: paragraph_title [393,1558,827,1584] → text [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 157: text [394,1557,826,1584] → figure_title [393,1559,827,1584], edges moved ≤ 2 px",
+   "page 157: text [472,1527,753,1557] → figure_title [473,1528,751,1557], edges moved ≤ 2 px",
+   "page 162: text [394,1559,826,1585] → footer [393,1560,826,1585], edges moved ≤ 1 px",
+   "page 162: text [475,1529,751,1556] → footer [474,1530,750,1556], edges moved ≤ 1 px",
+   "page 164: figure_title [1,6,1218,406] → text [2,6,1218,406], edges moved ≤ 1 px",
+   "page 165: paragraph_title [421,88,799,131] → doc_title [421,88,800,131], edges moved ≤ 1 px",
+   "page 171: reference [49,40,790,69] → footnote [50,40,789,69], edges moved ≤ 1 px",
+   "page 171: reference_content [50,39,789,69] → footnote [50,40,789,69], edges moved ≤ 1 px",
+   "page 172: figure_title [393,1558,827,1584] → footer [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 172: text [393,1558,827,1584] → footer [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 172: paragraph_title [393,1558,827,1584] → footer [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 173: figure_title [2,639,1204,713] → paragraph_title [1,639,1204,713], edges moved ≤ 1 px",
+   "page 173: text [2,639,1204,713] → paragraph_title [1,639,1204,713], edges moved ≤ 1 px",
+   "page 174: text [393,1560,829,1584] → footer [394,1560,829,1584], edges moved ≤ 1 px",
+   "page 183: text [394,1558,826,1584] → footer [393,1559,826,1585], edges moved ≤ 1 px",
+   "page 183: footer [475,1529,751,1556] → figure_title [474,1530,750,1556], edges moved ≤ 1 px",
+   "page 183: text [475,1529,751,1556] → figure_title [474,1530,750,1556], edges moved ≤ 1 px",
+   "page 186: reference [2,6,1207,190] → reference_content [4,6,1204,187], edges moved ≤ 3 px",
+   "page 186: reference [5,4,1199,190] → reference_content [4,6,1204,187], edges moved ≤ 5 px",
+   "page 189: paragraph_title [392,1558,830,1584] → text [392,1559,830,1583], edges moved ≤ 1 px",
+   "page 191: text [473,1529,752,1556] → figure_title [473,1529,751,1557], edges moved ≤ 1 px",
+   "page 195: footer [395,1559,828,1584] → text [2,1417,1212,1579], edges moved ≤ 393 px",
+   "page 203: paragraph_title [394,1559,830,1584] → text [394,1559,829,1584], edges moved ≤ 1 px",
+   "page 208: text [1,1478,1199,1547] → reference_content [1,1477,1199,1548], edges moved ≤ 1 px",
+   "page 208: reference_content [2,1235,1169,1345] → text [2,1234,1169,1345], edges moved ≤ 1 px",
+   "page 208: text [393,1558,828,1584] → reference_content [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 208: footnote [393,1558,828,1584] → reference_content [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 208: reference [1,1376,1198,1572] → reference_content [1,1477,1199,1548], edges moved ≤ 101 px",
+   "page 209: figure_title [393,1558,828,1584] → text [2,1342,1219,1583], edges moved ≤ 391 px",
+   "page 209: footer [393,1558,828,1584] → text [2,1342,1219,1583], edges moved ≤ 391 px",
+   "page 215: paragraph_title [393,1559,828,1584] → text [394,1559,828,1584], edges moved ≤ 1 px",
+   "page 216: text [474,1528,751,1556] → display_formula [473,1529,751,1557], edges moved ≤ 1 px",
+   "page 217: footer [395,1559,826,1584] → text [394,1560,825,1584], edges moved ≤ 1 px",
+   "page 219: text [393,1558,826,1584] → figure_title [393,1559,827,1583], edges moved ≤ 1 px",
+   "page 219: footer [393,1558,826,1584] → figure_title [393,1559,827,1583], edges moved ≤ 1 px",
+   "page 221: text [2,1222,1176,1365] → reference_content [2,1221,1176,1365], edges moved ≤ 1 px",
+   "page 221: text [394,1557,827,1584] → reference_content [394,1558,827,1584], edges moved ≤ 1 px",
+   "page 228: figure_title [394,1559,826,1584] → text [394,1559,825,1583], edges moved ≤ 1 px",
+   "page 231: text [395,1558,826,1584] → footer [394,1559,826,1584], edges moved ≤ 1 px",
+   "page 231: text [475,1529,751,1556] → figure_title [474,1529,750,1556], edges moved ≤ 1 px",
+   "page 231: footer [475,1529,751,1556] → figure_title [474,1529,750,1556], edges moved ≤ 1 px",
+   "page 232: text [474,1528,752,1556] → figure_title [474,1529,751,1557], edges moved ≤ 1 px",
+   "page 235: text [393,1559,827,1584] → footer [393,1560,827,1584], edges moved ≤ 1 px",
+   "page 239: text [475,1528,751,1556] → figure_title [474,1529,750,1557], edges moved ≤ 1 px",
+   "page 239: footer [394,1558,826,1584] → text [393,1559,826,1585], edges moved ≤ 1 px",
+   "page 244: text [0,4,1217,480] → abstract [0,4,1217,479], edges moved ≤ 1 px",
+   "page 248: paragraph_title [393,1558,828,1584] → text [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 248: footer [393,1558,828,1584] → text [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 250: text [395,1558,826,1584] → footer [395,1559,825,1584], edges moved ≤ 1 px",
+   "page 250: text [475,1528,750,1556] → footer [475,1528,749,1556], edges moved ≤ 1 px",
+   "page 251: figure_title [394,1561,827,1584] → footer [395,1560,827,1584], edges moved ≤ 1 px",
+   "page 253: text [392,1559,828,1584] → paragraph_title [392,1560,828,1584], edges moved ≤ 1 px",
+   "page 253: footer [392,1559,828,1584] → paragraph_title [392,1560,828,1584], edges moved ≤ 1 px",
+   "page 254: paragraph_title [393,1557,827,1583] → text [393,1558,827,1583], edges moved ≤ 1 px",
+   "page 257: text [393,1558,827,1583] → footer [393,1559,827,1583], edges moved ≤ 1 px",
+   "page 257: paragraph_title [393,1558,827,1583] → footer [393,1559,827,1583], edges moved ≤ 1 px",
+   "page 258: footer [394,1558,827,1584] → text [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 258: paragraph_title [394,1558,827,1584] → text [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 261: paragraph_title [394,1559,828,1584] → text [395,1559,828,1584], edges moved ≤ 1 px",
+   "page 262: paragraph_title [393,1558,827,1583] → footer [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 262: text [393,1558,827,1583] → footer [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 263: footnote [396,1558,828,1584] → footer [396,1559,828,1584], edges moved ≤ 1 px",
+   "page 265: text [394,1558,826,1584] → footer [394,1559,826,1584], edges moved ≤ 1 px",
+   "page 265: text [473,1528,751,1556] → footer [474,1529,750,1556], edges moved ≤ 1 px",
+   "page 265: paragraph_title [64,1167,1168,1203] → text [64,1167,1167,1203], edges moved ≤ 1 px",
+   "page 266: paragraph_title [61,1136,701,1173] → text [61,1136,701,1172], edges moved ≤ 1 px",
+   "page 266: footer [393,1558,829,1584] → text [2,1204,1182,1385], edges moved ≤ 391 px",
+   "page 268: text [393,1558,826,1585] → figure_title [392,1559,826,1583], edges moved ≤ 2 px",
+   "page 270: footer [393,1557,830,1584] → text [64,1512,1210,1582], edges moved ≤ 380 px",
+   "page 271: footnote [393,1558,828,1584] → text [393,1558,828,1584], edges moved ≤ 0 px",
+   "page 273: figure_title [394,1558,826,1584] → footer [394,1559,827,1584], edges moved ≤ 1 px",
+   "page 274: reference_content [1,1072,1218,1470] → text [1,1073,1218,1469], edges moved ≤ 1 px",
+   "page 275: text [-1,110,1215,292] → reference_content [-1,111,1215,292], edges moved ≤ 1 px",
+   "page 276: paragraph_title [393,1559,829,1584] → text [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 279: paragraph_title [393,1558,828,1584] → text [393,1559,828,1584], edges moved ≤ 1 px",
+   "page 283: text [394,1557,827,1583] → footer [394,1558,827,1583], edges moved ≤ 1 px",
+   "page 283: paragraph_title [394,1557,827,1583] → footer [394,1558,827,1583], edges moved ≤ 1 px",
+   "page 285: text [394,1558,826,1584] → figure_title [393,1559,826,1584], edges moved ≤ 1 px",
+   "page 285: text [474,1528,752,1556] → figure_title [473,1529,751,1557], edges moved ≤ 1 px",
+   "page 287: text [473,1529,751,1556] → figure_title [473,1529,751,1557], edges moved ≤ 1 px",
+   "page 290: reference_content [1,1406,1174,1481] → text [1,1406,1173,1481], edges moved ≤ 1 px",
+   "page 290: footnote [1,1406,1174,1481] → text [1,1406,1173,1481], edges moved ≤ 1 px",
+   "page 292: figure_title [393,1559,826,1584] → footer [393,1559,827,1584], edges moved ≤ 1 px",
+   "page 296: vision_footnote [452,363,784,488] → text [452,364,784,488], edges moved ≤ 1 px",
+   "page 297: text [329,456,903,527] → doc_title [329,456,903,526], edges moved ≤ 1 px",
+   "page 297: text [305,215,892,371] → doc_title [306,215,892,371], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 14,
+  "pages": 905,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 15,
+  "pages": 9,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 16,
+  "pages": 7,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 7,
+  "labelChanges": [
+   "page 6: inline_formula [558,1372,699,1393] → reference_content [494,1144,943,1305], edges moved ≤ 244 px"
+  ]
+ },
+ {
+  "pdf": 17,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 7,
+  "labelChanges": []
+ },
+ {
+  "pdf": 18,
+  "pages": 6,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 19,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 52,
+  "labelChanges": [
+   "page 4: inline_formula [203,591,267,617] → paragraph_title [176,627,325,652], edges moved ≤ 58 px",
+   "page 4: inline_formula [203,591,242,617] → paragraph_title [176,627,325,652], edges moved ≤ 83 px",
+   "page 4: inline_formula [309,1461,356,1485] → paragraph_title [175,1422,284,1448], edges moved ≤ 134 px",
+   "page 4: inline_formula [308,1461,382,1485] → paragraph_title [175,1422,284,1448], edges moved ≤ 133 px",
+   "page 4: inline_formula [245,593,267,616] → paragraph_title [176,627,325,652], edges moved ≤ 69 px",
+   "page 4: inline_formula [787,1461,840,1487] → paragraph_title [175,1275,325,1300], edges moved ≤ 612 px",
+   "page 4: inline_formula [423,1497,452,1522] → paragraph_title [175,1275,325,1300], edges moved ≤ 248 px"
+  ]
+ },
+ {
+  "pdf": 20,
+  "pages": 12,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 21,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 19,
+  "labelChanges": [
+   "page 1: figure_title [289,213,910,265] → paragraph_title [288,213,910,265], edges moved ≤ 1 px",
+   "page 1: footer [136,1571,1061,1602] → text [137,1572,1063,1603], edges moved ≤ 2 px",
+   "page 1: vision_footnote [136,1571,1061,1602] → text [137,1572,1063,1603], edges moved ≤ 2 px",
+   "page 2: text [157,435,321,465] → paragraph_title [157,435,319,466], edges moved ≤ 2 px"
+  ]
+ },
+ {
+  "pdf": 22,
+  "pages": 243,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 23,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 24,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 7,
+  "labelChanges": []
+ },
+ {
+  "pdf": 25,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 4,
+  "labelChanges": []
+ },
+ {
+  "pdf": 26,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 27,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 5,
+  "labelChanges": [
+   "page 1: doc_title [439,207,761,254] → paragraph_title [439,206,761,254], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 28,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 29,
+  "pages": 7,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 30,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 57,
+  "labelChanges": [
+   "page 1: paragraph_title [304,138,917,317] → doc_title [303,138,918,318], edges moved ≤ 1 px",
+   "page 3: image [426,172,739,342] → chart [426,172,740,342], edges moved ≤ 1 px",
+   "page 3: paragraph_title [220,132,293,157] → text [219,423,640,452], edges moved ≤ 347 px",
+   "page 4: header [219,163,862,191] → text [219,164,862,191], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 31,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 57,
+  "labelChanges": [
+   "page 1: paragraph_title [304,138,917,317] → doc_title [303,138,918,318], edges moved ≤ 1 px",
+   "page 3: image [426,172,739,342] → chart [426,172,740,342], edges moved ≤ 1 px",
+   "page 3: paragraph_title [220,132,293,157] → text [219,423,640,452], edges moved ≤ 347 px",
+   "page 4: header [219,163,862,191] → text [219,164,862,191], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 32,
+  "pages": 8,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 33,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 91,
+  "labelChanges": [
+   "page 3: inline_formula [344,145,394,167] → figure_title [249,318,413,338], edges moved ≤ 173 px"
+  ]
+ },
+ {
+  "pdf": 34,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 7,
+  "labelChanges": []
+ },
+ {
+  "pdf": 35,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 18,
+  "labelChanges": [
+   "page 1: text [68,1628,632,1659] → footer [70,1631,483,1658], edges moved ≤ 149 px",
+   "page 3: text [124,83,614,113] → header [124,83,613,113], edges moved ≤ 1 px",
+   "page 5: text [482,116,705,148] → doc_title [482,117,705,148], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 36,
+  "pages": 18,
+  "sameText": true,
+  "pagesWithChangedBoxes": 18,
+  "changedBoxes": 142,
+  "labelChanges": [
+   "page 13: text [484,185,707,221] → paragraph_title [484,185,708,221], edges moved ≤ 1 px",
+   "page 15: header [167,150,455,182] → paragraph_title [167,150,455,182], edges moved ≤ 0 px",
+   "page 15: text [167,150,455,182] → paragraph_title [167,150,455,182], edges moved ≤ 0 px",
+   "page 18: text [167,1393,1024,1505] → vision_footnote [167,1393,1025,1506], edges moved ≤ 1 px",
+   "page 18: paragraph_title [168,146,248,170] → text [167,145,248,171], edges moved ≤ 1 px",
+   "page 18: seal [184,497,393,691] → doc_title [321,186,869,223], edges moved ≤ 476 px"
+  ]
+ },
+ {
+  "pdf": 37,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 18,
+  "labelChanges": [
+   "page 1: text [68,1628,632,1659] → footer [70,1631,483,1658], edges moved ≤ 149 px",
+   "page 3: text [124,83,614,113] → header [124,83,613,113], edges moved ≤ 1 px",
+   "page 5: text [482,116,705,148] → doc_title [482,117,705,148], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 38,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 86,
+  "labelChanges": [
+   "page 2: text [764,1473,835,1510] → paragraph_title [764,1474,834,1511], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 39,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 86,
+  "labelChanges": [
+   "page 2: text [764,1473,835,1510] → paragraph_title [764,1474,834,1511], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 40,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 89,
+  "labelChanges": []
+ },
+ {
+  "pdf": 41,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 60,
+  "labelChanges": [
+   "page 1: reference_content [114,628,573,650] → text [114,629,573,651], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 42,
+  "pages": 6,
+  "sameText": true,
+  "pagesWithChangedBoxes": 6,
+  "changedBoxes": 132,
+  "labelChanges": [
+   "page 1: footnote [130,873,579,926] → text [130,874,578,926], edges moved ≤ 1 px",
+   "page 1: number [928,128,1041,155] → header [929,128,1040,156], edges moved ≤ 1 px",
+   "page 1: footnote [129,929,579,983] → text [129,930,578,983], edges moved ≤ 1 px",
+   "page 3: inline_formula [237,220,255,243] → number [139,135,170,154], edges moved ≤ 98 px"
+  ]
+ },
+ {
+  "pdf": 43,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 44,
+  "pages": 6,
+  "sameText": true,
+  "pagesWithChangedBoxes": 6,
+  "changedBoxes": 102,
+  "labelChanges": []
+ },
+ {
+  "pdf": 45,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 78,
+  "labelChanges": [
+   "page 2: vision_footnote [1040,1067,1092,1083] → text [1040,1067,1092,1084], edges moved ≤ 1 px",
+   "page 2: inline_formula [454,473,481,491] → formula_number [543,571,577,589], edges moved ≤ 98 px",
+   "page 3: text [96,1451,833,1474] → footnote [95,1452,833,1474], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 46,
+  "pages": 7,
+  "sameText": true,
+  "pagesWithChangedBoxes": 7,
+  "changedBoxes": 32,
+  "labelChanges": [
+   "page 4: footer [96,1566,183,1591] → paragraph_title [95,1567,183,1591], edges moved ≤ 1 px",
+   "page 5: footer [96,1566,184,1591] → paragraph_title [95,1567,184,1592], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 47,
+  "pages": 8,
+  "sameText": true,
+  "pagesWithChangedBoxes": 8,
+  "changedBoxes": 361,
+  "labelChanges": [
+   "page 2: inline_formula [314,769,370,788] → paragraph_title [116,646,428,670], edges moved ≤ 198 px",
+   "page 5: figure_title [127,466,580,609] → vision_footnote [128,467,581,600], edges moved ≤ 9 px",
+   "page 5: vision_footnote [158,751,576,776] → text [154,751,568,776], edges moved ≤ 8 px",
+   "page 6: figure_title [639,1289,1101,1390] → vision_footnote [639,1289,1100,1389], edges moved ≤ 1 px",
+   "page 6: figure_title [127,938,578,1072] → vision_footnote [127,937,581,1066], edges moved ≤ 6 px",
+   "page 6: figure_title [128,427,581,571] → vision_footnote [128,428,581,566], edges moved ≤ 5 px",
+   "page 6: figure_title [641,427,1091,564] → vision_footnote [639,428,1090,563], edges moved ≤ 2 px",
+   "page 8: reference_content [640,173,1107,251] → reference [637,173,1109,252], edges moved ≤ 3 px",
+   "page 8: text [173,174,211,194] → reference_content [173,174,211,194], edges moved ≤ 0 px",
+   "page 8: header_image [960,128,1092,152] → header [959,129,1092,151], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 48,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 49,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 3,
+  "labelChanges": []
+ },
+ {
+  "pdf": 50,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 5,
+  "labelChanges": []
+ },
+ {
+  "pdf": 51,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 52,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 53,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 120,
+  "labelChanges": [
+   "page 2: inline_formula [689,522,721,548] → paragraph_title [610,389,696,414], edges moved ≤ 134 px",
+   "page 2: inline_formula [968,490,1000,515] → paragraph_title [610,389,696,414], edges moved ≤ 358 px",
+   "page 2: inline_formula [909,461,927,486] → paragraph_title [610,389,696,414], edges moved ≤ 299 px",
+   "page 5: image [95,937,1095,1050] → text [96,943,1095,1045], edges moved ≤ 6 px",
+   "page 5: paragraph_title [97,951,1095,1015] → text [96,951,1095,1015], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 54,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 16,
+  "labelChanges": []
+ },
+ {
+  "pdf": 55,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 56,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 57,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 58,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 3,
+  "labelChanges": []
+ },
+ {
+  "pdf": 59,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 197,
+  "labelChanges": [
+   "page 1: inline_formula [211,1531,231,1550] → footer [128,1585,236,1606], edges moved ≤ 83 px",
+   "page 2: text [100,1453,577,1501] → reference_content [101,1454,576,1501], edges moved ≤ 1 px",
+   "page 2: text [99,1291,578,1340] → reference_content [100,1292,577,1339], edges moved ≤ 1 px",
+   "page 2: text [100,1399,576,1448] → reference_content [101,1399,576,1447], edges moved ≤ 1 px",
+   "page 2: text [101,1531,510,1555] → reference_content [101,1532,511,1555], edges moved ≤ 1 px",
+   "page 2: text [100,1346,576,1395] → reference_content [100,1346,576,1395], edges moved ≤ 0 px",
+   "page 2: text [101,1505,470,1528] → reference_content [101,1505,471,1528], edges moved ≤ 1 px",
+   "page 2: text [653,1265,1041,1288] → paragraph_title [652,1265,1041,1288], edges moved ≤ 1 px",
+   "page 3: inline_formula [683,205,752,228] → text [610,286,1088,336], edges moved ≤ 336 px",
+   "page 4: text [142,1429,477,1452] → paragraph_title [141,1430,478,1452], edges moved ≤ 1 px",
+   "page 4: text [142,451,527,473] → paragraph_title [141,451,527,473], edges moved ≤ 1 px",
+   "page 4: inline_formula [150,1404,182,1425] → paragraph_title [99,1401,273,1427], edges moved ≤ 91 px",
+   "page 5: reference [98,124,576,1065] → reference_content [102,559,575,660], edges moved ≤ 435 px",
+   "page 5: header_image [137,32,261,64] → header [137,32,261,64], edges moved ≤ 0 px",
+   "page 5: paragraph_title [103,1097,251,1119] → text [102,1097,251,1120], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 60,
+  "pages": 40,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 61,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 62,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 63,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 43,
+  "labelChanges": []
+ },
+ {
+  "pdf": 64,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 20,
+  "labelChanges": []
+ },
+ {
+  "pdf": 65,
+  "pages": 44,
+  "sameText": true,
+  "pagesWithChangedBoxes": 44,
+  "changedBoxes": 90,
+  "labelChanges": [
+   "page 2: footer [97,1635,183,1659] → text [96,1635,183,1660], edges moved ≤ 1 px",
+   "page 3: footer [96,1634,183,1659] → text [96,1634,183,1660], edges moved ≤ 1 px",
+   "page 4: footer [97,1633,183,1660] → paragraph_title [96,1633,184,1661], edges moved ≤ 1 px",
+   "page 4: text [97,1633,183,1660] → paragraph_title [96,1633,184,1661], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 66,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 12,
+  "labelChanges": []
+ },
+ {
+  "pdf": 67,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 8,
+  "labelChanges": []
+ },
+ {
+  "pdf": 68,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 6,
+  "labelChanges": []
+ },
+ {
+  "pdf": 69,
+  "pages": 98,
+  "sameText": true,
+  "pagesWithChangedBoxes": 85,
+  "changedBoxes": 177,
+  "labelChanges": [
+   "page 6: text [98,1417,182,1440] → footer [97,1417,182,1441], edges moved ≤ 1 px",
+   "page 8: text [98,1416,182,1441] → footer [97,1416,182,1441], edges moved ≤ 1 px",
+   "page 10: footnote [97,1417,181,1440] → footer [97,1417,182,1441], edges moved ≤ 1 px",
+   "page 81: text [97,1417,182,1440] → footer [97,1418,182,1440], edges moved ≤ 1 px",
+   "page 91: text [96,1416,184,1441] → footer [96,1416,184,1442], edges moved ≤ 1 px",
+   "page 91: vision_footnote [96,1416,184,1441] → footer [96,1416,184,1442], edges moved ≤ 1 px",
+   "page 92: text [95,1416,184,1442] → footer [95,1416,185,1442], edges moved ≤ 1 px",
+   "page 92: vision_footnote [95,1416,184,1442] → footer [95,1416,185,1442], edges moved ≤ 1 px",
+   "page 94: text [97,1417,183,1440] → footer [96,1417,183,1441], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 70,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 117,
+  "labelChanges": [
+   "page 4: inline_formula [106,1175,134,1196] → paragraph_title [18,1302,121,1325], edges moved ≤ 129 px"
+  ]
+ },
+ {
+  "pdf": 71,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 72,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 73,
+  "pages": 64,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 74,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 35,
+  "labelChanges": [
+   "page 1: footnote [70,1477,371,1502] → paragraph_title [70,1477,372,1502], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 75,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 112,
+  "labelChanges": [
+   "page 1: footnote [36,1261,888,1286] → footer [36,1262,888,1286], edges moved ≤ 1 px",
+   "page 5: footnote [141,1175,656,1196] → text [141,1175,656,1197], edges moved ≤ 1 px",
+   "page 5: footnote [141,1201,718,1223] → text [142,1201,718,1223], edges moved ≤ 1 px",
+   "page 5: footnote [142,1227,731,1248] → text [143,1227,731,1248], edges moved ≤ 1 px",
+   "page 5: footnote [156,1151,669,1172] → text [157,1152,670,1173], edges moved ≤ 1 px",
+   "page 5: footnote [142,1125,785,1147] → text [142,1125,785,1147], edges moved ≤ 0 px"
+  ]
+ },
+ {
+  "pdf": 76,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 75,
+  "labelChanges": [
+   "page 1: number [113,144,157,173] → header_image [113,143,158,173], edges moved ≤ 1 px",
+   "page 1: abstract [108,196,1077,242] → text [108,196,1077,243], edges moved ≤ 1 px",
+   "page 1: inline_formula [679,1273,709,1295] → paragraph_title [613,1332,756,1355], edges moved ≤ 66 px",
+   "page 3: inline_formula [1008,673,1073,698] → reference_content [615,1000,1078,1045], edges moved ≤ 393 px"
+  ]
+ },
+ {
+  "pdf": 77,
+  "pages": 7,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 78,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 77,
+  "labelChanges": [
+   "page 1: text [143,712,439,736] → paragraph_title [145,595,203,618], edges moved ≤ 236 px",
+   "page 3: inline_formula [1020,493,1094,518] → header [1005,110,1093,135], edges moved ≤ 383 px"
+  ]
+ },
+ {
+  "pdf": 79,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 126,
+  "labelChanges": [
+   "page 1: inline_formula [807,1256,879,1283] → text [551,1133,854,1157], edges moved ≤ 256 px",
+   "page 1: header_image [404,80,646,130] → header [440,81,645,125], edges moved ≤ 36 px"
+  ]
+ },
+ {
+  "pdf": 80,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 74,
+  "labelChanges": [
+   "page 2: text [106,1375,575,1432] → paragraph_title [106,1376,575,1433], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 81,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 82,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 83,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 86,
+  "labelChanges": [
+   "page 2: inline_formula [496,410,562,434] → paragraph_title [608,604,747,627], edges moved ≤ 194 px",
+   "page 2: footnote [113,1539,1078,1566] → footer [113,1539,1078,1565], edges moved ≤ 1 px",
+   "page 3: inline_formula [117,1414,187,1434] → paragraph_title [113,1250,271,1273], edges moved ≤ 164 px",
+   "page 4: text [116,1040,192,1065] → paragraph_title [116,1041,191,1065], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 84,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 85,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 83,
+  "labelChanges": []
+ },
+ {
+  "pdf": 86,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 54,
+  "labelChanges": [
+   "page 2: inline_formula [799,1026,832,1045] → paragraph_title [610,941,922,965], edges moved ≤ 189 px",
+   "page 2: inline_formula [846,561,880,581] → paragraph_title [610,748,849,774], edges moved ≤ 236 px"
+  ]
+ },
+ {
+  "pdf": 87,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 88,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 66,
+  "labelChanges": []
+ },
+ {
+  "pdf": 89,
+  "pages": 8,
+  "sameText": true,
+  "pagesWithChangedBoxes": 8,
+  "changedBoxes": 69,
+  "labelChanges": []
+ },
+ {
+  "pdf": 90,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 43,
+  "labelChanges": []
+ },
+ {
+  "pdf": 91,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 34,
+  "labelChanges": [
+   "page 1: inline_formula [502,1511,532,1530] → paragraph_title [633,1251,694,1271], edges moved ≤ 260 px",
+   "page 1: inline_formula [425,1323,457,1342] → paragraph_title [633,1251,694,1271], edges moved ≤ 237 px",
+   "page 1: inline_formula [238,1511,269,1530] → text [70,1227,589,1319], edges moved ≤ 320 px"
+  ]
+ },
+ {
+  "pdf": 92,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 93,
+  "pages": 15,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 94,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 152,
+  "labelChanges": [
+   "page 1: inline_formula [84,845,147,866] → paragraph_title [82,767,148,786], edges moved ≤ 80 px"
+  ]
+ },
+ {
+  "pdf": 95,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 67,
+  "labelChanges": [
+   "page 1: paragraph_title [20,91,162,123] → text [20,92,161,123], edges moved ≤ 1 px",
+   "page 1: footnote [29,1448,1023,1480] → footer [24,1454,1011,1479], edges moved ≤ 12 px",
+   "page 1: inline_formula [529,225,564,253] → text [384,225,659,256], edges moved ≤ 145 px",
+   "page 1: inline_formula [684,962,733,980] → vision_footnote [567,844,865,864], edges moved ≤ 132 px",
+   "page 2: text [537,92,1013,138] → figure_title [538,93,1012,140], edges moved ≤ 2 px",
+   "page 2: inline_formula [686,93,790,113] → figure_title [557,120,1007,141], edges moved ≤ 217 px",
+   "page 2: text [14,320,100,341] → paragraph_title [14,320,101,340], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 96,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 103,
+  "labelChanges": [
+   "page 1: inline_formula [514,402,622,424] → text [505,542,624,565], edges moved ≤ 141 px",
+   "page 2: inline_formula [172,1325,190,1346] → paragraph_title [80,1166,252,1191], edges moved ≤ 159 px",
+   "page 3: doc_title [120,1500,1067,1562] → text [120,1501,1067,1562], edges moved ≤ 1 px",
+   "page 3: paragraph_title [120,1500,1067,1562] → text [120,1501,1067,1562], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 97,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 103,
+  "labelChanges": [
+   "page 1: inline_formula [514,402,622,424] → text [505,542,624,565], edges moved ≤ 141 px",
+   "page 2: inline_formula [172,1325,190,1346] → paragraph_title [80,1166,252,1191], edges moved ≤ 159 px",
+   "page 3: doc_title [120,1500,1067,1562] → text [120,1501,1067,1562], edges moved ≤ 1 px",
+   "page 3: paragraph_title [120,1500,1067,1562] → text [120,1501,1067,1562], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 98,
+  "pages": 12,
+  "sameText": true,
+  "pagesWithChangedBoxes": 12,
+  "changedBoxes": 87,
+  "labelChanges": []
+ },
+ {
+  "pdf": 99,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 44,
+  "labelChanges": [
+   "page 1: text [105,323,338,344] → paragraph_title [105,323,337,345], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 100,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 25,
+  "labelChanges": [
+   "page 1: footer [44,1467,425,1495] → text [14,1351,502,1429], edges moved ≤ 116 px",
+   "page 2: reference_content [220,693,298,714] → paragraph_title [220,693,298,715], edges moved ≤ 1 px",
+   "page 2: footnote [46,1469,416,1495] → footer [47,1468,415,1495], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 101,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 76,
+  "labelChanges": [
+   "page 1: image [650,1241,1066,1342] → chart [651,1241,1066,1342], edges moved ≤ 1 px",
+   "page 1: inline_formula [644,1480,1072,1503] → text [640,1480,1073,1503], edges moved ≤ 4 px",
+   "page 2: inline_formula [698,1451,718,1469] → chart [682,1313,1033,1439], edges moved ≤ 315 px",
+   "page 2: inline_formula [162,1456,178,1473] → chart [157,1311,503,1445], edges moved ≤ 325 px"
+  ]
+ },
+ {
+  "pdf": 102,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 76,
+  "labelChanges": [
+   "page 1: image [650,1241,1066,1342] → chart [651,1241,1066,1342], edges moved ≤ 1 px",
+   "page 1: inline_formula [644,1480,1072,1503] → text [640,1480,1073,1503], edges moved ≤ 4 px",
+   "page 2: inline_formula [698,1451,718,1469] → chart [682,1313,1033,1439], edges moved ≤ 315 px",
+   "page 2: inline_formula [162,1456,178,1473] → chart [157,1311,503,1445], edges moved ≤ 325 px"
+  ]
+ },
+ {
+  "pdf": 103,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 74,
+  "labelChanges": [
+   "page 1: paragraph_title [155,711,232,733] → text [146,407,600,431], edges moved ≤ 368 px",
+   "page 3: reference_content [716,1500,1045,1521] → text [716,1501,1045,1521], edges moved ≤ 1 px",
+   "page 3: text [610,323,1080,374] → figure_title [609,323,1080,374], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 104,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 90,
+  "labelChanges": [
+   "page 3: vision_footnote [17,545,342,566] → figure_title [16,545,342,566], edges moved ≤ 1 px",
+   "page 3: footnote [47,1354,754,1375] → text [46,1354,753,1375], edges moved ≤ 1 px",
+   "page 3: paragraph_title [17,1098,806,1134] → doc_title [16,1099,806,1135], edges moved ≤ 1 px",
+   "page 3: text [16,919,278,940] → vision_footnote [15,920,279,940], edges moved ≤ 1 px",
+   "page 3: number [921,1405,955,1418] → footer [619,1402,957,1418], edges moved ≤ 302 px"
+  ]
+ },
+ {
+  "pdf": 105,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 90,
+  "labelChanges": [
+   "page 3: vision_footnote [17,545,342,566] → figure_title [16,545,342,566], edges moved ≤ 1 px",
+   "page 3: footnote [47,1354,754,1375] → text [46,1354,753,1375], edges moved ≤ 1 px",
+   "page 3: paragraph_title [17,1098,806,1134] → doc_title [16,1099,806,1135], edges moved ≤ 1 px",
+   "page 3: text [16,919,278,940] → vision_footnote [15,920,279,940], edges moved ≤ 1 px",
+   "page 3: number [921,1405,955,1418] → footer [619,1402,957,1418], edges moved ≤ 302 px"
+  ]
+ },
+ {
+  "pdf": 106,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 121,
+  "labelChanges": [
+   "page 1: text [108,394,1082,491] → abstract [108,394,1082,490], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 107,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 57,
+  "labelChanges": [
+   "page 1: inline_formula [644,730,698,752] → paragraph_title [602,919,674,941], edges moved ≤ 189 px"
+  ]
+ },
+ {
+  "pdf": 108,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 57,
+  "labelChanges": [
+   "page 1: inline_formula [644,730,698,752] → paragraph_title [602,919,674,941], edges moved ≤ 189 px"
+  ]
+ },
+ {
+  "pdf": 109,
+  "pages": 54,
+  "sameText": true,
+  "pagesWithChangedBoxes": 36,
+  "changedBoxes": 51,
+  "labelChanges": [
+   "page 18: table [132,856,939,1217] → text [131,856,939,1217], edges moved ≤ 1 px",
+   "page 18: table [145,373,899,731] → text [144,369,899,731], edges moved ≤ 4 px",
+   "page 47: paragraph_title [108,1053,336,1084] → text [108,1052,336,1084], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 110,
+  "pages": 54,
+  "sameText": true,
+  "pagesWithChangedBoxes": 36,
+  "changedBoxes": 51,
+  "labelChanges": [
+   "page 18: table [132,856,939,1217] → text [131,856,939,1217], edges moved ≤ 1 px",
+   "page 18: table [145,373,899,731] → text [144,369,899,731], edges moved ≤ 4 px",
+   "page 47: paragraph_title [108,1053,336,1084] → text [108,1052,336,1084], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 111,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 74,
+  "labelChanges": [
+   "page 3: inline_formula [764,281,817,305] → text [606,437,1081,556], edges moved ≤ 264 px",
+   "page 3: inline_formula [858,376,928,400] → text [606,154,1082,430], edges moved ≤ 252 px",
+   "page 4: text [654,991,692,1010] → reference_content [655,991,692,1010], edges moved ≤ 1 px",
+   "page 4: text [110,959,261,983] → paragraph_title [111,959,260,983], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 112,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 58,
+  "labelChanges": [
+   "page 1: inline_formula [759,1425,800,1445] → paragraph_title [607,1286,754,1310], edges moved ≤ 152 px",
+   "page 2: text [88,131,296,155] → figure_title [88,132,296,155], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 113,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 58,
+  "labelChanges": [
+   "page 1: inline_formula [759,1425,800,1445] → paragraph_title [607,1286,754,1310], edges moved ≤ 152 px",
+   "page 2: text [88,131,296,155] → figure_title [88,132,296,155], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 114,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 54,
+  "labelChanges": [
+   "page 1: header [130,124,157,146] → number [130,124,158,146], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 115,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 95,
+  "labelChanges": [
+   "page 3: inline_formula [514,229,569,251] → header [333,32,596,58], edges moved ≤ 197 px",
+   "page 3: inline_formula [362,536,385,556] → paragraph_title [505,416,635,448], edges moved ≤ 250 px",
+   "page 3: inline_formula [908,145,931,166] → header [867,32,936,57], edges moved ≤ 113 px",
+   "page 3: inline_formula [716,147,735,165] → figure_title [602,87,857,109], edges moved ≤ 122 px"
+  ]
+ },
+ {
+  "pdf": 116,
+  "pages": 10,
+  "sameText": true,
+  "pagesWithChangedBoxes": 10,
+  "changedBoxes": 152,
+  "labelChanges": [
+   "page 2: paragraph_title [17,821,500,875] → text [17,821,500,875], edges moved ≤ 0 px",
+   "page 3: paragraph_title [537,1196,1029,1254] → text [537,1196,1029,1254], edges moved ≤ 0 px",
+   "page 4: chart [599,72,960,415] → seal [598,73,960,416], edges moved ≤ 1 px",
+   "page 4: image [599,72,960,415] → seal [598,73,960,416], edges moved ≤ 1 px",
+   "page 5: inline_formula [745,444,789,467] → paragraph_title [540,289,787,313], edges moved ≤ 205 px",
+   "page 5: text [539,255,952,281] → paragraph_title [539,255,951,281], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 117,
+  "pages": 6,
+  "sameText": true,
+  "pagesWithChangedBoxes": 6,
+  "changedBoxes": 118,
+  "labelChanges": [
+   "page 1: header_image [886,178,1077,218] → image [886,177,1077,218], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 118,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 119,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 26,
+  "labelChanges": [
+   "page 1: text [114,627,584,687] → paragraph_title [114,628,584,688], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 120,
+  "pages": 106,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 121,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 2,
+  "changedBoxes": 22,
+  "labelChanges": []
+ },
+ {
+  "pdf": 122,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 136,
+  "labelChanges": [
+   "page 3: text [94,117,579,144] → header [112,69,812,92], edges moved ≤ 233 px",
+   "page 5: text [98,931,256,956] → paragraph_title [96,933,256,957], edges moved ≤ 2 px"
+  ]
+ },
+ {
+  "pdf": 123,
+  "pages": 6,
+  "sameText": true,
+  "pagesWithChangedBoxes": 6,
+  "changedBoxes": 122,
+  "labelChanges": []
+ },
+ {
+  "pdf": 124,
+  "pages": 46,
+  "sameText": true,
+  "pagesWithChangedBoxes": 39,
+  "changedBoxes": 69,
+  "labelChanges": [
+   "page 2: vision_footnote [586,471,669,499] → text [585,471,669,499], edges moved ≤ 1 px",
+   "page 36: text [80,958,212,983] → paragraph_title [80,958,212,983], edges moved ≤ 0 px"
+  ]
+ },
+ {
+  "pdf": 125,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 105,
+  "labelChanges": [
+   "page 2: paragraph_title [91,457,573,507] → text [91,457,573,508], edges moved ≤ 1 px",
+   "page 2: inline_formula [300,1056,324,1076] → figure_title [267,864,399,884], edges moved ≤ 192 px",
+   "page 2: inline_formula [137,378,188,400] → paragraph_title [92,595,281,616], edges moved ≤ 217 px",
+   "page 4: header [96,64,285,99] → paragraph_title [96,65,283,99], edges moved ≤ 2 px"
+  ]
+ },
+ {
+  "pdf": 126,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 106,
+  "labelChanges": [
+   "page 1: footnote [616,1210,1086,1250] → reference_content [616,1211,1085,1250], edges moved ≤ 1 px",
+   "page 1: footnote [616,1404,1085,1445] → reference_content [616,1404,1085,1444], edges moved ≤ 1 px",
+   "page 1: footnote [616,1250,1085,1288] → reference_content [617,1251,1086,1288], edges moved ≤ 1 px",
+   "page 1: footnote [616,1365,1086,1402] → reference_content [616,1366,1087,1402], edges moved ≤ 1 px",
+   "page 1: footnote [616,1327,1087,1364] → reference_content [616,1328,1091,1365], edges moved ≤ 4 px",
+   "page 1: footnote [615,1163,1037,1209] → reference_content [616,1211,1085,1250], edges moved ≤ 48 px",
+   "page 1: footnote [616,1288,1085,1327] → reference_content [617,1289,1088,1327], edges moved ≤ 3 px",
+   "page 2: inline_formula [339,1268,461,1289] → paragraph_title [103,1496,321,1516], edges moved ≤ 236 px",
+   "page 2: inline_formula [243,1320,311,1339] → paragraph_title [103,1344,321,1365], edges moved ≤ 140 px",
+   "page 2: inline_formula [106,1321,178,1339] → paragraph_title [103,1344,321,1365], edges moved ≤ 143 px"
+  ]
+ },
+ {
+  "pdf": 127,
+  "pages": 15,
+  "sameText": true,
+  "pagesWithChangedBoxes": 15,
+  "changedBoxes": 251,
+  "labelChanges": [
+   "page 2: table [191,897,1036,1092] → algorithm [192,898,1036,1092], edges moved ≤ 1 px",
+   "page 9: content [121,207,1074,1548] → table [121,207,1071,1549], edges moved ≤ 3 px",
+   "page 13: inline_formula [214,179,249,202] → header [114,100,265,150], edges moved ≤ 100 px",
+   "page 14: inline_formula [455,321,531,343] → header [474,101,739,149], edges moved ≤ 220 px"
+  ]
+ },
+ {
+  "pdf": 128,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 134,
+  "labelChanges": [
+   "page 1: footnote [140,1029,576,1072] → reference_content [140,1031,576,1072], edges moved ≤ 2 px",
+   "page 1: inline_formula [778,1078,799,1097] → reference_content [659,1030,718,1048], edges moved ≤ 119 px",
+   "page 1: footnote [659,1029,718,1048] → reference_content [659,1030,718,1048], edges moved ≤ 1 px",
+   "page 2: text [135,198,1062,249] → abstract [135,198,1062,248], edges moved ≤ 1 px",
+   "page 2: inline_formula [875,869,944,889] → text [606,759,1096,1135], edges moved ≤ 269 px",
+   "page 2: inline_formula [981,1059,1017,1079] → paragraph_title [608,1140,790,1162], edges moved ≤ 373 px",
+   "page 2: inline_formula [910,625,993,645] → text [607,325,1095,511], edges moved ≤ 303 px"
+  ]
+ },
+ {
+  "pdf": 129,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 93,
+  "labelChanges": [
+   "page 3: footnote [135,1445,983,1473] → reference_content [129,1446,982,1473], edges moved ≤ 6 px",
+   "page 3: reference_content [129,1322,1061,1378] → footnote [127,1323,1061,1378], edges moved ≤ 2 px",
+   "page 3: reference_content [126,1383,1058,1440] → footnote [127,1385,1057,1439], edges moved ≤ 2 px",
+   "page 3: reference_content [134,1290,900,1318] → footnote [127,1291,900,1318], edges moved ≤ 7 px",
+   "page 3: footnote [136,1476,1053,1503] → reference_content [130,1477,1053,1503], edges moved ≤ 6 px",
+   "page 3: header [994,194,1062,220] → inline_formula [661,348,750,375], edges moved ≤ 333 px",
+   "page 4: text [124,1397,875,1422] → abstract [125,1241,1066,1421], edges moved ≤ 191 px"
+  ]
+ },
+ {
+  "pdf": 130,
+  "pages": 6,
+  "sameText": true,
+  "pagesWithChangedBoxes": 6,
+  "changedBoxes": 128,
+  "labelChanges": [
+   "page 1: text [151,1344,579,1370] → paragraph_title [151,1345,578,1370], edges moved ≤ 1 px",
+   "page 1: text [610,1344,1080,1370] → paragraph_title [610,1345,1080,1371], edges moved ≤ 1 px",
+   "page 4: figure_title [632,456,1054,476] → vision_footnote [633,457,1054,476], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 131,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 132,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 67,
+  "labelChanges": [
+   "page 2: header [216,81,438,103] → text [216,81,437,103], edges moved ≤ 1 px",
+   "page 2: paragraph_title [528,63,692,97] → header [528,63,692,96], edges moved ≤ 1 px",
+   "page 3: reference [110,1449,549,1506] → reference_content [112,1449,547,1504], edges moved ≤ 2 px",
+   "page 3: paragraph_title [642,851,721,874] → reference_content [642,852,722,874], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 133,
+  "pages": 14,
+  "sameText": true,
+  "pagesWithChangedBoxes": 14,
+  "changedBoxes": 256,
+  "labelChanges": [
+   "page 2: figure_title [629,533,1044,606] → vision_footnote [628,532,1045,606], edges moved ≤ 1 px",
+   "page 3: figure_title [134,705,1053,832] → vision_footnote [137,705,1053,832], edges moved ≤ 3 px",
+   "page 6: inline_formula [496,251,528,275] → header [500,101,692,125], edges moved ≤ 164 px",
+   "page 9: header [152,102,196,122] → number [152,102,195,122], edges moved ≤ 1 px",
+   "page 10: inline_formula [370,710,437,732] → paragraph_title [127,882,293,914], edges moved ≤ 243 px",
+   "page 14: footnote [130,1476,769,1498] → text [130,1477,769,1498], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 134,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 114,
+  "labelChanges": [
+   "page 1: text [120,779,265,809] → paragraph_title [120,780,264,810], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 135,
+  "pages": 3,
+  "sameText": true,
+  "pagesWithChangedBoxes": 3,
+  "changedBoxes": 64,
+  "labelChanges": [
+   "page 1: text [145,561,852,586] → doc_title [321,623,867,653], edges moved ≤ 176 px",
+   "page 3: reference_content [774,1510,1080,1530] → text [774,1510,1080,1530], edges moved ≤ 0 px"
+  ]
+ },
+ {
+  "pdf": 136,
+  "pages": 2,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 137,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 79,
+  "labelChanges": [
+   "page 2: inline_formula [750,1329,781,1352] → text [516,1139,987,1445], edges moved ≤ 234 px",
+   "page 3: inline_formula [886,195,917,221] → header [907,20,968,40], edges moved ≤ 181 px"
+  ]
+ },
+ {
+  "pdf": 138,
+  "pages": 7,
+  "sameText": true,
+  "pagesWithChangedBoxes": 7,
+  "changedBoxes": 117,
+  "labelChanges": [
+   "page 2: inline_formula [890,1361,926,1382] → text [610,1171,1084,1481], edges moved ≤ 280 px",
+   "page 3: text [613,1453,1082,1477] → paragraph_title [613,1454,1083,1477], edges moved ≤ 1 px",
+   "page 3: inline_formula [240,114,276,135] → text [107,110,406,136], edges moved ≤ 133 px",
+   "page 4: inline_formula [728,1457,762,1477] → paragraph_title [613,1362,837,1386], edges moved ≤ 115 px",
+   "page 4: inline_formula [439,1238,524,1261] → paragraph_title [613,1362,837,1386], edges moved ≤ 313 px",
+   "page 6: inline_formula [682,331,718,352] → header [392,56,794,77], edges moved ≤ 290 px",
+   "page 6: inline_formula [957,113,994,134] → text [612,110,1083,356], edges moved ≤ 345 px",
+   "page 6: inline_formula [145,1175,182,1195] → paragraph_title [107,1079,188,1102], edges moved ≤ 96 px",
+   "page 6: inline_formula [651,175,690,196] → header [392,56,794,77], edges moved ≤ 259 px",
+   "page 6: inline_formula [453,113,489,134] → header [392,56,794,77], edges moved ≤ 305 px",
+   "page 6: inline_formula [743,239,777,259] → text [612,110,1083,356], edges moved ≤ 306 px",
+   "page 6: inline_formula [863,113,890,135] → text [612,110,1083,356], edges moved ≤ 251 px"
+  ]
+ },
+ {
+  "pdf": 139,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 161,
+  "labelChanges": [
+   "page 1: text [183,451,1012,533] → doc_title [220,576,1057,643], edges moved ≤ 125 px",
+   "page 2: text [691,240,989,264] → paragraph_title [691,240,988,264], edges moved ≤ 1 px",
+   "page 2: paragraph_title [148,1526,545,1549] → text [148,1526,550,1550], edges moved ≤ 5 px"
+  ]
+ },
+ {
+  "pdf": 140,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 44,
+  "labelChanges": [
+   "page 1: text [105,323,338,344] → paragraph_title [105,323,337,345], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 141,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 37,
+  "labelChanges": [
+   "page 1: reference_content [821,1300,899,1321] → paragraph_title [821,1300,898,1321], edges moved ≤ 1 px",
+   "page 1: text [106,1230,223,1251] → paragraph_title [106,1231,222,1252], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 142,
+  "pages": 8,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 143,
+  "pages": 6,
+  "sameText": true,
+  "pagesWithChangedBoxes": 6,
+  "changedBoxes": 84,
+  "labelChanges": [
+   "page 6: text [126,1077,580,1136] → paragraph_title [126,1078,580,1136], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 144,
+  "pages": 1,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 39,
+  "labelChanges": [
+   "page 1: vision_footnote [87,1472,804,1495] → footnote [88,1473,804,1495], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 145,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 130,
+  "labelChanges": [
+   "page 1: inline_formula [126,1329,159,1350] → text [95,1076,565,1450], edges moved ≤ 406 px",
+   "page 4: inline_formula [126,1485,178,1509] → paragraph_title [119,1296,466,1322], edges moved ≤ 288 px",
+   "page 4: inline_formula [644,1115,664,1134] → figure_title [725,1243,990,1264], edges moved ≤ 326 px"
+  ]
+ },
+ {
+  "pdf": 146,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 121,
+  "labelChanges": [
+   "page 4: inline_formula [422,226,473,249] → header [366,44,669,68], edges moved ≤ 196 px"
+  ]
+ },
+ {
+  "pdf": 147,
+  "pages": 12,
+  "sameText": true,
+  "pagesWithChangedBoxes": 12,
+  "changedBoxes": 191,
+  "labelChanges": [
+   "page 4: inline_formula [557,1481,580,1500] → paragraph_title [608,1303,716,1325], edges moved ≤ 178 px",
+   "page 5: inline_formula [127,1141,153,1159] → figure_title [108,989,419,1013], edges moved ≤ 266 px",
+   "page 11: header [507,129,681,162] → header_image [507,130,681,162], edges moved ≤ 1 px",
+   "page 12: text [376,572,819,597] → paragraph_title [375,572,819,597], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 148,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 90,
+  "labelChanges": [
+   "page 1: text [112,160,347,196] → paragraph_title [112,161,347,195], edges moved ≤ 1 px",
+   "page 2: inline_formula [114,1036,207,1060] → paragraph_title [110,841,318,866], edges moved ≤ 195 px",
+   "page 2: inline_formula [112,777,168,800] → paragraph_title [110,841,318,866], edges moved ≤ 150 px",
+   "page 2: inline_formula [454,1424,547,1448] → paragraph_title [613,1456,696,1481], edges moved ≤ 159 px",
+   "page 4: inline_formula [116,1504,198,1529] → paragraph_title [338,1055,849,1087], edges moved ≤ 651 px"
+  ]
+ },
+ {
+  "pdf": 149,
+  "pages": 9,
+  "sameText": true,
+  "pagesWithChangedBoxes": 9,
+  "changedBoxes": 246,
+  "labelChanges": [
+   "page 2: inline_formula [606,223,701,248] → paragraph_title [602,317,778,343], edges moved ≤ 95 px",
+   "page 2: inline_formula [651,224,702,248] → paragraph_title [602,317,778,343], edges moved ≤ 95 px",
+   "page 3: inline_formula [170,839,208,860] → paragraph_title [109,1015,387,1040], edges moved ≤ 180 px",
+   "page 4: inline_formula [753,860,780,880] → paragraph_title [600,951,819,977], edges moved ≤ 153 px",
+   "page 4: inline_formula [398,1112,445,1134] → figure_title [145,957,509,980], edges moved ≤ 253 px",
+   "page 6: image [153,898,527,1165] → chart [154,897,526,1163], edges moved ≤ 2 px",
+   "page 6: image [656,898,1059,1168] → chart [656,898,1059,1162], edges moved ≤ 6 px",
+   "page 6: image [655,611,1029,873] → chart [655,610,1028,868], edges moved ≤ 5 px",
+   "page 9: reference_content [144,930,588,982] → text [144,930,588,981], edges moved ≤ 1 px",
+   "page 9: text [110,986,588,1067] → reference_content [111,987,587,1067], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 150,
+  "pages": 10,
+  "sameText": true,
+  "pagesWithChangedBoxes": 10,
+  "changedBoxes": 171,
+  "labelChanges": [
+   "page 1: text [160,621,363,648] → paragraph_title [120,843,207,865], edges moved ≤ 222 px",
+   "page 7: inline_formula [262,1066,314,1091] → figure_title [481,968,688,988], edges moved ≤ 374 px",
+   "page 10: text [120,791,261,818] → paragraph_title [119,792,261,818], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 151,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 187,
+  "labelChanges": [
+   "page 1: abstract [592,1279,1023,1357] → text [592,1279,1024,1357], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 152,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 146,
+  "labelChanges": [
+   "page 2: inline_formula [265,1429,701,1451] → vision_footnote [126,1467,604,1489], edges moved ≤ 139 px",
+   "page 3: number [994,119,1062,146] → header [993,120,1062,146], edges moved ≤ 1 px",
+   "page 5: inline_formula [842,1215,933,1238] → number [1025,1498,1051,1518], edges moved ≤ 283 px"
+  ]
+ },
+ {
+  "pdf": 153,
+  "pages": 5,
+  "sameText": true,
+  "pagesWithChangedBoxes": 5,
+  "changedBoxes": 114,
+  "labelChanges": [
+   "page 4: footnote [128,1352,1064,1406] → reference_content [127,1352,1063,1406], edges moved ≤ 1 px",
+   "page 4: footnote [135,1413,884,1441] → reference_content [129,1414,882,1441], edges moved ≤ 6 px",
+   "page 4: footnote [136,1444,1029,1471] → reference_content [130,1446,1029,1471], edges moved ≤ 6 px",
+   "page 4: footnote [136,1477,980,1504] → reference_content [130,1478,980,1504], edges moved ≤ 6 px",
+   "page 4: inline_formula [189,434,210,456] → figure_title [167,214,212,238], edges moved ≤ 220 px"
+  ]
+ },
+ {
+  "pdf": 154,
+  "pages": 8,
+  "sameText": true,
+  "pagesWithChangedBoxes": 0,
+  "changedBoxes": 0,
+  "labelChanges": []
+ },
+ {
+  "pdf": 155,
+  "pages": 21,
+  "sameText": true,
+  "pagesWithChangedBoxes": 1,
+  "changedBoxes": 2,
+  "labelChanges": []
+ },
+ {
+  "pdf": 156,
+  "pages": 403,
+  "sameText": true,
+  "pagesWithChangedBoxes": 403,
+  "changedBoxes": 2500,
+  "labelChanges": [
+   "page 3: text [37,1329,215,1353] → vision_footnote [37,1330,215,1353], edges moved ≤ 1 px",
+   "page 4: text [333,1354,640,1383] → footer [333,1355,640,1384], edges moved ≤ 1 px",
+   "page 10: text [333,1354,640,1384] → paragraph_title [333,1355,640,1384], edges moved ≤ 1 px",
+   "page 10: footer [333,1354,640,1384] → paragraph_title [333,1355,640,1384], edges moved ≤ 1 px",
+   "page 11: text [333,1353,640,1382] → footer [334,1354,640,1382], edges moved ≤ 1 px",
+   "page 13: text [334,1355,641,1382] → footer [334,1355,641,1382], edges moved ≤ 0 px",
+   "page 14: paragraph_title [94,369,365,395] → text [105,369,365,395], edges moved ≤ 11 px",
+   "page 15: text [333,1354,640,1382] → footer [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 15: text [427,872,726,900] → inline_formula [465,874,722,898], edges moved ≤ 38 px",
+   "page 17: inline_formula [394,708,576,759] → display_formula [309,709,581,760], edges moved ≤ 85 px",
+   "page 19: text [89,823,196,877] → inline_formula [136,824,191,877], edges moved ≤ 47 px",
+   "page 19: text [88,962,246,991] → inline_formula [135,963,243,990], edges moved ≤ 47 px",
+   "page 21: text [333,1354,641,1383] → paragraph_title [334,1355,641,1383], edges moved ≤ 1 px",
+   "page 22: text [333,1355,640,1383] → paragraph_title [333,1355,640,1383], edges moved ≤ 0 px",
+   "page 24: paragraph_title [93,1305,419,1330] → text [93,1305,420,1330], edges moved ≤ 1 px",
+   "page 28: text [91,1343,639,1383] → paragraph_title [91,1343,640,1383], edges moved ≤ 1 px",
+   "page 32: text [333,1355,640,1383] → footer [333,1356,640,1383], edges moved ≤ 1 px",
+   "page 33: display_formula [332,1354,642,1383] → footer [332,1355,641,1383], edges moved ≤ 1 px",
+   "page 34: display_formula [197,949,518,1053] → inline_formula [197,949,518,1054], edges moved ≤ 1 px",
+   "page 34: display_formula [197,763,822,814] → inline_formula [196,763,823,814], edges moved ≤ 1 px",
+   "page 35: display_formula [137,114,590,168] → inline_formula [135,114,590,169], edges moved ≤ 2 px",
+   "page 35: inline_formula [139,910,546,963] → display_formula [138,910,546,963], edges moved ≤ 1 px",
+   "page 35: text [95,212,237,237] → paragraph_title [94,212,237,237], edges moved ≤ 1 px",
+   "page 35: inline_formula [141,1069,280,1117] → display_formula [141,1069,279,1117], edges moved ≤ 1 px",
+   "page 35: footer [333,1353,641,1382] → paragraph_title [333,1354,641,1382], edges moved ≤ 1 px",
+   "page 37: inline_formula [135,1264,449,1352] → display_formula [135,1264,449,1351], edges moved ≤ 1 px",
+   "page 37: inline_formula [450,396,585,447] → display_formula [450,396,585,447], edges moved ≤ 0 px",
+   "page 38: vision_footnote [333,1354,640,1383] → figure_title [333,1355,641,1384], edges moved ≤ 1 px",
+   "page 39: display_formula [333,1354,641,1382] → text [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 43: inline_formula [135,1300,504,1356] → display_formula [135,1300,504,1355], edges moved ≤ 1 px",
+   "page 43: text [96,1300,644,1381] → display_formula [135,1300,504,1355], edges moved ≤ 140 px",
+   "page 44: display_formula [192,1255,600,1313] → inline_formula [192,1254,600,1313], edges moved ≤ 1 px",
+   "page 44: text [149,1328,189,1357] → inline_formula [192,1079,295,1127], edges moved ≤ 249 px",
+   "page 49: text [333,1355,640,1382] → footer [333,1356,641,1382], edges moved ≤ 1 px",
+   "page 49: text [82,447,236,473] → inline_formula [124,449,232,472], edges moved ≤ 42 px",
+   "page 51: text [332,1354,641,1382] → paragraph_title [333,1354,641,1382], edges moved ≤ 1 px",
+   "page 51: display_formula [615,1061,759,1116] → inline_formula [616,1061,758,1116], edges moved ≤ 1 px",
+   "page 54: text [333,1355,640,1383] → footer [333,1356,640,1383], edges moved ≤ 1 px",
+   "page 56: text [331,1358,646,1384] → display_formula [331,1358,644,1384], edges moved ≤ 2 px",
+   "page 58: display_formula [209,747,776,859] → inline_formula [209,747,776,858], edges moved ≤ 1 px",
+   "page 60: inline_formula [191,728,429,811] → display_formula [192,729,429,811], edges moved ≤ 1 px",
+   "page 61: display_formula [333,1354,640,1382] → footer [333,1355,640,1382], edges moved ≤ 1 px",
+   "page 61: text [333,1354,640,1382] → footer [333,1355,640,1382], edges moved ≤ 1 px",
+   "page 62: inline_formula [192,878,411,905] → display_formula [192,878,412,905], edges moved ≤ 1 px",
+   "page 62: inline_formula [191,1018,524,1067] → display_formula [191,1019,524,1067], edges moved ≤ 1 px",
+   "page 62: inline_formula [191,614,387,640] → display_formula [191,614,388,640], edges moved ≤ 1 px",
+   "page 63: text [334,1354,641,1382] → footer [334,1355,641,1382], edges moved ≤ 1 px",
+   "page 65: display_formula [188,1087,621,1193] → inline_formula [188,1086,621,1193], edges moved ≤ 1 px",
+   "page 65: display_formula [151,672,594,719] → inline_formula [151,671,594,719], edges moved ≤ 1 px",
+   "page 67: inline_formula [570,716,722,766] → display_formula [570,716,723,766], edges moved ≤ 1 px",
+   "page 67: display_formula [195,777,769,805] → inline_formula [192,777,770,805], edges moved ≤ 3 px",
+   "page 67: text [518,669,681,704] → display_formula [560,670,680,704], edges moved ≤ 42 px",
+   "page 68: display_formula [179,1173,591,1226] → inline_formula [179,1173,592,1226], edges moved ≤ 1 px",
+   "page 68: display_formula [181,1239,560,1298] → inline_formula [181,1238,560,1298], edges moved ≤ 1 px",
+   "page 68: display_formula [176,1033,634,1061] → inline_formula [177,1033,634,1061], edges moved ≤ 1 px",
+   "page 69: display_formula [334,1335,641,1383] → text [333,1356,640,1382], edges moved ≤ 21 px",
+   "page 69: display_formula [125,1333,641,1383] → text [333,1356,640,1382], edges moved ≤ 208 px",
+   "page 70: display_formula [174,838,447,890] → inline_formula [174,838,447,889], edges moved ≤ 1 px",
+   "page 71: inline_formula [167,1170,612,1219] → display_formula [166,1170,612,1219], edges moved ≤ 1 px",
+   "page 71: display_formula [147,412,769,441] → inline_formula [163,412,771,441], edges moved ≤ 16 px",
+   "page 73: text [333,1354,640,1382] → paragraph_title [333,1355,640,1382], edges moved ≤ 1 px",
+   "page 73: inline_formula [141,941,666,967] → display_formula [161,906,690,931], edges moved ≤ 36 px",
+   "page 75: inline_formula [123,942,807,971] → display_formula [123,942,806,971], edges moved ≤ 1 px",
+   "page 77: footer [334,1354,640,1382] → text [334,1355,641,1382], edges moved ≤ 1 px",
+   "page 78: inline_formula [401,1286,511,1347] → display_formula [401,1286,512,1347], edges moved ≤ 1 px",
+   "page 81: chart [188,1092,430,1304] → image [188,1092,430,1305], edges moved ≤ 1 px",
+   "page 82: inline_formula [184,1219,674,1284] → display_formula [185,1219,674,1284], edges moved ≤ 1 px",
+   "page 82: inline_formula [183,1296,769,1381] → display_formula [184,1297,768,1376], edges moved ≤ 5 px",
+   "page 82: inline_formula [159,977,748,1004] → display_formula [160,977,748,1004], edges moved ≤ 1 px",
+   "page 82: display_formula [182,804,346,836] → inline_formula [182,805,346,836], edges moved ≤ 1 px",
+   "page 82: display_formula [149,555,429,582] → inline_formula [153,556,428,582], edges moved ≤ 4 px",
+   "page 83: inline_formula [161,1063,349,1115] → display_formula [161,1063,349,1116], edges moved ≤ 1 px",
+   "page 83: text [333,1354,640,1382] → footer [333,1355,640,1382], edges moved ≤ 1 px",
+   "page 83: inline_formula [165,486,664,513] → display_formula [166,486,662,513], edges moved ≤ 2 px",
+   "page 83: display_formula [511,589,707,615] → inline_formula [512,589,708,615], edges moved ≤ 1 px",
+   "page 83: display_formula [161,687,322,741] → inline_formula [161,687,321,741], edges moved ≤ 1 px",
+   "page 89: display_formula [217,1292,819,1342] → inline_formula [216,1292,819,1341], edges moved ≤ 1 px",
+   "page 89: text [333,1354,641,1382] → paragraph_title [333,1354,641,1382], edges moved ≤ 0 px",
+   "page 90: footer [334,1355,640,1383] → text [334,1356,640,1383], edges moved ≤ 1 px",
+   "page 91: text [333,1354,642,1382] → figure_title [333,1355,642,1382], edges moved ≤ 1 px",
+   "page 97: text [332,1356,643,1382] → paragraph_title [333,1357,642,1382], edges moved ≤ 1 px",
+   "page 98: inline_formula [178,1254,306,1302] → display_formula [178,1254,306,1303], edges moved ≤ 1 px",
+   "page 99: inline_formula [164,827,695,975] → display_formula [163,827,695,975], edges moved ≤ 1 px",
+   "page 101: text [332,1353,642,1383] → paragraph_title [332,1354,642,1383], edges moved ≤ 1 px",
+   "page 101: display_formula [332,1353,642,1383] → paragraph_title [332,1354,642,1383], edges moved ≤ 1 px",
+   "page 103: text [117,123,790,173] → display_formula [68,185,727,235], edges moved ≤ 63 px",
+   "page 110: text [333,1355,641,1383] → footer [333,1356,641,1383], edges moved ≤ 1 px",
+   "page 112: text [150,1063,525,1087] → inline_formula [172,970,536,1016], edges moved ≤ 93 px",
+   "page 114: inline_formula [162,134,652,184] → display_formula [164,134,651,185], edges moved ≤ 2 px",
+   "page 119: inline_formula [80,129,465,176] → text [79,129,466,176], edges moved ≤ 1 px",
+   "page 122: text [331,1355,642,1383] → footer [332,1356,642,1383], edges moved ≤ 1 px",
+   "page 126: text [87,137,488,188] → display_formula [88,137,487,188], edges moved ≤ 1 px",
+   "page 126: text [87,137,487,188] → display_formula [88,137,487,188], edges moved ≤ 1 px",
+   "page 126: display_formula [332,1339,640,1384] → text [334,1354,640,1384], edges moved ≤ 15 px",
+   "page 126: inline_formula [88,137,486,188] → display_formula [88,137,487,188], edges moved ≤ 1 px",
+   "page 129: vision_footnote [334,1353,640,1382] → text [334,1354,640,1382], edges moved ≤ 1 px",
+   "page 129: figure_title [334,1353,640,1382] → text [334,1354,640,1382], edges moved ≤ 1 px",
+   "page 131: text [332,1354,641,1383] → paragraph_title [332,1355,641,1383], edges moved ≤ 1 px",
+   "page 132: text [332,1356,641,1384] → paragraph_title [332,1357,641,1384], edges moved ≤ 1 px",
+   "page 137: text [333,1354,641,1382] → paragraph_title [333,1354,641,1382], edges moved ≤ 0 px",
+   "page 138: display_formula [129,1241,746,1280] → text [129,1240,746,1280], edges moved ≤ 1 px",
+   "page 140: inline_formula [173,1124,856,1175] → display_formula [173,1124,855,1175], edges moved ≤ 1 px",
+   "page 140: inline_formula [174,1252,890,1301] → display_formula [174,1251,890,1301], edges moved ≤ 1 px",
+   "page 140: text [112,1250,886,1302] → display_formula [174,1251,890,1301], edges moved ≤ 62 px",
+   "page 141: display_formula [333,1354,640,1382] → footer [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 143: text [333,1354,641,1382] → footer [333,1355,641,1383], edges moved ≤ 1 px",
+   "page 146: footer [334,1355,641,1383] → paragraph_title [334,1356,641,1383], edges moved ≤ 1 px",
+   "page 146: inline_formula [214,811,833,871] → display_formula [213,811,833,872], edges moved ≤ 1 px",
+   "page 146: inline_formula [170,1113,667,1162] → display_formula [170,1114,667,1162], edges moved ≤ 1 px",
+   "page 146: inline_formula [172,1051,824,1103] → display_formula [171,1051,824,1103], edges moved ≤ 1 px",
+   "page 146: text [334,1355,641,1383] → paragraph_title [334,1356,641,1383], edges moved ≤ 1 px",
+   "page 146: inline_formula [172,493,440,554] → display_formula [171,493,440,554], edges moved ≤ 1 px",
+   "page 146: inline_formula [172,634,472,678] → display_formula [172,634,472,678], edges moved ≤ 0 px",
+   "page 146: text [136,1172,826,1260] → display_formula [172,1175,825,1258], edges moved ≤ 36 px",
+   "page 147: text [333,1352,641,1383] → paragraph_title [333,1353,641,1383], edges moved ≤ 1 px",
+   "page 147: footer [333,1352,641,1383] → paragraph_title [333,1353,641,1383], edges moved ≤ 1 px",
+   "page 151: text [532,948,777,979] → inline_formula [574,949,766,979], edges moved ≤ 42 px",
+   "page 153: inline_formula [165,1238,657,1290] → display_formula [166,1238,657,1290], edges moved ≤ 1 px",
+   "page 158: footer [334,1355,640,1383] → paragraph_title [334,1355,641,1383], edges moved ≤ 1 px",
+   "page 158: text [522,1241,548,1276] → display_formula [551,1182,634,1225], edges moved ≤ 86 px",
+   "page 159: text [115,829,763,882] → display_formula [116,829,763,883], edges moved ≤ 1 px",
+   "page 159: text [113,765,557,814] → display_formula [132,766,557,813], edges moved ≤ 19 px",
+   "page 163: inline_formula [152,580,391,630] → display_formula [152,580,390,630], edges moved ≤ 1 px",
+   "page 163: text [516,575,686,632] → display_formula [543,576,686,631], edges moved ≤ 27 px",
+   "page 175: display_formula [165,1115,716,1231] → inline_formula [164,1115,715,1231], edges moved ≤ 1 px",
+   "page 178: text [333,1357,641,1383] → footer [334,1357,641,1383], edges moved ≤ 1 px",
+   "page 183: text [333,1354,641,1382] → paragraph_title [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 187: paragraph_title [126,1138,314,1165] → text [126,1138,314,1165], edges moved ≤ 0 px",
+   "page 188: display_formula [127,1317,789,1380] → text [127,1316,788,1382], edges moved ≤ 2 px",
+   "page 188: display_formula [159,1316,788,1380] → inline_formula [170,1315,787,1381], edges moved ≤ 11 px",
+   "page 188: text [131,469,486,522] → inline_formula [167,472,483,522], edges moved ≤ 36 px",
+   "page 191: inline_formula [424,1239,560,1299] → display_formula [424,1240,560,1299], edges moved ≤ 1 px",
+   "page 191: display_formula [160,1312,343,1359] → inline_formula [160,1312,343,1359], edges moved ≤ 0 px",
+   "page 191: text [381,1246,420,1290] → display_formula [424,1240,560,1299], edges moved ≤ 140 px",
+   "page 192: inline_formula [550,1303,699,1351] → display_formula [550,1302,700,1351], edges moved ≤ 1 px",
+   "page 192: display_formula [178,1305,366,1347] → inline_formula [178,1305,367,1347], edges moved ≤ 1 px",
+   "page 193: footer [333,1353,641,1382] → paragraph_title [334,1354,641,1383], edges moved ≤ 1 px",
+   "page 193: display_formula [171,1285,723,1340] → inline_formula [171,1285,723,1340], edges moved ≤ 0 px",
+   "page 194: text [332,1355,643,1384] → paragraph_title [333,1355,643,1384], edges moved ≤ 1 px",
+   "page 197: footer [334,1354,640,1382] → paragraph_title [334,1355,641,1382], edges moved ≤ 1 px",
+   "page 197: inline_formula [605,1153,758,1208] → display_formula [605,1153,758,1208], edges moved ≤ 0 px",
+   "page 207: inline_formula [164,1303,340,1355] → display_formula [164,1303,341,1355], edges moved ≤ 1 px",
+   "page 207: inline_formula [474,1304,614,1352] → display_formula [473,1304,614,1353], edges moved ≤ 1 px",
+   "page 208: text [125,251,271,312] → inline_formula [168,252,268,313], edges moved ≤ 43 px",
+   "page 209: display_formula [167,1288,838,1342] → inline_formula [167,1287,838,1342], edges moved ≤ 1 px",
+   "page 210: text [332,1355,642,1383] → paragraph_title [332,1356,641,1384], edges moved ≤ 1 px",
+   "page 210: display_formula [332,1355,642,1383] → paragraph_title [332,1356,641,1384], edges moved ≤ 1 px",
+   "page 212: text [333,1355,641,1383] → footer [334,1356,641,1384], edges moved ≤ 1 px",
+   "page 212: text [72,1245,802,1381] → display_formula [157,1245,799,1297], edges moved ≤ 85 px",
+   "page 213: text [333,1354,641,1382] → footer [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 214: text [333,1354,641,1383] → footer [333,1355,641,1383], edges moved ≤ 1 px",
+   "page 215: paragraph_title [85,422,275,446] → text [85,422,275,447], edges moved ≤ 1 px",
+   "page 215: inline_formula [167,1123,730,1253] → display_formula [167,1123,729,1253], edges moved ≤ 1 px",
+   "page 217: text [333,1353,640,1382] → footer [333,1355,641,1382], edges moved ≤ 2 px",
+   "page 220: display_formula [425,702,653,761] → inline_formula [425,702,653,762], edges moved ≤ 1 px",
+   "page 221: text [334,1354,641,1383] → paragraph_title [334,1354,640,1383], edges moved ≤ 1 px",
+   "page 225: figure_title [334,1353,641,1383] → footer [334,1354,641,1383], edges moved ≤ 1 px",
+   "page 227: display_formula [333,1354,641,1382] → paragraph_title [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 227: footer [333,1354,641,1382] → paragraph_title [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 228: text [332,1355,640,1384] → paragraph_title [332,1356,640,1384], edges moved ≤ 1 px",
+   "page 230: text [333,1355,641,1383] → paragraph_title [333,1356,641,1384], edges moved ≤ 1 px",
+   "page 231: text [333,1354,641,1383] → paragraph_title [333,1355,641,1383], edges moved ≤ 1 px",
+   "page 232: inline_formula [511,1345,594,1379] → display_formula [304,1149,653,1260], edges moved ≤ 207 px",
+   "page 233: inline_formula [209,1219,554,1267] → display_formula [209,1219,553,1267], edges moved ≤ 1 px",
+   "page 241: text [334,1354,644,1382] → footer [334,1355,642,1382], edges moved ≤ 2 px",
+   "page 245: display_formula [333,1354,641,1382] → paragraph_title [333,1354,641,1382], edges moved ≤ 0 px",
+   "page 246: text [333,1356,642,1383] → paragraph_title [332,1356,642,1384], edges moved ≤ 1 px",
+   "page 247: text [333,1354,640,1382] → paragraph_title [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 247: display_formula [333,1354,640,1382] → paragraph_title [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 249: text [141,489,403,541] → inline_formula [187,490,394,541], edges moved ≤ 46 px",
+   "page 257: text [333,1354,640,1382] → footer [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 258: text [333,1355,641,1383] → footer [334,1356,641,1383], edges moved ≤ 1 px",
+   "page 262: text [333,1354,640,1383] → footer [333,1355,640,1383], edges moved ≤ 1 px",
+   "page 264: inline_formula [436,1176,582,1197] → display_formula [395,1103,558,1164], edges moved ≤ 73 px",
+   "page 265: footer [334,1354,641,1382] → paragraph_title [334,1355,641,1382], edges moved ≤ 1 px",
+   "page 265: text [464,1248,762,1276] → inline_formula [512,1249,754,1275], edges moved ≤ 48 px",
+   "page 271: text [333,1354,642,1383] → paragraph_title [333,1355,642,1383], edges moved ≤ 1 px",
+   "page 273: inline_formula [184,1176,571,1225] → display_formula [185,1176,571,1225], edges moved ≤ 1 px",
+   "page 275: footer [333,1354,641,1382] → paragraph_title [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 275: text [333,1354,641,1382] → paragraph_title [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 277: text [332,1354,642,1383] → paragraph_title [332,1355,642,1383], edges moved ≤ 1 px",
+   "page 280: display_formula [491,1213,563,1236] → inline_formula [490,1213,563,1236], edges moved ≤ 1 px",
+   "page 281: text [124,175,165,212] → inline_formula [168,171,250,217], edges moved ≤ 85 px",
+   "page 283: text [332,1354,642,1383] → paragraph_title [332,1355,641,1383], edges moved ≤ 1 px",
+   "page 284: display_formula [333,1355,641,1383] → paragraph_title [333,1356,641,1383], edges moved ≤ 1 px",
+   "page 286: text [133,1349,758,1378] → display_formula [163,1350,757,1379], edges moved ≤ 30 px",
+   "page 287: display_formula [154,1294,545,1320] → inline_formula [155,1294,543,1320], edges moved ≤ 2 px",
+   "page 287: inline_formula [137,1191,537,1218] → display_formula [136,1191,538,1219], edges moved ≤ 1 px",
+   "page 289: text [333,1353,641,1383] → paragraph_title [333,1354,641,1383], edges moved ≤ 1 px",
+   "page 290: footer [333,1355,640,1383] → text [333,1356,640,1383], edges moved ≤ 1 px",
+   "page 291: text [334,1354,640,1382] → paragraph_title [334,1355,640,1382], edges moved ≤ 1 px",
+   "page 291: footer [334,1354,640,1382] → paragraph_title [334,1355,640,1382], edges moved ≤ 1 px",
+   "page 295: text [333,1354,640,1382] → footer [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 297: text [333,1347,641,1383] → paragraph_title [333,1347,641,1383], edges moved ≤ 0 px",
+   "page 302: display_formula [488,1030,739,1056] → inline_formula [488,1030,740,1056], edges moved ≤ 1 px",
+   "page 305: display_formula [331,1354,643,1383] → paragraph_title [331,1355,642,1383], edges moved ≤ 1 px",
+   "page 306: display_formula [178,945,371,1053] → inline_formula [178,946,371,1053], edges moved ≤ 1 px",
+   "page 306: text [333,1357,641,1383] → display_formula [334,1357,641,1383], edges moved ≤ 1 px",
+   "page 310: text [334,1353,640,1383] → footer [333,1354,641,1383], edges moved ≤ 1 px",
+   "page 312: text [325,1346,643,1385] → display_formula [297,1306,660,1385], edges moved ≤ 40 px",
+   "page 313: display_formula [333,1354,641,1382] → text [332,1354,641,1382], edges moved ≤ 1 px",
+   "page 315: display_formula [541,914,691,940] → inline_formula [541,913,692,940], edges moved ≤ 1 px",
+   "page 315: inline_formula [551,988,702,1017] → display_formula [551,988,702,1017], edges moved ≤ 0 px",
+   "page 316: text [334,1355,640,1383] → footer [334,1356,640,1383], edges moved ≤ 1 px",
+   "page 317: text [333,1354,641,1382] → paragraph_title [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 328: text [333,1354,641,1384] → footer [333,1356,641,1384], edges moved ≤ 2 px",
+   "page 333: text [120,1292,741,1381] → display_formula [119,1292,741,1381], edges moved ≤ 1 px",
+   "page 337: display_formula [133,885,597,1005] → text [133,884,597,1005], edges moved ≤ 1 px",
+   "page 341: doc_title [420,160,865,209] → paragraph_title [419,160,865,209], edges moved ≤ 1 px",
+   "page 342: text [333,1355,640,1383] → footer [333,1356,641,1383], edges moved ≤ 1 px",
+   "page 343: display_formula [332,1354,641,1382] → paragraph_title [332,1355,642,1382], edges moved ≤ 1 px",
+   "page 352: text [332,1356,640,1382] → footer [332,1356,641,1383], edges moved ≤ 1 px",
+   "page 353: text [333,1354,641,1383] → paragraph_title [333,1355,641,1383], edges moved ≤ 1 px",
+   "page 355: text [333,1354,640,1382] → footer [333,1355,641,1382], edges moved ≤ 1 px",
+   "page 357: inline_formula [219,1179,720,1231] → display_formula [219,1179,719,1231], edges moved ≤ 1 px",
+   "page 357: text [67,1280,792,1380] → display_formula [144,1280,785,1329], edges moved ≤ 77 px",
+   "page 359: inline_formula [167,1310,641,1382] → display_formula [167,1310,638,1360], edges moved ≤ 22 px",
+   "page 361: text [334,1344,640,1383] → figure_title [334,1345,640,1383], edges moved ≤ 1 px",
+   "page 361: vision_footnote [334,1344,640,1383] → figure_title [334,1345,640,1383], edges moved ≤ 1 px",
+   "page 366: text [333,1355,640,1383] → paragraph_title [333,1356,641,1383], edges moved ≤ 1 px",
+   "page 367: inline_formula [556,1302,715,1350] → display_formula [245,1018,654,1067], edges moved ≤ 311 px",
+   "page 374: footer [333,1350,641,1384] → paragraph_title [333,1351,641,1384], edges moved ≤ 1 px",
+   "page 374: text [333,1350,641,1384] → paragraph_title [333,1351,641,1384], edges moved ≤ 1 px",
+   "page 376: display_formula [120,1344,642,1383] → text [120,1345,642,1384], edges moved ≤ 1 px",
+   "page 384: text [333,1354,640,1384] → footer [333,1356,641,1384], edges moved ≤ 2 px",
+   "page 387: footer [334,1353,640,1382] → paragraph_title [334,1354,640,1382], edges moved ≤ 1 px",
+   "page 388: display_formula [165,938,828,997] → text [163,938,830,997], edges moved ≤ 2 px",
+   "page 388: display_formula [333,1355,640,1383] → footer [333,1355,641,1383], edges moved ≤ 1 px",
+   "page 391: inline_formula [117,864,779,920] → display_formula [116,864,778,920], edges moved ≤ 1 px",
+   "page 391: text [332,1354,640,1382] → footer [333,1355,640,1382], edges moved ≤ 1 px",
+   "page 395: text [334,1354,641,1382] → footer [334,1355,641,1382], edges moved ≤ 1 px",
+   "page 396: display_formula [100,235,903,326] → text [101,235,903,326], edges moved ≤ 1 px",
+   "page 396: inline_formula [107,300,254,323] → text [104,299,256,323], edges moved ≤ 3 px",
+   "page 396: text [102,853,904,960] → display_formula [102,853,904,959], edges moved ≤ 1 px",
+   "page 396: inline_formula [162,235,905,288] → display_formula [163,235,904,288], edges moved ≤ 1 px",
+   "page 400: text [333,1355,641,1383] → paragraph_title [333,1356,641,1383], edges moved ≤ 1 px",
+   "page 403: text [336,1355,640,1383] → footer [336,1356,639,1383], edges moved ≤ 1 px",
+   "page 403: image [174,100,208,133] → header_image [173,100,208,133], edges moved ≤ 1 px"
+  ]
+ },
+ {
+  "pdf": 157,
+  "pages": 4,
+  "sameText": true,
+  "pagesWithChangedBoxes": 4,
+  "changedBoxes": 12,
+  "labelChanges": []
+ },
+ {
+  "pdf": 158,
+  "pages": 49,
+  "sameText": true,
+  "pagesWithChangedBoxes": 49,
+  "changedBoxes": 362,
+  "labelChanges": [
+   "page 10: paragraph_title [454,534,707,559] → text [454,534,706,559], edges moved ≤ 1 px",
+   "page 26: image [145,749,394,903] → chart [145,749,393,903], edges moved ≤ 1 px",
+   "page 30: text [195,1304,396,1354] → vision_footnote [195,1304,396,1354], edges moved ≤ 0 px",
+   "page 36: footer_image [141,1303,192,1350] → image [141,1303,192,1350], edges moved ≤ 0 px",
+   "page 41: image [191,432,412,603] → figure_title [328,625,548,647], edges moved ≤ 193 px"
+  ]
+ }
+]
