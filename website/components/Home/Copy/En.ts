@@ -28,9 +28,9 @@ export const en: HomeCopy = {
         id: "quick",
         label: "Quick Search",
         caption:
-          "Hybrid search retrieving 105 passages across 66 papers with a 7-trial CVOT comparison table. Click any citation number to inspect its exact passage and JCR quartile, or filter by research gaps.",
+          "A local-library search returning 53 passages from 33 papers in 31 seconds. Click any citation number to inspect its exact passage and JCR quartile, or filter by research gaps and limitations.",
         image: "/screenshots/en/quick-search.png",
-        alt: "CiteMine Quick Search showing cited cardiovascular outcomes synthesis on the left and source passages on the right",
+        alt: "CiteMine Quick Search answering a question on oral PROTAC bioavailability, with source passages on the right",
       },
       {
         id: "dr",

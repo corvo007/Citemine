@@ -26,7 +26,7 @@
   <br>
 
   <img src="./website/public/screenshots/en/quick-search.png" alt="CiteMine Quick Search showing cited answer on the left and source passages with table headers on the right" width="880">
-  <p><sub>Quick Search: click any inline citation on the left to inspect the exact source passage, page number, and table header on the right (hybrid search in 4m 54s, 105 passages from 66 papers)</sub></p>
+  <p><sub>Quick Search: click any inline citation on the left to inspect the exact source passage, page number, and table header on the right (local-library search in 31s, 53 passages from 33 papers)</sub></p>
 
   <p>If CiteMine helps your literature verification or review work, consider starring the repository above.</p>
 </div>
@@ -121,34 +121,34 @@ Unlike black-box Deep Research tools that return walls of plain prose, CiteMine 
 
 ## Sample reviews
 
-Excerpts from two unedited Deep Research reviews (full interactive reviews with clickable citations are available on the documentation site).
+Excerpts from two unedited Deep Research reviews, translated from the original Chinese runs (full interactive reviews with clickable citations are available on the documentation site).
 
-### Example 1: Oral Bioavailability Optimization Strategies for PROTAC Degraders (Pharmacology · Clinical & Regulatory)
+### Example 1: Oral Bioavailability, Ternary Cooperativity, and Clinical Resistance in PROTACs (Pharmacology · Clinical & Regulatory)
 
-- **Scope & measured cost**: 9 sections · 77 citations (incl. ClinicalTrials.gov `NCT05654623`, `NCT05006716` & FDA label `NDA219835`) · 5 tables · 2 diagrams · 2 methodology Boxes · 19 research notes · 13 review revisions · ~48 min · `$1.57`
-- **Adjudicating conflicting evidence by isolating dataset composition**:
+- **Scope & measured cost**: 7 chapters, 21 subsections · 99 citations (incl. ClinicalTrials.gov `NCT05654623`, `NCT04830137` & FDA label `NDA219835`) · 5 tables · 3 diagrams · 3 methodology Boxes · 15 research notes · 8 review revisions · ~94 min · `$2.13`
+- **Adjudicating conflicting evidence by locating the regime each dataset covers**:
 
-> Evidence for polarity reduction as a design principle is therefore split down the middle. On the purely computational comPASS side, ensemble-averaged radius of gyration is the dominant contributor to absorption, while standalone polarity or size descriptors perform close to random [40]; ROC discrimination remains only moderate, experimentally augmented ePASS is strongest, BBI is weak in mice, and ETR exhibits virtually no discriminative power as a standalone predictor [40]. … At the origin of the polarity-reduction rationale, the authors of ETR reported that in the high-TPSA regime only compounds achieving stronger polarity reduction retain acceptable permeability and absorption, leading them to position ETR as an actionable design metric [55]. An independent evaluation of ~1,500 compounds yielded the opposite direction: no relationship between low ETR and high absorption emerged; instead, ETR values >0.8 appeared favourable, and molecules exhibiting the strongest polarity reduction were uniformly poorly absorbed [8]. Both groups attribute the divergence to dataset composition: one collection is dominated by highly polar compounds, whereas the other, following sustained enforcement of oral design criteria, retains very few molecules with TPSA >180 Å², leaving no space for the payoff of polarity reduction to manifest [8]. The verdict therefore rests at this level: polarity reduction is mechanistically grounded chemistry, and whether its benefit becomes visible depends on how many highly polar molecules remain in the collection.
+> The efflux ratio keeps its signal because it is used as a threshold screen rather than a continuous prescription: among compounds with an efflux ratio above 100, 86% have a fraction absorbed below 0.2, while within the oral property space defined by lipophilicity and exposed polarity, an efflux ratio below 20 is enough to enrich for compounds with a fraction absorbed above 0.3 [36]. The direction of ETR is opposite between the two companies: AbbVie flags polarity reduction by a low ETR and regards it as favorable [38], whereas AstraZeneca observed that values above 0.8 were in fact better, with all compounds having ETR below 0.6 weakly absorbed, and attributed this to a higher proportion of low-polarity compounds in its own chemical space [36]. Both are retrospective analyses, and the proposers state explicitly that prospective testing is needed [38].
 
-Paper citations carry DOIs, trial records carry NCT IDs, phases, status, enrollment, and posted-results flags, and FDA labels carry application numbers and effective dates:
+Paper citations carry DOIs and JCR quartiles, trial records carry NCT IDs, phases, and status, and FDA labels carry application numbers and effective dates:
 
 ```text
-[1]  Andy Pike et al. "Optimising proteolysis-targeting chimeras (PROTACs) for oral drug
-     delivery: a drug metabolism and pharmacokinetics perspective." Drug Discovery Today,
-     2020 (Q1). DOI: 10.1016/j.drudis.2020.07.013
-[9]  ClinicalTrials.gov. "A Study to Learn About a New Medicine Called Vepdegestrant
+[1]  Markus Schade, James S. Scott, Thomas George Christopher Hayhow et al. "Structural
+     and Physicochemical Features of Oral PROTACs." Journal of medicinal chemistry,
+     2024 (Q1). DOI: 10.1021/acs.jmedchem.4c01017
+[99] ClinicalTrials.gov. "A Study to Learn About a New Medicine Called Vepdegestrant
      (ARV-471, PF-07850327) in People Who Have Advanced Metastatic Breast Cancer."
-     NCT05654623 · Phase 3 · Active, not recruiting · N = 624 · Results posted
-[67] FDA Structured Product Label. VEPPANU (VEPDEGESTRANT).
-     Application NDA219835 · Rigel Pharmaceuticals, Inc. · Effective 2026-06-12
+     NCT05654623 · Phase 3 · Active, not recruiting · Results posted
+[19] FDA Structured Product Label. VEPPANU (VEPDEGESTRANT).
+     Application NDA219835 · Effective 2026-06-12
 ```
 
-### Example 2: Solid Electrolytes and Interface Stabilization in Solid-State Lithium Metal Batteries (Materials Chemistry)
+### Example 2: Cuproptosis Mechanisms, Tumor Selectivity, and Clinical Translation (Cancer Pharmacology · Clinical Trials)
 
-- **Scope & measured cost**: 9 sections · 112 citations · 3 tables · 2 diagrams · 2 methodology Boxes · 10 research notes · 15 review revisions · ~45 min · `$1.06`
-- **Separating opposing conclusions by physical regime**:
+- **Scope & measured cost**: 7 chapters, 18 subsections · 76 citations (incl. ClinicalTrials.gov `NCT00522834`, `NCT00888615`) · 8 tables · 3 diagrams · 3 methodology Boxes · 16 research notes · 12 review revisions · ~40 min · `$0.75`
+- **Assigning competing modes of death to dose and stoichiometry regimes**:
 
-> Densification, too, is protective only within a specific regime. In the low-density regime where the pore network still percolates between both electrodes, increasing relative density shrinks the pore volume available to accommodate lithium, causing short-circuiting to occur faster [81]. At the high-density end, however, the benefit is substantial: raising the relative density of Li₆PS₅Cl from 83% to 99% via spark plasma sintering increases the critical plating current from 1 to 10 mA cm⁻² [79]. Yet the same microstructural analysis reveals that densification simultaneously decreases pore size, lowers pore number density, and shortens and narrows microcracks; whereas smaller pores raise the critical threshold, fewer pores lower it, with the former effect dominating experimentally [79]. These two findings do not contradict each other: they occupy distinct density regimes and converge only once the pore network ceases to percolate [81][79].
+> The second variable is the molar ratio of added copper to carrier, which acts independently of carrier concentration. The working condition in a colorectal cancer cell study was 20 nM elesclomol with 2 µM CuCl₂, a molar excess of about one hundredfold; here ferrostatin-1, liproxstatin-1 and deferoxamine all rescued, whereas the same cells treated with elesclomol alone were slowed in proliferation only through copper-independent ATP7A degradation, and ferroptosis inhibitors had no effect on them [34]. Whether ferrostatin rescues therefore does not negate the existence of cuproptosis; it marks how the copper is supplied.
 
 ---
 

@@ -123,32 +123,32 @@
 
 以下节选自两份未经人工改写的 Deep Research 完整综述（完整全文与交互式引用见官网样例页）。
 
-### 例一：PROTAC 口服成药性优化策略与临床进展（药学 · 含临床与监管核对）
+### 例一：PROTAC 口服生物利用度、三元协同性与临床耐药（药学 · 含临床与监管核对）
 
-- **体量与实测成本**：9 章 · 77 条引用（含 ClinicalTrials.gov 试验 `NCT05654623`、`NCT05006716` 与 FDA 说明书 `NDA219835`）· 5 张对照表 · 2 张示意图 · 2 篇方法学专栏 · 19 份研究笔记 · 13 条审稿修订 · 约 48 分钟 · `$1.57`
+- **体量与实测成本**：7 章 21 节 · 99 条引用（含 ClinicalTrials.gov 试验 `NCT05654623`、`NCT04830137` 与 FDA 说明书 `NDA219835`）· 5 张对照表 · 3 张示意图 · 3 篇方法学专栏 · 15 份研究笔记 · 8 条审稿修订 · 约 94 分钟 · `$2.13`
 - **裁决矛盾证据，阐明分歧根源**：
 
-> 极性降低作为设计准则的证据因此分成两半。在完全计算的 comPASS 一侧，系综平均回转半径是吸收的主导贡献者，单独的极性或尺寸描述符接近随机 [40]，ROC 判别只落在中等水平，实验增强的 ePASS 最强，BBI 在小鼠偏弱，而 ETR 作为独立预测器几乎没有区分度 [40]。……在极性削减逻辑的起点一侧，ETR 的作者报告在 TPSA 很高的区间只有更强的极性削减者仍能维持可接受的通透性与吸收，并由此把 ETR 当作可设计的指标 [55]。约 1500 个化合物的独立评估给出相反方向，看不到低 ETR 与高吸收的关系，反而 ETR 高于 0.8 似有利，且极性削减最强的分子吸收都差 [8]。双方都把分歧归给数据集构成：一方集合以高极性化合物为主，另一方在长期执行口服准则之后已很少保留 TPSA 高于 180 Å² 的分子，削减极性的收益在这个集合里本就没有可展示的空间 [8]。裁决只能落在这一层，极性降低是有机制的化学，其收益是否显现取决于集合里还剩多少高极性分子。
+> 外排比之所以保留信号，是因为它被用作阈值式筛选而非连续处方：外排比高于 100 的化合物中有 86% 吸收分数低于 0.2，而在亲脂性与暴露极性所界定的口服性质空间内，外排比低于 20 即可富集吸收分数高于 0.3 的化合物 [36]。ETR 的方向则在两家公司之间相反，AbbVie 以低 ETR 标记极性削减并视为有利 [38]，AstraZeneca 观察到高于 0.8 反而更好、且所有 ETR 低于 0.6 者均弱吸收，并将其归因于自身化学空间中低极性化合物比例更高 [36]。两者都是回溯分析，提出者亦明言需前瞻检验 [38]。
 
-论文引用附 DOI，临床试验附 NCT 编号、分期、招募状态与结果张贴状态，FDA 说明书附申请号与生效日期：
+论文引用附 DOI 与 JCR 分区，临床试验附 NCT 编号、分期与招募状态，FDA 说明书附申请号与生效日期：
 
 ```text
-[1]  Andy Pike et al. "Optimising proteolysis-targeting chimeras (PROTACs) for oral drug
-     delivery: a drug metabolism and pharmacokinetics perspective." Drug Discovery Today,
-     2020 (Q1). DOI: 10.1016/j.drudis.2020.07.013
-[9]  ClinicalTrials.gov. "A Study to Learn About a New Medicine Called Vepdegestrant
+[1]  Markus Schade, James S. Scott, Thomas George Christopher Hayhow et al. "Structural
+     and Physicochemical Features of Oral PROTACs." Journal of medicinal chemistry,
+     2024 (Q1). DOI: 10.1021/acs.jmedchem.4c01017
+[99] ClinicalTrials.gov. "A Study to Learn About a New Medicine Called Vepdegestrant
      (ARV-471, PF-07850327) in People Who Have Advanced Metastatic Breast Cancer."
-     NCT05654623 · Phase 3 · Active, not recruiting · N = 624 · Results posted
-[67] FDA Structured Product Label. VEPPANU (VEPDEGESTRANT).
-     Application NDA219835 · Rigel Pharmaceuticals, Inc. · Effective 2026-06-12
+     NCT05654623 · Phase 3 · Active, not recruiting · Results posted
+[19] FDA Structured Product Label. VEPPANU (VEPDEGESTRANT).
+     Application NDA219835 · Effective 2026-06-12
 ```
 
-### 例二：固态锂金属电池固体电解质与界面稳定化（材料化学）
+### 例二：铜死亡分子机制、肿瘤选择性争议与临床转化（肿瘤药理 · 含临床试验核对）
 
-- **体量与实测成本**：9 章 · 112 篇引用 · 3 张对照表 · 2 张示意图 · 2 篇方法学专栏 · 10 份研究笔记 · 15 条审稿修订 · 约 45 分钟 · `$1.06`
-- **按参数区间区分相反结论，保留非单调规律**：
+- **体量与实测成本**：7 章 18 节 · 76 条引用（含 ClinicalTrials.gov 试验 `NCT00522834`、`NCT00888615`）· 8 张对照表 · 3 张示意图 · 3 篇方法学专栏 · 16 份研究笔记 · 12 条审稿修订 · 约 40 分钟 · `$0.75`
+- **按剂量与化学计量区间归属相互竞争的死亡方式**：
 
-> 致密化也只在某一区间内起保护作用。在孔网络仍连通两端电极的低密度区，提高密度缩小了可供锂填充的孔体积，短路反而更快 [81]。高密度端的收益是实在的，放电等离子烧结把 Li₆PS₅Cl 从 83% 提到 99% 相对密度，沉积临界电流从 1 升到 10 mA cm⁻² [79]。但同一次微观结构分析显示，致密化同时缩小孔径、减少孔密度、缩短并压窄裂纹，其中缩小孔径抬高临界值、减少孔密度则压低临界值，实测结果是前者占优 [79]。两套结论并不冲突，它们落在不同密度区间，只有在孔不再逾渗之后才汇合 [81][79]。
+> 第二个变量是外加铜与载体的摩尔比，它与载体浓度各自独立起作用。结直肠癌细胞的工作用 20 nM elesclomol 配 2 µM CuCl₂，即约百倍摩尔过量，此时铁抑素-1、liproxstatin-1 与去铁胺都能挽救，而同一批细胞单用 elesclomol 只经铜非依赖的 ATP7A 降解延缓增殖，铁死亡抑制剂对其无效 [34]。可见铁抑素能否挽救并不否定铜死亡的存在，它标定的是铜的供给方式。
 
 ---
 
