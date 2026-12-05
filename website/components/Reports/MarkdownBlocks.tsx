@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import type { ReportReference } from "./Types";
 
 export type ReportBlock =
-  | { type: "heading"; id: string; text: string }
+  | { type: "heading"; level: 2 | 3; id: string; text: string }
   | { type: "paragraph"; text: string }
   | { type: "callout"; lines: string[] }
   | { type: "table"; headers: string[]; rows: string[][] }
@@ -50,11 +50,23 @@ export function parseReportBlocks(markdown: string): ReportBlock[] {
       continue;
     }
 
-    // H2 heading
+    // H3 / H2 heading
+    if (trimmed.startsWith("### ")) {
+      headingIdx += 1;
+      blocks.push({
+        type: "heading",
+        level: 3,
+        id: `sec-${headingIdx}`,
+        text: trimmed.slice(4).trim(),
+      });
+      i += 1;
+      continue;
+    }
     if (trimmed.startsWith("## ")) {
       headingIdx += 1;
       blocks.push({
         type: "heading",
+        level: 2,
         id: `sec-${headingIdx}`,
         text: trimmed.slice(3).trim(),
       });
@@ -78,7 +90,7 @@ export function parseReportBlocks(markdown: string): ReportBlock[] {
       const headers = splitTableRow(trimmed);
       i += 2;
       const rows: string[][] = [];
-      while (i < lines.length && lines[i].trim().includes("|") && !lines[i].trim().startsWith("## ")) {
+      while (i < lines.length && lines[i].trim().includes("|") && !/^#{2,3}\s+/.test(lines[i].trim())) {
         rows.push(splitTableRow(lines[i]));
         i += 1;
       }
@@ -104,7 +116,7 @@ export function parseReportBlocks(markdown: string): ReportBlock[] {
       const next = lines[i].trim();
       if (
         !next ||
-        next.startsWith("## ") ||
+        /^#{2,3}\s+/.test(next) ||
         next.startsWith(">") ||
         next.startsWith("```") ||
         /^[-*]\s+/.test(next) ||

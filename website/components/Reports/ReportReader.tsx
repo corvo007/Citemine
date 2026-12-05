@@ -51,8 +51,12 @@ export function ReportReader({
   const toc = useMemo(() => {
     const items = blocks
       .filter((b): b is Extract<typeof b, { type: "heading" }> => b.type === "heading")
-      .map((b) => ({ id: b.id, text: b.text }));
-    items.push({ id: "references", text: isZh ? `参考文献 (${report.references.length})` : `References (${report.references.length})` });
+      .map((b) => ({ id: b.id, text: b.text, level: b.level }));
+    items.push({
+      id: "references",
+      text: isZh ? `参考文献 (${report.references.length})` : `References (${report.references.length})`,
+      level: 2 as const,
+    });
     return items;
   }, [blocks, isZh, report.references.length]);
 
@@ -258,7 +262,10 @@ export function ReportReader({
             <p className="text-xs font-semibold tracking-wider text-fd-muted-foreground uppercase">
               {isZh ? "目录" : "Contents"}
             </p>
-            <nav aria-label="Table of contents" className="mt-3 space-y-1 border-l border-fd-border pl-3">
+            <nav
+              aria-label="Table of contents"
+              className="mt-3 max-h-[calc(100vh-7rem)] space-y-1 overflow-y-auto border-l border-fd-border pl-3 pr-2"
+            >
               {toc.map((item) => {
                 const active = activeSectionId === item.id;
                 return (
@@ -266,7 +273,8 @@ export function ReportReader({
                     key={item.id}
                     href={`#${item.id}`}
                     className={cn(
-                      "block py-1 text-xs leading-snug transition-colors",
+                      "block py-1 leading-snug transition-colors",
+                      item.level === 3 ? "pl-3 text-[11px]" : "text-xs",
                       active
                         ? "font-semibold text-fd-primary"
                         : "text-fd-muted-foreground hover:text-fd-foreground",
@@ -284,6 +292,17 @@ export function ReportReader({
               {blocks.map((block, idx) => {
                 const bKey = `b-${idx}`;
                 if (block.type === "heading") {
+                  if (block.level === 3) {
+                    return (
+                      <h3
+                        key={block.id}
+                        id={block.id}
+                        className="font-serif scroll-mt-20 pt-4 text-[clamp(1.06rem,1.65vw,1.22rem)] leading-snug font-semibold tracking-tight text-fd-foreground"
+                      >
+                        {block.text}
+                      </h3>
+                    );
+                  }
                   return (
                     <h2
                       key={block.id}
