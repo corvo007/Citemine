@@ -188,3 +188,13 @@
 - 第 2 步改了做法：清单是 `resources/local-models.json`，下载由应用自己在运行时做（`src/Lib/LocalModels/`），不另写构建期的 `fetch-models.mjs`。开发环境同样下载到仓库 `data/models/`，`yarn setup` 不用取模型。
 - 打包与 CI 已不再拉 LFS：`package.yml`、CircleCI 两个桌面作业与 `docker.yml` 都去掉了 `lfs` / `git lfs pull`，因为安装包与 Docker 镜像都不再带模型。
 - **12-05 第 3、4 步也已做，不等拆仓库**（用户：「移除仓库的lfs文件，然后清理lfs依赖」）：`resources/models/` 从仓库删除，`.gitattributes` 与四个 LFS git hook 一并删除，本仓库 `.git/config` 的 LFS 段已清。克隆与拉取不再需要 git-lfs。`tokenizer-fixture.jsonl`（验收用，不进安装包）移到 `scripts/fixtures/discourse-tokenizer-fixture.jsonl`。历史提交与 GitHub 上的 LFS 存储里仍有这些文件，只有改写历史并删除远端 LFS 对象才能清掉，没有做。
+
+## 9. 12-05 补充：致谢与上游署名
+
+用户 12-05 要求把产品参考过的论文与来源整理成发布时的致谢。整理结果见 `docs/research/2026-12-05-credits-and-references.md`：272 篇论文、36 个开源项目、36 个数据服务可公开列出，每条附一句影响了哪个决定。尚未改 README 与文档站，待讨论。
+
+发布前必须处理（来自该文档 §4）：
+- `src/Services/Query/DeepResearch/ReviewPrompts.ts:85` 的审稿纪律注明改编自 CC BY-NC 4.0 的项目，与 AGPL 不兼容，要改写并删去「adapted from」。
+- pytr、awswaf、scihub-cli（均为 MIT）移植过代码，署名写在代码注释与第三方许可证清单，不进公开致谢页。
+- ClinicalTrials.gov、EU CTR、Human Protein Atlas、GEO 的条款要求在显示其数据的地方注明来源，需核对报告与证据卡片。
+- README 补齐未列出的数据机构与 arXiv 规定的致谢句。

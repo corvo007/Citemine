@@ -1,0 +1,2992 @@
+[
+ {
+  "repo": "7shoe/adaparse",
+  "display_name": "AdaParse",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:214"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "abdullahatrash/epo-ops-sdk",
+  "display_name": "epo-ops-sdk",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-30-epo-ops-api-evaluation.md:527"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "aiming-lab/autoresearchclaw",
+  "display_name": "AutoResearchClaw",
+  "role": "knowledge_distilled",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-05-domain-knowledge-distillation.md:851"
+  ],
+  "influence_zh": "提炼其引用校验级联规则，用于引用核查提示词。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "akariasai/openscholar",
+  "display_name": "OpenScholar",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-20-competitor-recheck.md:59",
+   "docs/research/2026-10-20-openscholar-component-integration.md:51"
+  ],
+  "influence_zh": "借鉴“只引用直接支持陈述的证据”的引用要求，用于快搜提示词。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "allenai/ai2-scholarqa-lib",
+  "display_name": "Ai2 Scholar QA",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-20-competitor-recheck.md:60",
+   "docs/research/2026-10-21-query-understanding-best-practices.md:14"
+  ],
+  "influence_zh": "借鉴其查询预处理的语义与关键词双路改写，失败时回退原问题。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "allenai/asta-paper-finder",
+  "display_name": "Asta PaperFinder",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/reports/2026-10-21-query-planning-improvements.md:9",
+   "docs/research/2026-10-21-asta-search-insights-positioning.md:18"
+  ],
+  "influence_zh": "借鉴其查询问题分析思路，用于快搜查询规划。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "allenai/olmocr",
+  "display_name": "olmOCR",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-25-pdf-extraction-benchmark.md:259"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "allenai/openscilm",
+  "display_name": "openscilm",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-20-openscholar-component-integration.md:51"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "allenai/papermage",
+  "display_name": "papermage",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:1161"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "allenai/s2orc-doc2json",
+  "display_name": "s2orc-doc2json",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-18-chunk-quality-redesign.md:506"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "allenai/science-parse",
+  "display_name": "science-parse",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:1177"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "anomalyco/opencode",
+  "display_name": "opencode",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-02-tool-call-markup-leak.md:53"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "anthropics/claude-code",
+  "display_name": "Claude Code",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-distribution-design.md:52",
+   "docs/plans/2026-04-27-context-compaction-redesign.md:83"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "anthropics/knowledge-work-plugins",
+  "display_name": "Anthropic Bio Research 插件",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-19-official-bioscience-plugin-review.md:9"
+  ],
+  "influence_zh": "评估过其生物研究插件的连接器与清单设计，未直接采用。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "anthropics/life-sciences",
+  "display_name": "Anthropic Life Sciences 插件",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-19-official-bioscience-plugin-review.md:10"
+  ],
+  "influence_zh": "评估过其临床试验与 ChEMBL 插件清单，未直接采用。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "aorizondo/opencode-claude-code-acpbridge",
+  "display_name": "opencode-claude-code-acpbridge",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md:74"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "apify/impit",
+  "display_name": "impit",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:89"
+  ],
+  "influence_zh": "HTTP 客户端，模拟浏览器 TLS 指纹。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "arize-ai/openinference",
+  "display_name": "OpenInference",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-23-trace-observability-redesign.md:544"
+  ],
+  "influence_zh": "参考其对重排环节的记录字段定义，用于过程追踪的设计。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "arize-ai/phoenix",
+  "display_name": "Arize Phoenix",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-22-pipeline-tracing-design.md:45"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "artifexsoftware/mupdf",
+  "display_name": "MuPDF",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "packages/docext/CLAUDE.md:8",
+   "packages/docext/src/index.ts:231"
+  ],
+  "influence_zh": "docext 内嵌的 PDF 渲染与文字提取库。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "asreview/asreview",
+  "display_name": "ASReview",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-20-feedback-learning-asreview.md:27",
+   "docs/research/attachments/feedback-learning-2026-10-20/README.md:29"
+  ],
+  "influence_zh": "参考其反馈学习的操作设计，如“有用”“不符合”“待判断”三类标签。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "asreview/synergy-dataset",
+  "display_name": "SYNERGY 数据集",
+  "role": "model_or_data_used",
+  "license": "CC0-1.0",
+  "evidence": [
+   "docs/research/2026-10-20-feedback-learning-asreview.md:206"
+  ],
+  "influence_zh": "用于反馈学习实验评测的公开数据集，索引固定在指定版本。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "assafelovic/gpt-researcher",
+  "display_name": "GPT-Researcher",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-16-phase-8-design-document.md:144",
+   "docs/research/2026-03-26-dr-report-generation-research.md:353"
+  ],
+  "influence_zh": "借鉴分节写作时的上下文追踪机制，减少章节间重复。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "aurelio-labs/semantic-router",
+  "display_name": "Semantic Router",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-24-query-routing-and-library-analysis.md:687"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "autosurvey-968/autosurvey",
+  "display_name": "AutoSurvey",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-24-query-routing-and-library-analysis.md:691"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "badlogic/pi-mono",
+  "display_name": "pi-mono",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-16-phase-8-design-document.md:994"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "berriai/litellm",
+  "display_name": "LiteLLM",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-26-settings-redesign.md:357"
+  ],
+  "influence_zh": "早期方案曾用其模型能力数据文件，现改用 OpenRouter 模型列表接口，代码中已不再使用。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "block/goose",
+  "display_name": "Goose",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-distribution-design.md:592"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "bobld/documentlayoutanalysis",
+  "display_name": "DocumentLayoutAnalysis",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:756"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "bogdanfinn/tls-client",
+  "display_name": "tls-client",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-07-23-s2-internal-api-revalidation-recovered.md:371"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "bojone/papers.cool",
+  "display_name": "papers.cool",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-18-agentero-coolpapers-competitor-scan.md:4"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "bpampuch/pdfmake",
+  "display_name": "pdfmake",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-26-answer-copy-and-export.md:173"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "brooooooklyn/rust-to-nodejs-overhead-benchmark",
+  "display_name": "rust-to-nodejs-overhead-benchmark",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:768"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "bruc3van/awesome-dsh-plugin-pro",
+  "display_name": "awesome-dsh-plugin-pro",
+  "role": "irrelevant",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-30-agentero-launch-growth-teardown.md:130"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "bytedance-bandai/reportbench",
+  "display_name": "ReportBench",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-29-academic-agent-benchmark-survey.md:309"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "cherryhq/cherry-studio",
+  "display_name": "Cherry Studio",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-26-settings-redesign.md:353"
+  ],
+  "influence_zh": "参考其模型服务商类型定义与设置界面结构。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "chonkie-inc/chonkie",
+  "display_name": "Chonkie",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-rag-chunk-quality-survey.md:395"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "chrisryugj/kordoc",
+  "display_name": "kordoc",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-babeldoc-architecture-analysis.md:189"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "clawbio/clawbio",
+  "display_name": "ClawBio",
+  "role": "knowledge_distilled",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-05-domain-knowledge-distillation.md:858"
+  ],
+  "influence_zh": "提炼其药物基因组学五步流程与基因解读的领域知识，用于药学相关提示词。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "clickhouse/clickhouse",
+  "display_name": "ClickHouse",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-multi-device-sync-design.md:74"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "cline/cline",
+  "display_name": "Cline",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-distribution-design.md:54"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "cloakhq/cloakbrowser",
+  "display_name": "CloakBrowser",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-05-11-cloakbrowser-evaluation.md:13"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "cloudflare/cloudflared",
+  "display_name": "cloudflared",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-multi-device-sync-design.md:71"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "cnighswonger/claude-code-cache-fix",
+  "display_name": "claude-code-cache-fix",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-30-cache-hit-rate-investigation.md:51"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "comfy-org/desktop",
+  "display_name": "ComfyUI Desktop",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md:270"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "commandcodeai/command-code",
+  "display_name": "Command Code",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-02-tool-call-markup-leak.md:51"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "connor4312/cockatiel",
+  "display_name": "cockatiel",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-29-http-retry-middleware-redesign.md:613"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "corvo007/citemine",
+  "display_name": "CiteMine",
+  "role": "own_project",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-20-main-branch-integration.md:16",
+   "docs/research/2026-10-20-feedback-learning-asreview.md:207"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "corvo007/miosub",
+  "display_name": "MioSub",
+  "role": "own_project",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-31-miosub-gtm-methodology.md:401"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "ctrlspice/otel-desktop-viewer",
+  "display_name": "otel-desktop-viewer",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-22-pipeline-tracing-design.md:808"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "cverluise/patcit",
+  "display_name": "PatCit",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-30-patent-pharma-linkage-survey.md:213"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "cyanheads/clinicaltrialsgov-mcp-server",
+  "display_name": "ClinicalTrials.gov MCP Server",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-07-20-domain-database-integration-design.md:56",
+   "docs/research/2026-03-30-domain-database-survey.md:669"
+  ],
+  "influence_zh": "参考其 ClinicalTrials.gov 查询构造、字段映射与部分成功的错误处理，用于数据库接入设计。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "datalab-to/marker",
+  "display_name": "Marker",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-18-chunk-quality-redesign.md:508",
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:499"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "datalab-to/surya",
+  "display_name": "Surya",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:282"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "deepdoctection/deepdoctection",
+  "display_name": "deepdoctection",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:216"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "deepseek-ai/deepseek-harness",
+  "display_name": "deepseek-harness",
+  "role": "irrelevant",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-30-agentero-launch-growth-teardown.md:130"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "deepseek-ai/deepseek-v3",
+  "display_name": "deepseek-v3",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-02-tool-call-markup-leak.md:12"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "depthfirstdisclosures/nginx-rift",
+  "display_name": "nginx-rift",
+  "role": "irrelevant",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-05-15-premise-drift-cross-domain-case-study.md:207"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "diegomura/react-pdf",
+  "display_name": "react-pdf",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-26-answer-copy-and-export.md:173"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "docling-project/docling",
+  "display_name": "Docling",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-25-pdf-extraction-benchmark.md:258",
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:516"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "docling-project/docling-core",
+  "display_name": "docling-core",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-rag-chunk-quality-survey.md:391"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "docling-project/docling-parse",
+  "display_name": "docling-parse",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-25-local-pdf-extraction.md:317"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "dolanmiu/docx",
+  "display_name": "docx",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "frontend/package.json:25"
+  ],
+  "influence_zh": "前端导出 Word 文档时使用其 docx 库，生成 .docx 文件。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "dopaminedriven/pdfdown",
+  "display_name": "pdfdown",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:765"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "ekoopmans/html2pdf.js",
+  "display_name": "html2pdf.js",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-26-answer-copy-and-export.md:171"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "en/copilot",
+  "display_name": "copilot",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md:67"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "evanw/esbuild",
+  "display_name": "esbuild",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:114"
+  ],
+  "influence_zh": "构建打包工具，用于前端与后端产物的编译。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "evomap/evolver",
+  "display_name": "Evolver",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-16-agent-self-evolution-landscape-and-akari-retrospective.md:302"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "exafunction/codeium",
+  "display_name": "Codeium",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-distribution-design.md:594"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "facebookresearch/nougat",
+  "display_name": "Nougat",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:284"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "ferru97/pypaperbot",
+  "display_name": "PyPaperBot",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md:66"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "firecrawl/pdf-inspector",
+  "display_name": "pdf-inspector",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:206"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "flarelabs-net/pino-roll",
+  "display_name": "pino-roll",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:100"
+  ],
+  "influence_zh": "日志按大小滚动归档，服务于守护进程的日志文件管理。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "flaresolverr/flaresolverr",
+  "display_name": "FlareSolverr",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md:67"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "foliojs/pdfkit",
+  "display_name": "PDFKit",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-26-answer-copy-and-export.md:172"
+  ],
+  "influence_zh": "评估过其字体子集化方式，导出方案未采用。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "freedomintelligence/openclaw-medical-skills",
+  "display_name": "OpenClaw-Medical-Skills",
+  "role": "knowledge_distilled",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-05-domain-knowledge-distillation.md:860"
+  ],
+  "influence_zh": "提炼其临床指南查询的领域知识，用于临床指南类数据库的检索设计。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "fullstackretrieval-com/retrievaltutorials",
+  "display_name": "RetrievalTutorials",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-29-chunking-strategy-survey.md:57"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "funstory-ai/babeldoc",
+  "display_name": "BabelDOC",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-babeldoc-architecture-analysis.md:4"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "future-house/aviary",
+  "display_name": "Aviary",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-29-academic-agent-benchmark-survey.md:396"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "future-house/lab-bench",
+  "display_name": "LAB-Bench",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-29-academic-agent-benchmark-survey.md:100"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "future-house/ldp",
+  "display_name": "LDP",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-29-academic-agent-benchmark-survey.md:397"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "future-house/paper-qa",
+  "display_name": "PaperQA2",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-online-search-pipeline-fixes.md:539",
+   "docs/plans/2026-04-18-chunk-quality-redesign.md:507"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "gchenfc/sci-hub-now",
+  "display_name": "Sci-Hub Now!",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-24-browser-download-comparative-analysis.md:162"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "genomoncology/biomcp",
+  "display_name": "BioMCP",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-self-contained-domain-databases.md:218",
+   "docs/research/2026-10-19-domain-query-skills-and-open-source-review.md:28"
+  ],
+  "influence_zh": "借鉴按含义命名分节、默认摘要卡与完整结构返回的做法，用于数据库查询结果的呈现。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "getsentry/sentry-javascript",
+  "display_name": "Sentry JavaScript SDK",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:72"
+  ],
+  "influence_zh": "遥测与崩溃上报 SDK，用于错误追踪，经过脱敏后发送。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "github/copilot-sdk",
+  "display_name": "Copilot SDK",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md:38"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "google-gemini/gemini-cli",
+  "display_name": "Gemini CLI",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-distribution-design.md:589"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "googlechrome/chrome-extensions-samples",
+  "display_name": "chrome-extensions-samples",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-05-17-browser-extension-elsevier-handoff.md:179"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "googlechromelabs/chrome-for-testing",
+  "display_name": "chrome-for-testing",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-24-s2-internal-405-and-profile-refresh.md:66"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "greatv/oar-ocr",
+  "display_name": "oar-ocr",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:763"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "guanmo-ai/awesome-x-growth",
+  "display_name": "awesome-x-growth",
+  "role": "irrelevant",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-28-personal-blog-writing-references.md:33"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "gutenye/ocr",
+  "display_name": "@gutenye/ocr",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:294"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "honojs/middleware",
+  "display_name": "Hono 中间件",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:66"
+  ],
+  "influence_zh": "Hono 中间件（校验与 OpenAPI 文档），用于 HTTP 路由。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "hovduc/ppocrv5-onnx",
+  "display_name": "ppocrv5-onnx",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:296"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "huggingface/optimum",
+  "display_name": "optimum",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:287"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "imbad0202/academic-research-skills",
+  "display_name": "Academic Research Skills",
+  "role": "code_ported",
+  "license": "CC-BY-NC-4.0",
+  "evidence": [
+   "src/Services/Query/DeepResearch/ReviewPrompts.ts:85"
+  ],
+  "influence_zh": "移植其审稿纪律中的几条要求，用于深度研究的审稿提示词。",
+  "include": false,
+  "public_risk": false,
+  "_pending": "CC BY-NC 4.0，与 AGPL 不兼容"
+ },
+ {
+  "repo": "infiniflow/ragflow",
+  "display_name": "RAGFlow",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-rag-chunk-quality-survey.md:396"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "intikhab49/pdf-cpu-bench",
+  "display_name": "pdf-cpu-bench",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:203"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "ip-tools/python-epo-ops-client",
+  "display_name": "python-epo-ops-client",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-30-epo-ops-api-evaluation.md:530"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "iyulab/unpdf",
+  "display_name": "unpdf (iyulab)",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:207"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "j4k0xb/webcrack",
+  "display_name": "webcrack",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-26-thin-client-server-acquisition.md:51"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "jaidedai/easyocr",
+  "display_name": "EasyOCR",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:288"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "javascript-obfuscator/javascript-obfuscator",
+  "display_name": "javascript-obfuscator",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-24-code-protection-and-distribution-strategy.md:296"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "jehna/humanify",
+  "display_name": "humanify",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-26-thin-client-server-acquisition.md:53"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "jonathanyly/awswaf-solver-api",
+  "display_name": "awswaf-solver-api",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-27-s2-internal-api-reverse-engineering.md:516"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "julheg/euclinicaltrials.py",
+  "display_name": "euclinicaltrials.py",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-30-domain-database-survey.md:667"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "k-dense-ai/scientific-agent-skills",
+  "display_name": "K-Dense Scientific Agent Skills",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-self-contained-domain-databases.md:218",
+   "docs/research/2026-10-19-domain-query-skills-and-open-source-review.md:27"
+  ],
+  "influence_zh": "借鉴其数据库查询技能中的检索范围、计数核对与字段出处要求。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "k-yle/pdf-to-img",
+  "display_name": "pdf-to-img",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-25-local-pdf-extraction.md:422"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "kaliiiiiiiiii-vinyzu/patchright-python",
+  "display_name": "Patchright (Python)",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-24-browser-download-design.md:503",
+   "docs/research/2026-05-17-browser-extension-elsevier-handoff.md:66"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "kepano/defuddle",
+  "display_name": "Defuddle",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:80"
+  ],
+  "influence_zh": "网页正文提取库，用于在线获取页面的正文内容。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "kermitt2/grobid",
+  "display_name": "GROBID",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-25-pdf-extraction-benchmark.md:260",
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:534"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "kreuzberg-dev/kreuzberg",
+  "display_name": "Kreuzberg",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:1025"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "kromtar/easyocr-onnx",
+  "display_name": "EasyOCR-ONNX",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:289"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "lance-format/lance",
+  "display_name": "lance",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-30-lancedb-storage-compression.md:234"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "lancedb/lancedb",
+  "display_name": "LanceDB",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:69"
+  ],
+  "influence_zh": "LanceDB 向量数据库，存放段落级向量并支持近似最近邻检索。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "langchain-ai/deepagents",
+  "display_name": "Deep Agents",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-27-agent-todo-planning-systems.md:184"
+  ],
+  "influence_zh": "参考其待办清单机制的设计，用于深度研究中的任务规划。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "langchain-ai/langchain",
+  "display_name": "LangChain",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-27-agent-todo-planning-systems.md:184",
+   "docs/research/2026-04-01-rag-chunk-quality-survey.md:387"
+  ],
+  "influence_zh": "借鉴其待办清单机制中对单批次重复调用的拒绝规则，用于任务规划。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "langchain-ai/langgraph",
+  "display_name": "LangGraph",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-29-http-retry-middleware-redesign.md:623"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "langchain-ai/langsmith-sdk",
+  "display_name": "LangSmith SDK",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-23-trace-observability-redesign.md:549"
+  ],
+  "influence_zh": "参考其运行记录的字段划分，用于过程追踪的设计。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "langchain-ai/open_deep_research",
+  "display_name": "Open Deep Research",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-16-phase-8-design-document.md:993",
+   "docs/research/2026-03-25-dr-agent-behavior-optimization.md:202"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "laurent22/joplin",
+  "display_name": "Joplin",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-multi-device-sync-design.md:77"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "lcandy2/webvpn-converter",
+  "display_name": "webvpn-converter",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-24-browser-download-design.md:108",
+   "docs/plans/2026-11-30-institution-proxy-presets.md:16"
+  ],
+  "influence_zh": "参考其高校 WebVPN 清单与地址转换方法，用于高校代理预设的设计。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "leovan/scihubeva",
+  "display_name": "SciHubEVA",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md:63"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "lexiforest/curl_cffi",
+  "display_name": "curl_cffi",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-25-acquisition-optimization-roadmap.md:437",
+   "docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md:227"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "lm-sys/routellm",
+  "display_name": "RouteLLM",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-24-query-routing-and-library-analysis.md:681"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "lovell/sharp",
+  "display_name": "sharp",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "desktop/scripts/preflight.mjs:4"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "maou-shonen/hono-pino",
+  "display_name": "hono-pino",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-06-logging-redesign.md:850"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "mattmarx/reliance_on_science",
+  "display_name": "Reliance on Science",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-30-patent-database-survey.md:543"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "mdn/browser-compat-data",
+  "display_name": "browser-compat-data",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-26-answer-copy-and-export.md:168"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "messense/mupdf-rs",
+  "display_name": "mupdf-rs",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-24-code-protection-and-distribution-strategy.md:301"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "microsoft/onnxruntime",
+  "display_name": "ONNX Runtime",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-25-local-pdf-extraction.md:427",
+   "docs/plans/2026-05-06-ocr-pipeline-upgrade-design.md:624"
+  ],
+  "influence_zh": "docext 随包分发的推理运行时，运行版面、表格与语篇模型。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "microsoft/playwright",
+  "display_name": "Playwright",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "desktop/scripts/smoke.mjs:8"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "mims-harvard/tooluniverse",
+  "display_name": "ToolUniverse",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-self-contained-domain-databases.md:218",
+   "docs/research/2026-10-19-domain-query-skills-and-open-source-review.md:29"
+  ],
+  "influence_zh": "借鉴其临床试验数据库的分页做法，并要求被省略的内容仍可读回。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "minio/minio",
+  "display_name": "MinIO",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-multi-device-sync-design.md:74"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "mixmark-io/turndown",
+  "display_name": "Turndown",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-online-search-pipeline-fixes.md:529"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "modelcontextprotocol/modelcontextprotocol",
+  "display_name": "modelcontextprotocol",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-distribution-design.md:602"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "modelcontextprotocol/typescript-sdk",
+  "display_name": "MCP TypeScript SDK",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:70"
+  ],
+  "influence_zh": "MCP TypeScript SDK，用于实现 CiteMine 的 MCP 服务端接口。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "modesty/pdf2json",
+  "display_name": "pdf2json",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-babeldoc-architecture-analysis.md:187"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "mozilla/pdf.js",
+  "display_name": "PDF.js",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "frontend/package.json:31"
+  ],
+  "influence_zh": "前端 PDF 预览渲染库，用于在界面中展示原文 PDF。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "mozilla/readability",
+  "display_name": "Readability",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-online-search-pipeline-fixes.md:43"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "nirdiamant/rag_techniques",
+  "display_name": "RAG Techniques",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-29-chunking-strategy-survey.md:80"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "nodejs/node",
+  "display_name": "Node.js",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-distribution-design.md:455",
+   "docs/research/2026-04-01-single-executable-packaging.md:367"
+  ],
+  "influence_zh": "运行时环境，应用经 Node.js SEA 方式打包分发。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "nodejs/node-addon-api",
+  "display_name": "node-addon-api",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "packages/docext/package.json:26"
+  ],
+  "influence_zh": "docext 原生插件的 N-API C++ 封装。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "nodejs/undici",
+  "display_name": "undici",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-25-acquisition-optimization-roadmap.md:207",
+   "docs/plans/2026-04-29-http-retry-middleware-redesign.md:609"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "nodeshift/opossum",
+  "display_name": "opossum",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-29-http-retry-middleware-redesign.md:612"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "notofonts/noto-cjk",
+  "display_name": "Noto CJK",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-26-answer-copy-and-export.md:319",
+   "docs/research/2026-10-26-answer-copy-and-export.md:175"
+  ],
+  "influence_zh": "评估过用于导出 PDF 的中文字体方案，未采用。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "nousresearch/hermes-agent",
+  "display_name": "Hermes Agent",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-27-chatgpt-sign-in-evaluation.md:74",
+   "docs/research/2026-04-16-agent-self-evolution-landscape-and-akari-retrospective.md:303"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "nousresearch/hermes-agent-self-evolution",
+  "display_name": "hermes-agent-self-evolution",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-16-agent-self-evolution-landscape-and-akari-retrospective.md:304"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "npm/npmlog",
+  "display_name": "npmlog",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-06-logging-redesign.md:43"
+  ],
+  "influence_zh": "借鉴其运维日志写入标准错误输出的约定，用于命令行的进度与警告输出。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "nuxt/telemetry",
+  "display_name": "Nuxt Telemetry",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-29-telemetry-and-crash-reporting.md:68"
+  ],
+  "influence_zh": "借鉴遥测的默认策略：首次提示、DO_NOT_TRACK 与调试模式。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "obra/superpowers",
+  "display_name": "Superpowers",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-29-research-driven-design-skill.md:173",
+   "docs/research/2026-03-29-coding-agent-plan-mode-survey.md:87"
+  ],
+  "influence_zh": "参考其方案讨论与计划编写的技能框架，用于调研驱动设计的工作流程。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "oclif/core",
+  "display_name": "oclif",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-06-logging-redesign.md:43"
+  ],
+  "influence_zh": "借鉴命令行工具的输出体验约定，用于 CLI 的提示与状态输出。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "ollama/ollama",
+  "display_name": "Ollama",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-distribution-design.md:529"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "openai/plugins",
+  "display_name": "OpenAI 生命科学插件",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-self-contained-domain-databases.md:218",
+   "docs/research/2026-10-19-official-bioscience-plugin-review.md:7"
+  ],
+  "influence_zh": "借鉴其来源指南、实体约束与搜索读取分工的设计，用于数据库查询的接入。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "openclaw/openclaw",
+  "display_name": "openclaw",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-02-tool-call-markup-leak.md:39"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "opendatalab/mineru",
+  "display_name": "MinerU",
+  "role": "code_ported",
+  "license": "NOASSERTION",
+  "evidence": [
+   "src/Providers/OCR/ParaSplit.ts",
+   "src/Providers/OCR/TextAssembler.ts"
+  ],
+  "influence_zh": "移植其段落切分与文本拼接逻辑，用于本地 PDF 提取后的段落整理。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "opendatalab/mineru-popo",
+  "display_name": "MinerU-Popo",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:213"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "opendatalab/omnidocbench",
+  "display_name": "OmniDocBench",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-25-pdf-extraction-benchmark.md:256",
+   "docs/research/2026-03-28-local-ocr-model-survey.md:297"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "opendataloader-project/opendataloader-bench",
+  "display_name": "OpenDataLoader Bench",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:205"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "opendataloader-project/opendataloader-pdf",
+  "display_name": "OpenDataLoader PDF",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:1077"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "openhands/openhands",
+  "display_name": "OpenHands",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-27-agent-todo-planning-systems.md:146"
+  ],
+  "influence_zh": "借鉴大模型压缩上下文时以结构化输出保留待办事项的思路。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "orionw/followir",
+  "display_name": "FollowIR",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-18-reranker-model-source-survey.md:93"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "ossianaa/node-libcurl",
+  "display_name": "node-libcurl",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md:224"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "ourresearch/unpaywall-extension",
+  "display_name": "Unpaywall Extension",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-24-browser-download-comparative-analysis.md:137"
+  ],
+  "influence_zh": "作为开放获取查找方案的对比对象，未采用。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "oven-sh/bun",
+  "display_name": "Bun",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-17-bun-runtime-compatibility.md:39"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "oxidane-bot/scihub-cli",
+  "display_name": "scihub-cli",
+  "role": "code_ported",
+  "license": "MIT",
+  "evidence": [
+   "src/Lib/Acquisition/HtmlChallengeDetector.ts",
+   "src/Lib/Acquisition/PaywallHosts.ts"
+  ],
+  "influence_zh": "移植其反爬与付费墙页面检测规则，用于获取流程中识别挑战页。",
+  "include": true,
+  "public_risk": true
+ },
+ {
+  "repo": "paddlepaddle/paddleocr",
+  "display_name": "PaddleOCR",
+  "role": "model_or_data_used",
+  "license": "Apache-2.0",
+  "evidence": [
+   "packages/docext/CLAUDE.md:9"
+  ],
+  "influence_zh": "其版面检测模型 PP-DocLayoutV3 在本地运行，用于 PDF 版面检测。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "patent-dev/epo-ops",
+  "display_name": "epo-ops",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-30-epo-ops-api-evaluation.md:528"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "phiresky/sqlite-zstd",
+  "display_name": "sqlite-zstd",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-dr-event-storage-dedup.md:247"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "piebald-ai/claude-code-system-prompts",
+  "display_name": "Claude Code 系统提示词集",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-27-agent-todo-planning-systems.md:95"
+  ],
+  "influence_zh": "参考其待办规划类提示词的写法，用于深度研究的任务规划提示。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "pinojs/pino",
+  "display_name": "pino",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:97"
+  ],
+  "influence_zh": "结构化日志库，服务端日志的基础输出实现。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "pinojs/pino-abstract-transport",
+  "display_name": "pino-abstract-transport",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:98"
+  ],
+  "influence_zh": "日志传输层的抽象接口，用于把日志写入文件与其他输出目标。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "pinojs/pino-pretty",
+  "display_name": "pino-pretty",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:99"
+  ],
+  "influence_zh": "开发环境的日志格式化工具，使控制台日志便于阅读。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "pinojs/sonic-boom",
+  "display_name": "SonicBoom",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-06-logging-redesign.md:864"
+  ],
+  "influence_zh": "参考其直接写入输出流的实现方式，用于控制台日志的改写。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "pipecat-ai/pipecat",
+  "display_name": "Pipecat",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-27-context-compaction-redesign.md:85"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "pipeworx-io/mcp-eu-ctis",
+  "display_name": "mcp-eu-ctis",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-20-regional-database-integration.md:20"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "poco-ai/agentero",
+  "display_name": "Agentero",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-30-institution-proxy-presets.md:17",
+   "docs/research/2026-11-18-agentero-coolpapers-competitor-scan.md:4"
+  ],
+  "influence_zh": "借鉴其机构代理预设的数据格式与代理类型划分，用于高校代理预设的设计。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "poco-ai/agentero-dsh-plugin",
+  "display_name": "Agentero DSH Plugin",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-30-agentero-launch-growth-teardown.md:130"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "poco-ai/poco-claw",
+  "display_name": "Poco Claw",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-30-agentero-launch-growth-teardown.md:130"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "prebuild/prebuild",
+  "display_name": "prebuild",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-05-10-docext-package-extraction.md:513"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "prebuild/prebuildify",
+  "display_name": "prebuildify",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-05-10-docext-package-extraction.md:512"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "princeton-nlp/alce",
+  "display_name": "ALCE",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-29-academic-agent-benchmark-survey.md:361"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "pykeio/ort",
+  "display_name": "ort",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:764"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "pytr-org/pytr",
+  "display_name": "pytr",
+  "role": "code_ported",
+  "license": "MIT",
+  "evidence": [
+   "src/Providers/Clients/SemanticScholarWaf.ts",
+   "src/Providers/Search/SemanticScholarInternal.ts:18"
+  ],
+  "influence_zh": "移植其 WAF 求解算法，用于 Semantic Scholar 内部接口的请求校验。",
+  "include": true,
+  "public_risk": true
+ },
+ {
+  "repo": "qwenlm/qwen3-embedding",
+  "display_name": "Qwen3-Embedding",
+  "role": "model_or_data_used",
+  "license": null,
+  "evidence": [
+   "docs/architecture.md:9"
+  ],
+  "influence_zh": "默认文本向量模型，用于段落语义检索与聚类。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "qwenlm/qwen3-vl-embedding",
+  "display_name": "Qwen3-VL-Embedding",
+  "role": "model_or_data_used",
+  "license": "Apache-2.0",
+  "evidence": [
+   "docs/architecture.md:9"
+  ],
+  "influence_zh": "视觉语言向量模型，曾作为段落向量化的候选与默认配置。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "radix-ui/primitives",
+  "display_name": "Radix UI",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "frontend/package.json:16"
+  ],
+  "influence_zh": "前端无样式交互组件库，用于对话框、下拉菜单等界面控件。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "rapidai/paddleocrmodelconvert",
+  "display_name": "PaddleOCRModelConvert",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:293"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "rapidai/rapidocr",
+  "display_name": "RapidOCR",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:292"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "rapidai/rapidocronnx",
+  "display_name": "RapidOCR-ONNX",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-25-local-pdf-extraction.md:343"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "rapidai/tablestructurerec",
+  "display_name": "TableStructureRec",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-25-local-pdf-extraction.md:43"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "rednote-hilab/dots.ocr",
+  "display_name": "dots.ocr",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:1418"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "remarkjs/remark-math",
+  "display_name": "remark-math",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "frontend/package.json:42"
+  ],
+  "influence_zh": "前端 Markdown 数学公式解析插件，用于渲染回答中的公式。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "researai/deepscientist",
+  "display_name": "DeepScientist",
+  "role": "knowledge_distilled",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-06-deepscientist-analysis.md:14"
+  ],
+  "influence_zh": "从其写作与检索技能文档中提炼领域知识，用于写作与检索环节的提示词。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "rimagination/scansci-pdf",
+  "display_name": "ScanSci-PDF",
+  "role": "design_reference",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-05-05-scansci-pdf-borrowing-list.md",
+   "docs/research/2026-06-21-scansci-pdf-architecture-comparison.md"
+  ],
+  "influence_zh": "借鉴其 DOI 前缀映射与下载源竞速的设计思路，涉及 Sci-Hub 镜像，不公开。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "ruanyf/weekly",
+  "display_name": "weekly",
+  "role": "irrelevant",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-30-agentero-launch-growth-teardown.md:130"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "run-llama/liteparse",
+  "display_name": "LiteParse",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-06-06-liteparse-evaluation.md:6"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "sanster/xy-cut",
+  "display_name": "xy-cut",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:755"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "scholarly-python-package/scholarly",
+  "display_name": "scholarly",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-15-google-scholar-investigation.md:61"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "scrapinghub/article-extraction-benchmark",
+  "display_name": "article-extraction-benchmark",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-09-online-search-pipeline-fixes.md:43"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "sgl-project/sglang",
+  "display_name": "SGLang",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-02-tool-call-markup-leak.md:50"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "shlokkhemani/openpoke",
+  "display_name": "OpenPoke",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-10-commercial-model-revision.md:240"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "sindresorhus/got",
+  "display_name": "got",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-29-http-retry-middleware-redesign.md:606"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "sindresorhus/ky",
+  "display_name": "ky",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-29-http-retry-middleware-redesign.md:607"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "siyuan-note/siyuan",
+  "display_name": "SiYuan",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-multi-device-sync-design.md:77"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "softonic/axios-retry",
+  "display_name": "axios-retry",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-29-http-retry-middleware-redesign.md:608"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "songquanpeng/one-api",
+  "display_name": "One-API",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-05-04-commercial-api-service-design.md:353"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "soricm/table-extraction-benchmark",
+  "display_name": "table-extraction-benchmark",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:212"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "spectrai-initiative/innoclaw",
+  "display_name": "InnoClaw",
+  "role": "knowledge_distilled",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-05-domain-knowledge-distillation.md:852"
+  ],
+  "influence_zh": "提炼其证据诚实性检查与综合结论的强度分级。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "sqdshguy/wreq-js",
+  "display_name": "wreq-js",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-27-s2-internal-api-reverse-engineering.md:529",
+   "docs/research/2026-07-23-s2-internal-api-revalidation-recovered.md:373"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "stanford-oval/storm",
+  "display_name": "STORM",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-26-dr-report-generation-research.md:360"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "stirling-tools/stirling-pdf",
+  "display_name": "Stirling-PDF",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md:66"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "styrowolf/layoutparser-ort",
+  "display_name": "layoutparser-ort",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:762"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "swe-agent/swe-agent",
+  "display_name": "SWE-agent",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-27-agent-todo-planning-systems.md:275"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "tailscale/tailscale",
+  "display_name": "Tailscale",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-multi-device-sync-design.md:70"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "tauri-apps/tauri",
+  "display_name": "Tauri",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-10-26-desktop-app-and-hosted-frontend.md:71"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "tencent/ncnn",
+  "display_name": "NCNN",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-05-06-ocr-pipeline-upgrade-design.md:625",
+   "docs/reports/2026-11-08-local-extraction-speedup-codex-review.md:141"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "tomdemeranville/8699224",
+  "display_name": "TomDemeranville DOI 出版商前缀数据",
+  "role": "code_ported",
+  "license": null,
+  "evidence": [
+   "src/Lib/Paper/DoiPrefix.ts"
+  ],
+  "influence_zh": "使用其 CrossRef 注册方前缀快照，作为 DOI 前缀与出版商对照数据。",
+  "include": true,
+  "public_risk": false
+ },
+ {
+  "repo": "traceloop/openllmetry",
+  "display_name": "OpenLLMetry",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-22-pipeline-tracing-design.md:794"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "tw93/weekly",
+  "display_name": "weekly",
+  "role": "irrelevant",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-28-personal-blog-writing-references.md:28"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "ucas-haoranwei/got-ocr2.0",
+  "display_name": "GOT-OCR 2.0",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:281"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "unjs/unpdf",
+  "display_name": "unpdf",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:1140"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "unstructured-io/unstructured",
+  "display_name": "Unstructured",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-rag-chunk-quality-survey.md:394"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "vectifyai/mafin2.5-financebench",
+  "display_name": "Mafin 2.5",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-03-pageindex-vectorless-rag-analysis.md:205"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "vectifyai/pageindex",
+  "display_name": "PageIndex",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-03-pageindex-vectorless-rag-analysis.md:5"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "vikparuchuri/marker",
+  "display_name": "Marker",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-25-pdf-extraction-benchmark.md:261"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "vitejs/vite",
+  "display_name": "Vite",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "frontend/package.json:7"
+  ],
+  "influence_zh": "前端开发服务器与构建工具，用于 React 前端的编译与热更新。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "vlcn-io/cr-sqlite",
+  "display_name": "cr-sqlite",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-11-23-multi-device-sync-design.md:76"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "voyage-ai/voyageai-python",
+  "display_name": "Voyage AI Python SDK",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-10-18-reranker-model-source-survey.md:65"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "vrajvyas11/multilingual_purejs_based_ocr",
+  "display_name": "Multilingual PureJS OCR",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-28-local-ocr-model-survey.md:295"
+  ],
+  "influence_zh": "评估过其纯 JavaScript OCR 实现，未采用。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "webreflection/linkedom",
+  "display_name": "linkedom",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:92"
+  ],
+  "influence_zh": "服务端轻量 DOM 解析库，用于解析网页与出版商页面的 HTML。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "wei-shaw/sub2api",
+  "display_name": "Sub2API",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-05-04-commercial-api-service-design.md:354"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "whdlgp/4cf8b9b366727ea8875ba03217803522",
+  "display_name": "4cf8b9b366727ea8875ba03217803522",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-03-25-local-pdf-extraction.md:434"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "wikit-ai/chunknorris",
+  "display_name": "ChunkNorris",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:215"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "wiselibs/better-sqlite3",
+  "display_name": "better-sqlite3",
+  "role": "runtime_dependency",
+  "license": null,
+  "evidence": [
+   "package.json:78"
+  ],
+  "influence_zh": "SQLite 元数据与 FTS5 存储。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "wong2/e0f34aac66caf890a332f7b6f9e2ba8f",
+  "display_name": "e0f34aac66caf890a332f7b6f9e2ba8f",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-03-27-agent-todo-planning-systems.md:95"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "xkiian/awswaf",
+  "display_name": "awswaf",
+  "role": "code_ported",
+  "license": "MIT",
+  "evidence": [
+   "src/Providers/Clients/SemanticScholarWaf.ts",
+   "src/Providers/Search/SemanticScholarInternal.ts:18"
+  ],
+  "influence_zh": "移植其 AWS WAF 挑战求解算法，用于 Semantic Scholar 内部接口。",
+  "include": true,
+  "public_risk": true
+ },
+ {
+  "repo": "yfedoseev/pdf_oxide",
+  "display_name": "pdf_oxide",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-01-document-post-processing-algorithms.md:760"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "ymtdzzz/otel-tui",
+  "display_name": "otel-tui",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/plans/2026-04-22-pipeline-tracing-design.md:809"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "yolow92/pagesift",
+  "display_name": "PageSift",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-23-pdf-parser-landscape-scan.md:202"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "yuan1z0825/nature-skills",
+  "display_name": "nature-skills",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-11-25-round3-social-competitor-scan.md:4"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "zaytoun/scihub.py",
+  "display_name": "scihub.py",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-23-scihub-ddos-guard-and-acquisition-optimization.md:65"
+  ],
+  "influence_zh": "涉及受限下载或验证码绕过的同类方案，仅作对比，未采用。",
+  "include": false,
+  "public_risk": true
+ },
+ {
+  "repo": "zeroclaw-labs/zeroclaw",
+  "display_name": "zeroclaw",
+  "role": "issue_or_doc_link",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-16-agent-self-evolution-landscape-and-akari-retrospective.md:316"
+  ],
+  "influence_zh": null,
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "zimoliao/scholaraio",
+  "display_name": "ScholarAIO",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-02-scholaraio-competitive-analysis.md:5"
+  ],
+  "influence_zh": "竞品或候选方案，评估后未采用，仅作功能与设计对比。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "zotero/translators",
+  "display_name": "Zotero Translators",
+  "role": "compared_only",
+  "license": null,
+  "evidence": [
+   "docs/research/2026-04-24-browser-download-comparative-analysis.md:302"
+  ],
+  "influence_zh": "评估过其站点翻译器方案，用于出版商页面元数据提取，未直接采用。",
+  "include": false,
+  "public_risk": false
+ },
+ {
+  "repo": "zotero/zotero-connectors",
+  "display_name": "Zotero Connectors",
+  "role": "code_ported",
+  "license": "AGPL-3.0",
+  "evidence": [
+   "extensions/citemine-connector/COPYING"
+  ],
+  "influence_zh": "移植浏览器扩展中的附件监视与出版商会话脚本，用于机构订阅下的全文获取。",
+  "include": true,
+  "public_risk": false
+ }
+]

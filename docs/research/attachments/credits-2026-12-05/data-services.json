@@ -1,0 +1,680 @@
+[
+ {
+  "service": "Semantic Scholar Academic Graph API",
+  "operator": "Allen Institute for AI (Ai2)",
+  "used_for_zh": "在线检索论文，批量查询元数据、参考文献与相关推荐，并按 DOI 查询开放获取 PDF 链接。",
+  "code_paths": [
+   "src/Providers/Clients/SemanticScholar.ts",
+   "src/Providers/Search/SemanticScholar.ts",
+   "src/Providers/PdfSource/OaDirect.ts"
+  ],
+  "terms_url": "https://www.semanticscholar.org/product/api/license",
+  "data_license": "S2 Data Licenses（按数据集而定，协议举例 CC BY-NC、ODC-BY）",
+  "attribution_required": "required",
+  "required_wording": "署名名称：“Semantic Scholar”；用 API 产出结果的科研论文须引用 “The Semantic Scholar Open Data Platform”",
+  "terms_quote": "Licensee will include an attribution to “Semantic Scholar” on its website or in any published materials for contributions from S2 through Licensee’s use of the API and/or S2 Data. For scientific publications prepared by Licensee using the API to produce results, Licensee will cite to The Semantic Scholar Open Data Platform.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "默认启用（搜索与参考文献）。协议原文只给出论文标题。若使用 SEMANTIC SCHOLAR 商标或 logo，须遵守 Ai2 品牌规范；只写文字名称不涉及。"
+ },
+ {
+  "service": "Semantic Scholar 网站内部接口（www.semanticscholar.org）",
+  "operator": "Allen Institute for AI (Ai2)",
+  "used_for_zh": "不经官方 API，模拟浏览器指纹并求解 AWS WAF 挑战后，调用网站自用接口做检索、按被引排序和读取参考文献列表。",
+  "code_paths": [
+   "src/Providers/Search/SemanticScholarInternal.ts",
+   "src/Providers/Search/SemanticScholarWebReferences.ts",
+   "src/Providers/Clients/SemanticScholarWeb.ts",
+   "src/Providers/Clients/SemanticScholarWaf.ts",
+   "src/Providers/Clients/SemanticScholarWebResults.ts",
+   "src/Providers/Clients/SemanticScholarBrowserProfile.ts"
+  ],
+  "terms_url": "https://allenai.org/terms",
+  "data_license": null,
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": true,
+  "public_risk": true,
+  "notes": "非官方内部接口。代码内置改编自 xKiian/awswaf 的 WAF 求解器，并从 googlechromelabs.github.io 获取 Chrome 版本号来模拟浏览器。Ai2 使用条款（2026-12-01 发布、2027-01-01 生效的新版，现行旧版未核对）写明：“You also must not abuse, harm, interfere with, or disrupt our Services, including, for example, ... bypassing any of our systems, security protocols, or protective measures.” 搜索用途默认关闭，但作为参考文献来源在 src/Types/ProviderSettings.ts 的 DEFAULT_REFERENCE_PROVIDERS 中默认启用。致谢只写 Semantic Scholar（对应官方 API）即可，不要提网站接口。"
+ },
+ {
+  "service": "OpenAlex API",
+  "operator": "OurResearch（非营利组织）",
+  "used_for_zh": "在线检索论文，读取参考文献与被引关系，并按期刊名查询期刊指标（Sources 端点）。",
+  "code_paths": [
+   "src/Providers/Search/OpenAlex.ts",
+   "src/Providers/Clients/OpenAlex.ts",
+   "src/Providers/Metadata/OpenAlexSource.ts"
+  ],
+  "terms_url": "https://help.openalex.org/access/pricing/",
+  "data_license": "CC0 1.0",
+  "attribution_required": "requested",
+  "required_wording": "Data from OpenAlex (openalex.org), CC0",
+  "terms_quote": "Attribution is welcome but not required; “Data from OpenAlex (openalex.org), CC0” is plenty.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "原文是“欢迎但不要求”，引号内是官方给出的建议写法。"
+ },
+ {
+  "service": "Unpaywall REST API",
+  "operator": "OurResearch（与 OpenAlex 同一团队，现共用数据库）",
+  "used_for_zh": "按 DOI 查询合法开放获取 PDF 的存放位置。",
+  "code_paths": [
+   "src/Providers/PdfSource/Unpaywall.ts"
+  ],
+  "terms_url": "https://unpaywall.org/legal/terms-of-service",
+  "data_license": "CC0 1.0",
+  "attribution_required": "none",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "服务条款（经 r.jina.ai 读取）中未找到署名条款。CC0 依据 https://help.openalex.org/access/overview/（把 Unpaywall 列为其产品之一）：“However you get it, all the data is free and open under CC0.” 请求须带 email 参数，限每天 100,000 次。默认未启用（默认 PDF 来源只有 oa_direct）。按机构算已由 README 的 OpenAlex 覆盖，但 README 未写 Unpaywall 名称。"
+ },
+ {
+  "service": "Crossref REST API",
+  "operator": "Crossref（非营利会员组织）",
+  "used_for_zh": "检索论文元数据，按 DOI 批量补全元数据和参考文献，并为 OpenCitations 返回的 DOI 补全题录。",
+  "code_paths": [
+   "src/Providers/Clients/CrossRef.ts",
+   "src/Providers/Search/CrossRef.ts",
+   "src/Providers/Search/OpenCitations.ts"
+  ],
+  "terms_url": "https://www.crossref.org/documentation/retrieve-metadata/rest-api/",
+  "data_license": "元数据多为事实，视为公有领域（CC0）；摘要版权归出版社或作者",
+  "attribution_required": "none",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "原文：“No sign-up is required to use the REST API, and almost none of the metadata is subject to copyright, and you may use it for any purpose. Some abstracts contained in the metadata may be subject to copyright by publishers or authors.” 许可说明（https://www.crossref.org/documentation/retrieve-metadata/）：“The majority of metadata is considered to be ‘facts’ which are not copyrightable and are thus in the public domain (CC0).” 请求带 mailto 进入 polite pool（src/Lib/HttpClient.ts）。"
+ },
+ {
+  "service": "OpenCitations Index API",
+  "operator": "OpenCitations（博洛尼亚大学开放学术元数据研究中心）",
+  "used_for_zh": "按 DOI 查询施引文献，再经 Crossref 补全题录。",
+  "code_paths": [
+   "src/Providers/Search/OpenCitations.ts",
+   "src/Services/Library/References.ts"
+  ],
+  "terms_url": "https://opencitations.net/about",
+  "data_license": "CC0 1.0",
+  "attribution_required": "none",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "原文：“The data held in any of the OpenCitations datasets are available under a Creative Commons public domain dedication (CC0).” 使用 OpenCitations 商标须遵守其商标政策。"
+ },
+ {
+  "service": "arXiv API 与 PDF",
+  "operator": "arXiv（Cornell University）",
+  "used_for_zh": "通过 export.arxiv.org 检索预印本，并从 arxiv.org 下载 PDF。",
+  "code_paths": [
+   "src/Providers/Search/ArXiv.ts",
+   "src/Lib/Acquisition/PreprintUrls.ts",
+   "src/Providers/Clients/SemanticScholar.ts",
+   "src/Providers/FullText/Selectors/Arxiv.ts"
+  ],
+  "terms_url": "https://info.arxiv.org/help/api/index.html",
+  "data_license": "元数据 CC0 1.0；论文全文按提交时所选许可",
+  "attribution_required": "requested",
+  "required_wording": "Thank you to arXiv for use of its open access interoperability.",
+  "terms_quote": "However, we do request that you acknowledge arXiv data usage with this statement: “Thank you to arXiv for use of its open access interoperability.” ... For all API users, ... Acknowledge arXiv data usage with this statement on your product: “Thank you to arXiv for use of its open access interoperability.”",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "原文用的是“we do request”，但同页面向所有 API 用户的清单把这句列为应做事项，建议按必须处理并逐字使用。同页要求不得以 arXiv 名称、logo、网址或配色暗示背书。API 使用条款（https://info.arxiv.org/help/api/tou.html）规定元数据适用 CC0、旧版 API 每 3 秒不超过 1 次请求，并禁止“Represent your project as endorsed or supported by arXiv.org without our permission.”"
+ },
+ {
+  "service": "ar5iv",
+  "operator": "KWARC 研究组（arXiv Labs 项目）",
+  "used_for_zh": "获取 arXiv 论文的 HTML 版本以抽取正文。",
+  "code_paths": [
+   "src/Providers/FullText/FullTextExtractor.ts",
+   "src/Providers/Search/ArXiv.ts",
+   "src/Providers/Clients/SemanticScholar.ts"
+  ],
+  "terms_url": "https://ar5iv.labs.arxiv.org/",
+  "data_license": null,
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "首页只说明内容由 LaTeXML 从 arXiv 源码转换、非实时服务，未找到使用条款。内容版权仍随 arXiv 论文各自的许可。运营方依据首页的 KWARC logo 判断。"
+ },
+ {
+  "service": "Europe PMC REST API",
+  "operator": "EMBL-EBI",
+  "used_for_zh": "检索 PubMed/MEDLINE 文献与 bioRxiv/medRxiv 预印本，按 DOI 查 PMCID 与 PDF 链接，并获取 PMC 全文 XML。",
+  "code_paths": [
+   "src/Providers/Clients/EuropePmc.ts",
+   "src/Providers/Search/PubMed.ts",
+   "src/Providers/Search/BioRxiv.ts",
+   "src/Providers/PdfSource/OaDirect.ts",
+   "src/Providers/FullText/FullTextExtractor.ts",
+   "src/Providers/FullText/JatsXml.ts"
+  ],
+  "terms_url": "https://www.ebi.ac.uk/about/terms-of-use",
+  "data_license": null,
+  "attribution_required": "required",
+  "required_wording": null,
+  "terms_quote": "EMBL-EBI expects attribution (e.g. in publications, services or products) for the use of any of its Data Resources and Tools in accordance with good scientific practice. The expected attribution will be indicated on the relevant web page of the resource.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "EMBL-EBI 条款用词是“expects”，未规定措辞；europepmc.org 页面被 Cloudflare 拦截，未核到 Europe PMC 自己的署名要求。全文按每篇文章的许可。Europe PMC 版权页（https://europepmc.org/Copyright，首次抓取成功）规定自动化获取只能用 OAI、REST、SOAP 与批量下载服务，CiteMine 用的是 REST，符合。"
+ },
+ {
+  "service": "PubMed / MEDLINE 题录（经 Europe PMC 获取）",
+  "operator": "美国国家医学图书馆（NLM）",
+  "used_for_zh": "CiteMine 的“PubMed”检索源实际调用 Europe PMC 的 MEDLINE 子集，不直连 NCBI；引用格式中生成 pubmed.ncbi.nlm.nih.gov 链接。",
+  "code_paths": [
+   "src/Providers/Search/PubMed.ts",
+   "src/Providers/Clients/EuropePmc.ts",
+   "src/Lib/Paper/CitationFormats.ts"
+  ],
+  "terms_url": "https://www.nlm.nih.gov/databases/download/terms_and_conditions.html",
+  "data_license": null,
+  "attribution_required": "requested",
+  "required_wording": "Courtesy of the U.S. National Library of Medicine",
+  "terms_quote": "Users of the data agree to: acknowledge NLM as the source of the data by including the phrase \"Courtesy of the U.S. National Library of Medicine\" in a clear and conspicuous manner, not indicate or imply that NLM has endorsed its products/services/applications.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "上述条款写明适用于从 NLM FTP 服务器下载的数据；CiteMine 经 Europe PMC 获取 MEDLINE 记录，形式上不直接受其约束，故标 requested。NLM 网站政策（https://www.nlm.nih.gov/web_policies.html）请求注明 \"Courtesy of the National Library of Medicine\" 或 \"Source: National Library of Medicine.\"。NCBI 政策页注明 PubMed 摘要的版权可能属于出版社或作者。"
+ },
+ {
+  "service": "PubMed Central（PMC）文章网页",
+  "operator": "NCBI / NLM",
+  "used_for_zh": "Europe PMC 全文 XML 取不到时，抓取 pmc.ncbi.nlm.nih.gov 文章 HTML 作为全文回退。",
+  "code_paths": [
+   "src/Providers/FullText/FullTextExtractor.ts",
+   "src/Providers/FullText/Selectors/Pmc.ts"
+  ],
+  "terms_url": "https://pmc.ncbi.nlm.nih.gov/about/copyright/",
+  "data_license": "按每篇文章许可；开放获取子集多为 Creative Commons 许可",
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": "Articles published in these journals are in the public domain and may be used and reproduced without special permission. However, anyone using the material is requested to properly cite and acknowledge the source.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "上句只针对少数美国政府期刊；其余文章的署名义务来自各自许可。合规提醒：PMC 版权页写明 “Do not use any other automated processes for downloading articles, even if you are only retrieving articles from the PMC Article Datasets (including the PMC Open Access Subset).” 自动获取只允许 OAI-PMH、FTP 与 Cloud 服务。程序化抓取文章网页与此冲突，这是合规问题而非致谢问题。"
+ },
+ {
+  "service": "bioRxiv / medRxiv",
+  "operator": "openRxiv（非营利组织，此前由 Cold Spring Harbor Laboratory 运营）",
+  "used_for_zh": "预印本检索经 Europe PMC 完成；按 DOI 直接从 biorxiv.org / medrxiv.org 下载 PDF。",
+  "code_paths": [
+   "src/Providers/Search/BioRxiv.ts",
+   "src/Lib/Acquisition/PreprintUrls.ts"
+  ],
+  "terms_url": "https://www.medrxiv.org/tdm",
+  "data_license": "按作者为每篇预印本所选许可",
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": "If you build indexing services or tools based on the full text of articles, you must therefore link back to the text hosted at medRxiv rather than re-host content.",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "bioRxiv 对应页面 https://www.biorxiv.org/tdm 被 Cloudflare 拦截，引文取自同一运营方的 medRxiv 页面。条款要求的是回链原文、不转载，没有规定致谢措辞。openRxiv 接管一事依据检索摘要，未核官方公告。"
+ },
+ {
+  "service": "CORE API v3",
+  "operator": "CORE（The Open University）",
+  "used_for_zh": "检索开放获取论文（可选检索源，需用户启用，API key 可选）。",
+  "code_paths": [
+   "src/Providers/Search/Core.ts"
+  ],
+  "terms_url": "https://core.ac.uk/terms",
+  "data_license": "API 需取得 CORE 授权（个人与公共研究机构多可免费，前提是按要求致谢）",
+  "attribution_required": "required",
+  "required_wording": "网站或产品：在项目主页使用 CORE logo 或 “powered by CORE”；论文：引用 CORE 的研究成果",
+  "terms_quote": "You will acknowledge the use of CORE as described. (https://core.ac.uk/terms) / A website using/powered by CORE: we expect an attribution at the project’s main page by using CORE’s logo or the powered by CORE. (https://core.ac.uk/acknowledge)",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "致谢页还写明论文中 “Please, do not just provide a URL to CORE in a footnote.” 条款要求：开发与 CORE 现有服务功能相关的产品（原文举例 API、recommender system、search、discovery system）应先联系 CORE（“you should contact us”），CiteMine 属于此类，建议开源前联系。默认未启用（src/Lib/DefaultSettings.ts 未列入）。"
+ },
+ {
+  "service": "Research Square 预印本 PDF",
+  "operator": "Research Square Company",
+  "used_for_zh": "按 DOI 拼出 researchsquare.com 预印本 PDF 地址并下载。",
+  "code_paths": [
+   "src/Lib/Acquisition/PreprintUrls.ts"
+  ],
+  "terms_url": "https://www.researchsquare.com/legal/terms-of-service",
+  "data_license": "按每篇预印本许可",
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": true,
+  "notes": "服务条款写明：“You also agree that you will not use any robot, spider, other automated device, or manual process to monitor or copy any content from the Web Sites”。程序化下载 PDF 与此冲突，在致谢中点名等于公开承认；它也不是开放数据接口。"
+ },
+ {
+  "service": "Sci-Hub（及镜像）",
+  "operator": "Sci-Hub（影子图书馆）",
+  "used_for_zh": "按 DOI 从 Sci-Hub 镜像解析并下载论文 PDF（可选 PDF 来源）。",
+  "code_paths": [
+   "src/Providers/PdfSource/SciHub.ts",
+   "src/Types/ProviderSettings.ts",
+   "src/Lib/ProviderRouting/ProviderRegistry.ts"
+  ],
+  "terms_url": null,
+  "data_license": null,
+  "attribution_required": "none",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": true,
+  "notes": "未经版权方许可分发论文，多国法院判定侵权或下令封锁；公开致谢点名等于宣传侵权渠道。代码内置 8 个镜像，设置中默认镜像为 https://sci-hub.se；默认 PDF 来源列表只有 oa_direct，需用户手动加入。当前 README 未提及。"
+ },
+ {
+  "service": "Elsevier ScienceDirect Article API",
+  "operator": "Elsevier",
+  "used_for_zh": "用户自备 API key（可加机构 insttoken）时，经 api.elsevier.com 获取 ScienceDirect、Cell、Lancet 文章全文 XML，并从 ars.els-cdn.com 取图。",
+  "code_paths": [
+   "src/Providers/FullText/PublisherStrategies.ts",
+   "src/Providers/FullText/ApiExtractor.ts",
+   "src/Providers/FullText/ElsevierXml.ts",
+   "src/Providers/FullText/Selectors/ScienceDirect.ts"
+  ],
+  "terms_url": "https://dev.elsevier.com/policy.html",
+  "data_license": "订阅内容，按机构许可与 Elsevier TDM 政策使用，限非商业研究",
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": "Each article citation needs to link back to SD using DOI or PII, regardless of a user's entitlements.",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "上句出自 API 政策中展示 ScienceDirect 内容的用例条件，是应用内回链要求，不是致谢措辞。政策原文：“Researchers at subscribing academic institutions can text mine subscribed full-text ScienceDirect content via the Elsevier APIs for non-commercial purposes.” 这是用户凭自身订阅使用的接口，不属于“开放数据接口”；如需列出，宜另写“支持的出版社接口（需自备密钥）”。"
+ },
+ {
+  "service": "Springer Nature Open Access API",
+  "operator": "Springer Nature",
+  "used_for_zh": "用户自备 API key 时，经 api.springernature.com/openaccess/jats 获取 Nature、Springer、BMC 开放获取文章 JATS 全文，并从 static-content.springer.com 取图。",
+  "code_paths": [
+   "src/Providers/FullText/PublisherStrategies.ts",
+   "src/Providers/FullText/ApiExtractor.ts",
+   "src/Providers/FullText/JatsXml.ts"
+  ],
+  "terms_url": "https://dev.springernature.com/terms-conditions/",
+  "data_license": "开放获取文章按各自许可",
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": "Where access to content is available to the public through this site because it is published under an Open Access license, use of that content shall be in accordance with that license.",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "API 附加条款未见针对服务本身的署名要求；署名义务来自每篇文章的许可。条款另规定机构订阅内容的 TDM 产出只能供非商业使用，复用图片须另获版权方许可。"
+ },
+ {
+  "service": "Wiley TDM API",
+  "operator": "John Wiley & Sons",
+  "used_for_zh": "用户自备 Wiley TDM token 时，按 DOI 获取签名 PDF 下载地址。",
+  "code_paths": [
+   "src/Providers/PdfSource/WileyTdm.ts"
+  ],
+  "terms_url": "https://onlinelibrary.wiley.com/library-info/resources/text-and-datamining",
+  "data_license": "订阅内容，按 Wiley TDM 协议使用",
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "官方页面被 Cloudflare 拦截，未取得原文。高校图书馆指南转述：授权用户为非商业目的可用 Wiley TDM API，须先接受 Wiley 的 Text and Data Mining Agreement 才能获得 token（二手来源）。默认未启用。"
+ },
+ {
+  "service": "出版社网站（OA PDF 直链、HTML 全文抽取、浏览器扩展）",
+  "operator": "多家：PLOS、Frontiers、MDPI、Springer Nature（含 BMC、Nature）、PNAS、Wiley、Taylor & Francis、OUP、ACS、RSC、IEEE、Elsevier（ScienceDirect、Cell、Lancet）等",
+  "used_for_zh": "按 DOI 模板拼出开放获取 PDF 地址，或抓取出版社文章页 HTML 抽取正文；浏览器扩展借用户已登录的会话下载订阅论文并交给本机守护进程。",
+  "code_paths": [
+   "src/Providers/PdfSource/OaDirect.ts",
+   "src/Providers/FullText/PublisherStrategies.ts",
+   "src/Providers/FullText/Selectors/",
+   "src/Providers/Download/FetchDownload.ts",
+   "src/Services/BrowserConnector/Bridge.ts",
+   "extensions/citemine-connector/background.js",
+   "extensions/citemine-connector/publisherSession.js"
+  ],
+  "terms_url": null,
+  "data_license": "按每篇文章许可",
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "这些是内容来源而非开放数据接口，署名义务来自每篇文章的许可。浏览器扩展没有固定直连的数据服务，只请求用户访问的出版社页面和本机 127.0.0.1 守护进程。不建议在“开放数据接口”致谢句里点名出版社。"
+ },
+ {
+  "service": "DOI 解析（doi.org）",
+  "operator": "DOI Foundation",
+  "used_for_zh": "跟随 doi.org 重定向找到出版社落地页，并生成论文 DOI 链接。",
+  "code_paths": [
+   "src/Providers/FullText/FullTextExtractor.ts",
+   "src/Services/Ingestion/Steps/DownloadStep.ts",
+   "src/Lib/Paper/CitationFormats.ts"
+  ],
+  "terms_url": "https://www.doi.org/",
+  "data_license": null,
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "未找到针对解析服务的使用条款或署名要求；doi.org 网站页脚声明的 CC BY 4.0 针对网站内容，与解析服务无关。属于基础设施，可不列入致谢。"
+ },
+ {
+  "service": "easyScholar 期刊等级接口",
+  "operator": "easyScholar",
+  "used_for_zh": "用户填入 secretKey 后，按期刊名查询影响因子、JCR 分区和中科院分区，用于期刊质量分级。",
+  "code_paths": [
+   "src/Providers/Metadata/EasyScholar.ts",
+   "src/Services/Online/JournalQuality.ts"
+  ],
+  "terms_url": "https://www.easyscholar.cc/console/user/open",
+  "data_license": null,
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "接口文档页未见使用条款或署名要求。返回的 JCR 影响因子与分区源自 Clarivate 的专有数据，中科院分区也非开放数据；若在致谢中点名，不应归入“开放数据接口”。默认关闭（easyScholarConfigSchema 的 enabled 默认 false）。"
+ },
+ {
+  "service": "ClinicalTrials.gov API v2",
+  "operator": "NLM（NIH）",
+  "used_for_zh": "检索临床试验并读取方案、入排标准、终点与已发布结果（快搜、深度研究与 MCP 专用工具）。",
+  "code_paths": [
+   "src/Providers/Domain/ClinicalTrials.ts",
+   "src/Providers/Domain/ClinicalTrialsFormat.ts",
+   "src/Services/Query/DeepResearch/DomainRequests.ts"
+  ],
+  "terms_url": "https://clinicaltrials.gov/about-site/terms-conditions",
+  "data_license": "美国政府数据库；美国境外受国际版权保护，部分数据可能有第三方版权",
+  "attribution_required": "required",
+  "required_wording": "Attribute the source of the data as ClinicalTrials.gov（并展示 ClinicalTrials.gov 处理数据的日期）",
+  "terms_quote": "In any publication or distribution of these data, you should: Attribute the source of the data as ClinicalTrials.gov; Update the data such that they are current at all times; Clearly display the date the data were processed by ClinicalTrials.gov; State any modifications made to the content of the data, along with a complete description of the modifications",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "条款写明下载数据即视为接受。另有：“You shall not assert any proprietary rights to any portion of the database, or represent the database or any part thereof to anyone as other than a United States Government database.” 页面由前端脚本渲染，原文取自站点 JS 包中的条款模板。除 README 致谢外，应用内展示试验记录时也应带上来源与日期。"
+ },
+ {
+  "service": "openFDA（药品说明书 label、不良事件 FAERS event）",
+  "operator": "美国食品药品监督管理局（FDA）",
+  "used_for_zh": "检索药品说明书（SPL）候选并读取全文，汇总 FAERS 自发报告。",
+  "code_paths": [
+   "src/Providers/Domain/OpenFda.ts",
+   "src/Providers/Domain/OpenFdaFormat.ts",
+   "src/Services/Query/DeepResearch/DomainEvidenceStore.ts"
+  ],
+  "terms_url": "https://open.fda.gov/terms/",
+  "data_license": "CC0 1.0（另有标注者除外）",
+  "attribution_required": "requested",
+  "required_wording": "Data provided by the U.S. Food and Drug Administration (https://open.fda.gov)",
+  "terms_quote": "Attribution While not required, when using content, data, documentation, code, and related materials from openFDA in your own work, we ask that proper credit be given. An example citation is provided below: Data provided by the U.S. Food and Drug Administration ( https://open.fda.gov )",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "非公有领域的数据会在文档中单独标注；GMDN 器械术语另有许可，CiteMine 只用药品端点。"
+ },
+ {
+  "service": "Drugs@FDA（经 openFDA drugsfda 端点）",
+  "operator": "美国食品药品监督管理局（FDA）",
+  "used_for_zh": "查询药品申请与批准记录及申请人，并为说明书候选标注持证人；记录链接指向 accessdata.fda.gov。",
+  "code_paths": [
+   "src/Providers/Domain/DrugsFda.ts",
+   "src/Providers/Clients/DrugsFda.ts",
+   "src/Providers/Domain/LabelApplicants.ts"
+  ],
+  "terms_url": "https://open.fda.gov/terms/",
+  "data_license": "CC0 1.0（另有标注者除外）",
+  "attribution_required": "requested",
+  "required_wording": "Data provided by the U.S. Food and Drug Administration (https://open.fda.gov)",
+  "terms_quote": "Attribution While not required, when using content, data, documentation, code, and related materials from openFDA in your own work, we ask that proper credit be given.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "实际请求 https://api.fda.gov/drug/drugsfda.json，受 openFDA 条款约束；accessdata.fda.gov 只用于生成记录链接。"
+ },
+ {
+  "service": "DailyMed Web Services v2",
+  "operator": "NLM",
+  "used_for_zh": "openFDA 缺少某些现行说明书时，从 DailyMed 补取 SPL 列表与说明书全文。",
+  "code_paths": [
+   "src/Providers/Domain/DailyMed.ts",
+   "src/Providers/Domain/LabelApplicants.ts",
+   "src/Providers/Domain/OpenFda.ts"
+  ],
+  "terms_url": "https://www.nlm.nih.gov/web_policies.html",
+  "data_license": "美国政府作品在美国境内不受版权保护；说明书内容由企业提交",
+  "attribution_required": "requested",
+  "required_wording": "Courtesy of the National Library of Medicine（或 Source: National Library of Medicine.）",
+  "terms_quote": "Please acknowledge NLM as the source of the information by including the phrase \"Courtesy of the National Library of Medicine\" or \"Source: National Library of Medicine.\"",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "未找到 DailyMed Web Services 专门的使用条款，引用的是 NLM 网站通用政策。NLM 的 FTP 批量下载条款更严（\"Courtesy of the U.S. National Library of Medicine\"，须醒目标注），只适用于批量下载。DailyMed 说明页提示其“in use”说明书可能与 Drugs@FDA 的最新批准版本不一致。"
+ },
+ {
+  "service": "RxNorm API（RxNav）",
+  "operator": "NLM（Lister Hill National Center for Biomedical Communications）",
+  "used_for_zh": "把药名解析为 RxCUI 与成分，供 openFDA 说明书和 FAERS 查询使用。",
+  "code_paths": [
+   "src/Providers/Domain/RxNorm.ts",
+   "src/Providers/Domain/OpenFda.ts",
+   "src/Services/Query/DeepResearch/DomainRequests.ts"
+  ],
+  "terms_url": "https://lhncbc.nlm.nih.gov/RxNav/TermsofService.html",
+  "data_license": null,
+  "attribution_required": "requested",
+  "required_wording": "This product uses publicly available data from the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services; NLM is not responsible for the product and does not endorse or recommend this or any other product.",
+  "terms_quote": "We request that any application that makes use of NLM data include the following statement: \"This product uses publicly available data from the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services; NLM is not responsible for the product and does not endorse or recommend this or any other product.\"",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "同段紧接：“Developers may not use the NLM name and/or logo in conjunction with their applications.” 这限制的是用 NLM 名称或 logo 标识应用，上面的声明句是 NLM 自己要求的写法。请求上限每 IP 每秒 20 次。页面预告 2027 年 RxNav 更名为 RxNorm Tools，网址改为 https://lhncbc.nlm.nih.gov/RxNorm-Tools。"
+ },
+ {
+  "service": "EMA 人用药品数据（medicines JSON 报表）",
+  "operator": "欧洲药品管理局（EMA）",
+  "used_for_zh": "下载 EMA 集中审批药品清单 JSON，按药名检索并读取状态与授权日期。",
+  "code_paths": [
+   "src/Providers/Domain/EmaMedicines.ts",
+   "src/Providers/Domain/RegulatoryData.ts"
+  ],
+  "terms_url": "https://www.ema.europa.eu/en/about-us/about-website/legal-notice",
+  "data_license": null,
+  "attribution_required": "required",
+  "required_wording": "EMA is always acknowledged as the source of the material",
+  "terms_quote": "Information and documents made available on EMA's webpages are public and may be reproduced and / or distributed, totally or in part, irrespective of the means and / or the formats used, for non-commercial and commercial purposes, provided that EMA is always acknowledged as the source of the material. Such acknowledgement must be included in each copy of the material.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "引用 EMA 网站材料的建议格式：“please list it with the URL, and the month and year you accessed it”。第三方版权内容不在此许可内。"
+ },
+ {
+  "service": "EU Clinical Trials Register（EudraCT 公共记录）",
+  "operator": "欧洲药品管理局（EMA）",
+  "used_for_zh": "解析旧版欧盟临床试验注册网页，检索并读取试验方案与结果。",
+  "code_paths": [
+   "src/Providers/Domain/EuClinicalTrials.ts"
+  ],
+  "terms_url": "https://www.clinicaltrialsregister.eu/disclaimer.html",
+  "data_license": null,
+  "attribution_required": "required",
+  "required_wording": "EU Clinical Trials Register（并展示数据访问日期）",
+  "terms_quote": "In any publication or distribution of these data, you should attribute the source as 'EU Clinical Trials Register', and clearly display the date the data were accessed.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "版权另见 EMA Legal Notice。没有官方 API，靠解析 HTML 页面获取。"
+ },
+ {
+  "service": "EU CTIS 公共门户（euclinicaltrials.eu）",
+  "operator": "欧洲药品管理局（EMA）",
+  "used_for_zh": "调用 CTIS 公共门户的后端接口，检索并读取《欧盟临床试验条例》下的试验记录。",
+  "code_paths": [
+   "src/Providers/Domain/Ctis.ts"
+  ],
+  "terms_url": "https://www.ema.europa.eu/en/about-us/about-website/legal-notice",
+  "data_license": null,
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "CTIS 门户自己的法律声明未能取到（/ctis-public/legal-notice 返回 Not Found）。若适用 EMA 网站通用 Legal Notice，则须注明 EMA 为来源。所用 /ctis-public-api/search 与 /retrieve 是门户后端接口，没有对外承诺的版本化 API（见 docs/research/2026-10-20-regional-database-integration.md）。点名 EMA 没有问题，但不宜称其为“开放 API”。"
+ },
+ {
+  "service": "欧盟药品共同体注册（Union Register）",
+  "operator": "欧盟委员会（DG SANTE）",
+  "used_for_zh": "下载欧盟委员会人用药品决定数据集 JSON，检索授权状态与决定日期。",
+  "code_paths": [
+   "src/Providers/Domain/UnionRegister.ts",
+   "src/Providers/Domain/RegulatoryData.ts"
+  ],
+  "terms_url": "https://commission.europa.eu/legal-notice_en",
+  "data_license": "CC BY 4.0",
+  "attribution_required": "required",
+  "required_wording": null,
+  "terms_quote": "content owned by the EU on this website is licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0) licence. This means that reuse is allowed, provided appropriate credit is given and changes are indicated.",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "Union Register 页面页脚链接到这份委员会通用法律声明，未见专门的数据条款。DG SANTE 归属依据该页面署名“DG Health and Food Safety”。商标、logo 与名称不在复用许可内。"
+ },
+ {
+  "service": "UniProt REST API（UniProtKB）",
+  "operator": "UniProt 联盟（EMBL-EBI、SIB 瑞士生物信息研究所、PIR）",
+  "used_for_zh": "检索并读取蛋白条目（功能、特征、交叉引用）。",
+  "code_paths": [
+   "src/Providers/Domain/ProteinDatabases.ts"
+  ],
+  "terms_url": "https://www.uniprot.org/help/license",
+  "data_license": "CC BY 4.0",
+  "attribution_required": "required",
+  "required_wording": null,
+  "terms_quote": "We have chosen to apply the Creative Commons Attribution 4.0 International (CC BY 4.0) License to all copyrightable parts of our databases.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "署名是 CC BY 4.0 的许可条件，没有固定措辞。引用页（https://www.uniprot.org/help/publications）：“If you find UniProt useful, please consider citing our latest publication: The UniProt Consortium. UniProt: the Universal Protein Knowledgebase in 2025. Nucleic Acids Res. 53:D609–D617 (2025)”。README 的 EMBL-EBI 只覆盖联盟三方之一，SIB 与 PIR 未提及。"
+ },
+ {
+  "service": "Human Protein Atlas",
+  "operator": "Human Protein Atlas 项目（瑞典）",
+  "used_for_zh": "按基因检索人类蛋白的组织表达与亚细胞定位注释。",
+  "code_paths": [
+   "src/Providers/Domain/ProteinDatabases.ts"
+  ],
+  "terms_url": "https://www.proteinatlas.org/about/licence",
+  "data_license": "CC BY 4.0（另含受第三方约束的数据）",
+  "attribution_required": "required",
+  "required_wording": "Human Protein Atlas proteinatlas.org（另须引用一篇 Primary publication）；引用具体数据时：image/gene/data available from v##.proteinatlas.org",
+  "terms_quote": "If you cite or display any content, or reference our organization, in any format, written or otherwise, including print or web publications, presentations, grant applications, websites, other online applications such as blogs, or other works, you must follow these guidelines. Include a reference to a Primary publication, or one of the other publications listed under Other relevant publications, as stated below. AND Include a reference to our website: Human Protein Atlas proteinatlas.org",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "整合进网站或应用时：“cite the source in a manner that is clear, accurate and easily discoverable and link to the source. Also, be sure that our content is never displayed in the absence of such citation.” 即应用内展示 HPA 记录时也须带出处与链接，仅写 README 致谢不够。"
+ },
+ {
+  "service": "PubChem PUG REST",
+  "operator": "NCBI / NLM",
+  "used_for_zh": "按名称或 CID 解析化合物身份并读取化合物记录。",
+  "code_paths": [
+   "src/Providers/Domain/ChemistryDatabases.ts"
+  ],
+  "terms_url": "https://pubchem.ncbi.nlm.nih.gov/docs/citation-guidelines",
+  "data_license": "无统一许可；数据来自数百个贡献方，许可按来源标注",
+  "attribution_required": "requested",
+  "required_wording": "Kim S, Chen J, Cheng T, et al. PubChem 2025 update. Nucleic Acids Res. 2025;53(D1):D1516-D1525. doi:10.1093/nar/gkae1059",
+  "terms_quote": "If you use data or services from PubChem, proper citation helps readers locate the original source of the work. ... Please use the following citation as a general reference for most PubChem data and services",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "下载说明页：“A data source may provide explicit data license information. One should check with the PubChem data source for the most current data licensing information.” 原文经 PubChem 文档的 markdown 源（/pcfe/docs/markdown/）读取。"
+ },
+ {
+  "service": "ChEMBL Web Services",
+  "operator": "EMBL-EBI",
+  "used_for_zh": "检索并读取靶点、分子、活性、实验与文献记录。",
+  "code_paths": [
+   "src/Providers/Domain/ChemistryDatabases.ts"
+  ],
+  "terms_url": "https://chembl.gitbook.io/chembl-interface-documentation/about",
+  "data_license": "CC BY-SA 3.0",
+  "attribution_required": "required",
+  "required_wording": null,
+  "terms_quote": "The ChEMBL data is made available on a Creative Commons Attribution-Share Alike 3.0 Unported License.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "署名与相同方式共享都是许可条件：再分发 ChEMBL 数据的改编版本须用同一许可。FAQ 给出的引用：Zdrazil B et al. The ChEMBL Database in 2023: a drug discovery platform spanning multiple bioactivity data types and time periods. Nucleic Acids Res. 2024;52(D1):D1180-D1192. doi:10.1093/nar/gkad1004；网络服务另引 Davies M et al. (2015) ChEMBL web services, Nucleic Acids Res.。"
+ },
+ {
+  "service": "Reactome Content Service",
+  "operator": "Reactome（OICR、NYU Langone、OHSU、EMBL-EBI 合作）",
+  "used_for_zh": "检索并读取通路与反应记录。",
+  "code_paths": [
+   "src/Providers/Domain/Reactome.ts"
+  ],
+  "terms_url": "https://reactome.org/license",
+  "data_license": "数据 CC0；通路插图、图标与品牌素材 CC BY 4.0",
+  "attribution_required": "requested",
+  "required_wording": null,
+  "terms_quote": "Data : All data in the Reactome database and files derived from that data are licensed under the Creative Commons Public Domain Dedication (CC0). Attribution is encouraged but not required.",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "CiteMine 只取数据不取插图，无强制署名。README 的 EMBL-EBI 只是合作方之一，按机构不算完整覆盖；合作方名单为我方已知信息，本次未在官方页面核对。"
+ },
+ {
+  "service": "NCBI GEO（经 E-utilities）",
+  "operator": "NCBI / NLM",
+  "used_for_zh": "经 eutils.ncbi.nlm.nih.gov 的 esearch 与 esummary 检索并读取 GEO 数据集记录。",
+  "code_paths": [
+   "src/Providers/Domain/Geo.ts"
+  ],
+  "terms_url": "https://www.ncbi.nlm.nih.gov/home/about/policies/",
+  "data_license": "NCBI 不设使用限制；提交者可能对部分数据主张权利",
+  "attribution_required": "required",
+  "required_wording": null,
+  "terms_quote": "NCBI's Disclaimer and Copyright notice must be evident to users of your service.",
+  "in_readme_now": true,
+  "public_risk": false,
+  "notes": "要求的是让服务的用户能看到 NCBI 的免责与版权声明（可链接上述政策页），不是固定致谢句。同页：“NCBI itself places no restrictions on the use or distribution of the data contained therein.” 同页还要求分发的软件带 tool 与 email 参数、每秒不超过 3 次请求；src/Providers/Domain/Geo.ts 当前未传 tool 与 email。GEO 专页 https://www.ncbi.nlm.nih.gov/geo/info/disclaimer.html 被 reCAPTCHA 拦截，未直接读取。"
+ },
+ {
+  "service": "Open Targets Platform GraphQL API",
+  "operator": "Open Targets（EMBL-EBI、Wellcome Sanger Institute 与药企的公私合作）",
+  "used_for_zh": "读取靶点、靶点与疾病关联及其支撑证据。",
+  "code_paths": [
+   "src/Providers/Domain/OpenTargets.ts"
+  ],
+  "terms_url": "https://platform-docs.opentargets.org/licence",
+  "data_license": "CC0 1.0",
+  "attribution_required": "requested",
+  "required_wording": null,
+  "terms_quote": "If you use our code and/or our data, please cite our latest publication.",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "原文：“Open Targets Platform is marked with CC0 1.0.” 证据中引用的第三方来源可能另有条件。EMBL-EBI 是合作方之一，README 只部分覆盖；合作方构成为我方已知信息，本次未核对。"
+ },
+ {
+  "service": "jRCT 臨床研究等提出・公開システム",
+  "operator": "日本厚生劳动省（MHLW）",
+  "used_for_zh": "解析 jRCT 网页，检索日本临床研究与治验并读取详情。",
+  "code_paths": [
+   "src/Providers/Domain/Jrct.ts"
+  ],
+  "terms_url": "https://jrct.mhlw.go.jp/agreement",
+  "data_license": null,
+  "attribution_required": "unclear",
+  "required_wording": null,
+  "terms_quote": null,
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "利用规约页在本次检索时返回 503，未取得原文。站点挂有“データ利用に関するお願い”，英文版（来自检索摘要，句尾被截断）：“The jRCT requests that you use publicly available data in an appropriate manner. Users are prohibited to download data through automatic programming beyond the scope of personal...”。CiteMine 按用户提问逐次抓取 HTML，边界需对照原文再确认。"
+ },
+ {
+  "service": "PMDA 医药品审查文件",
+  "operator": "独立行政法人医药品医疗机器综合机构（PMDA，日本）",
+  "used_for_zh": "读取用户给定的 PMDA 产品页面，提取其列出的审查报告 PDF 并在本地解析。",
+  "code_paths": [
+   "src/Providers/Domain/Pmda.ts"
+  ],
+  "terms_url": "https://www.pmda.go.jp/0048.html",
+  "data_license": "公共データ利用規約（第1.0版）（PDL1.0）",
+  "attribution_required": "required",
+  "required_wording": "出典：独立行政法人医薬品医療機器総合機構（PMDA）ウェブサイト（当該ページのURL）",
+  "terms_quote": "本コンテンツを利用する際は出典を記載してください。出典の記載方法は以下の例を参考に、実際の提供元やURL等に置き換えて記載してください。",
+  "in_readme_now": false,
+  "public_risk": false,
+  "notes": "上述措辞是官方示例格式。加工后使用须另注明加工（示例“…を加工して作成”），且不得让人误以为是公共机构制作。审查报告中另有权利标注的第三方内容不适用 PDL1.0。"
+ }
+]
