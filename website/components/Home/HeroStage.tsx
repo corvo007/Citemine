@@ -22,9 +22,18 @@ export function HeroStage({
   const activeTab = copy.tabs.find((tab) => tab.id === activeId) ?? copy.tabs[0];
 
   return (
-    <section className="bg-fd-background px-5 pt-14 pb-16 md:px-8 md:pt-20 md:pb-24">
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col items-center text-center">
-        <h1 className="font-display text-[clamp(2rem,4.6vw,3.4rem)] leading-[1.14] font-semibold tracking-tight text-balance">
+    <section className="relative overflow-hidden bg-fd-background px-5 pt-14 pb-16 md:px-8 md:pt-20 md:pb-24">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(ellipse_75%_60%_at_50%_0%,var(--cm-accent-soft)_0%,transparent_72%)] opacity-85"
+      />
+      <div className="relative mx-auto flex w-full max-w-[1120px] flex-col items-center text-center">
+        <p className="inline-flex items-center gap-2 rounded-full border border-fd-border bg-fd-card/85 px-3.5 py-1 text-xs font-medium tracking-wide text-fd-muted-foreground shadow-2xs backdrop-blur-xs">
+          <span className="size-1.5 rounded-full bg-fd-primary" aria-hidden />
+          <span>{copy.metaLine}</span>
+        </p>
+
+        <h1 className="font-display mt-6 text-[clamp(2.1rem,4.8vw,3.55rem)] leading-[1.12] font-semibold tracking-tight text-balance">
           <span className="block">{copy.title[0]}</span>
           <span className="block">{copy.title[1]}</span>
         </h1>
@@ -45,13 +54,11 @@ export function HeroStage({
           </Link>
         </div>
 
-        <p className="mt-4 text-xs tracking-wide text-fd-muted-foreground">{copy.metaLine}</p>
-
-        <div className="mt-11 w-full">
+        <div className="mt-12 w-full">
           <div
             role="tablist"
             aria-label={copy.tablistLabel}
-            className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-fd-border bg-fd-muted/70 p-1"
+            className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-fd-border bg-fd-muted/75 p-1 shadow-2xs"
           >
             {copy.tabs.map((tab) => {
               const selected = tab.id === activeTab.id;
@@ -76,7 +83,18 @@ export function HeroStage({
           </div>
 
           <div role="tabpanel" className="mt-5">
-            <div className="overflow-hidden rounded-xl border border-cm-line-strong/80 bg-fd-card shadow-window dark:border-white/12">
+            <div className="overflow-hidden rounded-2xl border border-cm-line-strong/85 bg-fd-card shadow-window dark:border-white/12">
+              <div className="flex items-center justify-between border-b border-fd-border/80 bg-fd-muted/55 px-4 py-2.5 text-xs text-fd-muted-foreground">
+                <div className="flex items-center gap-1.5" aria-hidden>
+                  <span className="size-2.5 rounded-full bg-cm-line-strong/90" />
+                  <span className="size-2.5 rounded-full bg-cm-line-strong/90" />
+                  <span className="size-2.5 rounded-full bg-cm-line-strong/90" />
+                </div>
+                <span className="font-mono text-[11px] tracking-wide text-fd-muted-foreground">
+                  CiteMine · {activeTab.label}
+                </span>
+                <span className="w-10" aria-hidden />
+              </div>
               <Image
                 src={activeTab.image}
                 alt={activeTab.alt}
@@ -88,7 +106,7 @@ export function HeroStage({
               />
             </div>
             {/* Matched min-height prevents vertical jump when captions wrap across tabs. */}
-            <p className="mx-auto mt-4 min-h-[3.25rem] max-w-[66ch] text-sm leading-relaxed text-fd-muted-foreground sm:min-h-[2.75rem]">
+            <p className="mx-auto mt-4 min-h-[3.25rem] max-w-[68ch] text-sm leading-relaxed text-fd-muted-foreground sm:min-h-[2.75rem]">
               {activeTab.caption}
             </p>
           </div>

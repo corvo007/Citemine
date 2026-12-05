@@ -10,11 +10,17 @@ export function WhyBetter({ copy }: { copy: HomeCopy["whyBetter"] }) {
           {copy.title}
         </h2>
 
-        <div className="mt-10 grid gap-x-10 gap-y-9 md:grid-cols-2">
-          {copy.points.map((point) => (
-            <div key={point.heading} className="border-t border-fd-border pt-5">
-              <h3 className="text-[16px] font-semibold text-fd-foreground">{point.heading}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-fd-muted-foreground">{point.detail}</p>
+        <div className="mt-10 grid gap-5 md:grid-cols-2">
+          {copy.points.map((point, index) => (
+            <div
+              key={point.heading}
+              className="rounded-xl border border-fd-border/90 bg-fd-card/85 p-6 shadow-2xs transition-colors hover:border-cm-line-strong"
+            >
+              <div className="flex items-baseline gap-3">
+                <span className="font-mono text-xs font-semibold text-fd-primary">0{index + 1}</span>
+                <h3 className="text-[16px] font-semibold text-fd-foreground">{point.heading}</h3>
+              </div>
+              <p className="mt-2.5 text-sm leading-relaxed text-fd-muted-foreground">{point.detail}</p>
             </div>
           ))}
         </div>
