@@ -1,0 +1,1026 @@
+[
+ {
+  "id": "P1-01",
+  "workId": "online-1790498612479-5-zggy",
+  "title": "Biological recognition of graphene nanoflakes. (2018)",
+  "A": "A11",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-02",
+  "workId": "online-1790488392394-p-3wbu",
+  "title": "Efficient neutron capture therapy of glioblastoma with pteroyl-closo-dodecaborate-conjugated 4-(p-iodophenyl)butyric acid (PBC-IP). (2023)",
+  "A": "A4",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-03",
+  "workId": "online-1790499706299-h-xic1",
+  "title": "Endogenous Targeting of Lipid Nanoparticles to Kidney Tumors. (2025)",
+  "A": "A8",
+  "B": "B7",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-04",
+  "workId": "online-1790488350908-n-28le",
+  "title": "Maleimide-functionalized closo-dodecaborate albumin conjugates (MID-AC): Unique ligation at cysteine and lysine residues enables efficient boron delivery to tumor for neutron capture therapy. (2016)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-05",
+  "workId": "online-1792830998913-v-gji4",
+  "title": "Multi-Functional Boron-Delivery Agents for Boron Neutron Capture Therapy of Cancers (2023)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-06",
+  "workId": "bnct3-PMC10045558",
+  "title": "Improved Boron Neutron Capture Therapy Using Integrin αvβ3-Targeted Long-Retention-Type Boron Carrier in a F98 Rat Glioma Model. (2023)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-07",
+  "workId": "epmc-bpa-critical",
+  "title": "Evaluation of sodium borocaptate (BSH) and boronophenylalanine (BPA) as boron delivery agents for neutron capture therapy (NCT) of cancer: an update and a guide for the future clinical evaluation of new boron delivery agents for NCT (2024)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-08",
+  "workId": "bnct3-PMC13292005",
+  "title": "Boron-Rich Biologics Enabled by Reactive Organic Carboranes. (2026)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-09",
+  "workId": "online-1793069477912-q-4whq",
+  "title": "Laser postionization secondary neutral mass spectrometry in tissue: a powerful tool for elemental and molecular imaging in the development of targeted drugs (2008)",
+  "A": "A10",
+  "B": "B7",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-10",
+  "workId": "online-1790487578788-6-y6oq",
+  "title": "Active control of pharmacokinetics using light-responsive polymer-drug conjugates for boron neutron capture therapy. (2024)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-11",
+  "workId": "bnct4-ca815d3b222b",
+  "title": "Lipoic acid-boronophenylalanine-derived multifunctional vesicles for cancer chemoradiotherapy. (2025)",
+  "A": "A2",
+  "B": "B5",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-12",
+  "workId": "bnct3-PMC13201519",
+  "title": "The boron uptake via LAT1 and survival analysis after boron neutron capture therapy in canine hemangiosarcoma cell lines (2026)",
+  "A": "A4",
+  "B": "B11",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-13",
+  "workId": "online-1793669976492-3-b3m9",
+  "title": "Recent Advances in the Synthesis of High Boron-Loaded Nucleic Acids for BNCT (2021)",
+  "A": "A2",
+  "B": "B5",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-14",
+  "workId": "bnct3-PMC10381447",
+  "title": "Enhanced Resolution of Neutron Autoradiography with UV-C Sensitization to Study Boron Microdistribution in Animal Models (2023)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-15",
+  "workId": "bnct3-PMC13463551",
+  "title": "PET-Trackable Carborane-Conjugated Star-Shaped Poly(2-Oxazoline) Scaffold with High Boron Payload and Improved Aqueous Solubility for Potential Application in Boron Neutron Capture Therapy. (2026)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-16",
+  "workId": "online-1790481784768-6-io35",
+  "title": "State-of-the-art boron clusters for boron neutron-capture therapy. (2026)",
+  "A": "A1",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-17",
+  "workId": "online-1790502513387-1s-wjyj",
+  "title": "Synthesis and evaluation of cyclic RGD-boron cluster conjugates to develop tumor-selective boron carriers for boron neutron capture therapy. (2011)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-18",
+  "workId": "bnct3-PMC10516729",
+  "title": "The effects of BPA-BNCT on normal bone: determination of the CBE value in mice‡ (2023)",
+  "A": "A4",
+  "B": "B3",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-19",
+  "workId": "bnct3-PMC5482681",
+  "title": "Cyclic-RGDyC functionalized liposomes for dual-targeting of tumor vasculature and cancer cells in glioblastoma: An in vitro boron neutron capture therapy study. (2017)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-20",
+  "workId": "bnct4-d14f488f77c0",
+  "title": "Meta-Analysis of Nanoparticle Delivery to Tumors Using a Physiologically Based Pharmacokinetic Modeling and Simulation Approach. (2020)",
+  "A": "A9",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-21",
+  "workId": "bnct6-1dab39a31080",
+  "title": "Evaluation of Multivalent, Functional Polymeric Nanoparticles for Imaging Applications (2011)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-22",
+  "workId": "bnct3-PMC9866017",
+  "title": "Recent Development of Radiofluorination of Boron Agents for Boron Neutron Capture Therapy of Tumor: Creation of 18F-Labeled C-F and B-F Linkages (2023)",
+  "A": "A1",
+  "B": "B9",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-23",
+  "workId": "bnct6-42395bf3cc83",
+  "title": "The Complex Role of Multivalency in Nanoparticles Targeting the Transferrin Receptor for Cancer Therapies (2010)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-24",
+  "workId": "bnct4-4009c800c0c3",
+  "title": "Acute and chronic shear stress differently regulate endothelial internalization of nanocarriers targeted to platelet-endothelial cell adhesion molecule-1. (2012)",
+  "A": "A8",
+  "B": "B7",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-25",
+  "workId": "bnct3-PMC8709965",
+  "title": "Evaluation of a treatment planning system developed for clinical boron neutron capture therapy and validation against an independent Monte Carlo dose calculation system (2021)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-26",
+  "workId": "online-1793244797668-4-f530",
+  "title": "Delivery of 10boron to oral squamous cell carcinoma using boronophenylalanine and borocaptate sodium for boron neutron capture therapy (2004)",
+  "A": "A1",
+  "B": "B9",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-27",
+  "workId": "bnct3-PMC7290789",
+  "title": "A Model for Estimating Dose-Rate Effects on Cell-Killing of Human Melanoma after Boron Neutron Capture Therapy (2020)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-28",
+  "workId": "online-1790488376722-o-1gzu",
+  "title": "Microneedle-adapted PAMAM-BSH delivery facilitates spatiotemporal matching for melanoma boron neutron capture therapy. (2025)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-29",
+  "workId": "online-1790488426561-q-8kyw",
+  "title": "An innovative therapeutic approach for malignant mesothelioma treatment based on the use of Gd/boron multimodal probes for MRI guided BNCT. (2018)",
+  "A": "A2",
+  "B": "B3",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-30",
+  "workId": "online-1790480437530-0-yd7a",
+  "title": "Boosting Antitumour Efficacy and Immunity by Boron Neutron Capture Therapy with Size-Controlled Nanoparticles (2025)",
+  "A": "A3",
+  "B": "B5",
+  "aIs": "X"
+ },
+ {
+  "id": "P1-31",
+  "workId": "bnct4-5b1041c7df73",
+  "title": "Targeting and tracking mRNA lipid nanoparticles at the particle, transcript and protein level. (2025)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P1-32",
+  "workId": "bnct6-5004cfb52c48",
+  "title": "Metallacarborane Cluster Anions of the Cobalt Bisdicarbollide-Type as Chaotropic Carriers for Transmembrane and Intracellular Delivery of Cationic Peptides (2023)",
+  "A": "A11",
+  "B": "B10",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-01",
+  "workId": "bnct4-c9d6adfa9118",
+  "title": "Quantitative imaging of intracellular nanoparticle exposure enables prediction of nanotherapeutic efficacy. (2021)",
+  "A": "A9",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-02",
+  "workId": "online-1790480776872-6-n288",
+  "title": "Macrophages as carriers of boron carbide nanoparticles dedicated to boron neutron capture therapy. (2024)",
+  "A": "A5",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-03",
+  "workId": "online-1790487483506-4-3gm5",
+  "title": "Nanoparticles hijack intracellular glucose for sustained boron trapping in cancer cells. (2026)",
+  "A": "A4",
+  "B": "B5",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-04",
+  "workId": "online-1790487614242-7-qsai",
+  "title": "Fructose-functionalized polymers to enhance therapeutic potential of p-boronophenylalanine for neutron capture therapy. (2021)",
+  "A": "A4",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-05",
+  "workId": "online-1790502565355-1y-058s",
+  "title": "Enhancing Membrane Permeability of Fluorescein-Type Chromophore Through Covalent Attachment of Chlorinated Dodecaborate. (2024)",
+  "A": "A11",
+  "B": "B10",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-06",
+  "workId": "online-1790481747684-5-l0io",
+  "title": "Nanobiomaterial-enabled boron delivery systems and innovative strategies for revolutionizing BNCT. (2026)",
+  "A": "A1",
+  "B": "B8",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-07",
+  "workId": "online-1792555457173-0-qbsl",
+  "title": "Nanocarrier Strategies for Boron Drug Delivery in BNCT (2026)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-08",
+  "workId": "bnct3-PMC13150059",
+  "title": "Boron Neutron Capture Therapy at a Crossroads: Translational Gap and Emerging Delivery Agents. (2026)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-09",
+  "workId": "bnct3-PMC7603373",
+  "title": "Glioma Stem-Like Cells Can Be Targeted in Boron Neutron Capture Therapy with Boronophenylalanine (2020)",
+  "A": "A3",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-10",
+  "workId": "bnct3-PMC10514037",
+  "title": "Correcting for the heterogeneous boron distribution in a tumor for BNCT dose calculation (2023)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-11",
+  "workId": "bnct4-5f01604f6b31",
+  "title": "A reanalysis of nanoparticle tumor delivery using classical pharmacokinetic metrics. (2020)",
+  "A": "A9",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-12",
+  "workId": "bnct3-PMC12943068",
+  "title": "ADMET-Guided Design and In Silico Planning of Boron Delivery Systems for BNCT: From Transport and Biodistribution to PBPK-Informed Irradiation Windows (2026)",
+  "A": "A10",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-13",
+  "workId": "online-1790499687595-e-z2x3",
+  "title": "MitoPG: An engineered biocompatible nanocarrier for drug delivery to neuronal mitochondria. (2026)",
+  "A": "A11",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-14",
+  "workId": "online-1792807674730-2q-b9wo",
+  "title": "EORTC trial 11001: distribution of two 10B-compounds in patients with squamous cell carcinoma of head and neck, a translational research/phase 1 trial. (2009)",
+  "A": "A1",
+  "B": "B9",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-15",
+  "workId": "bnct3-PMC11271528",
+  "title": "Cell-cycle dependence on the biological effects of boron neutron capture therapy and its modification by polyvinyl alcohol (2024)",
+  "A": "A4",
+  "B": "B3",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-16",
+  "workId": "online-1792291033294-0-fgyk",
+  "title": "Targeting BTK with Ibrutinib in Relapsed Chronic Lymphocytic Leukemia (2013)",
+  "A": "A12",
+  "B": "B12",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-17",
+  "workId": "bnct3-PMC12196042",
+  "title": "Styrene-Maleic Acid Copolymer-Based Nanoprobes for Enhanced Boron Neutron Capture Therapy. (2025)",
+  "A": "A5",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-18",
+  "workId": "bnct6-be41ebc8940b",
+  "title": "Periodicity in tumor vasculature targeting kinetics of ligand-functionalized nanoparticles studied by dynamic contrast enhanced magnetic resonance imaging and intravital microscopy (2013)",
+  "A": "A8",
+  "B": "B7",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-19",
+  "workId": "online-1792806524585-2-0np2",
+  "title": "A periodic development of BPA and BSH based derivatives in boron neutron capture therapy (BNCT) (2021)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-20",
+  "workId": "online-1790502522232-1t-tqv3",
+  "title": "Evaluating the Usefulness of a Novel 10B-Carrier Conjugated With Cyclic RGD Peptide in Boron Neutron Capture Therapy. (2012)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-21",
+  "workId": "d8c0cc2f-0e62-4cd5-98ac-bedb37720cf7",
+  "title": "Current status of boron neutron capture therapy of high grade gliomas and recurrent head and neck cancer (2012)",
+  "A": "A1",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-22",
+  "workId": "bnct3-PMC10975701",
+  "title": "PK Modeling of L-4-Boronophenylalanine and Development of Bayesian Predictive Platform for L-4-Boronophenylalanine PKs for Boron Neutron Capture Therapy (2024)",
+  "A": "A10",
+  "B": "B9",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-23",
+  "workId": "bnct3-PMC10598372",
+  "title": "Targeting M-MDSCs enhances the therapeutic effect of BNCT in the 4-NQO-induced murine head and neck squamous cell carcinoma model (2023)",
+  "A": "A1",
+  "B": "B3",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-24",
+  "workId": "online-1790499264977-9-4cj3",
+  "title": "Boron clusters as broadband membrane carriers. (2022)",
+  "A": "A11",
+  "B": "B10",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-25",
+  "workId": "bnct3-PMC9494546",
+  "title": "Analysis of boron neutron capture reaction sensitivity using Monte Carlo simulation and proposal of a new dosimetry index in boron neutron capture therapy (2022)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-26",
+  "workId": "online-1790605637777-29-bkum",
+  "title": "Novel concept for neutron detection: proportional counter filled with 10B nanoparticle aerosol (2017)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-27",
+  "workId": "bnct3-PMC12648076",
+  "title": "Research on the dose calculation of BNCT based on the time-varying boron concentration in pharmacokinetics (2025)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-28",
+  "workId": "online-1793670149511-6-r63j",
+  "title": "From Source to Target: The Neutron Pathway for the Clinical Translation of Boron Neutron Capture (2025)",
+  "A": "A1",
+  "B": "B8",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-29",
+  "workId": "online-1790499275498-a-lnx4",
+  "title": "Size and Polarizability of Boron Cluster Carriers Modulate Chaotropic Membrane Transport. (2024)",
+  "A": "A11",
+  "B": "B10",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-30",
+  "workId": "online-1790488573400-u-q8yf",
+  "title": "Non-isotope enriched phenylboronic acid-decorated dual-functional nano-assembles for an actively targeting BNCT drug. (2021)",
+  "A": "A5",
+  "B": "B9",
+  "aIs": "X"
+ },
+ {
+  "id": "P2-31",
+  "workId": "online-1793670149507-5-oe0c",
+  "title": "A physically constrained Monte Carlo–Neural Network coupling algorithm for BNCT dose calculation (2024)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "Y"
+ },
+ {
+  "id": "P2-32",
+  "workId": "46b5b962-fe2a-4020-93a7-8061ed7a9859",
+  "title": "Quantitative Distortionless Enhancement by Polarization Transfer (q-DEPT) 13C NMR Spectroscopy for Structural Elucidation of Hyperbranched Poly(glycerol) on Nanoparticles (2026)",
+  "A": "A11",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-01",
+  "workId": "online-1792830895174-q-rjnf",
+  "title": "Evaluation of a novel sodium borocaptate-containing unnatural amino acid as a boron delivery agent for neutron capture therapy of the F98 rat glioma. (2017)",
+  "A": "A4",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-02",
+  "workId": "bnct3-PMC10534874",
+  "title": "Investigation of the Impact of L-Phenylalanine and L-Tyrosine Pre-Treatment on the Uptake of 4-Borono-L-Phenylalanine in Cancerous and Normal Cells Using an Analytical Approach Based on SC-ICP-MS (2023)",
+  "A": "A4",
+  "B": "B11",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-03",
+  "workId": "epmc-radiobio",
+  "title": "Current Insights into the Radiobiology of Boron Neutron Capture Therapy and the Potential for Further Improving Biological Effectiveness (2024)",
+  "A": "A1",
+  "B": "B3",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-04",
+  "workId": "online-1780629783997-2-8sw1",
+  "title": "Pirtobrutinib after a Covalent BTK Inhibitor in Chronic Lymphocytic Leukemia (2023)",
+  "A": "A12",
+  "B": "B12",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-05",
+  "workId": "027b156a-9655-4993-8e85-e55626fc5499",
+  "title": "Polyglycerol‐Grafted Graphene Oxide with pH‐Responsive Charge‐Convertible Surface to Dynamically Control the Nanobiointeractions for Enhanced in Vivo Tumor Internalization (2025)",
+  "A": "A11",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-06",
+  "workId": "bnct6-e8775d02a65b",
+  "title": "The Weak Link: Optimization of the Ligand-Nanoparticle Interface To Enhance Cancer Cell Targeting by Polymer Micelles (2017)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-07",
+  "workId": "online-1790502273170-1n-ck9r",
+  "title": "Cancer-Targeting Ultrasmall Silica Nanoparticles for Clinical Translation: Physicochemical Structure and Biological Property Correlations. (2017)",
+  "A": "A7",
+  "B": "B7",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-08",
+  "workId": "online-1790482132883-1-n2vr",
+  "title": "Development of Linear Interpolation System for SMK Model Parameters Evaluated from Cellular-Scale Simulation (LISMEC) and its application to BNCT dosimetry. (2026)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-09",
+  "workId": "online-1792830743357-n-wuru",
+  "title": "Application and perspectives of nanomaterials in boron neutron capture therapy of tumors (2025)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-10",
+  "workId": "online-1792806685992-14-b6ml",
+  "title": "Boron delivery agents for neutron capture therapy of cancer (2018)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-11",
+  "workId": "online-1790487454049-3-gjgz",
+  "title": "Poly(vinyl alcohol) potentiating an inert d-amino acid-based drug for boron neutron capture therapy. (2025)",
+  "A": "A4",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-12",
+  "workId": "bnct3-PMC11510372",
+  "title": "Cobaltabis(Dicarbollide) [ o -COSAN]- for Boron Neutron Capture Therapy of Head and Neck Cancer: Biodistribution and Irradiation Studies in an Experimental Oral Cancer Model. (2024)",
+  "A": "A1",
+  "B": "B9",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-13",
+  "workId": "bnct3-PMC11205919",
+  "title": "Enhancing Cancer Therapy: Boron-Rich Polyboronate Ester Micelles for Synergistic Boron Neutron Capture Therapy and PD-1/PD-L1 Checkpoint Blockade. (2024)",
+  "A": "A2",
+  "B": "B5",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-14",
+  "workId": "bnct5-6c60b49096c7",
+  "title": "Quantitative LA-ICP-MS Imaging of Elemental Distributions with Protein Correlation in 3D Tumor Models (2026)",
+  "A": "A10",
+  "B": "B7",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-15",
+  "workId": "bnct3-PMC10139035",
+  "title": "Carborane-Containing Hydroxamate MMP Ligands for the Treatment of Tumors Using Boron Neutron Capture Therapy (BNCT): Efficacy without Tumor Cell Entry. (2023)",
+  "A": "A2",
+  "B": "B3",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-16",
+  "workId": "bnct3-PMC9018847",
+  "title": "Boron encapsulated in a liposome can be used for combinational neutron capture therapy. (2022)",
+  "A": "A2",
+  "B": "B5",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-17",
+  "workId": "bnct3-PMC7648750",
+  "title": "In vitro and in vivo BNCT investigations using a carborane containing sulfonamide targeting CAIX epitopes on malignant pleural mesothelioma and breast cancer cells. (2020)",
+  "A": "A2",
+  "B": "B3",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-18",
+  "workId": "bnct5-6621b2959c2e",
+  "title": "Selective regulation of macrophage lipid metabolism via nanomaterials’ surface chemistry (2024)",
+  "A": "A11",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-19",
+  "workId": "bnct5-9f4fc36f5226",
+  "title": "Surface chemistry governs cellular tropism of nanoparticles in the brain (2017)",
+  "A": "A9",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-20",
+  "workId": "epmc-stem",
+  "title": "5-Aminolevulinic acid increases boronophenylalanine uptake into glioma stem cells and may sensitize malignant glioma to boron neutron capture therapy (2023)",
+  "A": "A3",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-21",
+  "workId": "bnct3-PMC6373679",
+  "title": "Proposal for determining absolute biological effectiveness of boron neutron capture therapy—the effect of 10B(n,α)7Li dose can be predicted from the nucleocytoplasmic ratio or the cell size (2019)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-22",
+  "workId": "bnct3-PMC13472641",
+  "title": "L-Phenylalanine restriction enhances L-boronophenylalanine uptake and improves boron neutron capture therapy efficacy in tumor cell lines (2026)",
+  "A": "A4",
+  "B": "B11",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-23",
+  "workId": "online-1792291033308-7-97b5",
+  "title": "Leukemia cell proliferation and death in chronic lymphocytic leukemia patients on therapy with the BTK inhibitor ibrutinib (2017)",
+  "A": "A12",
+  "B": "B12",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-24",
+  "workId": "bnct3-PMC10937458",
+  "title": "Development of a tumor control probability model for boron neutron capture therapy of head and neck cancer (2023)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-25",
+  "workId": "epmc-pva",
+  "title": "Poly(vinyl alcohol) boosting therapeutic potential of p-boronophenylalanine in neutron capture therapy by modulating metabolism (2020)",
+  "A": "A4",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-26",
+  "workId": "online-1790482125675-0-07pm",
+  "title": "Microdosimetric Modeling of Biological Effectiveness for Boron Neutron Capture Therapy Considering Intra- and Intercellular Heterogeneity in 10B Distribution. (2018)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P3-27",
+  "workId": "online-1790488872738-11-x9em",
+  "title": "Molecular targeting and treatment of composite EGFR and EGFRvIII-positive gliomas using boronated monoclonal antibodies. (2008)",
+  "A": "A2",
+  "B": "B3",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-28",
+  "workId": "bnct5-707969256575",
+  "title": "Modeling Multicellular Response to Nonuniform Distributions of Radioactivity: Differences in Cellular Response to Self-Dose and Cross-Dose (2005)",
+  "A": "A3",
+  "B": "B7",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-29",
+  "workId": "online-1790488200591-j-wo8n",
+  "title": "BNCT pancreatic cancer treatment strategy with glucose-conjugated boron drug (2024)",
+  "A": "A4",
+  "B": "B3",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-30",
+  "workId": "ec13f394-58bf-4a65-8f1e-bc802b3f5db4",
+  "title": "Effect of Protein Corona on Mitochondrial Targeting Ability and Cytotoxicity of Triphenylphosphonium Conjugated with Polyglycerol-Functionalized Nanodiamond (2021)",
+  "A": "A11",
+  "B": "B6",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-31",
+  "workId": "bnct6-6d9a35de7aa0",
+  "title": "A small-molecule carrier for the intracellular delivery of a membrane-impermeable protein with retained bioactivity (2024)",
+  "A": "A11",
+  "B": "B10",
+  "aIs": "Y"
+ },
+ {
+  "id": "P3-32",
+  "workId": "online-1793244797671-5-lgcs",
+  "title": "Response of rat skin to boron neutron capture therapy with p-boronophenylalanine or borocaptate sodium (1994)",
+  "A": "A4",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-01",
+  "workId": "online-1790501887480-o-l3ql",
+  "title": "A Single-Molecule View at Nanoparticle Targeting Selectivity: Correlating Ligand Functionality and Cell Receptor Density. (2022)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-02",
+  "workId": "bnct3-PMC13329701",
+  "title": "Small-Molecule Boron-10-Enriched Carriers with Exceptional Aqueous Solubility for Enhanced Boron Neutron Capture Therapy of Malignant Tumors. (2026)",
+  "A": "A4",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-03",
+  "workId": "bnct3-PMC11475075",
+  "title": "Therapeutic Effect of Boron Neutron Capture Therapy on Boronophenylalanine Administration via Cerebrospinal Fluid Circulation in Glioma Rat Models (2024)",
+  "A": "A4",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-04",
+  "workId": "online-1790502086297-15-dfso",
+  "title": "Tumor Targeting by αvβ3-Integrin-Specific Lipid Nanoparticles Occurs via Phagocyte Hitchhiking. (2020)",
+  "A": "A8",
+  "B": "B7",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-05",
+  "workId": "bdc5ef35-3a34-4386-8697-5bfe4068b40f",
+  "title": "Beyond Dose in Boron Neutron Capture Therapy: Cellular 10B-Capture Statistics and Microdosimetric Context in Effect Prediction (2026)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-06",
+  "workId": "online-1790501870879-n-up83",
+  "title": "Balancing Multivalent Avidity and Receptor Availability Governs mRNA Delivery by Antibody-Functionalized Lipid Nanoparticles. (2026)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-07",
+  "workId": "bnct3-PMC4069218",
+  "title": "Quantitative evaluation of boron neutron capture therapy (BNCT) drugs for boron delivery and retention at subcellular scale resolution in human glioblastoma cells with imaging secondary ion mass spectrometry (SIMS) (2014)",
+  "A": "A4",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-08",
+  "workId": "online-1790502174634-1c-u06t",
+  "title": "Valency and affinity control of aptamer-conjugated nanoparticles for selective cancer cell targeting. (2023)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-09",
+  "workId": "bnct3-PMC7602619",
+  "title": "Mechanistic Modeling of the Relative Biological Effectiveness of Boron Neutron Capture Therapy (2020)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-10",
+  "workId": "5a412fd0-2c4a-4791-869e-2108c49f024e",
+  "title": "Poly(glycerol‐co‐glyceric acid) Functionalized Nanodiamonds by Nitroxyl Radical‐Catalyzed Oxidation of Primary Alcohols in Poly(glycerol) as Scaffolds for Further Conjugation (2023)",
+  "A": "A11",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-11",
+  "workId": "online-1793774720026-2-6bf7",
+  "title": "Nanostructured boron agents for boron neutron capture therapy: a review of recent patents (2023)",
+  "A": "A1",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-12",
+  "workId": "5b6c712f-a740-4252-bf30-04ef2a3cd25d",
+  "title": "Size, polyglycerol grafting, and net surface charge of iron oxide nanoparticles determine their interaction and toxicity in Caenorhabditis elegans (2024)",
+  "A": "A11",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-13",
+  "workId": "344fa61e-ba2b-417d-b10c-f0db5acfeb56",
+  "title": "Turning Unpredictable Biomolecule Adsorption to Controlled Corona Formation: Focus on Carbon Nanomaterials (2026)",
+  "A": "A11",
+  "B": "B6",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-14",
+  "workId": "bnct3-PMC10735019",
+  "title": "From nuclear track characterization to machine learning based image classification in neutron autoradiography for boron neutron capture therapy (2023)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-15",
+  "workId": "bnct3-PMC9323568",
+  "title": "Boron Neutron Capture Therapy (BNCT) Mediated by Maleimide-Functionalized Closo -Dodecaborate Albumin Conjugates (MID:BSA) for Oral Cancer: Biodistribution Studies and In Vivo BNCT in the Hamster Cheek Pouch Oral Cancer Model. (2022)",
+  "A": "A1",
+  "B": "B9",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-16",
+  "workId": "online-1790502215704-1i-j46w",
+  "title": "Effect of ligand density, receptor density, and nanoparticle size on cell targeting. (2013)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-17",
+  "workId": "bnct5-8d70a6e5cd75",
+  "title": "A 3D Co-Culture Scaffold Approach to Assess Spatially Fractionated Radiotherapy Bystander and Abscopal Immune Effects on Clonogenic Survival (2025)",
+  "A": "A3",
+  "B": "B7",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-18",
+  "workId": "online-1792806562185-7-tl2z",
+  "title": "Accelerator-based boron neutron capture therapy for malignant glioma: a pilot neutron irradiation study using boron phenylalanine, sodium borocaptate and liposomal borocaptate with a heterotopic U87 glioblastoma model in SCID mice (2020)",
+  "A": "A4",
+  "B": "B4",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-19",
+  "workId": "bnct3-PMC8586956",
+  "title": "Homocystamide Conjugates of Human Serum Albumin as a Platform to Prepare Bimodal Multidrug Delivery Systems for Boron Neutron Capture Therapy. (2021)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-20",
+  "workId": "bnct6-82676f389796",
+  "title": "Designing super selectivity in multivalent nano-particle binding (2011)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-21",
+  "workId": "bnct3-PMC11238341",
+  "title": "Boron Neutron Capture Therapy Enhanced by Boronate Ester Polymer Micelles: Synthesis, Stability, and Tumor Inhibition Studies. (2024)",
+  "A": "A2",
+  "B": "B5",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-22",
+  "workId": "bnct3-PMC3951073",
+  "title": "Development of a simple and rapid method of precisely identifying the position of 10B atoms in tissue: an improvement in standard alpha autoradiography (2014)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-23",
+  "workId": "bnct4-a857f4d4ac93",
+  "title": "Multiplex Profiling of Biomarker and Drug Uptake in Single Cells Using Microfluidic Flow Cytometry and Mass Spectrometry. (2024)",
+  "A": "A7",
+  "B": "B7",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-24",
+  "workId": "online-1790605499595-28-u9n3",
+  "title": "Effect of Electroporation on Cell Killing by Boron Neutron Capture Therapy Using Borocaptate Sodium (10B‐BSH) (1998)",
+  "A": "A4",
+  "B": "B3",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-25",
+  "workId": "online-1790501904232-p-2w6o",
+  "title": "Quantitative Study of the Interaction of Multivalent Ligand-Modified Nanoparticles with Breast Cancer Cells with Tunable Receptor Density. (2020)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-26",
+  "workId": "online-1790501943952-r-1jsz",
+  "title": "Spatiotemporal targeting of messenger RNA lipid nanoparticles to the endometrium for the treatment of reproductive disorders. (2026)",
+  "A": "A8",
+  "B": "B1",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-27",
+  "workId": "online-1790487676754-8-2qqt",
+  "title": "Block copolymer-boron cluster conjugate for effective boron neutron capture therapy of solid tumors. (2017)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-28",
+  "workId": "online-1790502496157-1r-5j4e",
+  "title": "Cyclic RGD-Functionalized closo -Dodecaborate Albumin Conjugates as Integrin Targeting Boron Carriers for Neutron Capture Therapy. (2020)",
+  "A": "A2",
+  "B": "B8",
+  "aIs": "X"
+ },
+ {
+  "id": "P4-29",
+  "workId": "epmc-macrophage2026",
+  "title": "Bone Marrow-Derived Macrophages Loaded with Boron Carbide Nanoparticles Targeting the Glioblastoma Microenvironment for Boron Neutron Capture Therapy (2026)",
+  "A": "A5",
+  "B": "B4",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-30",
+  "workId": "bnct3-PMC11818730",
+  "title": "Fluorescent Neutron Track Detectors for Boron-10 Microdistribution Measurement in BNCT: A Feasibility Study (2025)",
+  "A": "A10",
+  "B": "B2",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-31",
+  "workId": "online-1780629783996-1-sh33",
+  "title": "Acalabrutinib (ACP-196) in Relapsed Chronic Lymphocytic Leukemia (2015)",
+  "A": "A12",
+  "B": "B12",
+  "aIs": "Y"
+ },
+ {
+  "id": "P4-32",
+  "workId": "online-1790605482812-26-ccvk",
+  "title": "Cell cycle dependence of boron uptake from two boron compounds used for clinical neutron capture therapy (2002)",
+  "A": "A4",
+  "B": "B3",
+  "aIs": "X"
+ }
+]

@@ -326,6 +326,8 @@ Context stuffing 从"盲分析 200 篇摘要"变成"这里有 N 个主题簇，�
 
 ### 6.2 Paper-Level Embedding 聚合
 
+> 2026-12-05 更正：SPECTER2 的做法是标题加摘要取首个 token，不是段落向量取平均，下文的引用不成立；`embeddingRecordSchema` 现已没有 `libraryId`。实测后的表示方法见 `docs/plans/2026-12-05-library-analysis-clustering.md` §3.2。
+
 LanceDB 中已有 chunk-level embedding（`embeddingRecordSchema`），每条记录包含 `workId` 和 `libraryId` 字段。
 
 **聚合策略**：Mean pooling
@@ -353,6 +355,8 @@ SPECTER2（Allen AI, ACL 2023, arXiv:2305.06566）验证了 mean pooling 是学�
 注意：`dense_summary` viewType 在枚举中定义了但**从未被生成**（ObjectProjection.ts 中没有产出逻辑）。如果需要更精准的 paper-level 表示，后续可以考虑实现 dense_summary 生成。
 
 ### 6.3 聚类算法选型
+
+> 2026-12-05 更正：「必须先降维」只对密度聚类成立；HDBSCAN 在这一规模下噪声比例过高，不采用 Python 服务。实测选用 Ward，见 `docs/plans/2026-12-05-library-analysis-clustering.md` §2.2–§2.3。
 
 **核心约束**：1536-2048 维 embedding 不能直接聚类（curse of dimensionality），密度算法在 >50 维时失效（HDBSCAN 文档明确警告）。必须先降维。
 
@@ -448,6 +452,8 @@ Cluster 0 (15 papers):
 ## 7. 竞品分析：库级分析能力对比
 
 ### 7.1 对比矩阵
+
+> 2026-12-05 更正：Elicit 当前帮助中心找不到自动主题聚类，它的库只有手工标签与集合，主题只出现在报告正文里；最接近的商业实现是 Litmaps Semantic map。见 `docs/plans/2026-12-05-library-analysis-clustering.md` §2.2。
 
 | 工具 | 用户自有集合 | NL 问答 | 主题聚类 | 缺口分析 | 引用/时序可视化 | 趋势检测 |
 |------|------------|--------|---------|---------|--------------|---------|
