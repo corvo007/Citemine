@@ -1,7 +1,11 @@
 import type { NativeTextLine } from "@citemine/docext";
 
-/** A printed table title opens with the word and its number: "Table 2.", "TABLE 1 |", "Tab. IV", "Table S3". */
-export const TABLE_TITLE = /^\s*(?:table|tab\.)\s*S?(?:\d+|[ivxlc]+)\b/i;
+/**
+ * A printed table title opens with the word and its number: "Table 2.", "TABLE 1 |", "Tab. IV", "Table S3", and in
+ * Chinese papers "表1", "表 2-3", "续表1" (a continued table's header) (12-05: 11 of 114 tables in 40 CNKI papers
+ * had their 表 title split into every header cell).
+ */
+export const TABLE_TITLE = /^\s*(?:(?:table|tab\.)\s*S?(?:\d+|[ivxlc]+)\b|续?表\s*S?\d)/i;
 
 const size = (line: NativeTextLine) => line.font?.size ?? line.h;
 const centerY = (line: NativeTextLine) => line.y + line.h / 2;
