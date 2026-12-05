@@ -18,7 +18,9 @@ export function Hook() {
       <Backdrop />
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
         <div style={{ transform: `translateY(${lift}px)` }}>
-          <Statement text={"The number you need\nis rarely in the *abstract.*"} start={6} size={96} />
+          {/* Starts before frame 0 so the first words are already on screen: YouTube autoplays and the
+              thumbnail is taken from the opening. */}
+          <Statement text={"The number you need\nis rarely in the *abstract.*"} start={-21} size={96} enter={11} />
         </div>
         <div
           style={{

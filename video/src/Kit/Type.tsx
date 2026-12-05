@@ -47,6 +47,7 @@ export function Statement({
   accent = T.accentInk,
   align = "center",
   perWord = 5,
+  enter = 14,
   style,
 }: {
   text: string;
@@ -56,6 +57,8 @@ export function Statement({
   accent?: string;
   align?: "center" | "left";
   perWord?: number;
+  /** Frames a word takes to arrive; the first word of the film needs to be there at frame 0. */
+  enter?: number;
   style?: CSSProperties;
 }) {
   const frame = useCurrentFrame();
@@ -79,7 +82,7 @@ export function Statement({
           {line.split(" ").map((word, wi) => {
             const at = start + index * perWord;
             index++;
-            const p = kf(frame, [at, at + 14], [0, 1], OUT);
+            const p = kf(frame, [at, at + enter], [0, 1], OUT);
             const em = word.startsWith("*");
             const clean = word.replace(/\*/g, "");
             return (
