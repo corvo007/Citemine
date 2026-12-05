@@ -42,6 +42,7 @@ export function Research() {
       <SpeedTag on={tag} label="Real run, sped up" />
       <Caption
         text="Deep Research works in the background."
+        zh="深度研究在后台进行"
         note="Agents search, read, check trials and FDA labels, then write and review"
         from={22}
         to={RESEARCH_FRAMES + 4}

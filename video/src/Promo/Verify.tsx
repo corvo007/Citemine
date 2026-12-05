@@ -28,6 +28,8 @@ const SRC_1806 = measured(V, "passage", "1806", 2)[0];
 const PAGE = measured(V, "panelOpen", "Page 1")[0];
 
 export const VERIFY_FRAMES = 457;
+/** Where Tables picks up the same recording, so the two scenes play one continuous take. */
+export const VERIFY_HANDOFF_SRC = 616;
 
 const REMAP: Array<[number, number]> = [
   [0, 0],
@@ -86,9 +88,15 @@ export function Verify() {
           <Pointer meta={V} srcFrame={src} opacity={kf(frame, [340, 356], [1, 0])} />
         </Window>
       </Camera>
-      <Caption text="Click any citation." from={60} to={190} />
-      <Caption text="The abstract doesn't have the number." from={288} to={352} />
-      <Caption text="The body text does. Page 1." note="Schade et al. 2024 · J Med Chem" from={384} to={VERIFY_FRAMES + 4} />
+      <Caption text="Click any citation." zh="点开任意引用" from={60} to={190} />
+      <Caption text="The abstract doesn't have the number." zh="摘要里没有这个数" from={288} to={352} />
+      <Caption
+        text="The body text does. Page 1."
+        zh="正文第 1 页有"
+        note="Schade et al. 2024 · J Med Chem"
+        from={384}
+        to={VERIFY_FRAMES + 4}
+      />
     </AbsoluteFill>
   );
 }

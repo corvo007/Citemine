@@ -45,12 +45,14 @@ export function Report() {
       </Camera>
       <Caption
         text="A review you can take apart."
+        zh="可以逐节核对的综述"
         note="7 chapters · 15 tables · 3 diagrams · 106 references"
         from={20}
         to={150}
       />
       <Caption
         text="Every source kept whole."
+        zh="每条来源完整留存"
         note="Reference [65]: Drugs@FDA NDA219835, as retrieved"
         from={248}
         to={REPORT_FRAMES + 4}

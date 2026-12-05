@@ -49,7 +49,11 @@ export const scenarios = {
     await rec.stop();
   },
 
-  /** On the finished run: hover the [3] chip (Schade 2024), wait for the preview, click Inspect. */
+  /**
+   * On the finished run: hover the [3] chip (Schade 2024), wait for the preview, click Inspect, read the
+   * cited passage, then close the panel and open evidence [1] to read its table. One take, so the film
+   * can run the passage and the table as a single continuous shot rather than cutting between them.
+   */
   async verify(rec) {
     await rec.page.goto(`http://127.0.0.1:3000/search/${QS_RUN}`, { waitUntil: "load" });
     await rec.wait(3000);
@@ -99,7 +103,38 @@ export const scenarios = {
       "Cited passage",
       "Page 1",
     ]);
-    await rec.wait(3000);
+    await rec.wait(2200);
+
+    // Same window, on to the table: close the panel, then open the table card (evidence [1]).
+    rec.mark("leave");
+    await rec.scroll(-260, 700);
+    const close = rec.page.locator('button[aria-label="Close"], [role="dialog"] button').first();
+    if ((await close.count()) > 0) {
+      await rec.moveTo(close, 700);
+      await rec.click();
+    } else {
+      await rec.page.keyboard.press("Escape");
+    }
+    await rec.wait(900);
+    rec.mark("toTable");
+    // The evidence list is virtualized, so card [1] is only in the DOM once the list is near its top.
+    await rec.move(1060, 420, 600);
+    await rec.scroll(-1400, 1100);
+    await rec.wait(700);
+    const tableCard = rec.page.locator("article", { hasText: "Faryal 2026" }).first();
+    await rec.moveTo(tableCard, 1000, 0, -40);
+    await rec.wait(400);
+    rec.mark("openTable");
+    await rec.click();
+    await rec.wait(2200);
+    rec.mark("tablePanel");
+    await rec.move(1010, 600, 800);
+    await rec.wait(600);
+    rec.mark("tableScroll");
+    await rec.scroll(380, 1500);
+    rec.mark("tableSettled");
+    await rec.measure("table", ["Table 5.", "ARV-471", "Phase III"]);
+    await rec.wait(2600);
     await rec.stop();
   },
 

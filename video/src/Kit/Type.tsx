@@ -3,6 +3,7 @@ import { AbsoluteFill, continueRender, delayRender, useCurrentFrame } from "remo
 import inter from "../../assets/fonts/Inter.woff2";
 import serif from "../../assets/fonts/SourceSerif4.woff2";
 import serifItalic from "../../assets/fonts/SourceSerif4-Italic.woff2";
+import displaySc from "../../assets/fonts/DisplaySC.woff2";
 import { kf, OUT } from "./Motion";
 import { T } from "../Tokens";
 
@@ -13,6 +14,8 @@ void Promise.all([
   new FontFace("Inter", `url(${inter})`, { weight: "100 900" }).load(),
   new FontFace("Source Serif 4", `url(${serif})`, { weight: "200 900" }).load(),
   new FontFace("Source Serif 4", `url(${serifItalic})`, { weight: "200 900", style: "italic" }).load(),
+  // Noto Serif SC cut down to the characters the Chinese captions use (capture/SubsetFont.mjs).
+  new FontFace("Display SC", `url(${displaySc})`, { weight: "500" }).load(),
 ]).then((faces) => {
   for (const face of faces) document.fonts.add(face);
   continueRender(fontsReady);
@@ -20,6 +23,7 @@ void Promise.all([
 
 export const DISPLAY = '"Source Serif 4", Georgia, serif';
 export const UI = 'Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif';
+export const DISPLAY_SC = '"Display SC", "Source Serif 4", "Songti SC", serif';
 
 /** Warm paper with a faint vignette and grain-free radial light, the ground every scene sits on. */
 export function Backdrop({ tone = "paper" }: { tone?: "paper" | "ink" }) {

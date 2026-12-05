@@ -17,25 +17,13 @@ const GROUPS: Array<{ name: string; items: string[] }> = [
   },
 ];
 
-/** The roll call: one name per eighth note, large, then all 24 settle into their four groups. */
-const ROLL = [
-  "PubMed",
-  "Semantic Scholar",
-  "OpenAlex",
-  "bioRxiv",
-  "ClinicalTrials.gov",
-  "EU CTIS",
-  "Japan jRCT",
-  "FDA labels",
-  "FAERS",
-  "EMA",
-  "PMDA",
-  "PubChem",
-  "ChEMBL",
-  "UniProt",
-  "Reactome",
-  "Open Targets",
-];
+/**
+ * The roll call: one name per beat, large, then all 24 settle into their four groups. Six names at a
+ * quarter note, not sixteen at an eighth: the 12-05 teardown measured the films it compares against at
+ * 5.6 to 12.8 s a shot, so a 7-frame flicker here was the one stretch out of step with this film.
+ * One name per group, in the order the groups appear below.
+ */
+const ROLL = ["PubMed", "Semantic Scholar", "ClinicalTrials.gov", "FDA labels", "PubChem", "ChEMBL"];
 
 export function Sources({ beat, frames }: { beat: number; frames: number }) {
   const frame = useCurrentFrame();
@@ -44,7 +32,7 @@ export function Sources({ beat, frames }: { beat: number; frames: number }) {
   const fade = kf(frame, [frames - 8, frames], [1, 0]);
   const current = Math.min(ROLL.length - 1, Math.floor(frame / beat));
   const local = frame - current * beat;
-  const wordIn = kf(local, [0, 4], [0, 1], OUT);
+  const wordIn = kf(local, [0, 8], [0, 1], OUT);
   return (
     <AbsoluteFill style={{ opacity: fade }}>
       <Backdrop />

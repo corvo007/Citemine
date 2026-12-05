@@ -50,7 +50,13 @@ export function Ask() {
         </Window>
       </Camera>
       <SpeedTag on={sped} label="Real run, sped up" />
-      <Caption text="It searches full text, passage by passage." note="53 passages from 33 papers · 31 s" from={ASK_DROP + 10} to={410} />
+      <Caption
+        text="It searches full text, passage by passage."
+        zh="逐段检索全文"
+        note="53 passages from 33 papers · 31 s"
+        from={ASK_DROP + 10}
+        to={410}
+      />
     </AbsoluteFill>
   );
 }

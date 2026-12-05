@@ -9,7 +9,6 @@ import pop from "../../assets/audio/sfx/pop.wav";
 import riser from "../../assets/audio/sfx/riser.mp3";
 import impact from "../../assets/audio/sfx/impact-soft.mp3";
 import { bar, BAR, MUSIC_TRIM } from "../Kit/Motion";
-import { Card } from "../Kit/Type";
 import { Hook } from "./Hook";
 import { Ask, ASK_DROP, ASK_FRAMES } from "./Ask";
 import { Verify, VERIFY_FRAMES } from "./Verify";
@@ -40,9 +39,8 @@ const ASK_FROM = bar(8) - ASK_DROP;
 add("Hook", ASK_FROM, () => <Hook />);
 add("Ask", ASK_FRAMES, () => <Ask />);
 const VERIFY_FROM = add("Verify", VERIFY_FRAMES, () => <Verify />);
-const TABLES_CARD = add("Card: tables", 60, () => <Card text={"Numbers live in *tables.*"} out={60} />);
 const TABLES_FROM = add("Tables", TABLES_FRAMES, () => <Tables />);
-const SOURCE_BEAT = Math.round(BAR / 8);
+const SOURCE_BEAT = Math.round(BAR / 4);
 // Sources rolls in on the track's lift (film bar 24) and hands over to Research on bar 28.
 const SOURCES_FRAMES = bar(28) - bar(24) + 4;
 const SOURCES_FROM = add("Sources", SOURCES_FRAMES, () => <Sources beat={SOURCE_BEAT} frames={SOURCES_FRAMES} />);
@@ -60,10 +58,8 @@ const SFX: Array<{ at: number; src: string; volume: number }> = [
   { at: VERIFY_FROM + 185, src: clickSoft, volume: 0.55 },
   { at: VERIFY_FROM + 236, src: clickSoft, volume: 0.55 },
   { at: VERIFY_FROM + 292, src: tick, volume: 0.5 },
-  { at: TABLES_CARD - 10, src: whooshSoft, volume: 0.45 },
-  { at: TABLES_FROM - 8, src: whooshSwish, volume: 0.35 },
-  { at: TABLES_FROM + 30, src: clickSoft, volume: 0.5 },
-  ...Array.from({ length: 16 }, (_, i) => ({ at: SOURCES_FROM + i * SOURCE_BEAT, src: tick, volume: 0.26 })),
+  { at: TABLES_FROM + 46, src: clickSoft, volume: 0.5 },
+  ...Array.from({ length: 6 }, (_, i) => ({ at: SOURCES_FROM + i * SOURCE_BEAT, src: tick, volume: 0.3 })),
   { at: RESEARCH_FROM - 10, src: whooshSoft, volume: 0.4 },
   { at: REPORT_FROM - 8, src: whooshSwish, volume: 0.32 },
   { at: BRAND_FROM + 108 - 60, src: riser, volume: 0.35 },
