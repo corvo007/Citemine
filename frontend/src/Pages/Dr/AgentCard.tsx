@@ -17,6 +17,7 @@ import { messageText } from "@/Lib/I18n/Message";
 import { asRecord } from "@/Lib/Records";
 import type { DrAgentNote } from "@/Stores/DrStore";
 import { agentRole, parseToolArgs, summarizeToolCall, type AgentRun, type AgentStep } from "./TimelineModel";
+import { dispositionsItemIssueIds, REVIEW_DIMENSIONS } from "@/Types/ReviewPlan";
 import { formatCost, formatMs } from "./RunFormat";
 import { withoutWriterFences } from "@backend/Lib/Report/WriterFences";
 
@@ -24,10 +25,20 @@ const ROLE_KEYS = {
   coordinator: "drTimeline.roleCoordinator",
   researcher: "drTimeline.roleResearcher",
   evaluator: "drTimeline.roleEvaluator",
+  outline: "drTimeline.roleOutline",
   writer: "drTimeline.roleWriter",
+  chapterLead: "drTimeline.roleChapterLead",
   reviewer: "drTimeline.roleReviewer",
   revision: "drTimeline.roleRevision",
 } as const;
+
+const REVIEW_DIMENSION_KEYS: Record<string, string> = {
+  D1: "drTimeline.reviewD1",
+  D2: "drTimeline.reviewD2",
+  D3: "drTimeline.reviewD3",
+  D4: "drTimeline.reviewD4",
+  D5: "drTimeline.reviewD5",
+};
 
 type RunStatus = "running" | "done" | "failed" | "stopped";
 
@@ -102,7 +113,7 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
         </button>
         {!open && latest != null && (
           <div className="border-t border-line px-3 py-1.5 pl-9">
-            <StepView step={latest} compact />
+            <StepView agentId={run.agentId} step={latest} compact />
           </div>
         )}
         {open && (
@@ -120,7 +131,7 @@ export function AgentCard({ run, finished }: { run: AgentRun; finished: boolean 
                   itemContent={(_index, step) => (
                     <ExpansionScope id={step.key}>
                       <div className="py-1.5" data-testid="agent-step">
-                        <StepView step={step} compact={false} />
+                        <StepView agentId={run.agentId} step={step} compact={false} />
                       </div>
                     </ExpansionScope>
                   )}
@@ -161,10 +172,10 @@ function RunMeta({ done }: { done: Record<string, unknown> }) {
 }
 
 /** A step in full, or (compact) as the one-line "what it is doing now" under a running card. */
-function StepView({ step, compact }: { step: AgentStep; compact: boolean }) {
+function StepView({ agentId, step, compact }: { agentId: string; step: AgentStep; compact: boolean }) {
   if (step.kind === "note") return <NoteView note={step.note} compact={compact} />;
   if (step.kind === "tool") return <ToolView step={step} compact={compact} />;
-  if (step.kind === "todo") return <TodoView data={step.data} compact={compact} />;
+  if (step.kind === "todo") return <TodoView agentId={agentId} data={step.data} compact={compact} />;
   if (step.kind === "waiting") return <WaitingView data={step.data} />;
   return <DraftView title={step.title} text={step.text} compact={compact} />;
 }
@@ -298,6 +309,24 @@ function readTodoItems(value: unknown): TodoItemView[] {
   return Array.isArray(value) ? value.map(readTodoItem) : [];
 }
 
+/**
+ * An item as the page words it: the reviewer's and the revision's fixed items (code-written English,
+ * see `@/Types/ReviewPlan`) in the page's language, any item an agent wrote as it wrote it.
+ */
+function todoDescription(agentId: string, item: TodoItemView, t: TFunction): string {
+  const role = agentRole(agentId).role;
+  if (role === "reviewer") {
+    const dimension = REVIEW_DIMENSIONS.find((entry) => entry.id === item.id && entry.description === item.description);
+    const key = dimension != null ? REVIEW_DIMENSION_KEYS[dimension.id] : undefined;
+    if (key != null) return t(key);
+  }
+  if (role === "revision") {
+    const ids = dispositionsItemIssueIds(item);
+    if (ids != null) return t("drTimeline.dispositionsItem", { ids });
+  }
+  return item.description;
+}
+
 /** The item a check or skip event changed; null when the event carries none. */
 function readChangedItem(data: Record<string, unknown>): TodoItemView | null {
   return data.item != null ? readTodoItem(data.item) : null;
@@ -323,7 +352,7 @@ function todoVerb(data: Record<string, unknown>, t: TFunction): string {
   );
 }
 
-function TodoView({ data, compact }: { data: Record<string, unknown>; compact: boolean }) {
+function TodoView({ agentId, data, compact }: { agentId: string; data: Record<string, unknown>; compact: boolean }) {
   const { t } = useTranslation();
   const path = useExpansionPath();
   if (data.action === "plan") {
@@ -338,7 +367,7 @@ function TodoView({ data, compact }: { data: Record<string, unknown>; compact: b
           <ol data-find-key={`${path}/plan`} className="mt-1 list-decimal space-y-0.5 pl-8 text-ink-2">
             {items.map((item) => (
               <li key={item.id} className="break-words">
-                {item.description}
+                {todoDescription(agentId, item, t)}
               </li>
             ))}
           </ol>
@@ -359,7 +388,7 @@ function TodoView({ data, compact }: { data: Record<string, unknown>; compact: b
           data-find-key={compact ? undefined : `${path}/item`}
           className={cn("min-w-0 break-words", compact && "line-clamp-1")}
         >
-          <span className="font-medium">{verb}</span> {item?.description}
+          <span className="font-medium">{verb}</span> {item != null ? todoDescription(agentId, item, t) : null}
         </span>
       </div>
       {!compact && findings.length === 1 && (
@@ -495,12 +524,14 @@ export function agentFindSegments(run: AgentRun, t: TFunction): FindSegment[] {
         ];
       }
       if (step.data.action === "plan") {
-        return [at("plan", blocks(...readTodoItems(step.data.items).map((item) => item.description)))];
+        return [
+          at("plan", blocks(...readTodoItems(step.data.items).map((item) => todoDescription(run.agentId, item, t)))),
+        ];
       }
       const item = readChangedItem(step.data);
       const findings = readFindings(item?.output ?? null);
       return [
-        at("item", `${todoVerb(step.data, t)} ${item?.description ?? ""}`),
+        at("item", `${todoVerb(step.data, t)} ${item != null ? todoDescription(run.agentId, item, t) : ""}`),
         ...(findings.length === 1
           ? [at("text", findings[0] ?? "")]
           : findings.map((finding, index) => at(`finding-${index}`, finding))),

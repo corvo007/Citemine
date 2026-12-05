@@ -7,24 +7,14 @@ import {
 import { type NumberedReviewIssue, type ReviewDimension, type SectionEvidenceCoverage } from "@/Types/DrCheckpoints";
 import { parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
+import { REVIEW_DIMENSIONS } from "@/Types/ReviewPlan";
 import type { TodoItem } from "./TodoState";
-
-/** Fixed reviewer plan: one structured result per rubric dimension. */
-export const REVIEW_DIMENSIONS = [
-  { id: "D1", description: "D1 Synthesis quality" },
-  { id: "D2", description: "D2 Balance and bias" },
-  { id: "D3", description: "D3 Accuracy and hedging" },
-  { id: "D4", description: "D4 Citation integrity" },
-  { id: "D5", description: "D5 Writing quality" },
-] as const satisfies ReadonlyArray<{ id: ReviewDimension; description: string }>;
 
 export interface CollectedReview {
   scores: Record<ReviewDimension, number>;
   issues: NumberedReviewIssue[];
   missingDimensions: ReviewDimension[];
 }
-
-export const DISPOSITIONS_ITEM_ID = "dispositions";
 
 export function parseReviewDimensionOutput(output: Record<string, unknown>): Record<string, unknown> {
   return parseLlmArgs(reviewDimensionOutputSchema, output);

@@ -406,6 +406,16 @@ function describePhase(
 ): { title: string; tone: Tone; body: ReactNode } {
   const text =
     typeof data.text === "string" ? <ClampedText text={data.text} className="leading-relaxed text-ink-2" /> : null;
+  if (data.phase === "writing_boxes") return { title: t("drTimeline.boxesRunning"), tone: "neutral", body: null };
+  if (data.phase === "writing_boxes_done") {
+    const count = typeof data.insertedCount === "number" ? data.insertedCount : 0;
+    return {
+      title: count > 0 ? t("drTimeline.boxesDone", { count }) : t("drTimeline.boxesNone"),
+      tone: "ok",
+      body: null,
+    };
+  }
+  if (data.phase === "writing_abstract") return { title: t("drTimeline.abstractRunning"), tone: "neutral", body: null };
   if (data.phase === "writing_abstract_done") return { title: t("drTimeline.abstractDone"), tone: "ok", body: text };
   // A resumed run keeps what its writer had already finished.
   if (data.phase === "writing_sections_restored") {
@@ -426,6 +436,8 @@ function describePhase(
       body: record,
     };
   }
+  if (data.phase === "revision_discarded")
+    return { title: t("drTimeline.revisionDiscarded"), tone: "warn", body: record };
   const extra = Object.keys(data).some((key) => key !== "phase" && key !== "seq" && key !== "replay");
   return { title: String(data.phase ?? "dr_progress"), tone: "neutral", body: extra ? record : null };
 }

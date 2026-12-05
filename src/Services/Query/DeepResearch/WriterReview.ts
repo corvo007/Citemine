@@ -38,15 +38,14 @@ import {
 } from "@/Lib/Report/CalloutBoxes";
 import {
   collectReviewIssues,
-  DISPOSITIONS_ITEM_ID,
   formatAntithesisCounts,
   formatReviewIssues,
   formatUncitedEvidence,
   parseReviewDimensionOutput,
-  REVIEW_DIMENSIONS,
   issuesWithoutDisposition,
   readDispositions,
 } from "@/Services/Query/DeepResearch/ReviewIssues";
+import { DISPOSITIONS_ITEM_ID, dispositionsItemDescription, REVIEW_DIMENSIONS } from "@/Types/ReviewPlan";
 import { remapShortCitations } from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
@@ -297,7 +296,7 @@ export async function runTargetedRevision(
     revisionTodo.initializeFixedPlan([
       {
         id: DISPOSITIONS_ITEM_ID,
-        description: `One disposition for each required issue: ${requiredIssues.map((issue) => issue.id).join(", ")}`,
+        description: dispositionsItemDescription(requiredIssues.map((issue) => issue.id)),
       },
     ]);
   }

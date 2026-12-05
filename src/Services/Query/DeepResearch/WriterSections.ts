@@ -494,7 +494,7 @@ export async function writeSectionWithAgentLoop(
     sectionIndex,
     subIndex: -1,
     agentId: leadAgentId,
-    title: `${currentSection.title} (Lead)`,
+    title: currentSection.title,
     status: "writing",
   });
 
@@ -518,7 +518,7 @@ export async function writeSectionWithAgentLoop(
     sectionIndex,
     subIndex: -1,
     agentId: leadAgentId,
-    title: `${currentSection.title} (Lead)`,
+    title: currentSection.title,
     status: "done",
     text: leadResult.text,
   });

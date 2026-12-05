@@ -46,7 +46,16 @@ export interface AgentRun {
   interrupted: boolean;
 }
 
-export type AgentRole = "coordinator" | "researcher" | "evaluator" | "writer" | "reviewer" | "revision" | "other";
+export type AgentRole =
+  | "coordinator"
+  | "researcher"
+  | "evaluator"
+  | "outline"
+  | "writer"
+  | "chapterLead"
+  | "reviewer"
+  | "revision"
+  | "other";
 
 /** Phases that open a stage of the run. */
 const STAGE_PHASES = new Set([
@@ -60,14 +69,18 @@ const STAGE_PHASES = new Set([
   "resumed",
 ]);
 /** Phases and events the stage dividers and agent cards already say. */
-const SILENT_PHASES = new Set([
-  "stats",
-  "writing_outline",
-  "writing_sections",
-  "writing_boxes",
-  "writing_boxes_done",
-  "writing_abstract",
-]);
+const SILENT_PHASES = new Set(["stats", "writing_outline", "writing_sections"]);
+/**
+ * Steps no agent card shows (the callout boxes, the abstract): shown while they run, then replaced in
+ * place by the phase that ends them, keyed here by the phase that started them.
+ */
+const PHASE_STARTS: Partial<Record<string, string>> = {
+  writing_boxes_done: "writing_boxes",
+  writing_abstract_done: "writing_abstract",
+  writing_availability_done: "writing_abstract",
+};
+/** Runs before 12-05 marked a chapter lead's title with this; the card's label says it now. */
+const LEGACY_LEAD_SUFFIX = " (Lead)";
 const SILENT_TYPES = new Set(["dr_agent_status", "dr_role_handoff", "dr_review_start", "dr_revision_start"]);
 const AGENT_EVENT_TYPES = new Set([
   "dr_agent_start",
@@ -134,6 +147,14 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
     if (event.type === "dr_progress") {
       const phase = typeof data.phase === "string" ? data.phase : "";
       if (SILENT_PHASES.has(phase)) continue;
+      const started = PHASE_STARTS[phase];
+      if (started != null) {
+        const index = blocks.findLastIndex(
+          (block) =>
+            block.kind === "milestone" && block.event.type === "dr_progress" && block.event.data.phase === started,
+        );
+        if (index >= 0) blocks.splice(index, 1);
+      }
       if (phase === "researching" && typeof data.round === "number") round = data.round;
       // Whatever had not finished when the run stopped was cut off there; the resume starts it anew.
       if (phase === "resumed") {
@@ -149,7 +170,11 @@ export function buildTimeline(timeline: readonly DrTimelineEvent[], notes: reado
       // Assembled multi-subsection chapter summaries do not correspond to their own agent loop.
       if (data.final === true || data.assembled === true || typeof data.sectionIndex !== "number") continue;
       const agentId = typeof data.agentId === "string" ? data.agentId : `writer-section-${data.sectionIndex + 1}`;
-      const title = typeof data.title === "string" ? data.title : "";
+      const rawTitle = typeof data.title === "string" ? data.title : "";
+      const title =
+        data.subIndex === -1 && rawTitle.endsWith(LEGACY_LEAD_SUFFIX)
+          ? rawTitle.slice(0, -LEGACY_LEAD_SUFFIX.length)
+          : rawTitle;
       if (data.status === "writing") {
         runForWork(agentId).sectionTitle = title;
       } else if (data.status === "done" && typeof data.text === "string") {
@@ -197,7 +222,9 @@ function applyAgentEvent(
     const current = runs.latestRun.get(agentId);
     const fresh = current != null && !isEnded(current) && current.steps.length === 0;
     const run = fresh ? current : runs.openRun(agentId);
-    run.subQuestion = typeof data.subQuestion === "string" ? data.subQuestion : null;
+    // Only a researcher's is its task; the outline agent's ("Outline planning") repeats its label in English.
+    run.subQuestion =
+      agentRole(agentId).role === "researcher" && typeof data.subQuestion === "string" ? data.subQuestion : null;
     return;
   }
   if (event.type === "dr_agent_done") {
@@ -255,12 +282,18 @@ function countTools(steps: AgentStep[]): Array<[string, number]> {
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
 
-/** Agent ids are assigned by the orchestrator and writer: `agent-r<round>-<n>`, `writer-section-<n>`. */
+/**
+ * Agent ids are assigned by the orchestrator and writer: `agent-r<round>-<n>`, `writer-outline`,
+ * `writer-section-<n>`, `writer-section-<n>-<m>` and a chapter's lead `writer-section-<n>-lead`.
+ */
 export function agentRole(agentId: string): { role: AgentRole; ordinal: string | null } {
   if (agentId === "coordinator" || agentId === "evaluator" || agentId === "reviewer" || agentId === "revision") {
     return { role: agentId, ordinal: null };
   }
+  if (agentId === "writer-outline") return { role: "outline", ordinal: null };
   if (agentId.startsWith("agent-r")) return { role: "researcher", ordinal: agentId.slice("agent-r".length) };
+  const lead = /^writer-section-(\d+)-lead$/u.exec(agentId);
+  if (lead != null) return { role: "chapterLead", ordinal: lead[1] ?? null };
   if (agentId.startsWith("writer-section-"))
     return { role: "writer", ordinal: agentId.slice("writer-section-".length) };
   return { role: "other", ordinal: null };

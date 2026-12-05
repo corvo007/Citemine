@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DrTimelineEvent } from "@/Stores/DrStore";
-import { buildTimeline, summarizeToolCall, type TimelineBlock } from "./TimelineModel";
+import { agentRole, buildTimeline, summarizeToolCall, type TimelineBlock } from "./TimelineModel";
 
 function events(rows: Array<[string, Record<string, unknown>]>): DrTimelineEvent[] {
   return rows.map(([type, data], index) => ({ seq: index + 1, type, data }));
@@ -156,7 +156,49 @@ describe("DR timeline grouping", () => {
       "agent:writer-section-2-lead#0:tool,draft",
       "agent:writer-section-2-1#0:draft",
       "agent:writer-section-2-2#0:draft",
+      "milestone:dr_progress",
     ]);
+    // Runs before 12-05 sent the lead's title with " (Lead)"; the card's label says it now.
+    expect(blocks[0]?.kind === "agent" && blocks[0].run.sectionTitle).toBe("Mechanisms");
+  });
+
+  it("shows the callout and abstract steps while they run, then what they did in their place", () => {
+    const phases = (rows: Array<[string, Record<string, unknown>]>) =>
+      buildTimeline(events(rows), []).flatMap((block) =>
+        block.kind === "milestone" && block.event.type === "dr_progress" ? [block.event.data.phase] : [],
+      );
+
+    expect(phases([["dr_progress", { phase: "writing_boxes" }]])).toEqual(["writing_boxes"]);
+    expect(
+      phases([
+        ["dr_progress", { phase: "writing_boxes" }],
+        ["dr_progress", { phase: "writing_boxes_done", insertedCount: 3 }],
+        ["dr_progress", { phase: "writing_abstract" }],
+      ]),
+    ).toEqual(["writing_boxes_done", "writing_abstract"]);
+    expect(
+      phases([
+        ["dr_progress", { phase: "writing_abstract" }],
+        ["dr_progress", { phase: "writing_abstract_done", text: "A." }],
+        ["dr_progress", { phase: "writing_availability_done", text: "B." }],
+      ]),
+    ).toEqual(["writing_abstract_done", "writing_availability_done"]);
+  });
+
+  it("names the outline agent and a chapter lead by role, not by the outline's English task", () => {
+    const blocks = buildTimeline(
+      events([
+        ["dr_agent_start", { agentId: "writer-outline", subQuestion: "Outline planning" }],
+        ["dr_agent_start", { agentId: "agent-r1-1", subQuestion: "Q1" }],
+      ]),
+      [],
+    );
+    const runs = blocks.flatMap((block) => (block.kind === "agent" ? [block.run] : []));
+
+    expect(runs.map((run) => run.subQuestion)).toEqual([null, "Q1"]);
+    expect(agentRole("writer-outline")).toEqual({ role: "outline", ordinal: null });
+    expect(agentRole("writer-section-2-lead")).toEqual({ role: "chapterLead", ordinal: "2" });
+    expect(agentRole("writer-section-2-1")).toEqual({ role: "writer", ordinal: "2-1" });
   });
 
   it("ends the runs a stop cut off at the resume, and gives their resumed work new cards", () => {

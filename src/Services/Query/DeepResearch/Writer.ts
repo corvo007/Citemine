@@ -484,6 +484,7 @@ export async function runWriter(
     audience: "reader",
   });
   if (progress.finalAbstract == null || (needsAvailability && progress.availability == null)) {
+    emit("dr_progress", { phase: "writing_abstract" });
     log.info(
       { module: "Writer" },
       `Phase 6b: generating final abstract${needsAvailability ? " and availability section in parallel" : ""}...`,
