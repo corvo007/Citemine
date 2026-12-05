@@ -5,7 +5,7 @@
  *   node scripts/test-docext-lifecycle.mjs [path to a docext dist/index.js]
  *
  * Default: the installed package (node_modules/@citemine/docext). Use packages/docext/dist/index.js
- * for a local native build. Needs the models in resources/models (Git LFS).
+ * for a local native build. Needs the local models in data/models (the app downloads them, src/Lib/LocalModels).
  */
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const entry = resolve(process.argv[2] ?? join(root, "node_modules", "@citemine", "docext", "dist", "index.js"));
 const docext = await import(pathToFileURL(entry).href);
-const models = join(root, "resources", "models");
+const models = process.env.CITEMINE_MODELS_DIR ?? join(root, "data", "models");
 const SIZE = 800;
 const f32 = (data, dims) => ({ type: "float32", data, dims });
 

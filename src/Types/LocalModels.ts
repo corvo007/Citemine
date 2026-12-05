@@ -28,10 +28,10 @@ export type LocalModelFile = LocalModelManifest["files"][number];
 
 export const localModelsStatusSchema = z.object({
   /**
-   * `bundled`: the build ships the models (development, an offline package); `downloaded`: they are kept in the
-   * data directory; `override`: CITEMINE_MODELS_DIR names the directory. Only `downloaded` ever downloads.
+   * `downloaded`: kept in the data directory, downloaded when missing; `override`: CITEMINE_MODELS_DIR names the
+   * directory, which is never written (an offline host, a model under test).
    */
-  source: z.enum(["bundled", "downloaded", "override"]),
+  source: z.enum(["downloaded", "override"]),
   dir: z.string(),
   state: z.enum(["missing", "downloading", "ready", "failed"]),
   /** Every file the PDF extractor needs is in place. */

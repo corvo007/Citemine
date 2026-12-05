@@ -7,7 +7,7 @@
  *   citemine/
  *     node.exe                 ← the Node runtime (copied from this process)
  *     citemine.js              ← single esbuild bundle (CLI/daemon/MCP dispatched by role)
- *     resources/               ← doi-prefixes, model_capabilities, english-words [, models]
+ *     resources/               ← doi-prefixes, model_capabilities, english-words, local-models.json
  *     node_modules/            ← the 4 native addons + jsdom + their runtime transitive deps
  *     citemine.cmd             ← launcher: node.exe citemine.js %*
  *
@@ -15,12 +15,13 @@
  * wrappers `require()` non-native deps (apache-arrow, bindings, …) at runtime, so
  * we copy the installed runtime dep tree rather than just the four packages.
  *
+ * The local models are not packaged: the app downloads them on first use (resources/local-models.json).
+ *
  * Flags:
- *   --no-models   omit resources/models: the app downloads them on first use (resources/local-models.json)
  *   --zip         also produce release/citemine-win32-x64.zip (PowerShell)
  *   --out <dir>   staging root (default: release)
  *
- * Run: node scripts/package.mjs            (staging folder, with models, no zip)
+ * Run: node scripts/package.mjs            (staging folder, no zip)
  *      node scripts/package.mjs --zip      (+ final zip)
  */
 
@@ -55,7 +56,6 @@ const isWin = process.platform === "win32";
 const target = `${process.platform}-${process.arch}`;
 
 const argv = process.argv.slice(2);
-const withModels = !argv.includes("--no-models");
 const doZip = argv.includes("--zip");
 const outArg = argv.indexOf("--out");
 const outRoot = outArg >= 0 ? argv[outArg + 1] : join(root, "release");
@@ -136,7 +136,7 @@ for (const f of readdirSync(dist)) {
 // 2. resources (optionally minus the heavy OCR model)
 cpSync(join(dist, "resources"), join(stage, "resources"), {
   recursive: true,
-  filter: (src) => shipsResource(src, withModels),
+  filter: shipsResource,
 });
 
 // 3. Node runtime (platform-specific binary; unix needs +x)
@@ -180,7 +180,7 @@ writeFileSync(
     "",
     `Web UI: ${isWin ? launcher : "./" + launcher} serve, then open http://127.0.0.1:3000`,
     "Data uses CITEMINE_DATA_DIR or the system application-data directory.",
-    withModels ? "" : "Local PDF extraction models are downloaded on first use (about 300 MB).",
+    "Local PDF extraction models are downloaded on first use (about 300 MB).",
   ].join("\n"),
 );
 
@@ -189,7 +189,7 @@ writeFileSync(
 console.log("\nStaged:");
 console.log(`  ${nodeBin.padEnd(15)} ${dirSizeMB(join(stage, nodeBin)) || "<1"} MB`);
 console.log(`  bundles         ${readdirSync(stage).filter((f) => f.endsWith(".js")).length} files`);
-console.log(`  resources       ${dirSizeMB(join(stage, "resources"))} MB${withModels ? "" : " (no models)"}`);
+console.log(`  resources       ${dirSizeMB(join(stage, "resources"))} MB`);
 console.log(`  node_modules    ${dirSizeMB(join(stage, "node_modules"))} MB (${deps.size} packages)`);
 console.log(`  total           ${dirSizeMB(stage)} MB → ${stage}`);
 

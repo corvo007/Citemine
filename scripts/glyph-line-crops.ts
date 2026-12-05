@@ -12,7 +12,7 @@
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cropAndSavePng, extractPage, init } from "@citemine/docext";
-import { resolveResource } from "@/Lib/Paths";
+import { localModelsLocation } from "@/Lib/LocalModels/Manifest";
 import { readArticles, tracePdf, unusable } from "./glyph-pmc";
 
 const ZOOM = 4; // a 10 pt line is 40 px tall, close to the recogniser's 48 px input
@@ -63,7 +63,7 @@ if (workDir == null) throw new Error("Usage: glyph-line-crops.ts <workDir> [--sh
 const flag = rest.indexOf("--shard");
 const [shard, shards] = flag >= 0 ? rest[flag + 1]!.split("/").map(Number) : [0, 1];
 const dropPdf = rest.includes("--drop-pdf");
-await init({ modelDir: resolveResource("models"), forceCpu: true });
+await init({ modelDir: localModelsLocation().dir, forceCpu: true });
 mkdirSync(join(workDir, "lines"), { recursive: true });
 let done = 0;
 for (const [i, article] of readArticles(workDir).entries()) {

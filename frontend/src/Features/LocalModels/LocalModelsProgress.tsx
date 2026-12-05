@@ -6,7 +6,7 @@ import { megabytes, useLocalModels } from "@/Features/LocalModels/useLocalModels
 
 /**
  * One line on the local models' download: progress while it runs, the reason and a retry when it failed.
- * Shows nothing when the build ships the models or they are all in place, unless `showReady` asks for it.
+ * Shows nothing for a CITEMINE_MODELS_DIR, or once the models are all in place unless `showReady` asks for it.
  */
 export function LocalModelsProgress({
   start = false,

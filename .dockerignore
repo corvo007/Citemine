@@ -11,7 +11,6 @@ work
 outputs
 dist-sea
 dist-release
-resources/models
 release
 release-sea
 release-desktop

@@ -13,7 +13,7 @@ localModelsRoute.get(
     tags: ["System"],
     summary: "本地模型（版面、表格、字形、句子标注）的位置与下载进度",
     description:
-      "source: bundled（构建自带）/ downloaded（下载到数据目录）/ override（CITEMINE_MODELS_DIR）；state: missing / downloading / ready / failed；extractionReady 为本地 PDF 提取所需文件已齐，discourseReady 为句子标注模型已齐。",
+      "source: downloaded（下载到数据目录）/ override（CITEMINE_MODELS_DIR，不写入）；state: missing / downloading / ready / failed；extractionReady 为本地 PDF 提取所需文件已齐，discourseReady 为句子标注模型已齐。",
     responses: { 200: { description: "LocalModelsStatus" } },
   }),
   (c) => {

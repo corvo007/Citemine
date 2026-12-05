@@ -55,12 +55,12 @@ it("says why a download failed and retries it", async () => {
   await waitFor(() => expect(apiMock.downloadLocalModels).toHaveBeenCalledTimes(1));
 });
 
-it("shows nothing when the build ships the models, or once they are in place", async () => {
-  apiMock.localModels.mockResolvedValueOnce(status({ source: "bundled", state: "ready" }));
-  const bundled = render(<LocalModelsProgress />);
+it("shows nothing for a models directory the environment names, or once the models are in place", async () => {
+  apiMock.localModels.mockResolvedValueOnce(status({ source: "override", state: "ready" }));
+  const named = render(<LocalModelsProgress />);
   await waitFor(() => expect(apiMock.localModels).toHaveBeenCalledTimes(1));
-  expect(bundled.container).toBeEmptyDOMElement();
-  bundled.unmount();
+  expect(named.container).toBeEmptyDOMElement();
+  named.unmount();
 
   apiMock.localModels.mockResolvedValue(status({ state: "ready", receivedBytes: 308_000_000 }));
   const ready = render(<LocalModelsProgress />);

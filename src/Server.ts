@@ -189,8 +189,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   // Sentence labelling picks up the works that are still waiting; a no-op without an installed model.
   startDiscourseLabelling();
-  // A build without bundled models continues a download an earlier process began; labelling starts again
-  // when its model arrives.
+  // Continue a model download an earlier process began; labelling starts again when its model arrives.
   onModelsDownloaded((group) => {
     if (group === "discourse") startDiscourseLabelling();
   });

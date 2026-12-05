@@ -6,7 +6,7 @@
  *
  *   npx tsx scripts/discourse-check-model.ts [dir] [--infer 2000] [--threads 4] [--out labels.json]
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { z } from "zod";
@@ -41,7 +41,12 @@ if (model == null) {
   process.exit(1);
 }
 
-const rows = readFileSync(join(dir, "tokenizer-fixture.jsonl"), "utf8")
+// A delivered directory carries its fixture; the installed model's is kept in the repository (not downloaded).
+const deliveredFixture = join(dir, "tokenizer-fixture.jsonl");
+const fixture = existsSync(deliveredFixture)
+  ? deliveredFixture
+  : join(import.meta.dirname, "fixtures", "discourse-tokenizer-fixture.jsonl");
+const rows = readFileSync(fixture, "utf8")
   .split("\n")
   .filter((line) => line.trim().length > 0)
   .map((line) => fixtureRowSchema.parse(JSON.parse(line)));

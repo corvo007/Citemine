@@ -26,7 +26,7 @@ ARG CITEMINE_SENTRY_DSN=""
 ARG CITEMINE_MIXPANEL_TOKEN=""
 # No local models in the image: the app downloads them into /data/models on first use
 # (resources/local-models.json); an offline host mounts them and sets CITEMINE_MODELS_DIR.
-RUN node scripts/package.mjs --no-models
+RUN node scripts/package.mjs
 
 FROM base AS runtime
 WORKDIR /app

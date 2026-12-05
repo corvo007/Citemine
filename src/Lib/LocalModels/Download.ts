@@ -1,6 +1,7 @@
 /**
- * Downloading the local models into the data directory, when the build does not ship them. The daemon starts it
- * at launch; the PDF extractor waits for its files; the settings page, onboarding and upload panel read its state.
+ * Downloading the local models into the data directory; no build ships them, in development or release. Onboarding,
+ * a run that may parse PDFs or the first PDF starts it; the PDF extractor waits for its files; the settings page,
+ * onboarding and upload panel read its state.
  *
  * A daemon-level background job like the model-capabilities refresh, not a TaskRegistry task: no request starts
  * it, nothing observes or cancels it, and it does not hold off the idle shutdown (a closed app stops it and the
@@ -126,7 +127,7 @@ export function localModelsStatus(): LocalModelsStatus {
   };
 }
 
-/** Whether every file of a group is in place: always for models the build ships or CITEMINE_MODELS_DIR names. */
+/** Whether every file of a group is in place: always for the directory CITEMINE_MODELS_DIR names. */
 export function localModelsInstalled(group: LocalModelGroup): boolean {
   const location = localModelsLocation();
   if (location.source !== "downloaded") return true;
@@ -136,7 +137,7 @@ export function localModelsInstalled(group: LocalModelGroup): boolean {
 
 /**
  * Wait until the PDF extractor's models are in place, starting the download when none runs (once: a second
- * failure is thrown). Models the build ships, or a CITEMINE_MODELS_DIR, are not waited for.
+ * failure is thrown). A CITEMINE_MODELS_DIR is not waited for: the extractor reports a missing file itself.
  */
 export async function extractionModelsReady(signal?: AbortSignal): Promise<void> {
   let started = false;
@@ -308,7 +309,7 @@ function missingFiles(location: LocalModelsLocation, manifest: LocalModelManifes
   return downloadOrder(manifest).filter((file) => !isInstalled(location, file, checked));
 }
 
-/** Downloaded files count once checked against the manifest's SHA-256; shipped or named ones only need to exist. */
+/** Downloaded files count once checked against the manifest's SHA-256; a CITEMINE_MODELS_DIR's only need to exist. */
 function isInstalled(location: LocalModelsLocation, file: LocalModelFile, checked: Record<string, string>): boolean {
   const path = modelFilePath(location.dir, file);
   if (location.source !== "downloaded") return existsSync(path);

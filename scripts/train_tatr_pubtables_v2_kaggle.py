@@ -6,7 +6,7 @@ Samples are drawn at random within three groups read from the annotations (multi
 the rest), tables of the 300 benchmark papers are left out, and long tables with wrapped cells are cropped to
 their first rows, so that the small tables the model learns from are the kind the extractor meets.
 Writes /kaggle/working/<candidate>/tatr_structure.onnx (static [1,3,800,800], weights stored as float16 and
-cast to float32 at load, as resources/models/ ships it) for ft, ft-e2 and wise50.
+cast to float32 at load, as the app's tatr_structure.onnx is stored) for ft, ft-e2 and wise50.
 """
 import glob
 import json

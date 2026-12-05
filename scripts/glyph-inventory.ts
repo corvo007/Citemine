@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { getPageCount, init, inspectGlyphs, renderFontGlyph } from "@citemine/docext";
 import type { GlyphBitmap, GlyphInfo } from "@citemine/docext";
-import { resolveResource } from "@/Lib/Paths";
+import { localModelsLocation } from "@/Lib/LocalModels/Manifest";
 import { REFERENCE_FONTS, SIZE, writeSheets } from "./glyph-sheet";
 
 const REPLACEMENT = 0xfffd; // what MuPDF reports for a glyph it cannot map
@@ -396,7 +396,7 @@ function report(result: ScanResult, outDir: string) {
 // ── Main ───────────────────────────────────────────────────────
 
 const args = process.argv.slice(2);
-await init({ modelDir: resolveResource("models"), forceCpu: true });
+await init({ modelDir: localModelsLocation().dir, forceCpu: true });
 if (args[0] === "--merge") {
   const dir = args[1];
   if (dir == null) throw new Error("Usage: glyph-inventory.ts --merge <outDir>");

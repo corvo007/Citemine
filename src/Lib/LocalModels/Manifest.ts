@@ -1,5 +1,5 @@
 /** The local-model manifest, where the models are read from, and where each file lives locally and remotely. */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { resolveDataDir, resolveResource } from "@/Lib/Paths";
 import {
@@ -27,14 +27,12 @@ export interface LocalModelsLocation {
 }
 
 /**
- * Where every thread reads the models from: CITEMINE_MODELS_DIR, else the models the build ships
- * (resources/models in development and in an offline package), else the copy downloaded into the data directory.
+ * Where every thread reads the models from: the directory CITEMINE_MODELS_DIR names (never written), else the
+ * copy downloaded into the data directory, in development (the repository's data/) as in a release.
  */
 export function localModelsLocation(): LocalModelsLocation {
   const override = process.env["CITEMINE_MODELS_DIR"];
   if (override != null && override.length > 0) return { dir: override, source: "override" };
-  const bundled = resolveResource("models");
-  if (existsSync(bundled)) return { dir: bundled, source: "bundled" };
   return { dir: join(resolveDataDir(), "models"), source: "downloaded" };
 }
 

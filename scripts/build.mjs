@@ -84,7 +84,7 @@ await build({
 uploadSourceMaps([outdir]);
 
 // Bundle resources beside the entries so resolveResource() finds them in packaged mode.
-cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true, filter: (src) => shipsResource(src) });
+cpSync(join(root, "resources"), join(outdir, "resources"), { recursive: true, filter: shipsResource });
 if (!process.argv.includes("--backend-only")) stageFrontend(join(outdir, "resources"));
 
 console.log(`Build complete → ${outName}/citemine.js + ${outName}/resources/ + matching docext runtime`);

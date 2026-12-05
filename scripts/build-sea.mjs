@@ -10,8 +10,8 @@
  * The .node files still sit on disk beside the exe (dlopen) — SEA only merges
  * node.exe + citemine.js + launcher into one citemine(.exe).
  *
- * Flags: --with-models (ship resources/models; by default the app downloads them on first use,
- * src/Lib/LocalModels). Run on each OS (CI matrix) for its target.
+ * The local models are not packaged: the app downloads them on first use (src/Lib/LocalModels).
+ * Run on each OS (CI matrix) for its target.
  *
  * NOTE: the native dep-walker below mirrors scripts/package.mjs — keep in sync.
  */
@@ -45,8 +45,6 @@ const nm = join(root, "node_modules");
 const isWin = process.platform === "win32";
 const isMac = process.platform === "darwin";
 const target = `${process.platform}-${process.arch}`;
-const withModels = process.argv.includes("--with-models");
-
 const outRoot = join(root, "release-sea");
 const stage = join(outRoot, "citemine");
 const work = join(root, "dist-sea"); // bundle + blob scratch
@@ -223,11 +221,8 @@ execSync(postject, { cwd: root, stdio: "inherit" });
 
 if (isMac) execSync(`codesign --sign - "${exe}"`, { stdio: "inherit" });
 
-// resources beside the exe (the local models only with --with-models)
-cpSync(join(root, "resources"), join(stage, "resources"), {
-  recursive: true,
-  filter: (src) => shipsResource(src, withModels),
-});
+// resources beside the exe
+cpSync(join(root, "resources"), join(stage, "resources"), { recursive: true, filter: shipsResource });
 
 stageFrontend(join(stage, "resources"));
 
@@ -258,9 +253,7 @@ writeFileSync(
 
 console.log("\nSEA package:");
 console.log(`  exe             ${dirSizeMB(exe) || "<1"} MB → ${exe}`);
-console.log(
-  `  resources       ${dirSizeMB(join(stage, "resources"))} MB${withModels ? " (with models)" : " (models download on first use)"}`,
-);
+console.log(`  resources       ${dirSizeMB(join(stage, "resources"))} MB (models download on first use)`);
 console.log(`  node_modules    ${dirSizeMB(join(stage, "node_modules"))} MB (${deps.size} packages)`);
 console.log(`  total           ${dirSizeMB(stage)} MB → ${stage}`);
 

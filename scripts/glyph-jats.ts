@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from "node:path";
 import { z } from "zod";
 import { init, inspectGlyphs } from "@citemine/docext";
-import { resolveResource } from "@/Lib/Paths";
+import { localModelsLocation } from "@/Lib/LocalModels/Manifest";
 import { fold, indexArticle, jatsText, readLine } from "./glyph-jats-align";
 import { SIZE, writeSheets } from "./glyph-sheet";
 import { DOWNLOADS, download, familyOf, isDoubtful, readArticles, sample, tracePdf } from "./glyph-pmc";
@@ -395,10 +395,10 @@ if (command === "sample") {
   if (!(count > 0 && perPrefix > 0)) throw new Error("Usage: glyph-jats.ts sample <workDir> <count> [--per-prefix N]");
   await sample(workDir, count, perPrefix);
 } else if (command === "run") {
-  await init({ modelDir: resolveResource("models"), forceCpu: true });
+  await init({ modelDir: localModelsLocation().dir, forceCpu: true });
   await run(workDir, rest.includes("--again"));
 } else if (command === "report") {
-  await init({ modelDir: resolveResource("models"), forceCpu: true });
+  await init({ modelDir: localModelsLocation().dir, forceCpu: true });
   report(workDir);
 } else if (command === "emit") {
   emit(workDir, rest);

@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { fontFingerprints, init, renderFontGlyph } from "@citemine/docext";
 import type { GlyphBitmap } from "@citemine/docext";
-import { resolveResource } from "@/Lib/Paths";
+import { localModelsLocation } from "@/Lib/LocalModels/Manifest";
 
 const SIZE = 40; // pixels per em, as in glyph-inventory.ts
 const MIN_IOU = 0.8;
@@ -112,7 +112,7 @@ const partSchema = z.object({ mismatches: z.array(suspectSchema) }).passthrough(
 const [inventory, outDir] = process.argv.slice(2);
 if (inventory == null || outDir == null) throw new Error("Usage: glyph-reference-match.ts <inventory dir> <outDir>");
 mkdirSync(outDir, { recursive: true });
-await init({ modelDir: resolveResource("models"), forceCpu: true });
+await init({ modelDir: localModelsLocation().dir, forceCpu: true });
 
 const suspects = new Map<string, z.infer<typeof suspectSchema>>();
 for (const name of readdirSync(inventory).filter((n) => /^part-\d+\.json$/.test(n)))

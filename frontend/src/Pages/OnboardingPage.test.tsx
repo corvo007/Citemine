@@ -51,10 +51,10 @@ function openSiliconFlow(key: string) {
 
 beforeEach(() => {
   for (const fn of Object.values(apiMock)) fn.mockResolvedValue(undefined);
-  // Models the build ships: the download line shows nothing.
+  // Models already in place: the download line shows nothing.
   apiMock.downloadLocalModels.mockResolvedValue({
-    source: "bundled",
-    dir: "resources/models",
+    source: "downloaded",
+    dir: "/data/models",
     state: "ready",
     extractionReady: true,
     discourseReady: true,

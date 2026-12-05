@@ -23,7 +23,7 @@ import {
 import { join } from "node:path";
 import { init } from "@citemine/docext";
 import type { GlyphBitmap } from "@citemine/docext";
-import { resolveResource } from "@/Lib/Paths";
+import { localModelsLocation } from "@/Lib/LocalModels/Manifest";
 import { IN_NAME, IN_REFERENCES, indexArticle, jatsText, readLine } from "./glyph-jats-align";
 import { SIZE } from "./glyph-sheet";
 import { DOWNLOADS, download, familyOf, isDoubtful, readArticles, tracePdf, unusable } from "./glyph-pmc";
@@ -247,5 +247,5 @@ const flag = rest.indexOf("--shard");
 const [shard, shards] = flag >= 0 ? rest[flag + 1]!.split("/").map(Number) : [0, 1];
 if (!(Number.isInteger(shard) && Number.isInteger(shards) && shard! >= 0 && shard! < shards!))
   throw new Error("--shard K/N needs 0 <= K < N");
-await init({ modelDir: resolveResource("models"), forceCpu: true });
+await init({ modelDir: localModelsLocation().dir, forceCpu: true });
 await run(workDir, shard!, shards!, rest.includes("--drop-pdf"));
