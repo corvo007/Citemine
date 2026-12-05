@@ -85,7 +85,8 @@ Elicit 已演示悬停引用看原文，单靠这一点不够。录屏里的真�
 | 40.1–45.9 s | Tables | 真实录屏：证据 [1] Table 5 带表头 | Tables keep their headers. |
 | 45.9–53.6 s | Sources | 16 个来源名称逐个点名，随后 24 个来源按四组排开 | Cross-checks 24 sources |
 | 53.6–61.3 s | Research | 真实延时：深度研究时间线从调研、检索、写作到审稿 | Deep Research works in the background. |
-| 61.3–72.3 s | Brand | 标语 → 标志、一句定位、开源许可、平台、GitHub 地址 | Trace every sentence to its source. |
+| 61.3–71.3 s | Report | 真实成稿：Table 3（E3 配体格局）、Figure 1 与参考文献 [65] 的 Drugs@FDA 记录 | A review you can take apart. / Every source kept whole. |
+| 71.3–82.3 s | Brand | 标语 → 标志、一句定位、开源许可、平台、GitHub 地址 | Trace every sentence to its source. |
 
 ### 4.2 管线
 
@@ -103,7 +104,7 @@ Elicit 已演示悬停引用看原文，单靠这一点不够。录屏里的真�
 ## 5. 实施路线
 
 1. **已完成**：英文 YouTube 版第一版（本文档 §4）。
-2. **已完成**：报告成品镜头。W-29 修好后 `q-1796406560263-q97oim` 从检查点续跑完成（7 章 16 节、15 表 3 图、106 篇引用含 19 条试验记录与 2 个 FDA 申请号、$5.89），录制场景 `report` 取 Table 3、Figure 1 与参考文献 [65]。
+2. **已完成**：报告成品镜头。W-29 修好后 `q-1796406560263-q97oim` 从检查点续跑完成（7 章 16 节、15 表 3 图、106 篇引用含 19 条试验记录与 2 个 FDA 申请号、$5.89），录制场景 `report` 取 Table 3、Figure 1 与参考文献 [65]；最宽的表格在栏内横向滚动，场景改为自动选取第一张完整显示的表。
 3. **中文 B 站版**：同一套场景换中文文案，重新录制中文真实运行（应用切中文界面）；B 站版可放宽到 90 至 120 秒，并加入快速搜索的「只列证据」与语篇标签筛选。
 4. **衍生版本**：README 用 6 至 10 秒 GIF（核验镜头），官网用 6 秒静音循环，竖版须按 9:16 重新排版而不是裁切（11-28 平台调研）。
 5. **发布前**：上传 YouTube 后查看是否有 Content ID 认领；缩略图用核验镜头的微距截图加 2 至 3 个词。
