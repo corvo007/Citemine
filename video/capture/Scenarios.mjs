@@ -220,4 +220,83 @@ export const scenarios = {
     await rec.wait(2500);
     await rec.stop();
   },
+
+  /** Filter the finished Quick Search evidence panel by Research gap (15) and inspect a highlighted gap. */
+  async gaps(rec) {
+    await rec.page.goto(`http://127.0.0.1:3000/search/${QS_RUN}`, { waitUntil: "load" });
+    await rec.wait(3000);
+    await collapseSidebar(rec);
+    const gapBtn = rec.page.locator('button:has-text("Research gap")').first();
+    await rec.start();
+    await rec.move(900, 420, 10);
+    await rec.wait(500);
+    rec.mark("approachGap");
+    await rec.moveTo(gapBtn, 750);
+    await rec.wait(250);
+    rec.mark("clickGap");
+    await rec.click();
+    await rec.wait(1200);
+    rec.mark("filtered");
+    const firstCard = rec.page.locator("article").first();
+    await rec.moveTo(firstCard, 700, 0, -30);
+    await rec.wait(250);
+    rec.mark("openGapCard");
+    await rec.click();
+    await rec.wait(1800);
+    rec.mark("panelOpen");
+    await rec.move(1010, 560, 500);
+    await rec.scroll(220, 1000);
+    rec.mark("settled");
+    await rec.wait(1400);
+    await rec.stop();
+  },
+
+  /** From the finished Deep Research report, switch to Research notes and scroll through agent handoffs. */
+  async notes(rec) {
+    await rec.page.goto(`http://127.0.0.1:3000/dr/${DR_RUN}`, { waitUntil: "load" });
+    await rec.wait(4000);
+    await collapseSidebar(rec);
+    const notesBtn = rec.page.locator('button:has-text("Research notes")').first();
+    await rec.start();
+    await rec.move(720, 260, 10);
+    await rec.wait(450);
+    rec.mark("approachNotes");
+    await rec.moveTo(notesBtn, 700);
+    await rec.wait(250);
+    rec.mark("clickNotes");
+    await rec.click();
+    await rec.wait(1400);
+    rec.mark("notesOpen");
+    await rec.move(680, 460, 500);
+    await rec.scroll(520, 2400);
+    rec.mark("scrolled");
+    await rec.wait(1200);
+    await rec.stop();
+  },
+
+  /** In the follow-up composer of QS_RUN, type @Schade to pop open the library picker and pin the paper. */
+  async mention(rec) {
+    await rec.page.goto(`http://127.0.0.1:3000/search/${QS_RUN}`, { waitUntil: "load" });
+    await rec.wait(3000);
+    await collapseSidebar(rec);
+    const input = rec.page.locator('textarea[placeholder*="follow-up"], textarea[placeholder*="@"], input[placeholder*="@"]').first();
+    await rec.start();
+    await rec.move(420, 560, 10);
+    await rec.wait(400);
+    rec.mark("approachInput");
+    await rec.moveTo(input, 600, -140, 0);
+    await rec.click();
+    await rec.wait(250);
+    rec.mark("typeMention");
+    await rec.type("Compare ", 26);
+    await rec.type("@Schade", 55);
+    await rec.wait(900);
+    rec.mark("menuOpen");
+    await rec.page.keyboard.press("Enter");
+    await rec.wait(300);
+    rec.mark("pinned");
+    await rec.type(" with VHL degraders", 28);
+    await rec.wait(1200);
+    await rec.stop();
+  },
 };

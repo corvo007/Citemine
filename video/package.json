@@ -4,6 +4,7 @@
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "remotion render src/index.ts Promo out/promo.mp4",
+    "render:pilot": "remotion render src/index.ts Pilot out/pilot.mp4",
     "types:check": "node capture/SubsetFont.mjs --check && tsc -p .",
     "render:demo": "remotion render src/index.ts CiteDemo out/cite-demo.mp4",
     "fonts": "node capture/SubsetFont.mjs"

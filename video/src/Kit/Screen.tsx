@@ -22,14 +22,18 @@ export function Camera({
   style,
   width = PAGE_W,
   height = PAGE_H,
+  fit = FIT,
+  centerY = 540,
 }: {
   cam: Cam;
   children: ReactNode;
   style?: CSSProperties;
   width?: number;
   height?: number;
+  fit?: number;
+  centerY?: number;
 }) {
-  const s = FIT * cam.z;
+  const s = fit * cam.z;
   return (
     <div style={{ position: "absolute", inset: 0, perspective: 2400, perspectiveOrigin: "50% 50%", overflow: "hidden", ...style }}>
       <div
@@ -40,7 +44,7 @@ export function Camera({
           width,
           height,
           transformOrigin: "0 0",
-          transform: `translate(960px, 540px) rotateX(${cam.rx ?? 0}deg) rotateY(${cam.ry ?? 0}deg) scale(${s}) translate(${-cam.x}px, ${-cam.y}px)`,
+          transform: `translate(960px, ${centerY}px) rotateX(${cam.rx ?? 0}deg) rotateY(${cam.ry ?? 0}deg) scale(${s}) translate(${-cam.x}px, ${-cam.y}px)`,
           transformStyle: "preserve-3d",
         }}
       >

@@ -89,3 +89,20 @@ Attribution lines for the YouTube description:
 The Kenney files were converted from OGG to WAV because the Remotion bundler loads `mp3`, `wav`, `m4a` and `aac` but not `ogg`. The license files of the three Kenney packs are in `sfx/licenses/`. Kenney's wording: "This content is free to use in personal, educational and commercial projects. Support us by crediting Kenney or www.kenney.nl (this is not mandatory)." Each Freesound page links its license to https://creativecommons.org/publicdomain/zero/1.0/. The Freesound files are the public HQ previews (about 190 kbps MP3), because the original WAVs require a Freesound login.
 
 Attribution for the sound effects is not required. Optional: `Sound effects: Kenney (kenney.nl, CC0); Freesound users ludvique, Kinoton and Rizzard (CC0)`
+
+## Voiceover (`vo/`)
+
+Generated on 2026-12-06 via MiniMax `speech-2.8-hd` (`voice_id: "English_Trustworth_Man"`, `speed: 1.14`, `pitch: 0`, `vol: 1.0`, 32 kHz mono 128 kbps MP3). Spoken scripts use pronunciation-safe spellings (`Cite-Mine`, `PRO-tack`, `Shah-duh`, `Zoe-tair-oh`); display subtitles in `src/Promo/Subtitles.ts` and `out/promo.en.srt` use standard orthography with zero em-dashes.
+
+| File | Shot | Duration | Used by |
+|---|---|---|---|
+| `pilot-b2-trustworth-dyn.mp3` | Shots 01–03 (Hook, Search, Page 1 verify) | 17.82 s | `Pilot.tsx`, `Promo.tsx` |
+| `v2/s04-mention.mp3` | Shot 04 (`@Schade 2024` follow-up) | 7.70 s | `Promo.tsx` |
+| `v2/s05-gaps.mp3` | Shot 05 (`Research gap 15` filter) | 6.95 s | `Promo.tsx` |
+| `v2/s06-table.mp3` | Shot 06 (Deep Research → Table 3) | 6.19 s | `Promo.tsx` |
+| `v2/s07-figure.mp3` | Shot 07 (Figure 1 mechanism diagram) | 3.10 s | `Promo.tsx` |
+| `v2/s08-fda.mp3` | Shot 08 (`[65] Drugs@FDA · NDA219835`) | 4.39 s | `Promo.tsx` |
+| `v2/s09-notes.mp3` | Shot 09 (`Research notes` auditability) | 5.33 s | `Promo.tsx` |
+| `v2/s10-sources.mp3` | Shot 10 (24 built-in sources matrix) | 5.65 s | `Promo.tsx` |
+| `v2/s11a-eco.mp3` | Shot 11a (Zotero, Campus, BYOK, MCP) | 5.62 s | `Promo.tsx` |
+| `v2/s11b-cta.mp3` | Shot 11b (Tagline & Open Source CTA) | 5.33 s | `Promo.tsx` |

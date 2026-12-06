@@ -1,62 +1,67 @@
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import reportMp4 from "../../assets/clips/report.mp4";
-import { camAt, kf, remapAt } from "../Kit/Motion";
+import { camAt, kf, OUT, remapAt } from "../Kit/Motion";
 import { Camera, Recording, Window } from "../Kit/Screen";
-import { Caption } from "../Kit/Caption";
 import { Backdrop } from "../Kit/Type";
+import {
+  DR_FIGURE_FRAMES,
+  DR_TABLE_FRAMES,
+  REPORT_FRAMES,
+  STAGE_CENTER_Y,
+  STAGE_FIT,
+} from "./Subtitles";
 
-// Real recording: capture/Scenarios.mjs `report` on the finished English Deep Research run
-// q-1796406560263-q97oim (2026-12-05, GLM-5.3, two research rounds, $5.89): 1,205 passages audited
-// into 7 chapters with 16 subsections, 15 tables, 3 diagrams and 106 references, among them 19
-// ClinicalTrials.gov records and 2 FDA application numbers. The shots are the report's own views:
-// Table 3 (the E3-ligand landscape), Figure 1 with its cited caption, and reference [65], the
-// Drugs@FDA record for NDA219835 as the app stores it. This scene only retimes the recording and
-// moves the camera; it adds no marks.
+// Shots 06-08 (17.40 s total): Three dedicated one-line-per-shot views inside the same stationary
+// Deep Research window, joined by silky 8-frame crossfades (zero high-speed scroll jumps):
+//   - Shot 06 (f   0 - 210, 7.0 s): Report overview -> Table 3 (E3-ligand landscape)
+//   - Shot 07 (f 210 - 342, 4.4 s): Figure 1 (chameleonic equilibrium mechanism diagram, 4.4 s hold)
+//   - Shot 08 (f 342 - 522, 6.0 s): Reference [65] Drugs@FDA NDA219835 + single gentle push (1.0 -> 1.46)
 
-export const REPORT_FRAMES = 300;
+const FIG_START = DR_TABLE_FRAMES; // 210
+const FDA_START = DR_TABLE_FRAMES + DR_FIGURE_FRAMES; // 342
 
-const REMAP: Array<[number, number]> = [
+const OVERVIEW_REMAP: Array<[number, number]> = [
   [0, 20],
-  [60, 120], // reading the abstract
-  [120, 564], // the property-budget table
-  [180, 814], // the mechanism diagram with its cited caption
-  [250, 1079], // reference [65], the Drugs@FDA record
-  [REPORT_FRAMES, 1240],
+  [98, 118], // exact 1.0x natural drift on overview
 ];
+
+const SRC_TABLE = 569;
+const SRC_FIGURE = 824;
+const SRC_FDA = 1240;
 
 export function Report() {
   const frame = useCurrentFrame();
-  const src = remapAt(frame, REMAP);
-  const cam = camAt(frame, [
-    { f: 0, x: 620, y: 300, z: 1.18, ry: 5 },
-    { f: 60, x: 620, y: 360, z: 1.3 },
-    { f: 120, x: 640, y: 400, z: 1.45 },
-    { f: 180, x: 640, y: 400, z: 1.45 },
-    { f: 250, x: 600, y: 300, z: 1.62 },
-    { f: REPORT_FRAMES, x: 600, y: 330, z: 1.7 },
-  ]);
+  const overviewSrc = remapAt(frame, OVERVIEW_REMAP);
+
+  const tableAlpha = kf(frame, [90, 98], [0, 1], OUT);
+  const figureAlpha = kf(frame, [FIG_START - 4, FIG_START + 4], [0, 1], OUT);
+  const fdaAlpha = kf(frame, [FDA_START - 4, FDA_START + 4], [0, 1], OUT);
+
+  // Single gentle ease-out push onto Drugs@FDA [65] once it settles, then locked still for 4.2 s
+  const cam = camAt(
+    frame,
+    [
+      { f: 0, x: 640, y: 400, z: 1.0 },
+      { f: FDA_START + 14, x: 640, y: 400, z: 1.0 },
+      { f: FDA_START + 50, x: 600, y: 335, z: 1.46 },
+      { f: REPORT_FRAMES, x: 600, y: 335, z: 1.46 },
+    ],
+    OUT,
+  );
+
   return (
     <AbsoluteFill>
       <Backdrop />
-      <Camera cam={cam}>
+      <Camera cam={cam} fit={STAGE_FIT} centerY={STAGE_CENTER_Y}>
         <Window>
-          <Recording src={reportMp4} srcFrame={src} />
+          {frame < 100 && <Recording src={reportMp4} srcFrame={overviewSrc} />}
+          {frame >= 90 && frame < FIG_START + 6 && <Recording src={reportMp4} srcFrame={SRC_TABLE} opacity={tableAlpha} />}
+          {frame >= FIG_START - 4 && frame < FDA_START + 6 && (
+            <Recording src={reportMp4} srcFrame={SRC_FIGURE} opacity={figureAlpha} />
+          )}
+          {frame >= FDA_START - 4 && <Recording src={reportMp4} srcFrame={SRC_FDA} opacity={fdaAlpha} />}
         </Window>
       </Camera>
-      <Caption
-        text="A review you can take apart."
-        zh="可以逐节核对的综述"
-        note="7 chapters · 15 tables · 3 diagrams · 106 references"
-        from={20}
-        to={150}
-      />
-      <Caption
-        text="Every source kept whole."
-        zh="每条来源完整留存"
-        note="Reference [65]: Drugs@FDA NDA219835, as retrieved"
-        from={248}
-        to={REPORT_FRAMES + 4}
-      />
     </AbsoluteFill>
   );
 }

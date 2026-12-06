@@ -38,12 +38,12 @@ export function camAt(frame: number, keys: CamKey[], easing = EASE): Cam {
 
 /**
  * Music grid of "New Bass 01" (126 BPM, measured in assets/audio/SOURCES.md): the track's bar n starts at
- * 0.058 s + n x 1.9045 s. The film starts the track at its bar 4 (7.676 s, the first layer), so film bar m is
- * track bar m + 4: the drop lands on film bar 8, the high layer on 20, the lift on 24, the outro on 40, and the
- * track goes silent at 44.
+ * 0.058 s + n x 1.9045 s. The film starts the track at its bar 9 (15.29 s, 4 bars before the main drop), so
+ * film bar m is track bar m + 8: the drop lands on film bar 4 (7.6 s), the high layer on 16 (30.5 s), the
+ * second lift on 20 (38.1 s), and the outro settles cleanly by bar 32 (61.0 s).
  */
 export const FPS = 30;
 export const BAR = 1.9045 * FPS;
-export const MUSIC_TRIM = 230;
+export const MUSIC_TRIM = 459;
 export const bar = (m: number) => Math.round(0.3 + m * BAR);
 export const beat = (m: number) => Math.round(0.3 + (m * BAR) / 4);

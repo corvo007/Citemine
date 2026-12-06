@@ -1,0 +1,38 @@
+{
+  "s04-mention": {
+    "ms": 7704,
+    "frames": 231
+  },
+  "s05-gaps": {
+    "ms": 6948,
+    "frames": 208
+  },
+  "s06-table": {
+    "ms": 6192,
+    "frames": 186
+  },
+  "s07-figure": {
+    "ms": 3096,
+    "frames": 93
+  },
+  "s08-fda": {
+    "ms": 4392,
+    "frames": 132
+  },
+  "s09-notes": {
+    "ms": 5328,
+    "frames": 160
+  },
+  "s10-sources": {
+    "ms": 5652,
+    "frames": 170
+  },
+  "s11a-eco": {
+    "ms": 5616,
+    "frames": 168
+  },
+  "s11b-cta": {
+    "ms": 5328,
+    "frames": 160
+  }
+}

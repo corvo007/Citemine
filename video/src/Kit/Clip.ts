@@ -3,6 +3,9 @@ import searchJson from "../../assets/clips/search.json";
 import verifyJson from "../../assets/clips/verify.json";
 import tableJson from "../../assets/clips/table.json";
 import reportJson from "../../assets/clips/report.json";
+import gapsJson from "../../assets/clips/gaps.json";
+import notesJson from "../../assets/clips/notes.json";
+import mentionJson from "../../assets/clips/mention.json";
 
 /** A text's rects on one line, in page CSS px of the 1280 x 800 recording. */
 const rectSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() });
@@ -24,6 +27,9 @@ export const clips = {
   verify: clipMetaSchema.parse(verifyJson),
   table: clipMetaSchema.parse(tableJson),
   report: clipMetaSchema.parse(reportJson),
+  gaps: clipMetaSchema.parse(gapsJson),
+  notes: clipMetaSchema.parse(notesJson),
+  mention: clipMetaSchema.parse(mentionJson),
 };
 
 /** The n-th on-screen occurrence of a measured text at a measure point; throws if the capture lacks it. */

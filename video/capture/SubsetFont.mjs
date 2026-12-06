@@ -32,15 +32,19 @@ async function sourceFont() {
   return downloaded;
 }
 
-/** Every zh="…" in the scene files. */
+/** Every zh="…" or zh: "…" in the scene files. */
 const sceneDir = join(root, "src/Promo");
 const sources = await Promise.all(
   (await readdir(sceneDir)).filter((name) => name.endsWith(".tsx")).map((name) => readFile(join(sceneDir, name), "utf8")),
 );
-const captions = sources.flatMap((text) => [...text.matchAll(/\bzh="([^"]*)"/gu)].map((match) => match[1]));
+const captions = sources.flatMap((text) => [...text.matchAll(/\bzh\s*[=:]\s*"([^"]*)"/gu)].map((match) => match[1]));
 const chars = [...new Set(captions.join(""))].sort().join("");
 
 if (process.argv.includes("--check")) {
+  if (chars.length === 0) {
+    console.log("No Chinese captions in src/Promo; DisplaySC.woff2 check skipped");
+    process.exit(0);
+  }
   const committed = await readFile(charsPath, "utf8").catch(() => "");
   if (committed !== chars) {
     console.error("assets/fonts/DisplaySC.woff2 is out of date with the Chinese captions. Run `yarn fonts`.");
@@ -48,6 +52,10 @@ if (process.argv.includes("--check")) {
   }
   console.log(`DisplaySC.woff2 matches ${chars.length} characters`);
 } else {
+  if (chars.length === 0) {
+    console.log("No Chinese captions in src/Promo; keeping existing DisplaySC.woff2");
+    process.exit(0);
+  }
   const subset = await subsetFont(await sourceFont(), chars, {
     targetFormat: "woff2",
     variationAxes: { wght: WEIGHT },

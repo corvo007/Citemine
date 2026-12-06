@@ -1,7 +1,7 @@
 # YouTube 宣传片设计文档
 
 > 日期：2026-12-05
-> 状态：成片已完成（`video/src/Promo/`，82 秒，含深度研究报告镜头与双语字幕），待用户审看
+> 状态：英文版已定稿（`video/src/Promo/`，81.4 秒，11 镜「一句一镜」防晕有声版 + 窗外底边单行硬字幕 + `out/promo.en.srt`），用户审看通过；剩余 YouTube 缩略图/简介、README 衍生短片与中文 B 站版
 > 调研类型：方向型（已知目标，寻找可行做法）
 > 前置：11-28 会话的五个维度调研（同类宣传片、产品动效做法、平台规格、AI 素材边界、声音），本次复核后沿用；本次新增镜头级拆片与配乐取材两个维度
 
@@ -136,9 +136,35 @@ Elicit 已演示悬停引用看原文，单靠这一点不够。录屏里的真�
 2. 深度研究镜头要不要显示单次花费：本次英文运行花费偏高，README 的样例报告为 $0.75 至 $2.13。
 
 ## 7. 来源
-
 - **同类宣传片**：Linear Agent https://www.youtube.com/watch?v=mRql2VJ99gM ；Raycast https://www.youtube.com/watch?v=Mi173xGb0ZA ；Arc for Windows https://www.youtube.com/watch?v=LJQsAOon6og ；Cursor 2.0 https://www.youtube.com/watch?v=An8IM-kPyms ；Perplexity Deep Research https://www.youtube.com/watch?v=Z1_M2XtsUwY ；Elicit Research Agent https://www.youtube.com/watch?v=gHtxaBhA1IA ；NotebookLM https://www.youtube.com/watch?v=KA_pExdDSUo ；Notion 3.0 https://www.youtube.com/watch?v=R1cF4T4lgI4
 - **拆片数据**：Cutsheet https://cutsheet.studio/insights/benchmarks 、https://cutsheet.studio/launch-videos/cursor-2-0-composer-launch-video-2025 ；Launchscene https://launchscene.app/answers 、https://launchscene.app/v/linear-agent
 - **技术文档**：Remotion https://www.remotion.dev/docs/scaling 、https://www.remotion.dev/docs/troubleshooting/css-animations ；Playwright issue https://github.com/microsoft/playwright/issues/31424 ；YouTube 片尾画面 https://support.google.com/youtube/answer/6388789
 - **授权**：Mixkit https://mixkit.co/license/#musicFree ；Kenney https://kenney.nl/assets/ui-audio ；Inter 与 Source Serif 4（OFL，`video/assets/fonts/`）；全部音频来源见 `video/assets/audio/SOURCES.md`
 - **11-28 调研**：同类宣传片、产品动效做法、平台规格、AI 素材边界、声音五个维度（会话 `2f95070d`，结论摘要见本文 §2.1 与 §3.4）
+
+---
+
+### Session 2 [2026-12-06] 防眩晕镜头规范、英文旁白与 20 秒小样先行（RDD）
+
+#### 背景与根因诊断
+用户审看 61 秒无旁白快切版后反馈「动效太快晃得头晕」，要求按 RDD 流程复读 Linux.do 原文并三路并行调研。经 5 Hz 亮度帧差实测，61 秒快切版 UI 静态占比仅 **20%**，48 秒内含 **17 次缩放反转**、5/7 场景零精确静止、峰值平移达 ~2,700 px/s；对照 Auday 英文首发片（55% 静态）与中文介绍片（81% 静态），确认眩晕根因是高频溜溜球式拉回推近与 126 BPM 强鼓点强压节奏。
+
+#### 确认的设计决策
+1. **防眩晕镜头硬规范（30 fps）**：常规画面保持 `z = 1.0` 完整窗口静止；仅在读细字时做**单次单向缓推**（`z ≤ 1.65`，`|Δz| ≤ 0.55`，时长 `≥ 1.0 s`，`OUT` 缓动零过冲）；每个结论落点强制 `Δx = Δy = Δz = 0` 精确静止 `≥ 1.5 s`；全片 UI 静态占比 `≥ 55%`；跨区域改用干净硬切/轻淡入，禁止每镜结束拉回全窗与镜头/内滚双动叠加。
+2. **引入英文 AI 旁白并锁定声线**：经多轮盲听对比，锁死 **MiniMax `speech-2.8-hd`**、声线 **`English_Trustworth_Man`**、`speed: 1.14`、`pitch: 0`，采用带问答转折与对比重音的口语稿，以原生句/词级时间戳反排画面（视觉提前量 0.25–0.35 s）。
+3. **底乐与去冗余字幕**：弃用 126 BPM 强鼓点 `new-bass-01.mp3`，改用本机 CC0 1.0 平稳底乐 `one-cool-minute.mp3`（波动仅 1.5 dB）并按人声自动 Ducking；读屏核验段落彻底收起外部字幕，避免违反 Mayer 冗余原则（完整英文字幕通过 YouTube `.srt` CC 提供）。
+4. **11 镜「一句一镜」完整成片（`Promo`）**：经 19.8 s 小样验证后，采用「一句一镜」独立短旁白架构重制 81.4 秒完整英文宣传片（`video/out/promo.mp4` 12.1 MB + `video/out/promo.en.srt` 18 条，用户审看认可）：Table 3 / Figure 1 / Drugs@FDA `[65]` 各自独立成镜并配独立音频（8 帧交叉淡切，零狂滚），`Mention` / `Gaps` / `Notes` 全程严格 1.0× 原速交互（零慢放），采用方案 B 窗外底边 `112 px` 暖白单行硬字幕（零破折号、零遮挡 UI）与独立 24 来源 4 列矩阵页，全片 >85% 精确静止、仅 2 次单向缓推、零缩放反转。
+
+#### 定稿 11 镜结构（81.4 s，30 fps，定义于 `video/src/Promo/Subtitles.ts`）
+
+| 镜号 | 场景文件 | 时长 | 画面与运镜 | 独立旁白与底边字幕（无破折号） |
+|---|---|---|---|---|
+| 01–03 | `Act1.tsx` | 19.6 s | Hook 摘要划掉缺失数字 → 全文检索 → 点 `[3]` 看空白摘要 → 单次缓推 `1.0 → 1.52` 至 Page 1 原句高亮静读 | *Need an exact dose or figure? It's rarely in the abstract. Ask about oral PROTAC bioavailability. CiteMine searches full text, not just abstracts. Click citation three. Schade's abstract? Nothing. Right below it, on page one: 15% of 1,806 PROTACs.* |
+| 04 | `Mention.tsx` | 8.8 s | 全窗静止 `z = 1.0`，1.0× 原速输入 `Compare @Schade` 并锁定 `@Schade 2024`（左窗外标注 `Pin any paper with @`） | *Want to compare against another paper? Type @ to pin Schade 2024 into a follow-up, without losing context.* |
+| 05 | `Gaps.tsx` | 8.0 s | 全窗静止 `z = 1.0`，1.0× 原速点击 `Research gap 15` 筛出 15 条空白卡片（右窗外标注 `15 research gaps · 1 click`） | *Need what's still unsolved? Filter every passage by discourse role: 15 research gaps, one click.* |
+| 06 | `Report.tsx` | 7.0 s | Deep Research 总览 → 8 帧淡切至 **Table 3**（E3 配体格局对比表）稳停 | *For a full field review, launch Deep Research. It synthesizes full text into structured comparison tables,* |
+| 07 | `Report.tsx` | 4.4 s | 8 帧淡切至 **Figure 1** 机制图（稳停 4.4 s） | *mechanism diagrams with every caption cited,* |
+| 08 | `Report.tsx` | 6.0 s | 8 帧淡切至 **`[65] Drugs@FDA · NDA219835`** → 单次缓推 `1.0 → 1.46` 静读 | *and live Drugs@FDA records, traced straight to the application number.* |
+| 09 | `Notes.tsx` | 6.6 s | 全窗静止 `z = 1.0`，1.0× 原速点击 `Research notes` → 静止标注 `Auditable research notes` → 标注消失后平稳滚看 SQ2/SQ3 | *Nothing is a black box. Open the research notes to inspect every sub-question and source.* |
+| 10 | `Sources.tsx` | 7.0 s | 独立 **24 Built-in Sources** 4 列矩阵（Literature 7 / Trial registries 4 / Drug regulation 6 / Molecules & omics 7） | *24 built-in sources, from PubMed and ClinicalTrials.gov to FDA, EMA, and ChEMBL.* |
+| 11 | `Brand.tsx` | 14.0 s | 右侧静止真实窗口 + 左侧 Lockup、4 生态卡片依次落定 + Download Desktop CTA | *Sync Zotero, fetch campus full text, bring your own keys, or connect via MCP. CiteMine: trace every sentence to its source. Free and open source.* |
