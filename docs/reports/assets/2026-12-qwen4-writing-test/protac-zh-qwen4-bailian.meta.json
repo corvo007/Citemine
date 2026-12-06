@@ -1,0 +1,410 @@
+{
+  "query_id": "replay-qwen4-bailian-protac-zh",
+  "source_checkpoint": "dr-test-1796276550955",
+  "model": "qwen4-35b-a3b via Alibaba Bailian (dashscope compatible-mode)",
+  "status": "done",
+  "cost_usd_estimate": 1.08120102,
+  "duration_s": 1098.73,
+  "agents": [
+    {
+      "at_s": 66.0,
+      "agent": "writer-outline",
+      "steps": 1,
+      "tools": 0,
+      "in": 101400.0,
+      "out": 15500.0,
+      "usd": 0.0117
+    },
+    {
+      "at_s": 99.6,
+      "agent": "writer-section-1",
+      "steps": 3,
+      "tools": 3,
+      "in": 169400.0,
+      "out": 4200.0,
+      "usd": 0.0117
+    },
+    {
+      "at_s": 113.4,
+      "agent": "writer-section-2-lead",
+      "steps": 3,
+      "tools": 2,
+      "in": 110200.0,
+      "out": 1400.0,
+      "usd": 0.0071
+    },
+    {
+      "at_s": 146.1,
+      "agent": "writer-section-2-3",
+      "steps": 4,
+      "tools": 6,
+      "in": 198400.0,
+      "out": 5200.0,
+      "usd": 0.0138
+    },
+    {
+      "at_s": 153.6,
+      "agent": "writer-section-2-4",
+      "steps": 6,
+      "tools": 11,
+      "in": 281900.0,
+      "out": 3500.0,
+      "usd": 0.0182
+    },
+    {
+      "at_s": 157.7,
+      "agent": "writer-section-2-1",
+      "steps": 7,
+      "tools": 11,
+      "in": 355900.0,
+      "out": 4500.0,
+      "usd": 0.023
+    },
+    {
+      "at_s": 191.9,
+      "agent": "writer-section-2-2",
+      "steps": 12,
+      "tools": 20,
+      "in": 736800.0,
+      "out": 12100.0,
+      "usd": 0.0486
+    },
+    {
+      "at_s": 207.5,
+      "agent": "writer-section-3-lead",
+      "steps": 3,
+      "tools": 2,
+      "in": 137700.0,
+      "out": 1700.0,
+      "usd": 0.0089
+    },
+    {
+      "at_s": 246.0,
+      "agent": "writer-section-3-1",
+      "steps": 6,
+      "tools": 6,
+      "in": 313000.0,
+      "out": 6700.0,
+      "usd": 0.0212
+    },
+    {
+      "at_s": 247.8,
+      "agent": "writer-section-3-3",
+      "steps": 6,
+      "tools": 7,
+      "in": 378900.0,
+      "out": 6200.0,
+      "usd": 0.025
+    },
+    {
+      "at_s": 268.5,
+      "agent": "writer-section-3-4",
+      "steps": 11,
+      "tools": 15,
+      "in": 630900.0,
+      "out": 6300.0,
+      "usd": 0.0401
+    },
+    {
+      "at_s": 297.4,
+      "agent": "writer-section-3-2",
+      "steps": 11,
+      "tools": 19,
+      "in": 618200.0,
+      "out": 12800.0,
+      "usd": 0.0417
+    },
+    {
+      "at_s": 315.9,
+      "agent": "writer-section-4-lead",
+      "steps": 4,
+      "tools": 3,
+      "in": 237900.0,
+      "out": 1700.0,
+      "usd": 0.0149
+    },
+    {
+      "at_s": 344.3,
+      "agent": "writer-section-4-2",
+      "steps": 4,
+      "tools": 5,
+      "in": 214900.0,
+      "out": 4300.0,
+      "usd": 0.0145
+    },
+    {
+      "at_s": 368.5,
+      "agent": "writer-section-4-3",
+      "steps": 7,
+      "tools": 10,
+      "in": 432000.0,
+      "out": 7500.0,
+      "usd": 0.0286
+    },
+    {
+      "at_s": 371.5,
+      "agent": "writer-section-4-1",
+      "steps": 7,
+      "tools": 12,
+      "in": 488600.0,
+      "out": 8800.0,
+      "usd": 0.0325
+    },
+    {
+      "at_s": 372.5,
+      "agent": "writer-section-4-4",
+      "steps": 7,
+      "tools": 11,
+      "in": 467000.0,
+      "out": 7700.0,
+      "usd": 0.0308
+    },
+    {
+      "at_s": 391.1,
+      "agent": "writer-section-5-lead",
+      "steps": 4,
+      "tools": 5,
+      "in": 200200.0,
+      "out": 1700.0,
+      "usd": 0.0126
+    },
+    {
+      "at_s": 439.2,
+      "agent": "writer-section-5-5",
+      "steps": 4,
+      "tools": 6,
+      "in": 239500.0,
+      "out": 3900.0,
+      "usd": 0.0158
+    },
+    {
+      "at_s": 455.1,
+      "agent": "writer-section-5-3",
+      "steps": 6,
+      "tools": 6,
+      "in": 401700.0,
+      "out": 7000.0,
+      "usd": 0.0266
+    },
+    {
+      "at_s": 461.9,
+      "agent": "writer-section-5-1",
+      "steps": 8,
+      "tools": 13,
+      "in": 516600.0,
+      "out": 7300.0,
+      "usd": 0.0336
+    },
+    {
+      "at_s": 467.1,
+      "agent": "writer-section-5-4",
+      "steps": 6,
+      "tools": 13,
+      "in": 408500.0,
+      "out": 8600.0,
+      "usd": 0.0276
+    },
+    {
+      "at_s": 471.1,
+      "agent": "writer-section-5-2",
+      "steps": 9,
+      "tools": 14,
+      "in": 540900.0,
+      "out": 4300.0,
+      "usd": 0.034
+    },
+    {
+      "at_s": 486.0,
+      "agent": "writer-section-6-lead",
+      "steps": 4,
+      "tools": 5,
+      "in": 224600.0,
+      "out": 1500.0,
+      "usd": 0.014
+    },
+    {
+      "at_s": 518.6,
+      "agent": "writer-section-6-2",
+      "steps": 6,
+      "tools": 10,
+      "in": 396600.0,
+      "out": 4600.0,
+      "usd": 0.0254
+    },
+    {
+      "at_s": 542.5,
+      "agent": "writer-section-6-3",
+      "steps": 11,
+      "tools": 10,
+      "in": 728900.0,
+      "out": 4500.0,
+      "usd": 0.0453
+    },
+    {
+      "at_s": 543.4,
+      "agent": "writer-section-6-1",
+      "steps": 9,
+      "tools": 14,
+      "in": 597500.0,
+      "out": 7500.0,
+      "usd": 0.0386
+    },
+    {
+      "at_s": 547.7,
+      "agent": "writer-section-6-4",
+      "steps": 8,
+      "tools": 17,
+      "in": 554600.0,
+      "out": 5700.0,
+      "usd": 0.0353
+    },
+    {
+      "at_s": 557.6,
+      "agent": "writer-section-7-lead",
+      "steps": 2,
+      "tools": 2,
+      "in": 115700.0,
+      "out": 1000.0,
+      "usd": 0.0073
+    },
+    {
+      "at_s": 586.3,
+      "agent": "writer-section-7-2",
+      "steps": 4,
+      "tools": 5,
+      "in": 276500.0,
+      "out": 3400.0,
+      "usd": 0.0178
+    },
+    {
+      "at_s": 608.5,
+      "agent": "writer-section-7-3",
+      "steps": 8,
+      "tools": 16,
+      "in": 593000.0,
+      "out": 6800.0,
+      "usd": 0.038
+    },
+    {
+      "at_s": 616.8,
+      "agent": "writer-section-7-5",
+      "steps": 8,
+      "tools": 11,
+      "in": 654700.0,
+      "out": 6100.0,
+      "usd": 0.0415
+    },
+    {
+      "at_s": 617.8,
+      "agent": "writer-section-7-1",
+      "steps": 11,
+      "tools": 16,
+      "in": 785900.0,
+      "out": 7100.0,
+      "usd": 0.0497
+    },
+    {
+      "at_s": 621.1,
+      "agent": "writer-section-7-4",
+      "steps": 7,
+      "tools": 13,
+      "in": 536400.0,
+      "out": 6500.0,
+      "usd": 0.0345
+    },
+    {
+      "at_s": 668.2,
+      "agent": "writer-section-8",
+      "steps": 8,
+      "tools": 13,
+      "in": 587000.0,
+      "out": 9900.0,
+      "usd": 0.0388
+    },
+    {
+      "at_s": 726.7,
+      "agent": "writer-section-9",
+      "steps": 8,
+      "tools": 11,
+      "in": 850000.0,
+      "out": 9100.0,
+      "usd": 0.0543
+    },
+    {
+      "at_s": 886.2,
+      "agent": "reviewer",
+      "steps": 6,
+      "tools": 16,
+      "in": 568600.0,
+      "out": 22400.0,
+      "usd": 0.0422
+    },
+    {
+      "at_s": 949.0,
+      "agent": "revision",
+      "steps": 6,
+      "tools": 7,
+      "in": 364700.0,
+      "out": 14500.0,
+      "usd": 0.0271
+    },
+    {
+      "at_s": 1034.4,
+      "agent": "revision",
+      "steps": 2,
+      "tools": 1,
+      "in": 122300.0,
+      "out": 24500.0,
+      "usd": 0.0162
+    },
+    {
+      "at_s": 1071.2,
+      "agent": "revision",
+      "steps": 3,
+      "tools": 2,
+      "in": 174500.0,
+      "out": 7100.0,
+      "usd": 0.013
+    }
+  ],
+  "tool_calls_ok": 423,
+  "tool_calls_failed": 9,
+  "tool_failures": [
+    {
+      "tool": "get_database_record",
+      "error": "BadRequestError: PubChem requires a numeric CID."
+    },
+    {
+      "tool": "read_paper",
+      "error": "ZodError: [\\n  {\\n    \\"
+    },
+    {
+      "tool": "read_paper",
+      "error": "ZodError: [\\n  {\\n    \\"
+    },
+    {
+      "tool": "read_paper",
+      "error": "ZodError: [\\n  {\\n    \\"
+    },
+    {
+      "tool": "manage_todo",
+      "error": "BadRequestError: manage_todo(check) requires 'itemId'"
+    },
+    {
+      "tool": "manage_todo",
+      "error": "BadRequestError: manage_todo(check) requires 'itemId'"
+    },
+    {
+      "tool": "get_drug_label",
+      "error": "ZodError: [\\n  {\\n    \\"
+    },
+    {
+      "tool": "get_drug_label",
+      "error": "BadRequestError: Reading cursor does not match this record/section/ver"
+    },
+    {
+      "tool": "manage_todo",
+      "error": "Error: This agent's todo plan is fixed by the orchestrator and cannot "
+    }
+  ]
+}
