@@ -54,9 +54,15 @@ if [ "$ENGINE" = vllm ]; then
   # shellcheck disable=SC2086
   pip install -q uv && uv pip install --system -q ${VLLM_SPEC:-vllm} >"$OUT/pip.log" 2>&1
   python -c "import vllm; print('vllm', vllm.__version__)" >>"$OUT/hw.txt"
+  # A model with a vision tower warms up its image encoder at startup, which this text-only replay
+  # never uses; MM_LIMIT ('{"image":0,"video":0}') skips it. Kept out of SERVER_ARGS: that is split
+  # on spaces without quote removal, and this value carries JSON quotes.
+  MM_ARGS=()
+  [ -n "${MM_LIMIT:-}" ] && MM_ARGS=(--limit-mm-per-prompt "$MM_LIMIT")
   # shellcheck disable=SC2086
   setsid nohup vllm serve "$MODEL" --host 127.0.0.1 --port 8000 --api-key "$KEY" --served-model-name "$SERVED" \
-    --max-model-len "$MAX_LEN" --enable-prefix-caching --enable-auto-tool-choice $SERVER_ARGS >"$OUT/server.log" 2>&1 &
+    --max-model-len "$MAX_LEN" --enable-prefix-caching --enable-auto-tool-choice "${MM_ARGS[@]}" $SERVER_ARGS \
+    >"$OUT/server.log" 2>&1 &
 else
   if [ ! -x "$WORK/llama.cpp/build/bin/llama-server" ]; then
     git clone -q --depth 1 https://github.com/ggml-org/llama.cpp "$WORK/llama.cpp"
