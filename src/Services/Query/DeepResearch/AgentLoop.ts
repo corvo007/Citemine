@@ -9,6 +9,7 @@ import {
 } from "@/Providers/LLM";
 import type { LlmProvider } from "@/Types/Settings";
 import { getContextWindow, getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
+import { recordOutputTruncation } from "@/Lib/Models/OutputCeiling";
 import { compactMessages } from "@/Services/Query/DeepResearch/ContextCompression";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import { log } from "@/Lib/Logger";
@@ -133,12 +134,23 @@ export async function runAgentLoop(opts: {
     const onChunk: OnTextChunk = (text) => emit("dr_agent_text", { agentId: ctx.agentId, text, ...marker });
     const onReasoning: OnReasoningChunk = (text) => emit("dr_agent_thinking", { agentId: ctx.agentId, text });
     try {
-      return await callWithGateRetry(
+      const resp = await callWithGateRetry(
         () => chatWithTools(messages, toolSpecs, config, ctx.signal, onChunk, onReasoning),
         ctx.signal,
         ctx.agentId,
         (wait) => emit("dr_agent_waiting", { agentId: ctx.agentId, ...wait }),
       );
+      // A reply the endpoint ended at its output limit tells every later caller how long a reply
+      // this model can be asked for (docs/architecture-lessons.md #73).
+      if (resp.stopReason === "length") {
+        const cutAt = resp.usage?.outputTokens ?? 0;
+        recordOutputTruncation(config.model, cutAt);
+        log.warn(
+          { module: "AgentLoop" },
+          `${ctx.agentId}: endpoint cut the reply off at its output limit after ${cutAt.toLocaleString()} tokens`,
+        );
+      }
+      return resp;
     } finally {
       ctx.emitDrEvent?.flush(ctx.agentId);
     }
@@ -279,9 +291,15 @@ export async function runAgentLoop(opts: {
           { module: "AgentLoop" },
           `${ctx.agentId} ${context}prose step failed validation (attempt ${proseAttempt + 1}/2): ${validationIssue}`,
         );
+        // Say when the reply was cut off rather than malformed: the model can only satisfy the
+        // envelope by writing less, which the validation issue alone does not ask for.
+        const cutOff =
+          response.stopReason === "length"
+            ? ` The endpoint ended that reply at its output limit after ${(response.usage?.outputTokens ?? 0).toLocaleString()} tokens, so write less this time and finish what you return.`
+            : "";
         prompt =
           `${opts.preSummaryPrompt}\n\n` +
-          `SYSTEM CORRECTION: Code rejected the previous prose because ${validationIssue}. ` +
+          `SYSTEM CORRECTION: Code rejected the previous prose because ${validationIssue}.${cutOff} ` +
           `Rewrite the complete section now using only the evidence already retrieved. Preserve supported claims, ` +
           `but satisfy every output invariant exactly, and do not explain the correction.`;
         if (proseAttempt < 1) response = undefined;

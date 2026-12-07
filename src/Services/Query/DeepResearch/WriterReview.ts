@@ -10,6 +10,7 @@ import {
   resolveTools,
 } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
+import { observedOutputCeiling } from "@/Lib/Models/OutputCeiling";
 import {
   computeRevisionSectionCap,
   expandRevisionSubsectionPatches,
@@ -292,6 +293,7 @@ export async function runTargetedRevision(
   const maxSectionsThisPass = computeRevisionSectionCap(sections, {
     configuredMaxTokens: config.maxTokens,
     modelMaxOutputTokens: modelCaps?.maxOutputTokens,
+    observedMaxOutputTokens: observedOutputCeiling(config.model),
     thinkingDisabled: config.thinking === "disabled",
   });
   const hierarchyByTitle = new Map<string, HeadingHierarchyOptions>(
