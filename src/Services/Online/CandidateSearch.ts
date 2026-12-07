@@ -148,11 +148,17 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   // at 200, 11-10). The reranker scores them all, and ranking cuts once, after every signal is in.
   const allPapers: NormalizedPaper[] = [];
   let searchClosed = false;
+  // Cancel still-pending providers once the deadline closes the candidate pool; otherwise serial-rewrite
+  // sources (PubMed/Europe PMC, bioRxiv, arXiv, Crossref) keep running for 30-70s in the background and
+  // saturate shared upstream rate limits across subsequent searches and DOI lookups.
+  const searchDeadlineAc = new AbortController();
+  const searchSignal = signal != null ? AbortSignal.any([signal, searchDeadlineAc.signal]) : searchDeadlineAc.signal;
   const searchStream = streamSearchProviders(
     filteredProviders,
     plan,
     fetchLimit,
     (papers, providerName, wallStartMs, durationMs, error) => {
+      if (searchClosed) return;
       const tid = tracer?.allocateTid(PID.SEARCH, providerName) ?? 0;
       const span = tracer?.addCompletedSpan(`search:${providerName}`, wallStartMs, durationMs, {
         kind: "retriever",
@@ -177,8 +183,6 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       // dedup mutates kept papers in place to merge sources arrays.
       funnel?.upsertBatch(papers);
       onProviderResult?.(providerName, error != null ? { error: error.message } : { results: papers.length });
-      // A source answering after the deadline is reported, but its papers no longer join the pool.
-      if (searchClosed) return;
       const novel = dedup(papers, seenDoi, seenTitle);
       progress?.provider(providerName, "done", {
         code: "provider_results",
@@ -188,6 +192,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       allPapers.push(...novel);
     },
     (providerName, error, wallStartMs, durationMs) => {
+      if (searchClosed) return;
       const message = error instanceof Error ? error.message : String(error);
       const tid = tracer?.allocateTid(PID.SEARCH, providerName) ?? 0;
       tracer
@@ -207,7 +212,7 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       });
       onProviderResult?.(providerName, { error: message });
     },
-    signal,
+    searchSignal,
     // Recent-first: the most-cited route reads the last three years only.
     preference === "recent" ? { sinceYear: recentSinceYear(new Date().getFullYear()) } : {},
   );
@@ -223,33 +228,42 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
   } finally {
     clearTimeout(deadlineTimer);
   }
-  if (searchStream.resolved < searchStream.total) {
+  signal?.throwIfAborted();
+  searchClosed = true;
+  const completedProviders = searchStream.resolved;
+  if (completedProviders < searchStream.total) {
+    const pendingProviders = searchStream.pending;
     const seconds = Math.round(searchDeadlineMs / 1000);
     onDegradation?.({
       code: "search_deadline",
-      message: `Search deadline exceeded after ${searchDeadlineMs}ms; ${searchStream.resolved}/${searchStream.total} providers completed`,
-      metrics: { seconds, resolved: searchStream.resolved, total: searchStream.total },
+      message: `Search deadline exceeded after ${searchDeadlineMs}ms; ${completedProviders}/${searchStream.total} providers completed`,
+      metrics: { seconds, resolved: completedProviders, total: searchStream.total },
     });
     // One line per source, as for a failed source, so the reader knows which results are missing.
-    for (const source of searchStream.pending) {
+    for (const source of pendingProviders) {
       onDegradation?.({
         code: "source_timed_out",
         message: `${source}: no results within the ${seconds}s search deadline`,
         metrics: { source, seconds },
       });
+      onProviderResult?.(source, { error: `no results within the ${seconds}s search deadline` });
     }
     tracer?.event("search_deadline", {
       pid: PID.SEARCH,
       attrs: {
-        resolvedProviders: searchStream.resolved,
+        resolvedProviders: completedProviders,
         totalProviders: searchStream.total,
-        pendingProviders: searchStream.pending,
+        pendingProviders,
         deadlineMs: searchDeadlineMs,
       },
     });
+    // Suppress the AbortError rejection from searchStream.done after we intentionally stop stragglers.
+    void searchStream.done.catch(() => undefined);
+    const deadlineAbort = new Error(`Search deadline exceeded after ${searchDeadlineMs}ms`);
+    deadlineAbort.name = "AbortError";
+    searchDeadlineAc.abort(deadlineAbort);
   }
-  searchClosed = true;
-  progress?.stage("search", "progress", `Search complete: ${searchStream.resolved}/${searchStream.total} providers`);
+  progress?.stage("search", "progress", `Search complete: ${completedProviders}/${searchStream.total} providers`);
 
   // S2 recommendations on top-cited papers
   if (config.s2Recommendations === true) {
