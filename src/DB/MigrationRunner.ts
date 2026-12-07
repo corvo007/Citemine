@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { sqlite, DATA_DIR } from "@/DB/Client";
 import { MIGRATIONS } from "@/DB/Migrations";
+import { StartupError } from "@/Lib/Errors/StartupError";
 import { log } from "@/Lib/Logger";
 
 const versionSchema = z.number().int().nonnegative();
@@ -35,9 +36,13 @@ export function bringSchemaUpToDate(createSchema: () => void): void {
 
   const current = schemaVersion();
   if (current > latest) {
-    throw new Error(
-      `${DATA_DIR}/app.db is at schema version ${current}, newer than this CiteMine knows (${latest}). ` +
-        `Start the newer CiteMine that wrote it, or restore a backup from ${DATA_DIR}/backups.`,
+    // Shown as is in the desktop dialog and the container log, so it says what to do, not the version numbers.
+    throw new StartupError(
+      "DATA_NEWER_THAN_APP",
+      "This data was saved by a newer version of CiteMine, and this version cannot open it. Open it with the " +
+        "newer version, or restore a backup from before that update (it will not include changes made since)." +
+        `\n\nData directory\n${DATA_DIR}\n\nBackups\n${join(DATA_DIR, "backups")}`,
+      { cause: new Error(`app.db is at schema version ${current}; this build knows up to ${latest}`) },
     );
   }
   if (current < latest) runMigrations(current, latest);

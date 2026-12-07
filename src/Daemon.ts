@@ -6,8 +6,13 @@ import { daemonStartErrorPath } from "@/Lib/Server/DaemonClient";
 import { describeStartupError } from "@/Lib/Errors/StartupError";
 import { captureError, flushTelemetry } from "@/Lib/Telemetry/Telemetry";
 
-/** Start failures the user can act on (another program on the port or the data); the rest are reported. */
-const EXPECTED_START_FAILURES = new Set(["DATA_DIRECTORY_IN_USE", "DATABASE_BUSY", "PORT_IN_USE"]);
+/** Start failures the user can act on (the port or data directory in use, data from a newer version); the rest are reported. */
+const EXPECTED_START_FAILURES = new Set([
+  "DATA_DIRECTORY_IN_USE",
+  "DATABASE_BUSY",
+  "DATA_NEWER_THAN_APP",
+  "PORT_IN_USE",
+]);
 
 // No top-level await: SEA's CJS bundle forbids it. The server keeps the process alive.
 void startServer({ autoPort: true }).catch(async (err: unknown) => {

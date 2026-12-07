@@ -34,6 +34,7 @@ export const startupErrorSchema = z.object({
   code: z.enum([
     "DATA_DIRECTORY_IN_USE",
     "DATABASE_BUSY",
+    "DATA_NEWER_THAN_APP",
     "PORT_IN_USE",
     "SERVICE_INCOMPATIBLE",
     "SERVICE_BUSY",
