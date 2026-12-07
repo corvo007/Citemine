@@ -25,6 +25,7 @@ import {
   sectionsWithTableIssues,
 } from "@/Lib/Report/Figures";
 import { settleEmbeddedBlocks } from "@/Lib/Report/EmbeddedBlocks";
+import { splitCompressedShortTags } from "@/Lib/Report/CitationMapping";
 import {
   extractBoxes,
   boxRuleIssue,
@@ -1966,6 +1967,20 @@ const trialActivity = trialStore.activity.list().find((entry) => entry.source ==
 check(
   "store records one live trial search; the run-cache hit is not counted again",
   trialActivity?.searches === 1 && trialActivity.emptySearches === 1,
+);
+
+console.log("\n=== Compressed citation tags are split, not rejected ===");
+const compressedProse = "The budget holds in both cohorts [E41,E43] and not in the third [E7; E9].";
+check(
+  "adjacent tags compressed into one bracket become atomic tags",
+  splitCompressedShortTags(compressedProse) ===
+    "The budget holds in both cohorts [E41][E43] and not in the third [E7][E9].",
+);
+check(
+  "a single tag, an unrelated bracket and diagram code are left alone",
+  splitCompressedShortTags("One source [E41]. A range [1-3].") === "One source [E41]. A range [1-3]." &&
+    splitCompressedShortTags('```mermaid\nflowchart TD\n    A["E1,E2 entry"]\n```') ===
+      '```mermaid\nflowchart TD\n    A["E1,E2 entry"]\n```',
 );
 
 console.log("\n=== Embedded blocks are reported, not rewritten ===");

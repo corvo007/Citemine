@@ -6,6 +6,29 @@ import type { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { harmonizePaperEvidence, paperSourceUnit } from "@/Lib/Evidence/EvidenceIdentity";
 
 const MERMAID_BLOCK = /```mermaid[^\n]*\n[\s\S]*?\n```/gu;
+const COMPRESSED_TAGS = /\[[ \t]*(E\d+(?:[ \t]*(?:,|;|、|and|与|及)[ \t]*E\d+)+)[ \t]*\]/gu;
+
+/**
+ * Several citations the writer compressed into one bracket, as "[E41,E43]". Both tags name the same
+ * claim's sources, so the atomic form they should have written is recoverable here. Rejecting it
+ * instead costs a whole chapter: the error is retryable, so Writer runs the chapter again from its
+ * lead, which is what one comma cost in the 12-07 replay. Diagram code keeps its brackets, since a
+ * node label is bracketed too.
+ */
+export function splitCompressedShortTags(text: string): string {
+  const split = (part: string): string =>
+    part.replace(COMPRESSED_TAGS, (_whole, group: string) =>
+      [...group.matchAll(/E\d+/gu)].map((tag) => `[${tag[0]}]`).join(""),
+    );
+  const parts: string[] = [];
+  let last = 0;
+  for (const block of text.matchAll(MERMAID_BLOCK)) {
+    parts.push(split(text.slice(last, block.index)), block[0]);
+    last = block.index + block[0].length;
+  }
+  parts.push(split(text.slice(last)));
+  return parts.join("");
+}
 
 export class WriterCitationInvariantError extends Error {
   readonly retryable = true;
@@ -84,7 +107,7 @@ export function remapShortCitationsStrict(
   if (text.includes("[INVALID_CITATION:")) {
     throw new WriterCitationInvariantError(`${context} contains an invalid citation placeholder`);
   }
-  const remapped = remapShortCitations(text, registry.toCanonicalMap());
+  const remapped = remapShortCitations(splitCompressedShortTags(text), registry.toCanonicalMap());
   // A model may compress adjacent tags into forms such as [E41,E43]. The ordinary remapper only
   // handles atomic [E#] tags, so reject every bracket expression that still contains a short tag
   // after remapping rather than leaking it into the assembled report. Mermaid code is left out: a
