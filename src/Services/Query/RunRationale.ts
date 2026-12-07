@@ -1,16 +1,24 @@
 /** Judging a quick-search run's evidence list in the background and pushing each batch's rationales to the evidence panel. */
 
 import { log } from "@/Lib/Logger";
+import { NotFoundError } from "@/Lib/Errors/ApiError";
 import { type PipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { PID } from "@/Lib/Pipeline/Tracer";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { TokenUsage } from "@/Providers/LLM/Types";
-import { setQueryConcepts, setQueryRationaleNotice } from "@/Services/Query/QueryRepository";
+import { getQueryWithContexts, setQueryConcepts, setQueryRationaleNotice } from "@/Services/Query/QueryRepository";
+import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
+import { getSettings } from "@/Services/Settings";
 import { type EvidenceConcepts, type EvidenceRationaleNotice } from "@/Types/EvidenceRationale";
 import type { LlmProvider } from "@/Types/Settings";
-import type { QuestionAnalysis } from "@/Types/Query";
+import type { ExplainQueryScope, QuestionAnalysis } from "@/Types/Query";
 import type { CitedPaper } from "@/Types/Library";
 import { canExplain, startQuestionAspects, explainEvidence } from "@/Services/Query/EvidenceRationale";
+
+/** TaskRegistry key for Stage 2 on-demand passage explanation tasks. */
+export function explainTaskId(queryId: string, scope: ExplainQueryScope): string {
+  return `explain:${queryId}:${scope}`;
+}
 
 /** A run's explanations: created before retrieval, fed the plan's concepts, run once its passages are saved. */
 export interface RunRationale {
@@ -20,7 +28,7 @@ export interface RunRationale {
    * Explains the run's saved passages, sending each batch as it lands; a model that cannot be called or a
    * failed batch is a notice, not a failure, and leaves those passages without a verdict.
    */
-  explain(pipeline: PipelineContext, count: number): Promise<void>;
+  explain(pipeline: PipelineContext, count: number, options?: { onlyReadByAnswer?: boolean }): Promise<void>;
 }
 
 /**
@@ -76,7 +84,7 @@ export function startRunRationale(input: {
       void input.write("evidence_concepts", { concepts });
       aspects ??= askAspects(concepts);
     },
-    async explain(pipeline, count) {
+    async explain(pipeline, count, options) {
       aspects ??= askAspects([]);
       if (config == null || aspects == null) {
         notify(pipeline, input.queryId, input.write, {
@@ -98,6 +106,7 @@ export function startRunRationale(input: {
         const outcome = await explainEvidence({
           ...input,
           count,
+          onlyReadByAnswer: options?.onlyReadByAnswer,
           config,
           analysis,
           aspects: await aspects,
@@ -123,4 +132,58 @@ export function startRunRationale(input: {
       }
     },
   };
+}
+
+/**
+ * Stage 2 on-demand explanation for saved passages that were deferred during Stage 1
+ * (e.g. unread tail passages revealed when the user expands the unread fold).
+ */
+export async function explainSavedPassages(input: {
+  queryId: string;
+  scope: ExplainQueryScope;
+  write: SseWriter;
+  signal?: AbortSignal;
+}): Promise<void> {
+  const query = getQueryWithContexts(input.queryId);
+  if (query == null) throw new NotFoundError(`Query not found: ${input.queryId}`);
+  const settings = getSettings();
+  const config = canExplain(settings.llm.judge) ? settings.llm.judge : null;
+  if (config == null) {
+    if (query.rationaleNotice == null) {
+      const notice: EvidenceRationaleNotice = {
+        code: "evidence_rationale_unavailable",
+        message: "No judge model configured; passages are listed without explanations",
+      };
+      setQueryRationaleNotice(input.queryId, notice);
+      void input.write("evidence_rationale_notice", notice);
+    }
+    return;
+  }
+
+  const cited = resolvePaperMentions(query.mentions, "skip");
+  const outcome = await explainEvidence({
+    queryId: input.queryId,
+    count: query.contexts.length,
+    onlyUnread: input.scope === "unread",
+    onlyUnexplained: true,
+    concurrency: settings.retrieval.judgeConcurrency,
+    question: query.question,
+    analysis: undefined,
+    aspects: query.aspects ?? [],
+    cited,
+    config,
+    write: input.write,
+    signal: input.signal,
+    onUsage: () => undefined,
+  });
+  if (outcome.failed > 0) {
+    const notice: EvidenceRationaleNotice = {
+      code: "evidence_rationale_failed",
+      message: `Could not explain ${outcome.failed} of ${outcome.passages} passages`,
+      count: outcome.failed,
+      error: outcome.error,
+    };
+    log.warn({ module: "EvidenceRationale" }, notice.message);
+    void input.write("evidence_rationale_notice", notice);
+  }
 }

@@ -32,6 +32,9 @@ import { normalizeEvidenceTags } from "@/Lib/Evidence/EvidenceTags";
 import { NON_ENGLISH_SCIENTIFIC_STYLE_RULE } from "@/Services/Query/LanguageStyleRules";
 
 const BATCH_SIZE = 5;
+/** Smaller lead batches put top-ranked rationales on screen sooner while keeping total wave count unchanged. */
+const LEAD_BATCH_SIZE = 3;
+const MAX_LEAD_BATCHES = 4;
 const MAX_ASPECTS = 4;
 /** One batch: about 5 s with thinking off, up to 82 s with it on (docs/reports/2026-11-07-evidence-rationale-timeout.md). */
 const CALL_TIMEOUT_MS = 120_000;
@@ -376,6 +379,24 @@ export async function explainWithRecheck(
   return [...byContext.values()].map(({ contextId, rationale }) => ({ contextId, rationale }));
 }
 
+/** Partition passages into fast small lead batches for first-screen latency, then standard batches. */
+export function buildExplainBatches<T>(items: readonly T[], concurrency: number): T[][] {
+  if (items.length === 0) return [];
+  if (items.length <= BATCH_SIZE) return [items.slice()];
+  const leadCount = Math.min(MAX_LEAD_BATCHES, Math.max(1, concurrency));
+  const batches: T[][] = [];
+  let offset = 0;
+  for (let i = 0; i < leadCount && offset < items.length; i++) {
+    batches.push(items.slice(offset, offset + LEAD_BATCH_SIZE));
+    offset += LEAD_BATCH_SIZE;
+  }
+  while (offset < items.length) {
+    batches.push(items.slice(offset, offset + BATCH_SIZE));
+    offset += BATCH_SIZE;
+  }
+  return batches;
+}
+
 export interface ExplainOutcome {
   passages: number;
   /** Passages with a usable explanation, including those judged unrelated. */
@@ -387,14 +408,19 @@ export interface ExplainOutcome {
 }
 
 /**
- * Explains the run's listed passages (already saved), saving and sending each batch as it lands;
- * batches start in rank order, so the top of the list is judged first when the provider queues them.
+ * Explains a run's saved passages, saving and sending each batch as it lands;
+ * batches start in rank order with smaller lead batches so top cards populate first.
+ * Omitted items are rechecked independently after the batch's completed notes have already streamed.
  * A failed batch costs only its own passages; a cancelled run throws.
  */
 export async function explainEvidence(input: {
   queryId: string;
-  /** How many of the run's passages, from the top: the whole listing. */
+  /** Maximum number of passages in rank order. */
   count: number;
+  /** Filter which saved passages to explain (Stage 1 visible vs Stage 2 on-demand unread). */
+  onlyReadByAnswer?: boolean;
+  onlyUnread?: boolean;
+  onlyUnexplained?: boolean;
   /** Batches in flight at once (`retrieval.judgeConcurrency`). */
   concurrency: number;
   question: string;
@@ -407,16 +433,50 @@ export async function explainEvidence(input: {
   signal: AbortSignal | undefined;
   onUsage: (usage: TokenUsage) => void;
 }): Promise<ExplainOutcome> {
-  const passages = listPassagesToExplain(input.queryId, input.count);
-  const batches = Array.from({ length: Math.ceil(passages.length / BATCH_SIZE) }, (_, i) =>
-    passages.slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE),
-  );
+  const passages = listPassagesToExplain(input.queryId, input.count, {
+    onlyReadByAnswer: input.onlyReadByAnswer,
+    onlyUnread: input.onlyUnread,
+    onlyUnexplained: input.onlyUnexplained,
+  });
+  if (passages.length === 0) {
+    return { passages: 0, explained: 0, failed: 0, error: null };
+  }
+  const batches = buildExplainBatches(passages, input.concurrency);
   const gate = new Semaphore(input.concurrency);
+
+  const recheckOne = async (passage: Passage): Promise<boolean> => {
+    await gate.acquire(input.signal);
+    try {
+      const [again] = await explainBatch(
+        input.question,
+        input.analysis,
+        input.aspects,
+        [passage],
+        input.config,
+        input.signal,
+        input.onUsage,
+        input.cited,
+      );
+      if (again?.rationale.explanation == null) return false;
+      const recovered = [{ contextId: again.contextId, rationale: again.rationale }];
+      saveEvidenceRationales(input.queryId, recovered);
+      void input.write("evidence_rationale", { items: recovered });
+      return true;
+    } catch (err) {
+      if (input.signal?.aborted === true) throw err;
+      log.warn({ module: "EvidenceRationale" }, `Asking one passage again failed: ${String(err)}`);
+      return false;
+    } finally {
+      gate.release();
+    }
+  };
+
   const settled = await Promise.allSettled(
     batches.map(async (batch) => {
+      let items: Note[];
       await gate.acquire(input.signal);
       try {
-        const items = await explainWithRecheck(
+        items = await explainBatch(
           input.question,
           input.analysis,
           input.aspects,
@@ -426,12 +486,27 @@ export async function explainEvidence(input: {
           input.onUsage,
           input.cited,
         );
-        saveEvidenceRationales(input.queryId, items);
-        void input.write("evidence_rationale", { items });
-        return items;
       } finally {
         gate.release();
       }
+      const explainedItems = items
+        .filter((item) => item.rationale.explanation != null)
+        .map(({ contextId, rationale }) => ({ contextId, rationale }));
+      if (explainedItems.length > 0) {
+        saveEvidenceRationales(input.queryId, explainedItems);
+        void input.write("evidence_rationale", { items: explainedItems });
+      }
+      const explainedIds = new Set(explainedItems.map((item) => item.contextId));
+      const missingPassages = batch.filter((passage) => !explainedIds.has(passage.contextId));
+      let recoveredCount = 0;
+      if (missingPassages.length > 0) {
+        const rechecked = await Promise.allSettled(missingPassages.map((passage) => recheckOne(passage)));
+        if (input.signal?.aborted === true) throw new AbortError();
+        for (const r of rechecked) {
+          if (r.status === "fulfilled" && r.value) recoveredCount++;
+        }
+      }
+      return { explained: explainedItems.length + recoveredCount };
     }),
   );
   if (input.signal?.aborted === true) throw new AbortError();
@@ -443,7 +518,7 @@ export async function explainEvidence(input: {
   };
   for (const [index, result] of settled.entries()) {
     if (result.status === "fulfilled") {
-      const explained = result.value.filter((item) => item.rationale.explanation != null).length;
+      const explained = result.value.explained;
       outcome.explained += explained;
       const missing = (batches[index]?.length ?? 0) - explained;
       outcome.failed += missing;

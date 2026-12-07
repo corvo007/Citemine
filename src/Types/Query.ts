@@ -383,6 +383,14 @@ export const sseEvidenceEventSchema = z.object({
 });
 export type SseEvidenceEvent = z.infer<typeof sseEvidenceEventSchema>;
 
+/** POST /api/queries/:id/explain — On-demand Stage 2 rationale generation for unread or unexplained passages. */
+export const explainQueryScopeSchema = z.enum(["unread", "missing"]);
+export type ExplainQueryScope = z.infer<typeof explainQueryScopeSchema>;
+export const explainQueryBodySchema = z.object({
+  scope: explainQueryScopeSchema.default("unread"),
+});
+export type ExplainQueryBody = z.infer<typeof explainQueryBodySchema>;
+
 // --- Progress Event ---
 
 export {

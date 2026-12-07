@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Server/Validator";
-import { isTaskRunning } from "@/Lib/Pipeline/TaskRegistry";
+import { cancelTask, isTaskRunning } from "@/Lib/Pipeline/TaskRegistry";
+import { explainTaskId } from "@/Services/Query/RunRationale";
 import { listQueries } from "@/Services/Query/QueryRepository";
 import {
   assignQueryGroup,
@@ -41,7 +42,10 @@ queryHistoryRoute.post(
     summary: "Delete an idle answer and its run records; keep all papers and libraries",
   }),
   (c) => {
-    deleteQuery(c.req.param("id"));
+    const queryId = c.req.param("id");
+    cancelTask(explainTaskId(queryId, "unread"));
+    cancelTask(explainTaskId(queryId, "missing"));
+    deleteQuery(queryId);
     return c.body(null, 204);
   },
 );

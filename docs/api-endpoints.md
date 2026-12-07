@@ -48,6 +48,7 @@ GET  /api/queries/:id          → 运行的问题、模式、范围、证据与
 POST /api/queries/:id/cancel   → 显式取消
 POST /api/queries/:id/resume   → 失败或已取消的 DR 从最近的检查点在后台继续（202，再用 `/:id/stream` 跟随）；不是 DR、仍在运行、已完成或没有检查点时在开始前 400（11-01）
 POST /api/queries/:id/regenerate → 快搜原地重跑（同一问题、模式与范围），清除原证据、回答与追问（SSE）
+POST /api/queries/:id/explain    → 按需判读：{ scope?: "unread" | "missing" }（默认 "unread"），后台为折叠的未读证据或缺失说明段落补全相关性判读并实时推 `evidence_rationale`（SSE，同 `(id, scope)` 自动去重）
 GET  /api/queries/:id/followups                       → 这次运行的追问列表（按顺序）
 POST /api/queries/:id/followups                       → 追问 { question, quote?, mentions? }（mentions 同上；只列证据且有证据的运行也可追问）：后台任务 + SSE 观察流（status / evidence / answer_delta / answer；evidence 为论文段落或领域记录快照）
 GET  /api/queries/:id/followups/:followUpId/stream    → 重连运行中的追问，或回放已结束的追问

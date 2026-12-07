@@ -79,7 +79,15 @@ export function setQueryRationaleNotice(queryId: string, notice: EvidenceRationa
  * line, and a quote in a table is widened to its row and header line by line. The model reads, and the
  * quote is checked and widened in, this same text.
  */
-export function listPassagesToExplain(queryId: string, limit: number) {
+export function listPassagesToExplain(
+  queryId: string,
+  limit: number,
+  options: { onlyReadByAnswer?: boolean; onlyUnread?: boolean; onlyUnexplained?: boolean } = {},
+) {
+  const filters = [eq(contexts.queryId, queryId)];
+  if (options.onlyReadByAnswer === true) filters.push(eq(contexts.readByAnswer, true));
+  if (options.onlyUnread === true) filters.push(eq(contexts.readByAnswer, false));
+  if (options.onlyUnexplained === true) filters.push(isNull(contexts.rationale));
   return db
     .select({
       contextId: contexts.id,
@@ -96,7 +104,7 @@ export function listPassagesToExplain(queryId: string, limit: number) {
     .from(contexts)
     .leftJoin(evidenceObjects, and(eq(evidenceObjects.id, contexts.id), eq(evidenceObjects.workId, contexts.workId)))
     .leftJoin(works, eq(works.id, contexts.workId))
-    .where(eq(contexts.queryId, queryId))
+    .where(and(...filters))
     .orderBy(asc(contexts.rank))
     .limit(limit)
     .all()

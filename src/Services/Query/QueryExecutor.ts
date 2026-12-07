@@ -710,14 +710,14 @@ export async function executeQuery(
         });
       }
 
-      // The judge notes every listed item, abstracts included (11-15, user), each batch reaching the
-      // evidence column as it lands; the answer starts now and reads the first passages
-      // (docs/reports/2026-11-09-answer-without-judge-gate.md). Its failure is held until the answer is
-      // done, so it never surfaces as an unhandled rejection.
+      // Stage 1 judging: in list-only mode judge every listed item; in answer mode judge the visible
+      // passages given to the answer (`readByAnswer === true`) so the run finishes without waiting on
+      // the collapsed unread tail (which is explained on demand via POST /api/queries/:id/explain).
       progress.step = "explaining";
       let judged = false;
       const listedCount = shown.length + listedAbstracts.length;
-      const judging = rationale.explain(ctx, listedCount).then(
+      const explainCount = readByAnswer != null ? readByAnswer.size : listedCount;
+      const judging = rationale.explain(ctx, explainCount, { onlyReadByAnswer: readByAnswer != null }).then(
         () => null,
         (err: unknown) => err,
       );
@@ -839,8 +839,8 @@ export async function executeQuery(
         if (!judged) {
           ctx.progress.stage("explaining", "progress", {
             code: "explaining",
-            message: `Explaining why ${listedCount} passages are relevant`,
-            metrics: { count: listedCount },
+            message: `Explaining why ${explainCount} passages are relevant`,
+            metrics: { count: explainCount },
           });
         }
       }

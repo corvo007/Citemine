@@ -3,6 +3,7 @@ import { getLibrary } from "@/Services/Library/Libraries";
 import { describeRoute } from "hono-openapi";
 import { zValidator } from "@/Lib/Server/Validator";
 import { executeQuery } from "@/Services/Query/QueryExecutor";
+import { explainTaskId } from "@/Services/Query/RunRationale";
 import { preflightRun } from "@/Services/Preflight";
 import { runNamed } from "@/Services/Query/QueryTitle";
 import { queryRunSettled } from "@/Services/Telemetry/Runs";
@@ -389,6 +390,8 @@ queriesRoute.post(
     // Refused before the old results are cleared.
     preflightRun(searchMode, { listOnly: query.listOnly });
 
+    cancelTask(explainTaskId(queryId, "unread"));
+    cancelTask(explainTaskId(queryId, "missing"));
     deleteFollowUpsAfter(queryId, 0);
     clearQueryResults(queryId);
     const scope = query.libraryScope === "all" ? "all" : undefined;
