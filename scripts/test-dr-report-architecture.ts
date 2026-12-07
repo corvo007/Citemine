@@ -24,6 +24,7 @@ import {
   tablesDroppedByRevision,
   sectionsWithTableIssues,
 } from "@/Lib/Report/Figures";
+import { settleEmbeddedBlocks } from "@/Lib/Report/EmbeddedBlocks";
 import {
   extractBoxes,
   boxRuleIssue,
@@ -1965,6 +1966,49 @@ const trialActivity = trialStore.activity.list().find((entry) => entry.source ==
 check(
   "store records one live trial search; the run-cache hit is not counted again",
   trialActivity?.searches === 1 && trialActivity.emptySearches === 1,
+);
+
+console.log("\n=== Embedded blocks are reported, not rewritten ===");
+// 12-07: one quadrant label had a chapter rewritten three times and shipped violating anyway.
+const settleQuadrantFixture = [
+  "A sufficiently long evidence-backed paragraph. ".repeat(4),
+  "",
+  "```mermaid",
+  "quadrantChart",
+  "    x-axis Low --> High",
+  "    y-axis Low --> High",
+  "    \u201ccomPASS\u961f\u5217\u201d: [0.26, 0.66]",
+  "```",
+  "",
+  "\u56fe 1. Caption with a source [E1].",
+  "",
+].join("\n");
+const settleQuadrantResult = await settleEmbeddedBlocks(settleQuadrantFixture);
+check(
+  "an over-long quadrant label is reported and the prose is kept unchanged",
+  settleQuadrantResult.issue?.includes("11 characters") === true &&
+    settleQuadrantResult.issue?.includes("count toward the limit") === true &&
+    settleQuadrantResult.text === settleQuadrantFixture,
+);
+const settleBrokenFixture = [
+  "A sufficiently long evidence-backed paragraph. ".repeat(4),
+  "",
+  "```mermaid",
+  "flowchart TD",
+  "    A[\"start\" --> B[\"end\"",
+  "```",
+  "",
+  "\u56fe 1. Caption with a source [E1].",
+  "",
+  "A closing evidence-backed paragraph [E1].",
+].join("\n");
+const settleBrokenResult = await settleEmbeddedBlocks(settleBrokenFixture);
+check(
+  "a diagram that does not parse leaves with its caption, and the prose stays",
+  settleBrokenResult.issue?.includes("did not parse and was removed") === true &&
+    !settleBrokenResult.text.includes("```mermaid") &&
+    !settleBrokenResult.text.includes("\u56fe 1.") &&
+    settleBrokenResult.text.includes("A closing evidence-backed paragraph [E1]."),
 );
 
 console.log("\n=== Native parallel tool calls ===");

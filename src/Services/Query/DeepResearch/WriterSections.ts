@@ -28,14 +28,8 @@ import {
   buildSectionPaperInventory,
   type OutlineInventoryPrefetch,
 } from "@/Services/Query/DeepResearch/SectionInventory";
-import {
-  countFigures,
-  extractFigures,
-  hasMarkdownTable,
-  inlineTableNumberIssue,
-  MAX_FIGURES_PER_REPORT,
-  validateFigures,
-} from "@/Lib/Report/Figures";
+import { countFigures, extractFigures, hasMarkdownTable, MAX_FIGURES_PER_REPORT } from "@/Lib/Report/Figures";
+import { settleEmbeddedBlocks } from "@/Lib/Report/EmbeddedBlocks";
 import { canonicalCitationRegex, remapShortCitations } from "@/Lib/Report/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { log } from "@/Lib/Logger";
@@ -153,16 +147,12 @@ async function writeSingleSection(
       if (currentSection.table != null && !hasMarkdownTable(prose.text)) {
         return `the outline assigns this section a Markdown table (${currentSection.table}). Build the table with a standalone bold caption line above it (**表 1. ...** or **Table 1. ...**) and move row numbers into it`;
       }
-      const tableIssue = inlineTableNumberIssue(prose.text);
-      if (tableIssue != null) return tableIssue;
-      const drawn = extractFigures(prose.text);
-      if (plannedFigure != null && drawn.length === 0) {
+      // What the section must contain is still binary. How its figures, tables and boxes are built
+      // is settled afterwards without a rewrite (Lib/Report/EmbeddedBlocks).
+      if (plannedFigure != null && extractFigures(prose.text).length === 0) {
         return `the outline assigns this section a ${plannedFigure.type} figure that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid block with a cited caption paragraph`;
       }
-      if (plannedFigure == null && figuresUsed + drawn.length > MAX_FIGURES_PER_REPORT) {
-        return `the report's budget of ${MAX_FIGURES_PER_REPORT} figures is spent, so this section must not add one`;
-      }
-      return validateFigures(prose.text);
+      return null;
     },
   });
 
@@ -196,6 +186,13 @@ async function writeSingleSection(
     `Section "${currentSection.title}"`,
   );
   sectionText = normalizeSectionHeading(sectionText, sectionIndex, currentSection.title);
+  const settledBlocks = await settleEmbeddedBlocks(sectionText, {
+    maxFigures: plannedFigure == null ? Math.max(0, MAX_FIGURES_PER_REPORT - figuresUsed) : undefined,
+  });
+  sectionText = settledBlocks.text;
+  if (settledBlocks.issue != null) {
+    log.warn({ module: "Writer" }, `Section "${currentSection.title}" keeps a block problem: ${settledBlocks.issue}`);
+  }
 
   log.info(
     { module: "Writer" },
@@ -407,8 +404,6 @@ async function writeSubsectionWithAgentLoop(
       if (sub.table != null && !hasMarkdownTable(prose.text)) {
         return `the outline assigns this subsection a Markdown table (${sub.table}). Build the table with a standalone bold caption line above it and move row numbers into it`;
       }
-      const tableIssue = inlineTableNumberIssue(prose.text);
-      if (tableIssue != null) return tableIssue;
       const drawn = extractFigures(prose.text);
       if (plannedFigure == null && drawn.length > 0) {
         return `this subsection has no planned figure; remove the Mermaid diagram so concurrent subsections never exceed the report figure budget`;
@@ -416,7 +411,7 @@ async function writeSubsectionWithAgentLoop(
       if (plannedFigure != null && drawn.length === 0) {
         return `the outline assigns this subsection a ${plannedFigure.type} figure that shows: ${plannedFigure.shows}. Draw it as a \`\`\`mermaid block with a cited caption paragraph`;
       }
-      return plannedFigure != null ? validateFigures(prose.text, 1) : null;
+      return null;
     },
   });
 
@@ -445,6 +440,11 @@ async function writeSubsectionWithAgentLoop(
   if (ctx.evidenceRegistry == null) throw new Error("Writer subsection requires the shared evidence registry");
   let subText = remapShortCitationsStrict(proseText, subShortTags, ctx.evidenceRegistry, `Subsection "${sub.title}"`);
   subText = normalizeSubsectionHeading(subText, sub.title);
+  const settledBlocks = await settleEmbeddedBlocks(subText, { maxFigures: plannedFigure == null ? 0 : 1 });
+  subText = settledBlocks.text;
+  if (settledBlocks.issue != null) {
+    log.warn({ module: "Writer" }, `Subsection "${sub.title}" keeps a block problem: ${settledBlocks.issue}`);
+  }
 
   log.info(
     { module: "Writer" },

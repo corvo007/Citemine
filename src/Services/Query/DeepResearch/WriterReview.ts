@@ -9,6 +9,7 @@ import {
   REVIEWER_TOOLS,
   resolveTools,
 } from "@/Services/Query/DeepResearch/ToolSpecs";
+import { settleEmbeddedBlocks } from "@/Lib/Report/EmbeddedBlocks";
 import { expandRevisionSubsectionPatches, extractValidatedRevisionFromMessages } from "@/Lib/Report/RevisionPatch";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import type { DeepResearchConfig, DrEvidenceItem, PersistedWriterOutline, WriterHandoff } from "@/Types/DeepResearch";
@@ -26,22 +27,11 @@ import { TodoState, emitTodoPlan } from "@/Services/Query/DeepResearch/TodoState
 import {
   figuresDroppedByRevision,
   formatFigureSources,
-  inlineTableNumberIssue,
-  MAX_FIGURES_PER_SECTION,
   sectionsWithFigureIssues,
   sectionsWithTableIssues,
   tablesDroppedByRevision,
-  validateFigures,
 } from "@/Lib/Report/Figures";
-import {
-  boxRuleIssue,
-  boxesDroppedByRevision,
-  extractBoxes,
-  formatBoxSources,
-  inlineBoxNumberIssue,
-  MAX_BOXES_PER_SECTION,
-  sectionsWithBoxIssues,
-} from "@/Lib/Report/CalloutBoxes";
+import { boxesDroppedByRevision, formatBoxSources, sectionsWithBoxIssues } from "@/Lib/Report/CalloutBoxes";
 import {
   collectReviewIssues,
   formatAntithesisCounts,
@@ -404,22 +394,17 @@ export async function runTargetedRevision(
       if (droppedTables.length > 0) {
         return `the revised section "${droppedTables[0]}" lost the Markdown table the original carried and no review issue asked for that. Keep the table and its caption, and edit the prose around it`;
       }
-      const tableIssue = inlineTableNumberIssue(revision.text);
-      if (tableIssue != null) return tableIssue;
       const droppedBoxes = boxesDroppedByRevision(sections, revision.text, sectionsWithBoxIssues(requiredIssues));
       if (droppedBoxes.length > 0) {
         return `the revised section "${droppedBoxes[0]}" lost the callout box the original carried and no review issue asked for that. Keep the callout box, and edit the prose around it`;
       }
-      const boxInlineIssue = inlineBoxNumberIssue(revision.text);
-      if (boxInlineIssue != null) return boxInlineIssue;
-      const boxIssue = boxRuleIssue(extractBoxes(revision.text), revision.completedSections * MAX_BOXES_PER_SECTION);
-      if (boxIssue != null) return boxIssue;
       const dropped = figuresDroppedByRevision(sections, revision.text, sectionsWithFigureIssues(requiredIssues));
       if (dropped.length > 0) {
         return `the revised section "${dropped[0]}" lost the figure the original carried and no review issue asked for that. Keep the figure and its caption, and edit the prose around it`;
       }
-      const figureIssue = validateFigures(revision.text, revision.completedSections * MAX_FIGURES_PER_SECTION);
-      if (figureIssue != null) return figureIssue;
+      // Losing a table, box or figure the original carried is still rejected above: that is content
+      // the reader had. How the ones it returns are built is settled after the pass, without a
+      // rewrite (Lib/Report/EmbeddedBlocks).
       const bracketedRefs = findBracketedSectionCrossReferences(
         [{ title: "revision", text: revision.text }],
         sections.map((s) => s.title),
@@ -547,6 +532,18 @@ export async function runTargetedRevision(
     const reason = `Revision returned section(s) that did not map to the draft, kept as written: ${unmapped.join("; ")}`;
     log.error({ module: "Writer" }, reason);
     emit("dr_progress", { phase: "revision_discarded", reason });
+  }
+
+  for (const [index, section] of merged.entries()) {
+    if (!changedTitles.includes(section.title)) continue;
+    const settledBlocks = await settleEmbeddedBlocks(section.text);
+    merged[index] = { ...section, text: settledBlocks.text };
+    if (settledBlocks.issue != null) {
+      log.warn(
+        { module: "Writer" },
+        `Revised section "${section.title}" keeps a block problem: ${settledBlocks.issue}`,
+      );
+    }
   }
 
   log.info(
