@@ -16,8 +16,13 @@ describe("SiliconFlow onboarding config", () => {
       apiHost: "https://api.siliconflow.cn/v1",
       apiKey: "sk-test",
     });
-    expect(config.provider.models.map((m) => m.id)).toEqual(["sf_deepseek_v41_flash", "sf_deepseek_v41_flash_planner"]);
+    expect(config.provider.models.map((m) => m.id)).toEqual([
+      "sf_deepseek_v41_flash",
+      "sf_deepseek_v41_flash_planner",
+      "sf_deepseek_v41_flash_judge",
+    ]);
     expect(config.provider.models[1]?.thinking).toBe("disabled");
+    expect(config.provider.models[2]?.thinking).toBe("disabled");
     expect(config.embedding).toMatchObject({
       provider: "siliconflow",
       baseUrl: "https://api.siliconflow.cn/v1",
@@ -32,7 +37,7 @@ describe("SiliconFlow onboarding config", () => {
     expect(config.roleAssignments).toEqual({
       planner: "sf_deepseek_v41_flash_planner",
       answer: "sf_deepseek_v41_flash",
-      judge: "sf_deepseek_v41_flash",
+      judge: "sf_deepseek_v41_flash_judge",
       summarizer: "sf_deepseek_v41_flash",
       deepResearch: {
         coordinator: "sf_deepseek_v41_flash",

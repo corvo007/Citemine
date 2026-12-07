@@ -213,6 +213,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     const SILICONFLOW_HOST = "https://api.siliconflow.cn/v1";
     const SF_MODEL_ID = "sf_deepseek_v41_flash";
     const SF_PLANNER_MODEL_ID = "sf_deepseek_v41_flash_planner";
+    const SF_JUDGE_MODEL_ID = "sf_deepseek_v41_flash_judge";
     const s = getSettings();
 
     // LLM: create or update the SiliconFlow provider, don't touch others. It is found by the id this
@@ -227,7 +228,9 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
       apiHost: SILICONFLOW_HOST,
       apiKey,
       enabled: true,
-      // Planner sits on the quick-search critical path: thinking off (≈5 s vs 25–64 s on SiliconFlow).
+      // Planner sits on the quick-search critical path: thinking off (≈5 s vs 25–64 s on SiliconFlow). The judge
+      // explains every listed passage in batches: thinking off, ≈5 s a batch against its 120 s deadline
+      // (docs/reports/2026-11-07-evidence-rationale-timeout.md, user's choice).
       models: existing?.models ?? [
         {
           id: SF_MODEL_ID,
@@ -244,6 +247,14 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
           temperature: 0.2,
           thinking: "disabled" as const,
         },
+        {
+          id: SF_JUDGE_MODEL_ID,
+          name: "DeepSeek V4.1 Flash (judge, no thinking)",
+          model: "deepseek-ai/DeepSeek-V4.1-Flash",
+          maxTokens: 8192,
+          temperature: 0.3,
+          thinking: "disabled" as const,
+        },
       ],
     };
     const providers =
@@ -253,15 +264,15 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     saveLlmProviders(providers);
 
     // Roles: the start that creates the provider gives each of the 8 roles still without a model its own
-    // (the planner the no-thinking entry). Later starts only refresh the key, so a role the user changed
-    // or left unconfigured on purpose (the optional judge and summarizer) stays as they set it.
+    // (planner and judge their no-thinking entries). Later starts only refresh the key, so a role the user
+    // changed or left unconfigured on purpose (the optional judge and summarizer) stays as they set it.
     if (existing == null) {
       const roles = getSettings().llmRoleAssignments;
       const fill = (modelId: string, sfModelId: string) => (modelId.length > 0 ? modelId : sfModelId);
       saveLlm({
         planner: fill(roles.planner, SF_PLANNER_MODEL_ID),
         answer: fill(roles.answer, SF_MODEL_ID),
-        judge: fill(roles.judge, SF_MODEL_ID),
+        judge: fill(roles.judge, SF_JUDGE_MODEL_ID),
         summarizer: fill(roles.summarizer, SF_MODEL_ID),
         deepResearch: {
           coordinator: fill(roles.deepResearch.coordinator, SF_MODEL_ID),

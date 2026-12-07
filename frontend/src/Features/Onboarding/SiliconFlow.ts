@@ -19,6 +19,11 @@ export const SILICONFLOW_PROVIDER_ID = "prov_siliconflow";
 export const SILICONFLOW_MODEL_ID = "sf_deepseek_v41_flash";
 /** Planner sits on the quick-search critical path, so its entry turns thinking off. */
 export const SILICONFLOW_PLANNER_MODEL_ID = "sf_deepseek_v41_flash_planner";
+/**
+ * The passage judge explains every listed passage in parallel batches: about 5 s a batch with thinking off,
+ * up to its 120 s deadline with it on (docs/reports/2026-11-07-evidence-rationale-timeout.md, user's choice).
+ */
+export const SILICONFLOW_JUDGE_MODEL_ID = "sf_deepseek_v41_flash_judge";
 
 export interface SiliconFlowConfig {
   provider: LlmProviderConfig;
@@ -56,6 +61,14 @@ export function buildSiliconFlowConfig(
         temperature: 0.2,
         thinking: "disabled",
       },
+      {
+        id: SILICONFLOW_JUDGE_MODEL_ID,
+        name: "DeepSeek V4.1 Flash (judge, no thinking)",
+        model: "deepseek-ai/DeepSeek-V4.1-Flash",
+        maxTokens: 8192,
+        temperature: 0.3,
+        thinking: "disabled",
+      },
     ],
   };
 
@@ -73,11 +86,11 @@ export function buildSiliconFlowConfig(
       baseUrl: host,
       apiKey,
     },
-    // Every role is chosen explicitly (nothing falls back to a default model); the planner takes the no-thinking entry.
+    // Every role is chosen explicitly (nothing falls back to a default model); planner and judge take no-thinking entries.
     roleAssignments: {
       planner: SILICONFLOW_PLANNER_MODEL_ID,
       answer: SILICONFLOW_MODEL_ID,
-      judge: SILICONFLOW_MODEL_ID,
+      judge: SILICONFLOW_JUDGE_MODEL_ID,
       summarizer: SILICONFLOW_MODEL_ID,
       deepResearch: {
         coordinator: SILICONFLOW_MODEL_ID,
