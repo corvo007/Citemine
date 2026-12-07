@@ -5,6 +5,8 @@ import { InternalError } from "@/Lib/Errors/ApiError";
 import { errorText } from "@/Lib/Errors/ErrorContext";
 import { log } from "@/Lib/Logger";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
+import { getSettings } from "@/Services/Settings";
+import { DEFAULT_RERANKER_CONCURRENCY } from "@/Providers/Reranker/RequestLimiter";
 import pMap from "p-map";
 import {
   combinedRankScore,
@@ -15,9 +17,6 @@ import {
 } from "@/Lib/Query/OnlineRankScoring";
 
 // ── Paper ranking (relevance + quality) ─────────────────────
-
-/** Reranker calls in flight at once when several queries are scored. */
-const RERANK_QUERY_CONCURRENCY = 2;
 
 export interface RankedScoreEntry {
   paper: NormalizedPaper;
@@ -73,8 +72,9 @@ export async function rankPapers(
     });
     const rerankStart = Date.now();
     const provider = getRerankerProvider();
+    const rerankConcurrency = getSettings().reranker.concurrency ?? DEFAULT_RERANKER_CONCURRENCY;
     const perQuery = await pMap(rerankQueries, (query) => provider.rerank(query, documents, signal), {
-      concurrency: RERANK_QUERY_CONCURRENCY,
+      concurrency: rerankConcurrency,
       signal,
     });
     relevanceScores = maxRelevancePerDocument(perQuery, documents.length);

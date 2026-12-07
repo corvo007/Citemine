@@ -134,6 +134,13 @@ export function RerankerSection({
           value={reranker.timeoutMs}
           onChange={(value) => setReranker({ ...reranker, timeoutMs: value })}
         />
+        <NumberField
+          optional
+          label={t("settings.concurrency")}
+          value={reranker.concurrency}
+          placeholder="4"
+          onChange={(concurrency) => setReranker({ ...reranker, concurrency })}
+        />
         <TextAreaField
           label={t("settings.instruction")}
           value={reranker.instruction ?? ""}

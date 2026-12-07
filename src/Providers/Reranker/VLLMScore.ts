@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Concurrency/Retry";
+import { rerankerRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/Errors/ApiError";
 import type { RerankerConfig } from "@/Types/Settings";
@@ -35,11 +36,17 @@ export class VLLMScoreReranker implements RerankerProvider {
     signal?: AbortSignal,
     onUsage?: (usage: { inputTokens: number }) => void,
   ): Promise<number[]> {
+    const limiter = rerankerRequestLimiter(this.config);
     return withRetry(
       async () => {
-        const { scores, inputTokens } = await this.request(query, documents, signal);
-        if (onUsage != null && inputTokens != null) onUsage({ inputTokens });
-        return scores;
+        await limiter.acquire(signal);
+        try {
+          const { scores, inputTokens } = await this.request(query, documents, signal);
+          if (onUsage != null && inputTokens != null) onUsage({ inputTokens });
+          return scores;
+        } finally {
+          limiter.release();
+        }
       },
       { label: "vllm-reranker", service: "reranker", signal },
     );

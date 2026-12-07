@@ -102,6 +102,8 @@ export const rerankerConfigSchema = z.object({
   topN: z.number().int().positive().default(10),
   maxInputChars: z.number().int().positive().default(4000),
   timeoutMs: z.number().int().positive().default(30000),
+  /** Max concurrent reranker requests to this endpoint; omitted uses the runtime default (4). */
+  concurrency: z.number().int().positive().optional(),
   instruction: z.string().optional(),
 });
 export type RerankerConfig = z.infer<typeof rerankerConfigSchema>;

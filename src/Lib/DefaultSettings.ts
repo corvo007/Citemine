@@ -41,6 +41,7 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     // 11-08: 20 s (from 187 successful calls, all ≤ 17.5 s) timed out 11 times in 13 local runs during a slow
     // night (01–03 JST) and every retry succeeded, so the margin was too thin; back to 30 s by user decision
     timeoutMs: 30000,
+    concurrency: 4,
   },
 
   ocr: {
