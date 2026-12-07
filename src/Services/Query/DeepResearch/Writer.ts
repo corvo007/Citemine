@@ -11,6 +11,7 @@ import type {
   WriterHandoff,
 } from "@/Types/DeepResearch";
 import type { WriterProgressCheckpoint, SectionEvidenceCoverage, WriterDraftSection } from "@/Types/DrCheckpoints";
+import type { RevisionDisposition } from "@/Types/DrTools";
 import type { LlmProvider } from "@/Types/Settings";
 import { pairStraightQuotes } from "@/Lib/Report/CjkTypography";
 import { hasUnavailableHandoffItems } from "@/Lib/Report/WriterHandoff";
@@ -24,6 +25,8 @@ import { reconcileSourceClaims } from "@/Lib/Report/SourceClaims";
 import type { WrittenSection } from "@/Lib/Report/SectionProse";
 import { generateOutline } from "@/Services/Query/DeepResearch/WriterOutline";
 import { writeSectionWithAgentLoop } from "@/Services/Query/DeepResearch/WriterSections";
+import { prefetchOutlineInventories } from "@/Services/Query/DeepResearch/SectionInventory";
+import { searchedLibraries } from "@/Services/Query/DeepResearch/PaperTools";
 import { generateAndInsertCalloutBoxes } from "@/Services/Query/DeepResearch/WriterBoxes";
 import { evidenceRegistryToChunks, assembleReport, auditEvidenceCoverage } from "@/Lib/Report/Assembly";
 import { generateAbstract, generateAvailabilitySection } from "@/Services/Query/DeepResearch/WriterAbstract";
@@ -159,6 +162,12 @@ export async function runWriter(
     // ── Phase 2: Sequential section writing (independent agent loop per section) ──
     emit("dr_progress", { phase: "writing_sections" });
     const sections = outline.sections;
+    const inventoryPrefetch = prefetchOutlineInventories(
+      outline,
+      searchedLibraries(ctx),
+      writtenSections.length,
+      signal,
+    );
     let prevSectionHandoff = progress.previousSectionHandoff ?? "";
 
     for (let i = writtenSections.length; i < sections.length; i++) {
@@ -184,6 +193,7 @@ export async function runWriter(
           domainSources,
           signal,
           prevSectionHandoff,
+          inventoryPrefetch,
         );
         sourceReconciliation = reconcileSourceClaims(handoff, evidenceRegistry);
         activeHandoff = sourceReconciliation.handoff;
@@ -331,7 +341,12 @@ export async function runWriter(
   activeHandoff = sourceReconciliation.handoff;
   // Scores summarize the review; only required issues and code-level findings reach the revision.
   const requiredIssues = revisionIssues(reviewFeedback.issues);
-  const runRevisionPass = (target: WrittenSection[], issues: typeof requiredIssues, codeFindings: string[]) =>
+  const runRevisionPass = (
+    target: WrittenSection[],
+    issues: typeof requiredIssues,
+    codeFindings: string[],
+    settledDispositions?: RevisionDisposition[],
+  ) =>
     runTargetedRevision(
       question,
       target,
@@ -344,6 +359,7 @@ export async function runWriter(
       domainSources,
       signal,
       outline,
+      settledDispositions,
     );
   if (
     progress.revisionComplete !== true &&
@@ -373,7 +389,10 @@ export async function runWriter(
         { module: "Writer" },
         `Phase 6: revision pass ${pass} for ${deferred.length} deferred accepted issue(s)`,
       );
-      const outcome = await runRevisionPass(revisedSections, deferred, []);
+      const settledForDeferred = deferred
+        .map((issue) => dispositions.get(issue.id))
+        .filter((disposition): disposition is RevisionDisposition => disposition != null);
+      const outcome = await runRevisionPass(revisedSections, deferred, [], settledForDeferred);
       revisedSections = outcome.sections;
       for (const disposition of outcome.dispositions) dispositions.set(disposition.issueId, disposition);
       deferred = deferredIssues(deferred, outcome.dispositions, outcome.changedTitles);

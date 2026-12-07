@@ -77,7 +77,7 @@ export function buildWriterSectionPrompt(domainSources: boolean): string {
 
 ## Tools
 
-Your first response MUST be an evidence-tool call. Do not draft or stream prose before cite-ready evidence has been returned. Use \`search_library\` for wide multi-paper retrieval, \`read_paper\` for surrounding context (especially on pinned \`anchorPaperIds\`), and \`batch_execute\` to parallelize independent calls.${domainToolNote}
+Your first response MUST be an evidence-tool call. Do not draft or stream prose before cite-ready evidence has been returned. Use \`search_library\` for wide multi-paper retrieval, \`read_paper\` for surrounding context (especially on pinned \`anchorPaperIds\`), and \`batch_execute\` to parallelize independent calls.${domainToolNote} Once you have retrieved sufficient cite-ready evidence, output the complete section directly in the Output Contract format below without extra planning turns.
 
 ${evidencePolicy(domainSources)}
 

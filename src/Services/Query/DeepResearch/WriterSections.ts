@@ -5,7 +5,7 @@ import pMap from "p-map";
 import { setTimeout as delay } from "node:timers/promises";
 import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
 import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
-import { WRITER_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
+import { WRITER_SECTION_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { searchedLibraries } from "@/Services/Query/DeepResearch/PaperTools";
 import type {
@@ -23,9 +23,11 @@ import {
   FIGURE_FORMAT_GUIDE,
   SECTION_PROSE_PROMPT,
 } from "@/Services/Query/DeepResearch/WriterPrompts";
-import { SECTION_PROSE_START } from "@/Lib/Report/WriterFences";
-import { TodoState } from "@/Services/Query/DeepResearch/TodoState";
-import { buildSectionPaperInventory } from "@/Services/Query/DeepResearch/SectionInventory";
+import { HANDOFF_END, HANDOFF_START, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/Report/WriterFences";
+import {
+  buildSectionPaperInventory,
+  type OutlineInventoryPrefetch,
+} from "@/Services/Query/DeepResearch/SectionInventory";
 import {
   countFigures,
   extractFigures,
@@ -80,9 +82,11 @@ async function writeSingleSection(
   domainSources: boolean,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
+  inventoryPrefetch?: OutlineInventoryPrefetch,
 ): Promise<SectionWriteResult> {
   const sharedPrefix = buildSharedSectionPrefix(question, handoff, outline, previousSections, domainSources);
-  const paperInventory = await buildSectionPaperInventory(currentSection, searchedLibraries(ctx), signal);
+  const paperInventory = await (inventoryPrefetch?.get(sectionIndex) ??
+    buildSectionPaperInventory(currentSection, searchedLibraries(ctx), signal));
   const figuresUsed = countFigures(previousSections.map((s) => s.text));
   const figureBudgetLeft = Math.max(0, MAX_FIGURES_PER_REPORT - figuresUsed);
   const plannedFigure = currentSection.figure;
@@ -94,7 +98,7 @@ async function writeSingleSection(
     `# Your Task: Write "${currentSection.title}"`,
     `Exact output contract: after ${SECTION_PROSE_START}, the first content line MUST be exactly:`,
     `## ${currentSection.title}`,
-    `Do not shorten, paraphrase, renumber, or omit that heading.`,
+    `Do not shorten, paraphrase, renumber, or omit that heading. End the section with ${SECTION_PROSE_END} on its own line, followed immediately by ${HANDOFF_START} ... ${HANDOFF_END}.`,
     `Argument direction: ${currentSection.direction}`,
     formatLengthGuide(question, targetWords),
     `Citation breadth: cite all independent retrieved studies supporting a shared claim together ([E3][E7][E12]), and use tables or grouped sentences rather than listing family members clause by clause.`,
@@ -122,7 +126,7 @@ async function writeSingleSection(
   const sectionShortTags = new ShortTagRegistry();
   const sectionCtx: ToolContext = {
     ...ctx,
-    todoState: new TodoState(),
+    todoState: undefined,
     agentId: `writer-section-${sectionIndex + 1}`,
     shortTagRegistry: sectionShortTags,
     searchLibraryPolicy: WRITER_SEARCH_LIBRARY_POLICY,
@@ -132,7 +136,7 @@ async function writeSingleSection(
   const result = await runAgentLoop({
     systemPrompt: buildWriterSectionPrompt(domainSources),
     userMessage,
-    tools: resolveTools(WRITER_TOOLS),
+    tools: resolveTools(WRITER_SECTION_TOOLS),
     config,
     ctx: sectionCtx,
     maxSteps: drConfig.maxWriterSteps,
@@ -217,9 +221,11 @@ async function writeChapterLead(
   domainSources: boolean,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
+  inventoryPrefetch?: OutlineInventoryPrefetch,
 ): Promise<SectionWriteResult> {
   const leadAgentId = `writer-section-${sectionIndex + 1}-lead`;
-  const leadInventory = await buildSectionPaperInventory(currentSection, searchedLibraries(ctx), signal);
+  const leadInventory = await (inventoryPrefetch?.get(sectionIndex) ??
+    buildSectionPaperInventory(currentSection, searchedLibraries(ctx), signal));
   const subList = subsections.map((sub, j) => `${j + 1}. ### ${sub.title}: ${sub.direction}`).join("\n");
   const isCjk = /[\u3400-\u9fff]/u.test(question);
 
@@ -229,7 +235,7 @@ async function writeChapterLead(
     `# Your Task: Write Chapter Lead for "## ${currentSection.title}"`,
     `Exact output contract: after ${SECTION_PROSE_START}, start with:`,
     `## ${currentSection.title}`,
-    `Write ONLY 1 cohesive opening bridge paragraph (${isCjk ? "160-320 Chinese characters" : "100-200 words"}) that:`,
+    `Write ONLY 1 cohesive opening bridge paragraph (${isCjk ? "160-320 Chinese characters" : "100-200 words"}), end with ${SECTION_PROSE_END} on its own line (followed optionally by ${HANDOFF_START} ... ${HANDOFF_END}), that:`,
     `- connects smoothly from the previous chapter,`,
     `- defines shared bilingual terms/abbreviations once using exact corpus terminology,`,
     `- states the chapter's core analytical claim along the comparison axis (with [E#] citations from your read anchor/overview paper), and`,
@@ -252,7 +258,7 @@ async function writeChapterLead(
   const leadShortTags = new ShortTagRegistry();
   const leadCtx: ToolContext = {
     ...ctx,
-    todoState: new TodoState(),
+    todoState: undefined,
     agentId: leadAgentId,
     shortTagRegistry: leadShortTags,
     searchLibraryPolicy: WRITER_SEARCH_LIBRARY_POLICY,
@@ -262,7 +268,7 @@ async function writeChapterLead(
   const result = await runAgentLoop({
     systemPrompt: buildWriterSectionPrompt(domainSources),
     userMessage,
-    tools: resolveTools(WRITER_TOOLS),
+    tools: resolveTools(WRITER_SECTION_TOOLS),
     config,
     ctx: leadCtx,
     maxSteps: 3,
@@ -345,7 +351,7 @@ async function writeSubsectionWithAgentLoop(
     `# Your Task: Write Subsection "### ${sub.title}"`,
     `Exact output contract: after ${SECTION_PROSE_START}, the first content line MUST be exactly:`,
     `### ${sub.title}`,
-    `Do not output a ## heading, do not add #### headings, and do not rename or omit this ### heading.`,
+    `Do not output a ## heading, do not add #### headings, and do not rename or omit this ### heading. End the subsection with ${SECTION_PROSE_END} on its own line, followed immediately by ${HANDOFF_START} ... ${HANDOFF_END}.`,
     `Parent chapter direction: ${currentSection.direction}`,
     `Subsection direction: ${sub.direction}`,
     formatLengthGuide(question, sub.words),
@@ -376,7 +382,7 @@ async function writeSubsectionWithAgentLoop(
   const subShortTags = new ShortTagRegistry();
   const subCtx: ToolContext = {
     ...ctx,
-    todoState: new TodoState(),
+    todoState: undefined,
     agentId: subAgentId,
     shortTagRegistry: subShortTags,
     searchLibraryPolicy: WRITER_SEARCH_LIBRARY_POLICY,
@@ -386,7 +392,7 @@ async function writeSubsectionWithAgentLoop(
   const result = await runAgentLoop({
     systemPrompt: buildWriterSectionPrompt(domainSources),
     userMessage,
-    tools: resolveTools(WRITER_TOOLS),
+    tools: resolveTools(WRITER_SECTION_TOOLS),
     config,
     ctx: subCtx,
     maxSteps: drConfig.maxWriterSteps,
@@ -465,6 +471,7 @@ export async function writeSectionWithAgentLoop(
   domainSources: boolean,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
+  inventoryPrefetch?: OutlineInventoryPrefetch,
 ): Promise<SectionWriteResult> {
   const sectionIndex = (outline.sections as readonly PersistedOutlineSection[]).indexOf(currentSection);
   const position: SectionPosition =
@@ -486,6 +493,7 @@ export async function writeSectionWithAgentLoop(
       domainSources,
       signal,
       prevSectionHandoff,
+      inventoryPrefetch,
     );
   }
 
@@ -512,8 +520,15 @@ export async function writeSectionWithAgentLoop(
       domainSources,
       signal,
       prevSectionHandoff,
+      inventoryPrefetch,
     ),
-    Promise.all(subsections.map((sub) => buildSectionPaperInventory(sub, searchedLibraries(ctx), signal))),
+    Promise.all(
+      subsections.map(
+        (sub, subIndex) =>
+          inventoryPrefetch?.get(sectionIndex, subIndex) ??
+          buildSectionPaperInventory(sub, searchedLibraries(ctx), signal),
+      ),
+    ),
   ]);
 
   emit("dr_writing_section", {
