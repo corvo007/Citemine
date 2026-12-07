@@ -1,15 +1,16 @@
 import pMap from "p-map";
-import { getOpenAlexWorkByDoi } from "@/Providers/Search/OpenAlex";
+import { getOpenAlexWorkByDoi, getOpenAlexWorksByDois, OPENALEX_DOIS_PER_BATCH } from "@/Providers/Search/OpenAlex";
 import { normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { searchS2InternalTitles } from "@/Providers/Search/SemanticScholarInternal";
 import { fillFromLookup, fillFromS2Batch } from "@/Services/Online/SearchDispatch";
 import { compareEnrichPriority } from "@/Lib/Query/OnlineRankScoring";
-import { isSameWork } from "@/Lib/Paper/WorkIdentity";
+import { isSameWork, prefersVersion } from "@/Lib/Paper/WorkIdentity";
 import type { SearchProviderConfig } from "@/Types/ProviderSettings";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
-const OPENALEX_CONCURRENCY = 8;
+const OPENALEX_BATCH_CONCURRENCY = 4;
+const OPENALEX_FALLBACK_CONCURRENCY = 4;
 /** S2 web search is a scraped site: a few titles, the most promising candidates, on one session. */
 const S2_WEB_LOOKUPS = 10;
 const S2_WEB_CONCURRENCY = 2;
@@ -58,23 +59,117 @@ function isIncomplete(paper: NormalizedPaper): boolean {
 }
 
 /**
- * Each DOI resolved on its own: OpenAlex maps a preprint's DOI to the merged work, whose DOI may be the
- * published version's, so a batch reply could not be matched back.
+ * Batch-resolve DOIs 50 at a time (`filter=doi:d1|d2|...`). OpenAlex maps a preprint's DOI to the
+ * merged published work whose `doi` differs from the queried preprint DOI, so each batch matches:
+ *   1. exact lowercase DOI (handles published papers and unmerged preprints),
+ *   2. `isSameWork` against orphan returned works whose DOI was not in the query (merged preprints),
+ *   3. single-DOI fallback only for filter-unsafe DOIs (containing `,`/`|`) or rare title-changed
+ *      preprints when orphan works remain unmatched.
  */
 async function fillFromOpenAlex(papers: Incomplete[], apiKey: string | undefined, signal?: AbortSignal): Promise<void> {
   const failures: string[] = [];
+  const batchable: Incomplete[] = [];
+  const fallbackPapers: Incomplete[] = [];
+
+  for (const paper of papers) {
+    if (/[,|]/u.test(paper.doi)) {
+      fallbackPapers.push(paper);
+    } else {
+      batchable.push(paper);
+    }
+  }
+
+  const batches: Incomplete[][] = [];
+  for (let i = 0; i < batchable.length; i += OPENALEX_DOIS_PER_BATCH) {
+    batches.push(batchable.slice(i, i + OPENALEX_DOIS_PER_BATCH));
+  }
+
   await pMap(
-    papers,
-    async (paper) => {
+    batches,
+    async (batch) => {
+      let works: NormalizedPaper[];
       try {
-        fillFromLookup(paper, await getOpenAlexWorkByDoi(paper.doi, signal, apiKey));
+        works = await getOpenAlexWorksByDois(
+          batch.map((p) => p.doi),
+          signal,
+          apiKey,
+        );
       } catch (err) {
         if (signal?.aborted === true) throw err;
         failures.push(err instanceof Error ? err.message : String(err));
+        return;
+      }
+
+      const queriedDois = new Set(batch.map((p) => p.doi.toLowerCase()));
+      const byDoi = new Map<string, NormalizedPaper[]>();
+      const orphanWorks: NormalizedPaper[] = [];
+
+      for (const work of works) {
+        const key = work.doi?.toLowerCase();
+        if (key != null && queriedDois.has(key)) {
+          const list = byDoi.get(key);
+          if (list != null) {
+            list.push(work);
+          } else {
+            byDoi.set(key, [work]);
+          }
+        } else {
+          orphanWorks.push(work);
+        }
+      }
+
+      // Pass 1: exact lowercase DOI match (apply preferred work first, then any sibling fills remaining nulls)
+      const unmatched: Incomplete[] = [];
+      for (const paper of batch) {
+        const matches = byDoi.get(paper.doi.toLowerCase());
+        if (matches != null && matches.length > 0) {
+          matches.sort((a, b) => (prefersVersion(a, b) ? -1 : prefersVersion(b, a) ? 1 : 0));
+          for (const match of matches) fillFromLookup(paper, match);
+        } else {
+          unmatched.push(paper);
+        }
+      }
+
+      // Pass 2: match merged preprint -> published works via isSameWork
+      const stillUnmatched: Incomplete[] = [];
+      for (const paper of unmatched) {
+        const idx = orphanWorks.findIndex((work) => isSameWork(work, paper));
+        const match = idx !== -1 ? orphanWorks[idx] : undefined;
+        if (match != null) {
+          fillFromLookup(paper, match);
+          orphanWorks.splice(idx, 1);
+        } else {
+          stillUnmatched.push(paper);
+        }
+      }
+
+      // Pass 3: rare title-changed merged preprints (only when orphan works remain in the reply)
+      if (orphanWorks.length > 0 && stillUnmatched.length > 0) {
+        for (const paper of stillUnmatched) {
+          if (paper.paperType === "preprint" || stillUnmatched.length <= 3) {
+            fallbackPapers.push(paper);
+          }
+        }
       }
     },
-    { concurrency: OPENALEX_CONCURRENCY, signal },
+    { concurrency: OPENALEX_BATCH_CONCURRENCY, signal },
   );
+
+  if (fallbackPapers.length > 0) {
+    await pMap(
+      fallbackPapers,
+      async (paper) => {
+        try {
+          fillFromLookup(paper, await getOpenAlexWorkByDoi(paper.doi, signal, apiKey));
+        } catch (err) {
+          if (signal?.aborted === true) throw err;
+          failures.push(err instanceof Error ? err.message : String(err));
+        }
+      },
+      { concurrency: OPENALEX_FALLBACK_CONCURRENCY, signal },
+    );
+  }
+
   report("OpenAlex", papers, failures);
 }
 

@@ -54,6 +54,9 @@ function parseOpenAlexWorks(json: unknown, label: string): OpenAlexWork[] {
 }
 
 const OA_BASE = "https://api.openalex.org/works";
+const OPENALEX_WORK_SELECT =
+  "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted,ids,type,language";
+export const OPENALEX_DOIS_PER_BATCH = 50;
 
 /** Exact-DOI metadata; 404 surfaces as a non-retryable ProviderError. */
 export async function getOpenAlexWorkByDoi(
@@ -63,6 +66,26 @@ export async function getOpenAlexWorkByDoi(
 ): Promise<NormalizedPaper> {
   const payload = await fetchOpenAlexJson(`${OA_BASE}/https://doi.org/${encodeURIComponent(doi)}`, signal, apiKey);
   return normalizeOpenAlexWork(OpenAlexWorkSchema.parse(payload));
+}
+
+/**
+ * Batch-resolve up to `OPENALEX_DOIS_PER_BATCH` filter-safe DOIs (no `,` or `|`) in one OpenAlex request.
+ * Merged preprints return their published work's DOI, so callers should match back by DOI and then `isSameWork`.
+ */
+export async function getOpenAlexWorksByDois(
+  dois: readonly string[],
+  signal?: AbortSignal,
+  apiKey?: string,
+): Promise<NormalizedPaper[]> {
+  const usable = [...new Set(dois.map((d) => d.toLowerCase()))].filter((d) => d.length > 0 && !/[,|]/u.test(d));
+  if (usable.length === 0) return [];
+  const params = new URLSearchParams({
+    filter: `doi:${usable.slice(0, OPENALEX_DOIS_PER_BATCH).join("|")}`,
+    per_page: "200",
+    select: OPENALEX_WORK_SELECT,
+  });
+  const works = parseOpenAlexWorks(await fetchOpenAlexJson(`${OA_BASE}?${params}`, signal, apiKey), "OpenAlex works");
+  return works.map(normalizeOpenAlexWork);
 }
 
 /** Resolve outgoing citation IDs, then fetch their metadata in one bounded batch. */
@@ -95,7 +118,6 @@ export async function getOpenAlexWorksByIds(
   });
 }
 
-const DOIS_PER_REFERENCE_REQUEST = 50;
 const referencedWorksPageSchema = z.object({
   results: z.array(z.object({ doi: z.string().nullable(), referenced_works: z.array(z.string()) }).passthrough()),
 });
@@ -112,8 +134,8 @@ export async function getOpenAlexReferencedWorks(
   // In a filter, , and | separate values.
   const usable = [...new Set(dois.map((d) => d.toLowerCase()))].filter((d) => !/[,|]/u.test(d));
   const batches: string[][] = [];
-  for (let i = 0; i < usable.length; i += DOIS_PER_REFERENCE_REQUEST)
-    batches.push(usable.slice(i, i + DOIS_PER_REFERENCE_REQUEST));
+  for (let i = 0; i < usable.length; i += OPENALEX_DOIS_PER_BATCH)
+    batches.push(usable.slice(i, i + OPENALEX_DOIS_PER_BATCH));
   const pages = await Promise.all(
     batches.map(async (batch) => {
       // One DOI can belong to more than one work, so a page may hold more works than DOIs asked for.
@@ -194,8 +216,7 @@ export async function searchOpenAlex(
         filter: mostCited
           ? `title_and_abstract.search:${terms},type:article|review|preprint,is_retracted:false${sinceYear != null ? `,from_publication_date:${sinceYear}-01-01` : ""}`
           : "type:article|review|preprint",
-        select:
-          "id,doi,title,authorships,publication_year,cited_by_count,open_access,abstract_inverted_index,primary_location,is_retracted,ids,type,language",
+        select: OPENALEX_WORK_SELECT,
       });
 
       const response = await openAlexFetch(`${OA_BASE}?${params.toString()}`, { apiKey, timeoutMs: 15_000, signal });

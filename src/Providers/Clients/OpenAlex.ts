@@ -1,12 +1,43 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
 import { RateLimitError } from "@/Lib/Errors/ApiError";
 import { parseRetryAfter } from "@/Lib/Concurrency/Retry";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import { log } from "@/Lib/Logger";
 
 /** A wait longer than this pauses OpenAlex for the process instead of being retried. */
 const PAUSE_THRESHOLD_MS = 5 * 60_000;
 let pausedUntil = 0;
+
+interface OpenAlexGate {
+  permits: Semaphore;
+  minSpacingMs: number;
+  nextStartAt: number;
+  cooldownUntil: number;
+}
+
+// API-key quota is 30 req/s; polite keyless pool is 10 req/s.
+// Process-wide pacing prevents parallel DR agents from bursting past the per-second limit.
+const keyedGate: OpenAlexGate = { permits: new Semaphore(10), minSpacingMs: 45, nextStartAt: 0, cooldownUntil: 0 };
+const keylessGate: OpenAlexGate = { permits: new Semaphore(4), minSpacingMs: 120, nextStartAt: 0, cooldownUntil: 0 };
+
+async function acquireOpenAlexSlot(gate: OpenAlexGate, signal?: AbortSignal): Promise<() => void> {
+  await gate.permits.acquire(signal);
+  try {
+    const now = Date.now();
+    const startAt = Math.max(now, gate.nextStartAt, gate.cooldownUntil);
+    gate.nextStartAt = startAt + gate.minSpacingMs;
+    const waitMs = startAt - now;
+    if (waitMs > 0) {
+      await sleep(waitMs, undefined, { signal });
+    }
+    return () => gate.permits.release();
+  } catch (err) {
+    gate.permits.release();
+    throw err;
+  }
+}
 
 const rateLimitBodySchema = z.object({ retryAfter: z.number().nonnegative().optional() });
 
@@ -38,11 +69,26 @@ export async function openAlexFetch(
     );
   }
   const apiKey = options.apiKey?.trim() ?? "";
-  const response = await http.fetch(url, {
-    timeout: options.timeoutMs,
-    signal: options.signal,
-    ...(apiKey.length > 0 ? { headers: { Authorization: `Bearer ${apiKey}` } } : {}),
-  });
+  const gate = apiKey.length > 0 ? keyedGate : keylessGate;
+  const release = await acquireOpenAlexSlot(gate, options.signal);
+  let response: Awaited<ReturnType<typeof http.fetch>>;
+  try {
+    if (Date.now() < pausedUntil) {
+      throw new RateLimitError(
+        `OpenAlex paused until ${new Date(pausedUntil).toISOString()}`,
+        "openalex",
+        { retryAfterMs: pausedUntil - Date.now() },
+        false,
+      );
+    }
+    response = await http.fetch(url, {
+      timeout: options.timeoutMs,
+      signal: options.signal,
+      ...(apiKey.length > 0 ? { headers: { Authorization: `Bearer ${apiKey}` } } : {}),
+    });
+  } finally {
+    release();
+  }
   if (response.status !== 429) return response;
 
   const body = await response.text();
@@ -53,6 +99,8 @@ export async function openAlexFetch(
       { module: "OpenAlex" },
       `OpenAlex budget exhausted${apiKey.length > 0 ? "" : " (no API key configured)"}; paused until ${new Date(pausedUntil).toISOString()}`,
     );
+  } else {
+    gate.cooldownUntil = Math.max(gate.cooldownUntil, Date.now() + (waitMs ?? 1000));
   }
   throw new RateLimitError(
     `OpenAlex API error: 429 ${body.slice(0, 200)}`,
