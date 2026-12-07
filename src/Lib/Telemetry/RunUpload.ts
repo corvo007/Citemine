@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wri
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { log } from "@/Lib/Logger";
-import { resolveDataDir } from "@/Lib/Paths";
+import { resolveTelemetryDir } from "@/Lib/Paths";
 import { isTelemetryDebug, telemetryKeys } from "@/Lib/Telemetry/Config";
 import { redactor, scrubJson, type Json } from "@/Lib/Telemetry/Scrub";
 import { releaseName } from "@/Lib/Telemetry/Telemetry";
@@ -19,7 +19,7 @@ import type { RunKind } from "@/Types/Telemetry";
  *   answer, report and evidence passages included, linked to the run file by the run's ID.
  *
  * The open-source client holds no storage credential: the collector checks the file and the install ID
- * and writes it. Credentials are taken out first. Files wait in `<dataDir>/telemetry-outbox/` until the
+ * and writes it. Credentials are taken out first. Files wait in `<telemetryDir>/telemetry-outbox/` until the
  * collector took them, so a file queued offline or just before a quit is sent at the next start.
  */
 
@@ -32,7 +32,7 @@ const REQUEST_TIMEOUT_MS = 60_000;
 const RETRY_INTERVAL_MS = 10 * 60_000;
 
 function outboxDir(): string {
-  return join(resolveDataDir(), OUTBOX);
+  return join(resolveTelemetryDir(), OUTBOX);
 }
 
 let sending: Promise<void> | null = null;

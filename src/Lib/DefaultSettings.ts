@@ -6,6 +6,7 @@ import { type StoredSettings } from "@/Types/Settings";
 
 export const DEFAULT_STORED_SETTINGS: StoredSettings = {
   contactEmail: "",
+  network: { proxy: { enabled: false, url: "", bypass: [] } },
   zotero: { baseUrl: "http://localhost:23119", bbtToken: "", timeoutMs: 30000, pathMappings: [] },
 
   llmProviders: [],

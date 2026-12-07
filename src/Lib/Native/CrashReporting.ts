@@ -18,7 +18,7 @@
 import { join } from "node:path";
 import { mkdirSync } from "node:fs";
 import { loadDocext } from "@/Lib/Native/Docext";
-import { resolveDataDir } from "@/Lib/Paths";
+import { resolveTelemetryDir } from "@/Lib/Paths";
 import { log } from "@/Lib/Logger";
 
 export interface NativeCrashOptions {
@@ -35,7 +35,7 @@ let started = false;
 export async function startNativeCrashReporting(options: NativeCrashOptions): Promise<void> {
   try {
     const docext = await loadDocext();
-    const databasePath = join(resolveDataDir(), "crash-reports");
+    const databasePath = join(resolveTelemetryDir(), "crash-reports");
     mkdirSync(databasePath, { recursive: true });
     const ok = docext.startCrashReporting({ ...options, databasePath });
     if (!ok) {

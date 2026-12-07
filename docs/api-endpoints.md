@@ -11,7 +11,8 @@ GET  /api/settings              完整配置（只读，前端一次加载）
 POST /api/settings/providers    LLM 服务列表（Provider[] 完整覆盖，后端自动生成 ID）
 POST /api/settings/models       按当前连接配置发现模型（OpenAI / Anthropic / Gemini 原生协议，不保存；忽略未完成的其他模型行）
 POST /api/settings/test-model   { provider, model } 用当前参数做一次简短生成，返回模型、正文、耗时和结束原因；不依赖模型列表接口、不保存
-POST /api/settings/healthcheck  验证服务连通性；LLM 部分读取各原生协议的模型列表，具体模型能否生成由 test-model 验证；检索源各经自己的 provider 发一条取 1 条结果的查询（`probeSearchProvider`），答复即算正常
+POST /api/settings/healthcheck  验证服务连通性（只读，不落盘）：`targets` 支持 `all` / `llm` / `embedding` / `reranker` / `search` / `network`；可选传入未落盘的 `proxy`（`targets: ["network"]` 时并行 GET 探测模型源/学术源/模型网关并防 Captive Portal 假阳性）或 `embedding` / `reranker` 草稿（发最小实时请求校验 Key 与模型名）
+POST /api/settings/network      全局出站 HTTP/SOCKS5 代理配置（`{ proxy: { enabled, url, bypass } }`），保存即热更新全链路并重启未完成的模型下载
 POST /api/settings/embedding    嵌入模型配置
 POST /api/settings/reranker     重排模型配置
 POST /api/settings/search       在线检索：搜索源 + PDF 源 + 下载 + 全文获取 + 参考文献来源 + 联系邮箱 + 期刊分区 + S2 推荐扩展
@@ -20,7 +21,6 @@ POST /api/settings/ingestion    入库与提取：OCR + 入库正文门槛 + 跳
 POST /api/settings/llm          LLM 角色分配（planner/answer/judge/summarizer/dr.*，每个角色单独选，"" = 没有模型；没有默认模型，11-01）
 POST /api/settings/deepResearch DR 步数限制（maxRounds、maxStepsPerAgent 等）
 POST /api/settings/zotero       Zotero 地址、Debug Bridge token、超时与双向附件路径映射
-POST /api/settings/zotero/test  测试当前表单配置（不保存），返回 available / bridgeAvailable
 POST /api/settings/presets      预设 CRUD（data = 完整 RuntimeSettings 快照，存到 ${DATA_DIR}/presets/）
 ```
 
@@ -65,7 +65,7 @@ POST /api/zotero/tasks/:id/cancel    → 取消
 
 `POST /api/papers/citations` `{ paperIds, format: "ris" | "bibtex" }` 即时返回 `{ content, count, missing }`：按给定顺序写出论文题录（`src/Lib/Paper/CitationFormats.ts`，作者写成「姓, 名」），前端存成 .ris / .bib；`missing` 是 works 表里没有的 id。
 
-`POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status` / `collections` 即时返回 JSON；`status` 含 `available`（本地 API）与 `bridgeAvailable`（未填 token 时为 null），以及失败原因 `error` / `bridgeError`（连不上时为「No answer from Zotero at …」加 impit 的第一行，完整传输错误在读集合 / 导入报错的 `details.transport`；有回答时为状态码与 Zotero 的纯文本说明，如 403 Local API is not enabled；成功或未填 token 时为 null）。`import` / `sync` / `export` 为后台任务，`import` / `sync` 必须给出 `libraryId`（导入目标；各库有自己的同步游标），`export` 给出 `workIds` 时跨库导出、按库导出全部新论文时才需要 `libraryId`；未知 ID 直接 404。没有当前库（10-31）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），`bbtToken` 可省略以复用已保存的设置，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, alreadyPresent, noPdf, failed, total, otherTypes}`（`imported` 含 PDF 无正文、只保留摘要的论文；`alreadyPresent` = 已导入本库或同一 PDF 已在 CiteMine；`noPdf` 跳过不入库；`otherTypes` = 集合顶层的专利、网页、独立笔记 / 附件等非论文条目，不计入 `total`，论文的子笔记与子附件不算——读的是 `/items/top`），sync 另有 `updated`（元数据更新失败也计入 `failed`），export `{exported, matched, metadataOnly, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。停止（`/tasks/:id/cancel`）后任务仍发 `zotero_result`，是停止前完成的部分（读取条目或检查 Bridge 时就停止则各项为 0）；停止的同步不推进游标；写入在条目之间停止，正在写的那条写完并记下 key 再停（脚本一旦发出，Zotero 会执行到底）。三者都发 `progress`：阶段行（`zotero_items` / `zotero_changes`）与逐篇行（入库、`zotero_no_pdf`、`zotero_exported` / `zotero_matched` / `zotero_export_failed`）。同步游标按「Zotero 实例 + 集合」记录（`libraries.zotero_server_id` / `zotero_collection_key`，库列表带 `zoteroCollectionKey`、`zoteroSyncedAt`）：换实例或换集合即从 0 重来。
+`POST /api/zotero` 按 `action` 分发（`Types/Zotero.ts` `zoteroActionSchema`）：`status`（可选传未落盘 `config` 测表单连接）/ `collections` 即时返回 JSON；`status` 含 `available`（本地 API）与 `bridgeAvailable`（未填 token 时为 null），以及失败原因 `error` / `bridgeError`（连不上时为「No answer from Zotero at …」加 impit 的第一行，完整传输错误在读集合 / 导入报错的 `details.transport`；有回答时为状态码与 Zotero 的纯文本说明，如 403 Local API is not enabled；成功或未填 token 时为 null）。`import` / `sync` / `export` 为后台任务，`import` / `sync` 必须给出 `libraryId`（导入目标；各库有自己的同步游标），`export` 给出 `workIds` 时跨库导出、按库导出全部新论文时才需要 `libraryId`；未知 ID 直接 404。没有当前库（10-31）。`import` 与 `sync` 走 Zotero 本地只读 API（Zotero 7+）；`export` 走 Debug Bridge 插件（随 Better BibTeX 仓库发布，Zotero 7–12），`bbtToken` 可省略以复用已保存的设置，`workIds` 缺省表示库内所有尚无 Zotero 条目的论文。结果事件 `zotero_result`：import `{imported, alreadyPresent, noPdf, failed, total, otherTypes}`（`imported` 含 PDF 无正文、只保留摘要的论文；`alreadyPresent` = 已导入本库或同一 PDF 已在 CiteMine；`noPdf` 跳过不入库；`otherTypes` = 集合顶层的专利、网页、独立笔记 / 附件等非论文条目，不计入 `total`，论文的子笔记与子附件不算——读的是 `/items/top`），sync 另有 `updated`（元数据更新失败也计入 `failed`），export `{exported, matched, metadataOnly, skipped, failed, total}`（`matched` = Zotero 里已有同 DOI/标题条目，仅记录 key）。停止（`/tasks/:id/cancel`）后任务仍发 `zotero_result`，是停止前完成的部分（读取条目或检查 Bridge 时就停止则各项为 0）；停止的同步不推进游标；写入在条目之间停止，正在写的那条写完并记下 key 再停（脚本一旦发出，Zotero 会执行到底）。三者都发 `progress`：阶段行（`zotero_items` / `zotero_changes`）与逐篇行（入库、`zotero_no_pdf`、`zotero_exported` / `zotero_matched` / `zotero_export_failed`）。同步游标按「Zotero 实例 + 集合」记录（`libraries.zotero_server_id` / `zotero_collection_key`，库列表带 `zoteroCollectionKey`、`zoteroSyncedAt`）：换实例或换集合即从 0 重来。
 
 ## 守护进程
 
@@ -76,8 +76,11 @@ POST /shutdown/idle   → 仅在没有运行中任务时关闭，否则 409；�
 GET  /api/daemon/about → DaemonAbout：版本号、Git 提交哈希、SEA 构建哈希、构建时间、运行模式、核心依赖版本与本地数据/日志/资源/可执行文件路径
 GET  /api/daemon/last-exit → DaemonExit | null：上一个守护进程非正常退出（退出码非 0 或被信号终止）时 supervisor 记下的 { exitCode, signal, startedAt, exitedAt, stderrTail }；正常退出（空闲、stop）和启动失败（已由 start-error 报告）不记
 POST /api/daemon/last-exit { action: "dismiss" } → 用户看过后清掉提示；每次异常退出仍留在 logs/daemon-exit.log
-GET  /api/daemon/logs?source=app|stderr|exit&level=all|warn|error&limit=200 → DaemonLogsResponse：脱敏后的近期日志（最新 app.*.log / daemon-stderr.log / daemon-exit.log）与运行环境信息
-GET  /api/daemon/logs/export → DaemonDiagnosticsExport：{ fileName, content, environment }，打包脱敏后的诊断文本（异常退出、stderr、告警错误与请求记录，不含其他应用事件），供导出保存后由用户附到 GitHub Issue；预填的 Issue 链接只带版本与系统。脱敏先按本机配置的密钥值替换（`Services/Settings.ts` 的 `configuredSecrets`），再按常见格式兜底（`Lib/Server/LogRedaction.ts`）
+GET  /api/daemon/logs?source=app|stderr|exit&level=all|warn|error&limit=200[&export=true] → 默认返回脱敏后的近期日志 DaemonLogsResponse；传 `export=true` 时返回 DaemonDiagnosticsExport（{ fileName, content, environment }，打包异常退出、stderr、告警错误与请求记录供附到 GitHub Issue；脱敏先按本机配置的密钥值替换，再按常见格式兜底）
+GET  /api/daemon/data-dir → DaemonDataDirState：{ active, configured, defaultDir, lockedByEnv, pendingRestart }，返回当前生效与下次启动将使用的数据目录及是否被 `CITEMINE_DATA_DIR` 锁定
+POST /api/daemon/data-dir { dataDir: string | null } → DaemonDataDirState：写入固定安装目录下的 `data-dir.json`（传 null 恢复默认），不搬迁旧目录数据，重启后生效；被 `CITEMINE_DATA_DIR` 锁定时返回 409
+GET  /api/daemon/mcp-clients → McpClientsResponse：探测本机 10 家主流 AI 助手（Claude Code / Claude Desktop / Codex / OpenCode / Cursor / Gemini CLI / Antigravity / Zed / VS Code / Windsurf）的 CiteMine MCP 配置状态，并返回通用 `standardConfigJson` 片段；远程/容器/macOS 临时路径下 `available: false`
+POST /api/daemon/mcp-clients { action: "install" | "uninstall", clientIds, force? } → McpClientsActionResponse：写前集中备份至 `<installDir>/mcp-backups/`，仅更新传输字段（保留用户自定义字段），返回各助手写入结果与最新状态；远程/容器/临时路径返回 403
 ```
 
 遥测（11-29，`Routes/Telemetry.ts`，设计见 `docs/plans/2026-11-29-telemetry-and-crash-reporting.md`）：

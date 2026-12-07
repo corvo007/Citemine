@@ -33,12 +33,14 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
   private readonly batchSize: number;
   private readonly concurrency: number;
   private readonly serviceName: string;
+  private readonly detectDimensions: boolean;
 
-  constructor(config: EmbeddingConfig, serviceName = "openai-embedding") {
+  constructor(config: EmbeddingConfig, serviceName = "openai-embedding", options?: { detectDimensions?: boolean }) {
     this.config = config;
     this.batchSize = Math.min(config.batchSize ?? DEFAULT_BATCH_SIZE, embeddingRequestBatchLimit(config) ?? Infinity);
     this.concurrency = config.concurrency ?? DEFAULT_CONCURRENCY;
     this.serviceName = serviceName;
+    this.detectDimensions = options?.detectDimensions === true;
   }
 
   async embedBatch(
@@ -93,7 +95,7 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
       body: JSON.stringify({
         model: this.config.model,
         input: texts,
-        ...(this.config.dimensions != null ? { dimensions: this.config.dimensions } : {}),
+        ...(!this.detectDimensions && this.config.dimensions != null ? { dimensions: this.config.dimensions } : {}),
       }),
     });
 
@@ -118,7 +120,7 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
         false,
       );
     }
-    if (parsed.data.some((row) => row.embedding.length !== this.config.dimensions)) {
+    if (!this.detectDimensions && parsed.data.some((row) => row.embedding.length !== this.config.dimensions)) {
       throw new ProviderError(
         `${this.serviceName}: response vector dimensions differ from configuration`,
         this.serviceName,

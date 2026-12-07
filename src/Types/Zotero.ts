@@ -102,7 +102,7 @@ export type ZoteroCollection = z.infer<typeof zoteroCollectionSchema>;
 
 /** Route action schema */
 export const zoteroActionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("status") }),
+  z.object({ action: z.literal("status"), config: zoteroConfigSchema.optional() }),
   z.object({ action: z.literal("collections") }),
   z.object({
     action: z.literal("import"),

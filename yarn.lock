@@ -1425,11 +1425,6 @@
     d3-selection "^3.0.0"
     d3-transition "^3.0.1"
 
-"@visulima/redact@^5.0.0":
-  version "5.0.0"
-  resolved "https://registry.yarnpkg.com/@visulima/redact/-/redact-5.0.0.tgz#2d5699c4b520f7b744202b2145909dc83695c717"
-  integrity sha512-gDofCBh9YdM7IFQk7m9GZzgVJXiIGhypto49RMwPjlPKxGE9kzL3bM2vwOYnzNX6ARjRUGgYZ7adG1vRmkGAmg==
-
 "@xmldom/xmldom@^0.8.10":
   version "0.8.12"
   resolved "https://registry.npmmirror.com/@xmldom/xmldom/-/xmldom-0.8.12.tgz"
@@ -1452,6 +1447,11 @@ acorn@^8.16.0:
   version "8.16.0"
   resolved "https://registry.npmmirror.com/acorn/-/acorn-8.16.0.tgz"
   integrity sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw==
+
+aes-js@^3.1.2:
+  version "3.1.2"
+  resolved "https://registry.yarnpkg.com/aes-js/-/aes-js-3.1.2.tgz#db9aabde85d5caabbfc0d4f2a4446960f627146a"
+  integrity sha512-e5pEa2kBnBOgR4Y/p20pskXI74UEz7de8ZGVo58asOtvSVG5YAbJeELPZxOmt+Bnz3rX753YKhfIn4X4l1PPRQ==
 
 agent-base@^7.1.2:
   version "7.1.4"
@@ -3311,6 +3311,11 @@ json-stable-stringify-without-jsonify@^1.0.1:
   resolved "https://registry.npmmirror.com/json-stable-stringify-without-jsonify/-/json-stable-stringify-without-jsonify-1.0.1.tgz"
   integrity sha512-Bdboy+l7tA3OGW6FjyFHWkP5LuByj1Tk33Ljyq0axyzdk9//JSi2u3fP1QSmd1KNwq6VOKYGlAu87CisVir6Pw==
 
+jsonc-parser@^3.3.1:
+  version "3.3.1"
+  resolved "https://registry.yarnpkg.com/jsonc-parser/-/jsonc-parser-3.3.1.tgz#f2a524b4f7fd11e3d791e559977ad60b98b798b4"
+  integrity sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==
+
 jsonrepair@^3.13.3:
   version "3.13.3"
   resolved "https://registry.npmmirror.com/jsonrepair/-/jsonrepair-3.13.3.tgz"
@@ -4240,6 +4245,11 @@ slice-ansi@^8.0.0:
     ansi-styles "^6.2.3"
     is-fullwidth-code-point "^5.1.0"
 
+smol-toml@^1.9.1:
+  version "1.9.1"
+  resolved "https://registry.yarnpkg.com/smol-toml/-/smol-toml-1.9.1.tgz#1262834a084c3ce2985900450956a580f95cf243"
+  integrity sha512-j7WyPdf0CJoutMzMoPLF/bVXHtKZIT9Rb4eGeEbWw8X2t5oirjPgpL+OpaENZrILYaXqYwnVH+qgUwVbl+pUJQ==
+
 sonic-boom@^4.0.1:
   version "4.2.1"
   resolved "https://registry.npmmirror.com/sonic-boom/-/sonic-boom-4.2.1.tgz"
@@ -4580,6 +4590,11 @@ undici@^7.25.0:
   version "7.30.1"
   resolved "https://registry.yarnpkg.com/undici/-/undici-7.30.1.tgz#360b3de104b94abc52729aa1a4a07e027aa71f73"
   integrity sha512-03KrMbjIFDWQR5RNPrSw3bd1r12JpyFQl9/yxjUbJtqkjmllqC5lFjZh6ujeuJCKr8EOQvRW872Oy/az+nLYxg==
+
+undici@^7.30.1:
+  version "7.30.5"
+  resolved "https://registry.yarnpkg.com/undici/-/undici-7.30.5.tgz#5630498632aa706a0705e650f5cd704020a4b217"
+  integrity sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==
 
 unpipe@~1.0.0:
   version "1.0.0"

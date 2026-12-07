@@ -77,16 +77,16 @@ export const s2SearchProviderSchema = z
   })
   .meta({ title: "Semantic Scholar" });
 
-const optionalProxyUrlSchema = z.string().refine(
+export const optionalProxyUrlSchema = z.string().refine(
   (value) => {
     if (value.length === 0) return true;
     try {
-      return ["http:", "https:", "socks4:", "socks5:"].includes(new URL(value).protocol);
+      return ["http:", "https:", "socks4:", "socks5:", "socks5h:"].includes(new URL(value).protocol);
     } catch {
       return false;
     }
   },
-  { message: "Proxy URL must use http, https, socks4, or socks5" },
+  { message: "Proxy URL must use http, https, socks4, socks5, or socks5h" },
 );
 
 export const s2InternalSearchProviderSchema = z

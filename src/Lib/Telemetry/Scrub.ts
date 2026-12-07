@@ -88,7 +88,7 @@ function scrubUnknown(value: unknown, redact: LogRedactor, key: string): unknown
 
 /** Field names whose value is a credential whatever it looks like (settings, request headers). */
 const CREDENTIAL_KEY =
-  /^(?:api[_-]?key|apikey|token|bbt[_-]?token|secret(?:[_-]?key)?|password|authorization|auth[_-]?token|access[_-]?token|refresh[_-]?token|cookie|set-cookie)$/i;
+  /^(?:api[_-]?key|apikey|token|bbt[_-]?token|secret(?:[_-]?key)?|password|proxy[_-]?url|proxy[_-]?password|authorization|auth[_-]?token|access[_-]?token|refresh[_-]?token|cookie|set-cookie)$/i;
 
 function scrubFrame(frame: StackFrame, redact: LogRedactor): StackFrame {
   return {

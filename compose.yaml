@@ -20,6 +20,9 @@ services:
       # Zotero on the same Mac (Docker Desktop / colima): http://host.docker.internal:23119, since localhost is the container.
       - CITEMINE_ZOTERO_URL
       - CITEMINE_BBT_TOKEN
+      # Optional Hugging Face mirror (e.g. https://hf-mirror.com) or mounted offline models directory.
+      - HF_ENDPOINT
+      - CITEMINE_MODELS_DIR
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

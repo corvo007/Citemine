@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { ApiError, AuthError } from "@/Lib/Errors/ApiError";
 
 const SERVICE_DOWN_TTL_MS = 60_000;
@@ -15,13 +16,25 @@ export class ServiceDownError extends ApiError {
   }
 }
 
-const downServices = new Map<string, { reason: string; at: number }>();
+type DownServicesMap = Map<string, { reason: string; at: number }>;
+const globalDownServices: DownServicesMap = new Map();
+const isolatedStore = new AsyncLocalStorage<DownServicesMap>();
+
+function activeDownServices(): DownServicesMap {
+  return isolatedStore.getStore() ?? globalDownServices;
+}
+
+/** Run draft/diagnostic checks in an isolated health map so bad draft credentials never poison live services. */
+export function withIsolatedServiceHealth<T>(fn: () => Promise<T>): Promise<T> {
+  return isolatedStore.run(new Map(), fn);
+}
 
 export function checkHealth(service: string): void {
-  const entry = downServices.get(service);
+  const map = activeDownServices();
+  const entry = map.get(service);
   if (entry == null) return;
   if (Date.now() - entry.at > SERVICE_DOWN_TTL_MS) {
-    downServices.delete(service);
+    map.delete(service);
     return;
   }
   throw new ServiceDownError(service, entry.reason);
@@ -29,23 +42,24 @@ export function checkHealth(service: string): void {
 
 export function recordFailure(service: string, err: Error): void {
   if (err instanceof AuthError) {
-    downServices.set(service, { reason: err.message, at: Date.now() });
+    activeDownServices().set(service, { reason: err.message, at: Date.now() });
   }
 }
 
 export function recordSuccess(service: string): void {
-  downServices.delete(service);
+  activeDownServices().delete(service);
 }
 
 export function resetHealth(): void {
-  downServices.clear();
+  activeDownServices().clear();
 }
 
 export function getHealthStatus(service: string): string | null {
-  const entry = downServices.get(service);
+  const map = activeDownServices();
+  const entry = map.get(service);
   if (entry == null) return null;
   if (Date.now() - entry.at > SERVICE_DOWN_TTL_MS) {
-    downServices.delete(service);
+    map.delete(service);
     return null;
   }
   return entry.reason;

@@ -53,7 +53,7 @@ zoteroRoute.post(
     // Quick actions — return JSON immediately
     switch (body.action) {
       case "status":
-        return c.json(await getZoteroStatus());
+        return c.json(await getZoteroStatus(body.config));
       case "collections":
         return c.json(await listZoteroCollections());
     }

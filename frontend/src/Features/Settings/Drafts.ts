@@ -64,7 +64,9 @@ const SECTION_PARTS: Record<SettingsSection, SectionPart | null> = {
     takeBack: (drafts, saved) => ({ ...drafts, zotero: saved.zotero }),
   },
   // Nothing to save: presets act on the saved settings, and health / logs / about only read state.
+  network: null,
   presets: null,
+  mcp: null,
   health: null,
   logs: null,
   server: null,
@@ -75,6 +77,7 @@ const SECTION_PARTS: Record<SettingsSection, SectionPart | null> = {
 export function storedSettingsOf(settings: SettingsResponse): StoredSettings {
   return {
     contactEmail: settings.contactEmail,
+    network: settings.network,
     zotero: settings.zotero,
     llmProviders: settings.llmProviders,
     llmRoleAssignments: settings.llmRoleAssignments,

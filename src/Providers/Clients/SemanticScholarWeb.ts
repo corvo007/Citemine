@@ -3,7 +3,7 @@ import { Impit, type ImpitResponse } from "impit";
 import { CookieJar } from "tough-cookie";
 import { z } from "zod";
 import { ProviderError } from "@/Lib/Errors/ApiError";
-import { createNodeTlsClient, hasCustomNodeCaBundle } from "@/Lib/HttpClient";
+import { createNodeTlsClient, getActiveGlobalProxyUrl, hasCustomNodeCaBundle } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 import { getS2BrowserProfile, type S2BrowserProfile } from "@/Providers/Clients/SemanticScholarBrowserProfile";
 import {
@@ -78,6 +78,7 @@ async function openSession(pageUrl: string, options: SessionOptions): Promise<S2
   options.signal?.throwIfAborted();
   log.debug({ module: "S2Internal" }, `Starting fresh WAF session with Chrome/${options.profile.major}`);
   const jar = new CookieJar();
+  const effectiveProxy = options.proxyUrl ?? getActiveGlobalProxyUrl(pageUrl);
   const client: S2HttpClient =
     hasCustomNodeCaBundle() && options.proxyUrl == null
       ? createNodeTlsClient(jar, options.timeoutMs)
@@ -85,7 +86,7 @@ async function openSession(pageUrl: string, options: SessionOptions): Promise<S2
           browser: "chrome142",
           cookieJar: jar,
           timeout: options.timeoutMs,
-          proxyUrl: options.proxyUrl,
+          proxyUrl: effectiveProxy,
         });
 
   let bootstrap = await loadPageBootstrap(client, pageUrl, options);

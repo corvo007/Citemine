@@ -22,11 +22,30 @@ export function isApplePlatform(): boolean {
 declare global {
   interface Window {
     /** The desktop shell's bridge (desktop/src/preload.cts); absent in a browser. */
-    citemineDesktop?: { languageChanged: (language: string) => void };
+    citemineDesktop?: {
+      languageChanged: (language: string) => void;
+      pickDirectory?: (defaultPath?: string) => Promise<string | null>;
+      restartApp?: () => Promise<void>;
+    };
   }
 }
 
 /** Tells the desktop shell the page's language, so its native menus follow; a browser has none. */
 export function notifyDesktopLanguage(language: string): void {
   window.citemineDesktop?.languageChanged(language);
+}
+
+/** Opens the native folder picker in the desktop app; returns null when cancelled or unavailable. */
+export async function pickDesktopDirectory(defaultPath?: string): Promise<string | null> {
+  const picker = window.citemineDesktop?.pickDirectory;
+  if (picker == null) return null;
+  return picker(defaultPath);
+}
+
+/** Relaunches the desktop app so a newly chosen data directory takes effect. */
+export async function restartDesktopApp(): Promise<boolean> {
+  const restart = window.citemineDesktop?.restartApp;
+  if (restart == null) return false;
+  await restart();
+  return true;
 }

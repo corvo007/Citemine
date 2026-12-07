@@ -22,6 +22,7 @@ import { messageText, type UiMessage } from "@/Lib/I18n/Message";
 import { isDesktopApp } from "@/Lib/Platform";
 import type { DaemonAbout, DaemonRuntimeMode } from "@/Types/Daemon";
 import { TelemetrySetting } from "@/Features/Telemetry/TelemetrySetting";
+import { DataDirControl } from "@/Features/Settings/DataDirControl";
 
 const MODE_LABEL_KEYS: Record<DaemonRuntimeMode, string> = {
   dev: "settings.aboutModeDev",
@@ -376,6 +377,7 @@ export function AboutSection({
               <p className="mt-1 break-all font-mono text-xs leading-relaxed text-ink-2">
                 {item.value ?? "…"}
               </p>
+              {item.key === "dataDir" && <DataDirControl onSuccess={onSuccess} onError={onError} />}
             </div>
           ))}
         </div>

@@ -17,7 +17,11 @@
 function dispatch(): Promise<unknown> {
   if (process.env["CITEMINE_ROLE"] === "supervisor") return import("@/Supervisor");
   if (process.env["CITEMINE_ROLE"] === "daemon") return import("@/Daemon");
-  if (process.argv[2] === "mcp" || process.argv.includes("--mcp")) return import("@/MCP");
+  // `citemine mcp` (no subcommand) or `citemine --mcp` starts the stdio MCP server;
+  // subcommands like `citemine mcp install` or `citemine mcp status` route to the CLI.
+  if ((process.argv[2] === "mcp" && process.argv.length === 3) || process.argv[2] === "--mcp") {
+    return import("@/MCP");
+  }
   return import("@/CLI");
 }
 

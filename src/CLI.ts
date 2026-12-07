@@ -35,6 +35,7 @@ import { registerReindexCommands } from "@/CLI/Reindex";
 import { registerSettingsCommands } from "@/CLI/Settings";
 import { registerBrowserCommands } from "@/CLI/Browser";
 import { registerTelemetryCommands } from "@/CLI/Telemetry";
+import { registerMcpCommands } from "@/CLI/Mcp";
 
 // ─── Global abort ───
 
@@ -150,6 +151,8 @@ registerSettingsCommands(program);
 registerBrowserCommands(program);
 
 registerTelemetryCommands(program);
+
+registerMcpCommands(program);
 
 // ─── Parse and execute ───
 

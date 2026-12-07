@@ -46,6 +46,14 @@ export async function annSearch(
   const settings = getSettings();
   const embeddingSnapshot = captureEmbeddingRead(settings.embedding, settings.retrieval.skipImages);
   if (embeddingSnapshot == null) return [];
+  // Short-circuit before calling the remote embedding API when the target scope is empty
+  // or the LanceDB vector table does not exist yet (e.g. cold empty library in hybrid mode).
+  const filter = annScopeFilter(scope);
+  if (filter == null) return [];
+  const lanceDb = await getLanceDb();
+  const tableName = getReadTableName();
+  if (!(await lanceDb.tableNames()).includes(tableName)) return [];
+
   const provider = createEmbeddingProvider(embeddingSnapshot.config);
 
   const t = tracer ?? nullTracer;
@@ -76,8 +84,7 @@ export async function annSearch(
     attrs: { queryCount: trimmed.length },
   });
   try {
-    const filter = annScopeFilter(scope);
-    const results = filter == null ? [] : await annSearchWithVectors(vectors, limit, filter.where);
+    const results = await annSearchWithVectors(vectors, limit, filter.where);
     signal?.throwIfAborted();
     verifyEmbeddingRead(embeddingSnapshot);
     lanceSpan.setAttr("resultCount", results.length);

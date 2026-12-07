@@ -10,7 +10,8 @@ import { writeFileSync, unlinkSync, existsSync, readFileSync, mkdirSync } from "
 import { join, resolve } from "node:path";
 import { once } from "node:events";
 import { z } from "zod";
-import { resolveDataDir } from "@/Lib/Paths";
+import { isDataDirLockedByEnv, isRunningInContainer, resolveDataDir } from "@/Lib/Paths";
+import { syncOutdatedMcpClients } from "@/Lib/Mcp/Setup";
 import { initLogger, log, flushLogger } from "@/Lib/Logger";
 import { serve, type ServerType } from "@hono/node-server";
 import { initializeDatabase } from "@/DB/Seed";
@@ -24,7 +25,7 @@ import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/Follo
 import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { IdleClock } from "@/Lib/Server/IdleClock";
 import { citemineBuildId } from "@/Lib/Server/Version";
-import { checkRemoteExposure } from "@/Lib/Server/LocalServerSecurity";
+import { checkRemoteExposure, isAuthEnabled, isRemoteAccessConfigured } from "@/Lib/Server/LocalServerSecurity";
 import {
   getSettings,
   saveLlmProviders,
@@ -52,7 +53,8 @@ import { reportPreviousCrash, reportStartup } from "@/Services/Telemetry/Startup
 import { reportMachine } from "@/Lib/Telemetry/SystemInfo";
 import { dropQueuedRunFiles, startRunUploads, stopRunUploads } from "@/Lib/Telemetry/RunUpload";
 import { setTracingForTelemetry } from "@/Lib/Pipeline/Tracer";
-import { setContactEmail } from "@/Lib/HttpClient";
+import { setContactEmail, setGlobalHttpProxy } from "@/Lib/HttpClient";
+import { installGlobalFetchProxy, setGlobalFetchProxy } from "@/Lib/GlobalFetchProxy";
 import { stopLocalExtractor } from "@/Providers/OCR/LocalExtractorThread";
 import { startDiscourseLabelling, stopDiscourseLabelling } from "@/Services/Discourse/DiscourseTagger";
 import { onModelsDownloaded, resumeLocalModelDownload } from "@/Lib/LocalModels/Download";
@@ -131,11 +133,9 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
 
   if (opts?.trace === true) process.env["TRACE"] = "1";
 
-  // Set data dir for DB/Client.ts. NOTE: DB/Client.ts reads this env var at import time
-  // (static import, module-scope singleton). For forked daemon processes this works because
-  // ensureDaemon() passes the env var before spawning. For in-process callers,
-  // set CITEMINE_DATA_DIR before importing any @/DB/* module.
-  process.env["CITEMINE_DATA_DIR"] = dataDir;
+  // DATA_DIR is locked at import time in DB/Client.ts (verified above). Do not write CITEMINE_DATA_DIR
+  // back into process.env here, otherwise isDataDirLockedByEnv() would mistake the default/custom dir
+  // for an explicit environment override.
 
   // ── Init sequence ──
 
@@ -187,6 +187,38 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   }
   registerAllProviders();
 
+  // If the desktop SEA binary moved since the user configured MCP, refresh stale paths in place.
+  if (
+    typeof __CITEMINE_SEA__ !== "undefined" &&
+    __CITEMINE_SEA__ &&
+    !isRunningInContainer() &&
+    !isAuthEnabled() &&
+    !isRemoteAccessConfigured() &&
+    !isDataDirLockedByEnv()
+  ) {
+    void syncOutdatedMcpClients()
+      .then((results) => {
+        const synced = results.filter((item) => item.ok && item.status === "updated");
+        if (synced.length > 0) {
+          log.info({ module: "McpSetup" }, `Updated moved CiteMine MCP path in: ${synced.map((s) => s.id).join(", ")}`);
+        }
+      })
+      .catch((err: unknown) => {
+        log.warn({ module: "McpSetup", err }, "Could not check outdated MCP client paths");
+      });
+  }
+
+  // ── Install dual-layer global proxy & polite-pool contact email before any outbound requests ──
+  const initialSettings = getSettings();
+  installGlobalFetchProxy();
+  try {
+    setGlobalHttpProxy(initialSettings.network.proxy);
+    setGlobalFetchProxy(initialSettings.network.proxy);
+  } catch (err) {
+    log.warn({ module: "Startup", err }, "Ignoring invalid saved global proxy configuration on startup");
+  }
+  setContactEmail(initialSettings.contactEmail);
+
   // Sentence labelling picks up the works that are still waiting; a no-op without an installed model.
   startDiscourseLabelling();
   // Continue a model download an earlier process began; labelling starts again when its model arrives.
@@ -200,9 +232,6 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   const orphanFollowUps = cleanupOrphanFollowUpsOnStartup();
   if (orphanFollowUps > 0)
     log.info({ module: "Startup" }, `Cancelled ${orphanFollowUps} orphan follow-up(s) from previous session`);
-
-  // ── Inject contact email into HttpClient for polite-pool UA ──
-  setContactEmail(getSettings().contactEmail);
 
   // ── CITEMINE_API_KEY: create/update SiliconFlow provider + Embedding + Reranker ──
 

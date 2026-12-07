@@ -258,7 +258,9 @@ export async function connectDaemon(
       ...process.env,
       ...self.env,
       CITEMINE_ROLE: "supervisor",
-      CITEMINE_DATA_DIR: resolveDataDir(),
+      // Hand off the resolved data directory via an internal env var so the child uses the exact
+      // same directory without tricking isDataDirLockedByEnv() into locking the UI.
+      CITEMINE_RESOLVED_DATA_DIR: resolveDataDir(),
       CITEMINE_START_ERROR_PATH: startErrorPath,
       PORT: String(port),
       ...(trace === true ? { TRACE: "1" } : {}),
@@ -279,6 +281,7 @@ export async function connectDaemon(
   // bounds one that neither starts nor exits. A first start took 21 s and 28 s (11-22/23, Windows on Arm
   // translating x64 for the first time, Defender scanning the new native modules; later starts ~1 s).
   const deadline = Date.now() + DAEMON_START_TIMEOUT_MS;
+  let exitGracePolls = 0;
   try {
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 300));
@@ -300,6 +303,16 @@ export async function connectDaemon(
         // Another simultaneous client may be starting the owner; wait for its port file.
         if (failure.code === "DATA_DIRECTORY_IN_USE") continue;
         throw new StartupError(failure.code, failure.message, { cause: new Error(failure.details) });
+      }
+      if (exitCode !== undefined) {
+        // Allow 2 polls in case a competing launcher won the lock and is writing daemon.port, then fail fast.
+        exitGracePolls++;
+        if (exitGracePolls >= 2) {
+          throw new StartupError(
+            "START_FAILED",
+            `The CiteMine service exited unexpectedly (code ${exitCode ?? "unknown"}). Check the logs for details.`,
+          );
+        }
       }
     }
 

@@ -35,10 +35,19 @@ const SAMPLE_ABOUT: DaemonAbout = {
   },
 };
 
+const SAMPLE_DATA_DIR = {
+  active: "/Users/test/Library/Application Support/citemine",
+  configured: "/Users/test/Library/Application Support/citemine",
+  defaultDir: "/Users/test/Library/Application Support/citemine",
+  lockedByEnv: false,
+  pendingRestart: false,
+};
+
 describe("AboutSection", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("zh");
     vi.spyOn(api, "getDaemonAbout").mockResolvedValue(SAMPLE_ABOUT);
+    vi.spyOn(api, "getDaemonDataDir").mockResolvedValue(SAMPLE_DATA_DIR);
   });
 
   afterEach(() => {
@@ -94,5 +103,26 @@ describe("AboutSection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Daemon unavailable");
     fireEvent.click(screen.getByRole("button", { name: "重试" }));
     expect(await screen.findByText("c64270a (sea)")).toBeInTheDocument();
+  });
+
+  it("lets the user change data directory and displays restart banner", async () => {
+    const updated = {
+      ...SAMPLE_DATA_DIR,
+      configured: "/Volumes/Work/citemine-data",
+      pendingRestart: true,
+    };
+    const setSpy = vi.spyOn(api, "setDaemonDataDir").mockResolvedValue(updated);
+    const onSuccess = vi.fn();
+    render(<AboutSection onOpenLogs={vi.fn()} onSuccess={onSuccess} onError={vi.fn()} />);
+
+    await screen.findByText("c64270a (sea)");
+    fireEvent.click(await screen.findByRole("button", { name: "更改" }));
+    const input = screen.getByPlaceholderText("输入绝对路径…");
+    fireEvent.change(input, { target: { value: "/Volumes/Work/citemine-data" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(setSpy).toHaveBeenCalledWith("/Volumes/Work/citemine-data"));
+    expect(onSuccess).toHaveBeenCalledWith({ key: "settings.aboutDataDirSaved" });
+    expect(await screen.findByRole("status")).toHaveTextContent("/Volumes/Work/citemine-data");
   });
 });

@@ -7,6 +7,7 @@ import { validationMessage } from "@/Lib/ValidationMessage";
 import { zoteroCollectionInfoSchema, zoteroStatusSchema } from "@/Types/Zotero";
 import {
   daemonAboutSchema,
+  daemonDataDirStateSchema,
   daemonDiagnosticsExportSchema,
   daemonExitSchema,
   daemonLogsResponseSchema,
@@ -15,6 +16,11 @@ import {
 } from "@/Types/Daemon";
 import { discourseSpansResponseSchema } from "@/Types/Discourse";
 import { localModelsStatusSchema } from "@/Types/LocalModels";
+import {
+  mcpClientsActionResponseSchema,
+  mcpClientsResponseSchema,
+  type McpClientsAction,
+} from "@/Types/McpSetup";
 import { telemetryStatusSchema, type TelemetryAction } from "@/Types/Telemetry";
 import { feedbackSchema, type FeedbackBody } from "@/Types/Feedback";
 import type { LibraryDeletionImpact, PaperMention } from "@/Types/Library";
@@ -34,6 +40,8 @@ import type {
   ModelDiscoveryResponse,
   ModelTestBody,
   ModelTestResponse,
+  NetworkBody,
+  NetworkConfig,
   IngestionBody,
   PaperListResponse,
   PaperMetadata,
@@ -49,6 +57,7 @@ import type {
   SearchMode,
   RemovePaperResponse,
   SearchBody,
+  SettingsHealthcheckBody,
   SettingsHealthcheckResponse,
   SettingsResponse,
   StoredSettings,
@@ -112,10 +121,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
 export const api = {
   getSettings: () => apiFetch<SettingsResponse>("/api/settings"),
+  saveNetwork: (body: NetworkBody) =>
+    apiFetch<NetworkConfig>("/api/settings/network", { method: "POST", body: JSON.stringify(body) }),
   saveZotero: (config: ZoteroConfig) =>
     apiFetch<ZoteroConfig>("/api/settings/zotero", { method: "POST", body: JSON.stringify(config) }),
   testZotero: (config: ZoteroConfig) =>
-    apiFetch<ZoteroStatus>("/api/settings/zotero/test", { method: "POST", body: JSON.stringify(config) }),
+    apiFetch<ZoteroStatus>("/api/zotero", { method: "POST", body: JSON.stringify({ action: "status", config }) }),
   /** Version, commit hash, build metadata, core dependency versions, and local paths. */
   getDaemonAbout: async (signal?: AbortSignal) =>
     daemonAboutSchema.parse(await apiFetch<unknown>("/api/daemon/about", { signal })),
@@ -135,7 +146,21 @@ export const api = {
     return daemonLogsResponseSchema.parse(await apiFetch<unknown>(`/api/daemon/logs?${params}`, { signal }));
   },
   exportDaemonDiagnostics: async () =>
-    daemonDiagnosticsExportSchema.parse(await apiFetch<unknown>("/api/daemon/logs/export")),
+    daemonDiagnosticsExportSchema.parse(await apiFetch<unknown>("/api/daemon/logs?export=true")),
+  /** Active vs configured data directory; changes apply on the next startup. */
+  getDaemonDataDir: async (signal?: AbortSignal) =>
+    daemonDataDirStateSchema.parse(await apiFetch<unknown>("/api/daemon/data-dir", { signal })),
+  setDaemonDataDir: async (dataDir: string | null) =>
+    daemonDataDirStateSchema.parse(
+      await apiFetch<unknown>("/api/daemon/data-dir", { method: "POST", body: JSON.stringify({ dataDir }) }),
+    ),
+  /** Detect local AI assistants and configure CiteMine's MCP server entry. */
+  getMcpClients: async (signal?: AbortSignal) =>
+    mcpClientsResponseSchema.parse(await apiFetch<unknown>("/api/daemon/mcp-clients", { signal })),
+  applyMcpClientsAction: async (body: McpClientsAction) =>
+    mcpClientsActionResponseSchema.parse(
+      await apiFetch<unknown>("/api/daemon/mcp-clients", { method: "POST", body: JSON.stringify(body) }),
+    ),
   /** Diagnostic data and error reports: the switch, the notice and the page's events. */
   telemetryStatus: async (signal?: AbortSignal) =>
     telemetryStatusSchema.parse(await apiFetch<unknown>("/api/telemetry", { signal })),
@@ -182,10 +207,15 @@ export const api = {
     }),
   testModel: (body: ModelTestBody, signal?: AbortSignal) =>
     apiFetch<ModelTestResponse>("/api/settings/test-model", { method: "POST", body: JSON.stringify(body), signal }),
-  healthcheck: (targets: string[]) =>
+  healthcheck: (
+    targets: string[],
+    opts?: Omit<SettingsHealthcheckBody, "targets">,
+    signal?: AbortSignal,
+  ) =>
     apiFetch<SettingsHealthcheckResponse>("/api/settings/healthcheck", {
       method: "POST",
-      body: JSON.stringify({ targets }),
+      body: JSON.stringify({ targets, ...opts }),
+      signal,
     }),
   listPresets: () =>
     apiFetch<string[]>("/api/settings/presets", { method: "POST", body: JSON.stringify({ action: "list" }) }),

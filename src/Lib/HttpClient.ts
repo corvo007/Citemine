@@ -20,6 +20,7 @@
 
 import { Impit } from "impit";
 import { compactImpitError } from "@/Lib/Errors/ImpitError";
+import { isBypassedUrl, normalizeProxyUrlForImpit, type GlobalProxySetting } from "@/Lib/Proxy";
 import { CookieJar } from "tough-cookie";
 
 const jar = new CookieJar();
@@ -65,10 +66,43 @@ export function selectUserAgent(url: string): string {
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 
-const _impit = new Impit({
+const _directImpit = new Impit({
   timeout: DEFAULT_TIMEOUT_MS,
   cookieJar: jar,
 });
+
+let _proxySetting: GlobalProxySetting | null = null;
+let _proxyImpit: Impit | null = null;
+
+/**
+ * Hot-update the global outbound proxy for Impit requests.
+ * When disabled or empty, restores default behavior (direct, or process HTTP_PROXY env if set).
+ */
+export function setGlobalHttpProxy(proxy: GlobalProxySetting | null | undefined): void {
+  const trimmed = proxy?.url.trim() ?? "";
+  if (proxy == null || !proxy.enabled || trimmed.length === 0) {
+    _proxySetting = null;
+    _proxyImpit = null;
+    return;
+  }
+  _proxySetting = {
+    enabled: true,
+    url: trimmed,
+    bypass: proxy.bypass ?? [],
+  };
+  _proxyImpit = new Impit({
+    timeout: DEFAULT_TIMEOUT_MS,
+    cookieJar: jar,
+    proxyUrl: normalizeProxyUrlForImpit(trimmed),
+  });
+}
+
+/** Active global proxy URL normalized for Impit, or undefined when disabled or bypassed for `targetUrl`. */
+export function getActiveGlobalProxyUrl(targetUrl?: string): string | undefined {
+  if (_proxySetting == null || !_proxySetting.enabled) return undefined;
+  if (targetUrl != null && isBypassedUrl(targetUrl, _proxySetting.bypass)) return undefined;
+  return normalizeProxyUrlForImpit(_proxySetting.url);
+}
 
 export function hasCustomNodeCaBundle(): boolean {
   const extraCa = process.env["NODE_EXTRA_CA_CERTS"];
@@ -200,7 +234,11 @@ export const http = {
     if (hasCustomNodeCaBundle()) {
       return fetchWithNodeTls(url, opts, headers);
     }
-    const res = await _impit.fetch(url, { ...opts, headers }).catch((err: unknown) => {
+    const client =
+      _proxyImpit != null && _proxySetting != null && !isBypassedUrl(url, _proxySetting.bypass)
+        ? _proxyImpit
+        : _directImpit;
+    const res = await client.fetch(url, { ...opts, headers }).catch((err: unknown) => {
       throw compactImpitError(err);
     });
     return opts.signal != null ? abortAwareBody(res, opts.signal) : res;

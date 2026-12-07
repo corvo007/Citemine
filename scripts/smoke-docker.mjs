@@ -80,8 +80,22 @@ try {
   const models = await (await fetch(`${url}/api/local-models`)).json();
   assert.equal(models.source, "downloaded");
   assert.equal(models.dir, "/data/models");
+  // Container deployment locks data-dir to the mounted volume and disables one-click MCP setup.
+  const dataDir = await (await fetch(`${url}/api/daemon/data-dir`)).json();
+  assert.equal(dataDir.lockedByEnv, true);
+  assert.equal(dataDir.lockedReason, "container");
+  const mcp = await (await fetch(`${url}/api/daemon/mcp-clients`)).json();
+  assert.equal(mcp.available, false);
+  assert.equal(mcp.unavailableReason, "container");
+  assert.equal(mcp.standardConfigJson, "");
+  const mcpPost = await fetch(`${url}/api/daemon/mcp-clients`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "install", clientIds: ["claude-code"], force: false }),
+  });
+  assert.equal(mcpPost.status, 403);
   console.log(
-    "PASS: container identity, frontend/SPA, API 404, origin guard, native PDF extraction, models kept in the data volume and persistent settings after recreation",
+    "PASS: container identity, frontend/SPA, API 404, origin guard, native PDF extraction, models kept in the data volume, container guards, and persistent settings after recreation",
   );
 } catch (error) {
   try {

@@ -10,8 +10,10 @@ import {
   Database,
   FileSearch,
   FlaskConical,
+  Globe,
   Info,
   LibraryBig,
+  Plug,
   ScanText,
   ScrollText,
   Search,
@@ -48,6 +50,8 @@ import { AboutSection } from "./Settings/SectionsAbout";
 import { DeepResearchSection } from "./Settings/SectionsDeepResearch";
 import { HealthSection } from "./Settings/SectionsHealth";
 import { LogsSection } from "./Settings/SectionsLogs";
+import { McpSection } from "./Settings/SectionsMcp";
+import { NetworkSection } from "./Settings/SectionsNetwork";
 import { PresetsSection } from "./Settings/SectionsPresets";
 import { RetrievalSection } from "./Settings/SectionsRetrieval";
 import { ServerSection } from "./Settings/SectionsServer";
@@ -66,16 +70,24 @@ const NAV_ICONS: Record<SettingsSection, typeof Database> = {
   ingestion: ScanText,
   deepResearch: FlaskConical,
   presets: BrainCircuit,
+  network: Globe,
+  mcp: Plug,
   server: Server,
   health: Activity,
   logs: ScrollText,
   about: Info,
 };
 
-function settingsNavGroups(): Array<{ labelKey: string; items: SettingsSection[] }> {
-  const systemItems: SettingsSection[] = isDesktopApp()
-    ? ["presets", "health", "logs", "about"]
-    : ["presets", "server", "health", "logs", "about"];
+function settingsNavGroups(showMcp: boolean): Array<{ labelKey: string; items: SettingsSection[] }> {
+  const systemItems: SettingsSection[] = [
+    "network",
+    ...(showMcp ? (["mcp"] as const) : []),
+    "presets",
+    ...(!isDesktopApp() ? (["server"] as const) : []),
+    "health",
+    "logs",
+    "about",
+  ];
   return [
     { labelKey: "settings.groupModels", items: ["providers", "roles", "embedding", "reranker"] },
     { labelKey: "settings.groupRetrieval", items: ["search", "retrieval", "ingestion", "zotero"] },
@@ -104,6 +116,7 @@ export function SettingsPage() {
   const showSuccess = (msg: UiMessage) => setToast({ message: msg, tone: "success" });
   const showError = (msg: UiMessage) => setToast({ message: msg, tone: "danger" });
   const [healthResults, setHealthResults] = useState<HealthResult[]>([]);
+  const [showMcpNav, setShowMcpNav] = useState(true);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -142,6 +155,18 @@ export function SettingsPage() {
   useEffect(() => {
     if (settings == null) return;
     void refreshPresets();
+    const controller = new AbortController();
+    void api
+      .getMcpClients(controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setShowMcpNav(res.unavailableReason !== "container" && res.unavailableReason !== "remote");
+        }
+      })
+      .catch(() => {
+        /* Keep default nav state if the probe fails. */
+      });
+    return () => controller.abort();
   }, [settings]);
 
   // Save/apply outcomes show as a transient toast instead of a banner that sits above the form.
@@ -213,7 +238,7 @@ export function SettingsPage() {
   }
   const { llmRoleAssignments: roles, embedding, reranker, onlineSearch, retrieval, journalQuality } = drafts;
   const { contactEmail, zotero, ocr, deepResearch } = drafts;
-  const navGroups = settingsNavGroups();
+  const navGroups = settingsNavGroups(showMcpNav);
   // The sections whose Save would change the saved settings, in the order the navigation lists them.
   const unsaved = navGroups.flatMap((group) => group.items).filter((section) =>
     hasUnsavedEdits(section, drafts, settings),
@@ -546,6 +571,16 @@ export function SettingsPage() {
             {active === "zotero" && (
               <ZoteroSection busy={busy} config={zotero} setConfig={put("zotero")} onSave={saveZotero} />
             )}
+            {active === "network" && (
+              <NetworkSection
+                proxy={drafts.network.proxy}
+                onSaved={() => {
+                  void load();
+                  showSuccess({ key: "network.savedNotice" });
+                }}
+              />
+            )}
+            {active === "mcp" && <McpSection onSuccess={showSuccess} onError={showError} />}
             {active === "presets" && (
               <PresetsSection
                 busy={busy}

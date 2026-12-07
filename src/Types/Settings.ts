@@ -333,9 +333,41 @@ export const llmBodySchema = llmRoleAssignmentsSchema;
 /** POST /api/settings/deepResearch — DR step/round limits */
 export const deepResearchBodySchema = deepResearchConfigSchema;
 
+// --- Network & Global Proxy ---
+/** Global proxy must be supported uniformly by both Impit (Layer 1) and undici (Layer 2). */
+const globalProxyUrlSchema = z.string().refine(
+  (value) => {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) return true;
+    try {
+      return ["http:", "https:", "socks5:", "socks5h:"].includes(new URL(trimmed).protocol);
+    } catch {
+      return false;
+    }
+  },
+  { message: "Global proxy URL must use http, https, socks5, or socks5h" },
+);
+
+export const networkProxySchema = z.object({
+  enabled: z.boolean().default(false),
+  url: globalProxyUrlSchema.default(""),
+  bypass: z.array(z.string().trim().min(1)).default([]),
+});
+export type NetworkProxyConfig = z.infer<typeof networkProxySchema>;
+
+export const networkConfigSchema = z.object({
+  proxy: networkProxySchema.default({ enabled: false, url: "", bypass: [] }),
+});
+export type NetworkConfig = z.infer<typeof networkConfigSchema>;
+
+/** POST /api/settings/network — global outbound proxy settings */
+export const networkBodySchema = networkConfigSchema;
+export type NetworkBody = z.infer<typeof networkBodySchema>;
+
 // --- Stored settings (persisted to DB — role assignments are model IDs) ---
 export const storedSettingsSchema = z.object({
   contactEmail: z.string().default(""),
+  network: networkConfigSchema.default({ proxy: { enabled: false, url: "", bypass: [] } }),
   zotero: zoteroConfigSchema.default({
     baseUrl: "http://localhost:23119",
     bbtToken: "",
@@ -385,8 +417,16 @@ export const presetActionSchema = z.discriminatedUnion("action", [
 ]);
 export type PresetAction = z.infer<typeof presetActionSchema>;
 
+export const healthcheckTargetSchema = z.enum(["all", "llm", "embedding", "reranker", "search", "network"]);
+
 export const settingsHealthcheckBodySchema = z.object({
-  targets: z.array(z.string()).min(1).default(["all"]),
+  targets: z.array(healthcheckTargetSchema).min(1).default(["all"]),
+  /** Optional unsaved candidate proxy when `targets` includes `"network"` (never persisted). */
+  proxy: networkProxySchema.optional(),
+  /** Optional unsaved embedding config when `targets` includes `"embedding"` (runs minimal live embed check). */
+  embedding: embeddingConfigSchema.pick({ provider: true, baseUrl: true, apiKey: true, model: true }).optional(),
+  /** Optional unsaved reranker config when `targets` includes `"reranker"` (runs minimal live rerank check). */
+  reranker: rerankerConfigSchema.pick({ provider: true, baseUrl: true, apiKey: true, model: true }).optional(),
 });
 export type SettingsHealthcheckBody = z.infer<typeof settingsHealthcheckBodySchema>;
 

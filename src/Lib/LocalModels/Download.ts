@@ -54,6 +54,7 @@ const DISK_MARGIN_BYTES = 200 * 1024 * 1024;
 const checkedSchema = z.record(z.string(), z.string());
 
 let running: Promise<void> | null = null;
+let currentAbort: AbortController | null = null;
 let receivedBytes = 0;
 let endpointInUse: string | null = null;
 let lastFailure: string | null = null;
@@ -82,12 +83,18 @@ export function startLocalModelDownload(): void {
   if (missingFiles(location, manifest).length === 0) return;
   lastFailure = null;
   const started = Date.now();
-  running = download(location, manifest, modelEndpoints())
+  const abort = new AbortController();
+  currentAbort = abort;
+  const run = download(location, manifest, modelEndpoints(), abort.signal)
     .then(() => {
       log.info({ module: MODULE, dir: location.dir }, "Local models downloaded");
       track("local_models_download", { outcome: "ok", endpoint: endpointInUse, duration_ms: Date.now() - started });
     })
     .catch((err: unknown) => {
+      if (abort.signal.aborted) {
+        log.info({ module: MODULE }, "Local model download cancelled for restart");
+        return;
+      }
       lastFailure = errorText(err);
       log.error({ module: MODULE, err }, "Local model download stopped");
       track("local_models_download", {
@@ -99,9 +106,35 @@ export function startLocalModelDownload(): void {
       });
     })
     .finally(() => {
-      running = null;
-      endpointInUse = null;
+      if (running === run) {
+        running = null;
+        currentAbort = null;
+        endpointInUse = null;
+      }
     });
+  running = run;
+}
+
+/**
+ * Abort an in-flight download (or retry a failed one) so a newly saved proxy takes effect immediately
+ * while preserving `.part` resume progress. No-op when models are ready or download never started.
+ */
+export function restartLocalModelDownload(): void {
+  if (running != null) {
+    const prev = running;
+    const abort = currentAbort;
+    running = null;
+    currentAbort = null;
+    endpointInUse = null;
+    abort?.abort(new DOMException("Proxy configuration changed", "AbortError"));
+    void prev.finally(() => {
+      startLocalModelDownload();
+    });
+    return;
+  }
+  if (lastFailure != null) {
+    startLocalModelDownload();
+  }
 }
 
 export function localModelsStatus(): LocalModelsStatus {
@@ -160,7 +193,9 @@ async function download(
   location: LocalModelsLocation,
   manifest: LocalModelManifest,
   endpoints: string[],
+  jobSignal: AbortSignal,
 ): Promise<void> {
+  jobSignal.throwIfAborted();
   mkdirSync(location.dir, { recursive: true });
   const pending = missingFiles(location, manifest);
   const partBytes = pending.reduce((sum, file) => sum + sizeOf(partPath(location.dir, file)), 0);
@@ -180,7 +215,8 @@ async function download(
 
   let order = endpoints;
   for (const file of pending) {
-    order = await fetchFromAny(order, location, manifest, file);
+    jobSignal.throwIfAborted();
+    order = await fetchFromAny(order, location, manifest, file, jobSignal);
     const checked = readChecked(location);
     checked[file.path] = file.sha256;
     writeChecked(location, checked);
@@ -197,20 +233,24 @@ async function fetchFromAny(
   location: LocalModelsLocation,
   manifest: LocalModelManifest,
   file: LocalModelFile,
+  jobSignal: AbortSignal,
 ): Promise<string[]> {
   const failures: string[] = [];
   for (const [index, endpoint] of endpoints.entries()) {
+    jobSignal.throwIfAborted();
     endpointInUse = endpoint;
     const host = new URL(endpoint).host;
     try {
-      await withRetry(() => fetchOnce(endpoint, location, manifest, file), {
+      await withRetry(() => fetchOnce(endpoint, location, manifest, file, jobSignal), {
         attempts: 3,
         baseDelayMs: 2_000,
         label: `Local model ${file.path} from ${host}`,
-        shouldRetry: (err) => err.name !== "AbortError",
+        signal: jobSignal,
+        shouldRetry: (err) => err.name !== "AbortError" && !jobSignal.aborted,
       });
       return [endpoint, ...endpoints.filter((other) => other !== endpoint)];
     } catch (err) {
+      if (jobSignal.aborted) throw err;
       failures.push(`${host}: ${errorText(err)}`);
       const next = endpoints[index + 1];
       if (next != null) {
@@ -230,7 +270,9 @@ async function fetchOnce(
   location: LocalModelsLocation,
   manifest: LocalModelManifest,
   file: LocalModelFile,
+  jobSignal: AbortSignal,
 ): Promise<void> {
+  jobSignal.throwIfAborted();
   const dest = modelFilePath(location.dir, file);
   const part = partPath(location.dir, file);
   mkdirSync(dirname(dest), { recursive: true });
@@ -246,6 +288,7 @@ async function fetchOnce(
   if (offset < file.bytes) {
     const host = new URL(endpoint).host;
     const request = new AbortController();
+    const combinedSignal = AbortSignal.any([request.signal, jobSignal]);
     let stall: NodeJS.Timeout | undefined;
     const arm = (): void => {
       clearTimeout(stall);
@@ -255,7 +298,7 @@ async function fetchOnce(
     try {
       const res = await http.fetch(modelFileUrl(endpoint, manifest, file), {
         headers: offset > 0 ? { Range: `bytes=${offset}-` } : {},
-        signal: request.signal,
+        signal: combinedSignal,
         timeout: REQUEST_TIMEOUT_MS,
       });
       if (res.status === 416) {
@@ -273,18 +316,33 @@ async function fetchOnce(
         hash = createHash("sha256");
       }
       let written = offset;
-      await pipeline(
-        async function* () {
-          for await (const chunk of res.body) {
-            arm();
-            hash.update(chunk);
-            written += chunk.byteLength;
-            receivedBytes += chunk.byteLength;
-            yield chunk;
-          }
-        },
-        createWriteStream(part, { flags: append ? "a" : "w" }),
-      );
+      const reader = res.body.getReader();
+      const cancelBody = (): void => {
+        void reader.cancel().catch(() => undefined);
+      };
+      combinedSignal.addEventListener("abort", cancelBody, { once: true });
+      try {
+        await pipeline(
+          async function* () {
+            while (true) {
+              combinedSignal.throwIfAborted();
+              const { value, done } = await reader.read();
+              if (done) break;
+              arm();
+              hash.update(value);
+              written += value.byteLength;
+              receivedBytes += value.byteLength;
+              yield value;
+            }
+          },
+          createWriteStream(part, { flags: append ? "a" : "w" }),
+          { signal: combinedSignal },
+        );
+      } finally {
+        combinedSignal.removeEventListener("abort", cancelBody);
+        if (combinedSignal.aborted) cancelBody();
+        reader.releaseLock();
+      }
       if (written !== file.bytes)
         throw new Error(`${file.path} from ${host} ended at ${written} of ${file.bytes} bytes`);
     } catch (err) {

@@ -240,15 +240,27 @@ export type SettingsResponse = RuntimeSettings & {
 
 export type HealthStatus = "ok" | "error" | "skipped";
 
-/** Why a service was not probed or could not be, for the client to word; `error` keeps the English. */
-export type HealthReason = "missing_base_url" | "no_match";
+/** Why a service was not probed or failed, for the client to word; `error` keeps the English detail. */
+export type HealthReason =
+  | "missing_base_url"
+  | "no_match"
+  | "rate_limited"
+  | "timeout"
+  | "tls_error"
+  | "proxy_error"
+  | "captive_portal"
+  | "transient";
 
 export interface HealthResult {
   service: string;
+  /** Optional human-readable label (used by `targets: ["network"]`). */
+  label?: string;
   status: HealthStatus;
   latencyMs?: number;
   error?: string;
   reason?: HealthReason;
+  /** Native vector dimension detected when probing an embedding draft. */
+  dimensions?: number;
 }
 
 export interface SettingsHealthcheckResponse {
@@ -262,4 +274,4 @@ export interface SettingsHealthcheckResponse {
 }
 
 export type { DiscoveredModel, ModelDiscoveryResponse, ModelTestResponse } from "@/Types/LlmDiagnostics";
-export type { ModelTestBody } from "@/Types/Settings";
+export type { ModelTestBody, NetworkBody, NetworkConfig, NetworkProxyConfig } from "@/Types/Settings";

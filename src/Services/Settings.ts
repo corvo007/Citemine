@@ -11,6 +11,8 @@ import {
   type EmbeddingConfig,
   type RerankerConfig,
   type SearchBody,
+  type NetworkBody,
+  type NetworkProxyConfig,
   type RetrievalBody,
   type IngestionBody,
   type ZoteroConfig,
@@ -22,7 +24,10 @@ import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
 import { invalidateProviders } from "@/Services/ProviderInstances";
 import { BadRequestError, NotFoundError, ConflictError, InternalError } from "@/Lib/Errors/ApiError";
 import { presetNameSchema } from "@/Types/Preset";
-import { setContactEmail } from "@/Lib/HttpClient";
+import { setContactEmail, setGlobalHttpProxy } from "@/Lib/HttpClient";
+import { setGlobalFetchProxy } from "@/Lib/GlobalFetchProxy";
+import { extractProxyPassword } from "@/Lib/Proxy";
+import { restartLocalModelDownload } from "@/Lib/LocalModels/Download";
 import { log } from "@/Lib/Logger";
 import { track } from "@/Lib/Telemetry/Telemetry";
 import { zoteroConfigSchema } from "@/Types/Zotero";
@@ -177,7 +182,7 @@ function trackSettingsChange(before: unknown, after: StoredSettings, needsReinde
     }
     const field = path.slice(path.lastIndexOf(".") + 1);
     changes.push(
-      CREDENTIAL_FIELD.test(field)
+      CREDENTIAL_FIELD.test(field) || path === "network.proxy.url"
         ? `${path}: <credential ${a == null || a === "" ? "set" : b == null || b === "" ? "cleared" : "changed"}>`
         : `${path}: ${JSON.stringify(a) ?? "∅"} → ${JSON.stringify(b) ?? "∅"}`,
     );
@@ -230,6 +235,7 @@ export function resetSettings(): StoredSettings {
   });
   invalidateProviders();
   setContactEmail(result.contactEmail);
+  applyGlobalProxy(result.network.proxy);
   return result;
 }
 
@@ -281,6 +287,29 @@ export function applyStartupEnv(env: NodeJS.ProcessEnv): StartupEnvName[] {
 }
 
 // ─── Per-page save functions ───
+
+export function applyGlobalProxy(proxy: NetworkProxyConfig): void {
+  setGlobalHttpProxy(proxy);
+  setGlobalFetchProxy(proxy);
+  restartLocalModelDownload();
+}
+
+export function saveNetwork(body: NetworkBody): NetworkBody {
+  const { stored: current, version } = getStoredWithVersion();
+  const next = storedSettingsSchema.parse({ ...current, network: body });
+  // Construct and activate proxy clients BEFORE persisting to SQLite so an invalid proxy can never poison startup.
+  try {
+    setGlobalHttpProxy(next.network.proxy);
+    setGlobalFetchProxy(next.network.proxy);
+  } catch (err) {
+    setGlobalHttpProxy(current.network.proxy);
+    setGlobalFetchProxy(current.network.proxy);
+    throw err;
+  }
+  replaceSettings(next, version);
+  restartLocalModelDownload();
+  return body;
+}
 
 export function saveZotero(body: ZoteroConfig): ZoteroConfig {
   const { stored: current, version } = getStoredWithVersion();
@@ -480,6 +509,7 @@ export function configuredSecrets(): string[] {
     stored.embedding.apiKey,
     stored.reranker.apiKey,
     stored.zotero.bbtToken,
+    extractProxyPassword(stored.network.proxy.url),
     stored.journalQuality.easyScholar?.secretKey ?? "",
     ...providerSecrets(ocrProviderSchema, stored.ocr.providers),
     ...providerSecrets(searchProviderSchema, os.searchProviders),
@@ -503,6 +533,7 @@ export function applyPreset(data: StoredSettings, opts?: { keepCredentials?: boo
   const updated = replaceSettings(validated, version);
   invalidateProviders();
   setContactEmail(updated.contactEmail);
+  applyGlobalProxy(updated.network.proxy);
   return updated;
 }
 

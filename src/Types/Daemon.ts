@@ -110,6 +110,7 @@ export const daemonLogsQuerySchema = z.object({
   source: daemonLogSourceSchema.default("app"),
   level: daemonLogLevelFilterSchema.default("all"),
   limit: z.coerce.number().int().min(1).max(500).default(200),
+  export: z.enum(["true", "false"]).optional(),
 });
 export type DaemonLogsQuery = z.infer<typeof daemonLogsQuerySchema>;
 
@@ -129,3 +130,21 @@ export const daemonDiagnosticsExportSchema = z.object({
   environment: daemonEnvironmentSchema,
 });
 export type DaemonDiagnosticsExport = z.infer<typeof daemonDiagnosticsExportSchema>;
+
+/** Active vs configured data directory; changes take effect on the next startup. */
+export const daemonDataDirStateSchema = z.object({
+  active: z.string().min(1),
+  configured: z.string().min(1),
+  defaultDir: z.string().min(1),
+  lockedByEnv: z.boolean(),
+  lockedReason: z.enum(["env", "remote", "container"]).nullable().optional(),
+  cloudSyncProvider: z.string().nullable().optional(),
+  pendingRestart: z.boolean(),
+});
+export type DaemonDataDirState = z.infer<typeof daemonDataDirStateSchema>;
+
+export const daemonDataDirUpdateSchema = z.object({
+  /** Absolute path to use after restart, or null to reset to the default directory. */
+  dataDir: z.string().trim().min(1).nullable(),
+});
+export type DaemonDataDirUpdate = z.infer<typeof daemonDataDirUpdateSchema>;

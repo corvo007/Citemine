@@ -23,6 +23,7 @@ import { stripLeadingTitle } from "@/Lib/Outline";
 import { useCitedDrawer } from "@/Components/ReferenceInspector";
 import { PREFERENCE_LABEL_KEYS, SAMPLE_QUESTION_KEYS, modeLabelKey, type QuickSearchMode } from "./Search/ComposerOptions";
 import { IdleState } from "@/Components/IdleState";
+import { LocalModelsProgress } from "@/Features/LocalModels/LocalModelsProgress";
 import { RunEndNotice, RunStatusPanel, formatElapsed } from "./Search/RunStatus";
 import { SearchRunHeader } from "./Search/RunHeader";
 import { buildSearchExport } from "./Search/Export";
@@ -596,14 +597,17 @@ export function SearchPage() {
                 />
               ) : !hasRun ? (
                 isPreflightRefused ? null : (
-                  <IdleState
-                    icon={Search}
-                    title={t("search.idleTitle")}
-                    subtitle={t("search.idleSubtitle")}
-                    samples={SAMPLE_QUESTION_KEYS.map((key) => t(key))}
-                    setQuestion={setQuestion}
-                    shortcutHint={t("search.shortcutHint")}
-                  />
+                  <>
+                    <IdleState
+                      icon={Search}
+                      title={t("search.idleTitle")}
+                      subtitle={t("search.idleSubtitle")}
+                      samples={SAMPLE_QUESTION_KEYS.map((key) => t(key))}
+                      setQuestion={setQuestion}
+                      shortcutHint={t("search.shortcutHint")}
+                    />
+                    <LocalModelsProgress className="mx-auto mt-4 max-w-md" />
+                  </>
                 )
               ) : connectionError != null && refusalSection != null ? (
                 // Refused before it started: settings it needs are missing, which only Settings can fix.

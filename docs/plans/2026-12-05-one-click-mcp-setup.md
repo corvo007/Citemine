@@ -1,6 +1,34 @@
 # 桌面版与 CLI 一键配置 MCP
 
-状态：12-05 记入待办，未排期。用户提出在桌面版与 CLI 里帮用户把 CiteMine 的 MCP 写进本机 AI 助手的配置，做法参照 Magpie 等应用，不另行设计。
+状态：12-06 已实施并经 3 轮 RBD 深度审计加固与验证通过（Windows MSIX 与 Linux 实机尚未手测）。
+
+## 12-06 实施与 RBD 审计加固记录
+
+对照 `yetone/magpie`（MIT）、`farion1231/cc-switch`、`neondatabase/add-mcp`、`jlowin/fastmcp` 与 `zed-industries/zed` 源码及官方文档落地以下能力：
+
+1. **支持 10 家主流 AI 助手**（`src/Types/McpSetup.ts`、`src/Lib/Mcp/Setup.ts`）：
+   - Claude Code（`~/.claude.json`，支持 `CLAUDE_CONFIG_DIR`）
+   - Claude Desktop（macOS / Linux 支持 `XDG_CONFIG_HOME` / Windows 经典版与 MSIX/Store 虚拟化路径 `Packages/Claude_*/LocalCache/Roaming/Claude`、`AnthropicPBC.Claude_*`）
+   - Codex（`~/.codex/config.toml`，支持 `CODEX_HOME`，`smol-toml` 校验 + 多行字符串状态机 + 保留用户自定义字段）
+   - OpenCode（支持 `OPENCODE_CONFIG`、`OPENCODE_CONFIG_DIR`、`XDG_CONFIG_HOME`、`opencode.jsonc` 及 V1 `mcp.<name>` / V2 `mcp.servers.<name>` 双布局）
+   - Cursor（`~/.cursor/mcp.json`）
+   - Gemini CLI（`~/.gemini/settings.json`，支持 `GEMINI_CLI_HOME`）
+   - Antigravity（`~/.gemini/config/mcp_config.json`，兼容 0 字节文件）
+   - Zed（`~/.config/zed/settings.json` / `%APPDATA%\Zed\settings.json`，支持 `FLATPAK_XDG_CONFIG_HOME`、`XDG_CONFIG_HOME`，键 `context_servers`，保护扩展自管条目为 `conflict`）
+   - VS Code（`Code/User/mcp.json`，顶层键 `servers`）
+   - Windsurf（`~/.codeium/windsurf/mcp_config.json`）
+2. **文件写入与并发安全**（`src/Lib/Fs/AtomicWrite.ts`、`src/Lib/Mcp/ConfigFile.ts`）：
+   - `jsonc-parser` 无损手术式编辑（保留注释/缩进/键序，处理纯注释文件、重复键、单键尾逗号删除 `{ , }`）；UTF-8 BOM 与 CRLF 保留。
+   - 悬空 symlink 链式解析（`lstat` + `readlink`）、硬链接原地安全写、权限保留（新建 `~/.claude.json` 设 `0o600`）、写后 `fsyncSync`、Windows `EPERM`/`EBUSY`/`EACCES` 退避重试与失败 `.tmp` 清理。
+   - 备份集中存放于 `<installDir>/mcp-backups/<clientId>/`（`0o700` 目录、`0o600` 文件、毫秒+序号防撞、保留最近 20 份轮转）。
+   - Claude Code 异步非阻塞 `<realpath>.lock` 目录锁（不阻塞事件循环，2 s 续期、10 s 过期接管）。
+   - `outdated` 更新仅替换传输字段，保留用户手动添加的 `env` / `tool_timeout_sec` / `disabledTools`；`uninstall` 同样拦截 `conflict`。
+   - 拦截 macOS `/AppTranslocation/` 与 `/Volumes/` 临时路径，跳过自动同步。
+3. **入口与验证**：
+   - CLI（`src/Entry.ts`、`src/CLI/Mcp.ts`）：`citemine mcp`（无子命令）或 `citemine --mcp` 启动 stdio 服务；新增 `citemine mcp status`、`citemine mcp install [clients...] [--force]`、`citemine mcp uninstall [clients...] [--force]`、`citemine mcp json`。
+   - API（`src/Routes/Daemon.ts`）：`GET /api/daemon/mcp-clients`、`POST /api/daemon/mcp-clients`，远程/容器/临时路径返回 `available: false` 与 403；本机 SEA 启动自动静默同步 `outdated` 路径（`src/Server.ts`）。
+   - UI（`frontend/src/Features/Mcp/McpClientsPanel.tsx`、`frontend/src/Pages/Settings/SectionsMcp.tsx`）：支持自动监测、单行部分写入、顶部「全部一键配置（N）」批量写入、复制标准 JSON 兜底、冲突二次确认及 `compact` 引导复用模式。
+   - 验证：`yarn typecheck` / `yarn typecheck:desktop`、`yarn lint` / `yarn lint:desktop`、`yarn test:frontend`（82 文件 338 测试，含 `McpClientsPanel.test.tsx` 3/3）、`yarn test:desktop` 冒烟，以及 10 家助手边界脚本 + 本机 `tsx src/Entry.ts mcp status` 全部通过。
 
 ## 为什么
 

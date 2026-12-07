@@ -1,30 +1,42 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { dirname, join } from "node:path";
-import { resolveDataDir } from "@/Lib/Paths";
+import { join } from "node:path";
+import { writeFileAtomicSync } from "@/Lib/Fs/AtomicWrite";
+import { log } from "@/Lib/Logger";
+import { resolveTelemetryDir } from "@/Lib/Paths";
 import { telemetryStateSchema, type TelemetryState } from "@/Types/Telemetry";
 
+let ephemeralInstallId: string | null = null;
+
 /**
- * This installation's telemetry consent and identity, in its own file beside the database: a settings
- * preset copied to another machine must not carry the install ID or the consent with it.
+ * This installation's telemetry consent and identity, kept in the fixed per-install telemetry
+ * directory: changing or copying a data directory must not carry or reset install ID or consent.
  */
 export function telemetryStatePath(): string {
-  return join(resolveDataDir(), "telemetry.json");
+  return join(resolveTelemetryDir(), "telemetry.json");
 }
 
 export function readTelemetryState(): TelemetryState {
   const path = telemetryStatePath();
   if (!existsSync(path)) return telemetryStateSchema.parse({});
-  return telemetryStateSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+  try {
+    return telemetryStateSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+  } catch (err) {
+    log.warn({ module: "Telemetry", path, err }, "Telemetry state file could not be read; using defaults");
+    return telemetryStateSchema.parse({});
+  }
 }
 
 function writeTelemetryState(state: TelemetryState): TelemetryState {
   const path = telemetryStatePath();
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(telemetryStateSchema.parse(state), null, 2), "utf8");
-  renameSync(tmp, path);
-  return state;
+  const validated = telemetryStateSchema.parse(state);
+  try {
+    writeFileAtomicSync(path, `${JSON.stringify(validated, null, 2)}\n`);
+  } catch (err) {
+    // A read-only $HOME (e.g. restricted systemd service) must never crash CiteMine startup.
+    log.warn({ module: "Telemetry", path, err }, "Telemetry state could not be persisted");
+  }
+  return validated;
 }
 
 export function updateTelemetryState(patch: Partial<TelemetryState>): TelemetryState {
@@ -35,7 +47,9 @@ export function updateTelemetryState(patch: Partial<TelemetryState>): TelemetryS
 export function ensureInstallId(): string {
   const state = readTelemetryState();
   if (state.installId != null) return state.installId;
+  if (ephemeralInstallId != null) return ephemeralInstallId;
   const installId = randomUUID();
+  ephemeralInstallId = installId;
   writeTelemetryState({ ...state, installId });
   return installId;
 }

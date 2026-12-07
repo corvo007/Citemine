@@ -13,6 +13,12 @@ const HEALTH_STATUS_KEYS: Record<HealthResult["status"], string> = {
 const HEALTH_REASON_KEYS: Record<HealthReason, string> = {
   missing_base_url: "settings.healthMissingBaseUrl",
   no_match: "settings.healthNoMatch",
+  rate_limited: "network.statusRateLimited",
+  timeout: "network.statusTimeout",
+  tls_error: "network.statusTlsError",
+  proxy_error: "network.statusProxyError",
+  captive_portal: "network.statusCaptivePortal",
+  transient: "network.statusUnreachable",
 };
 
 export function HealthSection({

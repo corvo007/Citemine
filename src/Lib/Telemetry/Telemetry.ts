@@ -344,5 +344,6 @@ export async function shutdownTelemetry(): Promise<void> {
   await Promise.allSettled([mixpanel?.close(SHUTDOWN_FLUSH_MS), closeSentry(SHUTDOWN_FLUSH_MS)]);
   mixpanel = null;
   started = false;
-  notify(false);
+  // Do NOT call notify(false) here: notify(false) represents user opt-out and drops queued run files.
+  // On graceful daemon shutdown, pending outbox files must stay on disk for the next launch to flush.
 }

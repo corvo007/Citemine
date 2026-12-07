@@ -13,6 +13,7 @@ import {
   saveRetrieval,
   saveIngestion,
   saveDeepResearch,
+  saveNetwork,
   saveZotero,
   listPresets,
   getPreset,
@@ -33,6 +34,7 @@ import {
   retrievalBodySchema,
   ingestionBodySchema,
   deepResearchBodySchema,
+  networkBodySchema,
   presetActionSchema,
   settingsHealthcheckBodySchema,
   modelDiscoveryBodySchema,
@@ -41,7 +43,7 @@ import {
 import type { HealthResult, ModelDiscoveryResponse, SettingsHealthcheckResponse, SettingsResponse } from "@/Types/Api";
 import { discoverLlmModels } from "@/Providers/LLM/Discovery";
 import { testLlmModel } from "@/Services/LlmDiagnostics";
-import { getZoteroStatus } from "@/Services/Zotero";
+import { checkEmbeddingDraft, checkRerankerDraft, probeNetworkTargets } from "@/Services/NetworkProbe";
 import { probeSearchProvider } from "@/Services/Online/SearchDispatch";
 
 export const settingsRoute = new Hono();
@@ -86,9 +88,6 @@ settingsRoute.get(
 // ─── Per-page POST endpoints ───
 
 settingsRoute.post("/zotero", zValidator("json", zoteroConfigSchema), (c) => c.json(saveZotero(c.req.valid("json"))));
-settingsRoute.post("/zotero/test", zValidator("json", zoteroConfigSchema), async (c) =>
-  c.json(await getZoteroStatus(c.req.valid("json"))),
-);
 
 settingsRoute.post(
   "/providers",
@@ -311,9 +310,15 @@ settingsRoute.post(
   }),
   zValidator("json", settingsHealthcheckBodySchema),
   async (c) => {
-    const { targets } = c.req.valid("json");
+    const { targets, proxy, embedding, reranker } = c.req.valid("json");
     const s = getSettings();
     const tasks: Array<Promise<HealthResult>> = [];
+    const results: HealthResult[] = [];
+
+    // Explicit `targets: ["network"]` probes key external endpoints with saved or candidate proxy.
+    if (targets.includes("network")) {
+      results.push(...(await probeNetworkTargets(proxy, c.req.raw.signal)));
+    }
 
     if (wantsTarget(targets, "llm")) {
       for (const provider of s.llmProviders.filter((p) => p.enabled !== false)) {
@@ -333,37 +338,45 @@ settingsRoute.post(
     }
 
     if (wantsTarget(targets, "embedding")) {
-      tasks.push(
-        s.embedding.baseUrl.length === 0
-          ? Promise.resolve({
-              service: "embedding",
-              status: "error",
-              error: "Missing baseUrl",
-              reason: "missing_base_url",
-            })
-          : checkUrl(
-              "embedding",
-              `${s.embedding.baseUrl.replace(/\/$/, "")}/models`,
-              s.embedding.apiKey.length > 0 ? { Authorization: `Bearer ${s.embedding.apiKey}` } : undefined,
-            ),
-      );
+      if (embedding != null) {
+        tasks.push(checkEmbeddingDraft(embedding, c.req.raw.signal));
+      } else {
+        tasks.push(
+          s.embedding.baseUrl.length === 0
+            ? Promise.resolve({
+                service: "embedding",
+                status: "error",
+                error: "Missing baseUrl",
+                reason: "missing_base_url",
+              })
+            : checkUrl(
+                "embedding",
+                `${s.embedding.baseUrl.replace(/\/$/, "")}/models`,
+                s.embedding.apiKey.length > 0 ? { Authorization: `Bearer ${s.embedding.apiKey}` } : undefined,
+              ),
+        );
+      }
     }
 
     if (wantsTarget(targets, "reranker")) {
-      tasks.push(
-        s.reranker.baseUrl.length === 0
-          ? Promise.resolve({
-              service: "reranker",
-              status: "error",
-              error: "Missing baseUrl",
-              reason: "missing_base_url",
-            })
-          : checkUrl(
-              "reranker",
-              `${s.reranker.baseUrl.replace(/\/$/, "")}/models`,
-              s.reranker.apiKey.length > 0 ? { Authorization: `Bearer ${s.reranker.apiKey}` } : undefined,
-            ),
-      );
+      if (reranker != null) {
+        tasks.push(checkRerankerDraft(reranker, c.req.raw.signal));
+      } else {
+        tasks.push(
+          s.reranker.baseUrl.length === 0
+            ? Promise.resolve({
+                service: "reranker",
+                status: "error",
+                error: "Missing baseUrl",
+                reason: "missing_base_url",
+              })
+            : checkUrl(
+                "reranker",
+                `${s.reranker.baseUrl.replace(/\/$/, "")}/models`,
+                s.reranker.apiKey.length > 0 ? { Authorization: `Bearer ${s.reranker.apiKey}` } : undefined,
+              ),
+        );
+      }
     }
 
     if (wantsTarget(targets, "search")) {
@@ -384,7 +397,7 @@ settingsRoute.post(
       }
     }
 
-    if (tasks.length === 0) {
+    if (tasks.length === 0 && results.length === 0) {
       tasks.push(
         Promise.resolve({
           service: targets.join(","),
@@ -395,7 +408,7 @@ settingsRoute.post(
       );
     }
 
-    const results = await Promise.all(tasks);
+    results.push(...(await Promise.all(tasks)));
     const payload: SettingsHealthcheckResponse = {
       results,
       summary: {
@@ -434,6 +447,18 @@ settingsRoute.post(
   }),
   zValidator("json", modelTestBodySchema),
   async (c) => c.json(await testLlmModel(c.req.valid("json"), c.req.raw.signal)),
+);
+
+// ─── Network & Global Proxy ───
+settingsRoute.post(
+  "/network",
+  describeRoute({
+    tags: ["Settings"],
+    summary: "Save global outbound HTTP/SOCKS5 proxy settings and hot-reload clients",
+    responses: { 200: { description: "Saved network settings" } },
+  }),
+  zValidator("json", networkBodySchema),
+  (c) => c.json(saveNetwork(c.req.valid("json"))),
 );
 
 // ─── Presets ───

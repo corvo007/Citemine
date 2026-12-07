@@ -23,10 +23,12 @@ await new Promise((resolve) => listener.listen(0, "127.0.0.1", resolve));
 const port = listener.address().port;
 await new Promise((resolve) => listener.close(resolve));
 const dataDir = join(work, "data");
+const installDir = join(work, "install");
 const idleTimeoutMs = 15_000;
 const env = {
   ...process.env,
   CITEMINE_DATA_DIR: dataDir,
+  CITEMINE_INSTALL_DIR: installDir,
   CITEMINE_PORT: String(port),
   PORT: String(port),
   CITEMINE_IDLE_TIMEOUT: String(idleTimeoutMs),

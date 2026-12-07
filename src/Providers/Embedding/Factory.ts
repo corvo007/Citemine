@@ -5,7 +5,10 @@ import { VLLMMessagesEmbedding } from "./VLLMMessages";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { countedEmbedding } from "./Counted";
 
-export function createEmbeddingProvider(config: EmbeddingConfig): EmbeddingProvider {
+export function createEmbeddingProvider(
+  config: EmbeddingConfig,
+  options?: { detectDimensions?: boolean },
+): EmbeddingProvider {
   const url = URL.parse(config.baseUrl.trim());
   if (url == null || !["http:", "https:"].includes(url.protocol)) {
     throw new BadRequestError(
@@ -14,16 +17,16 @@ export function createEmbeddingProvider(config: EmbeddingConfig): EmbeddingProvi
     );
   }
   config = { ...config, baseUrl: config.baseUrl.trim().replace(/\/+$/, "") };
-  return countedEmbedding(createProvider(config), config);
+  return countedEmbedding(createProvider(config, options), config);
 }
 
-function createProvider(config: EmbeddingConfig): EmbeddingProvider {
+function createProvider(config: EmbeddingConfig, options?: { detectDimensions?: boolean }): EmbeddingProvider {
   switch (config.provider) {
     case "vllm":
       return new VLLMMessagesEmbedding(config);
     case "openai":
-      return new OpenAICompatibleEmbedding(config);
+      return new OpenAICompatibleEmbedding(config, "openai-embedding", options);
     case "siliconflow":
-      return new OpenAICompatibleEmbedding(config, "siliconflow-embedding");
+      return new OpenAICompatibleEmbedding(config, "siliconflow-embedding", options);
   }
 }

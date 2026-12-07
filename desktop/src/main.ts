@@ -12,6 +12,12 @@ const profile = app.commandLine.getSwitchValue("user-data-dir");
 if (profile.length > 0) {
   mkdirSync(profile, { recursive: true });
   app.setPath("userData", profile);
+} else {
+  // Keep Chromium's userData separate from CiteMine's default data directory (`citemine`)
+  // so case-insensitive APFS/NTFS filesystems never mix browser caches with app.db/lancedb.
+  const shellUserData = join(app.getPath("appData"), "CiteMine-Shell");
+  mkdirSync(shellUserData, { recursive: true });
+  app.setPath("userData", shellUserData);
 }
 let window: BrowserWindow | null = null;
 let windowOrigin = "";
@@ -168,10 +174,51 @@ if (!app.requestSingleInstanceLock()) {
     .whenReady()
     .then(async () => {
       Menu.setApplicationMenu(applicationMenu(shellLanguage(app.getPreferredSystemLanguages())));
+      const isTrustedPageEvent = (event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean => {
+        const fromMainFrame =
+          window != null &&
+          event.sender === window.webContents &&
+          event.senderFrame === window.webContents.mainFrame;
+        return fromMainFrame && URL.parse(event.senderFrame?.url ?? "")?.origin === windowOrigin;
+      };
       ipcMain.on("citemine:language-changed", (event, language: unknown) => {
-        const fromPage = window != null && event.sender === window.webContents;
-        if (!fromPage || URL.parse(event.senderFrame?.url ?? "")?.origin !== windowOrigin) return;
+        if (!isTrustedPageEvent(event)) return;
         Menu.setApplicationMenu(applicationMenu(shellLanguage([language])));
+      });
+      ipcMain.handle("citemine:pick-directory", async (event, defaultPath: unknown): Promise<string | null> => {
+        if (!isTrustedPageEvent(event) || window == null) return null;
+        const parsedPath = z.string().min(1).safeParse(defaultPath);
+        const result = await dialog.showOpenDialog(window, {
+          properties: ["openDirectory", "createDirectory"],
+          ...(parsedPath.success ? { defaultPath: parsedPath.data } : {}),
+        });
+        if (result.canceled || result.filePaths.length === 0) return null;
+        return result.filePaths[0] ?? null;
+      });
+      ipcMain.handle("citemine:restart-app", async (event): Promise<void> => {
+        if (!isTrustedPageEvent(event)) return;
+        // Ask the current daemon to shut down cleanly if idle so it flushes SQLite WAL and frees port 3000.
+        if (windowOrigin.length > 0) {
+          try {
+            await fetch(`${windowOrigin}/shutdown/idle`, {
+              method: "POST",
+              signal: AbortSignal.timeout(2_500),
+            });
+          } catch {
+            /* daemon may already be stopping or busy; proceed with relaunch */
+          }
+        }
+        // Release the single-instance lock before relaunching so the new instance never exits on a race.
+        app.releaseSingleInstanceLock();
+        const appImage = process.platform === "linux" ? process.env["APPIMAGE"] : undefined;
+        setImmediate(() => {
+          if (appImage != null && appImage.length > 0) {
+            app.relaunch({ execPath: appImage, args: process.argv.slice(1) });
+          } else {
+            app.relaunch();
+          }
+          app.exit(0);
+        });
       });
       powerMonitor.on("resume", () => {
         if (window != null && !window.isDestroyed()) void recover(window, window.webContents.getURL(), false);

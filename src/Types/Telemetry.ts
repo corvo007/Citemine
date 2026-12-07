@@ -6,7 +6,7 @@ import { z } from "zod";
  * Credentials are removed before sending (Lib/Telemetry/Scrub.ts).
  */
 
-/** `<dataDir>/telemetry.json`: this installation's preference and identity, kept apart from settings presets. */
+/** `<telemetryDir>/telemetry.json`: this installation's preference and identity, fixed outside the data directory. */
 export const telemetryStateSchema = z.object({
   /** Random, created on first start; never derived from the machine or the user. */
   installId: z.string().uuid().nullable().default(null),

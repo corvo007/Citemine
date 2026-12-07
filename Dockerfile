@@ -2,7 +2,7 @@
 FROM node:22-bookworm-slim AS node
 FROM ubuntu:24.04 AS base
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates libstdc++6 libssl3t64 \
+    ca-certificates libcurl4t64 libstdc++6 libssl3t64 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 citemine \
     && useradd --uid 10001 --gid 10001 --create-home citemine \
@@ -24,6 +24,7 @@ ARG CITEMINE_COMMIT_HASH=""
 # Telemetry keys for official images only (scripts/build-meta.mjs); a self-built image sends nothing.
 ARG CITEMINE_SENTRY_DSN=""
 ARG CITEMINE_MIXPANEL_TOKEN=""
+ARG CITEMINE_RUN_COLLECTOR_URL=""
 # No local models in the image: the app downloads them into /data/models on first use
 # (resources/local-models.json); an offline host mounts them and sets CITEMINE_MODELS_DIR.
 RUN node scripts/package.mjs
@@ -31,7 +32,7 @@ RUN node scripts/package.mjs
 FROM base AS runtime
 WORKDIR /app
 COPY --from=build /app/release/citemine/ ./
-ENV CITEMINE_DATA_DIR=/data CITEMINE_HOST=0.0.0.0 PORT=3000 CITEMINE_FORCE_CPU=1
+ENV CITEMINE_DATA_DIR=/data CITEMINE_HOST=0.0.0.0 PORT=3000 CITEMINE_FORCE_CPU=1 CITEMINE_IN_CONTAINER=1
 USER citemine
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \

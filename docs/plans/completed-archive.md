@@ -116,6 +116,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 一键配置 MCP（12-06） | **已实现并经 RBD 深度审计加固**。支持 10 家主流 AI 助手（Claude Code、Claude Desktop 含 Windows MSIX、Codex、OpenCode v1/v2、Cursor、Gemini CLI、Antigravity、Zed、VS Code、Windsurf），提供 CLI（`citemine mcp status/install/uninstall/json`）、后端 API 与设置页/引导可复用面板（自动监测、单行部分写入、一键全部配置与复制标准 JSON）；含 JSONC 无损编辑、非阻塞 Claude 锁、集中备份轮转、Windows 原子写重试、悬空软链/硬链接保护、更新保留自定义字段与 macOS App Translocation 拦截。类型检查、lint、前端 338 项单测、桌面冒烟与 10 客户端边界脚本通过；Windows MSIX 与 Linux 未实机手测 | [设计与验证](2026-12-05-one-click-mcp-setup.md) |
 | 开源路线与架构边界决策（11-23） | **已定案**。确定完全开源、不做商业化运营：除开发文档外全部代码公开（含获取层与提示词），不实施瘦客户端获取层迁移，不将本地 OCR 后处理迁入原生模块闭源，DR 保留本地运行；`docs/`、私有版 `CLAUDE.md` 与 `rdd` skill 保留私有，策展期刊数据闭源。具体发布执行归入 `CLAUDE.md`「开源发布」 | [开源发布](2026-11-23-open-source-release.md)、[瘦客户端评估](2026-10-26-thin-client-server-acquisition.md) |
 | 模型测试与发现（11-03） | **已修复并部署本机**。选择模型按当前草稿参数真实生成，展示回答与耗时；三种原生协议发现、分页与陈旧结果隔离。11 项前端测试、类型 / lint / 构建、HTTP 协议与异常、真实 OpenAI / Anthropic 页面和 API、弱模型 MCP 黑盒通过；Gemini 中转实际报账号迁移，协议用本地服务验证 | [实现与验证](2026-11-03-model-test-and-discovery.md) |
 | 启动服务发现与占用提示（11-04） | **已完成并重制 macOS arm64 安装包**。动态端口发现、资料库所有权、结构化错误；缺少 i18n 的共享启动层及原生壳采用英文。源码 / bundle / portable / SEA、四种 MCP stdio 入口、原生英文弹窗、8 项桌面 smoke 和 6 项前端 i18n 测试通过；Docker 配置已核对，Windows / Linux 待对应环境验证 | [实现与验证](2026-11-04-startup-discovery.md) |
