@@ -20,6 +20,37 @@ async function maxTokens(config: LlmProvider): Promise<number> {
   return capabilities.maxOutputTokens;
 }
 
+const EPHEMERAL_CACHE: AnthropicSDK.CacheControlEphemeral = { type: "ephemeral" };
+
+function cachedSystemBlocks(system: string): AnthropicSDK.TextBlockParam[] | undefined {
+  if (system.length === 0) return undefined;
+  return [{ type: "text", text: system, cache_control: EPHEMERAL_CACHE }];
+}
+
+/** Mark the last cacheable user/tool_result block so multi-turn loops reuse the full prefix cache. */
+function withTrailingCacheControl(msgs: AnthropicSDK.MessageParam[]): AnthropicSDK.MessageParam[] {
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const msg = msgs[i];
+    if (msg == null || msg.role !== "user") continue;
+    if (typeof msg.content === "string") {
+      if (msg.content.length === 0) continue;
+      return [
+        ...msgs.slice(0, i),
+        { role: "user", content: [{ type: "text", text: msg.content, cache_control: EPHEMERAL_CACHE }] },
+        ...msgs.slice(i + 1),
+      ];
+    }
+    const lastIdx = msg.content.length - 1;
+    const lastBlock = msg.content[lastIdx];
+    if (lastBlock != null && (lastBlock.type === "text" || lastBlock.type === "tool_result")) {
+      const updated = [...msg.content];
+      updated[lastIdx] = { ...lastBlock, cache_control: EPHEMERAL_CACHE };
+      return [...msgs.slice(0, i), { role: "user", content: updated }, ...msgs.slice(i + 1)];
+    }
+  }
+  return msgs;
+}
+
 // ── Message conversion (shared) ───────────────────────────────
 
 function toAnthropicMessages(nonSystem: ChatMessage[]): AnthropicSDK.MessageParam[] {
@@ -90,8 +121,11 @@ function getRefusalError(response: unknown, model: string): ProviderError | unde
 function emitStreamUsage(event: AnthropicSDK.MessageStreamEvent, onUsage: OnUsage): void {
   if (event.type !== "message_delta") return;
   const u = event.usage;
+  const cacheRead = u.cache_read_input_tokens ?? 0;
+  const cacheCreation = u.cache_creation_input_tokens ?? 0;
   onUsage({
-    inputTokens: u.input_tokens ?? 0,
+    // Anthropic reports non-cached input_tokens separately; sum them to match OpenAI/DeepSeek semantics.
+    inputTokens: (u.input_tokens ?? 0) + cacheRead + cacheCreation,
     outputTokens: u.output_tokens,
     ...(u.cache_read_input_tokens != null ? { cachedInputTokens: u.cache_read_input_tokens } : {}),
     ...(u.cache_creation_input_tokens != null ? { cacheCreationTokens: u.cache_creation_input_tokens } : {}),
@@ -133,11 +167,12 @@ export const adapter: LlmAdapter = {
   async *streamHistory(messages, config, signal, onUsage, onFinish) {
     const { system, nonSystem } = splitSystem(messages);
     const client = new AnthropicSDK({ apiKey: config.apiKey, baseURL: config.baseUrl });
+    const systemBlocks = cachedSystemBlocks(system);
     const stream = client.messages.stream(
       {
         model: config.model,
-        system,
-        messages: toAnthropicMessages(nonSystem),
+        ...(systemBlocks != null ? { system: systemBlocks } : {}),
+        messages: withTrailingCacheControl(toAnthropicMessages(nonSystem)),
         max_tokens: await maxTokens(config),
         ...(config.temperature != null ? { temperature: config.temperature } : {}),
       },
@@ -163,18 +198,20 @@ export const adapter: LlmAdapter = {
   async chatWithTools(messages, tools, config, signal, onText, onReasoning) {
     const { system, nonSystem } = splitSystem(messages);
     const client = new AnthropicSDK({ baseURL: config.baseUrl, apiKey: config.apiKey });
+    const systemBlocks = cachedSystemBlocks(system);
 
     const stream = client.messages.stream(
       {
         model: config.model,
         max_tokens: await maxTokens(config),
         ...(config.temperature != null ? { temperature: config.temperature } : {}),
-        system,
-        messages: toAnthropicMessages(nonSystem),
-        tools: tools.map((t) => ({
+        ...(systemBlocks != null ? { system: systemBlocks } : {}),
+        messages: withTrailingCacheControl(toAnthropicMessages(nonSystem)),
+        tools: tools.map((t, idx) => ({
           name: t.name,
           description: t.description,
           input_schema: t.parameters as AnthropicSDK.Tool.InputSchema,
+          ...(idx === tools.length - 1 ? { cache_control: EPHEMERAL_CACHE } : {}),
         })),
       },
       { signal },
@@ -204,19 +241,22 @@ export const adapter: LlmAdapter = {
       .filter((b): b is AnthropicSDK.ToolUseBlock => b.type === "tool_use")
       .map((b) => ({ id: b.id, name: b.name, arguments: JSON.stringify(b.input) }));
 
+    const cacheRead = resp.usage.cache_read_input_tokens ?? 0;
+    const cacheCreation = resp.usage.cache_creation_input_tokens ?? 0;
     return {
       type: (toolCalls.length > 0 ? "tool_calls" : "text") as "text" | "tool_calls",
       text,
       toolCalls,
       stopReason: normalizeStopReason(resp.stop_reason ?? "end_turn"),
       usage: {
-        inputTokens: resp.usage.input_tokens,
+        // Anthropic reports non-cached input_tokens separately; sum them so utilization & cache hit % match OpenAI/DeepSeek.
+        inputTokens: resp.usage.input_tokens + cacheRead + cacheCreation,
         outputTokens: resp.usage.output_tokens,
-        ...("cache_read_input_tokens" in resp.usage
-          ? { cachedInputTokens: (resp.usage as unknown as Record<string, number>).cache_read_input_tokens }
+        ...(resp.usage.cache_read_input_tokens != null
+          ? { cachedInputTokens: resp.usage.cache_read_input_tokens }
           : {}),
-        ...("cache_creation_input_tokens" in resp.usage
-          ? { cacheCreationTokens: (resp.usage as unknown as Record<string, number>).cache_creation_input_tokens }
+        ...(resp.usage.cache_creation_input_tokens != null
+          ? { cacheCreationTokens: resp.usage.cache_creation_input_tokens }
           : {}),
       },
     };

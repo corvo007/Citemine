@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import OpenAISDK from "openai";
 import { ProviderError } from "@/Lib/Errors/ApiError";
 import { openAIBaseUrl } from "@/Lib/Models/OpenAIEndpoint";
@@ -53,6 +54,21 @@ export const adapter: LlmAdapter = {
   },
 };
 
+/** Stable cache shard key for concurrent siblings & multi-turn loops sharing the same system prompt + tools. */
+function buildPromptCacheKey(messages: ChatMessage[], tools: ToolSpec[], model: string): string | undefined {
+  const systemText = messages.find((m) => m.role === "system")?.content ?? "";
+  if (tools.length === 0 && messages.length <= 2 && systemText.length < 1000) return undefined;
+  const hash = createHash("sha256")
+    .update(model)
+    .update("\0")
+    .update(systemText)
+    .update("\0")
+    .update(tools.map((t) => t.name).join(","))
+    .digest("hex")
+    .slice(0, 24);
+  return `cm-${hash}`;
+}
+
 /** One streaming path for quick answers, writer history and tool turns. */
 async function* responseTurn(
   messages: ChatMessage[],
@@ -63,10 +79,12 @@ async function* responseTurn(
 ): AsyncGenerator<string, LlmToolResponse, undefined> {
   const client = new OpenAISDK({ baseURL: openAIBaseUrl(config.baseUrl), apiKey: config.apiKey });
   const thinking = config.thinking;
+  const promptCacheKey = buildPromptCacheKey(messages, tools, config.model);
   const stream = await client.responses.create(
     {
       model: config.model,
       input: toResponseInput(messages),
+      ...(promptCacheKey != null ? { prompt_cache_key: promptCacheKey } : {}),
       ...(config.maxTokens != null ? { max_output_tokens: config.maxTokens } : {}),
       ...(config.temperature != null ? { temperature: config.temperature } : {}),
       // Native reasoning uses effort instead of the compatible vendors' `thinking` field.
