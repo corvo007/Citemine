@@ -1,4 +1,4 @@
-import { sqlite, db, getLanceDb, DATA_DIR } from "@/DB/Client";
+import { sqlite, db, getLanceDb, invalidateLanceTableCache, DATA_DIR } from "@/DB/Client";
 import { settings, works, libraries } from "@/DB/Schema";
 import { storedSettingsSchema } from "@/Types/Settings";
 import { DEFAULT_STORED_SETTINGS } from "@/Lib/DefaultSettings";
@@ -166,6 +166,7 @@ async function ensureCrossStoreConsistency(): Promise<void> {
   if (worksCount === 0) {
     for (const tbl of tableNames.filter((t) => t === "embeddings" || t === "embeddings_shadow")) {
       await lanceDb.dropTable(tbl);
+      invalidateLanceTableCache(tbl);
       log.info({ module: "DB" }, `Dropped stale LanceDB table '${tbl}' (SQLite was reset)`);
     }
   }
@@ -177,6 +178,7 @@ async function ensureCrossStoreConsistency(): Promise<void> {
     const table = await lanceDb.openTable(activeTable);
     await ensureIndexes(table, activeTable);
     await compactTable(table, activeTable);
+    invalidateLanceTableCache(activeTable);
   }
 }
 

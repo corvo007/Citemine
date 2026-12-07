@@ -43,6 +43,7 @@ export { sqlite };
 // --- LanceDB (lazy connection, self-healing on failure) ---
 
 let lancePromise: Promise<lancedb.Connection> | null = null;
+const lanceTableCache = new Map<string, Promise<lancedb.Table | null>>();
 
 export function getLanceDb(): Promise<lancedb.Connection> {
   if (lancePromise != null) return lancePromise;
@@ -53,4 +54,35 @@ export function getLanceDb(): Promise<lancedb.Connection> {
     if (lancePromise === p) lancePromise = null;
   });
   return p;
+}
+
+/**
+ * Open and cache a LanceDB read handle for `tableName` (returns null when the table does not exist yet).
+ * LanceDB handles pin a manifest snapshot, so every write, delete, index rebuild, or table drop MUST
+ * call `invalidateLanceTableCache()` so subsequent reads open the updated manifest.
+ */
+export function getCachedLanceTable(tableName: string): Promise<lancedb.Table | null> {
+  const cached = lanceTableCache.get(tableName);
+  if (cached != null) return cached;
+  const pending = (async (): Promise<lancedb.Table | null> => {
+    const lanceDb = await getLanceDb();
+    const names = await lanceDb.tableNames();
+    return names.includes(tableName) ? lanceDb.openTable(tableName) : null;
+  })();
+  lanceTableCache.set(tableName, pending);
+  pending.then(
+    (table) => {
+      if (table == null && lanceTableCache.get(tableName) === pending) lanceTableCache.delete(tableName);
+    },
+    () => {
+      if (lanceTableCache.get(tableName) === pending) lanceTableCache.delete(tableName);
+    },
+  );
+  return pending;
+}
+
+/** Invalidate cached LanceDB read handle(s) after any write, delete, index rebuild, or table swap. */
+export function invalidateLanceTableCache(tableName?: string): void {
+  if (tableName == null) lanceTableCache.clear();
+  else lanceTableCache.delete(tableName);
 }

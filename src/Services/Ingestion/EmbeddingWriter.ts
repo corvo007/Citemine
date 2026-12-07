@@ -1,5 +1,5 @@
 import { db, sqlite } from "@/DB/Client";
-import { getLanceDb } from "@/DB/Client";
+import { getLanceDb, invalidateLanceTableCache } from "@/DB/Client";
 import { works } from "@/DB/Schema";
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings, isReindexRequired } from "@/Services/Settings";
@@ -224,6 +224,7 @@ export async function batchEmbedChunk(
               liveRecords.map((r) => ({ ...r })),
             );
           }
+          invalidateLanceTableCache(tableName);
         },
         { label: "LanceDB write", signal },
       );
@@ -321,6 +322,7 @@ async function doRebuildIndex(): Promise<void> {
     config: Index.hnswSq({ distanceType: "cosine" }),
     replace: true,
   });
+  invalidateLanceTableCache(tableName);
   log.info({ module: "Embed" }, "Background HNSW index rebuild complete");
 }
 
@@ -347,6 +349,7 @@ export async function cleanupLanceDbForWorks(workIds: string[]): Promise<Result<
       for (let i = 0; i < workIds.length; i += 500) {
         await table.delete(lanceInFilter("workId", workIds.slice(i, i + 500)));
       }
+      invalidateLanceTableCache(tblName);
     }
     log.info({ module: "Embed" }, `Deleted the LanceDB vectors of ${workIds.length} works`);
     return ok(undefined);

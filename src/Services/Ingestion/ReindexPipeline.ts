@@ -1,4 +1,4 @@
-import { db, sqlite, getLanceDb } from "@/DB/Client";
+import { db, sqlite, getLanceDb, invalidateLanceTableCache } from "@/DB/Client";
 import { settings } from "@/DB/Schema";
 import { eq } from "drizzle-orm";
 import { batchEmbedChunk, acquireIndexBuildLock, releaseIndexBuildLock } from "@/Services/Ingestion/EmbeddingWriter";
@@ -168,6 +168,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
     const names = await lanceDb.tableNames();
     if (names.includes(shadowName)) {
       await lanceDb.dropTable(shadowName);
+      invalidateLanceTableCache(shadowName);
     }
     forgetEmbeddingIdentity(shadowName);
     await createShadowTable(shadowName, embeddingConfig.dimensions);
@@ -402,6 +403,7 @@ export async function runReindex(write: SseWriter, signal: AbortSignal): Promise
         replace: true,
       });
       await activeTable.createIndex("workId", { replace: true });
+      invalidateLanceTableCache(getReadTableName());
       hnswSpan.setAttr("build_time_ms", Date.now() - indexStart);
       log.info(
         { module: "Reindex" },

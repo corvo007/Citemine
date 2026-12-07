@@ -1,7 +1,7 @@
 /** Vector (LanceDB ANN) retrieval for one or several query vectors. */
 
 import { z } from "zod";
-import { getLanceDb } from "@/DB/Client";
+import { getCachedLanceTable } from "@/DB/Client";
 import { createEmbeddingProvider } from "@/Providers/Embedding/Factory";
 import { getSettings } from "@/Services/Settings";
 import {
@@ -54,9 +54,8 @@ export async function annSearchRoutes(
   // or the LanceDB vector table does not exist yet (e.g. cold empty library in hybrid mode).
   const filter = annScopeFilter(scope);
   if (filter == null) return [];
-  const lanceDb = await getLanceDb();
   const tableName = getReadTableName();
-  if (!(await lanceDb.tableNames()).includes(tableName)) return [];
+  if ((await getCachedLanceTable(tableName)) == null) return [];
 
   const provider = createEmbeddingProvider(embeddingSnapshot.config);
 
@@ -121,12 +120,9 @@ export async function annSearchRoutesWithVectors(
   where: string | undefined,
 ): Promise<CandidateEvidence[][]> {
   if (vectors.length === 0) return [];
-  const lanceDb = await getLanceDb();
   const tableName = getReadTableName();
-  const tableNames = await lanceDb.tableNames();
-  if (!tableNames.includes(tableName)) return [];
-
-  const table = await lanceDb.openTable(tableName);
+  const table = await getCachedLanceTable(tableName);
+  if (table == null) return [];
   const perVector = await Promise.all(
     vectors.map((vector) => {
       const query = table.search(vector).limit(limit).select(ANN_RESULT_COLUMNS);
