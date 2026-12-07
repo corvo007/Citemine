@@ -246,6 +246,7 @@ CiteMine 的 Web 界面目前只能从源码跑（后端 `yarn dev` + 前端 Vit
 
 - Windows / Linux：启动后检查，后台下载，退出时安装
 - macOS：`autoDownload = false`，有新版时提示并 `shell.openExternal` 打开 Release 页
+- Docker 与独立命令行版（12-07 用户要求列入待办）：目前没有任何更新提醒，设置 → 关于只有发布页链接，镜像也不发布到镜像仓库，用户只能自己 `git pull` 后重新构建。随阶段 3 一起做：设置 → 关于对照 GitHub Releases 的最新版本，有新版时提示，Docker 下同时给出升级命令（`git pull` 后 `docker compose up -d --build`，数据卷保留，表结构启动时自动迁移）
 
 ### 4.5 CLAUDE.md「Electron 运行时约束」随之修订
 
