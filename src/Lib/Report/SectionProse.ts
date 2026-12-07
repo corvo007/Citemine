@@ -359,7 +359,7 @@ export function validateRevisionProse(
   if (headings.length > maxSections) {
     return {
       text: null,
-      issue: `contains ${headings.length} revised sections; the bounded pass allows at most ${maxSections}`,
+      issue: `contains ${headings.length} revised sections; the bounded pass allows at most ${maxSections}. Drop the ${headings.length - maxSections} lowest-impact of them and return the other ${maxSections} unchanged from what you just wrote; the dropped issues are carried to the next pass, so do not compress them into the sections you keep`,
       completedSections: 0,
       noRevisions: false,
     };
