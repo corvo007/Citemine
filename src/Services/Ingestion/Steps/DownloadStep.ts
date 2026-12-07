@@ -18,6 +18,8 @@ export interface DownloadInput {
   pdfSourceProviders: PdfSourceProviderConfig[];
   downloadProviders: DownloadProviderConfig[];
   acquisitionMode?: "fallback" | "race";
+  /** Restrict execution to headless HTTP downloaders or the browser-extension fallback; defaults to both. */
+  phase?: "all" | "headless" | "browser_only";
 }
 
 export interface DownloadOutput {
@@ -43,47 +45,49 @@ class DownloadStepImpl extends BaseStep<DownloadInput, DownloadOutput | null> {
   }
 
   protected async execute(input: DownloadInput, ctx: StepContext): Promise<DownloadOutput | null> {
-    const { paper, savePath, pdfSourceProviders, acquisitionMode } = input;
+    const { paper, savePath, pdfSourceProviders, acquisitionMode, phase = "all" } = input;
     const downloadProviders = input.downloadProviders.filter((p) => p.provider !== "browser_extension");
     const extension = input.downloadProviders.find((p) => p.provider === "browser_extension" && p.enabled);
     const signal = ctx.signal;
     const traceOpts = ctx.tracer != null ? { tracer: ctx.tracer, pid: ctx.tracerPid, tid: ctx.tracerTid } : undefined;
 
     // Phase 1: Resolve URL — race or fallback based on config
-    const resolve = acquisitionMode === "race" ? resolvePdfUrlRace : resolvePdfUrl;
-    try {
-      const resolved = await resolve(paper, pdfSourceProviders, headCheckPdfUrl, signal, traceOpts);
-      if (resolved != null) {
-        const result = await this.tryDownload(
-          paper,
-          resolved,
-          savePath,
-          pdfSourceProviders,
-          downloadProviders,
-          signal,
-          traceOpts,
+    if (phase !== "browser_only") {
+      const resolve = acquisitionMode === "race" ? resolvePdfUrlRace : resolvePdfUrl;
+      try {
+        const resolved = await resolve(paper, pdfSourceProviders, headCheckPdfUrl, signal, traceOpts);
+        if (resolved != null) {
+          const result = await this.tryDownload(
+            paper,
+            resolved,
+            savePath,
+            pdfSourceProviders,
+            downloadProviders,
+            signal,
+            traceOpts,
+          );
+          if (result != null)
+            return {
+              pdfPath: savePath,
+              provider: result.provider,
+              resolveAttempts: result.resolveAttempts ?? resolved.attempts,
+              downloadAttempts: result.downloadAttempts,
+            };
+        }
+      } catch (error) {
+        signal?.throwIfAborted();
+        if (error instanceof Error && error.name === "AbortError") throw error;
+        log.warn(
+          { module: "DownloadStep" },
+          `Ordinary PDF acquisition failed: ${error instanceof Error ? error.message : String(error)}`,
         );
-        if (result != null)
-          return {
-            pdfPath: savePath,
-            provider: result.provider,
-            resolveAttempts: result.resolveAttempts ?? resolved.attempts,
-            downloadAttempts: result.downloadAttempts,
-          };
       }
-    } catch (error) {
-      signal?.throwIfAborted();
-      if (error instanceof Error && error.name === "AbortError") throw error;
-      log.warn(
-        { module: "DownloadStep" },
-        `Ordinary PDF acquisition failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
     }
 
     // Browser authentication is the final acquisition fallback, after ordinary
     // PDF sources/downloaders are exhausted (including no URL being resolved).
     const articleUrl = paper.landingPageUrl ?? (paper.doi != null ? `https://doi.org/${paper.doi}` : paper.pdfUrl);
-    if (extension != null && articleUrl != null && connectorStatus().connected) {
+    if (phase !== "headless" && extension != null && articleUrl != null && connectorStatus().connected) {
       try {
         const receipt = await downloadUsingBrowser(
           { articleUrl, doi: paper.doi ?? undefined, title: paper.title },

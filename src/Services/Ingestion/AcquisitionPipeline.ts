@@ -1,6 +1,7 @@
 import pMap from "p-map";
-import { fullTextStep } from "@/Services/Ingestion/Steps/FullTextStep";
-import { downloadStep } from "@/Services/Ingestion/Steps/DownloadStep";
+import { fullTextStep, type FullTextOutput } from "@/Services/Ingestion/Steps/FullTextStep";
+import { downloadStep, type DownloadOutput } from "@/Services/Ingestion/Steps/DownloadStep";
+import { raceFullTextAndPdf } from "@/Services/Ingestion/AcquisitionRace";
 import {
   enrichMissingWorkMetadata,
   findExistingWork,
@@ -13,7 +14,7 @@ import { fromStoredLocation, STAGING_DIRS, discardStagedPdf } from "@/Services/I
 import { computeTitleFingerprint } from "@/Lib/Paper/WorkIdentity";
 import { retainAbstractOnly } from "@/Services/Ingestion/MetadataOnly";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
-import type { StepContext } from "@/Lib/Pipeline/BaseStep";
+import type { StepContext, StepResult } from "@/Lib/Pipeline/BaseStep";
 import type { ProviderAttempt } from "@/Lib/Pipeline/ProviderAttempt";
 import type { PipelineItem, AcquisitionTraceEntry } from "@/Services/Ingestion/IngestionPipeline";
 import type { NormalizedPaper } from "@/Types/Retrieval";
@@ -259,16 +260,46 @@ async function processPaper(
     const metadata = paperToIngestionMetadata(paper);
     const ctx = buildStepCtx(workId, libraryId, semaphores, signal, tracer, tid);
     const trace: AcquisitionTraceEntry[] = [];
+    const savePath = join(STAGING_DIRS.online, `${workId}.pdf`);
+    const overlapPdf = config.fullText.enabled && config.fullText.fallbackToPdf && config.acquisitionMode === "race";
 
-    // 2. FullText extraction (via BaseStep — has semaphore + abort + timing)
-    if (config.fullText.enabled) {
-      const ftStart = Date.now();
-      const ftAttempts: ProviderAttempt[] = [];
-      const ftResult = await fullTextStep.run(
+    let ftStart = 0;
+    let ftMs = 0;
+    const ftAttempts: ProviderAttempt[] = [];
+    let ftResult: StepResult<FullTextOutput | null> | null = null;
+    let dlStart = 0;
+    let dlMs = 0;
+    let dlResult: StepResult<DownloadOutput | null> | null = null;
+
+    if (overlapPdf) {
+      const raced = await raceFullTextAndPdf({
+        paper,
+        workId,
+        libraryId,
+        savePath,
+        fullText: config.fullText,
+        fullTextProviders: config.fullTextProviders,
+        pdfSourceProviders: config.pdfSourceProviders,
+        downloadProviders: config.downloadProviders,
+        acquisitionMode: config.acquisitionMode,
+        semaphores,
+        ftAttempts,
+        signal,
+        tracer,
+        tid,
+      });
+      ({ ftStart, ftResult, ftMs, dlStart, dlResult, dlMs } = raced);
+    } else if (config.fullText.enabled) {
+      // 2. FullText extraction (via BaseStep — has semaphore + abort + timing)
+      ftStart = Date.now();
+      ftResult = await fullTextStep.run(
         { paper, globalConfig: config.fullText, providers: config.fullTextProviders, attempts: ftAttempts },
         ctx,
       );
-      const ftMs = Date.now() - ftStart;
+      ftMs = Date.now() - ftStart;
+    }
+
+    if (ftResult != null) {
       if (ftResult.output != null) {
         const src = normalizeProviderUrl(ftResult.output.fullText.sourceUrl);
         trace.push({ provider: `fulltext:${src}`, success: true, durationMs: ftMs });
@@ -313,26 +344,27 @@ async function processPaper(
 
     // 3. PDF download (via BaseStep — has semaphore + abort + timing). The PDF is staged until
     // ingestion moves it into the store; one a stop or a failure leaves staged is removed.
-    const savePath = join(STAGING_DIRS.online, `${workId}.pdf`);
-    const dlStart = Date.now();
-    const dlResult = await downloadStep
-      .run(
-        {
-          paper,
-          savePath,
-          pdfSourceProviders: config.pdfSourceProviders,
-          downloadProviders: config.downloadProviders,
-          acquisitionMode: config.acquisitionMode,
-        },
-        ctx,
-      )
-      .catch((err: unknown) => {
-        discardStagedPdf(savePath); // a stop can land after the file is written
-        throw err;
-      });
-    const dlMs = Date.now() - dlStart;
+    if (dlResult == null && (!config.fullText.enabled || config.fullText.fallbackToPdf)) {
+      dlStart = Date.now();
+      dlResult = await downloadStep
+        .run(
+          {
+            paper,
+            savePath,
+            pdfSourceProviders: config.pdfSourceProviders,
+            downloadProviders: config.downloadProviders,
+            acquisitionMode: config.acquisitionMode,
+          },
+          ctx,
+        )
+        .catch((err: unknown) => {
+          discardStagedPdf(savePath); // a stop can land after the file is written
+          throw err;
+        });
+      dlMs = Date.now() - dlStart;
+    }
 
-    if (dlResult.output != null) {
+    if (dlResult?.output != null) {
       const dlProvider = dlResult.output.provider ?? "download";
       if (dlResult.output.resolveAttempts != null) {
         for (const a of dlResult.output.resolveAttempts) {
@@ -397,26 +429,28 @@ async function processPaper(
       return;
     }
     // A step that threw fell back to null: its error is the record, not "every provider failed".
-    trace.push({
-      provider: "download",
-      success: false,
-      durationMs: dlMs,
-      error: dlResult.error ?? "all_providers_failed",
-      category: "all_providers_failed",
-    });
-    tracer
-      ?.addCompletedSpan("download", dlStart, dlMs, {
-        kind: "tool",
-        pid: PID.ACQUISITION,
-        tid,
-        attrs: {
-          paperId: workId,
-          success: false,
-          error: "all_providers_failed",
-          providers_attempted: trace.map((t) => t.provider),
-        },
-      })
-      .setStatus("error");
+    if (dlResult != null) {
+      trace.push({
+        provider: "download",
+        success: false,
+        durationMs: dlMs,
+        error: dlResult.error ?? "all_providers_failed",
+        category: "all_providers_failed",
+      });
+      tracer
+        ?.addCompletedSpan("download", dlStart, dlMs, {
+          kind: "tool",
+          pid: PID.ACQUISITION,
+          tid,
+          attrs: {
+            paperId: workId,
+            success: false,
+            error: "all_providers_failed",
+            providers_attempted: trace.map((t) => t.provider),
+          },
+        })
+        .setStatus("error");
+    }
 
     // 4. Metadata fallback
     tracer?.event("paper_fallback_metadata", {

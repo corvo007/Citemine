@@ -1,5 +1,6 @@
 /** Europe PMC REST client: search, DOI lookup and PDF links. Used by the PubMed and bioRxiv search providers, the OA-direct PDF source and full-text PMC recovery. */
 import { z } from "zod";
+import { BoundedMap } from "@/Lib/Concurrency/BoundedMap";
 import { parseEach } from "@/Lib/ParseEach";
 import { withRetry } from "@/Lib/Concurrency/Retry";
 import { http } from "@/Lib/HttpClient";
@@ -171,12 +172,27 @@ export function parseEuropePmcResponse(value: unknown): EuropePmcResponse {
 }
 
 const EPMC_BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
+const DOI_CACHE_MAX_ENTRIES = 512;
+const DOI_CACHE_TTL_MS = 10 * 60 * 1000;
 
-/** Shared DOI lookup for acquisition; require an exact DOI match before using a PMCID. */
-export async function lookupEuropePmcByDoi(doi: string, signal?: AbortSignal): Promise<EuropePmcResult | null> {
+interface CachedDoiLookup {
+  result: EuropePmcResult | null;
+  expiresAt: number;
+}
+
+interface InFlightDoiLookup {
+  promise: Promise<EuropePmcResult | null>;
+  controller: AbortController;
+  waiters: number;
+}
+
+const doiLookupCache = new BoundedMap<string, CachedDoiLookup>(DOI_CACHE_MAX_ENTRIES);
+const inFlightDoiLookups = new Map<string, InFlightDoiLookup>();
+
+function fetchEuropePmcByDoi(doi: string, signal: AbortSignal): Promise<EuropePmcResult | null> {
   return withRetry(
     async () => {
-      signal?.throwIfAborted();
+      signal.throwIfAborted();
       const params = new URLSearchParams({
         query: `DOI:"${doi.replace(/"/g, "")}"`,
         format: "json",
@@ -196,6 +212,83 @@ export async function lookupEuropePmcByDoi(doi: string, signal?: AbortSignal): P
       shouldRetry: (err) => err.name !== "AbortError",
     },
   );
+}
+
+/**
+ * Shared DOI lookup for acquisition; require an exact DOI match before using a PMCID.
+ * Caches settled results (including confirmed misses) and coalesces concurrent lookups for the same DOI
+ * so full-text PMC recovery and OA-direct PDF resolution never hit Europe PMC twice for one paper.
+ */
+export async function lookupEuropePmcByDoi(doi: string, signal?: AbortSignal): Promise<EuropePmcResult | null> {
+  signal?.throwIfAborted();
+  const key = doi.trim().toLowerCase();
+  const cached = doiLookupCache.get(key);
+  if (cached != null && cached.expiresAt > Date.now()) return cached.result;
+
+  let entry = inFlightDoiLookups.get(key);
+  if (entry == null) {
+    const controller = new AbortController();
+    const promise = fetchEuropePmcByDoi(doi, controller.signal)
+      .then((result) => {
+        doiLookupCache.set(key, { result, expiresAt: Date.now() + DOI_CACHE_TTL_MS });
+        return result;
+      })
+      .finally(() => {
+        if (inFlightDoiLookups.get(key)?.promise === promise) inFlightDoiLookups.delete(key);
+      });
+    // Prevent unhandled rejections if all waiters detach via abort before the fetch settles.
+    void promise.catch(() => undefined);
+    entry = { promise, controller, waiters: 0 };
+    inFlightDoiLookups.set(key, entry);
+  }
+
+  const active = entry;
+  active.waiters++;
+  let detached = false;
+  const detach = (cancelIfLast: boolean): void => {
+    if (detached) return;
+    detached = true;
+    active.waiters--;
+    if (cancelIfLast && active.waiters <= 0) {
+      const abortErr = new Error("Europe PMC DOI lookup aborted");
+      abortErr.name = "AbortError";
+      active.controller.abort(abortErr);
+    }
+  };
+
+  if (signal == null) {
+    try {
+      return await active.promise;
+    } finally {
+      detach(false);
+    }
+  }
+
+  return new Promise<EuropePmcResult | null>((resolve, reject) => {
+    const onAbort = () => {
+      detach(true);
+      const err = new Error("Europe PMC DOI lookup aborted");
+      err.name = "AbortError";
+      reject(err);
+    };
+    if (signal.aborted) {
+      onAbort();
+      return;
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+    active.promise.then(
+      (result) => {
+        signal.removeEventListener("abort", onAbort);
+        detach(false);
+        resolve(result);
+      },
+      (err: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        detach(false);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      },
+    );
+  });
 }
 
 /** Use explicit PDF links from the API; never construct the legacy pdf=render endpoint. */

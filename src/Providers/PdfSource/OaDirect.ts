@@ -1,4 +1,5 @@
 import type { PdfSourceAdapter } from "./Types";
+import { raceFirstSuccess } from "@/Lib/Concurrency/RaceFirstSuccess";
 import { getPublisherByDoi } from "@/Lib/Paper/DoiPrefix";
 import { http } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
@@ -79,18 +80,18 @@ export const adapter: PdfSourceAdapter<"oa_direct"> = {
       }
     }
 
-    // 2. EuropePMC — covers PubMed/PMC deposited articles (biomedical)
-    const epmcUrl = await tryEuropePmc(doi, signal);
-    if (epmcUrl != null) {
-      log.debug({ module: "OaDirect" }, `EuropePMC hit for ${doi}`);
-      return [epmcUrl];
-    }
-
-    // 3. Semantic Scholar OA — covers many preprints and green OA
-    const s2Url = await trySemanticScholarOa(doi, signal);
-    if (s2Url != null) {
-      log.debug({ module: "OaDirect" }, `S2 OA hit for ${doi}`);
-      return [s2Url];
+    // 2. Race EuropePMC and Semantic Scholar OA in parallel; abort the slower source on first hit.
+    const raceAc = new AbortController();
+    const linkedSignal = signal != null ? AbortSignal.any([signal, raceAc.signal]) : raceAc.signal;
+    const hit = await raceFirstSuccess([
+      tryEuropePmc(doi, linkedSignal).then((url) => (url != null ? { source: "EuropePMC", url } : null)),
+      trySemanticScholarOa(doi, linkedSignal).then((url) => (url != null ? { source: "S2 OA", url } : null)),
+    ]);
+    raceAc.abort();
+    signal?.throwIfAborted();
+    if (hit != null) {
+      log.debug({ module: "OaDirect" }, `${hit.source} hit for ${doi}`);
+      return [hit.url];
     }
 
     return [];
