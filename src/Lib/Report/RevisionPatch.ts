@@ -1,8 +1,7 @@
 /**
- * Pure helpers for targeted DR revision passes:
- * - Computing per-pass section cap from the model's real output token budget
- * - Splicing subsection-level (`###`) revision patches back into their parent `##` chapters
- *   so multi-subsection chapters do not overflow output token limits during revision.
+ * Pure helpers for targeted DR revision passes: splicing subsection-level (`###`) revision patches
+ * back into their parent `##` chapters, so a heavy chapter can be revised by returning only the
+ * subsections that changed, and reading the one valid revision out of an agent's messages.
  */
 
 import { extractMarkdownHeadings, type MarkdownHeading } from "@/Lib/Report/MarkdownHeadings";
@@ -17,39 +16,6 @@ import {
   type RevisionProseValidation,
   type WrittenSection,
 } from "@/Lib/Report/SectionProse";
-
-const DEFAULT_OUTPUT_TOKENS = 16_384;
-const CHARS_PER_TOKEN = 1.4;
-
-/**
- * Cap how many sections one revision pass may rewrite at once based on the model's actual output
- * token budget and thinking mode, preventing truncation before REVISION_SECTION_END.
- */
-export function computeRevisionSectionCap(
-  sections: readonly WrittenSection[],
-  opts: {
-    configuredMaxTokens?: number;
-    modelMaxOutputTokens?: number | null;
-    /** Where this model's replies have actually been cut off, which outranks both numbers above. */
-    observedMaxOutputTokens?: number | null;
-    thinkingDisabled?: boolean;
-  } = {},
-): number {
-  const hasMultiSubsectionChapters = sections.some((section) => /^### /mu.test(section.text));
-  const declaredBudget = opts.configuredMaxTokens ?? opts.modelMaxOutputTokens ?? DEFAULT_OUTPUT_TOKENS;
-  const tokenBudget =
-    opts.observedMaxOutputTokens != null ? Math.min(declaredBudget, opts.observedMaxOutputTokens) : declaredBudget;
-  // Thinking models need ~40% headroom for reasoning tokens; non-thinking runs only need ~15% for markers/variance.
-  const proseBudgetShare = opts.thinkingDisabled === true ? 0.85 : 0.6;
-  const safeProseChars = Math.max(4_000, Math.floor(tokenBudget * proseBudgetShare * CHARS_PER_TOKEN));
-  const avgSectionChars =
-    sections.length > 0 ? sections.reduce((sum, s) => sum + s.text.length, 0) / sections.length : 2_000;
-  // A chapter the budget cannot hold is revised alone; asking for two of them only buys a reply cut
-  // off before its first REVISION_SECTION_END, which costs the whole generation.
-  const estimatedFit = Math.max(1, Math.floor(safeProseChars / Math.max(avgSectionChars, 1_500)));
-  const capped = hasMultiSubsectionChapters && tokenBudget <= 20_000 ? Math.min(3, estimatedFit) : estimatedFit;
-  return Math.min(MAX_REVISION_SECTIONS, capped);
-}
 
 interface ParsedH3Block {
   title: string;

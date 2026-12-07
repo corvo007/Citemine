@@ -1,4 +1,4 @@
-/** Helpers around the DR agent loop: LLM gate retries, tool error text, todo reminders and run stats. */
+/** Helpers around the DR agent loop: LLM gate retries, finishing a cut-off reply, tool error text, todo reminders and run stats. */
 
 import { type ChatMessage, type ToolCall, type LlmToolResponse } from "@/Providers/LLM";
 import { z } from "zod";
@@ -9,6 +9,8 @@ import { log } from "@/Lib/Logger";
 import { isRetryable } from "@/Lib/Errors/ApiError";
 import { errorText } from "@/Lib/Errors/ErrorContext";
 import type { AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
+import { joinContinuation, resumePoint } from "@/Lib/Models/TruncatedReply";
+import { buildProseContinuationPrompt } from "@/Services/Query/DeepResearch/Prompts";
 
 const LLM_GATE_RETRIES = 2;
 const LLM_GATE_RETRY_DELAY_MS = 30_000;
@@ -195,4 +197,37 @@ export function logStats(agentId: string, stats: AgentLoopStats, tracer?: Tracer
       offset += st.durationMs;
     }
   }
+}
+
+/** How many times a prose step may ask for the rest of a reply the endpoint cut off. */
+const MAX_PROSE_CONTINUATIONS = 6;
+
+/**
+ * A reply the endpoint ended at its output limit is finished rather than discarded: what it wrote
+ * stays and the rest is asked for, one turn at a time. The history only grows (#50), so the kept
+ * text comes back as a cached prefix instead of being generated again, and a section longer than
+ * one reply — which no shorter rewrite can ever complete — finishes across as many turns as it needs.
+ */
+export async function finishTruncatedProse(
+  first: LlmToolResponse,
+  runProseStep: (prompt: string) => Promise<LlmToolResponse>,
+  agentId: string,
+): Promise<LlmToolResponse> {
+  let reply = first;
+  for (let round = 1; reply.stopReason === "length" && round <= MAX_PROSE_CONTINUATIONS; round++) {
+    const resume = resumePoint(reply.text);
+    log.warn(
+      { module: "AgentLoop" },
+      `${agentId} (prose): reply cut off at the output limit after ${(reply.usage?.outputTokens ?? 0).toLocaleString()} tokens; asking for the rest (${round}/${MAX_PROSE_CONTINUATIONS})`,
+    );
+    const next = await runProseStep(buildProseContinuationPrompt(resume.tail, resume.atLineStart));
+    const text = joinContinuation(resume, next.text);
+    // A continuation that adds nothing would loop: keep what was written and let validation judge it.
+    if (text.length <= resume.kept.length) {
+      log.warn({ module: "AgentLoop" }, `${agentId} (prose): continuation added nothing; keeping what was written`);
+      return { ...reply, text: resume.kept };
+    }
+    reply = { ...next, text };
+  }
+  return reply;
 }

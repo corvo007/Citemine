@@ -9,13 +9,7 @@ import {
   REVIEWER_TOOLS,
   resolveTools,
 } from "@/Services/Query/DeepResearch/ToolSpecs";
-import { getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
-import { observedOutputCeiling } from "@/Lib/Models/OutputCeiling";
-import {
-  computeRevisionSectionCap,
-  expandRevisionSubsectionPatches,
-  extractValidatedRevisionFromMessages,
-} from "@/Lib/Report/RevisionPatch";
+import { expandRevisionSubsectionPatches, extractValidatedRevisionFromMessages } from "@/Lib/Report/RevisionPatch";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import type { DeepResearchConfig, DrEvidenceItem, PersistedWriterOutline, WriterHandoff } from "@/Types/DeepResearch";
 import type { RevisionDisposition } from "@/Types/DrTools";
@@ -67,6 +61,7 @@ import {
   stripKnownRevisionTransportResidue,
   validateRevisionProse,
   revisionHeadingTitles,
+  MAX_REVISION_SECTIONS,
   sectionProseIsComplete,
   sectionHasSingleExpectedH2,
   normalizeSectionHeading,
@@ -289,13 +284,9 @@ export async function runTargetedRevision(
     convertCanonicalCitationsToRevisionTags(issue, revisionShortTags, evidenceRegistry),
   );
   const expectedTitles = revisionHeadingTitles(sections);
-  const modelCaps = await getModelCapabilities(config.model, config.baseModel);
-  const maxSectionsThisPass = computeRevisionSectionCap(sections, {
-    configuredMaxTokens: config.maxTokens,
-    modelMaxOutputTokens: modelCaps?.maxOutputTokens,
-    observedMaxOutputTokens: observedOutputCeiling(config.model),
-    thinkingDisabled: config.thinking === "disabled",
-  });
+  // A pass is bounded by how much of the report it may change at once, not by how much fits in one
+  // reply: a reply the endpoint cuts off is continued, not discarded (AgentLoop.finishTruncatedProse).
+  const maxSectionsThisPass = MAX_REVISION_SECTIONS;
   const hierarchyByTitle = new Map<string, HeadingHierarchyOptions>(
     expectedTitles.map((title, index) => [
       title,
@@ -356,7 +347,7 @@ export async function runTargetedRevision(
           `2. Then call manage_todo(check) on item "${DISPOSITIONS_ITEM_ID}" with {"dispositions": [{"issueId": "R1", "status": "accepted" | "rejected" | "unresolved", "rationale": "...", "requiresEdit": true, "targetSections": ["exact section title"]}]}, one entry for every issue above. Submitting it ends the tool phase and starts the writing step.`,
         ]
       : []),
-    `3. Fix code-level blocking findings, then the issues you accepted in order of impact, each within its max scope. Return at most ${maxSectionsThisPass} changed sections in this pass so every returned chapter completes cleanly within the output token budget; any remaining accepted issues will be handled in the next pass.`,
+    `3. Fix code-level blocking findings, then the issues you accepted in order of impact, each within its max scope. Return at most ${maxSectionsThisPass} changed sections in this pass; any remaining accepted issues will be handled in the next pass.`,
     `4. Output ONLY the sections that you actually changed (for a multi-subsection chapter, you may emit ONLY the changed ### subsection(s) under its exact original ## heading, omitting unchanged ### subsections — code splices them back and preserves untouched subsections verbatim). Omit unchanged sections.`,
     `- If a code-level finding exists or any disposition requires an edit, at least one complete revised section is mandatory. Otherwise output exactly NO_REVISIONS.`,
     `- Keep every confidence downgrade that an unresolved blocking gap requires. Weaker evidence cannot stand in for the missing source. Phrase the limitation as a fact about the evidence, inside the sentence it qualifies`,
@@ -417,7 +408,7 @@ export async function runTargetedRevision(
       );
       if (revision.issue != null || revision.text == null || revision.noRevisions) {
         if (revision.issue != null && /contains 0 REVISION_SECTION_END markers/u.test(revision.issue)) {
-          return `${revision.issue}. Your output likely hit the token limit: return fewer sections (at most ${Math.min(maxSectionsThisPass, 2)} chapters, or for a heavy multi-subsection chapter emit ONLY its changed ### subsection(s) under the exact ## heading) completely in this pass; remaining accepted issues will be handled in the next pass`;
+          return `${revision.issue}. Finish every section you return: close each one with its marker, and for a heavy multi-subsection chapter emit ONLY its changed ### subsection(s) under the exact ## heading. Remaining accepted issues will be handled in the next pass`;
         }
         return revision.issue;
       }

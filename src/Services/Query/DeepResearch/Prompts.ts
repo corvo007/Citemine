@@ -202,6 +202,24 @@ export const TOOL_CALL_NOT_RUN_PROMPT =
 export const TOOL_CALL_AS_TEXT_PROMPT =
   "SYSTEM: Your last tool call came back as text, so it did not run. Make the call again.";
 
+/** Asks for the rest of a reply the endpoint ended at its output limit. The text already written is
+ *  kept up to `tail`, which is quoted so the model resumes in the right place. */
+export function buildProseContinuationPrompt(tail: string, atLineStart: boolean): string {
+  const resumeRule = atLineStart
+    ? "It ends at a line break: begin with the next line — the next paragraph, table row, or list item."
+    : "It breaks off mid-sentence: begin with the very next character, finishing that sentence.";
+  return [
+    "SYSTEM: Your last reply reached the output limit and was cut off. What you wrote is kept up to the passage below, and you are writing the rest of the same reply now.",
+    "",
+    "<<<KEPT SO FAR, ENDS HERE",
+    tail,
+    "ENDS HERE>>>",
+    "",
+    resumeRule,
+    "Repeat nothing above, write no preamble and no note about the cut, and keep every output rule of the original instruction, closing markers included.",
+  ].join("\n");
+}
+
 export function buildEvaluatorSummaryPrompt(domainSources: boolean): string {
   const domainSummaryRules = domainSources
     ? " " +
