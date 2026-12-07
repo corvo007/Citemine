@@ -62,7 +62,9 @@ import {
   WRITER_SEARCH_LIBRARY_POLICY,
 } from "@/Services/Query/DeepResearch/WriterSectionShared";
 
-const SUBSECTION_START_STAGGER_MS = 1500;
+/** Head start for subsection 0 to warm the shared chapter prefix cache, plus light sibling spacing. */
+const SUBSECTION_CACHE_WARM_MS = 1500;
+const SUBSECTION_SIBLING_SPACING_MS = 300;
 
 async function writeSingleSection(
   question: string,
@@ -527,7 +529,8 @@ export async function writeSectionWithAgentLoop(
   const subResults = await pMap(
     subsections,
     async (sub, subIndex) => {
-      const staggerMs = Math.min(subIndex, drConfig.maxParallelAgents - 1) * SUBSECTION_START_STAGGER_MS;
+      const slot = Math.min(subIndex, drConfig.maxParallelAgents - 1);
+      const staggerMs = slot === 0 ? 0 : SUBSECTION_CACHE_WARM_MS + (slot - 1) * SUBSECTION_SIBLING_SPACING_MS;
       if (staggerMs > 0) await delay(staggerMs, undefined, { signal });
       const subAgentId = `writer-section-${sectionIndex + 1}-${subIndex + 1}`;
       emit("dr_writing_section", {

@@ -20,7 +20,8 @@ export const deepResearchConfigSchema = z.object({
   maxWriterSteps: z.number().int().positive().default(25),
   maxEvaluatorSteps: z.number().int().positive().default(30),
   maxReviewerSteps: z.number().int().positive().default(25),
-  maxParallelAgents: z.number().int().positive().default(5),
+  /** Matches the Coordinator's 3-8 sub-question decomposition so broad topics complete in one wave. */
+  maxParallelAgents: z.number().int().positive().default(8),
 });
 export type DeepResearchConfig = z.infer<typeof deepResearchConfigSchema>;
 

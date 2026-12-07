@@ -110,6 +110,6 @@ export const DEFAULT_STORED_SETTINGS: StoredSettings = {
     maxWriterSteps: 25,
     maxEvaluatorSteps: 30,
     maxReviewerSteps: 25,
-    maxParallelAgents: 5,
+    maxParallelAgents: 8,
   },
 };

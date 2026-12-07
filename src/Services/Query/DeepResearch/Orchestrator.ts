@@ -60,8 +60,9 @@ import {
   buildRoundContext,
 } from "@/Services/Query/DeepResearch/RoundPlanning";
 
-/** Gap between parallel researcher starts. Step 1 of a researcher took 3–15 s in the BNCT traces. */
-const RESEARCHER_START_STAGGER_MS = 3000;
+/** Head start for researcher 0 to warm the shared prefix cache, plus light sibling spacing to avoid burst spikes. */
+const RESEARCHER_CACHE_WARM_MS = 3000;
+const RESEARCHER_SIBLING_SPACING_MS = 400;
 
 export async function deepResearchExecute(
   queryId: string,
@@ -300,8 +301,10 @@ export async function deepResearchExecute(
                 // The wait ends on cancellation too: otherwise a stop just after the round starts waits
                 // out the last stagger (15 s) and starts researchers after the user stopped the run.
                 try {
-                  const staggerMs = Math.min(position, drConfig.maxParallelAgents - 1) * RESEARCHER_START_STAGGER_MS;
-                  await delay(staggerMs, undefined, { signal: roundSignal });
+                  const slot = Math.min(position, drConfig.maxParallelAgents - 1);
+                  const staggerMs =
+                    slot === 0 ? 0 : RESEARCHER_CACHE_WARM_MS + (slot - 1) * RESEARCHER_SIBLING_SPACING_MS;
+                  if (staggerMs > 0) await delay(staggerMs, undefined, { signal: roundSignal });
                 } catch (err) {
                   // The user's cancellation propagates; a sibling's abort of the round is reported below.
                   if (!roundAbort.signal.aborted) throw err;
