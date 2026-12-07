@@ -31,6 +31,7 @@ import { CitationExportMenu } from "@/Features/Export/CitationExportMenu";
 import { SearchComposer, readListOnlyPreference, readLiteraturePreference } from "./Search/Composer";
 import { AnswerView } from "./Search/AnswerView";
 import { EvidencePanel, type EvidenceFilter } from "./Search/EvidencePanel";
+import { useExplainUnread } from "./Search/useExplainUnread";
 import { FollowUpComposer, QuoteSelectionButton, useSelectionQuote } from "./FollowUp/Composer";
 import { useFollowUps } from "./FollowUp/useFollowUps";
 import { useFeedback } from "@/Features/Feedback/useFeedback";
@@ -101,6 +102,7 @@ export function SearchPage() {
   const evidenceByRank = useMemo(() => new Map(pageEvidence.map((item) => [item.rank, item])), [pageEvidence]);
   const answerBody = useMemo(() => stripLeadingTitle(answer), [answer]);
   const sortedEvidence = useMemo(() => [...pageEvidence].sort((a, b) => a.rank - b.rank), [pageEvidence]);
+  const unreadExplain = useExplainUnread(queryId ?? routeQueryId ?? null, sortedEvidence, applyEvent);
   const lastRunRank = useMemo(() => Math.max(0, ...evidence.map((item) => item.rank)), [evidence]);
   const paperCount = useMemo(
     () => new Set(evidence.map((item) => item.paperId ?? item.docTitle ?? item.contextId)).size,
@@ -440,6 +442,8 @@ export function SearchPage() {
       filter={filter}
       onFilterChange={setFilter}
       running={isRunning}
+      onExpandUnread={unreadExplain.trigger}
+      explainingUnread={unreadExplain.explaining}
       highlighted={(contextId) => highlightCtx === contextId || focusCtx === contextId}
       onOpen={openEvidence}
       actions={

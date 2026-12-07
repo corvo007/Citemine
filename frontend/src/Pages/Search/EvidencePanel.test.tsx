@@ -456,3 +456,32 @@ it("unpicks a paper picked only among the folded passages when they are folded a
   expect(screen.getByText("已选 1 篇")).toBeInTheDocument();
   expect(document.getElementById("evidence-ctx-0")).toHaveAttribute("aria-checked", "true");
 });
+
+it("triggers onExpandUnread when unread passages are unfolded and shows explaining indicator", async () => {
+  const onExpandUnread = vi.fn();
+  const items = evidence(3).map((item, i) => ({ ...item, readByAnswer: i === 0 }));
+  const view = (explainingUnread: boolean) => (
+    <VirtuosoMockContext.Provider value={{ viewportHeight: 3000, itemHeight: 200 }}>
+      <EvidencePanel
+        evidence={items}
+        followUpFromRank={3}
+        filter="all"
+        onFilterChange={vi.fn()}
+        running={false}
+        highlighted={() => false}
+        onOpen={vi.fn()}
+        onExpandUnread={onExpandUnread}
+        explainingUnread={explainingUnread}
+      />
+    </VirtuosoMockContext.Provider>
+  );
+  const page = render(view(false));
+  expect(onExpandUnread).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("unread-evidence-explaining")).toBeNull();
+
+  fireEvent.click(screen.getByTestId("unread-evidence-fold"));
+  await waitFor(() => expect(onExpandUnread).toHaveBeenCalledTimes(1));
+
+  page.rerender(view(true));
+  expect(screen.getByTestId("unread-evidence-explaining")).toHaveTextContent("正在判读…");
+});

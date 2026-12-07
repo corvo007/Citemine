@@ -51,6 +51,8 @@ export function EvidencePanel({
   pickPapers = null,
   floatingBoxBelow = false,
   showQuotes = true,
+  onExpandUnread,
+  explainingUnread = false,
 }: {
   /** Every passage and record on the page, sorted by rank. */
   evidence: CitedEvidence[];
@@ -82,6 +84,10 @@ export function EvidencePanel({
   floatingBoxBelow?: boolean;
   /** Cards show the AI note's checked span; an answer run, whose citations open the passage, leaves it out. */
   showQuotes?: boolean;
+  /** Called whenever the folded unread passages are revealed so Stage 2 rationales can load on demand. */
+  onExpandUnread?: () => void;
+  /** Whether Stage 2 on-demand unread explanation is currently streaming. */
+  explainingUnread?: boolean;
 }) {
   const { t } = useTranslation();
   const arriving = useArrivingIds(evidence);
@@ -115,6 +121,9 @@ export function EvidencePanel({
   // Folded again for each run (a new run starts from no evidence).
   const [showUnread, setShowUnread] = useState(false);
   if (showUnread && evidence.length === 0) setShowUnread(false);
+  useEffect(() => {
+    if (showUnread) onExpandUnread?.();
+  }, [showUnread, onExpandUnread]);
   const rows = useMemo(
     () => evidenceRows(visible, followUpFromRank, showUnread),
     [visible, followUpFromRank, showUnread],
@@ -374,7 +383,12 @@ export function EvidencePanel({
             computeItemKey={(_index, row) => (row.kind === "item" ? row.item.contextId : "unread-fold")}
             itemContent={(_index, row) =>
               row.kind === "unread" ? (
-                <UnreadFold count={row.count} open={showUnread} onToggle={toggleUnread} />
+                <UnreadFold
+                  count={row.count}
+                  open={showUnread}
+                  explaining={explainingUnread}
+                  onToggle={toggleUnread}
+                />
               ) : (
                 itemRow(row.item)
               )

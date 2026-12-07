@@ -72,7 +72,16 @@ export function regenerateFollowUp(queryId: string, followUpId: string, handlers
   return postStream(path, undefined, handlers);
 }
 
-function postStream(path: string, body: FollowUpBody | undefined, handlers: SseHandlers): Promise<void> {
+/** Stage 2 on-demand relevance explanation for deferred unread or unexplained passages. */
+export function streamExplainUnread(queryId: string, handlers: SseHandlers): Promise<void> {
+  return postStream(`/api/queries/${encodeURIComponent(queryId)}/explain`, { scope: "unread" }, handlers);
+}
+
+function postStream(
+  path: string,
+  body: FollowUpBody | { scope: "unread" | "missing" } | undefined,
+  handlers: SseHandlers,
+): Promise<void> {
   return fetchEventSource(apiUrl(path), {
     method: "POST",
     headers: streamHeaders(body != null ? { "Content-Type": "application/json" } : undefined),

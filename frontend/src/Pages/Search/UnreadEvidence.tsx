@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { cn } from "@/Components/Ui";
 import { isCitedRecord, type CitedEvidence } from "@/Lib/References";
 
@@ -38,7 +38,17 @@ export function rowIndex(rows: readonly EvidenceListRow[], contextId: string): n
 }
 
 /** Where the passages the answer was not given begin: folded at first, one click lists them. */
-export function UnreadFold({ count, open, onToggle }: { count: number; open: boolean; onToggle: () => void }) {
+export function UnreadFold({
+  count,
+  open,
+  explaining = false,
+  onToggle,
+}: {
+  count: number;
+  open: boolean;
+  explaining?: boolean;
+  onToggle: () => void;
+}) {
   const { t } = useTranslation();
   return (
     <button
@@ -57,6 +67,15 @@ export function UnreadFold({ count, open, onToggle }: { count: number; open: boo
         <span className="flex items-baseline gap-1.5 text-xs">
           <span className="font-medium text-ink-2">{t("search.unreadEvidence")}</span>
           <span className="tabular-nums text-faint">{t("search.unreadEvidenceCount", { count })}</span>
+          {open && explaining && (
+            <span
+              data-testid="unread-evidence-explaining"
+              className="inline-flex items-center gap-1 text-[11px] text-muted"
+            >
+              <Loader2 size={11} className="animate-spin" />
+              {t("search.explainingUnread")}
+            </span>
+          )}
         </span>
         <span className="mt-0.5 block text-[11px] leading-snug text-faint">{t("search.unreadEvidenceHint")}</span>
       </span>
