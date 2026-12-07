@@ -202,13 +202,24 @@ test("article matching rejects same-host different papers and recognizes institu
   assert.throws(() => core.validateRemoteUrl("https://127.0.0.1/private"));
   assert.throws(() => core.validateRemoteUrl("file:///etc/passwd"));
 });
-test("extension and backend decode EZproxy hostnames identically", async () => {
-  const { unproxyHostname } = await import("../src/Lib/Acquisition/EzProxy");
+test("extension and backend decode EZproxy, Wengine WebVPN, and Subdomain URLs identically", async () => {
+  const { encryptWengineHost, unproxyHostname, unproxyUrl } = await import("../src/Lib/Acquisition/EzProxy");
   const sandbox: {
-    CiteMineCore?: { unproxyHostname: (hostname: string, proxyHost?: string) => string };
+    CiteMineCore?: {
+      unproxyHostname: (hostname: string, proxy?: unknown) => string;
+      unproxyUrl: (url: string, proxy?: unknown) => URL;
+      rewriteProxyUrl: (url: string, proxy?: unknown) => string;
+    };
+    CiteMineWengine?: {
+      encryptWengineHost: (host: string, key?: string, iv?: string) => string | null;
+    };
     URL: typeof URL;
-  } = { URL };
-  vm.runInNewContext(readFileSync("extensions/citemine-connector/connectorCore.js", "utf8"), sandbox);
+    TextEncoder: typeof TextEncoder;
+    TextDecoder: typeof TextDecoder;
+  } = { URL, TextEncoder, TextDecoder };
+  const ctx = vm.createContext(sandbox);
+  vm.runInContext(readFileSync("extensions/citemine-connector/wengineCipher.js", "utf8"), ctx);
+  vm.runInContext(readFileSync("extensions/citemine-connector/connectorCore.js", "utf8"), ctx);
   const cases: [string, string?][] = [
     ["www-thieme--connect-de.example-u.idm.oclc.org"],
     ["www.thieme-connect.de.example-u.idm.oclc.org"],
@@ -223,8 +234,42 @@ test("extension and backend decode EZproxy hostnames identically", async () => {
     assert.equal(sandbox.CiteMineCore!.unproxyHostname(hostname, proxyHost), unproxyHostname(hostname, proxyHost));
   assert.equal(unproxyHostname("www-thieme--connect-de.example-u.idm.oclc.org"), "www.thieme-connect.de");
   assert.equal(unproxyHostname("www-sciencedirect-com.ezproxy.example.edu", "ezproxy.example.edu:2443"), "www.sciencedirect.com");
+
+  // Wengine WebVPN parity (default key + custom key/iv + non-default port)
+  assert.equal(sandbox.CiteMineWengine!.encryptWengineHost("www.cnki.net"), encryptWengineHost("www.cnki.net"));
+  assert.equal(
+    sandbox.CiteMineWengine!.encryptWengineHost("thesis.lib.pku.edu.cn"),
+    encryptWengineHost("thesis.lib.pku.edu.cn"),
+  );
+  const wengineCases = [
+    {
+      proxy: { kind: "wengine" as const, host: "webvpn.zju.edu.cn" },
+      original: "https://www.nature.com/articles/s43018-026-01220-4.pdf",
+    },
+    {
+      proxy: { kind: "wengine" as const, host: "webvpn.neu.edu.cn", key: "wrdvpnisthebest!", iv: "1234567890abcdef" },
+      original: "https://ieeexplore.ieee.org:8443/document/12345?x=1",
+    },
+    {
+      proxy: { kind: "subdomain" as const, host: "webvpn.bjmu.edu.cn" },
+      original: "https://www.nature.com/articles/nature12373.pdf?proof=true",
+    },
+  ];
+  for (const { proxy: proxyConfig, original } of wengineCases) {
+    const rewritten = sandbox.CiteMineCore!.rewriteProxyUrl(original, proxyConfig);
+    assert.equal(sandbox.CiteMineCore!.unproxyUrl(rewritten, proxyConfig).href, original);
+    assert.equal(unproxyUrl(rewritten, proxyConfig).href, original);
+  }
+
   assert.equal(bridge.receiptSchema.parse({ ...receipt, proxyHost: "ezproxy.example.edu:2443" }).proxyHost, "ezproxy.example.edu:2443");
+  assert.equal(
+    bridge.receiptSchema.parse({ ...receipt, proxyConfig: { kind: "wengine", host: "webvpn.cpu.edu.cn" } }).proxyConfig?.kind,
+    "wengine",
+  );
   assert.throws(() => bridge.receiptSchema.parse({ ...receipt, proxyHost: "ezproxy.example.edu/login" }));
+  assert.throws(() =>
+    bridge.receiptSchema.parse({ ...receipt, proxyConfig: { kind: "wengine", host: "webvpn.cpu.edu.cn", key: "short" } }),
+  );
 });
 test("HTTP route rejects hostile origins and bad extension tokens", async () => {
   const request = await connectorApp();

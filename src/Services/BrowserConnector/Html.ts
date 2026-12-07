@@ -1,6 +1,6 @@
 import { parseHTML } from "linkedom";
 import { normalizeDoiIdentity } from "@/Lib/Paper/DoiIdentity";
-import { unproxyUrl } from "@/Lib/Acquisition/EzProxy";
+import { unproxyUrl, type ProxyInput } from "@/Lib/Acquisition/EzProxy";
 import { extractHtmlContent } from "@/Providers/FullText/HtmlContentExtractor";
 import { isValidContent } from "@/Providers/FullText/FullTextExtractor";
 import { getStrategiesForUrl } from "@/Providers/FullText/PublisherStrategies";
@@ -14,7 +14,7 @@ export async function extractBrowserHtml(
   html: string,
   articleUrl: string,
   target: { articleUrl: string; doi?: string },
-  proxyHost?: string,
+  proxy?: ProxyInput,
 ): Promise<ExtractedFullText | null> {
   const { document } = parseHTML(html);
   const doiValues = Array.from(document.querySelectorAll("meta[name]")).filter((node) =>
@@ -25,8 +25,8 @@ export async function extractBrowserHtml(
   if (expected != null && observed.length > 0 && !observed.includes(expected))
     throw new Error("HTML article DOI differs from requested DOI");
   if (expected == null || !observed.includes(expected)) {
-    const actual = unproxyUrl(articleUrl, proxyHost),
-      requested = unproxyUrl(target.articleUrl, proxyHost);
+    const actual = unproxyUrl(articleUrl, proxy),
+      requested = unproxyUrl(target.articleUrl, proxy);
     if (
       actual.origin !== requested.origin ||
       actual.pathname.replace(/\/$/, "") !== requested.pathname.replace(/\/$/, "") ||
@@ -34,9 +34,7 @@ export async function extractBrowserHtml(
     )
       return null;
   }
-  const selector = getStrategiesForUrl(unproxyUrl(articleUrl, proxyHost).href).find(
-    (strategy) => strategy.type === "html",
-  );
+  const selector = getStrategiesForUrl(unproxyUrl(articleUrl, proxy).href).find((strategy) => strategy.type === "html");
   const minWords = getSettings().retrieval.minArticleWords;
   const extracted = await extractHtmlContent(
     html,

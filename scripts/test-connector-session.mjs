@@ -21,7 +21,7 @@ function worker(options = {}) {
       onStartup: { addListener() {} },
     },
     alarms: { create() {}, onAlarm: { addListener() {} } },
-    storage: { local: { get: async () => ({}) } },
+    storage: { local: { get: async () => ({}), set: async () => {} } },
     cookies: {
       getAll: async (args) => {
         events.push(["cookies", args.url]);
@@ -105,6 +105,9 @@ function worker(options = {}) {
     queueMicrotask,
     importScripts() {},
     fetch: async (url, init) => {
+      if (typeof url === "string" && url.endsWith("/api/browser-connector/next")) {
+        throw new Error("worker poll disabled in offline harness");
+      }
       events.push(["fetch", url]);
       assert.equal(init.credentials, "include");
       if (url === asset && options.failFinal) throw new Error("Final asset failed");
@@ -115,7 +118,7 @@ function worker(options = {}) {
       return r;
     },
   });
-  for (const file of ["connectorCore.js", "htmlParser.js", "publisherSession.js", "background.js"])
+  for (const file of ["wengineCipher.js", "connectorCore.js", "htmlParser.js", "publisherSession.js", "background.js"])
     vm.runInContext(readFileSync("extensions/citemine-connector/" + file, "utf8"), ctx);
   ctx.task = { articleUrl, doi: "10.1016/j.bmcl.2018.03.075", deadline: Date.now() + 240000 };
   ctx.signal = options.signal || new AbortController().signal;

@@ -73,30 +73,189 @@ function proxyStatus(text, tone = "muted") {
   $("proxy-status").textContent = text;
   $("proxy-status").hidden = false;
 }
-// `invalid` is a saved value the worker cannot use; proxy fallback stays off until it is replaced.
-function showProxy({ proxyHost, invalid }) {
-  $("proxyHost").value = invalid ?? proxyHost;
-  $("proxy-summary").textContent = invalid != null ? "已保存的值无效" : proxyHost || "未配置代理";
-  if (invalid == null) return $("proxyHost").removeAttribute("aria-invalid");
-  $("proxyHost").setAttribute("aria-invalid", "true");
-  $("institution").open = true;
-  proxyStatus("已保存的代理设置无效，自动代理未启用。请改为机构的 EZproxy 域名并保存，或清空后保存。", "error");
+const PRESETS = Array.isArray(globalThis.CiteMineProxyPresets) ? globalThis.CiteMineProxyPresets : [];
+const KIND_PLACEHOLDERS = {
+  ezproxy: "例如 example-u.idm.oclc.org",
+  wengine: "例如 webvpn.cpu.edu.cn",
+  subdomain: "例如 webvpn.bjmu.edu.cn",
+};
+let proxyMode = "preset";
+let selectedPresetId = null;
+
+function setProxyMode(mode) {
+  proxyMode = mode === "custom" ? "custom" : "preset";
+  $("mode-preset").setAttribute("aria-selected", String(proxyMode === "preset"));
+  $("mode-custom").setAttribute("aria-selected", String(proxyMode === "custom"));
+  $("preset-panel").hidden = proxyMode !== "preset";
+  $("custom-panel").hidden = proxyMode !== "custom";
 }
-$("proxy-settings").onsubmit = async (event) => {
-  event.preventDefault();
+function syncCustomKindUi() {
+  const kind = $("proxyKind").value;
+  $("proxyHost").placeholder = KIND_PLACEHOLDERS[kind] || KIND_PLACEHOLDERS.ezproxy;
+  $("wengine-advanced").hidden = kind !== "wengine";
+}
+function renderPresetNote(preset) {
+  const note = preset?.note || "";
+  $("preset-note").textContent = note;
+  $("preset-note").hidden = !note;
+}
+function renderPresets(query = "") {
+  const q = query.trim().toLowerCase();
+  const filtered = q
+    ? PRESETS.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.province.toLowerCase().includes(q) ||
+          p.host.toLowerCase().includes(q),
+      )
+    : PRESETS;
+  const list = $("preset-list");
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.className = "preset-empty";
+    empty.textContent = "未找到匹配高校，请切换到「自定义代理」手动填写。";
+    list.replaceChildren(empty);
+    return;
+  }
+  const nodes = filtered.map((p) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset-item";
+    btn.setAttribute("role", "option");
+    btn.setAttribute("aria-selected", String(p.id === selectedPresetId));
+    const row = document.createElement("span");
+    row.className = "preset-row";
+    const name = document.createElement("span");
+    name.textContent = p.name;
+    const prov = document.createElement("span");
+    prov.className = "preset-prov";
+    prov.textContent = p.province;
+    row.append(name, prov);
+    const host = document.createElement("span");
+    host.className = "preset-host";
+    host.textContent = p.host;
+    btn.append(row, host);
+    btn.onclick = () => {
+      selectedPresetId = p.id;
+      renderPresets($("preset-search").value);
+      renderPresetNote(p);
+      $("proxy-status").hidden = true;
+    };
+    return btn;
+  });
+  list.replaceChildren(...nodes);
+}
+$("mode-preset").onclick = () => setProxyMode("preset");
+$("mode-custom").onclick = () => setProxyMode("custom");
+$("proxyKind").onchange = syncCustomKindUi;
+$("preset-search").oninput = () => renderPresets($("preset-search").value);
+
+// `invalid` is a saved value the worker cannot use; proxy fallback stays off until it is replaced.
+function showProxy({ proxyConfig, proxyHost, invalid }) {
+  const activeConfig = proxyConfig || (proxyHost ? { kind: "ezproxy", host: proxyHost } : null);
+  const matchedPreset = activeConfig
+    ? PRESETS.find((p) => p.id === activeConfig.presetId || (p.host === activeConfig.host && p.kind === activeConfig.kind))
+    : null;
+  selectedPresetId = matchedPreset ? matchedPreset.id : null;
+  $("clear-proxy").hidden = !activeConfig && invalid == null;
+  $("proxy-summary").textContent =
+    invalid != null
+      ? "已保存的值无效"
+      : activeConfig
+        ? matchedPreset?.name || activeConfig.label || activeConfig.host
+        : "未配置代理";
+
+  if (invalid != null) {
+    setProxyMode("custom");
+    $("proxyKind").value = "ezproxy";
+    $("proxyHost").value = invalid;
+    $("proxyKey").value = "";
+    $("proxyIv").value = "";
+    syncCustomKindUi();
+    $("proxyHost").setAttribute("aria-invalid", "true");
+    $("institution").open = true;
+    proxyStatus("已保存的代理设置无效，自动代理未启用。请重新选择高校或修改自定义代理后保存，或点击「关闭代理」。", "error");
+    renderPresets($("preset-search").value);
+    renderPresetNote(null);
+    return;
+  }
+  $("proxyHost").removeAttribute("aria-invalid");
+  if (matchedPreset) {
+    setProxyMode("preset");
+    renderPresets($("preset-search").value);
+    renderPresetNote(matchedPreset);
+  } else if (activeConfig) {
+    setProxyMode("custom");
+    $("proxyKind").value = activeConfig.kind || "ezproxy";
+    $("proxyHost").value = activeConfig.host || "";
+    $("proxyKey").value = activeConfig.key || "";
+    $("proxyIv").value = activeConfig.iv || "";
+    syncCustomKindUi();
+    renderPresets($("preset-search").value);
+    renderPresetNote(null);
+  } else {
+    setProxyMode("preset");
+    $("proxyKind").value = "ezproxy";
+    $("proxyHost").value = "";
+    $("proxyKey").value = "";
+    $("proxyIv").value = "";
+    syncCustomKindUi();
+    renderPresets($("preset-search").value);
+    renderPresetNote(null);
+  }
+}
+async function persistProxy(proxyConfig) {
   $("save-proxy").disabled = true;
+  $("clear-proxy").disabled = true;
   $("proxy-status").hidden = true;
   try {
-    const { proxyHost } = await send({ type: "save-proxy", proxyHost: $("proxyHost").value });
-    showProxy({ proxyHost });
-    proxyStatus(proxyHost ? "已保存，下次获取全文时生效。" : "已关闭自动代理，仍可保存手动打开的代理页面。");
+    const saved = await send({ type: "save-proxy", proxyConfig });
+    showProxy(saved);
+    proxyStatus(
+      saved.proxyConfig
+        ? "已保存，下次获取全文时按该机构格式自动改写链接。"
+        : "已关闭自动代理，仍可保存手动打开的代理页面。",
+    );
   } catch (error) {
-    $("proxyHost").setAttribute("aria-invalid", "true");
+    if (proxyMode === "custom") $("proxyHost").setAttribute("aria-invalid", "true");
     proxyStatus(error.message, "error");
   } finally {
     $("save-proxy").disabled = false;
+    $("clear-proxy").disabled = false;
   }
+}
+$("proxy-settings").onsubmit = async (event) => {
+  event.preventDefault();
+  if (proxyMode === "preset") {
+    const preset = PRESETS.find((p) => p.id === selectedPresetId);
+    if (!preset) {
+      proxyStatus("请先在列表中选择一所高校，或切换到「自定义代理」。", "error");
+      return;
+    }
+    await persistProxy({
+      kind: preset.kind,
+      host: preset.host,
+      ...(preset.key ? { key: preset.key } : {}),
+      ...(preset.iv ? { iv: preset.iv } : {}),
+      presetId: preset.id,
+      label: preset.name,
+    });
+    return;
+  }
+  const host = $("proxyHost").value.trim();
+  if (!host) {
+    await persistProxy(null);
+    return;
+  }
+  const kind = $("proxyKind").value;
+  await persistProxy({
+    kind,
+    host,
+    ...(kind === "wengine" && $("proxyKey").value ? { key: $("proxyKey").value } : {}),
+    ...(kind === "wengine" && $("proxyIv").value ? { iv: $("proxyIv").value } : {}),
+  });
 };
+$("clear-proxy").onclick = () => persistProxy(null);
 $("pair").onclick = async () => {
   $("pair").disabled = true;
   $("pair-error").hidden = true;

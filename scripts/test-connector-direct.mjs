@@ -42,6 +42,7 @@ test("DOI resolves and successful original-site PDF never requests a configured 
   }, { proxyHost: "example-u.idm.oclc.org" });
   context.task = { ...task, id: "request", lease: "lease", deadline: Date.now() + 10000 };
   context.api = async (url, init) => {
+    if (url === "/next") throw new Error("poll disabled in unit test");
     if (url.startsWith("/upload")) uploads.push({ url, init });
     else phases.push({ url, value: JSON.parse(init.body) });
     return { ok: true, active: true };

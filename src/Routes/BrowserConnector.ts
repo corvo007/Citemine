@@ -43,9 +43,9 @@ browserConnectorRoute.use("*", async (c, next) => {
   const origin = c.req.header("origin");
   const bearer = extractBearerToken(c.req.header("authorization"));
   const pairedId = authenticateConnector(bearer, origin);
-  // Default local mode (no CITEMINE_AUTH_TOKEN): allow an unpaired browser extension to connect directly,
-  // including when a previously paired token was revoked locally. Remote mode still requires pairing.
-  const connectorId = pairedId ?? (!isAuthEnabled() ? localConnectorId(origin) : null);
+  // Default local mode (no CITEMINE_AUTH_TOKEN): allow an unpaired browser extension (no Authorization header)
+  // to connect directly, while still rejecting an explicit invalid Bearer token with 403.
+  const connectorId = pairedId ?? (!isAuthEnabled() && bearer == null ? localConnectorId(origin) : null);
   const adminAuthed = isAuthEnabled() ? verifyAuthToken(bearer) : origin == null || isAllowedCorsOrigin(origin);
   const path = new URL(c.req.url).pathname;
 

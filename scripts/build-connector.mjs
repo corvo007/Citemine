@@ -14,6 +14,18 @@ await build({
   legalComments: "eof",
 });
 
+await build({
+  entryPoints: ["extensions/citemine-connector/wengineCipher.mjs"],
+  outfile: "extensions/citemine-connector/wengineCipher.js",
+  bundle: true,
+  platform: "browser",
+  format: "iife",
+  globalName: "CiteMineWengine",
+  target: "chrome128",
+  minify: true,
+  legalComments: "eof",
+});
+
 // Keep dependency notices with the redistributed local parser bundle.
 const packages = [
   "linkedom",

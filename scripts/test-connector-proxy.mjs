@@ -23,12 +23,13 @@ test("proxy settings persist normalized input, preserve pairing settings, reject
   const context = worker(() => assert.fail("saving settings must not fetch"), saved);
   const send = (proxyHost) => new Promise((reply) => context.onMessage({ type: "save-proxy", proxyHost }, { id: "test-extension" }, reply));
   assert.equal((await send(" HTTPS://Another-School.idm.oclc.org/ ")).value.proxyHost, "another-school.idm.oclc.org");
-  assert.equal(saved.proxyHost, "another-school.idm.oclc.org");
+  assert.deepEqual({ ...saved.proxyConfig }, { kind: "ezproxy", host: "another-school.idm.oclc.org" });
+  assert.equal(saved.proxyHost, undefined);
   assert.equal(saved.server, "http://127.0.0.1:3000");
   assert.ok((await send("https://proxy.example.edu/login?url=x")).error);
-  assert.equal(saved.proxyHost, "another-school.idm.oclc.org");
+  assert.deepEqual({ ...saved.proxyConfig }, { kind: "ezproxy", host: "another-school.idm.oclc.org" });
   assert.equal((await send(" ")).value.proxyHost, "");
-  assert.equal(saved.proxyHost, "");
+  assert.equal(saved.proxyConfig, null);
 });
 
 async function openPopup(context) {
@@ -37,6 +38,7 @@ async function openPopup(context) {
     runtime: { getManifest: () => JSON.parse(readFileSync("extensions/citemine-connector/manifest.json", "utf8")), sendMessage: (message) => new Promise((reply) => context.onMessage(message, { id: "test-extension" }, reply)) },
     tabs: { query: async () => [{ id: 77, url: "about:blank", title: "Blank" }] } };
   dom.window.setInterval = () => 0;
+  dom.window.eval(readFileSync("extensions/citemine-connector/proxyPresets.js", "utf8"));
   dom.window.eval(readFileSync("extensions/citemine-connector/popup.js", "utf8"));
   await new Promise((resolve) => setImmediate(resolve));
   return dom;
@@ -52,19 +54,19 @@ test("popup saves institutional settings independently of pairing and restores t
     const submit = () => $("proxy-settings").onsubmit({ preventDefault() {} });
     $("proxyHost").value = " HTTPS://Another-School.idm.oclc.org/ ";
     await submit();
-    assert.equal(saved.proxyHost, "another-school.idm.oclc.org");
-    assert.equal($("proxy-summary").textContent, saved.proxyHost);
+    assert.deepEqual({ ...saved.proxyConfig }, { kind: "ezproxy", host: "another-school.idm.oclc.org" });
+    assert.equal($("proxy-summary").textContent, "another-school.idm.oclc.org");
     assert.match($("proxy-status").textContent, /已保存/);
     $("proxyHost").value = "proxy.example.edu/login?qurl=x";
     await submit();
     assert.equal($("proxyHost").getAttribute("aria-invalid"), "true");
-    assert.equal(saved.proxyHost, "another-school.idm.oclc.org");
+    assert.deepEqual({ ...saved.proxyConfig }, { kind: "ezproxy", host: "another-school.idm.oclc.org" });
     const reopened = await open();
-    assert.equal(reopened.window.document.getElementById("proxyHost").value, saved.proxyHost);
+    assert.equal(reopened.window.document.getElementById("proxyHost").value, "another-school.idm.oclc.org");
     reopened.window.close();
     $("proxyHost").value = "";
     await submit();
-    assert.equal(saved.proxyHost, "");
+    assert.equal(saved.proxyConfig, null);
     assert.equal($("proxy-summary").textContent, "未配置代理");
     assert.match($("proxy-status").textContent, /已关闭自动代理/);
   } finally { dom.window.close(); }
@@ -83,9 +85,35 @@ test("popup flags an unusable saved value until replaced", async () => {
     assert.match($("proxy-status").textContent, /自动代理未启用/);
     $("proxyHost").value = "ezproxy.example.edu";
     await $("proxy-settings").onsubmit({ preventDefault() {} });
-    assert.equal(saved.proxyHost, "ezproxy.example.edu");
+    assert.deepEqual({ ...saved.proxyConfig }, { kind: "ezproxy", host: "ezproxy.example.edu" });
     assert.equal($("proxyHost").hasAttribute("aria-invalid"), false);
     assert.equal($("proxy-summary").textContent, "ezproxy.example.edu");
+  } finally { dom.window.close(); }
+});
+
+test("popup searches and selects school presets (138 schools) and displays notes", async () => {
+  const saved = {};
+  const context = worker(() => assert.fail("unpaired popup must not fetch"), saved);
+  const dom = await openPopup(context), $ = (id) => dom.window.document.getElementById(id);
+  try {
+    assert.equal(dom.window.CiteMineProxyPresets.length, 138);
+    $("preset-search").value = "中国药科大学";
+    $("preset-search").oninput();
+    const items = $("preset-list").querySelectorAll(".preset-item");
+    assert.equal(items.length, 1);
+    items[0].click();
+    await $("proxy-settings").onsubmit({ preventDefault() {} });
+    assert.equal(saved.proxyConfig.kind, "wengine");
+    assert.equal(saved.proxyConfig.host, "webvpn.cpu.edu.cn");
+    assert.equal(saved.proxyConfig.label, "中国药科大学");
+    assert.equal($("proxy-summary").textContent, "中国药科大学");
+    $("preset-search").value = "清华大学";
+    $("preset-search").oninput();
+    $("preset-list").querySelector(".preset-item").click();
+    assert.equal($("preset-note").hidden, false);
+    await $("clear-proxy").onclick();
+    assert.equal(saved.proxyConfig, null);
+    assert.equal($("proxy-summary").textContent, "未配置代理");
   } finally { dom.window.close(); }
 });
 
@@ -101,11 +129,15 @@ test("saved proxy values: a host falls back, an unusable value reports the publi
     const context = worker(async (url) => { events.push(url); throw new Error("direct denied"); }, { proxyHost });
     Object.assign(context.CiteMinePublisherSession, { acquire: async (t) => { events.push("page:" + t.articleUrl); throw new Error("session denied"); } });
     context.api = async (path, init) => {
+      if (path === "/next") throw new Error("poll disabled");
       if (path === "/failure") failures.push(JSON.parse(init.body).error);
       return { active: true };
     };
     const settings = await new Promise((reply) => context.onMessage({ type: "proxy-settings" }, { id: "test-extension" }, reply));
-    assert.deepEqual({ ...settings.value }, host ? { proxyHost: host } : { proxyHost: "", invalid: proxyHost });
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(settings.value)),
+      host ? { proxyConfig: { kind: "ezproxy", host }, proxyHost: host } : { proxyConfig: null, proxyHost: "", invalid: proxyHost },
+    );
     context.task = { articleUrl: canonical, id: "saved", lease: "lease", deadline: Date.now() + 10000 };
     await vm.runInContext("processTask(task)", context);
     assert.equal(failures.length, 1);
@@ -188,6 +220,7 @@ for (const proxyHost of ["ezproxy.example.edu", "ezproxy.example.edu:2443"]) {
     }, { proxyHost });
     Object.assign(context.CiteMinePublisherSession, { acquire: async () => { throw new Error("session denied"); } });
     context.api = async (path, init) => {
+      if (path === "/next") throw new Error("poll disabled");
       const receipt = () => JSON.parse(decodeURIComponent(init.headers["X-CiteMine-Receipt"]));
       if (path.startsWith("/html")) { receipts.push(receipt()); return { accepted: false }; }
       if (path.startsWith("/upload")) uploads.push({ receipt: receipt(), body: await init.body.text() });
@@ -263,4 +296,68 @@ test('an explicit proxy URL is not retried as a nested proxy on failure',async()
   context.task={articleUrl:proxy,proxyHost:'example-u.idm.oclc.org'};context.signal=new AbortController().signal;context.report=async()=>{};
   await assert.rejects(vm.runInContext('acquirePaper(task,signal,report)',context),/denied/);
   assert.deepEqual(events,[proxy,'page:'+proxy]);
+});
+
+test("Wengine WebVPN matches verified live vectors, custom keys, ports, and round-trips", () => {
+  const context = worker(() => {});
+  const core = context.CiteMineCore;
+  const wengine = context.CiteMineWengine;
+  // Verified live test vectors from poco-ai/Agentero (MIT).
+  assert.equal(
+    wengine.encryptWengineHost("www.cnki.net"),
+    "77726476706e69737468656265737421e7e056d2243e635930068cb8",
+  );
+  assert.equal(
+    wengine.encryptWengineHost("thesis.lib.pku.edu.cn"),
+    "77726476706e69737468656265737421e4ff448f2e23265c770ac7bc93406d30740851657d",
+  );
+  const zju = { kind: "wengine", host: "webvpn.zju.edu.cn" };
+  const naturePdf = "https://www.nature.com/articles/s43018-026-01220-4.pdf";
+  const expectedZju =
+    "https://webvpn.zju.edu.cn/https/77726476706e69737468656265737421e7e056d229317c456c0dc7af9758/articles/s43018-026-01220-4.pdf";
+  assert.equal(core.rewriteProxyUrl(naturePdf, zju), expectedZju);
+  assert.equal(core.unproxyUrl(expectedZju, zju).href, naturePdf);
+  assert.equal(core.rewriteProxyUrl(expectedZju, zju), expectedZju);
+
+  // Non-default port round-trip
+  const customPortUrl = "https://www.nature.com:8443/articles/target?a=1#sec";
+  const rewrittenPort = core.rewriteProxyUrl(customPortUrl, zju);
+  assert.match(rewrittenPort, /^https:\/\/webvpn\.zju\.edu\.cn\/https-8443\//);
+  assert.equal(core.unproxyUrl(rewrittenPort, zju).href, customPortUrl);
+
+  // Custom key/iv school (e.g. NEU)
+  const neu = { kind: "wengine", host: "webvpn.neu.edu.cn", key: "wrdvpnisthebest!", iv: "1234567890abcdef" };
+  const neuRewritten = core.rewriteProxyUrl(canonical, neu);
+  assert.notEqual(neuRewritten, core.rewriteProxyUrl(canonical, { kind: "wengine", host: "webvpn.neu.edu.cn" }));
+  assert.equal(core.unproxyUrl(neuRewritten, neu).href, canonical);
+});
+
+test("Astraeus subdomain proxy (e.g. BJMU) rewrites and unproxies round-trip", () => {
+  const core = worker(() => {}).CiteMineCore;
+  const bjmu = { kind: "subdomain", host: "webvpn.bjmu.edu.cn" };
+  const original = "https://www.nature.com/articles/nature12373.pdf?proof=true";
+  const expected = "https://www-nature-com-443.webvpn.bjmu.edu.cn/articles/nature12373.pdf?proof=true";
+  assert.equal(core.rewriteProxyUrl(original, bjmu), expected);
+  assert.equal(core.unproxyUrl(expected, bjmu).href, original);
+  assert.equal(core.rewriteProxyUrl(expected, bjmu), expected);
+});
+
+test("institutional login URL detection flags SSO walls without touching normal article URLs", async () => {
+  const context = worker(async (url) => {
+    if (url === canonical) throw new Error("direct denied");
+    return response("<html>SSO</html>", "https://authserver.cpu.edu.cn/authserver/login?service=x", { "content-type": "text/html" });
+  });
+  const core = context.CiteMineCore;
+  assert.equal(core.isInstitutionalLoginUrl("https://idp.carsi.edu.cn/idp/profile/SAML2"), true);
+  assert.equal(core.isInstitutionalLoginUrl("https://authserver.cpu.edu.cn/authserver/login"), true);
+  assert.equal(core.isInstitutionalLoginUrl("https://webvpn.cpu.edu.cn/users/sign_in"), true);
+  assert.equal(core.isInstitutionalLoginUrl("https://www.nature.com/articles/s41586-024-00001-x"), false);
+  Object.assign(context.CiteMinePublisherSession, { acquire: async () => { throw new Error("session denied"); } });
+  context.task = { articleUrl: canonical, proxyConfig: { kind: "wengine", host: "webvpn.cpu.edu.cn" } };
+  context.signal = new AbortController().signal;
+  context.report = async () => {};
+  await assert.rejects(
+    vm.runInContext("acquirePaper(task,signal,report)", context),
+    /Institutional login required/,
+  );
 });

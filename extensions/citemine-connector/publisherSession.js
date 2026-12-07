@@ -51,7 +51,9 @@ const CiteMinePublisherSession = (() => {
     const close = () => chrome.tabs.remove(tab.id).catch(() => {});
     try {
       await report("waiting-authenticated-link");
+      const proxy = task.proxyConfig || task.proxyHost;
       const deadline = Math.min(task.deadline, Date.now() + 120000);
+      let sawInstitutionalLogin = false;
       while (Date.now() < deadline) {
         signal.throwIfAborted();
         let article;
@@ -59,6 +61,9 @@ const CiteMinePublisherSession = (() => {
           article = await bounded(() => inspect(tab.id, signal, task.acceptHtml === true), 5000, signal);
         } catch {
           signal.throwIfAborted();
+        }
+        if (article?.articleUrl && CiteMineCore.isInstitutionalLoginUrl(article.articleUrl)) {
+          sawInstitutionalLogin = true;
         }
         if (article?.doi && task.doi && !CiteMineCore.matchesArticle(task, article)) {
           throw new Error("Rendered publisher article DOI does not match the requested paper");
@@ -72,14 +77,17 @@ const CiteMinePublisherSession = (() => {
           article &&
           CiteMineCore.matchesArticle(task, article) &&
           article.pdfUrl &&
-          (!/(^|\.)sciencedirect\.com$/.test(new URL(article.articleUrl).hostname) || authenticatedPdf(article.pdfUrl))
+          (!/(^|\.)sciencedirect\.com$/.test(CiteMineCore.unproxyUrl(article.articleUrl, proxy).hostname) ||
+            authenticatedPdf(article.pdfUrl))
         ) {
           return { tab, article, close };
         }
         await pause(1000, signal);
       }
       throw new Error(
-        "No authenticated PDF link appeared; complete login or verification in the publisher page and retry",
+        sawInstitutionalLogin
+          ? "Institutional login required; sign in to your campus proxy in the opened tab and retry"
+          : "No authenticated PDF link appeared; complete login or verification in the publisher page and retry",
       );
     } catch (error) {
       await close();
@@ -242,7 +250,7 @@ const CiteMinePublisherSession = (() => {
       await report("fetching-pdf");
       let pdf;
       try {
-        pdf = await networkAttempt(async (attemptSignal, progress) => fetchPdf(owned.article.pdfUrl, attemptSignal, { progress, proxyHost: task.proxyHost, request: (url) => sessionFetch(url, attemptSignal, owned.article.articleUrl) }), signal);
+        pdf = await networkAttempt(async (attemptSignal, progress) => fetchPdf(owned.article.pdfUrl, attemptSignal, { progress, proxyConfig: task.proxyConfig, proxyHost: task.proxyHost, request: (url) => sessionFetch(url, attemptSignal, owned.article.articleUrl) }), signal);
       } catch (error) {
         signal.throwIfAborted();
         await report("visible-window-fallback");
@@ -251,7 +259,7 @@ const CiteMinePublisherSession = (() => {
         const finalUrl = await verifiedWindow(owned.article.pdfUrl, signal);
         await report("fetching-pdf");
         try {
-          pdf = await networkAttempt(async (attemptSignal, progress) => fetchPdf(finalUrl, attemptSignal, { progress, proxyHost: task.proxyHost, request: (url) => sessionFetch(url, attemptSignal, owned.article.articleUrl) }), signal, 30000);
+          pdf = await networkAttempt(async (attemptSignal, progress) => fetchPdf(finalUrl, attemptSignal, { progress, proxyConfig: task.proxyConfig, proxyHost: task.proxyHost, request: (url) => sessionFetch(url, attemptSignal, owned.article.articleUrl) }), signal, 30000);
         } catch (error) {
           const target = new URL(finalUrl);
           throw new Error(`${error.message}; captured PDF location: ${target.hostname}${target.pathname}`);

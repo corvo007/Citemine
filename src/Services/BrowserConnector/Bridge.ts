@@ -4,7 +4,7 @@ import { writeFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { DATA_DIR } from "@/DB/Client";
-import { unproxyUrl } from "@/Lib/Acquisition/EzProxy";
+import { proxyConfigSchema, unproxyUrl } from "@/Lib/Acquisition/EzProxy";
 import { validateDownloadUrl } from "@/Lib/Acquisition/UrlValidation";
 import { resolveDoiUrl } from "@/Lib/Acquisition/DoiResolver";
 import { log } from "@/Lib/Logger";
@@ -49,6 +49,8 @@ export const receiptSchema = z.object({
     .max(260)
     .regex(/^[a-z0-9.-]+(?::\d{1,5})?$/u)
     .optional(),
+  /** Structured institutional proxy configuration (EZproxy, Wengine WebVPN, or Subdomain). */
+  proxyConfig: proxyConfigSchema.optional(),
 });
 export type BrowserReceipt = z.infer<typeof receiptSchema>;
 /** A receipt as the backend keeps it: `articleUrl` is the publisher's URL, not the proxy the browser went through. */
@@ -491,15 +493,11 @@ export async function acceptBrowserHtml(id: string, lease: string, bytes: Uint8A
   validateDownloadUrl(receipt.articleUrl);
   validateDownloadUrl(receipt.finalUrl);
   // The work keeps the article's own URL (its landing page, an HTML work's source), not the proxy's
-  const articleUrl = unproxyUrl(receipt.articleUrl, receipt.proxyHost).href;
+  const proxy = receipt.proxyConfig ?? receipt.proxyHost;
+  const articleUrl = unproxyUrl(receipt.articleUrl, proxy).href;
   task.writing = true;
   try {
-    const fullText = await extractBrowserHtml(
-      Buffer.from(bytes).toString("utf8"),
-      articleUrl,
-      task.target,
-      receipt.proxyHost,
-    );
+    const fullText = await extractBrowserHtml(Buffer.from(bytes).toString("utf8"), articleUrl, task.target, proxy);
     if (!tasks.has(id) || task.deadline <= Date.now() || task.lease !== lease)
       throw new Error("Article task expired during HTML parsing");
     if (!fullText) return { accepted: false, reason: "no_qualifying_body" };
@@ -529,7 +527,10 @@ export async function acceptBrowserPdf(id: string, lease: string, bytes: Uint8Ar
     await writeFile(temporary, bytes, { mode: 0o600 });
     if (!tasks.has(id) || task.deadline <= Date.now()) throw new Error("Download task expired before saving");
     await rename(temporary, task.savePath);
-    task.finish(undefined, { ...receipt, articleUrl: unproxyUrl(receipt.articleUrl, receipt.proxyHost).href });
+    task.finish(undefined, {
+      ...receipt,
+      articleUrl: unproxyUrl(receipt.articleUrl, receipt.proxyConfig ?? receipt.proxyHost).href,
+    });
   } catch (error) {
     await unlink(temporary).catch(() => {});
     task.finish(error instanceof Error ? error : new Error(String(error)));

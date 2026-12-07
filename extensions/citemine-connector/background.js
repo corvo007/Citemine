@@ -1,4 +1,4 @@
-importScripts("connectorCore.js", "htmlParser.js", "publisherSession.js", "saveFeedback.js");
+importScripts("wengineCipher.js", "connectorCore.js", "htmlParser.js", "publisherSession.js", "saveFeedback.js");
 // Up to this many pickup loops run at once. The server decides how many tasks it hands out (per
 // host, and in all); the extra loops only wait for a task they may take.
 const MAX_WORKERS = 6;
@@ -12,12 +12,18 @@ function canConnect(cfg) {
   return Boolean(cfg.token) || CiteMineCore.isLocalServerUrl(cfg.server || DEFAULT_SERVER);
 }
 // A saved value the extension cannot use leaves proxy fallback off and is reported in the popup,
-// never thrown from an acquisition.
+// never thrown from an acquisition. Supports both structured `proxyConfig` and legacy `proxyHost`.
 async function proxySettings() {
-  const { proxyHost: saved = "" } = await chrome.storage.local.get("proxyHost");
-  const value = String(saved);
-  const proxyHost = CiteMineCore.parseProxyHost(value);
-  return proxyHost == null ? { proxyHost: "", invalid: value } : { proxyHost };
+  const { proxyConfig: savedConfig, proxyHost: savedHost } = await chrome.storage.local.get([
+    "proxyConfig",
+    "proxyHost",
+  ]);
+  const raw = savedConfig !== undefined ? savedConfig : savedHost;
+  if (raw == null || raw === "") return { proxyConfig: null, proxyHost: "" };
+  const parsed = CiteMineCore.parseProxyConfig(raw);
+  if (!parsed) return { proxyConfig: null, proxyHost: "" };
+  if (parsed.invalid != null) return { proxyConfig: null, proxyHost: "", invalid: parsed.invalid };
+  return { proxyConfig: parsed, proxyHost: parsed.host };
 }
 async function api(path, init = {}) {
   const { server = DEFAULT_SERVER, token } = await config();
@@ -41,14 +47,14 @@ async function api(path, init = {}) {
 }
 const post = (path, value) =>
   api(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) });
-function readArticle(includeHtml = false, proxyHost = "") {
+function readArticle(includeHtml = false, proxyConfig = null) {
   const meta = (name) => document.querySelector('meta[name="' + name + '"]')?.content;
   // IEEE exposes article metadata in a JSON assignment before its app renders.
   // Parse only that JSON value; never execute publisher scripts.
   let ieee;
-  const pageUrl = new URL(location.href);
+  const pageUrl = CiteMineCore.unproxyUrl(location.href, proxyConfig);
   const ieeeId = pageUrl.pathname.match(/^\/document\/(\d+)\/?$/)?.[1];
-  if (ieeeId && CiteMineCore.unproxyHostname(pageUrl.hostname, proxyHost) === "ieeexplore.ieee.org") {
+  if (ieeeId && pageUrl.hostname === "ieeexplore.ieee.org") {
     for (const script of document.querySelectorAll("script")) {
       const value = script.textContent.match(/xplGlobal\.document\.metadata\s*=\s*(\{[^\n]+\});/);
       if (!value) continue;
@@ -134,7 +140,7 @@ function readArticle(includeHtml = false, proxyHost = "") {
 }
 async function inspect(tabId, signal, includeHtml = false) {
   signal?.throwIfAborted();
-  const { proxyHost } = await proxySettings();
+  const { proxyConfig } = await proxySettings();
   let timer;
   let cancel;
   try {
@@ -146,14 +152,23 @@ async function inspect(tabId, signal, includeHtml = false) {
     const result = await Promise.race([
       (async () => {
         // Serialized functions run in the tab's isolated world, without worker globals.
-        await chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, files: ["connectorCore.js"] });
+        await chrome.scripting.executeScript({
+          target: { tabId },
+          injectImmediately: true,
+          files: ["wengineCipher.js", "connectorCore.js"],
+        });
         signal?.throwIfAborted();
-        return chrome.scripting.executeScript({ target: { tabId }, injectImmediately: true, func: readArticle, args: [includeHtml, proxyHost] });
+        return chrome.scripting.executeScript({
+          target: { tabId },
+          injectImmediately: true,
+          func: readArticle,
+          args: [includeHtml, proxyConfig],
+        });
       })(),
       deadline,
     ]);
     const article = result[0]?.result;
-    if (article?.pdfUrl) article.pdfUrl = CiteMineCore.normalizePdfUrl(article.pdfUrl, article.articleUrl, proxyHost);
+    if (article?.pdfUrl) article.pdfUrl = CiteMineCore.normalizePdfUrl(article.pdfUrl, article.articleUrl, proxyConfig);
     return article;
   } finally {
     clearTimeout(timer);
@@ -164,7 +179,7 @@ async function inspect(tabId, signal, includeHtml = false) {
 // and the validated browser-session flow; ScienceDirect starts with that flow.
 // Publisher families covered by the previous live acquisition round. This
 // list enables routing only; each article still requires university access.
-// Publishers that usually need institutional access; retried through the configured EZproxy host.
+// Publishers that usually need institutional access; retried through the configured institutional proxy.
 const PROXY_PUBLISHERS = [
   "nature.com", "wiley.com", "sciencedirect.com", "springer.com",
   "acs.org", "rsc.org", "tandfonline.com", "science.org", "pnas.org",
@@ -173,13 +188,14 @@ const PROXY_PUBLISHERS = [
   "frontiersin.org", "mdpi.com", "plos.org", "elifesciences.org",
   "ieeexplore.ieee.org", "iop.org", "aip.org", "aps.org",
 ];
-function accessUrl(value, proxyHost) {
+function accessUrl(value, proxyOrHost) {
   const u = CiteMineCore.validateRemoteUrl(value);
-  const host = CiteMineCore.parseProxyHost(proxyHost);
-  const hostname = (host || "").replace(/:\d+$/, "");
-  if (!host || u.hostname === hostname || u.hostname.endsWith("." + hostname)) return u.href;
+  const config = CiteMineCore.parseProxyConfig(proxyOrHost);
+  if (!config || config.invalid) return u.href;
+  const gatewayHostname = config.host.replace(/:\d+$/, "");
+  if (u.hostname === gatewayHostname || u.hostname.endsWith("." + gatewayHostname)) return u.href;
   if (PROXY_PUBLISHERS.some((domain) => u.hostname === domain || u.hostname.endsWith("." + domain))) {
-    return "https://" + host + "/login?qurl=" + encodeURIComponent(u.href);
+    return CiteMineCore.rewriteProxyUrl(u.href, config);
   }
   return u.href;
 }
@@ -200,7 +216,8 @@ async function tryHtml(task, article, html, signal, report) {
       "X-CiteMine-Receipt": encodeURIComponent(JSON.stringify({
         articleUrl: article.articleUrl, finalUrl: article.articleUrl,
         doi: article.doi, title: article.title, elapsedMs: Date.now() - task.started,
-        proxyHost: task.proxyHost || undefined,
+        proxyHost: task.proxyConfig?.host || task.proxyHost || undefined,
+        proxyConfig: task.proxyConfig || undefined,
       })),
     },
     body: bytes,
@@ -210,9 +227,10 @@ async function tryHtml(task, article, html, signal, report) {
 async function fetchArticle(task, signal, progress, report) {
   signal.throwIfAborted();
   CiteMineCore.validateRemoteUrl(task.articleUrl);
+  const proxy = task.proxyConfig || task.proxyHost;
   // Popup requests already carry the selected page's metadata and PDF URL.
   if (task.pdfUrl && !task.acceptHtml)
-    return { article: { ...task, pdfUrl: CiteMineCore.normalizePdfUrl(task.pdfUrl, task.articleUrl, task.proxyHost) }, pdf: null };
+    return { article: { ...task, pdfUrl: CiteMineCore.normalizePdfUrl(task.pdfUrl, task.articleUrl, proxy) }, pdf: null };
   const request = async (url) => {
     try {
       return await fetch(url, { credentials: "include", redirect: "follow", signal });
@@ -225,12 +243,15 @@ async function fetchArticle(task, signal, progress, report) {
   // Preserve the resolved publisher URL for a later institutional fallback.
   // Do not switch a successful direct response to the proxy preemptively.
   try {
+    if (CiteMineCore.isInstitutionalLoginUrl(response.url)) {
+      throw new Error("Institutional login required; sign in to your campus proxy in this browser and retry");
+    }
     if (!response.ok) throw new Error("Article request returned HTTP " + response.status);
     if (/^application\/pdf/i.test(response.headers.get("content-type") || "")) {
       return { article: { ...task, articleUrl: response.url }, pdf: await readPdf(response, progress) };
     }
     const html = await response.text();
-    const article = CiteMineHTML.parseArticle(html, response.url, task.proxyHost);
+    const article = CiteMineHTML.parseArticle(html, response.url, proxy);
     // Resolve DOI requests against the actual publisher URL, while always rejecting
     // an explicit mismatching DOI supplied by the publisher metadata.
     const expected = { ...task, articleUrl: response.url };
@@ -249,19 +270,23 @@ async function fetchArticle(task, signal, progress, report) {
     throw error;
   }
 }
-async function fetchPdf(url, signal, { progress, request, proxyHost } = {}) {
+async function fetchPdf(url, signal, { progress, request, proxyHost, proxyConfig } = {}) {
+  const proxy = proxyConfig || proxyHost;
   const initial = CiteMineCore.validateRemoteUrl(url);
   const fetcher = request || ((target) => fetch(target, { credentials: "include", redirect: "follow", signal }));
   let response = await fetcher(url);
-  const final = new URL(response.url);
+  if (CiteMineCore.isInstitutionalLoginUrl(response.url)) {
+    throw new Error("Institutional login required; sign in to your campus proxy in this browser and retry");
+  }
+  const finalReal = CiteMineCore.unproxyUrl(response.url, proxy);
   if (
     response.ok &&
     /text\/html/i.test(response.headers.get("content-type") || "") &&
-    CiteMineCore.unproxyHostname(final.hostname, proxyHost) === "ieeexplore.ieee.org" &&
-    final.pathname === "/stamp/stamp.jsp"
+    finalReal.hostname === "ieeexplore.ieee.org" &&
+    finalReal.pathname === "/stamp/stamp.jsp"
   ) {
     const expectedId = initial.searchParams.get("arnumber") || initial.pathname.match(/\/(\d+)\.pdf$/)?.[1];
-    const pdfUrl = CiteMineHTML.parseIeeePdfViewer(await response.text(), response.url, expectedId, proxyHost);
+    const pdfUrl = CiteMineHTML.parseIeeePdfViewer(await response.text(), response.url, expectedId, proxy);
     if (!pdfUrl) throw new Error("IEEE PDF reader did not expose a matching article PDF");
     signal.throwIfAborted();
     response = await fetcher(pdfUrl);
@@ -326,8 +351,9 @@ async function networkAttempt(operation, parentSignal, timeoutMs = 20000) {
 }
 // Whether the proxy would serve this URL: no proxy configured, or a host it does not cover, or an
 // address already on the proxy, leave it unchanged.
-const proxyApplies = (url, proxyHost) => new URL(accessUrl(url, proxyHost)).href !== new URL(url).href;
-const isScienceDirect = (url) => /(^|\.)sciencedirect\.com$/.test(new URL(url).hostname);
+const proxyApplies = (url, proxyOrHost) => new URL(accessUrl(url, proxyOrHost)).href !== new URL(url).href;
+const isScienceDirect = (url, proxyOrHost) =>
+  /(^|\.)sciencedirect\.com$/.test(CiteMineCore.unproxyUrl(url, proxyOrHost).hostname);
 // A plain request for the article page and its PDF, with no browser page opened. A failure carries
 // the publisher's resolved `articleUrl` so a proxy fallback starts from the right address.
 async function directAcquire(task, signal, report) {
@@ -342,7 +368,12 @@ async function directAcquire(task, signal, report) {
     await report("fetching-pdf");
     try {
       acquired.pdf = await networkAttempt(
-        (attemptSignal, progress) => fetchPdf(acquired.article.pdfUrl, attemptSignal, { progress, proxyHost: task.proxyHost }),
+        (attemptSignal, progress) =>
+          fetchPdf(acquired.article.pdfUrl, attemptSignal, {
+            progress,
+            proxyConfig: task.proxyConfig,
+            proxyHost: task.proxyHost,
+          }),
         signal,
       );
     } catch (error) {
@@ -352,7 +383,9 @@ async function directAcquire(task, signal, report) {
       acquired.pdf = await networkAttempt(
         async (attemptSignal, progress) =>
           fetchPdf(acquired.article.pdfUrl, attemptSignal, {
-            progress, proxyHost: task.proxyHost,
+            progress,
+            proxyConfig: task.proxyConfig,
+            proxyHost: task.proxyHost,
             request: (url) => CiteMinePublisherSession.sessionFetch(url, attemptSignal, acquired.article.articleUrl),
           }),
         signal,
@@ -365,7 +398,9 @@ async function directAcquire(task, signal, report) {
   }
 }
 async function acquireAtUrl(task, signal, report) {
-  if (isScienceDirect(task.articleUrl)) return CiteMinePublisherSession.acquire(task, signal, report);
+  if (isScienceDirect(task.articleUrl, task.proxyConfig || task.proxyHost)) {
+    return CiteMinePublisherSession.acquire(task, signal, report);
+  }
   let directError;
   try {
     return await directAcquire(task, signal, report);
@@ -385,12 +420,13 @@ async function acquireAtUrl(task, signal, report) {
   }
 }
 async function acquirePaper(task, signal, report) {
+  const proxy = task.proxyConfig || task.proxyHost;
   // With a proxy configured, a failed direct request goes to the proxy before any browser page is
   // opened: opening the article and then a verification window waits for a person, which an
   // unattended run does not have and an institution without direct sign-in cannot satisfy. The
   // browser session on the publisher's own site stays as the last resort. ScienceDirect keeps its
   // session-first route, and an explicit proxy URL is honored as supplied (it must not nest).
-  if (isScienceDirect(task.articleUrl) || !proxyApplies(task.articleUrl, task.proxyHost)) {
+  if (isScienceDirect(task.articleUrl, proxy) || !proxyApplies(task.articleUrl, proxy)) {
     return acquireDirectThenProxy(task, signal, report);
   }
   let directError;
@@ -402,7 +438,7 @@ async function acquirePaper(task, signal, report) {
     directError = error;
   }
   const originalUrl = directError.articleUrl || task.articleUrl;
-  if (!proxyApplies(originalUrl, task.proxyHost)) {
+  if (!proxyApplies(originalUrl, proxy)) {
     // The resolved publisher is not one the proxy serves; only the browser session is left.
     try {
       return await CiteMinePublisherSession.acquire(task, signal, report);
@@ -414,7 +450,7 @@ async function acquirePaper(task, signal, report) {
   await report("proxy-fallback");
   try {
     return await acquireAtUrl(
-      { ...task, articleUrl: accessUrl(originalUrl, task.proxyHost), pdfUrl: undefined },
+      { ...task, articleUrl: accessUrl(originalUrl, proxy), pdfUrl: undefined },
       signal,
       report,
     );
@@ -434,6 +470,7 @@ async function acquirePaper(task, signal, report) {
 // The earlier order, kept for ScienceDirect and for tasks the proxy does not apply to: the direct and
 // session routes run first, and the proxy is tried after they fail.
 async function acquireDirectThenProxy(task, signal, report) {
+  const proxy = task.proxyConfig || task.proxyHost;
   try {
     return await acquireAtUrl(task, signal, report);
   } catch (error) {
@@ -441,11 +478,11 @@ async function acquireDirectThenProxy(task, signal, report) {
     if (error.identityMismatch) throw error;
     const originalUrl = error.articleUrl || task.articleUrl;
     // Explicit proxy input is honored as supplied; it must not loop or nest.
-    if (!proxyApplies(originalUrl, task.proxyHost)) throw error;
+    if (!proxyApplies(originalUrl, proxy)) throw error;
     await report("proxy-fallback");
     try {
       return await acquireAtUrl(
-        { ...task, articleUrl: accessUrl(originalUrl, task.proxyHost), pdfUrl: undefined },
+        { ...task, articleUrl: accessUrl(originalUrl, proxy), pdfUrl: undefined },
         signal,
         report,
       );
@@ -476,7 +513,9 @@ async function processTask(task) {
   const report = (phase) => post("/heartbeat", { id: task.id, lease: task.lease, phase });
   try {
     // One validated settings snapshot per task; an invalid saved value means no proxy fallback.
-    task.proxyHost = (await proxySettings()).proxyHost;
+    const proxy = await proxySettings();
+    task.proxyConfig = proxy.proxyConfig;
+    task.proxyHost = proxy.proxyHost;
     await report("finding-article");
     // Manual save may use its explicitly selected page; automated jobs own new pages.
     if (task.acceptHtml && task.tabId != null) {
@@ -493,7 +532,10 @@ async function processTask(task) {
     let pdf = acquired.pdf;
     if (!pdf) {
       await report("fetching-pdf");
-      pdf = await fetchPdf(article.pdfUrl, controller.signal, { proxyHost: task.proxyHost });
+      pdf = await fetchPdf(article.pdfUrl, controller.signal, {
+        proxyConfig: task.proxyConfig,
+        proxyHost: task.proxyHost,
+      });
     }
     await report("uploading-pdf");
     await api("/upload?id=" + task.id + "&lease=" + task.lease, {
@@ -502,7 +544,13 @@ async function processTask(task) {
       headers: {
         "Content-Type": "application/pdf",
         "X-CiteMine-Receipt": encodeURIComponent(
-          JSON.stringify({ ...article, finalUrl: pdf.finalUrl, elapsedMs: Date.now() - started }),
+          JSON.stringify({
+            ...article,
+            finalUrl: pdf.finalUrl,
+            elapsedMs: Date.now() - started,
+            proxyHost: task.proxyConfig?.host || task.proxyHost || undefined,
+            proxyConfig: task.proxyConfig || undefined,
+          }),
         ),
       },
       body: pdf.blob,
@@ -543,9 +591,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   (async () => {
     switch (message.type) {
       case "save-proxy": {
-        const proxyHost = CiteMineCore.normalizeProxyHost(message.proxyHost);
-        await chrome.storage.local.set({ proxyHost });
-        return { proxyHost };
+        const raw = message.proxyConfig !== undefined ? message.proxyConfig : message.proxyHost;
+        const proxyConfig = CiteMineCore.normalizeProxyConfig(raw);
+        const proxyHost = proxyConfig ? proxyConfig.host : "";
+        await chrome.storage.local.set({ proxyConfig });
+        await chrome.storage.local.remove("proxyHost");
+        return { proxyConfig, proxyHost };
       }
       case "proxy-settings":
         return proxySettings();

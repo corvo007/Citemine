@@ -18,7 +18,12 @@ export function worker(fetcher, saved = {}) {
     clearTimeout,
     setInterval,
     clearInterval,
-    fetch: fetcher,
+    fetch(url, init) {
+      if (typeof url === "string" && url.endsWith("/api/browser-connector/next")) {
+        return Promise.reject(new Error("worker poll disabled in offline harness"));
+      }
+      return fetcher(url, init);
+    },
     importScripts(...files) {
       for (const file of files)
         vm.runInContext(readFileSync("extensions/citemine-connector/" + file, "utf8"), context);
@@ -26,7 +31,15 @@ export function worker(fetcher, saved = {}) {
     chrome: {
       runtime: { id: "test-extension", onStartup: { addListener() {} }, onMessage: { addListener(handler) { context.onMessage = handler; } } },
       alarms: { create() {}, onAlarm: { addListener() {} } },
-      storage: { local: { get: async () => saved, set: async (value) => Object.assign(saved, value) } },
+      storage: {
+        local: {
+          get: async () => saved,
+          set: async (value) => Object.assign(saved, value),
+          remove: async (keys) => {
+            for (const k of Array.isArray(keys) ? keys : [keys]) delete saved[k];
+          },
+        },
+      },
       tabs: { query: forbidden, create: forbidden, get: forbidden },
       windows: { create: forbidden },
       scripting: { executeScript: forbidden },

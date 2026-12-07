@@ -31,9 +31,38 @@
     <details id="institution">
       <summary>机构访问 <span id="proxy-summary">未配置代理</span></summary>
       <form id="proxy-settings" class="settings">
-        <label for="proxyHost">机构代理域名（EZproxy，可留空）</label>
-        <div class="pair-row"><input id="proxyHost" placeholder="例如 example-u.idm.oclc.org" spellcheck="false" autocomplete="off" aria-describedby="proxy-hint proxy-status" /><button id="save-proxy" class="secondary" type="submit">保存</button></div>
-        <p id="proxy-hint" class="muted">原站访问失败后，使用此代理重试。填写学校提供的 EZproxy 域名（自建代理可带端口）；留空并保存可关闭自动代理。登录状态沿用当前浏览器。</p>
+        <div class="mode-tabs" role="tablist" aria-label="代理配置方式">
+          <button type="button" id="mode-preset" class="mode-tab" role="tab" aria-selected="true" data-mode="preset">高校预设 (138)</button>
+          <button type="button" id="mode-custom" class="mode-tab" role="tab" aria-selected="false" data-mode="custom">自定义代理</button>
+        </div>
+        <div id="preset-panel" class="proxy-panel">
+          <label for="preset-search">搜索高校名、省份或代理域名</label>
+          <input id="preset-search" placeholder="如 中国药科大学 / 江苏 / webvpn.cpu" spellcheck="false" autocomplete="off" />
+          <div id="preset-list" class="preset-list" role="listbox" aria-label="高校代理预设"></div>
+          <p id="preset-note" class="notice-inline" hidden></p>
+        </div>
+        <div id="custom-panel" class="proxy-panel" hidden>
+          <label for="proxyKind">代理类型</label>
+          <select id="proxyKind">
+            <option value="ezproxy">EZproxy（欧美高校常用）</option>
+            <option value="wengine">WebVPN（Wengine / 国内高校常用）</option>
+            <option value="subdomain">Subdomain（子域名映射，如北医）</option>
+          </select>
+          <label for="proxyHost">机构代理域名</label>
+          <input id="proxyHost" placeholder="例如 example-u.idm.oclc.org" spellcheck="false" autocomplete="off" aria-describedby="proxy-hint proxy-status" />
+          <details id="wengine-advanced" class="sub-details" hidden>
+            <summary>自定义 AES 密钥（绝大多数高校留空即可）</summary>
+            <label for="proxyKey">AES Key（16 字节，可留空）</label>
+            <input id="proxyKey" placeholder="默认 wrdvpnisthebest!" spellcheck="false" autocomplete="off" />
+            <label for="proxyIv">AES IV（16 字节，可留空）</label>
+            <input id="proxyIv" placeholder="默认 wrdvpnisthebest!" spellcheck="false" autocomplete="off" />
+          </details>
+        </div>
+        <div class="proxy-actions">
+          <button id="save-proxy" class="secondary" type="submit">保存</button>
+          <button id="clear-proxy" class="text-button" type="button" hidden>关闭代理</button>
+        </div>
+        <p id="proxy-hint" class="muted">原站访问失败后，按所选机构代理格式自动改写链接并重试（登录状态沿用当前浏览器）。使用校园 VPN 客户端直连时通常无需配置。</p>
         <p id="proxy-status" class="muted" role="status" aria-live="polite" hidden></p>
       </form>
     </details>
@@ -47,6 +76,7 @@
       </div>
     </details>
   </footer>
+  <script src="proxyPresets.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

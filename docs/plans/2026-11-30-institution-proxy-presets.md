@@ -1,6 +1,6 @@
 # 机构代理预设：支持更多学校
 
-状态：11-30 记入待办，未排期、未开始。用户要求：怎么加直接照抄之前调研过的项目。
+状态：12-06 实施完成并完成离线验证（扩展 v0.5.0）；剩余用户登录中国药科大学 WebVPN 后对 Nature / Springer / Wiley 进行真机全文获取验收。
 
 ## 为什么
 
@@ -44,8 +44,18 @@
 - **出版社封 WebVPN 出口不在这里解决**：04-24 实测药大 WebVPN 下 ScienceDirect 返回 403（IP 封禁，设计文档 §3.2）。
 - **相关的挂着的事**：竞品复查 §5 的「登录墙只按 SSO 的 URL host 判断」，改回退逻辑时一起看。
 
+## 12-06 实施与离线验证记录
+
+- **预设与归属**：从 `lcandy2/webvpn-converter`（MIT，过滤空 host 的福建中医药大学，留 137 所 Wengine，含 8 所自定义 AES key/iv）与 `poco-ai/Agentero`（MIT，补北大医学部 `webvpn.bjmu.edu.cn` `subdomain`）合并生成 138 所高校预设 `extensions/citemine-connector/proxyPresets.js`；保留 `subscriptionVerified: false` 与清华/北大特殊说明；第三方 MIT 声明已写入 `extensions/citemine-connector/THIRD_PARTY.md`。
+- **加密与双向还原**：扩展打包 `aes-js`（MIT）至 `wengineCipher.js`（45 KB），`connectorCore.js` 与后端 `src/Lib/Acquisition/EzProxy.ts`（Node `node:crypto` `aes-128-cfb`）同步实现 `ezproxy` / `wengine` / `subdomain` 重写与 `unproxyUrl` 反向还原；`Bridge.ts` `receiptSchema` 与 `Html.ts` 兼容新 `proxyConfig` 与旧 `proxyHost`。
+- **扩展弹窗与登录墙**：`popup.html` / `popup.js` / `popup.css` 新增 138 所高校搜索选择与自定义代理（EZproxy / WebVPN / Subdomain，支持自定义 16 字节 Key/IV），兼容读取旧字符串 `proxyHost`（不抛错、不回写）；新增纯 URL 模式 `isInstitutionalLoginUrl` 检测 CARSI / `/authserver` / `/cas/login` / `/idp` / `/sso` / `/users/sign_in`，在 `fetchArticle` / `fetchPdf` / `publisherSession.js` 返回明确登录提示。版本号升至 `0.5.0`。
+- **离线验证**：
+  - `node scripts/build-connector.mjs`：通过（`htmlParser.js` + `wengineCipher.js`）；
+  - `node --test scripts/test-connector-proxy.mjs scripts/test-connector-session.mjs`：29/29 通过（含 Agentero 实测向量 `www.cnki.net` / `thesis.lib.pku.edu.cn` / `webvpn.zju.edu.cn`、非默认端口、NEU 自定义 IV、北医 `subdomain`、138 所弹窗搜索与 SSO 登录墙）；
+  - `scripts/test-browser-connector.ts` 扩展与后端 1:1 双向还原比对测试通过；
+  - `yarn typecheck` / `yarn lint` / `yarn test:frontend` 通过。
+
 ## 下一步
 
-1. 排期后按上面四处改，扩展升小版本。
-2. 用户登录药大 WebVPN 后，真实获取 Nature / Springer / Wiley 各一篇并入库检索；再跑 `scripts/test-connector-*.mjs` 与 `scripts/test-browser-connector.ts`。
-3. 结果写回本文档，完成后并入 `completed-archive.md`。
+1. 用户在浏览器登录中国药科大学 WebVPN（`webvpn.cpu.edu.cn`）后，在扩展弹窗选择「中国药科大学」，实测 Nature / Springer / Wiley 各一篇自动回退获取并入库检索。
+2. 实测结果写回本文档，完成后并入 `completed-archive.md`。

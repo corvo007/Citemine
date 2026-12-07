@@ -9,9 +9,9 @@ Browser extension for Edge and Chrome that saves journal articles to a CiteMine 
 3. Generate a pairing code in CiteMine under **Settings → Online Search → Edge / Chrome connector** (or run `citemine browser pair`). Codes expire after 5 minutes.
 4. Click the CiteMine Connector toolbar icon, expand **连接设置**, enter your server URL (`http://127.0.0.1:3000` by default, or a remote `https://` URL) and pairing code, then click **配对**.
 
-## Institutional EZproxy fallback (optional)
+## Institutional proxy fallback (optional)
 
-If your institution uses EZproxy for off-campus access, expand **机构访问** in the extension popup, enter your proxy hostname (for example `example-u.idm.oclc.org`, or `ezproxy.example.edu:2443` for a self-hosted proxy with port), and save. Leave the field empty to disable automatic proxy fallback.
+If your institution uses WebVPN (Wengine), EZproxy, or an Astraeus subdomain proxy for off-campus access, expand **机构访问** in the extension popup to search and select from 138 built-in university presets or configure a custom proxy (EZproxy / WebVPN / Subdomain). If you already use a campus VPN client, no proxy preset is needed.
 
 When direct access fails, the connector automatically retries through your institutional proxy before falling back to a temporary publisher session tab. Automatic proxy fallback covers 27 major publisher platforms:
 

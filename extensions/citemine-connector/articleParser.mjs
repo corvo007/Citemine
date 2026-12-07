@@ -16,16 +16,17 @@ export function cleanSnapshot(html) {
   return document.toString();
 }
 
-// `proxyHost` is the configured EZproxy host, decoded like OCLC-hosted proxy hostnames.
-export function parseArticle(html, articleUrl, proxyHost) {
+// `proxyConfig` is either a structured `{ kind, host, key?, iv? }` or legacy EZproxy host string.
+export function parseArticle(html, articleUrl, proxyConfig) {
   const document = new DOMParser().parseFromString(html, "text/html");
   const meta = (name) => document.querySelector(`meta[name="${name}"]`)?.getAttribute("content");
   // IEEE exposes article metadata in a JSON assignment before its app renders.
   // Parse only that JSON value; never execute publisher scripts.
   let ieee;
   const pageUrl = new URL(articleUrl);
-  const ieeeId = pageUrl.pathname.match(/^\/document\/(\d+)\/?$/)?.[1];
-  if (ieeeId && globalThis.CiteMineCore.unproxyHostname(pageUrl.hostname, proxyHost) === "ieeexplore.ieee.org") {
+  const realUrl = globalThis.CiteMineCore.unproxyUrl(articleUrl, proxyConfig);
+  const ieeeId = realUrl.pathname.match(/^\/document\/(\d+)\/?$/)?.[1];
+  if (ieeeId && realUrl.hostname === "ieeexplore.ieee.org") {
     for (const script of document.querySelectorAll("script")) {
       const value = script.textContent.match(/xplGlobal\.document\.metadata\s*=\s*(\{[^\n]+\});/);
       if (!value) continue;
@@ -58,7 +59,7 @@ export function parseArticle(html, articleUrl, proxyHost) {
       .map((a) => a.getAttribute("href")),
   ];
   const page = new URL(articleUrl);
-  if (/(^|\.)sciencedirect\.com$/.test(globalThis.CiteMineCore.unproxyHostname(page.hostname, proxyHost))) {
+  if (/(^|\.)sciencedirect\.com$/.test(realUrl.hostname)) {
     // Retain the original prototype's signed PDF metadata extraction, using
     // inert response HTML rather than an existing browser tab.
     for (const script of document.querySelectorAll('script[type="application/json"]')) {
@@ -71,7 +72,7 @@ export function parseArticle(html, articleUrl, proxyHost) {
         /* unrelated embedded data */
       }
     }
-    if (/^\/science\/article\/pii\/[A-Za-z0-9]+\/?$/.test(page.pathname)) {
+    if (/^\/science\/article\/pii\/[A-Za-z0-9]+\/?$/.test(realUrl.pathname)) {
       candidates.push(page.origin + page.pathname.replace(/\/$/, "") + "/pdfft?isDTMRedir=true&download=true");
     }
   }
@@ -83,19 +84,21 @@ export function parseArticle(html, articleUrl, proxyHost) {
     articleUrl,
     title: ieee?.title || meta("citation_title") || document.querySelector("title")?.textContent,
     doi: doi ? decodeURIComponent(doi).trim().replace(/^(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)/i, "") : undefined,
-    pdfUrl: pdf ? globalThis.CiteMineCore.normalizePdfUrl(pdf, articleUrl, proxyHost) : undefined,
+    pdfUrl: pdf ? globalThis.CiteMineCore.normalizePdfUrl(pdf, articleUrl, proxyConfig) : undefined,
   };
 }
 
-export function parseIeeePdfViewer(html, viewerUrl, expectedId, proxyHost) {
+export function parseIeeePdfViewer(html, viewerUrl, expectedId, proxyConfig) {
   const viewer = new URL(viewerUrl);
-  if (globalThis.CiteMineCore.unproxyHostname(viewer.hostname, proxyHost) !== "ieeexplore.ieee.org" ||
-      viewer.pathname !== '/stamp/stamp.jsp' || !expectedId || viewer.searchParams.get('arnumber') !== expectedId) return undefined;
+  const realViewer = globalThis.CiteMineCore.unproxyUrl(viewerUrl, proxyConfig);
+  if (realViewer.hostname !== "ieeexplore.ieee.org" ||
+      realViewer.pathname !== '/stamp/stamp.jsp' || !expectedId || viewer.searchParams.get('arnumber') !== expectedId) return undefined;
   const document = new DOMParser().parseFromString(html, 'text/html');
   for (const frame of document.querySelectorAll('iframe[src]')) {
     try {
       const pdf = new URL(frame.getAttribute('src'), viewerUrl);
-      if (pdf.protocol === 'https:' && pdf.origin === viewer.origin && pdf.pathname === '/stampPDF/getPDF.jsp' && pdf.searchParams.get('arnumber') === expectedId) return pdf.href;
+      const realPdf = globalThis.CiteMineCore.unproxyUrl(pdf.href, proxyConfig);
+      if (pdf.protocol === 'https:' && pdf.origin === viewer.origin && realPdf.pathname === '/stampPDF/getPDF.jsp' && pdf.searchParams.get('arnumber') === expectedId) return pdf.href;
     } catch { /* invalid frame URL */ }
   }
   return undefined;
