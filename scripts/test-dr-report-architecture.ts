@@ -1257,9 +1257,13 @@ check(
       extractFigures(figureSection.replace("图 1. 三代硼载体进入人体的时间 [E3][E7]。", "正文。")),
     )?.includes("no caption") === true &&
     figureRuleIssue(extractFigures(figureSection.replace(" [E3][E7]", "")))?.includes("no [E#] citation") === true &&
-    figureRuleIssue(extractFigures(figureSection.replace("1950s : 硼酸", "1950s : 硼酸 E1")))?.includes(
-      "shaped like one",
+    figureRuleIssue(extractFigures(figureSection.replace("1950s : 硼酸", "1950s : [E1] 硼酸")))?.includes(
+      "a citation tag",
     ) === true &&
+    // 12-05 narrowed this to let the field's own terms through, so a bare tag after a word is
+    // deliberately not caught: "E3 ligase" and a leaked "硼酸 E1" are the same shape in CJK text.
+    figureRuleIssue(extractFigures(figureSection.replace("1950s : 硼酸", "1950s : 硼酸 E1"))) === null &&
+    figureRuleIssue(extractFigures(figureSection.replace("1990s : BPA", "1990s : E3 ligase BPA"))) === null &&
     figureRuleIssue(extractFigures(`${figureSection}\n\n${figureSection.replace("## 2. 代际", "")}`))?.includes(
       "at most 1",
     ) === true,
@@ -1980,8 +1984,10 @@ const scheduled = scheduleToolCalls(
 );
 check(
   "read-only calls group together; state-changing calls stay ordered barriers",
+  // 12-07 (0bb8734e): manage_todo joins the adjacent read-only group rather than splitting it into
+  // two serial waves; runToolCallGroup still runs several manage_todo calls in call order.
   JSON.stringify(scheduled.map((group) => group.map((call) => call.id))) ===
-    JSON.stringify([["t1"], ["s1", "s2"], ["i1"], ["l1", "r1"]]),
+    JSON.stringify([["t1", "s1", "s2"], ["i1"], ["l1", "r1"]]),
 );
 check(
   "a terminal tool never joins a concurrent group",

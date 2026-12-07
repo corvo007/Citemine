@@ -100,13 +100,28 @@ const QUADRANT_LABEL_CHARS = 10;
  */
 function quadrantPointIssue(code: string): string | null {
   const seenBaseLabels = new Map<string, string>();
+  // Mermaid draws a point's label exactly as written, quotation marks included, so they count
+  // against the width. Naming every over-long label at once, and the quotes where they are what
+  // pushed a label over, is what lets one correction turn fix the figure: shortening the names
+  // alone left "“comPASS队列”" at 11 characters twice in the 12-07 replay.
+  const tooLong = [...code.matchAll(QUADRANT_POINT)]
+    .map((match) => match[1]?.trim() ?? "")
+    .filter((label) => label.length > QUADRANT_LABEL_CHARS);
+  if (tooLong.length > 0) {
+    const quoted = tooLong.filter((label) => /^["'“”„«].*["'“”„»]$/u.test(label));
+    return (
+      `${tooLong.map((label) => `the quadrant point "${label}" (${label.length} characters)`).join(", ")} ` +
+      `${tooLong.length > 1 ? "are" : "is"} longer than ${QUADRANT_LABEL_CHARS} characters. A point label sits under ` +
+      `the point without a box, so name the point in a word or two and explain in the caption.` +
+      (quoted.length > 0
+        ? ` Mermaid prints the quotation marks around ${quoted.join(", ")}, which count toward the limit: drop them.`
+        : "")
+    );
+  }
   for (const match of code.matchAll(QUADRANT_POINT)) {
     const label = match[1]?.trim() ?? "";
     const x = Number(match[2]);
     const y = Number(match[3]);
-    if (label.length > QUADRANT_LABEL_CHARS) {
-      return `the quadrant point "${label}" has a label longer than ${QUADRANT_LABEL_CHARS} characters. A point label sits under the point without a box, so name the point in a word or two and explain in the caption`;
-    }
     if (x < QUADRANT_MARGIN || x > 1 - QUADRANT_MARGIN || y < QUADRANT_MARGIN || y > 1 - QUADRANT_MARGIN) {
       return `the quadrant point "${label}" at [${match[2]}, ${match[3]}] sits closer than ${QUADRANT_MARGIN} to the frame, where its label overlaps the axis. Keep both coordinates between ${QUADRANT_MARGIN} and ${1 - QUADRANT_MARGIN}`;
     }
