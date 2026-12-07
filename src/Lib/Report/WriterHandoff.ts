@@ -1,20 +1,13 @@
 /** The handoff note a DR section writer appends inside its fence: extracting and stripping it. Pure. */
 
-import { HANDOFF_END, HANDOFF_START, SECTION_PROSE_END } from "@/Lib/Report/WriterFences";
+import { HANDOFF_START } from "@/Lib/Report/WriterFences";
 
 // ── Handoff fence utilities ───────────────────────────────────
 
-/** Extract handoff content from between HANDOFF_START/HANDOFF_END markers. Returns "" if not found. */
+/** The handoff note: everything after HANDOFF_START, which is last in the reply. "" if not found. */
 export function extractHandoffFromText(text: string): string {
   const startIdx = text.indexOf(HANDOFF_START);
-  if (startIdx < 0) return "";
-  const contentStart = startIdx + HANDOFF_START.length;
-  const endIdx = text.indexOf(HANDOFF_END, contentStart);
-  if (endIdx > contentStart) {
-    return text.slice(contentStart, endIdx).trim();
-  }
-  // No END marker — take everything after START (model may omit END)
-  return text.slice(contentStart).trim();
+  return startIdx < 0 ? "" : text.slice(startIdx + HANDOFF_START.length).trim();
 }
 
 /** The handoff as the report's reader sees it: its UNAVAILABLE list belongs to the data-availability section. */
@@ -38,21 +31,13 @@ export function hasUnavailableHandoffItems(notes: readonly string[]): boolean {
   return false;
 }
 
-/** Strip HANDOFF_START...HANDOFF_END fence (and content between) from prose text.
+/** The prose alone: the reply up to HANDOFF_START.
  *  Falls back to heading-based detection for models that ignore the marker instruction. */
 export function stripHandoffFromText(text: string): string {
-  // Strategy 1: HANDOFF_START/END fence
+  // Strategy 1: the requested HANDOFF_START line. Past the first 200 characters, or the reply is
+  // a handoff with no prose, which the caller's own validation rejects.
   const startIdx = text.indexOf(HANDOFF_START);
-  const proseEndIdx = text.indexOf(SECTION_PROSE_END);
-  if (startIdx > 0 && (startIdx > 200 || (proseEndIdx >= 0 && proseEndIdx < startIdx))) {
-    const endIdx = text.indexOf(HANDOFF_END, startIdx);
-    if (endIdx > startIdx) {
-      // Remove the fenced block; keep anything after HANDOFF_END (unlikely but safe)
-      return (text.slice(0, startIdx) + text.slice(endIdx + HANDOFF_END.length)).trimEnd();
-    }
-    // No END — strip from START to end of text
-    return text.slice(0, startIdx).trimEnd();
-  }
+  if (startIdx > 200) return text.slice(0, startIdx).trimEnd();
 
   // Strategy 2: explicit heading fallback (model ignored marker instruction). DeepSeek often
   // emits a bold "Handoff for Section..." label instead of the requested fence.

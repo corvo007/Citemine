@@ -9,7 +9,7 @@ import {
   TOOL_GUIDE_LIBRARY_READING,
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
-import { HANDOFF_END, HANDOFF_START, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/Report/WriterFences";
+import { HANDOFF_START } from "@/Lib/Report/WriterFences";
 import {
   NON_ENGLISH_ANTI_CALQUE_RULE,
   NON_ENGLISH_SCIENTIFIC_STYLE_RULE,
@@ -101,8 +101,8 @@ ${NON_ENGLISH_GUIDE}
 ## Output Contract
 
 When writing the section/subsection, output in a single response:
-1. ${SECTION_PROSE_START} on its own line, followed immediately by the exact heading supplied in the user message (\`## ...\` for a top-level section, \`### ...\` for a subsection), then ONLY the prose (plus any Markdown table or planned Mermaid figure), ending with ${SECTION_PROSE_END} on its own line.
-2. Immediately after ${SECTION_PROSE_END}, output ${HANDOFF_START} on its own line, a brief handoff note (what was covered, what was intentionally omitted and why, cross-cutting links for later chapters, and optional \`UNAVAILABLE:\` lines for unobtainable/outdated sources, citing passages as [E#] one per bracket), and ${HANDOFF_END} on its own line.
+1. The exact heading supplied in the user message as the first line (\`## ...\` for a top-level section, \`### ...\` for a subsection), then ONLY the prose (plus any Markdown table or planned Mermaid figure).
+2. After the prose, ${HANDOFF_START} on its own line, then a brief handoff note (what was covered, what was intentionally omitted and why, cross-cutting links for later chapters, and optional \`UNAVAILABLE:\` lines for unobtainable/outdated sources, citing passages as [E#] one per bracket).
 Current year: ${currentYear()}.
 
 ${TOOL_GUIDE_LIBRARY_READING}
@@ -182,10 +182,10 @@ export const OUTLINE_PRE_SUMMARY_PROMPT =
 export function buildSectionProsePrompt(headingLevel: "##" | "###" = "##"): string {
   return (
     "SYSTEM: Research for this writing unit is over. Now write it. " +
-    `Output ${SECTION_PROSE_START} on its own line, then the exact ${headingLevel} heading specified in the user message, then the complete prose (plus any Markdown table or planned Mermaid figure). ` +
+    `Begin with the exact ${headingLevel} heading specified in the user message, then the complete prose (plus any Markdown table or planned Mermaid figure). ` +
     "Cite evidence using ONLY the short [E#] tags shown by evidence tools in this unit (one tag per bracket, e.g. [E3][E7]). Follow all style, table, and punctuation rules in your system prompt (no em-dashes; semicolons and standard numeric en-dash ranges are allowed; no pipeline vocabulary). " +
-    `After the final paragraph, output ${SECTION_PROSE_END} on its own line, immediately followed by ${HANDOFF_START} on its own line, a concise handoff note (covered points, intentional omissions and why, forward links, and optional UNAVAILABLE: lines for unobtainable/outdated sources), and ${HANDOFF_END} on its own line. ` +
-    `Do not output preamble before ${SECTION_PROSE_START} or any prose outside these fences.`
+    `After the final paragraph, output ${HANDOFF_START} on its own line, then a concise handoff note (covered points, intentional omissions and why, forward links, and optional UNAVAILABLE: lines for unobtainable/outdated sources). ` +
+    "Write no preamble before the heading and nothing after the handoff note."
   );
 }
 
@@ -193,7 +193,7 @@ export const SECTION_PROSE_PROMPT = buildSectionProsePrompt("##");
 
 export const CHAPTER_LEAD_PROSE_PROMPT =
   "SYSTEM: Write ONLY the concise chapter lead (100-200 words, or 160-320 Chinese characters). " +
-  `Output ${SECTION_PROSE_START} on its own line, the exact ## chapter heading from the user message, 1 cohesive opening bridge paragraph (connecting from the previous chapter, establishing the chapter's core claim along the comparison axis with [E#] citations where grounded, and framing how the subsections divide the problem without adding ### headings), then ${SECTION_PROSE_END} on its own line, followed optionally by ${HANDOFF_START} ... ${HANDOFF_END} with concise terminology/scope notes for the subsections. ${NON_ENGLISH_TERMINOLOGY_RULE}`;
+  `Begin with the exact ## chapter heading from the user message, then 1 cohesive opening bridge paragraph (connecting from the previous chapter, establishing the chapter's core claim along the comparison axis with [E#] citations where grounded, and framing how the subsections divide the problem without adding ### headings), optionally followed by ${HANDOFF_START} and concise terminology/scope notes for the subsections. ${NON_ENGLISH_TERMINOLOGY_RULE}`;
 
 export const CALLOUT_BOX_SYSTEM_PROMPT =
   "You are an editorial reader from an adjacent scientific discipline reviewing a completed research report draft. " +
@@ -227,9 +227,7 @@ export function buildCalloutBoxUserPrompt(question: string, taggedBody: string):
 
 export const ABSTRACT_SYSTEM_PROMPT =
   "You are a scientific writing assistant. Write a concise, informative abstract in the same language as the research question. " +
-  `${NON_ENGLISH_SCIENTIFIC_STYLE_RULE} End the complete abstract with ABSTRACT_END on its own line.`;
-
-export const ABSTRACT_END = "ABSTRACT_END";
+  NON_ENGLISH_SCIENTIFIC_STYLE_RULE;
 
 export function buildAbstractUserPrompt(
   question: string,
@@ -275,16 +273,13 @@ export function buildAbstractUserPrompt(
     `- Qualify any headline conclusion affected by a blocking source gap in one inline clause; never add a standalone limitation heading, bold label, list, or DOI inventory.`,
     `- When positive and null findings coexist, describe them as mixed within their studied boundaries.`,
     `- Write in the SAME language as the research question. ${NON_ENGLISH_SCIENTIFIC_STYLE_RULE}`,
-    `- After the final sentence, output ${ABSTRACT_END} on its own line.`,
   ].join("\n");
 }
-
-export const AVAILABILITY_END = "AVAILABILITY_END";
 
 export const AVAILABILITY_SYSTEM_PROMPT =
   "You write the data and evidence availability statement that closes a research review, before its references. " +
   "It states which sources were searched and read, which could not be obtained or reached, and which conclusions therefore rest on indirect evidence. " +
-  `State facts only, in the same language as the research question. ${NON_ENGLISH_SCIENTIFIC_STYLE_RULE} End with ${AVAILABILITY_END} on its own line.`;
+  `State facts only, in the same language as the research question. ${NON_ENGLISH_SCIENTIFIC_STYLE_RULE}`;
 
 export function buildAvailabilityUserPrompt(
   question: string,
@@ -316,6 +311,5 @@ export function buildAvailabilityUserPrompt(
     `- Open with one short paragraph (<= 150 words or 250 Chinese characters) stating the evidence base and sources searched, matching the source activity record exactly.`,
     `- Follow with a concise bullet list (at most 3-6 material items) of primary full texts, posted results, or requested databases/records that could not be obtained/reached and affect a report conclusion (with DOI/PMID/NCT/setId when known). Do NOT list methodological limitations of studies that WERE read.`,
     `- Never output internal candidate or work IDs (online-..., work-..., cand-...). No pipeline jargon ("snapshot", "cite-ready"). Copy [E#] tags only from the body above. No em-dashes (even in full-width form).`,
-    `- After the last item, output ${AVAILABILITY_END} on its own line.`,
   ].join("\n");
 }

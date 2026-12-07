@@ -4,8 +4,6 @@ import type { DrEvidenceItem, WriterHandoff } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import {
   ABSTRACT_SYSTEM_PROMPT,
-  ABSTRACT_END,
-  AVAILABILITY_END,
   AVAILABILITY_SYSTEM_PROMPT,
   buildAvailabilityUserPrompt,
   buildAbstractUserPrompt,
@@ -67,12 +65,7 @@ export async function generateAbstract(
       config,
       signal,
     );
-    const marker = new RegExp(`^${ABSTRACT_END}\\s*$`, "m").exec(generated);
-    if (marker == null || generated.slice(marker.index + marker[0].length).trim().length > 0) {
-      rejectionReason = `The previous abstract was rejected because the required ${ABSTRACT_END} terminal marker was missing or was not the final output. Return the complete abstract followed by the marker on its own line.`;
-      continue;
-    }
-    const prose = generated.slice(0, marker.index).trim();
+    const prose = generated.trim();
     if (!abstractProseIsComplete(prose)) {
       rejectionReason =
         "The previous abstract was rejected because it was incomplete or ended mid-sentence. Rewrite a complete 200-300 word abstract.";
@@ -156,10 +149,9 @@ export async function generateAvailabilitySection(
       config,
       signal,
     );
-    const marker = new RegExp(`^${AVAILABILITY_END}\\s*$`, "m").exec(generated);
-    const text = marker == null ? null : generated.slice(0, marker.index).trim();
-    if (text == null || !sectionHasSingleExpectedH2(text, heading)) {
-      rejectionReason = `The previous output was rejected: it must start with the line "## ${heading}", contain no other H2 heading, and end with ${AVAILABILITY_END} on its own line.`;
+    const text = generated.trim();
+    if (!sectionHasSingleExpectedH2(text, heading)) {
+      rejectionReason = `The previous output was rejected: it must start with the line "## ${heading}" and contain no other H2 heading.`;
       continue;
     }
     if (/(?:^|[^\w-])(?:online|work|cand)-[A-Za-z0-9_-]+/u.test(text)) {

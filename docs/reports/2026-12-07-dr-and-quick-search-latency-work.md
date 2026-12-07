@@ -107,10 +107,28 @@ cap with observation:    1
 - **总时长不能直接比**：21.6 min → 28.5 min 的差与续写无关。第 6 章因子节 6-2 两次都未写出 `[E#]` 触发整章重写（5 个单元约 267 s），第 7 章因引用语法不原子重写（约 158 s），且两轮大纲本身不同（22 个 `###` 对 16 个）。
 - **覆盖范围**：续写接在 `runOptionalPreSummaryStep` 上，显式正文步与「只出文本即收尾」这条退出路径都覆盖——旧回放里被截断的恰是后者的 `(text)` 步。`runFinalSummaryStep` 的交接摘要步尚未接入，目前未见其被截断。
 
+### 3.6 顺带清掉的栅栏：只留真边界
+
+回放暴露的那次整轮驳回不是续写的问题，是栅栏的问题，于是把写作路径上的 marker 一并梳理了。
+
+它们原本在干三件事：分割正文与交接note、证明回复没被截断、拦住尾部的「以上完成了修订」。第二件是主业，也是该撤的部分：这批栅栏由 `02bcbfc4`（07-23「harden report assembly」）引入，`normalizeStopReason` 要到 11-06 的 `e59f1e7d` 才有，之后没人回头清过。`WriterReview` 里的注释写得很直白——「一个被输出上限截断的末章不能替换完整原文」——它要防的事现在由端点的停止原因直接回答，而且回答得更准：marker 缺失分不清「被切了」和「忘写了」，3.5 里那 214 秒正是栽在这个混淆上。分段本来也不需要它们：markdown 的标题就是边界，专栏（`CalloutBoxes.ts`）一直只靠 `>` 块，没有任何自定义 marker。
+
+- **保留** `HANDOFF_START`：一条回复里既有正文又有给下一位写作者的交接note，只有写作者知道正文在哪结束，这是唯一的真边界。
+- **降级** `REVISION_SECTION_END`：提示词照旧要求，代码只在它出现时用来切掉末章的收尾语，缺失不再驳回。修订面前摊着一张议题清单，最容易被诱发写「改动说明」，有它时切一刀是免费的。
+- **删除** `SECTION_PROSE_START`、`SECTION_PROSE_END`、`HANDOFF_END`、`ABSTRACT_END`、`AVAILABILITY_END`。
+
+代码上的后果：`SectionProse` 的 `extractFencedProseBody` 收成一行 `proseBody`，少了 6 条校验失败路径；`WriterReview` 去掉 `terminalMarker` 字段，章节是否写完改由旁边本就存在的 `sectionProseIsComplete` 判定；`RevisionPatch` 的分块从「按 marker 切」改为「按标题切、顺带去掉 marker 行」，于是「只回改过的 `###` 小节」这条路不再依赖 marker（原先缺 marker 就不拼装，`###` 开头的回复会被整轮驳回），并因此删掉一条不再可达的错误分支；摘要与可得性两步只留 `abstractProseIsComplete` 与单一 H2 校验。合计 −43 行。
+
+`withoutWriterFences` 仍认得 5 个旧名：12-07 之前写下的运行在时间线里照旧不显示协议行。
+
+风险有两处，如实记下：修订或摘要末尾若仍写出收尾语，没有 marker 时无从切除、会进正文（修订保留可选 marker 正是为此）；整套判断依赖停止原因可信，各家已在 `normalizeStopReason` 收口，回放里 SiliconFlow 两次都如实报了 `length`。
+
+验证：`typecheck`、`lint`、`test:frontend`（348 项）、`build` 全绿。`scripts/test-dr-report-architecture.ts` 119 项通过，另 2 项（mermaid 图规则、工具并发分组）与本次改动无关，在 HEAD 的干净工作树里同样失败。另跑一组无栅栏样本：章、小节、章首正常解析，缺标题自动补上预期标题，断在句中的回复仍被拒，无 marker 的多章修订与无 marker 的 `###` 补丁拼装均通过，带 marker 的同一补丁结果一致。
+
 
 ## 4. 现状与下一步
 
-- 当前状态：Tier 1 与六项非架构优化已合入 `feat/telemetry`；续写已落地，离线、真机与同题回放三处验证完毕，按预算收缩名额的那一版已撤回。
+- 当前状态：Tier 1 与六项非架构优化已合入 `feat/telemetry`；续写已落地，离线、真机与同题回放三处验证完毕，按预算收缩名额的那一版已撤回；写作路径的栅栏只剩 `HANDOFF_START` 与降级后的 `REVISION_SECTION_END`。
 - 待做：
   1. 端到端跑一轮完整 DR（含调研入库），验证 Tier 1 的搜索截止与获取重叠在真实网络下的收益。
   2. 快搜侧的两阶段按需判读（`11eb3711`、`33252c24`）尚未做配对耗时对照。

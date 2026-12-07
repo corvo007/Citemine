@@ -216,7 +216,7 @@ export function buildProseContinuationPrompt(tail: string, atLineStart: boolean)
     "ENDS HERE>>>",
     "",
     resumeRule,
-    "Repeat nothing above, write no preamble and no note about the cut, and keep every output rule of the original instruction, closing markers included.",
+    "Repeat nothing above, write no preamble and no note about the cut, and keep every output rule of the original instruction, including whatever it asks for at the end.",
   ].join("\n");
 }
 

@@ -63,29 +63,30 @@ interface RawPatchBlock {
   rawWithoutMarker: string;
 }
 
-function parseTerminatedBlocks(content: string): { blocks: string[]; hadTrailingNonHeading: boolean } | null {
-  const trimmed = content.trim();
-  if (trimmed === "NO_REVISIONS" || trimmed.length === 0) return null;
-  const markerRegex = new RegExp(`^${REVISION_SECTION_END}[ \\t]*\\r?$`, "gmu");
-  const markers = [...trimmed.matchAll(markerRegex)];
-  if (markers.length === 0) return null;
-
-  const blocks: string[] = [];
-  let cursor = 0;
-  for (const marker of markers) {
-    const markerStart = marker.index ?? 0;
-    const block = trimmed.slice(cursor, markerStart).trim();
-    if (block.length > 0) blocks.push(block);
-    cursor = markerStart + marker[0].length;
-  }
-  const trailing = trimmed.slice(cursor).trim();
-  // If trailing text opens a new heading (truncated section), do NOT splice — let validator catch truncation.
-  if (trailing.length > 0 && /^#{2,3}\s/mu.test(trailing)) return null;
-  return { blocks, hadTrailingNonHeading: trailing.length > 0 };
-}
-
 function topLevelHeadings(block: string): MarkdownHeading[] {
   return extractMarkdownHeadings(block).filter((h) => h.level === 2 || h.level === 3);
+}
+
+/**
+ * The blocks the revision returned: one per `##` chapter, and one per standalone `###` patch written
+ * before the first chapter. The agent may close each block with REVISION_SECTION_END, which bounds
+ * the same blocks; the markers are removed here and the headings bound the blocks either way.
+ */
+function splitRevisionBlocks(content: string): string[] | null {
+  const trimmed = content.trim();
+  if (trimmed === "NO_REVISIONS" || trimmed.length === 0) return null;
+  const body = trimmed.replace(new RegExp(`^${REVISION_SECTION_END}[ \\t]*\\r?$`, "gmu"), "").trim();
+  const headings = topLevelHeadings(body);
+  const first = headings[0];
+  if (first == null || body.slice(0, first.start).trim().length > 0) return null;
+
+  const firstChapter = headings.findIndex((heading) => heading.level === 2);
+  const starts = headings
+    .filter((heading, index) => heading.level === 2 || firstChapter < 0 || index < firstChapter)
+    .map((heading) => heading.start);
+  return starts
+    .map((start, index) => body.slice(start, starts[index + 1] ?? body.length).trim())
+    .filter((block) => block.length > 0);
 }
 
 /**
@@ -100,8 +101,8 @@ export function expandRevisionSubsectionPatches(
   content: string,
   taggedOriginalSections: readonly WrittenSection[],
 ): { text: string; error: string | null } {
-  const parsed = parseTerminatedBlocks(content);
-  if (parsed == null) return { text: content, error: null };
+  const blocks = splitRevisionBlocks(content);
+  if (blocks == null) return { text: content, error: null };
 
   const origChapters = new Map<string, SplitChapter>();
   const subToParents = new Map<string, string[]>();
@@ -121,47 +122,31 @@ export function expandRevisionSubsectionPatches(
   const seenH2 = new Set<string>();
   const patchBlocks: RawPatchBlock[] = [];
 
-  for (const block of parsed.blocks) {
+  for (const block of blocks) {
     const headings = topLevelHeadings(block);
     const first = headings[0];
     if (first == null) return { text: content, error: null };
     if (block.slice(0, first.start).trim().length > 0) return { text: content, error: null };
 
     if (first.level === 3) {
-      // Standalone ### subsection(s) without a parent ## heading.
-      if (headings.some((h) => h.level === 2)) return { text: content, error: null };
-      const h3s = headings;
-      const subs: ParsedH3Block[] = h3s.map((h3, idx) => ({
-        title: h3.title,
-        norm: normalizedSectionTitle(h3.title),
-        text: block.slice(h3.start, h3s[idx + 1]?.start ?? block.length).trim(),
-      }));
-      let resolvedParent: string | null = null;
-      for (const sub of subs) {
-        const owners = subToParents.get(sub.norm) ?? [];
-        if (owners.length === 0) {
-          return {
-            text: content,
-            error: `revised subsection "### ${sub.title}" does not match any existing subsection heading`,
-          };
-        }
-        if (owners.length > 1) {
-          return {
-            text: content,
-            error: `revised subsection "### ${sub.title}" matches multiple chapters; include its parent ## heading above it`,
-          };
-        }
-        const owner = owners[0] ?? null;
-        if (resolvedParent != null && resolvedParent !== owner) {
-          return {
-            text: content,
-            error: `revised subsections from different chapters were merged in one block; end each chapter with ${REVISION_SECTION_END}`,
-          };
-        }
-        resolvedParent = owner;
+      // A standalone ### patch, written before any ## chapter heading: splitRevisionBlocks gives it
+      // a block of its own, so its parent chapter is resolved from the heading alone.
+      const sub: ParsedH3Block = { title: first.title, norm: normalizedSectionTitle(first.title), text: block };
+      const owners = subToParents.get(sub.norm) ?? [];
+      if (owners.length === 0) {
+        return {
+          text: content,
+          error: `revised subsection "### ${sub.title}" does not match any existing subsection heading`,
+        };
+      }
+      if (owners.length > 1) {
+        return {
+          text: content,
+          error: `revised subsection "### ${sub.title}" matches multiple chapters; include its parent ## heading above it`,
+        };
       }
       needsSplicing = true;
-      patchBlocks.push({ parentNorm: resolvedParent, lead: "", subsections: subs, rawWithoutMarker: block });
+      patchBlocks.push({ parentNorm: owners[0] ?? null, lead: "", subsections: [sub], rawWithoutMarker: block });
       continue;
     }
 
@@ -220,7 +205,7 @@ export function expandRevisionSubsectionPatches(
 
     if (orig.subsections.length === 0) {
       // Flat chapter — keep the model's full chapter as written.
-      rebuiltSections.push(`${patches[patches.length - 1]?.rawWithoutMarker ?? ""}\n${REVISION_SECTION_END}`);
+      rebuiltSections.push(patches[patches.length - 1]?.rawWithoutMarker ?? "");
       continue;
     }
 
@@ -250,7 +235,7 @@ export function expandRevisionSubsectionPatches(
       ...(mergedLead.length > 0 ? [mergedLead] : []),
       ...orig.subsections.map((sub) => replacedSubs.get(sub.norm) ?? sub.text),
     ];
-    rebuiltSections.push(`${parts.join("\n\n")}\n${REVISION_SECTION_END}`);
+    rebuiltSections.push(parts.join("\n\n"));
   }
 
   return { text: rebuiltSections.join("\n\n"), error: null };

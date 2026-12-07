@@ -362,7 +362,7 @@ export async function runTargetedRevision(
     `- If a reviewer allegation is false after source verification, do not rewrite that section merely to satisfy the allegation`,
     `- Preserve only the short [E#] citation tags shown in this draft or returned by evidence tools. Never type any canonical ctx-/meta-/nct-/fda- ID yourself`,
     `- Preserve all planned ### subsection headings in chapters that have them, and do not add ### subheadings to the opening or closing section`,
-    `- Every returned section must start with the exact original ## heading and end with ${REVISION_SECTION_END} on its own line`,
+    `- Every returned section starts with the exact original ## heading, and ${REVISION_SECTION_END} on its own line closes it`,
     `- Keep the same language as the original`,
   ].join("\n");
 
@@ -407,9 +407,6 @@ export async function runTargetedRevision(
         maxSectionsThisPass,
       );
       if (revision.issue != null || revision.text == null || revision.noRevisions) {
-        if (revision.issue != null && /contains 0 REVISION_SECTION_END markers/u.test(revision.issue)) {
-          return `${revision.issue}. Finish every section you return: close each one with its marker, and for a heavy multi-subsection chapter emit ONLY its changed ### subsection(s) under the exact ## heading. Remaining accepted issues will be handled in the next pass`;
-        }
         return revision.issue;
       }
       const droppedTables = tablesDroppedByRevision(sections, revision.text, sectionsWithTableIssues(requiredIssues));
@@ -487,12 +484,12 @@ export async function runTargetedRevision(
     matches.push({ title: m[0].slice(3).trim(), index: m.index });
   }
 
-  // Parse changed sections atomically. A section is accepted only when its explicit terminal marker
-  // arrived; an output-capped final section therefore cannot replace a complete original.
+  // Parse changed sections atomically. The terminal marker is cut off where the agent wrote it and
+  // is not required: whether a section finished is sectionProseIsComplete below, and a reply the
+  // endpoint cut off was continued before it ever reached here.
   const revisedParsed: Array<{
     title: string;
     text: string;
-    terminalMarker: boolean;
     citationError: string | null;
   }> = [];
   for (let i = 0; i < matches.length; i++) {
@@ -513,26 +510,18 @@ export async function runTargetedRevision(
     } catch (err) {
       citationError = err instanceof Error ? err.message : String(err);
     }
-    revisedParsed.push({
-      title: matches[i]!.title,
-      text: remapped,
-      terminalMarker: markerMatch != null,
-      citationError,
-    });
+    revisedParsed.push({ title: matches[i]!.title, text: remapped, citationError });
   }
 
   const isInvalid = (section: (typeof revisedParsed)[number]) =>
-    !section.terminalMarker ||
-    section.citationError != null ||
-    !sectionProseIsComplete(section.text) ||
-    !expectedTitles.includes(section.title);
+    section.citationError != null || !sectionProseIsComplete(section.text) || !expectedTitles.includes(section.title);
   const invalidReturned = revisedParsed.filter(isInvalid);
   const validReturned = revisedParsed.filter((section) => !isInvalid(section));
   if (invalidReturned.length > 0) {
     // Per section, as W-20 did for the whole output: a malformed returned section keeps its reviewed
     // text and the valid ones still apply. 12-05 lost a reviewed 10-section report to one bad section.
     const reason = `Revision returned invalid section(s), kept as written: ${invalidReturned
-      .map((section) => `${section.title} (${section.citationError ?? "invalid completion envelope"})`)
+      .map((section) => `${section.title} (${section.citationError ?? "incomplete or unexpected section"})`)
       .join("; ")}`;
     log.error({ module: "Writer" }, reason);
     emit("dr_progress", { phase: "revision_discarded", reason });

@@ -1,17 +1,32 @@
 /**
- * The lines a section writer and the revision agent fence their output with: the prompts ask for
- * them, the writer parses its sections and handoffs by them. They are the protocol, not the prose,
- * so the run page's timeline, which streams the agents' text as written, leaves them out.
+ * The two lines a section writer and the revision agent still fence their output with.
+ *
+ * Everything else a reply needs to be read is already in its markdown: the exact heading starts a
+ * section and the next heading ends it. Whether the reply finished is the endpoint's stop reason,
+ * which says so directly, and a reply it cut off is continued rather than discarded
+ * (AgentLoop.finishTruncatedProse). The terminal fences that once stood in for both were asked for
+ * before stop reasons were normalized, and all they added by 12-07 was a way to throw away finished
+ * prose whose last line the model had simply forgotten to write.
+ *
+ * HANDOFF_START is a real boundary: one reply carries the section's prose and then the note for the
+ * next writer, and only the writer knows where the prose ends. REVISION_SECTION_END is read where
+ * the revision agent writes it, to cut a trailing change summary off the last section, and is never
+ * required.
  */
-export const SECTION_PROSE_START = "SECTION_PROSE_START";
-export const SECTION_PROSE_END = "SECTION_PROSE_END";
 export const HANDOFF_START = "HANDOFF_START";
-export const HANDOFF_END = "HANDOFF_END";
 export const REVISION_SECTION_END = "REVISION_SECTION_END";
 
-// Models sometimes write two fences on one line ("SECTION_PROSE_ENDHANDOFF_START").
+/** Protocol lines a reader should never see, including the ones runs before 12-07 were asked for. */
 const FENCE = new RegExp(
-  [SECTION_PROSE_START, SECTION_PROSE_END, HANDOFF_START, HANDOFF_END, REVISION_SECTION_END].join("|"),
+  [
+    HANDOFF_START,
+    REVISION_SECTION_END,
+    "SECTION_PROSE_START",
+    "SECTION_PROSE_END",
+    "HANDOFF_END",
+    "ABSTRACT_END",
+    "AVAILABILITY_END",
+  ].join("|"),
   "gu",
 );
 

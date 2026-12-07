@@ -444,51 +444,54 @@ check(
   ]).length === 1,
 );
 check(
-  "section completion prompt fences prose and requires the exact heading",
-  SECTION_PROSE_PROMPT.includes("SECTION_PROSE_START") &&
-    SECTION_PROSE_PROMPT.includes("exact ## heading") &&
-    buildWriterSectionPrompt(false).includes("SECTION_PROSE_START"),
+  "section completion prompt requires the exact heading and the handoff line",
+  SECTION_PROSE_PROMPT.includes("exact ## heading") &&
+    SECTION_PROSE_PROMPT.includes("HANDOFF_START") &&
+    buildWriterSectionPrompt(false).includes("HANDOFF_START"),
 );
 const fencedSectionBody =
   "A sufficiently long evidence-backed paragraph ".repeat(8) + "supports the bounded claim [E1].";
 check(
-  "section prose accepts END directly followed by handoff and strips handoff",
-  validateWriterSectionProse(
-    `SECTION_PROSE_START\n## Expected title\n\n${fencedSectionBody}\nSECTION_PROSE_ENDHANDOFF_START\nnotes\nHANDOFF_END`,
-    "Expected title",
-  ).text?.startsWith("## Expected title\n\n") === true,
+  "section prose strips the handoff note, whether or not its line stands alone",
+  validateWriterSectionProse(`## Expected title\n\n${fencedSectionBody}\nHANDOFF_START\nnotes`, "Expected title")
+    .text === `## Expected title\n\n${fencedSectionBody}` &&
+    validateWriterSectionProse(
+      `## Expected title\n\n${fencedSectionBody}HANDOFF_START\nnotes`,
+      "Expected title",
+    ).text?.startsWith("## Expected title\n\n") === true,
 );
 check(
-  "section prose deterministically supplies a missing H2 only inside explicit fences",
-  validateWriterSectionProse(
-    `SECTION_PROSE_START\n${fencedSectionBody}\nSECTION_PROSE_END`,
-    "Expected title",
-  ).text?.startsWith("## Expected title\n\n") === true &&
-    validateWriterSectionProse(`${fencedSectionBody}\nSECTION_PROSE_END`, "Expected title").text == null,
+  "section prose supplies the expected H2 when the writer omitted it",
+  validateWriterSectionProse(fencedSectionBody, "Expected title").text ===
+    `## Expected title\n\n${fencedSectionBody}`,
+);
+check(
+  "section prose no longer needs a terminal fence to count as finished",
+  validateWriterSectionProse(`## Expected title\n\n${fencedSectionBody}`, "Expected title").issue == null,
 );
 check(
   "section prose rejects missing citations with a precise reason",
   validateWriterSectionProse(
-    `SECTION_PROSE_START\n## Expected title\n\n${"Complete uncited prose. ".repeat(15)}\nSECTION_PROSE_END`,
+    `## Expected title\n\n${"Complete uncited prose. ".repeat(15)}`,
     "Expected title",
   ).issue === "contains no cite-ready [E#] evidence tag",
 );
 check(
   "section prose rejects wrong headings, additional H2 headings, #### headings, and edge ### headings",
   validateWriterSectionProse(
-    `SECTION_PROSE_START\n## Wrong title\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
+    `## Wrong title\n\n${fencedSectionBody}`,
     "Expected title",
   ).text == null &&
     validateWriterSectionProse(
-      `SECTION_PROSE_START\n## Expected title\n\n${fencedSectionBody}\n\n## Extra\nMore.\nSECTION_PROSE_END`,
+      `## Expected title\n\n${fencedSectionBody}\n\n## Extra\nMore.`,
       "Expected title",
     ).text == null &&
     validateWriterSectionProse(
-      `SECTION_PROSE_START\n## Expected title\n\n#### Too Deep\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
+      `## Expected title\n\n#### Too Deep\n\n${fencedSectionBody}`,
       "Expected title",
     ).issue?.includes("maximum allowed heading depth is ###") === true &&
     validateWriterSectionProse(
-      `SECTION_PROSE_START\n## Expected title\n\n### Subheading\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
+      `## Expected title\n\n### Subheading\n\n${fencedSectionBody}`,
       "Expected title",
       { forbidH3: true },
     ).issue?.includes("forbidden in the opening and closing sections") === true,
@@ -496,27 +499,27 @@ check(
 check(
   "subsection, chapter-lead, heading hierarchy, and chapter bilingual deduplication contracts hold",
   validateWriterSubsectionProse(
-    `SECTION_PROSE_START\n### Receptor stoichiometry\n\n${fencedSectionBody}\nSECTION_PROSE_END\nHANDOFF_START\nnotes\nHANDOFF_END`,
+    `### Receptor stoichiometry\n\n${fencedSectionBody}\nHANDOFF_START\nnotes`,
     "Receptor stoichiometry",
   ).text?.startsWith("### Receptor stoichiometry\n\n") === true &&
     validateWriterSubsectionProse(
-      `SECTION_PROSE_START\n### Biomarker table\n\n${fencedSectionBody}\n\n**表 1. 对比**\n\n| 标志物 | 方向性 |\n| --- | --- |\n| DLAT | 稳定 |\nSECTION_PROSE_END`,
+      `### Biomarker table\n\n${fencedSectionBody}\n\n**表 1. 对比**\n\n| 标志物 | 方向性 |\n| --- | --- |\n| DLAT | 稳定 |`,
       "Biomarker table",
     ).text?.endsWith("| DLAT | 稳定 |") === true &&
     validateWriterSubsectionProse(
-      `SECTION_PROSE_START\n### Truncated table\n\n${fencedSectionBody}\n\n| 标志物 | 方向性 |\n| --- | --- |\n| DLAT | 截断\nSECTION_PROSE_END`,
+      `### Truncated table\n\n${fencedSectionBody}\n\n| 标志物 | 方向性 |\n| --- | --- |\n| DLAT | 截断`,
       "Truncated table",
     ).text == null &&
     validateWriterSubsectionProse(
-      `SECTION_PROSE_START\n## Wrong level\n\n${fencedSectionBody}\nSECTION_PROSE_END`,
+      `## Wrong level\n\n${fencedSectionBody}`,
       "Wrong level",
     ).text == null &&
     validateChapterLeadProse(
-      `SECTION_PROSE_START\n## Chapter Two\n\nA cohesive opening bridge paragraph establishes the chapter thesis and divides the problem [E1].\nSECTION_PROSE_END`,
+      `## Chapter Two\n\nA cohesive opening bridge paragraph establishes the chapter thesis and divides the problem [E1].`,
       "Chapter Two",
     ).text?.startsWith("## Chapter Two\n\n") === true &&
     validateChapterLeadProse(
-      `SECTION_PROSE_START\n## Chapter Two\n\n### Subheading forbidden\n\nBridge paragraph [E1].\nSECTION_PROSE_END`,
+      `## Chapter Two\n\n### Subheading forbidden\n\nBridge paragraph [E1].`,
       "Chapter Two",
     ).text == null &&
     headingHierarchyIssue("## 2. Body\n\n### A\n\n### B\n\nText.", { expectedSubsections: ["A", "B"] }) == null &&
@@ -569,10 +572,19 @@ check(
     .completedSections === 1,
 );
 check(
-  "revision rejects wrong titles, missing markers, duplicate sections, and #### headings",
+  "revision accepts a section with no terminal marker, and rejects two in one section",
+  validateRevisionProse(`## 1. Expected title\n\n${revisionBody}`, ["1. Expected title"], true)
+    .completedSections === 1 &&
+    validateRevisionProse(
+      `## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END\n\nMore.\nREVISION_SECTION_END`,
+      ["1. Expected title"],
+      true,
+    ).issue?.includes("at most one is allowed") === true,
+);
+check(
+  "revision rejects wrong titles, duplicate sections, and #### headings",
   validateRevisionProse(`## Wrong title\n\n${revisionBody}\nREVISION_SECTION_END`, ["1. Expected title"], true).text ==
     null &&
-    validateRevisionProse(`## 1. Expected title\n\n${revisionBody}`, ["1. Expected title"], true).text == null &&
     validateRevisionProse(
       `## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END\n\n## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`,
       ["1. Expected title"],
@@ -643,7 +655,7 @@ check(
       revisionHierarchyMap,
     ).completedSections === 1 &&
     validateChapterLeadProse(
-      `SECTION_PROSE_START\n## Chapter Two\n\nA cohesive opening bridge paragraph without any citation tag at all in this sentence.\nSECTION_PROSE_END`,
+      `## Chapter Two\n\nA cohesive opening bridge paragraph without any citation tag at all in this sentence.`,
       "Chapter Two",
     ).issue === "contains no cite-ready [E#] evidence tag" &&
     plannedFigureNumber(

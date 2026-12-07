@@ -2,7 +2,7 @@
 /** Checks on the prose a DR writer, abstract or revision pass returns: heading shape, completeness, residue. Pure. */
 
 import type { WriterDraftSection } from "@/Types/DrCheckpoints";
-import { HANDOFF_START, REVISION_SECTION_END, SECTION_PROSE_END, SECTION_PROSE_START } from "@/Lib/Report/WriterFences";
+import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
 import { extractMarkdownH2s, extractMarkdownHeadings } from "@/Lib/Report/MarkdownHeadings";
 import { CANONICAL_CITATION_ID_SOURCE, canonicalCitationRegex } from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
@@ -113,17 +113,11 @@ export interface WriterSectionProseValidation {
   issue: string | null;
 }
 
-function extractFencedProseBody(content: string): { completed: string; hadStartFence: boolean } | { issue: string } {
-  const proseOnly = stripHandoffFromText(content);
-  const completion = new RegExp(`(?:^|[\\r\\n])${SECTION_PROSE_END}(?=$|[\\r\\n]|${HANDOFF_START})`, "u").exec(
-    proseOnly,
-  );
-  if (completion == null) return { issue: `missing ${SECTION_PROSE_END} completion fence` };
-
-  let completed = proseOnly.slice(0, completion.index).trim();
-  const start = new RegExp(`^${SECTION_PROSE_START}\\s*$`, "mu").exec(completed);
-  if (start != null) completed = completed.slice(start.index + start[0].length).trim();
-  return { completed, hadStartFence: start != null };
+/** The prose the writer returned: its reply up to the handoff note. Whether it was cut off is the
+ *  endpoint's stop reason, and the heading below decides where the section itself starts, so there
+ *  is nothing here for a terminal fence to prove. */
+function proseBody(content: string): string {
+  return stripHandoffFromText(content).trim();
 }
 
 export function validateWriterSectionProse(
@@ -131,9 +125,7 @@ export function validateWriterSectionProse(
   expectedTitle: string,
   options?: { forbidH3?: boolean; expectedSubsections?: readonly string[] },
 ): WriterSectionProseValidation {
-  const extracted = extractFencedProseBody(content);
-  if ("issue" in extracted) return { text: null, issue: extracted.issue };
-  const { completed, hadStartFence } = extracted;
+  const completed = proseBody(content);
 
   const headings = extractMarkdownH2s(completed);
   if (headings.length > 1) {
@@ -142,9 +134,6 @@ export function validateWriterSectionProse(
 
   let sectionText: string;
   if (headings.length === 0) {
-    if (!hadStartFence) {
-      return { text: null, issue: `missing the exact H2 heading and ${SECTION_PROSE_START} fence` };
-    }
     sectionText = `## ${expectedTitle}\n\n${completed}`;
   } else {
     if (!sectionHasSingleExpectedH2(completed, expectedTitle)) {
@@ -166,9 +155,7 @@ export function validateWriterSectionProse(
 }
 
 export function validateWriterSubsectionProse(content: string, expectedSubTitle: string): WriterSectionProseValidation {
-  const extracted = extractFencedProseBody(content);
-  if ("issue" in extracted) return { text: null, issue: extracted.issue };
-  const { completed, hadStartFence } = extracted;
+  const completed = proseBody(content);
 
   const headings = extractMarkdownHeadings(completed);
   const topHeading = headings.find((h) => h.level <= 2);
@@ -193,9 +180,6 @@ export function validateWriterSubsectionProse(content: string, expectedSubTitle:
 
   let subsectionText: string;
   if (h3s.length === 0) {
-    if (!hadStartFence) {
-      return { text: null, issue: `missing the exact ### heading and ${SECTION_PROSE_START} fence` };
-    }
     subsectionText = `### ${stripSectionNumber(expectedSubTitle)}\n\n${completed}`;
   } else {
     const h3 = h3s[0]!;
@@ -215,9 +199,7 @@ export function validateWriterSubsectionProse(content: string, expectedSubTitle:
 }
 
 export function validateChapterLeadProse(content: string, expectedTitle: string): WriterSectionProseValidation {
-  const extracted = extractFencedProseBody(content);
-  if ("issue" in extracted) return { text: null, issue: extracted.issue };
-  const { completed, hadStartFence } = extracted;
+  const completed = proseBody(content);
 
   const h2s = extractMarkdownH2s(completed);
   if (h2s.length > 1) {
@@ -226,9 +208,6 @@ export function validateChapterLeadProse(content: string, expectedTitle: string)
 
   let leadText: string;
   if (h2s.length === 0) {
-    if (!hadStartFence) {
-      return { text: null, issue: `missing the exact H2 heading and ${SECTION_PROSE_START} fence` };
-    }
     leadText = `## ${expectedTitle}\n\n${completed}`;
   } else {
     if (!sectionHasSingleExpectedH2(completed, expectedTitle)) {
@@ -412,21 +391,25 @@ export function validateRevisionProse(
 
     const end = index + 1 < headings.length ? headings[index + 1]!.start : trimmed.length;
     const segment = trimmed.slice(heading.start, end).trim();
+    // The marker is read where the revision agent wrote it and is never required: the next heading
+    // ends a section, a reply the endpoint cut off is continued rather than discarded, and
+    // sectionProseIsComplete below judges whether this section finished. Two markers in one segment
+    // mean a section boundary was missed, which cutting at the first one would hide.
     const markers = [...segment.matchAll(new RegExp(`^${REVISION_SECTION_END}[ \\t]*\\r?$`, "gmu"))];
-    if (markers.length !== 1) {
+    if (markers.length > 1) {
       return {
         text: null,
-        issue: `section "${title}" contains ${markers.length} ${REVISION_SECTION_END} markers; exactly one is required`,
+        issue: `section "${title}" contains ${markers.length} ${REVISION_SECTION_END} markers; at most one is allowed`,
         completedSections: index,
         noRevisions: false,
       };
     }
-    const marker = markers[0]!;
-    const markerEnd = (marker.index ?? 0) + marker[0].length;
+    const marker = markers[0];
+    const markerEnd = marker == null ? segment.length : (marker.index ?? 0) + marker[0].length;
     const trailing = segment.slice(markerEnd).trim();
     if (trailing.length > 0) {
-      // Allow a benign closing note after the final REVISION_SECTION_END (stripped below) so we do
-      // not discard a complete multi-section revision over a trailing summary sentence.
+      // A closing note after the last section's marker is dropped below rather than failing a
+      // complete multi-section revision.
       const isBenignFinalNote = index === headings.length - 1 && !/^#{2,3}\s/mu.test(trailing);
       if (!isBenignFinalNote) {
         return {
@@ -438,7 +421,7 @@ export function validateRevisionProse(
       }
       cleanEnd = heading.start + markerEnd;
     }
-    const sectionText = segment.slice(0, marker.index).trim();
+    const sectionText = marker == null ? segment : segment.slice(0, marker.index).trim();
     const hierarchyIssue = headingHierarchyIssue(sectionText, hierarchyByTitle?.get(title));
     if (hierarchyIssue != null) {
       return {
