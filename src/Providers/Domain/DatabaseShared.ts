@@ -45,9 +45,13 @@ export async function databaseFetch(
       });
       if (response.status === 404) throw new NotFoundError("Database record was not found: " + url);
       if (response.status === 429) {
-        const retryAfterMs = parseRetryAfter(response.headers.get("retry-after")) ?? 0;
-        nextRequestAt.set(new URL(url).hostname, Date.now() + Math.max(30000, retryAfterMs));
-        throw new RateLimitError("Database rate limit", new URL(url).hostname, { retryAfterMs });
+        const retryAfterMs = parseRetryAfter(response.headers.get("retry-after"));
+        nextRequestAt.set(new URL(url).hostname, Date.now() + Math.max(30000, retryAfterMs ?? 0));
+        throw new RateLimitError(
+          "Database rate limit",
+          new URL(url).hostname,
+          retryAfterMs != null ? { retryAfterMs } : {},
+        );
       }
       if (!response.ok)
         throw new ProviderError(

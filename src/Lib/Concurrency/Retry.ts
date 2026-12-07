@@ -23,7 +23,7 @@ export async function withRetry<T>(
     shouldRetry?: (err: Error) => boolean;
     signal?: AbortSignal;
     service?: string;
-    /** First wait after a RATE_LIMITED failure, doubling per attempt up to 60 s (default 30 s, a quota window) */
+    /** First wait after a RATE_LIMITED failure that names no wait, doubling per attempt up to 60 s (default 10 s) */
     rateLimitFloorMs?: number;
   } = {},
 ): Promise<T> {
@@ -34,7 +34,7 @@ export async function withRetry<T>(
     shouldRetry,
     signal,
     service,
-    rateLimitFloorMs = 30_000,
+    rateLimitFloorMs = 10_000,
   } = options;
   const shouldRetryFn = shouldRetry ?? defaultShouldRetry;
 
@@ -57,20 +57,18 @@ export async function withRetry<T>(
       if (signal != null && signal.aborted) throw makeAbortError(label);
 
       const exponentialDelay = baseDelayMs * 2 ** i + Math.random() * baseDelayMs;
-      // A 429 normally represents a quota window, not a transient packet failure. Retrying after
-      // 3-8 seconds only burns the remaining attempts inside the same window. Without an explicit
-      // Retry-After value from the provider, give the first retry a 30s floor and the next 60s
-      // (a provider whose limit is per second passes its own floor).
-      const retryAfterMs =
-        "details" in error &&
-        typeof (error as { details?: { retryAfterMs?: unknown } }).details?.retryAfterMs === "number"
-          ? ((error as { details: { retryAfterMs: number } }).details.retryAfterMs ?? 0)
-          : 0;
+      // A provider that says how long to wait (Retry-After, OpenAlex's retryAfter) is retried after that
+      // wait: OpenAlex's per-second limit asks for under a second, and a floor on top pushed the retry past
+      // the search stage's deadline. A 429 without one usually means a quota window, where a retry after
+      // a few seconds only burns the remaining attempts: the first retry waits 10 s, the next 20 s (a
+      // provider whose limit is per second passes its own floor).
+      const wait = isApiError(error) ? error.details?.["retryAfterMs"] : undefined;
+      const retryAfterMs = typeof wait === "number" ? wait : null;
       const rateLimitFloor =
-        "code" in error && (error as { code?: unknown }).code === "RATE_LIMITED"
+        isApiError(error) && error.code === "RATE_LIMITED" && retryAfterMs == null
           ? Math.min(60_000, rateLimitFloorMs * 2 ** i)
           : 0;
-      const delay = Math.max(exponentialDelay, retryAfterMs, rateLimitFloor);
+      const delay = Math.max(exponentialDelay, retryAfterMs ?? 0, rateLimitFloor);
       log.warn(
         { module: "Retry" },
         `${label} failed (attempt ${i + 1}/${attempts}), retrying in ${delay.toFixed(0)}ms: ${error.message}`,
