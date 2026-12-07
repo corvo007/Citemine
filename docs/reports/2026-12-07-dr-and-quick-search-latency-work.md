@@ -31,7 +31,7 @@
 
 1. **移除 `WriterSections` 里无人消费的 `TodoState` 与 `manage_todo`**：五个角色确实读 `todoState.completedOutputs()`，但单章、章导语、小节三处从未读过一次，提示词里也一字未提；因为传了 todo，`AgentLoop` 仍强行注入「必须先 plan」，每个写作单元白跑两到四轮。历史实锤：`lpyzat` 的 `writer-section-4-3` 在 `manage_todo(check)` 单步吐了 35,414 token、空烧 444 秒才开始写正文；仅该项在五份报告里分别浪费 36.5、43.5、16.4、13.3、11.5 分钟。
 2. **修订段三处空转**：Pass 2+ 复用 Pass 1 已核实的 `dispositions` 而不重查；按模型真实输出上限与思考模式算每轮章节数；允许巨型章只回传被改的 `###` 小节由代码回拼；最后一个 `REVISION_SECTION_END` 之后的非标题尾注直接截除放行（`q97oim` 五轮每轮都因尾注被整份打回，白烧约 8 分钟）。
-3. **`search_library` 批量预热向量 + 精准缓存失效 + LanceDB 读表句柄缓存**：单次 DR 调用 275–509 次，其中 75%–85% 在并发批里，原先每条各发一次向量请求、各开一次表。
+3. **`search_library` 批量预热向量 + 精准缓存失效 + LanceDB 读表句柄缓存**：单次 DR 调用 275–509 次，其中 75%–85% 在并发批里，原先每条各发一次向量请求、各开一次表。收益全在前两项：12-08 实测开表（`tableNames()` + `openTable()`，连接本身在 `getLanceDb()` 里已记忆化）中位 0.21 ms，509 次合计约 0.1 s，句柄缓存这一项按本条自己的规矩（每个默认值须有实测依据）本不该与前两项并列。
 4. **大纲生成后后台一次性预取全报告 `SectionInventory`**。
 5. **工具边界软降级**：`read_paper` 超 5 段改为截断加续读提示（`5iznqs` 撞了 13 次）；`batch_execute` 超 10 个网络调用改为限流而非整批拒绝；`manage_todo` 不再把两侧只读检索切成串行组。
 6. **补齐 Anthropic `cache_control` 断点与 OpenAI Responses `prompt_cache_key`**。
