@@ -405,6 +405,7 @@ export async function explainEvidence(input: {
   config: LlmProvider;
   write: SseWriter;
   signal: AbortSignal | undefined;
+  stopSignal: AbortSignal;
   onUsage: (usage: TokenUsage) => void;
 }): Promise<ExplainOutcome> {
   const passages = listPassagesToExplain(input.queryId, input.count);
@@ -434,7 +435,8 @@ export async function explainEvidence(input: {
       }
     }),
   );
-  if (input.signal?.aborted === true) throw new AbortError();
+  const stoppedAfterAnswer = input.stopSignal.aborted;
+  if (input.signal?.aborted === true && !stoppedAfterAnswer) throw new AbortError();
   const outcome: ExplainOutcome = {
     passages: passages.length,
     explained: 0,
@@ -454,6 +456,7 @@ export async function explainEvidence(input: {
       }
     } else {
       outcome.failed += batches[index]?.length ?? 0;
+      if (stoppedAfterAnswer && result.reason instanceof Error && result.reason.name === "AbortError") continue;
       outcome.error ??= result.reason instanceof Error ? result.reason.message : String(result.reason);
       log.warn({ module: "EvidenceRationale" }, `Explaining a batch failed: ${String(result.reason)}`);
     }

@@ -5,8 +5,10 @@ CLAUDE.md「检索管线」一节的展开：快搜管线、论文摘要的去�
 ## 快搜管线
 
 ```
-问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/Evidence/EvidenceClassifier.ts` 判定；另有过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 60 段（`retrieval.answerPassages`，11-15 起默认 60；不足时尾巴摘要补位）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
+问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/Evidence/EvidenceClassifier.ts` 判定；另有过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 60 段（`retrieval.answerPassages`，11-15 起默认 60；不足时尾巴摘要补位）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏）
 ```
+
+生成回答后，快搜最多再等 5 秒接收相关性说明，随后停止剩余批次及重试，保留已收到的说明，并在证据栏提示缺少说明的数量。使用「只列证据」时，仍等相关性说明全部处理完再结束。
 
 ## 论文摘要的去向（11-07 起）
 
