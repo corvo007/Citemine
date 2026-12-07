@@ -95,7 +95,7 @@
 - **遥测与故障上报**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md`、`2026-12-03-native-crash-local-unwind.md`）：极简静默方案（Sentry + Mixpanel + R2）已在 `feat/telemetry` 实施并精简脱敏边界；原生崩溃 12-03 改用 sentry-native `native` 后端，在本机展开调用栈、崩溃当时发、不带 minidump，守护进程以 `--disable-wasm-trap-handler` 启动（macOS 已验证，待随 docext 发版）。剩余配置三方服务与 CI secrets（§8.5）、Windows/Linux 原生崩溃复测、跨境告知口径及 §11 待定项。
 - **机构代理预设**（`docs/plans/2026-11-30-institution-proxy-presets.md`）：12-06 已实施并完成离线验证（扩展 v0.5.0，内置 138 所高校 WebVPN / Subdomain 预设 + 自定义 EZproxy/Wengine/Subdomain、前后端双向还原与纯 URL SSO 登录墙检测）；剩余用户登录中国药科大学 WebVPN 真机实测 Nature / Springer / Wiley 自动回退后归档。
 - **新手引导重设计**（`docs/plans/2026-11-30-onboarding-redesign.md`）：12-06 已全部实施并完成离线验证（三平台固定遥测/安装目录 + 数据目录切换 + 双层热更新全局 HTTP/SOCKS5 代理 + `healthcheck` 扩展 `network`/未落盘模型校验 + `Download.ts` 中止续传 + `AnnSearch` 空库短路 + 4 步首启与自定义分家模型联合校验 + 空库 3 示例题与条件模型进度条）；剩余干净空库真机首搜验收后归档。
-- **快搜与 DR 提速**（`docs/reports/2026-12-07-dr-and-quick-search-latency-work.md`）：12-07 已合入 Tier 1 并发与流水线修复、六项不改主架构的优化，以及被端点截断的正文改为**续写而非重写**（教训 #73；单次回复上限是端点的、会变，同一模型名实测在 8,192 与 15,249 之间漂移，故不再按预算收缩修订名额，名额回到 6 章）。剩余再跑一轮同题写作回放确认修订段收敛与真实修订输出的接缝、端到端完整 DR 验证搜索截止与获取重叠，以及快搜两阶段按需判读的配对耗时对照。
+- **快搜与 DR 提速**（`docs/reports/2026-12-07-dr-and-quick-search-latency-work.md`）：12-07 已合入 Tier 1 并发与流水线修复、六项不改主架构的优化，以及被端点截断的正文改为**续写而非重写**（教训 #73；单次回复上限是端点的、会变，同一次回放里一步卡在 8,192、另一步写到 26,011 未被截断，故不再按预算收缩修订名额，名额回到 6 章）。12-07 同题回放验收：续写两次真触发、接缝均退到段落边界重写且成稿无重复，修订两轮走完 16 项议题且零顺延。剩余端到端完整 DR 验证搜索截止与获取重叠、快搜两阶段按需判读的配对耗时对照，以及回放里各吃掉一次整章重写的两处写作校验失败（子节缺 `[E#]`、引用语法不原子）的发生率统计。
 - **YouTube 宣传片**（`docs/plans/2026-12-05-youtube-promo-video.md`）：12-06 英文版已定稿（`video/src/Promo/`，81.4 秒，11 镜「一句一镜」防晕有声版 + 窗外底边单行字幕 + `out/promo.en.srt`，用户审看通过）；剩余 YouTube 缩略图/简介、README / 官网衍生短片与中文 B 站版。
 
 ### 持续
