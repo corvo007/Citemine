@@ -4,6 +4,7 @@ import { OpenAICompatibleEmbedding } from "./OpenAICompatible";
 import { VLLMMessagesEmbedding } from "./VLLMMessages";
 import { BadRequestError } from "@/Lib/Errors/ApiError";
 import { countedEmbedding } from "./Counted";
+import { cachedQueryEmbedding } from "./QueryCache";
 
 export function createEmbeddingProvider(
   config: EmbeddingConfig,
@@ -17,7 +18,9 @@ export function createEmbeddingProvider(
     );
   }
   config = { ...config, baseUrl: config.baseUrl.trim().replace(/\/+$/, "") };
-  return countedEmbedding(createProvider(config, options), config);
+  const counted = countedEmbedding(createProvider(config, options), config);
+  // Dimension probes must always hit the live remote endpoint.
+  return options?.detectDimensions === true ? counted : cachedQueryEmbedding(counted, config);
 }
 
 function createProvider(config: EmbeddingConfig, options?: { detectDimensions?: boolean }): EmbeddingProvider {

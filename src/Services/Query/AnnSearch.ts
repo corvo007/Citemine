@@ -33,13 +33,17 @@ const annResultRowSchema = z.object({
 const annResultArraySchema = z.array(annResultRowSchema);
 const ANN_RESULT_COLUMNS = annResultRowSchema.keyof().options;
 
-export async function annSearch(
+/**
+ * Vector (LanceDB ANN) retrieval returning one ranked route per query text.
+ * Embeds all query texts in a single batch and opens the LanceDB table once.
+ */
+export async function annSearchRoutes(
   queryTexts: string[],
   limit: number,
   scope: LibraryScope,
   signal?: AbortSignal,
   tracer?: Tracer,
-): Promise<CandidateEvidence[]> {
+): Promise<CandidateEvidence[][]> {
   const trimmed = queryTexts.map((t) => t.trim()).filter((t) => t.length > 0);
   if (trimmed.length === 0) return [];
   signal?.throwIfAborted();
@@ -84,11 +88,14 @@ export async function annSearch(
     attrs: { queryCount: trimmed.length },
   });
   try {
-    const results = await annSearchWithVectors(vectors, limit, filter.where);
+    const routes = await annSearchRoutesWithVectors(vectors, limit, filter.where);
     signal?.throwIfAborted();
     verifyEmbeddingRead(embeddingSnapshot);
-    lanceSpan.setAttr("resultCount", results.length);
-    return results;
+    lanceSpan.setAttr(
+      "resultCount",
+      routes.reduce((sum, route) => sum + route.length, 0),
+    );
+    return routes;
   } catch (err) {
     lanceSpan.setStatus("error");
     throw err;
@@ -97,12 +104,23 @@ export async function annSearch(
   }
 }
 
-/** ANN search with pre-computed vectors, pre-filtered by `where` (annScopeFilter); none reads every vector. */
-export async function annSearchWithVectors(
+export async function annSearch(
+  queryTexts: string[],
+  limit: number,
+  scope: LibraryScope,
+  signal?: AbortSignal,
+  tracer?: Tracer,
+): Promise<CandidateEvidence[]> {
+  return (await annSearchRoutes(queryTexts, limit, scope, signal, tracer)).flat();
+}
+
+/** ANN search with pre-computed vectors, opening the LanceDB table once and returning one route per vector. */
+export async function annSearchRoutesWithVectors(
   vectors: number[][],
   limit: number,
   where: string | undefined,
-): Promise<CandidateEvidence[]> {
+): Promise<CandidateEvidence[][]> {
+  if (vectors.length === 0) return [];
   const lanceDb = await getLanceDb();
   const tableName = getReadTableName();
   const tableNames = await lanceDb.tableNames();
@@ -116,29 +134,33 @@ export async function annSearchWithVectors(
     }),
   );
 
-  const allResults: CandidateEvidence[] = [];
-  for (const raw of perVector) {
+  return perVector.map((raw) => {
     const results = annResultArraySchema.parse(raw);
-    for (const [i, r] of results.entries()) {
-      allResults.push({
-        viewId: r.id,
-        objectId: r.objectId,
-        workId: r.workId,
-        objectType: r.objectType,
-        viewType: r.viewType,
-        content: "", // Filled later from SQLite
-        pageNum: r.pageNum,
-        caption: r.caption,
-        sourceMode: r.sourceMode,
-        strategy: "ann",
-        rank: i + 1,
-        rrfScore: 0,
-        rerankScore: null,
-      });
-    }
-  }
+    return results.map((r, i) => ({
+      viewId: r.id,
+      objectId: r.objectId,
+      workId: r.workId,
+      objectType: r.objectType,
+      viewType: r.viewType,
+      content: "", // Filled later from SQLite
+      pageNum: r.pageNum,
+      caption: r.caption,
+      sourceMode: r.sourceMode,
+      strategy: "ann" as const,
+      rank: i + 1,
+      rrfScore: 0,
+      rerankScore: null,
+    }));
+  });
+}
 
-  return allResults;
+/** ANN search with pre-computed vectors, pre-filtered by `where` (annScopeFilter); none reads every vector. */
+export async function annSearchWithVectors(
+  vectors: number[][],
+  limit: number,
+  where: string | undefined,
+): Promise<CandidateEvidence[]> {
+  return (await annSearchRoutesWithVectors(vectors, limit, where)).flat();
 }
 
 /** Checked once after each ANN read: a reindex cutover between query embedding and the read would mix models. */

@@ -25,7 +25,7 @@ import { type Tracer } from "@/Lib/Pipeline/Tracer";
 import type { LibraryScope } from "@/Types/Library";
 import { annScopeFilter } from "@/Services/Query/RetrievalScope";
 import { ftsSearchMulti, ftsSearch, ftsEntitySearch } from "@/Services/Query/FtsSearch";
-import { annSearchWithVectors, annSearch, verifyEmbeddingRead } from "@/Services/Query/AnnSearch";
+import { annSearchRoutesWithVectors, annSearch, verifyEmbeddingRead } from "@/Services/Query/AnnSearch";
 import { applyFiltersWithRelaxation } from "@/Services/Query/RetrievalFilters";
 
 export interface LocalRetrievalOptions {
@@ -125,12 +125,9 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
         return ftsSearchMulti([query], recallLimit, scope, concepts, ftsWorkIds, functionMask);
       }),
     ),
-    Promise.all(
-      (sharedVectors ?? []).map(async (vector) => {
-        signal?.throwIfAborted();
-        return annSearchWithVectors([vector], annLimit, annFilter.where);
-      }),
-    ),
+    sharedVectors != null && sharedVectors.length > 0
+      ? annSearchRoutesWithVectors(sharedVectors, annLimit, annFilter.where)
+      : Promise.resolve([]),
   ]);
   signal?.throwIfAborted();
   if (embeddingSnapshot != null) verifyEmbeddingRead(embeddingSnapshot);

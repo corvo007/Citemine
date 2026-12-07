@@ -16,7 +16,7 @@ import { startRunRationale } from "@/Services/Query/RunRationale";
 import { trackQueryProgress } from "@/Services/Query/RunningProgress";
 import { localRetrieval, fillContent } from "@/Services/Query/LocalRetrieval";
 import { ftsSearch, ftsEntitySearch } from "@/Services/Query/FtsSearch";
-import { annSearch } from "@/Services/Query/AnnSearch";
+import { annSearch, annSearchRoutes } from "@/Services/Query/AnnSearch";
 import { applyFiltersWithRelaxation } from "@/Services/Query/RetrievalFilters";
 import { filterShortChunks, filterEvidenceCandidates } from "@/Services/Query/EvidenceQuality";
 import { completeTableEvidence } from "@/Services/Query/TableEvidence";
@@ -275,6 +275,44 @@ export async function executeQuery(
         const lists: CandidateEvidence[][] = [earlyFts, earlyAnn];
         const weights: number[] = [ftsWeight, annWeight];
 
+        // Start batched expanded ANN before synchronous FTS queries so remote embedding overlaps SQLite FTS.
+        let exAnnSpan: SpanHandle | null = null;
+        let expandedAnnPromise: Promise<CandidateEvidence[][]> | null = null;
+        let expandedAnnFailure: Error | null = null;
+        if (!ftsOnly) {
+          const expandedAnnQueries = unseenQueryTexts(
+            [...plan.rewrites, ...(plan.nativeRewrites ?? [])],
+            [searchQuestion],
+          );
+          if (expandedAnnQueries.length > 0) {
+            exAnnSpan = ctx.tracer.startSpan("expanded_ann", {
+              kind: "retriever",
+              pid: PID.PIPELINE,
+              tid: 2,
+              attrs: { queryCount: expandedAnnQueries.length },
+            });
+            expandedAnnPromise = annSearchRoutes(expandedAnnQueries, limit, scopeIds, signal, ctx.tracer).catch(
+              (err) => {
+                if (
+                  err instanceof ConflictError ||
+                  signal?.aborted === true ||
+                  (err instanceof Error && err.name === "AbortError")
+                ) {
+                  expandedAnnFailure = err instanceof Error ? err : new Error(String(err));
+                  return [] as CandidateEvidence[][];
+                }
+                log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
+                exAnnSpan?.setStatus("degraded");
+                notifyDegradation({
+                  code: "expanded_vector_search_skipped",
+                  message: "Expanded vector search skipped; results use the remaining retrieval routes.",
+                });
+                return [] as CandidateEvidence[][];
+              },
+            );
+          }
+        }
+
         const exFtsSpan = ctx.tracer.startSpan("expanded_fts", {
           kind: "retriever",
           pid: PID.PIPELINE,
@@ -292,55 +330,10 @@ export async function executeQuery(
           weights.push(...expandedFtsRoutes.map(() => ftsWeight));
         } catch (err) {
           exFtsSpan.setStatus("error");
+          exAnnSpan?.end();
           throw err;
         } finally {
           exFtsSpan.end();
-        }
-
-        if (!ftsOnly) {
-          const expandedAnnQueries = unseenQueryTexts(
-            [...plan.rewrites, ...(plan.nativeRewrites ?? [])],
-            [searchQuestion],
-          );
-          const exAnnSpan = ctx.tracer.startSpan("expanded_ann", {
-            kind: "retriever",
-            pid: PID.PIPELINE,
-            tid: 1,
-            attrs: { queryCount: expandedAnnQueries.length },
-          });
-          try {
-            const expandedAnnRoutes = await Promise.all(
-              expandedAnnQueries.map((query) =>
-                annSearch([query], limit, scopeIds, signal, ctx?.tracer).catch((err) => {
-                  if (
-                    err instanceof ConflictError ||
-                    signal?.aborted === true ||
-                    (err instanceof Error && err.name === "AbortError")
-                  )
-                    throw err;
-                  log.warn({ module: "Retrieval" }, `Expanded ANN failed: ${(err as Error).message}`);
-                  exAnnSpan.setStatus("degraded");
-                  notifyDegradation({
-                    code: "expanded_vector_search_skipped",
-                    message: "Expanded vector search skipped; results use the remaining retrieval routes.",
-                  });
-                  return [] as CandidateEvidence[];
-                }),
-              ),
-            );
-            ctx.checkAbort();
-            exAnnSpan.setAttr(
-              "resultCount",
-              expandedAnnRoutes.reduce((total, route) => total + route.length, 0),
-            );
-            lists.push(...expandedAnnRoutes);
-            weights.push(...expandedAnnRoutes.map(() => annWeight));
-          } catch (err) {
-            exAnnSpan.setStatus("error");
-            throw err;
-          } finally {
-            exAnnSpan.end();
-          }
         }
 
         // Concept-only FTS: separate retrieval path for cross-language recall. Each concept
@@ -353,6 +346,25 @@ export async function executeQuery(
           if (entityFts.length > 0) {
             lists.push(entityFts);
             weights.push(ftsWeight);
+          }
+        }
+
+        if (expandedAnnPromise != null) {
+          try {
+            const expandedAnnRoutes = await expandedAnnPromise;
+            if (expandedAnnFailure != null) throw expandedAnnFailure;
+            ctx.checkAbort();
+            exAnnSpan?.setAttr(
+              "resultCount",
+              expandedAnnRoutes.reduce((total, route) => total + route.length, 0),
+            );
+            lists.push(...expandedAnnRoutes);
+            weights.push(...expandedAnnRoutes.map(() => annWeight));
+          } catch (err) {
+            exAnnSpan?.setStatus("error");
+            throw err;
+          } finally {
+            exAnnSpan?.end();
           }
         }
 
