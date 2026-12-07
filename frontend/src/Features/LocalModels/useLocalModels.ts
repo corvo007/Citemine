@@ -5,6 +5,7 @@ import type { UiMessage } from "@/Lib/I18n/Message";
 import type { LocalModelsStatus } from "@/Types/LocalModels";
 
 const POLL_MS = 1_000;
+const RETRY_MS = 3_000;
 
 /**
  * The local models' download state, read every second while it runs. With `start`, a download that has not
@@ -30,7 +31,11 @@ export function useLocalModels({ start = false }: { start?: boolean } = {}): {
         setLoadError(null);
         if (next.state === "downloading") timer = window.setTimeout(() => void read(false), POLL_MS);
       } catch (err) {
-        if (!isAbortLike(err) && !controller.signal.aborted) setLoadError(readError(err));
+        if (isAbortLike(err) || controller.signal.aborted) return;
+        setLoadError(readError(err));
+        // A backend that restarts (container restart, daemon relaunch) answers again within seconds and
+        // resumes the download from its partial files, so keep reading instead of showing the error for good.
+        timer = window.setTimeout(() => void read(first), RETRY_MS);
       }
     };
     void read(true);
