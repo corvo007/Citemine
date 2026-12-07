@@ -3,22 +3,22 @@ title: CiteMine User Guide
 description: Open-source local literature search and Deep Research engine — search into body text and tables, and trace every sentence to its source.
 ---
 
-Abstracts rarely carry doses, conditions, or result tables. CiteMine runs locally across your paper libraries, signed-in institutional subscriptions, and 24 academic and domain sources using your own API keys. For pharmaceutical and biomedical topics, it automatically cross-checks papers alongside clinical trial registries, FDA / EMA labeling, and openFDA FAERS records.
+Doses, experimental conditions, and result tables rarely appear in abstracts. CiteMine searches your local libraries, signed-in institutional full text, and 24 academic and domain sources using your own API keys with no run caps. For pharmaceutical and biomedical topics, it automatically cross-checks papers against clinical trial registries, FDA / EMA labeling, and openFDA FAERS records.
 
 <Cards>
   <Card
-    title="Get started in 3 steps"
-    description="Install the desktop app, add an API key, and verify your first passage-linked citation."
+    title="Get started in 3 minutes"
+    description="Download the desktop app, add one API key, and verify your first passage- and table-linked citation — even with an empty library."
     href="/en/docs/getting-started"
   />
   <Card
-    title="Explore sample reviews"
-    description="Read unedited Deep Research reviews with embedded diagrams, methodology Boxes, research notes, and peer-review logs."
+    title="Explore interactive sample reviews"
+    description="Read unedited PROTAC and cuproptosis Deep Research reviews with clickable diagrams, methodology Boxes, research notes, and peer-review logs."
     href="/en/reports"
   />
   <Card
     title="Troubleshooting"
-    description="Diagnose startup, API key, full-text download, reindexing, and connector issues by symptom."
+    description="Diagnose startup, API key, paywalled full-text retrieval, reindexing, and connector issues by symptom."
     href="/en/docs/troubleshooting"
   />
 </Cards>
@@ -28,8 +28,8 @@ Abstracts rarely carry doses, conditions, or result tables. CiteMine runs locall
 <ScenarioGrid>
   <ScenarioCard
     index="01"
-    title="Verify figures in seconds, linked to exact passages"
-    description="Search directly into Methods, Results, and tables (~20 s local, ~1 min hybrid online). Click any citation badge to jump straight to the exact paragraph, page number, and table header."
+    title="Search body text and full tables in seconds"
+    description="Query directly into Methods, Results, and data tables (~20 s local, ~1 min hybrid online). Click any citation superscript to jump to the exact paragraph, page number, and table header."
     image="/screenshots/en/quick-search.png"
     alt="CiteMine Quick Search showing cited answers on the left and source passages on the right"
     links={[{ label: "Quick Search guide", href: "/en/docs/quick-search" }]}
@@ -37,7 +37,7 @@ Abstracts rarely carry doses, conditions, or result tables. CiteMine runs locall
   <ScenarioCard
     index="02"
     title="Skip AI summaries to filter tables and research gaps"
-    description="Switch to Evidence only to scan ranked passages and table rows by question dimension, and filter sentences labeled Research gap, Limitation, or Future work."
+    description="Switch to Evidence only to scan ranked passages and table rows by question dimension, and isolate sentences tagged Research gap, Limitation, or Future work in one click."
     image="/screenshots/en/list-only.png"
     alt="Evidence-only mode filtering passages by question dimensions and discourse labels"
     links={[{ label: "Evidence-only mode", href: "/en/docs/quick-search#evidence-only-mode-and-research-gap-filtering" }]}
@@ -45,7 +45,7 @@ Abstracts rarely carry doses, conditions, or result tables. CiteMine runs locall
   <ScenarioCard
     index="03"
     title="Auditable Deep Research: figures, Boxes & research notes"
-    description="Multi-agent runs audit over a thousand full-text passages into a multi-chapter review complete with diagrams, cross-study tables, and methodology Boxes — alongside stage research notes and per-section peer-review revisions."
+    description="Multi-agent runs audit over a thousand full-text passages into a multi-chapter review with diagrams, cross-study tables, and methodology Boxes — backed by full stage research notes and peer-review revisions."
     image="/screenshots/en/deep-research-notes.png"
     alt="CiteMine Deep Research notes showing coordinator survey, researcher handoffs, and clickable source badges"
     links={[
@@ -56,8 +56,8 @@ Abstracts rarely carry doses, conditions, or result tables. CiteMine runs locall
   />
   <ScenarioCard
     index="04"
-    title="Connect Zotero, campus access, and MCP tools"
-    description="Manage libraries like Zotero collections with sync and write-back, fetch paywalled full texts via your signed-in browser connector, pin papers with @, or plug 22 MCP tools into Claude Code, Cursor, and Codex."
+    title="Connect Zotero, campus full text, and 22 MCP tools"
+    description="Sync and write back to Zotero collections, fetch paywalled PDFs through your signed-in browser connector, pin must-read papers with @, or wire 22 MCP tools into Claude Code, Cursor, and Codex."
     image="/screenshots/en/mention.png"
     alt="Typing @ in the composer to search and pin a library paper"
     links={[

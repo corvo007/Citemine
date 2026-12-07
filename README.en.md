@@ -4,7 +4,7 @@
   <h1>CiteMine</h1>
 
   <p><strong>Search into body text and tables. Trace every sentence to its source.</strong></p>
-  <p>Abstracts rarely carry doses, conditions, or result tables.<br>CiteMine is an open-source local literature search and Deep Research engine uniting your library, institutional subscriptions, and 24 academic and domain sources, with every figure linked to its exact passage and table header.</p>
+  <p>Doses, experimental conditions, and result tables rarely appear in abstracts.<br>CiteMine is an open-source local literature search and Deep Research engine uniting your library, paywalled institutional full text, and 24 academic and domain sources — anchoring every figure to its exact passage and table header, with 22 built-in MCP tools.</p>
 
   <p>
     <a href="https://github.com/corvo007/Citemine/releases"><b>📥 Download Desktop</b></a> ·
@@ -50,10 +50,10 @@ Quantitative outcomes, experimental parameters, and subgroup results live primar
 
 | | |
 | :--- | :--- |
-| **Body-text and table retrieval** | Search directly across Methods, Results, and complete data tables. Click any citation superscript to inspect its exact passage, page number, and table header, or switch to Evidence only to filter research gaps and limitations directly. |
+| **Body-text and full-table retrieval** | Search directly across Methods, Results, and complete data tables. Click any citation superscript to inspect its exact passage, page number, and table header, or switch to Evidence only to filter research gaps and limitations in one click. |
 | **Institutional full text & 24 sources** | Pair the [browser connector](./extensions/citemine-connector) to retrieve paywalled articles locally through your signed-in institutional session, and cross-check biomedical queries against ClinicalTrials.gov, EU CTIS, FDA / EMA drug labels, and FAERS records. |
-| **Publication-grade layout & research notes** | Deep Research produces structured reviews with mechanism/quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes — alongside every agent's stage research notes and per-section peer-review revisions, including uncited candidates. |
-| **Uncapped BYOK & 22 MCP tools** | Pay only your own API usage with no run caps across hosted or local vLLM servers; 22 built-in MCP tools plug body-text, table, and regulatory retrieval directly into Claude Code, Cursor, and Codex. |
+| **Publication-grade reviews & research notes** | Deep Research delivers multi-chapter reviews with mechanism and quadrant diagrams, cross-study comparison tables, and collapsible methodology Boxes — alongside every agent's stage research notes and per-section peer-review revisions, even for uncited candidates. |
+| **Uncapped BYOK & 22 MCP tools** | Pay only your own API usage with no monthly fee or run caps across hosted providers or local vLLM; 22 built-in MCP tools wire body-text, table, and regulatory retrieval directly into Claude Code, Cursor, and Codex. |
 
 ---
 
@@ -189,7 +189,7 @@ The MCP server shares the same local library and daemon as the desktop app; `com
 
 ## Quick start
 
-Three steps to your first sourced answer: **Install the app → Configure an API key → Run your first search**.
+From download to your first verified citation in 3 minutes: **Install the app → Add one API key → Run your first search** (works even with an empty library).
 
 | System | Installer | Architecture | Local acceleration |
 | :--- | :--- | :--- | :--- |
@@ -221,7 +221,7 @@ Yes. Choose **Online** or **Hybrid** mode in Quick Search to retrieve and index 
 <details>
 <summary><b>How do I configure models and API keys, and what does it cost?</b></summary>
 
-CiteMine is BYOK with no monthly subscription or run caps — you pay only your own model API usage. A single [SiliconFlow](https://cloud.siliconflow.com) API key covers LLM, embedding, and reranking, and you can switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local vLLM / OpenAI-compatible servers. The two multi-chapter Deep Research reviews above cost `$1.57` and `$1.06` in measured API spend, and Quick Search costs far less.
+CiteMine is BYOK with no monthly subscription or run caps — you pay only your own model API usage. A single [SiliconFlow](https://cloud.siliconflow.com) API key covers LLM, embedding, and reranking, and you can switch anytime to DeepSeek, Claude, OpenAI, Gemini, or local vLLM / OpenAI-compatible servers. The two multi-chapter Deep Research reviews above cost `$2.13` (PROTAC) and `$0.75` (cuproptosis) in measured API spend, and Quick Search costs far less.
 
 </details>
 
