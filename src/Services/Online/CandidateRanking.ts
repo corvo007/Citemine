@@ -6,8 +6,8 @@ import { errorText } from "@/Lib/Errors/ErrorContext";
 import { log } from "@/Lib/Logger";
 import { getRerankerProvider } from "@/Services/ProviderInstances";
 import { getSettings } from "@/Services/Settings";
+import { rerankQueriesBatched } from "@/Providers/Reranker/Batched";
 import { DEFAULT_RERANKER_CONCURRENCY } from "@/Providers/Reranker/RequestLimiter";
-import pMap from "p-map";
 import {
   combinedRankScore,
   dedupeQueries,
@@ -73,7 +73,7 @@ export async function rankPapers(
     const rerankStart = Date.now();
     const provider = getRerankerProvider();
     const rerankConcurrency = getSettings().reranker.concurrency ?? DEFAULT_RERANKER_CONCURRENCY;
-    const perQuery = await pMap(rerankQueries, (query) => provider.rerank(query, documents, signal), {
+    const { perQuery } = await rerankQueriesBatched(provider, rerankQueries, documents, {
       concurrency: rerankConcurrency,
       signal,
     });
