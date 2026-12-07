@@ -305,7 +305,13 @@ export function stripInternalCandidateIds(text: string): string {
     .replace(/\s*\(\s*(?:online|work|cand)-[A-Za-z0-9_-]+\s*\)/gu, "")
     .replace(/\b(?:online|work|cand)-[A-Za-z0-9_-]+\b/gu, "");
 }
-export const MAX_REVISION_SECTIONS = 6;
+/**
+ * How many changed sections a pass is asked for. Guidance for the prompt, not a gate: returning more
+ * is a scope judgement, and the code below rejects nothing for the count. Each returned section still
+ * has to stand on its own (exact heading, complete prose, resolvable citations), and the ones that do
+ * are applied section by section.
+ */
+export const MAX_REVISION_SECTIONS = 10;
 
 export interface RevisionProseValidation {
   text: string | null;
@@ -315,16 +321,15 @@ export interface RevisionProseValidation {
 }
 
 /**
- * Validate the revision agent's atomic output before it leaves the evidence-bearing context.
- * Relevance is semantic, but the output envelope is binary: no preamble, only exact existing H2s,
- * and every returned section must be complete and explicitly terminated.
+ * Validate the revision agent's output before it leaves the evidence-bearing context. Relevance is
+ * semantic, but the envelope is binary: no preamble, only exact existing H2s, each one complete.
+ * How many sections came back is not part of that envelope, so no count is checked here.
  */
 export function validateRevisionProse(
   content: string,
   expectedTitles: string[],
   requireChanges: boolean,
   hierarchyByTitle?: ReadonlyMap<string, HeadingHierarchyOptions>,
-  maxRevisionSections = MAX_REVISION_SECTIONS,
 ): RevisionProseValidation {
   const trimmed = content.trim();
   if (trimmed === "NO_REVISIONS") {
@@ -355,16 +360,6 @@ export function validateRevisionProse(
       noRevisions: false,
     };
   }
-  const maxSections = Math.min(expectedTitles.length, Math.max(1, maxRevisionSections));
-  if (headings.length > maxSections) {
-    return {
-      text: null,
-      issue: `contains ${headings.length} revised sections; the bounded pass allows at most ${maxSections}. Drop the ${headings.length - maxSections} lowest-impact of them and return the other ${maxSections} unchanged from what you just wrote; the dropped issues are carried to the next pass, so do not compress them into the sections you keep`,
-      completedSections: 0,
-      noRevisions: false,
-    };
-  }
-
   const expected = new Set(expectedTitles);
   const seen = new Set<string>();
   let cleanEnd = trimmed.length;

@@ -8,7 +8,6 @@ import { extractMarkdownHeadings, type MarkdownHeading } from "@/Lib/Report/Mark
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
 import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
 import {
-  MAX_REVISION_SECTIONS,
   sectionProseIsComplete,
   stripKnownRevisionTransportResidue,
   validateRevisionProse,
@@ -248,7 +247,6 @@ export function extractValidatedRevisionFromMessages(
   expectedTitles: string[],
   requireChanges: boolean,
   hierarchyByTitle?: ReadonlyMap<string, HeadingHierarchyOptions>,
-  maxRevisionSections = MAX_REVISION_SECTIONS,
 ): RevisionProseValidation {
   let lastIssue = "revision produced no prose response";
   for (let index = messages.length - 1; index >= 0; index--) {
@@ -260,13 +258,7 @@ export function extractValidatedRevisionFromMessages(
       if (lastIssue === "revision produced no prose response") lastIssue = expanded.error;
       continue;
     }
-    const validation = validateRevisionProse(
-      expanded.text,
-      expectedTitles,
-      requireChanges,
-      hierarchyByTitle,
-      maxRevisionSections,
-    );
+    const validation = validateRevisionProse(expanded.text, expectedTitles, requireChanges, hierarchyByTitle);
     if (validation.issue == null) return validation;
     if (lastIssue === "revision produced no prose response") lastIssue = validation.issue;
   }

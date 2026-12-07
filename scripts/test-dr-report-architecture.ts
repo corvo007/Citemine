@@ -607,27 +607,28 @@ check(
       ["1. Expected title"],
     ).startsWith("I'll output"),
 );
-const sixRevisionSections = Array.from(
-  { length: MAX_REVISION_SECTIONS },
-  (_, index) => `## ${index + 1}. Title ${index + 1}\n\n${revisionBody}\nREVISION_SECTION_END`,
-).join("\n\n");
-const sevenRevisionSections = Array.from(
-  { length: MAX_REVISION_SECTIONS + 1 },
-  (_, index) => `## ${index + 1}. Title ${index + 1}\n\n${revisionBody}\nREVISION_SECTION_END`,
-).join("\n\n");
+const manyRevisionSections = (count: number) =>
+  Array.from(
+    { length: count },
+    (_, index) => `## ${index + 1}. Title ${index + 1}\n\n${revisionBody}\nREVISION_SECTION_END`,
+  ).join("\n\n");
+const manyRevisionTitles = (count: number) =>
+  Array.from({ length: count }, (_, index) => `${index + 1}. Title ${index + 1}`);
 check(
-  `revision allows up to ${MAX_REVISION_SECTIONS} sections per pass and rejects ${MAX_REVISION_SECTIONS + 1}`,
-  MAX_REVISION_SECTIONS === 6 &&
+  "the asked-for section count is guidance: a pass that returns more is still accepted in full",
+  validateRevisionProse(manyRevisionSections(MAX_REVISION_SECTIONS), manyRevisionTitles(MAX_REVISION_SECTIONS), true)
+    .completedSections === MAX_REVISION_SECTIONS &&
     validateRevisionProse(
-      sixRevisionSections,
-      Array.from({ length: MAX_REVISION_SECTIONS }, (_, index) => `${index + 1}. Title ${index + 1}`),
+      manyRevisionSections(MAX_REVISION_SECTIONS + 2),
+      manyRevisionTitles(MAX_REVISION_SECTIONS + 2),
       true,
-    ).completedSections === 6 &&
-    validateRevisionProse(
-      sevenRevisionSections,
-      Array.from({ length: MAX_REVISION_SECTIONS + 1 }, (_, index) => `${index + 1}. Title ${index + 1}`),
-      true,
-    ).text == null,
+    ).completedSections ===
+      MAX_REVISION_SECTIONS + 2,
+);
+check(
+  "a section the report does not have is still rejected, whatever the count",
+  validateRevisionProse(`${manyRevisionSections(2)}\n\n## 9. Invented title\n\n${revisionBody}`, manyRevisionTitles(2), true)
+    .text == null,
 );
 const revisionHierarchyMap = new Map<string, { forbidH3?: boolean; expectedSubsections?: readonly string[] }>([
   ["1. Opening", { forbidH3: true }],

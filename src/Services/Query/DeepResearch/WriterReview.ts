@@ -284,9 +284,6 @@ export async function runTargetedRevision(
     convertCanonicalCitationsToRevisionTags(issue, revisionShortTags, evidenceRegistry),
   );
   const expectedTitles = revisionHeadingTitles(sections);
-  // A pass is bounded by how much of the report it may change at once, not by how much fits in one
-  // reply: a reply the endpoint cuts off is continued, not discarded (AgentLoop.finishTruncatedProse).
-  const maxSectionsThisPass = MAX_REVISION_SECTIONS;
   const hierarchyByTitle = new Map<string, HeadingHierarchyOptions>(
     expectedTitles.map((title, index) => [
       title,
@@ -347,7 +344,7 @@ export async function runTargetedRevision(
           `2. Then call manage_todo(check) on item "${DISPOSITIONS_ITEM_ID}" with {"dispositions": [{"issueId": "R1", "status": "accepted" | "rejected" | "unresolved", "rationale": "...", "requiresEdit": true, "targetSections": ["exact section title"]}]}, one entry for every issue above. Submitting it ends the tool phase and starts the writing step.`,
         ]
       : []),
-    `3. Fix code-level blocking findings, then the issues you accepted in order of impact, each within its max scope. Return at most ${maxSectionsThisPass} changed sections in this pass; any remaining accepted issues will be handled in the next pass.`,
+    `3. Fix code-level blocking findings, then the issues you accepted in order of impact, each within its max scope. Return the sections those issues actually touch, up to ${MAX_REVISION_SECTIONS} of them; any remaining accepted issues will be handled in the next pass.`,
     `4. Output ONLY the sections that you actually changed (for a multi-subsection chapter, you may emit ONLY the changed ### subsection(s) under its exact original ## heading, omitting unchanged ### subsections — code splices them back and preserves untouched subsections verbatim). Omit unchanged sections.`,
     `- If a code-level finding exists or any disposition requires an edit, at least one complete revised section is mandatory. Otherwise output exactly NO_REVISIONS.`,
     `- Keep every confidence downgrade that an unresolved blocking gap requires. Weaker evidence cannot stand in for the missing source. Phrase the limitation as a fact about the evidence, inside the sentence it qualifies`,
@@ -399,13 +396,7 @@ export async function runTargetedRevision(
       const stripped = stripKnownRevisionTransportResidue(text, expectedTitles);
       const expanded = expandRevisionSubsectionPatches(stripped, taggedSections);
       if (expanded.error != null) return expanded.error;
-      const revision = validateRevisionProse(
-        expanded.text,
-        expectedTitles,
-        requireChanges(),
-        hierarchyByTitle,
-        maxSectionsThisPass,
-      );
+      const revision = validateRevisionProse(expanded.text, expectedTitles, requireChanges(), hierarchyByTitle);
       if (revision.issue != null || revision.text == null || revision.noRevisions) {
         return revision.issue;
       }
@@ -460,7 +451,6 @@ export async function runTargetedRevision(
     expectedTitles,
     requireChanges(),
     hierarchyByTitle,
-    maxSectionsThisPass,
   );
   if (validated.issue != null || validated.text == null) {
     // The prose step already had one correction attempt. A malformed revision is discarded, not fatal:
