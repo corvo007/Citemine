@@ -24,6 +24,7 @@ import { settleEmbeddedBlocks } from "@/Lib/Report/EmbeddedBlocks";
 import { remapShortCitations } from "@/Lib/Report/CitationRepair";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { log } from "@/Lib/Logger";
+import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
 import { buildPositionalTaskInstructions } from "@/Services/Query/DeepResearch/WriterMaterials";
 import { normalizeSubsectionHeading, validateWriterSubsectionProse } from "@/Lib/Report/SectionProse";
 import { WriterCitationInvariantError, remapShortCitationsStrict } from "@/Lib/Report/CitationMapping";
@@ -54,6 +55,11 @@ const SUBSECTION_SIBLING_SPACING_MS = 300;
 /**
  * Every subsection of one chapter, written concurrently. They share a long prompt prefix, so the
  * first one goes alone and warms the server-side cache before its siblings start (lesson #72).
+ *
+ * A subsection that fails takes only itself down: its siblings keep writing and it alone is written
+ * again, where rerunning the chapter would pay for the lead and every sibling a second time. The
+ * exception is a service that is down, which stops the chapter at once instead of leaving every
+ * sibling to wait out the same outage.
  */
 export async function writeSubsections(
   subsections: readonly OutlineSubsection[],
@@ -70,13 +76,18 @@ export async function writeSubsections(
   prevSectionHandoff?: string,
 ): Promise<SectionWriteResult[]> {
   const emit = ctx.emitDrEvent ?? ctx.write;
-  return await pMap(
-    subsections,
-    async (sub, subIndex) => {
-      const slot = Math.min(subIndex, drConfig.maxParallelAgents - 1);
-      const staggerMs = slot === 0 ? 0 : SUBSECTION_CACHE_WARM_MS + (slot - 1) * SUBSECTION_SIBLING_SPACING_MS;
-      if (staggerMs > 0) await delay(staggerMs, undefined, { signal });
-      const subAgentId = `writer-section-${sectionIndex + 1}-${subIndex + 1}`;
+  const chapterAbort = new AbortController();
+  const subSignal = signal == null ? chapterAbort.signal : AbortSignal.any([signal, chapterAbort.signal]);
+  const written = new Map<number, SectionWriteResult>();
+  const failed = new Map<number, Error>();
+  let outage: ServiceDownError | null = null;
+
+  const writeOne = async (sub: OutlineSubsection, subIndex: number, position: number): Promise<void> => {
+    const slot = Math.min(position, drConfig.maxParallelAgents - 1);
+    const staggerMs = slot === 0 ? 0 : SUBSECTION_CACHE_WARM_MS + (slot - 1) * SUBSECTION_SIBLING_SPACING_MS;
+    const subAgentId = `writer-section-${sectionIndex + 1}-${subIndex + 1}`;
+    try {
+      if (staggerMs > 0) await delay(staggerMs, undefined, { signal: subSignal });
       emit("dr_writing_section", {
         sectionIndex,
         subIndex,
@@ -99,7 +110,7 @@ export async function writeSubsections(
         ctx,
         drConfig,
         domainSources,
-        signal,
+        subSignal,
         prevSectionHandoff,
       );
       emit("dr_writing_section", {
@@ -110,10 +121,55 @@ export async function writeSubsections(
         status: "done",
         text: res.text,
       });
-      return res;
-    },
-    { concurrency: drConfig.maxParallelAgents },
-  );
+      written.set(subIndex, res);
+      failed.delete(subIndex);
+    } catch (err) {
+      if (signal?.aborted === true) throw err;
+      const stoppedByOutage = chapterAbort.signal.aborted;
+      if (err instanceof ServiceDownError) {
+        outage ??= err;
+        chapterAbort.abort(err);
+      }
+      failed.set(subIndex, err instanceof Error ? err : new Error(String(err)));
+      // A sibling the outage cut short is explained by the chapter's own error, not by its own line.
+      if (!stoppedByOutage) {
+        log.warn(
+          { module: "Writer" },
+          `Subsection "${sub.title}" failed: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+  };
+
+  const wave = async (indices: readonly number[]): Promise<void> => {
+    await pMap(
+      indices,
+      async (subIndex, position) => {
+        const sub = subsections[subIndex];
+        if (sub != null) await writeOne(sub, subIndex, position);
+      },
+      { concurrency: drConfig.maxParallelAgents },
+    );
+    if (outage != null) throw outage;
+  };
+
+  await wave(subsections.map((_, subIndex) => subIndex));
+  if (failed.size > 0) {
+    log.warn(
+      { module: "Writer" },
+      `Chapter "${currentSection.title}": ${failed.size} of ${subsections.length} subsections failed, writing those again after 5s`,
+    );
+    await delay(5000, undefined, { signal });
+    await wave([...failed.keys()]);
+  }
+
+  const results: SectionWriteResult[] = [];
+  for (const [subIndex, sub] of subsections.entries()) {
+    const res = written.get(subIndex);
+    if (res == null) throw failed.get(subIndex) ?? new Error(`Subsection "${sub.title}" produced no prose`);
+    results.push(res);
+  }
+  return results;
 }
 
 async function writeSubsectionWithAgentLoop(
