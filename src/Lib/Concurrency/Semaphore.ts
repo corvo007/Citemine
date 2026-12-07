@@ -46,35 +46,31 @@ export class Semaphore {
   }
 
   release(): void {
-    // If max was increased (stall expansion), allow more through
-    if (this.count < this.max && this.queue.length === 0) {
+    // When max was shrunk below active in-flight calls, pay down the deficit before waking waiters.
+    if (this.count < 0) {
       this.count++;
       return;
     }
     const next = this.queue.shift();
     if (next != null) {
       next();
-    } else {
+    } else if (this.count < this.max) {
       this.count++;
     }
   }
 
-  /** Safely expand capacity and wake queued waiters without over-crediting. */
+  /** Safely adjust capacity up or down while preserving the inFlight + count === max invariant. */
   resize(newMax: number): void {
-    if (newMax <= this.max) return;
-    const added = newMax - this.max;
+    if (newMax <= 0 || newMax === this.max) return;
+    this.count += newMax - this.max;
     this.max = newMax;
-    // Wake queued waiters up to the number of new permits
-    let woken = 0;
-    while (woken < added && this.queue.length > 0) {
+    while (this.count > 0 && this.queue.length > 0) {
       const next = this.queue.shift();
       if (next != null) {
+        this.count--;
         next();
-        woken++;
       }
     }
-    // Remaining permits go to available count
-    this.count += added - woken;
   }
 
   get pending(): number {

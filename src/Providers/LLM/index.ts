@@ -15,9 +15,24 @@ import type { LlmProvider } from "@/Types/Settings";
 import { wrapLlmError } from "./Errors";
 import { promptChars, startLlmCall } from "./CallTelemetry";
 
-// Global concurrency gate for LLM requests.
-// Prevents 429 storms when multiple DR agents call chatWithTools simultaneously.
-const llmGate = new Semaphore(3);
+// Per-provider concurrency gate for tool-calling LLM requests (DR / follow-up agent loops).
+// Prevents 429 storms on low-tier endpoints while letting high-quota providers run full parallel waves.
+const DEFAULT_LLM_TOOL_CONCURRENCY = 8;
+const llmGates = new Map<string, Semaphore>();
+
+function llmGateFor(config: LlmProvider): Semaphore {
+  const concurrency = config.concurrency ?? DEFAULT_LLM_TOOL_CONCURRENCY;
+  const host = config.baseUrl.trim().replace(/\/+$/, "");
+  const key = `${config.provider}|${host}|${config.providerName ?? ""}`;
+  const existing = llmGates.get(key);
+  if (existing != null) {
+    if (existing.max !== concurrency) existing.resize(concurrency);
+    return existing;
+  }
+  const created = new Semaphore(concurrency);
+  llmGates.set(key, created);
+  return created;
+}
 import { adapter as openai } from "./OpenAI";
 import { adapter as anthropic } from "./Anthropic";
 import { adapter as gemini } from "./Gemini";
@@ -195,9 +210,10 @@ export async function chatWithTools(
   // 5-minute timeout for acquiring an LLM semaphore slot.
   // Under high concurrency (20+ DR agents), long retry cycles can hold slots
   // for 30+ minutes, starving all other agents → pipeline deadlock.
+  const gate = llmGateFor(config);
   const gateTimeout = AbortSignal.timeout(LLM_GATE_TIMEOUT_MS);
   const gateSignal = signal != null ? AbortSignal.any([signal, gateTimeout]) : gateTimeout;
-  await llmGate.acquire(gateSignal);
+  await gate.acquire(gateSignal);
   try {
     return await withRetry(
       async () => {
@@ -259,6 +275,6 @@ export async function chatWithTools(
       },
     );
   } finally {
-    llmGate.release();
+    gate.release();
   }
 }

@@ -235,6 +235,13 @@ export function ProvidersSection({
                   onChange={(value) => updateProvider({ apiKey: value })}
                   className="sm:col-span-2"
                 />
+                <NumberField
+                  optional
+                  label={t("settings.concurrency")}
+                  value={selectedProvider.concurrency}
+                  placeholder="8"
+                  onChange={(concurrency) => updateProvider({ concurrency })}
+                />
               </div>
               <div className="mt-4 flex flex-wrap items-start justify-between gap-4 border-t border-line pt-3.5">
                 <CheckboxField

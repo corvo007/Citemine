@@ -49,6 +49,8 @@ export const llmProviderConfigSchema = z.object({
   apiHost: httpUrlSchema,
   apiKey: z.string().default("").meta({ secret: true, required: true }),
   enabled: z.boolean().default(true),
+  /** Max concurrent tool-calling requests to this provider; omitted uses the runtime default (8). */
+  concurrency: z.number().int().positive().optional(),
   models: z.array(llmModelEntrySchema).default([]),
 });
 export type LlmProviderConfig = z.infer<typeof llmProviderConfigSchema>;
@@ -68,6 +70,8 @@ export const llmProviderSchema = z.object({
   temperature: z.number().min(0).max(2).optional(),
   /** The model entry's choice; absent or "provider" leaves thinking to the service. */
   thinking: z.enum(["enabled", "disabled", "provider"]).optional(),
+  /** Provider-level concurrent tool-calling cap resolved from llmProviderConfigSchema.concurrency. */
+  concurrency: z.number().int().positive().optional(),
 });
 export type LlmProvider = z.infer<typeof llmProviderSchema>;
 
@@ -204,6 +208,7 @@ export function resolveModel(providers: LlmProviderConfig[], modelId: string): L
     maxTokens: model.maxTokens,
     temperature: model.temperature,
     thinking: model.thinking,
+    concurrency: provider.concurrency,
   });
 }
 
