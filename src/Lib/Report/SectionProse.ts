@@ -388,6 +388,7 @@ export function validateRevisionProse(
 
   const expected = new Set(expectedTitles);
   const seen = new Set<string>();
+  let cleanEnd = trimmed.length;
   for (let index = 0; index < headings.length; index++) {
     const heading = headings[index]!;
     const title = canonicalAtxH2Title(trimmed, heading.start, heading.end);
@@ -422,13 +423,20 @@ export function validateRevisionProse(
     }
     const marker = markers[0]!;
     const markerEnd = (marker.index ?? 0) + marker[0].length;
-    if (segment.slice(markerEnd).trim().length > 0) {
-      return {
-        text: null,
-        issue: `section "${title}" contains text after ${REVISION_SECTION_END}`,
-        completedSections: index,
-        noRevisions: false,
-      };
+    const trailing = segment.slice(markerEnd).trim();
+    if (trailing.length > 0) {
+      // Allow a benign closing note after the final REVISION_SECTION_END (stripped below) so we do
+      // not discard a complete multi-section revision over a trailing summary sentence.
+      const isBenignFinalNote = index === headings.length - 1 && !/^#{2,3}\s/mu.test(trailing);
+      if (!isBenignFinalNote) {
+        return {
+          text: null,
+          issue: `section "${title}" contains text after ${REVISION_SECTION_END}`,
+          completedSections: index,
+          noRevisions: false,
+        };
+      }
+      cleanEnd = heading.start + markerEnd;
     }
     const sectionText = segment.slice(0, marker.index).trim();
     const hierarchyIssue = headingHierarchyIssue(sectionText, hierarchyByTitle?.get(title));
@@ -458,7 +466,12 @@ export function validateRevisionProse(
     }
   }
 
-  return { text: trimmed, issue: null, completedSections: headings.length, noRevisions: false };
+  return {
+    text: trimmed.slice(0, cleanEnd).trim(),
+    issue: null,
+    completedSections: headings.length,
+    noRevisions: false,
+  };
 }
 
 export function revisionHeadingTitles(sections: WrittenSection[]): string[] {

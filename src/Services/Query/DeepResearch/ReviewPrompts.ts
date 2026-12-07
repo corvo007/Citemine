@@ -44,7 +44,7 @@ ${ANTI_PATTERNS}
 ${NON_ENGLISH_GUIDE}
 
 ## Output Format
-Current year: ${currentYear()}. Output ONLY the complete revised sections (no preamble, no change summaries, no issue lists), each starting with its exact original \`##\` heading and ending with \`${REVISION_SECTION_END}\` on its own line. If no disposition requires an edit and there is no code-level finding, output \`NO_REVISIONS\`.
+Current year: ${currentYear()}. Output ONLY the complete revised sections (or, for a multi-subsection chapter, ONLY its changed \`###\` subsection(s) under the exact parent \`##\` heading; unchanged \`###\` subsections and lead are preserved verbatim by code), with no preamble or change summaries. Each returned section block must end with \`${REVISION_SECTION_END}\` on its own line. If no disposition requires an edit and there is no code-level finding, output \`NO_REVISIONS\`.
 
 ${TOOL_GUIDE_LIBRARY_READING}
 ${TOOL_GUIDE_DOMAIN}
@@ -54,7 +54,7 @@ ${TOOL_GUIDE_PARALLEL}`;
 export function buildRevisionProsePrompt(): string {
   return (
     `SYSTEM: Research is over. Output ONLY changed sections (at most ${MAX_REVISION_SECTIONS}; omit unchanged ones), fixing code-level blocking findings first then accepted issues within each \`maxEditScope\`. ` +
-    `Start each section with its exact original ## heading (preserving ### subheadings) and end with ${REVISION_SECTION_END} on its own line; if nothing requires an edit, output NO_REVISIONS. ` +
+    `Start each section with its exact original ## heading (for a multi-subsection chapter, you may emit only the changed ### subsection(s) under its exact ## heading and omit untouched ### subsections) and end each block with ${REVISION_SECTION_END} on its own line; if nothing requires an edit, output NO_REVISIONS. ` +
     `Use only [E#] tags from the draft or evidence tools kept on the sentence they support, fold unresolved limitations inline (no standalone limitation headings or bullets), remove stale source-unavailable wording when cite-ready evidence exists, follow all writing rules, Delete repeated data blocks instead of restating them, and for an OUTLINE-LEVEL CONFLICT reframe or narrow only the affected sections under their existing headings.`
   );
 }

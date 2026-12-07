@@ -3,7 +3,18 @@
 
 import { runAgentLoop } from "@/Services/Query/DeepResearch/AgentLoop";
 import { type ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
-import { WRITER_TOOLS, REVIEWER_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/ToolSpecs";
+import {
+  WRITER_TOOLS,
+  WRITER_SECTION_TOOLS,
+  REVIEWER_TOOLS,
+  resolveTools,
+} from "@/Services/Query/DeepResearch/ToolSpecs";
+import { getModelCapabilities } from "@/Lib/Models/ModelCapabilities";
+import {
+  computeRevisionSectionCap,
+  expandRevisionSubsectionPatches,
+  extractValidatedRevisionFromMessages,
+} from "@/Lib/Report/RevisionPatch";
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import type { DeepResearchConfig, DrEvidenceItem, PersistedWriterOutline, WriterHandoff } from "@/Types/DeepResearch";
 import type { RevisionDisposition } from "@/Types/DrTools";
@@ -55,12 +66,11 @@ import {
   stripKnownRevisionTransportResidue,
   validateRevisionProse,
   revisionHeadingTitles,
-  MAX_REVISION_SECTIONS,
   sectionProseIsComplete,
   sectionHasSingleExpectedH2,
   normalizeSectionHeading,
 } from "@/Lib/Report/SectionProse";
-import type { HeadingHierarchyOptions, WrittenSection, RevisionProseValidation } from "@/Lib/Report/SectionProse";
+import type { HeadingHierarchyOptions, WrittenSection } from "@/Lib/Report/SectionProse";
 import { formatUnresolvedSourceClaims, sourceTargetLabel } from "@/Lib/Report/SourceClaims";
 import type { SourceClaim } from "@/Lib/Report/SourceClaims";
 import {
@@ -220,47 +230,6 @@ interface RevisionOutcome {
   changedTitles: string[];
 }
 
-/**
- * Cap how many sections one revision pass may rewrite at once so heavy multi-subsection chapters do
- * not hit the provider's output token limit (16K) and truncate before REVISION_SECTION_END.
- */
-function computeRevisionSectionCap(sections: WrittenSection[], maxTokens?: number): number {
-  const hasMultiSubsectionChapters = sections.some((section) => /^### /m.test(section.text));
-  const tokenBudget = maxTokens ?? 16_384;
-  // Reserve ~40% of output budget for reasoning/thinking + markers; ~1.4 chars/token for mixed CJK/English prose.
-  const safeProseChars = Math.max(4_000, Math.floor(tokenBudget * 0.6 * 1.4));
-  const avgSectionChars =
-    sections.length > 0 ? sections.reduce((sum, s) => sum + s.text.length, 0) / sections.length : 2_000;
-  const estimatedFit = Math.max(2, Math.floor(safeProseChars / Math.max(avgSectionChars, 1_500)));
-  return Math.min(MAX_REVISION_SECTIONS, hasMultiSubsectionChapters ? Math.min(3, estimatedFit) : estimatedFit);
-}
-
-/** Scan newest-first and accept only an assistant message that satisfies the complete contract. */
-function extractValidatedRevisionFromMessages(
-  messages: Array<{ role: string; content: unknown; toolCalls?: unknown }>,
-  expectedTitles: string[],
-  requireChanges: boolean,
-  hierarchyByTitle?: ReadonlyMap<string, HeadingHierarchyOptions>,
-  maxRevisionSections = MAX_REVISION_SECTIONS,
-): RevisionProseValidation {
-  let lastIssue = "revision produced no prose response";
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const message = messages[index];
-    if (message?.role !== "assistant" || typeof message.content !== "string" || message.toolCalls != null) continue;
-    const content = stripKnownRevisionTransportResidue(message.content, expectedTitles);
-    const validation = validateRevisionProse(
-      content,
-      expectedTitles,
-      requireChanges,
-      hierarchyByTitle,
-      maxRevisionSections,
-    );
-    if (validation.issue == null) return validation;
-    if (lastIssue === "revision produced no prose response") lastIssue = validation.issue;
-  }
-  return { text: null, issue: lastIssue, completedSections: 0, noRevisions: false };
-}
-
 export async function runTargetedRevision(
   question: string,
   sections: WrittenSection[],
@@ -273,26 +242,32 @@ export async function runTargetedRevision(
   domainSources: boolean,
   signal?: AbortSignal,
   outline?: PersistedWriterOutline,
+  settledDispositions?: readonly RevisionDisposition[],
 ): Promise<RevisionOutcome> {
   const evidenceRegistry = ctx.evidenceRegistry;
   if (evidenceRegistry == null) throw new Error("Revision requires the shared evidence registry");
   const revisionShortTags = new ShortTagRegistry();
-  const fullDraft = convertCanonicalCitationsToRevisionTags(
-    sections.map((s) => s.text).join("\n\n"),
-    revisionShortTags,
-    evidenceRegistry,
-  );
+  const taggedSections: WrittenSection[] = sections.map((section) => ({
+    ...section,
+    text: convertCanonicalCitationsToRevisionTags(section.text, revisionShortTags, evidenceRegistry),
+  }));
+  const fullDraft = taggedSections.map((s) => s.text).join("\n\n");
   const taggedReviewerIssues = convertCanonicalCitationsToRevisionTags(
     formatReviewIssues(requiredIssues),
     revisionShortTags,
     evidenceRegistry,
   );
+  const settledMap = new Map((settledDispositions ?? []).map((d) => [d.issueId, d]));
+  const hasSettledDispositions = requiredIssues.length > 0 && requiredIssues.every((issue) => settledMap.has(issue.id));
   // Code-level findings must be fixed; a reviewer issue makes an edit mandatory only once its
   // disposition says so, so a rejected allegation never forces a rewrite.
-  let dispositions: RevisionDisposition[] = [];
+  let dispositions: RevisionDisposition[] = hasSettledDispositions
+    ? requiredIssues.map((issue) => settledMap.get(issue.id)!)
+    : [];
   const requireChanges = (): boolean => codeIssues.length > 0 || dispositions.some((d) => d.requiresEdit);
-  const revisionTodo = new TodoState();
-  if (requiredIssues.length > 0) {
+  const needsDispositionTodo = requiredIssues.length > 0 && !hasSettledDispositions;
+  const revisionTodo = needsDispositionTodo ? new TodoState() : undefined;
+  if (revisionTodo != null) {
     revisionTodo.initializeFixedPlan([
       {
         id: DISPOSITIONS_ITEM_ID,
@@ -300,11 +275,25 @@ export async function runTargetedRevision(
       },
     ]);
   }
+  const settledNotesText = hasSettledDispositions
+    ? dispositions
+        .map((d) => {
+          const targets = d.targetSections.length > 0 ? ` | target sections: ${d.targetSections.join(", ")}` : "";
+          const rationale = convertCanonicalCitationsToRevisionTags(d.rationale, revisionShortTags, evidenceRegistry);
+          return `- ${d.issueId} (${d.status}${targets}): ${rationale}`;
+        })
+        .join("\n")
+    : "";
   const taggedCodeIssues = codeIssues.map((issue) =>
     convertCanonicalCitationsToRevisionTags(issue, revisionShortTags, evidenceRegistry),
   );
   const expectedTitles = revisionHeadingTitles(sections);
-  const maxSectionsThisPass = computeRevisionSectionCap(sections, config.maxTokens);
+  const modelCaps = await getModelCapabilities(config.model, config.baseModel);
+  const maxSectionsThisPass = computeRevisionSectionCap(sections, {
+    configuredMaxTokens: config.maxTokens,
+    modelMaxOutputTokens: modelCaps?.maxOutputTokens,
+    thinkingDisabled: config.thinking === "disabled",
+  });
   const hierarchyByTitle = new Map<string, HeadingHierarchyOptions>(
     expectedTitles.map((title, index) => [
       title,
@@ -330,6 +319,13 @@ export async function runTargetedRevision(
     ``,
     `## Required Reviewer Issues`,
     taggedReviewerIssues,
+    ...(hasSettledDispositions
+      ? [
+          ``,
+          `## Prior Pass Verified Dispositions (already accepted — do NOT re-verify unless an additional passage is needed)`,
+          settledNotesText,
+        ]
+      : []),
     ``,
     `## Code-Level Blocking Findings`,
     taggedCodeIssues.length > 0 ? taggedCodeIssues.map((issue) => `- ${issue}`).join("\n") : "(None.)",
@@ -346,14 +342,20 @@ export async function runTargetedRevision(
       "A source you query during this revision is recorded for the final abstract.",
     ),
     `## Instructions`,
-    `1. Verify first. For each validate_before_edit issue, check the claim with search_library / read_paper, or with the record's own tool for a registry, regulator or database claim. Look up any replacement evidence you will need now.`,
-    ...(requiredIssues.length > 0
+    ...(hasSettledDispositions
+      ? [
+          `1. The issues above were already verified and accepted in Pass 1. Do NOT re-verify settled claims; call read/search tools only if you need an additional passage, then output the revised sections directly.`,
+        ]
+      : [
+          `1. Verify first. For each validate_before_edit issue, check the claim with search_library / read_paper, or with the record's own tool for a registry, regulator or database claim. Look up any replacement evidence you will need now.`,
+        ]),
+    ...(needsDispositionTodo
       ? [
           `2. Then call manage_todo(check) on item "${DISPOSITIONS_ITEM_ID}" with {"dispositions": [{"issueId": "R1", "status": "accepted" | "rejected" | "unresolved", "rationale": "...", "requiresEdit": true, "targetSections": ["exact section title"]}]}, one entry for every issue above. Submitting it ends the tool phase and starts the writing step.`,
         ]
       : []),
     `3. Fix code-level blocking findings, then the issues you accepted in order of impact, each within its max scope. Return at most ${maxSectionsThisPass} changed sections in this pass so every returned chapter completes cleanly within the output token budget; any remaining accepted issues will be handled in the next pass.`,
-    `4. Output ONLY the sections that you actually changed. Omit unchanged sections. The code will preserve them verbatim.`,
+    `4. Output ONLY the sections that you actually changed (for a multi-subsection chapter, you may emit ONLY the changed ### subsection(s) under its exact original ## heading, omitting unchanged ### subsections — code splices them back and preserves untouched subsections verbatim). Omit unchanged sections.`,
     `- If a code-level finding exists or any disposition requires an edit, at least one complete revised section is mandatory. Otherwise output exactly NO_REVISIONS.`,
     `- Keep every confidence downgrade that an unresolved blocking gap requires. Weaker evidence cannot stand in for the missing source. Phrase the limitation as a fact about the evidence, inside the sentence it qualifies`,
     `- Never output limitation headings, bold labels, bullet inventories, or one template paragraph per claim`,
@@ -374,22 +376,26 @@ export async function runTargetedRevision(
   const revisionCtx: ToolContext = {
     ...ctx,
     todoState: revisionTodo,
-    todoOutputValidator: (itemId, output) => {
-      if (itemId !== DISPOSITIONS_ITEM_ID) return output;
-      dispositions = readDispositions(output);
-      return { dispositions };
-    },
+    ...(needsDispositionTodo
+      ? {
+          todoOutputValidator: (itemId: string, output: Record<string, unknown>) => {
+            if (itemId !== DISPOSITIONS_ITEM_ID) return output;
+            dispositions = readDispositions(output);
+            return { dispositions };
+          },
+        }
+      : {}),
     agentId: "revision",
     shortTagRegistry: revisionShortTags,
     searchLibraryPolicy: WRITER_SEARCH_LIBRARY_POLICY,
     signal,
   };
-  if (requiredIssues.length > 0) emitTodoPlan(ctx.emitDrEvent ?? ctx.write, revisionCtx.agentId, revisionTodo);
+  if (revisionTodo != null) emitTodoPlan(ctx.emitDrEvent ?? ctx.write, revisionCtx.agentId, revisionTodo);
 
   const result = await runAgentLoop({
     systemPrompt: buildRevisionPrompt(domainSources),
     userMessage,
-    tools: resolveTools(WRITER_TOOLS),
+    tools: resolveTools(needsDispositionTodo ? WRITER_TOOLS : WRITER_SECTION_TOOLS),
     config,
     ctx: revisionCtx,
     maxSteps: drConfig.maxWriterSteps,
@@ -397,8 +403,11 @@ export async function runTargetedRevision(
     executeTool,
     preSummaryPrompt: buildRevisionProsePrompt(),
     preSummaryValidator: async (text) => {
+      const stripped = stripKnownRevisionTransportResidue(text, expectedTitles);
+      const expanded = expandRevisionSubsectionPatches(stripped, taggedSections);
+      if (expanded.error != null) return expanded.error;
       const revision = validateRevisionProse(
-        text,
+        expanded.text,
         expectedTitles,
         requireChanges(),
         hierarchyByTitle,
@@ -406,7 +415,7 @@ export async function runTargetedRevision(
       );
       if (revision.issue != null || revision.text == null || revision.noRevisions) {
         if (revision.issue != null && /contains 0 REVISION_SECTION_END markers/u.test(revision.issue)) {
-          return `${revision.issue}. Your output likely hit the token limit: return fewer sections (at most ${Math.min(maxSectionsThisPass, 2)} heavy chapters) completely in this pass; remaining accepted issues will be handled in the next pass`;
+          return `${revision.issue}. Your output likely hit the token limit: return fewer sections (at most ${Math.min(maxSectionsThisPass, 2)} chapters, or for a heavy multi-subsection chapter emit ONLY its changed ### subsection(s) under the exact ## heading) completely in this pass; remaining accepted issues will be handled in the next pass`;
         }
         return revision.issue;
       }
@@ -445,16 +454,19 @@ export async function runTargetedRevision(
   const emit = ctx.emitDrEvent ?? ctx.write;
   emit("dr_agent_done", { agentId: revisionCtx.agentId, stats: result.stats });
   // A rationale cites passages by this revision's own [E#]; past this agent they are canonical ids.
-  const revisionTags = revisionShortTags.toCanonicalMap();
-  dispositions = dispositions.map((d) => ({ ...d, rationale: remapShortCitations(d.rationale, revisionTags) }));
-  emit("dr_progress", { phase: "revision_dispositions", dispositions });
-  const undisposed = issuesWithoutDisposition(requiredIssues, dispositions);
-  if (undisposed.length > 0) {
-    log.warn({ module: "Writer" }, `Revision recorded no disposition for ${undisposed.join(", ")}`);
+  if (!hasSettledDispositions) {
+    const revisionTags = revisionShortTags.toCanonicalMap();
+    dispositions = dispositions.map((d) => ({ ...d, rationale: remapShortCitations(d.rationale, revisionTags) }));
+    emit("dr_progress", { phase: "revision_dispositions", dispositions });
+    const undisposed = issuesWithoutDisposition(requiredIssues, dispositions);
+    if (undisposed.length > 0) {
+      log.warn({ module: "Writer" }, `Revision recorded no disposition for ${undisposed.join(", ")}`);
+    }
   }
 
   const validated = extractValidatedRevisionFromMessages(
     result.messages,
+    taggedSections,
     expectedTitles,
     requireChanges(),
     hierarchyByTitle,
