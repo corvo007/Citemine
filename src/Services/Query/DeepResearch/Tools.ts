@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { ToolCall } from "@/Providers/LLM";
 import type { ToolContext } from "@/Services/Query/DeepResearch/AgentLoopTypes";
+import { Semaphore } from "@/Lib/Concurrency/Semaphore";
 import { InternalError, BadRequestError } from "@/Lib/Errors/ApiError";
 import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
 import {
@@ -10,6 +11,7 @@ import {
   findSimilarParamsSchema,
   searchLibraryParamsSchema,
   readPaperParamsSchema,
+  READ_PAPER_MAX_CHUNKS,
   getPaperDetailsParamsSchema,
   addToLibraryParamsSchema,
   removePaperParamsSchema,
@@ -37,6 +39,7 @@ import { formatTrialList } from "@/Providers/Domain/ClinicalTrialsFormat";
 import { formatDrugLabelLookup } from "@/Providers/Domain/OpenFdaFormat";
 import { databaseSearchSchema, databaseReadSchema } from "@/Types/Database";
 import { DATABASE_SOURCE_GUIDE } from "@/Providers/Domain/Databases";
+import { prewarmQueryEmbeddings } from "@/Services/Query/LocalRetrieval";
 import {
   executeSearchOnline,
   formatCandidateList,
@@ -121,7 +124,6 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<{ result: stri
     case "ingest_papers": {
       const params = parseLlmArgs(ingestPapersParamsSchema, args);
       const result = await executeIngestPapers(params, ctx, call.id);
-      ctx.searchLibraryCache.clear();
       return { result, isTerminal: false };
     }
     case "get_references": {
@@ -226,7 +228,11 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<{ result: stri
           return `[${tag}]${cl ? ` ${cl}` : ""}${typeTag}\n${c.content}`;
         })
         .join("\n\n");
-      return { result: `${header}\n${body}`, isTerminal: false };
+      const capNotice =
+        params.requestedEnd > params.endChunk
+          ? `\n\n[Range capped to ${READ_PAPER_MAX_CHUNKS} chunks: returned ${params.startChunk}-${params.endChunk} of requested ${params.startChunk}-${params.requestedEnd}. Call read_paper again with start=${params.endChunk + 1}, end=${Math.min(params.requestedEnd, params.endChunk + READ_PAPER_MAX_CHUNKS)} for the next slice.]`
+          : "";
+      return { result: `${header}\n${body}${capNotice}`, isTerminal: false };
     }
     case "get_paper_details": {
       const params = parseLlmArgs(getPaperDetailsParamsSchema, args);
@@ -313,13 +319,11 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<{ result: stri
     case "add_to_library": {
       const params = parseLlmArgs(addToLibraryParamsSchema, args);
       executeAddToLibrary(params, ctx);
-      ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.sourceWorkId} tagged to research library.`, isTerminal: false };
     }
     case "remove_paper": {
       const params = parseLlmArgs(removePaperParamsSchema, args);
       executeRemovePaper(params, ctx);
-      ctx.searchLibraryCache.clear();
       return { result: `Paper ${params.paperId} removed: ${params.reason}`, isTerminal: false };
     }
     case "ask_user": {
@@ -443,8 +447,15 @@ async function executeBatchExecute(rawCalls: unknown[], ctx: ToolContext): Promi
     };
   });
   const calls = entries.flatMap((entry) => (entry.call != null ? [entry.call] : []));
-  const nonLocalCount = calls.filter((c) => !LOCAL_READONLY.has(c.tool)).length;
-  if (nonLocalCount > 10) throw new BadRequestError(`batch_execute: max 10 non-local calls, got ${nonLocalCount}`);
+  const nonLocalSem = new Semaphore(10);
+
+  const searchQueries: string[] = [];
+  for (const call of calls) {
+    if (call.tool !== "search_library") continue;
+    const rawQuery = call.arguments["query"];
+    if (typeof rawQuery === "string" && rawQuery.trim().length > 0) searchQueries.push(rawQuery.trim());
+  }
+  if (searchQueries.length >= 2) await prewarmQueryEmbeddings(searchQueries, ctx.signal);
 
   const results = await Promise.allSettled(
     calls.map(async (call) => {
@@ -456,13 +467,19 @@ async function executeBatchExecute(rawCalls: unknown[], ctx: ToolContext): Promi
           `Tool "${call.tool}" is not available to this role. Available: ${[...ctx.allowedTools].join(", ")}`,
         );
       }
-      const toolCall: ToolCall = {
-        id: `batch-${call.tool}-${Math.random().toString(36).slice(2, 8)}`,
-        name: call.tool,
-        arguments: JSON.stringify(call.arguments),
-      };
-      const outcome = await executeTool(toolCall, ctx);
-      return { tool: call.tool, args: summarizeArgs(call.arguments), result: outcome.result };
+      const isLocal = LOCAL_READONLY.has(call.tool);
+      if (!isLocal) await nonLocalSem.acquire(ctx.signal);
+      try {
+        const toolCall: ToolCall = {
+          id: `batch-${call.tool}-${Math.random().toString(36).slice(2, 8)}`,
+          name: call.tool,
+          arguments: JSON.stringify(call.arguments),
+        };
+        const outcome = await executeTool(toolCall, ctx);
+        return { tool: call.tool, args: summarizeArgs(call.arguments), result: outcome.result };
+      } finally {
+        if (!isLocal) nonLocalSem.release();
+      }
     }),
   );
 
@@ -484,4 +501,23 @@ async function executeBatchExecute(rawCalls: unknown[], ctx: ToolContext): Promi
       error: r?.reason instanceof Error ? r.reason.message : String(r?.reason),
     };
   });
+}
+
+/** Pre-batch query embeddings for concurrent native `search_library` tool calls emitted in one turn. */
+export async function prewarmToolCallGroupQueries(group: readonly ToolCall[], signal?: AbortSignal): Promise<void> {
+  if (group.length < 2) return;
+  const queries: string[] = [];
+  for (const call of group) {
+    if (call.name !== "search_library") continue;
+    try {
+      const parsed: unknown = sanitizeLlmArgs(JSON.parse(jsonrepair(call.arguments)));
+      if (parsed != null && typeof parsed === "object" && !Array.isArray(parsed) && "query" in parsed) {
+        const rawQuery = parsed.query;
+        if (typeof rawQuery === "string" && rawQuery.trim().length > 0) queries.push(rawQuery.trim());
+      }
+    } catch {
+      /* malformed arguments still surface normally when the individual tool call runs */
+    }
+  }
+  if (queries.length >= 2) await prewarmQueryEmbeddings(queries, signal);
 }

@@ -178,6 +178,30 @@ export async function localRetrieval(plan: QueryPlan, opts: LocalRetrievalOption
   return opts.allCandidates === true ? results : results.slice(0, outputK);
 }
 
+/**
+ * Pre-compute and cache query embeddings for multiple independent searches in ONE batched API call.
+ * Callers (DR batch_execute, concurrent tool groups, outline inventory prefetch) invoke this before
+ * fanning out `localRetrieval()` so each retrieval hits `QueryCache` without per-query HTTP round-trips.
+ */
+export async function prewarmQueryEmbeddings(queries: readonly string[], signal?: AbortSignal): Promise<void> {
+  const unique = uniqueQueryTexts([...queries]);
+  if (unique.length < 2) return;
+  signal?.throwIfAborted();
+  const currentSettings = getSettings();
+  const compatibility = getEmbeddingCompatibility(currentSettings.embedding, currentSettings.retrieval.skipImages);
+  if (!compatibility.compatible) return;
+  const embeddingSnapshot = captureEmbeddingRead(currentSettings.embedding, currentSettings.retrieval.skipImages);
+  if (embeddingSnapshot == null) return;
+  try {
+    const provider = createEmbeddingProvider(embeddingSnapshot.config);
+    await provider.embedBatch(unique, "query", signal);
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") throw err;
+    signal?.throwIfAborted();
+    log.warn({ module: "Retrieval" }, `Batch query embedding prewarm failed: ${errorText(err)}`);
+  }
+}
+
 // --- Exported building blocks for overlapped pipeline ---
 
 export { ftsSearch, ftsEntitySearch, annSearch, fillContent, applyFiltersWithRelaxation };

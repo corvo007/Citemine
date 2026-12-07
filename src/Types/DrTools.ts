@@ -66,6 +66,8 @@ export const searchLibraryParamsSchema = searchLibraryBaseParamsSchema.extend({
 });
 export type SearchLibraryParams = z.infer<typeof searchLibraryParamsSchema>;
 
+export const READ_PAPER_MAX_CHUNKS = 5;
+
 export const readPaperParamsSchema = z
   .object({
     paperId: z.string().min(1).describe("Paper ID to read from"),
@@ -73,14 +75,12 @@ export const readPaperParamsSchema = z
     end: z.number().int().min(0).describe("End chunk index (inclusive, max 5 chunks per call)"),
   })
   .refine((v) => v.end >= v.start, { message: "read_paper: end must be >= start" })
-  .refine((v) => v.end - v.start + 1 <= 5, {
-    message: "read_paper: max 5 chunks per call (end - start + 1 ≤ 5). Use multiple calls or batch_execute for more.",
-  })
   .transform((v) => ({
     paperIds: [v.paperId],
     topK: 20,
     startChunk: v.start,
-    endChunk: v.end,
+    endChunk: Math.min(v.end, v.start + READ_PAPER_MAX_CHUNKS - 1),
+    requestedEnd: v.end,
   }));
 export type ReadPaperParams = z.infer<typeof readPaperParamsSchema>;
 

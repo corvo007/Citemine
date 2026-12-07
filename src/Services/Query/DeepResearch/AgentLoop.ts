@@ -21,6 +21,7 @@ import {
 } from "./Prompts";
 import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import { runToolCallGroup, scheduleToolCalls } from "./ToolCallSchedule";
+import { prewarmToolCallGroupQueries } from "./Tools";
 import type {
   ToolContext,
   ToolExecutor,
@@ -364,6 +365,11 @@ export async function runAgentLoop(opts: {
           role: "user",
           content: `SYSTEM: Token budget exceeded. Immediately check/skip all remaining todo items and finish.`,
         });
+      } else {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: Token budget exceeded. Stop calling tools and write your complete final output now with the evidence already retrieved.`,
+        });
       }
       if (step >= maxSteps - 1) {
         stats.totalDurationMs = Date.now() - loopStart;
@@ -384,6 +390,11 @@ export async function runAgentLoop(opts: {
         messages.push({
           role: "user",
           content: `SYSTEM: You have 2 steps remaining. Check or skip all remaining todo items NOW.`,
+        });
+      } else if (ctx.todoState == null) {
+        messages.push({
+          role: "user",
+          content: `SYSTEM: You have 2 steps remaining. Complete any essential evidence lookup now and output your final response on the next step without calling more tools.`,
         });
       }
     }
@@ -628,6 +639,7 @@ export async function runAgentLoop(opts: {
 
     const toolNames: string[] = [];
     for (const group of scheduleToolCalls(resp.toolCalls, terminalTools)) {
+      await prewarmToolCallGroupQueries(group, ctx.signal);
       for (const { call, outcome, startedAt, durationMs } of await runToolCallGroup(group, runToolCall)) {
         const { result, isTerminal, duplicate } = outcome;
         toolNames.push(call.name);

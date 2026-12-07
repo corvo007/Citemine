@@ -184,6 +184,7 @@ export async function executeIngestPapers(
   const embeddingDown = result.embedFailed === true ? getHealthStatus("embedding") : null;
   if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
   for (const paperId of result.ingested) ctx.ingestedPaperIds?.add(paperId);
+  invalidateSearchLibraryCache(ctx.searchLibraryCache, [...result.ingested, ...result.skipped]);
   // This call's papers only, not the whole run library (ingest tags both lists into it).
   const metadata = batchGetPaperSummaries([...result.ingested, ...result.skipped]);
   const ingestedPapers = [...metadata.values()].filter((p) => result.ingested.includes(p.paperId));
@@ -431,9 +432,40 @@ export function executeGetCorpusOverview(ctx: ToolContext): CorpusOverview {
 
 export function executeAddToLibrary(params: z.infer<typeof addToLibraryParamsSchema>, ctx: ToolContext): void {
   addPaperToLibrary(params.sourceWorkId, homeLibrary(ctx));
+  invalidateSearchLibraryCache(ctx.searchLibraryCache, [params.sourceWorkId]);
 }
 
 export function executeRemovePaper(params: z.infer<typeof removePaperParamsSchema>, ctx: ToolContext): void {
   removePaperFromLibrary(params.paperId, homeLibrary(ctx));
+  invalidateSearchLibraryCache(ctx.searchLibraryCache, [params.paperId]);
   log.info({ module: "DR" }, `Removed paper ${params.paperId}: ${params.reason}`);
+}
+
+/**
+ * Surgically invalidate `searchLibraryCache` after library mutations.
+ * Open searches (`paperIds == null`) are always cleared so new/removed works affect ranking;
+ * targeted `paperIds`-scoped searches (which always read across `"all"` libraries) are kept unless
+ * one of their target papers was affected.
+ */
+export function invalidateSearchLibraryCache(
+  cache: Map<string, RetrieveResult[]>,
+  affectedPaperIds: readonly string[],
+): void {
+  if (cache.size === 0 || affectedPaperIds.length === 0) return;
+  const affected = new Set(affectedPaperIds);
+  for (const key of [...cache.keys()]) {
+    try {
+      const tuple: unknown = JSON.parse(key);
+      if (!Array.isArray(tuple)) {
+        cache.delete(key);
+        continue;
+      }
+      const paperIds: unknown = tuple[2];
+      if (!Array.isArray(paperIds) || paperIds.some((id) => typeof id === "string" && affected.has(id))) {
+        cache.delete(key);
+      }
+    } catch {
+      cache.delete(key);
+    }
+  }
 }

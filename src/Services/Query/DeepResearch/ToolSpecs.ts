@@ -208,7 +208,7 @@ const TOOL_ASK_USER: ToolSpec = {
 const TOOL_BATCH_EXECUTE: ToolSpec = {
   name: "batch_execute",
   description:
-    "Execute multiple independent data/evidence tool calls in parallel. Each call runs independently, with no data passing between calls. Every call needs its own `tool` and `arguments` object, also when the same tool repeats. Never include batch_execute or manage_todo inside calls; put manage_todo next to batch_execute in the same reply. Max 20 calls total. Local-only tools (get_paper_details, read_paper, search_library, get_corpus_overview) can fill all 20 slots; network tools (search_online, ingest_papers, get_references) limited to 10.",
+    "Execute multiple independent data/evidence tool calls in parallel. Each call runs independently, with no data passing between calls. Every call needs its own `tool` and `arguments` object, also when the same tool repeats. Never include batch_execute or manage_todo inside calls; put manage_todo next to batch_execute in the same reply. Max 20 calls total (network calls are automatically bounded to 10 in flight at a time).",
   parameters: toParams(batchExecuteParamsSchema),
 };
 
@@ -287,6 +287,10 @@ export const WRITER_TOOLS: ToolSpec[] = [
   TOOL_BATCH_EXECUTE,
   TOOL_MANAGE_TODO,
 ];
+
+/** Section, chapter-lead, and subsection writers do not produce todo outputs; omitting manage_todo
+ *  lets them write fenced prose directly once evidence is gathered instead of spending extra turns on unused todos. */
+export const WRITER_SECTION_TOOLS: ToolSpec[] = WRITER_TOOLS.filter((tool) => tool !== TOOL_MANAGE_TODO);
 
 export const REVIEWER_TOOLS: ToolSpec[] = [
   ...DATABASE_TOOLS,
