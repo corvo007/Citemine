@@ -55,10 +55,7 @@ export function startRunRationale(input: {
   concurrency: number;
   write: SseWriter;
   signal: AbortSignal | undefined;
-  /** Stops unfinished explanations after the answer without cancelling the search. */
-  stopSignal: AbortSignal;
 }): RunRationale {
-  const signal = input.signal == null ? input.stopSignal : AbortSignal.any([input.signal, input.stopSignal]);
   const tokens = { input: 0, output: 0 };
   const countTokens = (usage: TokenUsage) => {
     tokens.input += usage.inputTokens;
@@ -70,7 +67,7 @@ export function startRunRationale(input: {
   let analysis: QuestionAnalysis | undefined;
   const askAspects = (concepts: EvidenceConcepts) =>
     config != null
-      ? startQuestionAspects(input.queryId, input.question, concepts, config, input.write, signal, countTokens)
+      ? startQuestionAspects(input.queryId, input.question, concepts, config, input.write, input.signal, countTokens)
       : null;
   return {
     useConcepts(concepts, questionAnalysis) {
@@ -104,10 +101,8 @@ export function startRunRationale(input: {
           config,
           analysis,
           aspects: await aspects,
-          signal,
           onUsage: countTokens,
         });
-        pipeline.checkAbort();
         span.setAttr("passages", outcome.passages);
         span.setAttr("explained", outcome.explained);
         span.setAttr("failed", outcome.failed);

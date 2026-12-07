@@ -63,8 +63,6 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { PipelineContext } from "@/Lib/Pipeline/PipelineContext";
 import { mergeFilters } from "@/Lib/Query/QueryFilters";
 
-const RATIONALE_GRACE_MS = 5_000;
-
 /** An online search puts the papers it fetches in this library. */
 function requireIngestTarget(libraryId: string | null): string {
   if (libraryId == null) throw new BadRequestError("An online search needs the library its papers go to");
@@ -153,7 +151,6 @@ export async function executeQuery(
 
       // Why each listed passage bears on the question, shown on every run beside the answer, which does
       // not wait for it. The aspects arrive beside retrieval.
-      const stopRationale = new AbortController();
       const rationale = startRunRationale({
         queryId,
         question: judgedQuestion,
@@ -162,7 +159,6 @@ export async function executeQuery(
         concurrency: settings.retrieval.judgeConcurrency,
         write,
         signal,
-        stopSignal: stopRationale.signal,
       });
 
       // ① Planning + Early Retrieval (overlapped)
@@ -708,7 +704,6 @@ export async function executeQuery(
       // done, so it never surfaces as an unhandled rejection.
       progress.step = "explaining";
       let judged = false;
-      let rationaleGrace: ReturnType<typeof setTimeout> | undefined;
       const listedCount = shown.length + listedAbstracts.length;
       const judging = rationale.explain(ctx, listedCount).then(
         () => null,
@@ -828,9 +823,8 @@ export async function executeQuery(
         const finalAnswer = dropUnmappedCitations(remapShortCitations(cited, idMap), validCitationIds);
         write("answer", { text: finalAnswer });
         updateQueryAnswer(queryId, finalAnswer);
-        // Save batches that finish shortly after the answer and cancel the rest, including retries.
+        // Answered before the judge finished: the stepper moves on to it.
         if (!judged) {
-          rationaleGrace = setTimeout(() => stopRationale.abort(), RATIONALE_GRACE_MS);
           ctx.progress.stage("explaining", "progress", {
             code: "explaining",
             message: `Explaining why ${listedCount} passages are relevant`,
@@ -838,8 +832,7 @@ export async function executeQuery(
           });
         }
       }
-      const judgeFailure = await judging.finally(() => clearTimeout(rationaleGrace));
-      ctx.checkAbort();
+      const judgeFailure = await judging;
       if (judgeFailure != null) throw judgeFailure;
 
       // Finalize
