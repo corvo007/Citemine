@@ -17,6 +17,7 @@ services:
       # Comma-separated frontend Origins when hosting the web UI separately (requires CITEMINE_AUTH_TOKEN for *).
       - CITEMINE_ALLOWED_ORIGINS
       # Seed Settings → Zotero only when the value changes between starts; empty = unset.
+      # Zotero on the same Mac (Docker Desktop / colima): http://host.docker.internal:23119, since localhost is the container.
       - CITEMINE_ZOTERO_URL
       - CITEMINE_BBT_TOKEN
     ports:

@@ -28,8 +28,8 @@ CiteMine 可直接接入现有的文献管理与 AI 写作工具链，将全文�
   </Step>
 </Steps>
 
-<Callout type="info" title="Docker 或跨设备运行时的附件路径映射">
-  如果 CiteMine 运行在 Docker 容器中或另一台主机上，先将 Zotero 附件目录挂载/共享到 CiteMine 所在环境，再在 **设置 → Zotero → 附件路径映射** 中填写「Zotero 端目录」与「CiteMine 端目录」的绝对路径。本机直接运行桌面版时留空即可。
+<Callout type="info" title="Docker 或跨设备运行时的 Zotero 地址与附件路径">
+  容器内的 `localhost` 指向容器本身。在 macOS 上用 Docker Desktop 或 colima 运行、Zotero 在同一台电脑上时，将 Zotero 桌面接口地址改为 `http://host.docker.internal:23119`（也可在启动前设置 `CITEMINE_ZOTERO_URL`）。附件方面，先将 Zotero 附件目录挂载/共享到 CiteMine 所在环境，再在 **设置 → Zotero → 附件路径映射** 中填写「Zotero 端目录」与「CiteMine 端目录」的绝对路径。本机直接运行桌面版时两项均保持默认即可。
 </Callout>
 
 ## 浏览器校园网连接器（获取付费全文）

@@ -299,6 +299,7 @@ Open `http://127.0.0.1:3000` and configure your API key during onboarding; the l
 - **Reverse-proxy SSE keepalive**: SSE streams emit a `: ping` heartbeat every 20 seconds and send `X-Accel-Buffering: no`, keeping long Deep Research runs stable behind reverse proxies.
 - **Multi-device browser connector**: the extension accepts remote `https://` server URLs (rejecting remote plain HTTP), allowing multiple browsers to pair with the same server simultaneously.
 - **Scope**: single-user self-hosting (no multi-tenant user accounts); a remote server cannot directly read local Zotero attachment paths on another computer.
+- **Zotero on the same computer**: inside a container, `localhost` is the container itself. Under Docker Desktop or colima on macOS with Zotero on the same computer, set `CITEMINE_ZOTERO_URL=http://host.docker.internal:23119`, or enter that address in Settings.
 
 ---
 

@@ -299,6 +299,7 @@ CITEMINE_COMMIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 - **长连接保活**：SSE 响应内置每 20 秒心跳帧与 `X-Accel-Buffering: no`，保障长时间 Deep Research 在反向代理下稳定传输。
 - **多设备浏览器连接器**：扩展支持配置远程 `https://` 地址（拒绝远程明文 HTTP），多台设备可同时配对同一服务器。
 - **适用边界**：面向单用户自托管（不含多租户账号隔离）；远程服务器无法直接读写另一台设备上的本地 Zotero 附件路径。
+- **同机 Zotero**：容器内的 `localhost` 指向容器本身。在 macOS 上用 Docker Desktop 或 colima 运行、Zotero 在同一台电脑上时，设置 `CITEMINE_ZOTERO_URL=http://host.docker.internal:23119`，或在设置页填写该地址。
 
 ---
 

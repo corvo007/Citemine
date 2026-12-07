@@ -28,8 +28,8 @@ Import and incrementally sync your Zotero collections into CiteMine, and write n
   </Step>
 </Steps>
 
-<Callout type="info" title="Attachment path mappings for Docker or separate hosts">
-  When CiteMine runs in Docker or on a different host from Zotero, mount or share the attachment directory first, then enter both absolute paths under **Settings → Zotero → Attachment path mappings**. Leave this empty when running both locally.
+<Callout type="info" title="Zotero address and attachment paths for Docker or separate hosts">
+  Inside a container, `localhost` is the container itself. When CiteMine runs under Docker Desktop or colima on macOS and Zotero runs on the same computer, set the Zotero desktop API address to `http://host.docker.internal:23119` (or set `CITEMINE_ZOTERO_URL` before starting). For attachments, mount or share the Zotero attachment directory first, then enter both absolute paths under **Settings → Zotero → Attachment path mappings**. Keep both defaults when running the desktop app locally.
 </Callout>
 
 ## Campus browser connector (paywalled full text)
