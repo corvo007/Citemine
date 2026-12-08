@@ -45,8 +45,9 @@ export const feedbackSchema = z.object({
   rating: feedbackRatingSchema,
   tags: z.array(feedbackTagSchema),
   comment: z.string().nullable(),
-  /** The feedback reached the outbox for the run collector (false in a build without one). */
-  sent: z.boolean(),
   updatedAt: z.string().nullable(),
 });
 export type Feedback = z.infer<typeof feedbackSchema>;
+
+/** POST /api/feedback's error code when a build that sends feedback could not queue the file. */
+export const FEEDBACK_NOT_QUEUED = "FEEDBACK_NOT_QUEUED";

@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
-import { queueRunFile } from "@/Lib/Telemetry/RunUpload";
+import { ApiError, BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { queueRunFile, sendsRunFiles } from "@/Lib/Telemetry/RunUpload";
 import { track } from "@/Lib/Telemetry/Telemetry";
 import { getQueryStatus } from "@/Services/Query/QueryRepository";
 import { getFollowUp } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { followUpInFull, runInFull } from "@/Services/Telemetry/RunRecord";
 import { saveFeedback } from "@/Services/Feedback/FeedbackRepository";
-import type { Feedback, FeedbackBody } from "@/Types/Feedback";
+import { FEEDBACK_NOT_QUEUED, type Feedback, type FeedbackBody } from "@/Types/Feedback";
 
 /**
  * A user's rating of an answer, a Deep Research report or a follow-up turn. It is stored (the page shows
@@ -50,6 +50,10 @@ export function submitFeedback(body: FeedbackBody): Feedback {
     },
   });
 
+  // The user pressed send and expects it to go: a file that could not be queued is said, not stored as sent.
+  if (fileKey == null && sendsRunFiles()) {
+    throw new ApiError(500, "The feedback file could not be queued (over 8 MB, or not written)", FEEDBACK_NOT_QUEUED);
+  }
   const saved = saveFeedback(body, fileKey);
   track("feedback_submitted", {
     query_id: body.queryId,

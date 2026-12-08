@@ -71,9 +71,17 @@ function queued(): Array<{ path: string; key: string }> {
     .map((name) => ({ path: join(dir, name), key: decodeURIComponent(name.slice(name.indexOf("_") + 1)) }));
 }
 
-/** Queue a file and send what is queued; never awaited by the run, never throws. Returns its key. */
+/** This build sends files: it has a collector, or debug mode prints them. */
+export function sendsRunFiles(): boolean {
+  return telemetryKeys().runCollectorUrl.length > 0 || isTelemetryDebug();
+}
+
+/**
+ * Queue a file and send what is queued; never awaited by the run, never throws. Returns its key, or null
+ * when this build sends none or the file could not be queued (over the size limit, a write failure).
+ */
 export function queueRunFile(file: RunFile): string | null {
-  if (telemetryKeys().runCollectorUrl.length === 0 && !isTelemetryDebug()) return null;
+  if (!sendsRunFiles()) return null;
   try {
     const installId = ensureInstallId();
     const key = `${file.mode}/${new Date().toISOString().slice(0, 10)}/${installId}/${file.id}.json.gz`;

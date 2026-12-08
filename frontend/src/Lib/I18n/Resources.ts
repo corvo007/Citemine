@@ -90,6 +90,7 @@ export const resources = {
         commentPlaceholder: "补充说明（可选）",
         send: "提交反馈",
         disclosure: "提交反馈将附带本次会话内容，仅用于排查问题与持续优化回答质量。",
+        notQueued: "反馈未能发送：内容超过 8 MB 上限，或无法写入本机磁盘。本次评价未保存。",
         tag: {
           citation_unsupported: "引用未能支持论断",
           missed_key_paper: "遗漏关键文献",
@@ -482,6 +483,8 @@ export const resources = {
         send: "Submit feedback",
         disclosure:
           "Submitting feedback includes the current session context to help diagnose issues and improve response quality.",
+        notQueued:
+          "Feedback could not be sent: it exceeds the 8 MB limit or could not be written to disk. This rating was not saved.",
         tag: {
           citation_unsupported: "Citation does not support claim",
           missed_key_paper: "Missed key literature",

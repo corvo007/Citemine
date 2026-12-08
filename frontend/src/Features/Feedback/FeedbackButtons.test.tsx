@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { i18n } from "@/Lib/I18n";
 import userEvent from "@testing-library/user-event";
-import { api } from "@/Lib/Api/Client";
+import { ApiError, api } from "@/Lib/Api/Client";
 import { FeedbackButtons } from "./FeedbackButtons";
 
 describe("FeedbackButtons", () => {
@@ -22,7 +22,6 @@ describe("FeedbackButtons", () => {
       rating: "down" as const,
       tags: ["missed_key_paper" as const],
       comment: "No sotorasib trials",
-      sent: true,
       updatedAt: "2026-11-29 12:00:00",
     };
     const submit = vi.spyOn(api, "submitFeedback").mockResolvedValue(saved);
@@ -57,7 +56,6 @@ describe("FeedbackButtons", () => {
           rating: "up",
           tags: [],
           comment: null,
-          sent: true,
           updatedAt: null,
         }}
         onSaved={vi.fn()}
@@ -67,5 +65,21 @@ describe("FeedbackButtons", () => {
     await user.click(screen.getByRole("button", { name: "有帮助" }));
     expect(screen.getByRole("button", { name: "显著节省时间" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "遗漏关键文献" })).not.toBeInTheDocument();
+  });
+
+  it("says the feedback was not sent when its file could not be queued, and keeps the form open", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, "submitFeedback").mockRejectedValue(
+      new ApiError(500, { error: "The feedback file could not be queued", code: "FEEDBACK_NOT_QUEUED" }),
+    );
+    const onSaved = vi.fn();
+    render(<FeedbackButtons queryId="q-1" current={null} onSaved={onSaved} />);
+
+    await user.click(screen.getByRole("button", { name: "有帮助" }));
+    await user.click(screen.getByRole("button", { name: "提交反馈" }));
+
+    expect(await screen.findByText(/反馈未能发送/u)).toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "提交反馈" })).toBeInTheDocument();
   });
 });

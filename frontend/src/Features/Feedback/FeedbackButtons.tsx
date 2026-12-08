@@ -5,8 +5,10 @@ import { Dialog } from "@/Components/Dialog";
 import { Button, IconButton, cn } from "@/Components/Ui";
 import { readError } from "@/Lib/Errors";
 import { messageText, type UiMessage } from "@/Lib/I18n/Message";
-import { api } from "@/Lib/Api/Client";
+import { ApiError, api } from "@/Lib/Api/Client";
+import { asRecord } from "@/Lib/Records";
 import {
+  FEEDBACK_NOT_QUEUED,
   feedbackDownTagSchema,
   feedbackUpTagSchema,
   type Feedback,
@@ -68,7 +70,13 @@ export function FeedbackButtons({
         onSaved(saved);
         setRating(null);
       })
-      .catch((err: unknown) => setError(readError(err)))
+      .catch((err: unknown) =>
+        setError(
+          err instanceof ApiError && asRecord(err.payload)["code"] === FEEDBACK_NOT_QUEUED
+            ? { key: "feedback.notQueued" }
+            : readError(err),
+        ),
+      )
       .finally(() => setSending(false));
   };
 

@@ -95,7 +95,7 @@ POST /api/telemetry/sentry → 页面的 Sentry envelope 隧道：只转发本�
 反馈（11-29，`Routes/Feedback.ts`，`Services/Feedback/`）：
 
 ```
-GET  /api/feedback/:queryId → Feedback[]：该运行的回答 / 综述（followUpId: null）与各条追问的评价 { queryId, followUpId, rating, tags, comment, sent, updatedAt }
+GET  /api/feedback/:queryId → Feedback[]：该运行的回答 / 综述（followUpId: null）与各条追问的评价 { queryId, followUpId, rating, tags, comment, updatedAt }
 POST /api/feedback { queryId, followUpId?, rating: "up"|"down", tags: FeedbackTag[], comment? } → Feedback；同一结果再评覆盖旧评价；标签须属于该评价（👍 / 👎 各一组，Types/Feedback.ts），否则 422；运行或追问不存在 404。随反馈把完整运行（回答 / 综述、证据段落、DR 事件日志、追问线程）作为 feedback 文件送 collector，与遥测开关无关，总带安装 ID
 ```
 

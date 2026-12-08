@@ -49,7 +49,6 @@ export function listFeedback(queryId: string): Feedback[] {
       rating: feedback.rating,
       tags: feedback.tags,
       comment: feedback.comment,
-      fileKey: feedback.fileKey,
       updatedAt: feedback.updatedAt,
     })
     .from(feedback)
@@ -62,7 +61,6 @@ export function listFeedback(queryId: string): Feedback[] {
       rating: feedbackRatingSchema.parse(row.rating),
       tags: storedTagsSchema.parse(JSON.parse(row.tags)),
       comment: row.comment,
-      sent: row.fileKey != null,
       updatedAt: row.updatedAt,
     }));
 }
