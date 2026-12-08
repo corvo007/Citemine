@@ -43,10 +43,6 @@ export function redactor(): LogRedactor {
   return cached.redact;
 }
 
-export function scrubText(text: string, redact: LogRedactor = redactor()): string {
-  return redact(text);
-}
-
 /** A JSON value: what telemetry carries in run files. */
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 export const jsonSchema: z.ZodType<Json> = z.lazy(() =>

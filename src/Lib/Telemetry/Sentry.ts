@@ -90,7 +90,7 @@ export interface CaptureContext {
   level?: "error" | "fatal" | "warning";
   /** Named blocks shown on the event (the run, the provider, the request), as Sentry contexts. */
   contexts?: Record<string, Record<string, unknown>>;
-  /** Files attached to the event (an answer, a log tail). */
+  /** Files attached to the event (a log tail, a paper list); text is cleaned like the event. */
   attachments?: Array<{ filename: string; data: string | Uint8Array; contentType?: string }>;
 }
 
@@ -101,7 +101,13 @@ export function sentryCapture(error: unknown, context: CaptureContext = {}): str
     if (context.fingerprint != null) scope.setFingerprint(context.fingerprint);
     if (context.level != null) scope.setLevel(context.level);
     for (const [name, value] of Object.entries(context.contexts ?? {})) scope.setContext(name, value);
-    for (const attachment of context.attachments ?? []) scope.addAttachment(attachment);
+    // Attachments are added after beforeSend, which never sees them: cleaned here, the one place they enter.
+    const redact = redactor();
+    for (const attachment of context.attachments ?? []) {
+      scope.addAttachment(
+        typeof attachment.data === "string" ? { ...attachment, data: redact(attachment.data) } : attachment,
+      );
+    }
     return Sentry.captureException(error);
   });
 }

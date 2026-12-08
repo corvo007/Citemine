@@ -4,7 +4,6 @@ import { formatExitCode } from "@/Lib/Server/ExitCode";
 import { readDaemonExit } from "@/Lib/Server/DaemonExit";
 import { isRemoteAccessConfigured } from "@/Lib/Server/LocalServerSecurity";
 import { readTelemetryState, updateTelemetryState } from "@/Lib/Telemetry/State";
-import { scrubText } from "@/Lib/Telemetry/Scrub";
 import { captureReport, isTelemetryActive, track } from "@/Lib/Telemetry/Telemetry";
 import { listLibraries } from "@/Services/Library/Libraries";
 import { getPaperCountByLibrary, getWorkCountForLibraries } from "@/Services/Library/CorpusStats";
@@ -83,7 +82,7 @@ export function reportPreviousCrash(): void {
     fingerprint: ["daemon-crash", how],
     level: "fatal",
     contexts: { daemon_exit: { ...exit, stderrTail: undefined } },
-    attachments: [{ filename: "daemon-stderr.log", data: scrubText(exit.stderrTail), contentType: "text/plain" }],
+    attachments: [{ filename: "daemon-stderr.log", data: exit.stderrTail, contentType: "text/plain" }],
   });
   updateTelemetryState({ reportedExitAt: exit.exitedAt });
   log.info({ module: "Telemetry" }, `Reported the previous daemon crash (${how})`);
