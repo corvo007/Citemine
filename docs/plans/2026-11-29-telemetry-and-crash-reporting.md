@@ -233,7 +233,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - 回答与 DR 报告作为**文件**进自建对象存储（Cloudflare Worker + R2，自定义域名，因 workers.dev 在大陆被污染）；每次快搜 / DR / 追问上传一份完整运行文件。
 - 原生崩溃：sentry-native + crashpad 直接编进 docext。
 - 环境变量：白名单，其余在 crashpad 启动前删除，别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）不进 minidump（12-03 删，见 §8.2）。
-- 同意方式：默认开、首次提示、关于页 / CLI / `DO_NOT_TRACK` 可关，`CI` 下恒关（提示的作用与文案后来改了，见 §9.1）。
+- 同意方式：默认开、首次提示、关于页 / CLI / `DO_NOT_TRACK` 可关，`CI` 下恒关（提示的作用与文案后来改了，见 §9.1）。环境变量只对设了它的进程及其拉起的守护进程生效；12-08 起 MCP 拉起守护进程时不传 `DO_NOT_TRACK` 与 `CITEMINE_TELEMETRY_DISABLED`，守护进程是共享的，是否发送只看它自己的开关，不取决于哪个客户端先启动（用户决定）。以不同数据目录同时运行两个发行版守护进程时，二者共用开关文件与 outbox，在一个里关掉，另一个要重启后才停止发送；这种用法很少见，保持现状（12-08 用户决定）。
 
 ### 8.2 设计
 
