@@ -32,7 +32,7 @@ CiteMine 目前零遥测：用户那边崩了什么、哪个 provider 在失败�
 
 **假设（待检验）**
 - 「照搬 MioSub：Amplitude + Mixpanel 双平台 + Sentry」——**被质疑**：双平台加倍网络请求与被拦截的域名，两份口径；Amplitude 免费版每请求 ≤10 事件、去 IP 要找客服（§2.2）。
-- 「默认开启、关于页放开关」（用户 03-30 / 04-23 的表态）——成立，但要配 DO_NOT_TRACK、CI 自动关、首次提示先于第一条事件（§2.4）。
+- 「默认开启、关于页放开关」（用户 03-30 / 04-23 的表态）——成立，但要配 DO_NOT_TRACK、CI 自动关、首次提示先于第一条事件（§2.4）。（12-08 起环境变量只认 `CITEMINE_TELEMETRY_DISABLED`，见 §2.4。）
 - 「中国用户的代理拦了 Mixpanel / Amplitude」（MioSub 3A 的观察）——**部分成立**：原因多半是代理客户端规则表（ACL4SSR BanAD、Loyalsoldier reject）把分析域名列为 REJECT，不是 GFW；GreatFire 测得 `api.mixpanel.com` 直连可达。守护进程用 Node `fetch`，默认不走 `HTTP(S)_PROXY`，只有 TUN / 全局模式会撞规则表（§2.3）。
 
 **已观察的证据**（详见 §2.2 账本）
@@ -85,7 +85,7 @@ CiteMine 目前零遥测：用户那边崩了什么、哪个 provider 在失败�
 
 - 默认开：用户 03-30 明确要求（「只要默认开启，关掉的用户总是少数」）；Next.js / Prisma / Homebrew / VS Code 都是默认开。
 - **提示先于发送**（Homebrew 做法）：`installId` 在提示展示后才生成，之前一条事件都不发。Web / 桌面在顶部横条提示；CLI / MCP 首次连接守护进程时在 stderr 打一行（MCP 的 stdout 是协议）。
-- 关闭：设置 → 关于页开关；`citemine telemetry disable`；环境变量 `DO_NOT_TRACK=1` / `CITEMINE_TELEMETRY_DISABLED=1`；`CI` 环境自动关。
+- 关闭：设置 → 关于页开关；`citemine telemetry disable`；环境变量 `CITEMINE_TELEMETRY_DISABLED=1`；`CI` 环境自动关。12-08 用户认为 `DO_NOT_TRACK` 与 `CITEMINE_TELEMETRY_DISABLED` 重复，决定只留自有名称，`DO_NOT_TRACK` 不再读取；同日端口与提交号也只留 `CITEMINE_PORT`、`CITEMINE_COMMIT_HASH`，不再读通用的 `PORT`、`COMMIT_HASH`。
 - `CITEMINE_TELEMETRY_DEBUG=1`：事件与崩溃报告打到 stderr，不发送（Next.js 做法），方便审计。
 - **密钥只在官方构建注入**（esbuild `define`，来自 CI secrets `CITEMINE_SENTRY_DSN` / `CITEMINE_MIXPANEL_TOKEN`）：源码里没有任何 token，fork 自编译、`yarn dev`、Docker 自建都不发——这同时解决「开源泄露 token」和「开发时污染数据」。
 - **对抗检查**：Go / Audacity 案例说明总有人反对默认开。缓解：代码开源可审计、事件清单公开（用户文档 `telemetry.mdx`）、不收内容、DO_NOT_TRACK、debug 模式。CiteMine 用户是研究者，检索词可能暴露未发表工作——所以「不收什么」比「默认开不开」更要紧，靠 §2.5 的结构性约束保证。
@@ -184,7 +184,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 ### 4.4 开关与优先级
 
-`active = configured（构建带密钥）∧ ¬envDisabled（DO_NOT_TRACK / CITEMINE_TELEMETRY_DISABLED / CI）∧ enabled（用户选择，默认 true）∧ noticeShown`。用户在关于页关掉立即生效，此后不再采集。12-08 用户确认：关掉开关时，开着期间已经收集的不丢弃，照常发出（Mixpanel 队列与计数、Sentry 缓冲的日志当场发送，最多等 3 秒；页面先发出排队的页面事件再提交关闭；outbox 里的 run 文件照常发送）；正常退出时同样最多等 3 秒发完，run 文件留在 outbox 待下次启动发送。由环境变量关闭的进程不发 run 文件，也不删除，留待下次不带该变量启动时发出；反馈文件照常发送。`CITEMINE_TELEMETRY_DEBUG=1` 时 `configured` 视为真但只打印不发送，便于审计与本机验证。
+`active = configured（构建带密钥）∧ ¬envDisabled（CITEMINE_TELEMETRY_DISABLED / CI）∧ enabled（用户选择，默认 true）∧ noticeShown`。用户在关于页关掉立即生效，此后不再采集。12-08 用户确认：关掉开关时，开着期间已经收集的不丢弃，照常发出（Mixpanel 队列与计数、Sentry 缓冲的日志当场发送，最多等 3 秒；页面先发出排队的页面事件再提交关闭；outbox 里的 run 文件照常发送）；正常退出时同样最多等 3 秒发完，run 文件留在 outbox 待下次启动发送。由环境变量关闭的进程不发 run 文件，也不删除，留待下次不带该变量启动时发出；反馈文件照常发送。`CITEMINE_TELEMETRY_DEBUG=1` 时 `configured` 视为真但只打印不发送，便于审计与本机验证。
 
 ## 5. 实施路线
 
@@ -233,7 +233,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 - 回答与 DR 报告作为**文件**进自建对象存储（Cloudflare Worker + R2，自定义域名，因 workers.dev 在大陆被污染）；每次快搜 / DR / 追问上传一份完整运行文件。
 - 原生崩溃：sentry-native + crashpad 直接编进 docext。
 - 环境变量：白名单，其余在 crashpad 启动前删除，别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）不进 minidump（12-03 删，见 §8.2）。
-- 同意方式：默认开、首次提示、关于页 / CLI / `DO_NOT_TRACK` 可关，`CI` 下恒关（提示的作用与文案后来改了，见 §9.1）。环境变量只对设了它的进程及其拉起的守护进程生效；12-08 起 MCP 拉起守护进程时不传 `DO_NOT_TRACK` 与 `CITEMINE_TELEMETRY_DISABLED`，守护进程是共享的，是否发送只看它自己的开关，不取决于哪个客户端先启动（用户决定）。以不同数据目录同时运行两个发行版守护进程时，二者共用开关文件与 outbox，在一个里关掉，另一个要重启后才停止发送；这种用法很少见，保持现状（12-08 用户决定）。
+- 同意方式：默认开、首次提示、关于页 / CLI / 环境变量可关，`CI` 下恒关（提示的作用与文案后来改了，见 §9.1）。环境变量只对设了它的进程及其拉起的守护进程生效；12-08 起 MCP 拉起守护进程时不传 `CITEMINE_TELEMETRY_DISABLED`，守护进程是共享的，是否发送只看它自己的开关，不取决于哪个客户端先启动（用户决定）。以不同数据目录同时运行两个发行版守护进程时，二者共用开关文件与 outbox，在一个里关掉，另一个要重启后才停止发送；这种用法很少见，保持现状（12-08 用户决定）。
 
 ### 8.2 设计
 
