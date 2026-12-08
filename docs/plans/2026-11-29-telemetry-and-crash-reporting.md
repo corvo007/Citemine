@@ -184,7 +184,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 ### 4.4 开关与优先级
 
-`active = configured（构建带密钥）∧ ¬envDisabled（DO_NOT_TRACK / CITEMINE_TELEMETRY_DISABLED / CI）∧ enabled（用户选择，默认 true）∧ noticeShown`。用户在关于页关掉立即生效（队列清空、Sentry close）。`CITEMINE_TELEMETRY_DEBUG=1` 时 `configured` 视为真但只打印不发送，便于审计与本机验证。
+`active = configured（构建带密钥）∧ ¬envDisabled（DO_NOT_TRACK / CITEMINE_TELEMETRY_DISABLED / CI）∧ enabled（用户选择，默认 true）∧ noticeShown`。用户在关于页关掉立即生效（队列清空、Sentry close）。12-08 用户确认两条规则：关掉开关视为撤回同意，三个通道没发出的一律丢弃（Sentry 缓冲的日志也不再发）；正常退出时同意仍有效，最多等 3 秒发完，run 文件留在 outbox 待下次启动发送。`CITEMINE_TELEMETRY_DEBUG=1` 时 `configured` 视为真但只打印不发送，便于审计与本机验证。
 
 ## 5. 实施路线
 
