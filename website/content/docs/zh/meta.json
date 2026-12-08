@@ -11,6 +11,7 @@
     "---配置与集成---",
     "models-and-settings",
     "integrations",
+    "environment-variables",
     "---帮助---",
     "troubleshooting",
     "changelog"
