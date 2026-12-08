@@ -116,14 +116,6 @@ export function startBackgroundTask(
     })
     .finally(() => {
       task.completed = true;
-      if (options.onSettled != null) {
-        const outcome = thrown ?? (ac.signal.aborted ? new AbortError() : undefined);
-        try {
-          options.onSettled(outcome, Date.now() - startedAt);
-        } catch (err) {
-          log.warn({ module: "TaskRegistry", taskId: queryId, err }, "Task outcome reporting failed");
-        }
-      }
       // Notify all observers that the task is done
       for (const observer of task.observers) {
         try {
@@ -133,6 +125,20 @@ export function startBackgroundTask(
         }
       }
       task.observers.clear();
+      // Reported on the next turn, after `done` has left: a long Deep Research run's run file takes a few
+      // hundred milliseconds to build, which the page would otherwise wait for.
+      const onSettled = options.onSettled;
+      if (onSettled != null) {
+        const outcome = thrown ?? (ac.signal.aborted ? new AbortError() : undefined);
+        const durationMs = Date.now() - startedAt;
+        setImmediate(() => {
+          try {
+            onSettled(outcome, durationMs);
+          } catch (err) {
+            log.warn({ module: "TaskRegistry", taskId: queryId, err }, "Task outcome reporting failed");
+          }
+        });
+      }
       // Keep task in registry briefly so late reconnectors can see it finished
       setTimeout(() => {
         if (tasks.get(queryId) === task) tasks.delete(queryId);
