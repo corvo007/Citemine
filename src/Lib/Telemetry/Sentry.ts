@@ -61,12 +61,16 @@ export function initSentry(options: SentryInitOptions): void {
       stackFrameVariables: true,
       frameContextLines: 7,
     },
-    // Sentry Logs are on by default in v11; the daemon's warnings and errors reach them through LogBridge.
-    beforeSendLog: (log) => ({
-      ...log,
-      message: redactor()(String(log.message)),
-      ...(log.attributes != null && { attributes: scrubAttributes(log.attributes) }),
-    }),
+    // Sentry Logs are on by default in v11; the daemon's warnings and errors reach them through LogBridge
+    // (in debug mode they are only in the daemon's own log).
+    beforeSendLog: (log) =>
+      options.debug
+        ? null
+        : {
+            ...log,
+            message: redactor()(String(log.message)),
+            ...(log.attributes != null && { attributes: scrubAttributes(log.attributes) }),
+          },
     beforeSend: (event) => {
       const clean = scrubEvent(event);
       if (options.debug) {

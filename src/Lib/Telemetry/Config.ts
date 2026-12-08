@@ -17,7 +17,12 @@ function injected(value: string | undefined): string {
   return value?.trim() ?? "";
 }
 
+/**
+ * Where this build sends. Empty in debug mode too, which prints what it would send instead: a release
+ * build run with CITEMINE_TELEMETRY_DEBUG=1 sends nothing, its page included.
+ */
 export function telemetryKeys(): TelemetryKeys {
+  if (isTelemetryDebug()) return { sentryDsn: "", mixpanelToken: "", runCollectorUrl: "" };
   return {
     sentryDsn: injected(typeof __CITEMINE_SENTRY_DSN__ !== "undefined" ? __CITEMINE_SENTRY_DSN__ : undefined),
     mixpanelToken: injected(
