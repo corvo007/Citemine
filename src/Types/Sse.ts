@@ -22,7 +22,7 @@ export const sseEventTypeSchema = z.enum([
   "dr_decomposed",
   "dr_agent_start",
   "dr_agent_tool",
-  "dr_agent_tool_result", // A tool call's outcome (ok or the error it raised), kept for run diagnostics
+  "dr_agent_tool_result", // A tool call's outcome (ok or the error it raised, and the result size in characters), kept for run diagnostics
   "dr_agent_text",
   "dr_agent_thinking",
   "dr_agent_done",

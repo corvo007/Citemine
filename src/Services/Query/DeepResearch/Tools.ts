@@ -58,20 +58,32 @@ import {
 
 /**
  * Run one tool call and record its outcome: `ok`, or the error it raised or returned as an
- * `ERROR:` result. Aborts are not outcomes and pass through unrecorded.
+ * `ERROR:` result, and how many characters of result the agent was handed (null when the call raised
+ * and returned none), which is what the call adds to the agent's context. Aborts are not outcomes and
+ * pass through unrecorded.
  */
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
   const emit = ctx.emitDrEvent ?? ctx.write;
-  const recordOutcome = (error: string | null): void => {
-    emit("dr_agent_tool_result", { agentId: ctx.agentId, tool: call.name, callId: call.id, ok: error == null, error });
+  const recordOutcome = (error: string | null, resultChars: number | null): void => {
+    emit("dr_agent_tool_result", {
+      agentId: ctx.agentId,
+      tool: call.name,
+      callId: call.id,
+      ok: error == null,
+      error,
+      resultChars,
+    });
   };
   try {
     const outcome = await runTool(call, ctx);
-    recordOutcome(outcome.result.startsWith("ERROR:") ? outcome.result.slice(0, 500) : null);
+    recordOutcome(outcome.result.startsWith("ERROR:") ? outcome.result.slice(0, 500) : null, outcome.result.length);
     return outcome;
   } catch (err) {
     if (!(err instanceof Error && err.name === "AbortError"))
-      recordOutcome(err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 500) : String(err).slice(0, 500));
+      recordOutcome(
+        err instanceof Error ? `${err.name}: ${err.message}`.slice(0, 500) : String(err).slice(0, 500),
+        null,
+      );
     throw err;
   }
 }
