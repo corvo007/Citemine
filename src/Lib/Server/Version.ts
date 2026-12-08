@@ -46,7 +46,7 @@ export function citemineCommitHash(): string | null {
     cachedCommitHash = __CITEMINE_COMMIT_HASH__;
     return cachedCommitHash;
   }
-  const fromEnv = (process.env["CITEMINE_COMMIT_HASH"] ?? process.env["COMMIT_HASH"] ?? "").trim();
+  const fromEnv = (process.env["CITEMINE_COMMIT_HASH"] ?? "").trim();
   if (fromEnv.length > 0) {
     cachedCommitHash = fromEnv;
     return cachedCommitHash;

@@ -1,8 +1,8 @@
 /**
  * scripts/build-meta.mjs — shared build-time metadata for esbuild bundles (build.mjs, build-sea.mjs).
  *
- * Captures the short Git commit hash (honoring CITEMINE_COMMIT_HASH / COMMIT_HASH env overrides for
- * CI or archive builds without a .git directory), the UTC build timestamp and the telemetry keys.
+ * Captures the short Git commit hash (CITEMINE_COMMIT_HASH overrides it for CI or archive builds
+ * without a .git directory), the UTC build timestamp and the telemetry keys.
  */
 
 import { spawnSync } from "node:child_process";
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 export function resolveCommitHash() {
-  const fromEnv = (process.env.CITEMINE_COMMIT_HASH ?? process.env.COMMIT_HASH ?? "").trim();
+  const fromEnv = (process.env.CITEMINE_COMMIT_HASH ?? "").trim();
   if (fromEnv.length > 0) return fromEnv;
   const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
     cwd: root,
