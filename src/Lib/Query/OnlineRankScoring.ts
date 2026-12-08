@@ -201,8 +201,15 @@ export function summarizeScores(scores: readonly number[]): ScoreSummary {
   };
 }
 
-/** A work joins the co-citation path when at least this share of the candidates with known references cite it. */
-const CO_CITATION_SHARE = 0.25;
+/**
+ * A work joins the co-citation path when enough candidates with known references cite it: at least this
+ * share of them (but never fewer than the floor), and at least this fraction of what the most co-cited
+ * work gets. A fixed quarter found nothing in 3 of 15 fields' pools, where the landmarks are cited by
+ * 10 to 20% of a broad pool (12-08, docs/reports/2026-12-08-cocitation-methods-comparison.md).
+ */
+const CO_CITATION_SHARE = 0.05;
+const CO_CITATION_MIN_CITED_BY = 8;
+const CO_CITATION_TOP_FRACTION = 0.6;
 /**
  * How many co-cited works a search acquires beyond the relevance track's quota (11-10: a track of their
  * own, not the first relevance slots); classic-first takes more of a field's landmarks.
@@ -238,7 +245,7 @@ const CO_CITATION_MIN_CITING = 20;
  * The co-citation path: the works a candidate pool cites most often, most cited first. A field's
  * landmark papers predate its later vocabulary or coined their own terms (Hodi 2010 says ipilimumab,
  * not checkpoint inhibitor; Granovetter 1973 says weak ties), so neither key phrases nor the reranker
- * find them, while a quarter to half of the pool cites them (11-09 check across 15 fields,
+ * find them, while a tenth to half of the pool cites them (11-09 check across 15 fields,
  * docs/reports/2026-11-09-cross-discipline-spot-check.md). Null when too few candidates have known
  * references to tell, so another source can be asked; empty when no work is cited that widely.
  */
@@ -250,10 +257,15 @@ export function rankByCoCitation(
   if (citing.length < CO_CITATION_MIN_CITING) return null;
   const counts = new Map<string, number>();
   for (const refs of citing) for (const id of new Set(refs)) counts.set(id, (counts.get(id) ?? 0) + 1);
-  const needed = Math.ceil(citing.length * CO_CITATION_SHARE);
-  return [...counts.entries()]
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const top = ranked[0]?.[1] ?? 0;
+  const needed = Math.max(
+    CO_CITATION_MIN_CITED_BY,
+    Math.ceil(citing.length * CO_CITATION_SHARE),
+    Math.ceil(top * CO_CITATION_TOP_FRACTION),
+  );
+  return ranked
     .filter(([, citedBy]) => citedBy >= needed)
-    .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
     .map(([id, citedBy]) => ({ id, citedBy }));
 }

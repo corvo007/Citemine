@@ -63,7 +63,7 @@ async function pathFrom(
   if (path.length === 0) {
     log.info(
       { module: "Search" },
-      `Co-citation path (${source.name}): no work cited by a quarter of ${citing} candidates`,
+      `Co-citation path (${source.name}): no work cited by enough of ${citing} candidates`,
     );
     return NO_PATH;
   }
