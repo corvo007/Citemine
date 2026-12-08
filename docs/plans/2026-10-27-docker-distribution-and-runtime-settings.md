@@ -120,7 +120,7 @@ SEA 构建应使用独立 Node 二进制；Homebrew 的 Node 可链接外部 lib
 
 `build` 将前端构建并托管于 `dist/resources/frontend`；`build:backend` 无需前端构建，仅产生 API / CLI / MCP。`build:check` 先检查前后端类型再完整构建。`package` 默认 SEA；`package:sea` / `package:portable` 与对应 `build:*` 等价并归档。12-05 起所有构建都不带本地模型，`--no-models` / `--with-models` 开关已删。
 
-开发端口支持 `PORT` / `VITE_PORT`，Vite 的 `/api` 与 `/health` 代理跟随 `PORT`。联合开发使用进程组管理，Ctrl+C 或任一子进程退出时停止另一端；端口冲突不会静默换端口。
+开发端口支持 `CITEMINE_PORT` / `VITE_PORT`，Vite 的 `/api` 与 `/health` 代理跟随 `CITEMINE_PORT`（12-08 起不再读通用的 `PORT`）。联合开发使用进程组管理，Ctrl+C 或任一子进程退出时停止另一端；端口冲突不会静默换端口。
 
 打包入口检测 Homebrew 等共享 libnode 的 Node，自动从 nodejs.org 下载同版本、同平台、同架构的独立运行时，校验 SHA-256 后缓存到 `node_modules/.cache/citemine-node`。可用 `CITEMINE_NODE_BINARY` 指定独立运行时；启动打包前检查平台、架构和原生模块 ABI 一致。
 

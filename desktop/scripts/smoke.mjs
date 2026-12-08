@@ -30,7 +30,6 @@ const env = {
   CITEMINE_DATA_DIR: dataDir,
   CITEMINE_INSTALL_DIR: installDir,
   CITEMINE_PORT: String(port),
-  PORT: String(port),
   CITEMINE_IDLE_TIMEOUT: String(idleTimeoutMs),
 };
 delete env.ELECTRON_RUN_AS_NODE;

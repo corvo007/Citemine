@@ -57,7 +57,7 @@ function resolvePort(): number {
   const recorded = readPortFile();
   if (recorded != null) return recorded;
   // 2. Env var
-  const envPort = process.env["CITEMINE_PORT"] ?? process.env["PORT"];
+  const envPort = process.env["CITEMINE_PORT"];
   if (envPort != null) {
     const parsed = Number(envPort);
     if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) return parsed;
@@ -273,7 +273,7 @@ export async function connectDaemon(
       // same directory without tricking isDataDirLockedByEnv() into locking the UI.
       CITEMINE_RESOLVED_DATA_DIR: resolveDataDir(),
       CITEMINE_START_ERROR_PATH: startErrorPath,
-      PORT: String(port),
+      CITEMINE_PORT: String(port),
       ...(trace === true ? { TRACE: "1" } : {}),
       ...(debug === true ? { LOG_LEVEL: "debug" } : {}),
     },

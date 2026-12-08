@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import type { ProxyOptions } from "vite";
 
-const daemon = `http://127.0.0.1:${process.env.PORT ?? 3000}`;
+const daemon = `http://127.0.0.1:${process.env.CITEMINE_PORT ?? 3000}`;
 
 /**
  * The daemon accepts writes only from a local origin. A page this dev server served, opened from another

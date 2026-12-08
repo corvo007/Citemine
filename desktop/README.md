@@ -25,7 +25,7 @@ yarn test:desktop          # 实际启动已打包的应用，隔离端口 / 数
 
 macOS 打开 DMG，将 CiteMine 拖入 Applications，再双击启动。需要允许首次运行时，在系统设置的「隐私与安全性」中选择「仍要打开」，参见 [Apple 说明](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)。Windows 运行安装程序，SmartScreen 提示「Windows 已保护你的电脑」时点「更多信息 → 仍要运行」。Linux 给 AppImage 可执行权限后打开；AppImage 要 FUSE 2，Ubuntu 22.04 起默认不装，先运行 `sudo apt install libfuse2t64`（Ubuntu 24.04；22.04 为 `libfuse2`），否则双击后没有任何窗口，它会每次启动都在后台把约 2 GB 解压到 /tmp。
 
-首次启动使用系统应用数据目录，macOS 为 `~/Library/Application Support/citemine`。可通过 `CITEMINE_DATA_DIR` 覆盖。启动时先读取该资料库的 `daemon.port` 并验证服务身份。没有可复用的服务时，优先尝试 `CITEMINE_PORT`（或 `PORT`）指定的端口，默认 3000。端口被其他程序或另一份资料库使用时，后台服务由系统分配空闲端口，并记录实际端口供桌面版、CLI 和 MCP 发现。前台 `serve --port` 保持固定端口。
+首次启动使用系统应用数据目录，macOS 为 `~/Library/Application Support/citemine`。可通过 `CITEMINE_DATA_DIR` 覆盖。启动时先读取该资料库的 `daemon.port` 并验证服务身份。没有可复用的服务时，优先尝试 `CITEMINE_PORT` 指定的端口，默认 3000。端口被其他程序或另一份资料库使用时，后台服务由系统分配空闲端口，并记录实际端口供桌面版、CLI 和 MCP 发现。前台 `serve --port` 保持固定端口。
 
 已有同一构建、同数据目录的后端会直接复用。另一发布构建的后端在空闲时自动停止并换成自带版本，有任务运行时提示等待任务完成。开发版或无法确认兼容性的旧服务会提示先关闭对应服务再重试。
 

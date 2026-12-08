@@ -73,7 +73,7 @@ export interface DaemonHandle {
 export interface StartServerOpts {
   /** Listen address. Default: CITEMINE_HOST or 127.0.0.1; containers use 0.0.0.0. */
   hostname?: string;
-  /** HTTP port. Default: env PORT ?? 3000 */
+  /** HTTP port. Default: CITEMINE_PORT or 3000. */
   port?: number;
   /** Background daemons select an available port if the preferred port is occupied. */
   autoPort?: boolean;
@@ -111,7 +111,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     .int()
     .min(0)
     .max(65535)
-    .parse(opts?.port ?? process.env["PORT"] ?? 3000);
+    .parse(opts?.port ?? process.env["CITEMINE_PORT"] ?? 3000);
   const hostname = z
     .string()
     .min(1)
