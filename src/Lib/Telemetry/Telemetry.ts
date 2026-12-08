@@ -150,7 +150,7 @@ export async function startTelemetry(): Promise<void> {
       distinctId: id,
       common,
       debug,
-      beforeFlush: drainTallies,
+      aggregates: takeTallies,
     });
   }
   if (keys.sentryDsn.length > 0 || debug) {
@@ -262,36 +262,45 @@ export function recordApiRequest(client: ClientKind, route: string, status: numb
   requestTallies.set(key, tally);
 }
 
-function drainTallies(): void {
+/** The provider and request counters as `provider_attempts` and `api_requests` events; the counters restart. */
+function takeTallies(): Array<{ event: string; properties: EventProperties }> {
+  const events: Array<{ event: string; properties: EventProperties }> = [];
   for (const tally of providerTallies.values()) {
     const attempts = tally.ok + tally.failed;
-    track("provider_attempts", {
-      stage: tally.stage,
-      provider: tally.provider,
-      attempts,
-      ok: tally.ok,
-      failed: tally.failed,
-      success_rate: attempts > 0 ? tally.ok / attempts : null,
-      failure_kinds: [...tally.kinds.entries()].map(([kind, n]) => `${kind}:${n}`),
-      last_errors: tally.lastErrors,
-      total_ms: tally.totalMs,
-      avg_ms: attempts > 0 ? Math.round(tally.totalMs / attempts) : null,
-      max_ms: tally.maxMs,
+    events.push({
+      event: "provider_attempts",
+      properties: {
+        stage: tally.stage,
+        provider: tally.provider,
+        attempts,
+        ok: tally.ok,
+        failed: tally.failed,
+        success_rate: attempts > 0 ? tally.ok / attempts : null,
+        failure_kinds: [...tally.kinds.entries()].map(([kind, n]) => `${kind}:${n}`),
+        last_errors: tally.lastErrors,
+        total_ms: tally.totalMs,
+        avg_ms: attempts > 0 ? Math.round(tally.totalMs / attempts) : null,
+        max_ms: tally.maxMs,
+      },
     });
   }
   providerTallies.clear();
   for (const tally of requestTallies.values()) {
-    track("api_requests", {
-      client: tally.client,
-      route: tally.route,
-      count: tally.count,
-      errors: tally.errors,
-      client_errors: tally.clientErrors,
-      avg_ms: Math.round(tally.totalMs / tally.count),
-      max_ms: tally.maxMs,
+    events.push({
+      event: "api_requests",
+      properties: {
+        client: tally.client,
+        route: tally.route,
+        count: tally.count,
+        errors: tally.errors,
+        client_errors: tally.clientErrors,
+        avg_ms: Math.round(tally.totalMs / tally.count),
+        max_ms: tally.maxMs,
+      },
     });
   }
   requestTallies.clear();
+  return events;
 }
 
 /** A stable kind for a failure: the ApiError code, or the classifier's category. */

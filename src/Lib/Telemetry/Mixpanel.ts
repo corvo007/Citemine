@@ -55,8 +55,8 @@ export interface MixpanelSinkOptions {
   common: Record<string, string | number | boolean | null>;
   /** Print instead of sending (CITEMINE_TELEMETRY_DEBUG). */
   debug: boolean;
-  /** Called before each send, so aggregated counters join the batch. */
-  beforeFlush?: () => void;
+  /** The counters aggregated since the last send, taken at each send and sent in the same batch. */
+  aggregates?: () => Array<{ event: string; properties: EventProperties }>;
 }
 
 export class MixpanelSink {
@@ -76,6 +76,11 @@ export class MixpanelSink {
   }
 
   enqueue(event: string, properties: EventProperties): void {
+    this.push(event, properties);
+    if (this.queue.length >= BATCH_SIZE) void this.flush();
+  }
+
+  private push(event: string, properties: EventProperties): void {
     const name = eventNameSchema.safeParse(event);
     const props = eventPropertiesSchema.safeParse(properties);
     if (!name.success || !props.success) {
@@ -95,13 +100,14 @@ export class MixpanelSink {
       },
     });
     if (this.queue.length > MAX_QUEUE) this.queue.splice(0, this.queue.length - MAX_QUEUE);
-    if (this.queue.length >= BATCH_SIZE) void this.flush();
   }
 
   /** Send what is queued; resolves when sent or dropped, never rejects. */
   async flush(): Promise<void> {
     if (this.sending != null) return this.sending;
-    this.options.beforeFlush?.();
+    // Pushed, not enqueued: a full queue would start another send from inside this one, which takes the
+    // same counters again, and so on until the stack overflows and the batch is lost.
+    for (const { event, properties } of this.options.aggregates?.() ?? []) this.push(event, properties);
     if (this.queue.length === 0) return;
     const batch = this.queue.splice(0, this.queue.length);
     this.sending = this.send(batch).finally(() => {
