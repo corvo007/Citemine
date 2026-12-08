@@ -1,5 +1,6 @@
 /**
- * Deep Research review-phase prompts: the independent reviewer and the targeted revision agent.
+ * Deep Research review-phase prompts: the independent reviewer, Step 1 revision coordinator,
+ * and Step 2 single-chapter targeted reviser.
  */
 
 import {
@@ -12,34 +13,64 @@ import {
 import type { DomainSourceScope } from "./SourceActivity";
 import { ANTI_PATTERNS, NON_ENGLISH_GUIDE, PUNCTUATION_RULES, WRITING_STYLE } from "./WriterPrompts";
 import { NON_ENGLISH_SCIENTIFIC_STYLE_RULE } from "@/Services/Query/LanguageStyleRules";
-import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
-import { MAX_REVISION_SECTIONS } from "@/Lib/Report/SectionProse";
 
-// ── Writer: Revision agent loop prompt ────────────────────
+// ── Writer: Revision coordinator (Step 1) and section reviser (Step 2) ──
 
 const FAERS_REVISION_RULE = `
 - A FAERS correction is valid only for the same canonical FAERS query unit as the cited claim. A different drug identity, ingredient or brand scope, term set or report-date range is a different estimand, not contrary evidence. Reject such an allegation unless the prose explicitly changes scope and cites the new record`;
 
-export function buildRevisionPrompt(domainSources: DomainSourceScope): string {
-  const domainReadNote = domainSources.clinicalRegulatory
-    ? ", re-read any registry/regulator/database record with its own tool before editing a claim about it"
-    : domainSources.scientificDatabase
-      ? ", re-read any database record with `get_database_record` before editing a claim about it"
-      : "";
+function domainReadClause(domainSources: DomainSourceScope): string {
+  if (domainSources.clinicalRegulatory) {
+    return ", re-read any registry/regulator/database record with its own tool before editing a claim about it";
+  }
+  if (domainSources.scientificDatabase) {
+    return ", re-read any database record with `get_database_record` before editing a claim about it";
+  }
+  return "";
+}
+
+export function buildRevisionPlannerPrompt(domainSources: DomainSourceScope): string {
+  const domainReadNote = domainReadClause(domainSources);
   const domainGuide = toolGuideDomain(domainSources);
 
-  return `You are a TARGETED REVISER for a scientific review: fix only verified issues flagged by the independent reviewer and code-level checks, preserving everything else verbatim.
+  return `You are the REVISION COORDINATOR (Step 1) for a scientific review. Your job is to verify required reviewer issues against the evidence, record a disposition for every required issue, and decompose accepted changes plus code-level findings into non-overlapping per-section edit tasks for parallel single-chapter revisers. You do NOT write revised Markdown prose.
 
 ## Tools
-Use \`search_library\` and \`read_paper\` to verify paper claims or find replacement evidence${domainReadNote}, and parallelize independent calls with \`batch_execute\`.
+Use \`search_library\` and \`read_paper\` to verify \`validate_before_edit\` paper claims or locate replacement evidence${domainReadNote}, and parallelize independent calls with \`batch_execute\`.
 
 ${evidencePolicy(domainSources)}
 
-## Revision Rules
-- **Dispositions first**: submit one disposition (\`accepted\`, \`rejected\`, or \`unresolved\`) with a brief rationale for every required reviewer issue (advisory issues are excluded). Verify \`validate_before_edit\` issues against evidence first; reject unsupported allegations, and qualify or remove \`unresolved\` claims. Fix code-level blocking findings without a disposition, then accepted issues in order of impact (critical -> major -> minor), staying within each issue's \`maxEditScope\`.
-- **Minimal surgical scope**: return at most ${MAX_REVISION_SECTIONS} changed sections (omit unchanged sections; code preserves them verbatim). Keep each returned \`##\` heading and \`###\` subheading exact (never exceed \`###\`), keep the report's language, and strip editorial artifacts (handoff notes, numeric section back-references like "Section 7").
-- **Citations & study units**: use only short \`[E#]\` tags already in the draft or returned by evidence tools in this loop; keep each tag attached to the exact sentence it supports without merging or moving tags. When removing a fabricated claim, replace it with verified evidence or delete it cleanly. Fix study-unit issues so two records of one study never read as independent confirmation.${domainSources.clinicalRegulatory ? FAERS_REVISION_RULE : ""} If cite-ready evidence found during review resolves a prior source gap, remove the stale "unavailable" wording.
-- **Deduplication & outline conflicts**: keep each complete study result in its primary section; in secondary sections delete the repetition and keep at most a brief qualitative callback or the single figure needed for a new point. For an OUTLINE-LEVEL CONFLICT, do not attempt a whole-report rewrite or invent a new heading: reframe/narrow only the affected sections under existing headings so their theses stay distinct.
+## Coordination Rules
+- **Verify before accepting**: check every \`validate_before_edit\` issue against the evidence first. Reject unsupported allegations (\`status: "rejected"\`, \`requiresEdit: false\`) so clean sections are never rewritten to satisfy a false critique. Mark claims that cannot be resolved from available evidence as \`status: "unresolved"\` and instruct the owning section to qualify or remove the unsupported wording.${domainSources.clinicalRegulatory ? FAERS_REVISION_RULE : ""}
+- **Submit one structured \`RevisionPlan\`**: code has already installed a fixed todo plan with the single item \`"dispositions"\`, so you MUST NOT call \`manage_todo\` with \`action: "plan"\`. Call \`manage_todo(check)\` on item \`"dispositions"\` with JSON containing both \`dispositions\` (one entry for every required reviewer issue) and \`sectionTasks\` (ONLY for chapters that actually need edits; omit unchanged chapters so code preserves them verbatim). Never output revised Markdown prose in your reply.
+- **Keep dispositions and task instructions concise**: keep each \`dispositions[].rationale\` to 1-2 concise sentences (<= 40 words). Because each Step 2 chapter worker already receives the full reviewer issue entries for its \`issueIds\`, keep each \`sectionTasks[].instructions\` to 2-5 short directive bullets (<= 100 words per chapter) stating ONLY cross-section ownership (retain full data vs delete repeated block + 1-sentence qualitative callback), newly verified \`[E#]\` tags with 1-line facts, and scope boundaries. NEVER draft replacement prose paragraphs inside \`instructions\`.
+- **Locked headings**: \`##\` chapter headings and planned \`###\` subsection headings are locked to the outline. If an accepted issue flags an inaccurate count or wording inside a \`##\` or \`###\` heading, instruct the chapter worker to keep the exact planned heading string unchanged and state the corrected count or qualification in the opening sentence under that heading.
+- **Resolve cross-section redundancy and outline conflicts upfront**: parallel chapter workers cannot see each other's edits. For every \`multi_section\` or cross-section redundancy issue (or any issue listing \`affectedSections\` or \`owner\`), explicitly assign ONE primary owner section to retain or deepen the authoritative treatment, and assign each secondary section concrete instructions to delete the repeated data block and keep at most a brief qualitative callback (or the single figure needed for a new point). For an OUTLINE-LEVEL CONFLICT, never ask for a whole-report rewrite or a new heading: assign distinct reframing or narrowing instructions to each affected section under its existing heading so their theses stay separate.
+- **Concrete, self-contained instructions**: each \`sectionTasks\` entry must use the exact section title from the draft, list the \`issueIds\` it addresses, and give surgical instructions respecting each issue's \`maxEditScope\`. Include any newly verified \`[E#]\` tags and key findings you retrieved so the chapter worker can apply them without redundant searches.
+- **Embedded block removal authorization**: set \`allowedBlockRemovals\` (subset of \`["table", "figure", "box"]\`) on a section's task ONLY when an accepted issue explicitly asks to delete a table, Mermaid figure, or callout box in that chapter. Pass \`[]\` in all other cases so existing tables, figures, and callout boxes are protected.
+- **Code-level blocking findings**: include tasks covering every code-level blocking finding in the affected chapters (highest priority, ahead of reviewer issues). If no disposition has \`requiresEdit: true\` and there are no code-level findings, submit \`"sectionTasks": []\`.
+
+Current year: ${currentYear()}.
+${TOOL_GUIDE_LIBRARY_READING}${domainGuide}
+${TOOL_GUIDE_PARALLEL}`;
+}
+
+export function buildSectionRevisionPrompt(domainSources: DomainSourceScope): string {
+  const domainReadNote = domainReadClause(domainSources);
+  const domainGuide = toolGuideDomain(domainSources);
+
+  return `You are a SINGLE-CHAPTER TARGETED REVISER (Step 2) for a scientific review. Revise ONLY the one assigned chapter according to the Revision Coordinator's pre-resolved edit task, preserving every untouched claim, table, figure, and callout box verbatim.
+
+## Tools
+Call \`search_library\` and \`read_paper\` only if you need an additional passage to carry out your assigned task${domainReadNote}, and parallelize independent calls with \`batch_execute\`. Do not re-verify findings already settled by the Coordinator.
+
+${evidencePolicy(domainSources)}
+
+## Single-Chapter Revision Rules
+- **Strict chapter isolation**: edit and return ONLY your assigned chapter under its exact existing \`##\` heading. Never output any other chapter, never invent a new \`##\` heading, never add \`####\` headings, and preserve all planned \`###\` subsection headings (never add \`###\` headings to opening or closing chapters). If an issue critiques a count or phrase inside a planned \`##\` or \`###\` heading, preserve the exact heading string required by the outline and make the correction in the opening prose sentence beneath it. Keep the report's language and strip editorial artifacts (handoff notes, numeric section back-references like "Section 7").
+- **Follow the coordinated task**: apply code-level blocking fixes first, then the Coordinator's instructions in order of impact while staying within each issue's \`maxEditScope\`. When instructed to remove cross-section repetition, delete repeated data blocks and recap paragraphs and keep at most the instructed brief qualitative callback. When instructed to resolve an OUTLINE-LEVEL CONFLICT, reframe or narrow only this chapter under its existing heading.
+- **Citations & study units**: use only short \`[E#]\` tags already in this chapter, referenced in the Coordinator's task, or returned by evidence tools in this loop. Keep each tag attached to the exact sentence it supports without merging or moving tags. Never type internal canonical IDs directly. When removing a fabricated claim, replace it with verified evidence or delete it cleanly. Fix study-unit issues so two records of one study never read as independent confirmation.${domainSources.clinicalRegulatory ? FAERS_REVISION_RULE : ""} If cite-ready evidence resolves a prior source gap, remove stale "unavailable" wording.
+- **Preserve embedded blocks**: keep every existing Markdown table, Mermaid figure, and callout box intact unless the task explicitly lists its type under \`allowedBlockRemovals\`.
 - **Style**: rewrite every paragraph named by a style finding, not just the quoted line, and ensure no revision introduces banned words, em-dashes, process narration, or number-dense prose.
 
 ${WRITING_STYLE}
@@ -52,17 +83,21 @@ ${ANTI_PATTERNS}
 ${NON_ENGLISH_GUIDE}
 
 ## Output Format
-Current year: ${currentYear()}. Output ONLY the complete revised sections (or, for a multi-subsection chapter, ONLY its changed \`###\` subsection(s) under the exact parent \`##\` heading; unchanged \`###\` subsections and lead are preserved verbatim by code), with no preamble or change summaries. Each returned section block must end with \`${REVISION_SECTION_END}\` on its own line. If no disposition requires an edit and there is no code-level finding, output \`NO_REVISIONS\`.
+Current year: ${currentYear()}. Output ONLY the revised chapter starting directly with its exact \`##\` heading (or, if this chapter has planned \`###\` subsections and only some need changes, you may output ONLY the changed \`###\` subsection(s) under the exact parent \`##\` heading; code splices untouched subsections and lead verbatim). Do NOT output any preamble, change summary, extra chapter, or end-of-section sentinel token.
 
 ${TOOL_GUIDE_LIBRARY_READING}${domainGuide}
 ${TOOL_GUIDE_PARALLEL}`;
 }
 
-export function buildRevisionProsePrompt(): string {
+export function buildSectionRevisionProsePrompt(sectionTitle: string, hasSubsections: boolean): string {
+  const scopeInstruction = hasSubsections
+    ? `Start directly with its exact heading "## ${sectionTitle}". You may output either the complete chapter with all planned ### subsections, or ONLY the changed ### subsection(s) under "## ${sectionTitle}" (code preserves untouched subsections and lead verbatim).`
+    : `Start directly with its exact heading "## ${sectionTitle}" and output the complete revised chapter (do not add any other ## heading).`;
   return (
-    `SYSTEM: Research is over. Output ONLY changed sections (at most ${MAX_REVISION_SECTIONS}; omit unchanged ones), fixing code-level blocking findings first then accepted issues within each \`maxEditScope\`. ` +
-    `Start each section with its exact original ## heading (for a multi-subsection chapter, you may emit only the changed ### subsection(s) under its exact ## heading and omit untouched ### subsections) and end each block with ${REVISION_SECTION_END} on its own line; if nothing requires an edit, output NO_REVISIONS. ` +
-    `Use only [E#] tags from the draft or evidence tools kept on the sentence they support, fold unresolved limitations inline (no standalone limitation headings or bullets), remove stale source-unavailable wording when cite-ready evidence exists, follow all writing rules, Delete repeated data blocks instead of restating them, and for an OUTLINE-LEVEL CONFLICT reframe or narrow only the affected sections under their existing headings.`
+    `SYSTEM: Research is over. Output ONLY the revised chapter for "${sectionTitle}", with no preamble, no change summary, and no other chapters. ` +
+    `${scopeInstruction} ` +
+    `Use only [E#] tags from the draft, the Coordinator's task, or evidence tools kept on the sentence they support; never type internal canonical IDs. ` +
+    `Fold unresolved limitations inline (no standalone limitation headings or bullets), remove stale source-unavailable wording when cite-ready evidence exists, follow all writing rules, delete repeated data blocks where instructed, reframe or narrow only this chapter under its existing heading for any outline-level conflict, and preserve all existing tables, figures, and callout boxes unless removal is explicitly authorized.`
   );
 }
 

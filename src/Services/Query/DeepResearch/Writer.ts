@@ -11,11 +11,10 @@ import type {
   WriterHandoff,
 } from "@/Types/DeepResearch";
 import type { WriterProgressCheckpoint, SectionEvidenceCoverage, WriterDraftSection } from "@/Types/DrCheckpoints";
-import type { RevisionDisposition } from "@/Types/DrTools";
 import type { LlmProvider } from "@/Types/Settings";
 import { pairStraightQuotes } from "@/Lib/Report/CjkTypography";
 import { hasUnavailableHandoffItems } from "@/Lib/Report/WriterHandoff";
-import { deferredIssues, formatRegeneratedSectionIssues, revisionIssues } from "./ReviewIssues";
+import { formatRegeneratedSectionIssues, revisionIssues } from "./ReviewIssues";
 import { extractCanonicalCitationIds } from "@/Lib/Report/CitationRepair";
 import { batchGetPaperSummaries } from "@/Services/Library/PaperRepository";
 import { log } from "@/Lib/Logger";
@@ -32,7 +31,7 @@ import { evidenceRegistryToChunks, assembleReport, auditEvidenceCoverage } from 
 import { generateAbstract, generateAvailabilitySection } from "@/Services/Query/DeepResearch/WriterAbstract";
 import { formatRunSourceActivity } from "@/Services/Query/DeepResearch/WriterMaterials";
 import { runHardChecks } from "@/Services/Query/DeepResearch/WriterHardChecks";
-import { runReviewer, runTargetedRevision, REVISION_MAX_PASSES } from "@/Services/Query/DeepResearch/WriterReview";
+import { runReviewer, runTargetedRevision } from "@/Services/Query/DeepResearch/WriterReview";
 import { storeRunEvidence } from "@/Services/Query/DeepResearch/RunEvidenceRepository";
 
 export interface WriterResult {
@@ -341,12 +340,7 @@ export async function runWriter(
   activeHandoff = sourceReconciliation.handoff;
   // Scores summarize the review; only required issues and code-level findings reach the revision.
   const requiredIssues = revisionIssues(reviewFeedback.issues);
-  const runRevisionPass = (
-    target: WrittenSection[],
-    issues: typeof requiredIssues,
-    codeFindings: string[],
-    settledDispositions?: RevisionDisposition[],
-  ) =>
+  const runRevisionPass = (target: WrittenSection[], issues: typeof requiredIssues, codeFindings: string[]) =>
     runTargetedRevision(
       question,
       target,
@@ -359,56 +353,21 @@ export async function runWriter(
       domainSources,
       signal,
       outline,
-      settledDispositions,
     );
-  if (
-    progress.revisionComplete !== true &&
-    (progress.revisionState != null || requiredIssues.length > 0 || hardCheckResults.issues.length > 0)
-  ) {
+  if (progress.revisionComplete !== true && (requiredIssues.length > 0 || hardCheckResults.issues.length > 0)) {
     emit("dr_progress", { phase: "revising" });
     emit("dr_revision_start", { phase: "revision" });
     log.info({ module: "Writer" }, `Phase 6: revising based on reviewer feedback...`);
-    if (progress.revisionState == null) {
-      const firstPass = await runRevisionPass(writtenSections, requiredIssues, hardCheckResults.issues);
-      revisedSections = firstPass.sections;
-      progress.revisionState = {
-        nextPass: 2,
-        pendingIssues: deferredIssues(requiredIssues, firstPass.dispositions, firstPass.changedTitles),
-        dispositions: firstPass.dispositions,
-      };
-      saveCheckpoint(revisedSections);
-    }
-    // Each issue's latest disposition: a later pass decides again on the issues it was given.
-    const dispositions = new Map(
-      progress.revisionState.dispositions.map((disposition) => [disposition.issueId, disposition]),
-    );
-    // Accepted issues whose section a pass did not return continue into subsequent passes until none remain.
-    let deferred = progress.revisionState.pendingIssues;
-    for (let pass = progress.revisionState.nextPass; deferred.length > 0 && pass <= REVISION_MAX_PASSES; pass++) {
-      log.info(
-        { module: "Writer" },
-        `Phase 6: revision pass ${pass} for ${deferred.length} deferred accepted issue(s)`,
-      );
-      const settledForDeferred = deferred
-        .map((issue) => dispositions.get(issue.id))
-        .filter((disposition): disposition is RevisionDisposition => disposition != null);
-      const outcome = await runRevisionPass(revisedSections, deferred, [], settledForDeferred);
-      revisedSections = outcome.sections;
-      for (const disposition of outcome.dispositions) dispositions.set(disposition.issueId, disposition);
-      deferred = deferredIssues(deferred, outcome.dispositions, outcome.changedTitles);
-      progress.revisionState = {
-        nextPass: pass + 1,
-        pendingIssues: deferred,
-        dispositions: [...dispositions.values()],
-      };
-      saveCheckpoint(revisedSections);
-    }
+    const outcome = await runRevisionPass(writtenSections, requiredIssues, hardCheckResults.issues);
+    revisedSections = outcome.sections;
+    progress.revisionState = undefined;
+    saveCheckpoint(revisedSections);
     // How each required issue ended: the report shows a reviewer's finding only beside its outcome.
-    // Deferred issues were accepted but left unedited when the pass budget ran out.
+    // Unapplied issues were accepted but their target section worker(s) failed and fell back.
     emit("dr_revision_done", {
       round: 1,
-      dispositions: [...dispositions.values()],
-      deferredIssueIds: deferred.map((issue) => issue.id),
+      dispositions: outcome.dispositions,
+      deferredIssueIds: outcome.unappliedIssueIds,
     });
     log.info({ module: "Writer" }, `Phase 6: revision done`);
 

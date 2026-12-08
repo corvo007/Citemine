@@ -1,18 +1,17 @@
 /**
- * Pure helpers for targeted DR revision passes: splicing subsection-level (`###`) revision patches
- * back into their parent `##` chapters, so a heavy chapter can be revised by returning only the
- * subsections that changed, and reading the one valid revision out of an agent's messages.
+ * Pure helpers for single-chapter DR revision workers: splicing subsection-level (`###`) patches
+ * back into their parent `##` chapter, so a heavy chapter can be revised by returning only the
+ * subsections that changed, and extracting the validated revised chapter from a worker's messages.
  */
 
 import { extractMarkdownHeadings, type MarkdownHeading } from "@/Lib/Report/MarkdownHeadings";
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
-import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
 import {
   sectionProseIsComplete,
-  stripKnownRevisionTransportResidue,
-  validateRevisionProse,
+  stripSingleSectionRevisionPreamble,
+  validateSingleRevisedSection,
   type HeadingHierarchyOptions,
-  type RevisionProseValidation,
+  type WriterSectionProseValidation,
   type WrittenSection,
 } from "@/Lib/Report/SectionProse";
 
@@ -55,212 +54,177 @@ function splitChapterByH3(text: string): SplitChapter | null {
   };
 }
 
-interface RawPatchBlock {
-  parentNorm: string | null;
-  lead: string;
-  subsections: ParsedH3Block[];
-  rawWithoutMarker: string;
-}
-
 function topLevelHeadings(block: string): MarkdownHeading[] {
   return extractMarkdownHeadings(block).filter((h) => h.level === 2 || h.level === 3);
 }
 
 /**
- * The blocks the revision returned: one per `##` chapter, and one per standalone `###` patch written
- * before the first chapter. The agent may close each block with REVISION_SECTION_END, which bounds
- * the same blocks; the markers are removed here and the headings bound the blocks either way.
- */
-function splitRevisionBlocks(content: string): string[] | null {
-  const trimmed = content.trim();
-  if (trimmed === "NO_REVISIONS" || trimmed.length === 0) return null;
-  const body = trimmed.replace(new RegExp(`^${REVISION_SECTION_END}[ \\t]*\\r?$`, "gmu"), "").trim();
-  const headings = topLevelHeadings(body);
-  const first = headings[0];
-  if (first == null || body.slice(0, first.start).trim().length > 0) return null;
-
-  const firstChapter = headings.findIndex((heading) => heading.level === 2);
-  const starts = headings
-    .filter((heading, index) => heading.level === 2 || firstChapter < 0 || index < firstChapter)
-    .map((heading) => heading.start);
-  return starts
-    .map((start, index) => body.slice(start, starts[index + 1] ?? body.length).trim())
-    .filter((block) => block.length > 0);
-}
-
-/**
- * Expand any subsection-level (`###`) revision patches back into complete `##` chapters using the
- * revision-tagged original chapters. Full-chapter outputs pass through unchanged (aside from safe
- * grouping if the model emitted two `###` patches for the same chapter).
+ * Single-chapter adaptation of subsection patch splicing.
  *
- * Returns `{ text, error }`. When `error` is non-null, the patch itself is malformed (e.g. unknown or
- * ambiguous `###` heading) and should trigger the normal correction turn.
+ * Accepts either:
+ * - A complete revised `##` chapter (passes through unchanged when all subsections and lead are present),
+ * - A partial `##` chapter containing only the changed `###` subsection(s) (with optional revised lead), or
+ * - Standalone `###` subsection patch(es) for a multi-subsection chapter without repeating the `##` heading.
+ *
+ * Rejects foreign or multiple `##` headings and unknown or duplicate `###` headings. Splices valid
+ * partial `###` patches cleanly back into `taggedOriginalSection`, preserving untouched subsections
+ * and chapter lead verbatim.
  */
-export function expandRevisionSubsectionPatches(
+export function expandSingleSectionSubsectionPatches(
   content: string,
-  taggedOriginalSections: readonly WrittenSection[],
+  taggedOriginalSection: WrittenSection,
 ): { text: string; error: string | null } {
-  const blocks = splitRevisionBlocks(content);
-  if (blocks == null) return { text: content, error: null };
+  const orig = splitChapterByH3(taggedOriginalSection.text);
+  if (orig == null) return { text: content, error: null };
 
-  const origChapters = new Map<string, SplitChapter>();
-  const subToParents = new Map<string, string[]>();
-  for (const section of taggedOriginalSections) {
-    const split = splitChapterByH3(section.text);
-    if (split == null) continue;
-    origChapters.set(split.normTitle, split);
-    for (const sub of split.subsections) {
-      const owners = subToParents.get(sub.norm) ?? [];
-      owners.push(split.normTitle);
-      subToParents.set(sub.norm, owners);
-    }
+  const trimmed = content.trim();
+  if (trimmed.length === 0) return { text: content, error: null };
+
+  const headings = topLevelHeadings(trimmed);
+  const first = headings[0];
+  if (first == null) return { text: content, error: null };
+  if (trimmed.slice(0, first.start).trim().length > 0) return { text: content, error: null };
+
+  const h2s = headings.filter((h) => h.level === 2);
+  if (h2s.length > 1) {
+    return {
+      text: content,
+      error: `contains ${h2s.length} H2 headings; return only "${orig.title}"`,
+    };
   }
 
-  // Fast path: check whether ANY block is a partial/standalone subsection patch or splits one chapter across blocks.
-  let needsSplicing = false;
-  const seenH2 = new Set<string>();
-  const patchBlocks: RawPatchBlock[] = [];
+  const validSubNorms = new Set(orig.subsections.map((s) => s.norm));
 
-  for (const block of blocks) {
-    const headings = topLevelHeadings(block);
-    const first = headings[0];
-    if (first == null) return { text: content, error: null };
-    if (block.slice(0, first.start).trim().length > 0) return { text: content, error: null };
-
+  if (h2s.length === 1) {
+    const h2 = h2s[0];
+    if (h2 == null || normalizedSectionTitle(h2.title) !== orig.normTitle) {
+      return {
+        text: content,
+        error: `H2 heading "${h2?.title ?? ""}" does not match target section "${orig.title}"`,
+      };
+    }
     if (first.level === 3) {
-      // A standalone ### patch, written before any ## chapter heading: splitRevisionBlocks gives it
-      // a block of its own, so its parent chapter is resolved from the heading alone.
-      const sub: ParsedH3Block = { title: first.title, norm: normalizedSectionTitle(first.title), text: block };
-      const owners = subToParents.get(sub.norm) ?? [];
-      if (owners.length === 0) {
-        return {
-          text: content,
-          error: `revised subsection "### ${sub.title}" does not match any existing subsection heading`,
-        };
-      }
-      if (owners.length > 1) {
-        return {
-          text: content,
-          error: `revised subsection "### ${sub.title}" matches multiple chapters; include its parent ## heading above it`,
-        };
-      }
-      needsSplicing = true;
-      patchBlocks.push({ parentNorm: owners[0] ?? null, lead: "", subsections: [sub], rawWithoutMarker: block });
-      continue;
+      return {
+        text: content,
+        error: `contains a ### subsection heading before "## ${orig.title}"`,
+      };
     }
-
-    // Block starts with ## heading.
-    const h2s = headings.filter((h) => h.level === 2);
-    if (h2s.length !== 1) return { text: content, error: null };
-    const split = splitChapterByH3(block);
-    if (split == null) return { text: content, error: null };
-    const orig = origChapters.get(split.normTitle);
-    if (orig == null) return { text: content, error: null };
-
-    if (seenH2.has(split.normTitle)) needsSplicing = true;
-    seenH2.add(split.normTitle);
-
-    const isPartialSubPatch =
-      orig.subsections.length > 0 && split.subsections.length > 0 && split.subsections.length < orig.subsections.length;
-    if (isPartialSubPatch) {
-      const validSubs = new Set(orig.subsections.map((s) => s.norm));
-      for (const sub of split.subsections) {
-        if (!validSubs.has(sub.norm)) {
-          return {
-            text: content,
-            error: `revised subsection "### ${sub.title}" does not match any subsection in "${orig.title}"`,
-          };
-        }
-      }
-      needsSplicing = true;
-    }
-    patchBlocks.push({
-      parentNorm: split.normTitle,
-      lead: split.lead,
-      subsections: split.subsections,
-      rawWithoutMarker: block,
-    });
-  }
-
-  if (!needsSplicing) return { text: content, error: null };
-
-  // Merge patches per parent chapter in order of first appearance.
-  const order: string[] = [];
-  const grouped = new Map<string, RawPatchBlock[]>();
-  for (const pb of patchBlocks) {
-    if (pb.parentNorm == null) return { text: content, error: null };
-    if (!grouped.has(pb.parentNorm)) {
-      order.push(pb.parentNorm);
-      grouped.set(pb.parentNorm, []);
-    }
-    grouped.get(pb.parentNorm)?.push(pb);
-  }
-
-  const rebuiltSections: string[] = [];
-  for (const parentNorm of order) {
-    const orig = origChapters.get(parentNorm);
-    const patches = grouped.get(parentNorm);
-    if (orig == null || patches == null || patches.length === 0) return { text: content, error: null };
-
     if (orig.subsections.length === 0) {
-      // Flat chapter — keep the model's full chapter as written.
-      rebuiltSections.push(patches[patches.length - 1]?.rawWithoutMarker ?? "");
-      continue;
+      return { text: trimmed, error: null };
     }
 
-    let mergedLead = orig.lead;
+    const split = splitChapterByH3(trimmed);
+    if (split == null || split.subsections.length === 0) {
+      // Dropped all subsections — let validateSingleRevisedSection report missing expectedSubsections.
+      return { text: trimmed, error: null };
+    }
+
     const replacedSubs = new Map<string, string>();
-    for (const patch of patches) {
-      if (patch.lead.length > 0) mergedLead = patch.lead;
-      for (const sub of patch.subsections) {
-        if (!orig.subsections.some((o) => o.norm === sub.norm)) {
-          return {
-            text: content,
-            error: `revised subsection "### ${sub.title}" does not match any subsection in "${orig.title}"`,
-          };
-        }
-        if (!sectionProseIsComplete(sub.text, 80)) {
-          return {
-            text: content,
-            error: `revised subsection "### ${sub.title}" is too short or does not end with a complete sentence`,
-          };
-        }
-        replacedSubs.set(sub.norm, sub.text);
+    for (const sub of split.subsections) {
+      if (!validSubNorms.has(sub.norm)) {
+        return {
+          text: content,
+          error: `revised subsection "### ${sub.title}" does not match any subsection in "${orig.title}"`,
+        };
+      }
+      if (replacedSubs.has(sub.norm)) {
+        return {
+          text: content,
+          error: `revised subsection "### ${sub.title}" appears more than once`,
+        };
+      }
+      replacedSubs.set(sub.norm, sub.text);
+    }
+
+    const isPartialSubPatch = split.subsections.length < orig.subsections.length;
+    const omittedLead = split.lead.length === 0 && orig.lead.length > 0;
+    if (!isPartialSubPatch && !omittedLead) {
+      return { text: trimmed, error: null };
+    }
+
+    for (const sub of split.subsections) {
+      if (!sectionProseIsComplete(sub.text, 80)) {
+        return {
+          text: content,
+          error: `revised subsection "### ${sub.title}" is too short or does not end with a complete sentence`,
+        };
       }
     }
 
+    const mergedLead = split.lead.length > 0 ? split.lead : orig.lead;
     const parts = [
       orig.h2Line,
       ...(mergedLead.length > 0 ? [mergedLead] : []),
       ...orig.subsections.map((sub) => replacedSubs.get(sub.norm) ?? sub.text),
     ];
-    rebuiltSections.push(parts.join("\n\n"));
+    return { text: parts.join("\n\n"), error: null };
   }
 
-  return { text: rebuiltSections.join("\n\n"), error: null };
+  // Standalone ### subsection patch(es) with no ## heading.
+  if (orig.subsections.length === 0) {
+    return {
+      text: content,
+      error: `section "${orig.title}" has no ### subsections; return the full section starting with "## ${orig.title}"`,
+    };
+  }
+
+  const h3s = headings.filter((h) => h.level === 3);
+  const replacedSubs = new Map<string, string>();
+  for (let idx = 0; idx < h3s.length; idx++) {
+    const h3 = h3s[idx];
+    if (h3 == null) continue;
+    const end = h3s[idx + 1]?.start ?? trimmed.length;
+    const subText = trimmed.slice(h3.start, end).trim();
+    const norm = normalizedSectionTitle(h3.title);
+    if (!validSubNorms.has(norm)) {
+      return {
+        text: content,
+        error: `revised subsection "### ${h3.title}" does not match any subsection in "${orig.title}"`,
+      };
+    }
+    if (replacedSubs.has(norm)) {
+      return {
+        text: content,
+        error: `revised subsection "### ${h3.title}" appears more than once`,
+      };
+    }
+    if (!sectionProseIsComplete(subText, 80)) {
+      return {
+        text: content,
+        error: `revised subsection "### ${h3.title}" is too short or does not end with a complete sentence`,
+      };
+    }
+    replacedSubs.set(norm, subText);
+  }
+
+  const parts = [
+    orig.h2Line,
+    ...(orig.lead.length > 0 ? [orig.lead] : []),
+    ...orig.subsections.map((sub) => replacedSubs.get(sub.norm) ?? sub.text),
+  ];
+  return { text: parts.join("\n\n"), error: null };
 }
 
-/** Scan newest-first and accept only an assistant message that satisfies the complete contract. */
-export function extractValidatedRevisionFromMessages(
+/** Scan assistant non-tool messages newest-first and accept the first message satisfying the single-section contract. */
+export function extractValidatedSingleSectionFromMessages(
   messages: Array<{ role: string; content: unknown; toolCalls?: unknown }>,
-  taggedOriginalSections: readonly WrittenSection[],
-  expectedTitles: string[],
-  requireChanges: boolean,
-  hierarchyByTitle?: ReadonlyMap<string, HeadingHierarchyOptions>,
-): RevisionProseValidation {
-  let lastIssue = "revision produced no prose response";
+  taggedOriginalSection: WrittenSection,
+  expectedTitle: string,
+  hierarchy?: HeadingHierarchyOptions,
+): WriterSectionProseValidation {
+  let lastIssue = `section "${expectedTitle}" revision produced no prose response`;
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];
     if (message?.role !== "assistant" || typeof message.content !== "string" || message.toolCalls != null) continue;
-    const stripped = stripKnownRevisionTransportResidue(message.content, expectedTitles);
-    const expanded = expandRevisionSubsectionPatches(stripped, taggedOriginalSections);
+    const stripped = stripSingleSectionRevisionPreamble(message.content, expectedTitle, hierarchy?.expectedSubsections);
+    const expanded = expandSingleSectionSubsectionPatches(stripped, taggedOriginalSection);
     if (expanded.error != null) {
-      if (lastIssue === "revision produced no prose response") lastIssue = expanded.error;
+      if (lastIssue.endsWith("produced no prose response")) lastIssue = expanded.error;
       continue;
     }
-    const validation = validateRevisionProse(expanded.text, expectedTitles, requireChanges, hierarchyByTitle);
+    const validation = validateSingleRevisedSection(expanded.text, expectedTitle, hierarchy);
     if (validation.issue == null) return validation;
-    if (lastIssue === "revision produced no prose response") lastIssue = validation.issue;
+    if (lastIssue.endsWith("produced no prose response")) lastIssue = validation.issue;
   }
-  return { text: null, issue: lastIssue, completedSections: 0, noRevisions: false };
+  return { text: null, issue: lastIssue };
 }

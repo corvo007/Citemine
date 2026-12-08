@@ -2,7 +2,7 @@
 /** Checks on the prose a DR writer, abstract or revision pass returns: heading shape, completeness, residue. Pure. */
 
 import type { WriterDraftSection } from "@/Types/DrCheckpoints";
-import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
+import { withoutWriterFences } from "@/Lib/Report/WriterFences";
 import { extractMarkdownH2s, extractMarkdownHeadings } from "@/Lib/Report/MarkdownHeadings";
 import { CANONICAL_CITATION_ID_SOURCE } from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
@@ -279,150 +279,89 @@ export function stripInternalCandidateIds(text: string): string {
     .replace(/\b(?:online|work|cand)-[A-Za-z0-9_-]+\b/gu, "");
 }
 /**
- * How many changed sections a pass is asked for. Guidance for the prompt, not a gate: returning more
- * is a scope judgement, and the code below rejects nothing for the count. Each returned section still
- * has to stand on its own (exact heading, complete prose, resolvable citations), and the ones that do
- * are applied section by section.
+ * Strip any leading DSML transport residue, conversational preamble, or stray legacy fence lines
+ * before the first ATX `## ` heading matching `expectedTitle` (via `normalizedSectionTitle`), or
+ * (when `expectedSubsections` is provided and no `## ` heading is present) before the first ATX
+ * `### ` heading matching one of `expectedSubsections`.
  */
-export const MAX_REVISION_SECTIONS = 10;
-
-export interface RevisionProseValidation {
-  text: string | null;
-  issue: string | null;
-  completedSections: number;
-  noRevisions: boolean;
+export function stripSingleSectionRevisionPreamble(
+  content: string,
+  expectedTitle: string,
+  expectedSubsections?: readonly string[],
+): string {
+  const cleaned = withoutWriterFences(content)
+    .replace(/^[ \t]+$/gmu, "")
+    .replace(/\n{3,}/gu, "\n\n")
+    .trim();
+  const targetNorm = normalizedSectionTitle(expectedTitle);
+  const headings = extractMarkdownHeadings(cleaned);
+  const matchingH2 = headings.find((heading) => {
+    if (heading.level !== 2 || heading.style !== "atx") return false;
+    const title = canonicalAtxH2Title(cleaned, heading.start, heading.end);
+    return title != null && normalizedSectionTitle(title) === targetNorm;
+  });
+  if (matchingH2 != null) {
+    return cleaned.slice(matchingH2.start).trim();
+  }
+  const hasAnyH2 = headings.some((heading) => heading.level === 2);
+  if (!hasAnyH2 && expectedSubsections != null && expectedSubsections.length > 0) {
+    const subNorms = new Set(expectedSubsections.map(normalizedSectionTitle));
+    const matchingH3 = headings.find(
+      (heading) =>
+        heading.level === 3 && heading.style === "atx" && subNorms.has(normalizedSectionTitle(heading.title)),
+    );
+    if (matchingH3 != null) {
+      return cleaned.slice(matchingH3.start).trim();
+    }
+  }
+  return cleaned;
 }
 
 /**
- * Validate the revision agent's output before it leaves the evidence-bearing context. Relevance is
- * semantic, but the envelope is binary: no preamble, only exact existing H2s, each one complete.
- * How many sections came back is not part of that envelope, so no count is checked here.
+ * Validate a single revised chapter after preamble stripping and optional subsection patch splicing.
+ * Enforces one exact `## ` heading matching `expectedTitle`, valid heading hierarchy, at least one
+ * `[E#]` citation tag, and complete prose ending.
  */
-export function validateRevisionProse(
+export function validateSingleRevisedSection(
   content: string,
-  expectedTitles: string[],
-  requireChanges: boolean,
-  hierarchyByTitle?: ReadonlyMap<string, HeadingHierarchyOptions>,
-): RevisionProseValidation {
+  expectedTitle: string,
+  hierarchy?: HeadingHierarchyOptions,
+): WriterSectionProseValidation {
   const trimmed = content.trim();
-  if (trimmed === "NO_REVISIONS") {
-    return requireChanges
-      ? {
-          text: null,
-          issue: "NO_REVISIONS is invalid because blocking, CRITICAL, or MAJOR changes are required",
-          completedSections: 0,
-          noRevisions: true,
-        }
-      : { text: trimmed, issue: null, completedSections: 0, noRevisions: true };
+  if (trimmed.length === 0) {
+    return { text: null, issue: `section "${expectedTitle}" is empty` };
   }
-
   const headings = extractMarkdownH2s(trimmed);
   if (headings.length === 0) {
+    return { text: null, issue: `contains no "## ${expectedTitle}" heading` };
+  }
+  if (headings.length > 1) {
     return {
       text: null,
-      issue: `contains no complete revised section and is not exactly NO_REVISIONS`,
-      completedSections: 0,
-      noRevisions: false,
+      issue: `contains ${headings.length} H2 headings; return only "## ${expectedTitle}"`,
     };
   }
   if (trimmed.slice(0, headings[0]!.start).trim().length > 0) {
+    return { text: null, issue: `contains unexpected text before "## ${expectedTitle}"` };
+  }
+  if (!sectionHasSingleExpectedH2(trimmed, expectedTitle)) {
+    const actual = canonicalAtxH2Title(trimmed, headings[0]!.start, headings[0]!.end);
     return {
       text: null,
-      issue: "contains a preamble before the first revised section",
-      completedSections: 0,
-      noRevisions: false,
+      issue: `H2 heading ${actual == null ? "is not canonical" : `"${actual}" does not match "${expectedTitle}"`}`,
     };
   }
-  const expected = new Set(expectedTitles);
-  const seen = new Set<string>();
-  let cleanEnd = trimmed.length;
-  for (let index = 0; index < headings.length; index++) {
-    const heading = headings[index]!;
-    const title = canonicalAtxH2Title(trimmed, heading.start, heading.end);
-    if (heading.style !== "atx" || title == null || !expected.has(title)) {
-      return {
-        text: null,
-        issue: `H2 heading ${title == null ? "is not canonical" : `does not exactly match an original title: "${title}"`}`,
-        completedSections: index,
-        noRevisions: false,
-      };
-    }
-    if (seen.has(title)) {
-      return {
-        text: null,
-        issue: `returns the original section "${title}" more than once`,
-        completedSections: index,
-        noRevisions: false,
-      };
-    }
-    seen.add(title);
-
-    const end = index + 1 < headings.length ? headings[index + 1]!.start : trimmed.length;
-    const segment = trimmed.slice(heading.start, end).trim();
-    // The marker is read where the revision agent wrote it and is never required: the next heading
-    // ends a section, a reply the endpoint cut off is continued rather than discarded, and
-    // sectionProseIsComplete below judges whether this section finished. Two markers in one segment
-    // mean a section boundary was missed, which cutting at the first one would hide.
-    const markers = [...segment.matchAll(new RegExp(`^${REVISION_SECTION_END}[ \\t]*\\r?$`, "gmu"))];
-    if (markers.length > 1) {
-      return {
-        text: null,
-        issue: `section "${title}" contains ${markers.length} ${REVISION_SECTION_END} markers; at most one is allowed`,
-        completedSections: index,
-        noRevisions: false,
-      };
-    }
-    const marker = markers[0];
-    const markerEnd = marker == null ? segment.length : (marker.index ?? 0) + marker[0].length;
-    const trailing = segment.slice(markerEnd).trim();
-    if (trailing.length > 0) {
-      // A closing note after the last section's marker is dropped below rather than failing a
-      // complete multi-section revision.
-      const isBenignFinalNote = index === headings.length - 1 && !/^#{2,3}\s/mu.test(trailing);
-      if (!isBenignFinalNote) {
-        return {
-          text: null,
-          issue: `section "${title}" contains text after ${REVISION_SECTION_END}`,
-          completedSections: index,
-          noRevisions: false,
-        };
-      }
-      cleanEnd = heading.start + markerEnd;
-    }
-    const sectionText = marker == null ? segment : segment.slice(0, marker.index).trim();
-    const hierarchyIssue = headingHierarchyIssue(sectionText, hierarchyByTitle?.get(title));
-    if (hierarchyIssue != null) {
-      return {
-        text: null,
-        issue: `section "${title}" ${hierarchyIssue}`,
-        completedSections: index,
-        noRevisions: false,
-      };
-    }
-    if (!/\[E\d+\]/u.test(sectionText)) {
-      return {
-        text: null,
-        issue: `section "${title}" contains no cite-ready [E#] evidence tag`,
-        completedSections: index,
-        noRevisions: false,
-      };
-    }
-    if (!sectionProseIsComplete(sectionText)) {
-      return {
-        text: null,
-        issue: `section "${title}" is too short or does not end with a complete sentence`,
-        completedSections: index,
-        noRevisions: false,
-      };
-    }
+  const hierarchyIssue = headingHierarchyIssue(trimmed, hierarchy);
+  if (hierarchyIssue != null) {
+    return { text: null, issue: `section "${expectedTitle}" ${hierarchyIssue}` };
   }
-
-  return {
-    text: trimmed.slice(0, cleanEnd).trim(),
-    issue: null,
-    completedSections: headings.length,
-    noRevisions: false,
-  };
+  if (!/\[E\d+\]/u.test(trimmed)) {
+    return { text: null, issue: `section "${expectedTitle}" contains no cite-ready [E#] evidence tag` };
+  }
+  if (!sectionProseIsComplete(trimmed)) {
+    return { text: null, issue: `section "${expectedTitle}" is too short or does not end with a complete sentence` };
+  }
+  return { text: trimmed, issue: null };
 }
 
 export function revisionHeadingTitles(sections: WrittenSection[]): string[] {
@@ -431,20 +370,4 @@ export function revisionHeadingTitles(sections: WrittenSection[]): string[] {
     if (headings.length !== 1) return section.title;
     return canonicalAtxH2Title(section.text, headings[0]!.start, headings[0]!.end) ?? section.title;
   });
-}
-
-export function stripKnownRevisionTransportResidue(content: string, expectedTitles: string[]): string {
-  const headings = extractMarkdownH2s(content);
-  const firstExactHeading = headings.find((heading) => {
-    const title = canonicalAtxH2Title(content, heading.start, heading.end);
-    return title != null && expectedTitles.includes(title);
-  });
-  if (firstExactHeading == null) return content;
-  const prefix = content.slice(0, firstExactHeading.start).trim();
-  // DeepSeek can serialize the closing DSML transport token into the next no-tools turn.
-  // Strip only that known bounded residue before an exact original heading. Arbitrary prose
-  // preambles remain invalid.
-  return prefix.startsWith("</｜｜DSML｜｜tool_calls>") && prefix.length <= 500
-    ? content.slice(firstExactHeading.start)
-    : content;
 }

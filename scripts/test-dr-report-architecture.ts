@@ -73,10 +73,18 @@ import {
 } from "@/Services/Query/DeepResearch/WriterPrompts";
 import {
   buildReviewerPrompt,
-  buildRevisionPrompt,
-  buildRevisionProsePrompt,
+  buildRevisionPlannerPrompt,
+  buildSectionRevisionPrompt,
+  buildSectionRevisionProsePrompt,
   REVIEWER_SUMMARY_PROMPT,
 } from "@/Services/Query/DeepResearch/ReviewPrompts";
+import { buildCodeOnlySectionTasks } from "@/Services/Query/DeepResearch/WriterReview";
+import { withoutWriterFences } from "@/Lib/Report/WriterFences";
+import { revisionPlanSchema, sectionEditTaskSchema } from "@/Types/ReviewPlan";
+import {
+  expandSingleSectionSubsectionPatches,
+  extractValidatedSingleSectionFromMessages,
+} from "@/Lib/Report/RevisionPatch";
 import { buildPositionalTaskInstructions, formatOutlineMap } from "@/Services/Query/DeepResearch/WriterMaterials";
 import { findBracketedSectionCrossReferences } from "@/Services/Query/DeepResearch/WriterHardChecks";
 import { hasMainConclusionSourceGap, formatUnresolvedSourceClaims } from "@/Lib/Report/SourceClaims";
@@ -84,11 +92,10 @@ import { remapShortCitationsStrict } from "@/Lib/Report/CitationMapping";
 import {
   deduplicateChapterBilingualAbbreviations,
   headingHierarchyIssue,
-  MAX_REVISION_SECTIONS,
   sectionHasSingleExpectedH2,
-  stripKnownRevisionTransportResidue,
+  stripSingleSectionRevisionPreamble,
   validateChapterLeadProse,
-  validateRevisionProse,
+  validateSingleRevisedSection,
   validateWriterSectionProse,
   validateWriterSubsectionProse,
 } from "@/Lib/Report/SectionProse";
@@ -115,6 +122,7 @@ import {
   formatRegeneratedSectionIssues,
   issuesWithoutDisposition,
   readDispositions,
+  readRevisionPlan,
   revisionIssues,
 } from "@/Services/Query/DeepResearch/ReviewIssues";
 import type { DrEvidenceItem, EvaluationResult, UnverifiedClaim } from "@/Types/DeepResearch";
@@ -557,115 +565,210 @@ check(
 
 const revisionBody =
   "A complete evidence-backed revision paragraph ".repeat(8) + "corrects the material claim with support [E1].";
+const multiSubOriginalSection = {
+  title: "Multi-part Body",
+  text: [
+    "## 2. Multi-part Body",
+    "",
+    "Original opening lead bridging the two mechanisms [E1].",
+    "",
+    "### Sub A",
+    "",
+    `${revisionBody}`,
+    "",
+    "### Sub B",
+    "",
+    `${revisionBody}`,
+  ].join("\n"),
+};
+const updatedSubBBody =
+  "An updated evidence-backed Sub B paragraph ".repeat(8) + "resolves the reviewer critique directly [E2].";
+
 check(
-  "required revision rejects meta discussion and NO_REVISIONS",
-  validateRevisionProse(
-    `I analyzed the findings.\n\n## 1. Expected title\n\n${revisionBody}`,
-    ["1. Expected title"],
-    true,
-  ).text == null && validateRevisionProse("NO_REVISIONS", ["1. Expected title"], true).text == null,
-);
-check(
-  "optional revision accepts only exact NO_REVISIONS sentinel",
-  validateRevisionProse("NO_REVISIONS", ["1. Expected title"], false).noRevisions === true &&
-    validateRevisionProse("No revisions are needed.", ["1. Expected title"], false).text == null,
-);
-check(
-  "revision accepts a complete exact-title atomic section",
-  validateRevisionProse(`## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`, ["1. Expected title"], true)
-    .completedSections === 1,
-);
-check(
-  "revision accepts a section with no terminal marker, and rejects two in one section",
-  validateRevisionProse(`## 1. Expected title\n\n${revisionBody}`, ["1. Expected title"], true).completedSections ===
-    1 &&
-    validateRevisionProse(
-      `## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END\n\nMore.\nREVISION_SECTION_END`,
-      ["1. Expected title"],
-      true,
-    ).issue?.includes("at most one is allowed") === true,
-);
-check(
-  "revision rejects wrong titles, duplicate sections, and #### headings",
-  validateRevisionProse(`## Wrong title\n\n${revisionBody}\nREVISION_SECTION_END`, ["1. Expected title"], true).text ==
-    null &&
-    validateRevisionProse(
-      `## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END\n\n## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`,
-      ["1. Expected title"],
-      true,
-    ).text == null &&
-    validateRevisionProse(
-      `## 1. Expected title\n\n#### Too Deep\n\n${revisionBody}\nREVISION_SECTION_END`,
-      ["1. Expected title"],
-      true,
-    ).text == null,
-);
-check(
-  "revision strips only bounded DeepSeek DSML transport residue before an exact heading",
-  stripKnownRevisionTransportResidue(
+  "stripSingleSectionRevisionPreamble removes DSML residue, conversational preambles, and legacy fences before matching H2 or standalone H3",
+  stripSingleSectionRevisionPreamble(
     `</｜｜DSML｜｜tool_calls>I'll output the section directly.\n## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`,
-    ["1. Expected title"],
-  ).startsWith("## 1. Expected title") &&
-    stripKnownRevisionTransportResidue(
-      `I'll output the section directly.\n## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END`,
-      ["1. Expected title"],
-    ).startsWith("I'll output"),
-);
-const manyRevisionSections = (count: number) =>
-  Array.from(
-    { length: count },
-    (_, index) => `## ${index + 1}. Title ${index + 1}\n\n${revisionBody}\nREVISION_SECTION_END`,
-  ).join("\n\n");
-const manyRevisionTitles = (count: number) =>
-  Array.from({ length: count }, (_, index) => `${index + 1}. Title ${index + 1}`);
-check(
-  "the asked-for section count is guidance: a pass that returns more is still accepted in full",
-  validateRevisionProse(manyRevisionSections(MAX_REVISION_SECTIONS), manyRevisionTitles(MAX_REVISION_SECTIONS), true)
-    .completedSections === MAX_REVISION_SECTIONS &&
-    validateRevisionProse(
-      manyRevisionSections(MAX_REVISION_SECTIONS + 2),
-      manyRevisionTitles(MAX_REVISION_SECTIONS + 2),
-      true,
-    ).completedSections ===
-      MAX_REVISION_SECTIONS + 2,
+    "1. Expected title",
+  ) === `## 1. Expected title\n\n${revisionBody}` &&
+    stripSingleSectionRevisionPreamble(
+      `Here is the revised chapter addressing R1:\n\n## 1. Expected title\n\n${revisionBody}`,
+      "1. Expected title",
+    ) === `## 1. Expected title\n\n${revisionBody}` &&
+    stripSingleSectionRevisionPreamble(
+      `Sure, updating Sub B only:\n\n### Sub B\n\n${updatedSubBBody}`,
+      "2. Multi-part Body",
+      ["Sub A", "Sub B"],
+    ) === `### Sub B\n\n${updatedSubBBody}` &&
+    stripSingleSectionRevisionPreamble(
+      `## 9. Foreign Chapter\n\n### Sub B\n\n${updatedSubBBody}`,
+      "2. Multi-part Body",
+      ["Sub A", "Sub B"],
+    ).startsWith("## 9. Foreign Chapter"),
 );
 check(
-  "a section the report does not have is still rejected, whatever the count",
-  validateRevisionProse(
-    `${manyRevisionSections(2)}\n\n## 9. Invented title\n\n${revisionBody}`,
-    manyRevisionTitles(2),
-    true,
-  ).text == null,
+  "withoutWriterFences continues cleaning legacy REVISION_SECTION_END markers from historical texts",
+  withoutWriterFences(`## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END\n`) ===
+    `## 1. Expected title\n\n${revisionBody}`,
 );
-const revisionHierarchyMap = new Map<string, { forbidH3?: boolean; expectedSubsections?: readonly string[] }>([
-  ["1. Opening", { forbidH3: true }],
-  ["2. Multi-part Body", { expectedSubsections: ["Sub A", "Sub B"] }],
-  ["3. Closing", { forbidH3: true }],
-]);
+const splicedWithH2 = expandSingleSectionSubsectionPatches(
+  `## 2. Multi-part Body\n\n### Sub B\n\n${updatedSubBBody}`,
+  multiSubOriginalSection,
+);
+const splicedStandaloneH3 = expandSingleSectionSubsectionPatches(
+  `### Sub B\n\n${updatedSubBBody}`,
+  multiSubOriginalSection,
+);
 check(
-  "revision enforces per-section forbidH3 on opening/closing and expectedSubsections on heavy chapters, and chapter lead requires [E#]",
-  validateRevisionProse(
-    `## 1. Opening\n\n### Illegal Subheading\n\n${revisionBody}\nREVISION_SECTION_END`,
-    ["1. Opening", "2. Multi-part Body", "3. Closing"],
-    true,
-    revisionHierarchyMap,
-  ).issue?.includes("forbidden in the opening and closing sections") === true &&
-    validateRevisionProse(
-      `## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}\nREVISION_SECTION_END`,
-      ["1. Opening", "2. Multi-part Body", "3. Closing"],
-      true,
-      revisionHierarchyMap,
+  "expandSingleSectionSubsectionPatches splices partial ### patches (with or without ##) cleanly and preserves lead and untouched subsections",
+  splicedWithH2.error == null &&
+    splicedWithH2.text.includes("Original opening lead bridging the two mechanisms [E1].") &&
+    splicedWithH2.text.includes(`### Sub A\n\n${revisionBody}`) &&
+    splicedWithH2.text.includes(`### Sub B\n\n${updatedSubBBody}`) &&
+    splicedStandaloneH3.error == null &&
+    splicedStandaloneH3.text === splicedWithH2.text,
+);
+check(
+  "expandSingleSectionSubsectionPatches rejects foreign H2s, multiple H2s, and unknown ### headings",
+  expandSingleSectionSubsectionPatches(`## 9. Foreign\n\n${revisionBody}`, multiSubOriginalSection).error != null &&
+    expandSingleSectionSubsectionPatches(
+      `## 2. Multi-part Body\n\n${revisionBody}\n\n## 3. Extra\n\n${revisionBody}`,
+      multiSubOriginalSection,
+    ).error != null &&
+    expandSingleSectionSubsectionPatches(
+      `## 2. Multi-part Body\n\n### Invented Sub\n\n${updatedSubBBody}`,
+      multiSubOriginalSection,
+    ).error?.includes("does not match any subsection") === true &&
+    expandSingleSectionSubsectionPatches(`### Invented Sub\n\n${updatedSubBBody}`, multiSubOriginalSection).error?.includes(
+      "does not match any subsection",
+    ) === true,
+);
+check(
+  "validateSingleRevisedSection enforces exact single H2, heading hierarchy, [E#] citation, and complete prose",
+  validateSingleRevisedSection(`## 1. Expected title\n\n${revisionBody}`, "1. Expected title").issue == null &&
+    validateSingleRevisedSection(`## Wrong title\n\n${revisionBody}`, "1. Expected title").text == null &&
+    validateSingleRevisedSection(
+      `## 1. Expected title\n\n${revisionBody}\n\n## 2. Extra\n\n${revisionBody}`,
+      "1. Expected title",
+    ).text == null &&
+    validateSingleRevisedSection(`## 1. Expected title\n\n#### Too Deep\n\n${revisionBody}`, "1. Expected title")
+      .text == null &&
+    validateSingleRevisedSection(
+      `## 1. Expected title\n\n${"Complete uncited prose without evidence tags. ".repeat(10)}`,
+      "1. Expected title",
+    ).issue?.includes("[E#]") === true &&
+    validateSingleRevisedSection(`## 1. Expected title\n\nToo short [E1]`, "1. Expected title").text == null &&
+    validateSingleRevisedSection(
+      `## 1. Opening\n\n### Illegal Subheading\n\n${revisionBody}`,
+      "1. Opening",
+      { forbidH3: true },
+    ).issue?.includes("forbidden in the opening and closing sections") === true &&
+    validateSingleRevisedSection(
+      `## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}`,
+      "2. Multi-part Body",
+      { expectedSubsections: ["Sub A", "Sub B"] },
     ).issue?.includes('missing or out-of-order ### subsection heading "Sub B"') === true &&
-    validateRevisionProse(
-      `## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}\n\n### Sub B\n\n${revisionBody}\nREVISION_SECTION_END`,
-      ["1. Opening", "2. Multi-part Body", "3. Closing"],
-      true,
-      revisionHierarchyMap,
-    ).completedSections === 1 &&
-    validateChapterLeadProse(
-      `## Chapter Two\n\nA cohesive opening bridge paragraph without any citation tag at all in this sentence.`,
-      "Chapter Two",
-    ).issue === "contains no cite-ready [E#] evidence tag" &&
+    validateSingleRevisedSection(
+      `## 2. Multi-part Body\n\n### Sub A\n\n${revisionBody}\n\n### Sub B\n\n${revisionBody}`,
+      "2. Multi-part Body",
+      { expectedSubsections: ["Sub A", "Sub B"] },
+    ).issue == null,
+);
+const extractedSingle = extractValidatedSingleSectionFromMessages(
+  [
+    { role: "assistant", content: "Calling tool", toolCalls: [{ id: "t1" }] },
+    {
+      role: "assistant",
+      content: `</｜｜DSML｜｜tool_calls>Updated Sub B:\n\n### Sub B\n\n${updatedSubBBody}\nREVISION_SECTION_END`,
+    },
+  ],
+  multiSubOriginalSection,
+  "2. Multi-part Body",
+  { expectedSubsections: ["Sub A", "Sub B"] },
+);
+check(
+  "extractValidatedSingleSectionFromMessages strips preamble, splices subsection patch, and validates newest-first",
+  extractedSingle.issue == null &&
+    extractedSingle.text?.includes(`### Sub A\n\n${revisionBody}`) === true &&
+    extractedSingle.text?.includes(`### Sub B\n\n${updatedSubBBody}`) === true,
+);
+const codeTaskRegistry = new Map<string, DrEvidenceItem>([
+  [
+    "ctx-good1",
+    {
+      kind: "paper_chunk",
+      canonicalId: "ctx-good1",
+      result: {
+        objectId: "ctx-good1",
+        paperId: "work-1",
+        chunkIndex: 0,
+        content: "Evidence.",
+        score: 1,
+        paperTitle: "P1",
+        authors: [],
+        journal: "",
+        year: 2024,
+        doi: null,
+        impactFactor: null,
+        quartile: null,
+        chunkType: "text",
+        pageNumber: null,
+        fullTextAvailable: true,
+        fulltextSource: null,
+      },
+    },
+  ],
+]);
+const codeTaskSections = [
+  { title: "Introduction", text: "## 1. Introduction\n\nOpening with leaked cand-999 [ctx-good1]." },
+  { title: "Mechanisms", text: "## 2. Mechanisms\n\nClaim with hallucinated [ctx-missing] and [Introduction]." },
+  { title: "Synthesis", text: "## 3. Synthesis\n\nClosing synthesis [ctx-good1]." },
+];
+const mappedCodeTasks = buildCodeOnlySectionTasks(
+  codeTaskSections,
+  [
+    'Section "Introduction" contains ### subheadings (Sub), which are forbidden in the opening and closing sections',
+    "Hallucinated citations: ctx-missing",
+    "Bracketed section-name pseudo-citations are forbidden. Replace each with direct prose and an evidence citation where the factual claim requires one: Mechanisms: [Introduction]",
+    "Internal candidate identifiers leaked into prose: cand-999. Refer to sources by their authors, title, DOI, or database record ID.",
+    "The user explicitly requested ClinicalTrials.gov, but the report cites no clinical_trial evidence. Retrieve a material NCT.",
+  ],
+  codeTaskRegistry,
+);
+check(
+  "buildCodeOnlySectionTasks deterministically maps structure, hallucination, cross-ref, leaked IDs, and global domain findings",
+  mappedCodeTasks.length === 3 &&
+    mappedCodeTasks[0]?.sectionIndex === 0 &&
+    mappedCodeTasks[0]?.issueIds.join(",") === "C1,C4" &&
+    mappedCodeTasks[1]?.sectionIndex === 1 &&
+    mappedCodeTasks[1]?.issueIds.join(",") === "C2,C3" &&
+    mappedCodeTasks[2]?.sectionIndex === 2 &&
+    mappedCodeTasks[2]?.issueIds.join(",") === "C5",
+);
+const parsedPlan = readRevisionPlan({
+  dispositions: [
+    { issueId: "R1", status: "accepted", rationale: "Confirmed [E1]", requiresEdit: true, targetSections: ["1. Intro"] },
+  ],
+  sectionTasks: [
+    {
+      sectionTitle: "1. Intro",
+      issueIds: ["R1"],
+      instructions: "Narrow claim using [E1].",
+      allowedBlockRemovals: ["figure"],
+    },
+  ],
+});
+check(
+  "revisionPlanSchema and sectionEditTaskSchema validate structured Step 1 plan outputs",
+  revisionPlanSchema.safeParse(parsedPlan).success &&
+    sectionEditTaskSchema.safeParse({ sectionTitle: "1. Intro", instructions: "Fix." }).success &&
+    parsedPlan.sectionTasks[0]?.allowedBlockRemovals[0] === "figure",
+);
+check(
+  "chapter lead requires [E#] and plannedFigureNumber checks identity",
+  validateChapterLeadProse(
+    `## Chapter Two\n\nA cohesive opening bridge paragraph without any citation tag at all in this sentence.`,
+    "Chapter Two",
+  ).issue === "contains no cite-ready [E#] evidence tag" &&
     plannedFigureNumber(
       [
         { title: "S1" },
@@ -832,8 +935,8 @@ check(
     writerPrompt.includes("Chinese numeral strings") &&
     writerPrompt.includes("Write about the field, not the pipeline") &&
     !writerPrompt.includes('banned words include "bottleneck"') &&
-    buildRevisionPrompt(NO_DOMAIN_SOURCES).includes("## Academic Writing Style") &&
-    buildRevisionPrompt(NO_DOMAIN_SOURCES).includes("Em-dashes"),
+    buildSectionRevisionPrompt(NO_DOMAIN_SOURCES).includes("## Academic Writing Style") &&
+    buildSectionRevisionPrompt(NO_DOMAIN_SOURCES).includes("Em-dashes"),
 );
 check(
   "prompts use no stray em-dashes outside rule definitions and BAD examples",
@@ -842,7 +945,10 @@ check(
     FIGURE_FORMAT_GUIDE,
     CALLOUT_BOX_SYSTEM_PROMPT,
     buildCalloutBoxUserPrompt("Q", "## 2. Body\n\nText [E1]."),
-    buildRevisionPrompt(FULL_DOMAIN_SOURCES),
+    buildRevisionPlannerPrompt(FULL_DOMAIN_SOURCES),
+    buildSectionRevisionPrompt(FULL_DOMAIN_SOURCES),
+    buildSectionRevisionProsePrompt("1. Intro", false),
+    buildSectionRevisionProsePrompt("2. Body", true),
     buildReviewerPrompt(FULL_DOMAIN_SOURCES),
     SECTION_PROSE_PROMPT,
     CHAPTER_LEAD_PROSE_PROMPT,
@@ -869,7 +975,8 @@ check(
     buildEvaluatorPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
     buildWriterSectionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
     buildReviewerPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
-    buildRevisionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+    buildRevisionPlannerPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+    buildSectionRevisionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
     evalSummaryDomain,
     buildPositionalTaskInstructions("opening").join("\n"),
     buildPositionalTaskInstructions("body").join("\n"),
@@ -1017,21 +1124,28 @@ check(
     reviewerPrompt.includes("Product-label scope"),
 );
 
-const revisionPrompt = buildRevisionPrompt(FULL_DOMAIN_SOURCES);
-const revisionProsePrompt = buildRevisionProsePrompt();
+const revisionPlannerPrompt = buildRevisionPlannerPrompt(FULL_DOMAIN_SOURCES);
+const sectionRevisionPrompt = buildSectionRevisionPrompt(FULL_DOMAIN_SOURCES);
+const sectionRevisionProsePrompt = buildSectionRevisionProsePrompt("2. Mechanism", true);
 check(
-  "revision narrows affected sections without whole-report rewrite",
-  revisionPrompt.includes("reframe/narrow only the affected sections") &&
-    revisionPrompt.includes("delete the repetition") &&
-    revisionPrompt.includes("do not attempt a whole-report rewrite or invent a new heading") &&
-    revisionProsePrompt.includes("reframe or narrow only the affected sections") &&
-    revisionProsePrompt.includes("exact original ## heading") &&
-    revisionProsePrompt.includes("Delete repeated data blocks"),
+  "two-step revision prompts coordinate cross-section deduplication/outline conflicts and isolate single-chapter output without retired sentinels",
+  revisionPlannerPrompt.includes("sectionTasks") &&
+    revisionPlannerPrompt.includes("allowedBlockRemovals") &&
+    revisionPlannerPrompt.includes("primary owner section") &&
+    revisionPlannerPrompt.includes("do NOT write revised Markdown prose") &&
+    sectionRevisionPrompt.includes("reframe or narrow only this chapter under its existing heading") &&
+    sectionRevisionPrompt.includes("delete repeated data blocks") &&
+    !sectionRevisionPrompt.includes("NO_REVISIONS") &&
+    sectionRevisionProsePrompt.includes("## 2. Mechanism") &&
+    sectionRevisionProsePrompt.includes("delete repeated data blocks") &&
+    !sectionRevisionProsePrompt.includes("NO_REVISIONS"),
 );
 check(
   "revision rejects FAERS corrections based on a different query scope",
-  revisionPrompt.includes("same canonical FAERS query unit") &&
-    revisionPrompt.includes("different estimand, not contrary evidence"),
+  revisionPlannerPrompt.includes("same canonical FAERS query unit") &&
+    revisionPlannerPrompt.includes("different estimand, not contrary evidence") &&
+    sectionRevisionPrompt.includes("same canonical FAERS query unit") &&
+    sectionRevisionPrompt.includes("different estimand, not contrary evidence"),
 );
 
 console.log("\n=== Reviewer issues and revision dispositions (07-27 Phase 4) ===");
@@ -2276,7 +2390,8 @@ const tier0Prompts = [
   buildEvaluatorPrompt(NO_DOMAIN_SOURCES),
   buildWriterSectionPrompt(NO_DOMAIN_SOURCES),
   buildReviewerPrompt(NO_DOMAIN_SOURCES),
-  buildRevisionPrompt(NO_DOMAIN_SOURCES),
+  buildRevisionPlannerPrompt(NO_DOMAIN_SOURCES),
+  buildSectionRevisionPrompt(NO_DOMAIN_SOURCES),
   DEFAULT_SUMMARY_PROMPT,
   buildResearchSummaryPrompt(NO_DOMAIN_SOURCES),
   buildEvaluatorSummaryPrompt(NO_DOMAIN_SOURCES),
@@ -2290,7 +2405,8 @@ const sciPrompts = [
   buildEvaluatorPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
   buildWriterSectionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
   buildReviewerPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
-  buildRevisionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+  buildRevisionPlannerPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+  buildSectionRevisionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
 ];
 check(
   "scientific-database prompts expose database rules while keeping clinical/FDA rules gated",

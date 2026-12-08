@@ -7,7 +7,7 @@ import {
 import { type NumberedReviewIssue, type ReviewDimension, type SectionEvidenceCoverage } from "@/Types/DrCheckpoints";
 import { parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
-import { REVIEW_DIMENSIONS } from "@/Types/ReviewPlan";
+import { REVIEW_DIMENSIONS, revisionPlanSchema, type RevisionPlan } from "@/Types/ReviewPlan";
 import type { TodoItem } from "./TodoState";
 
 export interface CollectedReview {
@@ -99,6 +99,11 @@ export function readDispositions(output: Record<string, unknown>): RevisionDispo
   return parseLlmArgs(revisionDispositionsOutputSchema, output).dispositions;
 }
 
+/** Parse Step 1 revision coordinator's structured plan (dispositions + per-section edit tasks). */
+export function readRevisionPlan(output: Record<string, unknown>): RevisionPlan {
+  return parseLlmArgs(revisionPlanSchema, output);
+}
+
 export function issuesWithoutDisposition(
   required: NumberedReviewIssue[],
   dispositions: RevisionDisposition[],
@@ -119,8 +124,8 @@ export function formatRegeneratedSectionIssues(issues: NumberedReviewIssue[], se
 }
 
 /**
- * Accepted issues that still need an edit after a revision pass: the agent accepted them, but the
- * six-section per-pass budget left their sections unreturned.
+ * Accepted issues that still need an edit after revision: the agent accepted them, but none of
+ * their target sections were updated.
  */
 export function deferredIssues(
   required: NumberedReviewIssue[],
