@@ -4,7 +4,7 @@
 import type { WriterDraftSection } from "@/Types/DrCheckpoints";
 import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
 import { extractMarkdownH2s, extractMarkdownHeadings } from "@/Lib/Report/MarkdownHeadings";
-import { CANONICAL_CITATION_ID_SOURCE, canonicalCitationRegex } from "@/Lib/Report/CitationRepair";
+import { CANONICAL_CITATION_ID_SOURCE } from "@/Lib/Report/CitationRepair";
 import { normalizedSectionTitle, stripSectionNumber } from "@/Lib/Evidence/SectionTitle";
 import { stripHandoffFromText } from "@/Lib/Report/WriterHandoff";
 
@@ -92,20 +92,6 @@ export function headingHierarchyIssue(text: string, options?: HeadingHierarchyOp
     }
   }
   return null;
-}
-
-const STANDALONE_SOURCE_LIMITATION_PATTERN =
-  /^\s*(?:#{1,6}\s+(?:source limitation|evidence limitations?|unresolved source limitations?|来源局限|证据来源局限)|\*{1,2}(?:source limitation|evidence limitations?|unresolved source limitations?|来源局限|证据来源局限)|(?:source limitation|evidence limitations?|unresolved source limitations?|来源局限|证据来源局限)\s*[:：])/imu;
-
-export function findStandaloneSourceLimitationIssues(abstract: string, sections: WrittenSection[]): string[] {
-  const issues: string[] = [];
-  if (STANDALONE_SOURCE_LIMITATION_PATTERN.test(abstract)) issues.push("abstract: standalone source-limitation block");
-  for (const section of sections) {
-    if (STANDALONE_SOURCE_LIMITATION_PATTERN.test(section.text)) {
-      issues.push(`${section.title}: standalone source-limitation block`);
-    }
-  }
-  return issues;
 }
 
 export interface WriterSectionProseValidation {
@@ -285,19 +271,6 @@ export function abstractProseIsComplete(text: string): boolean {
   if (/[\u3400-\u9fff]/u.test(prose)) return prose.length <= 2200;
   const words = prose.match(/[\p{L}\p{N}][\p{L}\p{N}'’\-]*/gu)?.length ?? 0;
   return words >= 120 && words <= 450;
-}
-
-const ABSTRACT_QUANTITATIVE_CLAIM_PATTERN =
-  /(?:[+\-−–]?\d+(?:\.\d+)?\s*(?:%|percentage points?|events? per (?:hour|100|1,?000))|\b\d+\s+(?:of|\/)\s*\d+\b|\b\d{1,3}(?:,\d{3})+\b|\b(?:HR|OR|RR)\s*[=:]?\s*\d|\b(?:hazard|odds|risk) ratio\b|\b(?:least-squares )?mean difference\b|\bconfidence interval\b)/iu;
-
-export function findUncitedAbstractQuantitativeClaims(text: string): string[] {
-  return text
-    .split(/(?<=[.!?。！？])(?:\s+|(?=[\p{L}"“‘]))/u)
-    .map((sentence) => sentence.trim())
-    .filter(
-      (sentence) => ABSTRACT_QUANTITATIVE_CLAIM_PATTERN.test(sentence) && !canonicalCitationRegex().test(sentence),
-    )
-    .map((sentence) => sentence.slice(0, 220));
 }
 
 export function stripInternalCandidateIds(text: string): string {

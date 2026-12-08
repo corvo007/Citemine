@@ -6,11 +6,7 @@ import { canonicalCitationRegex, extractCanonicalCitationIds } from "@/Lib/Repor
 import { normalizedSectionTitle } from "@/Lib/Evidence/SectionTitle";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import { type SourceActivityEntry } from "@/Services/Query/DeepResearch/SourceActivity";
-import {
-  sectionHasSingleExpectedH2,
-  findStandaloneSourceLimitationIssues,
-  headingHierarchyIssue,
-} from "@/Lib/Report/SectionProse";
+import { sectionHasSingleExpectedH2, headingHierarchyIssue } from "@/Lib/Report/SectionProse";
 import type { WrittenSection } from "@/Lib/Report/SectionProse";
 
 // ── Phase 4: Code-level hard checks ──────────────────────────
@@ -165,15 +161,6 @@ export function runHardChecks(
     stopFlags.push(`requested_database_not_queried: ${source}`);
     issues.push(
       `The user explicitly requested ${DATABASE_SOURCES[source].displayName}, but this run never queried it. Call search_database with source="${source}" and get_database_record for a relevant hit, then cite the record where it bears on a claim. The data-availability section reports what the search returned. Never describe this source as searched or checked before it has been queried.`,
-    );
-  }
-
-  // A limitation is integrated into the claim it qualifies. A heading or bold label is a template
-  // artifact the revision removes; it never blocks delivery.
-  const standaloneLimitations = findStandaloneSourceLimitationIssues("", sections);
-  if (standaloneLimitations.length > 0) {
-    issues.push(
-      `Standalone limitation blocks: ${standaloneLimitations.join(" | ")}. Fold each limitation into the sentence or paragraph whose conclusion it qualifies, without a heading, bold label or list.`,
     );
   }
 

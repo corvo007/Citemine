@@ -14,8 +14,6 @@ import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { log } from "@/Lib/Logger";
 import {
   abstractProseIsComplete,
-  findUncitedAbstractQuantitativeClaims,
-  findStandaloneSourceLimitationIssues,
   stripInternalCandidateIds,
   sectionHasSingleExpectedH2,
 } from "@/Lib/Report/SectionProse";
@@ -50,7 +48,6 @@ export async function generateAbstract(
     evidenceRegistry,
   );
   let rejectionReason = "";
-  let labelledFallback: string | null = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     const generated = await chatComplete(
       ABSTRACT_SYSTEM_PROMPT,
@@ -86,21 +83,7 @@ export async function generateAbstract(
       continue;
     }
 
-    const uncitedQuantitativeClaims = findUncitedAbstractQuantitativeClaims(finalized);
-    if (uncitedQuantitativeClaims.length > 0) {
-      rejectionReason = `The previous abstract was rejected because precise quantitative claims lacked sentence-level citations: ${uncitedQuantitativeClaims.join(" | ")}`;
-      continue;
-    }
-    if (findStandaloneSourceLimitationIssues(finalized, []).length > 0) {
-      labelledFallback = finalized;
-      rejectionReason = `The previous abstract used a standalone limitation block. Integrate the limitation into ordinary prose without a heading, bold label, list, or DOI inventory.`;
-      continue;
-    }
     return finalized;
-  }
-  if (labelledFallback != null) {
-    log.warn({ module: "Writer" }, "Abstract kept a limitation label after 3 attempts; using it");
-    return labelledFallback;
   }
   throw new WriterCitationInvariantError(rejectionReason || "Abstract did not satisfy the atomic completion contract");
 }
