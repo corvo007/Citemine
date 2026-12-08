@@ -225,6 +225,13 @@ export interface CoCitationPlan {
   pool: number;
   /** Only works published in or after this year join the path; null for any year. */
   sinceYear: number | null;
+  /**
+   * When true, only works absent from the candidate pool/library count toward `limit` (used by DR
+   * pre-writing recall so already-ingested landmarks do not consume recall slots). When false or
+   * omitted, both in-pool and newly added works count toward `limit` (used by quick search so
+   * low-ranked in-pool classics still surface on the co-citation track).
+   */
+  missingOnly?: boolean;
 }
 
 /**

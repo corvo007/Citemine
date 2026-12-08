@@ -12,7 +12,6 @@ import { z } from "zod";
 import { getSettings } from "@/Services/Settings";
 import { resolveModel } from "@/Types/Settings";
 import { planQuery } from "@/Services/Query/QueryPlanner";
-import { buildEuropePmcQueries, buildArxivQueries } from "@/Providers/Search/QueryBuilder";
 import type { QueryPlan } from "@/Types/Query";
 
 type Check = { name: string; pass: (plan: QueryPlan) => boolean };
@@ -271,8 +270,6 @@ const results = await pMap(
       seconds,
       checks,
       plan,
-      europePmcQueries: buildEuropePmcQueries(plan),
-      arxivQueries: buildArxivQueries(plan),
     };
   },
   { concurrency: 3 },

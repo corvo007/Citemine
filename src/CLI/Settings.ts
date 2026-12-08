@@ -208,9 +208,7 @@ export function registerSettingsCommands(program: Command): void {
 
       // Online Search
       out(`\n${B}Online Search:${X}`);
-      out(
-        `  maxResults=${os.maxResults}  targetIngested=${os.targetIngested}  topCandidates=${os.topCandidates}  s2Recommendations=${String(os.s2Recommendations)}`,
-      );
+      out(`  maxResults=${os.maxResults}  targetIngested=${os.targetIngested}  topCandidates=${os.topCandidates}`);
       out(
         `  concurrency=${os.initialConcurrency}-${os.maxConcurrency}  stallThreshold=${os.stallThresholdMs}ms  overFetch=${os.overFetchMultiplier}x`,
       );

@@ -302,7 +302,6 @@ export const searchBodySchema = z.object({
   stallThresholdMs: z.number().int().positive().optional(),
   topCandidates: z.number().int().positive().optional(),
   acquisitionMode: z.enum(["fallback", "race"]).optional(),
-  s2Recommendations: z.boolean().optional(),
   /** Omit to keep the current value. */
   contactEmail: z.string().email("Invalid email format").or(z.literal("")).optional(),
   journalQuality: journalQualityConfigSchema.optional(),

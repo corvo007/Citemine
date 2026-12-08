@@ -4,8 +4,6 @@ import { http } from "@/Lib/HttpClient";
 import { urlHostname } from "@/Lib/Acquisition/UrlHost";
 import { parseYear } from "@/Lib/Paper/PublicationYear";
 import type { NormalizedPaper } from "@/Types/Retrieval";
-import { buildArxivQueries } from "@/Providers/Search/QueryBuilder";
-import { cascadeSearch } from "@/Providers/Search/CascadeSearch";
 import type { SearchAdapter } from "./Types";
 import { cleanAbstractText } from "@/Lib/Evidence/TextCleaning";
 import { retractedByTitle } from "@/Lib/Paper/WorkIdentity";
@@ -182,14 +180,5 @@ export function normalizeArxivEntry(p: ArxivEntry): NormalizedPaper {
 export const adapter: SearchAdapter<"arxiv"> = {
   async search(_config, _plan, plain, limit, signal) {
     return (await searchArxiv(plain, limit, signal)).map(normalizeArxivEntry);
-  },
-  async searchPlan(_config, plan, limit, _options, signal) {
-    const results = await cascadeSearch(
-      buildArxivQueries(plan),
-      (query) => searchArxiv(query, limit, signal),
-      limit,
-      (r) => r.arxivId,
-    );
-    return results.map(normalizeArxivEntry);
   },
 };

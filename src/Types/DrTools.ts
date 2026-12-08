@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { queryFiltersSchema } from "@/Types/Query";
+import { revisionDispositionSchema, type RevisionDisposition } from "@/Types/ReviewPlan";
 import { searchSourceSchema, SEARCH_SOURCES_DESCRIPTION } from "@/Types/MCP";
 
 // ── Tool Parameter Schemas ──────────────────────────────────
@@ -25,7 +26,7 @@ export const ingestPapersParamsSchema = z.object({
     .array(z.string())
     .min(1)
     .max(50)
-    .describe("Candidate IDs from search_online / get_references / find_similar (e.g. 'cand-1')"),
+    .describe("Candidate IDs from search_online / get_references (e.g. 'cand-1')"),
 });
 export type IngestPapersParams = z.infer<typeof ingestPapersParamsSchema>;
 
@@ -38,12 +39,6 @@ export const getReferencesParamsSchema = z.object({
   limit: z.number().int().positive().default(20).describe("Max results (default 20)"),
 });
 export type GetReferencesParams = z.infer<typeof getReferencesParamsSchema>;
-
-export const findSimilarParamsSchema = z.object({
-  paperId: z.string().min(1).describe("Paper ID of an ingested paper"),
-  limit: z.number().int().positive().default(10).describe("Max results (default 10)"),
-});
-export type FindSimilarParams = z.infer<typeof findSimilarParamsSchema>;
 
 export const searchLibraryBaseParamsSchema = z.object({
   query: z.string().min(1).describe("Natural language query to search the library"),
@@ -158,14 +153,7 @@ export const reviewDimensionOutputSchema = z.object({
   issues: z.array(reviewIssueSchema).default([]),
 });
 
-export const revisionDispositionSchema = z.object({
-  issueId: z.string().min(1),
-  status: z.enum(["accepted", "rejected", "unresolved"]),
-  rationale: z.string().min(1),
-  requiresEdit: z.boolean(),
-  targetSections: z.array(z.string()).default([]),
-});
-export type RevisionDisposition = z.infer<typeof revisionDispositionSchema>;
+export { revisionDispositionSchema, type RevisionDisposition };
 
 export const revisionDispositionsOutputSchema = z.object({
   dispositions: z.array(revisionDispositionSchema),

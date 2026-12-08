@@ -294,11 +294,10 @@ const ABSTRACT_SOURCE_ORDER: readonly string[] = [
   "biorxiv",
   "semantic_scholar",
   "semantic_scholar_internal",
-  "s2_recommendations",
   "crossref",
   "core",
   "openalex",
-] satisfies readonly (SearchProviderConfig["provider"] | "s2_recommendations")[];
+] satisfies readonly SearchProviderConfig["provider"][];
 
 /** The rank of the most trusted source a record's abstract came from; Infinity without an abstract. */
 function abstractRank(paper: NormalizedPaper): number {

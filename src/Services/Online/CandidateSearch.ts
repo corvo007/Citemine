@@ -3,14 +3,11 @@ import {
   enrichPapers,
   dedup,
   applyMetadataFiltersWithRelaxation,
-  annotateProvenance,
-  normalizeS2Paper,
   type NormalizedPaper,
 } from "@/Services/Online/SearchDispatch";
 import { fillIncompleteCandidates } from "@/Services/Online/IncompleteCandidates";
 import { findCoCitationPath, type CoCitationPath } from "@/Services/Online/CoCitation";
-import { getS2Recommendations } from "@/Providers/Clients/SemanticScholar";
-import { getSettings, searchProviderConfig } from "@/Services/Settings";
+import { getSettings } from "@/Services/Settings";
 import type { LiteraturePreference, QueryPlan, QueryFilters } from "@/Types/Query";
 import type { ProgressLine } from "@/Types/Progress";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
@@ -264,51 +261,6 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
     searchDeadlineAc.abort(deadlineAbort);
   }
   progress?.stage("search", "progress", `Search complete: ${completedProviders}/${searchStream.total} providers`);
-
-  // S2 recommendations on top-cited papers
-  if (config.s2Recommendations === true) {
-    const s2Seeds = allPapers
-      .filter((p): p is typeof p & { s2Id: string } => p.s2Id != null)
-      .sort((a, b) => (b.citationCount ?? 0) - (a.citationCount ?? 0))
-      .slice(0, 5)
-      .map((p) => p.s2Id);
-    if (s2Seeds.length === 0) {
-      tracer?.event("s2_recommendations_skip", { pid: PID.SEARCH, attrs: { reason: "no_s2_seeds" } });
-    } else {
-      const s2Tid = tracer?.allocateTid(PID.SEARCH, "s2_recommendations") ?? 0;
-      const s2Span = tracer?.startSpan("search:s2_recommendations", {
-        kind: "retriever",
-        pid: PID.SEARCH,
-        tid: s2Tid,
-        attrs: { seedCount: s2Seeds.length, seedPaperIds: s2Seeds },
-      });
-      try {
-        const s2Key = searchProviderConfig("semantic_scholar", config.searchProviders)?.apiKey;
-        const recs = await getS2Recommendations(s2Seeds, [], 20, s2Key);
-        const recPapers = recs.map(normalizeS2Paper);
-        annotateProvenance(recPapers, "s2_recommendations");
-        funnel?.upsertBatch(recPapers);
-        const novel = dedup(recPapers, seenDoi, seenTitle);
-        allPapers.push(...novel);
-        s2Span?.setAttr("resultCount", novel.length);
-        for (const [k, v] of Object.entries(summarizeProviderBatch(recPapers, 20))) {
-          s2Span?.setAttr(k, v);
-        }
-        s2Span?.end();
-        if (novel.length > 0) {
-          progress?.provider("s2_recommendations", "done", {
-            code: "provider_results",
-            message: `+${novel.length} papers`,
-            metrics: { count: novel.length },
-          });
-        }
-      } catch (err) {
-        s2Span?.setStatus("error");
-        s2Span?.end();
-        log.warn({ module: "Library" }, `S2 recommendations failed: ${err}`);
-      }
-    }
-  }
 
   // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- aborted is mutable across await boundaries
   if (signal?.aborted) return { ranked: [], coCited: [], tail: [] };

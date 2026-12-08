@@ -6,7 +6,7 @@ import type { PaperChunk } from "@/Types/Api";
 import { splitContextPrefix } from "@/Lib/Evidence/ContextPrefix";
 import { TIER_LABELS } from "@/Lib/Evidence/EvidenceScore";
 
-/** A paper search_online, get_references or find_similar returned, under its candidateId. */
+/** A paper search_online or get_references returned, under its candidateId. */
 export interface PaperEntry {
   candidateId?: string;
   inCorpus?: { paperId: string; fullText: boolean } | null;
@@ -96,7 +96,7 @@ function corpusLegend(papers: PaperEntry[]): string {
 }
 
 export function formatRefList(papers: PaperEntry[], direction: string): string {
-  const label = direction === "citations" ? "Citing papers" : direction === "similar" ? "Similar papers" : "References";
+  const label = direction === "citations" ? "Citing papers" : "References";
   const lines = papers.map((p, i) => {
     const ids = [p.doi != null ? `DOI:${p.doi}` : null, p.s2Id != null ? `S2:${p.s2Id}` : null]
       .filter(Boolean)
@@ -181,7 +181,7 @@ export function formatResolveAndIngestResult(result: IngestResult): string {
   }
   if (result.notFound.length > 0) {
     parts.push(
-      `Not found: ${result.notFound.join(", ")}. Use search_online, get_references, or find_similar first to get valid candidateIds.`,
+      `Not found: ${result.notFound.join(", ")}. Use search_online or get_references first to get valid candidateIds.`,
     );
   }
   if (result.failed.length > 0) {

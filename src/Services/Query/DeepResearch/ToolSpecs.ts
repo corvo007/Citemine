@@ -6,7 +6,6 @@ import {
   searchOnlineParamsSchema,
   ingestPapersParamsSchema,
   getReferencesParamsSchema,
-  findSimilarParamsSchema,
   searchLibraryBaseParamsSchema,
   searchLibraryParamsSchema,
   readPaperParamsSchema,
@@ -82,7 +81,7 @@ const TOOL_SEARCH_ONLINE: ToolSpec = {
 const TOOL_INGEST_PAPERS: ToolSpec = {
   name: "ingest_papers",
   description:
-    "Download, OCR, chunk, and embed selected candidate papers into the research library. Pass candidateIds from search_online / get_references / find_similar results. Use 'search_library' afterwards to find specific evidence within ingested papers.",
+    "Download, OCR, chunk, and embed selected candidate papers into the research library. Pass candidateIds from search_online / get_references results. Use 'search_library' afterwards to find specific evidence within ingested papers.",
   parameters: toParams(ingestPapersParamsSchema),
 };
 
@@ -91,13 +90,6 @@ const TOOL_GET_REFERENCES: ToolSpec = {
   description:
     "Get the reference list (backward citations) or citing papers (forward citations) of a paper. Returns candidate metadata; use ingest_papers to selectively add relevant ones.",
   parameters: toParams(getReferencesParamsSchema),
-};
-
-const TOOL_FIND_SIMILAR: ToolSpec = {
-  name: "find_similar",
-  description:
-    "Find semantically similar papers via recommendation API (not citation links). Returns candidate metadata; use ingest_papers to selectively add relevant ones.",
-  parameters: toParams(findSimilarParamsSchema),
 };
 
 const SEARCH_LIBRARY_BASE_DESCRIPTION =
@@ -240,7 +232,6 @@ export const RESEARCH_AGENT_TOOLS: ToolSpec[] = [
   TOOL_SEARCH_ONLINE,
   TOOL_INGEST_PAPERS,
   TOOL_GET_REFERENCES,
-  TOOL_FIND_SIMILAR,
   TOOL_SEARCH_CLINICAL_TRIALS,
   TOOL_GET_TRIAL_DETAILS,
   TOOL_GET_DRUG_LABEL,

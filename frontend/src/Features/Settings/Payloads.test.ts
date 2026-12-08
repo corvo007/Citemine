@@ -15,7 +15,7 @@ const retrieval: RetrievalConfig = {
 };
 
 describe("settings payload builders", () => {
-  it("builds the online search body with the contact email, journal quality and S2 recommendations", () => {
+  it("builds the online search body with the contact email and journal quality", () => {
     const onlineSearch: OnlineSearchConfig = {
       maxResults: 20,
       overFetchMultiplier: 2,
@@ -25,7 +25,6 @@ describe("settings payload builders", () => {
       stallThresholdMs: 15000,
       topCandidates: 10,
       acquisitionMode: "race",
-      s2Recommendations: true,
       searchProviders: [{ provider: "semantic_scholar", enabled: true, apiKey: "", timeoutMs: 15000 }],
       pdfSourceProviders: [{ provider: "oa_direct", enabled: true, skipHeadValidation: false }],
       downloadProviders: [{ provider: "fetch", enabled: true, timeoutMs: 30000 }],
@@ -50,7 +49,6 @@ describe("settings payload builders", () => {
       stallThresholdMs: 15000,
       topCandidates: 10,
       acquisitionMode: "race",
-      s2Recommendations: true,
       searchProviders: onlineSearch.searchProviders,
       pdfSourceProviders: onlineSearch.pdfSourceProviders,
       downloadProviders: onlineSearch.downloadProviders,

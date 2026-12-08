@@ -99,7 +99,7 @@ export function formatEvidenceBlocks(
   const footer =
     shortTags != null
       ? `\n\n---\nUse paperId for get_paper_details/get_references. Cite evidence in your report with the [E#] tag shown at the start of each result (e.g. [E1]) — copy it exactly.${scoreNote}`
-      : `\n\n---\nUse paperId for get_paper_details/get_references/find_similar. Use objectId (e.g. [ctx-xxxxxxxx]) for citations in reports.${scoreNote}`;
+      : `\n\n---\nUse paperId for get_paper_details/get_references. Use objectId (e.g. [ctx-xxxxxxxx]) for citations in reports.${scoreNote}`;
   const unitInstruction =
     shortTags != null
       ? " Results sharing sourceUnit are the same bibliographic paper and count once. A paper and registry sharing studyUnit are not independent confirmation."

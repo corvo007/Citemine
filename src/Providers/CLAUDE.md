@@ -4,7 +4,7 @@
 
 ## 自包含约束
 
-- **提供方之间禁止互相导入**：外部服务客户端（Europe PMC、Crossref、OpenAlex、Semantic Scholar、Drugs@FDA）统一置于 `Clients/`，提供方文件仅保留适配逻辑；当第二个提供方需要复用同一外部服务时，应先将客户端提取至 `Clients/`，不得直接导入原提供方。同类别的共享契约（`Types.ts`、`CascadeSearch.ts`、`QueryBuilder.ts`、FullText 选择器）不受此限。
+- **提供方之间禁止互相导入**：外部服务客户端（Europe PMC、Crossref、OpenAlex、Semantic Scholar、Drugs@FDA）统一置于 `Clients/`，提供方文件仅保留适配逻辑；当第二个提供方需要复用同一外部服务时，应先将客户端提取至 `Clients/`，不得直接导入原提供方。同类别的共享契约（`Types.ts`、FullText 选择器）不受此限。
 - **跨类别能力经由注册表注入**：如 PMDA 解析审评 PDF 时通过 `readPmda(id, extractPdf, signal)` 传入抽取能力，不得直接导入另一类别的提供方。
 - **提供方元数据集中声明于模式定义**：所有配置模式位于 `src/Types/ProviderSettings.ts`（前端经 `@/Types` 共用，故不置于本目录）。核心逻辑经 `Lib/ProviderRouting/ProviderFields.ts` 统一读取，不按名称硬编码分支：
   - 每个字段均须声明 `.default()`：默认值仅写于此，前端新建条目调用 `schema.parse({ provider })`；

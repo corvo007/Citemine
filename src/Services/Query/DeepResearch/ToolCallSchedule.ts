@@ -13,7 +13,6 @@ const CONCURRENT_SAFE_TOOLS = new Set([
   "get_paper_details",
   "get_corpus_overview",
   "get_references",
-  "find_similar",
   "database_guide",
   "search_database",
   "get_database_record",

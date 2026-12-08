@@ -6,14 +6,19 @@ import type { ReferenceLookupIds } from "@/Providers/References/Types";
 import type { NormalizedPaper } from "@/Types/Retrieval";
 import { log } from "@/Lib/Logger";
 
-export interface CoCitationPath {
+/** What the path needs of a pool member: to look its references up, and to tell whether a work is it. */
+export type CoCitationCandidate = Pick<NormalizedPaper, "doi" | "title" | "authors" | "year" | "isRetracted"> & {
+  s2Id?: string | null;
+};
+
+export interface CoCitationPath<T extends CoCitationCandidate = NormalizedPaper> {
   /** The works on the path, most cited first: candidates already in the pool, or works fetched for it. */
-  ranked: NormalizedPaper[];
+  ranked: (T | NormalizedPaper)[];
   /** The works on the path that were not candidates, to add to the pool. */
   added: NormalizedPaper[];
 }
 
-const NO_PATH: CoCitationPath = { ranked: [], added: [] };
+const NO_PATH: CoCitationPath<never> = { ranked: [], added: [] };
 
 /**
  * The second ranking path for online candidates: the works the candidates cite most often. The
@@ -21,12 +26,12 @@ const NO_PATH: CoCitationPath = { ranked: [], added: [] };
  * each names works by its own IDs. A source that fails, or knows too few of the candidates'
  * reference lists, passes to the next.
  */
-export async function findCoCitationPath(
-  candidates: readonly NormalizedPaper[],
+export async function findCoCitationPath<T extends CoCitationCandidate>(
+  candidates: readonly T[],
   /** How many works, and from what year, by the search's preference. */
   plan: CoCitationPlan,
   signal?: AbortSignal,
-): Promise<CoCitationPath> {
+): Promise<CoCitationPath<T>> {
   if (plan.limit === 0) return NO_PATH;
   const ids = candidates.map((p) => ({ doi: p.doi, s2Id: p.s2Id ?? null }));
   for (const source of referenceSources()) {
@@ -46,13 +51,13 @@ export async function findCoCitationPath(
 }
 
 /** The path from one source; null when it knows too few of the candidates' reference lists. */
-async function pathFrom(
+async function pathFrom<T extends CoCitationCandidate>(
   source: ReferenceSource,
-  candidates: readonly NormalizedPaper[],
+  candidates: readonly T[],
   ids: ReferenceLookupIds[],
   plan: CoCitationPlan,
   signal?: AbortSignal,
-): Promise<CoCitationPath | null> {
+): Promise<CoCitationPath<T> | null> {
   const references = [...(await source.adapter.referenceIds(ids, source.config, signal)).values()];
   const citing = references.filter((refs) => refs.length > 0).length;
   const path = rankByCoCitation(references, plan.pool);
@@ -73,17 +78,18 @@ async function pathFrom(
     source.config,
     signal,
   );
-  const byDoi = new Map<string, NormalizedPaper>();
-  const byTitle = new Map<string, NormalizedPaper[]>();
+  const byDoi = new Map<string, T>();
+  const byTitle = new Map<string, T[]>();
   for (const p of candidates) {
     if (p.doi != null) byDoi.set(p.doi.toLowerCase(), p);
     const key = workTitleKey(p.title);
     if (key != null) byTitle.set(key, [...(byTitle.get(key) ?? []), p]);
   }
-  const ranked: NormalizedPaper[] = [];
+  const ranked: (T | NormalizedPaper)[] = [];
   const added: NormalizedPaper[] = [];
+  const missingOnly = plan.missingOnly === true;
   for (const work of works) {
-    if (ranked.length === plan.limit) break;
+    if ((missingOnly ? added.length : ranked.length) === plan.limit) break;
     const candidate =
       byDoi.get(work.doi?.toLowerCase() ?? "") ??
       byTitle.get(workTitleKey(work.title) ?? "")?.find((p) => isSameWork(p, work));
@@ -92,8 +98,10 @@ async function pathFrom(
     // A work of unknown year is not taken for a recent one.
     const year = candidate?.year ?? work.year;
     if (plan.sinceYear != null && (year == null || year < plan.sinceYear)) continue;
-    if (candidate != null) ranked.push(candidate);
-    else {
+    if (candidate != null) {
+      if (missingOnly) continue;
+      ranked.push(candidate);
+    } else {
       added.push(work);
       ranked.push(work);
     }

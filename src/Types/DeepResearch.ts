@@ -25,7 +25,7 @@ export const deepResearchConfigSchema = z.object({
 });
 export type DeepResearchConfig = z.infer<typeof deepResearchConfigSchema>;
 
-// ── Search Candidate (returned by search_online, get_references, find_similar) ──
+// ── Search Candidate (returned by search_online, get_references) ──
 
 export const searchCandidateSchema = z.object({
   candidateId: z.string(),

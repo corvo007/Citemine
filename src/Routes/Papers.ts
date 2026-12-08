@@ -324,7 +324,7 @@ papersRoute.post(
         abstractOnly: [],
         notFound,
         failed: [],
-        message: "No candidates found. Use search_online, get_references, or find_similar first to get candidateIds.",
+        message: "No candidates found. Use search_online or get_references first to get candidateIds.",
       });
     }
 

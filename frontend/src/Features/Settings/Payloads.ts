@@ -29,7 +29,6 @@ export function buildSearchBody(
     stallThresholdMs: onlineSearch.stallThresholdMs,
     topCandidates: onlineSearch.topCandidates,
     acquisitionMode: onlineSearch.acquisitionMode,
-    s2Recommendations: onlineSearch.s2Recommendations,
     contactEmail,
     journalQuality,
   };

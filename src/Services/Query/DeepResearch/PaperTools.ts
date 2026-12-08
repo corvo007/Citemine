@@ -8,7 +8,6 @@ import type {
   searchOnlineParamsSchema,
   ingestPapersParamsSchema,
   getReferencesParamsSchema,
-  findSimilarParamsSchema,
   searchLibraryParamsSchema,
   readPaperParamsSchema,
   getPaperDetailsParamsSchema,
@@ -22,7 +21,6 @@ import {
   batchGetPaperSummaries,
   removePaperFromLibrary,
   readPaperChunks,
-  getWorkS2Id,
 } from "@/Services/Library/PaperRepository";
 import { getCorpusOverview as repoGetCorpusOverview } from "@/Services/Library/CorpusStats";
 import { addPaperToLibrary } from "@/Services/Library/Libraries";
@@ -33,9 +31,6 @@ import { getPaperReferences, getPaperCitations } from "@/Services/Library/Refere
 import { localRetrieval } from "@/Services/Query/LocalRetrieval";
 import { buildRetrieveResults } from "@/Services/Query/RetrievalResults";
 import { getLocalSearchConfigIdentity } from "@/Services/Query/LocalSearchPolicy";
-import { searchProviderConfig } from "@/Services/Settings";
-import { getS2Recommendations } from "@/Providers/Clients/SemanticScholar";
-import { normalizeS2Paper } from "@/Providers/Clients/SemanticScholar";
 import { limitChunksPerPaper } from "@/Lib/Evidence/EvidenceIdentity";
 import { log } from "@/Lib/Logger";
 import { dedupeQueries } from "@/Lib/Query/OnlineRankScoring";
@@ -140,6 +135,17 @@ export async function executeSearchOnline(
   return { candidates, diagnostics: degradations };
 }
 
+/**
+ * An embedding failure ends the run only when the service is down (auth failure recorded by the
+ * health tracker). A batch that timed out after its retries is a failure of that call's papers: they
+ * were removed by the pipeline and can be ingested again. Three researchers died on one such timeout
+ * in the 10-24 BNCT E2E and took the whole round with them.
+ */
+export function throwIfEmbeddingDown(embedFailed: boolean | undefined): void {
+  const embeddingDown = embedFailed === true ? getHealthStatus("embedding") : null;
+  if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
+}
+
 export async function executeIngestPapers(
   params: z.infer<typeof ingestPapersParamsSchema>,
   ctx: ToolContext,
@@ -158,7 +164,7 @@ export async function executeIngestPapers(
   if (papers.length === 0) {
     return (
       `No valid candidates found for IDs: ${params.candidateIds.slice(0, 3).join(", ")}${params.candidateIds.length > 3 ? "..." : ""}. ` +
-      `Candidate IDs come from search_online/get_references/find_similar results (e.g. "cand-abc123"), NOT from paperId or objectId. ` +
+      `Candidate IDs come from search_online/get_references results (e.g. "cand-abc123"), NOT from paperId or objectId. ` +
       `They expire after the search that produced them — re-run search_online if needed.`
     );
   }
@@ -177,12 +183,7 @@ export async function executeIngestPapers(
     ctx.signal,
     ctx.tracer,
   );
-  // An embedding failure ends the run only when the service is down (auth failure recorded by the
-  // health tracker). A batch that timed out after its retries is a failure of this call's papers: they
-  // were removed by the pipeline and can be ingested again. Three researchers died on one such timeout
-  // in the 10-24 BNCT E2E and took the whole round with them.
-  const embeddingDown = result.embedFailed === true ? getHealthStatus("embedding") : null;
-  if (embeddingDown != null) throw new ServiceDownError("embedding", embeddingDown);
+  throwIfEmbeddingDown(result.embedFailed);
   for (const paperId of result.ingested) ctx.ingestedPaperIds?.add(paperId);
   invalidateSearchLibraryCache(ctx.searchLibraryCache, [...result.ingested, ...result.skipped]);
   // This call's papers only, not the whole run library (ingest tags both lists into it).
@@ -271,29 +272,6 @@ export async function executeGetReferences(
     if (flags.length > 0) notes.set(candidate.candidateId, flags);
   });
   return { candidates, notes };
-}
-
-export async function executeFindSimilar(
-  params: z.infer<typeof findSimilarParamsSchema>,
-  ctx: ToolContext,
-): Promise<SearchCandidate[]> {
-  if (ctx.candidateCache == null) throw new InternalError("CandidateCache not initialized");
-
-  const s2Id = getWorkS2Id(params.paperId);
-  if (s2Id == null) {
-    throw new BadRequestError(
-      `Paper "${params.paperId}" has no Semantic Scholar ID or DOI — cannot find similar papers. ` +
-        `Try search_online with the paper's topic instead.`,
-    );
-  }
-
-  const apiKey = searchProviderConfig("semantic_scholar")?.apiKey;
-
-  const recs = await getS2Recommendations([s2Id], [], params.limit, apiKey, ctx.signal);
-  if (recs.length === 0) return [];
-
-  const normalized = recs.map((p) => normalizeS2Paper(p));
-  return ctx.candidateCache.addCandidates(normalized);
 }
 
 export async function executeSearchLibrary(

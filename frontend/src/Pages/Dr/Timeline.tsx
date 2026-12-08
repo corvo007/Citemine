@@ -406,6 +406,17 @@ function describePhase(
 ): { title: string; tone: Tone; body: ReactNode } {
   const text =
     typeof data.text === "string" ? <ClampedText text={data.text} className="leading-relaxed text-ink-2" /> : null;
+  if (data.phase === "recalling_co_cited") {
+    return { title: t("drTimeline.recallRunning", { count: data.considered ?? 0 }), tone: "neutral", body: null };
+  }
+  if (data.phase === "co_cited_recalled") {
+    const count = typeof data.ingested === "number" ? data.ingested : 0;
+    return {
+      title: count > 0 ? t("drTimeline.recallDone", { count }) : t("drTimeline.recallNone"),
+      tone: count > 0 ? "ok" : "neutral",
+      body: record,
+    };
+  }
   if (data.phase === "writing_boxes") return { title: t("drTimeline.boxesRunning"), tone: "neutral", body: null };
   if (data.phase === "writing_boxes_done") {
     const count = typeof data.insertedCount === "number" ? data.insertedCount : 0;

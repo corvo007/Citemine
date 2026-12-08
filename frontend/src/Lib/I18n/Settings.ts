@@ -120,8 +120,6 @@ export const settingsStrings = {
     fullTextFallbackPdf: "全文失败回退 PDF",
     skipImages: "跳过图片",
     skipImagesHint: "OCR 不提取图片，也不做图片向量",
-    s2Recommendations: "S2 推荐扩展",
-    s2RecommendationsHint: "从高被引的搜索结果出发，补充相关论文",
     retrievalDesc:
       "配置本地检索的混合权重、候选上限与重排阈值，以及回答读取段数与证据判读并发数。",
     ingestionDesc: "配置论文入库的正文提取策略，包括最小词数阈值、图片提取与 OCR 服务。",
@@ -386,8 +384,6 @@ export const settingsStrings = {
     fullTextFallbackPdf: "Fall back to PDF on full-text failure",
     skipImages: "Skip images",
     skipImagesHint: "OCR extracts no images and no image vectors are made",
-    s2Recommendations: "S2 recommendations",
-    s2RecommendationsHint: "Add related papers starting from highly cited search results",
     retrievalDesc:
       "Configure local retrieval fusion weights, candidate limits, rerank threshold, answer passage count, and evidence judge concurrency.",
     ingestionDesc:

@@ -12,7 +12,7 @@ export function paperIdentity(paper: NormalizedPaper): string {
 
 /**
  * Per-query cache mapping candidateId → NormalizedPaper.
- * search_online / get_references / find_similar store results here;
+ * search_online / get_references store results here;
  * ingest_papers retrieves full NormalizedPaper by candidateId.
  * It also counts, per referenced paper, how many of this run's ingested papers cite it: a paper that
  * several ingested papers share in their reference lists is a foundation of the field the run is

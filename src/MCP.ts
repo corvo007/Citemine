@@ -4,7 +4,7 @@
  * Launched via: citemine --mcp
  * Or configured in MCP client: { "command": "npx", "args": ["tsx", "src/MCP.ts"] }
  *
- * 22 tools + 3 prompts. All tools are synchronous (no polling) except browser_download.
+ * 21 tools + 3 prompts. All tools are synchronous (no polling) except browser_download.
  * A pure adapter — zero business logic, all calls go through daemonFetch. The paper and library tools
  * are here; the database, trial and FDA tools in MCP/DomainTools, the prompts in MCP/Prompts, and the
  * text the paper tools return in MCP/Format.
@@ -54,7 +54,7 @@ const server = new McpServer({
 instrumentMcpTools(server);
 
 /**
- * The candidates search_online, get_references and find_similar returned in this session, with their
+ * The candidates search_online and get_references returned in this session, with their
  * abstracts, so get_paper_details can show one the result listed without it.
  */
 const candidates = new BoundedMap<string, PaperEntry>(2000);
@@ -216,36 +216,14 @@ server.tool(
 );
 
 server.tool(
-  "find_similar",
-  "Find semantically similar papers via Semantic Scholar recommendations. Returns paper metadata — use ingest_papers to add relevant ones.",
-  {
-    paperId: z.string().min(1).describe("Paper ID"),
-    limit: z.number().int().positive().max(100).default(10).describe("Max results"),
-  },
-  async ({ paperId, limit }, extra) => {
-    try {
-      await ensureDaemon();
-      const result = await daemonFetch<{ papers: PaperEntry[] }>(`/api/papers/${paperId}/similar?limit=${limit}`, {
-        signal: extra.signal,
-      });
-      if (result.papers.length === 0) return ok("No similar papers found. Try get_references instead.");
-      rememberCandidates(result.papers);
-      return ok(formatRefList(result.papers, "similar"));
-    } catch (err) {
-      return fail(err);
-    }
-  },
-);
-
-server.tool(
   "ingest_papers",
-  "Download full text, OCR, chunk, and embed papers into the library. Papers already in the corpus are added to the library as they are, without downloading again. Pass candidateIds from search_online / get_references / find_similar results. Max 3 per call. Takes 10-60s per batch. If candidateIds are not found, search first.",
+  "Download full text, OCR, chunk, and embed papers into the library. Papers already in the corpus are added to the library as they are, without downloading again. Pass candidateIds from search_online / get_references results. Max 3 per call. Takes 10-60s per batch. If candidateIds are not found, search first.",
   {
     candidateIds: z
       .array(z.string())
       .min(1)
       .max(3)
-      .describe("Candidate IDs from search_online / get_references / find_similar (e.g. 'cand-a1b2c3d4')"),
+      .describe("Candidate IDs from search_online / get_references (e.g. 'cand-a1b2c3d4')"),
     libraryId: z
       .string()
       .min(1)
@@ -375,7 +353,7 @@ server.tool(
 
 server.tool(
   "get_paper_details",
-  "Get complete metadata for a paper: title, authors, journal, IF, quartile, citation count, abstract. Zero cost (local DB query). Also takes a candidateId from search_online, get_references or find_similar, to read that candidate's abstract before deciding to ingest it.",
+  "Get complete metadata for a paper: title, authors, journal, IF, quartile, citation count, abstract. Zero cost (local DB query). Also takes a candidateId from search_online or get_references, to read that candidate's abstract before deciding to ingest it.",
   {
     paperId: z
       .string()

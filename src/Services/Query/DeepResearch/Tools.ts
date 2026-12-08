@@ -8,7 +8,6 @@ import {
   searchOnlineParamsSchema,
   ingestPapersParamsSchema,
   getReferencesParamsSchema,
-  findSimilarParamsSchema,
   searchLibraryParamsSchema,
   readPaperParamsSchema,
   READ_PAPER_MAX_CHUNKS,
@@ -45,7 +44,6 @@ import {
   formatCandidateList,
   executeIngestPapers,
   executeGetReferences,
-  executeFindSimilar,
   executeSearchLibrary,
   executeReadPaper,
   executeGetPaperDetails,
@@ -151,17 +149,6 @@ async function runTool(call: ToolCall, ctx: ToolContext): Promise<{ result: stri
         };
       }
       return { result: formatCandidateList(candidates, notes), isTerminal: false };
-    }
-    case "find_similar": {
-      const params = parseLlmArgs(findSimilarParamsSchema, args);
-      const candidates = await executeFindSimilar(params, ctx);
-      if (candidates.length === 0) {
-        return {
-          result: "No similar papers found. Try get_references instead, or search_online with different queries.",
-          isTerminal: false,
-        };
-      }
-      return { result: formatCandidateList(candidates), isTerminal: false };
     }
     case "search_library": {
       const params = parseLlmArgs(searchLibraryParamsSchema, args);

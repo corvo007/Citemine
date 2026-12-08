@@ -26,6 +26,7 @@ import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { runResearchAgent } from "./ResearchAgent";
 import { runEvaluator } from "./Evaluator";
 import { runWriter } from "./Writer";
+import { recallCoCitedWorks } from "./CoCitedRecall";
 import { drCheckpointSchema, type DrCheckpoint, type DrCheckpointPayload } from "@/Types/DrCheckpoints";
 import {
   type ResearchStatus,
@@ -405,13 +406,29 @@ export async function deepResearchExecute(
           ));
 
         if (resumedEvaluation == null) {
-          unresolvedClaimLedger = updateUnresolvedClaimLedger(unresolvedClaimLedger, evaluation, libraryId);
+          unresolvedClaimLedger = updateUnresolvedClaimLedger(
+            unresolvedClaimLedger,
+            evaluation,
+            libraryId,
+            evidenceRegistry,
+          );
           emitCheckpoint(round, { stage: "evaluation_done", evaluation });
         }
         const unresolvedWork = groupVerificationWork(unresolvedClaimLedger);
         const hasBlockingSourceGap = unresolvedWork.some((work) => work.blocking);
 
         if ((evaluation.sufficient && !hasBlockingSourceGap) || round === drConfig.maxRounds - 1) {
+          // ⑤a Works the library's papers cite most that the researchers never reached: in the library
+          // before the outline lists it. A run resumed in the writing stage did this before it began.
+          if (!(resumedRound && resumeFrom.stage === "writing")) {
+            await recallCoCitedWorks({
+              libraryId,
+              emit: emitDrEvent,
+              searchLibraryCache,
+              tracer,
+              signal,
+            });
+          }
           // ⑤ Writer — build structured handoff from Evaluator + Researcher outputs
           const handoff = buildWriterHandoff(
             question,

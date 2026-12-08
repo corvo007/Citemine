@@ -108,13 +108,6 @@ export function SearchSection({
           </div>
           <div className="grid grid-cols-1 gap-2 rounded-lg border border-line bg-paper/50 p-3.5 sm:grid-cols-2">
             <CheckboxField
-              label={t("settings.s2Recommendations")}
-              hint={t("settings.s2RecommendationsHint")}
-              className="sm:col-span-2"
-              checked={onlineSearch.s2Recommendations}
-              onChange={(s2Recommendations) => setOnlineSearch({ ...onlineSearch, s2Recommendations })}
-            />
-            <CheckboxField
               label={t("settings.enableFullTextApi")}
               checked={onlineSearch.fullText.enabled}
               onChange={(enabled) =>

@@ -75,6 +75,7 @@ const SILENT_PHASES = new Set(["stats", "writing_outline", "writing_sections"]);
  * place by the phase that ends them, keyed here by the phase that started them.
  */
 const PHASE_STARTS: Partial<Record<string, string>> = {
+  co_cited_recalled: "recalling_co_cited",
   writing_boxes_done: "writing_boxes",
   writing_abstract_done: "writing_abstract",
   writing_availability_done: "writing_abstract",
