@@ -173,10 +173,12 @@ function trackSettingsChange(before: unknown, after: StoredSettings, needsReinde
     if (JSON.stringify(a) === JSON.stringify(b)) return;
     const objA = a != null && typeof a === "object" ? Object.entries(a) : null;
     const objB = b != null && typeof b === "object" ? Object.entries(b) : null;
-    if (objA != null && objB != null) {
-      const keys = new Set([...objA.map(([k]) => k), ...objB.map(([k]) => k)]);
-      const mapA = new Map(objA);
-      const mapB = new Map(objB);
+    // An added or removed provider is compared field by field too: as one value, its key would be sent
+    // whole, and a removed key is no longer among the configured values the scrubber replaces.
+    if (objA != null || objB != null) {
+      const mapA = new Map(objA ?? []);
+      const mapB = new Map(objB ?? []);
+      const keys = new Set([...mapA.keys(), ...mapB.keys()]);
       for (const key of keys) walk(mapA.get(key), mapB.get(key), path.length > 0 ? `${path}.${key}` : key);
       return;
     }
