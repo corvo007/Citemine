@@ -1,13 +1,8 @@
 /** Unverified source claims across DR rounds: grouping them into verification work and keeping the unresolved ledger. */
 
-import { getPaperExternalIds, getPaperMetadata } from "@/Services/Library/PaperRepository";
-import {
-  uniqueMandatorySections,
-  type EvaluationResult,
-  type UnverifiedClaim,
-  type VerificationTarget,
-  type MandatoryDisclosureSection,
-} from "@/Types/DeepResearch";
+import { listUsableLibraryExternalIds } from "@/Services/Library/PaperRepository";
+import { normalizeEvidenceDoi, normalizeEvidencePmid } from "@/Lib/Evidence/EvidenceIdentity";
+import type { DrEvidenceItem, EvaluationResult, UnverifiedClaim, VerificationTarget } from "@/Types/DeepResearch";
 
 export interface VerificationWork {
   id: string;
@@ -18,27 +13,10 @@ export interface VerificationWork {
   reasons: string[];
   blocking: boolean;
   materiality?: "main_conclusion" | "section_only";
-  mandatorySections: MandatoryDisclosureSection[];
 }
 
 export function normalizeWhitespace(value: string): string {
   return value.trim().replace(/\s+/g, " ");
-}
-
-function normalizeDoi(value: string): string {
-  return value
-    .trim()
-    .replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")
-    .replace(/^doi:\s*/i, "")
-    .replace(/[.,;]+$/u, "")
-    .toLowerCase();
-}
-
-function normalizePmid(value: string): string {
-  return value
-    .trim()
-    .replace(/^pmid:\s*/i, "")
-    .replace(/\s+/g, "");
 }
 
 function normalizeNctId(value: string): string {
@@ -48,8 +26,8 @@ function normalizeNctId(value: string): string {
 function normalizeVerificationTarget(target: VerificationTarget): VerificationTarget {
   return {
     entity: target.entity,
-    doi: target.doi != null ? normalizeDoi(target.doi) : undefined,
-    pmid: target.pmid != null ? normalizePmid(target.pmid) : undefined,
+    doi: normalizeEvidenceDoi(target.doi) ?? undefined,
+    pmid: normalizeEvidencePmid(target.pmid) ?? undefined,
     nctId: target.nctId != null ? normalizeNctId(target.nctId) : undefined,
   };
 }
@@ -109,7 +87,6 @@ export function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWo
         reasons: claim.reason != null ? [claim.reason] : [],
         blocking: claim.blocking === true,
         materiality: claim.materiality,
-        mandatorySections: uniqueMandatorySections(claim.mandatorySections),
         aliases: new Set(aliases),
       };
       groups.push(group);
@@ -125,9 +102,6 @@ export function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWo
         group.reasons.push(...duplicate.reasons.filter((value) => !primaryGroup.reasons.includes(value)));
         group.blocking ||= duplicate.blocking;
         if (duplicate.materiality === "main_conclusion") group.materiality = "main_conclusion";
-        group.mandatorySections.push(
-          ...duplicate.mandatorySections.filter((value) => !primaryGroup.mandatorySections.includes(value)),
-        );
         for (const alias of duplicate.aliases) group.aliases.add(alias);
         groups.splice(groups.indexOf(duplicate), 1);
       }
@@ -140,9 +114,6 @@ export function groupVerificationWork(claims: UnverifiedClaim[]): VerificationWo
       if (claim.reason != null && !group.reasons.includes(claim.reason)) group.reasons.push(claim.reason);
       group.blocking ||= claim.blocking === true;
       if (claim.materiality === "main_conclusion") group.materiality = "main_conclusion";
-      for (const section of uniqueMandatorySections(claim.mandatorySections)) {
-        if (!group.mandatorySections.includes(section)) group.mandatorySections.push(section);
-      }
       for (const alias of aliases) group.aliases.add(alias);
     }
     for (const alias of group.aliases) aliasToGroup.set(alias, group);
@@ -160,7 +131,6 @@ export function verificationWorkToClaim(work: VerificationWork): UnverifiedClaim
     target: work.target,
     affectedClaims: work.affectedClaims.length > 0 ? work.affectedClaims : undefined,
     materiality: work.materiality,
-    mandatorySections: work.mandatorySections.length > 0 ? work.mandatorySections : undefined,
   };
 }
 
@@ -169,36 +139,53 @@ export function targetsOverlap(left: VerificationTarget, right: VerificationTarg
   return verificationTargetAliases(left).some((alias) => rightAliases.has(alias));
 }
 
-function paperResolvesPublicationTarget(paperId: string, target: VerificationTarget, libraryId: string): boolean {
-  if (target.entity !== "publication") return false;
-  const paper = getPaperMetadata(paperId, libraryId);
-  if (paper == null || (!paper.fullTextAvailable && (paper.abstract?.trim().length ?? 0) === 0)) return false;
-  const ids = getPaperExternalIds(paperId, libraryId);
-  if (ids == null) return false;
-
-  const comparisons: boolean[] = [];
-  if (target.doi != null && ids.doi != null) comparisons.push(normalizeDoi(target.doi) === normalizeDoi(ids.doi));
-  if (target.pmid != null && ids.pmid != null) comparisons.push(normalizePmid(target.pmid) === normalizePmid(ids.pmid));
-  return comparisons.length > 0 && comparisons.every(Boolean);
-}
-
 export function updateUnresolvedClaimLedger(
   existing: UnverifiedClaim[],
   evaluation: EvaluationResult,
   libraryId: string,
+  evidenceRegistry?: ReadonlyMap<string, DrEvidenceItem>,
 ): UnverifiedClaim[] {
-  const resolvedTargets = (evaluation.resolvedVerificationTargets ?? [])
-    .filter((resolution) =>
-      resolution.evidencePaperIds.some((paperId) =>
-        paperResolvesPublicationTarget(paperId, resolution.target, libraryId),
-      ),
-    )
-    .map((resolution) => resolution.target);
-  const retained = existing.filter((claim) => {
+  const usableDois = new Set<string>();
+  const usablePmids = new Set<string>();
+  const trialNctIds = new Set<string>();
+
+  for (const row of listUsableLibraryExternalIds(libraryId)) {
+    const doi = normalizeEvidenceDoi(row.doi);
+    const pmid = normalizeEvidencePmid(row.pmid);
+    if (doi != null) usableDois.add(doi);
+    if (pmid != null) usablePmids.add(pmid);
+  }
+  for (const item of evidenceRegistry?.values() ?? []) {
+    if (item.kind === "paper_chunk") {
+      const doi = normalizeEvidenceDoi(item.result.doi);
+      const pmid = normalizeEvidencePmid(item.result.pmid);
+      if (doi != null) usableDois.add(doi);
+      if (pmid != null) usablePmids.add(pmid);
+    } else if (item.kind === "clinical_trial") {
+      trialNctIds.add(normalizeNctId(item.nctId));
+    }
+  }
+
+  const isTargetInCorpus = (target: VerificationTarget): boolean => {
+    if (target.entity === "trial") {
+      return target.nctId != null && trialNctIds.has(normalizeNctId(target.nctId));
+    }
+    const doi = normalizeEvidenceDoi(target.doi);
+    const pmid = normalizeEvidencePmid(target.pmid);
+    const matches = [doi != null ? usableDois.has(doi) : null, pmid != null ? usablePmids.has(pmid) : null].filter(
+      (matched): matched is boolean => matched != null,
+    );
+    return matches.length > 0 && matches.some(Boolean);
+  };
+
+  const current = evaluation.unverifiedClaims ?? [];
+  const retainedTargets = existing.filter((claim) => {
     const target = claim.target;
-    return target == null || !resolvedTargets.some((resolvedTarget) => targetsOverlap(target, resolvedTarget));
+    if (target == null) return false;
+    if (current.some((next) => next.target != null && targetsOverlap(target, next.target))) return false;
+    return !isTargetInCorpus(target);
   });
-  return [...retained, ...(evaluation.unverifiedClaims ?? [])];
+  return groupVerificationWork([...retainedTargets, ...current]).map(verificationWorkToClaim);
 }
 
 export function formatVerificationTarget(target: VerificationTarget | undefined): string {

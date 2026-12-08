@@ -107,16 +107,6 @@ export const verificationTargetSchema = z
   });
 export type VerificationTarget = z.infer<typeof verificationTargetSchema>;
 
-const mandatoryDisclosureSectionSchema = z.enum(["abstract", "discussion"]);
-const mandatoryDisclosureSectionsSchema = z.array(mandatoryDisclosureSectionSchema).optional();
-export type MandatoryDisclosureSection = z.infer<typeof mandatoryDisclosureSectionSchema>;
-
-export function uniqueMandatorySections(
-  sections: readonly MandatoryDisclosureSection[] | undefined,
-): MandatoryDisclosureSection[] {
-  return [...new Set(sections ?? [])];
-}
-
 /** A claim that still needs source verification before or during synthesis. */
 export const unverifiedClaimSchema = z
   .object({
@@ -131,20 +121,8 @@ export const unverifiedClaimSchema = z
     affectedClaims: z.array(z.string().trim().min(1)).optional(),
     /** Main-conclusion gaps must remain visible beyond the local evidence paragraph. */
     materiality: z.enum(["main_conclusion", "section_only"]).optional(),
-    /** High-salience report locations where the limitation must be carried forward. */
-    mandatorySections: mandatoryDisclosureSectionsSchema,
   })
   .superRefine((claim, ctx) => {
-    if (
-      (claim.mandatorySections?.length ?? 0) > 0 &&
-      (claim.blocking !== true || claim.materiality !== "main_conclusion")
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["mandatorySections"],
-        message: "mandatorySections are reserved for blocking main-conclusion source gaps",
-      });
-    }
     if (claim.blocking !== true) return;
     if (claim.verificationQuery == null) {
       ctx.addIssue({ code: "custom", message: "Blocking claim requires an exact verificationQuery" });
@@ -154,13 +132,6 @@ export const unverifiedClaimSchema = z
     }
   });
 export type UnverifiedClaim = z.infer<typeof unverifiedClaimSchema>;
-
-export const resolvedVerificationTargetSchema = z.object({
-  target: verificationTargetSchema,
-  /** Cite-ready corpus papers that resolve this exact target. */
-  evidencePaperIds: z.array(z.string().trim().min(1)).min(1),
-});
-export type ResolvedVerificationTarget = z.infer<typeof resolvedVerificationTargetSchema>;
 
 /** Evaluator: one todo item per sub-question (with Extended CoVe) */
 export const evaluatorTodoOutputSchema = z.object({
@@ -201,7 +172,6 @@ export const evaluatorTodoOutputSchema = z.object({
   // Claims with no independent corroboration → next-round research tasks
   // LLM output is probabilistic — all fields optional to avoid parse failures blocking evaluation
   unverifiedClaims: z.array(unverifiedClaimSchema).optional(),
-  resolvedVerificationTargets: z.array(resolvedVerificationTargetSchema).optional(),
 });
 
 // ── Writer Outline Schema ──────────────────────────────────
@@ -645,7 +615,6 @@ export const evaluationResultSchema = z.object({
     .optional(),
   // Claims lacking independent corroboration → next-round research tasks
   unverifiedClaims: z.array(unverifiedClaimSchema).optional(),
-  resolvedVerificationTargets: z.array(resolvedVerificationTargetSchema).optional(),
 });
 export type EvaluationResult = z.infer<typeof evaluationResultSchema>;
 

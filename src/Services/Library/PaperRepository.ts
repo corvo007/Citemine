@@ -180,18 +180,21 @@ export function getPaperMetadata(paperId: string, libraryId: string | string[] |
   return { ...mapRowToPaperMetadata(work, jq), addedAt: work.addedAt };
 }
 
-/** Canonical external identifiers used to verify that an Evaluator resolved the exact source. */
-export function getPaperExternalIds(
-  paperId: string,
-  libraryId: string,
-): { doi: string | null; pmid: string | null } | null {
-  return (
-    db
-      .select({ doi: works.doi, pmid: works.pmid })
-      .from(works)
-      .where(and(eq(works.id, paperId), inArray(works.id, worksInLibrary(libraryId))))
-      .get() ?? null
-  );
+/** Canonical external identifiers of papers in the library that carry usable text (full text or abstract). */
+export function listUsableLibraryExternalIds(libraryId: string): Array<{ doi: string | null; pmid: string | null }> {
+  return db
+    .select({
+      doi: works.doi,
+      pmid: works.pmid,
+      fulltextSource: works.fulltextSource,
+      embeddingStatus: works.embeddingStatus,
+      abstract: works.abstract,
+    })
+    .from(works)
+    .where(inArray(works.id, worksInLibrary(libraryId)))
+    .all()
+    .filter((row) => hasFullText(row) || (cleanAbstractText(row.abstract)?.trim().length ?? 0) > 0)
+    .map(({ doi, pmid }) => ({ doi, pmid }));
 }
 
 export function getPaperFileResource(

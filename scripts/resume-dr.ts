@@ -20,7 +20,7 @@ import type {
   UnverifiedClaim,
   WriterHandoff,
 } from "@/Types/DeepResearch";
-import { uniqueMandatorySections, unverifiedClaimSchema, persistedWriterOutlineSchema } from "@/Types/DeepResearch";
+import { unverifiedClaimSchema, persistedWriterOutlineSchema } from "@/Types/DeepResearch";
 import type { RetrieveResult } from "@/Types/Library";
 import { getCorpusOverview } from "@/Services/Library/CorpusStats";
 import { getSettings } from "@/Services/Settings";
@@ -226,17 +226,9 @@ function nonEmptyString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
 }
 
-function canonicalizeRecoveredClaim(claim: UnverifiedClaim): UnverifiedClaim {
-  const mandatorySections = uniqueMandatorySections(claim.mandatorySections);
-  return {
-    ...claim,
-    mandatorySections: mandatorySections.length > 0 ? mandatorySections : undefined,
-  };
-}
-
 function recoverUnverifiedClaim(value: unknown): UnverifiedClaim | null {
   const current = unverifiedClaimSchema.safeParse(value);
-  if (current.success) return canonicalizeRecoveredClaim(current.data);
+  if (current.success) return current.data;
 
   const legacy = asRecord(value);
   const claim = nonEmptyString(legacy?.["claim"]);
@@ -268,9 +260,8 @@ function recoverUnverifiedClaim(value: unknown): UnverifiedClaim | null {
     target,
     affectedClaims: [claim],
     materiality: blocking ? "main_conclusion" : "section_only",
-    mandatorySections: blocking ? ["abstract", "discussion"] : undefined,
   });
-  return migrated.success ? canonicalizeRecoveredClaim(migrated.data) : null;
+  return migrated.success ? migrated.data : null;
 }
 
 function oneDistinct(label: string, values: Array<string | undefined>): string | undefined {
@@ -834,7 +825,7 @@ function dedupeUnverifiedClaims(claims: UnverifiedClaim[]): UnverifiedClaim[] {
             : `pmid:${claim.target.pmid ?? claim.claim.trim().toLowerCase()}`;
     const existing = merged.get(key);
     if (existing == null) {
-      merged.set(key, canonicalizeRecoveredClaim(claim));
+      merged.set(key, claim);
       continue;
     }
     merged.set(key, {
@@ -848,10 +839,6 @@ function dedupeUnverifiedClaims(claims: UnverifiedClaim[]): UnverifiedClaim[] {
         existing.materiality === "main_conclusion" || claim.materiality === "main_conclusion"
           ? "main_conclusion"
           : (existing.materiality ?? claim.materiality),
-      mandatorySections: uniqueMandatorySections([
-        ...(existing.mandatorySections ?? []),
-        ...(claim.mandatorySections ?? []),
-      ]),
     });
   }
   return [...merged.values()];
@@ -1342,7 +1329,7 @@ try {
       unresolvedSourceClaims,
     );
     unresolvedSourceClaims = dedupeUnverifiedClaims(
-      updateUnresolvedClaimLedger(unresolvedSourceClaims, evaluation, LIBRARY_ID),
+      updateUnresolvedClaimLedger(unresolvedSourceClaims, evaluation, LIBRARY_ID, evidenceRegistry),
     );
 
     console.log(

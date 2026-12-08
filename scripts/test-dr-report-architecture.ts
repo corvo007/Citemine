@@ -78,7 +78,7 @@ import {
 } from "@/Services/Query/DeepResearch/ReviewPrompts";
 import { buildPositionalTaskInstructions, formatOutlineMap } from "@/Services/Query/DeepResearch/WriterMaterials";
 import { findBracketedSectionCrossReferences } from "@/Services/Query/DeepResearch/WriterHardChecks";
-import { hasMainConclusionSourceGap } from "@/Lib/Report/SourceClaims";
+import { hasMainConclusionSourceGap, formatUnresolvedSourceClaims } from "@/Lib/Report/SourceClaims";
 import { remapShortCitationsStrict } from "@/Lib/Report/CitationMapping";
 import {
   deduplicateChapterBilingualAbbreviations,
@@ -678,25 +678,47 @@ check(
 );
 
 console.log("\n=== 2. Mandatory disclosure locations ===");
-check(
-  "a conclusion disclosure location is rejected: discussion is the one terminal section",
-  !unverifiedClaimSchema.safeParse({
-    claim: "Primary publication is unavailable",
-    verificationQuery: "10.1000/example",
-    blocking: true,
-    target: { entity: "publication", doi: "10.1000/example" },
-    materiality: "main_conclusion",
-    mandatorySections: ["abstract", "discussion", "conclusion"],
-  }).success,
-);
-
-const sectionOnlyWithMandatory = unverifiedClaimSchema.safeParse({
+const mainBlockingClaim = unverifiedClaimSchema.parse({
+  claim: "Primary publication is unavailable",
+  verificationQuery: "10.1000/example",
+  blocking: true,
+  target: { entity: "publication", doi: "10.1000/example" },
+  materiality: "main_conclusion",
+});
+const sectionOnlyClaim = unverifiedClaimSchema.parse({
   claim: "Local evidence gap",
   blocking: false,
   materiality: "section_only",
-  mandatorySections: ["discussion"],
 });
-check("section-only claim cannot request terminal disclosure", !sectionOnlyWithMandatory.success);
+const legacyClaim = unverifiedClaimSchema.safeParse({
+  claim: "Legacy blocking claim",
+  verificationQuery: "10.1000/legacy",
+  blocking: true,
+  target: { entity: "publication", doi: "10.1000/legacy" },
+  materiality: "main_conclusion",
+  mandatorySections: ["abstract", "discussion"],
+});
+const disclosureTextMain = formatUnresolvedSourceClaims({
+  question: "Q",
+  researchSummaries: [],
+  evaluatorAssessment: "",
+  corpusOverview: { totalPapers: 1, fullTextRate: 1, yearRange: [2020, 2025], topJournals: [] },
+  unresolvedSourceClaims: [mainBlockingClaim],
+});
+const disclosureTextLocal = formatUnresolvedSourceClaims({
+  question: "Q",
+  researchSummaries: [],
+  evaluatorAssessment: "",
+  corpusOverview: { totalPapers: 1, fullTextRate: 1, yearRange: [2020, 2025], topJournals: [] },
+  unresolvedSourceClaims: [sectionOnlyClaim],
+});
+check(
+  "mandatory disclosure locations are derived solely from blocking main-conclusion status and legacy mandatorySections strips cleanly",
+  disclosureTextMain.includes("Mandatory disclosure locations: abstract, discussion.") &&
+    !disclosureTextLocal.includes("Mandatory disclosure locations:") &&
+    legacyClaim.success &&
+    !("mandatorySections" in legacyClaim.data),
+);
 
 let claimJsonSchemaWorks = true;
 try {

@@ -4,7 +4,6 @@ import { EVALUATOR_TOOLS, resolveTools } from "@/Services/Query/DeepResearch/Too
 import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import {
   evaluatorTodoOutputSchema,
-  resolvedVerificationTargetSchema,
   type EvaluationResult,
   type ResearchStatus,
   type ResearchTask,
@@ -17,24 +16,6 @@ import { TodoState, emitTodoPlan } from "./TodoState";
 import { log } from "@/Lib/Logger";
 import { parseLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { domainSourcesInPlay, formatSourceActivity } from "./SourceActivity";
-
-function sanitizeEvaluatorTodoOutput(output: unknown, dimensionId: string): unknown {
-  if (typeof output !== "object" || output == null || Array.isArray(output)) return output;
-  const record = output as Record<string, unknown>;
-  const rawResolvedTargets = record["resolvedVerificationTargets"];
-  if (!Array.isArray(rawResolvedTargets)) return output;
-
-  const validResolvedTargets = rawResolvedTargets.filter(
-    (candidate) => resolvedVerificationTargetSchema.safeParse(candidate).success,
-  );
-  if (validResolvedTargets.length !== rawResolvedTargets.length) {
-    log.warn(
-      { module: "Evaluator" },
-      `Ignored ${rawResolvedTargets.length - validResolvedTargets.length} malformed resolved verification target(s) for "${dimensionId}"; unresolved ledger entries remain open`,
-    );
-  }
-  return { ...record, resolvedVerificationTargets: validResolvedTargets };
-}
 
 export async function runEvaluator(
   question: string,
@@ -65,8 +46,7 @@ export async function runEvaluator(
   const evaluatorCtx: ToolContext = {
     ...ctx,
     todoState,
-    todoOutputValidator: (itemId, output) =>
-      parseLlmArgs(evaluatorTodoOutputSchema, sanitizeEvaluatorTodoOutput(output, itemId)),
+    todoOutputValidator: (_itemId, output) => parseLlmArgs(evaluatorTodoOutputSchema, output),
   };
 
   const domainSources = domainSourcesInPlay(question, ctx.evidenceRegistry ?? new Map());
@@ -162,7 +142,6 @@ function extractEvaluation(todoState: TodoState, evaluationDimensions?: Research
   const conflicts: Array<{ claim: string; papers: string[] }> = [];
   const verifiedClaims: Array<{ claim: string; corroboratingPaperIds: string[] }> = [];
   const unverifiedClaims: UnverifiedClaim[] = [];
-  const resolvedVerificationTargets: NonNullable<EvaluationResult["resolvedVerificationTargets"]> = [];
   const allKeyPaperIds = new Set<string>();
 
   let parsedCount = 0;
@@ -189,7 +168,7 @@ function extractEvaluation(todoState: TodoState, evaluationDimensions?: Research
       continue;
     }
 
-    const parsed = evaluatorTodoOutputSchema.safeParse(sanitizeEvaluatorTodoOutput(item.output, dimension.id));
+    const parsed = evaluatorTodoOutputSchema.safeParse(item.output);
     if (!parsed.success) {
       log.warn(
         { module: "Evaluator" },
@@ -226,9 +205,6 @@ function extractEvaluation(todoState: TodoState, evaluationDimensions?: Research
     // Extended CoVe: collect verified/unverified claims
     if (data.verifiedClaims != null) verifiedClaims.push(...data.verifiedClaims);
     if (data.unverifiedClaims != null) unverifiedClaims.push(...data.unverifiedClaims);
-    if (data.resolvedVerificationTargets != null) {
-      resolvedVerificationTargets.push(...data.resolvedVerificationTargets);
-    }
   }
 
   if (parsedCount === 0 && stableDimensions.length === 0) return null;
@@ -267,7 +243,6 @@ function extractEvaluation(todoState: TodoState, evaluationDimensions?: Research
     keyPaperIds: allKeyPaperIds.size > 0 ? [...allKeyPaperIds] : undefined,
     verifiedClaims: verifiedClaims.length > 0 ? verifiedClaims : undefined,
     unverifiedClaims: unverifiedClaims.length > 0 ? unverifiedClaims : undefined,
-    resolvedVerificationTargets: resolvedVerificationTargets.length > 0 ? resolvedVerificationTargets : undefined,
   };
 }
 
@@ -296,15 +271,16 @@ function formatEvaluatorTask(
   for (const [index, s] of statuses.entries()) {
     parts.push(`## Report R${index + 1}: ${s.subQuestion}\n${s.summary}\n`);
   }
-  if (priorUnresolvedClaims != null && priorUnresolvedClaims.length > 0) {
-    parts.push(`\n# Prior Unresolved Source Ledger`);
-    for (const claim of priorUnresolvedClaims) {
+  const priorTargets = (priorUnresolvedClaims ?? []).filter((claim) => claim.target != null);
+  if (priorTargets.length > 0) {
+    parts.push(`\n# Prior Unresolved Source Targets`);
+    for (const claim of priorTargets) {
       parts.push(
-        `- ${claim.blocking === true ? "BLOCKING" : "non-blocking"} ${JSON.stringify(claim.target ?? null)}: ${claim.claim}`,
+        `- ${claim.blocking === true ? "BLOCKING" : "non-blocking"} ${JSON.stringify(claim.target)}: ${claim.claim}`,
       );
     }
     parts.push(
-      `For each prior ledger target, either repeat it in unverifiedClaims or emit it in resolvedVerificationTargets with at least one cite-ready corpus paperId. Silence does not resolve a prior source gap.`,
+      `For each prior target above, verify whether cite-ready evidence for that exact source is now in the corpus; if it remains unavailable or unverified, include it in unverifiedClaims.`,
     );
   }
   if (sourceActivity.length > 0) {

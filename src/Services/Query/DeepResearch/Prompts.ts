@@ -137,8 +137,8 @@ export function buildEvaluatorPrompt(domainSources: DomainSourceScope): string {
     : `Give every source-specific \`unverifiedClaims\` item for an identified missing publication one canonical \`target\`: \`{"entity":"publication","doi":"...","pmid":"..."}\`, including both DOI and PMID aliases when known.`;
 
   const exampleUnverified = domainSources.clinicalRegulatory
-    ? `{"claim": "Usable primary-publication evidence for NCT05822830", "verificationQuery": "10.1056/NEJMoa2416394", "reason": "Primary paper was identified but acquisition failed, so no cite-ready evidence is in the corpus", "blocking": true, "target": {"entity": "publication", "doi": "10.1056/NEJMoa2416394", "pmid": "40353578", "nctId": "NCT05822830"}, "affectedClaims": ["SURMOUNT-5 exact head-to-head effect sizes and responder rates"], "materiality": "main_conclusion", "mandatorySections": ["abstract", "discussion"]}`
-    : `{"claim": "Full text of landmark primary mechanism study", "verificationQuery": "10.1000/example", "reason": "Primary paper was identified but full text was unavailable", "blocking": true, "target": {"entity": "publication", "doi": "10.1000/example", "pmid": "12345678"}, "affectedClaims": ["Direct mechanistic validation of pathway X"], "materiality": "main_conclusion", "mandatorySections": ["abstract", "discussion"]}`;
+    ? `{"claim": "Usable primary-publication evidence for NCT05822830", "verificationQuery": "10.1056/NEJMoa2416394", "reason": "Primary paper was identified but acquisition failed, so no cite-ready evidence is in the corpus", "blocking": true, "target": {"entity": "publication", "doi": "10.1056/NEJMoa2416394", "pmid": "40353578", "nctId": "NCT05822830"}, "affectedClaims": ["SURMOUNT-5 exact head-to-head effect sizes and responder rates"], "materiality": "main_conclusion"}`
+    : `{"claim": "Full text of landmark primary mechanism study", "verificationQuery": "10.1000/example", "reason": "Primary paper was identified but full text was unavailable", "blocking": true, "target": {"entity": "publication", "doi": "10.1000/example", "pmid": "12345678"}, "affectedClaims": ["Direct mechanistic validation of pathway X"], "materiality": "main_conclusion"}`;
   const sufficiencyNote = domainSources.clinicalRegulatory
     ? " (a single matching frozen registry/regulator record can suffice for a purely registry-specific claim)"
     : domainSources.scientificDatabase
@@ -163,12 +163,11 @@ The Orchestrator has already installed a fixed D1..Dn todo plan from the origina
 1. \`search_library\` with sub-question → count papers, note quality
 2. \`get_paper_details\` on key papers → journal quartile, citations
 3. If adequate: extract 3-5 key claims (state the substantive mechanistic, comparative, or directional finding and its study/model boundary rather than stuffing multi-parameter raw decimal or plus-minus strings into the claim text, and ensure D1 includes the ground-level onboarding context on the motivating problem and conventional baseline limits) → \`search_library\` with DIFFERENT terms for independent corroboration → use \`batch_execute\`${domainWorkflowSteps}
-${nextStep}. ${targetRule} Conceptual non-blocking gaps may omit \`target\`, while blocking gaps must include both a target and an exact query. Also record \`affectedClaims\`. Use \`materiality:"main_conclusion"\` plus \`mandatorySections:["abstract","discussion"]\` only for a blocking source gap that changes a headline conclusion. Every other item is \`materiality:"section_only"\` and MUST omit \`mandatorySections\`.
-${nextStep + 1}. If a target from a prior unresolved ledger is now cite-ready in the corpus, emit \`resolvedVerificationTargets: [{"target": ..., "evidencePaperIds": ["paperId"]}]\`. Only exact source evidence clears a ledger entry. A mapping, review, or silence does not.
-${nextStep + 2}. \`manage_todo(check)\` with structured output:
+${nextStep}. ${targetRule} Conceptual non-blocking gaps may omit \`target\`, while blocking gaps must include both a target and an exact query. Also record \`affectedClaims\`. Use \`materiality:"main_conclusion"\` only for a blocking source gap that changes a headline conclusion; every other item is \`materiality:"section_only"\`.
+${nextStep + 1}. \`manage_todo(check)\` with structured output:
 
 \`\`\`json
-{"covered": true/false, "paperCount": N, "keyPaperIds": ["id1"], "missingAspects": [], "conflicts": [{"claim": "...", "papers": ["id2", "id3"]}], "verifiedClaims": [{"claim": "...", "corroboratingPaperIds": ["id2"]}], "unverifiedClaims": [${exampleUnverified}], "resolvedVerificationTargets": []}
+{"covered": true/false, "paperCount": N, "keyPaperIds": ["id1"], "missingAspects": [], "conflicts": [{"claim": "...", "papers": ["id2", "id3"]}], "verifiedClaims": [{"claim": "...", "corroboratingPaperIds": ["id2"]}], "unverifiedClaims": [${exampleUnverified}]}
 \`\`\`
 
 
