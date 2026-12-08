@@ -59,11 +59,12 @@ import {
 /**
  * Run one tool call and record its outcome: `ok`, or the error it raised or returned as an
  * `ERROR:` result, and how many characters of result the agent was handed (null when the call raised
- * and returned none), which is what the call adds to the agent's context. Aborts are not outcomes and
- * pass through unrecorded.
+ * and returned none), which is what the call adds to the agent's context, and how long the call took.
+ * Aborts are not outcomes and pass through unrecorded.
  */
 export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ result: string; isTerminal: boolean }> {
   const emit = ctx.emitDrEvent ?? ctx.write;
+  const startedAt = Date.now();
   const recordOutcome = (error: string | null, resultChars: number | null): void => {
     emit("dr_agent_tool_result", {
       agentId: ctx.agentId,
@@ -72,6 +73,7 @@ export async function executeTool(call: ToolCall, ctx: ToolContext): Promise<{ r
       ok: error == null,
       error,
       resultChars,
+      durationMs: Date.now() - startedAt,
     });
   };
   try {
