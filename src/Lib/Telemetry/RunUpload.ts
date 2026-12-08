@@ -146,8 +146,9 @@ export function flushRunFiles(): Promise<void> {
 async function sendAll(): Promise<void> {
   const { runCollectorUrl } = telemetryKeys();
   if (runCollectorUrl.length === 0) return;
-  // Turning the switch off leaves the queued run files to be sent. An environment variable (DO_NOT_TRACK,
-  // CI) means this process sends none: they stay queued for a later start. Feedback goes either way.
+  // Turning the switch off leaves the queued run files to be sent. An environment variable
+  // (CITEMINE_TELEMETRY_DISABLED, CI) means this process sends none: they stay queued for a later
+  // start. Feedback goes either way.
   const holdRunFiles = telemetryDisabledByEnv() != null;
   for (const { path, key } of queued()) {
     if (holdRunFiles && !key.startsWith("feedback/")) continue;

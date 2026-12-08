@@ -58,9 +58,9 @@ describe("TelemetrySetting", () => {
   });
 
   it("says which environment variable turned it off and locks the switch", async () => {
-    vi.spyOn(api, "telemetryStatus").mockResolvedValue({ ...ACTIVE, disabledByEnv: "DO_NOT_TRACK", active: false });
+    vi.spyOn(api, "telemetryStatus").mockResolvedValue({ ...ACTIVE, disabledByEnv: "CITEMINE_TELEMETRY_DISABLED", active: false });
     render(<TelemetrySetting onError={vi.fn()} />);
-    expect(await screen.findByText("已由环境变量 DO_NOT_TRACK 禁用。")).toBeInTheDocument();
+    expect(await screen.findByText("已由环境变量 CITEMINE_TELEMETRY_DISABLED 禁用。")).toBeInTheDocument();
     expect(screen.getByRole("checkbox")).toBeDisabled();
   });
 });

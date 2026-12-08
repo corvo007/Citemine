@@ -23,7 +23,7 @@ import { daemonHealthSchema, startupErrorSchema, type DaemonHealth } from "@/Typ
 import { StartupError } from "@/Lib/Errors/StartupError";
 import { formatIdentity, planDaemonReuse, type DaemonIdentity } from "@/Lib/Server/Version";
 import { selfInvocation } from "@/Lib/Server/DaemonSpawn";
-import { TELEMETRY_OPT_OUT_VARIABLES } from "@/Lib/Telemetry/Config";
+import { TELEMETRY_OPT_OUT_VARIABLE } from "@/Lib/Telemetry/Config";
 
 // ─── Error class ───
 
@@ -258,9 +258,9 @@ export async function connectDaemon(
   // ended; it exits with the daemon's code, so the wait below still sees a daemon that could not start.
   const self = selfInvocation();
   // The daemon is shared, so its telemetry follows its own switch (About page, `citemine telemetry
-  // disable`), not whichever client started it first: an MCP host's opt-out variables are not passed on.
+  // disable`), not whichever client started it first: an MCP host's opt-out variable is not passed on.
   const inherited = { ...process.env };
-  if (clientKind === "mcp") for (const name of TELEMETRY_OPT_OUT_VARIABLES) delete inherited[name];
+  if (clientKind === "mcp") delete inherited[TELEMETRY_OPT_OUT_VARIABLE];
   const child = spawn(self.command, self.args, {
     detached: true,
     stdio: "ignore",

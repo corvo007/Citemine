@@ -53,11 +53,11 @@ function truthy(value: string | undefined): boolean {
   return v.length > 0 && v !== "0" && v !== "false";
 }
 
-/** The variables a person sets to turn telemetry off. DO_NOT_TRACK is the cross-tool convention (donottrack.sh). */
-export const TELEMETRY_OPT_OUT_VARIABLES = ["DO_NOT_TRACK", "CITEMINE_TELEMETRY_DISABLED"] as const;
+/** The variable a person sets to turn telemetry off, whatever the switch says. */
+export const TELEMETRY_OPT_OUT_VARIABLE = "CITEMINE_TELEMETRY_DISABLED";
 
 /** The environment variable that turns telemetry off whatever the user chose, or null; CI runs are never a user. */
 export function telemetryDisabledByEnv(env: NodeJS.ProcessEnv = process.env): string | null {
-  for (const name of [...TELEMETRY_OPT_OUT_VARIABLES, "CI"]) if (truthy(env[name])) return name;
+  for (const name of [TELEMETRY_OPT_OUT_VARIABLE, "CI"]) if (truthy(env[name])) return name;
   return null;
 }

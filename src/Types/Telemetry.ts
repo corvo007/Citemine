@@ -20,7 +20,7 @@ export type TelemetryState = z.infer<typeof telemetryStateSchema>;
 export const telemetryStatusSchema = z.object({
   /** The user's choice (About page, `citemine telemetry`). */
   enabled: z.boolean(),
-  /** An environment variable turns telemetry off whatever the choice: DO_NOT_TRACK, CITEMINE_TELEMETRY_DISABLED or CI. */
+  /** An environment variable turns telemetry off whatever the choice: CITEMINE_TELEMETRY_DISABLED or CI. */
   disabledByEnv: z.string().nullable(),
   /** This build carries telemetry keys (official releases); a self-built copy has none and sends nothing. */
   configured: z.boolean(),
