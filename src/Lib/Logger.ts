@@ -37,7 +37,6 @@ async function createFileStream(logDir: string): Promise<DestinationStream> {
     frequency: "daily",
     dateFormat: "yyyy-MM-dd",
     mkdir: true,
-    limit: { count: 7 },
   });
 }
 
