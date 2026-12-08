@@ -14,7 +14,7 @@ function tagKey(tag: string): string {
  * cytotoxicity assay": 51 tags on six English questions, 11-08); tags sit on their own row and a
  * badge truncates with the full label on hover.
  */
-const MAX_TAG_WIDTH = 40;
+export const MAX_TAG_WIDTH = 40;
 const WIDE_CHARACTER = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
 
 function tagWidth(tag: string): number {
