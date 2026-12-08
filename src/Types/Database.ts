@@ -21,6 +21,8 @@ export type DatabaseSource = z.infer<typeof databaseSourceSchema>;
 export const databaseResourceSchema = z.enum(["target", "molecule", "activity", "assay", "document", "disease"]);
 export type DatabaseResource = z.infer<typeof databaseResourceSchema>;
 
+export type DatabaseCategory = "clinical_regulatory" | "scientific";
+
 /**
  * What one database is, as the rest of the system needs to know it. Its query guide, search, read
  * and record formatting live with its provider (src/Providers/Domain) and are registered in
@@ -29,6 +31,8 @@ export type DatabaseResource = z.infer<typeof databaseResourceSchema>;
 export interface DatabaseSourceInfo {
   /** Reader-facing name for reference lists and evidence cards. */
   displayName: string;
+  /** Domain rule layer this database activates when requested or frozen in DR. */
+  category: DatabaseCategory;
   /** The source as users write it in a question; DR must then query it at least once. */
   mentionPattern: RegExp;
   /** Which of the shared optional search/read parameters this source accepts. */
@@ -50,27 +54,42 @@ const plain = { taxonId: false, resources: [], dataCursorIdPrefix: null } as con
 export const DATABASE_SOURCES: Record<DatabaseSource, DatabaseSourceInfo> = {
   jrct: {
     displayName: "Japan Registry of Clinical Trials (jRCT)",
+    category: "clinical_regulatory",
     mentionPattern: /\bjRCT\b|Japan Registry of Clinical Trials/iu,
     ...plain,
   },
   pmda: {
     displayName: "Pharmaceuticals and Medical Devices Agency (PMDA)",
+    category: "clinical_regulatory",
     mentionPattern: /\bPMDA\b|Pharmaceuticals and Medical Devices Agency/u,
     ...plain,
   },
-  uniprot: { displayName: "UniProt", mentionPattern: /\bUniProt(?:KB)?\b/iu, ...plain, taxonId: true },
-  hpa: { displayName: "Human Protein Atlas", mentionPattern: /Human Protein Atlas|proteinatlas\.org/iu, ...plain },
-  pubchem: { displayName: "PubChem", mentionPattern: /\bPubChem\b/iu, ...plain },
+  uniprot: {
+    displayName: "UniProt",
+    category: "scientific",
+    mentionPattern: /\bUniProt(?:KB)?\b/iu,
+    ...plain,
+    taxonId: true,
+  },
+  hpa: {
+    displayName: "Human Protein Atlas",
+    category: "scientific",
+    mentionPattern: /Human Protein Atlas|proteinatlas\.org/iu,
+    ...plain,
+  },
+  pubchem: { displayName: "PubChem", category: "scientific", mentionPattern: /\bPubChem\b/iu, ...plain },
   chembl: {
     displayName: "ChEMBL",
+    category: "scientific",
     mentionPattern: /\bChEMBL\b/iu,
     ...plain,
     taxonId: true,
     resources: ["target", "molecule", "activity", "assay", "document"],
   },
-  reactome: { displayName: "Reactome", mentionPattern: /\bReactome\b/iu, ...plain },
+  reactome: { displayName: "Reactome", category: "scientific", mentionPattern: /\bReactome\b/iu, ...plain },
   geo: {
     displayName: "Gene Expression Omnibus (GEO)",
+    category: "scientific",
     mentionPattern:
       /Gene Expression Omnibus|\bGEO\s*(?:database|datasets?|series|accessions?|数据库|数据集)|\bGSE\d{3,}\b/iu,
     ...plain,
@@ -78,6 +97,7 @@ export const DATABASE_SOURCES: Record<DatabaseSource, DatabaseSourceInfo> = {
   },
   opentargets: {
     displayName: "Open Targets Platform",
+    category: "scientific",
     mentionPattern: /\bOpen\s?Targets\b/iu,
     ...plain,
     resources: ["target", "disease"],
@@ -85,22 +105,31 @@ export const DATABASE_SOURCES: Record<DatabaseSource, DatabaseSourceInfo> = {
   },
   ctis: {
     displayName: "EU Clinical Trials Information System (CTIS)",
+    category: "clinical_regulatory",
     mentionPattern: /\bCTIS\b|Clinical Trials Information System/u,
     ...plain,
   },
   euctr: {
     displayName: "EU Clinical Trials Register",
+    category: "clinical_regulatory",
     mentionPattern: /\bEUCTR\b|EU Clinical Trials Register|clinicaltrialsregister\.eu|\bEudraCT\b/iu,
     ...plain,
   },
-  drugsfda: { displayName: "Drugs@FDA", mentionPattern: /Drugs@FDA|Drugs at FDA/iu, ...plain },
+  drugsfda: {
+    displayName: "Drugs@FDA",
+    category: "clinical_regulatory",
+    mentionPattern: /Drugs@FDA|Drugs at FDA/iu,
+    ...plain,
+  },
   ema: {
     displayName: "European Medicines Agency",
+    category: "clinical_regulatory",
     mentionPattern: /\bEMA\b|European Medicines Agency|\bEPAR\b/u,
     ...plain,
   },
   eu_union: {
     displayName: "European Commission Union Register of medicinal products",
+    category: "clinical_regulatory",
     mentionPattern: /Union Register|Community Register|欧盟上市(?:登记|注册)/iu,
     ...plain,
   },

@@ -71,6 +71,7 @@ import {
 } from "@/Services/Query/DeepResearch/WriterMaterials";
 import { WRITER_SEARCH_LIBRARY_POLICY } from "@/Services/Query/DeepResearch/WriterSectionShared";
 import { findBracketedSectionCrossReferences } from "@/Services/Query/DeepResearch/WriterHardChecks";
+import type { DomainSourceScope } from "@/Services/Query/DeepResearch/SourceActivity";
 
 /** Revision passes in total. Each returns at most six sections. */
 export const REVISION_MAX_PASSES = 3;
@@ -85,7 +86,7 @@ export async function runReviewer(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   signal?: AbortSignal,
   outline?: PersistedWriterOutline,
 ): Promise<WriterReviewFeedback> {
@@ -225,7 +226,7 @@ export async function runTargetedRevision(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   signal?: AbortSignal,
   outline?: PersistedWriterOutline,
   settledDispositions?: readonly RevisionDisposition[],
@@ -284,6 +285,17 @@ export async function runTargetedRevision(
     ]),
   );
 
+  const internalPrefixList = [
+    "ctx-...",
+    "meta-...",
+    ...(domainSources.databaseTool ? ["db-..."] : []),
+    ...(domainSources.clinicalRegulatory ? ["nct-...", "fda-..."] : []),
+  ].join(", ");
+  const verifyRecordNote = domainSources.clinicalRegulatory
+    ? ", or with the record's own tool for a registry, regulator or database claim"
+    : domainSources.scientificDatabase
+      ? ", or with get_database_record for a database claim"
+      : "";
   const userMessage = [
     `# Task: Revise Report Based on Reviewer Feedback`,
     ``,
@@ -327,7 +339,7 @@ export async function runTargetedRevision(
           `1. The issues above were already verified and accepted in Pass 1. Do NOT re-verify settled claims; call read/search tools only if you need an additional passage, then output the revised sections directly.`,
         ]
       : [
-          `1. Verify first. For each validate_before_edit issue, check the claim with search_library / read_paper, or with the record's own tool for a registry, regulator or database claim. Look up any replacement evidence you will need now.`,
+          `1. Verify first. For each validate_before_edit issue, check the claim with search_library / read_paper${verifyRecordNote}. Look up any replacement evidence you will need now.`,
         ]),
     ...(needsDispositionTodo
       ? [
@@ -341,13 +353,13 @@ export async function runTargetedRevision(
     `- Never output limitation headings, bold labels, bullet inventories, or one template paragraph per claim`,
     `- A claim without a structured target is an evidence or design gap, not a missing source. State the absent evidence directly`,
     `- Remove any source-unavailable statement identified as stale by the code-level findings. Cite-ready evidence in the shared registry supersedes an older ledger entry`,
-    `- A study's exact result is never cited to a different study, a review or a cohort as though it were that study's report`,
+    `- A study's exact result is never cited to a different study, a review or a secondary summary as though it were that study's report`,
     `- Keep each citation tag attached to the exact sentence it supports, and do not move or merge tags while revising`,
     `- Every sentence you write follows the writing rules in your system prompt. A revision must not add banned punctuation or words, process narration, or number-dense sentences`,
     `- When the reviewer flags cross-section redundancy, delete repeated data blocks and recap paragraphs. Keep each complete study result in its best-fitting detailed section. Reframe or narrow the secondary section under its existing heading. The closing synthesis may refer back qualitatively or carry a single needed figure for a new inference, but must not repeat the body's detailed findings`,
     `- For an OUTLINE-LEVEL CONFLICT, revise only the named affected sections so their argumentative jobs become distinct. Do not invent a new heading, extra Conclusion, or whole-report structure`,
     `- If a reviewer allegation is false after source verification, do not rewrite that section merely to satisfy the allegation`,
-    `- Preserve only the short [E#] citation tags shown in this draft or returned by evidence tools. Never type any canonical ctx-/meta-/nct-/fda- ID yourself`,
+    `- Preserve only the short [E#] citation tags shown in this draft or returned by evidence tools. Never type internal canonical citation IDs (${internalPrefixList}) yourself`,
     `- Preserve all planned ### subsection headings in chapters that have them, and do not add ### subheadings to the opening or closing section`,
     `- Every returned section starts with the exact original ## heading, and ${REVISION_SECTION_END} on its own line closes it`,
     `- Keep the same language as the original`,

@@ -8,6 +8,7 @@ import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { batchGetAbstracts, batchGetPaperSummaries, listLibraryPapersPage } from "@/Services/Library/PaperRepository";
 import type { PaperSummary } from "@/Types/Library";
 import type { DrEvidenceItem, WriterHandoff, WriterOutline } from "@/Types/DeepResearch";
+import type { DomainSourceScope } from "@/Services/Query/DeepResearch/SourceActivity";
 import { validateOutlineAnchorPaperIds, writerOutlineSchema } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import {
@@ -50,7 +51,7 @@ export async function generateOutline(
   handoff: WriterHandoff,
   config: LlmProvider,
   ctx: ToolContext,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   signal?: AbortSignal,
 ): Promise<WriterOutline> {
   const corpusLine =

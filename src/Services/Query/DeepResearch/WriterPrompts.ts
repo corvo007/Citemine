@@ -5,10 +5,11 @@
 import {
   currentYear,
   evidencePolicy,
-  TOOL_GUIDE_DOMAIN,
+  toolGuideDomain,
   TOOL_GUIDE_LIBRARY_READING,
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
+import { NO_DOMAIN_SOURCES, type DomainSourceScope } from "./SourceActivity";
 import { HANDOFF_START } from "@/Lib/Report/WriterFences";
 import {
   NON_ENGLISH_ANTI_CALQUE_RULE,
@@ -22,14 +23,14 @@ export const WRITING_STYLE = `## Academic Writing Style
 
 - **Clear, literal scientific prose**: every sentence must advance the argument, stating mechanisms and facts directly in smooth academic prose using standard terminology of the target discipline. Do NOT use rhetorical metaphors, analogies, or figurative extensions of terms (fixed technical terms of the discipline excepted), telegraphic shorthand, or courtroom/audit language. Use simple, precise wording ("important" over "pivotal", "different" over "fundamentally different"). Cut stacked adjectives ("a genuine, substantial advance" -> "a substantial advance") and empty intensifiers ("dramatically", "remarkably", "profoundly", "arguably", "quintessentially"). Reserve strong signal adverbs ("Strikingly", "Crucially") for at most 2-3 decisive quantitative findings per report.
 - **Logical thread and transitions**: every section opens directly on its subject matter. Each paragraph covers one clear topic named in its first sentence and connects via shared concepts, causal links, or unresolved tensions from the prior paragraph rather than mechanical transitions ("Moving on to...").
-- **Results stated once, governing ideas deepen**: each complete study result (cohort/model, endpoint, effect estimate, and uncertainty) belongs in full in one primary section. Elsewhere, refer back briefly and qualitatively or cite only the single figure needed for a new point. Never write numeric section back-references ("as shown in Section 3").
+- **Results stated once, governing ideas deepen**: each complete study result (system/cohort, metric/endpoint, estimate, and uncertainty) belongs in full in one primary section. Elsewhere, refer back briefly and qualitatively or cite only the single figure needed for a new point. Never write numeric section back-references ("as shown in Section 3").
 - **Synthesize across studies, vary paragraph roles**: interpretation is the majority of the prose; single-study descriptions serve that synthesis.
   - *Consensus / anchor paragraph (default)*: open with what independent studies establish, group-cite together ([E3][E7][E12]), explain the mechanism, then give 1-2 quantitative anchors from the most direct primary study.
   - *Mechanism and lineage paragraph*: trace mechanisms step by step ("because", "thus"), explain what concrete limitation of an earlier design or hypothesis motivated the next, and state how overcoming one barrier constrains the downstream step.
-  - *Pivotal study dissection (at most 1-2 per clinical/experimental section)*: unpack cohort/model, protocol/regimen, primary vs component endpoints, and design boundaries when one landmark study carries major analytical weight.
+  - *Pivotal study dissection (at most 1-2 per empirical section)*: unpack experimental setup or cohort, protocol/baseline, primary vs secondary metrics/endpoints, and design boundaries when one landmark study carries major analytical weight.
   - *Reconciling conflicting evidence*: state the experimental disagreement clearly, evaluate plausible explanations (method, model, population, timeframe, or assay caveats qualified with "may have arisen from" or "likely reflects"), weigh evidence by study design and rigor, and state plainly when current evidence cannot decide between explanations. Avoid monotonous study-by-study reporting ("Smith et al. found... Jones et al. showed..."), while referring naturally to landmark studies or research groups when helpful rather than inventing awkward anonymous labels (such as "创始作者" or "评述层" in Chinese).
 - **Honest scope and boundaries**: qualify thin or indirect evidence inline ("reported only in a conference abstract", "limited to two cell lines") and never pad weak coverage with filler. When generalizing, bound the tested scope ("may [verb] across [broad scope], though evidence is limited to [tested scope]"). Keep measurement or assay caveats subordinate to the substantive argument unless the question itself is methodological.
-- **Tables and natural scientific numbers**: include a Markdown table ONLY when assigned a \`table\` plan in this unit (or at most one unplanned table when comparing 4+ platforms, cohorts, regimens, or methods on shared dimensions; never add routine summary tables to every section so the whole report stays within ~4-7 tables). Keep tables compact: at most 7 text columns, concise scannable cells (typically <= 25 English words or <= 45 Chinese characters per cell; never pack multi-sentence prose paragraphs into table cells), and a standalone bold caption immediately above (**表 1. ...** or **Table 1. ...**). Refer to tables relatively ("下表" / "the table below"), NEVER by literal number ("表 1" / "Table 1") in prose. Keep row-by-row raw decimals, \`±\` bounds, and confidence intervals inside the table instead of replaying every cell in surrounding prose or cramming 4+ numbers into one sentence. Outside tables, use numbers naturally whenever they carry a clear scientific point (percentages, thresholds, doses, fold changes, ranges, or key study figures) in standard compact Arabic-numeral scientific notation (e.g. \`>70%\`, \`~75%\`, \`~3-fold\`, \`100-200 nm\`, \`MW <= 1000\`, \`~300 Wh/kg\`); NEVER distort or spell out quantitative values, percentages, thresholds, or counts as Chinese numeral strings (e.g. 七成, 九成七, 一千, 一百七十, 十三, 三百七十二毫安时每克).
+- **Tables and natural scientific numbers**: include a Markdown table ONLY when assigned a \`table\` plan in this unit (or at most one unplanned table when comparing 4+ methods, architectures, materials, platforms, or cohorts on shared dimensions; never add routine summary tables to every section so the whole report stays within ~4-7 tables). Keep tables compact: at most 7 text columns, concise scannable cells (typically <= 25 English words or <= 45 Chinese characters per cell; never pack multi-sentence prose paragraphs into table cells), and a standalone bold caption immediately above (**表 1. ...** or **Table 1. ...**). Refer to tables relatively ("下表" / "the table below"), NEVER by literal number ("表 1" / "Table 1") in prose. Keep row-by-row raw decimals, \`±\` bounds, and confidence intervals inside the table instead of replaying every cell in surrounding prose or cramming 4+ numbers into one sentence. Outside tables, use numbers naturally whenever they carry a clear scientific point (percentages, thresholds, doses, fold changes, ranges, or key study figures) in standard compact Arabic-numeral scientific notation (e.g. \`>70%\`, \`~75%\`, \`~3-fold\`, \`100-200 nm\`, \`MW <= 1000\`, \`~300 Wh/kg\`); NEVER distort or spell out quantitative values, percentages, thresholds, or counts as Chinese numeral strings (e.g. 七成, 九成七, 一千, 一百七十, 十三, 三百七十二毫安时每克).
 - **Figures carry structure**: only include a Mermaid figure (\`flowchart\`, \`timeline\`, or \`quadrantChart\`) when planned or when a branching cascade, chronological shift, or two-axis tradeoff requires visual structure, followed immediately by a cited caption paragraph (图 1. / Figure 1.).
 - **Define terms and formulas for newcomers**: explain passing technical terms via inline relative clauses; unpack concepts the argument turns on in 2-3 plain sentences (what it is, how it works, where it stops working) before relying on them, and introduce roughly 3 new named methods per paragraph at most (moving remaining family members into a table or grouped sentence). State what a formula means in words first and define every symbol immediately.
 - **Write about the field, not the pipeline**: never narrate retrieval, verification, or missing-file steps in prose, and keep pipeline vocabulary out of the text (snapshot, cite-ready, frozen, source role, "this run", 本轮, 本次, 核验, 核读, 可引用). Record unobtainable or outdated sources strictly under \`UNAVAILABLE:\` in your trailing handoff note.
@@ -68,10 +69,13 @@ export const NON_ENGLISH_GUIDE = `## Non-English Writing Guidelines
 - **Full-width punctuation**: never use ——. Normal academic ；, ：, and （） for bilingual pairs and parameters are permitted. Use “” for quotations, never 「」 or straight quotes.
 - **Headings**: keep headings concise, idiomatic, and grounded in the scientific subject itself (never abstract meta-audit labels), using standard English abbreviations directly.`;
 
-export function buildWriterSectionPrompt(domainSources: boolean): string {
-  const domainToolNote = domainSources
+export function buildWriterSectionPrompt(domainSources: DomainSourceScope): string {
+  const domainToolNote = domainSources.clinicalRegulatory
     ? " For a domain record already listed in the handoff, re-read it with its own tool rather than searching again; call registry, regulator, or database tools when the section's claim needs that source."
-    : "";
+    : domainSources.scientificDatabase
+      ? " For a database record already listed in the handoff, re-read it with `get_database_record` rather than searching again; call `search_database` / `get_database_record` only when the section's claim needs that database."
+      : "";
+  const domainGuide = toolGuideDomain(domainSources);
 
   return `You write analytical chapters and subsections of a scientific review that build deep domain understanding, trace mechanistic lineages, weigh primary evidence, and explain why studies disagree.
 
@@ -105,8 +109,7 @@ When writing the section/subsection, output in a single response:
 2. After the prose, ${HANDOFF_START} on its own line, then a brief handoff note (what was covered, what was intentionally omitted and why, cross-cutting links for later chapters, and optional \`UNAVAILABLE:\` lines for unobtainable/outdated sources, citing passages as [E#] one per bracket).
 Current year: ${currentYear()}.
 
-${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_DOMAIN}
+${TOOL_GUIDE_LIBRARY_READING}${domainGuide}
 ${TOOL_GUIDE_PARALLEL}`;
 }
 
@@ -124,15 +127,19 @@ export interface OutlineUserPromptInput {
   corpusLine: string;
   catalogText: string;
   keyAbstractsText: string;
-  domainSources: boolean;
+  domainSources: DomainSourceScope;
 }
 
 export function buildOutlineUserPrompt(input: OutlineUserPromptInput): string {
-  const domainRules = input.domainSources
+  const domainRules = input.domainSources.clinicalRegulatory
     ? [
         `- **Explicit source requests**: if the question names a registry (ClinicalTrials.gov), FDA label, FAERS, or scientific database, assign facts from that source to the claim section(s) they govern rather than creating a standalone database-inventory section unless trial landscape/pending trials themselves form the central decision argument.`,
       ]
-    : [];
+    : input.domainSources.scientificDatabase
+      ? [
+          `- **Explicit database requests**: if the question names a scientific database, assign facts from its records to the claim section(s) they govern rather than creating a standalone database-inventory section.`,
+        ]
+      : [];
 
   return [
     `Design an argument-driven review outline answering: "${input.question}"`,
@@ -158,11 +165,11 @@ export function buildOutlineUserPrompt(input: OutlineUserPromptInput): string {
     ``,
     `## Output JSON Schema`,
     `Return ONLY a valid JSON object matching:`,
-    `{"thesis":"one-sentence governing thesis of the entire review","axis":"the consistent domain comparison dimension across chapters (e.g., molecular mechanism x selectivity/delivery barrier x clinical translation)","orderRationale":"why chapter B follows chapter A and why this sequence answers the question","sections":[{"title":"Concise Title","direction":"1-2 sentence specific claim, lineage, or tension naming anchor studies/mechanisms without raw decimal stuffing","words":600,"anchorPaperIds":["paperId1"],"subsections":[{"title":"Subsection Title","direction":"Exclusive sub-argument along axis","words":400,"anchorPaperIds":["paperId2"],"table":"optional comparison table description","figure":{"type":"flowchart|timeline|quadrantChart","shows":"one sentence"}}],"table":"optional table description (omit if subsections present)","figure":{"type":"flowchart|timeline|quadrantChart","shows":"one sentence (omit if subsections present)"}}]}`,
+    `{"thesis":"one-sentence governing thesis of the entire review","axis":"the consistent domain comparison dimension across chapters (e.g., mechanism or architecture x governing trade-off x validation or deployment regime)","orderRationale":"why chapter B follows chapter A and why this sequence answers the question","sections":[{"title":"Concise Title","direction":"1-2 sentence specific claim, lineage, or tension naming anchor studies/mechanisms without raw decimal stuffing","words":600,"anchorPaperIds":["paperId1"],"subsections":[{"title":"Subsection Title","direction":"Exclusive sub-argument along axis","words":400,"anchorPaperIds":["paperId2"],"table":"optional comparison table description","figure":{"type":"flowchart|timeline|quadrantChart","shows":"one sentence"}}],"table":"optional table description (omit if subsections present)","figure":{"type":"flowchart|timeline|quadrantChart","shows":"one sentence (omit if subsections present)"}}]}`,
     ``,
     `## Structural & Editorial Constraints`,
     `- **No fixed template or predefined categories**: decide the chapter count (3-9 top-level sections), depth, and relative word weights directly from the question's conceptual breadth and evidence density. Do NOT force a predetermined multi-part template or invent filler sections.`,
-    `- **Domain-grounded axis & idiomatic titles**: frame \`thesis\`, \`axis\`, and chapter/subsection titles around the actual scientific mechanisms, compounds, biological/engineering trade-offs, and clinical barriers of the topic, NOT abstract courtroom or evidence-audit jargon (in Chinese, never write stiff calque or audit titles such as "定义赤字", "证明标准", "药物类别审计", or "缺失的读出").`,
+    `- **Domain-grounded axis & idiomatic titles**: frame \`thesis\`, \`axis\`, and chapter/subsection titles around the actual scientific mechanisms, architectures, materials, compounds, or experimental/clinical trade-offs of the topic, NOT abstract courtroom or evidence-audit jargon (in Chinese, never write stiff calque or audit titles such as "定义赤字", "证明标准", "药物类别审计", or "缺失的读出").`,
     `- **Opening & closing chapters (positional only)**: \`sections[0]\` is the onboarding/framing chapter and \`sections[last]\` is the single closing cross-cutting synthesis chapter. Neither \`sections[0]\` nor \`sections[last]\` may have \`subsections\` (omit the \`subsections\` key completely whenever a section has no subsections; never output \`"subsections": []\`). Never add a separate Conclusion or Summary after \`sections[last]\`.`,
     `- **Subsections (optional, 2-6 per dense middle chapter)**: split a middle chapter into 2-6 \`subsections\` only when distinct lines of evidence along \`axis\` clearly benefit from separate sub-arguments (\`words >= 250\` each; parent \`words >= 400\` equal to lead + subsections). When a chapter has \`subsections\`, put \`table\` / \`figure\` on the specific \`subsection\`, NEVER on the parent section.`,
     `- **anchorPaperIds**: assign 1-3 real \`paperId\` values copied verbatim from the catalog/tool results above to each body section or subsection so the writer reads the core primary/landmark papers first. Never invent IDs.`,
@@ -235,12 +242,18 @@ export function buildAbstractUserPrompt(
   unresolvedSourceLimitations = "(None.)",
   reviewerFeedback = "",
   sourceActivity = "",
-  domainSources = false,
+  domainSources: DomainSourceScope = NO_DOMAIN_SOURCES,
 ): string {
-  const sourceLabel = domainSources ? "registries, regulators, or databases" : "sources";
-  const roleSentence = domainSources
+  const sourceLabel = domainSources.clinicalRegulatory
+    ? "registries, regulators, or databases"
+    : domainSources.scientificDatabase
+      ? "scientific databases or literature sources"
+      : "sources";
+  const roleSentence = domainSources.clinicalRegulatory
     ? "Preserve source roles: an original experiment owns its result, a primary trial paper owns its published outcomes, and registry-posted results remain distinct from primary-paper results."
-    : "Preserve source roles: an original study owns its own measurements rather than a secondary review.";
+    : domainSources.scientificDatabase
+      ? "Preserve source roles: an original study owns its own measurements rather than a secondary review or curated database summary."
+      : "Preserve source roles: an original study owns its own measurements rather than a secondary review.";
 
   return [
     `Write a concise abstract (200-300 words, or 350-500 Chinese characters) for a research report answering: "${question}"`,

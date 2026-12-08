@@ -1,6 +1,7 @@
 /** Writer phase 3: the abstract and the data and evidence availability section, written from the finished body. */
 
 import type { DrEvidenceItem, WriterHandoff } from "@/Types/DeepResearch";
+import { NO_DOMAIN_SOURCES, type DomainSourceScope } from "@/Services/Query/DeepResearch/SourceActivity";
 import type { LlmProvider } from "@/Types/Settings";
 import {
   ABSTRACT_SYSTEM_PROMPT,
@@ -34,7 +35,7 @@ export async function generateAbstract(
   config: LlmProvider,
   signal?: AbortSignal,
   reviewerFeedback = "",
-  domainSources = false,
+  domainSources: DomainSourceScope = NO_DOMAIN_SOURCES,
 ): Promise<string> {
   const abstractShortTags = new ShortTagRegistry();
   const bodySummary = convertCanonicalCitationsToRevisionTags(

@@ -497,7 +497,7 @@ export async function runWriter(
   const needsAvailability =
     (activeHandoff.unresolvedSourceClaims?.length ?? 0) > 0 ||
     hasUnavailableHandoffItems(sectionHandoffNotes) ||
-    domainSources ||
+    domainSources.any ||
     ctx.domainEvidenceStore.activity.list().some((entry) => entry.searches + entry.reads > 0);
   const readerSourceActivity = formatRunSourceActivity(question, ctx, revisedSections.map((s) => s.text).join("\n"), {
     audience: "reader",

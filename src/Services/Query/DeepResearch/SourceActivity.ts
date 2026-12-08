@@ -146,14 +146,59 @@ function requestedActivitySources(requested: RequestedDomainEvidence): ActivityS
   ];
 }
 
+export interface DomainSourceScope {
+  /** Any domain source (clinical/regulatory or scientific database) is requested or held in evidence. */
+  any: boolean;
+  /** Trial registries (ClinicalTrials.gov, CTIS, EUCTR, jRCT) or drug regulators (FDA SPL, FAERS, Drugs@FDA, EMA, EU Union Register, PMDA). */
+  clinicalRegulatory: boolean;
+  /** Scientific bio/chem/omics databases (UniProt, HPA, PubChem, ChEMBL, Reactome, GEO, Open Targets). */
+  scientificDatabase: boolean;
+  /** Any source accessed via search_database / get_database_record. */
+  databaseTool: boolean;
+}
+
+export const NO_DOMAIN_SOURCES: DomainSourceScope = {
+  any: false,
+  clinicalRegulatory: false,
+  scientificDatabase: false,
+  databaseTool: false,
+};
+
+export function mergeDomainSourceScopes(a: DomainSourceScope, b: DomainSourceScope): DomainSourceScope {
+  return {
+    any: a.any || b.any,
+    clinicalRegulatory: a.clinicalRegulatory || b.clinicalRegulatory,
+    scientificDatabase: a.scientificDatabase || b.scientificDatabase,
+    databaseTool: a.databaseTool || b.databaseTool,
+  };
+}
+
 /**
- * Whether a role needs the registry, regulator and database evidence rules: the question names
- * such a source, or the run already holds one of its records.
+ * Which domain rule layers a role needs: determined from sources explicitly named in the
+ * question and records already held in the run's evidence registry.
  */
-export function domainSourcesInPlay(question: string, evidenceRegistry: Map<string, DrEvidenceItem>): boolean {
-  if (requestedActivitySources(detectRequestedDomainEvidence(question)).length > 0) return true;
-  for (const item of evidenceRegistry.values()) if (item.kind !== "paper_chunk") return true;
-  return false;
+export function domainSourcesInPlay(
+  question: string,
+  evidenceRegistry: ReadonlyMap<string, DrEvidenceItem>,
+): DomainSourceScope {
+  const active = new Set<ActivitySource>(requestedActivitySources(detectRequestedDomainEvidence(question)));
+  for (const item of evidenceRegistry.values()) {
+    const source = evidenceSource(item);
+    if (source != null) active.add(source);
+  }
+  if (active.size === 0) return NO_DOMAIN_SOURCES;
+  const sources = [...active];
+  const clinicalRegulatory = sources.some((s) =>
+    isDatabaseSource(s) ? DATABASE_SOURCES[s].category === "clinical_regulatory" : true,
+  );
+  const scientificDatabase = sources.some((s) => isDatabaseSource(s) && DATABASE_SOURCES[s].category === "scientific");
+  const databaseTool = sources.some(isDatabaseSource);
+  return {
+    any: clinicalRegulatory || scientificDatabase,
+    clinicalRegulatory,
+    scientificDatabase,
+    databaseTool,
+  };
 }
 
 function plural(count: number, noun: string): string {

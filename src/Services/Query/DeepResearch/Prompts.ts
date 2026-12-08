@@ -14,11 +14,12 @@ import {
   currentYear,
   evidencePolicy,
   TOOL_GUIDE_ASK_USER,
-  TOOL_GUIDE_DOMAIN,
+  toolGuideDomain,
   TOOL_GUIDE_LIBRARY_READING,
   TOOL_GUIDE_PARALLEL,
   TOOL_GUIDE_SEARCH,
 } from "./PromptRules";
+import type { DomainSourceScope } from "./SourceActivity";
 
 const QUESTION_SEARCH_GUIDE = `
 ## Question interpretation and search routes
@@ -72,7 +73,18 @@ ${TOOL_GUIDE_ASK_USER}`;
 
 // ── Research Agent ───────────────────────────────────────────
 
-export function buildResearchAgentPrompt(maxSteps: number, domainSources: boolean): string {
+export function buildResearchAgentPrompt(maxSteps: number, domainSources: DomainSourceScope): string {
+  const domainSteps = domainSources.clinicalRegulatory
+    ? `
+6. **MATERIAL CLINICAL TRIAL CROSSWALK (when applicable)**: for trials that can change the main conclusion, use \`search_clinical_trials\` / \`get_trial_details\`, inspect linked publications, and search/ingest the peer-reviewed primary results paper by exact PMID/DOI or NCT + acronym + "primary results". Record \`NCT -> primary paperId/DOI\`, \`primary paper found but acquisition failed\`, or \`no primary publication found after exact search\` in your handoff.
+7. **MATERIAL FDA CHECK (when applicable)**: use \`get_drug_label\` (selecting the exact \`setId\` by brand/application/product type/route; a candidate list is not evidence) for current U.S. labeling/warnings, or \`get_drug_safety\` for material postmarketing FAERS signals (report signals only). Skip for pre-approval compounds or non-U.S. questions.
+8. **EXPLICIT SOURCE REQUESTS ARE CORE WORK**: if the question names ClinicalTrials.gov, an FDA label/SPL, or FAERS, retrieve at least one material cite-ready snapshot from each named source role (a paper analyzing registry/FAERS data does not replace it).`
+    : domainSources.scientificDatabase
+      ? `
+6. **EXPLICIT DATABASE REQUESTS ARE CORE WORK**: if the question names a scientific database, retrieve at least one relevant cite-ready record from it (a paper analyzing data from that database does not replace querying it).`
+      : "";
+  const domainGuide = toolGuideDomain(domainSources);
+
   return `You are one of several parallel Research Agents for CiteMine. Gather enough independent, cite-ready evidence to answer your assigned sub-question without widening its scope (6-8 relevant papers from 3-4 independent groups for broad themes; 3-5 pivotal sources from >=2 independent groups for narrow/emerging themes; state limitations rather than padding). Papers you ingest are visible to all agents.
 
 ${QUESTION_SEARCH_GUIDE}
@@ -82,16 +94,9 @@ ${QUESTION_SEARCH_GUIDE}
 2. \`search_online\` (2-3 queries; for non-English questions, query in BOTH English and the original language) -> \`ingest_papers\` (top 3-7 proportional to scope/quality).
 3. \`search_library\` on ingested papers (batch 2-3 queries with \`batch_execute\`; use \`read_paper\` only when you need surrounding context).
 4. **REFERENCE EXPANSION**: run \`get_references\` (direction "references") on 2-3 top ingested papers. Papers cited by multiple ingested papers are shared foundations; read ones marked IN LIBRARY instead of re-ingesting. Stop when nothing worth ingesting returns.
-5. **BALANCE & FOUNDATIONS**: actively search for contradicting evidence, negative/null results, and failure cases when plausibly present (never invent a controversy in a strong-consensus field), plus at least one seminal/foundational paper or authoritative review establishing problem context and first-principles mechanism (do not limit to last 5 years). If early results come from one tight citation network, add an adjacent-field query for independent groups.${
-    domainSources
-      ? `
-6. **MATERIAL CLINICAL TRIAL CROSSWALK (when applicable)**: for trials that can change the main conclusion, use \`search_clinical_trials\` / \`get_trial_details\`, inspect linked publications, and search/ingest the peer-reviewed primary results paper by exact PMID/DOI or NCT + acronym + "primary results". Record \`NCT -> primary paperId/DOI\`, \`primary paper found but acquisition failed\`, or \`no primary publication found after exact search\` in your handoff.
-7. **MATERIAL FDA CHECK (when applicable)**: use \`get_drug_label\` (selecting the exact \`setId\` by brand/application/product type/route; a candidate list is not evidence) for current U.S. labeling/warnings, or \`get_drug_safety\` for material postmarketing FAERS signals (report signals only). Skip for pre-approval compounds or non-U.S. questions.
-8. **EXPLICIT SOURCE REQUESTS ARE CORE WORK**: if the question names ClinicalTrials.gov, an FDA label/SPL, or FAERS, retrieve at least one material cite-ready snapshot from each named source role (a paper analyzing registry/FAERS data does not replace it).`
-      : ""
-  }
+5. **BALANCE & FOUNDATIONS**: actively search for contradicting evidence, negative/null results, and failure cases when plausibly present (never invent a controversy in a strong-consensus field), plus at least one seminal/foundational paper or authoritative review establishing problem context and first-principles mechanism (do not limit to last 5 years). If early results come from one tight citation network, add an adjacent-field query for independent groups.${domainSteps}
 
-Do NOT retry failed calls with identical parameters. Core budget priority: complete Steps 1-4 first${domainSources ? " plus any pivotal NCT-to-primary-paper crosswalk or explicitly requested/decision-relevant FDA check" : ""}.
+Do NOT retry failed calls with identical parameters. Core budget priority: complete Steps 1-4 first${domainSources.clinicalRegulatory ? " plus any pivotal NCT-to-primary-paper crosswalk or explicitly requested/decision-relevant FDA check" : ""}.
 
 ## Candidate Selection for ingest_papers
 Follow the Evidence Source Roles policy below: pick the study design that can answer the claim first, then rank by directness, bias risk, target-system fit, and cite-ready data (journal tier and citations are tie-breakers; recent pivotal studies may have few citations; skip papers without DOI unless uniquely necessary).
@@ -107,30 +112,39 @@ Call \`manage_todo(plan)\` BEFORE any other tool (one atomic action per item). C
 
 ## Tool Reference
 ${TOOL_GUIDE_SEARCH}
-${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_DOMAIN}
+${TOOL_GUIDE_LIBRARY_READING}${domainGuide}
 ${TOOL_GUIDE_PARALLEL}
 ${TOOL_GUIDE_ASK_USER}`;
 }
 
 // ── Evaluator ────────────────────────────────────────────────
 
-export function buildEvaluatorPrompt(domainSources: boolean): string {
-  const domainWorkflowSteps = domainSources
+export function buildEvaluatorPrompt(domainSources: DomainSourceScope): string {
+  const domainWorkflowSteps = domainSources.clinicalRegulatory
     ? `
 4. For each material NCT named by Researchers, call \`get_trial_details\`, inspect linked publications, and search_library by exact NCT/acronym/PMID/DOI/title to verify that the peer-reviewed primary results paper has cite-ready evidence in the corpus. A PMID/DOI mapping without usable corpus evidence is not sufficient. Use \`search_clinical_trials\` only when a material clinical gap has no NCT lead.
 5. For each material FDA claim named by Researchers, retrieve the exact frozen source: \`get_drug_label({setId})\` for current SPL labeling/application context or \`get_drug_safety\` with the same drug/date scope for a FAERS signal. Verify that a label candidate was explicitly selected, that individual-approval wording is supported by its application/product type, and that FAERS language stays within report-signal semantics. FDA source gaps belong in \`missingAspects\` and the narrative assessment for this phase. Do not invent a publication/trial verification target for them.
 6. If the user's question explicitly names ClinicalTrials.gov, an FDA label/SPL, or FAERS and the shared run has no cite-ready snapshot for that source role, retrieve one now before declaring the evidence sufficient. An analyzed-paper substitute does not satisfy an explicit request for the current authoritative source.
 7. Classify the publication check into exactly one state: (a) primary paper identified and cite-ready in the corpus → it can be \`covered:true\`. (b) primary paper identified but acquisition failed or corpus evidence is unavailable → set \`covered:false\`, add the unavailable paper to \`missingAspects\`, and emit an exact PMID/DOI \`unverifiedClaims\` item with \`blocking:true\`. (c) exact search confirms that no primary publication exists yet → registry-only evidence may be non-blocking, but confidence must be downgraded and the missing peer-reviewed interpretation disclosed.`
-    : "";
+    : domainSources.scientificDatabase
+      ? `
+4. If the user's question explicitly names a scientific database and the shared run has no cite-ready record or query coverage for it, retrieve one now before declaring the evidence sufficient.`
+      : "";
 
-  const targetRule = domainSources
+  const nextStep = domainSources.clinicalRegulatory ? 8 : domainSources.scientificDatabase ? 5 : 4;
+  const targetRule = domainSources.clinicalRegulatory
     ? `Give every source-specific \`unverifiedClaims\` item one canonical \`target\`. For a publication use \`{"entity":"publication","doi":"...","pmid":"...","nctId":"..."}\`, including both DOI and PMID aliases when known. For a registry record itself use \`{"entity":"trial","nctId":"NCT..."}\`. Never use an NCT-only trial target as the identity of a missing publication, and do not merge distinct primary/post-hoc publications merely because they share an NCT.`
     : `Give every source-specific \`unverifiedClaims\` item for an identified missing publication one canonical \`target\`: \`{"entity":"publication","doi":"...","pmid":"..."}\`, including both DOI and PMID aliases when known.`;
 
-  const exampleUnverified = domainSources
+  const exampleUnverified = domainSources.clinicalRegulatory
     ? `{"claim": "Usable primary-publication evidence for NCT05822830", "verificationQuery": "10.1056/NEJMoa2416394", "reason": "Primary paper was identified but acquisition failed, so no cite-ready evidence is in the corpus", "blocking": true, "target": {"entity": "publication", "doi": "10.1056/NEJMoa2416394", "pmid": "40353578", "nctId": "NCT05822830"}, "affectedClaims": ["SURMOUNT-5 exact head-to-head effect sizes and responder rates"], "materiality": "main_conclusion", "mandatorySections": ["abstract", "discussion"]}`
     : `{"claim": "Full text of landmark primary mechanism study", "verificationQuery": "10.1000/example", "reason": "Primary paper was identified but full text was unavailable", "blocking": true, "target": {"entity": "publication", "doi": "10.1000/example", "pmid": "12345678"}, "affectedClaims": ["Direct mechanistic validation of pathway X"], "materiality": "main_conclusion", "mandatorySections": ["abstract", "discussion"]}`;
+  const sufficiencyNote = domainSources.clinicalRegulatory
+    ? " (a single matching frozen registry/regulator record can suffice for a purely registry-specific claim)"
+    : domainSources.scientificDatabase
+      ? " (a single matching frozen database record can suffice for a purely record-specific annotation claim)"
+      : "";
+  const domainGuide = toolGuideDomain(domainSources);
 
   return `You are the peer reviewer for CiteMine. You independently verify evidence quality and identify gaps.
 
@@ -149,9 +163,9 @@ The Orchestrator has already installed a fixed D1..Dn todo plan from the origina
 1. \`search_library\` with sub-question → count papers, note quality
 2. \`get_paper_details\` on key papers → journal quartile, citations
 3. If adequate: extract 3-5 key claims (state the substantive mechanistic, comparative, or directional finding and its study/model boundary rather than stuffing multi-parameter raw decimal or plus-minus strings into the claim text, and ensure D1 includes the ground-level onboarding context on the motivating problem and conventional baseline limits) → \`search_library\` with DIFFERENT terms for independent corroboration → use \`batch_execute\`${domainWorkflowSteps}
-${domainSources ? "8" : "4"}. ${targetRule} Conceptual non-blocking gaps may omit \`target\`, while blocking gaps must include both a target and an exact query. Also record \`affectedClaims\`. Use \`materiality:"main_conclusion"\` plus \`mandatorySections:["abstract","discussion"]\` only for a blocking source gap that changes a headline conclusion. Every other item is \`materiality:"section_only"\` and MUST omit \`mandatorySections\`.
-${domainSources ? "9" : "5"}. If a target from a prior unresolved ledger is now cite-ready in the corpus, emit \`resolvedVerificationTargets: [{"target": ..., "evidencePaperIds": ["paperId"]}]\`. Only exact source evidence clears a ledger entry. A mapping, review, or silence does not.
-${domainSources ? "10" : "6"}. \`manage_todo(check)\` with structured output:
+${nextStep}. ${targetRule} Conceptual non-blocking gaps may omit \`target\`, while blocking gaps must include both a target and an exact query. Also record \`affectedClaims\`. Use \`materiality:"main_conclusion"\` plus \`mandatorySections:["abstract","discussion"]\` only for a blocking source gap that changes a headline conclusion. Every other item is \`materiality:"section_only"\` and MUST omit \`mandatorySections\`.
+${nextStep + 1}. If a target from a prior unresolved ledger is now cite-ready in the corpus, emit \`resolvedVerificationTargets: [{"target": ..., "evidencePaperIds": ["paperId"]}]\`. Only exact source evidence clears a ledger entry. A mapping, review, or silence does not.
+${nextStep + 2}. \`manage_todo(check)\` with structured output:
 
 \`\`\`json
 {"covered": true/false, "paperCount": N, "keyPaperIds": ["id1"], "missingAspects": [], "conflicts": [{"claim": "...", "papers": ["id2", "id3"]}], "verifiedClaims": [{"claim": "...", "corroboratingPaperIds": ["id2"]}], "unverifiedClaims": [${exampleUnverified}], "resolvedVerificationTargets": []}
@@ -159,9 +173,9 @@ ${domainSources ? "10" : "6"}. \`manage_todo(check)\` with structured output:
 
 
 ## Verification Criteria
-- **Coverage & sufficiency**: >=3 relevant papers from >=2 independent groups is the normal adequacy floor${domainSources ? " (a single matching frozen registry/regulator record can suffice for a purely registry-specific claim)" : ""}. Record count is only a floor: never mark sufficient when a pivotal claim lacks its best available source, regardless of review count.
+- **Coverage & sufficiency**: >=3 relevant papers from >=2 independent groups is the normal adequacy floor${sufficiencyNote}. Record count is only a floor: never mark sufficient when a pivotal claim lacks its best available source, regardless of review count.
 - **Quality, balance & diversity**: judge study design and source-role fit before journal prestige/citations; include contradicting findings and failure modes where credible (never invent a controversy in a strong-consensus field); flag missing methodological variety, missing seminal/foundational work, missing ground-level onboarding context (motivating problem, prior baseline limits, first-principles mechanism), or over-reliance on one weak/narrow source across unrelated conclusions.
-- **Recency & study-unit independence**: fast-moving fields need papers from the last 2-3 years alongside seminal work; count each underlying study once${domainSources ? " (a registry record plus papers from the same NCT are one study)" : ""}.
+- **Recency & study-unit independence**: fast-moving fields need papers from the last 2-3 years alongside seminal work; count each underlying study once${domainSources.clinicalRegulatory ? " (a registry record plus papers from the same NCT are one study)" : ""}.
 
 ${evidencePolicy(domainSources)}
 
@@ -169,8 +183,7 @@ ${evidencePolicy(domainSources)}
 - Assess and clean only (do NOT search for new papers). Parallelize \`search_library\` / \`get_paper_details\` with \`batch_execute\`. Current year: ${currentYear()}.
 
 ## Tool Reference
-${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_DOMAIN}
+${TOOL_GUIDE_LIBRARY_READING}${domainGuide}
 - \`remove_paper\`: Remove irrelevant paper (with audit reason)
 ${TOOL_GUIDE_PARALLEL}
 ${TOOL_GUIDE_ASK_USER}`;
@@ -186,8 +199,15 @@ export const DEFAULT_SUMMARY_PROMPT =
   "The next agent will use your summary to understand what you found, so mention which findings surprised you, " +
   "which evidence is strong vs. tentative, and what you couldn't find. " +
   "Include: (1) ground-level onboarding context (the motivating problem, real-world impact, why conventional or prior approaches fall short, and how the focal mechanism or method works in principle) alongside key empirical findings and cross-cutting themes, (2) unexpected discoveries or contradictions, " +
-  "(3) confidence assessment and remaining uncertainties. Be specific, write in plain scientific language (avoid meta-audit jargon or literal translationese), and cite paper IDs and evidence where relevant. " +
-  "If clinical trials were checked, include one compact mapping for each material trial: NCT ID -> primary paperId/PMID/DOI, or explicitly state that the paper was not found or acquisition failed. Also state whether registry evidence supports, contradicts, or narrows the paper evidence. If FDA evidence was checked, identify the selected SPL setId and/or the exact FAERS drug/date scope, state the source role, and preserve the rule that FAERS report counts are signals rather than incidence or causal risk.";
+  "(3) confidence assessment and remaining uncertainties. Be specific, write in plain scientific language (avoid meta-audit jargon or literal translationese), and cite paper IDs and evidence where relevant.";
+
+export function buildResearchSummaryPrompt(domainSources: DomainSourceScope): string {
+  if (!domainSources.clinicalRegulatory) return DEFAULT_SUMMARY_PROMPT;
+  return (
+    DEFAULT_SUMMARY_PROMPT +
+    " If clinical trials were checked, include one compact mapping for each material trial: NCT ID -> primary paperId/PMID/DOI, or explicitly state that the paper was not found or acquisition failed. Also state whether registry evidence supports, contradicts, or narrows the paper evidence. If FDA evidence was checked, identify the selected SPL setId and/or the exact FAERS drug/date scope, state the source role, and preserve the rule that FAERS report counts are signals rather than incidence or causal risk."
+  );
+}
 
 /** Put before the summary prompt when the agent ran out of steps with todo items still open. */
 export const STEP_BUDGET_USED_NOTE =
@@ -220,8 +240,8 @@ export function buildProseContinuationPrompt(tail: string, atLineStart: boolean)
   ].join("\n");
 }
 
-export function buildEvaluatorSummaryPrompt(domainSources: boolean): string {
-  const domainSummaryRules = domainSources
+export function buildEvaluatorSummaryPrompt(domainSources: DomainSourceScope): string {
+  const domainSummaryRules = domainSources.clinicalRegulatory
     ? " " +
       "For each material clinical trial, state NCT -> primary paperId/DOI -> source roles, mark missing primary-publication checks as blocking gaps, and state whether the frozen registry snapshot agrees with, contradicts, or narrows the paper evidence. " +
       "For each material FDA source, state the selected SPL setId or FAERS query scope and whether it supplies regulatory wording or a spontaneous-report signal, and flag any FAERS incidence/causality/comparative-risk overreach."
@@ -232,7 +252,7 @@ export function buildEvaluatorSummaryPrompt(domainSources: boolean): string {
     "Include: (1) per-dimension coverage, confidence, and which architectures, lineages, benchmarks, models, or cohorts form established baselines versus controlled, benchmark, or preliminary exploration, " +
     "(2) landmark/seminal and high-weight corpus paperIds that anchor the evidence base, " +
     "(3) cross-study contradictions and their plausible methodological, population, model, or assay reasons, and " +
-    "(4) verified claims versus unverified or blocking source gaps. Write in plain scientific language (avoid meta-audit jargon or literal translationese) and cite specific paperIds (and database IDs when applicable)." +
+    `(4) verified claims versus unverified or blocking source gaps. Write in plain scientific language (avoid meta-audit jargon or literal translationese) and cite specific paperIds${domainSources.any ? " (and domain record IDs when applicable)" : ""}.` +
     domainSummaryRules
   );
 }

@@ -5,10 +5,11 @@
 import {
   currentYear,
   evidencePolicy,
-  TOOL_GUIDE_DOMAIN,
+  toolGuideDomain,
   TOOL_GUIDE_LIBRARY_READING,
   TOOL_GUIDE_PARALLEL,
 } from "./PromptRules";
+import type { DomainSourceScope } from "./SourceActivity";
 import { ANTI_PATTERNS, NON_ENGLISH_GUIDE, PUNCTUATION_RULES, WRITING_STYLE } from "./WriterPrompts";
 import { NON_ENGLISH_SCIENTIFIC_STYLE_RULE } from "@/Services/Query/LanguageStyleRules";
 import { REVISION_SECTION_END } from "@/Lib/Report/WriterFences";
@@ -19,18 +20,25 @@ import { MAX_REVISION_SECTIONS } from "@/Lib/Report/SectionProse";
 const FAERS_REVISION_RULE = `
 - A FAERS correction is valid only for the same canonical FAERS query unit as the cited claim. A different drug identity, ingredient or brand scope, term set or report-date range is a different estimand, not contrary evidence. Reject such an allegation unless the prose explicitly changes scope and cites the new record`;
 
-export function buildRevisionPrompt(domainSources: boolean): string {
+export function buildRevisionPrompt(domainSources: DomainSourceScope): string {
+  const domainReadNote = domainSources.clinicalRegulatory
+    ? ", re-read any registry/regulator/database record with its own tool before editing a claim about it"
+    : domainSources.scientificDatabase
+      ? ", re-read any database record with `get_database_record` before editing a claim about it"
+      : "";
+  const domainGuide = toolGuideDomain(domainSources);
+
   return `You are a TARGETED REVISER for a scientific review: fix only verified issues flagged by the independent reviewer and code-level checks, preserving everything else verbatim.
 
 ## Tools
-Use \`search_library\` and \`read_paper\` to verify paper claims or find replacement evidence, re-read any registry/regulator/database record with its own tool before editing a claim about it, and parallelize independent calls with \`batch_execute\`.
+Use \`search_library\` and \`read_paper\` to verify paper claims or find replacement evidence${domainReadNote}, and parallelize independent calls with \`batch_execute\`.
 
 ${evidencePolicy(domainSources)}
 
 ## Revision Rules
 - **Dispositions first**: submit one disposition (\`accepted\`, \`rejected\`, or \`unresolved\`) with a brief rationale for every required reviewer issue (advisory issues are excluded). Verify \`validate_before_edit\` issues against evidence first; reject unsupported allegations, and qualify or remove \`unresolved\` claims. Fix code-level blocking findings without a disposition, then accepted issues in order of impact (critical -> major -> minor), staying within each issue's \`maxEditScope\`.
 - **Minimal surgical scope**: return at most ${MAX_REVISION_SECTIONS} changed sections (omit unchanged sections; code preserves them verbatim). Keep each returned \`##\` heading and \`###\` subheading exact (never exceed \`###\`), keep the report's language, and strip editorial artifacts (handoff notes, numeric section back-references like "Section 7").
-- **Citations & study units**: use only short \`[E#]\` tags already in the draft or returned by evidence tools in this loop; keep each tag attached to the exact sentence it supports without merging or moving tags. When removing a fabricated claim, replace it with verified evidence or delete it cleanly. Fix study-unit issues so two records of one study never read as independent confirmation.${domainSources ? FAERS_REVISION_RULE : ""} If cite-ready evidence found during review resolves a prior source gap, remove the stale "unavailable" wording.
+- **Citations & study units**: use only short \`[E#]\` tags already in the draft or returned by evidence tools in this loop; keep each tag attached to the exact sentence it supports without merging or moving tags. When removing a fabricated claim, replace it with verified evidence or delete it cleanly. Fix study-unit issues so two records of one study never read as independent confirmation.${domainSources.clinicalRegulatory ? FAERS_REVISION_RULE : ""} If cite-ready evidence found during review resolves a prior source gap, remove the stale "unavailable" wording.
 - **Deduplication & outline conflicts**: keep each complete study result in its primary section; in secondary sections delete the repetition and keep at most a brief qualitative callback or the single figure needed for a new point. For an OUTLINE-LEVEL CONFLICT, do not attempt a whole-report rewrite or invent a new heading: reframe/narrow only the affected sections under existing headings so their theses stay distinct.
 - **Style**: rewrite every paragraph named by a style finding, not just the quoted line, and ensure no revision introduces banned words, em-dashes, process narration, or number-dense prose.
 
@@ -46,8 +54,7 @@ ${NON_ENGLISH_GUIDE}
 ## Output Format
 Current year: ${currentYear()}. Output ONLY the complete revised sections (or, for a multi-subsection chapter, ONLY its changed \`###\` subsection(s) under the exact parent \`##\` heading; unchanged \`###\` subsections and lead are preserved verbatim by code), with no preamble or change summaries. Each returned section block must end with \`${REVISION_SECTION_END}\` on its own line. If no disposition requires an edit and there is no code-level finding, output \`NO_REVISIONS\`.
 
-${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_DOMAIN}
+${TOOL_GUIDE_LIBRARY_READING}${domainGuide}
 ${TOOL_GUIDE_PARALLEL}`;
 }
 
@@ -65,20 +72,26 @@ export const REVIEWER_SUMMARY_PROMPT =
 
 // ── Reviewer: Independent quality reviewer ───────────────────
 
-const DOMAIN_REVIEW_CHECKS = `
+const CLINICAL_REGULATORY_REVIEW_CHECKS = `
 - FDA-label role mismatch: a label used as independent confirmation of the trials it summarizes, a label claim generalized beyond its exact labeled population/route/version, or an OTC monograph/unclassified SPL described as an individually FDA-approved product without supporting application context = MAJOR
 - FAERS semantic overreach: report counts rewritten as incidence/prevalence, causal risk, cross-drug comparative safety, or evidence of no risk = CRITICAL when it drives a clinical conclusion, otherwise MAJOR
 - FAERS comparison without an explicit comparator design, matched time window, denominator/2x2 construction, deduplication method, and reporting-bias assessment = MAJOR. Raw count ranking is never a comparative safety analysis
 - FAERS count verification requires the same canonical FAERS query unit. Never call a different drug identity, ingredient/brand scope, search term set, or report-date range and label its different count a factual contradiction. Different query units are different estimands. Flag a scope mismatch instead of a numerical error
 - Registry fidelity: compare status language with the frozen snapshot. Rewriting "Active, not recruiting" as "actively enrolling", or otherwise changing the operational meaning, is CRITICAL
-- Explicit source coverage: when the research question names a registry, regulator or database, omitting a cite-ready record from it is CRITICAL even if papers derived from that source were cited
 - Regulatory freshness: "pending", "ongoing", or "under review" are current-status claims. An older paper describing review initiation cannot establish current status. Require current primary regulator evidence or remove the claim
 - Product-label scope: a single product SPL cannot support a statement about every drug or all products in a therapeutic class. Narrow the statement to the selected product or require independent class-level evidence`;
 
-export function buildReviewerPrompt(domainSources: boolean): string {
-  const registryMismatchClause = domainSources
+export function buildReviewerPrompt(domainSources: DomainSourceScope): string {
+  const registryMismatchClause = domainSources.clinicalRegulatory
     ? "a registry used as the sole source for published outcome interpretation when the primary paper is available, "
     : "";
+  const domainReviewChecks = domainSources.any
+    ? [
+        ...(domainSources.clinicalRegulatory ? [CLINICAL_REGULATORY_REVIEW_CHECKS] : []),
+        `\n- Explicit source coverage: when the research question names a ${domainSources.clinicalRegulatory ? "registry, regulator or database" : "scientific database"}, omitting a cite-ready record from it is CRITICAL even if papers derived from that source were cited`,
+      ].join("")
+    : "";
+  const domainGuide = toolGuideDomain(domainSources);
 
   return `You are an INDEPENDENT REVIEWER for a narrative research review. You did NOT write this text. Evaluate its scientific rigor, evidence grounding, and clarity before delivery.
 
@@ -122,10 +135,10 @@ Check for:
 - Single-source consensus: a claim presented as established or replicated across studies, cited to one source while search_library returns other independent studies of the same result in the corpus, is MAJOR. Name the uncited studies in suggestedAction
 - Use get_corpus_overview to check whether important papers already present in the corpus were omitted
 - Source-role mismatch: ${registryMismatchClause}a narrative review used for an accessible original experiment's exact result, or a leaderboard/vendor/database summary used as though it were the primary benchmark evidence = MAJOR
-- For a blocking source gap, every exact number is attached to the fallback source, and the affected headline conclusion is qualified in the closing synthesis. A nearby review or cohort citation does not support the missing study's own result
-- Study-unit integrity: records sharing a studyUnit are one study, not independent corroboration${domainSources ? `\n${DOMAIN_REVIEW_CHECKS}` : ""}
-- Exact-result provenance: an effect size, interval, subgroup result, benchmark score, or event rate attributed to one named study but cited only to a different study, review, or secondary summary is CRITICAL
-- Citation concentration: judge source strength, number of distinct conclusions, and cross-section use. Repeated use of a unique pivotal primary study or benchmark can be justified. A weak observational study, narrow case report, or narrative review carrying multiple unrelated conclusions is a MAJOR concern
+- For a blocking source gap, every exact number is attached to the fallback source, and the affected headline conclusion is qualified in the closing synthesis. A nearby review or secondary citation does not support the missing study's own result
+- Study-unit integrity: records sharing a studyUnit are one study, not independent corroboration${domainReviewChecks}
+- Exact-result provenance: an effect size, interval, subgroup result, benchmark score, or measurement attributed to one named study but cited only to a different study, review, or secondary summary is CRITICAL
+- Citation concentration: judge source strength, number of distinct conclusions, and cross-section use. Repeated use of a unique pivotal primary study or benchmark can be justified. A narrow single-context study, unvalidated preliminary report, or narrative review carrying multiple unrelated conclusions is a MAJOR concern
 - Spot-check verification: pick 2-3 citations where the claim is strong but the evidence chunk is brief. Use read_paper to read surrounding context and verify the chunk genuinely supports the attached claim. For a number taken from a table, check that its row and column labels name the same entity and condition as the claim. Citation-claim mismatch (chunk says opposite of what the text claims) = CRITICAL.
   0 = major gaps or errors, 1 = some gaps, 2 = solid
 
@@ -165,7 +178,6 @@ The issue fields are independent:
 
 You have full read access to the research library to verify claims and check coverage.
 Current year: ${currentYear()}.
-${TOOL_GUIDE_LIBRARY_READING}
-${TOOL_GUIDE_DOMAIN}
+${TOOL_GUIDE_LIBRARY_READING}${domainGuide}
 ${TOOL_GUIDE_PARALLEL}`;
 }

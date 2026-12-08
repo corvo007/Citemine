@@ -16,6 +16,7 @@ import { WriterCitationInvariantError } from "@/Lib/Report/CitationMapping";
 import { extractHandoffFromText, stripHandoffFromText } from "@/Lib/Report/WriterHandoff";
 import { formatUnresolvedSourceClaims } from "@/Lib/Report/SourceClaims";
 import { formatEvaluatorEvidencePlan } from "@/Services/Query/DeepResearch/WriterMaterials";
+import type { DomainSourceScope } from "@/Services/Query/DeepResearch/SourceActivity";
 import { NON_ENGLISH_TERMINOLOGY_RULE } from "@/Services/Query/LanguageStyleRules";
 
 export interface SectionWriteResult {
@@ -105,7 +106,7 @@ export function buildSharedSectionPrefix(
   handoff: WriterHandoff,
   outline: PersistedWriterOutline,
   previousSections: WrittenSection[],
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
 ): string {
   const domainEvidence = handoff.domainEvidence ?? [];
   const domainEvidenceText = formatDomainEvidenceIndex(domainEvidence);
@@ -137,13 +138,19 @@ export function buildSharedSectionPrefix(
     `Choose the design that can answer each claim and the most direct cite-ready source of that design. Do not generalize single-context evidence beyond the tested system without naming the missing bridge.`,
     ...(domainEvidence.length > 0
       ? [
-          `Re-read a record listed above with its own tool (get_trial_details, get_drug_label with the exact setId, get_drug_safety with the same scope and dates, get_database_record) instead of searching again.`,
+          domainSources.clinicalRegulatory
+            ? `Re-read a record listed above with its own tool (get_trial_details, get_drug_label with the exact setId, get_drug_safety with the same scope and dates, get_database_record) instead of searching again.`
+            : `Re-read a database record listed above with get_database_record instead of searching again.`,
         ]
-      : domainSources
+      : domainSources.clinicalRegulatory
         ? [
             `If a claim requires an explicitly named registry, regulator, or database record, retrieve it with its own tool before citing.`,
           ]
-        : []),
+        : domainSources.scientificDatabase
+          ? [
+              `If a claim requires an explicitly named scientific database record, retrieve it with get_database_record before citing.`,
+            ]
+          : []),
     `If an unresolved limitation affects a conclusion in this section, qualify that conclusion inline as a fact about the evidence. Never list unavailable sources in the prose: record them under UNAVAILABLE: in your trailing handoff note.`,
     `Cite using the short [E#] tags shown at the start of each cite-ready evidence result. Write in the SAME language as the research question. ${NON_ENGLISH_TERMINOLOGY_RULE}`,
     ``,

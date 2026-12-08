@@ -100,7 +100,9 @@ import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenc
 import {
   domainSourcesInPlay,
   formatSourceActivity,
+  NO_DOMAIN_SOURCES,
   SourceActivityLog,
+  type DomainSourceScope,
 } from "@/Services/Query/DeepResearch/SourceActivity";
 import { nestFlattenedBatchArguments } from "@/Services/Query/DeepResearch/Tools";
 import { COORDINATOR_TOOLS, OUTLINE_TOOLS, resolveTools, WRITER_TOOLS } from "@/Services/Query/DeepResearch/ToolSpecs";
@@ -121,6 +123,13 @@ import { searchLibraryParamsSchema, searchOnlineParamsSchema } from "@/Types/DrT
 
 let passed = 0;
 let failed = 0;
+
+const FULL_DOMAIN_SOURCES: DomainSourceScope = {
+  any: true,
+  clinicalRegulatory: true,
+  scientificDatabase: true,
+  databaseTool: true,
+};
 
 function check(name: string, condition: boolean, detail?: string): void {
   if (condition) {
@@ -449,7 +458,7 @@ check(
   "section completion prompt requires the exact heading and the handoff line",
   SECTION_PROSE_PROMPT.includes("exact ## heading") &&
     SECTION_PROSE_PROMPT.includes("HANDOFF_START") &&
-    buildWriterSectionPrompt(false).includes("HANDOFF_START"),
+    buildWriterSectionPrompt(NO_DOMAIN_SOURCES).includes("HANDOFF_START"),
 );
 const fencedSectionBody =
   "A sufficiently long evidence-backed paragraph ".repeat(8) + "supports the bounded claim [E1].";
@@ -464,8 +473,7 @@ check(
 );
 check(
   "section prose supplies the expected H2 when the writer omitted it",
-  validateWriterSectionProse(fencedSectionBody, "Expected title").text ===
-    `## Expected title\n\n${fencedSectionBody}`,
+  validateWriterSectionProse(fencedSectionBody, "Expected title").text === `## Expected title\n\n${fencedSectionBody}`,
 );
 check(
   "section prose no longer needs a terminal fence to count as finished",
@@ -473,30 +481,21 @@ check(
 );
 check(
   "section prose rejects missing citations with a precise reason",
-  validateWriterSectionProse(
-    `## Expected title\n\n${"Complete uncited prose. ".repeat(15)}`,
-    "Expected title",
-  ).issue === "contains no cite-ready [E#] evidence tag",
+  validateWriterSectionProse(`## Expected title\n\n${"Complete uncited prose. ".repeat(15)}`, "Expected title")
+    .issue === "contains no cite-ready [E#] evidence tag",
 );
 check(
   "section prose rejects wrong headings, additional H2 headings, #### headings, and edge ### headings",
-  validateWriterSectionProse(
-    `## Wrong title\n\n${fencedSectionBody}`,
-    "Expected title",
-  ).text == null &&
-    validateWriterSectionProse(
-      `## Expected title\n\n${fencedSectionBody}\n\n## Extra\nMore.`,
-      "Expected title",
-    ).text == null &&
+  validateWriterSectionProse(`## Wrong title\n\n${fencedSectionBody}`, "Expected title").text == null &&
+    validateWriterSectionProse(`## Expected title\n\n${fencedSectionBody}\n\n## Extra\nMore.`, "Expected title").text ==
+      null &&
     validateWriterSectionProse(
       `## Expected title\n\n#### Too Deep\n\n${fencedSectionBody}`,
       "Expected title",
     ).issue?.includes("maximum allowed heading depth is ###") === true &&
-    validateWriterSectionProse(
-      `## Expected title\n\n### Subheading\n\n${fencedSectionBody}`,
-      "Expected title",
-      { forbidH3: true },
-    ).issue?.includes("forbidden in the opening and closing sections") === true,
+    validateWriterSectionProse(`## Expected title\n\n### Subheading\n\n${fencedSectionBody}`, "Expected title", {
+      forbidH3: true,
+    }).issue?.includes("forbidden in the opening and closing sections") === true,
 );
 check(
   "subsection, chapter-lead, heading hierarchy, and chapter bilingual deduplication contracts hold",
@@ -512,18 +511,13 @@ check(
       `### Truncated table\n\n${fencedSectionBody}\n\n| 标志物 | 方向性 |\n| --- | --- |\n| DLAT | 截断`,
       "Truncated table",
     ).text == null &&
-    validateWriterSubsectionProse(
-      `## Wrong level\n\n${fencedSectionBody}`,
-      "Wrong level",
-    ).text == null &&
+    validateWriterSubsectionProse(`## Wrong level\n\n${fencedSectionBody}`, "Wrong level").text == null &&
     validateChapterLeadProse(
       `## Chapter Two\n\nA cohesive opening bridge paragraph establishes the chapter thesis and divides the problem [E1].`,
       "Chapter Two",
     ).text?.startsWith("## Chapter Two\n\n") === true &&
-    validateChapterLeadProse(
-      `## Chapter Two\n\n### Subheading forbidden\n\nBridge paragraph [E1].`,
-      "Chapter Two",
-    ).text == null &&
+    validateChapterLeadProse(`## Chapter Two\n\n### Subheading forbidden\n\nBridge paragraph [E1].`, "Chapter Two")
+      .text == null &&
     headingHierarchyIssue("## 2. Body\n\n### A\n\n### B\n\nText.", { expectedSubsections: ["A", "B"] }) == null &&
     headingHierarchyIssue("## 2. Body\n\n### B\n\nText.", { expectedSubsections: ["A", "B"] })?.includes("missing") ===
       true &&
@@ -575,8 +569,8 @@ check(
 );
 check(
   "revision accepts a section with no terminal marker, and rejects two in one section",
-  validateRevisionProse(`## 1. Expected title\n\n${revisionBody}`, ["1. Expected title"], true)
-    .completedSections === 1 &&
+  validateRevisionProse(`## 1. Expected title\n\n${revisionBody}`, ["1. Expected title"], true).completedSections ===
+    1 &&
     validateRevisionProse(
       `## 1. Expected title\n\n${revisionBody}\nREVISION_SECTION_END\n\nMore.\nREVISION_SECTION_END`,
       ["1. Expected title"],
@@ -629,8 +623,11 @@ check(
 );
 check(
   "a section the report does not have is still rejected, whatever the count",
-  validateRevisionProse(`${manyRevisionSections(2)}\n\n## 9. Invented title\n\n${revisionBody}`, manyRevisionTitles(2), true)
-    .text == null,
+  validateRevisionProse(
+    `${manyRevisionSections(2)}\n\n## 9. Invented title\n\n${revisionBody}`,
+    manyRevisionTitles(2),
+    true,
+  ).text == null,
 );
 const revisionHierarchyMap = new Map<string, { forbidH3?: boolean; expectedSubsections?: readonly string[] }>([
   ["1. Opening", { forbidH3: true }],
@@ -718,7 +715,7 @@ const outlinePromptNoDomain = buildOutlineUserPrompt({
   corpusLine: "Corpus: 50 papers.",
   catalogText: "- work-p1 | 2022 | Science | 1200 cites | article | full-text | Copper induces cell death",
   keyAbstractsText: "- [work-p1] Copper induces cell death (2022)\n  Abstract: FDX1 binds copper.",
-  domainSources: false,
+  domainSources: NO_DOMAIN_SOURCES,
 });
 const outlinePromptDomain = buildOutlineUserPrompt({
   question: "Compare GLP-1 trials on ClinicalTrials.gov and FDA labels.",
@@ -728,7 +725,7 @@ const outlinePromptDomain = buildOutlineUserPrompt({
   corpusLine: "Corpus: 50 papers.",
   catalogText: "- work-p1 | 2024 | NEJM | 300 cites | article | full-text | Trial results",
   keyAbstractsText: "",
-  domainSources: true,
+  domainSources: FULL_DOMAIN_SOURCES,
 });
 check(
   "outline uses argument-driven schema without role/box/teaches or fixed category template",
@@ -752,8 +749,8 @@ check(
     outlinePromptDomain.includes("FDA label"),
 );
 
-const evalSummaryNoDomain = buildEvaluatorSummaryPrompt(false);
-const evalSummaryDomain = buildEvaluatorSummaryPrompt(true);
+const evalSummaryNoDomain = buildEvaluatorSummaryPrompt(NO_DOMAIN_SOURCES);
+const evalSummaryDomain = buildEvaluatorSummaryPrompt(FULL_DOMAIN_SOURCES);
 check(
   "evaluator summary emits verification facts without planning sections or leaking domain rules when domainSources=false",
   evalSummaryNoDomain.includes("do NOT recommend report sections") &&
@@ -764,8 +761,8 @@ check(
     evalSummaryDomain.includes("FAERS"),
 );
 
-const writerPrompt = buildWriterSectionPrompt(false);
-const domainWriterPrompt = buildWriterSectionPrompt(true);
+const writerPrompt = buildWriterSectionPrompt(NO_DOMAIN_SOURCES);
+const domainWriterPrompt = buildWriterSectionPrompt(FULL_DOMAIN_SOURCES);
 check(
   "writer system prompt omits audit-list warning and pre-planned box template while carrying inline handoff and style",
   !writerPrompt.includes("The reviewer receives the list of papers you were shown") &&
@@ -795,8 +792,8 @@ check(
     domainWriterPrompt.includes("re-read it with its own tool") &&
     writerPrompt.includes("The original study owns its numbers") &&
     domainWriterPrompt.includes("The original study owns its numbers") &&
-    !domainSourcesInPlay("How does nucleoside modification change mRNA innate sensing?", new Map()) &&
-    domainSourcesInPlay("Summarize FAERS reports for drug X.", new Map()),
+    !domainSourcesInPlay("How does nucleoside modification change mRNA innate sensing?", new Map()).any &&
+    domainSourcesInPlay("Summarize FAERS reports for drug X.", new Map()).clinicalRegulatory,
 );
 check(
   "writer style relaxes semicolons and numeric ranges, forbids Chinese numeral strings, and keeps em-dash ban",
@@ -805,8 +802,8 @@ check(
     writerPrompt.includes("Chinese numeral strings") &&
     writerPrompt.includes("Write about the field, not the pipeline") &&
     !writerPrompt.includes('banned words include "bottleneck"') &&
-    buildRevisionPrompt(false).includes("## Academic Writing Style") &&
-    buildRevisionPrompt(false).includes("Em-dashes"),
+    buildRevisionPrompt(NO_DOMAIN_SOURCES).includes("## Academic Writing Style") &&
+    buildRevisionPrompt(NO_DOMAIN_SOURCES).includes("Em-dashes"),
 );
 check(
   "prompts use no stray em-dashes outside rule definitions and BAD examples",
@@ -815,18 +812,18 @@ check(
     FIGURE_FORMAT_GUIDE,
     CALLOUT_BOX_SYSTEM_PROMPT,
     buildCalloutBoxUserPrompt("Q", "## 2. Body\n\nText [E1]."),
-    buildRevisionPrompt(true),
-    buildReviewerPrompt(true),
+    buildRevisionPrompt(FULL_DOMAIN_SOURCES),
+    buildReviewerPrompt(FULL_DOMAIN_SOURCES),
     SECTION_PROSE_PROMPT,
     CHAPTER_LEAD_PROSE_PROMPT,
     buildCoordinatorPrompt(),
-    buildResearchAgentPrompt(20, true),
-    buildEvaluatorPrompt(true),
+    buildResearchAgentPrompt(20, FULL_DOMAIN_SOURCES),
+    buildEvaluatorPrompt(FULL_DOMAIN_SOURCES),
     OUTLINE_SYSTEM_PROMPT,
     OUTLINE_PRE_SUMMARY_PROMPT,
     outlinePromptDomain,
     ABSTRACT_SYSTEM_PROMPT,
-    buildAbstractUserPrompt("Q", "## 1. Intro\n\nBody [E1].", "(None.)", "", "", true),
+    buildAbstractUserPrompt("Q", "## 1. Intro\n\nBody [E1].", "(None.)", "", "", FULL_DOMAIN_SOURCES),
     buildAvailabilityUserPrompt(
       "Q",
       "数据与证据可用性",
@@ -865,7 +862,7 @@ check(
     SECTION_PROSE_PROMPT.includes("UNAVAILABLE:") &&
     availabilityPrompt.includes("First line MUST be exactly: ## 数据与证据可用性") &&
     availabilityPrompt.includes("matching the source activity record exactly") &&
-    buildReviewerPrompt(false).includes("conditional data-availability section"),
+    buildReviewerPrompt(NO_DOMAIN_SOURCES).includes("conditional data-availability section"),
 );
 check(
   "an unnumbered availability heading passes the assembly heading check",
@@ -878,7 +875,7 @@ check(
 check(
   "a within-source discrepancy is checked against row, column and condition before it is explained away",
   writerPrompt.includes("first check which row, column, condition or entity each value belongs to") &&
-    buildReviewerPrompt(false).includes("check that its row and column labels name the same entity"),
+    buildReviewerPrompt(NO_DOMAIN_SOURCES).includes("check that its row and column labels name the same entity"),
 );
 check(
   "coordinator has 4 balanced scouting blocks and strips standalone metrology slot",
@@ -902,11 +899,11 @@ check(
       .includes("main-conclusion unresolved evidence gaps") &&
     !hasMainConclusionSourceGap([{ materiality: "section_only" }]) &&
     hasMainConclusionSourceGap([{ materiality: "main_conclusion" }]) &&
-    buildReviewerPrompt(false).includes("Natural question titles") &&
-    buildReviewerPrompt(false).includes("NEVER open a required issue solely for em-dashes") &&
-    buildReviewerPrompt(false).includes("three to five") === false &&
-    buildReviewerPrompt(false).includes("maximum") === false &&
-    buildReviewerPrompt(false).includes("heading depth <= `###`") &&
+    buildReviewerPrompt(NO_DOMAIN_SOURCES).includes("Natural question titles") &&
+    buildReviewerPrompt(NO_DOMAIN_SOURCES).includes("NEVER open a required issue solely for em-dashes") &&
+    buildReviewerPrompt(NO_DOMAIN_SOURCES).includes("three to five") === false &&
+    buildReviewerPrompt(NO_DOMAIN_SOURCES).includes("maximum") === false &&
+    buildReviewerPrompt(NO_DOMAIN_SOURCES).includes("heading depth <= `###`") &&
     formatOutlineMap(
       [
         { title: "Intro", text: "## 1. Intro" },
@@ -915,10 +912,10 @@ check(
       validOutline.success ? validOutline.data : undefined,
     ).includes("[opening]"),
 );
-const researchPromptNoDomain = buildResearchAgentPrompt(20, false);
-const researchPromptDomain = buildResearchAgentPrompt(20, true);
-const evalPromptNoDomain = buildEvaluatorPrompt(false);
-const evalPromptDomain = buildEvaluatorPrompt(true);
+const researchPromptNoDomain = buildResearchAgentPrompt(20, NO_DOMAIN_SOURCES);
+const researchPromptDomain = buildResearchAgentPrompt(20, FULL_DOMAIN_SOURCES);
+const evalPromptNoDomain = buildEvaluatorPrompt(NO_DOMAIN_SOURCES);
+const evalPromptDomain = buildEvaluatorPrompt(FULL_DOMAIN_SOURCES);
 check(
   "researcher and evaluator gate ClinicalTrials/FDA/FAERS instructions on domainSources and evaluator avoids section planning",
   !researchPromptNoDomain.includes("MATERIAL CLINICAL TRIAL CROSSWALK") &&
@@ -940,7 +937,7 @@ check(
     abstractPrompt.includes("normal semicolons are fine") &&
     abstractPrompt.includes("Never open on a binary epigram") &&
     !abstractPrompt.includes("registry-posted results") &&
-    buildAbstractUserPrompt("Q", "Body", "(None.)", "", "", true).includes("registry-posted results"),
+    buildAbstractUserPrompt("Q", "Body", "(None.)", "", "", FULL_DOMAIN_SOURCES).includes("registry-posted results"),
 );
 check(
   "the epigram count covers the abstract from the first instance and a heading that carries one",
@@ -961,7 +958,7 @@ check(
       },
     ]) === "",
 );
-const reviewerPrompt = buildReviewerPrompt(true);
+const reviewerPrompt = buildReviewerPrompt(FULL_DOMAIN_SOURCES);
 check(
   "reviewer submits structured issues per dimension, with redundancy owner and outline conflict",
   reviewerPrompt.includes("Do not call manage_todo(plan)") &&
@@ -983,7 +980,7 @@ check(
     reviewerPrompt.includes("Product-label scope"),
 );
 
-const revisionPrompt = buildRevisionPrompt(true);
+const revisionPrompt = buildRevisionPrompt(FULL_DOMAIN_SOURCES);
 const revisionProsePrompt = buildRevisionProsePrompt();
 check(
   "revision narrows affected sections without whole-report rewrite",
@@ -1633,7 +1630,7 @@ check(
   "writer, figure guide, and reviewer prompts carry the figure rules",
   WRITING_STYLE.includes("Figures carry structure") &&
     FIGURE_FORMAT_GUIDE.includes("cites the source `[E#]` of every fact depicted") &&
-    buildReviewerPrompt(false).includes("Figures: a Mermaid figure earns its place"),
+    buildReviewerPrompt(NO_DOMAIN_SOURCES).includes("Figures: a Mermaid figure earns its place"),
 );
 const postBodyWritingCheckpoint = drCheckpointSchema.safeParse({
   stage: "writing",
@@ -2010,7 +2007,7 @@ const settleBrokenFixture = [
   "",
   "```mermaid",
   "flowchart TD",
-  "    A[\"start\" --> B[\"end\"",
+  '    A["start" --> B["end"',
   "```",
   "",
   "\u56fe 1. Caption with a source [E1].",

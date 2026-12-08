@@ -70,7 +70,7 @@ export async function runAgentLoop(opts: {
    *  invalid; the loop gives the model one bounded rewrite with the same evidence context. */
   preSummaryValidator?: (text: string) => string | null | Promise<string | null>;
   /** Custom prompt for the final summary step. Set to `false` to skip summary entirely. */
-  summaryPrompt?: string | false;
+  summaryPrompt?: string | (() => string) | false;
   /** Do not accept a text-only completion until at least one of these tools has been called.
    *  Writer sections use this to prevent evidence-free prose that invents citation IDs from context. */
   requiredAnyTools?: string[];
@@ -311,7 +311,8 @@ export async function runAgentLoop(opts: {
     fallback: LlmToolResponse | undefined,
     stepBudgetUsed = false,
   ): Promise<LlmToolResponse | undefined> {
-    const prompt = opts.summaryPrompt ?? defaultSummaryPrompt;
+    const resolvedPrompt = typeof opts.summaryPrompt === "function" ? opts.summaryPrompt() : opts.summaryPrompt;
+    const prompt = resolvedPrompt ?? defaultSummaryPrompt;
     if (prompt === false) return fallback;
     const unfinished = stepBudgetUsed && ctx.todoState != null && !ctx.todoState.isComplete();
     try {

@@ -26,6 +26,7 @@ import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { log } from "@/Lib/Logger";
 import { ServiceDownError } from "@/Lib/Errors/ServiceHealth";
 import { buildPositionalTaskInstructions } from "@/Services/Query/DeepResearch/WriterMaterials";
+import type { DomainSourceScope } from "@/Services/Query/DeepResearch/SourceActivity";
 import { normalizeSubsectionHeading, validateWriterSubsectionProse } from "@/Lib/Report/SectionProse";
 import { WriterCitationInvariantError, remapShortCitationsStrict } from "@/Lib/Report/CitationMapping";
 import { handoffWithoutUnavailable } from "@/Lib/Report/WriterHandoff";
@@ -71,7 +72,7 @@ export async function writeSubsections(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
 ): Promise<SectionWriteResult[]> {
@@ -186,7 +187,7 @@ async function writeSubsectionWithAgentLoop(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
 ): Promise<SectionWriteResult> {

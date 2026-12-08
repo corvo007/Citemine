@@ -31,6 +31,7 @@ import { canonicalCitationRegex, remapShortCitations } from "@/Lib/Report/Citati
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
 import { log } from "@/Lib/Logger";
 import { buildPositionalTaskInstructions, type SectionPosition } from "@/Services/Query/DeepResearch/WriterMaterials";
+import type { DomainSourceScope } from "@/Services/Query/DeepResearch/SourceActivity";
 import {
   deduplicateChapterBilingualAbbreviations,
   normalizeSectionHeading,
@@ -65,7 +66,7 @@ async function writeSingleSection(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
   inventoryPrefetch?: OutlineInventoryPrefetch,
@@ -207,7 +208,7 @@ async function writeChapterLead(
   subsections: readonly OutlineSubsection[],
   config: LlmProvider,
   ctx: ToolContext,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
   inventoryPrefetch?: OutlineInventoryPrefetch,
@@ -318,7 +319,7 @@ export async function writeSectionWithAgentLoop(
   config: LlmProvider,
   ctx: ToolContext,
   drConfig: DeepResearchConfig,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   signal?: AbortSignal,
   prevSectionHandoff?: string,
   inventoryPrefetch?: OutlineInventoryPrefetch,

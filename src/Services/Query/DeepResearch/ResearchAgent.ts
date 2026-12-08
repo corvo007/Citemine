@@ -5,7 +5,8 @@ import { executeTool } from "@/Services/Query/DeepResearch/Tools";
 import { type ResearchTask, type ResearchStatus } from "@/Types/DeepResearch";
 import type { LlmProvider } from "@/Types/Settings";
 import type { DeepResearchConfig } from "@/Types/DeepResearch";
-import { buildResearchAgentPrompt } from "./Prompts";
+import { buildResearchAgentPrompt, buildResearchSummaryPrompt } from "./Prompts";
+import { domainSourcesInPlay, mergeDomainSourceScopes, type DomainSourceScope } from "./SourceActivity";
 import { TodoState } from "./TodoState";
 import type { CitedPaper } from "@/Types/Library";
 import { formatCitedPapers } from "@/Lib/Query/PaperMentions";
@@ -16,7 +17,7 @@ export async function runResearchAgent(
   /** A researcher always works for a DR run, which has its own collection. */
   ctx: ToolContext & { libraryId: string },
   drConfig: DeepResearchConfig,
-  domainSources: boolean,
+  domainSources: DomainSourceScope,
   coordinatorContext?: string,
   /** Papers the question cites with @; the round's researchers share this block. */
   citedPapers: CitedPaper[] = [],
@@ -53,6 +54,10 @@ export async function runResearchAgent(
     maxSteps: drConfig.maxStepsPerAgent,
     terminalTools: [],
     executeTool,
+    summaryPrompt: () =>
+      buildResearchSummaryPrompt(
+        mergeDomainSourceScopes(domainSources, domainSourcesInPlay("", ctx.evidenceRegistry ?? new Map())),
+      ),
   });
 
   const handoff = result.lastResponse?.text ?? "";
