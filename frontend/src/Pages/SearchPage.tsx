@@ -351,12 +351,24 @@ export function SearchPage() {
     reset();
     resetView();
     followUps.clear();
+    feedback.cleared();
     startedAtRef.current = Date.now();
     setElapsedMs(0);
     follow("run", id, (controller) =>
       regenerateQuery(id, { signal: controller.signal, onEvent: (event) => handleStreamEvent(event, controller) }),
     );
-  }, [follow, followUps.clear, handleStreamEvent, isRunning, reset, resetView, routeQueryId, runSearch, stop]);
+  }, [
+    feedback.cleared,
+    follow,
+    followUps.clear,
+    handleStreamEvent,
+    isRunning,
+    reset,
+    resetView,
+    routeQueryId,
+    runSearch,
+    stop,
+  ]);
 
   // A run cancelled before its id arrived is cancelled once it does, even if the page has moved on.
   const cancelSearch = useCallback(() => {

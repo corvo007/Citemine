@@ -22,6 +22,7 @@ import {
 import { executeFollowUp } from "@/Services/Query/FollowUp/FollowUpExecutor";
 import { preflightFollowUp } from "@/Services/Preflight";
 import { followUpSettled } from "@/Services/Telemetry/Runs";
+import { clearFeedback } from "@/Services/Feedback/FeedbackRepository";
 import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { followUpBodySchema, type FollowUp } from "@/Types/FollowUp";
 
@@ -137,6 +138,7 @@ followUpsRoute.post(
     assertCanAnswer(queryId);
     deleteFollowUpsAfter(queryId, turn.seq);
     restartFollowUp(turn.id);
+    clearFeedback(turn.id);
     return answerTurn(c, turn);
   },
 );

@@ -112,7 +112,10 @@ function TurnView({
           )}
           <RegenerateButton
             dropsTurns={dropsTurns}
-            onRegenerate={() => onRegenerate(turn)}
+            onRegenerate={() => {
+              if (turn.id != null) feedback.cleared(turn.id);
+              onRegenerate(turn);
+            }}
             disabled={busy || turn.id == null}
           />
           {onDeepResearch != null && turn.status === "done" && (

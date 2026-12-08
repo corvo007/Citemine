@@ -16,7 +16,7 @@ import type { RunKind } from "@/Types/Telemetry";
  *   question, plan, papers found with their scores, timings and the pipeline trace, without the answer,
  *   the report or passage text;
  * - a feedback file when the user rates a result, telemetry on or off: the rating and the whole run,
- *   answer, report and evidence passages included, linked to the run file by the run's ID.
+ *   answer, report and evidence passages included, linked to the run files by the run's ID.
  *
  * The open-source client holds no storage credential: the collector checks the file and the install ID
  * and writes it. Credentials are taken out first. Files wait in `<telemetryDir>/telemetry-outbox/` until the
@@ -42,7 +42,10 @@ let timer: NodeJS.Timeout | null = null;
 
 export interface RunFile {
   kind: RunKind;
-  /** The query, follow-up or feedback ID; with the install ID it names the file in the bucket. */
+  /**
+   * The run's, turn's or feedback's ID with a suffix that tells its executions or submissions apart
+   * (Runs.ts, Feedback.ts); with the install ID it names the file in the bucket.
+   */
   id: string;
   /** The search mode, "follow_up" or "feedback": a folder in the bucket. */
   mode: string;

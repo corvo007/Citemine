@@ -19,7 +19,10 @@ the only writer.
 
 ## Read the files
 
-- R2 dashboard → `citemine-runs`, by folder: `<mode>/<date>/<installId>/<runId>.json.gz`.
+- R2 dashboard → `citemine-runs`, by folder: `<mode>/<date>/<installId>/<fileId>.json.gz`. A run file's ID is
+  the run's ID and when that execution started (a regenerated search or a resumed Deep Research run keeps
+  its ID, so each execution has its own file); a feedback file's is the rated run's ID and a random suffix,
+  and it rates the last execution started before its `submittedAt`.
 - `wrangler r2 object get citemine-runs/<key> --file run.json.gz && gunzip run.json.gz`.
 - Bulk: create an R2 API token (read), then any S3 client (`aws s3 sync s3://citemine-runs ./runs
   --endpoint-url https://<account>.r2.cloudflarestorage.com`).

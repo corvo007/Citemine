@@ -35,6 +35,11 @@ export function saveFeedback(body: FeedbackBody, fileKey: string | null): Feedba
   return saved;
 }
 
+/** A regenerated result's rating goes with the answer it rated; `id` is the result's (feedbackId). */
+export function clearFeedback(id: string): void {
+  db.delete(feedback).where(eq(feedback.id, id)).run();
+}
+
 /** Every rating of a run: its answer or report and its follow-up turns. */
 export function listFeedback(queryId: string): Feedback[] {
   return db

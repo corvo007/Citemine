@@ -15,8 +15,9 @@ import type { Feedback, FeedbackBody } from "@/Types/Feedback";
  * is the only way an answer, a report or passage text leaves the machine.
  *
  * Feedback does not depend on the telemetry switch: rating a result and pressing send is the user's own
- * choice to send it. The file carries this installation's ID, and the rated run's ID, which the run file
- * sent while telemetry was on (RunUpload.ts, with the pipeline trace) is filed under too.
+ * choice to send it. The file carries this installation's ID and the rated run's ID, which names the run
+ * files sent while telemetry was on (Runs.ts, with the pipeline trace), one per execution: the rated one
+ * is the last started before `submittedAt`, since regenerating a result clears its rating.
  */
 export function submitFeedback(body: FeedbackBody): Feedback {
   const query = getQueryStatus(body.queryId);
@@ -42,7 +43,7 @@ export function submitFeedback(body: FeedbackBody): Feedback {
         comment: body.comment ?? null,
         submittedAt: new Date().toISOString(),
       },
-      // The run file of the same run (sent while telemetry was on) is filed under this ID.
+      // Names the run's run files (sent while telemetry was on), with when each execution started.
       runId: body.queryId,
       run: runInFull(body.queryId),
       ...(body.followUpId != null && { followUp: followUpInFull(body.followUpId) }),

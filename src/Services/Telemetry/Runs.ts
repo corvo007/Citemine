@@ -27,6 +27,15 @@ function errorMessage(error: unknown): string | null {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * A run file's ID: the run's (or turn's) own ID and when this execution started. Regenerating a search or
+ * resuming Deep Research keeps the run's ID, so each execution is filed apart instead of replacing the
+ * last; regenerating clears the rating, so a feedback file rates the last execution started before it.
+ */
+function executionId(id: string): string {
+  return `${id}-${new Date().toISOString().replace(/[-:]/g, "")}`;
+}
+
 /** A run file's error and stack; `stored` is the error the run recorded when nothing was thrown. */
 function errorFields(error: unknown, stored?: string | null): { error: string | null; errorStack: string | null } {
   return {
@@ -51,6 +60,7 @@ interface QueryRun {
  * ended: the executors record a cancellation or a critical-service stop themselves and return without throwing.
  */
 export function queryRunSettled(run: QueryRun): (error: unknown, durationMs: number) => void {
+  const fileId = executionId(run.queryId);
   return (error, durationMs) => {
     if (!isTelemetryActive()) return;
     const stored = getQueryWithContexts(run.queryId);
@@ -66,7 +76,7 @@ export function queryRunSettled(run: QueryRun): (error: unknown, durationMs: num
     const ranked = (stored?.contexts ?? []).filter((c) => c.rank != null);
     const runFile = queueRunFile({
       kind: "query",
-      id: run.queryId,
+      id: fileId,
       mode: run.mode,
       body: {
         run: toJson(run),
@@ -133,6 +143,7 @@ function timingProperties(timings: Record<string, number> | null): Record<string
 }
 
 export function followUpSettled(followUpId: string): (error: unknown, durationMs: number) => void {
+  const fileId = executionId(followUpId);
   return (error, durationMs) => {
     if (!isTelemetryActive()) return;
     const turn = getFollowUp(followUpId);
@@ -141,7 +152,7 @@ export function followUpSettled(followUpId: string): (error: unknown, durationMs
       turn?.status === "done" ? "ok" : turn?.status === "cancelled" ? "cancelled" : thrown.outcome;
     const runFile = queueRunFile({
       kind: "follow_up",
-      id: followUpId,
+      id: fileId,
       mode: "follow_up",
       body: { outcome, ...errorFields(error, turn?.error), durationMs, followUp: followUpOutline(followUpId) },
     });

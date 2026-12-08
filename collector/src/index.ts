@@ -5,7 +5,9 @@
  * The client is open source and holds no storage credential: this Worker is the only writer. It checks
  * what it can without trusting the client (size, gzip, JSON, key shape, install ID shape) and limits each
  * installation's rate, then stores the file under the key the client named:
- *   <mode>/<YYYY-MM-DD>/<installId>/<runId>.json.gz
+ *   <mode>/<YYYY-MM-DD>/<installId>/<fileId>.json.gz
+ * where a run file's ID is the run's ID and when that execution started, a feedback file's the rated run's
+ * ID and a random suffix.
  * Reading the files is done with the R2 dashboard, `wrangler r2 object get`, or an S3 client and a
  * read token; this Worker serves no reads.
  */
@@ -18,7 +20,7 @@ export interface Env {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** `<mode>/<date>/<installId>/<runId>.json.gz`, as RunUpload.ts names it. */
+/** `<mode>/<date>/<installId>/<fileId>.json.gz`, as RunUpload.ts names it. */
 const KEY =
   /^(?:local|online|hybrid|deep_research|follow_up|feedback)\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\/[A-Za-z0-9_.-]{1,120}\.json\.gz$/;
 const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;

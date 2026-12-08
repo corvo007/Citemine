@@ -19,6 +19,7 @@ import { resolvePaperMentions } from "@/Services/Library/PaperMentions";
 import { queryHistoryRoute } from "@/Routes/QueryHistory";
 import { respondBodySchema } from "@/Types/DrTools";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
+import { clearFeedback } from "@/Services/Feedback/FeedbackRepository";
 import {
   startBackgroundTask,
   attachObserver,
@@ -394,6 +395,7 @@ queriesRoute.post(
     cancelTask(explainTaskId(queryId, "missing"));
     deleteFollowUpsAfter(queryId, 0);
     clearQueryResults(queryId);
+    clearFeedback(queryId);
     const scope = query.libraryScope === "all" ? "all" : undefined;
     // The question is unchanged, so a named run keeps its title; one from before titles is named now.
     const regenerate = (write: SseWriter, signal: AbortSignal) => {
