@@ -1,4 +1,4 @@
-import type { Breadcrumb, ErrorEvent, StackFrame } from "@sentry/node";
+import type { Breadcrumb, ErrorEvent } from "@sentry/node";
 import { z } from "zod";
 import { createLogRedactor, type LogRedactor } from "@/Lib/Server/LogRedaction";
 
@@ -86,13 +86,6 @@ function scrubUnknown(value: unknown, redact: LogRedactor, key: string): unknown
 const CREDENTIAL_KEY =
   /^(?:api[_-]?key|apikey|token|bbt[_-]?token|secret(?:[_-]?key)?|password|proxy[_-]?url|proxy[_-]?password|authorization|auth[_-]?token|access[_-]?token|refresh[_-]?token|cookie|set-cookie)$/i;
 
-function scrubFrame(frame: StackFrame, redact: LogRedactor): StackFrame {
-  return {
-    ...frame,
-    ...(frame.vars != null && { vars: scrubRecord(frame.vars, redact) }),
-  };
-}
-
 /** A Sentry Log's attributes: strings cleaned, credential fields emptied. */
 export function scrubAttributes(attributes: Record<string, unknown>): Record<string, unknown> {
   return scrubRecord(attributes, redactor());
@@ -127,9 +120,6 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
         values: event.exception.values.map((value) => ({
           ...value,
           ...(value.value != null && { value: redact(value.value) }),
-          ...(value.stacktrace?.frames != null && {
-            stacktrace: { ...value.stacktrace, frames: value.stacktrace.frames.map((f) => scrubFrame(f, redact)) },
-          }),
         })),
       },
     }),

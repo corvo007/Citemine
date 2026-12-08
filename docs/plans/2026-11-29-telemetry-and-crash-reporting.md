@@ -239,13 +239,13 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 | 通道 | 内容 | 实现 |
 | --- | --- | --- |
-| Sentry（守护进程） | 错误 + 源码行（7 行上下文）+ 局部变量 + 200 条面包屑（pino 第三路流 `LogBridge.ts`）+ warn/error 作 Sentry Logs；上游失败（`PROVIDER_ERROR` / `TIMEOUT` / 限流）也报；只有输入 / 配置类预期错误与 AbortError 不报 | `Lib/Telemetry/Sentry.ts` |
+| Sentry（守护进程） | 错误 + 源码行（7 行上下文）+ 200 条面包屑（pino 第三路流 `LogBridge.ts`）+ warn/error 作 Sentry Logs；上游失败（`PROVIDER_ERROR` / `TIMEOUT` / 限流）也报；只有输入 / 配置类预期错误与 AbortError 不报；不收局部变量（12-08 撤掉：出错函数的变量会带上正文与提示词） | `Lib/Telemetry/Sentry.ts` |
 | Sentry（页面） | 错误、React 组件栈、点击 / 跳转 / fetch 面包屑、5xx 请求；经 `/api/telemetry/sentry` 隧道，由守护进程清洗 | `frontend/src/Features/Telemetry/` |
 | Sentry（原生） | 12-03 起：sentry-native `native` 后端在本机展开调用栈，崩溃当时由 `sentry-crash` 发出事件（帧、寄存器、模块、面包屑），不带 minidump；release / user / session 与 JS SDK 相同（`docs/plans/2026-12-03-native-crash-local-unwind.md`） | docext `crash_reporting.cpp`、`Lib/Native/CrashReporting.ts` |
 | Mixpanel | `app_started`（provider / 模型 / 库）、`query_completed`（问题、阶段耗时、证据数、`run_file`）、`pipeline_step`、`llm_call`（模型、token、首 token 与总耗时、finish_reason）、`embedding_call`、`rerank_call`、`ocr_call`、每条持久化 DR 事件 `dr_event`、`settings_changed`（旧 → 新，凭证只记 set/changed/cleared）、`mcp_tool_called`（参数与返回）、`page_viewed`、`ui_clicked`、`error_shown`、`provider_attempts` / `api_requests` 聚合 | `fetch` 直连 `api.mixpanel.com/track`，属性扁平、字符串截 255 字节 |
 | Run collector（R2） | 每次快搜 / DR / 追问结束一份 gzip JSON：存储的 query 行、证据与段落、回答 / 报告、内存里的 trace（`takeTrace`）、DR 事件日志与参考文献 | `Lib/Telemetry/RunUpload.ts`（磁盘 outbox，单文件 ≤8 MB、outbox ≤200 MB、10 分钟重试）→ `collector/`（Worker 校验 install ID、key 路径、压缩与解压后的大小，按地址 300/分钟与按安装 60/分钟限流，全体每天另有文件数与字节预算，同一键只写一次；12-08 起不再解析正文，见 `docs/reports/2026-12-08-telemetry-review.md` 第 6 项） |
 
-凭证清洗在一处（`Lib/Telemetry/Scrub.ts`）：已配置的 key 原文、key 形状正则、凭证字段名、URL 凭证；作用于事件消息 / 异常值 / 面包屑 / 上下文 / 局部变量 / Sentry Log 属性 / Mixpanel 属性 / 运行文件（源码行与 pre/post context 12-03 起不再清洗）。
+凭证清洗在一处（`Lib/Telemetry/Scrub.ts`）：已配置的 key 原文、key 形状正则、凭证字段名、URL 凭证；作用于事件消息 / 异常值 / 面包屑 / 上下文 / Sentry Log 属性 / Mixpanel 属性 / 运行文件（源码行与 pre/post context 12-03 起不再清洗）。
 
 **环境变量（12-03 起不处理）**：11-29 实测 minidump 会采到环境变量的值，`delete process.env.X` 只调 `unsetenv`、值的字节仍留在主线程栈顶的初始环境区（删除后崩溃的 dump 里仍有 `MARKER_SECRET=shouldNotTravel`）。当时加了白名单裁剪 + docext `scrubEnvironmentValues` 原地清零 + `envSecret()` 间接读取；12-03 用户判定为过度防御，全部删除（`Lib/Telemetry/Environment.ts`、docext 导出、启动时的裁剪步骤）。现状：从命令行启动守护进程时，shell 里别的程序的密钥（`OPENAI_API_KEY`、`AWS_*`）会随原生崩溃的 minidump 上传；macOS 桌面版由 Finder 启动，拿不到 shell 里 export 的变量，Windows 写进用户环境变量的密钥照样在（Windows dump 是否带环境块未验证）。根治是 §10.4（本机回溯、内存不出本机），不再加补丁。12-03 已实施（`native` 后端，不写 minidump，提交 `6d0de3b6`）：实测各标记 0 次，随下一次 docext 发版到用户手里；在那之前，用户装的 0.5.1 仍是 crashpad。
 

@@ -4,8 +4,7 @@ import { z } from "zod";
 import { scrubAttributes, scrubEvent, redactor } from "@/Lib/Telemetry/Scrub";
 
 /**
- * Crash reports to Sentry, with what explains them: the stack's source lines and local variables, the
- * breadcrumbs the daemon's log wrote before the error (every pipeline step, provider attempt and
+ * Crash reports to Sentry, with what explains them: the stack's source lines, the breadcrumbs the daemon's log wrote before the error (every pipeline step, provider attempt and
  * warning, fed in by Lib/Telemetry/LogBridge.ts), and Sentry Logs for warnings and errors. Only
  * credentials are removed (`scrubEvent`). No tracing.
  */
@@ -36,13 +35,13 @@ export function initSentry(options: SentryInitOptions): void {
     // Library auto-instrumentation is for tracing, which is not used; in a bundle it cannot load anyway.
     enableRuntimeChannelInjection: false,
     // Uncaught exceptions and unhandled rejections are captured by the daemon's own process handlers
-    // (Server.ts), which own the exit: they report, flush, then exit.
+    // (Server.ts), which own the exit: they report, flush, then exit. No local variables: a failing
+    // writer's would carry its prose and prompt, which leave only with feedback.
     integrations: [
       Sentry.linkedErrorsIntegration({ limit: 10 }),
       Sentry.dedupeIntegration(),
       Sentry.nodeContextIntegration(),
       Sentry.contextLinesIntegration({ frameContextLines: 7 }),
-      Sentry.localVariablesIntegration({ captureAllExceptions: true, maxExceptionsPerSecond: 20 }),
       Sentry.extraErrorDataIntegration({ depth: 5 }),
       Sentry.zodErrorsIntegration(),
       Sentry.childProcessIntegration({ includeChildProcessArgs: true }),
@@ -58,7 +57,6 @@ export function initSentry(options: SentryInitOptions): void {
       genAI: { inputs: true, outputs: true },
       mcp: { inputs: true, outputs: true },
       databaseQueryData: true,
-      stackFrameVariables: true,
       frameContextLines: 7,
     },
     // Sentry Logs are on by default in v11; the daemon's warnings and errors reach them through LogBridge
