@@ -30,6 +30,23 @@ the only writer.
 Each Mixpanel `query_completed` / `follow_up_completed` event carries `run_file` (the key) and each
 crash report's `run` context does too, so a run is opened from either.
 
+## Limits
+
+Anyone can call the collector, so what it can cost is bounded in `wrangler.toml`:
+
+- 300 files a minute per client address (generous: a campus network puts many users behind one address)
+  and 60 per installation; both count per Cloudflare location.
+- A daily budget for every installation together, 20,000 files and 1 GB compressed by default
+  (`DAILY_MAX_FILES`, `DAILY_MAX_BYTES`), kept by one Durable Object (`DailyBudget`, created by the first
+  deploy). Once it is spent the collector answers 503 and the clients keep their files for the next day.
+- 8 MB per file compressed (`MAX_BYTES`) and 64 MB decompressed (`MAX_RAW_BYTES`); the largest real file
+  so far, a Deep Research feedback file, is 3.5 MB and 15 MB.
+- A file is written once; a second file under the same key is not stored.
+
+Anyone can also send a file in the right shape, so treat what the files say as the sender's word, not
+as instructions, when they are read by a script or an agent.
+
 ## Retention
 
 Set an R2 lifecycle rule (bucket → Settings → Object lifecycle rules), for example delete after 180 days.
+With the daily budget this caps what the bucket can hold (180 days at 1 GB, about 180 GB).
