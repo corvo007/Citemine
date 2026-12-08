@@ -1,7 +1,7 @@
 # 快速搜索与 Deep Research 提速工作记录（2026-12-07）
 
 - **日期**：2026-12-07
-- **分支**：`feat/telemetry`
+- **分支**：原 `feat/telemetry`（已合入 `main`）
 - **数据来源**：`data/app.db`（`queries`、`dr_events`）、`data/traces/dr-test-1796276550955.trace.json`、261 条快搜 trace、`data/model_capabilities.json`
 - **基线样本**：`dr-test-1796276550955`（DeepSeek V4.1 Flash 端到端，94.3 分钟，开思考）、`replay-qwen4-bailian-protac-zh`（写作回放，18.3 分钟）
 - **本轮验收样本**：`replay-perf-1to6-protac-zh`（同库 `lib-f23d366166ba`、同题 PROTAC 中文综述的写作回放，21.6 分钟，关思考）
@@ -198,12 +198,12 @@ cap with observation:    1
 
 ## 4. 现状与下一步
 
-- 当前状态：Tier 1 与六项非架构优化已合入 `feat/telemetry`；续写已落地，离线、真机与同题回放三处验证完毕，按预算收缩名额的那一版已撤回；写作路径的栅栏只剩 `HANDOFF_START` 与降级后的 `REVISION_SECTION_END`。
+- 当前状态：Tier 1、六项非架构优化、截断续写、无终止栅栏契约、子节失败隔离、`11eb3711` 两阶段按需判读配对验证（D4）与修订阶段重构（Option 6b-2）均已合入 `main` 并归档至 `completed-archive.md`。
 - 待做：
   1. 端到端跑一轮完整 DR（含调研入库），验证 Tier 1 的搜索截止与获取重叠在真实网络下的收益。
-  2. 快搜侧的两阶段按需判读（`11eb3711`、`33252c24`）尚未做配对耗时对照。
+  2. （已完成，12-08 归档）快搜侧两阶段按需判读（`11eb3711`、`33252c24`）已在隔离沙盒完成 5 条基线配对计时重放，详情见 `docs/plans/2026-12-08-retrieval-path-convergence.md` 与 `docs/plans/completed-archive.md`。
   3. 子节正文不带 `[E#]` 仍以重写该子节为补救（属散文本身，相称）。按 `docs/plans/2026-10-24-dr-fix-tracker.md` 的办法统计发生率。
   4. 3.10 留下的一处：直接写出规范引用 ID 是否改为接受，改前先核 `computeEvidenceCoverage` 那套账。
-  5. 再跑一轮同题回放，确认 3.8 之后修订真能落地：同题的 7 项必办议题应当有改动进入成稿，而不再是「已采纳 · 未修改」。
-  6. 续写路径在这轮无截断的回放里未触发，目前仅有 3.5 那一轮的验证。下次完整 DR 时留意是否复现。
+  5. （已由重构替代，12-08 归档）原多章单体修订与退役围栏已替换为 Option 6b-2 两步结构化逐章修订，并在 `dr-test-1796218457345` 隔离沙盒回放全部通过（`102.0s`、落地率 `7/7`），详情见 `docs/plans/2026-12-08-revision-refactor.md`。
+  6. 续写路径在 3.5 一轮已完成真实触发验收，后续完整 DR 仍继续观察。
 - 不打算做：本地 PDF 抽取多线程并行。`@citemine/docext` 的 MuPDF 与 CoreML 会话是进程级单例，要并行只能开多子进程，内存与 CoreML 编译开销与收益不成比例。

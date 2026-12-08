@@ -24,10 +24,10 @@ CiteMine 是面向药学与生物医学研究者的跨源证据检索引擎，�
 
 | 你要改什么 | 需要什么 |
 |---|---|
-| TypeScript、前端、提示词、提供方 | Node.js 24 与 yarn 1；原生依赖全部走 npm 预编译包（better-sqlite3、LanceDB、onnxruntime-node、`@citemine/docext-{darwin-arm64,darwin-x64,linux-x64,win32-x64}`） |
+| TypeScript、前端、提示词、提供方 | Node.js 24 与 yarn 1；原生依赖全部走 npm 预编译包（better-sqlite3、LanceDB、`@citemine/docext-{darwin-arm64,linux-x64,win32-x64}`） |
 | `packages/docext/native/` 的 C++ 代码 | 另需 cmake 与 C++ 编译器，先执行 `packages/docext/scripts/setup-deps.mjs`（下载 ONNX Runtime 与 NCNN、从源码编译 MuPDF） |
 
-linux-arm64 与 win32-arm64 没有预编译包，只能从源码编译。本地模型权重不随仓库分发：应用按 `resources/local-models.json` 在首次使用时下载，开发环境下载到 `data/models/`，`yarn setup` 不需要取模型。
+darwin-x64、linux-arm64 与 win32-arm64 没有预编译包，只能从源码编译。本地模型权重不随仓库分发：应用按 `resources/local-models.json` 在首次使用时下载，开发环境下载到 `data/models/`，`yarn setup` 不需要取模型。
 
 ```bash
 yarn setup            # 安装前后端依赖

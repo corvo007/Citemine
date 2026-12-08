@@ -33,13 +33,13 @@
 ## 检索管线
 
 ```
-问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/Evidence/EvidenceClassifier.ts` 判定；另有过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 60 段（`retrieval.answerPassages`，11-15 起默认 60；不足时尾巴摘要补位）立即流式生成，同时 EvidenceRationale 在后台判读整个列表（并发 `retrieval.judgeConcurrency`，默认 8，按批推到证据栏），两者都完成才结束；只列证据同一列表、不生成回答
+问题 → Planner（核心实体 + 跨语言改写）→ FTS(AND/OR + entity-only；12-08 英文回归中性，暂保留待补中问英基准) + ANN → RRF → 正文质量过滤（文本是不是证据由 `Lib/Evidence/EvidenceClassifier.ts` 判定；另有过短、占位符、论文标题几条硬规则；版面标签为参考文献 / 侧栏 / 首页脚注的文本在提取时就删掉，入库时得分 > 0.95 的段落不建检索视图）/ 对象去重 → Reranker 全候选打分 → 每篇最多两段 → 前 100 段列表 → 回答读前 60 段（`retrieval.answerPassages`，11-15 起默认 60；不足时尾巴摘要补位）立即流式生成，同时 EvidenceRationale 在后台分两阶段按需判读（`11eb3711`，Stage 1 并行判读回答所读 60 段，并发 `retrieval.judgeConcurrency` 默认 8，答完后拖尾等待 1–25 ms；其余未读段落按需进入 Stage 2）；只列证据同一列表、全量判读、不生成回答
 ```
 
 要点（细节、默认值与出处见 `docs/retrieval-pipeline.md`，改行为时两处同步）：
 
 - **论文摘要**：判读每段附所在论文摘要；回答与 DR `search_library` 每篇第一段附摘要、后面指回（追问不附）；重排不看摘要，在线候选排序看题名 + 摘要。撤掉前先读 `docs/plans/2026-11-07-second-stage-evidence-selection.md` 11-08 对照与回滚条（教训 #80）。
-- **在线 / 混合**：本地召回后走 OnlineSearch：多源搜索 → 去重 → 补引用数与摘要 → 候选排序（logit 门控）→ 前 `topCandidates` 篇获取、入库 `targetIngested` 篇，名额按排名给（`Lib/Pipeline/RankedQuota.ts`，#76）；共引另走一路、不占名额（只在快搜，DR / 追问 / MCP 不走）；没成为全文的候选以摘要作证据，回答在 `retrieval.answerPassages` 额度内用尾巴摘要补位（证据多比少好，用户 11-15）。文献偏好随查询保存（`docs/plans/2026-11-10-classic-vs-recent-preference.md`）。
+- **在线 / 混合**：本地召回后走 OnlineSearch：多源搜索（常规改写检索 + OpenAlex 与 S2 网页 `most_cited`；12-08 移除零贡献 `field_cascade`、快搜 `s2Recommendations` 与 DR/MCP `find_similar`）→ 去重 → 补引用数与摘要 → 候选排序（logit 门控）→ 前 `topCandidates` 篇获取、入库 `targetIngested` 篇，名额按排名给（`Lib/Pipeline/RankedQuota.ts`，#76）；共引另走一路、不占名额（快搜与 DR 统一至 `CoCitationPlan` `TOP_FRACTION = 0.6`：快搜保持 `missingOnly: false` 按题执行，深度研究由 `CoCitedRecall.ts` 于写作前对研究库执行一次并设 `missingOnly: true`；追问与 MCP 检索不走共引）；没成为全文的候选以摘要作证据，回答在 `retrieval.answerPassages` 额度内用尾巴摘要补位（证据多比少好，用户 11-15）。文献偏好随查询保存（`docs/plans/2026-11-10-classic-vs-recent-preference.md`）。
 - **@ 引用论文**（最多 10 篇）：被引论文走结构化通道，`keepCitedPapers` 保证进列表；规划与检索只看「[cited paper N]」，判读要给题名与摘要以认出对象（#78）；追问与 DR 先读被引论文再检索。
 
 ## 依赖方向

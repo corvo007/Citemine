@@ -1,10 +1,10 @@
 # 遥测与故障上报联合审查（2026-12-08）
 
 - **日期**：2026-12-08
-- **对象**：`feat/telemetry` 分支 `3681f946`，范围与 `docs/plans/2026-11-29-telemetry-and-crash-reporting.md` §8–§9.5、`docs/plans/2026-12-03-native-crash-local-unwind.md` 一致
+- **对象**：原 `feat/telemetry` 分支 `3681f946`（现已合入 `main`），范围与 `docs/plans/2026-11-29-telemetry-and-crash-reporting.md` §8–§9.5、`docs/plans/2026-12-03-native-crash-local-unwind.md` 一致
 - **方式**：Claude 与 Codex 各自只读审查同一份文件清单（Codex 原文见 `2026-12-08-telemetry-review-codex.md`），Claude 再逐条核对 Codex 的结论；三条用脚本实测，其余为读代码确认或标明需实测
 - **判断依据**：用户已定的规则（默认开启、只去凭证、回答与综述正文只随反馈上传、反馈独立于开关、不叠加防御层）不作为问题提出
-- **状态**：第 1–8 项已于当天修复并逐项实测（第 7 节）；第 10–13 项与两处语义选择同日按用户决定处理（第 8 节）；只剩第 9 项，待 Sentry 项目建好后实测
+- **状态**：第 1–8 项已于当天修复并逐项实测（第 7 节）；第 10–13 项、两处语义选择与环境变量收口同日处理并随分支合入 `main`（第 8 节）；只剩第 9 项，待 Sentry 项目建好后实测
 
 ## 1. 结论
 
@@ -85,7 +85,7 @@ Codex 补充一种情况：守护进程未运行时执行 `citemine telemetry di
 
 ## 7. 修复记录（12-08）
 
-每项一个提交，均在 `feat/telemetry` 上，修后全量类型检查、相关 lint 与 `yarn build` 通过。
+每项一个提交，原于 `feat/telemetry` 实施（现已合入 `main`），修后全量类型检查、相关 lint 与 `yarn build` 通过。
 
 | 项 | 提交 | 实测 |
 | --- | --- | --- |
@@ -114,3 +114,4 @@ Codex 补充一种情况：守护进程未运行时执行 `citemine telemetry di
 | 13 run 文件同步构建 | 先发完成信号，再生成文件（按实测，未单独询问） | `fb03f8c8` | 用本机库克隆实测，最大的几次 DR 收尾同步占用 150–300 ms，且发生在页面收到 `done` 之前。改为先通知 `done`，下一轮事件循环再报告结果。真实 SSE 连接下，任务 50 ms 时客户端收到 `done` 由 359 ms 提前到 59 ms |
 | MCP 的 `DO_NOT_TRACK` | MCP 不再左右开关 | `48a2aff0` | MCP 拉起守护进程时不再传 `DO_NOT_TRACK` 与 `CITEMINE_TELEMETRY_DISABLED`，守护进程是否发送只看它自己的开关，与哪个客户端先启动无关。`CI` 照传：它由 CI 系统对整个任务统一设置，不会出现先后之分，去掉反而会让 CI 中经 MCP 拉起的守护进程开始发送。以构建产物端到端实测：CLI 带变量拉起的守护进程仍显示被 `DO_NOT_TRACK` 关闭，MCP 带变量拉起的则不受影响 |
 | 多个守护进程 | 保持现状，写进文档 | 本次文档提交 | 计划文档已注明：以不同数据目录同时运行两个发行版守护进程时，二者共用开关文件与 outbox，在一个里关掉，另一个要重启后才停止发送 |
+| 环境变量去重收口 | 只保留 `CITEMINE_*` 专属变量（移出 10–13 范围外同日清理） | `5f020138`、`9dc877d1`、`d94c39b4`、`20c27032` | 移除 `DO_NOT_TRACK`、`PORT`、`COMMIT_HASH` 重复环境变量读取，统一使用 `CITEMINE_TELEMETRY_DISABLED`、`CITEMINE_PORT`、`CITEMINE_COMMIT_HASH`，同步更新官网环境变量参考页（`5aaeecc8`）与计划文档 |
