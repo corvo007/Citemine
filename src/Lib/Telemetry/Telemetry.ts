@@ -8,6 +8,7 @@ import { isTelemetryConfigured, isTelemetryDebug, telemetryDisabledByEnv, teleme
 import { MixpanelSink } from "@/Lib/Telemetry/Mixpanel";
 import {
   closeSentry,
+  discardSentry,
   flushSentry,
   initSentry,
   isSentryActive,
@@ -192,7 +193,7 @@ export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetrySt
     mixpanel = null;
     providerTallies.clear();
     requestTallies.clear();
-    await closeSentry(1_000);
+    await discardSentry();
     started = false;
     notify(false);
   }
