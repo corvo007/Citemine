@@ -144,12 +144,13 @@ export function updateUnresolvedClaimLedger(
   evaluation: EvaluationResult,
   libraryId: string,
   evidenceRegistry?: ReadonlyMap<string, DrEvidenceItem>,
+  libraryExternalIds?: ReadonlyArray<{ doi: string | null; pmid: string | null }>,
 ): UnverifiedClaim[] {
   const usableDois = new Set<string>();
   const usablePmids = new Set<string>();
   const trialNctIds = new Set<string>();
 
-  for (const row of listUsableLibraryExternalIds(libraryId)) {
+  for (const row of libraryExternalIds ?? listUsableLibraryExternalIds(libraryId)) {
     const doi = normalizeEvidenceDoi(row.doi);
     const pmid = normalizeEvidencePmid(row.pmid);
     if (doi != null) usableDois.add(doi);

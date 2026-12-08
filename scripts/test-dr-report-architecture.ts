@@ -53,6 +53,7 @@ import {
   buildEvaluatorPrompt,
   buildEvaluatorSummaryPrompt,
   buildResearchAgentPrompt,
+  buildResearchSummaryPrompt,
   DEFAULT_SUMMARY_PROMPT,
 } from "@/Services/Query/DeepResearch/Prompts";
 import {
@@ -92,6 +93,7 @@ import {
   validateWriterSubsectionProse,
 } from "@/Lib/Report/SectionProse";
 import { ShortTagRegistry } from "@/Lib/Report/ShortTags";
+import { updateUnresolvedClaimLedger } from "@/Services/Query/DeepResearch/VerificationLedger";
 import { detectRequestedDomainEvidence } from "@/Lib/Query/RequestedDomainEvidence";
 import { parseLlmArgs, sanitizeLlmArgs } from "@/Lib/Models/LlmToolArgs";
 import { databaseReadSchema, databaseRecordSchema } from "@/Types/Database";
@@ -115,7 +117,7 @@ import {
   readDispositions,
   revisionIssues,
 } from "@/Services/Query/DeepResearch/ReviewIssues";
-import type { DrEvidenceItem } from "@/Types/DeepResearch";
+import type { DrEvidenceItem, EvaluationResult, UnverifiedClaim } from "@/Types/DeepResearch";
 import { runToolCallGroup, scheduleToolCalls } from "@/Services/Query/DeepResearch/ToolCallSchedule";
 import type { ToolCall } from "@/Providers/LLM";
 import { coordinatorTodoOutputSchema, evaluatorTodoOutputSchema } from "@/Types/DeepResearch";
@@ -127,6 +129,12 @@ let failed = 0;
 const FULL_DOMAIN_SOURCES: DomainSourceScope = {
   any: true,
   clinicalRegulatory: true,
+  scientificDatabase: true,
+  databaseTool: true,
+};
+const SCIENTIFIC_ONLY_DOMAIN_SOURCES: DomainSourceScope = {
+  any: true,
+  clinicalRegulatory: false,
   scientificDatabase: true,
   databaseTool: true,
 };
@@ -855,6 +863,13 @@ check(
       "## 1. Intro\n\nBody [E1].",
     ),
     DEFAULT_SUMMARY_PROMPT,
+    buildResearchSummaryPrompt(FULL_DOMAIN_SOURCES),
+    buildResearchSummaryPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+    buildResearchAgentPrompt(20, SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+    buildEvaluatorPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+    buildWriterSectionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+    buildReviewerPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+    buildRevisionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
     evalSummaryDomain,
     buildPositionalTaskInstructions("opening").join("\n"),
     buildPositionalTaskInstructions("body").join("\n"),
@@ -2178,6 +2193,255 @@ check(
   "formatEvidenceBlocks attributes sentenceFunctions to the local classifier on both first and repeated views",
   firstBlock.includes("Sentence functions labelled by the local classifier: LIMITATION") &&
     repeatBlock.includes("shown above, full text unchanged | classifier sentence functions: LIMITATION"),
+);
+
+console.log("\n=== Three-tier domain scope isolation & code-resolved verification ledger ===");
+const litScope = domainSourcesInPlay("How does phase separation regulate transcriptional condensates?", new Map());
+const sciQuestionScope = domainSourcesInPlay(
+  "Compare FDX1 annotations in UniProt and small-molecule binders in PubChem",
+  new Map(),
+);
+const pubchemSnapshot = databaseRecordSchema.parse({
+  source: "pubchem",
+  id: "CID-2244",
+  title: "Aspirin",
+  url: "https://pubchem.ncbi.nlm.nih.gov/compound/2244",
+  sourceUrl: "https://pubchem.ncbi.nlm.nih.gov/compound/2244",
+  accessedAt: "2026-12-08T00:00:00Z",
+  version: null,
+  taxonId: null,
+  coverage: "PubChem summary",
+  sections: [{ id: "overview", title: "Overview", text: "MW 180.16" }],
+  raw: {},
+});
+const sciRegistryScope = domainSourcesInPlay(
+  "Neutral mechanistic question",
+  new Map<string, DrEvidenceItem>([
+    [
+      "db-pubchem-2244",
+      {
+        kind: "database_record",
+        canonicalId: "db-pubchem-2244",
+        snapshot: pubchemSnapshot,
+        accessDate: "2026-12-08",
+        url: pubchemSnapshot.url,
+      },
+    ],
+  ]),
+);
+const clinQuestionScope = domainSourcesInPlay("Review EMA regulatory status and FAERS reports for drug X", new Map());
+const clinRegistryScope = domainSourcesInPlay(
+  "Neutral question",
+  new Map<string, DrEvidenceItem>([[emaRecord.canonicalId, emaRecord]]),
+);
+check(
+  "domainSourcesInPlay distinguishes literature-only, scientific-database-only, and clinical-regulatory scopes",
+  !litScope.any &&
+    !litScope.clinicalRegulatory &&
+    !litScope.scientificDatabase &&
+    !litScope.databaseTool &&
+    sciQuestionScope.any &&
+    !sciQuestionScope.clinicalRegulatory &&
+    sciQuestionScope.scientificDatabase &&
+    sciQuestionScope.databaseTool &&
+    sciRegistryScope.any &&
+    !sciRegistryScope.clinicalRegulatory &&
+    sciRegistryScope.scientificDatabase &&
+    sciRegistryScope.databaseTool &&
+    clinQuestionScope.any &&
+    clinQuestionScope.clinicalRegulatory &&
+    clinRegistryScope.any &&
+    clinRegistryScope.clinicalRegulatory &&
+    clinRegistryScope.databaseTool,
+);
+
+const clinicalLeakTerms = [
+  "search_clinical_trials",
+  "get_drug_label",
+  "get_drug_safety",
+  "FAERS",
+  "RxNorm",
+  "OTC monograph",
+  "Active, not recruiting",
+];
+const noDomainLeakTerms = [
+  ...clinicalLeakTerms,
+  "search_database",
+  "cohort citation",
+  "narrow case report",
+  "later cohort",
+];
+const tier0Prompts = [
+  buildResearchAgentPrompt(20, NO_DOMAIN_SOURCES),
+  buildEvaluatorPrompt(NO_DOMAIN_SOURCES),
+  buildWriterSectionPrompt(NO_DOMAIN_SOURCES),
+  buildReviewerPrompt(NO_DOMAIN_SOURCES),
+  buildRevisionPrompt(NO_DOMAIN_SOURCES),
+  DEFAULT_SUMMARY_PROMPT,
+  buildResearchSummaryPrompt(NO_DOMAIN_SOURCES),
+  buildEvaluatorSummaryPrompt(NO_DOMAIN_SOURCES),
+];
+check(
+  "literature-only prompts omit clinical, database-tool, and cohort-leakage wording",
+  tier0Prompts.every((prompt) => noDomainLeakTerms.every((term) => !prompt.includes(term))),
+);
+const sciPrompts = [
+  buildResearchAgentPrompt(20, SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+  buildEvaluatorPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+  buildWriterSectionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+  buildReviewerPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+  buildRevisionPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+];
+check(
+  "scientific-database prompts expose database rules while keeping clinical/FDA rules gated",
+  sciPrompts.every(
+    (prompt) =>
+      prompt.includes("search_database") &&
+      prompt.includes("get_database_record") &&
+      prompt.includes("Expression, pathway annotation"),
+  ) &&
+    [
+      ...sciPrompts,
+      buildResearchSummaryPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+      buildEvaluatorSummaryPrompt(SCIENTIFIC_ONLY_DOMAIN_SOURCES),
+    ].every((prompt) => clinicalLeakTerms.every((term) => !prompt.includes(term))),
+);
+
+const ledgerRegistry = new Map<string, DrEvidenceItem>([
+  [
+    "ctx-reg",
+    {
+      kind: "paper_chunk",
+      canonicalId: "ctx-reg",
+      result: { ...labelledChunk, doi: "https://doi.org/10.1000/RESOLVED-IN-REG", pmid: null },
+    },
+  ],
+  [
+    "nct-NCT01234567",
+    {
+      kind: "clinical_trial",
+      canonicalId: "nct-NCT01234567",
+      nctId: "NCT01234567",
+      formattedSnapshot: "NCT01234567 trial summary",
+      accessDate: "2026-12-08",
+      url: "https://clinicaltrials.gov/study/NCT01234567",
+      snapshot: {
+        nctId: "NCT01234567",
+        title: "Trial",
+        phase: "PHASE3",
+        status: "COMPLETED",
+        studyType: "INTERVENTIONAL",
+        conditions: ["Example"],
+        interventions: ["Drug"],
+        primaryOutcome: "Outcome",
+        enrollment: 100,
+        startDate: "2023-01-01",
+        completionDate: "2024-01-01",
+        lastUpdate: "2025-01-01",
+        leadSponsor: "Sponsor",
+        briefSummary: "Summary",
+        hasResults: false,
+        url: "https://clinicaltrials.gov/study/NCT01234567",
+        officialTitle: null,
+        detailedDescription: null,
+        eligibilityCriteria: null,
+        sex: "ALL",
+        minimumAge: null,
+        maximumAge: null,
+        healthyVolunteers: false,
+        primaryOutcomes: [],
+        secondaryOutcomes: [],
+        outcomeResults: [],
+        adverseEvents: null,
+      },
+    },
+  ],
+]);
+const round1LedgerClaims: UnverifiedClaim[] = [
+  { claim: "Open targetless conceptual gap solved later" },
+  {
+    claim: "Resolved in library",
+    verificationQuery: "10.1000/resolved-in-lib",
+    blocking: true,
+    target: { entity: "publication", doi: "10.1000/resolved-in-lib" },
+  },
+  {
+    claim: "Resolved in registry",
+    verificationQuery: "10.1000/resolved-in-reg",
+    blocking: true,
+    target: { entity: "publication", doi: "10.1000/resolved-in-reg" },
+  },
+  {
+    claim: "Trial resolved in registry",
+    verificationQuery: "NCT01234567",
+    blocking: true,
+    target: { entity: "trial", nctId: "NCT01234567" },
+  },
+  {
+    claim: "Still missing paper",
+    verificationQuery: "10.1000/still-missing",
+    blocking: true,
+    target: { entity: "publication", doi: "10.1000/still-missing" },
+  },
+  { claim: "Repeated cross-round gap", verificationQuery: "repeated conceptual query", blocking: false },
+];
+const round2Eval: EvaluationResult = {
+  sufficient: false,
+  coverage: { Q1: "insufficient" },
+  gaps: [],
+  conflicts: [],
+  overallAssessment: "Need missing target",
+  unverifiedClaims: [
+    { claim: "Repeated cross-round gap", verificationQuery: "repeated conceptual query", blocking: false },
+  ],
+};
+const updatedLedger = updateUnresolvedClaimLedger(round1LedgerClaims, round2Eval, "lib-unused", ledgerRegistry, [
+  { doi: "10.1000/resolved-in-lib", pmid: null },
+]);
+check(
+  "updateUnresolvedClaimLedger drops solved targetless/library/registry claims, deduplicates repeats, and keeps unresolved targets",
+  updatedLedger.length === 2 &&
+    updatedLedger.some((c) => c.target?.doi === "10.1000/still-missing") &&
+    updatedLedger.filter((c) => c.verificationQuery === "repeated conceptual query").length === 1 &&
+    !updatedLedger.some(
+      (c) => c.claim.includes("targetless") || c.claim.includes("Resolved in") || c.claim.includes("Trial resolved"),
+    ),
+);
+const legacyEvalCheckpoint = drCheckpointSchema.safeParse({
+  ...baseCheckpoint,
+  stage: "evaluation_done",
+  unresolvedClaims: [
+    {
+      claim: "Legacy claim",
+      verificationQuery: "10.1000/x",
+      blocking: true,
+      target: { entity: "publication", doi: "10.1000/x" },
+      mandatorySections: ["abstract", "discussion"],
+    },
+  ],
+  evaluation: {
+    sufficient: false,
+    coverage: { Q1: "insufficient" },
+    gaps: [],
+    conflicts: [],
+    overallAssessment: "Legacy payload",
+    unverifiedClaims: [
+      {
+        claim: "Legacy claim",
+        verificationQuery: "10.1000/x",
+        blocking: true,
+        target: { entity: "publication", doi: "10.1000/x" },
+        mandatorySections: ["abstract", "discussion"],
+      },
+    ],
+    resolvedVerificationTargets: [
+      { target: { entity: "publication", doi: "10.1000/x" }, evidencePaperIds: ["work-p1"] },
+    ],
+  },
+});
+check(
+  "drCheckpointSchema still parses historical checkpoints carrying mandatorySections and resolvedVerificationTargets",
+  legacyEvalCheckpoint.success,
 );
 
 console.log(`\n${failed === 0 ? "✅" : "❌"} ${passed} passed, ${failed} failed`);
