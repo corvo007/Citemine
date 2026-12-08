@@ -8,7 +8,6 @@ import { isTelemetryConfigured, isTelemetryDebug, telemetryDisabledByEnv, teleme
 import { MixpanelSink } from "@/Lib/Telemetry/Mixpanel";
 import {
   closeSentry,
-  discardSentry,
   flushSentry,
   initSentry,
   isSentryActive,
@@ -182,20 +181,20 @@ export async function startTelemetry(): Promise<void> {
 }
 
 /**
- * The user (About page, CLI) turned telemetry on or off; off stops at once and drops what is queued.
+ * The user (About page, CLI) turned telemetry on or off. Off collects nothing more, and what was collected
+ * while it was on is still sent: queued events and buffered reports now, waiting at most a few seconds,
+ * and queued run files by RunUpload as before.
  */
 export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetryStatus> {
   updateTelemetryState({ enabled });
   if (enabled) {
     await startTelemetry();
   } else {
-    mixpanel?.discard();
-    mixpanel = null;
-    providerTallies.clear();
-    requestTallies.clear();
-    await discardSentry();
     started = false;
     notify(false);
+    const sink = mixpanel;
+    mixpanel = null;
+    await Promise.allSettled([sink?.close(SHUTDOWN_FLUSH_MS), closeSentry(SHUTDOWN_FLUSH_MS)]);
   }
   return telemetryStatus();
 }
@@ -354,6 +353,4 @@ export async function shutdownTelemetry(): Promise<void> {
   await Promise.allSettled([mixpanel?.close(SHUTDOWN_FLUSH_MS), closeSentry(SHUTDOWN_FLUSH_MS)]);
   mixpanel = null;
   started = false;
-  // Do NOT call notify(false) here: notify(false) represents user opt-out and drops queued run files.
-  // On graceful daemon shutdown, pending outbox files must stay on disk for the next launch to flush.
 }

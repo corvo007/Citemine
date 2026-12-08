@@ -134,24 +134,11 @@ export function sentryLog(
   Sentry.logger[level](message, attributes);
 }
 
-/** The daemon is stopping: what is buffered is sent first. */
+/** The daemon is stopping or telemetry was turned off: what is buffered is sent first. */
 export async function closeSentry(timeoutMs: number): Promise<void> {
   if (!active) return;
   active = false;
   await Sentry.close(timeoutMs);
-}
-
-/**
- * Telemetry was turned off: stop now and send nothing more, the buffered Sentry Logs included. close()
- * flushes before it disables the client, so the client is disabled first: a disabled client sends no
- * envelope.
- */
-export async function discardSentry(): Promise<void> {
-  if (!active) return;
-  active = false;
-  const client = Sentry.getClient();
-  if (client != null) client.getOptions().enabled = false;
-  await Sentry.close(0);
 }
 
 export async function flushSentry(timeoutMs: number): Promise<void> {

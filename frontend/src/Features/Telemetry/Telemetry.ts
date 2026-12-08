@@ -26,6 +26,8 @@ export const useTelemetryStore = create<TelemetryState>((set) => ({
     applyCrashReporting(status);
   },
   act: async (action) => {
+    // Turning off: the page's queued events go first, while the daemon still takes them.
+    if (action.action === "set" && !action.enabled) await sendClientEvents();
     const status = await api.telemetryAction(action);
     set({ status });
     applyCrashReporting(status);
@@ -108,10 +110,14 @@ function stopBatching(): void {
 }
 
 export function flushClientEvents(): void {
+  void sendClientEvents();
+}
+
+async function sendClientEvents(): Promise<void> {
   if (pending.length === 0) return;
   const events = pending;
   pending = [];
-  void api.telemetryAction({ action: "track", events }).catch((err: unknown) => {
+  await api.telemetryAction({ action: "track", events }).catch((err: unknown) => {
     console.debug("Telemetry events not delivered", err);
   });
 }

@@ -88,4 +88,12 @@ describe("trackClientEvent", () => {
     expect(events.map((e) => e.event)).toEqual(["export_completed", "ui_clicked"]);
     expect(events[0]?.properties).toMatchObject({ format: "word", surface: "report", client: "web" });
   });
+
+  it("sends the queued page events before turning telemetry off", async () => {
+    const action = vi.spyOn(api, "telemetryAction").mockResolvedValue({ ...ACTIVE, enabled: false, active: false });
+    useTelemetryStore.setState({ status: ACTIVE });
+    trackClientEvent("ui_clicked", { label: "关于" });
+    await useTelemetryStore.getState().act({ action: "set", enabled: false });
+    expect(action.mock.calls.map((call) => call[0].action)).toEqual(["track", "set"]);
+  });
 });

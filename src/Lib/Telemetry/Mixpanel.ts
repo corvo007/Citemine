@@ -143,17 +143,17 @@ export class MixpanelSink {
     }
   }
 
-  /** Stop the timer and send what is left, waiting at most `timeoutMs`. */
+  /**
+   * Stop the timer and send what is left, waiting at most `timeoutMs`. A send already running took only
+   * the events queued before it: the rest and the counters go in one more batch after it.
+   */
   async close(timeoutMs: number): Promise<void> {
     if (this.timer != null) clearInterval(this.timer);
     this.timer = null;
-    await Promise.race([this.flush(), new Promise<void>((resolve) => setTimeout(resolve, timeoutMs).unref())]);
-  }
-
-  /** Telemetry was turned off: what is queued is never sent. */
-  discard(): void {
-    if (this.timer != null) clearInterval(this.timer);
-    this.timer = null;
-    this.queue = [];
+    const drain = async (): Promise<void> => {
+      await this.sending;
+      await this.flush();
+    };
+    await Promise.race([drain(), new Promise<void>((resolve) => setTimeout(resolve, timeoutMs).unref())]);
   }
 }

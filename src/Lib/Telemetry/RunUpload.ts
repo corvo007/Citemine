@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { log } from "@/Lib/Logger";
 import { resolveTelemetryDir } from "@/Lib/Paths";
-import { isTelemetryDebug, telemetryKeys } from "@/Lib/Telemetry/Config";
+import { isTelemetryDebug, telemetryDisabledByEnv, telemetryKeys } from "@/Lib/Telemetry/Config";
 import { redactor, scrubJson, type Json } from "@/Lib/Telemetry/Scrub";
-import { isTelemetryActive, releaseName } from "@/Lib/Telemetry/Telemetry";
+import { releaseName } from "@/Lib/Telemetry/Telemetry";
 import { ensureInstallId } from "@/Lib/Telemetry/State";
 import type { RunKind } from "@/Types/Telemetry";
 
@@ -146,11 +146,11 @@ export function flushRunFiles(): Promise<void> {
 async function sendAll(): Promise<void> {
   const { runCollectorUrl } = telemetryKeys();
   if (runCollectorUrl.length === 0) return;
-  // Decided here, where files leave: telemetry turned off by an environment variable (DO_NOT_TRACK, CI)
-  // never starts, so the switch-off that drops run files never runs, and a run file queued by an earlier
-  // session would be sent.
-  if (!isTelemetryActive()) dropQueuedRunFiles();
+  // Turning the switch off leaves the queued run files to be sent. An environment variable (DO_NOT_TRACK,
+  // CI) means this process sends none: they stay queued for a later start. Feedback goes either way.
+  const holdRunFiles = telemetryDisabledByEnv() != null;
   for (const { path, key } of queued()) {
+    if (holdRunFiles && !key.startsWith("feedback/")) continue;
     try {
       const response = await fetch(new URL("/runs", runCollectorUrl), {
         method: "POST",
@@ -193,9 +193,4 @@ export function startRunUploads(): void {
 export function stopRunUploads(): void {
   if (timer != null) clearInterval(timer);
   timer = null;
-}
-
-/** Telemetry was turned off: the queued run files go unsent; feedback files the user submitted stay. */
-export function dropQueuedRunFiles(): void {
-  for (const file of queued()) if (!file.key.startsWith("feedback/")) rmSync(file.path, { force: true });
 }

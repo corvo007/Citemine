@@ -51,7 +51,7 @@ import { setScrubSecrets } from "@/Lib/Telemetry/Scrub";
 import { startNativeCrashReporting, stopNativeCrashReporting } from "@/Lib/Native/CrashReporting";
 import { reportPreviousCrash, reportStartup } from "@/Services/Telemetry/Startup";
 import { reportMachine } from "@/Lib/Telemetry/SystemInfo";
-import { dropQueuedRunFiles, startRunUploads, stopRunUploads } from "@/Lib/Telemetry/RunUpload";
+import { startRunUploads, stopRunUploads } from "@/Lib/Telemetry/RunUpload";
 import { setTracingForTelemetry } from "@/Lib/Pipeline/Tracer";
 import { setContactEmail, setGlobalHttpProxy } from "@/Lib/HttpClient";
 import { installGlobalFetchProxy, setGlobalFetchProxy } from "@/Lib/GlobalFetchProxy";
@@ -146,8 +146,6 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   onTelemetryChange((on) => {
     // Runs record their spans for the run file while telemetry is on (no trace files unless TRACE=1).
     setTracingForTelemetry(on);
-    // Feedback files the user submitted stay queued; run files do not outlive the switch.
-    if (!on) dropQueuedRunFiles();
     const sentry = telemetryStatus().sentry;
     if (on && sentry != null && !isTelemetryDebug()) {
       void startNativeCrashReporting({
@@ -163,7 +161,7 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   });
   await startTelemetry();
   // The outbox is sent whether telemetry is on or off: it holds feedback the user chose to send, and run
-  // files only while telemetry is on (dropped when it is turned off).
+  // files queued while telemetry was on, which are still sent after it is turned off.
   startRunUploads();
 
   process.on("unhandledRejection", (reason) => {
