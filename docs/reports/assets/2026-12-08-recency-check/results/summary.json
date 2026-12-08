@@ -1,0 +1,67 @@
+{
+ "cuproptosis": {
+  "pool": 144,
+  "report": 74,
+  "thresh": 8,
+  "cand": 53,
+  "cand_status": {
+   "成稿": 20,
+   "池里没有": 28,
+   "读过未引": 5
+  },
+  "old": 23,
+  "old_status": {
+   "成稿": 7,
+   "池里没有": 14,
+   "读过未引": 2
+  }
+ },
+ "kvcache": {
+  "pool": 134,
+  "report": 79,
+  "thresh": 7,
+  "cand": 155,
+  "cand_status": {
+   "读过未引": 17,
+   "成稿": 17,
+   "池里没有": 121
+  },
+  "old": 10,
+  "old_status": {
+   "池里没有": 10
+  }
+ },
+ "ssb": {
+  "pool": 177,
+  "report": 112,
+  "thresh": 9,
+  "cand": 144,
+  "cand_status": {
+   "读过未引": 10,
+   "成稿": 28,
+   "池里没有": 106
+  },
+  "old": 88,
+  "old_status": {
+   "读过未引": 5,
+   "成稿": 17,
+   "池里没有": 66
+  }
+ },
+ "semaglutide": {
+  "pool": 159,
+  "report": 84,
+  "thresh": 8,
+  "cand": 84,
+  "cand_status": {
+   "成稿": 20,
+   "池里没有": 62,
+   "读过未引": 2
+  },
+  "old": 30,
+  "old_status": {
+   "成稿": 5,
+   "池里没有": 25
+  }
+ }
+}

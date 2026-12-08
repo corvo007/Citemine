@@ -1,0 +1,377 @@
+{
+  "https://openalex.org/W2806672448": {
+    "title": "Plasticity in binding confers selectivity in ligand-induced protein degradation",
+    "year": 2018,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2914587883": {
+    "title": "SPR-Measured Dissociation Kinetics of PROTAC Ternary Complexes Influence Target Degradation Rate",
+    "year": 2019,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2883024539": {
+    "title": "Delineating the role of cooperativity in the design of potent PROTACs for BTK",
+    "year": 2018,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4304145060": {
+    "title": "A selective and orally bioavailable VHL-recruiting PROTAC achieves SMARCA2 degradation in vivo",
+    "year": 2022,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2938148420": {
+    "title": "Proteolysis targeting chimeras (PROTACs) in ‘beyond rule-of-five’ chemical space: Recent progress and future challenges",
+    "year": 2019,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2105649494": {
+    "title": "Molecular Properties That Influence the Oral Bioavailability of Drug Candidates",
+    "year": 2002,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3117557114": {
+    "title": "Solution Conformations Shed Light on PROTAC Cell Permeability",
+    "year": 2020,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3043624656": {
+    "title": "Optimising proteolysis-targeting chimeras (PROTACs) for oral drug delivery: a drug metabolism and pharmacokinetics perspective",
+    "year": 2020,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2106605095": {
+    "title": "Oral Druggable Space beyond the Rule of 5: Insights from Drugs and Clinical Candidates",
+    "year": 2014,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2982554531": {
+    "title": "Targeted protein degradation: expanding the toolbox",
+    "year": 2019,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4297517019": {
+    "title": "Linker-Dependent Folding Rationalizes PROTAC Cell Permeability",
+    "year": 2022,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3088870471": {
+    "title": "PRosettaC: Rosetta Based Modeling of PROTAC Mediated Ternary Complexes",
+    "year": 2020,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2756205407": {
+    "title": "Beyond the Rule of 5: Lessons Learned from AbbVie’s Drugs and Compound Collection",
+    "year": 2017,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4379599831": {
+    "title": "Physicochemical Property Determinants of Oral Absorption for PROTAC Protein Degraders",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4384205999": {
+    "title": "Affinity and cooperativity modulate ternary complex formation to drive targeted protein degradation",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4394778349": {
+    "title": "RULER: What's the Real Context Size of Your Long-Context Language Models?",
+    "year": 2024,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4399414358": {
+    "title": "PyramidKV: Dynamic KV Cache Compression based on Pyramidal Information Funneling",
+    "year": 2024,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4399794499": {
+    "title": "Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference",
+    "year": 2024,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4396815229": {
+    "title": "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model",
+    "year": 2024,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2988394319": {
+    "title": "Fast Transformer Decoding: One Write-Head is All You Need",
+    "year": 2019,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3015468748": {
+    "title": "Longformer: The Long-Document Transformer",
+    "year": 2020,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4391876619": {
+    "title": "Lost in the Middle: How Language Models Use Long Contexts",
+    "year": 2024,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2940744433": {
+    "title": "Generating Long Sequences with Sparse Transformers",
+    "year": 2019,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3045733172": {
+    "title": "Big Bird: Transformers for Longer Sequences",
+    "year": 2020,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4406071672": {
+    "title": "Ada-KV: Optimizing KV Cache Eviction by Adaptive Budget Allocation for Efficient LLM Inference",
+    "year": 2025,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2964528467": {
+    "title": "Critical stripping current leads to dendrite formation on plating in lithium anode solid electrolyte cells",
+    "year": 2019,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2725925537": {
+    "title": "Mechanism of Lithium Metal Penetration through Inorganic Solid Electrolytes",
+    "year": 2017,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2143795526": {
+    "title": "Fast Lithium Ion Conduction in Garnet‐Type Li 7 La 3 Zr 2 O 12",
+    "year": 2007,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2563615861": {
+    "title": "Negating interfacial impedance in garnet-based solid-state Li metal batteries",
+    "year": 2016,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2003305206": {
+    "title": "Li6PS5X: A Class of Crystalline Li‐Rich Solids With an Unusually High Li+ Mobility",
+    "year": 2008,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2892260477": {
+    "title": "Solid Halide Electrolytes with High Lithium‐Ion Conductivity for Application in 4 V Class Bulk‐Type All‐Solid‐State Batteries",
+    "year": 2018,
+    "isRetracted": false
+  },
+  "https://openalex.org/W1124112037": {
+    "title": "Design principles for solid-state lithium superionic conductors",
+    "year": 2015,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4321618060": {
+    "title": "Challenges in speeding up solid-state battery development",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2058761265": {
+    "title": "A sulphide lithium super ion conductor is superior to liquid ion conductors for use in rechargeable batteries",
+    "year": 2014,
+    "isRetracted": false
+  },
+  "https://openalex.org/W1996879303": {
+    "title": "The Impact of Elastic Deformation on Deposition Kinetics at Lithium/Polymer Interfaces",
+    "year": 2005,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2260914718": {
+    "title": "Electrochemical Stability of Li 10 GeP 2 S 12 and Li 7 La 3 Zr 2 O 12 Solid Electrolytes",
+    "year": 2016,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2956342722": {
+    "title": "Characterizing the Li-Solid-Electrolyte Interface Dynamics as a Function of Stack Pressure and Current Density",
+    "year": 2019,
+    "isRetracted": false
+  },
+  "https://openalex.org/W1988047686": {
+    "title": "The oncology drug elesclomol selectively transports copper to the mitochondria to induce oxidative stress in cancer cells",
+    "year": 2012,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2095761326": {
+    "title": "Final Results of Phase III SYMMETRY Study: Randomized, Double-Blind Trial of Elesclomol Plus Paclitaxel Versus Paclitaxel Alone As Treatment for Chemotherapy-Naive Patients With Advanced Melanoma",
+    "year": 2013,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2140464899": {
+    "title": "Elesclomol induces cancer cell apoptosis through oxidative stress",
+    "year": 2008,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4309673498": {
+    "title": "Copper homeostasis and cuproptosis in health and disease",
+    "year": 2022,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3212006797": {
+    "title": "Connecting copper and cancer: from transition metal signalling to metalloplasia",
+    "year": 2021,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4322421522": {
+    "title": "FDX1-dependent and independent mechanisms of elesclomol-mediated intracellular copper delivery",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4384156273": {
+    "title": "FDX1 regulates cellular protein lipoylation through direct binding to LIAS",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2163341926": {
+    "title": "Phase II, Randomized, Controlled, Double-Blinded Trial of Weekly Elesclomol Plus Paclitaxel Versus Paclitaxel Alone for Stage IV Metastatic Melanoma",
+    "year": 2009,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4323362353": {
+    "title": "Cuproptosis: mechanisms and links with cancers",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4307228548": {
+    "title": "Functional spectrum and specificity of mitochondrial ferredoxins FDX1 and FDX2",
+    "year": 2022,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2772508026": {
+    "title": "Alcohol-abuse drug disulfiram targets cancer via p97 segregase adaptor NPL4",
+    "year": 2017,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4387815001": {
+    "title": "Lactylation of METTL16 promotes cuproptosis via m6A-modification on FDX1 mRNA in gastric cancer",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W1997183854": {
+    "title": "Ferroptosis: An Iron-Dependent Form of Nonapoptotic Cell Death",
+    "year": 2012,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4319656246": {
+    "title": "Cuproptosis: p53-regulated metabolic cell death?",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W1979867324": {
+    "title": "Mitochondrial Electron Transport Is the Cellular Target of the Oncology Drug Elesclomol",
+    "year": 2012,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3190196675": {
+    "title": "Elesclomol induces copper‐dependent ferroptosis in colorectal cancer cells via degradation of ATP7A",
+    "year": 2021,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4379509002": {
+    "title": "Ferroptosis inducers enhanced cuproptosis induced by copper ionophores in primary liver cancer",
+    "year": 2023,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4220817961": {
+    "title": "Cuproptosis: a copper-triggered modality of mitochondrial cell death",
+    "year": 2022,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4280647914": {
+    "title": "Cuproptosis: Cellular and molecular mechanisms underlying copper-induced cell death",
+    "year": 2022,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2896925652": {
+    "title": "A phase II evaluation of elesclomol sodium and weekly paclitaxel in the treatment of recurrent or persistent platinum-resistant ovarian, fallopian tube or primary peritoneal cancer: An NRG oncology/gynecologic oncology group study",
+    "year": 2018,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2963262695": {
+    "title": "Boron neutron capture therapy (BNCT): a unique role in radiotherapy with a view to entering the accelerator-based BNCT era",
+    "year": 2019,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3165663896": {
+    "title": "Accelerator-based BNCT for patients with recurrent glioblastoma: a multicenter phase II study",
+    "year": 2021,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2052470179": {
+    "title": "Boronophenylalanine, a boron delivery agent for boron neutron capture therapy, is transported by ATB 0,+, LAT 1 and LAT 2",
+    "year": 2015,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2118748466": {
+    "title": "Boron neutron capture therapy outcomes for advanced or recurrent head and neck cancer",
+    "year": 2013,
+    "isRetracted": false
+  },
+  "https://openalex.org/W1965838160": {
+    "title": "The Chemistry of Neutron Capture Therapy",
+    "year": 1998,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2012200796": {
+    "title": "Biodistribution of Boronophenylalanine in Patients with Glioblastoma Multiforme: Boron Concentration Correlates with Tumor Cellularity",
+    "year": 1998,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4224235453": {
+    "title": "Boron encapsulated in a liposome can be used for combinational neutron capture therapy",
+    "year": 2022,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2032925210": {
+    "title": "The Monte Carlo Simulation of the Biological Effect of the 10 B(n,α) 7 Li Reaction in Cells and Tissue and Its Implication for Boron Neutron Capture Therapy",
+    "year": 1987,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2166455547": {
+    "title": "Mechanisms of Transport of p -Borono-Phenylalanine through the Cell Membrane In Vitro",
+    "year": 2000,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2808610925": {
+    "title": "A realistic appraisal of boron neutron capture therapy as a cancer treatment modality",
+    "year": 2018,
+    "isRetracted": false
+  },
+  "https://openalex.org/W1967607556": {
+    "title": "Critical review, with an optimistic outlook, on Boron Neutron Capture Therapy (BNCT)",
+    "year": 2013,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2069505107": {
+    "title": "First clinical case of boron neutron capture therapy for head and neck malignancies using 18F‐BPA PET",
+    "year": 2006,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2550497624": {
+    "title": "Comparison of the pharmacokinetics between L-BPA and L-FBPA using the same administration dose and protocol: a validation study for the theranostic approach using [18F]-L-FBPA positron emission tomography in boron neutron capture therapy",
+    "year": 2016,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4392777592": {
+    "title": "KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease",
+    "year": 2024,
+    "isRetracted": false
+  },
+  "https://openalex.org/W1979288606": {
+    "title": "GLP-1 Receptor Localization in Monkey and Human Tissue: Novel Distribution Revealed With Extensively Validated Monoclonal Antibody",
+    "year": 2014,
+    "isRetracted": false
+  },
+  "https://openalex.org/W3163402894": {
+    "title": "Potential kidney protection with liraglutide and semaglutide: Exploratory mediation analysis",
+    "year": 2021,
+    "isRetracted": false
+  },
+  "https://openalex.org/W4393255879": {
+    "title": "Semaglutide in Patients with Obesity-Related Heart Failure and Type 2 Diabetes",
+    "year": 2024,
+    "isRetracted": false
+  },
+  "https://openalex.org/W2047793705": {
+    "title": "Glucagon-Like Peptide-1 (GLP-1): Effect on Kidney Hemodynamics and Renin-Angiotensin-Aldosterone System in Healthy Men",
+    "year": 2013,
+    "isRetracted": false
+  }
+}

@@ -1,0 +1,803 @@
+{
+ "nodes": [
+  {
+   "id": "n_li_metal",
+   "label": "金属锂负极",
+   "zone": "z1"
+  },
+  {
+   "id": "n_sse",
+   "label": "固态电解质",
+   "zone": "z1"
+  },
+  {
+   "id": "n_interface",
+   "label": "固-固界面",
+   "zone": "z1"
+  },
+  {
+   "id": "n_ion_transport",
+   "label": "离子输运",
+   "zone": "z2"
+  },
+  {
+   "id": "n_conductivity",
+   "label": "离子电导率",
+   "zone": "z2"
+  },
+  {
+   "id": "n_grain_boundary",
+   "label": "晶界电阻",
+   "zone": "z2"
+  },
+  {
+   "id": "n_polymer_coupling",
+   "label": "链段耦合",
+   "zone": "z2"
+  },
+  {
+   "id": "n_sulfide",
+   "label": "硫化物",
+   "zone": "z2"
+  },
+  {
+   "id": "n_halide",
+   "label": "卤化物",
+   "zone": "z2"
+  },
+  {
+   "id": "n_oxide",
+   "label": "氧化物",
+   "zone": "z2"
+  },
+  {
+   "id": "n_tradeoff",
+   "label": "三角权衡",
+   "zone": "z2"
+  },
+  {
+   "id": "n_electron_block",
+   "label": "电子阻断",
+   "zone": "z3"
+  },
+  {
+   "id": "n_interphase_type",
+   "label": "界面相类型",
+   "zone": "z3"
+  },
+  {
+   "id": "n_mci",
+   "label": "混合导体界面",
+   "zone": "z3"
+  },
+  {
+   "id": "n_self_limit",
+   "label": "自限钝化",
+   "zone": "z3"
+  },
+  {
+   "id": "n_coating",
+   "label": "正极包覆",
+   "zone": "z3"
+  },
+  {
+   "id": "n_interlayer",
+   "label": "负极中间层",
+   "zone": "z3"
+  },
+  {
+   "id": "n_alloy",
+   "label": "合金负极",
+   "zone": "z3"
+  },
+  {
+   "id": "n_penetration",
+   "label": "锂丝穿透",
+   "zone": "z4"
+  },
+  {
+   "id": "n_shear_modulus",
+   "label": "剪切模量",
+   "zone": "z4"
+  },
+  {
+   "id": "n_defect",
+   "label": "缺陷分布",
+   "zone": "z4"
+  },
+  {
+   "id": "n_stack_pressure",
+   "label": "堆压",
+   "zone": "z4"
+  },
+  {
+   "id": "n_ccd",
+   "label": "临界电流密度",
+   "zone": "z4"
+  },
+  {
+   "id": "n_cell_energy",
+   "label": "电芯能量密度",
+   "zone": "z5"
+  },
+  {
+   "id": "n_safety",
+   "label": "安全性",
+   "zone": "z5"
+  },
+  {
+   "id": "n_reproducibility",
+   "label": "跨实验室复现",
+   "zone": "z5"
+  },
+  {
+   "id": "n_acceptance",
+   "label": "验收准则",
+   "zone": "z5"
+  }
+ ],
+ "zones": [
+  {
+   "id": "z1",
+   "title": "问题转移：从体相到界面"
+  },
+  {
+   "id": "z2",
+   "title": "离子输运家族与结构权衡"
+  },
+  {
+   "id": "z3",
+   "title": "界面稳定性与界面策略"
+  },
+  {
+   "id": "z4",
+   "title": "锂丝穿透力学与耐受性指标"
+  },
+  {
+   "id": "z5",
+   "title": "电芯翻译、安全与复现"
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "s": "n_sse",
+   "t": "n_interface",
+   "rel": "瓶颈转移至界面",
+   "kind": "support",
+   "tier": "综述级论证，多篇原始研究支撑",
+   "claim": "固态电解质体相电导率不再是核心瓶颈，界面成为主要限制。",
+   "cond": "固态锂金属电池",
+   "refs": [
+    1,
+    2,
+    3
+   ],
+   "quote": "其核心瓶颈已从体相离子电导率转移到界面，稳定的界面相必须同时阻断电子并快速传导 Li⁺"
+  },
+  {
+   "id": "e2",
+   "s": "n_shear_modulus",
+   "t": "n_penetration",
+   "rel": "并不成立",
+   "kind": "refute",
+   "tier": "多组实验，单晶与多晶陶瓷",
+   "claim": "高剪切模量并不能阻止锂丝沿缺陷楔入扩展。",
+   "cond": "LLZO、LPS 等无机陶瓷",
+   "refs": [
+    1,
+    2,
+    3
+   ],
+   "quote": "而高剪切模量并不能阻止锂丝沿缺陷楔入扩展 [1][2][3]"
+  },
+  {
+   "id": "e3",
+   "s": "n_li_metal",
+   "t": "n_sse",
+   "rel": "热力学不稳定",
+   "kind": "support",
+   "tier": "综述与实验统计",
+   "claim": "液态电解质在金属锂上热力学不稳定且无法形成完全保护性 SEI。",
+   "cond": "液态碳酸酯电解质",
+   "refs": [
+    13
+   ],
+   "quote": "几乎所有的液态电解质在如此低的电位下都热力学不稳定，而它们又无法像在石墨上那样形成完全保护性的固体电解质界面"
+  },
+  {
+   "id": "e4",
+   "s": "n_sse",
+   "t": "n_ion_transport",
+   "rel": "单离子传导",
+   "kind": "support",
+   "tier": "机制论证与综述",
+   "claim": "固态电解质迁移数接近 1，消除浓差极化，支持快充。",
+   "cond": "单离子导体",
+   "refs": [
+    14,
+    1
+   ],
+   "quote": "迁移数接近 1 而不是液态体系中常见的低于 0.5 [14][1]"
+  },
+  {
+   "id": "e5",
+   "s": "n_sulfide",
+   "t": "n_conductivity",
+   "rel": "冷压达毫西量级",
+   "kind": "support",
+   "tier": "多组实验，冷压与烧结态",
+   "claim": "硫化物冷压态电导率可达毫西量级。",
+   "cond": "冷压态，银汞矿与 LGPS 型",
+   "refs": [
+    5,
+    6
+   ],
+   "quote": "硫化物与卤化物在冷压态可达毫西量级 [5][6]"
+  },
+  {
+   "id": "e6",
+   "s": "n_halide",
+   "t": "n_conductivity",
+   "rel": "冷压达毫西量级",
+   "kind": "support",
+   "tier": "多组实验，冷压与热压",
+   "claim": "卤化物冷压态电导率可达毫西量级。",
+   "cond": "冷压态，卤化物家族",
+   "refs": [
+    5,
+    6
+   ],
+   "quote": "硫化物与卤化物在冷压态可达毫西量级 [5][6]"
+  },
+  {
+   "id": "e7",
+   "s": "n_electron_block",
+   "t": "n_self_limit",
+   "rel": "决定反应自限",
+   "kind": "support",
+   "tier": "热力学与电化学机制分析",
+   "claim": "界面相电子绝缘使分解反应自限，消耗停在一次钝化。",
+   "cond": "界面相电子电导极低",
+   "refs": [
+    1,
+    2,
+    12
+   ],
+   "quote": "电子绝缘的界面相把锂的电化学势在几纳米内压回电解质的稳定区间，反应自限，电解质的消耗停在一次钝化上。"
+  },
+  {
+   "id": "e8",
+   "s": "n_mci",
+   "t": "n_sse",
+   "rel": "持续消耗电解质",
+   "kind": "support",
+   "tier": "多组实验与机制分析",
+   "claim": "混合导体界面使还原随界面层增厚持续推进直至电解质耗尽。",
+   "cond": "产物同时导离子与电子",
+   "refs": [
+    1,
+    2,
+    12
+   ],
+   "quote": "产物同时导离子与电子时，还原随界面层增厚持续推进，直到电解质被耗尽 [1][2][12]。"
+  },
+  {
+   "id": "e9",
+   "s": "n_interphase_type",
+   "t": "n_self_limit",
+   "rel": "Type III 自限",
+   "kind": "support",
+   "tier": "分类框架与实验判别",
+   "claim": "Type III 界面相电子绝缘而 Li⁺ 可通，支持长期循环。",
+   "cond": "Type III 界面",
+   "refs": [
+    1,
+    2
+   ],
+   "quote": "只有 Type I 与 Type III 支持长期循环，Type III 的离子电导率决定界面电阻有多大 [1]。"
+  },
+  {
+   "id": "e10",
+   "s": "n_interphase_type",
+   "t": "n_mci",
+   "rel": "Type II 持续反应",
+   "kind": "support",
+   "tier": "分类框架与实验判别",
+   "claim": "Type II 生成混合导体层，反应持续。",
+   "cond": "Type II 界面",
+   "refs": [
+    1,
+    2
+   ],
+   "quote": "生成既导离子又导电子、反应因而持续的混合导体层（mixed ionic–electronic conducting interphase, MCI）的 Type II"
+  },
+  {
+   "id": "e11",
+   "s": "n_sulfide",
+   "t": "n_mci",
+   "rel": "含 Ge/Si/Sn 生成 MCI",
+   "kind": "support",
+   "tier": "阻抗表征实验",
+   "claim": "含四价原子的硫化物界面层为混合导体，一天内长到几微米。",
+   "cond": "含 Ge、Si、Sn 的硫化物",
+   "refs": [
+    29
+   ],
+   "quote": "含 Ge、Si、Sn 的四价原子被还原为金属，界面层成为离子与电子电导率均在 10⁻⁷ S cm⁻¹ 以上的混合导体，一天内长到几微米"
+  },
+  {
+   "id": "e12",
+   "s": "n_sulfide",
+   "t": "n_self_limit",
+   "rel": "LPSI 自限界面",
+   "kind": "support",
+   "tier": "阻抗表征实验",
+   "claim": "LPSI 生成约 100 nm 自限界面相，面比电阻低。",
+   "cond": "LPSI 组成",
+   "refs": [
+    29
+   ],
+   "quote": "缺少这条还原通道的 LPSI 生成约 100 nm 厚、面比电阻 50 至 100 Ω cm² 的自限界面相"
+  },
+  {
+   "id": "e13",
+   "s": "n_interlayer",
+   "t": "n_interface",
+   "rel": "降低界面电阻",
+   "kind": "support",
+   "tier": "单组实验，负对照",
+   "claim": "亲锂金属润湿层显著降低界面电阻与沉积过电位。",
+   "cond": "Au、Al、Sn 等亲锂金属",
+   "refs": [
+    12,
+    71
+   ],
+   "quote": "用 Au、Al、Sn 一类亲锂金属做润湿层能显著降低界面电阻与沉积过电位"
+  },
+  {
+   "id": "e14",
+   "s": "n_interlayer",
+   "t": "n_electron_block",
+   "rel": "润湿不等于阻断",
+   "kind": "refute",
+   "tier": "单组负对照实验",
+   "claim": "10 nm Au 层与裸 Li₃PS₄ 库仑效率几乎相同，润湿未切断还原通路。",
+   "cond": "10 nm Au 层",
+   "refs": [
+    12
+   ],
+   "quote": "但 10 nm 的 Au 层与裸 Li₃PS₄ 给出几乎相同的库仑效率，都在 86% 至 90% 之间"
+  },
+  {
+   "id": "e15",
+   "s": "n_interlayer",
+   "t": "n_ccd",
+   "rel": "未提高临界电流",
+   "kind": "refute",
+   "tier": "单组负对照实验",
+   "claim": "Au 中间层未能提高 LLZO 的临界电流密度。",
+   "cond": "石榴石 LLZO",
+   "refs": [
+    12
+   ],
+   "quote": "同一负对照在石榴石上重复出现，Au 中间层也未能提高 LLZO 的临界电流密度 [12]。"
+  },
+  {
+   "id": "e16",
+   "s": "n_alloy",
+   "t": "n_interface",
+   "rel": "取消热力学驱动力",
+   "kind": "support",
+   "tier": "单组实验，Li₀.₈Al",
+   "claim": "Li₀.₈Al 工作电位高于 LGPS 分解电位，界面无驱动力。",
+   "cond": "Li₀.₈Al 合金负极",
+   "refs": [
+    76
+   ],
+   "quote": "它把工作电位抬到 0.35 V，高于 LGPS 的分解电位，使界面在热力学上不再有驱动力"
+  },
+  {
+   "id": "e17",
+   "s": "n_alloy",
+   "t": "n_cell_energy",
+   "rel": "电压损失代价",
+   "kind": "support",
+   "tier": "单组实验，非电芯级核算",
+   "claim": "Li₀.₈Al 损失约 0.35 V 电压，541 Wh kg⁻¹ 仅按硫与合金质量计算。",
+   "cond": "Li-S 体系",
+   "refs": [
+    76
+   ],
+   "quote": "代价是 0.35 V 的电压损失与 74.95% 的体积变化，该工作报告的 541 Wh kg⁻¹ 只按硫与 Li₀.₈Al 的质量计算，不是电芯级数字"
+  },
+  {
+   "id": "e18",
+   "s": "n_defect",
+   "t": "n_penetration",
+   "rel": "缺陷决定路径",
+   "kind": "support",
+   "tier": "单组实验，预裂表面",
+   "claim": "锂沿既有裂纹与孔洞楔入，缺陷分布决定穿透路径。",
+   "cond": "硫化物玻璃",
+   "refs": [
+    3
+   ],
+   "quote": "同一块硫化物玻璃，未损伤表面上只长出锂沉积而不起裂，预裂过的表面上却不再有表面沉积，裂纹直接从损伤处向前扩展 [3]。"
+  },
+  {
+   "id": "e19",
+   "s": "n_shear_modulus",
+   "t": "n_defect",
+   "rel": "不控制缺陷",
+   "kind": "refute",
+   "tier": "多组实验与力学分析",
+   "claim": "提高模量未改善穿透，控制变量落在缺陷分布上。",
+   "cond": "无机陶瓷",
+   "refs": [
+    3
+   ],
+   "quote": "控制变量因此落在缺陷分布上。这项否证改变了此后研究的方向：既然把材料做得更硬不解决问题，资源便转向界面处实际发生了什么。"
+  },
+  {
+   "id": "e20",
+   "s": "n_stack_pressure",
+   "t": "n_penetration",
+   "rel": "抑制扩展但加剧挤出",
+   "kind": "contested",
+   "tier": "多组实验，压力条件相反",
+   "claim": "堆压抑制裂纹扩展，同时加速锂挤出短路，存在上限。",
+   "cond": "硫化物电解质，锂金属",
+   "refs": [
+    78,
+    55
+   ],
+   "quote": "堆压抑制扩展，同时在挤出通道上加速短路 [78][55]。"
+  },
+  {
+   "id": "e21",
+   "s": "n_stack_pressure",
+   "t": "n_ccd",
+   "rel": "改变测得值",
+   "kind": "support",
+   "tier": "多组实验，协议依赖",
+   "claim": "临界电流密度随堆压改变，不能脱离压力比较。",
+   "cond": "对称电池与全电池",
+   "refs": [
+    71,
+    22
+   ],
+   "quote": "临界电流密度记录的是阶梯升流到短路的那一档，其值随电解质厚度、堆压、每半周期面容量与阶跃宽度改变"
+  },
+  {
+   "id": "e22",
+   "s": "n_ccd",
+   "t": "n_penetration",
+   "rel": "指标口径不一",
+   "kind": "contested",
+   "tier": "多组实验与协议分析",
+   "claim": "CCD、临界面容量与 CIOP 给出不同排序，回答不同问题。",
+   "cond": "不同测试协议",
+   "refs": [
+    84,
+    71
+   ],
+   "quote": "临界电流密度（critical current density, CCD）取阶梯升流至短路的那一档，临界面容量（threshold areal capacity）取恒流连续沉积至短路时通过的累积面容量，临界界面过电位（critical interphase overpotential, CIOP）取界面过电位的上限，三者回答的不是同一个问题 [84][71]。"
+  },
+  {
+   "id": "e23",
+   "s": "n_coating",
+   "t": "n_interface",
+   "rel": "抬高阳极极限",
+   "kind": "support",
+   "tier": "多组实验与计算",
+   "claim": "包覆层把硫化物阳极极限从约 2 至 2.3 V 抬到约 4 V。",
+   "cond": "Li₄Ti₅O₁₂、LiNbO₃、Li₃PO₄ 等涂层",
+   "refs": [
+    61
+   ],
+   "quote": "以前述同一钝化机制把硫化物的阳极极限从约 2 至 2.3 V 抬到约 4 V [61]"
+  },
+  {
+   "id": "e24",
+   "s": "n_coating",
+   "t": "n_self_limit",
+   "rel": "高压下变成消耗层",
+   "kind": "refute",
+   "tier": "XAS 实验，单组",
+   "claim": "LiNbO₃ 在 4.55 V 释放 Li 与 O，包覆层由保护变为消耗。",
+   "cond": "浮动电位升至 4.55 V",
+   "refs": [
+    89
+   ],
+   "quote": "浮动电位由 4.25 V 升到 4.55 V 时，LiNbO₃ 中的 Li 与 O 被释放，硫化物一侧出现 POₓ 与 SOₓ"
+  },
+  {
+   "id": "e25",
+   "s": "n_coating",
+   "t": "n_cell_energy",
+   "rel": "单组演示",
+   "kind": "gap",
+   "tier": "单组演示，缺独立复现",
+   "claim": "F-rich 正极体系报告电芯级 310 Wh kg⁻¹，但为单组结果。",
+   "cond": "LiNiO₂/Li₆PS₅Cl/Li，2.5 MPa",
+   "refs": [
+    93
+   ],
+   "quote": "F-rich 正极的 LiNiO₂/Li₆PS₅Cl/Li 体系（11.1 mAh cm⁻²）在 2.5 MPa 下报告电芯级 310 Wh kg⁻¹，而同一工作中的 NMC811 电池只有约 200 Wh kg⁻¹ [93]。"
+  },
+  {
+   "id": "e26",
+   "s": "n_cell_energy",
+   "t": "n_acceptance",
+   "rel": "须固定核算口径",
+   "kind": "support",
+   "tier": "综述与电芯核算",
+   "claim": "电芯能量密度须同时固定面容量、电解质厚度、锂过量与堆压。",
+   "cond": "电芯级核算",
+   "refs": [
+    4
+   ],
+   "quote": "把界面结果翻译成电芯级数字，要同时固定面容量、电解质厚度、锂过量与堆压，以及核算口径。"
+  },
+  {
+   "id": "e27",
+   "s": "n_safety",
+   "t": "n_sse",
+   "rel": "配对决定安全",
+   "kind": "contested",
+   "tier": "多组实验，配对相反结论",
+   "claim": "同一 Li₆PS₅Cl 与 NMC811 剧烈燃烧而与 LFP 不燃，安全是配对性质。",
+   "cond": "指定正极配对",
+   "refs": [
+    35,
+    20
+   ],
+   "quote": "同一 Li₆PS₅Cl 包裹的 NMC811 在 150 °C 剧烈燃烧，包裹的 LFP 在 350 °C 以下不燃，差别来自磷酸根中较强的 P-O 键 [35]。"
+  },
+  {
+   "id": "e28",
+   "s": "n_reproducibility",
+   "t": "n_cell_energy",
+   "rel": "纪录不可外推",
+   "kind": "refute",
+   "tier": "21 组圆桌测试",
+   "claim": "21 组同一材料与协议下首放容量 21 至 143 mAh g⁻¹，单个纪录不可外推。",
+   "cond": "扣式电池，各组装配工艺",
+   "refs": [
+    8
+   ],
+   "quote": "21 个课题组使用同一批商用材料与同一电化学协议、各用自己的装配工艺，0.1 C 首次放电比容量落在 21 至 143 mAh g⁻¹"
+  },
+  {
+   "id": "e29",
+   "s": "n_reproducibility",
+   "t": "n_acceptance",
+   "rel": "纳入验收清单",
+   "kind": "support",
+   "tier": "圆桌测试与评估级综合",
+   "claim": "纪录值须连同压力、良率与重复次数一起读。",
+   "cond": "跨实验室比较",
+   "refs": [
+    8,
+    95,
+    96
+   ],
+   "quote": "同一批材料的实验室间电导率与活化能跨度已达数十个百分点 [37][7]，电芯性能的重复性更差 [8][95][96]，纪录值因此必须连同压力、良率与重复次数一起读。"
+  },
+  {
+   "id": "e30",
+   "s": "n_electron_block",
+   "t": "n_acceptance",
+   "rel": "纳入材料规格",
+   "kind": "support",
+   "tier": "综述级综合",
+   "claim": "电子电导率应与离子电导率并列成为电解质规格。",
+   "cond": "界面设计与筛选",
+   "refs": [
+    19,
+    62
+   ],
+   "quote": "同一变量还越出负极：界面相与隔膜的电子电导同时决定分解层的生长速率和可逆自放电 [29][62]，因此电子电导率本应与离子电导率并列成为电解质规格 [19][51][67]。"
+  },
+  {
+   "id": "e31",
+   "s": "n_interlayer",
+   "t": "n_acceptance",
+   "rel": "消耗率未量化",
+   "kind": "gap",
+   "tier": "综述指出无量化数据",
+   "claim": "没有任何工作量化中间层长循环消耗速率与失效判据。",
+   "cond": "负极中间层",
+   "refs": [
+    71,
+    72,
+    73
+   ],
+   "quote": "更关键的是，没有任何一项工作量化中间层在长循环中的消耗速率与失效判据，因此表中的循环时长衡量的是系统整体耐受性，不是中间层本身的寿命。"
+  },
+  {
+   "id": "e32",
+   "s": "n_halide",
+   "t": "n_li_metal",
+   "rel": "还原侧不稳定",
+   "kind": "contested",
+   "tier": "两组实验结论相反",
+   "claim": "Li₃InCl₆ 与 Li₃YCl₆ 界面持续增厚，而 LaCl₃ 型自限钝化支持长循环。",
+   "cond": "不同卤化物组成",
+   "refs": [
+    67,
+    68
+   ],
+   "quote": "原位 XPS 与阻抗显示 Li₃InCl₆ 与 Li₃YCl₆ 在锂上生成持续增厚的界面，前者一小时即累积约 854 Ω 的总界面电阻，作者据此判定二者不能作隔膜 [67]。"
+  },
+  {
+   "id": "e33",
+   "s": "n_halide",
+   "t": "n_sse",
+   "rel": "路线图限 catholyte",
+   "kind": "gap",
+   "tier": "路线图建议，待独立隔膜验证",
+   "claim": "2026 路线图仍建议卤化物作 catholyte，避免与金属负极直接接触。",
+   "cond": "卤化物隔膜应用",
+   "refs": [
+    7
+   ],
+   "quote": "2026 年路线图仍把卤化物限制在 catholyte 位置，建议用更稳定的隔膜层避免与金属负极直接接触 [7]"
+  },
+  {
+   "id": "e34",
+   "s": "n_oxide",
+   "t": "n_grain_boundary",
+   "rel": "晶界偏析阻塞",
+   "kind": "support",
+   "tier": "多组实验与微观分析",
+   "claim": "石榴石晶界偏析形成空间电荷层，抬高晶界电阻。",
+   "cond": "Al、Ta 掺杂 LLZO",
+   "refs": [
+    44
+   ],
+   "quote": "Al、Ta、La 在常规烧结中偏析到晶界，局部贫 Li 形成空间电荷层，晶界带隙低于体相、电子电导率约高一个数量级，既抬高晶界电阻，也为锂成核提供位点 [44]。"
+  },
+  {
+   "id": "e35",
+   "s": "n_polymer_coupling",
+   "t": "n_conductivity",
+   "rel": "压低室温电导",
+   "kind": "support",
+   "tier": "多组实验与综述",
+   "claim": "链段弛豫耦合把聚合物室温电导率压在 10⁻⁵ S cm⁻¹ 以下。",
+   "cond": "PEO 基聚合物",
+   "refs": [
+    27,
+    28
+   ],
+   "quote": "这种耦合把室温电导率压在 10⁻⁵ S cm⁻¹ 以下，并使 10⁻⁴ S cm⁻¹ 的天花板维持了四十年 [27][28]。"
+  },
+  {
+   "id": "e36",
+   "s": "n_tradeoff",
+   "t": "n_sse",
+   "rel": "家族间取舍",
+   "kind": "support",
+   "tier": "综述级综合",
+   "claim": "不存在电导率、稳定性与可加工性同时最优的组成。",
+   "cond": "各电解质家族",
+   "refs": [
+    51,
+    52
+   ],
+   "quote": "硫化物与卤化物用电导率和冷压可加工性换取较窄的稳定性，氧化物用稳定性换取烧结温度与薄膜化难度 [51][52]。"
+  },
+  {
+   "id": "e37",
+   "s": "n_ion_transport",
+   "t": "n_tradeoff",
+   "rel": "差距基本闭合",
+   "kind": "support",
+   "tier": "综述级综合",
+   "claim": "离子输运差距已基本闭合，代价转移到界面与加工。",
+   "cond": "硫化物与卤化物冷压态",
+   "refs": [
+    5,
+    6
+   ],
+   "quote": "证据显示离子输运差距已基本闭合，硫化物与卤化物在冷压态可达毫西量级 [5][6]，但界面电子阻断与低堆压全电池仍是薄弱环节 [7]。"
+  },
+  {
+   "id": "e38",
+   "s": "n_interface",
+   "t": "n_cell_energy",
+   "rel": "低堆压全电池薄弱",
+   "kind": "gap",
+   "tier": "综述指出缺独立验收",
+   "claim": "低堆压全电池仍是薄弱环节，现有演示依赖配套干预。",
+   "cond": "1 MPa 级全电池",
+   "refs": [
+    7
+   ],
+   "quote": "但界面电子阻断与低堆压全电池仍是薄弱环节 [7]。"
+  },
+  {
+   "id": "e39",
+   "s": "n_acceptance",
+   "t": "n_sse",
+   "rel": "四项验收标准",
+   "kind": "order",
+   "tier": "综述结论",
+   "claim": "电子电导率、面容量、界面消耗与低堆压全电池应纳入同一验收清单。",
+   "cond": "下一代界面设计",
+   "refs": [],
+   "quote": "下一阶段的关键不在新的电导率纪录，而在把电子电导率、面容量、界面消耗与低堆压全电池四项纳入同一份验收清单。"
+  }
+ ],
+ "stats": {
+  "proposed": 39,
+  "kept": 39,
+  "dropped": [],
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "rounds": [
+   {
+    "round": 0,
+    "usage": {
+     "prompt_tokens": 22892,
+     "completion_tokens": 6755,
+     "total_tokens": 29647,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     },
+     "cost": 0,
+     "opencode": {
+      "billing_source": "go",
+      "list_cost": 0.0149736,
+      "allowance": 0.00898416,
+      "tokens": {
+       "input": 22892,
+       "output": 6755,
+       "reasoning": 0,
+       "cache_read": 0,
+       "cache_write_5m": 0,
+       "cache_write_1h": 0
+      }
+     }
+    },
+    "finish": "stop",
+    "sec": 60
+   },
+   {
+    "round": 1,
+    "usage": {
+     "prompt_tokens": 29905,
+     "completion_tokens": 314,
+     "total_tokens": 30219,
+     "prompt_tokens_details": {
+      "cached_tokens": 22784
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     },
+     "cost": 0,
+     "opencode": {
+      "billing_source": "go",
+      "list_cost": 0.0026498,
+      "allowance": 0.00158988,
+      "tokens": {
+       "input": 7121,
+       "output": 314,
+       "reasoning": 0,
+       "cache_read": 22784,
+       "cache_write_5m": 0,
+       "cache_write_1h": 0
+      }
+     }
+    },
+    "finish": "stop",
+    "sec": 4,
+    "asked": 3
+   }
+  ]
+ }
+}

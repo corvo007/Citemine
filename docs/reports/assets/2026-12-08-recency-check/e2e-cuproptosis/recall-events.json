@@ -1,0 +1,22 @@
+[
+ {
+  "phase": "recalling_co_cited",
+  "considered": 16
+ },
+ {
+  "phase": "co_cited_recalled",
+  "considered": 16,
+  "ingested": 7,
+  "abstractOnly": 1,
+  "failed": 0,
+  "titles": [
+   "Targeting cuproplasia and cuproptosis in cancer",
+   "Hypoxia inducible factor-1α drives cancer resistance to cuproptosis",
+   "Molecular mechanisms of the biological activity of the anticancer drug elesclomol and its complexes with Cu(II), Ni(II) and Pt(II)",
+   "Copper is an essential regulator of the autophagic kinases ULK1/2 to drive lung adenocarcinoma",
+   "Copper is required for oncogenic BRAF signalling and tumorigenesis",
+   "Copper metabolism in cell death and autophagy",
+   "Disulfiram Facilitates Intracellular Cu Uptake and Induces Apoptosis in Human Melanoma Cells"
+  ]
+ }
+]

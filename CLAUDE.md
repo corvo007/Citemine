@@ -95,7 +95,7 @@
 - **遥测与故障上报**（`docs/plans/2026-11-29-telemetry-and-crash-reporting.md`、`2026-12-03-native-crash-local-unwind.md`）：极简静默方案（Sentry + Mixpanel + R2）已在 `feat/telemetry` 实施并精简脱敏边界；原生崩溃 12-03 改用 sentry-native `native` 后端，在本机展开调用栈、崩溃当时发、不带 minidump，守护进程以 `--disable-wasm-trap-handler` 启动（macOS 已验证，待随 docext 发版）。12-08 与 Codex 联合审查确认 13 项问题，第 1–8 项（含 4 项高优先级）当天修复并逐项实测，collector 增加按地址限流、每日总预算与只写一次（`docs/reports/2026-12-08-telemetry-review.md` §7）。第 10–13 项与两处语义选择同日按用户决定处理完（删局部变量采集、关闭开关时已收集的照常发出、反馈入队失败报错、先发 `done` 再生成 run 文件、MCP 不再左右开关）。剩余第 9 项原生符号核对、配置三方服务与 CI secrets（§8.5）、collector 部署时核对 CPU 上限与预算数值、Windows/Linux 原生崩溃复测、跨境告知口径及 §11 待定项。
 - **机构代理预设**（`docs/plans/2026-11-30-institution-proxy-presets.md`）：12-06 已实施并完成离线验证（扩展 v0.5.0，内置 138 所高校 WebVPN / Subdomain 预设 + 自定义 EZproxy/Wengine/Subdomain、前后端双向还原与纯 URL SSO 登录墙检测）；剩余用户登录中国药科大学 WebVPN 真机实测 Nature / Springer / Wiley 自动回退后归档。
 - **新手引导重设计**（`docs/plans/2026-11-30-onboarding-redesign.md`）：12-06 已全部实施并完成离线验证（三平台固定遥测/安装目录 + 数据目录切换 + 双层热更新全局 HTTP/SOCKS5 代理 + `healthcheck` 扩展 `network`/未落盘模型校验 + `Download.ts` 中止续传 + `AnnSearch` 空库短路 + 4 步首启与自定义分家模型联合校验 + 空库 3 示例题与条件模型进度条）；剩余干净空库真机首搜验收后归档。
-- **快搜与 DR 提速**（`docs/reports/2026-12-07-dr-and-quick-search-latency-work.md`）：12-07 已合入 Tier 1 并发与流水线修复、六项不改主架构的优化，以及被端点截断的正文改为**续写而非重写**（教训 #73；单次回复上限是端点的、会变，同一次回放里一步卡在 8,192、另一步写到 26,011 未被截断，故不再按预算收缩修订名额，名额回到 6 章）。12-07 同题回放验收：续写两次真触发、接缝均退到段落边界重写且成稿无重复，修订两轮走完 16 项议题且零顺延；顺带清掉写作路径的终止栅栏，只留 `HANDOFF_START`（正文与交接note的真边界）与降级为可选切点的 `REVISION_SECTION_END`，回复是否写完一律读端点停止原因（教训 #73）。12-08 无栅栏契约再回放一轮：交接note、标题、降级后的可选 marker 均正常，与 marker 有关的校验失败归零（上一轮 7 次里有 2 次），但暴露修订段三轮全废、7 项必办议题一项未改（逐块比对成稿已证实：23 块与写作原样一致、3 块仅多一个专栏、0 块含修订改动，接受集与顺延集完全相同）——代理每轮回传 8/8/7 章撞 6 章上限。查来历后 `3bf1b01f` 撤掉闸门本身：名额与 `REVISION_SECTION_END` 是 `4bfab9cb` 同一 hunk 相邻两行引入的范围判断，而「超限整篇丢弃」只是 `validateRevisionProse` 整篇 pass/fail 的形状所致，同一毛病 12-05 已在下游 40 行改成逐节判定，计数闸跑在它之前把这条路短路了；现计数只留提示词口径（提到 10），单节的判定一字未改。12-08 按同一形状把小节扇出改成失败隔离：一个子节失败只重写该子节（章首与兄弟子节保留），服务不可用则整章立即中止，顺带把超 600 行的 `WriterSections.ts` 拆出 `WriterSubsections.ts`。剩余端到端完整 DR 验证搜索截止与获取重叠、快搜两阶段按需判读的配对耗时对照、写作校验失败（子节缺 `[E#]`，现已只赔该子节）的发生率统计，以及再回放确认修订真能落地。
+- **快搜与 DR 提速**（`docs/reports/2026-12-07-dr-and-quick-search-latency-work.md`）：12-07 已合入 Tier 1 并发与流水线修复、六项主路径提速、截断续写（教训 #73）与无终止栅栏契约；12-08 完成小节扇出失败隔离并拆出 `WriterSubsections.ts`、完成快搜两阶段按需判读配对计时验证（D4）及修订阶段重构验收（两项均已归档至 `completed-archive.md`），历史 273 个写作代理重跑归因已完成（13/273，4.8%）。剩余：端到端完整 DR 验证搜索截止与获取重叠，并在后续新运行中持续观察子节校验失败率。
 - **YouTube 宣传片**（`docs/plans/2026-12-05-youtube-promo-video.md`）：12-06 英文版已定稿（`video/src/Promo/`，81.4 秒，11 镜「一句一镜」防晕有声版 + 窗外底边单行字幕 + `out/promo.en.srt`，用户审看通过）；剩余 YouTube 缩略图/简介、README / 官网衍生短片与中文 B 站版。
 
 ### 持续
@@ -110,7 +110,7 @@
 ### 搁置与放弃
 
 - **搁置**：待前提满足后重启的事项见 `docs/plans/shelved.md`，重启时移回「进行中」。
-- **放弃**：提出新方向前须先查阅 `docs/plans/abandoned.md`（涵盖 Elasticsearch、Patchright 浏览器回退、公开 benchmark、Google Scholar 抓取、单篇阅读页、全文翻译、独立聊天页、跨语言搜索、中文注册源、期刊推荐、Provider 运行时插件化等全部否决项及理由）。
+- **放弃**：提出新方向前须先查阅 `docs/plans/abandoned.md`（涵盖 Elasticsearch、Patchright 浏览器回退、公开 benchmark、Google Scholar 抓取、单篇阅读页、全文翻译、独立聊天页、跨语言搜索、中文注册源、期刊推荐、Provider 运行时插件化、在线 `field_cascade`、快搜 `s2Recommendations` 与 DR/MCP `find_similar`、单体多章 DR 修订围栏等全部否决项及理由）。
 
 ## 架构约束
 
@@ -220,6 +220,7 @@
 - **不做 TDD，后端不写单元测试**，以端到端实际效果与类型安全（strict TS + Zod + Drizzle）为保障；后端改动须 `yarn build` 并重启 `dist/citemine.js`（:3000）生效，前端（:5173）热更新。
 - **MCP 黑盒测试**：在不含源码的环境用较弱模型（Sonnet / Haiku）仅凭工具定义完成真实检索入库任务以暴露前提漂移（`docs/research/2026-05-11-mcp-tool-feedback-investigation.md`）。
 - **提示词与材料按机制推理与配对输出定**（#86）：输出里的具体错误是反证，判官分数差不作一票否决（`docs/reports/2026-11-15-judge-gated-decisions-review.md`）；判官评测方法见 `docs/plans/2026-11-07-second-stage-evidence-selection.md`，代码类问题仍按客观指标与事先定线（#70）。
+- **带注入代理与自定义 CA 的代理终端环境**（如 Antigravity 内置命令终端同时注入 `HTTP_PROXY`、`HTTPS_PROXY`、`SSL_CERT_FILE` 与 `NODE_EXTRA_CA_CERTS`）：启动 Node / `tsx` 脚本或守护进程时须附带 `NODE_USE_ENV_PROXY=1 NO_PROXY=127.0.0.1,localhost`。Node 24 原生 `fetch` 默认忽略环境变量代理直连外网，但底层 OpenSSL 仍读取 `SSL_CERT_FILE`，不加 `NODE_USE_ENV_PROXY=1` 会触发 `UNABLE_TO_GET_ISSUER_CERT_LOCALLY`；`NO_PROXY` 用于确保本机回环服务（守护进程、本地网关、Zotero）直连（`HttpClient.ts` 检测到 `NODE_EXTRA_CA_CERTS` 时已自动切换至 Node TLS）。
 
 ## 架构演进教训（精简版）
 
@@ -265,6 +266,7 @@
 - **禁止"后续实现"**：发现缺口 < 10 分钟能修就立刻修；否则立刻写入本文件计划追踪或 `docs/plans/`。代码 TODO 必须有对应追踪条目
 - 编辑任何文件前先完整读取；单次修改控制在 50 行以内；不改请求范围之外的代码
 - 编辑后立即清理未使用的 import、变量、死代码；不留注释墓碑（`// removed`、`// deprecated`）
+- **多代理职责边界**：Codex 仅承担只读审阅（代码与方案审查、缺陷与边界排查），严禁由 Codex 直接修改代码、提示词或文档；所有修改均由其他协作代理执行
 
 ## Git 安全纪律
 

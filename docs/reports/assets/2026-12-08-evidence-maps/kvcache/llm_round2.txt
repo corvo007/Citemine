@@ -1,0 +1,1 @@
+{"edges":[{"id":"e8","s":"n_merge","t":"n_ratio","rel":"跨层叠加量化","kind":"support","tier":"MiniCache报告5.02×，分母FP16全缓存","claim":"跨层合并叠加四位量化可达5.02倍压缩","cond":"分母为FP16全缓存","refs":[41],"quote":"跨层合并叠加四位量化达 5.02×，分母为 FP16 全缓存 [41]"}]}

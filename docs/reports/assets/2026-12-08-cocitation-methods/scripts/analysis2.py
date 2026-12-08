@@ -1,6 +1,8 @@
 import sys, json, math, collections, statistics
-sys.path.insert(0,".")
-exec(open("analysis.py").read().split('print("=== A.')[0])   # reuse loaders and the 29 pools
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import SCRIPTS_DIR
+exec(open(SCRIPTS_DIR / "analysis.py").read().split('print("=== A.')[0])   # reuse loaders and the 29 pools
 def pool_ids_of(name,kind):
     if kind=="快搜15": return load(name)[3]
     if kind=="新近8": return F.load_r(name)[2]

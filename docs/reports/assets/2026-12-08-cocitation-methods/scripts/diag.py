@@ -1,9 +1,11 @@
 import sys, json, math
-sys.path.insert(0,".")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path
 import forward as F
 from forward import *
 import methods as M
-F.FC.update(json.load(open("forward_cache.json")))
+F.FC.update(json.load(open(data_path("forward_cache.json"))))
 for name,(angles,_) in TOPICS_R.items():
     pool,cites,pool_ids,pool_titles,lms=load_r(name)
     def ps(oa,t):

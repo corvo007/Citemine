@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>证据关系图 · 演示</title>
+<style>
+:root{
+  --bg:#f7f6f2; --panel:#ffffff; --ink:#23262b; --mute:#6b7280; --line:#e4e2da;
+  --support:#2f7d5b; --refute:#c4452d; --contested:#c98a12; --gap:#7a8594; --order:#2f6fb5;
+  --zone:#efede5;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:var(--ink);background:var(--bg)}
+header{padding:14px 22px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:17px;margin:0 0 3px}
+.sub{color:var(--mute);font-size:12.5px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.tabs button,.chip{border:1px solid var(--line);background:#fff;padding:5px 12px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--ink)}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px}
+.chip i{display:inline-block;width:18px;height:0;border-top:3px solid}
+.chip.off{opacity:.38}
+.main{display:flex;height:calc(100vh - 112px);min-height:640px}
+.canvas{flex:1;overflow:auto;position:relative}
+.side{width:380px;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:16px 18px}
+svg{display:block}
+.zone{fill:var(--zone);stroke:var(--line)}
+.zt{font-size:13px;fill:#8a877c;font-weight:600}
+.node rect{fill:#fff;stroke:#b9b6a9;stroke-width:1.2;rx:9}
+.node text{font-size:12.5px;fill:var(--ink);text-anchor:middle;pointer-events:none}
+.node.sel rect,.node:hover rect{stroke:var(--ink);stroke-width:2}
+.node.dim,.edge.dim{opacity:.15}
+.edge path.v{fill:none;stroke-width:2}
+.edge path.hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.edge.sel path.v{stroke-width:3.6}
+.edge text{font-size:11.5px;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;pointer-events:none;font-weight:600}
+.edge.hidden,.hidden{display:none}
+.tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:10px;color:#fff;margin-right:6px}
+h2{font-size:15px;margin:0 0 8px}
+h3{font-size:12.5px;margin:15px 0 4px;color:var(--mute);font-weight:600;letter-spacing:.02em}
+blockquote{margin:6px 0;padding:7px 11px;border-left:3px solid var(--line);background:#faf9f5;font-size:13px}
+.ok{color:var(--support);font-size:12px}
+.ref{font-size:12.5px;margin:5px 0;padding-left:30px;text-indent:-30px}
+.ref b{display:inline-block;width:28px;text-indent:0;color:var(--mute);font-weight:600}
+.cites{font-size:12.5px;background:#f2f0e8;padding:6px 10px;border-radius:7px}
+.note{font-size:12.5px;color:var(--mute)}
+ul{padding-left:18px;margin:6px 0}
+li{margin:4px 0}
+a{color:var(--order)}
+.link{color:var(--order);cursor:pointer;text-decoration:underline}
+.pcard{font-size:13px}
+.cnode circle{stroke:#fff;stroke-width:1;cursor:pointer}
+.cnode text{font-size:10.5px;fill:#444;pointer-events:none}
+.cedge{stroke:#9aa0a6;stroke-opacity:.14;fill:none}
+.cedge.out{stroke:var(--order);stroke-opacity:.85;stroke-width:1.6}
+.cedge.in{stroke:var(--support);stroke-opacity:.85;stroke-width:1.6}
+.axis text{font-size:11px;fill:#8a877c;text-anchor:middle}
+.axis line{stroke:#d9d6ca}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="h1">证据关系图</h1>
+  <div class="sub" id="sub"></div>
+  <div class="bar">
+    <span class="tabs"><button id="tab1" class="on">概念关系图</button> <button id="tab2">文献引用网络</button></span>
+    <span id="chips"></span>
+    <button class="chip" id="onlyIssue">只看争议与缺口</button>
+  </div>
+</header>
+<div class="main">
+  <div class="canvas" id="canvas"></div>
+  <div class="side" id="side"></div>
+</div>
+<script>
+const D = {"nodes": [{"id": "n_pk", "label": "药代动力学工程", "x": 1098.0, "y": 462.0, "zone": 1}, {"id": "n_aib", "label": "Aib8/Arg34改造", "x": 1098.0, "y": 536.0, "zone": 1}, {"id": "n_c18", "label": "C18二酸酰化", "x": 923.0, "y": 536.0, "zone": 1}, {"id": "n_aff", "label": "GLP-1R亲和力下降", "x": 923.0, "y": 388.0, "zone": 1}, {"id": "n_t1", "label": "半衰期约一周", "x": 923.0, "y": 462.0, "zone": 1}, {"id": "n_arr", "label": "β-arrestin非依赖内化", "x": 1098.0, "y": 388.0, "zone": 1}, {"id": "n_snac", "label": "SNAC跨细胞吸收", "x": 701.0, "y": 462.0, "zone": 2}, {"id": "n_ba", "label": "口服生物利用度0.8%", "x": 701.0, "y": 388.0, "zone": 2}, {"id": "n_dose", "label": "服药条件即剂量", "x": 701.0, "y": 314.0, "zone": 2}, {"id": "n_mg", "label": "毫克不可互换", "x": 526.0, "y": 388.0, "zone": 2}, {"id": "n_bridge", "label": "暴露桥接", "x": 526.0, "y": 314.0, "zone": 2}, {"id": "n_est", "label": "Estimand双估计", "x": 129.0, "y": 388.0, "zone": 3}, {"id": "n_hba", "label": "HbA1c降幅区间", "x": 129.0, "y": 462.0, "zone": 3}, {"id": "n_rct", "label": "RCT效应量", "x": 304.0, "y": 388.0, "zone": 3}, {"id": "n_rw", "label": "真实世界持续性", "x": 304.0, "y": 462.0, "zone": 3}, {"id": "n_wt", "label": "减重效应量", "x": 304.0, "y": 252.0, "zone": 4}, {"id": "n_regain", "label": "停药反弹", "x": 129.0, "y": 252.0, "zone": 4}, {"id": "n_lean", "label": "瘦体重丢失", "x": 129.0, "y": 178.0, "zone": 4}, {"id": "n_mace", "label": "MACE获益", "x": 304.0, "y": 178.0, "zone": 4}, {"id": "n_kid", "label": "肾脏复合终点", "x": 304.0, "y": 104.0, "zone": 4}, {"id": "n_mash", "label": "MASH组织学改善", "x": 701.0, "y": 178.0, "zone": 5}, {"id": "n_hard", "label": "硬结局缺口", "x": 701.0, "y": 104.0, "zone": 5}, {"id": "n_ad", "label": "AD认知终点阴性", "x": 526.0, "y": 104.0, "zone": 5}, {"id": "n_sx", "label": "症状功能终点", "x": 526.0, "y": 178.0, "zone": 5}, {"id": "n_gi", "label": "胃肠道耐受性", "x": 923.0, "y": 178.0, "zone": 6}, {"id": "n_gb", "label": "胆囊事件", "x": 1098.0, "y": 178.0, "zone": 6}, {"id": "n_panc", "label": "胰腺炎无信号", "x": 923.0, "y": 104.0, "zone": 6}, {"id": "n_faers", "label": "FAERS计数", "x": 1098.0, "y": 104.0, "zone": 6}, {"id": "n_naion", "label": "NAION争议", "x": 923.0, "y": 252.0, "zone": 6}], "zones": [{"x": 824, "y": 324, "w": 373, "h": 260, "t": "分子设计与药代动力学"}, {"x": 427, "y": 250, "w": 373, "h": 260, "t": "口服制剂的暴露工程"}, {"x": 30, "y": 324, "w": 373, "h": 186, "t": "疗效锚点与estimand"}, {"x": 30, "y": 40, "w": 373, "h": 260, "t": "肥胖与心肾硬终点"}, {"x": 427, "y": 40, "w": 373, "h": 186, "t": "MASH与超说明书分层"}, {"x": 824, "y": 40, "w": 373, "h": 260, "t": "安全性证据分级"}], "edges": [{"id": "e_aib_dpp4", "s": "n_aib", "t": "n_pk", "rel": "阻断DPP-4切割", "kind": "support", "tier": "化学论文与综述，结构机制证据[1][26]", "claim": "Aib8以空间位阻阻断DPP-4切割，是长效化的第一处改动", "cond": "体外结构机制", "refs": [1, 26], "quote": "Aib8 以空间位阻阻断 DPP-4 对 Ala8-Glu9 键的切割，Arg34 则消除第二个可酰化位点，使酰化只发生在 Lys26 [1][26]。"}, {"id": "e_c18_alb", "s": "n_c18", "t": "n_t1", "rel": "白蛋白结合延长暴露", "kind": "support", "tier": "化学论文与综述，机制证据[1][2]", "claim": "C18二酸经连接臂结合白蛋白，把半衰期延长到约一周", "cond": "皮下与口服制剂均适用", "refs": [1, 2], "quote": "C18 二酸经 γGlu-2xOEG 连接臂非共价结合白蛋白，从而把半衰期延长到约一周 [1][2]。"}, {"id": "e_pk_aff", "s": "n_pk", "t": "n_aff", "rel": "代价为亲和力下降", "kind": "support", "tier": "单篇化学论文，亲和力测定[2]", "claim": "药代动力学工程的代价是GLP-1R亲和力约为利拉鲁肽三分之一", "cond": "体外结合实验", "refs": [2], "quote": "司美格鲁肽的 GLP-1R 亲和力为 0.38 ± 0.06 nM，约为利拉鲁肽的三分之一 [2]。"}, {"id": "e_arr_endo", "s": "n_arr", "t": "n_pk", "rel": "内化不依赖arrestin", "kind": "support", "tier": "遗传扰动细胞实验[27]，综述[28]", "claim": "GLP-1R内化走GRK/clathrin/caveolae通路，与arrestin无关", "cond": "细胞模型", "refs": [27], "quote": "GLP-1R 内化在遗传扰动实验中被稳定证明与 arrestin 无关，在 ΔArrestin2/3 细胞中内化仍为野生型的 110.9%，而删除 GRK2/3/5/6、削弱 Gs 与 Gi/o、敲低 clathrin 或 AP2 均显著降低内化，通路依赖 GRK、clathrin 与 caveolae [27]。"}, {"id": "e_arr_desens", "s": "n_arr", "t": "n_aff", "rel": "脱敏依赖存争论", "kind": "contested", "tier": "综述层面，机制争论[28]", "claim": "内化路径已确立，但脱敏对arrestin的依赖程度仍有争论", "cond": "受体药理学层面", "refs": [28], "quote": "界限需要说清，被一致确立的是内化路径，而脱敏对 arrestin 的依赖程度仍有争论 [28]。"}, {"id": "e_snac_ba", "s": "n_snac", "t": "n_ba", "rel": "限定吸收位置", "kind": "support", "tier": "体外、犬、大鼠多模型[26][32][33]", "claim": "吸收限于胃内片剂表面狭窄区域，故绝对生物利用度仅0.8%", "cond": "口服片剂与SNAC共配制", "refs": [26, 32, 33], "quote": "吸收发生在胃而非小肠，并被限制在紧贴片剂表面的狭窄区域内，距片剂越远，司美格鲁肽与 SNAC 的浓度下降越快 [26][32]。"}, {"id": "e_dose_ba", "s": "n_dose", "t": "n_ba", "rel": "改变吸收而非消除", "kind": "support", "tier": "25人食物效应药代试验[35]", "claim": "水量与禁食时长改变暴露，半衰期不变，说明改变的是吸收", "cond": "健康受试者单次给药", "refs": [35], "quote": "50 与 120 mL 水量对暴露无显著影响（p=0.541 与 0.676），240 mL 则使暴露降低约 40%，延长餐后禁食显著提高暴露（p<0.001），而各组的消除半衰期都落在 150 至 159 h，说明被改变的是吸收而非消除 [35]。"}, {"id": "e_mg_dose", "s": "n_mg", "t": "n_dose", "rel": "禁止毫克换算", "kind": "support", "tier": "FDA说明书直接核读[16]", "claim": "两种口服片不按mg对mg替换，只给固定对切换指令", "cond": "美国标签NDA213051", "refs": [16], "quote": "说明书开篇即写明两种口服片产品“不按 mg 对 mg 可替换”，启动期 30 天内不得互换，此后只能按固定对（7 mg 对 4 mg、14 mg 对 9 mg）次日切换；由注射剂转口服也不给等 mg 换算，只给“停用 0.5 mg 注射一周后起始 7 或 14 mg RYBELSUS、或 4 或 9 mg OZEMPIC 片”这类成对指令 [16]。"}, {"id": "e_bridge_wt", "s": "n_bridge", "t": "n_wt", "rel": "外推而非头对头", "kind": "gap", "tier": "模型引导开发论文，无头对头对照[9][10]", "claim": "口服25mg减重向皮下2.4mg外推依赖暴露桥接，缺头对头比较", "cond": "OASIS 4无皮下对照臂", "refs": [9, 10], "quote": "监管接受其向皮下剂量外推的依据是暴露桥接：OASIS 4 中 82.2% 的 25 mg 受试者暴露落在 STEP 1 的皮下 2.4 mg 范围内，12.4% 高于、5.4% 低于该范围，几何均值 Cavg 为 77 对 75 nM [10]。"}, {"id": "e_est_hba", "s": "n_est", "t": "n_hba", "rel": "决定优效是否成立", "kind": "support", "tier": "PIONEER 4双盲双模拟RCT[41][42]", "claim": "同一数据在两种estimand下分别只达非劣与优效", "cond": "PIONEER 4，对利拉鲁肽", "refs": [41, 42], "quote": "PIONEER 4 的结论因此并行存在两版：对利拉鲁肽在治疗策略下只达非劣，在试验产品下才优效 [41]。"}, {"id": "e_est_wt", "s": "n_est", "t": "n_wt", "rel": "体重终点更敏感", "kind": "support", "tier": "PIONEER 2开放标签RCT[4]", "claim": "体重优效仅在试验产品估计下出现，治疗策略下不显著", "cond": "对empagliflozin，26与52周", "refs": [4], "quote": "PIONEER 2 在 26 周无论用哪种 estimand 都未能确立对 empagliflozin 的体重优效，52 周也只在试验产品下出现 −0.9 kg 的差异，治疗策略下为 −0.2 kg 且不显著 [4]。"}, {"id": "e_rct_rw", "s": "n_rct", "t": "n_rw", "rel": "幅度收缩方向一致", "kind": "support", "tier": "英国IMRD队列6616人[43]", "claim": "真实世界头对头方向与试验一致但幅度收缩，仅12.3%符合入组", "cond": "英国初级保健人群", "refs": [43], "quote": "英国 IMRD 队列中 6616 名新使用者的一年头对头差异为 HbA1c −0.22 个百分点（−0.30 至 −0.15）与体重 −1.92 kg（−2.91 至 −0.93），方向与试验一致但幅度收缩，且只有 12.3% 的启动者符合 SUSTAIN 7 入组条件 [43]。"}, {"id": "e_rw_wt", "s": "n_rw", "t": "n_wt", "rel": "分母解释表面冲突", "kind": "support", "tier": "多国真实世界队列[17][48]", "claim": "试验效应量在持续用药且剂量到位亚组中仍可复现", "cond": "未停药并使用高剂量者", "refs": [17, 48], "quote": "电子病历队列中，20.4% 早期停药、32.0% 晚期停药，全队列一年平均减重 8.7%，而未停药并使用高剂量者的减重为 13.7% [48]。"}, {"id": "e_regain_wt", "s": "n_regain", "t": "n_wt", "rel": "维持依赖持续暴露", "kind": "support", "tier": "STEP 4随机撤药RCT[46]，STEP 1延长[47]", "claim": "停药后体重回升，获益维持需药物持续存在", "cond": "2.4mg持续用药人群", "refs": [46, 47], "quote": "从第 20 周到第 68 周，继续组再降 7.9%，换药组回升 6.9%，差异 −14.8 个百分点（95% CI −16.0 至 −13.5）[46]。"}, {"id": "e_lean_wt", "s": "n_lean", "t": "n_wt", "rel": "指标选择致分歧", "kind": "contested", "tier": "7项RCT荟萃821人[51]，范围综述[52]，SEMALEAN[53]", "claim": "绝对量、相对比例与功能三种读法并存，差别来自指标选择", "cond": "肥胖人群，司美格鲁肽绝对降幅最大", "refs": [51, 52, 53], "quote": "三种说法并非互相否证，它们分别测量绝对量、相对比例与功能，差别主要来自指标选择而非受试人群。"}, {"id": "e_lean_gap", "s": "n_lean", "t": "n_regain", "rel": "中介关系未检验", "kind": "gap", "tier": "检索未见中介分析", "claim": "瘦体重丢失导致反弹目前仍只是假说", "cond": "", "refs": [], "quote": "更关键的缺口在于，检索未见把瘦体重丢失与随后的体重反弹或功能结局连起来的中介分析，因此“丢肌肉导致反弹”目前仍只是假说。"}, {"id": "e_mace_kid", "s": "n_mace", "t": "n_kid", "rel": "复合终点来源不同", "kind": "support", "tier": "SUSTAIN-6 RCT[54]", "claim": "复合终点获益来自部分组成部分，非整体死亡率下降", "cond": "高风险人群", "refs": [54], "quote": "这组数字设定了此后所有解读的条件：复合终点的获益来自其中几个组成部分，而不是整体死亡率的下降，同时同一试验里已出现方向相反的组织特异性信号。"}, {"id": "e_kid_neg", "s": "n_kid", "t": "n_mace", "rel": "硬终点分离", "kind": "refute", "tier": "SOUL预设二次分析，9650人[57]", "claim": "SOUL肾脏五点复合终点阴性，与eGFR斜率获益分离", "cond": "基线eGFR 73.8，事件稀少", "refs": [57], "quote": "其预设肾脏分析却给出阴性结果：五点复合终点 8.4% 对 9.0%，HR 0.91（0.80 至 1.05），P=0.19；四点复合终点 HR 0.86（0.66 至 1.10），P=0.22；而 eGFR 年降幅仍显著更缓（−1.67 对 −2.06，ETD 0.40 [0.27 至 0.53]）[57]。"}, {"id": "e_mace_mech", "s": "n_mace", "t": "n_wt", "rel": "减重中介仅假说", "kind": "gap", "tier": "SELECT预设分析[58]，SUSTAIN-6事后[59]，元回归[60]", "claim": "获益是否经由减重实现，精度不足以排除并行通路", "cond": "聚合层面关联", "refs": [58, 59, 60], "quote": "三条证据的方向一致，作用机制的精度却都不足以排除炎症、血小板或内皮等并行通路。"}, {"id": "e_mash_hard", "s": "n_mash", "t": "n_hard", "rel": "替代终点未兑现", "kind": "gap", "tier": "ESSENCE中期分析，硬终点未揭盲[11]", "claim": "组织学改善成立，肝硬化与肝相关事件减少不能断言", "cond": "F2至F3人群，240周终点盲态", "refs": [11], "quote": "因此当前可断言的是组织学改善，不能断言的是肝硬化与肝相关事件减少。"}, {"id": "e_mash_f4", "s": "n_mash", "t": "n_hard", "rel": "肝硬化人群反转", "kind": "refute", "tier": "F4 II期71人[64]，荟萃[63]，网络荟萃[65]", "claim": "代偿期肝硬化纤维化改善点估计低于安慰剂且不显著", "cond": "F4人群，48周", "refs": [63, 64, 65], "quote": "71 名活检确诊的 F4 患者接受 2.4 mg 每周治疗 48 周后，纤维化改善者为 5/47（11%），安慰剂组为 7/24（29%），比值比 0.28（95% CI 0.06 至 1.24，p=0.087），MASH 缓解也无差异 [64]。"}, {"id": "e_ad_sx", "s": "n_ad", "t": "n_sx", "rel": "认知终点被证伪", "kind": "refute", "tier": "两项III期3808人[12]", "claim": "早期AD认知终点与安慰剂无差异，试验因阴性终止", "cond": "生物标志物确诊早期AD，104周", "refs": [12], "quote": "生物标志物确诊的早期阿尔茨海默病人群中，104 周 CDR-SB 变化在两项试验里与安慰剂无差异，试验因阴性临床结局终止 [12]。"}, {"id": "e_sx_hard", "s": "n_sx", "t": "n_hard", "rel": "症状不替代结局", "kind": "gap", "tier": "HFpEF两项III期[72][73]，膝OA[74][75]，PAD[55]", "claim": "A层阳性终点为症状与功能，硬结局未被设效能", "cond": "HFpEF、膝骨关节炎、PAD", "refs": [55, 72, 73, 74, 75], "quote": "A 层的共同特征是阳性结果成立，但终点测量的是症状与功能。"}, {"id": "e_gi_dose", "s": "n_gi", "t": "n_dose", "rel": "剂量驱动耐受负担", "kind": "support", "tier": "STEP UP IIIb期7.2mg[85]", "claim": "胃肠道事件与停药比例随剂量上升，未被滴定期完全吸收", "cond": "7.2mg高剂量", "refs": [85], "quote": "STEP UP 把剂量推到 7.2 mg 后，胃肠道不良事件为 70.8% 对 61.2% 与 42.8%，并出现感觉异常这一新事件类型（22.9% 对 6.0% 与 0.5%），而因不良事件永久停药的比例为 5.4%、4.0% 与 1.0% [85]。"}, {"id": "e_gb_rct", "s": "n_gb", "t": "n_gi", "rel": "方向真实风险低", "kind": "support", "tier": "STEP汇总RR 2.08[13]", "claim": "胆囊事件风险比2.08，绝对率低，纳入STEP 4后衰减不显著", "cond": "2.4mg，含20周导入期者衰减", "refs": [13], "quote": "STEP 一至三与 STEP 5 的汇总把胆囊相关事件的风险比定在 2.08（95% CI 1.16 至 3.72），异质性极低，绝对率为每 100 患者年 1.92 对 0.82 例，约合每 90 至 100 名治疗者每年 1 例额外事件 [13]。"}, {"id": "e_panc_rct", "s": "n_panc", "t": "n_gi", "rel": "随机数据无信号", "kind": "support", "tier": "31项安慰剂对照，40274人[14]", "claim": "急性胰腺炎OR 0.99，随机数据无信号但罕见升高不能排除", "cond": "GLP-1RA类效应", "refs": [14], "quote": "31 项安慰剂对照试验、40,274 名受试者中，活性组 59 例对安慰剂组 50 例，OR 0.99（0.67 至 1.45）[14]。"}, {"id": "e_faers_rate", "s": "n_faers", "t": "n_gb", "rel": "不能换算发生率", "kind": "refute", "tier": "FAERS计数73001份，无分母[15]", "claim": "自发报告计数不能换算发生率或跨药比较", "cond": "报告记录数", "refs": [15], "quote": "这些是报告记录数，不是暴露人数，既无分母也受重复提交、媒体关注引发的报告刺激、指征与合并用药混杂影响，不能换算为发生率，也不能跨药比较 [15]。"}, {"id": "e_naion_obs", "s": "n_naion", "t": "n_gb", "rel": "观察与随机冲突", "kind": "contested", "tier": "观察性荟萃HR 2.17[86]，随机汇总OR 1.53与3.92[86]，匹配队列[87]", "claim": "NAION信号在观察性与随机设计中结论相反，因果性不可断言", "cond": "高龄多血管病变者被试验排除", "refs": [86, 87], "quote": "观察性研究汇总给出 HR 2.17（1.73 至 2.74），绝对风险差 0.014%/年，约每 7,000 名治疗者每年 1 例，证据确定性被评为低至极低 [86]。"}, {"id": "e_naion_label", "s": "n_naion", "t": "n_dose", "rel": "辖区标签不一致", "kind": "contested", "tier": "美国标签缺失[16]，EMA列为极罕见[86]", "claim": "同一分子在不同辖区被写入不同文字，标签是地区监管判断", "cond": "仅核读NDA213051一份美国标签", "refs": [16, 86], "quote": "本轮取到的口服片说明书在 5.1 至 5.9 的警告清单中没有 NAION 条目 [16]，而 EMA 的药物警戒风险评估委员会按约每 10,000 患者年 1 例额外病例的量级将其列为极罕见不良反应并建议确诊即停药 [86]。"}, {"id": "e_hba_rct", "s": "n_hba", "t": "n_rct", "rel": "区间绑定条件", "kind": "support", "tier": "六项阳性对照RCT[37][38][39][40][41][4]", "claim": "HbA1c疗效差落在−0.28至−1.06区间，但每行绑定人群剂量estimand", "cond": "2型糖尿病各线治疗", "refs": [37, 38, 39, 40, 41, 4], "quote": "司美格鲁肽对六种阳性对照药的糖化血红蛋白 (HbA1c) 疗效差落在 −0.28 至 −1.06 个百分点这一狭窄区间内 [37][38][39][40][41][4]，但这个区间不是一把可以直接测量的尺子。"}, {"id": "e_rct_wt", "s": "n_rct", "t": "n_wt", "rel": "人群决定效应量", "kind": "support", "tier": "STEP 1[5]，STEP 2[8]，STEP 5[45]", "claim": "同一剂量在无糖尿病与糖尿病队列给出−14.9%与−9.6%两把尺子", "cond": "持续用药且剂量到位", "refs": [5, 8, 45], "quote": "同一剂量挪到合并 2 型糖尿病的人群后，STEP 2 的 treatment policy 估计降到 −9.6% 对 −3.4%（ETD −6.2，95% CI −7.3 至 −5.2）[8]。"}, {"id": "e_wt_regain", "s": "n_wt", "t": "n_regain", "rel": "设定点未重置", "kind": "support", "tier": "STEP 4[46]，STEP 1延长[47]", "claim": "减重维持依赖持续暴露，非一次性设定点重置", "cond": "停药后观察", "refs": [46, 47], "quote": "两项研究的措辞不同而含义一致：获益的维持需要药物持续存在。"}, {"id": "e_mash_sx", "s": "n_mash", "t": "n_sx", "rel": "抗炎强于抗纤维化", "kind": "support", "tier": "ESSENCE III期中期分析800人[11]", "claim": "脂肪性肝炎缓解约为纤维化改善两倍，组织学获益分级", "cond": "F2至F3，72周", "refs": [11], "quote": "抗炎效应约为抗纤维化效应的两倍，说明组织学获益本身是分级的，而非一个整体开关。"}, {"id": "e_bridge_mash", "s": "n_bridge", "t": "n_mash", "rel": "跨药比较不成立", "kind": "gap", "tier": "ESSENCE[11]与SYNERGY-NASH[71]安慰剂应答差异大", "claim": "硬终点出现前，司美格鲁肽与resmetirom、替尔泊肽排名无法成立", "cond": "跨试验安慰剂应答34.3%对约10%", "refs": [11, 71], "quote": "更根本的障碍是安慰剂臂的应答率本身在试验间差异极大，ESSENCE 为 34.3% [11]，而 SYNERGY-NASH 的安慰剂缓解率约为 10% [71]，这一差距反映入组标准、中心病理读片与背景治疗的差异，足以吞掉任何跨试验的组间差值。"}, {"id": "e_mace_label", "s": "n_mace", "t": "n_sx", "rel": "标签限定人群", "kind": "support", "tier": "WEGOVY与OZEMPIC标签直接核读[61][62]", "claim": "标签把心肾结果写成互不重叠的监管措辞，均不含一级预防", "cond": "已确诊心血管疾病或合并CKD", "refs": [61, 62], "quote": "两个标签都不含一级预防，标签本身也不是 SELECT 或 FLOW 的独立复制，它只说明监管机构接受了哪一部分证据、限定在哪个群体。"}, {"id": "e_kid_flow", "s": "n_kid", "t": "n_mace", "rel": "基线风险决定成立", "kind": "support", "tier": "FLOW 3533人[7]，SOUL[57]", "claim": "肾脏保护成立与否取决于基线风险与计数哪类事件", "cond": "FLOW复合终点由eGFR持续下降≥50%驱动", "refs": [7, 57], "quote": "因此「肾脏保护」成立与否取决于基线风险与计数哪一类事件，不能作为分子属性转移。"}, {"id": "e_gi_rw", "s": "n_gi", "t": "n_rw", "rel": "停药率未重现", "kind": "refute", "tier": "真实世界队列[18][19]", "claim": "试验7%至11%停药率在真实世界未重现，近半数5个月内停药", "cond": "美国商业保险队列", "refs": [18, 19], "quote": "真实世界数据还提示了另一类落差：试验中 7% 至 11% 的停药率在真实世界队列中并未重现 [18]，而美国商业保险队列中近半数新使用者在 5 个月内停药 [19]。"}, {"id": "e_snac_t1", "s": "n_snac", "t": "n_t1", "rel": "平滑依赖长半衰期", "kind": "support", "tier": "药代分析，稳态变异33%[34][33]", "claim": "每日给药下稳态暴露变异降至33%，前提是半衰期足够长", "cond": "每日给药，半衰期约一周", "refs": [33, 34], "quote": "单次给药时个体内生物利用度变异高达 137%，但在每日给药且半衰期约一周的条件下，稳态暴露的个体内变异降到 33%，最近一次给药平均只贡献总暴露的约 10% [34]。"}, {"id": "e_aff_t1", "s": "n_aff", "t": "n_t1", "rel": "交换写在白蛋白轴", "kind": "support", "tier": "单篇化学论文，HSA结合比[2]", "claim": "劣势与优势都落在白蛋白轴，右移是长效化物理基础", "cond": "0%与2% HSA体外条件", "refs": [2], "quote": "换言之，分子在剥离白蛋白的体外条件下几乎没有变弱，它的劣势与优势都落在白蛋白轴上。"}], "refs": [{"n": 1, "title": "Semaglutide from Bench to Bedside: The Experimental Journey Towards a Transformative Therapy for Diabetes, Obesity and Metabolic Liver Disorders.", "year": 2025, "doi": "10.3390/medsci13040265", "journal": "Medical sciences (Basel, Switzerland)", "first": "Weiskirchen R", "ch": 0, "kind": "paper"}, {"n": 2, "title": "Discovery of the Once-Weekly Glucagon-Like Peptide-1 (GLP-1) Analogue Semaglutide", "year": 2015, "doi": "10.1021/acs.jmedchem.5b00726", "journal": "Journal of Medicinal Chemistry", "first": "Jesper Lau", "ch": 0, "kind": "paper"}, {"n": 3, "title": "Effect of Additional Oral Semaglutide vs Sitagliptin on Glycated Hemoglobin in Adults With Type 2 Diabetes Uncontrolled With Metformin Alone or With Sulfonylurea", "year": 2019, "doi": "10.1001/jama.2019.2942", "journal": "JAMA", "first": "Julio Rosenstock", "ch": 0, "kind": "paper"}, {"n": 4, "title": "Oral Semaglutide Versus Empagliflozin in Patients With Type 2 Diabetes Uncontrolled on Metformin: The PIONEER 2 Trial.", "year": 2019, "doi": "10.2337/dc19-0883", "journal": "Diabetes care", "first": "Rodbard HW", "ch": 0, "kind": "paper"}, {"n": 5, "title": "Once-Weekly Semaglutide in Adults with Overweight or Obesity", "year": 2021, "doi": "10.1056/nejmoa2032183", "journal": "New England Journal of Medicine", "first": "John Wilding", "ch": 0, "kind": "paper"}, {"n": 6, "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes", "year": 2023, "doi": "10.1056/nejmoa2307563", "journal": "New England Journal of Medicine", "first": "A. Michael Lincoff", "ch": 0, "kind": "paper"}, {"n": 7, "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes.", "year": 2024, "doi": "10.1056/nejmoa2403347", "journal": "The New England journal of medicine", "first": "Perkovic V", "ch": 0, "kind": "paper"}, {"n": 8, "title": "Semaglutide 2·4 mg once a week in adults with overweight or obesity, and type 2 diabetes (STEP 2): a randomised, double-blind, double-dummy, placebo-controlled, phase 3 trial.", "year": 2021, "doi": "10.1016/s0140-6736(21)00213-0", "journal": "Lancet (London, England)", "first": "Davies M", "ch": 0, "kind": "paper"}, {"n": 9, "title": "Oral Semaglutide at a Dose of 25 mg in Adults with Overweight or Obesity.", "year": 2025, "doi": "10.1056/nejmoa2500969", "journal": "The New England journal of medicine", "first": "Wharton S", "ch": 0, "kind": "paper"}, {"n": 10, "title": "Efficacy, Safety and PK of Once-Daily Oral Semaglutide 25 mg for Obesity With and Without Type 2 Diabetes in Comparison With Subcutaneous Semaglutide 2.4 mg: A Model-Informed Drug Development Approach.", "year": 2026, "doi": "10.1111/dom.70769", "journal": "Diabetes, obesity & metabolism", "first": "Overgaard RV", "ch": 0, "kind": "paper"}, {"n": 11, "title": "Phase 3 Trial of Semaglutide in Metabolic Dysfunction–Associated Steatohepatitis", "year": 2025, "doi": "10.1056/nejmoa2413258", "journal": "New England Journal of Medicine", "first": "Arun J. Sanyal", "ch": 0, "kind": "paper"}, {"n": 12, "title": "Efficacy and safety of oral semaglutide 14 mg (flexible dose) in early-stage symptomatic Alzheimer's disease (evoke and evoke+): two phase 3, randomised, placebo-controlled trials.", "year": 2026, "doi": "10.1016/s0140-6736(26)00459-9", "journal": "Lancet (London, England)", "first": "Cummings JL", "ch": 0, "kind": "paper"}, {"n": 13, "title": "Gallbladder‐Related Adverse Events With Semaglutide 2.4 mg: Pooled Analysis of Placebo‐Controlled STEP Trials", "year": 2026, "doi": "10.1111/dom.71087", "journal": "Diabetes, Obesity and Metabolism", "first": "Mika Ukkonen", "ch": 0, "kind": "paper"}, {"n": 14, "title": "GLP-1 receptor agonists and the risk of acute pancreatitis: a living systematic review and meta-analysis", "year": 2026, "doi": "10.64898/2026.03.19.26348844", "journal": "", "first": "Liam Bakker", "ch": 0, "kind": "paper"}, {"n": 15, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 0, "kind": "fda_safety"}, {"n": 16, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 1, "kind": "fda_label"}, {"n": 17, "title": "Real-world evidence on the utilization, clinical and comparative effectiveness, and adverse effects of newer GLP-1RA-based weight-loss therapies.", "year": 2025, "doi": "10.1111/dom.16364", "journal": "Diabetes, obesity & metabolism", "first": "Thomsen RW", "ch": 1, "kind": "paper"}, {"n": 18, "title": "Real-world titration, persistence & weight loss of semaglutide and tirzepatide in an academic obesity clinic.", "year": 2025, "doi": "10.1111/dom.70004", "journal": "Diabetes, obesity & metabolism", "first": "Samuels JM", "ch": 1, "kind": "paper"}, {"n": 19, "title": "Titration and discontinuation of semaglutide for weight management in commercially insured US adults.", "year": 2025, "doi": "10.1002/oby.24315", "journal": "Obesity (Silver Spring, Md.)", "first": "Xu Y", "ch": 1, "kind": "paper"}, {"n": 20, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 1, "kind": "database_record"}, {"n": 21, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 1, "kind": "database_record"}, {"n": 22, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 1, "kind": "database_record"}, {"n": 23, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 1, "kind": "database_record"}, {"n": 24, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 1, "kind": "database_record"}, {"n": 25, "title": "Accounting for cross-registration in monitoring transparency in clinical trials: a cross-sectional study of trials at German university medical centres.", "year": 2026, "doi": "10.1136/bmjopen-2025-105173", "journal": "BMJ open", "first": "Fernandez L", "ch": 1, "kind": "paper"}, {"n": 26, "title": "The Discovery and Development of Liraglutide and Semaglutide", "year": 2019, "doi": "10.3389/fendo.2019.00155", "journal": "Frontiers in Endocrinology", "first": "Lotte Bjerre Knudsen", "ch": 2, "kind": "paper"}, {"n": 27, "title": "Arrestin-independent internalization of the GLP-1 receptor is facilitated by a GRK, clathrin, and caveolae-dependent mechanism.", "year": 2025, "doi": "10.1111/febs.17338", "journal": "The FEBS journal", "first": "Moo EV", "ch": 2, "kind": "paper"}, {"n": 28, "title": "Glucagon-like Peptide-1 Receptor (GLP-1R) Signaling: Making the Case for a Functionally G<sub>s</sub> Protein-Selective GPCR.", "year": 2025, "doi": "10.3390/ijms26157239", "journal": "International journal of molecular sciences", "first": "Lymperopoulos A", "ch": 2, "kind": "paper"}, {"n": 29, "title": "Tirzepatide is an imbalanced and biased dual GIP and GLP-1 receptor agonist", "year": 2020, "doi": "10.1172/jci.insight.140532", "journal": "JCI Insight", "first": "Francis S. Willard", "ch": 2, "kind": "paper"}, {"n": 30, "title": "Spatiotemporal GLP-1 and GIP receptor signaling and trafficking/recycling dynamics induced by selected receptor mono- and dual-agonists", "year": 2021, "doi": "10.1016/j.molmet.2021.101181", "journal": "Molecular Metabolism", "first": "Aaron Novikoff", "ch": 2, "kind": "paper"}, {"n": 31, "title": "A GLP-1 analogue optimized for cAMP-biased signaling improves weight loss in obese mice.", "year": 2025, "doi": "10.1016/j.molmet.2025.102124", "journal": "Molecular metabolism", "first": "Douros JD", "ch": 2, "kind": "paper"}, {"n": 32, "title": "Transcellular stomach absorption of a derivatized glucagon-like peptide-1 receptor agonist.", "year": 2018, "doi": "10.1126/scitranslmed.aar7047", "journal": "Science translational medicine", "first": "Buckley ST", "ch": 3, "kind": "paper"}, {"n": 33, "title": "Salcaprozate Sodium as a Permeation Enhancer—Mechanism, Applications and Unresolved Questions", "year": 2026, "doi": "10.3390/pharmaceutics18091171", "journal": "Pharmaceutics", "first": "Boris Dinkov", "ch": 3, "kind": "paper"}, {"n": 34, "title": "Clinical Pharmacokinetics of Oral Semaglutide: Analyses of Data from Clinical Pharmacology Trials", "year": 2021, "doi": "10.1007/s40262-021-01025-x", "journal": "Clinical Pharmacokinetics", "first": "Rune Viig Overgaard", "ch": 3, "kind": "paper"}, {"n": 35, "title": "Effect of Various Dosing Conditions on the Pharmacokinetics of Oral Semaglutide, a Human Glucagon-Like Peptide-1 Analogue in a Tablet Formulation", "year": 2021, "doi": "10.1007/s13300-021-01078-y", "journal": "Diabetes Therapy", "first": "Tine A. Bækdal", "ch": 3, "kind": "paper"}, {"n": 36, "title": "A Bioequivalence Study of Two Formulations of Oral Semaglutide in Healthy Participants", "year": 2024, "doi": "10.1007/s13300-024-01674-8", "journal": "Diabetes Therapy", "first": "Mette S. Nielsen", "ch": 3, "kind": "paper"}, {"n": 37, "title": "Semaglutide versus dulaglutide once weekly in patients with type 2 diabetes (SUSTAIN 7): a randomised, open-label, phase 3b trial", "year": 2018, "doi": "10.1016/s2213-8587(18)30024-x", "journal": "The Lancet Diabetes & Endocrinology", "first": "Richard E Pratley", "ch": 4, "kind": "paper"}, {"n": 38, "title": "Efficacy and safety of once-weekly semaglutide versus once-daily insulin glargine as add-on to metformin (with or without sulfonylureas) in insulin-naive patients with type 2 diabetes (SUSTAIN 4): a randomised, open-label, parallel-group, multicentre, multinational, phase 3a trial", "year": 2017, "doi": "10.1016/s2213-8587(17)30085-2", "journal": "The Lancet Diabetes & Endocrinology", "first": "Vanita R Aroda", "ch": 4, "kind": "paper"}, {"n": 39, "title": "Efficacy and Safety of Once-Weekly Semaglutide Versus Exenatide ER in Subjects With Type 2 Diabetes (SUSTAIN 3): A 56-Week, Open-Label, Randomized Clinical Trial", "year": 2017, "doi": "10.2337/dc17-0417", "journal": "Diabetes Care", "first": "Andrew J. Ahmann", "ch": 4, "kind": "paper"}, {"n": 40, "title": "Efficacy and safety of once-weekly semaglutide versus once-daily sitagliptin as an add-on to metformin, thiazolidinediones, or both, in patients with type 2 diabetes (SUSTAIN 2): a 56-week, double-blind, phase 3a, randomised trial", "year": 2017, "doi": "10.1016/s2213-8587(17)30092-x", "journal": "The Lancet Diabetes & Endocrinology", "first": "Bo Ahrén", "ch": 4, "kind": "paper"}, {"n": 41, "title": "Oral semaglutide versus subcutaneous liraglutide and placebo in type 2 diabetes (PIONEER 4): a randomised, double-blind, phase 3a trial", "year": 2019, "doi": "10.1016/s0140-6736(19)31271-1", "journal": "The Lancet", "first": "Richard Pratley", "ch": 4, "kind": "paper"}, {"n": 42, "title": "Incorporating and interpreting regulatory guidance on estimands in diabetes clinical trials: The PIONEER 1 randomized clinical trial as an example.", "year": 2019, "doi": "10.1111/dom.13804", "journal": "Diabetes, obesity & metabolism", "first": "Aroda VR", "ch": 4, "kind": "paper"}, {"n": 43, "title": "Comparative Effectiveness and Safety of Once-Weekly Injectable Semaglutide Versus Dulaglutide in Individuals with Type 2 Diabetes Managed in UK Primary Care: A Population-Based Cohort Study.", "year": 2026, "doi": "10.1016/j.lanepe.2026.101738", "journal": "The Lancet regional health. Europe", "first": "Ulrich FS", "ch": 4, "kind": "paper"}, {"n": 44, "title": "Sodium-glucose cotransporter protein-2 (SGLT-2) inhibitors and glucagon-like peptide-1 (GLP-1) receptor agonists for type 2 diabetes: systematic review and network meta-analysis of randomised controlled trials.", "year": 2021, "doi": "10.1136/bmj.m4573", "journal": "BMJ (Clinical research ed.)", "first": "Palmer SC", "ch": 4, "kind": "paper"}, {"n": 45, "title": "Two-year effects of semaglutide in adults with overweight or obesity: the STEP 5 trial", "year": 2022, "doi": "10.1038/s41591-022-02026-4", "journal": "Nature Medicine", "first": "W. Timothy Garvey", "ch": 5, "kind": "paper"}, {"n": 46, "title": "Effect of Continued Weekly Subcutaneous Semaglutide vs Placebo on Weight Loss Maintenance in Adults With Overweight or Obesity", "year": 2021, "doi": "10.1001/jama.2021.3224", "journal": "JAMA", "first": "Domenica Rubino", "ch": 5, "kind": "paper"}, {"n": 47, "title": "Weight regain and cardiometabolic effects after withdrawal of semaglutide: The STEP 1 trial extension.", "year": 2022, "doi": "10.1111/dom.14725", "journal": "Diabetes, obesity & metabolism", "first": "Wilding JPH", "ch": 5, "kind": "paper"}, {"n": 48, "title": "Changes in weight and glycemic control following obesity treatment with semaglutide or tirzepatide by discontinuation status", "year": 2025, "doi": "10.1002/oby.24331", "journal": "Obesity", "first": "Hamlet Gasoyan", "ch": 5, "kind": "paper"}, {"n": 49, "title": "Obesity Treatments and Weight Changes in Clinical Practice After Discontinuation of Semaglutide or Tirzepatide.", "year": 2026, "doi": "10.1111/dom.70660", "journal": "Diabetes, obesity & metabolism", "first": "Gasoyan H", "ch": 5, "kind": "paper"}, {"n": 50, "title": "GLP-1 Receptor Agonist Therapy for Obesity Under Japan's Optimal Use Guideline: A Prospective Real-World Study of Lifestyle Pre-Treatment, Time-Limited Treatment Cap, and Post-Cessation Regain.", "year": 2026, "doi": "10.1111/dom.71190", "journal": "Diabetes, obesity & metabolism", "first": "Inamine S", "ch": 5, "kind": "paper"}, {"n": 51, "title": "Effect of GLP-1 receptor agonists at doses for obesity management on muscle health: systematic review and meta-analysis of randomized controlled trials (RCTs)", "year": 2026, "doi": "10.1038/s41366-026-02118-y", "journal": "International Journal of Obesity", "first": "L Jimenez", "ch": 5, "kind": "paper"}, {"n": 52, "title": "GLP-1 Receptor Agonists for Obesity Management in Older Adults: A Scoping Review on the Risk of Sarcopenia and Sarcopenic Obesity.", "year": 2026, "doi": "10.1007/s13668-026-00777-x", "journal": "Current nutrition reports", "first": "Simsek H", "ch": 5, "kind": "paper"}, {"n": 53, "title": "Impact of Semaglutide on fat mass, lean mass and muscle function in patients with obesity: The SEMALEAN study.", "year": 2026, "doi": "10.1111/dom.70141", "journal": "Diabetes, obesity & metabolism", "first": "Alissou M", "ch": 5, "kind": "paper"}, {"n": 54, "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes.", "year": 2016, "doi": "10.1056/nejmoa1607141", "journal": "The New England journal of medicine", "first": "Marso SP", "ch": 6, "kind": "paper"}, {"n": 55, "title": "Semaglutide and walking capacity in people with symptomatic peripheral artery disease and type 2 diabetes (STRIDE): a phase 3b, double-blind, randomised, placebo-controlled trial", "year": 2025, "doi": "10.1016/s0140-6736(25)00509-4", "journal": "The Lancet", "first": "Marc P Bonaca", "ch": 6, "kind": "paper"}, {"n": 56, "title": "Oral Semaglutide and Heart Failure Outcomes in Persons With Type 2 Diabetes: A Secondary Analysis of the SOUL Randomized Clinical Trial.", "year": 2026, "doi": "10.1001/jamainternmed.2025.7774", "journal": "JAMA internal medicine", "first": "Pop-Busui R", "ch": 6, "kind": "paper"}, {"n": 57, "title": "Impact of Oral Semaglutide on Kidney Outcomes in People With Type 2 Diabetes: Results From the SOUL Randomized Trial.", "year": 2026, "doi": "10.2337/dc25-1080", "journal": "Diabetes care", "first": "Mann JFE", "ch": 6, "kind": "paper"}, {"n": 58, "title": "Semaglutide and cardiovascular outcomes by baseline and changes in adiposity measurements: a prespecified analysis of the SELECT trial.", "year": 2025, "doi": "10.1016/s0140-6736(25)01375-3", "journal": "Lancet (London, England)", "first": "Deanfield J", "ch": 6, "kind": "paper"}, {"n": 59, "title": "Semaglutide and Cardiovascular Outcomes in People with Type 2 Diabetes: A SUSTAIN-6 Post Hoc Analysis by Weight Loss Category", "year": 2026, "doi": "10.1007/s13300-026-01875-3", "journal": "Diabetes Therapy", "first": "Angelo Navas", "ch": 6, "kind": "paper"}, {"n": 60, "title": "Cardiovascular risk reduction with glucagon-like peptide-1 receptor agonists is proportional to HbA1c lowering in type 2 diabetes: An updated meta-regression analysis incorporating FLOW and SOUL trials.", "year": 2025, "doi": "10.1111/dom.70121", "journal": "Diabetes, obesity & metabolism", "first": "Hasebe M", "ch": 6, "kind": "paper"}, {"n": 61, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 6, "kind": "fda_label"}, {"n": 62, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 6, "kind": "fda_label"}, {"n": 63, "title": "Glucagon-Like Peptide-1 Receptor Agonists Improve MASH and Liver Fibrosis: A Meta-Analysis of Randomised Controlled Trials.", "year": 2025, "doi": "10.1111/liv.70256", "journal": "Liver international : official journal of the International Association for the Study of the Liver", "first": "Mantovani A", "ch": 7, "kind": "paper"}, {"n": 64, "title": "Semaglutide 2·4 mg once weekly in patients with non-alcoholic steatohepatitis-related cirrhosis: a randomised, placebo-controlled phase 2 trial.", "year": 2023, "doi": "10.1016/s2468-1253(23)00068-7", "journal": "The lancet. Gastroenterology & hepatology", "first": "Loomba R", "ch": 7, "kind": "paper"}, {"n": 65, "title": "Network Meta‐Analysis: Comparison of Pharmacological Therapies in Compensated Metabolic Dysfunction‐Associated Steatohepatitis Cirrhosis for Fibrosis Regression and MASH Resolution", "year": 2026, "doi": "10.1111/apt.70565", "journal": "Alimentary Pharmacology & Therapeutics", "first": "Matheus Souza", "ch": 7, "kind": "paper"}, {"n": 66, "title": "Review Article: Fibrosis Reversal in Metabolic Dysfunction-Associated Steatohepatitis-The Promise of Emerging Therapeutics.", "year": 2026, "doi": "10.1111/apt.70921", "journal": "Alimentary pharmacology & therapeutics", "first": "Ayoub M", "ch": 7, "kind": "paper"}, {"n": 67, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 7, "kind": "fda_label"}, {"n": 68, "title": "Liver Biopsy Evaluation in MASH Drug Development: Think Thrice, Act Wise.", "year": 2024, "doi": "10.1016/j.jhep.2024.06.008", "journal": "Journal of hepatology", "first": "Stephen A. Harrison", "ch": 7, "kind": "paper"}, {"n": 69, "title": "Tirzepatide for Metabolic Dysfunction–Associated Steatohepatitis with Liver Fibrosis", "year": 2024, "doi": "10.1056/nejmoa2401943", "journal": "New England Journal of Medicine", "first": "Rohit Loomba", "ch": 7, "kind": "paper"}, {"n": 70, "title": "Incretin and Glucagon Signalling in MASLD and MASH: Integrating Metabolic Pathways With Disease Progression.", "year": 2026, "doi": "10.1111/dom.70624", "journal": "Diabetes, obesity & metabolism", "first": "Tsakiridis EE", "ch": 7, "kind": "paper"}, {"n": 71, "title": "Incretin-based therapies for the treatment of obesity-related diseases", "year": 2024, "doi": "10.1038/s44324-024-00030-5", "journal": "npj Metabolic Health and Disease", "first": "Irene Caruso", "ch": 7, "kind": "paper"}, {"n": 72, "title": "Semaglutide in Patients with Heart Failure with Preserved Ejection Fraction and Obesity.", "year": 2023, "doi": "10.1056/nejmoa2306963", "journal": "The New England journal of medicine", "first": "Kosiborod MN", "ch": 8, "kind": "paper"}, {"n": 73, "title": "Semaglutide versus placebo in people with obesity-related heart failure with preserved ejection fraction: a pooled analysis of the STEP-HFpEF and STEP-HFpEF DM randomised trials.", "year": 2024, "doi": "10.1016/s0140-6736(24)00469-0", "journal": "Lancet (London, England)", "first": "Butler J", "ch": 8, "kind": "paper"}, {"n": 74, "title": "Once-Weekly Semaglutide in Persons with Obesity and Knee Osteoarthritis.", "year": 2024, "doi": "10.1056/nejmoa2403664", "journal": "The New England journal of medicine", "first": "Bliddal H", "ch": 8, "kind": "paper"}, {"n": 75, "title": "Semaglutide 2.4 mg efficacy and safety in people with obesity and knee osteoarthritis: Results: from the STEP 9 randomised clinical trial", "year": 2024, "doi": "10.1016/j.joca.2024.03.003", "journal": "Osteoarthritis and Cartilage", "first": "Henning Bliddal", "ch": 8, "kind": "paper"}, {"n": 76, "title": "Oral Semaglutide for Alcohol Use Disorder: A Randomized Clinical Trial", "year": 2026, "doi": "10.1176/appi.ajp.20260003", "journal": "American Journal of Psychiatry", "first": "Joseph P. Schacht", "ch": 8, "kind": "paper"}, {"n": 77, "title": "Once-weekly semaglutide versus placebo in patients with alcohol use disorder and comorbid obesity: a randomised, double-blind, placebo-controlled trial.", "year": 2026, "doi": "10.1016/s0140-6736(26)00305-3", "journal": "Lancet (London, England)", "first": "Klausen MK", "ch": 8, "kind": "paper"}, {"n": 78, "title": "Once-Weekly Semaglutide in Adults With Daily Cigarette Use: A Randomized Clinical Trial.", "year": 2026, "doi": "10.1001/jamanetworkopen.2026.14898", "journal": "JAMA network open", "first": "Hendershot CS", "ch": 8, "kind": "paper"}, {"n": 79, "title": "Subcutaneous weekly semaglutide with automated insulin delivery in type 1 diabetes: a double-blind, randomized, crossover trial", "year": 2025, "doi": "10.1038/s41591-024-03463-z", "journal": "Nature Medicine", "first": "Melissa-Rosina Pasqua", "ch": 8, "kind": "paper"}, {"n": 80, "title": "Effect of Weight Loss on Physical and Cardiac Performance in People With Obesity and Heart Failure", "year": null, "doi": "", "journal": "", "first": "", "ch": 8, "kind": "clinical_trial"}, {"n": 81, "title": "Semaglutide Effects on Sleep Apnea in Patients With Type 2 Diabetes/Obesity and Comorbid Obstructive Sleep Apnea", "year": null, "doi": "", "journal": "", "first": "", "ch": 8, "kind": "clinical_trial"}, {"n": 82, "title": "Efficacy and Safety of Semaglutide in Patients with Polycystic Ovary Syndrome: A Scoping Review", "year": 2026, "doi": "10.3390/biomedicines14081845", "journal": "Biomedicines", "first": "Sandro La Vignera", "ch": 8, "kind": "paper"}, {"n": 83, "title": "GLP-1 receptor agonists and next-generation incretin-based medications: metabolic, cardiovascular, and renal benefits", "year": 2026, "doi": "10.1016/s0140-6736(25)02105-1", "journal": "The Lancet", "first": "Michael A Nauck", "ch": 8, "kind": "paper"}, {"n": 84, "title": "Tirzepatide for the Treatment of Obstructive Sleep Apnea and Obesity.", "year": 2024, "doi": "10.1056/nejmoa2404881", "journal": "The New England journal of medicine", "first": "Malhotra A", "ch": 8, "kind": "paper"}, {"n": 85, "title": "Once-weekly semaglutide 7·2 mg in adults with obesity (STEP UP): a randomised, controlled, phase 3b trial.", "year": 2025, "doi": "10.1016/s2213-8587(25)00226-8", "journal": "The lancet. Diabetes & endocrinology", "first": "Wharton S", "ch": 8, "kind": "paper"}, {"n": 86, "title": "Semaglutide-associated risk of nonarteritic anterior ischemic optic neuropathy in patients with type 2 diabetes: A systematic review and meta-analysis of observational studies.", "year": 2026, "doi": "10.1371/journal.pmed.1005064", "journal": "PLoS medicine", "first": "Chrzanowski J", "ch": 8, "kind": "paper"}, {"n": 87, "title": "Exploring the Side Effects of GLP-1 Receptor Agonist: To Ensure Its Optimal Positioning.", "year": 2025, "doi": "10.4093/dmj.2025.0242", "journal": "Diabetes & metabolism journal", "first": "Kim JA", "ch": 8, "kind": "paper"}, {"n": 88, "title": "Psychiatric Safety of Semaglutide for Weight Management in People Without Known Major Psychopathology", "year": 2024, "doi": "10.1001/jamainternmed.2024.4346", "journal": "JAMA Internal Medicine", "first": "Thomas A. Wadden", "ch": 8, "kind": "paper"}, {"n": 89, "title": "Comparative pharmacovigilance analysis of suicidality-related adverse events among GLP-1 and non-GLP-1 anti-obesity drugs in the FDA Adverse Event Reporting System.", "year": 2026, "doi": "10.1007/s11096-026-02099-y", "journal": "International journal of clinical pharmacy", "first": "Seijas-Amigo J", "ch": 8, "kind": "paper"}, {"n": 90, "title": "Depression and suicide/self-injury signals for weight loss medications: A disproportionality analysis of semaglutide, liraglutide, and tirzepatide in FAERS database", "year": 2025, "doi": "10.1016/j.jad.2025.119670", "journal": "Journal of Affective Disorders", "first": "Min Wang", "ch": 8, "kind": "paper"}, {"n": 91, "title": "Safety of Semaglutide", "year": 2021, "doi": "10.3389/fendo.2021.645563", "journal": "Frontiers in Endocrinology", "first": "Mark M. Smits", "ch": 8, "kind": "paper"}, {"n": 92, "title": "", "year": null, "doi": "", "journal": "", "first": "", "ch": 8, "kind": "database_record"}, {"n": 93, "title": "Once-weekly 2.4 mg Semaglutide for Weight Management in Obesity: A Game Changer?", "year": 2022, "doi": "10.17925/ee.2022.18.1.35", "journal": "TouchREVIEWS in endocrinology", "first": "Colin IM", "ch": 8, "kind": "paper"}, {"n": 94, "title": "Improved health-related quality of life with tirzepatide versus semaglutide in adults with obesity or overweight from the SURMOUNT-5 trial.", "year": 2026, "doi": "10.1111/dom.70215", "journal": "Diabetes, obesity & metabolism", "first": "Shukla AP", "ch": 8, "kind": "paper"}, {"n": 95, "title": "Weight maintenance after discontinuation of GLP-1 therapies.", "year": 2026, "doi": "10.1016/j.eclinm.2026.103992", "journal": "EClinicalMedicine", "first": "Moiz A", "ch": 8, "kind": "paper"}, {"n": 96, "title": "Trajectory of weight regain after cessation of GLP-1 receptor agonists: a systematic review and nonlinear meta-regression.", "year": 2026, "doi": "10.1016/j.eclinm.2026.103796", "journal": "EClinicalMedicine", "first": "Budini B", "ch": 8, "kind": "paper"}, {"n": 97, "title": "Association between semaglutide 2.4 mg and risk of cardiovascular events in people with overweight or obesity without atherosclerotic cardiovascular disease in the real-world: The SCORE - primary prevention study.", "year": 2026, "doi": "10.1016/j.ajpc.2026.101521", "journal": "American journal of preventive cardiology", "first": "Smolderen KG", "ch": 8, "kind": "paper"}], "cite": [[1, 2], [1, 6], [1, 7], [1, 11], [1, 26], [1, 47], [1, 64], [1, 72], [1, 87], [3, 32], [3, 39], [3, 40], [3, 54], [4, 3], [4, 32], [4, 37], [4, 38], [4, 39], [4, 40], [4, 41], [4, 42], [4, 54], [5, 26], [6, 45], [6, 54], [8, 5], [8, 38], [8, 40], [8, 54], [9, 5], [9, 32], [10, 3], [10, 4], [10, 5], [10, 8], [10, 9], [10, 32], [10, 34], [10, 39], [10, 40], [10, 85], [11, 5], [11, 6], [11, 8], [11, 54], [11, 64], [13, 5], [13, 8], [13, 45], [13, 46], [14, 5], [14, 6], [14, 7], [14, 8], [14, 11], [14, 45], [14, 54], [14, 72], [14, 74], [14, 84], [14, 85], [17, 5], [17, 6], [17, 8], [17, 45], [17, 46], [17, 47], [17, 54], [18, 5], [19, 5], [19, 8], [19, 46], [19, 47], [26, 2], [26, 32], [26, 37], [26, 39], [26, 40], [26, 54], [27, 5], [28, 6], [28, 27], [28, 29], [28, 31], [29, 2], [29, 37], [30, 2], [30, 26], [30, 29], [30, 37], [30, 39], [31, 2], [31, 29], [31, 30], [32, 2], [32, 54], [33, 9], [33, 32], [33, 34], [34, 3], [34, 4], [34, 32], [34, 41], [35, 2], [35, 3], [35, 4], [35, 32], [35, 41], [36, 3], [36, 4], [36, 34], [36, 35], [36, 41], [37, 2], [37, 38], [37, 39], [37, 40], [37, 54], [38, 2], [38, 54], [39, 2], [39, 54], [40, 2], [40, 54], [41, 3], [41, 32], [41, 37], [41, 39], [41, 54], [42, 3], [42, 38], [43, 8], [43, 37], [43, 54], [45, 5], [45, 8], [45, 46], [45, 47], [47, 5], [47, 8], [47, 46], [48, 5], [48, 46], [48, 47], [49, 5], [49, 6], [49, 7], [49, 8], [49, 18], [49, 19], [49, 46], [49, 47], [49, 48], [50, 5], [50, 6], [50, 45], [50, 46], [50, 47], [50, 69], [50, 84], [51, 5], [52, 5], [52, 96], [53, 5], [53, 8], [54, 2], [55, 6], [55, 7], [55, 72], [57, 7], [58, 6], [58, 54], [58, 72], [58, 74], [58, 84], [59, 5], [59, 8], [59, 54], [59, 58], [60, 6], [60, 7], [60, 54], [63, 11], [63, 64], [63, 69], [64, 5], [64, 54], [65, 11], [65, 64], [66, 11], [66, 64], [66, 65], [66, 68], [66, 69], [70, 11], [70, 64], [70, 69], [71, 5], [71, 6], [71, 8], [71, 45], [71, 46], [71, 47], [71, 64], [71, 69], [71, 72], [71, 84], [72, 5], [73, 5], [73, 6], [73, 8], [73, 45], [73, 54], [73, 72], [74, 5], [74, 8], [74, 45], [74, 46], [74, 47], [76, 34], [77, 5], [79, 5], [79, 6], [79, 54], [83, 6], [83, 7], [83, 11], [83, 45], [83, 46], [83, 55], [83, 69], [83, 72], [83, 73], [83, 74], [85, 5], [85, 8], [85, 45], [85, 46], [85, 72], [85, 74], [86, 6], [86, 8], [86, 54], [87, 5], [87, 54], [87, 88], [88, 5], [88, 6], [88, 8], [88, 45], [89, 5], [89, 45], [89, 47], [89, 88], [89, 90], [90, 5], [91, 3], [91, 4], [91, 26], [91, 32], [91, 37], [91, 38], [91, 39], [91, 40], [91, 41], [91, 54], [93, 5], [93, 8], [93, 26], [93, 46], [94, 5], [94, 8], [94, 45], [94, 46], [95, 6], [95, 17], [95, 19], [95, 46], [95, 47], [95, 58], [95, 72], [96, 46], [96, 47], [97, 6], [97, 58]], "used": {"1": ["e_aib_dpp4", "e_c18_alb"], "26": ["e_aib_dpp4", "e_snac_ba"], "2": ["e_c18_alb", "e_pk_aff", "e_aff_t1"], "27": ["e_arr_endo"], "28": ["e_arr_desens"], "32": ["e_snac_ba"], "33": ["e_snac_ba", "e_snac_t1"], "35": ["e_dose_ba"], "16": ["e_mg_dose", "e_naion_label"], "9": ["e_bridge_wt"], "10": ["e_bridge_wt"], "41": ["e_est_hba", "e_hba_rct"], "42": ["e_est_hba"], "4": ["e_est_wt", "e_hba_rct"], "43": ["e_rct_rw"], "17": ["e_rw_wt"], "48": ["e_rw_wt"], "46": ["e_regain_wt", "e_wt_regain"], "47": ["e_regain_wt", "e_wt_regain"], "51": ["e_lean_wt"], "52": ["e_lean_wt"], "53": ["e_lean_wt"], "54": ["e_mace_kid"], "57": ["e_kid_neg", "e_kid_flow"], "58": ["e_mace_mech"], "59": ["e_mace_mech"], "60": ["e_mace_mech"], "11": ["e_mash_hard", "e_mash_sx", "e_bridge_mash"], "63": ["e_mash_f4"], "64": ["e_mash_f4"], "65": ["e_mash_f4"], "12": ["e_ad_sx"], "55": ["e_sx_hard"], "72": ["e_sx_hard"], "73": ["e_sx_hard"], "74": ["e_sx_hard"], "75": ["e_sx_hard"], "85": ["e_gi_dose"], "13": ["e_gb_rct"], "14": ["e_panc_rct"], "15": ["e_faers_rate"], "86": ["e_naion_obs", "e_naion_label"], "87": ["e_naion_obs"], "37": ["e_hba_rct"], "38": ["e_hba_rct"], "39": ["e_hba_rct"], "40": ["e_hba_rct"], "5": ["e_rct_wt"], "8": ["e_rct_wt"], "45": ["e_rct_wt"], "71": ["e_bridge_mash"], "61": ["e_mace_label"], "62": ["e_mace_label"], "7": ["e_kid_flow"], "18": ["e_gi_rw"], "19": ["e_gi_rw"], "34": ["e_snac_t1"]}, "indeg": {"1": 0, "2": 12, "3": 8, "4": 5, "5": 33, "6": 18, "7": 7, "8": 20, "9": 2, "10": 0, "11": 7, "12": 0, "13": 0, "14": 0, "17": 1, "18": 1, "19": 2, "25": 0, "26": 5, "27": 1, "28": 0, "29": 3, "30": 1, "31": 1, "32": 10, "33": 0, "34": 4, "35": 1, "36": 0, "37": 7, "38": 5, "39": 8, "40": 7, "41": 5, "42": 1, "43": 0, "44": 0, "45": 13, "46": 16, "47": 12, "48": 1, "49": 0, "50": 0, "51": 0, "52": 0, "53": 0, "54": 24, "55": 1, "56": 0, "57": 0, "58": 3, "59": 0, "60": 0, "63": 0, "64": 7, "65": 1, "66": 0, "68": 1, "69": 6, "70": 0, "71": 0, "72": 9, "73": 1, "74": 4, "75": 0, "76": 0, "77": 0, "78": 0, "79": 0, "82": 0, "83": 0, "84": 4, "85": 2, "86": 0, "87": 1, "88": 2, "89": 0, "90": 1, "91": 0, "93": 0, "94": 0, "95": 0, "96": 1, "97": 0}, "outdeg": {"1": 9, "2": 0, "3": 4, "4": 9, "5": 1, "6": 2, "7": 0, "8": 4, "9": 2, "10": 10, "11": 5, "12": 0, "13": 4, "14": 11, "17": 7, "18": 1, "19": 4, "25": 0, "26": 6, "27": 1, "28": 4, "29": 2, "30": 5, "31": 3, "32": 2, "33": 3, "34": 4, "35": 5, "36": 5, "37": 5, "38": 2, "39": 2, "40": 2, "41": 5, "42": 2, "43": 3, "44": 0, "45": 4, "46": 0, "47": 3, "48": 3, "49": 9, "50": 7, "51": 1, "52": 2, "53": 2, "54": 1, "55": 3, "56": 0, "57": 1, "58": 5, "59": 4, "60": 3, "63": 3, "64": 2, "65": 2, "66": 5, "68": 0, "69": 0, "70": 3, "71": 10, "72": 1, "73": 6, "74": 5, "75": 0, "76": 1, "77": 1, "78": 0, "79": 3, "82": 0, "83": 10, "84": 0, "85": 6, "86": 3, "87": 3, "88": 4, "89": 5, "90": 1, "91": 10, "93": 4, "94": 4, "95": 7, "96": 2, "97": 2}, "chap": ["摘要", "1 引言：为什么司", "2 分子设计：一次", "3 给药途径：口服", "4 疗效的锚点：人", "5 肥胖：效应稳健", "6 心肾硬终点：一", "7 MASH：组织", "8+ 其余章节"], "canvas": {"w": 1227, "h": 618}, "meta": {"title": "请用中文撰写一份详细、可核查的司美格鲁肽（semaglutide）调研报告，检索截止日期为2026年10月20日。结合原始论文正文与官方数据…", "nrep": 42400, "nrefs": 97, "npapers": 84, "ndoi": 84, "model": "opencode-go/deepseek-v4.1-flash", "proposed": 39, "kept": 39, "firstfail": 9, "dropped": 0, "ncite": 285}, "highlights": [{"id": "e_lean_wt", "text": "瘦体重丢失 → 减重效应量", "note": "绝对量、相对比例与功能三种读法并存，差别来自指标选择"}, {"id": "e_naion_obs", "text": "NAION争议 → 胆囊事件", "note": "NAION信号在观察性与随机设计中结论相反，因果性不可断言"}, {"id": "e_sx_hard", "text": "症状功能终点 → 硬结局缺口", "note": "A层阳性终点为症状与功能，硬结局未被设效能"}, {"id": "e_mash_f4", "text": "MASH组织学改善 → 硬结局缺口", "note": "代偿期肝硬化纤维化改善点估计低于安慰剂且不显著"}]};
+const KIND = {
+  support:{c:'var(--support)',t:'支持'}, refute:{c:'var(--refute)',t:'反驳 / 不成立'},
+  contested:{c:'var(--contested)',t:'有争议'}, gap:{c:'var(--gap)',t:'证据缺口'}, order:{c:'var(--order)',t:'论证次序'}
+};
+const CHAP = D.chap;
+const CCOL = ['#9aa0a6','#2f7d5b','#3b8ea5','#2f6fb5','#7a9a2f','#c98a12','#c4452d','#8a5a3c','#5b6770'];
+const NS='http://www.w3.org/2000/svg';
+const $=(s,r=document)=>r.querySelector(s);
+const el=(n,a={},p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const refBy = Object.fromEntries(D.refs.map(r=>[r.n,r]));
+const citeSet = new Set(D.cite.map(([a,b])=>a+'>'+b));
+const nodeBy = Object.fromEntries(D.nodes.map(n=>[n.id,n]));
+const edgeBy = Object.fromEntries(D.edges.map(e=>[e.id,e]));
+let activeKinds = new Set(Object.keys(KIND)), tab=1, selEdge=null, selNode=null;
+
+/* ---------- legend chips ---------- */
+function drawChips(){
+  const box=$('#chips'); box.innerHTML='';
+  for(const k in KIND){
+    const n=D.edges.filter(e=>e.kind===k).length;
+    const b=document.createElement('span'); b.className='chip'+(activeKinds.has(k)?'':' off');
+    b.innerHTML=`<i style="border-color:${KIND[k].c};${k==='gap'?'border-top-style:dashed':''}${k==='order'?'border-top-style:dotted':''}"></i>${KIND[k].t} ${n}`;
+    b.onclick=()=>{activeKinds.has(k)?activeKinds.delete(k):activeKinds.add(k);drawChips();applyFilter()};
+    box.appendChild(b);
+  }
+}
+$('#onlyIssue').onclick=()=>{activeKinds=new Set(['contested','gap','refute']);drawChips();applyFilter()};
+
+/* ---------- concept graph ---------- */
+const NW=150,NH=48;
+function boundary(c,tx,ty){
+  const dx=tx-c.x,dy=ty-c.y; if(!dx&&!dy) return [c.x,c.y];
+  const s=Math.min((NW/2)/Math.abs(dx||1e-9),(NH/2)/Math.abs(dy||1e-9));
+  return [c.x+dx*s,c.y+dy*s];
+}
+function drawGraph(){
+  const cv=$('#canvas'); cv.innerHTML='';
+  const svg=el('svg',{width:D.canvas.w,height:D.canvas.h,viewBox:`0 0 ${D.canvas.w} ${D.canvas.h}`});cv.appendChild(svg);
+  const defs=el('defs',{},svg);
+  for(const k in KIND){
+    const m=el('marker',{id:'a-'+k,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);
+    el('path',{d:'M0 0L10 5L0 10z',fill:getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim()},m);
+  }
+  D.zones.forEach(z=>{el('rect',{x:z.x,y:z.y,width:z.w,height:z.h,rx:14,class:'zone'},svg);
+    const t=el('text',{x:z.x+14,y:z.y+24,class:'zt'},svg);t.textContent=z.t;});
+  // group parallel edges
+  const groups={};
+  D.edges.forEach(e=>{const k=[e.s,e.t].sort().join('|');(groups[k]=groups[k]||[]).push(e)});
+  const eg=el('g',{},svg);
+  D.edges.forEach(e=>{
+    const g=groups[[e.s,e.t].sort().join('|')],i=g.indexOf(e),n=g.length;
+    const a=nodeBy[e.s],b=nodeBy[e.t];
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+    const px=-dy/len,py=dx/len;
+    const flip=(e.s>e.t)?-1:1;
+    const off=((i-(n-1)/2)*70+ (n===1?18:0))*flip;
+    const cx=mx+px*off,cy=my+py*off;
+    const [sx,sy]=boundary(a,cx,cy),[ex,ey]=boundary(b,cx,cy);
+    const d=`M${sx} ${sy}Q${cx} ${cy} ${ex} ${ey}`;
+    const grp=el('g',{class:'edge','data-id':e.id,'data-kind':e.kind},eg);
+    const col=getComputedStyle(document.documentElement).getPropertyValue('--'+e.kind).trim();
+    const p=el('path',{d,class:'v',stroke:col,'marker-end':`url(#a-${e.kind})`,
+      'stroke-dasharray':e.kind==='gap'?'7 5':(e.kind==='order'?'2 5':'none')},grp);
+    el('path',{d,class:'hit'},grp);
+    const lx=0.25*sx+0.5*cx+0.25*ex,ly=0.25*sy+0.5*cy+0.25*ey;
+    const t=el('text',{x:lx,y:ly+4,fill:col},grp);t.textContent=e.rel;
+    grp.onclick=ev=>{ev.stopPropagation();selectEdge(e.id)};
+  });
+  D.nodes.forEach(n=>{
+    const g=el('g',{class:'node','data-id':n.id,transform:`translate(${n.x-NW/2},${n.y-NH/2})`},svg);
+    el('rect',{width:NW,height:NH},g);
+    const lines=n.label.split('\n');
+    lines.forEach((ln,i)=>{const t=el('text',{x:NW/2,y:NH/2+4+(i-(lines.length-1)/2)*15},g);t.textContent=ln});
+    g.style.cursor='pointer'; g.onclick=ev=>{ev.stopPropagation();selectNode(n.id)};
+  });
+  svg.onclick=()=>{selEdge=selNode=null;refreshSel();showOverview()};
+  applyFilter();
+}
+function applyFilter(){
+  document.querySelectorAll('.edge').forEach(g=>g.classList.toggle('hidden',!activeKinds.has(g.dataset.kind)));
+}
+function refreshSel(){
+  document.querySelectorAll('.edge').forEach(g=>{
+    g.classList.toggle('sel',g.dataset.id===selEdge);
+    const rel = selNode ? (edgeBy[g.dataset.id].s===selNode||edgeBy[g.dataset.id].t===selNode) : true;
+    g.classList.toggle('dim',(selEdge&&g.dataset.id!==selEdge)||!rel);
+  });
+  document.querySelectorAll('.node').forEach(g=>{
+    const id=g.dataset.id; let on=false;
+    if(selEdge){const e=edgeBy[selEdge];on=(id===e.s||id===e.t)}
+    else if(selNode){on=id===selNode||D.edges.some(e=>(e.s===selNode&&e.t===id)||(e.t===selNode&&e.s===id))}
+    g.classList.toggle('sel',on&&(selEdge||selNode)&&(id===selNode||(selEdge&&on)));
+    g.classList.toggle('dim',(selEdge||selNode)&&!on);
+  });
+}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function refHtml(n){
+  const r=refBy[n]; if(!r) return '';
+  const doi=r.doi?` <a href="https://doi.org/${r.doi}" target="_blank" rel="noopener">DOI</a>`:'';
+  return `<div class="ref"><b>[${n}]</b>${esc(r.first)} 等 · ${r.year||''} · ${esc(r.title)}${doi}</div>`;
+}
+function citeAmong(ns){
+  const out=[];
+  ns.forEach(a=>ns.forEach(b=>{if(a!==b&&citeSet.has(a+'>'+b))out.push(`[${a}] 引用了 [${b}]`)}));
+  return out;
+}
+function selectEdge(id){
+  selEdge=id;selNode=null;refreshSel();
+  const e=edgeBy[id],k=KIND[e.kind],a=nodeBy[e.s],b=nodeBy[e.t];
+  const nm=n=>n.label.replace(/\n/g,'');
+  const ca=citeAmong(e.refs);
+  $('#side').innerHTML=`
+    <h2>${esc(nm(a))} → ${esc(nm(b))}</h2>
+    <div><span class="tag" style="background:${k.c}">${k.t}</span><b>${esc(e.rel)}</b></div>
+    <h3>结论</h3><div>${esc(e.claim)}</div>
+    <h3>条件与限定</h3><div>${esc(e.cond)}</div>
+    <h3>证据层级</h3><div>${esc(e.tier)}</div>
+    <h3>报告原文</h3><blockquote>${esc(e.quote)}</blockquote>
+    <div class="ok">✓ 引文已由代码逐字匹配到报告原文${e.refs.length?'，文献号与引文在同一段':''}</div>
+    ${e.refs.length?`<h3>引用文献（${e.refs.length}）</h3>${e.refs.map(refHtml).join('')}`:'<h3>引用文献</h3><div class="note">综合判断，无单独文献。</div>'}
+    ${e.refs.length>1?`<h3>这些文献之间的引用关系</h3><div class="cites">${ca.length?ca.map(esc).join('<br>'):'集合内没有相互引用（各自独立得出结论）。'}</div>`:''}`;
+}
+function selectNode(id){
+  selNode=id;selEdge=null;refreshSel();
+  const n=nodeBy[id];
+  const es=D.edges.filter(e=>e.s===id||e.t===id);
+  $('#side').innerHTML=`<h2>${esc(n.label.replace(/\n/g,''))}</h2>
+   <div class="note">共 ${es.length} 条相关关系，点击图中的边或下面的条目查看原文与文献。</div>
+   <ul>${es.map(e=>{const o=e.s===id?nodeBy[e.t]:nodeBy[e.s];const dir=e.s===id?'→':'←';
+     return `<li><span class="tag" style="background:${KIND[e.kind].c}">${KIND[e.kind].t}</span><span class="link" onclick="selectEdge('${e.id}')">${dir} ${esc(o.label.replace(/\n/g,''))}：${esc(e.rel)}</span></li>`}).join('')}</ul>`;
+}
+function showOverview(){
+  const c=k=>D.edges.filter(e=>e.kind===k).length, M=D.meta;
+  const multi=D.edges.filter(e=>e.refs.length>1&&citeAmong(e.refs).length===0).length;
+  $('#side').innerHTML=`<h2>怎么读这张图</h2>
+   <ul>
+    <li><b>节点</b>是报告里反复出现的变量或结论，<b>边</b>是它们之间的关系，颜色表示这条关系目前站不站得住。</li>
+    <li>点任意一条边，右侧显示：结论、<b>适用条件</b>、证据层级、报告原文、对应文献，以及这些文献之间是否互相引用。</li>
+    <li>共 ${D.edges.length} 条边：支持 ${c('support')}，反驳 ${c('refute')}，有争议 ${c('contested')}，证据缺口 ${c('gap')}，论证次序 ${c('order')}。</li>
+   </ul>
+   <h3>先看这几条（争议、缺口与被推翻的）</h3>
+   <ul>${D.highlights.map(h=>`<li><span class="link" onclick="selectEdge('${h.id}')">${esc(h.text)}</span>：${esc(h.note)}</li>`).join('')}</ul>
+   <h3>这张图做不到的</h3>
+   <ul>
+    <li>“为什么”和细节：人群、剂量、模型的差别都压在“条件”一栏里，要读全文才完整。</li>
+    <li>${multi} 条多文献的边，其文献之间在 OpenAlex 里没有相互引用，说明这些结论是各自独立得出的。</li>
+   </ul>
+   <h3>这份演示的来历与边界</h3>
+   <ul class="note">
+    <li>关系由模型（${esc(M.model)}，与写这份报告的是同一个）读报告后<b>自动抽取</b>，没有人工编辑，也<b>未经逐条复核</b>。</li>
+    <li>代码只校验三件事：引文逐字存在于报告、文献号存在、文献号与引文在同一段。<b>它不校验“关系方向对不对”</b>。</li>
+    <li>模型第一次共给出 ${M.proposed} 条关系，其中 ${M.firstfail} 条没通过校验，经一到两轮修正后保留 ${M.kept} 条，丢弃 ${M.dropped} 条。</li>
+    <li>引用边来自 OpenAlex：${M.ndoi}/${M.npapers} 篇论文有 DOI，其中 ${Object.keys(D.indeg).filter(n=>D.indeg[n]||D.outdeg[n]).length} 篇在集合内至少有一条引用边；预印本等没被收录的论文会缺边。</li>
+   </ul>`;
+}
+
+/* ---------- citation network ---------- */
+function drawCite(){
+  const cv=$('#canvas'); cv.innerHTML='';
+  const W=1500,H=900,L=70,R=40,T=50,B=70;
+  const svg=el('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`});cv.appendChild(svg);
+  const ys=D.refs.map(r=>r.year||2020),y0=Math.min(...ys),y1=Math.max(...ys);
+  const X=y=>L+(y-y0)/(y1-y0)*(W-L-R);
+  const ax=el('g',{class:'axis'},svg);
+  for(let y=Math.ceil(y0/2)*2;y<=y1;y+=2){el('line',{x1:X(y),x2:X(y),y1:T-10,y2:H-B+10},ax);const t=el('text',{x:X(y),y:H-B+30},ax);t.textContent=y}
+  const nodes=D.refs.map(r=>({r,x:X(r.year||2020),y:T+((r.n*137)%(H-T-B)),vy:0}));
+  const idx=Object.fromEntries(nodes.map(n=>[n.r.n,n]));
+  const links=D.cite.map(([a,b])=>({a:idx[a],b:idx[b]}));
+  for(let it=0;it<260;it++){
+    nodes.forEach(n=>n.vy=0);
+    for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+1;
+      if(d2<6400){const f=(80-Math.sqrt(d2))*0.06,d=Math.sqrt(d2);a.vy+=dy/d*f;b.vy-=dy/d*f}
+    }
+    links.forEach(l=>{const dy=l.b.y-l.a.y;l.a.vy+=dy*0.0009;l.b.vy-=dy*0.0009});
+    nodes.forEach(n=>{n.y+=n.vy;n.y=Math.max(T,Math.min(H-B,n.y))});
+  }
+  const lg=el('g',{},svg);
+  links.forEach(l=>{
+    const mx=(l.a.x+l.b.x)/2,my=(l.a.y+l.b.y)/2-Math.abs(l.a.x-l.b.x)*0.08;
+    const p=el('path',{d:`M${l.a.x} ${l.a.y}Q${mx} ${my} ${l.b.x} ${l.b.y}`,class:'cedge','data-a':l.a.r.n,'data-b':l.b.r.n},lg);
+  });
+  const ng=el('g',{},svg);
+  nodes.forEach(n=>{
+    const g=el('g',{class:'cnode','data-n':n.r.n},ng);
+    const rad=4+2.2*Math.sqrt(D.indeg[n.r.n]);
+    el('circle',{cx:n.x,cy:n.y,r:rad,fill:CCOL[n.r.ch % CCOL.length]},g);
+    if(D.indeg[n.r.n]>=8){const t=el('text',{x:n.x,y:n.y-rad-3,'text-anchor':'middle'},g);t.textContent='['+n.r.n+']'}
+    g.onclick=ev=>{ev.stopPropagation();pickPaper(n.r.n)};
+  });
+  svg.onclick=()=>{pickPaper(null)};
+  const lgd=el('g',{},svg);
+  CHAP.forEach((c,i)=>{if(i===0||i===8&&false)return;const x=L+i*150-130;el('circle',{cx:x,cy:H-20,r:5,fill:CCOL[i % CCOL.length]},lgd);const t=el('text',{x:x+9,y:H-16,'font-size':11,fill:'#555'},lgd);t.textContent=c});
+  citeOverview();
+}
+function citeOverview(){
+  const top=[...D.refs].sort((a,b)=>D.indeg[b.n]-D.indeg[a.n]).slice(0,8);
+  const iso=D.refs.filter(r=>!D.indeg[r.n]&&!D.outdeg[r.n]).length;
+  $('#side').innerHTML=`<h2>文献引用网络</h2>
+   <div class="note">只画本报告引用的 ${D.refs.length} 篇论文之间的引用（${D.cite.length} 条边，来自 OpenAlex）。横轴是发表年份，节点大小表示被集合内论文引用的次数，颜色表示它首次出现在报告的哪一章。点节点看它引用谁、被谁引用。</div>
+   <h3>被集合内论文引用最多</h3>
+   ${top.map(r=>`<div class="ref" style="cursor:pointer" onclick="pickPaper(${r.n})"><b>[${r.n}]</b>${D.indeg[r.n]} 次 · ${r.year} · ${esc(r.title)}</div>`).join('')}
+   <h3>读法与提醒</h3>
+   <ul class="note">
+    <li>${D.cite.length} 条边挤在 ${D.refs.length} 个点之间，<b>整张网络直接看是一团</b>，只有点选单篇或看“被引最多”才有信息。</li>
+    <li>引用不带立场：A 引了 B，可能是同意、反驳或仅仅提及。立场需要另读引用语境。</li>
+    <li>${iso} 篇与集合内其他论文完全没有引用关系。</li>
+   </ul>`;
+}
+function pickPaper(n){
+  document.querySelectorAll('.cedge').forEach(p=>{
+    const a=+p.dataset.a,b=+p.dataset.b;
+    p.setAttribute('class','cedge'+(n&&a===n?' out':(n&&b===n?' in':'')));
+  });
+  document.querySelectorAll('.cnode').forEach(g=>g.style.opacity=!n?1:(()=>{
+    const m=+g.dataset.n; if(m===n) return 1;
+    return (citeSet.has(n+'>'+m)||citeSet.has(m+'>'+n))?1:.18})());
+  if(!n){citeOverview();return}
+  const r=refBy[n];
+  const outs=D.cite.filter(([a])=>a===n).map(x=>x[1]), ins=D.cite.filter(([,b])=>b===n).map(x=>x[0]);
+  const es=(D.used[n]||[]).map(id=>edgeBy[id]);
+  $('#side').innerHTML=`<h2>[${n}] ${esc(r.title)}</h2>
+   <div class="note">${esc(r.first)} 等 · ${r.year} · ${esc(r.journal)} · 首次出现于报告第「${CHAP[r.ch]}」章</div>
+   <h3 style="color:var(--order)">它引用了集合内的 ${outs.length} 篇（蓝线）</h3>
+   <div class="cites">${outs.length?outs.map(m=>'['+m+']').join(' '):'无'}</div>
+   <h3 style="color:var(--support)">集合内有 ${ins.length} 篇引用了它（绿线）</h3>
+   <div class="cites">${ins.length?ins.map(m=>'['+m+']').join(' '):'无'}</div>
+   <h3>它支撑了哪些关系边</h3>
+   ${es.length?'<ul>'+es.map(e=>`<li><span class="tag" style="background:${KIND[e.kind].c}">${KIND[e.kind].t}</span><span class="link" onclick="goEdge('${e.id}')">${esc(nodeBy[e.s].label.replace(/\n/g,''))} → ${esc(nodeBy[e.t].label.replace(/\n/g,''))}：${esc(e.rel)}</span></li>`).join('')+'</ul>':'<div class="note">本演示抽取的 36 条边里没有直接使用它。</div>'}`;
+}
+function goEdge(id){setTab(1);selectEdge(id)}
+
+function setTab(t){
+  tab=t;$('#tab1').classList.toggle('on',t===1);$('#tab2').classList.toggle('on',t===2);
+  $('#chips').style.display=$('#onlyIssue').style.display=t===1?'':'none';
+  if(t===1){drawGraph();showOverview()}else drawCite();
+}
+$('#tab1').onclick=()=>setTab(1);$('#tab2').onclick=()=>setTab(2);
+drawChips();setTab(1);
+document.getElementById('h1').textContent='证据关系图 · '+D.meta.title;
+document.getElementById('sub').textContent='数据来源：一份已完成的深度研究报告（'+D.meta.nrep.toLocaleString()+' 字，'+D.meta.nrefs+' 条参考文献）。下面的关系、证据层级与条件均出自这份报告的正文，不含报告以外的知识。';
+</script>
+</body>
+</html>

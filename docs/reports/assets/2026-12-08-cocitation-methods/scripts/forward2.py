@@ -1,5 +1,7 @@
 import sys, json, math, collections
-sys.path.insert(0,".")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path
 import forward as F
 from forward import *
 import methods as M
@@ -50,6 +52,6 @@ for name,(angles,_) in TOPICS_R.items():
             for w in picks:
                 t=meta(w).get("title") or "?"; star="★" if (w in {o for o,_ in lms} or norm(t) in {x for _,x in lms}) else " "
                 print(f"     {star} {meta(w).get('year')} 被引{str(meta(w).get('cites')):>5} {t[:74]}")
-json.dump(F.FC,open("forward_cache.json","w"))
+json.dump(F.FC,open(data_path("forward_cache.json"),"w"))
 print(f"\n==== {need_total} 篇关键近期研究不在相关度前10 ====")
 for m,(f,t,p) in tot.items(): print(f"{m:30} 新增 {f} | 进前10的题 {t}/8 | 平均选出 {p/8:.1f}")

@@ -1,12 +1,14 @@
-import json, math, collections, statistics, urllib.request, urllib.parse, sqlite3, time
-DB="/Users/oscarlong/Documents/Codex/2026-09-27/volumes-game-onedrive-codelab-paper-qa/work/paper-qa-ui-macos/data/app.db"
-db=sqlite3.connect(f"file:{DB}?mode=ro",uri=True)
-KEY=[x for x in json.loads(db.execute("select payload from settings").fetchone()[0])["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+import json, math, collections, statistics, urllib.request, urllib.parse, sqlite3, time, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db, openalex_key
+db=open_db()
+KEY=openalex_key(db)
 def get(u):
     for a in range(6):
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"research-client/1.0","Authorization":"Bearer "+KEY}),timeout=60))
         except Exception: time.sleep(3*(a+1))
-cache=json.load(open("multi_cache.json")); runs=json.load(open("multi_runs.json")); meta=json.load(open("meta2.json"))
+cache=json.load(open(data_path("multi_cache.json"))); runs=json.load(open(data_path("multi_runs.json"))); meta=json.load(open(data_path("meta2.json")))
 def citing_sets(name):
     r=runs[name]; res={"pool":[], "report":[]}; poolOA=set(); repOA=set()
     for i in r["pool"]:

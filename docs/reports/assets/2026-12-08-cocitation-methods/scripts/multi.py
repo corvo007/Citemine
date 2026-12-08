@@ -1,14 +1,17 @@
-import json, sqlite3, urllib.request, urllib.parse, time, os, collections
-DB="/Users/oscarlong/Documents/Codex/2026-09-27/volumes-game-onedrive-codelab-paper-qa/work/paper-qa-ui-macos/data/app.db"
-db=sqlite3.connect(f"file:{DB}?mode=ro",uri=True)
-KEY=[x for x in json.loads(db.execute("select payload from settings").fetchone()[0])["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+import json, sqlite3, urllib.request, urllib.parse, time, os, collections, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db, openalex_key
+db=open_db()
+KEY=openalex_key(db)
 def get(u):
     for a in range(8):
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"research-client/1.0","Authorization":"Bearer "+KEY}),timeout=60))
         except Exception: time.sleep(3*(a+1))
     raise SystemExit("fetch failed")
 RUNS={"protac":"replay-fenceless-protac-zh","kv":"dr-test-1795070243873","battery":"dr-test-1795062345879","cuproptosis":"dr-test-1796218457345","bnct":"q-1793967777626-ka6voz","semaglutide":"q-1793461179384-9otlae"}
-cache=json.load(open("multi_cache.json")) if os.path.exists("multi_cache.json") else {}
+mc_path=data_path("multi_cache.json")
+cache=json.load(open(mc_path)) if os.path.exists(mc_path) else {}
 out={}
 for name,qid in RUNS.items():
     pool=set()
@@ -29,7 +32,7 @@ for name,qid in RUNS.items():
             got[(w.get("doi") or "").replace("https://doi.org/","").lower()]=(w["id"],w.get("referenced_works") or [])
         for _,d in ch: cache[d]=got.get(d)
         time.sleep(0.3)
-    json.dump(cache,open("multi_cache.json","w"))
+    json.dump(cache,open(mc_path,"w"))
     out[name]={"pool":sorted(pool),"rep":sorted(rep),"dois":dois}
     print(name,"pool",len(pool),"report",len(rep),"with refs",sum(1 for d in dois.values() if cache.get(d) and cache[d][1]))
-json.dump(out,open("multi_runs.json","w"))
+json.dump(out,open(data_path("multi_runs.json"),"w"))

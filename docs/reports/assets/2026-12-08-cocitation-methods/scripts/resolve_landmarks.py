@@ -1,8 +1,10 @@
 import json, sqlite3, urllib.request, urllib.parse, time, re, sys
-sys.path.insert(0,".")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db, openalex_key
 from topics import TOPICS
-db=sqlite3.connect("file:/private/tmp/claude-501/s/189576029245/scratchpad/iso/data/app.db?mode=ro&immutable=1",uri=True)
-KEY=[x for x in json.loads(db.execute("select payload from settings").fetchone()[0])["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+db=open_db()
+KEY=openalex_key(db)
 def get(u):
     for a in range(6):
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"research-client/1.0","Authorization":"Bearer "+KEY}),timeout=60))
@@ -20,4 +22,4 @@ for name,(_,lms) in TOPICS.items():
         print(f"{name:12} {'OK ' if hit else 'MISS'} {t[:55]:55} -> {(hit or {}).get('publication_year')} {(hit or {}).get('cited_by_count')} {((hit or {}).get('title') or '')[:40]}")
         out[name].append({"query":t,"hit":hit})
         time.sleep(.2)
-json.dump(out,open("landmarks.json","w"))
+json.dump(out,open(data_path("landmarks.json"),"w"))

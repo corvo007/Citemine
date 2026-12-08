@@ -1,10 +1,11 @@
-import sqlite3
-import json, urllib.request, urllib.parse, collections, time, urllib.error, os
-refs=[r for r in json.load(open("refs.json")) if r.get("kind")=="paper"]
+import sqlite3, json, urllib.request, urllib.parse, collections, time, urllib.error, os, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db, openalex_key
+refs=[r for r in json.load(open(data_path("refs.json"))) if r.get("kind")=="paper"]
 doi2n={(r.get("doi") or "").lower().strip():r["refNum"] for r in refs if r.get("doi")}
-_db=sqlite3.connect("file:/Users/oscarlong/Documents/Codex/2026-09-27/volumes-game-onedrive-codelab-paper-qa/work/paper-qa-ui-macos/data/app.db?mode=ro",uri=True)
-_p=json.loads(_db.execute("select payload from settings").fetchone()[0])
-KEY=[x for x in _p["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+_db=open_db()
+KEY=openalex_key(_db)
 def get(u):
     for a in range(12):
         try:
@@ -13,8 +14,9 @@ def get(u):
             if e.code==429: time.sleep(15); continue
             raise
     raise SystemExit("rate limited")
-if os.path.exists("oa_cache.json"):
-    c=json.load(open("oa_cache.json")); refs_of={int(k):v for k,v in c["refs_of"].items()}; inset=c["inset"]
+oa_cache=data_path("oa_cache.json")
+if os.path.exists(oa_cache):
+    c=json.load(open(oa_cache)); refs_of={int(k):v for k,v in c["refs_of"].items()}; inset=c["inset"]
 else:
     dois=list(doi2n); inset={}; refs_of={}
     for i in range(0,len(dois),25):
@@ -24,7 +26,7 @@ else:
             d=(w["doi"] or "").replace("https://doi.org/","").lower(); n=doi2n.get(d)
             if n: inset[w["id"]]=n; refs_of[n]=w["referenced_works"]
         time.sleep(2)
-    json.dump(dict(refs_of=refs_of,inset=inset),open("oa_cache.json","w"))
+    json.dump(dict(refs_of=refs_of,inset=inset),open(oa_cache,"w"))
 cnt=collections.Counter()
 for n,rw in refs_of.items():
     for x in set(rw):
@@ -38,7 +40,7 @@ for i in range(0,len(ids),20):
 out=[]
 for x,c in top:
     w=info.get(x,{}); out.append(dict(oa=x,k=c,title=w.get("title"),year=w.get("publication_year"),doi=(w.get("doi") or "").replace("https://doi.org/","").lower(),cby=w.get("cited_by_count")))
-json.dump(out,open("missing.json","w"),ensure_ascii=False)
+json.dump(out,open(data_path("missing.json"),"w"),ensure_ascii=False)
 sizes=sorted(len(v) for v in refs_of.values())
 print("n with lists:",len(refs_of),"| sizes min/median/max:",sizes[0],sizes[len(sizes)//2],sizes[-1],"| empty lists:",sum(1 for v in refs_of.values() if not v))
 for o in out[:32]: print(o["k"],o["year"],o["cby"],(o["title"] or "")[:78],"|",o["doi"])

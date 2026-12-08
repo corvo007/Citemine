@@ -1,0 +1,4197 @@
+{
+  "generatedAt": "2026-12-08T13:24:47.730Z",
+  "topicCount": 23,
+  "arms": [
+    {
+      "name": "Arm 0: Full Prod",
+      "classicLandmarks": {
+        "hitPool": 25,
+        "hitTop10": 7,
+        "hitAcquired": 21,
+        "total": 31
+      },
+      "recentLandmarks": {
+        "hitPool": 10,
+        "hitTop10": 9,
+        "hitAcquired": 10,
+        "total": 17
+      },
+      "allLandmarks": {
+        "hitPool": 35,
+        "hitTop10": 16,
+        "hitAcquired": 31,
+        "total": 48
+      },
+      "avgSearchPool": 125.7,
+      "avgAcquired": 11.1,
+      "byTopic": {
+        "cv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "crispr": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 13
+        },
+        "ipsc": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "melanoma": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "semaglutide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "graphene": {
+          "hitPool": 3,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "perovskite": {
+          "hitPool": 3,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 13
+        },
+        "minwage": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "replication": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "boundaries": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "multitest": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "network": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 11
+        },
+        "rlhf": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "smoking": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "alphafold": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 13
+        },
+        "r1_sema_cv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r2_amyloid": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "r3_reasoning": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r4_cart": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "r5_tirzepatide": {
+          "hitPool": 3,
+          "hitTop10": 3,
+          "hitAcquired": 3,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r6_rsv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r7_structure": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r8_glp1_suicide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        }
+      }
+    },
+    {
+      "name": "Arm 1: - most_cited",
+      "classicLandmarks": {
+        "hitPool": 22,
+        "hitTop10": 8,
+        "hitAcquired": 21,
+        "total": 31
+      },
+      "recentLandmarks": {
+        "hitPool": 9,
+        "hitTop10": 8,
+        "hitAcquired": 9,
+        "total": 17
+      },
+      "allLandmarks": {
+        "hitPool": 31,
+        "hitTop10": 16,
+        "hitAcquired": 30,
+        "total": 48
+      },
+      "avgSearchPool": 88.2,
+      "avgAcquired": 10.9,
+      "byTopic": {
+        "cv": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "crispr": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "ipsc": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "melanoma": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "semaglutide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "graphene": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "perovskite": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 13
+        },
+        "minwage": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "replication": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "boundaries": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "multitest": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "network": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 11
+        },
+        "rlhf": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "smoking": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "alphafold": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 13
+        },
+        "r1_sema_cv": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r2_amyloid": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "r3_reasoning": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r4_cart": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "r5_tirzepatide": {
+          "hitPool": 3,
+          "hitTop10": 3,
+          "hitAcquired": 3,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r6_rsv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r7_structure": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r8_glp1_suicide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        }
+      }
+    },
+    {
+      "name": "Arm 2: - field_cascade",
+      "classicLandmarks": {
+        "hitPool": 25,
+        "hitTop10": 7,
+        "hitAcquired": 21,
+        "total": 31
+      },
+      "recentLandmarks": {
+        "hitPool": 10,
+        "hitTop10": 9,
+        "hitAcquired": 10,
+        "total": 17
+      },
+      "allLandmarks": {
+        "hitPool": 35,
+        "hitTop10": 16,
+        "hitAcquired": 31,
+        "total": 48
+      },
+      "avgSearchPool": 123,
+      "avgAcquired": 11.1,
+      "byTopic": {
+        "cv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "crispr": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 13
+        },
+        "ipsc": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "melanoma": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "semaglutide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "graphene": {
+          "hitPool": 3,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "perovskite": {
+          "hitPool": 3,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 13
+        },
+        "minwage": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "replication": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "boundaries": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "multitest": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "network": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 11
+        },
+        "rlhf": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "smoking": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "alphafold": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 13
+        },
+        "r1_sema_cv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r2_amyloid": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "r3_reasoning": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r4_cart": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "r5_tirzepatide": {
+          "hitPool": 3,
+          "hitTop10": 3,
+          "hitAcquired": 3,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r6_rsv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r7_structure": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r8_glp1_suicide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        }
+      }
+    },
+    {
+      "name": "Arm 3: - co_citation",
+      "classicLandmarks": {
+        "hitPool": 18,
+        "hitTop10": 6,
+        "hitAcquired": 6,
+        "total": 31
+      },
+      "recentLandmarks": {
+        "hitPool": 9,
+        "hitTop10": 9,
+        "hitAcquired": 9,
+        "total": 17
+      },
+      "allLandmarks": {
+        "hitPool": 27,
+        "hitTop10": 15,
+        "hitAcquired": 15,
+        "total": 48
+      },
+      "avgSearchPool": 125.7,
+      "avgAcquired": 10,
+      "byTopic": {
+        "cv": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "crispr": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "ipsc": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "melanoma": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "semaglutide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "graphene": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "perovskite": {
+          "hitPool": 3,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "minwage": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "replication": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "boundaries": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "multitest": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "network": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "rlhf": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "smoking": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "alphafold": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r1_sema_cv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r2_amyloid": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r3_reasoning": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r4_cart": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "r5_tirzepatide": {
+          "hitPool": 3,
+          "hitTop10": 3,
+          "hitAcquired": 3,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r6_rsv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r7_structure": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r8_glp1_suicide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        }
+      }
+    },
+    {
+      "name": "Arm 4: search + co_citation only",
+      "classicLandmarks": {
+        "hitPool": 22,
+        "hitTop10": 8,
+        "hitAcquired": 21,
+        "total": 31
+      },
+      "recentLandmarks": {
+        "hitPool": 9,
+        "hitTop10": 8,
+        "hitAcquired": 9,
+        "total": 17
+      },
+      "allLandmarks": {
+        "hitPool": 31,
+        "hitTop10": 16,
+        "hitAcquired": 30,
+        "total": 48
+      },
+      "avgSearchPool": 85.5,
+      "avgAcquired": 10.9,
+      "byTopic": {
+        "cv": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "crispr": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "ipsc": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "melanoma": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "semaglutide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "graphene": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "perovskite": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 13
+        },
+        "minwage": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "replication": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "boundaries": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "multitest": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "network": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 11
+        },
+        "rlhf": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "smoking": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "alphafold": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 13
+        },
+        "r1_sema_cv": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r2_amyloid": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "r3_reasoning": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r4_cart": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "r5_tirzepatide": {
+          "hitPool": 3,
+          "hitTop10": 3,
+          "hitAcquired": 3,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r6_rsv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r7_structure": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r8_glp1_suicide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        }
+      }
+    },
+    {
+      "name": "Arm 5: + s2_recommendations",
+      "classicLandmarks": {
+        "hitPool": 25,
+        "hitTop10": 7,
+        "hitAcquired": 21,
+        "total": 31
+      },
+      "recentLandmarks": {
+        "hitPool": 10,
+        "hitTop10": 9,
+        "hitAcquired": 10,
+        "total": 17
+      },
+      "allLandmarks": {
+        "hitPool": 35,
+        "hitTop10": 16,
+        "hitAcquired": 31,
+        "total": 48
+      },
+      "avgSearchPool": 145.3,
+      "avgAcquired": 11.1,
+      "byTopic": {
+        "cv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "crispr": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 13
+        },
+        "ipsc": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "melanoma": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "semaglutide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "graphene": {
+          "hitPool": 3,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 12
+        },
+        "perovskite": {
+          "hitPool": 3,
+          "hitTop10": 0,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 13
+        },
+        "minwage": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "replication": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "boundaries": {
+          "hitPool": 2,
+          "hitTop10": 1,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "multitest": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "network": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 11
+        },
+        "rlhf": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "smoking": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 12
+        },
+        "alphafold": {
+          "hitPool": 2,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 13
+        },
+        "r1_sema_cv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r2_amyloid": {
+          "hitPool": 1,
+          "hitTop10": 0,
+          "hitAcquired": 1,
+          "total": 2,
+          "acquiredCount": 11
+        },
+        "r3_reasoning": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r4_cart": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        },
+        "r5_tirzepatide": {
+          "hitPool": 3,
+          "hitTop10": 3,
+          "hitAcquired": 3,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r6_rsv": {
+          "hitPool": 2,
+          "hitTop10": 2,
+          "hitAcquired": 2,
+          "total": 2,
+          "acquiredCount": 10
+        },
+        "r7_structure": {
+          "hitPool": 0,
+          "hitTop10": 0,
+          "hitAcquired": 0,
+          "total": 3,
+          "acquiredCount": 10
+        },
+        "r8_glp1_suicide": {
+          "hitPool": 1,
+          "hitTop10": 1,
+          "hitAcquired": 1,
+          "total": 1,
+          "acquiredCount": 10
+        }
+      }
+    }
+  ],
+  "subRouteExclusivity": {
+    "routeStats": {
+      "search:openalex": {
+        "inPool": 893,
+        "exclusiveInPool": 609,
+        "inAcquired": 128,
+        "exclusiveInAcquired": 56,
+        "exclusiveLandmarksAcquired": 1
+      },
+      "search:semantic_scholar_internal": {
+        "inPool": 570,
+        "exclusiveInPool": 358,
+        "inAcquired": 62,
+        "exclusiveInAcquired": 16,
+        "exclusiveLandmarksAcquired": 0
+      },
+      "most_cited:openalex": {
+        "inPool": 548,
+        "exclusiveInPool": 393,
+        "inAcquired": 69,
+        "exclusiveInAcquired": 14,
+        "exclusiveLandmarksAcquired": 3
+      },
+      "most_cited:semantic_scholar_internal": {
+        "inPool": 601,
+        "exclusiveInPool": 399,
+        "inAcquired": 117,
+        "exclusiveInAcquired": 46,
+        "exclusiveLandmarksAcquired": 2
+      },
+      "search:crossref": {
+        "inPool": 559,
+        "exclusiveInPool": 491,
+        "inAcquired": 11,
+        "exclusiveInAcquired": 5,
+        "exclusiveLandmarksAcquired": 0
+      },
+      "search:arxiv": {
+        "inPool": 171,
+        "exclusiveInPool": 157,
+        "inAcquired": 2,
+        "exclusiveInAcquired": 2,
+        "exclusiveLandmarksAcquired": 0
+      },
+      "field_cascade:arxiv": {
+        "inPool": 84,
+        "exclusiveInPool": 63,
+        "inAcquired": 5,
+        "exclusiveInAcquired": 1,
+        "exclusiveLandmarksAcquired": 0
+      },
+      "co_citation": {
+        "inPool": 15,
+        "exclusiveInPool": 15,
+        "inAcquired": 15,
+        "exclusiveInAcquired": 15,
+        "exclusiveLandmarksAcquired": 8
+      }
+    },
+    "familyStats": {
+      "search": {
+        "exclusiveInPool": 1785,
+        "exclusiveInAcquired": 96,
+        "exclusiveLandmarksAcquired": 1
+      },
+      "most_cited": {
+        "exclusiveInPool": 863,
+        "exclusiveInAcquired": 75,
+        "exclusiveLandmarksAcquired": 10
+      },
+      "field_cascade": {
+        "exclusiveInPool": 63,
+        "exclusiveInAcquired": 1,
+        "exclusiveLandmarksAcquired": 0
+      },
+      "co_citation": {
+        "exclusiveInPool": 15,
+        "exclusiveInAcquired": 15,
+        "exclusiveLandmarksAcquired": 8
+      }
+    }
+  },
+  "thresholdMatrix": {
+    "liveMatrix": {
+      "0.6_in-pool": {
+        "classicAdded": 13,
+        "classicLandmarksAcq": 21,
+        "recentAdded": 2,
+        "recentLandmarksAcq": 10,
+        "extraTitlesAt00": []
+      },
+      "0.6_missing-only": {
+        "classicAdded": 19,
+        "classicLandmarksAcq": 15,
+        "recentAdded": 2,
+        "recentLandmarksAcq": 10,
+        "extraTitlesAt00": []
+      },
+      "0.5_in-pool": {
+        "classicAdded": 16,
+        "classicLandmarksAcq": 21,
+        "recentAdded": 5,
+        "recentLandmarksAcq": 10,
+        "extraTitlesAt00": []
+      },
+      "0.5_missing-only": {
+        "classicAdded": 26,
+        "classicLandmarksAcq": 15,
+        "recentAdded": 6,
+        "recentLandmarksAcq": 10,
+        "extraTitlesAt00": []
+      },
+      "0_in-pool": {
+        "classicAdded": 19,
+        "classicLandmarksAcq": 21,
+        "recentAdded": 7,
+        "recentLandmarksAcq": 11,
+        "extraTitlesAt00": [
+          {
+            "topic": "semaglutide",
+            "titles": [
+              "Semaglutide 2·4 mg once a week in adults with overweight or obesity, and type 2 diabetes (STEP 2): a randomised, double-blind, double-dummy, placebo-controlled, phase 3 trial (2021, c=27, inPool=true)",
+              "Effect of Continued Weekly Subcutaneous Semaglutide vs Placebo on Weight Loss Maintenance in Adults With Overweight or Obesity: The STEP 4 Randomized Clinical Trial (2021, c=24, inPool=true)"
+            ]
+          },
+          {
+            "topic": "graphene",
+            "titles": [
+              "Measurement of the Elastic Properties and Intrinsic Strength of Monolayer Graphene (2008, c=34, inPool=false)"
+            ]
+          },
+          {
+            "topic": "replication",
+            "titles": [
+              "Why Most Published Research Findings Are False (2005, c=27, inPool=false)"
+            ]
+          },
+          {
+            "topic": "multitest",
+            "titles": [
+              "The control of the false discovery rate in multiple testing under dependency (2001, c=38, inPool=false)",
+              "A Simple Sequentially Rejective Multiple Test Procedure (1979, c=28, inPool=false)"
+            ]
+          },
+          {
+            "topic": "network",
+            "titles": [
+              "Getting a Job: A Study of Contacts and Careers (1995, c=19, inPool=false)",
+              "Social Capital and Finding a Job: Do Contacts Matter? (2003, c=16, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r1_sema_cv",
+            "titles": [
+              "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes (2024, c=9, inPool=true)"
+            ]
+          },
+          {
+            "topic": "r4_cart",
+            "titles": [
+              "CD19-Targeting CAR T Cells for Myositis and Interstitial Lung Disease Associated With Antisynthetase Syndrome (2023, c=25, inPool=false)",
+              "Treatment of a patient with severe systemic sclerosis (SSc) using CD19-targeted CAR T cells (2023, c=24, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r5_tirzepatide",
+            "titles": [
+              "Continued Treatment With Tirzepatide for Maintenance of Weight Reduction in Adults With Obesity: The SURMOUNT-4 Randomized Clinical Trial (2023, c=23, inPool=true)",
+              "Tirzepatide once weekly for the treatment of obesity in people with type 2 diabetes (SURMOUNT-2): a double-blind, randomised, multicentre, placebo-controlled, phase 3 trial (2023, c=22, inPool=true)",
+              "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes (2023, c=20, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r7_structure",
+            "titles": [
+              "Evolutionary-scale prediction of atomic-level protein structure with a language model (2023, c=30, inPool=false)",
+              "Accurate structure prediction of biomolecular interactions with AlphaFold 3 (2024, c=18, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r8_glp1_suicide",
+            "titles": [
+              "GLP-1 Receptor Agonist Use and Risk of Suicide Death (2024, c=16, inPool=true)"
+            ]
+          }
+        ]
+      },
+      "0_missing-only": {
+        "classicAdded": 43,
+        "classicLandmarksAcq": 15,
+        "recentAdded": 16,
+        "recentLandmarksAcq": 11,
+        "extraTitlesAt00": [
+          {
+            "topic": "cv",
+            "titles": [
+              "Going deeper with convolutions (2015, c=29, inPool=false)",
+              "Gradient-based learning applied to document recognition (1998, c=28, inPool=false)"
+            ]
+          },
+          {
+            "topic": "crispr",
+            "titles": [
+              "CRISPR Provides Acquired Resistance Against Viruses in Prokaryotes (2007, c=26, inPool=false)",
+              "DNA targeting specificity of RNA-guided Cas9 nucleases (2013, c=26, inPool=false)",
+              "Cas9–crRNA ribonucleoprotein complex mediates specific DNA cleavage for adaptive immunity in bacteria (2012, c=24, inPool=false)"
+            ]
+          },
+          {
+            "topic": "ipsc",
+            "titles": [
+              "Embryonic Stem Cell Lines Derived from Human Blastocysts (1998, c=35, inPool=false)",
+              "Reprogramming of human somatic cells to pluripotency with defined factors (2007, c=27, inPool=false)",
+              "Induced Pluripotent Stem Cells Generated Without Viral Integration (2008, c=23, inPool=false)"
+            ]
+          },
+          {
+            "topic": "semaglutide",
+            "titles": [
+              "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes (2016, c=22, inPool=false)",
+              "A Randomized, Controlled Trial of 3.0 mg of Liraglutide in Weight Management (2015, c=20, inPool=false)",
+              "American Association of Clinical Endocrinologists and American College of Endocrinology Comprehensive Clinical Practice Guidelines For Medical Care of Patients with Obesity (2016, c=19, inPool=false)"
+            ]
+          },
+          {
+            "topic": "graphene",
+            "titles": [
+              "Measurement of the Elastic Properties and Intrinsic Strength of Monolayer Graphene (2008, c=34, inPool=false)"
+            ]
+          },
+          {
+            "topic": "perovskite",
+            "titles": [
+              "Chemical Management for Colorful, Efficient, and Stable Inorganic–Organic Hybrid Nanostructured Solar Cells (2013, c=27, inPool=false)",
+              "Efficient inorganic–organic hybrid heterojunction solar cells containing perovskite compound and polymeric hole conductors (2013, c=23, inPool=false)",
+              "Semiconducting Tin and Lead Iodide Perovskites with Organic Cations: Phase Transitions, High Mobilities, and Near-Infrared Photoluminescent Properties (2013, c=22, inPool=false)"
+            ]
+          },
+          {
+            "topic": "replication",
+            "titles": [
+              "Why Most Published Research Findings Are False (2005, c=27, inPool=false)",
+              "Measuring the Prevalence of Questionable Research Practices With Incentives for Truth Telling (2012, c=23, inPool=false)"
+            ]
+          },
+          {
+            "topic": "boundaries",
+            "titles": [
+              "Towards a revised planetary boundary for consumptive freshwater use: role of environmental flow requirements (2013, c=19, inPool=false)",
+              "Assessing planetary and regional nitrogen boundaries related to food security and adverse environmental impacts (2013, c=17, inPool=false)",
+              "Tipping elements in the Earth's climate system (2008, c=16, inPool=false)"
+            ]
+          },
+          {
+            "topic": "multitest",
+            "titles": [
+              "The control of the false discovery rate in multiple testing under dependency (2001, c=38, inPool=false)",
+              "A Simple Sequentially Rejective Multiple Test Procedure (1979, c=28, inPool=false)"
+            ]
+          },
+          {
+            "topic": "network",
+            "titles": [
+              "Getting a Job: A Study of Contacts and Careers (1995, c=19, inPool=false)",
+              "Social Capital and Finding a Job: Do Contacts Matter? (2003, c=16, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r2_amyloid",
+            "titles": [
+              "Trial of Solanezumab in Preclinical Alzheimer’s Disease (2023, c=17, inPool=false)",
+              "Lecanemab: Appropriate Use Recommendations (2023, c=16, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r4_cart",
+            "titles": [
+              "CD19-Targeting CAR T Cells for Myositis and Interstitial Lung Disease Associated With Antisynthetase Syndrome (2023, c=25, inPool=false)",
+              "Treatment of a patient with severe systemic sclerosis (SSc) using CD19-targeted CAR T cells (2023, c=24, inPool=false)",
+              "CD19-targeted CAR T cells in refractory antisynthetase syndrome (2023, c=23, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r5_tirzepatide",
+            "titles": [
+              "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes (2023, c=20, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r6_rsv",
+            "titles": [
+              "Bivalent Prefusion F Vaccine in Pregnancy to Prevent RSV Illness in Infants (2023, c=18, inPool=false)",
+              "Adjusting for Case Under-Ascertainment in Estimating RSV Hospitalisation Burden of Older Adults in High-Income Countries: a Systematic Review and Modelling Study (2023, c=10, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r7_structure",
+            "titles": [
+              "Evolutionary-scale prediction of atomic-level protein structure with a language model (2023, c=30, inPool=false)",
+              "Accurate structure prediction of biomolecular interactions with AlphaFold 3 (2024, c=18, inPool=false)",
+              "Protein structure generation via folding diffusion (2024, c=11, inPool=false)"
+            ]
+          },
+          {
+            "topic": "r8_glp1_suicide",
+            "titles": [
+              "Glucagon-Like Peptide-1 Receptor Agonists and Risk for Suicidal Ideation and Behaviors in U.S. Older Adults With Type 2 Diabetes: A Target Trial Emulation Study (2024, c=10, inPool=false)",
+              "Association of glucagon-like peptide-1 receptor agonists with suicidal ideation and self-injury in individuals with diabetes and obesity: a propensity-weighted, population-based cohort study (2024, c=10, inPool=false)",
+              "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes (2023, c=9, inPool=false)"
+            ]
+          }
+        ]
+      }
+    },
+    "drMatrix": {
+      "limit_3": {
+        "0.6_in-pool": {
+          "totalPicked": 16,
+          "totalMissing": 6,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W4205379795",
+                "citedBy": 78,
+                "inPool": true,
+                "inRep": true,
+                "title": "PROTAC targeted protein degraders: the past is prologue",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W4387294617",
+                "citedBy": 54,
+                "inPool": true,
+                "inRep": true,
+                "title": "Efficient Streaming Language Models with Attention Sinks",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2153511586",
+                "citedBy": 59,
+                "inPool": true,
+                "inRep": false,
+                "title": "A lithium superionic conductor",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W2518099942",
+                "citedBy": 47,
+                "inPool": true,
+                "inRep": false,
+                "title": "A solid future for battery development",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2321696461",
+                "citedBy": 45,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-power all-solid-state batteries using sulfide superionic conductors",
+                "year": 2016
+              }
+            ],
+            "cuproptosis": [
+              {
+                "id": "https://openalex.org/W4221115671",
+                "citedBy": 68,
+                "inPool": true,
+                "inRep": true,
+                "title": "Copper induces cell death by targeting lipoylated TCA cycle proteins",
+                "year": 2022
+              }
+            ],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2808702725",
+                "citedBy": 66,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron delivery agents for neutron capture therapy of cancer",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2145030327",
+                "citedBy": 58,
+                "inPool": true,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy of Cancer: Current Status and Future Prospects",
+                "year": 2005
+              },
+              {
+                "id": "https://openalex.org/W1577785343",
+                "citedBy": 56,
+                "inPool": true,
+                "inRep": true,
+                "title": "Current status of boron neutron capture therapy of high grade gliomas and recurrent head and neck cancer",
+                "year": 2012
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4398781461",
+                "citedBy": 40,
+                "inPool": true,
+                "inRep": true,
+                "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              }
+            ]
+          }
+        },
+        "0.6_missing-only": {
+          "totalPicked": 11,
+          "totalMissing": 11,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              }
+            ],
+            "battery": [],
+            "cuproptosis": [],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              }
+            ]
+          }
+        },
+        "0.5_in-pool": {
+          "totalPicked": 17,
+          "totalMissing": 6,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W4205379795",
+                "citedBy": 78,
+                "inPool": true,
+                "inRep": true,
+                "title": "PROTAC targeted protein degraders: the past is prologue",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W4387294617",
+                "citedBy": 54,
+                "inPool": true,
+                "inRep": true,
+                "title": "Efficient Streaming Language Models with Attention Sinks",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2153511586",
+                "citedBy": 59,
+                "inPool": true,
+                "inRep": false,
+                "title": "A lithium superionic conductor",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W2518099942",
+                "citedBy": 47,
+                "inPool": true,
+                "inRep": false,
+                "title": "A solid future for battery development",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2321696461",
+                "citedBy": 45,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-power all-solid-state batteries using sulfide superionic conductors",
+                "year": 2016
+              }
+            ],
+            "cuproptosis": [
+              {
+                "id": "https://openalex.org/W4221115671",
+                "citedBy": 68,
+                "inPool": true,
+                "inRep": true,
+                "title": "Copper induces cell death by targeting lipoylated TCA cycle proteins",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2945294912",
+                "citedBy": 38,
+                "inPool": true,
+                "inRep": true,
+                "title": "Mitochondrial metabolism promotes adaptation to proteotoxic stress",
+                "year": 2019
+              }
+            ],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2808702725",
+                "citedBy": 66,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron delivery agents for neutron capture therapy of cancer",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2145030327",
+                "citedBy": 58,
+                "inPool": true,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy of Cancer: Current Status and Future Prospects",
+                "year": 2005
+              },
+              {
+                "id": "https://openalex.org/W1577785343",
+                "citedBy": 56,
+                "inPool": true,
+                "inRep": true,
+                "title": "Current status of boron neutron capture therapy of high grade gliomas and recurrent head and neck cancer",
+                "year": 2012
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4398781461",
+                "citedBy": 40,
+                "inPool": true,
+                "inRep": true,
+                "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              }
+            ]
+          }
+        },
+        "0.5_missing-only": {
+          "totalPicked": 13,
+          "totalMissing": 13,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              },
+              {
+                "id": "https://openalex.org/W2948220248",
+                "citedBy": 44,
+                "inPool": false,
+                "inRep": false,
+                "title": "BAF complex vulnerabilities in cancer demonstrated via structure-based PROTAC design",
+                "year": 2019
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2969712750",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Fundamentals of inorganic solid-state electrolytes for batteries",
+                "year": 2019
+              }
+            ],
+            "cuproptosis": [],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              }
+            ]
+          }
+        },
+        "0_in-pool": {
+          "totalPicked": 18,
+          "totalMissing": 6,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W4205379795",
+                "citedBy": 78,
+                "inPool": true,
+                "inRep": true,
+                "title": "PROTAC targeted protein degraders: the past is prologue",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W4387294617",
+                "citedBy": 54,
+                "inPool": true,
+                "inRep": true,
+                "title": "Efficient Streaming Language Models with Attention Sinks",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2153511586",
+                "citedBy": 59,
+                "inPool": true,
+                "inRep": false,
+                "title": "A lithium superionic conductor",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W2518099942",
+                "citedBy": 47,
+                "inPool": true,
+                "inRep": false,
+                "title": "A solid future for battery development",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2321696461",
+                "citedBy": 45,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-power all-solid-state batteries using sulfide superionic conductors",
+                "year": 2016
+              }
+            ],
+            "cuproptosis": [
+              {
+                "id": "https://openalex.org/W4221115671",
+                "citedBy": 68,
+                "inPool": true,
+                "inRep": true,
+                "title": "Copper induces cell death by targeting lipoylated TCA cycle proteins",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2945294912",
+                "citedBy": 38,
+                "inPool": true,
+                "inRep": true,
+                "title": "Mitochondrial metabolism promotes adaptation to proteotoxic stress",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W1988047686",
+                "citedBy": 27,
+                "inPool": true,
+                "inRep": true,
+                "title": "The oncology drug elesclomol selectively transports copper to the mitochondria to induce oxidative stress in cancer cells",
+                "year": 2012
+              }
+            ],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2808702725",
+                "citedBy": 66,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron delivery agents for neutron capture therapy of cancer",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2145030327",
+                "citedBy": 58,
+                "inPool": true,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy of Cancer: Current Status and Future Prospects",
+                "year": 2005
+              },
+              {
+                "id": "https://openalex.org/W1577785343",
+                "citedBy": 56,
+                "inPool": true,
+                "inRep": true,
+                "title": "Current status of boron neutron capture therapy of high grade gliomas and recurrent head and neck cancer",
+                "year": 2012
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4398781461",
+                "citedBy": 40,
+                "inPool": true,
+                "inRep": true,
+                "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              }
+            ]
+          }
+        },
+        "0_missing-only": {
+          "totalPicked": 18,
+          "totalMissing": 18,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              },
+              {
+                "id": "https://openalex.org/W2948220248",
+                "citedBy": 44,
+                "inPool": false,
+                "inRep": false,
+                "title": "BAF complex vulnerabilities in cancer demonstrated via structure-based PROTAC design",
+                "year": 2019
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2969712750",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Fundamentals of inorganic solid-state electrolytes for batteries",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2587767928",
+                "citedBy": 26,
+                "inPool": false,
+                "inRep": false,
+                "title": "Lithium battery chemistries enabled by solid-state electrolytes",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2560348663",
+                "citedBy": 24,
+                "inPool": false,
+                "inRep": false,
+                "title": "Intergranular Li metal propagation through polycrystalline Li6.25Al0.25La3Zr2O12 ceramic electrolyte",
+                "year": 2016
+              }
+            ],
+            "cuproptosis": [
+              {
+                "id": "https://openalex.org/W1987704635",
+                "citedBy": 17,
+                "inPool": false,
+                "inRep": false,
+                "title": "Humans possess two mitochondrial ferredoxins, Fdx1 and Fdx2, with distinct roles in steroidogenesis, heme, and Fe/S cluster biosynthesis",
+                "year": 2010
+              },
+              {
+                "id": "https://openalex.org/W4392799685",
+                "citedBy": 15,
+                "inPool": false,
+                "inRep": false,
+                "title": "Targeting cuproplasia and cuproptosis in cancer",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W2142043975",
+                "citedBy": 15,
+                "inPool": false,
+                "inRep": false,
+                "title": "Phase I Clinical Trial of STA-4783 in Combination with Paclitaxel in Patients with Refractory Solid Tumors",
+                "year": 2007
+              }
+            ],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              }
+            ]
+          }
+        }
+      },
+      "limit_10": {
+        "0.6_in-pool": {
+          "totalPicked": 28,
+          "totalMissing": 13,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W4205379795",
+                "citedBy": 78,
+                "inPool": true,
+                "inRep": true,
+                "title": "PROTAC targeted protein degraders: the past is prologue",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W4387294617",
+                "citedBy": 54,
+                "inPool": true,
+                "inRep": true,
+                "title": "Efficient Streaming Language Models with Attention Sinks",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133227460",
+                "citedBy": 34,
+                "inPool": true,
+                "inRep": true,
+                "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+                "year": 2022
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2153511586",
+                "citedBy": 59,
+                "inPool": true,
+                "inRep": false,
+                "title": "A lithium superionic conductor",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W2518099942",
+                "citedBy": 47,
+                "inPool": true,
+                "inRep": false,
+                "title": "A solid future for battery development",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2321696461",
+                "citedBy": 45,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-power all-solid-state batteries using sulfide superionic conductors",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W3010463153",
+                "citedBy": 36,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-energy long-cycling all-solid-state lithium metal batteries enabled by silver–carbon composite anodes",
+                "year": 2020
+              }
+            ],
+            "cuproptosis": [
+              {
+                "id": "https://openalex.org/W4221115671",
+                "citedBy": 68,
+                "inPool": true,
+                "inRep": true,
+                "title": "Copper induces cell death by targeting lipoylated TCA cycle proteins",
+                "year": 2022
+              }
+            ],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2808702725",
+                "citedBy": 66,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron delivery agents for neutron capture therapy of cancer",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2145030327",
+                "citedBy": 58,
+                "inPool": true,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy of Cancer: Current Status and Future Prospects",
+                "year": 2005
+              },
+              {
+                "id": "https://openalex.org/W1577785343",
+                "citedBy": 56,
+                "inPool": true,
+                "inRep": true,
+                "title": "Current status of boron neutron capture therapy of high grade gliomas and recurrent head and neck cancer",
+                "year": 2012
+              },
+              {
+                "id": "https://openalex.org/W2067043175",
+                "citedBy": 55,
+                "inPool": true,
+                "inRep": true,
+                "title": "The Radiation Biology of Boron Neutron Capture Therapy",
+                "year": 1999
+              },
+              {
+                "id": "https://openalex.org/W3098575676",
+                "citedBy": 51,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron neutron capture therapy using cyclotron-based epithermal neutron source and borofalan (10B) for recurrent or locally advanced head and neck cancer (JHN002): An open-label phase II trial",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W2167534214",
+                "citedBy": 46,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron Neutron Capture Therapy in the Treatment of Locally Recurred Head-and-Neck Cancer: Final Analysis of a Phase I/II Trial",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              },
+              {
+                "id": "https://openalex.org/W3128449717",
+                "citedBy": 42,
+                "inPool": false,
+                "inRep": false,
+                "title": "Biological effects and therapeutic possibilities of neutrons",
+                "year": 1936
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4398781461",
+                "citedBy": 40,
+                "inPool": true,
+                "inRep": true,
+                "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W2948612418",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide and cardiovascular outcomes in type 2 diabetes (REWIND): a double-blind, randomised placebo-controlled trial",
+                "year": 2019
+              }
+            ]
+          }
+        },
+        "0.6_missing-only": {
+          "totalPicked": 13,
+          "totalMissing": 13,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              }
+            ],
+            "battery": [],
+            "cuproptosis": [],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              },
+              {
+                "id": "https://openalex.org/W3128449717",
+                "citedBy": 42,
+                "inPool": false,
+                "inRep": false,
+                "title": "Biological effects and therapeutic possibilities of neutrons",
+                "year": 1936
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W2948612418",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide and cardiovascular outcomes in type 2 diabetes (REWIND): a double-blind, randomised placebo-controlled trial",
+                "year": 2019
+              }
+            ]
+          }
+        },
+        "0.5_in-pool": {
+          "totalPicked": 43,
+          "totalMissing": 18,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W4205379795",
+                "citedBy": 78,
+                "inPool": true,
+                "inRep": true,
+                "title": "PROTAC targeted protein degraders: the past is prologue",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              },
+              {
+                "id": "https://openalex.org/W2948220248",
+                "citedBy": 44,
+                "inPool": false,
+                "inRep": false,
+                "title": "BAF complex vulnerabilities in cancer demonstrated via structure-based PROTAC design",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2767856718",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "Lessons in PROTAC Design from Selective Degradation with a Promiscuous Warhead",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2806672448",
+                "citedBy": 41,
+                "inPool": true,
+                "inRep": true,
+                "title": "Plasticity in binding confers selectivity in ligand-induced protein degradation",
+                "year": 2018
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W4387294617",
+                "citedBy": 54,
+                "inPool": true,
+                "inRep": true,
+                "title": "Efficient Streaming Language Models with Attention Sinks",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133227460",
+                "citedBy": 34,
+                "inPool": true,
+                "inRep": true,
+                "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W4387321091",
+                "citedBy": 31,
+                "inPool": true,
+                "inRep": false,
+                "title": "Efficient Memory Management for Large Language Model Serving with PagedAttention",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4387355950",
+                "citedBy": 31,
+                "inPool": true,
+                "inRep": true,
+                "title": "Model Tells You What to Discard: Adaptive KV Cache Compression for LLMs",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4415799217",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W6966825443",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "https://openalex.org/W6966825443",
+                "year": null
+              },
+              {
+                "id": "https://openalex.org/W4394778349",
+                "citedBy": 30,
+                "inPool": true,
+                "inRep": true,
+                "title": "RULER: What's the Real Context Size of Your Long-Context Language Models?",
+                "year": 2024
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2153511586",
+                "citedBy": 59,
+                "inPool": true,
+                "inRep": false,
+                "title": "A lithium superionic conductor",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W2518099942",
+                "citedBy": 47,
+                "inPool": true,
+                "inRep": false,
+                "title": "A solid future for battery development",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2321696461",
+                "citedBy": 45,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-power all-solid-state batteries using sulfide superionic conductors",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W3010463153",
+                "citedBy": 36,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-energy long-cycling all-solid-state lithium metal batteries enabled by silver–carbon composite anodes",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2907588123",
+                "citedBy": 35,
+                "inPool": true,
+                "inRep": true,
+                "title": "High electronic conductivity as the origin of lithium dendrite formation within solid electrolytes",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2322684643",
+                "citedBy": 35,
+                "inPool": true,
+                "inRep": true,
+                "title": "Origin of Outstanding Stability in the Lithium Solid Electrolyte Materials: Insights from Thermodynamic Analyses Based on First-Principles Calculations",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W2964528467",
+                "citedBy": 34,
+                "inPool": true,
+                "inRep": true,
+                "title": "Critical stripping current leads to dendrite formation on plating in lithium anode solid electrolyte cells",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2725925537",
+                "citedBy": 31,
+                "inPool": true,
+                "inRep": true,
+                "title": "Mechanism of Lithium Metal Penetration through Inorganic Solid Electrolytes",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2969712750",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Fundamentals of inorganic solid-state electrolytes for batteries",
+                "year": 2019
+              }
+            ],
+            "cuproptosis": [
+              {
+                "id": "https://openalex.org/W4221115671",
+                "citedBy": 68,
+                "inPool": true,
+                "inRep": true,
+                "title": "Copper induces cell death by targeting lipoylated TCA cycle proteins",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2945294912",
+                "citedBy": 38,
+                "inPool": true,
+                "inRep": true,
+                "title": "Mitochondrial metabolism promotes adaptation to proteotoxic stress",
+                "year": 2019
+              }
+            ],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2808702725",
+                "citedBy": 66,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron delivery agents for neutron capture therapy of cancer",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2145030327",
+                "citedBy": 58,
+                "inPool": true,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy of Cancer: Current Status and Future Prospects",
+                "year": 2005
+              },
+              {
+                "id": "https://openalex.org/W1577785343",
+                "citedBy": 56,
+                "inPool": true,
+                "inRep": true,
+                "title": "Current status of boron neutron capture therapy of high grade gliomas and recurrent head and neck cancer",
+                "year": 2012
+              },
+              {
+                "id": "https://openalex.org/W2067043175",
+                "citedBy": 55,
+                "inPool": true,
+                "inRep": true,
+                "title": "The Radiation Biology of Boron Neutron Capture Therapy",
+                "year": 1999
+              },
+              {
+                "id": "https://openalex.org/W3098575676",
+                "citedBy": 51,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron neutron capture therapy using cyclotron-based epithermal neutron source and borofalan (10B) for recurrent or locally advanced head and neck cancer (JHN002): An open-label phase II trial",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W2167534214",
+                "citedBy": 46,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron Neutron Capture Therapy in the Treatment of Locally Recurred Head-and-Neck Cancer: Final Analysis of a Phase I/II Trial",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              },
+              {
+                "id": "https://openalex.org/W3128449717",
+                "citedBy": 42,
+                "inPool": false,
+                "inRep": false,
+                "title": "Biological effects and therapeutic possibilities of neutrons",
+                "year": 1936
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4398781461",
+                "citedBy": 40,
+                "inPool": true,
+                "inRep": true,
+                "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W2948612418",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide and cardiovascular outcomes in type 2 diabetes (REWIND): a double-blind, randomised placebo-controlled trial",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W3195404919",
+                "citedBy": 25,
+                "inPool": true,
+                "inRep": false,
+                "title": "Cardiovascular, mortality, and kidney outcomes with GLP-1 receptor agonists in patients with type 2 diabetes: a systematic review and meta-analysis of randomised trials",
+                "year": 2021
+              }
+            ]
+          }
+        },
+        "0.5_missing-only": {
+          "totalPicked": 21,
+          "totalMissing": 21,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              },
+              {
+                "id": "https://openalex.org/W2948220248",
+                "citedBy": 44,
+                "inPool": false,
+                "inRep": false,
+                "title": "BAF complex vulnerabilities in cancer demonstrated via structure-based PROTAC design",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2767856718",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "Lessons in PROTAC Design from Selective Degradation with a Promiscuous Warhead",
+                "year": 2017
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4415799217",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W6966825443",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "https://openalex.org/W6966825443",
+                "year": null
+              },
+              {
+                "id": "https://openalex.org/W4389518760",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints",
+                "year": 2023
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2969712750",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Fundamentals of inorganic solid-state electrolytes for batteries",
+                "year": 2019
+              }
+            ],
+            "cuproptosis": [],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              },
+              {
+                "id": "https://openalex.org/W3128449717",
+                "citedBy": 42,
+                "inPool": false,
+                "inRep": false,
+                "title": "Biological effects and therapeutic possibilities of neutrons",
+                "year": 1936
+              },
+              {
+                "id": "https://openalex.org/W2013053295",
+                "citedBy": 33,
+                "inPool": false,
+                "inRep": false,
+                "title": "Effectiveness of BNCT for recurrent head and neck malignancies",
+                "year": 2004
+              },
+              {
+                "id": "https://openalex.org/W1977934288",
+                "citedBy": 33,
+                "inPool": false,
+                "inRep": false,
+                "title": "Clinical results of long-surviving brain tumor patients who underwent boron neutron capture therapy",
+                "year": 1994
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W2948612418",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide and cardiovascular outcomes in type 2 diabetes (REWIND): a double-blind, randomised placebo-controlled trial",
+                "year": 2019
+              }
+            ]
+          }
+        },
+        "0_in-pool": {
+          "totalPicked": 60,
+          "totalMissing": 23,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W4205379795",
+                "citedBy": 78,
+                "inPool": true,
+                "inRep": true,
+                "title": "PROTAC targeted protein degraders: the past is prologue",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              },
+              {
+                "id": "https://openalex.org/W2948220248",
+                "citedBy": 44,
+                "inPool": false,
+                "inRep": false,
+                "title": "BAF complex vulnerabilities in cancer demonstrated via structure-based PROTAC design",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2767856718",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "Lessons in PROTAC Design from Selective Degradation with a Promiscuous Warhead",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2806672448",
+                "citedBy": 41,
+                "inPool": true,
+                "inRep": true,
+                "title": "Plasticity in binding confers selectivity in ligand-induced protein degradation",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W1512690422",
+                "citedBy": 36,
+                "inPool": false,
+                "inRep": false,
+                "title": "Catalytic in vivo protein knockdown by small-molecule PROTACs",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W2914587883",
+                "citedBy": 36,
+                "inPool": true,
+                "inRep": false,
+                "title": "SPR-Measured Dissociation Kinetics of PROTAC Ternary Complexes Influence Target Degradation Rate",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2883024539",
+                "citedBy": 34,
+                "inPool": true,
+                "inRep": true,
+                "title": "Delineating the role of cooperativity in the design of potent PROTACs for BTK",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W4304145060",
+                "citedBy": 34,
+                "inPool": true,
+                "inRep": true,
+                "title": "A selective and orally bioavailable VHL-recruiting PROTAC achieves SMARCA2 degradation in vivo",
+                "year": 2022
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W4387294617",
+                "citedBy": 54,
+                "inPool": true,
+                "inRep": true,
+                "title": "Efficient Streaming Language Models with Attention Sinks",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W7133227460",
+                "citedBy": 34,
+                "inPool": true,
+                "inRep": true,
+                "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W4387321091",
+                "citedBy": 31,
+                "inPool": true,
+                "inRep": false,
+                "title": "Efficient Memory Management for Large Language Model Serving with PagedAttention",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4387355950",
+                "citedBy": 31,
+                "inPool": true,
+                "inRep": true,
+                "title": "Model Tells You What to Discard: Adaptive KV Cache Compression for LLMs",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4415799217",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W6966825443",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "https://openalex.org/W6966825443",
+                "year": null
+              },
+              {
+                "id": "https://openalex.org/W4394778349",
+                "citedBy": 30,
+                "inPool": true,
+                "inRep": true,
+                "title": "RULER: What's the Real Context Size of Your Long-Context Language Models?",
+                "year": 2024
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2153511586",
+                "citedBy": 59,
+                "inPool": true,
+                "inRep": false,
+                "title": "A lithium superionic conductor",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W2518099942",
+                "citedBy": 47,
+                "inPool": true,
+                "inRep": false,
+                "title": "A solid future for battery development",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2321696461",
+                "citedBy": 45,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-power all-solid-state batteries using sulfide superionic conductors",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W3010463153",
+                "citedBy": 36,
+                "inPool": true,
+                "inRep": false,
+                "title": "High-energy long-cycling all-solid-state lithium metal batteries enabled by silver–carbon composite anodes",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2907588123",
+                "citedBy": 35,
+                "inPool": true,
+                "inRep": true,
+                "title": "High electronic conductivity as the origin of lithium dendrite formation within solid electrolytes",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2322684643",
+                "citedBy": 35,
+                "inPool": true,
+                "inRep": true,
+                "title": "Origin of Outstanding Stability in the Lithium Solid Electrolyte Materials: Insights from Thermodynamic Analyses Based on First-Principles Calculations",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W2964528467",
+                "citedBy": 34,
+                "inPool": true,
+                "inRep": true,
+                "title": "Critical stripping current leads to dendrite formation on plating in lithium anode solid electrolyte cells",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2725925537",
+                "citedBy": 31,
+                "inPool": true,
+                "inRep": true,
+                "title": "Mechanism of Lithium Metal Penetration through Inorganic Solid Electrolytes",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2969712750",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Fundamentals of inorganic solid-state electrolytes for batteries",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2143795526",
+                "citedBy": 29,
+                "inPool": true,
+                "inRep": false,
+                "title": "Fast Lithium Ion Conduction in Garnet‐Type Li 7 La 3 Zr 2 O 12",
+                "year": 2007
+              }
+            ],
+            "cuproptosis": [
+              {
+                "id": "https://openalex.org/W4221115671",
+                "citedBy": 68,
+                "inPool": true,
+                "inRep": true,
+                "title": "Copper induces cell death by targeting lipoylated TCA cycle proteins",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W2945294912",
+                "citedBy": 38,
+                "inPool": true,
+                "inRep": true,
+                "title": "Mitochondrial metabolism promotes adaptation to proteotoxic stress",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W1988047686",
+                "citedBy": 27,
+                "inPool": true,
+                "inRep": true,
+                "title": "The oncology drug elesclomol selectively transports copper to the mitochondria to induce oxidative stress in cancer cells",
+                "year": 2012
+              },
+              {
+                "id": "https://openalex.org/W2095761326",
+                "citedBy": 26,
+                "inPool": true,
+                "inRep": true,
+                "title": "Final Results of Phase III SYMMETRY Study: Randomized, Double-Blind Trial of Elesclomol Plus Paclitaxel Versus Paclitaxel Alone As Treatment for Chemotherapy-Naive Patients With Advanced Melanoma",
+                "year": 2013
+              },
+              {
+                "id": "https://openalex.org/W2140464899",
+                "citedBy": 25,
+                "inPool": true,
+                "inRep": false,
+                "title": "Elesclomol induces cancer cell apoptosis through oxidative stress",
+                "year": 2008
+              },
+              {
+                "id": "https://openalex.org/W4309673498",
+                "citedBy": 23,
+                "inPool": true,
+                "inRep": true,
+                "title": "Copper homeostasis and cuproptosis in health and disease",
+                "year": 2022
+              },
+              {
+                "id": "https://openalex.org/W3212006797",
+                "citedBy": 21,
+                "inPool": true,
+                "inRep": true,
+                "title": "Connecting copper and cancer: from transition metal signalling to metalloplasia",
+                "year": 2021
+              },
+              {
+                "id": "https://openalex.org/W4322421522",
+                "citedBy": 20,
+                "inPool": true,
+                "inRep": true,
+                "title": "FDX1-dependent and independent mechanisms of elesclomol-mediated intracellular copper delivery",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4384156273",
+                "citedBy": 20,
+                "inPool": true,
+                "inRep": true,
+                "title": "FDX1 regulates cellular protein lipoylation through direct binding to LIAS",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W2163341926",
+                "citedBy": 20,
+                "inPool": true,
+                "inRep": true,
+                "title": "Phase II, Randomized, Controlled, Double-Blinded Trial of Weekly Elesclomol Plus Paclitaxel Versus Paclitaxel Alone for Stage IV Metastatic Melanoma",
+                "year": 2009
+              }
+            ],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2808702725",
+                "citedBy": 66,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron delivery agents for neutron capture therapy of cancer",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2145030327",
+                "citedBy": 58,
+                "inPool": true,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy of Cancer: Current Status and Future Prospects",
+                "year": 2005
+              },
+              {
+                "id": "https://openalex.org/W1577785343",
+                "citedBy": 56,
+                "inPool": true,
+                "inRep": true,
+                "title": "Current status of boron neutron capture therapy of high grade gliomas and recurrent head and neck cancer",
+                "year": 2012
+              },
+              {
+                "id": "https://openalex.org/W2067043175",
+                "citedBy": 55,
+                "inPool": true,
+                "inRep": true,
+                "title": "The Radiation Biology of Boron Neutron Capture Therapy",
+                "year": 1999
+              },
+              {
+                "id": "https://openalex.org/W3098575676",
+                "citedBy": 51,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron neutron capture therapy using cyclotron-based epithermal neutron source and borofalan (10B) for recurrent or locally advanced head and neck cancer (JHN002): An open-label phase II trial",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W2167534214",
+                "citedBy": 46,
+                "inPool": true,
+                "inRep": true,
+                "title": "Boron Neutron Capture Therapy in the Treatment of Locally Recurred Head-and-Neck Cancer: Final Analysis of a Phase I/II Trial",
+                "year": 2011
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              },
+              {
+                "id": "https://openalex.org/W3128449717",
+                "citedBy": 42,
+                "inPool": false,
+                "inRep": false,
+                "title": "Biological effects and therapeutic possibilities of neutrons",
+                "year": 1936
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4398781461",
+                "citedBy": 40,
+                "inPool": true,
+                "inRep": true,
+                "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W2948612418",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide and cardiovascular outcomes in type 2 diabetes (REWIND): a double-blind, randomised placebo-controlled trial",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W3195404919",
+                "citedBy": 25,
+                "inPool": true,
+                "inRep": false,
+                "title": "Cardiovascular, mortality, and kidney outcomes with GLP-1 receptor agonists in patients with type 2 diabetes: a systematic review and meta-analysis of randomised trials",
+                "year": 2021
+              },
+              {
+                "id": "https://openalex.org/W4206445899",
+                "citedBy": 22,
+                "inPool": false,
+                "inRep": false,
+                "title": "Oral Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2282578582",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Lixisenatide in Patients with Type 2 Diabetes and Acute Coronary Syndrome",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W2894746763",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Albiglutide and cardiovascular outcomes in patients with type 2 diabetes and cardiovascular disease (Harmony Outcomes): a double-blind, randomised placebo-controlled trial",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2808008353",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide versus insulin glargine in patients with type 2 diabetes and moderate-to-severe chronic kidney disease (AWARD-7): a multicentre, open-label, randomised trial",
+                "year": 2018
+              }
+            ]
+          }
+        },
+        "0_missing-only": {
+          "totalPicked": 60,
+          "totalMissing": 60,
+          "perTopic": {
+            "protac": [
+              {
+                "id": "https://openalex.org/W2597078857",
+                "citedBy": 66,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structural basis of PROTAC cooperative recognition for selective protein degradation",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2151683271",
+                "citedBy": 51,
+                "inPool": false,
+                "inRep": false,
+                "title": "Protacs: Chimeric molecules that target proteins to the Skp1–Cullin–F box complex for ubiquitination and degradation",
+                "year": 2001
+              },
+              {
+                "id": "https://openalex.org/W2948220248",
+                "citedBy": 44,
+                "inPool": false,
+                "inRep": false,
+                "title": "BAF complex vulnerabilities in cancer demonstrated via structure-based PROTAC design",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2767856718",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "Lessons in PROTAC Design from Selective Degradation with a Promiscuous Warhead",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W1512690422",
+                "citedBy": 36,
+                "inPool": false,
+                "inRep": false,
+                "title": "Catalytic in vivo protein knockdown by small-molecule PROTACs",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W1565539350",
+                "citedBy": 32,
+                "inPool": false,
+                "inRep": false,
+                "title": "Phthalimide conjugation as a strategy for in vivo target protein degradation",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W2227431445",
+                "citedBy": 29,
+                "inPool": false,
+                "inRep": false,
+                "title": "Selective Small Molecule Induced Degradation of the BET Bromodomain Protein BRD4",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W2989702634",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structure‐Based Design of a Macrocyclic PROTAC",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2913446986",
+                "citedBy": 25,
+                "inPool": false,
+                "inRep": false,
+                "title": "In Silico Modeling of PROTAC-Mediated Ternary Complexes: Validation and Application",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2161413435",
+                "citedBy": 24,
+                "inPool": false,
+                "inRep": false,
+                "title": "Structure of the DDB1–CRBN E3 ubiquitin ligase in complex with thalidomide",
+                "year": 2014
+              }
+            ],
+            "kv": [
+              {
+                "id": "https://openalex.org/W7133224090",
+                "citedBy": 53,
+                "inPool": false,
+                "inRep": false,
+                "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4415798413",
+                "citedBy": 38,
+                "inPool": false,
+                "inRep": false,
+                "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4402671766",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4415799217",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W6966825443",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "https://openalex.org/W6966825443",
+                "year": null
+              },
+              {
+                "id": "https://openalex.org/W4389518760",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4388979610",
+                "citedBy": 26,
+                "inPool": false,
+                "inRep": false,
+                "title": "RoFormer: Enhanced transformer with Rotary Position Embedding",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4327810158",
+                "citedBy": 25,
+                "inPool": false,
+                "inRep": false,
+                "title": "GPT-4 Technical Report",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4384648639",
+                "citedBy": 25,
+                "inPool": false,
+                "inRep": false,
+                "title": "FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W4384918448",
+                "citedBy": 22,
+                "inPool": false,
+                "inRep": false,
+                "title": "Llama 2: Open Foundation and Fine-Tuned Chat Models",
+                "year": 2023
+              }
+            ],
+            "battery": [
+              {
+                "id": "https://openalex.org/W2969712750",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Fundamentals of inorganic solid-state electrolytes for batteries",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2587767928",
+                "citedBy": 26,
+                "inPool": false,
+                "inRep": false,
+                "title": "Lithium battery chemistries enabled by solid-state electrolytes",
+                "year": 2017
+              },
+              {
+                "id": "https://openalex.org/W2560348663",
+                "citedBy": 24,
+                "inPool": false,
+                "inRep": false,
+                "title": "Intergranular Li metal propagation through polycrystalline Li6.25Al0.25La3Zr2O12 ceramic electrolyte",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W1970127494",
+                "citedBy": 24,
+                "inPool": false,
+                "inRep": false,
+                "title": "Projector augmented-wave method",
+                "year": 1994
+              },
+              {
+                "id": "https://openalex.org/W2990081346",
+                "citedBy": 22,
+                "inPool": false,
+                "inRep": false,
+                "title": "Stack Pressure Considerations for Room‐Temperature All‐Solid‐State Lithium Metal Batteries",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2237868774",
+                "citedBy": 22,
+                "inPool": false,
+                "inRep": false,
+                "title": "Interface Stability in Solid-State Batteries",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W1981368803",
+                "citedBy": 22,
+                "inPool": false,
+                "inRep": false,
+                "title": "Generalized Gradient Approximation Made Simple",
+                "year": 1996
+              },
+              {
+                "id": "https://openalex.org/W3013942423",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Site-Occupation-Tuned Superionic Li x ScCl 3+ x Halide Solid Electrolytes for All-Solid-State Batteries",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2083222334",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Efficient iterative schemes for ab initio total-energy calculations using a plane-wave basis set",
+                "year": 1996
+              },
+              {
+                "id": "https://openalex.org/W2193795818",
+                "citedBy": 20,
+                "inPool": false,
+                "inRep": false,
+                "title": "First principles study on electrochemical and chemical stability of solid electrolyte–electrode interfaces in all-solid-state Li-ion batteries",
+                "year": 2016
+              }
+            ],
+            "cuproptosis": [
+              {
+                "id": "https://openalex.org/W1987704635",
+                "citedBy": 17,
+                "inPool": false,
+                "inRep": false,
+                "title": "Humans possess two mitochondrial ferredoxins, Fdx1 and Fdx2, with distinct roles in steroidogenesis, heme, and Fe/S cluster biosynthesis",
+                "year": 2010
+              },
+              {
+                "id": "https://openalex.org/W4392799685",
+                "citedBy": 15,
+                "inPool": false,
+                "inRep": false,
+                "title": "Targeting cuproplasia and cuproptosis in cancer",
+                "year": 2024
+              },
+              {
+                "id": "https://openalex.org/W2142043975",
+                "citedBy": 15,
+                "inPool": false,
+                "inRep": false,
+                "title": "Phase I Clinical Trial of STA-4783 in Combination with Paclitaxel in Patients with Refractory Solid Tumors",
+                "year": 2007
+              },
+              {
+                "id": "https://openalex.org/W2014912105",
+                "citedBy": 14,
+                "inPool": false,
+                "inRep": false,
+                "title": "Copper is required for oncogenic BRAF signalling and tumorigenesis",
+                "year": 2014
+              },
+              {
+                "id": "https://openalex.org/W2145030327",
+                "citedBy": 13,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy of Cancer: Current Status and Future Prospects",
+                "year": 2005
+              },
+              {
+                "id": "https://openalex.org/W2808702725",
+                "citedBy": 12,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron delivery agents for neutron capture therapy of cancer",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2924678213",
+                "citedBy": 12,
+                "inPool": false,
+                "inRep": false,
+                "title": "ATP7A delivers copper to the lysyl oxidase family of enzymes and promotes tumorigenesis and metastasis",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W3011699272",
+                "citedBy": 12,
+                "inPool": false,
+                "inRep": false,
+                "title": "Copper is an essential regulator of the autophagic kinases ULK1/2 to drive lung adenocarcinoma",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W4324129884",
+                "citedBy": 12,
+                "inPool": false,
+                "inRep": false,
+                "title": "Cuproptosis Induced by ROS Responsive Nanoparticles with Elesclomol and Copper Combined with αPD‐L1 for Enhanced Cancer Immunotherapy",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W4365479119",
+                "citedBy": 11,
+                "inPool": false,
+                "inRep": false,
+                "title": "Copper metabolism in cell death and autophagy",
+                "year": 2023
+              }
+            ],
+            "bnct": [
+              {
+                "id": "https://openalex.org/W2324739686",
+                "citedBy": 48,
+                "inPool": false,
+                "inRep": false,
+                "title": "Penetration of Brain and Brain Tumor. VII. Tumor-Binding Sulfhydryl Boron Compounds",
+                "year": 1967
+              },
+              {
+                "id": "https://openalex.org/W3078854008",
+                "citedBy": 45,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron neutron capture therapy: Current status and future perspectives",
+                "year": 2020
+              },
+              {
+                "id": "https://openalex.org/W2059589933",
+                "citedBy": 43,
+                "inPool": false,
+                "inRep": false,
+                "title": "TREATMENT OF MALIGNANT MELANOMA BY SINGLE THERMAL NEUTRON CAPTURE THERAPY WITH MELANOMA-SEEKING 10B-COMPOUND",
+                "year": 1989
+              },
+              {
+                "id": "https://openalex.org/W3128449717",
+                "citedBy": 42,
+                "inPool": false,
+                "inRep": false,
+                "title": "Biological effects and therapeutic possibilities of neutrons",
+                "year": 1936
+              },
+              {
+                "id": "https://openalex.org/W2013053295",
+                "citedBy": 33,
+                "inPool": false,
+                "inRep": false,
+                "title": "Effectiveness of BNCT for recurrent head and neck malignancies",
+                "year": 2004
+              },
+              {
+                "id": "https://openalex.org/W1977934288",
+                "citedBy": 33,
+                "inPool": false,
+                "inRep": false,
+                "title": "Clinical results of long-surviving brain tumor patients who underwent boron neutron capture therapy",
+                "year": 1994
+              },
+              {
+                "id": "https://openalex.org/W2090046394",
+                "citedBy": 32,
+                "inPool": false,
+                "inRep": false,
+                "title": "Survival benefit of Boron neutron capture therapy for recurrent malignant gliomas",
+                "year": 2008
+              },
+              {
+                "id": "https://openalex.org/W2103875971",
+                "citedBy": 32,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy of Brain Tumors: Clinical Trials at the Finnish Facility Using Boronophenylalanine",
+                "year": 2003
+              },
+              {
+                "id": "https://openalex.org/W2334892113",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Synthesis of Aromatic Boronic Acids. Aldehydo Boronic Acids and a Boronic Acid Analog of Tyrosine1",
+                "year": 1958
+              },
+              {
+                "id": "https://openalex.org/W2101339203",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Boron Neutron Capture Therapy for Glioblastoma Multiforme: Interim Results from the Phase I/II Dose-Escalation Studies",
+                "year": 1999
+              }
+            ],
+            "semaglutide": [
+              {
+                "id": "https://openalex.org/W2519510391",
+                "citedBy": 46,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W2425644022",
+                "citedBy": 37,
+                "inPool": false,
+                "inRep": false,
+                "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+                "year": 2016
+              },
+              {
+                "id": "https://openalex.org/W4388592674",
+                "citedBy": 31,
+                "inPool": false,
+                "inRep": false,
+                "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+                "year": 2023
+              },
+              {
+                "id": "https://openalex.org/W2948612418",
+                "citedBy": 28,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide and cardiovascular outcomes in type 2 diabetes (REWIND): a double-blind, randomised placebo-controlled trial",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W4206445899",
+                "citedBy": 22,
+                "inPool": false,
+                "inRep": false,
+                "title": "Oral Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2282578582",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Lixisenatide in Patients with Type 2 Diabetes and Acute Coronary Syndrome",
+                "year": 2015
+              },
+              {
+                "id": "https://openalex.org/W2894746763",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Albiglutide and cardiovascular outcomes in patients with type 2 diabetes and cardiovascular disease (Harmony Outcomes): a double-blind, randomised placebo-controlled trial",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2808008353",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide versus insulin glargine in patients with type 2 diabetes and moderate-to-severe chronic kidney disease (AWARD-7): a multicentre, open-label, randomised trial",
+                "year": 2018
+              },
+              {
+                "id": "https://openalex.org/W2948519518",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Dulaglutide and renal outcomes in type 2 diabetes: an exploratory analysis of the REWIND randomised, placebo-controlled trial",
+                "year": 2019
+              },
+              {
+                "id": "https://openalex.org/W2939222610",
+                "citedBy": 21,
+                "inPool": false,
+                "inRep": false,
+                "title": "Canagliflozin and Renal Outcomes in Type 2 Diabetes and Nephropathy",
+                "year": 2019
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

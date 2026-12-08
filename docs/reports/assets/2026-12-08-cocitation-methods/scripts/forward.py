@@ -1,18 +1,20 @@
 import json, math, re, sys, time, collections, sqlite3, urllib.request, urllib.parse
-sys.path.insert(0,".")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db, openalex_key
 import methods as M
 from methods import R, counts, meta, norm
 from topics_r import TOPICS_R
-LMR=json.load(open("landmarks_r.json"))
-db=sqlite3.connect("file:/private/tmp/claude-501/s/189576029245/scratchpad/iso/data/app.db?mode=ro&immutable=1",uri=True)
-KEY=[x for x in json.loads(db.execute("select payload from settings").fetchone()[0])["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+LMR=json.load(open(data_path("landmarks_r.json")))
+db=open_db()
+KEY=openalex_key(db)
 def get(u):
     for a in range(6):
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"research-client/1.0","Authorization":"Bearer "+KEY}),timeout=60))
         except Exception: time.sleep(3*(a+1))
     return {"results":[]}
 SINCE=2023
-try: FC=json.load(open("forward_cache.json"))
+try: FC=json.load(open(data_path("forward_cache.json")))
 except Exception: FC={}
 def citers(seed,kw=None,depth=200):
     key=f"{seed}|{kw}|{depth}"
@@ -22,7 +24,7 @@ def citers(seed,kw=None,depth=200):
     r=get("https://api.openalex.org/works?"+urllib.parse.urlencode({"filter":f,"per-page":min(depth,200),"sort":"cited_by_count:desc","select":"id,title,publication_year,cited_by_count,referenced_works"}))
     FC[key]=r["results"]; time.sleep(.2); return FC[key]
 def load_r(name):
-    pool=json.load(open(f"pools_r/{name}.json")); pool.sort(key=lambda c:c["rank"])
+    pool=json.load(open(data_path("pools_r", f"{name}.json"))); pool.sort(key=lambda c:c["rank"])
     cites=[]; pool_ids={}
     for pos,c in enumerate(pool):
         e=R["refs"].get((c.get("doi") or "").lower())
@@ -89,6 +91,6 @@ if __name__=="__main__":
             for w in picks:
                 t=meta(w).get("title") or "?"; star="★" if (any(w==oa for oa,_ in lms) or norm(t) in {x for _,x in lms}) else " "
                 print(f"     {star} {meta(w).get('year')} 被引{str(meta(w).get('cites')):>5} {t[:72]}")
-    json.dump(FC,open("forward_cache.json","w"))
+    json.dump(FC,open(data_path("forward_cache.json"),"w"))
     print(f"\n==== 汇总：8 题共 {sum(len(v) for v in LMR.values())} 篇关键近期研究，其中 {need_total} 篇不在相关度前10；不用路径时有关键研究进前10的题 {base_topics}/8 ====")
     for m,(f,t,p,_) in tot.items(): print(f"{m:22} 新增关键近期研究 {f:>2} | 有关键研究进前10的题 {t}/8 | 平均选出 {p/8:.1f}")

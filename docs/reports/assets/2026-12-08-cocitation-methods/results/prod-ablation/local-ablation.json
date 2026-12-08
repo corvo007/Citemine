@@ -1,0 +1,869 @@
+{
+  "generatedAt": "2026-12-08T13:27:48.004Z",
+  "config": {
+    "reranker": "Qwen/Qwen3-Reranker-8B",
+    "topN": 100,
+    "answerPassages": 60,
+    "maxCandidates": 50,
+    "minRerankScore": 0.05,
+    "rrfK": 60
+  },
+  "entityFtsDelta": {
+    "questionsWithEntityHits": 39,
+    "entityFtsChangedTop60Slots": 16,
+    "entityFtsGainedDirectSlots": 0,
+    "entityFtsLostDirectSlots": 0
+  },
+  "metrics": {
+    "full": {
+      "top10": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 10,
+          "totalSlots": 420,
+          "labeledSlots": 370,
+          "unlabeledSlots": 50,
+          "grade2Count": 166,
+          "grade1Count": 123,
+          "directRate": 44.9,
+          "directPapersPerQ": 3.21
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 10,
+          "totalSlots": 260,
+          "labeledSlots": 226,
+          "unlabeledSlots": 34,
+          "grade2Count": 125,
+          "grade1Count": 63,
+          "directRate": 55.3,
+          "directPapersPerQ": 4.04
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 10,
+          "totalSlots": 160,
+          "labeledSlots": 144,
+          "unlabeledSlots": 16,
+          "grade2Count": 41,
+          "grade1Count": 60,
+          "directRate": 28.5,
+          "directPapersPerQ": 1.88
+        }
+      },
+      "top30": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 30,
+          "totalSlots": 1203,
+          "labeledSlots": 941,
+          "unlabeledSlots": 262,
+          "grade2Count": 289,
+          "grade1Count": 356,
+          "directRate": 30.7,
+          "directPapersPerQ": 5.57
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 30,
+          "totalSlots": 741,
+          "labeledSlots": 582,
+          "unlabeledSlots": 159,
+          "grade2Count": 247,
+          "grade1Count": 199,
+          "directRate": 42.4,
+          "directPapersPerQ": 7.81
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 30,
+          "totalSlots": 462,
+          "labeledSlots": 359,
+          "unlabeledSlots": 103,
+          "grade2Count": 42,
+          "grade1Count": 157,
+          "directRate": 11.7,
+          "directPapersPerQ": 1.94
+        }
+      },
+      "top60": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 60,
+          "totalSlots": 1941,
+          "labeledSlots": 995,
+          "unlabeledSlots": 946,
+          "grade2Count": 295,
+          "grade1Count": 371,
+          "directRate": 29.6,
+          "directPapersPerQ": 5.69
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 60,
+          "totalSlots": 1203,
+          "labeledSlots": 607,
+          "unlabeledSlots": 596,
+          "grade2Count": 253,
+          "grade1Count": 209,
+          "directRate": 41.7,
+          "directPapersPerQ": 8
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 60,
+          "totalSlots": 738,
+          "labeledSlots": 388,
+          "unlabeledSlots": 350,
+          "grade2Count": 42,
+          "grade1Count": 162,
+          "directRate": 10.8,
+          "directPapersPerQ": 1.94
+        }
+      }
+    },
+    "no_entity_fts": {
+      "top10": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 10,
+          "totalSlots": 420,
+          "labeledSlots": 370,
+          "unlabeledSlots": 50,
+          "grade2Count": 166,
+          "grade1Count": 123,
+          "directRate": 44.9,
+          "directPapersPerQ": 3.21
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 10,
+          "totalSlots": 260,
+          "labeledSlots": 226,
+          "unlabeledSlots": 34,
+          "grade2Count": 125,
+          "grade1Count": 63,
+          "directRate": 55.3,
+          "directPapersPerQ": 4.04
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 10,
+          "totalSlots": 160,
+          "labeledSlots": 144,
+          "unlabeledSlots": 16,
+          "grade2Count": 41,
+          "grade1Count": 60,
+          "directRate": 28.5,
+          "directPapersPerQ": 1.88
+        }
+      },
+      "top30": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 30,
+          "totalSlots": 1203,
+          "labeledSlots": 940,
+          "unlabeledSlots": 263,
+          "grade2Count": 289,
+          "grade1Count": 355,
+          "directRate": 30.7,
+          "directPapersPerQ": 5.57
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 30,
+          "totalSlots": 741,
+          "labeledSlots": 581,
+          "unlabeledSlots": 160,
+          "grade2Count": 247,
+          "grade1Count": 198,
+          "directRate": 42.5,
+          "directPapersPerQ": 7.81
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 30,
+          "totalSlots": 462,
+          "labeledSlots": 359,
+          "unlabeledSlots": 103,
+          "grade2Count": 42,
+          "grade1Count": 157,
+          "directRate": 11.7,
+          "directPapersPerQ": 1.94
+        }
+      },
+      "top60": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 60,
+          "totalSlots": 1930,
+          "labeledSlots": 992,
+          "unlabeledSlots": 938,
+          "grade2Count": 295,
+          "grade1Count": 368,
+          "directRate": 29.7,
+          "directPapersPerQ": 5.69
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 60,
+          "totalSlots": 1194,
+          "labeledSlots": 606,
+          "unlabeledSlots": 588,
+          "grade2Count": 253,
+          "grade1Count": 208,
+          "directRate": 41.7,
+          "directPapersPerQ": 8
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 60,
+          "totalSlots": 736,
+          "labeledSlots": 386,
+          "unlabeledSlots": 350,
+          "grade2Count": 42,
+          "grade1Count": 160,
+          "directRate": 10.9,
+          "directPapersPerQ": 1.94
+        }
+      }
+    },
+    "fts_only": {
+      "top10": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 10,
+          "totalSlots": 416,
+          "labeledSlots": 343,
+          "unlabeledSlots": 73,
+          "grade2Count": 148,
+          "grade1Count": 120,
+          "directRate": 43.1,
+          "directPapersPerQ": 2.88
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 10,
+          "totalSlots": 260,
+          "labeledSlots": 209,
+          "unlabeledSlots": 51,
+          "grade2Count": 111,
+          "grade1Count": 63,
+          "directRate": 53.1,
+          "directPapersPerQ": 3.62
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 10,
+          "totalSlots": 156,
+          "labeledSlots": 134,
+          "unlabeledSlots": 22,
+          "grade2Count": 37,
+          "grade1Count": 57,
+          "directRate": 27.6,
+          "directPapersPerQ": 1.69
+        }
+      },
+      "top30": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 30,
+          "totalSlots": 1106,
+          "labeledSlots": 679,
+          "unlabeledSlots": 427,
+          "grade2Count": 205,
+          "grade1Count": 256,
+          "directRate": 30.2,
+          "directPapersPerQ": 3.98
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 30,
+          "totalSlots": 693,
+          "labeledSlots": 408,
+          "unlabeledSlots": 285,
+          "grade2Count": 167,
+          "grade1Count": 131,
+          "directRate": 40.9,
+          "directPapersPerQ": 5.35
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 30,
+          "totalSlots": 413,
+          "labeledSlots": 271,
+          "unlabeledSlots": 142,
+          "grade2Count": 38,
+          "grade1Count": 125,
+          "directRate": 14,
+          "directPapersPerQ": 1.75
+        }
+      },
+      "top60": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 60,
+          "totalSlots": 1659,
+          "labeledSlots": 695,
+          "unlabeledSlots": 964,
+          "grade2Count": 206,
+          "grade1Count": 261,
+          "directRate": 29.6,
+          "directPapersPerQ": 4
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 60,
+          "totalSlots": 1060,
+          "labeledSlots": 415,
+          "unlabeledSlots": 645,
+          "grade2Count": 168,
+          "grade1Count": 136,
+          "directRate": 40.5,
+          "directPapersPerQ": 5.38
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 60,
+          "totalSlots": 599,
+          "labeledSlots": 280,
+          "unlabeledSlots": 319,
+          "grade2Count": 38,
+          "grade1Count": 125,
+          "directRate": 13.6,
+          "directPapersPerQ": 1.75
+        }
+      }
+    },
+    "ann_only": {
+      "top10": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 10,
+          "totalSlots": 407,
+          "labeledSlots": 346,
+          "unlabeledSlots": 61,
+          "grade2Count": 155,
+          "grade1Count": 127,
+          "directRate": 44.8,
+          "directPapersPerQ": 2.9
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 10,
+          "totalSlots": 252,
+          "labeledSlots": 211,
+          "unlabeledSlots": 41,
+          "grade2Count": 119,
+          "grade1Count": 66,
+          "directRate": 56.4,
+          "directPapersPerQ": 3.73
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 10,
+          "totalSlots": 155,
+          "labeledSlots": 135,
+          "unlabeledSlots": 20,
+          "grade2Count": 36,
+          "grade1Count": 61,
+          "directRate": 26.7,
+          "directPapersPerQ": 1.56
+        }
+      },
+      "top30": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 30,
+          "totalSlots": 943,
+          "labeledSlots": 563,
+          "unlabeledSlots": 380,
+          "grade2Count": 216,
+          "grade1Count": 212,
+          "directRate": 38.4,
+          "directPapersPerQ": 4.02
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 30,
+          "totalSlots": 597,
+          "labeledSlots": 355,
+          "unlabeledSlots": 242,
+          "grade2Count": 180,
+          "grade1Count": 126,
+          "directRate": 50.7,
+          "directPapersPerQ": 5.54
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 30,
+          "totalSlots": 346,
+          "labeledSlots": 208,
+          "unlabeledSlots": 138,
+          "grade2Count": 36,
+          "grade1Count": 86,
+          "directRate": 17.3,
+          "directPapersPerQ": 1.56
+        }
+      },
+      "top60": {
+        "all": {
+          "questions": 42,
+          "topKLimit": 60,
+          "totalSlots": 1177,
+          "labeledSlots": 565,
+          "unlabeledSlots": 612,
+          "grade2Count": 216,
+          "grade1Count": 212,
+          "directRate": 38.2,
+          "directPapersPerQ": 4.02
+        },
+        "dev": {
+          "questions": 26,
+          "topKLimit": 60,
+          "totalSlots": 742,
+          "labeledSlots": 355,
+          "unlabeledSlots": 387,
+          "grade2Count": 180,
+          "grade1Count": 126,
+          "directRate": 50.7,
+          "directPapersPerQ": 5.54
+        },
+        "hard": {
+          "questions": 16,
+          "topKLimit": 60,
+          "totalSlots": 435,
+          "labeledSlots": 210,
+          "unlabeledSlots": 225,
+          "grade2Count": 36,
+          "grade1Count": 86,
+          "directRate": 17.1,
+          "directPapersPerQ": 1.56
+        }
+      }
+    }
+  },
+  "perQuestionSummary": [
+    {
+      "questionId": "q01",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 15,
+      "noEntDirect60": 15,
+      "ftsOnlyDirect60": 7,
+      "annOnlyDirect60": 8
+    },
+    {
+      "questionId": "q02",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 1,
+      "noEntDirect60": 1,
+      "ftsOnlyDirect60": 1,
+      "annOnlyDirect60": 1
+    },
+    {
+      "questionId": "q03",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 1,
+      "noEntDirect60": 1,
+      "ftsOnlyDirect60": 0,
+      "annOnlyDirect60": 1
+    },
+    {
+      "questionId": "q04",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 19,
+      "noEntDirect60": 19,
+      "ftsOnlyDirect60": 9,
+      "annOnlyDirect60": 16
+    },
+    {
+      "questionId": "q05",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 2,
+      "noEntDirect60": 2,
+      "ftsOnlyDirect60": 2,
+      "annOnlyDirect60": 2
+    },
+    {
+      "questionId": "q06",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 23,
+      "noEntDirect60": 23,
+      "ftsOnlyDirect60": 21,
+      "annOnlyDirect60": 14
+    },
+    {
+      "questionId": "q07",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 25,
+      "noEntDirect60": 25,
+      "ftsOnlyDirect60": 22,
+      "annOnlyDirect60": 18
+    },
+    {
+      "questionId": "q08",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 7,
+      "noEntDirect60": 7,
+      "ftsOnlyDirect60": 6,
+      "annOnlyDirect60": 5
+    },
+    {
+      "questionId": "q09",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 7,
+      "noEntDirect60": 7,
+      "ftsOnlyDirect60": 4,
+      "annOnlyDirect60": 6
+    },
+    {
+      "questionId": "q10",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 16,
+      "noEntDirect60": 16,
+      "ftsOnlyDirect60": 16,
+      "annOnlyDirect60": 3
+    },
+    {
+      "questionId": "q11",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 3,
+      "noEntDirect60": 3,
+      "ftsOnlyDirect60": 2,
+      "annOnlyDirect60": 2
+    },
+    {
+      "questionId": "q12",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 11,
+      "noEntDirect60": 11,
+      "ftsOnlyDirect60": 10,
+      "annOnlyDirect60": 8
+    },
+    {
+      "questionId": "q13",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 9,
+      "noEntDirect60": 9,
+      "ftsOnlyDirect60": 3,
+      "annOnlyDirect60": 8
+    },
+    {
+      "questionId": "q14",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 47,
+      "fullDirect60": 0,
+      "noEntDirect60": 0,
+      "ftsOnlyDirect60": 0,
+      "annOnlyDirect60": 0
+    },
+    {
+      "questionId": "q15",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 0,
+      "fullDirect60": 13,
+      "noEntDirect60": 13,
+      "ftsOnlyDirect60": 7,
+      "annOnlyDirect60": 12
+    },
+    {
+      "questionId": "q16",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 23,
+      "noEntDirect60": 23,
+      "ftsOnlyDirect60": 10,
+      "annOnlyDirect60": 19
+    },
+    {
+      "questionId": "q17",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 2,
+      "noEntDirect60": 2,
+      "ftsOnlyDirect60": 2,
+      "annOnlyDirect60": 2
+    },
+    {
+      "questionId": "q18",
+      "set": "dev",
+      "conceptCount": 2,
+      "entityFtsHits": 50,
+      "fullDirect60": 10,
+      "noEntDirect60": 10,
+      "ftsOnlyDirect60": 6,
+      "annOnlyDirect60": 7
+    },
+    {
+      "questionId": "q19",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 2,
+      "noEntDirect60": 2,
+      "ftsOnlyDirect60": 2,
+      "annOnlyDirect60": 2
+    },
+    {
+      "questionId": "q20",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 19,
+      "noEntDirect60": 19,
+      "ftsOnlyDirect60": 4,
+      "annOnlyDirect60": 18
+    },
+    {
+      "questionId": "q21",
+      "set": "dev",
+      "conceptCount": 2,
+      "entityFtsHits": 50,
+      "fullDirect60": 3,
+      "noEntDirect60": 3,
+      "ftsOnlyDirect60": 1,
+      "annOnlyDirect60": 3
+    },
+    {
+      "questionId": "q22",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 5,
+      "noEntDirect60": 5,
+      "ftsOnlyDirect60": 4,
+      "annOnlyDirect60": 4
+    },
+    {
+      "questionId": "q23",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 12,
+      "noEntDirect60": 12,
+      "ftsOnlyDirect60": 11,
+      "annOnlyDirect60": 5
+    },
+    {
+      "questionId": "q24",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 4,
+      "noEntDirect60": 4,
+      "ftsOnlyDirect60": 4,
+      "annOnlyDirect60": 1
+    },
+    {
+      "questionId": "q25",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 18,
+      "noEntDirect60": 18,
+      "ftsOnlyDirect60": 11,
+      "annOnlyDirect60": 13
+    },
+    {
+      "questionId": "q26",
+      "set": "dev",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 3,
+      "noEntDirect60": 3,
+      "ftsOnlyDirect60": 3,
+      "annOnlyDirect60": 2
+    },
+    {
+      "questionId": "h01",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 1,
+      "noEntDirect60": 1,
+      "ftsOnlyDirect60": 1,
+      "annOnlyDirect60": 1
+    },
+    {
+      "questionId": "h02",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 1,
+      "noEntDirect60": 1,
+      "ftsOnlyDirect60": 1,
+      "annOnlyDirect60": 1
+    },
+    {
+      "questionId": "h03",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 4,
+      "noEntDirect60": 4,
+      "ftsOnlyDirect60": 2,
+      "annOnlyDirect60": 4
+    },
+    {
+      "questionId": "h04",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 5,
+      "noEntDirect60": 5,
+      "ftsOnlyDirect60": 5,
+      "annOnlyDirect60": 3
+    },
+    {
+      "questionId": "h05",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 4,
+      "noEntDirect60": 4,
+      "ftsOnlyDirect60": 4,
+      "annOnlyDirect60": 3
+    },
+    {
+      "questionId": "h06",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 0,
+      "fullDirect60": 4,
+      "noEntDirect60": 4,
+      "ftsOnlyDirect60": 3,
+      "annOnlyDirect60": 3
+    },
+    {
+      "questionId": "h07",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 5,
+      "fullDirect60": 4,
+      "noEntDirect60": 4,
+      "ftsOnlyDirect60": 4,
+      "annOnlyDirect60": 3
+    },
+    {
+      "questionId": "h08",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 0,
+      "noEntDirect60": 0,
+      "ftsOnlyDirect60": 0,
+      "annOnlyDirect60": 0
+    },
+    {
+      "questionId": "h09",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 2,
+      "noEntDirect60": 2,
+      "ftsOnlyDirect60": 2,
+      "annOnlyDirect60": 2
+    },
+    {
+      "questionId": "h10",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 3,
+      "noEntDirect60": 3,
+      "ftsOnlyDirect60": 3,
+      "annOnlyDirect60": 3
+    },
+    {
+      "questionId": "h11",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 5,
+      "noEntDirect60": 5,
+      "ftsOnlyDirect60": 5,
+      "annOnlyDirect60": 5
+    },
+    {
+      "questionId": "h12",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 2,
+      "noEntDirect60": 2,
+      "ftsOnlyDirect60": 2,
+      "annOnlyDirect60": 2
+    },
+    {
+      "questionId": "h13",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 0,
+      "noEntDirect60": 0,
+      "ftsOnlyDirect60": 0,
+      "annOnlyDirect60": 0
+    },
+    {
+      "questionId": "h14",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 32,
+      "fullDirect60": 1,
+      "noEntDirect60": 1,
+      "ftsOnlyDirect60": 0,
+      "annOnlyDirect60": 1
+    },
+    {
+      "questionId": "h15",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 0,
+      "fullDirect60": 2,
+      "noEntDirect60": 2,
+      "ftsOnlyDirect60": 2,
+      "annOnlyDirect60": 2
+    },
+    {
+      "questionId": "h16",
+      "set": "hard",
+      "conceptCount": 3,
+      "entityFtsHits": 50,
+      "fullDirect60": 4,
+      "noEntDirect60": 4,
+      "ftsOnlyDirect60": 4,
+      "annOnlyDirect60": 3
+    }
+  ]
+}

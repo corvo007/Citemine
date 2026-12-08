@@ -1,0 +1,778 @@
+{
+ "nodes": [
+  {
+   "id": "n_fdx1",
+   "label": "FDX1",
+   "zone": "z1"
+  },
+  {
+   "id": "n_liAS",
+   "label": "硫辛酸合酶",
+   "zone": "z1"
+  },
+  {
+   "id": "n_lipoylation",
+   "label": "蛋白脂酰化",
+   "zone": "z1"
+  },
+  {
+   "id": "n_dlat_oligomer",
+   "label": "DLAT寡聚",
+   "zone": "z1"
+  },
+  {
+   "id": "n_fes_cluster",
+   "label": "铁硫簇丢失",
+   "zone": "z1"
+  },
+  {
+   "id": "n_hsp70",
+   "label": "HSP70诱导",
+   "zone": "z1"
+  },
+  {
+   "id": "n_cu_reduction",
+   "label": "Cu(II)还原",
+   "zone": "z1"
+  },
+  {
+   "id": "n_dld",
+   "label": "DLD供体",
+   "zone": "z1"
+  },
+  {
+   "id": "n_paraptosis",
+   "label": "副凋亡",
+   "zone": "z2"
+  },
+  {
+   "id": "n_calpain",
+   "label": "钙蛋白酶",
+   "zone": "z2"
+  },
+  {
+   "id": "n_npl4",
+   "label": "NPL4旁路",
+   "zone": "z2"
+  },
+  {
+   "id": "n_cu_ratio",
+   "label": "铜载体摩尔比",
+   "zone": "z2"
+  },
+  {
+   "id": "n_ic50",
+   "label": "离子载体浓度",
+   "zone": "z2"
+  },
+  {
+   "id": "n_respiration",
+   "label": "呼吸依赖",
+   "zone": "z3"
+  },
+  {
+   "id": "n_arid1a",
+   "label": "ARID1A缺失",
+   "zone": "z3"
+  },
+  {
+   "id": "n_sf3b1",
+   "label": "SF3B1突变",
+   "zone": "z3"
+  },
+  {
+   "id": "n_atp7b",
+   "label": "ATP7B外排",
+   "zone": "z3"
+  },
+  {
+   "id": "n_slc31a1",
+   "label": "SLC31A1导入",
+   "zone": "z3"
+  },
+  {
+   "id": "n_hypoxia",
+   "label": "低氧",
+   "zone": "z3"
+  },
+  {
+   "id": "n_elesclomol",
+   "label": "Elesclomol",
+   "zone": "z4"
+  },
+  {
+   "id": "n_ldh",
+   "label": "LDH分层",
+   "zone": "z4"
+  },
+  {
+   "id": "n_symmetry",
+   "label": "SYMMETRY失败",
+   "zone": "z4"
+  },
+  {
+   "id": "n_ovarian",
+   "label": "卵巢二期阴性",
+   "zone": "z4"
+  },
+  {
+   "id": "n_eo3001",
+   "label": "EO3001设计态",
+   "zone": "z4"
+  },
+  {
+   "id": "n_biomarker_gap",
+   "label": "标志物缺口",
+   "zone": "z4"
+  },
+  {
+   "id": "n_ttm",
+   "label": "四硫钼酸盐",
+   "zone": "z5"
+  },
+  {
+   "id": "n_cuproplasia",
+   "label": "铜增生",
+   "zone": "z5"
+  }
+ ],
+ "zones": [
+  {
+   "id": "z1",
+   "title": "分子执行链"
+  },
+  {
+   "id": "z2",
+   "title": "归因分歧与化学计量"
+  },
+  {
+   "id": "z3",
+   "title": "肿瘤选择规则"
+  },
+  {
+   "id": "z4",
+   "title": "临床转化与标志物"
+  },
+  {
+   "id": "z5",
+   "title": "治疗窗与反向策略"
+  }
+ ],
+ "edges": [
+  {
+   "id": "e1",
+   "s": "n_fdx1",
+   "t": "n_cu_reduction",
+   "rel": "还原Cu(II)",
+   "kind": "support",
+   "tier": "纯化蛋白重构与敲除回补",
+   "claim": "FDX1把离子载体携带的Cu(II)还原为Cu(I)，使铜释放进入线粒体基质。",
+   "cond": "需FDXR与NADPH参与；存在非FDX1依赖的替代途径",
+   "refs": [
+    1,
+    2
+   ],
+   "quote": "在毒素一侧，它把离子载体携带的Cu(II)还原为Cu(I)，使铜从高亲和力螯合物中释放并进入线粒体基质[1][2]"
+  },
+  {
+   "id": "e2",
+   "s": "n_fdx1",
+   "t": "n_liAS",
+   "rel": "直接结合供电子",
+   "kind": "support",
+   "tier": "纯化重构加回补；互作KD约6 μM",
+   "claim": "FDX1与LIAS直接结合并作为其专职电子供体启动脂酰化反应。",
+   "cond": "严格厌氧重构体系；细胞内结合可被FDX1敲除消除",
+   "refs": [
+    19,
+    25
+   ],
+   "quote": "FDX1与LIAS的互作以约6 μM的解离常数测得，并与GCSH、LIPT1共沉降[25]"
+  },
+  {
+   "id": "e3",
+   "s": "n_liAS",
+   "t": "n_lipoylation",
+   "rel": "催化硫辛酰化",
+   "kind": "support",
+   "tier": "结构解析与体外重构",
+   "claim": "LIAS在C6与C8两次插入硫原子，完成脂酰基装配。",
+   "cond": "需FDX1供电子；哺乳动物不能利用外源硫辛酸",
+   "refs": [
+    23,
+    24
+   ],
+   "quote": "由LIPT2转移至H蛋白（GCSH）的Lys107，再由硫辛酸合酶（LIAS）在C6与C8两次插入硫原子，最后由LIPT1把成熟脂酰基分发给2-氧酸脱氢酶复合体的E2亚基[23]"
+  },
+  {
+   "id": "e4",
+   "s": "n_lipoylation",
+   "t": "n_dlat_oligomer",
+   "rel": "提供铜结合底物",
+   "kind": "support",
+   "tier": "纯化蛋白结合实验与敲除回补",
+   "claim": "脂酰化DLAT的硫辛酰基是铜的直接配位位点，脂酰化缺失则寡聚消失。",
+   "cond": "铜以10^-17量级解离常数结合游离硫辛酸",
+   "refs": [
+    2
+   ],
+   "quote": "铜以10^-17量级的解离常数结合游离硫辛酸，纯化的DLAT与DLST结合载铜树脂而不结合钴、镍树脂，FDX1缺失使硫辛酰化消失后该结合随之丧失，据此把硫辛酰基确定为直接的铜配位位点[2]"
+  },
+  {
+   "id": "e5",
+   "s": "n_dlat_oligomer",
+   "t": "n_fes_cluster",
+   "rel": "伴随下游事件",
+   "kind": "support",
+   "tier": "质谱共现观察，依赖FDX1",
+   "claim": "DLAT寡聚后出现铁硫簇蛋白广泛丢失，但因果地位未定。",
+   "cond": "原始作者自陈是否参与死亡仍待确定",
+   "refs": [
+    2
+   ],
+   "quote": "铸造论文在铜离子载体处理后以质谱观察到铁硫簇蛋白的广泛丢失，且该丢失依赖FDX1，作者随即在正文中写下限定条件：这类丢失是否参与死亡表型“仍待确定”[2]"
+  },
+  {
+   "id": "e6",
+   "s": "n_fes_cluster",
+   "t": "n_lipoylation",
+   "rel": "混杂因果",
+   "kind": "contested",
+   "tier": "机制推断，无独立干预",
+   "claim": "硫辛酸合酶自身依赖铁硫簇，铁硫簇丢失既是后果也可能是上游条件。",
+   "cond": "任何单一方向解读都无法自证",
+   "refs": [
+    3,
+    7
+   ],
+   "quote": "硫辛酸合酶本身就是依赖[4Fe-4S]簇的自由基SAM酶[3]，铁硫簇稳态一旦扰动，脂酰化能力随之改变，于是铁硫簇信号既是可能的下游后果，也是上游的必要条件，任何单一方向的解读都无法自证"
+  },
+  {
+   "id": "e7",
+   "s": "n_hsp70",
+   "t": "n_dlat_oligomer",
+   "rel": "上游缓冲保护",
+   "kind": "support",
+   "tier": "HSF1过表达/抑制，非HSP70直接扰动",
+   "claim": "分子伴侣容量是抑制DLAT寡聚的上游保护项，而非执行子。",
+   "cond": "HSF1保护同时伴随铜蓄积下降；实验铜浓度远高于FDX1依赖窗口",
+   "refs": [
+    30
+   ],
+   "quote": "过表达HSF1降低细胞内铜蓄积[30]，同时逆转铜引起的DLAT脂酰化下降与寡聚化、减少去污剂不溶DLAT并增强HSF1与DLAT的结合[30]"
+  },
+  {
+   "id": "e8",
+   "s": "n_hsp70",
+   "t": "n_dlat_oligomer",
+   "rel": "缺少功能扰动",
+   "kind": "gap",
+   "tier": "仅有共现标记，无HSP70本身遗传操作",
+   "claim": "HSP70诱导迄今只有共现证据，缺少针对其本身的功能缺失或获得实验。",
+   "cond": "唯一遗传操作作用于上游转录因子HSF1",
+   "refs": [
+    2,
+    29
+   ],
+   "quote": "语料中没有针对HSP70本身的功能缺失或获得性实验，唯一可用的基因操作作用在其上游转录因子"
+  },
+  {
+   "id": "e9",
+   "s": "n_dld",
+   "t": "n_liAS",
+   "rel": "替代供电子",
+   "kind": "support",
+   "tier": "纯化体系替代与敲除过表达",
+   "claim": "DLD可在纯化体系中替代FDXR支持LIAS反应，构成第二条供体通路。",
+   "cond": "体外直接结合未被TRIC检出；相对贡献随细胞类型变动",
+   "refs": [
+    1
+   ],
+   "quote": "敲除DLD使JHH7细胞脂酰化下降约四倍，过表达DLD使铜离子载体敏感性提高约两倍而过表达FDXR无此效果，纯化体系中DLD亦可替代FDXR支持LIAS反应[1]"
+  },
+  {
+   "id": "e10",
+   "s": "n_ic50",
+   "t": "n_dlat_oligomer",
+   "rel": "设定浓度窗口",
+   "kind": "support",
+   "tier": "原始剂量反应与作者自陈",
+   "claim": "elesclomol超过40 nM时FDX1与脂酰化关联消失，可能源于脱靶机制。",
+   "cond": "两小时脉冲、铜与药物1:1",
+   "refs": [
+    2
+   ],
+   "quote": "作者随后自陈，FDX1表达与蛋白硫辛酰化同铜致死亡的强关联在elesclomol超过40 nM时消失，可能源于脱靶机制，并把文献中互相冲突的作用机制明确归因于此[2]"
+  },
+  {
+   "id": "e11",
+   "s": "n_cu_ratio",
+   "t": "n_paraptosis",
+   "rel": "高摩尔比转向",
+   "kind": "support",
+   "tier": "细胞模型对比，单一研究",
+   "claim": "铜相对载体摩尔过量时，铁死亡抑制剂可挽救，归属转向铜洪泛相关死亡。",
+   "cond": "20 nM elesclomol配2 µM CuCl₂约百倍过量",
+   "refs": [
+    34
+   ],
+   "quote": "结直肠癌细胞的工作用20 nM elesclomol 配2 µM CuCl₂，即约百倍摩尔过量，此时铁抑素-1、liproxstatin-1与去铁胺都能挽救，而同一批细胞单用elesclomol只经铜非依赖的ATP7A降解延缓增殖，铁死亡抑制剂对其无效[34]"
+  },
+  {
+   "id": "e12",
+   "s": "n_cu_ratio",
+   "t": "n_calpain",
+   "rel": "高摩尔比转向",
+   "kind": "support",
+   "tier": "单一细胞系研究",
+   "claim": "50 nM elesclomol配1 µM CuCl₂时钙蛋白酶抑制剂PD150606可挽救。",
+   "cond": "约二十倍摩尔过量；同等浓度CuCl₂单用不致死",
+   "refs": [
+    33
+   ],
+   "quote": "该研究的暴露为50 nM elesclomol配1 µM CuCl₂，同时越过浓度阈值与外加铜的摩尔过量，因此它与低剂量1:1条件下的结果分属不同象限，不构成同一实验条件下的对立结论[33]"
+  },
+  {
+   "id": "e13",
+   "s": "n_paraptosis",
+   "t": "n_calpain",
+   "rel": "共享负性判据",
+   "kind": "contested",
+   "tier": "两项独立研究，同一细胞系",
+   "claim": "副凋亡与钙蛋白酶依赖死亡共享同一套负性抑制剂谱，归属取决于化学条件。",
+   "cond": "需检测去污剂不溶DLAT与FDX1扰动方可区分",
+   "refs": [
+    33
+   ],
+   "quote": "elesclomol-铜处理的HT-1080（恰是Tardito等使用的同一细胞系）出现透射电镜下内质网扩张与核周线粒体聚集，zVAD-fmk、ferrostatin-1、necrostatin-1与wortmannin全部无效，TTM完全逆转，而选择性钙蛋白酶抑制剂PD150606既阻断α-血影蛋白（α-fodrin）切割又挽救存活并消除空泡，非选择性VDAC1寡聚抑制剂DIDS同样挽救，钙螯合剂BAPTA-AM则无效[33]。"
+  },
+  {
+   "id": "e14",
+   "s": "n_npl4",
+   "t": "n_paraptosis",
+   "rel": "独立旁路",
+   "kind": "support",
+   "tier": "扰动加回补，锌指突变模拟药物",
+   "claim": "二硫仑-铜经NPL4锌指聚集阻断p97，属独立铜相关蛋白毒性通路。",
+   "cond": "胞质释放Cu(II)，靶向锌指半胱氨酸与组氨酸",
+   "refs": [
+    37,
+    38
+   ],
+   "quote": "释放出的铜作用于p97分离酶接头蛋白NPL4的锌指结构，使NPL4迅速聚集并固定，同时把p97拖入聚集体，锁死该复合体行使底物解折叠所必需的三态构象摆动，从而在蛋白酶体之前阻断泛素化蛋白降解，造成多泛素化蛋白蓄积与热休克、未折叠蛋白反应[37][38]。"
+  },
+  {
+   "id": "e15",
+   "s": "n_npl4",
+   "t": "n_dlat_oligomer",
+   "rel": "不依赖脂酰化学",
+   "kind": "refute",
+   "tier": "证据结构核对，未检测DLAT寡聚",
+   "claim": "二硫仑-铜的肝细胞癌研究未检测DLAT寡聚，且FDX1下调方向与定义前提相反。",
+   "cond": "该文以铁硫簇下降与FDX1下调作正面归属",
+   "refs": [
+    39,
+    3
+   ],
+   "quote": "但用于正面归属的指标只有铁硫簇蛋白下降与FDX1下调[39]。按领域现行的分级标准，铁硫簇丢失属相关特征而非既定执行通路，其表达类读出本身不具判别力，唯一相对特异的执行印记是铜依赖、螯合可逆的DLAT二硫键寡聚[3][26][21]"
+  },
+  {
+   "id": "e16",
+   "s": "n_respiration",
+   "t": "n_dlat_oligomer",
+   "rel": "增强敏感性",
+   "kind": "support",
+   "tier": "多个细胞模型重复，量级近三个数量级",
+   "claim": "被迫依赖氧化磷酸化的细胞对铜离子载体敏感性大幅升高。",
+   "cond": "半乳糖替代葡萄糖；1%氧下该梯度消失",
+   "refs": [
+    2
+   ],
+   "quote": "以半乳糖替代葡萄糖迫使细胞依赖线粒体呼吸后，铜离子载体的杀伤效力比糖酵解状态高出近三个数量级，而结构无关的多个离子载体共享这一梯度[2]。"
+  },
+  {
+   "id": "e17",
+   "s": "n_hypoxia",
+   "t": "n_respiration",
+   "rel": "削弱必需性",
+   "kind": "support",
+   "tier": "1%氧培养，敲除与回补",
+   "claim": "1%氧下FDX1与硫辛酸通路的必需性消失，细胞可在脂酰化缺失下存活。",
+   "cond": "脂酰化并未恢复，细胞改由糖酵解维持存活",
+   "refs": [
+    4
+   ],
+   "quote": "在K562与HepG2中于1%氧下培养时，FDX1缺失不再造成生长缺陷，LIAS缺失同样如此，FG-4592不能复制这一救援；但同一批细胞的脂酰化并未恢复，依赖脂酰基的酮戊二酸脱氢酶活性与耗氧能力仍低，糖酵解速率也只是与对照持平而非升高[4]"
+  },
+  {
+   "id": "e18",
+   "s": "n_arid1a",
+   "t": "n_respiration",
+   "rel": "提高呼吸依赖",
+   "kind": "support",
+   "tier": "CRISPR筛选加CDX/PDX，肝癌",
+   "claim": "ARID1A缺失经PKM抑制把糖代谢推向三羧酸循环，基础与最大呼吸升高。",
+   "cond": "肝癌模型成立；肺腺癌细胞系中不产生同样效应",
+   "refs": [
+    46
+   ],
+   "quote": "机制上，ARID1A直接占据PKM启动子，其缺失降低该位点染色质可及性、压低PKM转录，使糖代谢由糖酵解转向三羧酸循环，基础与最大呼吸同步升高[46]"
+  },
+  {
+   "id": "e19",
+   "s": "n_arid1a",
+   "t": "n_dlat_oligomer",
+   "rel": "未测定义终点",
+   "kind": "gap",
+   "tier": "仅FDX1与脂酰化免疫印迹，无非还原胶",
+   "claim": "ARID1A研究未做DLAT寡聚检测，也未以FDX1或LIAS缺失回补铜杀伤。",
+   "cond": "作者措辞为“对铜处理高度敏感”",
+   "refs": [
+    46
+   ],
+   "quote": "但该研究的通路读出是FDX1与脂酰化蛋白的免疫印迹升高，既未做非还原胶或去污剂不溶组分的DLAT寡聚检测，也未以FDX1或LIAS缺失回补铜杀伤，作者自己的措辞是“对铜处理高度敏感”[46]"
+  },
+  {
+   "id": "e20",
+   "s": "n_sf3b1",
+   "t": "n_dlat_oligomer",
+   "rel": "测量定义终点",
+   "kind": "support",
+   "tier": "原发样本筛选加同基因株，外部队列",
+   "claim": "SF3B1突变AML对铜离子载体敏感，并出现DLAT聚集与线粒体铜升高。",
+   "cond": "敏感性被归于铁硫簇输出缺陷，该臂因果地位未定",
+   "refs": [
+    50
+   ],
+   "quote": "其归属证据包括DLAT聚集、线粒体铜升高、以及DLAT、PDHA1、PDHB、LIAS、LIPT1扰动后的挽救，并配合铁抑素-1与caspase抑制剂无效[50]"
+  },
+  {
+   "id": "e21",
+   "s": "n_atp7b",
+   "t": "n_dlat_oligomer",
+   "rel": "外排限制铜",
+   "kind": "support",
+   "tier": "shRNA与靶向降解剂，异种移植",
+   "claim": "ATP7B沉默升高胞内铜并促使DLAT寡聚，ATP7A沉默不能替代。",
+   "cond": "胰腺导管腺癌模型；头颈鳞癌中经Wnt/TCF4调控",
+   "refs": [
+    53
+   ],
+   "quote": "在胰腺导管腺癌中，ATP7B沉默升高胞内与瘤内铜、上调FDX1与SLC31A1、提高DLAT与DLST脂酰化并促使高分子量DLAT寡聚与点状聚集；同源蛋白ATP7A沉默不产生这一效应，而靶向降解ATP7B的降解剂在异种移植瘤中联合elesclomol显著抑瘤[53]。"
+  },
+  {
+   "id": "e22",
+   "s": "n_slc31a1",
+   "t": "n_lipoylation",
+   "rel": "过表达即致死",
+   "kind": "support",
+   "tier": "过表达加生理浓度铜，HEK293T/ABC1",
+   "claim": "过表达SLC31A1后生理浓度铜即压低脂酰化并致死，FDX1或LIAS敲除只部分挽救。",
+   "cond": "铁死亡、坏死性凋亡与凋亡抑制剂均不能阻止",
+   "refs": [
+    2
+   ],
+   "quote": "在HEK293T与ABC1细胞中过表达SLC31A1后，生理浓度的铜即足以致死，并同时压低蛋白脂酰化、减少铁硫簇蛋白、抬高HSP70；铁死亡、坏死性凋亡与凋亡抑制剂均不能阻止，而螯合剂、FDX1敲除与LIAS敲除各自只能部分挽救[2]"
+  },
+  {
+   "id": "e23",
+   "s": "n_elesclomol",
+   "t": "n_dlat_oligomer",
+   "rel": "条件性诱导",
+   "kind": "support",
+   "tier": "纯化蛋白与细胞模型，剂量窗口窄",
+   "claim": "elesclomol在低剂量1:1条件下经FDX1依赖途径诱导DLAT寡聚。",
+   "cond": "两小时40 nM脉冲、铜与药物1:1；超过40 nM关联消失",
+   "refs": [
+    2
+   ],
+   "quote": "铸造研究赖以成立的条件相当窄：两小时脉冲、elesclomol 40 nM、铜与药物1:1，细胞内铜升高15至60倍，死亡在24小时之后才显现[2]；把铁抑素-1、necrostatin-1、Z-VAD-FMK、1至5 mM 乙酰半胱氨酸与TTM并排比较的那套负性抑制剂谱，也是在30 nM、1:1的条件下取得的，且只有螯合剂挽救[2]。"
+  },
+  {
+   "id": "e24",
+   "s": "n_elesclomol",
+   "t": "n_ldh",
+   "rel": "亚组交互",
+   "kind": "contested",
+   "tier": "III期亚组分析，两处报告不一致",
+   "claim": "SYMMETRY中正常LDH层PFS改善而高值层OS点估计不利，同一论文两处数值不一致。",
+   "cond": "事后亚组，非按LDH随机分组",
+   "refs": [
+    5
+   ],
+   "quote": "该文结果正文对同一组亚组另给出一组数值，高值层总生存在那里达到统计学显著[5]；同一篇论文的两处报告并不一致，因此可支持的判断只能停在点估计不利这一层，不能据任何一组数值宣称显著受损"
+  },
+  {
+   "id": "e25",
+   "s": "n_ldh",
+   "t": "n_symmetry",
+   "rel": "未能预测获益",
+   "kind": "refute",
+   "tier": "III期651例，主要终点未达",
+   "claim": "按LDH划分的获益信号在同一试验内一侧获益、另一侧点估计不利，不能支持预测性。",
+   "cond": "多种无关药物出现同类交互，提示预后因素伪装",
+   "refs": [
+    5
+   ],
+   "quote": "所谓“乳酸脱氢酶预测获益”，在同一试验内因此是一侧获益、另一侧点估计不利的拼合，而后者落在总生存这一更硬的终点上"
+  },
+  {
+   "id": "e26",
+   "s": "n_ldh",
+   "t": "n_ovarian",
+   "rel": "限制入组仍阴性",
+   "kind": "refute",
+   "tier": "单臂二期58例，ORR 19.6%",
+   "claim": "按低LDH层限制入组的卵巢二期，客观缓解率仅落在历史单药基准附近。",
+   "cond": "入组限LDH≤0.8×ULN，治疗中≥1.2×ULN即停用",
+   "refs": [
+    6
+   ],
+   "quote": "它把入组上限设在该假说所定义“敏感”层的边界，即0.8倍正常值上限，并在治疗中设置高于1.2倍即停用elesclomol的规则，等于把整个队列放进对假说最有利的区间[6]"
+  },
+  {
+   "id": "e27",
+   "s": "n_symmetry",
+   "t": "n_biomarker_gap",
+   "rel": "未测靶点参与",
+   "kind": "gap",
+   "tier": "III期未做通路药效学读出",
+   "claim": "唯一完成的三期试验从未在任何患者组织中测过靶点参与。",
+   "cond": "失败形态是未被验证的试验，而非被证伪的机制",
+   "refs": [
+    5,
+    45
+   ],
+   "quote": "唯一进入三期的试验在铜死亡获得定义之前即以未分层人群完成并失败[5][27]，其后按假说限制入组的卵巢二期只落在历史单药基准[6]"
+  },
+  {
+   "id": "e28",
+   "s": "n_eo3001",
+   "t": "n_arid1a",
+   "rel": "按基因型分层",
+   "kind": "gap",
+   "tier": "设计态题录，无注册记录与结果",
+   "claim": "EO3001按ARID1A分层设计，但剂量、终点与注册记录均无从核实。",
+   "cond": "设计细节未披露，不能读作结果证据",
+   "refs": [
+    71
+   ],
+   "quote": "EO3001的设计细节在可获取的文献与注册记录中均未获披露，剂量水平、递增规则、最大耐受剂量与推荐II期剂量、药效学终点均无从核实，本节因此只能按题录描述其设计意图；在已汇总的elesclomol试验清单中亦未见按ARID1A分层入组的记录，该清单按分子、分期与乳酸脱氢酶亚组归集，本身不含基因型入组一栏[71][17]。"
+  },
+  {
+   "id": "e29",
+   "s": "n_biomarker_gap",
+   "t": "n_dlat_oligomer",
+   "rel": "唯一定义终点",
+   "kind": "support",
+   "tier": "分级评价共识，无临床级测定",
+   "claim": "脂酰化DLAT寡聚是唯一与通路定义直接对应的终点，但须取自用药后组织。",
+   "cond": "需新鲜或冻存肿瘤材料与配对治疗前后取材",
+   "refs": [
+    45
+   ],
+   "quote": "脂酰化DLAT二硫键寡聚是四者中唯一与通路定义直接对应的终点，代价是它必须取自用药后的组织。以非还原胶或去污剂不溶组分检出寡聚，需要新鲜或冻存肿瘤材料与配对的治疗前后取材[45][63]。"
+  },
+  {
+   "id": "e30",
+   "s": "n_biomarker_gap",
+   "t": "n_fdx1",
+   "rel": "相关非依赖",
+   "kind": "gap",
+   "tier": "724细胞系相关性，敲除部分抗性",
+   "claim": "FDX1是最强相关特征，但敲除只带来部分抗性，且其蛋白随通路执行被清除。",
+   "cond": "宜作药效学指标而非基线筛选指标",
+   "refs": [
+    22,
+    1,
+    65
+   ],
+   "quote": "在724个细胞系中，其表达是与elesclomol敏感性相关性最高的基因特征[22]；但敲除只带来部分抗性而非彻底豁免，替代还原酶DLD可在体外与细胞内替补电子传递[1]"
+  },
+  {
+   "id": "e31",
+   "s": "n_ttm",
+   "t": "n_cuproplasia",
+   "rel": "耗竭可及铜",
+   "kind": "support",
+   "tier": "人体药效学替代终点，二期无客观缓解",
+   "claim": "四硫钼酸盐把铜蓝蛋白压至基线两成以下，抗肿瘤效应为可逆细胞静止。",
+   "cond": "剂量限制性毒性为可逆贫血与白细胞减少；停药后肿瘤复现",
+   "refs": [
+    11
+   ],
+   "quote": "三硫代钼酸盐的剂量限制性毒性是可逆的贫血与白细胞减少，随铜蓝蛋白降低程度加重，减量即可恢复，转氨酶升高约见于十分之一的患者；铜蓝蛋白本身充当药效学替代指标，给药目标为其基线的两成以下，而诱导期血清总铜因复合物形成反而失真[11]。"
+  },
+  {
+   "id": "e32",
+   "s": "n_cuproplasia",
+   "t": "n_dlat_oligomer",
+   "rel": "方向相反",
+   "kind": "refute",
+   "tier": "综述层面药理方向对比",
+   "claim": "铜增生与铜死亡药理学方向相反，不能合并为“铜”这一个治疗方向。",
+   "cond": "每一侧最需防范的毒性恰是另一侧追求的作用",
+   "refs": [
+    9
+   ],
+   "quote": "铜增生（cuproplasia）指铜依赖的生长与增殖，可由铜选择性螯合剂抑制；铜死亡则是线粒体铜超载引发的死亡，需由离子载体把铜送进线粒体才能触发[9]。"
+  },
+  {
+   "id": "e33",
+   "s": "n_elesclomol",
+   "t": "n_paraptosis",
+   "rel": "高剂量脱靶",
+   "kind": "contested",
+   "tier": "作者自陈与独立剂量对比",
+   "claim": "高浓度或高摩尔比下elesclomol可启动副凋亡等脱靶死亡，不属铜死亡。",
+   "cond": "超过40 nM或铜百倍过量；需FDX1或脂酰化对照",
+   "refs": [
+    32
+   ],
+   "quote": "结构无关的铜络合物与无机铜可复现同一套内质网应激与空泡化表型，但作者强调金属本身足以产生副凋亡特征“须使用高剂量”，并在实验中以数百微摩尔CuCl₂对比1.5至5 µM的铜络合物[32]。"
+  },
+  {
+   "id": "e34",
+   "s": "n_hypoxia",
+   "t": "n_arid1a",
+   "rel": "削弱代谢前提",
+   "kind": "support",
+   "tier": "1%氧培养与三维培养",
+   "claim": "低氧削弱铜敏感性，三维培养中ARID1A缺失的生长优势也被削弱。",
+   "cond": "实体瘤低氧区可能不再以FDX1为限速环节",
+   "refs": [
+    46
+   ],
+   "quote": "低氧则同时削弱敏感性与其所依赖的机制，1%氧下细胞对铜离子载体更抵抗，三维培养中ARID1A缺失带来的生长优势也被削弱[46][50]。"
+  },
+  {
+   "id": "e35",
+   "s": "n_fdx1",
+   "t": "n_dlat_oligomer",
+   "rel": "上游必需",
+   "kind": "support",
+   "tier": "敲除与回补，D136/D139突变",
+   "claim": "FDX1功能缺失废除铜死亡与脂酰化回补，是DLAT寡聚的上游必需节点。",
+   "cond": "存在非FDX1依赖的替代释放途径，敲除只部分抗性",
+   "refs": [
+    1
+   ],
+   "quote": "全基因组深度突变扫描定位到α螺旋3上两个溶剂暴露的天冬氨酸D136与D139，其电荷翻转突变在细胞内同时废除铜死亡敏感性与脂酰化回补能力，而同样的突变蛋白在体外保持完整的LIAS脂酰化活性，对FDXR与LIAS的结合常数及中点电位均无显著改变[1]。"
+  },
+  {
+   "id": "e36",
+   "s": "n_dlat_oligomer",
+   "t": "n_hsp70",
+   "rel": "伴随蛋白毒性应激",
+   "kind": "support",
+   "tier": "共现标记，检测综述固定为特征",
+   "claim": "DLAT寡聚伴随HSP70诱导，后者被检测惯例列为第三项特征性改变。",
+   "cond": "因果方向未定，HSP70更可能是上游缓冲",
+   "refs": [
+    2,
+    29
+   ],
+   "quote": "原始论文把它表述为“反映急性蛋白毒性应激”，与脂酰化蛋白聚集一起写入机制模型[2]，检测综述也将其固定为第三项特征性改变[29]"
+  }
+ ],
+ "stats": {
+  "proposed": 36,
+  "kept": 36,
+  "dropped": [],
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "rounds": [
+   {
+    "round": 0,
+    "usage": {
+     "prompt_tokens": 27726,
+     "completion_tokens": 7617,
+     "total_tokens": 35343,
+     "prompt_tokens_details": {
+      "cached_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     },
+     "cost": 0,
+     "opencode": {
+      "billing_source": "go",
+      "list_cost": 0.0174582,
+      "allowance": 0.01047492,
+      "tokens": {
+       "input": 27726,
+       "output": 7617,
+       "reasoning": 0,
+       "cache_read": 0,
+       "cache_write_5m": 0,
+       "cache_write_1h": 0
+      }
+     }
+    },
+    "finish": "stop",
+    "sec": 79
+   },
+   {
+    "round": 1,
+    "usage": {
+     "prompt_tokens": 36221,
+     "completion_tokens": 2058,
+     "total_tokens": 38279,
+     "prompt_tokens_details": {
+      "cached_tokens": 27648
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     },
+     "cost": 0,
+     "opencode": {
+      "billing_source": "go",
+      "list_cost": 0.00520739,
+      "allowance": 0.00312443,
+      "tokens": {
+       "input": 8573,
+       "output": 2058,
+       "reasoning": 0,
+       "cache_read": 27648,
+       "cache_write_5m": 0,
+       "cache_write_1h": 0
+      }
+     }
+    },
+    "finish": "stop",
+    "sec": 22,
+    "asked": 12
+   },
+   {
+    "round": 2,
+    "usage": {
+     "prompt_tokens": 38466,
+     "completion_tokens": 438,
+     "total_tokens": 38904,
+     "prompt_tokens_details": {
+      "cached_tokens": 36096
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 0
+     },
+     "cost": 0,
+     "opencode": {
+      "billing_source": "go",
+      "list_cost": 0.00145318,
+      "allowance": 0.00087191,
+      "tokens": {
+       "input": 2370,
+       "output": 438,
+       "reasoning": 0,
+       "cache_read": 36096,
+       "cache_write_5m": 0,
+       "cache_write_1h": 0
+      }
+     }
+    },
+    "finish": "stop",
+    "sec": 6,
+    "asked": 2
+   }
+  ]
+ }
+}

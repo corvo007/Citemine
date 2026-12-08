@@ -1,4 +1,6 @@
-import sys; sys.path.insert(0,".")
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import methods as M
 from methods import *
 def run(rel,floor_fn,L,mode="plain"):

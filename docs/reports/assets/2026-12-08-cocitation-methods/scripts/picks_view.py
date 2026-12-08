@@ -1,4 +1,6 @@
-import sys; sys.path.insert(0,".")
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from methods import *
 L=5
 codes={m:m.split()[0] for m in METHODS}

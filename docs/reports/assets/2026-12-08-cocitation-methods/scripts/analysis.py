@@ -1,10 +1,12 @@
 import sys, json, math, collections, sqlite3, statistics
-sys.path.insert(0,".")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db
 import methods as M
 from methods import *
 import forward as F
-db=sqlite3.connect("file:/private/tmp/claude-501/s/189576029245/scratchpad/iso/data/app.db?mode=ro&immutable=1",uri=True)
-cache=json.load(open("multi_cache.json")); runs=json.load(open("multi_runs.json"))
+db=open_db()
+cache=json.load(open(data_path("multi_cache.json"))); runs=json.load(open(data_path("multi_runs.json")))
 QID={"protac":"replay-fenceless-protac-zh","kv":"dr-test-1795070243873","battery":"dr-test-1795062345879","cuproptosis":"dr-test-1796218457345","bnct":"q-1793967777626-ka6voz","semaglutide":"q-1793461179384-9otlae"}
 def cites_dr(name):
     r=runs[name]; best={}

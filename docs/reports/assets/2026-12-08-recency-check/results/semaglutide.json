@@ -1,0 +1,758 @@
+[
+ {
+  "id": "https://openalex.org/W3127371223",
+  "citedByPool": 68,
+  "year": 2021,
+  "age": 5,
+  "title": "Once-Weekly Semaglutide in Adults with Overweight or Obesity",
+  "doi": "10.1056/nejmoa2032183",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2519510391",
+  "citedByPool": 46,
+  "year": 2016,
+  "age": 10,
+  "title": "Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+  "doi": "10.1056/nejmoa1607141",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4281934192",
+  "citedByPool": 43,
+  "year": 2022,
+  "age": 4,
+  "title": "Tirzepatide Once Weekly for the Treatment of Obesity",
+  "doi": "10.1056/nejmoa2206038",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4388592674",
+  "citedByPool": 43,
+  "year": 2023,
+  "age": 3,
+  "title": "Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes",
+  "doi": "10.1056/nejmoa2307563",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3133746780",
+  "citedByPool": 41,
+  "year": 2021,
+  "age": 5,
+  "title": "Semaglutide 2·4 mg once a week in adults with overweight or obesity, and type 2 diabetes (STEP 2): a randomised, double-blind, double-dummy, placebo-controlled, phase 3 trial",
+  "doi": "10.1016/s0140-6736(21)00213-0",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3138431202",
+  "citedByPool": 33,
+  "year": 2021,
+  "age": 5,
+  "title": "Effect of Continued Weekly Subcutaneous Semaglutide vs Placebo on Weight Loss Maintenance in Adults With Overweight or Obesity: The STEP 4 Randomized Clinical Trial",
+  "doi": "10.1001/jama.2021.3224",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2425644022",
+  "citedByPool": 29,
+  "year": 2016,
+  "age": 10,
+  "title": "Liraglutide and Cardiovascular Outcomes in Type 2 Diabetes",
+  "doi": "10.1056/nejmoa1603827",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4386154055",
+  "citedByPool": 26,
+  "year": 2023,
+  "age": 3,
+  "title": "Semaglutide in Patients with Heart Failure with Preserved Ejection Fraction and Obesity",
+  "doi": "10.1056/nejmoa2306963",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3129305070",
+  "citedByPool": 25,
+  "year": 2021,
+  "age": 5,
+  "title": "Effect of Subcutaneous Semaglutide vs Placebo as an Adjunct to Intensive Behavioral Therapy on Body Weight in Adults With Overweight or Obesity: The STEP 3 Randomized Clinical Trial",
+  "doi": "10.1001/jama.2021.1831",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4205651374",
+  "citedByPool": 23,
+  "year": 2022,
+  "age": 4,
+  "title": "Effect of Weekly Subcutaneous Semaglutide vs Daily Liraglutide on Body Weight in Adults With Overweight or Obesity Without Diabetes: The STEP 8 Randomized Clinical Trial",
+  "doi": "10.1001/jama.2021.23619",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4304080455",
+  "citedByPool": 23,
+  "year": 2022,
+  "age": 4,
+  "title": "Two-year effects of semaglutide in adults with overweight or obesity: the STEP 5 trial",
+  "doi": "10.1038/s41591-022-02026-4",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W807162506",
+  "citedByPool": 22,
+  "year": 2015,
+  "age": 11,
+  "title": "A Randomized, Controlled Trial of 3.0 mg of Liraglutide in Weight Management",
+  "doi": "10.1056/nejmoa1411892",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4389555309",
+  "citedByPool": 21,
+  "year": 2023,
+  "age": 3,
+  "title": "Continued Treatment With Tirzepatide for Maintenance of Weight Reduction in Adults With Obesity: The SURMOUNT-4 Randomized Clinical Trial",
+  "doi": "10.1001/jama.2023.24945",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3177122952",
+  "citedByPool": 20,
+  "year": 2021,
+  "age": 5,
+  "title": "Tirzepatide versus Semaglutide Once Weekly in Patients with Type 2 Diabetes",
+  "doi": "10.1056/nejmoa2107519",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4206445899",
+  "citedByPool": 20,
+  "year": 2019,
+  "age": 7,
+  "title": "Oral Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabetes",
+  "doi": "10.1056/nejmoa1901118",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2162140339",
+  "citedByPool": 19,
+  "year": 2015,
+  "age": 11,
+  "title": "Discovery of the Once-Weekly Glucagon-Like Peptide-1 (GLP-1) Analogue Semaglutide",
+  "doi": "10.1021/acs.jmedchem.5b00726",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4224218205",
+  "citedByPool": 19,
+  "year": 2022,
+  "age": 4,
+  "title": "Weight regain and cardiometabolic effects after withdrawal of semaglutide: The STEP 1 trial extension",
+  "doi": "10.1111/dom.14725",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4398781461",
+  "citedByPool": 19,
+  "year": 2024,
+  "age": 2,
+  "title": "Effects of Semaglutide on Chronic Kidney Disease in Patients with Type 2 Diabetes",
+  "doi": "10.1056/nejmoa2403347",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2948612418",
+  "citedByPool": 19,
+  "year": 2019,
+  "age": 7,
+  "title": "Dulaglutide and cardiovascular outcomes in type 2 diabetes (REWIND): a double-blind, randomised placebo-controlled trial",
+  "doi": "10.1016/s0140-6736(19)31149-3",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2895135221",
+  "citedByPool": 18,
+  "year": 2018,
+  "age": 8,
+  "title": "LY3298176, a novel dual GIP and GLP-1 receptor agonist for the treatment of type 2 diabetes mellitus: From discovery to clinical proof of concept",
+  "doi": "10.1016/j.molmet.2018.09.009",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2894746763",
+  "citedByPool": 17,
+  "year": 2018,
+  "age": 8,
+  "title": "Albiglutide and cardiovascular outcomes in patients with type 2 diabetes and cardiovascular disease (Harmony Outcomes): a double-blind, randomised placebo-controlled trial",
+  "doi": "10.1016/s0140-6736(18)32261-x",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4382050932",
+  "citedByPool": 17,
+  "year": 2023,
+  "age": 3,
+  "title": "Tirzepatide once weekly for the treatment of obesity in people with type 2 diabetes (SURMOUNT-2): a double-blind, randomised, multicentre, placebo-controlled, phase 3 trial",
+  "doi": "10.1016/s0140-6736(23)01200-x",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2901306081",
+  "citedByPool": 16,
+  "year": 2018,
+  "age": 8,
+  "title": "Transcellular stomach absorption of a derivatized glucagon-like peptide-1 receptor agonist",
+  "doi": "10.1126/scitranslmed.aar7047",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4409963211",
+  "citedByPool": 16,
+  "year": 2025,
+  "age": 1,
+  "title": "Phase 3 Trial of Semaglutide in Metabolic Dysfunction–Associated Steatohepatitis",
+  "doi": "10.1056/nejmoa2413258",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4399461049",
+  "citedByPool": 16,
+  "year": 2024,
+  "age": 2,
+  "title": "Tirzepatide for Metabolic Dysfunction–Associated Steatohepatitis with Liver Fibrosis",
+  "doi": "10.1056/nejmoa2401943",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3177393241",
+  "citedByPool": 16,
+  "year": 2021,
+  "age": 5,
+  "title": "Efficacy and safety of a novel dual GIP and GLP-1 receptor agonist tirzepatide in patients with type 2 diabetes (SURPASS-1): a double-blind, randomised, phase 3 trial",
+  "doi": "10.1016/s0140-6736(21)01324-6",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2394582105",
+  "citedByPool": 15,
+  "year": 2016,
+  "age": 10,
+  "title": "American Association of Clinical Endocrinologists and American College of Endocrinology Comprehensive Clinical Practice Guidelines For Medical Care of Patients with Obesity",
+  "doi": "10.4158/ep161365.gl",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3102426258",
+  "citedByPool": 15,
+  "year": 2020,
+  "age": 6,
+  "title": "A Placebo-Controlled Trial of Subcutaneous Semaglutide in Nonalcoholic Steatohepatitis",
+  "doi": "10.1056/nejmoa2028395",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3195404919",
+  "citedByPool": 15,
+  "year": 2021,
+  "age": 5,
+  "title": "Cardiovascular, mortality, and kidney outcomes with GLP-1 receptor agonists in patients with type 2 diabetes: a systematic review and meta-analysis of randomised trials",
+  "doi": "10.1016/s2213-8587(21)00203-5",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2572398654",
+  "citedByPool": 14,
+  "year": 2017,
+  "age": 9,
+  "title": "Efficacy and safety of once-weekly semaglutide monotherapy versus placebo in patients with type 2 diabetes (SUSTAIN 1): a double-blind, randomised, placebo-controlled, parallel-group, multinational, multicentre phase 3a trial",
+  "doi": "10.1016/s2213-8587(17)30013-x",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4410277932",
+  "citedByPool": 14,
+  "year": 2025,
+  "age": 1,
+  "title": "Tirzepatide as Compared with Semaglutide for the Treatment of Obesity",
+  "doi": "10.1056/nejmoa2416394",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4210417346",
+  "citedByPool": 14,
+  "year": 2022,
+  "age": 4,
+  "title": "Semaglutide once a week in adults with overweight or obesity, with or without type 2 diabetes in an east Asian population (STEP 6): a randomised, double-blind, double-dummy, placebo-controlled, phase 3a trial",
+  "doi": "10.1016/s2213-8587(22)00008-0",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4393255879",
+  "citedByPool": 14,
+  "year": 2024,
+  "age": 2,
+  "title": "Semaglutide in Patients with Obesity-Related Heart Failure and Type 2 Diabetes",
+  "doi": "10.1056/nejmoa2313917",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2766836053",
+  "citedByPool": 13,
+  "year": 2017,
+  "age": 9,
+  "title": "Effect of Oral Semaglutide Compared With Placebo and Subcutaneous Semaglutide on Glycemic Control in Patients With Type 2 Diabetes: A Randomized Clinical Trial",
+  "doi": "10.1001/jama.2017.14752",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4404310616",
+  "citedByPool": 13,
+  "year": 2024,
+  "age": 2,
+  "title": "Tirzepatide for Obesity Treatment and Diabetes Prevention",
+  "doi": "10.1056/nejmoa2410819",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4404437149",
+  "citedByPool": 13,
+  "year": 2024,
+  "age": 2,
+  "title": "Tirzepatide for Heart Failure with Preserved Ejection Fraction and Obesity",
+  "doi": "10.1056/nejmoa2410027",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4408960945",
+  "citedByPool": 13,
+  "year": 2025,
+  "age": 1,
+  "title": "Oral Semaglutide and Cardiovascular Outcomes in High-Risk Type 2 Diabetes",
+  "doi": "10.1056/nejmoa2501006",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4381953540",
+  "citedByPool": 13,
+  "year": 2023,
+  "age": 3,
+  "title": "Oral semaglutide 50 mg taken once per day in adults with overweight or obesity (OASIS 1): a randomised, double-blind, placebo-controlled, phase 3 trial",
+  "doi": "10.1016/s0140-6736(23)01185-6",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W1798757189",
+  "citedByPool": 12,
+  "year": 2015,
+  "age": 11,
+  "title": "Efficacy of Liraglutide for Weight Loss Among Patients With Type 2 Diabetes: The SCALE Diabetes Randomized Clinical Trial",
+  "doi": "10.1001/jama.2015.9676",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4382049661",
+  "citedByPool": 12,
+  "year": 2023,
+  "age": 3,
+  "title": "Triple–Hormone-Receptor Agonist Retatrutide for Obesity — A Phase 2 Trial",
+  "doi": "10.1056/nejmoa2301972",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4399907994",
+  "citedByPool": 12,
+  "year": 2024,
+  "age": 2,
+  "title": "Tirzepatide for the Treatment of Obstructive Sleep Apnea and Obesity",
+  "doi": "10.1056/nejmoa2404881",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2282578582",
+  "citedByPool": 12,
+  "year": 2015,
+  "age": 11,
+  "title": "Lixisenatide in Patients with Type 2 Diabetes and Acute Coronary Syndrome",
+  "doi": "10.1056/nejmoa1509225",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2754041380",
+  "citedByPool": 12,
+  "year": 2017,
+  "age": 9,
+  "title": "Effects of Once-Weekly Exenatide on Cardiovascular Outcomes in Type 2 Diabetes",
+  "doi": "10.1056/nejmoa1612917",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2885588864",
+  "citedByPool": 11,
+  "year": 2018,
+  "age": 8,
+  "title": "Efficacy and safety of semaglutide compared with liraglutide and placebo for weight loss in patients with obesity: a randomised, double-blind, placebo and active controlled, dose-ranging, phase 2 trial",
+  "doi": "10.1016/s0140-6736(18)31773-2",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3028216699",
+  "citedByPool": 11,
+  "year": 2020,
+  "age": 6,
+  "title": "Semaglutide 2.4 mg for the Treatment of Obesity: Key Elements of the STEP Trials 1 to 5",
+  "doi": "10.1002/oby.22794",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2215535790",
+  "citedByPool": 11,
+  "year": 2015,
+  "age": 11,
+  "title": "Liraglutide safety and efficacy in patients with non-alcoholic steatohepatitis (LEAN): a multicentre, double-blind, randomised, placebo-controlled phase 2 study",
+  "doi": "10.1016/s0140-6736(15)00803-x",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3011482816",
+  "citedByPool": 11,
+  "year": 2020,
+  "age": 6,
+  "title": "How May GIP Enhance the Therapeutic Efficacy of GLP-1?",
+  "doi": "10.1016/j.tem.2020.02.006",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4403912607",
+  "citedByPool": 11,
+  "year": 2024,
+  "age": 2,
+  "title": "Once-Weekly Semaglutide in Persons with Obesity and Knee Osteoarthritis",
+  "doi": "10.1056/nejmoa2403664",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4210940103",
+  "citedByPool": 11,
+  "year": 2022,
+  "age": 4,
+  "title": "Effect of Subcutaneous Tirzepatide vs Placebo Added to Titrated Insulin Glargine on Glycemic Control in Patients With Type 2 Diabetes: The SURPASS-5 Randomized Clinical Trial",
+  "doi": "10.1001/jama.2022.0078",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3045729180",
+  "citedByPool": 11,
+  "year": 2020,
+  "age": 6,
+  "title": "Tirzepatide is an imbalanced and biased dual GIP and GLP-1 receptor agonist",
+  "doi": "10.1172/jci.insight.140532",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2590664415",
+  "citedByPool": 10,
+  "year": 2017,
+  "age": 9,
+  "title": "3 years of liraglutide versus placebo for type 2 diabetes risk reduction and weight management in individuals with prediabetes: a randomised, double-blind trial",
+  "doi": "10.1016/s0140-6736(17)30069-7",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2922550132",
+  "citedByPool": 10,
+  "year": 2019,
+  "age": 7,
+  "title": "Effect of Additional Oral Semaglutide vs Sitagliptin on Glycated Hemoglobin in Adults With Type 2 Diabetes Uncontrolled With Metformin Alone or With Sulfonylurea: The PIONEER 3 Randomized Clinical Trial",
+  "doi": "10.1001/jama.2019.2942",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4387653463",
+  "citedByPool": 10,
+  "year": 2023,
+  "age": 3,
+  "title": "Tirzepatide after intensive lifestyle intervention in adults with overweight or obesity: the SURMOUNT-3 phase 3 trial",
+  "doi": "10.1038/s41591-023-02597-w",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3118615836",
+  "citedByPool": 10,
+  "year": 2021,
+  "age": 5,
+  "title": "The PRISMA 2020 statement: an updated guideline for reporting systematic reviews",
+  "doi": "10.1136/bmj.n71",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2895666357",
+  "citedByPool": 9,
+  "year": 2018,
+  "age": 8,
+  "title": "Efficacy and safety of LY3298176, a novel dual GIP and GLP-1 receptor agonist, in patients with type 2 diabetes: a randomised, placebo-controlled and active comparator-controlled phase 2 trial",
+  "doi": "10.1016/s0140-6736(18)32260-8",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W1969932276",
+  "citedByPool": 9,
+  "year": 1993,
+  "age": 33,
+  "title": "Preserved incretin activity of glucagon-like peptide 1 [7-36 amide] but not of synthetic human gastric inhibitory polypeptide in patients with type-2 diabetes mellitus.",
+  "doi": "10.1172/jci116186",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2787255324",
+  "citedByPool": 9,
+  "year": 2018,
+  "age": 8,
+  "title": "Semaglutide versus dulaglutide once weekly in patients with type 2 diabetes (SUSTAIN 7): a randomised, open-label, phase 3b trial",
+  "doi": "10.1016/s2213-8587(18)30024-x",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3127462604",
+  "citedByPool": 9,
+  "year": 2021,
+  "age": 5,
+  "title": "The glucose-dependent insulinotropic polypeptide (GIP) regulates body weight and food intake via CNS-GIPR signaling",
+  "doi": "10.1016/j.cmet.2021.01.015",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2951522032",
+  "citedByPool": 9,
+  "year": 2019,
+  "age": 7,
+  "title": "PIONEER 1: Randomized Clinical Trial of the Efficacy and Safety of Oral Semaglutide Monotherapy in Comparison With Placebo in Patients With Type 2 Diabetes",
+  "doi": "10.2337/dc19-0749",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4407010133",
+  "citedByPool": 9,
+  "year": 2025,
+  "age": 1,
+  "title": "Discontinuation and Reinitiation of Dual-Labeled GLP-1 Receptor Agonists Among US Adults With Overweight or Obesity",
+  "doi": "10.1001/jamanetworkopen.2024.57349",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4401067215",
+  "citedByPool": 9,
+  "year": 2024,
+  "age": 2,
+  "title": "Efficacy and safety of once-weekly semaglutide 2·4 mg versus placebo in people with obesity and prediabetes (STEP 10): a randomised, double-blind, placebo-controlled, multicentre phase 3 trial",
+  "doi": "10.1016/s2213-8587(24)00182-7",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3158123746",
+  "citedByPool": 9,
+  "year": 2021,
+  "age": 5,
+  "title": "Healthy Weight Loss Maintenance with Exercise, Liraglutide, or Both Combined",
+  "doi": "10.1056/nejmoa2028198",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2593691145",
+  "citedByPool": 9,
+  "year": 2017,
+  "age": 9,
+  "title": "Effects of once‐weekly semaglutide on appetite, energy intake, control of eating, food preference and body weight in subjects with obesity",
+  "doi": "10.1111/dom.12932",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2978840913",
+  "citedByPool": 9,
+  "year": 2019,
+  "age": 7,
+  "title": "Glucagon-like peptide 1 (GLP-1)",
+  "doi": "10.1016/j.molmet.2019.09.010",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4391592880",
+  "citedByPool": 9,
+  "year": 2024,
+  "age": 2,
+  "title": "A Phase 3, Randomized, Controlled Trial of Resmetirom in NASH with Liver Fibrosis",
+  "doi": "10.1056/nejmoa2309000",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3177365549",
+  "citedByPool": 9,
+  "year": 2021,
+  "age": 5,
+  "title": "Cardiovascular and Renal Outcomes with Efpeglenatide in Type 2 Diabetes",
+  "doi": "10.1056/nejmoa2108269",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3093042356",
+  "citedByPool": 9,
+  "year": 2020,
+  "age": 6,
+  "title": "GLP-1 receptor agonists in the treatment of type 2 diabetes – state-of-the-art",
+  "doi": "10.1016/j.molmet.2020.101102",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4327558235",
+  "citedByPool": 9,
+  "year": 2023,
+  "age": 3,
+  "title": "Semaglutide 2·4 mg once weekly in patients with non-alcoholic steatohepatitis-related cirrhosis: a randomised, placebo-controlled phase 2 trial",
+  "doi": "10.1016/s2468-1253(23)00068-7",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2149717292",
+  "citedByPool": 8,
+  "year": 2013,
+  "age": 13,
+  "title": "Unimolecular Dual Incretins Maximize Metabolic Benefits in Rodents, Monkeys, and Humans",
+  "doi": "10.1126/scitranslmed.3007218",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2800843957",
+  "citedByPool": 8,
+  "year": 2018,
+  "age": 8,
+  "title": "Targeting GLP-1 receptor trafficking to improve agonist efficacy",
+  "doi": "10.1038/s41467-018-03941-2",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2015788437",
+  "citedByPool": 8,
+  "year": 2013,
+  "age": 13,
+  "title": "Weight maintenance and additional weight loss with liraglutide after low-calorie-diet-induced weight loss: The SCALE Maintenance randomized study",
+  "doi": "10.1038/ijo.2013.120",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2192722195",
+  "citedByPool": 8,
+  "year": 2015,
+  "age": 11,
+  "title": "European Guidelines for Obesity Management in Adults",
+  "doi": "10.1159/000442721",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3217337816",
+  "citedByPool": 8,
+  "year": 2021,
+  "age": 5,
+  "title": "Anti-obesity drug discovery: advances and challenges",
+  "doi": "10.1038/s41573-021-00337-8",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2307508267",
+  "citedByPool": 8,
+  "year": 2016,
+  "age": 10,
+  "title": "Effect of liraglutide 3.0 mg in individuals with obesity and moderate or severe obstructive sleep apnea: the SCALE Sleep Apnea randomized clinical trial",
+  "doi": "10.1038/ijo.2016.52",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W1994320162",
+  "citedByPool": 8,
+  "year": 2011,
+  "age": 15,
+  "title": "Safety, tolerability and sustained weight loss over 2 years with the once-daily human GLP-1 analog, liraglutide",
+  "doi": "10.1038/ijo.2011.158",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2109366467",
+  "citedByPool": 8,
+  "year": 2015,
+  "age": 11,
+  "title": "Pharmacological Management of Obesity: An Endocrine Society Clinical Practice Guideline",
+  "doi": "10.1210/jc.2014-3415",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2774157762",
+  "citedByPool": 8,
+  "year": 2017,
+  "age": 9,
+  "title": "Efficacy and Safety of Once-Weekly Semaglutide Versus Exenatide ER in Subjects With Type 2 Diabetes (SUSTAIN 3): A 56-Week, Open-Label, Randomized Clinical Trial",
+  "doi": "10.2337/dc17-0417",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4400137596",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "Changes in lean body mass with glucagon‐like peptide ‐1‐based therapies and mitigation strategies",
+  "doi": "10.1111/dom.15728",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3202781181",
+  "citedByPool": 8,
+  "year": 2021,
+  "age": 5,
+  "title": "GLP-1 physiology informs the pharmacotherapy of obesity",
+  "doi": "10.1016/j.molmet.2021.101351",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4308053954",
+  "citedByPool": 8,
+  "year": 2022,
+  "age": 4,
+  "title": "Once-Weekly Semaglutide in Adolescents with Obesity",
+  "doi": "10.1056/nejmoa2208601",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3042751537",
+  "citedByPool": 8,
+  "year": 2020,
+  "age": 6,
+  "title": "Semaglutide Effects on Cardiovascular Outcomes in People With Overweight or Obesity (SELECT) rationale and design",
+  "doi": "10.1016/j.ahj.2020.07.008",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2167222546",
+  "citedByPool": 8,
+  "year": 2011,
+  "age": 15,
+  "title": "Long-Term Persistence of Hormonal Adaptations to Weight Loss",
+  "doi": "10.1056/nejmoa1105816",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4220972902",
+  "citedByPool": 8,
+  "year": 2022,
+  "age": 4,
+  "title": "Association of Glucagon-Like Peptide-1 Receptor Agonist Use With Risk of Gallbladder and Biliary Diseases: A Systematic Review and Meta-analysis of Randomized Clinical Trials",
+  "doi": "10.1001/jamainternmed.2022.0338",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2109416725",
+  "citedByPool": 8,
+  "year": 2013,
+  "age": 13,
+  "title": "Hypoglycemia and Diabetes: A Report of a Workgroup of the American Diabetes Association and The Endocrine Society",
+  "doi": "10.2337/dc12-2480",
+  "status": "池里没有"
+ }
+]

@@ -1,12 +1,14 @@
 import json, math, re, collections, statistics, sys
-sys.path.insert(0,".")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path
 from topics import TOPICS
-R=json.load(open("bench_refs.json")); LM=json.load(open("landmarks.json"))
+R=json.load(open(data_path("bench_refs.json"))); LM=json.load(open(data_path("landmarks.json")))
 norm=lambda s: re.sub(r"[^a-z0-9]+"," ",(s or "").lower()).strip()
 N_CORPUS=2.5e8
 
 def load(name):
-    pool=json.load(open(f"pools/{name}.json"))
+    pool=json.load(open(data_path("pools", f"{name}.json")))
     pool.sort(key=lambda c:c["rank"])
     cites=[]   # (oa id, refs, rank)
     for pos,c in enumerate(pool):

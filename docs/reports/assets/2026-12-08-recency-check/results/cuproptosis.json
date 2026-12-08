@@ -1,0 +1,479 @@
+[
+ {
+  "id": "https://openalex.org/W4221115671",
+  "citedByPool": 66,
+  "year": 2022,
+  "age": 4,
+  "title": "Copper induces cell death by targeting lipoylated TCA cycle proteins",
+  "doi": "10.1126/science.abf0529",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2945294912",
+  "citedByPool": 37,
+  "year": 2019,
+  "age": 7,
+  "title": "Mitochondrial metabolism promotes adaptation to proteotoxic stress",
+  "doi": "10.1038/s41589-019-0291-9",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W1988047686",
+  "citedByPool": 26,
+  "year": 2012,
+  "age": 14,
+  "title": "The oncology drug elesclomol selectively transports copper to the mitochondria to induce oxidative stress in cancer cells",
+  "doi": "10.1016/j.freeradbiomed.2012.03.017",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2095761326",
+  "citedByPool": 26,
+  "year": 2013,
+  "age": 13,
+  "title": "Final Results of Phase III SYMMETRY Study: Randomized, Double-Blind Trial of Elesclomol Plus Paclitaxel Versus Paclitaxel Alone As Treatment for Chemotherapy-Naive Patients With Advanced Melanoma",
+  "doi": "10.1200/jco.2012.44.5585",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2140464899",
+  "citedByPool": 25,
+  "year": 2008,
+  "age": 18,
+  "title": "Elesclomol induces cancer cell apoptosis through oxidative stress",
+  "doi": "10.1158/1535-7163.mct-08-0298",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4309673498",
+  "citedByPool": 23,
+  "year": 2022,
+  "age": 4,
+  "title": "Copper homeostasis and cuproptosis in health and disease",
+  "doi": "10.1038/s41392-022-01229-y",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3212006797",
+  "citedByPool": 21,
+  "year": 2021,
+  "age": 5,
+  "title": "Connecting copper and cancer: from transition metal signalling to metalloplasia",
+  "doi": "10.1038/s41568-021-00417-2",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2163341926",
+  "citedByPool": 20,
+  "year": 2009,
+  "age": 17,
+  "title": "Phase II, Randomized, Controlled, Double-Blinded Trial of Weekly Elesclomol Plus Paclitaxel Versus Paclitaxel Alone for Stage IV Metastatic Melanoma",
+  "doi": "10.1200/jco.2008.17.1579",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4322421522",
+  "citedByPool": 20,
+  "year": 2023,
+  "age": 3,
+  "title": "FDX1-dependent and independent mechanisms of elesclomol-mediated intracellular copper delivery",
+  "doi": "10.1073/pnas.2216722120",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4384156273",
+  "citedByPool": 20,
+  "year": 2023,
+  "age": 3,
+  "title": "FDX1 regulates cellular protein lipoylation through direct binding to LIAS",
+  "doi": "10.1016/j.jbc.2023.105046",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W1987704635",
+  "citedByPool": 17,
+  "year": 2010,
+  "age": 16,
+  "title": "Humans possess two mitochondrial ferredoxins, Fdx1 and Fdx2, with distinct roles in steroidogenesis, heme, and Fe/S cluster biosynthesis",
+  "doi": "10.1073/pnas.1004250107",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4323362353",
+  "citedByPool": 17,
+  "year": 2023,
+  "age": 3,
+  "title": "Cuproptosis: mechanisms and links with cancers",
+  "doi": "10.1186/s12943-023-01732-y",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4307228548",
+  "citedByPool": 16,
+  "year": 2022,
+  "age": 4,
+  "title": "Functional spectrum and specificity of mitochondrial ferredoxins FDX1 and FDX2",
+  "doi": "10.1038/s41589-022-01159-4",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2772508026",
+  "citedByPool": 16,
+  "year": 2017,
+  "age": 9,
+  "title": "Alcohol-abuse drug disulfiram targets cancer via p97 segregase adaptor NPL4",
+  "doi": "10.1038/nature25016",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2142043975",
+  "citedByPool": 15,
+  "year": 2007,
+  "age": 19,
+  "title": "Phase I Clinical Trial of STA-4783 in Combination with Paclitaxel in Patients with Refractory Solid Tumors",
+  "doi": "10.1158/1078-0432.ccr-06-0964",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392799685",
+  "citedByPool": 14,
+  "year": 2024,
+  "age": 2,
+  "title": "Targeting cuproplasia and cuproptosis in cancer",
+  "doi": "10.1038/s41571-024-00876-0",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4387815001",
+  "citedByPool": 13,
+  "year": 2023,
+  "age": 3,
+  "title": "Lactylation of METTL16 promotes cuproptosis via m6A-modification on FDX1 mRNA in gastric cancer",
+  "doi": "10.1038/s41467-023-42025-8",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2014912105",
+  "citedByPool": 13,
+  "year": 2014,
+  "age": 12,
+  "title": "Copper is required for oncogenic BRAF signalling and tumorigenesis",
+  "doi": "10.1038/nature13180",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W1979867324",
+  "citedByPool": 12,
+  "year": 2012,
+  "age": 14,
+  "title": "Mitochondrial Electron Transport Is the Cellular Target of the Oncology Drug Elesclomol",
+  "doi": "10.1371/journal.pone.0029798",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2924678213",
+  "citedByPool": 12,
+  "year": 2019,
+  "age": 7,
+  "title": "ATP7A delivers copper to the lysyl oxidase family of enzymes and promotes tumorigenesis and metastasis",
+  "doi": "10.1073/pnas.1817473116",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3011699272",
+  "citedByPool": 12,
+  "year": 2020,
+  "age": 6,
+  "title": "Copper is an essential regulator of the autophagic kinases ULK1/2 to drive lung adenocarcinoma",
+  "doi": "10.1038/s41556-020-0481-4",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4324129884",
+  "citedByPool": 12,
+  "year": 2023,
+  "age": 3,
+  "title": "Cuproptosis Induced by ROS Responsive Nanoparticles with Elesclomol and Copper Combined with αPD‐L1 for Enhanced Cancer Immunotherapy",
+  "doi": "10.1002/adma.202212267",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4319656246",
+  "citedByPool": 12,
+  "year": 2023,
+  "age": 3,
+  "title": "Cuproptosis: p53-regulated metabolic cell death?",
+  "doi": "10.1038/s41418-023-01125-0",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W3190196675",
+  "citedByPool": 12,
+  "year": 2021,
+  "age": 5,
+  "title": "Elesclomol induces copper‐dependent ferroptosis in colorectal cancer cells via degradation of ATP7A",
+  "doi": "10.1002/1878-0261.13079",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2772709248",
+  "citedByPool": 11,
+  "year": 2017,
+  "age": 9,
+  "title": "Lipoic acid metabolism and mitochondrial redox regulation",
+  "doi": "10.1074/jbc.tm117.000259",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4220817961",
+  "citedByPool": 11,
+  "year": 2022,
+  "age": 4,
+  "title": "Cuproptosis: a copper-triggered modality of mitochondrial cell death",
+  "doi": "10.1038/s41422-022-00653-7",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4365479119",
+  "citedByPool": 11,
+  "year": 2023,
+  "age": 3,
+  "title": "Copper metabolism in cell death and autophagy",
+  "doi": "10.1080/15548627.2023.2200554",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4379509002",
+  "citedByPool": 11,
+  "year": 2023,
+  "age": 3,
+  "title": "Ferroptosis inducers enhanced cuproptosis induced by copper ionophores in primary liver cancer",
+  "doi": "10.1186/s13046-023-02720-2",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W1997183854",
+  "citedByPool": 10,
+  "year": 2012,
+  "age": 14,
+  "title": "Ferroptosis: An Iron-Dependent Form of Nonapoptotic Cell Death",
+  "doi": "10.1016/j.cell.2012.03.042",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2565605212",
+  "citedByPool": 10,
+  "year": 2016,
+  "age": 10,
+  "title": "Human Mitochondrial Ferredoxin 1 (FDX1) and Ferredoxin 2 (FDX2) Both Bind Cysteine Desulfurase and Donate Electrons for Iron–Sulfur Cluster Biosynthesis",
+  "doi": "10.1021/acs.biochem.6b00447",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4280647914",
+  "citedByPool": 10,
+  "year": 2022,
+  "age": 4,
+  "title": "Cuproptosis: Cellular and molecular mechanisms underlying copper-induced cell death",
+  "doi": "10.1016/j.molcel.2022.05.001",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3197504514",
+  "citedByPool": 10,
+  "year": 2021,
+  "age": 5,
+  "title": "Overcoming the compensatory elevation of NRF2 renders hepatocellular carcinoma cells more vulnerable to disulfiram/copper-induced ferroptosis",
+  "doi": "10.1016/j.redox.2021.102122",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3076758593",
+  "citedByPool": 10,
+  "year": 2020,
+  "age": 6,
+  "title": "Intratumoral Copper Modulates PD-L1 Expression and Influences Tumor Immune Evasion",
+  "doi": "10.1158/0008-5472.can-20-0471",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4315435482",
+  "citedByPool": 10,
+  "year": 2023,
+  "age": 3,
+  "title": "Copper-dependent autophagic degradation of GPX4 drives ferroptosis",
+  "doi": "10.1080/15548627.2023.2165323",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4408187422",
+  "citedByPool": 10,
+  "year": 2025,
+  "age": 1,
+  "title": "Hypoxia inducible factor-1α drives cancer resistance to cuproptosis",
+  "doi": "10.1016/j.ccell.2025.02.015",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2896925652",
+  "citedByPool": 10,
+  "year": 2018,
+  "age": 8,
+  "title": "A phase II evaluation of elesclomol sodium and weekly paclitaxel in the treatment of recurrent or persistent platinum-resistant ovarian, fallopian tube or primary peritoneal cancer: An NRG oncology/gynecologic oncology group study",
+  "doi": "10.1016/j.ygyno.2018.10.001",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2079327451",
+  "citedByPool": 10,
+  "year": 2013,
+  "age": 13,
+  "title": "Molecular mechanisms of the biological activity of the anticancer drug elesclomol and its complexes with Cu(II), Ni(II) and Pt(II)",
+  "doi": "10.1016/j.jinorgbio.2013.04.013",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2061460308",
+  "citedByPool": 10,
+  "year": 2004,
+  "age": 22,
+  "title": "Disulfiram Facilitates Intracellular Cu Uptake and Induces Apoptosis in Human Melanoma Cells",
+  "doi": "10.1021/jm049568z",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2768844677",
+  "citedByPool": 9,
+  "year": 2017,
+  "age": 9,
+  "title": "Protein lipoylation: an evolutionarily conserved metabolic regulator of health and disease",
+  "doi": "10.1016/j.cbpa.2017.11.003",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4295517279",
+  "citedByPool": 9,
+  "year": 2022,
+  "age": 4,
+  "title": "Elesclomol: a copper ionophore targeting mitochondrial metabolism for cancer therapy",
+  "doi": "10.1186/s13046-022-02485-0",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3185041137",
+  "citedByPool": 9,
+  "year": 2021,
+  "age": 5,
+  "title": "Copper Promotes Tumorigenesis by Activating the PDK1‐AKT Oncogenic Pathway in a Copper Transporter 1 Dependent Manner",
+  "doi": "10.1002/advs.202004303",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2036180531",
+  "citedByPool": 9,
+  "year": 2006,
+  "age": 20,
+  "title": "Disulfiram, a Clinically Used Anti-Alcoholism Drug and Copper-Binding Agent, Induces Apoptotic Cell Death in Breast Cancer Cultures and Xenografts via Inhibition of the Proteasome Activity",
+  "doi": "10.1158/0008-5472.can-06-2126",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2037282195",
+  "citedByPool": 9,
+  "year": 2014,
+  "age": 12,
+  "title": "Cellular mechanisms of the cytotoxicity of the anticancer drug elesclomol and its complex with Cu(II)",
+  "doi": "10.1016/j.bcp.2014.12.008",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W3023468244",
+  "citedByPool": 8,
+  "year": 2020,
+  "age": 6,
+  "title": "Elesclomol alleviates Menkes pathology and mortality by escorting Cu to cuproenzymes in mice",
+  "doi": "10.1126/science.aaz8899",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3044477787",
+  "citedByPool": 8,
+  "year": 2020,
+  "age": 6,
+  "title": "Copper bioavailability is a KRAS-specific vulnerability in colorectal cancer",
+  "doi": "10.1038/s41467-020-17549-y",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3123922203",
+  "citedByPool": 8,
+  "year": 2021,
+  "age": 5,
+  "title": "Ferroptosis: mechanisms, biology and role in disease",
+  "doi": "10.1038/s41580-020-00324-8",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2025341818",
+  "citedByPool": 8,
+  "year": 2011,
+  "age": 15,
+  "title": "Both human ferredoxins 1 and 2 and ferredoxin reductase are important for iron-sulfur cluster biogenesis",
+  "doi": "10.1016/j.bbamcr.2011.11.002",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2148904280",
+  "citedByPool": 8,
+  "year": 2012,
+  "age": 14,
+  "title": "A Novel Role for Copper in Ras/Mitogen-Activated Protein Kinase Signaling",
+  "doi": "10.1128/mcb.05722-11",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4309791411",
+  "citedByPool": 8,
+  "year": 2022,
+  "age": 4,
+  "title": "Mitochondrial copper in human genetic disorders",
+  "doi": "10.1016/j.tem.2022.11.001",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4407780408",
+  "citedByPool": 8,
+  "year": 2025,
+  "age": 1,
+  "title": "AKT1 Phosphorylates FDX1 to Promote Cuproptosis Resistance in Triple‐Negative Breast Cancer",
+  "doi": "10.1002/advs.202408106",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W1997854913",
+  "citedByPool": 8,
+  "year": 2011,
+  "age": 15,
+  "title": "Copper: An essential metal in biology",
+  "doi": "10.1016/j.cub.2011.09.040",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2125642839",
+  "citedByPool": 8,
+  "year": 2013,
+  "age": 13,
+  "title": "Bioavailable copper modulates oxidative phosphorylation and growth of tumors",
+  "doi": "10.1073/pnas.1318431110",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W2064702079",
+  "citedByPool": 8,
+  "year": 2006,
+  "age": 20,
+  "title": "The Steap proteins are metalloreductases",
+  "doi": "10.1182/blood-2006-02-003681",
+  "status": "池里没有"
+ }
+]

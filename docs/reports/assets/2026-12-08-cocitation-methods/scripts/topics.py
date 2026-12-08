@@ -31,3 +31,22 @@ TOPICS = {
  "alphafold": (["protein structure prediction","deep learning protein structure prediction","predicting protein 3D structure from sequence"],
                ["Highly accurate protein structure prediction with AlphaFold","Accurate prediction of protein structures and interactions using a three-track neural network"]),
 }
+
+# Exact Chinese production questions from docs/reports/2026-11-09-cross-discipline-spot-check.md (lines 89-103)
+PROD_QUESTIONS = {
+    "cv": "深度学习图像识别",
+    "crispr": "CRISPR 基因编辑",
+    "ipsc": "诱导多能干细胞",
+    "melanoma": "免疫检查点抑制剂治疗黑色素瘤",
+    "semaglutide": "司美格鲁肽减重效果",
+    "graphene": "石墨烯研究",
+    "perovskite": "钙钛矿太阳能电池",
+    "minwage": "最低工资对就业的影响",
+    "replication": "心理学研究的可重复性",
+    "boundaries": "行星边界",
+    "multitest": "多重假设检验校正",
+    "network": "人际关系网络对找工作的作用",
+    "rlhf": "大语言模型的人类反馈强化学习",
+    "smoking": "吸烟与肺癌",
+    "alphafold": "蛋白质结构预测",
+}

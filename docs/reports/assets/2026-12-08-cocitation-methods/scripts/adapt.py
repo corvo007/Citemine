@@ -1,13 +1,15 @@
-import json, math, collections, urllib.request, urllib.parse, sqlite3, time
-DB="/Users/oscarlong/Documents/Codex/2026-09-27/volumes-game-onedrive-codelab-paper-qa/work/paper-qa-ui-macos/data/app.db"
-db=sqlite3.connect(f"file:{DB}?mode=ro",uri=True)
-KEY=[x for x in json.loads(db.execute("select payload from settings").fetchone()[0])["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+import json, math, collections, urllib.request, urllib.parse, sqlite3, time, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db, openalex_key
+db=open_db()
+KEY=openalex_key(db)
 def get(u):
     for a in range(6):
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"research-client/1.0","Authorization":"Bearer "+KEY}),timeout=60))
         except Exception: time.sleep(3*(a+1))
-cache=json.load(open("multi_cache.json")); runs=json.load(open("multi_runs.json"))
-try: meta=json.load(open("meta2.json"))
+cache=json.load(open(data_path("multi_cache.json"))); runs=json.load(open(data_path("multi_runs.json")))
+try: meta=json.load(open(data_path("meta2.json")))
 except Exception: meta={}
 def analyse(name):
     r=runs[name]; lists=[]; poolOA=set()
@@ -28,7 +30,7 @@ for b in range(0,len(need),25):
     for w in get("https://api.openalex.org/works?"+urllib.parse.urlencode({"filter":"openalex_id:"+"|".join(x.rsplit('/',1)[1] for x in ch),"per-page":50,"select":"id,title,publication_year,cited_by_count"}))["results"]:
         meta[w["id"]]=w
     time.sleep(.3)
-json.dump(meta,open("meta2.json","w"))
+json.dump(meta,open(data_path("meta2.json"),"w"))
 def show(name,sel,tag):
     print(f"  [{tag}] {len(sel)}篇")
     for w,k,c in sel[:6]:

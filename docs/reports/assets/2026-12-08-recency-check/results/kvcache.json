@@ -1,0 +1,1397 @@
+[
+ {
+  "id": "https://openalex.org/W7133224090",
+  "citedByPool": 66,
+  "year": 2023,
+  "age": 3,
+  "title": "H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models",
+  "doi": "10.52202/075280-1506",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4387294617",
+  "citedByPool": 66,
+  "year": 2024,
+  "age": 2,
+  "title": "Efficient Streaming Language Models with Attention Sinks",
+  "doi": "10.48550/arxiv.2309.17453",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4415798413",
+  "citedByPool": 48,
+  "year": 2024,
+  "age": 2,
+  "title": "SnapKV: LLM Knows What You are Looking for Before Generation",
+  "doi": "10.52202/079017-0722",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4402671766",
+  "citedByPool": 44,
+  "year": 2024,
+  "age": 2,
+  "title": "LongBench: A Bilingual, Multitask Benchmark for Long Context Understanding",
+  "doi": "10.18653/v1/2024.acl-long.172",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W7133227460",
+  "citedByPool": 41,
+  "year": 2022,
+  "age": 4,
+  "title": "FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness",
+  "doi": "10.52202/068431-1189",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4387355950",
+  "citedByPool": 39,
+  "year": 2024,
+  "age": 2,
+  "title": "Model Tells You What to Discard: Adaptive KV Cache Compression for LLMs",
+  "doi": "10.48550/arxiv.2310.01801",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4387321091",
+  "citedByPool": 38,
+  "year": 2023,
+  "age": 3,
+  "title": "Efficient Memory Management for Large Language Model Serving with PagedAttention",
+  "doi": "10.1145/3600006.3613165",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W6966825443",
+  "citedByPool": 36,
+  "year": null,
+  "age": null,
+  "title": null,
+  "doi": "",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4394778349",
+  "citedByPool": 36,
+  "year": 2024,
+  "age": 2,
+  "title": "RULER: What's the Real Context Size of Your Long-Context Language Models?",
+  "doi": "10.48550/arxiv.2404.06654",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4415799217",
+  "citedByPool": 34,
+  "year": 2024,
+  "age": 2,
+  "title": "KVQuant: Towards 10 Million Context Length LLM Inference with KV Cache Quantization",
+  "doi": "10.52202/079017-0040",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4389518760",
+  "citedByPool": 33,
+  "year": 2023,
+  "age": 3,
+  "title": "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints",
+  "doi": "10.18653/v1/2023.emnlp-main.298",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4327810158",
+  "citedByPool": 32,
+  "year": 2023,
+  "age": 3,
+  "title": "GPT-4 Technical Report",
+  "doi": "10.48550/arxiv.2303.08774",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4384648639",
+  "citedByPool": 32,
+  "year": 2024,
+  "age": 2,
+  "title": "FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning",
+  "doi": "10.48550/arxiv.2307.08691",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4388979610",
+  "citedByPool": 31,
+  "year": 2023,
+  "age": 3,
+  "title": "RoFormer: Enhanced transformer with Rotary Position Embedding",
+  "doi": "10.1016/j.neucom.2023.127063",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4399794499",
+  "citedByPool": 30,
+  "year": 2024,
+  "age": 2,
+  "title": "Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference",
+  "doi": "10.48550/arxiv.2406.10774",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4399414358",
+  "citedByPool": 28,
+  "year": 2024,
+  "age": 2,
+  "title": "PyramidKV: Dynamic KV Cache Compression based on Pyramidal Information Funneling",
+  "doi": "10.48550/arxiv.2406.02069",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4322718191",
+  "citedByPool": 27,
+  "year": 2023,
+  "age": 3,
+  "title": "LLaMA: Open and Efficient Foundation Language Models",
+  "doi": "10.48550/arxiv.2302.13971",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3015468748",
+  "citedByPool": 26,
+  "year": 2020,
+  "age": 6,
+  "title": "Longformer: The Long-Document Transformer",
+  "doi": "10.48550/arxiv.2004.05150",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4384918448",
+  "citedByPool": 25,
+  "year": 2023,
+  "age": 3,
+  "title": "Llama 2: Open Foundation and Fine-Tuned Chat Models",
+  "doi": "10.48550/arxiv.2307.09288",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2988394319",
+  "citedByPool": 25,
+  "year": 2019,
+  "age": 7,
+  "title": "Fast Transformer Decoding: One Write-Head is All You Need",
+  "doi": "10.48550/arxiv.1911.02150",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4387561528",
+  "citedByPool": 24,
+  "year": 2023,
+  "age": 3,
+  "title": "Mistral 7B",
+  "doi": "10.48550/arxiv.2310.06825",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4415797534",
+  "citedByPool": 23,
+  "year": 2024,
+  "age": 2,
+  "title": "MInference 1.0: Accelerating Pre-filling for Long-Context LLMs via Dynamic Sparse Attention",
+  "doi": "10.52202/079017-1663",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W7133244816",
+  "citedByPool": 22,
+  "year": 2023,
+  "age": 3,
+  "title": "Scissorhands: Exploiting the Persistence of Importance Hypothesis for LLM KV Cache Compression at Test Time",
+  "doi": "10.52202/075280-2279",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4396815229",
+  "citedByPool": 22,
+  "year": 2024,
+  "age": 2,
+  "title": "DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model",
+  "doi": "10.48550/arxiv.2405.04434",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4401306886",
+  "citedByPool": 22,
+  "year": 2024,
+  "age": 2,
+  "title": "The Llama 3 Herd of Models",
+  "doi": "10.48550/arxiv.2407.21783",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4324297016",
+  "citedByPool": 20,
+  "year": 2023,
+  "age": 3,
+  "title": "FlexGen: High-Throughput Generative Inference of Large Language Models with a Single GPU",
+  "doi": "10.48550/arxiv.2303.06865",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2940744433",
+  "citedByPool": 20,
+  "year": 2019,
+  "age": 7,
+  "title": "Generating Long Sequences with Sparse Transformers",
+  "doi": "10.48550/arxiv.1904.10509",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4391876619",
+  "citedByPool": 20,
+  "year": 2024,
+  "age": 2,
+  "title": "Lost in the Middle: How Language Models Use Long Contexts",
+  "doi": "10.1162/tacl_a_00638",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W3177813494",
+  "citedByPool": 19,
+  "year": 2021,
+  "age": 5,
+  "title": "Evaluating Large Language Models Trained on Code",
+  "doi": "10.48550/arxiv.2107.03374",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2612431505",
+  "citedByPool": 19,
+  "year": 2017,
+  "age": 9,
+  "title": "TriviaQA: A Large Scale Distantly Supervised Challenge Dataset for Reading Comprehension",
+  "doi": "10.18653/v1/p17-1147",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3045733172",
+  "citedByPool": 18,
+  "year": 2020,
+  "age": 6,
+  "title": "Big Bird: Transformers for Longer Sequences",
+  "doi": "10.48550/arxiv.2007.14062",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4308760184",
+  "citedByPool": 17,
+  "year": 2022,
+  "age": 4,
+  "title": "Efficiently Scaling Transformer Inference",
+  "doi": "10.48550/arxiv.2211.05102",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2981852735",
+  "citedByPool": 17,
+  "year": 2019,
+  "age": 7,
+  "title": "Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer",
+  "doi": "10.48550/arxiv.1910.10683",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4389326242",
+  "citedByPool": 17,
+  "year": 2023,
+  "age": 3,
+  "title": "Mamba: Linear-Time Sequence Modeling with Selective State Spaces",
+  "doi": "10.48550/arxiv.2312.00752",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4386435778",
+  "citedByPool": 17,
+  "year": 2024,
+  "age": 2,
+  "title": "YaRN: Efficient Context Window Extension of Large Language Models",
+  "doi": "10.48550/arxiv.2309.00071",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2986922898",
+  "citedByPool": 16,
+  "year": 2020,
+  "age": 6,
+  "title": "Compressive Transformers for Long-Range Sequence Modelling",
+  "doi": "10.48550/arxiv.1911.05507",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4415795411",
+  "citedByPool": 16,
+  "year": 2024,
+  "age": 2,
+  "title": "InfLLM: Training-Free Long-Context Extrapolation for LLMs with an Efficient Context Memory",
+  "doi": "10.52202/079017-3801",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392679398",
+  "citedByPool": 16,
+  "year": 2024,
+  "age": 2,
+  "title": "Gemini 1.5: Unlocking multimodal understanding across millions of tokens of context",
+  "doi": "10.48550/arxiv.2403.05530",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4401042914",
+  "citedByPool": 16,
+  "year": 2024,
+  "age": 2,
+  "title": "LM-Infinite: Zero-Shot Extreme Length Generalization for Large Language Models",
+  "doi": "10.18653/v1/2024.naacl-long.222",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4406071672",
+  "citedByPool": 16,
+  "year": 2025,
+  "age": 1,
+  "title": "Ada-KV: Optimizing KV Cache Eviction by Adaptive Budget Allocation for Efficient LLM Inference",
+  "doi": "10.52202/085713-3773",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2994673210",
+  "citedByPool": 15,
+  "year": 2020,
+  "age": 6,
+  "title": "Reformer: The Efficient Transformer",
+  "doi": "10.48550/arxiv.2001.04451",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4309591680",
+  "citedByPool": 15,
+  "year": 2023,
+  "age": 3,
+  "title": "SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models",
+  "doi": "10.48550/arxiv.2211.10438",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4402671334",
+  "citedByPool": 15,
+  "year": 2024,
+  "age": 2,
+  "title": "∞Bench: Extending Long Context Evaluation Beyond 100K Tokens",
+  "doi": "10.18653/v1/2024.acl-long.814",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4415797413",
+  "citedByPool": 14,
+  "year": 2024,
+  "age": 2,
+  "title": "SGLang: Efficient Execution of Structured Language Model Programs",
+  "doi": "10.52202/079017-2000",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3210904070",
+  "citedByPool": 14,
+  "year": 2021,
+  "age": 5,
+  "title": "Socratic guiding questions in synthetic arithmetic data: matched LoRA runs (revision v2)",
+  "doi": "10.48550/arxiv.2110.14168",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W7133224126",
+  "citedByPool": 14,
+  "year": 2022,
+  "age": 4,
+  "title": "Chain-Of-Thought Prompting Elicits Reasoning in Large Language Models",
+  "doi": "10.52202/068431-1800",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4404312786",
+  "citedByPool": 14,
+  "year": 2025,
+  "age": 1,
+  "title": "MagicPIG: LSH Sampling for Efficient LLM Generation",
+  "doi": "10.48550/arxiv.2410.16179",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392874059",
+  "citedByPool": 14,
+  "year": 2024,
+  "age": 2,
+  "title": "Dynamic Memory Compression: Retrofitting LLMs for Accelerated Inference",
+  "doi": "10.48550/arxiv.2403.09636",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W2889787757",
+  "citedByPool": 13,
+  "year": 2018,
+  "age": 8,
+  "title": "HotpotQA: A Dataset for Diverse, Explainable Multi-hop Question Answering",
+  "doi": "10.18653/v1/d18-1259",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3033529678",
+  "citedByPool": 12,
+  "year": 2020,
+  "age": 6,
+  "title": "Conv-Linformer: Boosting Linformer's Performance with Convolution in Small-Scale Settings",
+  "doi": "10.48550/arxiv.2006.04768",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W7133198810",
+  "citedByPool": 12,
+  "year": 2022,
+  "age": 4,
+  "title": "LLM.int8(): 8-Bit Matrix Multiplication for Transformers at Scale",
+  "doi": "10.52202/068431-2198",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4389600390",
+  "citedByPool": 12,
+  "year": 2024,
+  "age": 2,
+  "title": "SparQ Attention: Bandwidth-Efficient LLM Inference",
+  "doi": "10.48550/arxiv.2312.04985",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2779681640",
+  "citedByPool": 12,
+  "year": 2018,
+  "age": 8,
+  "title": "The NarrativeQA Reading Comprehension Challenge",
+  "doi": "10.1162/tacl_a_00023",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392678657",
+  "citedByPool": 12,
+  "year": 2024,
+  "age": 2,
+  "title": "GEAR: An Efficient KV Cache Compression Recipe for Near-Lossless Generative Inference of LLM",
+  "doi": "10.48550/arxiv.2403.05527",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W3030163527",
+  "citedByPool": 12,
+  "year": 2020,
+  "age": 6,
+  "title": "Language Models are Few-Shot Learners",
+  "doi": "10.48550/arxiv.2005.14165",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2794325560",
+  "citedByPool": 12,
+  "year": 2018,
+  "age": 8,
+  "title": "Think you have Solved Question Answering? Try ARC, the AI2 Reasoning Challenge",
+  "doi": "10.48550/arxiv.1803.05457",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4405655184",
+  "citedByPool": 12,
+  "year": 2024,
+  "age": 2,
+  "title": "Qwen2.5 Technical Report",
+  "doi": "10.48550/arxiv.2412.15115",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4404782921",
+  "citedByPool": 12,
+  "year": 2024,
+  "age": 2,
+  "title": "Transformers are Multi-State RNNs",
+  "doi": "10.18653/v1/2024.emnlp-main.1043",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4403571350",
+  "citedByPool": 12,
+  "year": 2025,
+  "age": 1,
+  "title": "DuoAttention: Efficient Long-Context LLM Inference with Retrieval and Streaming Heads",
+  "doi": "10.48550/arxiv.2410.10819",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4400222625",
+  "citedByPool": 12,
+  "year": 2024,
+  "age": 2,
+  "title": "InfiniGen: Efficient Generative Inference of Large Language Models with Dynamic KV Cache Management",
+  "doi": "10.48550/arxiv.2406.19707",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4414281281",
+  "citedByPool": 12,
+  "year": 2025,
+  "age": 1,
+  "title": "DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learning",
+  "doi": "10.1038/s41586-025-09422-z",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4414939355",
+  "citedByPool": 12,
+  "year": 2025,
+  "age": 1,
+  "title": "Qwen3 Technical Report",
+  "doi": "10.48550/arxiv.2505.09388",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2912924812",
+  "citedByPool": 11,
+  "year": 2019,
+  "age": 7,
+  "title": "Natural Questions: A Benchmark for Question Answering Research",
+  "doi": "10.1162/tacl_a_00276",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2963341956",
+  "citedByPool": 11,
+  "year": 2019,
+  "age": 7,
+  "title": "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding",
+  "doi": "10.18653/v1/n19-1423",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3098425262",
+  "citedByPool": 11,
+  "year": 2020,
+  "age": 6,
+  "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+  "doi": "",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4391901300",
+  "citedByPool": 11,
+  "year": 2024,
+  "age": 2,
+  "title": "Data Engineering for Scaling Language Models to 128K Context",
+  "doi": "10.48550/arxiv.2402.10171",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4402670433",
+  "citedByPool": 11,
+  "year": 2024,
+  "age": 2,
+  "title": "PyramidInfer: Pyramid KV Cache Compression for High-throughput LLM Inference",
+  "doi": "10.18653/v1/2024.findings-acl.195",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4411403450",
+  "citedByPool": 11,
+  "year": 2025,
+  "age": 1,
+  "title": "PQCache: Product Quantization-based KVCache for Long Context LLM Inference",
+  "doi": "10.1145/3725338",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4321636575",
+  "citedByPool": 10,
+  "year": 2022,
+  "age": 4,
+  "title": "DeepSpeed- Inference: Enabling Efficient Inference of Transformer Models at Unprecedented Scale",
+  "doi": "10.1109/sc41404.2022.00051",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3015883388",
+  "citedByPool": 10,
+  "year": 2020,
+  "age": 6,
+  "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+  "doi": "10.18653/v1/2020.emnlp-main.550",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W3196318247",
+  "citedByPool": 10,
+  "year": 2022,
+  "age": 4,
+  "title": "Train Short, Test Long: Attention with Linear Biases Enables Input Length Extrapolation",
+  "doi": "10.48550/arxiv.2108.12409",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3121904249",
+  "citedByPool": 10,
+  "year": 2021,
+  "age": 5,
+  "title": "Measuring Massive Multitask Language Understanding",
+  "doi": "",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4391045969",
+  "citedByPool": 10,
+  "year": 2024,
+  "age": 2,
+  "title": "DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving",
+  "doi": "10.48550/arxiv.2401.09670",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392090070",
+  "citedByPool": 10,
+  "year": 2024,
+  "age": 2,
+  "title": "LongRoPE: Extending LLM Context Window Beyond 2 Million Tokens",
+  "doi": "10.48550/arxiv.2402.13753",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2525332836",
+  "citedByPool": 10,
+  "year": 2016,
+  "age": 10,
+  "title": "Pointer Sentinel Mixture Models",
+  "doi": "10.48550/arxiv.1609.07843",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3034573343",
+  "citedByPool": 10,
+  "year": 2020,
+  "age": 6,
+  "title": "Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention",
+  "doi": "10.48550/arxiv.2006.16236",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4412944812",
+  "citedByPool": 10,
+  "year": 2025,
+  "age": 1,
+  "title": "Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention",
+  "doi": "10.18653/v1/2025.acl-long.1126",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4386978016",
+  "citedByPool": 10,
+  "year": 2024,
+  "age": 2,
+  "title": "LongLoRA: Efficient Fine-tuning of Long-Context Large Language Models",
+  "doi": "10.48550/arxiv.2309.12307",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4382603041",
+  "citedByPool": 10,
+  "year": 2023,
+  "age": 3,
+  "title": "Extending Context Window of Large Language Models via Positional Interpolation",
+  "doi": "10.48550/arxiv.2306.15595",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4404340302",
+  "citedByPool": 10,
+  "year": 2025,
+  "age": 1,
+  "title": "Not All Heads Matter: A Head-Level KV Cache Compression Method with Integrated Retrieval and Reasoning",
+  "doi": "10.48550/arxiv.2410.19258",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2979826702",
+  "citedByPool": 9,
+  "year": 2020,
+  "age": 6,
+  "title": "Transformers: State-of-the-Art Natural Language Processing",
+  "doi": "10.18653/v1/2020.emnlp-demos.6",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2980282514",
+  "citedByPool": 9,
+  "year": 2019,
+  "age": 7,
+  "title": "HuggingFace's Transformers: State-of-the-art Natural Language Processing",
+  "doi": "10.48550/arxiv.1910.03771",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2963748441",
+  "citedByPool": 9,
+  "year": 2016,
+  "age": 10,
+  "title": "SQuAD: 100,000+ Questions for Machine Comprehension of Text",
+  "doi": "10.18653/v1/d16-1264",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2952862139",
+  "citedByPool": 9,
+  "year": 2018,
+  "age": 8,
+  "title": "HotpotQA: A Dataset for Diverse, Explainable Multi-hop Question Answering",
+  "doi": "10.48550/arxiv.1809.09600",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4401211704",
+  "citedByPool": 9,
+  "year": 2024,
+  "age": 2,
+  "title": "Splitwise: Efficient Generative LLM Inference Using Phase Splitting",
+  "doi": "10.1109/isca59077.2024.00019",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W7133221612",
+  "citedByPool": 9,
+  "year": 2023,
+  "age": 3,
+  "title": "Learning to Compress Prompts with Gist Tokens",
+  "doi": "10.52202/075280-0848",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2989588035",
+  "citedByPool": 9,
+  "year": 2020,
+  "age": 6,
+  "title": "PIQA: Reasoning about Physical Commonsense in Natural Language",
+  "doi": "10.1609/aaai.v34i05.6239",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4408848702",
+  "citedByPool": 9,
+  "year": 2025,
+  "age": 1,
+  "title": "CacheBlend: Fast Large Language Model Serving for RAG with Cached Knowledge Fusion",
+  "doi": "10.1145/3689031.3696098",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3083410900",
+  "citedByPool": 9,
+  "year": 2020,
+  "age": 6,
+  "title": "Measuring Massive Multitask Language Understanding",
+  "doi": "10.48550/arxiv.2009.03300",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3165895465",
+  "citedByPool": 9,
+  "year": 2021,
+  "age": 5,
+  "title": "A Dataset of Information-Seeking Questions and Answers Anchored in Research Papers",
+  "doi": "10.48550/arxiv.2105.03011",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3161820423",
+  "citedByPool": 9,
+  "year": 2021,
+  "age": 5,
+  "title": "A Dataset of Information-Seeking Questions and Answers Anchored in Research Papers",
+  "doi": "10.18653/v1/2021.naacl-main.365",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4403709537",
+  "citedByPool": 9,
+  "year": 2025,
+  "age": 1,
+  "title": "RetrievalAttention: Accelerating Long-Context LLM Inference via Vector Retrieval",
+  "doi": "10.52202/085713-1816",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4378505330",
+  "citedByPool": 9,
+  "year": 2023,
+  "age": 3,
+  "title": "Landmark Attention: Random-Access Infinite Context Length for Transformers",
+  "doi": "10.48550/arxiv.2305.16300",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2154652894",
+  "citedByPool": 9,
+  "year": 2004,
+  "age": 22,
+  "title": "ROUGE: A Package for Automatic Evaluation of Summaries",
+  "doi": "",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392617597",
+  "citedByPool": 9,
+  "year": 2024,
+  "age": 2,
+  "title": "Yi: Open Foundation Models by 01.AI",
+  "doi": "10.48550/arxiv.2403.04652",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392363977",
+  "citedByPool": 9,
+  "year": 2024,
+  "age": 2,
+  "title": "No Token Left Behind: Reliable KV Cache Compression via Importance-Aware Mixed Precision Quantization",
+  "doi": "10.48550/arxiv.2402.18096",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4415796681",
+  "citedByPool": 9,
+  "year": 2024,
+  "age": 2,
+  "title": "Reducing Transformer Key-Value Cache Size with Cross-Layer Attention",
+  "doi": "10.52202/079017-2758",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2970971581",
+  "citedByPool": 8,
+  "year": 2019,
+  "age": 7,
+  "title": "PyTorch: An Imperative Style, High-Performance Deep Learning Library",
+  "doi": "10.48550/arxiv.1912.01703",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2973727699",
+  "citedByPool": 8,
+  "year": 2019,
+  "age": 7,
+  "title": "Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism",
+  "doi": "10.48550/arxiv.1909.08053",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2947497897",
+  "citedByPool": 8,
+  "year": 2019,
+  "age": 7,
+  "title": "Latent Retrieval for Weakly Supervised Open Domain Question Answering",
+  "doi": "10.18653/v1/p19-1612",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2965373594",
+  "citedByPool": 8,
+  "year": 2019,
+  "age": 7,
+  "title": "RoBERTa: A Robustly Optimized BERT Pretraining Approach",
+  "doi": "10.48550/arxiv.1907.11692",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2997517014",
+  "citedByPool": 8,
+  "year": 2021,
+  "age": 5,
+  "title": "Efficient Content-Based Sparse Attention with Routing Transformers",
+  "doi": "10.1162/tacl_a_00353",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2626778328",
+  "citedByPool": 8,
+  "year": 2017,
+  "age": 9,
+  "title": "Attention Is All You Need",
+  "doi": "10.48550/arxiv.1706.03762",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4389984066",
+  "citedByPool": 8,
+  "year": 2023,
+  "age": 3,
+  "title": "Retrieval-Augmented Generation for Large Language Models: A Survey",
+  "doi": "10.48550/arxiv.2312.10997",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4402671835",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "LongLLMLingua: Accelerating and Enhancing LLMs in Long Context Scenarios via Prompt Compression",
+  "doi": "10.18653/v1/2024.acl-long.91",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3171639395",
+  "citedByPool": 8,
+  "year": 2021,
+  "age": 5,
+  "title": "QMSum: A New Benchmark for Query-based Multi-domain Meeting Summarization",
+  "doi": "10.18653/v1/2021.naacl-main.472",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3115947671",
+  "citedByPool": 8,
+  "year": 2020,
+  "age": 6,
+  "title": "Constructing A Multi-hop QA Dataset for Comprehensive Evaluation of Reasoning Steps",
+  "doi": "10.18653/v1/2020.coling-main.580",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4390723197",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "Mixtral of Experts",
+  "doi": "10.48550/arxiv.2401.04088",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4393399080",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "Jamba: A Hybrid Transformer-Mamba Language Model",
+  "doi": "10.48550/arxiv.2403.19887",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4415798938",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "You Only Cache Once: Decoder-Decoder Architectures for Language Models",
+  "doi": "10.52202/079017-0235",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4384648484",
+  "citedByPool": 8,
+  "year": 2023,
+  "age": 3,
+  "title": "Retentive Network: A Successor to Transformer for Large Language Models",
+  "doi": "10.48550/arxiv.2307.08621",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W6967523894",
+  "citedByPool": 8,
+  "year": null,
+  "age": null,
+  "title": null,
+  "doi": "",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4405903187",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "DeepSeek-V3 Technical Report",
+  "doi": "10.48550/arxiv.2412.19437",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4391833450",
+  "citedByPool": 8,
+  "year": 2025,
+  "age": 1,
+  "title": "World Model on Million-Length Video And Language With Blockwise RingAttention",
+  "doi": "10.48550/arxiv.2402.08268",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4388093177",
+  "citedByPool": 8,
+  "year": 2023,
+  "age": 3,
+  "title": "Atom: Low-bit Quantization for Efficient and Accurate LLM Serving",
+  "doi": "10.48550/arxiv.2310.19102",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4379260375",
+  "citedByPool": 8,
+  "year": 2023,
+  "age": 3,
+  "title": "AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration",
+  "doi": "10.48550/arxiv.2306.00978",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3001279689",
+  "citedByPool": 8,
+  "year": 2020,
+  "age": 6,
+  "title": "Scaling Laws for Neural Language Models",
+  "doi": "10.48550/arxiv.2001.08361",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4401176373",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "CacheGen: KV Cache Compression and Streaming for Fast Large Language Model Serving",
+  "doi": "10.1145/3651890.3672274",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W3134642945",
+  "citedByPool": 8,
+  "year": 2021,
+  "age": 5,
+  "title": "Measuring Mathematical Problem Solving With the MATH Dataset",
+  "doi": "10.48550/arxiv.2103.03874",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4387356039",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "Ring Attention with Blockwise Transformers for Near-Infinite Context",
+  "doi": "10.48550/arxiv.2310.01889",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4395482887",
+  "citedByPool": 8,
+  "year": 2025,
+  "age": 1,
+  "title": "Retrieval Head Mechanistically Explains Long-Context Factuality",
+  "doi": "10.48550/arxiv.2404.15574",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4388327470",
+  "citedByPool": 8,
+  "year": 2023,
+  "age": 3,
+  "title": "FlashDecoding++: Faster Large Language Model Inference on GPUs",
+  "doi": "10.48550/arxiv.2311.01282",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392867129",
+  "citedByPool": 8,
+  "year": 2024,
+  "age": 2,
+  "title": "Keyformer: KV Cache Reduction through Key Tokens Selection for Efficient Generative Inference",
+  "doi": "10.48550/arxiv.2403.09054",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4224308101",
+  "citedByPool": 7,
+  "year": 2022,
+  "age": 4,
+  "title": "PaLM: Scaling Language Modeling with Pathways",
+  "doi": "10.48550/arxiv.2204.02311",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4252076394",
+  "citedByPool": 7,
+  "year": 2009,
+  "age": 17,
+  "title": "The Probabilistic Relevance Framework: BM25 and Beyond",
+  "doi": "10.1561/1500000019",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2982399380",
+  "citedByPool": 7,
+  "year": 2020,
+  "age": 6,
+  "title": "BART: Denoising Sequence-to-Sequence Pre-training for Natural Language Generation, Translation, and Comprehension",
+  "doi": "10.18653/v1/2020.acl-main.703",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3039017601",
+  "citedByPool": 7,
+  "year": 2021,
+  "age": 5,
+  "title": "Leveraging Passage Retrieval with Generative Models for Open Domain Question Answering",
+  "doi": "10.18653/v1/2021.eacl-main.74",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3105238007",
+  "citedByPool": 7,
+  "year": 2020,
+  "age": 6,
+  "title": "ETC: Encoding Long and Structured Inputs in Transformers",
+  "doi": "10.18653/v1/2020.emnlp-main.19",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3209374680",
+  "citedByPool": 7,
+  "year": 2022,
+  "age": 4,
+  "title": "Efficiently Modeling Long Sequences with Structured State Spaces",
+  "doi": "10.48550/arxiv.2111.00396",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4307934016",
+  "citedByPool": 7,
+  "year": 2023,
+  "age": 3,
+  "title": "GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers",
+  "doi": "10.48550/arxiv.2210.17323",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2948120406",
+  "citedByPool": 7,
+  "year": 2019,
+  "age": 7,
+  "title": "Multi-News: A Large-Scale Multi-Document Summarization Dataset and Abstractive Hierarchical Model",
+  "doi": "10.18653/v1/p19-1102",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4310561894",
+  "citedByPool": 7,
+  "year": 2023,
+  "age": 3,
+  "title": "Fast Inference from Transformers via Speculative Decoding",
+  "doi": "10.48550/arxiv.2211.17192",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4389519226",
+  "citedByPool": 7,
+  "year": 2023,
+  "age": 3,
+  "title": "LLMLingua: Compressing Prompts for Accelerated Inference of Large Language Models",
+  "doi": "10.18653/v1/2023.emnlp-main.825",
+  "status": "读过未引"
+ },
+ {
+  "id": "https://openalex.org/W4383473945",
+  "citedByPool": 7,
+  "year": 2023,
+  "age": 3,
+  "title": "LongNet: Scaling Transformers to 1,000,000,000 Tokens",
+  "doi": "10.48550/arxiv.2307.02486",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3190126809",
+  "citedByPool": 7,
+  "year": 2022,
+  "age": 4,
+  "title": "♫ MuSiQue: Multihop Questions via Single-hop Question Composition",
+  "doi": "10.1162/tacl_a_00475",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4287888039",
+  "citedByPool": 7,
+  "year": 2022,
+  "age": 4,
+  "title": "QuALITY: Question Answering with Long Input Texts, Yes!",
+  "doi": "10.18653/v1/2022.naacl-main.391",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3168867926",
+  "citedByPool": 7,
+  "year": 2022,
+  "age": 4,
+  "title": "LoRA: Low-Rank Adaptation of Large Language Models",
+  "doi": "10.48550/arxiv.2106.09685",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4399317989",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "Transformers are SSMs: Generalized Models and Efficient Algorithms Through Structured State Space Duality",
+  "doi": "10.48550/arxiv.2405.21060",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4401203431",
+  "citedByPool": 7,
+  "year": 2025,
+  "age": 1,
+  "title": "ThinK: Thinner Key Cache by Query-Driven Pruning",
+  "doi": "10.48550/arxiv.2407.21018",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4404781753",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "KV Cache Compression, But What Must We Give in Return? A Comprehensive Benchmark of Long Context Capable Approaches",
+  "doi": "10.18653/v1/2024.findings-emnlp.266",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W3170490008",
+  "citedByPool": 7,
+  "year": 2021,
+  "age": 5,
+  "title": "Efficient Attentions for Long Document Summarization",
+  "doi": "10.18653/v1/2021.naacl-main.112",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4402671950",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "DeepSeekMoE: Towards Ultimate Expert Specialization in Mixture-of-Experts Language Models",
+  "doi": "10.18653/v1/2024.acl-long.70",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W2950700477",
+  "citedByPool": 7,
+  "year": 2019,
+  "age": 7,
+  "title": "HellaSwag: Can a Machine Really Finish Your Sentence?",
+  "doi": "10.48550/arxiv.1905.07830",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4402670999",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "L-Eval: Instituting Standardized Evaluation for Long Context Language Models",
+  "doi": "10.18653/v1/2024.acl-long.776",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4402683788",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "IntactKV: Improving Large Language Model Quantization by Keeping Pivot Tokens Intact",
+  "doi": "10.18653/v1/2024.findings-acl.460",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4391871644",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "Get More with LESS: Synthesizing Recurrence with KV Cache Compression for Efficient LLM Inference",
+  "doi": "10.48550/arxiv.2402.09398",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4389523718",
+  "citedByPool": 7,
+  "year": 2023,
+  "age": 3,
+  "title": "Compressing Context to Enhance Inference Efficiency of Large Language Models",
+  "doi": "10.18653/v1/2023.emnlp-main.391",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4396986623",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "Challenges in Deploying Long-Context Transformers: A Theoretical Peak Performance Analysis",
+  "doi": "10.48550/arxiv.2405.08944",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W6929593401",
+  "citedByPool": 7,
+  "year": null,
+  "age": null,
+  "title": null,
+  "doi": "",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4415798906",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "Loki: Low-rank Keys for Efficient Sparse Attention",
+  "doi": "10.52202/079017-0532",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4392018977",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "WKVQuant: Quantizing Weight and Key/Value Cache for Large Language Models Gains More",
+  "doi": "10.48550/arxiv.2402.12065",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4400025310",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "SampleAttention: Near-Lossless Acceleration of Long Context LLM Inference with Adaptive Structured Sparse Attention",
+  "doi": "10.48550/arxiv.2406.15486",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4399991982",
+  "citedByPool": 7,
+  "year": 2024,
+  "age": 2,
+  "title": "Mixture of Attention Spans: Optimizing LLM Inference Efficiency with Heterogeneous Sliding-Window Lengths",
+  "doi": "10.48550/arxiv.2406.14909",
+  "status": "池里没有"
+ },
+ {
+  "id": "https://openalex.org/W4404340748",
+  "citedByPool": 7,
+  "year": 2025,
+  "age": 1,
+  "title": "ShadowKV: KV Cache in Shadows for High-Throughput Long-Context LLM Inference",
+  "doi": "10.48550/arxiv.2410.21465",
+  "status": "成稿"
+ },
+ {
+  "id": "https://openalex.org/W4405434119",
+  "citedByPool": 7,
+  "year": 2025,
+  "age": 1,
+  "title": "SCBench: A KV Cache-Centric Analysis of Long-Context Methods",
+  "doi": "10.48550/arxiv.2412.10319",
+  "status": "成稿"
+ }
+]

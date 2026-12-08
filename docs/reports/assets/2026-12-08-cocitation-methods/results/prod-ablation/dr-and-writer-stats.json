@@ -1,0 +1,704 @@
+{
+  "drDiscoveryAttribution": {
+    "completedRunsWithSearchOnline": 25,
+    "totals": {
+      "cited_total": 1311,
+      "cited_preexisting": 753,
+      "cited_newly_ingested": 558,
+      "cited_in_strict_so_only_agents": 16,
+      "cited_in_strict_gr_only_agents": 0
+    },
+    "findSimilarAllCases": [
+      {
+        "queryId": "dr-test-1782185002816",
+        "agentId": "agent-r2-5",
+        "alsoCalledSearchOnline": true,
+        "calledIngestPapers": true,
+        "mentionedNewCitedIds": [],
+        "todoOutputs": [
+          "{\"existingPapers\": [\"online-1782185536868-18-im9v (Bailey 2016)\", \"online-1782185536869-19-081d (Fisher 2017)\"], \"relevantEvidence\": [\"Kin selection: fa'afafine avuncular behavior in Samoa (Bailey 2016 chunk 138)\", \"Sexu",
+          "{\"candidatesFound\": {\"sexuallyAntagonistic\": [\"cand-376 (Camperio Ciani 2015 CSH Perspectives)\", \"cand-377 (Camperio Ciani 2012 PLoS ONE)\", \"cand-378 (Camperio Ciani 2004 Proc R Soc B)\", \"cand-375 (Camperio Ciani 2008 PL",
+          "{\"papersIngested\": [\"online-1782186682842-1c-iy6z (Camperio Ciani 2004 - maternal fertile female hypothesis)\", \"online-1782186682847-1d-ay9w (Vasey & VanderLaan 2010 Psych Science - kin selection fa'afafine)\"], \"preexist",
+          "{\"evidenceFound\": {\"sexuallyAntagonistic\": \"Strong: Camperio Ciani 2004/2008/2012/2015 - maternal female relatives more fecund, X-linked two-locus model\", \"kinSelection\": \"Moderate-weak: Vasey & VanderLaan 2010 fa'afafin"
+        ]
+      },
+      {
+        "queryId": "dr-test-1784629374570",
+        "agentId": "agent-r1-4",
+        "alsoCalledSearchOnline": true,
+        "calledIngestPapers": true,
+        "mentionedNewCitedIds": [],
+        "todoOutputs": [
+          "{\"paperIds\": [\"online-1782359506432-y-oquh\", \"online-1782359506430-u-q4dk\", \"online-1782359506432-z-gjsf\"], \"keyFindings\": [{\"finding\": \"Existing library has GLP-1RA mechanistic reviews but little direct semaglutide-vs-t",
+          "{\"paperIds\": [\"online-1784629674863-0-if2g\", \"online-1784629674866-3-sxn1\", \"online-1784629674867-4-p1dl\"], \"keyFindings\": [{\"finding\": \"Initial mechanistic online search found and ingested recent reviews on tirzepatide ",
+          "{\"paperIds\": [\"online-1782359506432-y-oquh\", \"online-1784629682113-i-0xne\", \"online-1784629682114-j-k5oi\", \"online-1784629674863-0-if2g\"], \"keyFindings\": [{\"finding\": \"GLP-1RA-only mechanisms for semaglutide center on ce",
+          "{\"paperIds\": [\"online-1784629834920-18-uhla\", \"online-1784629834921-19-hjzg\", \"online-1784629834922-1a-d5mt\", \"online-1784629834923-1b-dqkx\", \"online-1784629834923-1c-ose0\"], \"keyFindings\": [{\"finding\": \"Balance/foundati"
+        ]
+      },
+      {
+        "queryId": "dr-test-1792806326416",
+        "agentId": "agent-r1-4",
+        "alsoCalledSearchOnline": true,
+        "calledIngestPapers": true,
+        "mentionedNewCitedIds": [],
+        "todoOutputs": [
+          "{\"findings\": \"Library seeded with 18 papers incl. Theranostics 2026 boron-cluster table (T/N,T/B,ug/g per carrier) and CCR 2026 review with Boronsome T/B=4 data; these are review-level, need originals.\", \"keyPapers\": [\"o",
+          "{\"distinctCarrierClassesCovered\": 5, \"keyPapers\": [\"online-1792806562184-6-blyp (PEG liposome 73-77 µg/g, T/B 5.5-5.8)\", \"online-1792806562185-7-tl2z (liposomal BSH 24h: T 4.2, B 5.1, liver 10.9)\", \"bnct4-2a05349c446d (c",
+          "{\"findings\": \"EPR controversy now quantified: human median tumor-to-blood 1.8 (IQR 1.1-3.2) vs murine 8.5 (IQR 5.1-14.2); only 34% of human tumors 'EPR-high' (T/B>3); Sindhwani: up to 97% of NP enter tumors via active tr",
+          "{\"ingestedThisRun\": 15, \"successful\": [\"PEG liposome post-insertion (Takeuchi 2019)\", \"accelerator BNCT liposomal BSH (Zavjalov 2020)\", \"CO SAN-PLGA low-dose (JFB 2026)\", \"EPR GBM metallic NP (Caro 2021)\", \"Maeda 2013 EP"
+        ]
+      },
+      {
+        "queryId": "dr-test-1796218457345",
+        "agentId": "agent-r2-2",
+        "alsoCalledSearchOnline": true,
+        "calledIngestPapers": true,
+        "mentionedNewCitedIds": [
+          "online-1796218745608-1n-1eh7",
+          "online-1796218909510-2e-bqa6",
+          "online-1796219316300-2r-svu3"
+        ],
+        "todoOutputs": [
+          "{\"note\": \"Library has only secondary mentions of NCT00888615 (JECCR 2022 trial table, Mol Cancer 2023 table, Cells 2026 framework). No primary.\", \"gaps\": [\"primary paper absent\"]}",
+          "{\"candId\": \"cand-1289\", \"doi\": \"10.1016/j.ygyno.2018.10.001\", \"journal\": \"Gynecologic Oncology Q1\", \"note\": \"Exact title match found on first query; OA\"}",
+          "{\"paperId\": \"online-1796219316300-2r-svu3\", \"note\": \"Monk et al. Gynecol Oncol 2018 full text ingested\"}",
+          "{\"nctId\": \"NCT00888615\", \"status\": \"Completed\", \"enrollment\": 58, \"linkedPublication\": \"PMID 30309721 (Monk BJ et al., Gynecol Oncol 2018;151(3):422-427), marked type DERIVED\", \"resultsFirstPosted\": \"2019-09-17\", \"note\":"
+        ]
+      },
+      {
+        "queryId": "q-1796387022725-lpyzat",
+        "agentId": "agent-r2-4",
+        "alsoCalledSearchOnline": true,
+        "calledIngestPapers": true,
+        "mentionedNewCitedIds": [],
+        "todoOutputs": [
+          "{\"paperIds\": [\"online-1795197219577-2a-au5j\", \"online-1795197220019-2q-a048\", \"online-1795196940026-7-dyih\"], \"keyFindings\": [{\"finding\": \"No study in the existing library directly quantifies paired patient tumor/plasma ",
+          "{\"paperIds\": [\"online-1795498214055-1-tbxz\"], \"keyFindings\": [{\"finding\": \"Sakamoto/Crews/Deshaies 2001 PNAS Protac-1 (IkappaBalpha phosphopeptide-ovalicin chimera recruiting MetAP-2 to SCF-beta-TRCP for ubiquitination a",
+          "{\"paperIds\": [\"online-1795197220019-2r-3gjb\"], \"keyFindings\": [{\"finding\": \"Agarwal 2025 Clin Transl Sci (DOI 10.1111/cts.70181, PMID 40055981) is already in corpus as online-1795197220019-2r-3gjb: single doses 25-1600 m",
+          "{\"paperIds\": [\"online-1795197220019-2r-3gjb\", \"online-1795196940026-7-dyih\", \"online-1797916692-50-j371\"], \"keyFindings\": [{\"finding\": \"Only one formal clinical PK-PD model of a degrader exists (KT-474, healthy volunteer"
+        ]
+      },
+      {
+        "queryId": "q-1796406560263-q97oim",
+        "agentId": "agent-r2-4",
+        "alsoCalledSearchOnline": true,
+        "calledIngestPapers": true,
+        "mentionedNewCitedIds": [
+          "online-1796409848984-y-libx"
+        ],
+        "todoOutputs": [
+          "{\"paperIds\": [], \"keyFindings\": [{\"finding\": \"Target J Pharm Investig 2025 ARV-825 nanosuspension+SNAC paper (DOI 10.1007/s40005-025-00771-5) is NOT in corpus; only adjacent ARV-825 formulation content exists (exosome AU",
+          "{\"paperIds\": [\"online-1796409848984-y-libx\", \"online-1796409848987-z-qk97\", \"online-1796409848988-10-wru6\", \"online-1795197234369-2w-3uz4\"], \"keyFindings\": [{\"finding\": \"Target paper (cand-1053, J Pharm Investig 2025, DO",
+          "{\"paperIds\": [\"online-1795197234369-2w-3uz4\", \"online-1796409848984-y-libx\", \"online-1796409848987-z-qk97\", \"online-1796409848988-10-wru6\"], \"keyFindings\": [{\"finding\": \"Target paper full text unobtainable (all providers",
+          "{\"paperIds\": [\"online-1795197234369-2w-3uz4\", \"online-1796409848984-y-libx\"], \"keyFindings\": [{\"finding\": \"YES, in vivo evidence emerged since 2025: (1) Niessen et al. JCR 2026 - first in vivo test of PEs with a PROTAC ("
+        ]
+      }
+    ],
+    "getReferencesAgentsSummary": {
+      "totalAgentsCallingGetReferences": 173,
+      "agentsAlsoCallingIngestPapers": 173
+    },
+    "perRun": [
+      {
+        "queryId": "dr-test-1778581682941",
+        "question": "What are the recent advances in CRISPR-Cas9 delivery methods for in vivo gene th",
+        "citedTotal": 0,
+        "citedNew": 0,
+        "citedPreExisting": 0,
+        "searchOnlineCalls": 19,
+        "getReferencesCalls": 8,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 77,
+        "fsAgents": [],
+        "grAgentsCount": 6,
+        "grAgentsWithIngest": 6
+      },
+      {
+        "queryId": "dr-test-1780474691024",
+        "question": "What are the recent advances in CRISPR-Cas9 delivery methods for in vivo gene th",
+        "citedTotal": 0,
+        "citedNew": 0,
+        "citedPreExisting": 0,
+        "searchOnlineCalls": 48,
+        "getReferencesCalls": 11,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 184,
+        "fsAgents": [],
+        "grAgentsCount": 7,
+        "grAgentsWithIngest": 7
+      },
+      {
+        "queryId": "dr-test-1780504753710",
+        "question": "What are the recent advances in CRISPR-Cas9 delivery methods for in vivo gene th",
+        "citedTotal": 0,
+        "citedNew": 0,
+        "citedPreExisting": 0,
+        "searchOnlineCalls": 17,
+        "getReferencesCalls": 6,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 97,
+        "fsAgents": [],
+        "grAgentsCount": 3,
+        "grAgentsWithIngest": 3
+      },
+      {
+        "queryId": "dr-test-1782061630605",
+        "question": "自我认知的认知神经科学基础：身体拥有感、多感觉整合与身份认同的可塑性机制",
+        "citedTotal": 0,
+        "citedNew": 0,
+        "citedPreExisting": 0,
+        "searchOnlineCalls": 32,
+        "getReferencesCalls": 7,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 139,
+        "fsAgents": [],
+        "grAgentsCount": 3,
+        "grAgentsWithIngest": 3
+      },
+      {
+        "queryId": "dr-test-1782185002816",
+        "question": "人的性别认知和性取向是如何产生的？为什么会出现跨性别（transgender）、同性恋（gay/lesbian）、双性恋等现象？请从生物学（遗传学、神经科学、内",
+        "citedTotal": 0,
+        "citedNew": 0,
+        "citedPreExisting": 0,
+        "searchOnlineCalls": 52,
+        "getReferencesCalls": 17,
+        "findSimilarCalls": 1,
+        "ingestPapersCalls": 122,
+        "fsAgents": [
+          {
+            "queryId": "dr-test-1782185002816",
+            "agentId": "agent-r2-5",
+            "alsoCalledSearchOnline": true,
+            "calledIngestPapers": true,
+            "mentionedNewCitedIds": [],
+            "todoOutputs": [
+              "{\"existingPapers\": [\"online-1782185536868-18-im9v (Bailey 2016)\", \"online-1782185536869-19-081d (Fisher 2017)\"], \"relevantEvidence\": [\"Kin selection: fa'afafine avuncular behavior in Samoa (Bailey 2016 chunk 138)\", \"Sexu",
+              "{\"candidatesFound\": {\"sexuallyAntagonistic\": [\"cand-376 (Camperio Ciani 2015 CSH Perspectives)\", \"cand-377 (Camperio Ciani 2012 PLoS ONE)\", \"cand-378 (Camperio Ciani 2004 Proc R Soc B)\", \"cand-375 (Camperio Ciani 2008 PL",
+              "{\"papersIngested\": [\"online-1782186682842-1c-iy6z (Camperio Ciani 2004 - maternal fertile female hypothesis)\", \"online-1782186682847-1d-ay9w (Vasey & VanderLaan 2010 Psych Science - kin selection fa'afafine)\"], \"preexist",
+              "{\"evidenceFound\": {\"sexuallyAntagonistic\": \"Strong: Camperio Ciani 2004/2008/2012/2015 - maternal female relatives more fecund, X-linked two-locus model\", \"kinSelection\": \"Moderate-weak: Vasey & VanderLaan 2010 fa'afafin"
+            ]
+          }
+        ],
+        "grAgentsCount": 10,
+        "grAgentsWithIngest": 10
+      },
+      {
+        "queryId": "dr-test-1782363767679",
+        "question": "寒门难出贵子的底层原因和逻辑是什么？请从多方面详细查找资料，并写一个综述，综述目前的研究进展",
+        "citedTotal": 0,
+        "citedNew": 0,
+        "citedPreExisting": 0,
+        "searchOnlineCalls": 12,
+        "getReferencesCalls": 0,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 45,
+        "fsAgents": [],
+        "grAgentsCount": 0,
+        "grAgentsWithIngest": 0
+      },
+      {
+        "queryId": "dr-test-1784629374570",
+        "question": "Compare the efficacy and safety of semaglutide versus tirzepatide for obesity: i",
+        "citedTotal": 22,
+        "citedNew": 0,
+        "citedPreExisting": 22,
+        "searchOnlineCalls": 17,
+        "getReferencesCalls": 4,
+        "findSimilarCalls": 1,
+        "ingestPapersCalls": 56,
+        "fsAgents": [
+          {
+            "queryId": "dr-test-1784629374570",
+            "agentId": "agent-r1-4",
+            "alsoCalledSearchOnline": true,
+            "calledIngestPapers": true,
+            "mentionedNewCitedIds": [],
+            "todoOutputs": [
+              "{\"paperIds\": [\"online-1782359506432-y-oquh\", \"online-1782359506430-u-q4dk\", \"online-1782359506432-z-gjsf\"], \"keyFindings\": [{\"finding\": \"Existing library has GLP-1RA mechanistic reviews but little direct semaglutide-vs-t",
+              "{\"paperIds\": [\"online-1784629674863-0-if2g\", \"online-1784629674866-3-sxn1\", \"online-1784629674867-4-p1dl\"], \"keyFindings\": [{\"finding\": \"Initial mechanistic online search found and ingested recent reviews on tirzepatide ",
+              "{\"paperIds\": [\"online-1782359506432-y-oquh\", \"online-1784629682113-i-0xne\", \"online-1784629682114-j-k5oi\", \"online-1784629674863-0-if2g\"], \"keyFindings\": [{\"finding\": \"GLP-1RA-only mechanisms for semaglutide center on ce",
+              "{\"paperIds\": [\"online-1784629834920-18-uhla\", \"online-1784629834921-19-hjzg\", \"online-1784629834922-1a-d5mt\", \"online-1784629834923-1b-dqkx\", \"online-1784629834923-1c-ose0\"], \"keyFindings\": [{\"finding\": \"Balance/foundati"
+            ]
+          }
+        ],
+        "grAgentsCount": 4,
+        "grAgentsWithIngest": 4
+      },
+      {
+        "queryId": "dr-test-1784774330964",
+        "question": "Compare the efficacy and safety of semaglutide versus tirzepatide for obesity, i",
+        "citedTotal": 23,
+        "citedNew": 0,
+        "citedPreExisting": 23,
+        "searchOnlineCalls": 24,
+        "getReferencesCalls": 7,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 64,
+        "fsAgents": [],
+        "grAgentsCount": 6,
+        "grAgentsWithIngest": 6
+      },
+      {
+        "queryId": "dr-test-1784859149504",
+        "question": "Evaluate semaglutide 2.4 mg for chronic weight management in adults by integrati",
+        "citedTotal": 37,
+        "citedNew": 0,
+        "citedPreExisting": 37,
+        "searchOnlineCalls": 27,
+        "getReferencesCalls": 2,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 80,
+        "fsAgents": [],
+        "grAgentsCount": 2,
+        "grAgentsWithIngest": 2
+      },
+      {
+        "queryId": "dr-test-1792806326416",
+        "question": "请用中文撰写一篇综述：硼中子俘获治疗（BNCT）的硼递送体系发展路径与展望。梳理不同代际硼载体的设计逻辑与演进原因，比较其肿瘤选择性、肿瘤与正常组织及血液的硼浓",
+        "citedTotal": 71,
+        "citedNew": 0,
+        "citedPreExisting": 71,
+        "searchOnlineCalls": 68,
+        "getReferencesCalls": 9,
+        "findSimilarCalls": 1,
+        "ingestPapersCalls": 178,
+        "fsAgents": [
+          {
+            "queryId": "dr-test-1792806326416",
+            "agentId": "agent-r1-4",
+            "alsoCalledSearchOnline": true,
+            "calledIngestPapers": true,
+            "mentionedNewCitedIds": [],
+            "todoOutputs": [
+              "{\"findings\": \"Library seeded with 18 papers incl. Theranostics 2026 boron-cluster table (T/N,T/B,ug/g per carrier) and CCR 2026 review with Boronsome T/B=4 data; these are review-level, need originals.\", \"keyPapers\": [\"o",
+              "{\"distinctCarrierClassesCovered\": 5, \"keyPapers\": [\"online-1792806562184-6-blyp (PEG liposome 73-77 µg/g, T/B 5.5-5.8)\", \"online-1792806562185-7-tl2z (liposomal BSH 24h: T 4.2, B 5.1, liver 10.9)\", \"bnct4-2a05349c446d (c",
+              "{\"findings\": \"EPR controversy now quantified: human median tumor-to-blood 1.8 (IQR 1.1-3.2) vs murine 8.5 (IQR 5.1-14.2); only 34% of human tumors 'EPR-high' (T/B>3); Sindhwani: up to 97% of NP enter tumors via active tr",
+              "{\"ingestedThisRun\": 15, \"successful\": [\"PEG liposome post-insertion (Takeuchi 2019)\", \"accelerator BNCT liposomal BSH (Zavjalov 2020)\", \"CO SAN-PLGA low-dose (JFB 2026)\", \"EPR GBM metallic NP (Caro 2021)\", \"Maeda 2013 EP"
+            ]
+          }
+        ],
+        "grAgentsCount": 8,
+        "grAgentsWithIngest": 8
+      },
+      {
+        "queryId": "q-1792978025551-6uirvv",
+        "question": "请用中文撰写一篇综述：硼中子俘获治疗（BNCT）的硼递送体系发展路径与展望。梳理不同代际硼载体的设计逻辑与演进原因，比较其肿瘤选择性、肿瘤与正常组织及血液的硼浓",
+        "citedTotal": 72,
+        "citedNew": 0,
+        "citedPreExisting": 72,
+        "searchOnlineCalls": 30,
+        "getReferencesCalls": 12,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 86,
+        "fsAgents": [],
+        "grAgentsCount": 7,
+        "grAgentsWithIngest": 7
+      },
+      {
+        "queryId": "q-1793069247638-7t29dy",
+        "question": "**有值得继续做的创新空间。我目前最看好的是：弄清 PG–B₄C 在真实肿瘤中由哪些细胞和组织区域承载，以及粒径、照射如何改变这种分配。** 其中，“照射前的分",
+        "citedTotal": 66,
+        "citedNew": 30,
+        "citedPreExisting": 36,
+        "searchOnlineCalls": 40,
+        "getReferencesCalls": 19,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 31,
+        "fsAgents": [],
+        "grAgentsCount": 10,
+        "grAgentsWithIngest": 10
+      },
+      {
+        "queryId": "q-1793152592476-2wojeg",
+        "question": "PG–B₄C 在肿瘤组织中的细胞与亚细胞分布研究进展",
+        "citedTotal": 69,
+        "citedNew": 15,
+        "citedPreExisting": 54,
+        "searchOnlineCalls": 27,
+        "getReferencesCalls": 16,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 24,
+        "fsAgents": [],
+        "grAgentsCount": 7,
+        "grAgentsWithIngest": 7
+      },
+      {
+        "queryId": "q-1793461179384-9otlae",
+        "question": "司美格鲁肽对慢性肾病患者肾脏结局的证据",
+        "citedTotal": 41,
+        "citedNew": 31,
+        "citedPreExisting": 10,
+        "searchOnlineCalls": 21,
+        "getReferencesCalls": 12,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 14,
+        "fsAgents": [],
+        "grAgentsCount": 6,
+        "grAgentsWithIngest": 6
+      },
+      {
+        "queryId": "q-1793593218164-y1iiom",
+        "question": "bnct到现在的最新进展",
+        "citedTotal": 69,
+        "citedNew": 37,
+        "citedPreExisting": 32,
+        "searchOnlineCalls": 28,
+        "getReferencesCalls": 14,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 18,
+        "fsAgents": [],
+        "grAgentsCount": 7,
+        "grAgentsWithIngest": 7
+      },
+      {
+        "queryId": "q-1793627165580-hxql2q",
+        "question": "bnct到现在的最新进展",
+        "citedTotal": 81,
+        "citedNew": 11,
+        "citedPreExisting": 70,
+        "searchOnlineCalls": 32,
+        "getReferencesCalls": 14,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 19,
+        "fsAgents": [],
+        "grAgentsCount": 7,
+        "grAgentsWithIngest": 7
+      },
+      {
+        "queryId": "q-1793967777626-ka6voz",
+        "question": "硼中子俘获治疗（BNCT）的硼递送体系发展路径与展望",
+        "citedTotal": 118,
+        "citedNew": 14,
+        "citedPreExisting": 104,
+        "searchOnlineCalls": 25,
+        "getReferencesCalls": 16,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 18,
+        "fsAgents": [],
+        "grAgentsCount": 7,
+        "grAgentsWithIngest": 7
+      },
+      {
+        "queryId": "dr-test-1795062345879",
+        "question": "固态锂金属电池固体电解质与界面稳定化体系的发展路径与展望",
+        "citedTotal": 95,
+        "citedNew": 92,
+        "citedPreExisting": 3,
+        "searchOnlineCalls": 47,
+        "getReferencesCalls": 19,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 26,
+        "fsAgents": [],
+        "grAgentsCount": 8,
+        "grAgentsWithIngest": 8
+      },
+      {
+        "queryId": "dr-test-1795070243873",
+        "question": "大语言模型长上下文推理的 KV-cache 压缩与稀疏注意力演进路径与展望",
+        "citedTotal": 82,
+        "citedNew": 82,
+        "citedPreExisting": 0,
+        "searchOnlineCalls": 49,
+        "getReferencesCalls": 17,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 13,
+        "fsAgents": [],
+        "grAgentsCount": 7,
+        "grAgentsWithIngest": 7
+      },
+      {
+        "queryId": "dr-test-1795196790533",
+        "question": "PROTAC 口服成药性优化策略的发展路径与展望",
+        "citedTotal": 63,
+        "citedNew": 62,
+        "citedPreExisting": 1,
+        "searchOnlineCalls": 67,
+        "getReferencesCalls": 34,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 41,
+        "fsAgents": [],
+        "grAgentsCount": 15,
+        "grAgentsWithIngest": 15
+      },
+      {
+        "queryId": "dr-test-1796218457345",
+        "question": "铜死亡（cuproptosis）的分子机制、肿瘤选择性争议与临床转化瓶颈",
+        "citedTotal": 82,
+        "citedNew": 82,
+        "citedPreExisting": 0,
+        "searchOnlineCalls": 77,
+        "getReferencesCalls": 30,
+        "findSimilarCalls": 1,
+        "ingestPapersCalls": 33,
+        "fsAgents": [
+          {
+            "queryId": "dr-test-1796218457345",
+            "agentId": "agent-r2-2",
+            "alsoCalledSearchOnline": true,
+            "calledIngestPapers": true,
+            "mentionedNewCitedIds": [
+              "online-1796218745608-1n-1eh7",
+              "online-1796218909510-2e-bqa6",
+              "online-1796219316300-2r-svu3"
+            ],
+            "todoOutputs": [
+              "{\"note\": \"Library has only secondary mentions of NCT00888615 (JECCR 2022 trial table, Mol Cancer 2023 table, Cells 2026 framework). No primary.\", \"gaps\": [\"primary paper absent\"]}",
+              "{\"candId\": \"cand-1289\", \"doi\": \"10.1016/j.ygyno.2018.10.001\", \"journal\": \"Gynecologic Oncology Q1\", \"note\": \"Exact title match found on first query; OA\"}",
+              "{\"paperId\": \"online-1796219316300-2r-svu3\", \"note\": \"Monk et al. Gynecol Oncol 2018 full text ingested\"}",
+              "{\"nctId\": \"NCT00888615\", \"status\": \"Completed\", \"enrollment\": 58, \"linkedPublication\": \"PMID 30309721 (Monk BJ et al., Gynecol Oncol 2018;151(3):422-427), marked type DERIVED\", \"resultsFirstPosted\": \"2019-09-17\", \"note\":"
+            ]
+          }
+        ],
+        "grAgentsCount": 13,
+        "grAgentsWithIngest": 13
+      },
+      {
+        "queryId": "dr-test-1796276550955",
+        "question": "PROTAC（蛋白降解靶向嵌合体）口服生物利用度的药化设计瓶颈、三元复合物协同性争议与临床耐药机制研究进展",
+        "citedTotal": 96,
+        "citedNew": 56,
+        "citedPreExisting": 40,
+        "searchOnlineCalls": 55,
+        "getReferencesCalls": 25,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 30,
+        "fsAgents": [],
+        "grAgentsCount": 11,
+        "grAgentsWithIngest": 11
+      },
+      {
+        "queryId": "q-1796348638059-5iznqs",
+        "question": "PROTAC（蛋白降解靶向嵌合体）口服生物利用度的药化设计瓶颈、三元复合物协同性争议与临床耐药机制研究进展",
+        "citedTotal": 61,
+        "citedNew": 14,
+        "citedPreExisting": 47,
+        "searchOnlineCalls": 37,
+        "getReferencesCalls": 1,
+        "findSimilarCalls": 0,
+        "ingestPapersCalls": 14,
+        "fsAgents": [],
+        "grAgentsCount": 1,
+        "grAgentsWithIngest": 1
+      },
+      {
+        "queryId": "q-1796387022725-lpyzat",
+        "question": "PROTAC（蛋白降解靶向嵌合体）口服生物利用度的药化设计瓶颈、三元复合物协同性争议与临床耐药机制研究进展",
+        "citedTotal": 81,
+        "citedNew": 15,
+        "citedPreExisting": 66,
+        "searchOnlineCalls": 42,
+        "getReferencesCalls": 16,
+        "findSimilarCalls": 1,
+        "ingestPapersCalls": 16,
+        "fsAgents": [
+          {
+            "queryId": "q-1796387022725-lpyzat",
+            "agentId": "agent-r2-4",
+            "alsoCalledSearchOnline": true,
+            "calledIngestPapers": true,
+            "mentionedNewCitedIds": [],
+            "todoOutputs": [
+              "{\"paperIds\": [\"online-1795197219577-2a-au5j\", \"online-1795197220019-2q-a048\", \"online-1795196940026-7-dyih\"], \"keyFindings\": [{\"finding\": \"No study in the existing library directly quantifies paired patient tumor/plasma ",
+              "{\"paperIds\": [\"online-1795498214055-1-tbxz\"], \"keyFindings\": [{\"finding\": \"Sakamoto/Crews/Deshaies 2001 PNAS Protac-1 (IkappaBalpha phosphopeptide-ovalicin chimera recruiting MetAP-2 to SCF-beta-TRCP for ubiquitination a",
+              "{\"paperIds\": [\"online-1795197220019-2r-3gjb\"], \"keyFindings\": [{\"finding\": \"Agarwal 2025 Clin Transl Sci (DOI 10.1111/cts.70181, PMID 40055981) is already in corpus as online-1795197220019-2r-3gjb: single doses 25-1600 m",
+              "{\"paperIds\": [\"online-1795197220019-2r-3gjb\", \"online-1795196940026-7-dyih\", \"online-1797916692-50-j371\"], \"keyFindings\": [{\"finding\": \"Only one formal clinical PK-PD model of a degrader exists (KT-474, healthy volunteer"
+            ]
+          }
+        ],
+        "grAgentsCount": 9,
+        "grAgentsWithIngest": 9
+      },
+      {
+        "queryId": "q-1796406560263-q97oim",
+        "question": "Oral bioavailability optimization strategies for PROTAC degraders: design rules,",
+        "citedTotal": 82,
+        "citedNew": 17,
+        "citedPreExisting": 65,
+        "searchOnlineCalls": 31,
+        "getReferencesCalls": 22,
+        "findSimilarCalls": 1,
+        "ingestPapersCalls": 17,
+        "fsAgents": [
+          {
+            "queryId": "q-1796406560263-q97oim",
+            "agentId": "agent-r2-4",
+            "alsoCalledSearchOnline": true,
+            "calledIngestPapers": true,
+            "mentionedNewCitedIds": [
+              "online-1796409848984-y-libx"
+            ],
+            "todoOutputs": [
+              "{\"paperIds\": [], \"keyFindings\": [{\"finding\": \"Target J Pharm Investig 2025 ARV-825 nanosuspension+SNAC paper (DOI 10.1007/s40005-025-00771-5) is NOT in corpus; only adjacent ARV-825 formulation content exists (exosome AU",
+              "{\"paperIds\": [\"online-1796409848984-y-libx\", \"online-1796409848987-z-qk97\", \"online-1796409848988-10-wru6\", \"online-1795197234369-2w-3uz4\"], \"keyFindings\": [{\"finding\": \"Target paper (cand-1053, J Pharm Investig 2025, DO",
+              "{\"paperIds\": [\"online-1795197234369-2w-3uz4\", \"online-1796409848984-y-libx\", \"online-1796409848987-z-qk97\", \"online-1796409848988-10-wru6\"], \"keyFindings\": [{\"finding\": \"Target paper full text unobtainable (all providers",
+              "{\"paperIds\": [\"online-1795197234369-2w-3uz4\", \"online-1796409848984-y-libx\"], \"keyFindings\": [{\"finding\": \"YES, in vivo evidence emerged since 2025: (1) Niessen et al. JCR 2026 - first in vivo test of PEs with a PROTAC ("
+            ]
+          }
+        ],
+        "grAgentsCount": 9,
+        "grAgentsWithIngest": 9
+      }
+    ]
+  },
+  "revisionFailureArchaeology": {
+    "feedbackRunCountSince2026_11_15": 30,
+    "totalRequiredIssues": 360,
+    "totalAdvisoryIssues": 19,
+    "requiredMaxEditScopes": {
+      "section": 33,
+      "paragraph": 142,
+      "sentence": 153,
+      "multi_section": 29,
+      "character": 3
+    },
+    "crossSectionRedundancyOrMultiSectionIssues": 204,
+    "crossSectionShare": 0.5667,
+    "distinctAffectedSectionsPerRun": [
+      9,
+      10,
+      10,
+      8,
+      9,
+      16,
+      8,
+      10,
+      7,
+      10,
+      10,
+      10,
+      12,
+      10,
+      3,
+      9,
+      11,
+      9,
+      11,
+      10,
+      8,
+      10,
+      5,
+      2,
+      7,
+      13,
+      7,
+      10,
+      8,
+      8
+    ],
+    "avgDistinctAffectedSections": 9.0,
+    "allRevisionDiscardedEventsInDb": [
+      {
+        "queryId": "dr-test-1796218457345",
+        "question": "铜死亡（cuproptosis）的分子机制、肿瘤选择性争议与临床转化瓶颈",
+        "createdAt": "2026-12-03 01:45:13",
+        "reason": "section \"7. 药物类别审计：谁真正诱导了铜死亡\" contains 0 REVISION_SECTION_END markers; exactly one is required"
+      },
+      {
+        "queryId": "dr-test-1796218457345",
+        "question": "铜死亡（cuproptosis）的分子机制、肿瘤选择性争议与临床转化瓶颈",
+        "createdAt": "2026-12-03 01:48:40",
+        "reason": "section \"7. 药物类别审计：谁真正诱导了铜死亡\" contains 0 REVISION_SECTION_END markers; exactly one is required"
+      },
+      {
+        "queryId": "dr-test-1796218457345",
+        "question": "铜死亡（cuproptosis）的分子机制、肿瘤选择性争议与临床转化瓶颈",
+        "createdAt": "2026-12-03 01:52:07",
+        "reason": "section \"7. 药物类别审计：谁真正诱导了铜死亡\" contains 0 REVISION_SECTION_END markers; exactly one is required"
+      },
+      {
+        "queryId": "replay-fenceless-protac-zh",
+        "question": "PROTAC（蛋白降解靶向嵌合体）口服生物利用度的药化设计瓶颈、三元复合物协同性争议与临床耐药机制研究进展",
+        "createdAt": "2026-12-07 15:14:50",
+        "reason": "contains no complete revised section and is not exactly NO_REVISIONS"
+      },
+      {
+        "queryId": "replay-fenceless-protac-zh",
+        "question": "PROTAC（蛋白降解靶向嵌合体）口服生物利用度的药化设计瓶颈、三元复合物协同性争议与临床耐药机制研究进展",
+        "createdAt": "2026-12-07 15:20:12",
+        "reason": "contains a preamble before the first revised section"
+      },
+      {
+        "queryId": "replay-fenceless-protac-zh",
+        "question": "PROTAC（蛋白降解靶向嵌合体）口服生物利用度的药化设计瓶颈、三元复合物协同性争议与临床耐药机制研究进展",
+        "createdAt": "2026-12-07 15:26:02",
+        "reason": "contains no complete revised section and is not exactly NO_REVISIONS"
+      }
+    ],
+    "revisionRoundsForKeyRuns": {
+      "replay-fenceless-protac-zh": [
+        {
+          "seq": 1027,
+          "createdAt": "2026-12-07 15:26:02",
+          "round": 1,
+          "dispositionCounts": {
+            "accepted": 7
+          }
+        }
+      ],
+      "dr-test-1796218457345": [
+        {
+          "seq": 5214,
+          "createdAt": "2026-12-03 01:52:07",
+          "round": 1,
+          "dispositionCounts": {
+            "accepted": 7,
+            "unresolved": 1
+          }
+        }
+      ]
+    },
+    "daemonLog1208CuproptosisRevisionLines": [
+      "[17:02:03.214] INFO: [Writer] q:951775 Phase 6: revising based on reviewer feedback...",
+      "[17:03:50.534] INFO: [AgentLoop] q:951775 revision (prose): LLM 68.4s | 102,888 in (100,480 cached) + 8,192 out",
+      "[17:03:50.536] WARN: [AgentLoop] q:951775 revision (prose): reply cut off at the output limit after 8,192 tokens; asking for the rest (1/6)",
+      "[17:05:01.789] INFO: [AgentLoop] q:951775 revision (prose): LLM 71.3s | 111,450 in (102,784 cached) + 8,192 out",
+      "[17:05:01.792] WARN: [AgentLoop] q:951775 revision (prose): reply cut off at the output limit after 8,192 tokens; asking for the rest (2/6)",
+      "[17:06:15.864] INFO: [AgentLoop] q:951775 revision (prose): LLM 74.1s | 120,003 in (111,360 cached) + 8,192 out",
+      "[17:06:15.866] WARN: [AgentLoop] q:951775 revision (prose): reply cut off at the output limit after 8,192 tokens; asking for the rest (3/6)",
+      "[17:06:50.677] INFO: [AgentLoop] q:951775 revision (prose): LLM 34.8s | 128,553 in (119,936 cached) + 3,810 out",
+      "[17:06:50.695] INFO: [AgentLoop] q:951775 revision done: 7 steps, 3 tool calls, 697,725 in + 31,112 out = 728,837 tokens, 287.5s, peak ctx 12.3% of 1049K, cache hit 82% (568,704 cached, 0 created), ~$0.0500",
+      "[17:06:50.700] ERROR: [Writer] q:951775 Revision output discarded, sections kept as written: contains a preamble before the first revised section",
+      "[17:06:50.810] INFO: [Writer] q:951775 Phase 6: revision pass 2 for 14 deferred accepted issue(s)",
+      "[17:08:20.136] WARN: [AgentLoop] q:951775 revision (prose): reply cut off at the output limit after 8,192 tokens; asking for the rest (1/6)",
+      "[17:09:30.857] INFO: [AgentLoop] q:951775 revision (prose): LLM 70.7s | 62,198 in (53,632 cached) + 6,604 out",
+      "[17:09:30.865] INFO: [AgentLoop] q:951775 revision done: 2 steps, 0 tool calls, 115,847 in + 14,796 out = 130,643 tokens, 160.0s, peak ctx 5.9% of 1049K, cache hit 46% (53,632 cached, 0 created), ~$0.0129",
+      "[17:09:30.870] ERROR: [Writer] q:951775 Revision output discarded, sections kept as written: contains a preamble before the first revised section",
+      "[17:09:30.919] INFO: [Writer] q:951775 Phase 6: revision pass 3 for 14 deferred accepted issue(s)",
+      "[17:10:56.161] WARN: [AgentLoop] q:951775 revision (prose): reply cut off at the output limit after 8,192 tokens; asking for the rest (1/6)",
+      "[17:12:28.112] INFO: [AgentLoop] q:951775 revision (prose): LLM 91.9s | 62,223 in (53,888 cached) + 8,192 out",
+      "[17:12:28.114] WARN: [AgentLoop] q:951775 revision (prose): reply cut off at the output limit after 8,192 tokens; asking for the rest (2/6)",
+      "[17:12:55.369] INFO: [AgentLoop] q:951775 revision (prose): LLM 27.3s | 70,782 in (62,208 cached) + 2,077 out",
+      "[17:12:55.376] INFO: [AgentLoop] q:951775 revision done: 3 steps, 0 tool calls, 186,654 in + 18,461 out = 205,115 tokens, 204.4s, peak ctx 6.8% of 1049K, cache hit 91% (169,728 cached, 0 created), ~$0.0182",
+      "[17:12:55.380] ERROR: [Writer] q:951775 Revision output discarded, sections kept as written: contains a preamble before the first revised section",
+      "[17:12:55.427] INFO: [Writer] q:951775 Phase 6: revision done",
+      "[17:12:55.464] INFO: [Writer] q:951775 Phase 6b: generating final abstract and availability section in parallel..."
+    ]
+  },
+  "writerValidationRates": {
+    "doneRunsSince2026_11_24": 12,
+    "uniqueWriterSectionAgents": 40,
+    "multiDoneSectionCount": 2,
+    "multiDoneShare": 0.05,
+    "multiDoneSections": {
+      "q-1796348638059-5iznqs:writer-section-1": 2,
+      "replay-continue-protac-zh:writer-section-7": 2
+    },
+    "uniqueWriterSubAgents": 233,
+    "multiDoneSubAgents": {
+      "dr-test-1796218457345:writer-section-2-lead": 2,
+      "dr-test-1796218457345:writer-section-2-2": 2,
+      "dr-test-1796218457345:writer-section-2-1": 2,
+      "dr-test-1796218457345:writer-section-8-lead": 3,
+      "dr-test-1796218457345:writer-section-8-2": 3,
+      "dr-test-1796218457345:writer-section-8-1": 2,
+      "q-1796387022725-lpyzat:writer-section-4-lead": 2,
+      "replay-continue-protac-zh:writer-section-6-lead": 2,
+      "replay-continue-protac-zh:writer-section-6-4": 2,
+      "replay-continue-protac-zh:writer-section-6-1": 2,
+      "replay-continue-protac-zh:writer-section-6-3": 2
+    },
+    "traceFilesRecent": 28,
+    "tracePatternCounts": {}
+  }
+}

@@ -1,12 +1,14 @@
-import json, math, collections, urllib.request, urllib.parse, sqlite3, time
-DB="/Users/oscarlong/Documents/Codex/2026-09-27/volumes-game-onedrive-codelab-paper-qa/work/paper-qa-ui-macos/data/app.db"
-db=sqlite3.connect(f"file:{DB}?mode=ro",uri=True)
-KEY=[x for x in json.loads(db.execute("select payload from settings").fetchone()[0])["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+import json, math, collections, urllib.request, urllib.parse, sqlite3, time, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db, openalex_key
+db=open_db()
+KEY=openalex_key(db)
 def get(u):
     for a in range(6):
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"research-client/1.0","Authorization":"Bearer "+KEY}),timeout=60))
         except Exception: time.sleep(3*(a+1))
-cache=json.load(open("multi_cache.json")); runs=json.load(open("multi_runs.json"))
+cache=json.load(open(data_path("multi_cache.json"))); runs=json.load(open(data_path("multi_runs.json")))
 def analyse(name):
     r=runs[name]; dois=r["dois"]
     lists=[]; poolOA=set()
@@ -25,7 +27,7 @@ for name in runs:
         ch=top
         res=get("https://api.openalex.org/works?"+urllib.parse.urlencode({"filter":"openalex_id:"+"|".join(w.rsplit('/',1)[1] for w in ch),"per-page":50,"select":"id,title,publication_year,cited_by_count"}))
         for w in res["results"]: allmeta[w["id"]]=w
-json.dump(allmeta,open("meta.json","w"))
+json.dump(allmeta,open(data_path("meta.json"),"w"))
 for name in runs:
     n,poolOA,cnt,outside=analyse(name)
     print(f"\n=== {name}: citing={n}, 25%线={math.ceil(n*.25)}, 池内最高共引={max(cnt[w] for w in poolOA if w in cnt)}")

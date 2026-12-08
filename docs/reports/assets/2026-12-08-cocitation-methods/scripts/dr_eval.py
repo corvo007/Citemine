@@ -1,14 +1,16 @@
 import sys, json, re, sqlite3, collections, math, urllib.request, urllib.parse, time
-sys.path.insert(0,".")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import data_path, open_db, openalex_key
 import methods as M
 from methods import *
-db=sqlite3.connect("file:/private/tmp/claude-501/s/189576029245/scratchpad/iso/data/app.db?mode=ro&immutable=1",uri=True)
-KEY=[x for x in json.loads(db.execute("select payload from settings").fetchone()[0])["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+db=open_db()
+KEY=openalex_key(db)
 def get(u):
     for a in range(6):
         try: return json.load(urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"research-client/1.0","Authorization":"Bearer "+KEY}),timeout=60))
         except Exception: time.sleep(3*(a+1))
-cache=json.load(open("multi_cache.json")); runs=json.load(open("multi_runs.json")); meta2=json.load(open("meta2.json"))
+cache=json.load(open(data_path("multi_cache.json"))); runs=json.load(open(data_path("multi_runs.json"))); meta2=json.load(open(data_path("meta2.json")))
 for w,m in meta2.items(): R["meta"].setdefault(w,{"year":m.get("publication_year"),"cites":m.get("cited_by_count"),"title":m.get("title")})
 QID={"protac":"replay-fenceless-protac-zh","kv":"dr-test-1795070243873","battery":"dr-test-1795062345879","cuproptosis":"dr-test-1796218457345","bnct":"q-1793967777626-ka6voz","semaglutide":"q-1793461179384-9otlae"}
 def load_dr(name):
@@ -43,7 +45,7 @@ for b in range(0,len(need),25):
     ch=need[b:b+25]
     for w in get("https://api.openalex.org/works?"+urllib.parse.urlencode({"filter":"openalex_id:"+"|".join(x.rsplit('/',1)[1] for x in ch),"per-page":50,"select":"id,title,publication_year,cited_by_count"}))["results"]:
         R["meta"][w["id"]]={"year":w.get("publication_year"),"cites":w.get("cited_by_count"),"title":w.get("title")}
-json.dump(R,open("bench_refs.json","w"))
+json.dump(R,open(data_path("bench_refs.json"),"w"))
 for name in QID:
     cites,pool_ids,rep,order=load_dr(name)
     print(f"\n### DR:{name} 引用方 {len(cites)}")

@@ -17,3 +17,15 @@ TOPICS_R = {
  "r8_glp1_suicide":(["GLP-1 receptor agonists suicide risk","GLP-1 receptor agonist suicidal ideation","semaglutide psychiatric adverse events"],
                  ["Association of semaglutide with risk of suicidal ideation in a real-world cohort","Glucagon-like peptide-1 receptor agonists and suicidality"]),
 }
+
+# Exact Chinese production questions from docs/plans/2026-11-10-classic-vs-recent-preference.md (lines 50-57)
+PROD_QUESTIONS_R = {
+    "r1_sema_cv": "司美格鲁肽对心血管结局有什么影响？",
+    "r2_amyloid": "抗淀粉样蛋白抗体治疗阿尔茨海默病的疗效如何？",
+    "r3_reasoning": "如何训练大语言模型的推理能力？",
+    "r4_cart": "CAR-T 细胞疗法能治疗自身免疫病吗？",
+    "r5_tirzepatide": "替尔泊肽的减重效果如何？",
+    "r6_rsv": "RSV 疫苗对老年人的保护效果如何？",
+    "r7_structure": "蛋白质结构预测的方法有哪些？",
+    "r8_glp1_suicide": "GLP-1 受体激动剂会增加自杀风险吗？",
+}

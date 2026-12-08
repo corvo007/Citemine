@@ -1,10 +1,13 @@
 """get_references 占深度研究多少：按相邻调用成簇估计批量步骤数，成本按研究子代理批量步骤的平均值计（上界）。
 用法：python3 -I gr_cost_cluster.py <起始日期，如 2026-11-24>；库路径是我当时的独立库克隆，复用时需改。"""
 import sqlite3, json, statistics, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _paths import DB_PATH, open_db
 
-DB = "/private/tmp/claude-501/s/189576029245/scratchpad/iso/data/app.db"
+DB = str(DB_PATH)
 since = sys.argv[1]
-c = sqlite3.connect(f"file:{DB}?mode=ro&immutable=1", uri=True)
+c = open_db()
 last, clusters, calls, runs, allq = {}, 0, 0, set(), set()
 for qid, et, d in c.execute(
     "select query_id,event_type,data from dr_events where created_at>=? and event_type in ('dr_agent_thinking','dr_agent_tool') order by query_id,seq",
