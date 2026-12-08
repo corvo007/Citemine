@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { toJson, type Json } from "@/Lib/Telemetry/Scrub";
+import { withoutProducedText } from "@/Lib/Telemetry/ProducedText";
 import { getDrReportSource, getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { getFollowUp, listFollowUps } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { getDrEvents } from "@/Services/Query/DeepResearch/DrEventRepository";
@@ -31,16 +32,6 @@ const referenceOutlineSchema = z.object({
 
 type StoredQuery = NonNullable<ReturnType<typeof getQueryWithContexts>>;
 type StoredFollowUp = NonNullable<ReturnType<typeof getFollowUp>>;
-
-/** Deep Research events whose payload is produced text (agent notes, report drafts, sections, facts). */
-const TEXT_EVENTS = new Set([
-  "dr_agent_text",
-  "dr_agent_thinking",
-  "answer_delta",
-  "answer",
-  "dr_writing_facts",
-  "dr_ask_user",
-]);
 
 /** A passage as the outline keeps it: which paper, where, how it ranked; not what it says. */
 function contextOutline(ctx: StoredQuery["contexts"][number]): Json {
@@ -81,17 +72,16 @@ function parseEventData(text: string): unknown {
   }
 }
 
-/** The event log: in full, or with produced text replaced by its length. */
+/** The event log: in full, or with produced text replaced by its length (Lib/Telemetry/ProducedText.ts). */
 function drEventLog(queryId: string, full: boolean): Json {
   return toJson(
     getDrEvents(queryId).map((event) => {
-      const data = parseEventData(event.data);
-      const keep = full || !TEXT_EVENTS.has(event.eventType);
+      const data = toJson(parseEventData(event.data));
       return {
         seq: event.seq,
         type: event.eventType,
         at: event.createdAt,
-        ...(keep ? { data } : { chars: event.data.length }),
+        data: full ? data : withoutProducedText(event.eventType, data),
       };
     }),
   );

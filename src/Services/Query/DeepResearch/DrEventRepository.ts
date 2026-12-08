@@ -7,6 +7,7 @@ import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
 import { track } from "@/Lib/Telemetry/Telemetry";
+import { isProducedText } from "@/Lib/Telemetry/ProducedText";
 import type { EventProperties } from "@/Types/Telemetry";
 
 /** A running run's last seq and its agents' summed stats, read back from its stored events when absent. */
@@ -256,9 +257,9 @@ function trackDrEvent(
   const properties: EventProperties = { query_id: queryId, seq, type: eventType };
   for (const [key, value] of Object.entries(record ?? {})) {
     const name = `d_${snake(key)}`.slice(0, 64);
-    // Produced text (the report, agents' notes, writing material) goes only with feedback: its length here.
-    if (typeof value === "string" && (TEXT_EVENT_TYPES.has(eventType) || TEXT_FIELDS.has(key))) {
-      properties[`${name}_chars`.slice(0, 64)] = value.length;
+    // Produced text (the report, agents' notes, questions to the user) goes only with feedback: its length here.
+    if (isProducedText(eventType, key) && (typeof value === "string" || Array.isArray(value))) {
+      if (typeof value === "string") properties[`${name}_chars`.slice(0, 64)] = value.length;
       continue;
     }
     if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value === null) {
@@ -279,10 +280,6 @@ function trackDrEvent(
   }
   track("dr_event", properties);
 }
-
-/** Events whose strings are produced text; and fields that hold it in any event. */
-const TEXT_EVENT_TYPES = new Set(["answer", "answer_delta", "dr_agent_text", "dr_agent_thinking", "dr_writing_facts"]);
-const TEXT_FIELDS = new Set(["text", "content", "answer", "report", "summary", "markdown"]);
 
 function snake(key: string): string {
   return key
