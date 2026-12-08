@@ -57,34 +57,53 @@ export const openAIReasoningItemSchema = z.object({
   status: z.enum(["in_progress", "completed", "incomplete"]).optional(),
 });
 
+/** Provider state a reply carries that must be sent back with it on the next turn. Declared once so
+ *  the reply and the assistant message it becomes in history cannot drift apart. */
+const replayStateShape = {
+  /** OpenAI-compatible thinking models may require this after a tool call; DeepSeek V4 requires the
+   *  complete reasoning content in subsequent tool-call turns. */
+  reasoningContent: z.string().optional(),
+  openAIReasoning: z.array(openAIReasoningItemSchema).optional(),
+};
+
 export const llmToolResponseSchema = z.object({
   type: z.enum(["text", "tool_calls"]),
   text: z.string(),
   toolCalls: z.array(toolCallSchema),
   stopReason: z.string(),
-  /** OpenAI-compatible thinking models may require this to be replayed after a tool call. */
-  reasoningContent: z.string().optional(),
-  openAIReasoning: z.array(openAIReasoningItemSchema).optional(),
+  ...replayStateShape,
   usage: tokenUsageSchema.optional(),
 });
 export type LlmToolResponse = z.infer<typeof llmToolResponseSchema>;
 
 // ── Message Types ─────────────────────────────────────────────
 
+const assistantMessageSchema = z.object({
+  role: z.literal("assistant"),
+  content: z.string(),
+  toolCalls: z.array(toolCallSchema).optional(),
+  ...replayStateShape,
+});
+
 export const chatMessageSchema = z.discriminatedUnion("role", [
   z.object({ role: z.literal("system"), content: z.string() }),
   z.object({ role: z.literal("user"), content: z.string() }),
-  z.object({
-    role: z.literal("assistant"),
-    content: z.string(),
-    toolCalls: z.array(toolCallSchema).optional(),
-    /** DeepSeek V4 requires the complete reasoning content in subsequent tool-call turns. */
-    reasoningContent: z.string().optional(),
-    openAIReasoning: z.array(openAIReasoningItemSchema).optional(),
-  }),
+  assistantMessageSchema,
   z.object({ role: z.literal("tool"), toolCallId: z.string(), name: z.string(), content: z.string() }),
 ]);
 export type ChatMessage = z.infer<typeof chatMessageSchema>;
+
+/** A reply as the assistant turn appended to history. The reply is spread whole and the parse keeps
+ *  the message's fields, so replay state added to `replayStateShape` reaches the next request
+ *  without any caller listing it. */
+export function assistantMessageFrom(resp: LlmToolResponse): ChatMessage {
+  return assistantMessageSchema.parse({
+    ...resp,
+    role: "assistant",
+    content: resp.text,
+    toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
+  });
+}
 
 // ── Streaming callbacks ───────────────────────────────────────
 

@@ -1,5 +1,6 @@
 import {
   chatWithTools,
+  assistantMessageFrom,
   type ChatMessage,
   type ToolSpec,
   type ToolCall,
@@ -199,13 +200,7 @@ export async function runAgentLoop(opts: {
     const llmStart = Date.now();
     const resp = await streamLlmCall(tools, step === "summary");
     const llmMs = Date.now() - llmStart;
-    messages.push({
-      role: "assistant",
-      content: resp.text,
-      toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
-      reasoningContent: resp.reasoningContent,
-      openAIReasoning: resp.openAIReasoning,
-    });
+    messages.push(assistantMessageFrom(resp));
     for (const call of resp.toolCalls) {
       messages.push({ role: "tool", toolCallId: call.id, name: call.name, content: TOOL_CALL_NOT_RUN_PROMPT });
     }
@@ -505,13 +500,7 @@ export async function runAgentLoop(opts: {
       },
     });
 
-    messages.push({
-      role: "assistant",
-      content: resp.text,
-      toolCalls: resp.toolCalls.length > 0 ? resp.toolCalls : undefined,
-      reasoningContent: resp.reasoningContent,
-      openAIReasoning: resp.openAIReasoning,
-    });
+    messages.push(assistantMessageFrom(resp));
 
     // No tool calls → agent finished with text (or monologue)
     if (resp.toolCalls.length === 0) {

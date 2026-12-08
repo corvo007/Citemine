@@ -64,6 +64,7 @@ export {
   tokenUsageSchema,
   llmToolResponseSchema,
   chatMessageSchema,
+  assistantMessageFrom,
 } from "./Types";
 
 // ── Provider dispatch ─────────────────────────────────────────
