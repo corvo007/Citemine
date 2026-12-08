@@ -153,6 +153,12 @@ function usesDataDirectory(health: DaemonHealth): boolean {
   return existsSync(health.dataDir) && existsSync(wanted) && realpathSync(health.dataDir) === realpathSync(wanted);
 }
 
+/** A local daemon for this data directory is answering now; none is started. */
+export async function localDaemonRunning(): Promise<boolean> {
+  const health = await probeDaemon(resolvePort());
+  return health != null && usesDataDirectory(health);
+}
+
 /**
  * Ensure daemon is running. Auto-starts if not.
  * Prints a message to stderr if daemon needs starting.

@@ -1,7 +1,9 @@
 /** `citemine telemetry`: show, enable, or disable diagnostic and usage reporting. */
 
 import type { Command } from "commander";
-import { ensureDaemon, daemonFetch } from "@/Lib/Server/DaemonClient";
+import { ensureDaemon, daemonFetch, getRemoteDaemonUrl, localDaemonRunning } from "@/Lib/Server/DaemonClient";
+import { isTelemetryConfigured, telemetryDisabledByEnv } from "@/Lib/Telemetry/Config";
+import { updateTelemetryState } from "@/Lib/Telemetry/State";
 import { telemetryStatusSchema, type TelemetryStatus } from "@/Types/Telemetry";
 import { out, G, R, Y, D, X } from "@/CLI/Output";
 
@@ -16,6 +18,22 @@ function describe(status: TelemetryStatus): string {
 }
 
 async function run(body?: { action: "set"; enabled: boolean }): Promise<void> {
+  // Turning off does not start the service: one that starts sends a crash report and queued files before
+  // the request arrives. The next start reads the choice from the file.
+  if (body?.enabled === false && getRemoteDaemonUrl() == null && !(await localDaemonRunning())) {
+    updateTelemetryState({ enabled: false });
+    const status = { enabled: false, active: false, sentry: null };
+    out(
+      describe(
+        telemetryStatusSchema.parse({
+          ...status,
+          disabledByEnv: telemetryDisabledByEnv(),
+          configured: isTelemetryConfigured(),
+        }),
+      ),
+    );
+    return;
+  }
   await ensureDaemon();
   const status = telemetryStatusSchema.parse(await daemonFetch("/api/telemetry", body != null ? { body } : undefined));
   out(describe(status));
