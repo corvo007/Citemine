@@ -184,7 +184,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 ### 4.4 开关与优先级
 
-`active = configured（构建带密钥）∧ ¬envDisabled（DO_NOT_TRACK / CITEMINE_TELEMETRY_DISABLED / CI）∧ enabled（用户选择，默认 true）∧ noticeShown`。用户在关于页关掉立即生效（队列清空、Sentry close）。12-08 用户确认两条规则：关掉开关视为撤回同意，三个通道没发出的一律丢弃（Sentry 缓冲的日志也不再发）；正常退出时同意仍有效，最多等 3 秒发完，run 文件留在 outbox 待下次启动发送。`CITEMINE_TELEMETRY_DEBUG=1` 时 `configured` 视为真但只打印不发送，便于审计与本机验证。
+`active = configured（构建带密钥）∧ ¬envDisabled（DO_NOT_TRACK / CITEMINE_TELEMETRY_DISABLED / CI）∧ enabled（用户选择，默认 true）∧ noticeShown`。用户在关于页关掉立即生效，此后不再采集。12-08 用户确认：关掉开关时，开着期间已经收集的不丢弃，照常发出（Mixpanel 队列与计数、Sentry 缓冲的日志当场发送，最多等 3 秒；页面先发出排队的页面事件再提交关闭；outbox 里的 run 文件照常发送）；正常退出时同样最多等 3 秒发完，run 文件留在 outbox 待下次启动发送。由环境变量关闭的进程不发 run 文件，也不删除，留待下次不带该变量启动时发出；反馈文件照常发送。`CITEMINE_TELEMETRY_DEBUG=1` 时 `configured` 视为真但只打印不发送，便于审计与本机验证。
 
 ## 5. 实施路线
 
@@ -310,7 +310,7 @@ Routes / TaskRegistry / attemptProvider / streamSearchProviders / Hono 中间件
 
 - 遥测未开（未展示提示）时提交反馈：生成 installId（`noticeShownAt` 仍为 null），反馈文件到达 collector（201），内含评价、`runId`、完整运行（回答 92 字）；评论里夹的 `sk-…` key 变成 `<redacted-key>`；标签与评价不符 422；不存在的运行 404；再评覆盖旧评价、GET 只回最新一条。
 - 遥测开启后一次快搜：run 文件进 `local/…`，`query` 里无 `answer` / `rawAnswer` 字段，有 `answerChars`，trace 15 个 span；同一运行的反馈文件 `runId` 与之相同。
-- 关掉遥测：outbox 里排队的 run 文件被删、反馈文件保留；关着时再提交反馈照样入队。
+- 关掉遥测：outbox 里排队的 run 文件被删、反馈文件保留；关着时再提交反馈照样入队。（12-08 起关掉时 run 文件不再删除，照常发出，见 §4.4。）
 - 后端 tsc / ESLint、前端 tsc / Vitest 80 文件 321 条（新增 `FeedbackButtons.test.tsx` 2 条）通过。
 
 ### 9.5 11-30 第三次修正：极简静默与去口语化
