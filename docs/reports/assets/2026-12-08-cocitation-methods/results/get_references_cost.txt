@@ -1,0 +1,6 @@
+since 2026-11-24: runs 15, using get_references 5, calls 94, ~batch steps 51, agent steps 721
+avg batch step 26.5s, 89k input tokens
+upper bound: time 5.5% of agent phase / 1.4% of all; input 6.6% / 2.0%
+since 2026-05-01: runs 126, using get_references 40, calls 481, ~batch steps 290, agent steps 6616
+avg batch step 31.5s, 62k input tokens
+upper bound: time 4.9% of agent phase / 2.4% of all; input 4.4% / 1.6%

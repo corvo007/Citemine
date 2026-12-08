@@ -1,0 +1,149 @@
+
+### r1_sema_cv | 候选 112 有参考文献 | 相关度前10已含 2/3 篇关键近期研究 | 种子: ['Semaglutide and Cardiovascul', 'Liraglutide and Cardiovascul', 'Semaglutide and Cardiovascul', 'Oral Semaglutide and Cardiov']
+  [B0 现行新近路径] 1篇 命中0
+     ★ 2023 被引 4068 Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes
+  [B1 相对门槛+新近] 1篇 命中0
+     ★ 2023 被引 4068 Semaglutide and Cardiovascular Outcomes in Obesity without Diabetes
+  [F 正向追踪] 3篇 命中0
+       2024 被引 1093 Type 2 diabetes mellitus in adults: pathogenesis, prevention and therapy
+       2024 被引  463 Effects of GLP-1 receptor agonists on kidney and cardiovascular disease 
+       2024 被引  439 Mechanisms of action and therapeutic applications of GLP-1 and dual GIP/
+  [C 参考文献耦合] 3篇 命中0
+       2025 被引  121 Comparative Efficacy of Glucagon-Like Peptide 1 Receptor Agonists for Ca
+       2024 被引   53 Glucagon‐Like Peptide‐1 Receptor Agonists and Major Adverse Cardiovascul
+       2025 被引   45 The effect of GLP-1 receptor agonists on renal outcomes: a systematic re
+  [FK 带关键词的正向追踪] 3篇 命中0
+       2024 被引  308 Long-term kidney outcomes of semaglutide in obesity and cardiovascular d
+       2025 被引  154 Cardiovascular Effects and Tolerability of GLP-1 Receptor Agonists: A Sy
+       2024 被引   73 GLP-1 receptor agonists in patients with chronic kidney disease and eith
+
+### r2_amyloid | 候选 113 有参考文献 | 相关度前10已含 0/2 篇关键近期研究 | 种子: ['Lecanemab in Early Alzheimer', 'Donanemab in Early Alzheimer', 'Two Randomized Phase 3 Studi', 'The antibody aducanumab redu', 'Phase 3 Trials of Solanezuma']
+  [B0 现行新近路径] 1篇 命中1
+     ★ 2023 被引 3618 Donanemab in Early Symptomatic Alzheimer Disease: The TRAILBLAZER-ALZ 2 
+  [B1 相对门槛+新近] 1篇 命中1
+     ★ 2023 被引 3618 Donanemab in Early Symptomatic Alzheimer Disease: The TRAILBLAZER-ALZ 2 
+  [F 正向追踪] 3篇 命中0
+       2023 被引  482 Anti-Amyloid Monoclonal Antibodies for the Treatment of Alzheimer’s Dise
+       2023 被引  367 The amyloid cascade hypothesis: an updated critical review
+       2023 被引  217 Detection and treatment of Alzheimer’s disease in its preclinical stage
+  [C 参考文献耦合] 3篇 命中0
+       2023 被引  482 Anti-Amyloid Monoclonal Antibodies for the Treatment of Alzheimer’s Dise
+       2024 被引   19 Passive Anti-amyloid Beta Monoclonal Antibodies: Lessons Learned over Pa
+       2023 被引  363 Two Phase 3 Trials of Gantenerumab in Early Alzheimer’s Disease
+  [FK 带关键词的正向追踪] 3篇 命中0
+       2023 被引  482 Anti-Amyloid Monoclonal Antibodies for the Treatment of Alzheimer’s Dise
+       2025 被引  193 Second-generation anti-amyloid monoclonal antibodies for Alzheimer’s dis
+       2023 被引  181 Anti-Amyloid Immunotherapies for Alzheimer's Disease: A 2023 Clinical Up
+
+### r3_reasoning | 候选 112 有参考文献 | 相关度前10已含 0/2 篇关键近期研究 | 种子: ['Chain-Of-Thought Prompting E', 'DeepSeek-R1 incentivizes rea', 'DeepSeekMath: Pushing the Li']
+  [B0 现行新近路径] 3篇 命中1
+     ★ 2025 被引20281 DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learnin
+       2024 被引14009 DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Langu
+       2023 被引10432 Self-Consistency Improves Chain of Thought Reasoning in Language Models
+  [B1 相对门槛+新近] 2篇 命中1
+     ★ 2025 被引20281 DeepSeek-R1 incentivizes reasoning in LLMs through reinforcement learnin
+       2024 被引14009 DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Langu
+  [F 正向追踪] 3篇 命中0
+       2026 被引 9192 A Survey of Large Language Models
+       2025 被引 2030 Search-R1: Training LLMs to Reason and Leverage Search Engines with Rein
+       2026 被引 1506 Instruction Tuning for Large Language Models: A Survey
+  [C 参考文献耦合] 3篇 命中0
+       2026 被引 9192 A Survey of Large Language Models
+       2025 被引  668 Toward large reasoning models: A survey of reinforced reasoning with lar
+       2025 被引  362 Multi-Step Reasoning with Large Language Models, a Survey
+  [FK 带关键词的正向追踪] 3篇 命中0
+       2026 被引 9192 A Survey of Large Language Models
+       2025 被引 2030 Search-R1: Training LLMs to Reason and Leverage Search Engines with Rein
+       2024 被引 1149 Training Large Language Models to Reason in a Continuous Latent Space
+
+### r4_cart | 候选 124 有参考文献 | 相关度前10已含 1/1 篇关键近期研究 | 种子: ['Anti-CD19 CAR T cell therapy', 'CD19 CAR T-Cell Therapy in A', 'CD19-Targeted CAR T Cells in']
+  [B0 现行新近路径] 1篇 命中0
+     ★ 2024 被引 1330 CD19 CAR T-Cell Therapy in Autoimmune Disease — A Case Series with Follo
+  [B1 相对门槛+新近] 1篇 命中0
+     ★ 2024 被引 1330 CD19 CAR T-Cell Therapy in Autoimmune Disease — A Case Series with Follo
+  [F 正向追踪] 3篇 命中0
+       2025 被引  437 In vivo CAR T cell generation to treat cancer and autoimmune disease
+       2025 被引  340 Systemic lupus erythematosus: updated insights on the pathogenesis, diag
+       2024 被引  321 Advancements and challenges in CAR T cell therapy in autoimmune diseases
+  [C 参考文献耦合] 3篇 命中0
+       2024 被引   43 CAR T cells in autoimmunity: game changer or stepping stone?
+       2024 被引   41 CD19 CAR-T cell therapy: a new dawn for autoimmune rheumatic diseases?
+       2024 被引  185 Chimeric antigen receptor T cell therapy for autoimmune disease
+  [FK 带关键词的正向追踪] 3篇 命中0
+       2025 被引  437 In vivo CAR T cell generation to treat cancer and autoimmune disease
+       2024 被引  321 Advancements and challenges in CAR T cell therapy in autoimmune diseases
+       2024 被引  185 Chimeric antigen receptor T cell therapy for autoimmune disease
+
+### r5_tirzepatide | 候选 114 有参考文献 | 相关度前10已含 2/3 篇关键近期研究 | 种子: ['Tirzepatide Once Weekly for ', 'Tirzepatide versus Semagluti']
+  [B0 现行新近路径] 1篇 命中0
+       2023 被引 1052 Tirzepatide once weekly for the treatment of obesity in people with type
+  [B1 相对门槛+新近] 0篇 命中0
+  [F 正向追踪] 3篇 命中0
+       2024 被引 1258 Tirzepatide for Metabolic Dysfunction–Associated Steatohepatitis with Li
+     ★ 2023 被引 1183 Continued Treatment With Tirzepatide for Maintenance of Weight Reduction
+       2023 被引  566 Pharmacotherapy of obesity: an update on the available medications and d
+  [C 参考文献耦合] 3篇 命中0
+     ★ 2023 被引 1183 Continued Treatment With Tirzepatide for Maintenance of Weight Reduction
+       2023 被引  193 Efficacy and Safety of Tirzepatide in Type 2 Diabetes and Obesity Manage
+       2024 被引   70 Efficacy and safety of once-weekly tirzepatide for weight management com
+  [FK 带关键词的正向追踪] 3篇 命中0
+     ★ 2023 被引 1183 Continued Treatment With Tirzepatide for Maintenance of Weight Reduction
+       2023 被引  566 Pharmacotherapy of obesity: an update on the available medications and d
+       2024 被引  439 Semaglutide vs Tirzepatide for Weight Loss in Adults With Overweight or 
+
+### r6_rsv | 候选 124 有参考文献 | 相关度前10已含 2/2 篇关键近期研究 | 种子: ['Respiratory Syncytial Virus ', 'Efficacy and Safety of a Biv', 'Respiratory Syncytial Virus ', 'Structure-Based Design of a ', 'Prefusion F–specific antibod']
+  [B0 现行新近路径] 2篇 命中0
+     ★ 2023 被引  813 Efficacy and Safety of a Bivalent RSV Prefusion F Vaccine in Older Adult
+     ★ 2023 被引  918 Respiratory Syncytial Virus Prefusion F Protein Vaccine in Older Adults
+  [B1 相对门槛+新近] 2篇 命中0
+     ★ 2023 被引  813 Efficacy and Safety of a Bivalent RSV Prefusion F Vaccine in Older Adult
+     ★ 2023 被引  918 Respiratory Syncytial Virus Prefusion F Protein Vaccine in Older Adults
+  [F 正向追踪] 3篇 命中0
+       2023 被引  607 Efficacy and Safety of an mRNA-Based RSV PreF Vaccine in Older Adults
+       2023 被引   88 The road to approved vaccines for respiratory syncytial virus
+       2024 被引   49 Humoral Immunogenicity of mRNA-1345 RSV Vaccine in Older Adults
+  [C 参考文献耦合] 3篇 命中0
+       2023 被引   88 The road to approved vaccines for respiratory syncytial virus
+       2024 被引   49 Humoral Immunogenicity of mRNA-1345 RSV Vaccine in Older Adults
+       2024 被引    5 Respiratory Syncytial Virus Vaccination in the Adult Pulmonary Patient
+  [FK 带关键词的正向追踪] 3篇 命中0
+       2023 被引  607 Efficacy and Safety of an mRNA-Based RSV PreF Vaccine in Older Adults
+       2023 被引   88 The road to approved vaccines for respiratory syncytial virus
+       2024 被引   49 Humoral Immunogenicity of mRNA-1345 RSV Vaccine in Older Adults
+
+### r7_structure | 候选 119 有参考文献 | 相关度前10已含 2/3 篇关键近期研究 | 种子: ['Highly accurate protein stru']
+  [B0 现行新近路径] 0篇 命中0
+  [B1 相对门槛+新近] 0篇 命中0
+  [F 正向追踪] 0篇 命中0
+  [C 参考文献耦合] 3篇 命中0
+       2025 被引  322 Protenix - Advancing Structure Prediction Through a Comprehensive AlphaF
+       2023 被引 7851 Evolutionary-scale prediction of atomic-level protein structure with a l
+       2024 被引  640 OpenFold: retraining AlphaFold2 yields new insights into its learning me
+  [FK 带关键词的正向追踪] 0篇 命中0
+
+### r8_glp1_suicide | 候选 106 有参考文献 | 相关度前10已含 1/1 篇关键近期研究 | 种子: ['Association of semaglutide w', 'Once-Weekly Semaglutide in A', 'The association between gluc']
+  [B0 现行新近路径] 2篇 命中0
+     ★ 2024 被引  334 Association of semaglutide with risk of suicidal ideation in a real-worl
+       2023 被引  153 The association between glucagon-like peptide-1 receptor agonists (GLP-1
+  [B1 相对门槛+新近] 2篇 命中0
+     ★ 2024 被引  334 Association of semaglutide with risk of suicidal ideation in a real-worl
+       2023 被引  153 The association between glucagon-like peptide-1 receptor agonists (GLP-1
+  [F 正向追踪] 3篇 命中0
+       2024 被引  210 The risk of depression, anxiety, and suicidal behavior in patients with 
+       2024 被引  176 Glucagon-like Receptor-1 agonists for obesity: Weight loss outcomes, tol
+       2025 被引  171 Glucagon-Like Peptide 1 Receptor Agonists and Mental Health: A Systemati
+  [C 参考文献耦合] 3篇 命中0
+       2025 被引   26 The effect of glucagon-like Peptide-1 receptor agonists on measures of s
+       2025 被引    0 GLP-1 Receptor Agonists: Potential Psychiatric Risks and Clinical Implic
+       2025 被引    2 GLP-1-Rezeptoragonisten: potenzielle psychiatrische Risiken und klinisch
+  [FK 带关键词的正向追踪] 3篇 命中0
+       2025 被引   76 Suicide and Self-Harm Events With GLP-1 Receptor Agonists in Adults With
+       2026 被引    0 Real-World Pharmacovigilance Analysis of Suicidal Ideation and Self-Inju
+       2025 被引   78 Glucagon-like peptide-1 receptor agonists and risk of suicidality among 
+
+==== 汇总：8 题共 17 篇关键近期研究，其中 7 篇不在相关度前10；不用路径时有关键研究进前10的题 6/8 ====
+B0 现行新近路径              新增关键近期研究  2 | 有关键研究进前10的题 8/8 | 平均选出 1.4
+B1 相对门槛+新近             新增关键近期研究  2 | 有关键研究进前10的题 8/8 | 平均选出 1.1
+F 正向追踪                 新增关键近期研究  0 | 有关键研究进前10的题 6/8 | 平均选出 2.6
+C 参考文献耦合               新增关键近期研究  0 | 有关键研究进前10的题 6/8 | 平均选出 3.0
+FK 带关键词的正向追踪           新增关键近期研究  0 | 有关键研究进前10的题 6/8 | 平均选出 2.6

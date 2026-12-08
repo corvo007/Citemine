@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>证据关系图 · 演示</title>
+<style>
+:root{
+  --bg:#f7f6f2; --panel:#ffffff; --ink:#23262b; --mute:#6b7280; --line:#e4e2da;
+  --support:#2f7d5b; --refute:#c4452d; --contested:#c98a12; --gap:#7a8594; --order:#2f6fb5;
+  --zone:#efede5;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:var(--ink);background:var(--bg)}
+header{padding:14px 22px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:17px;margin:0 0 3px}
+.sub{color:var(--mute);font-size:12.5px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.tabs button,.chip{border:1px solid var(--line);background:#fff;padding:5px 12px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--ink)}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px}
+.chip i{display:inline-block;width:18px;height:0;border-top:3px solid}
+.chip.off{opacity:.38}
+.main{display:flex;height:calc(100vh - 112px);min-height:640px}
+.canvas{flex:1;overflow:auto;position:relative}
+.side{width:380px;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:16px 18px}
+svg{display:block}
+.zone{fill:var(--zone);stroke:var(--line)}
+.zt{font-size:13px;fill:#8a877c;font-weight:600}
+.node rect{fill:#fff;stroke:#b9b6a9;stroke-width:1.2;rx:9}
+.node text{font-size:12.5px;fill:var(--ink);text-anchor:middle;pointer-events:none}
+.node.sel rect,.node:hover rect{stroke:var(--ink);stroke-width:2}
+.node.dim,.edge.dim{opacity:.15}
+.edge path.v{fill:none;stroke-width:2}
+.edge path.hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.edge.sel path.v{stroke-width:3.6}
+.edge text{font-size:11.5px;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;pointer-events:none;font-weight:600}
+.edge.hidden,.hidden{display:none}
+.tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:10px;color:#fff;margin-right:6px}
+h2{font-size:15px;margin:0 0 8px}
+h3{font-size:12.5px;margin:15px 0 4px;color:var(--mute);font-weight:600;letter-spacing:.02em}
+blockquote{margin:6px 0;padding:7px 11px;border-left:3px solid var(--line);background:#faf9f5;font-size:13px}
+.ok{color:var(--support);font-size:12px}
+.ref{font-size:12.5px;margin:5px 0;padding-left:30px;text-indent:-30px}
+.ref b{display:inline-block;width:28px;text-indent:0;color:var(--mute);font-weight:600}
+.cites{font-size:12.5px;background:#f2f0e8;padding:6px 10px;border-radius:7px}
+.note{font-size:12.5px;color:var(--mute)}
+ul{padding-left:18px;margin:6px 0}
+li{margin:4px 0}
+a{color:var(--order)}
+.link{color:var(--order);cursor:pointer;text-decoration:underline}
+.pcard{font-size:13px}
+.cnode circle{stroke:#fff;stroke-width:1;cursor:pointer}
+.cnode text{font-size:10.5px;fill:#444;pointer-events:none}
+.cedge{stroke:#9aa0a6;stroke-opacity:.14;fill:none}
+.cedge.out{stroke:var(--order);stroke-opacity:.85;stroke-width:1.6}
+.cedge.in{stroke:var(--support);stroke-opacity:.85;stroke-width:1.6}
+.axis text{font-size:11px;fill:#8a877c;text-anchor:middle}
+.axis line{stroke:#d9d6ca}
+</style>
+</head>
+<body>
+<header>
+  <h1>证据关系图 · 演示</h1>
+  <div class="sub">数据来源：一份已完成的深度研究报告《PROTAC 口服生物利用度的药化设计瓶颈、三元复合物协同性争议与临床耐药机制研究进展》（58,363 字，75 条参考文献）。关系边由模型从报告中抽取，每条边带条件、证据层级、原文引文与文献编号，代码已逐条校验。</div>
+  <div class="bar">
+    <span class="tabs"><button id="tab1" class="on">概念关系图</button> <button id="tab2">文献引用网络</button></span>
+    <span id="chips"></span>
+    <button class="chip" id="onlyIssue">只看争议与缺口</button>
+  </div>
+</header>
+<div class="main">
+  <div class="canvas" id="canvas"></div>
+  <div class="side" id="side"></div>
+</div>
+<script>
+const D = /*__DATA__*/null;
+const KIND = {
+  support:{c:'var(--support)',t:'支持'}, refute:{c:'var(--refute)',t:'反驳 / 不成立'},
+  contested:{c:'var(--contested)',t:'有争议'}, gap:{c:'var(--gap)',t:'证据缺口'}, order:{c:'var(--order)',t:'论证次序'}
+};
+const CHAP = ['摘要','1 口服吸收','2 氢键供体预算','3 构象与外排','4 药化杠杆','5 协同性争议','6 可泛素化几何','7 耐药','8 合流'];
+const CCOL = ['#9aa0a6','#2f7d5b','#3b8ea5','#2f6fb5','#7a9a2f','#c98a12','#c4452d','#8a5a3c','#5b6770'];
+const NS='http://www.w3.org/2000/svg';
+const $=(s,r=document)=>r.querySelector(s);
+const el=(n,a={},p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const refBy = Object.fromEntries(D.refs.map(r=>[r.n,r]));
+const citeSet = new Set(D.cite.map(([a,b])=>a+'>'+b));
+const nodeBy = Object.fromEntries(D.nodes.map(n=>[n.id,n]));
+const edgeBy = Object.fromEntries(D.edges.map(e=>[e.id,e]));
+let activeKinds = new Set(Object.keys(KIND)), tab=1, selEdge=null, selNode=null;
+
+/* ---------- legend chips ---------- */
+function drawChips(){
+  const box=$('#chips'); box.innerHTML='';
+  for(const k in KIND){
+    const n=D.edges.filter(e=>e.kind===k).length;
+    const b=document.createElement('span'); b.className='chip'+(activeKinds.has(k)?'':' off');
+    b.innerHTML=`<i style="border-color:${KIND[k].c};${k==='gap'?'border-top-style:dashed':''}${k==='order'?'border-top-style:dotted':''}"></i>${KIND[k].t} ${n}`;
+    b.onclick=()=>{activeKinds.has(k)?activeKinds.delete(k):activeKinds.add(k);drawChips();applyFilter()};
+    box.appendChild(b);
+  }
+}
+$('#onlyIssue').onclick=()=>{activeKinds=new Set(['contested','gap','refute']);drawChips();applyFilter()};
+
+/* ---------- concept graph ---------- */
+const NW=150,NH=48;
+function boundary(c,tx,ty){
+  const dx=tx-c.x,dy=ty-c.y; if(!dx&&!dy) return [c.x,c.y];
+  const s=Math.min((NW/2)/Math.abs(dx||1e-9),(NH/2)/Math.abs(dy||1e-9));
+  return [c.x+dx*s,c.y+dy*s];
+}
+function drawGraph(){
+  const cv=$('#canvas'); cv.innerHTML='';
+  const svg=el('svg',{width:1500,height:980,viewBox:'0 0 1500 980'});cv.appendChild(svg);
+  const defs=el('defs',{},svg);
+  for(const k in KIND){
+    const m=el('marker',{id:'a-'+k,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);
+    el('path',{d:'M0 0L10 5L0 10z',fill:getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim()},m);
+  }
+  D.zones.forEach(z=>{el('rect',{x:z.x,y:z.y,width:z.w,height:z.h,rx:14,class:'zone'},svg);
+    const t=el('text',{x:z.x+14,y:z.y+24,class:'zt'},svg);t.textContent=z.t;});
+  // group parallel edges
+  const groups={};
+  D.edges.forEach(e=>{const k=[e.s,e.t].sort().join('|');(groups[k]=groups[k]||[]).push(e)});
+  const eg=el('g',{},svg);
+  D.edges.forEach(e=>{
+    const g=groups[[e.s,e.t].sort().join('|')],i=g.indexOf(e),n=g.length;
+    const a=nodeBy[e.s],b=nodeBy[e.t];
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+    const px=-dy/len,py=dx/len;
+    const flip=(e.s>e.t)?-1:1;
+    const off=((i-(n-1)/2)*70+ (n===1?18:0))*flip;
+    const cx=mx+px*off,cy=my+py*off;
+    const [sx,sy]=boundary(a,cx,cy),[ex,ey]=boundary(b,cx,cy);
+    const d=`M${sx} ${sy}Q${cx} ${cy} ${ex} ${ey}`;
+    const grp=el('g',{class:'edge','data-id':e.id,'data-kind':e.kind},eg);
+    const col=getComputedStyle(document.documentElement).getPropertyValue('--'+e.kind).trim();
+    const p=el('path',{d,class:'v',stroke:col,'marker-end':`url(#a-${e.kind})`,
+      'stroke-dasharray':e.kind==='gap'?'7 5':(e.kind==='order'?'2 5':'none')},grp);
+    el('path',{d,class:'hit'},grp);
+    const lx=0.25*sx+0.5*cx+0.25*ex,ly=0.25*sy+0.5*cy+0.25*ey;
+    const t=el('text',{x:lx,y:ly+4,fill:col},grp);t.textContent=e.rel;
+    grp.onclick=ev=>{ev.stopPropagation();selectEdge(e.id)};
+  });
+  D.nodes.forEach(n=>{
+    const g=el('g',{class:'node','data-id':n.id,transform:`translate(${n.x-NW/2},${n.y-NH/2})`},svg);
+    el('rect',{width:NW,height:NH},g);
+    const lines=n.label.split('\n');
+    lines.forEach((ln,i)=>{const t=el('text',{x:NW/2,y:NH/2+4+(i-(lines.length-1)/2)*15},g);t.textContent=ln});
+    g.style.cursor='pointer'; g.onclick=ev=>{ev.stopPropagation();selectNode(n.id)};
+  });
+  svg.onclick=()=>{selEdge=selNode=null;refreshSel();showOverview()};
+  applyFilter();
+}
+function applyFilter(){
+  document.querySelectorAll('.edge').forEach(g=>g.classList.toggle('hidden',!activeKinds.has(g.dataset.kind)));
+}
+function refreshSel(){
+  document.querySelectorAll('.edge').forEach(g=>{
+    g.classList.toggle('sel',g.dataset.id===selEdge);
+    const rel = selNode ? (edgeBy[g.dataset.id].s===selNode||edgeBy[g.dataset.id].t===selNode) : true;
+    g.classList.toggle('dim',(selEdge&&g.dataset.id!==selEdge)||!rel);
+  });
+  document.querySelectorAll('.node').forEach(g=>{
+    const id=g.dataset.id; let on=false;
+    if(selEdge){const e=edgeBy[selEdge];on=(id===e.s||id===e.t)}
+    else if(selNode){on=id===selNode||D.edges.some(e=>(e.s===selNode&&e.t===id)||(e.t===selNode&&e.s===id))}
+    g.classList.toggle('sel',on&&(selEdge||selNode)&&(id===selNode||(selEdge&&on)));
+    g.classList.toggle('dim',(selEdge||selNode)&&!on);
+  });
+}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function refHtml(n){
+  const r=refBy[n]; if(!r) return '';
+  const doi=r.doi?` <a href="https://doi.org/${r.doi}" target="_blank" rel="noopener">DOI</a>`:'';
+  return `<div class="ref"><b>[${n}]</b>${esc(r.first)} 等 · ${r.year||''} · ${esc(r.title)}${doi}</div>`;
+}
+function citeAmong(ns){
+  const out=[];
+  ns.forEach(a=>ns.forEach(b=>{if(a!==b&&citeSet.has(a+'>'+b))out.push(`[${a}] 引用了 [${b}]`)}));
+  return out;
+}
+function selectEdge(id){
+  selEdge=id;selNode=null;refreshSel();
+  const e=edgeBy[id],k=KIND[e.kind],a=nodeBy[e.s],b=nodeBy[e.t];
+  const nm=n=>n.label.replace(/\n/g,'');
+  const ca=citeAmong(e.refs);
+  $('#side').innerHTML=`
+    <h2>${esc(nm(a))} → ${esc(nm(b))}</h2>
+    <div><span class="tag" style="background:${k.c}">${k.t}</span><b>${esc(e.rel)}</b></div>
+    <h3>结论</h3><div>${esc(e.claim)}</div>
+    <h3>条件与限定</h3><div>${esc(e.cond)}</div>
+    <h3>证据层级</h3><div>${esc(e.tier)}</div>
+    <h3>报告原文</h3><blockquote>${esc(e.quote)}</blockquote>
+    <div class="ok">✓ 引文已由代码逐字匹配到报告原文${e.refs.length?'，文献号与引文在同一段':''}</div>
+    ${e.refs.length?`<h3>引用文献（${e.refs.length}）</h3>${e.refs.map(refHtml).join('')}`:'<h3>引用文献</h3><div class="note">综合判断，无单独文献。</div>'}
+    ${e.refs.length>1?`<h3>这些文献之间的引用关系</h3><div class="cites">${ca.length?ca.map(esc).join('<br>'):'集合内没有相互引用（各自独立得出结论）。'}</div>`:''}`;
+}
+function selectNode(id){
+  selNode=id;selEdge=null;refreshSel();
+  const n=nodeBy[id];
+  const es=D.edges.filter(e=>e.s===id||e.t===id);
+  $('#side').innerHTML=`<h2>${esc(n.label.replace(/\n/g,''))}</h2>
+   <div class="note">共 ${es.length} 条相关关系，点击图中的边或下面的条目查看原文与文献。</div>
+   <ul>${es.map(e=>{const o=e.s===id?nodeBy[e.t]:nodeBy[e.s];const dir=e.s===id?'→':'←';
+     return `<li><span class="tag" style="background:${KIND[e.kind].c}">${KIND[e.kind].t}</span><span class="link" onclick="selectEdge('${e.id}')">${dir} ${esc(o.label.replace(/\n/g,''))}：${esc(e.rel)}</span></li>`}).join('')}</ul>`;
+}
+function showOverview(){
+  const c=k=>D.edges.filter(e=>e.kind===k).length;
+  const multi=D.edges.filter(e=>e.refs.length>1&&citeAmong(e.refs).length===0).length;
+  $('#side').innerHTML=`<h2>怎么读这张图</h2>
+   <ul>
+    <li><b>节点</b>是报告里反复出现的变量或结论，<b>边</b>是它们之间的关系，颜色表示这条关系目前站不站得住。</li>
+    <li>点任意一条边，右侧显示：结论、<b>适用条件</b>、证据层级、报告原文、对应文献，以及这些文献之间是否互相引用。</li>
+    <li>共 ${D.edges.length} 条边：支持 ${c('support')}，反驳 ${c('refute')}，有争议 ${c('contested')}，证据缺口 ${c('gap')}，论证次序 ${c('order')}。</li>
+   </ul>
+   <h3>这张图帮你一眼看到的</h3>
+   <ul>
+    <li><span class="link" onclick="selectEdge('e_fold_abs')">折叠构象 → 吸收</span>：同一假说在不同终点下结论相反，边上的“条件”一栏直接写明了。</li>
+    <li><span class="link" onclick="selectEdge('e_dmax_gap')">协同性 α → 降解深度</span>：原始研究没有检验，只有综述在断言，两条边并排就是这个缺口。</li>
+    <li><span class="link" onclick="selectEdge('e_etr')">ETR</span>：两家公司给出相反方向，且都无前瞻验证。</li>
+    <li><span class="link" onclick="selectEdge('e_hot_pt')">E3 热点 → 耐药</span>：细胞层面成立，患者层面只来自分子胶外推。</li>
+   </ul>
+   <h3>这张图做不到的</h3>
+   <ul>
+    <li>“为什么”和细节：比如 F% 的种属差异、α 测量方法翻转符号，都压在“条件”一栏里，要读全文才完整。</li>
+    <li>${multi} 条多文献的边，其文献之间在 OpenAlex 里没有相互引用，说明这些结论是各自独立得出的。</li>
+   </ul>
+   <h3>演示的边界</h3>
+   <ul class="note">
+    <li>关系由我读报告后抽取，等价于生产环境里“让模型输出结构化边”的那一步；<b>未经人工逐条复核</b>。</li>
+    <li>代码只校验三件事：引文逐字存在、文献号存在、文献号与引文在同一段。<b>它不校验“关系方向对不对”</b>。</li>
+    <li>引用边来自 OpenAlex（74 篇全部命中 DOI），是论文之间的客观引用，不含立场。</li>
+   </ul>`;
+}
+
+/* ---------- citation network ---------- */
+function drawCite(){
+  const cv=$('#canvas'); cv.innerHTML='';
+  const W=1500,H=900,L=70,R=40,T=50,B=70;
+  const svg=el('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`});cv.appendChild(svg);
+  const ys=D.refs.map(r=>r.year||2020),y0=Math.min(...ys),y1=Math.max(...ys);
+  const X=y=>L+(y-y0)/(y1-y0)*(W-L-R);
+  const ax=el('g',{class:'axis'},svg);
+  for(let y=Math.ceil(y0/2)*2;y<=y1;y+=2){el('line',{x1:X(y),x2:X(y),y1:T-10,y2:H-B+10},ax);const t=el('text',{x:X(y),y:H-B+30},ax);t.textContent=y}
+  const nodes=D.refs.map(r=>({r,x:X(r.year||2020),y:T+((r.n*137)%(H-T-B)),vy:0}));
+  const idx=Object.fromEntries(nodes.map(n=>[n.r.n,n]));
+  const links=D.cite.map(([a,b])=>({a:idx[a],b:idx[b]}));
+  for(let it=0;it<260;it++){
+    nodes.forEach(n=>n.vy=0);
+    for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+1;
+      if(d2<6400){const f=(80-Math.sqrt(d2))*0.06,d=Math.sqrt(d2);a.vy+=dy/d*f;b.vy-=dy/d*f}
+    }
+    links.forEach(l=>{const dy=l.b.y-l.a.y;l.a.vy+=dy*0.0009;l.b.vy-=dy*0.0009});
+    nodes.forEach(n=>{n.y+=n.vy;n.y=Math.max(T,Math.min(H-B,n.y))});
+  }
+  const lg=el('g',{},svg);
+  links.forEach(l=>{
+    const mx=(l.a.x+l.b.x)/2,my=(l.a.y+l.b.y)/2-Math.abs(l.a.x-l.b.x)*0.08;
+    const p=el('path',{d:`M${l.a.x} ${l.a.y}Q${mx} ${my} ${l.b.x} ${l.b.y}`,class:'cedge','data-a':l.a.r.n,'data-b':l.b.r.n},lg);
+  });
+  const ng=el('g',{},svg);
+  nodes.forEach(n=>{
+    const g=el('g',{class:'cnode','data-n':n.r.n},ng);
+    const rad=4+2.2*Math.sqrt(D.indeg[n.r.n]);
+    el('circle',{cx:n.x,cy:n.y,r:rad,fill:CCOL[n.r.ch]},g);
+    if(D.indeg[n.r.n]>=8){const t=el('text',{x:n.x,y:n.y-rad-3,'text-anchor':'middle'},g);t.textContent='['+n.r.n+']'}
+    g.onclick=ev=>{ev.stopPropagation();pickPaper(n.r.n)};
+  });
+  svg.onclick=()=>{pickPaper(null)};
+  const lgd=el('g',{},svg);
+  CHAP.forEach((c,i)=>{if(i===0||i===8&&false)return;const x=L+i*150-130;el('circle',{cx:x,cy:H-20,r:5,fill:CCOL[i]},lgd);const t=el('text',{x:x+9,y:H-16,'font-size':11,fill:'#555'},lgd);t.textContent=c});
+  citeOverview();
+}
+function citeOverview(){
+  const top=[...D.refs].sort((a,b)=>D.indeg[b.n]-D.indeg[a.n]).slice(0,8);
+  const iso=D.refs.filter(r=>!D.indeg[r.n]&&!D.outdeg[r.n]).length;
+  $('#side').innerHTML=`<h2>文献引用网络</h2>
+   <div class="note">只画本报告引用的 ${D.refs.length} 篇论文之间的引用（${D.cite.length} 条边，来自 OpenAlex）。横轴是发表年份，节点大小表示被集合内论文引用的次数，颜色表示它首次出现在报告的哪一章。点节点看它引用谁、被谁引用。</div>
+   <h3>被集合内论文引用最多</h3>
+   ${top.map(r=>`<div class="ref" style="cursor:pointer" onclick="pickPaper(${r.n})"><b>[${r.n}]</b>${D.indeg[r.n]} 次 · ${r.year} · ${esc(r.title)}</div>`).join('')}
+   <h3>读法与提醒</h3>
+   <ul class="note">
+    <li>${D.cite.length} 条边挤在 ${D.refs.length} 个点之间，<b>整张网络直接看是一团</b>，只有点选单篇或看“被引最多”才有信息。</li>
+    <li>引用不带立场：A 引了 B，可能是同意、反驳或仅仅提及。立场需要另读引用语境。</li>
+    <li>${iso} 篇与集合内其他论文完全没有引用关系。</li>
+   </ul>`;
+}
+function pickPaper(n){
+  document.querySelectorAll('.cedge').forEach(p=>{
+    const a=+p.dataset.a,b=+p.dataset.b;
+    p.setAttribute('class','cedge'+(n&&a===n?' out':(n&&b===n?' in':'')));
+  });
+  document.querySelectorAll('.cnode').forEach(g=>g.style.opacity=!n?1:(()=>{
+    const m=+g.dataset.n; if(m===n) return 1;
+    return (citeSet.has(n+'>'+m)||citeSet.has(m+'>'+n))?1:.18})());
+  if(!n){citeOverview();return}
+  const r=refBy[n];
+  const outs=D.cite.filter(([a])=>a===n).map(x=>x[1]), ins=D.cite.filter(([,b])=>b===n).map(x=>x[0]);
+  const es=(D.used[n]||[]).map(id=>edgeBy[id]);
+  $('#side').innerHTML=`<h2>[${n}] ${esc(r.title)}</h2>
+   <div class="note">${esc(r.first)} 等 · ${r.year} · ${esc(r.journal)} · 首次出现于报告第「${CHAP[r.ch]}」章</div>
+   <h3 style="color:var(--order)">它引用了集合内的 ${outs.length} 篇（蓝线）</h3>
+   <div class="cites">${outs.length?outs.map(m=>'['+m+']').join(' '):'无'}</div>
+   <h3 style="color:var(--support)">集合内有 ${ins.length} 篇引用了它（绿线）</h3>
+   <div class="cites">${ins.length?ins.map(m=>'['+m+']').join(' '):'无'}</div>
+   <h3>它支撑了哪些关系边</h3>
+   ${es.length?'<ul>'+es.map(e=>`<li><span class="tag" style="background:${KIND[e.kind].c}">${KIND[e.kind].t}</span><span class="link" onclick="goEdge('${e.id}')">${esc(nodeBy[e.s].label.replace(/\n/g,''))} → ${esc(nodeBy[e.t].label.replace(/\n/g,''))}：${esc(e.rel)}</span></li>`).join('')+'</ul>':'<div class="note">本演示抽取的 36 条边里没有直接使用它。</div>'}`;
+}
+function goEdge(id){setTab(1);selectEdge(id)}
+
+function setTab(t){
+  tab=t;$('#tab1').classList.toggle('on',t===1);$('#tab2').classList.toggle('on',t===2);
+  $('#chips').style.display=$('#onlyIssue').style.display=t===1?'':'none';
+  if(t===1){drawGraph();showOverview()}else drawCite();
+}
+$('#tab1').onclick=()=>setTab(1);$('#tab2').onclick=()=>setTab(2);
+drawChips();setTab(1);
+</script>
+</body>
+</html>

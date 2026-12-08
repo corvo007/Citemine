@@ -1,0 +1,126 @@
+
+### r1_sema_cv | 种子4个 | 前10已含 2/3
+  [B0 现行新近路径] 1篇 新增命中0
+  [F2 正向(仅原始研究)] 3篇 新增命中0
+       2024 被引  308 Long-term kidney outcomes of semaglutide in obesity and cardiovascular dis
+       2025 被引  187 American Association of Clinical Endocrinology Consensus Statement: Algori
+       2024 被引   73 GLP-1 receptor agonists in patients with chronic kidney disease and either
+  [C2 耦合(仅原始研究)] 3篇 新增命中0
+       2024 被引   21 Effects of albiglutide on myocardial infarction and ischaemic heart diseas
+       2023 被引   37 Effects of DPP ‐4 inhibitors, GLP ‐1 receptor agonists, SGLT ‐2 inhibitors
+       2024 被引   34 GLP-1 Receptor Agonist in Nonobese Patients with Type 2 Diabetes Mellitus 
+  [FK2 带关键词正向(仅原始研究)] 3篇 新增命中0
+       2024 被引  308 Long-term kidney outcomes of semaglutide in obesity and cardiovascular dis
+       2024 被引   73 GLP-1 receptor agonists in patients with chronic kidney disease and either
+       2025 被引   62 Cardiovascular outcomes of semaglutide and tirzepatide for patients with t
+
+### r2_amyloid | 种子5个 | 前10已含 0/2
+  [B0 现行新近路径] 1篇 新增命中1
+  [F2 正向(仅原始研究)] 3篇 新增命中0
+       2024 被引   70 Amyloid-beta antibody binding to cerebral amyloid angiopathy fibrils and r
+       2025 被引   23 Recent advances in immunotherapy targeting amyloid-beta and tauopathies in
+       2023 被引   10 Lecanamab Ushers in a New Era of Anti‐Amyloid Therapy for Alzheimer's Dise
+  [C2 耦合(仅原始研究)] 3篇 新增命中0
+       2026 被引    0 ANTI-AMYLOID MONOCLONAL ANTIBODIES IN EARLY ALZHEIMER'S DISEASE: BENEFITS 
+       2023 被引  363 Two Phase 3 Trials of Gantenerumab in Early Alzheimer’s Disease
+       2024 被引   70 Amyloid-beta antibody binding to cerebral amyloid angiopathy fibrils and r
+  [FK2 带关键词正向(仅原始研究)] 3篇 新增命中0
+       2023 被引  295 Anti-Amyloid Monoclonal Antibodies are Transformative Treatments that Rede
+       2023 被引  130 Anti‐amyloid antibody treatments for Alzheimer's disease
+       2023 被引   32 FDG-PET versus Amyloid-PET Imaging for Diagnosis and Response Evaluation i
+
+### r3_reasoning | 种子3个 | 前10已含 0/2
+  [B0 现行新近路径] 3篇 新增命中1
+  [F2 正向(仅原始研究)] 3篇 新增命中0
+       2026 被引 1506 Instruction Tuning for Large Language Models: A Survey
+       2025 被引 1050 Graph Retrieval-Augmented Generation: A Survey
+       2025 被引  976 Large Language Models for Information Retrieval: A Survey
+  [C2 耦合(仅原始研究)] 3篇 新增命中0
+       2026 被引  112 A Survey on Large Language Models for Mathematical Reasoning
+       2025 被引  362 Multi-Step Reasoning with Large Language Models, a Survey
+       2026 被引  276 LLM Post-Training: A Deep Dive Into Reasoning Large Language Models
+  [FK2 带关键词正向(仅原始研究)] 3篇 新增命中0
+       2025 被引  356 Agentic Large Language Models, a Survey
+       2025 被引  299 SFT or RL? An Early Investigation into Training R1-Like Reasoning Large Vi
+       2026 被引  276 LLM Post-Training: A Deep Dive Into Reasoning Large Language Models
+
+### r4_cart | 种子3个 | 前10已含 1/1
+  [B0 现行新近路径] 1篇 新增命中0
+  [F2 正向(仅原始研究)] 3篇 新增命中0
+       2025 被引  437 In vivo CAR T cell generation to treat cancer and autoimmune disease
+       2024 被引  217 Bispecific T cell engager therapy for refractory rheumatoid arthritis
+       2025 被引  101 Co-infusion of CD19-targeting and BCMA-targeting CAR-T cells for treatment
+  [C2 耦合(仅原始研究)] 3篇 新增命中0
+       2025 被引   11 Exploring CAR T-Cell Dynamics: Balancing Potent Cytotoxicity and Controlle
+       2025 被引   75 Allogeneic anti-CD19 CAR-T cells induce remission in refractory systemic l
+       2025 被引   11 Langzeitverlauf von Effizienz und Sicherheit der CD19-CAR T-Zell-Therapie 
+  [FK2 带关键词正向(仅原始研究)] 3篇 新增命中0
+       2025 被引  437 In vivo CAR T cell generation to treat cancer and autoimmune disease
+       2025 被引  101 BCMA CAR T cells in a patient with relapsing idiopathic inflammatory myosi
+       2024 被引   90 Treatment of concomitant myasthenia gravis and Lambert-Eaton myasthenic sy
+
+### r5_tirzepatide | 种子2个 | 前10已含 2/3
+  [B0 现行新近路径] 1篇 新增命中0
+  [F2 正向(仅原始研究)] 3篇 新增命中0
+       2024 被引 1258 Tirzepatide for Metabolic Dysfunction–Associated Steatohepatitis with Live
+     ★ 2023 被引 1183 Continued Treatment With Tirzepatide for Maintenance of Weight Reduction i
+       2023 被引  547 Daily Oral GLP-1 Receptor Agonist Orforglipron for Adults with Obesity
+  [C2 耦合(仅原始研究)] 3篇 新增命中0
+     ★ 2023 被引 1183 Continued Treatment With Tirzepatide for Maintenance of Weight Reduction i
+       2024 被引   28 Absorption, distribution, metabolism, and excretion of tirzepatide in huma
+       2023 被引  547 Daily Oral GLP-1 Receptor Agonist Orforglipron for Adults with Obesity
+  [FK2 带关键词正向(仅原始研究)] 3篇 新增命中0
+     ★ 2023 被引 1183 Continued Treatment With Tirzepatide for Maintenance of Weight Reduction i
+       2024 被引  439 Semaglutide vs Tirzepatide for Weight Loss in Adults With Overweight or Ob
+       2024 被引  129 Tirzepatide for the treatment of obstructive sleep apnea: Rationale, desig
+
+### r6_rsv | 种子5个 | 前10已含 2/2
+  [B0 现行新近路径] 2篇 新增命中0
+  [F2 正向(仅原始研究)] 3篇 新增命中0
+       2023 被引  607 Efficacy and Safety of an mRNA-Based RSV PreF Vaccine in Older Adults
+       2024 被引   49 Humoral Immunogenicity of mRNA-1345 RSV Vaccine in Older Adults
+       2025 被引   16 A second-generation molecular clamp stabilised bivalent candidate vaccine 
+  [C2 耦合(仅原始研究)] 3篇 新增命中0
+       2024 被引   49 Humoral Immunogenicity of mRNA-1345 RSV Vaccine in Older Adults
+       2023 被引  607 Efficacy and Safety of an mRNA-Based RSV PreF Vaccine in Older Adults
+       2024 被引    8 Real-world effectiveness studies of the benefit of RSV vaccines
+  [FK2 带关键词正向(仅原始研究)] 3篇 新增命中0
+       2023 被引  607 Efficacy and Safety of an mRNA-Based RSV PreF Vaccine in Older Adults
+       2024 被引   49 Humoral Immunogenicity of mRNA-1345 RSV Vaccine in Older Adults
+       2023 被引  112 Rational design of a highly immunogenic prefusion-stabilized F glycoprotei
+
+### r7_structure | 种子1个 | 前10已含 2/3
+  [B0 现行新近路径] 0篇 新增命中0
+  [F2 正向(仅原始研究)] 3篇 新增命中0
+     ★ 2024 被引20321 Accurate structure prediction of biomolecular interactions with AlphaFold 
+       2023 被引 7851 Evolutionary-scale prediction of atomic-level protein structure with a lan
+       2023 被引 5442 UCSF ChimeraX: Tools for structure building and analysis
+  [C2 耦合(仅原始研究)] 3篇 新增命中0
+       2023 被引  264 Evaluation of AlphaFold-Multimer prediction on multi-chain protein complex
+       2023 被引 7851 Evolutionary-scale prediction of atomic-level protein structure with a lan
+       2024 被引  640 OpenFold: retraining AlphaFold2 yields new insights into its learning mech
+  [FK2 带关键词正向(仅原始研究)] 3篇 新增命中0
+       2023 被引 3607 De novo design of protein structure and function with RFdiffusion
+       2023 被引 3236 Fast and accurate protein structure search with Foldseek
+       2024 被引 1350 Generalized biomolecular modeling and design with RoseTTAFold All-Atom
+
+### r8_glp1_suicide | 种子3个 | 前10已含 1/1
+  [B0 现行新近路径] 2篇 新增命中0
+  [F2 正向(仅原始研究)] 3篇 新增命中0
+       2024 被引  210 The risk of depression, anxiety, and suicidal behavior in patients with ob
+       2024 被引  146 Disproportionality Analysis From World Health Organization Data on Semaglu
+       2024 被引  134 Psychiatric Safety of Semaglutide for Weight Management in People Without 
+  [C2 耦合(仅原始研究)] 3篇 新增命中0
+       2025 被引    0 GLP-1 Receptor Agonists: Potential Psychiatric Risks and Clinical Implicat
+       2025 被引    2 GLP-1-Rezeptoragonisten: potenzielle psychiatrische Risiken und klinische 
+       2026 被引    0 Real-World Pharmacovigilance Analysis of Suicidal Ideation and Self-Injuri
+  [FK2 带关键词正向(仅原始研究)] 3篇 新增命中0
+       2026 被引    0 Real-World Pharmacovigilance Analysis of Suicidal Ideation and Self-Injuri
+       2025 被引   78 Glucagon-like peptide-1 receptor agonists and risk of suicidality among pa
+       2024 被引   68 Glucagon-like Peptide-1 Receptor Agonists and Suicidal Ideation: Analysis 
+
+==== 7 篇关键近期研究不在相关度前10 ====
+B0 现行新近路径                      新增 2 | 进前10的题 8/8 | 平均选出 1.4
+F2 正向(仅原始研究)                   新增 0 | 进前10的题 6/8 | 平均选出 3.0
+C2 耦合(仅原始研究)                   新增 0 | 进前10的题 6/8 | 平均选出 3.0
+FK2 带关键词正向(仅原始研究)              新增 0 | 进前10的题 6/8 | 平均选出 3.0

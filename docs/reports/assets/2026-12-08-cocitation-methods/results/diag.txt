@@ -1,0 +1,7 @@
+r1_sema_cv       Semaglutide in Patients with Heart Failure with Pres 池内#None | 候选545篇中: F未抓到，C未抓到 | 种子命中-/4 年2023
+r2_amyloid       Lecanemab in Early Alzheimer’s Disease               池内#70 | 候选742篇中: F未抓到，C未抓到 | 种子命中-/5 年2022
+r2_amyloid       Donanemab in Early Symptomatic Alzheimer Disease: Th 池内#None | 候选742篇中: F第7，C第30 | 种子命中4/5 年2023
+r3_reasoning     DeepSeek-R1 incentivizes reasoning in LLMs through r 池内#30 | 候选536篇中: F未抓到，C未抓到 | 种子命中2/3 年2025
+r3_reasoning     Let's Verify Step by Step                            池内#None | 候选536篇中: F未抓到，C未抓到 | 种子命中-/3 年2024
+r5_tirzepatide   Tirzepatide after intensive lifestyle intervention i 池内#None | 候选363篇中: F第90，C第43 | 种子命中1/2 年2023
+r7_structure     Simulating 500 million years of evolution with a lan 池内#None | 候选200篇中: F第13，C第36 | 种子命中1/1 年2025

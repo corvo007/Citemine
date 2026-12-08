@@ -1,0 +1,101 @@
+=== A. 最高共引占比与固定25%线 ===
+候选池                          池大小     有参考文献    占比最高    第3名    ≥25%的作品数      相对门槛选出(≤5)
+快搜15/cv                      150       119     34%    29%           5               5
+快搜15/crispr                  143       126     71%    60%          10               3
+快搜15/ipsc                    145       137     73%    50%           4               3
+快搜15/melanoma                148       127     55%    43%           6               5
+快搜15/semaglutide             147       120     57%    29%           4               1
+快搜15/graphene                150       130     58%    34%           5               2
+快搜15/perovskite              142       131     60%    52%          14               5
+快搜15/minwage                 137        93     30%    28%           7               5
+快搜15/replication             144       122     59%    30%           4               2
+快搜15/boundaries              128       104     61%    48%           3               3
+快搜15/multitest               149       116     67%    28%           3               1
+快搜15/network                 150       119     33%    16%           2               2
+快搜15/rlhf                    138       111     70%    66%          15               5
+快搜15/smoking                 146       112     10%     8%           0               5
+快搜15/alphafold               142       126     36%    28%           4               5
+新近8/r1_sema_cv               137       112     60%    44%           8               4
+新近8/r2_amyloid               133       113     53%    38%          12               5
+新近8/r3_reasoning             142       112     65%    41%          10               3
+新近8/r4_cart                  135       124     50%    38%           5               3
+新近8/r5_tirzepatide           145       114     67%    35%          10               2
+新近8/r6_rsv                   142       124     40%    31%           5               5
+新近8/r7_structure             147       119     52%    29%           3               1
+新近8/r8_glp1_suicide          130       106     42%    26%           3               3
+DR6/protac                   194       185     42%    28%           3               3
+DR6/kv                       141       114     47%    33%          10               5
+DR6/battery                  180       178     33%    25%           3               4
+DR6/cuproptosis              185       180     38%    15%           1               1
+DR6/bnct                     332       324     20%    17%           0               5
+DR6/semaglutide              115       113     41%    33%           4               5
+
+分组汇总（≥25%线下选不出任何作品的池子数 / 池子数；最高占比中位数）
+  快搜15     空手 1/15 | 最高占比中位数 58% | 有参考文献的候选中位数 120
+  新近8      空手 0/8 | 最高占比中位数 53% | 有参考文献的候选中位数 114
+  DR6      空手 1/6 | 最高占比中位数 39% | 有参考文献的候选中位数 179
+
+=== B. 31篇奠基论文：共引的上限在哪 ===
+题           奠基论文                                           相关度名次    共引次数    占比    共引名次  M0 M2  (L=3/5)
+cv          Deep Residual Learning for Image Recogniti        #4    41.0   34%      #1  ●● ●●  (已在前10)
+cv          ImageNet classification with deep convolut        #2    36.0   30%      #2  ●● ●●  (已在前10)
+crispr      A Programmable Dual-RNA–Guided DNA Endonuc       #93    89.0   71%      #1  ●● ●●
+crispr      Multiplex Genome Engineering Using CRISPR/        #2    84.0   67%      #2  ●● ●●  (已在前10)
+ipsc        Induction of Pluripotent Stem Cells from M        #1   100.0   73%      #1  ●● ●●  (已在前10)
+ipsc        Induction of Pluripotent Stem Cells from A       #16    80.0   58%      #2  ●● ●●
+melanoma    Improved Survival with Ipilimumab in Patie        池外    70.0   55%      #1  ●● ●●
+melanoma    Safety, Activity, and Immune Correlates of        池外    38.0   30%      #6  ·· ··
+melanoma    Overall Survival with Combined Nivolumab a        池外    26.0   20%     #13  ·· ··
+semaglutide Once-Weekly Semaglutide in Adults with Ove       #10    68.0   57%      #1  ●● ●●  (已在前10)
+graphene    The electronic properties of graphene             #5    44.0   34%      #3  ●● ··  (已在前10)
+graphene    The rise of graphene                              池外    51.0   39%      #2  ●● ●●
+graphene    Electric Field Effect in Atomically Thin C        池外    75.0   58%      #1  ●● ●●
+perovskite  Efficient Hybrid Solar Cells Based on Meso        #2    74.0   56%      #2  ●● ●●  (已在前10)
+perovskite  Lead Iodide Perovskite Sensitized All-Soli      #115    59.0   45%      #5  ·● ·●
+perovskite  Organometal Halide Perovskites as Visible-        #3    78.0   60%      #1  ●● ●●  (已在前10)
+minwage     The Effect of Minimum Wages on Low-Wage Jo       #11    18.0   19%     #12  ·· ··
+minwage     Minimum Wages and Employment: A Case Study        池外    25.0   27%      #4  ·● ·●
+replication Estimating the reproducibility of psycholo        #1    72.0   59%      #1  ●● ●●  (已在前10)
+replication False-Positive Psychology: Undisclosed Fle        池外    61.0   50%      #2  ●● ●●
+boundaries  Planetary boundaries: Guiding human develo        #1    62.0   60%      #2  ●● ●●  (已在前10)
+boundaries  A safe operating space for humanity              #71    63.0   61%      #1  ●● ●●
+multitest   Controlling the False Discovery Rate: A Pr       #14    78.0   67%      #1  ●● ●●
+multitest   Statistical significance for genomewide st        池外    11.0    9%     #19  ·· ··
+network     The Strength of Weak Ties                         池外    39.0   33%      #1  ●● ●●
+rlhf        Training Language Models to Follow Instruc        #1    76.0   68%      #2  ●● ●●  (已在前10)
+rlhf        Deep reinforcement learning from human pre        池外    63.0   57%      #5  ·● ·●
+smoking     Smoking and Carcinoma of the Lung                 池外    11.0   10%      #1  ·· ●●
+smoking     The Mortality of Doctors in Relation to Th        池外     4.0    4%     #59  ·· ··
+alphafold   Highly accurate protein structure predicti       #12    45.0   36%      #1  ●● ●●
+alphafold   Accurate prediction of protein structures         池外    24.0   19%      #8  ·· ··
+
+M0、M2 在 L=5 下都没找回、且原来也不在前10的:
+  melanoma     safety activity and immune correlates of anti pd 1 共引38.0/127=30% 共引名次 6
+  melanoma     overall survival with combined nivolumab and ipili 共引26.0/127=20% 共引名次 13
+  minwage      the effect of minimum wages on low wage jobs       共引18.0/93=19% 共引名次 12
+  multitest    statistical significance for genomewide studies    共引11.0/116=9% 共引名次 19
+  smoking      the mortality of doctors in relation to their smok 共引4.0/112=4% 共引名次 59
+  alphafold    accurate prediction of protein structures and inte 共引24.0/126=19% 共引名次 8
+
+=== C. 逐题配对：新增奠基论文数的差（方法 − 现行M0） ===
+L=3: M0 各题新增 [0, 1, 1, 1, 0, 2, 0, 0, 1, 1, 1, 1, 0, 0, 1] 合计 10
+   M1 仅取最高N         合计 11 | 胜1 负0 平14 | 符号检验 p=1.00
+   M2 相对60%         合计 11 | 胜1 负0 平14 | 符号检验 p=1.00
+   M3 相对60%+去通用     合计  7 | 胜1 负4 平10 | 符号检验 p=0.38
+   M4 支持度×集中度       合计  4 | 胜0 负6 平9 | 符号检验 p=0.03
+   M5 对数似然比         合计 11 | 胜1 负0 平14 | 符号检验 p=1.00
+   M6 按相关度加权        合计 12 | 胜2 负0 平13 | 符号检验 p=0.50
+   M7 一致性加权         合计 12 | 胜2 负0 平13 | 符号检验 p=0.50
+L=5: M0 各题新增 [0, 1, 1, 1, 0, 2, 1, 1, 1, 1, 1, 1, 1, 0, 1] 合计 13
+   M1 仅取最高N         合计 14 | 胜1 负0 平14 | 符号检验 p=1.00
+   M2 相对60%         合计 14 | 胜1 负0 平14 | 符号检验 p=1.00
+   M3 相对60%+去通用     合计 11 | 胜1 负3 平11 | 符号检验 p=0.62
+   M4 支持度×集中度       合计  8 | 胜1 负6 平8 | 符号检验 p=0.12
+   M5 对数似然比         合计 12 | 胜1 负2 平12 | 符号检验 p=1.00
+   M6 按相关度加权        合计 13 | 胜1 负1 平13 | 符号检验 p=1.00
+   M7 一致性加权         合计 13 | 胜1 负1 平13 | 符号检验 p=1.00
+
+=== D. 参考文献覆盖率 ===
+  快搜15     有参考文献的候选占池 68%–94%（中位 82%）；有参考文献的候选数最少 93（启用下限 20）
+  新近8      有参考文献的候选占池 79%–92%（中位 82%）；有参考文献的候选数最少 106（启用下限 20）
+  DR6      有参考文献的候选占池 81%–99%（中位 97%）；有参考文献的候选数最少 113（启用下限 20）

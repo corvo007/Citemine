@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/189576029245/scratchpad/demo/adapt2.py", line 4, in <module>
+    KEY=[x for x in json.loads(db.execute("select payload from settings").fetchone()[0])["onlineSearch"]["searchProviders"] if x["provider"]=="openalex"][0]["apiKey"]
+sqlite3.OperationalError: unable to open database file

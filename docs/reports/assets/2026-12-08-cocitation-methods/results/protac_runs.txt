@@ -1,0 +1,11 @@
+运行                                  search_online get_references search_library  报告引用的5篇       证据池里的5篇
+dr-test-1795196790533                          67             34            361  Crews2015           Crews2015
+dr-readme-protac                                0              0            108  Crews2015           Crews2015
+dr-test-1796276550955                          55             25            495  -                   Ciulli2017,Crews2015,Lessons2017
+q-1796348638059-5iznqs                         37              1            275  Ciulli2017          Ciulli2017
+q-1796387022725-lpyzat                         42             16            508  Ciulli2017,Crews2015,Crews2001Ciulli2017,Crews2001,Crews2015
+q-1796406560263-q97oim                         31             22            455  -                   -
+replay-qwen4-bailian-protac-zh                  0              0            136  Ciulli2017          Ciulli2017
+replay-perf-1to6-protac-zh                      0              0            166  -                   Ciulli2017,Crews2015,Lessons2017
+replay-continue-protac-zh                       0              0            146  -                   Crews2015
+replay-fenceless-protac-zh                      0              0            125  -                   -

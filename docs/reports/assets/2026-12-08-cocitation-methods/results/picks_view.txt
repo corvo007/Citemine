@@ -1,0 +1,135 @@
+
+### cv  (有参考文献的候选 119)
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2017 被引 94850 池内#1 ImageNet classification with deep convolutional neural networks
+   M0,M1,M2,M3,M4,M5,M6,M7 2009 被引 88790 池外     ImageNet: A large-scale hierarchical image database
+   M0,M1,M2,M3,M4,M5,M6,M7 1998 被引 75279 池外     Gradient-based learning applied to document recognition
+   M0,M1,M2,M3,M4,M5,M6,M7 2014 被引115058 池内#6 Very Deep Convolutional Networks for Large-Scale Image Recognition
+ ★ M0,M1,M2,M3,M5,M6,M7   2016 被引293722 池内#3 Deep Residual Learning for Image Recognition
+   M4                     2015 被引 55922 池外     Going deeper with convolutions
+
+### crispr  (有参考文献的候选 126)
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2012 被引 20397 池内#92 A Programmable Dual-RNA–Guided DNA Endonuclease in Adaptive Bacterial 
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2013 被引 17272 池内#1 Multiplex Genome Engineering Using CRISPR/Cas Systems
+   M0,M1,M2,M3,M4,M5,M6,M7 2013 被引 10394 池内#20 RNA-Guided Human Genome Engineering via Cas9
+   M0,M1,M4,M5,M7         2013 被引  5404 池内#51 DNA targeting specificity of RNA-guided Cas9 nucleases
+   M0,M1,M4,M5            2013 被引  2450 池外     RNA-programmed genome editing in human cells
+
+### ipsc  (有参考文献的候选 137)
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2006 被引 30800 池内#0 Induction of Pluripotent Stem Cells from Mouse Embryonic and Adult Fib
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2007 被引 22929 池内#15 Induction of Pluripotent Stem Cells from Adult Human Fibroblasts by De
+   M0,M1,M2,M3,M4,M5,M6,M7 2007 被引 11490 池内#6 Induced Pluripotent Stem Cell Lines Derived from Human Somatic Cells
+   M0,M1,M4               2007 被引  4911 池内#18 Generation of germline-competent induced pluripotent stem cells
+   M1                     2007 被引  3034 池外     In vitro reprogramming of fibroblasts into a pluripotent ES-cell-like 
+   M4                     2007 被引  1970 池外     Directly Reprogrammed Fibroblasts Show Global Epigenetic Remodeling an
+
+### melanoma  (有参考文献的候选 127)
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2010 被引 16639 池外     Improved Survival with Ipilimumab in Patients with Metastatic Melanoma
+   M0,M1,M2,M3,M4,M5,M6,M7 2015 被引  8694 池外     Combined Nivolumab and Ipilimumab or Monotherapy in Untreated Melanoma
+   M0,M1,M2,M3,M4,M5,M6,M7 2011 被引  4878 池外     Ipilimumab plus Dacarbazine for Previously Untreated Metastatic Melano
+   M0,M1,M2,M3,M4,M5,M6,M7 2014 被引  6078 池外     Nivolumab in Previously Untreated Melanoma without BRAF Mutation
+   M0,M1,M2,M3,M4,M5,M6,M7 2015 被引  6484 池内#15 Pembrolizumab versus Ipilimumab in Advanced Melanoma
+
+### semaglutide  (有参考文献的候选 120)
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2021 被引  6655 池内#9 Once-Weekly Semaglutide in Adults with Overweight or Obesity
+   M0,M1,M4,M5,M6,M7      2021 被引  1768 池外     Semaglutide 2·4 mg once a week in adults with overweight or obesity, a
+   M0,M1,M4,M5,M7         2021 被引  1369 池内#0 Effect of Subcutaneous Semaglutide vs Placebo as an Adjunct to Intensi
+   M0,M1                  2021 被引  1876 池内#30 Effect of Continued Weekly Subcutaneous Semaglutide vs Placebo on Weig
+   M1                     2016 被引  7601 池外     Semaglutide and Cardiovascular Outcomes in Patients with Type 2 Diabet
+   M4                     2020 被引   354 池外     Semaglutide 2.4 mg for the Treatment of Obesity: Key Elements of the S
+   M4                     2021 被引    64 池外     Estimating and reporting treatment effects in clinical trials for weig
+
+### graphene  (有参考文献的候选 130)
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2004 被引 74445 池外     Electric Field Effect in Atomically Thin Carbon Films
+ ★ M0,M1,M2,M3,M5,M6,M7   2007 被引 44919 池外     The rise of graphene
+   M0,M1,M4,M5,M7         2005 被引 15018 池外     Experimental observation of the quantum Hall effect and Berry's phase 
+ ★ M0,M1,M5,M7            2009 被引 27516 池内#4 The electronic properties of graphene
+   M0,M1,M5,M7            2005 被引 24098 池外     Two-dimensional gas of massless Dirac fermions in graphene
+   M4                     2006 被引  2314 池外     Unconventional quantum Hall effect and Berry’s phase of 2π in bilayer 
+   M4                     2006 被引   226 池外     Electron-electron interactions and the phase diagram of a graphene bil
+   M4                     1947 被引  6846 池外     The Band Theory of Graphite
+
+### perovskite  (有参考文献的候选 131)
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2009 被引 25052 池内#2 Organometal Halide Perovskites as Visible-Light Sensitizers for Photov
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2012 被引 11629 池内#1 Efficient Hybrid Solar Cells Based on Meso-Superstructured Organometal
+   M0,M1,M2,M3,M4,M5,M6,M7 2013 被引 10231 池内#84 Sequential deposition as a route to high-performance perovskite-sensit
+   M0,M1,M2,M3,M4,M5,M6,M7 2013 被引  8608 池内#17 Efficient planar heterojunction perovskite solar cells by vapour depos
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2012 被引  8739 池内#114 Lead Iodide Perovskite Sensitized All-Solid-State Submicron Thin Film 
+
+### minwage  (有参考文献的候选 93)
+   M0,M1,M2,M3,M4,M5,M6,M7 1992 被引   856 池内#6 Employment Effects of Minimum and Subminimum Wages: Panel Data on Stat
+   M0,M1,M2,M3,M4,M5,M6   1992 被引   926 池内#122 Using Regional Variation in Wages to Measure the Effects of the Federa
+   M0,M1,M2,M3,M5,M6,M7   2010 被引  1582 池内#67 Minimum Wage Effects Across State Borders: Estimates Using Contiguous 
+ ★ M0,M1,M2,M3,M6,M7      1993 被引  2204 池外     Minimum Wages and Employment: A Case Study of the Fast Food Industry i
+   M0,M1,M2,M3,M4,M5      2008 被引   794 池外     Minimum Wages
+   M4,M5,M6,M7            2014 被引   639 池内#72 Revisiting the Minimum Wage—Employment Debate: Throwing Out the Baby w
+   M4                     1996 被引   262 池外     The Minimum Wage and the Employment of Youth Evidence from the NLSY
+   M7                     2000 被引  1396 池外     Minimum Wages and Employment: A Case Study of the Fast-Food Industry i
+
+### replication  (有参考文献的候选 122)
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2015 被引  9747 池内#0 Estimating the reproducibility of psychological science
+ ★ M0,M1,M2,M3,M4,M5,M6,M7 2011 被引  7974 池外     False-Positive Psychology: Undisclosed Flexibility in Data Collection 
+   M0,M1,M4,M5            2012 被引  2668 池外     Measuring the Prevalence of Questionable Research Practices With Incen
+   M0,M1,M6               2005 被引 12942 池外     Why Most Published Research Findings Are False
+   M1,M4                  2012 被引  1718 池内#2 Editors’ Introduction to the Special Section on Replicability in Psych
+   M4                     2016 被引   328 池外     A Bayesian Perspective on the Reproducibility Project: Psychology
+
+### boundaries  (有参考文献的候选 104)
+ ★ M0,M1,M2,M3,M5,M6,M7   2015 被引 17099 池内#0 Planetary boundaries: Guiding human development on a changing planet
+   M0,M1,M2,M3,M5,M6,M7   2009 被引 10154 池内#2 Planetary Boundaries: Exploring the Safe Operating Space for Humanity
+ ★ M0,M1,M2,M5,M6,M7      2009 被引 18642 池内#70 A safe operating space for humanity
+   M1                     2018 被引  2425 池内#38 A good life for all within planetary boundaries
+   M1                     2023 被引  5142 池内#3 Earth beyond six of nine planetary boundaries
+   M4                     2014 被引   193 池外     Tracking sustainable development with a national barometer for South A
+   M4                     None 被引  None 池外     ?
+   M4                     2016 被引   420 池内#18 From Planetary Boundaries to national fair shares of the global safe o
+   M4                     2013 被引   363 池外     Towards a revised planetary boundary for consumptive freshwater use: r
+   M4                     None 被引  None 池外     ?
+
+### multitest  (有参考文献的候选 116)
+ ★ M0,M1,M2,M5,M6,M7      1995 被引126055 池内#13 Controlling the False Discovery Rate: A Practical and Powerful Approac
+   M0,M1,M3,M5,M7         2001 被引 12051 池内#1 The control of the false discovery rate in multiple testing under depe
+   M0,M1,M3               1979 被引 33234 池外     A Simple Sequentially Rejective Multiple Test Procedure
+   M1,M3                  2002 被引  6098 池内#54 A Direct Approach to False Discovery Rates
+   M1                     2000 被引  2244 池内#7 On the Adaptive Control of the False Discovery Rate in Multiple Testin
+   M4                     None 被引  None 池外     ?
+
+### network  (有参考文献的候选 119)
+   M0,M1,M2,M3,M4,M5,M6,M7 1995 被引  3430 池外     Getting a Job: A Study of Contacts and Careers
+ ★ M0,M1,M2,M5,M6,M7      1973 被引 55720 池外     The Strength of Weak Ties
+   M1,M3,M4,M5            2004 被引  1396 池外     The Effects of Social Networks on Employment and Inequality
+   M1,M4,M5               2003 被引   869 池外     Social Capital and Finding a Job: Do Contacts Matter?
+   M4,M5                  1988 被引   664 池外     Search Method Use by Unemployed Youth
+   M1                     1981 被引  1662 池外     Social Resources and Strength of Ties: Structural Factors in Occupatio
+   M4                     2005 被引   432 池外     Weak Ties, Information, and Influence: How Workers Find Jobs in a Loca
+
+### rlhf  (有参考文献的候选 111)
+   M0,M1,M2,M3,M4,M5,M6,M7 2022 被引  6206 池内#18 Training a Helpful and Harmless Assistant with Reinforcement Learning 
+   M0,M1,M2,M3,M5,M6,M7   2017 被引 42829 池外     Proximal Policy Optimization Algorithms
+ ★ M0,M1,M2,M3,M5,M6,M7   2022 被引 22988 池内#0 Training Language Models to Follow Instructions with Human Feedback
+   M0,M1,M2,M3,M5,M6,M7   2023 被引 13189 池外     Direct Preference Optimization: Your Language Model is Secretly a Rewa
+ ★ M0,M1,M2,M3,M4         2017 被引  7697 池外     Deep reinforcement learning from human preferences
+   M4,M5,M6,M7            2020 被引  3814 池内#104 Learning to summarize from human feedback
+   M4                     None 被引  None 池外     ?
+   M4                     2019 被引  3418 池外     Fine-Tuning Language Models from Human Preferences
+
+### smoking  (有参考文献的候选 112)
+ ★ M1,M2,M3,M4,M5,M6,M7   1950 被引  2555 池外     Smoking and Carcinoma of the Lung
+   M1,M2,M3,M4,M5,M6,M7   1950 被引  1343 池外     TOBACCO SMOKING AS A POSSIBLE ETIOLOGIC FACTOR IN BRONCHIOGENIC CARCIN
+   M1,M2,M3,M4,M5,M6,M7   1993 被引   464 池外     Are Female Smokers at Higher Risk for Lung Cancer than Male Smokers? A
+   M1,M2,M3,M4,M5         1984 被引   277 池外     Assessment of Lung Cancer Risk Factors by Histologic Category
+   M1,M2,M3,M5            1996 被引  1914 池外     Preferential Formation of Benzo[a]pyrene Adducts at Lung Cancer Mutati
+   M6,M7                  1976 被引  1685 池外     Mortality in relation to smoking: 20 years' observations on male Briti
+   M6                     2007 被引  1856 池外     Lung cancer in never smokers — a different disease
+   M7                     1997 被引   863 池外     The accumulated evidence on lung cancer and environmental tobacco smok
+
+### alphafold  (有参考文献的候选 126)
+   M0,M1,M2,M3,M4,M5,M6,M7 2011 被引  2512 池外     HHblits: lightning-fast iterative protein sequence searching by HMM-HM
+ ★ M0,M1,M2,M5,M6,M7      2021 被引 52330 池内#11 Highly accurate protein structure prediction with AlphaFold
+   M1,M2,M3,M4,M5,M6      2004 被引  2792 池外     Scoring function for automated assessment of protein structure templat
+   M0,M1,M2,M5,M6         1997 被引 79675 池外     Gapped BLAST and PSI-BLAST: a new generation of protein database searc
+   M0,M1,M2,M6,M7         2000 被引 45296 池外     The Protein Data Bank
+   M3,M4,M5,M7            2017 被引  1019 池外     Accurate De Novo Prediction of Protein Contact Map by Ultra-Deep Learn
+   M3,M7                  2020 被引  4105 池内#1 Improved protein structure prediction using potentials from deep learn
+ ★ M3                     2021 被引  6336 池外     Accurate prediction of protein structures and interactions using a thr
+   M4                     2017 被引   133 池外     Enhancing Evolutionary Couplings with Deep Convolutional Neural Networ
+   M4                     2020 被引  1537 池内#3 Improved protein structure prediction using predicted interresidue ori

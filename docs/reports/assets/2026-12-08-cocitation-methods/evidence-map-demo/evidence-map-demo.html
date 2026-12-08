@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>证据关系图 · 演示</title>
+<style>
+:root{
+  --bg:#f7f6f2; --panel:#ffffff; --ink:#23262b; --mute:#6b7280; --line:#e4e2da;
+  --support:#2f7d5b; --refute:#c4452d; --contested:#c98a12; --gap:#7a8594; --order:#2f6fb5;
+  --zone:#efede5;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 -apple-system,"PingFang SC","Helvetica Neue",sans-serif;color:var(--ink);background:var(--bg)}
+header{padding:14px 22px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:17px;margin:0 0 3px}
+.sub{color:var(--mute);font-size:12.5px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.tabs button,.chip{border:1px solid var(--line);background:#fff;padding:5px 12px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--ink)}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px}
+.chip i{display:inline-block;width:18px;height:0;border-top:3px solid}
+.chip.off{opacity:.38}
+.main{display:flex;height:calc(100vh - 112px);min-height:640px}
+.canvas{flex:1;overflow:auto;position:relative}
+.side{width:380px;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:16px 18px}
+svg{display:block}
+.zone{fill:var(--zone);stroke:var(--line)}
+.zt{font-size:13px;fill:#8a877c;font-weight:600}
+.node rect{fill:#fff;stroke:#b9b6a9;stroke-width:1.2;rx:9}
+.node text{font-size:12.5px;fill:var(--ink);text-anchor:middle;pointer-events:none}
+.node.sel rect,.node:hover rect{stroke:var(--ink);stroke-width:2}
+.node.dim,.edge.dim{opacity:.15}
+.edge path.v{fill:none;stroke-width:2}
+.edge path.hit{fill:none;stroke:transparent;stroke-width:14;cursor:pointer}
+.edge.sel path.v{stroke-width:3.6}
+.edge text{font-size:11.5px;text-anchor:middle;paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round;pointer-events:none;font-weight:600}
+.edge.hidden,.hidden{display:none}
+.tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:10px;color:#fff;margin-right:6px}
+h2{font-size:15px;margin:0 0 8px}
+h3{font-size:12.5px;margin:15px 0 4px;color:var(--mute);font-weight:600;letter-spacing:.02em}
+blockquote{margin:6px 0;padding:7px 11px;border-left:3px solid var(--line);background:#faf9f5;font-size:13px}
+.ok{color:var(--support);font-size:12px}
+.ref{font-size:12.5px;margin:5px 0;padding-left:30px;text-indent:-30px}
+.ref b{display:inline-block;width:28px;text-indent:0;color:var(--mute);font-weight:600}
+.cites{font-size:12.5px;background:#f2f0e8;padding:6px 10px;border-radius:7px}
+.note{font-size:12.5px;color:var(--mute)}
+ul{padding-left:18px;margin:6px 0}
+li{margin:4px 0}
+a{color:var(--order)}
+.link{color:var(--order);cursor:pointer;text-decoration:underline}
+.pcard{font-size:13px}
+.cnode circle{stroke:#fff;stroke-width:1;cursor:pointer}
+.cnode text{font-size:10.5px;fill:#444;pointer-events:none}
+.cedge{stroke:#9aa0a6;stroke-opacity:.14;fill:none}
+.cedge.out{stroke:var(--order);stroke-opacity:.85;stroke-width:1.6}
+.cedge.in{stroke:var(--support);stroke-opacity:.85;stroke-width:1.6}
+.axis text{font-size:11px;fill:#8a877c;text-anchor:middle}
+.axis line{stroke:#d9d6ca}
+</style>
+</head>
+<body>
+<header>
+  <h1>证据关系图 · 演示</h1>
+  <div class="sub">数据来源：一份已完成的深度研究报告《PROTAC 口服生物利用度的药化设计瓶颈、三元复合物协同性争议与临床耐药机制研究进展》（58,363 字，75 条参考文献）。关系边由模型从报告中抽取，每条边带条件、证据层级、原文引文与文献编号，代码已逐条校验。</div>
+  <div class="bar">
+    <span class="tabs"><button id="tab1" class="on">概念关系图</button> <button id="tab2">文献引用网络</button></span>
+    <span id="chips"></span>
+    <button class="chip" id="onlyIssue">只看争议与缺口</button>
+  </div>
+</header>
+<div class="main">
+  <div class="canvas" id="canvas"></div>
+  <div class="side" id="side"></div>
+</div>
+<script>
+const D = {"nodes": [{"id": "n_label", "label": "临床用药条件\n(随餐、剂量调整)", "x": 300, "y": 110, "zone": 1}, {"id": "n_clear", "label": "肝清除", "x": 110, "y": 150, "zone": 1}, {"id": "n_ehbd", "label": "溶剂暴露氢键供体\n(eHBD) ≤ 2", "x": 110, "y": 260, "zone": 1}, {"id": "n_e3", "label": "E3 配体选择\nCRBN / VHL", "x": 110, "y": 370, "zone": 1}, {"id": "n_abs", "label": "口服暴露\n(F%, f_a×f_g)", "x": 300, "y": 250, "zone": 1}, {"id": "n_species", "label": "种属 / 剂量 / 制剂", "x": 300, "y": 380, "zone": 1}, {"id": "n_fold", "label": "折叠构象\n(变色龙性)", "x": 510, "y": 130, "zone": 2}, {"id": "n_perm", "label": "被动透膜\n(外排被抑制)", "x": 710, "y": 130, "zone": 2}, {"id": "n_er", "label": "外排比\n(Caco-2 ER)", "x": 510, "y": 330, "zone": 2}, {"id": "n_etr", "label": "极性降低比 ETR", "x": 710, "y": 330, "zone": 2}, {"id": "n_linker", "label": "连接子改动\n(甲基化 / 刚化)", "x": 930, "y": 140, "zone": 3}, {"id": "n_warhead", "label": "弹头供体删减\n/ 酰胺→酯", "x": 1150, "y": 140, "zone": 3}, {"id": "n_form", "label": "剂型 / 前药\n/ 渗透促进", "x": 1370, "y": 140, "zone": 3}, {"id": "n_alpha", "label": "协同性 α", "x": 110, "y": 640, "zone": 4}, {"id": "n_klpt", "label": "三元亲和力\nK_LPT", "x": 320, "y": 570, "zone": 4}, {"id": "n_rate", "label": "初始降解速率", "x": 320, "y": 700, "zone": 4}, {"id": "n_potency", "label": "降解效力\n(DC50 / AUC)", "x": 540, "y": 640, "zone": 4}, {"id": "n_dmax", "label": "降解深度\nDmax", "x": 580, "y": 800, "zone": 4}, {"id": "n_resyn", "label": "靶蛋白再合成\n/ E3 丰度", "x": 350, "y": 850, "zone": 4}, {"id": "n_hook", "label": "钩状效应", "x": 110, "y": 800, "zone": 4}, {"id": "n_trans", "label": "临床转化风险", "x": 110, "y": 910, "zone": 4}, {"id": "n_energy", "label": "三元复合物\n相互作用能", "x": 920, "y": 570, "zone": 5}, {"id": "n_geom", "label": "可泛素化几何\n(赖氨酸可及)", "x": 820, "y": 690, "zone": 5}, {"id": "n_deg", "label": "降解是否发生", "x": 920, "y": 810, "zone": 5}, {"id": "n_tool", "label": "结构预测工具\n(AF3 / 对接)", "x": 820, "y": 910, "zone": 5}, {"id": "n_e3ess", "label": "E3 必需性", "x": 1110, "y": 570, "zone": 6}, {"id": "n_hot", "label": "E3 功能热点", "x": 1380, "y": 570, "zone": 6}, {"id": "n_res", "label": "耐药", "x": 1245, "y": 700, "zone": 6}, {"id": "n_abc", "label": "ABC 外排泵\n(ABCB1 / ABCC1)", "x": 1110, "y": 830, "zone": 6}, {"id": "n_btk", "label": "BTK 结合口袋突变\n(A428D)", "x": 1380, "y": 830, "zone": 6}], "zones": [{"x": 20, "y": 50, "w": 380, "h": 430, "t": "① 口服吸收与极性预算"}, {"x": 415, "y": 50, "w": 400, "h": 430, "t": "② 构象与外排：能否被吸收"}, {"x": 830, "y": 50, "w": 650, "h": 430, "t": "③ 药化杠杆及其代价"}, {"x": 20, "y": 500, "w": 690, "h": 470, "t": "④ 协同性争议"}, {"x": 725, "y": 500, "w": 290, "h": 470, "t": "⑤ 可泛素化几何"}, {"x": 1030, "y": 500, "w": 450, "h": 470, "t": "⑥ 耐药与临床"}], "edges": [{"id": "e_clear", "s": "n_clear", "t": "n_abs", "rel": "不是限速步骤", "kind": "refute", "tier": "大规模队列（单一公司数据）", "claim": "肝清除不是口服暴露的主要限制：多数分子根本没有进入门静脉循环。", "cond": "大鼠数据，1806 个 PROTAC；仅约 15% 的分子达到 f_a×f_g ≥ 0.25。", "refs": [8], "quote": "该集合中 75% 的化合物在大鼠中呈低或中等清除，且清除率与理化描述符之间未发现可辨识的趋势"}, {"id": "e_ehbd", "s": "n_ehbd", "t": "n_abs", "rel": "设定上限", "kind": "support", "tier": "两个独立数据集 + 外部检验", "claim": "溶剂暴露氢键供体 ≤ 2 是目前唯一被两个独立工业数据集收敛的处方性约束。", "cond": "只覆盖 CRBN 类化学型；阈值是概率性排序，不是判据。", "refs": [1, 8, 14], "quote": "一家从整体吸收倒推、一家从溶液构象正推，方法学互不相通却收敛于同一阈值"}, {"id": "e_e3", "s": "n_e3", "t": "n_ehbd", "rel": "消耗预算", "kind": "support", "tier": "结构域级统计（3576 个已发表分子）", "claim": "VHL 配体比 CRBN 配体多占体积、柔性与亲脂性，留给连接子与靶标配体的预算更少。", "cond": "该集合未经口服暴露筛选，描述的是性质分布，不是各连接酶的口服成功率。", "refs": [15, 16], "quote": "VHL 的代价可以精确表述为体积、柔性与亲脂性的三重叠加"}, {"id": "e_fold_perm", "s": "n_fold", "t": "n_perm", "rel": "一致相关", "kind": "support", "tier": "溶液核磁 + 分子动力学（多系列）", "claim": "分子在膜内确实可以折叠成更小、更低极性的构象，且与外排被抑制后的被动透膜一致。", "cond": "终点是外排被抑制后的被动透膜，不是体内吸收。", "refs": [19, 17, 20], "quote": "机制层面因此没有争议：分子在膜内可以选择更小的尺寸与更低的暴露极性"}, {"id": "e_fold_abs", "s": "n_fold", "t": "n_abs", "rel": "换终点即失效", "kind": "contested", "tier": "约 1500 个化合物外部检验 + 纯计算分析", "claim": "改以吸收分数或生物利用度为终点，同一批折叠/变色龙性描述符不再有预测力。", "cond": "两类结论的差异来自测量终点，而不是物理机制；中间隔着肠道外排与首过损失。", "refs": [2, 3], "quote": "凡以吸收分数 f_a 或生物利用度 F 为读数，同一批描述符则失去分辨力"}, {"id": "e_clin", "s": "n_fold", "t": "n_abs", "rel": "临床分子并不折叠", "kind": "refute", "tier": "二维 ROESY + DFT + 分子动力学", "claim": "四个已实现口服暴露的临床降解物在溶液中呈伸展构象，没有首尾折叠。", "cond": "样本只有 4 个分子，全部是 CRBN 配体；ARV-471 的实验极性反而升高。", "refs": [1], "quote": "四个分子在两种溶剂中均未观测到长程 ROE 约束，说明不存在首尾折叠构象"}, {"id": "e_er", "s": "n_er", "t": "n_abs", "rel": "目前最可操作", "kind": "support", "tier": "多个独立来源，方向一致", "claim": "外排比是目前唯一能指导设计的判别量。", "cond": "受化学型、细胞模型与检测限制约；Caco-2 对 PROTAC 回收率低，结论基于约 200 个有效读数。", "refs": [18, 2], "quote": "外排比目前是本模态唯一具操作性的判别量"}, {"id": "e_etr", "s": "n_etr", "t": "n_abs", "rel": "方向相反", "kind": "contested", "tier": "两家公司的回溯分析，均无前瞻验证", "claim": "AbbVie 认为低 ETR 有利吸收，AstraZeneca 在自己的数据上得到相反趋势。", "cond": "符号取决于训练集的极性构成，这一描述符跨公司迁移时方向并不守恒。", "refs": [2, 23], "quote": "AstraZeneca 在约 1500 个内部与工具化合物上检验同一描述符，得到的却是相反趋势"}, {"id": "e_linker", "s": "n_linker", "t": "n_er", "rel": "降低", "kind": "support", "tier": "体内实测 + 构象测定", "claim": "加一个甲基即可降低外排比并把口服生物利用度提到 22%，被动透膜不变。", "cond": "22% 只来自小鼠，原文没有大鼠或犬的同条件基准，不能当作 VHL 类的类性质。", "refs": [25, 18], "quote": "它没有提高分子穿过脂膜的能力，只降低了分子被外排转运体识别的程度"}, {"id": "e_species", "s": "n_species", "t": "n_abs", "rel": "决定数值", "kind": "contested", "tier": "多实验室重复表征", "claim": "任何一个 F% 都要连同种属、剂量与制剂一起引用：同一分子 ARV-471 的小鼠 F 在不同实验室给出不同数值。", "cond": "综述层常把两者概括为“F>30%”，抹去了决定数值的条件。", "refs": [10], "quote": "任何一个 F% 都是一个三元组，须与种属、剂量和制剂绑定引用"}, {"id": "e_warhead", "s": "n_warhead", "t": "n_potency", "rel": "效力悬崖", "kind": "refute", "tier": "单一系列的配对化合物（KT-474）", "claim": "删掉弹头上的氢键供体能腾出预算，但可能让分子一次性失去降解活性。", "cond": "同一位置的四种供体策略里，三种在某一读数上失败，唯一可用者的大鼠 F 仅 3.2%。", "refs": [26], "quote": "这是本模态中最纯粹的效力悬崖：预算被腾出来了，分子却已不再是降解物"}, {"id": "e_form", "s": "n_form", "t": "n_abs", "rel": "只放大不修复", "kind": "support", "tier": "大鼠体内读数；前药仅单例", "claim": "渗透促进与纳米沉淀只能把已可吸收分子的暴露放大约 2–7 倍。", "cond": "高剂量处自限（ARV-110 在 >0.2 mg/kg 后 f_abs 下降 80%）；前药单例在 200 mg/kg 下测得。", "refs": [33, 34], "quote": "这些倍数改变的是同一分子的通量与局部浓度梯度，而非其跨膜能力上限"}, {"id": "e_alpha_rate", "s": "n_alpha", "t": "n_rate", "rel": "正相关", "kind": "support", "tier": "同一 VHL 系列内的相关", "claim": "α 与初始降解速率同向：SMARCA2 系列 r=0.67，BRD4 系列 r=0.99。", "cond": "仅在系列内成立；同一数据集内速率与效力指向相反方向。", "refs": [4], "quote": "在同一 VHL 系列中，α 与初始降解速率正相关（SMARCA2 系列 r=0.67，BRD4 系列 r=0.99）"}, {"id": "e_alpha_pot", "s": "n_alpha", "t": "n_potency", "rel": "反而负相关", "kind": "refute", "tier": "同一数据集内的相关", "claim": "同一系列中 α 与整合效力反向：SMARCA2 r=−0.76，BRD4 r=−0.91。", "cond": "这是本章争议的出发点，“α 越高效力越强”的常见说法与它直接冲突。", "refs": [4], "quote": "却与整合效力曲线下面积负相关"}, {"id": "e_klpt", "s": "n_klpt", "t": "n_potency", "rel": "真正同向", "kind": "support", "tier": "同一数据集内的相关", "claim": "效力随三元亲和力 K_LPT 排列：与 AUC r=0.79，与 DC50 r=0.76。", "cond": "K_LPT 与 α 是不同的量，不能互相替代。", "refs": [4], "quote": "而真正与效力同向的是三元亲和力 K_LPT"}, {"id": "e_alpha_comp", "s": "n_alpha", "t": "n_potency", "rel": "可补偿弱结合", "kind": "support", "tier": "两个系列的实例（LRRK2、CBP/EP300）", "claim": "二元亲和力很弱的分子，靠正协同性仍能维持降解（XL01126 的 α=5.7）。", "cond": "协同性救的是亲和力，不是效力排序的依据；同文的高亲和力化合物 9 不降解。", "refs": [38, 39], "quote": "这一对照说明协同性可以在亲和力不足时维持降解"}, {"id": "e_alpha_nec", "s": "n_alpha", "t": "n_potency", "rel": "不是必要条件", "kind": "refute", "tier": "多个系统的反例", "claim": "BTK/CRBN 与 CRBN-BRD4 在 α≤1 时仍达到纳摩尔级 DC50。", "cond": "三种失效逻辑：位阻、界面可塑性、分子内塌缩。", "refs": [41, 42], "quote": "正协同性既非高降解效力的必要条件（BTK/CRBN 与 CRBN-BRD4 均在 α≤1 时达到纳摩尔级 DC50）"}, {"id": "e_alpha_suf", "s": "n_alpha", "t": "n_potency", "rel": "也不是充分条件", "kind": "refute", "tier": "单个体系（BTK-cIAP1）", "claim": "α 从约 2.6 升到 30，细胞降解反而从 DC50 182 nM 减弱到 800 nM。", "cond": "同一对蛋白在不同构建体下 α 可相差近一个数量级。", "refs": [36], "quote": "也不构成充分条件（cIAP1 体系中 α 上升近一个数量级而降解减弱）"}, {"id": "e_dmax_gap", "s": "n_alpha", "t": "n_dmax", "rel": "缺原始证据", "kind": "gap", "tier": "证据缺口", "claim": "在已发表的原始研究里，没有任何一项把 α 作为唯一变量去检验降解深度。", "cond": "最接近的检验显示协同性在饱和点之后与速率解耦。", "refs": [4], "quote": "没有任何一项把 α 作为唯一自变量、以 DMAX 为终点进行操纵或配对比较"}, {"id": "e_dmax_rev", "s": "n_alpha", "t": "n_dmax", "rel": "综述层断言", "kind": "contested", "tier": "综述陈述，无对应原始检验", "claim": "2026 年的综述直接写 α>1 会降低 DC50 并使其达到更高的 Dmax。", "cond": "与上一条原始研究的缺口并列：断言只存在于综述层。", "refs": [45, 46], "quote": "正面主张只存在于综述层"}, {"id": "e_resyn", "s": "n_resyn", "t": "n_dmax", "rel": "更可能决定", "kind": "support", "tier": "动力学模型 + 实测框架（r=0.95）", "claim": "降解深度更像是合成—降解平衡的函数，而不是 α 的函数。", "cond": "模型预测，且在靶点半衰期超过 100 h 后对其不再敏感。", "refs": [40, 47], "quote": "这一预测把深度写成合成-降解平衡的函数，而非 α 的函数"}, {"id": "e_hook", "s": "n_hook", "t": "n_trans", "rel": "风险被高估", "kind": "refute", "tier": "定量推演", "claim": "钩状效应在 ADME 能达到的暴露内通常不出现，已报道人体药代的临床降解物中没有一个表现出它。", "cond": "细胞实验常用 10 μM，与临床谷浓度（纳摩尔级）相差三到四个数量级。", "refs": [51, 52], "quote": "把一个在 ADME 上限之外才成立的数学行为当成了在治疗暴露内可观察的事件"}, {"id": "e_geom", "s": "n_geom", "t": "n_deg", "rel": "只能作负向过滤", "kind": "support", "tier": "回溯评估，112 个化合物", "claim": "几何判据能排除不可能的连接子，但不预测降解幅度。", "cond": "回溯召回 93%，假阳性率 65%；对小于 300 个残基的靶点很少淘汰。", "refs": [56, 58], "quote": "判据能排除几何上不可能的连接子，却不预测降解幅度"}, {"id": "e_energy", "s": "n_energy", "t": "n_deg", "rel": "无相关", "kind": "refute", "tier": "6 个 CDK 家族成员", "claim": "三元复合物的相互作用能与降解效率无相关，“生成型构象占比”才同向排序。", "cond": "样本只有 6 个靶点。", "refs": [57], "quote": "三元复合物相互作用能与降解效率无相关"}, {"id": "e_tool", "s": "n_tool", "t": "n_geom", "rel": "排序失效", "kind": "gap", "tier": "43 个复合物的回溯基准", "claim": "工具能算出接近晶体的位姿，却把正确位姿排不到首位。", "cond": "基准以 VHL 为主，全部是回溯评估。", "refs": [6], "quote": "位姿回收（pose recovery）可以做到，把正确位姿排在首位却做不到"}, {"id": "e_blind", "s": "n_tool", "t": "n_geom", "rel": "唯一前瞻检验", "kind": "gap", "tier": "一次盲测，3 个化合物", "claim": "盲测对强弱方向全部判对，但幅度与跨系列迁移不成立。", "cond": "同弹头、同连接酶、只变连接子；语料里没有第二个独立的前瞻检验。", "refs": [55], "quote": "这次盲测成功的是方向判别，失败的是幅度与可迁移性"}, {"id": "e_ess", "s": "n_e3ess", "t": "n_res", "rel": "决定频率与类型", "kind": "support", "tier": "近单倍体细胞遗传学 + DepMap", "claim": "非必需受体（CRBN）可被整体丢失，必需受体（VHL）只能以点突变形式耐药。", "cond": "细胞系统；作者保留其他因素也有贡献的可能。", "refs": [5], "quote": "非必需的受体可以被整个丢失，因为失去它不带来适应度代价，于是功能缺失型改变足以产生耐药"}, {"id": "e_hot", "s": "n_hot", "t": "n_res", "rel": "按降解物而非连接酶", "kind": "support", "tier": "深度突变扫描，5 个 VHL 降解物", "claim": "同一残基的替换对不同降解物可以是耐药、中性或敏化位点。", "cond": "耐药的单位是降解物—界面对，不是连接酶。", "refs": [5], "quote": "同一受体内，热点按降解物而非按连接酶归类"}, {"id": "e_hot_pt", "s": "n_hot", "t": "n_res", "rel": "患者层面未观测", "kind": "gap", "tier": "由分子胶外推", "claim": "患者在 PROTAC 治疗下经这些热点逃逸，目前只来自来那度胺和泊马度胺的数据。", "cond": "筛选压力来自分子胶，而不是异双功能降解物。", "refs": [5, 62], "quote": "患者在 PROTAC 治疗下经这些热点逃逸，目前是由分子胶的临床数据外推而来，尚未被直接观测"}, {"id": "e_abc", "s": "n_abc", "t": "n_res", "rel": "介导（按化学型）", "kind": "support", "tier": "两条独立遗传学路线", "claim": "ABCB1 宽谱且可诱导，ABCC1 组成性存在但只对部分化学型起作用。", "cond": "dBET1 与 dBET6 仅差连接子长度，ABCC1 对前者的清除却明显更强。", "refs": [64, 63, 65], "quote": "ABCC1 的谱则受化学型限定"}, {"id": "e_abc_er", "s": "n_abc", "t": "n_er", "rel": "同一变量？", "kind": "gap", "tier": "两套数据，终点与细胞体系不同", "claim": "降低外排比是否同时降低耐药发生率，从未在同一实验中被检验。", "cond": "两边一致只是方向上的，不是同一变量的两次测定。", "refs": [46, 64, 2], "quote": "两者从未在同一实验中被同时测量"}, {"id": "e_btk", "s": "n_btk", "t": "n_res", "rel": "结合口袋逃逸", "kind": "support", "tier": "单例患者全文 + 55 例队列", "claim": "患者层面唯一有全文的降解物耐药，是一个与降解物特有机制无关的结合口袋突变。", "cond": "“未检出”是 VAF ≤0.4% 的阈值判定，不等于克隆灭绝。", "refs": [7, 67], "quote": "A428D 是可被三代 BTK 靶向药物共同选择的结合口袋逃逸位点，其耐药性并不依赖降解物特有的机制"}, {"id": "e_btk2", "s": "n_btk", "t": "n_deg", "rel": "破坏不可替代的一步", "kind": "support", "tier": "CRISPR 敲入细胞 + 21 例临床测序", "claim": "降解物能清除多数既有突变，对结合口袋内的替换却没有额外豁免。", "cond": "NX-2127 在多种基因型下 DC50 为 1.9–9.7 nM。", "refs": [68], "quote": "降解物能清除绝大多数既有耐药突变，却对位于自身结合口袋的残基替换并无额外豁免权"}, {"id": "e_label", "s": "n_abs", "t": "n_label", "rel": "写进说明书", "kind": "support", "tier": "监管说明书 + 药理分析", "claim": "vepdegestrant 要求随餐服用、按合并用药调整剂量，高脂餐使 AUC 升高 2.9 倍。", "cond": "暴露与疗效终点 PFS 无显著关系，剂量由可吸收性而非暴露—反应斜率决定。", "refs": [13, 74], "quote": "这套条件是吸收受限的直接产物"}, {"id": "e_ord1", "s": "n_abs", "t": "n_geom", "rel": "先于", "kind": "order", "tier": "综述的论证结构", "claim": "三条轴有先后依赖：先吸收，再几何，最后耐药。", "cond": "这是综述的综合判断，不是单一实验结论。", "refs": [], "quote": "一个从未进入门静脉循环的分子，其界面几何再优越也无从被评价"}, {"id": "e_ord2", "s": "n_geom", "t": "n_res", "rel": "先于", "kind": "order", "tier": "综述的论证结构", "claim": "降解效率很高的分子，若结合模式落在高突变易感位置，优势会在耐药出现时归零。", "cond": "结合口袋层面的逃逸既不依赖连接酶身份，也不依赖外排底物性，是第三条分支的结构性盲区。", "refs": [], "quote": "而一个降解效率很高的分子，若其结合模式落在靶点 ATP 口袋这类高突变易感位置，优势也会在耐药出现时归零"}], "refs": [{"n": 1, "title": "Structural and Physicochemical Features of Oral PROTACs.", "year": 2024, "doi": "10.1021/acs.jmedchem.4c01017", "journal": "Journal of medicinal chemistry", "first": "Markus Schade", "ch": 0}, {"n": 2, "title": "Evaluation of Oral PROTAC Guidelines: Efflux Ratio Outweighs Chameleonicity Descriptors", "year": 2026, "doi": "10.1021/acsmedchemlett.6c00043", "journal": "ACS Medicinal Chemistry Letters", "first": "Claire Le Manach", "ch": 0}, {"n": 3, "title": "Toward Rational Design of Orally Bioavailable PROTACs: Development of a Fully Computational Oral Absorption Score", "year": 2026, "doi": "10.1021/acsmedchemlett.6c00305", "journal": "ACS Medicinal Chemistry Letters", "first": "Arman Fathizadeh", "ch": 0}, {"n": 4, "title": "Affinity and cooperativity modulate ternary complex formation to drive targeted protein degradation", "year": 2023, "doi": "10.1038/s41467-023-39904-5", "journal": "Nature Communications", "first": "Ryan P. Wurz", "ch": 0}, {"n": 5, "title": "Functional E3 ligase hotspots and resistance mechanisms to small-molecule degraders", "year": 2022, "doi": "10.1038/s41589-022-01177-2", "journal": "Nature Chemical Biology", "first": "Alexander Hanzl", "ch": 0}, {"n": 6, "title": "Benchmarking Methods for PROTAC Ternary Complex Structure Prediction", "year": 2024, "doi": "10.1021/acs.jcim.4c00426", "journal": "Journal of chemical information and modeling", "first": "Evianne Rovers", "ch": 0}, {"n": 7, "title": "Mutation in Bruton Tyrosine Kinase (BTK) A428D confers resistance To BTK-degrader therapy in chronic lymphocytic leukemia", "year": 2024, "doi": "10.1038/s41375-024-02317-4", "journal": "Leukemia", "first": "Richard L. Wong", "ch": 0}, {"n": 8, "title": "Physicochemical Property Determinants of Oral Absorption for PROTAC Protein Degraders", "year": 2023, "doi": "10.1021/acs.jmedchem.3c00740", "journal": "Journal of Medicinal Chemistry", "first": "Keith R. Hornberger", "ch": 1}, {"n": 9, "title": "Exploring the chemical space of orally bioavailable PROTACs", "year": 2024, "doi": "10.1016/j.drudis.2024.103917", "journal": "Drug Discovery Today", "first": "Giulia Apprato", "ch": 1}, {"n": 10, "title": "Discovery of ERD-12310A as an Exceptionally Potent and Orally Efficacious PROTAC Degrader of Estrogen Receptor α (ERα)", "year": 2024, "doi": "10.1021/acs.jmedchem.4c01401", "journal": "Journal of Medicinal Chemistry", "first": "Rohan Kalyan Rej", "ch": 1}, {"n": 11, "title": "Pharmacokinetics and Pharmacodynamics of KT ‐474, a Novel Selective Interleukin‐1 Receptor–Associated Kinase 4 ( IRAK4 ) Degrader, in Healthy Adults", "year": 2025, "doi": "10.1111/cts.70181", "journal": "Clinical and Translational Science", "first": "Sagar Agarwal", "ch": 1}, {"n": 12, "title": "IRAK4 degrader in hidradenitis suppurativa and atopic dermatitis: a phase 1 trial", "year": 2023, "doi": "10.1038/s41591-023-02635-7", "journal": "Nature Medicine", "first": "Lindsay S. Ackerman", "ch": 1}, {"n": 14, "title": "Property-based optimisation of PROTACs", "year": 2025, "doi": "10.1039/d4md00769g", "journal": "RSC Medicinal Chemistry", "first": "James S. Scott", "ch": 2}, {"n": 15, "title": "Conformational Dynamics in the Cell Membrane Interactions of Bispecific Targeted Degrader Therapeutics", "year": 2025, "doi": "10.1021/acs.jmedchem.5c01499", "journal": "Journal of Medicinal Chemistry", "first": "Emma Inganäs", "ch": 2}, {"n": 16, "title": "Proteolysis targeting chimeras (PROTACs) in ‘beyond rule-of-five’ chemical space: Recent progress and future challenges", "year": 2019, "doi": "10.1016/j.bmcl.2019.04.030", "journal": "Bioorganic & Medicinal Chemistry Letters", "first": "Scott D. Edmondson", "ch": 2}, {"n": 17, "title": "Impact of Linker Composition on VHL PROTAC Cell Permeability", "year": 2024, "doi": "10.1021/acs.jmedchem.4c02492", "journal": "Journal of Medicinal Chemistry", "first": "Yordanos Esubalew Abeje", "ch": 2}, {"n": 18, "title": "Linker Methylation as a Strategy to Enhance PROTAC Oral Bioavailability: Insights from Molecular Properties and Conformational Analysis", "year": 2025, "doi": "10.1021/acs.jmedchem.5c01497", "journal": "Journal of Medicinal Chemistry", "first": "Diego García Jiménez", "ch": 3}, {"n": 19, "title": "Solution Conformations Shed Light on PROTAC Cell Permeability", "year": 2020, "doi": "10.1021/acsmedchemlett.0c00556", "journal": "ACS Medicinal Chemistry Letters", "first": "Yoseph Atilaw", "ch": 3}, {"n": 20, "title": "Linker-Dependent Folding Rationalizes PROTAC Cell Permeability", "year": 2022, "doi": "10.1021/acs.jmedchem.2c00877", "journal": "Journal of Medicinal Chemistry", "first": "Vasanthanathan Poongavanam", "ch": 3}, {"n": 21, "title": "Impact of Dynamically Exposed Polarity on Permeability and Solubility of Chameleonic Drugs Beyond the Rule of 5", "year": 2018, "doi": "10.1021/acs.jmedchem.8b00347", "journal": "Journal of Medicinal Chemistry", "first": "Matteo Rossi Sebastiano", "ch": 3}, {"n": 22, "title": "Chameleonicity Beyond Compactness: Conformational Persistence and Passive Permeability Across 20 PROTAC Ensembles", "year": 2026, "doi": "10.64898/2026.10.05.756765", "journal": "Zenodo (CERN European Organization for Nuclear Research)", "first": "Farzaneh Jalalypour", "ch": 3}, {"n": 23, "title": "Beyond Rule of Five and PROTACs in Modern Drug Discovery: Polarity Reducers, Chameleonicity, and the Evolving Physicochemical Landscape.", "year": 2024, "doi": "10.1021/acs.jmedchem.3c02332", "journal": "Journal of medicinal chemistry", "first": "Edward Price", "ch": 3}, {"n": 24, "title": "Assays for Measuring the Cell Permeability of Proteolysis-Targeting Chimeras (PROTACs): Performance, Correlations, Applicability and Recommendations", "year": 2026, "doi": "10.1021/acs.molpharmaceut.5c01908", "journal": "Molecular Pharmaceutics", "first": "Christina Brenner", "ch": 3}, {"n": 25, "title": "A selective and orally bioavailable VHL-recruiting PROTAC achieves SMARCA2 degradation in vivo", "year": 2022, "doi": "10.1038/s41467-022-33430-6", "journal": "Nature Communications", "first": "Christiane C. Kofink", "ch": 4}, {"n": 26, "title": "Discovery of KT-474─a Potent, Selective, and Orally Bioavailable IRAK4 Degrader for the Treatment of Autoimmune Diseases", "year": 2024, "doi": "10.1021/acs.jmedchem.4c01305", "journal": "Journal of Medicinal Chemistry", "first": "Xiaozhang Zheng", "ch": 4}, {"n": 27, "title": "Amide-to-Ester Substitution as a Strategy for Optimizing PROTAC Permeability and Cellular Activity", "year": 2021, "doi": "10.1021/acs.jmedchem.1c01496", "journal": "Journal of Medicinal Chemistry", "first": "Victoria G. Klein", "ch": 4}, {"n": 28, "title": "Discovery of ARD-2585 as an Exceptionally Potent and Orally Active PROTAC Degrader of Androgen Receptor for the Treatment of Advanced Prostate Cancer", "year": 2021, "doi": "10.1021/acs.jmedchem.1c00900", "journal": "Journal of Medicinal Chemistry", "first": "Weiguo Xiang", "ch": 4}, {"n": 29, "title": "Discovery of ARD-1676 as a Highly Potent and Orally Efficacious AR PROTAC Degrader with a Broad Activity against AR Mutants for the Treatment of AR + Human Prostate Cancer", "year": 2023, "doi": "10.1021/acs.jmedchem.3c01264", "journal": "Journal of Medicinal Chemistry", "first": "Weiguo Xiang", "ch": 4}, {"n": 30, "title": "First orally bioavailable prodrug of proteolysis targeting chimera (PROTAC) degrades cyclin-dependent kinases 2/4/6 in vivo", "year": 2020, "doi": "10.1016/j.ejmech.2020.112903", "journal": "European Journal of Medicinal Chemistry", "first": "Mingming Wei", "ch": 4}, {"n": 31, "title": "Strategies for the discovery of oral PROTAC degraders aimed at cancer therapy", "year": 2022, "doi": "10.1016/j.xcrp.2022.101062", "journal": "Cell Reports Physical Science", "first": "Xin Han", "ch": 4}, {"n": 32, "title": "Solubility Enhanced Formulation Approaches to Overcome Oral Delivery Obstacles of PROTACs", "year": 2023, "doi": "10.3390/pharmaceutics15010156", "journal": "Pharmaceutics", "first": "Florian Pöstges", "ch": 4}, {"n": 33, "title": "The In Vivo Effect of Amorphous Drug Nanoprecipitates on the Intestinal Absorption of the PROTACs ARV-110 (Bavdeglutamide) and ARV-471 (Vepdegestrant)", "year": 2026, "doi": "10.1021/acs.molpharmaceut.6c00207", "journal": "Molecular Pharmaceutics", "first": "Janis Niessen", "ch": 4}, {"n": 34, "title": "Effects of intestinal permeation enhancers on solubilization and epithelial transport of the proteolysis targeting chimera (PROTAC) ARV-471 in rats", "year": 2026, "doi": "10.1016/j.jconrel.2026.115340", "journal": "Journal of Controlled Release", "first": "Janis Niessen", "ch": 4}, {"n": 35, "title": "Estimating the cooperativity of PROTAC-induced ternary complexes using 19 F NMR displacement assay", "year": 2021, "doi": "10.1039/d1md00215e", "journal": "RSC Medicinal Chemistry", "first": "Guilherme V. Castro", "ch": 5}, {"n": 36, "title": "Snapshots and ensembles of BTK and cIAP1 protein degrader ternary complexes", "year": 2020, "doi": "10.1038/s41589-020-00686-2", "journal": "Nature Chemical Biology", "first": "James Scott Schiemer", "ch": 5}, {"n": 37, "title": "Discovery and Characterisation of Highly Cooperative FAK-Degrading PROTACs.", "year": 2021, "doi": "10.1002/anie.202109237", "journal": "Angewandte Chemie", "first": "Robert P Law", "ch": 5}, {"n": 38, "title": "Discovery of XL01126: A Potent, Fast, Cooperative, Selective, Orally Bioavailable, and Blood–Brain Barrier Penetrant PROTAC Degrader of Leucine-Rich Repeat Kinase 2", "year": 2022, "doi": "10.1021/jacs.2c05499", "journal": "Journal of the American Chemical Society", "first": "Xingui Liu", "ch": 5}, {"n": 39, "title": "Structure-Based Design of CBP/EP300 Degraders: When Cooperativity Overcomes Affinity", "year": 2024, "doi": "10.1021/jacsau.4c00292", "journal": "JACS Au", "first": "Iván Cheng‐Sánchez", "ch": 5}, {"n": 40, "title": "Modeling the Effect of Cooperativity in Ternary Complex Formation and Targeted Protein Degradation Mediated by Heterobifunctional Degraders", "year": 2022, "doi": "10.1021/acsbiomedchemau.2c00037", "journal": "ACS Bio & Med Chem Au", "first": "Daniel J. Park", "ch": 5}, {"n": 41, "title": "Delineating the role of cooperativity in the design of potent PROTACs for BTK", "year": 2018, "doi": "10.1073/pnas.1803662115", "journal": "Proceedings of the National Academy of Sciences", "first": "Adelajda Zorba", "ch": 5}, {"n": 42, "title": "Plasticity in binding confers selectivity in ligand-induced protein degradation", "year": 2018, "doi": "10.1038/s41589-018-0055-y", "journal": "Nature Chemical Biology", "first": "Radosław P. Nowak", "ch": 5}, {"n": 43, "title": "PROTAC targeted protein degraders: the past is prologue", "year": 2022, "doi": "10.1038/s41573-021-00371-6", "journal": "Nature Reviews Drug Discovery", "first": "Miklós Békés", "ch": 5}, {"n": 44, "title": "Discovery of a Potent Proteolysis Targeting Chimera Enables Targeting the Scaffolding Functions of FK506‐Binding Protein 51 (FKBP51)", "year": 2023, "doi": "10.1002/anie.202309706", "journal": "Angewandte Chemie International Edition", "first": "Thomas M. Geiger", "ch": 5}, {"n": 45, "title": "Targeted delivery of proteolysis-targeting chimeras (PROTAC) and molecular glue degraders (MGD).", "year": 2026, "doi": "10.1016/j.addr.2026.115922", "journal": "Advanced drug delivery reviews", "first": "Mainak Banerjee", "ch": 5}, {"n": 46, "title": "Methods to Study the Molecular Mechanism and Drive the Design of Protein Degraders", "year": 2026, "doi": "10.1021/acs.chemrev.5c00800", "journal": "Chemical Reviews", "first": "Charlotte Crowe", "ch": 5}, {"n": 47, "title": "A quantitative approach for defining the degradability landscape of protein degraders", "year": 2026, "doi": "10.1038/s41467-026-75591-8", "journal": "Nature Communications", "first": "Wei Du", "ch": 5}, {"n": 48, "title": "The importance of cellular degradation kinetics for understanding mechanisms in targeted protein degradation", "year": 2022, "doi": "10.1039/d2cs00339b", "journal": "Chemical Society Reviews", "first": "Kristin M. Riching", "ch": 5}, {"n": 49, "title": "A model-informed method to retrieve intrinsic from apparent cooperativity and project cellular target occupancy for ternary complex-forming compounds", "year": 2023, "doi": "10.1039/d2cb00216g", "journal": "RSC Chemical Biology", "first": "Richard R. Stein", "ch": 5}, {"n": 50, "title": "Overview of screening assays used to evaluate PROTACs for cancer treatment", "year": 2026, "doi": "10.1016/j.drudis.2026.104822", "journal": "Drug Discovery Today", "first": "Raghd Obidat", "ch": 5}, {"n": 51, "title": "Translational PK–PD for targeted protein degradation", "year": 2022, "doi": "10.1039/d2cs00114d", "journal": "Chemical Society Reviews", "first": "Derek W. Bartlett", "ch": 5}, {"n": 52, "title": "PROTACs: past, present and future", "year": 2022, "doi": "10.1039/d2cs00193d", "journal": "Chemical Society Reviews", "first": "Ke Li", "ch": 5}, {"n": 53, "title": "Mechanism of degrader-targeted protein ubiquitinability", "year": 2024, "doi": "10.1126/sciadv.ado6492", "journal": "Science Advances", "first": "Charlotte Crowe", "ch": 6}, {"n": 54, "title": "Computational mapping of productive POI–E3 ligase conformations to guide de novo degrader design: application to WEE1 and PKMYT1 PROTACs", "year": 2026, "doi": "10.1186/s13321-026-01268-5", "journal": "Journal of Cheminformatics", "first": "Husam Nassar", "ch": 6}, {"n": 55, "title": "High Accuracy Prediction of PROTAC Complex Structures", "year": 2023, "doi": "10.1021/jacs.2c09387", "journal": "Journal of the American Chemical Society", "first": "Mikhail Ignatov", "ch": 6}, {"n": 56, "title": "COMPASS: A Computational Pipeline to Identify Linkers Predicting Ubiquitinable PROTAC‐Induced Ternary Complexes", "year": 2026, "doi": "10.1002/cmdc.70385", "journal": "ChemMedChem", "first": "Sébastien Sueron", "ch": 6}, {"n": 57, "title": "Modeling the CRL4A ligase complex to predict target protein ubiquitination induced by cereblon-recruiting PROTACs", "year": 2022, "doi": "10.1016/j.jbc.2022.101653", "journal": "Journal of Biological Chemistry", "first": "Nan Bai", "ch": 6}, {"n": 58, "title": "AI-Assisted PROTAC Design for Cancer Therapy: An Evidence-to-Decision Framework for Designer, Connector and Predictor Roles.", "year": 2026, "doi": "10.1016/j.phrs.2026.109781", "journal": "Pharmacological research", "first": "Meng-Qi Yang", "ch": 6}, {"n": 59, "title": "AI‐Based Prediction of PROTAC‐ and Molecular Glue‐Mediated Ternary Complexes: A Comparative Evaluation of AlphaFold 3 and Boltz‐2", "year": 2026, "doi": "10.1002/ardp.70225", "journal": "Archiv der Pharmazie", "first": "Lino Riepenhausen", "ch": 6}, {"n": 60, "title": "Machine learning, docking, or physics for structure prediction of ligand-induced ternary complexes.", "year": 2026, "doi": "10.1016/j.sbi.2025.103217", "journal": "Current opinion in structural biology", "first": "Riccardo Solazzo", "ch": 6}, {"n": 61, "title": "PRosettaC outperforms AlphaFold3 for modeling PROTAC ternary complexes", "year": 2025, "doi": "10.1038/s41598-025-21502-8", "journal": "Scientific Reports", "first": "Joseph M. Schulz", "ch": 6}, {"n": 62, "title": "Targeted sequencing of refractory myeloma reveals a high incidence of mutations in CRBN and Ras pathway genes", "year": 2016, "doi": "10.1182/blood-2016-02-698092", "journal": "Blood", "first": "Klaus Martin Kortüm", "ch": 7}, {"n": 63, "title": "The drug efflux pump MDR1 promotes intrinsic and acquired resistance to PROTACs in cancer cells", "year": 2022, "doi": "10.1126/scisignal.abn2707", "journal": "Science Signaling", "first": "Alison M. Kurimchak", "ch": 7}, {"n": 64, "title": "The efflux pump ABCC1/MRP1 constitutively restricts PROTAC sensitivity in cancer cells", "year": 2025, "doi": "10.1016/j.chembiol.2024.11.009", "journal": "Cell chemical biology", "first": "Gernot Wolf", "ch": 7}, {"n": 65, "title": "Development of an orally bioavailable mSWI/SNF ATPase degrader and acquired mechanisms of resistance in prostate cancer", "year": 2024, "doi": "10.1073/pnas.2322563121", "journal": "Proceedings of the National Academy of Sciences", "first": "Tongchen He", "ch": 7}, {"n": 66, "title": "Phase II study of tariquidar, a selective P‐glycoprotein inhibitor, in patients with chemotherapy‐resistant, advanced breast carcinoma", "year": 2005, "doi": "10.1002/cncr.21227", "journal": "Cancer", "first": "Lajos Pusztai", "ch": 7}, {"n": 67, "title": "Mechanisms of Resistance to Noncovalent Bruton’s Tyrosine Kinase Inhibitors", "year": 2022, "doi": "10.1056/nejmoa2114110", "journal": "New England Journal of Medicine", "first": "Eric Wang", "ch": 7}, {"n": 68, "title": "Kinase-impaired BTK mutations are susceptible to clinical-stage BTK and IKZF1/3 degrader NX-2127", "year": 2024, "doi": "10.1126/science.adi5798", "journal": "Science", "first": "Skye Montoya", "ch": 7}, {"n": 69, "title": "Design and Evaluation of a Low Hydrogen Bond Donor Count Fragment Screening Set to Aid Hit Generation of PROTACs Intended for Oral Delivery", "year": 2023, "doi": "10.1021/acs.jmedchem.3c00493", "journal": "Journal of Medicinal Chemistry", "first": "Benjamin C. Whitehurst", "ch": 8}, {"n": 70, "title": "Expanding PROTACtable genome universe of E3 ligases", "year": 2023, "doi": "10.1038/s41467-023-42233-2", "journal": "Nature Communications", "first": "Yuan Liu", "ch": 8}, {"n": 71, "title": "Targeted protein degradation: expanding the toolbox", "year": 2019, "doi": "10.1038/s41573-019-0047-y", "journal": "Nature Reviews Drug Discovery", "first": "Matthieu Schapira", "ch": 8}, {"n": 72, "title": "CDK12 Inhibition Against Group 3 Medulloblastoma With PROTAC or Molecular Glue Degrader: Resistance Mediated by Distinct Transporters and Effective Countermeasures", "year": 2026, "doi": "10.1002/advs.78794", "journal": "Advanced Science", "first": "Xing Chen", "ch": 8}, {"n": 73, "title": "DCAF1-based PROTACs with activity against clinically validated targets overcoming intrinsic- and acquired-degrader resistance", "year": 2024, "doi": "10.1038/s41467-023-44237-4", "journal": "Nature Communications", "first": "Martin Schröder", "ch": 8}, {"n": 74, "title": "Vepdegestrant: First Approval", "year": 2026, "doi": "10.1007/s40265-026-02372-4", "journal": "Drugs", "first": "Simon Fung", "ch": 8}, {"n": 75, "title": "Population Pharmacokinetics and Exposure–Response Analyses of Vepdegestrant, a First‐in‐Class PROteolysis‐TArgeting Chimera Estrogen Receptor Degrader", "year": 2026, "doi": "10.1002/jcph.70252", "journal": "The Journal of Clinical Pharmacology", "first": "Derek Z. Yang", "ch": 8}], "cite": [[1, 8], [1, 9], [1, 19], [1, 20], [1, 25], [1, 28], [1, 31], [1, 38], [1, 43], [2, 1], [2, 8], [2, 15], [2, 16], [2, 18], [2, 19], [2, 20], [2, 23], [2, 43], [3, 1], [3, 2], [3, 8], [3, 9], [3, 16], [3, 19], [3, 23], [3, 43], [4, 27], [4, 28], [4, 36], [4, 37], [4, 41], [4, 43], [4, 48], [5, 27], [5, 41], [5, 42], [5, 43], [5, 57], [5, 62], [6, 25], [6, 27], [6, 37], [6, 41], [6, 42], [6, 43], [6, 44], [7, 67], [7, 68], [8, 16], [8, 21], [8, 25], [8, 38], [8, 43], [8, 52], [9, 8], [9, 16], [9, 19], [9, 20], [9, 21], [9, 25], [9, 31], [9, 43], [10, 29], [10, 43], [11, 12], [11, 26], [11, 43], [14, 1], [14, 6], [14, 8], [14, 9], [14, 19], [14, 20], [14, 21], [14, 23], [14, 25], [14, 26], [14, 28], [14, 43], [14, 52], [15, 8], [15, 11], [15, 17], [15, 19], [15, 20], [15, 21], [15, 25], [15, 41], [15, 42], [16, 21], [16, 41], [17, 1], [17, 8], [17, 9], [17, 16], [17, 19], [17, 20], [17, 21], [17, 25], [17, 27], [17, 31], [17, 38], [17, 43], [18, 8], [18, 9], [18, 17], [18, 19], [18, 20], [18, 23], [18, 25], [18, 31], [18, 44], [19, 16], [19, 21], [19, 71], [20, 16], [20, 19], [20, 27], [20, 43], [22, 2], [22, 8], [22, 15], [22, 17], [22, 19], [22, 20], [22, 23], [22, 27], [22, 43], [23, 19], [23, 20], [23, 21], [23, 25], [23, 28], [23, 38], [24, 16], [24, 19], [24, 20], [24, 25], [24, 27], [24, 43], [24, 52], [24, 63], [24, 71], [25, 16], [25, 19], [25, 28], [25, 38], [25, 41], [26, 12], [27, 16], [27, 19], [29, 28], [31, 16], [31, 25], [31, 28], [31, 30], [31, 43], [32, 25], [32, 43], [33, 8], [33, 9], [33, 32], [33, 43], [34, 1], [34, 14], [34, 33], [35, 41], [35, 42], [36, 41], [36, 42], [36, 71], [37, 36], [37, 42], [38, 25], [38, 41], [38, 43], [38, 71], [39, 16], [39, 19], [39, 20], [39, 25], [39, 27], [39, 43], [40, 36], [40, 37], [40, 41], [40, 42], [40, 43], [40, 57], [43, 19], [43, 36], [43, 41], [43, 42], [43, 71], [44, 5], [44, 25], [44, 37], [44, 38], [44, 43], [45, 1], [45, 5], [45, 8], [45, 19], [45, 23], [45, 26], [45, 30], [45, 43], [45, 63], [45, 64], [46, 1], [46, 4], [46, 5], [46, 8], [46, 17], [46, 19], [46, 20], [46, 21], [46, 25], [46, 27], [46, 30], [46, 35], [46, 36], [46, 37], [46, 38], [46, 41], [46, 42], [46, 43], [46, 48], [46, 53], [46, 55], [46, 57], [46, 63], [46, 64], [46, 65], [46, 73], [47, 40], [47, 41], [47, 42], [47, 43], [47, 53], [48, 37], [48, 42], [48, 43], [48, 57], [48, 71], [50, 4], [50, 42], [50, 43], [50, 52], [51, 36], [51, 37], [51, 41], [51, 43], [52, 19], [52, 27], [52, 36], [52, 37], [52, 42], [52, 43], [52, 63], [52, 71], [53, 4], [53, 5], [53, 37], [53, 42], [53, 43], [53, 57], [53, 70], [53, 73], [54, 4], [54, 6], [54, 25], [54, 37], [54, 53], [54, 55], [54, 61], [55, 37], [55, 41], [55, 42], [55, 71], [56, 4], [56, 6], [56, 14], [56, 20], [56, 25], [56, 41], [56, 42], [56, 52], [56, 55], [56, 57], [57, 41], [57, 42], [57, 71], [58, 4], [58, 5], [58, 20], [58, 27], [58, 41], [58, 43], [58, 56], [58, 57], [59, 6], [59, 43], [59, 57], [60, 6], [60, 52], [60, 55], [61, 4], [61, 5], [61, 6], [61, 25], [61, 37], [61, 42], [61, 44], [61, 70], [63, 66], [64, 5], [64, 25], [64, 42], [64, 63], [65, 25], [65, 31], [65, 63], [68, 67], [69, 16], [69, 21], [69, 31], [69, 43], [69, 71], [70, 43], [70, 71], [71, 16], [71, 41], [71, 42], [72, 5], [72, 63], [72, 64], [73, 5], [73, 41], [73, 43], [75, 43]], "used": {"8": ["e_clear", "e_ehbd"], "1": ["e_ehbd", "e_clin"], "14": ["e_ehbd"], "15": ["e_e3"], "16": ["e_e3"], "19": ["e_fold_perm"], "17": ["e_fold_perm"], "20": ["e_fold_perm"], "2": ["e_fold_abs", "e_er", "e_etr", "e_abc_er"], "3": ["e_fold_abs"], "18": ["e_er", "e_linker"], "23": ["e_etr"], "25": ["e_linker"], "10": ["e_species"], "26": ["e_warhead"], "33": ["e_form"], "34": ["e_form"], "4": ["e_alpha_rate", "e_alpha_pot", "e_klpt", "e_dmax_gap"], "38": ["e_alpha_comp"], "39": ["e_alpha_comp"], "41": ["e_alpha_nec"], "42": ["e_alpha_nec"], "36": ["e_alpha_suf"], "45": ["e_dmax_rev"], "46": ["e_dmax_rev", "e_abc_er"], "40": ["e_resyn"], "47": ["e_resyn"], "51": ["e_hook"], "52": ["e_hook"], "56": ["e_geom"], "58": ["e_geom"], "57": ["e_energy"], "6": ["e_tool"], "55": ["e_blind"], "5": ["e_ess", "e_hot", "e_hot_pt"], "62": ["e_hot_pt"], "64": ["e_abc", "e_abc_er"], "63": ["e_abc"], "65": ["e_abc"], "7": ["e_btk"], "67": ["e_btk"], "68": ["e_btk2"], "13": ["e_label"], "74": ["e_label"]}, "indeg": {"1": 7, "2": 2, "3": 0, "4": 7, "5": 9, "6": 6, "7": 0, "8": 12, "9": 6, "10": 0, "11": 1, "12": 2, "14": 2, "15": 2, "16": 14, "17": 4, "18": 1, "19": 19, "20": 14, "21": 10, "22": 0, "23": 6, "24": 0, "25": 21, "26": 3, "27": 11, "28": 7, "29": 1, "30": 3, "31": 6, "32": 1, "33": 1, "34": 0, "35": 1, "36": 7, "37": 12, "38": 7, "39": 0, "40": 1, "41": 20, "42": 20, "43": 36, "44": 3, "45": 0, "46": 0, "47": 0, "48": 2, "49": 0, "50": 0, "51": 0, "52": 6, "53": 3, "54": 0, "55": 4, "56": 1, "57": 8, "58": 0, "59": 0, "60": 0, "61": 1, "62": 1, "63": 7, "64": 3, "65": 1, "66": 1, "67": 2, "68": 1, "69": 0, "70": 2, "71": 11, "72": 0, "73": 2, "74": 0, "75": 0}, "outdeg": {"1": 9, "2": 9, "3": 8, "4": 7, "5": 6, "6": 7, "7": 2, "8": 6, "9": 8, "10": 2, "11": 3, "12": 0, "14": 13, "15": 9, "16": 2, "17": 12, "18": 9, "19": 3, "20": 4, "21": 0, "22": 9, "23": 6, "24": 9, "25": 5, "26": 1, "27": 2, "28": 0, "29": 1, "30": 0, "31": 5, "32": 2, "33": 4, "34": 3, "35": 2, "36": 3, "37": 2, "38": 4, "39": 6, "40": 6, "41": 0, "42": 0, "43": 5, "44": 5, "45": 10, "46": 26, "47": 5, "48": 5, "49": 0, "50": 4, "51": 4, "52": 8, "53": 8, "54": 7, "55": 4, "56": 10, "57": 3, "58": 8, "59": 3, "60": 3, "61": 8, "62": 0, "63": 1, "64": 4, "65": 3, "66": 0, "67": 0, "68": 1, "69": 5, "70": 2, "71": 3, "72": 3, "73": 3, "74": 0, "75": 1}};
+const KIND = {
+  support:{c:'var(--support)',t:'支持'}, refute:{c:'var(--refute)',t:'反驳 / 不成立'},
+  contested:{c:'var(--contested)',t:'有争议'}, gap:{c:'var(--gap)',t:'证据缺口'}, order:{c:'var(--order)',t:'论证次序'}
+};
+const CHAP = ['摘要','1 口服吸收','2 氢键供体预算','3 构象与外排','4 药化杠杆','5 协同性争议','6 可泛素化几何','7 耐药','8 合流'];
+const CCOL = ['#9aa0a6','#2f7d5b','#3b8ea5','#2f6fb5','#7a9a2f','#c98a12','#c4452d','#8a5a3c','#5b6770'];
+const NS='http://www.w3.org/2000/svg';
+const $=(s,r=document)=>r.querySelector(s);
+const el=(n,a={},p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const refBy = Object.fromEntries(D.refs.map(r=>[r.n,r]));
+const citeSet = new Set(D.cite.map(([a,b])=>a+'>'+b));
+const nodeBy = Object.fromEntries(D.nodes.map(n=>[n.id,n]));
+const edgeBy = Object.fromEntries(D.edges.map(e=>[e.id,e]));
+let activeKinds = new Set(Object.keys(KIND)), tab=1, selEdge=null, selNode=null;
+
+/* ---------- legend chips ---------- */
+function drawChips(){
+  const box=$('#chips'); box.innerHTML='';
+  for(const k in KIND){
+    const n=D.edges.filter(e=>e.kind===k).length;
+    const b=document.createElement('span'); b.className='chip'+(activeKinds.has(k)?'':' off');
+    b.innerHTML=`<i style="border-color:${KIND[k].c};${k==='gap'?'border-top-style:dashed':''}${k==='order'?'border-top-style:dotted':''}"></i>${KIND[k].t} ${n}`;
+    b.onclick=()=>{activeKinds.has(k)?activeKinds.delete(k):activeKinds.add(k);drawChips();applyFilter()};
+    box.appendChild(b);
+  }
+}
+$('#onlyIssue').onclick=()=>{activeKinds=new Set(['contested','gap','refute']);drawChips();applyFilter()};
+
+/* ---------- concept graph ---------- */
+const NW=150,NH=48;
+function boundary(c,tx,ty){
+  const dx=tx-c.x,dy=ty-c.y; if(!dx&&!dy) return [c.x,c.y];
+  const s=Math.min((NW/2)/Math.abs(dx||1e-9),(NH/2)/Math.abs(dy||1e-9));
+  return [c.x+dx*s,c.y+dy*s];
+}
+function drawGraph(){
+  const cv=$('#canvas'); cv.innerHTML='';
+  const svg=el('svg',{width:1500,height:980,viewBox:'0 0 1500 980'});cv.appendChild(svg);
+  const defs=el('defs',{},svg);
+  for(const k in KIND){
+    const m=el('marker',{id:'a-'+k,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);
+    el('path',{d:'M0 0L10 5L0 10z',fill:getComputedStyle(document.documentElement).getPropertyValue('--'+k).trim()},m);
+  }
+  D.zones.forEach(z=>{el('rect',{x:z.x,y:z.y,width:z.w,height:z.h,rx:14,class:'zone'},svg);
+    const t=el('text',{x:z.x+14,y:z.y+24,class:'zt'},svg);t.textContent=z.t;});
+  // group parallel edges
+  const groups={};
+  D.edges.forEach(e=>{const k=[e.s,e.t].sort().join('|');(groups[k]=groups[k]||[]).push(e)});
+  const eg=el('g',{},svg);
+  D.edges.forEach(e=>{
+    const g=groups[[e.s,e.t].sort().join('|')],i=g.indexOf(e),n=g.length;
+    const a=nodeBy[e.s],b=nodeBy[e.t];
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2,dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+    const px=-dy/len,py=dx/len;
+    const flip=(e.s>e.t)?-1:1;
+    const off=((i-(n-1)/2)*70+ (n===1?18:0))*flip;
+    const cx=mx+px*off,cy=my+py*off;
+    const [sx,sy]=boundary(a,cx,cy),[ex,ey]=boundary(b,cx,cy);
+    const d=`M${sx} ${sy}Q${cx} ${cy} ${ex} ${ey}`;
+    const grp=el('g',{class:'edge','data-id':e.id,'data-kind':e.kind},eg);
+    const col=getComputedStyle(document.documentElement).getPropertyValue('--'+e.kind).trim();
+    const p=el('path',{d,class:'v',stroke:col,'marker-end':`url(#a-${e.kind})`,
+      'stroke-dasharray':e.kind==='gap'?'7 5':(e.kind==='order'?'2 5':'none')},grp);
+    el('path',{d,class:'hit'},grp);
+    const lx=0.25*sx+0.5*cx+0.25*ex,ly=0.25*sy+0.5*cy+0.25*ey;
+    const t=el('text',{x:lx,y:ly+4,fill:col},grp);t.textContent=e.rel;
+    grp.onclick=ev=>{ev.stopPropagation();selectEdge(e.id)};
+  });
+  D.nodes.forEach(n=>{
+    const g=el('g',{class:'node','data-id':n.id,transform:`translate(${n.x-NW/2},${n.y-NH/2})`},svg);
+    el('rect',{width:NW,height:NH},g);
+    const lines=n.label.split('\n');
+    lines.forEach((ln,i)=>{const t=el('text',{x:NW/2,y:NH/2+4+(i-(lines.length-1)/2)*15},g);t.textContent=ln});
+    g.style.cursor='pointer'; g.onclick=ev=>{ev.stopPropagation();selectNode(n.id)};
+  });
+  svg.onclick=()=>{selEdge=selNode=null;refreshSel();showOverview()};
+  applyFilter();
+}
+function applyFilter(){
+  document.querySelectorAll('.edge').forEach(g=>g.classList.toggle('hidden',!activeKinds.has(g.dataset.kind)));
+}
+function refreshSel(){
+  document.querySelectorAll('.edge').forEach(g=>{
+    g.classList.toggle('sel',g.dataset.id===selEdge);
+    const rel = selNode ? (edgeBy[g.dataset.id].s===selNode||edgeBy[g.dataset.id].t===selNode) : true;
+    g.classList.toggle('dim',(selEdge&&g.dataset.id!==selEdge)||!rel);
+  });
+  document.querySelectorAll('.node').forEach(g=>{
+    const id=g.dataset.id; let on=false;
+    if(selEdge){const e=edgeBy[selEdge];on=(id===e.s||id===e.t)}
+    else if(selNode){on=id===selNode||D.edges.some(e=>(e.s===selNode&&e.t===id)||(e.t===selNode&&e.s===id))}
+    g.classList.toggle('sel',on&&(selEdge||selNode)&&(id===selNode||(selEdge&&on)));
+    g.classList.toggle('dim',(selEdge||selNode)&&!on);
+  });
+}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function refHtml(n){
+  const r=refBy[n]; if(!r) return '';
+  const doi=r.doi?` <a href="https://doi.org/${r.doi}" target="_blank" rel="noopener">DOI</a>`:'';
+  return `<div class="ref"><b>[${n}]</b>${esc(r.first)} 等 · ${r.year||''} · ${esc(r.title)}${doi}</div>`;
+}
+function citeAmong(ns){
+  const out=[];
+  ns.forEach(a=>ns.forEach(b=>{if(a!==b&&citeSet.has(a+'>'+b))out.push(`[${a}] 引用了 [${b}]`)}));
+  return out;
+}
+function selectEdge(id){
+  selEdge=id;selNode=null;refreshSel();
+  const e=edgeBy[id],k=KIND[e.kind],a=nodeBy[e.s],b=nodeBy[e.t];
+  const nm=n=>n.label.replace(/\n/g,'');
+  const ca=citeAmong(e.refs);
+  $('#side').innerHTML=`
+    <h2>${esc(nm(a))} → ${esc(nm(b))}</h2>
+    <div><span class="tag" style="background:${k.c}">${k.t}</span><b>${esc(e.rel)}</b></div>
+    <h3>结论</h3><div>${esc(e.claim)}</div>
+    <h3>条件与限定</h3><div>${esc(e.cond)}</div>
+    <h3>证据层级</h3><div>${esc(e.tier)}</div>
+    <h3>报告原文</h3><blockquote>${esc(e.quote)}</blockquote>
+    <div class="ok">✓ 引文已由代码逐字匹配到报告原文${e.refs.length?'，文献号与引文在同一段':''}</div>
+    ${e.refs.length?`<h3>引用文献（${e.refs.length}）</h3>${e.refs.map(refHtml).join('')}`:'<h3>引用文献</h3><div class="note">综合判断，无单独文献。</div>'}
+    ${e.refs.length>1?`<h3>这些文献之间的引用关系</h3><div class="cites">${ca.length?ca.map(esc).join('<br>'):'集合内没有相互引用（各自独立得出结论）。'}</div>`:''}`;
+}
+function selectNode(id){
+  selNode=id;selEdge=null;refreshSel();
+  const n=nodeBy[id];
+  const es=D.edges.filter(e=>e.s===id||e.t===id);
+  $('#side').innerHTML=`<h2>${esc(n.label.replace(/\n/g,''))}</h2>
+   <div class="note">共 ${es.length} 条相关关系，点击图中的边或下面的条目查看原文与文献。</div>
+   <ul>${es.map(e=>{const o=e.s===id?nodeBy[e.t]:nodeBy[e.s];const dir=e.s===id?'→':'←';
+     return `<li><span class="tag" style="background:${KIND[e.kind].c}">${KIND[e.kind].t}</span><span class="link" onclick="selectEdge('${e.id}')">${dir} ${esc(o.label.replace(/\n/g,''))}：${esc(e.rel)}</span></li>`}).join('')}</ul>`;
+}
+function showOverview(){
+  const c=k=>D.edges.filter(e=>e.kind===k).length;
+  const multi=D.edges.filter(e=>e.refs.length>1&&citeAmong(e.refs).length===0).length;
+  $('#side').innerHTML=`<h2>怎么读这张图</h2>
+   <ul>
+    <li><b>节点</b>是报告里反复出现的变量或结论，<b>边</b>是它们之间的关系，颜色表示这条关系目前站不站得住。</li>
+    <li>点任意一条边，右侧显示：结论、<b>适用条件</b>、证据层级、报告原文、对应文献，以及这些文献之间是否互相引用。</li>
+    <li>共 ${D.edges.length} 条边：支持 ${c('support')}，反驳 ${c('refute')}，有争议 ${c('contested')}，证据缺口 ${c('gap')}，论证次序 ${c('order')}。</li>
+   </ul>
+   <h3>这张图帮你一眼看到的</h3>
+   <ul>
+    <li><span class="link" onclick="selectEdge('e_fold_abs')">折叠构象 → 吸收</span>：同一假说在不同终点下结论相反，边上的“条件”一栏直接写明了。</li>
+    <li><span class="link" onclick="selectEdge('e_dmax_gap')">协同性 α → 降解深度</span>：原始研究没有检验，只有综述在断言，两条边并排就是这个缺口。</li>
+    <li><span class="link" onclick="selectEdge('e_etr')">ETR</span>：两家公司给出相反方向，且都无前瞻验证。</li>
+    <li><span class="link" onclick="selectEdge('e_hot_pt')">E3 热点 → 耐药</span>：细胞层面成立，患者层面只来自分子胶外推。</li>
+   </ul>
+   <h3>这张图做不到的</h3>
+   <ul>
+    <li>“为什么”和细节：比如 F% 的种属差异、α 测量方法翻转符号，都压在“条件”一栏里，要读全文才完整。</li>
+    <li>${multi} 条多文献的边，其文献之间在 OpenAlex 里没有相互引用，说明这些结论是各自独立得出的。</li>
+   </ul>
+   <h3>演示的边界</h3>
+   <ul class="note">
+    <li>关系由我读报告后抽取，等价于生产环境里“让模型输出结构化边”的那一步；<b>未经人工逐条复核</b>。</li>
+    <li>代码只校验三件事：引文逐字存在、文献号存在、文献号与引文在同一段。<b>它不校验“关系方向对不对”</b>。</li>
+    <li>引用边来自 OpenAlex（74 篇全部命中 DOI），是论文之间的客观引用，不含立场。</li>
+   </ul>`;
+}
+
+/* ---------- citation network ---------- */
+function drawCite(){
+  const cv=$('#canvas'); cv.innerHTML='';
+  const W=1500,H=900,L=70,R=40,T=50,B=70;
+  const svg=el('svg',{width:W,height:H,viewBox:`0 0 ${W} ${H}`});cv.appendChild(svg);
+  const ys=D.refs.map(r=>r.year||2020),y0=Math.min(...ys),y1=Math.max(...ys);
+  const X=y=>L+(y-y0)/(y1-y0)*(W-L-R);
+  const ax=el('g',{class:'axis'},svg);
+  for(let y=Math.ceil(y0/2)*2;y<=y1;y+=2){el('line',{x1:X(y),x2:X(y),y1:T-10,y2:H-B+10},ax);const t=el('text',{x:X(y),y:H-B+30},ax);t.textContent=y}
+  const nodes=D.refs.map(r=>({r,x:X(r.year||2020),y:T+((r.n*137)%(H-T-B)),vy:0}));
+  const idx=Object.fromEntries(nodes.map(n=>[n.r.n,n]));
+  const links=D.cite.map(([a,b])=>({a:idx[a],b:idx[b]}));
+  for(let it=0;it<260;it++){
+    nodes.forEach(n=>n.vy=0);
+    for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
+      const a=nodes[i],b=nodes[j],dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+1;
+      if(d2<6400){const f=(80-Math.sqrt(d2))*0.06,d=Math.sqrt(d2);a.vy+=dy/d*f;b.vy-=dy/d*f}
+    }
+    links.forEach(l=>{const dy=l.b.y-l.a.y;l.a.vy+=dy*0.0009;l.b.vy-=dy*0.0009});
+    nodes.forEach(n=>{n.y+=n.vy;n.y=Math.max(T,Math.min(H-B,n.y))});
+  }
+  const lg=el('g',{},svg);
+  links.forEach(l=>{
+    const mx=(l.a.x+l.b.x)/2,my=(l.a.y+l.b.y)/2-Math.abs(l.a.x-l.b.x)*0.08;
+    const p=el('path',{d:`M${l.a.x} ${l.a.y}Q${mx} ${my} ${l.b.x} ${l.b.y}`,class:'cedge','data-a':l.a.r.n,'data-b':l.b.r.n},lg);
+  });
+  const ng=el('g',{},svg);
+  nodes.forEach(n=>{
+    const g=el('g',{class:'cnode','data-n':n.r.n},ng);
+    const rad=4+2.2*Math.sqrt(D.indeg[n.r.n]);
+    el('circle',{cx:n.x,cy:n.y,r:rad,fill:CCOL[n.r.ch]},g);
+    if(D.indeg[n.r.n]>=8){const t=el('text',{x:n.x,y:n.y-rad-3,'text-anchor':'middle'},g);t.textContent='['+n.r.n+']'}
+    g.onclick=ev=>{ev.stopPropagation();pickPaper(n.r.n)};
+  });
+  svg.onclick=()=>{pickPaper(null)};
+  const lgd=el('g',{},svg);
+  CHAP.forEach((c,i)=>{if(i===0||i===8&&false)return;const x=L+i*150-130;el('circle',{cx:x,cy:H-20,r:5,fill:CCOL[i]},lgd);const t=el('text',{x:x+9,y:H-16,'font-size':11,fill:'#555'},lgd);t.textContent=c});
+  citeOverview();
+}
+function citeOverview(){
+  const top=[...D.refs].sort((a,b)=>D.indeg[b.n]-D.indeg[a.n]).slice(0,8);
+  const iso=D.refs.filter(r=>!D.indeg[r.n]&&!D.outdeg[r.n]).length;
+  $('#side').innerHTML=`<h2>文献引用网络</h2>
+   <div class="note">只画本报告引用的 ${D.refs.length} 篇论文之间的引用（${D.cite.length} 条边，来自 OpenAlex）。横轴是发表年份，节点大小表示被集合内论文引用的次数，颜色表示它首次出现在报告的哪一章。点节点看它引用谁、被谁引用。</div>
+   <h3>被集合内论文引用最多</h3>
+   ${top.map(r=>`<div class="ref" style="cursor:pointer" onclick="pickPaper(${r.n})"><b>[${r.n}]</b>${D.indeg[r.n]} 次 · ${r.year} · ${esc(r.title)}</div>`).join('')}
+   <h3>读法与提醒</h3>
+   <ul class="note">
+    <li>${D.cite.length} 条边挤在 ${D.refs.length} 个点之间，<b>整张网络直接看是一团</b>，只有点选单篇或看“被引最多”才有信息。</li>
+    <li>引用不带立场：A 引了 B，可能是同意、反驳或仅仅提及。立场需要另读引用语境。</li>
+    <li>${iso} 篇与集合内其他论文完全没有引用关系。</li>
+   </ul>`;
+}
+function pickPaper(n){
+  document.querySelectorAll('.cedge').forEach(p=>{
+    const a=+p.dataset.a,b=+p.dataset.b;
+    p.setAttribute('class','cedge'+(n&&a===n?' out':(n&&b===n?' in':'')));
+  });
+  document.querySelectorAll('.cnode').forEach(g=>g.style.opacity=!n?1:(()=>{
+    const m=+g.dataset.n; if(m===n) return 1;
+    return (citeSet.has(n+'>'+m)||citeSet.has(m+'>'+n))?1:.18})());
+  if(!n){citeOverview();return}
+  const r=refBy[n];
+  const outs=D.cite.filter(([a])=>a===n).map(x=>x[1]), ins=D.cite.filter(([,b])=>b===n).map(x=>x[0]);
+  const es=(D.used[n]||[]).map(id=>edgeBy[id]);
+  $('#side').innerHTML=`<h2>[${n}] ${esc(r.title)}</h2>
+   <div class="note">${esc(r.first)} 等 · ${r.year} · ${esc(r.journal)} · 首次出现于报告第「${CHAP[r.ch]}」章</div>
+   <h3 style="color:var(--order)">它引用了集合内的 ${outs.length} 篇（蓝线）</h3>
+   <div class="cites">${outs.length?outs.map(m=>'['+m+']').join(' '):'无'}</div>
+   <h3 style="color:var(--support)">集合内有 ${ins.length} 篇引用了它（绿线）</h3>
+   <div class="cites">${ins.length?ins.map(m=>'['+m+']').join(' '):'无'}</div>
+   <h3>它支撑了哪些关系边</h3>
+   ${es.length?'<ul>'+es.map(e=>`<li><span class="tag" style="background:${KIND[e.kind].c}">${KIND[e.kind].t}</span><span class="link" onclick="goEdge('${e.id}')">${esc(nodeBy[e.s].label.replace(/\n/g,''))} → ${esc(nodeBy[e.t].label.replace(/\n/g,''))}：${esc(e.rel)}</span></li>`).join('')+'</ul>':'<div class="note">本演示抽取的 36 条边里没有直接使用它。</div>'}`;
+}
+function goEdge(id){setTab(1);selectEdge(id)}
+
+function setTab(t){
+  tab=t;$('#tab1').classList.toggle('on',t===1);$('#tab2').classList.toggle('on',t===2);
+  $('#chips').style.display=$('#onlyIssue').style.display=t===1?'':'none';
+  if(t===1){drawGraph();showOverview()}else drawCite();
+}
+$('#tab1').onclick=()=>setTab(1);$('#tab2').onclick=()=>setTab(2);
+drawChips();setTab(1);
+</script>
+</body>
+</html>
