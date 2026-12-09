@@ -51,7 +51,7 @@ description: 通过环境变量配置命令行、MCP 与 Docker 部署，包括�
 | `LOG_LEVEL` | 前台 `info`，后台 `warn` | 终端输出的日志级别，可选 `debug`、`info`、`warn`、`error` 与 `silent`。日志文件始终完整记录。 |
 | `TRACE` | 未设置 | 设为 `1` 时，将每次检索与 Deep Research 的分步耗时写入数据目录下的 `traces/`，用于排查性能问题。等同于 `serve --trace`。 |
 | `NODE_EXTRA_CA_CERTS` | 未设置 | 额外信任的 CA 证书文件（PEM 格式）。所在网络以自签证书代理 HTTPS 时设置。 |
-| `CITEMINE_TELEMETRY_DISABLED` | 未设置 | 设为 `1` 时停用诊断数据与错误报告，**设置 → 关于** 中的开关随之锁定。 |
+| `CITEMINE_TELEMETRY_DISABLED` | 未设置 | 设为 `1` 时停用使用与运行诊断数据上报，**设置 → 关于** 中的开关随之锁定。 |
 
 ## 构建
 

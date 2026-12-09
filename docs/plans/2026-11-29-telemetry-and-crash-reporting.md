@@ -393,3 +393,12 @@ minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于�
 **可达性**：en.greatfire.org（sentry.io、mixpanel、amplitude、posthog 各域名）、ACL4SSR BanAD.list、Loyalsoldier reject.txt、blackmatrix7 Privacy / Advertising 规则表
 **代码**：MioSub `electron/main.ts`、`electron/services/analyticsService.ts`、`src/index.tsx`、`docs/analytics-events.md`；`@sentry/node` / `@sentry/core` 11.20.0 源码
 **用户领域知识**：「默认 opt-in 用户体验计划，不想遥测自己关，说明白了就行」（03-30）；「sentry 做错误上报，其他系统（比如 mixpanel）做遥测」（04-23）；「先收集，后面真有人提再加 opt-out」（04-23）；「参考 miosub」（11-29）
+
+## 12. 12-09 调整：遥测开关与 Sentry 解耦
+
+- **背景**：用户需要将「关闭遥测」范围收窄为仅停止使用统计数据（Mixpanel 事件、run 文件及仅用于 run 文件的 pipeline span 记录），保留 Sentry 错误与原生崩溃上报以便持续排障。
+- **规则**：
+  - 设置页「协助改进 CiteMine」开关、`citemine telemetry disable` 与 `CITEMINE_TELEMETRY_DISABLED=1` 均只关闭使用遥测（Mixpanel + run 文件），不再关闭 Sentry（JS 守护进程 SDK、页面 `@sentry/browser` 与隧道、原生 `sentry-crash`、`reportPreviousCrash`、`Runs.ts` 失败上报与 `SystemInfo.ts` Sentry/原生 tag 均保持开启）。
+  - Sentry 仅在 `CI` 环境变量为真或未注入 Sentry DSN 的自编译/开发构建中关闭（`CITEMINE_TELEMETRY_DEBUG=1` 下照常仅打印不发送）。
+  - 设置页开关文案与环境变量文档同步改为仅描述使用与运行诊断数据，不再提及错误/崩溃报告。
+  - **后续架构与隐私收口设计**：上述 §8、§9 中 Mixpanel 高频事件、路径隐私边界与 R2 默认 run 文件的进一步收口重构（经 RDD 调研与讨论收敛，待审阅实施）见 [2026-12-09-telemetry-schema-and-privacy-redesign.md](./2026-12-09-telemetry-schema-and-privacy-redesign.md)。

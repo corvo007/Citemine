@@ -84,19 +84,19 @@ GET  /api/daemon/mcp-clients → McpClientsResponse：探测本机 10 家主流 
 POST /api/daemon/mcp-clients { action: "install" | "uninstall", clientIds, force? } → McpClientsActionResponse：写前集中备份至 `<installDir>/mcp-backups/`，仅更新传输字段（保留用户自定义字段），返回各助手写入结果与最新状态；远程/容器/临时路径返回 403
 ```
 
-遥测（11-29，`Routes/Telemetry.ts`，设计见 `docs/plans/2026-11-29-telemetry-and-crash-reporting.md`）：
+遥测（11-29，`Routes/Telemetry.ts`，设计见 `docs/plans/2026-11-29-telemetry-and-crash-reporting.md` 与 `docs/plans/2026-12-09-telemetry-schema-and-privacy-redesign.md`）：
 
 ```
-GET  /api/telemetry → TelemetryStatus：{ enabled, disabledByEnv, configured, active, sentry }；sentry 是页面崩溃报告要的 { dsn, release, environment, installId }，未启用时为 null
-POST /api/telemetry { action: "set", enabled } | { action: "track", events: [{ event, properties }]（1–100 条） } → TelemetryStatus；track 收页面（page_viewed / ui_clicked / error_shown / export_completed）与 MCP 进程（mcp_tool_called）的批量事件，属性是扁平的字符串 / 数字 / 布尔 / 列表
-POST /api/telemetry/sentry → 页面的 Sentry envelope 隧道：只转发本构建 DSN 的 envelope，event 项经守护进程再清洗凭证；未启用时 503，非 envelope 400，别的 DSN 403
+GET  /api/telemetry → TelemetryStatus：{ enabled, disabledByEnv, configured, active, sentry }；enabled/disabledByEnv/configured/active 仅控制使用遥测（Mixpanel），sentry 是页面崩溃报告要的 { dsn, release, environment, installId, sessionId }（与遥测开关及 CITEMINE_TELEMETRY_DISABLED 独立，仅在 CI 或未注入 DSN 时为 null）
+POST /api/telemetry { action: "set", enabled } | { action: "track", events: [{ event, properties }]（1–100 条） } → TelemetryStatus；track 收页面（page_viewed / ui_clicked / error_shown / export_completed）与 MCP 进程（mcp_tool_called）的批量事件，仅含白名单静态字段与路由模板，不传原始路径/标题/问题/报错原文
+POST /api/telemetry/sentry → 页面的 Sentry envelope 隧道：只转发本构建 DSN 的 envelope，event 项经守护进程再清洗凭证与用户目录前缀（`~/`）；未启用 Sentry 时 503，非 envelope 400，别的 DSN 403
 ```
 
 反馈（11-29，`Routes/Feedback.ts`，`Services/Feedback/`）：
 
 ```
 GET  /api/feedback/:queryId → Feedback[]：该运行的回答 / 综述（followUpId: null）与各条追问的评价 { queryId, followUpId, rating, tags, comment, updatedAt }
-POST /api/feedback { queryId, followUpId?, rating: "up"|"down", tags: FeedbackTag[], comment? } → Feedback；同一结果再评覆盖旧评价；标签须属于该评价（👍 / 👎 各一组，Types/Feedback.ts），否则 422；运行或追问不存在 404。随反馈把完整运行（回答 / 综述、证据段落、DR 事件日志、追问线程）作为 feedback 文件送 collector，与遥测开关无关，总带安装 ID
+POST /api/feedback { queryId, followUpId?, rating: "up"|"down", tags: FeedbackTag[], comment? } → Feedback；同一结果再评覆盖旧评价；标签须属于该评价（👍 / 👎 各一组，Types/Feedback.ts），否则 422；运行或追问不存在 404。R2 run 对象存储仅在此主动反馈时上传 `feedback/` 文件（含完整运行回答/综述、证据段落、DR 事件日志、追问线程与内存 trace，关联 `installId` / `sessionId` / `runId`）
 ```
 
 所有客户端带 `X-CiteMine-Client: web|desktop|cli|mcp`（CLI / MCP 显式设置；页面靠 UA 区分桌面与网页），用于 `api_requests` 按客户端计数；`/api/telemetry*` 本身不计数。
