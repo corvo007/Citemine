@@ -19,6 +19,22 @@ const LEVEL_NAME: Record<number, "debug" | "info" | "warning" | "error" | "fatal
 
 /** Fields pino adds to every record; the rest of a record is its context. */
 const PINO_FIELDS = new Set(["level", "time", "pid", "hostname", "msg", "citemineOut"]);
+/** Structured fields that may hold user questions, paper titles, or prompt/answer text. */
+const RESEARCH_TEXT_FIELDS = new Set([
+  "question",
+  "title",
+  "paperTitle",
+  "query",
+  "queries",
+  "answer",
+  "report",
+  "content",
+  "text",
+  "prompt",
+  "subQuestion",
+  "searchQueries",
+  "args",
+]);
 
 /** A breadcrumb's data is cut here; the message itself is kept whole. */
 const MAX_FIELD_CHARS = 2000;
@@ -46,7 +62,7 @@ export function sentryLogStream(): DestinationStream {
       const category = typeof fields["module"] === "string" ? fields["module"] : "log";
       const data: Record<string, unknown> = {};
       for (const [key, value] of Object.entries(fields)) {
-        if (!PINO_FIELDS.has(key)) data[key] = shorten(value);
+        if (!PINO_FIELDS.has(key) && !RESEARCH_TEXT_FIELDS.has(key)) data[key] = shorten(value);
       }
       sentryBreadcrumb({ type: "default", category, level, message, data, timestamp: Date.now() / 1000 });
       if (level === "warning" || level === "error" || level === "fatal") {

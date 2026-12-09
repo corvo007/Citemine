@@ -1,10 +1,17 @@
 import { randomUUID } from "node:crypto";
 import os from "node:os";
-import { log } from "@/Lib/Logger";
-import { classifyError, shortErrorDetail } from "@/Lib/Errors/ErrorClassifier";
+import { currentLogBindings, log } from "@/Lib/Logger";
+import { classifyError } from "@/Lib/Errors/ErrorClassifier";
 import { isApiError } from "@/Lib/Errors/ApiError";
 import { CITEMINE_VERSION, citemineBuildId, citemineCommitHash, citemineRuntimeMode } from "@/Lib/Server/Version";
-import { isTelemetryConfigured, isTelemetryDebug, telemetryDisabledByEnv, telemetryKeys } from "@/Lib/Telemetry/Config";
+import {
+  isSentryConfigured,
+  isSentryDisabledByEnv,
+  isTelemetryConfigured,
+  isTelemetryDebug,
+  telemetryDisabledByEnv,
+  telemetryKeys,
+} from "@/Lib/Telemetry/Config";
 import { MixpanelSink } from "@/Lib/Telemetry/Mixpanel";
 import {
   closeSentry,
@@ -18,11 +25,17 @@ import {
 import { ensureInstallId, readTelemetryState, updateTelemetryState } from "@/Lib/Telemetry/State";
 import type { ClientKind, EventProperties, TelemetryStatus } from "@/Types/Telemetry";
 
+export { isSentryActive };
+
 /**
- * The daemon's telemetry: one switch for usage events (Mixpanel), crash reports (Sentry) and run files
- * (RunUpload.ts). Nothing is sent while an environment variable or the user turned it off, or from a
- * build without keys. Every call here is synchronous for its caller and never throws: a failure in
- * telemetry must not reach the code it observes.
+ * The daemon's telemetry and crash reporting:
+ * - Usage telemetry (Mixpanel events, run files in RunUpload.ts, pipeline trace spans): controlled by
+ *   the user's switch and `CITEMINE_TELEMETRY_DISABLED` / `CI`.
+ * - Error & crash reporting (Sentry): stays active in builds with a Sentry DSN even when usage
+ *   telemetry is off, and is disabled only in `CI` or unconfigured builds.
+ *
+ * Every call here is synchronous for its caller and never throws: a failure in telemetry must not
+ * reach the code it observes.
  */
 
 const SHUTDOWN_FLUSH_MS = 3_000;
@@ -44,7 +57,6 @@ interface ProviderTally {
   ok: number;
   failed: number;
   kinds: Map<string, number>;
-  lastErrors: string[];
   totalMs: number;
   maxMs: number;
 }
@@ -61,7 +73,7 @@ interface RequestTally {
 
 let mixpanel: MixpanelSink | null = null;
 let startedAt = Date.now();
-let sessionId = randomUUID();
+const sessionId = randomUUID();
 const providerTallies = new Map<string, ProviderTally>();
 const requestTallies = new Map<string, RequestTally>();
 
@@ -74,12 +86,12 @@ function environmentName(): string {
   return mode === "dev" || mode === "bundle" ? "development" : "production";
 }
 
-/** Started (and not turned off since): events, reports and run files are sent, through whichever channel this build has. */
-let started = false;
+/** Whether usage telemetry (Mixpanel events, run files, pipeline span tracing) is active now. */
+let telemetryStarted = false;
 
-/** Whether events, reports and run files are sent now. */
+/** Whether usage telemetry (events and run files) is sent now. */
 export function isTelemetryActive(): boolean {
-  return started;
+  return telemetryStarted;
 }
 
 export function activeSessionId(): string {
@@ -92,41 +104,25 @@ export function telemetryStatus(): TelemetryStatus {
   const configured = isTelemetryConfigured();
   const active = configured && disabledByEnv == null && state.enabled;
   const dsn = telemetryKeys().sentryDsn;
+  const sentryActive = !isSentryDisabledByEnv() && dsn.length > 0;
   return {
     enabled: state.enabled,
     disabledByEnv,
     configured,
     active,
-    sentry:
-      active && dsn.length > 0
-        ? { dsn, release: releaseName(), environment: environmentName(), installId: ensureInstallId() }
-        : null,
+    sentry: sentryActive
+      ? { dsn, release: releaseName(), environment: environmentName(), installId: ensureInstallId(), sessionId }
+      : null,
   };
 }
 
-/** Started-telemetry listeners: crash reporting in the native addon starts and stops with the rest. */
-const lifecycle: Array<(on: boolean) => void> = [];
-
-export function onTelemetryChange(listener: (on: boolean) => void): void {
-  lifecycle.push(listener);
-  if (isTelemetryActive()) listener(true);
-}
-
-function notify(on: boolean): void {
-  for (const listener of lifecycle) {
-    try {
-      listener(on);
-    } catch (err) {
-      log.warn({ module: "Telemetry", err }, "Telemetry listener failed");
-    }
-  }
-}
-
-/** Start sending, when the state allows it; a second call while running does nothing. */
+/** Start Sentry and/or usage telemetry when allowed; a second call for an already-started channel does nothing. */
 export async function startTelemetry(): Promise<void> {
-  if (isTelemetryActive() || !telemetryStatus().active) return;
+  const wantUsage = !telemetryStarted && telemetryStatus().active;
+  const wantSentry = !isSentryActive() && !isSentryDisabledByEnv() && isSentryConfigured();
+  if (!wantUsage && !wantSentry) return;
+
   const id = ensureInstallId();
-  sessionId = randomUUID();
   const keys = telemetryKeys();
   const debug = isTelemetryDebug();
   const build = await citemineBuildId();
@@ -143,17 +139,8 @@ export async function startTelemetry(): Promise<void> {
     memory_gb: Math.round(os.totalmem() / 1024 ** 3),
     session_id: sessionId,
   };
-  startedAt = Date.now();
-  if (keys.mixpanelToken.length > 0 || debug) {
-    mixpanel = new MixpanelSink({
-      token: keys.mixpanelToken,
-      distinctId: id,
-      common,
-      debug,
-      aggregates: takeTallies,
-    });
-  }
-  if (keys.sentryDsn.length > 0 || debug) {
+
+  if (wantSentry) {
     initSentry({
       dsn: keys.sentryDsn,
       release: releaseName(),
@@ -170,31 +157,47 @@ export async function startTelemetry(): Promise<void> {
       },
     });
   }
-  started = true;
-  notify(true);
-  log.info(
-    { module: "Telemetry", debug },
-    debug
-      ? "Telemetry debug: events and crash reports are printed to stderr, not sent"
-      : "Diagnostic data and error reports on",
-  );
+
+  if (wantUsage) {
+    startedAt = Date.now();
+    if (keys.mixpanelToken.length > 0 || debug) {
+      mixpanel = new MixpanelSink({
+        token: keys.mixpanelToken,
+        distinctId: id,
+        common,
+        debug,
+        aggregates: takeTallies,
+      });
+    }
+    telemetryStarted = true;
+  }
+
+  if (debug) {
+    log.info(
+      { module: "Telemetry", debug },
+      "Telemetry debug: events and crash reports are printed to stderr, not sent",
+    );
+  } else {
+    const activeChannels = [wantUsage ? "diagnostic data" : null, wantSentry ? "error reports" : null].filter(
+      (part): part is string => part != null,
+    );
+    log.info({ module: "Telemetry", debug }, `${activeChannels.join(" and ")} on`);
+  }
 }
 
 /**
- * The user (About page, CLI) turned telemetry on or off. Off collects nothing more, and what was collected
- * while it was on is still sent: queued events and buffered reports now, waiting at most a few seconds,
- * and queued run files by RunUpload as before.
+ * The user (About page, CLI) turned usage telemetry on or off. Off stops collecting usage events and
+ * run files while flushing already-queued Mixpanel events; Sentry error and crash reporting stays active.
  */
 export async function setTelemetryEnabled(enabled: boolean): Promise<TelemetryStatus> {
   updateTelemetryState({ enabled });
   if (enabled) {
     await startTelemetry();
   } else {
-    started = false;
-    notify(false);
+    telemetryStarted = false;
     const sink = mixpanel;
     mixpanel = null;
-    await Promise.allSettled([sink?.close(SHUTDOWN_FLUSH_MS), closeSentry(SHUTDOWN_FLUSH_MS)]);
+    await sink?.close(SHUTDOWN_FLUSH_MS);
   }
   return telemetryStatus();
 }
@@ -223,7 +226,6 @@ export function recordProviderAttempt(
     ok: 0,
     failed: 0,
     kinds: new Map<string, number>(),
-    lastErrors: [],
     totalMs: 0,
     maxMs: 0,
   };
@@ -233,8 +235,6 @@ export function recordProviderAttempt(
     tally.failed++;
     const kind = errorKind(outcome.error) ?? "unknown";
     tally.kinds.set(kind, (tally.kinds.get(kind) ?? 0) + 1);
-    // The last few messages, so a new failure mode is readable without opening a crash report.
-    if (outcome.error != null) tally.lastErrors = [...tally.lastErrors, shortErrorDetail(outcome.error, 240)].slice(-5);
   }
   tally.totalMs += ms;
   tally.maxMs = Math.max(tally.maxMs, ms);
@@ -277,7 +277,6 @@ function takeTallies(): Array<{ event: string; properties: EventProperties }> {
         failed: tally.failed,
         success_rate: attempts > 0 ? tally.ok / attempts : null,
         failure_kinds: [...tally.kinds.entries()].map(([kind, n]) => `${kind}:${n}`),
-        last_errors: tally.lastErrors,
         total_ms: tally.totalMs,
         avg_ms: attempts > 0 ? Math.round(tally.totalMs / attempts) : null,
         max_ms: tally.maxMs,
@@ -311,23 +310,46 @@ export function errorKind(error: unknown): string | null {
 }
 
 /**
- * Errors that are the user's input or configuration, not a defect: shown to the user and counted in usage
- * events, not sent as crash reports. Upstream failures (PROVIDER_ERROR, TIMEOUT, rate limits) are
- * reported: a provider that changed its API or a model that stopped answering is exactly what to see.
+ * Errors that belong to user input, companion offline state, or transient upstream/network conditions
+ * rather than a code defect: shown to the user and tallied in Mixpanel, skipped for Sentry.
+ * Non-retryable `PROVIDER_ERROR` (broken response schemas/contracts), `INTERNAL_ERROR`, uncaught
+ * errors, native crashes, and severe query degradation warnings still go to Sentry.
  */
-const EXPECTED_CODES = new Set(["BAD_REQUEST", "AUTH_ERROR", "NOT_FOUND", "CONFLICT", "VALIDATION_ERROR"]);
+const EXPECTED_CODES = new Set([
+  "BAD_REQUEST",
+  "AUTH_ERROR",
+  "NOT_FOUND",
+  "CONFLICT",
+  "VALIDATION_ERROR",
+  "CONNECTOR_OFFLINE",
+  "RATE_LIMITED",
+  "SERVICE_UNAVAILABLE",
+  "TIMEOUT",
+]);
 
 export function isReportableError(error: unknown): boolean {
   if (error instanceof Error && error.name === "AbortError") return false;
-  if (isApiError(error)) return !EXPECTED_CODES.has(error.code);
+  if (isApiError(error)) {
+    if (EXPECTED_CODES.has(error.code)) return false;
+    if (error.code === "PROVIDER_ERROR" && error.retryable) return false;
+  }
   return true;
+}
+
+function scopeTags(): Record<string, string> {
+  const scope = currentLogBindings();
+  const tags: Record<string, string> = {};
+  if (typeof scope["queryId"] === "string" && scope["queryId"].length > 0) tags["query_id"] = scope["queryId"];
+  if (typeof scope["taskId"] === "string" && scope["taskId"].length > 0) tags["task_id"] = scope["taskId"];
+  if (typeof scope["requestId"] === "string" && scope["requestId"].length > 0) tags["request_id"] = scope["requestId"];
+  return tags;
 }
 
 /** Report a defect or an upstream failure; the user's own input and configuration errors are skipped. */
 export function captureError(error: unknown, context: CaptureContext & { area: string }): string | undefined {
   if (!isSentryActive() || !isReportableError(error)) return undefined;
   const { area, ...rest } = context;
-  return sentryCapture(error, { ...rest, tags: { area, ...rest.tags } });
+  return sentryCapture(error, { ...rest, tags: { ...scopeTags(), area, ...rest.tags } });
 }
 
 /** Report something that is not a thrown error (a native crash the supervisor recorded). */
@@ -352,5 +374,5 @@ export async function shutdownTelemetry(): Promise<void> {
   }
   await Promise.allSettled([mixpanel?.close(SHUTDOWN_FLUSH_MS), closeSentry(SHUTDOWN_FLUSH_MS)]);
   mixpanel = null;
-  started = false;
+  telemetryStarted = false;
 }

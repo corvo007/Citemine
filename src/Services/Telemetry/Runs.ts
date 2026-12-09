@@ -1,16 +1,28 @@
-import { captureError, errorKind, isTelemetryActive, track } from "@/Lib/Telemetry/Telemetry";
-import { queueRunFile } from "@/Lib/Telemetry/RunUpload";
-import { toJson } from "@/Lib/Telemetry/Scrub";
+import { classifyError } from "@/Lib/Errors/ErrorClassifier";
+import { detectLanguage } from "@/Lib/Query/LanguageDetect";
+import { initRunMetrics, takeRunMetrics } from "@/Lib/Telemetry/RunAccumulator";
+import { classifyHostKind, normalizeSubfield } from "@/Lib/Telemetry/Sanitize";
+import {
+  captureError,
+  captureReport,
+  errorKind,
+  isSentryActive,
+  isTelemetryActive,
+  track,
+} from "@/Lib/Telemetry/Telemetry";
+import { getSettings } from "@/Services/Settings";
 import { getQueryWithContexts } from "@/Services/Query/QueryRepository";
 import { getFollowUp } from "@/Services/Query/FollowUp/FollowUpRepository";
-import { followUpOutline, runOutline } from "@/Services/Telemetry/RunRecord";
+import type { ClientKind } from "@/Types/Telemetry";
 import type { SearchMode } from "@/Types/Query";
-import { takeTrace } from "@/Lib/Pipeline/Tracer";
 
 /**
- * How each long task ended, as a usage event, a crash report when it failed, and a run file: the run's
- * outline (question, plan, papers found and their scores, timings, trace), read back from the database
- * once the task has settled. Answers, reports and passage text go only with feedback (Services/Feedback).
+ * Per-run telemetry lifecycle (`query_started`, `query_completed`, `follow_up_completed`,
+ * `papers_ingested`) and Sentry error capture.
+ *
+ * Usage telemetry sends no research text, library names, paper lists, or raw paths: all per-step /
+ * per-call metrics are folded into the end-of-run summary via `RunAccumulator`. Full run context is
+ * uploaded to R2 only when the user actively submits feedback (`Services/Feedback/Feedback.ts`).
  */
 
 type Outcome = "ok" | "error" | "cancelled";
@@ -22,28 +34,6 @@ export function taskOutcome(error: unknown): { outcome: Outcome; error_kind: str
   return { outcome: "error", error_kind: errorKind(error) };
 }
 
-function errorMessage(error: unknown): string | null {
-  if (error == null) return null;
-  return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * A run file's ID: the run's (or turn's) own ID and when this execution started. Regenerating a search or
- * resuming Deep Research keeps the run's ID, so each execution is filed apart instead of replacing the
- * last; regenerating clears the rating, so a feedback file rates the last execution started before it.
- */
-function executionId(id: string): string {
-  return `${id}-${new Date().toISOString().replace(/[-:]/g, "")}`;
-}
-
-/** A run file's error and stack; `stored` is the error the run recorded when nothing was thrown. */
-function errorFields(error: unknown, stored?: string | null): { error: string | null; errorStack: string | null } {
-  return {
-    error: errorMessage(error) ?? stored ?? null,
-    errorStack: error instanceof Error ? (error.stack ?? null) : null,
-  };
-}
-
 interface QueryRun {
   queryId: string;
   mode: SearchMode;
@@ -52,19 +42,64 @@ interface QueryRun {
   scopeAll: boolean;
   preference: string;
   mentionCount: number;
-  client?: string;
+  client?: ClientKind;
 }
 
 /**
- * `query_completed` and the run file for a quick search or Deep Research run. The stored row says how it
- * ended: the executors record a cancellation or a critical-service stop themselves and return without throwing.
+ * Initialize in-memory accumulators for a query run and emit `query_started` with a flat
+ * whitelisted configuration projection (no raw URLs, library names, or user question text).
+ */
+export function reportQueryStarted(run: QueryRun): void {
+  initRunMetrics(run.queryId);
+  if (!isTelemetryActive()) return;
+  const s = getSettings();
+  const enabled = <T extends { enabled?: boolean }>(entries: T[]) => entries.filter((entry) => entry.enabled !== false);
+  const roles = s.llm;
+  const isDr = run.mode === "deep_research";
+  track("query_started", {
+    query_id: run.queryId,
+    mode: run.mode,
+    trigger: run.trigger,
+    list_only: run.listOnly,
+    scope_all: run.scopeAll,
+    preference: run.preference,
+    mention_count: run.mentionCount,
+    client: run.client ?? "other",
+    has_proxy: s.network.proxy.enabled,
+    max_candidates: s.retrieval.maxCandidates,
+    answer_passages: s.retrieval.answerPassages,
+    dr_max_rounds: s.deepResearch.maxRounds,
+    model_planner: roles.planner.model,
+    model_answer: roles.answer.model,
+    model_judge: roles.judge?.model ?? null,
+    model_summarizer: roles.summarizer?.model ?? null,
+    model_dr_coordinator: isDr ? roles.deepResearch.coordinator.model : null,
+    model_dr_researcher: isDr ? roles.deepResearch.researcher.model : null,
+    model_dr_evaluator: isDr ? roles.deepResearch.evaluator.model : null,
+    model_dr_writer: isDr ? roles.deepResearch.writer.model : null,
+    llm_host_kinds: [...new Set(enabled(s.llmProviders).map((p) => classifyHostKind(p.apiHost)))].sort(),
+    enabled_search_providers: enabled(s.onlineSearch.searchProviders).map((p) => p.provider),
+    enabled_pdf_sources: enabled(s.onlineSearch.pdfSourceProviders).map((p) => p.provider),
+    enabled_download_providers: enabled(s.onlineSearch.downloadProviders).map((p) => p.provider),
+    enabled_full_text_providers: enabled(s.onlineSearch.fullTextProviders).map((p) => p.provider),
+  });
+}
+
+function medianScore(scores: number[]): number | null {
+  if (scores.length === 0) return null;
+  const sorted = [...scores].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)] ?? null;
+}
+
+/**
+ * `query_completed` and Sentry error capture for a quick search or Deep Research run. Always drains
+ * `RunAccumulator` so finished or cancelled runs leave nothing behind in memory.
  */
 export function queryRunSettled(run: QueryRun): (error: unknown, durationMs: number) => void {
-  const fileId = executionId(run.queryId);
   return (error, durationMs) => {
-    if (!isTelemetryActive()) return;
-    const stored = getQueryWithContexts(run.queryId);
+    const telemetryOn = isTelemetryActive();
     const thrown = taskOutcome(error);
+    const stored = getQueryWithContexts(run.queryId);
     const outcome: Outcome =
       stored?.status === "done"
         ? "ok"
@@ -73,54 +108,82 @@ export function queryRunSettled(run: QueryRun): (error: unknown, durationMs: num
           : stored?.status === "error" || thrown.outcome === "error"
             ? "error"
             : thrown.outcome;
-    const ranked = (stored?.contexts ?? []).filter((c) => c.rank != null);
-    const runFile = queueRunFile({
-      kind: "query",
-      id: fileId,
-      mode: run.mode,
-      body: {
-        run: toJson(run),
-        outcome,
-        ...errorFields(error),
-        durationMs,
-        query: runOutline(run.queryId),
-        trace: toJson(takeTrace(run.queryId)),
-      },
-    });
-    const eventId =
-      thrown.outcome === "error"
-        ? captureError(error, {
-            area: `task:${run.mode}`,
+    const metrics = takeRunMetrics(run.queryId, outcome);
+    const reportError = thrown.outcome === "error" && isSentryActive();
+    const degs = new Set(metrics.degradations);
+    const severeDegradation =
+      !reportError &&
+      outcome === "ok" &&
+      isSentryActive() &&
+      (((degs.has("query_embedding_failed") || degs.has("vector_search_failed")) && degs.has("reranker_unavailable")) ||
+        (degs.has("ocr_provider_failed") && (metrics.ingested_ok ?? 0) === 0 && (metrics.ingested_failed ?? 0) > 0));
+    if (!telemetryOn && !reportError && !severeDegradation) return;
+
+    const eventId = reportError
+      ? captureError(error, {
+          area: `task:${run.mode}`,
+          tags: { query_id: run.queryId },
+          contexts: {
+            run: {
+              queryId: run.queryId,
+              mode: run.mode,
+              trigger: run.trigger,
+              listOnly: run.listOnly,
+              scopeAll: run.scopeAll,
+              preference: run.preference,
+              mentionCount: run.mentionCount,
+              durationMs,
+              lastStage: metrics.last_stage,
+            },
+            query: { status: stored?.status, errorCode: stored?.errorCode, timings: stored?.timings },
+          },
+        })
+      : severeDegradation
+        ? captureReport(new Error(`Query completed with severe degradation: ${[...degs].sort().join(", ")}`), {
+            area: "degradation:query",
+            level: "warning",
+            fingerprint: ["query-degradation", ...[...degs].sort()],
+            tags: { query_id: run.queryId, mode: run.mode },
             contexts: {
-              run: { ...run, question: stored?.question, title: stored?.title, durationMs, runFile },
-              query: { status: stored?.status, errorCode: stored?.errorCode, timings: stored?.timings },
+              degradation: {
+                degradations: [...degs].sort(),
+                durationMs,
+                evidenceCount: (stored?.contexts ?? []).filter((c) => c.rank != null).length,
+              },
             },
           })
         : undefined;
+    if (!telemetryOn) return;
+
+    const ranked = (stored?.contexts ?? []).filter((c) => c.rank != null);
+    const rerankScores = ranked.map((c) => c.rerankScore).filter((s): s is number => s != null);
+    const readByAnswerPapers = new Set(ranked.filter((c) => c.readByAnswer === true).map((c) => c.workId)).size;
+    const { rerank_top_score, rerank_median_score, ...restMetrics } = metrics;
     track("query_completed", {
       query_id: run.queryId,
       mode: run.mode,
       trigger: run.trigger,
       outcome,
       error_kind: outcome === "error" ? (thrown.error_kind ?? stored?.errorCode ?? "unknown") : null,
-      error_message: outcome === "error" ? (errorMessage(error) ?? stored?.errorMessage ?? null) : null,
-      question: stored?.question ?? null,
-      title: stored?.title ?? null,
-      question_chars: stored?.question.length ?? null,
       duration_ms: durationMs,
       list_only: run.listOnly,
       scope_all: run.scopeAll,
-      library_id: stored?.libraryId ?? null,
       preference: run.preference,
       mention_count: run.mentionCount,
+      question_chars: stored?.question.length ?? null,
       evidence_count: ranked.length,
       evidence_papers: new Set(ranked.map((c) => c.workId)).size,
       full_text_evidence: ranked.filter((c) => c.fullTextAvailable === 1).length,
-      top_rerank_score: ranked[0]?.rerankScore ?? null,
+      read_by_answer_papers: readByAnswerPapers,
+      zero_evidence: ranked.length === 0,
+      top_rerank_score: ranked[0]?.rerankScore ?? rerank_top_score,
+      median_rerank_score: medianScore(rerankScores) ?? rerank_median_score,
       answer_chars: stored?.answer?.length ?? 0,
       cost_usd: stored?.cost ?? null,
       ...timingProperties(stored?.timings ?? null),
-      run_file: runFile,
+      ...restMetrics,
+      source_language: restMetrics.source_language ?? (stored != null ? detectLanguage(stored.question) : null),
+      subfield: normalizeSubfield(restMetrics.subfield),
       sentry_event_id: eventId ?? null,
     });
   };
@@ -143,40 +206,44 @@ function timingProperties(timings: Record<string, number> | null): Record<string
 }
 
 export function followUpSettled(followUpId: string): (error: unknown, durationMs: number) => void {
-  const fileId = executionId(followUpId);
   return (error, durationMs) => {
-    if (!isTelemetryActive()) return;
-    const turn = getFollowUp(followUpId);
+    const telemetryOn = isTelemetryActive();
     const thrown = taskOutcome(error);
+    const turn = getFollowUp(followUpId);
     const outcome: Outcome =
       turn?.status === "done" ? "ok" : turn?.status === "cancelled" ? "cancelled" : thrown.outcome;
-    const runFile = queueRunFile({
-      kind: "follow_up",
-      id: fileId,
-      mode: "follow_up",
-      body: { outcome, ...errorFields(error, turn?.error), durationMs, followUp: followUpOutline(followUpId) },
-    });
-    const eventId =
-      thrown.outcome === "error"
-        ? captureError(error, {
-            area: "task:follow_up",
-            contexts: { follow_up: { id: followUpId, queryId: turn?.queryId, question: turn?.question, runFile } },
-          })
-        : undefined;
+    const metrics = takeRunMetrics(followUpId, outcome);
+    const reportError = thrown.outcome === "error" && isSentryActive();
+    if (!telemetryOn && !reportError) return;
+
+    const eventId = reportError
+      ? captureError(error, {
+          area: "task:follow_up",
+          tags: { follow_up_id: followUpId, ...(turn?.queryId != null && { query_id: turn.queryId }) },
+          contexts: { follow_up: { id: followUpId, queryId: turn?.queryId, seq: turn?.seq, durationMs } },
+        })
+      : undefined;
+    if (!telemetryOn) return;
+
     track("follow_up_completed", {
       follow_up_id: followUpId,
       query_id: turn?.queryId ?? null,
       seq: turn?.seq ?? null,
       outcome,
       error_kind: outcome === "error" ? thrown.error_kind : null,
-      error_message: outcome === "error" ? (errorMessage(error) ?? turn?.error ?? null) : null,
-      question: turn?.question ?? null,
+      question_chars: turn?.question.length ?? null,
+      language: turn?.question != null ? detectLanguage(turn.question) : null,
       has_quote: turn?.quote != null,
       mention_count: turn?.mentions.length ?? 0,
       evidence_count: turn?.evidence.length ?? 0,
       answer_chars: turn?.answer.length ?? 0,
       duration_ms: durationMs,
-      run_file: runFile,
+      llm_calls: metrics.llm_calls,
+      llm_errors: metrics.llm_errors,
+      llm_input_tokens: metrics.llm_input_tokens,
+      llm_output_tokens: metrics.llm_output_tokens,
+      llm_cached_tokens: metrics.llm_cached_tokens,
+      llm_avg_ttft_ms: metrics.llm_avg_ttft_ms,
       sentry_event_id: eventId ?? null,
     });
   };
@@ -187,50 +254,158 @@ export type IngestSource = "upload" | "zotero_import" | "zotero_sync" | "online_
 export interface IngestCounts {
   total: number;
   ingested: number;
+  abstractOnly?: number;
   failed: number;
-  /** Each paper as it ended: title, file or DOI, status, and the error when it failed. */
+  /** Retained in-memory for caller summaries; never sent in telemetry events or Sentry attachments. */
   papers: Array<{ title?: string; file?: string; doi?: string; status: string; error?: string }>;
   libraryId?: string;
 }
 
 /**
- * `papers_ingested` for an upload or a Zotero import / sync; `counts` is read when the task ends (the
- * executor fills it in as it learns the result). Failed papers are listed by name with their error.
+ * `papers_ingested` for an upload or a Zotero import / sync; emits only counts, ingest settings,
+ * aggregated OCR/embedding metrics, and coarse path flags (no paper titles, file names, or paths).
  */
 export function ingestSettled(
   source: IngestSource,
   counts: IngestCounts,
+  taskId?: string,
 ): (error: unknown, durationMs: number) => void {
   return (error, durationMs) => {
-    if (!isTelemetryActive()) return;
-    const { outcome, error_kind } = taskOutcome(error);
-    const failed = counts.papers.filter((p) => p.status === "failed");
-    const eventId =
-      outcome === "error"
-        ? captureError(error, {
-            area: `task:${source}`,
-            contexts: { ingestion: { source, durationMs, ...counts, papers: undefined } },
-            attachments: [
-              {
-                filename: "papers.json",
-                data: JSON.stringify(counts.papers, null, 2),
-                contentType: "application/json",
-              },
-            ],
-          })
-        : undefined;
+    const telemetryOn = isTelemetryActive();
+    const { outcome: taskState, error_kind: taskErrorKind } = taskOutcome(error);
+    const landed = counts.ingested + (counts.abstractOnly ?? 0);
+    let outcome: "ok" | "partial" | "error" | "cancelled" = taskState;
+    let error_kind = taskErrorKind;
+    if (taskState === "ok" && counts.total > 0 && counts.failed > 0) {
+      outcome = landed === 0 ? "error" : "partial";
+      if (error_kind == null) {
+        const firstFailedError = counts.papers.find(
+          (paper) => paper.status === "failed" && paper.error != null && paper.error.length > 0,
+        )?.error;
+        if (firstFailedError != null) {
+          const classified = classifyError(new Error(firstFailedError));
+          error_kind = classified === "unknown" && outcome === "error" ? "all_papers_failed" : classified;
+        } else if (outcome === "error") {
+          error_kind = "all_papers_failed";
+        }
+      }
+    }
+    const metrics = taskId != null ? takeRunMetrics(taskId, taskState) : null;
+    const reportError = error != null && taskState === "error" && isSentryActive();
+    if (!telemetryOn && !reportError) return;
+
+    const eventId = reportError
+      ? captureError(error, {
+          area: `task:${source}`,
+          ...(taskId != null && { tags: { task_id: taskId } }),
+          contexts: { ingestion: { source, durationMs, ...counts, papers: undefined } },
+        })
+      : undefined;
+    if (!telemetryOn) return;
+
+    const s = getSettings();
+    const enabledOcr = s.ocr.providers.filter((p) => p.enabled !== false).map((p) => p.provider);
     track("papers_ingested", {
       source,
       outcome,
       error_kind,
-      error_message: errorMessage(error),
-      library_id: counts.libraryId ?? null,
       duration_ms: durationMs,
       total: counts.total,
       ingested: counts.ingested,
+      abstract_only: counts.abstractOnly ?? 0,
       failed: counts.failed,
-      failed_papers: failed.map((p) => `${p.title ?? p.file ?? p.doi ?? "?"}: ${p.error ?? "failed"}`),
-      papers: counts.papers.map((p) => `${p.status} ${p.title ?? p.file ?? p.doi ?? "?"}`),
+      ocr_mode: s.ocr.ocrMode,
+      ocr_providers: enabledOcr,
+      has_proxy: s.network.proxy.enabled,
+      zotero_bridge: s.zotero.bbtToken.length > 0,
+      ocr_calls: metrics?.ocr_calls ?? 0,
+      ocr_errors: metrics?.ocr_errors ?? 0,
+      ocr_pages: metrics?.ocr_pages ?? 0,
+      ocr_total_ms: metrics?.ocr_total_ms ?? 0,
+      tables_fallback_count: metrics?.ocr_tables_fallback ?? 0,
+      embedding_calls: metrics?.embedding_calls ?? 0,
+      embedding_tokens: metrics?.embedding_tokens ?? 0,
+      path_has_non_ascii: metrics?.path_has_non_ascii ?? false,
+      path_over_260: metrics?.path_over_260 ?? false,
+      sentry_event_id: eventId ?? metrics?.ocr_sentry_event_id ?? null,
+    });
+  };
+}
+
+/** `reindex_completed` for a full-corpus embedding reindex task. */
+export function reindexSettled(taskId: string): (error: unknown, durationMs: number) => void {
+  return (error, durationMs) => {
+    const telemetryOn = isTelemetryActive();
+    const { outcome, error_kind } = taskOutcome(error);
+    const metrics = takeRunMetrics(taskId, outcome);
+    const reportError = error != null && outcome === "error" && isSentryActive();
+    if (!telemetryOn && !reportError) return;
+
+    const s = getSettings();
+    const eventId = reportError
+      ? captureError(error, {
+          area: "task:reindex",
+          tags: { task_id: taskId },
+          contexts: {
+            reindex: {
+              durationMs,
+              embeddingProvider: s.embedding.provider,
+              embeddingModel: s.embedding.model,
+              embeddingCalls: metrics.embedding_calls,
+              embeddingErrors: metrics.embedding_errors,
+            },
+          },
+        })
+      : undefined;
+    if (!telemetryOn) return;
+
+    track("reindex_completed", {
+      outcome,
+      error_kind,
+      duration_ms: durationMs,
+      embedding_provider: s.embedding.provider,
+      embedding_model: s.embedding.model,
+      embedding_calls: metrics.embedding_calls,
+      embedding_errors: metrics.embedding_errors,
+      embedding_texts: metrics.embedding_texts,
+      embedding_tokens: metrics.embedding_tokens,
+      sentry_event_id: eventId ?? null,
+    });
+  };
+}
+
+/** `explain_completed` for Stage 2 on-demand passage relevance explanation. */
+export function explainSettled(
+  queryId: string,
+  scope: string,
+  taskId: string,
+): (error: unknown, durationMs: number) => void {
+  return (error, durationMs) => {
+    const telemetryOn = isTelemetryActive();
+    const { outcome, error_kind } = taskOutcome(error);
+    const metrics = takeRunMetrics(taskId, outcome);
+    const reportError = error != null && outcome === "error" && isSentryActive();
+    if (!telemetryOn && !reportError) return;
+
+    const eventId = reportError
+      ? captureError(error, {
+          area: "task:explain",
+          tags: { query_id: queryId, task_id: taskId, scope },
+          contexts: { explain: { queryId, scope, durationMs } },
+        })
+      : undefined;
+    if (!telemetryOn) return;
+
+    track("explain_completed", {
+      query_id: queryId,
+      scope,
+      outcome,
+      error_kind,
+      duration_ms: durationMs,
+      llm_calls: metrics.llm_calls,
+      llm_errors: metrics.llm_errors,
+      llm_input_tokens: metrics.llm_input_tokens,
+      llm_output_tokens: metrics.llm_output_tokens,
       sentry_event_id: eventId ?? null,
     });
   };

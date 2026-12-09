@@ -6,6 +6,8 @@ import { createObserverSseResponse, type SseWriter } from "@/Lib/Pipeline/SSE";
 import { startBackgroundTask, isTaskRunning, attachObserver, detachObserver } from "@/Lib/Pipeline/TaskRegistry";
 import { getQueryStatus } from "@/Services/Query/QueryRepository";
 import { explainSavedPassages, explainTaskId } from "@/Services/Query/RunRationale";
+import { initRunMetrics } from "@/Lib/Telemetry/RunAccumulator";
+import { explainSettled } from "@/Services/Telemetry/Runs";
 import { explainQueryBodySchema } from "@/Types/Query";
 
 export const queryExplainRoute = new Hono();
@@ -41,9 +43,11 @@ queryExplainRoute.post(
           attachObserver(taskId, observer);
           return;
         }
+        initRunMetrics(taskId);
         startBackgroundTask(taskId, (write, signal) => explainSavedPassages({ queryId, scope, write, signal }), {
           observer,
           buffer: true,
+          onSettled: explainSettled(queryId, scope, taskId),
         });
       },
       () => {

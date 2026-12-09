@@ -8,6 +8,7 @@ import {
 } from "@/Types/Domain";
 import { databaseEvidenceSchema, type DatabaseEvidence, type DatabaseHandoff } from "@/Types/Database";
 import type { DomainReference } from "@/Types/DomainReference";
+import { queryDomainSchema } from "@/Types/Query";
 import { RESEARCH_PLAN_CHECKPOINT } from "@/Types/ResearchPlan";
 import { MAX_BOXES_PER_REPORT } from "@/Lib/Report/CalloutBoxes";
 
@@ -57,6 +58,8 @@ export const coordinatorTodoOutputSchema = z.object({
   searchQueries: z.array(z.string()),
   preferredDatabases: z.array(z.string()).optional(),
   coverageDimensions: z.array(z.string()).optional(),
+  domain: z.string().optional(),
+  subfield: z.string().optional(),
 });
 
 /** Structured finding with optional stance and study type */
@@ -582,6 +585,8 @@ export type ResearchTask = z.infer<typeof researchTaskSchema>;
 export const decompositionResultSchema = z.object({
   subQuestions: z.array(researchTaskSchema),
   overallStrategy: z.string(),
+  domain: queryDomainSchema.optional(),
+  subfield: z.string().optional(),
 });
 export type DecompositionResult = z.infer<typeof decompositionResultSchema>;
 

@@ -566,44 +566,57 @@ export function isTracingRecorded(): boolean {
   return isTracingEnabled() || tracingForTelemetry;
 }
 
-/** The traces of runs still in memory, by run ID, until telemetry takes them for the run file. */
-const recentTraces = new Map<string, Tracer>();
+interface TraceSnapshot {
+  analysis: TraceAnalysis;
+  perfetto: { traceEvents: unknown[] };
+}
+
+/** Frozen trace snapshots kept in memory by run ID so delayed feedback uploads preserve exact run durations. */
+const recentTraces = new Map<string, TraceSnapshot>();
 const MAX_RECENT_TRACES = 20;
 
-/** Keep a finished run's tracer for its run file (and write trace files when `TRACE=1`). */
+/** Freeze a finished run's trace for telemetry/feedback (and write trace files when `TRACE=1`). */
 export function finishTrace(queryId: string, tracer: Tracer): void {
+  let snapshot: TraceSnapshot | undefined;
   if (tracingForTelemetry && tracer.getSpans().length > 0) {
-    recentTraces.set(queryId, tracer);
+    snapshot = { analysis: tracer.exportAnalysis(), perfetto: tracer.exportPerfetto() };
+    recentTraces.set(queryId, snapshot);
     while (recentTraces.size > MAX_RECENT_TRACES) {
       const oldest = recentTraces.keys().next().value;
       if (oldest == null) break;
       recentTraces.delete(oldest);
     }
   }
-  if (isTracingEnabled()) writeTraceFiles(queryId, tracer);
+  if (isTracingEnabled()) writeTraceFiles(queryId, tracer, snapshot);
 }
 
 /** A finished run's trace, once: its analysis and Perfetto events. */
-export function takeTrace(queryId: string): { analysis: TraceAnalysis; perfetto: { traceEvents: unknown[] } } | null {
-  const tracer = recentTraces.get(queryId);
-  if (tracer == null) return null;
+export function takeTrace(queryId: string): TraceSnapshot | null {
+  const snapshot = recentTraces.get(queryId);
+  if (snapshot == null) return null;
   recentTraces.delete(queryId);
-  return { analysis: tracer.exportAnalysis(), perfetto: tracer.exportPerfetto() };
+  return snapshot;
+}
+
+/** Read a finished run's frozen in-memory trace without deleting it (used when attaching trace to opt-in feedback). */
+export function peekTrace(queryId: string): TraceSnapshot | null {
+  return recentTraces.get(queryId) ?? null;
 }
 
 export function inferPipelineKind(name: string): SpanKind {
-  if (name === "planning" || name === "answering") return "llm";
+  if (name === "planning" || name === "answering" || name === "explaining") return "llm";
   if (name === "reranking") return "reranker";
   if (name.includes("retrieval") || name.includes("fts") || name.includes("ann")) return "retriever";
   return "chain";
 }
 
-export function writeTraceFiles(queryId: string, tracer: Tracer): void {
+export function writeTraceFiles(queryId: string, tracer: Tracer, snapshot?: TraceSnapshot): void {
   if (tracer.getSpans().length === 0) return;
   try {
     mkdirSync(TRACES_DIR, { recursive: true });
-    const perfetto = JSON.stringify(tracer.exportPerfetto(), null, 2);
-    const analysis = JSON.stringify(tracer.exportAnalysis(), null, 2);
+    const resolved = snapshot ?? { analysis: tracer.exportAnalysis(), perfetto: tracer.exportPerfetto() };
+    const perfetto = JSON.stringify(resolved.perfetto, null, 2);
+    const analysis = JSON.stringify(resolved.analysis, null, 2);
     writeFileSync(join(TRACES_DIR, `${queryId}.trace.json`), perfetto);
     writeFileSync(join(TRACES_DIR, `${queryId}.trace-analysis.json`), analysis);
     log.info({ module: "Tracer" }, `Trace files written: ${TRACES_DIR}/${queryId}.trace*.json`);

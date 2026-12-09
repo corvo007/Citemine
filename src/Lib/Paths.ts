@@ -157,7 +157,7 @@ function isSameOrInside(candidate: string, ancestor: string): boolean {
   return check(candidate, ancestor) || check(resolveRealPath(candidate), resolveRealPath(ancestor));
 }
 
-function detectCloudSyncProvider(targetDir: string): string | null {
+export function detectCloudSyncProvider(targetDir: string): string | null {
   for (const [pattern, name] of CLOUD_SYNC_PATTERNS) {
     if (pattern.test(targetDir)) return name;
   }
@@ -282,6 +282,11 @@ export function resolveDataDir(): string {
 export function resetActiveDataDirCacheForTest(): void {
   cachedProcessDataDir = null;
   cachedInstallDirForDataDir = null;
+}
+
+/** Whether `dataDir` differs from the default resolved directory for this runtime mode. */
+export function isCustomDataDir(dataDir: string): boolean {
+  return resolve(dataDir) !== resolve(defaultDataDir());
 }
 
 function resourceRoot(): string {

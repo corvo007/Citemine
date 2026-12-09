@@ -58,8 +58,9 @@ Organize 3-8 focused sub-questions in a progressive easy-to-deep arc drawing fro
 
 Call \`manage_todo(plan)\` with 3-8 items, then \`manage_todo(check)\` each with:
 \`\`\`json
-{"subQuestion": "What are the effects of X on Y?", "searchQueries": ["X Y systematic review", "X Y experimental evidence"], "coverageDimensions": ["efficacy", "limitations"]}
+{"subQuestion": "What are the effects of X on Y?", "searchQueries": ["X Y systematic review", "X Y experimental evidence"], "coverageDimensions": ["efficacy", "limitations"], "domain": "biomedical", "subfield": "oncology"}
 \`\`\`
+Include \`domain\` (\`"biomedical"\` | \`"life_sciences"\` | \`"chemistry"\` | \`"physics"\` | \`"cs_math"\` | \`"engineering"\` | \`"social_humanities"\` | \`"interdisciplinary"\`) and a concise 1-3 word lowercase English \`subfield\` tag (no proper nouns/entities) on your first completed item.
 
 Current year: ${currentYear()}.
 

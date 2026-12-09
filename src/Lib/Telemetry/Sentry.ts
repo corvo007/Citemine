@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { parseEnvelope, serializeEnvelope, type Envelope } from "@sentry/core";
 import { z } from "zod";
-import { scrubAttributes, scrubEvent, redactor } from "@/Lib/Telemetry/Scrub";
+import { scrubAttributes, scrubEvent, scrubSentryText } from "@/Lib/Telemetry/Scrub";
 
 /**
  * Crash reports to Sentry, with what explains them: the stack's source lines, the breadcrumbs the daemon's log wrote before the error (every pipeline step, provider attempt and
@@ -44,19 +44,21 @@ export function initSentry(options: SentryInitOptions): void {
       Sentry.contextLinesIntegration({ frameContextLines: 7 }),
       Sentry.extraErrorDataIntegration({ depth: 5 }),
       Sentry.zodErrorsIntegration(),
-      Sentry.childProcessIntegration({ includeChildProcessArgs: true }),
+      Sentry.childProcessIntegration({ includeChildProcessArgs: false }),
       Sentry.workerThreadsIntegration(),
       Sentry.modulesIntegration(),
     ],
     dataCollection: {
       userInfo: true,
       cookies: false,
-      httpHeaders: true,
-      httpBodies: ["incomingRequest"],
-      urlQueryParams: true,
-      genAI: { inputs: true, outputs: true },
-      mcp: { inputs: true, outputs: true },
-      databaseQueryData: true,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+      genAI: { inputs: false, outputs: false },
+      mcp: { inputs: false, outputs: false },
+      databaseQueryData: false,
+      queues: false,
+      stackFrameVariables: false,
       frameContextLines: 7,
     },
     // Sentry Logs are on by default in v11; the daemon's warnings and errors reach them through LogBridge
@@ -66,7 +68,7 @@ export function initSentry(options: SentryInitOptions): void {
         ? null
         : {
             ...log,
-            message: redactor()(String(log.message)),
+            message: scrubSentryText(String(log.message)),
             ...(log.attributes != null && { attributes: scrubAttributes(log.attributes) }),
           },
     beforeSend: (event) => {
@@ -104,10 +106,9 @@ export function sentryCapture(error: unknown, context: CaptureContext = {}): str
     if (context.level != null) scope.setLevel(context.level);
     for (const [name, value] of Object.entries(context.contexts ?? {})) scope.setContext(name, value);
     // Attachments are added after beforeSend, which never sees them: cleaned here, the one place they enter.
-    const redact = redactor();
     for (const attachment of context.attachments ?? []) {
       scope.addAttachment(
-        typeof attachment.data === "string" ? { ...attachment, data: redact(attachment.data) } : attachment,
+        typeof attachment.data === "string" ? { ...attachment, data: scrubSentryText(attachment.data) } : attachment,
       );
     }
     return Sentry.captureException(error);

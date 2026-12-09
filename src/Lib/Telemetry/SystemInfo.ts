@@ -5,7 +5,7 @@ import { log } from "@/Lib/Logger";
 import { resolveDataDir } from "@/Lib/Paths";
 import { sentrySetScope } from "@/Lib/Telemetry/Sentry";
 import { setNativeCrashTags } from "@/Lib/Native/CrashReporting";
-import { isTelemetryActive, track } from "@/Lib/Telemetry/Telemetry";
+import { isSentryActive, isTelemetryActive, track } from "@/Lib/Telemetry/Telemetry";
 import type { EventProperties, LocalSystemInfo } from "@/Types/Telemetry";
 
 /**
@@ -115,21 +115,23 @@ export function machineSummary(): MachineSummary {
   };
 }
 
-/** `system_info` and the Sentry scope, once telemetry is on. */
+/** `system_info` while usage telemetry is on, and Sentry/native crash scope while Sentry is active. */
 export function reportMachine(): void {
-  if (!isTelemetryActive()) return;
+  if (!isTelemetryActive() && !isSentryActive()) return;
   const machine = machineSummary();
   track("system_info", { ...machine });
-  sentrySetScope(
-    {
-      os_product: machine.os_product,
-      translated: String(machine.translated),
-      virtual_machine: machine.virtual_machine ?? "unknown",
-      memory_gb: String(machine.memory_gb),
-    },
-    { machine: { ...machine } },
-  );
-  setNativeCrashTags({ os_product: machine.os_product, cpu_model: machine.cpu_model ?? "unknown" });
+  if (isSentryActive()) {
+    sentrySetScope(
+      {
+        os_product: machine.os_product,
+        translated: String(machine.translated),
+        virtual_machine: machine.virtual_machine ?? "unknown",
+        memory_gb: String(machine.memory_gb),
+      },
+      { machine: { ...machine } },
+    );
+    setNativeCrashTags({ os_product: machine.os_product, cpu_model: machine.cpu_model ?? "unknown" });
+  }
 }
 
 /**
@@ -151,7 +153,7 @@ export function reportLocalExtractionSystem(info: LocalSystemInfo): void {
     { module: "LocalExtractor", layout: info.layoutBackend, table: info.tableBackend, features, gpus },
     `Local extraction on ${info.layoutBackend ?? "?"} (layout) / ${info.tableBackend ?? "?"} (tables)`,
   );
-  if (!isTelemetryActive()) return;
+  if (!isTelemetryActive() && !isSentryActive()) return;
   const properties: EventProperties = {
     layout_backend: info.layoutBackend,
     layout_fallback_reason: info.layoutFallbackReason,
@@ -163,12 +165,14 @@ export function reportLocalExtractionSystem(info: LocalSystemInfo): void {
     gpus,
   };
   track("local_extraction_system", properties);
-  const tags = {
-    layout_backend: info.layoutBackend ?? "none",
-    table_backend: info.tableBackend ?? "none",
-    gpu: graphics[0]?.name ?? "none",
-    cpu_avx2: String(info.cpu["avx2"] ?? "n/a"),
-  };
-  sentrySetScope(tags, { local_extraction: { ...properties } });
-  setNativeCrashTags(tags);
+  if (isSentryActive()) {
+    const tags = {
+      layout_backend: info.layoutBackend ?? "none",
+      table_backend: info.tableBackend ?? "none",
+      gpu: graphics[0]?.name ?? "none",
+      cpu_avx2: String(info.cpu["avx2"] ?? "n/a"),
+    };
+    sentrySetScope(tags, { local_extraction: { ...properties } });
+    setNativeCrashTags(tags);
+  }
 }

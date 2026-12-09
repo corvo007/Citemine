@@ -187,6 +187,8 @@ export const queryPlanSchema = z.object({
   nativeRetrievalConcepts: z.array(z.array(z.string())).optional(),
   /** Inferred academic domain — drives search provider selection */
   domain: queryDomainSchema.optional(),
+  /** Specific non-enumerated research subfield for telemetry classification */
+  subfield: z.string().optional(),
 });
 export type QueryPlan = z.infer<typeof queryPlanSchema>;
 

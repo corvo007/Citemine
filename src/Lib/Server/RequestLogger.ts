@@ -12,7 +12,7 @@ import { recordApiRequest } from "@/Lib/Telemetry/Telemetry";
 import { clientKindSchema, type ClientKind } from "@/Types/Telemetry";
 
 /** The client a request came from: CLI and MCP name themselves; a page is told apart by the desktop shell's user agent. */
-function clientKind(c: Context): ClientKind {
+export function clientKind(c: Context): ClientKind {
   const declared = clientKindSchema.safeParse(c.req.header("x-citemine-client"));
   if (declared.success) return declared.data;
   const agent = c.req.header("user-agent") ?? "";
@@ -74,15 +74,16 @@ export async function requestLoggerMiddleware(c: Context, next: Next): Promise<R
       throw err;
     } finally {
       const durationMs = Math.round(performance.now() - start);
+      const route = routeLabel(c);
       if (c.req.path.startsWith("/api/") && !c.req.path.startsWith("/api/telemetry") && c.req.method !== "OPTIONS") {
-        recordApiRequest(clientKind(c), routeLabel(c), status, durationMs);
+        recordApiRequest(clientKind(c), route, status, durationMs);
       }
       if (status >= 500) {
-        log.error({ status, durationMs }, "request failed");
+        log.error({ status, durationMs, route }, `request failed: ${route} -> ${status} (${durationMs}ms)`);
       } else if (status === 499) {
         log.debug({ status, durationMs }, "client closed request");
       } else if (status >= 400) {
-        log.warn({ status, durationMs }, "request error");
+        log.warn({ status, durationMs, route }, `request error: ${route} -> ${status} (${durationMs}ms)`);
       } else if (!QUIET_POLL_PATHS.has(c.req.path)) {
         log.info({ status, durationMs }, "request complete");
       }

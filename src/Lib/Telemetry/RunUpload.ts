@@ -5,18 +5,17 @@ import { log } from "@/Lib/Logger";
 import { resolveTelemetryDir } from "@/Lib/Paths";
 import { isTelemetryDebug, telemetryDisabledByEnv, telemetryKeys } from "@/Lib/Telemetry/Config";
 import { redactor, scrubJson, type Json } from "@/Lib/Telemetry/Scrub";
-import { releaseName } from "@/Lib/Telemetry/Telemetry";
+import { activeSessionId, releaseName } from "@/Lib/Telemetry/Telemetry";
 import { ensureInstallId } from "@/Lib/Telemetry/State";
 import type { RunKind } from "@/Types/Telemetry";
 
 /**
- * Files for the run collector (collector/, a Cloudflare Worker that writes to R2), gzipped JSON:
+ * Opt-in feedback files for the run collector (collector/, a Cloudflare Worker that writes to R2),
+ * gzipped JSON:
  *
- * - a run file for each finished search, Deep Research run and follow-up, while telemetry is on: the
- *   question, plan, papers found with their scores, timings and the pipeline trace, without the answer,
- *   the report or passage text;
- * - a feedback file when the user rates a result, telemetry on or off: the rating and the whole run,
- *   answer, report and evidence passages included, linked to the run files by the run's ID.
+ * - Sent only when the user actively rates a result and submits feedback: the rating, the whole run
+ *   (answer, report, evidence passages, DR event log, and in-memory pipeline trace). Default silent
+ *   `query` / `follow_up` run uploads are disabled; non-identifying pipeline summaries go to Mixpanel.
  *
  * The open-source client holds no storage credential: the collector checks the file and the install ID
  * and writes it. Credentials are taken out first. Files wait in `<telemetryDir>/telemetry-outbox/` until the
@@ -86,7 +85,16 @@ export function queueRunFile(file: RunFile): string | null {
     const installId = ensureInstallId();
     const key = `${file.mode}/${new Date().toISOString().slice(0, 10)}/${installId}/${file.id}.json.gz`;
     const body = scrubJson(
-      { schema: 1, release: releaseName(), installId, kind: file.kind, id: file.id, key, run: file.body },
+      {
+        schema: 1,
+        release: releaseName(),
+        installId,
+        sessionId: activeSessionId(),
+        kind: file.kind,
+        id: file.id,
+        key,
+        run: file.body,
+      },
       redactor(),
     );
     const gz = gzipSync(Buffer.from(JSON.stringify(body), "utf8"));

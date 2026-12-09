@@ -29,8 +29,10 @@ import { runIngestionPipeline } from "@/Services/Ingestion/IngestionPipeline";
 import { fromStoredLocation, STAGING_DIRS } from "@/Services/Ingestion/ContentStore";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { logOperation } from "@/Lib/Server/RequestLogger";
+import { initRunMetrics, recordRunPath } from "@/Lib/Telemetry/RunAccumulator";
 import { ingestSettled, type IngestCounts } from "@/Services/Telemetry/Runs";
 import { fileResponse } from "@/Lib/Server/FileResponse";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename, join, resolve, relative } from "node:path";
@@ -328,9 +330,33 @@ papersRoute.post(
       });
     }
 
-    const result = await ingestPapers(papers, libraryId, undefined, c.req.raw.signal);
-    if (result.embedFailed === true) {
-      log.warn({ module: "Library" }, `ingest embed failed: ${result.embedError}`);
+    const startedAt = Date.now();
+    const taskId = `mcp-ingest:${randomUUID()}`;
+    initRunMetrics(taskId);
+    const counts: IngestCounts = {
+      total: papers.length,
+      ingested: 0,
+      failed: 0,
+      papers: [],
+      libraryId,
+    };
+    let caughtError: unknown = null;
+    let result: Awaited<ReturnType<typeof ingestPapers>>;
+    try {
+      result = await runWithLogContext({ taskId }, () => ingestPapers(papers, libraryId, undefined, c.req.raw.signal));
+      counts.ingested = result.ingested.length + result.skipped.length;
+      counts.failed = result.failed.length;
+      for (const f of result.failed) {
+        counts.papers.push({ doi: f.doi ?? undefined, status: "failed", error: f.reason });
+      }
+      if (result.embedFailed === true) {
+        log.warn({ module: "Library" }, `ingest embed failed: ${result.embedError}`);
+      }
+    } catch (err) {
+      caughtError = err;
+      throw err;
+    } finally {
+      ingestSettled("mcp", counts, taskId)(caughtError, Date.now() - startedAt);
     }
 
     const allIds = [...result.ingested, ...result.skipped];
@@ -504,7 +530,14 @@ papersRoute.post(
     logOperation("Ingestion", "start", { taskId, fileCount: files.length, libraryId });
 
     // Run ingestion in background
-    const counts: IngestCounts = { total: items.length, ingested: 0, failed: 0, papers: [], libraryId };
+    const counts: IngestCounts = {
+      total: items.length,
+      ingested: 0,
+      abstractOnly: 0,
+      failed: 0,
+      papers: [],
+      libraryId,
+    };
     const ingest = async (write: SseWriter, signal: AbortSignal) =>
       runWithLogContext({ taskId, libraryId }, async () => {
         write("status", { step: "ingesting", detail: `Processing ${items.length} PDF(s)`, taskId });
@@ -531,7 +564,8 @@ papersRoute.post(
           logOperation("Ingestion", "success", summary);
         }
 
-        counts.ingested = summary.ingested + summary.abstractOnly;
+        counts.ingested = summary.ingested;
+        counts.abstractOnly = summary.abstractOnly;
         counts.failed = summary.failed;
         counts.papers = results.map((r, i) => ({
           file: items[i]?.label,
@@ -543,7 +577,9 @@ papersRoute.post(
         const payload: UploadResultEvent = { ...summary, results };
         write("upload_result", payload);
       });
-    startBackgroundTask(taskId, ingest, { onSettled: ingestSettled("upload", counts) });
+    initRunMetrics(taskId);
+    for (const item of items) recordRunPath(taskId, item.label);
+    startBackgroundTask(taskId, ingest, { onSettled: ingestSettled("upload", counts, taskId) });
 
     // Return SSE as first observer
     let observerWrite: SseWriter | undefined;

@@ -60,7 +60,7 @@ export async function initLogger(opts: {
   // Multistream: both terminal and file receive all messages.
   // baseLogger level is 'debug' so the file captures everything;
   // terminal stream filtering is handled by SplitTransport + pino-pretty.
-  // The third stream feeds crash reports (breadcrumbs, Sentry Logs); it does nothing while telemetry is off.
+  // The third stream feeds crash reports (breadcrumbs, Sentry Logs); it does nothing while Sentry is off.
   const streams = pino.multistream([
     { stream: terminalStream, level: level as pino.Level },
     { stream: fileStream, level: "debug" as pino.Level },

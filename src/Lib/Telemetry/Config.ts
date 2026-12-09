@@ -1,9 +1,9 @@
 /**
- * Where telemetry goes and what turns it off. The Sentry DSN and Mixpanel token are injected only into
- * official release builds (esbuild `define`, from CI secrets), so a copy built from source, `yarn dev` and
- * a self-built Docker image send nothing. Both values are public by design (Sentry: a DSN only accepts
- * events; Mixpanel: the project token "is not a secret"), but keeping them out of the source keeps
- * forks from reporting into this project.
+ * Where telemetry and Sentry crash reporting go and what turns them off. The Sentry DSN, Mixpanel token,
+ * and run collector URL are injected only into official release builds (esbuild `define`, from CI secrets),
+ * so a copy built from source, `yarn dev` and a self-built Docker image send nothing. Both values are public
+ * by design (Sentry: a DSN only accepts events; Mixpanel: the project token "is not a secret"), but keeping
+ * them out of the source keeps forks from reporting into this project.
  */
 
 export interface TelemetryKeys {
@@ -39,12 +39,15 @@ export function isTelemetryDebug(): boolean {
   return process.env["CITEMINE_TELEMETRY_DEBUG"] === "1";
 }
 
-/** This build sends somewhere: it carries keys, or debug mode prints what it would send. */
+/** This build sends usage telemetry (events or run files): it carries keys, or debug mode prints what it would send. */
 export function isTelemetryConfigured(): boolean {
   const keys = telemetryKeys();
-  return (
-    isTelemetryDebug() || keys.sentryDsn.length > 0 || keys.mixpanelToken.length > 0 || keys.runCollectorUrl.length > 0
-  );
+  return isTelemetryDebug() || keys.mixpanelToken.length > 0 || keys.runCollectorUrl.length > 0;
+}
+
+/** This build sends Sentry error/crash reports: it carries a Sentry DSN, or debug mode prints reports to stderr. */
+export function isSentryConfigured(): boolean {
+  return isTelemetryDebug() || telemetryKeys().sentryDsn.length > 0;
 }
 
 function truthy(value: string | undefined): boolean {
@@ -53,11 +56,16 @@ function truthy(value: string | undefined): boolean {
   return v.length > 0 && v !== "0" && v !== "false";
 }
 
-/** The variable a person sets to turn telemetry off, whatever the switch says. */
+/** The variable a person sets to turn usage telemetry off, whatever the switch says. */
 export const TELEMETRY_OPT_OUT_VARIABLE = "CITEMINE_TELEMETRY_DISABLED";
 
-/** The environment variable that turns telemetry off whatever the user chose, or null; CI runs are never a user. */
+/** The environment variable that turns usage telemetry off whatever the user chose, or null; CI runs are never a user. */
 export function telemetryDisabledByEnv(env: NodeJS.ProcessEnv = process.env): string | null {
   for (const name of [TELEMETRY_OPT_OUT_VARIABLE, "CI"]) if (truthy(env[name])) return name;
   return null;
+}
+
+/** Sentry stays on when the user turns usage telemetry off; only CI disables it. */
+export function isSentryDisabledByEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  return truthy(env["CI"]);
 }

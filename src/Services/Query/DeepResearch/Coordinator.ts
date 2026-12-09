@@ -28,6 +28,10 @@ import type { LlmProvider } from "@/Types/Settings";
 import type { Tracer } from "@/Lib/Pipeline/Tracer";
 import { DomainEvidenceStore } from "@/Services/Query/DeepResearch/DomainEvidenceStore";
 import { stripMarkdownFences } from "@/Services/Query/DeepResearch/Redecompose";
+import { queryDomainSchema } from "@/Types/Query";
+import { recordRunPlan } from "@/Lib/Telemetry/RunAccumulator";
+import { normalizeSubfield } from "@/Lib/Telemetry/Sanitize";
+import { detectLanguage } from "@/Lib/Query/LanguageDetect";
 
 // ── Coordinator ─────────────────────────────────────────────
 
@@ -104,7 +108,7 @@ export async function runCoordinator(
       ...warmupInstructions,
       ``,
       `# Phase 2: Decompose`,
-      `Create a todo plan with one item per sub-question. For each item, call manage_todo(check) with structured output containing: subQuestion, searchQueries, preferredDatabases (optional), coverageDimensions (optional).`,
+      `Create a todo plan with one item per sub-question. For each item, call manage_todo(check) with structured output containing: subQuestion, searchQueries, preferredDatabases (optional), coverageDimensions (optional), domain (optional), subfield (optional).`,
     ].join("\n"),
     tools: resolveTools(COORDINATOR_TOOLS),
     config,
@@ -118,11 +122,21 @@ export async function runCoordinator(
   emit("dr_agent_done", { agentId: ctx.agentId, stats: result.stats });
 
   const coordinatorHandoff = result.lastResponse?.text ?? "";
+  const sourceLanguage = detectLanguage(question);
+  const hasFilters = userFilters != null;
 
   // Primary path: extract tasks from todo completedOutputs
   if (result.todoState != null) {
-    const tasks = extractCoordinatorTasks(result.todoState);
-    if (tasks.length > 0) return { tasks, coordinatorHandoff };
+    const extracted = extractCoordinatorTasks(result.todoState);
+    if (extracted.tasks.length > 0) {
+      recordRunPlan(queryId, {
+        domain: extracted.domain,
+        subfield: extracted.subfield,
+        sourceLanguage,
+        hasFilters,
+      });
+      return { tasks: extracted.tasks, coordinatorHandoff };
+    }
   }
 
   // Fallback: parse decomposition from final text (strip markdown fences if present)
@@ -130,12 +144,21 @@ export async function runCoordinator(
     const raw = stripMarkdownFences(result.lastResponse.text);
     try {
       const parsed = decompositionResultSchema.safeParse(JSON.parse(jsonrepair(raw)));
-      if (parsed.success) return { tasks: parsed.data.subQuestions, coordinatorHandoff };
+      if (parsed.success) {
+        recordRunPlan(queryId, {
+          domain: parsed.data.domain,
+          subfield: normalizeSubfield(parsed.data.subfield),
+          sourceLanguage,
+          hasFilters,
+        });
+        return { tasks: parsed.data.subQuestions, coordinatorHandoff };
+      }
     } catch {
       /* JSON parse failure, fall through */
     }
   }
 
+  recordRunPlan(queryId, { sourceLanguage, hasFilters });
   log.warn({ module: "Coordinator" }, "Decomposition parse failed, using single sub-question");
   return {
     tasks: [researchTaskSchema.parse({ subQuestion: question, searchQueries: [question] })],
@@ -143,13 +166,26 @@ export async function runCoordinator(
   };
 }
 
-/** Extract ResearchTask[] from Coordinator's todo completedOutputs. */
-function extractCoordinatorTasks(todoState: TodoState): ResearchTask[] {
+/** Extract ResearchTask[] and classification metadata from Coordinator's todo completedOutputs. */
+function extractCoordinatorTasks(todoState: TodoState): {
+  tasks: ResearchTask[];
+  domain: ReturnType<typeof queryDomainSchema.parse> | undefined;
+  subfield: string | null;
+} {
   const tasks: ResearchTask[] = [];
+  let domain: ReturnType<typeof queryDomainSchema.parse> | undefined;
+  let subfield: string | null = null;
   for (const item of todoState.completedOutputs()) {
     if (item.status !== "done" || item.output == null) continue;
     const parsed = coordinatorTodoOutputSchema.safeParse(item.output);
     if (parsed.success) {
+      if (domain == null && parsed.data.domain != null) {
+        const d = queryDomainSchema.safeParse(parsed.data.domain);
+        if (d.success) domain = d.data;
+      }
+      if (subfield == null && parsed.data.subfield != null) {
+        subfield = normalizeSubfield(parsed.data.subfield);
+      }
       tasks.push(
         researchTaskSchema.parse({
           subQuestion: parsed.data.subQuestion,
@@ -164,5 +200,5 @@ function extractCoordinatorTasks(todoState: TodoState): ResearchTask[] {
       );
     }
   }
-  return tasks;
+  return { tasks, domain, subfield };
 }

@@ -12,6 +12,9 @@ import { resolveMetadataByDoi } from "@/Services/Ingestion/LocalMetadata";
 import { normalizeDoiIdentity } from "@/Lib/Paper/DoiIdentity";
 import { getSettings } from "@/Services/Settings";
 import { extensionDownloadProviderSchema } from "@/Types/ProviderSettings";
+import { runWithLogContext } from "@/Lib/Logger";
+import { initRunMetrics } from "@/Lib/Telemetry/RunAccumulator";
+import { ingestSettled, type IngestCounts } from "@/Services/Telemetry/Runs";
 
 export const browserRequestSchema = targetSchema.extend({
   /** The library the imported paper goes to; the popup sends the one the user picked. */
@@ -62,7 +65,11 @@ export function startBrowserImport(request: BrowserRequest, preferredConnectorId
   } as NonNullable<ReturnType<typeof jobs.get>>;
   jobs.set(id, job);
   const staged = join(STAGING_DIRS.browser, id + ".pdf");
-  void (async () => {
+  const taskId = `browser:${id}`;
+  initRunMetrics(taskId);
+  const counts: IngestCounts = { total: 1, ingested: 0, failed: 0, papers: [], libraryId };
+  let settledError: unknown = null;
+  void runWithLogContext({ taskId }, async () => {
     try {
       const doi = normalizeDoiIdentity(request.doi ?? request.articleUrl);
       const existing = doi == null ? undefined : findReusableFullTextByDoi(doi);
@@ -74,6 +81,8 @@ export function startBrowserImport(request: BrowserRequest, preferredConnectorId
         job.downloadSkipped = true;
         job.elapsedMs = Date.now() - started;
         job.state = "done";
+        counts.ingested = 1;
+        counts.papers.push({ doi: job.doi, status: "duplicate" });
         return;
       }
       mkdirSync(STAGING_DIRS.browser, { recursive: true });
@@ -117,19 +126,33 @@ export function startBrowserImport(request: BrowserRequest, preferredConnectorId
         { libraryId, signal: controller.signal },
       );
       const result = job.result[0];
-      if (result?.status === "ingested" || result?.status === "duplicate") job.state = "done";
-      else if (controller.signal.aborted) job.state = "cancelled";
-      else if (result?.status === "abstract-only") job.state = "abstract-only";
-      else {
+      if (result?.status === "ingested" || result?.status === "duplicate") {
+        job.state = "done";
+        counts.ingested = 1;
+        counts.papers.push({ doi: job.doi, status: result.status });
+      } else if (controller.signal.aborted) {
+        job.state = "cancelled";
+      } else if (result?.status === "abstract-only") {
+        job.state = "abstract-only";
+        counts.papers.push({ doi: job.doi, status: "abstract-only" });
+      } else {
         job.state = "failed";
         job.error = result?.error ?? "Paper was not saved to the library";
+        counts.failed = 1;
+        counts.papers.push({ doi: job.doi, status: "failed", error: job.error });
       }
     } catch (error) {
+      settledError = error;
       job.state = controller.signal.aborted ? "cancelled" : "failed";
       job.error = error instanceof Error ? error.message : String(error);
+      if (!controller.signal.aborted) {
+        counts.failed = 1;
+        counts.papers.push({ doi: job.doi, status: "failed", error: job.error });
+      }
     } finally {
       discardStagedPdf(staged); // stopped or failed before ingestion took the PDF
+      ingestSettled("browser_connector", counts, taskId)(settledError, Date.now() - started);
     }
-  })();
+  });
   return { id };
 }

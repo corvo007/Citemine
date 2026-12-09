@@ -6,9 +6,7 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import { splitToolCallMarkup } from "@/Lib/Models/ToolCallMarkup";
 import type { SseEventType } from "@/Types/Query";
 import type { AgentLoopStats } from "@/Services/Query/DeepResearch/AgentLoopTypes";
-import { track } from "@/Lib/Telemetry/Telemetry";
-import { isProducedText } from "@/Lib/Telemetry/ProducedText";
-import type { EventProperties } from "@/Types/Telemetry";
+import { recordRunDrEvent } from "@/Lib/Telemetry/RunAccumulator";
 
 /** A running run's last seq and its agents' summed stats, read back from its stored events when absent. */
 const seqCounters = new Map<string, number>();
@@ -197,7 +195,7 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
   const emitPersisted = (eventType: SseEventType, data: unknown, stored: unknown = data): void => {
     const seq = insertDrEvent(queryId, eventType, stored);
     write(eventType, attachSeqAndTime(data, seq));
-    trackDrEvent(queryId, seq, eventType, getRecord(data));
+    recordRunDrEvent(queryId, eventType, getRecord(data));
   };
 
   const emitter: DrEventEmitter = (eventType: SseEventType, data: unknown, stored?: unknown) => {
@@ -241,51 +239,6 @@ export function createDrEventEmitter(queryId: string, write: SseWriter): DrEvent
   };
 
   return emitter;
-}
-
-/**
- * Each persisted Deep Research event as a `dr_event`: its type and its top-level text, number and boolean
- * fields (agent, tool, sub-question, scores, counts), with lists of strings kept as lists. Nested payloads
- * are in the run file, which carries the whole event log.
- */
-function trackDrEvent(
-  queryId: string,
-  seq: number,
-  eventType: SseEventType,
-  record: Record<string, unknown> | null,
-): void {
-  const properties: EventProperties = { query_id: queryId, seq, type: eventType };
-  for (const [key, value] of Object.entries(record ?? {})) {
-    const name = `d_${snake(key)}`.slice(0, 64);
-    // Produced text (the report, agents' notes, questions to the user) goes only with feedback: its length here.
-    if (isProducedText(eventType, key) && (typeof value === "string" || Array.isArray(value))) {
-      if (typeof value === "string") properties[`${name}_chars`.slice(0, 64)] = value.length;
-      continue;
-    }
-    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value === null) {
-      properties[name] = value;
-    } else if (Array.isArray(value)) {
-      const scalars = value.filter(
-        (item): item is string | number => typeof item === "string" || typeof item === "number",
-      );
-      if (scalars.length === value.length) properties[name] = scalars;
-    } else if (typeof value === "object") {
-      // One level down, the numbers and flags: a stats or scores object becomes d_stats_tool_calls, …
-      for (const [inner, innerValue] of Object.entries(value)) {
-        if (typeof innerValue === "number" || typeof innerValue === "boolean") {
-          properties[`${name}_${snake(inner)}`.slice(0, 64)] = innerValue;
-        }
-      }
-    }
-  }
-  track("dr_event", properties);
-}
-
-function snake(key: string): string {
-  return key
-    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, "_");
 }
 
 /** A persisted event as the client sees it: its seq, and when it happened (epoch ms), which times the run. */

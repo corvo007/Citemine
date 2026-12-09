@@ -31,9 +31,14 @@ export function errorText(err: unknown): string {
  * Only the code: the system message names the host, and errors never show it (user, 12-03).
  */
 export function systemErrorCode(err: Error): string | null {
-  let cause = err.cause;
-  for (let depth = 0; cause instanceof Error && depth < 5; depth++, cause = cause.cause) {
-    if ("code" in cause && typeof cause.code === "string") return cause.code;
+  let current: unknown = err;
+  for (let depth = 0; current instanceof Error && depth < 6; depth++, current = current.cause) {
+    if ("code" in current && typeof current.code === "string") return current.code;
+    if (current instanceof AggregateError) {
+      for (const inner of current.errors) {
+        if (inner instanceof Error && "code" in inner && typeof inner.code === "string") return inner.code;
+      }
+    }
   }
   return null;
 }

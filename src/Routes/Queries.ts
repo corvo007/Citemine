@@ -6,7 +6,8 @@ import { executeQuery } from "@/Services/Query/QueryExecutor";
 import { explainTaskId } from "@/Services/Query/RunRationale";
 import { preflightRun } from "@/Services/Preflight";
 import { runNamed } from "@/Services/Query/QueryTitle";
-import { queryRunSettled } from "@/Services/Telemetry/Runs";
+import { queryRunSettled, reportQueryStarted } from "@/Services/Telemetry/Runs";
+import { clientKind } from "@/Lib/Server/RequestLogger";
 import { clearQueryResults, insertQuery, getQueryWithContexts, getQueryStatus } from "@/Services/Query/QueryRepository";
 import { deleteFollowUpsAfter, listFollowUps } from "@/Services/Query/FollowUp/FollowUpRepository";
 import { deepResearchExecute, drResumeRefusal, resumeDeepResearch } from "@/Services/Query/DeepResearch/Orchestrator";
@@ -157,23 +158,26 @@ queriesRoute.post(
     // the client reconnects to) and runs on independently of it. Its stream route replays what the run
     // stores, so the task keeps no event buffer.
     let observerWrite: SseWriter | undefined;
+    const queryRun = {
+      queryId,
+      mode: body.searchMode,
+      trigger: "new" as const,
+      listOnly,
+      scopeAll,
+      preference: body.preference,
+      mentionCount: body.mentions.length,
+      client: clientKind(c),
+    };
     return createObserverSseResponse(
       c,
       (observer) => {
         observerWrite = observer;
         observer("status", { step: "init", detail: "Query started", queryId });
+        reportQueryStarted(queryRun);
         startBackgroundTask(queryId, run, {
           observer,
           buffer: false,
-          onSettled: queryRunSettled({
-            queryId,
-            mode: body.searchMode,
-            trigger: "new",
-            listOnly,
-            scopeAll,
-            preference: body.preference,
-            mentionCount: body.mentions.length,
-          }),
+          onSettled: queryRunSettled(queryRun),
         });
       },
       () => {
@@ -341,17 +345,20 @@ queriesRoute.post(
     const refusal = drResumeRefusal(queryId, status);
     if (refusal != null) throw new BadRequestError(refusal);
     preflightRun("deep_research", { listOnly: false });
+    const resumeRun = {
+      queryId,
+      mode: "deep_research" as const,
+      trigger: "resume" as const,
+      listOnly: false,
+      scopeAll: true,
+      preference: status.preference,
+      mentionCount: status.mentions.length,
+      client: clientKind(c),
+    };
+    reportQueryStarted(resumeRun);
     startBackgroundTask(queryId, (write, signal) => resumeDeepResearch(queryId, write, signal), {
       buffer: false,
-      onSettled: queryRunSettled({
-        queryId,
-        mode: "deep_research",
-        trigger: "resume",
-        listOnly: false,
-        scopeAll: true,
-        preference: status.preference,
-        mentionCount: status.mentions.length,
-      }),
+      onSettled: queryRunSettled(resumeRun),
     });
     return c.json({ queryId }, 202);
   },
@@ -419,23 +426,26 @@ queriesRoute.post(
     };
 
     let observerWrite: SseWriter | undefined;
+    const regenRun = {
+      queryId,
+      mode: searchMode,
+      trigger: "regenerate" as const,
+      listOnly: query.listOnly,
+      scopeAll: query.libraryScope === "all",
+      preference: query.preference,
+      mentionCount: query.mentions.length,
+      client: clientKind(c),
+    };
     return createObserverSseResponse(
       c,
       (observer) => {
         observerWrite = observer;
         observer("status", { step: "init", detail: "Query started", queryId });
+        reportQueryStarted(regenRun);
         startBackgroundTask(queryId, regenerate, {
           observer,
           buffer: false,
-          onSettled: queryRunSettled({
-            queryId,
-            mode: searchMode,
-            trigger: "regenerate",
-            listOnly: query.listOnly,
-            scopeAll: query.libraryScope === "all",
-            preference: query.preference,
-            mentionCount: query.mentions.length,
-          }),
+          onSettled: queryRunSettled(regenRun),
         });
       },
       () => {

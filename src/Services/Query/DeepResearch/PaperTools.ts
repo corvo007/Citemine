@@ -334,6 +334,7 @@ export async function executeSearchLibrary(
     filters: hasFilters ? mergedFilters : undefined,
     sentenceFunctions,
     tracer: ctx.tracer,
+    onDegradation: (notice) => ctx.progress.stage("degradation", "progress", notice),
   });
 
   const fused = buildRetrieveResults(candidates, ctx.signal, sentenceFunctions != null);

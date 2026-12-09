@@ -34,6 +34,7 @@ Produce \`retrievalConcepts\`: 1-3 groups of short positive English lexical anch
 - **Non-English / library language**: for non-English input, ALWAYS set \`sourceLanguage\` (ISO 639-1, e.g. "zh", "ja", "ko") and produce natural (non-literal) \`nativeRewrites\` (2-3), \`nativeKeyphrases\` (3-5), and \`nativeRetrievalConcepts\` (aligned 1-to-1 with \`retrievalConcepts\`; use \`[]\` for unchanged abbreviations/compounds). For English input, omit all native fields unless guided below.${langSection.length > 0 ? `\n${langSection}` : ""}
 - \`suggestedFilters\`: \`null\` unless explicitly requested. Supported keys: \`minYear\` (integer, e.g. "recent" -> ${recentSinceYear(year)}), \`maxYear\`, \`minSourceQuality\` (1=top..4=low), \`excludeRetracted\` (boolean), \`includePaperTypes\` / \`excludePaperTypes\` (allowed: ${PAPER_TYPES.join(", ")}), \`languages\` (explicitly requested publication languages only). Preferences never become filters.
 - \`domain\`: one of \`"biomedical"\` (medicine, pharmacology, clinical) | \`"life_sciences"\` (biology, genetics, neuroscience, ecology) | \`"chemistry"\` (chemistry, materials, catalysis, nanotech) | \`"physics"\` (physics, earth/space, optics) | \`"cs_math"\` (CS, AI/ML, math, stats) | \`"engineering"\` (EE, ME, civil, robotics) | \`"social_humanities"\` (economics, law, psychology, social science) | \`"interdisciplinary"\` (prefer when spanning domains or in doubt).
+- \`subfield\`: a concise 1-3 word lowercase English discipline/specialty tag (e.g. \`"oncology"\`, \`"medicinal chemistry"\`, \`"nlp"\`), or \`null\` if unclear; avoid proper nouns or entity names from the question.
 - \`queryIntent\`: \`"comparison"\` (X vs Y) | \`"survey"\` (overview/advances/landscape) | \`"factual"\` (specific value/dose/endpoint) | \`"mechanism"\` (how/why a process works) | \`"trend"\` (multi-period evolution/timeline) | \`"controversy"\` (contested/conflicting findings) | \`"other"\`.
 
 ## Output JSON
@@ -53,6 +54,7 @@ Respond with ONLY a valid JSON object matching this example:
   "cleanedQuestion": "自噬在癌症中的作用机制是什么？",
   "coreEntities": [],
   "domain": "biomedical",
+  "subfield": "oncology",
   "rewrites": ["What are the mechanisms of autophagy in cancer?", "autophagy cancer mechanisms", "autophagy role in tumors"],
   "keyphrases": ["autophagy cancer mechanisms", "autophagy role tumors"],
   "keywords": ["autophagy", "cancer", "tumor", "mechanism"],

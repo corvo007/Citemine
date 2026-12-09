@@ -18,6 +18,7 @@ import {
   MAX_CONCEPT_ALTERNATIVES,
 } from "@/Types/Query";
 import { log } from "@/Lib/Logger";
+import { normalizeSubfield } from "@/Lib/Telemetry/Sanitize";
 
 /** Lenient schema for LLM output — all fields optional to tolerate missing/malformed data */
 const llmPlanSchema = z
@@ -36,6 +37,7 @@ const llmPlanSchema = z
     nativeKeyphrases: z.array(z.string()).nullable().optional(),
     nativeRetrievalConcepts: z.unknown().optional(),
     domain: z.string().optional(),
+    subfield: z.string().nullable().optional(),
   })
   .passthrough();
 
@@ -127,6 +129,7 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
 
   const domainResult = queryDomainSchema.safeParse(llm.domain);
   const domain = domainResult.success ? domainResult.data : undefined;
+  const subfield = normalizeSubfield(llm.subfield) ?? undefined;
 
   // Supplemental language fields: input language, or dominant library language for English input.
   const sourceLanguage =
@@ -172,6 +175,7 @@ function validateQueryPlan(question: string, raw: unknown): QueryPlan {
     nativeKeyphrases: nativeKeyphrases != null && nativeKeyphrases.length > 0 ? nativeKeyphrases : undefined,
     nativeRetrievalConcepts,
     domain,
+    subfield,
   };
 }
 

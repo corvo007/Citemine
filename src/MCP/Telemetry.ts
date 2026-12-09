@@ -1,14 +1,18 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
 import { daemonFetch } from "@/Lib/Server/DaemonClient";
+import { errorKind } from "@/Lib/Telemetry/Telemetry";
 
 /**
- * Each MCP tool call as an `mcp_tool_called` event: the tool, its arguments, how long it took, whether
- * it failed (with the error), and how long its reply was. The MCP server is its own process; it sends the events
- * to the daemon (POST /api/telemetry, batched), which sends them only while telemetry is on.
+ * Each MCP tool call as an `mcp_tool_called` event: the tool, safe non-identifying enum/numeric args,
+ * how long it took, whether it failed (error_kind only), and how long its reply was. No raw queries,
+ * titles, or free-text error messages leave the machine.
  */
 
 const FLUSH_MS = 10_000;
 const MAX_PENDING = 50;
+
+const SAFE_ARG_KEYS = new Set(["mode", "limit", "topK", "source", "format", "direction"]);
 
 type Scalar = string | number | boolean | null;
 const pending: Array<{ event: string; properties: Record<string, Scalar | Scalar[]> }> = [];
@@ -30,34 +34,37 @@ function queue(properties: Record<string, Scalar | Scalar[]>): void {
   timer.unref();
 }
 
-/** Flat properties: each argument as `arg_<name>` (text, numbers and lists as they are, objects as JSON). */
-function argumentProperties(args: unknown): Record<string, Scalar | Scalar[]> {
-  const out: Record<string, Scalar | Scalar[]> = {};
+/** Whitelisted non-identifying scalar arguments (`mode`, `limit`, `topK`, `source`, `format`, `direction`). */
+function safeArgumentProperties(args: unknown): Record<string, Scalar> {
+  const out: Record<string, Scalar> = {};
   if (args == null || typeof args !== "object") return out;
   for (const [key, value] of Object.entries(args)) {
+    if (!SAFE_ARG_KEYS.has(key)) continue;
     const name = `arg_${key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()}`.slice(0, 64);
-    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value === null) {
+    if (typeof value === "number" || typeof value === "boolean" || value === null) {
       out[name] = value;
-    } else if (Array.isArray(value)) {
-      const scalars = value.filter((v): v is string | number => typeof v === "string" || typeof v === "number");
-      out[name] = scalars.length === value.length ? scalars : JSON.stringify(value);
-    } else if (value !== undefined) {
-      out[name] = JSON.stringify(value);
+    } else if (typeof value === "string" && value.length <= 32) {
+      out[name] = value;
     }
   }
   return out;
 }
 
-function resultText(result: unknown): { text: string; isError: boolean } {
-  if (result == null || typeof result !== "object") return { text: "", isError: false };
-  const isError = "isError" in result && result.isError === true;
-  const content = "content" in result && Array.isArray(result.content) ? result.content : [];
-  const text = content
-    .map((part: unknown) =>
-      part != null && typeof part === "object" && "text" in part && typeof part.text === "string" ? part.text : "",
-    )
-    .join("\n");
-  return { text, isError };
+const mcpResultSchema = z
+  .object({
+    isError: z.boolean().optional(),
+    content: z.array(z.object({ text: z.string().optional() }).passthrough()).optional(),
+  })
+  .passthrough();
+
+function resultChars(result: unknown): { chars: number; isError: boolean } {
+  const parsed = mcpResultSchema.safeParse(result);
+  if (!parsed.success) return { chars: 0, isError: false };
+  let chars = 0;
+  for (const part of parsed.data.content ?? []) {
+    if (part.text != null) chars += part.text.length;
+  }
+  return { chars, isError: parsed.data.isError === true };
 }
 
 /**
@@ -75,15 +82,14 @@ export function instrumentMcpTools(server: McpServer): void {
       const started = Date.now();
       try {
         const result: unknown = await Reflect.apply(handler, undefined, callArgs);
-        const { text, isError } = resultText(result);
+        const { chars, isError } = resultChars(result);
         queue({
           tool: name,
           outcome: isError ? "error" : "ok",
           duration_ms: Date.now() - started,
-          result_chars: text.length,
-          // A successful reply holds passages and answers, which go only with feedback; an error's text is kept.
-          ...(isError && { error_message: text }),
-          ...argumentProperties(callArgs[0]),
+          result_chars: chars,
+          error_kind: isError ? "tool_error" : null,
+          ...safeArgumentProperties(callArgs[0]),
         });
         return result;
       } catch (err) {
@@ -91,8 +97,8 @@ export function instrumentMcpTools(server: McpServer): void {
           tool: name,
           outcome: "error",
           duration_ms: Date.now() - started,
-          error_message: err instanceof Error ? err.message : String(err),
-          ...argumentProperties(callArgs[0]),
+          error_kind: errorKind(err) ?? "tool_error",
+          ...safeArgumentProperties(callArgs[0]),
         });
         throw err;
       }

@@ -8,6 +8,7 @@ import { proxyConfigSchema, unproxyUrl } from "@/Lib/Acquisition/EzProxy";
 import { validateDownloadUrl } from "@/Lib/Acquisition/UrlValidation";
 import { resolveDoiUrl } from "@/Lib/Acquisition/DoiResolver";
 import { log } from "@/Lib/Logger";
+import { ConnectorOfflineError } from "@/Lib/Errors/ApiError";
 import { PID, type Tracer } from "@/Lib/Pipeline/Tracer";
 import { extractBrowserHtml, MAX_HTML_BYTES } from "./Html";
 import type { ExtractedFullText } from "@/Providers/FullText/Types";
@@ -399,8 +400,14 @@ export async function downloadUsingBrowser(
   validateDownloadUrl(target.articleUrl);
   if (target.pdfUrl != null) validateDownloadUrl(target.pdfUrl);
   const status = connectorStatus(context.preferredConnectorId);
-  if (!status.connected)
-    return Promise.reject(new Error("Browser connector is offline; open your browser and pair the extension"));
+  if (!status.connected) {
+    return Promise.reject(
+      new ConnectorOfflineError(
+        "Browser connector is offline; open your browser and pair the extension",
+        "browser_connector",
+      ),
+    );
+  }
   if (tasks.size >= 64) return Promise.reject(new Error("Browser download queue is full"));
   signal?.throwIfAborted();
   // Resolve DOI redirects server-side first. Browser fetch may reject a publisher

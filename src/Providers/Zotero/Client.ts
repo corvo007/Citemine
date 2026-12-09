@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { http } from "@/Lib/HttpClient";
 import type { ImpitResponse } from "impit";
-import { ProviderError } from "@/Lib/Errors/ApiError";
+import { ConnectorOfflineError, ProviderError } from "@/Lib/Errors/ApiError";
 import { fail, ok, type Result } from "@/Lib/Result";
 import type { ZoteroConfig } from "@/Types/Settings";
 import { mapZoteroFilePath } from "@/Lib/Zotero/ZoteroPaths";
@@ -56,7 +56,7 @@ export function createZoteroClient(config: ZoteroConfig) {
     } catch (err) {
       if (opts.signal?.aborted === true || !(err instanceof Error)) throw err;
       const summary = err.message.split("\n")[0] ?? err.message;
-      throw new ProviderError(`No answer from Zotero at ${ZOTERO_BASE}: ${summary}`, "zotero", true, {
+      throw new ConnectorOfflineError(`No answer from Zotero at ${ZOTERO_BASE}: ${summary}`, "zotero", {
         transport: err.message,
       });
     }

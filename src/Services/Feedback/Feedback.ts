@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { ApiError, BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
 import { queueRunFile, sendsRunFiles } from "@/Lib/Telemetry/RunUpload";
+import { toJson } from "@/Lib/Telemetry/Scrub";
+import { peekTrace } from "@/Lib/Pipeline/Tracer";
 import { track } from "@/Lib/Telemetry/Telemetry";
 import { getQueryStatus } from "@/Services/Query/QueryRepository";
 import { getFollowUp } from "@/Services/Query/FollowUp/FollowUpRepository";
@@ -46,6 +48,7 @@ export function submitFeedback(body: FeedbackBody): Feedback {
       // Names the run's run files (sent while telemetry was on), with when each execution started.
       runId: body.queryId,
       run: runInFull(body.queryId),
+      trace: toJson(peekTrace(body.queryId)),
       ...(body.followUpId != null && { followUp: followUpInFull(body.followUpId) }),
     },
   });

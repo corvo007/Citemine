@@ -18,8 +18,8 @@ function describe(status: TelemetryStatus): string {
 }
 
 async function run(body?: { action: "set"; enabled: boolean }): Promise<void> {
-  // Turning off does not start the service: one that starts sends a crash report and queued files before
-  // the request arrives. The next start reads the choice from the file.
+  // Turning off does not start the service: one that starts sends queued run files before the request
+  // arrives. The next start reads the choice from the file.
   if (body?.enabled === false && getRemoteDaemonUrl() == null && !(await localDaemonRunning())) {
     updateTelemetryState({ enabled: false });
     const status = { enabled: false, active: false, sentry: null };

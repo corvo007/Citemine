@@ -1,12 +1,13 @@
 import type { Breadcrumb, ErrorEvent } from "@sentry/node";
 import { z } from "zod";
 import { createLogRedactor, type LogRedactor } from "@/Lib/Server/LogRedaction";
+import { redactHomeDir } from "@/Lib/Telemetry/Sanitize";
 
 /**
- * What is taken out of everything telemetry sends: credentials that would let someone act as the user
- * (API keys, Bearer and auth tokens, the Zotero token, passwords, credentials in URLs), replaced by the
- * configured values themselves and by the log redaction patterns. Everything else is kept as it is:
- * questions, paper titles, file names, paths and error messages are what a failure is debugged from.
+ * What is taken out of telemetry and crash reports:
+ * - Credentials (API keys, Bearer/auth tokens, Zotero token, passwords, URL credentials).
+ * - For Sentry (`scrubSentryText`): additionally replaces the home-directory username with `~` while
+ *   keeping the remaining path verbatim so non-ASCII and long-path failures stay diagnosable.
  */
 
 let secretsProvider: () => readonly string[] = () => [];
@@ -64,6 +65,11 @@ export function scrubJson(value: Json, redact: LogRedactor = redactor(), key = "
   return value;
 }
 
+/** Clean a text value leaving for Sentry: credentials out and home-directory username replaced with `~`. */
+export function scrubSentryText(input: string, redact: LogRedactor = redactor()): string {
+  return redactHomeDir(redact(input));
+}
+
 /** Sentry's loosely typed records (`{ [key: string]: unknown }`): strings cleaned, other values kept. */
 function scrubRecord(record: Record<string, unknown>, redact: LogRedactor): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -72,7 +78,8 @@ function scrubRecord(record: Record<string, unknown>, redact: LogRedactor): Reco
 }
 
 function scrubUnknown(value: unknown, redact: LogRedactor, key: string): unknown {
-  if (typeof value === "string") return CREDENTIAL_KEY.test(key) && value.length > 0 ? "<redacted>" : redact(value);
+  if (typeof value === "string")
+    return CREDENTIAL_KEY.test(key) && value.length > 0 ? "<redacted>" : scrubSentryText(value, redact);
   if (Array.isArray(value)) return value.map((item) => scrubUnknown(item, redact, ""));
   if (value != null && typeof value === "object") {
     const out: Record<string, unknown> = {};
@@ -94,21 +101,21 @@ export function scrubAttributes(attributes: Record<string, unknown>): Record<str
 function scrubBreadcrumb(crumb: Breadcrumb, redact: LogRedactor): Breadcrumb {
   return {
     ...crumb,
-    ...(crumb.message != null && { message: redact(crumb.message) }),
+    ...(crumb.message != null && { message: scrubSentryText(crumb.message, redact) }),
     ...(crumb.data != null && { data: scrubRecord(crumb.data, redact) }),
   };
 }
 
-/** Sentry `beforeSend`: credentials out, everything else kept. */
+/** Sentry `beforeSend`: credentials out and home usernames replaced with `~`. */
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
   const redact = redactor();
   return {
     ...event,
-    ...(event.message != null && { message: redact(event.message) }),
+    ...(event.message != null && { message: scrubSentryText(event.message, redact) }),
     ...(event.logentry != null && {
       logentry: {
         ...event.logentry,
-        ...(event.logentry.message != null && { message: redact(event.logentry.message) }),
+        ...(event.logentry.message != null && { message: scrubSentryText(event.logentry.message, redact) }),
         ...(event.logentry.params != null && {
           params: event.logentry.params.map((p) => scrubUnknown(p, redact, "")),
         }),
@@ -119,7 +126,17 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
         ...event.exception,
         values: event.exception.values.map((value) => ({
           ...value,
-          ...(value.value != null && { value: redact(value.value) }),
+          ...(value.value != null && { value: scrubSentryText(value.value, redact) }),
+          ...(value.stacktrace?.frames != null && {
+            stacktrace: {
+              ...value.stacktrace,
+              frames: value.stacktrace.frames.map((frame) => ({
+                ...frame,
+                ...(frame.filename != null && { filename: scrubSentryText(frame.filename, redact) }),
+                ...(frame.abs_path != null && { abs_path: scrubSentryText(frame.abs_path, redact) }),
+              })),
+            },
+          }),
         })),
       },
     }),
@@ -142,6 +159,9 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
 
 function scrubHeaders(headers: Record<string, string>, redact: LogRedactor): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(headers).map(([name, value]) => [name, CREDENTIAL_KEY.test(name) ? "<redacted>" : redact(value)]),
+    Object.entries(headers).map(([name, value]) => [
+      name,
+      CREDENTIAL_KEY.test(name) ? "<redacted>" : scrubSentryText(value, redact),
+    ]),
   );
 }

@@ -3,7 +3,7 @@ import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { ProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { runWithLogContext } from "@/Lib/Logger";
-import type { Tracer } from "@/Lib/Pipeline/Tracer";
+import type { SpanHandle, Tracer } from "@/Lib/Pipeline/Tracer";
 import { isTracingRecorded, createTracer, nullTracer, PID, inferPipelineKind } from "@/Lib/Pipeline/Tracer";
 import { PaperFunnel } from "@/Lib/Pipeline/PaperFunnel";
 
@@ -34,7 +34,7 @@ export interface PipelineContext {
 
   checkAbort(): void;
 
-  startTimer(name: string): void;
+  startTimer(name: string): SpanHandle;
   stopTimer(name: string): number;
   /** End all active timer spans (for error cleanup). Safe to call even if no timers are running. */
   stopAllTimers(): void;
@@ -82,7 +82,7 @@ export function createPipelineContext(opts: {
 
     startTimer(name: string) {
       timerStarts[name] = Date.now();
-      tracer.startSpan(name, { kind: inferPipelineKind(name), pid: PID.PIPELINE, tid: 1 });
+      return tracer.startSpan(name, { kind: inferPipelineKind(name), pid: PID.PIPELINE, tid: 1 });
     },
 
     stopTimer(name: string): number {

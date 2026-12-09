@@ -11,6 +11,8 @@ import {
   isTaskRunning,
 } from "@/Lib/Pipeline/TaskRegistry";
 import { runReindex } from "@/Services/Ingestion/ReindexPipeline";
+import { initRunMetrics } from "@/Lib/Telemetry/RunAccumulator";
+import { reindexSettled } from "@/Services/Telemetry/Runs";
 
 const REINDEX_TASK_ID = "reindex";
 
@@ -33,10 +35,15 @@ reindexRoute.post(
       throw new ConflictError("A reindex task is already running. Cancel it first or wait for completion.");
     }
 
-    startBackgroundTask(REINDEX_TASK_ID, async (write, signal) => {
-      write("status", { step: "init", detail: "Reindex started", taskId: REINDEX_TASK_ID });
-      await runReindex(write, signal);
-    });
+    initRunMetrics(REINDEX_TASK_ID);
+    startBackgroundTask(
+      REINDEX_TASK_ID,
+      async (write, signal) => {
+        write("status", { step: "init", detail: "Reindex started", taskId: REINDEX_TASK_ID });
+        await runReindex(write, signal);
+      },
+      { onSettled: reindexSettled(REINDEX_TASK_ID) },
+    );
 
     let observerWrite: SseWriter | undefined;
     return createObserverSseResponse(

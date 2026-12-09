@@ -93,6 +93,18 @@ export class RateLimitError extends ApiError {
   }
 }
 
+/** 503 Service Unavailable when a local external companion (Zotero or browser extension) is offline/unpaired. */
+export class ConnectorOfflineError extends ApiError {
+  constructor(
+    message: string = "Companion connector is offline",
+    provider?: string,
+    details?: Record<string, unknown>,
+  ) {
+    super(503, message, "CONNECTOR_OFFLINE", true, provider, details);
+    this.name = "ConnectorOfflineError";
+  }
+}
+
 /** 500 Internal Server Error */
 export class InternalError extends ApiError {
   constructor(message: string = "Internal server error", details?: Record<string, unknown>) {

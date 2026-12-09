@@ -155,7 +155,7 @@ app.onError((err, c) => {
   // 6. Catch-all — unknown errors surface as 500, with what they say: the page shows it, and a bare
   //    "Internal server error" sent the user to the log for every one.
   log.error({ module: "App", errName: err.name, stack: err.stack }, err.message);
-  captureError(err, { area: `http:${routeLabel(c)}` });
+  captureError(err, { area: `http:${routeLabel(c)}`, ...(requestId != null && { tags: { request_id: requestId } }) });
   const internalErr = new InternalError(errorText(err) || "Internal server error");
   return c.json(internalErr.toJSON(requestId), internalErr.status);
 });

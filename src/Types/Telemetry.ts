@@ -18,21 +18,22 @@ export type TelemetryState = z.infer<typeof telemetryStateSchema>;
 
 /** GET /api/telemetry */
 export const telemetryStatusSchema = z.object({
-  /** The user's choice (About page, `citemine telemetry`). */
+  /** The user's choice for usage telemetry (About page, `citemine telemetry`). */
   enabled: z.boolean(),
-  /** An environment variable turns telemetry off whatever the choice: CITEMINE_TELEMETRY_DISABLED or CI. */
+  /** An environment variable turns usage telemetry off whatever the choice: CITEMINE_TELEMETRY_DISABLED or CI. */
   disabledByEnv: z.string().nullable(),
-  /** This build carries telemetry keys (official releases); a self-built copy has none and sends nothing. */
+  /** This build carries usage telemetry keys (official releases); a self-built copy has none and sends nothing. */
   configured: z.boolean(),
-  /** Events and reports are being sent: enabled, not disabled by the environment, keys present. */
+  /** Usage events and run files are being sent: enabled, not disabled by the environment, keys present. */
   active: z.boolean(),
-  /** For the page's own crash reporter, which sends through the daemon (/api/telemetry/sentry). Null unless active. */
+  /** For the page's own crash reporter, which sends through the daemon (/api/telemetry/sentry). Independent of usage telemetry; null unless a Sentry DSN is present and not in CI. */
   sentry: z
     .object({
       dsn: z.string().min(1),
       release: z.string().min(1),
       environment: z.string().min(1),
       installId: z.string().min(1),
+      sessionId: z.string().min(1),
     })
     .nullable(),
 });

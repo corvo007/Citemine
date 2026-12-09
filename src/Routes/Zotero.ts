@@ -13,6 +13,7 @@ import { getLibrary } from "@/Services/Library";
 import { type SseWriter, createObserverSseResponse } from "@/Lib/Pipeline/SSE";
 import { createProgressReporter } from "@/Lib/Pipeline/ProgressReporter";
 import { BadRequestError, NotFoundError } from "@/Lib/Errors/ApiError";
+import { initRunMetrics } from "@/Lib/Telemetry/RunAccumulator";
 import { ingestSettled, type IngestCounts } from "@/Services/Telemetry/Runs";
 import {
   startBackgroundTask,
@@ -75,11 +76,12 @@ zoteroRoute.post(
       counts.ingested = r.imported;
       counts.failed = r.failed;
     };
+    if (body.action === "import" || body.action === "sync") initRunMetrics(taskId);
     const onSettled =
       body.action === "import"
-        ? ingestSettled("zotero_import", counts)
+        ? ingestSettled("zotero_import", counts, taskId)
         : body.action === "sync"
-          ? ingestSettled("zotero_sync", counts)
+          ? ingestSettled("zotero_sync", counts, taskId)
           : undefined;
 
     const run = async (write: SseWriter, signal: AbortSignal) => {

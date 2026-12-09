@@ -9,45 +9,33 @@
  */
 
 import type { SseWriter } from "./SSE";
-import { currentLogBindings, log } from "@/Lib/Logger";
-import { track } from "@/Lib/Telemetry/Telemetry";
+import { log } from "@/Lib/Logger";
+import { activeRunId, recordRunFunnel, recordRunStage } from "@/Lib/Telemetry/RunAccumulator";
 
 /**
- * Every finished or failed step (stage, paper, tool, provider) as a `pipeline_step` event: which step,
- * how long, its counts and its error, with the run or task it belongs to. Started steps are left out
- * (each ends with done or failed, which carries the same names and the duration).
+ * Fold stage transitions and acquisition funnel counts into the in-memory per-run accumulator so
+ * `query_completed` / `papers_ingested` receive ordered `stage_trace` and funnel counts without
+ * emitting per-step Mixpanel events.
  */
 function trackProgress(event: ProgressEvent): void {
-  if (event.status === "start" || event.status === "progress") return;
-  const scope = currentLogBindings();
-  const metrics: Record<string, string | number | boolean> = {};
-  for (const [key, value] of Object.entries(event.metrics ?? {})) {
-    if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") {
-      metrics[
-        `m_${key
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "_")
-          .slice(0, 40)}`
-      ] = value;
-    }
+  if (event.level !== "stage") return;
+  const runId = activeRunId();
+  if (runId == null) return;
+  const stage = event.stage ?? event.code ?? "stage";
+  recordRunStage(runId, stage, event.status, event.code);
+  if (stage === "acquisition" && event.status === "done" && event.metrics != null) {
+    const candidates = typeof event.metrics["candidates"] === "number" ? event.metrics["candidates"] : 0;
+    const coCited = typeof event.metrics["coCited"] === "number" ? event.metrics["coCited"] : 0;
+    const ingested = typeof event.metrics["ingested"] === "number" ? event.metrics["ingested"] : 0;
+    const coCitedIngested = typeof event.metrics["coCitedIngested"] === "number" ? event.metrics["coCitedIngested"] : 0;
+    const fallback = typeof event.metrics["fallback"] === "number" ? event.metrics["fallback"] : 0;
+    recordRunFunnel(runId, {
+      onlineCandidates: candidates + coCited,
+      acquiredPapers: ingested + coCitedIngested + fallback,
+      ingestedOk: ingested + coCitedIngested,
+      ingestedFailed: fallback,
+    });
   }
-  track("pipeline_step", {
-    level: event.level,
-    status: event.status,
-    code: event.code ?? null,
-    stage: event.stage ?? null,
-    step: event.paperStep ?? event.toolName ?? null,
-    provider: event.provider ?? null,
-    attempt: event.attempt ?? null,
-    message: event.message,
-    error: event.error ?? null,
-    paper_title: event.paperTitle ?? null,
-    work_id: event.workId ?? null,
-    elapsed_ms: event.elapsedMs ?? null,
-    query_id: typeof scope["queryId"] === "string" ? scope["queryId"] : null,
-    task_id: typeof scope["taskId"] === "string" ? scope["taskId"] : null,
-    ...metrics,
-  });
 }
 import type { ProgressLevel, ProgressLine, ProgressStatus, ProgressEvent } from "@/Types/Progress";
 
