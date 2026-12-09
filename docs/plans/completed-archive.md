@@ -1,6 +1,6 @@
 # 已完成计划归档
 
-更新：2026-12-08。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
+更新：2026-12-09。按模块记录已完成的结果、主要验证和详细文档；历史数字对应当时的测试条件。
 
 - 当前待做与持续观察以 [CLAUDE.md](../../CLAUDE.md) 为准，搁置事项见 [搁置清单](shelved.md)。
 - 历次实施过程、具体数字、提交和旧状态完整保存在 [历史记录](archive/completed-history-2026-10-29.md)。其中的“待做”按原日期理解。
@@ -51,6 +51,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 统一推理运行时与 docext 0.5.2 独立拆仓（12-01～12-09） | **已完成并发布**。版面、表格、字形与语篇四个本地模型统一收口至 docext 内置 ORT 1.31.1，移除 NCNN、Vulkan SDK 与 `onnxruntime-node`；macOS CoreML（125 ms/页、表格 25 ms/表）、Windows DirectML（阿里云 A10 实测版面 100 ms/页、表格 44 ms/表，确认不存在 1.31.1 回归）与 Linux WebGPU 三层兜底（阿里云 A10 与无驱/软件渲染对照）均已验证。12-09 拆出独立公开仓库 `corvo007/docext` 并发布 `@citemine/docext@0.5.2` 三平台 npm 包（含生命周期与 1 像素越界修复，三平台原生调试符号已上传 Sentry `corvo007/citemine`）。剩余 Linux `manylinux_2_28` 与消费级显卡实测转入 CLAUDE.md「进行中 · 桌面版」 | [统一运行时设计](2026-12-01-unified-inference-runtime.md)、[审查与生命周期修复](../reports/2026-12-02-unified-ort-review.md) |
 | 中文 PDF 提取：标题切分、表题分离、全角字符归一与内置字体核查（12-05） | **已完成并验证**。36 篇知网电子版中文论文与 300 篇 PMC JATS 英文回归验证：将版面模型检出的标题从共用 MuPDF 块切出、`表 N` 行移出表格网格、全角拉丁字母与数字归一为 ASCII；扫描 158 篇未嵌中文字体 PDF 确认替换内置思源宋体会导致 93 篇共 806 个版面框类型翻转，定案保留思源宋体 | [核查与修复报告](../reports/2026-12-05-chinese-pdf-extraction.md) |
 | TATR PubTables-v2 微调与表头去重（11-11，11-14 复核） | **已完成，默认模型已切换**。11-14 在 600 篇新论文上复核后保留：变好是变差的 2.2 倍；两次重训的候选与「基线的行 + 微调版的表头」双模型都不采用（见报告 §十–§十二）。PubTables-v2 结构微调 + `TableStructure.ts` 表头按垂直重叠去重（教训 #82）；300 篇 PMC 全集 F1 中位数 0.935→0.964，表头归属率 89.6%→98.0%，F1 ≥ 0.9 的表格 61.4%；基线模型留在本地、不进 Git | [PubTables-v2 评测](../reports/2026-11-11-tatr-pub-evaluation-and-pubtables-v2.md) |
 | 在线 OCR 实测与修复（11-10） | **已修复，按真实服务验证**。GLM-OCR 正常。MinerU：`content_list_v2.json` 自 06-03 起按对象校验而它是数组，页码与参考文献标签一直丢失，改为数组；上传加重试与取消信号。PaddleOCR：改走 AI Studio jobs 接口 + PaddleOCR-VL-1.6（任何账号 token 可用，原同步服务是用户个人地址、只有 1.5）；解析按缓存结果验证，但从本机上传约 1 MB 的 PDF 常卡住或被重置（大陆服务器网络不稳），用户判断太慢，放在 OCR 回退链最后 | [调研文档 §9 末](../research/2026-11-10-evidence-classifier-research.md) |
@@ -123,6 +124,7 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 三模块独立拆仓（docext / collector / video，12-09） | **已完成**（`9d92b91c`）。将 `packages/docext`（公开仓 `corvo007/docext`）、`collector/`（`citemine-collector`）与 `video/`（私有仓 `corvo007/citemine-video`）迁出主仓；主仓 `package.json` 升至 `@citemine/docext@0.5.2`，`.github/workflows/package.yml` 与 `.circleci/config.yml` 改为直接消费 npm 预编译包而不再编 C++，同时从结构上消除 12-08 遥测审查第 9 项符号失配问题 | [开源发布](2026-11-23-open-source-release.md)、[宣传片计划](2026-12-05-youtube-promo-video.md) |
 | 本地模型首次使用按需下载、去 Git LFS 与安装包瘦身（12-05） | **已实现并通过桌面与原生模块冒烟**。4 个本地 ONNX 模型迁至 Hugging Face `Corvo007/citemine-models`，首次使用时后台断点续传并校验 SHA-256，仓库移除 Git LFS；打包过滤 `node_modules` 非运行时文件且 macOS dmg 改用 ULMO (LZMA) 压缩，实测 dmg `506 → 252 → 182 MB`、SEA zip `393 → 133 MB`。Windows / Linux 与国内网络下载实测见 CLAUDE.md「进行中 · 桌面版」 | [模型按需下载计划](2026-12-05-local-models-first-use-download.md)、[桌面路线 §8.4](2026-10-26-desktop-app-and-hosted-frontend.md) |
 | 一键配置 MCP（12-06） | **已实现并经 RBD 深度审计加固**。支持 10 家主流 AI 助手（Claude Code、Claude Desktop 含 Windows MSIX、Codex、OpenCode v1/v2、Cursor、Gemini CLI、Antigravity、Zed、VS Code、Windsurf），提供 CLI（`citemine mcp status/install/uninstall/json`）、后端 API 与设置页/引导可复用面板（自动监测、单行部分写入、一键全部配置与复制标准 JSON）；含 JSONC 无损编辑、非阻塞 Claude 锁、集中备份轮转、Windows 原子写重试、悬空软链/硬链接保护、更新保留自定义字段与 macOS App Translocation 拦截。类型检查、lint、前端 338 项单测、桌面冒烟与 10 客户端边界脚本通过；Windows MSIX 与 Linux 未实机手测 | [设计与验证](2026-12-05-one-click-mcp-setup.md) |
 | 开源路线与架构边界决策（11-23） | **已定案**。确定完全开源、不做商业化运营：除开发文档外全部代码公开（含获取层与提示词），不实施瘦客户端获取层迁移，不将本地 OCR 后处理迁入原生模块闭源，DR 保留本地运行；`docs/`、私有版 `CLAUDE.md` 与 `rdd` skill 保留私有，策展期刊数据闭源。具体发布执行归入 `CLAUDE.md`「开源发布」 | [开源发布](2026-11-23-open-source-release.md)、[瘦客户端评估](2026-10-26-thin-client-server-acquisition.md) |
@@ -140,6 +142,8 @@
 
 | 项目 | 归档结果与验证边界 | 详细文档 |
 | --- | --- | --- |
+| 遥测隐私收口、事件精简聚合与全流程关联（12-09） | **已实施并合入 `main`**（`8a018023`、`304d275d`、`79eaad6d`）。使用遥测开关与 Sentry 错误上报解耦（开关与 `CITEMINE_TELEMETRY_DISABLED` 仅停 Mixpanel，Sentry 仅在 `CI` 或无 DSN 时关闭）；打通 `installId` / `session_id` / `query_id` / `task_id` 四层标识关联；新增 `RunAccumulator.ts` 将高频步骤与模型调用在任务结束时聚合为 17 类低噪 Mixpanel 事件及有序 `stage_trace`；从 Mixpanel 剥离提问、标题、路径与私有地址，Sentry 恢复家目录 `~` 脱敏并保留完整后续路径；R2 收窄至主动 `feedback/` 并附内存 `trace`；快搜规划与 DR 协调者新增可选 `subfield`（及 DR `domain`）；前端改用静态 `data-telemetry-id` 与路由模板停留时长，剔除 DOM 原文采集。待配密钥与线上看板观察见 CLAUDE.md「进行中 · 遥测与故障上报」 | [精简与隐私收口设计](2026-12-09-telemetry-schema-and-privacy-redesign.md)、[遥测总计划](2026-11-29-telemetry-and-crash-reporting.md) |
+| 主路径稳定性与原生模块容错加固（12-09） | **已实施并合入 `main`**（`133ccff6`、`efb6252c`）。服务侧补齐优雅退出任务排空（`Server.ts`、`TaskRegistry.ts`）、首 token 前流式重试、按主机共享 429 冷却（`HostCooldown.ts` 接入 Embedding 与 Reranker）及阶段状态准确度修复；原生与本地模型侧加固 `CrashReporting.ts`、为本地抽取与语篇打标工作线程增加卡死看门狗、在 `Download.ts` 与 `LocalExtractor.ts` 实现损坏模型 SHA-256 自校验与清缓存重下，并在 `DiscourseTagger.ts` 与 `OCR.ts` 隔离反复致崩的问题文献 | — |
 | 快搜超时、并发与截止线（11-08） | **已完成并串行重跑**。入库嵌入并行、查询嵌入单独限流、去掉嵌套重试（查询嵌入、Planner）；全文请求一候选一槽；PDF 下载超时 20 s（重排器试过 20 s，同日撤回 30 s），html_scraper / Unpaywall / Sci-Hub 改读设置；enrich 15 s、全文一步 30 s、本地 OCR 30 s + 每页 5 s 截止；删除没人传的 `targetIngested`。两道新题的嵌入尾巴约 2 s（原中位 28.7 s）。未覆盖：单个 OCR 原生调用卡死、判读复查总上限 | [调参报告](../reports/2026-11-08-quick-search-latency-tuning.md) |
 | 核心阶段与结构重构（03） | **Phase 1–6 与本轮重构已归档**。管线、结构、库领域、全文提取、多库、内容寻址与元数据基础 | [实施总计划](2026-03-13-implementation-plan.md)、[管线重构](2026-03-14-pipeline-refactor.md)、[结构重构](2026-03-17-structural-refactor.md)、[领域归属](2026-03-20-library-layer-consolidation.md)、[完整历史](archive/completed-history-2026-10-29.md) |
 | Library-as-Tag 与管线统一（04～05） | **已完成当轮迁移**。全局唯一论文与 junction 标签、OCR / HTML 汇合后处理、对象 ID 统一、元数据读取与资源清理 | [标签数据模型](2026-04-30-library-as-tag-redesign.md)、[后处理统一](2026-04-30-pipeline-post-processing-unification.md) |

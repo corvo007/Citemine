@@ -401,4 +401,4 @@ minidump 带栈内存，§8 的「只去凭证」管不到二进制内存，于�
   - 设置页「协助改进 CiteMine」开关、`citemine telemetry disable` 与 `CITEMINE_TELEMETRY_DISABLED=1` 均只关闭使用遥测（Mixpanel + run 文件），不再关闭 Sentry（JS 守护进程 SDK、页面 `@sentry/browser` 与隧道、原生 `sentry-crash`、`reportPreviousCrash`、`Runs.ts` 失败上报与 `SystemInfo.ts` Sentry/原生 tag 均保持开启）。
   - Sentry 仅在 `CI` 环境变量为真或未注入 Sentry DSN 的自编译/开发构建中关闭（`CITEMINE_TELEMETRY_DEBUG=1` 下照常仅打印不发送）。
   - 设置页开关文案与环境变量文档同步改为仅描述使用与运行诊断数据，不再提及错误/崩溃报告。
-  - **后续架构与隐私收口设计**：上述 §8、§9 中 Mixpanel 高频事件、路径隐私边界与 R2 默认 run 文件的进一步收口重构（经 RDD 调研与讨论收敛，待审阅实施）见 [2026-12-09-telemetry-schema-and-privacy-redesign.md](./2026-12-09-telemetry-schema-and-privacy-redesign.md)。
+  - **后续架构与隐私收口设计**：上述 §8、§9 中 Mixpanel 高频事件、路径隐私边界与 R2 默认 run 文件的进一步收口重构（已于 12-09 实施并合入 `main`，待真机与线上看板观察）见 [2026-12-09-telemetry-schema-and-privacy-redesign.md](./2026-12-09-telemetry-schema-and-privacy-redesign.md)。

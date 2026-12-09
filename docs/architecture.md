@@ -12,7 +12,7 @@
 
 ## 本地 OCR 管线
 
-见 `packages/docext/CLAUDE.md`；TS 后处理（PostProcessor → ParaSplit → TextAssembler）在 `src/Providers/OCR/`。
+见独立仓库 `corvo007/docext` 的 `CLAUDE.md`；TS 后处理（PostProcessor → ParaSplit → TextAssembler）在 `src/Providers/OCR/`。
 
 ## Library 数据模型（Tag 模型）
 
@@ -52,7 +52,7 @@
 
 ## 改什么去哪找
 
-目录结构自己看（`src/{Lib,Providers,Services,Routes,Types,DB,MCP,CLI}`、`frontend/src`、`desktop/`、`packages/docext/`）；下面只列不好猜的入口。
+目录结构自己看（`src/{Lib,Providers,Services,Routes,Types,DB,MCP,CLI}`、`frontend/src`、`desktop/`）；下面只列不好猜的入口。
 
 | 要做的事                   | 位置                                                                                                                                                 |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

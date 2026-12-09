@@ -1,6 +1,6 @@
 # 统一推理运行时：一份 ONNX Runtime，去掉 NCNN
 
-状态：**12-02 已发布 docext 0.5.1**（npm：`@citemine/docext` 与三个平台包），根目录改用 0.5.1；分支 `feat/unified-ort` 已推送，未合并 main。macOS 本机与阿里云 Linux / Windows A10 实机验证通过，docext-build 与 docext-publish 在 GitHub 三平台全绿。用户定：Intel Mac 停发 docext 的 darwin-x64；去掉 `onnxruntime-node` 依赖，四个模型都走 docext；ORT 库取自 `onnxruntime-node` 的 npm 包（不是 NuGet，见 §2）；Linux 有 GPU 时默认试 WebGPU（12-02）。
+状态：**已合入 `main` 并归档**（`docs/plans/completed-archive.md`）：12-02 发布 `docext 0.5.1`，12-08 `feat/unified-ort` 合入 `main`，12-09 `docext 0.5.2` 拆出独立公开仓库 `corvo007/docext` 并发布三平台 npm 预编译包，主仓 `package.json` 已切至 `@citemine/docext@0.5.2`。macOS 本机与阿里云 Linux / Windows A10 实机验证通过，docext-build 与 docext-publish 在 GitHub 三平台全绿。用户定：Intel Mac 停发 docext 的 darwin-x64；去掉 `onnxruntime-node` 依赖，四个模型都走 docext；ORT 库取自 `onnxruntime-node` 的 npm 包（不是 NuGet，见 §2）；Linux 有 GPU 时默认试 WebGPU（12-02）。
 
 ## 1. 为什么
 
