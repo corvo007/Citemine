@@ -368,7 +368,7 @@ Windows 编译：GitHub Actions 因为账户付款或支出上限的问题，任
 | `crashpad_wer.dll` | `VCRUNTIME140` |
 | `DirectML.dll`、`dxcompiler.dll` | 无 |
 
-合计五个：`msvcp140.dll`、`msvcp140_1.dll`、`msvcp140_atomic_wait.dll`、`vcruntime140.dll`、`vcruntime140_1.dll`。其中 `MSVCP140_ATOMIC_WAIT` 是 ORT 1.31 新增的（11-29 列清单时未查 ORT），缺它时 `LoadLibraryW` 在选后端之前就失败，强制 CPU 也跑不了（`docs/reports/2026-12-02-unified-ort-review.md` §2 第 4 条）。做法：docext 发布流程把这五个 DLL 从 CI 编译机的 `VC\Redist\MSVC\<版本>\x64\Microsoft.VC14x.CRT\` 复制进 Windows 平台包，与 `docext.node` 同目录（微软允许随应用分发），清单按发布二进制的导入表核对，不手写。验证：在没装过 VC++ 运行库的干净 Windows 上用最终安装包跑一次本地提取。
+合计五个：`msvcp140.dll`、`msvcp140_1.dll`、`msvcp140_atomic_wait.dll`、`vcruntime140.dll`、`vcruntime140_1.dll`。其中 `MSVCP140_ATOMIC_WAIT` 是 ORT 1.31 新增的（11-29 列清单时未查 ORT），缺它时 `LoadLibraryW` 在选后端之前就失败，强制 CPU 也跑不了（`docs/reports/2026-12-02-unified-ort-review.md` §2 第 4 条）。做法：docext 发布流程把这五个 DLL 从 CI 编译机的 `VC\Redist\MSVC\<版本>\x64\Microsoft.VC14x.CRT\` 复制进 Windows 平台包，与 `docext.node` 同目录（微软允许随应用分发），清单按发布二进制的导入表核对，不手写。验证：在没装过 VC++ 运行库的干净 Windows 上用最终安装包跑一次本地提取。**12-09 已实施**：`corvo007/docext` 已新增 `scripts/bundle-vcruntime.mjs` 经 `dumpbin /dependents` 自动检出并打包上述 5 个 DLL，随 `@citemine/docext-win32-x64@0.5.3` 发布，主仓 `scripts/stage-docext.mjs` 已接入透传，待干净 Windows 实机核验。
 
 **Linux 沙箱（12-02 另记，未核实、未排期）。**Linux 上桌面壳可能以 `--no-sandbox` 运行而 CI 报沙箱通过。Playwright 1.64 在 Linux 自动加 `--no-sandbox`，electron-builder 26.18 的 AppImage `AppRun` 在 `unshare -Ur true` 失败时也加；冒烟只读 `webPreferences.sandbox`。核实做法：普通用户从 AppImage 启动，看实际启动参数与 Chromium 沙箱状态；见 `docs/reports/2026-12-02-unified-ort-review.md` §4。
 
