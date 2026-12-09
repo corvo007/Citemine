@@ -34,10 +34,37 @@ export function setDiscourseStatus(workId: string, status: DiscourseStatus): voi
   db.update(works).set({ discourseStatus: status }).where(eq(works.id, workId)).run();
 }
 
-/** Works a stopped process left half-labelled wait again. Returns how many. */
-export function requeueInterruptedWorks(): number {
-  return db.update(works).set({ discourseStatus: "pending" }).where(eq(works.discourseStatus, "processing")).run()
-    .changes;
+/** IDs of works still marked `processing` from an earlier process. */
+export function listProcessingWorkIds(): string[] {
+  return db
+    .select({ id: works.id })
+    .from(works)
+    .where(eq(works.discourseStatus, "processing"))
+    .all()
+    .map((row) => row.id);
+}
+
+/**
+ * Quarantine any works in `poisonIds` as `failed` and return the rest of `processing` works to
+ * `pending` so interrupted runs resume without looping on a native-crashing paper.
+ */
+export function requeueInterruptedWorks(poisonIds?: ReadonlySet<string>): { requeued: number; quarantined: number } {
+  return db.transaction((tx) => {
+    let quarantined = 0;
+    if (poisonIds != null && poisonIds.size > 0) {
+      quarantined = tx
+        .update(works)
+        .set({ discourseStatus: "failed" })
+        .where(and(eq(works.discourseStatus, "processing"), inArray(works.id, [...poisonIds])))
+        .run().changes;
+    }
+    const requeued = tx
+      .update(works)
+      .set({ discourseStatus: "pending" })
+      .where(eq(works.discourseStatus, "processing"))
+      .run().changes;
+    return { requeued, quarantined };
+  });
 }
 
 export function workForLabelling(workId: string): { title: string; language: string | null } | null {

@@ -44,6 +44,13 @@ export const extractorResponseSchema = z.discriminatedUnion("kind", [
   }),
   /** One pino JSON line written on the extraction thread. */
   z.object({ kind: z.literal("log"), line: z.string() }),
+  /** Current native addon operation on the extraction thread (used to tag native crash reports). */
+  z.object({
+    kind: z.literal("native_op"),
+    op: z.string(),
+    page: z.number().optional(),
+    totalPages: z.number().optional(),
+  }),
   /** Once the models are loaded: the CPU features, GPUs and backends the addon runs on (diagnostics). */
   z.object({ kind: z.literal("system"), info: localSystemInfoSchema }),
 ]);

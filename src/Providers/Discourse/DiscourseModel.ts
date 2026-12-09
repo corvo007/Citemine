@@ -72,3 +72,8 @@ export function discourseModel(): DiscourseModel | null {
   cached ??= readDiscourseModel(discourseModelDir());
   return cached;
 }
+
+/** Drop the cached manifest after a corrupted discourse model triggers re-download. */
+export function invalidateDiscourseModelCache(): void {
+  cached = undefined;
+}

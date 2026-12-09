@@ -25,8 +25,14 @@ import {
   type ExtractorResponse,
 } from "@/Providers/OCR/LocalExtractorProtocol";
 import { log } from "@/Lib/Logger";
+import { TimeoutError } from "@/Lib/Errors/ApiError";
+import { waitUntil } from "@/Lib/Concurrency/Retry";
+import { repairCorruptedModelGroup } from "@/Lib/LocalModels/Download";
 import { addStageSpans } from "@/Lib/Pipeline/StageTimings";
 import { disableOnnxRuntimeTelemetry } from "@/Lib/Native/OnnxRuntime";
+import { setNativeOpTag } from "@/Lib/Native/CrashReporting";
+import { pathCoarseFeatures } from "@/Lib/Telemetry/Sanitize";
+import { captureError, errorKind, track } from "@/Lib/Telemetry/Telemetry";
 import { reportLocalExtractionSystem } from "@/Lib/Telemetry/SystemInfo";
 import { extractionModelsReady, localModelsInstalled, startLocalModelDownload } from "@/Lib/LocalModels/Download";
 
@@ -56,11 +62,64 @@ interface PendingJob {
   logInCallerContext: (write: () => void) => void;
 }
 
+/** Kill a stalled extraction worker if no native_op heartbeat advances within this budget. */
+const EXTRACTION_STALL_MS = 120_000;
+const WARMUP_STALL_MS = 180_000;
+
 let thread: Worker | null = null;
 /** The thread a warm-up was sent to: one per thread, and a thread started afresh gets its own. */
 let warmedThread: Worker | null = null;
 const pending = new Map<number, PendingJob>();
 let nextJobId = 1;
+let lastNativeOp = "idle";
+let watchdogTimer: NodeJS.Timeout | null = null;
+const intentionalStops = new WeakSet<Worker>();
+const reportedThreadErrors = new WeakSet<Worker>();
+
+function clearWatchdog(): void {
+  if (watchdogTimer != null) {
+    clearTimeout(watchdogTimer);
+    watchdogTimer = null;
+  }
+}
+
+function armWatchdog(worker: Worker, timeoutMs: number): void {
+  clearWatchdog();
+  watchdogTimer = setTimeout(() => {
+    watchdogTimer = null;
+    if (thread !== worker || intentionalStops.has(worker) || pending.size === 0) return;
+    const err = new TimeoutError(
+      `Local extraction worker stalled during ${lastNativeOp} for ${timeoutMs}ms`,
+      "local_docling",
+    );
+    log.error({ module: "LocalExtractor", lastNativeOp, timeoutMs }, err.message);
+    reportExtractorThreadFailure(worker, "watchdog_timeout", err);
+    failAll(worker, err);
+    void worker.terminate();
+  }, timeoutMs);
+  watchdogTimer.unref();
+}
+
+function reportExtractorThreadFailure(worker: Worker, kind: string, err: Error, exitCode?: number): void {
+  if (intentionalStops.has(worker) || reportedThreadErrors.has(worker)) return;
+  reportedThreadErrors.add(worker);
+  captureError(err, {
+    area: "native:local_extractor_thread",
+    tags: {
+      native_thread: "local_extractor",
+      last_native_op: lastNativeOp,
+      ...(exitCode != null && { exit_code: String(exitCode) }),
+    },
+    contexts: { native: { pendingJobs: pending.size, lastNativeOp, kind } },
+  });
+  track("native_worker_error", {
+    worker: "local_extractor",
+    kind,
+    error_kind: errorKind(err),
+    exit_code: exitCode ?? null,
+    last_native_op: lastNativeOp,
+  });
+}
 
 export const adapter: OcrAdapter<"local_docling"> = {
   parse(config, pdfPath, options) {
@@ -88,19 +147,34 @@ export function prewarmLocalExtractor(): void {
     return;
   }
   const started = performance.now();
-  runJob({ kind: "warm" }).then(
+  const warmPromise = runJob({ kind: "warm" });
+  const warmWorker = thread;
+  warmPromise.then(
     () =>
       log.info(
         { module: "LocalExtractor", ms: Math.round(performance.now() - started) },
         "Local extraction models ready ahead of the first PDF",
       ),
-    (error: unknown) =>
+    (error: unknown) => {
+      if (warmWorker != null && intentionalStops.has(warmWorker)) return;
       log.warn(
         { module: "LocalExtractor", err: error },
         "Loading local extraction models ahead failed; the first PDF loads them",
-      ),
+      );
+      if (warmedThread === thread) warmedThread = null;
+      captureError(error, {
+        area: "native:local_extractor_warmup",
+        tags: { native_thread: "local_extractor", last_native_op: lastNativeOp },
+      });
+      track("native_worker_error", {
+        worker: "local_extractor",
+        kind: "warmup_failed",
+        error_kind: errorKind(error),
+        last_native_op: lastNativeOp,
+      });
+    },
   );
-  warmedThread = thread;
+  warmedThread = warmWorker;
 }
 
 /**
@@ -131,27 +205,60 @@ async function waitForModels(signal?: AbortSignal): Promise<void> {
   await extractionModelsReady(signal);
 }
 
-/** Stop the extraction thread at shutdown; its exit releases the native models. */
+/** Stop the extraction thread at shutdown; signal active jobs briefly before terminating the worker. */
 export async function stopLocalExtractor(): Promise<void> {
+  clearWatchdog();
   const running = thread;
   thread = null;
-  if (running != null) await running.terminate();
+  lastNativeOp = "idle";
+  setNativeOpTag("idle");
+  if (running != null) {
+    intentionalStops.add(running);
+    if (pending.size > 0) {
+      for (const id of pending.keys()) running.postMessage({ kind: "stop", id } satisfies ExtractorRequest);
+      await waitUntil(() => pending.size === 0, 300);
+    }
+    await running.terminate();
+  }
 }
 
 function runJob(job: DistributiveOmit<JobRequest, "id">, signal?: AbortSignal): Promise<JobResponse> {
   const worker = (thread ??= startThread());
   const id = nextJobId++;
+  const startOp = `ocr:${job.kind}`;
+  lastNativeOp = startOp;
+  const pathExtra =
+    job.kind === "extract" || job.kind === "leading_text"
+      ? (() => {
+          const features = pathCoarseFeatures(job.pdfPath);
+          return {
+            native_path_non_ascii: String(features.hasNonAscii),
+            native_path_over_260: String(features.over260),
+          };
+        })()
+      : undefined;
+  setNativeOpTag(startOp, pathExtra);
   return new Promise<JobResponse>((resolve, reject) => {
     const onStop = (): void => worker.postMessage({ kind: "stop", id } satisfies ExtractorRequest);
     const done = (): void => {
       signal?.removeEventListener("abort", onStop);
       pending.delete(id);
-      if (pending.size === 0) worker.unref();
+      if (pending.size === 0) {
+        clearWatchdog();
+        worker.unref();
+        lastNativeOp = "idle";
+        setNativeOpTag("idle");
+      }
     };
     pending.set(id, {
       settle: (response) => {
         done();
         if (response.kind !== "error") return resolve(response);
+        if (/ORT init failed|Protobuf parsing failed|Load model from/i.test(response.message)) {
+          void repairCorruptedModelGroup("extraction").catch((repairErr: unknown) =>
+            log.debug({ module: "LocalExtractor", err: repairErr }, "Model repair check failed"),
+          );
+        }
         const error = new Error(response.message);
         error.name = response.name;
         if (response.stack != null) error.stack = response.stack;
@@ -165,6 +272,7 @@ function runJob(job: DistributiveOmit<JobRequest, "id">, signal?: AbortSignal): 
     });
     // A job in flight keeps the process alive, as the same work on the main thread did.
     worker.ref();
+    armWatchdog(worker, job.kind === "warm" ? WARMUP_STALL_MS : EXTRACTION_STALL_MS);
     worker.postMessage({ ...job, id } satisfies ExtractorRequest);
     // The thread checks for a stop between pages, as the main-thread extraction did.
     if (signal?.aborted === true) onStop();
@@ -178,8 +286,10 @@ function startThread(): Worker {
   worker.unref();
   // A message the protocol does not describe is a broken thread: fail its jobs, start afresh.
   const broken = (error: unknown): void => {
-    log.error({ module: "LocalExtractor", err: error }, "Local extraction thread sent an unreadable message");
-    failAll(worker, error instanceof Error ? error : new Error(String(error)));
+    const wrapped = error instanceof Error ? error : new Error(String(error));
+    log.error({ module: "LocalExtractor", err: wrapped }, "Local extraction thread sent an unreadable message");
+    reportExtractorThreadFailure(worker, "unreadable_message", wrapped);
+    failAll(worker, wrapped);
     void worker.terminate();
   };
   worker.on("message", (value: unknown) => {
@@ -187,20 +297,37 @@ function startThread(): Worker {
       const message = extractorResponseSchema.parse(value);
       if (message.kind === "log") writeThreadLog(message.line);
       else if (message.kind === "system") reportLocalExtractionSystem(message.info);
-      else pending.get(message.id)?.settle(message);
+      else if (message.kind === "native_op") {
+        lastNativeOp = message.op;
+        if (pending.size > 0) armWatchdog(worker, message.op === "ocr:init" ? WARMUP_STALL_MS : EXTRACTION_STALL_MS);
+        setNativeOpTag(message.op, {
+          ...(message.page != null && { native_page: String(message.page) }),
+          ...(message.totalPages != null && { native_total_pages: String(message.totalPages) }),
+        });
+      } else pending.get(message.id)?.settle(message);
     } catch (error) {
       broken(error);
     }
   });
   worker.on("messageerror", broken);
-  worker.on("error", (error) => failAll(worker, error));
-  worker.on("exit", (code) => failAll(worker, new Error(`Local PDF extraction thread exited (code ${code})`)));
+  worker.on("error", (error) => {
+    reportExtractorThreadFailure(worker, "worker_error", error);
+    failAll(worker, error);
+  });
+  worker.on("exit", (code) => {
+    const err = new Error(`Local PDF extraction thread exited (code ${code})`);
+    if (code !== 0) reportExtractorThreadFailure(worker, "worker_exit", err, code);
+    failAll(worker, err);
+  });
   return worker;
 }
 
 /** Jobs of a thread that failed or exited fail with it; the next job starts a new thread. */
 function failAll(worker: Worker, error: Error): void {
-  if (thread === worker) thread = null;
+  if (thread === worker) {
+    thread = null;
+    clearWatchdog();
+  }
   for (const job of [...pending.values()]) job.fail(error);
 }
 

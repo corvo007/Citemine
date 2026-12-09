@@ -28,7 +28,7 @@ import { http } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 import { abortableSleep, withRetry } from "@/Lib/Concurrency/Retry";
 import { errorText } from "@/Lib/Errors/ErrorContext";
-import { track } from "@/Lib/Telemetry/Telemetry";
+import { errorKind, track } from "@/Lib/Telemetry/Telemetry";
 import {
   downloadOrder,
   filesOf,
@@ -50,6 +50,8 @@ const STALL_MS = 30_000;
 const REQUEST_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 /** Free space kept beyond the files themselves. */
 const DISK_MARGIN_BYTES = 200 * 1024 * 1024;
+/** Avoid re-hashing hundreds of MB if several jobs fail together on a corrupt model file. */
+const MODEL_REPAIR_COOLDOWN_MS = 60_000;
 
 const checkedSchema = z.record(z.string(), z.string());
 
@@ -58,6 +60,7 @@ let currentAbort: AbortController | null = null;
 let receivedBytes = 0;
 let endpointInUse: string | null = null;
 let lastFailure: string | null = null;
+const lastRepairAt = new Map<LocalModelGroup, number>();
 const listeners: Array<(group: LocalModelGroup) => void> = [];
 
 /** Called when a group's last file arrives during this process (not for files already in place at launch). */
@@ -102,7 +105,7 @@ export function startLocalModelDownload(): void {
         endpoint: endpointInUse,
         duration_ms: Date.now() - started,
         received_mb: megabytes(receivedBytes),
-        error_message: lastFailure,
+        error_kind: errorKind(err),
       });
     })
     .finally(() => {
@@ -166,6 +169,62 @@ export function localModelsInstalled(group: LocalModelGroup): boolean {
   if (location.source !== "downloaded") return true;
   const checked = readChecked(location);
   return filesOf(localModelManifest(), group).every((file) => isInstalled(location, file, checked));
+}
+
+async function fileSha256(path: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) {
+    hash.update(chunk as Buffer);
+  }
+  return hash.digest("hex");
+}
+
+/**
+ * Verify every downloaded model file in `group` against its manifest size and SHA-256 after an
+ * ONNX Runtime load error. Corrupted or missing files are deleted, unmarked in `.checked.json`, and
+ * queued for background re-download; user-managed `CITEMINE_MODELS_DIR` directories are left untouched.
+ */
+export async function repairCorruptedModelGroup(group: LocalModelGroup): Promise<string[]> {
+  const location = localModelsLocation();
+  if (location.source !== "downloaded") return [];
+  const now = Date.now();
+  const prev = lastRepairAt.get(group);
+  if (prev != null && now - prev < MODEL_REPAIR_COOLDOWN_MS) return [];
+  lastRepairAt.set(group, now);
+
+  const manifest = localModelManifest();
+  const checked = readChecked(location);
+  const corrupted: string[] = [];
+  for (const file of filesOf(manifest, group)) {
+    const dest = modelFilePath(location.dir, file);
+    if (!existsSync(dest)) {
+      delete checked[file.path];
+      corrupted.push(file.path);
+      continue;
+    }
+    if (sizeOf(dest) !== file.bytes || (await fileSha256(dest)) !== file.sha256) {
+      rmSync(dest, { force: true });
+      delete checked[file.path];
+      corrupted.push(file.path);
+    }
+  }
+  if (corrupted.length > 0) {
+    mkdirSync(location.dir, { recursive: true });
+    writeChecked(location, checked);
+    log.warn({ module: MODULE, group, corrupted }, "Detected corrupted local model files; scheduling re-download");
+    track("local_models_repair_triggered", { group, corrupted_count: corrupted.length });
+    startLocalModelDownload();
+  }
+  return corrupted;
+}
+
+/** Reset cooldown and cancel any test-triggered background download (for tests). */
+export function clearModelRepairCooldownForTest(): void {
+  lastRepairAt.clear();
+}
+
+export function stopLocalModelDownloadForTest(): void {
+  currentAbort?.abort(new DOMException("Test cleanup", "AbortError"));
 }
 
 /**

@@ -84,7 +84,11 @@ import {
 // ── Main API ────────────────────────────────────────────────
 
 /** Runs on the local extraction thread; the OCR adapter and other callers reach it through LocalExtractorThread. */
-export type LocalDoclingConfig = LocalExtractionOptions & { signal?: AbortSignal; trace?: StageSpanTarget };
+export type LocalDoclingConfig = LocalExtractionOptions & {
+  signal?: AbortSignal;
+  trace?: StageSpanTarget;
+  onNativeOp?: (op: string, page?: number, totalPages?: number) => void;
+};
 
 const MIN_IMAGE_DIM = 120;
 
@@ -119,14 +123,29 @@ export function warmUpLocalExtraction(): Promise<void> {
 async function loadLocalExtraction(): Promise<void> {
   await loadDocext(); // dynamic ESM load (CJS-SEA safe); enables docext() below
   const modelDir = localModelsLocation().dir;
-  await docext().init({
-    modelDir,
-    forceCpu: process.env["CITEMINE_FORCE_CPU"] === "1",
-    cacheDir: {
-      layout: compiledModelCacheDir("layout-model", join(modelDir, "pp_doclayoutv3.onnx")),
-      table: compiledModelCacheDir("table-model", join(modelDir, "tatr_structure.onnx")),
-    },
-  });
+  const forceCpu = process.env["CITEMINE_FORCE_CPU"] === "1";
+  const layoutCache = compiledModelCacheDir("layout-model", join(modelDir, "pp_doclayoutv3.onnx"));
+  const tableCache = compiledModelCacheDir("table-model", join(modelDir, "tatr_structure.onnx"));
+  try {
+    await docext().init({
+      modelDir,
+      forceCpu,
+      cacheDir: { layout: layoutCache, table: tableCache },
+    });
+  } catch (err) {
+    const code = err instanceof Error && "code" in err ? err.code : undefined;
+    if (code === "ENOENT") throw err;
+    log.warn({ module: "LocalExtractor", err }, "Local model init failed; cleared compiled cache and retrying once");
+    for (const dir of [layoutCache, tableCache]) {
+      rmSync(dir, { recursive: true, force: true });
+      mkdirSync(dir, { recursive: true });
+    }
+    await docext().init({
+      modelDir,
+      forceCpu,
+      cacheDir: { layout: layoutCache, table: tableCache },
+    });
+  }
 }
 
 /**
@@ -160,6 +179,7 @@ export async function extractWithLocalDocling(
   const pdfBasename = basename(pdfPath).replace(/\.pdf$/i, "");
   const contentHash = pdfBasename.length === 64 ? pdfBasename : createHash("md5").update(absPath).digest("hex");
 
+  config?.onNativeOp?.("ocr:page_count");
   const realPageCount = docext().getPageCount(absPath);
   if (realPageCount === 0) throw new UnreadablePdfError("PDF has 0 pages: the file is damaged or incomplete");
   const deadlineAt = Date.now() + OCR_BASE_BUDGET_MS + OCR_PAGE_BUDGET_MS * realPageCount;
@@ -169,6 +189,7 @@ export async function extractWithLocalDocling(
     let pg = pageCache.get(p);
     if (pg == null) {
       const endText = stages.begin("ocr:page_text");
+      config?.onNativeOp?.("ocr:extract_page", p + 1, realPageCount);
       const raw = docext().extractPage(absPath, p, PDF_RENDER_ZOOM);
       endText({
         page: p + 1,
@@ -260,6 +281,7 @@ export async function extractWithLocalDocling(
   const submitPage = (p: number): PageInFlight => {
     const page = getPage(p);
     const endLayout = stages.begin("ocr:layout");
+    config?.onNativeOp?.("ocr:detect_layout", p + 1, realPageCount);
     const layout = docext()
       .detectLayout(page.rgbBuffer, page.width, page.height, threshold)
       .then((dets) => {
@@ -450,6 +472,7 @@ export async function extractWithLocalDocling(
             structureIndex = new TextLineIndex(prep.textLines);
             structureBox = prep.tableBox;
             structureImage = prep;
+            config?.onNativeOp?.("ocr:detect_table", pageNum + 1, realPageCount);
             const result = await stages.timeAsync("ocr:tatr", () =>
               docext().detectTableFromPage(
                 prep.rgbBuffer,
@@ -471,6 +494,7 @@ export async function extractWithLocalDocling(
               stages,
             );
           } else {
+            config?.onNativeOp?.("ocr:detect_table", pageNum + 1, realPageCount);
             const result = await stages.timeAsync("ocr:tatr", () =>
               docext().detectTableFromPage(
                 pageData.rgbBuffer,
@@ -535,6 +559,7 @@ export async function extractWithLocalDocling(
               const retryImage = retryPrep ?? structureImage;
               const retryBox = retryPrep?.tableBox ?? paddedBox;
               if (sameCrop(retryImage, retryBox, structureImage, structureBox)) throw err;
+              config?.onNativeOp?.("ocr:detect_table", pageNum + 1, realPageCount);
               const retry = await stages.timeAsync("ocr:tatr", () =>
                 docext().detectTableFromPage(
                   retryImage.rgbBuffer,
@@ -654,6 +679,7 @@ export async function extractWithLocalDocling(
     if (!skipImages) {
       const mediaDir = join(resolveDataDir(), "media", contentHash, `v${OCR_CACHE_VERSION}`);
       mkdirSync(mediaDir, { recursive: true });
+      config?.onNativeOp?.("ocr:extract_images", pageNum + 1, realPageCount);
       const extracted = stages.time("ocr:image_ops", () =>
         docext().extractImages(absPath, pageNum, mediaDir, contentHash, MIN_IMAGE_DIM, 85),
       );

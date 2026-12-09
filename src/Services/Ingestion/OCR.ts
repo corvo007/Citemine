@@ -11,8 +11,9 @@ import { sniffContent } from "@/Lib/Acquisition/ContentSniff";
 import { isUnreadablePdf, UnreadablePdfError } from "@/Providers/OCR/Types";
 import type { StageSpanTarget } from "@/Lib/Pipeline/StageTimings";
 import { open } from "node:fs/promises";
-import { basename } from "node:path";
-import { errorKind, recordProviderAttempt, track } from "@/Lib/Telemetry/Telemetry";
+import { activeRunId, recordRunOcr } from "@/Lib/Telemetry/RunAccumulator";
+import { pathCoarseFeatures } from "@/Lib/Telemetry/Sanitize";
+import { captureError, errorKind, recordProviderAttempt } from "@/Lib/Telemetry/Telemetry";
 
 /**
  * Parse a PDF using configured providers.
@@ -209,7 +210,7 @@ async function callProvider(
   }
 }
 
-/** One `ocr_call` per provider attempt: the file, pages and regions it produced, its time and its error. */
+/** Record per-attempt OCR metrics (`provider_attempts` + per-run accumulator; never sends file name or path). */
 function recordOcr(
   config: OcrProviderConfig,
   pdfPath: string,
@@ -220,21 +221,40 @@ function recordOcr(
   const durationMs = Date.now() - started;
   if (error instanceof Error && error.name === "AbortError") return;
   recordProviderAttempt("ocr", config.provider, { ok: error == null, durationMs, error });
+  const pathFeatures = pathCoarseFeatures(pdfPath);
+  let sentryEventId: string | undefined;
+  if (config.provider === "local_docling" && error != null) {
+    const classified = errorKind(error);
+    const asError = error instanceof Error ? error : new Error(String(error));
+    if (!isUnreadablePdf(asError) && classified !== "no_text_layer" && classified !== "parse_error") {
+      sentryEventId = captureError(error, {
+        area: "native:local_docling",
+        tags: { ocr_provider: "local_docling", error_kind: classified ?? "unknown" },
+        contexts: {
+          ocr: {
+            durationMs,
+            pathHasNonAscii: pathFeatures.hasNonAscii,
+            pathOver260: pathFeatures.over260,
+          },
+        },
+      });
+    }
+  }
+  const runId = activeRunId();
+  if (runId == null) return;
   const pages = regions != null ? new Set(regions.map((r) => r.pageNum)).size : null;
-  track("ocr_call", {
-    provider: config.provider,
-    file: basename(pdfPath),
-    path: pdfPath,
-    duration_ms: durationMs,
+  const tablesFallback =
+    regions?.filter(
+      (r) => r.extractionIssue?.kind === "table_image_only" || r.extractionIssue?.kind === "table_structure_unverified",
+    ).length ?? 0;
+  recordRunOcr(runId, {
+    durationMs,
     pages,
-    ms_per_page: pages != null && pages > 0 ? Math.round(durationMs / pages) : null,
-    regions: regions?.length ?? null,
-    tables: regions?.filter((r) => r.type === "table").length ?? null,
-    figures: regions?.filter((r) => r.type === "chart" || r.type === "diagram" || r.type === "image").length ?? null,
-    chars: regions?.reduce((sum, r) => sum + r.content.length, 0) ?? null,
-    outcome: error == null ? "ok" : "error",
-    error_kind: error != null ? errorKind(error) : null,
-    error_message: error instanceof Error ? error.message : null,
+    ok: error == null,
+    pathHasNonAscii: pathFeatures.hasNonAscii,
+    pathOver260: pathFeatures.over260,
+    tablesFallback,
+    sentryEventId: sentryEventId ?? null,
   });
 }
 

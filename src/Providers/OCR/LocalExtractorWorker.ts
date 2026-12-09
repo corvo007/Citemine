@@ -28,6 +28,7 @@ const running = new Map<number, AbortController>();
 let systemSent = false;
 /** Load the models (once), then tell the main thread once what they run on. */
 async function warmUp(): Promise<void> {
+  send({ kind: "native_op", op: "ocr:init" });
   await warmUpLocalExtraction();
   if (systemSent) return;
   systemSent = true;
@@ -61,8 +62,13 @@ async function run(
   }
   if (request.kind === "extract") {
     await warmUp();
-    const { regions, timings } = await extractWithLocalDocling(request.pdfPath, { ...request.options, signal });
+    const { regions, timings } = await extractWithLocalDocling(request.pdfPath, {
+      ...request.options,
+      signal,
+      onNativeOp: (op, page, totalPages) => send({ kind: "native_op", op, page, totalPages }),
+    });
     return { kind: "regions", id: request.id, regions, timings };
   }
+  send({ kind: "native_op", op: "ocr:leading_text" });
   return { kind: "text", id: request.id, text: await extractLeadingText(request.pdfPath, request.pageCount) };
 }
