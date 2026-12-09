@@ -97,6 +97,14 @@ function dirSizeMB(p) {
   return Math.round(bytes / 1e6);
 }
 
+// On Windows without VC++ Redistributable installed, Node's uv_dlopen uses
+// LOAD_WITH_ALTERED_SEARCH_PATH (searching the .node dir, System32, and PATH,
+// NOT the exe dir), so impit and @lancedb/lancedb fail to find VCRUNTIME140.dll.
+// Prepend the bundled @citemine/docext-win32-x64 dir (which ships the 5 VC++ CRT DLLs)
+// to PATH before any native require() executes.
+const WIN_CRT_PATH_BANNER =
+  "if(process.platform==='win32'){const __p=require('node:path'),__d=__p.join(__p.dirname(process.execPath),'node_modules','@citemine','docext-win32-x64');if(!(process.env.PATH||'').toLowerCase().includes(__d.toLowerCase()))process.env.PATH=__d+';'+(process.env.PATH||'');}";
+
 // ── 1. CJS bundle ────────────────────────────────────────────────────────────
 verifyDocextRuntime();
 rmSync(work, { recursive: true, force: true });
@@ -118,7 +126,7 @@ await build({
   external,
   // SEA has no file-based require() — rebind to createRequire so external natives
   // resolve from node_modules next to the exe (__filename === process.execPath).
-  banner: { js: "require=require('node:module').createRequire(__filename);" },
+  banner: { js: "require=require('node:module').createRequire(__filename);" + WIN_CRT_PATH_BANNER },
   legalComments: "none",
   // import.meta refs in Paths/DaemonClient/Seed live in the non-SEA branches this
   // CJS build never executes at runtime (the __CITEMINE_SEA__ branch uses
@@ -144,7 +152,7 @@ await build({
   minifySyntax: true,
   sourcemap: sourceMaps,
   external,
-  banner: { js: "require=require('node:module').createRequire(process.execPath);" },
+  banner: { js: "require=require('node:module').createRequire(process.execPath);" + WIN_CRT_PATH_BANNER },
   legalComments: "none",
   logOverride: { "empty-import-meta": "silent" },
   logLevel: "info",
@@ -169,7 +177,7 @@ await build({
   minifySyntax: true,
   sourcemap: sourceMaps,
   external,
-  banner: { js: "(()=>{require=require('node:module').createRequire(process.execPath);" },
+  banner: { js: "(()=>{require=require('node:module').createRequire(process.execPath);" + WIN_CRT_PATH_BANNER },
   footer: { js: "})();" },
   legalComments: "none",
   logOverride: { "empty-import-meta": "silent" },

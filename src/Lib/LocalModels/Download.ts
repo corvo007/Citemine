@@ -27,6 +27,7 @@ import { z } from "zod";
 import { http } from "@/Lib/HttpClient";
 import { log } from "@/Lib/Logger";
 import { abortableSleep, withRetry } from "@/Lib/Concurrency/Retry";
+import { classifyError } from "@/Lib/Errors/ErrorClassifier";
 import { errorText } from "@/Lib/Errors/ErrorContext";
 import { errorKind, track } from "@/Lib/Telemetry/Telemetry";
 import {
@@ -44,8 +45,21 @@ import type { LocalModelFile, LocalModelGroup, LocalModelManifest, LocalModelsSt
 const MODULE = "LocalModels";
 /** The SHA-256 each file had when its download was checked, by manifest path: a file counts only with its manifest hash. */
 const CHECKED_FILE = ".checked.json";
+/** Maximum wait for response headers before treating an endpoint as unreachable (e.g. blocked Hugging Face in China). */
+const CONNECT_TIMEOUT_MS = 10_000;
 /** A connection that delivers nothing for this long is dropped and retried, resuming from what arrived. */
 const STALL_MS = 30_000;
+
+class EndpointConnectTimeoutError extends Error {
+  constructor(host: string) {
+    super(`${host} did not respond within ${CONNECT_TIMEOUT_MS / 1000} s`);
+    this.name = "EndpointConnectTimeoutError";
+  }
+}
+
+function isUnreachableBeforeResponse(err: unknown): boolean {
+  return err instanceof EndpointConnectTimeoutError || classifyError(err) === "network";
+}
 /** impit's timeout covers the whole response, body included: above the largest file (130 MB) at 50 KB/s. */
 const REQUEST_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 /** Free space kept beyond the files themselves. */
@@ -299,13 +313,15 @@ async function fetchFromAny(
     jobSignal.throwIfAborted();
     endpointInUse = endpoint;
     const host = new URL(endpoint).host;
+    const hasFallback = index + 1 < endpoints.length;
     try {
       await withRetry(() => fetchOnce(endpoint, location, manifest, file, jobSignal), {
         attempts: 3,
         baseDelayMs: 2_000,
         label: `Local model ${file.path} from ${host}`,
         signal: jobSignal,
-        shouldRetry: (err) => err.name !== "AbortError" && !jobSignal.aborted,
+        shouldRetry: (err) =>
+          err.name !== "AbortError" && !jobSignal.aborted && !(hasFallback && isUnreachableBeforeResponse(err)),
       });
       return [endpoint, ...endpoints.filter((other) => other !== endpoint)];
     } catch (err) {
@@ -349,17 +365,22 @@ async function fetchOnce(
     const request = new AbortController();
     const combinedSignal = AbortSignal.any([request.signal, jobSignal]);
     let stall: NodeJS.Timeout | undefined;
-    const arm = (): void => {
+    const arm = (ms = STALL_MS, makeError?: () => Error): void => {
       clearTimeout(stall);
-      stall = setTimeout(() => request.abort(new Error(`no data from ${host} for ${STALL_MS / 1000} s`)), STALL_MS);
+      stall = setTimeout(
+        () =>
+          request.abort(makeError != null ? makeError() : new Error(`no data from ${host} for ${STALL_MS / 1000} s`)),
+        ms,
+      );
     };
-    arm();
+    arm(CONNECT_TIMEOUT_MS, () => new EndpointConnectTimeoutError(host));
     try {
       const res = await http.fetch(modelFileUrl(endpoint, manifest, file), {
         headers: offset > 0 ? { Range: `bytes=${offset}-` } : {},
         signal: combinedSignal,
         timeout: REQUEST_TIMEOUT_MS,
       });
+      arm();
       if (res.status === 416) {
         rmSync(part, { force: true });
         receivedBytes -= offset;

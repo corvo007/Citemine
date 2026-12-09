@@ -276,7 +276,7 @@ async function candidatesFrom(
   signal?.throwIfAborted();
   const articles = urls.filter(isArticlePdfCandidate);
   if (articles.length === 0)
-    return fail(new Error(urls.length > 0 ? "Supplementary asset or legacy PMC renderer excluded" : "no URL"));
+    return fail(new Error(urls.length > 0 ? "Supplementary asset or legacy PMC renderer excluded" : "no PDF URL"));
   const untried = articles.filter((url) => !tried.has(url));
   for (const url of untried) tried.add(url);
   if (untried.length === 0) return fail(new Error(`duplicate URL: ${articles[0]?.slice(0, 60) ?? ""}`));

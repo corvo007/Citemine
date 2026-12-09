@@ -38,6 +38,13 @@ export async function connectBackend(): Promise<Backend> {
     CITEMINE_HOST: "127.0.0.1",
     CITEMINE_ELECTRON_VERSION: process.versions.electron,
   };
+  if (process.platform === "win32") {
+    const crtDir = join(directory, "node_modules", "@citemine", "docext-win32-x64");
+    const currentPath = env.PATH ?? "";
+    if (!currentPath.toLowerCase().includes(crtDir.toLowerCase())) {
+      env.PATH = currentPath.length > 0 ? `${crtDir};${currentPath}` : crtDir;
+    }
+  }
   if (app.isPackaged) env.CITEMINE_RESOURCES_DIR = join(directory, "assets");
   delete env.CITEMINE_ROLE;
   let result: z.infer<typeof bootstrapSchema>;

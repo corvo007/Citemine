@@ -36,7 +36,8 @@ function fitProperties(properties: EventProperties): EventProperties {
  * builds a relay for it. Direct `fetch`, not the Mixpanel SDK: one endpoint, no person profiles.
  */
 
-const ENDPOINT = "https://api.mixpanel.com/track";
+// `?ip=1` lets Mixpanel resolve coarse country/region/city from the connecting IP and discard the raw IP.
+const ENDPOINT = "https://api.mixpanel.com/track?ip=1";
 const FLUSH_INTERVAL_MS = 60_000;
 const BATCH_SIZE = 50;
 /** Events held while the network is down; the oldest go first. */

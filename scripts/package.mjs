@@ -160,7 +160,10 @@ stageLocalDocext(join(stage, "node_modules"));
 // 5. launcher (cmd on Windows, sh elsewhere)
 const launcher = isWin ? "citemine.cmd" : "citemine";
 if (isWin) {
-  writeFileSync(join(stage, launcher), `@echo off\r\n"%~dp0node.exe" "%~dp0citemine.js" %*\r\n`);
+  writeFileSync(
+    join(stage, launcher),
+    `@echo off\r\nset "PATH=%~dp0node_modules\\@citemine\\docext-win32-x64;%PATH%"\r\n"%~dp0node.exe" "%~dp0citemine.js" %*\r\n`,
+  );
 } else {
   const sh = join(stage, launcher);
   writeFileSync(sh, `#!/bin/sh\nDIR="$(cd "$(dirname "$0")" && pwd)"\nexec "$DIR/node" "$DIR/citemine.js" "$@"\n`);

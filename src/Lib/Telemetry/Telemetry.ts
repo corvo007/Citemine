@@ -86,6 +86,13 @@ function environmentName(): string {
   return mode === "dev" || mode === "bundle" ? "development" : "production";
 }
 
+function mixpanelOsName(platform: NodeJS.Platform): string {
+  if (platform === "darwin") return "Mac OS X";
+  if (platform === "win32") return "Windows";
+  if (platform === "linux") return "Linux";
+  return platform;
+}
+
 /** Whether usage telemetry (Mixpanel events, run files, pipeline span tracing) is active now. */
 let telemetryStarted = false;
 
@@ -133,6 +140,8 @@ export async function startTelemetry(): Promise<void> {
     runtime_mode: citemineRuntimeMode(),
     os: process.platform,
     os_release: os.release(),
+    $os: mixpanelOsName(process.platform),
+    $os_version: os.release(),
     arch: process.arch,
     node_version: process.version,
     cpu_count: os.cpus().length,
