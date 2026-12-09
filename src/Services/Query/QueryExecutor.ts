@@ -2,6 +2,7 @@ import { AbortError, createPipelineContext } from "@/Lib/Pipeline/PipelineContex
 import { apiErrorCode, BadRequestError, ConflictError, ProviderError } from "@/Lib/Errors/ApiError";
 import { errorText, withErrorContext } from "@/Lib/Errors/ErrorContext";
 import { runWithLogContext, log } from "@/Lib/Logger";
+import { recordRunFirstEvidence, recordRunFunnel, recordRunPlan, recordRunStage } from "@/Lib/Telemetry/RunAccumulator";
 import {
   updateQueryStatus,
   insertQueryFilters,
@@ -236,6 +237,13 @@ export async function executeQuery(
       );
       planSpan.end();
       progress.timings = ctx.getTimings();
+      recordRunPlan(queryId, {
+        domain: plan.domain,
+        subfield: plan.subfield ?? null,
+        queryIntent: plan.queryIntent,
+        sourceLanguage: plan.sourceLanguage,
+        hasFilters: plan.suggestedFilters != null || filters != null,
+      });
       rationale.useConcepts(localConceptGroups(plan), plan.questionAnalysis);
 
       // Merge user-specified filters with planner-suggested filters (stricter wins)
@@ -408,6 +416,7 @@ export async function executeQuery(
         }
         ctx.stopTimer("retrieval");
         progress.timings = ctx.getTimings();
+        recordRunFunnel(queryId, { localHits: localCandidates.length });
       }
 
       // ②b Online Search — search + download + ingest new papers
@@ -642,6 +651,7 @@ export async function executeQuery(
           ? null
           : new Set([...answerEvidence.map((c) => ctxId(c.objectId)), ...answerAbstracts.map((_, i) => metaId(i))]);
       persistAndStreamEvidence(queryId, shown, docMeta, listedAbstracts, readByAnswer, citedIds, write);
+      recordRunFirstEvidence(queryId, Date.now() - startedAt);
       evidenceSpan.setAttr("evidenceCount", shown.length);
       evidenceSpan.setAttr("fallbackCount", metadataFallbacks.length);
       evidenceSpan.setAttr("tailCount", listedTail.length);
@@ -709,6 +719,7 @@ export async function executeQuery(
           },
         });
       }
+      recordRunStage(queryId, "evidence", "done");
 
       // Stage 1 judging: in list-only mode judge every listed item; in answer mode judge the visible
       // passages given to the answer (`readByAnswer === true`) so the run finishes without waiting on
@@ -717,10 +728,16 @@ export async function executeQuery(
       let judged = false;
       const listedCount = shown.length + listedAbstracts.length;
       const explainCount = readByAnswer != null ? readByAnswer.size : listedCount;
-      const judging = rationale.explain(ctx, explainCount, { onlyReadByAnswer: readByAnswer != null }).then(
-        () => null,
-        (err: unknown) => err,
-      );
+      const judgeGraceAc = new AbortController();
+      const judging = rationale
+        .explain(ctx, explainCount, {
+          onlyReadByAnswer: readByAnswer != null,
+          graceSignal: judgeGraceAc.signal,
+        })
+        .then(
+          () => null,
+          (err: unknown) => err,
+        );
       void judging.then(() => (judged = true));
 
       // ⑥ Answer generation (streaming) — skip in list-only mode
@@ -835,6 +852,7 @@ export async function executeQuery(
         const finalAnswer = dropUnmappedCitations(remapShortCitations(cited, idMap), validCitationIds);
         write("answer", { text: finalAnswer });
         updateQueryAnswer(queryId, finalAnswer);
+        recordRunStage(queryId, "answering", "done");
         // Answered before the judge finished: the stepper moves on to it.
         if (!judged) {
           ctx.progress.stage("explaining", "progress", {
@@ -844,7 +862,13 @@ export async function executeQuery(
           });
         }
       }
-      const judgeFailure = await judging;
+      const graceTimer = listOnly !== true && !judged ? setTimeout(() => judgeGraceAc.abort(), 10_000) : undefined;
+      let judgeFailure: unknown;
+      try {
+        judgeFailure = await judging;
+      } finally {
+        if (graceTimer != null) clearTimeout(graceTimer);
+      }
       if (judgeFailure != null) throw judgeFailure;
 
       // Finalize

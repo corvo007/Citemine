@@ -14,13 +14,15 @@ import { AbortError } from "./PipelineContext";
 import type { SseEventType } from "@/Types/Query";
 import { isApiError } from "@/Lib/Errors/ApiError";
 import { errorText } from "@/Lib/Errors/ErrorContext";
-import { log } from "@/Lib/Logger";
+import { log, runWithLogContext } from "@/Lib/Logger";
 
 interface RunningTask {
   queryId: string;
   abortController: AbortController;
   observers: Set<SseWriter>;
   completed: boolean;
+  settled: Promise<void>;
+  resolveSettled: () => void;
   /** Whether recentEvents is kept (TaskOptions.buffer). */
   buffered: boolean;
   /** Ring buffer of recent events, replayed to an observer that attaches later. */
@@ -66,11 +68,17 @@ export function startBackgroundTask(
   }
 
   const ac = new AbortController();
+  let resolveSettled: () => void = () => undefined;
+  const settled = new Promise<void>((resolve) => {
+    resolveSettled = resolve;
+  });
   const task: RunningTask = {
     queryId,
     abortController: ac,
     observers: new Set(options.observer != null ? [options.observer] : []),
     completed: false,
+    settled,
+    resolveSettled,
     buffered: options.buffer !== false,
     recentEvents: [],
   };
@@ -103,7 +111,7 @@ export function startBackgroundTask(
   const startedAt = Date.now();
   // A task stopped by cancelTask may return normally (it records the cancellation itself).
   let thrown: unknown;
-  executor(write, ac.signal)
+  runWithLogContext({ taskId: queryId }, () => executor(write, ac.signal))
     .catch((err) => {
       thrown = err;
       if (err instanceof AbortError || (err instanceof Error && err.name === "AbortError") || errorSent) return;
@@ -136,13 +144,17 @@ export function startBackgroundTask(
             onSettled(outcome, durationMs);
           } catch (err) {
             log.warn({ module: "TaskRegistry", taskId: queryId, err }, "Task outcome reporting failed");
+          } finally {
+            task.resolveSettled();
           }
         });
+      } else {
+        task.resolveSettled();
       }
-      // Keep task in registry briefly so late reconnectors can see it finished
+      // Keep task in registry briefly so late reconnectors can see it finished; never hold the process open
       setTimeout(() => {
         if (tasks.get(queryId) === task) tasks.delete(queryId);
-      }, COMPLETED_TTL_MS);
+      }, COMPLETED_TTL_MS).unref();
     });
 
   return ac.signal;
@@ -188,6 +200,22 @@ export function cancelTask(queryId: string): boolean {
   if (task == null || task.completed) return false;
   task.abortController.abort();
   return true;
+}
+
+/**
+ * Cancel all running tasks during daemon shutdown and wait briefly for their `onSettled`
+ * telemetry/DB persistence hooks to complete before shutting down native workers and telemetry.
+ */
+export async function cancelAllTasksAndWait(timeoutMs = 2_500): Promise<void> {
+  const active = [...tasks.values()];
+  if (active.length === 0) return;
+  for (const task of active) {
+    if (!task.completed) task.abortController.abort();
+  }
+  await Promise.race([
+    Promise.allSettled(active.map((task) => task.settled)),
+    new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
 }
 
 /** Check if a task is currently running (not completed). */

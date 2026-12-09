@@ -8,9 +8,10 @@
  *   chatWithTools         — tool-calling with retry (DR agent loop)
  */
 
-import { withRetry } from "@/Lib/Concurrency/Retry";
-import { ProviderError, TimeoutError } from "@/Lib/Errors/ApiError";
+import { abortableSleep, withRetry } from "@/Lib/Concurrency/Retry";
+import { isApiError, ProviderError, TimeoutError } from "@/Lib/Errors/ApiError";
 import { Semaphore } from "@/Lib/Concurrency/Semaphore";
+import { log } from "@/Lib/Logger";
 import type { LlmProvider } from "@/Types/Settings";
 import { wrapLlmError } from "./Errors";
 import { promptChars, startLlmCall } from "./CallTelemetry";
@@ -118,7 +119,7 @@ export async function chatComplete(
   return withRetry(
     async () => {
       const chunks: string[] = [];
-      for await (const chunk of streamChat(systemPrompt, userMessage, config, signal, onUsage)) {
+      for await (const chunk of streamChatOnce(systemPrompt, userMessage, config, signal, onUsage)) {
         chunks.push(chunk);
       }
       return chunks.join("");
@@ -129,7 +130,48 @@ export async function chatComplete(
 
 // ── Simple streaming ──────────────────────────────────────────
 
-export async function* streamChat(
+const STREAM_PRE_TOKEN_ATTEMPTS = 3;
+
+function isRetryableStreamFailure(err: unknown): boolean {
+  if (!(err instanceof Error)) return true;
+  if (err.name === "AbortError") return false;
+  if (isApiError(err)) return err.retryable;
+  return true;
+}
+
+async function* streamWithPreTokenRetry(
+  runOnce: () => AsyncGenerator<string, void, undefined>,
+  label: string,
+  signal?: AbortSignal,
+): AsyncGenerator<string, void, undefined> {
+  for (let attempt = 0; attempt < STREAM_PRE_TOKEN_ATTEMPTS; attempt++) {
+    let yieldedText = false;
+    try {
+      for await (const chunk of runOnce()) {
+        if (chunk.length > 0) yieldedText = true;
+        yield chunk;
+      }
+      return;
+    } catch (err) {
+      const isLast = attempt === STREAM_PRE_TOKEN_ATTEMPTS - 1;
+      if (yieldedText || signal?.aborted === true || isLast || !isRetryableStreamFailure(err)) {
+        throw err;
+      }
+      const isRateLimited = isApiError(err) && err.code === "RATE_LIMITED";
+      const baseDelay = isRateLimited ? 5_000 * 2 ** attempt : 2_000 * 2 ** attempt;
+      const wait = isApiError(err) ? err.details?.["retryAfterMs"] : undefined;
+      const retryAfter = typeof wait === "number" ? wait : 0;
+      const delay = Math.min(30_000, Math.max(baseDelay, retryAfter) + Math.random() * 1_000);
+      log.warn(
+        { module: "Retry" },
+        `${label} failed before first token (attempt ${attempt + 1}/${STREAM_PRE_TOKEN_ATTEMPTS}), retrying in ${delay.toFixed(0)}ms: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      await abortableSleep(delay, signal);
+    }
+  }
+}
+
+async function* streamChatOnce(
   systemPrompt: string,
   userMessage: string,
   config: LlmProvider,
@@ -162,9 +204,24 @@ export async function* streamChat(
   if (cut != null) throw cut;
 }
 
+export async function* streamChat(
+  systemPrompt: string,
+  userMessage: string,
+  config: LlmProvider,
+  signal?: AbortSignal,
+  onUsage?: OnUsage,
+  onFinish?: OnFinish,
+): AsyncGenerator<string, void, undefined> {
+  yield* streamWithPreTokenRetry(
+    () => streamChatOnce(systemPrompt, userMessage, config, signal, onUsage, onFinish),
+    `streamChat(${config.model})`,
+    signal,
+  );
+}
+
 // ── History streaming ─────────────────────────────────────────
 
-export async function* streamChatWithHistory(
+async function* streamChatWithHistoryOnce(
   messages: ChatMessage[],
   config: LlmProvider,
   signal?: AbortSignal,
@@ -193,6 +250,20 @@ export async function* streamChatWithHistory(
   const cut = cutShort(signal, timeoutSignal, config);
   call.end(cut);
   if (cut != null) throw cut;
+}
+
+export async function* streamChatWithHistory(
+  messages: ChatMessage[],
+  config: LlmProvider,
+  signal?: AbortSignal,
+  onUsage?: OnUsage,
+  onFinish?: OnFinish,
+): AsyncGenerator<string, void, undefined> {
+  yield* streamWithPreTokenRetry(
+    () => streamChatWithHistoryOnce(messages, config, signal, onUsage, onFinish),
+    `streamChatWithHistory(${config.model})`,
+    signal,
+  );
 }
 
 // ── Tool calling with retry ───────────────────────────────────

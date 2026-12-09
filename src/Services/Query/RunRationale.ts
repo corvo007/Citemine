@@ -3,7 +3,7 @@
 import { log } from "@/Lib/Logger";
 import { NotFoundError } from "@/Lib/Errors/ApiError";
 import { type PipelineContext } from "@/Lib/Pipeline/PipelineContext";
-import { PID } from "@/Lib/Pipeline/Tracer";
+import { recordRunStage } from "@/Lib/Telemetry/RunAccumulator";
 import type { SseWriter } from "@/Lib/Pipeline/SSE";
 import type { TokenUsage } from "@/Providers/LLM/Types";
 import { getQueryWithContexts, setQueryConcepts, setQueryRationaleNotice } from "@/Services/Query/QueryRepository";
@@ -28,7 +28,11 @@ export interface RunRationale {
    * Explains the run's saved passages, sending each batch as it lands; a model that cannot be called or a
    * failed batch is a notice, not a failure, and leaves those passages without a verdict.
    */
-  explain(pipeline: PipelineContext, count: number, options?: { onlyReadByAnswer?: boolean }): Promise<void>;
+  explain(
+    pipeline: PipelineContext,
+    count: number,
+    options?: { onlyReadByAnswer?: boolean; graceSignal?: AbortSignal },
+  ): Promise<void>;
 }
 
 /**
@@ -99,12 +103,19 @@ export function startRunRationale(input: {
         message: `Explaining why ${count} passages are relevant`,
         metrics: { count },
       });
-      const span = pipeline.tracer.startSpan("explaining", { kind: "llm", pid: PID.PIPELINE, tid: 1 });
-      pipeline.startTimer("explaining");
+      const span = pipeline.startTimer("explaining");
       span.setAttr("model", config.model);
+      let explainFailed = false;
+      const explainSignal =
+        options?.graceSignal != null
+          ? input.signal != null
+            ? AbortSignal.any([input.signal, options.graceSignal])
+            : options.graceSignal
+          : input.signal;
       try {
         const outcome = await explainEvidence({
           ...input,
+          signal: explainSignal,
           count,
           onlyReadByAnswer: options?.onlyReadByAnswer,
           config,
@@ -124,11 +135,24 @@ export function startRunRationale(input: {
             error: outcome.error,
           });
         }
+      } catch (err) {
+        explainFailed = true;
+        if (options?.graceSignal?.aborted === true && input.signal?.aborted !== true) {
+          span.setStatus("degraded");
+          notify(pipeline, input.queryId, input.write, {
+            code: "evidence_rationale_failed",
+            message: "Background passage explanations timed out after answering; expand passages to explain on demand",
+            count,
+            error: null,
+          });
+          return;
+        }
+        throw err;
       } finally {
-        pipeline.stopTimer("explaining");
         span.setAttr("input_tokens", tokens.input);
         span.setAttr("output_tokens", tokens.output);
-        span.end();
+        pipeline.stopTimer("explaining");
+        recordRunStage(pipeline.queryId, "explaining", explainFailed ? "failed" : "done");
       }
     },
   };

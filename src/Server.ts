@@ -22,7 +22,7 @@ import { zoteroConfigSchema } from "@/Types/Zotero";
 import { refreshModelCapabilities, MODEL_CAPABILITIES_REFRESH_MS } from "@/Lib/Models/ModelCapabilities";
 import { cleanupOrphanQueriesOnStartup, cleanupStaleQueries } from "@/Services/Query/QueryRepository";
 import { cleanupOrphanFollowUpsOnStartup } from "@/Services/Query/FollowUp/FollowUpRepository";
-import { getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
+import { cancelAllTasksAndWait, getRunningTaskIds } from "@/Lib/Pipeline/TaskRegistry";
 import { IdleClock } from "@/Lib/Server/IdleClock";
 import { citemineBuildId } from "@/Lib/Server/Version";
 import { checkRemoteExposure, isAuthEnabled, isRemoteAccessConfigured } from "@/Lib/Server/LocalServerSecurity";
@@ -41,17 +41,16 @@ import {
   captureError,
   flushTelemetry,
   activeSessionId,
-  onTelemetryChange,
   shutdownTelemetry,
   startTelemetry,
   telemetryStatus,
 } from "@/Lib/Telemetry/Telemetry";
 import { isTelemetryDebug } from "@/Lib/Telemetry/Config";
 import { setScrubSecrets } from "@/Lib/Telemetry/Scrub";
-import { startNativeCrashReporting, stopNativeCrashReporting } from "@/Lib/Native/CrashReporting";
+import { startNativeCrashReporting } from "@/Lib/Native/CrashReporting";
 import { reportPreviousCrash, reportStartup } from "@/Services/Telemetry/Startup";
 import { reportMachine } from "@/Lib/Telemetry/SystemInfo";
-import { startRunUploads, stopRunUploads } from "@/Lib/Telemetry/RunUpload";
+import { sendsRunFiles, startRunUploads, stopRunUploads } from "@/Lib/Telemetry/RunUpload";
 import { setTracingForTelemetry } from "@/Lib/Pipeline/Tracer";
 import { setContactEmail, setGlobalHttpProxy } from "@/Lib/HttpClient";
 import { installGlobalFetchProxy, setGlobalFetchProxy } from "@/Lib/GlobalFetchProxy";
@@ -143,23 +142,20 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
   checkRemoteExposure();
 
   // Before anything else can fail: a crash during startup is the one users can least describe.
-  onTelemetryChange((on) => {
-    // Runs record their spans for the run file while telemetry is on (no trace files unless TRACE=1).
-    setTracingForTelemetry(on);
-    const sentry = telemetryStatus().sentry;
-    if (on && sentry != null && !isTelemetryDebug()) {
-      void startNativeCrashReporting({
-        dsn: sentry.dsn,
-        release: sentry.release,
-        environment: sentry.environment,
-        userId: sentry.installId,
-        tags: { area: "native", os: process.platform, arch: process.arch, session_id: activeSessionId() },
-      });
-    } else if (!on) {
-      void stopNativeCrashReporting();
-    }
-  });
+  // Keep in-memory trace spans enabled whenever opt-in feedback uploads are configured (`sendsRunFiles()`).
+  setTracingForTelemetry(sendsRunFiles());
   await startTelemetry();
+  // Native crash reporting follows Sentry availability (independent of usage telemetry).
+  const sentry = telemetryStatus().sentry;
+  if (sentry != null && !isTelemetryDebug()) {
+    void startNativeCrashReporting({
+      dsn: sentry.dsn,
+      release: sentry.release,
+      environment: sentry.environment,
+      userId: sentry.installId,
+      tags: { area: "native", os: process.platform, arch: process.arch, session_id: activeSessionId() },
+    });
+  }
   // The outbox is sent whether telemetry is on or off: it holds feedback the user chose to send, and run
   // files queued while telemetry was on, which are still sent after it is turned off.
   startRunUploads();
@@ -478,9 +474,12 @@ export async function startServer(opts?: StartServerOpts): Promise<DaemonHandle>
     if ("closeAllConnections" in server) server.closeAllConnections();
     await closed;
 
-    // Cleanup singleton resources (browser, render workers, ONNX sessions); telemetry sends what is left
+    // Cancel active background tasks first and give their onSettled hooks a brief window to persist
+    // query_completed / cancelled outcomes, then drain native workers before closing telemetry.
+    await cancelAllTasksAndWait(2_500);
+    await Promise.allSettled([stopLocalExtractor(), stopDiscourseLabelling()]);
     stopRunUploads();
-    await Promise.allSettled([stopLocalExtractor(), stopDiscourseLabelling(), shutdownTelemetry()]);
+    await shutdownTelemetry();
 
     // Flush logger
     flushLogger();

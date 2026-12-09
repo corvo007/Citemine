@@ -39,17 +39,25 @@ function classifyLlmError(err: unknown, provider: string): Error {
     return err;
   }
 
-  const status =
-    "status" in err && typeof (err as { status: unknown }).status === "number"
-      ? (err as { status: number }).status
-      : undefined;
+  const status = extractNumericStatus(err);
   if (status !== undefined) {
     if (status === 401 || status === 403) return new AuthError(err.message, provider);
     if (status === 429) return new RateLimitError(err.message, provider);
-    // Retrying an unsupported configured parameter cannot fix it. Other input edge cases can be transient.
+    // Retrying an unsupported parameter or missing/invalid model cannot fix it. Other input edge cases can be transient.
     if (status === 400 || status === 422) {
       const code = "code" in err && typeof err.code === "string" ? err.code : "";
-      const retryable = !["unsupported_parameter", "unsupported_value"].includes(code);
+      const nonRetryableCode = [
+        "unsupported_parameter",
+        "unsupported_value",
+        "model_not_found",
+        "invalid_model",
+        "context_length_exceeded",
+      ].includes(code);
+      const nonRetryableMsg =
+        /400 status code \(no body\)|model.{0,24}(?:not found|does not exist|unknown|invalid)|invalid model/i.test(
+          err.message,
+        );
+      const retryable = !nonRetryableCode && !nonRetryableMsg;
       return new ProviderError(err.message, provider, retryable, { originalStatus: status });
     }
     if (status >= 500) return new ServiceUnavailableError(err.message, provider);
@@ -65,7 +73,24 @@ function classifyLlmError(err: unknown, provider: string): Error {
     });
   }
 
+  if (
+    /\bHTTP\s*429\b|\b429\b.*(?:rate|overload|too many)|rate[_ ]?limit|inference service is overloaded|too many requests/i.test(
+      err.message,
+    )
+  ) {
+    return new RateLimitError(err.message, provider);
+  }
+
   if ("code" in err && typeof (err as { code: unknown }).code === "string") return err;
 
   return new ProviderError(systemCode != null ? `${err.message} (${systemCode})` : err.message, provider);
+}
+
+function extractNumericStatus(err: Error): number | undefined {
+  if ("status" in err && typeof err.status === "number") return err.status;
+  if ("error" in err && typeof err.error === "object" && err.error !== null && "status" in err.error) {
+    const nestedStatus = err.error.status;
+    if (typeof nestedStatus === "number") return nestedStatus;
+  }
+  return undefined;
 }

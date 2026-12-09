@@ -1,6 +1,7 @@
 import { z } from "zod";
 import pMap from "p-map";
 import { withRetry } from "@/Lib/Concurrency/Retry";
+import { triggerHostCooldown, waitHostCooldown } from "@/Lib/Concurrency/HostCooldown";
 import { embeddingRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/Errors/ApiError";
@@ -61,11 +62,15 @@ export class OpenAICompatibleEmbedding implements EmbeddingProvider {
       (batch, idx) =>
         withRetry(
           async () => {
+            await waitHostCooldown(this.config.baseUrl, signal);
             await limiter.acquire(signal);
             try {
               const { vectors, inputTokens } = await this.requestBatch(batch, signal);
               totalInputTokens += inputTokens;
               return vectors;
+            } catch (err) {
+              triggerHostCooldown(this.config.baseUrl, err);
+              throw err;
             } finally {
               limiter.release();
             }

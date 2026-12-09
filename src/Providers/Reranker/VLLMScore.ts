@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { withRetry } from "@/Lib/Concurrency/Retry";
+import { triggerHostCooldown, waitHostCooldown } from "@/Lib/Concurrency/HostCooldown";
 import { rerankerRequestLimiter } from "./RequestLimiter";
 import { http } from "@/Lib/HttpClient";
 import { AuthError, RateLimitError, ServiceUnavailableError, ProviderError } from "@/Lib/Errors/ApiError";
@@ -39,11 +40,15 @@ export class VLLMScoreReranker implements RerankerProvider {
     const limiter = rerankerRequestLimiter(this.config);
     return withRetry(
       async () => {
+        await waitHostCooldown(this.config.baseUrl, signal);
         await limiter.acquire(signal);
         try {
           const { scores, inputTokens } = await this.request(query, documents, signal);
           if (onUsage != null && inputTokens != null) onUsage({ inputTokens });
           return scores;
+        } catch (err) {
+          triggerHostCooldown(this.config.baseUrl, err);
+          throw err;
         } finally {
           limiter.release();
         }

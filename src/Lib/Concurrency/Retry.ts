@@ -64,10 +64,11 @@ export async function withRetry<T>(
       // provider whose limit is per second passes its own floor).
       const wait = isApiError(error) ? error.details?.["retryAfterMs"] : undefined;
       const retryAfterMs = typeof wait === "number" ? wait : null;
-      const rateLimitFloor =
+      const baseFloor =
         isApiError(error) && error.code === "RATE_LIMITED" && retryAfterMs == null
           ? Math.min(60_000, rateLimitFloorMs * 2 ** i)
           : 0;
+      const rateLimitFloor = baseFloor > 0 ? baseFloor + Math.random() * Math.min(3_000, baseFloor * 0.3) : 0;
       const delay = Math.max(exponentialDelay, retryAfterMs ?? 0, rateLimitFloor);
       log.warn(
         { module: "Retry" },
@@ -101,6 +102,15 @@ export function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> 
     }, ms);
     signal?.addEventListener("abort", onAbort, { once: true });
   });
+}
+
+/** Poll `ready()` up to `timeoutMs` so short native worker calls can unwind before termination. */
+export async function waitUntil(ready: () => boolean, timeoutMs: number, intervalMs = 25): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (!ready() && Date.now() < deadline) {
+    await new Promise<void>((resolve) => setTimeout(resolve, Math.min(intervalMs, Math.max(1, deadline - Date.now()))));
+  }
+  return ready();
 }
 
 /**

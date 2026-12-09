@@ -469,8 +469,12 @@ export async function searchOnly(plan: QueryPlan, opts: SearchOptions = {}): Pro
       ranked = kept;
     }
     rankSpan?.setAttr("outputCount", ranked.length);
+    progress?.stage("filter", "done", `Ranked ${ranked.length} papers`);
   } catch (err) {
     rankSpan?.setStatus("error");
+    if (!(err instanceof Error && err.name === "AbortError")) {
+      progress?.stage("filter", "failed", err instanceof Error ? err.message : String(err));
+    }
     throw err;
   } finally {
     rankSpan?.end();

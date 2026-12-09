@@ -83,6 +83,8 @@ export async function attemptProvider<T>(
       opts.attempts?.push({ provider: opts.provider, success: true, durationMs });
       opts.record?.(true, durationMs);
       recordProviderAttempt(opts.stage, opts.provider, { ok: true, durationMs });
+    } else if (isAbort(result.error)) {
+      span?.setAttr("aborted", true);
     } else {
       fail(result.error);
       if (opts.quiet !== true) log.warn({ module: opts.module }, `${opts.provider} failed: ${result.error.message}`);

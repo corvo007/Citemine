@@ -67,7 +67,13 @@ export async function runNamed(
   signal: AbortSignal,
   run: () => Promise<void>,
 ): Promise<void> {
-  const naming = nameQuery(queryId, question, write, signal);
-  await run();
+  const titleAc = new AbortController();
+  const naming = nameQuery(queryId, question, write, AbortSignal.any([signal, titleAc.signal]));
+  try {
+    await run();
+  } catch (err) {
+    titleAc.abort();
+    throw err;
+  }
   await naming;
 }

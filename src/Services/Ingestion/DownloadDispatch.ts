@@ -64,6 +64,7 @@ export async function downloadPdf(
       if (errors.length > 0) log.info({ module: "Download" }, `Fallback to ${config.provider} succeeded for ${url}`);
       return { provider: config.provider, attempts };
     }
+    if (result.error.name === "AbortError") throw result.error;
 
     // 404 = permanent failure — content doesn't exist on any mirror
     if (isPermanentFailure(result.error)) throw result.error;
